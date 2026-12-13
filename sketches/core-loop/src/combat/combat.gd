@@ -4514,10 +4514,10 @@ func _ult_hit(enemy: Node3D, kind: String, damage: float, from: Vector3, landing
 
 
 func _reel_burst(anchor: Vector3, _fraction: float, _mult: float) -> void:
-	var body: RigidBody3D = ctx.player.body()
+	var body = ctx.player.body()
 	var toward: Vector3 = anchor - body.global_position
 	if toward.length() > 0.01:
-		body.linear_velocity += toward.normalized() * REEL_BURST
+		body.set_live_velocity(body.linear_velocity + toward.normalized() * REEL_BURST)
 
 
 func _line_reel_geometry(f: float) -> Dictionary:

@@ -205,9 +205,7 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 			var v: Vector3 = player.body().linear_velocity
 			var launch := Vector3(v.x, maxf(v.y, BENCH_SKIP_LIFT), v.z)
 			player.set_velocity_now(launch, "bench_skip_cannon")
-			player.body().linear_velocity = launch
-			if "state" in player and player.state != null:
-				player.state.velocity = launch
+			player.body().set_live_velocity(launch)
 		elif player.has_method("crowd_control"):
 			player.crowd_control("bench_skip_cannon", Vector3.UP * BENCH_SKIP_LIFT / maxf(get_physics_process_delta_time(), 0.001))
 	if fleet != null:

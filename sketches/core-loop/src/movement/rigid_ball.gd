@@ -94,6 +94,19 @@ static func _finite(v: Vector3) -> Vector3:
 	return v if v.is_finite() else Vector3.ZERO
 
 
+# An impulse reaches the solver immediately, unlike a queued velocity replacement.
+func add_velocity(push: Vector3) -> void:
+	apply_central_impulse(push * mass)
+	if _submitted.is_finite():
+		_submitted += push
+
+
+func set_live_velocity(new_velocity: Vector3) -> void:
+	linear_velocity = _finite(new_velocity)
+	if _submitted.is_finite():
+		_submitted = linear_velocity
+
+
 func set_velocity_now(new_velocity: Vector3) -> void:
 	velocity_setting.emit()
 	new_velocity = _finite(new_velocity)
@@ -341,7 +354,9 @@ func _land_held(body_state: PhysicsDirectBodyState3D) -> void:
 	var id := enemy.get_instance_id()
 	if _told.has(id):
 		return
-	contact_velocity = body_state.linear_velocity
+	# The held haul has just set the approach. Last step's roll is no longer an exit.
+	_submitted = body_state.linear_velocity
+	contact_velocity = _submitted
 	_told[id] = true
 	enemy_touched.emit(enemy, Contact.normal_between(body_state.transform.origin, enemy.global_position))
 	contact_velocity = Vector3.INF

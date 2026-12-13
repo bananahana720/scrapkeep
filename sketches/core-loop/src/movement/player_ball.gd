@@ -245,7 +245,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	reset_to(spawn_point)
 
 
-func body() -> RigidBody3D:
+func body() -> RigidBall:
 	return _rigid
 
 
@@ -809,7 +809,7 @@ func _bank_push(planar: Vector3, dv: float) -> void:
 func add_velocity(push: Vector3) -> void:
 	if _frozen:
 		return
-	_rigid.apply_central_impulse(push * _rigid.mass)
+	_rigid.add_velocity(push)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)
 	if axis != Vector3.ZERO:
 		_rigid.angular_velocity += axis / Tuning.RADIUS

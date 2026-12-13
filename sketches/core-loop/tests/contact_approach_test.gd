@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Combat := preload("res://src/combat/combat.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -53,6 +54,9 @@ func _run() -> void:
 		await physics_frame
 		await _pair(hz)
 		await _turn_on_contact(hz)
+		await _held_haul(hz)
+		await _instant_push(hz, false)
+		await _instant_push(hz, true)
 		for move in ["rebound", "stomp", "air_jump", "arena_wall", "tarn", "remembered_cannon", "pylon_engineer", "haul"]:
 			await _crossing(move, hz)
 	Engine.physics_ticks_per_second = original
@@ -119,6 +123,58 @@ func _turn_on_contact(hz: int) -> void:
 	var launched: Vector3 = player.body().linear_velocity
 	t.check("the claw keeps its exit speed at %d Hz" % hz, launched.z < -entering.z
 		and player.state.velocity.is_equal_approx(launched), str(player.state.velocity, " vs ", launched))
+	world.free()
+
+
+# An impulse can put the ball into a body before the next integration callback.
+func _instant_push(hz: int, reel: bool) -> void:
+	var label := "%s at %d Hz" % ["reel" if reel else "two pushes", hz]
+	_start(Vector3.RIGHT * 4.0, "tally" if reel else "runner_gunner")
+	for i in 4:
+		await physics_frame
+	var post := Post.new(player.ball_position() + Vector3.RIGHT * 2.001)
+	world.add_child(post)
+	var approach: Vector3 = player.body().linear_velocity
+	if reel:
+		var combat := Combat.new()
+		combat.ctx = {"player": player}
+		combat.reel_burst(player.ball_position() + Vector3.RIGHT * 14.0, 1.0, 1.0)
+		approach.x += Combat.REEL_BURST
+		combat.free()
+	else:
+		for push in [12.0, 10.0]:
+			player.add_velocity(Vector3.RIGHT * push)
+			approach.x += push
+	var frame := Engine.get_physics_frames()
+	await physics_frame
+	t.eq(label + " meets the adjacent enemy on the first step", post.tick, frame + 1)
+	t.check(label + " earns the ram", post.rebounded and post.strike == "ram")
+	t.near(label + " counts the full approach speed", post.approach, -approach.dot(post.normal), 0.001)
+	world.free()
+
+
+# A slight rise into the next gravity step leaves the bodies touching. A haul
+# reverses that motion before impact and earns the normal stomp bounce.
+func _held_haul(hz: int) -> void:
+	_start(Vector3.ZERO, "demolitions_caster")
+	var post := Post.new(START + Vector3.DOWN * 2.0)
+	world.add_child(post)
+	for i in 6:
+		await physics_frame
+	player.set_velocity_now(Vector3.UP * 0.12)
+	await physics_frame
+	t.check("still touching before the haul at %d Hz" % hz, player.body().get_colliding_bodies().has(post) and player.body().linear_velocity.y > 0.0)
+	var smashes := []
+	player.events.harpoon_smashed.connect(func(body, _at, speed):
+		if body == post:
+			smashes.append(speed))
+	player.grapple_to(post.global_position, Vector3.UP, post)
+	player.source.hold = {"harpoon_held": true, "winch_held": true}
+	await physics_frame
+	player.source.hold = {}
+	t.check("held haul lands once at %d Hz" % hz, smashes.size() == 1 and post.tick == Engine.get_physics_frames(), str(smashes))
+	await physics_frame
+	t.near("held stomp keeps its bounce at %d Hz" % hz, player.body().linear_velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
 	world.free()
 
 
