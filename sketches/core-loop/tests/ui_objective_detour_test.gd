@@ -7,13 +7,6 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-# The plate's detour row on the park dam (gameplay critique finding 8, W1-69): from the drop the
-# goal row is "Find the Warden" and under it a quieter row names Rivet's cage by its own prompt, with
-# its metres, while the cage has an edge target in its ally colour. Once the cage is freed the row
-# names the nearest side site not yet started, by what finishes it and in its marker's colour; a
-# started site steps aside for the next. Engaging the Warden takes the row and the cage's target
-# away, so a fight keeps its word budget; on the road the row costs at most the plate's cap and its metres. Every wait is counted physics frames.
-
 var _t := preload("res://tests/support/t.gd").new("ui_objective_detour_test")
 var _game
 
@@ -92,15 +85,18 @@ func _run() -> void:
 	var cost := WordBudget.words_in("%s %dm" % [detour["words"], detour["distance"]])
 	_t.check("the detour row costs at most the plate's cap and its metres", cost <= Objectives.MAX_WORDS + 1, "%d words" % cost)
 
-	# Freed: the row turns to the nearest site not yet started.
+	# A rescue hands the arrow to a site on the way to the Warden.
 	cage.fire()
 	await _frames(int(ceil(RescueSites.BREAK_SECONDS * Engine.physics_ticks_per_second)) + 10)
 	_t.check("the cage is freed", cage.spent)
 	hud._process(0.0)
 	ball = _game.player.shown_position()
-	var sites: Array = hud.edge_markers.unfinished_sites().filter(func(s): return not s.started and not s.failed)
+	var ahead: Vector3 = _game.flow.warden.global_position - ball
+	ahead.y = 0.0
+	var sites: Array = hud.edge_markers.unfinished_sites().filter(func(s):
+		return not s.started and not s.failed and ahead.dot(s.global_position - ball) > 0.0)
 	sites.sort_custom(func(a, b): return ball.distance_to(a.global_position) < ball.distance_to(b.global_position))
-	_t.check("the dam has side sites", sites.size() > 0, "%d" % sites.size())
+	_t.check("the dam has side sites on the way to the Warden", sites.size() > 0, "%d" % sites.size())
 	_t.eq("a freed cage has no edge target", _cage_targets().size(), 0)
 	if sites.is_empty():
 		quit(_t.verdict())
@@ -109,7 +105,7 @@ func _run() -> void:
 	var first = sites[0]
 	choices = _side_arrows()
 	_t.check("after rescue the road points to the named detour", choices.size() == 1 and choices[0].color == detour.color, str(choices.size()))
-	_t.eq("freed, the row names the nearest site by what finishes it", [detour.get("what"), detour.get("words")],
+	_t.eq("freed, the row names the nearest site ahead by what finishes it", [detour.get("what"), detour.get("words")],
 		[String(first.id), Objectives.activity_words(String(first.id), acts.called(String(first.id)))])
 	_t.eq("the site row's metres", detour.get("distance"), int(ball.distance_to(first.global_position)))
 	var site_mark: Array = hud.edge_markers.targets().filter(func(t): return t.get("activity", "") != "" and t["at"] == first.global_position)
@@ -118,6 +114,13 @@ func _run() -> void:
 	detour = hud.detour_reading(hud.objective_reading())
 	_t.eq("a started site steps aside for the next", detour.get("what", ""), String(sites[1].id) if sites.size() > 1 else "")
 	first.started = false
+
+	var place: Vector3 = first.global_position
+	first.global_position = ball - ahead.normalized() * 3.0
+	var next_at: Vector3 = sites[1].global_position if sites.size() > 1 else Vector3.INF
+	_t.eq("a nearer site behind us never pulls the route backwards",
+		hud.detour_reading(hud.objective_reading()).get("at", Vector3.INF), next_at)
+	first.global_position = place
 
 	# Engaged: the fight reads alone.
 	hud._engaged = true
