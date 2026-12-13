@@ -20,7 +20,6 @@ const DEMOS := [
 	["09", "moss-lounge-and-drop"], ["10", "threat-reel"], ["11", "cc-chain-break-free"], ["12", "moss-babble"],
 	["13", "ui-utility-reel"], ["14", "fleet-difficulty-ticks"],
 ]
-const RELEASE := {"sable": "sable_arpeggio", "rivet": "rivet_hihat_roll", "kest": "kest_low_thump", "tarn": "tarn_latch_tear", "tally": "tally_balance_due", "cannon": "cannon_recall"}
 const MOSS_LINES := [
 	"The hook. Everyone looks at the hook. Shelf's the thing for sale.",
 	"No. It'd shear your axle the first bump you took.",
@@ -163,6 +162,12 @@ static func render_demo(number: String) -> Take:
 	return null
 
 
+static func _motif_cue(kind: String, id: String) -> String:
+	var cue := Rows.resolve(kind, {"motif": id})
+	assert(cue != "" and SfxBank.has_recipe(cue), "audio_board: missing %s cue for motif '%s'" % [kind, id])
+	return cue
+
+
 static func _class_demo(id: String) -> Take:
 	var t := Take.new()
 	var row := Harmony.motif(id)
@@ -174,16 +179,18 @@ static func _class_demo(id: String) -> Take:
 		var last: Array = row["cells"][row["cells"].size() - 1]
 		bare.append([int(last[0]), int(last[1]) - 12, 6, "sub808", 0.85])
 	var tune := Synth.normalize(Synth.render_score(bare, 0.8), 0.9)
-	var gain := db_to_linear(SfxBank.trim_db(RELEASE[id])) * t.sfx_gain
+	var release := _motif_cue("motif_release", id)
+	var ready := _motif_cue("class_motif", id)
+	var gain := db_to_linear(SfxBank.trim_db(release)) * t.sfx_gain
 	t.add(tune, t.sec(0.3), gain)
 	t.add(tune, t.sec(0.3) + Harmony.BAR, gain)
-	t.play(RELEASE[id], t.sec(0.3) + 2 * Harmony.BAR, 2)
+	t.play(release, t.sec(0.3) + 2 * Harmony.BAR, 2)
 	t.band(0, 0.45, t.sec(0.3) + 3 * Harmony.BAR + Harmony.BEAT * 2)
-	t.play(id + "_ready", t.bar(1.0) + t.sec(0.05), 1)
-	t.play(RELEASE[id], t.bar(2.6), 2)
-	t.play(id + "_ready", t.bar(4.3), 1)
-	t.play(RELEASE[id], t.bar(5.45), 2)
-	t.play(RELEASE[id], t.bar(7.0), 2)
+	t.play(ready, t.bar(1.0) + t.sec(0.05), 1)
+	t.play(release, t.bar(2.6), 2)
+	t.play(ready, t.bar(4.3), 1)
+	t.play(release, t.bar(5.45), 2)
+	t.play(release, t.bar(7.0), 2)
 	t.finish(t.bar(8.6))
 	return t
 
@@ -236,8 +243,8 @@ static func _mind_demo() -> Take:
 	t.band(0, 0.35)
 	for k in Harmony.CLASS_MOTIFS.size():
 		var id: String = Harmony.CLASS_MOTIFS[k]
-		t.play(RELEASE[id], t.bar(0.9 + 2.3 * k), 2)
-		t.play("mind_" + id, t.bar(1.9 + 2.3 * k), 2)
+		t.play(_motif_cue("motif_release", id), t.bar(0.9 + 2.3 * k), 2)
+		t.play(_motif_cue("mind_quote", id), t.bar(1.9 + 2.3 * k), 2)
 	t.finish(t.bar(1.9 + 2.3 * (Harmony.CLASS_MOTIFS.size() - 1) + 2.4))
 	return t
 
@@ -345,7 +352,7 @@ static func _ui_reel() -> Take:
 	t.band(0, 0.2)
 	var at := t.sec(0.8)
 	for id in Harmony.CLASS_MOTIFS:
-		t.play(id + "_ready", at, 1)
+		t.play(_motif_cue("class_motif", id), at, 1)
 		at += t.sec(1.0)
 	t.play("callout_chime", at, 3, 0.0, 0, 0.0, "UI")
 	at += t.sec(1.2)
@@ -549,6 +556,7 @@ static func write_all(out_dir: String, only: Array = []) -> Array:
 			continue
 		var take := render_demo(demo[0])
 		var stats := master(take)
+		stats["cues"] = take.cues
 		var name := "%s-%s.wav" % [demo[0], demo[1]]
 		var err := to_wav(take).save_to_wav(out_dir.path_join(name))
 		report.append([name, stats, err])

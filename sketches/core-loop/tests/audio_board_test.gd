@@ -1,6 +1,9 @@
 extends SceneTree
 
 const Board := preload("res://tools/audio_board.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Rows := preload("res://src/presentation/rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 # The audio board (tools/audio_board.gd) writes every demo: each file exists, reads back
 # as 16-bit stereo at the band's rate, lasts 4 to 40 s, carries real audio and never
@@ -18,6 +21,7 @@ func _initialize() -> void:
 	var out := ProjectSettings.globalize_path(OUT).path_join(str(OS.get_process_id()))
 	var report := Board.write_all(out)
 	_check("every demo", report.size() == Board.DEMOS.size(), "%d of %d demos written" % [report.size(), Board.DEMOS.size()])
+	_check_roster(report)
 	for row in report:
 		var name: String = row[0]
 		var stats: Dictionary = row[1]
@@ -43,6 +47,33 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(out.path_join(row[0]))
 	print("audio_board_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _check_roster(report: Array) -> void:
+	var cues_by_demo := {}
+	for row in report:
+		var stats: Dictionary = row[1]
+		var ids: Array = []
+		for cue in stats.get("cues", []):
+			ids.append(String(cue[1]))
+		cues_by_demo[String(row[0])] = ids
+	var mind_cues: Array = cues_by_demo.get("07-mind-quote.wav", [])
+	var ui_cues: Array = cues_by_demo.get("13-ui-utility-reel.wav", [])
+	var roster := ClassDef.all()
+	var missing: Array = []
+	for def in roster:
+		var motif: String = def.motif
+		var release := Rows.resolve("motif_release", {"motif": motif})
+		var quote := Rows.resolve("mind_quote", {"motif": motif})
+		var ready := Rows.resolve("class_motif", {"motif": motif})
+		if release == "" or not SfxBank.has_recipe(release) or not mind_cues.has(release):
+			missing.append("%s:release(%s)" % [motif, release])
+		if quote == "" or not SfxBank.has_recipe(quote) or not mind_cues.has(quote):
+			missing.append("%s:mind(%s)" % [motif, quote])
+		if ready == "" or not SfxBank.has_recipe(ready) or not ui_cues.has(ready):
+			missing.append("%s:ready(%s)" % [motif, ready])
+	var detail := "%d pilots in mind and ui demos" % roster.size() if missing.is_empty() else "missing %s" % [missing]
+	_check("roster demos", missing.is_empty(), detail)
 
 
 func _check(name: String, ok: bool, detail: String) -> void:
