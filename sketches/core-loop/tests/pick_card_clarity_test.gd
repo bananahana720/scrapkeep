@@ -146,7 +146,10 @@ func _process(_delta: float) -> bool:
 			if _wait == SETTLE:
 				# A fight in progress: a hit word in the world, a synergy callout and Moss's line up.
 				_word = WordFxWord.stamp(_game, "KA-CHUNK", Vector3.ZERO)
+				var hand: Array = _game.run.parts.duplicate()
+				_game.run.parts.assign(["double_feed", "hot_rivets"])
 				_game.events.cause_fired.emit("wrecking_ball", null, _game.player.ball_position())
+				_game.run.parts.assign(hand)
 				_ws.bubble.beat({"text": "Mind the gap."})
 				# The stage card holds the toast row back; clear it so the row can show.
 				_game.hud.launch_card.visible = false

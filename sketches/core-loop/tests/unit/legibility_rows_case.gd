@@ -168,9 +168,9 @@ func run(t) -> void:
 
 	var cause_ids: Array = EventKinds.CAUSE_ROWS.keys()
 	cause_ids.sort()
-	var kept := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod"]
+	var kept := Synergies.ROWS.keys().filter(func(id): return not Synergies.told_on_wake(id))
 	kept.sort()
-	t.check("CAUSE_ROWS holds the five kept synergies", cause_ids == kept, "ids: %s" % [cause_ids])
+	t.check("every combat trick has a unique cue", cause_ids == kept, "ids: %s" % [cause_ids])
 	var unknown_synergy: Array = []
 	var shapes := {}
 	var shared_shape: Array = []
@@ -210,15 +210,15 @@ func run(t) -> void:
 			if glyph in effect_shapes:
 				effect_clash.append("%s (%s) equals an effect shape" % [tag, glyph])
 	t.check("every tag of every cause has a glyph", no_glyph.is_empty(), "no glyph: %s" % [no_glyph])
-	t.check("no two slice tags share a cause glyph", shared_tag_glyph.is_empty(), "%s" % [shared_tag_glyph])
+	t.check("no two tags share a cause glyph", shared_tag_glyph.is_empty(), "%s" % [shared_tag_glyph])
 	t.check("no tag glyph equals a row's effect shape", effect_clash.is_empty(), "%s" % [effect_clash])
 	var want_vocabulary := {"arc": "bolt", "kinetic": "disc", "mass": "core", "anchor": "bar", "speed": "chevron",
-		"spiral": "wave", "split": "diamond", "chain": "square", "frost": "diamond"}
+		"spiral": "wave", "split": "diamond", "chain": "square", "frost": "double_chevron"}
 	var vocabulary_ok := true
 	for tag in want_vocabulary:
 		if EventKinds.tag_glyph(tag) != want_vocabulary[tag]:
 			vocabulary_ok = false
-	t.check("TAG_GLYPHS holds the coordinator's vocabulary", vocabulary_ok and EventKinds.TAG_GLYPHS.size() == want_vocabulary.size(), "table: %s" % [EventKinds.TAG_GLYPHS])
+	t.check("ingredient glyphs stay distinct from effects", vocabulary_ok and EventKinds.TAG_GLYPHS.size() == want_vocabulary.size(), "table: %s" % [EventKinds.TAG_GLYPHS])
 
 	var activity_ids: Array = EventKinds.ACTIVITY_ROWS.keys()
 	activity_ids.sort()

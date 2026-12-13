@@ -6,7 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 const HIDING_NATURAL_KINDS := ["collapse", "impact"]
 const GROUPS := ["movement", "combat", "economy", "flow", "event"]
-const SHAPES := ["ring", "diamond", "square", "chevron", "arrow", "burst", "bar", "star", "cross", "wave", "core", "lane", "none"]
+const SHAPES := preload("res://src/core/icon_shapes.gd").SHAPES
 const FIELDS := ["group", "color", "shape", "sound", "hud", "objective", "priority"]
 const TOAST_PRIORITY := 2
 
@@ -700,11 +700,17 @@ const CAUSE_ROWS := {
 	"pinwheel": {"color": "amber", "shape": "star", "motif": ["E4", "G4", "B4"]},
 	"shrapnel_bloom": {"color": "amber", "shape": "burst", "motif": ["A3", "E4", "A4"]},
 	"lightning_rod": {"color": "amber", "shape": "arrow", "motif": ["G4", "D5", "B4"]},
+	"glacier_hull": {"color": "amber", "shape": "shield", "motif": ["C3", "G3", "E4"]},
+	"storm_lattice": {"color": "amber", "shape": "clamp", "motif": ["A3", "E4", "D5"]},
+	"thermal_shock": {"color": "amber", "shape": "burst_ring", "motif": ["D5", "A4", "D4"]},
+	"linked_spiral": {"color": "amber", "shape": "rings", "motif": ["D5", "A4", "D5"]},
+	"slag_vent": {"color": "amber", "shape": "launch", "motif": ["A3", "E4", "A3"]},
+	"pack_relay": {"color": "amber", "shape": "target", "motif": ["G3", "D4", "G4"]},
 }
 
 const TAG_GLYPHS := {
 	"arc": "bolt", "kinetic": "disc", "mass": "core", "anchor": "bar", "speed": "chevron",
-	"spiral": "wave", "split": "diamond", "chain": "square", "frost": "diamond",
+	"spiral": "wave", "split": "diamond", "chain": "square", "frost": "double_chevron",
 }
 
 const ACTIVITY_FIELDS := ["color", "motion", "shape", "sound", "word"]

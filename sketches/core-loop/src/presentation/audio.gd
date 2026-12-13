@@ -2307,6 +2307,7 @@ func _connect_all(events) -> void:
 		_phase_music_done = 0
 		_hull_seen = 0.0
 		_fired_this_run.clear()
+		_notes.clear()
 		_posture_seen.clear()
 		_guard_steps.clear()
 		_guard_warned.clear()
@@ -2722,9 +2723,12 @@ func _on_verb_failed(verb: String, _reason: String, _at: Vector3) -> void:
 
 
 func _on_cause_armed(id: String) -> void:
+	for note in _notes:
+		if note[1] == "cause_armed":
+			return
 	var motif := EventKinds.cause_motif(id)
 	for i in mini(2, motif.size()):
-		_notes.append([clock + NOTE_SPACING * i, "cause_armed", Harmony.note_midi(String(motif[i])), id])
+		_notes.append([clock + NOTE_SPACING * i, "cause_armed", Harmony.note_midi(String(motif[i]))])
 	_play_due_notes()
 
 
@@ -2740,9 +2744,9 @@ func _on_cause_fired(id: String, _target: Node3D, _at: Vector3) -> void:
 		return
 	var at := clock
 	for note in _notes:
-		if note.size() > 3 and note[3] == id:
+		if note[1] == "cause_armed":
 			at = maxf(at, float(note[0]) + NOTE_SPACING)
-	_notes.append([at, "cause_fired", Harmony.note_midi(String(motif[2])), id])
+	_notes.append([at, "cause_fired", Harmony.note_midi(String(motif[2]))])
 	_play_due_notes()
 
 

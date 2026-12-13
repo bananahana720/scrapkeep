@@ -7,6 +7,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Fonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -97,11 +98,18 @@ func _run() -> void:
 	for id in EventKinds.CAUSE_ROWS:
 		_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + id)
 
+	var live := Synergies.ROWS.keys().filter(func(id): return not Synergies.told_on_wake(id))
+	_check("all combat combinations have a display and a sound", EventKinds.CAUSE_ROWS.has_all(live)
+		and EventKinds.CAUSE_ROWS.size() == live.size(), str(EventKinds.CAUSE_ROWS.keys()))
 	for id in EventKinds.CAUSE_ROWS:
 		_fresh()
+		_game.run.parts.assign([Synergies.callout(id).a, Synergies.callout(id).b])
 		var row: Dictionary = EventKinds.cause_row(id)
 		var named: bool = Synergies.ROWS.has(id) and String(Synergies.ROWS[id]["name"]) != ""
-		var glyphs: Array = WhyCallout.callout_icons(id)
+		for label in [Synergies.ROWS[id].name, Synergies.callout(id).words]:
+			var width := Fonts.bold().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, WhyCallout.NAME_FONT).x
+			_check("name fits its plate", width <= WhyCallout.SIZE.x - 20.0, "%s = %.0f px" % [label, width])
+		var glyphs := [Parts.icon_of(_game.run.parts[0]), Parts.icon_of(_game.run.parts[1])]
 		events.cause_fired.emit(id, null, AT)
 		var pieces: Array = _why.callouts()
 		var piece = pieces[0] if pieces.size() == 1 else null
@@ -109,6 +117,17 @@ func _run() -> void:
 			"named %s, part icons %s, %d callout, shape %s against row %s, colour on the row's %s" % [named, glyphs, pieces.size(), piece.shape if piece != null else "none", row["shape"], EventKinds.cause_color(id) == (piece.color if piece != null else Color.BLACK)])
 		_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + id)
 
+	_fresh()
+	_game.run.parts.assign(["hot_rivets", "hot_rivets"])
+	events.cause_fired.emit("wrecking_ball", null, AT)
+	_check("a repeated part cannot explain a trick", _why.callouts().is_empty(), str(_why.callouts()))
+	_game.run.parts.append("rivet_plating")
+	events.cause_fired.emit("wrecking_ball", null, AT)
+	var actual: Array = _why.callouts()
+	_check("shows the two distinct parts held", actual.size() == 1 and actual[0].part_icons == [
+		Parts.icon_of("hot_rivets"), Parts.icon_of("rivet_plating")], str(actual[0].part_icons) if actual else "no callout")
+	_game.run.parts.assign(["double_feed", "hot_rivets", "loose_trigger", "long_barrel", "focus_lens", "live_line",
+		"cross_split", "pin_setter", "arc_coil", "drop_weight"])
 	_fresh()
 	events.cause_fired.emit("wrecking_ball", null, AT)
 	var first = _why.callouts()[0]
@@ -170,6 +189,8 @@ func _run() -> void:
 	events.cause_fired.emit("wrecking_ball", null, AT)
 	events.cause_fired.emit("tesla_pylon", null, AT)
 	events.cause_fired.emit("pinwheel", null, AT)
+	var calm: Array = _why.callouts()
+	_check("two tricks at one target stay legible", calm.size() == 2 and not calm[0].get_global_rect().grow(4.0).intersects(calm[1].get_global_rect()), "two separate plates")
 	_check("WY2-4 calm", not _why.fight() and _why.callouts().size() == 2, "when calm three rows drew %d callouts" % _why.callouts().size())
 	_fresh()
 	events.player_hit.emit(1.0, "test")
@@ -225,9 +246,23 @@ func _run() -> void:
 			print("   placement for %s went to %s" % [anchor, spot])
 	_check("WY2 placement", clear_all, "five anchors, including the reticle's own, land on screen and off the reticle")
 
+	for x in [-100, 100]:
+		var spot := WhyCallout.place(SCREEN * 0.5 + Vector2(x, 0.0), WhyCallout.SIZE, SCREEN)
+		_check("stays on the side that sparked", (spot.x + WhyCallout.SIZE.x * 0.5 - SCREEN.x * 0.5) * x > 0, str(spot))
+	var small := Vector2(1280, 720)
+	var ticket := Rect2(38, 216, 282, 94)
+	var first_box := Rect2(WhyCallout.place(Vector2.ZERO, WhyCallout.SIZE, small, [ticket]), WhyCallout.SIZE)
+	var next_box := Rect2(WhyCallout.place(Vector2.ZERO, WhyCallout.SIZE, small, [ticket, first_box]), WhyCallout.SIZE)
+	_check("two tricks at the same edge clear the shift note", not ticket.intersects(first_box)
+		and not ticket.intersects(next_box) and not first_box.intersects(next_box), str([ticket, first_box, next_box]))
+	var arrow := Icons.shape("arrow").get_image()
+	var side := arrow.get_width()
+	_check("the arrow points from the parts to their result", arrow.get_pixel(roundi(side * 0.86), side >> 1).a > 0.8
+		and arrow.get_pixel(roundi(side * 0.86), roundi(side * 0.25)).a < 0.1, str(side))
 	var armed_before: int = _vfx.spawned.get("cause_armed", 0)
 	var shown_before: int = _banner.shown
 	events.cause_armed.emit("wrecking_ball")
+	events.cause_armed.emit("glacier_hull")
 	_check("WY2-5 armed", _vfx.spawned.get("cause_armed", 0) - armed_before == 3 and _banner.shown == shown_before and _banner.queued() == 0 and not _banner.showing() and _why.callouts().is_empty(),
 		"arming drew %d glyphs at the ball (two causes and the link), banner shown %d to %d, %d queued" % [_vfx.spawned.get("cause_armed", 0) - armed_before, shown_before, _banner.shown, _banner.queued()])
 	events.synergy_discovered.emit("wrecking_ball", "build", true)

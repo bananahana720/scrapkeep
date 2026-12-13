@@ -46,7 +46,9 @@ class MockEvents extends RefCounted:
 
 class MockGame extends RefCounted:
 	var events := MockEvents.new()
+	var run := {"parts": ["slag_furnace", "barbed_reel", "cap_relay", "overcharge_coil"]}
 	var camera = null
+	var presentation = null
 
 
 var _t := T.new("exp_element_timing_test")
@@ -215,7 +217,7 @@ func _check_synergies_and_why_callout() -> void:
 		_t.check("Synergies.row(%s) returns non-empty row with name" % id,
 			not row.is_empty() and String(row.get("name", "")) != "")
 		if row.has("callout"):
-			var icons := WhyCallout.callout_icons(String(id))
+			var icons := WhyCallout.callout_icons(String(id), [row.callout.a, row.callout.b])
 			_t.eq("WhyCallout.callout_icons(%s) returns 2 icons" % id, icons.size(), 2)
 		var key := WhyCallout.USE_PREFIX + String(id)
 		var resolved := ""
@@ -231,6 +233,8 @@ func _check_synergies_and_why_callout() -> void:
 	why.setup(mock_game, profile)
 	for id in ["slag_vent", "pack_relay", "nonexistent_synergy_id"]:
 		mock_game.events.cause_fired.emit(id, null, Vector3.ZERO)
+	_t.eq("first uses have callouts and unknown hits stay quiet", why.callouts().map(func(c): return c.id),
+		["slag_vent", "pack_relay"])
 	var fallback_row := Synergies.row("nonexistent_synergy_id")
 	_t.check("Synergies.row unknown id returns empty Dictionary safely", fallback_row.is_empty())
 	why.clear()

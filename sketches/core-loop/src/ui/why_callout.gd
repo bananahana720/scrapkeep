@@ -21,7 +21,7 @@ const CALM_SECONDS := 3.0
 const SIZE := Vector2(176.0, 62.0)
 const RETICLE_CLEAR := 70.0
 const BESIDE := 34.0
-const GLYPH := 30.0
+const GAP := 8.0
 const NAME_FONT := UiTokens.CAPTION
 const USE_PREFIX := "why:"
 
@@ -34,40 +34,39 @@ var _since := {}
 var _calm_left := 0.0
 
 
-static func callout_icons(id: String) -> Array:
-	var call := Synergies.callout(id)
-	if call.is_empty():
+static func callout_icons(id: String, held: Array) -> Array:
+	var row := Synergies.row(id)
+	if not row.has("callout"):
 		return []
-	var out: Array = []
-	for part_id in [call.get("a", ""), call.get("b", "")]:
-		var icon := Parts.icon_of(String(part_id))
-		if not Icons.has(icon):
-			return []
-		out.append(icon)
-	return out
-
-
-static func place(anchor: Vector2, part: Vector2, screen: Vector2) -> Vector2:
-	var area := Rect2(screen.x * ScreenRegions.SIDE_MARGIN, ScreenRegions.rect("toasts", screen).end.y,
-		screen.x * (1.0 - 2.0 * ScreenRegions.SIDE_MARGIN), 0.0)
-	area.size.y = ScreenRegions.rect("prompts", screen).position.y - area.position.y
-	var spot := _clamp(anchor + Vector2(BESIDE, -part.y * 0.5), part, area)
-	var zone := Rect2(screen * 0.5 - Vector2.ONE * RETICLE_CLEAR, Vector2.ONE * RETICLE_CLEAR * 2.0)
-	if Rect2(spot, part).intersects(zone):
-		var right := _clamp(Vector2(zone.end.x + 8.0, spot.y), part, area)
-		var left := _clamp(Vector2(zone.position.x - 8.0 - part.x, spot.y), part, area)
-		if not Rect2(right, part).intersects(zone):
-			spot = right
-		elif not Rect2(left, part).intersects(zone):
-			spot = left
+	var first := ""
+	for part in held:
+		if part == first or Parts.maker_of(part) != row.maker:
+			continue
+		if first == "":
+			first = part
 		else:
-			spot = _clamp(Vector2(spot.x, zone.position.y - 8.0 - part.y), part, area)
-	return spot
+			return [Parts.icon_of(first), Parts.icon_of(part)]
+	return []
 
 
-static func _clamp(spot: Vector2, part: Vector2, area: Rect2) -> Vector2:
-	return Vector2(clampf(spot.x, area.position.x, maxf(area.position.x, area.end.x - part.x)),
-		clampf(spot.y, area.position.y, maxf(area.position.y, area.end.y - part.y)))
+static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Array[Rect2] = []) -> Vector2:
+	var middle := screen.x * 0.5
+	var edge := screen.x * (0.5 - ScreenRegions.SIDE_MARGIN) - part.x
+	var top := ScreenRegions.rect("toasts", screen).end.y
+	var bottom := ScreenRegions.rect("prompts", screen).position.y - part.y
+	var reach := absf(anchor.x - middle) + BESIDE
+	if reach > edge:
+		reach -= part.x + 2.0 * BESIDE
+	var y := clampf(anchor.y - part.y * 0.5, top, bottom)
+	var inner := RETICLE_CLEAR + GAP
+	for row in [y, bottom, top]:
+		for offset: float in [clampf(reach, inner, edge), inner, edge]:
+			var x := middle - offset - part.x if anchor.x < middle else middle + offset
+			var spot := Vector2(x, row).round()
+			var box := Rect2(spot, part).grow(GAP)
+			if not blocked.any(func(other: Rect2): return box.intersects(other)):
+				return spot
+	return Vector2(middle + inner, y).round()
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -129,33 +128,33 @@ func fight() -> bool:
 
 
 func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
-	var icons := callout_icons(id)
-	if icons.is_empty() or EventKinds.cause_row(id).is_empty():
-		return
 	if float(_since.get(id, COOLDOWN)) < COOLDOWN:
 		return
 	if _pieces.size() >= (FIGHT_LIMIT if fight() else CALM_LIMIT):
 		return
+	var row := EventKinds.cause_row(id)
+	if row.is_empty():
+		return
+	var icons := callout_icons(id, game.run.parts)
+	if icons.is_empty():
+		return
 	_since[id] = 0.0
 	var piece := Piece.new()
 	piece.id = id
-	piece.shape = String(EventKinds.cause_row(id)["shape"])
+	piece.shape = row.shape
 	piece.color = EventKinds.cause_color(id)
 	piece.part_icons = icons
-	piece.target = target
-	piece.at = at
 	var key := USE_PREFIX + id
 	if profile != null and profile.uses(key) < NAME_USES:
-		var syn_row := Synergies.row(id)
-		piece.label = String(syn_row.get("name", "")) if not syn_row.is_empty() else String(Synergies.callout(id).get("words", ""))
+		piece.label = Synergies.row(id).name
 		profile.add_use(key)
 	else:
-		piece.label = String(Synergies.callout(id).get("words", ""))
+		piece.label = Synergies.callout(id).words
 	piece.size = SIZE
 	piece.custom_minimum_size = SIZE
 	add_child(piece)
+	_place(piece, target, at)
 	_pieces.append(piece)
-	_place(piece)
 
 
 var _why_accum := 0.0
@@ -180,29 +179,32 @@ func step(delta: float) -> void:
 	_calm_left = calm_left_after(_calm_left, delta, get_tree() if is_inside_tree() else null)
 	for id in _since:
 		_since[id] += delta
-	var in_fight := fight()
-	for piece in _pieces.duplicate():
-		var prev_age: float = piece.age
+	for i in range(_pieces.size() - 1, -1, -1):
+		var piece: Piece = _pieces[i]
 		piece.age += delta
 		if piece.age >= RUN:
-			_pieces.erase(piece)
+			_pieces.remove_at(i)
 			piece.queue_free()
 		else:
-			_place(piece)
-			if not in_fight or piece.age < SNAP_S + 0.05 or int(floorf(piece.age * 30.0)) != int(floorf(prev_age * 30.0)):
+			piece.modulate.a = minf(1.0, (RUN - piece.age) / (RUN * 0.2))
+			if piece.age - delta < SNAP_S and not UiTokens.reduced_motion:
 				piece.queue_redraw()
 
 
-func _place(piece: Control) -> void:
+func _place(piece: Piece, target: Node3D, at: Vector3) -> void:
 	var screen := get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
-	var world: Vector3 = piece.at
-	if piece.target != null and is_instance_valid(piece.target):
-		world = piece.target.global_position + Vector3.UP
+	var world := target.global_position + Vector3.UP if is_instance_valid(target) else at
 	var anchor := screen * 0.5
-	var cam: Camera3D = game.camera.cam if game != null and game.camera != null else null
+	var cam: Camera3D = game.camera.cam if game.camera != null else null
 	if cam != null and cam.is_inside_tree() and not cam.is_position_behind(world):
 		anchor = cam.unproject_position(world)
-	piece.position = place(anchor, piece.size, screen)
+	var blocked: Array[Rect2] = []
+	var flourish = game.presentation.flourish if game.presentation != null else null
+	if flourish != null and flourish.playing:
+		blocked = flourish.keep_clear_rects()
+	for other in _pieces:
+		blocked.append(other.get_rect())
+	piece.position = place(anchor, piece.size, screen, blocked)
 
 
 class Piece extends Control:
@@ -212,8 +214,6 @@ class Piece extends Control:
 	var part_icons: Array = []
 	var label := ""
 	var age := 0.0
-	var target: Node3D
-	var at := Vector3.ZERO
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,47 +226,23 @@ class Piece extends Control:
 		return [color.lightened(0.35)] if label != "" else []
 
 	func _draw() -> void:
-		var p := clampf(age / RUN, 0.0, 1.0)
-		var fade := clampf((1.0 - p) / 0.2, 0.0, 1.0)
-		var rm := UiTokens.reduced_motion
-		var snap := 1.0 if rm else ease(clampf(age / SNAP_S, 0.0, 1.0), 0.35)
-		var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
-		var lifted := UiTokens.lift_contrast(color, keeper_fill, 4.5)
-		var backdrop := Rect2(Vector2.ZERO, SIZE)
-		UiDraw.hand_plate(self, backdrop, UiTokens.Hand.KEEPER, fade, Color(lifted, 0.65))
-		var y := GLYPH * 0.5 + 8.0
-		var first := Vector2(GLYPH * 0.5 + 10.0, y)
-		var second := first + Vector2(lerpf(GLYPH * 2.1, GLYPH * 1.15, snap), 0.0)
-		_icon(first, part_icons[0], fade, lifted)
-		_icon(second, part_icons[1], fade, lifted)
-		if snap > 0.65:
-			var mid := (first + second) * 0.5
-			draw_line(mid + Vector2(-3.5, 0.0), mid + Vector2(3.5, 0.0), Color(UiDraw.OUTLINE, fade), 4.0)
-			draw_line(mid + Vector2(0.0, -3.5), mid + Vector2(0.0, 3.5), Color(UiDraw.OUTLINE, fade), 4.0)
-			draw_line(mid + Vector2(-3.0, 0.0), mid + Vector2(3.0, 0.0), Color(lifted.lightened(0.35), fade), 2.0)
-			draw_line(mid + Vector2(0.0, -3.0), mid + Vector2(0.0, 3.0), Color(lifted.lightened(0.35), fade), 2.0)
-		var from := second + Vector2(GLYPH * 0.62, 0.0)
-		var reach := 1.0 if rm else clampf((p - 0.16) / 0.18, 0.0, 1.0)
-		var to := from + Vector2(GLYPH * 0.85 * reach, 0.0)
-		if reach > 0.0:
-			draw_line(from, to, Color(UiDraw.OUTLINE, fade), 5.2)
-			draw_line(from, to, Color(lifted, fade), 2.8)
-			draw_colored_polygon(PackedVector2Array([to + Vector2(7.0, 0.0), to + Vector2(-2.0, -6.0), to + Vector2(-2.0, 6.0)]), Color(lifted, fade))
-		var pop := 1.0 if rm else clampf((p - 0.34) / 0.16, 0.0, 1.0)
-		if pop > 0.0:
-			_glyph(to + Vector2(GLYPH * 0.72, 0.0), shape, lerpf(0.6, 1.0, pop), fade * pop, lifted)
-		if label != "":
-			var font := UiFonts.bold()
-			var at_label := Vector2(10.0, GLYPH + 24.0)
-			var text_col := UiTokens.lift_contrast(color.lightened(0.35), keeper_fill, 4.5)
-			draw_string_outline(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20.0, NAME_FONT, 4, Color(UiDraw.OUTLINE, fade))
-			draw_string(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20.0, NAME_FONT, Color(text_col, fade))
-
-	func _glyph(centre: Vector2, silhouette: String, scale_by: float, alpha: float, lifted: Color) -> void:
-		var side := GLYPH * scale_by
-		UiDraw.badge_circle(self, centre, side * 0.56, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.25), lifted, alpha)
-		UiDraw.icon(self, Icons.shape(silhouette), Rect2(centre - Vector2.ONE * side * 0.42, Vector2.ONE * side * 0.84), Color(lifted, alpha))
-
-	func _icon(centre: Vector2, icon: String, alpha: float, lifted: Color) -> void:
-		UiDraw.badge_circle(self, centre, GLYPH * 0.54, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.25), lifted, alpha)
-		UiDraw.icon(self, Icons.texture(icon), Rect2(centre - Vector2.ONE * GLYPH * 0.42, Vector2.ONE * GLYPH * 0.84), Icons.tint(icon, Color(lifted, alpha)))
+		var fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
+		var ink := UiTokens.lift_contrast(color, fill)
+		var text := UiTokens.lift_contrast(color.lightened(0.35), fill)
+		UiDraw.pill(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5), fill, ink)
+		for i in 2:
+			var icon: String = part_icons[i]
+			var box := Rect2(17.0 + i * 44.0, 8.0, 24.0, 24.0)
+			draw_texture_rect(Icons.texture(icon), box, false, Icons.tint(icon, text))
+		draw_line(Vector2(46, 20), Vector2(56, 20), ink, 2.0)
+		draw_line(Vector2(51, 15), Vector2(51, 25), ink, 2.0)
+		draw_texture_rect(Icons.shape("arrow"), Rect2(93, 10, 20, 20), false, ink)
+		var snap := 1.0 if UiTokens.reduced_motion else ease(minf(age / SNAP_S, 1.0), 0.35)
+		var centre := Vector2(137, 20)
+		var radius := lerpf(12.0, 15.0, snap)
+		draw_circle(centre, radius, ink, true, -1.0, true)
+		draw_texture_rect(Icons.shape(shape), Rect2(centre - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, fill)
+		var font := UiFonts.bold()
+		var baseline := Vector2(10, 52)
+		draw_string_outline(font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x - 20.0, NAME_FONT, 2, UiDraw.OUTLINE)
+		draw_string(font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x - 20.0, NAME_FONT, text)

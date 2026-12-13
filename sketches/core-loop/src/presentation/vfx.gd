@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -63,6 +64,8 @@ var spawned := {}
 
 var _glyphs: Array = []
 var _meshes := {}
+var _mark := QuadMesh.new()
+var _armed_at := -INF
 var _sparkles: Array = []
 var _sparkle_next := 0
 var _scrap_sparkle_frame := -1
@@ -339,10 +342,13 @@ const ARMED_SECONDS := 0.6
 
 
 func _on_cause_armed(id: String) -> void:
+	if _clock == _armed_at:
+		return
 	var row: Dictionary = Synergies.row(id)
 	var shapes: Array = EventKinds.cause_glyphs(row["tags"]) if row.has("tags") else []
 	if shapes.is_empty() or EventKinds.cause_row(id).is_empty():
 		return
+	_armed_at = _clock
 	var tint := EventKinds.cause_color(id)
 	var side := Vector3.RIGHT
 	if camera != null and camera.cam != null:
@@ -547,6 +553,7 @@ func clear_rings() -> void:
 
 
 func clear() -> void:
+	_armed_at = -INF
 	for g in _glyphs:
 		g["t"] = 1.0
 		g["node"].visible = false
@@ -738,25 +745,30 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		if kind in MOOK_GLYPH_KINDS:
 			_bucket_mook_glyphs += 1
 	var node: MeshInstance3D = slot["node"]
-	node.mesh = _meshes.get(silhouette, _meshes["flash"])
+	var mark := kind == "cause_fired" or (kind == "cause_armed" and facing == Vector3.ZERO)
+	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
-	slot["basis"] = _facing_basis(silhouette, facing)
+	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
 	slot["t"] = 0.0
 	slot["life"] = maxf(0.05, life)
 	slot["from"] = size_from
 	slot["to"] = size_to
-	slot["spin"] = 3.0 if silhouette in ["star", "burst", "diamond", "square", "core"] else 0.0
-	var pop: bool = silhouette in POP_SHAPES or not _meshes.has(silhouette)
+	slot["spin"] = 3.0 if not mark and silhouette in ["star", "burst", "diamond", "square", "core"] else 0.0
+	var pop: bool = not mark and (silhouette in POP_SHAPES or not _meshes.has(silhouette))
 	slot["alpha"] = FlashGuard.alpha(governed.x) if pop else FlashGuard.info(governed.x)
-	var ink_mode := 0 if silhouette in INK_SHAPES else 1
+	var ink_mode := 2 if mark else (0 if silhouette in INK_SHAPES else 1)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
 	var mat = slot["mat"]
 	if mat is ShaderMaterial:
 		mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
 		mat.set_shader_parameter("mode", ink_mode)
+		if mark:
+			mat.set_shader_parameter("erosion_mask", IconShapes.shape(silhouette))
+			mat.set_shader_parameter("erosion_channel", 3)
+		mat.set_shader_parameter("erosion_cutoff", 0.38 if mark else 0.0)
 	node.visible = true
 	spawned[kind] = spawned.get(kind, 0) + 1
 	_draw_glyph(slot)

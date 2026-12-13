@@ -273,6 +273,15 @@ func _motifs() -> void:
 	var order: Array = _audio.cue_log.filter(func(e): return (e[0] == "cause_armed" or e[0] == "cause_fired") and e[2] == "now").map(func(e): return e[1])
 	if order != phrase:
 		bad.append("%s armed and fired together played %s want %s" % [first_id, order, phrase])
+	events.run_started.emit("pylon_engineer")
+	_step(5.0)
+	_fresh()
+	for id in ["shrapnel_bloom", "storm_lattice", "slag_vent"]:
+		events.cause_armed.emit(id)
+	events.cause_fired.emit("slag_vent", null, Vector3.ZERO)
+	_step(0.5)
+	var shared := _logged("cause_armed") + _logged("cause_fired")
+	_t.eq("one Redjaw pickup plays one opening and the effect that fired", shared, _notes("slag_vent"))
 	_t.check("HLs-5 arm two notes, resolve on the first firing, then once per 4 s", bad.is_empty(), "%d motifs; off: %s" % [EventKinds.CAUSE_ROWS.size(), bad])
 
 

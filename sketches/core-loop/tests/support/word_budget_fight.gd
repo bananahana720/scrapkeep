@@ -102,7 +102,10 @@ func _stage_fight() -> void:
 		"mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ahead, "haul": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
 	hud.key_glyphs.step(2.0, view)
+	var hand: Array = game.run.parts.duplicate()
+	game.run.parts.assign(["double_feed", "hot_rivets"])
 	game.events.cause_fired.emit("wrecking_ball", null, game.player.ball_position())
+	game.run.parts.assign(hand)
 	if _repeat_find:
 		game.presentation.ceremony._mark_seen("boost_coil")
 		game.presentation.banner._mark_seen("part:boost_coil")
