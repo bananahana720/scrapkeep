@@ -160,6 +160,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.setup(tuning, state)
 	_rigid.intent = intent
 	_rigid.kit = kit
+	_rigid.drives_contact = _drives_contact
 	_rigid.velocity_setting.connect(_keep_spin)
 	_rigid.teleporting.connect(_spin_clear)
 	_rigid.enemy_touched.connect(_on_enemy_touched)
@@ -2024,8 +2025,12 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
+func resolving_contact(enemy: Node3D, kind: String) -> bool:
+	return _strike_target == enemy and _strike_kind == kind
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
-	if _strike_target == enemy and _strike_kind == kind:
+	if resolving_contact(enemy, kind):
 		return _approach_speed
 	return state.velocity.length()
 
@@ -2043,6 +2048,20 @@ func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) ->
 	_approach_speed = outer_speed
 
 
+func _stomping(before: Vector3, normal: Vector3) -> bool:
+	return before.y < -STOMP_SPEED and normal.y > 0.3
+
+
+func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	return _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING
+
+
+# A normal collision keeps Jolt's velocity. Only these contacts choose their own exit.
+func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
+		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
+
+
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
@@ -2055,18 +2074,18 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
-	if before.y < -STOMP_SPEED and normal.y > 0.3:
+	if _stomping(before, normal):
 		refresh_air()
 		kit.rewind_left = 0.0
 		state.impact = maxf(state.impact, -before.y)
 		var out: Vector3 = _rigid.stomp_exit(before, tuning.f("jump_speed") * 0.95)
-		if not Augments.holding(kit) and not state.velocity.is_equal_approx(out):
+		if not Augments.holding(kit) and (not state.velocity.is_equal_approx(out) or not _rigid.launched_clear(normal)):
 			set_velocity_now(out)
 		enemy.knock(away * 0.6 + Vector3.DOWN * 0.2, 7.0 * _landing_mult)
 		shockwave.emit(enemy.global_position, 0.6)
 		_strike_body(enemy, STOMP, -before.y, -before.y)
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
-	elif _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING:
+	elif _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
 	elif _at_ram_speed(planar):
 		if _can_bowl(enemy):
@@ -2074,7 +2093,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 			_crushing[eid] = true
 			_crush_left[eid] = CRUSH_PASS
 			exceptions.hold(enemy)
-			if not _rigid.launched_clear(normal):
+			if not Augments.holding(kit) and _rigid.bowl_restores():
 				_rigid.set_velocity_now(before)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)

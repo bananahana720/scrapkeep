@@ -27,6 +27,8 @@ var _submitted := Vector3.INF
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
 var _launched := false
+var _solid_blocked := false
+var drives_contact: Callable
 var contact_velocity := Vector3.INF
 
 var _probe: ShapeCast3D
@@ -85,6 +87,7 @@ func set_active(active: bool) -> void:
 	_held_landing = null
 	if not active:
 		_touching.clear()
+		_solid_blocked = false
 	freeze = not active
 	set_collision_layer_value(2, active)
 	_probe.enabled = active
@@ -132,6 +135,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 	_touching.clear()
 	_submitted = Vector3.INF
 	_incoming = Vector3.INF
+	_solid_blocked = false
 	_pending_position = to
 	# A frozen RigidBody3D acts like a static body and reads linear_velocity as a conveyor speed.
 	# Deferred reset_physics_interpolation prevents a streak from the old spot before the next draw.
@@ -173,6 +177,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.angular_velocity = Vector3.ZERO
 	_solved = body_state.linear_velocity
 	_launched = _pending_velocity != null
+	_solid_blocked = false
 	if _pending_velocity != null:
 		body_state.linear_velocity = _pending_velocity
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
@@ -232,6 +237,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	# Passive drag isn't a change of heading chosen by a launch.
 	if not _launched:
 		_solved = body_state.linear_velocity
+	var contact_travel := _contact_travel(body_state)
+	if contact_travel.is_finite():
+		body_state.linear_velocity = contact_travel
+		state.velocity = contact_travel
 	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
@@ -267,17 +276,53 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_land_held(body_state)
 
 
+# Launches on an enemy-contact tick read pre-contact travel unless a world wall blocked it.
+func _contact_travel(body_state: PhysicsDirectBodyState3D) -> Vector3:
+	if _launched or _met.is_empty() or not _incoming.is_finite() or not drives_contact.is_valid():
+		return Vector3.INF
+	for body in _met:
+		if not is_instance_valid(body):
+			return Vector3.INF
+		var normal := Contact.normal_between(body_state.transform.origin, body.global_position)
+		if not drives_contact.call(body, _incoming, normal):
+			_solid_blocked = true
+			return Vector3.INF
+	var faces: Array[Vector3] = []
+	for i in body_state.get_contact_count():
+		if not Rules.world_face(body_state.get_contact_collider_object(i)):
+			continue
+		var n := body_state.get_contact_local_normal(i)
+		var into := _incoming.dot(n)
+		if into >= 0.0:
+			continue
+		if n.y <= Tuning.MAX_SLOPE_DOT and into < -Contact.MIN_CLOSING:
+			_solid_blocked = true
+			return Vector3.INF
+		faces.append(n)
+	if faces.size() > 1:
+		faces.sort_custom(func(a: Vector3, b: Vector3): return a.y > b.y if a.y != b.y else (a.x < b.x if a.x != b.x else a.z < b.z))
+	var travel := _incoming
+	for n in faces:
+		var into := travel.dot(n)
+		if into < 0.0:
+			travel -= n * into
+	return travel
+
+
 func _contact_launch() -> bool:
 	return _launched and contact_velocity.is_finite() and _submitted.is_finite()
 
 
-# A jump can add lift without choosing the direction Jolt deflected the ball.
+# A light body cannot take a launch, wall bounce or an earlier rebound away.
+func bowl_restores() -> bool:
+	return not contact_velocity.is_finite() or (_pending_velocity == null and not _launched and not _solid_blocked)
+
+
 func stomp_exit(before: Vector3, lift: float) -> Vector3:
-	var out := Vector3(before.x, lift, before.z)
-	if _contact_launch():
-		if not is_equal_approx(_submitted.x, _solved.x) or not is_equal_approx(_submitted.z, _solved.z):
-			out = _submitted
-		out.y = maxf(_submitted.y, lift)
+	if bowl_restores():
+		return Vector3(before.x, lift, before.z)
+	var out: Vector3 = state.velocity
+	out.y = maxf(out.y, lift)
 	return out
 
 
@@ -322,6 +367,8 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 	if kit == null:
 		return
 	if kit.slam_landed > 0.0:
+		if not Augments.holding(kit):
+			_launched = true
 		slammed.emit(body_state.transform.origin, kit.slam_landed, kit.slam_flat)
 		kit.slam_landed = 0.0
 	if kit.mount_planted:

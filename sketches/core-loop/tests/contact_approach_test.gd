@@ -20,8 +20,9 @@ class Post extends CharacterBody3D:
 	var approach := 0.0
 	var rebounded := false
 
-	func _init(at: Vector3) -> void:
+	func _init(at: Vector3, post_weight := 5.0) -> void:
 		position = at
+		weight = post_weight
 		collision_layer = 4
 		collision_mask = 0
 		add_to_group("enemy")
@@ -58,11 +59,39 @@ func _run() -> void:
 		await _held_haul(hz)
 		await _shoulder_stomp(hz)
 		await _launch_stomp(hz, "surge", false)
-		for move in ["surge", "sprint", "jump"]:
+		for move in ["none", "surge", "boost", "sprint", "nitro", "jump", "aim_side"]:
 			await _launch_stomp(hz, move, true)
 		await _launch_stomp(hz, "sprint", true, 32.0)
 		for pilot in ["runner_gunner", "pylon_engineer", "tally", "tarn"]:
 			await _gear_bowl(hz, pilot)
+		for spec in [
+			["runner_gunner", "none", ""],
+			["runner_gunner", "jump", ""],
+			["runner_gunner", "nitro", "r_nitro"],
+			["pylon_engineer", "boost", ""],
+			["tally", "surge", ""],
+			["tarn", "claw", ""],
+		]:
+			await _direct_contact(hz, spec[0], spec[1], spec[2])
+		await _direct_contact(hz, "runner_gunner", "jump", "", 1.0)
+		await _direct_contact(hz, "pylon_engineer", "grapple", "", 1.0)
+		for spec in [
+			["runner_gunner", "none", 1, Vector3.RIGHT],
+			["runner_gunner", "none", -1, Vector3.RIGHT],
+			["tally", "surge", 1, Vector3.RIGHT],
+			["tarn", "aim_away", 1, Vector3.LEFT],
+			["runner_gunner", "none", 0, Vector3.RIGHT],
+			["tally", "surge", 0, Vector3.RIGHT],
+			["pylon_engineer", "boost", 0, Vector3.RIGHT],
+			["tarn", "aim_away", 0, Vector3.LEFT],
+		]:
+			await _heavy_contact(hz, spec[0], spec[1], spec[2], spec[3])
+		for spec in [
+			["tally", "surge", false],
+			["pylon_engineer", "boost", false],
+			["runner_gunner", "none", true],
+		]:
+			await _wall_contact(hz, spec[0], spec[1], spec[2])
 		await _live_push(hz)
 		await _instant_push(hz, false)
 		await _instant_push(hz, true)
@@ -72,7 +101,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _start(velocity: Vector3, pilot := "runner_gunner") -> void:
+func _start(velocity: Vector3, pilot := "runner_gunner", tree_node := "", aim_dir := Vector3.ZERO) -> void:
 	world = Node3D.new()
 	root.add_child(world)
 	var events := GameEvents.new()
@@ -82,6 +111,12 @@ func _start(velocity: Vector3, pilot := "runner_gunner") -> void:
 	player.setup(Tuning.new(), events, START)
 	player.source = Intent.Scripted.new()
 	player.fit_class(ClassDef.by_id(pilot))
+	if aim_dir != Vector3.ZERO:
+		player.drive_basis = Basis.looking_at(aim_dir, Vector3.UP)
+	if tree_node != "":
+		player.tree.allowed = UpgradeTree.DEPTHS
+		for id in UpgradeTree.path_to(pilot, tree_node):
+			player.tree.pick(id)
 	player.reset_to(START, velocity)
 	player.struck.connect(func(post, kind, _force):
 		post.strike = kind
@@ -188,17 +223,38 @@ func _held_haul(hz: int) -> void:
 	world.free()
 
 
-# Only Surge changes horizontal speed. An ordinary sprint and jump keep the roll.
-func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void:
-	_start(Vector3(12, -8, across) if shoulder else Vector3(10, -10, 0), "tally" if move == "surge" else "runner_gunner")
-	var label := "%s on %s stomp at %d Hz" % [move, "shoulder" if shoulder else "top", hz]
-	if across > 0.0:
-		label += " with sideways speed"
+func _wire_launch(move: String) -> Array:
 	var launches := []
 	if move == "jump":
 		player.events.jumped.connect(func(_air): launches.append(Engine.get_physics_frames()))
-	else:
+	elif move == "boost":
+		player.events.boosted.connect(func(_dir): launches.append(Engine.get_physics_frames()))
+	elif move != "none":
 		player.events.dashed.connect(func(_dir): launches.append(Engine.get_physics_frames()))
+	return launches
+
+
+func _press_move(move: String) -> void:
+	if move == "jump":
+		player.source.press = {"jump_pressed": true}
+	elif move == "boost":
+		player.source.press = {"shift_pressed": true}
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+	elif move != "none":
+		player.source.press = {"shift_pressed": true}
+		player.source.hold = {"shift_held": true}
+
+
+# Travel-following launches accelerate along incoming roll; plain sprint and jump keep it; aimed moves keep their sign.
+func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void:
+	var pilots := {"surge": "tally", "boost": "pylon_engineer", "aim_side": "tarn"}
+	_start(Vector3(12, -8, across) if shoulder else Vector3(10, -10, 0),
+		String(pilots.get(move, "runner_gunner")), "r_nitro" if move == "nitro" else "",
+		Vector3.FORWARD if move == "aim_side" else Vector3.RIGHT)
+	var label := "%s on %s stomp at %d Hz" % [move, "shoulder" if shoulder else "top", hz]
+	if across > 0.0:
+		label += " with sideways speed"
+	var launches := _wire_launch(move)
 	await physics_frame
 	var dt := 1.0 / hz
 	var v: Vector3 = player.state.velocity
@@ -209,26 +265,174 @@ func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void
 	await physics_frame
 	await physics_frame
 	var incoming: Vector3 = player.state.velocity
-	if move == "jump":
-		player.source.press = {"jump_pressed": true}
-	else:
-		player.source.press = {"shift_pressed": true}
-		player.source.hold = {"shift_held": true}
+	_press_move(move)
 	await physics_frame
-	t.check(label + " coincides with contact", post.tick >= 0 and launches == [post.tick] and post.strike == "stomp", str(launches, post.tick, post.strike))
+	var hit_ok: bool = post.tick >= 0 and post.strike == "stomp" \
+		and (move == "none" or launches == [post.tick]) \
+		and (not shoulder or across > 0.0 or (post.normal.y > 0.3 and post.normal.y <= Tuning.MAX_SLOPE_DOT))
+	t.check(label + " coincides with contact", hit_ok, str(launches, " ", post.tick, " ", post.strike, " ", post.normal))
 	t.near(label + " scores the incoming fall", post.approach, -incoming.y, 0.001)
-	var roll := incoming.x
-	if move == "surge":
-		roll = player.body().linear_velocity.x
-		t.check(label + " produces a horizontal launch", absf(roll) > absf(v.x), str(roll))
 	var lift: float = player.tuning.f("jump_speed") * (1.0 if move == "jump" else 0.95)
-	t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
 	t.near(label + " keeps the lift", player.state.velocity.y, lift, 0.001)
-	if across > 0.0:
-		t.near(label + " keeps the tangent", player.state.velocity.z, incoming.z, 0.001)
+	var roll := incoming.x
+	if move == "aim_side":
+		t.check(label + " keeps aimed -Z exit", player.state.velocity.z < -20.0 and absf(player.state.velocity.x) < 0.05, str(player.state.velocity))
+	else:
+		if move == "surge":
+			roll = player.body().linear_velocity.x
+			t.check(label + " accelerates along the incoming roll", roll > incoming.x + 6.0, str(roll))
+			t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
+		elif move in ["boost", "nitro"]:
+			roll = player.state.velocity.x
+			t.check(label + " accelerates along the incoming roll",
+				roll > incoming.x + 6.0 and player.body().linear_velocity.x > incoming.x + 6.0,
+				"state=%s body=%s" % [str(player.state.velocity), str(player.body().linear_velocity)])
+			t.near(label + " keeps the roll", player.state.velocity.x, player.body().linear_velocity.x, 0.05)
+		else:
+			t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
+		if across > 0.0:
+			t.near(label + " keeps the tangent", player.state.velocity.z, incoming.z, 0.001)
+	player.source.press = {}
+	player.source.hold = {}
 	await physics_frame
 	var exit: Vector3 = player.body().linear_velocity
-	t.check(label + " carries both through the next step", exit.x * signf(roll) > absf(roll) * 0.99 and exit.y > absf(v.y), str(exit))
+	if move == "aim_side":
+		t.check(label + " carries aimed -Z through the next step", exit.z < -20.0 and absf(exit.x) < 0.05 and exit.y > lift * 0.9, str(exit))
+	else:
+		t.check(label + " carries both through the next step", exit.x > roll * 0.99 and exit.y > absf(v.y), str(exit))
+	world.free()
+
+
+# Direct non-bow contact with a light body keeps incoming roll, jump, or signed launch.
+func _direct_contact(hz: int, pilot: String, move: String, tree_node := "", weight := 0.4) -> void:
+	_start(Vector3(12.0, 0.0, 0.0), pilot, tree_node, Vector3.RIGHT)
+	var label := "weight %.1f (%s %s) at %d Hz" % [weight, pilot, move, hz]
+	var launches := _wire_launch(move)
+	await physics_frame
+	await physics_frame
+	var dt := 1.0 / float(hz)
+	var at: Vector3 = player.ball_position()
+	var incoming: Vector3 = player.state.velocity
+	var post := Post.new(at + Vector3(1.97, incoming.y * dt, 0.0), weight)
+	world.add_child(post)
+	if move == "grapple":
+		player.grapple_to(at + Vector3.LEFT * 10.0)
+		player.source.hold = {"harpoon_held": true}
+	else:
+		_press_move(move)
+	await physics_frame
+	var hit_ok: bool = post.tick >= 0 and post.strike == "ram" and not post.rebounded \
+		and (move in ["none", "grapple"] or launches == [post.tick])
+	t.check(label + " contacts on tick", hit_ok,
+		"launches=%s tick=%d strike=%s rebounded=%s" % [str(launches), post.tick, post.strike, str(post.rebounded)])
+	var after: Vector3 = player.state.velocity
+	if weight == 1.0:
+		var held: bool = player.grapple_rig_state().hooked if move == "grapple" else after.y >= 12.9
+		t.check(label + " keeps the solid deflection and the chosen action",
+			held and after.x < 0.0 and after.x > -incoming.x, str(after))
+		world.free()
+		return
+	player.source.press = {}
+	player.source.hold = {}
+	await physics_frame
+	var exit: Vector3 = player.body().linear_velocity
+	var gain := {"claw": 10.0, "boost": 8.0, "surge": 6.0, "nitro": 6.0}
+	if move == "none":
+		t.check(label + " bowls through at incoming +X", after.x >= incoming.x - 0.05 and exit.x >= incoming.x - 0.05,
+			"incoming.x=%.3f after=%s exit=%s" % [incoming.x, str(after), str(exit)])
+	elif move == "jump":
+		t.check(label + " keeps jump +Y and forward +X",
+			after.x >= incoming.x - 0.05 and after.y >= 12.9 and exit.x >= incoming.x - 0.1 and exit.y > 11.5,
+			"after=%s exit=%s" % [str(after), str(exit)])
+	else:
+		var floor_x: float = incoming.x + float(gain[move])
+		t.check(label + " keeps forward launch", after.x > floor_x and exit.x > floor_x,
+			"incoming.x=%.3f after=%s exit=%s" % [incoming.x, str(after), str(exit)])
+	world.free()
+
+
+# Heavy contact rebounds cleanly alone or alongside a light body in either order, while aimed escape clears.
+func _heavy_contact(hz: int, pilot: String, move: String, light_order := 0, aim_dir := Vector3.RIGHT) -> void:
+	_start(Vector3(15.0, 0.0, 0.0), pilot, "", aim_dir)
+	var kind := "heavy" if light_order == 0 else ("heavy-first+light" if light_order > 0 else "light-first+heavy")
+	var label := "%s (%s %s) at %d Hz" % [kind, pilot, move, hz]
+	var launches := _wire_launch(move)
+	await physics_frame
+	await physics_frame
+	var dt := 1.0 / float(hz)
+	var at: Vector3 = player.ball_position()
+	var incoming: Vector3 = player.state.velocity
+	var heavy: Post
+	var light: Post = null
+	if light_order == 0:
+		heavy = Post.new(at + Vector3(2.0 - 0.03, incoming.y * dt, 0.0), 5.0)
+	else:
+		var heavy_x := (1.97 if light_order > 0 else 1.98) - 0.03
+		var light_x := (1.98 if light_order > 0 else 1.97) - 0.03
+		heavy = Post.new(at + Vector3(heavy_x, incoming.y * dt, -0.35), 5.0)
+		light = Post.new(at + Vector3(light_x, incoming.y * dt, 0.35), 0.4)
+	world.add_child(heavy)
+	if light != null:
+		world.add_child(light)
+	_press_move(move)
+	await physics_frame
+	var hit_ok: bool = heavy.tick >= 0 and heavy.rebounded and (move == "none" or launches == [heavy.tick]) \
+		and (light == null or (light.tick == heavy.tick and light.strike == "ram"))
+	t.check(label + " contacts on tick", hit_ok,
+		"heavy=%d light=%d rebounded=%s launches=%s" % [heavy.tick, light.tick if light != null else -1, str(heavy.rebounded), str(launches)])
+	var after: Vector3 = player.state.velocity
+	player.source.press = {}
+	player.source.hold = {}
+	await physics_frame
+	var exit: Vector3 = player.body().linear_velocity
+	var min_back := -5.0 if light == null else -3.0
+	if move == "aim_away":
+		t.check(label + " preserves aimed -X escape", after.x < -20.0 and exit.x < -20.0,
+			"after=%s exit=%s" % [str(after), str(exit)])
+	elif move == "none":
+		t.check(label + " preserves heavy rebound", after.x < min_back and exit.x < min_back,
+			"after=%s exit=%s" % [str(after), str(exit)])
+	else:
+		t.check(label + " rebounds without reverse launch",
+			after.x < min_back and after.x > -15.0 and exit.x < min_back and exit.x > -15.0 and (light != null or absf(after.y) < 3.0),
+			"after=%s exit=%s" % [str(after), str(exit)])
+	world.free()
+
+
+# World wall bounces keep their outward sign for travel launches and against a simultaneous light body.
+func _wall_contact(hz: int, pilot: String, move: String, with_light: bool) -> void:
+	_start(Vector3(15.0, 0.0, 0.0), pilot, "", Vector3.RIGHT)
+	var label := "wall%s (%s %s) at %d Hz" % ["+light" if with_light else "", pilot, move, hz]
+	var launches := _wire_launch(move)
+	var bumps := []
+	player.events.bumped.connect(func(_at, _n, _speed): bumps.append(Engine.get_physics_frames()))
+	await physics_frame
+	await physics_frame
+	var dt := 1.0 / float(hz)
+	var at: Vector3 = player.ball_position()
+	var incoming: Vector3 = player.state.velocity
+	_wall(at + Vector3(1.5 - 0.03, 0.0, 0.0))
+	var light: Post = null
+	if with_light:
+		light = Post.new(at + Vector3(1.969 - 0.03, incoming.y * dt, 0.35), 0.4)
+		world.add_child(light)
+	_press_move(move)
+	await physics_frame
+	var after: Vector3 = player.state.velocity
+	if with_light:
+		t.check(label + " contacts wall and light on one tick",
+			bumps.size() == 1 and light.tick == bumps[0] and light.strike == "ram",
+			"bumps=%s light_tick=%d strike=%s" % [str(bumps), light.tick, light.strike])
+	else:
+		t.check(label + " coincides with wall bump", bumps.size() == 1 and launches == bumps,
+			"bumps=%s launches=%s" % [str(bumps), str(launches)])
+	player.source.press = {}
+	player.source.hold = {}
+	await physics_frame
+	var exit: Vector3 = player.body().linear_velocity
+	var cap := -1.0 if with_light else (-18.0 if move == "surge" else -8.0)
+	t.check(label + " keeps outward -X exit", after.x < cap and exit.x < cap,
+		"after=%s exit=%s" % [str(after), str(exit)])
 	world.free()
 
 
@@ -304,9 +508,10 @@ func _live_push(hz: int) -> void:
 	world.free()
 
 
-func _wall() -> void:
+func _wall(at := Vector3.INF) -> void:
 	var face := StaticBody3D.new()
-	face.position = player.ball_position() + Vector3.RIGHT * 2.3
+	face.position = at if at.is_finite() else player.ball_position() + Vector3.RIGHT * 2.3
+	face.collision_layer = 1
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1, 20, 20)
