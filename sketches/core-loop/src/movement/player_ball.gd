@@ -86,6 +86,9 @@ var chain := ChainState.new()
 var dunk := Dunk.new()
 var redline := Redline.new()
 var _landing_mult := 1.0
+var _strike_target: Node3D
+var _strike_kind := ""
+var _approach_speed := 0.0
 var set_piece_phase := Callable()
 var line_load_of := Callable()
 var _fire_latched := false
@@ -2016,6 +2019,26 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 	_on_enemy_touched(body, n)
 
 
+# Strikes are synchronous. Keep the approach available only while resolving this contact.
+func contact_speed_for(enemy: Node3D, kind: String) -> float:
+	if _strike_target == enemy and _strike_kind == kind:
+		return _approach_speed
+	return state.velocity.length()
+
+
+func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) -> void:
+	var outer_target := _strike_target
+	var outer_kind := _strike_kind
+	var outer_speed := _approach_speed
+	_strike_target = enemy
+	_strike_kind = kind
+	_approach_speed = maxf(0.0, approach)
+	struck.emit(enemy, kind, _landing_force(kind, force))
+	_strike_target = outer_target
+	_strike_kind = outer_kind
+	_approach_speed = outer_speed
+
+
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
@@ -2035,7 +2058,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		set_velocity_now(Vector3(before.x, tuning.f("jump_speed") * 0.95, before.z))
 		enemy.knock(away * 0.6 + Vector3.DOWN * 0.2, 7.0 * _landing_mult)
 		shockwave.emit(enemy.global_position, 0.6)
-		struck.emit(enemy, STOMP, _landing_force(STOMP, -before.y))
+		_strike_body(enemy, STOMP, -before.y, -before.y)
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING:
 		_rebound(enemy, normal, before, planar, away)
@@ -2049,7 +2072,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
-		struck.emit(enemy, RAM, _landing_force(RAM, planar))
+		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	elif SpeedTier.of(planar, tuning.tier_cruise()) >= SpeedTier.CRUISE:
@@ -2057,7 +2080,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
-		struck.emit(enemy, RAM, _landing_force(RAM, planar))
+		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	if landing:
@@ -2122,7 +2145,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
 	if SpeedTier.of(planar, tuning.tier_cruise()) >= SpeedTier.CRUISE:
-		struck.emit(enemy, RAM, _landing_force(RAM, planar))
+		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	events.enemy_rebounded.emit(enemy, out.length())

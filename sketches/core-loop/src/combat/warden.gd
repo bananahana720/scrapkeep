@@ -1151,7 +1151,7 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 	_posture.set_monster(monster_build())
 	var result := _posture.judge({"kind": hit_kind, "punch": punch, "plating": plating_for(hit_kind, part), "smash": smash, "tier": tier,
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
-			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(), "mount": family if mount_driver != null else ""})
+			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(hit_kind), "mount": family if mount_driver != null else ""})
 	if hit_kind == "guard_rack":
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
@@ -1222,7 +1222,7 @@ func _apply_posture(result: Dictionary) -> void:
 	_hook_posture()
 
 
-func _ball_speed_ratio() -> float:
+func _ball_speed_ratio(hit_kind := "") -> float:
 	if target == null:
 		return 0.0
 	var tuning = target.get("tuning")
@@ -1231,6 +1231,8 @@ func _ball_speed_ratio() -> float:
 	var cruise: float = float(tuning.f("cruise"))
 	if cruise <= 0.0:
 		return 0.0
+	if (hit_kind == "ram" or hit_kind == "stomp") and target.has_method("contact_speed_for"):
+		return target.contact_speed_for(self, hit_kind) / cruise
 	var vel_len := 0.0
 	var ball_state = target.get("state")
 	if ball_state != null and "velocity" in ball_state:
