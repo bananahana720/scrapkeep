@@ -172,6 +172,7 @@ const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 12
 const HORDE_SLAM_BUDGET := 2
 const HORDE_SYNERGY_STRIKE_BUDGET := 9
+const HORDE_TICK_STRIKE_BUDGET := 4
 var _horde_redraw_tick := -100
 const HORDE_RAM_BUDGET := 1
 const HORDE_KILL_BUDGET := 1
@@ -737,13 +738,17 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
-	if horde_now and bus.pending.is_empty() and (Engine.get_physics_frames() & 1) == 0:
+	var used_strikes: int = int(_combat.tick_strike_count()) if horde_now and _combat != null else 0
+	var used_kills: int = int(_combat.tick_kill_count()) if horde_now and _combat != null else 0
+	var busy_tick: bool = horde_now and (used_strikes >= 3 or used_kills >= 2)
+	if horde_now and ((bus.pending.is_empty() and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and bus.pending.size() < 24 and _horde_loot_accum < 0.035)):
 		_horde_loot_accum += delta
 		return
 	var step_dt := delta + _horde_loot_accum
 	_horde_loot_accum = 0.0
 	effects.tick(step_dt, bus)
-	bus.run(resolve_commitment, loot_rng, HORDE_BUS_ROOT_BUDGET if horde_now else 0)
+	var root_budget := maxi(2, mini(HORDE_BUS_ROOT_BUDGET, (HORDE_TICK_STRIKE_BUDGET + 2 - used_strikes) * 2)) if horde_now else 0
+	bus.run(resolve_commitment, loot_rng, root_budget)
 
 
 func recompute(immediate := false) -> void:
@@ -1331,6 +1336,7 @@ func reset_queues() -> void:
 	_reaction_cells.clear()
 	_rod_budget = ROD_PER_SECOND
 	_shrapnel_budget = SHRAPNEL_PER_SECOND
+	_horde_loot_accum = 0.0
 	_tesla_clock = 0.0
 	_pinwheel_clock = 0.0
 	if bus != null:
@@ -1813,12 +1819,13 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 		_pending_rod_shots = 0
 	elif _rod_budget >= 1.0 and (not taken.is_empty() or _pending_rod_shots > 0):
 		_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
-		var targets := enemies_near(ball, ROD_REACH, 1)
-		if targets.is_empty():
-			_pending_rod_shots = 0
-		else:
-			_pending_rod_shots -= 1
-			_lightning_rod_hit(ball, targets[0])
+		if not (horde_now and _combat != null and int(_combat.tick_strike_count()) >= HORDE_TICK_STRIKE_BUDGET):
+			var targets := enemies_near(ball, ROD_REACH, 1)
+			if targets.is_empty():
+				_pending_rod_shots = 0
+			else:
+				_pending_rod_shots -= 1
+				_lightning_rod_hit(ball, targets[0])
 	if not scrap.cog_values.is_empty():
 		var payout := 0
 		for value in scrap.cog_values:
@@ -1837,7 +1844,7 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 	_redraw_defer = false
 	if _redraw_dirty:
 		var ftick := Engine.get_physics_frames()
-		if not horde_now or ((ftick % 24) == 11 and ftick - _horde_redraw_tick >= 24):
+		if not horde_now or ((ftick % 24) == 11 and ftick - _horde_redraw_tick >= 24 and (_combat == null or int(_combat.tick_strike_count()) == 0)):
 			_horde_redraw_tick = ftick
 			_redraw()
 
@@ -1961,8 +1968,9 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage") * damage_mult()
 	var horde := horde_active()
 	var hits := 0
+	var over_tick_cap: bool = horde and _combat != null and int(_combat.tick_strike_count()) >= HORDE_TICK_STRIKE_BUDGET
 	for enemy in enemies_near(at, reach, ARC_TARGETS):
-		if horde and hits >= 1:
+		if horde and (hits >= 1 or over_tick_cap):
 			_pending_synergy_strikes.append([enemy, "arc", damage, "arc_burst"])
 		else:
 			_strike(enemy, "arc", damage)
@@ -2003,7 +2011,11 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		return
 	var horde := horde_active()
 	var struck := 0
-	var hit_cap := clampi(ceili(_pending_synergy_strikes.size() * 0.5), 2, HORDE_SYNERGY_STRIKE_BUDGET) if horde else 9999
+	var hit_cap := 9999
+	if horde:
+		var used_strikes: int = int(_combat.tick_strike_count()) if _combat != null else 0
+		var room := maxi(1 if _pending_synergy_strikes.size() >= 8 else 0, HORDE_TICK_STRIKE_BUDGET - used_strikes)
+		hit_cap = mini(room, HORDE_SYNERGY_STRIKE_BUDGET)
 	if not _pending_synergy_strikes.is_empty():
 		var drain_budget := hit_cap if horde else _pending_synergy_strikes.size()
 		var si := 0

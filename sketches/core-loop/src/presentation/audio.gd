@@ -1017,9 +1017,9 @@ func _process(delta: float) -> void:
 	else:
 		_au_horde_accum = 0.0
 	_au_poll_accum += step_dt
-	var allow_poll := not _horde_on_cached or not ran_phys_poll or _au_poll_accum >= 0.045
+	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.055
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
-	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == 0
+	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == (4 if _horde_on_cached else 0)
 	if allow_poll:
 		_poll_step += 1
 		_au_poll_accum = 0.0
