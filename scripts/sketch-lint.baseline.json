@@ -830,7 +830,7 @@
     "sketches/core-loop/tests/park_park_flume_test.gd": 18,
     "sketches/core-loop/tests/park_permanent_capacity_test.gd": 6,
     "sketches/core-loop/tests/park_pockets_test.gd": 3,
-    "sketches/core-loop/tests/park_prepare_test.gd": 14,
+    "sketches/core-loop/tests/park_prepare_test.gd": 12,
     "sketches/core-loop/tests/park_props_test.gd": 24,
     "sketches/core-loop/tests/park_reactor_bot_hand_test.gd": 32,
     "sketches/core-loop/tests/park_reactor_boundary_test.gd": 1,
@@ -1257,7 +1257,7 @@
     "sketches/core-loop/src/presentation/set_dressing.gd": 1,
     "sketches/core-loop/src/world/activities.gd": 1,
     "sketches/core-loop/src/world/events/natural.gd": 1,
-    "sketches/core-loop/src/world/park/park_terrain.gd": 4
+    "sketches/core-loop/src/world/park/park_terrain.gd": 2
   },
   "L20": {},
   "L26": {

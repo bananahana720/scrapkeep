@@ -95,6 +95,24 @@ var _tints: Image
 var _deck: Dictionary
 var _regions: Array = []
 var _collision_tiles: Array[CollisionTile] = []
+# Loading, surface building and Jolt preparation can all be interrupted by a stage switch.
+class BuildCancel extends RefCounted:
+	var _lock := Mutex.new()
+	var _stopped := false
+
+	func stop() -> void:
+		_lock.lock()
+		_stopped = true
+		_lock.unlock()
+
+	func is_stopped() -> bool:
+		_lock.lock()
+		var stopped := _stopped
+		_lock.unlock()
+		return stopped
+
+
+var _cancel := BuildCancel.new()
 var _task := -1
 var _group := -1
 var _lock := Mutex.new()
@@ -207,17 +225,32 @@ static func _linear(c: float) -> float:
 	return c / 12.92 if c <= 0.04045 else pow((c + 0.055) / 1.055, 2.4)
 
 
-static func feather(cells: Image) -> Image:
+static func feather(cells: Image, cancel: BuildCancel = null) -> Image:
 	var side := CELLS + 2 * FEATHER_PAD
 	var padded := Image.create(side, side, false, Image.FORMAT_RGBA8)
 	padded.fill(Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0))
 	padded.blit_rect(cells, Rect2i(0, 0, CELLS, CELLS), Vector2i(FEATHER_PAD, FEATHER_PAD))
 	padded.generate_mipmaps()
+	if cancel != null and cancel.is_stopped():
+		return null
 	var texels := side >> FEATHER_LEVEL
 	var from := padded.get_mipmap_offset(FEATHER_LEVEL)
 	var level := Image.create_from_data(texels, texels, false, Image.FORMAT_RGBA8, padded.get_data().slice(from, from + texels * texels * 4))
-	level.resize(texels * 8, texels * 8, Image.INTERPOLATE_BILINEAR)
-	return level
+	if cancel == null:
+		level.resize(texels * 8, texels * 8, Image.INTERPOLATE_BILINEAR)
+		return level
+	# Keep a texel on each side so bilinear sampling agrees across strip edges.
+	const STRIP := 24
+	var result := Image.create(texels * 8, texels * 8, false, Image.FORMAT_RGBA8)
+	for y in range(0, texels, STRIP):
+		if cancel.is_stopped():
+			return null
+		var end := mini(y + STRIP, texels)
+		var start := maxi(0, y - 1)
+		var part := level.get_region(Rect2i(0, start, texels, mini(end + 1, texels) - start))
+		part.resize(texels * 8, part.get_height() * 8, Image.INTERPOLATE_BILINEAR)
+		result.blit_rect(part, Rect2i(0, (y - start) * 8, texels * 8, (end - y) * 8), Vector2i(0, y * 8))
+	return result
 
 
 static func bake_dir(id: String) -> String:
@@ -308,7 +341,17 @@ static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Obje
 	return assets
 
 
+static func clear_render(render: Node3D) -> void:
+	render.visible = false
+	if render.data != null:
+		# has_region() still uses the last uploaded map while removals are batched.
+		for loc: Vector2i in render.data.get_region_locations().duplicate():
+			render.data.remove_regionl(loc, false)
+
+
 func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -> void:
+	if _cancel.is_stopped():
+		_cancel = BuildCancel.new()
 	map_id = id
 	_map = map
 	terrain3d = render if draw_regions else null
@@ -324,32 +367,31 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		set_process(true)
 	else:
 		_load()
-		phase = Phase.BUILDING
-		_group = WorkerThreadPool.add_group_task(_build_piece, PIECES, -1, true, "park_terrain build %s" % id)
+		_start_build(-1)
 		finish()
 
 
+func _start_build(tasks: int) -> void:
+	phase = Phase.BUILDING
+	_group = WorkerThreadPool.add_group_task(_build_piece, PIECES, tasks, true, "park_terrain build %s" % map_id)
+
+
 func finish() -> void:
-	if phase == Phase.READY:
-		return
-	if phase == Phase.LOADING:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_group = WorkerThreadPool.add_group_task(_build_piece, PIECES, -1, true, "park_terrain build %s" % map_id)
-		phase = Phase.BUILDING
-	if phase == Phase.BUILDING:
-		WorkerThreadPool.wait_for_group_task_completion(_group)
-		_group = -1
-		phase = Phase.ATTACHING
-	while phase == Phase.ATTACHING:
-		_attach_step(-1)
+	while phase != Phase.IDLE and phase != Phase.READY:
+		_pump(true)
 
 
 func _ready() -> void:
 	set_process(phase == Phase.LOADING or phase == Phase.BUILDING or phase == Phase.ATTACHING)
 
 
-func _exit_tree() -> void:
+func has_active_workers() -> bool:
+	return _task != -1 or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
+
+
+func stop_build() -> void:
+	_cancel.stop()
+	set_process(false)
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -357,14 +399,21 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1
 	_end_shape_build()
+	for holder in _holders:
+		if holder != null:
+			(holder as Node).free()
+	_holders.clear()
+	if phase != Phase.READY:
+		phase = Phase.IDLE
+
+
+func _exit_tree() -> void:
+	stop_build()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		_end_shape_build()
-		for holder in _holders:
-			if holder != null:
-				(holder as Node).free()
+		stop_build()
 
 
 func _process(_delta: float) -> void:
@@ -392,21 +441,20 @@ func meter(frames: int) -> void:
 	set_process(true)
 
 
-func _pump() -> void:
+func _pump(block := false) -> void:
 	match phase:
 		Phase.LOADING:
-			if WorkerThreadPool.is_task_completed(_task):
+			if block or WorkerThreadPool.is_task_completed(_task):
 				WorkerThreadPool.wait_for_task_completion(_task)
 				_task = -1
-				_group = WorkerThreadPool.add_group_task(_build_piece, PIECES, build_tasks, true, "park_terrain build %s" % map_id)
-				phase = Phase.BUILDING
+				_start_build(-1 if block else build_tasks)
 		Phase.BUILDING:
-			if WorkerThreadPool.is_group_task_completed(_group):
+			if block or WorkerThreadPool.is_group_task_completed(_group):
 				WorkerThreadPool.wait_for_group_task_completion(_group)
 				_group = -1
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
-			_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:
@@ -419,19 +467,25 @@ static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, 
 
 
 func _load() -> void:
+	if _cancel.is_stopped():
+		return
 	var dir := bake_dir(map_id)
 	if baked:
 		heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+		if _cancel.is_stopped():
+			return
 		_apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
+		if _cancel.is_stopped():
+			return
 		holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 		under.resize(CELLS * CELLS)
-		var n := 0
-		for k in holes.size():
-			if holes[k] == 1:
-				under[k] = floors[n]
-				_hole_cells.append(k)
-				n += 1
+		_hole_cells.clear()
+		var k := holes.find(1)
+		while k >= 0:
+			under[k] = floors[_hole_cells.size()]
+			_hole_cells.append(k)
+			k = holes.find(1, k + 1)
 		_load_tints(dir + "/surface.bin")
 		_apron_rows.resize(APRON_SIDE)
 		var at := 0
@@ -441,10 +495,13 @@ func _load() -> void:
 	else:
 		heights.resize(SIDE * SIDE)
 		for j in SIDE:
+			if _cancel.is_stopped():
+				return
 			var z := -HALF + j * STEP
 			for i in SIDE:
 				heights[j * SIDE + i] = float(_map.sample(-HALF + i * STEP, z)[0])
-	_apply_bite()
+	if not _cancel.is_stopped():
+		_apply_bite()
 
 
 func _load_tints(path: String) -> void:
@@ -459,6 +516,8 @@ func _load_tints(path: String) -> void:
 	pixels.resize(CELLS * CELLS * 4)
 	pixels.fill(255)
 	for k in surface.size():
+		if (k & 8191) == 0 and _cancel.is_stopped():
+			return
 		var slot := surface[k]
 		pixels[k * 4 + 3] = COLOR_ALPHA_BYTE
 		if slot >= SLOT_CONCRETE and slot <= SLOT_BASALT:
@@ -468,15 +527,19 @@ func _load_tints(path: String) -> void:
 			pixels[at + 1] = lookup[from + 1]
 			pixels[at + 2] = lookup[from + 2]
 	var image := Image.create_from_data(CELLS, CELLS, false, Image.FORMAT_RGBA8, pixels)
-	_tints = feather(image)
+	if _cancel.is_stopped():
+		return
+	_tints = feather(image, _cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
+	if _cancel.is_stopped():
+		return
 	if _map != null and "park" in _map:
 		var patch: Dictionary = FLOOR_PATCHES.get(map_id, {})
-		var wear := paint_wear(_tints, _map.park.get("wear_rows", []) + patch.get("aprons", []))
+		var wear := paint_wear(_tints, _map.park.get("wear_rows", []) + patch.get("aprons", []), _cancel)
 		if draw_regions and patch.get("ground", {}).get("deck_lanes", false):
 			_deck = wear
 
 
-static func paint_wear(tints: Image, rows: Array) -> Dictionary:
+static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
 	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
 	var size := tints.get_size()
 	var strength := {}
@@ -505,6 +568,8 @@ static func paint_wear(tints: Image, rows: Array) -> Dictionary:
 			var lo := (Vector2(minf(a.x, line[i].x), minf(a.y, line[i].y)) - Vector2.ONE * reach).floor()
 			var hi := (Vector2(maxf(a.x, line[i].x), maxf(a.y, line[i].y)) + Vector2.ONE * reach).ceil()
 			for z in range(maxi(int(lo.y), -origin.y), mini(int(hi.y), size.y - 1 - origin.y) + 1):
+				if cancel != null and cancel.is_stopped():
+					return {}
 				for x in range(maxi(int(lo.x), -origin.x), mini(int(hi.x), size.x - 1 - origin.x) + 1):
 					var at := Vector2(x, z)
 					var along := clampf((at - a).dot(seg) / (seg_len * seg_len), 0.0, 1.0)
@@ -517,7 +582,11 @@ static func paint_wear(tints: Image, rows: Array) -> Dictionary:
 					var pixel := Vector2i(x, z) + origin
 					strength[pixel] = maxf(strength.get(pixel, 0.0), depth * edge)
 			base += seg_len
+	var count := 0
 	for pixel: Vector2i in strength:
+		if (count & 2047) == 0 and cancel != null and cancel.is_stopped():
+			return {}
+		count += 1
 		var amount := float(strength[pixel]) * WEAR_DARKEN
 		tints.set_pixelv(pixel, tints.get_pixelv(pixel).darkened(amount))
 	return strength
@@ -587,6 +656,8 @@ func _apply_bite() -> void:
 	var cells := PackedInt32Array()
 	var h := heights
 	for j in SIDE:
+		if _cancel.is_stopped():
+			return
 		var up := SIDE if j > 0 else 0
 		var down := SIDE if j < SIDE - 1 else 0
 		var row := j * SIDE
@@ -612,9 +683,14 @@ func _apply_bite() -> void:
 		pixels.resize((CELLS * 2 + 2 * FEATHER_MARGIN) * (CELLS * 2 + 2 * FEATHER_MARGIN) * 4)
 		pixels.fill(255)
 		for p in range(3, pixels.size(), 4):
+			if (p & 32767) == 3 and _cancel.is_stopped():
+				return
 			pixels[p] = COLOR_ALPHA_BYTE
 	var row_px := CELLS * 2 + 2 * FEATHER_MARGIN
-	for k in cells:
+	for index in cells.size():
+		if (index & 255) == 0 and _cancel.is_stopped():
+			return
+		var k := cells[index]
 		var i := k % CELLS
 		var j := k / CELLS
 		var a := j * SIDE + i
@@ -668,6 +744,8 @@ class CollisionTile:
 
 
 func _build_piece(p: int) -> void:
+	if _cancel.is_stopped():
+		return
 	if p < REGION_COUNT:
 		if draw_regions:
 			_regions[p] = _build_region(REGIONS[p])
@@ -690,6 +768,8 @@ func _build_region(location: Vector2i) -> Array:
 	var low := INF
 	var high := -INF
 	for row in REGION_SIZE:
+		if _cancel.is_stopped():
+			return []
 		var z := z0 + row
 		var base := row * REGION_SIZE
 		var z_in := absi(z) <= inner
@@ -839,7 +919,7 @@ func _attach_step(deadline: int) -> void:
 	if _next_region < _regions.size():
 		var region: Object = _make_region(_regions[_next_region])
 		region.sanitize_maps()
-		if terrain3d.data.has_region(region.get_location()):
+		if region.get_location() in terrain3d.data.get_region_locations():
 			terrain3d.data.remove_regionl(region.get_location(), false)
 		terrain3d.data.add_region(region, false)
 		_regions[_next_region] = null
@@ -905,14 +985,14 @@ func _shapes_ahead(deadline: int) -> bool:
 			made += 1
 		_shape_space = PhysicsServer3D.space_create()
 		_shape_state = PhysicsServer3D.space_get_direct_state(_shape_space)
-		_shape_group = WorkerThreadPool.add_group_task(_build_shape.bind(_shape_state, _shape_rids), TILE_COUNT, mini(SHAPE_TASKS, build_tasks), true, "park_terrain shapes %s" % map_id)
+		_shape_group = WorkerThreadPool.add_group_task(_build_shape.bind(_shape_state, _shape_rids, _cancel), TILE_COUNT, mini(SHAPE_TASKS, build_tasks), true, "park_terrain shapes %s" % map_id)
 		return false
 	return _shape_group == -1 or WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
 # Static worker: Godot debug builds forbid free() on a node mid-call ("Attempted to free a locked object"), which hangs if freed mid-build.
-static func _build_shape(i: int, state: PhysicsDirectSpaceState3D, rids: Array[RID]) -> void:
-	if not rids[i].is_valid():
+static func _build_shape(i: int, state: PhysicsDirectSpaceState3D, rids: Array[RID], cancel: BuildCancel) -> void:
+	if cancel.is_stopped() or not rids[i].is_valid():
 		return
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape_rid = rids[i]

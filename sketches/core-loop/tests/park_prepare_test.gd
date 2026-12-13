@@ -129,6 +129,11 @@ func _run() -> void:
 
 	# The launch lands on stage 2: the ground already built is the one used, and no build of
 	# stage 3 starts on the landing.
+	var start: Vector3 = terrain.spawn_point(2)
+	t.check("parked ground, scenery and late devices have no collision", _parked(terrain.geometry_root(2)))
+	await physics_frame
+	t.check("Jolt cannot hit the parked ground", _ground_hit(holder, start + Vector3.DOWN * Terrain.PARK_DEPTH) == null)
+	await process_frame
 	ctx.run.stage = 2
 	terrain.use(2)
 	probe = RivetKit.new()
@@ -152,6 +157,11 @@ func _run() -> void:
 
 	# A second consecutive park stage: a stage with no Warden starts the next build when its
 	# gates open, and freeing stage 2 drops its node too.
+	await physics_frame
+	await physics_frame
+	var hit := _ground_hit(holder, start)
+	t.check("Jolt sees the prepared ground on entry", hit != null and terrain.geometry_root(2).is_ancestor_of(hit))
+	await process_frame
 	events.flow_changed.emit("gates")
 	var third_ground = terrain.park_ground(3)
 	t.check("the gates opening on stage 2 start stage 3's build", third_ground != null)
@@ -180,24 +190,69 @@ func _run() -> void:
 	var again: Node = world.contraptions.get(1)
 	t.check("the rebuilt stage 1 has a fresh, live Contraptions node", again != null and is_instance_valid(again) and again != first
 		and terrain.geometry_root(1).is_ancestor_of(again))
+	var menu := Node3D.new()
+	holder.add_child(menu)
+	await _check_background_builds(menu)
+	menu.queue_free()
 	await _check_tick_builds(holder)
 	_finish(holder, events, world)
 
 
 # A bot run (SimClock.ticks) builds a prepared park stage whole in the frame prepare() is called,
 # so the tick it lands on is the same on every run whatever the CPU load.
+func _check_background_builds(parent: Node3D) -> void:
+	var terrain := Terrain.new(TABLE)
+	terrain.build(parent, true)
+	var first = terrain.park_ground(1)
+	var exposed: bool = first.terrain3d.visible
+	for frame in BUILD_FRAMES_MAX:
+		if first.is_ready():
+			break
+		exposed = exposed or first.terrain3d.visible
+		await process_frame
+	t.check("the menu shows the park only after attachment", not exposed and first.is_ready() and first.terrain3d.visible)
+	for phase in [first.Phase.LOADING, first.Phase.BUILDING, first.Phase.ATTACHING]:
+		terrain.prepare(3)
+		var ahead = terrain.park_ground(3)
+		if phase != first.Phase.LOADING:
+			for frame in BUILD_FRAMES_MAX:
+				if ahead.phase == phase and ahead.has_active_workers():
+					break
+				await process_frame
+		var started: bool = ahead.phase == phase and ahead.has_active_workers()
+		var slot: Node3D = ahead.terrain3d
+		terrain.use(1)
+		print("park_prepare_test: cancelled ", ahead.Phase.keys()[phase], " in ", terrain.last_use_usec, " us")
+		t.check("switching away during %s settles work before the root retires" % ahead.Phase.keys()[phase],
+			started and terrain.park_ground(3) == null and not ahead.has_active_workers())
+		t.check("a released render slot has no visible or stale regions",
+			not slot.visible and slot.data.get_region_count() == 0)
+		await process_frame
+
+
+func _parked(root: Node) -> bool:
+	var bodies := root.find_children("*", "CollisionObject3D", true, false)
+	return not bodies.is_empty() and bodies.all(func(body): return body.collision_layer == 0 and body.collision_mask == 0)
+
+
+func _ground_hit(parent: Node3D, at: Vector3) -> Node:
+	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 20.0, at + Vector3.DOWN * 40.0, 1)
+	return parent.get_world_3d().direct_space_state.intersect_ray(query).get("collider")
+
+
 func _check_tick_builds(holder: Node3D) -> void:
 	SimClock.ticks = true
 	var ticked = Terrain.new(TABLE)
 	var parent := Node3D.new()
 	holder.add_child(parent)
 	ticked.build(parent)
-	var scatter = ticked._roots[0].get_node_or_null("GroundScatter")
+	var scatter = ticked.geometry_root(1).get_node_or_null("GroundScatter")
 	t.check("ticks: stage 1's scatter is built at setup", scatter != null and scatter.is_ready())
 	ticked.prepare(2)
 	var ground = ticked.park_ground(2)
 	# _roots, not geometry_root(): geometry_root() finishes a build still in progress.
-	var root = ticked._roots[1]
+	var root = ticked.geometry_root(2)
+	t.check("ticks: parked tiles and scenery stay out of collision", _parked(root))
 	var rows = root.get_node_or_null("ParkRows") if root != null else null
 	var scatter2 = root.get_node_or_null("GroundScatter") if root != null else null
 	t.check("ticks: prepare(2) builds stage 2's ground on the spot", ground != null and ground.is_ready())

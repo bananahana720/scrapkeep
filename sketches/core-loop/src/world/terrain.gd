@@ -46,7 +46,49 @@ var range_errors := {}
 var error_sink: Callable
 
 class StageRoot extends Node3D:
-	pass
+	var parked := false
+
+	func park(value: bool) -> void:
+		if value == parked:
+			return
+		parked = value
+		visible = not parked
+		position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
+		if is_inside_tree():
+			watch_additions(parked)
+		for body: CollisionObject3D in find_children("*", "CollisionObject3D", true, false):
+			_set_collision(body)
+
+	func _enter_tree() -> void:
+		if parked:
+			watch_additions(true)
+
+	func _exit_tree() -> void:
+		watch_additions(false)
+
+	# Tiles and props arrive over several frames after the root is parked.
+	func watch_additions(active: bool) -> void:
+		var added := get_tree().node_added
+		if active and not added.is_connected(_on_added):
+			added.connect(_on_added)
+		elif not active and added.is_connected(_on_added):
+			added.disconnect(_on_added)
+
+	func _on_added(node: Node) -> void:
+		if node is CollisionObject3D and is_ancestor_of(node):
+			_set_collision(node)
+
+	func _set_collision(body: CollisionObject3D) -> void:
+		if parked:
+			if not body.has_meta("_park_col"):
+				body.set_meta("_park_col", [body.collision_layer, body.collision_mask])
+			body.collision_layer = 0
+			body.collision_mask = 0
+		elif body.has_meta("_park_col"):
+			var saved: Array = body.get_meta("_park_col")
+			body.collision_layer = int(saved[0])
+			body.collision_mask = int(saved[1])
+			body.remove_meta("_park_col")
 
 
 var _roots: Array[StageRoot] = []
@@ -231,7 +273,7 @@ func _build_stage(i: int) -> void:
 	_roots[i] = holder
 	_heights[i] = heights
 	_parent.add_child(holder)
-	_park(holder, _arena or i != stage - 1)
+	holder.park(_arena or i != stage - 1)
 	holder.process_mode = Node.PROCESS_MODE_DISABLED if _arena else Node.PROCESS_MODE_INHERIT
 
 
@@ -249,7 +291,7 @@ func _build_park_stage(i: int, threaded: bool) -> void:
 	holder.name = _hold_name(i)
 	_roots[i] = holder
 	_parent.add_child(holder)
-	_park(holder, _arena or i != stage - 1)
+	holder.park(_arena or i != stage - 1)
 	var ground := ParkTerrain.new()
 	_grounds[i] = ground
 	_threaded[i] = threaded
@@ -294,6 +336,7 @@ func _on_park_built(i: int) -> void:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
 	_perch_read_ahead(i)
+	_show_render()
 	stage_built.emit(i + 1)
 
 
@@ -340,7 +383,7 @@ func use(index: int) -> void:
 	for i in _roots.size():
 		if _roots[i] == null:
 			continue
-		_park(_roots[i], i != stage - 1)
+		_roots[i].park(i != stage - 1)
 		_roots[i].process_mode = Node.PROCESS_MODE_INHERIT
 	_show_render()
 	if _is_park[stage - 1]:
@@ -350,7 +393,7 @@ func use(index: int) -> void:
 
 func _show_render() -> void:
 	for n in _render.size():
-		_render[n].visible = not _arena and _render_owner[n] == stage - 1
+		_render[n].visible = not _arena and _render_owner[n] == stage - 1 and is_ready(stage)
 
 
 func _free_stage(i: int) -> void:
@@ -362,8 +405,9 @@ func _free_stage(i: int) -> void:
 	var slot := _render_owner.find(i)
 	if slot >= 0:
 		_render_owner[slot] = -1
+		ParkTerrain.clear_render(_render[slot])
 	if _grounds[i] != null:
-		_grounds[i].set_process(false)
+		_grounds[i].stop_build()
 	if worker_builds():
 		Reaper.take(_roots[i])
 	else:
@@ -394,38 +438,17 @@ func park_all() -> void:
 	for root in _roots:
 		if root == null:
 			continue
-		_park(root, true)
+		root.park(true)
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 	_show_render()
-
-
-static func _park(root: Node3D, parked: bool) -> void:
-	root.visible = not parked
-	root.position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
-	_set_park_collision(root, parked)
-
-
-static func _set_park_collision(node: Node, parked: bool) -> void:
-	if node is CollisionObject3D:
-		var body := node as CollisionObject3D
-		if parked:
-			if not body.has_meta("_park_col"):
-				body.set_meta("_park_col", [body.collision_layer, body.collision_mask])
-			body.collision_layer = 0
-			body.collision_mask = 0
-		elif body.has_meta("_park_col"):
-			var saved: Array = body.get_meta("_park_col")
-			body.collision_layer = int(saved[0])
-			body.collision_mask = int(saved[1])
-			body.remove_meta("_park_col")
-	for child in node.get_children():
-		_set_park_collision(child, parked)
 
 
 class Reaper extends Node:
 	const BUDGET_USEC := 3000
 
-	static func take(root: Node3D) -> void:
+	static func take(root: StageRoot) -> void:
+		if root.is_inside_tree():
+			root.watch_additions(false)
 		root.visible = false
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 		var reaper := Reaper.new()
@@ -734,6 +757,14 @@ func _take_perch_ahead(i: int) -> Dictionary:
 	_perch_ahead.erase(i)
 	_settle_perch_read(ahead)
 	return ahead.out
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for read: Dictionary in _perch_ahead.values():
+			_settle_perch_read(read)
+		for read: Dictionary in _perch_patch.values():
+			_settle_perch_read(read)
 
 
 func spawn_point(index: int) -> Vector3:

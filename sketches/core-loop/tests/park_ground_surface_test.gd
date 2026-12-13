@@ -620,6 +620,14 @@ func _check_planted() -> void:
 	t.check("planted isolated cell: pixels 20 m away are white", _near(read.call(20, 0), white, TOL) and _near(read.call(0, -20), white, TOL))
 	# Tint up to the square's edge fades to white over the margin, with bounded steps and a white last pixel.
 	var all: Image = script.call("feather", cells)
+	var cancel := ParkTerrain.BuildCancel.new()
+	for row in range(0, CELLS, 8):
+		cells.fill_rect(Rect2i(0, row, CELLS, 4), white)
+	var single := ParkTerrain.feather(cells)
+	var strips := ParkTerrain.feather(cells, cancel)
+	t.check("background surface matches single resize at every pixel", strips.get_data() == single.get_data())
+	cancel.stop()
+	t.check("cancelled surface leaves no partial image", ParkTerrain.feather(cells, cancel) == null)
 	var edge_read := func(x: int, z: int) -> Color: return all.get_pixel(x + CELLS + margin, z + CELLS + margin)
 	for c in 3:
 		var along := 0.0
