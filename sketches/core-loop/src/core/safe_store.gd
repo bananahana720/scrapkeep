@@ -38,24 +38,40 @@ static func stage_bytes(path: String, bytes: PackedByteArray) -> Error:
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	var stored := file.store_buffer(bytes)
-	var write_err := file.get_error()
+	var err := _write(file, bytes, 0)
 	file.close()
-	if not stored or write_err != OK:
+	if err != OK:
 		DirAccess.remove_absolute(tmp)
-		return write_err if write_err != OK else FAILED
-	return OK
+	return err
 
 
 static func append_line(path: String, line: String) -> Error:
-	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE_READ)
 	if file == null:
 		return FileAccess.get_open_error()
 	file.seek_end()
-	var stored := file.store_line(line)
-	var err := file.get_error()
+	var offset := file.get_position()
+	var row := (line + "\n").to_utf8_buffer()
+	var err := _write(file, row, offset)
+	if err != OK:
+		# Roll back only a partial copy of our own row.
+		var end := file.get_length()
+		if end > offset and end < offset + row.size():
+			file.seek(offset)
+			if file.get_buffer(end - offset) == row.slice(0, end - offset) and file.get_length() == end:
+				file.resize(offset)
 	file.close()
-	return err if err != OK else (OK if stored else FAILED)
+	return err
+
+
+static func _write(file: FileAccess, bytes: PackedByteArray, offset: int) -> Error:
+	# A buffered write can report OK even when the disk only accepted a prefix.
+	var stored := file.store_buffer(bytes)
+	file.flush()
+	var err := file.get_error()
+	if err != OK:
+		return err
+	return OK if stored and file.get_length() == offset + bytes.size() else ERR_FILE_CANT_WRITE
 
 
 static func read_json(path: String, type := TYPE_DICTIONARY) -> Dictionary:
