@@ -509,19 +509,19 @@ const SETTLE_FRAMES := 2
 const SURFACE_RING := 16
 
 
-func top_surface(x: float, z: float, radius := 0.0) -> Dictionary:
+func top_surface(x: float, z: float, radius := 0.0, from_y := INF) -> Dictionary:
 	if not rows_ready(stage) or Engine.get_physics_frames() < maxi(_used_frame, _changed_frame) + SETTLE_FRAMES:
 		return {}
 	var space: PhysicsDirectSpaceState3D = null
 	if _parent != null and _parent.is_inside_tree():
 		space = _parent.get_world_3d().direct_space_state
-	var centre := _surface_hit(space, x, z)
+	var centre := _surface_hit(space, x, z, from_y)
 	if radius <= 0.0:
 		return centre
 	var samples: Array[Vector3] = [centre.point]
 	for k in SURFACE_RING:
 		var angle := TAU * float(k) / float(SURFACE_RING)
-		samples.append(_surface_hit(space, x + cos(angle) * radius, z + sin(angle) * radius).point)
+		samples.append(_surface_hit(space, x + cos(angle) * radius, z + sin(angle) * radius, from_y).point)
 	var sxx := 0.0
 	var szz := 0.0
 	var sxy := 0.0
@@ -548,10 +548,10 @@ func surface_moved() -> void:
 	surface_changed.emit()
 
 
-func _surface_hit(space: PhysicsDirectSpaceState3D, x: float, z: float) -> Dictionary:
+func _surface_hit(space: PhysicsDirectSpaceState3D, x: float, z: float, from_y: float) -> Dictionary:
 	var ground := height(x, z)
 	if space != null:
-		var top := Vector3(x, ground + SURFACE_REACH_M, z)
+		var top := Vector3(x, clampf(from_y, ground + SURFACE_BELOW_M, ground + SURFACE_REACH_M), z)
 		var query := PhysicsRayQueryParameters3D.create(top, Vector3(x, ground - SURFACE_BELOW_M, z), 1)
 		for i in SURFACE_SKIPS:
 			var hit := space.intersect_ray(query)

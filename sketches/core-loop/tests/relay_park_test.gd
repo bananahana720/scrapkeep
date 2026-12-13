@@ -26,7 +26,7 @@ const STAKE := 3
 const CHARGE_SECONDS := 25.0
 const PICKUP_S := 1.0
 const FILL_SECONDS := 9.0
-const EXPECTED_CHECKS := 25
+const EXPECTED_CHECKS := 27
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("relay_park_test")
@@ -187,9 +187,26 @@ func _crown() -> void:
 	if not _t.check("the Crown has a Hauler and a raised charge lane", lip.is_finite() and is_instance_valid(s.brute)
 			and lip.y > _game.ctx.terrain.height(lip.x, lip.z) + 2.0, str(lip)):
 		return
+	# The highest surface at the kill can be the roof above the charge lane.
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(14, 0.5, 14)
+	shape.shape = slab
+	roof.add_child(shape)
+	_game.ctx.terrain.park_rows(6).add_child(roof)
+	roof.global_position = lip + Vector3.UP * 10.0
+	await _frames(3)
+	var top: Dictionary = _game.ctx.terrain.top_surface(lip.x, lip.z)
+	_t.check("the overhang is a real upper deck", not top.is_empty() and top.point.y > lip.y + 9.0)
+	_game.ctx.terrain.surface_moved()
 	s.brute.global_position = lip + Vector3.UP * s.brute.half_height
 	s.brute.take_damage(100000.0)
 	await _frames(3)
+	_t.check("a drop under a roof stays on the raised lane", is_instance_valid(s.pickup)
+			and s.pickup.global_position.distance_to(lip) < 0.1, str(s.pickup.global_position) if is_instance_valid(s.pickup) else "missing")
+	roof.queue_free()
+	await _frames(2)
 	await _collect(s, "Crown bounty", 1)
 
 

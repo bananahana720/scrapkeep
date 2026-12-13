@@ -1942,7 +1942,11 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 		course.queue_free()
 		return
 	s.course = course
-	s.surge_row = String(spec.get("row", s.id))
+	var activity := String(spec.get("row", s.id))
+	for row in map.park.get("event_rows", []):
+		if row.kind == "sluice_surge" and row.trigger.get("on") == "activity" and row.trigger.get("value") == activity:
+			s.surge_row = activity
+			break
 
 
 func _on_world_fact(kind: String, _at: Vector3) -> void:
@@ -1974,6 +1978,10 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if s.relay_cooldown > 0.0 or _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
 			return
 		s.started = true
+		# Open chutes have no siren to wait for. Score the first downhill pass.
+		if s.surge_row.is_empty():
+			_surge_begin(s)
+			return
 		s.surge_wait = float(s.rule["fallback_s"])
 		s.view.word.text = SURGE_WORDS.open
 		sluice_opened.emit(s.surge_row)
@@ -1994,7 +2002,8 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	if outcome == "won":
 		s.surge_live = false
 		ctx.events.event_ended.emit(s.id, "won")
-		sluice_closed.emit(s.surge_row)
+		if not s.surge_row.is_empty():
+			sluice_closed.emit(s.surge_row)
 		_finish(s, ball)
 		s.view.word.text = SURGE_WORDS.won
 		s.inside_pickup = false
@@ -2005,7 +2014,8 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		s.course.show_live(false, 0.0)
 		s.view.word.text = SURGE_WORDS.lost
 		ctx.events.event_ended.emit(s.id, "lost")
-		sluice_closed.emit(s.surge_row)
+		if not s.surge_row.is_empty():
+			sluice_closed.emit(s.surge_row)
 
 
 func _relay_pack(s: Site, ball: Vector3) -> void:
@@ -2358,17 +2368,15 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
-	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z)
+	# The crate falls from its carrier, even on a ramp beneath another deck.
+	var from_y := at.y if s.rule.pay.where == "fall" else INF
+	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z, 0.0, from_y)
 	if seat.is_empty():
 		# The collision rows are still settling. Keep the winning position until the floor is ready.
 		s.pending_drop = at
 		return
 	s.pending_drop = Vector3.INF
-	var point: Vector3 = seat.point
-	if s.rule.pay.where == "fall" and point.y > at.y:
-		# A roof over a carrier isn't where its crate fell.
-		point = ctx.terrain.drop_point(at.x, at.z, 0.0)
-	_finish(s, point)
+	_finish(s, seat.point)
 
 
 func pay_table(s: Site) -> Dictionary:
