@@ -73,7 +73,7 @@ func load() -> Dictionary:
 		return {}
 	var disk_gen: int = read["generation"]
 	var run: Dictionary = read["run"]
-	if not _doc.is_empty() and disk_gen < _generation:
+	if not _doc.is_empty() and disk_gen < _generation and not _different_run(_doc, run):
 		run = merge(_doc, run)
 	else:
 		_generation = disk_gen
@@ -95,6 +95,9 @@ func save(doc: Dictionary) -> String:
 	if state == "newer":
 		_refuse(REFUSED_NEWER, read["why"])
 		return REFUSED_NEWER
+	if state == "ok" and (_different_run(_doc, read["run"]) or (int(read["generation"]) > _generation and _different_run(doc, read["run"]))):
+		last_error = "not saving: another run now owns %s" % path
+		return REFUSED_ENDED
 	if state == "tombstone" and int(read["generation"]) > _generation:
 		last_error = "not saving: the run in %s was ended at generation %d; this store holds %d" % [path, read["generation"], _generation]
 		return REFUSED_ENDED
@@ -189,32 +192,41 @@ func restore_prev() -> bool:
 
 func clear() -> bool:
 	var read := _read()
-	var seen := maxi(_generation, int(read.get("generation", 0)))
-	_doc = {}
-	_generation = 0
-	refusal = ""
-	last_error = ""
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
-	if not FileAccess.file_exists(path):
-		return true
+	var generation_after := 0
+	if read["state"] == "ok" and _different_run(_doc, read["run"]):
+		last_error = "not clearing: another run now owns %s" % path
+		return false
 	if read["state"] == "ok" or read["state"] == "tombstone":
-		var tomb := {"schema": SCHEMA, "generation": seen + 1, "ended": true}
+		generation_after = maxi(_generation, int(read["generation"])) + 1
+		var tomb := {"schema": SCHEMA, "generation": generation_after, "ended": true}
 		var wrote := SafeStore.write_atomic(path, JSON.stringify(tomb, "  ", true, true))
 		if wrote != OK:
 			last_error = "could not write %s: %s" % [path, error_string(wrote)]
 			return false
-		_generation = seen + 1
-		return true
-	var err := DirAccess.remove_absolute(path)
-	if err != OK:
-		last_error = "could not remove %s: %s" % [path, error_string(err)]
-		return false
+	elif read["state"] != "missing":
+		# Only an explicit clear after a refusal may set a future save aside.
+		if read["state"] != "newer" or refusal != REFUSED_NEWER or SafeStore.quarantine(path).is_empty():
+			last_error = "not clearing: %s" % read["why"]
+			return false
+	_doc = {}
+	_generation = generation_after
+	refusal = ""
+	last_error = ""
+	_backup_path = ""
+	_backup_bytes = PackedByteArray()
 	return true
+
+
+static func _different_run(a: Dictionary, b: Dictionary) -> bool:
+	var left = a.get("run_id")
+	var right = b.get("run_id")
+	return left is String and right is String and not left.is_empty() and not right.is_empty() and left != right
 
 
 static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	var out := ours.duplicate(true)
+	if _different_run(ours, theirs):
+		return out
 	var spent: Dictionary = out.get("retries_spent", {}).duplicate()
 	var other: Dictionary = theirs.get("retries_spent", {})
 	for w in other:

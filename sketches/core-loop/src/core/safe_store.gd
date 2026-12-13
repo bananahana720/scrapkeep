@@ -77,6 +77,8 @@ static func _all(items: Array, type: int, alt := -1) -> bool:
 	for item in items:
 		if typeof(item) != type and typeof(item) != alt:
 			return false
+		if item is float and not is_finite(item):
+			return false
 	return true
 
 
