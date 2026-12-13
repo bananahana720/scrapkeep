@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
-const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Director := preload("res://src/world/event_director.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("ground_slump_game_test")
@@ -25,7 +24,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var has_pit := FileAccess.file_exists("res://src/world/park/park_pit.json")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -47,37 +45,10 @@ func _run() -> void:
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
 	game.flow.press_start()
 	game.flow.choose_class(1)
-	var terrain = game.ctx.terrain
-	var index := 2 if has_pit else 0
-	var map = terrain.maps[index]
-	var park: Dictionary = map.park
-	var row: Dictionary
-	if has_pit:
-		row = park.event_rows.filter(func(r): return r.id == "tailings_slump")[0]
-	else:
-		row = park.event_rows[0].duplicate(true)
-		row.merge({"id": "tailings_slump", "kind": "collapse", "family": "natural", "site": "bench_fixture",
-			"trigger": {"on": "clock_tier", "value": 0}, "telegraph": {"lead_s": 6.0, "form": "ground_slump", "on_bar": true},
-			"effect": {"depth_m": 20.0, "fill_s": 4.0, "swap": "tailings_slide_ramp"}, "live_s": 0.0,
-			"route_change": {"closes": [], "opens": []}, "music_cue": {"telegraph": "riser_natural", "land": "drop_collapse"}}, true)
-		park.event_rows = [row]
-		low_tread = 300.0
-		# Known stepped-bench fixture mirrors KD3's 374..376 face. No authored park data is edited.
-		var site: Dictionary = park.park_rows[0].duplicate(true)
-		site.merge({"id": "bench_fixture", "at": [337.5, 110], "y": null, "size": [140, 0.1, 40], "yaw_deg": 0}, true)
-		park.park_rows.append(site)
-		for j in range(ceili((30.0 + ParkTerrain.HALF) / ParkTerrain.STEP), floori((190.0 + ParkTerrain.HALF) / ParkTerrain.STEP) + 1):
-			for i in range(ceili((340.0 + ParkTerrain.HALF) / ParkTerrain.STEP), floori((390.0 + ParkTerrain.HALF) / ParkTerrain.STEP) + 1):
-				var x := -ParkTerrain.HALF + i * ParkTerrain.STEP
-				terrain._heights[index][j * ParkTerrain.SIDE + i] = low_tread + float(row.effect.depth_m) * clampf((x - 374.0) / 2.0, 0.0, 1.0)
-	# Runtime proposal only. The coordinator owns addition of effect.face to KD3's park row.
-	row.effect.face = {"at": [365.0, 110.0], "size": [140.0, 20.0, 22.0], "yaw_deg": 0.0}
-	fill_s = float(row.effect.fill_s)
-	collapse_depth = float(row.effect.depth_m)
-	game.flow.enter_stage(index + 1, Vector3.ZERO, false)
+	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
-	t.eq("real Game uses named park or stepped-bench fixture", game.ctx.terrain.map().title, "park_pit" if has_pit else "park_dam")
+	t.eq("real Game uses the authored Pit", game.ctx.terrain.map().title, "park_pit")
 	t.check("ground_slump exists in WORLD_ROWS", not Kinds.world_row("ground_slump").is_empty())
 	t.check("ground_slump has its canonical landing mapping", Director.PARK_LAND_FACTS.has("ground_slump"))
 	var states: Array = game.world.events._park_states
@@ -87,6 +58,8 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 	var authored: Dictionary = states.filter(func(state): return state.row.id == "tailings_slump")[0].row
+	fill_s = float(authored.effect.fill_s)
+	collapse_depth = float(authored.effect.depth_m)
 	t.eq("authored lead remains six seconds", authored.telegraph.lead_s, 6.0)
 	t.check("authored landing remains on bar", authored.telegraph.on_bar)
 	t.eq("authored slump riser is preserved", authored.music_cue.telegraph, "riser_natural")
@@ -125,8 +98,7 @@ func _run() -> void:
 		if row_state.phase == Director.LIVE and not row_state.weather:
 			for route in row_state.row.route_change.opens:
 				open[route] = true
-	if has_pit:
-		t.check("authored tailings_slide route opens as a scheduling fact", open.has("tailings_slide"), str(open))
+	t.check("authored tailings_slide route opens as a scheduling fact", open.has("tailings_slide"), str(open))
 	await _geometry(state)
 	game.free()
 	quit(t.verdict())
@@ -150,15 +122,17 @@ func _warning(state: Dictionary) -> void:
 	warning_samples.append([height, high - low])
 
 
+func _ramp_height(x: float, progress: float) -> float:
+	var original := clampf((x - 374.0) / 2.0, 0.0, 1.0)
+	return low_tread + collapse_depth * lerpf(original, (x - 354.0) / 22.0, progress)
+
+
 func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
-	# Endpoints specified independently of the handler: (354, low) to (376, low+depth).
 	var points := [Vector2(354, 110), Vector2(360, 110), Vector2(366, 110), Vector2(372, 110), Vector2(376, 110)]
 	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)
 	for point in points:
-		var original := low_tread + collapse_depth * clampf((point.x - 374.0) / 2.0, 0.0, 1.0)
-		var ramp: float = low_tread + collapse_depth * (point.x - 354.0) / (376.0 - 354.0)
-		var expected := lerpf(original, ramp, progress)
+		var expected := _ramp_height(point.x, progress)
 		t.near(label + " independent height at " + str(point), game.ctx.terrain.height(point.x, point.y), expected)
 		var matching := []
 		for v in vertices:
@@ -189,11 +163,16 @@ func _collider_y(body: Node3D, point: Vector2) -> float:
 func _real_ray(label: String, progress: float) -> void:
 	await physics_frame
 	await physics_frame
-	var ray := PhysicsRayQueryParameters3D.create(Vector3(366, low_tread + collapse_depth + 10, 110), Vector3(366, low_tread - 10, 110))
-	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(ray)
-	var expected := low_tread + collapse_depth * (366.0 - 354.0) / 22.0 * progress
-	t.check(label + " real physics ray hits", not hit.is_empty())
-	if not hit.is_empty(): t.near(label + " real ray matches independent ramp", hit.position.y, expected, 0.001)
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var misses := []
+	for x in range(355, 376):
+		var expected := _ramp_height(x, progress)
+		for z in range(41, 180):
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(x, low_tread + collapse_depth + 10, z), Vector3(x, low_tread - 10, z))
+			var hit := space.intersect_ray(ray)
+			if hit.is_empty() or absf(hit.position.y - expected) > 0.001:
+				misses.append([x, z, hit.get("position"), expected])
+	t.check(label + " real rays match the entire ramp", misses.is_empty(), "%d misses, first 3 %s" % [misses.size(), misses.slice(0, 3)])
 
 func _geometry(state: Dictionary) -> void:
 	var dstate: Dictionary = game.world.events._park_states.filter(func(s): return s.row.id == "tailings_slump")[0]

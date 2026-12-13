@@ -679,7 +679,7 @@
     "sketches/core-loop/tests/grapple_muts_test.gd": 20,
     "sketches/core-loop/tests/greybox_eradication_test.gd": 4,
     "sketches/core-loop/tests/ground_slump_clearance_game_test.gd": 7,
-    "sketches/core-loop/tests/ground_slump_game_test.gd": 5,
+    "sketches/core-loop/tests/ground_slump_game_test.gd": 4,
     "sketches/core-loop/tests/ground_slump_site_test.gd": 2,
     "sketches/core-loop/tests/growth_pays_test.gd": 5,
     "sketches/core-loop/tests/hand_frame_test.gd": 3,
