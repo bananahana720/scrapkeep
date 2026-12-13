@@ -8,6 +8,14 @@ var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
+static func set_atlas_quadrants(material: BaseMaterial3D, top_left: Color, top_right: Color,
+		bottom_left: Color, bottom_right: Color) -> void:
+	material.set_meta("horde_quadrants", PackedColorArray([
+		top_left.srgb_to_linear(), top_right.srgb_to_linear(),
+		bottom_left.srgb_to_linear(), bottom_right.srgb_to_linear(),
+	]))
+
+
 func capture(pivot: Node3D) -> ArrayMesh:
 	for node in pivot.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
@@ -18,17 +26,20 @@ func capture(pivot: Node3D) -> ArrayMesh:
 			var mat := part.get_active_material(surface)
 			var tint := Color.WHITE
 			var painted := true
+			var quadrants: PackedColorArray
 			if mat is BaseMaterial3D:
 				if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 					continue
 				tint = mat.albedo_color
 				painted = mat.vertex_color_use_as_albedo
+				if mat.has_meta("horde_quadrants"):
+					quadrants = mat.get_meta("horde_quadrants")
 			elif mat is ShaderMaterial:
 				var paint = mat.get_shader_parameter("base_albedo")
 				if paint is Color:
 					tint = paint
 					painted = bool(mat.get_shader_parameter("use_vertex_color"))
-			add_surface(part.mesh, surface, xf, tint, painted)
+			add_surface(part.mesh, surface, xf, tint, painted, quadrants)
 	return bake()
 
 
@@ -40,7 +51,8 @@ func _visible_part(part: Node, pivot: Node3D) -> bool:
 	return true
 
 
-func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted := false) -> void:
+func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted := false,
+		quadrants := PackedColorArray()) -> void:
 	if not mesh is PrimitiveMesh and not mesh is ArrayMesh:
 		return
 	if mesh is ArrayMesh and mesh.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
@@ -55,7 +67,12 @@ func add_surface(mesh: Mesh, surface: int, xf: Transform3D, tint: Color, painted
 	_normals.append_array(Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO) * normals)
 	var color := tint.srgb_to_linear()
 	var pigments := PackedColorArray()
-	if painted and arrays[Mesh.ARRAY_COLOR] != null:
+	if not quadrants.is_empty() and arrays[Mesh.ARRAY_TEX_UV] != null:
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		pigments.resize(uv.size())
+		for i in uv.size():
+			pigments[i] = quadrants[int(uv[i].x >= 0.5) + 2 * int(uv[i].y >= 0.5)]
+	elif painted and arrays[Mesh.ARRAY_COLOR] != null:
 		pigments = arrays[Mesh.ARRAY_COLOR]
 		if tint != Color.WHITE:
 			for i in pigments.size():

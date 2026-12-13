@@ -1,5 +1,6 @@
 extends "res://src/combat/counter.gd"
 
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -361,6 +362,9 @@ func _dress_model() -> void:
 	skin.set_surface_override_material(body_surface, _material)
 	_skin_rim = rim_source.duplicate() as StandardMaterial3D
 	_skin_rim_albedo = _skin_rim.albedo_color
+	# The proxy has no skeleton to retract the warning ring at rest.
+	HordeSkin.set_atlas_quadrants(_material, Palette.CHARCOAL, Palette.CHARCOAL, Palette.SAND, Palette.VERDIGRIS)
+	HordeSkin.set_atlas_quadrants(_skin_rim, Palette.ARC, Palette.SLATE, Palette.COBALT, Palette.CHARCOAL)
 	_skin_rim.emission_texture = rim_mask
 	_skin_rim.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_tint_materials.append(_skin_rim)

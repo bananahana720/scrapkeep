@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -30,6 +31,7 @@ func _run() -> void:
 	var skin := hand._model.find_child("MindHandSkin", true, false) as MeshInstance3D if hand._model != null else null
 	_t.check("live hand shows skin", skin != null and skin.visible and skin.layers != 0)
 	if skin != null:
+		_check_crowd_paint(hand)
 		var body: StandardMaterial3D
 		var rim: StandardMaterial3D
 		for i in skin.mesh.get_surface_count():
@@ -100,3 +102,27 @@ func _run() -> void:
 	other.free()
 	_game.free()
 	quit(_t.verdict())
+
+
+func _check_crowd_paint(hand: Node3D) -> void:
+	var shell := HordeSkin.new().capture(hand.visual_root())
+	if not _t.check("A distant hand has one opaque surface", shell != null and shell.get_surface_count() == 1):
+		return
+	var colors: PackedColorArray = shell.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var bone := 0
+	var petrol := 0
+	var iris := 0
+	var warning := 0
+	for pigment in colors:
+		var c := pigment.linear_to_srgb()
+		if c.r > 0.65 and c.g > 0.6 and c.b < 0.8:
+			bone += 1
+		if c.r < 0.3 and c.g > 0.28 and c.g < 0.48 and absf(c.g - c.b) < 0.1:
+			petrol += 1
+		if c.g > 0.8 and c.b > 0.7 and c.r < 0.65:
+			iris += 1
+		if c.r > 0.8 and c.g < 0.5:
+			warning += 1
+	_t.check("Distant ceramic has distinct bone and petrol panels", bone > 0 and petrol > 0)
+	_t.check("Distant optics keep the mint iris", iris > 0)
+	_t.eq("A resting hand shows no active warning band", warning, 0)
