@@ -37,12 +37,41 @@ func _run() -> void:
 			_poses(rogue, kind)
 		rogue._clear_telegraph()
 		rogue.free()
+		_site_size(kind)
 	var empty := Node3D.new()
 	_check(not Rogue._model_ok(empty, Rogue.MODELS.rogue_crane), "a scene without the contract is refused")
 	empty.free()
 	print("enemy_rogue_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	game.free()
 	quit(0 if failures == 0 else 1)
+
+
+func _site_size(kind: String) -> void:
+	var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(17, 40, 38))
+	rogue.set_hitstop_frozen(true)
+	rogue.rotation_degrees.y = 33.0
+	var rig := rogue.visual_root().get_node("RogueBody") as Node3D
+	var shape := rogue.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+	var capsule := shape.shape as CapsuleShape3D
+	for site in [[20.0, 0.6], [44.0, 1.1]]:
+		rogue.set_lod_tier(Rogue.LodTier.MID)
+		var batch = game.find_child("HordeFarProxy_" + kind, true, false)
+		if batch == null or not rogue.is_proxy_rendered():
+			_check(false, kind + " appears in the crowd")
+			break
+		rogue.fit_site(site[0])
+		var scale_factor := float(site[1])
+		var radius := float(Rogue.ROWS[kind].radius) * scale_factor
+		var pose: Transform3D = batch.pose(0)
+		_check(is_equal_approx(capsule.radius, radius) and pose.basis.get_scale().is_equal_approx(Vector3.ONE * scale_factor),
+			"%s fits the %d m site as soon as its capsule changes" % [kind, site[0]])
+		rogue.set_lod_tier(Rogue.LodTier.FAR)
+		rogue.global_position += Vector3.LEFT
+		pose = batch.pose(0)
+		rogue.set_lod_tier(Rogue.LodTier.NEAR)
+		_check(rig.is_visible_in_tree() and not shape.disabled and pose.is_equal_approx(rig.global_transform),
+			"%s keeps its fitted size and position on promotion" % kind)
+	rogue.free()
 
 
 func _assembly(rogue, kind: String) -> void:

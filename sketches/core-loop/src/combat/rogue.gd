@@ -183,6 +183,13 @@ func _wind_scale() -> float:
 
 func fit_site(radius_m: float) -> void:
 	_fit(clampf(radius_m / SITE_FULL_M, SCALE_MIN, SCALE_MAX))
+	# A crowded spawn can already be on screen when the site fits its rig.
+	if is_proxy_rendered():
+		_proxy.follow(self)
+
+
+func proxy_transform() -> Transform3D:
+	return global_transform.scaled_local(Vector3.ONE * site_scale)
 
 
 func _fit(value: float) -> void:
