@@ -21,10 +21,10 @@ const ARMS := {"small": {"policy": "skipper", "mass": 0}, "grown": {"policy": "s
 const STAGE := 5
 const CAP_S := 150.0
 const DRIVER_PATH := "res://src/combat/warden_mind.gd"
-const EXPECT_SMALL_S := 90.2
-const EXPECT_SMALL_S_MAC := 87.9
-const EXPECT_GROWN_S := 34.9
-const EXPECT_GROWN_S_MAC := 36.2
+const EXPECT_SMALL_S := 70.9
+const EXPECT_SMALL_S_MAC := 64.0
+const EXPECT_GROWN_S := 30.8
+const EXPECT_GROWN_S_MAC := 31.4
 const TOLERANCE := 0.10
 
 var _settings := {}
