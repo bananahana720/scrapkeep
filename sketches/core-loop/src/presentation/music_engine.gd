@@ -265,12 +265,10 @@ var parameter_committed_danger_floor := 0.0
 var _mid := PackedFloat32Array()
 var _left := PackedFloat32Array()
 var _right := PackedFloat32Array()
-var _sl := PackedFloat32Array()
-var _sr := PackedFloat32Array()
+var _cue_mix := PackedFloat32Array()
 var _dl := PackedFloat32Array()
 var _dr := PackedFloat32Array()
-var _hl := PackedFloat32Array()
-var _hr := PackedFloat32Array()
+var _hum_mix := PackedFloat32Array()
 var out_landmark := PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
 var _stingers_live := false
@@ -1445,9 +1443,9 @@ static func _render_park(row: Dictionary, cell: int, length: int, progress: floa
 	return buf
 
 
-var _sl_dirty := true
+var _cue_dirty := true
 var _dl_dirty := true
-var _hl_dirty := true
+var _hum_dirty := true
 
 
 func landmark_live() -> bool:
@@ -1469,14 +1467,12 @@ func render(frames: int) -> void:
 		_mid.fill(0.0)
 		_left.fill(0.0)
 		_right.fill(0.0)
-	if _sl.size() < frames:
-		_sl.resize(frames)
-		_sr.resize(frames)
-		_sl_dirty = true
-	if _sl_dirty:
-		_sl.fill(0.0)
-		_sr.fill(0.0)
-		_sl_dirty = false
+	if _cue_mix.size() < frames:
+		_cue_mix.resize(frames)
+		_cue_dirty = true
+	if _cue_dirty:
+		_cue_mix.fill(0.0)
+		_cue_dirty = false
 	if _dl.size() < frames:
 		_dl.resize(frames)
 		_dr.resize(frames)
@@ -1485,14 +1481,12 @@ func render(frames: int) -> void:
 		_dl.fill(0.0)
 		_dr.fill(0.0)
 		_dl_dirty = false
-	if _hl.size() < frames:
-		_hl.resize(frames)
-		_hr.resize(frames)
-		_hl_dirty = true
-	if _hl_dirty:
-		_hl.fill(0.0)
-		_hr.fill(0.0)
-		_hl_dirty = false
+	if _hum_mix.size() < frames:
+		_hum_mix.resize(frames)
+		_hum_dirty = true
+	if _hum_dirty:
+		_hum_mix.fill(0.0)
+		_hum_dirty = false
 	var done := 0
 	while done < frames:
 		_run_due()
@@ -2980,7 +2974,6 @@ func _mix(offset: int, n: int) -> void:
 	_bass_duck = move_toward(_bass_duck, _bass_duck_target, float(n) / (DUCK_RELEASE if _bass_duck_target > _bass_duck else 300.0))
 	var bass_ducked := bd0 < 1.0 or _bass_duck < 1.0
 	var solo_active := not solo.is_empty()
-	var mid := _mid
 	var finished := _finished_scratch
 	finished.clear()
 	for voice: Voice in _voices:
@@ -3028,7 +3021,17 @@ func _mix(offset: int, n: int) -> void:
 		var gl := voice.gl
 		var gr := voice.gr
 		var flat := g0 == g1 and pos + count <= release_at
-		if voice.mono and not voice.to_stinger and vlayer != DRY and vlayer != LANDMARK_HUM:
+		# Reward stingers and the landmark hum are centred on their own buses.
+		if voice.mono and vlayer != DRY:
+			var mid := _mid
+			if voice.to_stinger:
+				_stingers_live = true
+				_cue_dirty = true
+				mid = _cue_mix
+			elif vlayer == LANDMARK_HUM:
+				_landmark_live = true
+				_hum_dirty = true
+				mid = _hum_mix
 			if flat:
 				var m := gl * g0
 				var i := 0
@@ -3071,17 +3074,11 @@ func _mix(offset: int, n: int) -> void:
 						g *= float(voice.end - k) / RELEASE
 					mid[offset + i] += buf[k] * g * gl
 		else:
-			if voice.to_stinger:
-				_stingers_live = true
-				_sl_dirty = true
-			elif vlayer == LANDMARK_HUM:
-				_landmark_live = true
-				_hl_dirty = true
-			elif vlayer == DRY:
+			if vlayer == DRY:
 				_dry_live = true
 				_dl_dirty = true
-			var left := _sl if voice.to_stinger else (_hl if vlayer == LANDMARK_HUM else (_dl if vlayer == DRY else _left))
-			var right := _sr if voice.to_stinger else (_hr if vlayer == LANDMARK_HUM else (_dr if vlayer == DRY else _right))
+			var left := _dl if vlayer == DRY else _left
+			var right := _dr if vlayer == DRY else _right
 			if voice.mono:
 				gr = gl
 			if flat:
@@ -3316,7 +3313,8 @@ func _finish(frames: int) -> void:
 	if _landmark_live:
 		var lm_gain := master * pause_gain
 		for i in frames:
-			out_landmark[i] = Vector2(_hl[i] * lm_gain, _hr[i] * lm_gain)
+			var hum := _hum_mix[i] * lm_gain
+			out_landmark[i] = Vector2(hum, hum)
 	else:
 		out_landmark.fill(Vector2.ZERO)
 	if band_muted:
@@ -3381,16 +3379,12 @@ func _finish(frames: int) -> void:
 			i += 1
 	if _stingers_live:
 		for i in frames:
-			out_stinger[i] = Vector2(_soft(_sl[i]), _soft(_sr[i]))
+			var cue := _cue_mix[i]
+			if absf(cue) > 0.75:
+				cue = signf(cue) * (0.75 + 0.25 * tanh((absf(cue) - 0.75) * 4.0))
+			out_stinger[i] = Vector2(cue, cue)
 	else:
 		out_stinger.fill(Vector2.ZERO)
-
-
-static func _soft(x: float) -> float:
-	var a := absf(x)
-	if a <= 0.75:
-		return x
-	return signf(x) * (0.75 + 0.25 * tanh((a - 0.75) * 4.0))
 
 
 static func make_lead(index: int, motif: Array = MOTIF, progression: Array = Harmony.PROGRESSION, ending: int = 73, answers: Array = LEAD_ANSWERS) -> Array:

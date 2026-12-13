@@ -27,6 +27,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_muted_short_circuit()
+	_check_cue_mix()
 	_check_band_return()
 	await _check_ace_prewarm_lifecycle()
 	MusicRows.stem_dir = _saved_stem_dir
@@ -38,6 +39,38 @@ func _run() -> void:
 		and not SfxBank.bake_cancel,
 		"bakes=%s cancel=%s" % [Audio.band_bakes(), SfxBank.bake_cancel])
 	quit(_t.verdict())
+
+
+func _check_cue_mix() -> void:
+	# A loud reward can coincide with a beacon while recorded music owns the band.
+	var both := MusicEngine.new()
+	var reward := MusicEngine.new()
+	var beacon := MusicEngine.new()
+	for engine: MusicEngine in [both, reward, beacon]:
+		engine.band_muted = true
+		if engine != reward:
+			engine.set_parameter_source(func(): return {"approach": 1.0})
+		engine.force_track("level", 2)
+		# Keep the same split in the gain ramp on the silent reference.
+		engine.schedule_stinger_at("class_up", 83, -120.0 if engine == beacon else 24.0)
+	var centred := true
+	var isolated := true
+	var peak := 0.0
+	var overlap := false
+	for frames in [511, 1, 2048, 71, 4096, 8191, 1024]:
+		both.render(frames)
+		reward.render(frames)
+		beacon.render(frames)
+		isolated = isolated and both.out_stinger == reward.out_stinger and both.out_landmark == beacon.out_landmark
+		for i in frames:
+			var cue := both.out_stinger[i]
+			var hum := both.out_landmark[i]
+			centred = centred and cue.x == cue.y and hum.x == hum.y
+			peak = maxf(peak, absf(cue.x))
+			overlap = overlap or (cue.x != 0.0 and hum.x != 0.0)
+	_t.check("Overlapping reward and beacon stay centred and independent through the limiter",
+		centred and isolated and overlap and peak > 0.75 and peak <= 1.0,
+		"centred=%s isolated=%s overlap=%s peak=%.3f" % [centred, isolated, overlap, peak])
 
 
 func _check_band_return() -> void:
