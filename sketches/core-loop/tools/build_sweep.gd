@@ -31,7 +31,7 @@ const INDEPENDENT_PAIRS := [
 	["arc", "arc"], ["arc", "kinetic"], ["arc", "split"], ["arc", "spiral"],
 	["arc", "chain"],
 	["kinetic", "kinetic"], ["kinetic", "spiral"], ["kinetic", "chain"],
-	["kinetic", "anchor"], ["kinetic", "mass"],
+	["kinetic", "anchor"],
 	["split", "split"], ["split", "spiral"], ["split", "anchor"],
 	["split", "speed"], ["split", "mass"],
 	["spiral", "spiral"], ["spiral", "anchor"], ["spiral", "mass"],

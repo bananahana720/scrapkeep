@@ -27,7 +27,7 @@ const BuildSweep := preload("res://tools/build_sweep.gd")
 const EPS := 1e-6
 # A runtime script error aborts a check function without failing the run, so every
 # check must report: fewer than this many verdicts is itself a failure.
-const EXPECTED_REPORTS := 12
+const EXPECTED_REPORTS := 13
 
 var _failures := 0
 var _reports := 0
@@ -158,6 +158,8 @@ func _check_independent_pairs() -> void:
 	var bad: Array = []
 	_report("heat and kinetic can launch a heated machine", BuildSweep.pair_outcome("heat", "kinetic") == "rule:thermobaric_dunk",
 		"generated heat should reach the same rule as an authored part")
+	_report("momentum and weight identify Slag Vent", BuildSweep.pair_outcome("kinetic", "mass") == "named:slag_vent",
+		"the pair has a named effect")
 	var checked := 0
 	for i in PartDef.TAGS.size():
 		for j in range(i, PartDef.TAGS.size()):
