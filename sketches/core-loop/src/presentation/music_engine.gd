@@ -287,6 +287,8 @@ var warm_stingers := false
 const LATE_CHECK := 256
 static var _stinger_tasks: Array[int] = []
 var band_muted := false
+var _muted_from_step := -1
+var _catchup_age := -1
 var grid: Object = null
 
 
@@ -441,26 +443,36 @@ static func _bake_stage_band() -> void:
 	_bake_stingers()
 
 
-static func _bake_stingers() -> void:
-	for shift in [0, 1, 2, 3]:
-		for level in 3:
+static func _bake_stinger_shifts(shifts: Array, levels: Array, steps: Array) -> void:
+	for shift in shifts:
+		for level in levels:
 			if SfxBank.bake_cancel:
 				return
-			SfxBank.samples_at("synergy_fanfare", Harmony.STEP, shift, level)
-			SfxBank.samples_at("synergy_fanfare", Harmony.BOSS_STEP, shift, level)
+			for step in steps:
+				SfxBank.samples_at("synergy_fanfare", step, shift, level)
 		if shift == 0:
 			continue
 		for id in ["class_up", "class_down", "stinger_milestone", "threat_up", "boss_phase"]:
 			if SfxBank.bake_cancel:
 				return
-			SfxBank.samples_at(id, Harmony.STEP, shift)
-			SfxBank.samples_at(id, Harmony.BOSS_STEP, shift)
+			for step in steps:
+				SfxBank.samples_at(id, step, shift)
+		if SfxBank.file_backed("stinger_boss_defeated"):
+			for step in steps:
+				if step == Harmony.STEP:
+					continue
+				if SfxBank.bake_cancel:
+					return
+				SfxBank.samples_at("stinger_boss_defeated", step, shift)
+
+
+static func _bake_stingers() -> void:
+	_bake_stinger_shifts([0, 1, 2, 3], [0, 1, 2], [Harmony.STEP, Harmony.BOSS_STEP])
 	for id in SfxBank.STINGER_BEATS:
 		if SfxBank.bake_cancel:
 			return
 		if SfxBank.file_backed(id):
-			for shift in ([0, 1, 2, 3] if id == "stinger_boss_defeated" else [0]):
-				SfxBank.samples_at(id, Harmony.BOSS_STEP, shift)
+			SfxBank.samples_at(id, Harmony.BOSS_STEP, 0)
 	for step in [Harmony.BOSS_STEP, PHASE3_STEP]:
 		if SfxBank.bake_cancel:
 			return
@@ -547,6 +559,7 @@ static func _bake_rest() -> void:
 		Synth.note("reese", root + 12)
 		Synth.note("fbass", root)
 		Synth.note("fbass", root + 12)
+	_bake_stinger_shifts([5], [2], [Harmony.STEP, Harmony.BOSS_STEP, PHASE3_STEP])
 
 
 static func prepare_all() -> void:
@@ -1483,6 +1496,8 @@ func render(frames: int) -> void:
 	var done := 0
 	while done < frames:
 		_run_due()
+		if not band_muted and _muted_from_step >= 0:
+			_catchup_band()
 		if posmod(clock - grid_origin, step_len) == 0 and _step_clock != clock:
 			_on_step()
 			_run_due()
@@ -1634,7 +1649,13 @@ func _on_step() -> void:
 		var hum := SfxBank.samples(landmark_hum_sound)
 		_start(hum, hum.size(), LANDMARK_HUM, db_to_linear(SfxBank.trim_db(landmark_hum_sound)), 0.0, false)
 	if band_muted:
+		if _muted_from_step < 0:
+			_muted_from_step = _bar_step - 1
 		return
+	_trigger_step(bar, s)
+
+
+func _trigger_step(bar: int, s: int) -> void:
 	var chord := _chord(bar)
 	if fleet_ticks > 0 and _targets[FLEET] > 0.0 and track == "level" and _cadence_bar < 0 and not _lounge_live():
 		_fleet_layer(s, chord)
@@ -1911,6 +1932,7 @@ func _reset_bar() -> void:
 		grid_origin = clock
 	_bar_step = 0
 	_step_clock = -1
+	_muted_from_step = -1
 
 
 func _new_phrase() -> void:
@@ -2205,8 +2227,9 @@ func _trigger_dnb(bar: int, s: int, chord: Dictionary) -> void:
 	var stabs: Dictionary = {0: 16} if not busy or (cadence and bar == 1) else ([{0: 3, 6: 2, 10: 4}, {0: 2, 3: 2, 8: 3, 14: 2}, {0: 3, 6: 2, 10: 4}][_groove])
 	if stabs.has(s):
 		_release_layers([KEYS])
-		var buf := Synth.chord(_voicing(chord))
-		_start(buf, mini(buf.size(), int(stabs[s]) * step_len + RELEASE), KEYS, LEVELS[KEYS], 0.0, false)
+		if _want(KEYS, int(stabs[s]) * step_len + RELEASE):
+			var buf := Synth.chord(_voicing(chord))
+			_start(buf, mini(buf.size(), int(stabs[s]) * step_len + RELEASE), KEYS, LEVELS[KEYS], 0.0, false)
 	_sub_and_pad(s, chord)
 	if s % 2 == 0 or _intensity >= 0.4:
 		var accent := 1.0 if s % 4 == 2 else (0.55 if s % 2 == 0 else 0.35)
@@ -2248,11 +2271,11 @@ func _trigger_funk(bar: int, s: int, chord: Dictionary) -> void:
 	var busy := _intensity >= 0.3 and mode == PLAY
 	var voicing := _voicing(chord)
 	var riff := CLAV_BUSY if busy else CLAV_CALM
-	if riff.has(s):
+	if riff.has(s) and _want(KEYS, step_len + RELEASE):
 		var midi: int = voicing[int(riff[s]) % voicing.size()] + (12 if s % 4 == 2 else 0)
 		var clav := Synth.note("clav", midi)
 		_start(clav, mini(clav.size(), step_len + RELEASE), KEYS, LEVELS[KEYS] * 1.1, -0.3 if s % 2 == 0 else 0.3, false)
-	if _intensity >= 0.35 and (s == 6 or s == 14):
+	if _intensity >= 0.35 and (s == 6 or s == 14) and _want(KEYS, 2 * step_len + RELEASE):
 		var stab := Synth.stab_chord(voicing, true)
 		_start(stab, mini(stab.size(), 2 * step_len + RELEASE), KEYS, LEVELS[KEYS] * 0.9, 0.15, false)
 	_sub_and_pad(s, chord)
@@ -2283,8 +2306,9 @@ func _trigger_halfpipe(bar: int, s: int, chord: Dictionary) -> void:
 	var chops: Dictionary = {0: 16} if not busy else {0: 3, 6: 2, 10: 2, 14: 2}
 	if chops.has(s):
 		_release_layers([KEYS])
-		var organ := Synth.organ_chord(_voicing(chord))
-		_start(organ, mini(organ.size(), int(chops[s]) * step_len + RELEASE), KEYS, LEVELS[KEYS] * 0.8, 0.0, false)
+		if _want(KEYS, int(chops[s]) * step_len + RELEASE):
+			var organ := Synth.organ_chord(_voicing(chord))
+			_start(organ, mini(organ.size(), int(chops[s]) * step_len + RELEASE), KEYS, LEVELS[KEYS] * 0.8, 0.0, false)
 	_sub_and_pad(s, chord)
 	if s % 2 == 0:
 		_hit("hat", HATS, 0.75 if s % 4 == 2 else 0.4, 0.25)
@@ -2345,17 +2369,17 @@ func _trigger_house(bar: int, s: int, chord: Dictionary) -> void:
 	var figure: Dictionary = [DNB_CALM, FUNK_CALM, WEIR_CALM][theme]
 	if figure.has(s):
 		_start_note("reese", root + 12 + int(figure[s][0]), int(figure[s][1]), SUB, 0.45, 0.0)
-	if s in [2, 6, 10, 13]:
+	if s in [2, 6, 10, 13] and _want(KEYS, step_len + RELEASE):
 		var stab := Synth.stab_chord(_voicing(chord), drop or lifted)
 		_start(stab, mini(stab.size(), step_len + RELEASE), KEYS, LEVELS[KEYS] * 1.1, 0.2 if s % 4 == 2 else -0.2, false)
 	var voicing := _voicing(chord)
-	if theme == 1 and s in [3, 7, 11, 15]:
+	if theme == 1 and s in [3, 7, 11, 15] and _want(KEYS, step_len + RELEASE):
 		var clav := Synth.note("clav", int(voicing[(s / 4) % voicing.size()]) + 12)
 		_start(clav, mini(clav.size(), step_len + RELEASE), KEYS, LEVELS[KEYS] * (1.0 if drop or lifted else 0.7), 0.35, false)
-	if theme == 2 and s in [4, 12]:
+	if theme == 2 and s in [4, 12] and _want(KEYS, 2 * step_len + RELEASE):
 		var organ := Synth.organ_chord(voicing)
 		_start(organ, mini(organ.size(), 2 * step_len + RELEASE), KEYS, LEVELS[KEYS] * (0.8 if drop or lifted else 0.55), -0.25, false)
-	if s == 0 and (_targets[WARM] > 0.0 or _gains[WARM] > 0.0):
+	if s == 0 and (_targets[WARM] > 0.0 or _gains[WARM] > 0.0) and _want(WARM, 16 * step_len + RELEASE):
 		var pad := Synth.pad_chord(voicing)
 		_start(pad, mini(pad.size(), 16 * step_len + RELEASE), WARM, LEVELS[WARM], 0.0, false)
 	if drop:
@@ -2388,8 +2412,9 @@ func _trigger_break(bar: int, s: int, chord: Dictionary) -> void:
 	var root: int = chord["root"]
 	if s == 0:
 		_start_sub(root, 1.0)
-		var stab := Synth.stab_chord(_voicing(chord), false)
-		_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
+		if _want(KEYS):
+			var stab := Synth.stab_chord(_voicing(chord), false)
+			_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
 		_bass("reese", root + 12, 8, 1.0)
 	elif s == 8:
 		_bass("reese", root + 12 + 6, 6, 0.9)
@@ -2437,7 +2462,7 @@ func _trigger_drop(bar: int, s: int, chord: Dictionary) -> void:
 		_bass("fbass", root + int(HOUSE_BASS[s][0]), int(HOUSE_BASS[s][1]), 1.3)
 	if s == 0:
 		_start_note("sub", root, 16, SUB, 1.0, 0.0)
-	if s in [2, 6, 10, 13]:
+	if s in [2, 6, 10, 13] and _want(KEYS, step_len + RELEASE):
 		var stab := Synth.stab_chord(_voicing(chord), true)
 		_start(stab, mini(stab.size(), step_len + RELEASE), KEYS, LEVELS[KEYS] * 1.1, 0.2 if s % 4 == 2 else -0.2, false)
 	_wobble(bar, s, chord, DROP_RATES, "wub", 8, 1.0)
@@ -2475,9 +2500,10 @@ func _trigger_brindle(bar: int, s: int, chord: Dictionary) -> void:
 		_start_note("sub", root, 16, SUB, 0.9, 0.0)
 	if s == 0 or s == 10:
 		_release_layers([KEYS])
-		var stab := Synth.stab_chord(_voicing(chord), true)
-		_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
-	if s == 0 and phase >= 2:
+		if _want(KEYS):
+			var stab := Synth.stab_chord(_voicing(chord), true)
+			_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
+	if s == 0 and phase >= 2 and _want(WARM, 16 * step_len + RELEASE):
 		var organ := Synth.organ_chord(_voicing(chord))
 		_start(organ, mini(organ.size(), 16 * step_len + RELEASE), WARM, LEVELS[WARM] * 0.8, 0.0, false)
 	_melodic(bar, s, chord, "bell")
@@ -2491,10 +2517,12 @@ func _trigger_victory(bar: int, s: int, chord: Dictionary) -> void:
 			_hit("kick", KICK, 1.0, 0.0)
 			_start_note("sub", chord["root"], 16, SUB, 1.0, 0.0)
 			_bass("reese", int(chord["root"]) + 12, 16, 0.7)
-			var held := Synth.chord(_voicing(chord))
-			_start(held, held.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
-			var pad := Synth.pad_chord(_voicing(chord))
-			_start(pad, pad.size(), WARM, LEVELS[WARM], 0.0, false)
+			if _want(KEYS):
+				var held := Synth.chord(_voicing(chord))
+				_start(held, held.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
+			if _want(WARM):
+				var pad := Synth.pad_chord(_voicing(chord))
+				_start(pad, pad.size(), WARM, LEVELS[WARM], 0.0, false)
 	else:
 		if s % 4 == 0:
 			_hit("kick", KICK, 1.0, 0.0)
@@ -2504,8 +2532,9 @@ func _trigger_victory(bar: int, s: int, chord: Dictionary) -> void:
 			_hit("snare", SNARE, 0.4 + 0.08 * (s - 8), 0.0)
 		if s == 0:
 			_start_note("sub", chord["root"], 16, SUB, 0.9, 0.0)
-			var stab := Synth.stab_chord(_voicing(chord), true)
-			_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
+			if _want(KEYS):
+				var stab := Synth.stab_chord(_voicing(chord), true)
+				_start(stab, stab.size(), KEYS, LEVELS[KEYS] * 1.2, 0.0, false)
 		if s in [0, 3, 6, 10]:
 			_bass("fbass", int(chord["root"]) + (12 if s == 6 else 0), 2, 1.1)
 		_hit("hat", HATS, 0.6 if s % 4 == 2 else 0.3, 0.2)
@@ -2516,12 +2545,13 @@ func _trigger_lounge(bar: int, s: int, chord: Dictionary) -> void:
 	var voicing := _voicing(chord)
 	if s == 0 or s == 8:
 		_release_layers([KEYS])
-		var keys := Synth.chord(voicing)
-		_start(keys, mini(keys.size(), 7 * step_len + RELEASE), KEYS, LEVELS[KEYS], 0.0, false)
-		if theme == 1:
+		if _want(KEYS, 7 * step_len + RELEASE):
+			var keys := Synth.chord(voicing)
+			_start(keys, mini(keys.size(), 7 * step_len + RELEASE), KEYS, LEVELS[KEYS], 0.0, false)
+		if theme == 1 and _want(KEYS, step_len + RELEASE):
 			var clav := Synth.note("clav", int(voicing[1]) + 12)
 			_start(clav, mini(clav.size(), step_len + RELEASE), KEYS, LEVELS[KEYS] * 0.35, -0.3, false)
-	if theme == 2 and s == 0:
+	if theme == 2 and s == 0 and _want(KEYS, 16 * step_len + RELEASE):
 		var organ := Synth.organ_chord(voicing)
 		_start(organ, mini(organ.size(), 16 * step_len + RELEASE), KEYS, LEVELS[KEYS] * 0.3, 0.2, false)
 	if s == 0:
@@ -2554,7 +2584,7 @@ func _sub_and_pad(s: int, chord: Dictionary) -> void:
 	if s != 0:
 		return
 	_start_sub(chord["root"], 1.0)
-	if _targets[WARM] > 0.0 or _gains[WARM] > 0.0:
+	if (_targets[WARM] > 0.0 or _gains[WARM] > 0.0) and _want(WARM, 16 * step_len + RELEASE):
 		var pad := Synth.pad_chord(_voicing(chord))
 		_start(pad, mini(pad.size(), 16 * step_len + RELEASE), WARM, LEVELS[WARM], 0.0, false)
 
@@ -2569,7 +2599,8 @@ func _start_sub(root: int, gain: float) -> void:
 
 
 func _bass(instrument: String, midi: int, steps: int, gain: float) -> void:
-	bass_log[instrument] = int(bass_log.get(instrument, 0)) + 1
+	if _catchup_age < 0:
+		bass_log[instrument] = int(bass_log.get(instrument, 0)) + 1
 	_release_layers([REESE])
 	_start_note(instrument, midi, steps, REESE, gain, 0.0)
 
@@ -2586,6 +2617,21 @@ func _wobble(bar: int, s: int, chord: Dictionary, rates: Array, vowel: String, f
 	var beat := beat_len()
 	var root: int = chord["root"]
 	var midi := root + _chord_key()
+	if _catchup_age >= 0:
+		if _catchup_age >= beat:
+			return
+		var saved := _catchup_age
+		for k in count:
+			var rel_at := int(round(float(k) * beat / count))
+			var rel_next := int(round(float(k + 1) * beat / count))
+			if saved >= rel_at and saved < rel_next:
+				var buf := Synth.wob(midi, beat / count, vowel)
+				_catchup_age = saved - rel_at
+				_start(buf, mini(buf.size(), rel_next - rel_at), WOB, LEVELS[WOB] * gain, 0.0, false)
+				_catchup_age = saved
+			elif rel_at > saved:
+				_add_action(clock - saved + rel_at, {"type": "wob", "midi": midi, "period": beat / count, "vowel": vowel, "gain": gain, "len": rel_next - rel_at})
+		return
 	for k in count:
 		var at := clock + int(round(float(k) * beat / count))
 		var next := clock + int(round(float(k + 1) * beat / count))
@@ -2606,7 +2652,7 @@ func _play_lead(phrase_bar: int, s: int) -> void:
 			if (section == "break" or escalation == "break") and at % 4 == 0 and posmod(midi - Harmony.HOME, 12) == 0:
 				midi += 1
 			_start_note(_lead_voice, midi, event[2], LEAD, 1.0, 0.1)
-			if _on(ECHO):
+			if _catchup_age < 0 and _on(ECHO):
 				var rot := _rotation_state()
 				var voice: String = rot.get("echo_voice", ECHO_VOICES[theme][int(rot["echo"])])
 				_add_action(clock + 3 * step_len, {"type": "echo", "voice": voice, "midi": int(event[1]) + int(rot["shift"]), "pan": -0.35 if event[0] % 8 < 4 else 0.35})
@@ -2636,7 +2682,7 @@ func _melodic(bar: int, s: int, chord: Dictionary, arp_instrument: String) -> vo
 	var phrase_bar := bar % Harmony.PHRASE_BARS
 	if track in MENU_TRACKS:
 		phrase_bar = bar % MENU_PHRASE_BARS if track == "title" else bar
-	if s == 0 and _on(PAD):
+	if s == 0 and _on(PAD) and _want(PAD, 16 * step_len + RELEASE):
 		var pad := Synth.pad_chord(_voicing(chord))
 		_start(pad, mini(pad.size(), 16 * step_len + RELEASE), PAD, LEVELS[PAD], 0.0, false)
 	_choir(bar, s, chord)
@@ -2738,16 +2784,18 @@ func _revoice() -> void:
 
 
 func _build_overlay(s: int) -> void:
-	var level := build_level()
-	if s == 0 and _build_riser == null:
-		_start_riser()
-	var every := 4 if level < 0.34 else (2 if level < 0.67 else 1)
-	if s % every == 0:
-		_run({"type": "roll", "gain": 0.5 + 0.9 * level})
-		if level >= 0.85:
-			_add_action(clock + step_len / 2, {"type": "roll", "gain": 0.6 + 0.8 * level})
-	if _build_tune and s % 2 == 0 and _build_from >= 0:
-		var count := (clock - _build_from) / (step_len * 2)
+	if _catchup_age < 0:
+		var level := build_level()
+		if s == 0 and _build_riser == null:
+			_start_riser()
+		var every := 4 if level < 0.34 else (2 if level < 0.67 else 1)
+		if s % every == 0:
+			_run({"type": "roll", "gain": 0.5 + 0.9 * level})
+			if level >= 0.85:
+				_add_action(clock + step_len / 2, {"type": "roll", "gain": 0.6 + 0.8 * level})
+	var at := clock - maxi(_catchup_age, 0)
+	if _build_tune and s % 2 == 0 and _build_from >= 0 and at >= _build_from and _want(DRY, 2 * step_len + RELEASE):
+		var count := (at - _build_from) / (step_len * 2)
 		var midi: int = Harmony.LAUNCH_TUNE[count % Harmony.LAUNCH_TUNE.size()] + (12 if count >= Harmony.LAUNCH_TUNE.size() else 0)
 		var buf := Synth.note("mallet", midi + key)
 		_start(buf, mini(buf.size(), 2 * step_len + RELEASE), DRY, 0.32, 0.2, false)
@@ -2762,14 +2810,58 @@ func build_level() -> float:
 
 
 func _start_riser() -> void:
-	if band_muted or _build_riser != null:
+	if band_muted:
+		if _muted_from_step < 0:
+			_muted_from_step = _bar_step
+		return
+	if _build_riser != null:
 		return
 	var buf := SfxBank.samples_at("build_riser", step_len)
 	_build_riser = _start(buf, buf.size(), DRY, db_to_linear(SfxBank.trim_db("build_riser")), 0.0, false)
 
 
+func _want(layer: int, max_len := Synth.HOLD) -> bool:
+	return _catchup_age < 0 or (_catchup_age < max_len and (layer < 0 or _on(layer)))
+
+
+func _catchup_band() -> void:
+	var missed := _muted_from_step
+	_muted_from_step = -1
+	if band_muted or _gap:
+		return
+	var into := posmod(clock - grid_origin, step_len)
+	var step_due := into == 0 and _step_clock != clock
+	if step_due:
+		into = step_len
+	var at_bar_start := _bar_step <= 0 or (step_due and _bar_step % Harmony.STEPS_PER_BAR == 0)
+	var last_index := _bar_step - 1
+	var bar := 0 if at_bar_start else last_index / Harmony.STEPS_PER_BAR
+	var bar_age := 0 if at_bar_start else (last_index % Harmony.STEPS_PER_BAR) * step_len + into
+	if building() and _build_riser == null:
+		var riser_buf := SfxBank.samples_at("build_riser", step_len)
+		var riser_age := clock - _build_from if _build_from >= 0 else bar_age
+		if riser_age >= riser_buf.size():
+			riser_age = bar_age
+		if riser_age >= 0 and riser_age < riser_buf.size() and (not at_bar_start or _build_from >= 0 or not step_due):
+			_catchup_age = riser_age
+			_build_riser = _start(riser_buf, riser_buf.size(), DRY, db_to_linear(SfxBank.trim_db("build_riser")), 0.0, false)
+			_catchup_age = -1
+	if at_bar_start:
+		return
+	# Reuse the score for this bar, seeking each surviving sound to its current sample.
+	var playing := _voices.duplicate()
+	var from_step := maxi(missed, bar * Harmony.STEPS_PER_BAR)
+	for idx in range(from_step, last_index + 1):
+		_catchup_age = (last_index - idx) * step_len + into
+		_trigger_step(bar, idx % Harmony.STEPS_PER_BAR)
+	_catchup_age = -1
+	for voice: Voice in _voices:
+		if voice.layer >= 0 and not playing.has(voice):
+			layer_starts[voice.layer] += 1
+
+
 func _start_note(instrument: String, midi: int, steps: int, layer: int, gain: float, pan: float) -> void:
-	if band_muted:
+	if band_muted or not _want(layer, steps * step_len + RELEASE):
 		return
 	if _dominant_mask_live() and layer in [LEAD, ECHO, COUNTER, ARP, CHOIR]:
 		midi = Harmony.nearest_tone(midi, _held_chord()["tones"])
@@ -2778,7 +2870,7 @@ func _start_note(instrument: String, midi: int, steps: int, layer: int, gain: fl
 
 
 func _hit(instrument: String, layer: int, gain: float, pan: float) -> void:
-	if band_muted:
+	if band_muted or _catchup_age >= 0:
 		return
 	if (layer == KICK or layer == SNARE) and clock >= _pulse_from and clock < _pulse_until:
 		return
@@ -2788,6 +2880,9 @@ func _hit(instrument: String, layer: int, gain: float, pan: float) -> void:
 
 func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: float, to_stinger: bool) -> Voice:
 	if band_muted and not to_stinger and layer != LANDMARK_HUM:
+		return null
+	var catchup := _catchup_age >= 0 and not to_stinger and layer != LANDMARK_HUM
+	if catchup and (_catchup_age >= length or (layer >= 0 and not _on(layer))):
 		return null
 	var band_count := 0
 	if not to_stinger:
@@ -2809,10 +2904,11 @@ func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: 
 			band_count -= 1
 	var voice := Voice.new()
 	voice.buf = buf
+	voice.pos = _catchup_age if catchup else 0
 	voice.end = length
 	voice.layer = layer
 	voice.to_stinger = to_stinger
-	if layer >= 0:
+	if layer >= 0 and not catchup:
 		layer_starts[layer] += 1
 	var angle := (clampf(pan, -1.0, 1.0) + 1.0) * PI * 0.25
 	voice.gl = cos(angle) * gain * 1.41
@@ -2827,12 +2923,25 @@ func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: 
 
 
 func _release_layers(layers: Array) -> void:
-	for voice in _voices:
+	if _catchup_age < 0:
+		for voice in _voices:
+			if voice.layer in layers:
+				voice.end = mini(voice.end, voice.pos + RELEASE)
+		return
+	var i := _voices.size() - 1
+	while i >= 0:
+		var voice: Voice = _voices[i]
 		if voice.layer in layers:
-			voice.end = mini(voice.end, voice.pos + RELEASE)
+			voice.end = mini(voice.end, maxi(voice.pos - _catchup_age, 0) + RELEASE)
+			if voice.pos >= voice.end:
+				_voices.remove_at(i)
+				if voice == _build_riser:
+					_build_riser = null
+		i -= 1
 
 
 func _release_all() -> void:
+	_muted_from_step = -1
 	for voice in _voices:
 		if voice.layer >= 0:
 			voice.end = mini(voice.end, voice.pos + RELEASE)
@@ -3045,8 +3154,6 @@ func _mix(offset: int, n: int) -> void:
 		_voices.erase(voice)
 		if voice == _build_riser:
 			_build_riser = null
-	if band_muted:
-		return
 	if clock >= _duck_until:
 		_duck_target = 1.0
 	var duck_from := _duck
@@ -3062,6 +3169,9 @@ func _mix(offset: int, n: int) -> void:
 		var b := build_level()
 		target = minf(target, lerpf(BUILD_LOW_HZ, TONE_OPEN_HZ, b * b))
 	_cutoff = lerpf(_cutoff, target, minf(1.0, float(n) / 2048.0))
+	if band_muted:
+		_lp_on = false
+		return
 	if bot_skip_samples:
 		return
 	var const_d := duck_from == _duck and gate_from == _gate

@@ -27,6 +27,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_muted_short_circuit()
+	_check_band_return()
 	await _check_ace_prewarm_lifecycle()
 	MusicRows.stem_dir = _saved_stem_dir
 	Audio.reset_for_tests()
@@ -37,6 +38,31 @@ func _run() -> void:
 		and not SfxBank.bake_cancel,
 		"bakes=%s cancel=%s" % [Audio.band_bakes(), SfxBank.bake_cancel])
 	quit(_t.verdict())
+
+
+func _check_band_return() -> void:
+	# Keep the melody and bass in time. Drum hits that fell under the other track stay there.
+	for theme in [0, 1, 2]:
+		for offset in [Harmony.BEAT - 441, Harmony.BEAT, Harmony.BEAT * 2 + 777]:
+			var steady := MusicEngine.new()
+			var returning := MusicEngine.new()
+			for engine: MusicEngine in [steady, returning]:
+				engine.force_track("level", theme)
+				engine.set_pressure(0.25 if theme == 1 else 0.0)
+				engine.solo = [MusicEngine.KEYS, MusicEngine.SUB, MusicEngine.REESE, MusicEngine.LEAD,
+					MusicEngine.ARP, MusicEngine.WARM, MusicEngine.WOB, MusicEngine.PAD,
+					MusicEngine.CHOIR, MusicEngine.COUNTER, MusicEngine.FLEET]
+			returning.band_muted = true
+			_render_chunks(steady, offset)
+			_render_chunks(returning, offset)
+			returning.band_muted = false
+			steady.render(384)
+			returning.render(384)
+			var error := 0.0
+			for i in range(256, 384):
+				error = maxf(error, steady.out_music[i].distance_to(returning.out_music[i]))
+			_t.check("theme %d returns in phase at sample %d" % [theme, offset],
+				_peak(steady.out_music) > 0.01 and error < 0.01, "sample error %.5f" % error)
 
 
 func _check_muted_short_circuit() -> void:
@@ -161,6 +187,10 @@ func _check_ace_prewarm_lifecycle() -> void:
 	var upgraded_want := int(Audio.band_bakes()["want"])
 	Audio.reset_band_tasks()
 	var full_bakes := Audio.band_bakes()
+	_t.check("Highdraft reward and Mind phase cues are ready before the fight",
+		SfxBank.cached_at("class_up", Harmony.STEP, 5, 2)
+		and SfxBank.cached_at("synergy_fanfare", Harmony.BOSS_STEP, 5, 2)
+		and SfxBank.cached_at("boss_phase", MusicEngine.PHASE3_STEP, 5, 2))
 	var before_late := _key_set(Synth.cached_note_keys())
 	_drive_weir_and_brindle()
 	var cold_late := _new_late_keys(before_late, Synth.cached_note_keys())
