@@ -427,7 +427,8 @@ func take(index: int) -> void:
 		return
 	taken = offers[index]
 	state = TAKEN
-	_tray.set_instance_shader_parameter("lit", 0.0)
+	if _tray != null:
+		_tray.set_instance_shader_parameter("lit", 0.0)
 	if _clamps != null:
 		_clamps.set_instance_shader_parameter("lit", 0.0)
 	spent = true
