@@ -3,11 +3,15 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
+const VictorySeal := preload("res://src/ui/victory_seal.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PartName := preload("res://src/ui/part_name.gd")
@@ -69,7 +73,16 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _check_crest() -> void:
+	var held := [BossRules.CREST_PART]
+	var admiral := {"kind": "brindle"}
+	_report("only the defeated Admiral yields this seal", Ceremony.earned_trophy(held, admiral) == BossRules.CREST_PART and Ceremony.earned_trophy([], admiral, true) == ""
+		and Ceremony.earned_trophy(held, {"kind": "mind"}) == "" and Ceremony.earned_trophy(["hot_rivets"], admiral) == "", "the run must hold the matching trophy")
+	for token in Parts.TOKENS:
+		var boss := {"kind": Parts.token(token).boss}
+		_report("the last boss owns the seal: " + token, Ceremony.earned_trophy(held, boss, true) == token
+			and CrestCeremony.PORTRAITS.has(token) and Ceremony.earned_trophy([], boss) == "", "no trophy for an unfinished fight")
 	for hz in [60, 90, 120]:
+		_check_pin.call_deferred(hz)
 		var probe := Ceremony.new()
 		probe.view = Ceremony.RewardView.new()
 		probe.add_child(probe.view)
@@ -86,6 +99,75 @@ func _check_crest() -> void:
 	var still := CrestCeremony.pose(0.0, -1.0, true)
 	_report("reduced motion", still == CrestCeremony.pose(1.0, 0.1, true) and still.starboard == 1.0 and still.strike == 0.0,
 		"the complete crest stays still through reveal")
+
+
+func _check_pin(hz: int) -> void:
+	var screen := Vector2(1280, 720)
+	var slot := Rect2(440, 280, 400, 360)
+	var row := HBoxContainer.new()
+	var seal := VictorySeal.new(BossRules.CREST_PART)
+	root.add_child(row)
+	root.add_child(seal)
+	seal.pin(row, true)
+	var last := CrestCeremony.dock(screen)
+	var continuous := VictorySeal.placement(screen, slot, 0.0).is_equal_approx(last)
+	var landed := -1.0
+	for frame in hz:
+		var elapsed := (frame + 1.0) / hz
+		seal.advance(1.0 / hz)
+		var current := VictorySeal.placement(screen, slot, elapsed)
+		continuous = continuous and current.position.y >= last.position.y and current.size.x <= last.size.x
+		continuous = continuous and seal.is_processing() == (elapsed < VictorySeal.TRAVEL + VictorySeal.SETTLE)
+		if landed < 0.0 and current.is_equal_approx(VictorySeal.placement(screen, slot, 1.0)):
+			landed = elapsed
+		last = current
+	_report("%d Hz crest stays intact from victory to the page" % hz, continuous and slot.encloses(last) and is_equal_approx(landed, 0.4)
+		and not seal.is_processing(), "pinned after %.3f seconds" % landed)
+	row.hide()
+	var hidden := not seal.visible
+	row.show()
+	_report("%d Hz the ending hides the seal with its slot" % hz, hidden and seal.visible, "honours row visibility")
+	seal.free()
+	var still := VictorySeal.new(BossRules.CREST_PART)
+	still.pin(row, false)
+	_report("%d Hz reduced motion pins without travel or glint" % hz, not still.is_processing(), "no animated frames")
+	still.free()
+	row.free()
+
+
+func _check_unlocks() -> void:
+	var events := GameEvents.new()
+	var probe := Ceremony.new()
+	probe.setup({"root": _game, "events": events, "run": _game.run, "player": _game.player}, _ceremony.audio, null, null)
+	probe.short = false
+	events.maker_set_completed.emit(MakerSets.FLEET, "bench_teeth")
+	_report("no unearned set", probe.view.card.is_empty(), "a mismatched bonus earns nothing")
+	for maker in MakerSets.SETS:
+		var row: Dictionary = MakerSets.SETS[maker]
+		events.maker_set_completed.emit(maker, row.bonus)
+		var card: Dictionary = probe.view.card
+		var fit := Ceremony.RewardView.verb_fit(row.text, 252.0)
+		_report("maker unlock: " + maker, card.get("milestone") == "set" and card.name == row.bonus_name
+			and card.verb == row.text and card.stamp == String(row.name).to_upper() + " SET"
+			and not probe.seen(card.part) and probe.armed().is_empty() and not probe.active()
+			and fit.lines.all(func(line): return UiFonts.width(line, fit.size) <= 252.0), row.text)
+		events.run_started.emit("pylon_engineer")
+	probe.short = true
+	events.maker_set_completed.emit(MakerSets.FLEET, "rounded_up")
+	_report("short rewards", probe.view.card.is_empty(), "set unlocks respect the short preference")
+	probe.short = false
+	for part in ["relic:crater_heart", "rime_heart", "hot_rivets"]:
+		var card := probe.card_state(probe.find_of(part, "vault"), 0, true)
+		_report("relic mark: " + part, (card.milestone == "relic") == (part != "hot_rivets") and not card.crest,
+			"the jewel is reserved for relics, distinct from the boss trophy")
+	probe.pause_armed = true
+	var repeat := probe.find_of(BossRules.CREST_PART, "boss")
+	repeat.first = false
+	probe.present(repeat)
+	probe.present(repeat.duplicate())
+	_report("repeat win", probe.queued() == 1, "a repeat victory still opens exactly one crest")
+	probe.free()
+	events.free()
 
 
 func _check_slice_hints() -> void:
@@ -179,6 +261,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_ceremony = _game.presentation.ceremony
+			_check_unlocks()
 			_ceremony.set_process(false)
 			_ceremony.now_ms = func() -> int: return int(_clock_ms)
 			_ceremony.pause_armed = true

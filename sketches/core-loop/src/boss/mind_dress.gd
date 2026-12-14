@@ -181,7 +181,8 @@ func _physics_process(delta: float) -> void:
 		if not BossModel.play(_base_anim, DEFEAT_CLIP):
 			BossModel.play(_base_anim, "final_quiet")
 		BossModel.play(_kit_anim, "final_quiet")
-		show_hired()
+		if not module.ctx.flow.victory_plan.is_valid():
+			show_hired()
 
 
 func _step_lens(warden, delta: float) -> void:

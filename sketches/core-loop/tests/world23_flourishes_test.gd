@@ -41,6 +41,10 @@ func _frames(count: int) -> void:
 
 func _run() -> void:
 	_row_contracts()
+	for rate in [60, 90, 120]:
+		for rout in ["waking_rout", "mind_hired"]:
+			for form in ["full", "short"]:
+				_check_landing(rout, rate, form)
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -50,6 +54,7 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var player = _game.presentation.flourish
+	_crew_badges(player)
 	await _layout_sweep(player)
 	await _waking_live(player)
 	await _mind_live(player)
@@ -57,6 +62,29 @@ func _run() -> void:
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())
+
+
+func _check_landing(rout: String, rate: int, form: String) -> void:
+	var player := FlourishPlayer.new()
+	root.add_child(player)
+	player.setup(null)
+	player.play(rout, SEED, {}, form)
+	var tick := 1.0 / rate
+	var land := Rows.LAND_SHORT if form == "short" else Rows.LAND
+	var clean := player.live_kinds().is_empty()
+	while player.playing and player.clock < land:
+		clean = clean and player.live_kinds().is_empty() and player.reading(rout)
+		player.advance(tick)
+	var landed := player.live_kinds().has("stamp")
+	var last := player.clock
+	while player.reading(rout):
+		if not player.live_kinds().is_empty():
+			last = player.clock
+		player.advance(tick)
+	var quiet := player.clock - last
+	_t.check("%s %s %d Hz: impact, stamp, quiet, then trophy" % [rout, form, rate], clean and landed and player.playing
+		and quiet >= 0.48 - 0.0001 and quiet <= 0.48 + 2.0 * tick + 0.0001, "quiet %.3f" % quiet)
+	player.free()
 
 
 func _row_contracts() -> void:
@@ -117,6 +145,18 @@ func _row_contracts() -> void:
 		"dig=%d highdraft=%d" % [seen_dig.size(), seen_hd.size()])
 
 
+func _crew_badges(player) -> void:
+	for pilot in ["rivet", "kest", "tally"]:
+		for form in ["full", "short"]:
+			player.play(pilot + "_freed", SEED, {}, form)
+			player.advance(2.0 if form == "full" else 0.3)
+			var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
+			_t.check("%s %s earns a named rescue badge" % [pilot, form], badges.size() == 1
+				and badges[0].get_child_count() == 2
+				and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
+			player.stop_all()
+
+
 func _layout_sweep(player) -> void:
 	var size: Vector2 = root.get_visible_rect().size
 	var clashes: Array = []
@@ -144,6 +184,19 @@ func _layout_sweep(player) -> void:
 						column.append(node)
 	_t.eq("20 every World 2 and 3 flourish keeps HUD bands clear and avoids column overlap", clashes, [])
 	player.stop_all()
+
+
+func _defeat(mod, trophy: String) -> void:
+	var before: Array = _game.run.parts.duplicate()
+	var body = Harness.target(mod)
+	body.died.emit(body.global_position, 0)
+	body.queue_free()
+	var kit: Node3D = mod.fallen_kit()
+	_t.check("%s keeps the fallen shell on the arena floor" % trophy, kit != null and mod.pad.is_ancestor_of(kit))
+	_t.check("%s earns the matching ceremony without granting a part" % trophy, before == _game.run.parts
+		and _game.presentation.ceremony.presented.any(func(item): return item[0] == trophy and item[2] == "boss"))
+	_t.check("%s is never stored or armed as loot" % trophy, not _game.presentation.ceremony.seen(trophy)
+		and trophy not in _game.presentation.ceremony.armed())
 
 
 func _waking_live(player) -> void:
@@ -177,7 +230,7 @@ func _waking_live(player) -> void:
 	player.advance(Rows.length("waking_phase_2", false) + 0.01)
 	_game.events.boss_phase_changed.emit(3, "Bedrock")
 	_t.eq("34 Waking phase 3 plays waking_phase_3", player.id, "waking_phase_3")
-	_game.events.boss_defeated.emit()
+	_defeat(mod, "drill_crown")
 	_t.check("35 Waking defeat plays waking_rout with zero extra victory hold",
 		player.playing and player.id == "waking_rout" and is_equal_approx(_game.flow._victory_hold, 0.0)
 		and is_equal_approx(_game.flow.victory_veil, Rows.length("waking_rout", false)),
@@ -218,7 +271,8 @@ func _mind_live(player) -> void:
 	player.advance(Rows.length("mind_phase_2", false) + 0.01)
 	_game.events.boss_phase_changed.emit(3, "Finale")
 	_t.eq("45 Mind phase 3 plays mind_phase_3", player.id, "mind_phase_3")
-	_game.events.boss_defeated.emit()
+	_defeat(mod, "foremans_iris")
+	player.advance(Rows.LAND)
 	_t.check("46 Mind defeat plays mind_hired with HIRED stamp and zero victory hold",
 		player.playing and player.id == "mind_hired" and player.live_kinds().has("stamp")
 		and is_equal_approx(_game.flow._victory_hold, 0.0),

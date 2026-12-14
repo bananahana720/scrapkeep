@@ -13,6 +13,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const REEDS := preload("res://assets/park/spillway_rosette.tres")
+const SCREE := preload("res://assets/park/spillway_scree.tres")
 
 # What each Spillway park stands, by set.
 const WANT := {
@@ -55,8 +58,16 @@ func _run() -> void:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
 		var stage_root: Node3D = terrain.geometry_root(stage)
+		_check_groundcover(stage_root, terrain, stage)
 		if stage == 1:
-			_cross_pool(stage_root, terrain)
+			_lit_bank(stage_root.get_node("ParkRows/Park_apron_kicker"), Vector4(-20, 460, 30, 35), -0.75, true)
+			_lit_bank(stage_root.get_node("ParkRows/Park_tailwater_window"), Vector4(-20, 460, 30, 35), -0.75)
+			_cross_pool(stage_root, terrain, "tailwater_bar", Vector2(-20, 426), Vector2(-8, 471))
+			_deck_wash(stage_root.get_node("SurfaceWater"), terrain)
+		else:
+			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
+			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
+		await _runoff(game, stage, stage_root)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
 		_t.check("stage %d hangs the Spillway's effects" % stage, fx != null)
 		if fx == null:
@@ -108,24 +119,51 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _cross_pool(stage_root: Node3D, terrain) -> void:
-	var pool := stage_root.get_node_or_null("SurfaceWater")
-	if not _t.check("the tailwater tracks the ball", pool != null):
+func _lit_bank(bank: Node, bounds: Vector4, level: float, deck := false) -> void:
+	if not _t.check("a reflective bank is present", bank != null):
 		return
-	var bar := stage_root.get_node("ParkRows/Park_tailwater_bar")
+	var lit := 0
+	for view: MeshInstance3D in bank.find_children("*", "MeshInstance3D", true, false):
+		var area = view.get_instance_shader_parameter("water_bounds")
+		var plane = view.get_instance_shader_parameter("water_plane")
+		if area is Vector4 and area == bounds and plane is Vector4 and is_equal_approx(plane.z, level):
+			if not deck or is_equal_approx(plane.w, view.get_aabb().size.z * 0.5):
+				lit += 1
+	_t.check("%s receives light from its own waterline" % bank.name, lit > 0)
+
+
+func _deck_wash(pool: Node, terrain) -> void:
+	for hz: int in [60, 90, 120]:
+		pool.clear()
+		var dt := 1.0 / hz
+		var wet := []
+		# Roll out over the wet toe, then return across the same foam line.
+		for z: float in [465.5, 467.5, 469.0, 471.0, 469.0, 467.5]:
+			var ball := Vector3(-8.0, terrain.height(-8.0, z) + 1.0, z)
+			wet.append(not is_nan(pool.track(ball, dt, false)))
+		_t.check("spray crosses the deck wash and breaks only once each way at %d Hz" % hz,
+				wet == [true, true, true, false, false, true], str(wet))
+	pool.clear()
+
+
+func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: Vector2) -> void:
+	var pool := stage_root.get_node_or_null("SurfaceWater")
+	if not _t.check(row + " tracks the ball", pool != null):
+		return
+	var bar := stage_root.get_node("ParkRows/Park_" + row)
 	var sheets := bar.find_children("*", "MeshInstance3D", true, false)
 	if not _t.check("the water has draped shells", not sheets.is_empty()):
 		return
 	for hz: int in [60, 90, 120]:
-		var label := "%d Hz " % hz
+		var label := "%s at %d Hz " % [row, hz]
 		var dt := 1.0 / hz
 		pool.clear()
 		var entry := Vector4.ZERO
 		var last := Vector4.ZERO
 		var ball := Vector3.ZERO
 		for tick in hz:
-			var z := 426.0 + 18.0 * tick * dt
-			ball = Vector3(-20.0, terrain.height(-20.0, z) + 1.0, z)
+			var z := start.y + 18.0 * tick * dt
+			ball = Vector3(start.x, terrain.height(start.x, z) + 1.0, z)
 			pool.track(ball, dt, false)
 			last = sheets[0].get_instance_shader_parameter("splash_ring")
 			if last.w > 0.0 and entry.w == 0.0:
@@ -146,8 +184,8 @@ func _cross_pool(stage_root: Node3D, terrain) -> void:
 		var calm: Vector4 = sheets[0].get_instance_shader_parameter("wake_force")
 		_t.check(label + "reduced motion damps the wake", calm.y > 0.0 and calm.y < 0.5)
 		_t.check(label + "a hop clears the shallows", is_nan(pool.track(ball + Vector3.UP * 4.0, dt, false)))
-		var deck := Vector3(-8.0, terrain.height(-8.0, 471.0) + 1.0, 471.0)
-		_t.check(label + "the steel ramp above the wash stays dry", is_nan(pool.track(deck, dt, false)))
+		var high := Vector3(dry.x, terrain.height(dry.x, dry.y) + 1.0, dry.y)
+		_t.check(label + "the raised exit stays dry", is_nan(pool.track(high, dt, false)))
 		_t.check(label + "warping leaves no stripe between the two points", sheets.all(func(sheet):
 			return sheet.get_instance_shader_parameter("wake_force") == Vector4.ZERO))
 		pool.track(ball, dt, false)
@@ -157,7 +195,7 @@ func _cross_pool(stage_root: Node3D, terrain) -> void:
 			if is_nan(pool.track(ball, dt, false)):
 				break
 		_t.check(label + "an eddy at the outward edge cannot retrigger the splash",
-				ball.z > 425.0 and is_nan(pool.track(ball + Vector3.BACK * 0.25, dt, false)))
+				ball.z > start.y - 1.0 and is_nan(pool.track(ball + Vector3.BACK * 0.25, dt, false)))
 	pool.clear()
 	var fx := WorldFx.current
 	fx.steer_wake(Vector3(-20, -3, 444), -4.0, Vector3.BACK * 18.0, true)
@@ -166,6 +204,127 @@ func _cross_pool(stage_root: Node3D, terrain) -> void:
 			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam")
 			and not fx.has_node("Word_SPLOSH"))
 	fx.steer_wake(Vector3(-20, -3, 444), NAN, Vector3.ZERO)
+
+
+# Overhead vines can frame a jump. Keep the riding surface itself clear of
+# growth, including on draped kickers that use the same soil as their banks.
+func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
+	var ground: Callable = terrain.ground_callable(stage)
+	var lift := Vector2(INF, -INF)
+	var ramps: Array = terrain.map_for(stage).park.park_rows.filter(func(r): return r.element == "kicker")
+	var beds := 0
+	var blocked := {}
+	for part: MeshInstance3D in stage_root.get_node("SpillwayScenery").find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			# Screen for a changed bank leaving gravel in mid-air or buried under the rideable surface.
+			if part.get_surface_override_material(i) == SCREE:
+				var corners: PackedVector3Array = part.global_transform * part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				for p in corners:
+					var gap: float = p.y - ground.call(p.x, p.z, 0.0).y
+					lift = Vector2(minf(lift.x, gap), maxf(lift.y, gap))
+			if part.get_surface_override_material(i) != REEDS:
+				continue
+			beds += 1
+			var xf := part.global_transform
+			var points: PackedVector3Array = xf * part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var bounds := xf * part.mesh.get_aabb()
+			for ramp in ramps:
+				var centre := Vector2(ramp.at[0], ramp.at[1])
+				var radius := ParkMap.footprint_half_extents(ramp).length()
+				if not Rect2(Vector2(bounds.position.x, bounds.position.z), Vector2(bounds.size.x, bounds.size.z)).grow(radius).has_point(centre):
+					continue
+				for p in points:
+					if ParkMap.footprint_contains(ramp, Vector2(p.x, p.z)) and p.y < terrain.height(p.x, p.z) + 5.0:
+						blocked[ramp.id] = p
+						break
+	_t.check("stage %d gravel fans hug the ground" % stage, lift.x <= lift.y and lift.x > 0.0 and lift.y < 0.08, str(lift))
+	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
+
+
+func _runoff(game, stage: int, stage_root: Node3D) -> void:
+	var port := stage_root.get_node_or_null("SpillwayScenery/Runoff")
+	if not _t.check("the park carries live runoff", port != null):
+		return
+	var family = game.world.event_families.natural
+	var terrain = game.ctx.terrain
+	for row in terrain.map_for(stage).park.event_rows:
+		if row.kind not in ["flash_flood", "flood_fill", "drain"]:
+			continue
+		var ctx := {"ball": Vector3(-777, 100, -777), "velocity": Vector3.ZERO, "delta_s": 0.25, "rise_s": 4.0, "clock_s": 10.0}
+		for phase in ["telegraph", "land", "step"]:
+			family.handle(phase, row, ctx)
+		await process_frame
+		await process_frame
+		var water = family.active[row.id].water
+		var area: Dictionary = water.geometry
+		var flow := Vector4(area.at.x, area.at.z, sin(area.yaw), cos(area.yaw))
+		var skins: Array = water.get_children().filter(func(n): return n is MeshInstance3D and n.material_override == preload("res://assets/park/spillway_runoff.tres"))
+		if _t.eq(row.id + " dresses just the flood, leaving its foam and marks intact", skins.size(), 1):
+			var skin: MeshInstance3D = skins[0]
+			_t.check(row.id + " follows the flood footprint and rising water", skin.mesh == water.surface.mesh
+					and skin.get_instance_shader_parameter("extent") == Vector3(area.half.x, area.half.y, 0.0)
+					and skin.get_instance_shader_parameter("channel").is_equal_approx(flow)
+					and is_equal_approx(skin.position.y, water.depth_m))
+		family.handle("end", row, ctx)
+		await process_frame
+	var works = game.world.contraptions[stage]
+	var band: MeshInstance3D = works.get_node_or_null("GlazeSheen")
+	if _t.check("the speed banks retain their paired glaze", band != null and not works.glazes.is_empty()):
+		var strip: Dictionary = works.glazes[0].strips[0]
+		var ground: Callable = terrain.ground_callable(stage)
+		var faces := band.mesh.get_faces()
+		var clearance := Vector2(INF, -INF)
+		for i in range(0, faces.size(), 3):
+			var centre := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+			var gap: float = centre.y - ground.call(centre.x, centre.z, 0.0).y
+			clearance = Vector2(minf(clearance.x, gap), maxf(clearance.y, gap))
+		_t.check("glaze clears the ground across each bank", clearance.x <= clearance.y and clearance.x > 0.0 and clearance.y < 0.18, str(clearance))
+		_t.check("the glaze follows both accelerating edges", band.material_override == preload("res://assets/park/spillway_glaze.tres")
+				and band.get_instance_shader_parameter("extent") == Vector3(strip.half, strip.inner, strip.outer)
+				and band.get_instance_shader_parameter("channel").is_equal_approx(Vector4(strip.centre.x, strip.centre.y, strip.along.x, strip.along.y)))
+	var trunks := PackedVector2Array()
+	var trees := stage_root.get_node_or_null("Cottonwoods")
+	if trees != null:
+		for tree: Node3D in trees.get_children():
+			if not tree is MultiMeshInstance3D:
+				trunks.append(Vector2(tree.position.x, tree.position.z))
+	for valve in works.sluice_valves:
+		var id: String = valve.spec.id
+		var lane_start := Vector2(valve.lane_from.x, valve.lane_from.z)
+		var lane_end := lane_start + Vector2(valve.dir.x, valve.dir.z) * float(valve.length)
+		var margin := INF
+		for at in trunks:
+			margin = minf(margin, at.distance_to(Geometry2D.get_closest_point_to_segment(at, lane_start, lane_end)) - valve.half_width)
+		_t.check(id + " keeps its wash clear of tree trunks", is_finite(margin) and margin > 0.0, str(margin))
+		var opened := false
+		var warned := false
+		for tick in 190:
+			var facts: Array = works.step(1.0 / 90.0, valve.at if tick == 0 else Vector3(0, 195, 0), Vector3(25, 0, 0), null, false)
+			for fact in facts:
+				if fact.kind == "fact":
+					game.ctx.events.world_fact.emit(fact.fact, fact.at)
+			var sheet: MeshInstance3D = port.get_node_or_null("Wash_" + id)
+			if sheet == null:
+				continue
+			if valve.state == "warning" and not sheet.visible:
+				warned = true
+			if valve.state == "surging" and not opened:
+				opened = sheet.visible
+				var centre: Vector3 = valve.lane_from + valve.dir * valve.length * 0.5
+				_t.check(id + " spans the live surge lane", sheet.get_instance_shader_parameter("extent").is_equal_approx(
+						Vector3(valve.half_width, valve.length * 0.5, 1.0)) and sheet.get_instance_shader_parameter("channel").is_equal_approx(
+						Vector4(centre.x, centre.z, valve.dir.x, valve.dir.z)))
+				var fitted := true
+				for v: Vector3 in sheet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if absf(v.y - terrain.height(v.x, v.z) - 0.18) > 0.02:
+						fitted = false
+						break
+				_t.check(id + " water follows the terrain through the dip", fitted)
+		await process_frame
+		await process_frame
+		_t.check(id + " stays dry through warning and recedes with the surge",
+				warned and opened and not port.get_node("Wash_" + id).visible)
+	_t.check("runoff adds no solid barriers", port.find_children("*", "CollisionObject3D", true, false).is_empty())
 
 
 func _table() -> void:

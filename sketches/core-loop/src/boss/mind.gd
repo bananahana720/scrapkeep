@@ -56,7 +56,6 @@ var _hand_slots := {}
 var _hand_braced := {}
 var _brace_due := false
 var _plate_until := -INF
-var _dress
 var _arena_dress
 var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []

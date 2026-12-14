@@ -172,6 +172,8 @@ func _shelf() -> void:
 	var marks := view.discovery_marks()
 	_t.check("the pickup carries the fitted partner's picture", marks.size() == 2 and _same(marks[0], Marks.for_id("galvanic_rounds"))
 		and _same(marks[1], Marks.for_id("live_line")))
+	view.card = {"part": "relic:crater_heart", "milestone": "relic", "find": {"partner": "live_line"}}
+	_t.check("the milestone crest replaces both ordinary discovery marks", view.discovery_marks().is_empty())
 	view.card = {"part": "rivet_plating", "ceremony": true}
 	_t.check("no discovery marks leak into a ceremony", view.discovery_marks().is_empty())
 	view.free()

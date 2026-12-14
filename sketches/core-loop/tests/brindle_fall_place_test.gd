@@ -50,6 +50,13 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var wreck := fall.stage(null, start, flight, audio, func() -> bool: return gate.held)
 	var shower := fall.get_node("BrindleShower") as Shower
 	var lights: MultiMesh = fall.get_node("VictoryLights").multimesh
+	var floods: MultiMeshInstance3D = fall.get_node("VictoryLights/Floodlights")
+	var warm := Fall.bank_lights(0.0)
+	var warm_floods: MultiMeshInstance3D = warm.get_node("Floodlights")
+	warm_floods.set_instance_shader_parameter("wave", 0.25)
+	var waking := false
+	var wave := 0.0
+	var ordered := true
 	var peak := start.y
 	var moved := -1.0
 	var landed := -1.0
@@ -61,12 +68,22 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 			moved = (frame + 1) * tick
 		peak = maxf(peak, wreck.global_position.y)
 		if audio.hits.is_empty():
-			dry = dry and lights.visible_instance_count == 0
+			dry = dry and lights.visible_instance_count == 0 and not floods.visible
 		elif landed < 0.0:
 			landed = (frame + 1) * tick
+		if floods.visible:
+			var phase: float = floods.get_instance_shader_parameter("wave")
+			ordered = ordered and phase >= wave
+			wave = phase
+			waking = waking or (lights.visible_instance_count == 0 and wave > 0.0)
 	var end := wreck.global_position
 	var stamp: Dictionary = Rows.pieces("brindle_rout", short)[0]
 	var tag := "%d Hz %s" % [hz, "short" if short else "full"]
+	_report(tag + " the banks reuse the warmed material with their own ignition", floods.material_override == warm_floods.material_override
+		and warm_floods.get_instance_shader_parameter("wave") == 0.25, "independent waves")
+	warm.free()
+	_report(tag + " the floodlights lead the wings and stay lit", ordered and waking and wave == 1.0
+		and floods.multimesh.instance_count == lights.instance_count, "wave %.2f" % wave)
 	_report(tag + " the wreck holds at contact for 80 ms", moved >= 0.08 and moved <= 0.08 + tick + 0.0001, "moved %.3f" % moved)
 	_report(tag + " the recoil is low and the crash calls the stamp", dry and peak - start.y > 0.5 and peak - start.y < 2.5
 		and absf(landed - stamp.at) <= tick + 0.0001 and audio.hits.size() == 2 and strikes == [audio.hits[0]], "rise %.2f, hit %.3f" % [peak - start.y, landed])

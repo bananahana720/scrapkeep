@@ -16,9 +16,17 @@ void vertex() {
 // without cutting a hole in the ground, the fight wall or its shadow.
 vec4 skyline(vec3 eye, vec2 ray, float distance_m, float band) {
 	vec2 contour = (eye.xy + ray * (distance_m + 445.0 - eye.z)) / distance_m;
+	// Only the low cloud bank lives in the atlas. Ease over the last
+	// third before the approaching camera looks up past the horizon.
+	if (band == 0.0) {
+		float high = max(0.0, contour.y - 0.18);
+		contour.y -= high * high / (0.138 + high);
+	}
 	vec2 uv = (contour + vec2(1.20, 0.052)) / vec2(2.85, 0.356);
 	uv.y = (band + clamp(1.0 - uv.y, 0.012, 0.988)) * 0.25;
-	return texture(canyon, uv);
+	vec4 layer = texture(canyon, uv);
+	layer.a *= 1.0 - smoothstep(0.455, 0.494, abs(uv.x - 0.5));
+	return layer;
 }
 
 float spill_lip(float x, float centre, float width, float rise) {
@@ -71,8 +79,10 @@ void fragment() {
 		sill = max(sill, spill_lip(x, 0.0, 16.2, 27.0));
 		sill = max(sill, spill_lip(x, 1.2, 6.3, 42.0));
 		float crest = at.y - sill;
-		float opening = smoothstep(-0.2, 0.17, crest) * (1.0 - smoothstep(141.0, 181.0, abs(x)));
-		opening *= 1.0 - smoothstep(81.0, 95.0, at.y);
+		// The penstock is fixed to the face, above the recessed outlets.
+		float crown = 84.0 - 0.00058 * (x - 13.0) * (x - 13.0);
+		float clearance = min(153.8 - abs(x), crown - at.y);
+		float opening = smoothstep(-0.2, 0.17, min(crest, clearance));
 		float mist = smoothstep(1.0, 9.0, at.y) * (1.0 - smoothstep(9.0, 39.0, at.y + 8.0 * wash.r));
 		float trim = 1.0 - smoothstep(0.23, 0.60, abs(crest + 0.52));
 		float light = smoothstep(0.13, 0.46, ray.y);
@@ -81,7 +91,10 @@ void fragment() {
 		vec4 middle = skyline(eye, ray, 735.0, 2.0);
 		vec4 near_rock = skyline(eye, ray, 413.0, 3.0);
 		vec3 blue = mix(vec3(1.31, 1.38, 1.39), vec3(0.63, 1.31, 1.72), smoothstep(0.09, 0.22, ray.y));
-		vec3 gorge = mix(sky.rgb * (blue + 0.27 * light), far_rock.rgb, far_rock.a);
+		float altitude = smoothstep(0.24, 0.58, ray.y);
+		vec3 vault = mix(vec3(0.20, 0.48, 0.68), vec3(0.073, 0.20, 0.44), altitude);
+		vec3 air = mix(sky.rgb * (blue + 0.27 * light), vault, 1.0 - sky.a * (1.0 - altitude));
+		vec3 gorge = mix(air, far_rock.rgb, far_rock.a);
 		gorge = mix(gorge, middle.rgb * vec3(1.03, 0.84, 0.83), middle.a);
 		gorge = mix(gorge, near_rock.rgb * vec3(0.88, 0.68, 0.66), near_rock.a);
 		gorge = mix(gorge, vec3(0.49, 0.77, 0.82), mist * (0.27 + 0.35 * weather.r));

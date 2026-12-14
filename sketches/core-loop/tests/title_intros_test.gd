@@ -6,6 +6,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The subject shows as a speck under the pointer's arrow; it must still be a measurable share of the frame.
@@ -242,6 +243,15 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 				_t.check(id + " carries the portrait light to " + part.name + " in " + player.shot_kind(),
 					finish != null and finish.get_shader_parameter("coverage") == 1.0)
 			if player.shot_kind() == "card":
+				var panel := player.get_node("TitleIntro/IntroOverlay/NameCard") as PanelContainer
+				var column := panel.get_child(0) as VBoxContainer
+				var heading := column.get_child(0) as Label
+				_t.check(id + " uses the title spacing scale", column.get_theme_constant("separation") in UiTokens.SPACE
+					and column.get_child(2).get_theme_constant("separation") in UiTokens.SPACE)
+				for line: Label in column.find_children("*", "Label", true, false):
+					_t.check(id + " uses the title type scale for " + line.text, line.get_theme_font_size("font_size") in UiTokens.TYPE)
+				_t.check(id + " leaves room for the brass latch beside the pilot name", heading.text == TitleIntros.row(id).card[0]
+					and heading.has_theme_stylebox_override("normal") and heading.get_theme_stylebox("normal").content_margin_right >= 64.0)
 				var screen: Vector2 = display.camera.unproject_position(pod.global_position) / Vector2(display.viewport.size)
 				_t.check(id + " stays clear of the name card", screen.x > 0.2 and screen.x < 0.43, str(screen))
 		if String(shots[i].kind) == "postcard":

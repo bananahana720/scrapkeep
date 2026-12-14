@@ -112,9 +112,25 @@ func _check_parks() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % park))
 		var row: Dictionary = data.park_rows.filter(func(entry): return entry.element == "anchor_field").front()
 		var point := Vector2(row.at[0], row.at[1])
-		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		events.stage_entered.emit(1, false)
+		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		await physics_frame
+		var posts := post.get_node("Posts") as MultiMeshInstance3D
+		var bounds := posts.multimesh.mesh.get_aabb()
+		var peak := posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
+		stub.kit.aim = Augments.no_aim()
+		stub.pos = peak + Vector3.UP * 67.0
+		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+		t.check("%s one vane pair per crown before lock" % park, signals != null and signals.multimesh.visible_instance_count == 1 \
+			and signals.multimesh.mesh.get_aabb().size.x > 6.0 and not sockets.has_node("FieldSocket"))
+		if signals != null:
+			var counts := []
+			for distance: float in [73.0, 79.0, 73.0, 67.0]:
+				stub.pos = peak + Vector3.BACK * distance
+				sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+				counts.append(signals.multimesh.visible_instance_count)
+			t.eq("%s long distance signal hysteresis" % park, counts, [1, 0, 0, 1])
 		var centre := post.global_position + Vector3.UP * 1.5
 		stub.pos = centre + Vector3.BACK * 12.0
 		var space := rows.get_world_3d().direct_space_state
@@ -210,6 +226,7 @@ func _check_mobile(rate: int) -> void:
 	stub.kit.rope += 6.0
 	events.grapple_fired.emit(target.position)
 	events.harpoon_bit.emit(target, target.position)
+	var sparks := view.get_node("LoadSparks") as MeshInstance3D
 	var joined := true
 	var early := false
 	var frames := 0
@@ -220,11 +237,13 @@ func _check_mobile(rate: int) -> void:
 		rig.step(delta)
 		joined = joined and rig.head_node.global_position.is_equal_approx(view.cable_tip)
 		if view.cast_progress < 1.0:
-			early = early or view.bite_spark.visible or view.collar != null or rig.actuator_state().jaw_deg != 14.0
+			early = early or sparks.visible or view.bite_spark.visible or view.collar != null or rig.actuator_state().jaw_deg != 14.0
 		frames += 1
 	t.check("%d Hz Patch flies to a moving body before closing" % rate, not early and joined and frames >= rate * 0.18 and frames <= rate * 0.22)
 	t.check("%d Hz Patch catches the current contact without erasing slack" % rate, view.collar != null and view.collar.visible \
 		and view.bite_spark.visible and view.cable_tip == target.position and rig.actuator_state().jaw_deg == 4.0 and not view.cable_taut)
+	t.check("%d Hz brass shower starts at the moving collar" % rate, sparks.visible and sparks.mesh.get_aabb().has_point(target.position) \
+		and view.bite_spark.global_basis.x.length() > 2.8)
 	stub.kit.reel_left = 0.25
 	stub.kit.reel_body = target
 	target.position.x += 3.0
@@ -234,6 +253,20 @@ func _check_mobile(rate: int) -> void:
 	rig.step(delta)
 	t.check("%d Hz haul pins spark and head under load" % rate, view.cable_taut and view.cable_tension == 1.0 \
 		and view.bite_spark.global_position == target.position and rig.head_node.global_position.is_equal_approx(target.position))
+	stub.kit.reel_left = 0.0
+	stub.kit.grip = "pole"
+	for frame in ceili(rate * 0.3):
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz no continuous shower on a slack pole" % rate, not sparks.visible and not view.cable_taut)
+	stub.kit.winching = true
+	view.step(delta)
+	rig.step(delta)
+	t.check("%d Hz pole strain throws fresh sparks on take-up" % rate, sparks.visible and view.cable_taut and not view.bite_spark.visible)
+	for frame in ceili(rate * 0.3):
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz steady haul cannot retrigger strain" % rate, not sparks.visible)
 	var runner := view.get_node("DunkRunner") as MeshInstance3D
 	var before := runner.global_position.distance_to(target.position)
 	stub.dunk.tick(1.5)
@@ -242,20 +275,48 @@ func _check_mobile(rate: int) -> void:
 	stub.dunk.spend(target)
 	view.step(delta)
 	t.check("%d Hz dunk lands on the body" % rate, not runner.visible and view.pop.visible and view.pop.mesh.get_aabb().get_center().distance_to(target.position) < 0.05)
+	t.check("%d Hz dunk strikes the seated collar" % rate, sparks.visible)
+	stub.kit.drop_line("landed")
+	events.line_state_changed.emit("smash_lands", target, stub.pos, "")
+	for frame in roundi(rate * 0.075):
+		view.step(delta)
+		rig.step(delta)
+	var straight := target.position.lerp(view.cable_origin, roundi(rate * 0.075) * delta / LineView.LET_GO_TIME)
+	t.check("%d Hz impact whips the joined head back from the last contact" % rate, view.cable.visible and not view.cable_taut \
+		and view.cable_tension == 0.0 and view.cable_solver.whip_direction < 0.0 and view.cable_solver.whip_energy > 0.0 \
+		and (view.cable_tip - straight).is_equal_approx(Vector3.UP * (view.cable_tip.y - straight.y)) and view.cable_tip.y > straight.y + 1.0 \
+		and rig.head_node.global_position.is_equal_approx(view.cable_tip))
+	view.step(0.3)
+	rig.step(0.3)
+	events.line_state_changed.emit("smash_lands", null, stub.pos, "")
+	view.step(delta)
+	rig.step(delta)
+	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}
 	chords.append(chord)
 	view.step(delta)
 	var braid := view.get_node("LiveBraid") as MeshInstance3D
+	var wire := view.get_node("LiveWire") as MeshInstance3D
+	var contacts: PackedVector3Array = wire.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var strip: PackedVector3Array = braid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	t.check("%d Hz live splice bows between pinned ends" % rate, strip[0].lerp(strip[1], 0.5).is_equal_approx(start) \
 		and strip[-1].lerp(strip[-2], 0.5).is_equal_approx(finish) and strip[8].lerp(strip[9], 0.5).y < start.y - 0.1 \
 		and braid.get_node("LiveInk").mesh.get_surface_count() == 1)
+	chord.left = 0.075
+	view.step(delta)
+	var kicked: PackedVector3Array = braid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var spray: PackedVector3Array = wire.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	t.check("%d Hz terminal sparks and release wave stay pinned" % rate, spray.size() > contacts.size() and wire.mesh.get_aabb().size.x > 17.0 \
+		and kicked[4].distance_to(strip[4]) > 0.5 and kicked[0].lerp(kicked[1], 0.5).is_equal_approx(start) \
+		and kicked[-1].lerp(kicked[-2], 0.5).is_equal_approx(finish))
 	var saved := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
 	view.step(delta)
 	var still: PackedVector3Array = braid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	t.eq("%d Hz reduced motion skips terminal sparks" % rate, wire.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(), contacts.size())
+	chord.left = 0.01
 	chord.tick = 0.02
 	view.step(delta)
 	t.eq("%d Hz reduced motion holds the splice still" % rate, braid.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], still)
@@ -347,6 +408,10 @@ func _check_cast(rate: int) -> void:
 	var left := front.get_node("Port") as MeshInstance3D
 	var back := sockets.get_child(0).get_node("Starboard") as MeshInstance3D
 	var glow := front.get_node("Glow") as MeshInstance3D
+	var vane := front.get_node("VaneRight") as MeshInstance3D
+	var first_pose := vane.basis
+	rig.step(0.3)
+	t.check("%d Hz untargeted semaphore scans above reach" % rate, vane.visible and not vane.basis.is_equal_approx(first_pose) and not glow.visible)
 	t.check("%d Hz jaws share mesh on the rotated socket" % rate, front.global_position.is_equal_approx(socket) \
 		and front.global_basis.z.is_equal_approx(mount.global_basis.z) and right.mesh == back.mesh and left.mesh == right.mesh)
 	t.check("%d Hz never opens outside live reach" % rate, right.position.x == 0.0 and not glow.visible)
@@ -405,6 +470,7 @@ func _check_cast(rate: int) -> void:
 		view.step(delta)
 		rig.step(delta)
 	t.check("%d Hz jaws seat in a tenth of a second" % rate, is_zero_approx(right.position.x) and is_zero_approx(left.position.x))
+	t.check("%d Hz vanes fold on bite" % rate, vane.basis.x.y > 0.98)
 	t.check("%d Hz catch flash reaches beyond the closed jaws" % rate, view.bite_spark.global_basis.x.length() * 0.48 > 2.68)
 	stub.pos = socket - outward * 8.0 + Vector3.DOWN * 12.0
 	view.step(delta)

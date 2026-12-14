@@ -55,7 +55,7 @@ func _pin(at: Vector3, radius: float, height: float, color: Color, shine := 0.0)
 		Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at))
 
 
-func _blade(base: Vector3, tip: Vector3, width: float, depth: float, enamel: Color) -> void:
+func _blade(base: Vector3, tip: Vector3, width: float, depth: float, enamel: Color, edged := true) -> void:
 	var axis := tip - base
 	var edge := Vector3(-axis.y, axis.x, 0.0).normalized() * width
 	var front := Vector3.BACK * depth
@@ -65,7 +65,8 @@ func _blade(base: Vector3, tip: Vector3, width: float, depth: float, enamel: Col
 		var start: Vector3 = rim[index]
 		var end: Vector3 = rim[(index + 1) % rim.size()]
 		var normal := (end - start).cross(front).normalized()
-		_paint(Paint.LEDGER if index in [2, 3] else Paint.CHARCOAL, 0.7 if index in [2, 3] else 0.0)
+		var lit := index == 2 or (edged and index == 3)
+		_paint(Paint.LEDGER if lit else (Paint.STEEL if index == 3 else Paint.CHARCOAL), 0.7 if lit else 0.0)
 		Geo.add_quad(_surface, start - front, end - front, end + front, start + front, normal)
 		_paint(enamel.lightened(0.24) if index in [3, 4] else enamel, 0.72 if index == 2 else 0.09)
 		for side in [-1.0, 1.0]:
@@ -79,14 +80,17 @@ func _vane(design: String) -> void:
 	var enamel := Paint.COPPER
 	match design:
 		"FlightFeathers", "Shutters", "HoistFins":
+			enamel = Paint.BRASS
 			var span := 1.0 if design == "FlightFeathers" else 0.65
 			for index in (3 if design != "HoistFins" else 2):
 				var root := Vector3(0.08, -0.13 * index, 0.0)
 				var tip := Vector3(1.95 - 0.36 * index, 0.78 - 0.56 * index, 0.0) * span
 				if design == "Shutters":
 					tip = Vector3(0.95 - 0.16 * index, 1.06 - 0.63 * index, 0.0)
-				_blade(root, tip, 0.18, 0.105, Paint.TURQUOISE if index == 0 else Paint.VERDIGRIS)
-			_block(Vector3(0.5, 0.04, 0.0), Vector3(0.14, 0.72, 0.34), Paint.BRASS, -0.23)
+				_blade(root, tip, 0.18, 0.105, Paint.TURQUOISE if index == 0 else Paint.OLD_VERDIGRIS, false)
+			_block(Vector3(0.5, 0.04, 0.0), Vector3(0.21, 0.72, 0.34), Paint.CHARCOAL, -0.23)
+			_block(Vector3(0.5, 0.04, 0.0), Vector3(0.11, 0.76, 0.37), Paint.BRASS, -0.23)
+			_pin(Vector3(0.0, 0.0, 0.0), 0.37, 0.32, Paint.SLATE_INK)
 		"BullHorns", "Gouges", "Flukes":
 			var span := 1.25 if design == "BullHorns" else 0.83
 			_blade(Vector3.ZERO, Vector3(span, 0.22, 0.0), 0.29, 0.21, Paint.RUST)
@@ -124,7 +128,13 @@ func _vane(design: String) -> void:
 			_block(head, Vector3(width, length, 0.34), enamel, -0.38, 0.08)
 			_block(head, Vector3(width * 1.07, length * 0.48, 0.38), Paint.CHARCOAL, -0.38)
 			_block(head, Vector3(width * 1.1, 0.13, 0.4), Paint.LEDGER, -0.38, 0.85)
-		"BorerEars", "FuseEars":
+		"FuseEars":
+			enamel = Paint.BRASS
+			_blade(Vector3.ZERO, Vector3(0.78, 1.02, 0.0), 0.28, 0.2, Paint.SODIUM, false)
+			_block(Vector3(0.32, 0.42, 0.0), Vector3(0.49, 0.15, 0.47), Paint.VERDIGRIS, -0.64)
+			_block(Vector3(0.45, 0.6, 0.0), Vector3(0.44, 0.105, 0.44), Paint.BRASS, -0.64, 0.74)
+			_blade(Vector3(0.0, -0.09, 0.0), Vector3(0.91, 0.11, 0.0), 0.15, 0.13, Paint.COPPER, false)
+		"BorerEars":
 			_blade(Vector3.ZERO, Vector3(0.72, 0.88, 0.0), 0.26, 0.18, Paint.AMBER)
 			_blade(Vector3(0.0, -0.11, 0.0), Vector3(0.83, 0.13, 0.0), 0.16, 0.12, Paint.RUST)
 	_pin(Vector3.ZERO, 0.32, 0.48, Paint.CHARCOAL)
@@ -133,9 +143,45 @@ func _vane(design: String) -> void:
 	_block(Vector3(0.0, 0.18, 0.0), Vector3(0.52, 0.115, 0.61), Paint.CHARCOAL, 0.32)
 
 
+func _fuse_mask() -> void:
+	_block(Vector3(0.0, 0.01, 0.62), Vector3(0.87, 0.54, 0.48), Paint.COPPER)
+	_block(Vector3(0.0, 0.06, 0.83), Vector3(0.88, 0.29, 0.21), Paint.CHARCOAL)
+	_block(Vector3(0.0, -0.15, 0.84), Vector3(0.5, 0.19, 0.33), Paint.SLATE_INK)
+	for side in [-1.0, 1.0]:
+		_block(Vector3(side * 0.22, 0.24, 0.72), Vector3(0.49, 0.16, 0.54), Paint.SAND, 0.16 * side)
+		_block(Vector3(side * 0.23, 0.065, 0.94), Vector3(0.23, 0.11, 0.08), Paint.ICE, 0.23 * side, 0.95)
+		_block(Vector3(side * 0.44, 0.06, 0.82), Vector3(0.09, 0.11, 0.24), Paint.ICE, 0.0, 0.95)
+		_pin(Vector3(side * 0.135, -0.15, 1.0), 0.058, 0.06, Paint.CABLE)
+
+
+func _fuse_mantle() -> void:
+	_block(Vector3(0.0, -0.12, -0.08), Vector3(1.07, 0.73, 1.13), Paint.VERDIGRIS, 0.0, 0.65)
+	for side in [-1.0, 1.0]:
+		var socket := Vector3(0.55 * side, -0.18, -0.06)
+		_block(socket, Vector3(0.25, 0.49, 0.78), Paint.CABLE, -0.19 * side)
+		_block(socket + Vector3(0.04 * side, 0.16, 0.0), Vector3(0.32, 0.33, 0.74), Paint.TURQUOISE, -0.19 * side, 0.88)
+		_block(socket + Vector3(0.05 * side, -0.17, 0.0), Vector3(0.28, 0.16, 0.61), Paint.AMBER, -0.19 * side)
+		_pin(socket + Vector3.BACK * 0.4, 0.15, 0.15, Paint.BRASS)
+	_block(Vector3(0.0, 0.32, -0.17), Vector3(0.72, 0.23, 0.91), Paint.COPPER)
+	for slot in 3:
+		_block(Vector3(0.0, 0.46, 0.08 - 0.25 * slot), Vector3(0.57, 0.095, 0.13), Paint.SAND, 0.0, 0.72)
+
+
 func forge(design: String) -> ArrayMesh:
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match design:
+		"FlightYoke":
+			_block(Vector3.ZERO, Vector3(1.24, 0.26, 0.43), Paint.SLATE)
+			_block(Vector3(0.0, -0.16, 0.44), Vector3(0.79, 0.52, 0.67), Paint.COPPER)
+			_block(Vector3(0.0, -0.12, 0.73), Vector3(0.85, 0.26, 0.25), Paint.CHARCOAL)
+			_block(Vector3(0.0, 0.08, 0.55), Vector3(0.72, 0.18, 0.67), Paint.TURQUOISE)
+			for side in [-1.0, 1.0]:
+				_block(Vector3(0.22 * side, -0.11, 0.86), Vector3(0.26, 0.11, 0.1), Paint.LEDGER, 0.22 * side, 0.9)
+				_blade(Vector3(0.29 * side, -0.22, 0.5), Vector3(0.14 * side, -0.66, 0.73), 0.11, 0.14, Paint.BRASS, false)
+		"FuseMask":
+			_fuse_mask()
+		"FuseMantle":
+			_fuse_mantle()
 		"Treads":
 			_block(Vector3(0.0, 0.115, 0.0), Vector3(0.53, 0.23, 0.83), Paint.CHARCOAL)
 			_block(Vector3(0.0, 0.32, -0.09), Vector3(0.43, 0.44, 0.52), Paint.RUST)
