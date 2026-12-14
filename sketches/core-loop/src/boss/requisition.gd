@@ -22,6 +22,8 @@ const CAP_SPOTS := [Vector3(0.0, 5.4, -4.5), Vector3(-2.6, 5.4, 0.8), Vector3(2.
 const CRANE_PIVOTS := [Vector3(-4.5, 7.5, -2.0), Vector3(4.5, 7.5, 2.0)]
 const MAGNET_REST := 6.0
 const MAGNET_HANG := 4.5
+const SWING_SPEED := 60.0
+const WINCH_SPEED := 48.0
 const REWIND_SECONDS := 0.62
 const CAP_SIZE := Vector3(2.2, 0.8, 2.2)
 const PLATE_REACH := 160.0
@@ -99,6 +101,8 @@ var _cap_vent_shutters: Array = []
 var _cap_core_mats: Array[StandardMaterial3D] = []
 var _furnace_louvers: Array[Node3D] = []
 var _furnace_mat: StandardMaterial3D
+var _radiators: Array[Node3D] = []
+var _radiator_travel := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
@@ -508,6 +512,9 @@ func pivot(i: int) -> Vector3:
 
 
 func brace_cranes(port, starboard) -> void:
+	var ring: Node = hull.get_node_or_null("WardenRing")
+	if ring != null:
+		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var tilt := 0.0
 	if _model_hull != null and not _reduced_motion() and not _staggered:
 		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
@@ -537,11 +544,32 @@ func magnet_rest(i: int) -> Vector3:
 	return _deck.to_global(out)
 
 
-func hoist_offset(i: int, strike: Vector3) -> Vector3:
+func hoist_offset(i: int, local_strike: Vector3) -> Vector3:
 	var side := signf(CRANE_PIVOTS[i].x)
 	# A throw across the deck has to clear the bow or stern before it can swing in.
-	var across := smoothstep(-0.5, 2.0, -side * to_local(strike).x)
-	return Vector3(side * (4.5 - 4.0 * across), 9.65, side * (10.5 + 3.9 * across))
+	var across := smoothstep(-0.5, 2.0, -side * local_strike.x)
+	var end := side if absf(local_strike.z) < 1.0 else signf(local_strike.z)
+	return Vector3(side * (4.5 - 4.0 * across), 9.65, end * (10.5 + 3.9 * across))
+
+
+func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
+	# The ship can drive straight through the middle of a committed sweep. Limit the
+	# winch's turn to one revolution per second so the head travels around the hull.
+	var p := _deck.to_local(at)
+	var prev := _deck.to_local(magnets[i].global_position)
+	var from := Vector2(prev.x, prev.z)
+	var target := Vector2(p.x, p.z)
+	var turn := minf(TAU, SWING_SPEED / maxf(from.length(), 1.0))
+	var angle := rotate_toward(from.angle(), target.angle(), turn * delta)
+	var ray := Vector2.from_angle(angle)
+	# A fourth-power profile leaves room for the drum even at the cut corners.
+	var half := Vector2(HULL.x, HULL.z) * 0.5 + Vector2.ONE * 3.1
+	var q := ray / half
+	var clearance := 1.0 / sqrt(sqrt((q * q).length_squared()))
+	# Pay out only along the boom's current heading, even if the far end is across the deck.
+	var reach := move_toward(from.length(), target.dot(ray), WINCH_SPEED * delta)
+	var offset := ray * maxf(clearance, reach)
+	return _deck.to_global(Vector3(offset.x, p.y, offset.y))
 
 
 func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> Vector3:
@@ -885,6 +913,7 @@ func _build_phase_assemblies() -> void:
 			leaves.append(leaf)
 		_cap_vent_shutters.append(leaves)
 	_furnace_mat = Palette.solid(Palette.AMBER, 0.25)
+	_build_radiators(shutter_mat)
 	_furnace_louvers.clear()
 	var louver_mesh := _cached_phase_mesh("furnace_louver", func(st: SurfaceTool):
 		_append_box(st, Vector3.ZERO, Vector3(0.24, 0.85, 2.2)))
@@ -941,6 +970,48 @@ func _build_phase_assemblies() -> void:
 		_exposed_petals.append(petal)
 
 
+func _build_radiators(steel: StandardMaterial3D) -> void:
+	# The short end faces the vent caps. Gaps between the ribs keep the cockpit visible.
+	var frame := _cached_phase_mesh("radiator_frame", func(st: SurfaceTool):
+		_append_box(st, Vector3(0.0, 0.18, 0.0), Vector3(0.74, 0.42, 3.85))
+		for k in 3:
+			var height := 2.6 + 0.72 * k
+			var z := (k - 1) * 1.3
+			for side in [-1.0, 1.0]:
+				_append_box(st, Vector3(0.0, height * 0.5, z + side * 0.4), Vector3(0.52, height, 0.18))
+			_append_box(st, Vector3(0.0, height, z), Vector3(0.64, 0.28, 1.09))
+			_append_box(st, Vector3(0.0, height * 0.64, z), Vector3(0.56, 0.16, 0.98)))
+	var tubes := _cached_phase_mesh("radiator_tubes", func(st: SurfaceTool):
+		for k in 3:
+			var height := 2.6 + 0.72 * k
+			_append_box(st, Vector3(0.0, height * 0.5, (k - 1) * 1.3), Vector3(0.32, height - 0.12, 0.38)))
+	for side in [-1.0, 1.0]:
+		var hinge := Node3D.new()
+		hinge.name = "PortRadiator" if side < 0.0 else "StarboardRadiator"
+		hinge.position = Vector3(side * 4.15, DECK - 0.38, 4.1)
+		hinge.visible = false
+		_deck.add_child(hinge)
+		for part in [["HeatShield", frame, steel], ["HotTubes", tubes, _furnace_mat]]:
+			var panel := MeshInstance3D.new()
+			panel.name = part[0]
+			panel.mesh = part[1]
+			panel.material_override = part[2]
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hinge.add_child(panel)
+		_radiators.append(hinge)
+
+
+func step_radiators(delta: float) -> void:
+	var target := 1.0 if _phase == 2 else 0.0
+	if _radiator_travel == target:
+		return
+	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
+	var spread := smoothstep(0.0, 1.0, _radiator_travel)
+	for hinge in _radiators:
+		hinge.visible = spread > 0.0
+		hinge.rotation.z = signf(hinge.position.x) * lerpf(PI * 0.5, -0.74, spread)
+
+
 func _apply_phase_visuals(delta: float) -> void:
 	var calm := _reduced_motion()
 	var base_cadence: float = [1.0, 1.25, 1.55][clampi(_phase, 1, 3) - 1]
@@ -971,6 +1042,7 @@ func _apply_phase_visuals(delta: float) -> void:
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
 		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
+	step_radiators(delta)
 	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
 	for slat in _furnace_louvers:
 		var sgn: float = float(slat.get_meta("side"))

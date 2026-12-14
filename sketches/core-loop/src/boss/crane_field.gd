@@ -24,19 +24,26 @@ func place(hazard, pivot: Vector3, head: Vector3, calm: bool) -> void:
 		return
 	var angle: float = hazard.sweep_angle()
 	var ray := Vector3(cos(angle), 0.0, sin(angle))
-	global_transform = Transform3D(Basis(ray, Vector3.UP, ray.cross(Vector3.UP)), head)
+	# The cable can swing around the chassis. The contact line cannot follow it.
+	var radius: float = (hazard.r_in + hazard.r_out) * 0.5
+	var origin: Vector3 = hazard.centre + ray * radius if hazard.is_live() else head
+	origin.y = head.y
+	global_transform = Transform3D(Basis(ray, Vector3.UP, ray.cross(Vector3.UP)), origin)
 	var mast := to_local(pivot)
+	var drum := to_local(head)
 	var half_span: float = (hazard.r_out - hazard.r_in) * 0.5
-	var floor_y: float = hazard.ground_at(head) - head.y
+	var floor_y: float = hazard.ground_at(origin) - origin.y
 	var age: float = 0.0 if calm else hazard.age
 	var live_age: float = hazard.age - hazard.warn_seconds if hazard.is_live() else -1.0
 	var charge: float = hazard.warn_fraction()
 	var strength := FlashGuard.spike(0.5, 1.0)
 	set_instance_shader_parameter("mast", mast)
+	set_instance_shader_parameter("drum", drum)
+	set_instance_shader_parameter("orbit", Vector2(radius, (hazard.a_to - hazard.a_from) / hazard.live_seconds))
 	set_instance_shader_parameter("sweep", Vector3(half_span, floor_y, signf(hazard.a_to - hazard.a_from)))
 	set_instance_shader_parameter("pulse", Vector4(charge, live_age, age, strength))
 	# The arch rises over the deck even when the working magnet passes behind the hull.
-	custom_aabb = AABB(Vector3(-half_span, floor_y, 0.0), Vector3(half_span * 2.0, -floor_y, 0.0)).expand(mast).grow(7.0)
+	custom_aabb = AABB(Vector3(-half_span, floor_y, 0.0), Vector3(half_span * 2.0, -floor_y, 0.0)).expand(mast).expand(drum).grow(7.0)
 
 
 static func _ribbons() -> ArrayMesh:
@@ -45,7 +52,7 @@ static func _ribbons() -> ArrayMesh:
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	# Feed, coils, discharge, floor contact, filings, winch sparks, source glow.
-	var strips := [[3, 32], [3, 48], [7, 24], [1, 32], [40, 2], [30, 3], [1, 1]]
+	var strips := [[3, 32], [3, 48], [5, 24], [1, 32], [56, 2], [30, 3], [1, 1]]
 	for family in strips.size():
 		var row: Array = strips[family]
 		for k in row[0]:
