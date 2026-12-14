@@ -14,6 +14,7 @@ const CHECKPOINTS := 4
 const CHECK_RADIUS := 6.5
 const LINE_HALF := 5.5
 const STAGE_BEHIND := 4.0
+const START_RADIUS := 5.0
 const LAP_CAP := 119.0
 const WANDER := 80.0
 const GHOST_STEP := 1.0 / float(Records.GHOST_HZ)
@@ -24,6 +25,8 @@ const BRONZE_MS := 17500
 const MEDALS := ["bronze", "silver", "gold"]
 
 enum State { IDLE, ARMED, RUNNING, DONE }
+
+signal lap_started
 
 var hub
 var records
@@ -179,7 +182,7 @@ func setup(hub_ref, records_ref = null) -> void:
 	_build_ghost()
 	_build_guide()
 	_refresh_idle()
-	hub.add_station("camp_trial", hub.socket(TRACK, "start").origin, "Time trial: arm the clock", "interact", 5.0, Callable(self, "arm"))
+	hub.add_station("camp_trial", hub.socket(TRACK, "start").origin, "Time trial: arm the clock", "interact", START_RADIUS, Callable(self, "arm"))
 	if hub.has_signal("walk_left"):
 		hub.walk_left.connect(_on_walk_left)
 
@@ -310,10 +313,12 @@ func arm() -> void:
 	run.arm()
 	_refresh_idle()
 	var track: Node3D = hub.piece(TRACK)
-	var behind: Vector3 = track.global_transform * (_line + Vector3(0, 0, STAGE_BEHIND))
-	hub.ball.reset_to(behind, Vector3.ZERO)
 	_staging = _line + Vector3(0, 0, STAGE_BEHIND)
-	_staged = false
+	var rolling: bool = hub.ball.has_method("planar_velocity") and hub.ball.planar_velocity().length() > 0.4
+	_prev = _inv * hub.ball.shown_position() if rolling else _staging
+	_staged = rolling and _prev.distance_to(_line) <= START_RADIUS + 1.0
+	if not _staged:
+		hub.ball.reset_to(track.global_transform * _staging, Vector3.ZERO)
 	timer_label.text = "0:00.00"
 	if not _ghost.is_empty():
 		ghost_mesh.visible = true
@@ -361,6 +366,7 @@ func _step(delta: float) -> void:
 		if lead >= 0.0:
 			run.start(lead * delta)
 			recorder.begin(local)
+			lap_started.emit()
 		elif _wandered(local):
 			abort()
 	elif run.state == State.RUNNING:

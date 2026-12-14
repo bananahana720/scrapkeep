@@ -5,6 +5,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
 const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
@@ -91,7 +92,7 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 		if wet != _wet:
 			_wet = wet
 			set_instance_shader_parameter("water", wet)
-			if wet and state.velocity.y < -3.0:
+			if wet and state.velocity.y < -3.0 and not WorldFx.on_water():
 				_scatter(roll, clampf(-state.velocity.y / 14.0, 0.35, 1.0), 8)
 	if touching:
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
@@ -166,7 +167,7 @@ func _scatter(roll: RollResponse, drive: float, count: int) -> void:
 
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse) -> bool:
 	var speed := velocity.length()
-	if speed < _min_speed:
+	if speed < _min_speed or WorldFx.on_water():
 		_rolling = false
 		_tail = maxf(0.0, _tail - delta)
 		_dust.visible = _tail > 0.00001

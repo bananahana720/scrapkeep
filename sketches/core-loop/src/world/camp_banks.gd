@@ -10,8 +10,11 @@ const MOSS := Color("3a9147")
 const TRACK := Layout.TRACK
 const SPRING := Layout.SPRING
 const REAR := Vector3(0.8, 0.0, -45.8)
+const BOWL := [[193, 0, ROCK], [198, 0.07, OCHRE], [207, 0.58, ROCK], [211, 0.86, MOSS],
+	[215, 1, TURF], [218, 1, PATH], [223, 1, PATH], [226, 0.95, MOSS], [234, 0.47, ROCK], [242, 0.06, OCHRE], [247, 0, ROCK]]
+const SECTORS := 128
 const PALMS := [
-	[TRACK + Vector3(-3.55, 0, -3.1), 1.13, -0.39], [TRACK + Vector3(-2.6, 0, -3.8), 0.66, 0.26],
+	[Vector3(-19, 0, -41), 1.37, -0.56], [Vector3(36, 0, -22), 1.29, 0.51],
 	[SPRING + Vector3(3.44, 0, -2.7), 0.75, 0.31], [REAR + Vector3(-4, 5.4, 0), 1.6, -0.28],
 	[REAR + Vector3(7, 5.4, 1), 1.26, 0.39], [REAR + Vector3(5, 5.4, 2), 0.83, 0.16],
 	[REAR + Vector3(12, 5.4, 3.1), 0.88, 0.47], [REAR + Vector3(11, 5.4, 3.2), 0.57, -0.34],
@@ -35,6 +38,8 @@ const OUTCROP := [
 	[0.84, 0.72, ROCK, 0.28], [1, -0.17, OCHRE, 0],
 ]
 
+var _water: ShaderMaterial
+
 
 func build(root: Node3D) -> void:
 	_begin()
@@ -43,7 +48,10 @@ func build(root: Node3D) -> void:
 			var colour := _stratum(span, row)
 			_panel(_point(span, row), _point(span + 1, row), _point(span + 1, row + 1), _point(span, row + 1),
 				colour, colour.darkened(0.04))
-	_outcrop()
+	_outcrop(Transform3D.IDENTITY)
+	var bank := Layout.ridge().affine_inverse() * Transform3D(Basis.from_scale(Vector3(1.31, 1.12, 1.09)), Layout.FERN_BANK)
+	bank = bank.translated_local(-REAR)
+	_outcrop(bank)
 	var surface := _finish()
 	var earth := paint()
 	earth.albedo_texture = Palette.painted_texture(256)
@@ -55,6 +63,8 @@ func build(root: Node3D) -> void:
 	_trail()
 	for palm: Array in PALMS:
 		_palm(palm[0], palm[1], palm[2])
+	_palm(_rim(2, 4), 1.47, -0.39)
+	_palm(_rim(2, 5), 0.87, 0.26)
 	for span in range(3, CROSS.size() - 3):
 		if absf(CROSS[span][0]) < 5.0:
 			continue
@@ -63,6 +73,9 @@ func build(root: Node3D) -> void:
 			_tuft(base, 0.44 + 0.27 * sin(span * 7.9 + row))
 	for edge in 24:
 		_tuft(_rim(edge, 2), 1.2 + 0.64 * sin(edge * 2.9))
+		_tuft(bank * _rim(edge, 3), 2.14 + 0.82 * cos(edge * 2.7))
+		if edge % 3 == 1:
+			_tuft(bank * _rim(edge, 6), 2.71 + 0.7 * sin(edge * 1.88))
 		if edge % 4 != 0:
 			_tuft(_rim(edge, 6), 0.86 + 0.31 * cos(edge * 4.6))
 	for span in range(3, CROSS.size() - 3):
@@ -71,6 +84,93 @@ func build(root: Node3D) -> void:
 		for row in [4, 6, 11, 14]:
 			_meadow(_point(span, row), span * 3.15 + row)
 	_mount(ridge, "Canopy", _finish())
+	_perimeter(root, earth)
+	_tool.clear()
+
+
+func _perimeter(root: Node3D, earth: Material) -> void:
+	_begin()
+	var islands: Array[Transform3D] = []
+	for row: Array in Layout.TERRACES:
+		var island := Layout.place(row[0], deg_to_rad(row[1])).scaled_local(row[2]).translated_local(-REAR)
+		_outcrop(island)
+		islands.append(island)
+	var last := _section(0)
+	for index in range(1, SECTORS + 1):
+		var next := _section(index % SECTORS)
+		for layer in BOWL.size() - 1:
+			var ink: Color = BOWL[layer][2]
+			_panel(last[layer], last[layer + 1], next[layer + 1], next[layer], ink.darkened(0.09), ink)
+		last = next
+	var circuit := _ride(root, "OuterCircuit", Transform3D.IDENTITY, _finish(), earth)
+	_begin()
+	for index in islands.size():
+		var island := islands[index]
+		for edge in range(index % 3, 24, 3):
+			_tuft(island * _rim(edge, 2 if edge % 2 else 5), 2.15 + sin(edge * 2.9 + index))
+		for tree in 1 + index % 3:
+			var base := island * _rim((index * 7 + tree * 2) % 24, 1)
+			_palm(base, 1.75 + 0.68 * cos(index + tree * 2.4), sin(index + tree * 3.47) * 0.41)
+	for index in SECTORS:
+		var points := _section(index)
+		for layer in [3, 8]:
+			if (index + layer) % 3 == 0:
+				_tuft(points[layer], 3.7 + 1.54 * cos(index * 4.1 + layer))
+	var orchard := _mount(circuit, "Orchard", _finish())
+	orchard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _section(index: int) -> PackedVector3Array:
+	var angle := TAU * index / SECTORS
+	var crest := 8.6 + 2.0 * cos(7 * angle) + 1.4 * sin(12 * angle)
+	var bend := sin(5 * angle) * 3.8 + cos(9 * angle) * 1.7
+	var points := PackedVector3Array()
+	for layer: Array in BOWL:
+		points.append(Layout.at(rad_to_deg(angle), layer[0] + bend) + Vector3.UP * (crest * layer[1] - 0.13))
+	return points
+
+
+func build_spillway(parent: Node3D) -> void:
+	var ridge := Layout.ridge()
+	var pond := Vector3(52.35, 0.018, -22.8)
+	var spill := ridge * _rim(4, 1).lerp(_rim(5, 1), 0.5)
+	var pipe := Basis.looking_at(pond - spill, Vector3.UP) * Basis(Vector3.RIGHT, -PI / 2.0)
+	_begin()
+	_turned(spill + Vector3.UP * 0.52, pipe, [[-5.4, 1.51, INK], [-3.6, 1.53, LEATHER], [-3.46, 1.68, BRASS],
+		[-3.17, 1.68, ROCK], [-3.08, 1.47, INK], [-0.39, 1.49, ENAMEL], [-0.35, 1.67, BRASS],
+		[0, 1.67, LEATHER], [0, 1.34, BRASS], [-0.41, 1.26, INK], [-0.44, 0.0, INK]], 16)
+	for edge in [4, 5]:
+		for layer in [2, 4, 6, 7]:
+			_tuft(ridge * _rim(edge, layer), 0.84 + 0.39 * cos(edge * 2.4 + layer))
+	for index in 17:
+		var stone := pond + Vector3(4.2 * cos(index * 2.4), 0, 4.75 * sin(index * 2.4))
+		_oval(stone, Vector3(0.67, 0.27 + 0.12 * sin(index), 0.54), INK.lerp(ROCK, 0.25), 6)
+		if index % 3 == 1:
+			_tuft(stone, 0.71)
+	_mount(parent, "Intake", _finish())
+	_begin()
+	for layer in range(1, OUTCROP.size() - 1):
+		for corner: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+			var row := layer + corner.y
+			var point := ridge * _rim(4 + corner.x, row) + Vector3.UP * 0.052
+			point.y = maxf(0.04, point.y)
+			_tool.set_uv(Vector2(corner.x * 2 - 1, 1.0 - point.y / 5.5))
+			_vertex(point, Color.WHITE)
+	for index in 32:
+		for edge: int in [index, index + 1, -1]:
+			var angle := TAU * edge / 32.0
+			var ray := Vector2(cos(angle), sin(angle)) if edge >= 0 else Vector2.ZERO
+			_tool.set_uv(ray)
+			_vertex(pond + Vector3(4.3 * ray.x, 0, 4.82 * ray.y), Color.BLACK)
+	var flow := _mount(parent, "Spillway", _finish())
+	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_water = ShaderMaterial.new()
+	_water.shader = preload("res://src/world/camp_spillway.gdshader")
+	flow.material_override = _water
+
+
+func flow_water(clock: float) -> void:
+	_water.set_shader_parameter("clock", clock)
 
 
 func _point(span: int, row: int) -> Vector3:
@@ -107,11 +207,11 @@ func _rim(edge: int, layer: int) -> Vector3:
 	return REAR + Vector3(21 * radius * cos(angle), OUTCROP[layer][1] + erosion, 13 * radius * sin(angle))
 
 
-func _outcrop() -> void:
+func _outcrop(pose: Transform3D) -> void:
 	for edge in 24:
 		for layer in OUTCROP.size() - 1:
 			var tint: Color = OUTCROP[layer][2]
-			_panel(_rim(edge, layer), _rim(edge, layer + 1), _rim(edge + 1, layer + 1), _rim(edge + 1, layer),
+			_panel(pose * _rim(edge, layer), pose * _rim(edge, layer + 1), pose * _rim(edge + 1, layer + 1), pose * _rim(edge + 1, layer),
 				tint.darkened(0.06 * (1.0 + sin(edge + layer))), tint)
 
 
