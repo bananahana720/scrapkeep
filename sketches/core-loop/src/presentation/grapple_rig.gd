@@ -443,6 +443,8 @@ func _shown_tip(fallback: Vector3) -> Vector3:
 
 
 func _on_line_state(state: String, _target: Node3D, at: Vector3, _cause: String) -> void:
+	if state == "smash_lands" and _was_hooked and line_view != null and line_view.cable.visible:
+		state = "let_go"
 	if state == "let_go" or state == "broke":
 		_gone_anchor = _shown_tip(at)
 	match state:
