@@ -160,6 +160,37 @@ export function queuedReadings(table, file) {
   return pids;
 }
 
+export function hasActiveReader(table, file) {
+  const key = lockTableKey(file);
+  for (const line of table.split("\n")) {
+    const match = /^\d+:\s+FLOCK\s+\S+\s+READ\s+\d+\s+(\S+)\s/.exec(line);
+    if (match !== null && match[1] === key) return true;
+  }
+  return false;
+}
+
+export function waitForWriterTurn(
+  lock,
+  {
+    waitS = PERF_LOCK_WAIT_S,
+    table = () => (existsSync(LOCK_TABLE) ? readFileSync(LOCK_TABLE, "utf8") : ""),
+    now = Date.now,
+    pauseMs = 2000,
+  } = {},
+) {
+  closeSync(openSync(lock, "a"));
+  const file = statSync(lock);
+  const deadline = now() + waitS * 1000;
+  for (;;) {
+    const snapshot = table();
+    if (!hasActiveReader(snapshot, file) || queuedReadings(snapshot, file).size === 0) break;
+    if (now() >= deadline)
+      throw new Error(`active readers stayed ahead of a queued writer on ${lock} for ${waitS}s`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  }
+  return Math.max(1, Math.ceil((deadline - now()) / 1000));
+}
+
 export function waitForQueuedReadings(
   lock,
   {
@@ -198,6 +229,7 @@ export function runFilm(
     platform = process.platform,
     table = () => (existsSync(LOCK_TABLE) ? readFileSync(LOCK_TABLE, "utf8") : ""),
     ahead = null,
+    yieldOnActiveRead = false,
   } = {},
 ) {
   if (!lock) return spawnSync(command, args, options);
@@ -216,12 +248,15 @@ export function runFilm(
   try {
     for (;;) {
       const left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
-      const lockWaitS = waitForQueuedReadings(lock, {
+      let lockWaitS = waitForQueuedReadings(lock, {
         waitS: left,
         table,
         pauseMs,
         ahead: queuedAhead,
       });
+      if (yieldOnActiveRead) {
+        lockWaitS = waitForWriterTurn(lock, { waitS: lockWaitS, table, pauseMs });
+      }
       if (!ticket || isTicketHead(queueDir, ticket.name)) {
         for (let i = 0; i < slots; i++) {
           const launch = sharedLockCommand(command, args, {
@@ -456,6 +491,7 @@ export function capture({
   slots = FILM_SLOTS,
   slotLock = filmSlotLock,
   queueDir = undefined,
+  yieldOnActiveRead = false,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -467,7 +503,7 @@ export function capture({
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
     { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
-    { lock: perfLock, ahead, slots, slotLock, queueDir },
+    { lock: perfLock, ahead, slots, slotLock, queueDir, yieldOnActiveRead },
   );
   let payload = null;
   try {

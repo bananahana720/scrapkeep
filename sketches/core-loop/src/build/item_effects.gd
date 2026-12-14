@@ -855,8 +855,8 @@ func _soften(c) -> void:
 func _burst(at: Vector3, radius: float, damage: float, element: String, min_impact: float, c) -> bool:
 	if c.kind == Triggers.Kind.ON_LAND and c.amount < min_impact:
 		return false
-	var color: Color = Palette.ARC if element == "arc" else (ElementField.ICE if element == "frost" else Palette.AMBER)
-	build.field.flash_ring(at, radius, color)
+	var color: Color = ElementField.ELEMENT_COLOURS.get(element, Palette.AMBER)
+	build.field.flash_ring(at, radius, color, element)
 	var target_cap := 4 if build.horde_active() else 6
 	for enemy in build.enemies_near(at, radius, target_cap):
 		build.item_hit(enemy, damage, "")

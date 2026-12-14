@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const HOVER := 5.5
 const CLIMB := 4.0

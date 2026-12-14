@@ -37,7 +37,9 @@ void vertex() {
 	float landed = age - hang - timing.y;
 	mat3 facing = mat3(MODEL_MATRIX);
 	float side = cos(angle);
-	vec3 end = facing * normalize(vec3(side * 1.05, 0.76, 1.0)) * catch_fx.z;
+	// Land the metal, ribbon and glint together on the upper rim, above the
+	// pilot's eyes even as the camera pitches and the ball rolls.
+	vec3 end = facing * normalize(vec3(side * 0.86, 1.0, 0.39)) * catch_fx.z;
 	if (horde_clear_effects) {
 		// Catch the gear at the outside edge, keeping the glint beside the pilot.
 		end = facing * vec3(normalize(vec2(side, 0.82)) * 1.32, 0.12) * catch_fx.z;

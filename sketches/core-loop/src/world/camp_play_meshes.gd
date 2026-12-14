@@ -129,6 +129,12 @@ func spray() -> ArrayMesh:
 	return _finish()
 
 
+func ripple() -> ArrayMesh:
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[0, 1, SKY], [0.05, 0.92, Color.WHITE], [0, 0.84, SKY]], 20)
+	return _finish()
+
+
 func sparks(parent: Node3D, label: String, count: int, tint: Color) -> MultiMesh:
 	_begin()
 	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1.35, 0, tint], [0, 0.63, CREAM], [1.35, 0, tint]], 4)

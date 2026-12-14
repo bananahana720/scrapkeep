@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -44,11 +44,19 @@ var _marker: MeshInstance3D
 var _marker_lip := -1
 var _pose_clock := 0.0
 var _burst_release := -1.0
+var _claws: Forge.Assembly
+var _marker_y := 0.0
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
-	_build_marker()
+	if _marker == null:
+		_build_marker()
+		_marker_y = _marker.position.y
+		_claws = Forge.cluster(self, "BreachClaws", 6, Palette.SODIUM)
+		_claws.top_level = true
+	_burst_release = -1.0
+	_pose_clock = 0.0
 	_set_hidden(true)
 	if _reaction_bus != null:
 		_reaction_bus.slammed.connect(_on_slammed)
@@ -118,17 +126,45 @@ static func _parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
 
 
+func _fitting_parent() -> Node3D:
+	return _crew
+
+
+func _tunnel(progress: float, motion: float) -> void:
+	_claws.visible = is_inside_tree() and (hidden or _burst_release >= 0.0)
+	if not _claws.visible:
+		return
+	var point := global_position
+	var ring := telegraph()
+	if phase == Phase.WARN and not _wall_skim and ring != null:
+		point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
+	point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
+	var burst := smoothstep(0.0, 0.28, _burst_release) if _burst_release >= 0.0 else 0.0
+	var rise := smoothstep(0.43, 1.0, progress) if hidden else 1.0 - burst
+	_claws.global_position = point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55)
+	_claws.rotation.y = _pose_clock * motion * 0.57 + progress * motion * 1.6
+	for index in 6:
+		var turn := Basis(Vector3.UP, TAU * index / 6.0)
+		var angle := -0.16 + 0.46 * rise - 1.27 * burst
+		var at := turn * Vector3(1.06 + burst * 0.79, 0.06 * sin(_pose_clock * 8.0 + index) * motion, 0.0)
+		_claws.place(index, Transform3D(turn * Basis(Vector3.BACK, angle), at))
+
+
 func _pose() -> void:
 	var progress := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
 	if _marker != null and _marker_lip >= 0:
 		_marker.set_blend_shape_value(_marker_lip, progress)
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var motion := _creature_motion()
+	_tunnel(progress, motion)
 	var dt := get_physics_process_delta_time()
 	if motion <= 0.0:
 		if _marker != null:
+			_marker.position.y = _marker_y
 			_marker.scale = Vector3.ONE
 			_marker.rotation.y = 0.0
 		if _crew != null:
+			_burst_release = -1.0
+			_crew.position.y = -SINK if hidden else 0.0
 			_crew.rotation = Vector3.ZERO
 			_crew.scale = Vector3.ONE
 		return
@@ -138,15 +174,18 @@ func _pose() -> void:
 		var churn := (0.35 + 1.8 * progress) * dt * motion
 		_marker.rotation.y = wrapf(_marker.rotation.y + churn, -PI, PI)
 		_marker.scale = Vector3(pulse, 1.0 + 0.25 * progress * motion, pulse)
+		_marker.position.y = _marker_y + (half_height + _marker_y) * (_marker.scale.y - 1.0)
 	if _crew != null and not hidden:
 		if _burst_release >= 0.0:
 			_burst_release += dt
 			var u := clampf(_burst_release / 0.28, 0.0, 1.0)
+			_crew.position.y = (-1.55 * (1.0 - smoothstep(0.0, 0.42, u)) + 0.42 * sin(u * PI)) * motion
 			var stretch := 1.0 + (0.22 * sin(u * PI) - 0.10 * sin(u * TAU) * (1.0 - u)) * motion
 			var inv := 1.0 / sqrt(maxf(stretch, 0.5))
 			_crew.scale = Vector3(inv, stretch, inv)
 			if _burst_release >= 0.28:
 				_burst_release = -1.0
+				_crew.position.y = 0.0
 				_crew.scale = Vector3.ONE
 		else:
 			_crew.scale = Vector3.ONE
@@ -169,8 +208,10 @@ func _set_hidden(value: bool) -> void:
 		set_collision_layer_value(3, true)
 	if _crew != null:
 		_crew.position.y = -SINK if value else 0.0
+		_crew.visible = not value
 	if _marker != null:
 		_marker.visible = value
+		_tunnel(0.0, 0.0)
 
 
 # It only goes for a ball it can reach: on the floor and under cruise.
@@ -210,7 +251,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	if reach.length() > BURST_REACH:
 		aim = global_position + reach.normalized() * BURST_REACH + Vector3.UP * (aim.y - global_position.y)
 	_facing(aim - global_position)
-	var ring := _commit_ring(Threat.Type.INSTANT, aim, BURST_RADIUS, 2.0)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, BURST_RADIUS, 2.0, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
 	return ring
 
@@ -270,6 +311,7 @@ func _live_motion(_to_ball: Vector3) -> Vector3:
 
 
 func _on_end() -> void:
+	_burst_release = -1.0
 	airborne_skim = false
 	_wall_skim = false
 	warn_seconds = WARN

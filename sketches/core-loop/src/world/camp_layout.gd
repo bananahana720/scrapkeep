@@ -23,8 +23,8 @@ const WRECK_FROM_PEN := Vector3(-91.0, 0.0, -44.0)
 const PLAY_RIDGE := Vector3(20.65, 0.0, -18.9)
 const FERN_BANK := Vector3(36.0, 0, -71.0)
 const START_LINE := Vector3(0.0, 0.65, 8.43)
-const TRACK := Vector3(-11.5, 3.35, 0.0)
-const SPRING := Vector3(11.65, 2.85, 0.0)
+const TRACK := Vector3(-10.0, 3.35, -1.65)
+const SPRING := Vector3(9.45, 2.85, -7.05)
 const BROOD := Vector3(14.1, 0.09, 6.0)
 const NAPS := [[2.7, 5.6, 62, 1.06]]
 const POST := Vector3(62, 0, -2.35)
@@ -82,6 +82,18 @@ const DRESSING := [
 
 const BARGE_AT := Vector3(-120.0, 5.0, -125.0)
 const BARGE_YAW_DEG := -20.0
+const QUAY := BARGE_AT + Vector3(29, -5, 24)
+const MARKET := Vector3(-59, 0, 10)
+const MAIL_ROADS := [
+	[POST, Vector3(68, 0, -51), Vector3(79, 0, -108), Vector3(62, 0, -149),
+		Vector3(45, 0, -190), Vector3(-9, 0, -182), Vector3(-47, 0, -152),
+		Vector3(-68, 0, -135), Vector3(-87, 0, -118), QUAY],
+	[QUAY, Vector3(-95, 0, -84), Vector3(-84, 0, -58), Vector3(-76, 0, -45),
+		Vector3(-65, 0, -27), Vector3(-59, 0, -11), MARKET],
+	[MARKET, Vector3(-59, 0, 39), Vector3(-61, 0, 91), Vector3(-43, 0, 102),
+		Vector3(-17, 0, 118), Vector3(39, 0, 110), Vector3(59, 0, 84),
+		Vector3(76, 0, 62), Vector3(58, 0, 29), POST],
+]
 const TREES := [[-70.0, -40.0], [75.0, 85.0], [-46.0, 62.0], [68.0, -88.0], [-114.0, 55.0], [100.0, -66.0]]
 
 const GARDENS := [

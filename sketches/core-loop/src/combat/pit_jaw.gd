@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -15,8 +15,7 @@ const BITE_DAMAGE := 6.0
 const HP := 40.0
 const PRIMARY_WARN := 1.0
 const PRIMARY_LIVE := 2.0
-const JAW_SPREAD := 0.35
-const JAW_RISE := 0.18
+const JAW_SPREAD := 0.06
 const JAW_GAPE := 0.6
 const SPIT_WARN := 0.85
 const SPIT_LIVE := 0.70
@@ -37,6 +36,7 @@ var last_cannon_launch := {}
 var _spring_spit := false
 var _spit_hit := false
 var _jaw: Node3D
+var _lips: Array[Node3D] = []
 var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
@@ -74,7 +74,9 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		Palette.surface_grain(_material)
-		_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
+		_jaw = Node3D.new()
+		_jaw.name = "PitJawPivot"
+		_visual_parent().add_child(_jaw)
 		for part in parts:
 			if part.mesh != null and part.mesh.has_meta("bake_safe"):
 				part.mesh.remove_meta("bake_safe")
@@ -84,13 +86,22 @@ func _build_tool() -> void:
 			mi.transform = part.xform
 			if part.flash >= 0:
 				mi.set_surface_override_material(part.flash, _material)
-			if part.name == "PitJaw" or part.name == "CatchCup":
-				_jaw = mi
-			_visual_parent().add_child(mi)
-		if _jaw == null:
-			_jaw = Node3D.new()
-			_jaw.name = "PitJawPivot"
-			_visual_parent().add_child(_jaw)
+			if part.name in ["PitJawA", "PitJawB"]:
+				_jaw.add_child(mi)
+				mi.position.y = 0.0
+				_lips.append(mi)
+				var side := 1.0 if part.name == "PitJawA" else -1.0
+				var teeth := Forge.cluster(mi, "Cutters", 7, Palette.SODIUM)
+				for index in 7:
+					var arc := (index - 3) * 0.4
+					var point := Vector3(1.14 * sin(arc), 0.12, side * 1.89 * cos(arc))
+					var aim := Basis(Vector3.UP, atan2(-point.z, point.x))
+					teeth.place(index, Transform3D(aim.scaled(Vector3.ONE * 0.85), point))
+			elif part.name in ["PitJaw", "CatchCup"]:
+				_jaw.add_child(mi)
+				mi.position.y = 0.0
+			else:
+				_visual_parent().add_child(mi)
 	_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
 	_jaw.position = _jaw_rest
 	_jaw_rig = PropMotionRig.new()
@@ -151,7 +162,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	clenched = false
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
-	var ring := _commit_ring(Threat.Type.INSTANT, aim, JAW_RADIUS, 2.0)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, JAW_RADIUS, 2.0, Palette.HAZARD, true))
 	_jaw.top_level = true
 	_jaw.global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + 0.06, ring.center.z)
 	_jaw_set = _jaw.global_position
@@ -248,19 +259,26 @@ func _on_end() -> void:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	if _jaw != null:
+		_close_lips(0.0)
 		_jaw.top_level = false
 		_jaw.position = _jaw_rest
 		_jaw.rotation = Vector3.ZERO
 		_jaw.scale = Vector3.ONE
 
 
+func _close_lips(closed: float) -> void:
+	for lip in _lips:
+		lip.rotation.x = (-1.0 if lip.name == &"PitJawA" else 1.0) * closed * PI * 0.5
+
+
 func _pose() -> void:
 	if _jaw == null:
 		return
 	var dt := get_physics_process_delta_time()
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var motion := _creature_motion()
 	_pose_clock += dt
 	if not _jaw.top_level:
+		_close_lips(0.035 * (1.0 + sin(_pose_clock * 3.8)) * motion)
 		if _jaw_rig != null:
 			_jaw_rig.reduced_motion = MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 			_jaw_rig.step(dt, Vector3.ZERO)
@@ -274,6 +292,7 @@ func _pose() -> void:
 		_jaw_rig.reset()
 	if clenched and _spring_spit:
 		var coil := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
+		_close_lips(0.82 + 0.16 * coil if phase == Phase.WARN else 0.96 * (1.0 - smoothstep(0.0, 0.16, _t)))
 		var rattle := deg_to_rad(6.0 * coil * sin(_pose_clock * 30.0)) * motion if coil > 0.5 else 0.0
 		_jaw.global_position = _jaw_set + Vector3.UP * (0.04 * (1.0 - coil))
 		_jaw.rotation.y = rattle
@@ -284,8 +303,12 @@ func _pose() -> void:
 		if phase == Phase.WARN:
 			var t := clampf(_warn_progress(), 0.0, 1.0)
 			part = t * t * (3.0 - 2.0 * t)
-		elif phase == Phase.LIVE and caught_live == 0:
-			part = 1.0
+	var closed := part * 0.19
+	if phase == Phase.LIVE:
+		closed = lerpf(0.19, 0.94, smoothstep(0.0, 0.09, _t))
+		if not _holding():
+			closed *= 1.0 - smoothstep(0.15, 0.41, _t)
+	_close_lips(closed)
 	var snap_squash := 0.0
 	if _bite_snap >= 0.0 and motion > 0.0:
 		_bite_snap += dt
@@ -294,7 +317,7 @@ func _pose() -> void:
 		if _bite_snap >= 0.22:
 			_bite_snap = -1.0
 	var tremor := deg_to_rad(7.0 * part * sin(_pose_clock * 28.0)) * motion if phase == Phase.WARN and part > 0.5 else 0.0
-	_jaw.global_position = _jaw_set + Vector3.UP * JAW_RISE * part
+	_jaw.global_position = _jaw_set
 	_jaw.rotation.y = tremor
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
 		1.0 + JAW_SPREAD * part + snap_squash * 0.5)

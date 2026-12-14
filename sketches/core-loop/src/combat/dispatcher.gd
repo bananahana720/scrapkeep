@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const Projectile := preload("res://src/combat/projectile.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")

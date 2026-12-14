@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CampLayout := preload("res://src/world/camp_layout.gd")
 const Airmail := preload("res://src/world/camp_airmail.gd")
+const Delivery := preload("res://src/world/camp_delivery.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
 const Pastimes := preload("res://src/world/camp_pastimes.gd")
 const Trial := preload("res://src/world/camp_trial.gd")
@@ -118,11 +119,14 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.eq("only the cook has a dozing guest", counts.Dozers, 1)
 	_t.eq("ducklings follow the goose, nap, swim and referee", counts.Ducklings, 10)
 	_t.eq("the bath has a single batch of splashes", counts.Spray, 15)
+	_t.eq("each landing casts a trailing ring", counts.Ripples, 6)
+	var waves := gardens.get_node("Ripples") as MultiMeshInstance3D
 	var board := gardens.get_node("Springboard") as MeshInstance3D
 	gardens.step(0.0, false)
 	var rest := disc.position
 	var cook_rest := skewer.transform
 	gardens.step(0.5, true)
+	_t.eq("lapping rings follow moving swimmers", waves.multimesh.visible_instance_count, -1)
 	_t.check("the cubs launch one another without a visitor", board.rotation.z > 0.2)
 	_t.check("the disc arcs above the players", disc.position.y > rest.y + 1.0, str(disc.position))
 	_t.check("the cook turns the skewer", skewer.transform != cook_rest)
@@ -131,6 +135,7 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.check("the other player catches the disc", disc.position.distance_to(rest) > 2.0 and disc.position.y < rest.y + 0.4, str(disc.position))
 	gardens.step(0.94, false)
 	_t.check("reduced motion parks the board", is_zero_approx(board.rotation.z))
+	_t.eq("reduced motion settles the water", waves.multimesh.visible_instance_count, 0)
 	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
 
 
@@ -179,8 +184,8 @@ func _check_landmarks() -> void:
 	for direction in [1.0, -1.0]:
 		await _cross(hull, direction, 0.0, 26.0, 18.0)
 		await _cross(ridge, direction, 0.0, 13.5, 2.5)
-		await _cross(ridge, direction, CampLayout.TRACK.x, 13.5, CampLayout.TRACK.y + 0.7)
-		await _cross(ridge, direction, CampLayout.SPRING.x, 13.5, CampLayout.SPRING.y + 0.7)
+		for crown: Vector3 in [CampLayout.TRACK, CampLayout.SPRING]:
+			await _cross(ridge, direction, crown.x, 13.5, crown.y + 0.7, Transform3D(Basis.IDENTITY, Vector3.BACK * crown.z))
 		await _cross(ridge, direction, 0.0, 16.0, 6.7, bank)
 		await _cross(circuit, direction, 0.0, 29.0, 7.2, Transform3D(Basis.IDENTITY, Vector3(0, 0, 218)))
 
@@ -224,6 +229,12 @@ func _check_entries() -> void:
 	_game.player.source.hold = {"move": Vector2(0, 1)}
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		var post: Vector3 = _hub.root.to_global(CampLayout.POST + Vector3(0, 1.05, 5.8))
+		_game.camera.snap(Vector3.FORWARD)
+		_game.player.reset_to(post, Vector3.FORWARD * 18.0)
+		await _physics(roundi(hz * 0.32))
+		_t.check("collecting mail at %d Hz keeps the ball rolling" % hz,
+			evening.get_node("MailRun/Satchel").visible and _game.player.planar_velocity().dot(Vector3.FORWARD) > 12.0)
 		var heading: Vector3 = -_hub.piece("camp_skee_lane").global_basis.z
 		_game.camera.snap(heading)
 		_game.player.reset_to(_hub.socket("camp_skee_lane", "interact").origin, heading * 14.0)
@@ -296,6 +307,9 @@ func _check_fetch() -> void:
 	yard.add_child(dog)
 	yard.add_child(toy)
 	var fetch := Fetch.new(pen, dog, toy)
+	var bubble := yard.get_node("PlayFetch") as MeshInstance3D
+	var ground := _hub.piece("camp_pet_pen").get_node("FetchYard") as MeshInstance3D
+	_t.check("the yard and sill are a single painted surface", ground.mesh.get_surface_count() == 1 and ground.get_child_count() == 0)
 	var home := dog.transform
 	var parked := toy.position
 	var mouth := dog.get_node("Sockets/mouth") as Node3D
@@ -310,24 +324,37 @@ func _check_fetch() -> void:
 		var beside := pen.affine_inverse() * dog.position
 		_t.check("the dog bounds alongside at %d Hz" % hz, highest > 0.62 and absf(beside.x) > 2.5 and absf(beside.z - 2.0) < 1.5, str(beside))
 		_t.check("the toy follows the muzzle", toy.position.distance_to(dog.transform * mouth.position) < 0.35)
-		fetch.offer()
+		var held := true
+		for tick in 3 * hz:
+			fetch.step(1.0 / hz, 1.0 + float(tick) / hz, visitor, true)
+			held = held and bubble.visible and not fetch.fetching() and toy.position.distance_to(dog.transform * mouth.position) < 0.35
+		_t.check("the invitation waits for input at %d Hz" % hz, held and dog.basis.z.normalized().dot(dog.position.direction_to(visitor)) > 0.9)
+		fetch.throw_ball(visitor)
+		_t.check("the bubble clears on a throw", fetch.fetching() and not bubble.visible)
 		var leap := 0.0
 		var gap := 0.0
 		var reach := 0.0
+		var handoff := INF
 		for tick in 2 * hz:
-			fetch.step(1.0 / hz, 1.0 + float(tick) / hz, visitor, true)
+			fetch.step(1.0 / hz, 4.0 + float(tick) / hz, visitor, true)
+			if tick == hz:
+				fetch.throw_ball(visitor)
+			handoff = minf(handoff, toy.position.distance_to(visitor + Vector3.UP * 1.35))
 			leap = maxf(leap, dog.position.y - home.origin.y)
 			gap = maxf(gap, toy.position.distance_to(dog.transform * mouth.position))
 			reach = maxf(reach, absf((pen.affine_inverse() * dog.position).x))
 		_t.check("the dog catches the toy inside the fence at %d Hz" % hz, gap > 2.0 and leap > 1.0 and reach > 5.0 and reach < 5.6, str([gap, leap, reach]))
-		_t.check("the dog returns the toy at %d Hz" % hz, toy.position.distance_to(dog.transform * mouth.position) < 0.35
+		_t.check("the throw starts at the player", handoff < 0.13, str(handoff))
+		_t.check("the dog returns the toy at %d Hz" % hz, bubble.visible and toy.position.distance_to(dog.transform * mouth.position) < 0.35
 			and dog.position.distance_to(pen * beside) < 0.3)
+		fetch.step(0.1, 6.1, pen * Vector3(0, 1, 12), true)
+		_t.check("the offer holds at the approach boundary", bubble.visible)
 		fetch.step(1, 4.0, pen * Vector3(0, 1, 21), true)
-		_t.check("hovering at the notice boundary keeps the game going", not toy.position.is_equal_approx(parked))
+		_t.check("the bubble goes away before the dog heads home", not bubble.visible and not toy.position.is_equal_approx(parked))
 		fetch.step(1, 5.0, pen * Vector3(0, 1, 24), true)
 		_t.check("leaving returns both to their starting spots", dog.position.is_equal_approx(home.origin) and toy.position.is_equal_approx(parked))
 		fetch.step(1, 6.0, visitor, true)
-		fetch.offer()
+		fetch.throw_ball(visitor)
 		fetch.step(0.1, 6.1, visitor, true)
 		fetch.step(0.32, 6.42, visitor, true)
 		fetch.step(0, 6.42, visitor, false)
@@ -352,6 +379,47 @@ func _check_post() -> void:
 		post.step(2.0, 2.0, CampLayout.POST, true)
 		post.step(0.0, 2.0, CampLayout.POST, false)
 		_t.check("reduced motion parks the basket", basket.transform.is_equal_approx(home))
+	yard.free()
+
+
+func _check_delivery() -> void:
+	var yard := Node3D.new()
+	var delivery := Delivery.new()
+	delivery.build(yard)
+	var mail := yard.get_node("MailRun")
+	var packet := mail.get_node("Satchel") as MeshInstance3D
+	var arrow := mail.get_node("MailArrow") as MeshInstance3D
+	var stars := (mail.get_node("Postmark") as MultiMeshInstance3D).multimesh
+	var cart := mail.get_node("Sled") as MeshInstance3D
+	var rest := cart.transform
+	var stops := [CampLayout.POST, CampLayout.QUAY, CampLayout.MARKET]
+	_t.check("nothing along the post road snags a ball", mail.find_children("*", "CollisionObject3D", true, false).is_empty())
+	for start in stops.size():
+		var hz: int = [60, 90, 120][start]
+		delivery.reset()
+		var at: Vector3 = stops[start] + Vector3.UP
+		var goal: Vector3 = stops[(start + 1) % stops.size()]
+		var wrong: Vector3 = stops[(start + 2) % stops.size()] + Vector3.UP
+		delivery.step(0.0, at + Vector3.UP * 6.0, true)
+		_t.check("flying over a stop cannot collect a parcel", not packet.visible)
+		for tick in hz:
+			delivery.step(float(tick) / hz, at + Vector3.RIGHT * (30.0 * tick / hz - 12.0), true)
+		_t.check("a fast pass starts the route at %d Hz" % hz, packet.visible and arrow.visible and cart.transform != rest)
+		delivery.step(1.0, wrong, true)
+		_t.check("a skipped stop never signs for another's parcel", arrow.basis.z.dot(wrong.direction_to(goal)) > 0.99)
+		delivery.step(2.0, goal + Vector3.UP, false)
+		_t.check("reduced motion keeps the objective but rests the crews", packet.visible and stars.visible_instance_count == 0 and cart.transform == rest)
+		delivery.step(3.0, wrong, true)
+		delivery.step(4.0, at, true)
+		_t.check("a round trip signs off with a full burst", not packet.visible and not arrow.visible and stars.visible_instance_count == stars.instance_count)
+		for tick in 2 * hz:
+			delivery.step(4.0 + float(tick) / hz, at + Vector3.RIGHT * (3.8 + 0.32 * sin(tick)), true)
+		_t.check("hovering on the lip cannot rearm mail", not packet.visible and stars.visible_instance_count == 0)
+		delivery.step(6.1, at + Vector3.RIGHT * 7, true)
+		delivery.step(6.2, at, true)
+		_t.check("a new pass starts another delivery", packet.visible)
+	delivery.reset()
+	_t.check("leaving camp clears the carried letter", not packet.visible and not arrow.visible and stars.visible_instance_count == 0)
 	yard.free()
 
 
@@ -390,6 +458,7 @@ func _run() -> void:
 	_t.check("the evening keeps the light budget", lights <= _hub.MAX_LIGHTS, str(lights))
 	_check_fetch()
 	_check_post()
+	_check_delivery()
 	var flying = _game.gate_pilot()
 	_t.eq("the gate launches Sable on this profile", String(flying.id), "pylon_engineer")
 	var standing: Array = _hub.crew_standing()

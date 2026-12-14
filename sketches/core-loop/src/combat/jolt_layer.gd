@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const AreaField := preload("res://src/combat/area_field.gd")
 const JoltAudio := preload("res://src/presentation/jolt_layer_audio.gd")

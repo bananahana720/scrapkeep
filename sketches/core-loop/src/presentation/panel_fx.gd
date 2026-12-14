@@ -4,6 +4,7 @@ const Panels := preload("res://src/build/panels.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ActiveFx := preload("res://src/presentation/active_fx.gd")
 
 
 signal popped(words: String, tint: Color, row: int, life: float)
@@ -47,6 +48,9 @@ func setup(ctx_ref, audio_ref) -> void:
 	ctx.events.panel_gained.connect(_on_panel_gained)
 	set_process(false)
 	ctx.events.run_started.connect(_on_run_started)
+	var vanes := ActiveFx.new()
+	add_child(vanes)
+	vanes.setup(ctx)
 
 
 func _on_run_started(_class_id: String) -> void:

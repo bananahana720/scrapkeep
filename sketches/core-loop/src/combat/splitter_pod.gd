@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const Splitter := preload("res://src/combat/splitter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -26,6 +26,7 @@ var _crumble := 0.0
 var _ring_had_ball := false
 var _glow: StandardMaterial3D
 var _body: Node3D
+var _harness: Node3D
 var _rig: Node
 var _husk_age := -1.0
 var _fuse_collar: MeshInstance3D
@@ -81,6 +82,9 @@ func _build_crew() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
+	_harness = Node3D.new()
+	_harness.name = "FuseHarness"
+	_visual_parent().add_child(_harness)
 	_fuse_collar = MeshInstance3D.new()
 	_fuse_collar.name = "FuseCollar"
 	_fuse_collar.mesh = CraftGeo.bevel_ring(BODY_RADIUS * 1.15, 0.14, 0.10, 16)
@@ -89,17 +93,11 @@ func _build_crew() -> void:
 	_fuse_collar.material_override = _fuse_collar_mat
 	_fuse_collar.position = Vector3(0.0, BODY_HALF * 0.45, 0.0)
 	_fuse_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if is_instance_valid(world_root):
-		world_root.add_child(_fuse_collar)
-		_fuse_collar.global_position = global_position + Vector3(0.0, BODY_HALF * 0.45, 0.0)
-	else:
-		_body.add_child(_fuse_collar)
+	_harness.add_child(_fuse_collar)
 
 
-func _exit_tree() -> void:
-	if is_instance_valid(_fuse_collar) and _fuse_collar.get_parent() == world_root:
-		_fuse_collar.queue_free()
-	super._exit_tree()
+func _fitting_parent() -> Node3D:
+	return _harness
 
 
 func fuse_collar_scale() -> float:
@@ -108,7 +106,7 @@ func fuse_collar_scale() -> float:
 
 func _commit(to_ball: Vector3) -> Node3D:
 	_facing(to_ball)
-	var ring := _commit_ring(Threat.Type.INSTANT, global_position, BLAST_RADIUS, 2.2, Palette.HAZARD)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, BLAST_RADIUS, 2.2, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
 	return ring
 
@@ -147,6 +145,7 @@ func _pose() -> void:
 	if _glow == null:
 		return
 	_wind_up()
+	_harness.transform = _body.transform
 	if spent:
 		_glow.emission_energy_multiplier = GLOW_SPENT
 		if _fuse_collar != null:
@@ -161,8 +160,6 @@ func _pose() -> void:
 	_glow.emission_energy_multiplier = FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn * blink))
 	if is_instance_valid(_fuse_collar) and _fuse_collar_mat != null:
 		_fuse_collar.visible = true
-		if _fuse_collar.get_parent() == world_root:
-			_fuse_collar.global_position = global_position + Vector3(0.0, BODY_HALF * 0.45, 0.0)
 		var dt := get_physics_process_delta_time()
 		if not calm:
 			_fuse_spin += dt * lerpf(1.6, 12.0, burn)
