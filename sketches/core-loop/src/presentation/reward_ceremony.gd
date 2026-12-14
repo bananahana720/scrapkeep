@@ -345,8 +345,7 @@ func _next_card() -> void:
 	if _cards.is_empty() or not may_show_card() or not _take_slot(_cards[0]):
 		return
 	var find: Dictionary = _cards.pop_front()
-	_mark_seen(find)
-	view.card = card_state(find, int(now_ms.call()), false)
+	_show_card(find, int(now_ms.call()), false)
 	audio.play("reward_reveal", 0.0, rung_pitch(find["rarity"]))
 	if find["link"] == "lit":
 		audio.play("reward_reveal", -4.0, 1.0, "SFX", String(EventKinds.reward_row("reveal")["sound_snap"]))
@@ -375,6 +374,12 @@ func _release_slot() -> void:
 
 static func _is_crest(find: Dictionary) -> bool:
 	return find["source"] == "boss" and Parts.token(find["part"]).has("boss")
+
+
+func _show_card(find: Dictionary, start: int, in_ceremony: bool) -> void:
+	if not _display_only(find):
+		_mark_seen(find["part"])
+	view.card = card_state(find, start, in_ceremony)
 
 
 func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
@@ -545,8 +550,7 @@ func _begin(find: Dictionary) -> void:
 		if _busy() != null and _slot != "":
 			_busy().give_back(_slot)
 		_slot = ""
-	_mark_seen(find)
-	view.card = card_state(find, now, true)
+	_show_card(find, now, true)
 	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
 		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
 		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
@@ -738,9 +742,8 @@ func _merge_seen(loading := false) -> bool:
 	return read.state != "blocked"
 
 
-func _mark_seen(find: Dictionary) -> void:
-	var part_id: String = find["part"]
-	if _display_only(find) or _seen.has(part_id):
+func _mark_seen(part_id: String) -> void:
+	if _seen.has(part_id):
 		return
 	_seen[part_id] = true
 	_pending_seen = true
