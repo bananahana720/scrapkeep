@@ -140,6 +140,7 @@ func setup(ctx_ref) -> void:
 	spillway_story.setup(ctx, flourish)
 	flourish_cues = FlourishCues.new()
 	flourish_cues.crash_spray = vfx.impact_spray.bind(1.12)
+	flourish_cues.reward_held = ceremony.holding
 	add_child(flourish_cues)
 	flourish_cues.setup(ctx, flourish)
 	site_markers = SiteMarkers.new()
