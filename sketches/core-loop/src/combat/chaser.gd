@@ -218,8 +218,12 @@ static func _parts() -> Array:
 	var authored := "res://assets/models/world_one/enemy_chaser.glb"
 	var selected := ModelVariants.path(authored)
 	if selected == authored:
-		var steel := Palette.solid(Color.WHITE, 0.0, false)
-		EnemyModelKit.fade_at_lens(steel)
+		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
+			"use_vertex_color": true,
+			"use_painted_tex": false,
+			"metallic": 0.21,
+			"roughness": 0.36,
+		})
 		_shared = PackRat.parts(steel)
 		return _shared
 	var scene := (load(selected) as PackedScene).instantiate()

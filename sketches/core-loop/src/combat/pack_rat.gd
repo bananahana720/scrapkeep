@@ -10,10 +10,7 @@ const PAINT := {
 }
 
 
-static func parts(steel: StandardMaterial3D) -> Array:
-	steel.vertex_color_use_as_albedo = true
-	steel.metallic = 0.21
-	steel.roughness = 0.36
+static func parts(steel: ShaderMaterial) -> Array:
 	var ears: ArrayMesh = new()._dishes()
 	var claws: ArrayMesh = new()._claws()
 	var boot: ArrayMesh = new()._boot()

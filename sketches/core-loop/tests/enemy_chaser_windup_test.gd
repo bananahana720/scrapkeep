@@ -106,11 +106,13 @@ func _samples() -> void:
 	_t.check("pose row", EventKinds.attack_row("E01")["pose"] == "e01_brace_back")
 	var left: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/LeftPaw")
 	var right: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/RightPaw")
-	var steel := left.get_active_material(0) as StandardMaterial3D
+	var steel := left.get_active_material(0) as ShaderMaterial
 	_t.check("spring stance widens on the floor", right.position.x - left.position.x >= 1.2
 		and is_equal_approx(left.position.y, -1.5) and is_equal_approx(right.position.y, -1.5))
-	_t.check("painted paws share non-emissive metal", left.mesh == right.mesh and steel != null
-		and not steel.emission_enabled and steel.vertex_color_use_as_albedo)
+	_t.check("painted paws share metal outside the body flash", left.mesh == right.mesh and steel != null
+		and steel == right.get_active_material(0) and steel.get_shader_parameter("use_vertex_color")
+		and steel.get_shader_parameter("mat_metallic") > 0.0
+		and not enemy.shader_instances().has(left) and not enemy.shader_instances().has(right))
 	_t.check("no scale squash", enemy._mesh.scale == Vector3.ONE)
 	enemy.free()
 
