@@ -471,7 +471,7 @@ static func unlined_rider(cut: ShaderMaterial) -> ShaderMaterial:
 	return cut.get_meta(UNLINED_META)
 
 
-static func ride(look: String, roll: Node3D) -> void:
+static func ride(look: String, roll: Node3D, shown := Vector3.INF) -> void:
 	if roll == null or not PLATED.has(look):
 		return
 	if not roll.has_meta(RIDER_META):
@@ -480,7 +480,9 @@ static func ride(look: String, roll: Node3D) -> void:
 		for child in roll.get_children():
 			_watch(child, roll)
 	var state: RiderWindow = roll.get_meta(RIDER_META)
-	state.move_to(roll.global_position if roll.is_inside_tree() else Vector3.ZERO)
+	if shown == Vector3.INF:
+		shown = roll.global_position if roll.is_inside_tree() else Vector3.ZERO
+	state.move_to(shown)
 	if state.dirty:
 		state.dirty = false
 		state.pending.clear()

@@ -55,6 +55,7 @@ func _run_all() -> void:
 	for pilot in _pilot_ids:
 		_mounted_cockpit(pilot)
 	_riders()
+	await _moving_window()
 	await _scrap()
 	_kept()
 	_glance()
@@ -423,6 +424,49 @@ func _riders() -> void:
 	roll.free()
 	t.check("keeping a fitting after its ball is gone releases the rest of the build",
 		is_instance_valid(cut) and unused_base.get_ref() == null)
+
+
+class Crowd extends Node:
+	var spatial_hash := range(100)
+
+
+func _moving_window() -> void:
+	var previous_hz := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var tuning := _tuning("cutaway")
+		# Run the painter before the visual root catches up, with pod steering throttled.
+		var painter := _painter(tuning)
+		var crowd := Crowd.new()
+		painter.add_child(crowd)
+		painter.ctx.spawner = crowd
+		var player := PlayerBall.new()
+		root.add_child(player)
+		var events := GameEvents.new()
+		player.add_child(events)
+		player.setup(tuning, events, Vector3.ZERO)
+		player.fit_class(ClassDef.by_id("pylon_engineer"))
+		painter.attach_player(player)
+		var plate := MeshInstance3D.new()
+		plate.mesh = BoxMesh.new()
+		plate.material_override = StandardMaterial3D.new()
+		player.roll_node().add_child(plate)
+		player.reset_to(Vector3.UP * 5.0, Vector3.RIGHT * 36.0)
+		await process_frame
+		var start := player.shown_position()
+		var synced := true
+		for frame in range(8):
+			await physics_frame
+			await process_frame
+			var shown := player.shown_position()
+			await process_frame
+			var cut := BallLooks.rider_window(plate)
+			synced = synced and cut != null and cut.get_shader_parameter("centre_at") == shown
+		t.check("%d Hz: the ball moved through the horde" % hz, start.distance_to(player.shown_position()) > 0.25)
+		t.check("%d Hz: every fitting follows the displayed ball between steering updates" % hz, synced)
+		painter.free()
+		player.free()
+	Engine.physics_ticks_per_second = previous_hz
 
 
 func _scrap() -> void:
