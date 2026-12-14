@@ -78,6 +78,8 @@ func _run() -> void:
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
 	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled)
+	var logo := boot.find_child("Wordmark", true, false) as TextureRect
+	_t.check("the poster name stays enlarged after layout", logo != null and logo.scale.x > 1.3 and logo.rotation < 0.0)
 	var steps: Array[String] = []
 	var early_updates: Array[String] = []
 	var amounts: Array[float] = []
@@ -94,6 +96,7 @@ func _run() -> void:
 	process_frame.disconnect(watch)
 	_t.check("the card can draw real setup phases before the game becomes current", steps.size() >= 3, str(steps))
 	_t.check("setup progresses in order and reaches full only at hand-off", _advances(amounts) and rail.ratio == 1.0, str(amounts))
+	_t.check("the completed loading rail clears for Play", not rail.visible and not status.visible)
 	_t.check("the world stays inactive during setup and is live at hand-off", early_updates.is_empty() and game != null and game.can_process())
 	_t.check("the game hands off as /root/Game and is the current scene", game != null and current_scene == game)
 	if game == null:

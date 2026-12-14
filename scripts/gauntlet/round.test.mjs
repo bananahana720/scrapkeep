@@ -104,6 +104,39 @@ test("ship moves main to the judged commit and refuses a round that lost", () =>
   }
 });
 
+test("a ship that git refuses names git's reason and leaves main untouched", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-ship-refused-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-root-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    const baseSha = g("rev-parse", "HEAD");
+    g("switch", "-q", "-c", "lane");
+    const laneSha = commit("b.txt", "lane\n", "b");
+    g("switch", "-q", "main");
+    const mainSha = commit("b.txt", "main\n", "main moved");
+    const roundDir = path.join(root, "rounds", "roll", "1");
+    mkdirSync(roundDir, { recursive: true });
+    const meta = {
+      lane: "roll",
+      round: 1,
+      branch: "lane",
+      base: "main",
+      summary: "the ball trails sparks",
+      new_sha: laneSha,
+      branch_sha: laneSha,
+      base_sha: baseSha,
+    };
+    writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta));
+    writeFileSync(path.join(roundDir, "verdict.json"), JSON.stringify({ result: { ship: true } }));
+    assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /CONFLICT/);
+    assert.equal(g("rev-parse", "HEAD"), mainSha);
+    assert.equal(g("status", "--porcelain"), "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("bar clips rotate by round so one shot cannot be tuned to", () => {
   const packs = ["/r/r1", "/r/r2", "/r/r3"];
   assert.deepEqual(
