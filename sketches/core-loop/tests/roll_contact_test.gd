@@ -30,6 +30,14 @@ func _run() -> void:
 	floor_body.add_child(collision)
 	floor_body.position.y = -1.0
 	root.add_child(floor_body)
+	var bank := StaticBody3D.new()
+	var face := CollisionShape3D.new()
+	face.shape = box
+	bank.add_child(face)
+	var up := Vector3(0.8, 0.6, 0.0)
+	var centre := Vector3.RIGHT * 100.0
+	bank.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), centre - up)
+	root.add_child(bank)
 	var dust := FxLibrary.build("roll_dust")
 	root.add_child(dust)
 	var contact := RollContact.new(dust)
@@ -41,7 +49,9 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_flight(hz, contact, dust)
 		_water(hz, contact, dust)
+		_skips(hz, contact, dust, centre, up)
 	floor_body.free()
+	bank.free()
 	contact.free()
 	dust.free()
 	_landing_sand()
@@ -76,6 +86,12 @@ func _landing_sand() -> void:
 	if t.eq("one ring in the scene", rings.size(), 1):
 		var mark: Vector3 = rings[0].global_position
 		t.check("the burst is low and falls behind the contact point", absf(mark.y) < 0.08 and mark.z > 0.25, str(mark))
+		t.check("the moving footprint is broad and pressed flat", rings[0].global_basis.x.length() > 0.9
+			and rings[0].global_basis.y.length() < 0.16)
+	events.landed.emit(4.2)
+	t.eq("a shallow ripple stays quiet", vfx.spawned.get("landed", 0), 1)
+	events.landed.emit(8.6)
+	t.eq("a bank rebound leaves its own expanding footprint", vfx.spawned.get("landed", 0), 2)
 	for i in int(Vfx.BURSTS.dust.pool):
 		vfx.burst("dust", Vector3.ONE, Color.WHITE, 4)
 	t.check("a recycled burst gets its own style back", burst.global_position == Vector3.ONE and burst.material_override == null)
@@ -229,6 +245,32 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	contact.clear()
 	t.check(label + "stage reset clears both reads", not contact.visible and not dust.visible)
 	t.check(label + "a paused frame cannot restart the wake", not contact.step(0.0, at, state) and not dust.visible)
+
+
+func _skips(hz: int, contact: RollContact, dust: GPUParticles3D, centre: Vector3, normal: Vector3) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var state := BallState.new()
+	state.velocity = Vector3.FORWARD * 11.0
+	state.grounded = true
+	state.contact_normal = normal
+	contact.step(dt, centre + normal, state)
+	state.grounded = false
+	state.contact_normal = Vector3.UP
+	var foot := centre
+	for frame in roundi(hz * 0.2):
+		foot += state.velocity * dt
+		contact.step(dt, foot + normal * 1.28, state)
+	t.check(label + "a close skip keeps a fine spray on the bank", dust.visible
+		and dust.global_position.distance_to(foot) < 0.01 and dust.get_instance_shader_parameter("scrape") > 0.40)
+	t.check(label + "the spray cannot ground or redirect the rider", not state.grounded and state.velocity == Vector3.FORWARD * 11.0)
+	var last := dust.global_position
+	contact.step(dt, foot + normal * 1.62 + state.velocity * dt, state)
+	t.eq(label + "a clear gap releases the bank", dust.global_position, last)
+	contact.clear()
+	contact.step(dt, foot + normal * 1.28, state)
+	t.check(label + "a flyby cannot start a scrape without contact", not dust.visible)
+	contact.clear()
 
 
 func _water(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:

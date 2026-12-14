@@ -12,6 +12,8 @@ const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
 const REACH := 6.0
 const SETTLE := 0.20
+const SKIM_GAP := 0.38
+const SKIM_TIME := 0.34
 const EMIT := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -30,6 +32,7 @@ var _rng := RandomNumberGenerator.new()
 var _finish := -1
 var _weight := 0.0
 var _wet := false
+var _scrape := 0.0
 
 
 func _init(dust: GPUParticles3D) -> void:
@@ -73,6 +76,8 @@ func clear() -> void:
 	_finish = -1
 	_weight = 0.0
 	_wet = false
+	_scrape = 0.0
+	_dust.set_instance_shader_parameter("scrape", 0.0)
 	set_instance_shader_parameter("water", false)
 	_dust.restart()
 	_dust.emitting = false
@@ -94,10 +99,12 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 			set_instance_shader_parameter("water", wet)
 			if wet and state.velocity.y < -3.0 and not WorldFx.on_water():
 				_scatter(roll, clampf(-state.velocity.y / 14.0, 0.35, 1.0), 8)
+	var scour := 0.0
 	if touching:
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
 		_air = 0.0
 		_shadow(point, normal, 0.0)
+		scour = 1.0 - smoothstep(0.72, 0.93, normal.y)
 	else:
 		_air += delta
 		_press = 0.0
@@ -107,9 +114,16 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 		if hit.is_empty():
 			visible = false
 		else:
-			var gap := (at - (hit.position as Vector3)).dot(hit.normal) - Tuning.RADIUS
-			_shadow(hit.position, hit.normal, maxf(0.0, gap))
-	return _wake(delta, point, normal, state.velocity.slide(normal) if touching else Vector3.ZERO, roll)
+			normal = hit.normal
+			var gap := (at - (hit.position as Vector3)).dot(normal) - Tuning.RADIUS
+			_shadow(hit.position, normal, maxf(0.0, gap))
+			# Brief skips along a steep bank still pull loose grit past the foot.
+			# Reuse the shadow hit. Neither the tread nor the contact state bridges air.
+			if _rolling and _air < SKIM_TIME and gap < SKIM_GAP and normal.y < 0.86 and _finish != RollResponse.WATER:
+				point = at - normal * (Tuning.RADIUS + gap)
+				scour = 1.0 - 0.55 * smoothstep(0.0, SKIM_GAP, gap)
+	var travel := state.velocity.slide(normal) if touching or scour > 0.0 else Vector3.ZERO
+	return _wake(delta, point, normal, travel, roll, scour)
 
 
 func _finish_roll(roll: RollResponse) -> void:
@@ -131,8 +145,8 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 	if not settled or not _settled:
 		_settled = settled
 		var weight := smoothstep(0.0, SETTLE, _press)
-		_radius = 1.475 - 0.325 * weight + 0.675 * smoothstep(0.0, 3.0, gap)
-		var strength := (0.84 + 0.15 * weight) * (1.0 - 0.6 * smoothstep(0.0, 2.3, gap))
+		_radius = 1.34 - 0.23 * weight + 0.54 * smoothstep(0.05, 1.60, gap)
+		var strength := (0.90 + 0.10 * weight) * (1.0 - 0.52 * smoothstep(0.05, 1.30, gap))
 		_radius *= 1.0 + _weight * 0.15
 		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.11 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
 	var plane := Basis(Quaternion(Vector3.UP, normal))
@@ -165,9 +179,12 @@ func _scatter(roll: RollResponse, drive: float, count: int) -> void:
 		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)
 
 
-func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse) -> bool:
+func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse, scour: float) -> bool:
 	var speed := velocity.length()
-	if speed < _min_speed or WorldFx.on_water():
+	if _scrape != scour:
+		_scrape = move_toward(_scrape, scour, delta * 10.0)
+		_dust.set_instance_shader_parameter("scrape", _scrape)
+	if speed < _min_speed * (1.0 - 0.42 * scour) or WorldFx.on_water():
 		_rolling = false
 		_tail = maxf(0.0, _tail - delta)
 		_dust.visible = _tail > 0.00001
@@ -184,7 +201,8 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, rol
 	var skid := 0.0 if roll == null else roll.drift
 	var spray := _finish == RollResponse.WATER
 	var wisp := _finish == RollResponse.CLOUD
-	var count := _rate * drive * minf(delta, 0.1) * (1.0 + 0.22 * _weight + 0.48 * skid + 0.50 * thrust)
+	var rate := drive * (1.0 + 0.22 * _weight + 0.48 * skid + 0.50 * thrust)
+	var count := _rate * minf(delta, 0.1) * lerpf(rate, 1.16, scour)
 	if spray:
 		count *= 1.35
 	# Space sub-frame births along the contact path, even on a slow frame.
@@ -194,10 +212,10 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, rol
 	for i in births:
 		var t := clampf((1.0 + i - _carry + _rng.randf_range(-0.32, 0.32)) / count, 0.0, 1.0)
 		var out := across * _side
-		var from := previous.lerp(point, t) + out * _rng.randf_range(0.14, 0.48) + normal * 0.07
-		var fan := _rng.randf_range(2.0, 6.0) * drive * (1.0 + 0.52 * skid + 0.30 * _weight)
+		var from := previous.lerp(point, t) + out * _rng.randf_range(0.14, 0.48) * (1.0 - 0.46 * scour) + normal * 0.07
+		var fan := _rng.randf_range(2.0, 6.0) * drive * (1.0 + 0.52 * skid + 0.30 * _weight - 0.32 * scour)
 		var lift := _rng.randf_range(0.5, 1.65) * (1.0 + 0.48 * thrust)
-		var kick := out * fan + normal * lift * (1.72 if spray else 1.0)
+		var kick := out * fan + normal * lift * (1.72 if spray else 1.0) - velocity * (0.15 * scour)
 		if roll != null:
 			kick += roll.gust * (1.0 if wisp else 0.35) - velocity * (0.06 * thrust)
 		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)

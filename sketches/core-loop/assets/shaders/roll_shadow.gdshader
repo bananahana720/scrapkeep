@@ -32,5 +32,5 @@ void fragment() {
 	float height = dot(gap, up);
 	float r2 = (dot(gap, gap) - height * height) * inverse_radius_sq;
 	ALBEDO = vec3(0.012, 0.006, 0.004) + bounce.rgb * (water ? 0.12 : 0.022);
-	ALPHA = opacity * (1.0 - smoothstep(0.06, 0.95, r2)) * (1.0 - smoothstep(0.06, 0.30, abs(height)));
+	ALPHA = opacity * (1.0 - smoothstep(0.22, 0.94, r2)) * (1.0 - smoothstep(0.08, 0.30, abs(height)));
 }

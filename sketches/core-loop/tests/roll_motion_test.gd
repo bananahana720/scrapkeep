@@ -58,6 +58,7 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_pace(hz)
+		_flanks(hz)
 		_tread(hz)
 		_movement(hz)
 		_coat(hz)
@@ -83,8 +84,8 @@ func _pace(hz: int) -> void:
 			climb = at.distance_to(path.back())
 			broad = trail.width()
 	var coast := at.distance_to(path.back())
-	t.check(label + "boost stretches both ribbons before they settle", climb > coast + 0.64 and broad > trail.width() + 0.20)
-	t.near(label + "ribbon length after a tenth of a second", climb, 2.79, 0.03)
+	t.check(label + "boost stretches both ribbons before they settle", climb > coast + 1.4 and broad > trail.width() + 0.28)
+	t.near(label + "ribbon length after a tenth of a second", climb, 4.23, 0.03)
 	t.check(label + "a straight wake stays on the route", path.all(func(p): return is_zero_approx(p.x) and is_zero_approx(p.y) and p.z > at.z))
 	at += Vector3.FORWARD * (10.0 * dt)
 	path = trail.sample(dt, at, 10.0, SpeedTier.CRUISE, 7.0)
@@ -96,6 +97,40 @@ func _pace(hz: int) -> void:
 	t.check(label + "a warp leaves no bridge", trail.sample(dt, at + Vector3.UP * 30.0, 21.0, SpeedTier.FAST, 7.0).is_empty())
 	trail.clear()
 	t.check(label + "a fresh take has no previous momentum", trail.sample(dt, at, 12.0, SpeedTier.CRUISE, 7.0).is_empty() and trail.width() < 1.0)
+
+
+func _framed(view: Transform3D, point: Vector3) -> Vector2:
+	var local := view.inverse() * point
+	return Vector2(local.x, local.y) / -local.z
+
+
+func _flanks(hz: int) -> void:
+	var label := "%d Hz " % hz
+	var trail := RollTrail.new()
+	var dt := 1.0 / hz
+	var path: Array[Vector3] = []
+	var at := Vector3.ZERO
+	for i in hz:
+		var turn := smoothstep(0.65, 1.0, i * dt)
+		var velocity := Vector3(0.84 * turn, -0.30 * turn, -1.0).normalized() * 19.0
+		at += velocity * dt
+		path = trail.sample(dt, at, 19.0, SpeedTier.FAST, 7.0)
+	var eye := at + Vector3(1.3, 3.2, 6.8)
+	var view := Transform3D(Basis.looking_at(at + Vector3.LEFT * 2.0 - eye) * Basis(Vector3.BACK, 0.12), eye)
+	var sides := trail.flanks(path, view, at)
+	var start := _framed(view, path[0])
+	var end := _framed(view, path[-1])
+	var offset := _framed(view, path[0] + sides[0]) - start
+	# Holding a metre of separation all the way to the lens should fail this turn.
+	var planted := _framed(view, path[-1] + sides[0]) - end
+	t.check(label + "the bank changes depth enough to expose a diverging pair", planted.distance_to(offset) > 0.02)
+	var error := 0.0
+	for i in path.size():
+		var centre := _framed(view, path[i])
+		for sign_side in [-1.0, 1.0]:
+			var edge := _framed(view, path[i] + sides[i] * sign_side)
+			error = maxf(error, edge.distance_to(centre + offset * sign_side))
+	t.check(label + "both highlights bend and stretch with the projected track", error < 0.00001 and offset.length() > 0.10)
 
 
 func _tread(hz: int) -> void:
@@ -124,6 +159,8 @@ func _tread(hz: int) -> void:
 	var interval := ceilf(RollTrack.STEP / stride.length())
 	t.eq(label + "contact strips follow distance, independent of the render rate", used, floori((hz - 1) / interval))
 	t.check(label + "the sampled foot is on the ground", soil.points[0].is_zero_approx() and is_zero_approx(soil.points.back().y))
+	response.sample_floor(at + Vector3.UP * 0.24, state)
+	t.near(label + "the first landing pulse finds the floor before the mount settles", response.point.y, 0.0)
 	state.grounded = false
 	for i in roundi(0.2 * hz):
 		at += stride

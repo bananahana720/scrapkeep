@@ -37,7 +37,7 @@ const INK_SHAPES := ["burst", "star", "cross", "arc"]
 const POP_SHAPES := ["flash", "star", "burst"]
 const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
-const TRAIL_LIFT := Vector3.UP * 0.36
+const TRAIL_LIFT := Vector3.UP * 0.26
 const TRAIL_NEAR := Vector2(0.32, 0.62)
 const LINES_PER_TIER := [0, 0, 4, 6]
 const BURSTS := {
@@ -798,7 +798,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
 	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
-	if kind == "slammed" and shape == "ring":
+	if kind in ["landed", "slammed"] and shape == "ring":
 		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.14, 1.0))
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
@@ -878,16 +878,18 @@ func _draw_glyph(slot: Dictionary) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	if impact < 10.0 or _motion.slam > 0.0:
+	if impact < 7.0 or _motion.slam > 0.0:
 		return
-	_reset_trail()
-	var normal: Vector3 = player.state.contact_normal
-	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.025
-	var shown: Vector3 = player.shown_position()
-	_motion.sample_floor(shown, player.state)
-	var at := shown - normal * (Tuning.RADIUS - 0.04) - behind
-	var radius := minf(1.85, 1.05 + impact * 0.032) + _motion.weight * 0.16
-	glyph("landed", at, 0.65, radius, 0.17, normal, "ring", RollResponse.SPRAY[_motion.kind])
+	# Cut off a plunge at the footprint. A glancing rebound keeps its runout.
+	if impact >= 10.0:
+		_reset_trail()
+	_motion.sample_floor(player.shown_position(), player.state)
+	var normal := _motion.normal
+	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.018
+	var at := _motion.point + normal * 0.065 - behind
+	var radius := lerpf(2.46, 2.82, smoothstep(7.0, 23.0, impact)) + _motion.weight * 0.16
+	var tone: Color = RollResponse.SPRAY[_motion.kind]
+	glyph("landed", at, 0.95, radius, 0.27, normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.68))
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
@@ -1184,24 +1186,25 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	var tier_color: Color = SpeedTier.COLORS[tier]
 	var ball_dist := eye.distance_to(at)
 	var flare := 0.0 if reduced else maxf(_motion.boost, _motion.vault)
-	var pts := _route.sample(delta, at, _motion.speed(player.state), tier, ball_dist, flare)
+	# Gravity takes back the launch pad's lift while the ball still races
+	# through the guide rings at the same horizontal speed.
+	var speed: float = player.state.planar_speed() if _launch_boost > 0.0 else player.state.speed()
+	var pts := _route.sample(delta, at, speed, tier, ball_dist, flare)
 	if pts.is_empty():
 		_streaks.clear()
 		return
-	# One transverse axis keeps both edges on their own side through a bank or bounce.
-	var right: Vector3 = camera.cam.global_basis.x
-	var side := (at - pts[pts.size() - 1]).cross(eye - at).normalized()
-	if side.is_zero_approx():
-		side = right
-	elif side.dot(right) < 0.0:
-		side = -side
+	# The paired ribbons and the glints share precisely the same projected path.
+	var drift := Vector3.ZERO if reduced else _motion.gust * 0.042
+	for i in pts.size():
+		pts[i] += TRAIL_LIFT + drift * (float(i) / float(pts.size() - 1))
+	var sides := _route.flanks(pts, camera.cam.global_transform, at)
 	var width: float = TRAIL_WIDTH[tier] * _route.width()
 	if reduced:
 		_streaks.clear()
-		_emit_ribbon(mesh, pts, eye, side, ball_dist, width * 0.45, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.45, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
 		return
 	width *= 1.0 + flare * 0.32 + _motion.weight * 0.13
-	_draw_lines(tier, delta, pts, eye, side, ball_dist)
+	_draw_lines(tier, delta, pts, eye, sides, ball_dist)
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
 	var cyan_col := _motion.enamel().lerp(class_col, 0.18)
 	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
@@ -1212,21 +1215,21 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 		cyan_col = cyan_col.lerp(Palette.LEDGER_CREAM, FlashGuard.info(flare * 0.62))
 		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
 	var ink_border := 0.025
-	var sub_w := width * 0.64
+	var sub_w := width * 0.78
 	# Keep the two highlights on opposite sides of the shell.
-	var spread := 1.01 + 0.10 * _motion.weight + 0.18 * _motion.drift + 0.12 * _motion.vault
+	var spread := 1.13 + 0.10 * _motion.weight + 0.09 * _motion.drift + 0.08 * _motion.vault
 	var off_cyan := spread
 	var off_gold := -spread
-	_emit_ribbon(mesh, pts, eye, side, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, side, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
-	_emit_ribbon(mesh, pts, eye, side, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, _trail_fill)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, side, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, _trail_shine)
-	_emit_ribbon(mesh, pts, eye, side, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, _trail_shine)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, _trail_fill)
 
 
-func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, perp: Vector3, ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
+func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
 	var count := pts.size()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, material)
 	for i in count:
@@ -1237,12 +1240,9 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, perp: 
 		var u := 1.0 - float(i) / float(maxi(count - 1, 1))
 		var near_k := trail_near(dist, ball_dist)
 		var nose := smoothstep(0.0, 0.17, 1.0 - u) if crisp else 1.0
-		var width_taper := nose * u * (0.20 + 0.80 * near_k)
-		var offset_world := perp * (perp_offset * (1.36 - 0.36 * u)) + TRAIL_LIFT
-		if crisp:
-			offset_world += _motion.gust * (0.042 * (1.0 - u))
-		var half_w := perp * (width * width_taper)
-		var base := p + offset_world + eye_dir * bias_toward_eye
+		var width_taper := nose * u * (1.7 - 0.7 * u) * (0.20 + 0.80 * near_k)
+		var half_w := sides[i] * (width * width_taper)
+		var base := p + sides[i] * perp_offset + eye_dir * bias_toward_eye
 		var fade := peak_alpha * near_k * (smoothstep(0.0, 0.55, u) if crisp else u * sqrt(u))
 		mesh.surface_set_color(Color(color.r, color.g, color.b, fade))
 		mesh.surface_add_vertex(base + half_w)
@@ -1251,7 +1251,7 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, perp: 
 	mesh.surface_end()
 
 
-func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3, perp: Vector3, ball_dist: float) -> void:
+func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float) -> void:
 	var mesh: ImmediateMesh = _lines.mesh
 	var wanted: int = LINES_PER_TIER[tier]
 	var speed: float = player.state.velocity.length()
@@ -1295,10 +1295,10 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 		var eye_dir := to_eye / maxf(eye_dist, 0.001)
 		var u_mid := lerpf(u0, u1, 0.26)
 		var pd := float(streak["perp"])
-		var lift := TRAIL_LIFT
-		var h_pt := p_head + perp * (pd * (1.0 + 0.12 * u0)) + lift
-		var m_pt := p_mid + perp * (pd * (1.0 + 0.12 * u_mid)) + lift
-		var t_pt := p_tail + perp * (pd * (1.0 + 0.12 * u1)) + lift
+		var perp := _wake_point(sides, u_mid, max_idx)
+		var h_pt := p_head + _wake_point(sides, u0, max_idx) * pd
+		var m_pt := p_mid + perp * pd
+		var t_pt := p_tail + _wake_point(sides, u1, max_idx) * pd
 		var aligned_seg := h_pt - t_pt
 		var aligned_dir := aligned_seg.normalized() if aligned_seg.length_squared() > 0.001 else seg_dir
 		shards.append({"head": h_pt, "mid": m_pt, "tail": t_pt, "dir": aligned_dir,

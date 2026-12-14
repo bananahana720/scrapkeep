@@ -46,24 +46,25 @@ float die_cut(vec2 p) {
 
 void fragment() {
 	float facing = clamp(panel_data.x, 0.0, 1.0);
-	float shoulder = 1.0 - smoothstep(0.39, 0.80, facing);
+	// Keep the rider's opening clear, including when the brass joint is face on.
+	float shoulder = 1.0 - smoothstep(0.38, 0.68, facing);
 	float seam = panel_data.z;
 	float aa = max(fwidth(seam), 0.012);
 	float panel = smoothstep(-aa, aa, seam);
-	float band = 0.047 + 0.022 * fittings.x;
+	float band = 0.034 + 0.016 * fittings.x;
 	float lip = 1.0 - smoothstep(band - aa, band + aa, abs(seam));
 	float trim = 1.0 - smoothstep(0.024 - aa, 0.024 + aa, abs(seam + band + 0.024));
 	float cut = 1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(seam - 0.15));
 	float rail = max(lip, trim);
 
-	// Keep most of the colour at the shoulder so the pilot reads through the centre.
+	// A single bone-coloured toe interrupts the enamel once per turn.
 	vec3 petrol = vec3(0.008, 0.019, 0.029);
-	vec3 paint = mix(petrol, enamel.rgb, panel);
+	float toe = smoothstep(0.72 - aa, 0.72 + aa, seam - 0.11 * shoulder_data.x);
+	vec3 paint = mix(petrol, mix(enamel.rgb, vec3(1.0, 0.84, 0.50), toe), panel);
 	paint = mix(paint, petrol, trim);
 	vec3 brass = mix(vec3(1.0, 0.77, 0.37), vec3(1.0, 1.0, 0.92), fittings.z);
 	paint = mix(paint, mix(brass, vec3(1.0, 0.31, 0.07), fittings.w), lip);
 	paint = mix(paint, petrol, cut * 0.92);
-	paint = mix(paint, enamel.rgb * 0.44, (1.0 - shoulder) * (1.0 - rail) * panel);
 	// Rivets cross the rotating rim with the fitted hardware, clear of the pilot.
 	if (fittings.y > 0.0 && abs(seam - 0.23) < 0.10) {
 		float rivet = length(vec2((seam - 0.23) * 13.0, panel_data.w * 2.7));
@@ -90,6 +91,6 @@ void fragment() {
 	paint *= light_scale;
 	paint = mix(paint, sky, fresnel * (0.39 + 0.55 * sun));
 	ALBEDO = mix(paint, sky, 0.82 * smoothstep(0.98, 1.0, sun));
-	float glaze = mix(0.08, 0.92, shoulder);
-	ALPHA = strength * min(0.96, glaze + fresnel * 0.20 + rail * mix(0.31, 0.13, shoulder));
+	float glaze = mix(0.80, 0.64, panel) + toe * 0.18;
+	ALPHA = strength * shoulder * min(0.96, glaze + fresnel * 0.16 + rail * 0.20);
 }

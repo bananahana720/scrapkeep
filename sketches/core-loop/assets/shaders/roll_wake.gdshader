@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 uniform vec4 sand : source_color;
 uniform int finish;
+instance uniform float scrape;
 uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
 varying flat vec2 drift;
 varying flat vec4 tint;
@@ -30,6 +31,8 @@ void vertex() {
 	} else if (finish == TAILINGS) {
 		shape *= mix(0.82, 1.32, grit);
 	}
+	// A steep scrape throws a narrow stream of fine spray between the chips.
+	shape *= mix(1.0, mix(0.38, 0.76, seed), scrape * (1.0 - grit));
 	VERTEX.xy *= length(MODEL_MATRIX[0].xyz) * shape;
 	float lean = (seed - 0.5) * 1.56 * grit;
 	VERTEX.xy = mat2(vec2(cos(lean), sin(lean)), vec2(-sin(lean), cos(lean))) * VERTEX.xy;

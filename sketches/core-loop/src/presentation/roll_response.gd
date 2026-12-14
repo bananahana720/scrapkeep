@@ -193,6 +193,10 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		kind = WATER
 		point.y = height + SpillwayWake.FILM_M
 		return
+	# The shown shell can still be closing the last handspan on the first
+	# contact frame. Seat the shadow, pressure ring and tread on the same rock.
+	if absf(point.y - height) <= 0.32:
+		point.y = height
 	if _world != null and _world.get("cinder_heat") != null and not _world.cinder_heat.material_at(at).is_empty():
 		surface = "slag"
 	elif absf(point.y - height) > 0.32:
