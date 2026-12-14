@@ -7,8 +7,9 @@ float detail = 1.0 - smoothstep(48.0, 240.0, v_vertex_xz_dist);
 vec2 shelf = p.xz + vec2(0.31, -0.24) * p.y;
 float fold = texture(noise_texture, shelf * 0.0053).r;
 float eddy = texture(noise_texture, shelf.yx * 0.018 + 0.63).r;
-vec3 floor_tile = texture(noise_texture, shelf * 0.088 + 0.040 * eddy).rgb;
-vec3 gravel = texture(noise_texture, shelf.yx * 0.19 + 0.063 * floor_tile.r).rgb;
+vec3 floor_tile = texture(noise_texture, shelf * 0.084 + vec2(eddy, fold) * 0.43).rgb;
+vec2 crosswind = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * shelf;
+vec3 gravel = texture(noise_texture, crosswind * 0.174 + 0.082 * floor_tile.r).rgb;
 
 // The same slanted beds sweep wide on the flats and pinch into ledges on banks.
 vec3 dip = vec3(0.149, 1.0, -0.087);
@@ -38,8 +39,13 @@ rock *= max(0.12, 0.86 + 0.23 * ledge - 0.52 * cleft + 1.44 * (chip - 0.47));
 float sand_depth = 0.22 * fold + 0.27 * eddy + 0.17 * floor_tile.r + 0.07 * gravel.r + 0.27 * (1.0 - mineral);
 float dust = smoothstep(0.34, 0.68, sand_depth);
 vec3 sand = mix(vec3(0.48, 0.245, 0.130), vec3(0.83, 0.559, 0.324), dust);
-sand *= max(0.12, 1.0 + (floor_tile.b - 0.5) * 1.53 + (gravel.b - 0.5) * 0.68);
-float bare = max(bank, 0.91 * (1.0 - smoothstep(0.36, 0.59, sand_depth)));
+float drift = smoothstep(0.29, 0.69, 0.64 * eddy + 0.36 * floor_tile.r);
+float grain = mix(gravel.b, floor_tile.b, drift);
+sand *= max(0.23, 1.0 + (grain - 0.5) * mix(0.45, 1.93, drift));
+// Ragged fans of broken bedrock reach into the sand ahead of each steep wall.
+float fan = smoothstep(0.36, 0.80, v_scarp + 0.63 * (floor_tile.r - 0.5) + 0.32 * (gravel.r - 0.5));
+float bare = max(max(bank, fan), 0.91 * (1.0 - smoothstep(0.36, 0.59, sand_depth)));
+rock *= 1.0 + fan * (0.81 * (floor_tile.g - 0.5) - 0.08);
 vec3 stone = mix(sand, rock, bare);
 vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
 vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);

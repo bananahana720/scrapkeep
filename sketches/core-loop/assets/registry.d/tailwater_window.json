@@ -1,0 +1,16 @@
+{
+ "assets": [
+  {
+   "id": "tailwater_window",
+   "path": "res://assets/models/park/tailwater_window.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway sandstone arch",
+    "recipe": "Loft between 27 paired crest and soffit stations. A 130 by 48 mesh carries the eroded lips and a 65 by 24 closed collision mesh follows the broad curves."
+   }
+  }
+ ]
+}
