@@ -439,7 +439,6 @@ static func _cut_ink(mat: ShaderMaterial, role: String) -> ShaderMaterial:
 			_shaders["crowd"] = shader
 		line.shader = _shaders["crowd"]
 		line.set_shader_parameter("lens_fade", mat.get_shader_parameter("lens_fade"))
-		line.set_shader_parameter("sight_ball", mat.get_shader_parameter("sight_ball"))
 		return line
 	line.shader = _shader_for(true)
 	for key in CUT_PARAMETERS:

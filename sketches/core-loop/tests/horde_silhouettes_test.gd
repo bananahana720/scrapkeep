@@ -23,6 +23,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_lens_clearance()
+	await _test_swarm_flash()
 	await _test_scatter_restart()
 	if DisplayServer.get_name() != "headless":
 		await _test_reassigned_slot()
@@ -80,7 +81,6 @@ func _run() -> void:
 	_t.eq("One draw per visible kind", surfaces, ROLES.size())
 	_t.check("The crowd keeps the same lens clearance as the close fighters", batches.all(
 		func(batch): return _clears_lens(batch.material_override)))
-	var crowd_paint := batches[0].material_override as ShaderMaterial
 	var old: Vector3 = far[0].global_position
 	var moved := old + Vector3.RIGHT * 18.0
 	far[0].global_position = moved
@@ -134,8 +134,8 @@ func _run() -> void:
 	_t.check("The last hit removes exactly the struck silhouette", not _at(gone) and _at(far[2].global_position))
 	await process_frame
 	await process_frame
-	var sight = crowd_paint.get_shader_parameter("sight_ball")
-	_t.check("The opening follows the displayed ball", sight is Vector4 and sight.w > 0.0
+	var sight := EnemyModelKit.ball_silhouette()
+	_t.check("The opening follows the displayed ball", sight.w > 0.0
 		and Vector3(sight.x, sight.y, sight.z).distance_to(_game.player.shown_position()) < 1.0, str(sight))
 	_t.eq("The retired machine waits for its next life", combat.horde_pool.pooled_enemy_count("hooker"), 1)
 	var fresh := _spawn("hooker", here + Vector3.BACK * 2.0)
@@ -167,9 +167,36 @@ func _run() -> void:
 		body.free()
 	_t.eq("Temporary actors leave once without a death signal", grid.size(), live_count - 1)
 	_game.free()
-	_t.eq("Leaving the fight clears the opening on shared paint", crowd_paint.get_shader_parameter("sight_ball"), Vector4.ZERO)
+	_t.eq("Leaving the fight clears the opening on shared paint", EnemyModelKit.ball_silhouette(), Vector4.ZERO)
 	await process_frame
 	quit(_t.verdict())
+
+
+func _test_swarm_flash() -> void:
+	var drone := Remnant.new()
+	drone.setup(null, null, null, Callable(), 1.0)
+	root.add_child(drone)
+	var hull := drone.visual_root().find_child("RemnantBody", true, false) as MeshInstance3D
+	var paint := hull.get_active_material(0) as StandardMaterial3D
+	var enamel := paint.albedo_color
+	_t.check("Drone paint has its flash ready before the first hit",
+		paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier))
+	drone.flash()
+	await physics_frame
+	await physics_frame
+	_t.check("The hit lights the same enamel", paint.emission_enabled and paint.emission_energy_multiplier > 0.0)
+	for tick in ceili(0.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+	_t.check("The flash fades without changing the drone shader", is_zero_approx(drone.flash_amount())
+		and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
+	drone.flash()
+	await physics_frame
+	await physics_frame
+	drone.reset_for_pool()
+	drone.setup(null, null, null, Callable(), 1.0)
+	_t.check("A reused drone keeps the same unlit paint", hull.get_active_material(0) == paint
+		and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
+	drone.free()
 
 
 func _test_lens_clearance() -> void:
@@ -217,12 +244,15 @@ func _test_ball_silhouette() -> void:
 	plate.position.z = 3.0
 	root.add_child(plate)
 	for single_pass in [true, false]:
+		# A new draw batch must pick up a sightline published before its material existed.
+		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 1.0)
 		plate.material_override = EnemyModelKit.shared_archetype_material("sight_test",
 			{"albedo": Color.BLACK, "use_painted_tex": false, "single_pass_outline": single_pass})
 		if not single_pass:
 			_t.eq("The second ink pass still attaches to crowd armour", InkOutline.apply(plate), 1)
 		for ball_z in [0.0, 5.0]:
-			EnemyModelKit.set_ball_silhouette(Vector3.BACK * ball_z, 1.0)
+			if ball_z > 0.0:
+				EnemyModelKit.set_ball_silhouette(Vector3.BACK * ball_z, 1.0)
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			var centre := image.get_size() / 2

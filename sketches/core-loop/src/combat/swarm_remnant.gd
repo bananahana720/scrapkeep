@@ -74,13 +74,21 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _seam_material != null:
 			_seam_material.emission_energy_multiplier = SEAM_LIT
 			_seam_material.albedo_color = Roster.ANCIENT_LIGHT
-		_apply_rest_look()
 	else:
 		_build_body()
+		_material.emission_enabled = true
 		EnemyModelKit.fade_at_lens(_material)
 		EnemyModelKit.fade_at_lens(_seam_material)
+	_apply_rest_look()
 	if swarm != null:
 		index = swarm.add(self)
+
+
+func _apply_rest_look() -> void:
+	# Keep the dithered flash shader resident between strikes, even on the last drone.
+	if _material != null:
+		_material.albedo_color = _base_color
+		_material.emission_energy_multiplier = 0.0
 
 
 func reset_for_pool() -> void:

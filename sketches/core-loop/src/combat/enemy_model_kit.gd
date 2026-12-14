@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
 # Tall articulated parts can cross the sight line farther down the arm.
 const LENS_FADE := Vector2(2.75, 4.5)
+const SIGHT_BALL := &"horde_sight_ball"
 
 static var _parts: Dictionary = {}
 static var _named: Dictionary = {}
@@ -18,19 +19,20 @@ static var _shared_painted: Dictionary = {}
 static var _shared_charcoal: StandardMaterial3D
 static var _archetype_shader_base: Shader
 static var single_pass_outline_enabled := true
+static var _sight_ball := Vector4.ZERO
 
 # The optional second ink pass must open the same pixels as its painted hull.
 const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
-uniform vec4 sight_ball = vec4(0.0);
+global uniform vec4 horde_sight_ball;
 varying flat vec3 ball_view;"""
-const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(sight_ball.xyz, 1.0)).xyz;"
+const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
 	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist);
-	if (sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
+	if (horde_sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
 		// Only pierce armour in front of the ball, along rays through its silhouette.
 		vec3 offset = VERTEX - ball_view;
 		vec3 across = offset - VIEW * dot(offset, VIEW);
-		float radius_sq = sight_ball.w * sight_ball.w;
+		float radius_sq = horde_sight_ball.w * horde_sight_ball.w;
 		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
 	}
 	if (coverage < 1.0) {
@@ -104,6 +106,8 @@ void fragment() {
 
 
 static func reset_for_tests() -> void:
+	_sight_ball = Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(SIGHT_BALL, _sight_ball)
 	_parts.clear()
 	_named.clear()
 	_slots.clear()
@@ -166,13 +170,17 @@ static func uses_sightline(shader: Shader) -> bool:
 	return shader != null and shader == _archetype_shader_base
 
 
+static func ball_silhouette() -> Vector4:
+	return _sight_ball
+
+
 static func set_ball_silhouette(at: Vector3, radius: float) -> void:
 	var ball := Vector4(at.x, at.y, at.z, radius)
-	for key in _archetype_mats:
-		var paint: ShaderMaterial = _archetype_mats[key]
-		paint.set_shader_parameter("sight_ball", ball)
-		if paint.next_pass is ShaderMaterial:
-			(paint.next_pass as ShaderMaterial).set_shader_parameter("sight_ball", ball)
+	if ball == _sight_ball:
+		return
+	# Every hull and ink pass reads the same buffer, including ones created later this frame.
+	_sight_ball = ball
+	RenderingServer.global_shader_parameter_set(SIGHT_BALL, ball)
 
 
 static func fade_at_lens(paint: BaseMaterial3D, clearance := 0.0) -> void:
