@@ -4,6 +4,8 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MindDial := preload("res://src/boss/mind_dial.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -72,6 +74,10 @@ var _call_in_left := 0.0
 var _hired: CanvasLayer
 var _hired_left := 0.0
 var _clock := 0.0
+var _hands: Array[Node3D] = []
+var _pulse_ring: MeshInstance3D
+var _gears: Array[Node3D] = []
+var _break_age := 1.0
 var _crown_halo: Node3D
 var _crown_vanes: Array[Node3D] = []
 var _crown_conduit_mat: StandardMaterial3D
@@ -154,7 +160,9 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_build_phase_assemblies()
 	_dial = MindDial.new()
 	add_child(_dial)
+	_dial.scale = Vector3(1.36, 1.36, 1.0)
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
+	_build_clock_charge()
 	show_call_in()
 
 
@@ -183,6 +191,7 @@ func _physics_process(delta: float) -> void:
 	var phase: int = module.phase
 	if phase != _phase:
 		if phase > _phase and PHASE_CLIPS.has(phase):
+			_break_age = 0.0
 			if not BossModel.play(_base_anim, CLOCK_OUT_CLIPS[phase]):
 				BossModel.play(_base_anim, PHASE_CLIPS[phase])
 		_phase = phase
@@ -309,28 +318,33 @@ func _build_phase_assemblies() -> void:
 		_crown_halo.name = "MindPhaseCrown"
 		crown.add_child(_crown_halo)
 		var ring_mesh := _cached_mesh("mind_halo_ring", func(st: SurfaceTool):
-			_append_ring(st, Vector3.ZERO, 2.35, 2.78, 0.36, 18))
+			_append_ring(st, Vector3.ZERO, 5.25, 5.65, 0.38, 36))
 		var ring := MeshInstance3D.new()
 		ring.name = "HaloConduitRing"
 		ring.mesh = ring_mesh
+		ring.position.y = 3.2
+		_build_escapement()
 		ring.material_override = _crown_conduit_mat
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_crown_halo.add_child(ring)
 		var vane_mesh := _cached_mesh("mind_halo_vane", func(st: SurfaceTool):
-			_append_box(st, Vector3.ZERO, Vector3(0.32, 2.45, 0.92)))
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.52, 6.8, 0.68), 0.1)
+			PropMeshes.bevel_box(st, Vector3(0, 2.6, 0), Vector3(1.15, 2.4, 1.42), 0.18)
+			for y in [1.65, 3.55]:
+				PropMeshes.bevel_box(st, Vector3(0, y, 0), Vector3(1.32, 0.24, 1.58), 0.06))
 		_crown_vanes.clear()
 		for i in 6:
 			var angle := TAU * float(i) / 6.0
 			var pivot := Node3D.new()
 			pivot.name = "HaloVanePivot%d" % i
-			pivot.rotation.y = angle
-			pivot.position = Vector3(cos(angle) * 2.85, 0.0, sin(angle) * 2.85)
+			pivot.rotation.y = -angle
+			pivot.position = Vector3(cos(angle) * 5.4, 0.0, sin(angle) * 5.4)
 			_crown_halo.add_child(pivot)
 			var vane := MeshInstance3D.new()
 			vane.name = "HaloVane%d" % i
 			vane.mesh = vane_mesh
 			vane.material_override = vane_mat
-			vane.position = Vector3(0.18, 0.55, 0.0)
+			vane.position = Vector3(0.0, 3.1, 0.0)
 			vane.rotation.z = -deg_to_rad(PHASE_VANE_DEG[0])
 			vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivot.add_child(vane)
@@ -369,6 +383,49 @@ func _build_phase_assemblies() -> void:
 			_iris_blades.append(blade)
 
 
+func _build_clock_charge() -> void:
+	var enamel := Palette.solid(Color("ffce77"), FlashGuard.spike(1.0, 2.2), false)
+	var needle := _cached_mesh("mind_minute_hand", func(st: SurfaceTool):
+		_append_box(st, Vector3(0, 1.96, 0), Vector3(0.13, 2.9, 0.12))
+		_append_box(st, Vector3(0, 3.15, 0), Vector3(0.4, 0.54, 0.16)))
+	for i in 2:
+		var hand := MeshInstance3D.new()
+		hand.mesh = needle
+		hand.material_override = enamel
+		hand.position.z = 4.21
+		hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dial.add_child(hand)
+		_hands.append(hand)
+	_pulse_ring = MeshInstance3D.new()
+	_pulse_ring.mesh = _cached_mesh("mind_pulse_collar", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 1.91, 2.09, 0.1, 48))
+	_pulse_ring.material_override = enamel
+	_pulse_ring.rotation.x = PI * 0.5
+	_pulse_ring.position.z = 4.21
+	_pulse_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dial.add_child(_pulse_ring)
+
+
+func _build_escapement() -> void:
+	var brass := Palette.solid(Palette.BRASS)
+	var wheel := _cached_mesh("mind_escape_wheel", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 4.76, 5.48, 0.65, 48)
+		for i in 24:
+			var turn := Transform3D(Basis(Vector3.UP, i * TAU / 24.0), Vector3.ZERO)
+			PropMeshes.bevel_box(st, Vector3(5.68, 0, 0), Vector3(0.8, 0.58, 0.65), 0.08, 0.5, turn)
+			if i % 4 == 0:
+				PropMeshes.bevel_box(st, Vector3(2.45, 0, 0), Vector3(4.92, 0.4, 0.5), 0.06, 0.5, turn))
+	for i in 2:
+		var gear := MeshInstance3D.new()
+		gear.name = "EscapeWheel%d" % i
+		gear.mesh = wheel
+		gear.material_override = brass
+		gear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gear.scale = Vector3.ONE * (1.22 if i == 0 else 0.92)
+		_crown_halo.add_child(gear)
+		_gears.append(gear)
+
+
 func _step_phase_visuals(delta: float) -> void:
 	var idx := clampi(_phase, 1, PHASE_VANE_DEG.size()) - 1
 	var calm := MotionPrefs.reduced_motion
@@ -383,10 +440,27 @@ func _step_phase_visuals(delta: float) -> void:
 	_iris_deg = STAGGER_IRIS_DEG if _open else float(PHASE_IRIS_DEG[idx])
 	var focus := _attack_motion.wind * _attack_motion.wind
 	var recoil := 0.0 if calm else _attack_motion.recoil
-	var vane_rad := deg_to_rad(_vane_deg + 18.0 * focus - 12.0 * recoil + 2.5 * wave)
+	var radial := _attack_motion.family == "rush"
+	var winding := _attack_motion.wind > 0.0 and not _attack_motion.family.is_empty()
+	_pulse_ring.visible = winding and radial
+	_pulse_ring.scale = Vector3.ONE * (1.1 if calm else 1.8 - 0.8 * focus)
+	for i in _hands.size():
+		_hands[i].visible = winding and not radial
+		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus)
+	var wind_angle := 18.0 if radial else -18.0
+	var vane_rad := deg_to_rad(_vane_deg + wind_angle * focus - 12.0 * recoil + 2.5 * wave)
+	_break_age = minf(1.0, _break_age + delta)
+	for i in _gears.size():
+		var t := clampf((_break_age - 0.16 * i) / 0.58, 0.0, 1.0)
+		var kick := 0.0 if calm else sin(PI * t) * (1.0 - t) * 2.0
+		var gear := _gears[i]
+		gear.rotation.y = (1.0 if i == 0 else -1.0) * (_clock * 0.43 + kick * 0.65)
+		gear.position.y = 1.6 + 2.25 * i + kick * (2.8 if i == 1 else -1.45)
+	var spread := 0.0 if calm else focus * (1.65 if radial else -1.35)
 	for vane in _crown_vanes:
 		if is_instance_valid(vane):
 			vane.rotation.z = -vane_rad
+			vane.position.x = spread
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * delta
@@ -396,7 +470,7 @@ func _step_phase_visuals(delta: float) -> void:
 		if is_instance_valid(blade):
 			blade.rotation.y = iris_rad
 	if _crown_conduit_mat != null:
-		var col := Palette.ANCIENT if _open else Palette.AMBER.lerp(Palette.HAZARD, 0.28 * float(idx))
+		var col := Palette.ANCIENT if _open else Color("82d9ff").lerp(Palette.AMBER, 0.16 * idx + 0.5 * focus)
 		var e := FlashGuard.spike(2.0, 2.8) if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else FlashGuard.spike(2.0, 2.9)))
 		_crown_conduit_mat.albedo_color = col
 		_crown_conduit_mat.emission = col
@@ -613,3 +687,57 @@ static func _label(text: String, font: Font, font_size: int, color: Color) -> La
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
+
+
+# The pad is flat. Keep the hot metal inside the committed marks and let it
+# cool during the half-second the fight retains each spent hazard.
+class FloorContact extends MeshInstance3D:
+	var hazard: Hazard
+	var heat := Palette.solid(Color("ffce77"), 1.0, false)
+
+	func _physics_process(_delta: float) -> void:
+		sync()
+
+	func sync() -> void:
+		visible = hazard.is_live() or hazard.is_done()
+		if not visible:
+			return
+		var spent := hazard.is_done()
+		var cooling := clampf((hazard.age - hazard.warn_seconds - hazard.live_seconds) / 0.5, 0.0, 1.0)
+		var ember := Color("b4542c").lerp(Color("392e30"), cooling)
+		heat.albedo_color = ember if spent else Color("ffce77")
+		heat.emission = heat.albedo_color
+		heat.emission_energy_multiplier = 1.3 * (1.0 - cooling) if spent else FlashGuard.spike(1.0, 3.8)
+		if hazard.shape == Hazard.Shape.SECTOR:
+			rotation.y = -hazard.sweep_angle()
+			global_position = hazard.centre + basis.x.normalized() * hazard.r_in + Vector3.UP * 0.15
+		elif hazard.shape == Hazard.Shape.LANE:
+			scale.x = hazard.half_width * (0.38 if spent else 1.0)
+
+
+static func attach_contact(h: Hazard) -> FloorContact:
+	var mark := FloorContact.new()
+	mark.name = "ClockContact"
+	mark.hazard = h
+	mark.material_override = mark.heat
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(mark)
+	mark.global_position = h.centre + Vector3.UP * 0.15
+	match h.shape:
+		Hazard.Shape.LANE:
+			mark.mesh = _cached_mesh("mind_hot_rails", func(st: SurfaceTool):
+				for side in [-0.38, 0.38]:
+					_append_box(st, Vector3(side, 0, 0), Vector3(0.16, 0.055, 1.0)))
+			mark.global_position += h.heading * (h.length - h.back) * 0.5
+			mark.basis = Basis.looking_at(h.heading).scaled_local(Vector3(h.half_width, 1, h.length + h.back))
+		Hazard.Shape.ANNULUS:
+			mark.mesh = _cached_mesh("mind_hot_band", func(st: SurfaceTool):
+				_append_ring(st, Vector3.ZERO, 0.984, 1.016, 0.055, 96))
+			var radius := (h.r_in + h.r_out) * 0.5
+			mark.scale = Vector3(radius, 1, radius)
+		Hazard.Shape.SECTOR:
+			mark.mesh = _cached_mesh("mind_hot_hand", func(st: SurfaceTool):
+				_append_box(st, Vector3(0.5, 0, 0), Vector3(1, 0.055, 0.66)))
+			mark.scale.x = h.r_out - h.r_in
+	mark.sync()
+	return mark

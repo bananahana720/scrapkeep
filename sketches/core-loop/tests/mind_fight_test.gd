@@ -82,6 +82,10 @@ func _walk() -> void:
 	var defeated_before: int = seen.defeated
 	var hands := {}
 	var braced_checked := false
+	var lower := mod.find_child("EscapeWheel0", true, false) as Node3D
+	var upper := mod.find_child("EscapeWheel1", true, false) as Node3D
+	var lower_first := false
+	var upper_followed := false
 	var frames := 0
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
 		if frames >= IDLE_FRAMES and (frames - IDLE_FRAMES) % HIT_EVERY == 0:
@@ -89,6 +93,9 @@ func _walk() -> void:
 			if not braced_checked and is_instance_valid(warden) and warden.staggered():
 				braced_checked = true
 				_brace(warden, fleet)
+		if mod.phase >= 2 and is_instance_valid(lower) and is_instance_valid(upper):
+			lower_first = lower_first or (lower.position.y < 1.0 and upper.position.y < 4.0)
+			upper_followed = upper_followed or (lower_first and upper.position.y > 5.0)
 		for hand in mod.hands:
 			if is_instance_valid(hand):
 				hands[hand.get_instance_id()] = String(hand.kind)
@@ -101,6 +108,7 @@ func _walk() -> void:
 	_t.check("the fight outlasted the intro and two attack periods", frames > (Rules.INTRO_SECONDS + 2.0 * mod.ATTACK_PERIOD) * TICKS
 			and mod.attack_count >= 2, "%d frames, %d attacks" % [frames, mod.attack_count])
 	_t.check("the first stagger was seen", braced_checked, "braced_checked %s" % braced_checked)
+	_t.check("the lower wheel kicks first and the upper wheel lifts after the break", upper_followed)
 	_landings(mod.landings)
 
 	var points: Array = seen.points.slice(points_before)
