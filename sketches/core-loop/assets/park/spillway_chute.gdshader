@@ -1,41 +1,66 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+// The same surface carries the falling sheet, its curling impact crown
+// and the shallow channel beyond. Vertex alpha selects the flow profile.
 global uniform float water_flow_scale;
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D whitewater : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 
 void vertex() {
-	float spray = smoothstep(0.34, 0.97, UV.y);
-	float gust = sin(14.0 * UV.y + COLOR.g * 23.0 + UV.x * 6.0 - 5.7 * TIME * water_flow_scale);
-	VERTEX.x += 0.21 * gust * spray;
-	// Bury the falling sheet beneath the runout without moving the splash lip.
-	VERTEX.y -= 0.48 * smoothstep(0.90, 1.0, UV.y);
-	VERTEX.z += 0.14 * sin(8.0 * UV.x + 3.0 * gust) * spray;
+	float time = TIME * water_flow_scale;
+	float gust = sin(14.0 * UV.y + COLOR.g * 23.0 + UV.x * 6.0 - 5.7 * time);
+	if (COLOR.a > 0.75) {
+		float spray = smoothstep(0.09, 0.97, UV.y);
+		VERTEX.x += 0.32 * gust * spray;
+		VERTEX.y -= 0.48 * smoothstep(0.90, 1.0, UV.y);
+		VERTEX.z += 0.26 * sin(8.0 * UV.x + 3.0 * gust) * spray;
+	} else if (COLOR.a > 0.4) {
+		// Keep both edges rooted where the broken surface meets the bed.
+		float jet = sin(TAU * (6.0 * UV.x - 0.78 * time + COLOR.g));
+		VERTEX.y += (0.37 * jet + 0.13 * gust) * sin(PI * UV.y);
+	} else {
+		VERTEX.y += 0.038 * gust;
+	}
 }
 
 void fragment() {
 	float t = TIME * water_flow_scale;
-	vec2 fall = vec2(UV.x, UV.y - t * (0.78 + 0.41 * COLOR.g));
+	float spray = step(0.4, COLOR.a) * (1.0 - step(0.75, COLOR.a));
+	float runout = 1.0 - step(0.4, COLOR.a);
+	float distance_m = length(VERTEX);
+	float speed = 0.73 + 0.56 * COLOR.g + spray * 0.44;
+	vec2 fall = vec2(UV.x * (1.0 + spray * 2.7), UV.y - t * speed);
 	vec2 warp = texture(erosion, fall * vec2(0.84, 0.67) + COLOR.g).rg;
-	vec3 braid = texture(whitewater, fall * vec2(1.72, 0.54) + warp * 0.10).rgb;
-	vec2 fine = vec2(UV.x * 5.8, UV.y * 1.38 - 2.24 * t);
+	vec3 braid = texture(whitewater, fall * vec2(1.72, 0.54 + runout) + warp * 0.18).rgb;
+	vec2 fine = vec2(fall.x * 5.8, UV.y * 1.38 - 2.24 * t);
 	vec3 drops = texture(erosion, fine + 0.23 * warp + COLOR.g).rgb;
-	float hem = abs(UV.x - 0.5) * 2.0;
-	float mist = smoothstep(0.7, 1.01, UV.y);
-	float strand = mix(braid.r, drops.g, 0.49);
-	float gap = 0.81 * hem * hem + 0.72 * (1.0 - strand) + 0.57 * max(0.0, UV.y - 1.0);
-	if (gap > 1.01 || UV.y > 1.03 + 0.22 * drops.r) {
+	float hem = abs(UV.x - 0.5) * 2.0 * (1.0 - spray);
+	float mist = smoothstep(0.63, 1.01, UV.y) * (1.0 - runout);
+	float strand = mix(braid.r, drops.g, 0.43);
+	// Break the silhouettes at two scales so distant outlets keep uneven
+	// fingers after the fine whitewater has fallen into the mip chain.
+	float flicker = sin(23.0 * UV.y + 11.0 * UV.x + 30.0 * COLOR.g - 4.2 * t);
+	float scallop = 0.23 * flicker + 1.34 * (warp.r - 0.47) + 0.52 * (drops.g - 0.42);
+	float split = 0.76 * hem * hem + 0.75 * (1.0 - strand) + (0.38 + 0.52 * UV.y) * scallop * hem;
+	float streak = 0.55 * braid.g + 0.34 * drops.r + 0.24 * warp.g;
+	if (split > 1.04 || UV.y > 1.04 + 0.22 * drops.r || (spray > 0.5 && streak < 0.19)) {
 		discard;
 	}
-	float foam = smoothstep(0.52, 0.81, 0.47 * warp.g + 0.67 * strand + mist * 0.36 + 0.14 * hem);
-	vec3 chute = mix(vec3(0.018, 0.26, 0.34), vec3(0.23, 0.78, 0.76), smoothstep(0.23, 0.71, warp.r));
-	chute = mix(chute, vec3(0.82, 0.98, 0.95), foam);
-	chute *= COLOR.r * (0.32 + 0.68 * smoothstep(0.0, 0.32, UV.y)) * (0.74 + 0.49 * drops.g);
+	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.33 * spray);
+	vec3 deep = mix(vec3(0.012, 0.118, 0.165), vec3(0.056, 0.51, 0.54), smoothstep(0.16, 0.68, warp.r));
+	float tendrils = smoothstep(0.47, 0.81, streak + 0.12 * COLOR.b);
+	vec3 chute = mix(deep, vec3(0.43, 0.89, 0.87), 0.82 * tendrils);
+	chute = mix(chute, vec3(0.89, 0.99, 0.95), foam);
+	chute *= COLOR.r * (0.51 + 0.49 * smoothstep(0.0, 0.30, UV.y + spray + runout)) * (0.61 + 0.67 * drops.g);
+	float volume = 1.0 - smoothstep(0.02, 0.91, UV.y);
+	float eddies = smoothstep(0.38, 0.84, 0.48 * warp.r + 0.45 * braid.g + 0.56 * drops.r + 0.22 * volume);
+	vec3 channel = mix(vec3(0.023, 0.147, 0.184), vec3(0.36, 0.73, 0.72), eddies * (0.51 + 0.49 * volume));
+	chute = mix(chute, channel * (0.72 + 0.57 * drops.g), runout);
 	ALBEDO = chute;
 	float light = smoothstep(0.38, 0.78, drops.g + 0.22 * warp.r);
-	EMISSION = chute * vec3(0.55, 0.78, 0.83) * (0.89 + 0.43 * mist + 0.38 * light);
-	EMISSION += vec3(0.10, 0.18, 0.19) * smoothstep(102.0, 262.0, length(VERTEX));
-	ROUGHNESS = 0.27 + 0.4 * foam;
+	EMISSION = chute * vec3(0.38, 0.58, 0.66) * (0.68 + 0.57 * mist + 0.51 * light + 0.46 * spray);
+	EMISSION += vec3(0.056, 0.108, 0.124) * smoothstep(102.0, 262.0, distance_m);
+	ROUGHNESS = 0.22 + 0.32 * foam;
 	SPECULAR = 0.32;
 }

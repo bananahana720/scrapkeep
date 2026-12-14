@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "88f35b5910e3dad0af8c954c365a86f7f020d5c142a6968465323feb28683238",
+  "bake_sha256": "dbcf569f56a45531b0ff148714a723089dbb39921566668142392623d7223be6",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1325886,
-  "edges": 307403,
+  "bytes": 1325714,
+  "edges": 307401,
   "first_failed": "",
   "flags": {
     "deck": 0,
     "door_ok": 40028,
     "line": 284,
     "open": 40401,
-    "sight_ok": 8125,
+    "sight_ok": 8124,
     "under": 0
   },
   "full_visit_m": 2456,
   "full_visit_ratio": "1.815",
-  "graph_sha256": "f5387e26eda8363de66fa4cbc1b2b9c0c9687cee8c7835e0077bdb69b5a98840",
+  "graph_sha256": "4b80ded5b7256fbc1497d5df5921133d48e1ce5f8242fbf646612eefeff12cb9",
   "line_errors": [],
   "line_path_nodes": 159,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "d3d4409c24674a42366efe16c0137f838364f0a255e7df082e48f36f217464bd",
+  "park_sha256": "7cb34926655f7792302bc75242a886f4a9841368df23245db28e99816137c2e4",
   "pockets": [
     {
       "clear_ring": [],
@@ -211,7 +211,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1353,
-    "farther_share": "0.132",
+    "farther_share": "0.134",
     "ok": true,
     "run": true
   },
@@ -306,7 +306,7 @@
       },
       {
         "cost": 773.1,
-        "d_landmark": 1327.1,
+        "d_landmark": 1335.6,
         "name": "hoodoo_stack_6",
         "on_route": false,
         "rank": 0,
@@ -314,7 +314,7 @@
       },
       {
         "cost": 721.0,
-        "d_landmark": 1139.8,
+        "d_landmark": 1148.3,
         "name": "hoodoo_stack_5",
         "on_route": false,
         "rank": 0,
@@ -338,7 +338,7 @@
       },
       {
         "cost": 603.6,
-        "d_landmark": 996.7,
+        "d_landmark": 1005.3,
         "name": "hoodoo_stack_4",
         "on_route": false,
         "rank": 0,
@@ -354,7 +354,7 @@
       },
       {
         "cost": 571.1,
-        "d_landmark": 1162.6,
+        "d_landmark": 1171.1,
         "name": "hoodoo_stack_2",
         "on_route": false,
         "rank": 0,
@@ -386,7 +386,7 @@
       },
       {
         "cost": 455.9,
-        "d_landmark": 1249.4,
+        "d_landmark": 1257.8,
         "name": "hoodoo_stack_1",
         "on_route": false,
         "rank": 0,
