@@ -223,6 +223,20 @@ func _test_ball_silhouette() -> void:
 		_t.check("Armour beside the ball stays opaque", image.get_pixelv(edge).g < 0.3)
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	plate.free()
+	var lobber := Lobber.new()
+	lobber.setup(null, null, null, Callable(), 1.0)
+	root.add_child(lobber)
+	lobber.set_hitstop_frozen(true)
+	for depth in [4.5, 9.0]:
+		camera.position = lobber.muzzle_point() + Vector3.BACK * depth
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var centre := image.get_size() / 2
+		var patch := image.get_region(Rect2i(centre - Vector2i(8, 8), Vector2i(16, 16)))
+		patch.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+		_t.eq("The tall bulb clears the lens but stays visible in the fight at %s m" % depth,
+			patch.get_pixel(0, 0).g > 0.7, depth == 4.5)
+	lobber.free()
 	camera.free()
 
 

@@ -136,7 +136,8 @@ static var _shared: Array = []
 
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	EnemyModelKit.fade_at_lens(mat)
+	# The loading bulb sits above the cart and swells to nearly twice its radius.
+	EnemyModelKit.fade_at_lens(mat, 2.5)
 	mat.albedo_texture = Palette.painted_texture()
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / 1.4

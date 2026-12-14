@@ -3,7 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
-# The same interval applies to articulated parts and their batched silhouette.
+# Tall articulated parts can cross the sight line farther down the arm.
 const LENS_FADE := Vector2(2.75, 4.5)
 
 static var _parts: Dictionary = {}
@@ -163,10 +163,10 @@ static func set_ball_silhouette(at: Vector3, radius: float) -> void:
 		_archetype_mats[key].set_shader_parameter("sight_ball", ball)
 
 
-static func fade_at_lens(paint: BaseMaterial3D) -> void:
+static func fade_at_lens(paint: BaseMaterial3D, clearance := 0.0) -> void:
 	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	paint.distance_fade_min_distance = LENS_FADE.x
-	paint.distance_fade_max_distance = LENS_FADE.y
+	paint.distance_fade_min_distance = LENS_FADE.x + clearance
+	paint.distance_fade_max_distance = LENS_FADE.y + clearance
 
 
 static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial:
