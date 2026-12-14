@@ -1,5 +1,7 @@
 extends RefCounted
 
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
+
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
 const FINISHES := [
 	{ "dye": Color("58627d"), "rough": 0.39, "metal": 0.67 },
@@ -36,12 +38,13 @@ static func finishes(base: Color) -> Dictionary:
 			var sample := dye * (1.0 if index in [GLASS, RIM, LENS] else shade)
 			sample.a = 1.0
 			colors.set_pixel(column, index, sample)
-	return {"color": ImageTexture.create_from_image(colors), "metal": ImageTexture.create_from_image(metals)}
+	return {"color": ImageTexture.create_from_image(colors), "metal": ImageTexture.create_from_image(metals), "palette": colors}
 
 
 static func finish(material: StandardMaterial3D, maps: Dictionary) -> void:
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.albedo_texture = maps.color
+	HordeSkin.set_atlas(material, maps.palette)
 	material.metallic = 1.0
 	material.roughness = 1.0
 	material.metallic_texture = maps.metal

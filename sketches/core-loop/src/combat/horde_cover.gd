@@ -1,0 +1,143 @@
+extends RefCounted
+
+const Palette := preload("res://src/core/palette.gd")
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
+const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+
+# Keep a small pool of the same opaque paint used for the far silhouettes.
+# Stock materials stay on the scene nodes so attack lamps and hit paints
+# keep animating. Only the draw that crosses the pilot gets a cutaway.
+var _paints: Array[ShaderMaterial] = []
+var _used := 0
+var _open: Dictionary[int, bool] = {}
+
+
+func covers(part: GeometryInstance3D) -> bool:
+	return _open.has(part.get_instance_id())
+
+
+func clear() -> void:
+	for id in _open:
+		var part := instance_from_id(id) as GeometryInstance3D
+		if part == null:
+			continue
+		var instance := part.get_instance()
+		if _open[id]:
+			var mat := part.material_override
+			RenderingServer.instance_geometry_set_material_override(instance, mat.get_rid() if mat != null else RID())
+		elif part is MeshInstance3D and part.mesh != null:
+			for i in part.mesh.get_surface_count():
+				var mat := (part as MeshInstance3D).get_surface_override_material(i)
+				RenderingServer.instance_set_surface_override_material(instance, i, mat.get_rid() if mat != null else RID())
+	_open.clear()
+
+
+func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float) -> void:
+	var distance := eye.distance_to(ball)
+	if distance <= radius:
+		clear()
+		return
+	_used = 0
+	var toward := (eye - ball) / distance
+	var seen: Dictionary[int, bool] = {}
+	for body in bodies:
+		if not is_instance_valid(body) or body.is_dead() or body.is_proxy_rendered():
+			continue
+		var center: Vector3 = body.global_position - ball
+		var reach: float = body.hull_reach()
+		var ahead := clampf(center.dot(toward), 0.0, distance)
+		if center.distance_squared_to(toward * ahead) > reach * reach:
+			continue
+		for piece: Variant in body.hull_parts():
+			# A shed armour plate can disappear between two draws.
+			if not is_instance_valid(piece):
+				continue
+			var part := piece as GeometryInstance3D
+			if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+				continue
+			var box := part.global_transform * part.get_aabb()
+			var at := box.get_center() - ball
+			var depth := at.dot(toward)
+			var extent := box.size.dot(toward.abs()) * 0.5
+			if depth + extent <= 0.0 or depth - extent >= distance:
+				continue
+			# Restore outside the outer rim, clear inside it. The shader makes
+			# the exact cut per pixel and keeps the rest of the shape solid.
+			var margin := radius * (2.0 if covers(part) else 1.6)
+			if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
+				continue
+			if _paint(part):
+				var id := part.get_instance_id()
+				_open.erase(id)
+				seen[id] = part.material_override != null or part is MultiMeshInstance3D
+	clear()
+	_open = seen
+
+
+func _paint(part: GeometryInstance3D) -> bool:
+	var instance := part.get_instance()
+	var source := part.material_override
+	if part is MultiMeshInstance3D and source == null:
+		var mm := (part as MultiMeshInstance3D).multimesh
+		if mm == null or mm.mesh == null or mm.mesh.get_surface_count() != 1:
+			return false
+		source = mm.mesh.surface_get_material(0)
+	if source != null:
+		var coat := _coat(source)
+		if not coat.is_valid():
+			return false
+		RenderingServer.instance_geometry_set_material_override(instance, coat)
+		return true
+	var hull := part as MeshInstance3D
+	if hull == null:
+		return false
+	var painted := false
+	for i in hull.mesh.get_surface_count():
+		var coat := _coat(hull.get_active_material(i))
+		if coat.is_valid():
+			RenderingServer.instance_set_surface_override_material(instance, i, coat)
+			painted = true
+	return painted
+
+
+func _coat(source: Material) -> RID:
+	var weathered: bool = source is ShaderMaterial and source.shader == Weathered
+	if not weathered and not source is BaseMaterial3D:
+		return RID()
+	if _used == _paints.size():
+		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
+	var paint := _paints[_used]
+	_used += 1
+	var atlas: bool = not weathered and HordeSkin.uses_atlas(source)
+	var tiled: bool = not weathered and source.uv1_triplanar and source.albedo_texture != null
+	paint.set_shader_parameter("use_uv_atlas", atlas)
+	paint.set_shader_parameter("painted_tex", source.albedo_texture if atlas or tiled else Palette.painted_texture())
+	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
+	if weathered:
+		# Painted metal with a wear mask stores the finish in shader fields.
+		paint.set_shader_parameter("base_albedo", source.get_shader_parameter("base_albedo"))
+		paint.set_shader_parameter("use_vertex_color", false)
+		paint.set_shader_parameter("use_painted_tex", true)
+		paint.set_shader_parameter("tex_scale", 0.5)
+		paint.set_shader_parameter("mat_roughness", source.get_shader_parameter("base_roughness"))
+		paint.set_shader_parameter("mat_metallic", source.get_shader_parameter("base_metallic"))
+		paint.set_shader_parameter("mat_specular", 0.5)
+		paint.set_shader_parameter("surface_glow", Vector3.ZERO)
+		paint.set_shader_parameter("surface_opacity", 1.0)
+		return paint.get_rid()
+	_source_paint(paint, source)
+	return paint.get_rid()
+
+
+static func _source_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
+	paint.set_shader_parameter("base_albedo", source.albedo_color)
+	paint.set_shader_parameter("use_vertex_color", source.vertex_color_use_as_albedo)
+	paint.set_shader_parameter("use_painted_tex", source.albedo_texture != null)
+	paint.set_shader_parameter("tex_scale", source.uv1_scale.x)
+	paint.set_shader_parameter("mat_roughness", source.roughness)
+	paint.set_shader_parameter("mat_metallic", source.metallic)
+	paint.set_shader_parameter("mat_specular", source.metallic_specular)
+	var glow := source.emission.srgb_to_linear() * source.emission_energy_multiplier if source.emission_enabled else Color.BLACK
+	paint.set_shader_parameter("surface_glow", Vector3(glow.r, glow.g, glow.b))
+	paint.set_shader_parameter("surface_opacity", source.albedo_color.a if source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else 1.0)

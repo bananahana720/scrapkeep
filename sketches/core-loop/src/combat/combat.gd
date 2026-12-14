@@ -65,6 +65,7 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -406,6 +407,7 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
+var _cover := HordeCover.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -713,6 +715,7 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
+	_cover.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -1835,9 +1838,15 @@ func _process(_delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
 	if ctx != null and count > 0 and ctx.player is Node3D and ctx.player.has_method("shown_position"):
-		EnemyModelKit.set_ball_silhouette(ctx.player.shown_position(), BallTuning.RADIUS, count > HORDE_NEAR_CAP)
+		var ball: Vector3 = ctx.player.shown_position()
+		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, count > HORDE_NEAR_CAP)
+		var camera := get_viewport().get_camera_3d() if count > HORDE_NEAR_CAP else null
+		if camera != null:
+			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS)
+			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
+	_cover.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -2085,7 +2094,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var do_proxies := tick % 4 == 0 or count_changed or do_rank
 	if not do_proxies:
 		for e in _lod_mid_list:
-			if is_instance_valid(e) and e.is_proxy_rendered() and (e.is_telegraphing() or e.flash_amount() > 0.0):
+			if is_instance_valid(e) and e.is_proxy_rendered() and e.is_telegraphing():
 				do_proxies = true
 				break
 		if not do_proxies:
@@ -2167,10 +2176,12 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		var eb := eb_var as EnemyBase
 		if eb.is_dead() or eb.lod_tier != EnemyBase.LodTier.MID:
 			continue
-		var sep_mod := 4 if enemies.size() > 60 else 2
-		if (int(tick / 4) + eb.lod_slot_id()) % sep_mod == 0:
-			eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
-		var want_proxy := horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0)
+		if (int(tick / 4) + eb.lod_slot_id()) % 2 == 0:
+			if horde_on:
+				eb.space_mid_rank(tick)
+			else:
+				eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
+		var want_proxy := horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing())
 		if want_proxy != eb.is_proxy_rendered():
 			eb.set_proxy_rendered(want_proxy)
 

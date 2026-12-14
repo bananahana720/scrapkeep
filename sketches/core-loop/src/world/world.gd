@@ -897,6 +897,21 @@ func director_held() -> int:
 	return Director.held_count(held, total, director.total_cap())
 
 
+# A double shift adds a second hull beside each post except the perched
+# dispatcher. Feed the same sites to the warning and the actual spawn.
+static func arrival_sites(wave: Array, double_shift: bool) -> Array:
+	if not double_shift or wave.is_empty():
+		return wave
+	var sites := []
+	for member: Dictionary in wave:
+		sites.append(member)
+		if Director.KIND_NAMES[member.kind] != "dispatcher":
+			var twin := member.duplicate()
+			twin.at += Vector2(2.6, 0.0)
+			sites.append(twin)
+	return sites
+
+
 func _step_director(delta: float) -> void:
 	director.spike = ctx.flow.state_name() == "beacon" or events.spike()
 	director.heft_class = ctx.run.heft_class()
@@ -919,35 +934,30 @@ func _step_director(delta: float) -> void:
 	var warnings: Array = director.arrivals
 	if ctx.calm and not warnings.is_empty():
 		warnings = warnings.filter(func(a: Dictionary): return a.get("requested", false))
-	view.show_arrivals(warnings)
 	for arrival in director.arrivals:
 		if Director.KIND_NAMES[arrival["kind"]] == "dispatcher":
 			terrain.prepare_perches()
 			break
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
+	view.show_arrivals(arrival_sites(warnings, double_shift))
 	var hp_mult := 0.5 if double_shift else 1.0
-	for spawn in due:
+	for spawn in arrival_sites(due, double_shift):
 		if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 			continue
 		var at: Vector2 = spawn["at"]
 		var kind_name: String = Director.KIND_NAMES[spawn["kind"]]
 		var affix := String(spawn.get("affix", ""))
-		var copies := 2 if double_shift and kind_name != "dispatcher" else 1
-		for copy_idx in copies:
-			var offset := Vector2(2.6, 0.0) if copy_idx == 1 else Vector2.ZERO
-			var enemy: Node3D
-			if kind_name == "dispatcher":
-				var perch: Vector3 = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
-				enemy = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x, at.y, 2.4), affix, perch, hp_mult)
-			else:
-				enemy = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x + offset.x, at.y + offset.y, 2.4), affix, Vector3.INF, hp_mult)
-			if enemy != null:
-				if affix != "" and not enemy.has_meta("elite_affix"):
-					EliteAffixes.apply_to_enemy(enemy, affix, director.world)
-				enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
-				locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
-			if spawn.get("elite", false) and enemy != null:
-				enemy.set_meta("elite_pack", true)
+		var perch := Vector3.INF
+		if kind_name == "dispatcher":
+			perch = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
+		var enemy: Node3D = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x, at.y, 2.4), affix, perch, hp_mult)
+		if enemy != null:
+			if affix != "" and not enemy.has_meta("elite_affix"):
+				EliteAffixes.apply_to_enemy(enemy, affix, director.world)
+			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
+		if spawn.get("elite", false) and enemy != null:
+			enemy.set_meta("elite_pack", true)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:
 		_pressure = pressure

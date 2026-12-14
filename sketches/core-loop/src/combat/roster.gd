@@ -161,6 +161,7 @@ const CHASSIS := {
 
 const COUNTERS := ["mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster", "deflector", "winch_drone",
 	"gyro_jammer", "swatter", "ramp_flipper", "catch_trap"]
+const PACK_LEADERS := ["foreman", "dispatcher", "linker"]
 const ANCIENTS := ["reactor_relic", "swarm_remnant", "mind_hand"]
 static var SPECIALS: Array = ["linker"] + RosterSpecials.ROWS.keys().filter(func(id): return RosterSpecials.ROWS[id].get("priority", "") != "spawned")
 const FAMILY_ANCIENT := {REACTOR: "reactor_relic", SWARM: "swarm_remnant", MIND: "mind_hand"}

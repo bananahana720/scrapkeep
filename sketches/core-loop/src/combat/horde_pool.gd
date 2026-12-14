@@ -62,7 +62,7 @@ var _scatter_mm: MultiMesh
 var _scatter_shards: Array[Shard] = []
 var _scatter_free: Array[Shard] = []
 var _scatter_mesh: ArrayMesh
-var _scatter_mat: StandardMaterial3D
+var _scatter_mat: ShaderMaterial
 
 var _far_proxies := {}
 var _proxy_meshes := {}
@@ -348,11 +348,9 @@ func _ensure_scatter_multimesh() -> void:
 	if _scatter_mesh == null:
 		_scatter_mesh = _build_shard_mesh()
 	if _scatter_mat == null:
-		_scatter_mat = Palette.solid(Color.WHITE, 0.0)
-		_scatter_mat.vertex_color_use_as_albedo = true
-		_scatter_mat.albedo_texture = Palette.painted_texture()
-		_scatter_mat.uv1_triplanar = true
-		_scatter_mat.uv1_scale = Vector3.ONE / 1.4
+		_scatter_mat = EnemyModelKit.shared_archetype_material("horde_scrap", {
+			"use_vertex_color": true, "tex_scale": 1.0 / 1.4, "loose_scrap": true,
+		})
 	_scatter_mm = MultiMesh.new()
 	_scatter_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_scatter_mm.use_colors = true
@@ -367,7 +365,12 @@ func _ensure_scatter_multimesh() -> void:
 	_root.add_child(_scatter_mmi)
 
 
-class SteeredBatch extends InstanceBuffer:
+class PaintedBatch extends InstanceBuffer:
+	func color_for(body: Node3D) -> Color:
+		return body.crowd_tint() if body.has_method("crowd_tint") else Color.WHITE
+
+
+class SteeredBatch extends PaintedBatch:
 	func transform_for(body: Node3D) -> Transform3D:
 		return body.proxy_transform()
 
@@ -390,9 +393,10 @@ func attach_proxy(kind: String, body: Node3D) -> InstanceBuffer:
 static func _new_batch(geometry: ArrayMesh, count: int, steered := false) -> InstanceBuffer:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
-	var batch: InstanceBuffer = SteeredBatch.new() if steered else InstanceBuffer.new()
+	var batch: InstanceBuffer = SteeredBatch.new() if steered else PaintedBatch.new()
 	batch.multimesh = mm
 	batch.material_override = EnemyModelKit.shared_archetype_material("horde_paint", {
 		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,

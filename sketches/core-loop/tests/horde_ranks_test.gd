@@ -2,6 +2,12 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const SpatialHash := preload("res://src/combat/spatial_hash.gd")
+const Trapper := preload("res://src/combat/mag_trapper.gd")
+const Drill := preload("res://src/combat/drill_crew.gd")
+const Cutter := preload("res://src/combat/line_cutter.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
+const Drone := preload("res://src/combat/swarm_remnant.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
@@ -31,10 +37,137 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _approach(hz, false)
 		await _approach(hz, true)
+		await _swarm_flash(hz)
+		await _flight_clock(hz, Enemy.LodTier.MID)
+		await _flight_clock(hz, Enemy.LodTier.FAR)
+		await _bank_racks(hz)
 		_incoming(hz)
-		_converging(hz)
+		# A new middle pack can land on any tick of the steering cycle.
+		for slot in 16:
+			await physics_frame
+			_converging(hz)
+			_mixed_rank(hz, Enemy.LodTier.MID)
+		_mixed_rank(hz, Enemy.LodTier.FAR)
 	Engine.physics_ticks_per_second = hz_before
 	quit(_t.verdict())
+
+
+func _bank_racks(hz: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var target := Target.new()
+	var terrain := Flat.new()
+	var live := func(): return true
+	var grid := SpatialHash.new()
+	var fleet := {"combat": {"spatial_hash": grid}}
+	var start := Vector3(0.0, Drone.HOVER, -27.0)
+	var drones: Array[Enemy] = []
+	var racks: Array[Swarm] = []
+	for group in 3:
+		var rack := Swarm.new(fleet)
+		racks.append(rack)
+		rack.facing = Vector3.BACK
+		for i in rack.size():
+			var drone := Drone.new()
+			stage.add_child(drone)
+			drone.position = start
+			drone.setup(target, terrain, stage, live, 1.0, {"swarm": rack})
+			drone.position = rack.slot(i)
+			drone.set_lod_tier(Enemy.LodTier.FAR)
+			drone.set_lod_horde_context(48 + drones.size(), true)
+			grid.insert(drone)
+			drone.track_movement(grid)
+			drones.append(drone)
+	var dt := 1.0 / hz
+	for step in 2 * hz:
+		await physics_frame
+		Enemy.step_lod_batch_fast(drones, dt, Engine.get_physics_frames(), true, target, target.ball_position(), live, true, true, terrain)
+	var gap := INF
+	var error := 0.0
+	var distance := 0.0
+	for rack in racks:
+		distance = maxf(distance, rack.centre.distance_to(target.ball_position()))
+		for peer in racks:
+			if rack != peer:
+				gap = minf(gap, rack.centre.distance_to(peer.centre))
+		for drone in rack.drones:
+			error = maxf(error, drone.position.distance_to(rack.slot(drone.index)))
+	_t.check("Three overlapping racks find separate approaches at %d Hz" % hz,
+		gap > 5.0 and distance < Swarm.STANDOFF + 1.0, str([gap, distance]))
+	_t.check("Each six-drone triangle stays assembled at %d Hz" % hz, error < 1.0, str(error))
+	for drone in drones:
+		drone.track_movement(null)
+	grid.clear()
+	stage.free()
+
+
+func _flight_clock(hz: int, tier: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var target := Target.new()
+	var terrain := Flat.new()
+	var live := func(): return true
+	var rack := Swarm.new(null)
+	var drones: Array[Enemy] = []
+	var start := Vector3(0.0, Drone.HOVER, -85.0)
+	for i in rack.size():
+		var drone := Drone.new()
+		stage.add_child(drone)
+		drone.position = start
+		drone.setup(target, terrain, stage, live, 1.0, {"swarm": rack})
+		drone.set_lod_tier(tier)
+		drone.set_lod_horde_context(24 + i, true)
+		drones.append(drone)
+	rack.facing = Vector3.BACK
+	for i in drones.size():
+		drones[i].position = rack.slot(i)
+	var dt := 1.0 / hz
+	var peak := 0.0
+	var stopped := 0
+	var previous := PackedVector3Array(drones.map(func(e): return e.position))
+	for step in hz:
+		await physics_frame
+		var tick := Engine.get_physics_frames()
+		Enemy.step_lod_batch_fast(drones, dt, tick, true, target, target.ball_position(), live, true, true, terrain)
+		for i in drones.size():
+			var travel := drones[i].position.distance_to(previous[i])
+			previous[i] = drones[i].position
+			peak = maxf(peak, travel)
+			if step > hz / 3 and travel < dt:
+				stopped += 1
+	var row := "middle" if tier == Enemy.LodTier.MID else "rear"
+	var label := "%s drone rack at %d Hz" % [row, hz]
+	var progress := rack.centre.z - start.z
+	_t.check("One second advances a single clock for the entire " + label,
+		absf(rack.t - 1.0) < 0.001 and absf(progress - Swarm.FORM_SPEED) < 0.01, str([rack.t, progress]))
+	_t.check("Every member glides between decisions in the " + label,
+		peak <= (Drone.MAX_SPEED + 0.01) * dt and stopped == 0, str([peak, stopped]))
+	stage.free()
+
+
+func _swarm_flash(hz: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var drones: Array[Enemy] = []
+	for i in 4:
+		var drone := Drone.new()
+		drone.setup(null, Flat.new(), stage, func(): return true, 1.0)
+		drone.position = Vector3(3.0 * i, Drone.HOVER, -8.0)
+		stage.add_child(drone)
+		drone.set_lod_horde_context(8 + i, true)
+		drones.append(drone)
+	await physics_frame
+	for drone in drones:
+		drone.flash()
+	await physics_frame
+	var levels := drones.map(func(e): return e.flash_amount())
+	_t.check("Hovering drones start fading between steering updates at %d Hz" % hz,
+		levels.all(func(v): return v < 1.0 and v > 0.70), str(levels))
+	for tick in ceili(hz * 0.16):
+		await physics_frame
+	_t.check("The whole hovering rank returns to its own paint at %d Hz" % hz,
+		drones.all(func(e): return e.flash_amount() == 0.0))
+	stage.free()
 
 
 func _approach(hz: int, crowded: bool) -> void:
@@ -142,5 +275,54 @@ func _converging(hz: int) -> void:
 	for actor in front:
 		_t.check("Each lead keeps closing at %d Hz" % hz, actor.position.z > -22.5 and actor.position.z <= -21.49,
 			str(actor.position))
+	stage.free()
+	AttackBudget.reset_tree(self)
+
+
+func _mixed_rank(hz: int, tier: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var target := Target.new()
+	var terrain := Flat.new()
+	var live := func(): return true
+	var units: Array[Enemy] = [Trapper.new(), Drill.new(), Cutter.new()]
+	var grid := SpatialHash.new()
+	var kinds := ["mag_trapper", "drill_crew", "line_cutter"]
+	for i in units.size():
+		var unit := units[i]
+		stage.add_child(unit)
+		unit.setup(target, terrain, stage, live, 1.0, {"kind": kinds[i]})
+		unit.global_position = Vector3(0.0, 1.1, -30.0)
+		grid.insert(unit)
+		unit.track_movement(grid)
+		unit.set_lod_tier(tier)
+		unit.set_lod_horde_context(42 + i, true)
+	var tick := Engine.get_physics_frames()
+	for i in hz:
+		tick += 1
+		if tier == Enemy.LodTier.MID and tick % 4 == 0:
+			for unit in units:
+				if (int(tick / 4) + unit.lod_slot_id()) % 2 == 0:
+					unit.space_mid_rank(tick)
+		Enemy.step_lod_batch_fast(units, 1.0 / hz, tick, true, target, target.ball_position(), live, true, true, terrain)
+	var lead := units[0].position
+	var centre := units[1].position
+	var tail := units[2].position
+	var rank := "middle" if tier == Enemy.LodTier.MID else "rear"
+	_t.check("A mixed Spillway, Dig and Highdraft %s rank divides a shared path at %d Hz" % [rank, hz],
+		absf(lead.x - centre.x) > 1.35 and absf(tail.x - centre.x) > 1.35 and absf(lead.x - tail.x) > 2.7,
+		str([lead, centre, tail]))
+	# Middle crews accelerate to their own walking speed. The far batch
+	# advances all three at 4.5 m/s. Both must keep closing on the player.
+	var advancing := true
+	for unit in units:
+		var speed := 4.5 if tier == Enemy.LodTier.FAR else float(unit.get("walk_speed"))
+		var minimum := 3.6 if tier == Enemy.LodTier.FAR else speed * 0.65
+		var progress := unit.position.z + 30.0
+		advancing = advancing and progress >= minimum and progress <= speed + 0.02
+	_t.check("All three in the %s rank keep approaching at %d Hz" % [rank, hz], advancing, str([lead, centre, tail]))
+	for unit in units:
+		unit.track_movement(null)
+	grid.clear()
 	stage.free()
 	AttackBudget.reset_tree(self)
