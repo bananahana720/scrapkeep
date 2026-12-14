@@ -129,7 +129,8 @@ func reading(row_id := "") -> bool:
 		return true
 	if not playing or (row_id != "" and id != row_id):
 		return false
-	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]))
+	var quiet := float(Rows.row(id).get("quiet", 0.0))
+	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
 
 
 func has(row_id: String) -> bool:
