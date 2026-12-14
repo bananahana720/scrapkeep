@@ -1,9 +1,11 @@
 extends Button
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -26,8 +28,9 @@ var node := {}
 var key := ""
 var depth := 1
 var color := Palette.SAND
-var _name: Label
-var _effect: Label
+var _art := {}
+var _comparisons: Array = []
+var _glint := 0.0
 var _set_piece: Label
 var _skip_prompt: Label
 var _taken := false
@@ -73,8 +76,15 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	accessibility_name = String(node.get("name", ""))
-	custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	accessibility_description = WorldOneCards.effect_line(node, world_one, shell)
+	var piece := WorldOneCards.set_piece_line(node, set_piece_table, pilot)
+	if piece.is_empty() and offer_kind == UpgradeTree.OFFER_PAIR:
+		_art = KitArt.for_node(node_id())
+	custom_minimum_size = Vector2(WIDTH, HEIGHT) if _art.is_empty() else KitArt.SIZE
 	pivot_offset = custom_minimum_size * 0.5
+	mouse_entered.connect(func():
+		if not disabled:
+			grab_focus())
 	_serial = hash(String(node.get("id", node.get("name", ""))))
 	add_theme_stylebox_override("normal", ClassCard.keeper_plate(Color(color, 0.7), _serial, 2))
 	add_theme_stylebox_override("hover", ClassCard.keeper_plate(color, _serial, 4))
@@ -85,6 +95,10 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_slot.border_width = 3.0
 	_slot.bg_color = Color(_slot.bg_color, 0.0)
 	_slot.fade = 0.0
+	if not _art.is_empty():
+		_comparisons = KitArt.comparisons(node, _art)
+		_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
+		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_top = 28.0 + SLOT + 24.0
@@ -96,20 +110,14 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
-	_name = _text(String(node.get("name", "")), UiTokens.LABEL, color)
-	box.add_child(_name)
-	_effect = _text(WorldOneCards.effect_line(node, world_one, shell), UiTokens.BODY, Palette.LEDGER_CREAM)
-	box.add_child(_effect)
-	var piece := WorldOneCards.set_piece_line(node, set_piece_table, pilot)
+	box.add_child(_text(accessibility_name, UiTokens.LABEL, color))
+	box.add_child(_text(accessibility_description, UiTokens.BODY, Palette.LEDGER_CREAM))
 	_set_piece = _text(piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
 	_set_piece.visible = piece != ""
 	box.add_child(_set_piece)
 	_skip_prompt = _text(SKIP_PROMPT if offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP else "", UiTokens.BODY, Palette.AMBER)
 	_skip_prompt.visible = offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP
 	box.add_child(_skip_prompt)
-	mouse_entered.connect(func():
-		if not disabled:
-			grab_focus())
 
 
 func mark_taken() -> void:
@@ -125,23 +133,23 @@ func is_taken() -> bool:
 
 
 func effect_text() -> String:
-	return _effect.text
+	return accessibility_description
 
 
 func set_piece_text() -> String:
-	return _set_piece.text if _set_piece.visible else ""
+	return _set_piece.text if set_piece_visible() else ""
 
 
 func set_piece_visible() -> bool:
-	return _set_piece.visible
+	return _set_piece != null and _set_piece.visible
 
 
 func skip_prompt_text() -> String:
-	return _skip_prompt.text if _skip_prompt.visible else ""
+	return _skip_prompt.text if skip_prompt_visible() else ""
 
 
 func skip_prompt_visible() -> bool:
-	return _skip_prompt.visible
+	return _skip_prompt != null and _skip_prompt.visible
 
 
 static func depth_rows() -> Array:
@@ -171,8 +179,20 @@ func node_id() -> String:
 	return String(node.get("id", ""))
 
 
+func emblem() -> Dictionary:
+	if not _art.is_empty():
+		return {"rect": KitArt.SOCKET, "texture": _art.mark, "ink": _art.ink, "picture": _art.picture}
+	var icon := String(node.get("icon", ""))
+	return {"rect": Rect2((size.x - SLOT) * 0.5, 28.0, SLOT, SLOT), "texture": Icons.texture(icon), "ink": Palette.SODIUM}
+
+
 func drawn_words() -> PackedStringArray:
-	return Keycap.words(key)
+	var words := Keycap.words(KitArt.pick_key(key, has_focus() or _taken))
+	if not _art.is_empty():
+		words.append(accessibility_name)
+		for row in _comparisons:
+			words.append_array(PackedStringArray(row))
+	return words
 
 
 func _text(value: String, font_size: int, tint: Color) -> Label:
@@ -189,6 +209,12 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 func _process(delta: float) -> void:
 	var focused := (is_hovered() or has_focus()) and not disabled
+	if not _art.is_empty() and has_focus() and not disabled and not UiTokens.reduced_motion and not FlashGuard.on:
+		_glint = fmod(_glint + delta, KitArt.GLINT_PERIOD)
+		queue_redraw()
+	elif _glint != 0.0:
+		_glint = 0.0
+		queue_redraw()
 	var prev_lift := _lift
 	var prev_focus := _focus_t
 	var prev_stamp := _stamp_t
@@ -214,6 +240,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if not _art.is_empty():
+		KitArt.draw_face(self, _art, node, _comparisons, key, has_focus() or _taken, _lift)
+		if _glint > 0.0:
+			KitArt.glint(self, _art, _glint)
+		return
 	var rm := UiTokens.reduced_motion
 	var focused := (is_hovered() or has_focus()) and not disabled
 	var rim_pop := 0.0 if rm or not focused else (1.0 - _focus_t)
@@ -250,7 +281,7 @@ func _draw() -> void:
 		draw_line(Vector2(plinth.position.x + 18.0, plinth.position.y + 3.0), Vector2(plinth.end.x - 18.0, plinth.position.y + 3.0), Color(Palette.AMBER, 0.85), 1.8)
 		draw_line(Vector2(plinth.position.x + 18.0, plinth.end.y - 3.0), Vector2(plinth.end.x - 18.0, plinth.end.y - 3.0), Color(Palette.AMBER, 0.85), 1.8)
 	var bright := UiTokens.TEXT if focused else Palette.SAND
-	Keycap.draw(self, plinth.get_center(), key, bright, KEY_H - 4.0)
+	Keycap.draw(self, plinth.get_center(), KitArt.pick_key(key, has_focus() or _taken), bright, KEY_H - 4.0)
 	if _taken:
 		var badge := Vector2(size.x - 28.0, 30.0)
 		var sc := 1.0 if rm else lerpf(1.24, 1.0, snap_curve(_stamp_t, false))

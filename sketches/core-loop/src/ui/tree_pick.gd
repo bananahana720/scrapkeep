@@ -4,12 +4,13 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
+const KitTransfer := preload("res://src/ui/kit_transfer.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
-const PageShell := preload("res://src/ui/page_shell.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 
 
 signal chosen(index: int)
@@ -19,25 +20,23 @@ const FADE_IN := 0.28
 const FADE_OUT := 0.22
 const DROP := 26.0
 const STAGGER := 0.06
-const POP := 1.12
+const POP := KitTransfer.POP
 const CARD_GAP := 36.0
 const PART_ICONS := 6
 const PART_ICON := 26.0
-const HEADING := "Rig your kit. Pick one."
 const HELD := "Paused"
 const TAKEN_TOAST := "%s taken"
 
 var depth := 0
 var _veil: ColorRect
 var _column: VBoxContainer
-var _banner: PanelContainer
-var _heading: Label
 var _held_line: Label
 var _hidden: Array = []
 var _taken_names: Array = []
+var _taken_emblem := {}
 var _offered: Array = []
 var _row: HBoxContainer
-var _later: Button
+var _later: ChoiceButton
 var _parts: Button
 var _part_icons: HBoxContainer
 var _foot: HBoxContainer
@@ -45,6 +44,7 @@ var _tween: Tween
 var _open := false
 var _pad_ready := false
 var _generation := 0
+var _transfer := KitTransfer.new()
 
 
 func _init() -> void:
@@ -52,7 +52,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_veil = ColorRect.new()
-	_veil.color = Color(Palette.CHARCOAL, 0.72)
+	_veil.color = Color("10191dde")
+	_veil.modulate.a = 0.0
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
@@ -62,33 +63,15 @@ func _init() -> void:
 	_column.add_theme_constant_override("separation", 24)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
-	_banner = PanelContainer.new()
-	_banner.name = "HeaderBanner"
-	_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(_banner, UiTokens.Hand.KEEPER, UiTokens.GAP_XXL, UiTokens.GAP_M)
-	_column.add_child(_banner)
-	var banner_col := VBoxContainer.new()
-	banner_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	banner_col.add_theme_constant_override("separation", UiTokens.GAP_XS)
-	banner_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.add_child(banner_col)
-	_heading = Label.new()
-	_heading.text = HEADING
-	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_heading.add_theme_font_override("font", UiFonts.bold())
-	_heading.add_theme_font_size_override("font_size", UiTokens.HEADING)
-	_heading.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
-	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner_col.add_child(_heading)
 	_held_line = Label.new()
 	_held_line.text = HELD
-	_held_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_held_line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_held_line.add_theme_font_override("font", UiFonts.bold())
-	_held_line.add_theme_font_size_override("font_size", UiTokens.BODY)
-	_held_line.add_theme_color_override("font_color", Palette.AMBER)
+	_held_line.add_theme_font_size_override("font_size", UiTokens.LABEL)
+	_held_line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_held_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner_col.add_child(_held_line)
+	_held_line.draw.connect(_draw_pause)
+	_column.add_child(_held_line)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", int(CARD_GAP))
@@ -121,12 +104,35 @@ func _init() -> void:
 		if not _later.disabled:
 			_later.grab_focus())
 	_foot.add_child(_later)
+	add_child(_transfer)
+
+
+func _draw_pause() -> void:
+	var y := _held_line.size.y * 0.5
+	for x in [-25.0, -16.0]:
+		_held_line.draw_rect(Rect2(x, y - 9.0, 6.0, 18.0), Palette.SODIUM)
+	for side in [-1.0, 1.0]:
+		var start := Vector2(-43.0 if side < 0.0 else _held_line.size.x + 18.0, y)
+		_held_line.draw_line(start, start + Vector2(side * 86.0, 0.0), Color(Palette.COPPER, 0.8), 2.0)
 
 
 func _ready() -> void:
+	set_process(_open)
 	var host = get_parent()
 	if host != null and host.get("game") != null:
 		host.game.events.tree_picked.connect(_on_picked)
+		host.game.events.run_started.connect(func(_id: String):
+			_taken_names.clear()
+			_taken_emblem = {}
+			_transfer.hide())
+
+
+func _process(_delta: float) -> void:
+	var back := "pad_b" if Glyphs.is_pad() else "key_esc"
+	if _later.key != back:
+		_later.set_key(back)
+		for card in cards():
+			card.queue_redraw()
 
 
 func is_open() -> bool:
@@ -156,6 +162,7 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 	depth = pick_depth
 	visible = true
 	_offered = nodes
+	_later.set_key("pad_b" if Glyphs.is_pad() else "key_esc")
 	if _hidden.is_empty():
 		_hidden = PickQuiet.hush(get_parent())
 		_quiet_host(true)
@@ -247,6 +254,9 @@ func close(chosen_index := -1) -> void:
 	_generation += 1
 	_open = false
 	_set_live(false)
+	var hud = _hud()
+	if hud != null and not _taken_names.is_empty():
+		hud.begin_kit_confirmation(_taken_emblem.texture)
 	PickQuiet.restore(_hidden)
 	_quiet_host(false)
 	_hidden = []
@@ -260,18 +270,23 @@ func _on_picked(_class_id: String, node_id: String, _depth: int) -> void:
 		if card.node_id() == node_id:
 			card.mark_taken()
 			_taken_names.append(String(card.node.get("name", "")))
+			_taken_emblem = card.emblem()
+
+
+func _hud():
+	var host = get_parent()
+	return host.game.hud if host != null and host.get("game") != null else null
 
 
 func _flush_taken_toasts() -> void:
 	var names := _taken_names
 	_taken_names = []
-	var host = get_parent()
-	var hud = host.get("game").get("hud") if host != null and host.get("game") != null else null
-	if hud == null:
+	var mark := _taken_emblem
+	_taken_emblem = {}
+	var hud = _hud()
+	if hud == null or names.is_empty():
 		return
-	if names.is_empty():
-		return
-	hud.toast(TAKEN_TOAST % ", ".join(names), Palette.SAND, "diamond", 3)
+	hud.confirm_kit(TAKEN_TOAST % ", ".join(names), mark.texture, mark.ink)
 
 
 func focused_index() -> int:
@@ -317,6 +332,7 @@ func confirm_pad() -> void:
 
 
 func _set_live(live: bool) -> void:
+	set_process(live)
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
 	var buttons: Array = cards()
 	buttons.append(_later)
@@ -331,11 +347,11 @@ func _set_live(live: bool) -> void:
 func _play_in() -> void:
 	if _tween != null:
 		_tween.kill()
-	_veil.modulate.a = maxf(_veil.modulate.a, 0.0)
+	_transfer.hide()
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_banner.modulate.a = 0.0
-	_tween.tween_property(_banner, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_held_line.modulate.a = 0.0
+	_tween.tween_property(_held_line, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_foot.modulate.a = 0.0
 	_tween.tween_property(_foot, "modulate:a", 1.0, FADE_IN).set_delay(STAGGER * 2.0)
 	var list := cards()
@@ -348,8 +364,17 @@ func _play_in() -> void:
 
 
 func _nudge(card: Control, offset: float) -> void:
-	if is_instance_valid(card):
+	if is_instance_valid(card) and not UiTokens.reduced_motion:
 		card.position.y = offset
+
+
+func _send_to_bar(card: Control) -> void:
+	var hud = _hud()
+	var destination := Rect2()
+	if hud != null and hud.ability_bar != null:
+		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
+	_transfer.launch(card, card.emblem(), destination)
+	_tween.tween_method(_transfer.advance, 0.0, 1.0, KitTransfer.DURATION)
 
 
 func _play_out(chosen_index: int) -> void:
@@ -362,13 +387,16 @@ func _play_out(chosen_index: int) -> void:
 		var card: Control = list[i]
 		_nudge(card, 0.0)
 		if i == chosen_index:
+			if not UiTokens.reduced_motion:
+				_send_to_bar(card)
 			var pop := 1.0 if UiTokens.reduced_motion else POP
 			_tween.tween_property(card, "scale", Vector2.ONE * pop, FADE_OUT * 0.45).set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans).set_ease(Tween.EASE_OUT)
-			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
+			var dissolve := FADE_OUT if UiTokens.reduced_motion else 0.085
+			_tween.tween_property(card, "modulate:a", 0.0, dissolve).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
 		else:
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_banner, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_held_line, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_foot, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
 		if generation == _generation and not _open:

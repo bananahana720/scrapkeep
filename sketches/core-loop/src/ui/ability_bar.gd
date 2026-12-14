@@ -190,6 +190,16 @@ func slot_rects() -> Dictionary:
 	return out
 
 
+func socket_on_screen(slot: String) -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	var rects := slot_rects()
+	for entry in slots:
+		if slot_name(entry) == slot:
+			return get_global_transform_with_canvas() * _slot_rect(entry, rects[slot])
+	return Rect2()
+
+
 func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void:
 	var shape := class_shape if class_shape != "" else "ring"
 	var changed := class_tint != tint or shape != motif or list != _shown
@@ -526,7 +536,10 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 				hand_centres.append(centre)
 		var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
 		var icon: String = entry["icon"]
-		tex_calls.append([Icons.texture(icon), rect.grow(-1.5 * scale), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
+		if entry.has("kit_mark"):
+			tex_calls.append([entry.kit_mark, rect.grow(-1.5 * scale), Color(Color.WHITE, icon_alpha), Rect2()])
+		else:
+			tex_calls.append([Icons.texture(icon), rect.grow(-1.5 * scale), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
 		if state == "unavailable":
 			var inset := 11.0 * scale
 			var p0 := rect.position + Vector2(inset, rect.size.y - inset)

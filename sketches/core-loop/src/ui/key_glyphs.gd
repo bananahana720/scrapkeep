@@ -335,6 +335,8 @@ func _drawn(prompt: Dictionary) -> bool:
 
 func shown_glyphs() -> Array[String]:
 	var out: Array[String] = []
+	if not visible:
+		return out
 	for prompt in shown:
 		if _drawn(prompt):
 			out.append(glyph_of(prompt["verb"]))
