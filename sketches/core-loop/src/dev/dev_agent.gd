@@ -307,6 +307,13 @@ func _exec_step(step: String, scripted: bool, shots: Array) -> Dictionary:
 			return {"cmd": step, "ok": ok, "text": String(res.get("text", "")), "tone": "ok" if ok else "warn", "data": res.get("data", null)}
 		"until":
 			return await _exec_until(step, words)
+		"mark":
+			var label := DevCommands.word(words, 1, "mark")
+			return {"cmd": step, "ok": true, "text": "mark %s at frame %d" % [label, Engine.get_process_frames()], "tone": "ok",
+				"data": {"label": label, "process": Engine.get_process_frames(), "drawn": Engine.get_frames_drawn(),
+					"physics": Engine.get_physics_frames(), "movie": OS.has_feature("movie")}}
+		"hold":
+			return await _exec_hold(step, words)
 		"shot":
 			return await _exec_shot(step, DevCommands.word(words, 1, ""), scripted, shots)
 		"qa_pack":
@@ -324,6 +331,25 @@ func _exec_step(step: String, scripted: bool, shots: Array) -> Dictionary:
 	if is_instance_valid(console) and console.has_method("refresh_rows"):
 		console.refresh_rows()
 	return out
+
+
+func _exec_hold(step: String, words: Array[String]) -> Dictionary:
+	if words.size() < 3 or not words[2].is_valid_int():
+		return {"cmd": step, "ok": false, "text": "!hold <action> <frames> [strength]", "tone": "warn", "data": null}
+	var press_line := "press %s" % words[1]
+	if words.size() >= 4:
+		press_line += " " + words[3]
+	var pressed: Dictionary = console.commands.run_one_detailed(press_line)
+	if not bool(pressed.get("ok", false)):
+		return {"cmd": step, "ok": false, "text": String(pressed.get("text", "!press failed")), "tone": "warn", "data": pressed.get("data", null)}
+	var frames := clampi(words[2].to_int(), 1, MAX_WAIT_FRAMES)
+	for i in frames:
+		if not is_inside_tree():
+			break
+		await get_tree().process_frame
+	var released: Dictionary = console.commands.run_one_detailed("release %s" % words[1])
+	return {"cmd": step, "ok": bool(released.get("ok", false)), "text": "held %s for %d frames" % [words[1], frames], "tone": "ok",
+		"data": {"action": words[1], "frames": frames}}
 
 
 func _exec_until(step: String, words: Array[String]) -> Dictionary:

@@ -281,6 +281,11 @@ export function buildUserArgs({
   return args;
 }
 
+export function movieEngineArgs(flags = {}) {
+  if (!flags.movie) return [];
+  return ["--write-movie", path.resolve(flags.movie), "--fixed-fps", String(flags.fps ?? 30)];
+}
+
 export function buildGodotLaunchSpec({
   godotBin,
   sketchDir = SKETCH_DIR,
@@ -288,10 +293,14 @@ export function buildGodotLaunchSpec({
   platform = process.platform,
   size = "1280x720",
   userArgs = [],
+  engineArgs = [],
   findTool = whichTool,
 } = {}) {
   if (!godotBin) {
     throw new Error("buildGodotLaunchSpec requires godotBin");
+  }
+  if (engineArgs.length > 0 && mode === "headless") {
+    throw new Error("Engine capture flags such as --movie need --drawn or --windowed rendering");
   }
   if (mode !== "headless" && mode !== "drawn" && mode !== "windowed") {
     throw new Error(`Invalid launch mode "${mode}": expected headless, drawn, or windowed`);
@@ -313,6 +322,7 @@ export function buildGodotLaunchSpec({
     return {
       command: godotBin,
       args: [
+        ...engineArgs,
         "--windowed",
         "--audio-driver",
         "Dummy",
@@ -334,6 +344,7 @@ export function buildGodotLaunchSpec({
     return {
       command: godotBin,
       args: [
+        ...engineArgs,
         "--embedded",
         "--rendering-driver",
         "metal",
@@ -370,6 +381,7 @@ export function buildGodotLaunchSpec({
           String(parsedSize.height),
           "--",
           godotBin,
+          ...engineArgs,
           "--audio-driver",
           "Dummy",
           "--resolution",
@@ -394,6 +406,7 @@ export function buildGodotLaunchSpec({
           "-s",
           `-screen 0 ${parsedSize.width}x${parsedSize.height}x24`,
           godotBin,
+          ...engineArgs,
           "--audio-driver",
           "Dummy",
           "--resolution",
@@ -961,6 +974,8 @@ export function parseArgs(argv) {
     ref: null,
     slot: null,
     capture: false,
+    movie: null,
+    fps: 30,
   };
   const tokens = [];
 
@@ -1017,6 +1032,21 @@ export function parseArgs(argv) {
       const n = Number(argv[++i]);
       if (!Number.isInteger(n) || n < 1) throw new Error(`--turns must be >= 1; got "${argv[i]}"`);
       flags.turns = n;
+    } else if (arg === "--movie") {
+      if (i + 1 >= argv.length || !argv[i + 1].trim()) {
+        throw new Error("--movie requires an output path ending in .avi");
+      }
+      flags.movie = argv[++i].trim();
+      if (!flags.movie.toLowerCase().endsWith(".avi")) {
+        throw new Error(`--movie must end in .avi; got "${flags.movie}"`);
+      }
+    } else if (arg === "--fps") {
+      if (i + 1 >= argv.length) throw new Error("--fps requires a frame rate");
+      const n = Number(argv[++i]);
+      if (!Number.isInteger(n) || n < 1 || n > 240) {
+        throw new Error(`--fps must be an integer from 1 to 240; got "${argv[i]}"`);
+      }
+      flags.fps = n;
     } else if (arg === "--ref") {
       if (i + 1 >= argv.length || !argv[i + 1].trim()) {
         throw new Error("--ref requires a git ref or commit SHA");
@@ -1161,6 +1191,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
       mode,
       size: flags.size,
       userArgs,
+      engineArgs: movieEngineArgs(flags),
     });
 
     const ran = await runProcess(spec.command, spec.args, {
@@ -1192,6 +1223,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
           }
         : {}),
       receipt_path: existsSync(receiptPath) ? receiptPath : null,
+      movie: flags.movie ? path.resolve(flags.movie) : null,
       exit_code: ran.exitCode,
       timed_out: ran.timedOut,
       ms: ran.ms,
@@ -1723,6 +1755,8 @@ Options:
   --drawn            Silent offscreen rendering (macOS Metal --embedded; Linux gamescope/xvfb-run)
   --windowed         Explicitly allow a visible desktop window (never default)
   --capture          Capture live 1080p frame for visual-qa-pack
+  --movie <file.avi> Record the whole run as fixed-fps video (needs --drawn)
+  --fps <n>          Frame rate for --movie (default: 30)
   --strict           Exit non-zero from ledger-audit when red/overdue/drift/placeholder findings exist
   --out <dir>        Output directory for receipts and shots
   --table <name>     Stage table: park | alpha | slice | default

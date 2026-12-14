@@ -1,0 +1,441 @@
+#!/usr/bin/env node
+
+import { spawnSync } from "node:child_process";
+import { randomInt } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const FRAME = { width: 1280, height: 720, fps: 30 };
+export const STRIP_FRAMES = 8;
+export const SHEET_FRAMES = 16;
+export const DETAIL_FRAMES = 6;
+export const PACK_FILES = ["clip.mp4", "strip.png", "sheet.png"];
+
+const NORMALIZE = `scale=${FRAME.width}:${FRAME.height}:force_original_aspect_ratio=decrease,pad=${FRAME.width}:${FRAME.height}:(ow-iw)/2:(oh-ih)/2,fps=${FRAME.fps}`;
+
+function run(cmd, args, opts = {}) {
+  const res = spawnSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...opts });
+  if (res.error) throw res.error;
+  if (res.status !== 0) {
+    const tail = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-8).join("\n");
+    throw new Error(`${cmd} exited ${res.status}: ${tail}`);
+  }
+  return res.stdout;
+}
+
+export function markWindow(receipt) {
+  const marks = (receipt?.steps ?? [])
+    .map((s) => s?.data)
+    .filter(
+      (d) =>
+        d && typeof d === "object" && typeof d.label === "string" && Number.isInteger(d.process),
+    );
+  const start = marks.find((m) => m.label !== "end");
+  if (!start) return { start: 0, end: null, label: null };
+  const end = marks.find((m) => m.label === "end" && m.process > start.process);
+  return { start: start.process, end: end ? end.process : null, label: start.label };
+}
+
+export function evenTimes(duration, count, margin = 0.02) {
+  const span = Math.max(0, duration * (1 - 2 * margin));
+  if (count <= 1) return [duration / 2];
+  return Array.from(
+    { length: count },
+    (_, i) => +(duration * margin + (span * i) / (count - 1)).toFixed(3),
+  );
+}
+
+export function probeDuration(file) {
+  const out = run("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "format=duration",
+    "-of",
+    "csv=p=0",
+    file,
+  ]);
+  const d = Number(out.trim());
+  if (!Number.isFinite(d) || d <= 0) throw new Error(`could not read a duration from ${file}`);
+  return d;
+}
+
+function grab(file, t, outPng, width) {
+  run("ffmpeg", [
+    "-v",
+    "error",
+    "-y",
+    "-ss",
+    String(t),
+    "-i",
+    file,
+    "-frames:v",
+    "1",
+    "-vf",
+    `scale=${width}:-2`,
+    outPng,
+  ]);
+}
+
+function tile(pngs, cols, outPng, labels = null) {
+  const args = [];
+  if (labels) {
+    pngs.forEach((p, i) => args.push("-label", labels[i], p));
+  } else {
+    args.push(...pngs);
+  }
+  args.push(
+    "-tile",
+    `${cols}x`,
+    "-geometry",
+    "+3+3",
+    "-background",
+    "#111111",
+    "-fill",
+    "#dddddd",
+    "-pointsize",
+    "18",
+    outPng,
+  );
+  run("magick", ["montage", ...args]);
+}
+
+export function buildSheets(clip, outDir) {
+  mkdirSync(path.join(outDir, "frames"), { recursive: true });
+  const work = path.join(outDir, ".work");
+  mkdirSync(work, { recursive: true });
+  const duration = probeDuration(clip);
+  const stripTimes = evenTimes(duration, STRIP_FRAMES);
+  const stripPngs = stripTimes.map((t, i) => {
+    const p = path.join(work, `s${i}.png`);
+    grab(clip, t, p, 480);
+    return p;
+  });
+  tile(
+    stripPngs,
+    4,
+    path.join(outDir, "strip.png"),
+    stripTimes.map((t) => `${t.toFixed(1)}s`),
+  );
+  const sheetPngs = evenTimes(duration, SHEET_FRAMES).map((t, i) => {
+    const p = path.join(work, `g${i}.png`);
+    grab(clip, t, p, 320);
+    return p;
+  });
+  tile(sheetPngs, 4, path.join(outDir, "sheet.png"));
+  const detail = evenTimes(duration, DETAIL_FRAMES, 0.05).map((t, i) => {
+    const p = path.join(outDir, "frames", `f${i + 1}.png`);
+    grab(clip, t, p, FRAME.width);
+    return { file: `frames/f${i + 1}.png`, t };
+  });
+  rmSync(work, { recursive: true, force: true });
+  const meta = {
+    duration: +duration.toFixed(3),
+    fps: FRAME.fps,
+    strip_times: stripTimes,
+    frames: detail,
+  };
+  writeFileSync(path.join(outDir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
+  return meta;
+}
+
+export function normalizeClip(input, outClip, { start = null, end = null, fps = null } = {}) {
+  const args = ["-v", "error", "-y"];
+  if (start !== null && fps) args.push("-ss", (start / fps).toFixed(4));
+  else if (start !== null) args.push("-ss", String(start));
+  args.push("-i", input);
+  if (end !== null && start !== null) {
+    const dur = fps ? (end - start) / fps : end - start;
+    args.push("-t", dur.toFixed(4));
+  }
+  args.push(
+    "-map_metadata",
+    "-1",
+    "-vf",
+    NORMALIZE,
+    "-c:v",
+    "libx264",
+    "-crf",
+    "18",
+    "-preset",
+    "fast",
+  );
+  args.push(
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "128k",
+    "-movflags",
+    "+faststart",
+    outClip,
+  );
+  run("ffmpeg", args);
+}
+
+export function captureArgs({ script, out, ref, seed, table, size, fps, timeoutMs }) {
+  const args = [path.join(REPO_ROOT, "scripts", "dev-console.mjs"), "run", script, "--drawn"];
+  args.push("--movie", path.join(out, "raw.avi"), "--fps", String(fps ?? FRAME.fps));
+  args.push(
+    "--out",
+    path.join(out, "run"),
+    "--json",
+    "--size",
+    size ?? `${FRAME.width}x${FRAME.height}`,
+  );
+  args.push("--timeout", String(timeoutMs ?? 600_000));
+  if (ref) args.push("--ref", ref);
+  if (seed !== null && seed !== undefined) args.push("--seed", String(seed));
+  if (table) args.push("--table", table);
+  return args;
+}
+
+export function capture({
+  script,
+  out,
+  ref = null,
+  seed = null,
+  table = null,
+  size = null,
+  fps = FRAME.fps,
+  timeoutMs = null,
+  keepRaw = false,
+}) {
+  if (!script) throw new Error("capture needs --script <file|commands>");
+  if (!out) throw new Error("capture needs --out <dir>");
+  const absOut = path.resolve(out);
+  mkdirSync(absOut, { recursive: true });
+  const scriptArg = existsSync(script) ? `@${path.resolve(script)}` : script;
+  const started = Date.now();
+  const res = spawnSync(
+    process.execPath,
+    captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs }),
+    {
+      encoding: "utf8",
+      cwd: REPO_ROOT,
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  let payload = null;
+  try {
+    payload = JSON.parse(res.stdout);
+  } catch {
+    payload = null;
+  }
+  const raw = path.join(absOut, "raw.avi");
+  if (!payload || !existsSync(raw)) {
+    const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-12).join("\n");
+    throw new Error(`capture failed before any video was written:\n${why}`);
+  }
+  const window = markWindow(payload.receipt);
+  normalizeClip(raw, path.join(absOut, "clip.mp4"), { start: window.start, end: window.end, fps });
+  const meta = buildSheets(path.join(absOut, "clip.mp4"), absOut);
+  if (!keepRaw) rmSync(raw, { force: true });
+  const record = {
+    ok: Boolean(payload.ok),
+    ref: payload.ref ?? ref ?? "working tree",
+    sha: payload.sha ?? null,
+    window,
+    duration: meta.duration,
+    steps_failed: (payload.receipt?.steps ?? [])
+      .filter((s) => s && s.ok === false)
+      .map((s) => s.cmd),
+    issues: payload.issues ?? [],
+    ms: Date.now() - started,
+  };
+  writeFileSync(path.join(absOut, "capture.json"), JSON.stringify(record, null, 2) + "\n");
+  return record;
+}
+
+function copyPack(src, dest) {
+  mkdirSync(path.join(dest, "frames"), { recursive: true });
+  for (const f of PACK_FILES) {
+    const from = path.join(src, f);
+    if (!existsSync(from)) throw new Error(`${src} is missing ${f}; run capture or sheets first`);
+    copyFileSync(from, path.join(dest, f));
+  }
+  for (let i = 1; i <= DETAIL_FRAMES; i++) {
+    const from = path.join(src, "frames", `f${i}.png`);
+    if (existsSync(from)) copyFileSync(from, path.join(dest, "frames", `f${i}.png`));
+  }
+}
+
+function montagePair(xStrip, yStrip, outPng) {
+  run("magick", [
+    "montage",
+    "-label",
+    "X",
+    xStrip,
+    "-label",
+    "Y",
+    yStrip,
+    "-tile",
+    "1x",
+    "-geometry",
+    "+4+8",
+    "-background",
+    "#111111",
+    "-fill",
+    "#ffffff",
+    "-pointsize",
+    "28",
+    outPng,
+  ]);
+}
+
+export function sealPair({ a, b, out, key, flip = null, montage = montagePair }) {
+  if (!a || !b || !out || !key)
+    throw new Error("pair needs --a <dir> --b <dir> --out <dir> --key <file>");
+  const absOut = path.resolve(out);
+  const absKey = path.resolve(key);
+  const rel = path.relative(absOut, absKey);
+  if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
+    throw new Error("the key must live outside the folder the judge reads");
+  }
+  const aFirst = flip === null ? randomInt(2) === 0 : !flip;
+  const [x, y] = aFirst ? [a, b] : [b, a];
+  rmSync(absOut, { recursive: true, force: true });
+  copyPack(path.resolve(x), path.join(absOut, "X"));
+  copyPack(path.resolve(y), path.join(absOut, "Y"));
+  montage(
+    path.join(absOut, "X", "strip.png"),
+    path.join(absOut, "Y", "strip.png"),
+    path.join(absOut, "pair.png"),
+  );
+  mkdirSync(path.dirname(absKey), { recursive: true });
+  const sealed = {
+    X: aFirst ? "a" : "b",
+    Y: aFirst ? "b" : "a",
+    a: path.resolve(a),
+    b: path.resolve(b),
+  };
+  writeFileSync(absKey, JSON.stringify(sealed, null, 2) + "\n");
+  return { out: absOut, key: absKey };
+}
+
+export function unseal({ key, pick }) {
+  const sealed = JSON.parse(readFileSync(path.resolve(key), "utf8"));
+  const want = String(pick ?? "").toUpperCase();
+  if (want !== "X" && want !== "Y") throw new Error(`pick must be X or Y; got "${pick}"`);
+  const winner = sealed[want];
+  return { pick: want, winner, winner_dir: sealed[winner], loser: winner === "a" ? "b" : "a" };
+}
+
+export function loadLanes(file = path.join(REPO_ROOT, "scripts", "gauntlet", "lanes.json")) {
+  const lanes = JSON.parse(readFileSync(file, "utf8")).lanes ?? [];
+  for (const lane of lanes) {
+    if (!/\bmark (?!end\b)\w+/.test(lane.script) || !/\bmark end\b/.test(lane.script)) {
+      throw new Error(`lane ${lane.key} must mark a start and an end`);
+    }
+    if (!/;\s*quit\s*$/.test(lane.script)) throw new Error(`lane ${lane.key} must end with quit`);
+  }
+  return lanes;
+}
+
+export function findLane(key, lanes = loadLanes()) {
+  const lane = lanes.find((l) => l.key === key);
+  if (!lane) throw new Error(`unknown lane "${key}"; lanes: ${lanes.map((l) => l.key).join(", ")}`);
+  return lane;
+}
+
+export function parseArgs(argv) {
+  const [command, ...rest] = argv;
+  const flags = {};
+  const positionals = [];
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i];
+    if (arg === "--keep-raw") flags.keepRaw = true;
+    else if (arg.startsWith("--")) {
+      if (i + 1 >= rest.length) throw new Error(`${arg} needs a value`);
+      flags[arg.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = rest[++i];
+    } else positionals.push(arg);
+  }
+  return { command: command ?? "help", flags, positionals };
+}
+
+const HELP = `Usage: node scripts/gauntlet/eyes.mjs <command> [options]
+
+  lane <key> --out <dir> [--ref <git-ref>]
+      Film one gauntlet lane with its fixed script from scripts/gauntlet/lanes.json.
+  lanes
+      List the lanes, what each is judged on, and its bar.
+  capture --script <file|"cmds"> --out <dir> [--ref <git-ref>] [--seed n] [--table t] [--keep-raw]
+      Film the game offscreen. The clip runs from the first "mark <label>" to "mark end".
+      Writes clip.mp4, strip.png, sheet.png, frames/f1..f6.png, meta.json, capture.json.
+  cut <video> --out <dir> [--start s] [--end s]
+      Normalize any footage (reference clips) to the same 1280x720 30 fps frame and sheets.
+  sheets <clip.mp4> --out <dir>
+      Rebuild strip, sheet and frames for an existing clip.
+  pair --a <dir> --b <dir> --out <dir> --key <file>
+      Blind A/B pack: a random side becomes X, the other Y. The key stays outside --out.
+  unseal --key <file> --pick X|Y
+      Say which source the judge picked.`;
+
+export function main(argv = process.argv.slice(2)) {
+  const { command, flags, positionals } = parseArgs(argv);
+  const num = (v) => (v === undefined ? null : Number(v));
+  let result;
+  if (command === "lane") {
+    const lane = findLane(positionals[0]);
+    if (!flags.out) throw new Error("lane <key> --out <dir>");
+    result = capture({
+      script: lane.script,
+      out: flags.out,
+      ref: flags.ref ?? null,
+      seed: 7,
+      timeoutMs: num(flags.timeout),
+      keepRaw: Boolean(flags.keepRaw),
+    });
+    result.lane = lane.key;
+    writeFileSync(
+      path.join(path.resolve(flags.out), "capture.json"),
+      JSON.stringify(result, null, 2) + "\n",
+    );
+  } else if (command === "lanes") {
+    result = loadLanes().map((l) => ({ key: l.key, name: l.name, judge: l.judge, bar: l.bar }));
+  } else if (command === "capture") {
+    result = capture({
+      script: flags.script,
+      out: flags.out,
+      ref: flags.ref ?? null,
+      seed: flags.seed ?? null,
+      table: flags.table ?? null,
+      size: flags.size ?? null,
+      timeoutMs: num(flags.timeout),
+      keepRaw: Boolean(flags.keepRaw),
+    });
+  } else if (command === "cut") {
+    if (!positionals[0] || !flags.out) throw new Error("cut <video> --out <dir>");
+    mkdirSync(path.resolve(flags.out), { recursive: true });
+    const clip = path.join(path.resolve(flags.out), "clip.mp4");
+    normalizeClip(path.resolve(positionals[0]), clip, {
+      start: num(flags.start),
+      end: num(flags.end),
+    });
+    result = buildSheets(clip, path.resolve(flags.out));
+  } else if (command === "sheets") {
+    if (!positionals[0] || !flags.out) throw new Error("sheets <clip.mp4> --out <dir>");
+    result = buildSheets(path.resolve(positionals[0]), path.resolve(flags.out));
+  } else if (command === "pair") {
+    result = sealPair({ a: flags.a, b: flags.b, out: flags.out, key: flags.key });
+  } else if (command === "unseal") {
+    result = unseal({ key: flags.key, pick: flags.pick });
+  } else {
+    console.log(HELP);
+    return command === "help" ? 0 : 2;
+  }
+  console.log(JSON.stringify(result, null, 2));
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = main();
+  } catch (err) {
+    console.error(`eyes: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

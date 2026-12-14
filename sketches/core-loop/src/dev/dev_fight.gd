@@ -33,6 +33,7 @@ var _stepping := false
 var _phys_steps := 0
 var _held_hook := Callable()
 var _spawned := 0
+var _held_actions := {}
 
 
 func setup(game_ref) -> void:
@@ -42,6 +43,7 @@ func setup(game_ref) -> void:
 
 
 func _exit_tree() -> void:
+	release_all_actions()
 	if _frozen and is_instance_valid(game):
 		game.freeze_for_dev(false)
 	_frozen = false
@@ -299,6 +301,80 @@ func register_extra(commands) -> void:
 	commands.add("warden", "[engage|stagger|break]", "inspect or drive the stage Warden", _cmd_warden)
 	commands.add("beacon", "[unseal]", "inspect or unseal the stage beacon", _cmd_beacon)
 	commands.add("flood", "[on|off]", "inspect or toggle the stage flood cycle", _cmd_flood)
+	commands.add("press", "<action> [strength]", "hold a player action down through the real input path (forward, jump, boost, harpoon...)", _cmd_press)
+	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
+	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
+
+
+func held_actions() -> Array:
+	return _held_actions.keys()
+
+
+func release_all_actions() -> void:
+	for action in _held_actions.keys():
+		_send_action(action, false, 0.0)
+	_held_actions.clear()
+
+
+func _cmd_press(args: Array[String]):
+	if args.is_empty():
+		return "!press <action> [strength]"
+	var action := _player_action(args[0])
+	if action == "":
+		return "!unknown action %s (try forward, back, left, right, jump, boost, fire, harpoon, winch, haul, interact)" % args[0]
+	var strength := 1.0
+	if args.size() >= 2:
+		if not args[1].is_valid_float():
+			return "!press strength must be a number from 0 to 1"
+		strength = clampf(args[1].to_float(), 0.0, 1.0)
+	_send_action(action, true, strength)
+	_held_actions[action] = strength
+	return {"ok": true, "text": "press %s %.2f" % [action, strength],
+		"data": {"action": action, "strength": strength, "held": held_actions()}}
+
+
+func _cmd_release(args: Array[String]):
+	if args.is_empty() or args[0] == "all":
+		var all := held_actions()
+		release_all_actions()
+		return {"ok": true, "text": "released %d" % all.size(), "data": {"released": all, "held": []}}
+	var action := _player_action(args[0])
+	if action == "":
+		return "!unknown action %s" % args[0]
+	_send_action(action, false, 0.0)
+	_held_actions.erase(action)
+	return {"ok": true, "text": "release %s" % action, "data": {"released": [action], "held": held_actions()}}
+
+
+func _cmd_mouse(args: Array[String]):
+	if args.size() < 2 or not args[0].is_valid_float() or not args[1].is_valid_float():
+		return "!mouse <dx> <dy>"
+	var rel := Vector2(args[0].to_float(), args[1].to_float())
+	if not rel.is_finite():
+		return "!mouse motion must be finite"
+	var ev := InputEventMouseMotion.new()
+	ev.relative = rel
+	ev.screen_relative = rel
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	return {"ok": true, "text": "mouse %.1f %.1f" % [rel.x, rel.y], "data": {"relative": [rel.x, rel.y]}}
+
+
+func _player_action(raw: String) -> String:
+	var want := raw.strip_edges().to_lower()
+	if want == "":
+		return ""
+	var named := want if want.begins_with("cl_") or want.begins_with("ui_") else "cl_" + want
+	return named if InputMap.has_action(named) else ""
+
+
+func _send_action(action: String, pressed: bool, strength: float) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = pressed
+	ev.strength = strength
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 
 func _cmd_stage(args: Array[String]):

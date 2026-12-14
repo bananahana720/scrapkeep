@@ -1,0 +1,44 @@
+# Gauntlet loop
+
+Each lane is one part of the game (rolling, hits, World 1, bosses, hordes, UI, World 2, World 3, the pilot). The bar for a lane is real footage from a shipped game. A builder improves the lane, a separate judge with fresh context compares our footage with the bar and with our previous build, blind, and names the biggest gap. The loop repeats until a judge picks ours over the bar. Every change that beats the previous build ships to `main`.
+
+Lanes, their fixed capture scripts and their bars live in [lanes.json](lanes.json). Reference packs live outside the repo in `~/scratch/gauntlet/refs/<lane>/r1..r3/`, each with `clip.mp4`, `strip.png`, `sheet.png`, `frames/f1..f6.png` and a `bar.json` that says what the clip shows.
+
+## Eyes
+
+All footage, ours and the bar, uses one frame: 1280x720 at 30 fps.
+
+```bash
+node scripts/gauntlet/eyes.mjs lanes                          # what each lane is judged on
+node scripts/gauntlet/eyes.mjs lane roll --out <dir>          # film the lane on this tree
+node scripts/gauntlet/eyes.mjs lane roll --out <dir> --ref main   # film it at another commit
+node scripts/gauntlet/eyes.mjs capture --script "<dev cmds>" --out <dir>   # film anything
+```
+
+A capture renders offscreen (gamescope headless on Linux), so no window opens. The clip runs from the first `mark <label>` to `mark end`. Look at `strip.png` (8 frames over time) first, then `sheet.png` and the full-size `frames/`. Pull more frames from `clip.mp4` with ffmpeg when motion matters.
+
+To play by hand, open a drawn session and send turns to it:
+
+```bash
+node scripts/dev-console.mjs serve --drawn --session me
+node scripts/dev-console.mjs send "run 1; wait 90; pick 1; press forward; press boost; wait 60; shot look1" --session me
+node scripts/dev-console.mjs stop --session me
+```
+
+`press <action> [strength]`, `release [action|all]`, `hold <action> <frames>` and `mouse <dx> <dy>` drive the ball through the real input path (`forward`, `back`, `left`, `right`, `look_left`, `look_right`, `jump`, `boost`, `fire`, `harpoon`, `winch`, `haul`, `interact`). `help` lists every dev command (stages, spawns, cameras, warps, time, stills).
+
+## Builder protocol
+
+1. Read the lane in `lanes.json`, look at every bar pack, and film the lane on your tree.
+2. Name the single biggest visible gap you can close in one small, safe change.
+3. Make the change. Follow AGENTS.md: momentum is sacred, colour always pairs with a shape, data rows over map switches, narrow public methods, reset new static state.
+4. Keep the frame budget: 60 FPS at 1080p on the dev box, main thread p99 at most 10 ms and GPU p99 at most 7 ms in the densest fight. Check heavy visual changes with the `perf` dev command.
+5. Run the focused tests for what you touched, `npm run sketch:lint`, and `npm run sketch:fast -- --base main --width 3`.
+6. Film the lane again and compare it with your first capture and the bar yourself. Iterate until it is clearly better.
+7. Commit on your lane branch and end the turn with the report the coordinator asked for.
+
+Ship assets you made or CC0 assets only. Never copy anything from the bar footage: borrow what it teaches, not what it contains.
+
+## Judge protocol
+
+A judge gets packs with an `X` and a `Y` side and no other context. It opens `pair.png`, then both sides' `strip.png`, `sheet.png`, `frames/` and `clip.mp4`, and answers for each pack: which side is better on the lane's criteria (no ties), how sure it is, and the single biggest visible gap of the losing side, then up to three more. A judge reads only the pack folders it was given.
