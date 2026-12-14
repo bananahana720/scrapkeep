@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]
 # PLANT --plant-rigid-deck -> [60 Hz the breaking blow pitches the deck and drops the shoe while the sweep continues]
 # PLANT --plant-dead-stacks -> [60 Hz the pressure climbs the chimneys before the annulus commits and vents on that tick]
+# PLANT --plant-flat-bank -> [the outer arc follows the rising bank and flattens on return]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -35,6 +36,7 @@ func _run() -> void:
 	Harness.enter(_game, Vector3.FORWARD * 18.0)
 	_boss = _game.boss
 	_boss.set_physics_process(false)
+	await _ring_fit()
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
 	for hz in [60, 90, 120]:
@@ -53,6 +55,35 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _ring_fit() -> void:
+	var ship = _boss.ship
+	var arena = _boss.arena
+	var start: Vector3 = ship.global_position
+	for i in 6:
+		await process_frame
+	var ring := ship.hull.get_node_or_null("WardenRing") as Node3D
+	if not _t.check("the hull carries a posture ring", ring != null):
+		return
+	var arc := ring.get_node("Arc0") as MeshInstance3D
+	var original := arc.mesh
+	for i in 16:
+		ship.move_to(arena.point_at(0.0, 16.0 + 0.08 * i), ship.heading)
+		await process_frame
+	_t.check("the flat floor ring follows the ship without remeshing", original != null and arc.mesh == original
+		and Vector2(ring.global_position.x, ring.global_position.z).distance_to(Vector2(ship.global_position.x, ship.global_position.z)) < 0.1)
+	ship.move_to(arena.point_at(0.0, 41.0), ship.heading)
+	await process_frame
+	await process_frame
+	if T.plant_active("--plant-flat-bank"):
+		arc.mesh = original
+	var bank := arc.get_aabb().size.y
+	ship.move_to(start, ship.heading)
+	await process_frame
+	await process_frame
+	_t.check("the outer arc follows the rising bank and flattens on return", bank > 1.0 and arc.get_aabb().size.y < 0.01,
+		"bank %.2f m, floor %.2f m" % [bank, arc.get_aabb().size.y])
 
 
 func _advance(seconds: float) -> void:

@@ -41,6 +41,7 @@ var _mark_material: StandardMaterial3D
 var _chevron_color := Color.BLACK
 var _chevron_scale := 1.0
 var _built_at := Vector3.INF
+var _level_fit := Vector2.INF
 var _crack_index := -1
 var _points := {}
 var _since_build := 0
@@ -219,7 +220,14 @@ func _sync() -> void:
 	var foot := _centre()
 	_since_build += 1
 	if _built_at.distance_to(foot) > REBUILD_M or (_since_build >= REBUILD_FRAMES and _built_at.distance_to(foot) > 0.05):
-		_build(foot)
+		var fit := _flat_fit(foot)
+		if fit == Vector2.INF or fit != _level_fit:
+			_build(foot)
+		else:
+			_built_at = foot
+			_since_build = 0
+			global_position = foot
+		_level_fit = fit
 	elif global_position != foot:
 		global_position = foot
 	var b_col := _under_sweep(crack_backing())
@@ -287,6 +295,18 @@ func _centre() -> Vector3:
 
 func _radius() -> float:
 	return _reach() + CLEARANCE + BACKING * 0.5 + BAND * 0.5
+
+
+# Local vertices can travel with the hull only while the entire footprint
+# stays on one plane. Allow a metre for the chevron tip and stroke.
+func _flat_fit(foot: Vector3) -> Vector2:
+	var boss = _warden.get("boss")
+	if boss == null or not boss.has_method("flat_ground_height"):
+		return Vector2.INF
+	var mid := _radius()
+	var reach := mid + (BAND + BACKING) * 0.5 + CHEVRON_OUTER_OFFSET + 1.0
+	var height: float = boss.flat_ground_height(foot, reach)
+	return Vector2(mid, height) if is_finite(height) else Vector2.INF
 
 
 func _reach() -> float:

@@ -2088,6 +2088,12 @@ func ground_height_at(point: Vector3) -> float:
 	return point.y
 
 
+func flat_ground_height(centre: Vector3, reach: float) -> float:
+	if is_instance_valid(arena) and arena.radius_of(centre) + reach <= Arena.FLOOR_R:
+		return arena.global_position.y
+	return INF
+
+
 func tint_for(target, suggested: String) -> String:
 	if target.role == "hull" and charging():
 		return "amber" if ram_punch_now() >= hull_plating_now() else "slate"
