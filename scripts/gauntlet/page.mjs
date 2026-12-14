@@ -73,6 +73,8 @@ function statusText(event) {
   return `round ${event.round}: ${main} · ${bar}`;
 }
 
+const STATUS_KINDS = ["status", "round", "ship", "bar-check"];
+
 export function laneSummary(events, key) {
   const mine = events.filter((e) => e.lane === key);
   const rounds = mine.filter((e) => e.kind === "round");
@@ -82,9 +84,7 @@ export function laneSummary(events, key) {
   );
   const barWon = (r) => r.bar_pick === "ours" && held.get(String(r.round)) !== false;
   const last = rounds.at(-1) ?? null;
-  const newest = mine
-    .filter((e) => ["status", "round", "ship", "bar-check"].includes(e.kind))
-    .at(-1);
+  const newest = mine.filter((e) => STATUS_KINDS.includes(e.kind)).at(-1);
   return {
     rounds: rounds.length,
     ships: ships.length,
@@ -294,6 +294,20 @@ export function renderPage({
 </section>`;
     })
     .join("\n");
+  const filmed = new Set(lanes.map((lane) => lane.key));
+  const unfilmed = [
+    ...new Set(events.filter((e) => STATUS_KINDS.includes(e.kind)).map((e) => e.lane)),
+  ]
+    .filter((key) => !filmed.has(key))
+    .sort()
+    .map((key) => {
+      const s = laneSummary(events, key);
+      return `<section class="lane">
+  <header><h2>${esc(key)}</h2><span class="pill">${esc(s.status)}</span></header>
+  <p class="meta">no film · shipped ${s.ships}</p>
+</section>`;
+    })
+    .join("\n");
   const ships = events
     .filter((e) => e.kind === "ship")
     .slice(-40)
@@ -332,6 +346,7 @@ time{color:var(--mute);font-variant-numeric:tabular-nums}code{color:var(--acc)}
 <div class="top"><h1>Scrapkeep gauntlet</h1><p>each lane loops: build, film, blind judge against the bar, ship what wins · changed ${when} UTC</p></div>
 <div class="lanes">
 ${cards}
+${unfilmed}
 </div>
 <section class="ships"><h2>Shipped to main</h2><ul>
 ${ships || "<li>nothing yet</li>"}

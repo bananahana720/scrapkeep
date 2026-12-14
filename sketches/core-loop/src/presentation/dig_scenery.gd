@@ -787,7 +787,7 @@ func _warn_once(key: String, message: String) -> void:
 
 func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: String) -> void:
 	if landmark_kind == "headframe":
-		RimCut.place(_scenery, sites)
+		RimCut.place(_scenery, sites, _fx.drive_advanced)
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)
