@@ -5,11 +5,13 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const COOL_SECONDS := 1.45
 const SLICES := 48
+const CHIPS := 72
 
 var _stroke := 0
 var _time := 0.0
 var _duration := 0.0
 var _front := 0.0
+var _debris := false
 
 
 func _init() -> void:
@@ -31,9 +33,14 @@ static func build(st: SurfaceTool) -> void:
 			for uv in [Vector2(0, a), Vector2(1, a), Vector2(1, b), Vector2(0, a), Vector2(1, b), Vector2(0, b)]:
 				st.set_uv(uv)
 				st.add_vertex(Vector3(uv.x, pole, uv.y))
+	# Each tumbling chip carries the precise fraction of the arc that ejects it.
+	for i in CHIPS:
+		for uv in [Vector2(-0.43, -0.42), Vector2(-0.18, 0.65), Vector2(0.57, -0.22)]:
+			st.set_uv(uv)
+			st.add_vertex(Vector3((i + 0.5) / CHIPS, 2.0, i))
 
 
-func trace(hazard, delta: float) -> void:
+func trace(hazard, delta: float, calm := false) -> void:
 	# A spent track stays on the floor while the crane retracts or loads another attack.
 	if is_instance_valid(hazard) and hazard.is_live():
 		if not visible or _stroke != hazard.get_instance_id():
@@ -47,6 +54,9 @@ func trace(hazard, delta: float) -> void:
 		if _time >= _duration + COOL_SECONDS:
 			visible = false
 	if visible:
+		if _debris == calm:
+			_debris = not calm
+			set_instance_shader_parameter("debris", _debris)
 		set_instance_shader_parameter("passage", Vector4(_time, _front, COOL_SECONDS, FlashGuard.spike(0.5, 1.0)))
 
 
@@ -57,7 +67,7 @@ func _start(hazard) -> void:
 	var ray := Vector3(cos(a), 0.0, sin(a))
 	# The crane's entire reach lies on the flat steel inside the bowl's bank.
 	global_transform = Transform3D(Basis(ray, Vector3.UP, ray.cross(Vector3.UP)), hazard.centre + Vector3.UP * 0.045)
-	var r: float = hazard.r_out
-	custom_aabb = AABB(Vector3(-r, -0.1, -r), Vector3(2.0 * r, 0.2, 2.0 * r))
-	set_instance_shader_parameter("sector", Vector4(hazard.r_in, r, hazard.a_to - a, _duration))
+	var bounds: float = hazard.r_out + 2.0
+	custom_aabb = AABB(Vector3(-bounds, -0.25, -bounds), Vector3(2.0 * bounds, 3.6, 2.0 * bounds))
+	set_instance_shader_parameter("sector", Vector4(hazard.r_in, hazard.r_out, hazard.a_to - a, _duration))
 	visible = true
