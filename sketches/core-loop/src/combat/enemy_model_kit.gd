@@ -19,13 +19,34 @@ static var _shared_charcoal: StandardMaterial3D
 static var _archetype_shader_base: Shader
 static var single_pass_outline_enabled := true
 
+# The optional second ink pass must open the same pixels as its painted hull.
+const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
+uniform vec4 sight_ball = vec4(0.0);
+varying flat vec3 ball_view;"""
+const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(sight_ball.xyz, 1.0)).xyz;"
+const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist);
+	if (sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
+		// Only pierce armour in front of the ball, along rays through its silhouette.
+		vec3 offset = VERTEX - ball_view;
+		vec3 across = offset - VIEW * dot(offset, VIEW);
+		float radius_sq = sight_ball.w * sight_ball.w;
+		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
+	}
+	if (coverage < 1.0) {
+		// A fixed screen-door pattern keeps the hull in the opaque pass.
+		float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (coverage <= threshold) {
+			discard;
+		}
+	}"""
+
 const _ARCHETYPE_SHADER_CODE := """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
-uniform vec2 lens_fade;
-uniform vec4 sight_ball = vec4(0.0);
+%s
 uniform bool use_painted_tex = true;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform float tex_scale = 0.5;
@@ -44,31 +65,15 @@ instance uniform float inst_emit_energy = 0.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
-varying flat vec3 ball_view;
 
 void vertex() {
 	v_local_pos = VERTEX;
 	v_local_nrm = NORMAL;
-	ball_view = (VIEW_MATRIX * vec4(sight_ball.xyz, 1.0)).xyz;
+	%s
 }
 
 void fragment() {
-	float view_dist = length(VERTEX);
-	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist);
-	if (sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
-		// Only pierce armour in front of the ball, along rays through its silhouette.
-		vec3 offset = VERTEX - ball_view;
-		vec3 across = offset - VIEW * dot(offset, VIEW);
-		float radius_sq = sight_ball.w * sight_ball.w;
-		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
-	}
-	if (coverage < 1.0) {
-		// A fixed screen-door pattern keeps the hull in the opaque pass.
-		float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-		if (coverage <= threshold) {
-			discard;
-		}
-	}
+	%s
 	vec3 col = base_albedo.rgb;
 	if (use_vertex_color) {
 		col *= COLOR.rgb;
@@ -153,14 +158,21 @@ static func shared_painted_material(metallic := 0.0, roughness := -1.0) -> Mater
 static func _archetype_shader() -> Shader:
 	if _archetype_shader_base == null:
 		_archetype_shader_base = Shader.new()
-		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE
+		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE % [SIGHT_UNIFORMS, SIGHT_VERTEX, SIGHT_FRAGMENT]
 	return _archetype_shader_base
+
+
+static func uses_sightline(shader: Shader) -> bool:
+	return shader != null and shader == _archetype_shader_base
 
 
 static func set_ball_silhouette(at: Vector3, radius: float) -> void:
 	var ball := Vector4(at.x, at.y, at.z, radius)
 	for key in _archetype_mats:
-		_archetype_mats[key].set_shader_parameter("sight_ball", ball)
+		var paint: ShaderMaterial = _archetype_mats[key]
+		paint.set_shader_parameter("sight_ball", ball)
+		if paint.next_pass is ShaderMaterial:
+			(paint.next_pass as ShaderMaterial).set_shader_parameter("sight_ball", ball)
 
 
 static func fade_at_lens(paint: BaseMaterial3D, clearance := 0.0) -> void:

@@ -9,6 +9,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const T := preload("res://tests/support/t.gd")
 const ROLES := ["chaser", "hooker", "lobber", "plated_brute", "winch_drone", "netcaster", "swatter"]
 
@@ -208,19 +209,26 @@ func _test_ball_silhouette() -> void:
 	camera.environment.background_mode = Environment.BG_COLOR
 	camera.environment.background_color = Color.GREEN
 	var plate := MeshInstance3D.new()
-	plate.mesh = QuadMesh.new()
-	plate.mesh.size = Vector2(8.0, 8.0)
-	plate.material_override = EnemyModelKit.shared_archetype_material("sight_test", {"albedo": Color.BLACK, "use_painted_tex": false})
+	var box := BoxMesh.new()
+	box.size = Vector3(8.0, 8.0, 0.25)
+	var hull := ArrayMesh.new()
+	hull.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+	plate.mesh = hull
 	plate.position.z = 3.0
 	root.add_child(plate)
-	for ball_z in [0.0, 5.0]:
-		EnemyModelKit.set_ball_silhouette(Vector3.BACK * ball_z, 1.0)
-		await RenderingServer.frame_post_draw
-		var image := root.get_texture().get_image()
-		var centre := image.get_size() / 2
-		var edge := centre + Vector2i(image.get_height() / 4, 0)
-		_t.eq("Only foreground armour opens around the ball at z=%s" % ball_z, image.get_pixelv(centre).g > 0.6, ball_z == 0.0)
-		_t.check("Armour beside the ball stays opaque", image.get_pixelv(edge).g < 0.3)
+	for single_pass in [true, false]:
+		plate.material_override = EnemyModelKit.shared_archetype_material("sight_test",
+			{"albedo": Color.BLACK, "use_painted_tex": false, "single_pass_outline": single_pass})
+		if not single_pass:
+			_t.eq("The second ink pass still attaches to crowd armour", InkOutline.apply(plate), 1)
+		for ball_z in [0.0, 5.0]:
+			EnemyModelKit.set_ball_silhouette(Vector3.BACK * ball_z, 1.0)
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			var centre := image.get_size() / 2
+			var edge := centre + Vector2i(image.get_height() / 4, 0)
+			_t.eq("Only foreground armour opens around the ball at z=%s" % ball_z, image.get_pixelv(centre).g > 0.6, ball_z == 0.0)
+			_t.check("Armour beside the ball stays opaque", image.get_pixelv(edge).g < 0.3)
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	plate.free()
 	var lobber := Lobber.new()

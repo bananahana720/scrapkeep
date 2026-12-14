@@ -1,5 +1,6 @@
 extends RefCounted
 
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -229,11 +230,9 @@ static func drawable(mesh: Mesh, surface: int, mat: Material) -> bool:
 		var shader := (mat as ShaderMaterial).shader
 		if shader == null:
 			return false
-		if shader == BallLooks.CUTAWAY_SHADER_RES:
+		if _cutaway(mat):
 			return true
 		var code := shader.code
-		if code == BallLooks.CUTAWAY_SHADER:
-			return true
 		for mark in ["unshaded", "blend_add", "blend_sub", "blend_mul", "depth_draw_never", "ALPHA", "discard"]:
 			if code.contains(mark):
 				return false
@@ -427,13 +426,22 @@ static func _cutaway(mat: Material) -> bool:
 	var shader := (mat as ShaderMaterial).shader
 	if shader == null:
 		return false
-	return shader == BallLooks.CUTAWAY_SHADER_RES or shader.code == BallLooks.CUTAWAY_SHADER
+	return EnemyModelKit.uses_sightline(shader) or shader == BallLooks.CUTAWAY_SHADER_RES or shader.code == BallLooks.CUTAWAY_SHADER
 
 
 static func _cut_ink(mat: ShaderMaterial, role: String) -> ShaderMaterial:
 	var line := ink(role).duplicate() as ShaderMaterial
-	line.shader = _shader_for(true)
 	line.set_meta("ink_role", role)
+	if EnemyModelKit.uses_sightline(mat.shader):
+		if not _shaders.has("crowd"):
+			var shader := Shader.new()
+			shader.code = SHADER % [EnemyModelKit.SIGHT_UNIFORMS, "", EnemyModelKit.SIGHT_VERTEX, EnemyModelKit.SIGHT_FRAGMENT]
+			_shaders["crowd"] = shader
+		line.shader = _shaders["crowd"]
+		line.set_shader_parameter("lens_fade", mat.get_shader_parameter("lens_fade"))
+		line.set_shader_parameter("sight_ball", mat.get_shader_parameter("sight_ball"))
+		return line
+	line.shader = _shader_for(true)
 	for key in CUT_PARAMETERS:
 		var value = mat.get_shader_parameter(key)
 		if value != null:
