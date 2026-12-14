@@ -2,7 +2,15 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,16 +97,47 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT) {
 
 export const FILM_TREES = 3;
 
-export function claimTree(dir, isAlive = isPidAlive) {
-  const lock = `${dir}.lock`;
-  mkdirSync(path.dirname(lock), { recursive: true });
-  try {
-    writeFileSync(lock, String(process.pid), { flag: "wx" });
-  } catch {
-    if (isAlive(Number(readFileSync(lock, "utf8")))) return null;
-    writeFileSync(lock, String(process.pid));
+function treeClaims(dir) {
+  const prefix = `${path.basename(dir)}.lock.`;
+  return readdirSync(path.dirname(dir))
+    .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
+    .map((name) => Number(name.slice(prefix.length)));
+}
+
+// quirk: a killed prepare leaves its claim behind, so every claim is a new numbered file that appears whole through a hard link, and numbers only grow: two prepares that find the same dead claim race for one number, and the loser backs off.
+export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
+  mkdirSync(path.dirname(dir), { recursive: true });
+  const claimFile = (n) => `${dir}.lock.${n}`;
+  const seen = treeClaims(dir);
+  const newest = seen.length ? Math.max(...seen) : 0;
+  if (newest > 0) {
+    let holder;
+    try {
+      holder = Number(readFileSync(claimFile(newest), "utf8"));
+    } catch {
+      return null;
+    }
+    if (holder > 0 && isAlive(holder)) return null;
   }
-  return () => rmSync(lock, { force: true });
+  const mine = claimFile(newest + 1);
+  const draft = `${dir}.draft-${pid}`;
+  writeFileSync(draft, String(pid));
+  try {
+    linkSync(draft, mine);
+  } catch (error) {
+    if (error?.code === "EEXIST") return null;
+    throw error;
+  } finally {
+    rmSync(draft, { force: true });
+  }
+  const release = () => writeFileSync(mine, "0");
+  const now = treeClaims(dir);
+  if (now.some((n) => n > newest + 1)) {
+    release();
+    return null;
+  }
+  for (const n of now) if (n < newest + 1) rmSync(claimFile(n), { force: true });
+  return release;
 }
 
 export const FILM_TREE_WAIT_MS = 60 * 60 * 1000;
@@ -147,7 +186,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  const lockWaitS = waitForQueuedReadings(PERF_LOCK);
+  waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
@@ -158,7 +197,6 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         seed: 7,
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
-        lockWaitS,
       }),
     { repo },
   );
