@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
+const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.gdshader")
 
 const THROW := 13.2
 const SKID := 4.2
@@ -25,6 +26,7 @@ var _downhill: Vector3
 var _flight: float
 var _clock := 0.0
 var _lights: MultiMesh
+var _floods: MultiMeshInstance3D
 var _shower: BrindleShower
 
 
@@ -55,6 +57,8 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	var lamps := bank_lights(angle)
 	_lights = lamps.multimesh
 	_lights.visible_instance_count = 0
+	_floods = lamps.get_node("Floodlights")
+	_floods.hide()
 	add_child(lamps)
 	_shower = BrindleShower.new()
 	add_child(_shower)
@@ -116,7 +120,10 @@ func _pose() -> void:
 	var roll := -PI * 0.5 * flight + 0.32 * lift
 	var spin := Basis(Vector3.UP, 0.85 * flight - 1.24 * slide) * _start.basis
 	_wreck.global_transform = Transform3D(spin * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch), at)
-	_lights.visible_instance_count = roundi(BANKS * smoothstep(REBOUND, LIGHT_TIME, _clock - _flight))
+	var wave := clampf((_clock - _flight - REBOUND) / (LIGHT_TIME - REBOUND), 0.0, 1.0)
+	_floods.visible = wave > 0.0
+	_floods.set_instance_shader_parameter("wave", wave)
+	_lights.visible_instance_count = roundi(BANKS * smoothstep(0.19, 0.86, wave))
 
 
 static func bank_lights(origin_angle: float) -> MultiMeshInstance3D:
@@ -127,16 +134,44 @@ static func bank_lights(origin_angle: float) -> MultiMeshInstance3D:
 	var metal := Palette.unshaded(Color(gain, gain, gain))
 	metal.vertex_color_use_as_albedo = true
 	lamps.material_override = metal
+	lamps.multimesh = _banks(_wing_lights(), origin_angle)
+	var floods := MultiMeshInstance3D.new()
+	floods.name = "Floodlights"
+	floods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floods.multimesh = _banks(_bank_strip(), origin_angle)
+	var material := ShaderMaterial.new()
+	material.shader = FLOODLIGHTS
+	floods.material_override = material
+	floods.set_instance_shader_parameter("gain", FlashGuard.alpha(1.0))
+	floods.set_instance_shader_parameter("banks", float(BANKS))
+	lamps.add_child(floods)
+	return lamps
+
+
+static func _banks(mesh: ArrayMesh, origin_angle: float) -> MultiMesh:
 	var lights := MultiMesh.new()
 	lights.transform_format = MultiMesh.TRANSFORM_3D
-	lights.mesh = _wing_lights()
+	lights.mesh = mesh
 	lights.instance_count = BANKS
 	for index in BANKS:
 		var step := ceili(index * 0.5) * (-1 if index % 2 else 1)
 		var angle := origin_angle + TAU * step / BANKS
 		lights.set_instance_transform(index, Transform3D(Basis(Vector3.UP, -angle), Vector3.ZERO))
-	lamps.multimesh = lights
-	return lamps
+	return lights
+
+
+static func _bank_strip() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for column in 3:
+		for tier in 5:
+			for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				var point := (Vector2(column, tier) + Vector2(corner)) / Vector2(3, 5)
+				var radius := Arena.BANK_R - 10.0 * (1.0 - point.y)
+				var angle := (point.x - 0.5) * TAU / BANKS
+				surface.set_uv(point)
+				surface.add_vertex(Arena.dir(angle) * radius + Vector3.UP * (Arena.surface_height(radius) + 0.09))
+	return surface.commit()
 
 
 static func _wing_lights() -> ArrayMesh:
