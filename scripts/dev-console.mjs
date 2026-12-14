@@ -287,7 +287,8 @@ export function buildUserArgs({
 
 export function scriptEngineArgs(flags = {}) {
   if (flags.live) {
-    if (flags.movie || flags.fps != null) throw new Error("--live conflicts with --movie and --fps");
+    if (flags.movie || flags.fps != null)
+      throw new Error("--live conflicts with --movie and --fps");
     return [];
   }
   const movie = flags.movie ? ["--write-movie", path.resolve(flags.movie)] : [];
