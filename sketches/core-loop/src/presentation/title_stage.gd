@@ -19,6 +19,7 @@ const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const INTRO_IDLE_S := 20.0
+const OPEN_DECK_S := 2.85
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -50,6 +51,7 @@ var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _environment: Environment
 var _clock := 0.0
+var _close_up := 0.0
 var _warned := {}
 var _flow_state := "title"
 var intro: Node
@@ -159,6 +161,8 @@ func show_flow(state: String) -> void:
 		_set_push(0.0)
 	if state == "title":
 		cast_hero()
+	else:
+		_close_up = 0.0
 	active = state in ["title", "class_select"] and not camp_walk
 	_layer.visible = active
 	stage.visible = active
@@ -167,6 +171,12 @@ func show_flow(state: String) -> void:
 		intro.skip()
 	_sync_dressing()
 	_intro_idle = 0.0
+
+
+func open_deck() -> void:
+	if _flow_state == "title" and is_processing() and not _reduced_motion() and not looking():
+		_close_up = 1.0
+		frame()
 
 
 func release_intro() -> void:
@@ -243,6 +253,9 @@ func set_camp_walk(on: bool) -> void:
 func _sync_dressing() -> void:
 	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
 	var low := GraphicsPreset.current == "low"
+	if low and _close_up > 0.0:
+		_close_up = 0.0
+		frame()
 	viewport.msaa_3d = spec.msaa
 	viewport.mesh_lod_threshold = spec.lod_threshold
 	_environment.ssao_enabled = spec.ssao
@@ -282,7 +295,7 @@ func _process(delta: float) -> void:
 	_step_antics()
 	_step_liveliness(delta)
 	_step_look(delta)
-	frame()
+	frame(delta)
 	if _disc_ink != null:
 		_disc_ink.set_shader_parameter("swell", thump())
 	companion.position = COMPANION_AT + Vector3(0.0, sin(_clock * 1.25) * 0.09, 0.0)
@@ -293,12 +306,14 @@ func stage_environment() -> Environment:
 	return _environment
 
 
-func frame() -> void:
+func frame(delta := 0.0) -> void:
+	_close_up = move_toward(_close_up, 0.0, delta / OPEN_DECK_S)
 	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
+	var close_up := smoothstep(0.0, 1.0, _close_up) * (1.0 - look_weight)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
-	camera.look_at(LOOK + PUSH_LOOK * rush)
-	camera.fov = 39.0 + PUSH_FOV * rush
+	camera.look_at(LOOK + PUSH_LOOK * rush + Vector3(0.59, -0.30, 0.0) * close_up)
+	camera.fov = 39.0 + PUSH_FOV * rush - 20.0 * close_up
 	_hang_sun()
 	if look_weight > 0.001 and push <= 0.0:
 		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
@@ -367,6 +382,8 @@ func _reduced_motion() -> bool:
 
 
 func set_reduced_motion(on: bool) -> void:
+	if on:
+		_close_up = 0.0
 	for rec in _deck_pilots:
 		var live = rec.get("liveliness")
 		if live != null and is_instance_valid(live):
