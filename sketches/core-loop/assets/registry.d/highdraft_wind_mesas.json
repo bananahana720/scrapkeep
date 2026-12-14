@@ -1,0 +1,26 @@
+{
+ "assets": [
+  {
+   "id": "highdraft_wind_mesas",
+   "path": "res://assets/models/highdraft/wind_mesas.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/wind_mesas.py",
+    "source": "Original fluted sandstone shelves, spires and wind-bent junipers"
+   }
+  },
+  {
+   "id": "highdraft_clouds",
+   "path": "res://assets/textures/highdraft_clouds.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/bake_highdraft_clouds.py",
+    "source": "Original procedural cumulus light and opacity atlas"
+   }
+  }
+ ]
+}

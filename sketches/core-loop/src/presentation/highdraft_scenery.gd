@@ -6,6 +6,7 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const HighdraftMap := preload("res://src/world/map_highdraft.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
@@ -937,12 +938,14 @@ static func _keepouts(map) -> Array:
 
 const VALLEY := {
 	"sky_island": {
+		"skyline": {"sunlight": Color("fff8e5"), "shadow": Color("789ac6")},
 		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
 		"tram_ends": [["lookout_line", 0], ["lookout_line", 1], ["bench_line", 0], ["ore_line", 1]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
 		"gypsum": {"reach": 840.0, "count": 44, "y": 18.0, "rise": 4.0},
 	},
 	"spire": {
+		"skyline": {"sunlight": Color("f9c9b6"), "shadow": Color("525684")},
 		"hoodoos": [[-648.0, -430.0, 20.0, 1.3], [-690.0, -270.0, 70.0, 1.6], [-642.0, -100.0, 140.0, 1.1],
 			[-700.0, 60.0, 200.0, 1.4], [652.0, -470.0, 250.0, 1.5], [694.0, -310.0, 300.0, 1.2], [660.0, -40.0, 330.0, 1.7]],
 		"rods": [[-470.0, 285.0, 0.0, 1.0, -530.0, 330.0], [-432.0, 330.0, 40.0, 0.9, -470.0, 400.0],
@@ -968,6 +971,11 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var root := Node3D.new()
 	root.name = "ValleyDress"
 	parent.add_child(root)
+	if dress.has("skyline"):
+		var formations := _scene("wind_mesas.glb")
+		state.banks = Skyline.build(root, dress.skyline, formations)
+		if formations != null:
+			formations.free()
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_tramways(root, state, map, ground, dress)
@@ -1278,6 +1286,7 @@ class Updater extends Node3D:
 	var buckets: Array[Dictionary] = []
 	var rods: Array[Dictionary] = []
 	var gypsum: MultiMeshInstance3D
+	var banks: ShaderMaterial
 	var fx: Node3D
 	var sky: Node3D
 

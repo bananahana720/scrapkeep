@@ -64,4 +64,4 @@ All lanes build, film and test on the same PC, so absolute frame times taken dur
 flock /tmp/scrapkeep-gpu-perf.lock <profiling command>
 ```
 
-Measure performance as an interleaved A/B on the same capture script: main, branch, main, branch. Report the branch-minus-main change in main-thread p99 and GPU p99. A branch passes when neither p99 is more than 10% worse than main in the same window. Test sweeps queue for the two shared `sketch:smoke` slots; the queue is expected, and the coordinator films and judges a round while its sweep waits.
+Measure performance as an interleaved A/B on the same capture script: main, branch, main, branch. Report the branch-minus-main change in main-thread p99 and GPU p99. A branch passes when neither p99 is more than 10% worse than main in the same window. Test sweeps queue for the two shared `sketch:smoke` slots and take free slots in arrival order; the queue is expected, and the coordinator films and judges a round while its sweep waits.

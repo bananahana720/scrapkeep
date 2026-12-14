@@ -392,6 +392,42 @@ function touch(target) {
   }
 }
 
+function claimTicket(name) {
+  const match = /^claim-\d+-t(\d+)-/.exec(name);
+  return match ? Number(match[1]) : null;
+}
+
+function waitersAhead(directory, own) {
+  const mine = claimTicket(own);
+  if (mine === null) return 0;
+  let ahead = 0;
+  for (const name of readdirSync(directory)) {
+    const ticket = claimTicket(name);
+    if (name === own || ticket === null || ticket > mine || (ticket === mine && name > own))
+      continue;
+    const dir = path.join(directory, name);
+    try {
+      if (Date.now() - statSync(dir).mtimeMs >= STALE_CLAIM_MS) continue;
+      const pid = Number(readFileSync(path.join(dir, name), "utf8"));
+      if (!Number.isSafeInteger(pid) || pid < 1) continue;
+      process.kill(pid, 0);
+      ahead++;
+    } catch (error) {
+      if (error.code === "EPERM") ahead++;
+      else if (!["ENOENT", "ESRCH"].includes(error.code)) throw error;
+    }
+  }
+  return ahead;
+}
+
+function freeSlots(directory, slots) {
+  let free = 0;
+  for (let index = 0; index < slots; index++) {
+    if (!slotOwner(path.join(directory, `slot-${index}`))?.alive) free++;
+  }
+  return free;
+}
+
 function sweepStaleWaiters(directory, own) {
   for (const name of readdirSync(directory)) {
     if (!name.startsWith("claim-") || name === own) continue;
@@ -537,7 +573,7 @@ export async function acquireSlot({
     throw new Error("slots must be a positive integer");
   mkdirSync(directory, { recursive: true });
   const started = Date.now();
-  const claim = mkdtempSync(path.join(directory, `claim-${process.pid}-`));
+  const claim = mkdtempSync(path.join(directory, `claim-${process.pid}-t${started}-`));
   const owner = path.basename(claim);
   let told = false;
   let toldQuiet = false;
@@ -558,7 +594,8 @@ export async function acquireSlot({
       sweepStaleWaiters(directory, owner);
       touch(claim);
       if (await quietWait()) continue;
-      for (let index = 0; index < slots; index++) {
+      const myTurn = waitersAhead(directory, owner) < freeSlots(directory, slots);
+      for (let index = 0; myTurn && index < slots; index++) {
         const slot = path.join(directory, `slot-${index}`);
         const holder = slotOwner(slot);
         if (holder && !holder.alive) releaseSlot(slot, holder.owner);
