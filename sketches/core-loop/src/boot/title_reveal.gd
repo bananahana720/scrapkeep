@@ -1,7 +1,9 @@
 extends Control
 
+const Wordmark := preload("res://src/ui/wordmark.gd")
 const STRIKE_S := 0.76
 const HOLD_END_S := 2.1
+const FORGE_SPEED := 1.62
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -17,6 +19,13 @@ void fragment() {
 	vec2 offset = UV - centre;
 	vec2 sky = centre + offset * mix(0.93, 1.0, draw_back);
 	vec2 face = centre + offset * mix(0.84, 1.0, draw_back);
+	float perk = (1.0 - smoothstep(0.0, 0.26, face.y)) * (1.0 - smoothstep(0.83, 0.91, face.x));
+	float ear = smoothstep(0.56, 0.72, face.x);
+	face.x += perk * mix(-0.026, 0.019, ear) * (1.0 - smoothstep(0.0, 0.19, abs(draw_back - 0.23 - 0.1 * ear)));
+	vec2 eyes = face * vec2(1600.0, 900.0);
+	float gaze = 1.0 - smoothstep(0.49, 0.62, draw_back);
+	face.x -= gaze * (0.006 * (1.0 - smoothstep(18.0, 44.0, distance(eyes, vec2(991.0, 427.0))))
+		+ 0.003 * (1.0 - smoothstep(8.0, 24.0, distance(eyes, vec2(874.0, 429.0)))));
 	vec4 portrait = texture(pilot, vec2((face.x - 0.375) * 1.6, face.y));
 	vec3 ink = mix(texture(yard, sky).rgb, portrait.rgb, portrait.a * smoothstep(0.375, 0.38, face.x));
 	vec2 glint = (face - vec2(0.581, 0.318)) * vec2(1.77778, 1.0);
@@ -63,6 +72,7 @@ var _title: TextureRect
 var _column: VBoxContainer
 var _print: ShaderMaterial
 var _shine: ShaderMaterial
+var _sparks := Wordmark.Sparks.new()
 var _clock := 0.0
 var _pull := -1.0
 var _opening := 0.0
@@ -84,6 +94,7 @@ func dress(title: TextureRect, column: VBoxContainer) -> void:
 	_print.set_shader_parameter("pilot", load("res://assets/ui/rivet_dawn.svg"))
 	art.material = _print
 	add_child(art)
+	add_child(_sparks)
 	_title.resized.connect(_pose)
 	_pose()
 
@@ -99,6 +110,8 @@ func ready_to_play(still: bool) -> void:
 	_pull = 0.0
 	if still:
 		_title.material = null
+		_sparks.hide()
+		_print.set_shader_parameter("draw_back", 1.0)
 		_print.set_shader_parameter("daylight", 1.0)
 		set_process(false)
 		queue_redraw()
@@ -111,6 +124,7 @@ func holding() -> bool:
 func unseal(progress: float) -> void:
 	_title.material = null
 	_opening = progress
+	_sparks.modulate.a = 1.0 - progress
 	_print.set_shader_parameter("aperture", smoothstep(0.0, 1.0, progress))
 	_column.modulate.a = 1.0 - smoothstep(0.72, 0.88, progress)
 	_pose()
@@ -120,7 +134,7 @@ func _pose() -> void:
 	var tilt := 1.0 - smoothstep(0.0, 0.54, _opening)
 	var punch := smoothstep(STRIKE_S - 0.12, STRIKE_S + 0.035, _pull)
 	var settle := smoothstep(STRIKE_S + 0.035, STRIKE_S + 0.28, _pull)
-	_title.pivot_offset = _title.size * Vector2(0.075, 0.62)
+	_title.pivot_offset = _title.size * Vector2(0.075, 1.65)
 	_title.rotation = -0.062 * tilt
 	_title.scale = Vector2.ONE * (1.0 + (0.34 + 0.61 * punch - 0.29 * settle) * tilt)
 	if size.x > 0.0 and size.y > 0.0:
@@ -134,8 +148,9 @@ func _hub() -> Vector2:
 func _process(delta: float) -> void:
 	var previous := _clock
 	_clock += delta
+	_sparks.advance(delta)
 	if _pull >= 0.0:
-		_pull += minf(delta, 1.0 / 30.0)
+		_pull += minf(delta, 1.0 / 30.0) * FORGE_SPEED
 		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.27, _pull))
 		_print.set_shader_parameter("draw_back", smoothstep(0.55, HOLD_END_S, _pull))
 		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S, STRIKE_S + 0.63, _pull))
@@ -152,19 +167,6 @@ func _draw() -> void:
 		return
 	if _pull < STRIKE_S + 0.65:
 		_strike()
-	var streaks := PackedVector2Array()
-	var colors := PackedColorArray()
-	for index in 84:
-		var depth := fmod(index * 0.618, 1.0)
-		var phase := fmod(index * 0.391 + _clock * (0.14 + 0.42 * depth), 1.0)
-		var height := fmod(index * 0.717, 1.0) + 0.21 - phase * 0.28
-		var point := size * Vector2(phase, height)
-		var trail := Vector2(1.0, -0.28) * (3.0 + 20.0 * depth * depth)
-		var alpha := sin(phase * PI) * (1.0 - _opening) * (0.3 + depth * 0.7)
-		streaks.append(point - trail)
-		streaks.append(point)
-		colors.append(Color(1.0, 0.48 + depth * 0.38, 0.2, alpha))
-	draw_multiline_colors(streaks, colors, 2.5, true)
 
 
 func _strike() -> void:

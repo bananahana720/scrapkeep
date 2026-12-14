@@ -16,6 +16,7 @@ const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitleReveal := preload("res://src/boot/title_reveal.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const Boot := preload("res://src/boot/boot.gd")
 const BOOT_SCENE := "res://src/boot/boot.tscn"
 const FRAMES_MAX := 4000
 
@@ -75,13 +76,14 @@ func _logo_arrival() -> void:
 			reveal._process(step)
 			peak = maxf(peak, logo.scale.x)
 		_t.check("the name punches forward at %d Hz" % hz, peak > 1.9 and logo.material != null)
-		for tick in hz:
-			reveal._process(step)
 		_t.near("the name settles large at %d Hz" % hz, logo.scale.x, 1.66, 0.01)
+		for tick in roundi(hz * 0.2):
+			reveal._process(step)
 		_t.check("the settled name holds at %d Hz" % hz, reveal.holding())
-		for tick in ceili(hz * 0.12):
+		for tick in ceili(hz * (Boot.GROUND_WAIT_S - 1.2)):
 			reveal._process(step)
 		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
+		_t.check("the iris clears inside two seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
 		reveal.unseal(1.0)
 		_t.check("the name lands in the menu at %d Hz" % hz, logo.scale == Vector2.ONE and logo.rotation == 0.0)
 		reveal.free()
@@ -209,12 +211,15 @@ func _run() -> void:
 		frames += 1
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
-	_t.check("the pullback still holds the other choices", stage.deck_opening() and not menu.button_for("camp").visible and not story.visible)
-	stage.frame(stage.OPEN_DECK_S)
-	menu._process(0.08)
-	_t.check("choices arrive in order before the story", menu.button_for("camp").visible and not menu.button_for("quit").visible and not story.visible)
-	menu._process(1.0)
-	_t.check("the settled deck shows every choice and the story", menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
+	menu._process(6.0)
+	var more := menu.find_child("MoreChoices", true, false) as Button
+	_t.check("the settled portrait keeps Play alone", not stage.deck_opening() and menu.button_for("start").visible
+		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled)
+	_t.check("the portrait reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
+	more.pressed.emit()
+	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()
+		and menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
+	_t.check("expanding releases the screen", not hold_game.ctx.screen_busy.busy())
 	await process_frame
 	await process_frame
 	_t.check("the title stays available after the fade", not stage.intro_playing() and not stage._intro_tried)

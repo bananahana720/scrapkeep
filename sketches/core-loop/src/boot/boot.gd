@@ -14,10 +14,10 @@ const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
 const CHARCOAL := Color("242a28")
 const AMBER := Color("e5a044")
-const FADE_S := 0.7
+const FADE_S := 0.46
 # The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
 # what the card fades onto.
-const GROUND_WAIT_S := 1.5
+const GROUND_WAIT_S := 1.34
 # A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
 # thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). While
 # the game loads it draws without vsync, capped at LOAD_FPS, and the project's
@@ -225,7 +225,6 @@ func _step_fade(delta: float) -> void:
 	_fade_started = true
 	var tween := create_tween()
 	if opening and stage.is_processing():
-		stage.open_deck()
 		tween.tween_method(_reveal.unseal, 0.0, 1.0, FADE_S)
 	else:
 		tween.tween_property(_card, "modulate:a", 0.0, 0.18)

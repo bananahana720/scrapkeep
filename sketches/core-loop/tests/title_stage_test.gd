@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("title_stage_test")
@@ -74,11 +75,9 @@ func _run() -> void:
 	await process_frame
 	_t.check("high preset drifts", display.is_processing() and not display.camera.transform.is_equal_approx(before))
 	await _capture(game, "title")
-	_opening_move(game, display)
-	display.open_deck()
+	_opening_portrait(game, display)
 	GraphicsPreset.apply("low")
-	display.open_deck()
-	_t.near("low keeps the wide deck even mid-opening", display.camera.fov, 39.0, 0.01)
+	_t.near("low holds the portrait", display.camera.fov, 11.4, 0.01)
 	before = display.camera.transform
 	await process_frame
 	await process_frame
@@ -93,10 +92,10 @@ func _run() -> void:
 		game.screens._help.page_button.pressed.emit()
 		await _capture(game, "help-pictures")
 		game.screens.toggle_help()
-	display.open_deck()
 	game.flow.press_start()
 	display.frame()
-	_t.near("Play interrupts the pullback", display.camera.fov, 39.0, 0.01)
+	_t.near("Play returns to the full deck", display.camera.fov, 39.0, 0.01)
+	_t.near("pilot select clears the title grin", _shape(display, PilotReactions.MORPH_CHEER), 0.0, 0.01)
 	_t.eq("opens class select", game.flow.state_name(), "class_select")
 	_t.check("class select retains title stage", display.active and display.stage.visible and display._layer.visible)
 	_t.check("pilot select still draws only the deck", root.disable_3d)
@@ -111,6 +110,7 @@ func _run() -> void:
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
 	for def in game.flow.classes:
 		display.cast_hero(def.id)
+		display.frame()
 		var actor: Node3D = display.stage.get_node_or_null("HeroShell")
 		for seat in display.PILOTS:
 			if seat.id == def.id:
@@ -128,27 +128,36 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _opening_move(game: Node, display: Node) -> void:
+func _shape(display: Node, key: StringName) -> float:
+	var fox := display.stage.get_node("SableShell").find_child("AnimatedPilot", true, false) as Node3D
+	for mesh in PilotReactions.collect_morph_meshes(fox):
+		var index := mesh.find_blend_shape_by_name(key)
+		if index >= 0:
+			return mesh.get_blend_shape_value(index)
+	return -1.0
+
+
+func _opening_portrait(game: Node, display: Node) -> void:
+	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
+		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
 	var reduced: bool = game.camera.reduced_motion
 	game.set_reduced_motion(true)
-	display.open_deck()
-	_t.near("reduced motion skips the close-up", display.camera.fov, 39.0, 0.01)
+	display.frame()
+	var still: Transform3D = display.camera.transform
+	display._process(1.0)
+	_t.check("reduced motion holds a static portrait", display.camera.transform.is_equal_approx(still) and display.camera.fov < 13.0)
 	game.set_reduced_motion(false)
-	for hz in [60, 90, 120]:
-		display.open_deck()
-		_t.check("the camera owns the opening at %d Hz" % hz, display.deck_opening())
-		var match_ticks := roundi(0.25 * hz)
-		for tick in match_ticks:
-			display.frame(1.0 / hz)
-		_t.near("holds the goggle match through the iris at %d Hz" % hz, display.camera.fov, 11.0, 0.01)
-		var halfway := roundi(display.OPEN_DECK_S * hz * 0.5)
-		for tick in halfway - match_ticks:
-			display.frame(1.0 / hz)
-		_t.near("halfway out at %d Hz" % hz, display.camera.fov, 22.15, 0.15)
-		for tick in ceili(display.OPEN_DECK_S * hz) - halfway:
-			display.frame(1.0 / hz)
-		_t.near("lands on the deck at %d Hz" % hz, display.camera.fov, 39.0, 0.01)
-		_t.check("menu can finish at %d Hz" % hz, not display.deck_opening())
+	display.intro_hold = true
+	_t.check("the painted fox has a matching portrait", display.deck_opening())
+	display.release_intro()
+	display._process(6.0)
+	_t.near("the camera stays with the fox after the iris", display.camera.fov, 11.4, 0.01)
+	display.cast_hero("runner_gunner")
+	display.frame()
+	_t.near("a different pilot keeps the wide shot", display.camera.fov, 39.0, 0.01)
+	_t.near("switching seats releases the squint", _shape(display, PilotReactions.MORPH_WINCE), 0.0, 0.01)
+	display.cast_hero()
+	display.frame()
 	game.set_reduced_motion(reduced)
 
 

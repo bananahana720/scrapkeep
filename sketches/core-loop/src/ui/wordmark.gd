@@ -12,6 +12,64 @@ const THUMP := 0.035
 static var _texture: Texture2D
 
 
+class Sparks extends Control:
+	var _clock := 0.0
+	var _calm: bool
+
+	func _init(calm := false) -> void:
+		_calm = calm
+		mouse_filter = MOUSE_FILTER_IGNORE
+		set_anchors_preset(PRESET_FULL_RECT)
+
+	func advance(delta: float) -> void:
+		var previous := _clock
+		_clock += delta
+		var rate := 30.0 if _calm else 60.0
+		if int(_clock * rate) != int(previous * rate):
+			queue_redraw()
+
+	func _draw() -> void:
+		var streaks := PackedVector2Array()
+		var colors := PackedColorArray()
+		var wind := _clock * 0.34 if _calm else _clock
+		var count := 30 if _calm else 84
+		for index in count:
+			var depth := fmod(index * 0.618, 1.0)
+			var phase := fmod(index * 0.391 + wind * (0.14 + 0.42 * depth), 1.0)
+			var height := fmod(index * 0.717, 1.0) + 0.21 - phase * 0.28
+			var point := size * Vector2(phase, height)
+			var trail := Vector2(1.0, -0.28) * (3.0 + 20.0 * depth * depth)
+			var alpha := sin(phase * PI) * (0.3 + depth * 0.7)
+			if _calm:
+				trail *= 0.45
+				alpha *= 0.6 * smoothstep(0.07, 0.27, absf(height - 0.49))
+			streaks.append(point - trail)
+			streaks.append(point)
+			colors.append(Color(1.0, 0.48 + depth * 0.38, 0.2, alpha))
+		draw_multiline_colors(streaks, colors, 2.5, true)
+
+
+class MoreChoices extends Button:
+	func _init() -> void:
+		name = "MoreChoices"
+		accessibility_name = "More choices"
+		tooltip_text = accessibility_name
+		custom_minimum_size = Vector2(112.0, 52.0)
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		flat = true
+		for state in ["hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+	func _draw() -> void:
+		var lit := has_focus() or is_hovered()
+		var ink := Color("ffcb70") if lit else Color("ffedc9cc")
+		var centre := size * 0.5
+		for side in [-1, 1]:
+			draw_line(centre + Vector2(20 * side, -4), centre + Vector2(42 * side, -4), Color(ink, 0.5), 2.0, true)
+		draw_polyline(PackedVector2Array([centre + Vector2(-12, -5), centre + Vector2(0, 5), centre + Vector2(12, -5)]), ink, 5.0 if lit else 3.0, true)
+
+
 class PlayPlate extends Node2D:
 	var host: Button
 	var _clock := 0.0
@@ -59,14 +117,19 @@ static func sidebar() -> ShaderMaterial:
 	surface.shader = Shader.new()
 	surface.shader.code = """shader_type canvas_item;
 render_mode unshaded;
+uniform bool compact = false;
 void fragment() {
 	float cut = UV.x + 0.076 * UV.y;
-	float grain = fract((UV.x + 1.7 * UV.y) * 2.0);
-	COLOR.rgb += vec3(0.018, 0.066, 0.072) * grain * UV.x;
-	float lip = smoothstep(0.977, 0.979, cut);
-	vec3 rim = mix(vec3(0.12, 0.3, 0.35), vec3(1.0, 0.66, 0.22), step(0.88, grain));
-	COLOR.rgb = mix(COLOR.rgb, rim, lip);
-	COLOR.a *= 1.0 - smoothstep(0.985, 0.988, cut);
+	if (compact) {
+		COLOR.a *= 1.0 - smoothstep(0.38, 1.0, cut);
+	} else {
+		float grain = fract((UV.x + 1.7 * UV.y) * 2.0);
+		COLOR.rgb += vec3(0.018, 0.066, 0.072) * grain * UV.x;
+		float lip = smoothstep(0.977, 0.979, cut);
+		vec3 rim = mix(vec3(0.12, 0.3, 0.35), vec3(1.0, 0.66, 0.22), step(0.88, grain));
+		COLOR.rgb = mix(COLOR.rgb, rim, lip);
+		COLOR.a *= 1.0 - smoothstep(0.985, 0.988, cut);
+	}
 }
 """
 	return surface
@@ -79,13 +142,14 @@ static func texture() -> Texture2D:
 
 
 # One slot for the name and first action, even while the main scene loads.
-static func fit_menu(column: VBoxContainer, title: Control) -> void:
+static func fit_menu(column: VBoxContainer, title: Control, compact := true) -> void:
 	var pixels := column.get_viewport_rect().size
 	var height := minf(149.0, minf(pixels.y * 0.165, pixels.x * 0.093))
 	title.custom_minimum_size = Vector2(height * ASPECT, height)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.anchor_right = COLUMN
-	column.offset_top = maxf(10.0, (pixels.y - 690.0) * 0.5)
+	var stack := height + BUTTON.y + 76.0 if compact else 690.0
+	column.offset_top = maxf(10.0, (pixels.y - stack) * 0.5)
 	column.alignment = BoxContainer.ALIGNMENT_BEGIN
 	column.add_theme_constant_override("separation", 8)
 
