@@ -112,7 +112,7 @@ for x, t, w, d, rise, lean in spurs:
         size = jitter(1.2, 5.5)
         cx = side * max(22 + size, abs(x) - w + jitter(-4, 2))
         # Beyond the 120 m spoil dump the outcrop continues down to the valley floor.
-        foot = -58 if abs(cx) >= 60 else floor(dt) - 7
+        foot = -58 if x > 0 or abs(cx) >= 60 else floor(dt) - 7
         shelf(bank, cx, dt, size, size * jitter(.9, 1.9), foot, floor(dt) + jitter(1.2, 7.0),
               rng.choice(beds), count=8, angle=jitter(-.6, .6))
 
@@ -127,7 +127,14 @@ for bank in (upper, lower):
         x, t, z = v.co
         gap = 27 + 1.8 * sin(t * .085) + 1.2 * cos(t * .22)
         gap += 5 * min(1, max(0, (12 - z + floor(-t)) / 11))
-        v.co.x = copysign(max(abs(x), gap + .23 * (abs(x) - gap)), x)
+        flank = max(abs(x), gap + .23 * (abs(x) - gap))
+        if x > 0:
+            # The outside of the bank opens into a long drop to the valley floor.
+            # Set the toes back below the cap so the full shoulder is clear for a bailout.
+            wash = min(1, max(0, (-t - 72) / 90))
+            low = min(1, max(0, (19 - z + floor(-t)) / 11))
+            flank += low * (15 + 15 * wash * wash * (3 - 2 * wash))
+        v.co.x = copysign(flank, x)
 
 # The roof is cut by three different faults. A wedge of daylight falls between each.
 for x, t, w, d, height, angle in [(-5, 9, 52, 20, 23, .1), (0, 72, 53, 24, 24, -.24),
@@ -204,8 +211,9 @@ centre = point(-34.5, 122, floor(122) + 14.7)
 for v in eye.bm.verts:
     v.co = centre + basis @ v.co
 eye.to_object(parent=machine)
-common.empty("DriveLight", centre + n * 8, machine)
-common.empty("DriveSpill", point(-9, 135, floor(135) + 10), machine)
+blue = [common.empty("DriveLight", centre + n * 8, machine),
+        common.empty("DriveSpill", point(-9, 135, floor(135) + 10), machine)]
+amber = []
 
 
 def cable(a, b, sag, radius, colour):
@@ -263,16 +271,30 @@ for x, t in [(15, 16), (-15, 60), (25, 83), (-15, 181)]:
         works.box("work_light", (.57, 1.15, 1.21), joint + Vector((j * .746, .58, -.28)), rot=(-.47, 0, 0))
     for z in [-.74, .19]:
         works.rod("hydraulic", joint + Vector((-2, 1.43, z)), joint + Vector((2, 1.43, z)), .064, 6, "33251e")
-    common.empty("Flood_%d" % t, joint + Vector((-x * .16, 1.6, -1.8)), canopy)
+    amber.append(common.empty("Flood_%d" % t, joint + Vector((-x * .16, 1.6, -1.8)), canopy))
 # The hoist's paired power lines sag from the first head to the suspended cage.
 for offset in [-.27, .27]:
     cable(point(16 + offset, 16, floor(16) + 13.5), point(24 + offset, 83, floor(83) + 13.5),
           3.3 + offset, .106, "221d1c")
 works.to_object(parent=canopy)
 
-# Bake the shadow in broken seams into the vertex paint. Sun and lamps still move over it.
+# The static bulbs tint the rock without putting live lights among the combat particles.
+def spill(v, fixtures):
+    result = 0.0
+    for socket in fixtures:
+        ray = socket.location - v.co
+        if ray.length_squared >= 38 ** 2:
+            continue
+        distance = (1.0 + ray.length_squared) ** .5
+        incidence = max(0.0, v.normal.dot(ray) / distance)
+        result += (1.0 - (ray.length / 38) ** 4) ** 2 * (incidence + .08) * 14.0 / distance
+    return result
+
+
+# Store occlusion in the paint and incident light in UV. glTF flips the V axis on export.
 rays = [Vector((cos(tau * k / 13), sin(tau * k / 13), jitter(-1, 1))).normalized() for k in range(13)]
 for stone in rocks:
+    uv = stone.bm.loops.layers.uv.new() if stone is not horizon else None
     for v in stone.bm.verts:
         n = v.normal
         p = v.co + n * .12
@@ -282,7 +304,11 @@ for stone in rocks:
             hit = bvh.ray_cast(p, direction, 11)[3]
             light += 1 if hit is None else hit / 11
         gain = .21 + .79 * (light / len(rays))
+        if uv:
+            pools = spill(v, amber), 1.0 - spill(v, blue)
         for loop in v.link_loops:
+            if uv:
+                loop[uv].uv = pools
             c = loop[stone.col]
             loop[stone.col] = (c[0] * gain, c[1] * gain, c[2] * gain, 1)
 

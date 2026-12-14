@@ -46,5 +46,7 @@ void fragment() {
 	NORMAL = normalize(plane - fine * (1.0 - smoothstep(32.0, 120.0, dist)));
 	ALBEDO = iron;
 	ROUGHNESS = .94;
-	EMISSION = iron * vec3(.070, .053, .050) * (.6 + .4 * n.y);
+	// UV carries amber cage light and the colder spill from the excavated drive.
+	vec3 pools = UV.x * vec3(1.0, .52, .16) + UV.y * vec3(.052, .43, 1.0);
+	EMISSION = iron * (pools + vec3(.070, .053, .050) * (.6 + .4 * n.y));
 }

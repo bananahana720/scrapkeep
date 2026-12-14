@@ -1,15 +1,15 @@
 extends RefCounted
 
-const DigFx := preload("res://src/presentation/dig_fx.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rock := preload("res://src/presentation/rim_cut.gdshader")
 const Horizon := preload("res://src/presentation/rim_horizon.gdshader")
+const Spill := preload("res://src/presentation/rim_spill.gdshader")
 const SunDust := preload("res://src/presentation/rim_sun.gdshader")
 const SECTIONS := ["rim_cut", "rim_upper", "rim_lower", "rim_drive", "rim_horizon"]
 
 
-static func place(parent: Node3D, sites, fx: DigFx) -> void:
+static func place(parent: Node3D, sites) -> void:
 	var cut := Node3D.new()
 	cut.name = "RimCut"
 	for section in SECTIONS:
@@ -24,11 +24,39 @@ static func place(parent: Node3D, sites, fx: DigFx) -> void:
 	cut.rotation.y = atan2(heading.x, heading.z)
 	parent.add_child(cut)
 	_finish_surfaces(cut)
-	for socket in cut.find_children("Flood_*", "Node3D", true, false):
-		fx.add_fixture(socket, Palette.SODIUM, 16.0)
-	fx.add_fixture(cut.find_child("DriveLight", true, false), Color("36aaff"), 13.5)
-	fx.add_fixture(cut.find_child("DriveSpill", true, false), Color("74ceff"), 7.0)
+	_work_lights(cut)
 	_skylights(cut)
+
+
+# The bulbs are static. The rock carries their light in UV, and the road takes a
+# depth-clipped projection so no extra light gets paired with combat particles.
+static func _work_lights(cut: Node3D) -> void:
+	var projection := ShaderMaterial.new()
+	projection.shader = Spill
+	projection.set_shader_parameter("grit", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
+	projection.set_shader_parameter("cracks", load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png"))
+	var globe := SphereMesh.new()
+	globe.radius = 39
+	globe.height = 78
+	globe.radial_segments = 16
+	globe.rings = 8
+	globe.material = projection
+	for socket in cut.find_children("Flood_*", "Node3D", true, false):
+		_glow(socket, globe, Palette.SODIUM, 4.6)
+	for key in ["DriveLight", "DriveSpill"]:
+		var socket := cut.find_child(key, true, false) as Node3D
+		_glow(socket, globe, Color("279dff"), 3.6)
+
+
+static func _glow(socket: Node3D, mesh: Mesh, colour: Color, energy: float) -> void:
+	var glow := MeshInstance3D.new()
+	glow.name = "Pool"
+	glow.mesh = mesh
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.visibility_range_end = 245.0
+	socket.add_child(glow)
+	var tone := colour.srgb_to_linear()
+	glow.set_instance_shader_parameter("tint", Vector4(tone.r, tone.g, tone.b, energy))
 
 
 static func _finish_surfaces(cut: Node3D) -> void:
