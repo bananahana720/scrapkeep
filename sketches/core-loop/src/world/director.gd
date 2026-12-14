@@ -41,6 +41,7 @@ const UNLOCK_PER_TICK := 2
 const ANCIENT_SHARE := 0.25
 const BUILD_TILT := 1.0
 const PACK_SPREAD := 4.5
+const GOLDEN_ANGLE := 2.3999632
 const HABIT_AXES := {"ram": ["contact", "speed", "heft"], "rebound": ["contact"], "stomp": ["contact", "air"],
 	"smash": ["contact"], "vault": ["air"], "weapon": ["weapon"], "special": ["weapon"], "jump": ["air"],
 	"air": ["air"], "boost": ["speed", "steer"], "grapple": ["steer"], "glide": ["air"]}
@@ -274,6 +275,36 @@ func take_threat_rises() -> Array[int]:
 	return out
 
 
+# Explicit waves share the normal warning clock and last-moment safety checks.
+# Try another sector before moving further out if a pilot route blocks a ray.
+func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
+	var kind := KIND_NAMES.find(kind_name)
+	if kind == -1 or _kind_stopped(kind):
+		return 0
+	var taken: Array[Vector2] = []
+	for pending in arrivals:
+		taken.append(pending.at)
+	var queued := 0
+	for i in count:
+		var angle := forward.angle() + TAU * i / count
+		for attempt in TRIES * 2:
+			var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
+			var ring := 1 + floori(attempt / 4.0)
+			var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
+			if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
+				continue
+			var arrival := {"kind": kind, "at": at, "left": ARRIVAL, "pack": _pack_seq, "requested": true}
+			if affix != "":
+				arrival["affix"] = affix
+			arrivals.append(arrival)
+			taken.append(at)
+			queued += 1
+			break
+	if queued > 0:
+		_pack_seq += 1
+	return queued
+
+
 func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := Vector2.ZERO,
 		forward := Vector2(0.0, 1.0)) -> Array[Dictionary]:
 	stage_time += delta
@@ -298,6 +329,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["rider"] = true
 				if a.has("elite"):
 					spawn["elite"] = true
+				if a.has("requested"):
+					spawn["requested"] = true
 				due.append(spawn)
 	if paused:
 		return due

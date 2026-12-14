@@ -379,10 +379,17 @@ func _register() -> void:
 		hud.visible = DevCommands.flag(args, 0, hud.visible)
 		overlay.hud_shown(hud.visible)
 		return "HUD %s" % ("shown" if hud.visible else "hidden"))
-	commands.add("spawn", "<kind> [count] [affix]", "summon enemies ahead of the ball", func(args: Array[String]):
+	commands.add("spawn", "<kind> [count] [affix] [arrive]", "summon enemies ahead, or use arrive for a warned wave around the ball", func(args: Array[String]):
 		if args.is_empty():
-			return "!spawn <kind> [count] [affix]; 'kinds' lists them"
-		return fight.spawn(args[0], DevCommands.whole(args, 1, 1), DevCommands.word(args, 2, "")))
+			return "!spawn <kind> [count] [affix] [arrive]; 'kinds' lists them"
+		var arrive := args.size() > 1 and args[-1] == "arrive"
+		if arrive:
+			args.pop_back()
+			if args.size() == 2 and not args[1].is_valid_int():
+				return fight.spawn(args[0], 1, args[1], true)
+			if args.size() > 3 or (args.size() == 3 and not args[1].is_valid_int()):
+				return "!spawn <kind> [count] [affix] arrive"
+		return fight.spawn(args[0], DevCommands.whole(args, 1, 1), DevCommands.word(args, 2, ""), arrive))
 	commands.add("kinds", "[world]", "list enemy kinds, optionally for one world", func(args: Array[String]):
 		return ", ".join(fight.kinds(DevCommands.whole(args, 0, 0))))
 	commands.add("clear", "[hard]", "kill every enemy; hard also removes posture-gated ones", func(args: Array[String]):

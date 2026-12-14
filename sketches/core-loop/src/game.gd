@@ -222,6 +222,9 @@ func _prepare_run() -> void:
 	if not test_mode:
 		AppShell.apply()
 	dev = dev or _launch_flag("--dev")
+	# Replays need the tick clock before the title park chooses how to build.
+	if dev and _launch_flag("--dev-replay"):
+		SimClock.ticks = true
 	ground_behind_menu = ground_behind_menu or not test_mode
 	_register_actions()
 	events = GameEvents.new()

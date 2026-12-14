@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -30,7 +31,6 @@ import {
   batchable,
   resolveNamedTests,
   runBootTask,
-  seedBaseGodot,
   shardLanePlan,
   shouldRunBoot,
   splitBatch,
@@ -1261,19 +1261,83 @@ test("takeBatchPacked preserves full warm batches under --shuffle without starvi
   assert.equal(solos.length, 8, "all 8 non-batchable tests still run alone");
 });
 
-test("seedBaseGodot copies head .godot into base without scrapkeep-import.json", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-seed-base-"));
+test("a fresh merge-base import exposes a head failure hidden in the old verdict cache", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
-    const headSketch = path.join(dir, "head");
-    const baseSketch = path.join(dir, "base");
-    mkdirSync(path.join(headSketch, ".godot"), { recursive: true });
-    mkdirSync(baseSketch, { recursive: true });
-    writeFileSync(path.join(headSketch, ".godot", "cache.bin"), "abc");
-    writeFileSync(path.join(headSketch, ".godot", "scrapkeep-import.json"), '{"tree":"x"}');
-    assert.equal(seedBaseGodot(headSketch, baseSketch), true);
-    assert.equal(existsSync(path.join(baseSketch, ".godot", "cache.bin")), true);
-    assert.equal(existsSync(path.join(baseSketch, ".godot", "scrapkeep-import.json")), false);
-    assert.equal(seedBaseGodot(headSketch, baseSketch), false, "existing .godot is untouched");
+    const sketch = path.join(dir, "sketches/core-loop");
+    const test = "tests/isolated_test.gd";
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    writeFileSync(path.join(sketch, test), "extends SceneTree\n");
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("add", "sketches");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "base",
+      "--no-gpg-sign",
+    );
+    const tree = git("rev-parse", "HEAD^{tree}");
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+
+    const fake = path.join(dir, "godot.mjs");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+const cache = process.argv[process.argv.indexOf("--path") + 1] + "/.godot";
+if (process.argv.includes("--import")) {
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(cache + "/imported", "");
+  process.exit(0);
+}
+const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
+console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
+console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+process.exit(bad ? 1 : 0);
+`,
+      { mode: 0o755 },
+    );
+    mkdirSync(path.join(sketch, ".godot"));
+    writeFileSync(path.join(sketch, ".godot/head-only"), "");
+    const { size, mtimeMs } = statSync(fake);
+    const binary = `${fake} ${size} ${mtimeMs}`;
+    const tests = { [test]: { ok: false, confirmed: true, checks: ["isolated"] } };
+    const cache = path.join(dir, ".git/sketch-fast");
+    mkdirSync(cache);
+    writeFileSync(
+      path.join(cache, `base-runs-${tree.slice(0, 12)}.json`),
+      JSON.stringify({ binary, tree, tests }),
+    );
+
+    for (const expected of [/running .* on the merge base/, /cached \(green\)/]) {
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--preserve-symlinks",
+          "--preserve-symlinks-main",
+          "scripts/sketch-fast.mjs",
+          "--base",
+          "HEAD",
+          "--test",
+          test,
+          "--base-check",
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 20_000,
+          env: { ...process.env, GODOT_BIN: fake, SCRAPKEEP_LOCK_DIR: dir, TMPDIR: dir },
+        },
+      );
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stdout, expected);
+      assert.match(run.stdout, /isolated_test.gd: pr-red/);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
