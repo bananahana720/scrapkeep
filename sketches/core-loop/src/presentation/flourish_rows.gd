@@ -112,7 +112,7 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64,
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64, "quiet": 0.48,
 		"world": {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]},
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},

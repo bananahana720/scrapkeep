@@ -7,6 +7,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Art := preload("res://src/ui/choice_pictures.gd")
+const KitChoices := preload("res://src/ui/kit_choices.gd")
 
 
 const SIZE := Vector2(448.0, 524.0)
@@ -37,6 +39,8 @@ const CARDS := {
 
 
 static func for_node(id: String) -> Dictionary:
+	if KitChoices.CARDS.has(id):
+		return Art.face(KitChoices.CARDS[id][0])
 	return CARDS.get(id, {})
 
 
@@ -48,7 +52,9 @@ static func pick_key(key: String, focused: bool) -> String:
 	return "pad_dl" if key == "key_1" else "pad_dr"
 
 
-static func comparisons(node: Dictionary, art: Dictionary) -> Array:
+static func comparisons(node: Dictionary, art: Dictionary, world_one := false, shell := false, piece := "") -> Array:
+	if not art.has("tap"):
+		return KitChoices.rows(node.id, world_one, shell, piece)
 	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
 	return [
 		["Tap", str(stats.get("spark_count", 1)), art.tap],
@@ -56,12 +62,12 @@ static func comparisons(node: Dictionary, art: Dictionary) -> Array:
 	]
 
 
-static func glint(canvas: CanvasItem, art: Dictionary, clock: float) -> void:
+static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := PICTURE) -> void:
 	for i: int in art.lights.size():
 		var phase := (clock - i * 0.46) / 0.72
 		if phase <= 0.0 or phase >= 1.0:
 			continue
-		var at: Vector2 = PICTURE.position + art.lights[i]
+		var at: Vector2 = picture.position + art.lights[i] * picture.size / PICTURE.size
 		var shine := sin(phase * PI)
 		var r := 46.0 * shine
 		canvas.draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, Color(art.ink, shine * 0.75))
@@ -76,7 +82,7 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	var edge := Palette.SODIUM if lit else Palette.COPPER
 	var frame := Rect2(Vector2.ZERO, SIZE)
 	if lit:
-		_draw_corners(canvas, frame.grow(7.0 + 3.0 * lift))
+		draw_corners(canvas, frame.grow(7.0 + 3.0 * lift))
 	canvas.draw_rect(frame.grow(-13.0), art.shadow)
 	canvas.draw_texture_rect(art.picture, PICTURE, false)
 	canvas.draw_rect(PICTURE, Color(0.05, 0.06, 0.10, 0.76), false, 3.0)
@@ -88,29 +94,67 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	canvas.draw_texture_rect(Icons.texture(id), tab.grow(-2.0), false, Icons.tint(id, Palette.SAND))
 	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, edge)
 	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
-	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Palette.LEDGER_CREAM)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
+	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.LEDGER_CREAM)
 	for i in rows.size():
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0)
-	var at := Vector2(SIZE.x * 0.5, SIZE.y - 41.0)
+	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
+
+
+static func fit(font: Font, text: String, width: float, preferred: int) -> int:
+	var px := preferred
+	while px > UiTokens.CAPTION and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+	return px
+
+
+static func draw_pick_key(canvas: Control, at: Vector2, reach: float, key: String, lit: bool, lift: float) -> void:
+	var edge := Palette.SODIUM if lit else Palette.COPPER
 	for side: float in [-1.0, 1.0]:
 		var start := at + Vector2.RIGHT * side * 51.0
-		canvas.draw_line(start, at + Vector2.RIGHT * side * 184.0, Color(edge, 0.58), 1.5)
+		canvas.draw_line(start, at + Vector2.RIGHT * side * reach, Color(edge, 0.58), 1.5)
 		if lit:
 			var tip := at + Vector2.RIGHT * side * (31.0 + 4.0 * (1.0 - lift))
 			canvas.draw_colored_polygon(PackedVector2Array([tip, start + Vector2(0, -10), start + Vector2(0, 10)]), edge)
-	Keycap.draw(canvas, at, pick_key(key, lit), Palette.CHARCOAL if lit else Palette.LEDGER_CREAM, 42.0,
+	Keycap.draw(canvas, at, key, Palette.CHARCOAL if lit else Palette.LEDGER_CREAM, 42.0,
 		Palette.LEDGER_CREAM if lit else Palette.CHARCOAL, edge)
+	if key == "pad_dl" or key == "pad_dr":
+		var direction := -1.0 if key == "pad_dl" else 1.0
+		var point := at + Vector2(direction * 37.0, 0.0)
+		var tail := point - Vector2(direction * 9.0, 0.0)
+		canvas.draw_polyline(PackedVector2Array([tail + Vector2.UP * 9.0, point, tail + Vector2.DOWN * 9.0]),
+			Palette.LEDGER_CREAM, 4.0, true)
 
 
 static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float) -> void:
 	var strip := Rect2(28.0, y - 25.0, SIZE.x - 56.0, 50.0)
 	canvas.draw_colored_polygon(UiDraw.chamfer_poly(strip, 6.0), Color("0b111880"))
+	if row.size() <= 2:
+		draw_effect(canvas, strip, row, ink)
+		return
 	UiDraw.text(canvas, 44.0, y, row[0], 20, Palette.SAND)
 	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(168, y + 14), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, 38, ink)
 	UiDraw.text(canvas, 220.0, y, row[2], UiTokens.LABEL, Palette.LEDGER_CREAM)
 
 
-static func _draw_corners(canvas: Control, rect: Rect2) -> void:
+static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:
+	var y := strip.get_center().y
+	var words: String = row.back()
+	var x := strip.position.x + 12.0
+	if row.size() == 2:
+		var font := UiFonts.face(UiTokens.Hand.KEEPER)
+		var size := fit(font, row[0], 91.0, 32)
+		var base := y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
+		canvas.draw_string(font, Vector2(x, base), row[0], HORIZONTAL_ALIGNMENT_CENTER, 91.0, size, ink)
+		x += 100.0
+	var px := fit(UiFonts.bold(), words, strip.end.x - x - 12.0, UiTokens.LABEL)
+	if row.size() == 1:
+		x = strip.get_center().x - UiFonts.width(words, px) * 0.5
+	UiDraw.text(canvas, x, y, words, px, Palette.LEDGER_CREAM)
+
+
+static func draw_corners(canvas: Control, rect: Rect2) -> void:
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
 			var p := rect.get_center() + rect.size * Vector2(sx, sy) * 0.5

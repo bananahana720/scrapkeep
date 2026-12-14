@@ -126,10 +126,10 @@ func _flight(card: Control, target: Rect2) -> void:
 	var transfer := KitTransfer.new()
 	root.add_child(transfer)
 	for hz in [60, 90, 120]:
-		transfer.launch(card, card.emblem(), target)
+		var duration := transfer.launch(card, card.emblem(), target)
 		var motion := create_tween()
 		motion.pause()
-		motion.tween_method(transfer.advance, 0.0, 1.0, KitTransfer.DURATION)
+		motion.tween_method(transfer.advance, 0.0, 1.0, duration)
 		var frames := 0
 		while transfer.visible and frames < hz:
 			motion.custom_step(1.0 / hz)
@@ -137,4 +137,8 @@ func _flight(card: Control, target: Rect2) -> void:
 		motion.kill()
 		_t.check("%s at %d Hz lands within a tick and never takes input" % [card.accessibility_name, hz],
 			not transfer.visible and absf(float(frames) / hz - KitTransfer.DURATION) <= 1.0 / hz and transfer.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(frames))
+	var burst := transfer.launch(card, card.emblem(), Rect2())
+	transfer.advance(1.0)
+	_t.check("no empty flight after the shards clear before the HUD is ready",
+		not transfer.visible and burst > 0.0 and burst <= KitTransfer.DURATION * KitTransfer.BREAK_END)
 	transfer.free()

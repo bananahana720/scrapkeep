@@ -332,6 +332,9 @@ func _warm_stage_extras() -> void:
 		var lamps := BrindleFall.bank_lights(0.0)
 		holder.add_child(lamps)
 		_stage_kept.append(lamps.material_override)
+		var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
+		holder.add_child(sparks)
+		_stage_kept.append(sparks.material_override)
 		for view in Enemy.warm_status_views():
 			holder.add_child(view)
 		for view in ElementField.warm_views():
