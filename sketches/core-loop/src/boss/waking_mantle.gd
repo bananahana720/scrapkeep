@@ -31,6 +31,9 @@ var _head := MeshInstance3D.new()
 var _shoulders: MultiMesh
 var _cutters: MultiMesh
 var _material := ShaderMaterial.new()
+var _leading_tip := Vector3.ZERO
+var _chips := MultiMesh.new()
+var _impact_age := INF
 var _yaw := 0.0
 var _opening := 0.0
 
@@ -47,6 +50,20 @@ func _init(core_height: float) -> void:
 	_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_head.material_override = _material
 	add_child(_head)
+	var debris := MultiMeshInstance3D.new()
+	debris.name = "Spall"
+	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_chips.transform_format = MultiMesh.TRANSFORM_3D
+	_chips.use_colors = true
+	_chips.mesh = BoxMesh.new()
+	_chips.instance_count = 48
+	_chips.visible_instance_count = 0
+	var slag := StandardMaterial3D.new()
+	slag.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	slag.vertex_color_use_as_albedo = true
+	debris.material_override = slag
+	debris.multimesh = _chips
+	add_child(debris)
 
 
 func _batch(label: String, builder: Callable) -> MultiMesh:
@@ -57,7 +74,7 @@ func _batch(label: String, builder: Callable) -> MultiMesh:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = PropMeshes.cached_mesh("waking_mantle_" + label, builder)
 	batch.instance_count = 2 * PAIRS.size()
-	batch.custom_aabb = AABB(Vector3(-13, 0, -13), Vector3(26, 18, 26))
+	batch.custom_aabb = AABB(Vector3(-13, -1, -13), Vector3(26, 19, 26))
 	view.multimesh = batch
 	view.material_override = _material
 	add_child(view)
@@ -67,12 +84,19 @@ func _batch(label: String, builder: Callable) -> MultiMesh:
 func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool, ball_at: Vector3) -> void:
 	var calm := MotionPrefs.reduced_motion
 	var aim := to_local(ball_at if stroke.family.is_empty() else stroke.target)
-	if Vector2(aim.x, aim.z).length_squared() > 1.0:
+	# Seat the cutters before the collider fires, then prise them free under load.
+	_impact_age += delta
+	if stroke.recoil > 0.98 and _impact_age > 0.12:
+		_impact_age = 0.0
+	var drive := maxf(smoothstep(0.78, 1.0, stroke.wind), 1.0 - smoothstep(0.14, 0.90, _impact_age))
+	if calm or exposed:
+		drive = 0.0
+	if drive < 0.05 and Vector2(aim.x, aim.z).length_squared() > 1.0:
 		var bearing := atan2(aim.x, aim.z)
 		_yaw = lerp_angle(_yaw, bearing, 1.0 - exp(-delta * 3.6))
 		_head.rotation.y = _yaw
 	var tell: Vector4 = TELLS.get(stroke.family, TELLS[""])
-	var tension := stroke.wind * stroke.wind * (0.32 if calm else 1.0)
+	var tension := smoothstep(0.0, 0.78, stroke.wind) * (0.32 if calm else 1.0)
 	var kick := 0.0 if calm else stroke.recoil
 	_opening = move_toward(_opening, 1.0 if exposed else 0.0, delta * 3.5)
 	var raise := tell.x * tension - 0.14 * kick + 0.18 * _opening
@@ -80,15 +104,42 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 		var pair := i >> 1
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var swing := (pair - 1) * (0.07 + 0.035 * float(phase - 1))
-		var spread := (tell.z * tension + 0.06 * kick + 0.30 * _opening) * (1.0 - pair * 0.5)
-		var radial := Basis(Vector3.UP, _yaw + tell.w * tension - PI * 0.5 + side * (PAIRS[pair] + spread))
-		var upper := Transform3D(radial * Basis(Vector3.BACK, raise + swing), radial * ROOT)
+		var spread := (tell.z * tension + 0.06 * kick + 0.30 * _opening) * (1.0 - pair * 0.5) * (1.0 - drive)
+		var radial := Basis(Vector3.UP, _yaw + tell.w * tension * (1.0 - drive) - PI * 0.5 + side * (PAIRS[pair] + spread))
+		var lift := lerpf(raise + swing, -0.98, drive)
+		var upper := Transform3D(radial * Basis(Vector3.BACK, lift), radial * ROOT)
 		var angle := tell.y * tension + 0.06 * kick + 0.54 * _opening - swing
-		var lower := Transform3D(upper.basis * Basis(Vector3.BACK, angle), upper * HINGE)
+		var lower := Transform3D(upper.basis * Basis(Vector3.BACK, lerpf(angle, 0.74, drive)), upper * HINGE)
 		_shoulders.set_instance_transform(i, upper)
 		_cutters.set_instance_transform(i, lower)
+		if i == 0:
+			_leading_tip = lower * Vector3(1.50, -6.12, 0.0)
+	_step_spall(calm or exposed)
 	_material.set_shader_parameter("ball_at", ball_at)
 	_material.set_shader_parameter("stroke", Vector4(FlashGuard.info(stroke.wind), FlashGuard.info(stroke.recoil), _opening, float(phase - 1)))
+
+
+func leading_tip() -> Vector3:
+	return _leading_tip
+
+
+func _step_spall(quiet: bool) -> void:
+	var t := _impact_age / 0.72
+	if quiet or t >= 1.0:
+		_chips.visible_instance_count = 0
+		return
+	_chips.visible_instance_count = _chips.instance_count
+	for i in _chips.instance_count:
+		var arm := i >> 3
+		var seed := fposmod(i * 0.618034, 1.0)
+		var radius := 6.45 + t * (2.0 + seed * 4.0)
+		var side := 1.0 if arm % 2 == 0 else -1.0
+		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (float(i % 8) - 3.5) * 0.105
+		var at := Vector3(sin(bearing) * radius, 0.12 + t * (1.0 - t) * (5.0 + seed * 8.0), cos(bearing) * radius)
+		var size := (0.16 + seed * 0.36) * (1.0 - smoothstep(0.7, 1.0, t))
+		var basis := Basis(Vector3(1, 2, 0).normalized(), seed * 8.0 + t * 9.0).scaled_local(Vector3(1, 0.6, 1.5) * size)
+		_chips.set_instance_transform(i, Transform3D(basis, at))
+		_chips.set_instance_color(i, IRON.lerp(Color(1.0, 0.49, 0.12), FlashGuard.info(1.0 - smoothstep(0.0, 0.6, t))))
 
 
 static func _gauge() -> ArrayMesh:
