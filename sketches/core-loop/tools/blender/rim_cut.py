@@ -122,6 +122,13 @@ for x, t, w, d, h in [(-33, 108, 6, 8, 6), (-36, 100, 5, 11, 10), (-36, 117, 9, 
                       (-37, 134, 8, 10, 3.5), (-34, 127, 4.5, 7.5, 4)]:
     shelf(upper, x, t, w, d, floor(t) - 6, floor(t) + h, rng.choice(beds), angle=.32, count=11, rake=-3)
 
+
+def exit_setback(t):
+    # A long carve out of the lower road runs wide here, under the last cap.
+    f = min(1, max(0, (t - 170) / 82))
+    return 23 * f * f * (3 - 2 * f)
+
+
 # Carve the low faces back from both bank crests, leaving the capstones projecting overhead.
 for bank in (upper, lower):
     for v in bank.bm.verts:
@@ -135,6 +142,9 @@ for bank in (upper, lower):
             wash = min(1, max(0, (-t - 72) / 90))
             low = min(1, max(0, (19 - z + floor(-t)) / 11))
             flank += low * (15 + 15 * wash * wash * (3 - 2 * wash))
+        else:
+            low = min(1, max(0, (23 - z + floor(-t)) / 12))
+            flank += low * exit_setback(-t)
         v.co.x = copysign(flank, x)
 
 # The roof is cut by three different faults. A wedge of daylight falls between each.
@@ -347,6 +357,7 @@ for level, (lip, rise, first_t, last_t) in enumerate([(30.8, 1.2, 3, 208), (28.5
         benches.bm.verts.ensure_lookup_table()
         for v in benches.bm.verts[start:]:
             v.co.x = min(v.co.x, -25.65 + .3 * sin(.72 * v.co.y))
+            v.co.x -= exit_setback(-v.co.y)
             v.co.z += .11 * (v.co.y + t)
         t += length * 1.65
 
@@ -363,7 +374,7 @@ for low, stations in [(False, [17, 36, 65, 82, 116, 151, 171, 193]),
     cable_start = None
     for t in stations:
         level = (-9.5 if low else -1.7) + jitter(-1.4, .8)
-        origin = point(-24, t, floor(t) + level)
+        origin = point(-24 - exit_setback(t), t, floor(t) + level)
         hit = rock_face.ray_cast(origin, -outward, 20)[0]
         assert hit is not None, (low, t)
         socket = origin - outward * (1.95 if low else 2.9)

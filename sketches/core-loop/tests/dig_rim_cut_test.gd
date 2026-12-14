@@ -91,7 +91,7 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 	var roofs := 0
 	var under_roof := false
 	var seen := 0
-	var stations := range(0, 239, 2)
+	var stations := range(0, 253, 2)
 	for along in stations:
 		var at: Vector3 = start + map.heading * along
 		var centre: Vector3 = ground.call(at.x, at.z, 0.0)
@@ -103,7 +103,9 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 			seen += 1
 		# The west side drops onto the lower road. The east shoulder opens into the valley.
 		var shoulder := 38 + roundi(32.0 * clampf((along - 86.0) / 80.0, 0.0, 1.0))
-		for offset in range(-25, shoulder + 1):
+		# A long turn down the lower road carries well outside the bank at the exit.
+		var west := 25 + roundi(20.0 * smoothstep(173.0, 247.0, along))
+		for offset in range(-west, shoulder + 1):
 			var point: Vector3 = at + right * offset
 			var feet: Vector3 = ground.call(point.x, point.z, 0.0)
 			if not _clear(mine, feet, 10.0 if absi(offset) <= 12 else 7.0):
