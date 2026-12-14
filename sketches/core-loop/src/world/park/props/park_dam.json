@@ -2631,10 +2631,10 @@
    "id": "mid_hat_wall_122",
    "template": "mid_hat_wall",
    "at": [
-    38,
-    456
+    42,
+    471
    ],
-   "yaw_deg": -103,
+   "yaw_deg": -126,
    "near": "the_eye: A hat wall sagging in the sun"
   },
   {
@@ -3261,10 +3261,10 @@
    "id": "flood_gauge_apron",
    "template": "flood_gauge",
    "at": [
-    34,
-    445
+    43,
+    443
    ],
-   "yaw_deg": -90,
+   "yaw_deg": 45,
    "near": "spillway apron, yard east rim: the apron's water-level staff"
   },
   {
@@ -3441,10 +3441,10 @@
    "id": "chalk_fork_apron_e",
    "template": "chalk_fork",
    "at": [
-    36,
-    466
+    43,
+    460
    ],
-   "yaw_deg": -26,
+   "yaw_deg": 26,
    "near": "toe apron east flank: keeper chalk between the dam face and powerhouse"
   }
  ],
@@ -3474,5 +3474,5 @@
   ],
   "seed": 11
  },
- "pin": 2805698476
+ "pin": 2372930874
 }
