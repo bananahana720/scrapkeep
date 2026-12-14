@@ -7,6 +7,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
+const VITALS := preload("res://assets/ui/hud_vitals.svg")
 const ICON := 38.0
 const BAR_H := 24.0
 const FONT := UiTokens.LABEL
@@ -190,10 +191,11 @@ func _draw() -> void:
 		var left := x + maxf(0.0, bar_width * cap - word_w) * (0.5 if caption == "" else 1.0)
 		UiDraw.text(self, left, mid, label, FONT, color, true)
 	var at := Vector2(ICON * 0.5 + 1.0, mid)
-	if heart:
-		_draw_heart(at, beat)
-	elif icon_id == "res_mass":
-		_draw_shield(at, fill)
+	if heart or icon_id == "res_mass":
+		var tile := float(VITALS.get_height())
+		var src := Rect2(0.0 if heart else tile, 0.0, tile, tile)
+		var radius := 24.0 * (1.0 + 0.08 * beat if heart else 1.0)
+		draw_texture_rect_region(VITALS, Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), src)
 	else:
 		UiDraw.icon(self, Icons.texture(icon_id), Rect2(at - Vector2.ONE * 16.0, Vector2.ONE * 32.0), Icons.tint(icon_id, color))
 
@@ -223,34 +225,6 @@ func _draw_track(bar: Rect2, fill: Color) -> void:
 			cuts.append(notch)
 			cuts.append(notch + Vector2(2, -6))
 		draw_multiline(cuts, RIM, 2.0, true)
-
-
-func _draw_heart(at: Vector2, beat: float) -> void:
-	var s := 1.0 + 0.08 * beat
-	draw_set_transform(at, 0.0, Vector2.ONE * s)
-	var contour := PackedVector2Array([Vector2(-17, -8), Vector2(-11, -14), Vector2(-5, -14), Vector2(0, -9),
-		Vector2(5, -14), Vector2(11, -14), Vector2(17, -8), Vector2(17, -1), Vector2(0, 16), Vector2(-17, -1), Vector2(-17, -8)])
-	draw_polyline(contour, UiDraw.OUTLINE, 7.0, true)
-	draw_colored_polygon(contour, HEART)
-	draw_colored_polygon(PackedVector2Array([Vector2(-16, -1), Vector2(16, -6), Vector2(16, -1), Vector2(0, 15)]), HEART.darkened(0.27))
-	draw_polyline(contour, Palette.APRICOT, 1.7, true)
-	draw_line(Vector2(-13, -8), Vector2(-10, -11), Palette.LEDGER_CREAM, 2.0, true)
-	draw_rect(Rect2(-2, -8, 4, 14), Palette.LEDGER_CREAM)
-	draw_rect(Rect2(-7, -3, 14, 4), Palette.LEDGER_CREAM)
-	draw_set_transform(Vector2.ZERO)
-
-
-func _draw_shield(at: Vector2, fill: Color) -> void:
-	draw_set_transform(at)
-	var shape := PackedVector2Array([Vector2(0, -16), Vector2(16, -11), Vector2(13, 6), Vector2(0, 16),
-		Vector2(-13, 6), Vector2(-16, -11), Vector2(0, -16)])
-	draw_polyline(shape, UiDraw.OUTLINE, 7.0, true)
-	draw_colored_polygon(shape, fill.darkened(0.62))
-	draw_colored_polygon(PackedVector2Array([shape[0], shape[1], shape[2], shape[3]]), fill.darkened(0.76))
-	draw_polyline(shape, fill, 2.8, true)
-	draw_line(shape[5], shape[0], Palette.LEDGER_CREAM, 1.8, true)
-	UiDraw.icon(self, Icons.texture(icon_id), Rect2(-14, -16, 28, 28), Icons.tint(icon_id, fill))
-	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_weld(bar: Rect2) -> void:

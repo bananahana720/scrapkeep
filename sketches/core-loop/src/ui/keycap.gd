@@ -57,7 +57,7 @@ static func size_of(key: String, height := 24.0) -> Vector2:
 
 
 static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, height := 24.0,
-		fill_color := Color(-1.0, 0.0, 0.0), border_color := Color(-1.0, 0.0, 0.0)) -> Rect2:
+		fill_color := Color(-1.0, 0.0, 0.0), border_color := Color(-1.0, 0.0, 0.0), plate: StyleBoxFlat = null) -> Rect2:
 	var size := size_of(key, height)
 	var rect := Rect2(at - size * 0.5, size)
 	if not is_mouse(key) and not DPAD.has(key):
@@ -75,6 +75,10 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		canvas.draw_circle(at + Vector2(0.0, 1.5), r, border.darkened(0.28))
 		canvas.draw_circle(at, r, fill)
 		canvas.draw_arc(at, r - 1.0, 0.0, TAU, 24, border, 2.0, false)
+	elif plate != null:
+		plate.bg_color = fill
+		plate.border_color = border
+		canvas.draw_style_box(plate, rect)
 	else:
 		var c := clampf(height * 0.2, 3.0, 6.0)
 		var outer := UiDraw.chamfer_poly(rect.grow(1.5), c + 1.0)

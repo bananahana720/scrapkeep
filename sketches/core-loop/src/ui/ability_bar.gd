@@ -74,6 +74,7 @@ var _refund_flashes := {}
 var _refund_count := 0
 var _plates := Plates.new()
 var _socket := UiDraw.instrument_plate()
+var _key_face := UiDraw.instrument_plate()
 var _sb_wash := StyleBoxFlat.new()
 var _sb_frame := StyleBoxFlat.new()
 var _sb_outer := StyleBoxFlat.new()
@@ -81,6 +82,7 @@ var _sb_outer := StyleBoxFlat.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_face.set_border_width(SIDE_BOTTOM, 4)
 	_plates.bar = self
 	add_child(_plates)
 
@@ -659,10 +661,8 @@ func _draw_pointer() -> void:
 
 
 func _draw_cap(at: Vector2, key: String, look: Dictionary, height: float) -> void:
-	if not look["glyph"] or Keycap.is_mouse(key):
-		Keycap.draw(self, at, key, look["cap_ink"], height)
-		return
-	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], look["cap_fill"])
+	var rim: Color = look["cap_fill"] if look["glyph"] else look["cap_ink"]
+	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], rim, _key_face)
 
 
 func _draw_glyph() -> void:
