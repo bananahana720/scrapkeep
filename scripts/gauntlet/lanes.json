@@ -22,7 +22,7 @@
       "judge": "environment art while moving through it: landforms, terrain materials, water, lighting, sky, landmarks, sense of place",
       "bar": "Ratchet & Clank: Rift Apart outdoor planets; Astro Bot",
       "areas": "src/world World 1 parks (dam, flume, slag bowl), terrain and water materials, sky and lighting, assets/park",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 45; cam cinema; wait 20; kit auto on; mark world; press forward 0.5; wait 120; release all; wait 60; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 45; kit auto on; wait 160; warp -50 396; cam cinema; cam pitch -17; cam lift 2.2; cam fov 56; cam distance 11; cam yaw -14; cam spin 0; wait 10; mark world; press forward 0.65; wait 145; release all; wait 35; mark end; quit"
     },
     {
       "key": "warden",
