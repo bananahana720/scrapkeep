@@ -16,6 +16,7 @@ import { test } from "node:test";
 import {
   captureArgs,
   evenTimes,
+  FILM_SLOT_BUSY,
   holdForFilm,
   loadLanes,
   markWindow,
@@ -23,6 +24,7 @@ import {
   PERF_LOCK_WAIT_S,
   lockTableKey,
   queuedReadings,
+  runFilm,
   sealPair,
   sharedLockCommand,
   unseal,
@@ -87,7 +89,107 @@ test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS
     sharedLockCommand("node", ["a"], { lock: "/tmp/l", platform: "linux", hasFlock: () => false }),
     { command: "node", args: ["a"] },
   );
+  const slotted = sharedLockCommand("node", ["a"], { lock: "/tmp/l", slot: "/tmp/s", ...linux });
+  assert.deepEqual(slotted.args.slice(0, 6), [
+    "--exclusive",
+    "--nonblock",
+    "--conflict-exit-code",
+    String(FILM_SLOT_BUSY),
+    "/tmp/s",
+    "flock",
+  ]);
+  const macSlot = sharedLockCommand("node", ["a"], {
+    lock: "/tmp/l",
+    slot: "/tmp/s",
+    waitS: 60,
+    platform: "darwin",
+  });
+  assert.deepEqual(macSlot.args.slice(2, 4), ["/tmp/s", "perl"]);
+  assert.deepEqual(macSlot.args.slice(6), ["/tmp/l", "60", "node", "a"]);
 });
+
+const slotPlatforms = [
+  ...(process.platform === "linux" && spawnSync("flock", ["--version"]).status === 0
+    ? ["linux"]
+    : []),
+  ...(spawnSync("perl", ["-e", "0"]).status === 0 && spawnSync("flock", ["--version"]).status === 0
+    ? ["darwin"]
+    : []),
+];
+
+test(
+  "a film takes any free film slot, and waits while every slot is busy, on Linux and macOS",
+  { skip: slotPlatforms.length === 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-"));
+    const lock = path.join(dir, "perf.lock");
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    const occupy = (i, seconds) => spawn("flock", ["--exclusive", slotLock(i), "sleep", seconds]);
+    const exited = (child) => new Promise((resolve) => child.on("exit", resolve));
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const film = (platform) =>
+      runFilm(
+        "sh",
+        ["-c", "echo filmed"],
+        { encoding: "utf8" },
+        {
+          lock,
+          slots: 2,
+          slotLock,
+          pauseMs: 50,
+          platform,
+        },
+      );
+    try {
+      for (const platform of slotPlatforms) {
+        const first = occupy(0, "2");
+        await pause(200);
+        let started = Date.now();
+        let res = film(platform);
+        assert.equal(res.stdout.trim(), "filmed", platform);
+        assert.ok(Date.now() - started < 1000, `${platform}: the film queued on a busy slot`);
+
+        const second = occupy(1, "1");
+        await pause(200);
+        started = Date.now();
+        res = film(platform);
+        assert.equal(res.status, 0, platform);
+        assert.equal(res.stdout.trim(), "filmed", platform);
+        assert.ok(Date.now() - started >= 500, `${platform}: a film ran while every slot was busy`);
+        await Promise.all([exited(first), exited(second)]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a film gives up when every slot stays busy, and a film inside a reading skips the slots",
+  { skip: !slotPlatforms.includes("linux") },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-full-"));
+    const lock = path.join(dir, "perf.lock");
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    const busy = spawn("flock", ["--exclusive", slotLock(0), "sleep", "3"]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    try {
+      let started = Date.now();
+      assert.throws(
+        () => runFilm("true", [], {}, { lock, slots: 1, slotLock, waitS: 1, pauseMs: 50 }),
+        /film slots stayed busy/,
+      );
+      assert.ok(Date.now() - started < 2500, "the film waited past its limit");
+      started = Date.now();
+      const inside = runFilm("true", [], {}, { lock: null, slots: 1, slotLock, waitS: 1 });
+      assert.equal(inside.status, 0);
+      assert.ok(Date.now() - started < 500, "a film inside a reading waited for a slot");
+    } finally {
+      await new Promise((resolve) => busy.on("exit", resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test(
   "a film waits while a perf reading holds the lock, and gives up instead of hanging",
@@ -234,7 +336,8 @@ test("a held film reports its command's exit status, even after a signal", () =>
   const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-hold-"));
   const lock = path.join(dir, "perf.lock");
   try {
-    assert.equal(holdForFilm([process.execPath, "-e", "process.exit(3)"], { lock }), 3);
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    assert.equal(holdForFilm([process.execPath, "-e", "process.exit(3)"], { lock, slotLock }), 3);
     const killed = [process.execPath, "-e", "process.kill(process.pid, 'SIGTERM')"];
     for (const platform of ["linux", "darwin"]) {
       if (platform === "linux" && spawnSync("flock", ["--version"]).status !== 0) continue;

@@ -186,7 +186,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  const lockWaitS = waitForQueuedReadings(PERF_LOCK);
+  waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
@@ -197,7 +197,6 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         seed: 7,
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
-        lockWaitS,
       }),
     { repo },
   );
