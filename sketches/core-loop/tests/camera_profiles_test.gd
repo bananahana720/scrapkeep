@@ -22,9 +22,10 @@ class Tuning:
 
 class Target:
 	var state := BallState.new()
+	var at := Vector3.ZERO
 
 	func shown_position() -> Vector3:
-		return Vector3.ZERO
+		return at
 
 
 func _process(_delta: float) -> bool:
@@ -33,6 +34,10 @@ func _process(_delta: float) -> bool:
 	_boss()
 	_lock()
 	_combined()
+	for hz in [30, 60, 90, 120]:
+		_roll(hz)
+		_bank(hz)
+	_roll_exits()
 	quit(_t.verdict())
 	return true
 
@@ -46,9 +51,91 @@ func _rig() -> Array:
 	return [cam, target]
 
 
-func _step(cam, frames: int) -> void:
+func _step(cam, frames: int, delta := DT) -> void:
 	for i in frames:
-		cam._process(DT)
+		cam.target.at += cam.target.state.velocity * delta
+		cam._process(delta)
+
+
+func _drive(cam: ChaseCamera, velocity: Vector3, hz: int, frames: int) -> Vector2:
+	cam.target.state.velocity = velocity
+	_step(cam, frames, 1.0 / hz)
+	# This rig steps between physics ticks. Put the mount at the unobstructed end
+	# of the arm to measure the actual camera projection.
+	var mount := cam.cam.get_parent() as Node3D
+	mount.position = Vector3.BACK * cam.arm.spring_length
+	return cam.cam.unproject_position(cam.target.shown_position()) / root.get_visible_rect().size
+
+
+func _roll(hz: int) -> void:
+	var cam: ChaseCamera = _rig()[0]
+	cam.target.state.grounded = true
+	var aim := cam.aim_forward()
+	var heading := cam.yaw_basis()
+	var cruise := Vector3.FORWARD * 16.0
+	var centre := _drive(cam, cruise, hz, hz * 2)
+	var size := root.get_visible_rect().size
+	var top := cam.cam.unproject_position(cam.target.shown_position() + cam.cam.global_basis.y) / size
+	var radius := centre.y - top.y
+	_t.check("%d Hz the shell clears the reticle and the bottom bar" % hz,
+		top.y > 0.55 and centre.y + radius < 0.865, "centre %s, radius %.3f" % [centre, radius])
+	_t.check("%d Hz the rolling ball fills about a fifth of the picture" % hz, radius * 2.0 >= 0.19, "diameter %.3f" % (radius * 2.0))
+	var cruise_fov := cam.cam.fov
+	var distance := cam.cam.global_position.distance_to(cam.target.shown_position())
+	var sprint := _drive(cam, cruise * 2.0, hz, hz * 2)
+	var sprint_distance := cam.cam.global_position.distance_to(cam.target.shown_position())
+	_t.check("%d Hz the camera opens up and pulls back at speed" % hz,
+		cam.cam.fov > cruise_fov + 3.0 and sprint_distance > distance and sprint.y > 0.62, "fov %.2f, centre %s" % [cam.cam.fov, sprint])
+	var right := _drive(cam, cruise + Vector3.RIGHT * 8.0, hz, hz)
+	var left := _drive(cam, cruise + Vector3.LEFT * 8.0, hz, roundi(hz * 0.45))
+	_t.check("%d Hz both turns leave room in the direction of travel" % hz, right.x < 0.48 and left.x > 0.52, "right %s, left %s" % [right, left])
+	_t.check("%d Hz following a turn preserves aim and steering" % hz, cam.aim_forward().is_equal_approx(aim) and cam.yaw_basis().is_equal_approx(heading))
+	cam.target.state.grounded = false
+	var drop := _drive(cam, cruise + Vector3.DOWN * 22.0, hz, hz)
+	_t.check("%d Hz a running drop keeps the ball in the lower third and close" % hz,
+		drop.y > 0.64 and drop.y < 0.80 and cam.cam.global_position.distance_to(cam.target.shown_position()) < 9.0, "centre %s" % drop)
+	cam.free()
+
+
+func _bank(hz: int) -> void:
+	var cam: ChaseCamera = _rig()[0]
+	var aim := cam.aim_forward()
+	var velocity := Vector3.FORWARD * 18.0
+	cam.target.state.grounded = true
+	cam.target.state.contact_normal = Vector3(-0.8, 0.6, 0.0)
+	_drive(cam, velocity, hz, hz)
+	var bank := cam.roll_angle()
+	_t.check("%d Hz the lens banks with a steep wall without turning the reticle" % hz,
+		bank > 0.07 and bank < 0.15 and cam.aim_forward().is_equal_approx(aim), "bank %.4f" % bank)
+	cam.target.state.grounded = false
+	cam.target.state.contact_normal = Vector3.UP
+	_drive(cam, velocity, hz, roundi(hz * 0.1))
+	_t.check("%d Hz a short skip retains some bank" % hz, cam.roll_angle() > bank * 0.55 and cam.roll_angle() < bank)
+	cam.target.state.grounded = true
+	_drive(cam, velocity, hz, hz)
+	_t.near("%d Hz level ground brings the horizon back" % hz, cam.roll_angle(), 0.0, 0.001)
+	cam.free()
+
+
+func _roll_exits() -> void:
+	var cam: ChaseCamera = _rig()[0]
+	var velocity := Vector3.FORWARD * 18.0
+	_drive(cam, velocity, 90, 90)
+	cam.shoulder_target = 1.0
+	_drive(cam, velocity, 90, 8)
+	_t.check("the mounted view takes over all the lead", cam.look_ahead_offset().is_zero_approx())
+	cam.shoulder_target = 0.0
+	cam.set_lock(Vector3.FORWARD)
+	_drive(cam, velocity, 90, 180)
+	_t.near("a lock keeps its reach at speed", cam.arm.spring_length, 12.0, 0.01)
+	cam.set_lock(null)
+	cam.reduced_motion = true
+	cam.target.state.grounded = true
+	cam.target.state.contact_normal = Vector3(-0.8, 0.6, 0.0)
+	_drive(cam, velocity, 90, 180)
+	_t.near("reduced motion keeps the horizon level on a slope", cam.roll_angle(), 0.0, 0.001)
+	_t.check("reduced motion settles without turn lead or arm lift", cam.look_ahead_offset().length() < 0.001 and absf(cam.arm.rotation.x - cam.pitch) < 0.001)
+	cam.free()
 
 
 func _fov_cap() -> void:
