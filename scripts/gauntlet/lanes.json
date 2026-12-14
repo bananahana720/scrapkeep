@@ -38,7 +38,7 @@
       "judge": "a crowd of 50+ enemies: density, threat readability, the player stays readable, crowd VFX and performance",
       "bar": "Deep Rock Galactic: Survivor",
       "areas": "src/combat horde, enemy LOD and crowd visuals",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn chaser 25; spawn swarm_remnant 15; spawn lobber 8; wait 30; mark horde; press forward 0.7; wait 60; press fire; press right 0.5; wait 90; release all; press forward 0.7; wait 30; release all; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 110; kit auto on; god on; warp ahead 116; wait 15; hud off; spawn chaser 36; spawn swarm_remnant 5; spawn lobber 7; wait 18; mark horde; press fire; press forward 0.4; wait 20; release forward; press right 0.45; wait 13; release right; press back 0.53; press look_down 0.77; wait 18; release look_down; release back; press haul; wait 12; release haul; press forward 0.74; wait 29; press look_left 0.81; wait 23; release look_left; wait 16; release forward; press right 0.55; wait 15; release right; press back 0.62; wait 16; release back; press forward 0.75; wait 18; release all; mark end; assert finite; quit"
     },
     {
       "key": "ui",
