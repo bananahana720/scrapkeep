@@ -24,7 +24,6 @@ const HP := 60.0
 const SCRAP := 3
 const ACCENT := Color("ffb070")
 const BODY_PAINT := Color("3c658c")
-const HULL_GLOW := 0.12
 
 const REAR_SHIFT := Vector3(0.0, 0.3, 0.7)
 const REAR_PITCH := 42.0
@@ -231,13 +230,12 @@ static func _parts() -> Array:
 				_warned_asset = true
 				push_warning("chaser: surface has no material; using default finish")
 			var slot := surface_material.resource_name if surface_material != null else ""
-			# Vertex alpha weights the wind-up and hit light. Keep the slit dark
-			# inside the bright visor so a charging face still has a direction.
+			# Only the visor carries the charge. The hull and the sight slit stay shaded.
 			var color := Color(Palette.CHARCOAL, 0.0)
 			match slot:
 				"fleet_paint":
 					body = i
-					color = Color(BODY_PAINT, HULL_GLOW)
+					color = Color(BODY_PAINT, 0.0)
 				"requisition_tag":
 					color = Palette.BRASS
 			skin.add_surface(mesh, i, Transform3D.IDENTITY, color)
@@ -732,12 +730,13 @@ func _cue_advance(delta: float) -> void:
 
 
 func _paint_cue() -> void:
+	if _flash > 0.0:
+		return
 	var row := cue_state()
 	if row == "":
 		if _cue_painted:
 			_cue_painted = false
-			if _flash <= 0.0:
-				_apply_rest_look()
+			_apply_rest_look()
 		return
 	_cue_painted = true
 	var emit_c := EventKinds.state_color(row)

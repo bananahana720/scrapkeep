@@ -62,6 +62,7 @@ signal attack_phase(facts: Dictionary)
 const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
 const STRIKE_FRAMES := 2
+const DEFAULT_HIT_FLASH_SECONDS := 0.12
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
@@ -727,6 +728,7 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 func flash() -> void:
 	_flash = 1.0
+	_paint_flash()
 
 
 func is_dead() -> bool:
@@ -1411,20 +1413,24 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 			gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
 
 
+func _paint_flash() -> void:
+	var w := FlashGuard.whiten(_flash)
+	var e := FlashGuard.spike(0.0, _flash * 2.0)
+	var emit_c := EventKinds.role_color("neutral")
+	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, e)
+	if _material != null:
+		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+		_material.emission_enabled = true
+		_material.emission = emit_c
+		_material.emission_energy_multiplier = e
+
+
 func _update_flash(delta: float) -> void:
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _flash > 0.0:
-		_flash = maxf(0.0, _flash - delta * 2.5)
-		var w := FlashGuard.whiten(_flash)
-		var e := FlashGuard.spike(0.0, _flash * 2.0)
-		var emit_c := EventKinds.role_color("neutral")
-		_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, e)
-		if _material != null:
-			_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
-			_material.emission_enabled = true
-			_material.emission = emit_c
-			_material.emission_energy_multiplier = e
+		_flash = maxf(0.0, _flash - delta / DEFAULT_HIT_FLASH_SECONDS)
+		_paint_flash()
 		if _flash <= 0.0:
 			_apply_rest_look()
 	if _strike_frames > 0:

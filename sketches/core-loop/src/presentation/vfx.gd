@@ -925,11 +925,11 @@ func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 			_heavy_struck_count += 1
 			_struck_glyph_at = _clock
 	var grow := 1.0 + MIGHT_GLYPH * might
-	var hit_at := enemy.global_position + Vector3.UP * 0.6
-	glyph("enemy_struck", hit_at, 0.4 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.14 + 0.08 * might,
+	var ball_pos: Vector3 = player.shown_position()
+	var hit_at := ImpactSpray.contact_point(enemy, ball_pos)
+	glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
 		Vector3.ZERO, "", _hot("enemy_struck"))
 	if force >= 20.0 and not (camera != null and camera.get("reduced_motion") == true):
-		var ball_pos: Vector3 = player.shown_position()
 		var toward: Vector3 = hit_at - ball_pos
 		var slash_dir: Vector3 = (toward.normalized() + Vector3.UP * 0.35).normalized() if toward.length_squared() > 0.01 else Vector3.UP
 		var accent := Palette.ARC.lerp(player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER, 0.35)
