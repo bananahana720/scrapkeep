@@ -20,6 +20,11 @@ class Flat:
 		return 0.0
 
 
+class Ledge:
+	func height(_x: float, z: float) -> float:
+		return clampf(z + 2.0, 0.0, 2.0) * 3.5 + maxf(z, 0.0) * 0.5
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -111,6 +116,8 @@ func _run() -> void:
 	volley.free()
 	lead.drop_formation_lane()
 	lead.free()
+	if DisplayServer.get_name() != "headless":
+		await _ledge_read()
 	await _chaser_read()
 	_stage.free()
 	if had_horde:
@@ -206,6 +213,21 @@ func _pixels(rush: Node3D, dive: Node3D, volley: Node3D) -> void:
 	_t.check("Spent dirt clears behind the moving body", _difference(charged, ground, 0.0, -2.0) < 0.02)
 	_t.check("The body still warns ahead of contact", _difference(charged, ground, 0.0, 3.0) > 0.05)
 	_t.check("The painted retreat changes no committed hit shape", rush.contains(Vector3(0.0, 0.0, -2.0)))
+
+
+func _ledge_read() -> void:
+	_camera.position = Vector3(0, 22, 0)
+	_camera.look_at(Vector3.ZERO, Vector3.FORWARD)
+	var bare := await _frame()
+	var lane := Telegraph.lane(_stage, Ledge.new(), Threat.Type.LANE, Vector3.FORWARD * 5.5, Vector3.BACK,
+		11.0, 2.8, 3.5, Chaser.WINDUP)
+	lane.set_progress(0.88)
+	var marked := await _frame()
+	for x in [0.0, 1.29]:
+		_t.check("No fill or rim on the cliff at x=%.2f" % x, _difference(marked, bare, x, -1.0) < 0.02)
+		_t.check("The warning continues up the walkable ramp at x=%.2f" % x,
+			_difference(marked, bare, x, 2.0) > 0.04)
+	lane.free()
 
 
 func _chaser_read() -> void:

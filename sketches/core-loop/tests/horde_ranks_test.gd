@@ -32,6 +32,7 @@ func _run() -> void:
 		await _approach(hz, false)
 		await _approach(hz, true)
 		_incoming(hz)
+		_converging(hz)
 	Engine.physics_ticks_per_second = hz_before
 	quit(_t.verdict())
 
@@ -110,5 +111,36 @@ func _incoming(hz: int) -> void:
 		Enemy.step_lod_batch_fast(pair, 1.0 / hz, tick, true, target, target.ball_position(), live, true, true, terrain)
 	_t.check("A lone incoming runner resumes pursuit at %d Hz" % hz,
 		pair[0].position.z - before.z > 1.9 and pair[0].velocity.z > 4.4, str(pair[0].velocity))
+	stage.free()
+	AttackBudget.reset_tree(self)
+
+
+func _converging(hz: int) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var target := Target.new()
+	var terrain := Flat.new()
+	var live := func(): return true
+	var front: Array[Chaser] = []
+	for i in 4:
+		var actor := Chaser.new()
+		actor.setup(target, terrain, stage, live, 1.0)
+		actor.position = Vector3(0.0, 1.5, -26.0)
+		stage.add_child(actor)
+		if actor.lod_slot_id() % 2 != 0:
+			actor.free()
+			continue
+		actor.set_lod_tier(Enemy.LodTier.FAR)
+		actor.set_lod_horde_context(42, true)
+		front.append(actor)
+	var tick := Engine.get_physics_frames()
+	for i in hz:
+		tick += 1
+		Enemy.step_lod_batch_fast(front, 1.0 / hz, tick, true, target, target.ball_position(), live, true, true, terrain)
+	var gap := absf(front[0].position.x - front[1].position.x)
+	_t.check("Two converging leads open separate paths at %d Hz" % hz, gap > 2.1 and gap < 3.6, str(gap))
+	for actor in front:
+		_t.check("Each lead keeps closing at %d Hz" % hz, actor.position.z > -22.5 and actor.position.z <= -21.49,
+			str(actor.position))
 	stage.free()
 	AttackBudget.reset_tree(self)

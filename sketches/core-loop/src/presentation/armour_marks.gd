@@ -105,7 +105,11 @@ func _badge(enemy: Node3D) -> void:
 	var armour := DamageFamilies.armour_of(enemy)
 	if armour == "" or not known(armour):
 		return
-	enemy.add_child(icon_view(_icon_mesh, _icon_material))
+	# A first armour read can badge the crew several frames after it switched
+	# to distant silhouettes. Start in the same state as the rest of the rig.
+	var icon := icon_view(_icon_mesh, _icon_material)
+	icon.visible = not (enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered())
+	enemy.add_child(icon)
 
 
 static func _badge_tri(st: SurfaceTool, a: Vector3, ua: Vector2, b: Vector3, ub: Vector2, c: Vector3, uc: Vector2, n: Vector3) -> void:
