@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 var t := T.new("highdraft_skyline_test")
@@ -22,6 +23,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_render_slot()
+	var rope := HighdraftFx.HaulRope.new([Vector3.ZERO, Vector3(3, -4, 0), Vector3(3, -4, 0), Vector3(3, -4, 15)])
+	t.near("haul rope includes the sloped span", rope.length, 20.0)
+	t.eq("a bucket reaches the joint at a quarter turn", rope.along(0.25), Vector3(3, -4, 0))
+	t.eq("bucket spacing follows the cable through a repeated point", rope.along(0.5), Vector3(3, -4, 5))
+	t.eq("the last bucket reaches the far tower", rope.along(1.0), Vector3(3, -4, 15))
 	for park in ["park_islands", "park_crown"]:
 		var map := ParkMap.new("res://src/world/park/%s.json" % park)
 		var stage := Node3D.new()
@@ -144,6 +150,9 @@ func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 
 
 func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:
+	var shear := fx.get_node("HighdraftWindShear").material_override as ShaderMaterial
+	var was_guarded := FlashGuard.on
+	FlashGuard.on = false
 	fx.reduced_motion = false
 	var seconds := 0.0
 	for hz in [60, 90, 120]:
@@ -151,6 +160,7 @@ func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:
 			fx.step(1.0 / hz, Vector3.INF)
 		seconds += 1.0
 		t.near("wind at %d Hz" % hz, material.get_shader_parameter("wind_seconds"), seconds)
+		t.near("low ribbons at %d Hz" % hz, shear.get_shader_parameter("wind_seconds"), seconds)
 		t.near("gliders at %d Hz" % hz, fleet.get_shader_parameter("wind_seconds"), seconds)
 	fx.frozen = true
 	fx.step(2.0, Vector3.INF)
@@ -163,6 +173,8 @@ func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:
 	fx.reduced_motion = false
 	fx.step(0.1, Vector3.INF)
 	t.near("wind resumes without a jump", material.get_shader_parameter("wind_seconds"), seconds + 0.1)
+	t.near("low ribbons resume in step", shear.get_shader_parameter("wind_seconds"), seconds + 0.1)
+	FlashGuard.on = was_guarded
 
 
 func _flight(fx: Node, rider: Rider) -> void:

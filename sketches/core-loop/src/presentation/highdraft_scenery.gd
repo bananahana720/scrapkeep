@@ -1239,16 +1239,15 @@ static func _tramways(root: Node3D, state: Node, map, ground: Callable, dress: D
 		return
 	root.add_child(_line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06))
 	var count := BUCKETS_PER_LINE * (haul.size() - 1)
-	state.buckets.append({"path": rope, "count": count, "phase": 0.0})
+	var cable := HighdraftFx.HaulRope.new(rope)
 	var hung: Array[Transform3D] = []
 	for k in count:
-		hung.append(Transform3D(Basis.IDENTITY, HighdraftFx.along(rope, (k + 0.5) / float(count))))
+		hung.append(Transform3D(Basis.IDENTITY, cable.along((k + 0.5) / float(count))))
 	var view := _multi(root, "OreBuckets", bucket, hung)
 	if view == null:
-		state.buckets.clear()
 		return
 	view.custom_aabb = view.custom_aabb.grow(40.0)
-	state.buckets[0]["view"] = view
+	state.buckets.append({"rope": cable, "view": view})
 
 
 static func _rods(root: Node3D, state: Node, map, ground: Callable, dress: Dictionary) -> void:
