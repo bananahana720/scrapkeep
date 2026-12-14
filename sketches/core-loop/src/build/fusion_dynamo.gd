@@ -75,6 +75,7 @@ void fragment() {
 
 var _mesh: ArrayMesh
 var _material := ShaderMaterial.new()
+var _focus := Vector4.INF
 
 
 func _init() -> void:
@@ -93,7 +94,9 @@ func _init() -> void:
 
 
 func focus(ball: Vector4) -> void:
-	_material.set_shader_parameter(&"focus_ball", ball)
+	if ball != _focus:
+		_focus = ball
+		_material.set_shader_parameter(&"focus_ball", ball)
 
 
 func light(node: MeshInstance3D, forms: Vector2, primary: Color, secondary: Color) -> void:

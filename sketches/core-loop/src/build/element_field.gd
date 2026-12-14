@@ -153,6 +153,8 @@ var _zaps: Array[Dictionary] = []
 var _shard_pool: Array[MeshInstance3D] = []
 var _puff_pool: Array[MeshInstance3D] = []
 var _zap_pool: Array[MeshInstance3D] = []
+var _fx_lists := [_shards, _puffs, _zaps]
+var _fx_pools := [_shard_pool, _puff_pool, _zap_pool]
 var _preview_pool: Array[MeshInstance3D] = []
 var _zone_pool: Array[MeshInstance3D] = []
 var _slab_pool: Array[Dictionary] = []
@@ -1565,10 +1567,11 @@ static func wave_form(element: String, color: Color) -> float:
 func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void:
 	_evict_puffs()
 	var node := _acquire_puff()
-	node.mesh = _flash_ring_mesh()
 	if _wave_material == null:
 		_wave_material = _fx_material(WAVE_SHADER)
-	node.material_override = _wave_material
+	if node.material_override != _wave_material:
+		node.mesh = _flash_ring_mesh()
+		node.material_override = _wave_material
 	var first := element.get_slice("+", 0)
 	var second := element.get_slice("+", 1) if element.contains("+") else first
 	var main := wave_form(first, color)
@@ -2073,11 +2076,9 @@ func _process(delta: float) -> void:
 			var node: MeshInstance3D = zone["node"]
 			if is_instance_valid(node):
 				node.rotation.y = 0.0 if MotionPrefs.reduced_motion else _flicker * 0.72
-	var lists := [_shards, _puffs, _zaps]
-	var pools := [_shard_pool, _puff_pool, _zap_pool]
 	for li in 3:
-		var list: Array[Dictionary] = lists[li]
-		var pool: Array[MeshInstance3D] = pools[li]
+		var list: Array[Dictionary] = _fx_lists[li]
+		var pool: Array[MeshInstance3D] = _fx_pools[li]
 		var i: int = list.size() - 1
 		while i >= 0:
 			var fx: Dictionary = list[i]

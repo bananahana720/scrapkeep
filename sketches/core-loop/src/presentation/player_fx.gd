@@ -366,12 +366,16 @@ func _draw_dunk_glow() -> void:
 	var share := clampf(dunk.left() / dunk.WINDOW, 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(1.0 + 1.5 * (1.0 - share)))
 	var colour: Color = record["color"]
-	_dunk_coil.albedo_color = Color(colour.r, colour.g, colour.b, 0.78)
-	_dunk_coil.emission = colour
+	var recolor := not _dunk_glow.visible or _dunk_coil.emission != colour
+	if recolor:
+		_dunk_coil.albedo_color = Color(colour.r, colour.g, colour.b, 0.78)
+		_dunk_coil.emission = colour
 	_dunk_coil.emission_energy_multiplier = FlashGuard.spike(DUNK_EMISSION, DUNK_EMISSION * (1.0 + 0.6 * pulse))
 	var lit := ceili(share * DUNK_PIPS)
 	for i in _dunk_pips.size():
 		var burning := i < lit
+		if not recolor and _dunk_pip_lit[i] == burning:
+			continue
 		_dunk_pip_lit[i] = burning
 		_dunk_pips[i].albedo_color = Color(colour.r, colour.g, colour.b, 0.88) if burning else Color(INK.r, INK.g, INK.b, 0.35)
 		_dunk_pips[i].emission = colour if burning else Color.BLACK
@@ -1605,7 +1609,8 @@ func _draw_aura(delta: float) -> void:
 	var mm := _aura.multimesh
 	var n := _mote_colors.size()
 	var previous := mm.visible_instance_count
-	mm.visible_instance_count = n
+	if previous != n:
+		mm.visible_instance_count = n
 	if n == 0:
 		return
 	_mote_flare = maxf(0.0, _mote_flare - delta * 6.0)
@@ -1616,6 +1621,10 @@ func _draw_aura(delta: float) -> void:
 	var stretch := 1.0 + (clampf(speed / 30.0, 0.0, 1.0) * 3.0 if might_tier(might) >= 2 else 0.0)
 	var along := v / speed if speed > 0.5 else Vector3.FORWARD
 	var tilt := Basis(Vector3.RIGHT, 0.45)
+	var size := (0.8 + 0.5 * might) * (1.0 + 0.9 * _mote_flare)
+	var basis := Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT)
+	basis = basis.scaled(Vector3(size, size, size * stretch))
+	var whiten := FlashGuard.whiten(0.6 * _mote_flare)
 	for i in n:
 		var arrive: float = _mote_arrive.get(i, 1.0)
 		if arrive < 1.0:
@@ -1624,12 +1633,9 @@ func _draw_aura(delta: float) -> void:
 		var angle := _clock * (1.6 + 0.8 * might) + TAU * float(i) / float(n)
 		var ring := tilt * Vector3(cos(angle), 0.0, sin(angle)) * MOTE_RADIUS * (1.0 + 0.15 * might)
 		var at := centre + ring + Vector3.UP * (1.0 - ease(arrive, 0.4)) * 4.0
-		var size := (0.8 + 0.5 * might) * (1.0 + 0.9 * _mote_flare)
-		var basis := Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT)
-		basis = basis.scaled(Vector3(size, size, size * stretch))
 		mm.set_instance_transform(i, Transform3D(basis, at))
 		var c: Color = heat_tint(_mote_colors[i])
-		mm.set_instance_color(i, c.lerp(Color.WHITE, FlashGuard.whiten(0.6 * _mote_flare)))
+		mm.set_instance_color(i, c.lerp(Color.WHITE, whiten))
 		if i >= previous:
 			mm.reset_instance_physics_interpolation(i)
 
@@ -2234,8 +2240,10 @@ func _draw_weapon_fx(delta: float) -> void:
 	if _halo != null:
 		_halo.reduced_motion = reduced_motion
 		_halo.step(delta)
-	_step_flashes(delta)
-	_step_casings(delta)
+	if _flashes.visible:
+		_step_flashes(delta)
+	if _casings.visible:
+		_step_casings(delta)
 
 
 func _rivet_shot(from: Vector3, dir: Vector3) -> void:

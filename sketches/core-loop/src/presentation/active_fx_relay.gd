@@ -91,6 +91,8 @@ var _ids: Array[int] = []
 var _tick := -1
 var _kind := ""
 var _hop := -1
+var _impact := Vector3.INF
+var _focus := Vector3.INF
 
 
 func _init() -> void:
@@ -167,7 +169,8 @@ func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) 
 		_hop = hop
 		if not _meshes.has(form):
 			_meshes[form] = _profile_mesh(form)
-		mesh = _meshes[form]
+		if mesh != _meshes[form]:
+			mesh = _meshes[form]
 		global_position = tip if hop == 0 else _contacts[hop - 1]
 		var span := _contacts[hop] - global_position
 		custom_aabb = AABB().expand(span).grow(5.0)
@@ -179,6 +182,11 @@ func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) 
 	var strike := maxf(0.0, (elapsed - FLIGHT) / STRIKE)
 	var flash := 1.0 - smoothstep(0.16, 0.56, strike) if flight >= 1.0 else 0.0
 	var wave := smoothstep(0.24, 0.96, strike)
-	set_instance_shader_parameter(&"impact", Vector3(flash, wave, 2.15 if hop > 0 else 1.12))
+	var impact := Vector3(flash, wave, 2.15 if hop > 0 else 1.12)
+	if impact != _impact:
+		_impact = impact
+		set_instance_shader_parameter(&"impact", impact)
 	set_instance_shader_parameter(&"beat", Vector3(flight, strike, FlashGuard.info(1.0)))
-	set_instance_shader_parameter(&"focus_ball", Vector4(center.x, center.y, center.z, Tuning.RADIUS))
+	if center != _focus:
+		_focus = center
+		set_instance_shader_parameter(&"focus_ball", Vector4(center.x, center.y, center.z, Tuning.RADIUS))
