@@ -33,6 +33,8 @@ var _arc_meshes: Array[MeshInstance3D] = []
 var _edge_meshes: Array[MeshInstance3D] = []
 var _backing_meshes: Array[MeshInstance3D] = []
 var _backing_material: StandardMaterial3D
+var _spill: MeshInstance3D
+var _spill_mat: ShaderMaterial
 var _arc_materials: Array[StandardMaterial3D] = []
 var _crack_back: MeshInstance3D
 var _crack_mark: MeshInstance3D
@@ -61,6 +63,15 @@ func bind(warden: Node3D) -> void:
 	top_level = true
 	_backing_material = _material()
 	_backing_material.render_priority = PRIORITY - 1
+	if warden is WardenBody and warden.uses_anchor_body():
+		_spill = MeshInstance3D.new()
+		_spill.name = "ChargeSpill"
+		_spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_spill_mat = ShaderMaterial.new()
+		_spill_mat.shader = preload("res://src/presentation/warden_ring.gdshader")
+		_spill_mat.render_priority = PRIORITY - 2
+		_spill.material_override = _spill_mat
+		add_child(_spill)
 	for i in ARCS:
 		var backing := MeshInstance3D.new()
 		backing.name = "Backing%d" % i
@@ -256,6 +267,10 @@ func _sync() -> void:
 		_last_mark_col = m_col
 		_mark_material.albedo_color = m_col
 	_sync_phase_chevrons()
+	if _spill != null:
+		var charge: float = _warden.charge_fraction()
+		_spill_mat.set_shader_parameter("ring", Vector4(float(_warden.chunks_left()), charge,
+			float(open_now()), FlashGuard.info(1.0 - _sweep_fade)))
 
 
 func _sync_phase_chevrons() -> void:
@@ -335,6 +350,8 @@ func _build(foot: Vector3) -> void:
 	_points.clear()
 	global_position = foot
 	var mid := _radius()
+	if _spill != null:
+		_spill.mesh = _spill_mesh(foot, mid)
 	for i in ARCS:
 		var span := _span(i)
 		var tool := SurfaceTool.new()
@@ -352,6 +369,25 @@ func _build(foot: Vector3) -> void:
 		_backing_meshes[i].mesh = _backing(foot, span, mid)
 		_edge_meshes[i].mesh = _edge(foot, span, mid)
 	_crack_index = -2
+
+
+func _spill_mesh(foot: Vector3, mid: float) -> ArrayMesh:
+	# Fit the glow to the same terrain samples as the pips, including sloped banks.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bands := [-3.2, -BAND * 0.5, BAND * 0.5, 3.2]
+	for i in ARCS:
+		var span := _span(i)
+		st.set_uv2(Vector2(i, 0.0))
+		for s in STEPS:
+			for band in bands.size() - 1:
+				for corner in [0, 1, 3, 0, 3, 2]:
+					var t := float(s + (corner >> 1)) / STEPS
+					var offset: float = bands[band + (corner & 1)]
+					st.set_uv(Vector2(t, offset / 3.2))
+					st.add_vertex(_point(foot, lerpf(span.x, span.y, t), mid + offset))
+	st.index()
+	return st.commit()
 
 
 func _append_chevron(tool: SurfaceTool, foot: Vector3, angle: float, r_base: float) -> void:

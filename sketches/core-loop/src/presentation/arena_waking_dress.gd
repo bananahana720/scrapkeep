@@ -1,5 +1,6 @@
 extends Node3D
 
+const Shaft := preload("res://src/presentation/arena_waking_shaft.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -40,6 +41,7 @@ uniform vec4 amber_color : source_color;
 uniform vec4 ancient_color : source_color;
 uniform float phase_heat = 0.0;
 uniform float stagger_open = 0.0;
+uniform float stroke = 0.0;
 uniform float panel_pitch = 4.0;
 uniform float seam_width = 0.12;
 varying vec3 local_at;
@@ -79,6 +81,12 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, heat_tint * 1.15, clamp(heat_mask * (phase_heat * 0.65 + stagger_open * 0.75), 0.0, 0.85));
 	ROUGHNESS = mix(0.92, 0.64, bank_mask);
 	METALLIC = mix(0.0, 0.28, bank_mask);
+	float vent = (1.0 - smoothstep(0.045, 0.069, abs(rib_edge - 0.20))) * smoothstep(1.9, 2.4, local_at.y);
+	float grate = smoothstep(0.12, 0.30, fract(local_at.y * 1.4));
+	float pilot = max(vent * grate * (1.0 - coping_band), coping_band * amber_bay * 0.46);
+	vec3 patina = vec3(0.028, 0.058, 0.072) * (0.51 + tone * 0.44 + grain * 0.34 + rib_bevel * 0.50);
+	patina *= (1.0 - max(rib_seam * 0.85, horiz_seam * 0.67)) * (1.0 - coping_band);
+	EMISSION = patina * bank_mask + heat_tint * (0.17 + phase_heat * 0.42 + stroke * 0.75 + stagger_open) * pilot;
 }
 """
 const ENV_PROPERTIES := ["background_mode", "background_color", "ambient_light_source", "ambient_light_color", "ambient_light_energy", "reflected_light_source", "fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter"]
@@ -99,6 +107,7 @@ const FLOOR_PLATE_COLOR := Color("c8cdcf")
 var module
 var _parts := {}
 var _materials := {}
+var _decks := {}
 var _coping_ring_mesh: ArrayMesh
 var _reactor_light: OmniLight3D
 var _core_key: SpotLight3D
@@ -108,6 +117,7 @@ var _floor_pools := []
 var _light_values := {}
 var _dressed_parts := {}
 var _abyss_mat: ShaderMaterial
+var _shaft: Shaft
 var _phase := 1
 var _staggered := false
 var _clock := 0.0
@@ -262,7 +272,7 @@ func _build() -> void:
 	_floor(module.pad, "PitDressing")
 	var floors: Dictionary = module.floor_bodies()
 	for k in floors:
-		_floor(floors[k], "FloorDressing")
+		_floor(floors[k], "FloorDressing", k)
 	var walls := Node3D.new()
 	walls.name = "ShaftCutFaces"
 	add_child(walls)
@@ -278,6 +288,8 @@ func _build() -> void:
 			_put(wall_batches, file, Transform3D(Basis(Vector3.UP, angle).scaled(scale_), at))
 	_flush(walls, wall_batches)
 	_works()
+	_shaft = Shaft.new(_materials["stone"].get_shader_parameter("tex_grain"))
+	add_child(_shaft)
 	_dress_weak_parts()
 	_reactor_light = _light_pool.get_node_or_null("ReactorBounce") as OmniLight3D
 	if _reactor_light == null:
@@ -352,7 +364,10 @@ func _retire_floor(pools: Node3D) -> void:
 	pools.reparent(_light_pool, false)
 
 
-func _floor(body: StaticBody3D, node_name: String) -> void:
+func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
+	var deck := _materials["floor"].duplicate() as ShaderMaterial
+	deck.set_shader_parameter("pressure", Vector4.ZERO)
+	_decks[level] = deck
 	var skin := Node3D.new()
 	skin.name = node_name
 	skin.position.y = module.PAD_THICK * 0.5 + 0.015
@@ -361,7 +376,7 @@ func _floor(body: StaticBody3D, node_name: String) -> void:
 		if child is MeshInstance3D:
 			if child.name == "PadDeckMesh" and child.mesh is CylinderMesh:
 				child.mesh = EnemyBossCraft.waking_arena_pad(module.PAD_RADIUS, module.PAD_THICK)
-			child.material_override = _materials["rim_bank"] if child.name == "RimBankMesh" else _materials["floor"]
+			child.material_override = _materials["rim_bank"] if child.name == "RimBankMesh" else deck
 	if _coping_ring_mesh != null:
 		var coping := MeshInstance3D.new()
 		coping.name = "RimCopingRing"
@@ -512,8 +527,16 @@ func _step_phase_escalation(delta: float) -> void:
 	if FlashGuard.on:
 		_rim_heat = minf(_rim_heat, 0.72)
 	var rim_mat := _materials.get("rim_bank") as ShaderMaterial
+	var stroke = module.attack_motion()
+	var split: float = module.floor_warning_fraction()
+	var heat: float = stroke.wind + (0.0 if calm else stroke.recoil) + split
+	_shaft.step(_clock, heat, module.seconds_since_floor_drop(), module.last_drop_height())
+	var floor_mat := _decks[module.top_floor()] as ShaderMaterial
+	floor_mat.set_shader_parameter("pressure", Vector4(stroke.wind, 0.0 if calm else stroke.recoil, split, float(_staggered)))
+	floor_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
 	if rim_mat != null:
 		rim_mat.set_shader_parameter("phase_heat", _rim_heat)
+		rim_mat.set_shader_parameter("stroke", FlashGuard.info(heat))
 		rim_mat.set_shader_parameter("stagger_open", 1.0 if _staggered else 0.0)
 	if _abyss_mat != null:
 		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))

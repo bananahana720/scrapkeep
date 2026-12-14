@@ -7,6 +7,7 @@ const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -73,6 +74,7 @@ var _queued := 0
 var _dropping := 0
 var _drop_left := 0.0
 var _dropped_at := -INF
+var _drop_height := 0.0
 var _breach_floors := {}
 var _arena_dress
 var attacks: Array = []
@@ -84,6 +86,7 @@ var _pending: Array = []
 var _attack_clock := 0.0
 var _combo_left := -1
 var _family := ""
+var _motion := AttackRupture.Motion.new()
 var _last_warn := -INF
 var warnings: Array = []
 var _taught := {}
@@ -139,6 +142,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_phases = FightPhases.boss(BOSS_ID, ctx.events, FightPhases.BOSS_MAX)
 	_phases.enter(1, 0.0)
 	_clear_preview()
+	AttackRupture.prepare(self)
 	_dress = WakingDress.attach(self)
 	if weak.active():
 		_build_parts()
@@ -163,12 +167,14 @@ func exit_arena() -> void:
 	_dropping = 0
 	_drop_left = 0.0
 	_dropped_at = -INF
+	_drop_height = 0.0
 	_breach_floors.clear()
 	_clear_attacks()
 	_clear_preview()
 	_phases = null
 	landings.clear()
 	_family = ""
+	_motion = AttackRupture.Motion.new()
 	_last_warn = -INF
 	warnings.clear()
 	_taught.clear()
@@ -202,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	if _dropping != 0:
 		_drop_left -= delta
 		if _drop_left <= 0.0:
+			_drop_height = floors.floor_height(_dropping)
 			_free_body(_floor_bodies.get(_dropping))
 			_floor_bodies.erase(_dropping)
 			if weak.active():
@@ -241,6 +248,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _in_transition():
 		_lay_pending()
+	_motion.sample(warden, attacks)
 	_set_plating()
 	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty() or _in_transition():
 		return
@@ -310,6 +318,22 @@ func dropping_floor() -> int:
 	return _dropping
 
 
+func floor_warning_fraction() -> float:
+	return 1.0 - _drop_left / FLOOR_WARN if _dropping != 0 else 0.0
+
+
+func seconds_since_floor_drop() -> float:
+	return clock - _dropped_at
+
+
+func last_drop_height() -> float:
+	return _drop_height
+
+
+func attack_motion() -> AttackRupture.Motion:
+	return _motion
+
+
 func floor_bodies() -> Dictionary:
 	return _floor_bodies
 
@@ -373,6 +397,7 @@ func _lay_pending() -> void:
 	h.ground = Callable(self, "ground_height_at")
 	ctx.root.add_child(h)
 	(item["attack"]["hazards"] as Array).append(h)
+	AttackRupture.attach(h, d["family"])
 	_warned(String(d["id"]), h.warn_seconds)
 
 
@@ -712,13 +737,18 @@ func _seat_warden() -> void:
 		warden.global_position = Vector3(at.x, ground_height_at(at) + Warden.HALF_HEIGHT, at.z)
 
 
+func top_floor() -> int:
+	for k in range(1, floors.floor_count() + 1 if floors != null else 1):
+		if _floor_bodies.has(k):
+			return k
+	return 0
+
+
 func _top() -> float:
 	if not is_instance_valid(pad):
 		return -INF
-	for k in range(1, floors.floor_count() + 1 if floors != null else 1):
-		if _floor_bodies.has(k):
-			return _center.y + floors.floor_height(k)
-	return super()
+	var k := top_floor()
+	return _center.y + floors.floor_height(k) if k != 0 else super()
 
 
 func _bank_rise_at(point: Vector3) -> float:
