@@ -240,6 +240,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
         ahead: new Set(),
+        yieldOnActiveRead: true,
         slots: COORD_FILM_SLOTS,
         slotLock: coordSlotLock,
         queueDir: COORD_FILM_QUEUE_DIR,

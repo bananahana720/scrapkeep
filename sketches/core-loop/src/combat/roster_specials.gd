@@ -1,6 +1,22 @@
 extends RefCounted
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Paint := preload("res://src/core/palette.gd")
+
+const FITTINGS := {
+	"dispatcher": {"style": "Semaphores", "hinge": Vector3(0.78, 1.65, -1.45), "open": -0.98, "sweep": 1.1, "light": Paint.SODIUM},
+	"foreman": {"style": "HornBells", "hinge": Vector3(0.87, 2.25, -0.58), "size": 1.42, "sweep": -0.85, "light": Paint.SODIUM},
+	"splitter": {"heel": Vector2(0.8, 0.0), "boot": 1.38},
+	"splitter_pod": {"style": "FuseEars", "hinge": Vector3(0.29, 0.19, 0.47), "size": 0.84, "heel": Vector2(0.39, 0.07), "boot": 0.87},
+	"mag_trapper": {"style": "Poles", "hinge": Vector3(0.42, 1.37, 0.18), "sweep": 0.67, "light": Paint.SODIUM},
+	"hooker": {"style": "Barbs", "hinge": Vector3(0.46, 1.4, 0.21), "open": -0.35, "sweep": 0.73},
+	"deflector": {"style": "Bucklers", "hinge": Vector3(0.5, 1.16, 0.3), "open": -0.66, "sweep": 0.78},
+	"winch_drone": {"style": "HoistFins", "hinge": Vector3(0.59, 0.92, 0.32), "flutter": 0.28},
+	"linker": {"style": "Receiver", "hinge": Vector3(0.48, 1.26, 0.12), "open": -0.66, "sweep": 0.74},
+	"jolt_layer": {"style": "Fork", "hinge": Vector3(0.43, 1.08, 0.33), "sweep": 0.48},
+	"ramp_flipper": {"style": "Paddles", "hinge": Vector3(0.47, 1.22, 0.21), "open": -1.24, "sweep": 1.26, "light": Paint.SODIUM},
+	"boom_tender": {"style": "Floats", "hinge": Vector3(0.68, 0.47, 0.32), "open": -0.96, "sweep": 0.94},
+}
 
 const ROWS := {
 	"dispatcher": {"faction": "fleet", "role": "punisher", "mechanic": "tube_drop", "telegraph": Threat.Type.PROJECTILE, "holds": false,

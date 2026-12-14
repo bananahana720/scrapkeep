@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const Augments := preload("res://src/movement/augments.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
