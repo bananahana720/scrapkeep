@@ -72,6 +72,7 @@ var _mittens: MultiMesh
 var _rotors: MultiMesh
 var _disc: MeshInstance3D
 var _skewer: MeshInstance3D
+var _fish: MeshInstance3D
 var _axles: Array[Transform3D] = []
 var _resting := false
 var _ducklings: MultiMesh
@@ -84,6 +85,7 @@ var _blankets: Array[Transform3D] = []
 var _crossing := Crossing.new()
 var _decks: MultiMesh
 var _riders: Array[MeshInstance3D] = []
+var _streamers: Array[MeshInstance3D] = []
 var _boots: MultiMesh
 var _legs: MultiMesh
 var _gloves: MultiMesh
@@ -141,11 +143,12 @@ func plant(hub) -> void:
 	var fire: Node3D = hub.piece("camp_fire_pit")
 	if fire != null:
 		_skewer = shapes.cook_at(self, fire.transform)
+		_fish = _crossing.resident(self, "FlyingSupper", shapes.supper())
 	var play := Play.new()
 	_goose = _batch("PostGoose", play.duck(true), 1)
 	_ducklings = _batch("Ducklings", play.duck(false), FOLLOWERS + PADDLERS + Layout.NAPS.size() + 1)
 	_spray = _batch("Spray", play.spray(), PADDLERS * 5)
-	_steam = _batch("Steam", play.spray(Color("fff2d4")), 5)
+	_steam = _batch("Steam", play.spray(Color("fff2d4")), 9 if _fish != null else 5)
 	_ripples = _batch("Ripples", play.ripple(), PADDLERS * 2, true)
 	play.bath(self, Layout.BATH)
 	_bears = _batch("Dozers", play.dozer(), Layout.NAPS.size())
@@ -164,7 +167,9 @@ func plant(hub) -> void:
 	_legs = _batch("SkateLegs", play.trouser(), Play.RIDERS.size() * 2)
 	_gloves = _batch("SkateGloves", sleeve, Play.RIDERS.size() * 2)
 	for row: Dictionary in Play.RIDERS:
-		_riders.append(play.rider(self, row))
+		var rider := play.rider(self, row)
+		_riders.append(rider)
+		_streamers.append(play.streamers(rider, row))
 	_jumpers = _batch("Tumblers", play.cub(), 2)
 	_sleeves = _batch("Sleeves", sleeve, 4)
 	_board = play.teeter(self, Layout.ridge().translated_local(Layout.SPRING))
@@ -202,11 +207,11 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 	for index in _axles.size():
 		var spin := index * 2.4 + time * (0.58 + 0.19 * (index % 5))
 		_rotors.set_instance_transform(index, _axles[index].rotated_local(Vector3.BACK, spin))
+	_crossing.walk(time, visitor if motion else Vector3.INF)
 	if _skewer != null:
-		_skewer.rotation = Vector3(0.13 + 0.055 * sin(time * 3.5), 0.2 * sin(time * 2.3), 0.0)
+		_grill(time)
 	_play_catch(time)
 	_picnic(time)
-	_crossing.walk(time)
 	_paddle(time)
 	var local := _to_ridge * visitor if visitor.is_finite() else Vector3.INF
 	_race(time, _sprint.step(time, local, motion))
@@ -221,6 +226,22 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 		_mittens.set_instance_transform(index, arm.rotated_local(Vector3.BACK, -0.66))
 
 
+func _grill(time: float) -> void:
+	var flight := minf(fposmod(time, 2.26) / 0.94, 1.0)
+	var flick := sin(PI * smoothstep(0.0, 0.42, flight))
+	var land := sin(PI * smoothstep(0.71, 1.0, flight))
+	_skewer.rotation = Vector3(0.08 - 0.47 * flick + 0.14 * land, 0.2 * sin(time * 2.3), 0.0)
+	var spit := (_skewer.get_parent() as Node3D).transform * _skewer.transform
+	var grill := spit.translated_local(Meshes.SPIT).rotated_local(Vector3.UP, Meshes.SKEWER_YAW)
+	var fish := grill.translated_local(Vector3(0, 0.58, 1.07)).rotated_local(Vector3.UP, PI * 0.5)
+	fish.origin.y += 1.78 * sin(PI * flight)
+	_fish.transform = fish.rotated_local(Vector3.BACK, TAU * smoothstep(0.05, 0.96, flight))
+	for index in 4:
+		var rise := fposmod(1.31 * time + 0.25 * index, 1.0)
+		var puff := grill.translated_local(Vector3(0.34 * sin(time * 4.7 + index), 0.68 + rise * 1.32, 1.28))
+		_steam.set_instance_transform(5 + index, puff.scaled_local(Vector3.ONE * maxf(0.001, sin(PI * rise) * (1.0 - flick))))
+
+
 func _picnic(time: float) -> void:
 	for index in _pickers.size():
 		var picker := _pickers[index]
@@ -228,7 +249,7 @@ func _picnic(time: float) -> void:
 		picker.body.rotation.x = 0.54 * pluck
 		picker.hand.basis = Basis(Vector3.RIGHT, 1.6 + pluck) * Basis(Vector3.BACK, -0.66)
 	var spout := Layout.KETTLE + Vector3.UP * 0.18 + Layout.SPOUT.y * 1.16
-	for index in _steam.instance_count:
+	for index in 5:
 		var rise := fposmod(time * 0.89 + index * 0.2, 1.0)
 		var drift := Vector3(-0.55 * rise + 0.11 * sin(time * 4.4 + rise * 7.3), rise * 1.71, 0)
 		var puff := Layout.TEA_TABLE.translated_local(spout + drift)
@@ -316,6 +337,8 @@ func _skate(index: int, row: Dictionary, lap: Transform3D, phase: float, burst: 
 	var body := stance.translated_local(Vector3.UP * (0.09 + tuck)).rotated_local(Vector3.RIGHT, bend + 0.34 * push + 0.39 * manual)
 	body = body.rotated_local(Vector3.BACK, 0.22 - 0.35 * push - 0.38 * arc)
 	_riders[index].transform = body.scaled_local(Vector3(1 + bend * 0.24, 1 - bend, 1))
+	var flutter := 0.23 * sin(phase * TAU * 3.0) + arc * 0.47 - 0.59 * catch
+	_streamers[index].rotation = Vector3(flutter, 0.55 * sin(spin) - 0.28, 0.37 + 0.62 * push - arc)
 	for limb in 2:
 		var side := 1.0 if limb else -1.0
 		var kick := push if limb else 0.0
