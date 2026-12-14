@@ -158,7 +158,7 @@ func step(delta: float) -> void:
 		var shocks := _gauntlets.suspension(grade, delta)
 		stroke += shocks
 		if _ruff != null:
-			_ride(delta, heave, shocks.x - shocks.y, reduced)
+			_ride(delta, heave, shocks.x - shocks.y, speed, reduced)
 	if reduced:
 		stroke *= 0.16
 	if _gauntlets != null:
@@ -168,7 +168,7 @@ func step(delta: float) -> void:
 		_outriggers.step(delta, stroke, _phase, _recoil, _deployed, reduced, player)
 
 
-func _ride(delta: float, heave: float, roll: float, reduced: bool) -> void:
+func _ride(delta: float, heave: float, roll: float, speed: float, reduced: bool) -> void:
 	# A change of vertical speed loads the seat. Steady travel lets it settle.
 	if delta > 0.0:
 		_bounce.y = clampf(_bounce.y + _last_heave - heave, -1.0, 1.0)
@@ -177,8 +177,11 @@ func _ride(delta: float, heave: float, roll: float, reduced: bool) -> void:
 	var compress := smoothstep(0.0, 0.07, _impact_age) - smoothstep(0.11, 0.25, _impact_age)
 	var rebound := smoothstep(0.13, 0.27, _impact_age) - smoothstep(0.27, 0.58, _impact_age)
 	var motion := 0.16 if reduced else 1.0
-	var rise := clampf(_bounce.x + _impact * (rebound - compress), -1.0, 1.0) * motion
-	var bank := clampf(roll * 0.6, -0.24, 0.24) * motion
+	# Follow the alternating suspension cams even on a long, steady grade.
+	var travel := smoothstep(3.0, 13.0, speed)
+	var load := sin(_phase * 2.0) * travel
+	var rise := clampf(_bounce.x + _impact * (rebound - compress) + 0.65 * load, -1.0, 1.0) * motion
+	var bank := clampf(roll * 0.6 + sin(_phase) * travel * 0.21, -0.24, 0.24) * motion
 	var juice: Node3D = _record.player.juice_node()
 	var drop := clampf(-juice.position.y - 0.08, 0.0, 0.28) if juice != null else 0.0
 	var pose := _seat

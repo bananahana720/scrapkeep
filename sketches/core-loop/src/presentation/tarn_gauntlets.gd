@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Forge := preload("res://src/presentation/pilot_forge.gd")
+const Palette := preload("res://src/core/palette.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Contacts := preload("res://src/presentation/tarn_gauntlets_contacts.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
@@ -12,6 +13,10 @@ var _anchors: Array[Vector3] = []
 var _forearms: Array[Node3D] = []
 var _struts: Array[Node3D] = []
 var _contacts: Contacts
+var _effects: Node
+var _vanes: Node3D
+var _hinges: Array[Node3D] = []
+var _braces: Array[Node3D] = []
 var _upper: Array[Node3D] = []
 var _lower: Array[Node3D] = []
 var _rakes: Array[Node3D] = []
@@ -39,6 +44,10 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 	var rig := new()
 	rig._combat = combat
 	rig._contacts = Contacts.new(world)
+	if world != null:
+		rig._effects = world.get_node_or_null("PresentationFx")
+		rig._vanes = world.get_node_or_null("Presentation/PanelFx/InductionVanes")
+		events.near_miss.connect(rig._clear_ring)
 	var upper := _blade(true)
 	var lower := _blade(false)
 	var rakes := _rake_mesh()
@@ -52,9 +61,13 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 		rig._arms.append(arm)
 		rig._anchors.append(arm.position)
 		var link := Forge.mount(bank, "Hydraulic" + suffix, strut)
-		link.position = arm.position - Vector3(signf(arm.position.x) * 0.47, 0.29, -0.13)
 		rig._struts.append(link)
 		rig._forearms.append(Forge.mount(bank, "Forearm" + suffix, strut))
+		if rig._vanes != null:
+			rig._hinges.append(rig._vanes.get_node_or_null("Vane1" if suffix == "_L" else "Vane0"))
+			var brace := Forge.mount(bank, "VaneBrace" + suffix, strut)
+			brace.hide()
+			rig._braces.append(brace)
 		rig._upper.append(Forge.mount(arm, "Sickle", upper))
 		rig._lower.append(Forge.mount(arm, "Fang", lower))
 		rig._rakes.append(Forge.mount(arm, "Rake", rakes))
@@ -226,9 +239,22 @@ func _land(id: String, _at: Vector3, hits: int, _damage: float) -> void:
 			_flash()
 
 
+func _clear_ring(_kind: String, at: Vector3) -> void:
+	if not is_instance_valid(_effects):
+		return
+	# The near-miss chevron already flies high. Keep its ring above the ears too.
+	for cue in _effects.get_children():
+		if not (cue is MeshInstance3D and cue.visible and cue.mesh is TorusMesh and cue.global_position.is_equal_approx(at)):
+			continue
+		var material := cue.material_override as ShaderMaterial
+		if material != null and material.get_shader_parameter("tint") == Palette.AMBER:
+			cue.global_position += Vector3.UP * 1.85
+
+
 static func _connect_link(link: Node3D, end: Vector3) -> void:
 	var reach := end - link.position
-	var up := Vector3.BACK.cross(reach).normalized()
+	var axis := Vector3.BACK if absf(reach.z) < reach.length() * 0.95 else Vector3.UP
+	var up := axis.cross(reach).normalized()
 	link.basis = Basis(reach, up, reach.cross(up).normalized())
 
 
@@ -241,6 +267,11 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 	var load := 1.0 - smoothstep(0.065, 0.165, _elapsed)
 	var strike := smoothstep(0.065, 0.155, _elapsed) * (1.0 - smoothstep(0.19, 0.52, _elapsed))
 	var lift := smoothstep(0.0, 0.065, _elapsed) * load
+	# Match the vane carriage as the pod turns broadside under the camera.
+	var carriage := Basis.IDENTITY
+	var bank := _arms[0].get_parent() as Node3D
+	if is_instance_valid(_vanes) and _vanes.is_visible_in_tree():
+		carriage = bank.global_basis.inverse() * _vanes.global_basis
 	for index in 2:
 		var side := index * 2 - 1
 		var swing := sin(phase) * side * (0.044 + travel * 0.14)
@@ -282,19 +313,29 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 		var extension := smoothstep(0.85, 1.65, absf(roll) + absf(gape) * motion)
 		var reach := absf(stroke[index]) * 0.37 + spread * motion + extension * 0.29
 		var wrist := _anchors[index] + Vector3(side * reach, stroke[index], -stroke[index] * 0.6)
-		_arms[index].position = wrist
+		_arms[index].position = carriage * wrist
 		var link := _struts[index]
 		var forearm := _forearms[index]
-		forearm.position = link.position.lerp(wrist, 0.46) + Vector3(side * 0.06, 0.13, 0.12)
+		var base := _anchors[index] - Vector3(side * 0.47, 0.29, -0.13)
+		link.position = carriage * base
+		forearm.position = carriage * (base.lerp(wrist, 0.46) + Vector3(side * 0.06, 0.13, 0.12))
 		_connect_link(link, forearm.position)
-		_connect_link(forearm, wrist)
-		_arms[index].rotation = Vector3(0, side * minf(yaw, 0.98) * motion, side * roll)
+		_connect_link(forearm, _arms[index].position)
+		if not _braces.is_empty():
+			var brace := _braces[index]
+			var vane := _hinges[index]
+			brace.visible = is_instance_valid(vane) and vane.is_visible_in_tree()
+			if brace.visible:
+				brace.position = forearm.position
+				_connect_link(brace, bank.to_local(vane.global_position))
+		var turn := Basis.from_euler(Vector3(0, side * minf(yaw, 0.98) * motion, side * roll))
+		_arms[index].basis = carriage * turn
 		_upper[index].basis = Basis(Vector3.BACK, side * gape * motion).scaled_local(Vector3(side, 1, 1))
 		_lower[index].basis = Basis(Vector3.BACK, -side * gape * motion).scaled_local(Vector3(side, 1, 1))
-		_streak(index, side, cut, reduced)
+		_streak(index, side, cut, reduced, turn)
 
 
-func _streak(index: int, side: int, cut: float, reduced: bool) -> void:
+func _streak(index: int, side: int, cut: float, reduced: bool, turn: Basis) -> void:
 	var rake := _rakes[index]
 	var spark := _sparks[index]
 	var duration := 0.5 if _stroke in [Stroke.SLAM, Stroke.FINISH] else 0.32
@@ -302,7 +343,7 @@ func _streak(index: int, side: int, cut: float, reduced: bool) -> void:
 	spark.visible = not reduced and _flash_age < 0.19 and (_flash_side == 0 or _flash_side == side)
 	if not rake.visible and not spark.visible:
 		return
-	var outward := _arms[index].basis.transposed().scaled_local(Vector3(side, 1, 1))
+	var outward := turn.transposed().scaled_local(Vector3(side, 1, 1))
 	if rake.visible:
 		var span := _elapsed / duration
 		rake.position = outward * Vector3(0.12, 0.27 * sin(PI * span), 0.0)
