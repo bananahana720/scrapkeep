@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
+const Prefs := preload("res://src/core/motion_prefs.gd")
 
 var game
 var t := T.new("enemy_burrower_test")
@@ -54,12 +56,20 @@ func _spawn(offset: Vector3):
 
 
 func _attack() -> void:
+	facts.clear()
+	hits = 0
+	game.player.reset_to(ball)
+	await _frames(30)
 	var unit = await _spawn(Vector3(10.0, 0.0, 3.0))
 	t.check("spawns hidden", unit.hidden and unit.collision_layer == 0, "layer %d" % unit.collision_layer)
 	unit.attack_phase.connect(func(f: Dictionary): facts.append(f))
 	unit.hit_player.connect(func(_amount: float, _shove: Vector3): hits += 1)
 	unit.hp = 100000.0
 	unit._rest = 0.05
+	var stones = unit.find_child("BasaltClods", true, false)
+	var contact = unit.find_child("BurrowContact", true, false)
+	var claws = unit.find_child("BreachClaws", true, false)
+	var body = unit.find_child("BurrowBody", true, false)
 	var frames := 0
 	# The ball sits still on the flat: a reset every tick would leave it ungrounded when the
 	# enemy reads it, and the floor rule wants a ball on the floor.
@@ -74,10 +84,16 @@ func _attack() -> void:
 	t.check("still hidden in the wind-up", unit.hidden and unit.collision_layer == 0, "layer %d" % unit.collision_layer)
 	var tick := 1.0 / float(Engine.physics_ticks_per_second)
 	var waited := 0.0
+	var aim: Vector3 = unit.telegraph().center
+	aim.y = game.ctx.terrain.height(aim.x, aim.z)
+	var lifted := false
 	while unit.phase == unit.Phase.WARN and waited < unit.warn_seconds + 1.0:
+		if waited > 0.9:
+			lifted = stones.visible and stones.global_position.distance_to(aim) < 0.1 and stones.pose(0).origin.y > 0.3
 		await physics_frame
 		waited += tick
-	t.check("surfaces within one tick of warn_seconds", unit.phase == unit.Phase.LIVE and waited <= unit.warn_seconds + 2.0 * tick,
+	t.check("mound rises at committed ring", lifted)
+	t.check("surfaces within one tick of warn_seconds", unit.phase == unit.Phase.LIVE and absf(waited - 1.0) <= tick + 0.0001,
 		"waited %.3f of %.2f" % [waited, unit.warn_seconds])
 	t.check("surfaced and solid", not unit.hidden and unit.get_collision_layer_value(3), "layer %d" % unit.collision_layer)
 	var strike := false
@@ -88,10 +104,25 @@ func _attack() -> void:
 	t.eq("one hit on the ball in the ring", hits, 1)
 	t.eq("hit source", game.combat.last_player_hit.get("source"), "burrower")
 	frames = 0
-	while unit.phase != unit.Phase.ROAM and frames < 120:
+	var open: Basis = claws.pose(0).basis
+	while unit.phase != unit.Phase.ROAM and frames < 2 * Engine.physics_ticks_per_second:
+		if frames == roundi(0.08 / tick):
+			if T.plant_active("--plant-burrow-snap"):
+				claws.place(0, Transform3D(open, Vector3.ZERO))
+			t.check("claws snap inward as clods erupt", claws.pose(0).basis.y.x < open.y.x - 0.35 and stones.pose(0).origin.y > 0.7)
+		if frames == roundi(0.7 / tick):
+			if T.plant_active("--plant-burrow-shadow"):
+				contact.position.y += 1.0
+			t.check("settled shadow sits on the floor", contact.visible and absf(contact.global_position.y - aim.y) < 0.1 and not stones.visible)
+		if frames == roundi(1.16 / tick):
+			t.check("body compresses before dive", body.visible and body.scale.y < 0.86 and unit.collision_layer == 4)
 		await physics_frame
 		frames += 1
+	t.near("live window in seconds at %d Hz" % Engine.physics_ticks_per_second, frames * tick, 1.2, tick + 0.0001)
 	t.check("hides again after the burst", unit.hidden and unit.collision_layer == 0, "layer %d" % unit.collision_layer)
+	t.check("dive leaves dust and gravel", contact.visible and stones.multimesh.visible_instance_count > 14)
+	await _frames(ceili(0.6 / tick))
+	t.check("wake clears", not contact.visible and stones.multimesh.visible_instance_count == 14)
 	unit.free()
 
 
@@ -149,7 +180,20 @@ func _off_floor() -> void:
 
 func _run() -> void:
 	await _boot()
-	await _attack()
+	var old_rate := Engine.physics_ticks_per_second
+	var old_idle := Motion.headless_idle
+	var old_scale := Motion.motion_scale
+	var old_reduced := Prefs.reduced_motion
+	Motion.headless_idle = true
+	Motion.motion_scale = 1.0
+	Prefs.reduced_motion = false
+	for rate in [60, 90, 120]:
+		Engine.physics_ticks_per_second = rate
+		await _attack()
+	Engine.physics_ticks_per_second = old_rate
+	Motion.headless_idle = old_idle
+	Motion.motion_scale = old_scale
+	Prefs.reduced_motion = old_reduced
 	await _off_floor()
 	await _slam()
 	game.free()

@@ -1,6 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
+const Spoil := preload("res://src/combat/burrower_spoil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
@@ -43,7 +44,9 @@ var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
 var _pose_clock := 0.0
-var _burst_release := -1.0
+var _surfaced := false
+var _dived := false
+var _spoil: Spoil
 var _claws: Forge.Assembly
 var _marker_y := 0.0
 
@@ -55,7 +58,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_marker_y = _marker.position.y
 		_claws = Forge.cluster(self, "BreachClaws", 6, Palette.SODIUM)
 		_claws.top_level = true
-	_burst_release = -1.0
+		_spoil = Spoil.new(self)
+	_surfaced = false
+	_dived = false
 	_pose_clock = 0.0
 	_set_hidden(true)
 	if _reaction_bus != null:
@@ -130,22 +135,32 @@ func _fitting_parent() -> Node3D:
 	return _crew
 
 
+func _floor_point(point: Vector3) -> Vector3:
+	point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
+	return point
+
+
 func _tunnel(progress: float, motion: float) -> void:
-	_claws.visible = is_inside_tree() and (hidden or _burst_release >= 0.0)
-	if not _claws.visible:
+	if not is_inside_tree():
 		return
 	var point := global_position
 	var ring := telegraph()
 	if phase == Phase.WARN and not _wall_skim and ring != null:
 		point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
-	point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
-	var burst := smoothstep(0.0, 0.28, _burst_release) if _burst_release >= 0.0 else 0.0
+	point = _floor_point(point)
+	var age := _t if _surfaced else -1.0
+	_spoil.pose(point, _pose_clock, progress, age, _t if _dived and phase == Phase.ROAM else -1.0, motion)
+	_claws.visible = hidden or (_surfaced and age < 0.28 and motion > 0.0)
+	if not _claws.visible:
+		return
+	var burst := smoothstep(0.08, 0.28, age)
+	var snap := smoothstep(0.0, 0.08, age) - burst
 	var rise := smoothstep(0.43, 1.0, progress) if hidden else 1.0 - burst
 	_claws.global_position = point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55)
-	_claws.rotation.y = _pose_clock * motion * 0.57 + progress * motion * 1.6
+	_claws.rotation.y = (_pose_clock * 0.57 + (progress if hidden else 1.0) * 1.6 + snap * 0.54) * motion
 	for index in 6:
 		var turn := Basis(Vector3.UP, TAU * index / 6.0)
-		var angle := -0.16 + 0.46 * rise - 1.27 * burst
+		var angle := -0.16 + 0.46 * rise + 0.62 * snap - 1.27 * burst
 		var at := turn * Vector3(1.06 + burst * 0.79, 0.06 * sin(_pose_clock * 8.0 + index) * motion, 0.0)
 		_claws.place(index, Transform3D(turn * Basis(Vector3.BACK, angle), at))
 
@@ -156,39 +171,32 @@ func _pose() -> void:
 		_marker.set_blend_shape_value(_marker_lip, progress)
 	var motion := _creature_motion()
 	_tunnel(progress, motion)
-	var dt := get_physics_process_delta_time()
 	if motion <= 0.0:
 		if _marker != null:
 			_marker.position.y = _marker_y
 			_marker.scale = Vector3.ONE
 			_marker.rotation.y = 0.0
 		if _crew != null:
-			_burst_release = -1.0
 			_crew.position.y = -SINK if hidden else 0.0
 			_crew.rotation = Vector3.ZERO
 			_crew.scale = Vector3.ONE
 		return
-	_pose_clock += dt
 	if _marker != null and _marker.visible:
 		var pulse := 1.0 + (0.04 * sin(_pose_clock * 4.5) + 0.10 * progress * progress) * motion
-		var churn := (0.35 + 1.8 * progress) * dt * motion
-		_marker.rotation.y = wrapf(_marker.rotation.y + churn, -PI, PI)
+		_marker.rotation.y = (0.35 * _pose_clock + 0.9 * progress * progress) * motion
 		_marker.scale = Vector3(pulse, 1.0 + 0.25 * progress * motion, pulse)
 		_marker.position.y = _marker_y + (half_height + _marker_y) * (_marker.scale.y - 1.0)
 	if _crew != null and not hidden:
-		if _burst_release >= 0.0:
-			_burst_release += dt
-			var u := clampf(_burst_release / 0.28, 0.0, 1.0)
+		if _surfaced and _t < 0.28:
+			var u := _t / 0.28
 			_crew.position.y = (-1.55 * (1.0 - smoothstep(0.0, 0.42, u)) + 0.42 * sin(u * PI)) * motion
 			var stretch := 1.0 + (0.22 * sin(u * PI) - 0.10 * sin(u * TAU) * (1.0 - u)) * motion
 			var inv := 1.0 / sqrt(maxf(stretch, 0.5))
 			_crew.scale = Vector3(inv, stretch, inv)
-			if _burst_release >= 0.28:
-				_burst_release = -1.0
-				_crew.position.y = 0.0
-				_crew.scale = Vector3.ONE
 		else:
-			_crew.scale = Vector3.ONE
+			var dive := smoothstep(live_seconds - 0.19, live_seconds, _t) * motion if _surfaced else 0.0
+			_crew.position.y = -0.48 * dive
+			_crew.scale = Vector3(1.0 + 0.12 * dive, 1.0 - 0.24 * dive, 1.0 + 0.12 * dive)
 		if airborne_skim:
 			var frac := clampf(_t / maxf(WALL_SKIM_LIVE, 0.05), 0.0, 1.0)
 			_crew.rotation.x = deg_to_rad(lerpf(-28.0, 28.0, frac)) * motion
@@ -199,6 +207,11 @@ func _pose() -> void:
 	elif _crew != null:
 		_crew.rotation = Vector3.ZERO
 		_crew.scale = Vector3.ONE
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
+	_pose_clock += delta
+	super(delta, tick_dt)
 
 
 func _set_hidden(value: bool) -> void:
@@ -259,8 +272,10 @@ func _commit(to_ball: Vector3) -> Node3D:
 # It tunnelled to the ring during the wind-up and breaks the floor there; on Wall-Skim
 # Eruption it vaults airborne down its committed lane, exposed to an airborne slam pin.
 func _go_live() -> void:
-	_burst_release = 0.0
+	_surfaced = true
+	_dived = false
 	if _wall_skim:
+		_spoil.breach(_floor_point(global_position))
 		_set_hidden(false)
 		airborne_skim = true
 		wall_skims += 1
@@ -271,6 +286,7 @@ func _go_live() -> void:
 	var ring := telegraph()
 	if ring != null:
 		global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + half_height, ring.center.z)
+	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
 	bursts += 1
 	if ring == null:
@@ -311,7 +327,10 @@ func _live_motion(_to_ball: Vector3) -> Vector3:
 
 
 func _on_end() -> void:
-	_burst_release = -1.0
+	_dived = _surfaced
+	_surfaced = false
+	if _dived and not is_dead():
+		_spoil.dive(_floor_point(global_position))
 	airborne_skim = false
 	_wall_skim = false
 	warn_seconds = WARN
