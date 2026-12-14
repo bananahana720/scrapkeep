@@ -7,11 +7,11 @@ uniform float metal = 0.0;
 uniform float rough = 0.8;
 // Linear light, already multiplied by its energy.
 uniform vec3 glow = vec3(0.0);
-uniform vec3 lining : source_color = vec3(0.84, 0.79, 0.68);
+uniform vec3 lining : source_color = vec3(0.73, 0.85, 0.83);
 // The inside of the plating is built, not bare: six longerons, two ring frames and a hub plate at
 // each axle, in big shapes that still read at play size and show the roll.
-uniform vec3 lining_frame : source_color = vec3(0.38, 0.42, 0.40);
-uniform vec3 lining_hub : source_color = vec3(0.56, 0.35, 0.20);
+uniform vec3 lining_frame : source_color = vec3(0.48, 0.62, 0.61);
+uniform vec3 lining_hub : source_color = vec3(0.70, 0.53, 0.32);
 uniform vec3 ink : source_color = vec3(0.14, 0.16, 0.16);
 uniform vec3 rim_bone : source_color = vec3(0.824, 0.773, 0.647);
 uniform vec3 rim_sky : source_color = vec3(0.769, 0.824, 0.910);
@@ -57,11 +57,11 @@ uniform float plate_scale = 0.667;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
-varying vec3 world_normal;
-varying float model_scale;
+varying float world_up;
+varying flat float model_scale;
 varying vec3 from_centre;
-varying vec3 to_camera;
-varying vec3 to_eye;
+varying flat vec3 camera_axis;
+varying flat vec3 to_eye;
 
 void vertex() {
 	if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
@@ -69,94 +69,102 @@ void vertex() {
 	}
 	local_pos = VERTEX;
 	local_normal = NORMAL;
-	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	world_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
 	from_centre = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - centre;
-	to_camera = CAMERA_POSITION_WORLD - centre;
+	camera_axis = normalize(CAMERA_POSITION_WORLD - centre);
 	to_eye = INV_VIEW_MATRIX[2].xyz;
 }
 
 void fragment() {
-	float facing = dot(normalize(from_centre), normalize(to_camera));
-	if (tube > 0.0) {
-		vec3 axis = normalize(to_camera);
-		float along = dot(from_centre, axis) / model_scale;
-		float across = length(from_centre / model_scale - axis * along);
-		facing = along > 0.0 ? sqrt(max(0.0, 1.0 - (across / tube) * (across / tube))) : -1.0;
+	// Only the shell has a lining. Reject the back faces of fittings before any paint samples.
+	if (!FRONT_FACING && !inside) {
+		discard;
 	}
 	vec3 seat_pos = local_pos - centre_local;
-	bool cockpit = length(from_centre) < keep_within * model_scale;
+	float radius_sq = dot(from_centre, from_centre);
+	float seat_radius = keep_within * model_scale;
+	bool cockpit = radius_sq < seat_radius * seat_radius;
 	if (cockpit && back_is_kit && seat_pos.y > back_above && seat_pos.z > back_behind) {
 		cockpit = false;
 	}
-	if (cockpit) {
-		facing = -1.0;
-	} else if (IN_SHADOW_PASS) {
-		// In a light's pass the eye is the light. The half toward it is left out, so the sun
-		// reaches the pilot; the far half still throws the whole round shadow on the ground.
-		// Kit that stands out past the ball (a barrel) blocks no sun from the pilot and keeps
-		// its whole shadow.
-		bool stands_out = tube > 0.0 && length(from_centre) > STANDS_OUT * model_scale;
-		if (!stands_out && dot(normalize(from_centre), normalize(to_eye)) > 0.0) {
+	float facing = -1.0;
+	if (!cockpit && IN_SHADOW_PASS) {
+		// Light reaches the pilot through the near half. Tall fittings keep their full shadow.
+		float reach = STANDS_OUT * model_scale;
+		bool stands_out = tube > 0.0 && radius_sq > reach * reach;
+		if (!stands_out && dot(from_centre, to_eye) > 0.0) {
 			discard;
 		}
-	} else if (facing > window) {
-		discard;
-	}
-	vec3 base = tint.rgb;
-	if (vertex_tint) {
-		float takes = step(0.05, COLOR.a);
-		vec3 own = mix(COLOR.rgb, enamel, enamel_take * takes);
-		base *= mix(own * lift.rgb, paint_tint.rgb, paint_take * takes);
-	}
-	float rough_out = rough;
-	float spec_out = 0.45;
-	if (plated) {
-		vec3 weights = abs(normalize(local_normal));
-		weights /= max(weights.x + weights.y + weights.z, 0.001);
-		vec3 p = local_pos * plate_scale;
-		vec3 plate_tex = texture(plate, p.yz).rgb * weights.x + texture(plate, p.xz).rgb * weights.y + texture(plate, p.xy).rgb * weights.z;
-		base *= plate_tex;
-		// Rubbed ridges stay satin while recessed paint/oil blotches stay matte.
-		float plate_luma = dot(plate_tex, vec3(0.299, 0.587, 0.114));
-		rough_out = clamp(rough + (0.68 - plate_luma) * 0.28, 0.34, 0.96);
-		spec_out = mix(0.38, 0.62, smoothstep(0.55, 0.90, plate_luma));
-	}
-	vec3 emit = glow;
-	if (roll_panel.a > 0.0 && FRONT_FACING) {
-		// Offset the opposing quarters so the two halves of a turn are distinct.
-		vec3 p = normalize(seat_pos);
-		float seam = (p.x + 0.28) * (p.y + 0.06) + p.z * 0.08;
-		float softness = max(fwidth(seam), 0.02);
-		float panel = smoothstep(-softness, softness, seam + 0.02);
-		vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
-		vec3 striped = mix(vec3(0.97, 0.94, 0.74), roll_panel.rgb, smoothstep(0.04, 0.085, seam));
-		base = mix(mix(base, coat, 0.52), striped, panel);
-		emit += base * mix(0.26, 0.57, panel);
-		rough_out = mix(rough_out, 0.43, panel);
+	} else if (!cockpit) {
+		if (tube > 0.0) {
+			float along = dot(from_centre, camera_axis);
+			if (along > 0.0) {
+				vec3 across = from_centre - camera_axis * along;
+				float width = tube * model_scale;
+				facing = sqrt(max(0.0, 1.0 - dot(across, across) / (width * width)));
+			}
+		} else {
+			facing = dot(normalize(from_centre), camera_axis);
+		}
+		if (facing > window) {
+			discard;
+		}
 	}
 	float edge = window - ink_width;
-	bool on_ink = false;
-	if (facing > edge) {
-		base = ink;
-		emit = vec3(0.0);
-		rough_out = 0.92;
-		on_ink = true;
-	} else if (facing > edge - fringe) {
-		// Subtle brushed-bone chamfer on the shoulder right outside the cutaway ink ring.
-		float chamfer = smoothstep(edge - 0.018, edge - 0.002, facing);
-		base = mix(base, rim_bone, chamfer * 0.48);
-		rough_out = mix(rough_out, 0.46, chamfer);
-		// Anti-aliased halftone dots that grow toward the ink line, fixed to the screen like print.
-		vec2 cell = fract(FRAGCOORD.xy / 6.5) - 0.5;
-		float grow = (facing - (edge - fringe)) / fringe;
-		float dot_mask = smoothstep(grow * 0.56 + 0.07, grow * 0.56 - 0.07, length(cell));
-		base = mix(base, ink, dot_mask);
-		emit *= (1.0 - dot_mask);
-		rough_out = mix(rough_out, 0.92, dot_mask);
-	}
 	if (FRONT_FACING) {
+		vec3 base = tint.rgb;
+		if (vertex_tint) {
+			float takes = step(0.05, COLOR.a);
+			vec3 own = mix(COLOR.rgb, enamel, enamel_take * takes);
+			base *= mix(own * lift.rgb, paint_tint.rgb, paint_take * takes);
+		}
+		float rough_out = rough;
+		float spec_out = 0.45;
+		if (plated) {
+			vec3 weights = abs(local_normal);
+			weights /= max(weights.x + weights.y + weights.z, 0.001);
+			vec3 p = local_pos * plate_scale;
+			vec3 plate_tex = texture(plate, p.yz).rgb * weights.x + texture(plate, p.xz).rgb * weights.y + texture(plate, p.xy).rgb * weights.z;
+			base *= plate_tex;
+			// Rubbed ridges stay satin while recessed paint/oil blotches stay matte.
+			float plate_luma = dot(plate_tex, vec3(0.299, 0.587, 0.114));
+			rough_out = clamp(rough + (0.68 - plate_luma) * 0.28, 0.34, 0.96);
+			spec_out = mix(0.38, 0.62, smoothstep(0.55, 0.90, plate_luma));
+		}
+		vec3 emit = glow;
+		if (roll_panel.a > 0.0) {
+			// Offset the opposing quarters so the two halves of a turn are distinct.
+			vec3 p = normalize(seat_pos);
+			float seam = (p.x + 0.28) * (p.y + 0.06) + p.z * 0.08;
+			float softness = max(fwidth(seam), 0.02);
+			float panel = smoothstep(-softness, softness, seam + 0.02);
+			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
+			vec3 striped = mix(vec3(0.97, 0.94, 0.74), roll_panel.rgb, smoothstep(0.04, 0.085, seam));
+			base = mix(mix(base, coat, 0.52), striped, panel);
+			emit += base * mix(0.26, 0.57, panel);
+			rough_out = mix(rough_out, 0.43, panel);
+		}
+		bool on_ink = false;
+		if (facing > edge) {
+			base = ink;
+			emit = vec3(0.0);
+			rough_out = 0.92;
+			on_ink = true;
+		} else if (facing > edge - fringe) {
+			// Subtle brushed-bone chamfer on the shoulder right outside the cutaway ink ring.
+			float chamfer = smoothstep(edge - 0.018, edge - 0.002, facing);
+			base = mix(base, rim_bone, chamfer * 0.48);
+			rough_out = mix(rough_out, 0.46, chamfer);
+			// Anti-aliased halftone dots that grow toward the ink line, fixed to the screen like print.
+			vec2 cell = fract(FRAGCOORD.xy / 6.5) - 0.5;
+			float grow = (facing - (edge - fringe)) / fringe;
+			float dot_mask = smoothstep(grow * 0.56 + 0.07, grow * 0.56 - 0.07, length(cell));
+			base = mix(base, ink, dot_mask);
+			emit *= (1.0 - dot_mask);
+			rough_out = mix(rough_out, 0.92, dot_mask);
+		}
 		if (!on_ink && !cockpit) {
 			// Tight cool-sky Fresnel silhouette rim strictly on the outer crescent (ndv < 0.48):
 			// keeps painted petrol/oxide gores saturated while cleanly separating even the dark lower
@@ -164,9 +172,21 @@ void fragment() {
 			float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 			float crescent = clamp(1.0 - ndv / 0.48, 0.0, 1.0);
 			float fresnel = crescent * crescent;
-			float sky_facing = clamp(world_normal.y * 0.18 + 0.90, 0.78, 1.0);
+			float sky_facing = clamp(world_up * 0.18 + 0.90, 0.78, 1.0);
 			base = mix(base, rim_bone, fresnel * 0.28);
 			emit += rim_sky * (fresnel * 0.46 * sky_facing);
+		}
+		// The backs of the outer fasteners catch the same cool bounce as the lining.
+		if (!inside && !held && !back_is_kit) {
+			float inner = smoothstep(0.25, 0.77, -facing);
+			base = mix(base, lining_frame, inner * 0.80);
+			emit += lining_frame * (inner * 0.48);
+		}
+		if (inside && facing > edge - 0.055 && !on_ink) {
+			float lip = smoothstep(edge - 0.055, edge - 0.024, facing);
+			base = mix(base, lining_hub, lip * 0.82);
+			emit += lining_hub * (lip * 0.53);
+			rough_out = mix(rough_out, 0.36, lip);
 		}
 		ALBEDO = base;
 		METALLIC = metal;
@@ -174,20 +194,19 @@ void fragment() {
 		SPECULAR = spec_out;
 		EMISSION = emit;
 	} else {
-		if (!inside) {
-			discard;
-		}
-		vec3 n = normalize(local_pos - centre_local);
-		float around = atan(n.y, n.z) / 6.2831853;
-		float longeron = abs(fract(around * 6.0) - 0.5);
+		vec3 n = normalize(seat_pos);
+		// Six ribs follow three diameters, spaced by 60 degrees around the axle.
+		vec2 section = abs(n.yz);
+		float longeron = min(section.y, abs(dot(section, vec2(0.8660254, -0.5)))) / max(length(section), 0.001);
 		float frame = min(abs(abs(n.x) - 0.42), abs(n.x));
-		vec3 wall = mix(lining, lining * 0.88, step(0.5, fract(around * 6.0 + step(0.42, abs(n.x)) * 0.5)));
-		float rib_mask = 1.0 - step(0.055, longeron) * step(0.035, frame);
-		wall = mix(wall, lining_frame, rib_mask);
-		wall = abs(n.x) > 0.93 ? (abs(n.x) > 0.96 ? lining_hub : lining_frame) : wall;
+		// Keep the roll visible at the rim while the head and hands read against quiet enamel.
+		float shoulder = 1.0 - smoothstep(0.28, 0.96, -facing);
+		float rib = 1.0 - smoothstep(0.74, 1.0, min(longeron / 0.04815, frame / 0.029));
+		vec3 wall = mix(lining, lining_frame, rib * (0.18 + 0.82 * shoulder));
+		wall = mix(wall, lining_hub, smoothstep(0.93, 0.96, abs(n.x)) * shoulder);
+		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
-		// Subtle warm workshop bounce inside the open shell keeps the pilot silhouette crisp in shade.
-		EMISSION = facing > edge ? vec3(0.0) : wall * 0.16;
+		EMISSION = facing > edge ? vec3(0.0) : wall * (0.42 - 0.28 * shoulder);
 		ROUGHNESS = 0.92;
 	}
 }
