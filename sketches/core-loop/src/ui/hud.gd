@@ -185,6 +185,8 @@ var _toast_icon: TextureRect
 var _toast_label: Label
 var _toast := {}
 var _held_toast := {}
+var _kit_arriving: Texture2D
+var _after_kit: Array[Dictionary] = []
 var _ach_panel: PanelContainer
 var _ach_name: Label
 var _ach_detail: Label
@@ -475,7 +477,7 @@ func setup(game_ref) -> void:
 	_heading.add_child(_objective)
 	launch_card = LaunchCard.new()
 	_heading.add_child(launch_card)
-	launch_card.visibility_changed.connect(func(): _objective.visible = not launch_card.showing())
+	launch_card.visibility_changed.connect(_sync_objective)
 	_status = RunStatus.new()
 	instruments.add_child(_status)
 
@@ -570,12 +572,13 @@ func setup(game_ref) -> void:
 	add_child(part_name)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
-	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, key_glyphs, first_steps, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
 	_build_ach_toast()
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
+	_busy.add_source(kit_confirming)
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
 	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
 	var progress = game.get("progress")
@@ -627,6 +630,7 @@ func setup(game_ref) -> void:
 			var tint: Color = EventKinds.color("boss_arena_entered") if bool(row.get("card_event_tint", true)) else Palette.ANCIENT
 			launch_card.show_card(icon, title, tint))
 	game.events.run_started.connect(func(_class_id: String):
+		_cancel_kit()
 		_title_stage = 0
 		_threat = 0
 		_begin_engagement(false)
@@ -901,6 +905,8 @@ func dismiss_lore() -> void:
 
 
 func clear_toasts() -> void:
+	_kit_arriving = null
+	_after_kit.clear()
 	_toast = {}
 	_held_toast = {}
 	_waiting_incoming.clear()
@@ -1115,6 +1121,36 @@ func toast_kind(kind: String, fields := {}, hold := -1.0, tint := Color(0, 0, 0,
 
 
 func toast(text: String, color := Palette.SAND, shape := "diamond", priority := 3, hold_s := -1.0) -> void:
+	_offer_toast(text, color, shape, priority, hold_s)
+
+
+func begin_kit_confirmation(mark: Texture2D) -> void:
+	_kit_arriving = mark
+
+
+func confirm_kit(text: String, mark: Texture2D, ink: Color) -> void:
+	_kit_arriving = null
+	_offer_toast(text, ink, "diamond", 3, -1.0, mark)
+
+
+func kit_confirming() -> bool:
+	return _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit")
+
+
+func _sync_objective() -> void:
+	_objective.visible = not launch_card.showing() and not kit_confirming()
+
+
+func _cancel_kit() -> void:
+	_kit_arriving = null
+	_after_kit.clear()
+	if _toast.has("kit"):
+		drop_toast(_toast.text)
+	if _held_toast.has("kit"):
+		drop_toast(_held_toast.text)
+
+
+func _offer_toast(text: String, color: Color, shape: String, priority: int, hold_s: float, kit_mark: Texture2D = null) -> void:
 	if text == "":
 		return
 	var hold: float = hold_s if hold_s >= 0.0 else TOAST_HOLD.get(priority, TOAST_HOLD[2])
@@ -1124,6 +1160,12 @@ func toast(text: String, color := Palette.SAND, shape := "diamond", priority := 
 	if not _held_toast.is_empty() and _held_toast["text"] == text:
 		return
 	var entry := {"text": text, "color": color, "shape": shape, "priority": priority, "left": TOAST_IN + hold + TOAST_OUT, "age": 0.0}
+	if kit_mark != null:
+		entry["kit"] = kit_mark
+	elif priority < 3 and kit_confirming():
+		if not _after_kit.any(func(waiting: Dictionary): return waiting.text == text):
+			_after_kit.append(entry)
+		return
 	if launch_card.showing():
 		_held_toast = entry
 		return
@@ -1152,9 +1194,9 @@ func _show_toast(entry: Dictionary) -> void:
 	_toast_label.text = entry["text"]
 	_toast_label.add_theme_color_override("font_color", shown_color)
 	_toast_label.add_theme_font_size_override("font_size", TOAST_FONT.get(entry["priority"], TOAST_FONT[2]))
-	_toast_icon.texture = Icons.shape(entry["shape"])
+	_toast_icon.texture = entry.kit if entry.has("kit") else Icons.shape(entry["shape"])
 	_toast_icon.modulate = Color.WHITE
-	_toast_icon.self_modulate = shown_color
+	_toast_icon.self_modulate = Color.WHITE if entry.has("kit") else shown_color
 	if _toast_plate != null:
 		var plate_style := _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat
 		if plate_style != null:
@@ -1788,6 +1830,7 @@ var _hud_phys_tick := 0
 var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
+var _hud_last_kit := false
 
 
 const HUD_FAST_WAIT_S := 0.028
@@ -1837,15 +1880,24 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_hud_mid_accum = 0.0
 		pickup_lines.step(mid_delta)
-		_step_lore(mid_delta)
+		if not kit_confirming():
+			_step_lore(mid_delta)
+			_step_ach(mid_delta)
 		_step_curse()
-		_step_ach(mid_delta)
 		_sync_glyphs()
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
 		place_prompts(size, playing)
 	var playing_int := 1 if playing else 0
+	var confirming := kit_confirming()
+	if confirming != _hud_last_kit or playing_int != _hud_last_playing:
+		_hud_last_kit = confirming
+		_sync_objective()
+		first_steps.visible = playing and not confirming
+		key_glyphs.visible = playing and not confirming
+		_ach_panel.visible = not _quiet and not confirming and not _ach_entry.is_empty()
+		_lore_panel.visible = not _quiet and not confirming and _lore_left > 0.0
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
 		for piece in _play_pieces:
@@ -1853,7 +1905,7 @@ func _process(delta: float) -> void:
 				piece.visible = playing
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
-	var want_part_vis: bool = playing and part_name.left > 0.0
+	var want_part_vis: bool = playing and not confirming and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
 	if _quiet and not _hud_last_quiet:
@@ -1969,7 +2021,7 @@ func _process(delta: float) -> void:
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
-		var slots: Array = _slots.slots(game)
+		var slots: Array = _slots.slots(game, _kit_arriving)
 		ability_bar.update_slots(slots, tint, shape)
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2154,7 +2206,8 @@ func _physics_process(delta: float) -> void:
 		_done.step(delta, _hud_done_words)
 	if _detour_done.showing():
 		_detour_done.step(delta, "")
-	part_name.step(delta)
+	if not kit_confirming():
+		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()
 
@@ -2183,6 +2236,9 @@ func toast_on_screen() -> String:
 
 
 func drop_toast(text: String) -> void:
+	for i in range(_after_kit.size() - 1, -1, -1):
+		if _after_kit[i].text == text:
+			_after_kit.remove_at(i)
 	if not _toast.is_empty() and _toast["text"] == text:
 		_toast = {}
 		_toast_row.visible = false
@@ -2210,6 +2266,8 @@ func _step_toast(delta: float) -> void:
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)
 		_held_toast = {}
+	if not _after_kit.is_empty() and _toast.is_empty() and _kit_arriving == null and not launch_card.showing():
+		_show_toast(_after_kit.pop_front())
 	_keep_event_line(delta)
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast.is_empty():

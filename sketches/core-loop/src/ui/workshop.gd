@@ -35,6 +35,7 @@ var brief: ColorRect
 var counter
 var bubble
 var _bubble_hid := false
+var _pick_quiet := false
 var companion_panel
 var talk: Button
 var _counter_ready := true
@@ -374,7 +375,12 @@ func _exit_tree() -> void:
 
 
 func quiet(on: bool) -> void:
-	if on:
+	_pick_quiet = on
+	_sync_bubble()
+
+
+func _sync_bubble() -> void:
+	if _pick_quiet or game.hud.kit_confirming():
 		if bubble.visible:
 			bubble.visible = false
 			_bubble_hid = true
@@ -514,6 +520,7 @@ func _process(_delta: float) -> void:
 		_ws_accum = 0.0
 	sync_start_card_pointer()
 	_apply_hold()
+	_sync_bubble()
 	if _held and game.mouse_captured():
 		game.capture_mouse(false)
 	var s = shop()

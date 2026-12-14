@@ -1,5 +1,7 @@
 extends Node3D
 
+signal drive_advanced(seconds: float)
+
 const StageCard := preload("res://src/presentation/stage_card.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -388,6 +390,8 @@ func _process(delta: float) -> void:
 
 func _tick_wayfinding_fx() -> void:
 	var calm := MotionPrefs.reduced_motion or FlashGuard.on
+	if _ambient and not calm:
+		drive_advanced.emit(_clock)
 	for row in cable_pulses:
 		var node: MeshInstance3D = row["node"]
 		if not is_instance_valid(node):

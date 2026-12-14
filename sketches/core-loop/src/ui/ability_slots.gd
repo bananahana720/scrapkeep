@@ -4,6 +4,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
@@ -14,7 +16,7 @@ const ROLES := {"weapon": "weapon", "movement": "move", "special": "special", "s
 var _warned := false
 
 
-func slots(game) -> Array:
+func slots(game, arriving: Texture2D = null) -> Array:
 	var abilities = game.player.get("abilities") if game.player != null else null
 	if abilities == null or not abilities.has_method("slots"):
 		return []
@@ -26,6 +28,14 @@ func slots(game) -> Array:
 			by_slot[entry["slot"]] = entry
 		else:
 			rest.append(entry)
+	# Derive the fitted mark from the saved path so Continue and retry agree with a live pick.
+	var tree = game.player.get("tree")
+	if tree is UpgradeTree and by_slot.has(AbilityState.WEAPON):
+		var path: Array = tree.path()
+		if not path.is_empty():
+			var art := KitArt.for_node(path[0])
+			if not art.is_empty() and art.mark != arriving:
+				by_slot[AbilityState.WEAPON]["kit_mark"] = art.mark
 	var out := []
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):
