@@ -294,6 +294,18 @@ export function renderPage({
 </section>`;
     })
     .join("\n");
+  const filmed = new Set(lanes.map((lane) => lane.key));
+  const unfilmed = [...new Set(events.map((e) => e.lane))]
+    .filter((key) => !filmed.has(key))
+    .sort()
+    .map((key) => {
+      const s = laneSummary(events, key);
+      return `<section class="lane">
+  <header><h2>${esc(key)}</h2><span class="pill">${esc(s.status)}</span></header>
+  <p class="meta">no film · shipped ${s.ships}</p>
+</section>`;
+    })
+    .join("\n");
   const ships = events
     .filter((e) => e.kind === "ship")
     .slice(-40)
@@ -332,6 +344,7 @@ time{color:var(--mute);font-variant-numeric:tabular-nums}code{color:var(--acc)}
 <div class="top"><h1>Scrapkeep gauntlet</h1><p>each lane loops: build, film, blind judge against the bar, ship what wins · changed ${when} UTC</p></div>
 <div class="lanes">
 ${cards}
+${unfilmed}
 </div>
 <section class="ships"><h2>Shipped to main</h2><ul>
 ${ships || "<li>nothing yet</li>"}
