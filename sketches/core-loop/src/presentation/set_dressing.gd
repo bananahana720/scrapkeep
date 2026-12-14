@@ -6,6 +6,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Features := preload("res://src/world/features.gd")
 const Reach := preload("res://src/world/map_reach.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const Stamps := preload("res://src/world/park/park_stamps.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
@@ -403,6 +405,14 @@ static func keepouts(map, stage: int) -> Array:
 	for row in Interactables.PLACEMENTS.get(stage, []):
 		rows.append(_row("device", [row.at], 7.0))
 	if "park" in map and map.park is Dictionary:
+		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
+		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
+		for row in map.park.get("park_rows", []):
+			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
+				continue
+			var ramp := Stamps.frame(row)
+			var half_run: Vector2 = ramp.along * ramp.length * 0.5
+			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
 		for el in map.park.get("elements", []):
 			if not (el is Dictionary):
 				continue
