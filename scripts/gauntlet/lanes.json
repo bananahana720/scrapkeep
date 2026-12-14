@@ -14,7 +14,7 @@
       "judge": "impact VFX, hit-stop, knockback, enemy reactions and death pops, debris, scrap and cogs bursting out and being vacuumed",
       "bar": "Astro Bot (2024); Ratchet & Clank: Rift Apart",
       "areas": "src/combat hit and death reactions, src/presentation impact, debris and pickup bursts",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; god on; spawn chaser 6; spawn plated_brute 2; wait 40; kit auto on; mark impact; press forward 0.6; wait 30; press left 0.7; wait 90; release left; press fire; wait 60; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 65; kit auto on; god on; cam orbit; cam distance 13; cam pitch -22; cam yaw 23; wait 15; events on; spawn chaser 5; wait 5; mark impact; press forward 0.65; wait 35; spawn chaser 4; wait 25; spawn plated_brute 2; wait 25; spawn chaser 5; press left 0.45; wait 35; release left; spawn chaser 4; press fire; wait 18; release all; mark end; events tail 256; quit"
     },
     {
       "key": "world1",
