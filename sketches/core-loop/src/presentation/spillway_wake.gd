@@ -7,6 +7,8 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const FILM_M := 0.12
 const TRAIL_M := 19.0
 const RING_SECONDS := 0.86
+const WASH_M := 2.4
+const CREST_M := 1.8
 
 var _ground: Callable
 var _centre: Vector2
@@ -47,6 +49,8 @@ func reflect_on(view: MeshInstance3D, deck := false) -> void:
 	var length_m := view.get_aabb().size.z * 0.5 if deck else 0.0
 	view.set_instance_shader_parameter(&"water_bounds", Vector4(_centre.x, _centre.y, _half_span.x, _half_span.y))
 	view.set_instance_shader_parameter(&"water_plane", Vector4(sin(_yaw), cos(_yaw), _bank_level, length_m))
+	if deck:
+		view.set_instance_shader_parameter(&"wash_m", WASH_M)
 
 
 func clear() -> void:
@@ -113,7 +117,14 @@ func _waterline(ball: Vector3, bend: Vector2) -> float:
 		return NAN
 	for deck in _decks:
 		if ParkMap.footprint_contains(deck, Vector2(ball.x, ball.z)):
-			return NAN
+			# A draped ramp shares the bed. Keep spray through the crest on
+			# the way out, then require the mean foam line to re-enter.
+			if deck.get("fit") != "drape":
+				return NAN
+			var centre := Vector2(deck.at[0], deck.at[1])
+			var local := (Vector2(ball.x, ball.z) - centre).rotated(deg_to_rad(deck.yaw_deg))
+			if local.y + ParkMap.footprint_half_extents(deck).y > WASH_M + (CREST_M if _inside else 0.0):
+				return NAN
 	var y := (_ground.call(ball.x, ball.z, 0.0) as Vector3).y + FILM_M
 	if y > _bank_level + (0.17 if _inside else -0.05) or ball.y - y > (1.6 if _inside else 1.46):
 		return NAN

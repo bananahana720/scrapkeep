@@ -63,6 +63,7 @@ func _run() -> void:
 			_lit_bank(stage_root.get_node("ParkRows/Park_apron_kicker"), Vector4(-20, 460, 30, 35), -0.75, true)
 			_lit_bank(stage_root.get_node("ParkRows/Park_tailwater_window"), Vector4(-20, 460, 30, 35), -0.75)
 			_cross_pool(stage_root, terrain, "tailwater_bar", Vector2(-20, 426), Vector2(-8, 471))
+			_deck_wash(stage_root.get_node("SurfaceWater"), terrain)
 		else:
 			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
@@ -129,6 +130,20 @@ func _lit_bank(bank: Node, bounds: Vector4, level: float, deck := false) -> void
 			if not deck or is_equal_approx(plane.w, view.get_aabb().size.z * 0.5):
 				lit += 1
 	_t.check("%s receives light from its own waterline" % bank.name, lit > 0)
+
+
+func _deck_wash(pool: Node, terrain) -> void:
+	for hz: int in [60, 90, 120]:
+		pool.clear()
+		var dt := 1.0 / hz
+		var wet := []
+		# Roll out over the wet toe, then return across the same foam line.
+		for z: float in [465.5, 467.5, 469.0, 471.0, 469.0, 467.5]:
+			var ball := Vector3(-8.0, terrain.height(-8.0, z) + 1.0, z)
+			wet.append(not is_nan(pool.track(ball, dt, false)))
+		_t.check("spray crosses the deck wash and breaks only once each way at %d Hz" % hz,
+				wet == [true, true, true, false, false, true], str(wet))
+	pool.clear()
 
 
 func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: Vector2) -> void:

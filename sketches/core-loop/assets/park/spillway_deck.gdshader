@@ -7,6 +7,7 @@ uniform sampler2D whitewater : source_color, repeat_enable, filter_linear_mipmap
 uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 world;
 instance uniform float half_m = 13.0;
+instance uniform float wash_m = 0.0;
 varying vec2 deck_m;
 varying vec3 face;
 
@@ -85,7 +86,7 @@ void fragment() {
 		vec3 curl = texture(whitewater, flow + b * 0.055).rgb;
 		float tide = 0.94 * sin(0.46 * q.x + 2.76 * t + 2.8 * warp.r)
 				+ 0.67 * sin(q.x * 0.72 - t * 1.9) + 2.4 * (cast.r - 0.5) + 1.8 * ripple.y;
-		float line = from_toe - (2.37 + tide + 1.08 * (track + 0.52 * seam)) * reach;
+		float line = from_toe - (wash_m + tide + 1.08 * (track + 0.52 * seam)) * reach;
 		float flood = (1.0 - smoothstep(-0.64, 0.48, line)) * reach * (1.0 - smoothstep(-0.41, 0.44, height));
 		float foam = (1.0 - smoothstep(0.02, 0.87, abs(line))) * reach * smoothstep(0.25, 0.72, curl.r + 0.40 * salt.g + ripple.x);
 		float wet = (1.0 - smoothstep(-1.42, 0.35, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
