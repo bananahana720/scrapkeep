@@ -276,7 +276,8 @@ func _check_home(gardens: Node3D) -> void:
 	var glow := lamp.material_override as StandardMaterial3D
 	var steam := gardens.get_node("IronSupper/Aroma0") as Node3D
 	var cargo := gardens.get_node("SalvageCrate") as Node3D
-	var crank := gardens.get_node("QuayDerrick/HandCrank") as Node3D
+	var stage := gardens.get_node("LoadingStage") as MeshInstance3D
+	var crank := stage.get_node("HandCrank") as Node3D
 	var gate := CampLayout.station_pose("gate")
 	var deck := CampLayout.place(CampLayout.BARGE_AT, deg_to_rad(CampLayout.BARGE_YAW_DEG))
 	for hz: int in [60, 90, 120]:
@@ -304,7 +305,7 @@ func _check_home(gardens: Node3D) -> void:
 		var landed := deck.affine_inverse() * cargo.position
 		_t.check("crank lifts quay salvage and leaves it on deck at %d Hz" % hz, pickup.distance_to(CampLayout.QUAY) < 0.3 and
 			high > cargo.position.y + 1.4 and not crank.basis.is_equal_approx(handle) and is_equal_approx(landed.y, 4.0) and
-			absf(landed.x) < 30.0 and absf(landed.z) < 20.0, str([pickup, high, landed]))
+			stage.mesh.get_aabb().grow(0.01).has_point(stage.transform.affine_inverse() * cargo.position), str([pickup, high, landed]))
 	gardens.step(0.0, false)
 
 

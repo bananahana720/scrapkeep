@@ -34,6 +34,7 @@ var _steam: Array[MeshInstance3D] = []
 var _boom: MeshInstance3D
 var _landing: Transform3D
 var _winch: MeshInstance3D
+var _rigger: MeshInstance3D
 var _rope: MeshInstance3D
 var _crate: MeshInstance3D
 var _stops: Array[Transform3D] = []
@@ -51,9 +52,9 @@ var _relay := StitchRelay.new()
 func lay_out(parent: Node3D, boots: MultiMesh, cook: Node3D) -> void:
 	_feet = boots
 	_make_supper(parent)
-	_make_derrick(parent)
 	_make_welcome(parent)
 	var models := [_mouse(Load.POST, BLUE, CREAM), _mouse(Load.REELS, BRASS, HEMP), _mouse(Load.LUNCH, POPPY, Color("9c8198"))]
+	_make_derrick(parent, models[Load.REELS])
 	var goods := [_parcel(Load.POST), _parcel(Load.REELS), _parcel(Load.LUNCH)]
 	var tailor := resident(parent, "KennelTailor", _tailor())
 	for index in _routes.size():
@@ -356,7 +357,7 @@ func _greet(clock: float, visitor: Vector3) -> void:
 	_paper.emission_energy_multiplier = size * (0.21 + 1.6 * pulse)
 
 
-func _make_derrick(parent: Node3D) -> void:
+func _make_derrick(parent: Node3D, porter: ArrayMesh) -> void:
 	var deck := Layout.place(Layout.BARGE_AT, deg_to_rad(Layout.BARGE_YAW_DEG))
 	var quay := deck.affine_inverse() * Layout.QUAY
 	_begin()
@@ -370,12 +371,24 @@ func _make_derrick(parent: Node3D) -> void:
 	_boom = resident(parent, "QuayDerrick", _finish())
 	_boom.transform = deck.translated_local(Vector3(quay.x - 6, 4, quay.z))
 	_landing = _boom.transform.rotated_local(Vector3.UP, PI).translated_local(Vector3.RIGHT * 6)
+	# The camp hull has a raised rim and an open hold. Bridge it with a loading stage.
+	_begin()
+	var board := Basis.from_scale(Vector3(6.76, 1, 0.67)) * Basis(Vector3.UP, PI / 4)
+	for i in range(-3, 4):
+		_turned(Vector3(-3.2, 0, i), board, [[-0.36, 1, LEATHER], [-0.04, 1, HEMP], [0, 0.96, BRASS], [0, 0, HEMP]], 4)
+	for x: float in [-7.2, 0.5]:
+		for z: float in [-2.8, 2.8]:
+			_turned(Vector3(x, 0, z), Basis.IDENTITY, [[-4.85, 0.33, INK], [-0.26, 0.29, LEATHER]], 6)
+	var stage := resident(parent, "LoadingStage", _finish())
+	stage.transform = _boom.transform
+	_rigger = resident(stage, "Rigger", porter)
+	_rigger.transform = Layout.place(Vector3(-0.53, 0, 2.29), PI).scaled_local(Vector3.ONE * 1.35)
 	_begin()
 	var axle := Basis(Vector3.RIGHT, PI / 2)
 	_turned(Vector3.ZERO, axle, [[0, 0.67, INK], [0.22, 0.77, BRASS], [0.27, 0.56, BLUE], [0.28, 0, BLUE]], 12)
 	_turned(Vector3.BACK * 0.34, Basis.IDENTITY, [[-0.13, 0.11, INK], [0.71, 0.11, BRASS]], 6)
 	_turned(Vector3.UP * 0.65, axle, [[0.28, 0.14, INK], [0.95, 0.16, POPPY], [0.99, 0, BRASS]], 7)
-	_winch = resident(_boom, "HandCrank", _finish())
+	_winch = resident(stage, "HandCrank", _finish())
 	_winch.position = Vector3(0, 1.64, 0.57)
 	_begin()
 	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1.0, 0.077, LEATHER], [0, 0.077, INK]], 6)
@@ -403,6 +416,8 @@ func _hoist(beat: float) -> void:
 	var height := lerpf(low, 1.5, lift - lower) - 1.5 * (land - rewind)
 	_boom.rotation.y = deg_to_rad(Layout.BARGE_YAW_DEG) + PI * (swing - back)
 	_winch.rotation.z = height * 3.2
+	_rigger.rotation.x = 0.12 * sin(_winch.rotation.z)
+	_rigger.rotation.z = 0.17 * cos(_winch.rotation.z)
 	_rope.scale.y = 4.45 - height - 2.48
 	_crate.transform = _boom.transform.translated_local(Vector3(6, height, 0)) if beat < 9.3 or beat >= 15.8 else _landing
 	_crate.scale = Vector3.ONE * maxf(0.001, 1.0 - smoothstep(13.0, 15.1, beat) + smoothstep(15.8, 17.0, beat))
