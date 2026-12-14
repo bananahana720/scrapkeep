@@ -2005,6 +2005,17 @@
    }
   },
   {
+   "id": "rim_haul",
+   "path": "res://assets/models/dig/rim_haul.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Hanging ore railway and loaded skips above the pump basin."
+   }
+  },
+  {
    "id": "rim_horizon",
    "path": "res://assets/models/dig/rim_horizon.glb",
    "class": "landform",
