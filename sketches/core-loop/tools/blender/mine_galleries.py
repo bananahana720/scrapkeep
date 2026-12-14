@@ -353,6 +353,15 @@ def track(steel, path, normals, loop):
             )
 
 
+def spill_socket(name, source, holder, floor):
+    """Keep the hood and its visible beam at the emitter. A lower, virtual
+    source lights the landing even where the rail crosses a deep bench."""
+    emitter = common.empty(name, source, holder)
+    landing = source.copy()
+    landing.z = min(source.z, floor.h(source.x, -source.y) + 14)
+    common.empty("Bounce_" + name, landing, emitter)
+
+
 def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, cool):
     """Short ore lines between broken beds on the outer benches. Set each lip
     back from its stop, leaving the carriage and its slung bin a clear run."""
@@ -398,7 +407,7 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
                     tip.z = max(vein.z - rng.uniform(9, 22), high(floor, tip.x, -tip.y, 6) + 19)
                     tooth(rock, rng, vein + UP * 12, tip, rng.uniform(1.9, 4.6), gem=True)
                 source = vein - UP * 12
-                common.empty("OreLode_Spur%02d" % i, source, holder)
+                spill_socket("OreLode_Spur%02d" % i, source, holder, floor)
                 cool.append((source, 67))
             # The stop seals the exposed rail profile. Steel shoes tie the line into the bed.
             steel.beam("paint", run[j] - side * 1.8, run[j] + side * 1.8, 2.2, color="763527")
@@ -423,7 +432,7 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
             socket = point + side * (-4.65 if j == 1 else 4.65) - UP * 3
             steel.rod("paint", socket, socket + UP * 3, 2.1, 7, "9a582b", r2=.85)
             steel.rod("paint", socket - UP * .75, socket, 1.72, 7, "ffb74d", alpha=.03)
-            common.empty("Gantry_Spur%02d_%d" % (i, j), socket, holder)
+            spill_socket("Gantry_Spur%02d_%d" % (i, j), socket, holder, floor)
             warm.append((socket - UP * 2, 98))
 
 

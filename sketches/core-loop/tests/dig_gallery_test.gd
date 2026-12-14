@@ -248,6 +248,19 @@ func _check_spurs(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
 	var warm := room.find_children("Gantry_Spur*", "Node3D", true, false)
 	var cool := room.find_children("OreLode_Spur*", "Node3D", true, false)
 	t.check(id + " the outer bays have work lights and mineral seams", warm.size() >= bays.size() and cool.size() >= bays.size())
+	var lights = room.get_node("GantryLight")
+	var unlit := []
+	for socket: Node3D in warm + cool:
+		var floor_point: Vector3 = ground.call(socket.position.x, socket.position.z, 0.0)
+		var landed := false
+		for volume: Transform3D in lights.volumes:
+			var delta := volume.origin - floor_point
+			if absf(delta.x) < .1 and absf(delta.z) < .1 and delta.y > 0.0 and delta.y < volume.basis.x.length() * .5:
+				landed = true
+				break
+		if not landed:
+			unlit.append(socket.name)
+	t.check(id + " the floor sits in the bright half of each light pool", unlit.is_empty(), str(unlit))
 	var first: int = lamps.volumes.size() - 2 - bays.size()
 	var travel: Array[AABB] = []
 	var clearance := INF

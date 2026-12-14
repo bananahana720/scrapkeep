@@ -136,6 +136,13 @@ func _move(seconds: float) -> void:
 		_spill.move_pool(_cars.instance_count + i, at + Vector3.DOWN * 7.8)
 
 
+static func _spill_position(socket: Node3D) -> Vector3:
+	# Long throws have a separate pool on the landing. The lamp still casts
+	# its dust shaft from the actual housing, high above the rolling line.
+	var bounce := socket.find_child("Bounce_*", false, false) as Node3D
+	return socket.position if bounce == null else socket.transform * bounce.position
+
+
 func _rake(density: float, lamps: Array[Vector3]) -> void:
 	var warm := find_children("Gantry_*", "Node3D", true, false)
 	var vents := find_children("Rift_*", "Node3D", true, false)
@@ -143,9 +150,9 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	var pools := RimCut.LightPools.new()
 	pools.name = "GantryLight"
 	for socket: Node3D in warm:
-		pools.add_pool(socket.position, Palette.SODIUM, 19.5 * size * size, 54.0)
+		pools.add_pool(_spill_position(socket), Palette.SODIUM, 19.5 * size * size, 54.0)
 	for socket: Node3D in find_children("OreLode_*", "Node3D", true, false):
-		pools.add_pool(socket.position, Color("4ccfff"), 17.0 * size * size, 56.0)
+		pools.add_pool(_spill_position(socket), Color("4ccfff"), 17.0 * size * size, 56.0)
 	for vent: Node3D in vents:
 		pools.add_pool(vent.position + Vector3.UP * 31.0, Color("6dcfff"), 18.0 * size * size, 66.0)
 	var local := transform.affine_inverse()
