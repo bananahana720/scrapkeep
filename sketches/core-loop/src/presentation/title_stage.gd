@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitleIntroPlayer := preload("res://src/presentation/title_intro_player.gd")
+const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
@@ -20,11 +21,11 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
-const MATCH_LOOK := Vector3(-0.047, 1.45, 3.5)
+const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
 const COCKPIT_FOV := 27.0
 const COCKPIT_LOOK := Vector3(-0.81, 1.42, 3.5)
 const PILOTS := [
-	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0), "portrait": true},
+	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
 	{"id": "demolitions_caster", "name": "KestShell", "color": ClassDef.KEST_COLOR, "at": Vector3(3.5, 1.04, 0.0)},
 ]
@@ -50,12 +51,13 @@ var active := false
 var camp_walk := false
 var _layer: CanvasLayer
 var _picture: TextureRect
+var _backlight := TitlePortrait.backlight()
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _environment: Environment
 var _clock := 0.0
 var _portrait: Node3D
-var _lean: PortraitLean
+var _lean: TitlePortrait
 var _match_weight := 0.0
 var _deck_skipped := false
 var _warned := {}
@@ -106,21 +108,6 @@ void fragment() {
 const THUMP_DECAY := 0.11
 
 
-class PortraitLean extends SkeletonModifier3D:
-	func _process_modification() -> void:
-		var rig := get_skeleton()
-		var neck := rig.find_bone("neck")
-		var head := rig.find_bone("head")
-		if neck < 0 or head < 0:
-			return
-		_tip(rig, neck, Quaternion(Vector3.RIGHT, -0.34))
-		_tip(rig, head, Quaternion(Vector3.UP, -0.12) * Quaternion(Vector3.BACK, -0.15) * Quaternion(Vector3.RIGHT, 0.45))
-
-	func _tip(rig: Skeleton3D, bone: int, turn: Quaternion) -> void:
-		var parent := rig.get_bone_global_pose(rig.get_bone_parent(bone)).basis.get_rotation_quaternion()
-		rig.set_bone_pose_rotation(bone, parent.inverse() * turn * parent * rig.get_bone_pose_rotation(bone))
-
-
 func setup(ctx) -> void:
 	name = "TitleStage"
 	_ctx = ctx
@@ -149,7 +136,6 @@ func setup(ctx) -> void:
 	camera.current = true
 	_build_sun()
 	cast_hero()
-	frame()
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
 	_layer.layer = 4
@@ -162,6 +148,7 @@ func setup(ctx) -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.texture = viewport.get_texture()
 	_layer.add_child(_picture)
+	frame()
 	get_viewport().size_changed.connect(_resize)
 	intro = TitleIntroPlayer.new()
 	add_child(intro)
@@ -174,7 +161,7 @@ func setup(ctx) -> void:
 
 
 func show_flow(state: String) -> void:
-	if _flow_state == "title" and state != "title":
+	if state != "title" and _lean != null and _lean.active:
 		_pose_portrait(false)
 	_flow_state = state
 	if state != "class_select":
@@ -194,7 +181,7 @@ func show_flow(state: String) -> void:
 
 
 func deck_opening() -> bool:
-	return _flow_state == "title" and intro_hold and _portrait != null \
+	return _flow_state == "title" and intro_hold and _lean != null and _lean.printed \
 		and not _deck_skipped and not _reduced_motion() and not looking()
 
 
@@ -249,6 +236,7 @@ func play_intro(id := "") -> bool:
 	_look_idle = LOOK_HOLD
 	if not intro.play(id, viewport.get_texture()):
 		return false
+	_picture.material = null
 	_disc.hide()
 	if profile != null:
 		TitleIntros.mark_shown(profile, id)
@@ -262,6 +250,7 @@ func play_intro(id := "") -> bool:
 
 
 func _intro_finished(_id: String, _skipped: bool) -> void:
+	_disc.flip_h = false
 	_disc.show()
 	frame()
 	_sync_dressing()
@@ -326,6 +315,8 @@ func _process(delta: float) -> void:
 	_step_antics()
 	_step_liveliness(delta)
 	_step_look(delta)
+	if _lean != null and _lean.active:
+		_lean.advance(delta * (3.0 if push > 0.0 else 1.0), not intro_hold and not _reduced_motion(), look_weight)
 	frame()
 	if _disc_ink != null:
 		_disc_ink.set_shader_parameter("swell", thump())
@@ -340,23 +331,37 @@ func stage_environment() -> Environment:
 func frame() -> void:
 	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
-	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _portrait != null and _flow_state == "title" else 0.0
+	var centre := smoothstep(0.0, 0.41, push)
+	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
 	var close_up := _match_weight if deck_opening() and GraphicsPreset.current != "low" else 0.0
+	var shade := _backlight if hero > 0.0 and not intro_playing() else null
+	if _picture.material != shade:
+		_picture.material = shade
+	if shade != null:
+		shade.set_shader_parameter("strength", hero * (1.0 - close_up))
+		shade.set_shader_parameter("focus", Vector2(0.36 * (1.0 - centre), -0.063))
 	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.28, hero)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
-	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * rush)
+	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * Vector3(centre, rush, rush))
 	camera.fov = lerpf(39.0, lerpf(COCKPIT_FOV, MATCH_FOV, close_up), hero) + PUSH_FOV * rush
 	if look_weight > 0.001 and push <= 0.0:
 		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
 	_hang_sun()
 
 
-func _hang_sun() -> void:
+func portrait_sky(on: bool) -> void:
+	_disc.visible = on
+	_disc.flip_h = on
+	if on:
+		_hang_sun(6.0)
+
+
+func _hang_sun(depth := SUN_DEPTH) -> void:
 	if _disc == null or not camera.is_inside_tree():
 		return
-	var tall := 2.0 * SUN_DEPTH * tan(deg_to_rad(camera.fov) * 0.5)
+	var tall := 2.0 * depth * tan(deg_to_rad(camera.fov) * 0.5)
 	var aspect := float(viewport.size.x) / maxf(1.0, float(viewport.size.y))
-	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * SUN_DEPTH)
+	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * depth)
 	_disc.scale.x = aspect / _disc.texture.get_size().aspect()
 	_disc.pixel_size = tall / float(_disc.texture.get_height())
 	_disc_ink.set_shader_parameter("orbit", look_weight)
@@ -372,11 +377,14 @@ func thump() -> float:
 	return exp(-since / THUMP_DECAY) if since >= 0.0 and since < THUMP_DECAY * 4.0 else 0.0
 
 
-func launch_push(seconds: float) -> void:
+func launch_push(seconds: float, pilot_id := "") -> void:
 	if not active or HighdraftFx.preferred:
 		return
 	if _push_tween != null:
 		_push_tween.kill()
+	if pilot_id != "" and pilot_id != hero_id:
+		cast_hero(pilot_id)
+	_pose_portrait(true)
 	look_weight = 0.0
 	_push_tween = create_tween()
 	_push_tween.tween_method(_set_push, 0.0, 1.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -699,6 +707,16 @@ func seat_shell(holder: Node3D, pilot: String, color: Color) -> Dictionary:
 	return {"holder": holder, "core": shell.core, "pod": shell.pod, "pilot": fitted.pilot, "animator": fitted.animator}
 
 
+func fit_portrait(pilot: Node3D, pilot_id: String) -> TitlePortrait:
+	var rigs := pilot.find_children("*", "Skeleton3D", true, false)
+	if rigs.is_empty():
+		return null
+	var lean := TitlePortrait.new()
+	rigs[0].add_child(lean)
+	lean.fit(pilot, pilot_id)
+	return lean
+
+
 func _build_shell(row: Dictionary) -> PilotAntics:
 	var holder := Node3D.new()
 	holder.name = row.name
@@ -714,10 +732,6 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	if fitted.pilot != null and is_instance_valid(fitted.pilot):
 		fitted.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
 	var glance := PilotGlance.seat(fitted.pilot, shell_key)
-	if row.get("portrait", false) and glance != null:
-		_lean = PortraitLean.new()
-		_lean.active = false
-		glance.get_skeleton().add_child(_lean)
 	var live: SkeletonModifier3D = glance.liveliness() if glance != null else PilotLiveliness.attach(fitted.pilot, shell_key)
 	if live != null:
 		HeroAssets.bind_cockpit(live, fitted.pod)
@@ -739,6 +753,7 @@ func cast_hero(id := "") -> void:
 	hero_id = id
 	_hero = null
 	_portrait = null
+	_lean = null
 	var spare: Node3D = stage.get_node_or_null("HeroShell")
 	if spare != null and spare.get_meta(&"pilot", "") != id:
 		var antic := deck_antics.find_custom(func(a): return a != null and a.holder == spare)
@@ -759,8 +774,6 @@ func cast_hero(id := "") -> void:
 			continue
 		if row_pilot.id == id:
 			_hero = holder
-			if row_pilot.get("portrait", false):
-				_portrait = holder.find_child("AnimatedPilot", true, false) as Node3D
 			continue
 		holder.position = CREW_AT[crew]
 		holder.rotation.y = PI + (0.51 if crew != 1 else -0.54)
@@ -782,15 +795,22 @@ func cast_hero(id := "") -> void:
 		_hero.rotation.y = PI - 0.41
 		_hero.scale = Vector3.ONE * HERO_SCALE
 	_seat_deck()
+	if _hero != null:
+		_portrait = _hero.find_child("AnimatedPilot", true, false) as Node3D
+		if _portrait != null:
+			_lean = _portrait.find_child("TitlePortrait", true, false) as TitlePortrait
+			if _lean == null:
+				_lean = fit_portrait(_portrait, hero_key)
 	_pose_portrait(_flow_state == "title")
 
 
 func _pose_portrait(on: bool) -> void:
-	if _portrait == null:
+	if _lean == null:
 		return
-	_hero.rotation.y = PI - (0.55 if on else 0.41)
-	if _lean != null:
-		_lean.active = on
+	_hero.rotation.y = _lean.facing if on else PI - 0.41
+	_lean.pose(on)
+	if not _lean.printed:
+		return
 	if not on:
 		PilotReactions.reset_driver(_portrait)
 		return

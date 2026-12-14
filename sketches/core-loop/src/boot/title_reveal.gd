@@ -1,7 +1,7 @@
 extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const STRIKE_S := 0.76
+const STRIKE_S := 0.83
 const HOLD_END_S := 2.18
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
@@ -30,7 +30,7 @@ void fragment() {
 	vec3 ink = mix(texture(yard, sky).rgb, portrait.rgb, portrait.a * smoothstep(0.375, 0.38, face.x));
 	vec2 glint = (face - vec2(0.581, 0.318)) * vec2(1.77778, 1.0);
 	float spark = 1.0 - smoothstep(0.0, 0.18, abs(draw_back - 0.78));
-	ink += vec3(1.0, 0.8, 0.42) * spark * (1.0 - smoothstep(0.0, 0.015, dot(glint, glint)));
+	ink += vec3(0.66, 0.52, 0.25) * spark * (1.0 - smoothstep(0.0, 0.008, dot(glint, glint)));
 	vec2 paper = UV * vec2(1600.0, 900.0);
 	vec2 cell = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
 	float shade = smoothstep(0.0, 0.32, ink.g) * (1.0 - smoothstep(0.32, 0.8, ink.g));
@@ -40,31 +40,10 @@ void fragment() {
 	ink += heat * vec3(1.0, 0.56, 0.14) * max(0.0, 1.0 - length(flare) * 3.0);
 	float edge = length((UV - vec2(0.60, 0.38)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
 	float rim = 1.0 - smoothstep(0.0, 0.012, abs(edge - 0.008));
-	ink = mix(ink, vec3(1.0, 0.61, 0.17), rim);
-	ink += vec3(1.0, 0.83, 0.43) * (1.0 - smoothstep(0.0, 0.004, abs(edge)));
-	ink += vec3(1.0, 0.59, 0.17) * (1.0 - smoothstep(0.0, 0.07, abs(edge)));
+	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim);
+	ink += vec3(0.48, 0.72, 0.64) * (1.0 - smoothstep(0.0, 0.003, abs(edge)));
+	ink += vec3(0.24, 0.16, 0.07) * (1.0 - smoothstep(0.0, 0.034, abs(edge)));
 	COLOR *= vec4(ink, smoothstep(-0.002, 0.0, edge));
-}
-"""
-
-const FORGE := """shader_type canvas_item;
-render_mode unshaded;
-uniform float beat = -1.0;
-uniform float impact = 0.0;
-void fragment() {
-	float plate = clamp(floor((UV.x * 900.0 - 80.0) / 80.0), 0.0, 8.0);
-	float order = 4.0 - abs(plate - 4.0);
-	float seat = smoothstep(0.0, 0.28, beat - 0.11 * order);
-	float travel = (1.0 - seat) * (mod(plate, 2.0) - 0.5);
-	vec2 blank = vec2(UV.x, UV.y + travel * 0.58);
-	vec4 metal = texture(TEXTURE, blank);
-	float face = smoothstep(0.32, 0.74, metal.r);
-	float heat = 1.0 - smoothstep(0.08, 0.93, seat);
-	metal.rgb = mix(metal.rgb, vec3(1.0, 0.94, 0.61), face * max(heat, impact));
-	float sweep = UV.x + UV.y * 0.09 - (beat - 1.02) * 1.68;
-	metal.rgb += face * (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.36, 0.44, 0.35);
-	metal.a *= smoothstep(0.0, 0.31, seat);
-	COLOR = metal;
 }
 """
 
@@ -83,7 +62,8 @@ func dress(title: TextureRect, column: VBoxContainer) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_column = column
 	_title = title
-	_shine = _ink(FORGE)
+	_shine = Wordmark.forge()
+	_shine.set_shader_parameter("beat", _pull)
 	_title.material = _shine
 	var art := ColorRect.new()
 	art.set_anchors_preset(PRESET_FULL_RECT)
@@ -122,7 +102,6 @@ func holding() -> bool:
 
 
 func unseal(progress: float) -> void:
-	_title.material = null
 	_opening = progress
 	_sparks.modulate.a = 1.0 - progress
 	_print.set_shader_parameter("aperture", smoothstep(0.0, 1.0, progress))
@@ -131,13 +110,15 @@ func unseal(progress: float) -> void:
 
 
 func _pose() -> void:
-	var tilt := 1.0 - smoothstep(0.0, 0.54, _opening)
-	var punch := smoothstep(STRIKE_S - 0.12, STRIKE_S + 0.035, _pull)
-	var settle := smoothstep(STRIKE_S + 0.035, STRIKE_S + 0.28, _pull)
-	_title.pivot_offset = _title.size * Vector2(0.34, 0.5)
-	_title.position.y = -_title.size.y * 0.31 * tilt
-	_title.rotation = -0.062 * tilt
-	_title.scale = Vector2.ONE * (1.0 + (-0.09 + 0.36 * punch - 0.16 * settle) * tilt)
+	var land := smoothstep(0.0, 0.63, _opening)
+	var punch := smoothstep(STRIKE_S - 0.23, STRIKE_S + 0.035, _pull)
+	var settle := smoothstep(STRIKE_S + 0.035, STRIKE_S + 0.265, _pull)
+	_title.pivot_offset = _title.size * Vector2(lerpf(0.34, 0.5, land), 0.5)
+	_title.position.y = -_title.size.y * 0.31 * (1.0 - land)
+	_title.rotation = lerpf(-0.062, Wordmark.HERO_TILT, land)
+	_title.scale = Vector2.ONE * lerpf(0.93 + 0.34 * punch - 0.16 * settle, Wordmark.HERO_SCALE, land)
+	_shine.set_shader_parameter("height", minf(_title.size.y, _title.size.x / Wordmark.ASPECT))
+	_shine.set_shader_parameter("crown", land)
 	if size.x > 0.0 and size.y > 0.0:
 		_print.set_shader_parameter("hub", _hub() / size)
 
