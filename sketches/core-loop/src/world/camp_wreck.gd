@@ -1,7 +1,6 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
 const Layout := preload("res://src/world/camp_layout.gd")
-const Recipes := preload("res://src/world/park/park_recipes.gd")
 
 const PETROL := Color("206168")
 const OXIDE := Color("a34c2d")
@@ -35,13 +34,6 @@ const ARCH := [
 
 
 func build(root: Node3D, pen: Transform3D) -> void:
-	var wreck := StaticBody3D.new()
-	wreck.name = "SleepingEngine"
-	wreck.transform = pen.translated_local(Layout.WRECK_FROM_PEN)
-	wreck.collision_layer = 0
-	wreck.set_collision_layer_value(Recipes.WORLD_LAYER, true)
-	wreck.collision_mask = 0
-	root.add_child(wreck)
 	_begin()
 	for span in PLATES.size() - 1:
 		var paintwork: Color = PLATES[span][4]
@@ -52,12 +44,7 @@ func build(root: Node3D, pen: Transform3D) -> void:
 			var front_left := _point(span, arc + 1)
 			var colour := _finish_plate(paintwork, span, arc)
 			_panel(rear_left, rear_right, front_right, front_left, colour, colour.darkened(0.09))
-	var shell := _mount(wreck, "RollableShell", _finish(), false)
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(shell.mesh.get_faces())
-	var collision := CollisionShape3D.new()
-	collision.shape = shape
-	wreck.add_child(collision)
+	var wreck := _ride(root, "SleepingEngine", pen.translated_local(Layout.WRECK_FROM_PEN), _finish())
 	_begin()
 	_optic()
 	for span in PLATES.size() - 1:

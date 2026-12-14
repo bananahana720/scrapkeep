@@ -12,6 +12,10 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
 const ENTRY_GRACE_S := 2.0
+const ROW_DEPTH := 2.6
+const SHOULDER := 1.05
+const SHOULDER_SEARCH := 5.4
+const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
 const LUNGE_TIME := 0.34
@@ -305,7 +309,7 @@ func _physics_process(delta: float) -> void:
 		var far_reach := radius + 1.4
 		if to_ball.length_squared() > far_reach * far_reach:
 			far_desired = to_ball.normalized() * _pace()
-		_move(step_dt, far_desired)
+		_move(step_dt, _pack_approach(far_desired))
 		return
 	match state:
 		State.CHASE:
@@ -320,7 +324,7 @@ func _physics_process(delta: float) -> void:
 				var ball_sq := to_ball.length_squared()
 				if ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
-				_move(step_dt, desired)
+				_move(step_dt, _pack_approach(desired))
 				if _rest <= 0.0 and _wants_vault(to_ball):
 					if AttackBudget.ask(self):
 						_begin_vault()
@@ -381,8 +385,58 @@ func _physics_process(delta: float) -> void:
 	_paint_cue()
 
 
+# Distant proxies take a cheap straight stride between steering decisions.
+func _far_approach(desired: Vector3, tick: int) -> Vector3:
+	if _unit_serial % 2 == 0 or pressure.get("flanker", false):
+		return desired
+	if _lod_steer == Vector3.ZERO or tick % FAR_RANK_TICKS == (_unit_serial >> 1) % FAR_RANK_TICKS:
+		_lod_steer = _pack_approach(desired)
+	return _lod_steer
+
+
+# Alternate slots run behind a shoulder. Picking only from the front slots
+# prevents cycles and lets the runner close a gap on its next decision.
+func _pack_approach(desired: Vector3) -> Vector3:
+	if not _lod_horde_active or _is_priority or _unit_serial % 2 == 0 or desired == Vector3.ZERO:
+		return desired
+	if pressure.get("flanker", false):
+		return desired
+	var at := global_position
+	var forward := desired.normalized()
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	var best := INF
+	var lead_id := 0
+	var gap := 0.0
+	var offset := 0.0
+	var own_type: Script = get_script()
+	for peer in AttackBudget.nearby_units(at, SHOULDER_SEARCH, get_tree()):
+		if peer.get_script() != own_type or peer.state != State.CHASE:
+			continue
+		var serial: int = peer.lod_slot_id()
+		if serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
+			continue
+		var delta: Vector3 = peer.global_position - at
+		var ahead := delta.dot(forward)
+		if absf(delta.y) > 2.0 or ahead < -0.35 or ahead > 4.8:
+			continue
+		var across := delta.dot(side)
+		var error := Vector2(ahead - ROW_DEPTH, absf(across) - SHOULDER)
+		var score := error.length_squared()
+		if score > best or (score == best and serial > lead_id):
+			continue
+		best = score
+		lead_id = serial
+		gap = ahead
+		offset = across
+	if lead_id == 0:
+		return desired
+	var shoulder := SHOULDER if offset > 0.0 or (offset == 0.0 and _unit_serial % 4 == 1) else -SHOULDER
+	var advance := clampf(1.0 + (gap - ROW_DEPTH) * 0.5, 0.16, 1.0)
+	return (desired * advance + side * (offset - shoulder) * 2.8).limit_length(desired.length())
+
+
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _toward(_intercept(lead)))
+	_move(delta, _pack_approach(_toward(_intercept(lead))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return

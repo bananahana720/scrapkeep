@@ -30,6 +30,8 @@ const TEACH_KEY_H := 24.0
 const TEACH_KEYS := [["cl_radio_prev", "key_comma", -1], ["cl_radio_next", "key_period", 1], ["cl_radio_skip", "key_slash", 2]]
 
 var deck
+var hold_peek := Callable()
+var _peek_held := false
 var _swell := 0.0
 var _stamp := 0.0
 var _teach := 0.0
@@ -69,7 +71,7 @@ func swollen() -> bool:
 
 
 func says() -> bool:
-	return swollen() or teaching() or _peek > 0.0
+	return swollen() or teaching() or (_peek > 0.0 and not _peek_held)
 
 
 func drawn_marks() -> bool:
@@ -197,12 +199,14 @@ func _process(delta: float) -> void:
 	if not visible:
 		_said = ""
 		_peek = 0.0
+		_peek_held = false
 		_dial_accum = 0.0
 		return
 	_swell = maxf(0.0, _swell - delta)
 	_stamp = maxf(0.0, _stamp - delta)
 	_teach = maxf(0.0, _teach - delta)
-	_peek = maxf(0.0, _peek - delta)
+	if not _peek_held:
+		_peek = maxf(0.0, _peek - delta)
 	_dial_accum += delta
 	if _dial_accum < 0.05 and not _last_draw_sig.is_empty():
 		return
@@ -213,6 +217,7 @@ func _process(delta: float) -> void:
 		if _said != "":
 			_peek = PEEK
 		_said = said
+	_peek_held = _peek > 0.0 and hold_peek.is_valid() and bool(hold_peek.call())
 	var engine = deck.music_engine()
 	for i in LAYERS:
 		var want := 0.0

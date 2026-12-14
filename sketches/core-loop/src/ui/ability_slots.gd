@@ -14,6 +14,8 @@ const ROLES := {"weapon": "weapon", "movement": "move", "special": "special", "s
 	"ultimate": "ult"}
 
 var _warned := false
+var _path: Array[String] = []
+var _fitted: Array[Dictionary] = []
 
 
 func slots(game, arriving: Texture2D = null) -> Array:
@@ -28,14 +30,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 			by_slot[entry["slot"]] = entry
 		else:
 			rest.append(entry)
-	# Derive the fitted mark from the saved path so Continue and retry agree with a live pick.
 	var tree = game.player.get("tree")
-	if tree is UpgradeTree and by_slot.has(AbilityState.WEAPON):
-		var path: Array = tree.path()
-		if not path.is_empty():
-			var art := KitArt.for_node(path[0])
-			if not art.is_empty() and art.mark != arriving:
-				by_slot[AbilityState.WEAPON]["kit_mark"] = art.mark
+	if tree is UpgradeTree:
+		_fit_marks(tree, by_slot, arriving)
 	var out := []
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):
@@ -76,6 +73,25 @@ static func normalized(record: Dictionary, def) -> Dictionary:
 	if out.has("charge_frac"):
 		out["charge_frac"] = clampf(float(out["charge_frac"]), 0.0, 1.0)
 	return out
+
+
+# Cache the small atlas tiles per loadout. Continue, retry and a live pick all
+# resolve the same path, and a replaced mark stays put until its successor lands.
+func _fit_marks(tree: UpgradeTree, by_slot: Dictionary, arriving: Texture2D) -> void:
+	var path := tree.path()
+	if path != _path:
+		_path = path
+		_fitted.clear()
+		for id in path:
+			var node := UpgradeTree.node(tree.class_id, id, tree.world_one)
+			if node.is_empty():
+				node = UpgradeTree.node(tree.class_id, id, not tree.world_one)
+			var art := KitArt.for_node(id)
+			if not node.is_empty() and not art.is_empty():
+				_fitted.append({"id": id, "slot": node.key, "mark": art.mark})
+	for choice in _fitted:
+		if by_slot.has(choice.slot) and (arriving == null or choice.id != _path.back()):
+			by_slot[choice.slot]["kit_mark"] = choice.mark
 
 
 static func ultimate_of(game) -> Dictionary:
