@@ -111,7 +111,7 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES
   return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
-export const FILM_TREES = 6;
+export const FILM_TREES = 3;
 
 function treeClaims(dir) {
   const prefix = `${path.basename(dir)}.lock.`;

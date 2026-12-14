@@ -423,7 +423,7 @@ test("filmPair films both uncached clips under a single shared-lock hold and ski
       lockedCalls += 1;
       assert.equal(args[1], "_film-pair");
       assert.equal(lockOpts.yieldOnActiveRead, true);
-      assert.equal(lockOpts.slots, 6);
+      assert.equal(lockOpts.slots, 3);
       return { status: 0 };
     };
     const [n1, o1] = filmPair("roll", "newsha", "oldsha", root, root, {
