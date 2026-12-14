@@ -5,7 +5,8 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const ROWS := {
 	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
-		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5}},
+		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
+			"shell": {"split": 0.067, "size": 1.0, "paint": Color("557eaa")}}},
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "threat_whistle", "attacks": {"E02": ["TELEGRAPH"]},
 		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 2.5}, "death": {"style": "collapse", "parts": 6, "seconds": 0.6}},
 	"miniboss": {"color_role": "hazard", "shape": "burst", "sound": "none", "attacks": {"E03": ["slam_crouch", "SLAM_LEAP"], "E04": ["charge_brace"]},
@@ -23,7 +24,8 @@ const ROWS := {
 	"bola_thrower": {"color_role": "hazard", "shape": "cross", "sound": "none", "attacks": {"E08": ["warn_seconds"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 4.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.45}},
 	"plated_brute": {"color_role": "hazard", "shape": "burst", "sound": "none", "attacks": {"E09": ["warn_seconds"]},
-		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 3.0}, "death": {"style": "collapse", "parts": 7, "seconds": 0.65}},
+		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 3.0}, "death": {"style": "collapse", "parts": 7, "seconds": 0.65,
+			"shell": {"split": 0.09, "size": 1.32, "paint": Color("a9422d")}}},
 	"deflector": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E10": ["warn_seconds"]},
 		"idle": {"style": "breathe", "amplitude": 0.04, "beats": 3.0}, "death": {"style": "collapse", "parts": 6, "seconds": 0.6}},
 	"winch_drone": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E11": ["warn_seconds"]},

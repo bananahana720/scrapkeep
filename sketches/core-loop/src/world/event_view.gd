@@ -2,6 +2,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
@@ -14,7 +15,6 @@ const GATE_RADIUS := 6.0
 const FOG_COLOR := Color("c8a878")
 const PILLAR_ALPHA := 0.45
 const PILLAR_FADE := Vector2(4.0, 20.0)
-const ARRIVAL_RADIUS := 3.0
 const RELAY_MAST := "res://assets/models/world_one/relay_mast.glb"
 const VAULT_PROMPT_REACH := 60.0
 
@@ -25,7 +25,7 @@ var player
 var _vault_pillar: MeshInstance3D
 var _vault_anchor: Node3D
 var vault_prompt
-var _arrival_rings: Array[MeshInstance3D] = []
+var _arrival_gates: ArrivalGates
 
 var _offer_nodes: Array[Dictionary] = []
 var _dust_wall: Node3D
@@ -43,6 +43,8 @@ static func reset_for_tests() -> void:
 func setup(terrain_ref, player_ref = null) -> void:
 	terrain = terrain_ref
 	player = player_ref
+	_arrival_gates = ArrivalGates.new()
+	add_child(_arrival_gates)
 	_vault_pillar = _pillar(Palette.AMBER)
 	_vault_pillar.visible = false
 	add_child(_vault_pillar)
@@ -297,23 +299,8 @@ static func _pillar(color: Color) -> MeshInstance3D:
 
 
 func show_arrivals(arrivals: Array) -> void:
-	while _arrival_rings.size() < arrivals.size():
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = ARRIVAL_RADIUS - 0.5
-		torus.outer_radius = ARRIVAL_RADIUS
-		ring.mesh = torus
-		ring.material_override = Palette.solid(EventKinds.color("enemy_spawned"), 2.0)
-		add_child(ring)
-		_arrival_rings.append(ring)
-	for i in _arrival_rings.size():
-		var ring: MeshInstance3D = _arrival_rings[i]
-		ring.visible = i < arrivals.size()
-		if ring.visible:
-			var at: Vector2 = arrivals[i]["at"]
-			var left: float = arrivals[i]["left"]
-			ring.position = _ground(at) + Vector3.UP * 0.3
-			ring.scale = Vector3.ONE * lerpf(0.4, 1.0, clampf(left, 0.0, 1.0))
+	var toward: Vector3 = player.shown_position() if player != null and not arrivals.is_empty() else Vector3.ZERO
+	_arrival_gates.present(arrivals, terrain, toward)
 
 
 func set_vault(at: Vector3, standing: bool, plating := -1.0) -> void:

@@ -15,6 +15,8 @@ const ENTRY_GRACE_S := 2.0
 const ROW_DEPTH := 2.6
 const SHOULDER := 1.05
 const SHOULDER_SEARCH := 5.4
+const PROXY_SPACING := 2.65
+const FRONT_SPACING := 2.45
 const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
@@ -252,8 +254,7 @@ static func _parts() -> Array:
 				_warned_asset = true
 				push_warning("chaser: surface has no material; using default finish")
 			var slot := surface_material.resource_name if surface_material != null else ""
-			# Vertex alpha weights the wind-up and hit light. Keep the slit dark
-			# inside the bright visor so a charging face still has a direction.
+			# The visor carries the charge. Keep the same dim hull reflection as the pack rat.
 			var color := Color(Palette.CHARCOAL, 0.0)
 			match slot:
 				"fleet_paint":
@@ -387,9 +388,9 @@ func _physics_process(delta: float) -> void:
 
 # Distant proxies take a cheap straight stride between steering decisions.
 func _far_approach(desired: Vector3, tick: int) -> Vector3:
-	if _unit_serial % 2 == 0 or pressure.get("flanker", false):
+	if pressure.get("flanker", false):
 		return desired
-	if _lod_steer == Vector3.ZERO or tick % FAR_RANK_TICKS == (_unit_serial >> 1) % FAR_RANK_TICKS:
+	if _lod_steer == Vector3.ZERO or tick % FAR_RANK_TICKS == _unit_serial % FAR_RANK_TICKS:
 		_lod_steer = _pack_approach(desired)
 	return _lod_steer
 
@@ -397,27 +398,41 @@ func _far_approach(desired: Vector3, tick: int) -> Vector3:
 # Alternate slots run behind a shoulder. Picking only from the front slots
 # prevents cycles and lets the runner close a gap on its next decision.
 func _pack_approach(desired: Vector3) -> Vector3:
-	if not _lod_horde_active or _is_priority or _unit_serial % 2 == 0 or desired == Vector3.ZERO:
+	if not _lod_horde_active or _is_priority or desired == Vector3.ZERO:
 		return desired
-	if pressure.get("flanker", false):
+	var follows := _unit_serial % 2 != 0
+	var avoid := lod_tier != LodTier.MID
+	var spacing := PROXY_SPACING if lod_tier == LodTier.FAR else FRONT_SPACING
+	if (not follows and not avoid) or pressure.get("flanker", false):
 		return desired
 	var at := global_position
 	var forward := desired.normalized()
 	var side := Vector3(-forward.z, 0.0, forward.x)
+	var spread := Vector3.ZERO
 	var best := INF
 	var lead_id := 0
 	var gap := 0.0
 	var offset := 0.0
 	var own_type: Script = get_script()
-	for peer in AttackBudget.nearby_units(at, SHOULDER_SEARCH, get_tree()):
-		if peer.get_script() != own_type or peer.state != State.CHASE:
+	for peer in AttackBudget.nearby_units(at, SHOULDER_SEARCH if follows else spacing, get_tree()):
+		if peer == self or peer.get_script() != own_type or peer.is_hitstop_frozen() or peer.is_dead():
 			continue
 		var serial: int = peer.lod_slot_id()
-		if serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
-			continue
 		var delta: Vector3 = peer.global_position - at
+		if absf(delta.y) > 2.0:
+			continue
+		# Only runners steer. Leave a winding-up neighbour's position free
+		# without following a committed lunge or doubling the mid-rank push.
+		if avoid and peer.state != State.LUNGE:
+			delta.y = 0.0
+			var distance := delta.length()
+			if distance < spacing:
+				var away := -delta / distance if distance > 0.01 else side * signi(serial - _unit_serial)
+				spread += away * (spacing - distance) * 3.0
+		if not follows or peer.state != State.CHASE or serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
+			continue
 		var ahead := delta.dot(forward)
-		if absf(delta.y) > 2.0 or ahead < -0.35 or ahead > 4.8:
+		if ahead < -0.35 or ahead > 4.8:
 			continue
 		var across := delta.dot(side)
 		var error := Vector2(ahead - ROW_DEPTH, absf(across) - SHOULDER)
@@ -428,11 +443,14 @@ func _pack_approach(desired: Vector3) -> Vector3:
 		lead_id = serial
 		gap = ahead
 		offset = across
-	if lead_id == 0:
-		return desired
-	var shoulder := SHOULDER if offset > 0.0 or (offset == 0.0 and _unit_serial % 4 == 1) else -SHOULDER
-	var advance := clampf(1.0 + (gap - ROW_DEPTH) * 0.5, 0.16, 1.0)
-	return (desired * advance + side * (offset - shoulder) * 2.8).limit_length(desired.length())
+	if lod_tier == LodTier.NEAR:
+		spread = side * spread.dot(side)
+	var approach := desired
+	if lead_id != 0:
+		var shoulder := SHOULDER if offset > 0.0 or (offset == 0.0 and _unit_serial % 4 == 1) else -SHOULDER
+		var advance := clampf(1.0 + (gap - ROW_DEPTH) * 0.5, 0.16, 1.0)
+		approach = desired * advance + side * (offset - shoulder) * 2.8
+	return (approach + spread.limit_length(3.5)).limit_length(desired.length())
 
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
@@ -811,12 +829,13 @@ func _cue_advance(delta: float) -> void:
 
 
 func _paint_cue() -> void:
+	if _flash > 0.0:
+		return
 	var row := cue_state()
 	if row == "":
 		if _cue_painted:
 			_cue_painted = false
-			if _flash <= 0.0:
-				_apply_rest_look()
+			_apply_rest_look()
 		return
 	_cue_painted = true
 	var emit_c := EventKinds.state_color(row)
