@@ -199,14 +199,25 @@ static func _cut(core: Node) -> void:
 				if enamel != null:
 					cut.set_shader_parameter("enamel", enamel)
 					cut.set_shader_parameter("enamel_take", 1.0)
+					if cut.resource_name == "paint":
+						cut.set_shader_parameter("roll_panel", _roll_panel(cut, enamel))
 				cuts[key] = cut
 			_wear(view, i, cuts[key])
+
+
+static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:
+	# Match the linear-light mix on the painted gores, once per fitting.
+	var lift: Color = cut.get_shader_parameter("lift")
+	var tint: Color = cut.get_shader_parameter("paint_tint")
+	var coat := Color(enamel.x, enamel.y, enamel.z) * lift.srgb_to_linear()
+	coat = coat.lerp(tint.srgb_to_linear(), cut.get_shader_parameter("paint_take"))
+	return Palette.CHARCOAL if coat.get_luminance() > 0.35 else Palette.ARC
 
 
 const SOURCE_META := "ball_window_source"
 const TWINS_META := "ball_window_twins"
 const WINDOW_PARAMETERS := ["window", "ink_width", "fringe", "inside", "held", "centre_at", "centre_local", "keep_within",
-	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take"]
+	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take", "roll_panel"]
 
 static func keep_window(view: MeshInstance3D, surface: int, mat: Material) -> Material:
 	var worn := view.get_surface_override_material(surface) as ShaderMaterial
@@ -318,8 +329,6 @@ static func is_occupant_root(node: Node) -> bool:
 static func _cut_kit(pod: Node, pilot: String) -> void:
 	var cuts := {}
 	var dome := pod.find_child("Dome", true, false)
-	var outer := pod.get_node_or_null("Gyro")
-	var inner := pod.get_node_or_null("Gyro/GyroInner")
 	var stack: Array[Node] = [pod]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -331,20 +340,20 @@ static func _cut_kit(pod: Node, pilot: String) -> void:
 		if view == null or view.mesh == null:
 			continue
 		var centre := _centre_in(view, pod)
-		var gimbal := view == outer or view == inner
+		var gimbal := view.name in [&"Gyro", &"GyroInner"]
 		for i in view.mesh.get_surface_count():
 			var was: Material = view.get_active_material(i)
 			if not _takes_window(was):
 				continue
 			var seat: float = LOW_SEAT_BACK.get(pilot, 9.0) if view == pod else 9.0
-			var key := [was, centre, seat, view if gimbal else null]
+			var key := [was, centre, seat, view.name if gimbal else &""]
 			if not cuts.has(key):
 				var cut := _windowed(was)
 				# Both gimbals swing inside the seat's protected radius. Cut their near
 				# arcs with the plating and leave the far arcs moving behind the pilot.
 				cut.set_shader_parameter("keep_within", 0.0 if gimbal else KIT_KEEP_WITHIN)
 				if gimbal and was.resource_name == "rubber":
-					_finish_gimbal(cut, Palette.BRASS if view == outer else Palette.TURQUOISE)
+					_finish_gimbal(cut, Palette.BRASS if view.name == &"Gyro" else Palette.TURQUOISE)
 				cut.set_shader_parameter("back_is_kit", true)
 				cut.set_shader_parameter("tube", PLATING_RADIUS)
 				cut.set_shader_parameter("seat_back_top", seat)

@@ -32,6 +32,8 @@ uniform float paint_take = 0.0;
 // The pilot's own enamel on the plating's paint-taking gores, in the vertex colours' own space.
 uniform vec3 enamel = vec3(1.0);
 uniform float enamel_take = 0.0;
+// Only the rolling shell's paint carries contrasting panels.
+uniform vec4 roll_panel : source_color = vec4(0.0);
 // The level part keeps what sits inside the ball (seat, controls): only what stands farther
 // from the centre than this, in the model's own units, is cut.
 uniform float keep_within = 0.0;
@@ -132,6 +134,18 @@ void fragment() {
 			spec_out = mix(0.38, 0.62, smoothstep(0.55, 0.90, plate_luma));
 		}
 		vec3 emit = glow;
+		if (roll_panel.a > 0.0) {
+			// Offset the opposing quarters so the two halves of a turn are distinct.
+			vec3 p = normalize(seat_pos);
+			float seam = (p.x + 0.28) * (p.y + 0.06) + p.z * 0.08;
+			float softness = max(fwidth(seam), 0.02);
+			float panel = smoothstep(-softness, softness, seam + 0.02);
+			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
+			vec3 striped = mix(vec3(0.97, 0.94, 0.74), roll_panel.rgb, smoothstep(0.04, 0.085, seam));
+			base = mix(mix(base, coat, 0.52), striped, panel);
+			emit += base * mix(0.26, 0.57, panel);
+			rough_out = mix(rough_out, 0.43, panel);
+		}
 		bool on_ink = false;
 		if (facing > edge) {
 			base = ink;

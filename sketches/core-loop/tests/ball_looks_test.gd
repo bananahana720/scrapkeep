@@ -191,22 +191,25 @@ func _plated(look: String) -> void:
 		t.check("%s: the window is on every surface of %s's rolling part" % [look, pilot], total > 0 and cut == total, "%d of %d" % [cut, total])
 		t.check("%s: an equipped paint reaches %s's plating" % [look, pilot], painted > 0)
 		t.check("%s: %s's plating wears the pilot's own enamel" % [look, pilot], enamelled > 0)
-		var gimbals := [pod.get_node_or_null("Gyro"), pod.get_node_or_null("Gyro/GyroInner")]
-		var open_rings := 0
 		var kit := 0
+		var rings := 0
+		var static_panels := 0
 		for view in _views(pod):
 			for i in view.mesh.get_surface_count():
 				var mat: Material = view.get_active_material(i)
-				if view in gimbals:
-					if _is_window(mat) and _inked(mat) and _number(mat, "keep_within") == 0.0 \
-							and _number(mat.next_pass, "keep_within") == 0.0 and is_equal_approx(_number(mat, "tube"), BallLooks.PLATING_RADIUS):
-						open_rings += 1
-					continue
 				if _is_window(mat):
 					kit += 1
-					if _number(mat, "keep_within") < 0.9:
+					var panel = mat.get_shader_parameter("roll_panel")
+					if panel is Color and panel.a > 0.0:
+						static_panels += 1
+					if view.name in [&"Gyro", &"GyroInner"]:
+						rings += 1
+						t.check("%s: %s's %s and its outline clear the pilot" % [look, pilot, view.name],
+							_clear_ring(mat) and _inked(mat) and _clear_ring(mat.next_pass))
+					elif _number(mat, "keep_within") < 0.9:
 						t.check("%s: %s's cockpit is never cut" % [look, pilot], false, "keep_within %s" % mat.get_shader_parameter("keep_within"))
-		t.eq("%s: both of %s's moving gyro rings and their ink clear the cockpit" % [look, pilot], open_rings, 2)
+		t.check("%s: both of %s's gimbal rings take the window" % [look, pilot], rings >= 2, str(rings))
+		t.eq("%s: %s's level kit carries no roll markings" % [look, pilot], static_panels, 0)
 		t.check("%s: %s's outer kit takes the window" % [look, pilot], kit > 0)
 		var seat := 9.0
 		for i in (pod as MeshInstance3D).mesh.get_surface_count():
@@ -252,9 +255,24 @@ func _plated(look: String) -> void:
 					accents += 1
 		t.check("%s: the ready glow still lights %s's class accents" % [look, pilot], accents > 0 and painter._glow_rec(shell, true) == accents, "%d accents" % accents)
 		t.eq("%s: %s blends nothing its own shell does not" % [look, pilot], _blended(core) + _blended(pod), _blended(own.core) + _blended(own.pod))
+		_roll_paint(painter, shell, pilot)
 		ball.free()
 	painter.free()
 	plain.free()
+
+
+func _roll_paint(painter: HeroAssets, shell: Dictionary, pilot: String) -> void:
+	var core := shell.core as MeshInstance3D
+	var slot := _slot(core, "paint")
+	if not t.check("%s has a rolling paint surface" % pilot, slot >= 0):
+		return
+	for id in ["paint_any_night", "paint_any_salt"]:
+		var tint: Color = Cosmetics.ROWS[id].tint
+		painter.repaint_shell(shell, {"class": Color.WHITE, "paint": tint})
+		var mat := core.get_active_material(slot) as ShaderMaterial
+		var panel = mat.get_shader_parameter("roll_panel")
+		t.check("%s's rotating panels stand out against %s" % [pilot, Cosmetics.ROWS[id].name],
+			panel is Color and panel.a > 0.0 and absf(panel.srgb_to_linear().get_luminance() - tint.srgb_to_linear().get_luminance()) > 0.5, str(panel))
 
 
 func _mounted_cockpit(pilot: String) -> void:
@@ -279,11 +297,15 @@ func _mounted_cockpit(pilot: String) -> void:
 		var controls := _pilot_surfaces(rig)
 		var worn := _pilot_surfaces(rec.pilot)
 		t.check("%s starts with opaque cockpit hardware" % pilot, not controls.is_empty() and controls.all(func(mat): return mat is BaseMaterial3D))
+		var core := rec.core as MeshInstance3D
+		var paint := _slot(core, "paint")
+		var stock := core.get_active_material(paint) as ShaderMaterial if paint >= 0 else null
+		var panel = stock.get_shader_parameter("roll_panel") if stock != null else null
+		t.check("%s's stock panels ride the rolling body" % pilot,
+			core.get_parent() == player.roll_node().get_parent() and panel is Color and panel.a > 0.0)
 		painter.repaint_shell(rec.shell, {"class": player.class_color(), "paint": Color.SEA_GREEN})
 		t.eq("%s repaint preserves the five controls' materials" % pilot, _pilot_surfaces(rig), controls)
 		t.eq("%s repaint preserves the live pilot and wearables" % pilot, _pilot_surfaces(rec.pilot), worn)
-		var core := rec.core as MeshInstance3D
-		var paint := _slot(core, "paint")
 		var mat := core.get_active_material(paint) if paint >= 0 else null
 		t.check("%s repaint changes the plating behind the window" % pilot,
 			_is_window(mat) and BallLooks.unwindowed(mat) == painter.material("paint", Color.SEA_GREEN))
@@ -611,6 +633,10 @@ func _glance() -> void:
 	ball.free()
 	painter.free()
 	plain.free()
+
+
+func _clear_ring(mat: ShaderMaterial) -> bool:
+	return mat.get_shader_parameter("keep_within") == 0.0 and mat.get_shader_parameter("tube") == BallLooks.PLATING_RADIUS
 
 
 func _is_window(mat: Material) -> bool:

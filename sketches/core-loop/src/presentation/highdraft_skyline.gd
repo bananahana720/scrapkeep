@@ -65,36 +65,40 @@ static func build(parent: Node3D, light: Dictionary, formations: Node) -> Shader
 		rock.set_shader_parameter("strata", load(STRATA))
 		rock.set_shader_parameter("skylight", light.shadow)
 		rock.set_shader_parameter("sunlight", light.sunlight)
-		_outcrops(parent, "HangingMesas", formations.find_child("Mesa", true, false), rock, MESAS)
-		_outcrops(parent, "WindNeedles", formations.find_child("Needle", true, false), rock, NEEDLES)
+		_outcrops(parent, "HangingMesas", formations.find_child("Mesa", true, false), rock, MESAS + light.get("mesas", []))
+		_outcrops(parent, "WindNeedles", formations.find_child("Needle", true, false), rock, NEEDLES + light.get("needles", []))
 	var cloud := ShaderMaterial.new()
 	cloud.shader = CUMULUS
 	cloud.set_shader_parameter("billows", load(CLOUDS))
 	cloud.set_shader_parameter("sunlight", light.sunlight)
 	cloud.set_shader_parameter("shadow", light.shadow)
-	_banks(parent, cloud)
+	cloud.set_shader_parameter("flight_line", light.get("flight_line", Vector4.ZERO))
+	_banks(parent, cloud, light.get("cloud_run", []))
 	return cloud
 
 
 static func _outcrops(parent: Node3D, label: String, source: MeshInstance3D, material: Material, rows: Array) -> void:
 	if source == null:
 		return
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = source.mesh
-	batch.instance_count = rows.size()
-	var placements: Array[Transform3D] = []
-	for i in rows.size():
-		var row: Array = rows[i]
+	# A single batch spanning the entire park keeps even the cliffs behind
+	# the camera at the nearest cliff's detail. Give each its own bounds.
+	var outcrops := Node3D.new()
+	outcrops.name = label
+	parent.add_child(outcrops)
+	for row in rows:
 		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
-		placements.append(Transform3D(basis, row[0]))
-		batch.set_instance_transform(i, placements[i])
-	_draw(parent, label, batch, material).set_meta("placements", placements)
+		var rock := MeshInstance3D.new()
+		rock.mesh = source.mesh
+		rock.transform = Transform3D(basis, row[0])
+		rock.material_override = material
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		outcrops.add_child(rock)
 
 
-static func _banks(parent: Node3D, material: Material) -> void:
+static func _banks(parent: Node3D, material: Material, run: Array) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
+	quad.subdivide_width = 7
 	var rows := BANKS.duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
@@ -102,6 +106,20 @@ static func _banks(parent: Node3D, material: Material) -> void:
 		var angle := TAU * i / 23.0
 		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203), sin(angle) * 1320)
 		rows.append([center, rng.randf_range(595, 905), rng.randf_range(145, 280), 0.94])
+	var distant := rows.size()
+	if not run.is_empty():
+		# A low, sloping veil joins the billows beneath the two gaps.
+		rows.append([run[0].lerp(run[1], 0.5) - Vector3.UP * 3.5, 105, 1, 0.98])
+		# Stagger banks on the descent. Leave the gap over the centre lower than
+		# the billows on either side, so the landing stays in sight.
+		for j in 11:
+			var at: Vector3 = run[0].lerp(run[1], j / 10.0)
+			for side in [-1, 1]:
+				var offset := Vector3(side * rng.randf_range(23, 34), rng.randf_range(2, 7), rng.randf_range(-7, 7))
+				rows.append([at + offset, rng.randf_range(52, 73), rng.randf_range(17, 27), 0.97])
+			if j % 3 == 2:
+				var center := at + Vector3(rng.randf_range(-6, 6), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
+				rows.append([center, 52, rng.randf_range(13, 17), 0.98])
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
@@ -110,8 +128,14 @@ static func _banks(parent: Node3D, material: Material) -> void:
 	for i in rows.size():
 		var row: Array = rows[i]
 		var basis := Basis.from_scale(Vector3(row[1], row[2], 1.0))
+		var bank := 0.0
+		if i == distant:
+			basis = Basis(basis.x, run[1] - run[0], Vector3.DOWN)
+			bank = -1.0
+		elif i > distant:
+			bank = 1.0
 		batch.set_instance_transform(i, Transform3D(basis, row[0]))
-		batch.set_instance_custom_data(i, Color(i % 4, row[3], rng.randf() * TAU, 0))
+		batch.set_instance_custom_data(i, Color(i % 4, row[3], rng.randf() * TAU, bank))
 	_draw(parent, "WindBanks", batch, material).extra_cull_margin = 475.0
 
 

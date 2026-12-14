@@ -104,8 +104,20 @@ function treeClaims(dir) {
     .map((name) => Number(name.slice(prefix.length)));
 }
 
+// quirk: prepares run as process group leaders (setsid), and a kill aimed at the prepare alone leaves its film, import and git children working in the tree, so a claim holds while anything in its group is alive.
+export function isClaimHolderAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  if (isPidAlive(pid)) return true;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
 // quirk: a killed prepare leaves its claim behind, so every claim is a new numbered file that appears whole through a hard link, and numbers only grow: two prepares that find the same dead claim race for one number, and the loser backs off.
-export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
+export function claimTree(dir, isAlive = isClaimHolderAlive, pid = process.pid) {
   mkdirSync(path.dirname(dir), { recursive: true });
   const claimFile = (n) => `${dir}.lock.${n}`;
   const seen = treeClaims(dir);
@@ -142,21 +154,42 @@ export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
 
 export const FILM_TREE_WAIT_MS = 60 * 60 * 1000;
 
+// quirk: a film queued behind a stream of other films would give up while trees keep changing hands, so the wait limit counts only time in which no tree does.
 export function claimFreeTree(
   dirs,
-  { isAlive = isPidAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
+  { isAlive = isClaimHolderAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
 ) {
-  const deadline = now() + waitMs;
+  let deadline = now() + waitMs;
+  let claims = "";
   for (;;) {
     for (const dir of dirs) {
       const release = claimTree(dir, isAlive);
       if (release) return { dir, release };
     }
+    const latest = dirs.map((dir) => Math.max(0, ...treeClaims(dir))).join(",");
+    if (latest !== claims) {
+      claims = latest;
+      deadline = now() + waitMs;
+    }
     if (now() >= deadline) {
-      throw new Error(`all ${dirs.length} film trees stayed busy for ${waitMs / 60000} minutes`);
+      throw new Error(
+        `all ${dirs.length} film trees stayed busy, none changing hands, for ${waitMs / 60000} minutes`,
+      );
     }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
   }
+}
+
+export function checkoutFilmTree(dir, sha, repo = REPO_ROOT) {
+  if (!existsSync(path.join(dir, ".git"))) {
+    git(["worktree", "add", "--detach", "--force", dir, sha], repo);
+    return;
+  }
+  // quirk: a prepare killed mid-checkout leaves git's index.lock or HEAD.lock in the tree, and every later checkout there fails; the claim proves nothing else works in this tree, so those locks are stale.
+  for (const name of ["index.lock", "HEAD.lock"]) {
+    rmSync(path.resolve(dir, git(["rev-parse", "--git-path", name], dir)), { force: true });
+  }
+  git(["checkout", "--detach", "--force", "--quiet", sha], dir);
 }
 
 export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } = {}) {
@@ -164,11 +197,7 @@ export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } =
   const dirs = Array.from({ length: trees }, (_, i) => path.join(base, `f${i}`));
   const { dir, release } = claimFreeTree(dirs);
   try {
-    if (existsSync(path.join(dir, ".git"))) {
-      git(["checkout", "--detach", "--force", "--quiet", sha], dir);
-    } else {
-      git(["worktree", "add", "--detach", "--force", dir, sha], repo);
-    }
+    checkoutFilmTree(dir, sha, repo);
     linkSandboxNodeModules(dir, repo);
     ensureSandboxImport({
       worktreeDir: dir,
@@ -356,7 +385,8 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
     );
     if (res.status !== 0) {
       spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
-      throw new Error(`${meta.branch} no longer merges cleanly into ${base}`);
+      const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-6).join("\n");
+      throw new Error(`git refused to merge ${meta.branch} into ${base}:\n${why}`);
     }
   }
   const shaMain = git(["rev-parse", "HEAD"], repo);

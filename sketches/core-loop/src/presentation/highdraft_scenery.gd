@@ -938,7 +938,14 @@ static func _keepouts(map) -> Array:
 
 const VALLEY := {
 	"sky_island": {
-		"skyline": {"sunlight": Color("fff8e5"), "shadow": Color("789ac6")},
+		"skyline": {
+			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"),
+			"mesas": [[Vector3(38, 211, -557), 0.21, 0.24, 36], [Vector3(-58, 196, -485), 0.39, 0.42, 150]],
+			"needles": [[Vector3(-20, 211, -591), 0.25, 0.33, 35], [Vector3(24, 205, -516), 0.26, 0.29, -11],
+				[Vector3(-28, 188, -441), 0.35, 0.38, 92]],
+			"cloud_run": [Vector3(0, 222, -635), Vector3(0, 203, -432)],
+			"flight_line": Vector4(0, 226, -583, -0.167),
+		},
 		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
 		"tram_ends": [["lookout_line", 0], ["lookout_line", 1], ["bench_line", 0], ["ore_line", 1]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],

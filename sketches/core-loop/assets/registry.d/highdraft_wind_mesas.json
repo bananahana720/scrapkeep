@@ -19,7 +19,7 @@
    "loader": "src/presentation/highdraft_skyline.gd",
    "provenance": {
     "recipe": "tools/bake_highdraft_clouds.py",
-    "source": "Original procedural cumulus light and opacity atlas"
+    "source": "Original procedural cumulus light and opacity atlas with seamless cloud tops"
    }
   }
  ]
