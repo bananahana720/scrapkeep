@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, skip_vertex_transform;
 
 uniform float distance_flown;
+uniform float airspeed;
 uniform float strength;
 
 varying vec3 tint;
@@ -20,7 +21,8 @@ void vertex() {
 	vec3 across = normalize(cross(center, axis) + vec3(0.0001, 0.0, 0.0));
 	float fade = smoothstep(0.0, 0.22, phase) * (1.0 - smoothstep(0.72, 1.0, phase));
 	if (INSTANCE_ID % 3 == 0) {
-		VERTEX = center + axis * VERTEX.y * mix(1.2, 3.4, seed.y) + across * VERTEX.x * 0.054;
+		float stretch = mix(0.66, 2.05, smoothstep(10.0, 29.0, airspeed));
+		VERTEX = center + axis * VERTEX.y * mix(1.2, 3.4, seed.y) * stretch + across * VERTEX.x * 0.061;
 		tint = vec3(1.47, 1.88, 2.0);
 		opacity = strength * fade * 0.58;
 	} else {

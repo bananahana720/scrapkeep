@@ -14,6 +14,7 @@ const RISE_UP := 12.0
 var ctx
 var player
 var crash_spray: Callable
+var reward_held: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
@@ -451,7 +452,7 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				anchors.arena.add_child(fall)
 				_world.append(fall)
 				_playing[id]["fall"] = fall
-				anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
+				anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
 		"glance":
 			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
 

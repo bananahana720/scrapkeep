@@ -50,6 +50,7 @@ var clock := 0.0
 var _wall := 0.0
 var run_seed := 0
 var played: Array = []
+var hold_intro := Callable()
 
 var _pieces: Array = []
 var _started: Array[bool] = []
@@ -129,7 +130,8 @@ func reading(row_id := "") -> bool:
 		return true
 	if not playing or (row_id != "" and id != row_id):
 		return false
-	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]))
+	var quiet := float(Rows.row(id).get("quiet", 0.0))
+	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
 
 
 func has(row_id: String) -> bool:
@@ -191,7 +193,7 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	var paused := get_tree().paused
+	var paused := get_tree().paused or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
 	if _layer.visible == paused:
 		_layer.visible = not paused
 	if not paused and playing:

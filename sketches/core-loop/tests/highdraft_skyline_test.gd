@@ -2,6 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
@@ -20,6 +21,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_render_slot()
 	for park in ["park_islands", "park_crown"]:
 		var map := ParkMap.new("res://src/world/park/%s.json" % park)
 		var stage := Node3D.new()
@@ -46,6 +48,22 @@ func _run() -> void:
 		_flight(scenery.get_node("WindEffects"), rider)
 		stage.free()
 	quit(t.verdict())
+
+
+func _render_slot() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	stage.add_child(Camera3D.new())
+	var render := ParkTerrain.make_render(stage, "SkyGround")
+	var full := int(render.mesh_size)
+	var spacing := float(render.vertex_spacing)
+	for park in ["park_islands", "park_crown"]:
+		ParkTerrain.dress_floor(render, park)
+		t.check(park + " reduces distant terrain while retaining the local grid",
+			render.mesh_size < full and is_equal_approx(render.vertex_spacing, spacing))
+		ParkTerrain.dress_floor(render, "park_pit")
+		t.eq("a reused render slot restores the quarry grid", render.mesh_size, full)
+	stage.free()
 
 
 func _blocked(map, bounds: AABB) -> Array:
@@ -104,6 +122,9 @@ func _flight(fx: Node, rider: Rider) -> void:
 	fx.step(1.0, ball)
 	t.near("frozen wake holds still", wake.material_override.get_shader_parameter("distance_flown"), distance)
 	fx.frozen = false
+	rider.state.velocity = Vector3(0, -16, 21)
+	fx.step(0.1, ball)
+	t.near("the wake stretches as the ball dives", wake.material_override.get_shader_parameter("airspeed"), rider.state.velocity.length())
 	rider.state.grounded = true
 	fx.step(0.2, ball)
 	t.check("wake clears on landing", not wake.visible)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Recipes := preload("res://src/world/park/park_recipes.gd")
 const INK := Color("182033")
 const LEATHER := Color("5d3430")
 const BRASS := Color("ffb53d")
@@ -29,6 +30,25 @@ func _mount(parent: Node3D, label: String, mesh: ArrayMesh, two_sided := true) -
 	return view
 
 
+func _ride(root: Node3D, label: String, pose: Transform3D, surface: ArrayMesh, material: Material = null) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.transform = pose
+	body.collision_layer = 0
+	body.set_collision_layer_value(Recipes.WORLD_LAYER, true)
+	body.collision_mask = 0
+	root.add_child(body)
+	var shell := _mount(body, "RollableShell", surface, false)
+	if material != null:
+		shell.material_override = material
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(surface.get_faces())
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+	return body
+
+
 func _begin() -> void:
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tool.set_smooth_group(-1)
@@ -46,11 +66,11 @@ func _vertex(point: Vector3, ink: Color) -> void:
 
 
 func _panel(bottom_left: Vector3, bottom_right: Vector3, top_right: Vector3, top_left: Vector3, lower: Color, upper: Color) -> void:
-	if bottom_left != bottom_right:
+	if bottom_left != bottom_right and bottom_right != top_right:
 		_vertex(bottom_left, lower)
 		_vertex(bottom_right, lower)
 		_vertex(top_right, upper)
-	if top_left != top_right:
+	if top_left != top_right and top_left != bottom_left:
 		_vertex(bottom_left, lower)
 		_vertex(top_right, upper)
 		_vertex(top_left, upper)

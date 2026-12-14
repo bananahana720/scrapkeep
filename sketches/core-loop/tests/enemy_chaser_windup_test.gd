@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const RatStride := preload("res://src/combat/rat_stride.gd")
 const T := preload("res://tests/support/t.gd")
 const SAMPLES := [0.0, 0.5, 1.0]
 const FULL_SHIFT := Vector3(0.0, 0.3, 0.7)
@@ -103,8 +104,54 @@ func _samples() -> void:
 		and absf(values[2][1] - 42.0) < 0.001 and absf(values[1][1] - 21.0) < 0.001,
 		"travel %.4f m and nose %.3f deg at progress 1; %.4f m and %.3f deg at 0.5" % [values[2][0], values[2][1], values[1][0], values[1][1]])
 	_t.check("pose row", EventKinds.attack_row("E01")["pose"] == "e01_brace_back")
+	var left: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/LeftPaw")
+	var right: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/RightPaw")
+	var steel := left.get_active_material(0) as ShaderMaterial
+	_t.check("spring stance widens on the floor", right.position.x - left.position.x >= 1.2
+		and is_equal_approx(left.position.y, -1.5) and is_equal_approx(right.position.y, -1.5))
+	_t.check("painted paws share metal outside the body flash", left.mesh == right.mesh and steel != null
+		and steel == right.get_active_material(0) and steel.get_shader_parameter("use_vertex_color")
+		and steel.get_shader_parameter("mat_metallic") > 0.0
+		and not enemy.shader_instances().has(left) and not enemy.shader_instances().has(right))
 	_t.check("no scale squash", enemy._mesh.scale == Vector3.ONE)
 	enemy.free()
+
+
+func _stride(rate: int) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var boots := RatStride.new(frame, null)
+	var left: Node3D = frame.get_node("LeftPaw")
+	var right: Node3D = frame.get_node("RightPaw")
+	var delta := 1.0 / rate
+	var support := -1
+	var changes := 0
+	var pin := Vector3.ZERO
+	var drift := 0.0
+	var loaded := true
+	for tick in rate * 2:
+		frame.position.z -= 4.8 * delta
+		boots.pose(delta, frame.position, true, 0.0, 0.0, 1.0)
+		if tick * delta < 0.25 or absf(left.position.y - right.position.y) < 0.3:
+			continue
+		var planted := int(right.position.y < left.position.y)
+		var paw := left if planted == 0 else right
+		if support != planted:
+			support = planted
+			changes += 1
+			pin = paw.global_position
+		drift = maxf(drift, pin.distance_to(paw.global_position))
+		loaded = loaded and is_equal_approx(paw.position.y, -1.5) and boots.weight.y > 0.1 \
+			and (boots.weight.x < -0.14 if planted == 0 else boots.weight.x > 0.14)
+	_t.check("%d Hz rat steps carry the shell over the planted paw" % rate, changes >= 7 and loaded and drift < 0.005,
+		"supports %d, drift %.4f m" % [changes, drift])
+	boots.pose(delta, frame.position, false, 0.0, 1.0, 1.0)
+	_t.check("%d Hz paws trail the pounce" % rate, left.position.z > 0.5 and right.position.z > 0.9
+		and right.position.y > left.position.y and left.position.y > -1.4)
+	boots.reset()
+	_t.check("%d Hz reset clears stride and kick" % rate, left.position == RatStride.SOLES[0]
+		and right.position == RatStride.SOLES[1] and boots.weight == Vector3.ZERO)
+	frame.free()
 
 
 func _cycle() -> void:
@@ -308,6 +355,8 @@ func _invariance() -> void:
 func _run() -> void:
 	await _boot()
 	_samples()
+	for rate in [60, 90, 120]:
+		_stride(rate)
 	await _cycle()
 	await _interruptions()
 	await _invariance()

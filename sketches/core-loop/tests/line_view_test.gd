@@ -10,6 +10,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # The harpoon line's sights (HLv): the cable's width on screen, lock against latch, the dry
 # fire and the reticle's readiness ring. It steps the view with fixed deltas; no wall clock.
@@ -58,6 +59,7 @@ func _run() -> void:
 	view.setup(player, camera, player.events)
 	_cable(view, player, camera)
 	_take_up(view, player)
+	_bridle(view, player)
 	_fairlead(view, player)
 	_carriage()
 	_latch(view, player, camera)
@@ -178,10 +180,15 @@ func _cable(view, player, camera) -> void:
 	var slack_colour: Color = view._cable_material.albedo_color
 	var slack_radius: float = view.cable_radius
 	var slack_px := _measured_px(view, camera)
+	var slack_ink := _measured_px(view, camera, true)
 	kit.rope = 8.0
 	view.step(FRAME)
 	var taut_colour: Color = view._cable_material.albedo_color
 	var taut_px := _measured_px(view, camera)
+	var taut_ink := _measured_px(view, camera, true)
+	_t.check("braid and outline stay distinct at long range", slack_px >= 8.9 and taut_px >= 13.9
+		and slack_ink - slack_px > 4.0 and taut_ink - taut_px > 4.0,
+		"slack %.1f / %.1f, taut %.1f / %.1f px" % [slack_px, slack_ink, taut_px, taut_ink])
 	_t.check("HL-1 5 px at 45 m", slack_px >= 5.0 - 0.01 and taut_px >= 5.0 - 0.01,
 		"slack %.2f px and taut %.2f px wide at %.0f m at %.0f p" % [slack_px, taut_px, DEPTH, LineView.REF_HEIGHT])
 	_t.check("HL-1 slack differs from taut", view.cable_taut and not is_equal_approx(slack_radius, view.cable_radius)
@@ -254,17 +261,83 @@ func _take_up(view, player) -> void:
 		view.step(delta)
 
 
-# The widest cross-section of the cable's mesh, in pixels at the reference height.
-func _measured_px(view, camera) -> float:
-	var arrays: Array = view.cable.mesh.surface_get_arrays(0)
+func _measured_px(view, camera, ink := false) -> float:
+	var part: MeshInstance3D = view.cable.get_node("CableInk") if ink else view.cable
+	var arrays: Array = part.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var widest := 0.0
+	var thinnest := INF
 	for i in range(0, verts.size() - 1, 2):
 		var mid := (verts[i] + verts[i + 1]) * 0.5
 		var depth := absf(camera.global_position.z - mid.z)
 		var focal: float = LineView.REF_HEIGHT * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
-		widest = maxf(widest, verts[i].distance_to(verts[i + 1]) * focal / depth)
-	return widest
+		thinnest = minf(thinnest, verts[i].distance_to(verts[i + 1]) * focal / depth)
+	return thinnest
+
+
+func _bridle(view, player) -> void:
+	var kit = player.kit
+	var rest: Vector3 = player.shown_position()
+	var bank := Basis(Vector3.FORWARD, 0.34)
+	var swage := view.get_node("BridleSwage") as MeshInstance3D
+	player.set_meta("carrier_bank", bank)
+	kit.rope = 18.0
+	kit.anchor = rest + Vector3(0.0, 12.0, -7.0)
+	for rate in [60, 90, 120]:
+		kit.hooked = true
+		var error := 0.0
+		var first_reach := 0.0
+		for frame in rate:
+			player.position = rest + Vector3.RIGHT * (float(frame) / rate - 0.5) * 8.0
+			kit.winching = frame >= rate / 2
+			view.step(1.0 / rate)
+			if not swage.visible or view.cable.mesh.get_surface_count() != 3:
+				error = INF
+				break
+			var braid: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var joint := swage.global_position
+			if frame == 0:
+				first_reach = joint.distance_to(view.cable_origin)
+			var nearest := INF
+			for index in range(2, braid.size(), 2):
+				var start := (braid[index - 2] + braid[index - 1]) * 0.5
+				var end := (braid[index] + braid[index + 1]) * 0.5
+				nearest = minf(nearest, joint.distance_to(LineView.clamp_on_cable(start, end, joint)))
+			error = maxf(error, nearest)
+			error = maxf(error, kit.anchor.distance_to((braid[-1] + braid[-2]) * 0.5))
+			var offset: Vector3 = bank.inverse() * (view.cable_origin - player.shown_position())
+			for side in [1, 2]:
+				var stay: PackedVector3Array = view.cable.mesh.surface_get_arrays(side)[Mesh.ARRAY_VERTEX]
+				var angle := -LineView.BRIDLE_ANGLE if side == 1 else LineView.BRIDLE_ANGLE
+				var mount: Vector3 = player.shown_position() + bank * offset.rotated(Vector3.UP, angle)
+				error = maxf(error, mount.distance_to((stay[0] + stay[1]) * 0.5))
+				error = maxf(error, joint.distance_to((stay[-1] + stay[-2]) * 0.5))
+		_t.check("%d Hz banked stays meet the moving cable at the swage" % rate, error < 0.001, "error %.5f m" % error)
+		var full_reach := swage.global_position.distance_to(view.cable_origin)
+		kit.hooked = false
+		player.events.line_state_changed.emit("let_go", null, kit.anchor, "")
+		for frame in rate / 30:
+			view.step(1.0 / rate)
+		var retracting := swage.global_position.distance_to(view.cable_origin)
+		_t.check("%d Hz sling pays out and folds on release" % rate, swage.visible and first_reach < 0.5
+			and full_reach > 2.6 and retracting > 1.6 and retracting < 2.0)
+		for frame in rate / 5:
+			view.step(1.0 / rate)
+		_t.check("%d Hz empty fairlead stows the sling" % rate, not swage.visible and not view.cable.visible)
+	kit.hooked = true
+	view.step(FRAME)
+	player.position.x += 0.1
+	view.step(FRAME)
+	var saved := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	view.step(FRAME)
+	MotionPrefs.reduced_motion = saved
+	_t.check("reduced motion clears sway but keeps the sling", swage.visible and view.cable_solver.sway_offset == Vector3.ZERO
+		and swage.global_position.distance_to(view.cable_origin) > 2.6)
+	kit.hooked = false
+	kit.winching = false
+	player.position = rest
+	player.remove_meta("carrier_bank")
+	view.step(FRAME)
 
 
 func _latch(view, player, camera) -> void:
@@ -300,6 +373,9 @@ func _latch(view, player, camera) -> void:
 	player.position = Vector3(-4.0, 0.0, 0.0)
 	view.step(FRAME)
 	_t.check("anchor ring on a world latch", view.post_ring.visible and view.barb == null, "ring up, no barb")
+	var ring: AABB = view.post_ring.mesh.get_aabb()
+	_t.check("side-on socket stays round and centred", ring.size.x > ring.size.y * 0.95 and ring.size.y > 2.0
+		and ring.get_center().distance_to(kit.anchor) < 0.001)
 	kit.hooked = false
 	view.step(FRAME)
 	_t.check("anchor ring gone", not view.post_ring.visible, "ring down with the line")

@@ -6,6 +6,8 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Gardens := preload("res://src/world/camp_gardens.gd")
 const Wreck := preload("res://src/world/camp_wreck.gd")
+const Banks := preload("res://src/world/camp_banks.gd")
+const Fetch := preload("res://src/world/camp_fetch.gd")
 const Landmarks := preload("res://src/world/camp_landmarks.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -122,9 +124,7 @@ var _prompt_box: VBoxContainer
 var _prompt_buttons := {}
 var _clock: Label
 var _pet: Node3D
-var _pet_home := Vector3.ZERO
-var _pet_rest_yaw := 0.0
-var _pet_tween: Tween
+var _fetch: Fetch
 var _look_owner: Node3D
 var _spawn := Vector3.ZERO
 var _crew := {}
@@ -380,6 +380,8 @@ func leave_walk() -> void:
 	if not walking:
 		return
 	walking = false
+	if _fetch != null:
+		_fetch.reset()
 	_inside.clear()
 	_refresh_prompts()
 	set_clock("")
@@ -417,9 +419,6 @@ func _title_stage():
 	return presentation.get("title_stage") if presentation != null else null
 
 
-var _pet_idle := 0.0
-
-
 func _process(delta: float) -> void:
 	if _quip_hold > 0.0:
 		_quip_hold -= delta
@@ -443,32 +442,16 @@ func _motion_enabled() -> bool:
 
 func _step_camp_life(delta: float) -> void:
 	var motion_on := _motion_enabled()
-	var visitor: Vector3 = to_local_point(ball.shown_position()) if ball != null else Vector3.INF
-	_gardens.step(delta, _life_clock, visitor, motion_on)
-	var ball_pos: Vector3 = ball.ball_position() if ball != null else Vector3.INF
+	_gardens.step(_life_clock, motion_on)
+	var ball_pos: Vector3 = ball.shown_position() if ball != null else Vector3.INF
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
 
-	if is_instance_valid(_pet) and (_pet_tween == null or not _pet_tween.is_valid()):
-		if motion_on:
-			_pet_idle += delta
-			var breath := sin(_pet_idle * 3.1) * 0.045 * EnemyMotion.motion_scale
-			_pet.scale = Vector3(1.0 - breath * 0.5, 1.0 + breath, 1.0 - breath * 0.5)
-		else:
-			_pet.scale = Vector3.ONE
-		if ball_pos.is_finite():
-			var to_pet: Vector3 = ball_pos - _pet.global_position
-			to_pet.y = 0.0
-			var pet_dist: float = to_pet.length()
-			if pet_dist <= PET_LOOK_RADIUS and pet_dist > 0.05:
-				var want_pet_yaw := atan2(to_pet.x, to_pet.z)
-				var turn_rate := 5.5 if motion_on else 12.0
-				_pet.rotation.y = lerp_angle(_pet.rotation.y, want_pet_yaw, minf(1.0, delta * turn_rate))
-				if boost_now and float(_react_cooldowns.get("pet", 0.0)) <= 0.0:
-					_react_cooldowns["pet"] = REACT_COOLDOWN_S
-					_pet_react()
-			elif pet_dist > PET_LOOK_RADIUS + 2.0:
-				_pet.rotation.y = lerp_angle(_pet.rotation.y, _pet_rest_yaw, minf(1.0, delta * 2.2))
+	if _fetch != null and ball_pos.is_finite():
+		_fetch.step(delta, _life_clock, to_local_point(ball_pos), motion_on)
+		if boost_now and ball_pos.distance_to(_pet.global_position) <= PET_LOOK_RADIUS and float(_react_cooldowns.get("pet", 0.0)) <= 0.0:
+			_react_cooldowns["pet"] = REACT_COOLDOWN_S
+			_pet_react()
 
 	for cid in _crew:
 		var figure: Node3D = _crew[cid]
@@ -591,6 +574,7 @@ func ensure_built() -> void:
 	add_child(root)
 	_build_ground()
 	_place_layout()
+	Banks.new().build(root)
 	var pen := piece("camp_pet_pen")
 	if pen != null:
 		Wreck.new().build(root, pen.transform)
@@ -711,14 +695,21 @@ func _place_layout() -> void:
 	_place("camp_trial_arch", Layout.place(Layout.TRIAL_AT + Vector3(-16.0, 0.08, 8.0), 0.0))
 	_place("camp_call_box", Layout.place(Layout.SANDBOX_AT + Vector3(17.6, 0.0, -6.0), deg_to_rad(90.0)))
 	var pen: Dictionary = Layout.station("pet")
-	var home := socket("camp_pet_pen", "pet_home")
-	_pet_home = to_local_point(home.origin) if has_socket("camp_pet_pen", "pet_home") else pen.at * 0.95
-	_pet_rest_yaw = pen.yaw + 0.6
-	_pet = _place("camp_pet", Layout.place(_pet_home, _pet_rest_yaw))
+	var home: Vector3 = to_local_point(socket("camp_pet_pen", "pet_home").origin) if has_socket("camp_pet_pen", "pet_home") else pen.at * 0.95
+	_pet = _place("camp_pet", Layout.place(home, pen.yaw + Fetch.REST_YAW))
+	if _pet != null:
+		_pet.get_node("Collider").free()
 	var toys := ["camp_toy_ball", "camp_toy_wrench", "camp_toy_tire"]
 	for k in toys.size():
 		var at: Vector3 = pen.at * 0.9 + Vector3(2.5 * cos(k * 2.1), 0.0, 2.5 * sin(k * 2.1))
-		_seat(_place(toys[k], Layout.place(at, k * 1.3)))
+		if k == 0 and _pet != null:
+			at = home + _pet.basis.z * 1.2
+		var toy := _place(toys[k], Layout.place(at, k * 1.3))
+		if toy != null:
+			toy.get_node("Collider").free()
+			_seat(toy)
+	if _pet != null and piece("camp_toy_ball") != null and has_socket("camp_pet", "mouth"):
+		_fetch = Fetch.new(Layout.place(pen.at, pen.yaw), _pet, piece("camp_toy_ball"))
 	for row: Array in Layout.DRESSING:
 		var p: Vector3 = Layout.at(row[1], row[2])
 		_place(row[0], Layout.place(p, Layout.yaw_to_centre(p.x, p.z) + deg_to_rad(row[3])))
@@ -981,36 +972,9 @@ func _pet_react() -> void:
 	if _pet == null or not is_instance_valid(_pet):
 		return
 	pet_reactions += 1
-	var to_ball: Vector3 = ball.ball_position() - _pet.global_position
-	to_ball.y = 0.0
-	var distance := to_ball.length()
-	var heading := atan2(to_ball.x, to_ball.z)
-	var step := to_ball.normalized() * clampf(distance - 3.0, 0.0, 3.0) if distance > 0.01 else Vector3.ZERO
-	var start := _pet.position
-	if _pet_tween != null and _pet_tween.is_valid():
-		_pet_tween.kill()
-	_pet.position = Vector3(_pet.position.x, 0.0, _pet.position.z)
-	_pet.scale = Vector3.ONE
-	_pet_tween = _pet.create_tween()
-	_pet_tween.set_parallel(false)
-	var squashed := Vector3(1.16, 0.82, 1.16)
-	var stretched := Vector3(0.88, 1.18, 0.88)
-	var motion_on := _motion_enabled()
-	_pet_tween.tween_property(_pet, "rotation:y", heading, 0.16)
-	if motion_on:
-		_pet_tween.parallel().tween_property(_pet, "scale", squashed, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	for hop in 2:
-		var land := start + step * float(hop + 1) * 0.5
-		var hop_y := 0.58 if motion_on else 0.08
-		_pet_tween.tween_property(_pet, "position", Vector3(land.x, hop_y, land.z), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if motion_on:
-			_pet_tween.parallel().tween_property(_pet, "scale", stretched, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_pet_tween.tween_property(_pet, "position", Vector3(land.x, 0.0, land.z), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		if motion_on:
-			_pet_tween.parallel().tween_property(_pet, "scale", squashed, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if motion_on:
-		_pet_tween.tween_property(_pet, "scale", Vector3.ONE, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if is_instance_valid(root) and motion_on:
+	if _fetch != null:
+		_fetch.offer()
+	if is_instance_valid(root) and _motion_enabled():
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
 		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
 	var audio = game.audio()

@@ -1958,6 +1958,10 @@ static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: in
 	_batch_eb.clear()
 
 
+func _far_approach(desired: Vector3, _tick: int) -> Vector3:
+	return desired
+
+
 func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_ref,
 		ball_pos: Vector3, flow_cb: Callable, flow_live: bool, uncloaked: bool) -> void:
 	if lod_tier == LodTier.NEAR:
@@ -1999,6 +2003,8 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 					if d2 > 1.0:
 						var scale_d := 4.5 / sqrt(d2)
 						desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
+						if horde_on:
+							desired = _far_approach(desired, slot_tick)
 			if _steers_far_mesh != null and desired != Vector3.ZERO and (_far_yaw_cached == INF or ((slot_tick + _unit_serial) & 3) == 0) and is_instance_valid(_steers_far_mesh):
 				var local := (basis.transposed() * desired) if _flat_parent else (global_basis.transposed() * desired)
 				var yaw := atan2(-local.x, -local.z)
@@ -2062,6 +2068,8 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		_lod_base_step(elapsed)
 		var to_ball := _flat_to_ball() if target != null and _in_play() else Vector3.ZERO
 		var desired := to_ball.normalized() * 4.5 if to_ball.length_squared() > 1.0 else Vector3.ZERO
+		if _lod_horde_active and desired != Vector3.ZERO:
+			desired = _far_approach(desired, slot_tick)
 		_move(elapsed, desired)
 		return
 	_lod_pending_dt += elapsed
