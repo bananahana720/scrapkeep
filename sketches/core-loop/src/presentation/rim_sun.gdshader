@@ -6,10 +6,12 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 varying vec3 eye;
 varying vec3 back;
 varying flat float fade;
+varying flat float lamp;
 
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	back = VERTEX;
+	lamp = INSTANCE_CUSTOM.r;
 	fade = 1.0 - smoothstep(220.0, 250.0, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
 }
 
@@ -40,6 +42,11 @@ void fragment() {
 	float streak = smoothstep(.19, .69, gaps) * (.72 + .48 * haze);
 	vec3 hit = eye + ray * stop;
 	float pool = max(0.0, 1.0 - dot(hit, hit));
-	ALBEDO = vec3(1.0, .65, .38);
+	if (lamp > .5) {
+		float cone = 1.0 - smoothstep(.29, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
+		dust *= cone * 1.86;
+		streak = (.55 + .63 * gaps) * (.7 + .5 * haze);
+	}
+	ALBEDO = mix(vec3(1.0, .65, .38), vec3(1.0, .49, .14), lamp);
 	ALPHA = fade * (dust + .20 * pool * pool) * (.14 + streak);
 }

@@ -2060,6 +2060,17 @@
    }
   },
   {
+   "id": "rim_vault",
+   "path": "res://assets/models/dig/rim_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Fluted limestone, exposed mineral seams and suspended work lights over the wash."
+   }
+  },
+  {
    "id": "breach_rim_sector",
    "path": "res://assets/models/dig_mechanical/breach_rim_sector.glb",
    "class": "prop",
