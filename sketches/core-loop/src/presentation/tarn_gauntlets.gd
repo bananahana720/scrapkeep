@@ -128,9 +128,9 @@ static func _rake_mesh() -> ArrayMesh:
 			var edge := fraction * (1.0 - smoothstep(0.72, 1.0, fraction))
 			spine.append(Vector4(radius * cos(angle), radius * sin(angle), 0.09 - 0.22 * fraction,
 				0.002 + edge * (0.062 + 0.032 * index)))
-		forge.ridge(spine, [Forge.EMBER, Forge.GOLD, Forge.BONE][index], 0.02)
+		forge.ridge(spine, [Forge.EMBER, Forge.GOLD, Forge.BONE][index], 0.0)
 	forge.ridge([Vector4(1.14, -0.46, 0, 0.004), Vector4(0.89, -0.83, 0, 0.097),
-		Vector4(0.39, -1.15, 0, 0.003)], Forge.GOLD, 0.035)
+		Vector4(0.39, -1.15, 0, 0.003)], Forge.GOLD, 0.0)
 	return forge.finish()
 
 
@@ -140,7 +140,7 @@ static func _spark_mesh() -> ArrayMesh:
 		var ray := Vector2.from_angle(-1.41 + index * 0.47)
 		var tip := ray * (0.73 if index % 2 else 0.43)
 		forge.ridge([Vector4(0, 0, 0, 0.008), Vector4(ray.x * 0.18, ray.y * 0.18, 0, 0.074),
-			Vector4(tip.x, tip.y, 0, 0.002)], Forge.BONE if index % 2 else Forge.EMBER, 0.03)
+			Vector4(tip.x, tip.y, 0, 0.002)], Forge.BONE if index % 2 else Forge.EMBER, 0.0)
 	forge.boss(Vector3.ZERO, Vector3(0.154, 0.154, 0.047), Forge.GOLD, 4)
 	return forge.finish()
 

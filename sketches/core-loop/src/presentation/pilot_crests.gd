@@ -42,7 +42,6 @@ static func mount(pilot: Node3D, id: String) -> Array[Node3D]:
 		parts.append(hinge)
 	if row.part == "Ocellus":
 		Forge.mount(mount_point, "TigerRuff", _ruff())
-		Forge.mount(mount_point, "Jaw", _jaw())
 	return parts
 
 
@@ -63,11 +62,6 @@ static func _ruff() -> ArrayMesh:
 				Vector4(0.034 * side, -0.041 - band, 0.226, 0.001)], Forge.INK, 0.016)
 		forge.ridge([Vector4(0.107 * side, 0.176, 0.06, 0.01), Vector4(0.102 * side, 0.1, 0.223, 0.03),
 			Vector4(0.055 * side, 0.011, 0.224, 0.001)], Forge.INK, 0.012)
-	return forge.finish()
-
-
-static func _jaw() -> ArrayMesh:
-	var forge := Forge.new()
 	forge.ridge([Vector4(-0.205, -0.153, 0.072, 0.011), Vector4(0, -0.189, 0.184, 0.042),
 		Vector4(0.205, -0.153, 0.072, 0.011)], Forge.RED, 0.029)
 	return forge.finish()

@@ -266,7 +266,12 @@ func _check_strikes(context: Dictionary) -> void:
 	var rig := record.pod.get_node("PilotSignature") as Signature
 	var left := record.pod.get_node("CarrierBank/Redjaw_L") as Node3D
 	var right := record.pod.get_node("CarrierBank/Redjaw_R") as Node3D
-	var jaw := record.pilot.find_child("Jaw", true, false) as Node3D
+	var ruff := record.pilot.find_child("TigerRuff", true, false) as MeshInstance3D
+	var jaw := Vector3(0, -0.189, 0.184)
+	var brow := Vector3(0, 0.18, 0.143)
+	var rake := left.get_node("Rake") as MeshInstance3D
+	var spark := left.get_node("KnuckleSpark") as MeshInstance3D
+	_t.check("lightweight slash and flash", rake.mesh.get_faces().size() <= 600 and spark.mesh.get_faces().size() <= 240)
 	var ear := record.pilot.find_child("OcellusLeft", true, false) as Node3D
 	var rest := right.position.y
 	var events := context.events as GameEvents
@@ -303,23 +308,24 @@ func _check_strikes(context: Dictionary) -> void:
 		events.stage_content_cleared.emit("test")
 		events.slammed.emit(Vector3.ZERO, 0.4, 1.0)
 		_advance(rig, rate, 1)
-		_t.check("light plant leaves jaw alone", is_zero_approx(jaw.position.y))
+		_t.check("light plant leaves jaw alone", ruff.transform.is_equal_approx(Transform3D.IDENTITY))
 		events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 		_advance(rig, rate, 1)
-		_t.check("heavy brace %d Hz" % rate, jaw.position.y > 0.04 and ear.rotation.z > 0.65 and right.get_node("KnuckleSpark").visible)
+		_t.check("heavy brace %d Hz" % rate, (ruff.transform * jaw).y > jaw.y + 0.04 and ear.rotation.z > 0.65 and right.get_node("KnuckleSpark").visible)
+		_t.check("brow stays seated", (ruff.transform * brow).is_equal_approx(brow))
 		_advance(rig, rate, 2)
-		_t.check("brace releases %d Hz" % rate, is_zero_approx(jaw.position.y) and is_zero_approx(ear.rotation.z))
+		_t.check("brace releases %d Hz" % rate, ruff.transform.is_equal_approx(Transform3D.IDENTITY) and is_zero_approx(ear.rotation.z))
 		record.reduced_pref = true
 		events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 		_advance(rig, rate, 1)
-		_t.check("reduced brace no flash", jaw.position.y < 0.01 and not left.get_node("KnuckleSpark").visible)
+		_t.check("reduced brace no flash", (ruff.transform * jaw).y < jaw.y + 0.01 and not left.get_node("KnuckleSpark").visible)
 		record.reduced_pref = false
 		events.player_died.emit()
-		_t.check("reset clears brace and shocks", is_zero_approx(jaw.position.y) and is_equal_approx(left.position.y, rest) and not right.get_node("KnuckleSpark").visible)
+		_t.check("reset clears brace and shocks", ruff.transform.is_equal_approx(Transform3D.IDENTITY) and is_equal_approx(left.position.y, rest) and not right.get_node("KnuckleSpark").visible)
 	events.ultimate_started.emit("redjaw_rend", "arc", Vector3.ZERO, Vector3.UP, 1.0)
 	events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 0, 0.0)
 	rig.step(0.1)
-	_t.check("empty finisher braces but does not spark", jaw.position.y > 0.04 and not right.get_node("KnuckleSpark").visible)
+	_t.check("empty finisher braces but does not spark", (ruff.transform * jaw).y > jaw.y + 0.04 and not right.get_node("KnuckleSpark").visible)
 	events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 2, 10.0)
 	rig.step(0.1)
 	_t.check("finisher contact flashes both knuckles", left.get_node("KnuckleSpark").visible and right.get_node("KnuckleSpark").visible)

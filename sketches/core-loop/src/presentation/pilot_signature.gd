@@ -7,7 +7,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Outriggers := preload("res://src/presentation/pilot_signature_outriggers.gd")
 
 var _crests: Array[Node3D] = []
-var _jaw: Node3D
+var _ruff: Node3D
 var _brace_left := 0.0
 var _flex := 0.0
 var _kick := 0.0
@@ -51,7 +51,7 @@ static func fit(record: Dictionary, context) -> void:
 	if Crests.FITTINGS[id].get("gauntlets", false):
 		rig._gauntlets = Gauntlets.fit(pod, events, context.get("spawner"), context.get("root"))
 		if not rig._crests.is_empty():
-			rig._jaw = rig._crests[0].get_parent().get_node("Jaw")
+			rig._ruff = rig._crests[0].get_parent().get_node("TigerRuff")
 		rig.process_priority = 1
 	else:
 		rig._outriggers = Outriggers.new(pod, Crests.FITTINGS[id].kit, events, record.player)
@@ -97,8 +97,8 @@ func _reset() -> void:
 	_impact = 0.0
 	_impact_age = 0.0
 	_brace_left = 0.0
-	if _jaw != null:
-		_jaw.position.y = 0.0
+	if _ruff != null:
+		_ruff.transform = Transform3D.IDENTITY
 	_travel = Vector2.ZERO
 	for crest in _crests:
 		crest.rotation.z = 0.0
@@ -119,9 +119,11 @@ func step(delta: float) -> void:
 		_kick = move_toward(_kick, 0.0, delta * 3.8)
 		var fold := _flex * (_kick * _kick - (0.7 if _deployed else 0.0))
 		_brace_left = maxf(0.0, _brace_left - delta)
-		if _jaw != null:
+		if _ruff != null:
 			var brace := smoothstep(0.0, 0.19, _brace_left)
-			_jaw.position.y = brace * (0.009 if reduced else 0.044)
+			var squeeze := brace * (0.024 if reduced else 0.12)
+			_ruff.scale.y = 1.0 - squeeze
+			_ruff.position.y = 0.18 * squeeze
 			fold += brace * 0.67
 		for crest in _crests:
 			crest.rotation.z = -signf(crest.position.x) * fold * (0.18 if reduced else 1.0)
