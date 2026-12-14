@@ -15,7 +15,7 @@ node scripts/gauntlet/eyes.mjs lane roll --out <dir> --ref main   # film it at a
 node scripts/gauntlet/eyes.mjs capture --script "<dev cmds>" --out <dir>   # film anything
 ```
 
-A capture renders offscreen (gamescope headless on Linux), so no window opens. The clip runs from the first `mark <label>` to `mark end`. Look at `strip.png` (8 frames over time) first, then `sheet.png` and the full-size `frames/`. Pull more frames from `clip.mp4` with ffmpeg when motion matters.
+A capture renders offscreen (gamescope headless on Linux), so no window opens. The clip runs from the first `mark <label>` to `mark end`. Lane scripts film at real speed, like every bar clip, so a `time` command in a lane script is refused: slow motion shows detail a player never sees. Look at `strip.png` (8 frames over time) first, then `sheet.png` and the full-size `frames/`. Pull more frames from `clip.mp4` with ffmpeg when motion matters.
 
 To play by hand, open a drawn session and send turns to it:
 

@@ -423,6 +423,11 @@ export function loadLanes(file = path.join(REPO_ROOT, "scripts", "gauntlet", "la
       throw new Error(`lane ${lane.key} must mark a start and an end`);
     }
     if (!/;\s*quit\s*$/.test(lane.script)) throw new Error(`lane ${lane.key} must end with quit`);
+    if (/(^|;)\s*time\b/.test(lane.script)) {
+      throw new Error(
+        `lane ${lane.key} must film at real speed, like its bar: drop its time command`,
+      );
+    }
   }
   return lanes;
 }

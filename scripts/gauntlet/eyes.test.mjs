@@ -229,6 +229,22 @@ test("a lane script without an end mark is refused", () => {
   }
 });
 
+test("a lane script that changes game speed is refused, since every bar plays at real speed", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-lanes-"));
+  try {
+    const file = path.join(dir, "lanes.json");
+    const lane = (script) => writeFileSync(file, JSON.stringify({ lanes: [{ key: "x", script }] }));
+    lane("mark go; time 0.6; wait 5; time 1; mark end; quit");
+    assert.throws(() => loadLanes(file), /real speed/);
+    lane("time 0.5; mark go; wait 5; mark end; quit");
+    assert.throws(() => loadLanes(file), /real speed/);
+    lane("mark go; spawn timer_drone 1; wait 5; mark end; quit");
+    assert.equal(loadLanes(file).length, 1, "a word that merely starts with time is fine");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function fakePack(dir) {
   mkdirSync(path.join(dir, "frames"), { recursive: true });
   for (const f of ["clip.mp4", "strip.png", "sheet.png"])
