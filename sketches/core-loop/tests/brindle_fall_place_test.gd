@@ -48,6 +48,22 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var start: Vector3 = boss.scooter.global_position
 	var gate := {"held": false}
 	var wreck := fall.stage(null, start, flight, audio, func() -> bool: return gate.held)
+	var camera := Camera3D.new()
+	boss.arena.add_child(camera)
+	camera.rotation.y = PI - boss.arena.angle_of(start)
+	camera.global_position = start + camera.global_basis.z * 18.0
+	camera.h_offset = 0.32
+	camera.v_offset = -0.14
+	camera.make_current()
+	var aim := camera.global_transform
+	var mark := fall.frame_rout(func() -> Vector3: return start)
+	var cap: Node3D = fall.get_node("Admiral/PeakedCap")
+	var arm: Node3D = fall.get_node("Admiral/Port")
+	var eyes: Node3D = cap.get_node("Eyes")
+	var scrap: MultiMeshInstance3D = fall.get_node("ThrownPlating")
+	var flinched := false
+	var shared_frame := false
+	var spreading := false
 	var shower := fall.get_node("BrindleShower") as Shower
 	var lights: MultiMesh = fall.get_node("VictoryLights").multimesh
 	var floods: MultiMeshInstance3D = fall.get_node("VictoryLights/Floodlights")
@@ -64,11 +80,17 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var tick := 1.0 / hz
 	for frame in 2 * hz:
 		fall.advance(tick)
+		var elapsed := (frame + 1) * tick
+		if elapsed < flight:
+			flinched = flinched or (arm.basis.y.y < -0.4 and eyes.scale.y > 1.2 and cap.global_position.y > start.y + 2.0)
+		if elapsed > flight and elapsed < flight + 0.2:
+			shared_frame = shared_frame or (camera.h_offset > 2.0 and camera.global_transform == aim and mark.global_position.y > cap.global_position.y + 0.5)
+			spreading = spreading or (scrap.visible and scrap.multimesh.visible_instance_count > 0 and scrap.multimesh.visible_instance_count < scrap.multimesh.instance_count)
 		if moved < 0.0 and not wreck.global_position.is_equal_approx(start):
 			moved = (frame + 1) * tick
 		peak = maxf(peak, wreck.global_position.y)
 		if audio.hits.is_empty():
-			dry = dry and lights.visible_instance_count == 0 and not floods.visible
+			dry = dry and lights.visible_instance_count == 0 and not floods.visible and not scrap.visible
 		elif landed < 0.0:
 			landed = (frame + 1) * tick
 		if floods.visible:
@@ -79,6 +101,10 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var end := wreck.global_position
 	var stamp: Dictionary = Rows.pieces("brindle_rout", short)[0]
 	var tag := "%d Hz %s" % [hz, "short" if short else "full"]
+	_report(tag + " Brindle throws up his paws then goes limp", flinched and eyes.scale.y < 0.1 and absf(cap.global_basis.y.y) < 0.2, str(cap.global_basis.y))
+	_report(tag + " the pair share the shot without changing aim and the lens releases", shared_frame and is_equal_approx(camera.h_offset, 0.32)
+		and is_equal_approx(camera.v_offset, -0.14) and camera.global_transform == aim, str(camera.h_offset))
+	_report(tag + " the landing kicks up plating from near to far", spreading and scrap.multimesh.visible_instance_count == scrap.multimesh.instance_count, str(scrap.multimesh.visible_instance_count))
 	_report(tag + " the banks reuse the warmed material with their own ignition", floods.material_override == warm_floods.material_override
 		and warm_floods.get_instance_shader_parameter("wave") == 0.25, "independent waves")
 	warm.free()
@@ -104,6 +130,7 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	paused = was_paused
 	_report(tag + " rain pauses with play but burns out during the crest", rains_into_crest and shower.is_queued_for_deletion(), "opens %.3f" % open_at)
 	fall.free()
+	camera.free()
 
 
 func _run() -> void:
@@ -136,6 +163,7 @@ func _run() -> void:
 			_check_fall(boss, hz, short)
 	var seen := {"visible": false}
 	var model: Node = boss.scooter.get_node_or_null("ScooterModel")
+	var admiral: Node = boss.scooter.get_node_or_null("Admiral")
 	_game.events.boss_defeated.connect(func(): seen["visible"] = boss.scooter.visible)
 	var fx = _game.presentation.machine_fx
 	var player_fx = _game.presentation.player_fx
@@ -146,6 +174,8 @@ func _run() -> void:
 	Harness.put_ball(_game, caught_at, Vector3.FORWARD * 55.0)
 	_game.events.enemy_struck.emit(boss.scooter, "ram", 55.0)
 	var wreck = boss.arena.get_node_or_null("RoutScooter")
+	_report("the chase rider keeps his peaked cap through the catch", admiral != null and wreck != null and wreck.get_node_or_null("Admiral") == admiral
+		and admiral.has_node("PeakedCap"), "one admiral")
 	_report("the caught model tumbles without a second build", model != null and wreck != null and wreck.is_ancestor_of(model), "at the catch")
 	player_fx.on_beat_hit(boss.scooter, "ram")
 	_report("a finishing ram leaves the accent to the rout", PlayerFx.rout_owns_hit(boss.scooter)
