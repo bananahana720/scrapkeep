@@ -13,6 +13,7 @@ const ENDING_PROOF := "mind_quieted"
 
 const ROWS := [
 	{"id": "sable", "kind": "pilot", "pilot": "pylon_engineer", "world": 1, "theme": "A",
+		"portrait": {"yaw": -0.55, "cant": -0.15, "print": "res://assets/ui/rivet_dawn.svg"},
 		"card": ["SABLE", "Fox · pylon engineer", "Top speed", "yes", "Brakes", "rumoured", "Leaves", "faster than she arrived"],
 		"lines": ["Spillway Works. Dawn. Probably a Tuesday.", "This is the sad part.", "Moss packed a spare."],
 		"sfx": ["VRRRM", "FWOOSH", "KLANG!"], "cameo": "brindle", "inset": "Someone out there remembers her. (Later.)",
@@ -37,6 +38,7 @@ const ROWS := [
 		"lines": ["The Furnace Fleet. On schedule.", "The arithmetic never worked.", "Brindle rounded it up anyway."],
 		"sfx": ["HONK", "CHUNK", "KA-CHING"]},
 	{"id": "rivet", "kind": "pilot", "pilot": "runner_gunner", "world": 1, "theme": "A",
+		"portrait": {"yaw": -0.28, "cant": 0.09},
 		"card": ["RIVET", "Mole · runner-gunner", "Eyesight", "theoretical", "Misses", "none on record", "Stops", "no"],
 		"lines": ["Spillway Works. The cage, opened from inside.", "He measured the sadness twice.", "Moss packed spare lenses."],
 		"sfx": ["BZZT", "VRAAAM", "KLANG!"]},
@@ -45,6 +47,7 @@ const ROWS := [
 		"lines": ["World two. Knock twice.", "The extra lamp burns cold.", "Moss packed a warmer one."],
 		"sfx": ["TINK", "KNOCK KNOCK", "CRUNCH!"]},
 	{"id": "kest", "kind": "pilot", "pilot": "demolitions_caster", "world": 2, "theme": "A",
+		"portrait": {"yaw": -0.39, "cant": -0.16},
 		"card": ["KEST", "Kestrel · demolitions caster", "Measures", "every load", "Commits", "eventually", "Then", "BOOM"],
 		"lines": ["The Dig. Somewhere under it, knocking.", "She hovered. For too long.", "Moss packed a longer fuse."],
 		"sfx": ["FSSSS", "WHUMP", "BOOM!"]},
@@ -53,6 +56,7 @@ const ROWS := [
 		"lines": ["The Dig. The wall knocked first.", "It only wanted to sleep.", "Moss packed earplugs."],
 		"sfx": ["DOOM", "KNOCK", "RUMBLE"]},
 	{"id": "tarn", "kind": "pilot", "pilot": "tarn", "world": 1, "theme": "A",
+		"portrait": {"yaw": -0.31, "cant": -0.06},
 		"card": ["TARN", "Tiger · claw bruiser", "Temperament", "gentle", "Machine", "is not", "Claws issued", "none"],
 		"lines": ["Spillway Works. The day Brindle fell.", "Even gentle tigers get rained on.", "Moss packed a claw file."],
 		"sfx": ["SKREEE", "CLAMP", "RIIIP!"]},
@@ -65,15 +69,18 @@ const ROWS := [
 		"lines": ["The Highdraft. Still, then exact.", "It was alone a very long time.", "Moss packed it a sandwich."],
 		"sfx": ["HMMMM", "CLICK", "ZAP!"]},
 	{"id": "tally", "kind": "pilot", "pilot": "tally", "world": 1, "theme": "A",
+		"portrait": {"yaw": -0.34, "cant": 0.13},
 		"card": ["TALLY", "Pack Rat · dispatch wire-tapper", "Switchboard", "ratted out", "Master-key ring", "kept", "Circuits", "still live"],
 		"lines": ["Spillway switchboard. Night shift.", "The circuit shorted. Briefly.", "Moss packed fresh jumper clips."],
 		"sfx": ["KA-CHUNK", "CLACK", "ZAP!"]},
 	{"id": "patch", "kind": "pilot", "pilot": "line_splicer", "world": 1, "theme": "A",
+		"portrait": {"yaw": -0.37, "cant": 0.11},
 		"card": ["PATCH", "Possum scrap line-splicer", "Time card", "chalked in", "Alibi", "fast asleep", "Wires cut", "all the loud ones"],
 		"lines": ["Spillway Works. Behind the brick wall, kettle still warm.", "The line went slack. Probably nothing.", "Moss packed fresh chalk."],
 		"sfx": ["SNIP", "ZZZT", "KLANG"],
 		"antics_word": "SNIP", "antics_line": "Splices the live line. Plays dead."},
 	{"id": "cannon", "kind": "pilot", "pilot": "remembered_cannon", "world": 3, "theme": "B",
+		"portrait": {"yaw": -0.24, "cant": -0.08},
 		"card": ["THE CANNON", "Rebuilt ancient", "Built by", "the Mind", "Remembers", "the fox", "Cleaned", "once"],
 		"lines": ["The Highdraft gate. One gun, cleaned.", "Tragic backstory, part one of one.", "Moss packed a polishing rag."],
 		"sfx": ["HUM", "KA-THOOM", "BOOM!"], "after_ending": true},
@@ -84,6 +91,13 @@ static func row(id: String) -> Dictionary:
 	for r in ROWS:
 		if r.id == id:
 			return r
+	return {}
+
+
+static func portrait(pilot: String) -> Dictionary:
+	for entry in ROWS:
+		if entry.get("pilot") == pilot:
+			return entry.portrait
 	return {}
 
 

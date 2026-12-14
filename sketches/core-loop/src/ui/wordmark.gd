@@ -9,6 +9,70 @@ const POSTER_WIDTH := 0.53
 const BACKDROP := Color("0a212bf5")
 const BUTTON := Vector2(384.0, 60.0)
 const THUMP := 0.035
+const HERO_SCALE := 1.14
+const HERO_TILT := -0.054
+const FORGE := """shader_type canvas_item;
+render_mode unshaded;
+uniform float beat = 3.0;
+uniform float impact = 0.0;
+uniform float height;
+uniform float crown = 1.0;
+varying vec4 veil;
+
+void vertex() {
+	veil = COLOR;
+	if (beat < 0.96) {
+		VERTEX.y += (UV.y - 0.5) * height;
+		UV.y = UV.y * 2.0 - 0.5;
+	}
+}
+
+vec4 enamel(vec4 metal, vec2 paper, float heat) {
+	float face = smoothstep(0.37, 0.59, metal.g);
+	float bevel = smoothstep(0.66, 0.81, metal.g);
+	float cut = paper.y + paper.x * 0.1;
+	vec3 gold = mix(vec3(1.0, 0.87, 0.43), vec3(0.95, 0.39, 0.09), smoothstep(0.28, 0.76, cut));
+	gold += (1.0 - smoothstep(0.49, 0.50, cut)) * vec3(0.04, 0.11, 0.13);
+	gold += crown * vec3(0.05, 0.075, 0.055);
+	gold = mix(gold, vec3(1.0, 0.98, 0.77), max(bevel, heat));
+	float sweep = cut * 0.15 + paper.x - (beat - 1.02) * 1.68;
+	gold += (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.36, 0.44, 0.35);
+	vec3 rim = mix(vec3(0.035, 0.095, 0.12), vec3(0.81, 0.32, 0.14), smoothstep(0.18, 0.53, metal.r));
+	return vec4(mix(rim, gold, face), metal.a);
+}
+
+void fragment() {
+	if (beat >= 0.96) {
+		COLOR = enamel(texture(TEXTURE, UV), UV, impact);
+	} else {
+		vec2 point = UV * vec2(900.0, 240.0);
+		float cell = clamp(floor((point.x - 81.0) / 80.0), 0.0, 8.0);
+		vec4 stamp = vec4(0.0);
+		for (int offset = -1; offset <= 1; offset++) {
+			float plate = cell + float(offset);
+			if (plate < 0.0 || plate > 8.0) continue;
+			float order = 2.0 * min(plate, 8.0 - plate) + step(4.5, plate);
+			float age = beat - order * 0.054;
+			if (age <= 0.0) continue;
+			float side = mod(plate, 2.0) * 2.0 - 1.0;
+			float drop = 1.0 - smoothstep(0.0, 0.385, age);
+			float recoil = 1.0 - smoothstep(0.0, 0.096, abs(age - 0.38));
+			float angle = side * (drop * 0.49 - recoil * 0.064);
+			vec2 pivot = vec2(121.0 + plate * 80.0, 119.0);
+			vec2 local = point - pivot - vec2((plate - 4.0) * 9.0, side * 165.0) * drop;
+			local.y += side * recoil * 9.0;
+			local = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * local;
+			if ((local.x < -40.0 && plate > 0.0) || (local.x >= 40.0 && plate < 8.0) || abs(local.y) > 112.0) continue;
+			vec2 paper = (local + pivot) / vec2(900.0, 240.0);
+			vec4 metal = textureLod(TEXTURE, paper, 0.0);
+			metal.a *= smoothstep(0.0, 0.11, age);
+			if (metal.a > stamp.a) stamp = enamel(metal, paper, max(drop, impact));
+		}
+		COLOR = stamp;
+	}
+	COLOR *= veil;
+}
+"""
 
 static var _texture: Texture2D
 
@@ -21,6 +85,8 @@ class Sparks extends Control:
 		_calm = calm
 		mouse_filter = MOUSE_FILTER_IGNORE
 		set_anchors_preset(PRESET_FULL_RECT)
+		if calm:
+			anchor_right = 1.0 / POSTER_WIDTH
 
 	func advance(delta: float) -> void:
 		var previous := _clock
@@ -30,10 +96,13 @@ class Sparks extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
+		if size.y <= 0.0:
+			return
 		var streaks := PackedVector2Array()
 		var colors := PackedColorArray()
-		var wind := _clock * 0.34 if _calm else _clock
-		var count := 30 if _calm else 84
+		var wind := _clock * 0.24 if _calm else _clock
+		var count := 58 if _calm else 84
+		var glows := PackedColorArray()
 		for index in count:
 			var depth := fmod(index * 0.618, 1.0)
 			var phase := fmod(index * 0.391 + wind * (0.14 + 0.42 * depth), 1.0)
@@ -42,11 +111,17 @@ class Sparks extends Control:
 			var trail := Vector2(1.0, -0.28) * (3.0 + 20.0 * depth * depth)
 			var alpha := sin(phase * PI) * (0.3 + depth * 0.7)
 			if _calm:
-				trail *= 0.45
-				alpha *= 0.6 * smoothstep(0.07, 0.27, absf(height - 0.49))
+				var curl := sin(_clock * (0.83 + depth) + index * 1.7)
+				point.y += (curl * 0.035 - 0.07 * phase) * size.y
+				trail = Vector2(1.0, -0.45 + 0.4 * curl) * (3.0 + 9.0 * depth * depth) * size.y / 900.0
+				var away := smoothstep(0.055, 0.21, absf(point.y / size.y - 0.45))
+				alpha *= (0.75 + 0.25 * curl) * away
+				glows.append(Color(1.0, 0.38, 0.055, alpha * 0.22))
 			streaks.append(point - trail)
 			streaks.append(point)
 			colors.append(Color(1.0, 0.48 + depth * 0.38, 0.2, alpha))
+		if _calm:
+			draw_multiline_colors(streaks, glows, 7.0, true)
 		draw_multiline_colors(streaks, colors, 2.5, true)
 
 
@@ -85,6 +160,11 @@ class PlayPlate extends Node2D:
 		if int(previous * 30.0) != int(_clock * 30.0):
 			queue_redraw()
 
+	func invite(amount: float) -> void:
+		host.pivot_offset = host.size * 0.5
+		host.scale = Vector2.ONE * (1.0 - 0.18 * (1.0 - amount) + 0.12 * sin(amount * PI))
+		host.modulate.a = smoothstep(0.0, 0.32, amount)
+
 	func _draw() -> void:
 		var width := host.size.x
 		var height := host.size.y
@@ -103,13 +183,25 @@ class PlayPlate extends Node2D:
 		var points := PackedVector2Array([Vector2(0, 13), Vector2(13, 0), Vector2(width - 25, 0),
 			Vector2(width, height * 0.5), Vector2(width - 25, height), Vector2(0, height), Vector2(0, 13)])
 		draw_polyline(points, ink, 9.0, true)
-		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.26))
+		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.22))
+		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 68, 10), Vector2(0, height * 0.64)]), Color(edge, 0.42))
+		draw_colored_polygon(PackedVector2Array([Vector2(width - 84, 0), points[2], points[3], points[4],
+			Vector2(width - 84, height), Vector2(width - 60, height * 0.5)]), ink)
 		draw_polyline(points, edge, 3.0 if lit else 1.5, true)
-		draw_line(Vector2(3, height - 3), Vector2(width - 26, height - 3), Color(ink, 0.27), 4.0)
+		draw_line(Vector2(3, height - 4), Vector2(width - 82, height - 4), Color(ink, 0.27), 5.0)
 		for index in 2:
-			var tip := Vector2(width - 21.0 - index * 14.0 + 6.0 * pulse, height * 0.5)
+			var flash := 1.0 - smoothstep(0.0, 0.29, absf(fmod(_clock, 1.84) - 0.63 + index * 0.18))
+			var tip := Vector2(width - 21.0 - index * 19.0 + 6.0 * pulse + 3.0 * flash, height * 0.5)
+			var glass := Color("6cdcc9") if lit else Color("4c988f")
 			draw_polyline(PackedVector2Array([tip + Vector2(-12, -15), tip, tip + Vector2(-12, 15)]),
-				Color(ink, 1.0 - index * 0.5), 6.0, true)
+				glass.lerp(edge, flash), 7.0 + 2.0 * flash, true)
+
+
+static func forge() -> ShaderMaterial:
+	var ink := ShaderMaterial.new()
+	ink.shader = Shader.new()
+	ink.shader.code = FORGE
+	return ink
 
 
 static func sidebar() -> ShaderMaterial:
@@ -165,7 +257,7 @@ static func fit_menu(column: VBoxContainer, title: Control, compact := true) -> 
 static func play_button(button: Button, amber: Color, ink: Color) -> PlayPlate:
 	button.custom_minimum_size = BUTTON
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", 25)
+	button.add_theme_font_size_override("font_size", 29)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = amber.lightened(0.15) if state == "hover" else amber
@@ -193,9 +285,10 @@ static func dress(label: Label) -> TextureRect:
 	return rect
 
 
-static func thump(rect: TextureRect, amount: float) -> void:
+static func thump(rect: TextureRect, amount: float, compact: bool) -> void:
 	rect.pivot_offset = rect.size * 0.5
-	rect.scale = Vector2.ONE * (1.0 + THUMP * clampf(amount, 0.0, 1.0))
+	rect.rotation = HERO_TILT if compact else 0.0
+	rect.scale = Vector2.ONE * ((HERO_SCALE if compact else 1.0) + THUMP * clampf(amount, 0.0, 1.0))
 
 
 static func _picture() -> TextureRect:

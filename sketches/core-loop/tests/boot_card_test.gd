@@ -85,7 +85,11 @@ func _logo_arrival() -> void:
 		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
 		_t.check("the iris clears in three seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.1)
 		reveal.unseal(1.0)
-		_t.check("the name lands in the menu at %d Hz" % hz, logo.scale == Vector2.ONE and logo.rotation == 0.0)
+		var menu := TextureRect.new()
+		TitleReveal.Wordmark.thump(menu, 0.0, true)
+		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
+			and logo.scale.x > held and logo.rotation < 0.0 and logo.scale.is_equal_approx(menu.scale) and is_equal_approx(logo.rotation, menu.rotation))
+		menu.free()
 		reveal.free()
 
 

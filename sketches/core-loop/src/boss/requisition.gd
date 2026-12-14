@@ -59,6 +59,8 @@ var plate: WorldPrompt
 
 var _cables: Array = []
 var _deck: Node3D
+var _guide_frame := Transform3D.IDENTITY
+var _counterweight := Vector3.ZERO
 var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
@@ -529,6 +531,8 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	if ring != null:
 		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := _reduced_motion() or _staggered
+	# The starboard throw spreads the unloaded port jib to balance the cantilever.
+	_counterweight = Vector3.ZERO if calm else global_basis * Vector3(-1.2, 1.42, -13.6) * CraneBoom.counterweight(port, starboard)
 	if _drive != null:
 		_drive.wind(0, port, calm)
 		_drive.wind(1, starboard, calm)
@@ -538,12 +542,23 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
 		compression = clampf(CraneBoom.compression(port) + CraneBoom.compression(starboard), -0.28, 1.0)
 		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
-	if tilt == 0.0 and compression == 0.0 and _deck.transform == Transform3D.IDENTITY:
+	var port_load := 0.0 if calm else CraneBoom.touchdown(port)
+	var landing := 0.0 if calm else CraneBoom.touchdown(starboard) - port_load
+	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
 	var support := Vector3(3.8 * signf(tilt), 0.8, 4.8 * signf(tilt))
-	_deck.transform = Transform3D(lean, support - lean * support - Vector3.UP * 0.48 * compression)
+	_guide_frame = Transform3D(lean, support - lean * support - Vector3.UP * 0.48 * compression)
+	# Pivot the striking corner down around the opposite axle. Keep the cable guide and
+	# damage targets on their uninterrupted path as the sprung chassis bottoms out.
+	var sprung := _guide_frame
+	if landing != 0.0:
+		var side := -1.0 if port_load != 0.0 else 1.0
+		var axle := Vector3(-3.8 * side, 0.8, -4.8 * side)
+		var dip := Basis(Vector3(4.8, 0.0, -3.8).normalized(), landing * 0.055)
+		sprung *= Transform3D(dip, axle - dip * axle)
+	_deck.transform = sprung
 	_follow_suspension()
 
 
@@ -561,7 +576,7 @@ func _follow_suspension() -> void:
 func magnet_rest(i: int) -> Vector3:
 	var p: Vector3 = CRANE_PIVOTS[i]
 	var out := Vector3(signf(p.x) * MAGNET_REST, p.y - MAGNET_HANG + 2.0, p.z)
-	return _deck.to_global(out)
+	return global_transform * _guide_frame * out
 
 
 func hoist_offset(i: int, local_strike: Vector3) -> Vector3:
@@ -575,8 +590,10 @@ func hoist_offset(i: int, local_strike: Vector3) -> Vector3:
 func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
 	# The ship can drive straight through the middle of a committed sweep. Limit the
 	# winch's turn to one revolution per second so the head travels around the hull.
-	var p := _deck.to_local(at)
-	var prev := _deck.to_local(magnets[i].global_position)
+	var guide := global_transform * _guide_frame
+	var inverse := guide.affine_inverse()
+	var p := inverse * at
+	var prev: Vector3 = inverse * magnets[i].global_position
 	var from := Vector2(prev.x, prev.z)
 	var target := Vector2(p.x, p.z)
 	var turn := minf(TAU, SWING_SPEED / maxf(from.length(), 1.0))
@@ -589,7 +606,7 @@ func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
 	# Pay out only along the boom's current heading, even if the far end is across the deck.
 	var reach := move_toward(from.length(), target.dot(ray), WINCH_SPEED * delta)
 	var offset := ray * maxf(clearance, reach)
-	return _deck.to_global(Vector3(offset.x, p.y, offset.y))
+	return guide * Vector3(offset.x, p.y, offset.y)
 
 
 func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> Vector3:
@@ -619,7 +636,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
-	from = _booms[i].deploy(from, at, hazard, _reduced_motion())
+	from = _booms[i].deploy(from, at, hazard, _reduced_motion(), _counterweight if i == 0 else Vector3.ZERO)
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
