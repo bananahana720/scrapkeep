@@ -76,10 +76,10 @@ const CAMP := {"name": "camp", "sky": "hdri", "background": Color("243b43"),
 	"sun_visible": true, "fill": 0.50, "fill_pitch": -45.0, "fill_color": Color("8eb0d4"), "air": {},
 	"time": "afternoon", "grade": {"top": Color("d8e6f4"), "horizon": Color("ffdfb0"), "recolor": 0.22, "highlight": 4.5,
 		"glow": Color("7a481c"), "energy": 1.05}}
-const TITLE := {"energy": ROWS[1]["energy"], "sun_energy": ROWS[1]["sun_energy"], "sun_rotation": ROWS[1]["sun_rotation"],
-	"fill": ROWS[1]["fill"], "background": Color("3a2a2e"), "ambient": Color("9db5cf"), "exposure": 1.1, "contrast": 1.25,
-	"sun_color": Color("ffb27a"), "fill_rotation": Vector3(-50.0, 125.0, 0.0), "fill_color": Color("a3c4e6"),
-	"lamp_color": Palette.AMBER, "lamp_energy": 2.2}
+const TITLE := {"energy": 0.34, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
+	"fill": 0.7, "background": Color("122b36"), "ambient": Color("499298"), "exposure": 1.1, "contrast": 1.32,
+	"sun_color": Color("ffa44c"), "fill_rotation": Vector3(-35.0, 26.0, 0.0), "fill_color": Color("75c4d8"),
+	"lamp_color": Color("ffbf78"), "lamp_energy": 2.8}
 const ENDING := {"sky": "workshop", "energy": 0.9, "fog": 0.0008, "sun_energy": 1.2, "sun_rotation": Vector3(-38.0, 118.0, 0.0)}
 const PREVIEW := {"energy": 0.6, "sun_energy": 1.4, "sun_rotation": Vector3(-48.0, 32.0, 0.0),
 	"rim_energy": 1.6, "rim_rotation": Vector3(-20.0, 200.0, 0.0)}
