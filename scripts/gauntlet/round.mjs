@@ -356,7 +356,8 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
     );
     if (res.status !== 0) {
       spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
-      throw new Error(`${meta.branch} no longer merges cleanly into ${base}`);
+      const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-6).join("\n");
+      throw new Error(`git refused to merge ${meta.branch} into ${base}:\n${why}`);
     }
   }
   const shaMain = git(["rev-parse", "HEAD"], repo);
