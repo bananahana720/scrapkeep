@@ -205,6 +205,16 @@ const WORLD_FINDS := {
 	},
 }
 
+# A park's opening warning and the time between ordinary threats, in seconds.
+const EVENT_RHYTHMS := {
+	"park_dam": {"opening": "plunge_pool_flood", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
+	"park_flume": {"opening": "hollow_trestle_collapse", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_pit": {"opening": "tailings_slump", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
+	"park_sinkhole": {"opening": "cenote_drain", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
+	"park_islands": {"opening": "fin_rim_collapse", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
+	"park_crown": {"opening": "needle_strikes", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+}
+
 const PARKS := [
 	{"map": "park_dam"},
 	{"map": "park_flume", "name": "The Flume"},
