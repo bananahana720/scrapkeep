@@ -34,6 +34,8 @@ var _rig: Node
 var _husk_age := -1.0
 var _shoulders: Forge.Assembly
 var _plungers: Forge.Assembly
+var _rings: Forge.Assembly
+var _eyes: Forge.Assembly
 
 
 func _configure(threat: float) -> void:
@@ -113,7 +115,47 @@ func _build_crew() -> void:
 	_shoulders = Forge.cluster(_harness, "FuseShoulders", 2, Palette.TURQUOISE)
 	_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.32)
 	_plungers = Forge.cluster(_harness, "FusePlungers", 2, Palette.TURQUOISE)
+	_rings = _hardware(_harness, "PodRings", 6, _ring_mesh)
+	_rings.set_instance_shader_parameter(&"inst_emit_color", Palette.SODIUM.srgb_to_linear())
+	_rings.set_instance_shader_parameter(&"inst_emit_energy", 0.66)
+	_eyes = _hardware(_mask, "PodEyes", 2, _eye_mesh)
 	_pose_armor(0.0, 0.0, 0.0)
+
+
+static func _hardware(parent: Node3D, design: String, count: int, build: Callable) -> Forge.Assembly:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = EnemyModelKit.cached_mesh(design, build)
+	batch.instance_count = count
+	var part := Forge.Assembly.new(batch)
+	part.name = design
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.material_override = EnemyModelKit.shared_archetype_material("pod_hardware", {
+		"use_vertex_color": true, "mask_reaction": true, "use_painted_tex": false,
+		"metallic": 0.56, "roughness": 0.26, "specular": 0.8,
+	})
+	parent.add_child(part)
+	return part
+
+
+static func _ring_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(Palette.LEDGER.srgb_to_linear())
+	Forge.Geo.add_bevel_ring(surface, Vector3.ZERO, 0.18, 0.28, 0.1, 12, 0.025)
+	surface.index()
+	return surface.commit()
+
+
+static func _eye_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(Color(Palette.CHARCOAL.srgb_to_linear(), 0.0))
+	Forge.Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.44, 0.32, 0.14), 0.05)
+	surface.set_color(Palette.SAND.srgb_to_linear())
+	Forge.Geo.add_bevel_box(surface, Vector3(0.0, 0.0, 0.08), Vector3(0.36, 0.22, 0.1), 0.04)
+	surface.index()
+	return surface.commit()
 
 
 func _fitting_parent() -> Node3D:
@@ -184,20 +226,33 @@ func _pose_harness() -> void:
 
 
 func _pose_armor(stroke: float, motion: float, recoil: float) -> void:
-	var fire := smoothstep(0.85, 1.0, stroke)
-	var charge := smoothstep(0.12, 0.82, stroke) * (1.0 - fire)
+	var fire := smoothstep(0.88, 1.0, stroke)
+	var charge := smoothstep(0.12, 0.72, stroke) * (1.0 - fire)
+	var release := smoothstep(1.035, 1.145, stroke)
+	var spring := (release - smoothstep(1.16, 1.42, stroke)) * motion
 	var brace := charge * motion
-	var press := fire * (1.0 - smoothstep(1.32, 1.7, stroke)) * motion
-	var flare := 0.28 + 0.66 * charge * (0.32 + 0.68 * motion) + 0.81 * fire * motion
-	var lift := 0.72 + 0.54 * brace - 0.36 * fire
-	var plate := Basis(Vector3.BACK, -0.22 + 0.64 * brace - 0.48 * press + 0.42 * recoil)
+	var press := fire * (1.0 - release) * motion
+	var flare := 0.28 + 0.35 * brace + 2.5 * press + 0.48 * spring
+	var lift := 0.72 + 1.02 * brace - 0.36 * press + 0.85 * spring
+	var plate := Basis(Vector3.BACK, -0.22 + 0.92 * brace - 0.48 * press + 0.7 * spring + 0.42 * recoil)
 	var piston := Basis(Vector3.BACK, -flare) * Basis.from_scale(Vector3(1.0, lift, 1.0))
-	var socket := Vector3(0.64 + 0.19 * brace, -0.11 + 0.17 * brace - 0.19 * press, -0.06 + 0.25 * press - 0.23 * recoil)
+	var socket := Vector3(0.64 + 0.2 * brace, -0.11 + 0.64 * brace - 0.19 * press + 0.43 * spring, -0.06 + 0.25 * press - 0.23 * recoil)
+	var pivot := Vector3(0.29 + 0.41 * press, 0.4 - 0.69 * press, -0.34 + 0.73 * press)
+	var intent := smoothstep(0.28, 0.82, stroke) - smoothstep(1.04, 1.32, stroke)
+	var pin := Basis(Vector3.RIGHT, PI * 0.5)
 	for index in 2:
 		var mirror := Basis(Vector3.UP, PI * index)
 		var side := Vector3(1 - 2 * index, 1.0, 1.0)
 		_shoulders.place(index, Transform3D(mirror * plate, side * socket))
-		_plungers.place(index, Transform3D(mirror * piston, side * Vector3(0.29, 0.4, -0.34)))
+		_plungers.place(index, Transform3D(mirror * piston, side * pivot))
+		_rings.place(index, Transform3D(pin, side * socket + Vector3.BACK * 0.44))
+		_rings.place(index + 2, Transform3D(pin.scaled(Vector3.ONE * 0.76), side * pivot + Vector3.BACK * 0.21))
+		_rings.place(index + 4, _plungers.pose(index) * Transform3D(Basis.from_scale(Vector3.ONE * 0.79), Vector3.UP * 0.65))
+		var brow := Basis(Vector3.BACK, side.x * (0.06 + 0.37 * intent))
+		_eyes.place(index, Transform3D(brow * Basis.from_scale(Vector3(1.0, 1.0 - 0.42 * intent, 1.0)), side * Vector3(0.23, 0.07, 1.0)))
+	_eyes.set_instance_shader_parameter(&"inst_emit_color", Palette.ICE.lerp(Palette.AMBER, intent).srgb_to_linear())
+	var light := FlashGuard.spike(1.35, 1.35 + 1.65 * intent)
+	_eyes.set_instance_shader_parameter(&"inst_emit_energy", lerpf(light, GLOW_SPENT, smoothstep(1.04, 1.32, stroke)))
 	_plungers.set_instance_shader_parameter(&"inst_emit_energy", GLOW_SPENT if spent else FlashGuard.spike(0.45, 0.45 + 2.3 * charge))
 
 
@@ -205,10 +260,10 @@ static func slam_pose(rest: Transform3D, stroke: float, motion: float) -> Transf
 	var weight := (smoothstep(0.36, 0.78, stroke) - smoothstep(1.24, 1.68, stroke)) * motion
 	if weight <= 0.0:
 		return rest
-	var drive := smoothstep(0.85, 1.0, stroke)
+	var drive := smoothstep(0.88, 1.0, stroke)
 	var pitch := lerpf(-0.49, 0.53, drive)
 	var shape := Vector3(1.04 + 0.22 * drive, 1.18 - 0.4 * drive, 0.96 + 0.1 * drive)
-	var shift := Vector3(0.0, 0.14 - 0.37 * drive, -0.23 + 0.55 * drive)
+	var shift := Vector3(0.0, 0.38 - 0.61 * drive, -0.23 + 0.55 * drive)
 	return rest.interpolate_with(Transform3D(Basis(Vector3.RIGHT, pitch) * Basis.from_scale(shape), shift), weight)
 
 

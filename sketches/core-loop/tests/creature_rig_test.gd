@@ -66,10 +66,14 @@ func _run() -> void:
 			_flight(hz, fitting)
 	await _bore()
 	await _bite()
-	await _fuse(ball)
 	await _burst()
 	await _split()
 	_crown()
+	var original_hz := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _fuse(ball)
+	Engine.physics_ticks_per_second = original_hz
 	Motion.headless_idle = old_idle
 	Motion.motion_scale = old_scale
 	Prefs.reduced_motion = old_reduced
@@ -270,6 +274,10 @@ func _fuse(ball: Vector3) -> void:
 	var mask := pod.find_child("FuseMask", true, false) as Node3D
 	var shoulders = pod.find_child("FuseShoulders", true, false)
 	var plungers = pod.find_child("FusePlungers", true, false)
+	var eyes = pod.find_child("PodEyes", true, false)
+	var rings = pod.find_child("PodRings", true, false)
+	var open_eye: Transform3D = eyes.pose(0)
+	var label := "%d Hz pod " % Engine.physics_ticks_per_second
 	var socket: Transform3D = shoulders.pose(0)
 	var idle: Transform3D = plungers.pose(0)
 	if not plant:
@@ -304,6 +312,16 @@ func _fuse(ball: Vector3) -> void:
 	checks.check("fuse follows the wound body", pod.fuse_progress() >= 0.8 and harness.transform.is_equal_approx(body.transform * spring.transform), "burn %.2f" % pod.fuse_progress())
 	checks.check("shoulder hinges spread on brace", shoulders.pose(0).origin.x > socket.origin.x + 0.15 and shoulders.pose(0).basis.x.y > 0.3)
 	checks.check("twin plungers extend in opposite directions", plungers.pose(0).basis.y.x > 0.9 and plungers.pose(1).basis.y.x < -0.9)
+	var tip := Vector3.UP * 1.02
+	var raised: Vector3 = harness.transform * plungers.pose(0) * tip
+	checks.check(label + "raises both wings and hammer heads", raised.y > 2.0 and shoulders.pose(0).origin.y > 0.45 and shoulders.pose(1).origin.y > 0.45)
+	if T.plant_active("--plant-pod-eyes"):
+		eyes.place(0, open_eye)
+	var glow: Color = eyes.get_instance_shader_parameter(&"inst_emit_color")
+	checks.check(label + "narrows amber eyes under opposing brows", eyes.pose(0).basis.y.length() < 0.65 and eyes.pose(0).basis.x.y > 0.35 and eyes.pose(1).basis.x.y < -0.35 and glow.r > glow.b)
+	for index in 2:
+		var collar: Vector3 = plungers.pose(index) * (Vector3.UP * 0.65)
+		checks.check(label + "seats collar %d on shaft" % index, rings.pose(index + 4).origin.is_equal_approx(collar))
 	for tick in Engine.physics_ticks_per_second:
 		await physics_frame
 		if pod.spent:
@@ -312,11 +330,18 @@ func _fuse(ball: Vector3) -> void:
 		plungers.place(0, idle)
 	var chin := Vector3(0.0, -0.15, 1.0)
 	checks.check("plungers bottom out at detonation", pod.blasts == 1 and plungers.pose(0).basis.y.length() < 0.4)
+	for index in 2:
+		var contact: Vector3 = harness.transform * plungers.pose(index) * tip
+		checks.check(label + "drives tip %d to the floor" % index, absf(contact.y + Pod.BODY_HALF) < 0.08)
 	for tick in roundi(0.6 * Engine.physics_ticks_per_second):
 		await physics_frame
 		if plant:
 			harness.position.y += 1.0
 		if tick == roundi(0.16 * Engine.physics_ticks_per_second):
+			if T.plant_active("--plant-pod-spring"):
+				plungers.place(0, idle)
+			var rebound: Vector3 = harness.transform * plungers.pose(0) * tip
+			checks.check(label + "springs back above the planted chin", rebound.y > 0.7 and shoulders.pose(0).origin.y > 0.25)
 			checks.check("spent pod holds its chin on the ground", absf((harness.transform * chin).y + Pod.BODY_HALF) < 0.06)
 	checks.check("spent pod lifts before crumbling", absf((harness.transform * chin).y) < 0.32)
 	pod.free()
