@@ -436,6 +436,39 @@ export function buildGodotLaunchSpec({
   throw error;
 }
 
+export const GAMESCOPE_TEARDOWN_LIBS = ["libvulkan.so.1", "libEGL_nvidia.so.0"];
+const SYSTEM_LIB_DIRS = ["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu"];
+
+export function hardenGamescopeLaunch(
+  spec,
+  env,
+  { exists = existsSync, uid = process.getuid?.() ?? null } = {},
+) {
+  if (spec.wrapper !== "gamescope") return { ...spec, env };
+  const next = { ...env };
+  const userRuntime = uid === null ? null : `/run/user/${uid}`;
+  const runtimeOk = Boolean(next.XDG_RUNTIME_DIR) && exists(next.XDG_RUNTIME_DIR);
+  if (!runtimeOk && userRuntime && exists(userRuntime)) next.XDG_RUNTIME_DIR = userRuntime;
+  const libDir = SYSTEM_LIB_DIRS.find((dir) =>
+    GAMESCOPE_TEARDOWN_LIBS.every((lib) => exists(path.join(dir, lib))),
+  );
+  if (!libDir) return { ...spec, env: next };
+  const original = next.LD_PRELOAD;
+  next.LD_PRELOAD = [
+    ...GAMESCOPE_TEARDOWN_LIBS.map((lib) => path.join(libDir, lib)),
+    ...(original ? [original] : []),
+  ].join(":");
+  const split = spec.args.indexOf("--");
+  const childEnv = original ? [`LD_PRELOAD=${original}`] : ["-u", "LD_PRELOAD"];
+  const args = [
+    ...spec.args.slice(0, split + 1),
+    "/usr/bin/env",
+    ...childEnv,
+    ...spec.args.slice(split + 1),
+  ];
+  return { ...spec, args, env: next };
+}
+
 export function analyzeOutput({
   exitCode = 0,
   stdout = "",
@@ -1185,17 +1218,20 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
       devOut: outDir,
       devFile: scriptFile,
     });
-    const spec = buildGodotLaunchSpec({
-      godotBin,
-      sketchDir: sandbox ? sandbox.sketchDir : SKETCH_DIR,
-      mode,
-      size: flags.size,
-      userArgs,
-      engineArgs: movieEngineArgs(flags),
-    });
+    const spec = hardenGamescopeLaunch(
+      buildGodotLaunchSpec({
+        godotBin,
+        sketchDir: sandbox ? sandbox.sketchDir : SKETCH_DIR,
+        mode,
+        size: flags.size,
+        userArgs,
+        engineArgs: movieEngineArgs(flags),
+      }),
+      env,
+    );
 
     const ran = await runProcess(spec.command, spec.args, {
-      env,
+      env: spec.env,
       cwd: sandbox ? sandbox.worktreeDir : REPO_ROOT,
       timeoutMs,
     });
@@ -1310,20 +1346,23 @@ async function cmdServe({ flags, silent = false }) {
     devOut: paths.artifactsDir,
     devIdle: flags.idle,
   });
-  const spec = buildGodotLaunchSpec({
-    godotBin,
-    sketchDir: sandbox ? sandbox.sketchDir : SKETCH_DIR,
-    mode,
-    size: flags.size,
-    userArgs,
-  });
+  const spec = hardenGamescopeLaunch(
+    buildGodotLaunchSpec({
+      godotBin,
+      sketchDir: sandbox ? sandbox.sketchDir : SKETCH_DIR,
+      mode,
+      size: flags.size,
+      userArgs,
+    }),
+    env,
+  );
 
   const logFd = openSync(paths.logFile, "w");
   const started = Date.now();
   let child;
   try {
     child = spawn(spec.command, spec.args, {
-      env,
+      env: spec.env,
       cwd: sandbox ? sandbox.worktreeDir : REPO_ROOT,
       detached: true,
       stdio: ["ignore", logFd, logFd],
@@ -1635,15 +1674,18 @@ async function cmdBench({ flags }) {
         devOut: turnDir,
         devFile: scriptFile,
       });
-      const spec = buildGodotLaunchSpec({
-        godotBin,
-        sketchDir: targetSketchDir,
-        mode,
-        size: flags.size,
-        userArgs,
-      });
-      const ran = await runProcess(spec.command, spec.args, {
+      const spec = hardenGamescopeLaunch(
+        buildGodotLaunchSpec({
+          godotBin,
+          sketchDir: targetSketchDir,
+          mode,
+          size: flags.size,
+          userArgs,
+        }),
         env,
+      );
+      const ran = await runProcess(spec.command, spec.args, {
+        env: spec.env,
         cwd: targetCwd,
         timeoutMs: flags.timeout ?? 120_000,
       });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -132,20 +132,20 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   return out;
 }
 
-export function judgeBrief({ lane, roundDir }) {
+export function judgeBrief({ lane, judgeDir }) {
   return `You are a harsh, blind judge of video-game footage. Praise is useless; only a clear pick and a precise gap help.
 
 You judge two packs. Each pack has two sides, X and Y, with labels stripped and sides shuffled:
-- Pack 1: ${path.join(roundDir, "judge", "pack1")}
-- Pack 2: ${path.join(roundDir, "judge", "pack2")}
-In each pack, pair.png stacks X's 8-frame strip (top) over Y's (bottom), timed left to right. Each side folder has strip.png, sheet.png (16 frames), frames/f1.png to f6.png at full size, and clip.mp4 (about 6 seconds at 30 fps). Look at all of it with your image viewer. When motion matters, pull more frames from clip.mp4 with ffmpeg into a scratch folder outside the packs and look at those too.
+- Pack 1: ${path.join(judgeDir, "pack1")}
+- Pack 2: ${path.join(judgeDir, "pack2")}
+In each pack, pair.png stacks X's 8-frame strip (top) over Y's (bottom), timed left to right. Each side folder has strip.png, sheet.png (16 frames), frames/f1.png to f6.png at full size, and clip.mp4 (about 6 seconds at 30 fps). Look at all of it with your image viewer. When motion matters, pull more frames from clip.mp4 with ffmpeg into ${path.join(judgeDir, "work")} and look at those too.
 
 Judge only this: ${lane.judge}.
 Judge what a player would see and feel: quality, clarity, weight, polish, craft. Ignore watermarks, resolution differences and which game you think it is.
 
 For each pack, pick the better side (X or Y, never a tie), give your confidence from 0.5 to 1.0, and name the single biggest visible gap of the losing side against the winner: concrete, visible in the footage, and specific enough that an artist or engineer knows what to change. Then list up to three more gaps.
 
-Read only the two pack folders above. Do not look at git history, branches, other folders, or anything that could tell you where a side came from. Write nothing inside the pack folders.
+Read only the two pack folders above. Do not look at git history, branches, other folders, or anything that could tell you where a side came from. Write nothing inside the pack folders. Do not edit any file in your working directory.
 
 End your turn with only this JSON:
 {"pack1":{"pick":"X","confidence":0.8,"gap":"...","more":["..."]},"pack2":{"pick":"Y","confidence":0.6,"gap":"...","more":["..."]}}`;
@@ -181,16 +181,17 @@ export function prepareRound({
   const newDir = filmAt(laneKey, newSha, root, repo);
   const oldDir = filmAt(laneKey, baseSha, root, repo);
   const keys = path.join(root, "keys", laneKey, String(round));
+  const judgeDir = path.join(root, "blind", randomBytes(6).toString("hex"));
   sealPair({
     a: newDir,
     b: bar,
-    out: path.join(roundDir, "judge", "pack1"),
+    out: path.join(judgeDir, "pack1"),
     key: path.join(keys, "pack1.json"),
   });
   sealPair({
     a: newDir,
     b: oldDir,
-    out: path.join(roundDir, "judge", "pack2"),
+    out: path.join(judgeDir, "pack2"),
     key: path.join(keys, "pack2.json"),
   });
   const meta = {
@@ -207,9 +208,10 @@ export function prepareRound({
     new_dir: newDir,
     old_dir: oldDir,
     keys,
+    judge_dir: judgeDir,
   };
   writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta, null, 2) + "\n");
-  writeFileSync(path.join(roundDir, "BRIEF.md"), judgeBrief({ lane, roundDir }) + "\n");
+  writeFileSync(path.join(roundDir, "BRIEF.md"), judgeBrief({ lane, judgeDir }) + "\n");
   return { ...meta, round_dir: roundDir, brief: path.join(roundDir, "BRIEF.md") };
 }
 

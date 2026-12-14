@@ -55,3 +55,13 @@ node scripts/gauntlet/round.mjs film --lane roll [--ref <commit>]
 ```
 
 `prepare` merges the lane branch onto `main` as a probe commit (kept at `refs/gauntlet/<lane>/<round>`), films the probe and `main`, and seals two packs: the probe against a bar clip, and the probe against `main`. The judge therefore compares exactly what shipping would change. If the branch conflicts with `main`, `prepare` refuses and the builder merges `main` first. `ship` fast-forwards `main` to the judged probe; if `main` moved since then, it merges the judged branch commit instead. Films are cached by the game folder's git tree and the lane script, so commits that touch only tooling reuse them. Films run in a pool of three persistent worktrees under `artifacts/local/gauntlet-film/`. Each tree keeps its own Godot import, so a new commit re-imports only what changed, and filming never touches the main checkout.
+
+## Sharing one machine
+
+All lanes build, film and test on the same PC, so absolute frame times taken during a loop are not valid. Run every profiling job under the machine-wide perf lock, so only one profiles at a time:
+
+```bash
+flock /tmp/scrapkeep-gpu-perf.lock <profiling command>
+```
+
+Measure performance as an interleaved A/B on the same capture script: main, branch, main, branch. Report the branch-minus-main change in main-thread p99 and GPU p99. A branch passes when neither p99 is more than 10% worse than main in the same window. Test sweeps queue for the two shared `sketch:smoke` slots; the queue is expected, and the coordinator films and judges a round while its sweep waits.
