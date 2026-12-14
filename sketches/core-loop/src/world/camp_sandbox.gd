@@ -51,6 +51,7 @@ const WHERE := {
 }
 
 signal changed
+signal pad_hit
 
 var hub
 var game
@@ -397,6 +398,7 @@ func trigger_pad(pad_id: String, element := "") -> Dictionary:
 						target.take_damage(float(row.damage))
 	combat.effects.ring(at + Vector3.UP * 0.2, radius, color)
 	game.audio().play_at(pad.cue, at)
+	pad_hit.emit()
 	changed.emit()
 	return detail
 

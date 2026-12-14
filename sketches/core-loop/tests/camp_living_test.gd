@@ -3,7 +3,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CampLayout := preload("res://src/world/camp_layout.gd")
+const Airmail := preload("res://src/world/camp_airmail.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
+const Pastimes := preload("res://src/world/camp_pastimes.gd")
+const Trial := preload("res://src/world/camp_trial.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
@@ -112,7 +115,8 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.eq("three riders race on the bank", counts.BoardRace, 3)
 	_t.eq("two cubs trade jumps", counts.Tumblers, 2)
 	_t.eq("a bear on each picnic rug", counts.Dozers, counts.PicnicRugs)
-	_t.eq("ducklings follow the goose, nap, swim and referee", counts.Ducklings, 11)
+	_t.eq("only the cook has a dozing guest", counts.Dozers, 1)
+	_t.eq("ducklings follow the goose, nap, swim and referee", counts.Ducklings, 10)
 	_t.eq("the bath has a single batch of splashes", counts.Spray, 15)
 	var board := gardens.get_node("Springboard") as MeshInstance3D
 	gardens.step(0.0, false)
@@ -130,6 +134,35 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
 
 
+func _check_rally(gardens: Node3D) -> void:
+	var wheels := (gardens.get_node("WheelSparks") as MultiMeshInstance3D).multimesh
+	var spring := (gardens.get_node("SpringSparks") as MultiMeshInstance3D).multimesh
+	var board := gardens.get_node("Springboard") as MeshInstance3D
+	var ridge := CampLayout.ridge()
+	var line := ridge * (CampLayout.START_LINE + Vector3.UP)
+	var track := ridge * (CampLayout.TRACK + Vector3.UP)
+	var seat := ridge * (CampLayout.SPRING + Vector3(2.35, 1.0, 0))
+	for hz: int in [60, 90, 120]:
+		gardens.step(0.0, true, line + Vector3.UP * 8.0)
+		_t.eq("flying over the start skips the games", wheels.visible_instance_count + spring.visible_instance_count, 0)
+		gardens.step(0.0, true, line)
+		_t.check("the stripe starts both games at %d Hz" % hz, wheels.visible_instance_count > 0 and spring.visible_instance_count > 0)
+		var tilt := 0.0
+		for tick in range(1, 2 * hz + 1):
+			var clock := float(tick) / hz
+			gardens.step(clock, true, line + ridge.basis.z * (1.41 + sin(13.0 * clock) * 0.25))
+			tilt = maxf(tilt, absf(board.rotation.z))
+		_t.check("a stronger launch at %d Hz" % hz, tilt > 0.34, str(tilt))
+		_t.eq("hovering at the line never repeats a rally", wheels.visible_instance_count + spring.visible_instance_count, 0)
+		gardens.step(2.05, true, ridge.origin)
+		gardens.step(2.1, true, track)
+		_t.check("riding into the circuit starts just the race", wheels.visible_instance_count > 0 and spring.visible_instance_count == 0)
+		gardens.step(4.1, true, seat)
+		_t.check("rolling over a seat launches just the cubs", wheels.visible_instance_count == 0 and spring.visible_instance_count > 0)
+		gardens.step(4.2, false, seat)
+		_t.check("reduced motion cancels a rally", is_zero_approx(board.rotation.z) and spring.visible_instance_count == 0)
+
+
 func _check_landmarks() -> void:
 	var signs := {"camp_pet_pen": "BoneCanopy", "camp_launch_gate": "LaunchWings", "camp_fire_pit": "Stockpot"}
 	for station in signs:
@@ -138,13 +171,85 @@ func _check_landmarks() -> void:
 			view.mesh.get_surface_count() == 1 and view.get_child_count() == 0)
 	var hull := _hub.root.get_node("SleepingEngine") as StaticBody3D
 	var ridge := _hub.root.get_node("PlayRidge") as StaticBody3D
+	var circuit := _hub.root.get_node("OuterCircuit") as StaticBody3D
 	_check_surface(hull)
 	_check_surface(ridge)
+	_check_surface(circuit)
+	var bank := CampLayout.ridge().affine_inverse() * Transform3D(Basis.IDENTITY, CampLayout.FERN_BANK)
 	for direction in [1.0, -1.0]:
 		await _cross(hull, direction, 0.0, 26.0, 18.0)
 		await _cross(ridge, direction, 0.0, 13.5, 2.5)
 		await _cross(ridge, direction, CampLayout.TRACK.x, 13.5, CampLayout.TRACK.y + 0.7)
 		await _cross(ridge, direction, CampLayout.SPRING.x, 13.5, CampLayout.SPRING.y + 0.7)
+		await _cross(ridge, direction, 0.0, 16.0, 6.7, bank)
+		await _cross(circuit, direction, 0.0, 29.0, 7.2, Transform3D(Basis.IDENTITY, Vector3(0, 0, 218)))
+
+
+func _check_crew() -> void:
+	_game.screen_key(KEY_K)
+	await _frames(5)
+	for pilot in _game.flow.classes:
+		_game.ctx.profile.unlock_pilot(String(pilot.id))
+	_game.screen_key(KEY_K)
+	await _frames(5)
+	_t.eq("all unlocked pilots except the player have a place", _hub.crew_standing().size(), _game.flow.classes.size() - 1)
+	var poses := {}
+	for pilot in _game.flow.classes:
+		var figure: Node3D = _hub.crew_figure(String(pilot.id))
+		var kit: Node3D = figure.get_node_or_null(Pastimes.KITS[pilot.id][0]) if figure != null else null
+		_t.check("%s has a personal pastime" % pilot.id, kit != null)
+		if kit != null and figure.visible:
+			poses[kit] = kit.transform
+	for job in ["Spinner", "Smith", "Starter", "Scorer", "Drummer"]:
+		var tool: Node3D = _hub.root.get_node("Evening/%s/Kit" % job)
+		poses[tool] = tool.transform
+	var waiting := poses.keys()
+	for sample in 12:
+		await _physics(roundi(Engine.physics_ticks_per_second * 0.25))
+		for kit: Node3D in waiting.duplicate():
+			if not kit.transform.is_equal_approx(poses[kit]):
+				waiting.erase(kit)
+		if waiting.is_empty():
+			break
+	for kit: Node3D in poses:
+		_t.check("%s works away from the ball" % kit.get_parent().name, not waiting.has(kit))
+
+
+func _check_entries() -> void:
+	var lane = _hub.root.get_node("CampSkee")
+	var trial = _hub.root.get_node("CampTrial")
+	var yard = _hub.root.get_node("CampSandbox")
+	var evening: Node3D = _hub.root.get_node("Evening")
+	var initial_hz := Engine.physics_ticks_per_second
+	_game.player.source.hold = {"move": Vector2(0, 1)}
+	for hz: int in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var heading: Vector3 = -_hub.piece("camp_skee_lane").global_basis.z
+		_game.camera.snap(heading)
+		_game.player.reset_to(_hub.socket("camp_skee_lane", "interact").origin, heading * 14.0)
+		await _physics(3)
+		lane.start_game()
+		await _physics(3)
+		_t.check("rolling serve at %d Hz" % hz, _game.player.planar_velocity().dot(heading) > 10.0)
+		lane.land("cup_20")
+		await _physics(4)
+		_t.check("a cup lifts the juggler", evening.get_node("Scorer").position.y > 0.1)
+		lane.end_game(true)
+		heading = -_hub.piece("camp_trial_track").global_basis.z
+		_game.camera.snap(heading)
+		_game.player.reset_to(_hub.socket("camp_trial_track", "start").origin - heading * 2.5, heading * 14.0)
+		await _physics(3)
+		trial.arm()
+		await _physics(3)
+		_t.check("rolling trial at %d Hz" % hz, _game.player.planar_velocity().dot(heading) > 10.0 and trial.run.state == Trial.State.ARMED)
+		await _physics(roundi(hz * 0.3))
+		_t.check("crossing the line starts the lap and lifts the starter", trial.run.state == Trial.State.RUNNING and evening.get_node("Starter").position.y > 0.1)
+		trial.abort()
+		yard.trigger_pad("verb_switch_shield")
+		await _physics(4)
+		_t.check("hitting a pad starts a drum solo", evening.get_node("Drummer").position.y > 0.1)
+	_game.player.source.hold = {}
+	Engine.physics_ticks_per_second = initial_hz
 
 
 func _check_surface(hull: StaticBody3D) -> void:
@@ -161,17 +266,18 @@ func _check_surface(hull: StaticBody3D) -> void:
 	_t.check("no wall, lip or inverted plate on %s" % hull.name, least_up > 0.35, str(least_up))
 
 
-func _cross(hull: StaticBody3D, direction: float, lane: float, reach: float, climb: float) -> void:
-	var heading := hull.global_basis.z * direction
+func _cross(hull: StaticBody3D, direction: float, lane: float, reach: float, climb: float, offset := Transform3D.IDENTITY) -> void:
+	var course := hull.global_transform * offset
+	var heading := course.basis.z * direction
 	var entry_speed: float = _game.player.tuning.f("cruise")
 	_game.camera.snap(heading)
 	_game.player.source.hold = {"move": Vector2(0, 1)}
-	_game.player.reset_to(hull.to_global(Vector3(lane, 1.05, -reach * direction)), heading * entry_speed)
+	_game.player.reset_to(course * Vector3(lane, 1.05, -reach * direction), heading * entry_speed)
 	var highest := 0.0
 	var position := Vector3.ZERO
 	for tick in 6 * Engine.physics_ticks_per_second:
 		await physics_frame
-		position = hull.to_local(_game.player.shown_position())
+		position = course.affine_inverse() * _game.player.shown_position()
 		highest = maxf(highest, position.y)
 		if position.z * direction > reach - 1.0:
 			break
@@ -184,8 +290,11 @@ func _cross(hull: StaticBody3D, direction: float, lane: float, reach: float, cli
 
 func _check_fetch() -> void:
 	var pen: Transform3D = _hub.piece("camp_pet_pen").transform
-	var dog: Node3D = _hub.piece("camp_pet")
-	var toy: Node3D = _hub.piece("camp_toy_ball")
+	var yard := Node3D.new()
+	var dog: Node3D = _hub.piece("camp_pet").duplicate()
+	var toy: Node3D = _hub.piece("camp_toy_ball").duplicate()
+	yard.add_child(dog)
+	yard.add_child(toy)
 	var fetch := Fetch.new(pen, dog, toy)
 	var home := dog.transform
 	var parked := toy.position
@@ -201,13 +310,49 @@ func _check_fetch() -> void:
 		var beside := pen.affine_inverse() * dog.position
 		_t.check("the dog bounds alongside at %d Hz" % hz, highest > 0.62 and absf(beside.x) > 2.5 and absf(beside.z - 2.0) < 1.5, str(beside))
 		_t.check("the toy follows the muzzle", toy.position.distance_to(dog.transform * mouth.position) < 0.35)
-		fetch.step(1, 1.2, pen * Vector3(0, 1, 21), true)
+		fetch.offer()
+		var leap := 0.0
+		var gap := 0.0
+		var reach := 0.0
+		for tick in 2 * hz:
+			fetch.step(1.0 / hz, 1.0 + float(tick) / hz, visitor, true)
+			leap = maxf(leap, dog.position.y - home.origin.y)
+			gap = maxf(gap, toy.position.distance_to(dog.transform * mouth.position))
+			reach = maxf(reach, absf((pen.affine_inverse() * dog.position).x))
+		_t.check("the dog catches the toy inside the fence at %d Hz" % hz, gap > 2.0 and leap > 1.0 and reach > 5.0 and reach < 5.6, str([gap, leap, reach]))
+		_t.check("the dog returns the toy at %d Hz" % hz, toy.position.distance_to(dog.transform * mouth.position) < 0.35
+			and dog.position.distance_to(pen * beside) < 0.3)
+		fetch.step(1, 4.0, pen * Vector3(0, 1, 21), true)
 		_t.check("hovering at the notice boundary keeps the game going", not toy.position.is_equal_approx(parked))
-		fetch.step(1, 2.2, pen * Vector3(0, 1, 24), true)
+		fetch.step(1, 5.0, pen * Vector3(0, 1, 24), true)
 		_t.check("leaving returns both to their starting spots", dog.position.is_equal_approx(home.origin) and toy.position.is_equal_approx(parked))
-		fetch.step(1, 3.2, visitor, true)
-		fetch.step(0, 3.2, visitor, false)
+		fetch.step(1, 6.0, visitor, true)
+		fetch.offer()
+		fetch.step(0.1, 6.1, visitor, true)
+		fetch.step(0.32, 6.42, visitor, true)
+		fetch.step(0, 6.42, visitor, false)
 		_t.check("reduced motion rests the dog and toy", dog.transform.is_equal_approx(home) and toy.position.is_equal_approx(parked))
+	yard.free()
+
+
+func _check_post() -> void:
+	var post := Airmail.new()
+	var yard := Node3D.new()
+	post.build(yard)
+	var basket := yard.get_node("AirPost") as Node3D
+	var home := basket.transform
+	for hz: int in [60, 90, 120]:
+		for tick in 2 * hz:
+			post.step(1.0 / hz, float(tick) / hz, CampLayout.POST, true)
+		_t.check("the basket lifts clear at %d Hz" % hz, basket.position.y > home.origin.y + 6.0, str(basket.position))
+		for tick in 2 * hz:
+			post.step(1.0 / hz, 2.0 + float(tick) / hz, Vector3.ZERO, true)
+		post.step(0.0, 0.0, Vector3.ZERO, true)
+		_t.check("the post settles back at %d Hz" % hz, basket.transform.is_equal_approx(home))
+		post.step(2.0, 2.0, CampLayout.POST, true)
+		post.step(0.0, 2.0, CampLayout.POST, false)
+		_t.check("reduced motion parks the basket", basket.transform.is_equal_approx(home))
+	yard.free()
 
 
 func _run() -> void:
@@ -234,7 +379,17 @@ func _run() -> void:
 	_t.check("K enters the walk", _hub.walking and _hub.built, "")
 	var gardens: Node3D = _hub.root.get_node("WindGardens")
 	_check_gardens(gardens)
+	_check_rally(gardens)
+	var evening: Node3D = _hub.root.get_node("Evening")
+	var lights: int = _hub.light_count
+	_t.check("the trial road has an air post and a running spillway", evening.has_node("AirPost/Silk") and evening.has_node("Spillway"))
+	_t.check("the skyline and starting line are scenery only", evening.find_children("*", "CollisionObject3D", true, false).is_empty())
+	for station in ["Race", "Flight", "Pool", "Picnic", "Porch", "Supper"]:
+		var light := evening.get_node_or_null(station) as OmniLight3D
+		_t.check("%s has its own pool of light" % station, light != null and light.is_visible_in_tree() and not light.shadow_enabled)
+	_t.check("the evening keeps the light budget", lights <= _hub.MAX_LIGHTS, str(lights))
 	_check_fetch()
+	_check_post()
 	var flying = _game.gate_pilot()
 	_t.eq("the gate launches Sable on this profile", String(flying.id), "pylon_engineer")
 	var standing: Array = _hub.crew_standing()
@@ -307,12 +462,14 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K leaves the walk", not _hub.walking, "")
+	_t.check("evening lights and skyline stay out of the title", not evening.visible)
 	profile.set_last_pilot("runner_gunner")
 	var fourth: String = _b_sides(1, 3)[0]
 	profile.hear_tune(fourth)
 	var walks_before: int = _hub.walks
 	_game.screen_key(KEY_K)
 	await _frames(5)
+	_t.check("the second walk reuses the lights", evening.is_visible_in_tree() and _hub.light_count == lights)
 	standing = _hub.crew_standing()
 	standing.sort()
 	_t.eq("the next walk stands the crew round the new gate pilot", standing, ["pylon_engineer", "tally"])
@@ -328,5 +485,7 @@ func _run() -> void:
 	await _beside("tally")
 	_t.check("a new walk, a new line", _said.size() == 3 and _said[2][0] == "tally"
 		and _said[2][2] == LoreRows.camp_quip_text(LoreRows.camp_quip("tally"), _hub.walks), str(_said))
+	await _check_crew()
+	await _check_entries()
 	await _check_landmarks()
 	quit(_t.verdict())
