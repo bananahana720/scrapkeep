@@ -114,7 +114,7 @@ func _stage_name_once() -> void:
 func _named_once() -> void:
 	var boss: Dictionary = Worlds.BOSSES["brindle"]
 	var stamps := Rows.pieces("brindle_rout", false).filter(func(p): return p.kind == "stamp")
-	_t.eq("23 the rout row stamps ROUTED", stamps.map(func(p): return p.text), ["ROUTED"])
+	_t.eq("23 the rout stamp names the defeated boss", stamps.map(func(p): return p.text), ["BRINDLE ROUTED"])
 	var after := [String(boss.title), String(boss.victory)]
 	after.append_array(Rows.lines("spillway_clear"))
 	var named := after.filter(func(line): return String(line).to_lower().contains("rout") or String(line).to_lower().contains("admiral"))
