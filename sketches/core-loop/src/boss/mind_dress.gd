@@ -154,7 +154,7 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_build_phase_assemblies()
 	_dial = MindDial.new()
 	add_child(_dial)
-	_dial.global_position = module.warden.family_point_at()
+	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	show_call_in()
 
 
@@ -169,7 +169,10 @@ func _physics_process(delta: float) -> void:
 		BossModel.hide_warden_body(warden)
 		_step_lens(warden, delta)
 		var open: bool = warden.staggered()
-		_dial.pose(delta, _lens.global_position, module.ctx.player.shown_position(), _attack_motion, open)
+		# The three sockets orbit the mast. The clock turns on its own fixed axle.
+		var axle := global_position
+		axle.y = _lens.global_position.y
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open)
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)

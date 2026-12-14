@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-missing-teeth -> [the inward marks follow the socket and remaining plates]
 # PLANT --plant-still-dial -> [the Foreman winds the dial at lens height and releases it on impact]
 # PLANT --plant-cracked-below -> [a lower deck stays intact throughout the warning above it]
+# PLANT --plant-orbiting-clock -> [the Foreman dial stays on the mast as the active socket moves]
 
 const Game := preload("res://src/game.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -215,6 +216,7 @@ func _mind(mod) -> void:
 	var face := dial.material_override as ShaderMaterial
 	var loaded := false
 	var recoiled := false
+	var centered := true
 	var rose := false
 	var struck := false
 	for i in 8 * Engine.physics_ticks_per_second:
@@ -226,6 +228,10 @@ func _mind(mod) -> void:
 			halo.position.y = 0.0
 		if T.plant_active("--plant-still-dial"):
 			face.set_shader_parameter("stroke", Vector4.ZERO)
+		if T.plant_active("--plant-orbiting-clock"):
+			dial.position.x = 3.0
+		var offset: Vector3 = dial.global_position - mod.warden.global_position
+		centered = centered and Vector2(offset.x, offset.z).length() < 0.01
 		var clock: Vector4 = face.get_shader_parameter("stroke")
 		if not h.is_live():
 			rose = rose or (halo.position.y > 0.55 and h.warn_fraction() > 0.7)
@@ -236,3 +242,4 @@ func _mind(mod) -> void:
 			break
 	_t.check("the Mind draws its halo up and snaps it down on the live lane", rose and struck)
 	_t.check("the Foreman winds the dial at lens height and releases it on impact", loaded and recoiled)
+	_t.check("the Foreman dial stays on the mast as the active socket moves", centered)

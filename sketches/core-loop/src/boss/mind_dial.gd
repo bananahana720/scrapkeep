@@ -33,14 +33,14 @@ func _init() -> void:
 	material_override = _face
 
 
-func pose(delta: float, lens: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool) -> void:
-	global_position = lens
+func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool) -> void:
 	var target := motion.target if motion.family in ["lane", "split_lane", "plate"] else ball
-	var to := target - lens
+	var to := target - axle
 	if Vector2(to.x, to.z).length_squared() > 1.0:
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-delta * 4.8))
 	_open = move_toward(_open, float(exposed), 4.0 * delta)
 	var calm := MotionPrefs.reduced_motion
+	global_position = axle + Vector3.UP * (3.8 * _open)
 	_face.set_shader_parameter("pattern", PROFILES.get(motion.family, Vector3.ZERO))
 	_face.set_shader_parameter("stroke", Vector4(motion.wind, 0.0 if calm else motion.recoil, _open, 0.28 if calm else 1.0))
 	_face.set_shader_parameter("energy", FlashGuard.info(1.0))
@@ -51,6 +51,8 @@ static func _clockwork() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var face := Basis(Vector3.RIGHT, PI * 0.5)
 	st.set_uv2(Vector2.ZERO)
+	st.set_color(GOLD.srgb_to_linear())
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.85, 0.85, 2.5, 16, 0.08, 0.38, Transform3D(face, Vector3.FORWARD * 0.40))
 	for layer in [[INK, 2.30, 1.06, 1.08], [GOLD, 2.16, 1.64, 0.28], [LAPIS, 1.94, 1.87, 0.28], [INK, 1.64, 2.02, 0.28]]:
 		st.set_color(layer[0].srgb_to_linear())
 		var xf := Transform3D(face, Vector3.BACK * layer[2])
@@ -80,4 +82,6 @@ static func _clockwork() -> ArrayMesh:
 		PropMeshes.bevel_box(st, Vector3(0, y + 0.42, 1.50), Vector3(0.28, 0.96, 0.12), 0.04)
 		PropMeshes.bevel_box(st, Vector3(0, y - 1.12, 0.86), Vector3(1.46, 0.18, 0.79), 0.04)
 	st.index()
-	return st.commit()
+	var dial := SurfaceTool.new()
+	dial.append_from(st.commit(), 0, Transform3D(Basis.IDENTITY, Vector3.BACK * 1.45))
+	return dial.commit()

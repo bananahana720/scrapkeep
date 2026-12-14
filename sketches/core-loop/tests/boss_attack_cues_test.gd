@@ -12,6 +12,7 @@ extends SceneTree
 # PLANT --plant-early-cast -> [preparing the first strike never shows a live attack at entry]
 # PLANT --plant-lingering-sample -> [the warmup draw is released before combat]
 # PLANT --plant-blind-clock -> [60 Hz the dial holds the plate bearing through a dodge]
+# PLANT --plant-blocked-lens -> [60 Hz the dial lifts clear of the open lens and settles back]
 
 const Waking := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
@@ -138,6 +139,13 @@ func _dial(hz: int) -> void:
 		dial.pose(1.0 / hz, lens, dodge, motion, false)
 	_t.check("%d Hz the dial holds the plate bearing through a dodge" % hz,
 		is_equal_approx(motion.wind, 0.5) and dial.global_basis.z.dot(heading) > 0.99)
+	for tick in roundi(0.3 * hz):
+		dial.pose(1.0 / hz, lens, dodge, motion, not (hz == 60 and T.plant_active("--plant-blocked-lens")))
+	var raised := dial.global_position.y - lens.y
+	for tick in roundi(0.3 * hz):
+		dial.pose(1.0 / hz, lens, dodge, motion, false)
+	_t.check("%d Hz the dial lifts clear of the open lens and settles back" % hz,
+		raised > 3.5 and dial.global_position.is_equal_approx(lens))
 	dial.free()
 	sector.free()
 
