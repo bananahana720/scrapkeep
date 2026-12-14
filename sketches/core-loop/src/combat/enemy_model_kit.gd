@@ -101,7 +101,9 @@ void fragment() {
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
-	EMISSION = inst_emit_color.rgb * (inst_emit_energy * reaction);
+	// Only the visor warns. A strike also catches the dimly reflective armour.
+	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
+	EMISSION = inst_emit_color.rgb * (inst_emit_energy * light_mask);
 	ROUGHNESS = mat_roughness;
 	METALLIC = mat_metallic;
 	SPECULAR = mat_specular;
