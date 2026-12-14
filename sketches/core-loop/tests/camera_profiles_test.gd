@@ -37,6 +37,7 @@ func _process(_delta: float) -> bool:
 	for hz in [30, 60, 90, 120]:
 		_roll(hz)
 		_bank(hz)
+		_turn_exit(hz)
 	_roll_exits()
 	quit(_t.verdict())
 	return true
@@ -135,6 +136,39 @@ func _roll_exits() -> void:
 	_drive(cam, velocity, 90, 180)
 	_t.near("reduced motion keeps the horizon level on a slope", cam.roll_angle(), 0.0, 0.001)
 	_t.check("reduced motion settles without turn lead or arm lift", cam.look_ahead_offset().length() < 0.001 and absf(cam.arm.rotation.x - cam.pitch) < 0.001)
+	cam.free()
+
+
+func _turn_exit(hz: int) -> void:
+	var cam: ChaseCamera = _rig()[0]
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	cam.target.state.grounded = true
+	_drive(cam, Vector3(3.0, 0.0, -17.0), hz, hz)
+	var entry := cam.look_ahead_offset().x
+	var aim := cam.aim_forward()
+	var basis := cam.yaw_basis()
+	cam.target.state.contact_normal = Vector3(-0.6, 0.8, 0.0)
+	var exit := _drive(cam, Vector3(-3.0, 0.0, -10.0), hz, roundi(0.2 * hz))
+	_t.check(label + "the view opens to the exit within a fifth of a second", entry > 0.0 and exit.x > 0.53, str(exit))
+	var path := Vector3(-7.0, 0.0, -12.0)
+	var turn := _drive(cam, path, hz, hz)
+	var auto := cam.look_ahead_offset().x
+	_t.check(label + "automatic follow leaves room without losing the rider", turn.x > 0.58 and turn.x < 0.67, str(turn))
+	_t.check(label + "only the follow point moves", cam.aim_forward().is_equal_approx(aim) and cam.yaw_basis().is_equal_approx(basis))
+	cam.look(Vector2(0.0, 5.0))
+	_step(cam, roundi(hz * 0.5), dt)
+	var manual := cam.look_ahead_offset().x
+	_t.check(label + "moving the mouse gives back the extra look-ahead", manual > auto + 0.7)
+	_step(cam, hz, dt)
+	_t.near(label + "automatic follow eases back after release", cam.look_ahead_offset().x, auto, 0.01)
+	for i in hz:
+		cam.look_stick(Vector2(0.0, 0.12), dt)
+		_step(cam, 1, dt)
+	_t.near(label + "even a small continuous stick adjustment keeps control", cam.look_ahead_offset().x, manual, 0.05)
+	cam.snap(Vector3.FORWARD)
+	_drive(cam, path, hz, roundi(hz * 0.4))
+	_t.near(label + "a fresh chase forgets the last look input", cam.look_ahead_offset().x, auto, 0.04)
 	cam.free()
 
 

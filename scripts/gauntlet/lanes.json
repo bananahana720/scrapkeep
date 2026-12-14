@@ -62,7 +62,7 @@
       "judge": "sky and floating islands: distance, clouds, wind, verticality, launches between islands",
       "bar": "Astro Bot sky levels; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 3 parks (islands, crown), sky, clouds and wind",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; press forward 0.8; wait 90; press look_right 0.35; wait 45; mark sky; wait 45; release look_right; wait 135; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; press forward 0.8; wait 90; press look_right 0.35; wait 45; mark sky; wait 45; release look_right; wait 195; release all; mark end; quit"
     },
     {
       "key": "pilot",
@@ -94,7 +94,7 @@
       "judge": "the hub between runs while moving through it: layout, landmarks, characters and ambient life, activities and interactables, a sense of home",
       "bar": "Hades II; Astro Bot",
       "areas": "src/world camp_* scripts, camp props and characters, ambient life, camp menu hooks",
-      "script": "seed 7; wait 140; hold ui_focus_next 2; hold ui_accept 2; wait 150; hud off; press back 0.55; press right 0.42; wait 46; release all; press forward 0.6; press left 0.3; wait 10; mark camp; wait 19; release all; press forward 0.33; press look_right 0.68; wait 24; press right 0.54; wait 36; release all; press forward 0.34; wait 25; release all; press back 0.42; press right 0.24; wait 24; release all; press look_left 0.53; wait 36; release all; wait 16; mark end; quit"
+      "script": "seed 7; wait 280; hold ui_focus_next 2; hold ui_accept 2; wait 150; hud off; press back 0.55; press right 0.42; wait 46; release all; press forward 0.6; press left 0.3; wait 10; mark camp; wait 19; release all; press forward 0.33; press look_right 0.68; wait 24; press right 0.57; wait 36; release all; press forward 0.36; press right 0.13; wait 25; release all; press back 0.40; press right 0.10; wait 14; release all; press look_left 0.53; wait 36; release all; wait 26; mark end; inspect player; quit"
     },
     {
       "key": "title",

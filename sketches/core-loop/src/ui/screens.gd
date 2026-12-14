@@ -1806,6 +1806,8 @@ func _invite(amount: float) -> void:
 
 
 func _title_navigation(event: InputEvent) -> bool:
+	if event is InputEventAction and event.action.begins_with("ui_"):
+		return event.pressed and not event.is_action("ui_accept")
 	if event is InputEventKey and event.pressed and not event.echo and not event.is_action("ui_accept"):
 		return true
 	return event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or _backs(event)

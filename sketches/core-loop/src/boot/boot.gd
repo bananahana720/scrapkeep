@@ -56,15 +56,21 @@ func _ready() -> void:
 	# that paused with it would stay over the screen for good.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	print(BuildStamp.line())
-	if _use_card():
+	var replay := AppShell.has_flag("--dev-replay")
+	if replay or _use_card():
 		# A close request in the middle of the load waits for it (_notification, _poll).
 		get_tree().auto_accept_quit = false
 		_build_card()
 		_boot("boot_card")
-		_unpace()
-		ResourceLoader.load_threaded_request(game_scene, "", false)
-		_loading = true
 		_announce_interactive.call_deferred()
+		if replay:
+			# Both renderers hand off on the same frame, with the real reveal and keyboard focus.
+			await title_interactive
+			await _add_game(load(game_scene))
+		else:
+			_unpace()
+			ResourceLoader.load_threaded_request(game_scene, "", false)
+			_loading = true
 	else:
 		_build_in_place.call_deferred()
 
