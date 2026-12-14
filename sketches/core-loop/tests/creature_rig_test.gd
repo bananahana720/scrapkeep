@@ -5,6 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
 const Rig := preload("res://src/combat/creature_rig.gd")
+const Pod := preload("res://src/combat/splitter_pod.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Dig := preload("res://src/combat/roster_dig.gd")
 const Highdraft := preload("res://src/combat/roster_highdraft.gd")
 const Specials := preload("res://src/combat/roster_specials.gd")
@@ -58,6 +60,9 @@ func _run() -> void:
 			unit.free()
 	for hz in [60, 90, 120]:
 		_stride(hz)
+		_landing(hz)
+		for fitting in [Highdraft.FITTINGS.kite_drone, Dig.FITTINGS.lamp_swarm, Specials.FITTINGS.winch_drone]:
+			_flight(hz, fitting)
 	await _bore()
 	await _bite()
 	await _fuse(ball)
@@ -97,6 +102,43 @@ func _stride(hz: int) -> void:
 	checks.check("%d Hz reset restores stance" % hz, ears.pose(0).is_equal_approx(rest) and boots.pose(0).origin.is_equal_approx(Vector3(0.57, -1.1, 0.0)))
 	rig.step(step, travel, 0.0, 0.08, 1.0 if plant else 0.0)
 	checks.check("%d Hz reduced motion suppresses idle and kick" % hz, ears.pose(0).is_equal_approx(rest))
+	parent.free()
+
+
+func _landing(hz: int) -> void:
+	var step := 1.0 / hz
+	var motion := 0.0 if plant else 1.0
+	var lead := Pod.pounce_pose(1.0, -1.0, motion)
+	var land := Pod.pounce_pose(0.0, roundi(0.08 * hz) * step, motion)
+	var spring := Pod.pounce_pose(0.0, roundi(0.23 * hz) * step, motion)
+	checks.check("%d Hz pod leads with its face" % hz, lead.basis.z.y < -0.5 and lead.origin.z > 0.2)
+	checks.check("%d Hz landing widens and lowers the pod" % hz, land.basis.x.length() > 1.2 and land.basis.y.length() < 0.7 and land.origin.y < -0.25)
+	checks.check("%d Hz rebound reverses the pitch" % hz, spring.basis.z.y > 0.18 and spring.basis.y.length() > 1.14)
+	checks.check("%d Hz pod settles" % hz, Pod.pounce_pose(0.0, 0.08 if plant else 0.4, 1.0).is_equal_approx(Transform3D.IDENTITY))
+	checks.check("%d Hz calm pod stays level" % hz, Pod.pounce_pose(1.0, 0.08, 1.0 - motion).is_equal_approx(Transform3D.IDENTITY))
+
+
+func _flight(hz: int, fitting: Dictionary) -> void:
+	var parent := Node3D.new()
+	root.add_child(parent)
+	var rig := Rig.new(parent, fitting, parent, 1.1)
+	var wings = parent.get_node(fitting.style)
+	var rest: Transform3D = wings.pose(0)
+	var label := "%d Hz %s " % [hz, fitting.style]
+	var step := 1.0 / hz
+	var motion := 0.0 if plant else 1.0
+	for tick in roundi(hz * 0.3):
+		rig.step(step, Vector3.RIGHT * 5.0 * step, 0.0, -1.0, motion)
+	checks.check(label + "banks into travel", wings.has_node("FlightYoke") and wings.basis.x.y < -0.12)
+	checks.check(label + "staggers wingbeats", absf(wings.pose(0).basis.x.y - wings.pose(1).basis.x.y) > 0.09)
+	for tick in roundi(hz * 0.3):
+		rig.step(step, Vector3.ZERO, 1.0, -1.0, motion)
+	checks.check(label + "leads the dive with swept wings", wings.basis.z.y < -0.45 and wings.pose(0).basis.x.z < -0.35 and wings.pose(1).basis.x.z < -0.35)
+	if not plant:
+		rig.reset()
+	checks.check(label + "reset clears flight", wings.transform.is_equal_approx(Transform3D.IDENTITY) and wings.pose(0).is_equal_approx(rest))
+	rig.step(step, Vector3.DOWN * 9.0 * step, 0.0, -1.0, 1.0 - motion)
+	checks.check(label + "calm suppresses banking and diving", wings.transform.is_equal_approx(Transform3D.IDENTITY) and wings.pose(0).is_equal_approx(rest))
 	parent.free()
 
 
@@ -211,18 +253,57 @@ func _split() -> void:
 func _fuse(ball: Vector3) -> void:
 	game.player.reset_to(ball)
 	var pod = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(ball.x + 2.5, ball.z, 1.2))
+	var spring := pod.find_child("PodSpring", true, false) as Node3D
+	var mask := pod.find_child("FuseMask", true, false) as Node3D
+	var tucked := false
+	var recovered := false
 	pod.prime_attack()
 	for tick in 4 * Engine.physics_ticks_per_second:
 		game.player.reset_to(ball)
 		await physics_frame
+		if plant:
+			spring.transform = Transform3D.IDENTITY
+		if spring.scale.y < 0.7 and mask.rotation.x < -0.08:
+			tucked = true
+		if tucked and spring.scale.y > 1.14 and mask.rotation.x > 0.08:
+			recovered = true
 		if pod.fuse_progress() >= 0.8:
 			break
+	checks.check("pod head counters the landing and rebound", recovered)
+	_ink(pod.telegraph())
 	var harness := pod.find_child("FuseHarness", true, false) as Node3D
 	var body := pod.find_child("PodBody", true, false) as Node3D
 	if plant:
 		harness.position.y += 1.0
 	checks.check("fuse follows the wound body", pod.fuse_progress() >= 0.8 and harness.transform.is_equal_approx(body.transform) and harness.has_node("FuseCollar"), "burn %.2f" % pod.fuse_progress())
 	pod.free()
+
+
+func _ink(ring: Node3D) -> void:
+	var painter = ring.painter()
+	if plant:
+		var zone: Dictionary = ring.descriptor()
+		painter.paint(Threat.marks(zone, false) + Threat.driven_marks(zone), ["stripe", "stripe_motion", "fill"])
+		painter.paint([], ["base"])
+	var inside: Array[float] = []
+	var edge := 0.0
+	for layer in painter.get_children():
+		if not layer is MeshInstance3D or layer.mesh == null:
+			continue
+		var arrays: Array = layer.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for index in vertices.size():
+			var point: Vector3 = vertices[index] - ring.center
+			var radius := Vector2(point.x, point.z).length()
+			if radius < 0.05:
+				inside.append(colors[index].a)
+				break
+			if absf(radius - Pod.BLAST_RADIUS) < 0.01:
+				edge = maxf(edge, colors[index].a)
+	inside.sort()
+	checks.check("warning leaves the floor visible through all three fills", inside.size() == 3 and inside[0] > 0.0 and inside[0] < 0.11 and inside[1] < 0.22 and inside[2] < 0.4, str(inside))
+	checks.check("warning keeps a bright contact edge", edge > 0.7, str(edge))
 
 
 func _crown() -> void:
