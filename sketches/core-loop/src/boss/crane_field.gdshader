@@ -73,18 +73,21 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 	gain = 1.45 * (1.0 - age) * (0.5 + charge * 0.5);
 	if (live) {
 		// Emit from where the spoke was, so filings trail the actual curve at every radius.
-		float life = 0.15 + 0.18 * noise1(k + 8.0);
+		float life = 0.19 + 0.22 * noise1(k + 8.0);
 		age = fract(pulse.y / life + noise1(k + 1.0));
 		float dt = age * life;
 		float flight = max(0.0, age - 0.20 * t);
 		float x = (2.0 * seed - 1.0) * sweep.x;
+		if (k < 24.0) {
+			x *= 0.105;
+		}
 		float r = orbit.x + x;
 		float turn = -orbit.y * dt;
-		float skid = flight * (0.7 + 1.55 * seed);
+		float skid = flight * (0.85 + 1.8 * seed);
 		width = (0.075 + seed * 0.06) * (1.0 - 0.83 * t);
-		gain = clock > 0.0 && pulse.y >= dt ? 1.25 * (1.0 - age) : 0.0;
+		gain = clock > 0.0 && pulse.y >= dt ? 1.7 * (1.0 - age) : 0.0;
 		return vec3(cos(turn) * r - orbit.x + sin(turn) * sweep.z * skid,
-			sweep.y + 0.12 + flight * (1.0 - flight) * (1.2 + 3.2 * noise1(k + 2.0)),
+			sweep.y + 0.12 + flight * (1.0 - flight) * (1.8 + 5.0 * noise1(k + 2.0)),
 			sin(turn) * r - cos(turn) * sweep.z * skid);
 	}
 	float a = k * 2.40 + trail * 1.6;
@@ -94,7 +97,13 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 void vertex() {
 	strip = vec2(2.0 * VERTEX.x - 1.0, VERTEX.z);
 	vec4 pos;
-	if (UV.x > 5.5) {
+	if (UV.x > 6.5) {
+		// The hot spot follows the centre of the committed spoke, even when the drum swings wide.
+		pos = MODELVIEW_MATRIX * vec4(0.0, sweep.y + 0.18, 0.0, 1.0);
+		float surge = pulse.z > 0.0 ? 1.0 - smoothstep(0.0, 0.21, pulse.y) : 0.0;
+		pos.xy += strip * vec2(2.85, 1.6) * (1.0 + surge * 0.45);
+		energy = pulse.y >= 0.0 ? pulse.w * (1.5 + surge) : 0.0;
+	} else if (UV.x > 5.5) {
 		// A depth-tested halo gathers at the mast and dims as the charge leaves.
 		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);
 		pos.xy += strip * (2.1 + pulse.x * 0.85);
@@ -117,5 +126,9 @@ void fragment() {
 	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
 	float halo = pow(max(1.0 - d, 0.0), 2.5);
 	float core = 1.0 - smoothstep(0.025, 0.19, d);
-	ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+	if (UV.x > 6.5) {
+		ALBEDO = energy * (vec3(2.8, 0.89, 0.13) * halo + vec3(3.6, 2.8, 1.4) * core);
+	} else {
+		ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+	}
 }

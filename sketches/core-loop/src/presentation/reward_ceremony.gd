@@ -454,6 +454,8 @@ func _step_queue(now: int) -> void:
 	if _calm_since < 0:
 		_calm_since = now
 	if _is_crest(_queue[0]) and rout_stamp_visible.is_valid() and rout_stamp_visible.call():
+		if _busy() != null:
+			_busy().ready(crate_key(_queue[0]["part"]))
 		return
 	if now - _calm_since >= int(float(row["calm_hold_s"]) * 1000.0) and _take_crate_slot(_queue[0]):
 		_calm_since = -1

@@ -690,16 +690,17 @@ static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: flo
 	var r_out: float = d["r_out"]
 	var angle: float = front["angle"]
 	var end: float = d["a1"]
+	var charging := float(d["front"]) < 0.0
 	# Roll the warning back with the live edge, leaving clear ground behind it.
 	var veil := _arc(d, r_in, r_out, angle, end)
-	out.append(_mark("ahead", "motion", Color(tone, 0.11), veil, {"ornament": true}))
+	out.append(_mark("ahead", "motion", Color(tone, 0.145 if charging else 0.064), veil, {"ornament": true}))
 	var rim := _arc(d, r_out - FINE_EDGE, r_out, angle, end)
 	rim.append_array(_arc(d, r_in, r_in + FINE_EDGE, angle, end))
 	rim.append_array(_spoke(c, end, r_in, r_out, FINE_EDGE * 0.5))
-	out.append(_mark("outline", "motion", Color(tone, 0.38), rim))
+	out.append(_mark("outline", "motion", Color(tone, 0.44 if charging else 0.22), rim))
 	out.append(_mark("margin", "motion", Color(tone, 0.16 * alpha), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
 	out.append(_mark("front", "motion", Color(tone, alpha), _spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5), front))
-	if float(d["front"]) >= 0.0:
+	if not charging:
 		return
 	var fins := PackedVector3Array()
 	var along := Vector3(cos(angle), 0.0, sin(angle))
@@ -709,6 +710,13 @@ static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: flo
 		fins.append(foot - along * 0.52)
 		fins.append(foot + along * 0.52)
 		fins.append(foot + tangent * 0.65)
+	# Teeth grow in from the charging rim and vanish on release, leaving the live edge alone.
+	var depth := minf(r_out - r_in, lerpf(0.52, 1.18, float(d["progress"])))
+	for i in 5:
+		var tooth := (i + 0.5) / 5.0
+		fins.append(_at(c, lerpf(angle, end, tooth - 0.035), r_out))
+		fins.append(_at(c, lerpf(angle, end, tooth + 0.035), r_out))
+		fins.append(_at(c, lerpf(angle, end, tooth + 0.026), r_out - depth))
 	out.append(_mark("chevrons", "motion", Color(tone, alpha), fins, {"along": sweep}))
 
 
