@@ -1,0 +1,58 @@
+shader_type spatial;
+
+// Dipping beds continue across the broken cap, the shaded underside and the two abutments.
+uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+varying vec3 world_point;
+varying vec3 world_plane;
+
+void vertex() {
+	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_plane = MODEL_NORMAL_MATRIX * NORMAL;
+}
+
+void fragment() {
+	vec3 p = world_point;
+	vec3 face = normalize(world_plane);
+	vec2 shelf = p.xz + vec2(0.31, -0.24) * p.y;
+	float fold = texture(erosion, shelf * 0.0053).r;
+	float eddy = texture(erosion, shelf.yx * 0.018 + 0.63).r;
+	vec3 dip = vec3(0.149, 1.0, -0.087);
+	float bed = dot(p, dip) + 3.35 * fold + 1.49 * eddy;
+	vec2 offset = vec2(eddy, fold) * 0.10;
+	vec3 across = texture(erosion, vec2(p.x, bed) * vec2(0.067, 0.123) + offset).rgb;
+	vec3 along = texture(erosion, vec2(p.z, bed) * vec2(0.067, 0.123) + offset).rgb;
+	vec3 roof = texture(erosion, shelf * 0.073 + offset).rgb;
+	vec3 detail = mix(across, along, smoothstep(0.25, 0.85, abs(face.x)));
+	detail = mix(detail, roof, smoothstep(0.58, 0.91, abs(face.y)));
+	float grit = texture(erosion, (shelf + p.y * vec2(0.46, 0.25)) * 0.43).g;
+	float ledge = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.21 * detail.r;
+	vec2 weather = texture(erosion, (p.xz + p.y * vec2(0.052, 0.037)) * 0.085 + fold * 0.19).rg;
+	float flake = smoothstep(0.25, 0.72, weather.g * 0.54 + detail.g * 0.46);
+	float delta = fwidth(ledge);
+	float crack = abs(fract(ledge + 0.5) - 0.5);
+	float fissure = (1.0 - smoothstep(0.008, 0.032 + delta, crack)) * (1.0 - smoothstep(0.08, 0.35, delta));
+	float lip = smoothstep(0.62, 0.988, cos((ledge - 0.085) * TAU));
+	float iron = 0.5 + 0.5 * sin(0.63 * bed + 5.7 * fold + 0.53 * sin(bed * 1.19 + detail.r));
+	float ochre = smoothstep(0.12, 0.98, iron + 0.39 * (detail.r - 0.5));
+	float varnish = smoothstep(0.50, 0.80, weather.r * 0.72 + eddy * 0.28);
+	vec3 stone = mix(vec3(0.36, 0.105, 0.051), vec3(0.81, 0.321, 0.136), ochre);
+	stone = mix(stone, vec3(0.17, 0.071, 0.067), varnish * 0.80);
+	float caliche = smoothstep(0.67, 0.81, iron + detail.g * 0.15)
+			* (1.0 - smoothstep(0.79, 0.93, iron)) * smoothstep(0.24, 0.68, fold);
+	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.19 * lip * flake);
+	stone *= max(0.12, 0.88 + 1.52 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.48 * fissure + 0.43 * (flake - 0.42));
+	float sunward = smoothstep(-0.52, 0.86, face.y);
+	float wet = 1.0 - smoothstep(-2.6, 0.8, p.y + 1.6 * (detail.r - 0.38));
+	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
+	ALBEDO = mix(stone, stone * vec3(0.32, 0.47, 0.62), wet);
+	// Warm light scattered up from the wash reaches the undercut even in shadow.
+	EMISSION = stone * vec3(0.105, 0.075, 0.051) * (1.0 - sunward * 0.72) * (1.0 - wet);
+	SPECULAR = 0.28;
+	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.41, wet);
+	AO = 1.0 - 0.33 * fissure;
+	AO_LIGHT_AFFECT = 0.32;
+	vec3 rise = dip - face * dot(dip, face);
+	float bevel = sin((ledge - 0.035) * TAU) * (0.11 + 0.24 * lip);
+	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.57));
+}

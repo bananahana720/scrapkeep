@@ -22,6 +22,15 @@ const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "hal
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
 const W1_WATER_ROWS := ["water", "spill_sheet", "tailrace", "weir_pond"]
+const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
+# These draped models share the enamel slot with the built works.
+const EXPOSED_FACES := {
+	"dam_west_lane_fin": SANDSTONE,
+	"dam_east_lane_fin": SANDSTONE,
+	"dam_training_wall_west": SANDSTONE,
+	"dam_pool_pillar": SANDSTONE,
+	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
+}
 const W1_ARCH_SHADER_CODE := """shader_type spatial;
 render_mode diffuse_burley;
 #include "res://assets/shaders/env_weathering.gdshaderinc"
@@ -371,6 +380,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	if not (row_node is Node3D):
 		return
 	var row_lower := String(row_node.name).to_lower()
+	var face: Material = EXPOSED_FACES.get(row_node.get_meta("park_recipe", ""))
 	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
@@ -384,6 +394,9 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
+			if slot == "slickrock" or (face != null and slot == "enamel"):
+				view.set_surface_override_material(i, SANDSTONE if slot == "slickrock" else face)
+				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue
 			var kind := _w1_row_pbr_kind(row_lower, view_lower, slot)
