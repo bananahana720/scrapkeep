@@ -403,6 +403,14 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
   return { sha_main: shaMain, mode };
 }
 
+function renderBoard() {
+  const page = fileURLToPath(new URL("./page.mjs", import.meta.url));
+  const res = spawnSync(process.execPath, [page, "render"], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  if (res.status !== 0) console.error("round: the live board did not render; run page.mjs render");
+}
+
 function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const flags = {};
@@ -438,6 +446,7 @@ function main(argv = process.argv.slice(2)) {
       new_dir: meta.new_dir,
       old_dir: meta.old_dir,
     });
+    renderBoard();
     console.log(JSON.stringify(result, null, 2));
     return 0;
   }
@@ -447,7 +456,9 @@ function main(argv = process.argv.slice(2)) {
     return 0;
   }
   if (command === "ship") {
-    console.log(JSON.stringify(shipRound({ lane: flags.lane, round: flags.round }), null, 2));
+    const shipped = shipRound({ lane: flags.lane, round: flags.round });
+    renderBoard();
+    console.log(JSON.stringify(shipped, null, 2));
     return 0;
   }
   console.log(

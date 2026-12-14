@@ -65,6 +65,7 @@ const _NO_OVERLAYS: Array = []
 const _EMPTY_TARGETS: Array[Dictionary] = []
 var _pockets_ball := Vector3.INF
 var _pockets_cam_xform := Transform3D()
+var _pockets_projection := Projection()
 var _pockets_size := Vector2.ZERO
 var _pockets_map_id := 0
 var _pockets_doors_count := -1
@@ -340,6 +341,11 @@ func _pocket_targets_now() -> Array[Dictionary]:
 	return _targets_cache
 
 
+func _projection_camera() -> Camera3D:
+	var current := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return current if current != null else game.camera.cam
+
+
 func note_pockets(size: Vector2) -> void:
 	if game == null or game.world == null or game.player == null or not game.flow.in_play():
 		return
@@ -347,15 +353,17 @@ func note_pockets(size: Vector2) -> void:
 	var doors := _doors_of(terrain.map())
 	if doors.is_empty() or _all_found(doors):
 		return
-	var cam: Camera3D = game.camera.cam
+	var cam := _projection_camera()
 	var ball: Vector3 = game.player.shown_position()
 	var overlays := _overlays_of(terrain)
-	if ball.distance_to(_pockets_ball) < POCKET_STILL_M and cam.global_transform == _pockets_cam_xform and size == _pockets_size \
+	if ball.distance_to(_pockets_ball) < POCKET_STILL_M and cam.global_transform == _pockets_cam_xform \
+			and cam.get_camera_projection() == _pockets_projection and size == _pockets_size \
 			and _doors_map_id == _pockets_map_id and _doors_count == _pockets_doors_count \
 			and discovered.size() == _pockets_found and overlays == _pockets_overlays:
 		return
 	_pockets_ball = ball
 	_pockets_cam_xform = cam.global_transform
+	_pockets_projection = cam.get_camera_projection()
 	_pockets_size = size
 	_pockets_map_id = _doors_map_id
 	_pockets_doors_count = _doors_count
@@ -428,7 +436,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if game == null or not game.flow.in_play():
 		return out
-	var cam: Camera3D = game.camera.cam
+	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)
 	var inner_screen := screen.grow(-EDGE_HIDE_INSET) if size.x > EDGE_HIDE_INSET * 3.0 and size.y > EDGE_HIDE_INSET * 3.0 else screen
 	var away: Array[Dictionary] = []

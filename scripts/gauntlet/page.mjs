@@ -41,6 +41,9 @@ export function appendEvent(file, event, now = new Date()) {
   const ledger = readLedger(file);
   const row = { t: now.toISOString(), ...event };
   if (!row.lane || !row.kind) throw new Error("an event needs lane and kind");
+  if (row.kind === "bar-check" && typeof row.held !== "boolean") {
+    throw new Error("a bar-check needs held: true or false");
+  }
   ledger.events.push(row);
   mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
@@ -70,18 +73,18 @@ function statusText(event) {
   return `round ${event.round}: ${main} · ${bar}`;
 }
 
+const STATUS_KINDS = ["status", "round", "ship", "bar-check"];
+
 export function laneSummary(events, key) {
   const mine = events.filter((e) => e.lane === key);
   const rounds = mine.filter((e) => e.kind === "round");
   const ships = mine.filter((e) => e.kind === "ship");
-  const refuted = new Set(
-    mine.filter((e) => e.kind === "bar-check" && !e.held).map((e) => String(e.round)),
+  const held = new Map(
+    mine.filter((e) => e.kind === "bar-check").map((e) => [String(e.round), e.held]),
   );
-  const barWon = (r) => r.bar_pick === "ours" && !refuted.has(String(r.round));
+  const barWon = (r) => r.bar_pick === "ours" && held.get(String(r.round)) !== false;
   const last = rounds.at(-1) ?? null;
-  const newest = mine
-    .filter((e) => ["status", "round", "ship", "bar-check"].includes(e.kind))
-    .at(-1);
+  const newest = mine.filter((e) => STATUS_KINDS.includes(e.kind)).at(-1);
   return {
     rounds: rounds.length,
     ships: ships.length,
@@ -132,9 +135,10 @@ export const PREVIEWS = [
 
 export function encodePreview(src, out, args) {
   const part = `${out}.part${path.extname(out)}`;
+  const oneThread = ["-threads", "1", "-filter_threads", "1"];
   const res = spawnSync(
     "nice",
-    ["-n", "10", "ffmpeg", "-v", "error", "-y", "-i", src, ...args, part],
+    ["-n", "10", "ffmpeg", "-v", "error", "-y", ...oneThread, "-i", src, ...args, part],
     { encoding: "utf8" },
   );
   if (res.status !== 0) {
@@ -145,12 +149,15 @@ export function encodePreview(src, out, args) {
   return true;
 }
 
-export function previewOf(dir, cacheDir, encode = encodePreview) {
-  for (const kind of PREVIEWS) {
+export function previewOf(dir, cacheDir, encode = encodePreview, kinds = PREVIEWS) {
+  for (const kind of kinds) {
     const src = path.join(dir, kind.source);
     if (!existsSync(src)) continue;
     const { size, mtimeMs } = statSync(src);
-    const key = createHash("sha1").update(`${src}:${size}:${mtimeMs}`).digest("hex").slice(0, 16);
+    const key = createHash("sha1")
+      .update(`${src}:${size}:${mtimeMs}:${kind.args.join(" ")}`)
+      .digest("hex")
+      .slice(0, 16);
     const file = path.join(cacheDir, `${key}${kind.ext}`);
     if (!existsSync(file) && !encode(src, file, kind.args)) return null;
     return { key, mime: kind.mime, file };
@@ -160,11 +167,18 @@ export function previewOf(dir, cacheDir, encode = encodePreview) {
 
 function boardClient() {
   const stamp = document.documentElement.dataset.stamp;
+  // quirk: T3 Code serves the board sandboxed, and Chrome does not restore scroll for a sandboxed page, so a reload carries the position in the URL fragment.
+  const reload = () => {
+    history.replaceState(null, "", `#y=${Math.round(scrollY)}`);
+    location.reload();
+  };
   addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("end")?.dataset.stamp !== stamp) {
       setTimeout(() => location.reload(), 5000);
       return;
     }
+    const y = /^#y=(\d+)$/.exec(location.hash)?.[1];
+    if (y) scrollTo(0, Number(y));
     const media = JSON.parse(document.getElementById("media").textContent);
     const shown = new IntersectionObserver(
       (entries) => {
@@ -185,7 +199,7 @@ function boardClient() {
     }
   });
   if (location.protocol === "file:") {
-    setTimeout(() => location.reload(), 60000);
+    setTimeout(reload, 60000);
     return;
   }
   const timer = setInterval(async () => {
@@ -209,7 +223,7 @@ function boardClient() {
       }
       reader.cancel();
       const latest = /data-stamp="([^"]+)"/.exec(head)?.[1];
-      if (latest && latest !== stamp) location.reload();
+      if (latest && latest !== stamp) reload();
     } catch {}
   }, 15000);
 }
@@ -280,6 +294,20 @@ export function renderPage({
 </section>`;
     })
     .join("\n");
+  const filmed = new Set(lanes.map((lane) => lane.key));
+  const unfilmed = [
+    ...new Set(events.filter((e) => STATUS_KINDS.includes(e.kind)).map((e) => e.lane)),
+  ]
+    .filter((key) => !filmed.has(key))
+    .sort()
+    .map((key) => {
+      const s = laneSummary(events, key);
+      return `<section class="lane">
+  <header><h2>${esc(key)}</h2><span class="pill">${esc(s.status)}</span></header>
+  <p class="meta">no film · shipped ${s.ships}</p>
+</section>`;
+    })
+    .join("\n");
   const ships = events
     .filter((e) => e.kind === "ship")
     .slice(-40)
@@ -289,11 +317,8 @@ export function renderPage({
         `<li><time>${esc(e.t.slice(11, 16))}</time> <b>${esc(e.lane)}</b> ${esc(e.summary)} <code>${esc((e.sha_main ?? "").slice(0, 9))}</code></li>`,
     )
     .join("\n");
-  const stamp = createHash("sha1")
-    .update(`${cards}\n${ships}\n${Object.keys(data).join(",")}`)
-    .digest("hex")
-    .slice(0, 12);
-  return `<!doctype html>
+  const mediaJson = JSON.stringify(data).replace(/</g, "\\u003c");
+  const page = (stamp, when) => `<!doctype html>
 <html lang="en" data-stamp="${stamp}"><head><meta charset="utf-8">
 <title>Scrapkeep gauntlet</title>
 <script>(${boardClient.toString()})();</script>
@@ -318,18 +343,21 @@ figcaption{font-size:12px;color:var(--mute);margin-top:3px}
 time{color:var(--mute);font-variant-numeric:tabular-nums}code{color:var(--acc)}
 </style></head><body><main>
 <p id="notice" class="notice" hidden></p>
-<div class="top"><h1>Scrapkeep gauntlet</h1><p>each lane loops: build, film, blind judge against the bar, ship what wins · changed ${esc(now.toISOString().slice(0, 16).replace("T", " "))} UTC</p></div>
+<div class="top"><h1>Scrapkeep gauntlet</h1><p>each lane loops: build, film, blind judge against the bar, ship what wins · changed ${when} UTC</p></div>
 <div class="lanes">
 ${cards}
+${unfilmed}
 </div>
 <section class="ships"><h2>Shipped to main</h2><ul>
 ${ships || "<li>nothing yet</li>"}
 </ul></section>
 </main>
-<script type="application/json" id="media">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
+<script type="application/json" id="media">${mediaJson}</script>
 <i id="end" data-stamp="${stamp}" hidden></i>
 </body></html>
 `;
+  const stamp = createHash("sha1").update(page("", "")).digest("hex").slice(0, 12);
+  return page(stamp, esc(now.toISOString().slice(0, 16).replace("T", " ")));
 }
 
 export function writeBoard(out, html) {
@@ -349,22 +377,35 @@ export function prunePreviews(cacheDir, keep) {
   }
 }
 
+const BOARD_LOCKED = "GAUNTLET_BOARD_LOCKED";
+
 function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const flags = {};
   for (let i = 0; i < rest.length; i += 2) flags[rest[i].replace(/^--/, "")] = rest[i + 1];
+  if (command !== "record" && command !== "render") {
+    console.log("Usage: page.mjs record --json '<event>' | render [--root dir]");
+    return 2;
+  }
   const root = flags.root ?? path.join(os.homedir(), "scratch", "gauntlet");
+  const out = path.join(root, "live", "index.html");
+  const cacheDir = path.join(root, "live", "previews");
+  mkdirSync(cacheDir, { recursive: true });
+  if (process.platform === "linux" && process.env[BOARD_LOCKED] !== "1") {
+    // quirk: Node cannot hold a file lock, so the run re-executes itself under flock(1); runs that overlap would encode into the same preview files and prune each other's previews.
+    const res = spawnSync(
+      "flock",
+      [path.join(root, "live", ".lock"), process.execPath, fileURLToPath(import.meta.url), ...argv],
+      { stdio: "inherit", env: { ...process.env, [BOARD_LOCKED]: "1" } },
+    );
+    if (res.error) throw res.error;
+    return res.status ?? 1;
+  }
   const ledgerFile = flags.ledger ?? path.join(root, "ledger.json");
   if (command === "record") {
     const row = appendEvent(ledgerFile, JSON.parse(flags.json ?? "{}"));
     console.log(JSON.stringify(row));
-  } else if (command !== "render") {
-    console.log("Usage: page.mjs record --json '<event>' | render [--root dir]");
-    return 2;
   }
-  const out = path.join(root, "live", "index.html");
-  const cacheDir = path.join(root, "live", "previews");
-  mkdirSync(cacheDir, { recursive: true });
   const used = new Set();
   const html = renderPage({
     lanes: loadLanes(),

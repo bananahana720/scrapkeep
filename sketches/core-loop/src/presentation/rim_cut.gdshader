@@ -20,10 +20,15 @@ float relief(vec3 pos, vec3 weight) {
 }
 
 void fragment() {
-	// Leave the chase camera room to see a ball that jumps onto the far side of a berm.
+	// Clear a sightline to a ball jumping a berm. Keep the walls beside the camera solid.
 	float dist = length(VERTEX);
-	if (dist < 13.0 && dist < 10.5 + 2.5 * fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) {
-		discard;
+	if (dist < 13.0) {
+		float off_axis = length(VERTEX.xy) / max(dist, .001);
+		float sightline = 1.0 - smoothstep(.16, .38, off_axis);
+		float dither = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(.06711, .00584))));
+		if (dist < sightline * (10.5 + 2.5 * dither)) {
+			discard;
+		}
 	}
 	vec3 n = normalize(slope);
 	vec3 w = pow(abs(n), vec3(4.0));

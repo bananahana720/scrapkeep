@@ -13,8 +13,8 @@ const Push := preload("res://tests/workshop/push.gd")
 #     name toasts once, after the screen has left; a skipped depth reopens the screen without
 #     closing it, and its two kits share one toast after the final close;
 #   - while a pick card is up in the middle of a fight, the "Paused" line shows and the hit
-#     word, the synergy callout, the toast row and Moss's line behind it do not; they come back
-#     after the pick;
+#     word, the synergy callout, the toast row and Moss's line behind it do not. Fight cues return
+#     on release. Coaching, Moss and new equipment wait for the kit confirmation to clear;
 #   - pick_quiet.gd reaches the HUD through quiet() alone: no tree walk, no read of a HUD member.
 
 const FIRST_LINE_WORDS := 8
@@ -174,9 +174,39 @@ func _process(_delta: float) -> bool:
 		"after":
 			if _wait == 3:
 				_report("the toast row returns after the pick", not _game.hud.toast_texts().is_empty() and _game.hud._toast_row.is_visible_in_tree(), "toast row visible %s, toasts %s" % [_game.hud._toast_row.is_visible_in_tree(), _game.hud.toast_texts()])
-				_report("fight words return after the pick", not _ws.pick.is_open() and _word.is_visible_in_tree() and _ws.bubble.showing() and _game.hud.why_callout.is_visible_in_tree(),
+				_report("fight words return on release while Moss waits", not _ws.pick.is_open() and _word.is_visible_in_tree() and not _ws.bubble.showing() and _game.hud.why_callout.is_visible_in_tree(),
 					"pick open %s, hit word %s, Moss's line %s, callout %s" % [_ws.pick.is_open(), _word.is_visible_in_tree(), _ws.bubble.showing(), _game.hud.why_callout.is_visible_in_tree()])
-				_next("chain_open")
+				_report("the handoff holds the equipment queue and coaching", _quiet_kit(), str(_game.hud.toast_texts()))
+				_next("landing")
+		"landing":
+			if _ws.pick.visible and _wait < 600:
+				return false
+			var hud = _game.hud
+			var kit: Array = hud.toast_texts()
+			hud.toast("Next find", Color.WHITE, "diamond", 2)
+			hud.toast("Next find", Color.WHITE, "diamond", 2)
+			hud.toast("Old find", Color.WHITE, "diamond", 2)
+			hud.toast("Last find", Color.WHITE, "diamond", 2)
+			hud.drop_toast("Old find")
+			_report("no secondary notice preempts the fitted kit", _quiet_kit() and not _ws.bubble.showing() and kit.size() == 1
+				and kit[0].ends_with(" taken") and kit == hud.toast_texts(), str(hud.toast_texts()))
+			_next("release")
+		"release":
+			var hud = _game.hud
+			if (hud.kit_confirming() or hud.toast_texts().is_empty()) and _wait < 900:
+				return false
+			_report("Moss, objectives and prompts resume with the queued find", not hud.kit_confirming() and _ws.bubble.showing()
+				and _ws.bubble.text == "Mind the gap." and hud.first_steps.is_visible_in_tree() and hud.key_glyphs.is_visible_in_tree()
+				and hud.objective_rect().has_area() and hud.toast_texts() == ["Next find"], str(hud.toast_texts()))
+			hud.drop_toast("Next find")
+			_next("next_find")
+		"next_find":
+			var hud = _game.hud
+			if hud.toast_texts().is_empty() and _wait < 20:
+				return false
+			_report("the next distinct notice follows in order, skipping the retired one", hud.toast_texts() == ["Last find"], str(hud.toast_texts()))
+			hud.drop_toast("Last find")
+			_next("chain_open")
 		"chain_open":
 			if _wait >= 3 and not _ws.pick.visible:
 				_game.hud.launch_card.visible = false
@@ -244,6 +274,12 @@ func _process(_delta: float) -> bool:
 			_finish()
 			return true
 	return false
+
+
+func _quiet_kit() -> bool:
+	var hud = _game.hud
+	return hud.kit_confirming() and _game.ctx.screen_busy.busy() and not hud.first_steps.is_visible_in_tree() \
+		and not hud.key_glyphs.is_visible_in_tree() and not hud.objective_rect().has_area() and hud.ability_bar.is_visible_in_tree()
 
 
 # The HUD's toast lifetime, stepped by hand: the hold for an unseen toast must not freeze one in
