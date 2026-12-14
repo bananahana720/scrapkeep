@@ -457,6 +457,9 @@ func _scrap() -> void:
 		t.check("loose scrap is solid on the camera side of the ball (horde %s)" % horde,
 			not _is_window(away.get_active_material(0)) and _inked(away.get_active_material(0)) != horde)
 		flight.free()
+	await process_frame
+	await process_frame
+	t.eq("clearing the flight effect releases detached scrap", acc.flung_count(), 0)
 	var painter := _painter(_tuning("cutaway"))
 	for chunk in acc.get_children():
 		if chunk is MeshInstance3D:
