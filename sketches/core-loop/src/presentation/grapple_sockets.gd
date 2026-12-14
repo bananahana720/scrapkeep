@@ -1,6 +1,7 @@
 extends Node3D
 
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -11,10 +12,16 @@ const OPEN_TIME := 0.42
 const BITE_TIME := 0.1
 const JAW_STROKE := 1.16
 const RIM_RADIUS := 2.68
+const FIELD_SCALE := 0.41
+const FIELD_OPEN_TIME := 0.16
+const AIM_GRACE := 0.12
 
 var _terrain
 var _rows: Node
+var _in_stage := false
 var _faces: Array[Socket] = []
+var _field: Socket
+var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
 var _glow: QuadMesh
@@ -42,7 +49,9 @@ class Socket extends Node3D:
 		return part
 
 	func follow_mount() -> void:
-		var placement := mount.global_transform * offset
+		place(mount.global_transform * offset)
+
+	func place(placement: Transform3D) -> void:
 		if rest != placement:
 			rest = placement
 			pose()
@@ -64,6 +73,7 @@ func setup(terrain, events) -> void:
 
 
 func _clear(_reason: String) -> void:
+	_in_stage = false
 	if is_instance_valid(_rows):
 		_rows.child_entered_tree.disconnect(_add_mount)
 		_rows.child_exiting_tree.disconnect(_remove_mount)
@@ -71,10 +81,12 @@ func _clear(_reason: String) -> void:
 	for face in _faces:
 		face.free()
 	_faces.clear()
+	_drop_field()
 
 
 func _enter_stage(stage: int, _retry: bool) -> void:
 	_clear("stage")
+	_in_stage = true
 	_rows = _terrain.park_rows(stage)
 	if _rows == null:
 		return
@@ -88,22 +100,27 @@ func _add_mount(mount: Node) -> void:
 	var eye: Dictionary = Harpoon.CABLE_EYES.get(mount.get_meta("park_recipe", ""), {})
 	if eye.is_empty() or not mount is Node3D:
 		return
-	if _jaw == null:
-		_build_hardware()
 	for side in [-1.0, 1.0]:
-		var face := Socket.new()
-		add_child(face)
+		var face := _make_face()
 		var facing := Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 		face.mount = mount
 		face.offset = Transform3D(facing, eye.centre + Vector3.BACK * side * eye.hub)
-		face.lens = face.piece("Lens", _lens, _idle)
-		face.glow = face.piece("Glow", _glow, null)
-		face.glow.position.z = 0.54
-		face.glow.visible = false
-		face.jaws = [face.piece("Starboard", _jaw, _idle), face.piece("Port", _jaw, _idle)]
-		face.jaws[1].rotation.z = PI
 		face.follow_mount()
 		_faces.append(face)
+
+
+func _make_face() -> Socket:
+	if _jaw == null:
+		_build_hardware()
+	var face := Socket.new()
+	add_child(face)
+	face.lens = face.piece("Lens", _lens, _idle)
+	face.glow = face.piece("Glow", _glow, null)
+	face.glow.position.z = 0.54
+	face.glow.visible = false
+	face.jaws = [face.piece("Starboard", _jaw, _idle), face.piece("Port", _jaw, _idle)]
+	face.jaws[1].rotation.z = PI
+	return face
 
 
 func _remove_mount(mount: Node) -> void:
@@ -113,26 +130,74 @@ func _remove_mount(mount: Node) -> void:
 			_faces.remove_at(index)
 
 
-func step(delta: float, ball: Vector3, reach: float, seated_tip: Vector3) -> void:
+func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fixed_eye: bool) -> void:
+	if not _in_stage:
+		return
+	var ball: Vector3 = state.shown_position
 	for face in _faces:
 		face.follow_mount()
 		var offset := ball - face.global_position
 		var margin := HIDE_MARGIN if face.ready_to_catch else 0.0
 		var near := offset.length_squared() <= (reach + margin) ** 2 and offset.dot(face.global_basis.z) >= -margin
 		var caught := face.global_position.is_equal_approx(seated_tip)
-		var active := near or caught
-		if active != face.ready_to_catch:
-			face.ready_to_catch = active
-			face.glow.visible = active
-			face.lens.material_override = _lit if active else _idle
-			for jaw in face.jaws:
-				jaw.material_override = face.lens.material_override
-		var goal := 1.0 if active and not caught else 0.0
-		if face.travel == goal:
-			continue
-		var advance := delta / (BITE_TIME if caught else OPEN_TIME)
-		face.travel = goal if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion) else move_toward(face.travel, goal, advance)
-		face.pose()
+		_step_jaws(face, delta, near or caught, caught, OPEN_TIME)
+	_step_field(delta, state, reach, seated_tip, fixed_eye)
+
+
+func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening: float) -> void:
+	if active != face.ready_to_catch:
+		face.ready_to_catch = active
+		face.glow.visible = active
+		face.lens.material_override = _lit if active else _idle
+		for jaw in face.jaws:
+			jaw.material_override = face.lens.material_override
+	var goal := 1.0 if active and not caught else 0.0
+	if face.travel == goal:
+		return
+	var advance := delta / (BITE_TIME if caught else opening)
+	face.travel = goal if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion) else move_toward(face.travel, goal, advance)
+	face.pose()
+
+
+func _drop_field() -> void:
+	if _field != null:
+		_field.free()
+		_field = null
+	_aim_left = 0.0
+
+
+func _step_field(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fixed_eye: bool) -> void:
+	var aim: Dictionary = state.aim
+	var hooked: bool = state.hooked
+	var aim_state := int(aim.get("state", Augments.AIM_NONE))
+	var world := aim_state in [Augments.AIM_REACH, Augments.AIM_ASSIST] or Augments.anchor_line(aim.get("body"))
+	if hooked:
+		world = not state.on_body or Augments.anchor_line(state.anchor_body)
+	if fixed_eye or (hooked and not world) or (not hooked and aim.has("socket")):
+		_drop_field()
+		return
+	var point: Vector3 = state.anchor if hooked else aim.get("point", Vector3.ZERO)
+	var normal: Vector3 = state.anchor_normal if hooked else aim.get("normal", Vector3.ZERO)
+	var ball: Vector3 = state.shown_position
+	if hooked and world and normal.is_zero_approx():
+		normal = point.direction_to(ball)
+	var margin := HIDE_MARGIN if _field != null and _field.visible and point.distance_squared_to(_field.global_position) < 4.0 else 0.0
+	if world and not normal.is_zero_approx() and (hooked or point.distance_squared_to(ball) <= (reach + margin) ** 2):
+		if _field == null:
+			_field = _make_face()
+			_field.name = "FieldSocket"
+		var facing := Basis.looking_at(-normal, Vector3.UP if absf(normal.y) < 0.99 else Vector3.FORWARD)
+		_field.place(Transform3D(facing.scaled(Vector3.ONE * FIELD_SCALE), point))
+		_field.visible = true
+		_aim_left = AIM_GRACE
+	elif _field == null or not _field.visible:
+		return
+	else:
+		_aim_left -= delta
+		if aim_state == Augments.AIM_BODY or ball.distance_squared_to(_field.global_position) > (reach + HIDE_MARGIN) ** 2:
+			_aim_left = 0.0
+	_step_jaws(_field, delta, _aim_left > 0.0, hooked and seated_tip != Vector3.INF, FIELD_OPEN_TIME)
+	_field.visible = _aim_left > 0.0 or _field.travel > 0.0
 
 
 static func lead_over_rim(points: Array[Vector3], normal: Vector3) -> void:

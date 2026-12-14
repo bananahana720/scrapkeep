@@ -131,6 +131,8 @@ func _closed(cable) -> void:
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(40, 10)])
 	var live: ArrayMesh = ConduitCable.cable_mesh(line, flat, -1.0)
 	var dead: ArrayMesh = ConduitCable.cable_mesh(line, flat, ConduitCable.BREAK_FROM_CLAMP_M)
+	var cap_height := ConduitCable.CASTING.y - ConduitCable.CAST_BURY_M + 0.16
+	t.check("both end caps sit on buried castings", is_equal_approx(live.get_aabb().end.y, cap_height) and is_equal_approx(dead.get_aabb().end.y, cap_height))
 	t.eq("a live cable is closed (open edges)", _open_edges(live.get_faces()), 0)
 	t.eq("a severed cable is closed (open edges)", _open_edges(dead.get_faces()), 0)
 	var planted := live.get_faces()
