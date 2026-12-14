@@ -11,6 +11,9 @@ const FIGHT := "tune interp on; calm on; seed 7; run 1; wait 90; pick 1; wait 11
 	"release look_down; release back; press haul; wait 12; release haul; press forward 0.74; wait 29; release all; assert finite; quit"
 
 var _ticks := PackedInt64Array()
+var _particles: Array[Node]
+var _title_focus := false
+var _stall := false
 var _hit := false
 var _peak := 0
 
@@ -19,8 +22,14 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("--dev-run="):
 			continue
+		_stall = "--stall" in OS.get_cmdline_user_args()
 		var boot := load("res://src/boot/boot.tscn").instantiate() as Node
-		boot.handed_off.connect(func(game): physics_frame.connect(_sample.bind(game)))
+		boot.handed_off.connect(func(game):
+			# Camp navigation depends on Play handing keyboard focus to the title.
+			if game.presentation.title_stage.intro_hold:
+				game.screens.button_for("start").focus_entered.connect(func(): _title_focus = true, CONNECT_ONE_SHOT)
+			_particles = game.presentation.vfx.root.find_children("*", "CPUParticles3D", false, false)
+			physics_frame.connect(_sample.bind(game)))
 		root.add_child(boot)
 		current_scene = boot
 		return
@@ -33,7 +42,7 @@ func _initialize() -> void:
 		ChildRuns.ensure_home_dirs(home)
 		var args := ChildRuns.home_env(home) + [OS.get_executable_path(), "--headless", "--fixed-fps", "30",
 			"--path", ProjectSettings.globalize_path("res://"), "--script", get_script().resource_path, "--",
-			"--dev", "--boot-sync", "--no-intro", "--route-seed=7", "--dev-out=" + home, "--dev-run=" + FIGHT]
+			"--dev", "--dev-replay", "--no-intro", "--route-seed=7", "--dev-out=" + home, "--dev-run=" + FIGHT]
 		if arm == 1:
 			args.append("--stall")
 		var output := []
@@ -44,19 +53,25 @@ func _initialize() -> void:
 			and trace.hit and trace.peak >= 50 and trace.ticks.size() >= 900
 		if not t.check("take %d ran a crowded fight with hit-stop" % arm, complete, "" if complete else "exit %d, %s" % [code, str(output).right(400)]):
 			break
+		t.check("take %d passed focus from the card to the title" % arm, trace.title_focus)
 		runs.append(trace.ticks)
 	if runs.size() == 2:
 		var first := 0
 		while first < mini(runs[0].size(), runs[1].size()) and runs[0][first] == runs[1][first]:
 			first += 1
-		t.check("a wall-clock stall leaves every crowded fight tick unchanged", runs[0] == runs[1], "%d matching ticks" % first)
+		t.check("a stall and extra random draws leave every crowded fight tick unchanged", runs[0] == runs[1], "%d matching ticks" % first)
 	ChildRuns.remove_tree(base)
 	quit(t.verdict())
 
 
 func _sample(game) -> void:
 	var state := [game.player.shown_position(), game.player.state.velocity, game.camera.yaw, game.camera.pitch,
-		game.run.hp, game.run.scrap, game.ctx.rng.state, game.is_hit_stopped()]
+		game.run.hp, game.run.scrap, game.ctx.rng.state, game.is_hit_stopped(),
+		game.hud.damage_numbers.shown(), game.presentation.vfx.spawned]
+	# Idle pool slots have arbitrary seeds until their first burst.
+	for p in _particles:
+		if p.emitting:
+			state.append(p.seed)
 	# Scenery arriving a frame late can change the order of transparent draws.
 	for layer in [game.ctx.destructibles, game.presentation.park_props, game.presentation.set_dressing]:
 		state.append(layer.get_child_count() if is_instance_valid(layer) else 0)
@@ -65,10 +80,13 @@ func _sample(game) -> void:
 	for e in enemies:
 		state.append([e.lod_slot_id(), e.kind, e.global_position, e.velocity, e.hp, e.is_hitstop_frozen()])
 	_ticks.append(hash(state))
+	# The route also seeds Godot's global RNG. Vary its consumption like unrelated render work.
+	if _stall:
+		randi()
 	# Leave the simulation still while real time passes between closely spaced strikes.
 	if not _hit and game.is_hit_stopped():
 		_hit = true
-		if "--stall" in OS.get_cmdline_user_args():
+		if _stall:
 			ChildRuns.elapse_wall(320)
 
 
@@ -76,4 +94,4 @@ func _finalize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dev-out="):
 			var file := FileAccess.open(arg.trim_prefix("--dev-out=").path_join("ticks.json"), FileAccess.WRITE)
-			file.store_string(JSON.stringify({"hit": _hit, "peak": _peak, "ticks": _ticks}))
+			file.store_string(JSON.stringify({"title_focus": _title_focus, "hit": _hit, "peak": _peak, "ticks": _ticks}))

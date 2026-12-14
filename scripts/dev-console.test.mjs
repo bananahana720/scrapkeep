@@ -140,7 +140,8 @@ describe("buildGodotLaunchSpec", () => {
       const engine = args.slice(0, args.lastIndexOf("--"));
       assert.equal(engine[engine.indexOf("--fixed-fps") + 1], "30");
       assert.equal(engine.includes("--write-movie"), Boolean(movie));
-      assert.ok(args.includes("--boot-sync"));
+      assert.ok(args.includes("--dev-replay"));
+      assert.ok(!args.includes("--boot-sync"));
       assert.ok(args.includes("--smoothing=1"));
     }
     assert.deepEqual(scriptEngineArgs({ fps: 60 }), ["--fixed-fps", "60"]);
@@ -157,6 +158,22 @@ describe("buildGodotLaunchSpec", () => {
       "--no-intro",
       "--dev-inbox=/tmp/in",
     ]);
+  });
+
+  it("keeps normal engine timing, camera and boot for live runs and the perf recipe", () => {
+    const { flags } = parseArgs(["run", "perf 30; quit", "--drawn", "--live"]);
+    for (const options of [flags, RECIPES["perf-budget"]]) {
+      assert.equal(options.live, true);
+      assert.deepEqual(scriptEngineArgs(options), []);
+      assert.deepEqual(buildUserArgs({ devFile: "test.dev", live: options.live }), [
+        "--dev",
+        "--no-intro",
+        "--dev-file=test.dev",
+      ]);
+    }
+    for (const option of [{ movie: "take.avi" }, { fps: 60 }]) {
+      assert.throws(() => scriptEngineArgs({ live: true, ...option }), /--live conflicts/);
+    }
   });
 
   it("defaults to headless + Dummy audio and never passes --windowed", () => {
@@ -644,7 +661,7 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
     assert.deepEqual(args, [
       "--dev",
       "--no-intro",
-      "--boot-sync",
+      "--dev-replay",
       "--smoothing=1",
       "--table=park",
       "--route-seed=42",
