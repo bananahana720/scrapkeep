@@ -116,6 +116,11 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
+			var cut := root.get_node_or_null("DigScenery/RimCut") as RimCut
+			if cut != null and ctx.get("root") != null:
+				var markers = ctx.root.get_node_or_null("Presentation/SiteMarkers")
+				if markers != null and not markers.plume_created.is_connected(cut.bind_plume):
+					markers.plume_created.connect(cut.bind_plume)
 		return
 
 
