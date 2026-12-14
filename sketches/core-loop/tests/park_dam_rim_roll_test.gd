@@ -92,8 +92,8 @@ func _run() -> void:
 	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
 	await _tailwater(false)
 	await _tailwater(true)
-	for point in [Vector2(22, 436), Vector2(-55, 445), Vector2(33, 516), Vector2(-41, 532),
-			Vector2(44, 533), Vector2(52, 580), Vector2(-50, 581)]:
+	for point in [Vector2(22, 436), Vector2(-55, 445), Vector2(36, 508), Vector2(-54, 537),
+			Vector2(50, 540), Vector2(52, 580), Vector2(-50, 581)]:
 		var shelf := Vector3(point.x, terrain.height(point.x, point.y) + Tuning.RADIUS + 0.1, point.y)
 		var downhill := Vector3.LEFT if point.x > 0 else Vector3.RIGHT
 		var bank := await _shot(shelf, downhill, 1.6, downhill * 14.0)
@@ -101,8 +101,25 @@ func _run() -> void:
 				(bank.end - shelf).dot(downhill) > 14.0 and bank.snaps == 0, str(bank))
 	for corner: Array in CORNERS:
 		await _corner(corner)
+	_check_dock()
 	game.free()
 	quit(t.verdict())
+
+
+# Bonus gates and the workshop cradle widen the landing beyond the beacon line.
+func _check_dock() -> void:
+	var terrain = game.ctx.terrain
+	var map = terrain.map()
+	var centre: Vector2 = map.gate_slots[1].at
+	var parts := ["impact_driver", "riveted_shell", "boost_coil", "rivet_plating", "hot_rivets", "arc_coil"]
+	for count in range(2, parts.size() + 1):
+		var offers: Array = game.build.gates.open(parts.slice(0, count), Vector3(0, 0, 500), Vector3.BACK)
+		t.check("%d gates fit the dam row" % count, offers.size() == count and offers.all(
+				func(offer): return is_equal_approx(offer.at.z, centre.y)))
+		t.check("the workshop can dock beside %d gates" % count, game.world.bay.dock(
+				offers, terrain.height, game.get_world_3d().direct_space_state, map))
+		game.world.bay.undock()
+		game.build.gates.close()
 
 
 # Follow the bend at the west support, then take the inside line with a hop under the crown.

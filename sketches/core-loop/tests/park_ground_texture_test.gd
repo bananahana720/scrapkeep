@@ -111,8 +111,8 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 		t.check("the shoreline follows one footprint across %s" % shell.name,
 				water != null and water.get_shader_parameter("half_span") == Vector2(extent.x, extent.z) * 0.5)
 	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452),
-			Vector2(-29, 458), Vector2(32, 516), Vector2(44, 532), Vector2(52, 580),
-			Vector2(80, 586), Vector2(-40, 532), Vector2(-50, 580)]:
+			Vector2(-29, 458), Vector2(36, 508), Vector2(50, 540), Vector2(52, 580),
+			Vector2(80, 586), Vector2(-54, 538), Vector2(-50, 580)]:
 		var point := Vector3(foot.x, terrain.height(foot.x, foot.y), foot.y)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1))
 		t.check("the bank at %s meets the rolling surface" % foot,
@@ -120,8 +120,8 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 	t.check("the high shelf and lower approach are distinct",
 			terrain.height(22, 452) > 6.0 and terrain.height(22, 436) > 0.75)
 	t.check("the pump sits above two steps with a low cable saddle between them",
-			terrain.height(52, 580) > 20.0 and terrain.height(44, 532) > 5.0
-			and terrain.height(32, 516) > 1.0 and terrain.height(48, 552) < 0.0)
+			terrain.height(52, 580) > 20.0 and terrain.height(50, 540) > 5.0
+			and terrain.height(36, 508) > 1.0 and terrain.height(48, 552) < 0.0)
 	var clear := true
 	for z in range(488, 596, 2):
 		for x in range(-18, 19, 2):
