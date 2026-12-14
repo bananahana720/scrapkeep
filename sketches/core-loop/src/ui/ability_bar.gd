@@ -162,13 +162,13 @@ func pip_fills(entry: Dictionary) -> Array[float]:
 
 # A filled section is a use in reserve. A partial section shows progress toward the next one.
 func charge_sections(entry: Dictionary) -> Array[float]:
-	var reason := slot_reason(entry)
+	if entry.max_charges == 1 and entry.state != "cooling" and not entry.has("gear_mark"):
+		return []
 	var fills := pip_fills(entry)
-	if reason == "clock" and not fills.is_empty():
-		var next := clampi(int(entry.charges), 0, fills.size() - 1)
+	# A second charge keeps filling even while the first is ready to use.
+	var next := int(entry.charges)
+	if entry.get("refill", "time") == "time" and next < fills.size():
 		fills[next] = clampf(1.0 - float(entry.cooldown_frac), 0.0, 1.0)
-	if reason == "" and fills.size() <= 1 and not entry.has("gear_mark"):
-		fills.clear()
 	return fills
 
 
@@ -218,11 +218,25 @@ func socket_on_screen(slot: String) -> Rect2:
 
 func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void:
 	var shape := class_shape if class_shape != "" else "ring"
-	var changed := class_tint != tint or shape != motif or list != _shown
+	var count_changed := list.size() != _shown.size()
+	var changed := class_tint != tint or shape != motif or count_changed
+	if count_changed:
+		_shown.resize(list.size())
 	tint = class_tint
 	motif = shape
 	var swelled := false
-	for entry in list:
+	for i in list.size():
+		var entry: Dictionary = list[i]
+		if entry != _shown[i]:
+			var face := entry.duplicate()
+			# Contact refills only move the short rail, never the clock hand.
+			# Compare its pixel, keeping the exact charge in slots for play.
+			if entry.get("refill") == "contact":
+				face.erase("cooldown_frac")
+				face["charge_frac"] = floori(float(entry.get("charge_frac", 0.0)) * SLOT)
+			if face != _shown[i]:
+				_shown[i] = face
+				changed = true
 		var id: String = entry["id"]
 		if entry["state"] == "ready" and _last_state.get(id, "ready") == "cooling":
 			_pulses[id] = PULSE_SECONDS
@@ -231,11 +245,11 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 	if swelled:
 		_ring_ready()
 	slots = list
-	if changed:
-		_shown = list.duplicate(true)
+	if count_changed:
 		custom_minimum_size = bar_size(list.size())
 		size = custom_minimum_size
 		_plates.size = size
+	if changed:
 		if _plates.visible:
 			_plates.queue_redraw()
 		queue_redraw()
@@ -349,8 +363,10 @@ func point_at(slot: String) -> void:
 
 
 func pointer_rect() -> Rect2:
+	if _pointed == "":
+		return Rect2()
 	var rects := slot_rects()
-	if _pointed == "" or not rects.has(_pointed):
+	if not rects.has(_pointed):
 		return Rect2()
 	var slot: Rect2 = rects[_pointed]
 	return Rect2(Vector2(slot.get_center().x - POINT_W * 0.5, slot.position.y - POINT_GAP - POINT_H), Vector2(POINT_W, POINT_H))

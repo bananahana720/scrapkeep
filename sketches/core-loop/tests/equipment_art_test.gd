@@ -246,6 +246,16 @@ func _slots() -> void:
 		for tick in hz / 2:
 			timed.cooldown_frac -= 1.0 / hz
 		_t.near("half a timed refill at %d Hz" % hz, bar.charge_sections(timed)[0], 0.5)
+		var skill := AbilityState.SPECIAL
+		abilities.set_max_charges(skill, 2)
+		abilities.refill()
+		abilities.spend(skill)
+		for tick in roundi(abilities.cooldown_of(skill) * hz * 0.5):
+			abilities.tick(1.0 / hz)
+		var ready: Dictionary = source.slots(game).filter(func(s): return s.get("slot") == skill).front()
+		var reserve := bar.charge_sections(ready)
+		_t.check("one use ready and one refilling at %d Hz" % hz, ready.state == "ready"
+			and reserve.size() == 2 and reserve[0] == 1.0 and is_equal_approx(reserve[1], 0.5), str(reserve))
 	rack.free()
 	bar.free()
 

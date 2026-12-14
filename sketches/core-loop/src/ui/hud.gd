@@ -608,7 +608,9 @@ func setup(game_ref) -> void:
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if source != StartPicks.SOURCE:
-			part_name.show_part(part_id))
+			part_name.show_part(part_id)
+		elif launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
+			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
 			if not part_name.visible:
