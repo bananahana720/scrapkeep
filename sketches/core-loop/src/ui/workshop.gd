@@ -125,7 +125,7 @@ func setup(game_ref) -> void:
 	_brief_line = Label.new()
 	_brief_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_brief_line.add_theme_font_override("font", UiFonts.bold())
-	_brief_line.add_theme_font_size_override("font_size", 26)
+	_brief_line.add_theme_font_size_override("font_size", UiTokens.LABEL)
 	_brief_line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_brief_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brief.add_child(_brief_line)

@@ -13,7 +13,7 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 const SLOT := UiTokens.TARGET
 const GAP := float(UiTokens.GAP_M)
-const KEY_GAP := 2.0
+const KEY_GAP := float(UiTokens.GAP_XS)
 const KEY_H := 28.0
 const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)

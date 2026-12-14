@@ -138,8 +138,10 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float) 
 	if row.size() <= 2:
 		draw_effect(canvas, strip, row, ink)
 		return
-	UiDraw.text(canvas, 44.0, y, row[0], 20, Palette.SAND)
-	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(168, y + 14), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, 38, ink)
+	UiDraw.text(canvas, 44.0, y, row[0], UiTokens.BODY, Palette.SAND)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	var base := y + (font.get_ascent(UiTokens.HEADING) - font.get_descent(UiTokens.HEADING)) * 0.5
+	canvas.draw_string(font, Vector2(168, base), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, UiTokens.HEADING, ink)
 	UiDraw.text(canvas, 220.0, y, row[2], UiTokens.LABEL, Palette.LEDGER_CREAM)
 
 
