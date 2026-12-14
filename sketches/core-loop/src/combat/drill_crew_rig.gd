@@ -9,6 +9,11 @@ var _shoulders: Forge.Assembly
 var _cutters: Forge.Assembly
 var _body: Node3D
 var _rest: Transform3D
+var _chassis := Transform3D.IDENTITY
+var _brace := -1.0
+var _drive := -1.0
+var _kick := -1.0
+var _heat := -1.0
 
 
 func _init(actor: Node3D, body: Node3D, cutters: Forge.Assembly, height: float) -> void:
@@ -81,13 +86,21 @@ static func _contact() -> ArrayMesh:
 
 
 func pose(brace: float, drive: float, kick: float, heat: float) -> Transform3D:
-	var pitch := Basis(Vector3.RIGHT, 0.24 * drive - 0.16 * brace)
-	var chassis := Transform3D(pitch, Vector3(0.0, -0.12 * drive, 0.21 * drive - 0.14 * brace))
-	_body.transform = chassis * _rest
-	for index in 2:
-		var hinge := Basis(Vector3.RIGHT, -0.41 * kick) * Basis(Vector3.UP, PI * index)
-		var mount := Vector3((1 - 2 * index) * (0.92 + 0.16 * brace), 0.53 + 0.14 * kick, 0.82 - 0.38 * kick)
-		_shoulders.place(index, Transform3D(hinge, mount))
-	_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.55 + 3.5 * heat)
-	_cutters.set_instance_shader_parameter(&"inst_emit_energy", 0.65 + 4.5 * heat)
-	return chassis
+	if brace != _brace or drive != _drive:
+		var pitch := Basis(Vector3.RIGHT, 0.24 * drive - 0.16 * brace)
+		_chassis = Transform3D(pitch, Vector3(0.0, -0.12 * drive, 0.21 * drive - 0.14 * brace))
+		_body.transform = _chassis * _rest
+		_drive = drive
+	if brace != _brace or kick != _kick:
+		var hinge := Basis(Vector3.RIGHT, -0.41 * kick)
+		var mount := Vector3(0.92 + 0.16 * brace, 0.53 + 0.14 * kick, 0.82 - 0.38 * kick)
+		_shoulders.place(0, Transform3D(hinge, mount))
+		mount.x = -mount.x
+		_shoulders.place(1, Transform3D(hinge * Basis(Vector3.UP, PI), mount))
+		_brace = brace
+		_kick = kick
+	if heat != _heat:
+		_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.55 + 3.5 * heat)
+		_cutters.set_instance_shader_parameter(&"inst_emit_energy", 0.65 + 4.5 * heat)
+		_heat = heat
+	return _chassis

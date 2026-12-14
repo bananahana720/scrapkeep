@@ -45,6 +45,7 @@ var _plate_rest := Vector3.ZERO
 var _auger_spin := 0.0
 var _spin_start := 0.0
 var _rig: DrillRig
+var _settled := false
 var _plate_rattle := 0.0
 var _bore_teeth: Forge.Assembly
 
@@ -145,19 +146,27 @@ func _wind_turn(progress: float) -> float:
 func _pose() -> void:
 	if _bit == null:
 		return
+	var motion := _creature_motion()
+	var idle := phase == Phase.ROAM and not recovering() and _plate_rattle <= 0.0
+	if idle and _settled:
+		if motion > 0.0 or _auger_spin != 0.0:
+			_auger_spin = wrapf(_spin_start + _t * 2.4 * motion, -PI, PI) if motion > 0.0 else 0.0
+			_bit.basis = _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
+		return
+	_settled = idle
 	var withdrawal := 0.0
 	if not is_dead():
 		if phase == Phase.WARN:
 			withdrawal = clampf(_warn_progress(), 0.0, 1.0)
 		elif phase == Phase.LIVE:
 			withdrawal = 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
-	var motion := _creature_motion()
 	var brace := withdrawal
-	var heat := 0.32 * withdrawal + 0.68 * smoothstep(0.55, 0.94, withdrawal)
+	var heat := 0.0
 	var drive := 0.0
 	var kick := 0.0
 	var turn := _t * 2.4
 	if phase == Phase.WARN:
+		heat = 0.32 * withdrawal + 0.68 * smoothstep(0.55, 0.94, withdrawal)
 		turn = _wind_turn(withdrawal)
 	elif phase == Phase.LIVE:
 		var age := 1.0 - withdrawal
@@ -170,18 +179,22 @@ func _pose() -> void:
 		drive = 0.62 * smoothstep(0.16, 0.88, recover_left / recovery_seconds)
 	var chassis := _rig.pose(brace * motion, drive * motion, kick * motion, heat)
 	_auger_spin = wrapf(_spin_start + turn * motion, -PI, PI) if motion > 0.0 else 0.0
-	_bit.position = chassis * (_bit_rest + Vector3.BACK * (0.42 * drive * motion - 0.25 * withdrawal))
-	_bit.basis = chassis.basis * _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
-	var ring := telegraph()
-	_bore_teeth.visible = not _core_jet and ring != null and phase != Phase.ROAM
-	if _bore_teeth.visible:
-		_bore_teeth.global_position = ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal)
-		_bore_teeth.rotation.y = -_auger_spin * 0.4 * motion
-		_bore_teeth.scale = Vector3.ONE * (1.0 + withdrawal * 0.52)
+	var extension := 0.42 * drive * motion - 0.25 * withdrawal
+	_bit.transform = chassis * Transform3D(_bit_rest_basis * Basis(Vector3.BACK, _auger_spin),
+		_bit_rest + Vector3.BACK * extension)
+	var ring := telegraph() if not _core_jet and phase != Phase.ROAM else null
+	if _bore_teeth.visible != (ring != null):
+		_bore_teeth.visible = ring != null
+	if ring != null:
+		var yaw := Basis(Vector3.UP, -_auger_spin * 0.4 * motion)
+		_bore_teeth.transform = Transform3D(yaw.scaled(Vector3.ONE * (1.0 + withdrawal * 0.52)),
+			ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal))
 	if _plate != null and _plate.visible:
 		_plate_rattle = maxf(0.0, _plate_rattle - get_physics_process_delta_time() * 4.0)
 		var buzz := (0.012 * withdrawal + 0.04 * _plate_rattle) * sin(_auger_spin * 5.0) * motion
-		_plate.position = chassis * _plate_rest + Vector3(buzz, absf(buzz) * 0.5, 0.0)
+		var target := chassis * _plate_rest + Vector3(buzz, absf(buzz) * 0.5, 0.0)
+		if _plate.position != target:
+			_plate.position = target
 
 
 func absorbs_hit(result: Dictionary) -> bool:
