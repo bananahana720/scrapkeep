@@ -21,8 +21,7 @@ const LENS_RADIUS := 0.7
 const TAKEOVER_RANGE := 24.0
 const TAKEOVER_COOLDOWN := 8.0
 const HIT_FLASH_SECONDS := 0.08
-const FLASH_DECAY := 2.5
-const HIT_FLASH_SPEEDUP := 1.0 / (FLASH_DECAY * HIT_FLASH_SECONDS)
+const HIT_FLASH_SPEEDUP := DEFAULT_HIT_FLASH_SECONDS / HIT_FLASH_SECONDS
 const MODEL := "res://assets/models/bosses/mind_hand.glb"
 
 static var model_path := MODEL

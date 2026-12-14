@@ -254,8 +254,7 @@ static func _parts() -> Array:
 				_warned_asset = true
 				push_warning("chaser: surface has no material; using default finish")
 			var slot := surface_material.resource_name if surface_material != null else ""
-			# Vertex alpha weights the wind-up and hit light. Keep the slit dark
-			# inside the bright visor so a charging face still has a direction.
+			# The visor carries the charge. Keep the same dim hull reflection as the pack rat.
 			var color := Color(Palette.CHARCOAL, 0.0)
 			match slot:
 				"fleet_paint":
@@ -830,12 +829,13 @@ func _cue_advance(delta: float) -> void:
 
 
 func _paint_cue() -> void:
+	if _flash > 0.0:
+		return
 	var row := cue_state()
 	if row == "":
 		if _cue_painted:
 			_cue_painted = false
-			if _flash <= 0.0:
-				_apply_rest_look()
+			_apply_rest_look()
 		return
 	_cue_painted = true
 	var emit_c := EventKinds.state_color(row)

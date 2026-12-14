@@ -5,11 +5,11 @@ const ElementField := preload("res://src/build/element_field.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Density := preload("res://src/presentation/density.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 
 
-const SHOWN_SECONDS := 0.55
+const SHOWN_SECONDS := 0.105
 const COOLDOWN_SECONDS := 1.0
-const MARK_HEIGHT := 2.6
 const SIZE_FROM := 0.95
 const SIZE_TO := 1.75
 const SYNC_INTERVAL := 0.08
@@ -197,7 +197,8 @@ func _on_phase(facts: Dictionary, enemy: Node3D) -> void:
 		return
 	_last[id] = _clock
 	var row := EventKinds.state_row("interrupted")
-	var slot: Dictionary = vfx.glyph("interrupted", enemy.global_position + Vector3.UP * MARK_HEIGHT, SIZE_FROM, SIZE_TO, SHOWN_SECONDS,
+	var contact := ImpactSpray.contact_point(enemy, ctx.player.shown_position())
+	var slot: Dictionary = vfx.glyph("interrupted", contact, SIZE_FROM, SIZE_TO, SHOWN_SECONDS,
 		Vector3.ZERO, String(row["shape"]), EventKinds.state_color("interrupted"))
 	if not slot.is_empty():
 		drawn += 1
