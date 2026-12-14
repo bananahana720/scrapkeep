@@ -117,8 +117,14 @@ func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
 
 func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	var coverage := {
-		"park_islands": [Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473)],
-		"park_crown": [Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281), Vector3(249, 65, 321)],
+		"park_islands": [
+			Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473),
+			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
+		],
+		"park_crown": [
+			Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281),
+			Vector3(249, 65, 321), Vector3(98, 118, 363), Vector3(90, 38, 370),
+		],
 	}
 	for point: Vector3 in coverage[park]:
 		var nearby: bool = light.shelves.any(func(row: Array) -> bool:
