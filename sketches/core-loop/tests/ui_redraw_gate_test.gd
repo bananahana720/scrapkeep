@@ -58,6 +58,9 @@ func _process(_delta: float) -> bool:
 		_started = true
 		_game.ctx.calm = true
 		_game.player.source = Intent.Scripted.new()
+		# Measure a settled HUD. A new driver's opening cue temporarily hides the objective.
+		for i in _game.hud.first_steps.RETIRE_AFTER["roll"]:
+			_game.hud.profile.add_use("roll")
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		return false

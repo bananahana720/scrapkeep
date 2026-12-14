@@ -19,7 +19,9 @@ const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const INTRO_IDLE_S := 20.0
-const OPEN_DECK_S := 2.85
+const OPEN_DECK_S := 2.7
+const MATCH_FOV := 11.0
+const MATCH_LOOK := Vector3(0.075, 1.438, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -52,6 +54,7 @@ var _fill: DirectionalLight3D
 var _environment: Environment
 var _clock := 0.0
 var _close_up := 0.0
+var _deck_skipped := false
 var _warned := {}
 var _flow_state := "title"
 var intro: Node
@@ -81,23 +84,20 @@ const PUSH_FOV := 24.0
 const HERO_AT := Vector3(0.4, 1.26, 3.35)
 const CREW_AT := [Vector3(-3.02, 0.97, -2.4), Vector3(4.83, 0.97, -4.3), Vector3(-5.35, 0.97, -3.6)]
 const HERO_SCALE := 1.30
-const SUN_DEPTH := 420.0
-const SUN_INK := Color("ffe2a8")
+const SUN_DEPTH := 34.0
 const SUN_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never, shadows_disabled;
-uniform vec4 ink : source_color;
-uniform float dots = 30.0;
+uniform sampler2D yard : source_color, filter_linear, repeat_disable;
 uniform float swell = 0.0;
+uniform float close_up = 0.0;
+uniform float orbit = 0.0;
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	vec2 cell = fract(UV * dots) - 0.5;
-	float fill = clamp(1.0 - smoothstep(0.38, 1.0, r) + swell * 0.22, 0.0, 1.0);
-	float radius = 0.71 * sqrt(fill);
-	float aa = 0.06;
-	float d = 1.0 - smoothstep(radius - aa, radius + aa, length(cell));
-	ALBEDO = ink.rgb;
-	ALPHA = d * step(r, 1.0);
+	vec2 centre = vec2(0.65, 0.44);
+	vec2 uv = centre + (UV - centre) * (1.0 - close_up * 0.27 - swell * 0.008);
+	vec3 sky = texture(yard, uv).rgb;
+	float light = smoothstep(0.55, 0.92, sky.g);
+	ALBEDO = sky * (0.78 + light * (2.9 + swell * 0.5));
+	ALPHA = 1.0 - orbit;
 }
 """
 const THUMP_DECAY := 0.11
@@ -173,14 +173,27 @@ func show_flow(state: String) -> void:
 	_intro_idle = 0.0
 
 
+func deck_opening() -> bool:
+	return _flow_state == "title" and (intro_hold or not is_zero_approx(_close_up)) \
+		and not _deck_skipped and not _reduced_motion() and not looking()
+
+
+func skip_deck() -> void:
+	_deck_skipped = intro_hold
+	if _close_up > 0.0:
+		_close_up = 0.0
+		frame()
+
+
 func open_deck() -> void:
-	if _flow_state == "title" and is_processing() and not _reduced_motion() and not looking():
+	if _flow_state == "title" and is_processing() and not _deck_skipped and not _reduced_motion() and not looking():
 		_close_up = 1.0
 		frame()
 
 
 func release_intro() -> void:
 	intro_hold = false
+	_deck_skipped = false
 	_intro_idle = 0.0
 
 
@@ -220,6 +233,7 @@ func play_intro(id := "") -> bool:
 	_look_idle = LOOK_HOLD
 	if not intro.play(id, viewport.get_texture()):
 		return false
+	_disc.hide()
 	if profile != null:
 		TitleIntros.mark_shown(profile, id)
 		if profile.can_save:
@@ -232,6 +246,7 @@ func play_intro(id := "") -> bool:
 
 
 func _intro_finished(_id: String, _skipped: bool) -> void:
+	_disc.show()
 	frame()
 	_sync_dressing()
 
@@ -285,6 +300,7 @@ func _resize() -> void:
 		pixels /= 2
 	viewport.size = Vector2i(maxi(1, pixels.x), maxi(1, pixels.y))
 	if active and GraphicsPreset.current == "low":
+		_hang_sun(0.0)
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -310,24 +326,25 @@ func frame(delta := 0.0) -> void:
 	_close_up = move_toward(_close_up, 0.0, delta / OPEN_DECK_S)
 	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
-	var close_up := smoothstep(0.0, 1.0, _close_up) * (1.0 - look_weight)
+	var close_up := smoothstep(0.0, 0.88, _close_up) * (1.0 - look_weight)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
-	camera.look_at(LOOK + PUSH_LOOK * rush + Vector3(0.59, -0.30, 0.0) * close_up)
-	camera.fov = 39.0 + PUSH_FOV * rush - 20.0 * close_up
-	_hang_sun()
+	camera.look_at(LOOK.lerp(MATCH_LOOK, close_up) + PUSH_LOOK * rush)
+	camera.fov = lerpf(39.0, MATCH_FOV, close_up) + PUSH_FOV * rush
 	if look_weight > 0.001 and push <= 0.0:
 		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
+	_hang_sun(close_up)
 
 
-func _hang_sun() -> void:
+func _hang_sun(close_up: float) -> void:
 	if _disc == null or not camera.is_inside_tree():
 		return
-	var at := Vector2(0.64, 0.21)
 	var tall := 2.0 * SUN_DEPTH * tan(deg_to_rad(camera.fov) * 0.5)
 	var aspect := float(viewport.size.x) / maxf(1.0, float(viewport.size.y))
-	var local := Vector3((at.x * 2.0 - 1.0) * tall * 0.5 * aspect, (1.0 - at.y * 2.0) * tall * 0.5, -SUN_DEPTH)
-	_disc.global_transform = Transform3D(camera.global_basis, camera.global_transform * local)
-	_disc.pixel_size = tall * 0.8 / float(_disc.texture.get_height())
+	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * SUN_DEPTH)
+	_disc.scale.x = aspect / _disc.texture.get_size().aspect()
+	_disc.pixel_size = tall / float(_disc.texture.get_height())
+	_disc_ink.set_shader_parameter("close_up", close_up)
+	_disc_ink.set_shader_parameter("orbit", look_weight)
 
 
 func thump() -> float:
@@ -569,7 +586,7 @@ func _build_lights() -> void:
 	_environment.fog_depth_end = 295.0
 	_environment.fog_density = 0.67
 	_environment.fog_depth_curve = 0.94
-	_environment.fog_light_color = Color("dba17b")
+	_environment.fog_light_color = Color("bd6754")
 	_environment.fog_sky_affect = 0.07
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_color = WorldLook.TITLE.ambient
@@ -577,6 +594,8 @@ func _build_lights() -> void:
 	_environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
 	_environment.tonemap_exposure = WorldLook.TITLE.exposure
 	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
+	_environment.adjustment_enabled = true
+	_environment.adjustment_saturation = 1.38
 	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
 	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
 	_environment.ssao_radius = 0.45
@@ -593,11 +612,11 @@ func _build_lights() -> void:
 	_fill.shadow_enabled = false
 	stage.add_child(_fill)
 	var lamp := OmniLight3D.new()
-	lamp.name = "WorkLamp"
-	lamp.position = Vector3(-5.1, 2.5, 1.6)
+	lamp.name = "CockpitLamp"
+	lamp.position = HERO_AT + Vector3(-0.72, 0.8, 1.55)
 	lamp.light_color = WorldLook.TITLE.lamp_color
 	lamp.light_energy = WorldLook.TITLE.lamp_energy
-	lamp.omni_range = 5.0
+	lamp.omni_range = 2.65
 	stage.add_child(lamp)
 
 
@@ -741,17 +760,15 @@ func cast_hero(id := "") -> void:
 
 
 func _build_sun() -> void:
-	var face := Image.create(64, 64, false, Image.FORMAT_L8)
-	face.fill(Color.WHITE)
 	_disc = Sprite3D.new()
 	_disc.name = "PosterSun"
-	_disc.texture = ImageTexture.create_from_image(face)
+	_disc.texture = load("res://assets/ui/yard_dawn.svg")
 	_disc.shaded = false
 	_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_disc_ink = ShaderMaterial.new()
 	_disc_ink.shader = Shader.new()
 	_disc_ink.shader.code = SUN_SHADER
-	_disc_ink.set_shader_parameter("ink", SUN_INK)
+	_disc_ink.set_shader_parameter("yard", _disc.texture)
 	_disc.material_override = _disc_ink
 	stage.add_child(_disc)
 

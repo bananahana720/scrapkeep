@@ -136,14 +136,19 @@ func _opening_move(game: Node, display: Node) -> void:
 	game.set_reduced_motion(false)
 	for hz in [60, 90, 120]:
 		display.open_deck()
-		_t.near("opens on the pilot at %d Hz" % hz, display.camera.fov, 19.0, 0.01)
-		var halfway := roundi(display.OPEN_DECK_S * hz * 0.5)
-		for tick in halfway:
+		_t.check("the camera owns the opening at %d Hz" % hz, display.deck_opening())
+		var match_ticks := roundi(0.25 * hz)
+		for tick in match_ticks:
 			display.frame(1.0 / hz)
-		_t.near("halfway out at %d Hz" % hz, display.camera.fov, 29.0, 0.1)
+		_t.near("holds the goggle match through the iris at %d Hz" % hz, display.camera.fov, 11.0, 0.01)
+		var halfway := roundi(display.OPEN_DECK_S * hz * 0.5)
+		for tick in halfway - match_ticks:
+			display.frame(1.0 / hz)
+		_t.near("halfway out at %d Hz" % hz, display.camera.fov, 22.15, 0.15)
 		for tick in ceili(display.OPEN_DECK_S * hz) - halfway:
 			display.frame(1.0 / hz)
 		_t.near("lands on the deck at %d Hz" % hz, display.camera.fov, 39.0, 0.01)
+		_t.check("menu can finish at %d Hz" % hz, not display.deck_opening())
 	game.set_reduced_motion(reduced)
 
 

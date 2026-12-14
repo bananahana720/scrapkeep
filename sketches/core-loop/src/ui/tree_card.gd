@@ -30,6 +30,8 @@ var depth := 1
 var color := Palette.SAND
 var _art := {}
 var _comparisons: Array = []
+var _piece := ""
+var _effect := ""
 var _glint := 0.0
 var _set_piece: Label
 var _skip_prompt: Label
@@ -76,9 +78,10 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	accessibility_name = String(node.get("name", ""))
-	accessibility_description = WorldOneCards.effect_line(node, world_one, shell)
-	var piece := WorldOneCards.set_piece_line(node, set_piece_table, pilot)
-	if piece.is_empty() and offer_kind == UpgradeTree.OFFER_PAIR:
+	_effect = WorldOneCards.effect_line(node, world_one, shell)
+	_piece = WorldOneCards.set_piece_line(node, set_piece_table, pilot)
+	accessibility_description = _effect if _piece.is_empty() else "%s\n%s" % [_effect, _piece]
+	if node.has("icon") and offer_kind == UpgradeTree.OFFER_PAIR:
 		_art = KitArt.for_node(node_id())
 	custom_minimum_size = Vector2(WIDTH, HEIGHT) if _art.is_empty() else KitArt.SIZE
 	pivot_offset = custom_minimum_size * 0.5
@@ -96,7 +99,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_slot.bg_color = Color(_slot.bg_color, 0.0)
 	_slot.fade = 0.0
 	if not _art.is_empty():
-		_comparisons = KitArt.comparisons(node, _art)
+		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
 		_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 		return
 	var box := VBoxContainer.new()
@@ -111,9 +114,9 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	add_child(box)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 	box.add_child(_text(accessibility_name, UiTokens.LABEL, color))
-	box.add_child(_text(accessibility_description, UiTokens.BODY, Palette.LEDGER_CREAM))
-	_set_piece = _text(piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
-	_set_piece.visible = piece != ""
+	box.add_child(_text(_effect, UiTokens.BODY, Palette.LEDGER_CREAM))
+	_set_piece = _text(_piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
+	_set_piece.visible = _piece != ""
 	box.add_child(_set_piece)
 	_skip_prompt = _text(SKIP_PROMPT if offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP else "", UiTokens.BODY, Palette.AMBER)
 	_skip_prompt.visible = offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP
@@ -133,15 +136,15 @@ func is_taken() -> bool:
 
 
 func effect_text() -> String:
-	return accessibility_description
+	return _effect
 
 
 func set_piece_text() -> String:
-	return _set_piece.text if set_piece_visible() else ""
+	return _piece if set_piece_visible() else ""
 
 
 func set_piece_visible() -> bool:
-	return _set_piece != null and _set_piece.visible
+	return not _piece.is_empty() if not _art.is_empty() else _set_piece != null and _set_piece.visible
 
 
 func skip_prompt_text() -> String:

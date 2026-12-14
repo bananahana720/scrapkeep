@@ -1,79 +1,7 @@
-extends RefCounted
+extends "res://src/world/camp_salvage_mesh.gd"
 
-const INK := Color("182033")
-const LEATHER := Color("5d3430")
-const BRASS := Color("ffb53d")
-const CREAM := Color("fff3cb")
-const ENAMEL := Color("21c5b5")
 const SHOULDER := Vector3(0.38, 0.89, 0.12)
 const AXLE := Vector3(0.0, 4.8, 0.65)
-const LEAVES := [Color("188353"), Color("59ad3e"), Color("127269"), Color("97c444")]
-
-var _tool := SurfaceTool.new()
-
-
-func _begin() -> void:
-	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tool.set_smooth_group(-1)
-
-
-func _finish() -> ArrayMesh:
-	_tool.generate_normals()
-	_tool.index()
-	return _tool.commit()
-
-
-func _vertex(point: Vector3, ink: Color) -> void:
-	_tool.set_color(ink)
-	_tool.add_vertex(point)
-
-
-func _panel(bottom_left: Vector3, bottom_right: Vector3, top_right: Vector3, top_left: Vector3, lower: Color, upper: Color) -> void:
-	if bottom_left != bottom_right:
-		_vertex(bottom_left, lower)
-		_vertex(bottom_right, lower)
-		_vertex(top_right, upper)
-	if top_left != top_right:
-		_vertex(bottom_left, lower)
-		_vertex(top_right, upper)
-		_vertex(top_left, upper)
-
-
-func _turned(at: Vector3, axes: Basis, rings: Array, sides: int) -> void:
-	var last := PackedVector3Array()
-	var previous := INK
-	for ring: Array in rings:
-		var points := PackedVector3Array()
-		for edge in sides:
-			var angle := TAU * edge / sides
-			points.append(at + axes * Vector3(cos(angle) * ring[1], ring[0], sin(angle) * ring[1]))
-		if not last.is_empty():
-			for edge in sides:
-				var next := (edge + 1) % sides
-				_panel(last[edge], last[next], points[next], points[edge], previous, ring[2])
-		last = points
-		previous = ring[2]
-
-
-func _oval(at: Vector3, radii: Vector3, ink: Color, sides := 7, lean := 0.0) -> void:
-	var axes := Basis(Vector3.BACK, lean) * Basis.from_scale(radii)
-	_turned(at, axes, [[-1, 0, ink.darkened(0.28)], [-0.52, 0.86, ink.darkened(0.14)],
-		[0.24, 1, ink], [0.8, 0.64, ink], [1, 0, ink.lightened(0.12)]], sides)
-
-
-func _leaf(base: Vector3, reach: Vector3, height: float, width: float, ink: Color) -> void:
-	var side := reach.cross(Vector3.UP).normalized() * width
-	var belly := base + reach * 0.41 + Vector3.UP * height * 0.77
-	var fold := belly + Vector3.UP * width * 0.37
-	var bend := base + reach * 0.76 + Vector3.UP * height * 0.91
-	var tip := base + reach + Vector3.UP * height * 0.73
-	var root := Color("052f36")
-	var half := side * 0.61
-	_panel(base, base, fold, belly - side, root, ink.darkened(0.18))
-	_panel(base, base, belly + side, fold, root, ink.darkened(0.4))
-	_panel(belly - side, fold, bend, bend - half, ink.darkened(0.18), ink)
-	_panel(fold, belly + side, bend + half, bend, ink.darkened(0.4), ink.darkened(0.19))
-	_panel(bend - half, bend + half, tip, tip, ink, ink.lightened(0.15))
 
 
 func bed() -> ArrayMesh:
@@ -148,10 +76,10 @@ func rotor() -> ArrayMesh:
 	return _finish()
 
 
-func tender(floppy: bool) -> ArrayMesh:
+func tender(floppy: bool, cook := false) -> ArrayMesh:
 	_begin()
 	var fur := Color("925148") if floppy else Color("414663")
-	var scarf := Color("ff4455") if floppy else ENAMEL
+	var scarf := Color("ff4455") if floppy or cook else ENAMEL
 	var coat := Color("188b89") if floppy else Color("ef841d")
 	for side: float in [-1.0, 1.0]:
 		_oval(Vector3(0.23 * side, 0.17, 0.09), Vector3(0.24, 0.18, 0.35), INK)
@@ -179,7 +107,43 @@ func tender(floppy: bool) -> ArrayMesh:
 		_oval(Vector3(0.24 * side, 1.99, 0.34), Vector3(0.18, 0.15, 0.1), INK, 8)
 		_oval(Vector3(0.24 * side, 2.02, 0.41), Vector3(0.11, 0.076, 0.055), ENAMEL)
 	_oval(Vector3(0, 1.48, 0.59), Vector3(0.104, 0.07, 0.05), INK, 5)
+	if cook:
+		_turned(Vector3(0, 2.01, 0), Basis.IDENTITY, [[0, 0.38, LEATHER], [0.2, 0.36, CREAM],
+			[0.38, 0.39, CREAM], [0.54, 0.48, Color.WHITE], [0.55, 0, CREAM]], 9)
+		for puff in 6:
+			var angle := TAU * puff / 6.0
+			_oval(Vector3(0.31 * cos(angle), 2.56, 0.31 * sin(angle)), Vector3(0.3, 0.29, 0.3), CREAM)
+		_oval(Vector3(0, 2.65, 0), Vector3(0.43, 0.31, 0.43), Color.WHITE)
+		_oval(Vector3(0, 0.64, 0.35), Vector3(0.34, 0.42, 0.13), CREAM, 9)
 	return _finish()
+
+
+func cook_at(parent: Node3D, fire: Transform3D) -> MeshInstance3D:
+	var chef := _mount(parent, "Cook", tender(false, true), false)
+	chef.transform = fire.translated_local(Vector3(-2.38, 0, 0.41)).rotated_local(Vector3.UP, deg_to_rad(119.0))
+	_begin()
+	_oval(Vector3(-0.04, 0, 0.24), Vector3(0.18, 0.16, 0.37), BRASS)
+	var hand := Vector3(-0.1, 0.06, 0.54)
+	_oval(hand, Vector3(0.22, 0.21, 0.23), INK)
+	var rod := Basis(Vector3.UP, -0.53) * Basis(Vector3.RIGHT, PI / 2)
+	_turned(hand, rod, [[-0.42, 0, INK], [-0.39, 0.11, BRASS], [0.24, 0.1, LEATHER],
+		[0.32, 0.07, BRASS], [1.96, 0.04, INK], [2.04, 0, BRASS]], 7)
+	for index in 5:
+		var food := hand + rod.y * (0.53 + index * 0.28)
+		var glazes := [LEAVES[1], Color("ec4934"), BRASS, LEAVES[1], Color("ec4934")]
+		_turned(food, rod, [[-0.13, 0, LEATHER], [-0.11, 0.17, glazes[index]],
+			[0, 0.21, glazes[index]], [0.13, 0.16, glazes[index]], [0.14, 0, LEATHER]], 6)
+	var spit := _mount(chef, "Skewer", _finish(), false)
+	spit.position = SHOULDER
+	return spit
+
+
+func flying_disc(parent: Node3D) -> MeshInstance3D:
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-0.08, 0, LEATHER], [-0.08, 0.43, BRASS],
+		[-0.1, 0.53, Color("ed1043")], [-0.02, 0.56, Color("ed1043")], [0.04, 0.54, CREAM],
+		[0.12, 0.41, CREAM], [0.13, 0.35, BRASS], [0.14, 0.26, Color("ed1043")], [0.14, 0, Color("ed1043")]], 16)
+	return _mount(parent, "FlyingDisc", _finish(), false)
 
 
 func mitten() -> ArrayMesh:

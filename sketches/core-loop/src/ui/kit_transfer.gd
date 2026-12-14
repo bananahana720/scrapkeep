@@ -9,6 +9,8 @@ const KitArt := preload("res://src/ui/kit_art.gd")
 const DURATION := 0.72
 const POP := 1.12
 const LAND := 0.78
+const BREAK_AT := 0.1
+const BREAK_END := 0.58
 const CUTS := [
 	Vector2(0, 0), Vector2(0.24, 0), Vector2(0.36, 0), Vector2(0.67, 0), Vector2(0.91, 0),
 	Vector2(1, 0), Vector2(1, 0.43), Vector2(1, 0.63), Vector2(1, 1), Vector2(0.78, 1),
@@ -30,7 +32,7 @@ func _init() -> void:
 	hide()
 
 
-func launch(card: Control, emblem: Dictionary, destination: Rect2) -> void:
+func launch(card: Control, emblem: Dictionary, destination: Rect2) -> float:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var from := local * card.get_global_transform_with_canvas()
 	_source = from * Rect2(Vector2.ZERO, card.size)
@@ -41,11 +43,13 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2) -> void:
 	_ink = emblem.ink
 	show()
 	advance(0.0)
+	# Before the HUD has sockets, the next deal follows the shards directly.
+	return DURATION if _target.has_area() else DURATION * BREAK_END
 
 
 func advance(progress: float) -> void:
-	_t = progress
-	if _t >= 1.0:
+	_t = progress if _target.has_area() else progress * BREAK_END
+	if progress >= 1.0:
 		hide()
 	else:
 		queue_redraw()
@@ -59,9 +63,9 @@ func _draw() -> void:
 		var panel := Rect2(centre - _source.size * 0.5 * lerpf(1.0, POP, pop), _source.size * lerpf(1.0, POP, pop))
 		draw_texture_rect(KitArt.GLOW, panel.grow(62.0), false, Color(_ink, FlashGuard.alpha(light)))
 		draw_rect(panel, Color(Palette.LEDGER_CREAM, FlashGuard.info(light)), false, 8.0)
-	if _t < 0.1:
+	if _t < BREAK_AT:
 		return
-	var break_t := clampf((_t - 0.1) / 0.48, 0.0, 1.0)
+	var break_t := clampf(inverse_lerp(BREAK_AT, BREAK_END, _t), 0.0, 1.0)
 	if break_t < 1.0:
 		if _picture != null:
 			_shatter(break_t)
@@ -94,7 +98,14 @@ func _shatter(t: float) -> void:
 		for point in uv:
 			var arm := (point - middle) * size_px
 			pts.append(top + middle * size_px + offset + arm.rotated(spin) * (1.0 - t * 0.63))
-		draw_polygon(pts, colors, uv, _picture)
+		if _picture is AtlasTexture:
+			# A polygon uses sheet UVs, unlike draw_texture_rect on an atlas tile.
+			var tile := _picture as AtlasTexture
+			for j in uv.size():
+				uv[j] = (tile.region.position + uv[j] * tile.region.size) / tile.atlas.get_size()
+			draw_polygon(pts, colors, uv, tile.atlas)
+		else:
+			draw_polygon(pts, colors, uv, _picture)
 		draw_line(pts[0], pts[1], Color(_ink, fade), 2.5, true)
 
 

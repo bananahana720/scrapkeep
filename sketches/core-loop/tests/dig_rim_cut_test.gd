@@ -10,6 +10,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const PilotMask := preload("res://tools/pilot_mask.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
+const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 
 var t := T.new("dig_rim_cut_test")
 
@@ -30,10 +31,12 @@ func _run() -> void:
 	var scenery := DigScenery.build_park(holder, map, ground, 3)
 	var cut := scenery.get_node_or_null("RimCut") as Node3D
 	if t.check("the mine opens over the pit descent", cut != null):
-		_check_descent(cut, map, ground)
+		var fx := scenery.get_node("DigFx")
+		_check_descent(cut, map, ground, fx)
 		_check_scatter(map)
 		_check_lamps(cut)
-		_check_pump(cut, scenery.get_node("DigFx"))
+		_check_pump(cut, fx)
+		_check_exhaust(cut, fx)
 	holder.free()
 	quit(t.verdict())
 
@@ -52,13 +55,27 @@ func _check_scatter(map: ParkMap) -> void:
 	t.check("the outer shoulder still takes clutter", SetDressing.blocked(rows, shoulder, 0.0).is_empty())
 
 
+func _reach(cut: Node3D, socket: Node3D) -> float:
+	var pools = cut.get_node_or_null("WorkLights")
+	if pools != null:
+		for volume: Transform3D in pools.volumes:
+			if pools.to_global(volume.origin).distance_to(socket.global_position) < .01:
+				return volume.basis.x.length()
+	return 0.0
+
+
 func _check_lamps(cut: Node3D) -> void:
 	t.check("the passage adds no live combat lights", cut.find_children("*", "Light3D", true, false).is_empty())
 	var fixtures := cut.find_children("Flood_*", "Node3D", true, false)
 	fixtures.append_array(cut.find_children("Drive*", "Node3D", true, false).filter(
 		func(view): return view.name in [&"DriveLight", &"DriveSpill"]))
 	t.check("four cages and two drive sockets light the road", fixtures.size() == 6 and fixtures.all(
-		func(socket): return socket.get_node_or_null("Pool") is MeshInstance3D))
+		func(socket): return _reach(cut, socket) > 0.0))
+	var batch := cut.get_node_or_null("WorkLights") as MultiMeshInstance3D
+	var shafts := cut.get_node_or_null("DustShafts") as MultiMeshInstance3D
+	t.check("one static batch delivers the eighteen pools with their own colour and reach",
+		batch != null and batch.multimesh.instance_count == 18 and batch.multimesh.use_custom_data)
+	t.check("five openings share one dust volume mesh", shafts != null and shafts.multimesh.instance_count == 5)
 	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower", "SandstoneBenches"]:
 		var rock := cut.find_child(name, true, false) as MeshInstance3D
 		var amber := false
@@ -72,7 +89,7 @@ func _check_lamps(cut: Node3D) -> void:
 		t.check("%s carries warm and cold light" % name, amber and blue)
 
 
-func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
+func _check_descent(cut: Node3D, map: ParkMap, ground: Callable, fx) -> void:
 	t.check("the overhang adds no contact or trigger", cut.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var triangles := PackedVector3Array()
 	for view: MeshInstance3D in cut.find_children("*", "MeshInstance3D", true, false):
@@ -116,6 +133,8 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 		and seen >= stations.size() * float(map.park.landmark.sight_share), "%d of %d clear" % [seen, stations.size()])
 	t.check("the centre, both banks and the bailout have jump clearance", blocked.is_empty(), str(blocked.slice(0, 3)))
 	_check_undercut(cut, ground, mine)
+	_check_basin(cut, ground, mine)
+	_check_haul(cut, fx, mine)
 	var obstruction := TriangleMesh.new()
 	var ledge := BoxMesh.new()
 	ledge.size = Vector3(6.0, 1.0, 6.0)
@@ -159,11 +178,11 @@ func _check_undercut(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
 			var eye: Vector3 = ground.call(at.x, at.z, 2.7)
 			if _exposed(eye, target, ground) and mine.intersect_segment(eye, target).is_empty():
 				visible += 1
-			var pool := light.get_node_or_null("Pool") as MeshInstance3D
-			if pool != null:
+			var reach := _reach(cut, light)
+			if reach > 0.0:
 				var below := cut.to_global(Vector3(-15, 0, along))
 				var floor_point: Vector3 = ground.call(below.x, below.z, 0.0)
-				if floor_point.y < target.y and pool.to_local(floor_point).length() < 1.0:
+				if floor_point.y < target.y and target.distance_to(floor_point) < reach:
 					lit += 1
 		t.check("the chase camera sees successive %s lights across the drop" % pattern, visible >= 5, str(visible))
 		t.check("%s light reaches the lower riding line" % pattern, lit >= 2, str(lit))
@@ -177,6 +196,82 @@ func _exposed(eye: Vector3, target: Vector3, ground: Callable) -> bool:
 		if ground.call(point.x, point.z, 0.0).y > point.y:
 			return false
 	return true
+
+
+func _check_basin(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
+	var blocked := []
+	for along in range(137, 349, 2):
+		# A turn from the upper lip carries the ball all the way to the outside of the sump.
+		var west := 25 + roundi(95.0 * smoothstep(145.0, 238.0, along))
+		for offset in range(25, west + 1, 2):
+			var at := cut.to_global(Vector3(-offset, 0, along))
+			var feet: Vector3 = ground.call(at.x, at.z, .1)
+			if not _clear(mine, feet, 7.0):
+				blocked.append(Vector2i(offset, along))
+	t.check("the bank, sump and wide exit leave room to jump", blocked.is_empty(), str(blocked.slice(0, 3)))
+	var rim := cut.to_global(Vector3(0, 0, 185))
+	var low := cut.to_global(Vector3(-75, 0, 220))
+	var fall: float = ground.call(rim.x, rim.z, 0).y - ground.call(low.x, low.z, 0).y
+	t.check("the shaft descends more than fifty metres from the approach", fall > 50.0, str(fall))
+
+
+func _check_haul(cut: Node3D, fx, mine: TriangleMesh) -> void:
+	var lead := cut.get_node_or_null("LeadSkip") as Node3D
+	var iron := cut.find_child("HaulRail", true, false) as MeshInstance3D
+	var train := cut.get_node_or_null("OreTrain") as MultiMeshInstance3D
+	if not t.check("a train and its headlight run on the suspended line",
+			lead != null and iron != null and train != null and train.multimesh.instance_count > 1
+			and lead.get_node_or_null("Headlight") is MultiMeshInstance3D):
+		return
+	var rail := TriangleMesh.new()
+	rail.create_from_faces(iron.global_transform * iron.mesh.get_faces())
+	var misses := 0
+	var strikes := 0
+	var top := -INF
+	var bottom := INF
+	for frame in 200:
+		fx.drive_advanced.emit(frame * .1)
+		var pose := lead.global_transform
+		top = maxf(top, pose.origin.y)
+		bottom = minf(bottom, pose.origin.y)
+		for wheel in [-1.48, 1.48]:
+			var a := pose * Vector3(wheel, .4, 0)
+			var b := pose * Vector3(wheel, -.4, 0)
+			if rail.intersect_segment(a, b).is_empty():
+				misses += 1
+		for side in [-2.5, 0.0, 2.5]:
+			var sill := pose * Vector3(side, .35, 0)
+			var load_top := pose * Vector3(side, 5.75, 0)
+			if not mine.intersect_segment(sill, load_top).is_empty():
+				strikes += 1
+	t.check("both wheels stay on the rails through the return bend", misses == 0, str(misses))
+	t.check("the loaded skips clear the cliff and suspension lines", strikes == 0, str(strikes))
+	t.check("the skips travel between upper and lower workings", top - bottom > 48, str(top - bottom))
+
+
+func _check_exhaust(cut, fx) -> void:
+	var markers := SiteMarkers.new()
+	root.add_child(markers)
+	markers.plume_created.connect(cut.bind_plume)
+	var vent := {"key": "crew:undercut_lamps", "kind": "crew", "at": Vector3.ZERO}
+	var other := {"key": "crew:another", "kind": "crew", "at": Vector3.RIGHT * 45}
+	markers.sync([vent, other])
+	var steam: ShaderMaterial = markers.views[vent.key].material_override
+	var smoke: ShaderMaterial = markers.views[other.key].material_override
+	fx.drive_advanced.emit(1.0)
+	var before = steam.get_shader_parameter("stroke")
+	fx.drive_advanced.emit(2.0)
+	t.check("only the crew at the pump exhales with the crank",
+		smoke.shader == SiteMarkers.Shade and before != null and steam.get_shader_parameter("stroke") > before)
+	markers.fade_for(Vector3.ZERO)
+	var hidden: bool = not markers.views[vent.key].visible
+	markers.fade_for(Vector3.BACK * 60)
+	t.check("exhaust fades out on approach like other crew smoke", hidden and markers.views[vent.key].visible)
+	markers.sync([other], true)
+	markers.leave(SiteMarkers.LEAVE_S + .1)
+	t.check("breaking the home clears the exhaust and leaves its mark",
+		markers.leaving.is_empty() and markers.is_visited(vent.key) and not markers.views.has(vent.key))
+	markers.free()
 
 
 func _check_pump(cut: Node3D, fx) -> void:

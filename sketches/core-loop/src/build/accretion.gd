@@ -542,7 +542,7 @@ func _process(delta: float) -> void:
 	while i >= 0:
 		var fx: Dictionary = _flung[i]
 		fx["t"] += delta / FLING_SECONDS
-		var node: Node3D = fx["node"]
+		var node = fx["node"]
 		if fx["t"] >= 1.0 or not is_instance_valid(node):
 			if is_instance_valid(node):
 				node.queue_free()

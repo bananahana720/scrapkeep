@@ -1,0 +1,143 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const RollContact := preload("res://src/presentation/roll_contact.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
+const FLOOR_HALF := 40.0
+
+var t := T.new("roll_contact_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var floor_body := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(FLOOR_HALF * 2.0, 2.0, FLOOR_HALF * 2.0)
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	floor_body.add_child(collision)
+	floor_body.position.y = -1.0
+	root.add_child(floor_body)
+	var dust := FxLibrary.build("roll_dust")
+	root.add_child(dust)
+	var contact := RollContact.new(dust)
+	root.add_child(contact)
+	t.check("the shadow falls beneath the trail ink and the landing ring",
+		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
+	await physics_frame
+	await physics_frame
+	for hz in [60, 90, 120]:
+		_flight(hz, contact, dust)
+	floor_body.free()
+	contact.free()
+	dust.free()
+	_landing_sand()
+	quit(t.verdict())
+
+
+func _landing_sand() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var player := PlayerBall.new()
+	var events := GameEvents.new()
+	var vfx := Vfx.new()
+	for node in [player, events, vfx]:
+		world.add_child(node)
+	player.setup(Tuning.new(), events, Vector3.UP)
+	vfx.setup({"root": world, "player": player, "events": events, "run": null, "camera": null})
+	var wake := vfx.root.get_node("Fx_roll_dust_0") as GPUParticles3D
+	var burst := vfx.root.get_node("Burst_dust_0") as CPUParticles3D
+	player.state.grounded = true
+	vfx.anticipation_coil(Vector3.ZERO, Vector3.UP, 0.5, Color.WHITE)
+	t.check("a landing kicks up the same sand as the wake", burst.visible and wake.material_override != null
+		and burst.material_override == wake.material_override)
+	for i in int(Vfx.BURSTS.dust.pool):
+		vfx.burst("dust", Vector3.ONE, Color.WHITE, 4)
+	t.check("a recycled burst gets its own style back", burst.global_position == Vector3.ONE and burst.material_override == null)
+	world.free()
+
+
+func _diameter(contact: RollContact) -> float:
+	return contact.global_basis.x.length() * contact.mesh.get_aabb().size.x
+
+
+func _opacity(contact: RollContact) -> float:
+	return contact.get_instance_shader_parameter("opacity")
+
+
+func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var state := BallState.new()
+	var at := Vector3.UP * Tuning.RADIUS
+	state.grounded = true
+	state.velocity = Vector3.UP * 20.0
+	contact.clear()
+	contact.step(dt, at, state)
+	var width := _diameter(contact)
+	var strength := _opacity(contact)
+	t.check(label + "stationary footprint without sand", contact.visible and contact.global_position.is_zero_approx()
+		and width > 2.0 * Tuning.RADIUS and not dust.visible)
+	state.velocity = Vector3.FORWARD * 24.0
+	var starts := 0
+	for i in hz:
+		at += state.velocity * dt
+		if contact.step(dt, at, state):
+			starts += 1
+	t.eq(label + "one continuous wake", starts, 1)
+	t.check(label + "a settled shadow stays under a moving shell", contact.visible and contact.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS)
+		and is_equal_approx(_diameter(contact), width) and is_equal_approx(_opacity(contact), strength))
+	t.check(label + "the wake leaves the point of contact", dust.visible and dust.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS))
+	state.grounded = false
+	var above := at + Vector3.UP * 2.0
+	for i in roundi(hz * 0.2):
+		contact.step(dt, above, state)
+	t.check(label + "shadow stays on the floor, wider and fainter in flight", contact.visible
+		and contact.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS)
+		and _diameter(contact) > width and _opacity(contact) < strength)
+	t.check(label + "dust drifts after takeoff", dust.visible)
+	for i in roundi(hz * 0.2) - 1:
+		contact.step(dt, above, state)
+	t.check(label + "last grains finish their flight", dust.visible)
+	contact.step(dt, above, state)
+	t.check(label + "airborne wake ends after 0.4 s", not dust.visible)
+	contact.step(dt, above + Vector3.LEFT * (FLOOR_HALF + Tuning.RADIUS), state)
+	t.check(label + "no floating shadow over a void", not contact.visible)
+	state.grounded = true
+	contact.step(dt, at, state)
+	var pressed := _diameter(contact)
+	t.check(label + "landing tightens and darkens the shadow", contact.visible and pressed < width and _opacity(contact) > strength)
+	state.velocity = Vector3.ZERO
+	for i in roundi(hz * 0.1):
+		contact.step(dt, at, state)
+	t.near(label + "half-settled after 0.1 s", _diameter(contact), (width + pressed) * 0.5)
+	for i in roundi(hz * 0.1):
+		contact.step(dt, at, state)
+	t.near(label + "settled after 0.2 s", _diameter(contact), width)
+	state.grounded = false
+	contact.step(dt, at + Vector3.LEFT * (FLOOR_HALF + Tuning.RADIUS), state)
+	state.grounded = true
+	contact.step(dt, at, state)
+	t.check(label + "a one-frame gap cannot leave the shadow hidden", contact.visible)
+	t.near(label + "one missed contact cannot pulse", _diameter(contact), width)
+	state.contact_normal = Vector3(0.6, 0.8, 0.0)
+	state.velocity = Vector3.FORWARD * 22.0
+	contact.step(dt, at, state)
+	t.check(label + "banked shell and wake agree on the contact plane",
+		contact.global_basis.y.is_equal_approx(state.contact_normal)
+		and contact.global_position.is_equal_approx(at - state.contact_normal * Tuning.RADIUS)
+		and contact.global_position.is_equal_approx(dust.global_position))
+	t.check(label + "a warp starts a new wake at the destination", contact.step(dt, at + Vector3.RIGHT * 24.0, state)
+		and dust.global_position.is_equal_approx(at + Vector3.RIGHT * 24.0 - state.contact_normal * Tuning.RADIUS))
+	t.eq(label + "the presentation leaves velocity alone", state.velocity, Vector3.FORWARD * 22.0)
+	contact.clear()
+	t.check(label + "stage reset clears both reads", not contact.visible and not dust.visible)
+	t.check(label + "a paused frame cannot restart the wake", not contact.step(0.0, at, state) and not dust.visible)

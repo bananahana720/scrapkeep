@@ -28,8 +28,27 @@ const EXPOSED_FACES := {
 	"dam_west_lane_fin": SANDSTONE,
 	"dam_east_lane_fin": SANDSTONE,
 	"dam_training_wall_west": SANDSTONE,
+	"dam_training_wall_east": SANDSTONE,
+	"dam_plunge_pool": SANDSTONE,
+	"dam_pool_rock": SANDSTONE,
 	"dam_pool_pillar": SANDSTONE,
 	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
+	"dam_apron_kicker": preload("res://assets/park/spillway_deck.tres"),
+	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
+}
+const OUTFALLS := {
+	"landmark_dam": [
+		"res://assets/models/park/spillway_outfall.glb",
+		"res://assets/models/park/spillway_shingle.glb",
+		"res://assets/models/park/spillway_seep.glb",
+	],
+}
+const OUTFALL_SURFACES := {
+	"Cutbank": SANDSTONE,
+	"Foundry": preload("res://assets/park/spillway_foundry.tres"),
+	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
+	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }
 const W1_ARCH_SHADER_CODE := """shader_type spatial;
 render_mode diffuse_burley;
@@ -807,6 +826,15 @@ class ParkPass extends RefCounted:
 
 
 static func _plan(scenery: Node3D, sites, map) -> Array:
+	# The relief is authored in the same frame as its rideable terrain stamps.
+	for path in OUTFALLS.get(map.park["landmark"]["recipe"], []):
+		var works := (load(path) as PackedScene).instantiate()
+		scenery.add_child(works)
+		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+			GraphicsPreset.register_scenery(part)
+			for i in part.mesh.get_surface_count():
+				var slot := part.mesh.surface_get_material(i).resource_name
+				part.set_surface_override_material(i, OUTFALL_SURFACES[slot])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
 	var rows: Array = sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field")

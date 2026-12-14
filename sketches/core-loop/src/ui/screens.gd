@@ -122,6 +122,9 @@ var ending_sequence
 var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
+var _title_shade: ShaderMaterial
+var _play_plate: Wordmark.PlayPlate
+var _title_elapsed := 1.0
 var _state := ""
 var prologue_enabled := true
 var _prologue_line := -1
@@ -144,6 +147,7 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	_title_shade = Wordmark.sidebar()
 
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -382,6 +386,9 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
+	_play_plate = null
+	_title_elapsed = 1.0
+	_body.modulate.a = 1.0
 	_help.visible = false
 	_achievements.visible = false
 	_work_orders.visible = false
@@ -434,6 +441,8 @@ func _on_flow_changed(state: String) -> void:
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
 				_action("companion", "key_m", "Companion")
 			_action("quit", "key_esc", "Quit")
+			if game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not game.camera.reduced_motion:
+				_deal_title_rows(0.0)
 			_stamp()
 			_announce_ready()
 			if game.flow.saved_run_cause != "":
@@ -1267,6 +1276,11 @@ func _input(event: InputEvent) -> void:
 		var stage = game.presentation.get("title_stage")
 		if stage != null and (not event is InputEventJoypadMotion or absf(event.axis_value) > 0.2):
 			stage.reset_intro_idle()
+			var navigation: bool = event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion \
+				or (event is InputEventAction and event.action.begins_with("ui_"))
+			if _title_elapsed < 1.0 and navigation and event.is_pressed():
+				stage.skip_deck()
+				_deal_title_rows(1.0)
 	if game.launch_take != null and game.launch_take.busy():
 		get_viewport().set_input_as_handled()
 		return
@@ -1418,7 +1432,7 @@ func _action(id: String, key: String, words: String) -> void:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	if primary:
-		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
 		button.add_theme_font_size_override("font_size", UiTokens.BODY)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1688,6 +1702,7 @@ func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
 	_veil.anchor_right = Wordmark.COLUMN if title else 1.0
 	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	_veil.material = _title_shade if title else null
 	if title:
 		_fit_name()
 	else:
@@ -1752,13 +1767,35 @@ func _process(delta: float) -> void:
 	_deal_cards(delta)
 	if _glyph_device != Glyphs.device:
 		_sync_class_select_glyphs()
-	_thump_name()
+	_step_title(delta)
 	_update_enabled()
 
 
-func _thump_name() -> void:
+func _step_title(delta: float) -> void:
+	if _state != "title" or _play_plate == null:
+		return
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
-	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and _state == "title" and stage != null else 0.0)
+	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0)
+	_play_plate.breathe(delta, game.camera.reduced_motion)
+	if _title_elapsed >= 1.0:
+		return
+	if not _actions.visible or game.camera.reduced_motion:
+		_deal_title_rows(1.0)
+	elif stage == null or not stage.deck_opening():
+		_deal_title_rows(minf(1.0, _title_elapsed + delta))
+
+
+func _deal_title_rows(elapsed: float) -> void:
+	_title_elapsed = elapsed
+	var delay := 0.0
+	for button in _actions.get_children():
+		if button.has_meta("primary"):
+			continue
+		button.visible = elapsed > delay
+		button.modulate.a = smoothstep(delay, delay + 0.18, elapsed)
+		delay += 0.055
+	_body.visible = elapsed > delay and _body.text != ""
+	_body.modulate.a = smoothstep(delay, delay + 0.22, elapsed)
 
 
 func _update_enabled() -> void:

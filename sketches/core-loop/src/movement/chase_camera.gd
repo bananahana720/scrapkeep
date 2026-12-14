@@ -26,6 +26,8 @@ const ROLL_ARM := 8.1
 const ROLL_LIFT := 0.12
 const ROLL_LEAD_M := 2.1
 const ROLL_LEAD_RATE := 7.0
+const TURN_LEAD_M := 1.1
+const LOOK_HOLD := 0.65
 const ROLL_FOLLOW_GAIN := 11.0
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
@@ -107,6 +109,7 @@ var _glance_age := 0.0
 var _glance_from := Vector2.ZERO
 var _glance_drift := 0.0
 var _look_ahead := Vector3.ZERO
+var _look_hold := 0.0
 
 
 static func camera_body() -> AnimatableBody3D:
@@ -166,6 +169,8 @@ func look(relative: Vector2) -> void:
 
 
 func _turn(angle: Vector2) -> void:
+	if angle != Vector2.ZERO:
+		_look_hold = LOOK_HOLD
 	yaw -= angle.x
 	pitch = clampf(pitch - angle.y, -PI * 0.5, PI * 0.5)
 
@@ -200,6 +205,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 		arm.rotation = Vector3(pitch, 0.0, 0.0)
 	_previous_velocity = target.state.velocity
 	_look_ahead = Vector3.ZERO
+	_look_hold = 0.0
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
@@ -449,6 +455,17 @@ func _process(delta: float) -> void:
 		var lead := LOOK_AHEAD_MAX_M * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
 		lead_target = flat_vel.normalized() * lerpf(lead, ROLL_LEAD_M, rolling) * (1.0 - shoulder_blend)
 	var lead_rate := lerpf(LOOK_AHEAD_RATE, ROLL_LEAD_RATE, rolling)
+	_look_hold = maxf(0.0, _look_hold - delta)
+	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
+	if rolling > 0.0 and _look_hold <= 0.0 and not glancing():
+		var turn := flat_vel.dot(right) / flat_speed
+		if target.state.grounded:
+			var bank_side: float = target.state.contact_normal.dot(right)
+			if bank_side * turn > 0.0:
+				turn += bank_side * 0.27
+		var weight := rolling * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
+		lead_target += right * signf(turn) * TURN_LEAD_M * weight
+		lead_rate += 8.0 * weight
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
 	var anchor: Vector3 = target.shown_position() + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))

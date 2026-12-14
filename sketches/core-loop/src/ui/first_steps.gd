@@ -6,18 +6,23 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
 const DRIVE_LEARNED := 1.5
+const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_WORD := "DRIVE"
+const DRIVE_KEY := 36.0
+const DRIVE_GAP := 4.0
+const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const BALL_OFFSET := Vector2(-UiTokens.GAP_L, -34.0)
+const BALL_OFFSET := Vector2(-UiTokens.GAP_L - 16.0, -34.0)
 const KEY_H := 28.0
 const GAP := 6.0
 const WORD_SIZE := UiTokens.BODY
@@ -35,6 +40,7 @@ var profile
 var shown: Array = []
 var _placed: Array = []
 var _steered := 0.0
+var _lead_left := 0.0
 var _drive_done := false
 var _was_drawn := {}
 var _glance := {}
@@ -49,6 +55,7 @@ func setup(game_ref, profile_ref) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.events.run_started.connect(func(_class_id: String): new_run())
+	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		if game.flow.in_play() and core_open() and not game.player.harpoon_landing() and at.distance_to(game.flow.warden.global_position) <= SLAM_REACH:
 			profile.add_use("slam"))
@@ -58,6 +65,7 @@ func setup(game_ref, profile_ref) -> void:
 
 func new_run() -> void:
 	_steered = 0.0
+	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
 	_drive_done = false
 	shown = []
 	_was_drawn = {}
@@ -69,18 +77,28 @@ func retired(id: String) -> bool:
 	return profile.uses(id) >= RETIRE_AFTER[id]
 
 
+func drive_leads() -> bool:
+	return _lead_left > 0.0 and _can_teach_drive()
+
+
+func _can_teach_drive() -> bool:
+	return not _drive_done and game.flow.in_stage() and not game.flow.engaged()
+
+
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	return warden != null and warden.has_method("staggered") and warden.staggered()
 
 
-func step(delta: float) -> void:
+func step(delta: float, stage_card := false) -> void:
 	shown = []
 	if game == null or not game.flow.in_play():
 		_was_drawn = {}
 		return
 	var player = game.player
-	if not _drive_done and not retired("roll") and not game.flow.engaged():
+	if _lead_left > 0.0 and visible and not stage_card:
+		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
+	if _can_teach_drive() and not retired("roll"):
 		if player.intent.move.length() > STEER_DEADZONE:
 			_steered += delta
 		if _steered >= DRIVE_LEARNED:
@@ -173,16 +191,31 @@ func _streak(cam: Camera3D, ball_world: Vector3) -> Dictionary:
 
 func _drive_parts() -> Array:
 	var parts: Array = []
+	var keys := Vector2.ZERO
 	if Glyphs.is_pad():
-		parts.append({"key": Glyphs.of("roll")})
+		keys = Vector2.ONE * 54.0
+		parts.append({"key": Glyphs.of("roll"), "at": Vector2(keys.x * 0.5, 0), "down": false})
 	else:
-		for action in DRIVE_ACTIONS:
-			parts.append({"key": Glyphs.of_action(action, "key_w")})
-	parts.append({"word": DRIVE_WORD})
+		# Match the physical cluster, including the player's rebound keys.
+		var move: Vector2 = game.player.intent.move
+		move.y = -move.y
+		keys.y = DRIVE_KEY * 2.0 + DRIVE_GAP
+		for i in DRIVE_ACTIONS.size():
+			var key := Glyphs.of_action(DRIVE_ACTIONS[i], "key_w")
+			var width := Keycap.size_of(key, DRIVE_KEY).x
+			var at := Vector2(keys.x + width * 0.5, (DRIVE_KEY + DRIVE_GAP) * 0.5)
+			parts.append({"key": key, "at": at, "down": move.dot(DRIVE_DIRS[i]) > STEER_DEADZONE})
+			if i > 0:
+				keys.x += width + DRIVE_GAP
+		keys.x -= DRIVE_GAP
+		parts[0].at = parts[2].at * Vector2(1, -1)
+	parts.append({"word": DRIVE_WORD, "cluster": keys})
 	return parts
 
 
 func _add(id: String, world: Vector3, offset: Vector2, align: String, parts: Array) -> void:
+	if not visible:
+		return
 	var camera = game.get("camera")
 	if camera != null:
 		var cam: Camera3D = camera.cam
@@ -192,6 +225,8 @@ func _add(id: String, world: Vector3, offset: Vector2, align: String, parts: Arr
 
 
 static func row_width(parts: Array) -> float:
+	if not parts.is_empty() and parts.back().has("cluster"):
+		return parts.back().cluster.x + UiFonts.width(DRIVE_WORD, UiTokens.LABEL) + 46.0
 	var w := 0.0
 	for part in parts:
 		w += Keycap.size_of(part["key"], KEY_H).x + GAP if part.has("key") else UiFonts.width(part["word"], WORD_SIZE) + GAP * 2.0
@@ -230,7 +265,7 @@ func word_rects() -> Array[Rect2]:
 		if lesson.has("dir") or lesson["parts"].is_empty():
 			continue
 		var w := row_width(lesson["parts"])
-		var h := maxf(KEY_H, float(WORD_SIZE))
+		var h: float = lesson.parts.back().cluster.y if lesson.parts.back().has("cluster") else KEY_H
 		out.append(Rect2(Vector2(float(lesson["at"].x), float(lesson["at"].y) - h * 0.5), Vector2(w, h)))
 	return out
 
@@ -245,7 +280,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var dt := _phys_accum
 	_phys_accum = 0.0
-	step(dt)
+	step(dt, _lead_left > 0.0 and game.hud.launch_card.showing())
 
 
 func _placements() -> Array:
@@ -290,6 +325,9 @@ func _draw() -> void:
 		if lesson.has("dir"):
 			_draw_streak(lesson, live)
 			continue
+		if lesson.parts.back().has("cluster"):
+			_draw_drive(lesson.at, lesson.parts)
+			continue
 		var x: float = lesson["at"].x
 		var y: float = lesson["at"].y
 		for part in lesson["parts"]:
@@ -301,6 +339,26 @@ func _draw() -> void:
 				var word: String = part["word"]
 				UiDraw.text(self, x, y, word, WORD_SIZE, live)
 				x += UiFonts.width(word, WORD_SIZE) + GAP * 2.0
+
+
+func _draw_drive(at: Vector2, parts: Array) -> void:
+	var width: float = parts.back().cluster.x
+	var end := at.x + row_width(parts)
+	var x := at.x + width + 8.0
+	var tab := Rect2(x, at.y - 21.0, end - x, 42.0)
+	UiDraw.pill(self, tab, Palette.CHARCOAL, Palette.COPPER)
+	UiDraw.text(self, x + 9.0, at.y, DRIVE_WORD, UiTokens.LABEL, Palette.LEDGER_CREAM)
+	for i in 2:
+		var tip := Vector2(end - 7.0 - i * 8.0, at.y)
+		draw_polyline(PackedVector2Array([tip + Vector2(-6, -9), tip, tip + Vector2(-6, 9)]), Palette.SODIUM, 4.0, true)
+	for i in parts.size() - 1:
+		var key: Dictionary = parts[i]
+		var centre: Vector2 = at + key.at
+		var height := width if parts.size() == 2 else DRIVE_KEY
+		Keycap.draw(self, centre, key.key, Palette.CHARCOAL, height,
+			Palette.SODIUM if key.down else Palette.LEDGER_CREAM, Palette.COPPER)
+		if key.down:
+			draw_line(centre + Vector2(-7, 13), centre + Vector2(7, 13), Palette.CHARCOAL, 3.0)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

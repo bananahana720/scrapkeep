@@ -57,13 +57,41 @@ func _run() -> void:
 	_t.near("the name rests straight", screens._title.rotation, 0.0, 0.001)
 	_t.near("the name rests at full size", screens._title.scale.x, 1.0, 0.001)
 
+	var stage = game.presentation.title_stage
+	game.set_meta(&"intro_hold", true)
+	stage.intro_hold = true
+	game.flow.show_title()
+	screens._process(0.2)
+	_t.check("only Play is available before navigation", screens.button_for("start").visible and not screens.button_for("camp").visible)
+	var down := InputEventKey.new()
+	down.keycode = KEY_DOWN
+	down.pressed = true
+	screens._input(down)
+	stage.open_deck()
+	_t.check("navigation reveals all choices and cancels the camera move", screens.button_for("quit").visible and not stage.deck_opening() and stage.camera.fov == 39.0)
+	stage.release_intro()
+
+	stage.intro_hold = true
+	game.flow.show_title()
+	screens._process(0.2)
+	screens.button_for("start").grab_focus()
+	var next := InputEventAction.new()
+	next.action = &"ui_focus_next"
+	next.pressed = true
+	root.push_input(next, true)
+	_t.check("scripted navigation during the reveal focuses Camp", screens.button_for("camp").has_focus())
+	stage.release_intro()
+	game.remove_meta(&"intro_hold")
+
 	game.flow.press_start()
 	await _frames(3)
 	_t.eq("Play opens pilot select", game.flow.state_name(), "class_select")
 
 	game.camera.reduced_motion = true
+	game.set_meta(&"intro_hold", true)
 	game.flow.show_title()
 	await _frames(2)
+	_t.check("reduced motion shows every choice immediately", screens.button_for("quit").visible and screens.button_for("quit").modulate.a == 1.0)
 	_t.check("reduced motion shows the name at rest at once", screens._title.scale == Vector2.ONE and screens._title.rotation == 0.0,
 		"rotation %s scale %s" % [screens._title.rotation, screens._title.scale])
 	game.free()
