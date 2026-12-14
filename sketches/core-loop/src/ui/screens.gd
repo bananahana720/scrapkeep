@@ -35,6 +35,7 @@ const DeathCause := preload("res://src/core/death_cause.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ChasePlate := preload("res://src/ui/chase_plate.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const VictorySeal := preload("res://src/ui/victory_seal.gd")
 
 
 const FADE_IN := 0.3
@@ -74,6 +75,7 @@ const MEMO_SERIAL := 48
 
 var game
 var _victory_boss := {}
+var _seal: VictorySeal
 var _veil_wait := 0.0
 var _still_wait := false
 
@@ -377,6 +379,13 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
+	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
+	if _seal != null:
+		_seal.hide()
+		_seal.queue_free()
+		_seal = null
+		_title.add_theme_font_override("font", UiFonts.bold())
+		_body.remove_theme_constant_override("outline_size")
 	if _walking:
 		_stop_walk()
 	if is_instance_valid(ending_sequence):
@@ -492,6 +501,9 @@ func _on_flow_changed(state: String) -> void:
 		"victory":
 			var boss := _beaten_boss()
 			_victory_boss = boss
+			if VictorySeal.awarded(game.run.parts, boss):
+				_seal = VictorySeal.new()
+				_veil.add_child(_seal)
 			_show(String(boss.get("title", "BOSS ROUTED")), EventKinds.color("boss_defeated"), String(boss.get("victory", "")))
 			_mark.text = String(boss.get("stamp", ""))
 			if _mark.text != "":
@@ -499,6 +511,10 @@ func _on_flow_changed(state: String) -> void:
 				_stamp(_mark)
 		"summary":
 			var body := String(game.run.summary()["class"])
+			if game.flow.run_won and VictorySeal.earned(game.run.parts):
+				_seal = VictorySeal.new()
+				_veil.add_child(_seal)
+				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and game.camera != null and not game.camera.reduced_motion)
 			var memo := ""
 			if not game.flow.run_won and game.flow.death_cause != "":
 				body += "\n" + game.flow.death_cause
@@ -1393,6 +1409,10 @@ func _pad_enters_title(event: InputEvent) -> bool:
 
 func _show(title: String, color: Color, body: String) -> void:
 	var named := title == TITLE and _wordmark.texture != null
+	if _seal != null:
+		_title.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.KEEPER))
+		if _state == "victory":
+			_body.add_theme_constant_override("outline_size", 4)
 	_title.text = title
 	_title.visible = title != ""
 	_title.add_theme_color_override("font_color", Color.TRANSPARENT if named else color)
@@ -1455,7 +1475,8 @@ func _show_comic_page(page: Dictionary) -> void:
 	var comic: Control = load(COMIC_PAGE_PATH).new()
 	comic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_comic_row.add_child(comic)
-	_comic_row.move_child(comic, 0)
+	if _seal == null:
+		_comic_row.move_child(comic, 0)
 	if is_instance_valid(_chase):
 		_comic_row.move_child(_chase, 0)
 	_fit_comic()
@@ -1486,7 +1507,7 @@ static func comic_height(screen_h: float, body_lines: int, line_h: float) -> flo
 
 func comic_page() -> Control:
 	for child in _comic_row.get_children():
-		if child != _tip and child != _chase:
+		if child != _tip and child != _chase and (_seal == null or not _seal.reserves(child)):
 			return child
 	return null
 
@@ -1687,7 +1708,8 @@ func _fade(show: bool) -> void:
 		visible = true
 		_content.modulate.a = 0.0
 		_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var delay := VictorySeal.REVEAL_DELAY if _seal != null and _seal.is_processing() else 0.0
+		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_content, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -1705,6 +1727,11 @@ func _layout_backdrop() -> void:
 		_fit_name()
 	else:
 		_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if _seal != null and _state == "victory":
+			_veil.color = Color(VictorySeal.INK, 0.22)
+			_content.anchor_top = 0.62
+		elif _seal != null:
+			_veil.color = Color(VictorySeal.INK, 0.91)
 		_content.add_theme_constant_override("separation", 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1752,6 +1779,9 @@ func _process(delta: float) -> void:
 	_guard = maxf(0.0, _guard - delta)
 	_step_veil_wait(delta)
 	_step_still_wait()
+	if _seal != null and _state == "victory":
+		var ceremony = game.presentation.get("ceremony") if game.presentation != null else null
+		_seal.visible = ceremony == null or not ceremony.active()
 	if ending_open():
 		_ending_left = maxf(0.0, _ending_left - delta)
 		if game.bot_driven and _ending_left <= 0.0:

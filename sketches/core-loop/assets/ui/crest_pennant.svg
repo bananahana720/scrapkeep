@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="840" height="680" viewBox="0 0 420 340">
+  <defs>
+    <linearGradient id="cloth">
+      <stop stop-color="#0c3239"/><stop offset=".08" stop-color="#156467"/><stop offset=".4" stop-color="#104048"/>
+      <stop offset=".62" stop-color="#0d333d"/><stop offset=".9" stop-color="#166064"/><stop offset="1" stop-color="#10262b"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#ffed99"/><stop offset=".24" stop-color="#c57934"/><stop offset=".52" stop-color="#ffc263"/>
+      <stop offset=".82" stop-color="#ffedaa"/><stop offset="1" stop-color="#b45724"/>
+    </linearGradient>
+    <linearGradient id="rod" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fbb858"/><stop offset=".23" stop-color="#fff5c5"/><stop offset=".45" stop-color="#da902c"/>
+      <stop offset=".68" stop-color="#7a311b"/><stop offset="1" stop-color="#d38532"/>
+    </linearGradient>
+    <g id="half">
+      <path d="M93 18H210V283L94 332Z" fill="url(#cloth)"/>
+      <path d="M93 18H210V282L94 332Z" fill="#081d29" opacity=".34"/>
+      <path d="M93 18V332L210 283" fill="none" stroke="#071923" stroke-width="8"/>
+      <path d="M98 19V324L210 277" fill="none" stroke="#eaa34b" stroke-width="3"/>
+      <path d="M106 22V312L210 269" fill="none" stroke="#64e1cb" stroke-width="3"/>
+      <path d="M113 18L128 21V294L113 302ZM138 18V287L143 285V18Z" fill="#36a696" opacity=".48"/>
+      <path d="M110 25H210V62L110 88ZM110 283L210 233V264L110 304Z" fill="#021a29" opacity=".6"/>
+      <path d="M109 32H204L161 43H109ZM109 49H144L131 60H109Z" fill="#75cdac"/>
+      <path d="M144 12H210V26H79V12Z" fill="url(#rod)" stroke="#051c22" stroke-width="4"/>
+      <path d="M110 10H146L141 33H115Z" fill="#081920" stroke="#061923" stroke-width="5"/>
+      <path d="M111 9H145L141 30H115Z" fill="url(#cloth)" stroke="#f8c464" stroke-width="2"/>
+      <path d="M78 6H91V32H78L72 23V13Z" fill="url(#brass)" stroke="#081721" stroke-width="4"/>
+      <path d="M19 214L73 219L114 278L13 273L28 246Z" fill="#082831" stroke="#051720" stroke-width="5"/>
+      <path d="M26 220L66 224L70 232L30 229ZM27 261L97 264L100 272L23 268Z" fill="#e89945"/>
+      <path d="M54 251L99 277L99 257Z" fill="#020c17"/>
+    </g>
+    <g id="bolt" stroke="#061926" stroke-width="3">
+      <path d="M-5 -7H5L9 0L5 7H-5L-9 0Z" fill="url(#rod)"/>
+      <path d="M-4 3L4 -3"/>
+    </g>
+  </defs>
+  <use xlink:href="#half"/><use xlink:href="#half" transform="translate(420,0) scale(-1,1)"/>
+  <path d="M201 13H219V26H201Z" fill="url(#rod)"/>
+  <path d="M43 213L56 200H364L377 213V251L364 264H56L43 251Z" fill="#061721" stroke="#061721" stroke-width="7"/>
+  <path d="M45 214L57 202H363L375 214V248L363 260H57L45 248Z" fill="url(#brass)"/>
+  <path d="M50 215L59 206H361L370 215V247L361 255H59L50 247Z" fill="#0b2028"/>
+  <path d="M57 215L62 210H358L363 215Z" fill="#205059"/>
+  <use xlink:href="#bolt" x="64" y="231"/><use xlink:href="#bolt" x="356" y="231"/>
+  <path d="M210 251L230 269L210 289L190 269Z" fill="url(#brass)" stroke="#061721" stroke-width="4"/>
+  <path d="M210 258L221 269L210 280L199 269Z" fill="#6cfff0" stroke="#061721" stroke-width="4"/>
+</svg>

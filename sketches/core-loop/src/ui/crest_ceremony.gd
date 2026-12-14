@@ -11,6 +11,7 @@ const GLOW := preload("res://assets/ui/crest_glow.svg")
 const INK := Color("071923")
 const GOLD := Color("ffcf71")
 const IVORY := Color("fff1c7")
+const SPAN := Vector2(980, 440)
 
 
 static func _land(progress: float, start: float, span: float) -> float:
@@ -24,6 +25,25 @@ static func pose(build: float, burst_s: float, reduced: bool) -> Dictionary:
 	return {"plate": _land(assembled, 0.0, 0.24), "portrait": _land(assembled, 0.16, 0.2),
 		"port": _land(assembled, 0.34, 0.26), "starboard": _land(assembled, 0.47, 0.26),
 		"lift": lift, "strike": strike, "charge": smoothstep(0.68, 1.0, assembled)}
+
+
+static func dock(screen: Vector2) -> Rect2:
+	var size := SPAN * minf(screen.x / 1600.0, screen.y / 900.0) * 0.61
+	return Rect2(screen * Vector2(0.5, 0.19) - size * 0.5, size)
+
+
+static func seal(canvas: Control, bounds: Rect2, shine_s: float) -> void:
+	var centre := bounds.get_center()
+	var scale := bounds.size.x / SPAN.x
+	canvas.draw_set_transform(centre, 0.0, Vector2.ONE * scale)
+	_glow(canvas, Vector2.ZERO, Vector2(610, 350), Color(Palette.ARC, 0.32))
+	_glow(canvas, Vector2.ZERO, Vector2(387, 336), Color(GOLD, 0.57))
+	_emblem(canvas, centre, scale, pose(1.0, 1.0, true), 1.0)
+	canvas.draw_set_transform(centre, 0.0, Vector2.ONE * scale)
+	_glint(canvas, Vector2(0, 170), shine_s, 1.0)
+	_glint(canvas, Vector2(-448, -106), shine_s - 0.12, 1.0)
+	_glint(canvas, Vector2(448, -106), shine_s - 0.12, 1.0)
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: float, burst_s: float, fade: float, reduced: bool) -> void:
@@ -40,14 +60,13 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	if not reduced:
 		_sparks(canvas, build, burst_s, alpha)
 	var size := scale * (1.0 + 0.16 * strike - 0.06 * float(state.charge) * (1.0 - float(state.lift)))
-	_wing(canvas, centre, -size, state.port, alpha)
-	_wing(canvas, centre, size, state.starboard, alpha)
-	var arrive := 1.0 - float(state.plate)
-	canvas.draw_set_transform(centre, -0.92 * arrive, Vector2.ONE * size * (1.0 + 0.65 * arrive))
-	canvas.draw_texture_rect(PLATE, Rect2(-220, -220, 440, 440), false, Color(Color.WHITE, alpha))
-	var press := 1.0 - float(state.portrait)
-	canvas.draw_set_transform(centre, 0.12 * press, Vector2.ONE * size * (1.0 + 0.85 * press))
-	canvas.draw_texture_rect(BRINDLE, Rect2(-180, -180, 360, 360), false, Color(Color.WHITE, alpha * (1.0 - press)))
+	if card.get("dock", false) and not reduced:
+		var destination := dock(screen)
+		var travel := smoothstep(0.0, 1.0, 1.0 - fade)
+		centre = centre.lerp(destination.get_center(), travel)
+		size = lerpf(size, destination.size.x / SPAN.x, travel)
+		alpha = 1.0
+	_emblem(canvas, centre, size, state, alpha)
 	if not reduced:
 		canvas.draw_set_transform(centre, 0.0, Vector2.ONE * size)
 		_glint(canvas, Vector2(-114, -158), build - 0.68, alpha)
@@ -58,6 +77,17 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	if burst_s > 0.0:
 		var caption := screen * 0.5 + Vector2(0, 160 + 35 * (1.0 - float(state.lift))) * scale
 		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2))
+
+
+static func _emblem(canvas: Control, centre: Vector2, size: float, state: Dictionary, alpha: float) -> void:
+	_wing(canvas, centre, -size, state.port, alpha)
+	_wing(canvas, centre, size, state.starboard, alpha)
+	var arrive := 1.0 - float(state.plate)
+	canvas.draw_set_transform(centre, -0.92 * arrive, Vector2.ONE * size * (1.0 + 0.65 * arrive))
+	canvas.draw_texture_rect(PLATE, Rect2(-220, -220, 440, 440), false, Color(Color.WHITE, alpha))
+	var press := 1.0 - float(state.portrait)
+	canvas.draw_set_transform(centre, 0.12 * press, Vector2.ONE * size * (1.0 + 0.85 * press))
+	canvas.draw_texture_rect(BRINDLE, Rect2(-180, -180, 360, 360), false, Color(Color.WHITE, alpha * (1.0 - press)))
 
 
 static func _wing(canvas: Control, centre: Vector2, signed_size: float, lock: float, alpha: float) -> void:

@@ -1496,7 +1496,7 @@ static func display_name(part_id: String) -> String:
 
 
 const TOKENS := {
-	"admirals_crest": {"name": "Admiral's Crest", "verb": "Fleet property. Yours now.", "stamp": "TROPHY"},
+	"admirals_crest": {"name": "Admiral's Crest", "verb": "Fleet property. Yours now.", "stamp": "TROPHY", "boss": "brindle"},
 }
 
 

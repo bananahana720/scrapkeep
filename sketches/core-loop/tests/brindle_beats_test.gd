@@ -155,6 +155,7 @@ func _first_run() -> void:
 	_t.check("22 the window grows by the rout and sign-on, capped", is_equal_approx(hold, clampf(expect, 0.0, Cues.HOLD_CAP)) and is_equal_approx(flow._victory_left, Flow.VICTORY_SECONDS + hold),
 		"hold %.2f, left %.2f" % [hold, flow._victory_left])
 	_t.check("23 the victory card waits over the world", screens != null and not screens.visible and flow.victory_veil == Rows.length("brindle_rout", false), "veil %.2f" % flow.victory_veil)
+	_t.check("23a the earned crest waits with the victory card", screens._seal != null and not screens._seal.is_visible_in_tree())
 	player.advance(0.1)
 	_t.check("23b the fall holds the crest without a word over the catch", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().is_empty() and player.reading("brindle_rout"),
 		"%s %s %s" % [flow.state_name(), player.id, player.live_kinds()])
@@ -181,11 +182,14 @@ func _first_run() -> void:
 	_t.check("27 the run log carries the hold the beats paid", absf(paid - hold) < 0.02, "paid %.2f of %.2f in %s" % [paid, hold, str(log.map(func(e): return [e.id, e.held]))])
 	flow.physics_step(flow._victory_left + 0.01)
 	_t.check("28 the window closes on time", flow.state_name() != "victory", flow.state_name())
+	_t.check("29 the completed run pins its own crest", flow.state_name() == "summary" and screens._seal != null
+		and screens._comic_row.has_node("SealSlot") and screens.comic_page() != screens._comic_row.get_node("SealSlot"), flow.state_name())
 
 
 func _repeat_run() -> void:
 	var player = _player()
 	Harness.start_run(_game)
+	_t.check("29b the next run clears the prior seal", _game.screens._seal == null and not _game.screens._comic_row.has_node("SealSlot"))
 	player.stop_all()
 	_to_arena()
 	_t.check("30 a second run's arrival is the short form", player.playing and player.id == "brindle_arrival" and player.short, "%s short %s" % [player.id, player.short])

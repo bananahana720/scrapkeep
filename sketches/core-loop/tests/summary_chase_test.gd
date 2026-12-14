@@ -103,10 +103,12 @@ func _on_summary() -> void:
 	await _frames(10)
 	_game.combat.heft_override = 0.05
 	_game.flow._engage()
+	_game.run.parts.append(preload("res://src/boss/boss_rules.gd").CREST_PART)
 	_game.run.damage(9999.0, "warden")
 	await _frames(6)
 	var screens = _game.screens
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
+	_t.check("a loss never seals the run, even carrying an earlier trophy", screens._seal == null and not screens._comic_row.has_node("SealSlot"))
 	var codex = _game.ctx.codex
 	var profile = _game.ctx.profile
 	var sitting: bool = _game.tuning != null and _game.tuning.sitting()

@@ -553,6 +553,8 @@ func _close(now: int) -> void:
 	_active["phase"] = "out"
 	_active["close"] = now
 	view.ceremony["close_ms"] = now
+	if view.card.get("crest", false) and ctx.flow.state_name() == "victory":
+		view.card["dock"] = true
 	_hold(false)
 	_arm(_active["find"])
 

@@ -8,6 +8,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
+const VictorySeal := preload("res://src/ui/victory_seal.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PartName := preload("res://src/ui/part_name.gd")
@@ -69,7 +70,12 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _check_crest() -> void:
+	var held := [BossRules.CREST_PART]
+	var admiral := {"kind": "brindle"}
+	_report("only the defeated Admiral yields this seal", VictorySeal.awarded(held, admiral) and not VictorySeal.awarded([], admiral)
+		and not VictorySeal.awarded(held, {"kind": "mind"}) and not VictorySeal.earned(["hot_rivets"]), "the run must hold the matching trophy")
 	for hz in [60, 90, 120]:
+		_check_pin.call_deferred(hz)
 		var probe := Ceremony.new()
 		probe.view = Ceremony.RewardView.new()
 		probe.add_child(probe.view)
@@ -86,6 +92,38 @@ func _check_crest() -> void:
 	var still := CrestCeremony.pose(0.0, -1.0, true)
 	_report("reduced motion", still == CrestCeremony.pose(1.0, 0.1, true) and still.starboard == 1.0 and still.strike == 0.0,
 		"the complete crest stays still through reveal")
+
+
+func _check_pin(hz: int) -> void:
+	var screen := Vector2(1280, 720)
+	var slot := Rect2(440, 280, 400, 360)
+	var row := HBoxContainer.new()
+	var seal := VictorySeal.new()
+	root.add_child(row)
+	root.add_child(seal)
+	seal.pin(row, true)
+	var last := CrestCeremony.dock(screen)
+	var continuous := VictorySeal.placement(screen, slot, 0.0).is_equal_approx(last)
+	var landed := -1.0
+	for frame in hz:
+		seal._process(1.0 / hz)
+		var current := VictorySeal.placement(screen, slot, seal._elapsed)
+		continuous = continuous and current.position.y >= last.position.y and current.size.x <= last.size.x
+		if landed < 0.0 and current.is_equal_approx(VictorySeal.placement(screen, slot, 1.0)):
+			landed = seal._elapsed
+		last = current
+	_report("%d Hz crest stays intact from victory to the page" % hz, continuous and slot.encloses(last) and is_equal_approx(landed, 0.4)
+		and not seal.is_processing(), "pinned after %.3f seconds" % landed)
+	row.hide()
+	var hidden := not seal.visible
+	row.show()
+	_report("%d Hz the ending hides the seal with its slot" % hz, hidden and seal.visible, "honours row visibility")
+	seal.free()
+	var still := VictorySeal.new()
+	still.pin(row, false)
+	_report("%d Hz reduced motion pins without travel or glint" % hz, not still.is_processing() and still._elapsed >= VictorySeal.TRAVEL + VictorySeal.SETTLE, "no animated frames")
+	still.free()
+	row.free()
 
 
 func _check_slice_hints() -> void:
