@@ -19,6 +19,9 @@ import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
 import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
 import {
   capture,
+  COORD_FILM_QUEUE_DIR,
+  COORD_FILM_SLOTS,
+  coordSlotLock,
   findLane,
   PERF_LOCK,
   REPO_ROOT,
@@ -239,6 +242,9 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
         ahead: new Set(),
+        slots: COORD_FILM_SLOTS,
+        slotLock: coordSlotLock,
+        queueDir: COORD_FILM_QUEUE_DIR,
       }),
     { repo },
   );
