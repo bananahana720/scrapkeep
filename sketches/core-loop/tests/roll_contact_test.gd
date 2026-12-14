@@ -5,6 +5,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -37,6 +38,7 @@ func _run() -> void:
 	await physics_frame
 	for hz in [60, 90, 120]:
 		_flight(hz, contact, dust)
+		_water(hz, contact, dust)
 	floor_body.free()
 	contact.free()
 	dust.free()
@@ -85,6 +87,22 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 	glass.show_speed(18.0, false)
 	var full: float = glass.get_instance_shader_parameter("strength")
 	t.check("the canopy comes in as the shell gathers speed", glass.visible and half > 0.0 and full > half)
+	var roll := RollResponse.new()
+	roll.kind = RollResponse.BASALT
+	roll.weight = 0.75
+	roll.gear = 3
+	roll.vault = 0.8
+	glass.show_speed(18.0, false, roll)
+	var trim: Vector4 = glass.get_instance_shader_parameter("fittings")
+	t.check("the rotating brass registers gear, heft and vault", trim.x == 0.75 and trim.y == 3.0 and trim.z > 0.0 and trim.w == 0.0)
+	t.eq("hot stone shows warm enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.BASALT])
+	roll.clear()
+	roll.kind = RollResponse.CLOUD
+	roll.diving = true
+	glass.show_speed(22.0, false, roll)
+	trim = glass.get_instance_shader_parameter("fittings")
+	t.check("a plunge glows without carrying old gear", trim.w > 0.0 and trim.x == 0.0 and trim.y == 0.0 and trim.z == 0.0)
+	t.eq("cloud deck shows ice enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.CLOUD])
 	mount.rotate_x(PI * 0.6)
 	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))
 	glass.show_speed(18.0, true)
@@ -171,3 +189,31 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	contact.clear()
 	t.check(label + "stage reset clears both reads", not contact.visible and not dust.visible)
 	t.check(label + "a paused frame cannot restart the wake", not contact.step(0.0, at, state) and not dust.visible)
+
+
+func _water(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var state := BallState.new()
+	var roll := RollResponse.new()
+	var at := Vector3.UP * Tuning.RADIUS
+	roll.contact = true
+	contact.step(dt, at, state, roll)
+	var size := _diameter(contact)
+	var opacity := _opacity(contact)
+	roll.weight = 1.0
+	contact.step(dt, at, state, roll)
+	t.check(label + "a heavier shell has a broader, darker footprint", _diameter(contact) > size and _opacity(contact) > opacity)
+	roll.kind = RollResponse.WATER
+	roll.point = Vector3.UP * 0.5
+	state.velocity = Vector3.DOWN * 15.0
+	contact.step(dt, at, state, roll)
+	t.check(label + "a vertical entry throws spray at the surface", dust.visible and dust.global_position == roll.point
+		and contact.get_instance_shader_parameter("water") and contact.global_position == roll.point)
+	t.eq(label + "the wake matches the wet surface", dust.material_override.get_shader_parameter("finish"), RollResponse.WATER)
+	roll.contact = false
+	for i in roundi(0.4 * hz):
+		contact.step(dt, at + Vector3.UP, state, roll)
+	t.check(label + "leaving water restores ground projection and the spray dies", not contact.get_instance_shader_parameter("water")
+		and contact.global_position.is_zero_approx() and not dust.visible)
+	contact.clear()

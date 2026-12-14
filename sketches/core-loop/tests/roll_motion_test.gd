@@ -4,6 +4,10 @@ const T := preload("res://tests/support/t.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const CinderHeat := preload("res://src/world/cinder_heat.gd")
+const DustSquall := preload("res://src/world/dust_squall.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
 
@@ -14,10 +18,36 @@ class Ground extends RefCounted:
 	var kind := "sand"
 	var level := 0.0
 	var points: Array[Vector3] = []
+	var biome := 1
+	var stage := 1
+	var baked := ""
+	var flood
+
+	func world() -> int:
+		return biome
+
+	func park_ground(_stage: int):
+		return self
+
+	func finish_at(_point: Vector3, fallback: String) -> String:
+		return baked if baked != "" else fallback
 
 	func material_at(point: Vector3) -> Dictionary:
 		points.append(point)
 		return {"material": kind, "surface_y": level}
+
+
+class Basin extends RefCounted:
+	func in_basin(_at: Vector3) -> bool:
+		return true
+
+
+class Rider extends RefCounted:
+	var kit := {"slamming": false}
+	var mass := 1.0
+
+	func heft() -> float:
+		return mass
 
 
 func _initialize() -> void:
@@ -28,6 +58,8 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_pace(hz)
 		_tread(hz)
+		_movement(hz)
+	_surfaces()
 	quit(t.verdict())
 
 
@@ -67,66 +99,164 @@ func _pace(hz: int) -> void:
 func _tread(hz: int) -> void:
 	var label := "%d Hz " % hz
 	var soil := Ground.new()
-	var track := RollTrack.new(soil)
+	var track := RollTrack.new()
+	var response := RollResponse.new()
+	response.setup({"terrain": soil})
 	root.add_child(track)
 	var state := BallState.new()
 	state.grounded = true
 	var dt := 1.0 / hz
 	var at := Vector3.UP * Tuning.RADIUS
 	var stride := Vector3.FORWARD * (18.0 * dt)
+	var press := func(where: Vector3):
+		response.step(dt, where, state)
+		track.step(dt, response)
 	for i in hz:
-		track.step(dt, at, state)
+		press.call(at)
 		at += stride
 	var pool := track.multimesh
 	var used := pool.visible_instance_count
 	if not t.check(label + "a continuous roll presses sand", track.visible and used >= 25):
 		track.free()
 		return
-	var spaced := soil.points.size() == used + 1
-	for i in range(1, soil.points.size()):
-		var span := soil.points[i - 1].distance_to(soil.points[i])
-		spaced = spaced and span >= RollTrack.STEP and span < RollTrack.STEP + stride.length() + 0.001
-	t.check(label + "the path samples the actual contact at metre intervals", spaced and soil.points[0].is_zero_approx()
-		and soil.points.back().distance_to(at - Vector3.UP * Tuning.RADIUS) < 0.8)
+	var interval := ceilf(RollTrack.STEP / stride.length())
+	t.eq(label + "contact strips follow distance, independent of the render rate", used, floori((hz - 1) / interval))
+	t.check(label + "the sampled foot is on the ground", soil.points[0].is_zero_approx() and is_zero_approx(soil.points.back().y))
 	state.grounded = false
 	for i in roundi(0.2 * hz):
 		at += stride
-		track.step(dt, at + Vector3.UP, state)
+		press.call(at + Vector3.UP)
 	t.eq(label + "a jump adds no tread", pool.visible_instance_count, used)
 	state.grounded = true
-	track.step(dt, at, state)
+	press.call(at)
 	t.eq(label + "landing never bridges the jump", pool.visible_instance_count, used)
 	for i in hz:
 		at += stride
-		track.step(dt, at, state)
+		press.call(at)
 	t.eq(label + "long runs reuse the same pool", pool.visible_instance_count, pool.instance_count)
 	soil.kind = "concrete"
 	for i in roundi(0.6 * hz):
 		at += stride
-		track.step(dt, at, state)
+		press.call(at)
 	t.check(label + "the last print stays behind on leaving the sand", track.visible)
 	for i in roundi(0.2 * hz):
 		at += stride
-		track.step(dt, at, state)
+		press.call(at)
 	t.check(label + "the tail fades on hard surfaces", not track.visible and pool.visible_instance_count == 0)
 	soil.kind = "sand"
 	soil.level = -2.0
 	for i in hz:
 		at += stride
-		track.step(dt, at, state)
+		press.call(at)
 	t.check(label + "a raised deck leaves no marks on the sand below", not track.visible)
 	soil.level = 0.0
-	track.step(dt, at, state)
-	track.step(dt, at + Vector3.RIGHT * 20.0, state)
+	press.call(at)
+	press.call(at + Vector3.RIGHT * 20.0)
 	t.check(label + "a warp leaves no strip of ground ink", not track.visible)
-	track.step(dt, at + Vector3.RIGHT * 21.0, state)
+	press.call(at + Vector3.RIGHT * 21.0)
 	t.check(label + "a new path restarts the tread", track.visible)
+	soil.kind = "basalt"
+	press.call(at + Vector3.RIGHT * 22.0)
+	t.eq(label + "a surface change does not drag a sand mark over rock", pool.visible_instance_count, 1)
+	press.call(at + Vector3.RIGHT * 23.0)
+	t.eq(label + "the first full stride on basalt cuts a new scratch", pool.visible_instance_count, 2)
 	track.clear()
 	at = Vector3.UP * Tuning.RADIUS
-	track.step(dt, at, state)
+	press.call(at)
 	soil.level = 0.9
-	track.step(dt, at + Vector3.UP * soil.level, state)
+	press.call(at + Vector3.UP * soil.level)
 	t.check(label + "vertical displacement alone never cuts a rut", not track.visible)
 	track.clear()
 	t.check(label + "clearing the run clears all tracks", not track.visible and pool.visible_instance_count == 0)
 	track.free()
+
+
+func _movement(hz: int) -> void:
+	var label := "%d Hz " % hz
+	var events := GameEvents.new()
+	var player := Rider.new()
+	var state := BallState.new()
+	var response := RollResponse.new()
+	var run := {"parts": ["starter"], "panels": []}
+	response.setup({"events": events, "player": player, "run": run})
+	var dt := 1.0 / hz
+	state.grounded = true
+	state.velocity = Vector3.FORWARD * 18.0
+	events.boosted.emit(Vector3.FORWARD)
+	for frame in roundi(0.10 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.near(label + "boost opens the shoulder then fades in real time", response.boost, 2.0 / 3.0, 0.001)
+	state.carving = true
+	player.mass = 3.2
+	run.panels.append("plate")
+	for frame in roundi(0.30 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.check(label + "drift fans the wake after the boost settles", response.drift == 1.0 and response.boost == 0.0)
+	t.check(label + "mass and fitted hardware reach the shell independently", response.weight > 0.99 and response.gear == 2)
+	state.carving = false
+	state.grounded = false
+	state.velocity = Vector3.UP * 20.0
+	events.vault_kicked.emit(Vector3.UP, 20.0)
+	for frame in roundi(0.20 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.near(label + "a vault keeps its vertical speed", response.speed(state), 20.0, 0.001)
+	t.near(label + "air clears drift but keeps the vault pulse", response.vault, 1.0 - 0.20 / RollResponse.VAULT_S, 0.001)
+	t.eq(label + "no drift in air", response.drift, 0.0)
+	player.kit.slamming = true
+	state.velocity = Vector3.DOWN * 23.0
+	response.step(dt, Vector3.UP, state)
+	t.check(label + "the plunge still has speed on a vertical drop", response.diving and response.speed(state) == 23.0)
+	state.grounded = true
+	events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	for frame in roundi(0.10 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.check(label + "the impact ends both airborne effects", not response.diving and response.vault == 0.0)
+	t.near(label + "slam settles on the ground clock", response.slam, 1.0 - 0.1 / RollResponse.SLAM_S, 0.001)
+	t.eq(label + "all effects leave velocity alone", state.velocity, Vector3.DOWN * 23.0)
+	response.clear()
+	t.check(label + "a new run starts cold", response.slam == 0.0 and response.weight == 0.0 and response.gear == 0)
+	events.free()
+
+
+func _surfaces() -> void:
+	var soil := Ground.new()
+	var heat := CinderHeat.new()
+	var squall := DustSquall.new(Vector2.DOWN)
+	var world := {"events": {"squall": squall}, "cinder_heat": heat}
+	var response := RollResponse.new()
+	response.setup({"terrain": soil, "root": {"world": world}})
+	var state := BallState.new()
+	state.grounded = true
+	var dt := 1.0 / 90.0
+	for sample in [[1, "sand", RollResponse.SAND], [1, "sandstone", RollResponse.SLICK],
+			[1, "concrete", RollResponse.METAL], [2, "sand", RollResponse.TAILINGS],
+			[2, "tailings", RollResponse.TAILINGS], [2, "basalt", RollResponse.BASALT],
+			[3, "sandstone", RollResponse.CLOUD], [3, "net", RollResponse.CLOUD]]:
+		soil.biome = sample[0]
+		soil.baked = sample[1]
+		response.step(dt, Vector3.UP, state)
+		t.eq("world %d, baked %s" % [sample[0], sample[1]], response.kind, sample[2])
+	t.check("sky wisps follow the cloud bank", response.gust.x > 0.0)
+	squall.begin(16.0)
+	squall.step(5.0)
+	response.step(dt, Vector3.UP, state)
+	t.check("gust pushes the trail downwind", response.gust.z > 2.0)
+	soil.biome = 2
+	soil.baked = "basalt"
+	heat.step_at(dt, true, 100.0, Vector3.UP)
+	response.step(dt, Vector3.UP, state)
+	t.eq("a live cinder bed overrides the rock", response.kind, RollResponse.CINDER)
+	heat.reset()
+	response.step(dt, Vector3.UP, state)
+	t.eq("cooling returns to basalt", response.kind, RollResponse.BASALT)
+	soil.flood = Basin.new()
+	soil.kind = "water"
+	soil.level = 1.0
+	state.grounded = false
+	response.step(dt, Vector3.UP * 1.75, state)
+	t.check("a skim throws spray at the waterline", response.kind == RollResponse.WATER and response.imprint and is_equal_approx(response.point.y, 1.0))
+	response.step(dt, Vector3.UP * 2.75, state)
+	t.check("no spray across an open gap", not response.contact and not response.imprint)
+	state.grounded = true
+	response.step(dt, Vector3.DOWN, state)
+	t.check("a submerged shell cannot scratch the water surface", response.kind == RollResponse.WATER and not response.contact and not response.imprint)

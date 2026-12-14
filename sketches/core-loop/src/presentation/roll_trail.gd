@@ -23,13 +23,13 @@ func width() -> float:
 	return 0.85 + 0.36 * smoothstep(6.0, 21.0, _speed) + _surge * 0.44
 
 
-func _reach(eye_distance: float) -> float:
+func _reach(eye_distance: float, flare: float) -> float:
 	var span := lerpf(1.18, 2.17, smoothstep(7.0, 22.0, _speed))
-	return minf(eye_distance * 0.52, maxf(0.86, span + _surge * 1.3))
+	return minf(eye_distance * 0.52, maxf(0.86, span + _surge * 1.3 + flare * 0.48))
 
 
 # The ink and glints sample one arc, with a short flare when speed changes.
-func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: float) -> Array[Vector3]:
+func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: float, flare := 0.0) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if delta <= 0.0:
 		return out
@@ -49,7 +49,7 @@ func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: fl
 		return out
 	var lengths := PackedFloat32Array([0.0])
 	var total := 0.0
-	var limit := _reach(eye_distance)
+	var limit := _reach(eye_distance, flare)
 	for i in range(1, _points.size()):
 		total += _points[i].distance_to(_points[i - 1])
 		lengths.append(total)

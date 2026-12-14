@@ -24,6 +24,7 @@ const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
 
@@ -100,6 +101,7 @@ var _burst_next := {}
 var _fx := {}
 var _fx_next := {}
 var _roll: RollContact
+var _motion := RollResponse.new()
 var _track: RollTrack
 var _glass: RollGlass
 var _pips: Array = []
@@ -214,6 +216,7 @@ func setup(ctx_ref) -> void:
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	_build_bursts()
+	_motion.setup(ctx)
 	_build_fx()
 	_build_pips()
 	var layer := CanvasLayer.new()
@@ -604,6 +607,8 @@ func clear() -> void:
 		_impact_spray.clear()
 	if _pickup_flight != null:
 		_pickup_flight.clear()
+	_motion.clear()
+	_launch_boost = 0.0
 	if _roll != null:
 		_roll.clear()
 	if _track != null:
@@ -876,13 +881,17 @@ func _on_landed(impact: float) -> void:
 	_reset_trail()
 	var normal: Vector3 = player.state.contact_normal
 	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.025
-	var at: Vector3 = player.shown_position() - normal * (Tuning.RADIUS - 0.04) - behind
-	glyph("landed", at, 0.65, minf(1.85, 1.05 + impact * 0.032), 0.17, normal)
+	var shown: Vector3 = player.shown_position()
+	_motion.sample_floor(shown, player.state)
+	var at := shown - normal * (Tuning.RADIUS - 0.04) - behind
+	var radius := minf(1.85, 1.05 + impact * 0.032) + _motion.weight * 0.16
+	glyph("landed", at, 0.65, radius, 0.17, normal, "ring", RollResponse.SPRAY[_motion.kind])
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.05:
 		return
+	_reset_trail()
 	glyph("slammed", at + Vector3.UP * 0.15, 1.0, player.slam_radius() if player.has_method("slam_radius") else Augments.SLAM_RADIUS, 0.35, player.state.contact_normal)
 	play_fx("slammed", at + Vector3.UP * 0.15)
 	if strength >= 0.65:
@@ -1074,12 +1083,13 @@ func _process(delta: float) -> void:
 			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
 	_clock += delta
 	var shown: Vector3 = player.shown_position()
-	if _roll != null and _roll.step(delta, shown, player.state):
+	_motion.step(delta, shown, player.state)
+	if _roll != null and _roll.step(delta, shown, player.state, _motion):
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	if _track != null:
-		_track.step(delta, shown, player.state)
+		_track.step(delta, _motion)
 	if _glass != null:
-		_glass.show_speed(player.state.planar_speed(), camera != null and camera.get("reduced_motion") == true)
+		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion)
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
@@ -1123,7 +1133,11 @@ func _process(delta: float) -> void:
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum
 		_trail_accum = 0.0
-		var tier: int = SpeedTier.BLAZING if _launch_boost > 0.0 else player.speed_tier()
+		var tier: int = player.speed_tier()
+		if _launch_boost > 0.0 or _motion.diving:
+			tier = SpeedTier.BLAZING
+		elif _motion.vault > 0.0:
+			tier = maxi(tier, SpeedTier.FAST)
 		_draw_trail(tier, step_dt, shown, horde_on)
 
 
@@ -1155,7 +1169,8 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	var reduced: bool = camera.get("reduced_motion") == true
 	var tier_color: Color = SpeedTier.COLORS[tier]
 	var ball_dist := eye.distance_to(at)
-	var pts := _route.sample(delta, at, player.state.planar_speed(), tier, ball_dist)
+	var flare := 0.0 if reduced else maxf(_motion.boost, _motion.vault)
+	var pts := _route.sample(delta, at, _motion.speed(player.state), tier, ball_dist, flare)
 	if pts.is_empty():
 		_streaks.clear()
 		return
@@ -1171,15 +1186,23 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 		_streaks.clear()
 		_emit_ribbon(mesh, pts, eye, side, ball_dist, width * 0.45, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
 		return
+	width *= 1.0 + flare * 0.32 + _motion.weight * 0.13
 	_draw_lines(tier, delta, pts, eye, side, ball_dist)
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
-	var cyan_col := Palette.ARC.lerp(class_col, 0.20)
+	var cyan_col := (RollResponse.GLASS[_motion.kind] as Color).lerp(class_col, 0.18)
 	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
+	if _motion.diving:
+		warm_col = Palette.AMBER
+		cyan_col = Palette.LEDGER_CREAM
+	else:
+		cyan_col = cyan_col.lerp(Palette.LEDGER_CREAM, FlashGuard.info(flare * 0.62))
+		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
 	var ink_border := 0.025
 	var sub_w := width * 0.64
 	# Keep the two highlights on opposite sides of the shell.
-	var off_cyan := 1.01
-	var off_gold := -1.01
+	var spread := 1.01 + 0.10 * _motion.weight + 0.18 * _motion.drift + 0.12 * _motion.vault
+	var off_cyan := spread
+	var off_gold := -spread
 	_emit_ribbon(mesh, pts, eye, side, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
 		_emit_ribbon(mesh, pts, eye, side, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
@@ -1202,6 +1225,8 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, perp: 
 		var nose := smoothstep(0.0, 0.17, 1.0 - u) if crisp else 1.0
 		var width_taper := nose * u * (0.20 + 0.80 * near_k)
 		var offset_world := perp * (perp_offset * (1.36 - 0.36 * u)) + TRAIL_LIFT
+		if crisp:
+			offset_world += _motion.gust * (0.042 * (1.0 - u))
 		var half_w := perp * (width * width_taper)
 		var base := p + offset_world + eye_dir * bias_toward_eye
 		var fade := peak_alpha * near_k * (smoothstep(0.0, 0.55, u) if crisp else u * sqrt(u))
@@ -1435,7 +1460,7 @@ func _build_fx() -> void:
 	root.add_child(_roll)
 	var terrain = ctx.get("terrain") if ctx != null else null
 	if terrain != null and terrain.has_method("material_at"):
-		_track = RollTrack.new(terrain)
+		_track = RollTrack.new()
 		root.add_child(_track)
 
 

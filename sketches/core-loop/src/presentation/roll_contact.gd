@@ -5,6 +5,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
 const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
 const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
@@ -25,6 +26,9 @@ var _rolling := false
 var _carry := 0.0
 var _side := 1.0
 var _rng := RandomNumberGenerator.new()
+var _finish := -1
+var _weight := 0.0
+var _wet := false
 
 
 func _init(dust: GPUParticles3D) -> void:
@@ -65,18 +69,31 @@ func clear() -> void:
 	_carry = 0.0
 	_side = 1.0
 	_rng.seed = FxLibrary.SEED
+	_finish = -1
+	_weight = 0.0
+	_wet = false
+	set_instance_shader_parameter("water", false)
 	_dust.restart()
 	_dust.emitting = false
 	_dust.visible = false
 
 
 # The shadow hugs the ground. Airborne grains finish their flight in world space.
-func step(delta: float, at: Vector3, state: BallState) -> bool:
+func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null) -> bool:
 	if delta <= 0.0:
 		return false
-	var normal := state.contact_normal
-	var point := at - normal * Tuning.RADIUS
-	if state.grounded:
+	var normal := state.contact_normal if roll == null else roll.normal
+	var point := at - normal * Tuning.RADIUS if roll == null else roll.point
+	var touching := state.grounded if roll == null else roll.contact
+	if roll != null:
+		_finish_roll(roll)
+		var wet := touching and roll.kind == RollResponse.WATER
+		if wet != _wet:
+			_wet = wet
+			set_instance_shader_parameter("water", wet)
+			if wet and state.velocity.y < -3.0:
+				_splash(point, -state.velocity.y)
+	if touching:
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
 		_air = 0.0
 		_shadow(point, normal, 0.0)
@@ -91,7 +108,21 @@ func step(delta: float, at: Vector3, state: BallState) -> bool:
 		else:
 			var gap := (at - (hit.position as Vector3)).dot(hit.normal) - Tuning.RADIUS
 			_shadow(hit.position, hit.normal, maxf(0.0, gap))
-	return _wake(delta, point, normal, state.velocity.slide(normal) if state.grounded else Vector3.ZERO)
+	return _wake(delta, point, normal, state.velocity.slide(normal) if touching else Vector3.ZERO, roll)
+
+
+func _finish_roll(roll: RollResponse) -> void:
+	if not is_equal_approx(_weight, roll.weight):
+		_weight = roll.weight
+		_settled = false
+	if roll.kind == _finish:
+		return
+	_finish = roll.kind
+	var tone: Color = RollResponse.SPRAY[_finish]
+	var mat := _dust.material_override as ShaderMaterial
+	mat.set_shader_parameter("sand", tone)
+	mat.set_shader_parameter("finish", _finish)
+	set_instance_shader_parameter("bounce", tone.srgb_to_linear())
 
 
 func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
@@ -101,13 +132,25 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 		var weight := smoothstep(0.0, SETTLE, _press)
 		_radius = 1.475 - 0.325 * weight + 0.675 * smoothstep(0.0, 3.0, gap)
 		var strength := (0.84 + 0.15 * weight) * (1.0 - 0.6 * smoothstep(0.0, 2.3, gap))
-		set_instance_shader_parameter("opacity", strength * (1.0 - smoothstep(1.0, REACH, gap)))
+		_radius *= 1.0 + _weight * 0.15
+		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.11 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
 	var plane := Basis(Quaternion(Vector3.UP, normal))
 	global_transform = Transform3D(plane.scaled_local(Vector3(_radius, 1.0, _radius)), point)
 	visible = true
 
 
-func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> bool:
+func _splash(point: Vector3, fall: float) -> void:
+	_dust.visible = true
+	_dust.global_position = point
+	_tail = _dust.lifetime
+	var drive := clampf(fall / 14.0, 0.35, 1.0) + 0.24 * _weight
+	for i in 8:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + _rng.randf() * 0.42) / 8.0)
+		var kick := out * 6.0 * drive + Vector3.UP * _rng.randf_range(1.8, 3.4)
+		_dust.emit_particle(Transform3D(Basis.IDENTITY, point + out * 0.46), kick, Color.WHITE, Color.WHITE, EMIT)
+
+
+func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse) -> bool:
 	var speed := velocity.length()
 	if speed < _min_speed:
 		_rolling = false
@@ -122,7 +165,13 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> 
 	_tail = _dust.lifetime
 	var across := normal.cross(velocity).normalized()
 	var drive := minf(speed / (_min_speed * 2.0), 1.0)
-	var count := _rate * drive * minf(delta, 0.1)
+	var thrust := 0.0 if roll == null else maxf(roll.boost, roll.slam)
+	var skid := 0.0 if roll == null else roll.drift
+	var spray := _finish == RollResponse.WATER
+	var wisp := _finish == RollResponse.CLOUD
+	var count := _rate * drive * minf(delta, 0.1) * (1.0 + 0.22 * _weight + 0.48 * skid + 0.50 * thrust)
+	if spray:
+		count *= 1.35
 	# Space sub-frame births along the contact path, even on a slow frame.
 	if start:
 		_carry = 1.0
@@ -131,7 +180,11 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> 
 		var t := clampf((1.0 + i - _carry + _rng.randf_range(-0.32, 0.32)) / count, 0.0, 1.0)
 		var out := across * _side
 		var from := previous.lerp(point, t) + out * _rng.randf_range(0.14, 0.48) + normal * 0.07
-		var kick := out * _rng.randf_range(2.0, 6.0) * drive + normal * _rng.randf_range(0.5, 1.65)
+		var fan := _rng.randf_range(2.0, 6.0) * drive * (1.0 + 0.52 * skid + 0.30 * _weight)
+		var lift := _rng.randf_range(0.5, 1.65) * (1.0 + 0.48 * thrust)
+		var kick := out * fan + normal * lift * (1.72 if spray else 1.0)
+		if roll != null:
+			kick += roll.gust * (1.0 if wisp else 0.35) - velocity * (0.06 * thrust)
 		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)
 		_side = -_side
 	_carry += count - births
