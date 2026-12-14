@@ -87,6 +87,15 @@ func _rat() -> void:
 	var live := PackRat.parts(ShaderMaterial.new())
 	var body := _target()
 	var wreck = EnemyMotion.scatter(body, "chaser", Vector3.FORWARD)
+	var motor: ArrayMesh = wreck.get_node("Motor").mesh
+	var colors: PackedColorArray = motor.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var blue := false
+	var lacquer: Color = PackRat.PAINT[PackRat.BLUE].srgb_to_linear()
+	for color in colors:
+		if absf(color.r - lacquer.r) + absf(color.g - lacquer.g) + absf(color.b - lacquer.b) < 0.012:
+			blue = true
+			break
+	_t.check("the motor's two races carry the same blue as the living rat", blue)
 	var ears: Array = live[1].mesh.surface_get_arrays(0)
 	var cursor := 0
 	for ear in ["RightEar", "LeftEar"]:

@@ -22,6 +22,14 @@ const FINISH := {
 	"break": {"form": Form.BREAK, "color": Palette.BRASS, "sound": "armor_crack", "peel": 1.13, "lift": 1.24},
 }
 
+# Only the shell and elite flag affect a wreck's weight. Simultaneous
+# deaths share this immutable record, never a target's contact or damage.
+static var _wrecks := {false: {}, true: {}}
+
+
+static func reset_for_tests() -> void:
+	_wrecks = {false: {}, true: {}}
+
 
 static func type_of_kind(kind: String) -> String:
 	return KIND_TYPES.get(kind, "kinetic")
@@ -102,8 +110,13 @@ static func strike(enemy: Node3D, hit: Dictionary, player, plating: float, hot: 
 
 # Health runs after the strike signal. Upgrade only the killing contact,
 # once the victim has really died, before the presentation flush.
-static func death(kind: String, elite: bool, contact: Dictionary) -> Dictionary:
-	var weight := EventKinds.weigh("enemy_killed", {"kind": kind, "elite": elite})
+static func death(kind: String, elite: bool, contact: Dictionary = {}) -> Dictionary:
+	var bucket: Dictionary = _wrecks[elite]
+	if not bucket.has(kind):
+		var record := EventKinds.weigh("enemy_killed", {"kind": kind, "elite": elite})
+		record.make_read_only()
+		bucket[kind] = record
+	var weight: Dictionary = bucket[kind]
 	if not contact.is_empty():
 		contact["wreck"] = weight
 		if weight.body != "" and weight.fx_scale > float(contact.weight.get("fx_scale", 0.0)):

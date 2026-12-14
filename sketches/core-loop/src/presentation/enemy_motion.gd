@@ -7,7 +7,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 
 const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
@@ -464,7 +464,7 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		node.rest = LAND_REST
 	var weight: Dictionary = wreck.get("weight", {})
 	if weight.is_empty():
-		weight = EventKinds.weigh("enemy_killed", {"kind": kind, "elite": crest != null or wreck.get("elite", false)})
+		weight = ImpactLook.death(kind, crest != null or wreck.get("elite", false))
 	node._power = float(weight.fx_scale)
 	if not shell.is_empty():
 		node._gravity = SHELL_GRAVITY

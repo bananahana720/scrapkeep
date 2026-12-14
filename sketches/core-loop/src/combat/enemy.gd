@@ -941,11 +941,12 @@ func take_damage(amount: float) -> float:
 		return 0.0
 	var removed := minf(amount, hp)
 	hp -= amount
-	flash()
 	if hp <= 0.0:
 		_die()
-	elif _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_resume_lod_physics()
+	else:
+		flash()
+		if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+			_resume_lod_physics()
 	return removed
 
 

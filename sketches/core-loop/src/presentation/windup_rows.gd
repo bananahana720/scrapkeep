@@ -1,12 +1,13 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const PackRat := preload("res://src/combat/pack_rat.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const ROWS := {
 	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
 		"idle": {"style": "bob", "amplitude": 0.06, "beats": 3.0}, "death": {"style": "scatter", "parts": 4, "seconds": 0.5,
-			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": Color("467edd")}}},
+			"shell": {"kit": "Rat", "split": 0.12, "size": 1.0, "paint": PackRat.PAINT[PackRat.BLUE]}}},
 	"lobber": {"color_role": "hazard", "shape": "cross", "sound": "threat_whistle", "attacks": {"E02": ["TELEGRAPH"]},
 		"idle": {"style": "breathe", "amplitude": 0.03, "beats": 2.5}, "death": {"style": "collapse", "parts": 6, "seconds": 0.6,
 			"shell": {"kit": "Mortar", "split": 0.12, "size": 1.14, "paint": Color("ab5641")}}},

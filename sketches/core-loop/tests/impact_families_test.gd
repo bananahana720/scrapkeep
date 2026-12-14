@@ -30,6 +30,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_read()
+	_wrecks()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "slice"
@@ -103,6 +104,22 @@ func _read() -> void:
 	var blocked := Impact.strike(target, hit, null, 10.0, true)
 	_t.check("an absorbed hit cannot claim a fracture", not blocked.crit and not blocked.through and blocked.finish == Impact.FINISH.kinetic)
 	target.free()
+
+
+func _wrecks() -> void:
+	var normal := Impact.death("chaser", false)
+	var elite := Impact.death("chaser", true)
+	var boss := Impact.death("warden", false)
+	var contact := {"weight": {}}
+	var repeat := Impact.death("chaser", false, contact)
+	_t.check("matching wrecks share one immutable record without sharing the strike",
+		normal.is_read_only() and is_same(normal, repeat) and is_same(contact.wreck, repeat) and not normal.has("wreck"))
+	_t.check("elite and boss wrecks retain their stronger reports",
+		elite.fx_scale > normal.fx_scale and boss.fx_scale > elite.fx_scale
+		and elite == EventKinds.weigh("enemy_killed", {"kind": "chaser", "elite": true}))
+	Impact.reset_for_tests()
+	var fresh := Impact.death("chaser", false)
+	_t.check("a fresh run rebuilds the same record", not is_same(fresh, normal) and fresh == normal)
 
 
 func _spawn():

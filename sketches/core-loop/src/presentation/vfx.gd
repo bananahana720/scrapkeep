@@ -987,7 +987,7 @@ func _on_wreck(kind: String, at: Vector3, value: int) -> void:
 	var tags = ctx.run.get("kill_tags") if ctx != null and ctx.run != null else null
 	var weight: Dictionary = tags.get("wreck", {}) if tags is Dictionary else {}
 	if weight.is_empty():
-		weight = EventKinds.weigh("enemy_killed", {"kind": kind, "elite": tags is Dictionary and tags.get("elite", false)})
+		weight = ImpactLook.death(kind, tags is Dictionary and tags.get("elite", false))
 	var split := 0.0 if ctx.root.get_meta("horde_active", false) else EnemyMotion.split_time(kind)
 	_pickup_flight.note_wreck(at, _clock, float(weight.fx_scale), split)
 
