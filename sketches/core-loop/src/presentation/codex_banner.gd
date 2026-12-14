@@ -25,6 +25,7 @@ const CARD_WORD_HOLD := 0.2
 const CARD_HOLD_MAX := 8.0
 const MAX_HELD := 3
 const GLYPH_CARD := 120.0
+const BANNER_HEIGHT := 125.0
 const CARD_HEIGHT := 264.0
 const CARD_LINES := 7
 const GLYPH_PERIOD := 1.2
@@ -333,6 +334,9 @@ func show_next() -> void:
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
 	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
 	_kicker.visible = _equipment == null
+	if _equipment != null and style == "banner":
+		# Keep the same landing space when the emblem replaces the category line.
+		_panel.custom_minimum_size.y = minf(BANNER_HEIGHT, ScreenRegions.rect("toasts", _screen()).size.y)
 	_glyph.queue_redraw()
 	_kicker.text = String(entry["label"]).to_upper()
 	if item[8]:
