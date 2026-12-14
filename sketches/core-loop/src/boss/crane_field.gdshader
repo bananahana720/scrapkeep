@@ -1,0 +1,98 @@
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+
+uniform vec4 danger : source_color;
+instance uniform vec3 mast;
+// Local X lies along the damage spoke. Z is tangent to the sweep.
+instance uniform vec3 sweep; // half length, floor height, direction
+instance uniform vec4 pulse; // wind-up, seconds live (negative before strike), motion clock, intensity
+varying float across;
+varying float energy;
+
+float noise1(float n) {
+	return fract(sin(n * 91.73) * 12345.67);
+}
+
+// Feed the charge across the deck, wind it around the drum, then fork it to the floor.
+vec3 strand(float family, float k, float t, out float width, out float gain) {
+	float charge = pulse.x;
+	bool live = pulse.y >= 0.0;
+	float clock = pulse.z;
+	float bow = sin(PI * t);
+	float kick = live && clock > 0.0 ? 1.0 - smoothstep(0.0, 0.18, pulse.y) : 0.0;
+	float spin = sweep.z * clock;
+	if (family < 0.5) {
+		float a = 12.0 * t - spin * 5.0 + k * TAU / 3.0;
+		float turn = 0.08 + 0.65 * bow;
+		float flow = fract(1.8 * t - clock * 1.8 + k / 3.0);
+		width = (k < 0.5 ? 0.55 : 0.28) * (0.5 + charge * 0.5);
+		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.72 : 0.5 + 0.5 * charge);
+		vec3 p = mix(mast, vec3(0.0, 0.45, 0.0), t);
+		p.y += (live ? 2.0 : 1.9 + charge * 1.75) * bow;
+		return p + vec3(cos(a), 0.35 * sin(a), sin(a)) * turn;
+	}
+	if (family < 1.5) {
+		float a = t * TAU + spin * 3.0 + k * TAU / 3.0;
+		float r = 1.55 + (live ? kick : 1.0 - charge) * (0.5 + k * 0.5);
+		float y = (k - 1.0) * (0.43 + 0.34 * (1.0 - charge)) + sin(a * 2.0 + k) * 0.18;
+		width = 0.27 + 0.12 * charge;
+		gain = (0.7 + charge * 0.6 + kick) * smoothstep(0.0, 0.13, bow);
+		return vec3(cos(a) * r, y, sin(a) * r);
+	}
+	if (family < 2.5) {
+		float x = (k - 3.0) / 3.0;
+		float ripple = sin(27.0 * t + k * 2.3 - clock * 14.0);
+		float jitter = noise1(k * 33.0 + floor(t * 24.0 + 0.5)) - 0.5;
+		vec3 p = mix(vec3(1.2 * x, -0.32, 0.0), vec3(x * sweep.x, sweep.y + 0.09, 0.0), t);
+		p += vec3(0.38 * jitter, 0.43 * jitter + 0.12 * ripple, -sweep.z * (0.60 + 0.18 * ripple)) * bow;
+		width = 0.32 + 0.25 * kick + 0.12 * bow;
+		gain = live ? (1.0 + 0.25 * ripple + kick) : 0.0;
+		return p;
+	}
+	if (family < 3.5) {
+		width = 0.70 + 0.50 * kick;
+		gain = live ? 1.7 + kick : 0.0;
+		return vec3((t * 2.0 - 1.0) * sweep.x, sweep.y + 0.12, 0.0);
+	}
+	// Iron filings draw into the magnet, then spit out of the passing contact line.
+	float seed = noise1(k + 17.0);
+	float age = fract(clock * (1.1 + seed) + noise1(k + 1.0));
+	float trail = age - t * 0.115;
+	if (family > 4.5) {
+		// A spray converges on the powered winch even when its magnet is behind the hull.
+		float a = k * 2.4 + spin * 1.8 + trail * 0.7;
+		float radius = live ? 0.15 + age * 1.5 + (1.0 - t) * kick : 0.24 + (1.0 - trail) * (1.4 + seed * 1.8);
+		width = (0.075 + 0.12 * seed) * (1.0 - 0.65 * t);
+		gain = live ? (1.0 - age) * (0.4 + 1.6 * kick) : (0.35 + charge * 1.65) * age;
+		return mast + vec3(cos(a), seed * 1.35 - 0.55, sin(a)) * radius;
+	}
+	width = (0.048 + seed * 0.08) * (1.0 - t * 0.78);
+	gain = 1.45 * (1.0 - age) * (0.5 + charge * 0.5);
+	if (live) {
+		float x = (2.0 * seed - 1.0) * sweep.x;
+		return vec3(x, sweep.y + 0.14 + trail * (1.0 - trail) * (2.0 + 6.0 * noise1(k + 2.0)),
+			-sweep.z * trail * (1.5 + 3.6 * seed));
+	}
+	float a = k * 2.40 + trail * 1.6;
+	return vec3(cos(a), seed - 0.5, sin(a)) * (1.4 + (1.0 - trail) * (1.0 + seed * 2.6));
+}
+
+void vertex() {
+	float width, gain, other_width, other_gain;
+	vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
+	vec3 next = strand(UV.x, VERTEX.y, VERTEX.x + 0.001, other_width, other_gain);
+	vec4 pos = MODELVIEW_MATRIX * vec4(p, 1.0);
+	vec2 tangent = (mat3(MODELVIEW_MATRIX) * (next - p)).xy;
+	vec2 normal = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.00001);
+	pos.xy += normal * VERTEX.z * width;
+	POSITION = PROJECTION_MATRIX * pos;
+	across = VERTEX.z;
+	energy = gain * pulse.w;
+}
+
+void fragment() {
+	float d = abs(across);
+	float halo = pow(max(1.0 - d, 0.0), 2.5);
+	float core = 1.0 - smoothstep(0.025, 0.19, d);
+	ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+}

@@ -637,13 +637,17 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 		_lined(d, out, "outline", false, Color(tone, OUTLINE_ALPHA), func(grow: float): return _dashed_outline(d, grow, period), {"period": period})
 		return
 	var arming := float(d["front"]) < 0.0
+	var fine := d.has("fine_lines") and not is_full(d)
 	if not arming:
 		var swept: PackedVector3Array
 		if is_full(d):
 			swept = _arc(d, d["r_in"], maxf(float(d["r_in"]), float(d["front"]) - WAVE_EDGE), 0.0, TAU)
 		else:
 			swept = _arc(d, d["r_in"], d["r_out"], d["a0"], front_angle(d))
-		out.append(_mark("swept", _area_layer(d, true), _area_tone(d, SWEPT_ALPHA), swept))
+		if fine:
+			out.append(_mark("swept", "motion", Color(tone, 0.045), swept))
+		else:
+			out.append(_mark("swept", _area_layer(d, true), _area_tone(d, SWEPT_ALPHA), swept))
 	var hot := Color(bright(tone), lerpf(0.35, 0.8, float(d["progress"])) if arming else 1.0)
 	var reach: float = d["reach"]
 	var c: Vector3 = d["centre"]
@@ -667,14 +671,19 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 	var a0: float = d["a0"]
 	var a1: float = d["a1"]
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
-	_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, WAVE_EDGE + grow),
+	# A thin centre line over a full-width haze keeps the contact margin visible.
+	var half := FINE_EDGE * 0.5 if fine else WAVE_EDGE
+	if fine:
+		out.append(_mark("margin", "motion", Color(tone, 0.16 * hot.a), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
+	_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, half + grow),
 		{"angle": angle, "offset": maxf(float(d["front"]), 0.0)})
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle)) * sweep
-	_lined(d, out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, grow), {"along": sweep})
+	var stroke := FINE_EDGE * 0.5 if fine else CHEVRON_LINE
+	_lined(d, out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, stroke + grow), {"along": sweep})
 	var line: Array = []
 	for i in 9:
 		line.append(_at(c, angle, lerpf(r_in, r_out, i / 8.0)))
-	_band(out, line, reach, hot)
+	_band(out, line, reach, hot, fine)
 
 
 static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
@@ -886,11 +895,11 @@ static func _radial_chevrons(c: Vector3, r: float, grow: float) -> PackedVector3
 	return tris
 
 
-static func _sweep_chevrons(c: Vector3, angle: float, r_in: float, r_out: float, tangent: Vector3, grow: float) -> PackedVector3Array:
+static func _sweep_chevrons(c: Vector3, angle: float, r_in: float, r_out: float, tangent: Vector3, stroke: float) -> PackedVector3Array:
 	var tris := PackedVector3Array()
 	for share in SWEEP_CHEVRONS:
 		var at := _at(c, angle, lerpf(r_in, r_out, share)) + tangent * (WAVE_EDGE + 0.3 + CHEVRON_DEPTH)
-		_chevron(tris, at, tangent, CHEVRON_LINE + grow)
+		_chevron(tris, at, tangent, stroke)
 	return tris
 
 
@@ -922,14 +931,15 @@ static func _lined(d: Dictionary, out: Array, role: String, motion: bool, tone: 
 	out.append(_mark(role, "motion" if motion else "base", tone, draw.call(0.0), extra))
 
 
-static func _band(out: Array, line: Array, reach: float, hot: Color) -> void:
+static func _band(out: Array, line: Array, reach: float, hot: Color, fine := false) -> void:
 	var wall := PackedVector3Array()
 	var top := PackedVector3Array()
+	var half := FINE_RAIL_HALF if fine else rail_half()
 	for i in line.size() - 1:
 		_wall(wall, line[i], line[i + 1], 0.0, reach)
-		_wall(top, line[i], line[i + 1], reach - rail_half(), reach + rail_half())
-	out.append(_mark("band", "motion", Color(hot, BAND_ALPHA), wall, {"height": reach}))
-	out.append(_mark("band_top", "motion", Color(hot, top_alpha() * hot.a), top, {"height": reach}))
+		_wall(top, line[i], line[i + 1], reach - half, reach + half)
+	out.append(_mark("band", "motion", Color(hot, 0.035 if fine else BAND_ALPHA), wall, {"height": reach}))
+	out.append(_mark("band_top", "motion", Color(hot, (0.5 if fine else top_alpha()) * hot.a), top, {"height": reach}))
 
 
 static func rail_half() -> float:
