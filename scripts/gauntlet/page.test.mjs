@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   appendEvent,
@@ -42,6 +43,10 @@ test("events append in order and an event without lane or kind is refused", () =
       new Date("2026-12-13T10:05:00Z"),
     );
     assert.throws(() => appendEvent(file, { kind: "round" }), /lane and kind/);
+    assert.throws(
+      () => appendEvent(file, { lane: "roll", kind: "bar-check", round: "2", held: "false" }),
+      /held: true or false/,
+    );
     const ledger = readLedger(file);
     assert.deepEqual(
       ledger.events.map((e) => e.kind),
@@ -56,9 +61,9 @@ test("events append in order and an event without lane or kind is refused", () =
 test("a lane summary counts rounds, ships and bar wins, and its status is the newest event", () => {
   const events = [
     { lane: "roll", kind: "status", text: "builder working on round 1" },
-    { lane: "roll", kind: "round", round: "1", bar_pick: "bar" },
-    { lane: "roll", kind: "round", round: "2", bar_pick: "ours" },
-    { lane: "roll", kind: "ship", round: "2" },
+    { lane: "roll", kind: "round", round: 1, bar_pick: "bar" },
+    { lane: "roll", kind: "round", round: 2, bar_pick: "ours" },
+    { lane: "roll", kind: "ship", round: 2 },
     { lane: "ui", kind: "round", bar_pick: "ours" },
   ];
   const s = laneSummary(events, "roll");
@@ -100,6 +105,15 @@ test("a lane summary counts rounds, ships and bar wins, and its status is the ne
     "roll",
   );
   assert.deepEqual([confirmed.barWins, confirmed.lastBar], [1, "won"]);
+  const check = (held) => ({ lane: "roll", kind: "bar-check", round: "2", held });
+  const rechecked = laneSummary([...events, check(false), check(true)], "roll");
+  assert.deepEqual(
+    [rechecked.barWins, rechecked.lastBar],
+    [1, "won"],
+    "a later panel that confirms the win must override an earlier refutation",
+  );
+  const overturned = laneSummary([...events, check(true), check(false)], "roll");
+  assert.deepEqual([overturned.barWins, overturned.lastBar], [0, "unconfirmed"]);
 });
 
 test("the page escapes text the agents wrote", () => {
@@ -210,6 +224,12 @@ test("the board shows the bar, main and build the judge saw, carried inside the 
     assert.match(stamp, /^[0-9a-f]{12}$/);
     const later = page(previews(), new Date("2026-12-13T11:00:00Z"));
     assert.equal(pageStamp(later), stamp, "a render with nothing new would reload every open view");
+    writeFileSync(path.join(newDir, "clip.mp4"), "the same clip, encoded again");
+    assert.notEqual(
+      pageStamp(page(previews())),
+      stamp,
+      "new preview bytes under the same key must reach open views",
+    );
     assert.ok(html.includes(`<i id="end" data-stamp="${stamp}" hidden></i>`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -256,6 +276,9 @@ test("a clip is encoded once, and previews no board uses are pruned", () => {
     assert.equal(p.mime, "video/mp4");
     assert.deepEqual(previewOf(film, cache, encode), p);
     assert.equal(encodes, 1);
+    const tuned = [{ ...PREVIEWS[0], args: ["-vf", "scale=640:-2"] }];
+    assert.notEqual(previewOf(film, cache, encode, tuned).key, p.key);
+    assert.equal(encodes, 2, "changed encode settings must re-encode the clip");
     assert.equal(previewOf(path.join(dir, "empty"), cache, encode), null);
     assert.deepEqual(
       previewOf(film, cache, () => false),
@@ -321,3 +344,66 @@ test("a preview is a small 480-wide H.264 clip", { skip: !hasFfmpeg && "no ffmpe
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const PAGE = fileURLToPath(new URL("./page.mjs", import.meta.url));
+const renderBoard = (root) =>
+  spawnSync(process.execPath, [PAGE, "render", "--root", root], { encoding: "utf8" });
+
+test(
+  "a board run waits while another run holds the board",
+  { skip: process.platform !== "linux" && "flock is Linux-only" },
+  async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-board-lock-"));
+    const lock = path.join(root, "live", ".lock");
+    mkdirSync(path.dirname(lock), { recursive: true });
+    const holder = spawn("flock", [lock, "sh", "-c", "echo held; sleep 1.5"], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    try {
+      await new Promise((resolve) => holder.stdout.once("data", resolve));
+      const started = Date.now();
+      const res = renderBoard(root);
+      assert.equal(res.status, 0, res.stderr);
+      assert.ok(Date.now() - started >= 1000, "a render ran while another run held the board");
+    } finally {
+      holder.kill();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a second render keeps the cached previews and leaves the board alone",
+  { skip: !hasFfmpeg && "no ffmpeg" },
+  () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-board-render-"));
+    try {
+      const bar = path.join(root, "refs", "roll", "r1");
+      mkdirSync(bar, { recursive: true });
+      const made = spawnSync("ffmpeg", [
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=duration=1:size=320x180:rate=30",
+        "-pix_fmt",
+        "yuv420p",
+        path.join(bar, "clip.mp4"),
+      ]);
+      assert.equal(made.status, 0);
+      const out = path.join(root, "live", "index.html");
+      const cache = path.join(root, "live", "previews");
+      const first = renderBoard(root);
+      assert.equal(first.status, 0, first.stderr);
+      assert.equal(first.stdout.trim(), out);
+      const cached = readdirSync(cache);
+      assert.equal(cached.length, 1, "the render pruned the preview it just embedded");
+      const second = renderBoard(root);
+      assert.equal(second.stdout.trim(), `${out} (unchanged)`);
+      assert.deepEqual(readdirSync(cache), cached);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
