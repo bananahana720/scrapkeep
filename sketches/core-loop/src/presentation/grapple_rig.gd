@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -112,6 +113,7 @@ var player
 var hero_assets
 var line_view
 var events
+var _sockets: GrappleSockets
 
 var active_class_id := ""
 var active_line_id := ""
@@ -174,6 +176,10 @@ func setup(ctx_ref, hero_assets_ref = null, line_view_ref = null) -> void:
 	events = ctx.events if ctx != null and "events" in ctx else null
 	hero_assets = hero_assets_ref
 	line_view = line_view_ref
+	if events != null and "terrain" in ctx and ctx.terrain != null and _sockets == null:
+		_sockets = GrappleSockets.new()
+		add_child(_sockets)
+		_sockets.setup(ctx.terrain, events)
 	if line_view != null and "hardware_delegated" in line_view:
 		line_view.hardware_delegated = true
 	_ensure_containers()
@@ -870,6 +876,9 @@ func step(delta: float) -> void:
 		if head_node != null and head_node.is_inside_tree():
 			head_node.global_transform = dock_xform
 
+	if _sockets != null and _sockets.get_child_count() > 0:
+		var seated: bool = hooked and not state.on_body and not casting
+		_sockets.step(delta, state.shown_position, player.grapple_range(), head_pos if seated else Vector3.INF)
 	var span_len := fairlead.distance_to(head_pos) if line_active else 0.0
 	_pose_line(fairlead, head_pos, line_active, span_len)
 	_step_drive(delta, state, line_active, fresh_hook, fairlead.distance_to(state.anchor) if hooked else span_len)

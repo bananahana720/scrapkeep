@@ -22,6 +22,11 @@ var _dt := 1.0 / Engine.physics_ticks_per_second
 var t := T.new("grapple_rigs_test")
 
 
+class SocketRows extends Node3D:
+	func park_rows(_stage: int) -> Node:
+		return self
+
+
 class StubPlayer extends Node3D:
 	var class_def: Resource
 	var kit := preload("res://src/movement/augment_kit.gd").new()
@@ -37,6 +42,9 @@ class StubPlayer extends Node3D:
 
 	func shown_position() -> Vector3:
 		return pos
+
+	func grapple_range() -> float:
+		return 36.0
 
 	func ball_position() -> Vector3:
 		return pos
@@ -136,22 +144,59 @@ func _check_cast(rate: int) -> void:
 	view.setup(stub, camera, events)
 	var rig := GrappleRig.new()
 	root.add_child(rig)
-	rig.setup_standalone(stub, events, null, view)
+	var rows := SocketRows.new()
+	root.add_child(rows)
+	rig.setup({"player": stub, "terrain": rows, "events": events}, null, view)
 	var delta := 1.0 / rate
 	var contact := Vector3(7, 10, -31)
 	var socket := Vector3(6, 10.5, -30.54)
 	var start := stub.pos
+	events.stage_entered.emit(1, false)
+	var mount := Node3D.new()
+	mount.set_meta("park_recipe", "intake_headworks")
+	rows.add_child(mount)
+	mount.rotation.y = deg_to_rad(37.0)
+	mount.position = socket - mount.basis * Vector3(0, 19.33, 2.98)
+	var outward := mount.global_basis.z
+	stub.pos = socket + outward * 37.0
+	rig.step(0.5)
+	var sockets := rig.get_node("GrappleSockets")
+	t.eq("%d Hz streamed mount has two faces" % rate, sockets.get_child_count(), 2)
+	var front := sockets.get_child(1) as Node3D
+	var right := front.get_node("Starboard") as MeshInstance3D
+	var left := front.get_node("Port") as MeshInstance3D
+	var back := sockets.get_child(0).get_node("Starboard") as MeshInstance3D
+	var glow := front.get_node("Glow") as MeshInstance3D
+	t.check("%d Hz jaws share mesh on the rotated socket" % rate, front.global_position.is_equal_approx(socket) \
+		and front.global_basis.z.is_equal_approx(mount.global_basis.z) and right.mesh == back.mesh and left.mesh == right.mesh)
+	t.check("%d Hz never opens outside live reach" % rate, right.position.x == 0.0 and not glow.visible)
+	stub.pos = socket + outward * 35.9
+	for frame in roundi(rate * 0.2):
+		rig.step(delta)
+	t.check("%d Hz jaws moving apart halfway" % rate, right.position.x > 0.4 and right.position.x < 0.6 and left.position.x == -right.position.x)
+	stub.pos = socket + outward * 38.9
+	rig.step(0.5)
+	var opened := right.position.x
+	t.check("%d Hz holds through hide margin" % rate, opened > 1.0 and glow.visible and back.position.x == 0.0)
+	stub.pos = socket + outward * 39.1
+	rig.step(0.5)
+	stub.pos = socket + outward * 36.1
+	rig.step(0.5)
+	t.check("%d Hz stays shut on return through margin" % rate, right.position.x == 0.0)
+	stub.pos = start
+	rig.step(0.5)
 	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact, "socket": socket}
 	events.line_state_changed.emit("locked", null, contact, "")
 	view.step(delta)
 	t.check("%d Hz centred lock" % rate, view.brackets.visible and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket))
-	Augments.attach(stub.kit, start, contact, Vector3.BACK)
+	Augments.attach(stub.kit, start, contact, outward)
 	events.grapple_fired.emit(contact)
 	events.line_state_changed.emit("latched_world", null, contact, "")
 	stub.kit.aim = Augments.no_aim()
 	var distance := start.distance_to(socket)
 	var payout := true
 	var joined := true
+	var stayed_open := true
 	var frames := 0
 	while frames < rate and not view.post_ring.visible:
 		frames += 1
@@ -162,11 +207,13 @@ func _check_cast(rate: int) -> void:
 		var end := (vertices[-2] + vertices[-1]) * 0.5
 		joined = joined and end.distance_to(rig.head_node.global_position) < 0.001
 		if not view.post_ring.visible:
+			stayed_open = stayed_open and right.position.x == opened
 			payout = payout and end.distance_to(socket) < distance and not end.is_equal_approx(socket) \
 				and not view.bite_spark.visible and not view.cable_taut and view.brackets.visible \
 				and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket) and rig.actuator_state().fluke_deg < 0.0
 			distance = end.distance_to(socket)
 	t.check("%d Hz head stays joined to cable mesh" % rate, joined)
+	t.check("%d Hz jaws wait for flying tip" % rate, stayed_open and right.position.x > 0.0 and right.position.x < opened)
 	t.check("%d Hz head travels with flukes folded until impact" % rate, payout)
 	t.near("%d Hz long throw duration" % rate, frames * delta, 0.25, delta * 0.51)
 	t.check("%d Hz bite seats head, spark and ring together" % rate, view.post_ring.visible and not view.brackets.visible \
@@ -174,6 +221,20 @@ func _check_cast(rate: int) -> void:
 		and view.bite_spark.visible and view.bite_spark.global_position.is_equal_approx(socket) and rig.actuator_state().fluke_deg == 0.0)
 	t.check("%d Hz throw leaves live physics alone" % rate, stub.kit.hooked and stub.kit.anchor == contact \
 		and is_equal_approx(stub.kit.rope, start.distance_to(contact)) and stub.vel == Vector3(6, 0, 0))
+	for frame in roundi(rate * 0.1) - 1:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz jaws seat in a tenth of a second" % rate, is_zero_approx(right.position.x) and is_zero_approx(left.position.x))
+	t.check("%d Hz catch flash reaches beyond the closed jaws" % rate, view.bite_spark.global_basis.x.length() * 0.48 > 2.68)
+	stub.pos = socket - outward * 8.0 + Vector3.DOWN * 12.0
+	view.step(delta)
+	rig.step(0.5)
+	t.check("%d Hz caught face stays bright past the swing" % rate, right.material_override == back.material_override and right.position.x == 0.0 and back.position.x > 1.0)
+	var cable: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var lip := (cable[-6] + cable[-5]) * 0.5 - socket
+	t.check("%d Hz side load clears the jaw and ends at the socket" % rate, lip.dot(outward) > 0.5 and lip.y < -2.68 \
+		and ((cable[-2] + cable[-1]) * 0.5).is_equal_approx(socket) and stub.kit.anchor == contact)
+	stub.pos = start
 	events.grapple_fired.emit(contact)
 	view.step(delta)
 	rig.step(delta)
@@ -186,12 +247,16 @@ func _check_cast(rate: int) -> void:
 		and view.cable_tip.is_equal_approx(rig.head_node.global_position))
 	for frame in ceili(0.3 * rate):
 		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz jaws reopen on release" % rate, right.position.x > 0.8 and right.position.x < opened)
 	t.check("%d Hz no late impact after release" % rate, not view.cable.visible and not view.bite_spark.visible and not view.post_ring.visible)
 	var saved := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
 	Augments.attach(stub.kit, stub.pos, contact, Vector3.BACK)
 	events.grapple_fired.emit(contact)
 	view.step(delta)
+	rig.step(delta)
+	t.check("%d Hz reduced motion snaps open on unrelated hit" % rate, right.position.x == opened)
 	MotionPrefs.reduced_motion = saved
 	t.check("%d Hz reduced motion seats immediately without stale socket" % rate, view.post_ring.visible and view.cable_tip == contact)
 	events.grapple_fired.emit(contact)
@@ -206,6 +271,18 @@ func _check_cast(rate: int) -> void:
 	rig.step(delta)
 	t.check("%d Hz body bite interrupts a cast immediately" % rate, view.collar.visible and view.bite_spark.visible \
 		and not view.brackets.visible and view.cable_tip == target.position and rig.head_node.global_position == target.position)
+	rows.remove_child(mount)
+	t.eq("%d Hz unloading mount removes both faces" % rate, sockets.get_child_count(), 0)
+	rows.add_child(mount)
+	var old_face := sockets.get_child(1)
+	rig.step(0.5)
+	events.stage_entered.emit(1, true)
+	t.check("%d Hz retry rebuilds once at rest" % rate, sockets.get_child_count() == 2 and not is_instance_valid(old_face) \
+		and is_zero_approx(sockets.get_child(1).get_node("Starboard").position.x))
+	events.stage_content_cleared.emit("test")
+	rows.add_child(mount.duplicate())
+	t.eq("%d Hz no sockets after clear" % rate, sockets.get_child_count(), 0)
+	rows.free()
 	target.free()
 	rig.free()
 	view.free()

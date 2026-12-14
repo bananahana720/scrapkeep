@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BITE_SPARK_TIME := 0.24
@@ -563,6 +564,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	else:
 		cast_progress = 1.0
 		_cast_contact = Vector3.INF
+	var on_socket := _cast_contact != Vector3.INF and _cast_socket != _cast_contact
 	var fresh: bool = not cable.visible or (kit.hooked and (not _was_hooked or kit.anchor.distance_to(_last_anchor) > ANCHOR_JUMP))
 	_was_hooked = kit.hooked
 	if kit.hooked:
@@ -618,6 +620,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.emission = color
 		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension) if cable_tension > 0.5 else 0.0
 		var pts := _solve_points(ball, cable_tip, _sag, taut)
+		if on_socket and not casting:
+			GrappleSockets.lead_over_rim(pts, kit.anchor_normal)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		if casting:
 			_bridle_reach = 0.0
@@ -695,6 +699,9 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			bite_spark.visible = true
 			bite_spark.global_position = _bite_spark_at
 			var size := 1.15 if MotionPrefs.reduced_motion else lerpf(1.7, 4.2, 1.0 - (1.0 - u) * (1.0 - u))
+			if on_socket and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+				size *= 2.35
+				spark_col = EventKinds.role_color("amber").lightened(0.38)
 			var spokes := Basis(Vector3.RIGHT, -atan2(1.0, 0.45))
 			bite_spark.global_basis = (_line_lens().global_basis * spokes).scaled(Vector3.ONE * size)
 			_bite_spark_mat.albedo_color = Color(spark_col.r, spark_col.g, spark_col.b, FlashGuard.alpha(1.0 - u))
