@@ -9,6 +9,8 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
+const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
 const SKY := ["w3_aerial_deck", "w3_cloud_stone"]
 
@@ -30,6 +32,7 @@ func _run() -> void:
 	terrain.build(w)
 	var row: Dictionary = MaterialSlots.row("ground")
 	var sand := [row.textures.floor_map, row.textures.strata_map]
+	t.check("the Spillway filters distant cracks and grit with mipmaps", EROSION_TILE.get_image().has_mipmaps())
 	# The floor's tile size is the non-park floor's: sandstone.gdshader's own floor_metres default.
 	var shader_text := FileAccess.get_file_as_string("res://src/presentation/sandstone.gdshader")
 	var found := RegEx.create_from_string("uniform float floor_metres = ([0-9.]+);").search(shader_text)
@@ -73,6 +76,13 @@ func _run() -> void:
 			var world: int = loaded.get(node, 1)
 			var label := "stage %d %s" % [stage, node.name]
 			_check_node(node, worlds[world][0], worlds[world][1], label)
+			var material: Object = node.material
+			var shader: Shader = material.shader_override
+			var active: bool = shader != null and material.shader_override_enabled
+			var passes := shader.code.count(SLICKROCK.code) if active else 0
+			t.eq(label + " applies slickrock once in the Spillway", passes, 1 if loaded.has(node) and world == 1 else 0)
+			if active:
+				t.check(label + " has a compiled terrain shader", not shader.get_shader_uniform_list().is_empty())
 	t.eq("both terrain slots take a turn", loaded.size(), 2)
 	if nodes.size() == 2:
 		t.check("each render node has its own asset list", nodes[0].assets != null and nodes[0].assets != nodes[1].assets)
