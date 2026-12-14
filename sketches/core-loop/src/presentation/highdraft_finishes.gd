@@ -389,7 +389,8 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	var rope := mesh_name.begins_with("net_deck")
-	if not rope and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
+	if not rope and mesh_name not in ["windward_mesa", "leeward_mesa"] \
+			and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
 			and not mesh_name.begins_with("landmark_sky_island") and not mesh_name.begins_with("landmark_spire"):
 		return source
 	var key := "park_net" if rope else "park_stone"

@@ -57,6 +57,7 @@ func _run() -> void:
 	root.add_child(view)
 	view.setup(player, camera, player.events)
 	_cable(view, player, camera)
+	_take_up(view, player)
 	_fairlead(view, player)
 	_carriage()
 	_latch(view, player, camera)
@@ -206,6 +207,51 @@ func _cable(view, player, camera) -> void:
 	kit.line_state = Augments.LINE_LATCHED
 	kit.hooked = false
 	view.step(FRAME)
+
+
+func _mid_sag(view) -> float:
+	var vertices: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	return -0.5 * (vertices[LineView.SEGMENTS].y + vertices[LineView.SEGMENTS + 1].y)
+
+
+func _take_up(view, player) -> void:
+	var kit = player.kit
+	for rate in [60, 90, 120]:
+		var delta: float = 1.0 / rate
+		kit.hooked = true
+		kit.on_body = false
+		kit.anchor = player.shown_position() + Vector3.RIGHT * 12.0
+		kit.rope = 15.0
+		for frame in rate / 2:
+			view.step(delta)
+		var loose := _mid_sag(view)
+		kit.winching = true
+		for frame in rate / 30:
+			view.step(delta)
+		var taking_up := _mid_sag(view)
+		for frame in rate / 5:
+			view.step(delta)
+		var tight := _mid_sag(view)
+		_t.check("winch draws out the belly at %d Hz" % rate,
+			loose > 2.3 and taking_up > 1.5 and taking_up < 2.2 and absf(tight) < 0.2,
+			"sag %.2f m loose, %.2f after 1/30 s, %.2f tight" % [loose, taking_up, tight])
+		var before: PackedVector2Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		kit.anchor -= Vector3.RIGHT * LineView.SERVING_SPACING
+		for frame in rate / 2:
+			view.step(delta)
+		var after: PackedVector2Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		_t.check("brass bands feed into the fairlead at %d Hz" % rate,
+			absf(before[-1].y) < 0.001 and absf(after[-1].y) < 0.001
+			and absf(before[0].y - after[0].y - 1.0) < 0.02
+			and absf(after[LineView.SEGMENTS].y - after[0].y * 0.5) < 0.02,
+			"one band reeled in, tip pinned: %s to %s" % [before[0], after[0]])
+		var preview: PackedVector3Array = view.swing_arc.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_t.check("swing guide is separate tapered marks at %d Hz" % rate,
+			preview.size() == 30 and preview[0].distance_to(preview[2]) > preview[-3].distance_to(preview[-1]),
+			"%d preview vertices" % preview.size())
+		kit.winching = false
+		kit.hooked = false
+		view.step(delta)
 
 
 # The widest cross-section of the cable's mesh, in pixels at the reference height.

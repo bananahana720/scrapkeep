@@ -1,7 +1,7 @@
-"""Bake four original cumulus banks into one light and opacity atlas.
+"""Bake four original cumulus banks and a tile of cloud tops into one atlas.
 
 Run with Python, NumPy and Pillow. The game only draws the resulting texture.
-Each slice looks across the wind, with direct light from above and to the left.
+Red and green are light and opacity seen across the wind. Blue looks down.
 """
 
 from pathlib import Path
@@ -56,7 +56,41 @@ def bank(seed):
     return np.stack([lit, alpha], axis=-1)
 
 
+def cloud_tops():
+    """A seamless field of overlapping domes with sun from the upper left."""
+    rng = np.random.default_rng(9182)
+    y, x = np.ogrid[:512, :512]
+    surface = np.full((512, 512), -20.0, dtype=np.float32)
+    for _ in range(48):
+        cx, cy = rng.uniform(0, 512, 2)
+        height = rng.uniform(1, 34)
+        for r in (62, 45, 34, 27, 22, 16):
+            dx = (x - cx - rng.normal(0, 29) + 256) % 512 - 256
+            dy = (y - cy - rng.normal(0, 29) + 256) % 512 - 256
+            d = np.sqrt(dx*dx + dy*dy) / r
+            dome = height + r*(.32 - .51*d*d) - np.maximum(d-1, 0)*26
+            np.maximum(surface, dome, out=surface)
+    # Give the smooth caps a ragged edge before lighting them. Blend wrapped
+    # neighbours so the same tile joins in both directions.
+    for scale in (32, 16, 8, 4, 2):
+        size = 512 // scale
+        knots = rng.standard_normal((size, size), dtype=np.float32)
+        for axis in (0, 1):
+            i = np.arange(512) // scale
+            t = (np.arange(512) % scale / scale).reshape((-1, 1) if axis == 0 else (1, -1))
+            t = t*t*(3 - 2*t)
+            knots = np.take(knots, i, axis) * (1-t) + np.take(knots, (i+1) % size, axis) * t
+        surface += knots * (.27 * scale**.83)
+    relief = surface - np.roll(surface, (6, 9), axis=(0, 1))
+    shade = np.zeros_like(surface)
+    for i in range(1, 21):
+        ridge = np.roll(surface, (2*i, 3*i), axis=(0, 1))
+        shade += np.maximum(0, ridge - surface - i*1.6)
+    return np.clip(.40 + surface*.007 + .22*np.tanh(relief*.14) - .18*np.tanh(shade*.021), 0, 1)
+
+
 if __name__ == "__main__":
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "assets/textures/highdraft_clouds.png"
     atlas = np.concatenate([bank(n) for n in (11, 47, 29, 16)])
+    atlas = np.dstack((atlas, cloud_tops()))
     Image.fromarray(np.clip(atlas * 255.0 + 0.5, 0, 255).astype(np.uint8)).save(path)

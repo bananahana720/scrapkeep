@@ -174,6 +174,8 @@
       "via": [
         "lookout_mesa",
         "lookout_lip",
+        "windward_mesa",
+        "leeward_mesa",
         "slickrock_run",
         "run_turn_wash",
         "saddle",
@@ -192,7 +194,7 @@
       "to": "landmark",
       "via": [
         "lookout_mesa",
-        "lookout_lip",
+        "west_wind_lip",
         "lookout_stair",
         "saddle",
         "west_shelf",
@@ -213,7 +215,7 @@
       "to": "landmark",
       "via": [
         "lookout_mesa",
-        "lookout_lip",
+        "east_wind_lip",
         "east_ribs",
         "saddle",
         "tram_head",
@@ -234,6 +236,8 @@
       "via": [
         "lookout_mesa",
         "lookout_lip",
+        "windward_mesa",
+        "leeward_mesa",
         "slickrock_run",
         "run_turn_wash",
         "saddle",
@@ -881,24 +885,216 @@
       "y": null,
       "size": [
         12,
-        4,
-        300
+        2.5,
+        14
       ],
       "yaw_deg": 0,
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "mesa_lip_kicker_12x4x300",
+      "recipe": "mesa_lip_kicker",
       "fit": "seat",
       "stamp": "",
       "hole": false,
       "budget": "landform",
       "routes": [
         "main",
-        "west",
-        "east",
         "slab",
         "envelope"
+      ],
+      "fragment": ""
+    },
+    {
+      "id": "west_wind_lip",
+      "element": "kicker",
+      "landform": "mesa_rim",
+      "society": "none",
+      "at": [
+        -87,
+        -606
+      ],
+      "y": null,
+      "size": [
+        12,
+        4,
+        56
+      ],
+      "yaw_deg": 0,
+      "verb": "launch",
+      "ride_fact": "ride_hop",
+      "home": "",
+      "recipe": "mesa_lip_kicker_12x4x56",
+      "fit": "seat",
+      "stamp": "",
+      "hole": false,
+      "budget": "landform",
+      "routes": [
+        "west"
+      ],
+      "fragment": ""
+    },
+    {
+      "id": "east_wind_lip",
+      "element": "kicker",
+      "landform": "mesa_rim",
+      "society": "none",
+      "at": [
+        87,
+        -606
+      ],
+      "y": null,
+      "size": [
+        12,
+        4,
+        56
+      ],
+      "yaw_deg": 0,
+      "verb": "launch",
+      "ride_fact": "ride_hop",
+      "home": "",
+      "recipe": "mesa_lip_kicker_12x4x56",
+      "fit": "seat",
+      "stamp": "",
+      "hole": false,
+      "budget": "landform",
+      "routes": [
+        "east"
+      ],
+      "fragment": ""
+    },
+    {
+      "id": "lookout_west_spill",
+      "element": "flow_line",
+      "landform": "sky_island",
+      "society": "none",
+      "at": [
+        -28,
+        -620
+      ],
+      "y": null,
+      "size": [
+        40,
+        -22,
+        42
+      ],
+      "yaw_deg": 180,
+      "verb": "drop",
+      "ride_fact": "ride_drop",
+      "home": "",
+      "recipe": "",
+      "stamp": "ramp",
+      "hole": false,
+      "budget": "landform",
+      "routes": [],
+      "fragment": ""
+    },
+    {
+      "id": "lookout_east_spill",
+      "element": "flow_line",
+      "landform": "sky_island",
+      "society": "none",
+      "at": [
+        28,
+        -620
+      ],
+      "y": null,
+      "size": [
+        40,
+        -22,
+        42
+      ],
+      "yaw_deg": 180,
+      "verb": "drop",
+      "ride_fact": "ride_drop",
+      "home": "",
+      "recipe": "",
+      "stamp": "ramp",
+      "hole": false,
+      "budget": "landform",
+      "routes": [],
+      "fragment": ""
+    },
+    {
+      "id": "lookout_underpass",
+      "element": "flow_line",
+      "landform": "sky_island",
+      "society": "none",
+      "at": [
+        0,
+        -514
+      ],
+      "y": null,
+      "size": [
+        168,
+        -22,
+        98
+      ],
+      "yaw_deg": 0,
+      "verb": "drop",
+      "ride_fact": "ride_drop",
+      "home": "",
+      "recipe": "",
+      "stamp": "ramp",
+      "hole": false,
+      "budget": "landform",
+      "routes": [],
+      "fragment": ""
+    },
+    {
+      "id": "windward_mesa",
+      "element": "sky_island",
+      "landform": "sky_island",
+      "society": "none",
+      "at": [
+        0,
+        -562
+      ],
+      "y": 229.0,
+      "size": [
+        42,
+        9,
+        23
+      ],
+      "yaw_deg": 0,
+      "verb": "launch",
+      "ride_fact": "ride_hop",
+      "home": "lookout_cutters",
+      "recipe": "windward_mesa",
+      "stamp": "",
+      "hole": false,
+      "budget": "landform",
+      "routes": [
+        "main",
+        "slab"
+      ],
+      "fragment": ""
+    },
+    {
+      "id": "leeward_mesa",
+      "element": "sky_island",
+      "landform": "sky_island",
+      "society": "none",
+      "at": [
+        1,
+        -505
+      ],
+      "y": 219.5,
+      "size": [
+        42,
+        9,
+        23
+      ],
+      "yaw_deg": -3,
+      "verb": "launch",
+      "ride_fact": "ride_hop",
+      "home": "lookout_cutters",
+      "recipe": "leeward_mesa",
+      "stamp": "",
+      "hole": false,
+      "budget": "landform",
+      "routes": [
+        "main",
+        "slab"
       ],
       "fragment": ""
     },
@@ -1235,13 +1431,12 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "mesa_shelf_edge",
+      "recipe": "",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
       "routes": [],
-      "fragment": "",
-      "fit": "seat"
+      "fragment": ""
     },
     {
       "id": "run_step_2",
@@ -1288,13 +1483,12 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "mesa_shelf_edge",
+      "recipe": "",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
       "routes": [],
-      "fragment": "",
-      "fit": "seat"
+      "fragment": ""
     },
     {
       "id": "run_step_3",
@@ -1370,13 +1564,12 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "mesa_shelf_edge",
+      "recipe": "",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
       "routes": [],
-      "fragment": "",
-      "fit": "seat"
+      "fragment": ""
     },
     {
       "id": "run_step_4",
@@ -4100,7 +4293,7 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        -27,
+        64,
         -507
       ],
       "y": null,
@@ -4152,7 +4345,7 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        0,
+        18,
         -469
       ],
       "y": null,
@@ -4178,7 +4371,7 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        7,
+        -14,
         -450
       ],
       "y": null,
@@ -4334,8 +4527,8 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        45,
-        -645
+        52,
+        -657
       ],
       "y": null,
       "size": [
@@ -4464,7 +4657,7 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        25,
+        60,
         -538
       ],
       "y": null,
@@ -4490,14 +4683,14 @@
       "landform": "hoodoo_field",
       "society": "none",
       "at": [
-        -22,
-        -574
+        -19,
+        -588
       ],
       "y": null,
       "size": [
-        8,
-        10,
-        8
+        14,
+        34,
+        14
       ],
       "yaw_deg": 0,
       "verb": "swing",
@@ -12940,6 +13133,24 @@
     }
   ],
   "contraption_rows": [
+    {
+      "id": "lookout_slipstream",
+      "kind": "glaze",
+      "site": "lookout_mesa",
+      "recipe": "",
+      "strips": [
+        [
+          0,
+          -624,
+          0,
+          32,
+          0,
+          7
+        ]
+      ],
+      "push": 9,
+      "cap": 26
+    },
     {
       "id": "fin_thermal",
       "kind": "thermal",

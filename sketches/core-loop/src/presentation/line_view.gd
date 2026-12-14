@@ -14,10 +14,14 @@ const REF_HEIGHT := 1080.0
 const SLACK_RADIUS := 0.09
 const TAUT_RADIUS := 0.14
 const TAUT_LIGHTEN := 0.4
-const SLACK_DIM := 0.35
+const SLACK_DIM := 0.16
+const TAUT_MAX_PX := 13.0
+const INK_PX := 1.25
+const SERVING_SPACING := 3.6
 const SEGMENTS := 20
 const MAX_SAG := 3.0
-const SAG_PER_SLACK := 0.3
+const TAKE_UP_SPEED := 34.0
+const FALL_SPEED := 16.0
 const TAUT_MARGIN := 0.4
 
 const LOCK_CLOSE := 0.1
@@ -63,6 +67,8 @@ var events
 var _chords: Array = []
 var _wire: MeshInstance3D
 var cable: MeshInstance3D
+var _cable_ink: ImmediateMesh
+var _sag := 0.0
 var cable_taut := false
 var cable_tension := 0.0
 var cable_radius := SLACK_RADIUS
@@ -124,13 +130,10 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	events = events_ref
 	name = "LineView"
 	cable_solver = HarpoonPhysicsRig.CableSolver.new(SEGMENTS)
-	_cable_material = _material()
-	_cable_material.emission_enabled = true
-	_cable_material.emission_energy_multiplier = 0.0
-	_cable_material.render_priority = 1
+	_cable_material = _wound_steel()
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_add_ink_underlay(cable, "CableInk", false)
+	_cable_ink = _add_ink_underlay(cable, "CableInk", false).mesh
 	_bracket_material = _material(true)
 	brackets = _node("LockBrackets", _bracket_material)
 	_ring_material = _material(true)
@@ -186,16 +189,49 @@ static func _material(over := false) -> StandardMaterial3D:
 	return mat
 
 
+static func _wound_steel() -> StandardMaterial3D:
+	var weave := Image.create_empty(16, 256, false, Image.FORMAT_RGB8)
+	var brass := EventKinds.role_color("amber")
+	var seam := brass.darkened(0.74)
+	for column in weave.get_width():
+		var across := (column + 0.5) / weave.get_width() * 2.0 - 1.0
+		var bevel := sqrt(1.0 - across * across)
+		var glint := exp(-12.0 * pow(across + 0.32, 2.0))
+		var serving := brass * (0.63 + 0.46 * bevel + 0.43 * glint)
+		var winding := asin(across) * 0.36
+		for row in weave.get_height():
+			var twist := TAU * (row / 16.0 + winding)
+			var groove := pow(0.5 + 0.5 * cos(twist), 4.0)
+			var steel := 0.38 + 0.52 * bevel + 0.25 * glint - 0.32 * groove
+			var color := Color(steel, steel, steel)
+			var band := absi(row - 128)
+			if band <= 12:
+				color = serving if band >= 3 and band <= 9 else seam
+			weave.set_pixel(column, row, color)
+	weave.generate_mipmaps()
+	var material := _material()
+	material.albedo_texture = ImageTexture.create_from_image(weave)
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	material.emission_enabled = true
+	material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	material.emission_energy_multiplier = 0.0
+	material.render_priority = 1
+	return material
+
+
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	im.surface_set_uv(Vector2.ZERO)
 	im.surface_add_vertex(Vector3.ZERO)
+	im.surface_set_uv(Vector2.RIGHT)
 	im.surface_add_vertex(Vector3(0.02, 0.0, 0.0))
+	im.surface_set_uv(Vector2.DOWN)
 	im.surface_add_vertex(Vector3(0.0, 0.0, 0.02))
 	im.surface_end()
 	for spec in [[true, false, false], [false, false, false], [false, true, true], [true, true, false]]:
-		var m := _material(bool(spec[0]))
+		var m := _wound_steel() if bool(spec[2]) else _material(bool(spec[0]))
 		if bool(spec[1]):
 			m.emission_enabled = true
 			m.emission_energy_multiplier = 0.0
@@ -411,8 +447,8 @@ func half_width(radius: float, depth: float) -> float:
 	return maxf(radius, MIN_PX * depth * 0.5 / focal_px())
 
 
-func focal_px() -> float:
-	return camera.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
+func focal_px(lens: Camera3D = camera) -> float:
+	return lens.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
 
 
 func projected_px(radius: float, depth: float) -> float:
@@ -430,10 +466,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	cable_origin = ball
 	var mesh: ImmediateMesh = cable.mesh
 	mesh.clear_surfaces()
-	var cable_ink_node := cable.get_node_or_null("CableInk") as MeshInstance3D
-	var ink_mesh: ImmediateMesh = cable_ink_node.mesh as ImmediateMesh if cable_ink_node != null else null
-	if ink_mesh != null:
-		ink_mesh.clear_surfaces()
+	_cable_ink.clear_surfaces()
 	var live := EventKinds.line_color("latched_world")
 	var show_flight_head := false
 	var flight_tip := Vector3.ZERO
@@ -451,7 +484,12 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		var color := live.lightened(TAUT_LIGHTEN) if taut else live.darkened(SLACK_DIM)
 		if smash:
 			color = EventKinds.line_color("smash_committed").lightened(FlashGuard.whiten(1.0 - clampf(_smash_age / SMASH_FLASH, 0.0, 1.0)))
-		var sag: float = 0.0 if taut else minf(maxf(kit.rope - gap, 0.0) * SAG_PER_SLACK, MAX_SAG)
+		var slack := maxf(kit.rope - gap - TAUT_MARGIN, 0.0)
+		var target_sag := 0.0 if taut else minf(sqrt(3.0 * slack * gap / 8.0), MAX_SAG)
+		if fresh or smash or kit.on_body or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+			_sag = target_sag
+		else:
+			_sag = move_toward(_sag, target_sag, delta * (TAKE_UP_SPEED if taut else FALL_SPEED))
 		if fresh:
 			_trigger_bite_spark(kit.anchor)
 			if cable_solver != null:
@@ -463,10 +501,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.emission_enabled = true
 		_cable_material.emission = color
 		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension) if cable_tension > 0.5 else 0.0
-		var pts := _solve_points(ball, kit.anchor, sag, taut)
-		_ribbon_points(mesh, pts, cable_radius)
-		if ink_mesh != null:
-			_ribbon_points(ink_mesh, pts, cable_radius * 1.48, 0.014)
+		var pts := _solve_points(ball, kit.anchor, _sag, taut)
+		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		if not kit.on_body and flight_head != null:
 			if fresh or not flight_head.visible:
 				flight_head.set_mode("world", fresh, MotionPrefs.reduced_motion)
@@ -487,11 +523,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		if cable_solver != null:
 			cable_solver.step(delta, ball, near, false)
 		var near_pts := _solve_points(ball, near, t * DRY_SAG, false)
-		_ribbon_points(mesh, near_pts, cable_radius)
-		_ribbon(mesh, _gone_anchor, far, t * DRY_SAG, cable_radius)
-		if ink_mesh != null:
-			_ribbon_points(ink_mesh, near_pts, cable_radius * 1.48, 0.014)
-			_ribbon(ink_mesh, _gone_anchor, far, t * DRY_SAG, cable_radius * 1.48)
+		_ribbon_points(mesh, near_pts, cable_radius, _cable_ink)
+		_ribbon(mesh, far, _gone_anchor, t * DRY_SAG, cable_radius, _cable_ink)
 	elif _let_go_age >= 0.0:
 		var t := _let_go_age / LET_GO_TIME
 		cable_radius = SLACK_RADIUS
@@ -502,9 +535,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
 		var pts := _solve_points(ball, tip, 0.0, false)
-		_ribbon_points(mesh, pts, cable_radius)
-		if ink_mesh != null:
-			_ribbon_points(ink_mesh, pts, cable_radius * 1.48, 0.014)
+		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = _gone_anchor - ball
@@ -519,9 +550,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
 		var pts := _solve_points(ball, tip, slack * DRY_SAG, false)
-		_ribbon_points(mesh, pts, cable_radius)
-		if ink_mesh != null:
-			_ribbon_points(ink_mesh, pts, cable_radius * 1.48, 0.014)
+		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = _dry_dir
@@ -563,28 +592,54 @@ func _solve_points(from: Vector3, to: Vector3, sag: float, taut: bool) -> Array[
 	return points
 
 
-func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float) -> void:
+func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float, ink: ImmediateMesh = null) -> void:
 	var points: Array[Vector3] = []
 	for i in SEGMENTS + 1:
 		var f := float(i) / float(SEGMENTS)
 		points.append(from.lerp(to, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f))
-	_ribbon_points(mesh, points, radius)
+	_ribbon_points(mesh, points, radius, ink)
 
 
-func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, depth_push := 0.0) -> void:
-	var eye := camera.global_position
+func _line_lens() -> Camera3D:
+	var active := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return active if active != null else camera
+
+
+func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null) -> void:
+	var lens := _line_lens()
+	var eye := lens.global_position
+	var focal := focal_px(lens)
+	var to_tip := 0.0
+	if ink != null:
+		for index in range(1, points.size()):
+			to_tip += points[index - 1].distance_to(points[index])
+		ink.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in points.size():
-		var tangent := points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]
-		var to_eye := eye - points[i]
+	for index in points.size():
+		var point := points[index]
+		var tangent := points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+		var to_eye := eye - point
 		var side := tangent.cross(to_eye)
-		side = side.normalized() if side.length_squared() > 0.000001 else camera.global_basis.x
+		side = side.normalized() if side.length_squared() > 0.000001 else lens.global_basis.x
 		var dist := maxf(to_eye.length(), 0.5)
-		var half := half_width(radius, dist)
-		var base := points[i] - (to_eye / dist) * depth_push if depth_push > 0.0 else points[i]
-		mesh.surface_add_vertex(base + side * half)
-		mesh.surface_add_vertex(base - side * half)
+		var pixel := dist / focal
+		var half := maxf(radius, MIN_PX * 0.5 * pixel)
+		if ink != null:
+			if index > 0:
+				to_tip -= points[index - 1].distance_to(point)
+			half = minf(half, TAUT_MAX_PX * 0.5 * pixel * radius / TAUT_RADIUS)
+			var backing := point - (to_eye / dist) * 0.014
+			var edge := side * (half + INK_PX * pixel)
+			ink.surface_add_vertex(backing + edge)
+			ink.surface_add_vertex(backing - edge)
+			mesh.surface_set_uv(Vector2(0.0, to_tip / SERVING_SPACING))
+		mesh.surface_add_vertex(point + side * half)
+		if ink != null:
+			mesh.surface_set_uv(Vector2(1.0, to_tip / SERVING_SPACING))
+		mesh.surface_add_vertex(point - side * half)
 	mesh.surface_end()
+	if ink != null:
+		ink.surface_end()
 
 
 func set_ride(ride) -> void:
@@ -684,8 +739,21 @@ func _draw_swing_arc(snap: Dictionary, ball: Vector3) -> void:
 		swing_arc.visible = false
 		return
 	var col := EventKinds.line_color("latched_world" if hooked else "locked")
-	_swing_arc_material.albedo_color = Color(col.r, col.g, col.b, 0.72 if hooked else 0.48)
-	_ribbon_points(mesh, pts, SLACK_RADIUS * 0.65)
+	_swing_arc_material.albedo_color = Color(col, 0.58 if hooked else 0.45)
+	var lens := _line_lens()
+	var focal := focal_px(lens)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in range(1, pts.size()):
+		var point := pts[index]
+		var step_vector := point - pts[index - 1]
+		var to_eye := lens.global_position - point
+		var taper := 1.0 - 0.6 * index / pts.size()
+		var wing := step_vector.cross(to_eye).normalized() * (3.0 * taper * to_eye.length() / focal)
+		var tail := point - step_vector * 0.42
+		mesh.surface_add_vertex(tail + wing)
+		mesh.surface_add_vertex(point)
+		mesh.surface_add_vertex(tail - wing)
+	mesh.surface_end()
 
 
 func _hook_mark(mesh: ImmediateMesh, top: Vector3, right: Vector3, up: Vector3, size: float, width: float) -> void:

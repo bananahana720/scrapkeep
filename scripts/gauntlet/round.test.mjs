@@ -7,10 +7,12 @@ import { test } from "node:test";
 
 import {
   barPacks,
+  checkoutFilmTree,
   claimFreeTree,
   claimTree,
   filmKey,
   decide,
+  isClaimHolderAlive,
   judgeBrief,
   nextRound,
   parseVerdict,
@@ -98,6 +100,39 @@ test("ship moves main to the judged commit and refuses a round that lost", () =>
     const events = Array.isArray(ledger) ? ledger : ledger.events;
     assert.equal(events.at(-1).kind, "ship");
     assert.equal(events.at(-1).sha_main, laneSha);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a ship that git refuses names git's reason and leaves main untouched", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-ship-refused-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-root-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    const baseSha = g("rev-parse", "HEAD");
+    g("switch", "-q", "-c", "lane");
+    const laneSha = commit("b.txt", "lane\n", "b");
+    g("switch", "-q", "main");
+    const mainSha = commit("b.txt", "main\n", "main moved");
+    const roundDir = path.join(root, "rounds", "roll", "1");
+    mkdirSync(roundDir, { recursive: true });
+    const meta = {
+      lane: "roll",
+      round: 1,
+      branch: "lane",
+      base: "main",
+      summary: "the ball trails sparks",
+      new_sha: laneSha,
+      branch_sha: laneSha,
+      base_sha: baseSha,
+    };
+    writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta));
+    writeFileSync(path.join(roundDir, "verdict.json"), JSON.stringify({ result: { ship: true } }));
+    assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /CONFLICT/);
+    assert.equal(g("rev-parse", "HEAD"), mainSha);
+    assert.equal(g("status", "--porcelain"), "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
@@ -287,6 +322,84 @@ test("a film waits for a busy tree to free up, and gives up after its limit", ()
       /stayed busy/,
     );
     assert.ok(Date.now() - started < 2000, "the film waited past its limit");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film keeps waiting while other films take turns, and gives up only once no tree changes hands", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-trees-turns-"));
+  try {
+    const trees = [path.join(dir, "f0"), path.join(dir, "f1")];
+    trees.forEach((tree, i) => claimTree(tree, () => true, 100 + i));
+    let clock = 0;
+    let handovers = 0;
+    const now = () => {
+      if (handovers < 5) claimTree(trees[0], () => false, 200 + handovers++);
+      clock += 10;
+      return clock;
+    };
+    assert.throws(
+      () => claimFreeTree(trees, { isAlive: () => true, pauseMs: 1, waitMs: 25, now }),
+      /none changing hands/,
+    );
+    assert.equal(handovers, 5, "the film gave up while trees were still changing hands");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a tree stays held while a killed prepare's film still runs, and frees once the film exits", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-orphan-"));
+  // quirk: detached makes the shell lead its own process group, as setsid does for a prepare, and the shell exits at once while its sleep keeps running in that group
+  const prepare = Number(
+    spawnSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $$"], {
+      detached: true,
+      encoding: "utf8",
+    }).stdout.trim(),
+  );
+  try {
+    const tree = path.join(dir, "f0");
+    writeFileSync(`${tree}.lock.1`, String(prepare));
+    assert.equal(
+      claimTree(tree),
+      null,
+      "a prepare took a tree its killed holder's film still uses",
+    );
+    process.kill(-prepare, "SIGKILL");
+    const until = Date.now() + 5000;
+    while (isClaimHolderAlive(prepare) && Date.now() < until) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+    const release = claimTree(tree);
+    assert.equal(typeof release, "function");
+    release();
+    assert.equal(isClaimHolderAlive(1), false, "init counted as a claim holder");
+  } finally {
+    try {
+      process.kill(-prepare, "SIGKILL");
+    } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film tree left locked by a killed checkout still checks out the next film", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-locks-"));
+  try {
+    const repo = path.join(dir, "repo");
+    mkdirSync(repo);
+    const { g, commit } = scratchRepo(repo);
+    const first = g("rev-parse", "HEAD");
+    const second = commit("b.txt", "2\n", "b");
+    const tree = path.join(dir, "f0");
+    const inTree = (...args) =>
+      spawnSync("git", ["-C", tree, ...args], { encoding: "utf8" }).stdout.trim();
+    checkoutFilmTree(tree, first, repo);
+    for (const name of ["index.lock", "HEAD.lock"]) {
+      writeFileSync(path.resolve(tree, inTree("rev-parse", "--git-path", name)), "");
+    }
+    checkoutFilmTree(tree, second, repo);
+    assert.equal(inTree("rev-parse", "HEAD"), second);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
