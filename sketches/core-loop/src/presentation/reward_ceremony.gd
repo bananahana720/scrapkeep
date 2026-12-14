@@ -1,8 +1,8 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const BossRules := preload("res://src/boss/boss_rules.gd")
 const Parts := preload("res://src/build/parts.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -59,6 +59,21 @@ var _held_state_velocity := Vector3.ZERO
 var _holding := false
 
 
+static func victory_trophy(ctx) -> String:
+	var boss: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(ctx.run.stage))
+	var module = ctx.get("boss")
+	var routed: bool = is_instance_valid(module) and module.has_method("routed") and module.routed()
+	return earned_trophy(ctx.run.parts, boss, routed)
+
+
+static func earned_trophy(parts: Array, boss: Dictionary, routed := false) -> String:
+	for token in Parts.TOKENS:
+		var row := Parts.token(token)
+		if row.has("boss") and boss.get("kind") == row.boss and (routed if row.get("on_rout", false) else token in parts):
+			return token
+	return ""
+
+
 func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	ctx = ctx_ref
 	audio = audio_ref
@@ -83,6 +98,8 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	layer.add_child(view)
 	var events = ctx.events
 	events.part_gained.connect(_on_part_gained)
+	if events.has_signal("maker_set_completed"):
+		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
 	events.player_died.connect(func(): _reset(false))
 	events.stage_entered.connect(func(_stage: int, retry: bool):
@@ -90,7 +107,11 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 		if retry:
 			_reset(false))
 	events.flow_changed.connect(func(state: String):
-		if state in CLOSE_SCREENS:
+		if state == "victory":
+			var trophy := victory_trophy(ctx)
+			if Parts.token(trophy).get("on_rout", false):
+				present(find_of(trophy, "boss"))
+		elif state in CLOSE_SCREENS:
 			_reset(false))
 	if events.has_signal("stage_content_cleared"):
 		events.stage_content_cleared.connect(func(reason: String):
@@ -188,6 +209,15 @@ func _on_part_gained(part_id: String, source: String) -> void:
 	present(find_of(part_id, source))
 
 
+func _on_maker_set(maker: String, bonus: String) -> void:
+	var row: Dictionary = MakerSets.SETS.get(maker, {})
+	var key := "set:" + maker
+	if short or row.get("bonus") != bonus or _is_held(key) or view.card.get("part") == key:
+		return
+	_hold_card({"part": key, "maker": maker, "source": "maker", "tier": "reveal", "first": false,
+		"rarity": "rare", "partner": "", "link": ""})
+
+
 func find_of(part_id: String, source: String) -> Dictionary:
 	var held: Array = ctx.run.parts.duplicate() if ctx.run != null else []
 	var before := held.duplicate()
@@ -249,14 +279,17 @@ func present(find: Dictionary) -> void:
 			_hold_card(find)
 		"ceremony":
 			audio.play("reward_common", 0.0, rung_pitch(find["rarity"]))
-			if pause_armed:
-				_queue.append(find)
-			else:
+			if not pause_armed:
 				_demote(find)
+			elif _is_crest(find):
+				_calm_since = -1
+				_queue.push_front(find)
+			else:
+				_queue.append(find)
 
 
 func _may_hold(find: Dictionary) -> bool:
-	return find["first"] and not _is_held(find["part"]) and _queue.size() + _cards.size() < MAX_HELD
+	return not _is_held(find["part"]) and (_is_crest(find) or find["first"] and _queue.size() + _cards.size() < MAX_HELD)
 
 
 func _is_held(part_id: String) -> bool:
@@ -312,8 +345,7 @@ func _next_card() -> void:
 	if _cards.is_empty() or not may_show_card() or not _take_slot(_cards[0]):
 		return
 	var find: Dictionary = _cards.pop_front()
-	_mark_seen(find["part"])
-	view.card = card_state(find, int(now_ms.call()), false)
+	_show_card(find, int(now_ms.call()), false)
 	audio.play("reward_reveal", 0.0, rung_pitch(find["rarity"]))
 	if find["link"] == "lit":
 		audio.play("reward_reveal", -4.0, 1.0, "SFX", String(EventKinds.reward_row("reveal")["sound_snap"]))
@@ -341,7 +373,13 @@ func _release_slot() -> void:
 
 
 static func _is_crest(find: Dictionary) -> bool:
-	return find["part"] == BossRules.CREST_PART and find["source"] == "boss"
+	return find["source"] == "boss" and Parts.token(find["part"]).has("boss")
+
+
+func _show_card(find: Dictionary, start: int, in_ceremony: bool) -> void:
+	if not _display_only(find):
+		_mark_seen(find["part"])
+	view.card = card_state(find, start, in_ceremony)
 
 
 func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
@@ -357,8 +395,15 @@ func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 	var relic := relic_of(find["part"])
 	var title: String = Relics.name_of(relic) if relic != "" else Parts.display_name(find["part"])
 	var body: String = String(Relics.row(relic).get("text", "")) if relic != "" else card_words(find["part"])
+	var milestone := "relic" if rarity == "relic" else ""
+	if find.has("maker"):
+		var maker: Dictionary = MakerSets.SETS[find.maker]
+		milestone = "set"
+		title = maker.bonus_name
+		body = maker.text
+		stamp = String(maker.name).to_upper() + " SET"
 	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp, "rarity": rarity,
-		"crest": in_ceremony and _is_crest(find),
+		"crest": in_ceremony and _is_crest(find), "milestone": milestone,
 		"icon": icon_of(find["part"]), "element_icon": "el_" + element if element != "" else "",
 		"tint": RewardGates.rarity_color(rarity), "heart": row["heart"] if rarity == "relic" else false,
 		"partner_icon": icon_of(find["partner"]) if String(find["partner"]) != "" else "", "link": find["link"],
@@ -505,8 +550,7 @@ func _begin(find: Dictionary) -> void:
 		if _busy() != null and _slot != "":
 			_busy().give_back(_slot)
 		_slot = ""
-	_mark_seen(find["part"])
-	view.card = card_state(find, now, true)
+	_show_card(find, now, true)
 	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
 		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
 		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
@@ -553,6 +597,8 @@ func _close(now: int) -> void:
 	_active["phase"] = "out"
 	_active["close"] = now
 	view.ceremony["close_ms"] = now
+	if view.card.get("crest", false) and ctx.flow.state_name() == "victory":
+		view.card["dock"] = true
 	_hold(false)
 	_arm(_active["find"])
 
@@ -612,9 +658,13 @@ func held_velocity() -> Vector3:
 	return _held_velocity
 
 
+static func _display_only(find: Dictionary) -> bool:
+	return find.has("maker") or Parts.token(find["part"]).get("on_rout", false)
+
+
 func _arm(find: Dictionary) -> void:
 	var part: String = find["part"]
-	if _paid.has(part):
+	if _display_only(find) or _paid.has(part):
 		return
 	for armed in _armed:
 		if armed["part"] == part:

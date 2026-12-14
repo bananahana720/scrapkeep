@@ -73,7 +73,9 @@ func _physics_process(delta: float) -> bool:
 				_t.eq("the final boss is the Mind", String(_game.flow.boss_row(_game.ctx.stages.world_of(_game.run.stage)).get("music", "")), "mind")
 				_arena_seen = _arena_live()
 				_hazards_before = _fight_nodes()
-				_game.events.boss_defeated.emit()
+				var body = _game.ctx.boss.warden
+				body.died.emit(body.global_position, 0)
+				body.queue_free()
 				_phase = "victory"
 		"victory":
 			var seq = _game.screens.ending_sequence
@@ -94,6 +96,7 @@ func _physics_process(delta: float) -> bool:
 
 func _lap_begins() -> void:
 	_lap = _game.flow.lap
+	_t.check("the earned iris rides the lap banner", _lap.find_child("LapSeal", true, false) != null)
 	_hp = float(_game.run.hp)
 	_t.check("fixture: the Mind's arena was built", _arena_seen)
 	_t.check("the fly-over played before the lap", _prelude_seen)
@@ -120,6 +123,8 @@ func _lap_tick() -> void:
 	var seq = _game.screens.ending_sequence
 	_credits_at = float(_lap_ticks) / float(Engine.physics_ticks_per_second)
 	_t.eq("the lap closes on the summary", _game.flow.state_name(), "summary")
+	var seal = _game.screens.find_child("VictorySeal", true, false)
+	_t.check("the iris returns on the completed run", seal != null and seal.trophy == "foremans_iris")
 	_t.check("the credits roll", is_instance_valid(seq) and seq.active and seq.phase == "credits",
 		"sequence %s" % (seq.phase if is_instance_valid(seq) else "missing"))
 	_t.check("credits within 60 s of the lap starting", _credits_at <= VictoryLap.SECONDS + 0.05, "%.2f s" % _credits_at)

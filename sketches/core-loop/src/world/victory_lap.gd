@@ -1,6 +1,8 @@
 extends Node3D
 
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const Crest := preload("res://src/core/crest_mark.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -67,6 +69,8 @@ var _layer: CanvasLayer
 var _clock_label: Label
 var _caption: Label
 var _word: Label
+var _seal: Control
+var _shine_at := 0.0
 var _count: Label
 var _word_left := 0.0
 var _flares: Array = []
@@ -185,9 +189,27 @@ func _count_laps(flat: Vector2) -> void:
 		_record("RIM LAP x%d" % rim_laps, Palette.BRASS)
 
 
+func pin_trophy(trophy: String) -> void:
+	if _seal != null or not Crest.PORTRAITS.has(trophy):
+		return
+	_seal = Control.new()
+	_seal.name = "LapSeal"
+	_seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_word.add_child(_seal)
+	_seal.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_seal.size = Crest.SPAN * 0.18
+	_seal.position = Vector2((_word.size.x - _seal.size.x) * 0.5, -84.0)
+	_seal.draw.connect(_draw_seal.bind(trophy))
+
+
+func _draw_seal(trophy: String) -> void:
+	var shine := -1.0 if MotionPrefs.reduced_motion else clock - _shine_at
+	Crest.seal(_seal, Rect2(Vector2.ZERO, _seal.size), shine, trophy)
+
+
 func _record(word: String, color: Color) -> void:
 	records.append({"word": word, "at": clock})
-	_show_word(word, color, WORD_SECONDS, 46)
+	_show_word(word, color, WORD_SECONDS, 46, true)
 	_flare(color, _over_rim())
 
 
@@ -236,7 +258,10 @@ func _label(size_px: int, color: Color, preset: int, top: float) -> Label:
 	return label
 
 
-func _show_word(word: String, color: Color, seconds: float, size_px: int) -> void:
+func _show_word(word: String, color: Color, seconds: float, size_px: int, record := false) -> void:
+	if _seal != null:
+		_seal.visible = record
+		_shine_at = clock
 	_word.text = word
 	_word.add_theme_color_override("font_color", color)
 	_word.add_theme_font_size_override("font_size", size_px)
@@ -249,6 +274,8 @@ func _step_overlay(delta: float) -> void:
 	_clock_label.text = "LAP  0:%02d" % int(ceilf(left))
 	_word_left = maxf(0.0, _word_left - delta)
 	_word.modulate.a = clampf(_word_left / 0.4, 0.0, 1.0)
+	if _seal != null and _seal.visible and not MotionPrefs.reduced_motion and clock - _shine_at <= Crest.SHINE_SECONDS + delta:
+		_seal.queue_redraw()
 	var line := ""
 	for row in captions:
 		if clock >= float(row["at"]):

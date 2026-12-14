@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="-180 -180 360 360">
+  <defs>
+    <linearGradient id="copper" x2="1" y2=".15">
+      <stop stop-color="#84361e"/><stop offset=".21" stop-color="#f89942"/><stop offset=".44" stop-color="#fff1b0"/><stop offset=".54" stop-color="#e7a654"/><stop offset=".77" stop-color="#bd5528"/><stop offset="1" stop-color="#632721"/>
+    </linearGradient>
+    <linearGradient id="iron" x2="0" y2="1">
+      <stop stop-color="#82b4ad"/><stop offset=".35" stop-color="#2a5c61"/><stop offset="1" stop-color="#102835"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#071923" stroke-width="9" stroke-linejoin="round">
+    <path fill="url(#copper)" d="M-119-5l-33-18 15-52 34 4 37-41 3-31 47-10 16 26 16-26 47 10 3 31 37 41 34-4 15 52-33 18 9 58 22 28-30 36-35-15H-53l-35 15-30-36 22-28z"/>
+    <path fill="url(#iron)" d="M-124-33l37-61 62-25h50l62 25 37 61-29 91-56 36h-78l-56-36z"/>
+    <path fill="url(#copper)" d="M-83 2L0 154 83 2 36-88h-72z"/>
+    <path fill="#512f29" d="M-88-52l25-31 63 10 63-10 25 31-10 73-78 23-78-23z"/>
+    <path fill="#fc6727" d="M-62-36L0-55l62 19-18 42L0 21-44 6z"/>
+    <path fill="#fff5b9" d="M-44-25L0-42l44 17L0 5z" stroke="none"/>
+    <path fill="url(#copper)" d="M-94-76l-4-36 41 19 22-47 35 32 35-32 22 47 41-19-4 36-94 26z"/>
+    <path fill="url(#iron)" d="M-146-57l40 7 20 41 49 32-18 42-67-39zM146-57l-40 7-20 41-49 32 18 42 67-39z"/>
+    <path fill="url(#copper)" d="M-77 27L54 56 40 81-58 58zM-51 75l78 18-12 21-49-11z"/>
+    <g fill="#ffdc8b" stroke-width="6"><circle cx="-105" cy="6" r="12"/><circle cx="105" cy="6" r="12"/><path d="M0-107l17 18-17 18-17-18z"/></g>
+    <path stroke="#d4fbdb" stroke-width="5" fill="none" d="M-135-42l25 52 53 38M135-42l-25 52-53 38"/>
+  </g>
+</svg>

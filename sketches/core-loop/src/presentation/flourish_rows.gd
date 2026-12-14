@@ -6,6 +6,7 @@ const MAX_SHORT_SECONDS := 2.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
+const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
 const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines", "inset"]
@@ -20,7 +21,7 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
 		]},
-	"rivet_freed": {"priority": 2,
+	"rivet_freed": {"priority": 2, "pilot": "rivet",
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "KLANG", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
@@ -113,7 +114,7 @@ const ROWS := {
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
 	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64, "quiet": 0.48,
-		"world": {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]},
+		"world": COLLAPSE,
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"tarn_sign_on": {"priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
@@ -149,7 +150,7 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["SWARM WARDEN", "Guard rack: bowl through"]},
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "BZZ-CLACK", "anchor": "warden"},
 		]},
-	"kest_freed": {"priority": 2, "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
+	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
@@ -227,18 +228,10 @@ const ROWS := {
 			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
 				"text": ["Bedrock. Nowhere left to drop.", "Bottom of the shaft. Wide awake now.", "Last floor down. The drill remembers its job."]},
 		]},
-	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 1.0}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
-		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "THOOM", "anchor": "warden"},
-			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "STILLED", "colour": "AMBER", "slot": "centre"},
-			{"kind": "caption", "at": 0.3, "for": 2.1, "slot": "left_low",
-				"text": ["It only wanted to sleep. Granted.", "The knocking stops. Back to bed, old drill.", "Pit quiet. Moss packed earplugs for nothing."]},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.8, "text": "THOOM", "anchor": "warden"},
-			{"kind": "stamp", "at": 0.2, "for": 1.0, "text": "STILLED", "colour": "AMBER", "slot": "centre"},
-		]},
+	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48,
+		"world": COLLAPSE, "fall": {"twist": 2.8, "tilt": 0.48, "travel": 1.5, "lift": 2.1, "sink": 1.35},
+		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,
 		"full": [
 			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
@@ -261,7 +254,7 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND HAND", "Watches your habits"]},
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "PING", "anchor": "warden"},
 		]},
-	"tally_freed": {"priority": 2, "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
+	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "CLACK", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
@@ -340,25 +333,14 @@ const ROWS := {
 			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
 				"text": ["Key change. Even the Foreman heard the band lift.", "One finger left on the glove. No action required.", "Foreman: \"Scaling output. Thank you for your patience.\""]},
 		]},
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 1.0}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.64, "quiet": 0.48,
+		"world": COLLAPSE, "fall": {"twist": -0.65, "tilt": 1.42, "travel": 4.8, "lift": 1.35, "sink": 0.12},
 		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "KA-CHUNK", "anchor": "warden"},
-			{"kind": "stamp", "at": 0.0, "for": 1.8, "text": "HIRED", "colour": "AMBER", "slot": "centre"},
-			{"kind": "caption", "at": 0.3, "for": 2.1, "slot": "left_low",
-				"text": [
-					"Foreman: \"Humbled to announce I have accepted a position on the crew.\"",
-					"Foreman: \"I am humbled to announce my transition to hands-on crew.\"",
-					"Foreman: \"Humbled to announce a new chapter. Leave the time blank.\""]},
+			{"kind": "stamp", "at": LAND, "for": 0.92, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
+			{"kind": "caption", "at": LAND, "for": 0.92, "slot": "left_low",
+				"text": ["Foreman: \"Humbled to announce I'm crew.\"", "Foreman: \"Humbled to announce my demotion.\""]},
 		],
-		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre"},
-			{"kind": "caption", "at": 0.2, "for": 1.2, "slot": "left_low",
-				"text": [
-					"Foreman: \"Humbled to announce I have accepted a position on the crew.\"",
-					"Foreman: \"I am humbled to announce my transition to hands-on crew.\"",
-					"Foreman: \"Humbled to announce a new chapter. Leave the time blank.\""]},
-		]},
+		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 }
 
 
