@@ -2381,6 +2381,8 @@ static func chunk_name(index: int) -> String:
 
 
 class ChunkBatch extends InstanceBuffer:
+	var loose_mesh: Mesh
+
 	func transform_for(body: Node3D) -> Transform3D:
 		var pose := body.transform
 		if is_inside_tree():
@@ -2391,7 +2393,7 @@ class ChunkBatch extends InstanceBuffer:
 	func release(chunk: MeshInstance3D) -> void:
 		detach(chunk)
 		if not chunk.is_queued_for_deletion():
-			chunk.mesh = multimesh.mesh
+			chunk.mesh = loose_mesh
 			chunk.material_override = null
 			chunk.layers = 1
 
@@ -2412,7 +2414,9 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 		batch.name = batch_name
 		batch.multimesh = MultiMesh.new()
 		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		batch.multimesh.mesh = _chunk_batch_template(key, mesh)
+		# The rolling batch gets a windowed copy. Detached scrap uses the intact template.
+		batch.loose_mesh = _chunk_batch_template(key, mesh)
+		batch.multimesh.mesh = batch.loose_mesh
 		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shell.add_child(batch)

@@ -296,9 +296,13 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:
+	var lined := InkOutline.enabled and _chunk_lined_material != null and not _is_horde_active()
 	for i in mini(count, _chunks.size()):
 		var chunk: MeshInstance3D = _chunks.pop_back()
 		var from := chunk.global_position
+		# Only attached scrap should be cut open toward the camera.
+		if chunk.layers != 0:
+			chunk.material_override = _chunk_lined_material if lined else _chunk_material
 		chunk.reparent(fx_parent)
 		_flung.append({"node": chunk, "from": from, "to": at, "t": 0.0})
 	if not _flung.is_empty():

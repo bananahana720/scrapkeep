@@ -419,6 +419,26 @@ func _scrap() -> void:
 				if _is_window(mat) and _inked(mat) != horde and mat.get_shader_parameter("centre_at") == roll.global_position:
 					clear += 1
 		t.eq("scrap keeps the moving window when the build refreshes (horde %s)" % horde, clear, Accretion.chunks_for(4.0))
+		var flight := Node3D.new()
+		root.add_child(flight)
+		acc.fling(1, Vector3(0.0, 1.0, 6.0), flight)
+		var away := flight.get_child(0) as MeshInstance3D
+		t.check("loose scrap is solid on the camera side of the ball (horde %s)" % horde,
+			not _is_window(away.get_active_material(0)) and _inked(away.get_active_material(0)) != horde)
+		flight.free()
+	var painter := _painter(_tuning("cutaway"))
+	for chunk in acc.get_children():
+		if chunk is MeshInstance3D:
+			painter.dress_chunk(chunk)
+	BallLooks.ride("cutaway", roll)
+	var loose := Node3D.new()
+	root.add_child(loose)
+	acc.fling(1, Vector3(0.0, 1.0, 6.0), loose)
+	var stolen := loose.get_child(0) as MeshInstance3D
+	t.check("a dressed chunk leaves the cockpit window behind when the crane takes it",
+		stolen.has_node("HeroChunk") and stolen.layers != 0 and not _is_window(stolen.get_active_material(0)))
+	loose.free()
+	painter.free()
 	if had_horde:
 		root.set_meta("horde_active", previous)
 	else:
