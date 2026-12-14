@@ -45,9 +45,13 @@ static func _ribbons() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in JETS + CHIPS:
 		var steps := 16 if i < JETS else 1
+		var n := float(i) / JETS
+		var seed := fposmod(n * 7.713 + 0.296, 1.0)
+		var tint := Color(0.21, 0.99, 0.88) if seed < 0.23 else Color(1.0, 0.26, 0.03).lerp(Color(1.0, 0.84, 0.26), seed)
+		st.set_color(tint)
+		st.set_uv2(Vector2(n, seed))
 		for j in steps:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 				st.set_uv(Vector2((j + corner.x) / steps, corner.y * 2.0 - 1.0))
-				st.set_uv2(Vector2(float(i) / JETS, 1.0 if i < JETS else 0.0))
 				st.add_vertex(Vector3(corner.x, corner.y, 0.0))
 	return st.commit()

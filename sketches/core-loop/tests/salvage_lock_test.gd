@@ -215,6 +215,14 @@ func _signals() -> void:
 	reward.finish(true)
 	var shower := stand.get_node("SalvageShower") as MeshInstance3D
 	t.check("one guarded shower on a win", stand.get_child_count() == 8 and shower.get_instance_shader_parameter("opacity") == Flash.alpha(1.0))
+	var colours = shower.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var amber := false
+	var mint := false
+	if colours != null:
+		for tint: Color in colours:
+			amber = amber or (tint.r > 0.9 and tint.b < 0.3)
+			mint = mint or (tint.r < 0.3 and tint.g > 0.9)
+	t.check("sparks carry amber and mint in one surface", amber and mint and shower.mesh.get_surface_count() == 1)
 	Flash.on = false
 	stand.free()
 	Motion.reduced_motion = true
