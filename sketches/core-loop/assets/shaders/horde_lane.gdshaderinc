@@ -1,4 +1,4 @@
-// One stencil class for both passes. The earliest wind-up owns each exposed pixel.
+// One stencil class for both passes. The earliest hit owns each exposed pixel.
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 global uniform float threat_fill_scale;
@@ -10,8 +10,9 @@ uniform vec2 lens;
 
 instance uniform vec3 centre;
 instance uniform vec2 heading;
-instance uniform vec4 phase; // length, half-width, wind-up share, seconds until strike
+instance uniform vec4 phase; // length or radius, half-width, wind-up share, seconds until strike
 instance uniform vec2 runner = vec2(0.0, -1.0); // travel and contact reach, or a full formation
+instance uniform vec2 fan = vec2(0.0); // sine and cosine of the volley half-angle
 instance uniform bool rim_only = false;
 
 varying vec2 lane;
@@ -35,6 +36,10 @@ void fragment() {
 	bool running = phase.z >= 1.0 && runner.y >= 0.0;
 	float start = running ? max(0.0, runner.x - runner.y) : 0.0;
 	float clearance = min(phase.y - lateral, min(along - start, phase.x - along));
+	bool volley = fan.x > 0.0;
+	if (volley) {
+		clearance = min(along * fan.x - lateral * fan.y, phase.x - length(lane));
+	}
 	float aa = clamp(fwidth(clearance), 0.006, 0.055);
 	float heat = 1.0 - smoothstep(0.045, 0.34, phase.w);
 	float rim = min(phase.y * 0.28, 0.135 + 0.08 * heat);
@@ -58,6 +63,11 @@ void fragment() {
 		float trail = tip - along - lateral * 0.73;
 		float point = min(abs(trail), abs(trail - 0.56) + (1.0 - heat) * 0.38);
 		float ink = max(point - (0.065 + heat * 0.075), lateral - wing);
+		if (volley) {
+			// Three beads spread as the lobber loads. Shells mark their own impact circles.
+			float offset = abs(lateral - 0.7 * tip * fan.x);
+			ink = length(vec2(length(lane) - tip, min(lateral, offset))) - 0.19;
+		}
 		float arrow = 1.0 - smoothstep(-aa, aa, ink);
 		float trim = 1.0 - smoothstep(0.045 - aa, 0.045 + aa, ink);
 		float band = 1.0;
@@ -68,7 +78,7 @@ void fragment() {
 #endif
 		paint *= band;
 		float density = 0.32 + 0.38 * heat;
-		if (phase.z >= 1.0 && !running) {
+		if (phase.z >= 1.0 && !running && !volley) {
 			density = 0.94;
 		}
 		opacity = density * threat_fill_scale * COLOR.a;

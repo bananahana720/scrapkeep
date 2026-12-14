@@ -206,7 +206,7 @@ const DRIVEN_LAYERS := ["stripe", "stripe_motion", "motion", "motion_under"]
 enum Drive { PASS, RADIAL, LANE, DOTS, CHEVRON, CURTAIN }
 const FAR := 1.0e9
 const CURTAIN_STEPS := 24
-const FILL_STENCIL := {"fill": 1, "area": 2, "swept": 4, "run": 8, "live": 16, "reach": 32, "rush": 64}
+const FILL_STENCIL := {"fill": 1, "area": 2, "swept": 4, "run": 8, "live": 16, "reach": 32, "crowd": 64}
 const FILL_SORT := {"area": -6000.0, "reach": -5000.0, "fill": -4000.0, "run": -3000.0, "swept": -2000.0, "live": -1000.0}
 
 
@@ -709,11 +709,11 @@ static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
 		out.append(trace)
 
 
-static func rush_marks(d: Dictionary) -> Array:
+static func crowd_marks(d: Dictionary) -> Array:
 	var tone := Color(d["tone"], EDGES_FILL if look() == "edges" else 1.0)
 	var out := [_mark("area", "stripe", tone, _footprint(d))]
 	var h: float = d["reach"]
-	if h <= 0.05:
+	if h <= 0.05 or d["form"] != "lane":
 		return out
 	# Keep the jump height at the attacking end, clear of the rolling ball.
 	var posts := PackedVector3Array()
@@ -1374,8 +1374,8 @@ class Painter:
 	static var _warmed := false
 
 	static func mark_key(fill_class: String, stripes: bool, priority: int, governed: bool) -> String:
-		# Rushes share one material. The instance selects a density-scaled fill or an exempt rim.
-		if fill_class == "rush":
+		# Crowd warnings share one material. The instance selects a density-scaled fill or an exempt rim.
+		if fill_class == "crowd":
 			governed = false
 		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, soft_on()]
 
@@ -1391,7 +1391,7 @@ class Painter:
 			code += "#define DEPTH_AWARE\n"
 		if FILL_STENCIL.has(fill_class):
 			code += "stencil_mode read, write, compare_not_equal, %d;\n" % FILL_STENCIL[fill_class]
-		if fill_class == "rush":
+		if fill_class == "crowd":
 			code += "#include \"res://assets/shaders/horde_lane.gdshaderinc\"\n"
 		else:
 			code += "#include \"res://assets/shaders/telegraph_mark.gdshaderinc\"\n"
@@ -1405,13 +1405,13 @@ class Painter:
 		mat.set_shader_parameter("flash_scale", FlashGuard.info(1.0))
 		if depth:
 			mat.set_shader_parameter("depth_pull", DEPTH_PULL)
-		if fill_class == "rush":
+		if fill_class == "crowd":
 			mat.set_shader_parameter("hazard_col", Palette.HAZARD)
 		else:
 			mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
 			mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)
 			mat.set_shader_parameter("is_fence", 1.0 if fill_class == "fence" else 0.0)
-		if stripes and fill_class != "rush":
+		if stripes and fill_class != "crowd":
 			mat.set_shader_parameter("texture_albedo", stripe_texture())
 			mat.set_shader_parameter("uv1_scale", Vector3.ONE / (STRIPE_PITCH * sqrt(2.0)))
 			mat.set_shader_parameter("stripe_pitch", STRIPE_PITCH)
@@ -1428,7 +1428,7 @@ class Painter:
 		# Only driven stripe layers use a fill stencil. Their texture follows the active look.
 		var stripes := striped_on()
 		for fill_class in FILL_STENCIL:
-			if fill_class == "rush":
+			if fill_class == "crowd":
 				if soft_on():
 					keys.append([fill_class, stripes, PRIORITY, false])
 				continue
@@ -1674,20 +1674,24 @@ class Painter:
 			push_error("Painter: layer %s mixes governed and exempt roles; left ungoverned" % layer)
 		return governed > 0 and exempt == 0 and layer.begins_with("stripe")
 
-	func paint_rush(marks: Array) -> void:
-		area_class = "rush"
-		motion_class = "rush"
+	func paint_crowd(marks: Array, half_angle: float) -> void:
+		area_class = "crowd"
+		motion_class = "crowd"
 		paint(marks, ["stripe", "fence"])
 		var inside: MeshInstance3D = _layers["stripe"]
 		var rim := _layer("stripe_motion")
 		rim.mesh = inside.mesh
 		rim.set_instance_shader_parameter("rim_only", true)
+		if half_angle > 0.0:
+			var fan := Vector2(sin(half_angle), cos(half_angle))
+			inside.set_instance_shader_parameter("fan", fan)
+			rim.set_instance_shader_parameter("fan", fan)
 		# Both meshes carry world coordinates. Use their shared origin so camera motion
 		# cannot overtake the time order, even at opposite ends of a long dive.
 		inside.sorting_use_aabb_center = false
 		rim.sorting_use_aabb_center = false
 
-	func rush_phase(length: float, half_width: float, progress: float, remaining: float) -> void:
+	func crowd_phase(length: float, half_width: float, progress: float, remaining: float) -> void:
 		var phase := Vector4(length, half_width, progress, remaining)
 		# Stencil accepts the first fragment. All interiors go before any rims, so a
 		# crossing has one fill and only the union's exposed outline survives.

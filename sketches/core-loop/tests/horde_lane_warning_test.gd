@@ -6,6 +6,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 const SwarmRemnant := preload("res://src/combat/swarm_remnant.gd")
+const Lobber := preload("res://src/combat/lobber.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Density := preload("res://src/presentation/density.gd")
 
@@ -28,6 +29,11 @@ func _lane(seconds: float) -> Node3D:
 		11.0, 2.8, 3.5, seconds)
 	lane.lands_on_live = false
 	return lane
+
+
+func _fan(flight: float) -> Node3D:
+	return Telegraph.secondary_wedge(_stage, Flat.new(), Threat.Type.INSTANT, Vector3.LEFT * 5.5,
+		Vector3.RIGHT, 10.0, Lobber.CLUSTER_SPREAD_DEG * 0.5 + 6.0, Lobber.CLUSTER_TELEGRAPH, 3.5, flight)
 
 
 func _run() -> void:
@@ -56,6 +62,9 @@ func _run() -> void:
 	var ordinary := _lane(0.0)
 	_t.check("Other lane attacks keep their own marks in a horde", ordinary.painter().vertex_count("base") > 0)
 	ordinary.free()
+	var sweep := _fan(0.0)
+	_t.check("A contact sweep keeps its own impact and border", sweep.lands_on_live and sweep.painter().vertex_count("base") > 0)
+	sweep.free()
 	Threat.Painter.warm_env(_stage)
 	var built := Threat.Painter.materials_built
 	var lead := SwarmRemnant.new()
@@ -67,11 +76,18 @@ func _run() -> void:
 	dive.lands_on_live = false
 	var rush := _lane(Chaser.WINDUP)
 	rush.run_body(0.0, 2.4)
-	for mark in [rush, dive]:
+	var volley := _fan(Lobber.CLUSTER_FLIGHT)
+	volley.hide()
+	_t.check("The lobber warns in a fan and leaves the landing to its shells",
+		not volley.lands_on_live and volley.contains(Vector3.ZERO) and not volley.contains(Vector3.BACK * 3.0))
+	for mark in [rush, dive, volley]:
 		var painter = mark.painter()
-		_t.check("Crowd rushes drop the separate intersecting rails", painter.vertex_count("base") == 0)
-		_t.check("The attacking end still marks jump height", painter.vertex_count("fence") > 0 \
-			and mark.screen_bound_box().end.y >= mark.reach_up)
+		_t.check("Crowd warnings drop the separate intersecting rails", painter.vertex_count("base") == 0)
+		if mark != volley:
+			_t.check("The attacking end still marks jump height", painter.vertex_count("fence") > 0 \
+				and mark.screen_bound_box().end.y >= mark.reach_up)
+			_t.check("The wind-up keeps its exact hit boundary", mark.contains(mark.end_point()) \
+				and not mark.contains(mark.end_point() + mark.dir * 0.01))
 		var passes := []
 		for view: MeshInstance3D in painter.get_children():
 			if view.get_instance_shader_parameter("phase") != null:
@@ -79,8 +95,6 @@ func _run() -> void:
 		_t.check("The two passes share one folded mesh and material", passes.size() == 2 \
 			and passes[0].mesh != null and passes[0].mesh == passes[1].mesh \
 			and passes[0].material_override == passes[1].material_override)
-		_t.check("The wind-up keeps its exact hit boundary", mark.contains(mark.end_point()) \
-			and not mark.contains(mark.end_point() + mark.dir * 0.01))
 	for hz in [60, 90, 120]:
 		for tick in int(hz * 0.4) + 1:
 			rush.set_progress(tick / (hz * Chaser.WINDUP))
@@ -88,11 +102,13 @@ func _run() -> void:
 		_t.near("At %d Hz the lunge has 0.2 seconds left" % hz, rush.remaining_warn(), 0.2)
 		_t.near("At %d Hz the formation has 0.8 seconds left" % hz, dive.remaining_warn(), 0.8)
 	if DisplayServer.get_name() != "headless":
-		await _pixels(rush, dive)
+		await _pixels(rush, dive, volley)
 	rush.set_progress(1.0)
 	dive.set_progress(1.0)
+	volley.set_progress(1.0)
 	_t.eq("Crossing, charging and striking use warmed materials", Threat.Painter.materials_built, built)
 	rush.free()
+	volley.free()
 	lead.drop_formation_lane()
 	lead.free()
 	await _chaser_read()
@@ -125,7 +141,7 @@ func _difference(a: Image, b: Image, x: float, z: float) -> float:
 	return absf(one.r - two.r) + absf(one.g - two.g) + absf(one.b - two.b)
 
 
-func _pixels(rush: Node3D, dive: Node3D) -> void:
+func _pixels(rush: Node3D, dive: Node3D, volley: Node3D) -> void:
 	# The longer formation is further through its animation, yet still lands later.
 	rush.set_progress(0.72)
 	dive.set_progress(0.78)
@@ -170,7 +186,20 @@ func _pixels(rush: Node3D, dive: Node3D) -> void:
 		_difference(before, alone, 0.0, 0.71) > 0.15 and _difference(after, alone, 0.0, 0.71) < 0.025)
 	dive.hide()
 	var ground := await _frame()
+	# The volley launches first but its shells still have to fly. Its border
+	# should disappear inside the rush and remain visible beyond the crossing.
+	volley.set_progress(0.99)
+	volley.show()
+	var fan := await _frame()
 	rush.show()
+	var mixed := await _frame()
+	volley.hide()
+	var lane := await _frame()
+	var rim := 5.5 * tan(volley.half_angle) - 0.08
+	_t.check("The volley border is present on its own", _difference(fan, ground, 0.0, rim) > 0.12)
+	_t.check("An earlier launch cannot cover an earlier hit", volley.remaining_warn() < rush.remaining_warn() \
+		and _difference(mixed, lane, 0.0, rim) < 0.025 and _difference(mixed, lane, 0.0, 0.0) < 0.025 \
+		and _difference(mixed, fan, 3.0, 0.0) < 0.025 and _difference(mixed, ground, 3.0, 0.0) > 0.02)
 	rush.set_progress(1.0)
 	rush.run_body(8.0, 2.4)
 	var charged := await _frame()
