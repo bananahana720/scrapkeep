@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Palette := preload("res://src/core/palette.gd")
+
 const TODAY := "today"
 const LOOKS := {
 	"gyro": "res://assets/models/world_one/ball_look_gyro.glb",
@@ -197,14 +199,25 @@ static func _cut(core: Node) -> void:
 				if enamel != null:
 					cut.set_shader_parameter("enamel", enamel)
 					cut.set_shader_parameter("enamel_take", 1.0)
+					if cut.resource_name == "paint":
+						cut.set_shader_parameter("roll_panel", _roll_panel(cut, enamel))
 				cuts[key] = cut
 			_wear(view, i, cuts[key])
+
+
+static func _roll_panel(cut: ShaderMaterial, enamel: Vector3) -> Color:
+	# Match the linear-light mix on the painted gores, once per fitting.
+	var lift: Color = cut.get_shader_parameter("lift")
+	var tint: Color = cut.get_shader_parameter("paint_tint")
+	var coat := Color(enamel.x, enamel.y, enamel.z) * lift.srgb_to_linear()
+	coat = coat.lerp(tint.srgb_to_linear(), cut.get_shader_parameter("paint_take"))
+	return Palette.CHARCOAL if coat.get_luminance() > 0.35 else Palette.ARC
 
 
 const SOURCE_META := "ball_window_source"
 const TWINS_META := "ball_window_twins"
 const WINDOW_PARAMETERS := ["window", "ink_width", "fringe", "inside", "held", "centre_at", "centre_local", "keep_within",
-	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take"]
+	"tube", "back_is_kit", "seat_back_top", "back_above", "back_behind", "enamel", "enamel_take", "roll_panel"]
 
 static func keep_window(view: MeshInstance3D, surface: int, mat: Material) -> Material:
 	var worn := view.get_surface_override_material(surface) as ShaderMaterial
@@ -327,15 +340,18 @@ static func _cut_kit(pod: Node, pilot: String) -> void:
 		if view == null or view.mesh == null:
 			continue
 		var centre := _centre_in(view, pod)
+		# The gimbals pass inside the seat radius as they turn. Cut their near
+		# arcs with the shell so neither the tube nor its ink crosses the pilot.
+		var keep := 0.0 if view.name in [&"Gyro", &"GyroInner"] else KIT_KEEP_WITHIN
 		for i in view.mesh.get_surface_count():
 			var was: Material = view.get_active_material(i)
 			if not _takes_window(was):
 				continue
 			var seat: float = LOW_SEAT_BACK.get(pilot, 9.0) if view == pod else 9.0
-			var key := [was, centre, seat]
+			var key := [was, centre, seat, keep]
 			if not cuts.has(key):
 				var cut := _windowed(was)
-				cut.set_shader_parameter("keep_within", KIT_KEEP_WITHIN)
+				cut.set_shader_parameter("keep_within", keep)
 				cut.set_shader_parameter("back_is_kit", true)
 				cut.set_shader_parameter("tube", PLATING_RADIUS)
 				cut.set_shader_parameter("seat_back_top", seat)
