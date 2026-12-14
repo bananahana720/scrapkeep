@@ -402,15 +402,19 @@ func _process(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(view.y, 1.0)
 	var half := tan(deg_to_rad(maxf(cam.fov, 62.0)) * 0.5)
-	var depth := maxf((absf(hub.x) + 7.0) / aspect, absf(hub.y) + 5.0) / half
-	var wanted := clampf(depth + hub.z, 0.0, 27.0)
+	# Reserve the lower HUD band for the feet and the full span of a raised cutter.
+	var vertical := maxf(hub.y + 6.0, (10.0 - hub.y) / 0.76)
+	var depth := maxf((absf(hub.x) + 12.0) / aspect, vertical) / half
+	var wanted := clampf(depth + hub.z, 0.0, 40.0)
 	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 5.0))
 	var back := cam.global_basis.z
 	var offset := cam.global_position - kit.global_position
 	# Stay inside the hanging hoists even when the ball rolls up the bank.
-	var room := maxf(0.0, 46.0 - Vector2(offset.x, offset.z).length())
-	if offset.dot(back) < 0.0:
-		room = maxf(room, -offset.dot(back))
+	var flat := Vector2(offset.x, offset.z)
+	var travel := Vector2(back.x, back.z)
+	var along := flat.dot(travel.normalized())
+	var chord := sqrt(maxf(0.0, 46.0 * 46.0 - flat.length_squared() + along * along))
+	var room := maxf(0.0, chord - along) / maxf(travel.length(), 0.001)
 	_framed = cam
 	_original = cam.transform
 	_original_fov = cam.fov

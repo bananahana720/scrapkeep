@@ -29,10 +29,12 @@ void fragment() {
 	}
 	if (beat.y >= 0.0) {
 		float cool = 1.0 - smoothstep(beat.z, beat.z + 1.45, beat.y);
-		float fault = abs(UV.x + 0.55 * sin(along * 1.7) + 0.19 * sin(along * 6.3));
-		float split = 1.0 - smoothstep(0.055, 0.13 + aa, fault);
-		float spill = (1.0 - smoothstep(0.0, extent.x + 2.8, across)) * (1.0 - smoothstep(0.1, 1.1, beat.y));
+		float crack = UV.x + 0.46 * sin(along * 1.7) + 0.21 * sin(along * 6.3);
+		float branch = abs(abs(crack) - mod(along, 3.2) * 0.85);
+		float fault = min(abs(crack), branch + 0.16 * mod(along, 3.2));
+		float split = 1.0 - smoothstep(0.075, 0.19 + aa, fault);
+		float spill = (1.0 - smoothstep(0.0, extent.x + 2.8, across)) * (1.0 - smoothstep(0.24, 1.55, beat.y));
 		ALBEDO += vec3(1.0, 0.23, 0.026) * light * cool * (2.5 * split + spill);
-		ALPHA = max(ALPHA, cool * max(0.88 * split, 0.56 * spill));
+		ALPHA = max(ALPHA, cool * max(0.88 * split, 0.73 * spill));
 	}
 }
