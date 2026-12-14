@@ -5,6 +5,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -51,18 +52,47 @@ func _landing_sand() -> void:
 	var vfx := Vfx.new()
 	for node in [player, events, vfx]:
 		world.add_child(node)
-	player.setup(Tuning.new(), events, Vector3.UP)
-	vfx.setup({"root": world, "player": player, "events": events, "run": null, "camera": null})
+	var tuning := Tuning.new()
+	player.setup(tuning, events, Vector3.UP)
+	vfx.setup({"root": world, "player": player, "events": events, "run": null, "camera": null, "tuning": tuning})
 	var wake := vfx.root.get_node("Fx_roll_dust_0") as GPUParticles3D
 	var burst := vfx.root.get_node("Burst_dust_0") as CPUParticles3D
+	var mount := player.roll_node().get_parent() as Node3D
+	var shell := mount.get_node_or_null("RollGlass") as RollGlass
+	if t.check("the speed glass is on the same axle as the shell", shell != null):
+		_glass(mount, shell)
 	player.state.grounded = true
+	player.state.velocity = Vector3.FORWARD * 18.0
 	vfx.anticipation_coil(Vector3.ZERO, Vector3.UP, 0.5, Color.WHITE)
 	t.check("a landing kicks up the same sand as the wake", burst.visible and wake.material_override != null
 		and burst.material_override == wake.material_override)
+	events.landed.emit(23.0)
+	t.eq("a rolling landing has one pressure ring and no rising spokes", vfx.spawned.get("landed", 0), 1)
+	var rings := vfx.root.get_children().filter(func(node): return node is MeshInstance3D and node.visible and node.mesh is TorusMesh)
+	if t.eq("one ring in the scene", rings.size(), 1):
+		var mark: Vector3 = rings[0].global_position
+		t.check("the burst is low and falls behind the contact point", absf(mark.y) < 0.08 and mark.z > 0.25, str(mark))
 	for i in int(Vfx.BURSTS.dust.pool):
 		vfx.burst("dust", Vector3.ONE, Color.WHITE, 4)
 	t.check("a recycled burst gets its own style back", burst.global_position == Vector3.ONE and burst.material_override == null)
 	world.free()
+
+
+func _glass(mount: Node3D, glass: RollGlass) -> void:
+	t.check("the rider is clear at rest", not glass.visible)
+	glass.show_speed(6.0, false)
+	var half: float = glass.get_instance_shader_parameter("strength")
+	glass.show_speed(18.0, false)
+	var full: float = glass.get_instance_shader_parameter("strength")
+	t.check("the canopy comes in as the shell gathers speed", glass.visible and half > 0.0 and full > half)
+	mount.rotate_x(PI * 0.6)
+	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))
+	glass.show_speed(18.0, true)
+	t.check("reduced motion leaves the window clear", not glass.visible)
+	glass.show_speed(18.0, false)
+	glass.show_speed(0.0, false)
+	t.check("coming to rest leaves no tint", not glass.visible)
+	mount.basis = Basis.IDENTITY
 
 
 func _diameter(contact: RollContact) -> float:

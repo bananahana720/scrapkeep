@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://assets/shaders/roll_seam.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool vertex_tint = false;
@@ -135,9 +136,7 @@ void fragment() {
 		}
 		vec3 emit = glow;
 		if (roll_panel.a > 0.0) {
-			// A long shoulder and a short return sweep over the crown once per revolution.
-			vec3 p = normalize(seat_pos);
-			float seam = (p.x + 0.38) * (p.y + 0.20) + p.z * 0.20;
+			float seam = roll_seam(seat_pos);
 			float softness = max(fwidth(seam) * 0.75, 0.012);
 			float panel = smoothstep(-softness, softness, seam);
 			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
