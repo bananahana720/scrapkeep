@@ -42,6 +42,7 @@ var mechanic_tag := ""
 var prev_fraction := 0.0
 
 var _painter
+var _preceding_sweep
 var _open: Array[bool] = []
 var _bound := AABB()
 var _bound_stale := false
@@ -59,6 +60,11 @@ func commit_sector(id: String, threat_type: int, at: Vector3, band: Vector2, fro
 	a_to = to_angle
 	reach = height
 	_times(threat_type, warn, live)
+
+
+func hold_fill_until_clear(previous) -> void:
+	# Follow the actual cut, including an early finish, without moving either attack's clock.
+	_preceding_sweep = previous
 
 
 func commit_annulus(id: String, threat_type: int, at: Vector3, band: Vector2, height: float, warn: float, live: float) -> void:
@@ -254,6 +260,8 @@ func descriptor() -> Dictionary:
 		"live": state == LIVE}
 	if fine_lines:
 		d["fine_lines"] = true
+		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():
+			d["outline_only"] = true
 	if state == LIVE:
 		d["live_age"] = maxf(age - warn_seconds, 0.0)
 	match shape:

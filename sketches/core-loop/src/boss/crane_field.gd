@@ -36,7 +36,10 @@ func place(hazard, pivot: Vector3, head: Vector3, calm: bool) -> void:
 	var age: float = 0.0 if calm else hazard.age
 	var live_age: float = hazard.age - hazard.warn_seconds if hazard.is_live() else -1.0
 	var charge: float = hazard.warn_fraction()
+	# Close the field around the 1.4 m drum, then spend it all on the floor.
+	var radius_now := 0.0 if hazard.is_live() else lerpf(4.35, 1.43, smoothstep(0.0, 1.0, charge * charge))
 	var strength := FlashGuard.spike(0.5, 1.0)
+	set_instance_shader_parameter("charge_radius", radius_now)
 	set_instance_shader_parameter("mast", mast)
 	set_instance_shader_parameter("drum", drum)
 	set_instance_shader_parameter("orbit", Vector2(radius, (hazard.a_to - hazard.a_from) / hazard.live_seconds))

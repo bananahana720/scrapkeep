@@ -673,6 +673,8 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 	var front := {"angle": angle, "offset": maxf(float(d["front"]), 0.0)}
 	if fine:
 		_fine_sweep(d, out, front, sweep, hot.a)
+		if d.get("outline_only", false):
+			return
 	else:
 		_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, WAVE_EDGE + grow), front)
 		var tangent := Vector3(-sin(angle), 0.0, cos(angle)) * sweep
@@ -691,12 +693,17 @@ static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: flo
 	var angle: float = front["angle"]
 	var end: float = d["a1"]
 	var charging := float(d["front"]) < 0.0
-	# Roll the warning back with the live edge, leaving clear ground behind it.
-	var veil := _arc(d, r_in, r_out, angle, end)
-	out.append(_mark("ahead", "motion", Color(tone, 0.145 if charging else 0.064), veil, {"ornament": true}))
 	var rim := _arc(d, r_out - FINE_EDGE, r_out, angle, end)
 	rim.append_array(_arc(d, r_in, r_in + FINE_EDGE, angle, end))
 	rim.append_array(_spoke(c, end, r_in, r_out, FINE_EDGE * 0.5))
+	if d.get("outline_only", false):
+		# The next cut is committed, but the floor still belongs to the moving edge.
+		rim.append_array(_spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5))
+		out.append(_mark("outline", "motion", Color(tone, 0.48), rim))
+		return
+	# Roll the warning back with the live edge, leaving clear ground behind it.
+	var veil := _arc(d, r_in, r_out, angle, end)
+	out.append(_mark("ahead", "motion", Color(tone, 0.145 if charging else 0.064), veil, {"ornament": true}))
 	out.append(_mark("outline", "motion", Color(tone, 0.44 if charging else 0.22), rim))
 	out.append(_mark("margin", "motion", Color(tone, 0.16 * alpha), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
 	out.append(_mark("front", "motion", Color(tone, alpha), _spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5), front))
