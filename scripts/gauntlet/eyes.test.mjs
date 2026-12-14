@@ -19,6 +19,7 @@ import {
   coordSlotLock,
   evenTimes,
   FILM_SLOT_BUSY,
+  hasActiveReader,
   holdForFilm,
   isTicketHead,
   loadLanes,
@@ -32,6 +33,7 @@ import {
   sharedLockCommand,
   unseal,
   waitForQueuedReadings,
+  waitForWriterTurn,
 } from "./eyes.mjs";
 
 const markStep = (label, process) => ({ cmd: `mark ${label}`, ok: true, data: { label, process } });
@@ -592,3 +594,33 @@ test(
     }
   },
 );
+
+test("waitForWriterTurn yields while active readers block a queued writer and resumes once the writer runs", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-writer-turn-"));
+  try {
+    const lock = path.join(dir, "perf.lock");
+    writeFileSync(lock, "");
+    const file = statSync(lock);
+    const key = lockTableKey(file);
+    const readersBlockingWriter = [
+      `1: FLOCK  ADVISORY  READ  101 ${key} 0 EOF`,
+      `1: -> FLOCK  ADVISORY  WRITE 202 ${key} 0 EOF`,
+      `1:  -> FLOCK  ADVISORY  WRITE 303 ${key} 0 EOF`,
+    ].join("\n");
+    const writerActiveWithMoreQueued = [
+      `1: FLOCK  ADVISORY  WRITE 202 ${key} 0 EOF`,
+      `1: -> FLOCK  ADVISORY  WRITE 303 ${key} 0 EOF`,
+    ].join("\n");
+    assert.equal(hasActiveReader(readersBlockingWriter, file), true);
+    assert.equal(hasActiveReader(writerActiveWithMoreQueued, file), false);
+    let polls = 0;
+    const table = () => {
+      polls += 1;
+      return polls < 3 ? readersBlockingWriter : writerActiveWithMoreQueued;
+    };
+    waitForWriterTurn(lock, { table, pauseMs: 1, waitS: 2 });
+    assert.equal(polls, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
