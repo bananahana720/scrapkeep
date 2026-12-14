@@ -1,5 +1,6 @@
 extends RefCounted
 
+const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const Weather := preload("res://src/world/events/weather.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Natural := preload("res://src/world/events/natural.gd")
@@ -60,6 +61,10 @@ static func build(world, director) -> Dictionary:
 		handler.setup(world)
 		director.register_family(family, Callable(handler, "handle"))
 		handlers[family] = handler
+	var beats := SiteBeats.new()
+	world.add_child(beats)
+	beats.setup(director)
+	handlers.beats = beats
 	var weather := WeatherFront.new(world)
 	director.register_family("weather", weather.handle)
 	handlers.weather = weather
