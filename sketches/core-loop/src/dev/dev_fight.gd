@@ -83,7 +83,7 @@ func label(kind: String) -> String:
 	return named if named != "" else kind.replace("_", " ")
 
 
-func spawn(kind: String, count := 1, affix := "") -> String:
+func spawn(kind: String, count := 1, affix := "", arrive := false) -> String:
 	var c = ctx()
 	if c == null or c.spawner == null or c.terrain == null:
 		return "!no fight running yet: start a run first"
@@ -99,6 +99,11 @@ func spawn(kind: String, count := 1, affix := "") -> String:
 	count = clampi(count, 1, MAX_COUNT)
 	var ball: Vector3 = c.player.ball_position()
 	var forward: Vector3 = -game.camera.yaw_basis().z
+	if arrive:
+		var queued: int = game.world.director.request_arrivals(kind, count, Vector2(ball.x, ball.z), Vector2(forward.x, forward.z), affix)
+		if queued == 0:
+			return "!the director cannot place %s here" % label(kind)
+		return "queued %d of %d %s for arrival" % [queued, count, label(kind)]
 	var centre := ball + Vector3(forward.x, 0.0, forward.z).normalized() * AHEAD
 	var clearance := BIG_CLEARANCE if kind in BIG_KINDS else MOB_CLEARANCE
 	for i in count:

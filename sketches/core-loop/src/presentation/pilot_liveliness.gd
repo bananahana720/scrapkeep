@@ -5,13 +5,14 @@ extends SkeletonModifier3D
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const PilotVault := preload("res://src/presentation/pilot_vault.gd")
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const NODE_NAME := "PilotLiveliness"
 
 const SPECIES_PROFILES := {
-	"pylon_engineer": {"breath_hz": 0.42, "ear_gain": 1.35, "crest_gain": 0.35, "goggles_gain": 0.45, "tail_gain": 1.25, "head_snap": 1.10},
+	"pylon_engineer": {"breath_hz": 0.42, "ear_gain": 1.35, "crest_gain": 0.35, "goggles_gain": 0.45, "tail_gain": 1.25, "head_snap": 1.10, "vault": true},
 	"runner_gunner": {"breath_hz": 0.36, "ear_gain": 0.40, "crest_gain": 0.25, "goggles_gain": 0.25, "tail_gain": 0.45, "head_snap": 0.90},
 	"demolitions_caster": {"breath_hz": 0.48, "ear_gain": 0.35, "crest_gain": 1.45, "goggles_gain": 1.05, "tail_gain": 1.10, "head_snap": 1.35},
 	"tarn": {"breath_hz": 0.32, "ear_gain": 0.85, "crest_gain": 0.40, "goggles_gain": 0.65, "tail_gain": 0.80, "head_snap": 0.85},
@@ -91,6 +92,7 @@ var _prev_forward := Vector3.FORWARD
 var _prev_vel := Vector3.ZERO
 
 var _animator: AnimationPlayer
+var _vault: PilotVault
 var _handles: Dictionary[StringName, Dictionary] = {}
 var _controls := {}
 var _control_rest := {}
@@ -115,6 +117,7 @@ static func attach(pilot: Node, class_id := "") -> SkeletonModifier3D:
 		rig.set("pilot_class", class_id)
 	skel.add_child(rig)
 	skel.move_child(rig, 0)
+	rig.set_process(false)
 	return rig
 
 
@@ -136,6 +139,24 @@ func profile() -> Dictionary:
 	return SPECIES_PROFILES.get(pilot_class, DEFAULT_PROFILE)
 
 
+func bind_travel(state, events, face) -> void:
+	if state == null or not profile().get("vault", false) or _vault != null:
+		return
+	_vault = PilotVault.new(self, state, events, face)
+	set_process(true)
+
+
+# Keep the launch and contact poses at render cadence even when horde
+# updates stagger the cockpit controls over several frames.
+func _process(delta: float) -> void:
+	if _vault == null:
+		return
+	if is_reduced_motion():
+		_vault.reset()
+	else:
+		_vault.step(delta, driving_weight() > 0.99)
+
+
 func bind_cockpit_controls(controls: Dictionary) -> void:
 	_controls.clear()
 	_control_rest.clear()
@@ -152,6 +173,8 @@ func cockpit_control(key: String) -> Node3D:
 
 
 func reset_state() -> void:
+	if _vault != null:
+		_vault.reset()
 	_phase = 0.0
 	_look_yaw = 0.0
 	_look_pitch = 0.0
@@ -699,6 +722,10 @@ func _process_modification() -> void:
 	if is_reduced_motion():
 		return
 	var w := liveliness_weight * driving_weight()
+	var grip := Vector2.ONE
+	if _vault != null:
+		var cheering := is_instance_valid(_animator) and _animator.current_animation == "big_cheer"
+		grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
 	if w <= 0.001:
 		return
 	var breath := _breath_signal() * w
@@ -732,8 +759,8 @@ func _process_modification() -> void:
 	var yoke_node = _controls.get("yoke")
 	if yoke_node is Node3D and is_instance_valid(yoke_node) and (yoke_node as Node3D).is_inside_tree():
 		var yxf := (yoke_node as Node3D).global_transform
-		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w)
-		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w)
+		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w * grip.x)
+		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w * grip.y)
 	else:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)

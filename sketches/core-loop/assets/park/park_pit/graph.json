@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "53c1ae75dd0b2bfe00763c16eaa2c4caf756caf3886b445c22e401ef4f346848",
+  "bake_sha256": "87f48d3ea70db86e3dc64703c49aaae98d00babe29136a7098239cd27144f97f",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1133227,
-  "edges": 313452,
+  "bytes": 1142783,
+  "edges": 312731,
   "first_failed": "",
   "flags": {
     "deck": 16,
     "door_ok": 39911,
     "line": 335,
     "open": 40406,
-    "sight_ok": 10254,
+    "sight_ok": 10152,
     "under": 0
   },
   "full_visit_m": 2241,
   "full_visit_ratio": "1.756",
-  "graph_sha256": "7de07a612987187225bad7d01fc5299b17acac61cf99eded3e1b517af2b8b41a",
+  "graph_sha256": "74a9aa7c5f5b6106d2a05c32a016f21c49b6fdf8f1257e761840eac89722465b",
   "line_errors": [],
   "line_path_nodes": 112,
   "longest_est_m": 2891,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "2d4f4a75b4f12e0562a27b4ea780732f60f64dbb853360dd4f30055ff33e82ad",
+  "park_sha256": "864548ebcbafeb2867892afa9de4ad24f38b67529a7e6a31e88a7be8a03c269b",
   "pockets": [
     {
       "clear_ring": [],
@@ -215,7 +215,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1277,
-    "farther_share": "0.018",
+    "farther_share": "0.020",
     "ok": true,
     "run": true
   },
@@ -293,7 +293,7 @@
         "viable": false
       },
       {
-        "cost": 1442.8,
+        "cost": 1451.8,
         "d_landmark": 625.7,
         "name": "slickrock_9",
         "on_route": false,
@@ -621,7 +621,7 @@
         "viable": false
       },
       {
-        "cost": 675.6,
+        "cost": 693.7,
         "d_landmark": 737.6,
         "name": "slickrock_2",
         "on_route": false,
@@ -677,7 +677,7 @@
         "viable": false
       },
       {
-        "cost": 451.6,
+        "cost": 469.7,
         "d_landmark": 818.0,
         "name": "slickrock_11",
         "on_route": false,
@@ -709,19 +709,11 @@
         "viable": true
       },
       {
-        "cost": 260.1,
-        "d_landmark": 987.7,
-        "name": "slickrock_12",
-        "on_route": false,
-        "rank": 15,
-        "viable": true
-      },
-      {
         "cost": 254.5,
         "d_landmark": 1019.2,
         "name": "slickrock_4",
         "on_route": false,
-        "rank": 16,
+        "rank": 15,
         "viable": true
       },
       {
@@ -729,23 +721,15 @@
         "d_landmark": 1178.1,
         "name": "slickrock_20",
         "on_route": false,
-        "rank": 17,
-        "viable": true
-      },
-      {
-        "cost": 130.3,
-        "d_landmark": 1155.8,
-        "name": "slickrock_5",
-        "on_route": false,
-        "rank": 18,
+        "rank": 16,
         "viable": true
       }
     ],
-    "count": 152,
+    "count": 159,
     "crossings": {
-      "drop": 47,
+      "drop": 48,
       "ride": 23,
-      "walk": 207
+      "walk": 225
     },
     "hidden": [
       {

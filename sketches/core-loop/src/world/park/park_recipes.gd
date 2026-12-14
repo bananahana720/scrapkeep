@@ -88,7 +88,7 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail"},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"near": 320.0, "sides": 5}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
@@ -1348,17 +1348,22 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
+	# The outer slickrock fields have thousands of posts visible across the valley.
+	# Keep a closed silhouette at every distance, with fewer facets beyond the near field.
+	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
+	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
 	var cells := anchor_post_cells(xfs) if dense_field else {Vector2i.ZERO: xfs}
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
 		var suffix := "" if cell == keys[0] else "_%d_%d" % [cell.x, cell.y]
 		var near_view := _post_view("Posts" + suffix, post_mesh, post_material, cells[cell])
-		near_view.visibility_range_end = ANCHOR_NEAR_END_M if dense_field else 260.0
+		near_view.visibility_range_end = near if dense_field else 260.0
 		near_view.visibility_range_end_margin = ANCHOR_LOD_MARGIN_M if dense_field else 20.0
 		node.add_child(near_view)
 		if dense_field:
-			var lod_view := _post_view("PostsLod" + suffix, _anchor_lod_mesh(post_mesh), post_material, cells[cell])
-			lod_view.visibility_range_begin = ANCHOR_NEAR_END_M
+			var far_mesh := _anchor_lod_mesh(post_mesh, int(lod.get("sides", 8)))
+			var lod_view := _post_view("PostsLod" + suffix, far_mesh, post_material, cells[cell])
+			lod_view.visibility_range_begin = near
 			lod_view.visibility_range_begin_margin = ANCHOR_LOD_MARGIN_M
 			lod_view.visibility_range_end = 0.0
 			lod_view.visibility_range_end_margin = 0.0
@@ -1419,8 +1424,8 @@ static func _reset() -> void:
 	_anchor_lod_cache.clear()
 
 
-static func _anchor_lod_mesh(source: Mesh) -> ArrayMesh:
-	var key := source.get_instance_id() if source != null else 0
+static func _anchor_lod_mesh(source: Mesh, sides: int) -> ArrayMesh:
+	var key := [source.get_instance_id() if source != null else 0, sides]
 	if _anchor_lod_cache.has(key):
 		return _anchor_lod_cache[key] as ArrayMesh
 	var box := source.get_aabb() if source != null else AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 10.0, 1.2))
@@ -1433,7 +1438,6 @@ static func _anchor_lod_mesh(source: Mesh) -> ArrayMesh:
 	var tint := anchor_source_color(source)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 8
 	var bot: Array[Vector3] = []
 	var top: Array[Vector3] = []
 	for i in sides:

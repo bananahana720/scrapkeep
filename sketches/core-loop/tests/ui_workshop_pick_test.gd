@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
 # The upgrade pick screen (v2 W8) and the run's briefing. A real run, the workshop armed as in play:
@@ -12,7 +13,7 @@ const Push := preload("res://tests/workshop/push.gd")
 #     pick's card waits behind it;
 #   - its words stay inside the calm-screen budget;
 #   - a mouse click on the second card takes that node, and the briefing turns to the start pick's
-#     page: the tree stays paused, the mouse stays free, the job and the prompt show over the card;
+#     page: the tree stays paused, the mouse stays free, the parts wait for the kit to land;
 #   - on that page a confirm with nothing focused takes nothing, D and A move between the tiles,
 #     V rerolls, and Enter takes the focused tile; only then does the screen let go;
 #   - D, A and Enter take the first card of the next pair, and the 2 key the second;
@@ -89,7 +90,11 @@ func _process(_delta: float) -> bool:
 						% [_ws.briefing(), _card().showing(), _ws.brief.visible, paused, _game.get_meta("menu_held", false), _game.mouse_captured()])
 				_next("brief")
 		"brief":
-			if _wait == SETTLE:
+			if _wait == 2:
+				Push.key(root, KEY_3)
+				_report("the deal cannot cover or steal the kit transfer", _ws.pick.visible and _card().modulate.a == 0.0
+					and _taken() == "" and _briefed(), "alpha %.1f, taken '%s'" % [_card().modulate.a, _taken()])
+			if _deal_ready():
 				var card = _card()
 				# The card reports its tiles and its tier line (drawn_words); Reroll is its one other word-bearer here.
 				var seen: Dictionary = WordBudget.count(_ws.brief)
@@ -105,7 +110,8 @@ func _process(_delta: float) -> bool:
 				for def in ClassDef.all():
 					var counts: Array = StartPicks.ids_for(def.id).map(func(id):
 						var row: Dictionary = StartPicks.row(def.id, String(id))
-						return WordBudget.words_in(String(row["name"])) + WordBudget.words_in(String(row.get("effect", ""))))
+						var face := PartCard.face(row)
+						return WordBudget.words_in(" ".join([row.name] + face.effect + [face.extra])))
 					counts.sort()
 					counts.reverse()
 					var top: int = counts.slice(0, StartPicks.OFFERED).reduce(func(a, b): return a + b, 0)
@@ -115,7 +121,7 @@ func _process(_delta: float) -> bool:
 				_report("brief word budget, wordiest draw", fixed + worst <= BRIEF_BUDGET and worst > 0,
 					"%d fixed words and %d on %s's wordiest three tiles (budget %d)" % [fixed, worst, worst_pilot, BRIEF_BUDGET])
 				var rows: Array = _ws.brief.get_children().map(func(c): return c.text)
-				_report("brief rows", rows == [_ws.BRIEF_LINE, _ws.BRIEF_WORDS]
+				_report("one stage quip above the parts", rows == [_ws.BRIEF_LINE]
 						and _ws.brief.get_children().all(func(c): return c.position.y + c.size.y <= card.position.y + 1.0 and c.position.y >= 0.0),
 					"rows %s, all above the card at y %.0f" % [rows, card.position.y])
 				var inside: bool = Rect2(Vector2.ZERO, _ws.screen_size()).encloses(card.get_global_rect())
@@ -237,7 +243,7 @@ func _process(_delta: float) -> bool:
 					"pause menu open %s, taken '%s', briefed %s" % [menu != null and menu.is_open(), _taken(), _briefed()])
 				_next("second_pad")
 		"second_pad":
-			if _wait == 4:
+			if _deal_ready():
 				var card = _card()
 				var options: Array = _game.run.start_pick_options()
 				var held: bool = _briefed()
@@ -259,7 +265,7 @@ func _process(_delta: float) -> bool:
 						% [tree.path(), _offered, _taken(), _briefed(), _ws.pick.is_open(), _card().showing(), paused, _game.get_meta("menu_held", false), _game.mouse_captured()])
 				_next("third_mouse")
 		"third_mouse":
-			if _wait == 2:
+			if _deal_ready():
 				var card = _card()
 				var rerolls: int = card.rerolls_left()
 				Push.click(root, card.reroll_button)
@@ -272,6 +278,10 @@ func _process(_delta: float) -> bool:
 				quit(0 if _failures == 0 else 1)
 				return true
 	return false
+
+
+func _deal_ready() -> bool:
+	return _wait >= 180 or (_wait >= SETTLE and not _ws.pick.visible and _card().modulate.a == 1.0)
 
 
 func _next(phase: String) -> void:

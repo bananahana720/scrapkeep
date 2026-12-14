@@ -399,6 +399,9 @@ func _host_destructibles(map) -> void:
 	pieces.name = "Destructibles"
 	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions})
+	# A replay must add these visuals before the first pickup, even on a busy frame.
+	if not Terrain.worker_builds() and ctx.dev:
+		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 
@@ -913,7 +916,10 @@ func _step_director(delta: float) -> void:
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z))
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
-	view.show_arrivals(director.arrivals if not ctx.calm else [])
+	var warnings: Array = director.arrivals
+	if ctx.calm and not warnings.is_empty():
+		warnings = warnings.filter(func(a: Dictionary): return a.get("requested", false))
+	view.show_arrivals(warnings)
 	for arrival in director.arrivals:
 		if Director.KIND_NAMES[arrival["kind"]] == "dispatcher":
 			terrain.prepare_perches()
@@ -921,7 +927,7 @@ func _step_director(delta: float) -> void:
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	var hp_mult := 0.5 if double_shift else 1.0
 	for spawn in due:
-		if ctx.calm or ctx.spawner == null:
+		if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 			continue
 		var at: Vector2 = spawn["at"]
 		var kind_name: String = Director.KIND_NAMES[spawn["kind"]]

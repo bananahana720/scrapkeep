@@ -605,7 +605,10 @@ static func _group(groups: Array[Dictionary], mark: Dictionary) -> void:
 	while took:
 		took = false
 		for i in range(groups.size() - 1, -1, -1):
-			if groups[i]["tag"] == mark["tag"] and groups[i]["box"].intersects(mark["box"]):
+			# Use the same footprint as placement. Bare boxes can separate
+			# while their pulsing strokes and nameplates still overlap.
+			var other := groups[i]
+			if other.tag == mark.tag and mark_rect(other.box, other.tag).intersects(mark_rect(mark.box, mark.tag)):
 				mark["box"] = mark["box"].merge(groups[i]["box"])
 				mark["targets"].append_array(groups[i]["targets"])
 				groups.remove_at(i)

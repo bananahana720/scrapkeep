@@ -212,7 +212,8 @@ func reset_for_pool() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_rim) and not _rim.is_inside_tree():
 		_rim.free()
-	if is_instance_valid(_wall) and not is_dead():
+	# A death clip can take the pivot and both meshes before this enemy exits.
+	if is_instance_valid(_wall) and is_ancestor_of(_wall):
 		_wall.transform = _wall_rest
 		_body.transform = Transform3D.IDENTITY
 	if holds != null and is_instance_valid(holds) and holds.ctx.events.jumped.is_connected(_on_jumped):
