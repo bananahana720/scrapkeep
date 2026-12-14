@@ -13,6 +13,9 @@ varying flat float progress;
 varying flat float light;
 varying flat float fade;
 
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 particle_view;
+
 void vertex() {
 	family = float(INSTANCE_ID % 4);
 	seed = INSTANCE_CUSTOM.w;
@@ -50,7 +53,9 @@ void vertex() {
 		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
 		light = 1.0;
 	}
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(pos, 1.0);
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	particle_view = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(particle_view, 1.0);
 }
 
 void fragment() {
@@ -80,5 +85,5 @@ void fragment() {
 		alpha *= (1.0 - smoothstep(0.65, 0.99, r)) * (1.0 - tail * 0.45);
 	}
 	ALBEDO = col;
-	ALPHA = alpha;
+	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);
 }

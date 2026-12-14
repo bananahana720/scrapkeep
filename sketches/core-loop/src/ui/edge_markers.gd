@@ -186,7 +186,7 @@ func targets() -> Array[Dictionary]:
 			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id):
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
-						"tag": Objectives.tag(target["what"])})
+						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
 
 

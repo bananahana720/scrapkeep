@@ -19,6 +19,8 @@ const WAKE_FULL := 16.0
 const SPLASH_SPEED := 7.0
 const SPLASH_DROP := 4.0
 const SPLASH_COOL := 0.5
+# A draped sheet draws its own spreading ring and foam in the surface shader.
+const SHEET_SPLASH := {"effects": ["spill_splash_crown"], "word": ""}
 const VOICE_KEEP := 1.25
 const VOICE_KEEP_M := 5.0
 
@@ -46,6 +48,7 @@ var _relay: Node3D
 var _relay_quarters := 0
 var wake: Array[GPUParticles3D] = []
 var wet := false
+var _shallows: Node3D
 var _ctx
 var _wake_wait := 0.0
 var _last_ball := Vector3.INF
@@ -79,6 +82,10 @@ static func hook(ctx) -> Node3D:
 static func lay_overlay(kind: String) -> void:
 	if is_instance_valid(current):
 		current.set_overlay(kind)
+
+
+static func on_water() -> bool:
+	return is_instance_valid(current) and current.wet
 
 
 static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT) -> void:
@@ -128,10 +135,20 @@ func enter_world(world_index: int, set_id := "") -> void:
 
 func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	_ctx = ctx
+	var next_world: int = ctx.stages.world_of(stage)
+	if is_instance_valid(_shallows):
+		_shallows.clear()
+	_shallows = null
+	if WAKE_WORLDS.has(next_world) and ctx.get("terrain") != null and ctx.terrain.has_method("geometry_root"):
+		var geometry: Node3D = ctx.terrain.geometry_root(stage)
+		if geometry != null:
+			_shallows = geometry.get_node_or_null("SurfaceWater")
+	_wake_wait = 0.0
+	_splash_cool = 0.0
+	wet = false
 	WorldSound.audio = ctx.root.call("audio") if ctx.get("root") != null and ctx.root.has_method("audio") else null
 	_last_ball = Vector3.INF
 	set_run_seed(int(ctx.run.run_seed) if ctx.get("run") != null else 0)
-	var next_world: int = ctx.stages.world_of(stage)
 	var air_set := ""
 	if ctx.stages != null and ctx.stages.has_method("of"):
 		var row: Dictionary = ctx.stages.of(stage)
@@ -180,6 +197,8 @@ func set_resting(on: bool) -> void:
 	for p in ambient + overlay:
 		p.emitting = not on and p.amount_ratio > 0.0
 	if on:
+		if is_instance_valid(_shallows):
+			_shallows.clear()
 		for p in wake:
 			p.emitting = false
 		wet = false
@@ -273,6 +292,10 @@ func play(hook: String, at: Vector3, tint := Color.TRANSPARENT, size := 1.0) -> 
 	if row.is_empty():
 		push_warning("WorldFx: no hook %s" % hook)
 		return
+	_play_row(hook, row, at, tint, size)
+
+
+func _play_row(hook: String, row: Dictionary, at: Vector3, tint: Color, size: float) -> void:
 	for id in row["effects"]:
 		var p := _burst(id)
 		var share := Grain.share(p, low, reduced_motion)
@@ -416,6 +439,9 @@ func _rank() -> void:
 
 
 func _step_wake(delta: float) -> void:
+	var shallow_y := NAN
+	if is_instance_valid(_shallows) and not resting and is_instance_valid(_ball):
+		shallow_y = _shallows.track(_ball_place(), delta, reduced_motion)
 	_splash_cool -= delta
 	_wake_wait -= delta
 	if _wake_wait > 0.0:
@@ -428,22 +454,25 @@ func _step_wake(delta: float) -> void:
 		return
 	var ball := _ball_place()
 	var under: Dictionary = _ctx.terrain.material_at(ball)
-	var water := float(under["surface_y"]) if under.get("material", "") == "water" else NAN
+	var flood: bool = under.get("material", "") == "water"
+	var water := float(under["surface_y"]) if flood else shallow_y
 	var velocity := Vector3.ZERO
 	if _last_ball != Vector3.INF and dt > 0.0 and ball.distance_to(_last_ball) < 30.0:
 		velocity = (ball - _last_ball) / dt
 	_last_ball = ball
-	steer_wake(ball, water, velocity)
+	steer_wake(ball, water, velocity, not flood and not is_nan(shallow_y))
 
 
-func steer_wake(ball: Vector3, water: float, velocity: Vector3) -> void:
+func steer_wake(ball: Vector3, water: float, velocity: Vector3, surface_foam := false) -> void:
 	var was := wet
 	wet = WAKE_WORLDS.has(world) and not is_nan(water) and ball.y - water <= WAKE_RIDE_M
 	var planar := Vector3(velocity.x, 0.0, velocity.z)
 	var speed := planar.length()
 	if wet and not was and not resting and _splash_cool <= 0.0 and (speed >= SPLASH_SPEED or velocity.y <= -SPLASH_DROP):
-		_splash_cool = SPLASH_COOL
-		play("ball_splash", Vector3(ball.x, water, ball.z), Color.TRANSPARENT, clampf(maxf(speed, -velocity.y) / WAKE_FULL, 0.6, 1.3))
+		_splash_cool = SPLASH_COOL * (2.0 if surface_foam else 1.0)
+		var splash: Dictionary = SHEET_SPLASH if surface_foam else Specs.HOOKS["ball_splash"]
+		_play_row("ball_splash", splash, Vector3(ball.x, water, ball.z), Color.TRANSPARENT,
+				clampf(maxf(speed, -velocity.y) / WAKE_FULL, 0.6, 1.3))
 	var on := wet and speed >= WAKE_SPEED and not resting
 	for p in wake:
 		if on:
@@ -451,7 +480,7 @@ func steer_wake(ball: Vector3, water: float, velocity: Vector3) -> void:
 			var back := -planar / speed
 			(p.process_material as ParticleProcessMaterial).direction = (back + Vector3.UP * 0.8).normalized()
 			p.amount_ratio = Grain.share(p, low, reduced_motion) * clampf(speed / WAKE_FULL, 0.3, 1.0)
-		p.emitting = on and p.amount_ratio > 0.0
+		p.emitting = on and p.amount_ratio > 0.0 and not (surface_foam and p.get_meta("world_fx") == "spill_wake_foam")
 	_steer_wake_sound(on, Vector3(ball.x, water, ball.z), speed)
 
 

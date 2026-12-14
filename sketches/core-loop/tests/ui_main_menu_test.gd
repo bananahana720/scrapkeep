@@ -68,6 +68,13 @@ func _run() -> void:
 	var fitted_width := minf(logo.size.x, logo.size.y * logo.texture.get_size().aspect())
 	_t.check("the name leads the invitation", fitted_width >= start.size.x * 1.9, "%s over %s" % [fitted_width, start.size.x])
 	_t.check("only keyed Play is available before navigation", start.visible and start.key == "key_space" and not screens.button_for("camp").visible)
+	_t.check("Play waits for the name", start.modulate.a == 0.0)
+	game.remove_meta(&"intro_hold")
+	screens._process(0.17)
+	_t.check("the whole keyed button springs forward", start.modulate.a == 1.0 and start.scale.x > 1.02 and start.key == "key_space")
+	screens._process(0.12)
+	_t.check("Play settles without shifting the menu", start.scale.is_equal_approx(Vector2.ONE) and not screens.button_for("camp").visible)
+	game.set_meta(&"intro_hold", true)
 	start.grab_focus()
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_Y

@@ -13,6 +13,52 @@ class Tender:
 	var size: float
 	var rest: float
 
+
+class Rally:
+	const DURATION := 1.8
+	const STREAM := 10
+	var target: Vector3
+	var sparks: MultiMesh
+	var started := -INF
+	var inside := false
+	var from_line := false
+	var launch: Vector3
+	var end: Vector3
+
+	func _init(at: Vector3, batch: MultiMesh) -> void:
+		target = at
+		end = Layout.ridge() * (target + Vector3.UP)
+		sparks = batch
+
+	func step(time: float, visitor: Vector3, motion: bool) -> float:
+		var line := (visitor - Layout.START_LINE).abs()
+		var close := visitor.distance_to(target)
+		if not motion:
+			started = -INF
+			inside = false
+		elif inside:
+			inside = close < 6.0 or (line.x < 5.0 and line.y < 4.0 and line.z < 3.0)
+		elif close <= 4.7 or (line.x <= 3.9 and line.y <= 2.85 and line.z <= 1.45):
+			inside = true
+			if time - started >= DURATION:
+				started = time
+				from_line = close > 4.7
+				launch = Layout.ridge() * visitor
+		var turn := clampf((time - started) / DURATION, 0.0, 1.0)
+		if turn < 1.0:
+			var link := from_line and turn < 0.36
+			sparks.visible_instance_count = sparks.instance_count if link else sparks.instance_count - STREAM
+			if link:
+				for index in STREAM:
+					var flight := clampf(turn * 4.2 - index * 0.052, 0.0, 1.0)
+					var at := launch.lerp(end, flight) + Vector3.UP * (8.4 * flight * (1.0 - flight))
+					var size := maxf(0.001, (0.34 - 0.026 * index) * sin(PI * flight))
+					sparks.set_instance_transform(sparks.instance_count - STREAM + index, Layout.place(at, time * 9).scaled_local(Vector3.ONE * size))
+		elif sparks.visible_instance_count != 0:
+			sparks.visible_instance_count = 0
+		return turn
+
+
 var _tenders: Array[Tender] = []
 var _mittens: MultiMesh
 var _rotors: MultiMesh
@@ -27,7 +73,11 @@ var _bears: MultiMesh
 var _blankets: Array[Transform3D] = []
 var _skaters: MultiMesh
 var _jumpers: MultiMesh
+var _sleeves: MultiMesh
 var _board: MeshInstance3D
+var _sprint: Rally
+var _spring: Rally
+var _to_ridge := Layout.ridge().affine_inverse()
 var _track := Layout.ridge().translated_local(Layout.TRACK)
 
 
@@ -82,7 +132,10 @@ func plant(hub) -> void:
 		_blankets.append(rug)
 	_skaters = _batch("BoardRace", play.cub(true), 3)
 	_jumpers = _batch("Tumblers", play.cub(false), 2)
+	_sleeves = _batch("Sleeves", play.sleeve(), 4)
 	_board = play.teeter(self, Layout.ridge().translated_local(Layout.SPRING))
+	_sprint = Rally.new(Layout.TRACK, play.sparks(self, "WheelSparks", 21 + Rally.STREAM, Play.GOLD))
+	_spring = Rally.new(Layout.SPRING, play.sparks(self, "SpringSparks", 24 + Rally.STREAM, Play.SKY))
 	step(0.0, false)
 
 
@@ -104,7 +157,7 @@ func _batch(label: String, mesh: Mesh, count: int, two_sided := false) -> MultiM
 	return multi
 
 
-func step(clock: float, motion: bool) -> void:
+func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 	if not motion and _resting:
 		return
 	_resting = not motion
@@ -117,7 +170,9 @@ func step(clock: float, motion: bool) -> void:
 	_play_catch(time)
 	_picnic(time)
 	_paddle(time)
-	_hill_games(time)
+	var local := _to_ridge * visitor if visitor.is_finite() else Vector3.INF
+	_race(time, _sprint.step(time, local, motion))
+	_tumble(time, _spring.step(time, local, motion))
 	for index in Layout.TENDERS.size():
 		var tender := _tenders[index]
 		var reach := 0.5 + 0.5 * sin(time * 2.9 + index * 2.39)
@@ -162,24 +217,70 @@ func _paddle(time: float) -> void:
 		_spray.set_instance_transform(index, Layout.place(point, angle))
 
 
-func _hill_games(time: float) -> void:
+func _race(time: float, turn: float) -> void:
+	var burst := TAU * smoothstep(0.0, 0.78, turn)
 	for index in _skaters.instance_count:
-		var angle := time * 1.98 + index * 1.66 + sin(time * 2.1 + index) * 0.25
-		var lap := _track.translated_local(Vector3(cos(angle), 0, sin(angle)) * 2.98).rotated_local(Vector3.UP, -angle)
-		var carve := lap.rotated_local(Vector3.BACK, 0.28 + 0.11 * sin(angle * 3.0))
+		var angle := time * 1.98 + index * 1.66 + sin(time * 2.1 + index) * 0.25 + burst
+		var trick := clampf((turn - index * 0.09) * 2.1, 0.0, 1.0)
+		var hop := 4.0 * trick * (1.0 - trick)
+		var path := Vector3(cos(angle), 0, sin(angle)) * 2.98 + Vector3(3.51, 1.44, 0.0) * hop
+		var lap := _track.translated_local(path).rotated_local(Vector3.UP, -angle)
+		var carve := lap.rotated_local(Vector3.UP, TAU * smoothstep(0.09, 0.92, trick))
+		carve = carve.rotated_local(Vector3.BACK, 0.28 + 0.11 * sin(angle * 3.0) - hop * 0.6)
 		_skaters.set_instance_transform(index, carve.scaled_local(Vector3.ONE * (1.02 - 0.13 * index)))
-	var umpire := _track.rotated_local(Vector3.UP, -time * 1.98).translated_local(Vector3.UP * absf(sin(time * 6.0)) * 0.64)
+		if turn < 1.0:
+			for step in 7:
+				var tail := Vector3(0.18 * sin(time * 28.0 + step), 0.26 + 0.17 * cos(step * 2.4), -0.88 - 0.41 * step)
+				var size := (0.24 - step * 0.025) * sin(PI * sqrt(turn))
+				_sprint.sparks.set_instance_transform(index * 7 + step, lap.translated_local(tail).scaled_local(Vector3.ONE * size))
+	var cheer := sin(PI * clampf(2.2 * turn, 0.0, 1.0))
+	var umpire := _track.rotated_local(Vector3.UP, -time * 1.98 - burst).translated_local(Vector3.UP * (absf(sin(time * 6.0)) * 0.64 + cheer * 1.8))
 	_ducklings.set_instance_transform(_ducklings.instance_count - 1, umpire)
-	var beat := time * 3.85
-	_board.rotation.z = sin(beat) * 0.29
+
+
+func _tumble(time: float, turn: float) -> void:
+	var boost := sin(PI * sqrt(turn)) if turn < 1.0 else 0.0
+	var stroke := time * 3.85 / PI + 0.11 + 2.0 * smoothstep(0.0, 1.0, turn)
+	var catch := fposmod(stroke, 1.0)
+	var tip := 2.0 * smoothstep(0.0, 0.22, catch) - 1.0
+	var flex := sin(PI * smoothstep(0.22, 0.5, catch))
+	_board.rotation.z = (tip - flex * 0.12) * (0.29 + 0.064 * boost) * (1.0 if floori(stroke) % 2 == 0 else -1.0)
 	for index in _jumpers.instance_count:
 		var side := 1.0 if index == 0 else -1.0
-		var flight := maxf(0.0, side * sin(beat))
+		var phase := fposmod(stroke + 1 - index, 2.0)
 		var seat := _board.transform * Vector3(Play.SEAT * side, 0.24, 0)
-		var axes := Basis(Vector3.UP, -side * 1.19 + 0.52 * flight)
-		var tumble := axes * Basis(Vector3.RIGHT, side * (1.0 - cos(beat)) * PI if flight > 0.0 else 0.0)
-		var centre := seat + Vector3.UP * (1.02 + flight * (3.9 if index == 0 else 2.6))
-		_jumpers.set_instance_transform(index, Transform3D(tumble, centre - tumble.y * 1.02))
+		var height := (3.45 if index == 0 else 2.6) + 1.16 * boost
+		_pose_cub(index, seat, phase, height, boost)
+		if turn < 1.0:
+			for step in 12:
+				var rise := fposmod(turn * 2.2 + step / 12.0, 1.0)
+				var angle := step * 2.4 + time * 4.3
+				var flare := Vector3(cos(angle), 0, sin(angle)) * (0.67 + rise) + Vector3.UP * rise * height
+				var size := maxf(0.001, (0.23 - 0.15 * rise) * boost)
+				_spring.sparks.set_instance_transform(index * 12 + step, Layout.place(seat + flare, angle).scaled_local(Vector3.ONE * size))
+
+
+func _pose_cub(index: int, seat: Vector3, phase: float, height: float, boost: float) -> void:
+	var flight := clampf((phase - 1.16) / 0.84, 0.0, 1.0)
+	var arc := 4.0 * flight * (1.0 - flight)
+	var tuck := smoothstep(0.14, 0.91, arc)
+	var impact := sin(PI * smoothstep(0.0, 0.4, phase))
+	var coil := sin(PI * smoothstep(0.77, 1.15, phase))
+	var rebound := sin(PI * smoothstep(1.04, 1.31, phase))
+	var bend := 0.38 * impact + 0.26 * coil + 0.19 * tuck - 0.15 * rebound
+	var facing := -1.19 if index == 0 else 1.19
+	var pitch := TAU * smoothstep(0.05, 0.94, flight) + bend * 0.95
+	var axes := _track.basis * Basis(Vector3.UP, facing + 0.45 * arc) * Basis(Vector3.RIGHT, pitch)
+	var centre := seat + Vector3.UP * (1.02 * (1.0 - bend) + arc * height) - _track.basis.x * (3.61 * boost * arc)
+	var body := Transform3D(axes.scaled_local(Vector3(1 + 0.26 * bend, 1 - bend, 1.0)), centre)
+	body = body.translated_local(Vector3.DOWN * 1.02)
+	_jumpers.set_instance_transform(index, body)
+	for arm in 2:
+		var side := 1.0 if arm == 0 else -1.0
+		var sleeve := body.translated_local(Vector3(0.39 * side, 0.81, 0.06))
+		var spread := 1.47 - 0.82 * rebound - 1.85 * tuck + 0.6 * coil
+		sleeve = sleeve.rotated_local(Vector3.RIGHT, 2.05 * tuck + 0.89 * impact)
+		_sleeves.set_instance_transform(index * 2 + arm, sleeve.rotated_local(Vector3.BACK, -side * spread))
 
 
 func _play_catch(time: float) -> void:
