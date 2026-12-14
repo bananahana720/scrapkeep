@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
@@ -76,7 +77,7 @@ func set_ceremony(state: Dictionary) -> void:
 	ceremony = state
 	_cracks.clear()
 	_bits.clear()
-	if state.is_empty():
+	if state.is_empty() or card.get("crest", false):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(state.get("seed", 1))
@@ -445,6 +446,10 @@ func _draw_ceremony(screen: Vector2) -> void:
 	var t := _seconds(ceremony["start_ms"])
 	var in_s := float(ceremony["in_s"])
 	var fade := 1.0 - _ceremony_out()
+	if card.get("crest", false):
+		var build := clampf(t / (in_s + float(ceremony["build_s"])), 0.0, 1.0)
+		CrestCeremony.draw(self, screen, card, build, _burst_seconds(), fade, rm)
+		return
 	draw_rect(Rect2(Vector2.ZERO, screen), Color(Palette.CHARCOAL, 0.55 * (1.0 if rm else clampf(t / in_s, 0.0, 1.0)) * fade))
 	var centre := Vector2(screen.x * 0.5, screen.y * 0.46)
 	var bt := _burst_seconds()

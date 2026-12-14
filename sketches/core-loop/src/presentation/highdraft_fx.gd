@@ -67,6 +67,10 @@ var rods: Array[Dictionary] = []
 var gypsum: MultiMeshInstance3D
 var banks: ShaderMaterial
 var _wind_seconds := 0.0
+var _rider: Node
+var _wake: MultiMeshInstance3D
+var _wake_strength := 0.0
+var _wake_distance := 0.0
 var gypsum_rest: Array[Transform3D] = []
 var shear_streaks: MultiMeshInstance3D
 var shear_transforms: Array[Transform3D] = []
@@ -150,8 +154,54 @@ static func install(scenery: Node3D, presence: Node, map) -> Node3D:
 	fx._clouds()
 	fx._valley(presence)
 	fx._build_shear_streaks()
+	fx._build_wake(presence.get("player"))
 	Kit.follow_quality(fx)
 	return fx
+
+
+func _build_wake(rider: Node) -> void:
+	if rider == null or not rider.has_method("planar_velocity") or not "state" in rider:
+		return
+	_rider = rider
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = QuadMesh.new()
+	batch.instance_count = 72
+	batch.custom_aabb = AABB(Vector3(-5, -5, -8), Vector3(10, 10, 16))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5311
+	for i in batch.instance_count:
+		batch.set_instance_transform(i, Transform3D.IDENTITY)
+		batch.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/materials/highdraft/wind_wake.gdshader")
+	_wake = MultiMeshInstance3D.new()
+	_wake.name = "FlightWake"
+	_wake.multimesh = batch
+	_wake.material_override = material
+	_wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wake.visible = false
+	add_child(_wake)
+
+
+func _step_wake(delta: float, ball: Vector3) -> void:
+	if _wake == null:
+		return
+	if not is_instance_valid(_rider) or not ball.is_finite() or reduced_motion or FlashGuard.on:
+		_wake.visible = false
+		_wake_strength = 0.0
+		return
+	var speed: float = _rider.planar_velocity().length()
+	var strength := 0.0 if _rider.state.grounded else smoothstep(9.0, 21.0, speed)
+	_wake_strength = move_toward(_wake_strength, strength, 6.0 * delta)
+	_wake.visible = _wake_strength > 0.0 and speed > 1.0
+	if _wake.visible:
+		var velocity: Vector3 = _rider.state.velocity
+		_wake.global_transform = Transform3D(Basis.looking_at(velocity.normalized(), Vector3.UP, true), ball)
+		_wake_distance += velocity.length() * delta
+		_wake.material_override.set_shader_parameter("distance_flown", _wake_distance)
+		_wake.material_override.set_shader_parameter("strength", _wake_strength)
 
 
 func _build_shear_streaks() -> void:
@@ -514,6 +564,7 @@ func step(delta: float, ball: Vector3) -> void:
 	_step_catches(delta)
 	_step_valley(delta)
 	_step_shear_streaks()
+	_step_wake(delta, ball)
 	if ball != Vector3.INF and _map.has_method("net_deck_height"):
 		var contact: float = _map.net_deck_height() + Tuning.RADIUS
 		if _last_ball != Vector3.INF and ball.y <= contact + 0.15 and ball.y >= contact - 0.2 \
