@@ -5,11 +5,71 @@ const PATH := "res://assets/ui/wordmark.svg"
 const NAME := "Scrapkeep"
 const ASPECT := 900.0 / 240.0
 const COLUMN := 0.37
-const BACKDROP := Color("101715df")
+const BACKDROP := Color("0a212bf5")
 const BUTTON := Vector2(384.0, 60.0)
 const THUMP := 0.035
 
 static var _texture: Texture2D
+
+
+class PlayPlate extends Node2D:
+	var host: Button
+	var _clock := 0.0
+
+	func _init(button: Button) -> void:
+		host = button
+		show_behind_parent = true
+		host.draw.connect(queue_redraw)
+
+	func breathe(delta: float, still: bool) -> void:
+		var previous := _clock
+		_clock = 0.0 if still else _clock + delta
+		if int(previous * 30.0) != int(_clock * 30.0):
+			queue_redraw()
+
+	func _draw() -> void:
+		var width := host.size.x
+		var height := host.size.y
+		if width < 100.0 or height < 24.0:
+			return
+		var pulse := 0.5 - 0.5 * cos(_clock * 3.0)
+		var lit := host.has_focus() or host.is_hovered()
+		var fill: Color = host.get_theme_stylebox("hover" if lit else "normal").bg_color
+		var ink := Color("09202b")
+		var edge := Color("fff2c1") if lit else Color("ffcd6c")
+		if host.disabled:
+			fill = Color("284550")
+			edge = Color("557680")
+		elif host.button_pressed:
+			fill = fill.darkened(0.12)
+		var points := PackedVector2Array([Vector2(0, 13), Vector2(13, 0), Vector2(width - 25, 0),
+			Vector2(width, height * 0.5), Vector2(width - 25, height), Vector2(0, height), Vector2(0, 13)])
+		draw_polyline(points, ink, 9.0, true)
+		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.26))
+		draw_polyline(points, edge, 3.0 if lit else 1.5, true)
+		draw_line(Vector2(3, height - 3), Vector2(width - 26, height - 3), Color(ink, 0.27), 4.0)
+		for index in 2:
+			var tip := Vector2(width - 21.0 - index * 14.0 + 6.0 * pulse, height * 0.5)
+			draw_polyline(PackedVector2Array([tip + Vector2(-12, -15), tip, tip + Vector2(-12, 15)]),
+				Color(ink, 1.0 - index * 0.5), 6.0, true)
+
+
+static func sidebar() -> ShaderMaterial:
+	var surface := ShaderMaterial.new()
+	surface.shader = Shader.new()
+	surface.shader.code = """shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+	float cut = UV.x + 0.076 * UV.y;
+	float grain = fract((UV.x + 1.7 * UV.y) * 2.0);
+	COLOR.rgb += vec3(0.018, 0.066, 0.072) * grain * UV.x;
+	float lip = smoothstep(0.977, 0.979, cut);
+	vec3 rim = mix(vec3(0.12, 0.3, 0.35), vec3(1.0, 0.66, 0.22), step(0.88, grain));
+	COLOR.rgb = mix(COLOR.rgb, rim, lip);
+	COLOR.a *= 1.0 - smoothstep(0.985, 0.988, cut);
+}
+"""
+	return surface
 
 
 static func texture() -> Texture2D:
@@ -30,17 +90,20 @@ static func fit_menu(column: VBoxContainer, title: Control) -> void:
 	column.add_theme_constant_override("separation", 8)
 
 
-static func play_button(button: Button, amber: Color, ink: Color) -> void:
+static func play_button(button: Button, amber: Color, ink: Color) -> PlayPlate:
 	button.custom_minimum_size = BUTTON
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", 22)
-	for state in ["normal", "hover", "pressed"]:
+	button.add_theme_font_size_override("font_size", 25)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = amber.lightened(0.15) if state == "hover" else amber
-		plate.set_corner_radius_all(6)
+		plate.draw_center = false
 		button.add_theme_stylebox_override(state, plate)
 	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(color, ink)
+	var arrow := PlayPlate.new(button)
+	button.add_child(arrow)
+	return arrow
 
 
 static func view(height: float) -> TextureRect:

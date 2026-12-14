@@ -36,6 +36,7 @@ var game_scene := GAME_SCENE
 var _card: Control
 var _reveal: TitleReveal
 var _play: Button
+var _play_plate: Wordmark.PlayPlate
 var _status: Label
 var _bar: ProgressBar
 var _loading := false
@@ -150,7 +151,7 @@ func _add_game(scene: PackedScene) -> void:
 		_bar.value = _bar.max_value
 		_bar.hide()
 		_status.hide()
-		_reveal.ready_to_play(game.camera.reduced_motion)
+		_reveal.ready_to_play(game.camera.reduced_motion or game.flow.continue_ready or game.flow.saved_run_cause != "")
 		game.process_mode = mode
 	_game = game
 	tree.current_scene = _game
@@ -205,18 +206,26 @@ func _ignore_mouse(node: Node) -> void:
 
 
 func _step_fade(delta: float) -> void:
-	if _card == null or _fade_started:
+	if _card == null:
+		return
+	_play_plate.breathe(delta, _game.camera.reduced_motion)
+	if _fade_started:
 		return
 	# A hitch must not shorten the wait: no frame counts for more than 1/30 s.
 	_ground_wait += minf(delta, 1.0 / 30.0)
+	var stage = _game.presentation.title_stage
+	var opening: bool = stage.deck_opening() and not _game.camera.reduced_motion \
+		and not _game.flow.continue_ready and _game.flow.saved_run_cause == "" and not _game.screens.overlay_open()
+	if opening and _reveal.holding():
+		return
 	var terrain = _game.ctx.terrain if _game.get("ctx") != null else null
-	var ground_up: bool = terrain == null or terrain.is_ready(1) or _game.flow.state_name() != "title"
+	var ground_up: bool = not opening or terrain == null or terrain.is_ready(1)
 	if not ground_up and _ground_wait < GROUND_WAIT_S:
 		return
 	_fade_started = true
 	var tween := create_tween()
-	if _game.flow.state_name() == "title" and not _game.camera.reduced_motion:
-		_game.presentation.title_stage.open_deck()
+	if opening and stage.is_processing():
+		stage.open_deck()
 		tween.tween_method(_reveal.unseal, 0.0, 1.0, FADE_S)
 	else:
 		tween.tween_property(_card, "modulate:a", 0.0, 0.18)
@@ -322,7 +331,7 @@ func _build_card() -> void:
 	_play = Button.new()
 	_play.name = "Play"
 	_play.text = "Play"
-	Wordmark.play_button(_play, AMBER, CHARCOAL)
+	_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)
 	_play.add_theme_color_override("font_disabled_color", AMBER)
 	box.add_child(_play)
 	_status = Label.new()
