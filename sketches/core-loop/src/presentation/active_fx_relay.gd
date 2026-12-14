@@ -67,7 +67,7 @@ void fragment() {
     float white = shine * (1.0 - smoothstep(0.08, 0.34, edge));
     vec3 metal = mix(enamel.rgb * 1.55, vec3(1.95, 1.98, 1.80), white);
     ALBEDO = mix(metal, vec3(0.012, 0.022, 0.068), smoothstep(0.63, 0.80, edge));
-    ALPHA = clear * fade * (1.0 - smoothstep(0.86, 1.0, edge));
+    ALPHA = clear * fade * smoothstep(1.2, 3.4, -VERTEX.z) * (1.0 - smoothstep(0.86, 1.0, edge));
 }
 """
 

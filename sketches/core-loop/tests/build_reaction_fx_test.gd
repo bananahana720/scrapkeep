@@ -16,6 +16,13 @@ class TimedField extends Field:
 		_process(seconds)
 
 
+class Loadout:
+	var field := Field.new()
+
+	func active_synergies() -> Array:
+		return ["storm_lattice", "glacier_hull", "thermal_shock"]
+
+
 var checks := T.new("build_reaction_fx_test")
 var plant := T.plant_active("--plant-reaction-fx")
 
@@ -33,6 +40,8 @@ func _run() -> void:
 	_check_casts()
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
+		_check_salvo(hz)
+		_check_dynamo(hz)
 	_check_field()
 	MotionPrefs.reduced_motion = motion_before
 	FlashGuard.on = flash_before
@@ -177,6 +186,106 @@ func _check_relay(hz: int) -> void:
 	MotionPrefs.reduced_motion = false
 	rig.free()
 	events.free()
+
+
+func _check_salvo(hz: int) -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	events.active_fired.emit("lift_pulse" if plant else "scrap_rocket", CENTER, 1)
+	var first := rig.get_node("Vane0") as MeshInstance3D
+	var last := rig.get_node("Vane4") as MeshInstance3D
+	var suffix := " at %d Hz" % hz
+	for tick in range(1, roundi(0.44 * hz) + 1):
+		rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+		if tick == roundi(0.135 * hz):
+			var trailing := first if plant else last
+			checks.check("salvo winds rear pair while front kicks" + suffix, first.get_instance_shader_parameter(&"drive").y > 0.95 and trailing.get_instance_shader_parameter(&"drive").y < 0.1)
+		elif tick == roundi(0.22 * hz):
+			var motif: Vector2 = last.get_instance_shader_parameter(&"motif")
+			checks.check("rear pair releases with flame curl" + suffix, last.get_instance_shader_parameter(&"drive").y > 0.7 and motif.y == Field.WAVE_FORMS.heat)
+	if plant:
+		events.active_fired.emit("scrap_rocket", CENTER, 1)
+		rig.step(0.14, CENTER, Basis.IDENTITY, 0.0)
+	checks.check("tails settle before stowing" + suffix, first.get_instance_shader_parameter(&"drive").y == 0.0 and last.get_instance_shader_parameter(&"drive").y < 0.05)
+	rig.free()
+	events.free()
+
+
+func _check_dynamo(hz: int) -> void:
+	var build := Loadout.new()
+	var field := build.field
+	root.add_child(field)
+	field.setup(null)
+	field.set_process(false)
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	var run := {"panels": ["vent_louvre", "splash_skirt"], "parts": [], "relics": {}}
+	rig.setup({"events": events, "build": build, "run": run})
+	rig.set_process(false)
+	rig.sync_loadout()
+	var target := Node3D.new()
+	root.add_child(target)
+	target.add_to_group("enemy")
+	target.global_position = CENTER
+	field.touch(target, "arc")
+	var fusion := field.touch(target, "heat")
+	var zone: MeshInstance3D = fusion.preview
+	var ring := zone.mesh
+	var origin := zone.global_position
+	var strike := CENTER + Vector3.UP * 0.55 - origin
+	var suffix := " at %d Hz" % hz
+	for tick in range(1, roundi(3.30 * hz) + 1):
+		field.step(1.0 / hz)
+		rig.step(1.0 / hz, CENTER + Vector3.BACK * (18.0 * tick / hz), Basis.IDENTITY, 0.0)
+		if tick == roundi(0.30 * hz):
+			if plant:
+				zone.set_instance_shader_parameter(&"forms", Vector2.ONE)
+			checks.check("lead ring becomes two live crests" + suffix, zone.mesh != ring and zone.get_instance_shader_parameter(&"forms") == Vector2(1, 3) and zone.get_instance_shader_parameter(&"cycle").y > 0.95)
+			target.global_position += Vector3.RIGHT * 2.0
+		elif tick == roundi(0.66 * hz):
+			if plant:
+				zone.set_instance_shader_parameter(&"strike", strike + Vector3.RIGHT * 2.0)
+			var cycle: Vector4 = zone.get_instance_shader_parameter(&"cycle")
+			checks.check("recharge holds the sampled impact" + suffix, cycle.y == 0.0 and cycle.z > 0.3 and strike.is_equal_approx(zone.get_instance_shader_parameter(&"strike")))
+		elif tick == roundi(0.83 * hz):
+			if plant:
+				zone.global_position = rig.global_position
+				events.boosted.emit(Vector3.BACK)
+				rig.step(0.16, CENTER, Basis.IDENTITY, 0.0)
+			var end := zone.global_position + Vector3(zone.get_instance_shader_parameter(&"strike"))
+			checks.check("remote field retargets on the next beat" + suffix, zone.global_position == origin and end.is_equal_approx(target.global_position + Vector3.UP * 0.55) and zone.get_instance_shader_parameter(&"cycle").y > 0.9)
+			var wakes := []
+			for index in [0, 2, 4]:
+				wakes.append(rig.get_child(index).get_instance_shader_parameter(&"drive").y)
+			checks.check("only matching fins answer without another shot" + suffix, wakes[0] > 0.55 and wakes[1] == 0.0 and wakes[2] > 0.55 and rig.get_child_count() == 6)
+			target.global_position += Vector3.RIGHT * 20.0
+		elif tick == roundi(1.38 * hz):
+			if plant:
+				zone.set_instance_shader_parameter(&"strike", strike)
+			checks.check("empty field keeps its rim without ghost hits" + suffix, zone.visible and zone.get_instance_shader_parameter(&"strike") == Vector3.ZERO and rig.get_child(0).get_instance_shader_parameter(&"drive").y == 0.0)
+			MotionPrefs.reduced_motion = not plant
+			FlashGuard.on = not plant
+		elif tick == roundi(1.85 * hz):
+			var cycle: Vector4 = zone.get_instance_shader_parameter(&"cycle")
+			checks.check("reduced field is steady and capped" + suffix, cycle.x == 0.0 and cycle.y == 0.0 and is_equal_approx(cycle.w, FlashGuard.INFO_SHARE))
+	MotionPrefs.reduced_motion = false
+	FlashGuard.on = false
+	if plant:
+		zone.visible = true
+	checks.check("spent field returns to pool" + suffix, not zone.visible and field.active_count() == 0)
+	field.touch(target, "arc")
+	var next := field.touch(target, "frost")
+	if plant:
+		field.step(0.3)
+	checks.check("reused preview sheds previous field" + suffix, next.preview == zone and zone.visible and zone.mesh == ring and zone.material_override is StandardMaterial3D)
+	rig.free()
+	events.free()
+	field.free()
+	target.free()
 
 
 func _check_field() -> void:
