@@ -2,7 +2,17 @@
 
 import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +28,7 @@ export const PERF_LOCK_WAIT_S = 1800;
 const PERL_SHARED_LOCK =
   'use Fcntl ":flock"; my ($l, $w) = splice(@ARGV, 0, 2); open(F, ">>", $l) or die "$l: $!\\n"; ' +
   '$SIG{ALRM} = sub { die "perf lock wait timed out\\n" }; alarm $w; flock(F, LOCK_SH) or die "$l: $!\\n"; ' +
-  "alarm 0; exit(system(@ARGV) >> 8)";
+  "alarm 0; my $r = system(@ARGV); exit($r == -1 ? 127 : $r & 127 ? 128 + ($r & 127) : $r >> 8)";
 
 export function sharedLockCommand(
   command,
@@ -44,6 +54,42 @@ export function sharedLockCommand(
     };
   }
   return { command, args };
+}
+
+const LOCK_TABLE = "/proc/locks";
+
+function devicePair(dev) {
+  const d = BigInt(dev);
+  const hex = (n) => n.toString(16).padStart(2, "0");
+  return `${hex((d >> 8n) & 0xfffn)}:${hex((d & 0xffn) | ((d >> 12n) & 0xfff00n))}`;
+}
+
+// quirk: Linux keeps granting shared flock holds while an exclusive request waits, so films check /proc/locks for a queued ("->") reading first.
+export function readingQueued(table, { dev, ino }) {
+  const file = `${devicePair(dev)}:${ino}`;
+  return table.split("\n").some((line) => {
+    const match = /^\d+:\s+->\s+FLOCK\s+\S+\s+WRITE\s+\d+\s+(\S+)\s/.exec(line);
+    return match !== null && match[1] === file;
+  });
+}
+
+export function waitForQueuedReadings(
+  lock,
+  {
+    waitS = PERF_LOCK_WAIT_S,
+    table = () => (existsSync(LOCK_TABLE) ? readFileSync(LOCK_TABLE, "utf8") : ""),
+    now = Date.now,
+    pauseMs = 2000,
+  } = {},
+) {
+  closeSync(openSync(lock, "a"));
+  const file = statSync(lock);
+  const deadline = now() + waitS * 1000;
+  while (readingQueued(table(), file)) {
+    if (now() >= deadline) throw new Error(`a perf reading stayed queued on ${lock} for ${waitS}s`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  }
+  return Math.max(1, Math.ceil((deadline - now()) / 1000));
 }
 
 const NORMALIZE = `scale=${FRAME.width}:${FRAME.height}:force_original_aspect_ratio=decrease,pad=${FRAME.width}:${FRAME.height}:(ow-iw)/2:(oh-ih)/2,fps=${FRAME.fps}`;
@@ -258,7 +304,7 @@ export function capture({
   const launch = sharedLockCommand(
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    { lock: perfLock },
+    { lock: perfLock, waitS: perfLock ? waitForQueuedReadings(perfLock) : PERF_LOCK_WAIT_S },
   );
   const res = spawnSync(launch.command, launch.args, {
     encoding: "utf8",
@@ -394,6 +440,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === "--keep-raw") flags.keepRaw = true;
+    else if (arg === "--no-perf-lock") flags.noPerfLock = true;
     else if (arg.startsWith("--")) {
       if (i + 1 >= rest.length) throw new Error(`${arg} needs a value`);
       flags[arg.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = rest[++i];
@@ -418,9 +465,26 @@ const HELP = `Usage: node scripts/gauntlet/eyes.mjs <command> [options]
   pair --a <dir> --b <dir> --out <dir> --key <file>
       Blind A/B pack: a random side becomes X, the other Y. The key stays outside --out.
   unseal --key <file> --pick X|Y
-      Say which source the judge picked.`;
+      Say which source the judge picked.
+  hold -- <command> [args...]
+      Run a film you drive yourself under the perf lock the way lane and capture do:
+      wait out any queued reading, then hold the lock shared.
+
+  lane and capture take --no-perf-lock to film inside your own locked reading.`;
+
+export function holdForFilm(command, { lock = PERF_LOCK } = {}) {
+  if (command.length === 0) throw new Error("hold -- <command> [args...]");
+  const launch = sharedLockCommand(command[0], command.slice(1), {
+    lock,
+    waitS: waitForQueuedReadings(lock),
+  });
+  const res = spawnSync(launch.command, launch.args, { stdio: "inherit" });
+  if (res.error) throw res.error;
+  return res.status ?? 1;
+}
 
 export function main(argv = process.argv.slice(2)) {
+  if (argv[0] === "hold") return holdForFilm(argv.slice(argv[1] === "--" ? 2 : 1));
   const { command, flags, positionals } = parseArgs(argv);
   const num = (v) => (v === undefined ? null : Number(v));
   let result;
