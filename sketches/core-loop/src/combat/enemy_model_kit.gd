@@ -6,6 +6,7 @@ const Palette := preload("res://src/core/palette.gd")
 # Tall articulated parts can cross the sight line farther down the arm.
 const LENS_FADE := Vector2(2.75, 4.5)
 const SIGHT_BALL := &"horde_sight_ball"
+const CLEAR_EFFECTS := &"horde_clear_effects"
 
 static var _parts: Dictionary = {}
 static var _named: Dictionary = {}
@@ -20,6 +21,7 @@ static var _shared_charcoal: StandardMaterial3D
 static var _archetype_shader_base: Shader
 static var single_pass_outline_enabled := true
 static var _sight_ball := Vector4.ZERO
+static var _clear_effects := false
 
 # The optional second ink pass must open the same pixels as its painted hull.
 const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
@@ -99,7 +101,9 @@ void fragment() {
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
-	EMISSION = inst_emit_color.rgb * (inst_emit_energy * reaction);
+	// Only the visor warns. A strike also catches the dimly reflective armour.
+	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
+	EMISSION = inst_emit_color.rgb * (inst_emit_energy * light_mask);
 	ROUGHNESS = mat_roughness;
 	METALLIC = mat_metallic;
 	SPECULAR = mat_specular;
@@ -109,6 +113,8 @@ void fragment() {
 
 static func reset_for_tests() -> void:
 	_sight_ball = Vector4.ZERO
+	_clear_effects = false
+	RenderingServer.global_shader_parameter_set(CLEAR_EFFECTS, false)
 	RenderingServer.global_shader_parameter_set(SIGHT_BALL, _sight_ball)
 	_parts.clear()
 	_named.clear()
@@ -176,7 +182,10 @@ static func ball_silhouette() -> Vector4:
 	return _sight_ball
 
 
-static func set_ball_silhouette(at: Vector3, radius: float) -> void:
+static func set_ball_silhouette(at: Vector3, radius: float, crowded := false) -> void:
+	if crowded != _clear_effects:
+		_clear_effects = crowded
+		RenderingServer.global_shader_parameter_set(CLEAR_EFFECTS, crowded)
 	var ball := Vector4(at.x, at.y, at.z, radius)
 	if ball == _sight_ball:
 		return

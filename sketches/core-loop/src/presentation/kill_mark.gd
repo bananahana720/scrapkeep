@@ -28,6 +28,8 @@ const MODE_SHOCKWAVE := 3
 const _SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 stamp_view;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 accent : source_color = vec4(1.0);
 uniform float alpha = 1.0;
@@ -57,7 +59,9 @@ void vertex() {
 	vec2 v = mat2(vec2(c, s), vec2(-s, c)) * VERTEX.xy;
 	float k = length(MODEL_MATRIX[0].xyz);
 	vec3 world = MODEL_MATRIX[3].xyz + (INV_VIEW_MATRIX[0].xyz * v.x + INV_VIEW_MATRIX[1].xyz * v.y) * k;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	stamp_view = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(stamp_view, 1.0);
 }
 
 vec4 burst(vec2 p) {
@@ -175,7 +179,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = c.rgb;
-	ALPHA = alpha;
+	ALPHA = mode == 1 ? alpha : alpha * horde_coverage(stamp_view, horde_ball_view);
 }
 """
 
