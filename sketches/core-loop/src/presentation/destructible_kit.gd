@@ -128,21 +128,36 @@ static func _seam(b: _Build, y: float, gap: float, footprint: Vector2, recess: f
 
 
 static func _crate(b: _Build, half: Vector3, relief: float, base: Color) -> void:
-	var post := _shade(base, 0.82)
-	var brace := _shade(base, 0.88)
-	b.box(Vector3.ZERO, Vector3(half.x - relief * 0.6, half.y - relief * 0.4, half.z - relief * 0.6), base)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			b.box(Vector3(sx * (half.x - relief), 0.0, sz * (half.z - relief)), Vector3(relief, half.y, relief), post)
-	for sz in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			b.box(Vector3(0.0, sy * half.y * 0.55, sz * (half.z - relief * 0.6)),
-				Vector3(half.x - relief * 2.0, relief * 0.5, relief * 0.6), post)
-		var span := Vector2(maxf(half.x - relief * 2.1, 0.08), maxf(half.y * 0.52, 0.08))
-		var diag := span.length() * 0.88
-		var ang := atan2(span.y, span.x)
-		b.tilted_box(Vector3(0.0, 0.0, sz * (half.z - relief * 0.55)),
-			Vector3(diag, relief * 0.36, relief * 0.45), Basis(Vector3.BACK, ang * sz), brace)
+	# Cargo from the locks. A pressed diamond under crossed straps reads from either lane.
+	var strap := Palette.VERDIGRIS
+	var post := Palette.RUST
+	var timber := _shade(base, 0.68)
+	b.chamfered(Vector3.ZERO, half - Vector3.ONE * relief, relief * 0.45, timber)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var corner := Vector3(sx * (half.x - relief), 0.0, sz * (half.z - relief))
+			b.chamfered(corner, Vector3(relief, half.y, relief), relief * 0.36, post)
+	for i in 4:
+		var face := Basis(Vector3.UP, i * PI * 0.5)
+		var extent := half.x if i % 2 == 0 else half.z
+		var depth := half.z if i % 2 == 0 else half.x
+		var width := extent - 1.9 * relief
+		var band := minf(relief, half.y * 0.18)
+		for sign_y: float in [-1.0, 1.0]:
+			var rim := Vector3(0.0, sign_y * (half.y - band), depth - relief)
+			b.chamfered(rim, Vector3(width, band, relief), band * 0.29, strap, Transform3D(face, Vector3.ZERO))
+		# Recessed plank gaps leave the centre and corners free of hairline seams.
+		for j in 3:
+			var plank := Vector3(width * (j - 1) * 0.66, 0, depth - relief)
+			b.tilted_box(face * plank, Vector3(width * 0.31, half.y - band * 1.75, relief * 0.28), face, base if j != 1 else _shade(base, 0.86))
+		var span := Vector2(width, half.y - band * 1.75)
+		for s: float in [-1.0, 1.0]:
+			var cross := face * Basis(Vector3.BACK, s * span.angle())
+			b.tilted_box(face.z * (depth - relief * (0.62 + s * 0.05)), Vector3(span.length() * 0.96, band * 0.72, relief * 0.21), cross, post)
+		var diamond := face * Basis(Vector3.BACK, PI * 0.25)
+		var stamp := minf(span.x, span.y) * 0.52
+		b.tilted_box(face.z * (depth - relief * 0.35), Vector3(stamp, stamp, relief * 0.21), diamond, strap)
+		b.tilted_box(face.z * (depth - relief * 0.13), Vector3(stamp * 0.56, stamp * 0.56, relief * 0.13), diamond, Palette.LEDGER_CREAM)
 
 
 static func _barricade(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, base: Color) -> void:

@@ -97,6 +97,7 @@ const PARK_PLACEMENTS := {
 		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-360.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_flume": [
+		{"id": "penstock_salvage", "device": "salvage_lock", "at": Vector2(332.0, 618.0), "face": Vector2(-0.5, -0.8660254)},
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [

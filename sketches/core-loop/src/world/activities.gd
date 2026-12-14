@@ -1042,6 +1042,7 @@ func _activate_interior_collision(s: Site) -> void:
 
 
 func _build_altar(s: Site) -> void:
+	s.view.mount_signal(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
 		return
@@ -1063,6 +1064,7 @@ func _build_cache(s: Site) -> void:
 	s.fired_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	s.fired_glow.albedo_color = Color.BLACK
 	s.fired_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
 
@@ -2422,7 +2424,7 @@ func _finish(s: Site, at: Vector3) -> void:
 		_heal(s)
 		if s.id != "round_arena":
 			_cue(s, "clear")
-	s.view.finish()
+	s.view.finish(true)
 	if s.tier_label != null:
 		s.tier_label.visible = false
 	if s.cap != null:

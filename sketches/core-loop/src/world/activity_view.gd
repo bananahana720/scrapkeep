@@ -1,5 +1,6 @@
 extends Node3D
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PresentationRows := preload("res://src/presentation/rows.gd")
@@ -18,6 +19,7 @@ const RING_DASHES := 20
 const RING_VIEW_END_M := 420.0
 const RING_VIEW_MARGIN_M := 30.0
 const WORD_REACH := 30.0
+const WORD_RELEASE_M := 4.0
 const WORD_HEIGHT := 5.0
 const WORD_GAP := 116.0
 const WORD_OUTLINE := 14
@@ -32,6 +34,7 @@ var shown := true
 var cue_record := {}
 var _tell_audio
 var word_reach := WORD_REACH
+var _signal: SalvageSignal
 var _tell_heard := false
 
 static var _shared := {}
@@ -92,13 +95,20 @@ func set_sight(scale: float) -> void:
 func near(ball: Vector3) -> void:
 	if word == null or not shown:
 		return
-	word.visible = Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= word_reach
+	var reach := word_reach + (WORD_RELEASE_M if word.visible else 0.0)
+	word.visible = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach
 	if word.visible and _tell_audio != null and not _tell_heard:
 		_tell_heard = _tell_audio.play("interaction_found", 0.0, 1.0, "SFX", PresentationRows.heard(cue_record, _tell_audio.cue_context()))
 
 
-func finish() -> void:
+func mount_signal(at: Vector3, size: float) -> void:
+	_signal = SalvageSignal.mount(self, at, String(cue_record.shape), size)
+
+
+func finish(won := false) -> void:
 	shown = false
+	if _signal != null:
+		_signal.finish(won)
 	for part in [column, glyph, ring, word]:
 		if part != null:
 			part.visible = false

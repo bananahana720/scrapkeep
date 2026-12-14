@@ -1,11 +1,13 @@
 extends "res://src/world/device.gd"
 
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const SECONDS := 30.0
 const RING := 10.0
 const BAND_SIZE := 1.42
 const PACK := ["chaser", "chaser", "lobber"]
 
+var _signal: SalvageSignal
 var running := false
 var won := false
 var pack: Array = []
@@ -35,6 +37,7 @@ func build() -> void:
 	if _cap == null:
 		_build_greybox()
 	_build_state_fixtures()
+	_signal = SalvageSignal.mount(self, Vector3.UP * 5.45, Interactables.row(family).shape)
 	_sync_state_visuals()
 
 
@@ -144,6 +147,7 @@ func fire() -> bool:
 		if enemy != null:
 			pack.append(enemy)
 	running = true
+	_signal.available(false)
 	left = SECONDS
 	_sync_state_visuals()
 	return true
@@ -198,6 +202,7 @@ func _end(cleared: bool) -> void:
 	running = false
 	spent = true
 	won = cleared
+	_signal.finish(cleared)
 	_sync_state_visuals()
 	if cleared:
 		ctx.run.add_core("ambush", reach_point())

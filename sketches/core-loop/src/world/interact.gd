@@ -25,6 +25,7 @@ const TravelDevice := preload("res://src/world/travel_device.gd")
 # device acts; the altar adds ambush_ended and the crate bet_resolved.
 
 const DEVICES := {
+	"salvage_lock": preload("res://src/world/salvage_lock.gd"),
 	"ambush_altar": preload("res://src/world/ambush_altar.gd"),
 	"cracked_cache": preload("res://src/world/cracked_cache.gd"),
 	"bet_crate": preload("res://src/world/bet_crate.gd"),
