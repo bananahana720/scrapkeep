@@ -5,7 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const FITTINGS := {
 	"tarn": {"hinge": Vector3(0.175, 0.118, 0.012), "part": "Ocellus", "flex": 0.24, "gauntlets": true},
 	"runner_gunner": {"hinge": Vector3(0.235, 0.015, 0.055), "part": "EarDefender", "flex": 0.12,
-		"kit": {"part": "Ratchet", "at": Vector3(0.68, 0.83, 0.22)}},
+		"kit": {"part": "Ratchet", "at": Vector3(0.94, 0.83, 0.22)}},
 	"demolitions_caster": {"hinge": Vector3(0.064, 0.106, 0.045), "part": "FlightFeathers", "flex": 0.37,
 		"kit": {"part": "Pinion", "at": Vector3(0.93, 0.36, 0.28)}},
 	"tally": {"hinge": Vector3(0.167, 0.092, 0.038), "part": "Receiver", "flex": 0.29,
@@ -42,6 +42,7 @@ static func mount(pilot: Node3D, id: String) -> Array[Node3D]:
 		parts.append(hinge)
 	if row.part == "Ocellus":
 		Forge.mount(mount_point, "TigerRuff", _ruff())
+		Forge.mount(mount_point, "Jaw", _jaw())
 	return parts
 
 
@@ -62,6 +63,11 @@ static func _ruff() -> ArrayMesh:
 				Vector4(0.034 * side, -0.041 - band, 0.226, 0.001)], Forge.INK, 0.016)
 		forge.ridge([Vector4(0.107 * side, 0.176, 0.06, 0.01), Vector4(0.102 * side, 0.1, 0.223, 0.03),
 			Vector4(0.055 * side, 0.011, 0.224, 0.001)], Forge.INK, 0.012)
+	return forge.finish()
+
+
+static func _jaw() -> ArrayMesh:
+	var forge := Forge.new()
 	forge.ridge([Vector4(-0.205, -0.153, 0.072, 0.011), Vector4(0, -0.189, 0.184, 0.042),
 		Vector4(0.205, -0.153, 0.072, 0.011)], Forge.RED, 0.029)
 	return forge.finish()

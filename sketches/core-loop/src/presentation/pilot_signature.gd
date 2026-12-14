@@ -7,6 +7,8 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Outriggers := preload("res://src/presentation/pilot_signature_outriggers.gd")
 
 var _crests: Array[Node3D] = []
+var _jaw: Node3D
+var _brace_left := 0.0
 var _flex := 0.0
 var _kick := 0.0
 var _recoil := 0.0
@@ -48,9 +50,12 @@ static func fit(record: Dictionary, context) -> void:
 	events.player_died.connect(rig._reset)
 	if Crests.FITTINGS[id].get("gauntlets", false):
 		rig._gauntlets = Gauntlets.fit(pod, events, context.get("spawner"), context.get("root"))
+		if not rig._crests.is_empty():
+			rig._jaw = rig._crests[0].get_parent().get_node("Jaw")
 		rig.process_priority = 1
 	else:
 		rig._outriggers = Outriggers.new(pod, Crests.FITTINGS[id].kit, events, record.player)
+		events.line_skill_fired.connect(rig._pulse.bind(1.0).unbind(4))
 	rig.step(0.0)
 
 
@@ -73,9 +78,13 @@ func _slam(at: Vector3, strength: float, _flatness: float) -> void:
 	_impact_age = 0.0
 	if _gauntlets != null and strength >= 0.05:
 		_gauntlets.plant(at, _record.player.state.contact_normal, strength)
+		if strength >= 0.65:
+			_brace_left = 0.28
 
 
 func _deploy(active: bool) -> void:
+	if not active and _deployed and _gauntlets != null:
+		_brace_left = 0.28
 	_deployed = active
 	_pulse(1.0)
 
@@ -87,6 +96,9 @@ func _reset() -> void:
 	_phase = 0.0
 	_impact = 0.0
 	_impact_age = 0.0
+	_brace_left = 0.0
+	if _jaw != null:
+		_jaw.position.y = 0.0
 	_travel = Vector2.ZERO
 	for crest in _crests:
 		crest.rotation.z = 0.0
@@ -103,9 +115,14 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	var reduced := MotionPrefs.reduced_motion or bool(_record.get("reduced_pref", false))
-	if _kick > 0.0 or _deployed:
+	if _kick > 0.0 or _deployed or _brace_left > 0.0:
 		_kick = move_toward(_kick, 0.0, delta * 3.8)
 		var fold := _flex * (_kick * _kick - (0.7 if _deployed else 0.0))
+		_brace_left = maxf(0.0, _brace_left - delta)
+		if _jaw != null:
+			var brace := smoothstep(0.0, 0.19, _brace_left)
+			_jaw.position.y = brace * (0.009 if reduced else 0.044)
+			fold += brace * 0.67
 		for crest in _crests:
 			crest.rotation.z = -signf(crest.position.x) * fold * (0.18 if reduced else 1.0)
 	if _gauntlets == null and _outriggers == null:
@@ -114,7 +131,8 @@ func step(delta: float) -> void:
 	var velocity: Vector3 = player.planar_velocity()
 	var speed := velocity.length()
 	var right := global_basis.x.normalized()
-	var lean := clampf(velocity.dot(right) / 20.0 + player.state.contact_normal.dot(right), -1.0, 1.0)
+	var grade: float = player.state.contact_normal.dot(right)
+	var lean := clampf(velocity.dot(right) / 20.0 + grade, -1.0, 1.0)
 	var heave := clampf(player.state.velocity.y / 18.0, -1.0, 1.0)
 	_phase = fmod(_phase + delta * (2.5 + minf(speed, 35.0) * 0.21), TAU)
 	_impact_age += delta
@@ -128,10 +146,12 @@ func step(delta: float) -> void:
 		var rebound := smoothstep(0.13, 0.29, age) - smoothstep(0.29, 0.62, age)
 		var cam := sin(_phase + index * 2.61) * minf(speed / 19.0, 1.0) * 0.13
 		stroke[index] = _travel[index] + cam + _impact * (0.18 * rebound - 0.33 * compress)
+	if _gauntlets != null:
+		stroke += _gauntlets.suspension(grade, delta)
 	if reduced:
 		stroke *= 0.16
 	if _gauntlets != null:
 		_gauntlets.step(delta, speed, reduced, stroke, _phase, player.shown_position())
 	else:
 		_recoil = move_toward(_recoil, 0.0, delta * 3.8)
-		_outriggers.step(delta, stroke, _phase, _recoil, _deployed, reduced)
+		_outriggers.step(delta, stroke, _phase, _recoil, _deployed, reduced, player)

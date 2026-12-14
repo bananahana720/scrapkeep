@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Augments := preload("res://src/movement/augments.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
@@ -15,6 +16,7 @@ class Player:
 	signal line_spliced(start: Vector3, end: Vector3)
 
 	var state := preload("res://src/movement/ball_state.gd").new()
+	var kit := preload("res://src/movement/augment_kit.gd").new()
 	var juice: Node3D
 
 	func juice_node() -> Node3D:
@@ -51,7 +53,9 @@ func _process(_delta: float) -> bool:
 	_check_roster(context)
 	_check_fallbacks(context)
 	_check_tarn(context, claw)
+	_check_strikes(context)
 	_check_weight(context)
+	_check_tools(context)
 	_check_splice(context)
 	_check_contacts()
 	_t.check("retiring pilot disconnects gestures", events.shot_fired.get_connections().is_empty() and claw.snatch_swung.get_connections().is_empty())
@@ -159,31 +163,167 @@ func _check_splice(context: Dictionary) -> void:
 	var rest := right.position
 	var events := context.events as GameEvents
 	var center: Vector3 = record.player.shown_position()
+	var line = record.player.kit
+	var drum := left.get_node("Rotor") as Node3D
+	var guide := left.get_node("Lever") as Node3D
 	for rate in [60, 90, 120]:
-		events.grapple_fired.emit(center + Vector3.LEFT)
+		Augments.attach(line, center, center + Vector3.LEFT * 12.0)
+		events.grapple_fired.emit(line.anchor)
 		for frame in int(rate / 5):
 			rig.step(1.0 / rate)
 		_t.check("fire loads only near spool %d Hz" % rate, left.position.y > right.position.y + 0.2 and not left.get_node("Splice").visible)
-		events.grapple_fired.emit(center + Vector3.RIGHT)
+		_t.check("payout follows twelve metres %d Hz" % rate, drum.rotation.z < -7.5 and drum.rotation.z > -8.0 and guide.rotation.z > 0.7)
+		line.anchor = center + Vector3.RIGHT * 5.0
+		_advance(rig, rate, 2)
+		_t.check("slack lowers guide without changing drums %d Hz" % rate, guide.rotation.z < -0.35 and left.position.y > right.position.y + 0.05)
+		line.winching = true
+		line.rope = 7.0
+		_advance(rig, rate, 2)
+		_t.check("shortening rope winds back under tension %d Hz" % rate, drum.rotation.z < -4.4 and drum.rotation.z > -4.9 and guide.rotation.z > 0.7)
+		line.winching = false
+		Augments.attach(line, center, center + Vector3.RIGHT * 9.0)
+		events.grapple_fired.emit(line.anchor)
 		record.player.line_spliced.emit(center + Vector3.LEFT, center + Vector3.RIGHT)
 		for frame in int(rate / 10):
 			rig.step(1.0 / rate)
 		_t.check("transfer crosses both wires %d Hz" % rate, left.get_node("Splice").visible and right.get_node("Splice").visible and left.get_node("Splice").scale.x > 0.99)
+		_t.check("splice exchanges drums below face %d Hz" % rate, drum.rotation.z > -2.1 and right.get_node("Rotor").rotation.z < -4.5 and _outside_face(left, "Splice"))
 		for frame in int(rate / 5):
 			rig.step(1.0 / rate)
 		_t.check("wires withdraw together %d Hz" % rate, right.get_node("Splice").visible and absf(right.get_node("Splice").scale.x - 0.56236) < 0.01)
 		for frame in int(rate / 5):
 			rig.step(1.0 / rate)
 		_t.check("only far spool stays loaded %d Hz" % rate, right.position.y > left.position.y + 0.2 and not right.get_node("Splice").visible)
+		line.drop_line()
 		events.grapple_released.emit()
+		_advance(rig, rate, 1)
+		_t.check("release rewinds instead of snapping %d Hz" % rate, right.get_node("Rotor").rotation.z < -2.2 and right.get_node("Rotor").rotation.z > -2.9)
 		rig.step(0.7)
 		_t.check("release lets go %d Hz" % rate, right.position.distance_to(rest) < 0.02)
 		record.player.line_spliced.emit(center, center + Vector3.LEFT)
 		rig.step(0.05)
 		events.stage_content_cleared.emit("test")
-		_t.check("clear strands and tension %d Hz" % rate, not left.get_node("Splice").visible and right.position.is_equal_approx(rest))
+		_t.check("clear strands and tension %d Hz" % rate, not left.get_node("Splice").visible and right.position.is_equal_approx(rest) and is_zero_approx(drum.rotation.z))
+		Augments.attach(line, center, center + Vector3.LEFT * 10.0)
+		events.grapple_fired.emit(line.anchor)
+		_advance(rig, rate, 2)
+		line.drop_line()
+		_advance(rig, rate, 2)
+		_t.check("cut unwinds before delayed release signal", drum.rotation.z > -1.4)
+		events.stage_content_cleared.emit("test")
+		_t.check("clear zeros a turning drum", is_zero_approx(drum.rotation.z))
 	record.pod.free()
 	_t.check("detach spool signals", record.player.line_spliced.get_connections().is_empty() and events.grapple_fired.get_connections().is_empty())
+	var attached := _shell("line_splicer")
+	Augments.attach(attached.player.kit, center, center + Vector3.LEFT * 12.0)
+	Signature.fit(attached, context)
+	attached.pod.get_node("PilotSignature").step(0.2)
+	_t.check("refit picks up a live attachment", attached.pod.get_node("Spool_L/Rotor").rotation.z < -7.5)
+	attached.pod.free()
+
+
+func _advance(rig: Signature, rate: int, tenths: int) -> void:
+	for frame in int(rate * tenths / 10):
+		rig.step(1.0 / rate)
+
+
+func _outside_face(mount: Node3D, part: String) -> bool:
+	var model := mount.get_node(part) as MeshInstance3D
+	var pose := mount.transform * model.transform
+	for vertex in model.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var point: Vector3 = pose * vertex
+		if absf(point.x) < 0.46 and point.y > -0.22:
+			return false
+	return true
+
+
+func _check_tools(context: Dictionary) -> void:
+	var parts := {"runner_gunner": "Ratchet", "remembered_cannon": "Mirror", "tally": "Semaphore", "demolitions_caster": "Pinion"}
+	var events := context.events as GameEvents
+	for id in parts:
+		var record := _shell(id)
+		Signature.fit(record, context)
+		var rig := record.pod.get_node("PilotSignature") as Signature
+		var left := record.pod.get_node(parts[id] + "_L") as Node3D
+		var lever := left.get_node("Lever") as Node3D
+		var rest := lever.rotation.z
+		for rate in [60, 90, 120]:
+			events.line_skill_fired.emit("test", null, Vector3.ZERO, "world")
+			rig.step(0.0)
+			_t.check(id + " splits clear of face", absf(lever.rotation.z - rest) > 0.45 and _outside_face(left, "Lever") and _outside_face(left, "Rotor"))
+			record.player.kit.reel_left = 0.5
+			_advance(rig, rate, 4)
+			_t.check(id + " reel keeps lever extended %d Hz" % rate, absf(lever.rotation.z - rest) > 0.4)
+			record.player.kit.reel_left = 0.0
+			events.player_died.emit()
+			_t.check(id + " lever resets", is_equal_approx(lever.rotation.z, rest))
+		record.pod.free()
+
+
+func _check_strikes(context: Dictionary) -> void:
+	var record := _shell("tarn")
+	Signature.fit(record, context)
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var left := record.pod.get_node("CarrierBank/Redjaw_L") as Node3D
+	var right := record.pod.get_node("CarrierBank/Redjaw_R") as Node3D
+	var jaw := record.pilot.find_child("Jaw", true, false) as Node3D
+	var ear := record.pilot.find_child("OcellusLeft", true, false) as Node3D
+	var rest := right.position.y
+	var events := context.events as GameEvents
+	for rate in [60, 90, 120]:
+		for beat in [1, 2]:
+			var arm := left if beat == 1 else right
+			var other := right if beat == 1 else left
+			context.spawner.last_shot.beat = beat
+			events.shot_fired.emit("claw_sweep", Vector3.ZERO, Vector3.FORWARD)
+			events.enemy_struck.emit(null, "ram", 1.0)
+			_advance(rig, rate, 1)
+			_t.check("no false spark %d Hz" % rate, not arm.get_node("KnuckleSpark").visible)
+			events.enemy_struck.emit(null, "claw", 1.0)
+			_advance(rig, rate, 1)
+			var arc: Basis = arm.basis * arm.get_node("Rake").basis
+			_t.check("alternating slash %d Hz" % rate, arc.y.y * (1 if beat == 1 else -1) > 0.75 and _outside_face(arm, "Rake"))
+			_t.check("spark on striking hand %d Hz" % rate, arm.get_node("KnuckleSpark").visible and not other.get_node("KnuckleSpark").visible and _outside_face(arm, "KnuckleSpark"))
+			_advance(rig, rate, 1)
+			_t.check("spark extinguishes %d Hz" % rate, not arm.get_node("KnuckleSpark").visible)
+		_advance(rig, rate, 2)
+		events.enemy_struck.emit(null, "claw", 1.0)
+		rig.step(0.01)
+		_t.check("expired sweep ignores late hit", not right.get_node("KnuckleSpark").visible)
+		events.stage_content_cleared.emit("test")
+		events.enemy_struck.emit(null, "claw", 1.0)
+		rig.step(0.01)
+		_t.check("idle rig ignores stray claw damage", not left.get_node("KnuckleSpark").visible)
+		record.player.state.contact_normal = Vector3(0.6, 0.8, 0)
+		_advance(rig, rate, 1)
+		_t.check("rough ground loads independently %d Hz" % rate, left.position.y > rest + 0.14 and right.position.y < rest - 0.18)
+		_advance(rig, rate, 1)
+		_t.check("first strut rebounds ahead %d Hz" % rate, left.position.y < rest + 0.03 and right.position.y < rest - 0.01)
+		record.player.state.contact_normal = Vector3.UP
+		events.stage_content_cleared.emit("test")
+		events.slammed.emit(Vector3.ZERO, 0.4, 1.0)
+		_advance(rig, rate, 1)
+		_t.check("light plant leaves jaw alone", is_zero_approx(jaw.position.y))
+		events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+		_advance(rig, rate, 1)
+		_t.check("heavy brace %d Hz" % rate, jaw.position.y > 0.04 and ear.rotation.z > 0.65 and right.get_node("KnuckleSpark").visible)
+		_advance(rig, rate, 2)
+		_t.check("brace releases %d Hz" % rate, is_zero_approx(jaw.position.y) and is_zero_approx(ear.rotation.z))
+		record.reduced_pref = true
+		events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+		_advance(rig, rate, 1)
+		_t.check("reduced brace no flash", jaw.position.y < 0.01 and not left.get_node("KnuckleSpark").visible)
+		record.reduced_pref = false
+		events.player_died.emit()
+		_t.check("reset clears brace and shocks", is_zero_approx(jaw.position.y) and is_equal_approx(left.position.y, rest) and not right.get_node("KnuckleSpark").visible)
+	events.ultimate_started.emit("redjaw_rend", "arc", Vector3.ZERO, Vector3.UP, 1.0)
+	events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 0, 0.0)
+	rig.step(0.1)
+	_t.check("empty finisher braces but does not spark", jaw.position.y > 0.04 and not right.get_node("KnuckleSpark").visible)
+	events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 2, 10.0)
+	rig.step(0.1)
+	_t.check("finisher contact flashes both knuckles", left.get_node("KnuckleSpark").visible and right.get_node("KnuckleSpark").visible)
+	record.pod.free()
 
 
 func _check_contacts() -> void:
