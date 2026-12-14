@@ -1,6 +1,7 @@
 extends Node
 
 const FieldTools := preload("res://src/core/field_tools.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -235,7 +236,9 @@ func setup(ctx_ref) -> void:
 	events.enemy_struck.connect(_on_struck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
-	events.part_gained.connect(func(_id: String, _source: String): glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
+	events.part_gained.connect(func(_id: String, source: String):
+		if source != StartPicks.SOURCE:
+			glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2

@@ -46,6 +46,7 @@ func _bay():
 func _process(delta: float) -> bool:
 	if _game.flow == null:
 		return false
+	var elapsed := _clock
 	_clock += delta
 	var player = _game.player
 	match _phase:
@@ -62,7 +63,8 @@ func _process(delta: float) -> bool:
 			_game.flow.enter_stage(1, Vector3.ZERO, false)
 			_next("beacon")
 		"beacon":
-			if _clock < 0.1:
+			# Always place the ball on the first frame, even if stage loading took the whole interval.
+			if elapsed < 0.1:
 				var at: Vector3 = _game.flow.beacon.global_position + Vector3.UP * 1.5
 				player.reset_to(at, Vector3(0.0, 0.0, 4.0))
 				player.body().global_position = at

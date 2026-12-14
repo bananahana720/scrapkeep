@@ -80,8 +80,13 @@ func _physics_process(_delta: float) -> bool:
 		"drive ends %.0f, shell starts %.0f" % [row_end, rim])
 	var ball_top: float = cam_now.unproject_position(_game.player.shown_position() + cam_now.global_basis.y * Tuning.RADIUS).y
 	var row_top: float = placed[0]["at"].y - lessons.KEY_H * 0.5 if not placed.is_empty() else -INF
+	var effects: Dictionary = _game.presentation.vfx.spawned
+	var before := int(effects.get("part_gained", 0))
 	_starting_part(lessons)
+	var fitted := int(effects.get("part_gained", 0))
+	_report("the starter badge keeps the pickup flare off the reticle", fitted == before, str(effects))
 	_game.run.add_part("rivet_plating", "pickup")
+	_report("a field pickup still fires its flare", int(effects.get("part_gained", 0)) == fitted + 1, str(effects))
 	_game.hud._process(0.0)
 	var name_rect: Rect2 = _game.hud.part_name.rect()
 	_report("a part's name rides above the ball, clear of the prompts beside it",
