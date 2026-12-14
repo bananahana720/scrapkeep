@@ -12,21 +12,23 @@ const BLEND := 0.25
 const OUT_BLEND := 0.25
 const FRAME_RATE := 60.0
 
+enum Act { HOP, BALANCE, LEAN, HOVER, GROWL, REWIRE, RISE, SPLICE }
+
 const MOVES := {
-	"pylon_engineer": {"word": "TA-DA!", "line": "Balances on it. Mostly.",
+	"pylon_engineer": {"act": Act.BALANCE, "word": "TA-DA!", "line": "Balances on it. Mostly.",
 		"clips": [[0.0, "drop_land", 1.0], [0.3, "big_cheer", 0.8], [0.86, "drop_land", 1.0]]},
-	"runner_gunner": {"word": "...HUH?", "line": "Leans on the ball. Faces the wrong way.",
+	"runner_gunner": {"act": Act.LEAN, "word": "...HUH?", "line": "Leans on the ball. Faces the wrong way.",
 		"clips": [[0.0, "drop_land", 1.0], [0.22, "brace", 0.0, 0.5], [0.6, "wince", 0.0], [0.86, "drop_land", 1.0]]},
-	"demolitions_caster": {"word": "BOOM!", "line": "Hovers. Hovers. Commits.",
+	"demolitions_caster": {"act": Act.HOVER, "word": "BOOM!", "line": "Hovers. Hovers. Commits.",
 		"clips": [[0.0, "heave", 1.0], [0.16, "phew", 0.35], [0.74, "smash", 0.0], [0.9, "drop_land", 1.0]]},
-	"tarn": {"word": "grrr", "line": "Sits on top. The machine growls for both of them.",
+	"tarn": {"act": Act.GROWL, "word": "grrr", "line": "Sits on top. The machine growls for both of them.",
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "slump", 0.6], [0.58, "big_cheer", 0.5, 0.5], [0.86, "drop_land", 1.0, 0.52]]},
-	"tally": {"word": "ZAP!", "line": "Taps the ball. Rewires the relay.",
+	"tally": {"act": Act.REWIRE, "word": "ZAP!", "line": "Taps the ball. Rewires the relay.",
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
-	"remembered_cannon": {"word": "...hello.", "line": "Rises out very slowly. Waves once.",
+	"remembered_cannon": {"act": Act.RISE, "word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
-	"line_splicer": {"word": "SNAP!", "line": "Tugs the lead. Splices it live.",
-		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
+	"line_splicer": {"act": Act.SPLICE, "word": "SNAP!", "line": "Tugs the lead. Splices it live.",
+		"clips": [[0.0, "drop_land", 1.0, 0.4], [0.18, "cast_line", 0.0, 0.4], [0.44, "heave", 0.0], [0.74, "phew", 0.0]]},
 }
 
 const STEP_SMOOTH := 0.0
@@ -374,8 +376,8 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 	var motion := 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else 1.0
 	var takeoff_coil := sin(_span(t, 0.0, 0.09) * PI) * motion
 	var settle_bounce := sin(_span(t, 0.87, 0.96) * PI) * motion
-	match id:
-		"pylon_engineer":
+	match MOVES.get(id, {}).get("act", Act.HOP):
+		Act.BALANCE:
 			var top := Vector3(0.0, TOP + FEET, 0.0)
 			pose.at = _hop(SEAT, top, leave, 0.74).lerp(SEAT, _ease_in(back))
 			var balance := _span(t, 0.16, 0.86)
@@ -384,7 +386,7 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.pitch = (-0.18 * takeoff_coil + cos(t * 17.0) * 0.11 * balance + 0.08 * settle_bounce) * motion
 			pose.squash = 1.0 - 0.13 * takeoff_coil - 0.08 * settle_bounce
 			pose.at.x += sin(t * 17.0) * 0.09 * balance
-		"runner_gunner":
+		Act.LEAN:
 			var side := Vector3(1.2, GROUND + FEET, 0.35)
 			pose.at = _hop(SEAT, side, leave, 0.94).lerp(SEAT, _ease_in(back))
 			var turn := _span(t, 0.6, 0.7)
@@ -392,7 +394,7 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.roll = -0.26 * (1.0 - turn) * _span(t, 0.16, 0.24)
 			pose.pitch = (0.18 * sin(turn * PI) - 0.15 * takeoff_coil + 0.07 * settle_bounce) * motion
 			pose.squash = 1.0 - 0.12 * takeoff_coil - 0.07 * settle_bounce
-		"demolitions_caster":
+		Act.HOVER:
 			var high := Vector3(0.0, TOP + FEET + 0.64, 0.15)
 			var hover := _span(t, 0.16, 0.74)
 			pose.at = SEAT.lerp(high, _ease_out(leave))
@@ -410,7 +412,7 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			elif settle_bounce > 0.0:
 				pose.squash = 1.0 - 0.07 * settle_bounce
 			pose.at = pose.at.lerp(SEAT, _ease_in(back))
-		"tarn":
+		Act.GROWL:
 			var perch := Vector3(0.0, TOP + 0.14, 0.0)
 			pose.at = _hop(SEAT, perch, leave, 0.44).lerp(SEAT, _ease_in(back))
 			var growl := _span(t, 0.22, 0.56) * (1.0 - _span(t, 0.56, 0.6))
@@ -418,7 +420,7 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.pitch = (0.19 * growl - 0.16 * takeoff_coil + 0.08 * settle_bounce) * motion
 			pose.squash = 1.0 - (0.12 * growl + 0.11 * takeoff_coil + 0.07 * settle_bounce) * motion
 			pose.yaw = 0.15
-		"tally":
+		Act.REWIRE:
 			var side := Vector3(-1.35, GROUND + FEET, 0.3)
 			pose.at = _hop(SEAT, side, leave, 0.84).lerp(SEAT, _ease_in(back))
 			pose.yaw = PI * 0.5 - 0.35
@@ -428,13 +430,23 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 				if hit > 0.0 and hit < 1.0:
 					pose.squash = 1.0 - 0.14 * sin(hit * PI) * motion
 					pose.pitch = 0.16 * sin(hit * PI) * motion
-		"remembered_cannon":
+		Act.RISE:
 			var rise := _ease_out(_span(t, 0.0, 0.78))
 			pose.at = SEAT.lerp(Vector3(0.0, TOP + 0.42, 0.0), rise)
 			pose.at = pose.at.lerp(SEAT, _ease_in(_span(t, 0.90, 0.99)))
 			pose.yaw = 0.1 * sin(t * 3.0)
 			pose.pitch = (-0.11 * sin(rise * PI) + 0.06 * settle_bounce) * motion
 			pose.squash = 1.0 - 0.09 * takeoff_coil - 0.05 * settle_bounce
+		Act.SPLICE:
+			var edge := Vector3(0.68, TOP + 0.34, 0.1)
+			pose.at = _hop(SEAT, edge, leave, 0.52).lerp(SEAT, _ease_in(back))
+			var pull := _ease_out(_span(t, 0.38, 0.60)) - _ease_out(_span(t, 0.62, 0.76))
+			var snap := sin(_span(t, 0.65, 0.84) * PI)
+			pose.at.x += (0.26 * pull - 0.12 * snap) * motion
+			pose.yaw = 0.68 * sin(_span(t, 0.0, 0.99) * PI)
+			pose.roll = (-0.36 * pull + 0.26 * snap) * motion
+			pose.pitch = (0.17 * pull - 0.21 * snap) * motion
+			pose.squash = 1.0 - 0.12 * takeoff_coil - (0.10 * pull + 0.13 * snap) * motion - 0.06 * settle_bounce
 		_:
 			var hop := _span(t, 0.0, 0.24)
 			pose.at = _hop(SEAT, Vector3(0.0, TOP + 0.14, 0.0), hop, 0.38 * motion)

@@ -14,10 +14,10 @@ const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
 const CHARCOAL := Color("242a28")
 const AMBER := Color("e5a044")
-const FADE_S := 0.76
+const FADE_S := 0.66
 # The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
 # what the card fades onto.
-const GROUND_WAIT_S := TitleReveal.HOLD_END_S + 0.04
+const GROUND_WAIT_S := TitleReveal.STRIKE_S + 0.04
 # A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
 # thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). While
 # the game loads it draws without vsync, capped at LOAD_FPS, and the project's
@@ -232,11 +232,19 @@ func _step_fade(delta: float) -> void:
 	_fade_started = true
 	var tween := create_tween()
 	if opening and stage.is_processing():
-		tween.tween_method(_reveal.unseal, 0.0, 1.0, FADE_S)
-		tween.parallel().tween_method(stage.unseal_deck, 0.0, 1.0, FADE_S)
+		tween.tween_method(_open_deck, 0.0, 1.0, FADE_S)
 	else:
 		tween.tween_property(_card, "modulate:a", 0.0, 0.18)
 	tween.finished.connect(_fade_done)
+
+
+func _open_deck(progress: float) -> void:
+	var stage = _game.presentation.title_stage
+	if not stage.deck_opening():
+		progress = 1.0
+	stage.unseal_deck(progress)
+	_reveal.unseal(progress)
+	_game.screens.unseal_title(progress)
 
 
 # The card is gone from the player's eye: the 3D title's opening may now play (title_stage.gd).
@@ -340,6 +348,7 @@ func _build_card() -> void:
 	_play.name = "Play"
 	_play.text = "Play"
 	_play.modulate.a = 0.0
+	_play.add_theme_font_size_override("font_size", 32)
 	_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)
 	_play.add_theme_color_override("font_disabled_color", AMBER)
 	box.add_child(_play)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Motion := preload("res://src/presentation/pilot_motion.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const TODAY := "today"
@@ -166,9 +167,11 @@ static func dress(look: String, shell: Dictionary) -> void:
 					view.set_surface_override_material(i, _canopy())
 
 
-static func light_pilot(look: String, pilot: Node) -> void:
+static func light_pilot(look: String, pilot: Node, class_id := "") -> void:
 	if not PLATED.has(look):
 		return
+	var seat: Dictionary = Motion.SEATS.get(class_id, {})
+	var pilot_light: Color = seat.get("backlight", Color(PILOT_BACKLIGHT, PILOT_BACKLIGHT, PILOT_BACKLIGHT))
 	var lit := {}
 	for view in _views(pilot):
 		for i in view.mesh.get_surface_count():
@@ -178,7 +181,7 @@ static func light_pilot(look: String, pilot: Node) -> void:
 			if not lit.has(was):
 				var mat: BaseMaterial3D = was.duplicate()
 				mat.backlight_enabled = true
-				mat.backlight = Color(PILOT_BACKLIGHT, PILOT_BACKLIGHT, PILOT_BACKLIGHT)
+				mat.backlight = pilot_light
 				mat.rim_enabled = true
 				mat.rim = PILOT_RIM
 				mat.rim_tint = PILOT_RIM_TINT

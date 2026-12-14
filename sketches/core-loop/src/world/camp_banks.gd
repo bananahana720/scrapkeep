@@ -21,10 +21,10 @@ const PALMS := [
 ]
 const CROSS := [
 	[-20.9, 0, 0.51], [-19, 0.36, 0.7], [-17.5, 1.54, 0.86], [-16.4, 2.65, 0.94],
-	[-15.45, TRACK.y, 0.99], [-13.5, TRACK.y, 1.04], [-10, TRACK.y, 1], [-7.6, TRACK.y, 0.93],
-	[-6.6, 3.08, 0.88], [-5.6, 2.28, 0.89], [-4.6, 1.89, 0.94], [-3.5, 1.82, 1],
-	[0, 1.82, 1], [3.5, 1.82, 1], [4.55, 1.89, 1], [5.6, 2.06, 1.04], [6.8, 2.67, 1.02],
-	[7.8, SPRING.y, 1.04], [11, SPRING.y, 1], [13, SPRING.y, 0.97], [15.5, SPRING.y, 0.94],
+	[-15.45, TRACK.y, 0.99], [-13.5, TRACK.y, 1.04], [-10, TRACK.y, 1], [-7.6, TRACK.y, 1],
+	[-6.05, TRACK.y, 1.03], [-5.25, 3.05, 1], [-4.25, 2.12, 1], [-3.5, 1.82, 1],
+	[0, 1.82, 1], [3.5, 1.82, 1], [4.32, 1.96, 1], [5.24, 2.56, 1.04], [6.0, SPRING.y, 1.02],
+	[8.7, SPRING.y, 1.04], [11, SPRING.y, 1], [13, SPRING.y, 0.97], [15.5, SPRING.y, 0.94],
 	[16.8, 2.43, 0.89], [18, 1.34, 0.75], [20, 0.32, 0.66], [22, 0, 0.55],
 ]
 const RIDGE := [
@@ -45,9 +45,10 @@ func build(root: Node3D) -> void:
 	_begin()
 	for span in CROSS.size() - 1:
 		for row in RIDGE.size() - 1:
-			var colour := _stratum(span, row)
-			_panel(_point(span, row), _point(span + 1, row), _point(span + 1, row + 1), _point(span, row + 1),
-				colour, colour.darkened(0.04))
+			var wear := 0.048 * (1.0 + sin(span * 5.66 + row * 13.92))
+			for corner: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.ZERO, Vector2i.ONE, Vector2i.DOWN]:
+				var point := _point(span + corner.x, row + corner.y)
+				_vertex(point, _ground_cover(point, row + corner.y).darkened(wear))
 	_outcrop(Transform3D.IDENTITY)
 	var bank := Layout.ridge().affine_inverse() * Transform3D(Basis.from_scale(Vector3(1.31, 1.12, 1.09)), Layout.FERN_BANK)
 	bank = bank.translated_local(-REAR)
@@ -60,6 +61,7 @@ func build(root: Node3D) -> void:
 	var ridge := _ride(root, "PlayRidge", Layout.ridge(), surface, earth)
 	_begin()
 	_circuit()
+	_forks()
 	_trail()
 	for palm: Array in PALMS:
 		_palm(palm[0], palm[1], palm[2])
@@ -81,8 +83,16 @@ func build(root: Node3D) -> void:
 	for span in range(3, CROSS.size() - 3):
 		if absf(CROSS[span][0]) <= 3.5:
 			continue
-		for row in [4, 6, 11, 14]:
+		for row in [2, 4, 6, 11, 14, 16]:
 			_meadow(_point(span, row), span * 3.15 + row)
+	for side in [11, 13]:
+		for row in range(1, RIDGE.size() - 1):
+			var foot := _point(side, row)
+			var scatter := sin(foot.x * 7.4 + row * 23.1)
+			var stone := Vector3(0.23 + 0.12 * scatter, 0.088, 0.32 + 0.11 * scatter)
+			_oval(foot, stone, OCHRE.lerp(PATH, 0.47 + scatter * 0.44), 6)
+			if scatter > -0.2:
+				_meadow(foot.lerp(_point(side, row + 1), 0.4), row * 1.56)
 	_mount(ridge, "Canopy", _finish())
 	_perimeter(root, earth)
 	_tool.clear()
@@ -173,7 +183,15 @@ func flow_water(clock: float) -> void:
 	_water.set_shader_parameter("clock", clock)
 
 
-func _point(span: int, row: int) -> Vector3:
+static func trail_height(along: float) -> float:
+	for row in RIDGE.size() - 1:
+		if along >= RIDGE[row][0] and along <= RIDGE[row + 1][0]:
+			var fraction := inverse_lerp(RIDGE[row][0], RIDGE[row + 1][0], along)
+			return maxf(0.1, lerpf(_point(12, row).y, _point(12, row + 1).y, fraction))
+	return 0.1
+
+
+static func _point(span: int, row: int) -> Vector3:
 	var section: Array = CROSS[span]
 	var profile: Array = RIDGE[row]
 	var across: float = section[0]
@@ -184,19 +202,16 @@ func _point(span: int, row: int) -> Vector3:
 	if absf(across) == 3.5:
 		lateral = 0.29 * sin(row * 1.15 + across * 0.5) - 0.21 * signf(across)
 	var along := 0.06 * cos(span * 1.25 + row * 1.9) * rough
-	return Vector3(across + lateral, high - burial, profile[0] * section[2] + along)
+	var offset := TRACK.z if across < 0.0 else SPRING.z
+	return Vector3(across + lateral, high - burial, profile[0] * section[2] + along + offset * smoothstep(3.5, 9.7, absf(across)))
 
 
-func _stratum(span: int, row: int) -> Color:
-	var across: float = absf((CROSS[span][0] + CROSS[span + 1][0]) * 0.5)
-	var wear := 0.06 * (1.0 + sin(span * 5.66 + row * 13.92))
-	if across < 3.5:
-		return PATH.darkened(wear * 0.6)
-	if row >= 5 and row <= 12 and across < 16.8:
-		return TURF.lerp(MOSS, wear * 4.0 + (0.35 if row == 12 or row == 5 else 0.0))
-	if row == 3 or row == 14:
-		return PATH.darkened(0.14 + wear)
-	return (ROCK if row % 3 else OCHRE).darkened(wear)
+func _ground_cover(point: Vector3, row: int) -> Color:
+	var scatter := sin(point.x * 2.31 + point.z * 1.77)
+	var slope := minf(RIDGE[row][1], point.y * 0.55)
+	var grass := MOSS.lerp(TURF, clampf(slope * 0.86 + scatter * 0.26, 0.0, 1.0))
+	var loam := OCHRE.lerp(grass, smoothstep(-0.11, 0.54, slope + scatter * 0.18))
+	return PATH.lerp(loam, smoothstep(2.7, 5.05, absf(point.x) + 0.49 * scatter))
 
 
 func _rim(edge: int, layer: int) -> Vector3:
@@ -228,9 +243,26 @@ func _circuit() -> void:
 				hub + end * rings[band], ink, ink)
 
 
+func _forks() -> void:
+	for span in [8, 9, 10, 13, 14, 15, 16]:
+		var left := _point(span, 8) + Vector3.UP * 0.042
+		var right := _point(span + 1, 8) + Vector3.UP * 0.042
+		var down := _point(span, 9) - _point(span, 8)
+		var far := _point(span + 1, 9) - _point(span + 1, 8)
+		if span < 11:
+			for stripe in 5:
+				var ink := CREAM if (stripe + span) % 2 else Color("e75720")
+				var start := 0.21 + stripe * 0.148
+				_panel(left + down * start, right + far * start, right + far * (start + 0.148), left + down * (start + 0.148), ink, ink)
+		else:
+			for side: float in [-1.0, 1.0]:
+				var tip := right + far * 0.55
+				var wing := left.lerp(right, 0.34) + down.lerp(far, 0.34) * (0.55 + 0.36 * side)
+				var back := (left - right) * 0.34
+				_panel(tip, wing, wing + back, tip + back, CREAM, ENAMEL)
+
+
 func _trail() -> void:
-	var pads := [Vector3(0, 0.37, 0.12), Vector3(-0.38, 0.14, -0.15), Vector3(-0.15, 0.15, -0.37),
-		Vector3(0.15, 0.15, -0.37), Vector3(0.38, 0.14, -0.15)]
 	var strides := [[16, 0.5], [13, 0.5], [10, 0.5], [9, 0.45], [8, 0.84], [8, 0.29], [7, 0.62], [5, 0.52], [2, 0.03]]
 	for index in strides.size():
 		var row: int = strides[index][0]
@@ -241,10 +273,7 @@ func _trail() -> void:
 		var step := -0.49 if index % 2 else 0.49
 		var centre := rear.lerp(front, strides[index][1]) + Vector3.RIGHT * (step + sin(0.72 * index)) + normal * 0.028
 		var axes := Basis(Vector3.RIGHT, normal, along).rotated(normal, step * 0.49)
-		for pad: Vector3 in pads:
-			var middle := centre + axes * Vector3(pad.x, 0, pad.z)
-			var ring := axes.scaled_local(Vector3(pad.y, 1, pad.y * 0.89))
-			_turned(middle, ring, [[0, 1, ROCK], [0.005, 0, LEATHER]], 8)
+		_paw(centre, axes)
 
 
 func _meadow(at: Vector3, phase: float) -> void:

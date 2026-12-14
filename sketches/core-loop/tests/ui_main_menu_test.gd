@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The main menu (decisions.tsv 2026-10-16 alpha-scope): a fresh title reads SCRAPKEEP and offers
@@ -69,6 +70,16 @@ func _run() -> void:
 	_t.check("the name leads the invitation", fitted_width >= start.size.x * 1.9, "%s over %s" % [fitted_width, start.size.x])
 	_t.check("only keyed Play is available before navigation", start.visible and start.key == "key_space" and not screens.button_for("camp").visible)
 	_t.check("Play waits for the name", start.modulate.a == 0.0)
+	var more := screens.find_child("MoreChoices", true, false) as Button
+	_t.check("More and Play use the headline step and solid ink", more.get_theme_font_size("font_size") == UiTokens.HEADING
+		and start.get_theme_font_size("font_size") == UiTokens.HEADING and more.get_theme_color("font_color").a == 1.0)
+	screens.unseal_title(0.69)
+	_t.check("the iris admits keyed Play without a second stamp", not logo.visible and start.modulate.a == 1.0 and start.key == "key_space")
+	screens.unseal_title(1.0)
+	_t.check("the live stamp takes over above both choices", logo.visible and more.modulate.a == 1.0 and start.scale.is_equal_approx(Vector2.ONE))
+	game.flow.show_title()
+	start = screens.button_for("start")
+	await _frames(2)
 	game.remove_meta(&"intro_hold")
 	screens._process(0.17)
 	_t.check("the whole keyed button springs forward", start.modulate.a == 1.0 and start.scale.x > 1.02 and start.key == "key_space")

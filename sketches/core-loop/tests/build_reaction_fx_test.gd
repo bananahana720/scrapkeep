@@ -1,0 +1,153 @@
+extends SceneTree
+
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const Vanes := preload("res://src/presentation/active_fx.gd")
+const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const Field := preload("res://src/build/element_field.gd")
+const Elements := preload("res://src/build/elements.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const T := preload("res://tests/support/t.gd")
+const CENTER := Vector3(30.0, 5.0, -9.0)
+
+class TimedField extends Field:
+	func advance(seconds: float) -> void:
+		_process(seconds)
+
+
+var checks := T.new("build_reaction_fx_test")
+var plant := T.plant_active("--plant-reaction-fx")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var motion_before := MotionPrefs.reduced_motion
+	var flash_before := FlashGuard.on
+	MotionPrefs.reduced_motion = false
+	FlashGuard.on = false
+	_check_loadout()
+	_check_casts()
+	_check_field()
+	MotionPrefs.reduced_motion = motion_before
+	FlashGuard.on = flash_before
+	quit(checks.verdict())
+
+
+func _check_loadout() -> void:
+	checks.eq("empty shell has no fins", Vanes.loadout([], [], [], {}), [])
+	checks.eq("relic arms a striker pair", Vanes.loadout([], [], [], {"crater_heart": 1}), ["kinetic"])
+	var stacks := ["glacier_hull", "pinwheel", "thermal_shock", "storm_lattice"]
+	var sockets := Vanes.loadout(stacks, ["vent_louvre", "splash_skirt"], [], {"crater_heart": 1})
+	checks.eq("overlapping builds use three stable pairs", sockets, ["arc", "frost", "heat"])
+	stacks.reverse()
+	checks.eq("swap order cannot reorder the sockets", Vanes.loadout(stacks, ["vent_louvre"], [], {}), sockets)
+	var shapes := {}
+	for form in Vanes.TINTS:
+		var mesh := Gear.vane_mesh("arc" if plant else form)
+		shapes[hash(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])] = true
+		checks.check("cached vane " + form, mesh == Gear.vane_mesh(form))
+	checks.eq("shapes remain distinct without tint", shapes.size(), 4)
+
+
+func _check_casts() -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	var patterns := {}
+	for id in ActiveDefs.ROWS:
+		events.active_fired.emit(id, CENTER, 1)
+		rig.step(0.01, CENTER, Basis.IDENTITY, 15.0)
+		var pattern := PackedStringArray()
+		var mirrored := true
+		for slot in Vanes.SOCKETS.size():
+			var right := rig.get_child(slot * 2) as MeshInstance3D
+			var left := rig.get_child(slot * 2 + 1) as MeshInstance3D
+			if not right.visible:
+				mirrored = mirrored and not left.visible
+				continue
+			pattern.append(right.mesh.resource_name)
+			mirrored = mirrored and left.visible and right.mesh == left.mesh and right.position.x > 0.95 and is_equal_approx(left.position.x, -right.position.x)
+		checks.check("paired cast outside the cockpit: " + id, mirrored and rig.visible and rig.global_position == CENTER and not pattern.is_empty())
+		patterns["/".join(pattern)] = true
+	checks.eq("each active has its own silhouette", patterns.size(), ActiveDefs.ROWS.size())
+	checks.eq("all shots reuse six nodes", rig.get_child_count(), 6)
+	for hz in [60, 90, 120]:
+		events.active_fired.emit("glass_lance", CENTER, 1)
+		var ticks := floori(Vanes.CAST_TIME * hz)
+		for tick in ticks:
+			rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+		checks.check("cast still live at %d Hz" % hz, rig.visible)
+		rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+		if plant:
+			rig.visible = true
+		checks.check("cast expires at %d Hz" % hz, not rig.visible)
+	MotionPrefs.reduced_motion = true
+	FlashGuard.on = true
+	events.active_fired.emit("lift_pulse", CENTER, 1)
+	rig.step(0.01, CENTER, Basis.IDENTITY, 40.0)
+	var vane := rig.get_child(0) as MeshInstance3D
+	var pose := vane.transform
+	rig.step(0.20, CENTER, Basis.IDENTITY, 0.0)
+	var drive: Vector4 = vane.get_instance_shader_parameter(&"drive")
+	checks.check("reduced cast holds still and caps light", pose == vane.transform and drive.y == 0.0 and is_equal_approx(drive.w, FlashGuard.INFO_SHARE))
+	events.stage_content_cleared.emit("reset")
+	rig.step(0.0, CENTER, Basis.IDENTITY, 0.0)
+	checks.check("clear cancels mid-cast", not rig.visible)
+	rig.free()
+	events.free()
+	MotionPrefs.reduced_motion = false
+	FlashGuard.on = false
+
+
+func _check_field() -> void:
+	var field := TimedField.new()
+	root.add_child(field)
+	field.setup(null)
+	field.set_process(false)
+	var pairs := {}
+	for key: String in Elements.all_fusions():
+		var tint: Color = Field.ELEMENT_COLOURS[key.get_slice("+", 0)]
+		field.flash_ring(CENTER, 5.0, tint, key if not plant else "arc")
+		var wave := field.get_child(-1) as MeshInstance3D
+		var forms: Vector2 = wave.get_instance_shader_parameter(&"forms")
+		checks.check("two silhouettes: " + key, forms.x != forms.y)
+		pairs[forms] = true
+	checks.eq("six fusion recipes", pairs.size(), 6)
+	field.advance(0.5)
+	for hz in [60, 90, 120]:
+		field.flash_ring(CENTER, 5.0, Field.HEAT)
+		var wave := field.get_child(0) as MeshInstance3D
+		for tick in roundi(Field.PUFF_SECONDS * hz) - 1:
+			field.advance(1.0 / hz)
+		checks.check("wave eases out at %d Hz" % hz, wave.visible and wave.scale.x > 4.9 and wave.get_instance_shader_parameter(&"life") < 0.05)
+		field.advance(2.0 / hz)
+		checks.check("wave recycled at %d Hz" % hz, not wave.visible)
+		field.puff(CENTER)
+		if plant:
+			wave.rotate_y(0.5)
+		checks.check("puff inherits no spin or radius at %d Hz" % hz, wave.visible and wave.basis == Basis.IDENTITY)
+		field.advance(0.5)
+	MotionPrefs.reduced_motion = true
+	FlashGuard.on = true
+	field.flash_ring(CENTER, 5.0, Field.HEAT)
+	var still := field.get_child(0) as MeshInstance3D
+	var tint: Color = still.get_instance_shader_parameter(&"wave")
+	checks.check("reduced wave starts full size at capped brightness", still.scale.x == 5.0 and is_equal_approx(tint.a, FlashGuard.INFO_SHARE))
+	var before := field.get_child_count()
+	field.zap_line(CENTER, CENTER if not plant else CENTER + Vector3.RIGHT)
+	checks.eq("zero length zap uses no pool slot", field.get_child_count(), before)
+	for index in Field.MAX_ZAPS + 4:
+		field.zap_line(CENTER, CENTER + Vector3.UP * 3.0)
+	var first := field.get_child(before) as MeshInstance3D
+	var last := field.get_child(-1) as MeshInstance3D
+	checks.eq("arc cap", field.get_child_count() - before, Field.MAX_ZAPS)
+	checks.check("forks share a mesh and reach vertical targets", first.mesh == last.mesh and first.material_override == last.material_override and (first.global_transform * Vector3.FORWARD).is_equal_approx(CENTER + Vector3.UP * 3.0))
+	field.advance(Field.ZAP_SECONDS + 0.01)
+	checks.check("arcs expire", not first.visible and not last.visible)
+	field.free()

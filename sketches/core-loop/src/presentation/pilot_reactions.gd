@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Motion := preload("res://src/presentation/pilot_motion.gd")
+
 const ROWS := {
 	"boss_defeated": {"clip": "big_cheer", "priority": 80, "cooldown": 4.0, "blend": 0.08},
 	"stage_cleared": {"clip": "big_cheer", "priority": 80, "cooldown": 4.0, "blend": 0.08},
@@ -128,7 +130,11 @@ const BLINK_TOTAL_S := BLINK_CLOSE_S + BLINK_HOLD_S + BLINK_OPEN_S
 
 # Maps both bus events and clip names to standardized A9 blend shapes.
 # `aperture_iris` is included alongside standard keys so Cannon shares the same expression API.
+const COCKPIT_REACTIONS := ["peek", "launch", "touchdown", "salvage", "vault_grin"]
 const EXPRESSION_PROFILES := {
+	"peek": {"shapes": {"species_quirk": 0.55}, "hold_s": 0.98, "priority": 2},
+	"launch": {"shapes": {"shout_open": 0.45, "species_quirk": 0.7, "aperture_iris": 0.55}, "hold_s": 0.26, "priority": 12},
+	"touchdown": {"shapes": {"blink": 0.95, "brace_grimace": 0.8, "aperture_iris": 0.9}, "hold_s": 0.12, "priority": 12},
 	"salvage": {"shapes": {"cheer_grin": 0.95, "shout_open": 0.4, "species_quirk": 0.7}, "hold_s": 0.6, "priority": 10},
 	"vault_grin": {"shapes": {"cheer_grin": 1.0, "blink": 0.91, "shout_open": 0.7, "species_quirk": 0.36}, "hold_s": 0.82, "priority": 12},
 	"big_cheer": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.45, "aperture_iris": 0.15}, "hold_s": 0.75, "priority": 80},
@@ -324,6 +330,9 @@ func _rebuild_morph_cache(pilot: Node) -> void:
 
 
 func set_reduced_motion(enabled: bool) -> void:
+	if enabled and not _reduced_motion and _active_event in COCKPIT_REACTIONS:
+		_active_left_s = 0.0
+		_active_targets.clear()
 	_reduced_motion = enabled
 
 
@@ -337,7 +346,7 @@ func clear_manual_weights() -> void:
 
 func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override: int = -1) -> bool:
 	var prof := expression_for(event_or_clip)
-	if prof.is_empty():
+	if prof.is_empty() or (_reduced_motion and event_or_clip in COCKPIT_REACTIONS):
 		return false
 	var prio := priority_override if priority_override >= 0 else int(prof.get("priority", 10))
 	if _active_left_s > 0.0 and prio < _active_priority:
@@ -345,7 +354,11 @@ func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override:
 	_active_event = event_or_clip
 	_active_priority = prio
 	_active_left_s = duration_s if duration_s > 0.0 else float(prof.get("hold_s", 0.4))
-	_active_targets = (prof.get("shapes", {}) as Dictionary).duplicate()
+	var seat: Dictionary = Motion.SEATS.get(_pilot_class, {})
+	var faces: Dictionary = seat.get("faces", {})
+	if duration_s <= 0.0 and event_or_clip in ["vault_grin", "salvage", "touchdown"]:
+		_active_left_s /= float(seat.get("tempo", 1.0))
+	_active_targets = (faces.get(event_or_clip, prof.shapes) as Dictionary).duplicate()
 	return true
 
 

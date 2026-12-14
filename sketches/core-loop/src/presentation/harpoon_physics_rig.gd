@@ -426,18 +426,35 @@ static func make_spool() -> FairleadSpool:
 	return spool
 
 
-static func make_swage() -> MeshInstance3D:
+const FERRULES := {
+	"bank_shot": [[0.22, 0.29, Palette.COPPER], [0.18, 0.29, Palette.BRASS], [0.13, 0.22, Palette.CHARCOAL],
+		[0.10, 0.22, Palette.CHARCOAL], [0.07, 0.28, Palette.BRASS], [-0.14, 0.25, Palette.COPPER]],
+	"line_drive": [[0.21, 0.36, Palette.BRASS], [0.18, 0.36, Palette.SAND], [0.04, 0.21, Palette.CHARCOAL],
+		[0.01, 0.31, Palette.COPPER], [-0.03, 0.31, Palette.BRASS], [-0.14, 0.19, Palette.CHARCOAL]],
+	"cable_charge": [[0.22, 0.23, Palette.COPPER], [0.14, 0.34, Palette.BRASS], [0.09, 0.35, Palette.CHARCOAL],
+		[-0.03, 0.35, Palette.CHARCOAL], [-0.09, 0.34, Palette.AMBER], [-0.14, 0.24, Palette.COPPER]],
+	"claw_drag": [[0.19, 0.19, Palette.CHARCOAL], [0.10, 0.22, Palette.STEEL], [-0.07, 0.37, Palette.COPPER],
+		[-0.10, 0.37, Palette.BRASS], [-0.14, 0.21, Palette.CHARCOAL]],
+	"link_clips": [[0.23, 0.32, Palette.COPPER], [0.14, 0.32, Palette.COPPER], [0.10, 0.18, Palette.CHARCOAL],
+		[-0.01, 0.18, Palette.CHARCOAL], [-0.06, 0.32, Palette.COPPER], [-0.13, 0.32, Palette.COPPER]],
+	"jumper_splice": [[0.23, 0.31, Palette.COPPER], [0.17, 0.32, Palette.TURQUOISE], [0.11, 0.22, Palette.CHARCOAL],
+		[0.06, 0.36, Palette.COPPER], [0.01, 0.36, Palette.BRASS], [-0.04, 0.22, Palette.CHARCOAL],
+		[-0.10, 0.32, Palette.TURQUOISE], [-0.14, 0.31, Palette.COPPER]],
+	"cannon_lane_charge": [[0.23, 0.32, Palette.STEEL], [0.20, 0.34, Palette.CHARCOAL], [0.16, 0.30, Palette.COPPER],
+		[-0.06, 0.30, Palette.STEEL], [-0.09, 0.34, Palette.CHARCOAL], [-0.14, 0.32, Palette.BRASS]],
+}
+
+
+static func make_swage(line_id := "bank_shot") -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dark := Palette.CHARCOAL
 	var brass := Palette.BRASS
 	var copper := Palette.COPPER
-	_add_lathe(surface, [
-		[0.34, 0.14, dark], [0.30, 0.23, dark], [0.22, 0.26, copper],
-		[0.18, 0.26, brass], [0.15, 0.23, dark], [0.12, 0.22, dark],
-		[0.08, 0.25, brass], [-0.14, 0.25, copper], [-0.16, 0.27, dark],
-		[-0.23, 0.27, dark], [-0.26, 0.24, brass], [-0.32, 0.14, dark],
-	], 10)
+	var profile := [[0.34, 0.14, dark], [0.30, 0.23, dark], [0.26, 0.24, copper]]
+	profile.append_array(FERRULES.get(line_id, FERRULES.bank_shot))
+	profile.append_array([[-0.16, 0.27, dark], [-0.23, 0.27, dark], [-0.26, 0.24, brass], [-0.32, 0.14, dark]])
+	_add_lathe(surface, profile, 10)
 	var swage := MeshInstance3D.new()
 	swage.name = "BridleSwage"
 	swage.mesh = surface.commit()

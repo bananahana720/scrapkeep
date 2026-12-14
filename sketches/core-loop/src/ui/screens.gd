@@ -199,6 +199,8 @@ func setup(game_ref) -> void:
 	_refusal.visible = false
 	_content.add_child(_refusal)
 	_title_more = Wordmark.MoreChoices.new()
+	_title_more.add_theme_font_size_override("font_size", UiTokens.HEADING)
+	_title_more.add_theme_font_override("font", UiFonts.bold())
 	_title_more.hide()
 	_title_more.pressed.connect(_open_title_choices)
 	_content.add_child(_title_more)
@@ -1442,6 +1444,7 @@ func _action(id: String, key: String, words: String) -> void:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	if primary:
+		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
 		button.add_theme_font_size_override("font_size", UiTokens.BODY)
@@ -1801,6 +1804,13 @@ func _step_title(delta: float) -> void:
 			_invite(move_toward(_title_more.modulate.a, 1.0, delta * 4.0))
 
 
+func unseal_title(progress: float) -> void:
+	if _state != "title" or not _title_more.visible:
+		return
+	_wordmark.visible = progress >= 1.0
+	_invite(smoothstep(0.51, 0.95, progress))
+
+
 func _invite(amount: float) -> void:
 	_title_more.modulate.a = amount
 	_play_plate.invite(amount)
@@ -1824,6 +1834,7 @@ func _open_title_choices(focus_camp := true) -> void:
 
 func _set_compact_title(compact: bool) -> void:
 	_title_more.visible = compact
+	_wordmark.visible = _title.text == TITLE and _wordmark.texture != null
 	_invite(0.0 if compact else 1.0)
 	for button in _actions.get_children():
 		button.visible = not compact or button.has_meta("primary")

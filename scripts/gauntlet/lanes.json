@@ -30,7 +30,7 @@
       "judge": "boss presence and scale, wind-up and telegraph readability, attacks on the floor, stagger and break moments",
       "bar": "Returnal boss fights; Ratchet & Clank: Rift Apart bosses",
       "areas": "src/boss, Warden and boss arenas, telegraph rendering",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; kit auto on; vel 7 0 15; wait 125; vel -1.3 0 -0.3; cam high; cam pitch -25; cam distance 18; cam lift 4; cam yaw -37; cam spin -14; wait 3; mark boss; wait 27; press fire; wait 90; release all; wait 30; press fire; wait 63; release all; mark end; quit"
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; kit auto on; panel ram_bumper 10; vel 7 0 15; wait 125; vel -1.3 0 -0.3; cam high; cam pitch -29; cam distance 22; cam lift 5; cam yaw -21; cam spin -14; wait 30; press fire; wait 32; vel -26 0 35; wait 22; vel -32 0 29; wait 37; vel -44 0 7; wait 37; vel -0.8 0 -1; cam spin -7; wait 43; vel -34 0 2; wait 31; vel -1.3 0 -0.3; wait 37; release all; vel 1.0 0 0.6; cam spin 0; wait 291; cam yaw 56; cam spin -8; wait 39; vel 39 0 21; wait 24; vel 35 0 28; wait 12; mark boss; wait 22; vel 23 0 38; wait 57; vel -1 0 0; cam spin 15; wait 23; vel -9 0 34; wait 28; vel -1.2 0 -2; wait 90; mark end; quit"
     },
     {
       "key": "horde",
@@ -78,7 +78,7 @@
       "judge": "the harpoon line in play: the throw, the latch on an anchor or an enemy, the line tension and physicality, the reel-in pull or swing, readable anchor points",
       "bar": "Ratchet & Clank: Rift Apart; Marvel's Spider-Man 2",
       "areas": "src/movement/harpoon.gd, presentation harpoon and grapple rigs, winch and haul feedback, line VFX and sound cues",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; kit auto on; god on; wait 210; press fire; wait 4; release fire; wait 180; warp -146 -684; cam orbit; cam yaw 39; cam pitch -4; cam distance 10; cam fov 60; cam lift 2; cam spin -10; mouse 0 -190; wait 16; hud off; mark harpoon; wait 13; press harpoon; press left; wait 12; release left; wait 17; press jump; wait 6; release jump; press winch; wait 29; release winch; wait 18; press forward; wait 7; release harpoon; wait 7; wait 26; release all; wait 5; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; kit auto on; god on; wait 210; press fire; wait 4; release fire; press forward; wait 156; release forward; wait 311; warp -146 -684; cam orbit; cam yaw -42; cam pitch 13; cam distance 16.5; cam fov 62; cam lift 4.2; cam spin 5; mouse 0 -190; wait 3; hud off; mark harpoon; wait 26; press harpoon; press left; wait 12; release left; wait 17; press jump; wait 6; release jump; press winch; wait 15; cam lift 4.3; cam distance 16.6; wait 3; cam lift 4.5; cam distance 16.8; cam pitch 13.5; wait 3; cam lift 4.8; cam distance 17; cam pitch 14; wait 3; cam lift 5.2; cam distance 17.3; cam pitch 14.5; wait 3; cam lift 5.6; cam distance 17.7; cam pitch 15; wait 2; release winch; cam spin -6; cam lift 6; cam distance 18.1; cam pitch 15.5; wait 3; cam lift 6.4; cam distance 18.5; cam pitch 16; wait 3; cam lift 6.8; cam distance 18.9; cam pitch 16.5; wait 3; cam lift 7.2; cam distance 19.3; cam pitch 17; wait 3; cam lift 7.6; cam distance 19.6; cam pitch 17.5; wait 3; cam lift 8; cam distance 19.9; cam pitch 18; wait 3; press forward; cam lift 8.4; cam distance 20; wait 3; cam lift 8.7; wait 2; cam lift 8.85; wait 2; release harpoon; cam spin -13; wait 5; cam lift 8.6; wait 2; cam lift 8.3; wait 2; cam lift 7.9; wait 2; cam lift 7.4; wait 2; cam lift 6.9; wait 2; cam lift 6.4; wait 2; cam lift 5.9; wait 2; cam lift 5.5; wait 2; cam lift 5.2; wait 2; cam lift 5; wait 8; release all; wait 12; mark end; quit"
     },
     {
       "key": "enemies",
@@ -86,7 +86,7 @@
       "judge": "the enemy cast up close in play: silhouettes, materials, idle and walk cycles, attack anticipation and follow-through, personality, readable at gameplay distance",
       "bar": "Ratchet & Clank: Rift Apart; Astro Bot",
       "areas": "src/combat enemy models and kits, presentation enemy_gait, enemy_motion, enemy_clips, mecha_motion",
-      "script": "calm on; seed 7; run 1; wait 60; pick 1; wait 15; kit auto on; god on; hud off; warp 78 590; wait 414; hold fire 15; wait 72; warp 62 581; spawn plated_brute; warp 60 574.5; spawn lobber; warp 19 583.5; spawn chaser; warp 78 590; cam orbit; cam pitch -13; cam distance 10.2; cam fov 32; cam lift 0.92; cam yaw -135; cam spin 1.6; wait 9; hud off; mark enemies; wait 180; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 60; pick 1; wait 15; kit auto on; god on; hud off; warp -96 580; wait 414; hold fire 15; wait 360; warp -112 571; spawn plated_brute; warp -114 564.5; spawn lobber; warp -155 573.5; spawn chaser; warp -96 580; cam orbit; cam pitch -10; cam distance 10.2; cam fov 32; cam lift 1.2; cam yaw -135; cam spin 1.6; wait 9; hud off; mark enemies; wait 180; mark end; quit"
     },
     {
       "key": "camp",

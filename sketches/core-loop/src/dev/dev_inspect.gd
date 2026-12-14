@@ -244,11 +244,11 @@ func _snap_enemies() -> Array:
 		if not is_instance_valid(e) or e.is_queued_for_deletion():
 			continue
 		var pos: Vector3 = e.global_position if e is Node3D else Vector3.ZERO
-		var affix := ""
-		if "spec" in e and e.spec is Dictionary and e.spec.has("affix"):
+		# The director stamps the ID on the actor. A brute's affix property
+		# holds its whole behaviour row, which is not a string.
+		var affix := String(e.get_meta("elite_affix", ""))
+		if affix.is_empty() and "spec" in e and e.spec is Dictionary:
 			affix = String(e.spec.get("affix", ""))
-		elif "affix" in e:
-			affix = String(e.get("affix"))
 		out.append({
 			"kind": String(e.kind) if "kind" in e else String(e.name),
 			"pos": _vec3(pos),

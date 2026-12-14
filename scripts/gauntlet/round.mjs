@@ -27,7 +27,6 @@ import {
   REPO_ROOT,
   sealPair,
   unseal,
-  waitForQueuedReadings,
 } from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
@@ -110,7 +109,7 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES
   return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
-export const FILM_TREES = 3;
+export const FILM_TREES = 4;
 
 function treeClaims(dir) {
   const prefix = `${path.basename(dir)}.lock.`;
@@ -230,7 +229,6 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
@@ -242,6 +240,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
         ahead: new Set(),
+        yieldOnActiveRead: true,
         slots: COORD_FILM_SLOTS,
         slotLock: coordSlotLock,
         queueDir: COORD_FILM_QUEUE_DIR,

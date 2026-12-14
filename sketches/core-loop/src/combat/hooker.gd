@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 

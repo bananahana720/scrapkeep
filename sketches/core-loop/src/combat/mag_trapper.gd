@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
@@ -158,7 +158,7 @@ func _update_flash(delta: float) -> void:
 func _commit(_to_ball: Vector3) -> Node3D:
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	_facing(aim - global_position)
-	return _commit_ring(Threat.Type.INSTANT, aim, PIT_RADIUS, PIT_REACH)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, PIT_RADIUS, PIT_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

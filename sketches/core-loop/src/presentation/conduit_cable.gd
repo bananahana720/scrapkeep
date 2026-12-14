@@ -34,7 +34,12 @@ void fragment() {
 	float dot_along = 1.0 - smoothstep(0.16, 0.3, abs(phase - 0.5) * spacing);
 	float dot_round = 1.0 - smoothstep(0.1, 0.2, abs(UV.y - 0.25));
 	float on = step(0.0, UV.y) * dot_along * dot_round;
-	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)), bead, on * 0.6);
+	float helix = UV.x / 0.24 + UV.y * 4.0;
+	float groove = smoothstep(0.22, 0.48, abs(fract(helix) - 0.5)) * (1.0 - smoothstep(0.2, 0.75, fwidth(helix)));
+	float edge = smoothstep(0.24, 0.55, abs(dot(NORMAL, VIEW)));
+	float winding = mix(0.23, 1.18 - 0.56 * groove, edge);
+	vec3 jacket = pow(COLOR.rgb, vec3(2.2)) * mix(1.0, winding, step(0.0, UV.y));
+	ALBEDO = mix(jacket, bead, on * 0.6);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
 	EMISSION = bead * on * glow;
@@ -325,9 +330,9 @@ static func _toward(line: PackedVector2Array, clamp_end: bool) -> Vector2:
 static func _casting(st: SurfaceTool, foot: Vector3, size: Vector3, dir: Vector2) -> void:
 	var yaw := atan2(dir.x, dir.y)
 	var basis := Basis(Vector3.UP, yaw)
-	var body_y := foot.y - CAST_BURY_M + (size.y + CAST_BURY_M) * 0.5
-	_box(st, foot + Vector3(0.0, body_y - foot.y, 0.0), Vector3(size.x, size.y + CAST_BURY_M, size.z), basis, CAST_COLOR)
-	_box(st, foot + Vector3(0.0, size.y + 0.08, 0.0), Vector3(size.x * 0.8, 0.16, size.z * 0.8), basis, CAST_COLOR.darkened(0.25))
+	var base := foot - Vector3.UP * CAST_BURY_M
+	_box(st, base + Vector3.UP * (size.y * 0.5), size, basis, CAST_COLOR)
+	_box(st, base + Vector3.UP * (size.y + 0.08), Vector3(size.x * 0.8, 0.16, size.z * 0.8), basis, CAST_COLOR.darkened(0.25))
 
 
 static func _box(st: SurfaceTool, centre: Vector3, size: Vector3, basis: Basis, color: Color) -> void:

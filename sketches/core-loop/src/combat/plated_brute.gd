@@ -7,6 +7,8 @@ const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
+enum Breath { NONE, STRIKE, RELEASE }
+
 const PLATING_SCALE := 0.6
 const SLAM_RADIUS := 6.0
 const SLAM_RANGE := 6.5
@@ -68,6 +70,9 @@ var _plate: MeshInstance3D
 var windup_pose_enabled := true
 var _windup_rig: Skeleton3D
 var _boots: BruteStride
+var _snarl: BruteMask.Snarl
+var _vents: Array[GPUParticles3D] = []
+var _breath := Breath.NONE
 var _pad_bones: Array[int] = []
 var _rear_bone := -1
 var _slam_recovery := false
@@ -75,6 +80,9 @@ const PAD_RISE := 2.5
 const REAR_ANGLE := -30.0
 const PAD_DROP_SECONDS := 0.08
 const PAD_PLANT := -0.47
+const PAD_STAGGER := 0.08
+const PAD_SETTLE := 0.56
+const PAD_REACH := Vector3(0.4, 0.0, 0.64)
 const SLAM_PITCH := 10.0
 const DOWNSWING := 0.14
 
@@ -194,6 +202,7 @@ func _build_tool() -> void:
 	_visual_parent().add_child(_plate)
 	_plate.skin = _crew.skin
 	_plate.skeleton = _plate.get_path_to(_windup_rig)
+	_snarl = BruteMask.Snarl.new(_windup_rig)
 	var crack := _add_crack(_plate, GLYPH_AT, GLYPH_SIZE)
 	crack.name = "PlateCrack"
 	for child in crack.get_children():
@@ -213,6 +222,7 @@ static func _parts() -> Dictionary:
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	var skin: Skin = source.skin.duplicate()
 	var body := BruteStride.split_boots(source.mesh, rig, skin)
+	var mask := BruteMask.new().build(rig, skin)
 	for surface in body.get_surface_count():
 		var surface_material := body.surface_get_material(surface)
 		if surface_material == null and not _warned_asset:
@@ -233,7 +243,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": BruteMask.new().build(), "enamel": BruteMask.finishes(PLATE_CLOSED),
+	_shared = {"body": body, "plates": mask, "enamel": BruteMask.finishes(PLATE_CLOSED),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -455,7 +465,8 @@ func _shed_grit() -> void:
 	if world_root == null or not world_root.is_inside_tree() or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		return
 	for side in [-1.0, 1.0]:
-		var at := _crew.to_global(Vector3(1.6 * side, PAD_PLANT - 0.31, 0.72))
+		var edge := Vector3(1.6, PAD_PLANT - 0.31, 0.72) + PAD_REACH
+		var at := _crew.to_global(edge * Vector3(side, 1.0, 1.0))
 		var outward: Vector3 = _crew.global_basis.x.normalized() * side
 		var fan := Basis(Quaternion(Vector3.UP, (outward + Vector3.UP).normalized()))
 		for spray in [FxLibrary.burst(world_root, "crack_debris", at, 12, Palette.SANDSTONE.darkened(0.3)),
@@ -684,7 +695,10 @@ func _pose() -> void:
 	var press := 0.0
 	var gaze := 0.0
 	var releasing := false
-	if windup_pose_enabled and not is_dead() and _in_play():
+	var rise := 0.0
+	var swing := 0.0
+	var posing := windup_pose_enabled and not is_dead() and _in_play()
+	if posing:
 		if _charging:
 			var brace := smoothstep(0.0, 1.0, _warn_progress()) if phase == Phase.WARN else 1.0
 			pitch = CHARGE_LEAN_ANGLE * brace
@@ -699,8 +713,8 @@ func _pose() -> void:
 				lift = lerpf(PAD_RISE, PAD_PLANT, drop)
 				pitch = REAR_ANGLE * (1.0 - drop)
 		elif phase == Phase.WARN:
-			var rise := smoothstep(0.0, 0.8, _warn_progress())
-			var swing := clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
+			rise = smoothstep(0.0, 0.8, _warn_progress())
+			swing = clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
 			press = swing * swing
 			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
@@ -715,20 +729,83 @@ func _pose() -> void:
 			press = 1.0 - smoothstep(0.055, 0.21, _t)
 			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
 			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
-			_slam_recovery = _t < 0.47
+			_slam_recovery = _t < PAD_SETTLE + PAD_STAGGER
 	gaze *= EnemyMotion.motion_scale
 	_plate.set_blend_shape_value(0, maxf(0.0, gaze))
 	_plate.set_blend_shape_value(1, maxf(0.0, -gaze))
 	for index in _pad_bones.size():
 		var bone := _pad_bones[index]
 		var rest := _windup_rig.get_bone_rest(bone)
+		var extension := maxf(press, smoothstep(0.0, 0.85, swing))
 		if releasing:
-			var age := _t - index * 0.08
-			lift = PAD_PLANT + 0.61 * smoothstep(0.17, 0.32, age) - 0.14 * smoothstep(0.32, 0.39, age)
-		var swing := _boots.weight.x * (-1.0 if index == 0 else 1.0)
-		var follow := _boots.weight + Vector3(0.0, swing * 0.65, swing * 1.42)
+			var age := _t - index * PAD_STAGGER
+			lift = lerpf(PAD_PLANT, 0.14, smoothstep(0.29, 0.46, age)) - 0.14 * smoothstep(0.46, PAD_SETTLE, age)
+			extension = 1.0 - smoothstep(0.31, 0.51, age)
+		var side := -1.0 if index == 0 else 1.0
+		var sway := _boots.weight.x * side
+		var follow := _boots.weight + Vector3(0.0, sway * 0.47 + _boots.weight.y * 0.42, sway * 1.42)
+		follow += PAD_REACH * Vector3(side, 1.0, 1.0) * extension
 		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * lift + follow)
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
 	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + Vector3.DOWN * (0.13 * press))
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
+	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
+	_snarl.carry(_boots.weight * BruteMask.HOOD_WEIGHT)
+	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
+		_rest_mask()
+	elif phase == Phase.WARN:
+		_snarl.load_up(rise, swing, EnemyMotion.motion_scale)
+	elif phase == Phase.LIVE:
+		_snarl.plant(_t, EnemyMotion.motion_scale)
+		_vent(Breath.STRIKE)
+	elif _slam_recovery:
+		_snarl.release(_t, EnemyMotion.motion_scale)
+		if _t >= 0.1 and _t < 0.35:
+			_vent(Breath.RELEASE)
+	else:
+		_rest_mask()
+
+
+func _rest_mask() -> void:
+	_snarl.rest()
+	if _breath != Breath.NONE:
+		_breath = Breath.NONE
+		for steam in _vents:
+			steam.emitting = false
+			steam.hide()
+
+
+func _build_vents() -> void:
+	var plume: ParticleProcessMaterial
+	for label in ["VentLeft", "VentRight"]:
+		var steam := FxLibrary.build("steam_puff")
+		if plume == null:
+			plume = steam.process_material.duplicate() as ParticleProcessMaterial
+			plume.initial_velocity_min = 6.4
+			plume.initial_velocity_max = 8.5
+			plume.scale_min = 0.4
+			plume.scale_max = 0.68
+			plume.spread = 8.0
+		steam.process_material = plume
+		steam.name = label
+		steam.lifetime = 0.22
+		steam.explosiveness = 0.36
+		_plate.add_child(steam)
+		_vents.append(steam)
+
+
+func _vent(breath: Breath) -> void:
+	if _vents.is_empty():
+		_build_vents()
+	for index in _vents.size():
+		var steam := _vents[index]
+		var side := -1.0 if index == 0 else 1.0
+		steam.position = _snarl.nostril(side)
+		if breath != _breath:
+			var exhale := breath == Breath.RELEASE
+			var flow := Vector3(side, 0.52, 1.16) if exhale else Vector3(side, -0.18, 0.96)
+			steam.speed_scale = 0.72 if exhale else 1.35
+			FxLibrary.fire(steam, "steam_puff", "", steam.amount, steam.global_position, Color("cbecff"), Vector3.ZERO, 0.0)
+			steam.basis = Basis(Quaternion(Vector3.UP, flow.normalized()))
+	_breath = breath

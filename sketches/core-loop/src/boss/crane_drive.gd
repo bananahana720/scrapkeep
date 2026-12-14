@@ -1,5 +1,6 @@
 extends Node3D
 
+const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
@@ -103,7 +104,7 @@ static func _piece(parent: Node3D, label: String, shape: ArrayMesh, surface: Sta
 
 static func _house(st: SurfaceTool) -> void:
 	# A flared casting above the furnace throat, with a deep brow over the hot grating.
-	_turn(st, Vector3.ZERO, Vector2(1.0, 1.22), 8, [
+	BossModel.turn_profile(st, Vector3.ZERO, Vector2(1.0, 1.22), 8, [
 		[-0.25, 1.85, Palette.CHARCOAL], [0.28, 1.97, Palette.COPPER], [0.47, 1.80, Palette.STEEL],
 		[2.15, 1.52, Palette.VERDIGRIS], [2.45, 1.86, Palette.CHARCOAL], [2.61, 1.88, Palette.AMBER],
 		[2.68, 1.51, Palette.RUST], [3.57, 1.51, Palette.CHARCOAL], [3.63, 2.34, Palette.CHARCOAL],
@@ -112,23 +113,23 @@ static func _house(st: SurfaceTool) -> void:
 		[5.34, 1.14, Palette.STEEL], [5.02, 1.12, Palette.RUST], [5.02, 0.0, Palette.CHARCOAL]])
 	for side in [-1.0, 1.0]:
 		var stack := Vector3(0.95 * side, 0.0, 1.61)
-		_turn(st, stack, Vector2.ONE, 8, [
+		BossModel.turn_profile(st, stack, Vector2.ONE, 8, [
 			[3.76, 0.50, Palette.CHARCOAL], [4.95, 0.42, Palette.RUST], [5.43, 0.38, Palette.CABLE],
 			[5.55, 0.51, Palette.COPPER], [5.92, 0.51, Palette.VERDIGRIS], [6.05, 0.55, Palette.BRASS],
 			[6.05, 0.36, Palette.STEEL], [5.65, 0.36, Palette.CHARCOAL], [5.65, 0.0, Palette.CABLE]])
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		var pin := Vector3(cos(a), 0.0, sin(a) * 1.22) * 1.68
-		_turn(st, pin, Vector2.ONE, 6, [[2.57, 0.16, Palette.COPPER], [3.70, 0.16, Palette.STEEL]])
+		BossModel.turn_profile(st, pin, Vector2.ONE, 6, [[2.57, 0.16, Palette.COPPER], [3.70, 0.16, Palette.STEEL]])
 
 
 static func _grille(st: SurfaceTool) -> void:
 	for y in [2.78, 3.10, 3.42]:
-		_turn(st, Vector3.ZERO, Vector2(1.0, 1.22), 8, [[y - 0.09, 1.56, Color.WHITE], [y + 0.09, 1.56, Color.WHITE]])
+		BossModel.turn_profile(st, Vector3.ZERO, Vector2(1.0, 1.22), 8, [[y - 0.09, 1.56, Color.WHITE], [y + 0.09, 1.56, Color.WHITE]])
 
 
 static func _winch(st: SurfaceTool) -> void:
-	_turn(st, Vector3.ZERO, Vector2.ONE, 20, [
+	BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 20, [
 		[-0.91, 0.0, Palette.CHARCOAL], [-0.91, 1.76, Palette.VERDIGRIS], [-0.72, 2.06, Palette.COPPER],
 		[-0.48, 2.10, Palette.STEEL], [-0.38, 1.86, Palette.CHARCOAL], [0.24, 1.86, Palette.CABLE],
 		[0.36, 2.13, Palette.CHARCOAL], [0.65, 2.13, Palette.VERDIGRIS], [0.77, 2.03, Palette.STEEL],
@@ -138,43 +139,10 @@ static func _winch(st: SurfaceTool) -> void:
 		var a := TAU * k / 12.0
 		var ray := Vector3(cos(a), 0.0, sin(a))
 		var lug := Vector2.ONE * (1.0 if k % 3 == 0 else 0.68)
-		_turn(st, ray * 1.90, lug, 6, [
+		BossModel.turn_profile(st, ray * 1.90, lug, 6, [
 			[0.24, 0.39, Palette.CHARCOAL], [0.75, 0.38, Palette.VERDIGRIS], [0.91, 0.30, Palette.BRASS],
 			[0.91, 0.15, Palette.COPPER], [0.99, 0.15, Palette.CHARCOAL], [0.99, 0.0, Palette.STEEL]])
 
 
 static func _coil(st: SurfaceTool) -> void:
-	_turn(st, Vector3.ZERO, Vector2.ONE, 28, [[0.62, 1.47, Color.WHITE], [0.62, 1.08, Color.WHITE]])
-
-
-# Turn a stepped profile about the axle. Each row specifies height, radius and the finish of the incoming band.
-static func _turn(st: SurfaceTool, at: Vector3, scale_xz: Vector2, sides: int, profile: Array) -> void:
-	for k in sides:
-		var a := TAU * (k + 0.5) / sides
-		var b := TAU * (k + 1.5) / sides
-		var u := Vector3(cos(a) * scale_xz.x, 0.0, sin(a) * scale_xz.y)
-		var v := Vector3(cos(b) * scale_xz.x, 0.0, sin(b) * scale_xz.y)
-		var p := Vector3.ZERO
-		var q := Vector3.ZERO
-		for j in profile.size():
-			var row: Array = profile[j]
-			var centre := at + Vector3.UP * float(row[0])
-			var r := centre + v * float(row[1])
-			var s := centre + u * float(row[1])
-			if j > 0:
-				st.set_color(row[2])
-				if p != q:
-					_tri(st, p, q, r)
-				if r != s:
-					_tri(st, p, r, s)
-			p = s
-			q = r
-
-
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (b - a).cross(c - a).abs()
-	for p in [a, b, c]:
-		var uv := Vector2(p.x, p.z) if n.y >= maxf(n.x, n.z) else Vector2(p.z if n.x > n.z else p.x, p.y)
-		st.set_uv(uv)
-		st.set_uv2(uv)
-		st.add_vertex(p)
+	BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 28, [[0.62, 1.47, Color.WHITE], [0.62, 1.08, Color.WHITE]])

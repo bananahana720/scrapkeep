@@ -7,6 +7,10 @@ const Palette := preload("res://src/core/palette.gd")
 const LENS_FADE := Vector2(2.75, 4.5)
 const SIGHT_BALL := &"horde_sight_ball"
 const CLEAR_EFFECTS := &"horde_clear_effects"
+const FLEET_ENAMEL := {
+	"mag_trapper": 0.31, "jolt_layer": 0.27, "hooker": 0.35, "ramp_flipper": 0.37,
+	"boom_tender": 0.29, "foreman": 0.33, "dispatcher": 0.30,
+}
 
 static var _parts: Dictionary = {}
 static var _named: Dictionary = {}
@@ -146,6 +150,17 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3.ONE / maxf(0.1, tile)
 	return mat
+
+
+static func dress_enamel(kind: String, paint: StandardMaterial3D) -> void:
+	if paint == null or not FLEET_ENAMEL.has(kind):
+		return
+	paint.roughness = FLEET_ENAMEL[kind]
+	paint.metallic = 0.28
+	paint.metallic_specular = 0.72
+	paint.rim_enabled = true
+	paint.rim = 0.64
+	paint.rim_tint = 0.54
 
 
 static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMaterial3D:
