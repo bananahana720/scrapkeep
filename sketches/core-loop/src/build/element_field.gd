@@ -1572,7 +1572,7 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 	var first := element.get_slice("+", 0)
 	var second := element.get_slice("+", 1) if element.contains("+") else first
 	var main := wave_form(first, color)
-	if first == second and radius < 6.0 and not MotionPrefs.reduced_motion:
+	if first == second and radius > 2.0 and radius < 6.0 and not MotionPrefs.reduced_motion:
 		radius *= 0.68
 		color.a *= 0.64
 	var tint := Color(color, FlashGuard.info(color.a))
