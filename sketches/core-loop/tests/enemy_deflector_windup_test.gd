@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 
@@ -206,6 +207,25 @@ func _interruptions() -> void:
 	fresh.free()
 
 
+func _clipped_death() -> void:
+	var previous := EnemyClips.headless
+	EnemyClips.headless = true
+	var enemy = _spawn()
+	await _frames(2)
+	_half_warn(enemy)
+	var wall := enemy.find_child("DishWall", true, false) as Node3D
+	var body := enemy.find_child("Body", true, false) as Node3D
+	var wall_pose := wall.transform
+	var body_pose := body.transform
+	var raised := not _rest(enemy)
+	enemy.take_damage(enemy.hp + 1)
+	await _frames(2)
+	EnemyClips.headless = previous
+	_t.check("WF-4 detached death clip keeps the wind-up pose", raised and not is_instance_valid(enemy)
+		and is_instance_valid(wall) and wall.is_inside_tree() and wall.transform.is_equal_approx(wall_pose)
+		and is_instance_valid(body) and body.is_inside_tree() and body.transform.is_equal_approx(body_pose))
+
+
 func _trace(enabled: bool) -> Array:
 	await _boot()
 	var enemy = _spawn(enabled)
@@ -297,5 +317,6 @@ func _run() -> void:
 	_clock_samples()
 	await _cycle()
 	await _interruptions()
+	await _clipped_death()
 	await _invariance()
 	quit(_t.verdict())
