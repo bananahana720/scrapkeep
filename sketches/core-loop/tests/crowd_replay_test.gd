@@ -57,6 +57,9 @@ func _initialize() -> void:
 func _sample(game) -> void:
 	var state := [game.player.shown_position(), game.player.state.velocity, game.camera.yaw, game.camera.pitch,
 		game.run.hp, game.run.scrap, game.ctx.rng.state, game.is_hit_stopped()]
+	# Scenery arriving a frame late can change the order of transparent draws.
+	for layer in [game.ctx.destructibles, game.presentation.park_props, game.presentation.set_dressing]:
+		state.append(layer.get_child_count() if is_instance_valid(layer) else 0)
 	var enemies := get_nodes_in_group("enemy")
 	_peak = maxi(_peak, enemies.size())
 	for e in enemies:

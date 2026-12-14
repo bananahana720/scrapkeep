@@ -1,6 +1,7 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -165,6 +166,11 @@ func _take_plan(key: Array) -> Dictionary:
 func _prepare_next() -> void:
 	var terrain = ctx.terrain
 	if not "maps" in terrain or not terrain.has_method("is_ready") or not "stage" in terrain:
+		return
+	# In a replay, publish scenery on the first ready frame, independent of worker timing.
+	if not Terrain.worker_builds() and ctx.dev:
+		if _dress_when_planned and terrain.is_ready(terrain.stage):
+			_build_stage()
 		return
 	var next: int = terrain.stage + (0 if _dress_when_planned else 1)
 	if _prep.is_empty() and _prep_checked_stage == next and not _dress_when_planned:
