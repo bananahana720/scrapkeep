@@ -139,10 +139,12 @@ func _first_run() -> void:
 		"hold %.2f, left %.2f" % [hold, flow._victory_left])
 	_t.check("23 the victory card waits over the world", screens != null and not screens.visible and flow.victory_veil == Rows.length("brindle_rout", false), "veil %.2f" % flow.victory_veil)
 	player.advance(0.1)
-	_t.check("23b the ROUTED stamp is up 0.1 s into victory", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().has("stamp") and player.reading("brindle_rout"),
+	_t.check("23b the fall holds the crest without a word over the catch", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().is_empty() and player.reading("brindle_rout"),
 		"%s %s %s" % [flow.state_name(), player.id, player.live_kinds()])
+	player.advance(Rows.LAND - 0.1 + DT)
+	_t.check("23c the stamp calls the landing", player.live_kinds() == ["stamp"] and player.reading("brindle_rout"), str(player.live_kinds()))
 	var prop = boss.arena.find_child("RoutScooter", true, false) if boss.arena != null else null
-	_t.check("24 the scooter sails out of the catch", prop != null, "")
+	_t.check("24 the wreck stays in the bowl", prop != null, "")
 	screens._step_veil_wait(flow.victory_veil + 0.01)
 	player.advance(Rows.length("brindle_rout", false) + 0.01)
 	_t.check("25 the card shows when the rout ends", screens.visible, "")
