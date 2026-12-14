@@ -312,6 +312,11 @@ static func patch_noise() -> Texture2D:
 static func dress_floor(render: Node3D, id: String) -> void:
 	var row: Dictionary = FLOOR_PATCHES.get(id, {})
 	var ground: Dictionary = row.get("ground", {})
+	# The high decks use smaller clipmap rings under their separate ride meshes.
+	# Restore the default when this render slot is reused in another park.
+	var mesh_size := int(ground.get("mesh_size", MESH_SIZE))
+	if render.mesh_size != mesh_size:
+		render.mesh_size = mesh_size
 	var base: Dictionary = MaterialSlots.row("ground")
 	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
