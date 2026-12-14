@@ -42,11 +42,15 @@ void fragment() {
 	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.19 * lip * flake);
 	stone *= max(0.12, 0.88 + 1.52 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.48 * fissure + 0.43 * (flake - 0.42));
 	float sunward = smoothstep(-0.52, 0.86, face.y);
-	float wet = 1.0 - smoothstep(-2.6, 0.8, p.y + 1.6 * (detail.r - 0.38));
+	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y + 1.6 * (detail.r - 0.38));
+	float key = smoothstep(0.11, 0.86, dot(face, vec3(-0.54, 0.66, -0.52)));
+	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y)) * (1.0 - sunward);
 	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
-	ALBEDO = mix(stone, stone * vec3(0.32, 0.47, 0.62), wet);
+	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.27 * key);
+	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.53), wet);
 	// Warm light scattered up from the wash reaches the undercut even in shadow.
-	EMISSION = stone * vec3(0.105, 0.075, 0.051) * (1.0 - sunward * 0.72) * (1.0 - wet);
+	EMISSION = stone * (vec3(0.105, 0.075, 0.051) * (1.0 - sunward * 0.72)
+			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet) + vec3(0.008, 0.046, 0.058) * bounce;
 	SPECULAR = 0.28;
 	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.41, wet);
 	AO = 1.0 - 0.33 * fissure;
