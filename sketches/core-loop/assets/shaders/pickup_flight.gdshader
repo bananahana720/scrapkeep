@@ -37,8 +37,9 @@ void vertex() {
 	float landed = age - hang - timing.y;
 	mat3 facing = mat3(MODEL_MATRIX);
 	float side = cos(angle);
-	// Fan the catches along the two shoulders, below the hook sight.
-	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 0.78 - 0.58 * abs(side));
+	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
+	// eyes and the hook sight clear even as the camera pitches.
+	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 1.0 - 0.45 * abs(side));
 	vec3 end = facing * vec3(normalize(shoulder) * 1.44, 0.08) * catch_fx.z;
 	vec3 pos;
 	if (kind == 3.0) {

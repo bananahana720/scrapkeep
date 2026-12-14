@@ -72,23 +72,21 @@ func _logo_arrival() -> void:
 		reveal.ready_to_play(false)
 		var step := 1.0 / float(hz)
 		var peak := 0.0
-		for tick in roundi(hz * 1.1):
+		var opened := 0.0
+		for tick in ceili(hz * 1.6):
 			reveal._process(step)
+			if not reveal.holding():
+				if opened == 0.0:
+					opened = (tick + 1) * step
+				reveal.unseal(minf(1.0, ((tick + 1) * step - opened) / Boot.FADE_S))
 			peak = maxf(peak, logo.scale.x)
-		var held := logo.scale.x
-		_t.check("the name punches forward at %d Hz" % hz, peak > held * 1.13 and held > 1.1 and logo.material != null)
-		for tick in roundi(hz * 0.9):
-			reveal._process(step)
-		_t.check("the lit portrait holds the name for the goggle glint at %d Hz" % hz, reveal.holding() and is_equal_approx(logo.scale.x, held))
-		for tick in ceili(hz * (Boot.GROUND_WAIT_S - 2.0)):
-			reveal._process(step)
-		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
-		_t.check("the iris clears in three seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.1)
-		reveal.unseal(1.0)
+		_t.check("the name punches forward at %d Hz" % hz, peak > logo.scale.x * 1.1 and logo.scale.x > 1.1)
+		_t.check("the strike opens the deck at %d Hz" % hz, opened >= 0.82 and opened <= 0.86, str(opened))
+		_t.check("the iris clears by 1.6 seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 1.6)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
-			and logo.scale.x > held and logo.rotation < 0.0 and logo.scale.is_equal_approx(menu.scale) and is_equal_approx(logo.rotation, menu.rotation))
+			and logo.rotation < 0.0 and logo.scale.is_equal_approx(menu.scale) and is_equal_approx(logo.rotation, menu.rotation))
 		menu.free()
 		reveal.free()
 
@@ -210,10 +208,19 @@ func _run() -> void:
 	var start := menu.button_for("start") as Button
 	_t.check("Play accepts input without covering the strike", start.visible and not start.disabled and start.modulate.a == 0.0
 		and not menu.button_for("camp").visible and not story.visible)
+	var stamp := hold_boot.find_child("Wordmark", true, false) as TextureRect
+	var enamel := menu.find_child("Wordmark", true, false) as TextureRect
+	var single := true
+	var invited := false
 	frames = 0
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
+		if stamp.material.get_shader_parameter("crown") > 0.0:
+			single = single and stamp.is_visible_in_tree() != enamel.is_visible_in_tree()
+			invited = invited or (start.modulate.a == 1.0 and start.key == "key_space" and stage.camera.fov < stage.COCKPIT_FOV)
 		await process_frame
 		frames += 1
+	_t.check("one wordmark owns every frame of the iris", single and enamel.is_visible_in_tree())
+	_t.check("keyed Play arrives during the pullback", invited)
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
 	menu._process(6.0)

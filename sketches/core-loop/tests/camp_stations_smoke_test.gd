@@ -8,8 +8,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every station the hub prompts with a key (the pet pen has a zone but no key).
-const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "radio", "sandbox_call_box",
+const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "pet", "radio", "sandbox_call_box",
 	"scrapbook", "settings"]
 
 # Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
@@ -119,6 +118,10 @@ func _run() -> void:
 		var state_before: String = flow.state_name()
 		_game.screen_key(keycode)
 		await _frames(3)
+		if id == "pet":
+			_t.check("throwing starts fetch without interrupting the walk", _screens.walk_live() and _hub.card_for(id) == null
+				and not _hub.press_station(id), str(_hub.prompt_words()))
+			continue
 		if id == "dispatch":
 			_t.check("the board opens on jobs for the next run", _screens.work_orders_open() and _screens.work_orders_page().active_tab == "contracts")
 		var activity := _activity()

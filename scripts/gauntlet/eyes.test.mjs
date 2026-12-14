@@ -306,7 +306,6 @@ test(
       let calls = 0;
       const table = () => {
         calls += 1;
-        // Arrival snapshot sees no queued readings; every retry sees a newly arrived writer (999)
         return calls === 1 ? "" : `1: -> FLOCK  ADVISORY  WRITE 999 ${key} 0 EOF`;
       };
       const started = Date.now();
