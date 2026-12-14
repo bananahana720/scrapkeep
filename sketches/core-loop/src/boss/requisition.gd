@@ -11,6 +11,7 @@ const CraneBoom := preload("res://src/boss/crane_boom.gd")
 const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
 const CraneScorch := preload("res://src/boss/crane_scorch.gd")
+const FurnacePressure := preload("res://src/boss/furnace_pressure.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -62,6 +63,7 @@ var _cables: Array = []
 var _deck: Node3D
 var _guide_frame := Transform3D.IDENTITY
 var _counterweight := Vector3.ZERO
+var _buckle := 0.0
 var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
@@ -113,6 +115,8 @@ var _radiators: Array[Node3D] = []
 var _stacks: Array[MeshInstance3D] = []
 var _radiator_travel := 0.0
 var _radiator_lift := 0.0
+var _pressure := FurnacePressure.new()
+var _stack_pitch := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
@@ -527,7 +531,7 @@ func sweep_origin(i: int) -> Vector3:
 
 
 func pivot(i: int) -> Vector3:
-	return _deck.to_global(CRANE_PIVOTS[i])
+	return _drive.axle(i) if _drive != null else _deck.to_global(CRANE_PIVOTS[i])
 
 
 func brace_cranes(port, starboard, delta: float) -> void:
@@ -538,11 +542,13 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	if ring != null:
 		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := reduced or _staggered
+	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
+	_buckle = _breach.recoil() if _breach != null and not reduced and delta > 0.0 else 0.0
 	# The starboard throw spreads the unloaded port jib to balance the cantilever.
 	_counterweight = Vector3.ZERO if calm else global_basis * Vector3(-1.2, 1.42, -13.6) * CraneBoom.counterweight(port, starboard)
 	if _drive != null:
-		_drive.wind(0, port, calm)
-		_drive.wind(1, starboard, calm)
+		_drive.wind(0, port, reduced, bowed, _buckle)
+		_drive.wind(1, starboard, reduced, bowed, _buckle)
 	var tilt := 0.0
 	var compression := 0.0
 	if _model_hull != null and not calm:
@@ -551,8 +557,7 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
 	var port_load := 0.0 if reduced else CraneBoom.touchdown(port)
 	var landing := 0.0 if reduced else CraneBoom.touchdown(starboard) - port_load
-	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
-	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _deck.transform == Transform3D.IDENTITY:
+	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
@@ -574,6 +579,10 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		var dip := Basis(Vector3(4.8, 0.0, -3.8).normalized(), landing * 0.061)
 		sprung *= Transform3D(dip, axle - dip * axle)
 		sprung.origin.y += 0.54 * maxf(0.0, -side * landing)
+	if _buckle > 0.0:
+		var heel := Vector3(3.65, 0.8, 4.7)
+		var kick := Basis.from_euler(Vector3(0.30, 0.075, -0.104))
+		sprung = sprung.interpolate_with(Transform3D(kick, heel - kick * heel), _buckle)
 	_deck.transform = sprung
 	_follow_suspension()
 
@@ -663,7 +672,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
-	from = _booms[i].deploy(from, at, hazard, _reduced_motion(), _counterweight if i == 0 else Vector3.ZERO)
+	from = _booms[i].deploy(from, at, hazard, _reduced_motion(), _counterweight if i == 0 else Vector3.ZERO, _buckle)
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
@@ -891,6 +900,7 @@ func _resume_idle(clip: StringName) -> void:
 
 func cue_phase(phase: int) -> void:
 	_phase = clampi(phase, 1, 3)
+	_pressure.follow(null, false)
 	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
 	_apply_phase_visuals(0.0)
 
@@ -920,7 +930,7 @@ func phase_visual_state() -> Dictionary:
 func _build_suspension() -> void:
 	_drive = CraneDrive.new()
 	_drive.position.y = DECK
-	_drive.build(_cached_phase_mesh, CRANE_PIVOTS)
+	_drive.build(_cached_phase_mesh, CRANE_PIVOTS, model)
 	model.add_child(_drive)
 	_model_cranes.append(_drive)
 	for part in DRUMS:
@@ -1057,8 +1067,8 @@ func _build_phase_assemblies() -> void:
 
 static func _chimneys(st: SurfaceTool) -> void:
 	for k in 3:
-		var h := 2.6 + 0.72 * k
-		BossModel.turn_profile(st, Vector3(0.0, h, (k - 1) * 1.3), Vector2.ONE, 8, [
+		BossModel.turn_profile(st, FurnacePressure.mouth(k), Vector2.ONE, 8, [
+			[-4.45, 0.32, Palette.CABLE], [-3.68, 0.32, Palette.STEEL], [-3.48, 0.41, Palette.COPPER],
 			[-2.84, 0.30, Palette.CABLE], [-2.30, 0.30, Palette.STEEL], [-2.18, 0.41, Palette.BRASS],
 			[-2.02, 0.41, Palette.COPPER], [-1.91, 0.33, Palette.CABLE], [-0.81, 0.33, Palette.VERDIGRIS],
 			[-0.69, 0.45, Palette.BRASS], [-0.39, 0.45, Palette.CHARCOAL], [-0.28, 0.47, Palette.LEDGER_CREAM],
@@ -1101,23 +1111,31 @@ func _build_radiators(steel: StandardMaterial3D) -> void:
 			panel.material_override = part[2]
 			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			hinge.add_child(panel)
-		_stacks.append(hinge.get_node("Stacks"))
+		var stack := hinge.get_node("Stacks") as MeshInstance3D
+		_stacks.append(stack)
+		_pressure.fit(stack, _cached_phase_mesh)
 		_radiators.append(hinge)
+
+
+func stoke(ring, preview: bool) -> void:
+	_pressure.follow(ring, preview)
 
 
 func step_radiators(delta: float) -> void:
 	var target := 1.0 if _phase == 2 else 0.0
 	var lift := _breach.spread if _breach != null else 0.0
-	if _radiator_travel == target and lift == _radiator_lift:
+	var pitch := _pressure.step(_reduced_motion()) if _phase == 2 or _radiator_travel > 0.0 else 0.0
+	if _radiator_travel == target and lift == _radiator_lift and pitch == _stack_pitch:
 		return
+	_stack_pitch = pitch
 	_radiator_lift = lift
 	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
 	# Slide the chimneys out only once the banks have swung clear of the hatch.
-	var angle := lerpf(lerpf(PI * 0.5, -0.74, spread), -1.04, lift)
-	var extension := smoothstep(-0.22, 0.72, -angle) * 2.72
+	var angle := lerpf(lerpf(PI * 0.5, -0.74 + 0.30 * pitch, spread), -1.04, lift)
+	var extension := smoothstep(-0.22, 0.40, -angle) * (3.42 + 0.86 * pitch)
 	for i in _radiators.size():
 		var hinge := _radiators[i]
 		hinge.visible = spread > 0.0 or lift > 0.0
