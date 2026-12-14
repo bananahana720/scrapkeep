@@ -1,10 +1,11 @@
-extends Decal
+extends MeshInstance3D
 
 const Augments := preload("res://src/movement/augments.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
 const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
 const REACH := 6.0
@@ -18,6 +19,7 @@ var _rate: float
 var _air := 0.0
 var _press := 0.0
 var _settled := false
+var _radius := 0.0
 var _tail := 0.0
 var _rolling := false
 var _carry := 0.0
@@ -29,15 +31,14 @@ func _init(dust: GPUParticles3D) -> void:
 	name = "RollContact"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_ray.collision_mask = Augments.WORLD_MASK
-	var shade := GradientTexture2D.new()
-	shade.fill = GradientTexture2D.FILL_RADIAL
-	shade.fill_from = Vector2(0.5, 0.5)
-	shade.fill_to = Vector2(1.0, 0.5)
-	shade.gradient = Gradient.new()
-	shade.gradient.offsets = PackedFloat32Array([0.0, 0.28, 0.55, 0.82, 1.0])
-	shade.gradient.colors = PackedColorArray([Color.BLACK, Color.BLACK, Color(0, 0, 0, 0.8), Color(0, 0, 0, 0.2), Color.TRANSPARENT])
-	texture_albedo = shade
-	normal_fade = 0.6
+	var patch := BoxMesh.new()
+	patch.size = Vector3(2.0, 0.6, 2.0)
+	var shade := ShaderMaterial.new()
+	shade.shader = SHADOW
+	shade.render_priority = -8
+	patch.material = shade
+	mesh = patch
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var row := EventKinds.juice("rolling")
 	_min_speed = row["min_speed"]
 	_rate = row["fx"]["roll_dust"]
@@ -58,6 +59,7 @@ func clear() -> void:
 	_air = 0.0
 	_press = 0.0
 	_settled = false
+	_radius = 0.0
 	_rolling = false
 	_tail = 0.0
 	_carry = 0.0
@@ -93,19 +95,16 @@ func step(delta: float, at: Vector3, state: BallState) -> bool:
 
 
 func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
-	global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), point)
-	visible = true
-	# A settled shadow moves with the shell without resizing the decal on each frame.
 	var settled := gap == 0.0 and _press == 0.0
-	if settled and _settled:
-		return
-	_settled = settled
-	var weight := smoothstep(0.0, SETTLE, _press)
-	var width := 2.95 - 0.65 * weight + 1.35 * smoothstep(0.0, 3.0, gap)
-	var strength := (0.84 + 0.15 * weight) * (1.0 - 0.6 * smoothstep(0.0, 2.3, gap))
-	strength *= 1.0 - smoothstep(1.0, REACH, gap)
-	size = Vector3(width, 0.6, width)
-	modulate = Color(1, 1, 1, strength)
+	if not settled or not _settled:
+		_settled = settled
+		var weight := smoothstep(0.0, SETTLE, _press)
+		_radius = 1.475 - 0.325 * weight + 0.675 * smoothstep(0.0, 3.0, gap)
+		var strength := (0.84 + 0.15 * weight) * (1.0 - 0.6 * smoothstep(0.0, 2.3, gap))
+		set_instance_shader_parameter("opacity", strength * (1.0 - smoothstep(1.0, REACH, gap)))
+	var plane := Basis(Quaternion(Vector3.UP, normal))
+	global_transform = Transform3D(plane.scaled_local(Vector3(_radius, 1.0, _radius)), point)
+	visible = true
 
 
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> bool:

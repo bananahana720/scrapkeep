@@ -30,6 +30,8 @@ func _run() -> void:
 	root.add_child(dust)
 	var contact := RollContact.new(dust)
 	root.add_child(contact)
+	t.check("the shadow falls beneath the trail ink and the landing ring",
+		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
 	await physics_frame
 	await physics_frame
 	for hz in [60, 90, 120]:
@@ -63,6 +65,14 @@ func _landing_sand() -> void:
 	world.free()
 
 
+func _diameter(contact: RollContact) -> float:
+	return contact.global_basis.x.length() * contact.mesh.get_aabb().size.x
+
+
+func _opacity(contact: RollContact) -> float:
+	return contact.get_instance_shader_parameter("opacity")
+
+
 func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	var dt := 1.0 / hz
 	var label := "%d Hz " % hz
@@ -72,8 +82,8 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	state.velocity = Vector3.UP * 20.0
 	contact.clear()
 	contact.step(dt, at, state)
-	var width := contact.size.x
-	var strength := contact.modulate.a
+	var width := _diameter(contact)
+	var strength := _opacity(contact)
 	t.check(label + "stationary footprint without sand", contact.visible and contact.global_position.is_zero_approx()
 		and width > 2.0 * Tuning.RADIUS and not dust.visible)
 	state.velocity = Vector3.FORWARD * 24.0
@@ -84,7 +94,7 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 			starts += 1
 	t.eq(label + "one continuous wake", starts, 1)
 	t.check(label + "a settled shadow stays under a moving shell", contact.visible and contact.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS)
-		and is_equal_approx(contact.size.x, width) and is_equal_approx(contact.modulate.a, strength))
+		and is_equal_approx(_diameter(contact), width) and is_equal_approx(_opacity(contact), strength))
 	t.check(label + "the wake leaves the point of contact", dust.visible and dust.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS))
 	state.grounded = false
 	var above := at + Vector3.UP * 2.0
@@ -92,7 +102,7 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 		contact.step(dt, above, state)
 	t.check(label + "shadow stays on the floor, wider and fainter in flight", contact.visible
 		and contact.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS)
-		and contact.size.x > width and contact.modulate.a < strength)
+		and _diameter(contact) > width and _opacity(contact) < strength)
 	t.check(label + "dust drifts after takeoff", dust.visible)
 	for i in roundi(hz * 0.2) - 1:
 		contact.step(dt, above, state)
@@ -103,21 +113,21 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	t.check(label + "no floating shadow over a void", not contact.visible)
 	state.grounded = true
 	contact.step(dt, at, state)
-	var pressed := contact.size.x
-	t.check(label + "landing tightens and darkens the shadow", contact.visible and pressed < width and contact.modulate.a > strength)
+	var pressed := _diameter(contact)
+	t.check(label + "landing tightens and darkens the shadow", contact.visible and pressed < width and _opacity(contact) > strength)
 	state.velocity = Vector3.ZERO
 	for i in roundi(hz * 0.1):
 		contact.step(dt, at, state)
-	t.near(label + "half-settled after 0.1 s", contact.size.x, (width + pressed) * 0.5)
+	t.near(label + "half-settled after 0.1 s", _diameter(contact), (width + pressed) * 0.5)
 	for i in roundi(hz * 0.1):
 		contact.step(dt, at, state)
-	t.near(label + "settled after 0.2 s", contact.size.x, width)
+	t.near(label + "settled after 0.2 s", _diameter(contact), width)
 	state.grounded = false
 	contact.step(dt, at + Vector3.LEFT * (FLOOR_HALF + Tuning.RADIUS), state)
 	state.grounded = true
 	contact.step(dt, at, state)
 	t.check(label + "a one-frame gap cannot leave the shadow hidden", contact.visible)
-	t.near(label + "one missed contact cannot pulse", contact.size.x, width)
+	t.near(label + "one missed contact cannot pulse", _diameter(contact), width)
 	state.contact_normal = Vector3(0.6, 0.8, 0.0)
 	state.velocity = Vector3.FORWARD * 22.0
 	contact.step(dt, at, state)
