@@ -5,6 +5,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
 const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
@@ -109,7 +110,7 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> bool:
 	var speed := velocity.length()
-	if speed < _min_speed:
+	if speed < _min_speed or WorldFx.on_water():
 		_rolling = false
 		_tail = maxf(0.0, _tail - delta)
 		_dust.visible = _tail > 0.00001

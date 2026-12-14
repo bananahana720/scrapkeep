@@ -4,6 +4,7 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
+const Live := preload("res://src/presentation/pilot_liveliness.gd")
 const Vault := preload("res://src/presentation/pilot_vault.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -13,6 +14,7 @@ var _events := GameEvents.new()
 var _state := BallState.new()
 var _face := Reactions.new()
 var _skel: Skeleton3D
+var _wish := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -27,12 +29,19 @@ func _run() -> void:
 	var seat: Dictionary = hero.fit_pilot_into(pod, "pylon_engineer", Color.WHITE)
 	_skel = seat.pilot.find_children("*", "Skeleton3D", true, false)[0]
 	_face.bind(seat.pilot, "pylon_engineer")
-	_vault = Vault.new(_skel, _state, _events, _face)
+	_vault = Vault.new(_skel, _state, _events, _face, func(): return _wish)
 	for hz in [60, 90, 120]:
 		_trace(hz)
+		_drive_trace(hz)
+		_salvage_trace(hz)
+	var live := Live.attach(seat.pilot, "pylon_engineer")
+	live.set("reduced_motion_override", 0)
+	for hz in [60, 90, 120]:
+		_turn_clearance(live, hz)
 	pod.free()
-	_t.check("unseating the pilot drops both movement listeners",
-		_events.jumped.get_connections().is_empty() and _events.landed.get_connections().is_empty())
+	_t.check("unseating the pilot drops her movement and pickup listeners",
+		_events.jumped.get_connections().is_empty() and _events.landed.get_connections().is_empty()
+		and _events.scrap_collected.get_connections().is_empty())
 	_events.free()
 	hero.free()
 	quit(_t.verdict())
@@ -46,10 +55,15 @@ func _skin(bone: StringName) -> Transform3D:
 func _pose() -> Dictionary:
 	_skel.reset_bone_poses()
 	var grips := _vault.pose(_skel, 1.0, false)
+	var shoulder_l := _skel.get_bone_global_pose(_skel.find_bone("upper_arm.L")).origin
+	var shoulder_r := _skel.get_bone_global_pose(_skel.find_bone("upper_arm.R")).origin
 	return {
 		"grips": grips,
 		"head": _skel.get_bone_global_pose(_skel.find_bone("head")).origin,
 		"gaze": _skin(&"head").basis * Vector3.FORWARD,
+		"shoulders": shoulder_l.y - shoulder_r.y,
+		"tool": _skin(&"tool.R") * Vector3(0.32, 0.295, -0.402),
+		"jaws": _skin(&"tool.R").basis.x,
 		"left": _skel.get_bone_global_pose(_skel.find_bone("hand.L")).origin,
 		"right": _skel.get_bone_global_pose(_skel.find_bone("hand.R")).origin,
 		"ear_l": _skin(&"ear.L").basis.y,
@@ -129,3 +143,90 @@ func _trace(hz: int) -> void:
 	_advance(hz, 0.3, true, Vector3.ZERO, false)
 	_t.check("a competing gesture cancels the look at %d Hz" % hz,
 		_advance(hz, 0.3, true, Vector3.ZERO).gaze.z < -0.9 and _face.active_event() == "")
+
+
+func _drive_trace(hz: int) -> void:
+	_vault.reset()
+	_face.reset()
+	var speed := Vector3.FORWARD * 14.0
+	var coast := _advance(hz, 0.5, true, speed)
+	_wish = Vector3(0.4, 0.0, -0.92).normalized()
+	var lead := _advance(hz, 0.067, true, speed)
+	var right := _advance(hz, 0.4, true, speed)
+	_t.check("the face leads the chest into a turn at %d Hz" % hz,
+		lead.gaze.x > 0.5 and lead.head.x < right.head.x * 0.45)
+	_t.check("the inside shoulder drops over a turning yoke at %d Hz" % hz,
+		right.head.x > coast.head.x + 0.14 and right.shoulders > 0.22
+		and _vault.yoke_roll() < -0.25 and right.grips == Vector2.ONE)
+	_wish.x = -_wish.x
+	var left := _advance(hz, 0.65, true, speed)
+	_t.check("a countersteer moves both shoulders and the gaze across at %d Hz" % hz,
+		left.gaze.x < -0.6 and left.head.x < coast.head.x - 0.14 and left.shoulders < -0.22 and _vault.yoke_roll() > 0.25)
+	_wish = Vector3.FORWARD
+	var tuck := _advance(hz, 0.85, true, speed)
+	_t.check("driving straight lowers her chest and splays the ears at %d Hz" % hz,
+		tuck.head.z < coast.head.z - 0.035 and tuck.ear_l.x < coast.ear_l.x - 0.10 and absf(_vault.yoke_roll()) < 0.02)
+	_wish = Vector3.ZERO
+	var settle := _advance(hz, 0.85, true, speed)
+	_t.check("coasting relaxes the shoulders without changing travel at %d Hz" % hz,
+		settle.head.distance_to(coast.head) < 0.01 and _state.velocity == speed and _state.grounded)
+	_wish = Vector3.RIGHT
+	var crawl := _advance(hz, 0.65, true, Vector3.FORWARD * 0.8)
+	_t.check("a slow pivot keeps the yoke steady at %d Hz" % hz,
+		absf(_vault.yoke_roll()) < 0.02 and absf(crawl.gaze.x) < 0.05)
+	_wish = Vector3.ZERO
+
+
+func _salvage_trace(hz: int) -> void:
+	_vault.reset()
+	_face.reset()
+	var speed := Vector3.FORWARD * 11.0
+	_advance(hz, 0.5, true, speed)
+	_events.scrap_collected.emit(1, Vector3.ZERO, 1)
+	_advance(hz, 0.4, true, speed)
+	_events.scrap_collected.emit(1, Vector3.ZERO, 2)
+	var pair := _advance(hz, 0.8, true, speed)
+	_t.check("individual pieces leave the paws on the yoke at %d Hz" % hz,
+		pair.grips == Vector2.ONE and _face.active_event() == "")
+	_events.scrap_collected.emit(1, Vector3.ZERO, 3)
+	var salute := _advance(hz, 0.32, true, speed)
+	_t.check("a scrap streak lifts the wrench over her head with one paw still steering at %d Hz" % hz,
+		salute.grips == Vector2(1, 0) and salute.tool.y > salute.head.y + 0.30 and salute.tool.length() < 0.94
+		and salute.gaze.x > 0.7 and _face.active_event() == "salvage")
+	_t.check("the raised wrench shows both jaws clear of the face at %d Hz" % hz,
+		salute.tool.x > salute.head.x + 0.40 and absf(salute.jaws.x) > 0.68)
+	_advance(hz, 1.2, true, speed)
+	for i in 3:
+		_events.scrap_collected.emit(1, Vector3.ZERO, 4 + i)
+		_advance(hz, 0.15, true, speed)
+	var repeat := _advance(hz, 0.12, true, speed)
+	_t.check("a fresh streak during the cooldown stays quiet at %d Hz" % hz,
+		repeat.grips == Vector2.ONE and _face.active_event() == "")
+	_advance(hz, 5.5, true, speed)
+	for i in 3:
+		_events.scrap_collected.emit(1, Vector3.ZERO, 7 + i)
+	var again := _advance(hz, 0.28, true, speed)
+	_events.jumped.emit(false)
+	var launch := _advance(hz, 0.15, false, Vector3(0.0, 9.0, -11.0))
+	_t.check("the next jump takes priority over a renewed salute at %d Hz" % hz,
+		again.grips.y < 0.01 and launch.grips.y > 0.85 and launch.gaze.z < -0.65)
+
+
+# Follow the fur at the outside of the curl through a full-speed turn.
+func _turn_clearance(live: SkeletonModifier3D, hz: int) -> void:
+	_vault.reset()
+	live.reset_state()
+	_state.velocity = Vector3.FORWARD * 18.0
+	_state.grounded = true
+	_wish = Vector3(-0.72, 0.0, -0.69)
+	var worst := 0.0
+	var dt := 1.0 / hz
+	for tick in hz:
+		_vault.step(dt, true)
+		live.step_motion(dt, _state.velocity, -2.0)
+		_skel.reset_bone_poses()
+		_vault.pose(_skel, 1.0, false)
+		live.step_now()
+		var tip := _skin(&"tail.02") * Vector3(-0.627, 0.062, 0.314)
+		worst = maxf(worst, tip.length())
+	_t.check("the tail clears the glass on a hard turn at %d Hz" % hz, worst < Live.DOME_CLEARANCE_RADIUS_M)

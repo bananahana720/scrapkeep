@@ -40,8 +40,28 @@ static func compression(hazard) -> float:
 	return smoothstep(-0.12, 0.015, t) - 1.28 * smoothstep(0.11, 0.24, t) + 0.28 * smoothstep(0.24, 0.46, t)
 
 
+static func touchdown(hazard) -> float:
+	if not is_instance_valid(hazard) or hazard.is_done():
+		return 0.0
+	var t: float = hazard.age - hazard.warn_seconds
+	# The load hits the stops on release and springs back once, before the long sweep.
+	return smoothstep(-0.045, 0.008, t) - 1.36 * smoothstep(0.05, 0.15, t) + 0.36 * smoothstep(0.15, 0.32, t)
+
+
+static func counterweight(port, starboard) -> float:
+	if not is_instance_valid(starboard) or starboard.is_done():
+		return 0.0
+	var free := 1.0
+	if is_instance_valid(port):
+		if not port.is_done():
+			return 0.0
+		free = smoothstep(0.08, 0.32, port.age - port.warn_seconds - port.live_seconds)
+	var drop: float = starboard.age - starboard.warn_seconds
+	return free * smoothstep(0.32, 0.60, starboard.warn_fraction()) * (1.0 - smoothstep(-0.02, 0.30, drop))
+
+
 # The sheave stays above the load. Only the hanging cable follows the drum down to the floor.
-func deploy(mast: Vector3, head: Vector3, hazard, calm: bool) -> Vector3:
+func deploy(mast: Vector3, head: Vector3, hazard, calm: bool, brace := Vector3.ZERO) -> Vector3:
 	var reach := 0.0
 	var carry := Vector3.ZERO
 	if is_instance_valid(hazard):
@@ -52,14 +72,14 @@ func deploy(mast: Vector3, head: Vector3, hazard, calm: bool) -> Vector3:
 			if not calm:
 				var tangent := Vector3(-sin(hazard.a_to), 0.0, cos(hazard.a_to)) * signf(hazard.a_to - hazard.a_from)
 				carry = tangent * 1.85 * smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.16, 0.36, t))
-	if reach <= 0.0:
+	if reach <= 0.0 and brace == Vector3.ZERO:
 		visible = false
 		return mast
 	var span := head - mast
 	span.y = maxf(1.65, span.y + 1.65)
 	span = span.limit_length(10.2 + 4.2 * smoothstep(-3.5, 0.0, head.y - mast.y)) * reach
 	if not calm:
-		span += carry - Vector3.UP * 0.65 * compression(hazard)
+		span += carry + brace - Vector3.UP * (0.65 * compression(hazard) + 1.48 * touchdown(hazard))
 	span.y = maxf(span.y, head.y + 0.85 - mast.y)
 	visible = span.length_squared() > 0.04
 	if not visible:
@@ -72,18 +92,25 @@ func deploy(mast: Vector3, head: Vector3, hazard, calm: bool) -> Vector3:
 
 # A tapered lattice leaves daylight between the rails even in silhouette.
 static func build(st: SurfaceTool) -> void:
-	_rail(st, Vector3(0, 0.66, 0), Vector3(0, 0.32, -LENGTH), 0.48, 0.24, Palette.SAND)
-	_rail(st, Vector3(0, -0.66, 0), Vector3(0, -0.32, -LENGTH), 0.55, 0.34, Palette.VERDIGRIS)
+	_rail(st, Vector3(0, 0.86, 0), Vector3(0, 0.49, -LENGTH), 0.76, 0.32, Palette.SAND)
+	_rail(st, Vector3(0, -0.86, 0), Vector3(0, -0.49, -LENGTH), 0.86, 0.46, Palette.VERDIGRIS)
 	for i in 6:
 		var a := float(i) / 6.0
 		var b := float(i + 1) / 6.0
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var p := Vector3(0, side * lerpf(0.66, 0.32, a), -LENGTH * a)
-		var q := Vector3(0, -side * lerpf(0.66, 0.32, b), -LENGTH * b)
-		_rail(st, p, q, 0.32, 0.17, Palette.AMBER)
-	for end in [0.0, -LENGTH]:
-		_rail(st, Vector3(0, 0, end + 0.38), Vector3(0, 0, end - 0.38), 0.88, 1.05, Palette.CABLE)
-		_rail(st, Vector3(0, 0, end + 0.21), Vector3(0, 0, end - 0.21), 0.96, 1.12, Palette.COPPER)
+		var p := Vector3(0, side * lerpf(0.86, 0.49, a), -LENGTH * a)
+		var q := Vector3(0, -side * lerpf(0.86, 0.49, b), -LENGTH * b)
+		_rail(st, p, q, 0.46, 0.23, Palette.AMBER)
+	# The sheave runs in a heavy iron shoe. Three brass ribs wrap the casing.
+	_rail(st, Vector3(0, 0, 0.36), Vector3(0, 0, -1.18), 1.36, 2.04, Palette.CABLE)
+	_rail(st, Vector3(0, 0, -0.89), Vector3(0, 0, -1.16), 1.48, 2.15, Palette.COPPER)
+	_rail(st, Vector3(0, 0, -5.56), Vector3(0, 0, -8.33), 1.26, 1.53, Palette.CHARCOAL)
+	_rail(st, Vector3(0, 0.72, -5.12), Vector3(0, 1.05, -8.13), 1.46, 0.54, Palette.VERDIGRIS)
+	_rail(st, Vector3(0, 0.99, -5.17), Vector3(0, 1.32, -8.18), 1.48, 0.11, Palette.STEEL)
+	for z in [-5.83, -6.35, -6.87]:
+		_rail(st, Vector3(0, -0.74, z), Vector3(0, 0.72, z - 0.48), 1.32, 0.23, Palette.AMBER)
+	_rail(st, Vector3(0, 0, -7.52), Vector3(0, 0, -8.38), 1.58, 1.94, Palette.COPPER)
+	_rail(st, Vector3(0, 0, -7.76), Vector3(0, 0, -8.13), 1.78, 2.03, Palette.CABLE)
 
 
 static func _rail(st: SurfaceTool, a: Vector3, b: Vector3, width: float, depth: float, tone: Color) -> void:
