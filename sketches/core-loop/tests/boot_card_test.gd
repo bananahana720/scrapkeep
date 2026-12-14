@@ -64,30 +64,51 @@ func _logo_arrival() -> void:
 	for hz in [60, 90, 120]:
 		var reveal := TitleReveal.new()
 		var column := VBoxContainer.new()
-		var logo := TextureRect.new()
+		var logo := TitleReveal.Wordmark.view(168.0)
+		logo.size = logo.custom_minimum_size
 		root.add_child(reveal)
 		reveal.add_child(column)
 		column.add_child(logo)
 		reveal.dress(logo, column)
 		reveal.ready_to_play(false)
+		var poster := reveal.find_children("*", "ColorRect", true, false).front() as ColorRect
+		var ink := Rect2(73, 44, 755, 153)
+		var art_scale := logo.size.y / 240.0
+		var printed := Rect2(ink.position * art_scale, ink.size * art_scale)
 		var step := 1.0 / float(hz)
+		var start_scale := logo.scale.x
 		var peak := 0.0
+		var strike := 0.0
 		var opened := 0.0
-		for tick in ceili(hz * 1.6):
+		var clear_space := true
+		var lit := true
+		for tick in hz * 2:
 			reveal._process(step)
-			if not reveal.holding():
+			var time: float = (tick + 1) * step
+			if strike == 0.0 and logo.material.get_shader_parameter("impact") > 0.98:
+				strike = time
+			if reveal.holding():
+				var bounds := logo.get_transform() * printed
+				clear_space = clear_space and bounds.position.x >= 22 and bounds.end.x <= 626
+				peak = maxf(peak, logo.scale.x)
+				if strike > 0.0:
+					lit = lit and logo.scale.x >= 1.05 and poster.material.get_shader_parameter("daylight") > 0.6 \
+						and logo.material.get_shader_parameter("crown") == 0.0
+			else:
 				if opened == 0.0:
-					opened = (tick + 1) * step
-				reveal.unseal(minf(1.0, ((tick + 1) * step - opened) / Boot.FADE_S))
-			peak = maxf(peak, logo.scale.x)
-		_t.check("the name punches forward at %d Hz" % hz, peak > logo.scale.x * 1.1 and logo.scale.x > 1.1)
-		_t.check("the strike opens the deck at %d Hz" % hz, opened >= 0.82 and opened <= 0.86, str(opened))
-		_t.check("the iris clears by 1.6 seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 1.6)
+					opened = time
+				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
+		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.82 and strike <= 0.85, str(strike))
+		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
+		_t.check("the lit name holds for half a second at %d Hz" % hz, lit and opened - strike >= 0.49 and opened - strike <= 0.53, str(opened - strike))
+		_t.check("the iris clears by two seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
 			and logo.rotation < 0.0 and logo.scale.is_equal_approx(menu.scale) and is_equal_approx(logo.rotation, menu.rotation))
 		menu.free()
+		reveal.ready_to_play(true)
+		_t.check("reduced motion skips the strike and hold at %d Hz" % hz, not reveal.holding() and logo.material == null)
 		reveal.free()
 
 

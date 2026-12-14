@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
@@ -173,6 +174,14 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	if not _t.check("ink reaches the tail and both controls", cloth != null and cloth != ink and cloth.shader == ink.shader
 			and metal != null and panel.material_override == metal and metal.get_shader_parameter("control")):
 		return
+	var contour := ink.next_pass as ShaderMaterial
+	var hem := cloth.next_pass as ShaderMaterial
+	var gameplay := InkOutline.ink("pilot")
+	_t.check("the title binds a heavier private contour from scarf to boots", contour != null and hem != null
+		and contour.get_shader_parameter("width_px") >= 3.0 and contour.get_shader_parameter("width_px") == hem.get_shader_parameter("width_px")
+		and gameplay.get_shader_parameter("width_px") == InkOutline.WIDTH_PX.pilot)
+	_t.check("the outline masks the painted face instead of retracing the eyes", contour != null and hem != null and contour.shader != hem.shader
+		and contour.get_shader_parameter("to_head") == ink.get_shader_parameter("to_head"))
 	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
 		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
 	var reduced: bool = game.camera.reduced_motion
