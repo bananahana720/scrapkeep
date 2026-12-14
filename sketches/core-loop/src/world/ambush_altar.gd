@@ -119,6 +119,8 @@ func reach_point() -> Vector3:
 
 
 func ready_now() -> bool:
+	if ctx == null:
+		return false
 	return not spent and not running and ctx.spawner != null and ctx.spawner.has_method("spawn_enemy") and not ctx.calm
 
 

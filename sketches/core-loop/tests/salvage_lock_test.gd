@@ -239,6 +239,11 @@ func _signals() -> void:
 
 
 func _offers() -> void:
+	var preview := Altar.new()
+	preview.build()
+	t.check("a preview altar stays dormant without a stage", not preview.ready_now()
+		and preview.get_node("SalvageSignal").get_child(0).scale.x < 0.8)
+	preview.free()
 	var system := Interact.new()
 	root.add_child(system)
 	system.set_physics_process(false)
