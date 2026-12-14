@@ -5,10 +5,12 @@ render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabl
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying vec3 eye;
 varying vec3 back;
+varying flat float fade;
 
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	back = VERTEX;
+	fade = 1.0 - smoothstep(220.0, 250.0, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
 }
 
 void fragment() {
@@ -22,11 +24,22 @@ void fragment() {
 	float z = texture(scene_depth, SCREEN_UV).r;
 	vec4 surface = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	float start = max(0.0, middle - span);
-	float stop = min(length(surface.xyz) / max(surface.w, .00001), middle + span);
+	float depth = length(surface.xyz) / max(surface.w, .00001);
+	float stop = min(depth, middle + span);
 	float thickness = max(stop - start, 0.0);
+	if (thickness <= 0.0) {
+		discard;
+	}
 	vec3 p = eye + ray * (start + thickness * .5);
-	float gaps = env_noise2(p.xz * vec2(13.0, 1.6));
+	// Broken edges of the skylight cast fingers of shade across both the dust
+	// and the first solid ledge. The light falls away before the end of the volume.
+	vec2 slit = p.xz * vec2(4.6, 2.8);
+	float gaps = env_noise2(slit) * .69 + env_noise2(slit * 2.6 + 7.2) * .31;
 	float haze = env_noise2(p.xy * 3.0 + TIME * vec2(.085, .025));
-	ALBEDO = vec3(1.0, .61, .32);
-	ALPHA = min(thickness * .022, .4) * radial * (.34 + gaps + .36 * haze) * smoothstep(-.85, .35, p.y);
+	float dust = min(thickness * .016, .33) * radial * smoothstep(-.98, .17, p.y);
+	float streak = smoothstep(.19, .69, gaps) * (.72 + .48 * haze);
+	vec3 hit = eye + ray * stop;
+	float pool = max(0.0, 1.0 - dot(hit, hit));
+	ALBEDO = vec3(1.0, .65, .38);
+	ALPHA = fade * (dust + .20 * pool * pool) * (.14 + streak);
 }

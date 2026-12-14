@@ -326,19 +326,24 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	if material.shader_override_enabled != slickrock:
-		# Terrain3D generates a slot's override on first use and keeps it when disabled.
-		# Read the surrounding relief after Terrain3D applies the clipmap morph.
-		var first_use := slickrock and material.shader_override == null
-		material.shader_override_enabled = slickrock
-		if first_use:
-			var shader: Shader = material.shader_override
-			var code := shader.code
-			var vertex := code.find("void vertex()")
-			code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-			code = code.insert(vertex, "varying float v_scarp;\n")
-			shader.code = code.insert(code.rfind("}"), SLICKROCK.code)
-	material.set_shader_param("noise_texture", EROSION_TILE if slickrock else patch_noise())
+	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	if material.shader_override_enabled != (banks != null):
+		material.shader_override_enabled = banks != null
+	if banks != null:
+		# Terrain3D keeps its override when a render slot changes parks. Start each
+		# finish from this slot's original generated shader so the two never stack.
+		var shader: Shader = material.shader_override
+		if not shader.has_meta(&"generated"):
+			shader.set_meta(&"generated", shader.code)
+		if not shader.has_meta(&"banks") or shader.get_meta(&"banks") != banks:
+			var code: String = shader.get_meta(&"generated")
+			if slickrock:
+				var vertex := code.find("void vertex()")
+				code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
+				code = code.insert(vertex, "varying float v_scarp;\n")
+			shader.code = code.insert(code.rfind("}"), banks.code)
+			shader.set_meta(&"banks", banks)
+	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 
 
 static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:

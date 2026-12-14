@@ -17,6 +17,8 @@ node scripts/gauntlet/eyes.mjs capture --script "<dev cmds>" --out <dir>   # fil
 
 A capture renders offscreen (gamescope headless on Linux), so no window opens. The clip runs from the first `mark <label>` to `mark end`. Lane scripts film at real speed, like every bar clip, so a `time` command in a lane script is refused: slow motion shows detail a player never sees. Look at `strip.png` (8 frames over time) first, then `sheet.png` and the full-size `frames/`. Pull more frames from `clip.mp4` with ffmpeg when motion matters.
 
+Scripted runs and films default to `--fps 30` with the same boot sequence and simulation clock. At 90 Hz each `wait` frame advances three physics ticks. That is about four times the old headless pace of 0.76 ticks per frame, which varied with load. Use `tick` to count physics ticks directly.
+
 To play by hand, open a drawn session and send turns to it:
 
 ```bash
@@ -32,7 +34,7 @@ node scripts/dev-console.mjs stop --session me
 1. Read the lane in `lanes.json`, look at every bar pack, and film the lane on your tree.
 2. Name the single biggest visible gap you can close in one small, safe change.
 3. Make the change. Follow AGENTS.md: momentum is sacred, colour always pairs with a shape, data rows over map switches, narrow public methods, reset new static state.
-4. Keep the frame budget: 60 FPS at 1080p on the dev box, main thread p99 at most 10 ms and GPU p99 at most 7 ms in the densest fight. Check heavy visual changes with the `perf` dev command.
+4. Keep the frame budget at 60 FPS at 1080p on the dev box, main thread p99 at most 10 ms and GPU p99 at most 7 ms in the densest fight. Profile under the lock below with `node scripts/dev-console.mjs run "<fight commands>; perf 30; quit" --drawn --live --size 1920x1080`. The `perf-budget` recipe also uses `--live` by default. This keeps player timing, threaded builds and warm-ups enabled. Movies and fixed-rate replays cannot use `--live`.
 5. Run the focused tests for what you touched, `npm run sketch:lint`, and `npm run sketch:fast -- --base main --width 3`.
 6. Film the lane again and compare it with your first capture and the bar yourself. Iterate until it is clearly better.
 7. Commit on your lane branch and end the turn with the report the coordinator asked for.

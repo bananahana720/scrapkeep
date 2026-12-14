@@ -1292,7 +1292,9 @@ func _input(event: InputEvent) -> void:
 		var stage = game.presentation.get("title_stage")
 		if stage != null and (not event is InputEventJoypadMotion or absf(event.axis_value) > 0.2):
 			stage.reset_intro_idle()
-			if _title_elapsed < 1.0 and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion) and event.is_pressed():
+			var navigation: bool = event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion \
+				or (event is InputEventAction and event.action.begins_with("ui_"))
+			if _title_elapsed < 1.0 and navigation and event.is_pressed():
 				stage.skip_deck()
 				_deal_title_rows(1.0)
 	if game.launch_take != null and game.launch_take.busy():

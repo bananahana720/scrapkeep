@@ -30,6 +30,7 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export const SKETCH_DIR = path.join(REPO_ROOT, "sketches", "core-loop");
 
 export const DEV_FLAGS = [
+  "dev-replay",
   "dev-run",
   "dev-file",
   "dev-out",
@@ -97,6 +98,7 @@ export const RECIPES = {
   "perf-budget": {
     name: "perf-budget",
     mode: "drawn",
+    live: true,
     description:
       "Warp to landmark offscreen and sample multi-tick render perf spread, limiters, and greybox census",
     script:
@@ -258,9 +260,11 @@ export function buildUserArgs({
   devOut = null,
   devInbox = null,
   devIdle = null,
+  live = false,
   extra = [],
 } = {}) {
   const args = ["--dev", "--no-intro"];
+  if ((devFile || devRun) && !live) args.push("--dev-replay", "--smoothing=1");
   if (table) {
     if (!VALID_TABLES.has(table)) {
       throw new Error(
@@ -281,9 +285,14 @@ export function buildUserArgs({
   return args;
 }
 
-export function movieEngineArgs(flags = {}) {
-  if (!flags.movie) return [];
-  return ["--write-movie", path.resolve(flags.movie), "--fixed-fps", String(flags.fps ?? 30)];
+export function scriptEngineArgs(flags = {}) {
+  if (flags.live) {
+    if (flags.movie || flags.fps != null)
+      throw new Error("--live conflicts with --movie and --fps");
+    return [];
+  }
+  const movie = flags.movie ? ["--write-movie", path.resolve(flags.movie)] : [];
+  return [...movie, "--fixed-fps", String(flags.fps ?? 30)];
 }
 
 export function buildGodotLaunchSpec({
@@ -299,7 +308,7 @@ export function buildGodotLaunchSpec({
   if (!godotBin) {
     throw new Error("buildGodotLaunchSpec requires godotBin");
   }
-  if (engineArgs.length > 0 && mode === "headless") {
+  if (engineArgs.includes("--write-movie") && mode === "headless") {
     throw new Error("Engine capture flags such as --movie need --drawn or --windowed rendering");
   }
   if (mode !== "headless" && mode !== "drawn" && mode !== "windowed") {
@@ -310,7 +319,16 @@ export function buildGodotLaunchSpec({
   if (mode === "headless") {
     return {
       command: godotBin,
-      args: ["--headless", "--audio-driver", "Dummy", "--path", sketchDir, "--", ...userArgs],
+      args: [
+        "--headless",
+        ...engineArgs,
+        "--audio-driver",
+        "Dummy",
+        "--path",
+        sketchDir,
+        "--",
+        ...userArgs,
+      ],
       mode,
       platform,
       size: parsedSize,
@@ -1008,7 +1026,8 @@ export function parseArgs(argv) {
     slot: null,
     capture: false,
     movie: null,
-    fps: 30,
+    fps: null,
+    live: false,
   };
   const tokens = [];
 
@@ -1030,6 +1049,7 @@ export function parseArgs(argv) {
     else if (arg === "--json") flags.json = true;
     else if (arg === "--strict") flags.strict = true;
     else if (arg === "--capture") flags.capture = true;
+    else if (arg === "--live") flags.live = true;
     else if (arg === "--out") {
       if (i + 1 >= argv.length) throw new Error("--out requires a directory");
       flags.out = argv[++i];
@@ -1217,6 +1237,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
       seed: flags.seed,
       devOut: outDir,
       devFile: scriptFile,
+      live: flags.live,
     });
     const spec = hardenGamescopeLaunch(
       buildGodotLaunchSpec({
@@ -1225,7 +1246,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
         mode,
         size: flags.size,
         userArgs,
-        engineArgs: movieEngineArgs(flags),
+        engineArgs: scriptEngineArgs(flags),
       }),
       env,
     );
@@ -1546,6 +1567,7 @@ async function cmdRecipe({ name, flags }) {
   const mergedFlags = {
     ...flags,
     mode: flags.mode ?? recipe.mode,
+    live: flags.live || recipe.live,
     table: flags.table ?? "park",
     size: !flags.sizeExplicit && recipe.defaultSize ? recipe.defaultSize : flags.size,
   };
@@ -1798,7 +1820,10 @@ Options:
   --windowed         Explicitly allow a visible desktop window (never default)
   --capture          Capture live 1080p frame for visual-qa-pack
   --movie <file.avi> Record the whole run as fixed-fps video (needs --drawn)
-  --fps <n>          Frame rate for --movie (default: 30)
+  --fps <n>          Fixed scripted frame rate (default 30). Each wait frame advances 3 physics
+                     ticks at 90 Hz, about 4x the old headless pace of 0.76 ticks per frame.
+  --live             Use player timing, threaded loading and warm-ups for profiling (perf-budget
+                     uses this by default). Incompatible with --movie and --fps.
   --strict           Exit non-zero from ledger-audit when red/overdue/drift/placeholder findings exist
   --out <dir>        Output directory for receipts and shots
   --table <name>     Stage table: park | alpha | slice | default

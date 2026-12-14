@@ -70,7 +70,7 @@
       "judge": "the character inside the rolling ball: appeal, poses and expressions that read at chase distance, idle and reaction animation",
       "bar": "Super Monkey Ball Banana Rumble; Astro Bot",
       "areas": "pilot models, rigs and reaction clips, ball shell around the pilot",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5.5; cam fov 32; wait 10; kit auto on; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5; cam pitch -23; cam fov 46; cam lift -0.95; wait 10; kit auto on; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
     },
     {
       "key": "harpoon",

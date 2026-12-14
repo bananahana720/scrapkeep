@@ -14,7 +14,7 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# The Spillway's pacing locks (src/world/stage_locks.gd, lock_rows.gd) on the real park_dam:
+# The Spillway's pacing locks (src/world/stage_locks.gd, lock_rows.gd) on res://src/world/park/park_dam.json:
 # - rows: the dam and the flume each have a gate and a lock whose kinds the director can spawn;
 #   every fact has a WORLD_ROWS row whose specific sound the bank bakes;
 # - gate: a shut clamp takes a hit with no posture gain and answers warden_gate_refused; a pack
@@ -347,14 +347,13 @@ func _lock() -> void:
 	var logged: int = game.build.kill_log.size()
 	var dry: int = game.build.dropper.dry
 	var panels: int = game.build.scrap.panel_count()
-	# A ball rolling out past the wall is turned back.
-	var r := float(row["radius_m"])
-	var c: Vector3 = locks.lock_centre
-	var out := Vector3(c.x, 0.0, c.z) + Vector3(r + 6.0, 0.0, 0.0)
-	game.player.reset_to(game.ctx.terrain.drop_point(out.x, out.z, 1.0), Vector3(20.0, 0.0, 0.0))
+	# Coast across the west apron. The east shelf carries the rebound over the fence.
+	var outward := Vector3.LEFT
+	var out: Vector3 = locks.lock_centre + outward * (float(row["radius_m"]) + 6.0)
+	game.player.reset_to(game.ctx.terrain.drop_point(out.x, out.z, 1.0), outward * 20.0)
 	for i in 3:
 		await physics_frame
-	_t.check("an escaping ball is sent back in", game.player.state.velocity.x < 0.0, str(game.player.state.velocity))
+	_t.check("an escaping ball is sent back in", game.player.state.velocity.dot(outward) < 0.0, str(game.player.state.velocity))
 	_t.check("coasting into the wall preserves the fight", locks.get_node("ArenaLockWall").scale.is_equal_approx(Vector3.ONE))
 	for w in waves.size():
 		for enemy in crew:
