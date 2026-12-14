@@ -18,6 +18,7 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 
 
@@ -110,6 +111,7 @@ var pops := PopGate.new()
 var kill_mark: KillMark
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
+var _pickup_flight: PickupFlight
 var _fill_scale := 1.0
 var _density_target := 0.0
 var _density_wait := 0.0
@@ -201,6 +203,8 @@ func setup(ctx_ref) -> void:
 	hero_fx.setup()
 	_impact_spray = ImpactSpray.new()
 	root.add_child(_impact_spray)
+	_pickup_flight = PickupFlight.new()
+	root.add_child(_pickup_flight)
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	_build_bursts()
@@ -229,6 +233,7 @@ func setup(ctx_ref) -> void:
 	events.shot_fired.connect(_on_shot)
 	events.enemy_struck.connect(_on_struck)
 	events.scrap_collected.connect(_on_scrap)
+	SignalWire.listen(events, "cogs_collected", _on_cogs)
 	events.part_gained.connect(func(_id: String, _source: String): glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
@@ -588,6 +593,8 @@ func clear() -> void:
 		hero_fx.clear()
 	if _impact_spray != null:
 		_impact_spray.clear()
+	if _pickup_flight != null:
+		_pickup_flight.clear()
 	if _roll != null:
 		_roll.clear()
 	_trail_points.clear()
@@ -964,10 +971,20 @@ func _make_sparkle() -> CPUParticles3D:
 	return p
 
 
+func _on_cogs(amount: int, _total: int) -> void:
+	if camera != null and camera.get("reduced_motion") == true:
+		return
+	# Cog receipts have no position. A matching scrap receipt supplies the origin.
+	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)))
+
+
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
 	var root_node = ctx.get("root") if ctx != null else null
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var fly: bool = not (camera != null and camera.get("reduced_motion") == true) and at.distance_squared_to(player.shown_position()) <= 36.0
+	if fly:
+		_pickup_flight.credit(at, amount, 0, horde_on)
 	if horde_on and frame - _scrap_sparkle_frame < 6:
 		return
 	if frame != _scrap_sparkle_frame:
@@ -977,6 +994,8 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 		return
 	_scrap_sparkle_in_frame += 1
 	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
+	if fly:
+		return
 	var p: CPUParticles3D = _sparkles[_sparkle_next]
 	_sparkle_next = (_sparkle_next + 1) % _sparkles.size()
 	p.global_position = at
@@ -1021,6 +1040,12 @@ var _vfx_last_pframe := 0
 func _process(delta: float) -> void:
 	if player == null:
 		return
+	if _pickup_flight != null and _pickup_flight.visible:
+		if camera != null and camera.get("reduced_motion") == true:
+			_pickup_flight.clear()
+		else:
+			var view: Basis = camera.cam.global_basis if camera != null and camera.cam != null else Basis.IDENTITY
+			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
 	_clock += delta
 	if _roll != null and _roll.step(delta, player.shown_position(), player.state):
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
