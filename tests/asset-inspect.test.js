@@ -702,7 +702,9 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
             },
           },
         ],
-        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, targets: [{ POSITION: 2 }] }] }],
+        meshes: [
+          { primitives: [{ attributes: { POSITION: 0 }, indices: 1, targets: [{ POSITION: 2 }] }] },
+        ],
         nodes: [{ mesh: 0 }],
         scenes: [{ nodes: [0] }],
         scene: 0,
@@ -721,7 +723,11 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
       { buffer: 0, byteLength: positions.length },
       { buffer: 0, byteOffset: positions.length, byteLength: indices.length },
       { buffer: 0, byteOffset: positions.length + indices.length, byteLength: spIdx.length },
-      { buffer: 0, byteOffset: positions.length + indices.length + spIdx.length, byteLength: spVal.length },
+      {
+        buffer: 0,
+        byteOffset: positions.length + indices.length + spIdx.length,
+        byteLength: spVal.length,
+      },
     ],
     accessors: [
       {
@@ -748,20 +754,29 @@ test("supports valid glTF 2.0 sparse morph and base-present accessors while enfo
   assert.throws(
     () =>
       inspectGlb(
-        makeSparseDoc({ count: 4, indices: { bufferView: 2, componentType: 5123 }, values: { bufferView: 3 } })
-          .bytes,
+        makeSparseDoc({
+          count: 4,
+          indices: { bufferView: 2, componentType: 5123 },
+          values: { bufferView: 3 },
+        }).bytes,
       ),
     /Invalid sparse accessor/,
   );
   assert.throws(
     () =>
       inspectGlb(
-        makeSparseDoc({ count: 2, indices: { bufferView: 2, componentType: 5126 }, values: { bufferView: 3 } })
-          .bytes,
+        makeSparseDoc({
+          count: 2,
+          indices: { bufferView: 2, componentType: 5126 },
+          values: { bufferView: 3 },
+        }).bytes,
       ),
     /componentType/,
   );
   const badIdxBin = Buffer.from(fullBin);
   badIdxBin.writeUInt16LE(99, positions.length + indices.length);
-  assert.throws(() => inspectGlb(makeSparseDoc(undefined, badIdxBin).bytes), /index order or range/);
+  assert.throws(
+    () => inspectGlb(makeSparseDoc(undefined, badIdxBin).bytes),
+    /index order or range/,
+  );
 });

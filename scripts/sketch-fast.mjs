@@ -1635,7 +1635,10 @@ async function main() {
         ? spawnText(process.execPath, [path.join(root, "scripts", "check-docs.mjs")])
         : Promise.resolve(null),
       nodeTests.length > 0
-        ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], { cwd: root, timeoutMs: 300_000 })
+        ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
+            cwd: root,
+            timeoutMs: 300_000,
+          })
         : Promise.resolve(null),
     ]);
   }

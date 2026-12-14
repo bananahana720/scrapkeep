@@ -282,7 +282,11 @@ export function inspectGlb(bytes, selection = {}) {
     if (a.sparse !== undefined) {
       const sp = a.sparse;
       check(
-        sp && typeof sp === "object" && !Array.isArray(sp) && integer(sp.count, 1) && sp.count <= a.count,
+        sp &&
+          typeof sp === "object" &&
+          !Array.isArray(sp) &&
+          integer(sp.count, 1) &&
+          sp.count <= a.count,
         `Invalid sparse accessor ${id} count`,
       );
       check(

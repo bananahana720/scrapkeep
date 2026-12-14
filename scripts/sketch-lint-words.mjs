@@ -91,7 +91,12 @@ export const SOURCES = [
     fields: [],
     consts: ["WORDS", "BOSSES", "LOSS_MEMOS"],
   },
-  { path: "src/core/alpha_defs.gd", read: "rows", fields: ["name", "warden_hint"], consts: ["STATION_NAMES"] },
+  {
+    path: "src/core/alpha_defs.gd",
+    read: "rows",
+    fields: ["name", "warden_hint"],
+    consts: ["STATION_NAMES"],
+  },
   { path: "src/core/park_defs.gd", read: "rows", fields: ["name", "warden_hint"] },
   { path: "src/presentation/flourish_rows.gd", read: "rows", fields: ["text"], voice: true },
   {

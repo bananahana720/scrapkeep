@@ -666,7 +666,11 @@ test("models-render --pilots: all 7 pilots (including line_splicer) judged in 7.
   assert.ok(PILOT_KINDS.includes("line_splicer"));
   const pilotLog = ({ failed = [], missing = [], plant = "", judged = 7, pinned = 7 } = {}) =>
     compareLog({ kinds: PILOT_KINDS, failed, missing, plant, judged, pinned });
-  const ok = render.buildPilotReceipt(pilotLog(), pilotLog({ failed: PILOT_KINDS, plant: "dark_models" }), HEAD);
+  const ok = render.buildPilotReceipt(
+    pilotLog(),
+    pilotLog({ failed: PILOT_KINDS, plant: "dark_models" }),
+    HEAD,
+  );
   assert.equal(ok.pass, true);
   assert.equal(ok.plant_caught, true);
   assert.equal(ok.mode, "pilots");
@@ -702,6 +706,10 @@ test("models-render --pilots: all 7 pilots (including line_splicer) judged in 7.
   const r = await render.runPilotShoots(dir, { window });
   assert.equal(calls.length, 5);
   assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/pilot-render-")));
-  const receipt = await render.produce({ cwd: dir, run: (c) => render.runPilotShoots(c, { window }), pilots: true });
+  const receipt = await render.produce({
+    cwd: dir,
+    run: (c) => render.runPilotShoots(c, { window }),
+    pilots: true,
+  });
   assert.equal(receipt.pass, true);
 });

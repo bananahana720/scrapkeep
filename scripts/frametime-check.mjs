@@ -26,7 +26,13 @@ export const CAPTURES = ["engine", "mangohud"];
 export const BUDGET = { p99Ms: 16.7, hitchMs: 33, severeMs: 50 };
 export const HORDE_SCENES = {
   s4_horde60: { packs: 15, mobs: 60, p95Ms: 12.0, p99Ms: BUDGET.p99Ms, severeMs: BUDGET.severeMs },
-  s5_horde100: { packs: 25, mobs: 100, p95Ms: 12.0, p99Ms: BUDGET.p99Ms, severeMs: BUDGET.severeMs },
+  s5_horde100: {
+    packs: 25,
+    mobs: 100,
+    p95Ms: 12.0,
+    p99Ms: BUDGET.p99Ms,
+    severeMs: BUDGET.severeMs,
+  },
 };
 
 export class FrametimeError extends Error {}
@@ -68,9 +74,7 @@ export function parseArgs(argv) {
     else if (arg.startsWith("--scene=")) {
       args.scene = arg.slice("--scene=".length);
       if (!Object.hasOwn(HORDE_SCENES, args.scene))
-        throw new FrametimeError(
-          `--scene takes ${Object.keys(HORDE_SCENES).join(" or ")}: ${arg}`,
-        );
+        throw new FrametimeError(`--scene takes ${Object.keys(HORDE_SCENES).join(" or ")}: ${arg}`);
     } else if (arg === "--headless") args.headless = true;
     else if (arg.startsWith("--seconds=")) args.seconds = number(arg, "seconds");
     else if (arg.startsWith("--warmup=")) args.warmup = number(arg, "warmup");
@@ -464,7 +468,9 @@ function runBenchScene(args, env, outDir, platform, quiet) {
   mkdirSync(home, { recursive: true });
   const benchJson = path.join(outDir, `${args.scene}.json`);
   const engineArgs = [
-    ...(args.headless ? ["--headless"] : ["--windowed", ...(args.keepVsync ? [] : ["--disable-vsync"])]),
+    ...(args.headless
+      ? ["--headless"]
+      : ["--windowed", ...(args.keepVsync ? [] : ["--disable-vsync"])]),
     "--path",
     projectDir,
     "--script",
