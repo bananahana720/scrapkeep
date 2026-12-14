@@ -111,13 +111,13 @@ func wind(i: int, hazard, calm: bool, bowed: float, buckle: float) -> void:
 	var side := signf(_winches[i].position.x)
 	# The high side of the banking hull takes up the load. When the chassis
 	# kneels for the opening, the ram has to extend to hold the cable taut.
-	var lift := lerpf(-0.78, 1.65, bowed) * winding if not calm else 0.0
+	var lift := lerpf(0.85, 2.8, bowed) * winding if not calm else 0.0
 	var at := _mounts[i] + Vector3.UP * lerpf(lift, -2.12, buckle)
 	if _winches[i].position != at:
 		_seat(i, at)
 	var mount := Basis(Vector3.FORWARD, side * PI * 0.5)
 	_winches[i].basis = mount if calm else mount * Basis(Vector3.UP, angle)
-	var energy := FlashGuard.spike(0.16, 0.16 + 1.9 * winding)
+	var energy := FlashGuard.spike(0.16, 0.16 + 1.35 * winding)
 	if not is_equal_approx(_coils[i].emission_energy_multiplier, energy):
 		_coils[i].emission_energy_multiplier = energy
 

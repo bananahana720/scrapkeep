@@ -55,6 +55,8 @@ var catches := 0
 var _delta := 1.0 / 90.0
 var _next_attack := 0.0
 var _crane_turn := 0
+var _braked_until := 0.0
+var _wave: Requisition.FurnacePressure.Wave
 var _combo_left := -1
 var _cranes: Array = [{}, {}]
 var _pickups: Array = []
@@ -190,6 +192,8 @@ func exit_arena() -> void:
 	_pickups.clear()
 	_grace.clear()
 	_cranes = [{}, {}]
+	_wave = null
+	_braked_until = 0.0
 	_charge = {}
 	_eject = {}
 	_preview = null
@@ -370,6 +374,9 @@ func _bone_ring(id: String, band: Vector2, warn_s: float, floor_s := -1.0) -> No
 		h.warn_floor = floor_s
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, 0.0, warn_s, 0.01)
 	arena.add_child(h)
+	if not is_instance_valid(_wave):
+		_wave = Requisition.FurnacePressure.Wave.new()
+		arena.add_child(_wave)
 	return h
 
 
@@ -414,6 +421,7 @@ func _show_reprise_preview(turn: int) -> void:
 func _clear_reprise_preview() -> void:
 	if is_instance_valid(_reprise_preview):
 		_reprise_preview.queue_free()
+		_wave.visible = false
 	_reprise_preview = null
 
 
@@ -423,17 +431,22 @@ func _step_preview(delta: float) -> void:
 			_clear_preview()
 		else:
 			_preview.step(delta)
+			if phase == 2:
+				_wave.travel(_preview, ship.global_position, MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0)
 	if _reprise_preview != null:
 		if not is_instance_valid(_reprise_preview) or state != FIGHT or phase != 2 \
 				or _reprise.is_empty() or not bool(_reprise.get("cued", false)):
 			_clear_reprise_preview()
 		else:
 			_reprise_preview.step(delta)
+			_wave.travel(_reprise_preview, ship.global_position, MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0)
 
 
 func _clear_preview() -> void:
 	if is_instance_valid(_preview):
 		_preview.queue_free()
+		if is_instance_valid(_wave):
+			_wave.visible = false
 	_preview = null
 
 
@@ -476,12 +489,30 @@ func _rest_time() -> float:
 	return rest
 
 
+func _brake_cranes() -> void:
+	_braked_until = clock + Requisition.BrindleBreach.RECOVER
+	for i in 2:
+		var c: Dictionary = _cranes[i]
+		var h = c.get("hazard")
+		if not is_instance_valid(h) or h.is_done():
+			continue
+		h.state = Hazard.DONE
+		h.visible = false
+		hazards.erase(h)
+		h.queue_free()
+		c.erase("hazard")
+		c["hold_at"] = ship.magnets[i].global_position
+		c["stopped"] = true
+		c["rewind"] = -Requisition.BrindleBreach.BREAK_HOLD
+		ship.set_magnet(i, c.hold_at, 0.0)
+
+
 func _step_cranes(delta: float, ball: Vector3) -> void:
 	_move_ship_on_circle(delta)
 	if reeling() and not _was_reeling and _reel_plant != "stop":
 		var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 		_next_attack = minf(_next_attack, clock + minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP))
-	if clock >= _next_attack and not (reeling() and _reel_plant == "stop"):
+	if clock >= maxf(_next_attack, _braked_until) and not (reeling() and _reel_plant == "stop"):
 		var committed := _commit_crane(_crane_turn, ball)
 		if not committed:
 			committed = _commit_crane(1 - _crane_turn, ball)
@@ -549,10 +580,14 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		var head_r: float = (h.r_in + h.r_out) * 0.5
 		if h.state == Hazard.WARN:
 			var wind: float = h.warn_fraction()
-			glow = 0.12 + 0.48 * smoothstep(0.35, 1.0, wind)
+			glow = 0.05 + 1.05 * smoothstep(0.42, 0.76, wind)
 			if c.has("start"):
 				at = ship.to_global(c["start"])
-			at = at.lerp(ship.to_global(c["raised"]), smoothstep(0.04, 0.56, wind))
+			var raised: Vector3 = c["raised"]
+			if not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
+				# Draw the drum up and outboard, clear of the lifted cockpit.
+				raised += Vector3(signf(raised.x) * 4.6, 1.25, -signf(raised.z) * 1.6)
+			at = at.lerp(ship.to_global(raised), smoothstep(0.04, 0.52, wind))
 			if c.get("handover", 0.0) > 0.0 and wind < 0.60:
 				at = ship.slack_magnet(i, at, wind, c.handover)
 			at = at.lerp(_head(h, h.a_from, head_r), smoothstep(0.78, 1.0, wind))
@@ -1935,7 +1970,10 @@ func _apply_posture(result: Dictionary) -> void:
 		_bank(result)
 	_posture.apply(result, Engine.get_physics_frames())
 	_sync_stagger(was_staggered)
-	if was_staggered and _posture.shattered_this_stagger and not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
+	var shattered: bool = was_staggered and _posture.shattered_this_stagger
+	if shattered and phase == 1:
+		_brake_cranes()
+	if shattered and not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
 		var at: Vector3 = ship.cockpit_point()
 		ship.shatter_cockpit()
 		FxLibrary.burst(arena, "brass_spark", at, 16)
@@ -2022,20 +2060,22 @@ func plate_targets() -> Array[Dictionary]:
 	if state == EJECT and is_instance_valid(scooter):
 		out.append({"at": scooter.global_position, "what": "scooter"})
 	elif state == FIGHT:
+		var attacking := clock < _braked_until
+		for h in hazards:
+			if is_instance_valid(h) and not h.is_done():
+				attacking = true
+				break
 		if plate_reading()["open"]:
-			out.append({"at": ship.cockpit_point(), "what": "cockpit"})
+			out.append({"at": ship.cockpit_point(), "what": "cockpit", "show_tag": not attacking})
 		elif phase == 1:
-			# Keep both brackets through the crossing. Either nameplate could cover the other drum.
-			var label := true
-			for crane in _cranes:
-				var sweep = crane.get("hazard")
-				if is_instance_valid(sweep) and not sweep.is_done():
-					label = false
-			for magnet in ship.magnets:
-				out.append({"at": magnet.global_position, "what": "magnet", "show_tag": label})
+			for i in ship.magnets.size():
+				var c: Dictionary = _cranes[i]
+				var sweep = c.get("hazard")
+				if c.get("held", 0) > 0 or (clock >= _braked_until and (not is_instance_valid(sweep) or sweep.is_done())):
+					out.append({"at": ship.magnets[i].global_position, "what": "magnet", "show_tag": not attacking or c.get("held", 0) > 0})
 		elif phase == 2:
 			for cap in ship.caps:
-				out.append({"at": cap.global_position, "what": "cap"})
+				out.append({"at": cap.global_position, "what": "cap", "show_tag": not attacking})
 	return out
 
 

@@ -8,6 +8,8 @@ const RISE := 5.0
 const LATCH_TIME := 0.85
 const VENT_TIME := 0.32
 const DROP_TIME := 0.36
+const BREAK_HOLD := 0.48
+const RECOVER := 0.76
 const PANES := 18
 
 var spread := 0.0
@@ -18,7 +20,7 @@ var _crown: MeshInstance3D
 var _crack: MeshInstance3D
 var _jets: MeshInstance3D
 var _panes: MultiMeshInstance3D
-var _fall := 0.0
+var _fall := RECOVER
 var _burst := 0.0
 var _open := false
 var _guarded := false
@@ -71,6 +73,8 @@ func _piece(label: String, shape: ArrayMesh, mat: Material) -> MeshInstance3D:
 
 
 func step(open: bool, cracked: bool, seconds: float, calm: bool, delta: float) -> void:
+	if _fall < RECOVER:
+		_fall = RECOVER if calm else minf(RECOVER, _fall + delta)
 	if not open and not visible:
 		return
 	if _guarded != FlashGuard.on:
@@ -85,7 +89,7 @@ func step(open: bool, cracked: bool, seconds: float, calm: bool, delta: float) -
 		_travel = move_toward(_travel, float(open), delta / (0.23 if open else DROP_TIME)) if not calm else float(open)
 		spread = smoothstep(0.0, 1.0, _travel)
 		position.y = _base + RISE * spread
-	visible = open or _travel > 0.0
+	visible = open or _travel > 0.0 or _fall < RECOVER
 	# The jaws squeeze the aperture shut before the real contact window runs out.
 	var aperture := smoothstep(0.0, LATCH_TIME, seconds) if open else 0.0
 	var jaw := lerpf(-1.92, 0.0, aperture)
@@ -101,7 +105,6 @@ func step(open: bool, cracked: bool, seconds: float, calm: bool, delta: float) -
 		var reach := lerpf(0.48, 1.0, smoothstep(0.0, 0.80, t))
 		_jets.scale = Vector3(reach, 1.0 - smoothstep(0.26, 1.0, t), reach)
 	if _panes.visible:
-		_fall += delta
 		_panes.visible = not calm and _fall < DROP_TIME and visible
 		if _panes.visible:
 			_scatter(_fall)
@@ -117,10 +120,8 @@ func shatter() -> void:
 
 
 func recoil() -> float:
-	if not _panes.visible:
-		return 0.0
 	# The sheared lift hits the stop, sticks there, then releases the load.
-	return smoothstep(0.0, 0.075, _fall) * (1.0 - smoothstep(0.165, DROP_TIME, _fall))
+	return smoothstep(0.0, 0.075, _fall) * (1.0 - smoothstep(BREAK_HOLD, RECOVER, _fall))
 
 
 func _scatter(t: float) -> void:
