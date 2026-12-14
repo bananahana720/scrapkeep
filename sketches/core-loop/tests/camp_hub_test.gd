@@ -139,6 +139,10 @@ func _run() -> void:
 	_t.check("K builds the hub", _hub.built and _hub.root != null, "")
 	_t.check("the walk is on and the camp is open", _screens.walking() and _screens.camp_open() and _hub.walking, "")
 	var line_card: Node = _hub.get_node_or_null("CampLineLayer/CampLine")
+	_game.hud.hide()
+	_t.check("HUD off hides camp hints without leaving the walk", not _screens.camp_page().visible and not line_card.visible and _screens.walk_live() and not player.frozen(), "")
+	_game.hud.show()
+	_t.check("HUD on restores camp hints", _screens.camp_page().visible and line_card.visible, "")
 	_t.check("a dry line card shows on entering the walk", line_card != null and line_card.get_child_count() > 0
 		and line_card.get_child(0).text.length() > 10 and line_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(line_card))
 	_t.eq("the flow stays on the title", flow.state_name(), "title")

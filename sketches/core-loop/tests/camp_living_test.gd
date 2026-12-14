@@ -94,6 +94,19 @@ func _not_b_side() -> String:
 	return ""
 
 
+func _check_gardens(gardens: Node3D) -> void:
+	var solids := gardens.find_children("*", "CollisionObject3D", true, false) + gardens.find_children("*", "CollisionShape3D", true, false)
+	_t.check("the ball rolls through beds, fans and gardeners", solids.is_empty(), str(solids))
+	var counts := {}
+	for view: MultiMeshInstance3D in gardens.find_children("*", "MultiMeshInstance3D", true, false):
+		counts[String(view.name)] = view.multimesh.instance_count
+		_t.eq("%s shares one mesh surface" % view.name, view.multimesh.mesh.get_surface_count(), 1)
+	_t.eq("one bed per garden", counts.FlowerBeds, CampLayout.GARDENS.size())
+	_t.eq("every windflower has a rotor", counts.Windflowers, CampLayout.WIND_FLOWERS.size())
+	_t.eq("both crews tend the gardens", counts.Tinkers + counts.Pickers, CampLayout.TENDERS.size())
+	_t.eq("each gardener has a waving arm", counts.Mittens, CampLayout.TENDERS.size())
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
@@ -116,6 +129,8 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(5)
 	_t.check("K enters the walk", _hub.walking and _hub.built, "")
+	var gardens: Node3D = _hub.root.get_node("WindGardens")
+	_check_gardens(gardens)
 	var flying = _game.gate_pilot()
 	_t.eq("the gate launches Sable on this profile", String(flying.id), "pylon_engineer")
 	var standing: Array = _hub.crew_standing()
@@ -203,6 +218,7 @@ func _run() -> void:
 		not (_hub._zones["crew_runner_gunner"]["area"] as Area3D).monitoring and (_hub._zones["crew_tally"]["area"] as Area3D).monitoring
 		and (_hub._zones["crew_pylon_engineer"]["area"] as Area3D).monitoring, "")
 	_t.eq("the walk count steps", _hub.walks, walks_before + 1)
+	_t.eq("the next walk reuses the same gardens", _hub.root.get_node("WindGardens"), gardens)
 	_t.eq("the new b-side joins the bin", _hub.shelved_records(), found + [fourth])
 	_t.eq("four sleeves", sleeves.multimesh.instance_count, 4)
 	await _beside("tally")
