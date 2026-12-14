@@ -62,7 +62,7 @@
       "judge": "sky and floating islands: distance, clouds, wind, verticality, launches between islands",
       "bar": "Astro Bot sky levels; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 3 parks (islands, crown), sky, clouds and wind",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; press forward 0.8; wait 90; press look_right 0.35; wait 45; mark sky; wait 45; release look_right; wait 135; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; press forward 0.8; wait 90; press look_right 0.35; wait 45; mark sky; wait 45; release look_right; wait 195; release all; mark end; quit"
     },
     {
       "key": "pilot",
