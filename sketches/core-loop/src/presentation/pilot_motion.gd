@@ -1,0 +1,108 @@
+extends RefCounted
+
+# Angles are in cockpit axes, in radians. The look is pitch, reach and
+# head tilt. Arm poses are rotations from the seated grip. A tail bends
+# around the axis that lifts its particular curl.
+const SEATS := {
+	"pylon_engineer": {
+		"breath_hz": 0.42, "ear_gain": 1.35, "crest_gain": 0.35, "goggles_gain": 0.45, "tail_gain": 1.25, "head_snap": 1.10,
+		"tempo": 1.0,
+		"peek": Vector3(0.07, 2.31, 0.14), "bank": 1.0, "crouch": 1.0, "rise": 1.0, "ear_pin": 1.05,
+		"tail": Vector3(0.0, 0.14, 0.53), "tip": Vector3(0.0, 0.0, 0.85), "tail_lift": 0.13,
+		"yaw_limit": Vector2(-PI, deg_to_rad(8.0)),
+		"air_l": Vector3(0.43, 0.92, 0.0), "air_r": Vector3(0.61, -0.98, 0.0),
+		"salute": Vector3(0.60, -0.74, 0.04), "elbow": Vector3(-0.19, -0.47, -0.27), "wave": Vector3(0.65, 0.0, 0.0),
+		"faces": {"peek": {"cheer_grin": 0.64, "species_quirk": 0.70}},
+	},
+	"runner_gunner": {
+		"breath_hz": 0.36, "ear_gain": 0.40, "crest_gain": 0.25, "goggles_gain": 0.25, "tail_gain": 0.45, "head_snap": 0.90,
+		"tempo": 0.91, "backlight": Color(1.0, 0.88, 0.75),
+		"peek": Vector3(0.21, 2.60, -0.10), "bank": 0.86, "crouch": 1.14, "rise": 0.84, "ear_pin": 0.54,
+		"sniff": 0.17, "claws": 0.32,
+		"air_l": Vector3(0.72, 0.38, -0.18), "air_r": Vector3(0.72, -0.38, 0.18),
+		"salute": Vector3(0.90, -0.30, 0.12), "elbow": Vector3(0.16, -0.18, -0.56), "wave": Vector3(0.9, 0.16, 0.85),
+		"faces": {
+			"peek": {"species_quirk": 1.0, "shout_open": 0.32},
+			"launch": {"brace_grimace": 0.66, "species_quirk": 0.91},
+			"touchdown": {"blink": 0.96, "wince_squint": 0.4, "brace_grimace": 0.55},
+			"salvage": {"cheer_grin": 0.86, "species_quirk": 1.0, "shout_open": 0.16},
+			"vault_grin": {"cheer_grin": 0.95, "blink": 0.18, "species_quirk": 1.0, "shout_open": 0.48},
+		},
+	},
+	"demolitions_caster": {
+		"breath_hz": 0.48, "ear_gain": 0.35, "crest_gain": 1.45, "goggles_gain": 1.05, "tail_gain": 1.10, "head_snap": 1.35,
+		"tempo": 1.14, "backlight": Color(0.78, 0.87, 0.91),
+		"peek": Vector3(-0.09, 2.53, 0.43), "bank": 1.12, "crouch": 0.87, "rise": 1.40, "ear_pin": 0.0,
+		"fan": 0.55, "tail": Vector3(0.88, 0.0, 0.0),
+		"air_l": Vector3(0.22, 1.28, -0.08), "air_r": Vector3(0.22, -1.28, 0.08),
+		"salute": Vector3(0.44, -1.06, 0.21), "elbow": Vector3(0.33, -0.22, -0.18), "wave": Vector3(0.0, -0.36, 0.71),
+		"faces": {
+			"peek": {"species_quirk": 0.92, "cheer_grin": 0.61},
+			"launch": {"shout_open": 0.78, "species_quirk": 1.0},
+			"touchdown": {"blink": 0.94, "brace_grimace": 0.71, "species_quirk": 0.16},
+			"salvage": {"shout_open": 0.91, "cheer_grin": 0.70, "species_quirk": 0.86},
+			"vault_grin": {"shout_open": 1.0, "blink": 0.06, "species_quirk": 1.0, "cheer_grin": 0.72},
+		},
+	},
+	"tarn": {
+		"breath_hz": 0.32, "ear_gain": 0.85, "crest_gain": 0.40, "goggles_gain": 0.65, "tail_gain": 0.80, "head_snap": 0.85,
+		"left_paw": true, "roar": 0.26, "tempo": 0.84, "backlight": Color(0.95, 0.85, 0.77),
+		"peek": Vector3(-0.13, 2.31, -0.17), "bank": 0.83, "crouch": 1.16, "rise": 0.71, "ear_pin": 0.92,
+		"claws": 0.54, "tail": Vector3(0.43, -0.37, 0.0), "tip": Vector3(0.33, -0.79, 0.0),
+		"air_l": Vector3(0.43, 0.54, -0.30), "air_r": Vector3(0.46, -0.74, 0.21),
+		"salute": Vector3(0.46, -0.66, 0.07), "elbow": Vector3(0.41, -0.22, -0.83), "wave": Vector3(0.61, 0.0, -0.82),
+		"faces": {
+			"peek": {"wince_squint": 0.32, "species_quirk": 0.74},
+			"launch": {"shout_open": 0.55, "brace_grimace": 0.39, "species_quirk": 0.76},
+			"touchdown": {"blink": 0.94, "brace_grimace": 0.91, "species_quirk": 0.70},
+			"salvage": {"cheer_grin": 0.76, "species_quirk": 0.65, "wince_squint": 0.27},
+			"vault_grin": {"shout_open": 1.0, "cheer_grin": 0.52, "species_quirk": 0.96, "brace_grimace": 0.51},
+		},
+	},
+	"tally": {
+		"breath_hz": 0.40, "ear_gain": 1.10, "crest_gain": 0.50, "goggles_gain": 0.85, "tail_gain": 0.95, "head_snap": 1.15,
+		"left_paw": true, "tempo": 1.2, "backlight": Color(0.96, 0.87, 0.81),
+		"peek": Vector3(0.16, 2.68, -0.32), "bank": 1.03, "crouch": 0.93, "rise": 1.28, "ear_pin": 0.70,
+		"sniff": 0.11, "tail": Vector3(0.16, -0.12, -0.31), "tip": Vector3(0.0, 0.0, -0.65),
+		"yaw_limit": Vector2(-deg_to_rad(9.0), PI),
+		"air_l": Vector3(0.84, 0.69, -0.28), "air_r": Vector3(0.45, -0.61, 0.16),
+		"salute": Vector3(0.98, -0.67, 0.05), "elbow": Vector3(-0.22, -0.38, -0.61), "wave": Vector3(1.0, -0.2, -0.94),
+		"faces": {
+			"peek": {"species_quirk": 0.86, "cheer_grin": 0.49},
+			"launch": {"cheer_grin": 0.70, "species_quirk": 0.84, "shout_open": 0.27},
+			"touchdown": {"blink": 0.96, "wince_squint": 0.5, "brace_grimace": 0.4},
+			"salvage": {"cheer_grin": 1.0, "species_quirk": 0.90, "shout_open": 0.32},
+			"vault_grin": {"cheer_grin": 1.0, "shout_open": 0.43, "blink": 0.81, "species_quirk": 0.73},
+		},
+	},
+	"remembered_cannon": {
+		"breath_hz": 0.34, "ear_gain": 0.95, "crest_gain": 0.45, "goggles_gain": 0.70, "tail_gain": 0.75, "head_snap": 0.95,
+		"scope_lift": 0.074, "tempo": 0.82, "backlight": Color(0.70, 0.93, 0.91),
+		"peek": Vector3(0.05, 2.75, 0.0), "bank": 0.67, "crouch": 0.78, "rise": 0.62, "ear_pin": 0.0,
+		"air_l": Vector3(0.48, 0.59, -0.09), "air_r": Vector3(0.48, -0.59, 0.09),
+		"salute": Vector3(0.65, -0.54, 0.21), "elbow": Vector3(0.26, 0.12, -0.86), "wave": Vector3(0.44, 0.15, 0.99),
+		"faces": {
+			"peek": {"aperture_iris": 0.53, "species_quirk": 0.81},
+			"launch": {"aperture_iris": 0.44, "species_quirk": 0.94},
+			"touchdown": {"blink": 0.91, "aperture_iris": 0.93, "species_quirk": 1.0},
+			"salvage": {"aperture_iris": 0.63, "cheer_grin": 0.81, "species_quirk": 0.91},
+			"vault_grin": {"aperture_iris": 0.34, "cheer_grin": 1.0, "species_quirk": 1.0},
+		},
+	},
+	"line_splicer": {
+		"breath_hz": 0.45, "ear_gain": 1.40, "crest_gain": 0.55, "goggles_gain": 0.90, "tail_gain": 1.45, "head_snap": 1.25,
+		"tempo": 1.09, "backlight": Color(0.95, 0.87, 0.91),
+		"peek": Vector3(0.10, 2.48, 0.34), "bank": 1.10, "crouch": 1.02, "rise": 1.20, "ear_pin": 0.93,
+		"tail": Vector3(0.33, 0.23, 0.62), "tip": Vector3(-0.12, 0.12, 0.93),
+		"yaw_limit": Vector2(-PI, deg_to_rad(10.0)),
+		"air_l": Vector3(0.27, 1.07, -0.17), "air_r": Vector3(0.84, -0.46, 0.12),
+		"salute": Vector3(0.79, -0.60, 0.02), "elbow": Vector3(-0.33, -0.64, -0.36), "wave": Vector3(0.6, -0.13, 0.42),
+		"faces": {
+			"peek": {"cheer_grin": 0.36, "species_quirk": 0.98, "shout_open": 0.25},
+			"launch": {"shout_open": 0.92, "species_quirk": 0.6},
+			"touchdown": {"blink": 0.95, "brace_grimace": 0.58, "wince_squint": 0.3},
+			"salvage": {"cheer_grin": 0.90, "species_quirk": 0.82, "shout_open": 0.59},
+			"vault_grin": {"cheer_grin": 0.82, "shout_open": 0.87, "blink": 0.23, "species_quirk": 0.95},
+		},
+	},
+}

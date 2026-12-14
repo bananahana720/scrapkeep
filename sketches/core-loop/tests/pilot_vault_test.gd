@@ -1,12 +1,21 @@
 extends SceneTree
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Glance := preload("res://src/presentation/pilot_glance.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
 const Live := preload("res://src/presentation/pilot_liveliness.gd")
 const Vault := preload("res://src/presentation/pilot_vault.gd")
 const T := preload("res://tests/support/t.gd")
+
+class Rider extends RefCounted:
+	var state := BallState.new()
+
+	func drive_heading() -> Vector3:
+		return Vector3.FORWARD
+
 
 var _t := T.new("pilot_vault_test")
 var _vault: Vault
@@ -29,7 +38,7 @@ func _run() -> void:
 	var seat: Dictionary = hero.fit_pilot_into(pod, "pylon_engineer", Color.WHITE)
 	_skel = seat.pilot.find_children("*", "Skeleton3D", true, false)[0]
 	_face.bind(seat.pilot, "pylon_engineer")
-	_vault = Vault.new(_skel, _state, _events, _face, func(): return _wish)
+	_vault = Vault.new(_skel, _state, _events, _face, func(): return _wish, Live.SPECIES_PROFILES.pylon_engineer)
 	for hz in [60, 90, 120]:
 		_trace(hz)
 		_drive_trace(hz)
@@ -42,6 +51,7 @@ func _run() -> void:
 	_t.check("unseating the pilot drops her movement and pickup listeners",
 		_events.jumped.get_connections().is_empty() and _events.landed.get_connections().is_empty()
 		and _events.scrap_collected.get_connections().is_empty())
+	_roster(hero)
 	_events.free()
 	hero.free()
 	quit(_t.verdict())
@@ -230,3 +240,103 @@ func _turn_clearance(live: SkeletonModifier3D, hz: int) -> void:
 		var tip := _skin(&"tail.02") * Vector3(-0.627, 0.062, 0.314)
 		worst = maxf(worst, tip.length())
 	_t.check("the tail clears the glass on a hard turn at %d Hz" % hz, worst < Live.DOME_CLEARANCE_RADIUS_M)
+
+
+func _roster(hero: Node) -> void:
+	var poses := {}
+	var faces := {}
+	for pilot in ClassDef.all():
+		var id: String = pilot.id
+		var pod := Node3D.new()
+		root.add_child(pod)
+		var seat: Dictionary = hero.fit_pilot_into(pod, id, pilot.color)
+		var glance: Glance = Glance.seat(seat.pilot, id)
+		_face = Reactions.driver_for(seat.pilot, id)
+		var live := glance.liveliness()
+		live.set("reduced_motion_override", 0)
+		_skel = glance.get_skeleton()
+		var rider := Rider.new()
+		# Bind the live pilot twice to catch both a missing seat and duplicate listeners.
+		var bus := GameEvents.new()
+		live.bind_travel(rider, bus, _face)
+		live.bind_travel(rider, bus, _face)
+		var signals := [bus.jumped, bus.landed, bus.scrap_collected, bus.vault_kicked, bus.rocket_jumped, bus.shield_vaulted]
+		_t.check(id + " has one listener per travel event", signals.all(func(sig): return sig.get_connections().size() == 1))
+		_vault = Vault.new(_skel, _state, _events, _face, func(): return _wish, live.profile())
+		for hz in [60, 90, 120]:
+			_cast_trace(id, hz, poses, faces)
+		_resting_glance(id, glance, live)
+		Reactions.reset_driver(seat.pilot)
+		_face = Reactions.driver_for(seat.pilot, id)
+		live.set("reduced_motion_override", 0)
+		_resting_glance(id + " after restoring motion", glance, live)
+		pod.free()
+		_t.check(id + " leaves no travel listeners", signals.all(func(sig): return sig.get_connections().is_empty()))
+		bus.free()
+	_t.eq("each pilot has a distinct airborne silhouette", poses.size(), ClassDef.all().size())
+	_t.eq("each pilot has a distinct landing expression", faces.size(), ClassDef.all().size())
+
+
+func _cast_trace(id: String, hz: int, poses: Dictionary, faces: Dictionary) -> void:
+	var label := "%s at %d Hz " % [id, hz]
+	_face.reset()
+	_vault.reset()
+	_wish = Vector3.ZERO
+	var speed := Vector3.FORWARD * 16.0
+	var coast := _advance(hz, 0.45, true, speed)
+	_wish = Vector3(0.5, 0.0, -0.86)
+	var lead := _advance(hz, 0.067, true, speed)
+	var bank := _advance(hz, 0.4, true, speed)
+	_t.check(label + "looks before dropping the inside shoulder",
+		lead.gaze.x > 0.42 and lead.head.x < 0.45 * bank.head.x and bank.shoulders > 0.14 and _vault.yoke_roll() < -0.20)
+	_wish = Vector3.FORWARD
+	var run := _advance(hz, 0.80, true, speed)
+	_t.check(label + "tucks at speed without changing travel", run.head.z < coast.head.z - 0.03 and _state.velocity == speed)
+	for count in [1, 2, 3]:
+		_events.scrap_collected.emit(1, Vector3.ZERO, count)
+	var salute := _advance(hz, 0.27, true, speed)
+	_t.check(label + "keeps a hand on the yoke for the pickup", salute.grips == Vector2(1, 0) and _face.active_event() == "salvage")
+	var up := Vector3(0.0, 8.0, -13.0)
+	for vault in [_events.rocket_jumped, _events.shield_vaulted, _events.vault_kicked]:
+		vault.emit(Vector3.ZERO, 15.0)
+		var push := _advance(hz, 0.10, false, up)
+		_t.check(label + "pushes off with one hand for " + String(vault.get_name()),
+			push.grips.x < 0.02 and push.grips.y > 0.98 and _face.active_event() == "launch")
+	_events.vault_kicked.emit(Vector3.ZERO, 15.0)
+	_events.jumped.emit(true)
+	var kick := _advance(hz, 0.10, false, up)
+	_t.check(label + "keeps the wall kick when a jump arrives in the same tick", kick.grips == Vector2(0, 1))
+	var air := _advance(hz, 0.38, false, up)
+	_t.check(label + "opens both arms aloft", air.grips.length() < 0.02 and air.left.y > run.left.y + 0.12 and air.right.y > run.right.y + 0.12)
+	_advance(hz, 0.24, false, Vector3(0.0, -12.0, -13.0))
+	_events.landed.emit(14.0)
+	var hit := _advance(hz, 0.1, true, Vector3.ZERO)
+	_t.check(label + "catches the impact and blinks", hit.head.z < air.head.z - 0.10 and _face.current_weights().blink > 0.75)
+	var turn := _advance(hz, 0.57, true, Vector3.ZERO)
+	var smile := _face.current_weights()
+	_t.check(label + "shares a reaction over one shoulder",
+		turn.gaze.z > 0.70 and is_equal_approx(turn.grips.length(), 1.0) and smile.cheer_grin > 0.48)
+	if hz == 60:
+		poses[[air.left.snapped(Vector3.ONE * 0.04), air.right.snapped(Vector3.ONE * 0.04)]] = id
+		faces[Vector3(smile.cheer_grin, smile.shout_open, smile.species_quirk).snapped(Vector3.ONE * 0.05)] = id
+	if id == "remembered_cannon":
+		_t.check(label + "refocuses the iris", smile.aperture_iris > 0.25 and smile.aperture_iris < 0.5)
+	var calm := _advance(hz, 1.18, true, Vector3.ZERO)
+	_t.check(label + "settles back in the seat", calm.grips == Vector2.ONE and calm.gaze.z < -0.99 and _face.active_event() == "")
+	_face.trigger("player_hit")
+	_events.jumped.emit(false)
+	_advance(hz, 0.09, false, up)
+	_t.eq(label + "keeps the hit expression through takeoff", _face.active_event(), "player_hit")
+
+
+func _resting_glance(id: String, glance: Glance, live: SkeletonModifier3D) -> void:
+	_face.reset()
+	var behind := _skel.global_transform * Vector3(-2, 0, 6)
+	for i in 216:
+		glance.observe(true, behind, 1.0 / 60.0)
+	_t.check(id + " acknowledges a camera on the left", glance.turn < -0.85 and _face.active_event() == "peek")
+	live.set("reduced_motion_override", 1)
+	_face.set_reduced_motion(true)
+	glance.observe(true, behind, 1.0 / 60.0)
+	_t.check(id + " rests immediately with reduced motion",
+		is_zero_approx(glance.turn) and _face.active_event() == "" and not _face.trigger("salvage") and _face.trigger("player_hit"))
