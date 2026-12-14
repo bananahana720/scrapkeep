@@ -36,21 +36,31 @@ rock = mix(rock, vec3(0.092, 0.065, 0.085), bank * stain * 0.57);
 rock *= max(0.12, 0.86 + 0.23 * ledge - 0.52 * cleft + 1.44 * (chip - 0.47));
 
 // Windblown sand settles in the low bands, leaving broad sweeps of bedrock.
-float sand_depth = 0.22 * fold + 0.27 * eddy + 0.17 * floor_tile.r + 0.07 * gravel.r + 0.27 * (1.0 - mineral);
+float sand_depth = 0.14 * fold + 0.23 * eddy + 0.28 * floor_tile.r + 0.16 * gravel.r + 0.19 * (1.0 - mineral);
 float dust = smoothstep(0.34, 0.68, sand_depth);
 vec3 sand = mix(vec3(0.48, 0.245, 0.130), vec3(0.83, 0.559, 0.324), dust);
 float drift = smoothstep(0.29, 0.69, 0.64 * eddy + 0.36 * floor_tile.r);
+vec3 silt = texture(noise_texture, crosswind.yx * vec2(0.18, 0.27) + 0.09 * floor_tile.r).rgb;
 float grain = mix(gravel.b, floor_tile.b, drift);
-sand *= max(0.23, 1.0 + (grain - 0.5) * mix(0.45, 1.93, drift));
+float chips = smoothstep(0.48, 0.67, 0.68 * silt.g + 0.32 * gravel.r);
+sand *= max(0.23, 1.0 + (grain - 0.5) * mix(0.53, 1.93, drift) + detail * (silt.b - 0.50) * 1.29);
 // Ragged fans of broken bedrock reach into the sand ahead of each steep wall.
 float fan = smoothstep(0.36, 0.80, v_scarp + 0.63 * (floor_tile.r - 0.5) + 0.32 * (gravel.r - 0.5));
 float bare = max(max(bank, fan), 0.91 * (1.0 - smoothstep(0.36, 0.59, sand_depth)));
 rock *= 1.0 + fan * (0.81 * (floor_tile.g - 0.5) - 0.08);
 vec3 stone = mix(sand, rock, bare);
+stone = mix(stone, rock * (0.42 + 1.20 * silt.r), chips * detail * (0.35 + 0.54 * fan));
+// Moisture darkens the low, broken banks. Salt dries above the high-water line.
+float mark = p.y + 1.61 * (floor_tile.r - 0.48) + 0.49 * (silt.g - 0.45);
+float seep = (1.0 - smoothstep(-1.7, 1.34, mark)) * v_scarp;
+stone *= mix(vec3(1.0), vec3(0.39, 0.53, 0.61), seep);
+stone += vec3(0.24, 0.17, 0.072) * v_scarp * chips * (1.0 - smoothstep(0.08, 0.47, abs(mark - 0.54)));
 vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
 vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
 ALBEDO = mix(distant, stone, 0.49 + 0.51 * detail) * tint * mix(vec3(1.0), macrov, 0.60);
-ROUGHNESS = mix(0.89, 0.70 + 0.17 * chip, bare);
+float sunward = smoothstep(0.0, 0.91, dot(face, vec3(-0.54, 0.66, -0.52)));
+EMISSION = stone * vec3(0.17, 0.106, 0.057) * sunward * (0.48 + 0.52 * bare);
+ROUGHNESS = mix(0.89, 0.70 + 0.17 * chip, bare) - 0.31 * seep;
 SPECULAR = 0.27;
 AO = 1.0 - 0.38 * cleft * bare;
 AO_LIGHT_AFFECT = 0.4;
