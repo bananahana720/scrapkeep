@@ -488,7 +488,7 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 			_next_attack = clock + cadence
 		else:
 			_next_attack = clock + 0.25
-	ship.brace_cranes(_cranes[0].get("hazard"), _cranes[1].get("hazard"))
+	ship.brace_cranes(_cranes[0].get("hazard"), _cranes[1].get("hazard"), delta)
 	for i in 2:
 		_step_crane(i, delta, ball)
 		if not ctx.flow.in_play():
