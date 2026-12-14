@@ -206,7 +206,7 @@ const DRIVEN_LAYERS := ["stripe", "stripe_motion", "motion", "motion_under"]
 enum Drive { PASS, RADIAL, LANE, DOTS, CHEVRON, CURTAIN }
 const FAR := 1.0e9
 const CURTAIN_STEPS := 24
-const FILL_STENCIL := {"fill": 1, "area": 2, "swept": 4, "run": 8, "live": 16, "reach": 32}
+const FILL_STENCIL := {"fill": 1, "area": 2, "swept": 4, "run": 8, "live": 16, "reach": 32, "crowd": 64}
 const FILL_SORT := {"area": -6000.0, "reach": -5000.0, "fill": -4000.0, "run": -3000.0, "swept": -2000.0, "live": -1000.0}
 
 
@@ -733,6 +733,24 @@ static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
 		var trace := _mark("trace", "motion", trace_tone(tone), arc["tris"], {"points": arc["points"]})
 		trace["abs"] = true
 		out.append(trace)
+
+
+static func crowd_marks(d: Dictionary) -> Array:
+	var tone := Color(d["tone"], EDGES_FILL if look() == "edges" else 1.0)
+	var out := [_mark("area", "stripe", tone, _footprint(d))]
+	var h: float = d["reach"]
+	if h <= 0.05 or d["form"] != "lane":
+		return out
+	# Keep the jump height at the attacking end, clear of the rolling ball.
+	var posts := PackedVector3Array()
+	for side: float in [-1.0, 1.0]:
+		var rim: float = side * d["half_width"]
+		var at := _lane_at(d, 0.0, rim)
+		_wall(posts, at, _lane_at(d, 0.0, rim - side * 0.065), maxf(0.0, h - 0.38), h)
+		_wall(posts, at, _lane_at(d, 0.0, rim - side * 0.32), h - 0.09, h)
+		_wall(posts, at, _lane_at(d, 0.32, rim), h - 0.09, h)
+	out.append(_mark("band", "fence", Color(d["tone"], CLEAR_RAIL_ALPHA), posts, {"height": h}))
+	return out
 
 
 static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
@@ -1385,6 +1403,9 @@ class Painter:
 	static var _warmed := false
 
 	static func mark_key(fill_class: String, stripes: bool, priority: int, governed: bool) -> String:
+		# Crowd warnings share one material. The instance selects a density-scaled fill or an exempt rim.
+		if fill_class == "crowd":
+			governed = false
 		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, soft_on()]
 
 	static func mark_material(fill_class: String, stripes: bool, priority: int, governed: bool) -> ShaderMaterial:
@@ -1399,21 +1420,27 @@ class Painter:
 			code += "#define DEPTH_AWARE\n"
 		if FILL_STENCIL.has(fill_class):
 			code += "stencil_mode read, write, compare_not_equal, %d;\n" % FILL_STENCIL[fill_class]
-		code += "#include \"res://assets/shaders/telegraph_mark.gdshaderinc\"\n"
+		if fill_class == "crowd":
+			code += "#include \"res://assets/shaders/horde_lane.gdshaderinc\"\n"
+		else:
+			code += "#include \"res://assets/shaders/telegraph_mark.gdshaderinc\"\n"
 		var shader := Shader.new()
 		shader.code = code
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.render_priority = priority
-		mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
 		mat.set_shader_parameter("lens", Vector2(FENCE_CLEAR, FENCE_FULL) if fill_class == "fence" else Vector2(LENS_CLEAR, LENS_FULL))
 		mat.set_shader_parameter("ink_col", Palette.CHARCOAL)
-		mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)
-		mat.set_shader_parameter("is_fence", 1.0 if fill_class == "fence" else 0.0)
 		mat.set_shader_parameter("flash_scale", FlashGuard.info(1.0))
 		if depth:
 			mat.set_shader_parameter("depth_pull", DEPTH_PULL)
-		if stripes:
+		if fill_class == "crowd":
+			mat.set_shader_parameter("hazard_col", Palette.HAZARD)
+		else:
+			mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
+			mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)
+			mat.set_shader_parameter("is_fence", 1.0 if fill_class == "fence" else 0.0)
+		if stripes and fill_class != "crowd":
 			mat.set_shader_parameter("texture_albedo", stripe_texture())
 			mat.set_shader_parameter("uv1_scale", Vector3.ONE / (STRIPE_PITCH * sqrt(2.0)))
 			mat.set_shader_parameter("stripe_pitch", STRIPE_PITCH)
@@ -1430,6 +1457,10 @@ class Painter:
 		# Only driven stripe layers use a fill stencil. Their texture follows the active look.
 		var stripes := striped_on()
 		for fill_class in FILL_STENCIL:
+			if fill_class == "crowd":
+				if soft_on():
+					keys.append([fill_class, stripes, PRIORITY, false])
+				continue
 			for governed in [false, true]:
 				keys.append([fill_class, stripes, LIVE_PRIORITY if fill_class == "live" else PRIORITY, governed])
 		keys.append(["", false, LINE_UNDER_PRIORITY, false])
@@ -1671,6 +1702,36 @@ class Painter:
 		if governed > 0 and exempt > 0:
 			push_error("Painter: layer %s mixes governed and exempt roles; left ungoverned" % layer)
 		return governed > 0 and exempt == 0 and layer.begins_with("stripe")
+
+	func paint_crowd(marks: Array, half_angle: float) -> void:
+		area_class = "crowd"
+		motion_class = "crowd"
+		paint(marks, ["stripe", "fence"])
+		var inside: MeshInstance3D = _layers["stripe"]
+		var rim := _layer("stripe_motion")
+		rim.mesh = inside.mesh
+		rim.set_instance_shader_parameter("rim_only", true)
+		if half_angle > 0.0:
+			var fan := Vector2(sin(half_angle), cos(half_angle))
+			inside.set_instance_shader_parameter("fan", fan)
+			rim.set_instance_shader_parameter("fan", fan)
+		# Both meshes carry world coordinates. Use their shared origin so camera motion
+		# cannot overtake the time order, even at opposite ends of a long dive.
+		inside.sorting_use_aabb_center = false
+		rim.sorting_use_aabb_center = false
+
+	func crowd_phase(length: float, half_width: float, progress: float, remaining: float) -> void:
+		var phase := Vector4(length, half_width, progress, remaining)
+		# Stencil accepts the first fragment. All interiors go before any rims, so a
+		# crossing has one fill and only the union's exposed outline survives.
+		for layer in ["stripe", "stripe_motion"]:
+			var view: MeshInstance3D = _layers[layer]
+			view.sorting_offset = (100.0 if layer == "stripe" else 200.0) + remaining
+			view.set_instance_shader_parameter("phase", phase)
+
+	func rush_body(along: float, reach: float) -> void:
+		for layer in ["stripe", "stripe_motion"]:
+			_layers[layer].set_instance_shader_parameter("runner", Vector2(along, reach))
 
 	func drive(values: Dictionary) -> void:
 		for layer in values:
