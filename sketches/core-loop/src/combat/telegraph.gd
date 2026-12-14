@@ -409,6 +409,10 @@ func _paint_motion() -> void:
 func _repaint() -> void:
 	if _painter == null:
 		return
+	if _ground_strike:
+		_painter.visible = progress < 1.0
+		if not _painter.visible:
+			return
 	_last_painted_progress = progress
 	_last_painted_age = age
 	if _crowd_warning:

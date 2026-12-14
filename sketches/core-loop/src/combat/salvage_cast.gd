@@ -2,16 +2,16 @@ extends RefCounted
 
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
 const FINISHES := [
-	{ "dye": Color("58627d"), "rough": 0.39, "metal": 0.67 },
-	{ "dye": Color("141320"), "rough": 0.91, "metal": 0.0 },
-	{ "dye": Color("d84e28"), "rough": 0.32, "metal": 0.12 },
-	{ "dye": Color("ff9e36"), "rough": 0.33, "metal": 0.12 },
-	{ "dye": Color("ffbf4c"), "rough": 0.22, "metal": 0.82, "gain": 2.6 },
+	{ "dye": Color("445781"), "rough": 0.28, "metal": 0.58, "rim": 0.52 },
+	{ "dye": Color("100e1c"), "rough": 0.91, "metal": 0.0 },
+	{ "dye": Color("fb4d23"), "rough": 0.24, "metal": 0.11, "rim": 0.34 },
+	{ "dye": Color("ffa320"), "rough": 0.27, "metal": 0.16, "rim": 0.38 },
+	{ "dye": Color("ffc457"), "rough": 0.18, "metal": 0.78, "rim": 0.94, "gain": 3.2 },
 	{ "dye": Color("fff2c8"), "rough": 0.61, "metal": 0.0, "gain": 1.7 },
-	{ "dye": Color("c1daf5"), "rough": 0.26, "metal": 0.76, "gain": 1.8 },
+	{ "dye": Color("bce6ff"), "rough": 0.2, "metal": 0.71, "rim": 1.0, "gain": 2.4 },
 	{ "dye": Color("ff5614"), "rough": 0.2, "metal": 0.0, "gain": 5.0 },
 	{ "dye": Color("ecd7a3"), "rough": 0.29, "metal": 0.36 },
-	{ "dye": Color("28b4ae"), "rough": 0.35, "metal": 0.15 },
+	{ "dye": Color("19dfd7"), "rough": 0.24, "metal": 0.13, "rim": 0.46 },
 	{ "dye": Color("59ffff"), "rough": 0.19, "metal": 0.0, "gain": 4.5 },
 ]
 
@@ -30,9 +30,12 @@ static func finishes(base: Color) -> Dictionary:
 	for index in FINISHES.size():
 		var row: Dictionary = FINISHES[index]
 		var dye: Color = row.dye.srgb_to_linear() / base.srgb_to_linear() * row.get("gain", 1.0)
-		metals.set_pixel(0, index, Color(1.0, row.rough, row.metal))
+		metals.set_pixel(0, index, Color(row.get("rim", 0.0), row.rough, row.metal))
 		for column in colors.get_width():
-			var shade := lerpf(0.19, 1.85, minf(column / 31.0, 1.0))
+			var exposure := minf(column / 31.0, 1.0)
+			var shade := lerpf(0.13, 1.87, exposure)
+			if row.has("rim"):
+				shade += smoothstep(0.72, 1.0, exposure) * row.rim * 2.6
 			var sample := dye * (1.0 if index in [GLASS, RIM, LENS] else shade)
 			sample.a = 1.0
 			colors.set_pixel(column, index, sample)
@@ -43,6 +46,11 @@ static func finish(material: StandardMaterial3D, maps: Dictionary) -> void:
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.albedo_texture = maps.color
 	material.metallic = 1.0
+	material.metallic_specular = 0.78
+	material.rim_enabled = true
+	material.rim = 0.86
+	material.rim_tint = 0.8
+	material.rim_texture = maps.metal
 	material.roughness = 1.0
 	material.metallic_texture = maps.metal
 	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
@@ -126,7 +134,7 @@ func _face(points: PackedVector3Array, paint: int) -> void:
 	center /= points.size()
 	for point in points:
 		var radial := (point - center).normalized()
-		var crown := (normal + radial * (0.38 if absf(normal.z) > 0.95 else 0.15)).normalized()
+		var crown := (normal + radial * (0.61 if absf(normal.z) > 0.95 else 0.28)).normalized()
 		var light := 0.24 + 0.14 * normal.y + 0.19 * radial.y + 0.07 * radial.z
 		if point.z < 0.6 and paint in [IRON, STEEL]:
 			light -= 0.1

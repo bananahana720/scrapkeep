@@ -146,8 +146,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_base_color = Color.WHITE
 	_material = Palette.solid(_base_color)
 	_material.vertex_color_use_as_albedo = true
-	_material.roughness = 0.88
-	_material.metallic_specular = 0.15
+	EnemyModelKit.dress_enamel(kind, _material)
 	_build_body()
 	_bells = CreatureRig.new(_visual_parent(), Fitting, _visual_parent(), half_height)
 	_build_tethers()

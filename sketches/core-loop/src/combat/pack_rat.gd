@@ -4,9 +4,9 @@ const BLUE := 11
 const EDGE := 12
 const HULL_GLOW := 0.12
 const PAINT := {
-	BLUE: Color("467edd"), EDGE: Color("8fcdff"), IRON: Color("464564"), RUBBER: Color("171627"),
-	BRASS: Color("ffbe35"), OCHRE: Color("dd6323"), BONE: Color("ffebb2"), STEEL: Color("b7d1ea"),
-	GLASS: Color("ffdb4b"),
+	BLUE: Color("409eff"), EDGE: Color("a8f3ff"), IRON: Color("303357"), RUBBER: Color("100f1e"),
+	BRASS: Color("ffce37"), OCHRE: Color("fc6920"), BONE: Color("fff5cd"), STEEL: Color("c8ebff"),
+	GLASS: Color("ffea54"),
 }
 
 
@@ -59,7 +59,7 @@ func _hull() -> ArrayMesh:
 func _dishes() -> ArrayMesh:
 	for side in [-1.0, 1.0]:
 		_side = side
-		_cast(_ring(0.615, 0.34, 0.363, 0.416, 10), -0.12, 0.27, BLUE, 0.12, EDGE)
+		_cast(_ring(0.615, 0.34, 0.363, 0.416, 10), -0.12, 0.27, BLUE, 0.2, EDGE)
 		_cast(_ring(0.615, 0.34, 0.306, 0.348, 10), 0.26, 0.285, IRON, 0.16, BRASS)
 		_cast(_ring(0.615, 0.34, 0.225, 0.255, 8), 0.28, 0.325, RUBBER, 0.29, OCHRE)
 		_cast(_ring(0.576, 0.31, 0.091, 0.107, 6), 0.31, 0.37, BRASS, 0.27, BONE)
@@ -104,5 +104,5 @@ func _face(points: PackedVector3Array, paint: int) -> void:
 	for index in range(start, _points.size()):
 		_points[index] *= Vector3(-1.0, 1.0, -1.0)
 		_normals[index] *= Vector3(-1.0, 1.0, -1.0)
-		var value := clampf(0.69 + _uvs[index].x, 0.64, 1.0)
+		var value := 1.0 if paint == GLASS else clampf(0.42 + 2.2 * _uvs[index].x, 0.45, 1.35)
 		_colors[index] = Color(color * value, color.a)
