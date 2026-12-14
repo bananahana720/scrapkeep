@@ -6,7 +6,7 @@ instance uniform vec3 mast;
 // Local X lies along the damage spoke. Z is tangent to the sweep.
 instance uniform vec3 sweep; // half length, floor height, direction
 instance uniform vec4 pulse; // wind-up, seconds live (negative before strike), motion clock, intensity
-varying float across;
+varying vec2 strip;
 varying float energy;
 
 float noise1(float n) {
@@ -78,20 +78,29 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 }
 
 void vertex() {
-	float width, gain, other_width, other_gain;
-	vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
-	vec3 next = strand(UV.x, VERTEX.y, VERTEX.x + 0.001, other_width, other_gain);
-	vec4 pos = MODELVIEW_MATRIX * vec4(p, 1.0);
-	vec2 tangent = (mat3(MODELVIEW_MATRIX) * (next - p)).xy;
-	vec2 normal = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.00001);
-	pos.xy += normal * VERTEX.z * width;
+	strip = vec2(2.0 * VERTEX.x - 1.0, VERTEX.z);
+	vec4 pos;
+	if (UV.x > 5.5) {
+		// A depth-tested halo gathers at the mast and dims as the charge leaves.
+		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);
+		pos.xy += strip * (2.1 + pulse.x * 0.85);
+		pos.z += 0.35;
+		energy = pulse.w * (pulse.y >= 0.0 ? 0.25 : 0.25 + 1.5 * pulse.x * pulse.x);
+	} else {
+		float width, gain, other_width, other_gain;
+		vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
+		vec3 next = strand(UV.x, VERTEX.y, VERTEX.x + 0.001, other_width, other_gain);
+		pos = MODELVIEW_MATRIX * vec4(p, 1.0);
+		vec2 tangent = (mat3(MODELVIEW_MATRIX) * (next - p)).xy;
+		vec2 normal = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.00001);
+		pos.xy += normal * strip.y * width;
+		energy = gain * pulse.w;
+	}
 	POSITION = PROJECTION_MATRIX * pos;
-	across = VERTEX.z;
-	energy = gain * pulse.w;
 }
 
 void fragment() {
-	float d = abs(across);
+	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
 	float halo = pow(max(1.0 - d, 0.0), 2.5);
 	float core = 1.0 - smoothstep(0.025, 0.19, d);
 	ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);

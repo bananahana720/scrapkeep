@@ -5,8 +5,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-var _spill := OmniLight3D.new()
-
 
 func _init() -> void:
 	name = "CraneField"
@@ -18,10 +16,6 @@ func _init() -> void:
 	material.render_priority = Threat.LINE_PRIORITY + 1
 	material_override = material
 	mesh = _ribbons()
-	_spill.light_color = Palette.HAZARD
-	_spill.omni_range = 8.0
-	_spill.shadow_enabled = false
-	add_child(_spill)
 
 
 func place(hazard, pivot: Vector3, head: Vector3, calm: bool) -> void:
@@ -38,9 +32,6 @@ func place(hazard, pivot: Vector3, head: Vector3, calm: bool) -> void:
 	var live_age: float = hazard.age - hazard.warn_seconds if hazard.is_live() else -1.0
 	var charge: float = hazard.warn_fraction()
 	var strength := FlashGuard.spike(0.5, 1.0)
-	# Light the working winch while it loads, then the floor beneath the magnet.
-	_spill.position = Vector3.DOWN * 1.6 if hazard.is_live() else mast + Vector3.UP * 0.35
-	_spill.light_energy = strength * (4.0 if hazard.is_live() else 0.9 + 5.5 * charge * charge)
 	set_instance_shader_parameter("mast", mast)
 	set_instance_shader_parameter("sweep", Vector3(half_span, floor_y, signf(hazard.a_to - hazard.a_from)))
 	set_instance_shader_parameter("pulse", Vector4(charge, live_age, age, strength))
@@ -53,8 +44,8 @@ static func _ribbons() -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	# Feed, coils, discharge, floor contact, filings, winch sparks.
-	var strips := [[3, 32], [3, 48], [7, 24], [1, 32], [40, 2], [30, 3]]
+	# Feed, coils, discharge, floor contact, filings, winch sparks, source glow.
+	var strips := [[3, 32], [3, 48], [7, 24], [1, 32], [40, 2], [30, 3], [1, 1]]
 	for family in strips.size():
 		var row: Array = strips[family]
 		for k in row[0]:
