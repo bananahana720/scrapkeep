@@ -32,6 +32,7 @@ func _run() -> void:
 	await _run_status()
 	await _reticle()
 	await _edge_markers()
+	_marker_camera()
 	_companion()
 	await _ability_bar()
 	quit(_t.verdict())
@@ -264,6 +265,9 @@ class _World:
 
 
 class _Flow:
+	func state_name() -> String:
+		return "boss"
+
 	func in_play() -> bool:
 		return true
 
@@ -273,10 +277,63 @@ class _CameraRig:
 
 
 class _Game:
+	var ctx := {"boss": _Boss.new()}
 	var world := _World.new()
 	var player := _Player.new()
 	var flow := _Flow.new()
 	var camera := _CameraRig.new()
+
+
+class _Boss:
+	var at := Vector3(0, 1.5, -30)
+
+	func plate_targets() -> Array:
+		return [{"at": at, "what": "magnet"}]
+
+
+func _marker_camera() -> void:
+	var view := SubViewport.new()
+	view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	view.size = Vector2i(1600, 900)
+	root.add_child(view)
+	var size := Vector2(view.size)
+	var rig := Camera3D.new()
+	var shot := Camera3D.new()
+	view.add_child(rig)
+	view.add_child(shot)
+	rig.position = Vector3(12, 1.5, 0)
+	shot.position = Vector3(-12, 1.5, 0)
+	var game := _Game.new()
+	game.camera.cam = rig
+	var marks := EdgeMarkers.new()
+	marks.game = game
+	marks.objective_id = "shoot_magnets"
+	marks.set_process(false)
+	view.add_child(marks)
+	var target: Vector3 = game.ctx.boss.at
+	shot.make_current()
+	var shown := marks.markers(size)
+	var centre: Vector2 = shot.unproject_position(target)
+	_t.check("a second camera puts the magnet brackets on its own projection", shown.size() == 1 and shown[0].has("box")
+		and shown[0].box.get_center().distance_to(centre) < 1.0 and centre.distance_to(rig.unproject_position(target)) > 100.0, str(shown))
+	shot.position.x = 90.0
+	shown = marks.markers(size)
+	_t.check("the shot's left edge carries the offscreen magnet", shown.size() == 1 and shown[0].has("dir")
+		and shown[0].dir.x < -0.99 and shown[0].at.x < size.x * 0.1, str(shown))
+	rig.make_current()
+	shown = marks.markers(size)
+	_t.check("returning to the rig restores its brackets", shown.size() == 1 and shown[0].has("box")
+		and shown[0].box.get_center().distance_to(rig.unproject_position(target)) < 1.0, str(shown))
+	game.world.terrain.current = _Map.new([{"kind": "cracked_wall", "id": "w1", "at": target}])
+	shot.position = rig.position
+	shot.fov = 15.0
+	shot.make_current()
+	marks.note_pockets(size)
+	_t.check("a door outside the current lens stays hidden", marks.discovered.is_empty(), str(marks.discovered))
+	rig.make_current()
+	marks.note_pockets(size)
+	_t.eq("a wider lens at the same pose uncovers the door", marks.discovered.size(), 1)
+	view.free()
 
 
 func _edge_markers() -> void:

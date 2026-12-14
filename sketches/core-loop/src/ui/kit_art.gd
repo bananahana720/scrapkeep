@@ -1,0 +1,120 @@
+extends RefCounted
+
+const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+
+
+const SIZE := Vector2(448.0, 524.0)
+const PICTURE := Rect2(14.0, 14.0, 420.0, 274.0)
+const SOCKET := Rect2(30.0, 265.0, 76.0, 76.0)
+const GLOW := preload("res://assets/ui/kit_glow.svg")
+const GLINT_PERIOD := 2.1
+const FLUTTER := {
+	"picture": preload("res://assets/ui/kit_flutter.svg"),
+	"mark": preload("res://assets/ui/kit_flutter_mark.svg"),
+	"ink": Color("80ffdf"),
+	"shadow": Color("122a30"),
+	"lights": [Vector2(64, 115), Vector2(215, 53), Vector2(355, 107)],
+	"tap": "sparks", "hold": "Hold", "charged": "pulses",
+}
+const LANCE := {
+	"picture": preload("res://assets/ui/kit_lance.svg"),
+	"mark": preload("res://assets/ui/kit_lance_mark.svg"),
+	"ink": Color("ffbd67"),
+	"shadow": Color("321e27"),
+	"lights": [Vector2(94, 216), Vector2(229, 131), Vector2(370, 49)],
+	"tap": "bolt", "hold": "Hold longer", "charged": "piercing lance",
+}
+const CARDS := {
+	"s_static_flutter": FLUTTER, "p_static_flutter": FLUTTER,
+	"s_rail_lance": LANCE, "p_rail_lance": LANCE,
+}
+
+
+static func for_node(id: String) -> Dictionary:
+	return CARDS.get(id, {})
+
+
+static func pick_key(key: String, focused: bool) -> String:
+	if not Glyphs.is_pad():
+		return key
+	if focused:
+		return "pad_a"
+	return "pad_dl" if key == "key_1" else "pad_dr"
+
+
+static func comparisons(node: Dictionary, art: Dictionary) -> Array:
+	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
+	return [
+		["Tap", str(stats.get("spark_count", 1)), art.tap],
+		[art.hold, str(stats.get("charge_pulses", 1)), art.charged],
+	]
+
+
+static func glint(canvas: CanvasItem, art: Dictionary, clock: float) -> void:
+	for i: int in art.lights.size():
+		var phase := (clock - i * 0.46) / 0.72
+		if phase <= 0.0 or phase >= 1.0:
+			continue
+		var at: Vector2 = PICTURE.position + art.lights[i]
+		var shine := sin(phase * PI)
+		var r := 46.0 * shine
+		canvas.draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, Color(art.ink, shine * 0.75))
+		var points := PackedVector2Array()
+		for j in 8:
+			var length := r * (1.0 if j % 4 == 0 else 0.77 if j % 2 == 0 else 0.13)
+			points.append(at + Vector2.from_angle(PI * j / 4.0 + phase * 0.65 - 0.32) * length)
+		canvas.draw_colored_polygon(points, Color(Color.WHITE, shine))
+
+
+static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float) -> void:
+	var edge := Palette.SODIUM if lit else Palette.COPPER
+	var frame := Rect2(Vector2.ZERO, SIZE)
+	if lit:
+		_draw_corners(canvas, frame.grow(7.0 + 3.0 * lift))
+	canvas.draw_rect(frame.grow(-13.0), art.shadow)
+	canvas.draw_texture_rect(art.picture, PICTURE, false)
+	canvas.draw_rect(PICTURE, Color(0.05, 0.06, 0.10, 0.76), false, 3.0)
+	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.0)
+	# The small tab identifies the original ability. The socket holds what it becomes.
+	var tab := Rect2(24, 24, 52, 52)
+	UiDraw.pill(canvas, tab, Palette.CHARCOAL, Palette.COPPER)
+	var id := String(node.get("icon", ""))
+	canvas.draw_texture_rect(Icons.texture(id), tab.grow(-2.0), false, Icons.tint(id, Palette.SAND))
+	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, edge)
+	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
+	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Palette.LEDGER_CREAM)
+	for i in rows.size():
+		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0)
+	var at := Vector2(SIZE.x * 0.5, SIZE.y - 41.0)
+	for side: float in [-1.0, 1.0]:
+		var start := at + Vector2.RIGHT * side * 51.0
+		canvas.draw_line(start, at + Vector2.RIGHT * side * 184.0, Color(edge, 0.58), 1.5)
+		if lit:
+			var tip := at + Vector2.RIGHT * side * (31.0 + 4.0 * (1.0 - lift))
+			canvas.draw_colored_polygon(PackedVector2Array([tip, start + Vector2(0, -10), start + Vector2(0, 10)]), edge)
+	Keycap.draw(canvas, at, pick_key(key, lit), Palette.CHARCOAL if lit else Palette.LEDGER_CREAM, 42.0,
+		Palette.LEDGER_CREAM if lit else Palette.CHARCOAL, edge)
+
+
+static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float) -> void:
+	var strip := Rect2(28.0, y - 25.0, SIZE.x - 56.0, 50.0)
+	canvas.draw_colored_polygon(UiDraw.chamfer_poly(strip, 6.0), Color("0b111880"))
+	UiDraw.text(canvas, 44.0, y, row[0], 20, Palette.SAND)
+	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(168, y + 14), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, 38, ink)
+	UiDraw.text(canvas, 220.0, y, row[2], UiTokens.LABEL, Palette.LEDGER_CREAM)
+
+
+static func _draw_corners(canvas: Control, rect: Rect2) -> void:
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var p := rect.get_center() + rect.size * Vector2(sx, sy) * 0.5
+			var line := PackedVector2Array([p - Vector2(sx * 44, 0), p - Vector2(sx * 8, 0), p - Vector2(0, sy * 8), p - Vector2(0, sy * 44)])
+			canvas.draw_polyline(line, UiDraw.OUTLINE, 9.0, true)
+			canvas.draw_polyline(line, Palette.SODIUM, 5.0, true)
+			canvas.draw_polyline(line, Palette.LEDGER_CREAM, 2.0, true)
