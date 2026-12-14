@@ -131,9 +131,10 @@ func _playback(capture: String) -> void:
 	var display = game.presentation.title_stage
 	_t.check("bots and tests never autoplay", not display.intro_autoplay and not display.intro_playing())
 	var bodies := _bodies(root)
-	var rows := ["sable"]
-	if capture != "" and OS.get_environment("TTL_INTRO_ROWS") != "":
-		rows = OS.get_environment("TTL_INTRO_ROWS").split(",")
+	var rows := TitleIntros.ROWS.filter(func(row): return row.kind == "pilot").map(func(row): return row.id)
+	if capture != "":
+		var requested := OS.get_environment("TTL_INTRO_ROWS")
+		rows = requested.split(",") if requested != "" else ["sable"]
 	for id in rows:
 		await _play_row(game, display, String(id), capture)
 	await _workshop_key(game, display)
@@ -227,6 +228,14 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 		var middle: float = at + float(shots[i].bars) * TitleIntros.BAR * 0.5
 		player.advance(middle - player.clock)
 		kinds.append(player.shot_kind())
+		if TitleIntros.row(id).kind == "pilot" and player.shot_kind() in ["hero", "card"]:
+			var pod := display.stage.get_node("IntroSet/Subject") as Node3D
+			var portrait := pod.find_child("TitlePortrait", true, false) as SkeletonModifier3D
+			var lens := pod.global_position.direction_to(display.camera.global_position)
+			_t.check(id + " faces the lens in " + player.shot_kind(), portrait != null and portrait.active and -pod.global_basis.z.normalized().dot(lens) > 0.7)
+			if player.shot_kind() == "card":
+				var screen: Vector2 = display.camera.unproject_position(pod.global_position) / Vector2(display.viewport.size)
+				_t.check(id + " stays clear of the name card", screen.x > 0.2 and screen.x < 0.43, str(screen))
 		if String(shots[i].kind) == "postcard":
 			# The label over the tiny subject is a whole sentence with an arrow under its middle:
 			# one word read as a caption that had lost its words, and a box as a speech bubble.
@@ -277,6 +286,8 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 	_t.check(id + " removes its set and layer", display.stage.get_node_or_null("IntroSet") == null
 		and display.get_node_or_null("TitleIntroPlayer/TitleIntro") == null)
 	_t.check(id + " cuts back to the deck", display.camera.position.distance_to(held.origin) < 1.5)
+	var sun := display.stage.get_node("PosterSun") as Sprite3D
+	_t.check(id + " restores the menu sky on skip", sun.visible and not sun.flip_h)
 
 
 func _check_postcard(display: Node) -> void:
