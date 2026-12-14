@@ -292,6 +292,9 @@ func _bowled_death() -> void:
 	var previous := Engine.physics_ticks_per_second
 	for hz in TICK_RATES:
 		Engine.physics_ticks_per_second = int(hz)
+		# Godot finishes the current batch of physics steps at the old rate.
+		await process_frame
+		await physics_frame
 		var enemy = _spawn("chaser")
 		await _frames(2)
 		var parent: Node = enemy.get_parent()
@@ -324,6 +327,7 @@ func _bowled_death() -> void:
 			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x)
 		await _frames(int(hz))
 	Engine.physics_ticks_per_second = previous
+	await process_frame
 
 
 # A hit flinches a body at rest but never a committed wind-up.
