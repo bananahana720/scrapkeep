@@ -7,6 +7,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
+const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PartName := preload("res://src/ui/part_name.gd")
@@ -53,6 +54,7 @@ var _card_after := false
 
 
 func _initialize() -> void:
+	_check_crest()
 	_check_tiers()
 	_check_slice_hints()
 	_game = LegacyGame.new()
@@ -64,6 +66,26 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+
+
+func _check_crest() -> void:
+	for hz in [60, 90, 120]:
+		var probe := Ceremony.new()
+		probe.view = Ceremony.RewardView.new()
+		probe.add_child(probe.view)
+		for tick in hz:
+			probe.advance(Engine.time_scale / float(hz))
+		_report("ceremony clock", probe.view.now == 1000, "%d Hz gives %d ms" % [hz, probe.view.now])
+		probe.free()
+	var halfway := CrestCeremony.pose(0.45, -1.0, false)
+	_report("crest builds in order", halfway.plate == 1.0 and halfway.portrait == 1.0 and halfway.port > 0.0 and halfway.starboard == 0.0,
+		"the portrait lands before the wings slide in one by one")
+	var skip := CrestCeremony.pose(0.01, 0.0, false)
+	_report("skip completes the crest", skip.plate == 1.0 and skip.portrait == 1.0 and skip.port == 1.0 and skip.starboard == 1.0 and skip.strike == 1.0,
+		"the reveal starts with both wings attached")
+	var still := CrestCeremony.pose(0.0, -1.0, true)
+	_report("reduced motion", still == CrestCeremony.pose(1.0, 0.1, true) and still.starboard == 1.0 and still.strike == 0.0,
+		"the complete crest stays still through reveal")
 
 
 func _check_slice_hints() -> void:
@@ -149,7 +171,7 @@ func _physics_process(_delta: float) -> bool:
 		_report("deadline", false, "stuck in phase %s" % _phase)
 		return _finish()
 	if _ceremony != null:
-		_ceremony._process(1.0 / Engine.physics_ticks_per_second)
+		_ceremony.advance(1.0 / Engine.physics_ticks_per_second)
 	match _phase:
 		"boot":
 			_game.ctx.calm = true
@@ -243,7 +265,12 @@ func _physics_process(_delta: float) -> bool:
 				_report("synergy snaps", wired["link"] == "lit" and wired["tier"] == "reveal" and card["partner_icon"] == Ceremony.icon_of("pin_setter"),
 					"hairline_fracture after pin_setter (both Redjaw) completes %s: link %s, tier %s, partner glyph %s"
 						% [wired["synergy"], wired["link"], wired["tier"], card["partner_icon"]])
-				var crest: Dictionary = _ceremony.card_state(_ceremony.find_of(BossRules.CREST_PART, "boss"), int(_clock_ms), false)
+				var earned: Dictionary = _ceremony.find_of(BossRules.CREST_PART, "boss")
+				var crest: Dictionary = _ceremony.card_state(earned, int(_clock_ms), false)
+				_report("only the boss trophy assembles", not crest.crest and _ceremony.card_state(earned, 0, true).crest
+					and not _ceremony.card_state(_ceremony.find_of(BossRules.CREST_PART, "vault"), 0, true).crest
+					and not _ceremony.card_state(_ceremony.find_of("hairline_fracture", "boss"), 0, true).crest,
+					"cards, vaults and ordinary boss drops keep their usual presentation")
 				_report("crest card", crest["name"] == "Admiral's Crest" and crest["stamp"] == "TROPHY" and crest["verb"] == "Fleet property. Yours now.",
 					"Brindle's crest reveals as %s · %s, \"%s\"" % [crest["stamp"], crest["name"], crest["verb"]])
 				_next("short")
