@@ -470,8 +470,7 @@ func _check_wall(ground: Node, render: Node3D) -> void:
 	t.eq("wall: edge cell i = 799 matches the recomputed grid", _cell_bad(render, grid, 799, 400, white), 0)
 
 
-# The berm samples: every second vertex inside a berm footprint with a pylon-biting slope (old weight above 0) and a
-# one-slot neighbourhood, so a missing mask would tint it.
+# Sample every second biting vertex inside a berm with a one-slot neighbourhood.
 func _berm_samples(h: PackedFloat32Array, surface: PackedByteArray, mask: PackedByteArray) -> Array:
 	var out := []
 	var count := 0
@@ -509,35 +508,35 @@ func _wall_samples(h: PackedFloat32Array, surface: PackedByteArray, mask: Packed
 	return out
 
 
-# masked true: the berm samples wear their slot's colour (their old weight is above 0, so this is not vacuous) and
-# the wall samples outside the footprints wear the old-rule tint. masked false (the planted control, berm_rows = {}):
-# the same berm samples are tinted again, so the berm check would fail.
+# The empty-mask control must restore the old-rule tint at the same berm vertices.
+# Near the bite threshold a nonzero weight can disappear in a byte-rounded colour map.
 func _check_berms_and_walls(ground: Node, render: Node3D, surface: PackedByteArray, mask: PackedByteArray, masked: bool) -> void:
 	var h: PackedFloat32Array = ground.heights
 	var label := "mask on" if masked else "mask off (planted control)"
 	var berms := _berm_samples(h, surface, mask)
 	var walls := _wall_samples(h, surface, mask)
-	var berm_clean := 0
-	var berm_tinted := 0
+	var berm_bad := 0
+	var distinct := 0
 	for s in berms:
 		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]])
-		if _near(_pixel(render, -CELLS + 2 * s[0], -CELLS + 2 * s[1]), mult, TOL):
-			berm_clean += 1
-		else:
-			berm_tinted += 1
+		var ny := _ny(h, s[0], s[1])
+		var tinted := _expect(mult, ny, _old_weight(ny))
+		# Beyond two tolerances no colour can pass both the masked and unmasked checks.
+		if not _near(tinted, mult, 2.0 * TOL):
+			distinct += 1
+		var actual := _pixel(render, -CELLS + 2 * s[0], -CELLS + 2 * s[1])
+		if not _near(actual, mult if masked else tinted, TOL):
+			berm_bad += 1
 	var wall_bad := 0
 	for s in walls:
 		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]])
 		var ny := _ny(h, s[0], s[1])
 		if not _near(_pixel(render, -CELLS + 2 * s[0], -CELLS + 2 * s[1]), _expect(mult, ny, _old_weight(ny)), TOL):
 			wall_bad += 1
-	print("park_pit berms (%s): %d samples, %d untinted, %d tinted; %d wall samples, %d off the old-rule tint" % [label, berms.size(), berm_clean, berm_tinted, walls.size(), wall_bad])
-	t.check("park_pit berm samples: at least 150 (%s)" % label, berms.size() >= 150, str(berms.size()))
+	print("park_pit berms (%s): %d samples, %d distinct, %d off target, %d wall samples, %d off the old-rule tint" % [label, berms.size(), distinct, berm_bad, walls.size(), wall_bad])
+	t.check("park_pit mask changes at least 150 berm samples beyond rounding (%s)" % label, distinct >= 150, str(distinct))
 	t.check("park_pit wall samples: at least 100 (%s)" % label, walls.size() >= 100, str(walls.size()))
-	if masked:
-		t.eq("park_pit berm samples tinted with the mask on (the tint under-reports berm flanks by design)", berm_tinted, 0)
-	else:
-		t.eq("park_pit berm samples left untinted with the mask off", berm_clean, 0)
+	t.eq("park_pit berm samples off the expected colour (%s)" % label, berm_bad, 0)
 	t.eq("park_pit tall walls wear the old-rule tint (%s): samples off it" % label, wall_bad, 0)
 
 
