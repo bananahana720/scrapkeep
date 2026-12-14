@@ -144,6 +144,17 @@ static func apply(root: Node, role := "enemy", owned: Array = []) -> int:
 	return lined
 
 
+static func rider_material(view: MeshInstance3D, fallback: Material, lined: bool) -> Material:
+	var cut := BallLooks.rider_window(view)
+	if cut == null:
+		return fallback
+	if not lined:
+		return strip(cut)
+	if cut.next_pass == null:
+		cut.next_pass = _cut_ink(cut, "pilot")
+	return cut
+
+
 static func strip(mat: Material) -> Material:
 	if mat == null:
 		return null
@@ -153,6 +164,8 @@ static func strip(mat: Material) -> Material:
 			return source
 	if mat.next_pass == null or not mat.next_pass.has_meta("ink_role"):
 		return mat
+	if mat is ShaderMaterial and mat.has_meta(BallLooks.SOURCE_META) and mat.get_shader_parameter("held"):
+		return BallLooks.unlined_rider(mat)
 	var key := mat.get_instance_id()
 	if not _stripped.has(key) or not is_instance_valid(_stripped[key]):
 		var copy := mat.duplicate() as Material

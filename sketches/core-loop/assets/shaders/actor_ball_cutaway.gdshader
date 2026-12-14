@@ -7,11 +7,11 @@ uniform float metal = 0.0;
 uniform float rough = 0.8;
 // Linear light, already multiplied by its energy.
 uniform vec3 glow = vec3(0.0);
-uniform vec3 lining : source_color = vec3(0.84, 0.79, 0.68);
+uniform vec3 lining : source_color = vec3(0.73, 0.85, 0.83);
 // The inside of the plating is built, not bare: six longerons, two ring frames and a hub plate at
 // each axle, in big shapes that still read at play size and show the roll.
-uniform vec3 lining_frame : source_color = vec3(0.38, 0.42, 0.40);
-uniform vec3 lining_hub : source_color = vec3(0.56, 0.35, 0.20);
+uniform vec3 lining_frame : source_color = vec3(0.48, 0.62, 0.61);
+uniform vec3 lining_hub : source_color = vec3(0.70, 0.53, 0.32);
 uniform vec3 ink : source_color = vec3(0.14, 0.16, 0.16);
 uniform vec3 rim_bone : source_color = vec3(0.824, 0.773, 0.647);
 uniform vec3 rim_sky : source_color = vec3(0.769, 0.824, 0.910);
@@ -154,6 +154,18 @@ void fragment() {
 			base = mix(base, rim_bone, fresnel * 0.28);
 			emit += rim_sky * (fresnel * 0.46 * sky_facing);
 		}
+		// The backs of the outer fasteners catch the same cool bounce as the lining.
+		if (!inside && !held && !back_is_kit) {
+			float inner = smoothstep(0.25, 0.77, -facing);
+			base = mix(base, lining_frame, inner * 0.80);
+			emit += lining_frame * (inner * 0.48);
+		}
+		if (inside && facing > edge - 0.055 && !on_ink) {
+			float lip = smoothstep(edge - 0.055, edge - 0.024, facing);
+			base = mix(base, lining_hub, lip * 0.82);
+			emit += lining_hub * (lip * 0.53);
+			rough_out = mix(rough_out, 0.36, lip);
+		}
 		ALBEDO = base;
 		METALLIC = metal;
 		ROUGHNESS = rough_out;
@@ -167,13 +179,14 @@ void fragment() {
 		float around = atan(n.y, n.z) / 6.2831853;
 		float longeron = abs(fract(around * 6.0) - 0.5);
 		float frame = min(abs(abs(n.x) - 0.42), abs(n.x));
-		vec3 wall = mix(lining, lining * 0.88, step(0.5, fract(around * 6.0 + step(0.42, abs(n.x)) * 0.5)));
-		float rib_mask = 1.0 - step(0.055, longeron) * step(0.035, frame);
-		wall = mix(wall, lining_frame, rib_mask);
-		wall = abs(n.x) > 0.93 ? (abs(n.x) > 0.96 ? lining_hub : lining_frame) : wall;
+		// Keep the roll visible at the rim while the head and hands read against quiet enamel.
+		float shoulder = 1.0 - smoothstep(0.28, 0.96, -facing);
+		float rib = 1.0 - smoothstep(0.74, 1.0, min(longeron / 0.046, frame / 0.029));
+		vec3 wall = mix(lining, lining_frame, rib * (0.18 + 0.82 * shoulder));
+		wall = mix(wall, lining_hub, smoothstep(0.93, 0.96, abs(n.x)) * shoulder);
+		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
-		// Subtle warm workshop bounce inside the open shell keeps the pilot silhouette crisp in shade.
-		EMISSION = facing > edge ? vec3(0.0) : wall * 0.16;
+		EMISSION = facing > edge ? vec3(0.0) : wall * (0.42 - 0.28 * shoulder);
 		ROUGHNESS = 0.92;
 	}
 }

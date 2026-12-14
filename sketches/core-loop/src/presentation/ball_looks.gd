@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Palette := preload("res://src/core/palette.gd")
+
 const TODAY := "today"
 const LOOKS := {
 	"gyro": "res://assets/models/world_one/ball_look_gyro.glb",
@@ -12,9 +14,9 @@ const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
 const PILOT_NODE := "AnimatedPilot"
 const COCKPIT_RIG_NODE := "CraftCockpitRig"
-const WINDOW := 0.76
-const WINDOW_INK := 0.035
-const WINDOW_FRINGE := 0.11
+const WINDOW := 0.61
+const WINDOW_INK := 0.03
+const WINDOW_FRINGE := 0.085
 
 const CUTAWAY_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway.gdshader")
 const CUTAWAY_BANDS_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway_bands.gdshader")
@@ -316,6 +318,8 @@ static func is_occupant_root(node: Node) -> bool:
 static func _cut_kit(pod: Node, pilot: String) -> void:
 	var cuts := {}
 	var dome := pod.find_child("Dome", true, false)
+	var outer := pod.get_node_or_null("Gyro")
+	var inner := pod.get_node_or_null("Gyro/GyroInner")
 	var stack: Array[Node] = [pod]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -327,21 +331,34 @@ static func _cut_kit(pod: Node, pilot: String) -> void:
 		if view == null or view.mesh == null:
 			continue
 		var centre := _centre_in(view, pod)
+		var gimbal := view == outer or view == inner
 		for i in view.mesh.get_surface_count():
 			var was: Material = view.get_active_material(i)
 			if not _takes_window(was):
 				continue
 			var seat: float = LOW_SEAT_BACK.get(pilot, 9.0) if view == pod else 9.0
-			var key := [was, centre, seat]
+			var key := [was, centre, seat, view if gimbal else null]
 			if not cuts.has(key):
 				var cut := _windowed(was)
-				cut.set_shader_parameter("keep_within", KIT_KEEP_WITHIN)
+				# Both gimbals swing inside the seat's protected radius. Cut their near
+				# arcs with the plating and leave the far arcs moving behind the pilot.
+				cut.set_shader_parameter("keep_within", 0.0 if gimbal else KIT_KEEP_WITHIN)
+				if gimbal and was.resource_name == "rubber":
+					_finish_gimbal(cut, Palette.BRASS if view == outer else Palette.TURQUOISE)
 				cut.set_shader_parameter("back_is_kit", true)
 				cut.set_shader_parameter("tube", PLATING_RADIUS)
 				cut.set_shader_parameter("seat_back_top", seat)
 				cut.set_shader_parameter("centre_local", centre)
 				cuts[key] = cut
 			_wear(view, i, cuts[key])
+
+
+static func _finish_gimbal(cut: ShaderMaterial, finish: Color) -> void:
+	var bounce := finish.srgb_to_linear()
+	cut.set_shader_parameter("tint", finish)
+	cut.set_shader_parameter("metal", 0.52)
+	cut.set_shader_parameter("rough", 0.38)
+	cut.set_shader_parameter("glow", Vector3(bounce.r, bounce.g, bounce.b) * 0.22)
 
 
 static func _windowed(was: Material) -> ShaderMaterial:
@@ -391,6 +408,22 @@ static func _windowed(was: Material) -> ShaderMaterial:
 
 
 const RIDER_META := "ball_window"
+const UNLINED_META := "ball_window_unlined"
+
+
+static func rider_window(view: GeometryInstance3D) -> ShaderMaterial:
+	var worn = view.get_meta(RIDER_META, false)
+	return worn if worn is ShaderMaterial else null
+
+
+# Stripping a fitting for a horde leaves its window tied to the same rolling ball.
+static func unlined_rider(cut: ShaderMaterial) -> ShaderMaterial:
+	if not cut.has_meta(UNLINED_META):
+		var plain := cut.duplicate() as ShaderMaterial
+		plain.next_pass = null
+		cut.set_meta(UNLINED_META, plain)
+	return cut.get_meta(UNLINED_META)
+
 
 static func ride(look: String, roll: Node3D) -> void:
 	if roll == null or not PLATED.has(look):
@@ -404,6 +437,7 @@ static func ride(look: String, roll: Node3D) -> void:
 	var cuts: Dictionary = state.cuts
 	var by_src: Dictionary = state.by_src
 	var cut_list: Array = state.cut_list
+	var previous_count := cut_list.size()
 	if state.dirty:
 		state.dirty = false
 		(state.pending as Array).clear()
@@ -431,10 +465,15 @@ static func ride(look: String, roll: Node3D) -> void:
 						_cut_rider(node, cuts, by_src, cut_list)
 		pending.clear()
 	var centre := roll.global_position if roll.is_inside_tree() else Vector3.ZERO
-	if not state.has("last_centre") or (state["last_centre"] as Vector3) != centre:
+	if previous_count != cut_list.size() or not state.has("last_centre") or (state["last_centre"] as Vector3) != centre:
 		state["last_centre"] = centre
 		for cut in cut_list:
 			cut.set_shader_parameter("centre_at", centre)
+			var line := cut.next_pass as ShaderMaterial
+			if line != null and line.has_meta("ink_role"):
+				line.set_shader_parameter("centre_at", centre)
+			if cut.has_meta(UNLINED_META):
+				cut.get_meta(UNLINED_META).set_shader_parameter("centre_at", centre)
 
 
 static func _watch(child: Node, roll: Node3D) -> void:
@@ -445,8 +484,7 @@ static func _watch(child: Node, roll: Node3D) -> void:
 
 
 static func _skip_rider_node(node: Node) -> bool:
-	var n := String(node.name)
-	return n.begins_with("Part_") or n.begins_with("Foot_") or n.begins_with("Halo_")
+	return String(node.name).begins_with("Halo_")
 
 
 static func _skip_rider_part(node: Node) -> bool:
@@ -471,6 +509,7 @@ static func _cut_rider(node: GeometryInstance3D, cuts: Dictionary, by_src := {},
 	if node.material_override != null:
 		if _takes_window(node.material_override):
 			node.material_override = _rider(cuts, node.material_override, by_src, cut_list)
+			node.set_meta(RIDER_META, node.material_override)
 	elif multi != null and multi.multimesh != null and multi.multimesh.mesh != null:
 		var mesh: Mesh = multi.multimesh.mesh.duplicate()
 		for i in mesh.get_surface_count():

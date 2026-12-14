@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Accretion := preload("res://src/build/accretion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -54,6 +55,7 @@ func _run_all() -> void:
 	for pilot in _pilot_ids:
 		_mounted_cockpit(pilot)
 	_riders()
+	await _scrap()
 	_kept()
 	_glance()
 	quit(t.verdict())
@@ -189,14 +191,22 @@ func _plated(look: String) -> void:
 		t.check("%s: the window is on every surface of %s's rolling part" % [look, pilot], total > 0 and cut == total, "%d of %d" % [cut, total])
 		t.check("%s: an equipped paint reaches %s's plating" % [look, pilot], painted > 0)
 		t.check("%s: %s's plating wears the pilot's own enamel" % [look, pilot], enamelled > 0)
+		var gimbals := [pod.get_node_or_null("Gyro"), pod.get_node_or_null("Gyro/GyroInner")]
+		var open_rings := 0
 		var kit := 0
 		for view in _views(pod):
 			for i in view.mesh.get_surface_count():
 				var mat: Material = view.get_active_material(i)
+				if view in gimbals:
+					if _is_window(mat) and _inked(mat) and _number(mat, "keep_within") == 0.0 \
+							and _number(mat.next_pass, "keep_within") == 0.0 and is_equal_approx(_number(mat, "tube"), BallLooks.PLATING_RADIUS):
+						open_rings += 1
+					continue
 				if _is_window(mat):
 					kit += 1
 					if _number(mat, "keep_within") < 0.9:
 						t.check("%s: %s's cockpit is never cut" % [look, pilot], false, "keep_within %s" % mat.get_shader_parameter("keep_within"))
+		t.eq("%s: both of %s's moving gyro rings and their ink clear the cockpit" % [look, pilot], open_rings, 2)
 		t.check("%s: %s's outer kit takes the window" % [look, pilot], kit > 0)
 		var seat := 9.0
 		for i in (pod as MeshInstance3D).mesh.get_surface_count():
@@ -351,6 +361,68 @@ func _riders() -> void:
 	t.check("cutaway: a rider added later under a child is cut and shares the material", twin.material_override == cut)
 	t.eq("cutaway: the window follows the ball", cut.get_shader_parameter("centre_at"), roll.global_position)
 	t.eq("cutaway: riders add one material per look", (roll.get_meta(BallLooks.RIDER_META).cuts as Dictionary).size(), 3)
+	var part := Node3D.new()
+	part.name = "Part_hot_rivets"
+	var fitting := MeshInstance3D.new()
+	fitting.mesh = shared
+	fitting.material_override = steel
+	part.add_child(fitting)
+	var foot := Node3D.new()
+	foot.name = "Foot_diamond"
+	part.add_child(foot)
+	var plate := MeshInstance3D.new()
+	plate.mesh = BoxMesh.new()
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color.GOLD
+	plate.set_surface_override_material(0, brass)
+	foot.add_child(plate)
+	holder.add_child(part)
+	BallLooks.ride("cutaway", roll)
+	t.check("a new fitting on the rolling shell shares the window", fitting.material_override == cut)
+	var fixed := plate.get_active_material(0) as ShaderMaterial
+	t.check("a fitting's base clears the pilot even when equipped while stationary",
+		_is_window(fixed) and fixed.get_shader_parameter("centre_at") == roll.global_position)
+	InkOutline.apply(fitting, "pilot")
+	roll.position = Vector3(12.0, 3.0, 9.0)
+	BallLooks.ride("cutaway", roll)
+	t.check("the fitting's outline follows the moving window", _inked(cut) and cut.next_pass.get_shader_parameter("centre_at") == roll.global_position)
+	var unlined := InkOutline.strip(cut) as ShaderMaterial
+	roll.position += Vector3(6.0, 0.0, 1.0)
+	BallLooks.ride("cutaway", roll)
+	t.check("a fitting stripped for a horde still follows the window",
+		_is_window(unlined) and not _inked(unlined) and _inked(cut) and unlined.get_shader_parameter("centre_at") == roll.global_position)
+	roll.free()
+
+
+func _scrap() -> void:
+	var roll := Node3D.new()
+	root.add_child(roll)
+	var acc := Accretion.new()
+	acc.setup()
+	roll.add_child(acc)
+	var had_horde := root.has_meta("horde_active")
+	var previous = root.get_meta("horde_active", false)
+	for horde in [false, true, false]:
+		root.set_meta("horde_active", horde)
+		await physics_frame
+		acc.show_build(4.0, [], [], 1)
+		BallLooks.ride("cutaway", roll)
+		if not horde:
+			InkOutline.apply(acc, "pilot")
+		acc.show_build(4.0, [], [], 1)
+		roll.position += Vector3(3.0, 0.5, -1.0)
+		BallLooks.ride("cutaway", roll)
+		var clear := 0
+		for piece in acc.get_children():
+			if piece is MeshInstance3D:
+				var mat = piece.material_override
+				if _is_window(mat) and _inked(mat) != horde and mat.get_shader_parameter("centre_at") == roll.global_position:
+					clear += 1
+		t.eq("scrap keeps the moving window when the build refreshes (horde %s)" % horde, clear, Accretion.chunks_for(4.0))
+	if had_horde:
+		root.set_meta("horde_active", previous)
+	else:
+		root.remove_meta("horde_active")
 	roll.free()
 
 
@@ -452,6 +524,12 @@ class _Rider:
 		return Color.WHITE
 
 
+func _observe(glance: PilotGlance, still: bool, eye: Vector3, seconds: float) -> void:
+	var hz := Engine.physics_ticks_per_second
+	for i in roundi(seconds * hz):
+		glance.observe(still, eye, 1.0 / hz)
+
+
 # The pilot's glance back at the camera (pilot_glance.gd): only at rest, only toward a camera
 # behind, over the shoulder on the camera's side, and gone the moment the ball moves.
 func _glance() -> void:
@@ -468,14 +546,11 @@ func _glance() -> void:
 	var behind_right := skeleton.global_transform * Vector3(2.0, 1.0, 6.0)
 	var behind_left := skeleton.global_transform * Vector3(-2.0, 1.0, 6.0)
 	var ahead := skeleton.global_transform * Vector3(0.5, 1.0, -6.0)
-	for i in 120:
-		glance.observe(false, behind_right, 1.0 / 60.0)
+	_observe(glance, false, behind_right, 2.0)
 	t.eq("glance: a moving ball's pilot looks ahead", glance.turn, 0.0)
-	for i in int(PilotGlance.FIRST_AFTER * 60.0) - 6:
-		glance.observe(true, behind_right, 1.0 / 60.0)
+	_observe(glance, true, behind_right, PilotGlance.FIRST_AFTER - 0.1)
 	t.eq("glance: nothing before the ball has sat still a moment", glance.turn, 0.0)
-	for i in 40:
-		glance.observe(true, behind_right, 1.0 / 60.0)
+	_observe(glance, true, behind_right, 2.0 / 3.0)
 	t.check("glance: then over the right shoulder to a camera behind on the right", glance.turn > 0.8, str(glance.turn))
 	var head := skeleton.find_bone("head")
 	var rests := {}
@@ -488,19 +563,14 @@ func _glance() -> void:
 	t.check("glance: the face turns to the camera's side and past the shoulder", faces.x > 0.5 and faces.z > 0.0, str(faces))
 	for bone_name in rests:
 		skeleton.set_bone_pose_rotation(skeleton.find_bone(bone_name), rests[bone_name])
-	for i in 30:
-		glance.observe(false, behind_right, 1.0 / 60.0)
+	_observe(glance, false, behind_right, 0.5)
 	t.check("glance: gone within half a second of the ball moving", absf(glance.turn) < 0.02, str(glance.turn))
-	for i in int((PilotGlance.FIRST_AFTER + 0.6) * 60.0):
-		glance.observe(true, behind_left, 1.0 / 60.0)
+	_observe(glance, true, behind_left, PilotGlance.FIRST_AFTER + 0.6)
 	t.check("glance: over the left shoulder to a camera on the left", glance.turn < -0.8, str(glance.turn))
-	for i in int((PilotGlance.HOLD + 1.0) * 60.0):
-		glance.observe(true, behind_left, 1.0 / 60.0)
+	_observe(glance, true, behind_left, PilotGlance.HOLD + 1.0)
 	t.check("glance: the look is held, then the pilot turns back", absf(glance.turn) < 0.02, str(glance.turn))
-	for i in 60:
-		glance.observe(false, ahead, 1.0 / 60.0)
-	for i in int((PilotGlance.FIRST_AFTER + 0.6) * 60.0):
-		glance.observe(true, ahead, 1.0 / 60.0)
+	_observe(glance, false, ahead, 1.0)
+	_observe(glance, true, ahead, PilotGlance.FIRST_AFTER + 0.6)
 	t.eq("glance: no glance at a camera in front", glance.turn, 0.0)
 	var plain := _painter(null)
 	for case in [[painter, true], [plain, false]]:
