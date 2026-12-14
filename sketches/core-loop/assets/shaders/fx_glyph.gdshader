@@ -37,6 +37,12 @@ float sample_erosion(vec2 uv) {
 	return s.r;
 }
 
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+}
+
 void fragment() {
 	vec3 body = tint.rgb;
 	float ink = 0.0;
@@ -106,4 +112,7 @@ void fragment() {
 	}
 	ALBEDO = mix(body, ink_colour, ink * 0.96);
 	ALPHA = clamp(alpha * (mode == 0 ? 1.22 : 1.0), 0.0, 0.96);
+	if (mode != 2) {
+		ALPHA *= horde_coverage(VERTEX, horde_ball_view);
+	}
 }

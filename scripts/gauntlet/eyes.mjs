@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -26,16 +28,27 @@ export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
 
 export const PERF_LOCK_WAIT_S = 7200;
 export const FILM_SLOTS = 4;
+export const COORD_FILM_SLOTS = 2;
 export const FILM_SLOT_BUSY = 211;
+export const FILM_QUEUE_DIR = "/tmp/scrapkeep-film-queue";
+export const COORD_FILM_QUEUE_DIR = "/tmp/scrapkeep-film-coord-queue";
 
 export function filmSlotLock(i) {
   return `/tmp/scrapkeep-film-slot-${i}.lock`;
+}
+
+export function coordSlotLock(i) {
+  return `/tmp/scrapkeep-film-coord-${i}.lock`;
 }
 
 const PERL_FILM_SLOT =
   'use Fcntl ":flock"; my $s = shift @ARGV; open(S, ">>", $s) or die "$s: $!\\n"; ' +
   `flock(S, LOCK_EX | LOCK_NB) or exit ${FILM_SLOT_BUSY}; ` +
   "my $r = system(@ARGV); exit($r == -1 ? 127 : $r & 127 ? 128 + ($r & 127) : $r >> 8)";
+const PERL_FILM_SLOT_TICKET =
+  'use Fcntl ":flock"; my ($s, $t) = splice(@ARGV, 0, 2); open(S, ">>", $s) or die "$s: $!\\n"; ' +
+  `flock(S, LOCK_EX | LOCK_NB) or exit ${FILM_SLOT_BUSY}; ` +
+  "unlink $t; my $r = system(@ARGV); exit($r == -1 ? 127 : $r & 127 ? 128 + ($r & 127) : $r >> 8)";
 const PERL_SHARED_LOCK =
   'use Fcntl ":flock"; my ($l, $w) = splice(@ARGV, 0, 2); open(F, ">>", $l) or die "$l: $!\\n"; ' +
   '$SIG{ALRM} = sub { die "perf lock wait timed out\\n" }; alarm $w; flock(F, LOCK_SH) or die "$l: $!\\n"; ' +
@@ -48,6 +61,7 @@ export function sharedLockCommand(
     lock = null,
     waitS = PERF_LOCK_WAIT_S,
     slot = null,
+    ticket = null,
     platform = process.platform,
     hasFlock = () => spawnSync("flock", ["--version"]).status === 0,
   } = {},
@@ -57,17 +71,70 @@ export function sharedLockCommand(
     const shared = ["--shared", "--timeout", String(waitS), lock, command, ...args];
     if (!slot) return { command: "flock", args: shared };
     const busy = ["--conflict-exit-code", String(FILM_SLOT_BUSY)];
+    const inner = ticket
+      ? ["sh", "-c", 'rm -f "$1"; shift; exec "$@"', "_", ticket, "flock", ...shared]
+      : ["flock", ...shared];
     return {
       command: "flock",
-      args: ["--exclusive", "--nonblock", ...busy, slot, "flock", ...shared],
+      args: ["--exclusive", "--nonblock", ...busy, slot, ...inner],
     };
   }
   if (platform === "darwin") {
     const shared = ["-e", PERL_SHARED_LOCK, lock, String(waitS), command, ...args];
     if (!slot) return { command: "perl", args: shared };
+    if (ticket) {
+      return {
+        command: "perl",
+        args: ["-e", PERL_FILM_SLOT_TICKET, slot, ticket, "perl", ...shared],
+      };
+    }
     return { command: "perl", args: ["-e", PERL_FILM_SLOT, slot, "perl", ...shared] };
   }
   return { command, args };
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === "EPERM";
+  }
+}
+
+function createTicket(queueDir, priority = 1, pid = process.pid) {
+  mkdirSync(queueDir, { recursive: true });
+  const name = `${priority}-${String(Date.now()).padStart(14, "0")}-${String(pid).padStart(7, "0")}-${randomBytes(3).toString("hex")}.ticket`;
+  const ticketPath = path.join(queueDir, name);
+  const draft = `${ticketPath}.tmp`;
+  writeFileSync(draft, String(pid));
+  renameSync(draft, ticketPath);
+  return { name, path: ticketPath };
+}
+
+export function isTicketHead(queueDir, myName, isAlive = isPidAlive) {
+  let entries;
+  try {
+    entries = readdirSync(queueDir)
+      .filter((f) => f.endsWith(".ticket"))
+      .sort();
+  } catch {
+    return true;
+  }
+  for (const name of entries) {
+    if (name === myName) return true;
+    const full = path.join(queueDir, name);
+    let pid;
+    try {
+      pid = Number(readFileSync(full, "utf8").trim());
+    } catch {
+      continue;
+    }
+    if (isAlive(pid)) return false;
+    rmSync(full, { force: true });
+  }
+  return true;
 }
 
 const LOCK_TABLE = "/proc/locks";
@@ -124,6 +191,8 @@ export function runFilm(
     lock = PERF_LOCK,
     slots = FILM_SLOTS,
     slotLock = filmSlotLock,
+    queueDir = slotLock === filmSlotLock ? FILM_QUEUE_DIR : null,
+    priority = 1,
     waitS = PERF_LOCK_WAIT_S,
     pauseMs = 2000,
     platform = process.platform,
@@ -136,28 +205,48 @@ export function runFilm(
   closeSync(openSync(lock, "a"));
   const queuedAhead = ahead ?? queuedReadings(table(), statSync(lock));
   const deadline = Date.now() + waitS * 1000;
-  for (;;) {
-    const left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
-    const lockWaitS = waitForQueuedReadings(lock, {
-      waitS: left,
-      table,
-      pauseMs,
-      ahead: queuedAhead,
-    });
-    for (let i = 0; i < slots; i++) {
-      const launch = sharedLockCommand(command, args, {
-        lock,
-        waitS: lockWaitS,
-        slot: slotLock(i),
-        platform,
-        hasFlock: () => flockHere,
+  const initialLeft = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+  waitForQueuedReadings(lock, {
+    waitS: initialLeft,
+    table,
+    pauseMs,
+    ahead: queuedAhead,
+  });
+  const ticket = queueDir ? createTicket(queueDir, priority) : null;
+  try {
+    for (;;) {
+      const left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+      const lockWaitS = waitForQueuedReadings(lock, {
+        waitS: left,
+        table,
+        pauseMs,
+        ahead: queuedAhead,
       });
-      const res = spawnSync(launch.command, launch.args, options);
-      if (res.status !== FILM_SLOT_BUSY) return res;
+      if (!ticket || isTicketHead(queueDir, ticket.name)) {
+        for (let i = 0; i < slots; i++) {
+          const launch = sharedLockCommand(command, args, {
+            lock,
+            waitS: lockWaitS,
+            slot: slotLock(i),
+            ticket: ticket?.path ?? null,
+            platform,
+            hasFlock: () => flockHere,
+          });
+          const res = spawnSync(launch.command, launch.args, options);
+          if (res.status !== FILM_SLOT_BUSY) return res;
+        }
+      }
+      if (Date.now() >= deadline)
+        throw new Error(`all ${slots} film slots stayed busy for ${waitS}s`);
+      const sleepMs = ticket
+        ? isTicketHead(queueDir, ticket.name)
+          ? Math.min(pauseMs, 250)
+          : Math.min(pauseMs, 500)
+        : pauseMs;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sleepMs);
     }
-    if (Date.now() >= deadline)
-      throw new Error(`all ${slots} film slots stayed busy for ${waitS}s`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  } finally {
+    if (ticket) rmSync(ticket.path, { force: true });
   }
 }
 
@@ -364,6 +453,9 @@ export function capture({
   root = REPO_ROOT,
   perfLock = PERF_LOCK,
   ahead = null,
+  slots = FILM_SLOTS,
+  slotLock = filmSlotLock,
+  queueDir = undefined,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -375,7 +467,7 @@ export function capture({
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
     { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
-    { lock: perfLock, ahead },
+    { lock: perfLock, ahead, slots, slotLock, queueDir },
   );
   let payload = null;
   try {

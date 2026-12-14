@@ -23,13 +23,14 @@ func _init() -> void:
 
 
 static func build(st: SurfaceTool) -> void:
-	# One shared strip. The shader maps its width to the reach and its length to the swept angle.
-	for j in SLICES:
-		var a := float(j) / SLICES
-		var b := float(j + 1) / SLICES
-		for uv in [Vector2(0, a), Vector2(1, a), Vector2(1, b), Vector2(0, a), Vector2(1, b), Vector2(0, b)]:
-			st.set_uv(uv)
-			st.add_vertex(Vector3(uv.x, 0.0, uv.y))
+	# Three narrow strips in one surface. Vertex Y identifies the pole of the magnet.
+	for pole in [-1.0, 0.0, 1.0]:
+		for j in SLICES:
+			var a := float(j) / SLICES
+			var b := float(j + 1) / SLICES
+			for uv in [Vector2(0, a), Vector2(1, a), Vector2(1, b), Vector2(0, a), Vector2(1, b), Vector2(0, b)]:
+				st.set_uv(uv)
+				st.add_vertex(Vector3(uv.x, pole, uv.y))
 
 
 func trace(hazard, delta: float) -> void:
