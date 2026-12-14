@@ -1,10 +1,106 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { barPacks, decide, judgeBrief, nextRound, parseVerdict, pickBar } from "./round.mjs";
+import {
+  barPacks,
+  filmKey,
+  decide,
+  judgeBrief,
+  nextRound,
+  parseVerdict,
+  pickBar,
+  probeCommit,
+  shipRound,
+} from "./round.mjs";
+
+function scratchRepo(dir) {
+  const g = (...args) => {
+    const res = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    if (res.status !== 0) throw new Error(res.stderr);
+    return res.stdout.trim();
+  };
+  const commit = (file, text, msg) => {
+    writeFileSync(path.join(dir, file), text);
+    g("add", file);
+    g("commit", "-q", "-m", msg);
+    return g("rev-parse", "HEAD");
+  };
+  g("init", "-q", "-b", "main");
+  g("config", "user.name", "t");
+  g("config", "user.email", "t@example.invalid");
+  g("config", "commit.gpgsign", "false");
+  commit("a.txt", "1\n", "a");
+  return { g, commit };
+}
+
+test("a probe is main with the branch merged in, so judges see exactly what would ship", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-probe-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    g("switch", "-q", "-c", "lane");
+    assert.throws(() => probeCommit({ branch: "lane", repo: dir }), /nothing new/);
+    const laneSha = commit("b.txt", "lane\n", "b");
+    const ff = probeCommit({ branch: "lane", repo: dir });
+    assert.deepEqual([ff.fast_forward, ff.probe_sha], [true, laneSha]);
+    g("switch", "-q", "main");
+    const mainSha = commit("c.txt", "main\n", "c");
+    const merged = probeCommit({ branch: "lane", repo: dir, message: ["probe"] });
+    assert.equal(merged.fast_forward, false);
+    assert.equal(g("rev-parse", `${merged.probe_sha}^1`), mainSha);
+    assert.equal(g("rev-parse", `${merged.probe_sha}^2`), laneSha);
+    assert.equal(g("show", `${merged.probe_sha}:b.txt`), "lane");
+    assert.equal(g("rev-parse", "HEAD"), mainSha);
+    commit("b.txt", "main\n", "clash");
+    assert.throws(() => probeCommit({ branch: "lane", repo: dir }), /conflicts with main/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ship moves main to the judged commit and refuses a round that lost", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-ship-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-root-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    const baseSha = g("rev-parse", "HEAD");
+    g("switch", "-q", "-c", "lane");
+    const laneSha = commit("b.txt", "lane\n", "b");
+    g("switch", "-q", "main");
+    const roundDir = path.join(root, "rounds", "roll", "1");
+    mkdirSync(roundDir, { recursive: true });
+    const meta = {
+      lane: "roll",
+      round: 1,
+      branch: "lane",
+      base: "main",
+      summary: "the ball trails sparks",
+      new_sha: laneSha,
+      branch_sha: laneSha,
+      base_sha: baseSha,
+      old_dir: "/films/old",
+      new_dir: "/films/new",
+    };
+    writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta));
+    const verdict = (ship) =>
+      writeFileSync(path.join(roundDir, "verdict.json"), JSON.stringify({ result: { ship } }));
+    verdict(false);
+    assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /lost/);
+    verdict(true);
+    const shipped = shipRound({ lane: "roll", round: 1, root, repo: dir });
+    assert.deepEqual(shipped, { sha_main: laneSha, mode: "fast-forward" });
+    const ledger = JSON.parse(readFileSync(path.join(root, "ledger.json"), "utf8"));
+    const events = Array.isArray(ledger) ? ledger : ledger.events;
+    assert.equal(events.at(-1).kind, "ship");
+    assert.equal(events.at(-1).sha_main, laneSha);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("bar clips rotate by round so one shot cannot be tuned to", () => {
   const packs = ["/r/r1", "/r/r2", "/r/r3"];
@@ -73,4 +169,20 @@ test("the judge brief names only the packs and the lane criteria", () => {
       brief.replace("Do not look at git history, branches", ""),
     ),
   );
+});
+
+test("films are keyed by the game tree and lane script, so tooling commits reuse them", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-film-"));
+  try {
+    const { commit } = scratchRepo(dir);
+    mkdirSync(path.join(dir, "sketches", "core-loop"), { recursive: true });
+    const first = commit("sketches/core-loop/game.gd", "extends Node\n", "game");
+    const tooling = commit("a.txt", "2\n", "tooling only");
+    const game = commit("sketches/core-loop/game.gd", "extends Node3D\n", "game change");
+    assert.equal(filmKey("roll", first, dir), filmKey("roll", tooling, dir));
+    assert.notEqual(filmKey("roll", tooling, dir), filmKey("roll", game, dir));
+    assert.notEqual(filmKey("roll", game, dir), filmKey("impact", game, dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

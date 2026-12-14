@@ -30,7 +30,7 @@
       "judge": "boss presence and scale, wind-up and telegraph readability, attacks on the floor, stagger and break moments",
       "bar": "Returnal boss fights; Ratchet & Clank: Rift Apart bosses",
       "areas": "src/boss, Warden and boss arenas, telegraph rendering",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; wait 200; cam high; kit auto on; mark boss; press forward 0.6; wait 90; press left 0.6; wait 60; release all; press fire; wait 60; release all; mark end; quit"
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; kit auto on; vel 7 0 15; wait 125; vel -1.3 0 -0.3; cam high; cam pitch -25; cam distance 18; cam lift 4; cam yaw -37; cam spin -14; wait 3; mark boss; wait 27; press fire; wait 90; release all; wait 30; press fire; wait 63; release all; mark end; quit"
     },
     {
       "key": "horde",

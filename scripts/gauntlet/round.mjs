@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,10 +12,38 @@ import { appendEvent } from "./page.mjs";
 
 export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
 
-function git(args) {
-  const res = spawnSync("git", ["-C", REPO_ROOT, ...args], { encoding: "utf8" });
+const TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
+
+function git(args, repo = REPO_ROOT) {
+  const res = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   if (res.status !== 0) throw new Error(`git ${args.join(" ")}: ${res.stderr.trim()}`);
   return res.stdout.trim();
+}
+
+export function probeCommit({ branch, base = "main", message = [], repo = REPO_ROOT }) {
+  const baseSha = git(["rev-parse", `${base}^{commit}`], repo);
+  const branchSha = git(["rev-parse", `${branch}^{commit}`], repo);
+  const mergeBase = git(["merge-base", baseSha, branchSha], repo);
+  if (mergeBase === branchSha) throw new Error(`${branch} has nothing new over ${base}`);
+  const found = { base_sha: baseSha, branch_sha: branchSha };
+  if (mergeBase === baseSha) return { ...found, probe_sha: branchSha, fast_forward: true };
+  const merged = spawnSync("git", ["-C", repo, "merge-tree", "--write-tree", baseSha, branchSha], {
+    encoding: "utf8",
+  });
+  if (merged.status !== 0) {
+    throw new Error(`${branch} conflicts with ${base}: the builder must merge ${base} first`);
+  }
+  const tree = merged.stdout.split("\n")[0].trim();
+  const paragraphs = message.length ? message : [`Merge ${branch} into ${base}`];
+  const probe = git(
+    ["commit-tree", tree, "-p", baseSha, "-p", branchSha, ...paragraphs.flatMap((p) => ["-m", p])],
+    repo,
+  );
+  return { ...found, probe_sha: probe, fast_forward: false };
+}
+
+function shipMessage({ laneKey, round, summary, body }) {
+  return [`merge(gauntlet/${laneKey}): ${summary || `round ${round}`}`, body, TRAILER];
 }
 
 export function barPacks(lane, root = ROOT) {
@@ -40,11 +69,26 @@ export function nextRound(lane, root = ROOT) {
   return nums.length ? Math.max(...nums) + 1 : 1;
 }
 
-export function filmAt(laneKey, sha, root = ROOT) {
-  const out = path.join(root, "films", laneKey, sha.slice(0, 12));
+const GAME_DIR = "sketches/core-loop";
+
+export function filmKey(laneKey, sha, repo = REPO_ROOT) {
+  const tree = git(["rev-parse", `${sha}:${GAME_DIR}`], repo);
+  const script = createHash("sha256").update(findLane(laneKey).script).digest("hex");
+  return `${tree.slice(0, 12)}-${script.slice(0, 8)}`;
+}
+
+function checkoutMatches(sha, repo) {
+  const same =
+    git(["rev-parse", `${sha}:${GAME_DIR}`], repo) === git(["rev-parse", `HEAD:${GAME_DIR}`], repo);
+  return same && git(["status", "--porcelain", "--", GAME_DIR], repo) === "";
+}
+
+export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
+  const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  capture({ script: lane.script, out, ref: sha, seed: 7, timeoutMs: 900_000 });
+  const ref = checkoutMatches(sha, repo) ? null : sha;
+  capture({ script: lane.script, out, ref, seed: 7, timeoutMs: 900_000 });
   return out;
 }
 
@@ -67,16 +111,35 @@ End your turn with only this JSON:
 {"pack1":{"pick":"X","confidence":0.8,"gap":"...","more":["..."]},"pack2":{"pick":"Y","confidence":0.6,"gap":"...","more":["..."]}}`;
 }
 
-export function prepareRound({ lane: laneKey, branch, base = "main", root = ROOT }) {
+export function prepareRound({
+  lane: laneKey,
+  branch,
+  base = "main",
+  summary = "",
+  root = ROOT,
+  repo = REPO_ROOT,
+}) {
   const lane = findLane(laneKey);
   const round = nextRound(laneKey, root);
+  const bar = pickBar(barPacks(laneKey, root), round);
+  const probe = probeCommit({
+    branch,
+    base,
+    repo,
+    message: shipMessage({
+      laneKey,
+      round,
+      summary,
+      body: `${lane.name} lane, gauntlet round ${round}, merged onto ${base} so a blind judge sees exactly what would ship.`,
+    }),
+  });
+  git(["update-ref", `refs/gauntlet/${laneKey}/${round}`, probe.probe_sha], repo);
   const roundDir = path.join(root, "rounds", laneKey, String(round));
   mkdirSync(roundDir, { recursive: true });
-  const newSha = git(["rev-parse", branch]);
-  const baseSha = git(["merge-base", newSha, git(["rev-parse", base])]);
-  const bar = pickBar(barPacks(laneKey, root), round);
-  const newDir = filmAt(laneKey, newSha, root);
-  const oldDir = filmAt(laneKey, baseSha, root);
+  const newSha = probe.probe_sha;
+  const baseSha = probe.base_sha;
+  const newDir = filmAt(laneKey, newSha, root, repo);
+  const oldDir = filmAt(laneKey, baseSha, root, repo);
   const keys = path.join(root, "keys", laneKey, String(round));
   sealPair({
     a: newDir,
@@ -94,8 +157,12 @@ export function prepareRound({ lane: laneKey, branch, base = "main", root = ROOT
     lane: laneKey,
     round,
     branch,
+    base,
+    summary,
     new_sha: newSha,
+    branch_sha: probe.branch_sha,
     base_sha: baseSha,
+    fast_forward: probe.fast_forward,
     bar,
     new_dir: newDir,
     old_dir: oldDir,
@@ -138,6 +205,61 @@ export function decide({ meta, verdict }) {
   };
 }
 
+export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT }) {
+  const roundDir = path.join(root, "rounds", laneKey, String(round));
+  const meta = JSON.parse(readFileSync(path.join(roundDir, "round.json"), "utf8"));
+  const { result } = JSON.parse(readFileSync(path.join(roundDir, "verdict.json"), "utf8"));
+  if (!result?.ship) throw new Error(`${laneKey} round ${round} lost to the old build`);
+  const base = meta.base ?? "main";
+  if (git(["rev-parse", "--abbrev-ref", "HEAD"], repo) !== base) {
+    throw new Error(`the checkout at ${repo} is not on ${base}`);
+  }
+  if (git(["status", "--porcelain", "--untracked-files=no"], repo)) {
+    throw new Error(`the checkout at ${repo} has uncommitted changes`);
+  }
+  let mode = "fast-forward";
+  if (git(["rev-parse", "HEAD"], repo) === meta.base_sha) {
+    git(["merge", "--ff-only", meta.new_sha], repo);
+  } else {
+    mode = "merge";
+    const message = shipMessage({
+      laneKey,
+      round,
+      summary: meta.summary,
+      body: `Gauntlet round ${round}: a blind judge picked it over ${base} at ${meta.base_sha.slice(0, 9)}.`,
+    });
+    const res = spawnSync(
+      "git",
+      [
+        "-C",
+        repo,
+        "merge",
+        "--no-ff",
+        "--no-edit",
+        ...message.flatMap((p) => ["-m", p]),
+        meta.branch_sha,
+      ],
+      { encoding: "utf8" },
+    );
+    if (res.status !== 0) {
+      spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
+      throw new Error(`${meta.branch} no longer merges cleanly into ${base}`);
+    }
+  }
+  const shaMain = git(["rev-parse", "HEAD"], repo);
+  appendEvent(path.join(root, "ledger.json"), {
+    kind: "ship",
+    lane: laneKey,
+    round: meta.round,
+    summary: meta.summary,
+    sha_main: shaMain,
+    before_dir: meta.old_dir,
+    after_dir: meta.new_dir,
+    mode,
+  });
+  return { sha_main: shaMain, mode };
+}
+
 function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const flags = {};
@@ -145,7 +267,12 @@ function main(argv = process.argv.slice(2)) {
   if (command === "prepare") {
     console.log(
       JSON.stringify(
-        prepareRound({ lane: flags.lane, branch: flags.branch, base: flags.base ?? "main" }),
+        prepareRound({
+          lane: flags.lane,
+          branch: flags.branch,
+          base: flags.base ?? "main",
+          summary: flags.summary ?? "",
+        }),
         null,
         2,
       ),
@@ -171,8 +298,22 @@ function main(argv = process.argv.slice(2)) {
     console.log(JSON.stringify(result, null, 2));
     return 0;
   }
+  if (command === "film") {
+    const sha = git(["rev-parse", `${flags.ref ?? "HEAD"}^{commit}`]);
+    console.log(filmAt(flags.lane, sha));
+    return 0;
+  }
+  if (command === "ship") {
+    console.log(JSON.stringify(shipRound({ lane: flags.lane, round: flags.round }), null, 2));
+    return 0;
+  }
   console.log(
-    "Usage: round.mjs prepare --lane <key> --branch <ref> [--base main]\n       round.mjs verdict --lane <key> --round <n> (--json '<judge json>' | --file <path>)",
+    [
+      "Usage: round.mjs prepare --lane <key> --branch <ref> [--base main] [--summary '<one line>']",
+      "       round.mjs verdict --lane <key> --round <n> (--json '<judge json>' | --file <path>)",
+      "       round.mjs ship --lane <key> --round <n>",
+      "       round.mjs film --lane <key> [--ref <commit>]",
+    ].join("\n"),
   );
   return 2;
 }

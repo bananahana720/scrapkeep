@@ -42,3 +42,16 @@ Ship assets you made or CC0 assets only. Never copy anything from the bar footag
 ## Judge protocol
 
 A judge gets packs with an `X` and a `Y` side and no other context. It opens `pair.png`, then both sides' `strip.png`, `sheet.png`, `frames/` and `clip.mp4`, and answers for each pack: which side is better on the lane's criteria (no ties), how sure it is, and the single biggest visible gap of the losing side, then up to three more. A judge reads only the pack folders it was given.
+
+## Running a round
+
+The coordinator runs each round with `round.mjs`. State lives in `~/scratch/gauntlet/`.
+
+```bash
+node scripts/gauntlet/round.mjs prepare --lane roll --branch gauntlet/roll --summary '<one line>'
+node scripts/gauntlet/round.mjs verdict --lane roll --round 3 --json '<judge JSON>'
+node scripts/gauntlet/round.mjs ship --lane roll --round 3
+node scripts/gauntlet/round.mjs film --lane roll [--ref <commit>]
+```
+
+`prepare` merges the lane branch onto `main` as a probe commit (kept at `refs/gauntlet/<lane>/<round>`), films the probe and `main`, and seals two packs: the probe against a bar clip, and the probe against `main`. The judge therefore compares exactly what shipping would change. If the branch conflicts with `main`, `prepare` refuses and the builder merges `main` first. `ship` fast-forwards `main` to the judged probe; if `main` moved since then, it merges the judged branch commit instead. Films are cached by the game folder's git tree and the lane script, so commits that touch only tooling reuse them.
