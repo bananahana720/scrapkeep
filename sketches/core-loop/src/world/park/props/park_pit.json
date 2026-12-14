@@ -3558,8 +3558,8 @@
    "id": "arroyo_prospector",
    "template": "prospector",
    "at": [
-    -540,
-    -530
+    -550,
+    -520
    ],
    "yaw_deg": 70,
    "near": "dump_wash_1"
@@ -4278,8 +4278,8 @@
    "id": "dump_berm_west_5",
    "template": "mat_stack",
    "at": [
-    -541.4,
-    -589.3
+    -527.5,
+    -500.5
    ],
    "yaw_deg": 113,
    "near": "dump_berm_west"
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 114466609
+ "pin": 3088627749
 }

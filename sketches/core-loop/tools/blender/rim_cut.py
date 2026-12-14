@@ -279,21 +279,23 @@ for offset in [-.27, .27]:
 works.to_object(parent=canopy)
 
 # The static bulbs tint the rock without putting live lights among the combat particles.
-def spill(v, fixtures):
+def spill(v, fixtures, radius):
     result = 0.0
     for socket in fixtures:
         ray = socket.location - v.co
-        if ray.length_squared >= 38 ** 2:
+        if ray.length_squared >= radius ** 2:
             continue
         distance = (1.0 + ray.length_squared) ** .5
         incidence = max(0.0, v.normal.dot(ray) / distance)
-        result += (1.0 - (ray.length / 38) ** 4) ** 2 * (incidence + .08) * 14.0 / distance
+        result += (1.0 - (ray.length / radius) ** 4) ** 2 * (incidence + .08) * 14.0 / distance
     return result
 
 
 # Store occlusion in the paint and incident light in UV. glTF flips the V axis on export.
 rays = [Vector((cos(tau * k / 13), sin(tau * k / 13), jitter(-1, 1))).normalized() for k in range(13)]
-for stone in rocks:
+
+
+def paint_rock(stone, scene, lamps, taps, radius):
     uv = stone.bm.loops.layers.uv.new() if stone is not horizon else None
     for v in stone.bm.verts:
         n = v.normal
@@ -301,16 +303,20 @@ for stone in rocks:
         light = 0.0
         for ray in rays:
             direction = (n + ray).normalized()
-            hit = bvh.ray_cast(p, direction, 11)[3]
+            hit = scene.ray_cast(p, direction, 11)[3]
             light += 1 if hit is None else hit / 11
         gain = .21 + .79 * (light / len(rays))
         if uv:
-            pools = spill(v, amber), 1.0 - spill(v, blue)
+            pools = spill(v, lamps, radius), 1.0 - spill(v, taps, radius)
         for loop in v.link_loops:
             if uv:
                 loop[uv].uv = pools
             c = loop[stone.col]
             loop[stone.col] = (c[0] * gain, c[1] * gain, c[2] * gain, 1)
+
+
+for stone in rocks:
+    paint_rock(stone, bvh, amber, blue, 38)
 
 # Each bank can fall out of the frustum separately. The skyline stays up past the lamp range.
 roof.to_object(parent=canopy)
@@ -319,3 +325,142 @@ for name, node in [("rim_cut", canopy), ("rim_drive", machine), ("rim_upper", up
                    ("rim_lower", lower.to_object()), ("rim_horizon", horizon.to_object())]:
     print("TRIS", name, common.tri_total(node))
     common.export(node, str(out / (name + ".glb")))
+
+# The upper ironstone cap and two successively lower beds face the downhill road.
+# The front of the lowest bed stops outside the two playable banks (25 m).
+benches = common.Part("SandstoneBenches")
+benches.slots.append("paint")
+haul = common.Part("CutFeed")
+cut = common.empty("Undercut")
+for level, (lip, rise, first_t, last_t) in enumerate([(30.8, 1.2, 3, 208), (28.5, -4.2, 17, 200), (26.3, -10.7, 29, 178)]):
+    t = first_t
+    while t < last_t:
+        length = jitter(6.3, 13.4)
+        z = floor(t) + rise + jitter(-1.4, 1.0)
+        w = jitter(4.2, 7)
+        x = -lip - w + jitter(-1.2, 1.5)
+        start = len(benches.bm.verts)
+        shelf(benches, x, t, w, length * 1.35, z - 9, z, rng.choice(beds), angle=jitter(-.24, .24), count=12)
+        shelf(benches, x + 1.35, t + 1, w, length, z - 3.4, z + .15,
+              rng.choice(beds), count=10, angle=jitter(-.25, .25), rake=1.5)
+        benches.bm.verts.ensure_lookup_table()
+        for v in benches.bm.verts[start:]:
+            v.co.x = min(v.co.x, -25.65 + .3 * sin(.72 * v.co.y))
+            v.co.z += .11 * (v.co.y + t)
+        t += length * 1.65
+
+benches.bm.normal_update()
+benches.bm.verts.index_update()
+rock_face = BVHTree.FromPolygons([v.co for v in benches.bm.verts],
+                                 [[v.index for v in f.verts] for f in benches.bm.faces])
+cages = []
+conductors = []
+outward = Vector((1, 0, 0))
+# Paired slit lamps on the upper haul cut. The older blue insulators below lead to the drive.
+for low, stations in [(False, [17, 36, 65, 82, 116, 151, 171, 193]),
+                      (True, [32, 52, 78, 101, 132, 161, 181])]:
+    cable_start = None
+    for t in stations:
+        level = (-9.5 if low else -1.7) + jitter(-1.4, .8)
+        origin = point(-24, t, floor(t) + level)
+        hit = rock_face.ray_cast(origin, -outward, 20)[0]
+        assert hit is not None, (low, t)
+        socket = origin - outward * (1.95 if low else 2.9)
+        haul.beam("hydraulic", socket, hit - outward * .65, .46, .63, "462e23")
+        haul.beam("hydraulic", socket - up * .19, hit - outward * .86 - up * 1.65, .29, .31, "b45b23")
+        if low:
+            haul.rod("hydraulic", socket - up * 1.6, socket + up * 1.2, .48, 7, "28424c")
+            for h in (-.64, 0, .64):
+                haul.rod("reactor", socket + up * (h - .14), socket + up * (h + .14), .59, 8)
+            conductors.append(common.empty("Tap_%d" % t, socket + outward, cut))
+        else:
+            haul.box("hydraulic", (1.1, 3.25, 1.28), socket, color="693515")
+            for dy in (-.78, .78):
+                haul.box("work_light", (1.1, 1.14, .72), socket + Vector((.25, dy, 0)))
+            for h in (-.67, .67):
+                haul.box("hydraulic", (1.48, 3.63, .29), socket + up * h, color="e48937")
+            cages.append(common.empty("Sconce_%d" % t, socket + outward, cut))
+        if cable_start:
+            tip = cable_start
+            for k in range(1, 7):
+                f = k / 6
+                end = cable_start.lerp(socket, f) - up * (f * (1 - f) * 7)
+                haul.rod("hydraulic", tip, end, .155, 5, "261e1e")
+                tip = end
+        cable_start = socket
+
+# Small lamp pools catch the fractured lips and die away before the bottom of the cut.
+paint_rock(benches, rock_face, cages, conductors, 12.0)
+
+# Long splits in the roof break the sun's footprint over the edge of the cut.
+# Each flake grows down from a measured contact, narrower and askew at its foot.
+faults = common.Part("SandstoneFaults")
+faults.slots.append("paint")
+for x, t, width, reach, drop, angle in [
+        (-11, 26, 7, 6, 9, .46), (17, 27, 6, 8, 8, -.42),
+        (-14, 51, 9, 10, 7, .57), (-2, 48, 4, 7, 6, .36),
+        (-9, 91, 7, 10, 10, .52), (1, 93, 6, 7, 6, -.41), (13, 96, 6, 8, 9, -.32),
+        (-6, 119, 6, 12, 10, .42), (6, 117, 8, 8, 9, .43), (15, 115, 4, 8, 6, -.13),
+        (-15, 156, 7, 8, 14, .28), (-8, 179, 9, 12, 11, -.58), (6, 181, 7, 11, 8, .18)]:
+    pin = bvh.ray_cast(point(x, t, floor(t)), up, 64)[0]
+    assert pin is not None, (x, t)
+    first = len(faults.bm.verts)
+    bottom = max(floor(t) + 14.5, pin.z - drop)
+    shelf(faults, x, t, width, reach, bottom, pin.z + 5, rng.choice(beds),
+          angle=angle, count=13, rake=-3)
+    for j in (-1, 1):
+        shelf(faults, x + width * j * .41, t + reach * .23, width * .34, reach * .76,
+              bottom - jitter(1.6, 5), pin.z + 2, rng.choice(beds), angle=angle, count=8, rake=2 * j)
+    faults.bm.verts.ensure_lookup_table()
+    for v in faults.bm.verts[first:]:
+        f = min(1, max(0, (pin.z - v.co.z) / drop))
+        v.co.x += (x - v.co.x) * .37 * f
+        v.co.z = max(v.co.z, floor(-v.co.y) + 12.7)
+
+faults.bm.normal_update()
+paint_rock(faults, bvh, amber, blue, 38)
+faults.to_object(parent=cut)
+benches.to_object(parent=cut)
+haul.to_object(parent=cut)
+
+# An old crank pump exposed in the far wall, with the Fleet's feed hanging off its frame.
+# The moving meshes share a local origin on the axle. Their XY plane is the face of the drive.
+mount = common.empty("PumpMount", parent=cut)
+mount.matrix_basis = Matrix.Translation(centre) @ basis.to_4x4()
+rail = common.Part("PumpFrame")
+crank = common.Part("WheelCrank")
+link = common.Part("ConnectingRod")
+ram = common.Part("Crosshead")
+for side in (-1, 1):
+    foot = Vector((side * 4.1, -16.5, 3.1))
+    cheek = Vector((side * 2.15, -1.1, 3.1))
+    rail.beam("hydraulic", foot, cheek, 1.45, 1.9, "7b4830")
+    rail.beam("hydraulic", foot, (side * 10, -10.8, -2), 1.3, 2.4, "8d592e")
+    rail.beam("hydraulic", foot, (side * 5, -20, -4), 2.5, 2.9, "374043")
+    rail.box("hydraulic", (1.5, 12, 2.2), (side * 2.31, -15.8, 6.32), color="3b4242")
+    rail.box("hydraulic", (.37, 11.7, .4), (side * 1.76, -15.8, 7.49), color="e6bd81")
+    for y in (-10.7, -19.7):
+        rail.box("hydraulic", (2.35, 1.45, 6.4), (side * 2.7, y, 4.7), color="ac5c23")
+        rail.box("reactor", (1.1, .38, .4), (side * 2.7, y, 8))
+rail.rod("hydraulic", (0, 0, 1.3), (0, 0, 4.55), 2.92, 16, "473f37")
+rail.rod("hydraulic", (0, 0, 3.8), (0, 0, 4.6), 3.42, 16, "db9a50")
+rail.rod("hydraulic", (0, -27, 6.3), (0, -20, 6.3), 2.23, 10, "3e4441")
+rail.rod("reactor", (0, -20.7, 6.3), (0, -20.1, 6.3), 2.31, 10)
+crank.beam("hydraulic", (-5, 0, 5.26), (5, 0, 5.26), 1.61, 2.14, "db7428")
+crank.ring("hydraulic", 4.7, 7.8, 1.7, 9, loc=(0, 0, 5.28), color="ad5a26", arc=(pi - .72, pi + .72))
+crank.ring("reactor", 6.5, 6.93, .19, 9, loc=(0, 0, 6.15), arc=(pi - .64, pi + .64))
+crank.rod("hydraulic", (0, 0, 4.45), (0, 0, 6.55), 1.95, 12, "724c36")
+crank.rod("hydraulic", (0, 0, 6.5), (0, 0, 6.9), 1.45, 8, "d4bc90")
+crank.rod("hydraulic", (5, 0, 4.65), (5, 0, 9.05), 1.24, 12, "af7636")
+for y in (0, -14):
+    link.rod("hydraulic", (0, y, 7.23), (0, y, 9.46), 1.51, 12, "735233")
+    link.rod("hydraulic", (0, y, 9.4), (0, y, 9.97), .91, 8, "d1c8ab")
+    link.rod("reactor", (0, y, 9.86), (0, y, 10.06), .43, 8)
+link.box("hydraulic", (1.48, 14, 1.24), (0, -7, 8.83), color="ba844f")
+link.box("hydraulic", (.7, 10.2, .22), (0, -7, 9.45), color="2c373b")
+ram.box("hydraulic", (3.65, 2.75, 2.41), (0, 0, 6.13), color="d87327")
+ram.rod("hydraulic", (0, 0, 6.3), (0, -13, 6.3), .95, 10, "c4c9bc")
+for part in (rail, crank, link, ram):
+    part.to_object(parent=mount)
+print("TRIS", "rim_undercut", common.tri_total(cut))
+common.export(cut, str(out / "rim_undercut.glb"))

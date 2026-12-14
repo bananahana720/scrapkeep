@@ -8,6 +8,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const SetDressing := preload("res://src/presentation/set_dressing.gd")
 
 var t := T.new("dig_rim_cut_test")
 
@@ -29,9 +30,25 @@ func _run() -> void:
 	var cut := scenery.get_node_or_null("RimCut") as Node3D
 	if t.check("the mine opens over the pit descent", cut != null):
 		_check_descent(cut, map, ground)
+		_check_scatter(map)
 		_check_lamps(cut)
+		_check_pump(cut, scenery.get_node("DigFx"))
 	holder.free()
 	quit(t.verdict())
+
+
+func _check_scatter(map: ParkMap) -> void:
+	var rows := SetDressing.keepouts(map, 3)
+	var run := Vector2(map.heading.x, map.heading.z)
+	var gaps := []
+	for along in range(10, 235, 2):
+		var centre := map.spawn + run * along
+		for offset in [-3.0, 0.0, 3.0]:
+			if SetDressing.blocked(rows, centre + run.orthogonal() * offset, 0.0).is_empty():
+				gaps.append(Vector2(offset, along))
+	t.check("cliff-foot clutter stays out of the riding line", gaps.is_empty(), str(gaps.slice(0, 3)))
+	var shoulder := map.spawn + run * 70.0 + run.orthogonal() * 24.0
+	t.check("the outer shoulder still takes clutter", SetDressing.blocked(rows, shoulder, 0.0).is_empty())
 
 
 func _check_lamps(cut: Node3D) -> void:
@@ -41,7 +58,7 @@ func _check_lamps(cut: Node3D) -> void:
 		func(view): return view.name in [&"DriveLight", &"DriveSpill"]))
 	t.check("four cages and two drive sockets light the road", fixtures.size() == 6 and fixtures.all(
 		func(socket): return socket.get_node_or_null("Pool") is MeshInstance3D))
-	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower"]:
+	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower", "SandstoneBenches"]:
 		var rock := cut.find_child(name, true, false) as MeshInstance3D
 		var amber := false
 		var blue := false
@@ -80,7 +97,7 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 		under_roof = covered
 		if mine.intersect_segment(centre + Vector3.UP * 2.0, map.landmark).is_empty():
 			seen += 1
-		# Both crests sit at 20 m. The outer shoulder opens into a drop to the valley.
+		# The west side drops onto the lower road. The east shoulder opens into the valley.
 		var shoulder := 38 + roundi(32.0 * clampf((along - 86.0) / 80.0, 0.0, 1.0))
 		for offset in range(-25, shoulder + 1):
 			var point: Vector3 = at + right * offset
@@ -92,6 +109,7 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 		mine.intersect_segment(start + Vector3.UP * 2.0, map.landmark).is_empty()
 		and seen >= stations.size() * float(map.park.landmark.sight_share), "%d of %d clear" % [seen, stations.size()])
 	t.check("the centre, both banks and the bailout have jump clearance", blocked.is_empty(), str(blocked.slice(0, 3)))
+	_check_undercut(cut, ground, mine)
 	var obstruction := TriangleMesh.new()
 	var ledge := BoxMesh.new()
 	ledge.size = Vector3(6.0, 1.0, 6.0)
@@ -101,3 +119,66 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 
 func _clear(mesh: TriangleMesh, feet: Vector3, height: float) -> bool:
 	return mesh.intersect_segment(feet, feet + Vector3.UP * height).is_empty()
+
+
+func _check_undercut(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
+	var previous := INF
+	var steepest_exit := 0.0
+	var depth := 0.0
+	var deep_metres := 0
+	var straight := true
+	for along in range(1, 236):
+		var at := cut.to_global(Vector3(0, 0, along))
+		var road: Vector3 = ground.call(at.x, at.z, 0.0)
+		var bank := cut.to_global(Vector3(-1.5, 0, along))
+		straight = straight and absf(ground.call(bank.x, bank.z, 0.0).y - road.y) < .15
+		var lane := cut.to_global(Vector3(-15, 0, along))
+		var low: Vector3 = ground.call(lane.x, lane.z, 0.0)
+		depth = road.y - low.y
+		if depth >= 20.0:
+			deep_metres += 1
+		steepest_exit = maxf(steepest_exit, low.y - previous)
+		previous = low.y
+	t.check("the centre line stays level across the ball's width", straight)
+	t.check("the lower road holds the drop for a hundred metres", deep_metres >= 100, "%d m" % deep_metres)
+	t.check("the cut runs back out before the wash without a step", absf(depth) < .2 and steepest_exit < .4,
+		"%.2f m at the exit, largest rise %.2f m per metre" % [depth, steepest_exit])
+	for pattern in ["Sconce_*", "Tap_*"]:
+		var visible := 0
+		for light: Node3D in cut.find_children(pattern, "Node3D", true, false):
+			var target := light.global_position
+			var along := cut.to_local(target).z - 32.0
+			var at := cut.to_global(Vector3(0, 0, along))
+			var eye: Vector3 = ground.call(at.x, at.z, 2.7)
+			if _exposed(eye, target, ground) and mine.intersect_segment(eye, target).is_empty():
+				visible += 1
+		t.check("the chase camera sees successive %s lights across the drop" % pattern, visible >= 5, str(visible))
+	var flat := func(x: float, z: float, _pad: float) -> Vector3: return Vector3(x, 0, z)
+	t.check("a planted uncut road hides the lower lamps", not _exposed(Vector3.UP * 3, Vector3(-25, -10, 32), flat))
+
+
+func _exposed(eye: Vector3, target: Vector3, ground: Callable) -> bool:
+	for i in range(1, 80):
+		var point := eye.lerp(target, float(i) / 80.0)
+		if ground.call(point.x, point.z, 0.0).y > point.y:
+			return false
+	return true
+
+
+func _check_pump(cut: Node3D, fx) -> void:
+	var crank := cut.find_child("WheelCrank", true, false) as Node3D
+	var link := cut.find_child("ConnectingRod", true, false) as Node3D
+	var piston := cut.find_child("Crosshead", true, false) as Node3D
+	if not t.check("the exposed wheel has a crank, link and piston", crank != null and link != null and piston != null):
+		return
+	var coupled := true
+	var top := INF
+	var bottom := -INF
+	for frame in 120:
+		fx.drive_advanced.emit(frame / 30.0)
+		coupled = coupled and (crank.transform * Vector3(5, 0, 0)).distance_to(link.position) < .001
+		coupled = coupled and (link.transform * Vector3(0, 0, 14)).distance_to(piston.position) < .001
+		coupled = coupled and absf(piston.position.x) < .001
+		top = minf(top, piston.position.z)
+		bottom = maxf(bottom, piston.position.z)
+	t.check("both pins stay coupled through the ten metre stroke", coupled and bottom - top > 9.99)

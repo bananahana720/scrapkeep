@@ -2027,6 +2027,17 @@
    }
   },
   {
+   "id": "rim_undercut",
+   "path": "res://assets/models/dig/rim_undercut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Fractured beds and two levels of power lines on the lower haul road."
+   }
+  },
+  {
    "id": "rim_upper",
    "path": "res://assets/models/dig/rim_upper.glb",
    "class": "park_large",
