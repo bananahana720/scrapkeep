@@ -44,6 +44,7 @@ var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
 var _fine_lines := false
+var _ground_strike := false
 var _crowd_warning := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
@@ -55,8 +56,9 @@ var _last_painted_age := -1.0
 
 
 static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
-		tint := Palette.HAZARD) -> Node3D:
+		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node._ground_strike = ground_strike
 	node.type = threat_type
 	node.color = tint
 	node.shape = Shape.RING
@@ -268,7 +270,7 @@ func land() -> void:
 	if _crowd_warning and shape == Shape.LANE:
 		# A dash kicks up dirt at takeoff. A full lane of cracks would keep marking spent ground.
 		d["length"] = minf(length, 1.0)
-	Threat.flash(get_parent(), d, center.y, LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 
 
 func run_body(along: float, reach: float) -> void:
@@ -280,6 +282,8 @@ func run_body(along: float, reach: float) -> void:
 
 func descriptor() -> Dictionary:
 	var d := {"type": type, "tone": color, "centre": center, "reach": reach_up, "progress": progress, "live": progress >= 1.0}
+	if _ground_strike:
+		d["ground_strike"] = true
 	if _fine_lines:
 		d["fine_lines"] = true
 	match shape:
@@ -379,7 +383,7 @@ func _build() -> void:
 		_painter.ground = func(point: Vector3) -> float: return ground_under(terrain, point)
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
-	_painter.lift = LIFT
+	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
 	_painter.centre = center
 	_painter.heading = Vector2(dir.x, dir.z)

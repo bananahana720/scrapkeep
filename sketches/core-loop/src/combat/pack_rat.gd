@@ -1,0 +1,111 @@
+extends "res://src/combat/salvage_cast.gd"
+
+const BLUE := 11
+const EDGE := 12
+const HULL_GLOW := 0.12
+const PAINT := {
+	BLUE: Color("467edd"), EDGE: Color("8fcdff"), IRON: Color("464564"), RUBBER: Color("171627"),
+	BRASS: Color("ffbe35"), OCHRE: Color("dd6323"), BONE: Color("ffebb2"), STEEL: Color("b7d1ea"),
+	GLASS: Color("ffdb4b"),
+}
+
+
+static func parts(steel: StandardMaterial3D) -> Array:
+	steel.vertex_color_use_as_albedo = true
+	steel.metallic = 0.21
+	steel.roughness = 0.36
+	var ears: ArrayMesh = new()._dishes()
+	var claws: ArrayMesh = new()._claws()
+	var boot: ArrayMesh = new()._boot()
+	for mesh in [ears, claws, boot]:
+		mesh.surface_set_material(0, steel)
+	return [
+		{"name": "ChaserBody", "mesh": new()._hull(), "xform": Transform3D.IDENTITY, "body": 0},
+		{"name": "ChaserFin", "mesh": ears, "xform": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.57, 0.08)), "body": -1},
+		{"name": "ChaserClaws", "mesh": claws, "xform": Transform3D.IDENTITY, "body": -1, "boot": boot},
+	]
+
+
+func _hull() -> ArrayMesh:
+	_cast([Vector2(-0.51, 0.29), Vector2(0.51, 0.29), Vector2(0.58, -0.24), Vector2(0.32, -0.61),
+		Vector2(-0.32, -0.61), Vector2(-0.58, -0.24)], -0.76, 0.4, IRON, 0.15, RUBBER)
+	_cast([Vector2(-0.43, 0.68), Vector2(0.43, 0.68), Vector2(0.51, 0.58), Vector2(0.46, -0.16),
+		Vector2(-0.46, -0.16), Vector2(-0.51, 0.58)], -0.85, -0.34, OCHRE, 0.14, BRASS)
+	_cast([Vector2(-0.34, 0.87), Vector2(0.34, 0.87), Vector2(0.64, 0.56), Vector2(0.69, 0.07),
+		Vector2(0.39, -0.28), Vector2(-0.39, -0.28), Vector2(-0.69, 0.07), Vector2(-0.64, 0.56)],
+		-0.47, 0.66, BLUE, 0.18, EDGE)
+	_cast([Vector2(-0.61, 0.56), Vector2(0.61, 0.56), Vector2(0.56, 0.07), Vector2(0.26, -0.12),
+		Vector2(-0.26, -0.12), Vector2(-0.56, 0.07)], 0.52, 0.73, RUBBER, 0.08, IRON)
+	for side in [-1.0, 1.0]:
+		_side = side
+		_cast([Vector2(0.08, 0.34), Vector2(0.55, 0.48), Vector2(0.48, 0.1), Vector2(0.23, 0.06),
+			Vector2(0.12, 0.15)], 0.7, 0.76, GLASS, 0.21, BRASS)
+		_cast(_ring(0.27, 0.234, 0.057, 0.119, 6), 0.75, 0.78, RUBBER)
+		_cast([Vector2(0.025, 0.58), Vector2(0.57, 0.74), Vector2(0.62, 0.49), Vector2(0.09, 0.31)],
+			0.43, 0.76, BLUE, 0.19, EDGE)
+		_cast([Vector2(0.04, 0.01), Vector2(0.48, 0.1), Vector2(0.41, -0.16), Vector2(0.18, -0.23)],
+			0.56, 0.84, STEEL, 0.23, BONE)
+		_cast([Vector2(0.035, -0.13), Vector2(0.18, -0.15), Vector2(0.135, -0.405), Vector2(0.02, -0.37)],
+			0.69, 0.84, BONE, 0.12, STEEL)
+		_cast([Vector2(0.38, 0.04), Vector2(0.78, 0.22), Vector2(0.73, 0.08), Vector2(0.4, -0.06)],
+			0.46, 0.59, BRASS)
+		_cast([Vector2(0.2, 0.7), Vector2(0.35, 0.7), Vector2(0.33, -0.26), Vector2(0.22, -0.26)],
+			-0.88, -0.38, IRON)
+	_side = 1.0
+	_cast([Vector2(-0.25, 0.14), Vector2(0.25, 0.14), Vector2(0.22, -0.06), Vector2(0.0, -0.21),
+		Vector2(-0.22, -0.06)], 0.7, 0.96, BLUE, 0.25, EDGE)
+	_cast([Vector2(-0.16, 0.08), Vector2(0.16, 0.08), Vector2(0.12, -0.055), Vector2(0.0, -0.14),
+		Vector2(-0.12, -0.055)], 0.91, 0.98, RUBBER, 0.27, IRON)
+	return _mesh()
+
+
+func _dishes() -> ArrayMesh:
+	for side in [-1.0, 1.0]:
+		_side = side
+		_cast(_ring(0.615, 0.34, 0.363, 0.416, 10), -0.12, 0.27, BLUE, 0.12, EDGE)
+		_cast(_ring(0.615, 0.34, 0.306, 0.348, 10), 0.26, 0.285, IRON, 0.16, BRASS)
+		_cast(_ring(0.615, 0.34, 0.225, 0.255, 8), 0.28, 0.325, RUBBER, 0.29, OCHRE)
+		_cast(_ring(0.576, 0.31, 0.091, 0.107, 6), 0.31, 0.37, BRASS, 0.27, BONE)
+	return _mesh()
+
+
+func _claws() -> ArrayMesh:
+	_cast([Vector2(-0.24, 0.22), Vector2(0.24, 0.22), Vector2(0.29, -0.36), Vector2(-0.29, -0.36)],
+		-0.58, 0.03, IRON, 0.18, STEEL)
+	for height in [-0.21, -0.04, 0.13]:
+		_cast(_ring(0.0, height, 0.31, 0.084), -0.56, 0.12, OCHRE, 0.18, BRASS)
+	_cast(_ring(0.0, -0.43, 0.61, 0.31), -0.42, 0.41, RUBBER, 0.22, IRON)
+	for side in [-1.0, 1.0]:
+		_side = side
+		_cast([Vector2(0.44, -0.08), Vector2(0.88, -0.19), Vector2(0.8, -0.65),
+			Vector2(0.47, -0.58)], -0.35, 0.34, BLUE, 0.26, EDGE)
+		_cast(_ring(0.685, -0.46, 0.185, 0.235, 7), -0.15, 0.45, IRON, 0.17, BRASS)
+		_cast([Vector2(0.56, -0.44), Vector2(0.79, -0.5), Vector2(0.62, -0.82),
+			Vector2(0.49, -0.68)], 0.26, 0.54, STEEL, 0.18, BONE)
+	return _mesh()
+
+
+func _boot() -> ArrayMesh:
+	_cast([Vector2(-0.155, 1.15), Vector2(0.155, 1.15), Vector2(0.13, 0.15), Vector2(-0.13, 0.15)],
+		-0.13, 0.12, RUBBER, 0.16, STEEL)
+	_cast(_ring(0.0, 0.66, 0.197, 0.2, 6), -0.21, 0.21, IRON, 0.24, BRASS)
+	_cast([Vector2(-0.18, 0.5), Vector2(0.18, 0.5), Vector2(0.27, 0.15), Vector2(0.22, 0.015),
+		Vector2(-0.22, 0.015), Vector2(-0.27, 0.15)], -0.31, 0.43, BLUE, 0.22, EDGE)
+	_cast([Vector2(-0.26, 0.16), Vector2(0.26, 0.16), Vector2(0.22, 0.0), Vector2(-0.22, 0.0)],
+		-0.33, 0.49, IRON, 0.12, BRASS)
+	for toe in [-0.12, 0.12]:
+		_cast([Vector2(toe - 0.08, 0.26), Vector2(toe + 0.08, 0.26), Vector2(toe + 0.09, 0.015),
+			Vector2(toe - 0.09, 0.015)], 0.33, 0.56, BONE, 0.24, STEEL)
+	return _mesh()
+
+
+func _face(points: PackedVector3Array, paint: int) -> void:
+	var start := _points.size()
+	super(points, paint)
+	var color: Color = PAINT[paint].srgb_to_linear()
+	color.a = 1.0 if paint == GLASS else (HULL_GLOW if paint == BLUE else 0.0)
+	for index in range(start, _points.size()):
+		_points[index] *= Vector3(-1.0, 1.0, -1.0)
+		_normals[index] *= Vector3(-1.0, 1.0, -1.0)
+		var value := clampf(0.69 + _uvs[index].x, 0.64, 1.0)
+		_colors[index] = Color(color * value, color.a)
