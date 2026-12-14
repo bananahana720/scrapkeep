@@ -29,6 +29,11 @@ func available(enabled: bool) -> void:
 		_sync()
 
 
+func top_height() -> float:
+	# Reserve the whole coin and its bob even while an unaffordable offer is contracted.
+	return position.y + scale.y * (_face.mesh.get_aabb().end.y + 0.14)
+
+
 func finish(won: bool) -> void:
 	if not visible:
 		return

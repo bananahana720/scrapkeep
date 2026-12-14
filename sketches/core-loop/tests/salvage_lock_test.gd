@@ -7,6 +7,7 @@ const EventView := preload("res://src/world/event_view.gd")
 const Relay := preload("res://src/world/hold_relay.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Stake := preload("res://src/world/stake_devices.gd")
+const Altar := preload("res://src/world/ambush_altar.gd")
 const Bet := preload("res://src/world/bet_crate.gd")
 const T := preload("res://tests/support/t.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -244,8 +245,13 @@ func _offers() -> void:
 	var events := Events.new()
 	system.add_child(events)
 	var run := RunState.new(events, 7)
-	var ctx := {"run": run, "rng": {"seed": 7}, "tuning": null, "events": events}
+	var ctx := {"run": run, "rng": {"seed": 7}, "tuning": null, "events": events, "spawner": null, "calm": true}
 	system.setup(ctx)
+	var altar := Altar.new()
+	system.add_child(altar)
+	altar.setup(ctx, system, {"id": "quiet"})
+	var crest := altar.get_node("SalvageSignal").get_child(0) as MeshInstance3D
+	t.check("a dormant altar cannot invite a fight", not altar.ready_now() and crest.scale.x < 0.8)
 	var chest := Stake.new()
 	system.add_child(chest)
 	chest.setup(ctx, system, {"id": "trade", "device": "trade_chest", "pay": "cogs"})
@@ -278,7 +284,10 @@ func _activity() -> void:
 	var view := ActivityView.new()
 	root.add_child(view)
 	view.build("cracked_cache", 6.0)
-	view.mount_signal(Vector3.UP, 1.0)
+	view.mount_signal(Vector3.UP * 5.4, 1.05)
+	var face := view.get_node("SalvageSignal").get_child(0) as MeshInstance3D
+	var top := 5.4 + face.mesh.get_aabb().end.y * 1.05
+	t.check("a raised seal clears the caption", view.word.position.y >= top + 1.2)
 	var visibility := []
 	for distance in [32.0, 29.9, 32.0, 34.1, 32.0]:
 		view.near(Vector3(distance, 0.0, 0.0))

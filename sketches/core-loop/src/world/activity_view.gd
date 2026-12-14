@@ -21,6 +21,7 @@ const RING_VIEW_MARGIN_M := 30.0
 const WORD_REACH := 30.0
 const WORD_RELEASE_M := 4.0
 const WORD_HEIGHT := 5.0
+const WORD_CLEARANCE_M := 1.7
 const WORD_GAP := 116.0
 const WORD_OUTLINE := 14
 const WORD_WIDTH := 760.0
@@ -103,6 +104,12 @@ func near(ball: Vector3) -> void:
 
 func mount_signal(at: Vector3, size: float) -> void:
 	_signal = SalvageSignal.mount(self, at, String(cue_record.shape), size)
+	clear_caption_above(_signal.top_height())
+
+
+func clear_caption_above(height: float) -> void:
+	# The name sits beside the column, directly over the right-hand stall on approach.
+	word.position.y = maxf(word.position.y, height + WORD_CLEARANCE_M)
 
 
 func finish(won := false) -> void:

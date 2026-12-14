@@ -147,7 +147,6 @@ func fire() -> bool:
 		if enemy != null:
 			pack.append(enemy)
 	running = true
-	_signal.available(false)
 	left = SECONDS
 	_sync_state_visuals()
 	return true
@@ -177,6 +176,7 @@ func tick(delta: float) -> void:
 
 func _sync_state_visuals() -> void:
 	var calm := MotionPrefs.reduced_motion
+	_signal.available(ready_now())
 	if _gauge_needle != null:
 		var frac := clampf(left / SECONDS, 0.0, 1.0) if running else (1.0 if not spent else 0.0)
 		_gauge_needle.rotation.z = lerpf(PI * 0.7, -PI * 0.7, frac)

@@ -314,6 +314,10 @@ func reach_point() -> Vector3:
 	return global_position + Vector3.UP * 1.2
 
 
+func signal_top() -> float:
+	return _signal.top_height() if _signal != null else 0.0
+
+
 func ready_now() -> bool:
 	if kind == CHALLENGE_DEVICE:
 		return not spent and can_stack_challenge(ctx.run)

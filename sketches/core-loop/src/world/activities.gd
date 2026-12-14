@@ -944,6 +944,7 @@ func _build_trade(s: Site) -> void:
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
+		s.view.clear_caption_above(device.signal_top())
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
 		s.trade_devices.append(device)
