@@ -399,6 +399,9 @@ func _host_destructibles(map) -> void:
 	pieces.name = "Destructibles"
 	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions})
+	# A replay must add these visuals before the first pickup, even on a busy frame.
+	if not Terrain.worker_builds() and ctx.dev:
+		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 
