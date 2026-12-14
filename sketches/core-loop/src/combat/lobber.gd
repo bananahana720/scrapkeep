@@ -61,7 +61,7 @@ var _built := false
 
 const TUBE_RAISE := deg_to_rad(26.0)
 const CART_SETTLE := deg_to_rad(4.0)
-const POSE_RECOVERY := 0.28
+const POSE_RECOVERY := OwlSling.Rig.SETTLED
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -504,6 +504,7 @@ func _reset_parts() -> void:
 	_cart.transform = _cart_rest
 	_cart.set_blend_shape_value(0, 0.0)
 	_cart.set_blend_shape_value(1, 0.0)
+	_cart.set_blend_shape_value(2, 0.0)
 	_barrel.transform = _barrel_rest
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
 
@@ -523,25 +524,29 @@ func _pose(progress := -1.0) -> void:
 	var spread := 0.98 * lift
 	var sight := sin(PI * lift)
 	var blink := 0.0
+	var tuck := 0.0
+	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
-		var recovery := clampf(_clock / POSE_RECOVERY, 0.0, 1.0)
 		sight = 0.0
-		blink = smoothstep(0.0, 0.18, recovery) * (1.0 - smoothstep(0.37, 0.74, recovery))
-		spread = 0.98 * (1.0 - smoothstep(0.0, 0.35, recovery)) - 0.09 * sin(PI * recovery * 2.0)
-		spread += 0.1 * sin(PI * smoothstep(0.42, 0.95, recovery))
-		lift = 1.0 - smoothstep(0.0, 1.0, recovery)
-		kick = sin(PI * recovery) * 0.24
-		rock = sin(TAU * recovery) * deg_to_rad(5.0) * (1.0 - recovery)
-	if lift == 0.0 and kick == 0.0 and rock == 0.0:
+		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
+		spread = _barrel.rebound(_clock)
+		lift = 1.0 - smoothstep(0.0, 0.21, _clock)
+		kick = (smoothstep(0.0, 0.065, _clock) - smoothstep(0.065, 0.23, _clock)) * 0.36
+		var plunge := smoothstep(0.0, 0.095, _clock) - smoothstep(0.095, 0.22, _clock)
+		var spring := smoothstep(0.145, 0.22, _clock) - smoothstep(0.22, 0.29, _clock)
+		rock = deg_to_rad((6.0 + 13.0 * expression) * plunge - 6.0 * spring)
+		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
+		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
+	elif lift == 0.0:
 		_reset_parts()
 		return
 	_parts_off_rest = true
 	var axle := Vector3(0.0, -1.5, -0.68)
 	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
 	_cart.transform = Transform3D(cart_turn, axle - cart_turn * axle) * _cart_rest
-	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	_cart.set_blend_shape_value(0, sight * expression)
 	_cart.set_blend_shape_value(1, blink * expression)
+	_cart.set_blend_shape_value(2, tuck * expression)
 	_barrel.transform = _barrel_rest * Transform3D(Basis(Vector3.RIGHT, -TUBE_RAISE * lift), Vector3.ZERO)
 	_barrel.position -= (_barrel.basis * Vector3(0.0, cos(0.35), sin(0.35))) * kick
 	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH)
