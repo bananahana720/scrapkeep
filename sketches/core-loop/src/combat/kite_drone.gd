@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
@@ -212,7 +212,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 				landing - Vector3.UP * AIR_BAND * 0.5, MARK_RADIUS, AIR_BAND)
 			_facts_begin(_telegraph)
 			return _telegraph
-	return _commit_ring(Threat.Type.INSTANT, landing, MARK_RADIUS, MARK_REACH)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, landing, MARK_RADIUS, MARK_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

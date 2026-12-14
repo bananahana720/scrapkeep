@@ -6,6 +6,8 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const CreatureRig := preload("res://src/combat/creature_rig.gd")
+const Fitting := preload("res://src/combat/roster_specials.gd").ROWS.foreman.fitting
 
 signal special_tell(moment: String)
 signal wiped(crew: Array)
@@ -68,6 +70,7 @@ var _sync_ring: MeshInstance3D
 var _horn_pulse: MeshInstance3D
 var _horn_pulse_mat: StandardMaterial3D
 var _horn_pulse_age := -1.0
+var _bells: CreatureRig
 var _mend_beads: Array[MeshInstance3D] = []
 var _mend_bead_mat: StandardMaterial3D
 var _mend_clock := 0.0
@@ -146,6 +149,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_material.roughness = 0.88
 	_material.metallic_specular = 0.15
 	_build_body()
+	_bells = CreatureRig.new(_visual_parent(), Fitting, _visual_parent(), half_height)
 	_build_tethers()
 
 
@@ -676,6 +680,8 @@ func _events():
 
 
 func _show_signal(level: float) -> void:
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() and not MotionPrefs.reduced_motion else 0.0
+	_bells.step(get_physics_process_delta_time(), Vector3.ZERO, level, _horn_pulse_age, motion)
 	if _signal_material != null:
 		_signal_material.emission_enabled = level > 0.0
 		_signal_material.emission = Palette.AMBER

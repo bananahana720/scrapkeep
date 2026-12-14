@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -43,6 +43,7 @@ var _bit_rest_basis := Basis.IDENTITY
 var _plate_rest := Vector3.ZERO
 var _auger_spin := 0.0
 var _plate_rattle := 0.0
+var _bore_teeth: Forge.Assembly
 
 
 func _configure(threat: float) -> void:
@@ -84,6 +85,7 @@ func _build_tool() -> void:
 				_bit = mi
 				_bit_rest = mi.position
 				_bit_rest_basis = mi.basis
+				_fit_screw()
 		return
 	_box(Vector3(1.6, 0.9, 1.6), Palette.CHARCOAL, Vector3(0.0, 0.5, 1.3))
 	_plate = _box(Vector3(2.2, 1.8, 0.25), Palette.BRASS, Vector3(0.0, 0.6, -1.0), 0.4)
@@ -93,6 +95,22 @@ func _build_tool() -> void:
 	_bit = bit
 	_bit_rest = bit.position
 	_bit_rest_basis = bit.basis
+	_fit_screw()
+
+
+func _fit_screw() -> void:
+	var thread := Forge.cluster(_bit, "Cutters", 12, Palette.SODIUM)
+	for index in 12:
+		var turn := Basis(Vector3.BACK, index * 1.15)
+		var mount := turn * Vector3(0.0, 0.41 - 0.023 * index, -1.0 + 0.18 * index)
+		var tooth := turn * Basis(Vector3.RIGHT, 0.39)
+		thread.place(index, Transform3D(tooth.scaled(Vector3.ONE * (0.94 - index * 0.035)), mount))
+	_bore_teeth = Forge.cluster(_visual_parent(), "Cutters", 10, Palette.SODIUM)
+	_bore_teeth.top_level = true
+	_bore_teeth.visible = false
+	for index in 10:
+		var turn := Basis(Vector3.UP, index * TAU / 10.0)
+		_bore_teeth.place(index, Transform3D(turn, turn * Vector3(0.0, 0.0, 0.83)))
 
 
 static func warm_model() -> void:
@@ -122,7 +140,13 @@ func _pose() -> void:
 		elif phase == Phase.LIVE:
 			withdrawal = 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
 	_bit.position = _bit_rest - Vector3(0.0, 0.0, 0.25 * withdrawal)
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var motion := _creature_motion()
+	var ring := telegraph()
+	_bore_teeth.visible = not _core_jet and ring != null and phase != Phase.ROAM
+	if _bore_teeth.visible:
+		_bore_teeth.global_position = ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal)
+		_bore_teeth.rotation.y = -_auger_spin * 0.4 * motion
+		_bore_teeth.scale = Vector3.ONE * (1.0 + withdrawal * 0.52)
 	if motion <= 0.0:
 		_bit.basis = _bit_rest_basis
 		if _plate != null:
@@ -134,6 +158,7 @@ func _pose() -> void:
 		rpm = lerpf(4.0, 26.0, withdrawal * withdrawal)
 	elif phase == Phase.LIVE:
 		rpm = 30.0 * (1.0 - clampf(_t / maxf(live_seconds, 0.05), 0.0, 1.0)) + 4.0
+		_bit.position.z += 0.46 * sin(withdrawal * PI) * motion
 	_auger_spin = wrapf(_auger_spin + rpm * dt * motion, -PI, PI)
 	_bit.basis = _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
 	if _plate != null and _plate.visible:
@@ -151,6 +176,7 @@ func _on_end() -> void:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	if _bit != null:
+		_bore_teeth.visible = false
 		_bit.position = _bit_rest
 		_bit.basis = _bit_rest_basis
 	if _plate != null:
@@ -182,7 +208,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	_facing(aim - global_position)
-	return _commit_ring(Threat.Type.INSTANT, aim, BORE_RADIUS, 2.0)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, BORE_RADIUS, 2.0, Palette.HAZARD, true))
 
 
 func _open_rubble_shortcuts() -> int:

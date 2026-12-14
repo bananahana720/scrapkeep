@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const AreaField := preload("res://src/combat/area_field.gd")
 const JoltAudio := preload("res://src/presentation/jolt_layer_audio.gd")
@@ -159,7 +159,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	field = AreaField.new(FIELD, at, self, terrain)
 	if _on_water(at):
 		field.spread = WET_SPREAD
-	var ring: Node3D = _commit_ring(Threat.Type.INSTANT, at, field.radius(), 4.0)
+	var ring: Node3D = _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, at, field.radius(), 4.0, Palette.HAZARD, true))
 	if ring != null:
 		ring.lands_on_live = false
 	return ring
