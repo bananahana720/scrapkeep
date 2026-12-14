@@ -32,6 +32,8 @@ func _initialize() -> void:
 				reference = observed
 			t.eq("%s warnings keep their order and second at %d Hz" % [def.map, hz], observed, reference)
 			_reaction(def, map, hz)
+			_rising_threat(stage, def, map, hz)
+			_active_entry(def, map, hz)
 	quit(t.verdict())
 
 
@@ -97,3 +99,34 @@ func _reaction(def: Dictionary, map: Map, hz: int) -> void:
 		for fact in director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 4}):
 			quiet = quiet and fact.kind not in ["announced", "started"]
 	t.check(label + " stays quiet at the open gate", quiet)
+
+
+func _rising_threat(stage: int, def: Dictionary, map: Map, hz: int) -> void:
+	var director := _director(7, def, map)
+	var dt := 1.0 / hz
+	director.advance(dt, FAR, Vector3.ZERO)
+	var facts := director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 3})
+	var opening: String = OPENERS[stage - 1]
+	t.check("%s at %d Hz warns immediately when the opening tier is already live" % [def.map, hz],
+		facts.any(func(f): return f.kind == "announced" and f.id == opening))
+	var spaced := true
+	for frame in ParkDefs.EVENT_RHYTHMS[def.map].gap_s.x * hz - 1:
+		for fact in director.advance(dt, FAR, Vector3.ZERO):
+			if fact.kind == "announced" and fact.row.trigger.on == "clock_tier":
+				spaced = false
+	t.check("%s at %d Hz keeps the gap after an early warning" % [def.map, hz], spaced)
+
+
+func _active_entry(def: Dictionary, map: Map, hz: int) -> void:
+	var director := _director(7, def, map)
+	director.set_clock_tier(1)
+	var due := []
+	for row in map.park.event_rows:
+		if row.trigger.on == "clock_tier" and row.trigger.value == 1:
+			due.append(row.id)
+	# The ambient sky takes one slot alongside the cues already due on entry.
+	for frame in due.size() + 1:
+		for fact in director.advance(1.0 / hz, FAR, Vector3.ZERO):
+			if fact.kind == "announced":
+				due.erase(fact.id)
+	t.check("%s at %d Hz keeps the first tier's cues together on a hot start" % [def.map, hz], due.is_empty(), str(due))

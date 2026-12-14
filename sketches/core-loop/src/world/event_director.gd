@@ -68,6 +68,7 @@ var _park_pilot_lines: Array = []
 var _park_families := {}
 var _park_height: Callable
 var _park_tier := 0
+var _park_entry_tier := -1
 var _park_quiet_until := -INF
 var _park_opening := ""
 var _park_next_s := 0.0
@@ -429,6 +430,8 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 	# remains a strict lower bound when the caller drives the event directly.
 	var now := stage_time + (PARK_CLOCK_SLACK_S if _park_gap_s != Vector2i.ZERO else 0.0)
 	_park_tier = int(context.get("clock_tier", _park_tier))
+	if _park_entry_tier < 0:
+		_park_entry_tier = _park_tier
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
 	var ctx := context.duplicate(false)
@@ -504,12 +507,17 @@ func _park_triggered(state: Dictionary) -> bool:
 	match state.row.trigger.on:
 		"always": return true
 		"clock_tier":
-			# Only the opening warning gets a head start. Repeats obey the authored tier.
-			if stage_time + PARK_CLOCK_SLACK_S < _park_next_s:
-				return false
+			# Warnings already due on entry share the opening music bar.
+			var tier := int(state.row.trigger.value)
+			var tier_ready := _park_tier >= tier
+			if state.phase == WAITING and tier_ready and _park_entry_tier >= tier:
+				return true
+			# A threat spike can bring the opening forward. Later warnings need
+			# both their authored tier and room after the previous warning.
+			var due := stage_time + PARK_CLOCK_SLACK_S >= _park_next_s
 			if not _park_opening.is_empty():
-				return state.row.id == _park_opening
-			return _park_tier >= int(state.row.trigger.value)
+				return state.row.id == _park_opening and (tier_ready or due)
+			return tier_ready and due
 		"warden_phase", "activity": return state.pending > 0
 	return false
 
