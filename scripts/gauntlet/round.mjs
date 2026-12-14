@@ -27,7 +27,6 @@ import {
   REPO_ROOT,
   sealPair,
   unseal,
-  waitForQueuedReadings,
 } from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
@@ -230,7 +229,6 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
