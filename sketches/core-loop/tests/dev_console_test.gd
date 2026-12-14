@@ -383,6 +383,13 @@ func _test_session() -> void:
 	await session.tick(6)
 	_t.check("explicit arrivals survive calm", session.exec("assert enemies 3").ok, "")
 	_t.check("plain spawn still adds bodies immediately", session.exec("spawn chaser 2; assert enemies 5").ok, "")
+	session.exec("spawn plated_brute")
+	var fighters: Dictionary = session.inspect("enemies")
+	_t.eq("Inspect keeps the full crowd including an ordinary brute", fighters.count, 6)
+	_t.eq("Inspect returns the IDs of the two equipped crests",
+		fighters.items.filter(func(e): return e.affix == "stamp" and e.kind == "chaser").size(), 2)
+	_t.eq("An ordinary brute carries no affix ID",
+		fighters.items.filter(func(e): return e.kind == "plated_brute" and e.affix == "").size(), 1)
 	session.close()
 
 
