@@ -159,7 +159,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	field = AreaField.new(FIELD, at, self, terrain)
 	if _on_water(at):
 		field.spread = WET_SPREAD
-	var ring: Node3D = _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, at, field.radius(), 4.0, Palette.HAZARD, true))
+	var ring: Node3D = _commit_ring(Threat.Type.INSTANT, at, field.radius(), 4.0)
 	if ring != null:
 		ring.lands_on_live = false
 	return ring
