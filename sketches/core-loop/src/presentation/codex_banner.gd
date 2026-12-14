@@ -6,6 +6,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
@@ -36,7 +37,7 @@ var storage_dir := ""
 var last_style := ""
 var last_audio_cue := ""
 var cards_shown := 0
-var now_ms: Callable = Callable(Time, "get_ticks_msec")
+var now_ms: Callable = SimClock.msec
 var audio = null
 
 signal came_up(key: String)

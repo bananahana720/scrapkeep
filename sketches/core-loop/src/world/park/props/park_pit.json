@@ -3558,8 +3558,8 @@
    "id": "arroyo_prospector",
    "template": "prospector",
    "at": [
-    -550,
-    -520
+    -583,
+    -534
    ],
    "yaw_deg": 70,
    "near": "dump_wash_1"
@@ -3688,8 +3688,8 @@
    "id": "wash_berm_1",
    "template": "saguaro_bones",
    "at": [
-    -532.4,
-    -490.3
+    -488,
+    -486
    ],
    "yaw_deg": 305,
    "near": "wash_berm"
@@ -4278,8 +4278,8 @@
    "id": "dump_berm_west_5",
    "template": "mat_stack",
    "at": [
-    -527.5,
-    -500.5
+    -500,
+    -510
    ],
    "yaw_deg": 113,
    "near": "dump_berm_west"
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 1875003498
+ "pin": 311993902
 }

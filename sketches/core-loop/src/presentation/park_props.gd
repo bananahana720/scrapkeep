@@ -1557,6 +1557,9 @@ func _process(_delta: float) -> void:
 		_reap(free_budget)
 	if _pending and ctx.terrain.is_ready(ctx.terrain.stage):
 		_build_stage()
+	# Only scripted dev runs need every prop in the same frame. Bots still exercise sliced builds.
+	if not is_built() and not Terrain.worker_builds() and ctx.dev:
+		finish()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_take()
 	if not _reads.is_empty():

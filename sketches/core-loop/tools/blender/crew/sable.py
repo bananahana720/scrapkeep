@@ -215,9 +215,7 @@ def head(m):
             18,
         )
 
-        # Almond eyes sit under a russet brow. The lid, iris and reflections blink together.
-        m.region = "eye"
-
+        # The dark rim closes over the iris and reflections on a blink.
         def face(x, y, z, s=s):
             return (s * x, y - 9, (z - 187) * 1.18 + 191)
 
@@ -251,6 +249,7 @@ def head(m):
                 9,
             ),
         ]:
+            m.region = "lid" if col == INK else "eye"
             m.plate("head", col, [face(*v) for v in verts], depth)
         n = Vector((s * 0.42, 0.9, 0.02)).normalized()
         for pos, radii, col in [
@@ -600,8 +599,8 @@ def accessories(arm):
 def expressions(m, obj):
     def blink(p, r, s):
         z = 185 + (abs(p.x) - 95) * 0.19
-        p.z = z + (p.z - z) * 0.06
-        p.y -= 1 if p.y > 230 else 0
+        p.z = z + (p.z - z) * (0.22 if r == "lid" else 0.05)
+        p.y += 10 if r == "lid" else -46
 
     def wince(p, r, s):
         if r == "brow":
@@ -611,12 +610,18 @@ def expressions(m, obj):
             p.z = 184 + (p.z - 184) * 0.38
 
     def cheer(p, r, s):
-        if r == "jaw":
+        if r in ("eye", "lid"):
+            # Lift the middle of the lid into an arc when she smiles with her eyes shut.
+            x = abs(p.x) - 100
+            p.z += 12 - x * 0.19 - x * x * 0.0055
+        elif r == "brow":
+            p.z += 26 - (abs(p.x) - 50) * 0.32
+        elif r == "jaw":
             p.z -= 8
         elif r == "palate":
             p.z -= (70 - p.z) * 0.48
         elif r == "mouth":
-            p.z += (abs(p.x) / 100) ** 2 * 18 - 5
+            p.z += (abs(p.x) / 100) ** 2 * 24 - 5
         else:
             p.z += 7
 
@@ -639,9 +644,9 @@ def expressions(m, obj):
         p.x += s * max(0, p.z - 335) * 0.128
         p.y += max(0, p.z - 335) * 0.10
 
-    m.pose(obj, "blink", ["eye"], blink)
-    m.pose(obj, "wince_squint", ["eye", "brow"], wince)
-    m.pose(obj, "cheer_grin", ["jaw", "mouth", "nose", "palate"], cheer)
+    m.pose(obj, "blink", ["eye", "lid"], blink)
+    m.pose(obj, "wince_squint", ["eye", "lid", "brow"], wince)
+    m.pose(obj, "cheer_grin", ["eye", "lid", "brow", "jaw", "mouth", "nose", "palate"], cheer)
     m.pose(obj, "brace_grimace", ["mouth", "jaw"], grit)
     m.pose(obj, "shout_open", ["mouth", "jaw", "palate"], shout)
     m.pose(obj, "species_quirk", ["ear"], perk)

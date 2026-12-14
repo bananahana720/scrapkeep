@@ -107,8 +107,11 @@ func _make() -> Node:
 	return warden
 
 
-func _place_ball(at: Vector3) -> void:
-	_game.player._rigid.global_position = at
+func _place_ball(warden: Node3D, at_core: bool) -> void:
+	# Keep the grounded ball clear of the Warden body inside the 6 m ring when physics resumes.
+	var centre := warden.global_position
+	var z := centre.z + (4.5 if at_core else 12.0)
+	_game.player.reset_to(_game.ctx.terrain.drop_point(centre.x, z, _game.player.tuning.RADIUS))
 	_game.player.state.grounded = true
 
 
@@ -124,12 +127,10 @@ func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0) -> Dictionary:
 		out["hit_at"] = out["ticks"] * DT)
 	var vents := [0]
 	fleet.events().vent_charging.connect(func(_at, _len): vents[0] += 1)
-	var spot: Vector3 = warden.global_position + (Vector3(0.0, 1.0, 0.5) if at_core else Vector3(0.0, 1.0, 12.0))
-	_place_ball(spot)
+	_place_ball(warden, at_core)
 	warden._apply_posture({"gain": 100.0})
 	var guard := 0
 	while warden.staggered() and guard < 2000:
-		_place_ball(spot)
 		warden._step_posture(DT)
 		warden._step_pulse(DT, true)
 		out["ticks"] += 1
@@ -154,7 +155,7 @@ func _stagger_twice(dials: Dictionary) -> int:
 	ChallengeDials.set_overrides(dials)
 	var warden = _make()
 	var fleet = warden.get_meta("fleet")
-	_place_ball(warden.global_position + Vector3(0.0, 1.0, 0.5))
+	_place_ball(warden, true)
 	for round in 2:
 		warden._apply_posture({"gain": 100.0})
 		var guard := 0

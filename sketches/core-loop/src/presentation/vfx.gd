@@ -10,6 +10,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -19,6 +20,7 @@ const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
+const RollContact := preload("res://src/presentation/roll_contact.gd")
 
 
 const POOL := 48
@@ -93,7 +95,7 @@ var _bursts := {}
 var _burst_next := {}
 var _fx := {}
 var _fx_next := {}
-var _roll: GPUParticles3D
+var _roll: RollContact
 var _pips: Array = []
 var _pip_mat: Material
 var _chain := 0
@@ -520,7 +522,9 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 		var radial := (base_right * cos(ang) + base_fwd * sin(ang)).normalized()
 		var tick_dir := (radial * 0.72 + axis * 0.69).normalized()
 		glyph("landed", at + radial * 1.24 + axis * 0.22, 0.46, lerpf(0.82, 1.10, intensity), 0.22, tick_dir, "arc", cyan_tick if k % 2 == 0 else amber_tick)
-	burst("dust", at + axis * 0.14, Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))))
+	var on_ground: bool = player != null and player.state.grounded and axis.dot(player.state.contact_normal) > 0.95
+	var sand: Material = _fx["roll_dust"][0].material_override if on_ground and _roll != null else null
+	_burst("dust", at + axis * 0.14, Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))), sand)
 	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
 
 
@@ -592,6 +596,8 @@ func clear() -> void:
 		_impact_spray.clear()
 	if _pickup_flight != null:
 		_pickup_flight.clear()
+	if _roll != null:
+		_roll.clear()
 	_trail_points.clear()
 	_streaks.clear()
 	pops.clear()
@@ -995,7 +1001,14 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	_sparkle_next = (_sparkle_next + 1) % _sparkles.size()
 	p.global_position = at
 	p.amount = clampi(6 + amount * 2, 6, 20)
-	p.restart()
+	_restart_particles(p, "scrap", _sparkle_next)
+
+
+func _restart_particles(p: CPUParticles3D, kind: String, slot: int) -> void:
+	# restart() otherwise draws a fresh random seed for each burst, even in movie mode.
+	if SimClock.ticks:
+		p.seed = hash([ctx.run.run_seed, kind, slot, Engine.get_physics_frames()])
+	p.restart(SimClock.ticks)
 	p.emitting = true
 
 
@@ -1042,6 +1055,8 @@ func _process(delta: float) -> void:
 			var view: Basis = camera.cam.global_basis if camera != null and camera.cam != null else Basis.IDENTITY
 			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
 	_clock += delta
+	if _roll != null and _roll.step(delta, player.shown_position(), player.state):
+		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
@@ -1088,7 +1103,6 @@ func _process(delta: float) -> void:
 		var tier: int = SpeedTier.BLAZING if _launch_boost > 0.0 else player.speed_tier()
 		_draw_trail(tier, horde_on)
 		_draw_lines(tier, step_dt)
-	_roll_dust()
 
 
 static func trail_near(point_m: float, ball_m: float) -> float:
@@ -1384,6 +1398,10 @@ func _build_bursts() -> void:
 
 
 func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
+	_burst(kind, at, color, count, null)
+
+
+func _burst(kind: String, at: Vector3, color: Color, count: int, surface: Material) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
@@ -1400,6 +1418,7 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	var pool: Array = _bursts[kind]
 	var p: CPUParticles3D = pool[_burst_next[kind]]
 	_burst_next[kind] = (_burst_next[kind] + 1) % pool.size()
+	p.material_override = surface
 	var governed := _govern_fx("burst_" + kind)
 	var max_n := int(BURSTS[kind]["max"])
 	var amount := clampi(int(round(float(mini(count, max_n)) * governed.y)), 1, max_n)
@@ -1413,8 +1432,7 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	FxLibrary.set_heat(p)
 	if not p.visible:
 		p.visible = true
-	p.restart()
-	p.emitting = true
+	_restart_particles(p, kind, _burst_next[kind])
 	spawned["burst_" + kind] = spawned.get("burst_" + kind, 0) + 1
 
 
@@ -1430,8 +1448,8 @@ func _build_fx() -> void:
 			pool.append(p)
 		_fx[id] = pool
 		_fx_next[id] = 0
-	_roll = _fx["roll_dust"][0]
-	_roll.set_instance_shader_parameter("tint", FxLibrary.colour("roll_dust", "rolling"))
+	_roll = RollContact.new(_fx["roll_dust"][0])
+	root.add_child(_roll)
 
 
 func impact_spray(at: Vector3, direction: Vector3, power: float) -> void:
@@ -1486,24 +1504,6 @@ func stop_embers() -> void:
 	for id in ["cache_ember", "cache_wisp"]:
 		for p: GPUParticles3D in _fx[id]:
 			p.emitting = false
-
-
-func _roll_dust() -> void:
-	if _roll == null:
-		return
-	var row := EventKinds.juice("rolling")
-	var speed: float = player.planar_velocity().length()
-	var floor_speed: float = row["min_speed"]
-	var on: bool = player.state.grounded and speed >= floor_speed
-	if on:
-		_roll.global_position = player.shown_position() - player.state.contact_normal * 0.95
-		var rate: float = float(row["fx"]["roll_dust"]) * clampf(speed / (floor_speed * 2.0), 0.4, 1.0)
-		_roll.amount_ratio = clampf(rate * _roll.lifetime / float(_roll.amount), 0.0, 1.0)
-	if _roll.emitting != on:
-		_roll.emitting = on
-		_roll.visible = on
-		if on:
-			spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 
 
 func kill_pop(at: Vector3) -> void:
