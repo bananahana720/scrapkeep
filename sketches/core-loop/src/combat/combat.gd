@@ -713,6 +713,7 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
+	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
 	_reaction_lean_target = null
@@ -753,6 +754,7 @@ func _dispatch_reaction_line(state: String, held: Node3D, at: Vector3, cause: St
 
 
 static func _reset() -> void:
+	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 
 
@@ -1827,6 +1829,11 @@ func tick_strike_count() -> int:
 func tick_kill_count() -> int:
 	_sync_tick_counters()
 	return _tick_kills
+
+
+func _process(_delta: float) -> void:
+	if ctx != null and spatial_hash.size() > 0 and ctx.player is Node3D and ctx.player.has_method("shown_position"):
+		EnemyModelKit.set_ball_silhouette(ctx.player.shown_position(), BallTuning.RADIUS)
 
 
 func _physics_process(delta: float) -> void:
