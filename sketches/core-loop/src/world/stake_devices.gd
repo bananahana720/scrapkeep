@@ -343,7 +343,11 @@ func words() -> String:
 
 
 func sign_words() -> String:
-	return "" if nothing_to_mend(offer, ctx.run) else words()
+	return words() if price_visible() else ""
+
+
+func price_visible() -> bool:
+	return not nothing_to_mend(offer, ctx.run)
 
 
 func refusal_reason(_ball: Vector3) -> String:
@@ -385,10 +389,14 @@ func _open_lid(fraction: float) -> void:
 	_lid.position = Vector3(0.0, 1.45, -0.7) + _lid.basis.z * 0.7
 
 
-func show_prompt(targeted: bool) -> void:
-	super.show_prompt(targeted)
+func tick(_delta: float) -> void:
+	# The enamel signal is readable long before the HUD price comes into range.
 	if _signal != null and not spent:
 		_signal.available(ready_now())
+
+
+func show_prompt(targeted: bool) -> void:
+	super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:
 		_offered = true
 		_offer_made()

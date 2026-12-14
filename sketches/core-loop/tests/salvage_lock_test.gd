@@ -50,6 +50,19 @@ class FieldBuild extends RefCounted:
 		return dry
 
 
+class Offer extends "res://src/world/device.gd":
+	var reads := 0
+	var paints := 0
+
+	func ready_now() -> bool:
+		reads += 1
+		return not spent
+
+	func show_prompt(targeted: bool) -> void:
+		paints += 1
+		super.show_prompt(targeted)
+
+
 class Rider extends Node3D:
 	var ball := Vector3.ZERO
 	var speed := Vector3.ZERO
@@ -87,6 +100,7 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			_timing(hz)
 	_signals()
+	_prompts()
 	_activity()
 	_offers()
 	_sites()
@@ -238,6 +252,42 @@ func _signals() -> void:
 	Motion.reduced_motion = false
 
 
+func _prompts() -> void:
+	var system := Interact.new()
+	root.add_child(system)
+	system.set_physics_process(false)
+	var rider := Rider.new()
+	system.add_child(rider)
+	var events := Events.new()
+	system.add_child(events)
+	var ctx := {"player": rider, "flow": rider, "events": events}
+	system.setup(ctx)
+	var offer := Offer.new()
+	system.add_child(offer)
+	offer.setup(ctx, system, {"id": "off_axis"})
+	system.register(offer)
+	offer.prompt.offset = Vector3.RIGHT * 8.0
+	var sign: Vector3 = offer.reach_point() + Vector3.UP * 2.2 + offer.prompt.offset
+	var signs: Array[bool] = []
+	for metres: float in [37.0, 34.0, 37.0, 41.0, 37.0]:
+		rider.ball = sign + Vector3.RIGHT * metres
+		system.find_target()
+		offer.refresh_prompt(rider.shown_position(), false)
+		signs.append(not offer.prompt.is_empty())
+	t.eq("the offset sign wakes before the HUD needs it and holds on exit", signs, [false, true, true, false, false])
+	t.eq("distant offers skip price checks and label rebuilds", [offer.reads, offer.paints], [2, 2])
+	rider.ball = offer.reach_point()
+	offer.refresh_prompt(rider.shown_position(), system.find_target() == offer)
+	t.check("a warp into reach immediately restores the key", offer.prompt.keycap != "")
+	rider.ball = Vector3.RIGHT * 200.0
+	offer.refresh_prompt(rider.shown_position(), false)
+	t.check("a warp out clears the old key", offer.prompt.is_empty() and offer.prompt.keycap == "")
+	offer.spent = true
+	offer.refresh_prompt(sign, false)
+	t.eq("the empty stall stays asleep up close", offer.paints, 3)
+	system.free()
+
+
 func _offers() -> void:
 	var preview := Altar.new()
 	preview.build()
@@ -263,9 +313,14 @@ func _offers() -> void:
 	var lid := chest.get_node("ChestLid") as MeshInstance3D
 	var marker := chest.get_node("SalvageSignal") as Node3D
 	run.cogs = 0
+	chest.tick(1.0 / 90.0)
+	var badge := marker.get_child(0) as MeshInstance3D
+	t.check("the distant chest dims before the price is visible", badge.scale.x < 0.8 and chest.prompt.is_empty())
 	t.check("an unpaid offer stays closed and marked", not chest.fire() and marker.visible and is_zero_approx(lid.rotation.x)
 		and not chest.has_node("SalvageShower"))
 	run.cogs = chest.offer.cost
+	chest.tick(1.0 / 90.0)
+	t.check("a distant chest lights when it becomes affordable", badge.scale.x == 1.0 and chest.prompt.is_empty())
 	Motion.reduced_motion = true
 	t.check("a paid chest tips its lid back and retires its seal", chest.fire() and not marker.visible
 		and lid.rotation.x < -1.4 and lid.position.y > 2.0 and not chest.has_node("SalvageShower"))

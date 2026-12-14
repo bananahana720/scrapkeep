@@ -261,9 +261,9 @@ func find_target():
 	var best = null
 	var best_d := INF
 	for device in devices:
-		if not live(device) or not device.ready_now() or not device.acquirable(ball, forward):
+		if not live(device) or not device.acquirable(ball, forward) or not device.ready_now():
 			continue
-		var d: float = ball.distance_to(device.reach_point())
+		var d: float = ball.distance_squared_to(device.reach_point())
 		if d < best_d:
 			best = device
 			best_d = d
@@ -316,6 +316,7 @@ func _physics_process(delta: float) -> void:
 		if refused != null:
 			ctx.events.verb_failed.emit("interact", refused.refusal_reason(ball), refused.reach_point())
 	_step_hold(delta, intent.mount_held)
+	var shown: Vector3 = ctx.player.shown_position() if ctx.player.has_method("shown_position") else ball
 	var di := 0
 	while di < devices.size():
 		var device = devices[di]
@@ -328,7 +329,7 @@ func _physics_process(delta: float) -> void:
 		if device.roll != null and device.roll.step(_last_ball, ball):
 			fire(device)
 		device.tick(delta)
-		device.show_prompt(device == target)
+		device.refresh_prompt(shown, device == target)
 	_last_ball = ball
 
 
