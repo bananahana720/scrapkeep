@@ -1188,7 +1188,7 @@
     "sketches/core-loop/tests/warden_anchor_test.gd": 10,
     "sketches/core-loop/tests/warden_bodies_test.gd": 9,
     "sketches/core-loop/tests/warden_chunks_look_test.gd": 4,
-    "sketches/core-loop/tests/warden_counter_pulse_test.gd": 13,
+    "sketches/core-loop/tests/warden_counter_pulse_test.gd": 12,
     "sketches/core-loop/tests/warden_driver_ahead_test.gd": 3,
     "sketches/core-loop/tests/warden_family_test.gd": 2,
     "sketches/core-loop/tests/warden_form_test.gd": 23,
