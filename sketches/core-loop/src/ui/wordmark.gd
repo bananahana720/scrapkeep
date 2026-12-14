@@ -35,7 +35,7 @@ vec4 enamel(vec4 metal, vec2 paper, float heat) {
 	gold += (1.0 - smoothstep(0.49, 0.50, cut)) * vec3(0.04, 0.11, 0.13);
 	gold += crown * vec3(0.05, 0.075, 0.055);
 	gold = mix(gold, vec3(1.0, 0.98, 0.77), max(bevel, heat));
-	float sweep = cut * 0.15 + paper.x - (beat - 1.02) * 1.68;
+	float sweep = cut * 0.15 + paper.x - (beat - 0.98) * 2.5;
 	gold += (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.36, 0.44, 0.35);
 	vec3 rim = mix(vec3(0.035, 0.095, 0.12), vec3(0.81, 0.32, 0.14), smoothstep(0.18, 0.53, metal.r));
 	return vec4(mix(rim, gold, face), metal.a);
@@ -130,10 +130,11 @@ class MoreChoices extends Button:
 		name = "MoreChoices"
 		text = "More"
 		accessibility_name = "More choices"
-		add_theme_font_size_override("font_size", 20)
-		add_theme_color_override("font_color", Color("ffedc9cc"))
+		add_theme_color_override("font_color", Color("fff1cf"))
 		add_theme_color_override("font_hover_color", Color("ffcb70"))
-		custom_minimum_size = Vector2(112.0, 52.0)
+		add_theme_color_override("font_outline_color", Color("09202b"))
+		add_theme_constant_override("outline_size", 5)
+		custom_minimum_size = Vector2(192.0, 56.0)
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		flat = true
@@ -141,8 +142,14 @@ class MoreChoices extends Button:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
 	func _draw() -> void:
-		if has_focus() or is_hovered():
-			draw_line(Vector2(24, 43), Vector2(size.x - 24, 43), Color("ffcb70"), 3.0)
+		var lit := has_focus() or is_hovered()
+		var gold := Color("ffcb70")
+		for side in [-1.0, 1.0]:
+			var point := size * 0.5 + Vector2(side * 60.0, 0.0)
+			draw_line(point, point + Vector2(side * 32.0, 0.0), gold, 2.0)
+			draw_line(point + Vector2(-3, 6), point + Vector2(3, -6), gold, 5.0, true)
+		if lit:
+			draw_line(Vector2(52, 49), Vector2(size.x - 52, 49), gold, 3.0)
 
 
 class PlayPlate extends Node2D:
@@ -257,7 +264,6 @@ static func fit_menu(column: VBoxContainer, title: Control, compact := true) -> 
 static func play_button(button: Button, amber: Color, ink: Color) -> PlayPlate:
 	button.custom_minimum_size = BUTTON
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", 29)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = amber.lightened(0.15) if state == "hover" else amber

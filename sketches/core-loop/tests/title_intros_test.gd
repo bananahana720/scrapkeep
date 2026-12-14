@@ -233,6 +233,14 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 			var portrait := pod.find_child("TitlePortrait", true, false) as SkeletonModifier3D
 			var lens := pod.global_position.direction_to(display.camera.global_position)
 			_t.check(id + " faces the lens in " + player.shot_kind(), portrait != null and portrait.active and -pod.global_basis.z.normalized().dot(lens) > 0.7)
+			var parts := pod.find_child("AnimatedPilot", true, false).find_children("*", "MeshInstance3D", true, false)
+			parts.append(pod.find_child("Cockpit", true, false))
+			parts.append(pod.find_child("YokeRig", true, false))
+			parts.append(pod.find_child("GaugeCluster", true, false))
+			for part: MeshInstance3D in parts:
+				var finish := part.material_override as ShaderMaterial
+				_t.check(id + " carries the portrait light to " + part.name + " in " + player.shot_kind(),
+					finish != null and finish.get_shader_parameter("coverage") == 1.0)
 			if player.shot_kind() == "card":
 				var screen: Vector2 = display.camera.unproject_position(pod.global_position) / Vector2(display.viewport.size)
 				_t.check(id + " stays clear of the name card", screen.x > 0.2 and screen.x < 0.43, str(screen))

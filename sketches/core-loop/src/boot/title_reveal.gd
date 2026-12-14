@@ -2,7 +2,6 @@ extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const STRIKE_S := 0.83
-const HOLD_END_S := 2.18
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -28,9 +27,6 @@ void fragment() {
 		+ 0.003 * (1.0 - smoothstep(8.0, 24.0, distance(eyes, vec2(874.0, 429.0)))));
 	vec4 portrait = texture(pilot, vec2((face.x - 0.375) * 1.6, face.y));
 	vec3 ink = mix(texture(yard, sky).rgb, portrait.rgb, portrait.a * smoothstep(0.375, 0.38, face.x));
-	vec2 glint = (face - vec2(0.581, 0.318)) * vec2(1.77778, 1.0);
-	float spark = 1.0 - smoothstep(0.0, 0.18, abs(draw_back - 0.78));
-	ink += vec3(0.66, 0.52, 0.25) * spark * (1.0 - smoothstep(0.0, 0.008, dot(glint, glint)));
 	vec2 paper = UV * vec2(1600.0, 900.0);
 	vec2 cell = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
 	float shade = smoothstep(0.0, 0.32, ink.g) * (1.0 - smoothstep(0.32, 0.8, ink.g));
@@ -98,14 +94,14 @@ func ready_to_play(still: bool) -> void:
 
 
 func holding() -> bool:
-	return is_processing() and _pull < HOLD_END_S
+	return is_processing() and _pull < STRIKE_S
 
 
 func unseal(progress: float) -> void:
 	_opening = progress
 	_sparks.modulate.a = 1.0 - progress
 	_print.set_shader_parameter("aperture", smoothstep(0.0, 1.0, progress))
-	_column.modulate.a = 1.0 - smoothstep(0.72, 0.88, progress)
+	_column.visible = progress < 1.0
 	_pose()
 
 
@@ -134,8 +130,8 @@ func _process(delta: float) -> void:
 	if _pull >= 0.0:
 		_pull += minf(delta, 1.0 / 30.0)
 		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.27, _pull))
-		_print.set_shader_parameter("draw_back", smoothstep(0.55, HOLD_END_S, _pull))
-		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S, STRIKE_S + 0.63, _pull))
+		_print.set_shader_parameter("draw_back", smoothstep(0.29, STRIKE_S + 0.09, _pull))
+		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S - 0.19, STRIKE_S + 0.12, _pull))
 		_print.set_shader_parameter("heat", impact)
 		_shine.set_shader_parameter("beat", _pull)
 		_shine.set_shader_parameter("impact", impact)
