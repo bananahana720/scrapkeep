@@ -27,6 +27,9 @@ void fragment() {
 	vec3 fill = skylight * (1.12 + 0.72 * rock_normal.y);
 	vec3 sun = sunlight * vec3(1.74, 1.45, 1.18) * direct;
 	vec3 lit = rock * (fill + sun) + skylight * (0.02 + foot * 0.17);
-	float haze = 0.035 + 0.83 * smoothstep(195.0, 1550.0, length(VERTEX));
+	float distance_m = length(VERTEX);
+	float near_face = (1.0 - smoothstep(60.0, 460.0, distance_m)) * (1.0 - direct);
+	lit *= mix(vec3(1.0), vec3(0.43, 0.46, 0.62), near_face);
+	float haze = 0.018 + 0.86 * smoothstep(360.0, 1570.0, distance_m);
 	ALBEDO = mix(lit, mix(skylight, sunlight, 0.19), haze);
 }

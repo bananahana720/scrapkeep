@@ -3,8 +3,16 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 var t := T.new("highdraft_skyline_test")
+
+
+class Rider extends Node3D:
+	var state := {"velocity": Vector3(0, 4, 21), "grounded": false}
+
+	func planar_velocity() -> Vector3:
+		return Vector3(state.velocity.x, 0, state.velocity.z)
 
 
 func _initialize() -> void:
@@ -16,8 +24,10 @@ func _run() -> void:
 		var map := ParkMap.new("res://src/world/park/%s.json" % park)
 		var stage := Node3D.new()
 		root.add_child(stage)
+		var rider := Rider.new()
+		stage.add_child(rider)
 		var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
-		var scenery := Scenery.build_park(stage, map, null, flat)
+		var scenery := Scenery.build_park(stage, map, null, flat, rider)
 		var valley := scenery.get_node("ValleyDress")
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
@@ -33,6 +43,7 @@ func _run() -> void:
 		var banks := valley.get_node_or_null("WindBanks") as MultiMeshInstance3D
 		if t.check("%s uses a cloud atlas" % park, banks != null and banks.material_override.get_shader_parameter("billows") is Texture2D):
 			_wind(scenery.get_node("WindEffects"), banks.material_override)
+		_flight(scenery.get_node("WindEffects"), rider)
 		stage.free()
 	quit(t.verdict())
 
@@ -74,3 +85,34 @@ func _wind(fx: Node, material: ShaderMaterial) -> void:
 	fx.reduced_motion = false
 	fx.step(0.1, Vector3.INF)
 	t.near("wind resumes without a jump", material.get_shader_parameter("wind_seconds"), seconds + 0.1)
+
+
+func _flight(fx: Node, rider: Rider) -> void:
+	var wake := fx.get_node("FlightWake") as MultiMeshInstance3D
+	var ball := Vector3(5, 230, -591)
+	var distance := 0.0
+	var was_guarded := FlashGuard.on
+	FlashGuard.on = false
+	for hz in [60, 90, 120]:
+		for tick in hz:
+			fx.step(1.0 / hz, ball)
+		distance += rider.state.velocity.length()
+		t.near("flight distance at %d Hz" % hz, wake.material_override.get_shader_parameter("distance_flown"), distance)
+	t.check("wake follows the flying ball", wake.visible and wake.global_position == ball
+		and wake.global_basis.z.is_equal_approx(rider.state.velocity.normalized()))
+	fx.frozen = true
+	fx.step(1.0, ball)
+	t.near("frozen wake holds still", wake.material_override.get_shader_parameter("distance_flown"), distance)
+	fx.frozen = false
+	rider.state.grounded = true
+	fx.step(0.2, ball)
+	t.check("wake clears on landing", not wake.visible)
+	rider.state.grounded = false
+	fx.reduced_motion = true
+	fx.step(0.2, ball)
+	t.check("reduced motion leaves the rider clear", not wake.visible)
+	fx.reduced_motion = false
+	FlashGuard.on = true
+	fx.step(0.2, ball)
+	t.check("flash guard suppresses passing flecks", not wake.visible)
+	FlashGuard.on = was_guarded

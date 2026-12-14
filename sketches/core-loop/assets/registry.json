@@ -11182,6 +11182,42 @@
    }
   },
   {
+   "id": "leeward_mesa",
+   "path": "res://assets/models/park/leeward_mesa.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Original sandstone launch with a broken, vine-covered wind harvester hanging off its flank"
+   },
+   "class": "landform"
+  },
+  {
+   "id": "leeward_mesa_detail1",
+   "path": "res://assets/models/park/leeward_mesa_detail1.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Windblown grass along the two shoulders"
+   },
+   "class": "detail"
+  },
+  {
+   "id": "leeward_mesa_detail2",
+   "path": "res://assets/models/park/leeward_mesa_detail2.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Copper path pins and pale wing inlay before takeoff"
+   },
+   "class": "detail"
+  },
+  {
    "id": "liner_bench2_camp_lane",
    "path": "res://assets/models/park/liner_bench2_camp_lane.glb",
    "class": "landform",
@@ -39898,6 +39934,42 @@
    }
   },
   {
+   "id": "windward_mesa",
+   "path": "res://assets/models/park/windward_mesa.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Original ridged sandstone landing with wind-bent trees and a swept leading edge"
+   },
+   "class": "landform"
+  },
+  {
+   "id": "windward_mesa_detail1",
+   "path": "res://assets/models/park/windward_mesa_detail1.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Windblown grass along the two shoulders"
+   },
+   "class": "detail"
+  },
+  {
+   "id": "windward_mesa_detail2",
+   "path": "res://assets/models/park/windward_mesa_detail2.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Copper path pins and pale wing inlay before takeoff"
+   },
+   "class": "detail"
+  },
+  {
    "id": "pilot_cannon_anim",
    "path": "res://assets/models/pilot_cannon_anim.glb",
    "class": "pilot",
@@ -42915,7 +42987,7 @@
    "loader": "src/presentation/highdraft_skyline.gd",
    "provenance": {
     "recipe": "tools/bake_highdraft_clouds.py",
-    "source": "Original procedural cumulus light and opacity atlas"
+    "source": "Original procedural cumulus light and opacity atlas with seamless cloud tops"
    }
   },
   {
@@ -45232,6 +45304,9 @@
   "lava_wash_short",
   "lava_wash_short_detail1",
   "lava_wash_short_detail2",
+  "leeward_mesa",
+  "leeward_mesa_detail1",
+  "leeward_mesa_detail2",
   "lift_platform_deck",
   "lift_platform_detail1",
   "lift_platform_detail2",
@@ -45821,6 +45896,9 @@
   "weir_gatehouse_detail1",
   "weir_gatehouse_detail2",
   "winch_drone_clips",
+  "windward_mesa",
+  "windward_mesa_detail1",
+  "windward_mesa_detail2",
   "wire_rooms",
   "works_conveyor",
   "works_derrick",
