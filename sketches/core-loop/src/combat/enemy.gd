@@ -2045,6 +2045,13 @@ func _continue_stride(_dt: float) -> Vector3:
 	return _lod_steer
 
 
+func _batch_stride(dt: float, playing: bool) -> Vector3:
+	if not playing:
+		_lod_steer = Vector3.ZERO
+		return Vector3.ZERO
+	return _continue_stride(dt)
+
+
 func _far_approach(desired: Vector3, tick: int) -> Vector3:
 	return _spaced_approach(desired, tick)
 
@@ -2086,7 +2093,7 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 	var due := is_far or (slot_tick + 2) % 16 == _unit_serial % 16
 	if _lod_last_step_tick < 0:
 		due = true
-	if _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
+	if (_standard_far_move or is_swarm) and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
 		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 		_lod_last_step_tick = slot_tick
 		_lod_manual_frame = slot_tick
@@ -2100,7 +2107,7 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 		_lod_cached_y = pos.y
 		var desired := Vector3.ZERO
 		var move_dt := elapsed
-		if is_far:
+		if is_far and not is_swarm:
 			if target != null:
 				var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
 				if in_play_now:
@@ -2122,19 +2129,20 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 					_far_yaw_cached = yaw
 					_steers_far_mesh.rotation.y = yaw
 		else:
-			_lod_pending_dt += elapsed
-			move_dt = tick_dt
-			var in_play_mid: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
-			if in_play_mid:
-				desired = _continue_stride(move_dt)
-			else:
-				_lod_steer = Vector3.ZERO
-		var horiz := desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
+			# A formation owns its flight heading even in the rear rank.
+			# Share the terrain pass with walkers without steering it at the ball.
+			if not is_far:
+				_lod_pending_dt += elapsed
+				move_dt = tick_dt
+			var playing: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+			desired = _batch_stride(move_dt, playing)
+		if not is_swarm:
+			desired = desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
 		_lod_motion_dt = move_dt
-		velocity.x = horiz.x
-		velocity.z = horiz.z
+		velocity.x = desired.x
+		velocity.z = desired.z
 		_batch_eb.append(self)
-		_batch_xz.append(Vector2(pos.x + horiz.x * move_dt, pos.z + horiz.z * move_dt))
+		_batch_xz.append(Vector2(pos.x + desired.x * move_dt, pos.z + desired.z * move_dt))
 		return
 	_step_scheduled(tick_dt, slot_tick, due)
 

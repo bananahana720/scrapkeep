@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -41,8 +42,11 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float) -> void:
 	_used = 0
 	var toward := (eye - ball) / distance
 	var seen: Dictionary[int, bool] = {}
-	for body in bodies:
-		if not is_instance_valid(body) or body.is_dead() or body.is_proxy_rendered():
+	for candidate in bodies:
+		if not is_instance_valid(candidate):
+			continue
+		var body := candidate as Enemy
+		if body.is_proxy_rendered() or body.is_dead():
 			continue
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()

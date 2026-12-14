@@ -19,6 +19,22 @@ class Flat:
 		return 0.0
 
 
+class Ramp:
+	var passes := 0
+	var samples := 0
+
+	func height(x: float, z: float) -> float:
+		return maxf(0.0, 0.08 * (z + 82.0) + x * 0.04)
+
+	func heights(points: PackedVector2Array) -> PackedFloat64Array:
+		passes += 1
+		samples += points.size()
+		var out := PackedFloat64Array()
+		for point in points:
+			out.append(height(point.x, point.y))
+		return out
+
+
 class Target:
 	func ball_position() -> Vector3:
 		return Vector3.UP
@@ -105,7 +121,7 @@ func _flight_clock(hz: int, tier: int) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var target := Target.new()
-	var terrain := Flat.new()
+	var terrain := Ramp.new()
 	var live := func(): return true
 	var rack := Swarm.new(null)
 	var drones: Array[Enemy] = []
@@ -128,6 +144,9 @@ func _flight_clock(hz: int, tier: int) -> void:
 	for step in hz:
 		await physics_frame
 		var tick := Engine.get_physics_frames()
+		# The crowd can leave a walking offset on a newly ranked drone.
+		for drone in drones:
+			drone.set_lod_separation(Vector3.RIGHT * 2.0)
 		Enemy.step_lod_batch_fast(drones, dt, tick, true, target, target.ball_position(), live, true, true, terrain)
 		for i in drones.size():
 			var travel := drones[i].position.distance_to(previous[i])
@@ -142,6 +161,16 @@ func _flight_clock(hz: int, tier: int) -> void:
 		absf(rack.t - 1.0) < 0.001 and absf(progress - Swarm.FORM_SPEED) < 0.01, str([rack.t, progress]))
 	_t.check("Every member glides between decisions in the " + label,
 		peak <= (Drone.MAX_SPEED + 0.01) * dt and stopped == 0, str([peak, stopped]))
+	var clearance_error := 0.0
+	var bank_error := 0.0
+	for drone in drones:
+		var pos := drone.position
+		bank_error = maxf(bank_error, absf(pos.x - rack.slot(drone.index).x))
+		clearance_error = maxf(clearance_error, absf(pos.y - terrain.height(pos.x, pos.z) - Drone.HOVER))
+	_t.check("Drones share a terrain pass between decisions in the " + label,
+		terrain.passes <= hz and terrain.samples >= hz * drones.size() * 0.85, str([terrain.passes, terrain.samples]))
+	_t.check("Each member follows its own point on the ramp in the " + label, clearance_error < 0.001, str(clearance_error))
+	_t.check("A walking offset never pulls a wing off the " + label, bank_error < 0.001, str(bank_error))
 	stage.free()
 
 
