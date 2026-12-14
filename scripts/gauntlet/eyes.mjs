@@ -176,8 +176,18 @@ export function normalizeClip(input, outClip, { start = null, end = null, fps = 
   run("ffmpeg", args);
 }
 
-export function captureArgs({ script, out, ref, seed, table, size, fps, timeoutMs }) {
-  const args = [path.join(REPO_ROOT, "scripts", "dev-console.mjs"), "run", script, "--drawn"];
+export function captureArgs({
+  script,
+  out,
+  ref,
+  seed,
+  table,
+  size,
+  fps,
+  timeoutMs,
+  root = REPO_ROOT,
+}) {
+  const args = [path.join(root, "scripts", "dev-console.mjs"), "run", script, "--drawn"];
   args.push("--movie", path.join(out, "raw.avi"), "--fps", String(fps ?? FRAME.fps));
   args.push(
     "--out",
@@ -203,6 +213,7 @@ export function capture({
   fps = FRAME.fps,
   timeoutMs = null,
   keepRaw = false,
+  root = REPO_ROOT,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -212,10 +223,10 @@ export function capture({
   const started = Date.now();
   const res = spawnSync(
     process.execPath,
-    captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs }),
+    captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
     {
       encoding: "utf8",
-      cwd: REPO_ROOT,
+      cwd: root,
       maxBuffer: 64 * 1024 * 1024,
     },
   );

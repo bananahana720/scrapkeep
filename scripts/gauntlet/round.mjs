@@ -2,11 +2,13 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
+import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
 import { capture, findLane, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
@@ -77,18 +79,56 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT) {
   return `${tree.slice(0, 12)}-${script.slice(0, 8)}`;
 }
 
-function checkoutMatches(sha, repo) {
-  const same =
-    git(["rev-parse", `${sha}:${GAME_DIR}`], repo) === git(["rev-parse", `HEAD:${GAME_DIR}`], repo);
-  return same && git(["status", "--porcelain", "--", GAME_DIR], repo) === "";
+export const FILM_TREES = 3;
+
+export function claimTree(dir, isAlive = isPidAlive) {
+  const lock = `${dir}.lock`;
+  mkdirSync(path.dirname(lock), { recursive: true });
+  try {
+    writeFileSync(lock, String(process.pid), { flag: "wx" });
+  } catch {
+    if (isAlive(Number(readFileSync(lock, "utf8")))) return null;
+    writeFileSync(lock, String(process.pid));
+  }
+  return () => rmSync(lock, { force: true });
+}
+
+export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } = {}) {
+  const base = path.join(repo, "artifacts", "local", "gauntlet-film");
+  for (let i = 0; i < trees; i++) {
+    const dir = path.join(base, `f${i}`);
+    const release = claimTree(dir);
+    if (!release) continue;
+    try {
+      if (existsSync(path.join(dir, ".git"))) {
+        git(["checkout", "--detach", "--force", "--quiet", sha], dir);
+      } else {
+        git(["worktree", "add", "--detach", "--force", dir, sha], repo);
+      }
+      linkSandboxNodeModules(dir, repo);
+      ensureSandboxImport({
+        worktreeDir: dir,
+        godotBin: resolveGodotBinary(),
+        sha,
+        homeDir: path.join(base, `f${i}-home`),
+      });
+      return fn(dir);
+    } finally {
+      release();
+    }
+  }
+  throw new Error(`all ${trees} film trees are busy`);
 }
 
 export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
-  const ref = checkoutMatches(sha, repo) ? null : sha;
-  capture({ script: lane.script, out, ref, seed: 7, timeoutMs: 900_000 });
+  withFilmTree(
+    sha,
+    (tree) => capture({ script: lane.script, out, root: tree, seed: 7, timeoutMs: 900_000 }),
+    { repo },
+  );
   return out;
 }
 

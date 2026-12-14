@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import {
   barPacks,
+  claimTree,
   filmKey,
   decide,
   judgeBrief,
@@ -182,6 +183,27 @@ test("films are keyed by the game tree and lane script, so tooling commits reuse
     assert.equal(filmKey("roll", first, dir), filmKey("roll", tooling, dir));
     assert.notEqual(filmKey("roll", tooling, dir), filmKey("roll", game, dir));
     assert.notEqual(filmKey("roll", game, dir), filmKey("impact", game, dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film tree is held by one live process at a time and freed when its holder dies", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const release = claimTree(tree, () => true);
+    assert.equal(typeof release, "function");
+    assert.equal(
+      claimTree(tree, () => true),
+      null,
+    );
+    const takeover = claimTree(tree, () => false);
+    assert.equal(typeof takeover, "function");
+    takeover();
+    const again = claimTree(tree, () => true);
+    assert.equal(typeof again, "function");
+    again();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
