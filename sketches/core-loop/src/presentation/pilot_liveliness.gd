@@ -12,7 +12,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const NODE_NAME := "PilotLiveliness"
 
 const SPECIES_PROFILES := {
-	"pylon_engineer": {"breath_hz": 0.42, "ear_gain": 1.35, "crest_gain": 0.35, "goggles_gain": 0.45, "tail_gain": 1.25, "head_snap": 1.10, "vault": true},
+	"pylon_engineer": {"breath_hz": 0.42, "ear_gain": 1.35, "crest_gain": 0.35, "goggles_gain": 0.45, "tail_gain": 1.25, "tail_yaw_max": deg_to_rad(8.0), "head_snap": 1.10, "vault": true},
 	"runner_gunner": {"breath_hz": 0.36, "ear_gain": 0.40, "crest_gain": 0.25, "goggles_gain": 0.25, "tail_gain": 0.45, "head_snap": 0.90},
 	"demolitions_caster": {"breath_hz": 0.48, "ear_gain": 0.35, "crest_gain": 1.45, "goggles_gain": 1.05, "tail_gain": 1.10, "head_snap": 1.35},
 	"tarn": {"breath_hz": 0.32, "ear_gain": 0.85, "crest_gain": 0.40, "goggles_gain": 0.65, "tail_gain": 0.80, "head_snap": 0.85},
@@ -139,10 +139,13 @@ func profile() -> Dictionary:
 	return SPECIES_PROFILES.get(pilot_class, DEFAULT_PROFILE)
 
 
-func bind_travel(state, events, face) -> void:
-	if state == null or not profile().get("vault", false) or _vault != null:
+func bind_travel(player, events, face) -> void:
+	if not profile().get("vault", false) or _vault != null:
 		return
-	_vault = PilotVault.new(self, state, events, face)
+	var state = player.get("state")
+	if state == null:
+		return
+	_vault = PilotVault.new(self, state, events, face, Callable(player, &"drive_heading"))
 	set_process(true)
 
 
@@ -606,6 +609,8 @@ func _apply_cockpit_controls(weight: float) -> void:
 		match key:
 			"yoke":
 				var roll := clampf(_bank * 0.48 * weight, -deg_to_rad(10.0), deg_to_rad(10.0))
+				if _vault != null:
+					roll += _vault.yoke_roll() * weight
 				var pitch := clampf((_lean * 0.35 + _recoil * 0.45) * weight, -deg_to_rad(8.0), deg_to_rad(9.0))
 				node.transform = rest * Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3.ZERO)
 			"throttle":
@@ -784,6 +789,9 @@ func _process_modification() -> void:
 	_apply_dome_cleared_chain(skel, "curl.L", v_curl_l.x, v_curl_l.y, w, true)
 	_apply_dome_cleared_chain(skel, "curl.R", v_curl_r.x, v_curl_r.y, w, true)
 	_apply_dome_cleared_chain(skel, "goggles", v_gog.x, v_gog.y, w, false)
-	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, v_tail1.y, w, false)
-	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, v_tail2.y, w, false)
+	# Sable's left curl extends past the last bone. Bound outward yaw
+	# after the spring has settled so overshoot cannot brush the glass.
+	var yaw_max := float(profile().get("tail_yaw_max", PI))
+	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, minf(v_tail1.y, yaw_max), w, false)
+	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, minf(v_tail2.y, yaw_max), w, false)
 	max_secondary_dome_radius(skel)
