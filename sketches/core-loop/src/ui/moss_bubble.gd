@@ -670,6 +670,10 @@ func showing() -> bool:
 	return visible and modulate.a > 0.05 and text != ""
 
 
+func greeting() -> bool:
+	return visible and mood == "exchange" and _clock < _hold
+
+
 func beat(record: Dictionary) -> void:
 	if record.is_empty():
 		return

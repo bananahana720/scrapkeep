@@ -591,6 +591,15 @@ func _card() -> void:
 	t.check("1 on the kit pick takes a kit card and no start pick", game.player.tree.picks.size() == tree_before.size() + 1 and game.run.start_pick.taken == "")
 	host.close_pick()
 	t.check("the start card comes back as the briefing", card.showing() and host.briefing() and paused)
+	# The briefing holds the pause while the chosen kit breaks apart. Only
+	# the visible deal may take a second press of the same number.
+	root.push_input(key, true)
+	t.check("the departing kit shields the part deal", host.pick.visible and game.run.start_pick.taken == "")
+	for frame in 180:
+		if not host.pick.visible:
+			break
+		await process_frame
+	t.check("the part deal is on screen", not host.pick.visible and card.is_visible_in_tree() and card.modulate.a == 1.0)
 	root.push_input(key, true)
 	t.check("scripted pick reaches RunState", game.run.start_pick.taken == game.run.start_pick_options()[0] and not card.showing())
 	t.check("the briefing lets go", not host.briefing() and not paused)
@@ -901,7 +910,7 @@ func _run() -> void:
 		_create_game()
 		await process_frame
 	if not record and section in ["all", "card"]:
-		_card()
+		await _card()
 	if not record and section in ["all", "variants"]:
 		_variants()
 	if not record and section in ["all", "persistence"]:
