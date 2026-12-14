@@ -1445,6 +1445,7 @@ class Painter:
 			mat.set_shader_parameter("depth_pull", DEPTH_PULL)
 		if fill_class == "crowd":
 			mat.set_shader_parameter("hazard_col", Palette.HAZARD)
+			mat.set_shader_parameter("floor_dot", Tuning.MAX_SLOPE_DOT)
 		else:
 			mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
 			mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)

@@ -140,9 +140,15 @@ func _run() -> void:
 	_t.eq("The retired machine waits for its next life", combat.horde_pool.pooled_enemy_count("hooker"), 1)
 	var fresh := _spawn("hooker", here + Vector3.BACK * 2.0)
 	_t.check("A distant casualty comes back close with its rig visible", fresh == target and fresh.is_visible_in_tree() and target.reaction_pivot.is_visible_in_tree() and not target.is_proxy_rendered())
+	_game.codex.mark_known("armour_wet")
+	var arrival := _spawn("chaser", here + Vector3.FORWARD * 135.0)
+	var badge := arrival.get_node_or_null("ArmourIcon") as MeshInstance3D
+	_t.check("A badge added after the crowd sort starts hidden with its rig",
+		arrival.is_proxy_rendered() and badge != null and not badge.visible)
 	combat.horde_lod_enabled = false
 	await physics_frame
 	await physics_frame
+	_t.check("The same badge returns on the full fighter", badge != null and badge.is_visible_in_tree())
 	_t.eq("Nothing from the last pack is left on screen", _batches().size(), 0)
 	_overflow(combat.horde_pool)
 	var live_count: int = grid.size()
