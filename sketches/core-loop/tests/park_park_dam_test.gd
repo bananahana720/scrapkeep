@@ -76,6 +76,7 @@ const DRESSED := {"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_re
 	"spillway_tunnel": "dam_spillway_tunnel", "outlet_bucket": "dam_outlet_bucket",
 	"cliff_rooms_west": "dam_cliff_rooms_west", "service_ledge": "dam_service_ledge",
 	"lobber_ledge": "dam_lobber_ledge", "tailwater_bar": "dam_tailwater_bar", "pipeline_bridge": "dam_pipeline_bridge",
+	"tailwater_window": "tailwater_window",
 	"canal_lips": "dam_canal_lips", "east_abutment": "dam_east_abutment",
 	"eye_fall_spire_west": "dam_eye_fall_spire_west", "eye_fall_spire_east": "dam_eye_fall_spire_east",
 	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",

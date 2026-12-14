@@ -13,8 +13,8 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 const SLOT := UiTokens.TARGET
 const GAP := float(UiTokens.GAP_M)
-const KEY_GAP := float(UiTokens.GAP_XS)
-const KEY_H := 20.0
+const KEY_GAP := 2.0
+const KEY_H := 28.0
 const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
@@ -24,7 +24,7 @@ const NUMBERED := 3
 const CHIP_SCALE := 0.75
 const CHIP_GAP := float(UiTokens.GAP_XL)
 const GLYPH_SLIDE := 0.12
-const GLYPH_H := 18.0
+const GLYPH_H := 28.0
 const GLYPH_GAP := float(UiTokens.GAP_S)
 const UNDERLINE := 2.0
 const SHAKE := 3.0
@@ -73,7 +73,8 @@ var _refund_pending := {}
 var _refund_flashes := {}
 var _refund_count := 0
 var _plates := Plates.new()
-var _sb_back := StyleBoxFlat.new()
+var _socket := UiDraw.instrument_plate()
+var _key_face := UiDraw.instrument_plate()
 var _sb_wash := StyleBoxFlat.new()
 var _sb_frame := StyleBoxFlat.new()
 var _sb_outer := StyleBoxFlat.new()
@@ -81,6 +82,7 @@ var _sb_outer := StyleBoxFlat.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_face.set_border_width(SIDE_BOTTOM, 4)
 	_plates.bar = self
 	add_child(_plates)
 
@@ -89,6 +91,7 @@ class Plates:
 	extends Control
 
 	var bar
+	var _plate := UiDraw.instrument_plate()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,7 +101,7 @@ class Plates:
 	func _draw() -> void:
 		var rects: Dictionary = bar.slot_rects()
 		for name in rects:
-			UiDraw.hand_plate(self, rects[name], UiTokens.Hand.FLEET)
+			draw_style_box(_plate, rects[name].grow(1.0))
 
 
 func plates_shown() -> bool:
@@ -185,6 +188,16 @@ func slot_rects() -> Dictionary:
 		x += side
 		prev = "chip" if chip else "bar"
 	return out
+
+
+func socket_on_screen(slot: String) -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	var rects := slot_rects()
+	for entry in slots:
+		if slot_name(entry) == slot:
+			return get_global_transform_with_canvas() * _slot_rect(entry, rects[slot])
+	return Rect2()
 
 
 func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void:
@@ -450,16 +463,31 @@ func _draw() -> void:
 	var items := []
 	for entry in slots:
 		var name := slot_name(entry)
-		var rect := _slot_rect(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
-		var reason := slot_reason(entry)
-		var state: String = entry["state"]
-		var plate_alpha := 0.58 if reason == "empty" else (0.72 if state == "unavailable" else 1.0)
-		UiDraw.hand_plate(self, rect, UiTokens.Hand.FLEET, plate_alpha)
-		items.append([entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0])
+		var rect := _slot_rect(entry, rects[name])
+		_draw_socket(rect, entry)
+		items.append([entry, rect, CHIP_SCALE if is_chip(entry) else 1.0])
 	_draw_slot_bodies_batched(items)
 	if not slots.is_empty():
 		_draw_glyph()
 	_draw_pointer()
+
+
+func _draw_socket(rect: Rect2, entry: Dictionary) -> void:
+	var selected: bool = entry.get("selected", false)
+	var dim: bool = entry["state"] == "unavailable" or slot_reason(entry) == "empty"
+	var edge := Palette.SODIUM if selected else Palette.COPPER.darkened(0.42 if dim else 0.06)
+	_socket.border_color = edge
+	draw_style_box(_socket, rect.grow(1.0))
+	if entry["state"] == "active":
+		var top := rect.position + Vector2(UiDraw.CHAMFER, 1.0)
+		draw_line(top, top + Vector2.RIGHT * (rect.size.x - 2.0 * UiDraw.CHAMFER), tint, 3.0)
+	if selected:
+		for side in [-1.0, 1.0]:
+			var pin: Vector2 = rect.get_center() + Vector2.RIGHT * side * rect.size.x * 0.5
+			var notch := PackedVector2Array([pin + Vector2(side * 5.0, -9.0), pin + Vector2(-side * 4.0, 0.0),
+				pin + Vector2(side * 5.0, 9.0)])
+			draw_polyline(notch, UiDraw.OUTLINE, 4.0, true)
+			draw_colored_polygon(notch, edge)
 
 
 func _draw_slot_bodies_batched(items: Array) -> void:
@@ -481,19 +509,17 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 	var sweep_calls: Array = []
 	for it in items:
 		var entry: Dictionary = it[0]
-		var raw_rect: Rect2 = it[1]
+		var rect: Rect2 = it[1]
 		var scale: float = float(it[2])
 		var name := slot_name(entry)
 		var state: String = entry["state"]
 		var look := slot_look(entry)
 		var color: Color = tint if state == "active" else EventKinds.UI_ROWS.get("ability_" + state, {}).get("color", UiTokens.TEXT)
-		var shake := shake_offset(name)
-		var rect := _slot_rect(entry, raw_rect, scale)
 		var key_centre := Vector2(rect.get_center().x, SLOT + KEY_GAP + KEY_H * 0.5)
 		var left := pulse_left(entry["id"])
 		var radius := int(UiTokens.RADIUS * scale)
 		var reason := slot_reason(entry)
-		var well := rect.grow(-9.5 * scale)
+		var well := rect.grow(-4.0 * scale)
 		if state == "unavailable":
 			unavail_rects.append(well)
 		if reason == "clock":
@@ -510,7 +536,10 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 				hand_centres.append(centre)
 		var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
 		var icon: String = entry["icon"]
-		tex_calls.append([Icons.texture(icon), rect.grow(-rect.size.x * 0.22), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
+		if entry.has("kit_mark"):
+			tex_calls.append([entry.kit_mark, rect.grow(-1.5 * scale), Color(Color.WHITE, icon_alpha), Rect2()])
+		else:
+			tex_calls.append([Icons.texture(icon), rect.grow(-1.5 * scale), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
 		if state == "unavailable":
 			var inset := 11.0 * scale
 			var p0 := rect.position + Vector2(inset, rect.size.y - inset)
@@ -552,7 +581,7 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			badge_centres.append(badge.get_center())
 			tex_calls.append([Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint), Rect2()])
 		if not key_hidden(entry):
-			cap_calls.append([key_centre + Vector2(shake.x, 0.0), entry["key"], look, KEY_H * scale])
+			cap_calls.append([key_centre, entry["key"], look, KEY_H * scale])
 		var fills := pip_fills(entry)
 		var max_charges := fills.size()
 		if max_charges > 1 or reason == "empty":
@@ -619,7 +648,7 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 		_draw_cap(cc[0], cc[1], cc[2], cc[3])
 
 
-func _slot_rect(entry: Dictionary, rect: Rect2, _scale: float) -> Rect2:
+func _slot_rect(entry: Dictionary, rect: Rect2) -> Rect2:
 	var name := slot_name(entry)
 	var look := slot_look(entry)
 	rect.position += shake_offset(name)
@@ -645,10 +674,8 @@ func _draw_pointer() -> void:
 
 
 func _draw_cap(at: Vector2, key: String, look: Dictionary, height: float) -> void:
-	if not look["glyph"] or Keycap.is_mouse(key):
-		Keycap.draw(self, at, key, look["cap_ink"], height)
-		return
-	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], look["cap_fill"])
+	var rim: Color = look["cap_fill"] if look["glyph"] else look["cap_ink"]
+	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], rim, _key_face)
 
 
 func _draw_glyph() -> void:
@@ -657,7 +684,10 @@ func _draw_glyph() -> void:
 		return
 	var x := glyph_x if glyph_x >= 0.0 else glyph_target()
 	var top := -GLYPH_GAP - GLYPH_H - UNDERLINE - 2.0
-	var rect := Keycap.draw(self, Vector2(x, top + GLYPH_H * 0.5), fire_key, UiTokens.TEXT, GLYPH_H)
+	var at := Vector2(x, top + GLYPH_H * 0.5)
+	if Keycap.is_mouse(fire_key):
+		UiDraw.badge_circle(self, at, GLYPH_H * 0.48, UiDraw.TRACK, Palette.SODIUM)
+	var rect := Keycap.draw(self, at, fire_key, UiTokens.TEXT, GLYPH_H)
 	var share := underline_share()
 	if share > 0.0:
 		var y := rect.end.y + 2.0 + UNDERLINE * 0.5

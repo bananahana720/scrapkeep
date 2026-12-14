@@ -1,0 +1,135 @@
+extends Control
+
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
+
+
+const DURATION := 0.72
+const POP := 1.12
+const LAND := 0.78
+const CUTS := [
+	Vector2(0, 0), Vector2(0.24, 0), Vector2(0.36, 0), Vector2(0.67, 0), Vector2(0.91, 0),
+	Vector2(1, 0), Vector2(1, 0.43), Vector2(1, 0.63), Vector2(1, 1), Vector2(0.78, 1),
+	Vector2(0.44, 1), Vector2(0.33, 1), Vector2(0, 1), Vector2(0, 0.77), Vector2(0, 0.31),
+]
+
+var _source := Rect2()
+var _socket := Rect2()
+var _target := Rect2()
+var _picture: Texture2D
+var _mark: Texture2D
+var _ink := Color.WHITE
+var _t := 0.0
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	hide()
+
+
+func launch(card: Control, emblem: Dictionary, destination: Rect2) -> void:
+	var local := get_global_transform_with_canvas().affine_inverse()
+	var from := local * card.get_global_transform_with_canvas()
+	_source = from * Rect2(Vector2.ZERO, card.size)
+	_socket = from * emblem.rect
+	_target = local * destination if destination.has_area() else Rect2()
+	_picture = emblem.get("picture")
+	_mark = emblem.texture
+	_ink = emblem.ink
+	show()
+	advance(0.0)
+
+
+func advance(progress: float) -> void:
+	_t = progress
+	if _t >= 1.0:
+		hide()
+	else:
+		queue_redraw()
+
+
+func _draw() -> void:
+	var pop := clampf(_t / 0.14, 0.0, 1.0)
+	var centre := _source.get_center()
+	var light := sin(PI * clampf(_t / 0.24, 0.0, 1.0))
+	if light > 0.0:
+		var panel := Rect2(centre - _source.size * 0.5 * lerpf(1.0, POP, pop), _source.size * lerpf(1.0, POP, pop))
+		draw_texture_rect(KitArt.GLOW, panel.grow(62.0), false, Color(_ink, FlashGuard.alpha(light)))
+		draw_rect(panel, Color(Palette.LEDGER_CREAM, FlashGuard.info(light)), false, 8.0)
+	if _t < 0.1:
+		return
+	var break_t := clampf((_t - 0.1) / 0.48, 0.0, 1.0)
+	if break_t < 1.0:
+		if _picture != null:
+			_shatter(break_t)
+		_burst(centre, break_t, _source.size.x * 0.85)
+	if not _target.has_area():
+		return
+	var end := _target.get_center()
+	if _t < LAND:
+		_fly(clampf((_t - 0.14) / (LAND - 0.14), 0.0, 1.0))
+	else:
+		draw_texture_rect(_mark, _target.grow(-1.5), false)
+		_burst(end, (_t - LAND) / (1.0 - LAND), _target.size.x * 1.38)
+
+
+func _shatter(t: float) -> void:
+	var stretch := _source.size / KitArt.SIZE * POP
+	var size_px := KitArt.PICTURE.size * stretch
+	var top := _source.get_center() + (KitArt.PICTURE.position - KitArt.SIZE * 0.5) * stretch
+	var impact := Vector2(0.48, 0.54)
+	var fade := 1.0 - t * t
+	var shade := Color(Color.WHITE, fade)
+	var colors := PackedColorArray([shade, shade, shade])
+	for i in CUTS.size():
+		var uv := PackedVector2Array([impact, CUTS[i], CUTS[(i + 1) % CUTS.size()]])
+		var middle := (uv[0] + uv[1] + uv[2]) / 3.0
+		var speed := 0.65 + 0.12 * (i * 5 % 7)
+		var spin := (1.0 if i % 2 == 0 else -1.0) * t * speed
+		var offset := (middle - impact) * size_px * t * speed + Vector2.DOWN * t * t * 98.0
+		var pts := PackedVector2Array()
+		for point in uv:
+			var arm := (point - middle) * size_px
+			pts.append(top + middle * size_px + offset + arm.rotated(spin) * (1.0 - t * 0.63))
+		draw_polygon(pts, colors, uv, _picture)
+		draw_line(pts[0], pts[1], Color(_ink, fade), 2.5, true)
+
+
+func _burst(at: Vector2, t: float, radius: float) -> void:
+	var fade := 1.0 - t
+	var r := radius * (1.0 - fade * fade)
+	draw_arc(at, maxf(1.0, r), 0.0, TAU, 52, Color(_ink, FlashGuard.info(fade)), 3.0 + 5.0 * fade, true)
+	for i in 18:
+		var dir := Vector2.from_angle(TAU * i / 18.0 + 0.04 * (i % 4))
+		var tip := at + dir * (r * (0.83 + 0.09 * (i * 3 % 7)))
+		var base := tip - dir * radius * 0.41 * fade
+		var side := dir.orthogonal() * (2.0 + 0.025 * radius * fade)
+		draw_colored_polygon(PackedVector2Array([base, tip + side, tip + dir * 7.0, tip - side]),
+			Color(_ink if i % 3 == 0 else Palette.SODIUM if i % 3 == 1 else Palette.LEDGER_CREAM, fade))
+
+
+func _path(u: float) -> Vector2:
+	var from := _source.get_center() + (_socket.get_center() - _source.get_center()) * POP
+	var to := _target.get_center()
+	var elbow := Vector2(to.x, from.y - 110.0)
+	return from.lerp(elbow, u).lerp(elbow.lerp(to, u), u)
+
+
+func _fly(t: float) -> void:
+	var u := t * t * (3.0 - 2.0 * t)
+	var at := _path(u)
+	var prev := at
+	for i in range(1, 9):
+		var trail := _path(maxf(0.0, u - 0.043 * i))
+		var taper := (9.0 - i) / 9.0
+		draw_line(prev, trail, Color(_ink, 0.6 * taper), 24.0 * taper, true)
+		draw_line(prev, trail, Color(Palette.LEDGER_CREAM, taper), 6.0 * taper, true)
+		prev = trail
+	var side := lerpf(_socket.size.x * POP, _target.size.x, u) + 36.0 * sin(t * PI)
+	var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	draw_texture_rect(KitArt.GLOW, rect.grow(side * 0.65), false, Color(_ink, FlashGuard.info(0.68)))
+	UiDraw.pill(self, rect, Palette.CHARCOAL, _ink)
+	draw_texture_rect(_mark, rect.grow(-1.5), false)

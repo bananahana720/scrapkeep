@@ -89,10 +89,22 @@ export function nextRound(lane, root = ROOT) {
 
 const GAME_DIR = "sketches/core-loop";
 
-export function filmKey(laneKey, sha, repo = REPO_ROOT) {
+const CAPTURE_TOOLS = ["scripts/dev-console.mjs", "scripts/lib/godot-runtime.mjs"];
+const EYES = fileURLToPath(new URL("./eyes.mjs", import.meta.url));
+
+function blobAt(sha, file, repo) {
+  const res = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${sha}:${file}`], {
+    encoding: "utf8",
+  });
+  return res.status === 0 ? res.stdout.trim() : "";
+}
+
+export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES)) {
   const tree = git(["rev-parse", `${sha}:${GAME_DIR}`], repo);
   const script = createHash("sha256").update(findLane(laneKey).script).digest("hex");
-  return `${tree.slice(0, 12)}-${script.slice(0, 8)}`;
+  const tools = createHash("sha256").update(eyes);
+  for (const file of CAPTURE_TOOLS) tools.update(`\0${file}\0${blobAt(sha, file, repo)}`);
+  return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
 export const FILM_TREES = 3;
@@ -104,8 +116,20 @@ function treeClaims(dir) {
     .map((name) => Number(name.slice(prefix.length)));
 }
 
+// quirk: prepares run as process group leaders (setsid), and a kill aimed at the prepare alone leaves its film, import and git children working in the tree, so a claim holds while anything in its group is alive.
+export function isClaimHolderAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  if (isPidAlive(pid)) return true;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
 // quirk: a killed prepare leaves its claim behind, so every claim is a new numbered file that appears whole through a hard link, and numbers only grow: two prepares that find the same dead claim race for one number, and the loser backs off.
-export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
+export function claimTree(dir, isAlive = isClaimHolderAlive, pid = process.pid) {
   mkdirSync(path.dirname(dir), { recursive: true });
   const claimFile = (n) => `${dir}.lock.${n}`;
   const seen = treeClaims(dir);
@@ -142,21 +166,42 @@ export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
 
 export const FILM_TREE_WAIT_MS = 60 * 60 * 1000;
 
+// quirk: a film queued behind a stream of other films would give up while trees keep changing hands, so the wait limit counts only time in which no tree does.
 export function claimFreeTree(
   dirs,
-  { isAlive = isPidAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
+  { isAlive = isClaimHolderAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
 ) {
-  const deadline = now() + waitMs;
+  let deadline = now() + waitMs;
+  let claims = "";
   for (;;) {
     for (const dir of dirs) {
       const release = claimTree(dir, isAlive);
       if (release) return { dir, release };
     }
+    const latest = dirs.map((dir) => Math.max(0, ...treeClaims(dir))).join(",");
+    if (latest !== claims) {
+      claims = latest;
+      deadline = now() + waitMs;
+    }
     if (now() >= deadline) {
-      throw new Error(`all ${dirs.length} film trees stayed busy for ${waitMs / 60000} minutes`);
+      throw new Error(
+        `all ${dirs.length} film trees stayed busy, none changing hands, for ${waitMs / 60000} minutes`,
+      );
     }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
   }
+}
+
+export function checkoutFilmTree(dir, sha, repo = REPO_ROOT) {
+  if (!existsSync(path.join(dir, ".git"))) {
+    git(["worktree", "add", "--detach", "--force", dir, sha], repo);
+    return;
+  }
+  // quirk: a prepare killed mid-checkout leaves git's index.lock or HEAD.lock in the tree, and every later checkout there fails; the claim proves nothing else works in this tree, so those locks are stale.
+  for (const name of ["index.lock", "HEAD.lock"]) {
+    rmSync(path.resolve(dir, git(["rev-parse", "--git-path", name], dir)), { force: true });
+  }
+  git(["checkout", "--detach", "--force", "--quiet", sha], dir);
 }
 
 export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } = {}) {
@@ -164,11 +209,7 @@ export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } =
   const dirs = Array.from({ length: trees }, (_, i) => path.join(base, `f${i}`));
   const { dir, release } = claimFreeTree(dirs);
   try {
-    if (existsSync(path.join(dir, ".git"))) {
-      git(["checkout", "--detach", "--force", "--quiet", sha], dir);
-    } else {
-      git(["worktree", "add", "--detach", "--force", dir, sha], repo);
-    }
+    checkoutFilmTree(dir, sha, repo);
     linkSandboxNodeModules(dir, repo);
     ensureSandboxImport({
       worktreeDir: dir,
@@ -356,7 +397,8 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
     );
     if (res.status !== 0) {
       spawnSync("git", ["-C", repo, "merge", "--abort"], { encoding: "utf8" });
-      throw new Error(`${meta.branch} no longer merges cleanly into ${base}`);
+      const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-6).join("\n");
+      throw new Error(`git refused to merge ${meta.branch} into ${base}:\n${why}`);
     }
   }
   const shaMain = git(["rev-parse", "HEAD"], repo);
@@ -371,6 +413,14 @@ export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT 
     mode,
   });
   return { sha_main: shaMain, mode };
+}
+
+function renderBoard() {
+  const page = fileURLToPath(new URL("./page.mjs", import.meta.url));
+  const res = spawnSync(process.execPath, [page, "render"], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  if (res.status !== 0) console.error("round: the live board did not render; run page.mjs render");
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -408,6 +458,7 @@ function main(argv = process.argv.slice(2)) {
       new_dir: meta.new_dir,
       old_dir: meta.old_dir,
     });
+    renderBoard();
     console.log(JSON.stringify(result, null, 2));
     return 0;
   }
@@ -417,7 +468,9 @@ function main(argv = process.argv.slice(2)) {
     return 0;
   }
   if (command === "ship") {
-    console.log(JSON.stringify(shipRound({ lane: flags.lane, round: flags.round }), null, 2));
+    const shipped = shipRound({ lane: flags.lane, round: flags.round });
+    renderBoard();
+    console.log(JSON.stringify(shipped, null, 2));
     return 0;
   }
   console.log(

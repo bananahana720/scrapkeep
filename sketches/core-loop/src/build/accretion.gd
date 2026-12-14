@@ -235,10 +235,13 @@ func _is_horde_active() -> bool:
 
 func _sync_chunk_materials(horde: bool) -> void:
 	if InkOutline.enabled and _chunk_lined_material != null:
-		var want_mat: Material = _chunk_material if horde else _chunk_lined_material
+		var finish: Material = _chunk_material if horde else _chunk_lined_material
 		for i in _chunks.size():
 			var chunk := _chunks[i]
-			if is_instance_valid(chunk) and chunk.layers != 0 and chunk.material_override != want_mat:
+			if not is_instance_valid(chunk) or chunk.layers == 0:
+				continue
+			var want_mat := InkOutline.rider_material(chunk, finish, not horde)
+			if chunk.material_override != want_mat:
 				var base_mesh := CraftedGear.chunk_mesh(i)
 				if horde:
 					chunk.mesh = base_mesh
@@ -293,9 +296,13 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:
+	var lined := InkOutline.enabled and _chunk_lined_material != null and not _is_horde_active()
 	for i in mini(count, _chunks.size()):
 		var chunk: MeshInstance3D = _chunks.pop_back()
 		var from := chunk.global_position
+		# Only attached scrap should be cut open toward the camera.
+		if chunk.layers != 0:
+			chunk.material_override = _chunk_lined_material if lined else _chunk_material
 		chunk.reparent(fx_parent)
 		_flung.append({"node": chunk, "from": from, "to": at, "t": 0.0})
 	if not _flung.is_empty():

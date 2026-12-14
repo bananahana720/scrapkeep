@@ -74,7 +74,11 @@ func _run() -> void:
 	await process_frame
 	_t.check("high preset drifts", display.is_processing() and not display.camera.transform.is_equal_approx(before))
 	await _capture(game, "title")
+	_opening_move(game, display)
+	display.open_deck()
 	GraphicsPreset.apply("low")
+	display.open_deck()
+	_t.near("low keeps the wide deck even mid-opening", display.camera.fov, 39.0, 0.01)
 	before = display.camera.transform
 	await process_frame
 	await process_frame
@@ -89,7 +93,10 @@ func _run() -> void:
 		game.screens._help.page_button.pressed.emit()
 		await _capture(game, "help-pictures")
 		game.screens.toggle_help()
+	display.open_deck()
 	game.flow.press_start()
+	display.frame()
+	_t.near("Play interrupts the pullback", display.camera.fov, 39.0, 0.01)
 	_t.eq("opens class select", game.flow.state_name(), "class_select")
 	_t.check("class select retains title stage", display.active and display.stage.visible and display._layer.visible)
 	_t.check("pilot select still draws only the deck", root.disable_3d)
@@ -119,6 +126,25 @@ func _run() -> void:
 	root.disable_3d = was_disabled
 	await process_frame
 	quit(_t.verdict())
+
+
+func _opening_move(game: Node, display: Node) -> void:
+	var reduced: bool = game.camera.reduced_motion
+	game.set_reduced_motion(true)
+	display.open_deck()
+	_t.near("reduced motion skips the close-up", display.camera.fov, 39.0, 0.01)
+	game.set_reduced_motion(false)
+	for hz in [60, 90, 120]:
+		display.open_deck()
+		_t.near("opens on the pilot at %d Hz" % hz, display.camera.fov, 19.0, 0.01)
+		var halfway := roundi(display.OPEN_DECK_S * hz * 0.5)
+		for tick in halfway:
+			display.frame(1.0 / hz)
+		_t.near("halfway out at %d Hz" % hz, display.camera.fov, 29.0, 0.1)
+		for tick in ceili(display.OPEN_DECK_S * hz) - halfway:
+			display.frame(1.0 / hz)
+		_t.near("lands on the deck at %d Hz" % hz, display.camera.fov, 39.0, 0.01)
+	game.set_reduced_motion(reduced)
 
 
 func _on_deck(display: Node, shell: Node3D) -> void:

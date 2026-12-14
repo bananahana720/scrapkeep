@@ -2027,6 +2027,17 @@
    }
   },
   {
+   "id": "rim_undercut",
+   "path": "res://assets/models/dig/rim_undercut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Fractured beds and two levels of power lines on the lower haul road."
+   }
+  },
+  {
    "id": "rim_upper",
    "path": "res://assets/models/dig/rim_upper.glb",
    "class": "park_large",
@@ -11235,6 +11246,42 @@
     "recipe": "tools/blender/park/sinkhole_tubes.py",
     "notes": "Sinkhole authored pass (Wall pays, 2026-10-17): the short lava tube (W 26, L 24) for rows under 40.5 m: as lava_wash. Dresses a stamp wash row and never rides it: the ride stays the baked terrain, the -col is two blocks buried 6 m under the floor at the row's ends, for the seat fit. Procedural, no external mesh or texture; vertex colour under the enamel slot. Guardrail: no living people named or depicted."
    }
+  },
+  {
+   "id": "leeward_mesa",
+   "path": "res://assets/models/park/leeward_mesa.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Original sandstone launch with a broken, vine-covered wind harvester hanging off its flank"
+   },
+   "class": "landform"
+  },
+  {
+   "id": "leeward_mesa_detail1",
+   "path": "res://assets/models/park/leeward_mesa_detail1.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Windblown grass along the two shoulders"
+   },
+   "class": "detail"
+  },
+  {
+   "id": "leeward_mesa_detail2",
+   "path": "res://assets/models/park/leeward_mesa_detail2.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Copper path pins and pale wing inlay before takeoff"
+   },
+   "class": "detail"
   },
   {
    "id": "liner_bench2_camp_lane",
@@ -39689,6 +39736,18 @@
    }
   },
   {
+   "id": "tailwater_window",
+   "path": "res://assets/models/park/tailwater_window.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway sandstone arch",
+    "recipe": "Loft between 27 paired crest and soffit stations. A 130 by 48 mesh carries the eroded lips and a 65 by 24 closed collision mesh follows the broad curves."
+   }
+  },
+  {
    "id": "timber_portal",
    "path": "res://assets/models/park/timber_portal.glb",
    "class": "detail",
@@ -39951,6 +40010,42 @@
     "recipe": "tools/blender/park/flume_works.py",
     "note": "Detail shell 2 of weir_gatehouse, drawn by range (the detail class), additive to the base."
    }
+  },
+  {
+   "id": "windward_mesa",
+   "path": "res://assets/models/park/windward_mesa.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Original ridged sandstone landing with wind-bent trees and a swept leading edge"
+   },
+   "class": "landform"
+  },
+  {
+   "id": "windward_mesa_detail1",
+   "path": "res://assets/models/park/windward_mesa_detail1.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Windblown grass along the two shoulders"
+   },
+   "class": "detail"
+  },
+  {
+   "id": "windward_mesa_detail2",
+   "path": "res://assets/models/park/windward_mesa_detail2.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/windward_mesa.py",
+    "notes": "Copper path pins and pale wing inlay before takeoff"
+   },
+   "class": "detail"
   },
   {
    "id": "pilot_cannon_anim",
@@ -42981,7 +43076,7 @@
    "loader": "src/presentation/highdraft_skyline.gd",
    "provenance": {
     "recipe": "tools/bake_highdraft_clouds.py",
-    "source": "Original procedural cumulus light and opacity atlas"
+    "source": "Original procedural cumulus light and opacity atlas with seamless cloud tops"
    }
   },
   {
@@ -45298,6 +45393,9 @@
   "lava_wash_short",
   "lava_wash_short_detail1",
   "lava_wash_short_detail2",
+  "leeward_mesa",
+  "leeward_mesa_detail1",
+  "leeward_mesa_detail2",
   "lift_platform_deck",
   "lift_platform_detail1",
   "lift_platform_detail2",
@@ -45826,6 +45924,7 @@
   "tailings_lip",
   "tailings_lip_detail1",
   "tailings_lip_detail2",
+  "tailwater_window",
   "thermal_air",
   "thermal_vent",
   "timber_portal",
@@ -45888,6 +45987,9 @@
   "weir_gatehouse_detail1",
   "weir_gatehouse_detail2",
   "winch_drone_clips",
+  "windward_mesa",
+  "windward_mesa_detail1",
+  "windward_mesa_detail2",
   "wire_rooms",
   "works_conveyor",
   "works_derrick",

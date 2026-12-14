@@ -90,10 +90,49 @@ func _run() -> void:
 	var rolled := await _drop(false)
 	var slung := await _drop(true)
 	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
+	await _tailwater(false)
+	await _tailwater(true)
+	for point in [Vector2(22, 436), Vector2(-55, 445)]:
+		var shelf := Vector3(point.x, terrain.height(point.x, point.y) + Tuning.RADIUS + 0.1, point.y)
+		var downhill := Vector3.LEFT if point.x > 0 else Vector3.RIGHT
+		var bank := await _shot(shelf, downhill, 1.6, downhill * 14.0)
+		t.check("the shoulder at %s rolls down into the wash" % point,
+				(bank.end - shelf).dot(downhill) > 14.0 and bank.snaps == 0, str(bank))
 	for corner: Array in CORNERS:
 		await _corner(corner)
 	game.free()
 	quit(t.verdict())
+
+
+# Follow the bend at the west support, then take the inside line with a hop under the crown.
+func _tailwater(hop: bool) -> void:
+	var terrain = game.ctx.terrain
+	var player = game.player
+	var x := -8.0 if hop else -30.0
+	var heading := Vector3.BACK if hop else Vector3(0.60, 0.0, 1.0).normalized()
+	var start := Vector3(x, terrain.height(x, 448) + Tuning.RADIUS + 0.1, 448)
+	player.reset_to(start, heading * 22.0)
+	var jumped := false
+	var clearance := 0.0
+	var slowest := INF
+	var end := start
+	for tick in 3 * Engine.physics_ticks_per_second:
+		_steer(heading)
+		if hop and not jumped and end.z >= 458.0:
+			source.press["jump_pressed"] = true
+			jumped = true
+		await physics_frame
+		end = player.shown_position()
+		slowest = minf(slowest, player.state.velocity.dot(heading))
+		if end.z >= 463.0 and end.z <= 473.0:
+			clearance = maxf(clearance, end.y - terrain.height(end.x, end.z) - Tuning.RADIUS)
+		if end.z >= 481.0:
+			break
+	source.hold = {}
+	t.check("crossing the tailwater keeps forward speed, hop %s" % hop, end.z >= 481.0 and slowest > 8.0,
+			"end %s, slowest %.2f m/s" % [end, slowest])
+	if hop:
+		t.check("the ball rises under the crown", jumped and clearance > 2.5, str(clearance))
 
 
 func _drop(hook: bool) -> float:
@@ -217,6 +256,13 @@ func _beyond(side: String, at: Vector3) -> float:
 	return (c - foot) * signf(foot)
 
 
+func _steer(want: Vector3) -> void:
+	var yaw: float = game.camera.yaw
+	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	source.hold = {"move": Vector2(want.dot(right), want.dot(forward)).normalized()}
+
+
 func _shot(from: Vector3, want: Vector3, secs: float, velocity := Vector3.ZERO) -> Dictionary:
 	var player = game.player
 	var sides := ["east", "west", "north", "south"]
@@ -228,10 +274,7 @@ func _shot(from: Vector3, want: Vector3, secs: float, velocity := Vector3.ZERO) 
 	var snaps := 0
 	for tick in int(secs * Engine.physics_ticks_per_second):
 		if want != Vector3.ZERO:
-			var yaw: float = game.camera.yaw
-			var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
-			var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-			source.hold = {"move": Vector2(want.dot(right), want.dot(forward)).normalized()}
+			_steer(want)
 		await physics_frame
 		var b: Vector3 = player.ball_position()
 		if Vector2(b.x - prev.x, b.z - prev.z).length() > SNAP_M:

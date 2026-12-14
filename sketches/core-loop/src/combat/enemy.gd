@@ -1138,9 +1138,10 @@ func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.
 	return _telegraph
 
 
-func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length: float, lane_width: float, reach := 3.5) -> Node3D:
+func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length: float, lane_width: float,
+		reach := 3.5, rush_warn := 0.0) -> Node3D:
 	_clear_telegraph()
-	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, lane_width, reach)
+	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, lane_width, reach, rush_warn)
 	_facts_begin(_telegraph)
 	return _telegraph
 

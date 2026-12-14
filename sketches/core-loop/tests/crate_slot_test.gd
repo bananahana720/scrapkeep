@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -199,6 +200,19 @@ func _run() -> void:
 	_t.check("boss crate: it opens within the card's life plus the calm hold plus a second",
 		float(c["began"]) >= 0.0 and float(c["began"]) <= Hud.ACH_TOTAL + CALM_HOLD_S + SLACK_S,
 		"card gone at %.2f s, crate began at %.2f s" % [c["card_gone"], c["began"]])
+
+	_t.check("a quiet screen before the crest", await _quiet_screen(), "holder '%s'" % _busy().showing())
+	_game.presentation.flourish.play("brindle_rout", 7, {}, "full")
+	_game.run.add_part(BossRules.CREST_PART, "boss")
+	var early := await _wait_until(func() -> bool: return _ceremony().active(), CALM_HOLD_S + 0.2)
+	_t.check("the crest waits for ROUTED", not early and _ceremony().queued() == 1 and _ceremony().rout_stamp_visible.call(),
+		"active %s, queued %d" % [early, _ceremony().queued()])
+	_game.presentation.flourish.skip()
+	var crest_started := await _wait_until(func() -> bool: return _ceremony().active(), SLACK_S)
+	_t.check("clearing the stamp releases the crest", crest_started and _ceremony().view.card.get("crest", false),
+		"active %s, queued %d" % [crest_started, _ceremony().queued()])
+	_ceremony().skip()
+	_ceremony().skip()
 
 	# Mirror: a card raised while a crate is opening waits for it.
 	_t.check("a quiet screen before the mirror", await _quiet_screen(), "holder '%s'" % _busy().showing())

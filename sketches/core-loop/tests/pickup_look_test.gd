@@ -111,5 +111,36 @@ func _run() -> void:
 	game.combat.strike(vault, "runner", 10.0)
 	t.check("vault opening extinguishes the lamp", vault._opened and vault._lamp_material.emission_energy_multiplier == 0.0)
 	t.check("vault open cue drops the hatch ring", vault._hatch_model.position.y < 0.0)
+	_credit_flight(game)
 	game.free()
 	quit(t.verdict())
+
+
+func _credit_flight(game: Game) -> void:
+	var build = game.ctx.build
+	var flight = game.presentation.vfx.root.get_node("PickupFlight")
+	var at := Vector3(40.0, 4.0, 80.0)
+	var speed := Vector3(23.0, 0.0, -7.0)
+	game.player.reset_to(at, speed)
+	build.scrap.clear()
+	game.presentation.vfx.clear()
+	var scrap: int = game.run.scrap
+	var cogs: int = game.run.cogs
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	build.scrap.drop_line(at - Vector3.UP * 1.2, Vector3.RIGHT, 0.0, 1, rng)
+	build.scrap.drop_cogs(at - Vector3.UP * 1.2, 2)
+	build.collect_pickups(at, speed.length(), 1.0 / 90.0)
+	t.check("both rewards credited before flight", game.run.scrap == scrap + 1 and game.run.cogs == cogs + 2 and flight.visible)
+	flight.step(0.15, at, Basis.IDENTITY, Vector3.ONE)
+	t.check("each receipt carries its own shape", flight.get_node("Plates").multimesh.visible_instance_count == 1
+		and flight.get_node("Gears").multimesh.visible_instance_count == 2)
+	flight.step(1.0, at + speed, Basis.IDENTITY, Vector3.ONE)
+	t.check("landing neither pays again nor slows the ball", game.run.scrap == scrap + 1 and game.run.cogs == cogs + 2
+		and game.player.state.velocity.is_equal_approx(speed) and not flight.visible)
+	var reduced: bool = game.camera.reduced_motion
+	game.camera.reduced_motion = true
+	game.events.scrap_collected.emit(1, at, game.run.scrap)
+	game.events.cogs_collected.emit(2, game.run.cogs)
+	t.check("reduced motion skips the flight", not flight.visible)
+	game.camera.reduced_motion = reduced

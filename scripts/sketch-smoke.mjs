@@ -339,8 +339,8 @@ function slotRoot() {
   return path.join(process.env.SCRAPKEEP_LOCK_DIR || "/tmp", "scrapkeep-sketch-smoke.slots");
 }
 
-export function machineSlotCount(env = process.env) {
-  const slots = Number(env.SMOKE_SLOTS ?? 2);
+export function machineSlotCount(env = process.env, threads = os.availableParallelism()) {
+  const slots = Number(env.SMOKE_SLOTS ?? Math.max(2, Math.floor(threads / 8)));
   if (!Number.isSafeInteger(slots) || slots < 1)
     throw new Error("SMOKE_SLOTS must be a positive integer");
   return slots;

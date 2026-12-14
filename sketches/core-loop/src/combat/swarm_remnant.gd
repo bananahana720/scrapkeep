@@ -1,7 +1,9 @@
 extends "res://src/combat/enemy.gd"
 
 const Roster := preload("res://src/combat/roster.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 # One swarm-remnant drone (DESIGN-V2 section 10): a small flat cast triangle, the only
 # identical things in the game on purpose (VISUAL-LANGUAGE section 11). Alone it is
@@ -73,11 +75,21 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _seam_material != null:
 			_seam_material.emission_energy_multiplier = SEAM_LIT
 			_seam_material.albedo_color = Roster.ANCIENT_LIGHT
-		_apply_rest_look()
 	else:
 		_build_body()
+		_material.emission_enabled = true
+		EnemyModelKit.fade_at_lens(_material)
+		EnemyModelKit.fade_at_lens(_seam_material)
+	_apply_rest_look()
 	if swarm != null:
 		index = swarm.add(self)
+
+
+func _apply_rest_look() -> void:
+	# Keep the dithered flash shader resident between strikes, even on the last drone.
+	if _material != null:
+		_material.albedo_color = _base_color
+		_material.emission_energy_multiplier = 0.0
 
 
 func reset_for_pool() -> void:
@@ -125,7 +137,7 @@ func seam_lit() -> bool:
 
 
 func commit_formation_lane(from: Vector3, heading: Vector3, lane_length: float, lane_width: float) -> Node3D:
-	var lane := _commit_lane(Threat.Type.LANE, from, heading, lane_length, lane_width)
+	var lane := _commit_lane(Threat.Type.LANE, from, heading, lane_length, lane_width, 3.5, Swarm.LOCK_WARN)
 	lane.owner_voice = String(Roster.faction(Roster.SWARM)["voice"])
 	lane.mechanic_tag = String(Roster.row("swarm_remnant")["tag"])
 	return lane
@@ -312,6 +324,7 @@ func _build_body() -> void:
 static func hazard_stripe() -> StandardMaterial3D:
 	if _hazard_stripe == null:
 		_hazard_stripe = StandardMaterial3D.new()
+		EnemyModelKit.fade_at_lens(_hazard_stripe)
 		_hazard_stripe.albedo_texture = Threat.Painter.stripe_texture()
 		_hazard_stripe.uv1_triplanar = true
 		_hazard_stripe.uv1_scale = Vector3.ONE / (Threat.STRIPE_PITCH * sqrt(2.0))

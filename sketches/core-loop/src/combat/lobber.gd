@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const CYCLE := 3.6
 const TELEGRAPH := 1.3
@@ -135,6 +136,8 @@ static var _shared: Array = []
 
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	# The loading bulb sits above the cart and swells to nearly twice its radius.
+	EnemyModelKit.fade_at_lens(mat, 2.5)
 	mat.albedo_texture = Palette.painted_texture()
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / 1.4
@@ -279,7 +282,7 @@ func _begin_cluster(to_ball: Vector3) -> void:
 	_cluster_dist = clampf(flat.length(), CLUSTER_MIN_DIST, CLUSTER_MAX_DIST)
 	_clear_cluster_tele()
 	_cluster_tele = Telegraph.secondary_wedge(world_root, terrain, Threat.Type.INSTANT, global_position,
-		_cluster_dir, _cluster_dist + 3.0, CLUSTER_SPREAD_DEG * 0.5 + 6.0, CLUSTER_TELEGRAPH)
+		_cluster_dir, _cluster_dist + 3.0, CLUSTER_SPREAD_DEG * 0.5 + 6.0, CLUSTER_TELEGRAPH, 3.5, CLUSTER_FLIGHT)
 	_cluster_tele.owner_voice = "clank"
 	_cluster_tele.mechanic_tag = "vault_rise"
 	if world_root != null and is_inside_tree():

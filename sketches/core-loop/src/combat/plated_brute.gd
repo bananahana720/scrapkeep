@@ -1,5 +1,6 @@
 extends "res://src/combat/counter.gd"
 
+const BruteMask := preload("res://src/combat/brute_mask.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
@@ -146,24 +147,23 @@ func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:
 static var _warned_asset := false
 static var _shared: Dictionary = {}
 
-const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
+const GLYPH_AT := Vector3(0.0, -0.05, 1.64)
 const GLYPH_SIZE := 1.5
 
 
-static func _dress_painted(mat: StandardMaterial3D, triplanar := true) -> StandardMaterial3D:
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	if mat == null:
 		return null
 	mat.albedo_texture = Palette.painted_texture()
-	if triplanar:
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / 1.4
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
 	return mat
 
 
 func _build_tool() -> void:
 	_crew.free()
 	var parts := _parts()
-	_dress_painted(_material, true)
+	_dress_painted(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
@@ -179,44 +179,46 @@ func _build_tool() -> void:
 	_plate = MeshInstance3D.new()
 	_plate.name = "BrutePlates"
 	_plate.mesh = parts["plates"]
-	_plate.material_override = _dress_painted(_plate_material(_rim_mask()), false)
+	var enamel := _plate_material(_rim_mask())
+	enamel.albedo_texture = parts["enamel"]
+	enamel.metallic = 0.2
+	enamel.roughness = 0.32
+	_plate.material_override = enamel
 	_visual_parent().add_child(_plate)
+	_plate.skin = _crew.skin
+	_plate.skeleton = _plate.get_path_to(_windup_rig)
 	var crack := _add_crack(_plate, GLYPH_AT, GLYPH_SIZE)
 	crack.name = "PlateCrack"
 	for child in crack.get_children():
 		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
-			_dress_painted(child.material_override as StandardMaterial3D, true)
+			_dress_painted(child.material_override as StandardMaterial3D)
 
 
 static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL), true)
+	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
 	var painted := Palette.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
-	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("plated_brute: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				flash = i
-			mesh.surface_set_material(i, painted if slot == "paint" else charcoal)
-		meshes[node.name] = mesh
+	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
+	var body: Mesh = source.mesh.duplicate()
+	for surface in body.get_surface_count():
+		var surface_material := body.surface_get_material(surface)
+		if surface_material == null and not _warned_asset:
+			_warned_asset = true
+			push_warning("plated_brute: surface has no material; using default finish")
+		var slot := surface_material.resource_name if surface_material != null else ""
+		if slot == "fleet_paint":
+			flash = surface
+		body.surface_set_material(surface, painted if slot == "paint" else charcoal)
 	if flash < 0:
 		if not _warned_asset:
 			_warned_asset = true
 			push_warning("enemy_plated_brute.glb has no fleet_paint surface; using default finish")
 		flash = 0
-	meshes["BrutePlates"] = _mask_uvs(meshes["BrutePlates"])
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
 	var skin := source.skin
 	for child in rig.get_children():
 		child.free()
@@ -224,7 +226,8 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": meshes["BruteBody"], "plates": meshes["BrutePlates"], "flash": flash, "rig": packed_rig, "skin": skin}
+	_shared = {"body": body, "plates": BruteMask.new().build(), "enamel": BruteMask.enamel(PLATE_CLOSED),
+		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
 
@@ -238,18 +241,10 @@ static func _rim_mask() -> ImageTexture:
 	return _mask
 
 
-static func _mask_uvs(mesh: ArrayMesh) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for i in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(i)
-		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		var uvs := PackedVector2Array()
-		for c in colors:
-			uvs.append(Vector2(0.25 if c.r > 0.5 else 0.75, 0.5))
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_material(i, mesh.surface_get_material(i))
-	return out
+static func _reset() -> void:
+	_shared.clear()
+	_mask = null
+	_warned_asset = false
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -285,7 +280,7 @@ func is_bounty() -> bool:
 
 func carry_bounty(home: Vector3, color: Color) -> void:
 	bounty_home = home
-	var glow := _dress_painted(Palette.solid(color, 1.6), true)
+	var glow := _dress_painted(Palette.solid(color, 1.6))
 	_crate = CrackedCache.model_part("CacheChest", self)
 	if _crate != null:
 		_crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3(0.0, 2.35, -0.5))
