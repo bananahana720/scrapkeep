@@ -1,0 +1,116 @@
+extends Node3D
+
+const ParkMap := preload("res://src/world/park/park_map.gd")
+
+# The tailwater is a thin film draped on the wash. It can feed the same
+# splash and spray as a flood without making the ground a flooded volume.
+const FILM_M := 0.12
+const TRAIL_M := 19.0
+const RING_SECONDS := 0.86
+
+var _ground: Callable
+var _centre: Vector2
+var _half_span: Vector2
+var _yaw: float
+var _decks: Array
+var _row_path: NodePath
+var _sheets: Array[MeshInstance3D] = []
+var _last := Vector3.INF
+var _inside := false
+var _path := Vector4.ZERO
+var _surge := Vector4.ZERO
+var _ring := Vector4.ZERO
+
+
+func setup(row: Dictionary, sites, water: ShaderMaterial) -> void:
+	_ground = sites.ground
+	_centre = Vector2(row.at[0], row.at[1])
+	_yaw = deg_to_rad(row.yaw_deg)
+	_decks = sites.rows(["kicker"])
+	_half_span = water.get_shader_parameter("half_span")
+	_row_path = NodePath("../ParkRows/Park_" + String(row.id))
+
+
+func clear() -> void:
+	_last = Vector3.INF
+	_inside = false
+	_path = Vector4.ZERO
+	_surge = Vector4.ZERO
+	_ring = Vector4.ZERO
+	_send()
+
+
+func track(ball: Vector3, delta: float, reduced: bool) -> float:
+	var at := Vector2(ball.x, ball.z)
+	var offset := (at - _centre).rotated(_yaw) / _half_span
+	if offset.abs().x > 1.0 or offset.abs().y > 1.0:
+		if _last != Vector3.INF:
+			clear()
+		return NAN
+	if _last != Vector3.INF and _last.distance_squared_to(ball) > 64.0:
+		clear()
+	var motion := (ball - _last) / delta if _last != Vector3.INF and delta > 0.0 else Vector3.ZERO
+	_last = ball
+	var surface := _waterline(ball, offset)
+	var entering := not _inside and not is_nan(surface)
+	_inside = not is_nan(surface)
+	var velocity := Vector2(motion.x, motion.z)
+	var speed := velocity.length()
+	var had_ring := _ring.w > 0.0
+	var strength := clampf(maxf(speed, -motion.y) / 15.0, 0.0, 1.0)
+	if reduced:
+		strength *= 0.3
+	if entering and not had_ring and (speed >= 7.0 or motion.y <= -4.0):
+		_ring = Vector4(at.x, at.y, 0.6, strength)
+	elif _ring.w > 0.0:
+		_ring.z += delta * 8.5
+		_ring.w = maxf(0.0, _ring.w - delta / RING_SECONDS)
+	if _inside and speed >= 3.0:
+		var direction := velocity / speed
+		var previous := Vector2(_path.z, _path.w)
+		if _surge.y > 0.0 and direction.dot(previous) > 0.0:
+			direction = previous.lerp(direction, 1.0 - exp(-14.0 * delta)).normalized()
+		else:
+			_surge.x = 0.0
+		_path = Vector4(at.x, at.y, direction.x, direction.y)
+		_surge.x = minf(TRAIL_M, _surge.x + delta * speed)
+		_surge.y = strength
+		_surge.z = 0.0
+	elif _surge.y > 0.0:
+		_surge.y = maxf(0.0, _surge.y - delta * 1.4)
+		_surge.z += delta * 1.6
+	elif not had_ring and _ring.w <= 0.0:
+		return surface
+	_send()
+	return surface
+
+
+func _waterline(ball: Vector3, bend: Vector2) -> float:
+	# Follow the mean of the noisy shader shoreline, with a wider exit
+	# contour so small ripples never repeatedly trigger the entry sound.
+	bend.x -= (0.17 * sin(4.3 * bend.y - 0.46) + 0.12 * bend.y) * (1.0 - bend.x * bend.x)
+	bend.y += 0.12 * sin(4.5 * bend.x + 0.57) * (1.0 - bend.y * bend.y)
+	var basin := (bend * (Vector2.ONE * 0.77 + bend.abs() * 0.23)).length()
+	if basin > (0.88 if _inside else 0.83):
+		return NAN
+	for deck in _decks:
+		if ParkMap.footprint_contains(deck, Vector2(ball.x, ball.z)):
+			return NAN
+	var y := (_ground.call(ball.x, ball.z, 0.0) as Vector3).y + FILM_M
+	if y > (-0.58 if _inside else -0.80) or ball.y - y > (1.6 if _inside else 1.46):
+		return NAN
+	return y
+
+
+func _send() -> void:
+	if _sheets.is_empty() or not is_instance_valid(_sheets[0]):
+		_sheets.clear()
+		var row := get_node_or_null(_row_path)
+		if row == null:
+			return
+		for sheet: MeshInstance3D in row.find_children("*", "MeshInstance3D", true, false):
+			_sheets.append(sheet)
+	for sheet in _sheets:
+		sheet.set_instance_shader_parameter(&"wake_path", _path)
+		sheet.set_instance_shader_parameter(&"wake_force", _surge)
+		sheet.set_instance_shader_parameter(&"splash_ring", _ring)

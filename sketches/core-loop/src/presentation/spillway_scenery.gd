@@ -23,6 +23,7 @@ const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "tr
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
 const W1_WATER_ROWS := ["water", "spill_sheet", "tailrace", "weir_pond"]
 const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
+const TAILWATER := preload("res://assets/park/spillway_tailwater.tres")
 # These draped models share the enamel slot with the built works.
 const EXPOSED_FACES := {
 	"dam_west_lane_fin": SANDSTONE,
@@ -32,15 +33,15 @@ const EXPOSED_FACES := {
 	"dam_plunge_pool": SANDSTONE,
 	"dam_pool_rock": SANDSTONE,
 	"dam_pool_pillar": SANDSTONE,
-	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
+	"dam_tailwater_bar": TAILWATER,
 	"dam_apron_kicker": preload("res://assets/park/spillway_deck.tres"),
 	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
 }
 const OUTFALLS := {
 	"landmark_dam": [
-		"res://assets/models/park/spillway_outfall.glb",
-		"res://assets/models/park/spillway_shingle.glb",
-		"res://assets/models/park/spillway_seep.glb",
+		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
 }
 const OUTFALL_SURFACES := {
@@ -415,6 +416,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			var slot := String(active.resource_name).to_lower()
 			if slot == "slickrock" or (face != null and slot == "enamel"):
 				view.set_surface_override_material(i, SANDSTONE if slot == "slickrock" else face)
+				if face == TAILWATER:
+					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue
@@ -826,11 +829,23 @@ class ParkPass extends RefCounted:
 
 
 static func _plan(scenery: Node3D, sites, map) -> Array:
+	for row in sites.rows(["flow_line"]):
+		if EXPOSED_FACES.get(row["recipe"]) == TAILWATER:
+			var water := preload("res://src/presentation/spillway_wake.gd").new()
+			water.name = "SurfaceWater"
+			scenery.get_parent().add_child(water)
+			water.setup(row, sites, TAILWATER)
 	# The relief is authored in the same frame as its rideable terrain stamps.
-	for path in OUTFALLS.get(map.park["landmark"]["recipe"], []):
-		var works := (load(path) as PackedScene).instantiate()
+	for relief in OUTFALLS.get(map.park["landmark"]["recipe"], []):
+		var works := (load(relief.path) as PackedScene).instantiate()
 		scenery.add_child(works)
 		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+			part.visibility_range_end = relief.range_m
+			part.visibility_range_end_margin = 24.0
+			part.lod_bias = 0.48
+			part.set_meta(RecipeProps.META_FADE, true)
+			if not relief.shadow:
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			GraphicsPreset.register_scenery(part)
 			for i in part.mesh.get_surface_count():
 				var slot := part.mesh.surface_get_material(i).resource_name

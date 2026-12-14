@@ -1941,7 +1941,7 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 	bind_cockpit(live, pod)
 	if live != null:
 		if ctx != null and ctx.get("events") != null:
-			live.bind_travel(rec.player.get("state"), ctx.events, rec.morph_driver)
+			live.bind_travel(rec.player, ctx.events, rec.morph_driver)
 		for clip in MechaMotion.CAST_CLIPS:
 			var contact := cast_contact(rec, clip)
 			if not contact.is_empty():
