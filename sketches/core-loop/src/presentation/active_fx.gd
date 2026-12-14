@@ -76,7 +76,7 @@ void fragment() {
         ALBEDO = mix(enamel.rgb, vec3(1.5), core * 0.84) * (1.15 + light);
         ALPHA = clear * cut * (1.0 - UV.x * UV.x) * (1.0 - edge * edge) * drive.y * drive.w;
     } else {
-        vec3 blade = COLOR.rgb * enamel.rgb * (1.18 + light * 2.3);
+        vec3 blade = mix(COLOR.rgb * enamel.rgb * (1.18 + light * 2.3), vec3(1.8), smoothstep(0.68, 0.94, drive.z) * drive.w);
         vec3 line = mix(enamel.rgb, vec3(1.55), 0.71 + light * 0.25);
         ALBEDO = UV.y < 0.5 ? COLOR.rgb : (UV.y < 1.5 ? blade : line);
         ALPHA = clear;
@@ -99,6 +99,7 @@ var _socket := -1
 var _age := 0.0
 var _surge := 0.0
 var _clock := 0.0
+var _fused_until := 0.0
 var _refresh := 0.0
 
 
@@ -124,7 +125,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.cause_armed.connect(func(_id): _refresh = 0.0)
 	ctx.events.cause_fired.connect(_on_cause)
 	ctx.events.element_resolved.connect(func(element, _material, _behaviour, _at): _ignite(element))
-	ctx.events.evolution_fired.connect(func(_id): _surge = 1.0)
+	ctx.events.evolution_fired.connect(_on_evolution)
 	ctx.events.maker_set_completed.connect(func(_maker, _bonus): _surge = 1.0)
 	ctx.events.shot_fired.connect(_on_shot)
 	ctx.events.enemy_struck.connect(_on_struck)
@@ -152,6 +153,7 @@ func _reset(_reason: String) -> void:
 	_surge = 0.0
 	_cast_left = 0.0
 	_clock = 0.0
+	_fused_until = 0.0
 	_refresh = 0.0
 	visible = false
 
@@ -208,10 +210,15 @@ func _on_shot(id: String, _from: Vector3, to: Vector3) -> void:
 		_arm(HIT_FORMS[Weapons.strike_kind(id)], to)
 
 
+func _on_evolution(_id: String) -> void:
+	_surge = 1.0
+	_fused_until = _clock + 0.18
+
+
 func _arm(form: String, aim: Vector3) -> void:
 	_form = form
 	_aim = aim
-	_age = 0.0
+	_age = minf(0.0, _clock - _fused_until)
 	_socket = -1
 
 
@@ -312,7 +319,7 @@ func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 			var hinge_angle: float = HINGES[enamel]
 			var age := _age if firing else follow
 			var paired := slot == (_socket >> 1) and _age < RECOVERY
-			var weight := 1.0 if firing else (0.0 if paired else echo)
+			var weight := 1.0 if firing else (0.0 if paired or _relaying() else echo)
 			var snap := smoothstep(WINDUP - 0.033, WINDUP + 0.012, age)
 			var wind := weight * smoothstep(0.0, WINDUP - 0.025, age) * (1.0 - snap)
 			var kick := weight * snap * (1.0 - smoothstep(WINDUP + 0.065, RECOVERY, age))

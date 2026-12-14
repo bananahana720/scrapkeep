@@ -131,6 +131,7 @@ static func is_high_signal_word(id: String) -> bool:
 static func is_fodder_word(id: String) -> bool:
 	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
+const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "fused": 0.22}
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
 const SMASH_WORD_MPS := [22.0, 12.0]
@@ -786,6 +787,8 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 	var text := word_text(id)
 	var width_px := _text_px(label, text)
 	var size := float(WORDS[id]["size"]) * (1.0 + 0.8 * might)
+	if id in HULL_WORDS:
+		size = minf(size, 0.94)
 	var micro := proto_mode == PROTO_MICRO_STAMP and fodder and keep_active
 	if micro:
 		size *= MICRO_WORD_SCALE
@@ -832,6 +835,14 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		var ball: Vector3 = player.shown_position()
 		var half := _half_height(cam, ball)
 		var first_side := 1.0 if right_of_ball else -1.0
+		if id in HULL_WORDS:
+			var reach := maxf(1.55, half * 0.38)
+			var screen_ball := cam.unproject_position(ball)
+			var gap := reach * cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
+			avoid.append(Rect2(screen_ball - Vector2.ONE * gap, Vector2.ONE * gap * 2.0))
+			kinds.append("hull")
+			for direction in [first_side, -first_side]:
+				spots.push_front([ball - side * (reach + 0.05) * direction + cam.global_basis.y * half * 0.25, direction < 0.0])
 		for drop in [0.0, SPOT_DROP, -SPOT_DROP, 2.0 * SPOT_DROP, -2.0 * SPOT_DROP]:
 			for sgn in [first_side, -first_side]:
 				var near := clear_of_lane(ball + side * half * SPOT_BESIDE * beside_mult * sgn - cam.global_basis.y * half * drop)
@@ -1142,13 +1153,18 @@ func _draw_word(slot: Dictionary) -> void:
 	var scale := 1.0
 	var slide := 0.0
 	var alpha := 1.0
-	if not reduced_motion:
+	var hull_word := HULL_WORDS.has(slot["id"])
+	if hull_word:
+		alpha = 1.0 - smoothstep(0.48, 1.0, slot["t"])
+		if not reduced_motion:
+			scale = 1.0 - 0.45 * smoothstep(0.12, 1.0, slot["t"])
+	elif not reduced_motion:
 		if t < WORD_STAMP_S * 0.5:
 			scale = lerpf(1.7, 0.9, t / (WORD_STAMP_S * 0.5))
 		elif t < WORD_STAMP_S:
 			scale = lerpf(0.9, 1.0, (t - WORD_STAMP_S * 0.5) / (WORD_STAMP_S * 0.5))
 	var exit_from := WORD_LIFE - WORD_EXIT_S
-	if t > exit_from:
+	if not hull_word and t > exit_from:
 		var u := (t - exit_from) / WORD_EXIT_S
 		alpha = 1.0 - u
 		slide = 0.0 if reduced_motion else u * u * 1.4
@@ -1164,6 +1180,13 @@ func _draw_word(slot: Dictionary) -> void:
 		at += basis.x * float(slot.get("away", 1.0)) * width_m * 0.5
 		var px_per_m := cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
 		at = _in_safe_area(cam, at, Vector2(width_m * 0.5, metres * 0.6) * px_per_m)
+		if hull_word:
+			var ball: Vector3 = player.shown_position()
+			var away := float(slot["away"])
+			var gap := maxf(1.55 / _half_height(cam, ball), 0.38) * half
+			var screen := cam.unproject_position(at)
+			var separation := (screen.x - cam.unproject_position(ball).x) * away / px_per_m
+			at += basis.x * away * maxf(0.0, gap + width_m * scale * 0.5 - separation)
 		at += (basis.x + basis.y) * slide * half * 0.25
 	basis = basis * Basis(Vector3.BACK, slot["tilt"])
 	label.global_transform = Transform3D(basis.scaled(Vector3.ONE * metres * scale / 0.7), at)
@@ -2385,7 +2408,7 @@ func _process(delta: float) -> void:
 	for w in _words:
 		if w["t"] >= 1.0:
 			continue
-		w["t"] = minf(1.0, w["t"] + delta / WORD_LIFE)
+		w["t"] = minf(1.0, w["t"] + delta / float(HULL_WORDS.get(w["id"], WORD_LIFE)))
 		if w["t"] >= 1.0:
 			w["node"].visible = false
 		else:

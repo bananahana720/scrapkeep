@@ -1572,6 +1572,9 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 	var first := element.get_slice("+", 0)
 	var second := element.get_slice("+", 1) if element.contains("+") else first
 	var main := wave_form(first, color)
+	if first == second and radius < 6.0 and not MotionPrefs.reduced_motion:
+		radius *= 0.68
+		color.a *= 0.64
 	var tint := Color(color, FlashGuard.info(color.a))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
 	node.set_instance_shader_parameter(&"wave", tint)
@@ -1842,17 +1845,22 @@ func _aim_field(fusion: Dictionary, target: Node3D) -> void:
 func _grind(fusion: Dictionary) -> void:
 	fusion["beat"] = fusion["interval"]
 	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
-	var struck := 0
-	for enemy in _in_area(fusion):
-		if struck >= cap:
-			break
-		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
-		if struck == 0:
-			_aim_field(fusion, enemy)
-		_fusion_strike(enemy, dmg)
-		struck += 1
-	if struck == 0:
+	var victims := _in_area(fusion)
+	var count := mini(cap, victims.size())
+	if count > 0:
+		var next := 0
+		for index in count:
+			if victims[index].get_instance_id() == fusion.get("last_focus", 0):
+				next = (index + 1) % count
+				break
+		fusion["last_focus"] = victims[next].get_instance_id()
+		_aim_field(fusion, victims[next])
+	else:
 		_aim_field(fusion, null)
+	for index in count:
+		var enemy: Node3D = victims[index]
+		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
+		_fusion_strike(enemy, dmg)
 
 
 func _hold(enemy: Node3D, seconds: float) -> void:
