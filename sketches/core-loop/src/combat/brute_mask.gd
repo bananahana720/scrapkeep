@@ -10,6 +10,7 @@ var _weights := PackedFloat32Array()
 var _joint := FEET
 var _weight := 1.0
 var _piston := false
+var _eyes: Array[Vector3i] = []
 
 
 func build() -> ArrayMesh:
@@ -26,7 +27,24 @@ func build() -> ArrayMesh:
 		_hoof()
 		_bind(LEFT_PAD if side < 0.0 else RIGHT_PAD)
 		_gauntlet()
-	return _mesh(_joints, _weights)
+	return _mesh(_joints, _weights, {"Alert": _gaze(true), "Clench": _gaze(false)})
+
+
+func _gaze(alert: bool) -> Array:
+	var points := _points.duplicate()
+	var normals := _normals.duplicate()
+	for span in _eyes:
+		var side := signf(points[span.x].x)
+		var pin := Vector3(side * 0.72, 0.91, 1.31)
+		var hinge := Basis(Vector3.BACK, side * (-0.42 if alert else 0.17))
+		var travel := Vector3(side * 0.09, 0.095, 0.0) if alert else Vector3(0.0, -0.19, 0.0)
+		for index in range(span.x, span.y):
+			var slit := 0.26 + 0.22 * absf(points[index].x)
+			points[index].y = 0.54 + (points[index].y - 0.5) * 1.34 if alert else lerpf(points[index].y, slit, 0.96)
+		for index in range(span.y, span.z):
+			points[index] = pin + hinge * (points[index] - pin) + travel
+			normals[index] = hinge * normals[index]
+	return _expression(points, normals)
 
 
 func _jaw() -> void:
@@ -60,14 +78,17 @@ func _hood() -> void:
 func _brow() -> void:
 	_cast([Vector2(0.58, 0.83), Vector2(0.98, 1.23), Vector2(1.19, 1.26),
 		Vector2(1.04, 0.62), Vector2(0.86, 0.44)], -0.19, 0.76, IRON, 0.19, BRASS)
+	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
 		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.25, GLASS, 0.18, OXIDE)
 	_cast(_ring(0.42, 0.53, 0.09, 0.14, 6), 1.24, 1.27, BONE)
+	var brow := _points.size()
 	_cast([Vector2(0.04, 0.86), Vector2(0.51, 1.09), Vector2(0.93, 0.97), Vector2(0.98, 0.81),
 		Vector2(0.15, 0.5)], 0.79, 1.31, OCHRE, 0.15, BRASS)
 	_cast([Vector2(0.15, 0.58), Vector2(0.93, 0.87), Vector2(0.91, 0.79), Vector2(0.17, 0.51)],
 		1.3, 1.325, RIM)
 	_cast(_ring(0.72, 0.91, 0.063, 0.063, 6), 1.28, 1.33, IRON)
+	_eyes.append(Vector3i(lens, brow, _points.size()))
 
 
 func _tusk() -> void:
@@ -102,13 +123,13 @@ func _gauntlet() -> void:
 		Vector2(1.49, -0.33), Vector2(0.87, -0.33)], -0.72, 0.77, OXIDE, 0.15, BRASS)
 	_cast([Vector2(0.91, 0.56), Vector2(1.19, 0.79), Vector2(1.53, 0.65),
 		Vector2(1.62, 0.13), Vector2(1.47, -0.08), Vector2(0.9, 0.05)], -0.34, -0.13, IRON)
-	_cast([Vector2(0.84, -0.21), Vector2(1.52, -0.21), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
-		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.73, RUBBER, 0.18, STEEL)
+	_cast([Vector2(0.84, -0.04), Vector2(1.52, -0.04), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
+		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.86, RUBBER, 0.18, STEEL)
 	_cast(_ring(1.22, 0.22, 0.267, 0.27, 6), 0.71, 0.88, IRON, 0.15, RIM)
 	_cast(_ring(1.22, 0.22, 0.15, 0.15, 6), 0.84, 0.94, BRASS, 0.28, OCHRE)
 	for offset in [1.03, 1.25]:
-		_cast([Vector2(offset, -0.27), Vector2(offset + 0.12, -0.27), Vector2(offset + 0.02, -0.5),
-			Vector2(offset - 0.1, -0.5)], 0.72, 0.75, BONE)
+		_cast([Vector2(offset, -0.1), Vector2(offset + 0.14, -0.1), Vector2(offset + 0.02, -0.5),
+			Vector2(offset - 0.12, -0.5)], 0.84, 0.88, BONE)
 
 
 func _bind(joint: int, weight := 1.0) -> void:

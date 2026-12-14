@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("title_stage_test")
@@ -74,11 +76,10 @@ func _run() -> void:
 	await process_frame
 	_t.check("high preset drifts", display.is_processing() and not display.camera.transform.is_equal_approx(before))
 	await _capture(game, "title")
-	_opening_move(game, display)
-	display.open_deck()
+	await _check_grip(display)
+	_opening_portrait(game, display)
 	GraphicsPreset.apply("low")
-	display.open_deck()
-	_t.near("low keeps the wide deck even mid-opening", display.camera.fov, 39.0, 0.01)
+	_t.near("low holds the whole cockpit", display.camera.fov, display.COCKPIT_FOV, 0.01)
 	before = display.camera.transform
 	await process_frame
 	await process_frame
@@ -93,10 +94,10 @@ func _run() -> void:
 		game.screens._help.page_button.pressed.emit()
 		await _capture(game, "help-pictures")
 		game.screens.toggle_help()
-	display.open_deck()
 	game.flow.press_start()
 	display.frame()
-	_t.near("Play interrupts the pullback", display.camera.fov, 39.0, 0.01)
+	_t.near("Play returns to the full deck", display.camera.fov, 39.0, 0.01)
+	_t.near("pilot select clears the title grin", _shape(display, PilotReactions.MORPH_CHEER), 0.0, 0.01)
 	_t.eq("opens class select", game.flow.state_name(), "class_select")
 	_t.check("class select retains title stage", display.active and display.stage.visible and display._layer.visible)
 	_t.check("pilot select still draws only the deck", root.disable_3d)
@@ -111,6 +112,7 @@ func _run() -> void:
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
 	for def in game.flow.classes:
 		display.cast_hero(def.id)
+		display.frame()
 		var actor: Node3D = display.stage.get_node_or_null("HeroShell")
 		for seat in display.PILOTS:
 			if seat.id == def.id:
@@ -128,27 +130,69 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _opening_move(game: Node, display: Node) -> void:
+func _shape(display: Node, key: StringName) -> float:
+	var fox := display.stage.get_node("SableShell").find_child("AnimatedPilot", true, false) as Node3D
+	for mesh in PilotReactions.collect_morph_meshes(fox):
+		var index := mesh.find_blend_shape_by_name(key)
+		if index >= 0:
+			return mesh.get_blend_shape_value(index)
+	return -1.0
+
+
+func _check_grip(display: Node) -> void:
+	var shell := display.stage.get_node("SableShell") as Node3D
+	var yoke := shell.find_child("YokeRig", true, false) as Node3D
+	var rig := shell.find_child("PilotGlance", true, false).get_skeleton() as Skeleton3D
+	var hand := rig.find_bone("hand.L")
+	var gaps: Array[float] = []
+	var measure := func():
+		var wrist := yoke.to_local(rig.to_global(rig.get_bone_global_pose(hand).origin))
+		gaps.append(wrist.distance_to(PilotGearKit.YOKE_GRIP_LOCAL_L))
+	rig.skeleton_updated.connect(measure)
+	for tick in 18:
+		display._process(0.2)
+		await process_frame
+	rig.skeleton_updated.disconnect(measure)
+	_t.check("the pilot keeps a fist on the yoke through a breath", gaps.size() >= 2 and gaps.max() < 0.003, str(gaps))
+
+
+func _opening_portrait(game: Node, display: Node) -> void:
+	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
+		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
 	var reduced: bool = game.camera.reduced_motion
 	game.set_reduced_motion(true)
-	display.open_deck()
-	_t.near("reduced motion skips the close-up", display.camera.fov, 39.0, 0.01)
+	display.frame()
+	var still: Transform3D = display.camera.transform
+	display._process(1.0)
+	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
 	game.set_reduced_motion(false)
-	for hz in [60, 90, 120]:
-		display.open_deck()
-		_t.check("the camera owns the opening at %d Hz" % hz, display.deck_opening())
-		var match_ticks := roundi(0.25 * hz)
-		for tick in match_ticks:
-			display.frame(1.0 / hz)
-		_t.near("holds the goggle match through the iris at %d Hz" % hz, display.camera.fov, 11.0, 0.01)
-		var halfway := roundi(display.OPEN_DECK_S * hz * 0.5)
-		for tick in halfway - match_ticks:
-			display.frame(1.0 / hz)
-		_t.near("halfway out at %d Hz" % hz, display.camera.fov, 22.15, 0.15)
-		for tick in ceili(display.OPEN_DECK_S * hz) - halfway:
-			display.frame(1.0 / hz)
-		_t.near("lands on the deck at %d Hz" % hz, display.camera.fov, 39.0, 0.01)
-		_t.check("menu can finish at %d Hz" % hz, not display.deck_opening())
+	display.intro_hold = true
+	_t.check("the painted fox has a matching portrait", display.deck_opening())
+	display.unseal_deck(0.25)
+	display.frame()
+	_t.near("the iris opens at the painted eye scale", display.camera.fov, 11.4, 0.01)
+	display.unseal_deck(0.6)
+	display.frame()
+	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 15.0 and display.camera.fov < 23.0)
+	display.unseal_deck(1.0)
+	display.frame()
+	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
+	display.release_intro()
+	display._process(6.0)
+	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
+	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
+	var top: Vector2 = display.camera.unproject_position(core.global_position + Vector3.UP * radius)
+	var bottom: Vector2 = display.camera.unproject_position(core.global_position + Vector3.DOWN * radius)
+	var right: Vector2 = display.camera.unproject_position(core.global_position + display.camera.global_basis.x * radius)
+	var height := float(display.viewport.size.y)
+	_t.check("the entire ball fills the right side", top.y > 0 and bottom.y < height and bottom.y - top.y > height * 0.65
+		and top.x > display.viewport.size.x * 0.65 and right.x < display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
+	display.cast_hero("runner_gunner")
+	display.frame()
+	_t.near("a different pilot keeps the wide shot", display.camera.fov, 39.0, 0.01)
+	_t.near("switching seats releases the squint", _shape(display, PilotReactions.MORPH_WINCE), 0.0, 0.01)
+	display.cast_hero()
+	display.frame()
 	game.set_reduced_motion(reduced)
 
 

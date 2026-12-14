@@ -407,9 +407,12 @@ func _test_horde_loose_panel_preservation(ball: Vector3) -> void:
 	# Verify juice._on_near_miss() honors _is_horde_active() throttling in horde mode.
 	var juice = _game.presentation.juice
 	var r_before: int = juice.rumble_log.size()
+	var glyphs: Dictionary = _game.presentation.vfx.spawned
+	var before: int = glyphs.get("near_miss", 0)
 	_game.events.near_miss.emit("charge", ball)
 	_game.events.near_miss.emit("charge", ball)
 	_t.eq("juice._on_near_miss throttles repeat bursts within 120ms in horde mode", juice.rumble_log.size() - r_before, 1)
+	_t.eq("A crowded near miss leaves just one expanding ring", int(glyphs.get("near_miss", 0)) - before, 1)
 
 
 func _test_horde_recovery(ball: Vector3) -> void:

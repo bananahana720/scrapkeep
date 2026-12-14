@@ -429,17 +429,20 @@ def build_shelf_base(k):
     hw = W / 2
     n = int(W / SHELF["BLOCK"])
     prof = nose_pts()
+    # Keep the joint lines on top. The entry bevel and bullnose have a constant
+    # section across the entire shelf, just like their collision surface.
+    stone = lerp(col("cream"), col("sandstone"), 0.5)
+    s.poly([(-hw, -0.3, -0.4), (-hw, top, 0.0), (hw, top, 0.0), (hw, -0.3, -0.4)], dim(stone, 0.85), up=UP)
+    for (za, ya), (zb, yb) in zip(prof, prof[1:]):
+        c = lerp(stone, col("varnish"), 0.2 + 0.5 * (top - yb) / (top + SHELF["NOSE"]))
+        s.poly([(-hw, ya, za), (-hw, yb, zb), (hw, yb, zb), (hw, ya, za)], c, inside=(0.0, -3.0, L - 1.0))
     for i in range(n):
         x0, x1 = -hw + SHELF["BLOCK"] * i, -hw + SHELF["BLOCK"] * (i + 1)
         tone = lerp(col("cream"), col("sandstone"), 0.25 + 0.5 * rnd(i, 1))
         jx = 0.06
-        s.poly([(x0, -0.3, -0.4), (x0, top, 0.0), (x1 - jx, top, 0.0), (x1 - jx, -0.3, -0.4)], dim(tone, 0.85), up=UP)
         s.poly([(x0, top, 0.0), (x0, top, L), (x1 - jx, top, L), (x1 - jx, top, 0.0)],
                [tone, lerp(tone, col("varnish"), 0.15), lerp(tone, col("varnish"), 0.15), tone], up=UP)
         s.poly([(x1 - jx, top - 0.02, 0.0), (x1 - jx, top - 0.02, L), (x1, top - 0.02, L), (x1, top - 0.02, 0.0)], col("varnish"), up=UP)
-        for (za, ya), (zb, yb) in zip(prof, prof[1:]):
-            c = lerp(tone, col("varnish"), 0.2 + 0.5 * (top - yb) / (top + SHELF["NOSE"]))
-            s.poly([(x0, ya, za), (x0, yb, zb), (x1, yb, zb), (x1, ya, za)], c, inside=(0.5 * (x0 + x1), -3.0, L - 1.0))
     return s
 
 

@@ -373,8 +373,8 @@ func _send_to_bar(card: Control) -> void:
 	var destination := Rect2()
 	if hud != null and hud.ability_bar != null:
 		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
-	_transfer.launch(card, card.emblem(), destination)
-	_tween.tween_method(_transfer.advance, 0.0, 1.0, KitTransfer.DURATION)
+	var duration := _transfer.launch(card, card.emblem(), destination)
+	_tween.tween_method(_transfer.advance, 0.0, 1.0, duration)
 
 
 func _play_out(chosen_index: int) -> void:

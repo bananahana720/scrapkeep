@@ -1,7 +1,9 @@
 """Eroded, hanging sandstone formations for the Highdraft's distant skyline.
 
 blender -b --factory-startup --python-exit-code 1 --python tools/blender/highdraft/wind_mesas.py
-Both silhouettes share an origin. They are instanced separately in the park.
+Append -- --horizon to export wind_horizon.glb.
+The close formations retain their fluting. The horizon uses a second,
+coarser pair with the same silhouettes and a handful of large crowns.
 """
 
 import math
@@ -133,15 +135,53 @@ def build(part, rng, large):
     bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
 
 
+def horizon(part, rng, large):
+    # Keep the sharp breaks of the major beds, the split spires and the
+    # hanging groves. Smaller flutes would occupy less than a pixel out here.
+    tower = [TOWER[i] for i in (0, 2, 3, 6, 10, 12, 13)]
+    shelf = [SHELF[i] for i in (0, 3, 5, 7, 8, 12, 14, 15)]
+    rib = [RIB[i] for i in (0, 2, 3, 4, 6, 7)]
+    if large:
+        rim = stack(part, rng, (0, 0, 0), (65, 46, 87), shelf, 15)
+        peak = stack(part, rng, (-22, 11, 48), (26, 23, 94), tower, 10)
+        stack(part, rng, (-40, 1, 55), (11, 20, 70), tower, 6)
+        stack(part, rng, (14, 13, 73), (12, 18, 30), rib, 6)
+        stack(part, rng, (54, -1, 23), (19, 25, 52), rib, 7)
+        stack(part, rng, (34, 25, -16), (16, 14, 94), rib, 6)
+        stack(part, rng, (-35, -28, -5), (15, 14, 103), rib, 6)
+        stack(part, rng, (22, -35, 13), (13, 14, 54), rib, 6)
+        for p in (rim[1], rim[5], rim[8], rim[10], rim[14], peak[4]):
+            leaves(part, rng, p, 7, 4)
+            leaves(part, rng, p - Vector((0, 0, 4)), 4, 7)
+        joint = Vector((36, -17, 99))
+        part.rod("paint", (34, -17, 81), joint, 2.8, 4, "453536", r2=1.8)
+        for d in [(-7, 1, 5), (1, 0, 10), (10, 2, 3)]:
+            tip = joint + Vector(d)
+            part.rod("paint", joint, tip, 1.8, 3, "574039", r2=1)
+            leaves(part, rng, tip, 9, 4.8)
+    else:
+        rim = stack(part, rng, (0, 0, 0), (25, 28, 124), tower, 10)
+        stack(part, rng, (20, 2, 16), (14, 17, 63), shelf, 7)
+        stack(part, rng, (-18, 3, 31), (11, 15, 79), tower, 6)
+        stack(part, rng, (-3, 19, -13), (14, 12, 99), rib, 6)
+        stack(part, rng, (-18, -20, 2), (12, 11, 62), rib, 6)
+        for p in (rim[0], rim[4], rim[7]):
+            leaves(part, rng, p, 5, 4.6)
+    bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
+
+
 def main():
     common.reset()
-    root = common.empty("WindMesas")
+    distant = "--horizon" in sys.argv
+    root = common.empty("WindHorizon" if distant else "WindMesas")
     for name, seed in (("Mesa", 6138), ("Needle", 9203)):
         part = common.Part(name)
-        build(part, random.Random(seed), name == "Mesa")
+        make = horizon if distant else build
+        make(part, random.Random(seed), name == "Mesa")
         obj = part.to_object(parent=root)
         print(name, "triangles", len(obj.data.polygons))
-    path = common.args()["out"] or str(Path(common.MODELS) / "highdraft/wind_mesas.glb")
+    filename = "wind_horizon.glb" if distant else "wind_mesas.glb"
+    path = common.args()["out"] or str(Path(common.MODELS) / "highdraft" / filename)
     common.export(root, path)
 
 

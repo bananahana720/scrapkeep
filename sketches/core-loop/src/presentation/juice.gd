@@ -993,7 +993,8 @@ func _on_quick_break(_stage: int, _seconds: float, at: Vector3) -> void:
 func _on_near_miss(_kind: String, at: Vector3) -> void:
 	var row := EventKinds.juice("near_miss")
 	request_hit_stop(0.0, "near_miss")
-	if _is_horde_active():
+	var crowded := _is_horde_active()
+	if crowded:
 		var now_ms := SimClock.msec()
 		if now_ms - _near_miss_glyph_ms < 120:
 			return
@@ -1001,8 +1002,11 @@ func _on_near_miss(_kind: String, at: Vector3) -> void:
 	_camera("punch_fov", "near_miss", Vector3.ZERO, float(row["punch_fov"]), 0.25)
 	rumble("near_miss")
 	if vfx != null:
-		var travel: Vector3 = player.planar_velocity()
-		vfx.glyph("near_miss", at + Vector3.UP * 1.8, 0.6, 1.4, 0.35, travel if travel.length() > 0.5 else Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
+		# In a pack the escape chevron owns direction. A travel arrow here
+		# can cover the cockpit and point against the next escape.
+		if not crowded:
+			var travel: Vector3 = player.planar_velocity()
+			vfx.glyph("near_miss", at + Vector3.UP * 1.8, 0.6, 1.4, 0.35, travel if travel.length() > 0.5 else Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
 		vfx.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring", Color(0, 0, 0, 0), "P2")
 
 

@@ -23,7 +23,6 @@ const COUNTER_Y := 0.33
 const TALK_KEY := KEY_T
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
 const BRIEF_WORDS := "Moss packed three. Take one."
-const BRIEF_ROWS := [[BRIEF_LINE, 22, 118.0], [BRIEF_WORDS, 30, 66.0]]
 const BRIEF_ROW_H := 44.0
 const OUTSIDE_RUN := ["title", "class_select"]
 
@@ -32,6 +31,7 @@ var armed := true
 var _start_pointer_held := false
 var pick
 var brief: ColorRect
+var _brief_line: Label
 var counter
 var bubble
 var _bubble_hid := false
@@ -117,24 +117,27 @@ func setup(game_ref) -> void:
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
 	brief = ColorRect.new()
-	brief.color = Color(Palette.CHARCOAL, 0.72)
+	brief.color = Color("10191dde")
 	brief.set_anchors_preset(Control.PRESET_FULL_RECT)
 	brief.mouse_filter = Control.MOUSE_FILTER_STOP
 	brief.visible = false
 	add_child(brief)
-	for row in BRIEF_ROWS:
-		var words := Label.new()
-		words.text = row[0]
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		words.add_theme_font_override("font", UiFonts.bold())
-		words.add_theme_font_size_override("font_size", row[1])
-		words.add_theme_color_override("font_color", Palette.AMBER if row[0] == BRIEF_LINE else Palette.SAND)
-		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		brief.add_child(words)
+	_brief_line = Label.new()
+	_brief_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_brief_line.add_theme_font_override("font", UiFonts.bold())
+	_brief_line.add_theme_font_size_override("font_size", 26)
+	_brief_line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	_brief_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	brief.add_child(_brief_line)
 	pick = TreePick.new()
 	add_child(pick)
 	pick.chosen.connect(choose)
 	pick.later.connect(close_pick)
+	# The tween can finish after this frame's workshop update. Release input
+	# on the very frame the kit leaves, even at a slow render cadence.
+	pick.visibility_changed.connect(func():
+		if not pick.visible and brief.visible:
+			_show_briefing(true))
 	companion_panel = CompanionPanel.new()
 	add_child(companion_panel)
 	companion_panel.setup(game)
@@ -380,7 +383,7 @@ func quiet(on: bool) -> void:
 
 
 func _sync_bubble() -> void:
-	if _pick_quiet or game.hud.kit_confirming():
+	if _pick_quiet or game.hud.holding_dialogue():
 		if bubble.visible:
 			bubble.visible = false
 			_bubble_hid = true
@@ -409,12 +412,11 @@ func _show_briefing(on: bool) -> void:
 	if not on:
 		return
 	var card = game.flow.start_card
-	var mid_run: bool = game.flow.start_pick_at_yard()
-	for i in BRIEF_ROWS.size():
-		var words: Label = brief.get_child(i)
-		words.visible = not (mid_run and BRIEF_ROWS[i][0] == BRIEF_LINE)
-		words.position = Vector2(0.0, card.position.y - float(BRIEF_ROWS[i][2]))
-		words.size = Vector2(screen_size().x, BRIEF_ROW_H)
+	card.hold_deal(pick.visible)
+	_brief_line.visible = not pick.visible
+	_brief_line.text = BRIEF_WORDS if game.flow.start_pick_at_yard() else BRIEF_LINE
+	_brief_line.position = Vector2(0.0, card.position.y - BRIEF_ROW_H - 22.0)
+	_brief_line.size = Vector2(screen_size().x, BRIEF_ROW_H)
 
 
 func open_companion() -> bool:

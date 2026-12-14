@@ -386,11 +386,13 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_clear_telegraph()
 		_telegraph = Telegraph.secondary_lane(world_root, terrain, Threat.Type.LANE, global_position, _charge_dir, CHARGE_LENGTH, CHARGE_WIDTH, CHARGE_WARN, 2.6)
 		_telegraph.run_body(0.0, CHARGE_HIT_REACH)
-		_facts_begin(_telegraph)
-		return _telegraph
-	warn_seconds = SLAM_WARN
-	live_seconds = SLAM_LIVE
-	return _commit_ring(Threat.Type.INSTANT, global_position, SLAM_RADIUS, 2.2)
+	else:
+		warn_seconds = SLAM_WARN
+		live_seconds = SLAM_LIVE
+		_clear_telegraph()
+		_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, SLAM_RADIUS, 2.2, Palette.HAZARD, true)
+	_facts_begin(_telegraph)
+	return _telegraph
 
 
 func _voice(tele: Node3D) -> void:
@@ -438,6 +440,7 @@ func _go_live() -> void:
 		slams += 1
 		_charge_primed = true
 		landed_attack = "slam"
+		_shed_grit()
 	var ring := telegraph()
 	var ball := _real_ball()
 	if ring == null or not ring.contains(ball):
@@ -446,6 +449,18 @@ func _go_live() -> void:
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
 	hit_player.emit(float(affix.damage) if _affix_attack else SLAM_DAMAGE, dir * slam_shove + Vector3.UP * 3.0)
+
+
+func _shed_grit() -> void:
+	if world_root == null or not world_root.is_inside_tree() or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
+		return
+	for side in [-1.0, 1.0]:
+		var at := _crew.to_global(Vector3(1.6 * side, PAD_PLANT - 0.31, 0.72))
+		var outward: Vector3 = _crew.global_basis.x.normalized() * side
+		var fan := Basis(Quaternion(Vector3.UP, (outward + Vector3.UP).normalized()))
+		for spray in [FxLibrary.burst(world_root, "crack_debris", at, 12, Palette.SANDSTONE.darkened(0.3)),
+				FxLibrary.burst(world_root, "brass_spark", at, 10), FxLibrary.burst(world_root, "steam_jet", at, 4, Palette.SANDSTONE)]:
+			spray.global_basis = fan
 
 
 func _live_motion(_to_ball: Vector3) -> Vector3:
@@ -667,6 +682,7 @@ func _pose() -> void:
 	var lift := 0.0
 	var pitch := 0.0
 	var press := 0.0
+	var gaze := 0.0
 	var releasing := false
 	if windup_pose_enabled and not is_dead() and _in_play():
 		if _charging:
@@ -686,17 +702,23 @@ func _pose() -> void:
 			var rise := smoothstep(0.0, 0.8, _warn_progress())
 			var swing := clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
 			press = swing * swing
+			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
 			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
 		elif phase == Phase.LIVE:
 			press = 1.0
+			gaze = -1.0
 			lift = PAD_PLANT
 			pitch = SLAM_PITCH + 3.0 * sin(PI * _t / SLAM_LIVE)
 		elif _slam_recovery:
 			releasing = true
 			press = 1.0 - smoothstep(0.055, 0.21, _t)
+			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
 			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
 			_slam_recovery = _t < 0.47
+	gaze *= EnemyMotion.motion_scale
+	_plate.set_blend_shape_value(0, maxf(0.0, gaze))
+	_plate.set_blend_shape_value(1, maxf(0.0, -gaze))
 	for index in _pad_bones.size():
 		var bone := _pad_bones[index]
 		var rest := _windup_rig.get_bone_rest(bone)

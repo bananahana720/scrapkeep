@@ -5,11 +5,17 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const PackRat := preload("res://src/combat/pack_rat.gd")
+const RatStride := preload("res://src/combat/rat_stride.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
 const ENTRY_GRACE_S := 2.0
+const ROW_DEPTH := 2.6
+const SHOULDER := 1.05
+const SHOULDER_SEARCH := 5.4
+const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
 const LUNGE_TIME := 0.34
@@ -24,7 +30,6 @@ const HP := 60.0
 const SCRAP := 3
 const ACCENT := Color("ffb070")
 const BODY_PAINT := Color("3c658c")
-const HULL_GLOW := 0.12
 
 const REAR_SHIFT := Vector3(0.0, 0.3, 0.7)
 const REAR_PITCH := 42.0
@@ -76,6 +81,7 @@ var _vault_parried := false
 var _mesh: Node3D
 var windup_pose_enabled := true
 var _pose_parts: Dictionary = {}
+var _boots: RatStride
 var _parts_off_rest := false
 static var _vault_ground_frame := -1
 static var _vault_ground_terrain_id := 0
@@ -147,6 +153,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mesh.add_child(mi)
 		_pose_parts[part.name] = {"node": mi, "rest": part.xform}
+		if part.has("boot"):
+			_boots = RatStride.new(_mesh, part.boot)
 		if part.body >= 0:
 			mi.set_surface_override_material(part.body, arch_body)
 			register_shader_instance(mi)
@@ -154,6 +162,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	super.reset_for_pool()
+	if _boots != null:
+		_boots.reset()
 	state = State.CHASE
 	_clock = 0.0
 	_age = 0.0
@@ -209,7 +219,18 @@ static func _reset() -> void:
 static func _parts() -> Array:
 	if not _shared.is_empty():
 		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
+	var authored := "res://assets/models/world_one/enemy_chaser.glb"
+	var selected := ModelVariants.path(authored)
+	if selected == authored:
+		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
+			"use_vertex_color": true,
+			"use_painted_tex": false,
+			"metallic": 0.21,
+			"roughness": 0.36,
+		})
+		_shared = PackRat.parts(steel)
+		return _shared
+	var scene := (load(selected) as PackedScene).instantiate()
 	var charcoal := EnemyModelKit.shared_archetype_material("chaser_charcoal", {
 		"albedo": Palette.CHARCOAL,
 		"tex_scale": 1.0 / 1.8,
@@ -237,7 +258,7 @@ static func _parts() -> Array:
 			match slot:
 				"fleet_paint":
 					body = i
-					color = Color(BODY_PAINT, HULL_GLOW)
+					color = Color(BODY_PAINT, PackRat.HULL_GLOW)
 				"requisition_tag":
 					color = Palette.BRASS
 			skin.add_surface(mesh, i, Transform3D.IDENTITY, color)
@@ -288,7 +309,7 @@ func _physics_process(delta: float) -> void:
 		var far_reach := radius + 1.4
 		if to_ball.length_squared() > far_reach * far_reach:
 			far_desired = to_ball.normalized() * _pace()
-		_move(step_dt, far_desired)
+		_move(step_dt, _pack_approach(far_desired))
 		return
 	match state:
 		State.CHASE:
@@ -303,7 +324,7 @@ func _physics_process(delta: float) -> void:
 				var ball_sq := to_ball.length_squared()
 				if ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
-				_move(step_dt, desired)
+				_move(step_dt, _pack_approach(desired))
 				if _rest <= 0.0 and _wants_vault(to_ball):
 					if AttackBudget.ask(self):
 						_begin_vault()
@@ -364,8 +385,58 @@ func _physics_process(delta: float) -> void:
 	_paint_cue()
 
 
+# Distant proxies take a cheap straight stride between steering decisions.
+func _far_approach(desired: Vector3, tick: int) -> Vector3:
+	if _unit_serial % 2 == 0 or pressure.get("flanker", false):
+		return desired
+	if _lod_steer == Vector3.ZERO or tick % FAR_RANK_TICKS == (_unit_serial >> 1) % FAR_RANK_TICKS:
+		_lod_steer = _pack_approach(desired)
+	return _lod_steer
+
+
+# Alternate slots run behind a shoulder. Picking only from the front slots
+# prevents cycles and lets the runner close a gap on its next decision.
+func _pack_approach(desired: Vector3) -> Vector3:
+	if not _lod_horde_active or _is_priority or _unit_serial % 2 == 0 or desired == Vector3.ZERO:
+		return desired
+	if pressure.get("flanker", false):
+		return desired
+	var at := global_position
+	var forward := desired.normalized()
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	var best := INF
+	var lead_id := 0
+	var gap := 0.0
+	var offset := 0.0
+	var own_type: Script = get_script()
+	for peer in AttackBudget.nearby_units(at, SHOULDER_SEARCH, get_tree()):
+		if peer.get_script() != own_type or peer.state != State.CHASE:
+			continue
+		var serial: int = peer.lod_slot_id()
+		if serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
+			continue
+		var delta: Vector3 = peer.global_position - at
+		var ahead := delta.dot(forward)
+		if absf(delta.y) > 2.0 or ahead < -0.35 or ahead > 4.8:
+			continue
+		var across := delta.dot(side)
+		var error := Vector2(ahead - ROW_DEPTH, absf(across) - SHOULDER)
+		var score := error.length_squared()
+		if score > best or (score == best and serial > lead_id):
+			continue
+		best = score
+		lead_id = serial
+		gap = ahead
+		offset = across
+	if lead_id == 0:
+		return desired
+	var shoulder := SHOULDER if offset > 0.0 or (offset == 0.0 and _unit_serial % 4 == 1) else -SHOULDER
+	var advance := clampf(1.0 + (gap - ROW_DEPTH) * 0.5, 0.16, 1.0)
+	return (desired * advance + side * (offset - shoulder) * 2.8).limit_length(desired.length())
+
+
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _toward(_intercept(lead)))
+	_move(delta, _pack_approach(_toward(_intercept(lead))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return
@@ -683,6 +754,14 @@ func _pose() -> void:
 			shift = REAR_SHIFT.lerp(Vector3(0.0, -0.08, -0.25), snap)
 			pitch = lerpf(deg_to_rad(REAR_PITCH), deg_to_rad(-12.0), snap)
 			flare = deg_to_rad(32.0) * (1.0 - snap)
+	var bank := 0.0
+	if _boots != null:
+		var run := windup_pose_enabled and not _dead and (state == State.CHASE or state == State.CALL)
+		var pull := flare / deg_to_rad(32.0)
+		var trail := 1.0 - pull if state == State.LUNGE and windup_pose_enabled else 0.0
+		_boots.pose(dt, global_position, run, pull, trail, EnemyMotion.motion_scale)
+		shift += _boots.weight
+		bank = _boots.weight.x * 0.7
 	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0:
 		if _parts_off_rest:
 			_parts_off_rest = false
@@ -690,7 +769,7 @@ func _pose() -> void:
 				part.node.transform = part.rest
 		return
 	_parts_off_rest = true
-	var body_pose := Transform3D(Basis(Vector3.RIGHT, pitch), shift)
+	var body_pose := Transform3D(Basis(Vector3.BACK, bank) * Basis(Vector3.RIGHT, pitch), shift)
 	for part_name in _pose_parts:
 		var part: Dictionary = _pose_parts[part_name]
 		var node: Node3D = part.node
@@ -701,7 +780,7 @@ func _pose() -> void:
 			"ChaserFin":
 				node.transform = body_pose * rest * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
-				node.transform = rest
+				node.transform = rest.translated(_boots.weight) if _boots != null else rest
 
 
 func cue_state() -> String:
