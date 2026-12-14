@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
 const SKY := ["w3_aerial_deck", "w3_cloud_stone"]
@@ -57,7 +58,7 @@ func _run() -> void:
 		await process_frame
 		var current: Node = terrain.park_ground(stage).terrain3d
 		t.check("the park owns one visible slot", nodes.has(current) and current.visible and nodes.filter(func(n): return n.visible).size() == 1)
-		loaded[current] = Table.world_of(stage)
+		loaded[current] = stage
 		if Table.world_of(stage) == 3:
 			var data: Object = current.data
 			var lanes: Array = terrain.map().park.wear_rows
@@ -77,7 +78,7 @@ func _run() -> void:
 					and data.get_control_blend(Vector3(5, 0, -670)) > 0.8)
 			t.check("stage %d leaves the shoulder clear" % stage, data.get_control_base_id(Vector3(530.0, 0.0, 430.0)) == 1 and data.get_control_blend(Vector3(530.0, 0.0, 430.0)) == 0.0)
 		for node in nodes:
-			var world: int = loaded.get(node, 1)
+			var world: int = Table.world_of(loaded.get(node, 1))
 			var label := "stage %d %s" % [stage, node.name]
 			_check_node(node, worlds[world][0], worlds[world][1], label)
 			var material: Object = node.material
@@ -85,6 +86,8 @@ func _run() -> void:
 			var active: bool = shader != null and material.shader_override_enabled
 			var passes := shader.code.count(SLICKROCK.code) if active else 0
 			t.eq(label + " applies slickrock once in the Spillway", passes, 1 if loaded.has(node) and world == 1 else 0)
+			var beds := shader.code.count(STRATA.code) if active else 0
+			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			if active:
 				t.check(label + " has a compiled terrain shader", not shader.get_shader_uniform_list().is_empty())
 	t.eq("both terrain slots take a turn", loaded.size(), 2)
