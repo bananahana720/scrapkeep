@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -112,6 +113,7 @@ var player
 var hero_assets
 var line_view
 var events
+var _sockets: GrappleSockets
 
 var active_class_id := ""
 var active_line_id := ""
@@ -174,6 +176,10 @@ func setup(ctx_ref, hero_assets_ref = null, line_view_ref = null) -> void:
 	events = ctx.events if ctx != null and "events" in ctx else null
 	hero_assets = hero_assets_ref
 	line_view = line_view_ref
+	if events != null and "terrain" in ctx and ctx.terrain != null and _sockets == null:
+		_sockets = GrappleSockets.new()
+		add_child(_sockets)
+		_sockets.setup(ctx.terrain, events)
 	if line_view != null and "hardware_delegated" in line_view:
 		line_view.hardware_delegated = true
 	_ensure_containers()
@@ -502,10 +508,15 @@ func _sync_pilot() -> void:
 	if want_class == "":
 		want_class = String(LINE_ID_TO_CLASS.get(want_line, "pylon_engineer"))
 	var want_muts := _desired_mutations(state)
-	if want_class == active_class_id and want_muts == active_mutations and mount_node != null and is_instance_valid(mount_node):
-		active_line_id = want_line if want_line != "" else String(spec_for(want_class)["line_id"])
-		return
-	_build_rig(want_class, want_line, want_muts)
+	if want_class == active_class_id and want_muts == active_mutations and is_instance_valid(mount_node):
+		var fitting := want_line if want_line != "" else String(spec_for(want_class)["line_id"])
+		if fitting == active_line_id:
+			return
+		active_line_id = fitting
+	else:
+		_build_rig(want_class, want_line, want_muts)
+	if line_view != null:
+		line_view.set_fittings(active_line_id, String(active_mutations.get("line", "")))
 
 
 func _clear_rig() -> void:
@@ -845,7 +856,7 @@ func step(delta: float) -> void:
 	var casting: bool = hooked and line_view != null and line_view.cast_progress < 1.0
 
 	if hooked:
-		head_pos = state.anchor if state.on_body else _shown_tip(state.anchor)
+		head_pos = _shown_tip(state.anchor)
 		line_active = true
 		_pose_head_world(head_pos, fairlead, state.get("anchor_normal", Vector3.ZERO) as Vector3)
 		if casting and head_node != null:
@@ -870,6 +881,9 @@ func step(delta: float) -> void:
 		if head_node != null and head_node.is_inside_tree():
 			head_node.global_transform = dock_xform
 
+	if _sockets != null:
+		var seated := hooked and not casting
+		_sockets.step(delta, state, player.grapple_range(), head_pos if seated else Vector3.INF, hooked and line_view != null and line_view.has_fixed_eye())
 	var span_len := fairlead.distance_to(head_pos) if line_active else 0.0
 	_pose_line(fairlead, head_pos, line_active, span_len)
 	_step_drive(delta, state, line_active, fresh_hook, fairlead.distance_to(state.anchor) if hooked else span_len)
@@ -1096,7 +1110,7 @@ func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> voi
 			_pose_bone_slide(head_skeleton, _head_rest, "cap", Vector3(0.0, -cap_m, 0.0))
 			summary["lock_deg"] = lock_deg
 			summary["cap_m"] = cap_m
-		"tally":
+		"tally", "patch":
 			var jaw_deg := 4.0 if hooked else (24.0 if release_t > 0.0 else 14.0)
 			if _tally_jaws.size() >= 2:
 				_tally_jaws[0].rotation.x = deg_to_rad(jaw_deg)
