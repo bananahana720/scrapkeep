@@ -80,6 +80,7 @@ const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
 	{"points": [[0, -690], [-95, -590]], "width_m": 10.0, "plated": true},
 ]
+# highdraft_scenery reads this per-map park dressing outside the stage rows so park and alpha keep the same keys.
 const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
