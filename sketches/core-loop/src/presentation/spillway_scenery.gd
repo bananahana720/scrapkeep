@@ -973,9 +973,11 @@ class ParkPass extends RefCounted:
 
 
 static func _crossings(scenery: Node3D, recipe: String) -> void:
-	var volume := BoxMesh.new()
-	volume.material = SKY_LIGHT
-	for row in CROSSINGS.get(recipe, []):
+	if not CROSSINGS.has(recipe):
+		return
+	var volume := _unit_bevel_block()
+	volume.surface_set_material(0, SKY_LIGHT)
+	for row in CROSSINGS[recipe]:
 		var cut := MeshInstance3D.new()
 		cut.name = "Shade" + row.site
 		cut.mesh = volume
