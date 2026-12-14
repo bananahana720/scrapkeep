@@ -114,7 +114,7 @@ func _stage_name_once() -> void:
 func _named_once() -> void:
 	var boss: Dictionary = Worlds.BOSSES["brindle"]
 	var stamps := Rows.pieces("brindle_rout", false).filter(func(p): return p.kind == "stamp")
-	_t.eq("23 the rout row stamps ROUTED", stamps.map(func(p): return p.text), ["ROUTED"])
+	_t.eq("23 the rout stamp names the defeated boss", stamps.map(func(p): return p.text), ["BRINDLE ROUTED"])
 	var after := [String(boss.title), String(boss.victory)]
 	after.append_array(Rows.lines("spillway_clear"))
 	var named := after.filter(func(line): return String(line).to_lower().contains("rout") or String(line).to_lower().contains("admiral"))
@@ -175,10 +175,18 @@ func _live(player) -> void:
 	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
+	var lessons = _game.hud.first_steps
+	_t.check("the first turn belongs to Drive, with a full ticket still waiting",
+		lessons.drive_leads() and player.clock == 0.0 and not player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	var gate = _game.ctx.screen_busy
+	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
+	lessons.step(lessons.DRIVE_LEAD + 0.05)
+	await _frames(2)
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
 	_caption_arrow(player, size)
+	_t.check("a visible crew line holds discoveries", gate.opening_line.call())
 	var ticket := Rect2()
 	var lines := []
 	for node in player.live_nodes():

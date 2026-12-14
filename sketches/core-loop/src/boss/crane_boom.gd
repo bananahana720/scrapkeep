@@ -25,19 +25,41 @@ static func torque(hazard) -> float:
 		- 0.20 * smoothstep(0.42, 0.84, strike)
 
 
+static func sweep_weight(hazard) -> float:
+	if not is_instance_valid(hazard):
+		return 0.0
+	var elapsed: float = hazard.age - hazard.warn_seconds - hazard.live_seconds
+	return smoothstep(0.0, 0.18, hazard.age) * (1.0 - smoothstep(0.0, 0.32, elapsed))
+
+
+static func compression(hazard) -> float:
+	if not is_instance_valid(hazard):
+		return 0.0
+	var t: float = hazard.age - hazard.warn_seconds - hazard.live_seconds
+	# Take the weight just before the limit, dwell on the stops, then rebound once.
+	return smoothstep(-0.12, 0.015, t) - 1.28 * smoothstep(0.11, 0.24, t) + 0.28 * smoothstep(0.24, 0.46, t)
+
+
 # The sheave stays above the load. Only the hanging cable follows the drum down to the floor.
-func deploy(mast: Vector3, head: Vector3, hazard) -> Vector3:
+func deploy(mast: Vector3, head: Vector3, hazard, calm: bool) -> Vector3:
 	var reach := 0.0
+	var carry := Vector3.ZERO
 	if is_instance_valid(hazard):
 		reach = smoothstep(0.0, 0.50, hazard.warn_fraction())
 		if hazard.is_done():
-			reach *= 1.0 - smoothstep(0.0, 0.46, hazard.age - hazard.warn_seconds - hazard.live_seconds)
+			var t: float = hazard.age - hazard.warn_seconds - hazard.live_seconds
+			reach *= 1.0 - smoothstep(0.13, 0.48, t)
+			if not calm:
+				var tangent := Vector3(-sin(hazard.a_to), 0.0, cos(hazard.a_to)) * signf(hazard.a_to - hazard.a_from)
+				carry = tangent * 1.85 * smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.16, 0.36, t))
 	if reach <= 0.0:
 		visible = false
 		return mast
 	var span := head - mast
 	span.y = maxf(1.65, span.y + 1.65)
 	span = span.limit_length(10.2 + 4.2 * smoothstep(-3.5, 0.0, head.y - mast.y)) * reach
+	if not calm:
+		span += carry - Vector3.UP * 0.65 * compression(hazard)
 	span.y = maxf(span.y, head.y + 0.85 - mast.y)
 	visible = span.length_squared() > 0.04
 	if not visible:

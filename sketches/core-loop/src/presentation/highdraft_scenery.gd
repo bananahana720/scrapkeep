@@ -9,6 +9,7 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 
 const DIR := "res://assets/models/highdraft/"
@@ -78,7 +79,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var ground: Callable = terrain.ground_callable(stage)
 		var scenery := build_park(root, map, contraptions, ground, ctx.player) if park \
 			else build(root, map, contraptions, ground, ctx.player)
-		var lamp: Dictionary = ctx.stages.of(stage).get("lookout_lamp", {}) if park else {}
+		var lamp: Dictionary = ParkDefs.FLOOR_PATCHES.get(map.title, {}).get("lookout_lamp", {}) if park else {}
 		if not lamp.is_empty():
 			var rows = terrain.park_rows(stage)
 			var mount := _lookout_lamp.bind(rows, lamp, map.spawn)
@@ -940,11 +941,22 @@ const VALLEY := {
 	"sky_island": {
 		"skyline": {
 			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"),
-			"mesas": [[Vector3(38, 211, -557), 0.21, 0.24, 36], [Vector3(-58, 196, -485), 0.39, 0.42, 150]],
+			"mesas": [[Vector3(38, 211, -557), 0.21, 0.24, 36], [Vector3(-58, 196, -485), 0.39, 0.42, 150],
+				[Vector3(-30, 245, -543), 0.23, 0.23, -43]],
 			"needles": [[Vector3(-20, 211, -591), 0.25, 0.33, 35], [Vector3(24, 205, -516), 0.26, 0.29, -11],
-				[Vector3(-28, 188, -441), 0.35, 0.38, 92]],
-			"cloud_run": [Vector3(0, 222, -635), Vector3(0, 203, -432)],
+				[Vector3(-28, 188, -441), 0.35, 0.38, 92], [Vector3(32, 233, -468), 0.22, 0.25, 48],
+				[Vector3(48, 181, -327), 0.48, 0.66, 177], [Vector3(-48, 179, -320), 0.46, 0.57, -6]],
+			"wisps": [
+				[Vector3(15, 236, -594), 27, 2.6, 0.61], [Vector3(-16, 234, -579), 23, 3.4, 0.67],
+				[Vector3(-21, 228, -556), 33, 2.3, 0.50], [Vector3(13, 225, -536), 19, 2.1, 0.69],
+				[Vector3(-15, 221, -523), 26, 3.8, 0.59], [Vector3(19, 217, -496), 30, 2.4, 0.66],
+				[Vector3(-15, 215, -477), 22, 2.6, 0.70], [Vector3(15, 214, -466), 29, 3.5, 0.54],
+				[Vector3(25, 208, -435), 22, 2.9, 0.58], [Vector3(-7, 207, -422), 21, 2.3, 0.60],
+				[Vector3(22, 205, -393), 25, 3.4, 0.67], [Vector3(-16, 201, -373), 34, 2.7, 0.62],
+			],
+			"cloud_run": [Vector3(0, 222, -635), Vector3(0, 193.5, -343)],
 			"flight_line": Vector4(0, 226, -583, -0.167),
+			"bend": Vector3(-462, 96, 10.5),
 		},
 		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
 		"tram_ends": [["lookout_line", 0], ["lookout_line", 1], ["bench_line", 0], ["ore_line", 1]],
@@ -980,7 +992,10 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	parent.add_child(root)
 	if dress.has("skyline"):
 		var formations := _scene("wind_mesas.glb")
-		state.banks = Skyline.build(root, dress.skyline, formations)
+		var horizon := _scene("wind_horizon.glb")
+		state.banks = Skyline.build(root, dress.skyline, formations, horizon)
+		if horizon != null:
+			horizon.free()
 		if formations != null:
 			formations.free()
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)

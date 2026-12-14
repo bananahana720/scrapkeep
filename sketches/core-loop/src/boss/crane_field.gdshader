@@ -3,6 +3,8 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform vec4 danger : source_color;
 instance uniform vec3 mast;
+instance uniform vec3 drum;
+instance uniform vec2 orbit; // mid-radius, signed radians per second
 // Local X lies along the damage spoke. Z is tangent to the sweep.
 instance uniform vec3 sweep; // half length, floor height, direction
 instance uniform vec4 pulse; // wind-up, seconds live (negative before strike), motion clock, intensity
@@ -26,8 +28,8 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float turn = 0.08 + 0.65 * bow;
 		float flow = fract(1.8 * t - clock * 1.8 + k / 3.0);
 		width = (k < 0.5 ? 0.55 : 0.28) * (0.5 + charge * 0.5);
-		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.72 : 0.5 + 0.5 * charge);
-		vec3 p = mix(mast, vec3(0.0, 0.45, 0.0), t);
+		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.30 : 0.5 + 0.5 * charge);
+		vec3 p = mix(mast, drum + vec3(0.0, 0.45, 0.0), t);
 		float raised = smoothstep(6.0, 9.5, -sweep.y);
 		p.y += (live ? 2.0 : mix(1.9 + charge * 1.75, 2.1, raised)) * bow;
 		return p + vec3(cos(a), 0.35 * sin(a), sin(a)) * turn;
@@ -36,23 +38,23 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float a = t * TAU + spin * 3.0 + k * TAU / 3.0;
 		float r = 1.55 + (live ? kick : 1.0 - charge) * (0.5 + k * 0.5);
 		float y = (k - 1.0) * (0.43 + 0.34 * (1.0 - charge)) + sin(a * 2.0 + k) * 0.18;
-		width = 0.27 + 0.12 * charge;
-		gain = (0.7 + charge * 0.6 + kick) * smoothstep(0.0, 0.13, bow);
-		return vec3(cos(a) * r, y, sin(a) * r);
+		width = live ? 0.23 : 0.27 + 0.12 * charge;
+		gain = (live ? 0.44 + 0.3 * kick : 0.7 + charge * 0.6) * smoothstep(0.0, 0.13, bow);
+		return drum + vec3(cos(a) * r, y, sin(a) * r);
 	}
 	if (family < 2.5) {
-		float x = (k - 3.0) / 3.0;
+		float x = (k - 2.0) * 0.5;
 		float ripple = sin(27.0 * t + k * 2.3 - clock * 14.0);
 		float jitter = noise1(k * 33.0 + floor(t * 24.0 + 0.5)) - 0.5;
-		vec3 p = mix(vec3(1.2 * x, -0.32, 0.0), vec3(x * sweep.x, sweep.y + 0.09, 0.0), t);
+		vec3 p = mix(drum + vec3(1.2 * x, -0.32, 0.0), vec3(x * sweep.x, sweep.y + 0.09, 0.0), t);
 		p += vec3(0.38 * jitter, 0.43 * jitter + 0.12 * ripple, -sweep.z * (0.60 + 0.18 * ripple)) * bow;
-		width = 0.32 + 0.25 * kick + 0.12 * bow;
-		gain = live ? (1.0 + 0.25 * ripple + kick) : 0.0;
+		width = 0.21 + 0.14 * kick + 0.07 * bow;
+		gain = live ? (0.46 + 0.1 * ripple + 0.29 * kick) : 0.0;
 		return p;
 	}
 	if (family < 3.5) {
-		width = 0.70 + 0.50 * kick;
-		gain = live ? 1.7 + kick : 0.0;
+		width = 0.88 + 0.38 * kick;
+		gain = live ? 2.35 + kick : 0.0;
 		return vec3((t * 2.0 - 1.0) * sweep.x, sweep.y + 0.12, 0.0);
 	}
 	// Iron filings draw into the magnet, then spit out of the passing contact line.
@@ -70,9 +72,23 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 	width = (0.048 + seed * 0.08) * (1.0 - t * 0.78);
 	gain = 1.45 * (1.0 - age) * (0.5 + charge * 0.5);
 	if (live) {
+		// Emit from where the spoke was, so filings trail the actual curve at every radius.
+		float life = 0.19 + 0.22 * noise1(k + 8.0);
+		age = fract(pulse.y / life + noise1(k + 1.0));
+		float dt = age * life;
+		float flight = max(0.0, age - 0.20 * t);
 		float x = (2.0 * seed - 1.0) * sweep.x;
-		return vec3(x, sweep.y + 0.14 + trail * (1.0 - trail) * (2.0 + 6.0 * noise1(k + 2.0)),
-			-sweep.z * trail * (1.5 + 3.6 * seed));
+		if (k < 24.0) {
+			x *= 0.105;
+		}
+		float r = orbit.x + x;
+		float turn = -orbit.y * dt;
+		float skid = flight * (0.85 + 1.8 * seed);
+		width = (0.075 + seed * 0.06) * (1.0 - 0.83 * t);
+		gain = clock > 0.0 && pulse.y >= dt ? 1.7 * (1.0 - age) : 0.0;
+		return vec3(cos(turn) * r - orbit.x + sin(turn) * sweep.z * skid,
+			sweep.y + 0.12 + flight * (1.0 - flight) * (1.8 + 5.0 * noise1(k + 2.0)),
+			sin(turn) * r - cos(turn) * sweep.z * skid);
 	}
 	float a = k * 2.40 + trail * 1.6;
 	return vec3(cos(a), seed - 0.5, sin(a)) * (1.4 + (1.0 - trail) * (1.0 + seed * 2.6));
@@ -81,7 +97,13 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 void vertex() {
 	strip = vec2(2.0 * VERTEX.x - 1.0, VERTEX.z);
 	vec4 pos;
-	if (UV.x > 5.5) {
+	if (UV.x > 6.5) {
+		// The hot spot follows the centre of the committed spoke, even when the drum swings wide.
+		pos = MODELVIEW_MATRIX * vec4(0.0, sweep.y + 0.18, 0.0, 1.0);
+		float surge = pulse.z > 0.0 ? 1.0 - smoothstep(0.0, 0.21, pulse.y) : 0.0;
+		pos.xy += strip * vec2(2.85, 1.6) * (1.0 + surge * 0.45);
+		energy = pulse.y >= 0.0 ? pulse.w * (1.5 + surge) : 0.0;
+	} else if (UV.x > 5.5) {
 		// A depth-tested halo gathers at the mast and dims as the charge leaves.
 		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);
 		pos.xy += strip * (2.1 + pulse.x * 0.85);
@@ -104,5 +126,9 @@ void fragment() {
 	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
 	float halo = pow(max(1.0 - d, 0.0), 2.5);
 	float core = 1.0 - smoothstep(0.025, 0.19, d);
-	ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+	if (UV.x > 6.5) {
+		ALBEDO = energy * (vec3(2.8, 0.89, 0.13) * halo + vec3(3.6, 2.8, 1.4) * core);
+	} else {
+		ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+	}
 }

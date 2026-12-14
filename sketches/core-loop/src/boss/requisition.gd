@@ -7,7 +7,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const CraneBoom := preload("res://src/boss/crane_boom.gd")
+const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
+const CraneScorch := preload("res://src/boss/crane_scorch.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -22,6 +24,8 @@ const CAP_SPOTS := [Vector3(0.0, 5.4, -4.5), Vector3(-2.6, 5.4, 0.8), Vector3(2.
 const CRANE_PIVOTS := [Vector3(-4.5, 7.5, -2.0), Vector3(4.5, 7.5, 2.0)]
 const MAGNET_REST := 6.0
 const MAGNET_HANG := 4.5
+const SWING_SPEED := 60.0
+const WINCH_SPEED := 48.0
 const REWIND_SECONDS := 0.62
 const CAP_SIZE := Vector3(2.2, 0.8, 2.2)
 const PLATE_REACH := 160.0
@@ -59,7 +63,9 @@ var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
 var _booms: Array[CraneBoom] = []
+var _drive: CraneDrive
 var _fields: Array[CraneField] = []
+var _scorches: Array[CraneScorch] = []
 var _magnet_mats: Array = []
 var _cap_meshes: Array = []
 var _plates: Array = []
@@ -99,6 +105,8 @@ var _cap_vent_shutters: Array = []
 var _cap_core_mats: Array[StandardMaterial3D] = []
 var _furnace_louvers: Array[Node3D] = []
 var _furnace_mat: StandardMaterial3D
+var _radiators: Array[Node3D] = []
+var _radiator_travel := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
@@ -180,6 +188,11 @@ func build(boss) -> void:
 		var field := CraneField.new()
 		magnet.add_child(field)
 		_fields.append(field)
+		var scorch := CraneScorch.new()
+		scorch.name = "Scorch%d" % i
+		scorch.mesh = _cached_phase_mesh("crane_scorch", CraneScorch.build)
+		add_child(scorch)
+		_scorches.append(scorch)
 		var boom := CraneBoom.new()
 		boom.name = "Boom%d" % i
 		boom.mesh = _cached_phase_mesh("crane_boom", CraneBoom.build)
@@ -471,6 +484,8 @@ func _find_drawn_parts() -> void:
 				fitting_meshes.append(_carriage)
 				fitting_meshes.append_array(_struts)
 			_drawn_parts.append([hull, fittings.grow(0.6), fitting_meshes])
+		if _drive != null:
+			_drawn_parts.append_array(_drive.casings())
 	else:
 		for prim in _prims:
 			var owner_piece = prim.get_parent()
@@ -507,16 +522,28 @@ func pivot(i: int) -> Vector3:
 	return _deck.to_global(CRANE_PIVOTS[i])
 
 
-func brace_cranes(port, starboard) -> void:
+func brace_cranes(port, starboard, delta: float) -> void:
+	_scorches[0].trace(port, delta)
+	_scorches[1].trace(starboard, delta)
+	var ring: Node = hull.get_node_or_null("WardenRing")
+	if ring != null:
+		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
+	var calm := _reduced_motion() or _staggered
+	if _drive != null:
+		_drive.wind(0, port, calm)
+		_drive.wind(1, starboard, calm)
 	var tilt := 0.0
-	if _model_hull != null and not _reduced_motion() and not _staggered:
+	var compression := 0.0
+	if _model_hull != null and not calm:
 		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
-	if tilt == 0.0 and _deck.transform == Transform3D.IDENTITY:
+		compression = clampf(CraneBoom.compression(port) + CraneBoom.compression(starboard), -0.28, 1.0)
+		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
+	if tilt == 0.0 and compression == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
 	var support := Vector3(3.8 * signf(tilt), 0.8, 4.8 * signf(tilt))
-	_deck.transform = Transform3D(lean, support - lean * support)
+	_deck.transform = Transform3D(lean, support - lean * support - Vector3.UP * 0.48 * compression)
 	_follow_suspension()
 
 
@@ -537,24 +564,45 @@ func magnet_rest(i: int) -> Vector3:
 	return _deck.to_global(out)
 
 
-func hoist_offset(i: int, strike: Vector3) -> Vector3:
+func hoist_offset(i: int, local_strike: Vector3) -> Vector3:
 	var side := signf(CRANE_PIVOTS[i].x)
 	# A throw across the deck has to clear the bow or stern before it can swing in.
-	var across := smoothstep(-0.5, 2.0, -side * to_local(strike).x)
-	return Vector3(side * (4.5 - 4.0 * across), 9.65, side * (10.5 + 3.9 * across))
+	var across := smoothstep(-0.5, 2.0, -side * local_strike.x)
+	var end := side if absf(local_strike.z) < 1.0 else signf(local_strike.z)
+	return Vector3(side * (4.5 - 4.0 * across), 9.65, end * (10.5 + 3.9 * across))
+
+
+func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
+	# The ship can drive straight through the middle of a committed sweep. Limit the
+	# winch's turn to one revolution per second so the head travels around the hull.
+	var p := _deck.to_local(at)
+	var prev := _deck.to_local(magnets[i].global_position)
+	var from := Vector2(prev.x, prev.z)
+	var target := Vector2(p.x, p.z)
+	var turn := minf(TAU, SWING_SPEED / maxf(from.length(), 1.0))
+	var angle := rotate_toward(from.angle(), target.angle(), turn * delta)
+	var ray := Vector2.from_angle(angle)
+	# A fourth-power profile leaves room for the drum even at the cut corners.
+	var half := Vector2(HULL.x, HULL.z) * 0.5 + Vector2.ONE * 3.1
+	var q := ray / half
+	var clearance := 1.0 / sqrt(sqrt((q * q).length_squared()))
+	# Pay out only along the boom's current heading, even if the far end is across the deck.
+	var reach := move_toward(from.length(), target.dot(ray), WINCH_SPEED * delta)
+	var offset := ray * maxf(clearance, reach)
+	return _deck.to_global(Vector3(offset.x, p.y, offset.y))
 
 
 func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> Vector3:
 	var t := elapsed / REWIND_SECONDS
-	var draw := smoothstep(0.13, 0.79, t)
+	var draw := smoothstep(0.21, 0.81, t)
 	var at := released.lerp(rest, draw)
 	if _reduced_motion():
 		return at
 	# Carry the last sweep velocity past the edge, then lift over the deck and rebound at the stop.
-	if is_instance_valid(hazard) and t < 0.46:
+	if is_instance_valid(hazard) and t < 0.57:
 		var omega: float = (hazard.a_to - hazard.a_from) / hazard.live_seconds
 		var velocity: Vector3 = (released - hazard.centre).cross(Vector3.UP) * omega
-		at += velocity * elapsed * (1.0 - smoothstep(0.04, 0.46, t))
+		at += velocity * elapsed * (1.0 - smoothstep(0.11, 0.57, t))
 	at.y += 4.5 * sin(PI * draw)
 	at += (rest - released).limit_length(12.0) * 0.055 * draw * (1.0 - smoothstep(0.78, 1.0, t))
 	return at
@@ -571,7 +619,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
-	from = _booms[i].deploy(from, at, hazard)
+	from = _booms[i].deploy(from, at, hazard, _reduced_motion())
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
@@ -583,11 +631,12 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 
 
 func show_cranes(on: bool) -> void:
-	brace_cranes(null, null)
+	brace_cranes(null, null, 0.0)
 	for i in magnets.size():
 		magnets[i].visible = on
 		_booms[i].visible = false
 		_fields[i].visible = false
+		_scorches[i].visible = false
 		_cables[i].visible = on
 	_show_model_parts("cranes", _model_cranes, on, "enter_furnace")
 
@@ -813,6 +862,11 @@ func phase_visual_state() -> Dictionary:
 
 
 func _build_suspension() -> void:
+	_drive = CraneDrive.new()
+	_drive.position.y = DECK
+	_drive.build(_cached_phase_mesh, CRANE_PIVOTS)
+	model.add_child(_drive)
+	_model_cranes.append(_drive)
 	for part in DRUMS:
 		var wheel := model.find_child(part, true, false) as VisualInstance3D
 		if wheel != null:
@@ -885,6 +939,7 @@ func _build_phase_assemblies() -> void:
 			leaves.append(leaf)
 		_cap_vent_shutters.append(leaves)
 	_furnace_mat = Palette.solid(Palette.AMBER, 0.25)
+	_build_radiators(shutter_mat)
 	_furnace_louvers.clear()
 	var louver_mesh := _cached_phase_mesh("furnace_louver", func(st: SurfaceTool):
 		_append_box(st, Vector3.ZERO, Vector3(0.24, 0.85, 2.2)))
@@ -941,6 +996,50 @@ func _build_phase_assemblies() -> void:
 		_exposed_petals.append(petal)
 
 
+func _build_radiators(steel: StandardMaterial3D) -> void:
+	# The short end faces the vent caps. Gaps between the ribs keep the cockpit visible.
+	var frame := _cached_phase_mesh("radiator_frame", func(st: SurfaceTool):
+		_append_box(st, Vector3(0.0, 0.18, 0.0), Vector3(0.74, 0.42, 3.85))
+		for k in 3:
+			var height := 2.6 + 0.72 * k
+			var z := (k - 1) * 1.3
+			for side in [-1.0, 1.0]:
+				_append_box(st, Vector3(0.0, height * 0.5, z + side * 0.4), Vector3(0.52, height, 0.18))
+			_append_box(st, Vector3(0.0, height, z), Vector3(0.64, 0.28, 1.09))
+			_append_box(st, Vector3(0.0, height * 0.64, z), Vector3(0.56, 0.16, 0.98)))
+	var tubes := _cached_phase_mesh("radiator_tubes", func(st: SurfaceTool):
+		for k in 3:
+			var height := 2.6 + 0.72 * k
+			_append_box(st, Vector3(0.0, height * 0.5, (k - 1) * 1.3), Vector3(0.32, height - 0.12, 0.38)))
+	for side in [-1.0, 1.0]:
+		var hinge := Node3D.new()
+		hinge.name = "PortRadiator" if side < 0.0 else "StarboardRadiator"
+		hinge.position = Vector3(side * 4.15, DECK - 0.38, 4.1)
+		hinge.visible = false
+		_deck.add_child(hinge)
+		for part in [["HeatShield", frame, steel], ["HotTubes", tubes, _furnace_mat]]:
+			var panel := MeshInstance3D.new()
+			panel.name = part[0]
+			panel.mesh = part[1]
+			panel.material_override = part[2]
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hinge.add_child(panel)
+		_radiators.append(hinge)
+
+
+func step_radiators(delta: float) -> void:
+	var target := 1.0 if _phase == 2 else 0.0
+	if _radiator_travel == target:
+		return
+	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
+	var spread := smoothstep(0.0, 1.0, _radiator_travel)
+	if _drive != null:
+		_drive.stow(spread)
+	for hinge in _radiators:
+		hinge.visible = spread > 0.0
+		hinge.rotation.z = signf(hinge.position.x) * lerpf(PI * 0.5, -0.74, spread)
+
+
 func _apply_phase_visuals(delta: float) -> void:
 	var calm := _reduced_motion()
 	var base_cadence: float = [1.0, 1.25, 1.55][clampi(_phase, 1, 3) - 1]
@@ -971,11 +1070,15 @@ func _apply_phase_visuals(delta: float) -> void:
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
 		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
+	step_radiators(delta)
+	if _drive != null:
+		_drive.expose_core(_staggered and _phase == 1, calm, delta)
+		_exposed_core.visible = _phase != 1 or not _drive.covers_core()
 	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
 	for slat in _furnace_louvers:
 		var sgn: float = float(slat.get_meta("side"))
 		slat.rotation.z = sgn * louver_rad
-	if _exposed_core != null:
+	if _exposed_core != null and _exposed_core.visible:
 		var lift := 0.95 if (_phase >= 3 or _staggered) else (0.35 if _phase == 2 else 0.0)
 		_exposed_core.position.y = DECK + 0.25 + lift
 		for petal in _exposed_petals:

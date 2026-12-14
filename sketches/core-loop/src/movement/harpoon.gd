@@ -7,6 +7,9 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const STICKY := 1.5
 const PARALLAX_MIN_CONE_DEG := 32.0
 const CHAIN_GRACE_S := 0.8
+const CABLE_EYES := {
+	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
+}
 
 
 static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,
@@ -21,7 +24,8 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
 	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
 		var pt: Vector3 = world.get("point", Vector3.ZERO)
-		var los := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, pt, Augments.WORLD_MASK))
+		var through := pt if world.has("body") else pt + ball.direction_to(pt) * 0.04
+		var los := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, through, Augments.WORLD_MASK))
 		if not los.is_empty():
 			var hit_pt: Vector3 = los["position"]
 			if hit_pt.distance_to(pt) > 0.65:
@@ -30,7 +34,33 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 					world["normal"] = los["normal"]
 				else:
 					return Augments.no_aim()
+			if not world.has("body"):
+				_centre_on_eye(world, los, space, ball, reach)
 	return world
+
+
+static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,
+		ball: Vector3, reach: float) -> void:
+	var surface := hit.get("collider") as StaticBody3D
+	if surface == null:
+		return
+	var mount := surface.get_parent() as Node3D
+	if mount == null or not mount.has_meta("park_recipe"):
+		return
+	var eye: Dictionary = CABLE_EYES.get(mount.get_meta("park_recipe"), {})
+	if eye.is_empty():
+		return
+	var centre: Vector3 = eye.centre
+	var offset := mount.to_local(world.point) - centre
+	if absf(absf(offset.z) - eye.barrel) > 0.02 or Vector2(offset.x, offset.y).length() > eye.radius:
+		return
+	var face := Vector3.BACK * signf(offset.z)
+	if (mount.global_basis * face).normalized().dot(hit.normal) < 0.99:
+		return
+	var socket := mount.to_global(centre + face * eye.hub)
+	if ball.distance_to(socket) <= reach and space.intersect_ray(
+			PhysicsRayQueryParameters3D.create(ball, socket, Augments.WORLD_MASK)).is_empty():
+		world["socket"] = socket
 
 
 static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,

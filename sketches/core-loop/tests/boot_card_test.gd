@@ -14,7 +14,9 @@ const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
+const TitleReveal := preload("res://src/boot/title_reveal.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const Boot := preload("res://src/boot/boot.gd")
 const BOOT_SCENE := "res://src/boot/boot.tscn"
 const FRAMES_MAX := 4000
 
@@ -58,7 +60,37 @@ func _advances(readings: Array[float]) -> bool:
 	return previous > 0.0
 
 
+func _logo_arrival() -> void:
+	for hz in [60, 90, 120]:
+		var reveal := TitleReveal.new()
+		var column := VBoxContainer.new()
+		var logo := TextureRect.new()
+		root.add_child(reveal)
+		reveal.add_child(column)
+		column.add_child(logo)
+		reveal.dress(logo, column)
+		reveal.ready_to_play(false)
+		var step := 1.0 / float(hz)
+		var peak := 0.0
+		for tick in roundi(hz * 1.1):
+			reveal._process(step)
+			peak = maxf(peak, logo.scale.x)
+		var held := logo.scale.x
+		_t.check("the name punches forward at %d Hz" % hz, peak > held * 1.13 and held > 1.1 and logo.material != null)
+		for tick in roundi(hz * 0.9):
+			reveal._process(step)
+		_t.check("the lit portrait holds the name for the goggle glint at %d Hz" % hz, reveal.holding() and is_equal_approx(logo.scale.x, held))
+		for tick in ceili(hz * (Boot.GROUND_WAIT_S - 2.0)):
+			reveal._process(step)
+		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
+		_t.check("the iris clears in three seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.1)
+		reveal.unseal(1.0)
+		_t.check("the name lands in the menu at %d Hz" % hz, logo.scale == Vector2.ONE and logo.rotation == 0.0)
+		reveal.free()
+
+
 func _run() -> void:
+	_logo_arrival()
 	# 1. The card takes input before the game exists; an early Start is held, then honoured.
 	_t.check("the 3D title has not announced itself yet", not Screens._ready_announced)
 	var max_fps := Engine.max_fps
@@ -73,13 +105,14 @@ func _run() -> void:
 	var play := boot.find_child("Play", true, false) as Button
 	var status := boot.find_child("Loading", true, false) as Label
 	var rail := boot.find_children("*", "ProgressBar", true, false)[0] as ProgressBar
+	_t.check("Play is live but leaves the first frame to the name", play.visible and not play.disabled and play.modulate.a == 0.0)
 	play.pressed.emit()
 	await process_frame
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
-	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled)
+	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled and play.modulate.a == 1.0)
 	var logo := boot.find_child("Wordmark", true, false) as TextureRect
-	_t.check("the poster name stays enlarged after layout", logo != null and logo.scale.x > 1.3 and logo.rotation < 0.0)
+	_t.check("the tilted name starts wider than Play", logo != null and logo.size.x * logo.scale.x > play.size.x and logo.rotation < 0.0)
 	var steps: Array[String] = []
 	var early_updates: Array[String] = []
 	var amounts: Array[float] = []
@@ -168,12 +201,26 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_t.check("no opening plays while the card is up", is_instance_valid(hold_boot) and stage.intro_hold and not stage.intro_playing() and not stage._intro_tried)
+	var menu = hold_game.screens
+	var story: Label = menu.find_children("*", "Label", true, false).filter(func(label): return label.text == menu.said_body()).front()
+	var start := menu.button_for("start") as Button
+	_t.check("Play accepts input without covering the strike", start.visible and not start.disabled and start.modulate.a == 0.0
+		and not menu.button_for("camp").visible and not story.visible)
 	frames = 0
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
+	menu._process(6.0)
+	var more := menu.find_child("MoreChoices", true, false) as Button
+	_t.check("the settled cockpit invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
+		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
+	_t.check("the portrait reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
+	more.pressed.emit()
+	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()
+		and menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
+	_t.check("expanding releases the screen", not hold_game.ctx.screen_busy.busy())
 	await process_frame
 	await process_frame
 	_t.check("the title stays available after the fade", not stage.intro_playing() and not stage._intro_tried)
@@ -228,12 +275,16 @@ func _run() -> void:
 
 	# 5b. A Start pressed during the card: the run starts, no opening plays over it, the hold is released.
 	var start_boot = _card()
+	var held_at_selection := []
+	start_boot.handed_off.connect(func(ready: Node):
+		ready.ctx.events.flow_changed.connect(func(state: String):
+			if state == "class_select":
+				held_at_selection.append(ready.presentation.title_stage.intro_hold)))
 	start_boot._play.pressed.emit()
 	var start_game = await _wait_for_game()
 	var start_stage = start_game.presentation.title_stage
 	start_stage.intro_autoplay = true
-	await process_frame
-	_t.check("the early Start reached the class select with the stage held", start_game.flow.state_name() == "class_select" and start_stage.intro_hold)
+	_t.check("the early Start reached the class select with the stage held", start_game.flow.state_name() == "class_select" and held_at_selection == [true])
 	frames = 0
 	while is_instance_valid(start_boot) and frames < FRAMES_MAX:
 		await process_frame
@@ -270,6 +321,7 @@ func _run() -> void:
 	var paused_game = await _wait_for_game()
 	node_added.disconnect(use_save)
 	var resume: Button = paused_game.screens.button_for("continue")
+	_t.check("a saved run skips the logo hold", paused_boot.find_child("Wordmark", true, false).material == null and paused_game.screens.button_for("camp").visible)
 	_t.check("early Play offers the saved run before New run", paused_game.flow.state_name() == "title" and resume != null and resume.has_focus(), paused_game.flow.state_name())
 	_t.check("showing Continue keeps the whole save intact", FileAccess.get_file_as_bytes(path) == saved)
 	if resume != null:

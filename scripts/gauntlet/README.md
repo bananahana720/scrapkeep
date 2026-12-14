@@ -17,6 +17,8 @@ node scripts/gauntlet/eyes.mjs capture --script "<dev cmds>" --out <dir>   # fil
 
 A capture renders offscreen (gamescope headless on Linux), so no window opens. The clip runs from the first `mark <label>` to `mark end`. Lane scripts film at real speed, like every bar clip, so a `time` command in a lane script is refused: slow motion shows detail a player never sees. Look at `strip.png` (8 frames over time) first, then `sheet.png` and the full-size `frames/`. Pull more frames from `clip.mp4` with ffmpeg when motion matters.
 
+Scripted runs and films default to `--fps 30` with the same boot sequence and simulation clock. At 90 Hz each `wait` frame advances three physics ticks. That is about four times the old headless pace of 0.76 ticks per frame, which varied with load. Use `tick` to count physics ticks directly.
+
 To play by hand, open a drawn session and send turns to it:
 
 ```bash
@@ -32,7 +34,7 @@ node scripts/dev-console.mjs stop --session me
 1. Read the lane in `lanes.json`, look at every bar pack, and film the lane on your tree.
 2. Name the single biggest visible gap you can close in one small, safe change.
 3. Make the change. Follow AGENTS.md: momentum is sacred, colour always pairs with a shape, data rows over map switches, narrow public methods, reset new static state.
-4. Keep the frame budget: 60 FPS at 1080p on the dev box, main thread p99 at most 10 ms and GPU p99 at most 7 ms in the densest fight. Check heavy visual changes with the `perf` dev command.
+4. Keep the frame budget at 60 FPS at 1080p on the dev box, main thread p99 at most 10 ms and GPU p99 at most 7 ms in the densest fight. Profile under the lock below with `node scripts/dev-console.mjs run "<fight commands>; perf 30; quit" --drawn --live --size 1920x1080`. The `perf-budget` recipe also uses `--live` by default. This keeps player timing, threaded builds and warm-ups enabled. Movies and fixed-rate replays cannot use `--live`.
 5. Run the focused tests for what you touched, `npm run sketch:lint`, and `npm run sketch:fast -- --base main --width 3`.
 6. Film the lane again and compare it with your first capture and the bar yourself. Iterate until it is clearly better.
 7. Commit on your lane branch and end the turn with the report the coordinator asked for.
@@ -54,7 +56,7 @@ node scripts/gauntlet/round.mjs ship --lane roll --round 3
 node scripts/gauntlet/round.mjs film --lane roll [--ref <commit>]
 ```
 
-`prepare` merges the lane branch onto `main` as a probe commit (kept at `refs/gauntlet/<lane>/<round>`), films the probe and `main`, and seals two packs: the probe against a bar clip, and the probe against `main`. The judge therefore compares exactly what shipping would change. If the branch conflicts with `main`, `prepare` refuses and the builder merges `main` first. `ship` fast-forwards `main` to the judged probe; if `main` moved since then, it merges the judged branch commit instead. Films are cached by the game folder's git tree and the lane script, so commits that touch only tooling reuse them. Films run in a pool of three persistent worktrees under `artifacts/local/gauntlet-film/`; when all three are busy, a film waits for one to free up, and gives up only after an hour in which no tree changes hands. A tree stays held until its prepare and every process the prepare started have exited, so stop a prepare by its whole process group (`kill -- -<pid>`, which works when the prepare was started with `setsid`); git locks left by a killed checkout are cleared when the next film takes the tree. Each tree keeps its own Godot import, so a new commit re-imports only what changed, and filming never touches the main checkout.
+`prepare` merges the lane branch onto `main` as a probe commit (kept at `refs/gauntlet/<lane>/<round>`), films the probe and `main`, and seals two packs: the probe against a bar clip, and the probe against `main`. The judge therefore compares exactly what shipping would change. If the branch conflicts with `main`, `prepare` refuses and the builder merges `main` first. `ship` fast-forwards `main` to the judged probe; if `main` moved since then, it merges the judged branch commit instead. Films are cached by the game folder's git tree, the lane script and the capture tooling: the filmed commit's `scripts/dev-console.mjs` and `scripts/lib/godot-runtime.mjs`, plus this folder's `eyes.mjs`. Other tooling commits reuse films, and a change to how films are captured re-films both sides, so a judge never compares footage from two capture setups. Films run in a pool of three persistent worktrees under `artifacts/local/gauntlet-film/`; when all three are busy, a film waits for one to free up, and gives up only after an hour in which no tree changes hands. A tree stays held until its prepare and every process the prepare started have exited, so stop a prepare by its whole process group (`kill -- -<pid>`, which works when the prepare was started with `setsid`); git locks left by a killed checkout are cleared when the next film takes the tree. Each tree keeps its own Godot import, so a new commit re-imports only what changed, and filming never touches the main checkout.
 
 ## Live board
 

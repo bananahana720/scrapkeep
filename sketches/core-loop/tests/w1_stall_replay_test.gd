@@ -1,9 +1,9 @@
-# smoke: solo timeout=180s (one fixed-90-fps child; replays PF-48 flume exit, PF-49 Brindle Scuttle, and hull-pickup/charge-brace stall invariants)
+# smoke: solo timeout=300s fixed-fps=90 (PF-48 flume exit, PF-49 Brindle Scuttle, hull pickups and charge brace)
 extends SceneTree
 
 const Arena := preload("res://src/boss/arena.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
-const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const BotOptions := preload("res://tools/bot_options.gd")
 const Game := preload("res://src/game.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -39,6 +39,7 @@ var _t := T.new("w1_stall_replay_test")
 var _stage := 0
 var _game
 var _driver
+var _bot_options: BotOptions
 var _boss
 var _ticks := 0
 var _phase_s := 0.0
@@ -46,15 +47,8 @@ var _done := false
 
 
 func _initialize() -> void:
-	if not OS.get_cmdline_user_args().has("--child"):
-		var results := ChildRuns.run([{"script": "res://tests/w1_stall_replay_test.gd", "args": ["--child"]}], 150.0)
-		var result: Dictionary = results[0]
-		print(result["log"])
-		_t.check("child ran clean", result["code"] == 0 and not result["timed_out"] and ChildRuns.summary(result)["errors"].is_empty(),
-			"exit %s, timed out %s" % [result["code"], result["timed_out"]])
-		quit(_t.verdict())
-		return
 	SimClock.ticks = true
+	_bot_options = BotOptions.new({"bot-no-mix": "1", "bot-no-visuals": "1"}, self)
 	node_added.connect(func(node: Node):
 		if node is Game:
 			node.table = "park")
@@ -95,12 +89,20 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
+func _start_driver(run_seed: int, pilot: String, rung: int) -> void:
+	# Match the bot runner's run identity as well as its driver seed.
+	_game.run.run_seed_override = run_seed
+	_bot_options.apply_audio(_game.presentation.audio)
+	_game.hud.process_mode = Node.PROCESS_MODE_DISABLED
+	_driver = BotDriver.new(_game, "skipper", run_seed)
+	_driver.class_index = BotDriver.class_index_for(run_seed, pilot)
+	_driver.band = SkillBand.make("learner", rung, run_seed)
+	_driver.start()
+
+
 func _step_flume(delta: float) -> void:
 	if _driver == null:
-		_driver = BotDriver.new(_game, "skipper", FLUME_SEED)
-		_driver.class_index = BotDriver.class_index_for(FLUME_SEED, "tarn")
-		_driver.band = SkillBand.make("learner", 1, FLUME_SEED)
-		_driver.start()
+		_start_driver(FLUME_SEED, "tarn", 1)
 		_game.flow.enter_stage(2, Vector3.ZERO, false)
 		return
 	_ticks += 1
@@ -127,10 +129,7 @@ func _step_flume(delta: float) -> void:
 
 func _step_scuttle(delta: float) -> void:
 	if _driver == null:
-		_driver = BotDriver.new(_game, "skipper", SCUTTLE_SEED)
-		_driver.class_index = BotDriver.class_index_for(SCUTTLE_SEED, "tally")
-		_driver.band = SkillBand.make("learner", 5, SCUTTLE_SEED)
-		_driver.start()
+		_start_driver(SCUTTLE_SEED, "tally", 5)
 		return
 	if _boss == null:
 		if _game.flow.state_name() == "stage" and _game.run.stage == 1:

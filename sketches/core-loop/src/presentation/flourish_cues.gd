@@ -1,9 +1,7 @@
 extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
-const Requisition := preload("res://src/boss/requisition.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
-const Palette := preload("res://src/core/palette.gd")
+const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 
@@ -12,13 +10,11 @@ const SHOWN_SECONDS := 0.5
 const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal", "handoff"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
-const EJECT_UP := 11.0
-const EJECT_OUT := 30.0
-const EJECT_TURNS := 1.5
-const EJECT_SLOW := 0.75
 
 var ctx
 var player
+var crash_spray: Callable
+var reward_held: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
@@ -169,7 +165,7 @@ func _play(id: String, held := 0.0, extra_anchors := {}) -> void:
 		return
 	_playing[id] = {"held": held, "full": full}
 	for beat in world_beats(id, not full):
-		_world_beat(id, beat)
+		_world_beat(id, beat, anchors)
 
 
 func _seed() -> int:
@@ -389,6 +385,8 @@ func _on_finished(id: String, skipped: bool) -> void:
 		return
 	var info: Dictionary = _playing.get(id, {})
 	_playing.erase(id)
+	if skipped and is_instance_valid(info.get("fall")):
+		info.fall.settle()
 	if bool(info.get("busy", false)) and ctx.get("screen_busy") != null:
 		ctx.screen_busy.done(id)
 	if String(_slow.get("id", "")) == id:
@@ -438,7 +436,7 @@ func _reduced_motion() -> bool:
 	return ctx.camera != null and bool(ctx.camera.get("reduced_motion"))
 
 
-func _world_beat(id: String, beat: Dictionary) -> void:
+func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 	if _reduced_motion():
 		return
 	match String(beat.get("kind", "")):
@@ -446,8 +444,15 @@ func _world_beat(id: String, beat: Dictionary) -> void:
 			_slow_for(id, float(beat.get("at", 0.0)), float(beat.get("for", 0.0)), float(beat.get("scale", 1.0)))
 		"rise":
 			_rise(float(beat.get("at", 0.0)), float(beat.get("seconds", 1.0)))
-		"eject":
-			_eject(float(beat.get("at", 0.0)), float(beat.get("seconds", 1.6)))
+		"collapse":
+			if anchors.has("arena"):
+				var fall := BrindleFall.new()
+				if crash_spray.is_valid():
+					fall.landed.connect(crash_spray)
+				anchors.arena.add_child(fall)
+				_world.append(fall)
+				_playing[id]["fall"] = fall
+				anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
 		"glance":
 			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
 
@@ -523,48 +528,3 @@ func _rise(at: float, seconds: float) -> void:
 	tween.tween_callback(func():
 		if is_instance_valid(model):
 			model.position = Vector3.ZERO)
-
-
-func _eject(at: float, seconds: float) -> void:
-	var boss = ctx.get("boss")
-	var arena = boss.get("arena") if boss != null else null
-	var scooter = boss.get("scooter") if boss != null else null
-	if not (arena is Node3D) or not is_instance_valid(arena):
-		return
-	var from: Vector3 = scooter.global_position if scooter is Node3D and is_instance_valid(scooter) else ctx.player.shown_position()
-	var prop := Node3D.new()
-	prop.name = "RoutScooter"
-	arena.add_child(prop)
-	_world.append(prop)
-	Requisition.dress_scooter(prop)
-	if prop.get_child_count() == 0:
-		var box := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(2.0, 1.0, 2.8)
-		box.mesh = mesh
-		box.material_override = Palette.solid(Palette.BRASS, 0.8)
-		prop.add_child(box)
-	prop.global_position = from
-	prop.visible = false
-	var view = get_viewport().get_camera_3d() if is_inside_tree() else null
-	var out: Vector3 = -view.global_basis.z if view != null else from - arena.global_position
-	out.y = 0.0
-	out = out.normalized() if out.length() > 0.01 else Vector3.FORWARD
-	var tween := prop.create_tween()
-	tween.tween_interval(at)
-	tween.tween_callback(func():
-		if is_instance_valid(prop):
-			prop.visible = true)
-	tween.tween_method(func(t: float):
-		if not is_instance_valid(prop):
-			return
-		var f := slow_mo(t)
-		prop.global_position = from + out * EJECT_OUT * f + Vector3.UP * EJECT_UP * 4.0 * f * (1.0 - f)
-		prop.rotation = Vector3(TAU * EJECT_TURNS * f, 0.0, PI * 0.5 * f), 0.0, 1.0, seconds)
-	tween.tween_callback(func():
-		if is_instance_valid(prop):
-			prop.queue_free())
-
-
-static func slow_mo(t: float) -> float:
-	return t + EJECT_SLOW * sin(TAU * t) / TAU

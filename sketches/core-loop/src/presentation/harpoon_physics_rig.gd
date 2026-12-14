@@ -103,16 +103,14 @@ class CableSolver extends RefCounted:
 		whip_energy = 0.0
 		whip_phase = 0.0
 		whip_direction = 1.0
-		sway_offset = Vector3.ZERO
-		sway_velocity = Vector3.ZERO
+		_clear_sway()
 		spool_angle = 0.0
 		spool_speed = 0.0
 		_last_span = -1.0
-		_last_mid = Vector3.ZERO
-		_has_mid = false
 		_was_taut = false
 
 	func trigger_launch() -> void:
+		_clear_sway()
 		phase = PHASE_LAUNCH
 		phase_age = 0.0
 		whip_energy = 0.0 if _calm() else 0.56
@@ -121,6 +119,7 @@ class CableSolver extends RefCounted:
 		strum_energy = 0.0
 
 	func trigger_bite(strength := 1.0) -> void:
+		_clear_sway()
 		phase = PHASE_LATCHED
 		phase_age = 0.0
 		whip_energy = 0.0
@@ -154,6 +153,12 @@ class CableSolver extends RefCounted:
 
 	func _calm() -> bool:
 		return EnemyMotion.motion_scale <= 0.0 or reduced_motion
+
+	func _clear_sway() -> void:
+		sway_offset = Vector3.ZERO
+		sway_velocity = Vector3.ZERO
+		_last_mid = Vector3.ZERO
+		_has_mid = false
 
 	func step(delta: float, from: Vector3, to: Vector3, taut: bool) -> void:
 		var dt := clampf(delta, 0.0, 0.05)
@@ -198,16 +203,17 @@ class CableSolver extends RefCounted:
 
 		var mid := (from + to) * 0.5
 		if _has_mid and dt > 0.0001:
-			var mid_vel := (mid - _last_mid) / dt
-			var drive := -mid_vel * (0.015 if taut else 0.05)
-			var stiffness := 110.0 if taut else 38.0
-			var damping := 14.0 if taut else 7.5
-			var accel := -stiffness * sway_offset - damping * sway_velocity + drive
+			var lag := Vector3.ZERO
+			if phase == PHASE_LATCHED and span > 0.001:
+				var axis := (to - from) / span
+				var travel := mid - _last_mid
+				var cross_speed := (travel - axis * travel.dot(axis)) / dt
+				lag = (-cross_speed * (0.018 if taut else 0.14)).limit_length(0.14 if taut else 0.75)
+			var stiffness := 190.0 if taut else 46.0
+			var damping := 20.0 if taut else 6.5
+			var accel := stiffness * (lag - sway_offset) - damping * sway_velocity
 			sway_velocity += accel * dt
 			sway_offset += sway_velocity * dt
-			var cap := 0.14 if taut else 0.65
-			if sway_offset.length() > cap:
-				sway_offset = sway_offset.normalized() * cap
 		_last_mid = mid
 		_has_mid = true
 
@@ -231,6 +237,7 @@ class CableSolver extends RefCounted:
 		var cat_k := clampf(0.6 + eff_sag * 0.45, 0.6, 2.2)
 		var cosh_k := cosh(cat_k)
 		var cat_denom := maxf(cosh_k - 1.0, 0.0001)
+		var sway_ortho := sway_offset - dir * sway_offset.dot(dir)
 
 		for i in segments + 1:
 			var f := float(i) / float(segments)
@@ -253,7 +260,6 @@ class CableSolver extends RefCounted:
 					var cross_wave := cos(f * TAU * 1.35 - whip_phase * 0.9)
 					var amp := whip_energy * env * span_scale * (0.45 if taut else 1.0)
 					p += side * (wave * amp) + ortho_up * (cross_wave * amp * 0.55)
-				var sway_ortho := sway_offset - dir * sway_offset.dot(dir)
 				p += sway_ortho * env
 			pts[i] = p
 		return pts
@@ -418,6 +424,27 @@ static func make_spool() -> FairleadSpool:
 		(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(spool, "pilot")
 	return spool
+
+
+static func make_swage() -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark := Palette.CHARCOAL
+	var brass := Palette.BRASS
+	var copper := Palette.COPPER
+	_add_lathe(surface, [
+		[0.34, 0.14, dark], [0.30, 0.23, dark], [0.22, 0.26, copper],
+		[0.18, 0.26, brass], [0.15, 0.23, dark], [0.12, 0.22, dark],
+		[0.08, 0.25, brass], [-0.14, 0.25, copper], [-0.16, 0.27, dark],
+		[-0.23, 0.27, dark], [-0.26, 0.24, brass], [-0.32, 0.14, dark],
+	], 10)
+	var swage := MeshInstance3D.new()
+	swage.name = "BridleSwage"
+	swage.mesh = surface.commit()
+	swage.material_override = metal_material()
+	swage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	InkOutline.apply(swage, "pilot")
+	return swage
 
 
 static func metal_material() -> StandardMaterial3D:

@@ -14,10 +14,10 @@ const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
 const CHARCOAL := Color("242a28")
 const AMBER := Color("e5a044")
-const FADE_S := 0.7
+const FADE_S := 0.76
 # The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
 # what the card fades onto.
-const GROUND_WAIT_S := 1.5
+const GROUND_WAIT_S := TitleReveal.HOLD_END_S + 0.04
 # A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
 # thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). While
 # the game loads it draws without vsync, capped at LOAD_FPS, and the project's
@@ -36,6 +36,7 @@ var game_scene := GAME_SCENE
 var _card: Control
 var _reveal: TitleReveal
 var _play: Button
+var _play_plate: Wordmark.PlayPlate
 var _status: Label
 var _bar: ProgressBar
 var _loading := false
@@ -55,15 +56,21 @@ func _ready() -> void:
 	# that paused with it would stay over the screen for good.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	print(BuildStamp.line())
-	if _use_card():
+	var replay := AppShell.has_flag("--dev-replay")
+	if replay or _use_card():
 		# A close request in the middle of the load waits for it (_notification, _poll).
 		get_tree().auto_accept_quit = false
 		_build_card()
 		_boot("boot_card")
-		_unpace()
-		ResourceLoader.load_threaded_request(game_scene, "", false)
-		_loading = true
 		_announce_interactive.call_deferred()
+		if replay:
+			# Both renderers hand off on the same frame, with the real reveal and keyboard focus.
+			await title_interactive
+			await _add_game(load(game_scene))
+		else:
+			_unpace()
+			ResourceLoader.load_threaded_request(game_scene, "", false)
+			_loading = true
 	else:
 		_build_in_place.call_deferred()
 
@@ -150,7 +157,7 @@ func _add_game(scene: PackedScene) -> void:
 		_bar.value = _bar.max_value
 		_bar.hide()
 		_status.hide()
-		_reveal.ready_to_play(game.camera.reduced_motion)
+		_reveal.ready_to_play(game.camera.reduced_motion or game.flow.continue_ready or game.flow.saved_run_cause != "")
 		game.process_mode = mode
 	_game = game
 	tree.current_scene = _game
@@ -176,6 +183,7 @@ func _broken(why: String) -> void:
 	_status.text = "This build did not load. Quit, then install it again."
 	_bar.hide()
 	_play.text = "Quit"
+	_play.modulate.a = 1.0
 	_play.disabled = false
 	_play.focus_mode = Control.FOCUS_ALL
 	_play.grab_focus()
@@ -205,19 +213,27 @@ func _ignore_mouse(node: Node) -> void:
 
 
 func _step_fade(delta: float) -> void:
-	if _card == null or _fade_started:
+	if _card == null:
+		return
+	_play_plate.breathe(delta, _game.camera.reduced_motion)
+	if _fade_started:
 		return
 	# A hitch must not shorten the wait: no frame counts for more than 1/30 s.
 	_ground_wait += minf(delta, 1.0 / 30.0)
+	var stage = _game.presentation.title_stage
+	var opening: bool = stage.deck_opening() and not _game.camera.reduced_motion \
+		and not _game.flow.continue_ready and _game.flow.saved_run_cause == "" and not _game.screens.overlay_open()
+	if opening and _reveal.holding():
+		return
 	var terrain = _game.ctx.terrain if _game.get("ctx") != null else null
-	var ground_up: bool = terrain == null or terrain.is_ready(1) or _game.flow.state_name() != "title"
+	var ground_up: bool = not opening or terrain == null or terrain.is_ready(1)
 	if not ground_up and _ground_wait < GROUND_WAIT_S:
 		return
 	_fade_started = true
 	var tween := create_tween()
-	if _game.flow.state_name() == "title" and not _game.camera.reduced_motion:
-		_game.presentation.title_stage.open_deck()
+	if opening and stage.is_processing():
 		tween.tween_method(_reveal.unseal, 0.0, 1.0, FADE_S)
+		tween.parallel().tween_method(stage.unseal_deck, 0.0, 1.0, FADE_S)
 	else:
 		tween.tween_property(_card, "modulate:a", 0.0, 0.18)
 	tween.finished.connect(_fade_done)
@@ -295,6 +311,7 @@ func _on_play() -> void:
 		return
 	_start_wanted = true
 	_play.text = "Play queued"
+	_play.modulate.a = 1.0
 	_play.disabled = true
 	_play.focus_mode = Control.FOCUS_NONE
 
@@ -322,7 +339,8 @@ func _build_card() -> void:
 	_play = Button.new()
 	_play.name = "Play"
 	_play.text = "Play"
-	Wordmark.play_button(_play, AMBER, CHARCOAL)
+	_play.modulate.a = 0.0
+	_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)
 	_play.add_theme_color_override("font_disabled_color", AMBER)
 	box.add_child(_play)
 	_status = Label.new()

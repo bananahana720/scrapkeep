@@ -43,6 +43,8 @@ func _run() -> void:
 
 	_check_watertight_meshes()
 	_check_cable_solver()
+	for rate in [60, 90, 120]:
+		_check_load_sway(rate)
 	_check_harpoon_head_articulation()
 	_check_line_view_integration()
 	_check_live_rope_exit_registration()
@@ -125,6 +127,9 @@ func _check_watertight_meshes() -> void:
 	_verify_manifold("harpoon core_mesh", HarpoonPhysicsRig.core_mesh())
 	_verify_manifold("harpoon jaw_mesh", HarpoonPhysicsRig.jaw_mesh())
 	_verify_manifold("fairlead spool_mesh", HarpoonPhysicsRig.spool_mesh())
+	var swage := HarpoonPhysicsRig.make_swage()
+	_verify_manifold("bridle swage", swage.mesh)
+	swage.free()
 
 
 func _check_cable_solver() -> void:
@@ -187,6 +192,36 @@ func _check_cable_solver() -> void:
 		if not p.is_finite():
 			all_finite = false
 	_t.check("degenerate zero-span finite safety", all_finite and degen.size() == 21, "finite=%s" % all_finite)
+
+
+func _check_load_sway(rate: int) -> void:
+	var solver := HarpoonPhysicsRig.CableSolver.new(20)
+	var delta := 1.0 / rate
+	var ball := Vector3.ZERO
+	var socket := Vector3.UP * 14.0
+	solver.trigger_bite(0.0)
+	solver.step(delta, ball, socket, false)
+	for frame in rate / 2:
+		ball += Vector3.RIGHT * 10.0 * delta
+		solver.step(delta, ball, socket, false)
+	var loose := solver.sample_points(ball, socket, 1.0, false)
+	var lag := ball.x * 0.5 - loose[10].x
+	_t.check("%d Hz swinging load bows behind travel with both pins fixed" % rate,
+		lag > 0.35 and lag < 0.9 and loose.front() == ball and loose.back() == socket, "lag %.3f m" % lag)
+	for frame in rate / 2:
+		solver.step(delta, ball, socket, false)
+	var rebound := solver.sample_points(ball, socket, 1.0, false)[10].x - ball.x * 0.5
+	for frame in rate / 2:
+		solver.step(delta, ball, socket, true)
+	var residual := solver.sample_points(ball, socket, 0.0, true)[10].distance_to(ball.lerp(socket, 0.5))
+	_t.check("%d Hz sway reverses and settles under tension" % rate,
+		rebound > 0.02 and rebound < lag and residual < 0.02, "rebound %.3f m, residual %.3f m" % [rebound, residual])
+	solver.trigger_launch()
+	solver.step(delta, ball, socket, false)
+	solver.trigger_bite(0.0)
+	solver.step(delta, ball, socket + Vector3.RIGHT * 10.0, false)
+	_t.check("%d Hz new bite inherits no travel from payout" % rate,
+		solver.sway_offset == Vector3.ZERO and solver.sway_velocity == Vector3.ZERO)
 
 
 func _check_harpoon_head_articulation() -> void:

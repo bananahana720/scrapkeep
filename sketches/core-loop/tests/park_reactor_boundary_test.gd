@@ -1,4 +1,4 @@
-# smoke: solo timeout=180s
+# smoke: solo timeout=180s fixed-fps=90 (one physics tick per frame on the sheet approach)
 extends SceneTree
 
 const Game = preload("res://src/game.gd")
@@ -10,6 +10,7 @@ const SimClock = preload("res://src/core/sim_clock.gd")
 const Posture = preload("res://src/combat/boss_posture.gd")
 const Combat = preload("res://src/combat/combat.gd")
 const T = preload("res://tests/support/t.gd")
+const RUN_SEED := 1
 var t = T.new("park_reactor_boundary_test")
 
 class Hands extends BotDriver:
@@ -33,12 +34,13 @@ func _fight(heft: float, label: String) -> Dictionary:
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
-	# The checks are the sheet's solver publication and its class-scaled gain at a boundary contact. Wall grip's
-	# downforce (#61, on by default) presses the bot's first stomp 6 cm in, inside family-point reach (2.27 m against
-	# 2.30 m), so no boundary contact comes before the stagger; without it the stomp lands at 2.33 m.
+	# Wall grip's downforce can press the contact inside family-point reach.
 	game.player.tuning.set_option("grip", "off")
 	game.flow.force_warden = true
-	var bot = Hands.new(game, "skipper", 1)
+	# The Warden picks a sheet lane from the run seed, independently of the bot's steering.
+	seed(RUN_SEED)
+	game.run.run_seed_override = RUN_SEED
+	var bot = Hands.new(game, "skipper", RUN_SEED)
 	bot.start()
 	game.run.grant_start_mass((heft - Run.HEFT_CLASS_AT[0]) / Run.HEFT_PER_MASS)
 	for i in 40: await physics_frame

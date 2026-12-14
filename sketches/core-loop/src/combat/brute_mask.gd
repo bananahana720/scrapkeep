@@ -1,38 +1,20 @@
-extends RefCounted
+extends "res://src/combat/salvage_cast.gd"
 
-enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM }
-const FINISHES := [Color("4f5671"), Color("161520"), Color("b94729"), Color("ff8b32"),
-	Color("ffcd5d"), Color("fff0c5"), Color("c3cddd"), Color("ff5614"), Color("ecd7a3")]
+const BruteStride := preload("res://src/combat/brute_stride.gd")
+
 const HOOD_WEIGHT := 0.68
 enum { FEET, REAR, LEFT_PAD, RIGHT_PAD }
 
-var _points := PackedVector3Array()
-var _normals := PackedVector3Array()
-var _colors := PackedColorArray()
-var _uvs := PackedVector2Array()
 var _joints := PackedInt32Array()
 var _weights := PackedFloat32Array()
-var _indices := PackedInt32Array()
-var _side := 1.0
 var _joint := FEET
 var _weight := 1.0
 var _piston := false
-
-
-static func enamel(base: Color) -> ImageTexture:
-	var strip := Image.create_empty(1, FINISHES.size(), false, Image.FORMAT_RGBAH)
-	for index in FINISHES.size():
-		var dye: Color = FINISHES[index].srgb_to_linear() / base.srgb_to_linear()
-		if index == GLASS:
-			dye *= 5.0
-		elif index in [BONE, BRASS]:
-			dye *= 1.8
-		dye.a = 1.0
-		strip.set_pixel(0, index, dye)
-	return ImageTexture.create_from_image(strip)
+var _eyes: Array[Vector3i] = []
 
 
 func build() -> ArrayMesh:
+	_buried_at = 0.7
 	_jaw()
 	_hood()
 	for side in [-1.0, 1.0]:
@@ -41,22 +23,28 @@ func build() -> ArrayMesh:
 		_brow()
 		_bind(FEET)
 		_tusk()
-		_cast([Vector2(0.35, -0.51), Vector2(0.76, -0.51), Vector2(0.91, -1.08),
-			Vector2(0.29, -1.08)], -0.42, 1.02, IRON, 0.19, STEEL)
+		_bind(BruteStride.LEFT_BOOT if side < 0.0 else BruteStride.RIGHT_BOOT)
+		_hoof()
 		_bind(LEFT_PAD if side < 0.0 else RIGHT_PAD)
 		_gauntlet()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = _points
-	arrays[Mesh.ARRAY_NORMAL] = _normals
-	arrays[Mesh.ARRAY_COLOR] = _colors
-	arrays[Mesh.ARRAY_TEX_UV] = _uvs
-	arrays[Mesh.ARRAY_BONES] = _joints
-	arrays[Mesh.ARRAY_WEIGHTS] = _weights
-	arrays[Mesh.ARRAY_INDEX] = _indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return _mesh(_joints, _weights, {"Alert": _gaze(true), "Clench": _gaze(false)})
+
+
+func _gaze(alert: bool) -> Array:
+	var points := _points.duplicate()
+	var normals := _normals.duplicate()
+	for span in _eyes:
+		var side := signf(points[span.x].x)
+		var pin := Vector3(side * 0.72, 0.91, 1.31)
+		var hinge := Basis(Vector3.BACK, side * (-0.42 if alert else 0.17))
+		var travel := Vector3(side * 0.09, 0.095, 0.0) if alert else Vector3(0.0, -0.19, 0.0)
+		for index in range(span.x, span.y):
+			var slit := 0.26 + 0.22 * absf(points[index].x)
+			points[index].y = 0.54 + (points[index].y - 0.5) * 1.34 if alert else lerpf(points[index].y, slit, 0.96)
+		for index in range(span.y, span.z):
+			points[index] = pin + hinge * (points[index] - pin) + travel
+			normals[index] = hinge * normals[index]
+	return _expression(points, normals)
 
 
 func _jaw() -> void:
@@ -90,14 +78,17 @@ func _hood() -> void:
 func _brow() -> void:
 	_cast([Vector2(0.58, 0.83), Vector2(0.98, 1.23), Vector2(1.19, 1.26),
 		Vector2(1.04, 0.62), Vector2(0.86, 0.44)], -0.19, 0.76, IRON, 0.19, BRASS)
+	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
 		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.25, GLASS, 0.18, OXIDE)
 	_cast(_ring(0.42, 0.53, 0.09, 0.14, 6), 1.24, 1.27, BONE)
+	var brow := _points.size()
 	_cast([Vector2(0.04, 0.86), Vector2(0.51, 1.09), Vector2(0.93, 0.97), Vector2(0.98, 0.81),
 		Vector2(0.15, 0.5)], 0.79, 1.31, OCHRE, 0.15, BRASS)
 	_cast([Vector2(0.15, 0.58), Vector2(0.93, 0.87), Vector2(0.91, 0.79), Vector2(0.17, 0.51)],
 		1.3, 1.325, RIM)
 	_cast(_ring(0.72, 0.91, 0.063, 0.063, 6), 1.28, 1.33, IRON)
+	_eyes.append(Vector3i(lens, brow, _points.size()))
 
 
 func _tusk() -> void:
@@ -114,6 +105,14 @@ func _tusk() -> void:
 	_face(last, BONE)
 
 
+func _hoof() -> void:
+	_cast([Vector2(0.32, -0.44), Vector2(0.77, -0.46), Vector2(0.92, -0.97),
+		Vector2(0.22, -0.97)], -0.48, 0.88, RUBBER, 0.17, IRON)
+	for toe in [0.2, 0.6]:
+		_cast([Vector2(toe + 0.07, -0.75), Vector2(toe + 0.31, -0.75), Vector2(toe + 0.38, -1.1),
+			Vector2(toe, -1.1)], -0.39, 1.18, IRON, 0.23, BRASS)
+
+
 func _gauntlet() -> void:
 	_piston = true
 	_cast([Vector2(0.92, 0.46), Vector2(1.28, 0.46), Vector2(0.79, -0.38),
@@ -124,13 +123,13 @@ func _gauntlet() -> void:
 		Vector2(1.49, -0.33), Vector2(0.87, -0.33)], -0.72, 0.77, OXIDE, 0.15, BRASS)
 	_cast([Vector2(0.91, 0.56), Vector2(1.19, 0.79), Vector2(1.53, 0.65),
 		Vector2(1.62, 0.13), Vector2(1.47, -0.08), Vector2(0.9, 0.05)], -0.34, -0.13, IRON)
-	_cast([Vector2(0.84, -0.21), Vector2(1.52, -0.21), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
-		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.73, RUBBER, 0.18, STEEL)
-	_cast(_ring(1.22, 0.22, 0.267, 0.27), 0.71, 0.88, IRON, 0.15, RIM)
-	_cast(_ring(1.22, 0.22, 0.15, 0.15), 0.84, 0.94, BRASS, 0.28, OCHRE)
+	_cast([Vector2(0.84, -0.04), Vector2(1.52, -0.04), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
+		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.86, RUBBER, 0.18, STEEL)
+	_cast(_ring(1.22, 0.22, 0.267, 0.27, 6), 0.71, 0.88, IRON, 0.15, RIM)
+	_cast(_ring(1.22, 0.22, 0.15, 0.15, 6), 0.84, 0.94, BRASS, 0.28, OCHRE)
 	for offset in [1.03, 1.25]:
-		_cast([Vector2(offset, -0.27), Vector2(offset + 0.12, -0.27), Vector2(offset + 0.02, -0.5),
-			Vector2(offset - 0.1, -0.5)], 0.72, 0.75, BONE)
+		_cast([Vector2(offset, -0.1), Vector2(offset + 0.14, -0.1), Vector2(offset + 0.02, -0.5),
+			Vector2(offset - 0.12, -0.5)], 0.84, 0.88, BONE)
 
 
 func _bind(joint: int, weight := 1.0) -> void:
@@ -138,56 +137,9 @@ func _bind(joint: int, weight := 1.0) -> void:
 	_weight = weight
 
 
-func _ring(center: float, height: float, width: float, radius: float, sides := 8) -> Array[Vector2]:
-	var outline: Array[Vector2] = []
-	for index in sides:
-		var angle := (0.5 - index) * TAU / sides
-		outline.append(Vector2(center + width * cos(angle), height + radius * sin(angle)))
-	return outline
-
-
-func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge := STEEL) -> void:
-	var base := PackedVector3Array()
-	var lip := PackedVector3Array()
-	var center := Vector2.ZERO
-	for point in outline:
-		base.append(Vector3(point.x, point.y, back))
-		lip.append(Vector3(point.x, point.y, front - bevel * 0.42))
-		center += point
-	_bridge(base, lip, paint)
-	base.reverse()
-	_face(base, paint)
-	if bevel > 0.0:
-		center /= outline.size()
-		var inset := PackedVector3Array()
-		for point in outline:
-			var inner := point.lerp(center, bevel)
-			inset.append(Vector3(inner.x, inner.y, front))
-		_bridge(lip, inset, edge)
-		lip = inset
-	_face(lip, paint)
-
-
-func _bridge(base: PackedVector3Array, top: PackedVector3Array, paint: int) -> void:
-	for index in base.size():
-		var next := (index + 1) % base.size()
-		_face([base[index], base[next], top[next], top[index]], paint)
-
-
 func _face(points: PackedVector3Array, paint: int) -> void:
-	var start := _points.size()
-	var normal := (points[2] - points[0]).cross(points[1] - points[0]).normalized()
-	normal.x *= _side
+	super(points, paint)
 	for point in points:
-		point.x *= _side
-		_points.append(point)
-		_normals.append(normal)
-		_colors.append(Color.BLACK if paint == RIM else Color.WHITE)
-		_uvs.append(Vector2(0.75 if paint == RIM else 0.25, (paint + 0.5) / FINISHES.size()))
 		_joints.append_array([_joint, FEET, 0, 0])
 		var influence := smoothstep(-0.38, 0.46, point.y) if _piston else _weight
 		_weights.append_array([influence, 1.0 - influence, 0.0, 0.0])
-	for offset in range(1, points.size() - 1):
-		_indices.append(start)
-		_indices.append(start + offset + int(_side < 0.0))
-		_indices.append(start + offset + int(_side > 0.0))

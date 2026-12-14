@@ -48,6 +48,9 @@ func _physics_process(_delta: float) -> bool:
 func _run_all() -> void:
 	await process_frame
 	_static_checks()
+	for hz in [60, 90, 120]:
+		for form in ["full", "short"]:
+			_check_quiet(hz, form)
 	_first_run()
 	_repeat_run()
 	_skip_run()
@@ -92,6 +95,20 @@ func _static_checks() -> void:
 		_t.check("06b the chase row adds no words and outlasts its glance's wait (%s)" % ("short" if short else "full"),
 			not words.has("caption") and not words.has("stamp") and not words.has("sfx_word")
 				and Rows.length("brindle_chase", short) > float(chase[0]["at"]), str(words))
+
+
+func _check_quiet(hz: int, form: String) -> void:
+	var player = _player()
+	var stamp: Dictionary = Rows.pieces("brindle_rout", form == "short")[0]
+	var end: float = stamp.at + stamp["for"]
+	var tick := 1.0 / hz
+	player.play("brindle_rout", 7, {}, form)
+	while player.reading("brindle_rout") and player.clock < player.length():
+		player.advance(tick)
+	var quiet: float = player.clock - end
+	_t.check("%d Hz %s the victor gets a quiet beat before the crest" % [hz, form], player.playing and player.live_kinds().is_empty()
+		and quiet >= 0.48 - 0.0001 and quiet <= 0.48 + tick + 0.0001, "quiet %.3f" % quiet)
+	player.stop_all()
 
 
 func _to_arena() -> void:
@@ -139,10 +156,12 @@ func _first_run() -> void:
 		"hold %.2f, left %.2f" % [hold, flow._victory_left])
 	_t.check("23 the victory card waits over the world", screens != null and not screens.visible and flow.victory_veil == Rows.length("brindle_rout", false), "veil %.2f" % flow.victory_veil)
 	player.advance(0.1)
-	_t.check("23b the ROUTED stamp is up 0.1 s into victory", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().has("stamp") and player.reading("brindle_rout"),
+	_t.check("23b the fall holds the crest without a word over the catch", flow.state_name() == "victory" and player.id == "brindle_rout" and player.live_kinds().is_empty() and player.reading("brindle_rout"),
 		"%s %s %s" % [flow.state_name(), player.id, player.live_kinds()])
+	player.advance(Rows.LAND - 0.1 + DT)
+	_t.check("23c the stamp calls the landing", player.live_kinds() == ["stamp"] and player.reading("brindle_rout"), str(player.live_kinds()))
 	var prop = boss.arena.find_child("RoutScooter", true, false) if boss.arena != null else null
-	_t.check("24 the scooter sails out of the catch", prop != null, "")
+	_t.check("24 the wreck stays in the bowl", prop != null, "")
 	screens._step_veil_wait(flow.victory_veil + 0.01)
 	player.advance(Rows.length("brindle_rout", false) + 0.01)
 	_t.check("25 the card shows when the rout ends", screens.visible, "")
@@ -197,8 +216,10 @@ func _skip_run() -> void:
 	Harness.defeat(_game)
 	var flow = _game.flow
 	var before: float = flow._victory_left
+	var shower: Node = _game.boss.arena.find_child("BrindleShower", true, false)
 	player.advance(0.9)
 	player.skip()
+	_t.check("skipping the rout clears its sparks", shower != null and not shower.visible and shower.is_queued_for_deletion(), "")
 	_t.check("40 a skipped rout gives back its hold and the sign-on's", before > Flow.VICTORY_SECONDS and flow._victory_left <= Flow.VICTORY_SECONDS + 0.001 and flow.victory_veil == 0.0,
 		"left %.2f -> %.2f, veil %.2f" % [before, flow._victory_left, flow.victory_veil])
 	_t.check("41 and the sign-on is dropped", not player.playing, player.id)

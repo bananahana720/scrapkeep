@@ -57,13 +57,64 @@ func _run() -> void:
 	_t.near("the name rests straight", screens._title.rotation, 0.0, 0.001)
 	_t.near("the name rests at full size", screens._title.scale.x, 1.0, 0.001)
 
+	var stage = game.presentation.title_stage
+	game.set_meta(&"intro_hold", true)
+	stage.intro_hold = true
+	game.flow.show_title()
+	await _frames(2)
+	screens._process(0.2)
+	var start: Button = screens.button_for("start")
+	var logo := screens.find_child("Wordmark", true, false) as TextureRect
+	var fitted_width := minf(logo.size.x, logo.size.y * logo.texture.get_size().aspect())
+	_t.check("the name leads the invitation", fitted_width >= start.size.x * 1.9, "%s over %s" % [fitted_width, start.size.x])
+	_t.check("only keyed Play is available before navigation", start.visible and start.key == "key_space" and not screens.button_for("camp").visible)
+	start.grab_focus()
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.16
+	screens._input(stick)
+	_t.check("stick drift does not open the menu", not screens.button_for("camp").visible)
+	var down := InputEventKey.new()
+	down.keycode = KEY_DOWN
+	down.pressed = true
+	screens._input(down)
+	_t.check("navigation shows all choices without pulling away", screens.button_for("quit").visible and not stage.deck_opening()
+		and start.modulate.a == 1.0 and screens.button_for("camp").has_focus() and is_equal_approx(stage.camera.fov, stage.COCKPIT_FOV))
+	game.flow.show_title()
+	screens.button_for("start").grab_focus()
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	pad.pressed = true
+	screens._input(pad)
+	_t.check("one pad step reaches Camp", screens.button_for("camp").has_focus())
+	game.flow.show_title()
+	game.screen_key(KEY_S)
+	_t.check("settings shortcut opens without a disclosure over it", screens.settings_open() and not screens.find_child("MoreChoices", true, false).visible)
+	screens.toggle_settings()
+	_t.check("closing settings restores the full menu", screens.button_for("quit").visible)
+	stage.release_intro()
+
+	stage.intro_hold = true
+	game.flow.show_title()
+	screens._process(0.2)
+	screens.button_for("start").grab_focus()
+	var next := InputEventAction.new()
+	next.action = &"ui_focus_next"
+	next.pressed = true
+	root.push_input(next, true)
+	_t.check("scripted navigation during the reveal focuses Camp", screens.button_for("camp").has_focus())
+	stage.release_intro()
+	game.remove_meta(&"intro_hold")
+
 	game.flow.press_start()
 	await _frames(3)
 	_t.eq("Play opens pilot select", game.flow.state_name(), "class_select")
 
 	game.camera.reduced_motion = true
+	game.set_meta(&"intro_hold", true)
 	game.flow.show_title()
 	await _frames(2)
+	_t.check("reduced motion shows every choice immediately", screens.button_for("quit").visible and screens.button_for("quit").modulate.a == 1.0)
 	_t.check("reduced motion shows the name at rest at once", screens._title.scale == Vector2.ONE and screens._title.rotation == 0.0,
 		"rotation %s scale %s" % [screens._title.rotation, screens._title.scale])
 	game.free()

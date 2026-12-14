@@ -445,8 +445,12 @@ func jump_to_phase(next: int) -> void:
 		_enter_phase(next)
 
 
+func _orbit_after(seconds: float) -> float:
+	return _ship_angle + Rules.CIRCLE_SPEED / Rules.CIRCLE_RADIUS * seconds
+
+
 func _move_ship_on_circle(delta: float) -> void:
-	_ship_angle += Rules.CIRCLE_SPEED / Rules.CIRCLE_RADIUS * delta
+	_ship_angle = _orbit_after(delta)
 	ship.move_to(arena.point_at(_ship_angle, Rules.CIRCLE_RADIUS), Arena.tangent(_ship_angle))
 
 
@@ -484,7 +488,7 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 			_next_attack = clock + cadence
 		else:
 			_next_attack = clock + 0.25
-	ship.brace_cranes(_cranes[0].get("hazard"), _cranes[1].get("hazard"))
+	ship.brace_cranes(_cranes[0].get("hazard"), _cranes[1].get("hazard"), delta)
 	for i in 2:
 		_step_crane(i, delta, ball)
 		if not ctx.flow.in_play():
@@ -509,9 +513,12 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
-	var landing := _head(h, h.a_from, (h.r_in + h.r_out) * 0.5)
+	# Load the end nearest the first strike after the ship has travelled through the wind-up.
+	var release := _orbit_after(h.warn_seconds)
+	var landing: Vector3 = _head(h, h.a_from, (h.r_in + h.r_out) * 0.5) - arena.point_at(release, Rules.CIRCLE_RADIUS)
+	var local := Basis.looking_at(Arena.tangent(release)).transposed() * landing
 	_cranes[i] = {"hazard": h, "caught": false, "held": 0, "trail": [], "values": [], "dripped": 0, "drip": 0.0,
-		"raised": ship.hoist_offset(i, landing)}
+		"raised": ship.hoist_offset(i, local)}
 	if c.has("hold_at"):
 		# A fast combo can take up the same cable before it has finished rewinding.
 		_cranes[i]["start"] = ship.to_local(ship.magnets[i].global_position)
@@ -538,6 +545,8 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 				at = ship.to_global(c["start"])
 			at = at.lerp(ship.to_global(c["raised"]), smoothstep(0.04, 0.56, wind))
 			at = at.lerp(_head(h, h.a_from, head_r), smoothstep(0.78, 1.0, wind))
+			if wind > 0.78:
+				at = ship.guide_magnet(i, at, delta)
 		else:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
@@ -546,6 +555,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 				_crane_catch(i, ball, at)
 				if not ctx.flow.in_play():
 					return
+			at = ship.guide_magnet(i, at, delta)
 			c["hold_at"] = at
 	elif c.has("hold_at") and c.get("held", 0) > 0:
 		at = c["hold_at"]

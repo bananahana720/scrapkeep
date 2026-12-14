@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -46,7 +45,7 @@ import { resolveCiTestFiles, resolveTestFiles, shuffleFiles } from "./ci/node-te
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
-import { scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import { userDataEnv } from "./lib/godot-runtime.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -760,27 +759,6 @@ export async function placeholderGrowthAsync(readHeadRows, readBaseRows) {
   return placeholderIncrease(baseRows, headRows);
 }
 
-export function seedBaseGodot(headSketchDir, baseSketchDir, platform = process.platform) {
-  const src = path.join(headSketchDir, ".godot");
-  const dst = path.join(baseSketchDir, ".godot");
-  if (!existsSync(src) || existsSync(dst)) return false;
-  try {
-    let copied = false;
-    if (platform === "linux") {
-      copied =
-        spawnSync("cp", ["-a", "--reflink=auto", src, dst], { stdio: "ignore" }).status === 0;
-    } else if (platform === "darwin") {
-      copied = spawnSync("cp", ["-Rc", src, dst], { stdio: "ignore" }).status === 0;
-    }
-    if (!copied) cpSync(src, dst, { recursive: true });
-    rmSync(path.join(dst, "scrapkeep-import.json"), { force: true });
-    return true;
-  } catch {
-    rmSync(dst, { recursive: true, force: true });
-    return false;
-  }
-}
-
 export const LOG_HEAD_LINES = 200;
 export const LOG_TAIL_LINES = 2000;
 
@@ -1275,21 +1253,32 @@ export function usableBaseRun(rerun, baseRun) {
   return baseRun;
 }
 
-function importAsync(args) {
-  return new Promise((resolve) => {
-    const child = spawn(binary, [...args, "--import"], {
-      stdio: "ignore",
-      env: {
-        ...process.env,
-        ...scratchHomeEnv(() => mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"))),
-      },
-    });
-    const timer = setTimeout(() => child.kill("SIGKILL"), 180_000);
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve(code);
-    });
-  });
+function importForFast(sketchDir, name, timeoutMs, log) {
+  return importWithRetry(
+    name,
+    ["--headless", "--path", sketchDir],
+    async (job) => {
+      const t = Date.now();
+      const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"));
+      try {
+        const result = await spawnCollect(binary, job.args, {
+          timeoutMs,
+          env: { ...process.env, ...userDataEnv(dataHome) },
+        });
+        return {
+          label: job.label,
+          exit: result.status,
+          signal: result.signal ?? null,
+          scriptErrors: scriptErrorCount(result.output),
+          ok: result.status === 0,
+          ms: Date.now() - t,
+        };
+      } finally {
+        rmSync(dataHome, { recursive: true, force: true });
+      }
+    },
+    log,
+  );
 }
 
 function sourceOf(sketchDir, test) {
@@ -1729,36 +1718,13 @@ async function main() {
     finish(2);
   }
   await acquireMachine();
-  const base = ["--headless", "--path", sketchDir];
   const stampOk =
     process.env.SMOKE_FORCE_IMPORT !== "1" &&
     checkImportStamp(root, SKETCH, { godot: godotIdentity(binary) }).ok;
   if (stampOk) {
     stage("import", true, { note: "cached (stamp matches HEAD)" });
   } else {
-    const imported = await importWithRetry(
-      SKETCH,
-      base,
-      async (job) => {
-        const t = Date.now();
-        const result = await spawnCollect(binary, job.args, {
-          timeoutMs: 180_000,
-          env: {
-            ...process.env,
-            ...scratchHomeEnv(() => mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"))),
-          },
-        });
-        return {
-          label: job.label,
-          exit: result.status,
-          signal: result.signal ?? null,
-          scriptErrors: scriptErrorCount(result.output),
-          ok: result.status === 0,
-          ms: Date.now() - t,
-        };
-      },
-      log,
-    );
+    const imported = await importForFast(sketchDir, SKETCH, 180_000, log);
     if (
       !stage("import", imported.ok, {
         note: imported.tries
@@ -1849,14 +1815,14 @@ async function main() {
   const baseCacheFile = path.join(
     path.resolve(root, git(["rev-parse", "--git-common-dir"])),
     "sketch-fast",
-    `base-runs-${baseTreeId.slice(0, 12)}.json`,
+    `base-runs-v2-${baseTreeId}.json`,
   );
   const binaryStat = existsSync(binary) ? statSync(binary) : null;
   const binaryId = `${binary} ${binaryStat?.size ?? 0} ${binaryStat?.mtimeMs ?? 0}`;
   const readBaseCache = () => {
     try {
       const stored = JSON.parse(readFileSync(baseCacheFile, "utf8"));
-      return stored.binary === binaryId ? (stored.tests ?? {}) : {};
+      return stored.binary === binaryId && stored.tree === baseTreeId ? (stored.tests ?? {}) : {};
     } catch {
       return {};
     }
@@ -1874,15 +1840,8 @@ async function main() {
     if (cancel.cancelled || shouldStop()) return null;
     baseImport ??= inLane(async () => {
       if (shouldStop()) return false;
-      seedBaseGodot(sketchDir, baseSketch);
-      const args = ["--headless", "--path", baseSketch];
-      for (let attempt = 1; attempt <= IMPORT_TRIES; attempt++) {
-        if (shouldStop()) return false;
-        if ((await importAsync(args)) === 0) return true;
-        if (attempt < IMPORT_TRIES)
-          log(`${SKETCH} (base) import try ${attempt} of ${IMPORT_TRIES} failed; trying again`);
-      }
-      return false;
+      const imported = await importForFast(baseSketch, `${SKETCH} (base)`, 600_000, log);
+      return imported.ok;
     });
     if (!(await baseImport)) {
       log(`  ${test} on the merge base: no verdict (the base import failed ${IMPORT_TRIES} times)`);

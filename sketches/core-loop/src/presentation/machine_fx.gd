@@ -1,6 +1,7 @@
 extends Node
 
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const BallTuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -85,6 +86,9 @@ const WORD_SLAM := 0.06
 const WORD_GAP := 0.4
 const WORD_HEIGHT := 3.2
 const WORD_FIT := 0.9
+const CROWD_WORD_FIT := 0.19
+const CROWD_WORD_POP := 1.22
+const CROWD_BALL_MARGIN := 1.4
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
 const DAZE_SPIN := 4.5
@@ -349,11 +353,12 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	if not is_instance_valid(_room):
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
 	var room = _room
+	var crowd_hit := bool(ctx.root.get_meta("horde_active", false)) and text in WORDS.values()
 	if room != null:
 		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
 		if not gate_ok:
 			return false
-		var spot = _free_spot(room, width_px, at, size)
+		var spot = _free_spot(room, width_px, at, size, crowd_hit)
 		if spot == null:
 			if not force:
 				return false
@@ -373,8 +378,11 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	slot["at"] = at
 	slot["scale"] = size
 	slot["candy"] = not force
+	slot["crowd_hit"] = crowd_hit
 	slot["width_px"] = width_px
 	_draw_word(slot)
+	if not label.visible:
+		return false
 	_note("word", text, at)
 	return true
 
@@ -390,9 +398,7 @@ func word_rects(cam: Camera3D) -> Array[Rect2]:
 		var at := label.global_position
 		if cam.is_position_behind(at):
 			continue
-		var px := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
-		var half := Vector2(float(slot["width_px"]) * label.pixel_size * label.scale.x, label.font_size * label.pixel_size * label.scale.y) * px * 0.5
-		var r := Rect2(cam.unproject_position(at) - half, half * 2.0)
+		var r := _word_bounds(cam, slot, at, label.scale.x)
 		if r.has_area():
 			out.append(r.grow(PlayerFx.WORD_WARNING_GAP * 0.5))
 	return out
@@ -406,19 +412,38 @@ func candy_alive() -> int:
 	return n
 
 
-func _free_spot(room, width_px: float, at: Vector3, size: float):
+func _word_bounds(cam: Camera3D, slot: Dictionary, at: Vector3, size: float) -> Rect2:
+	var label: Label3D = slot["node"]
+	var centre := cam.unproject_position(at)
+	var px := cam.unproject_position(at + cam.global_basis.y).distance_to(centre)
+	var height := label.font_size + (label.outline_size if slot["crowd_hit"] else 0)
+	var half := Vector2(slot["width_px"], height) * label.pixel_size * size * px * 0.5
+	return Rect2(centre - half, half * 2.0)
+
+
+func _ball_rect(cam: Camera3D) -> Rect2:
+	var at: Vector3 = ctx.player.shown_position()
+	var centre := cam.unproject_position(at)
+	var rim := cam.unproject_position(at + cam.global_basis.x * BallTuning.RADIUS)
+	return Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim) * CROWD_BALL_MARGIN)
+
+
+func _free_spot(room, width_px: float, at: Vector3, size: float, crowd_hit := false):
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or cam.is_position_behind(at):
 		return at
-	var slot := {"width_px": width_px, "node": _words[0]["node"]}
+	var slot := {"width_px": width_px, "node": _words[0]["node"], "crowd_hit": crowd_hit}
 	var fitted := _fit(slot, at, size)
+	if crowd_hit and not reduced_motion:
+		fitted *= CROWD_WORD_POP
 	var shown := _below_top(slot, at, fitted)
 	var depth := -(cam.global_transform.affine_inverse() * at).z
-	var label: Label3D = _words[0]["node"]
-	var px_per_m := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
-	var half := Vector2(width_px * label.pixel_size * fitted * px_per_m, label.font_size * label.pixel_size * fitted * px_per_m) * 0.5
-	var centre := cam.unproject_position(shown)
+	var bounds := _word_bounds(cam, slot, shown, fitted)
+	var half := bounds.size * 0.5
+	var centre := bounds.get_center()
 	var avoid: Array[Rect2] = room.fight_avoid_rects(cam) if room != null and room.has_method("fight_avoid_rects") else ([] as Array[Rect2])
+	if crowd_hit:
+		avoid.append(_ball_rect(cam))
 	for step in SPOT_STEPS:
 		var move: Vector2 = step * half * 2.0
 		var rect := Rect2(centre + move - half, half * 2.0)
@@ -437,7 +462,7 @@ func _draw_word(slot: Dictionary) -> void:
 	var at: Vector3 = slot["at"]
 	size = _fit(slot, at, size)
 	if not reduced_motion and t < WORD_SLAM:
-		size *= lerpf(1.6, 1.0, t / WORD_SLAM)
+		size *= lerpf(CROWD_WORD_POP if slot["crowd_hit"] else 1.6, 1.0, t / WORD_SLAM)
 	at = _below_top(slot, at, size)
 	var leave := clampf((t - (life - 0.25)) / 0.25, 0.0, 1.0)
 	if leave > 0.0:
@@ -447,6 +472,14 @@ func _draw_word(slot: Dictionary) -> void:
 			side = cam.global_basis.x
 		if not reduced_motion:
 			at += (side + Vector3.UP) * leave * 1.2
+	if slot["crowd_hit"]:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			# A fast turn can carry the ball under an earlier impact.
+			if cam.is_position_behind(at) or _ball_rect(cam).intersects(_word_bounds(cam, slot, at, size)):
+				label.visible = false
+				slot["t"] = life
+				return
 	label.global_position = at
 	label.scale = Vector3.ONE * size
 	label.modulate.a = FlashGuard.info(1.0 - leave)
@@ -474,7 +507,7 @@ func _fit(slot: Dictionary, at: Vector3, size: float) -> float:
 	if cam == null or width_m <= 0.0 or cam.is_position_behind(at):
 		return size
 	var px_per_m := cam.unproject_position(at + cam.global_basis.x).distance_to(cam.unproject_position(at))
-	var room := get_viewport().get_visible_rect().size.y * WORD_FIT
+	var room := get_viewport().get_visible_rect().size.y * (CROWD_WORD_FIT if slot["crowd_hit"] else WORD_FIT)
 	return size if width_m * px_per_m <= room else size * room / (width_m * px_per_m)
 
 
@@ -579,7 +612,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var at := enemy.global_position + Vector3.UP * _lift(enemy)
 	var heavy := force >= 30.0
 	fire(MOMENTS[family]["heavy" if heavy else "hit"], at)
-	if heavy:
+	if heavy and not PlayerFx.rout_owns_hit(enemy):
 		word(WORDS[family + "_heavy"], at + Vector3.UP * WORD_HEIGHT * 0.6, WORD_TINT[family])
 
 

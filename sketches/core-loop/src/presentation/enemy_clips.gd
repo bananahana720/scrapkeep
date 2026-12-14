@@ -28,9 +28,9 @@ const PROCEDURAL_DEATH_LENGTH := 0.38
 const ROWS := {
 	"chaser": {"stride": 2.2, "parts": {"body": ["ChaserBody/ChaserBody"], "fin": ["ChaserBody/ChaserFin"],
 		"claws": ["ChaserBody/ChaserClaws"]}},
-	"lobber": {"stride": 1.6, "parts": {"body": ["LobberBody"], "barrel": ["LobberBody/LobberBarrel"], "bulb": ["LobberBulb"]}},
+	"lobber": {"stride": 1.6, "parts": {"body": ["LobberBody"], "barrel": ["LobberBody/Carriage/LobberBarrel"], "bulb": ["LobberBulb"]}},
 	"mag_trapper": {"stride": 1.8, "parts": {"cart": ["MagTrapperBody/Cart"], "stack": ["MagTrapperBody/MagStack"]}},
-	"plated_brute": {"stride": 1.5, "parts": {"body": ["BruteBody", "BrutePlates"]},
+	"plated_brute": {"stride": 1.5, "attack_plant": "body", "parts": {"body": ["BruteBody", "BrutePlates"]},
 		"bones": {"feet": ["Skeleton3D", "BruteFeet", "prs"], "pad_l": ["Skeleton3D", "SlamPadLeft", "rs"],
 			"pad_r": ["Skeleton3D", "SlamPadRight", "rs"]}},
 	"winch_drone": {"stride": 2.4, "parts": {"body": ["WinchBody"], "drum": ["WinchBody/WinchDrum"], "rotor": ["WinchBody/WinchRotor"]}},
@@ -191,6 +191,7 @@ var _deltas: Array[Transform3D] = []
 var _is_char_body := false
 var _has_windup_run := false
 var _stride := 2.0
+var _attack_plant := -1
 var _sampled_render_frame := -1
 var _blend_left := 0.0
 var _idle_clock := 0.0
@@ -388,6 +389,7 @@ func _build_procedural(pivot: Node3D) -> void:
 
 
 func _build(pivot: Node3D, row: Dictionary) -> void:
+	_attack_plant = lib.index.get(row.get("attack_plant", ""), -1)
 	var targets := {}
 	for bone_name in row.parts:
 		for part_spec in row.parts[bone_name]:
@@ -784,6 +786,8 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 					_loc_rot[tb[k]] = anim.rotation_track_interpolate(ti[k], t)
 				Animation.TYPE_SCALE_3D:
 					_loc_scl[tb[k]] = anim.scale_track_interpolate(ti[k], t)
+	if _attack_plant >= 0 and clip_name == "attack":
+		_loc_pos[_attack_plant].y = maxf(_loc_pos[_attack_plant].y, rest_origins[_attack_plant].y)
 	var mix := 1.0
 	if _blend_left > 0.0:
 		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())

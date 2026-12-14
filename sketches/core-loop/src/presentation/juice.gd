@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 		mount.position = juice.position
 	_animate_pylon(delta)
 	if vfx != null and audio != null:
-		vfx.set_chain(audio.kill_streak.length if audio.kill_streak.live(Time.get_ticks_msec()) else 0, audio.kill_streak.rung)
+		vfx.set_chain(audio.kill_streak.length if audio.kill_streak.live(SimClock.msec()) else 0, audio.kill_streak.rung)
 
 
 func step_springs(delta: float) -> void:
@@ -580,7 +580,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 				dealt_syn = float(pend_syn.get("dealt", force))
 		if enemy.is_inside_tree():
 			if horde_on:
-				var now_ms := Time.get_ticks_msec()
+				var now_ms := SimClock.msec()
 				var last_ms: int = int(enemy.get_meta("_syn_num_ms", -1000))
 				if now_ms - last_ms < 120:
 					return
@@ -984,16 +984,20 @@ func _on_quick_break(_stage: int, _seconds: float, at: Vector3) -> void:
 func _on_near_miss(_kind: String, at: Vector3) -> void:
 	var row := EventKinds.juice("near_miss")
 	request_hit_stop(0.0, "near_miss")
-	if _is_horde_active():
-		var now_ms := Time.get_ticks_msec()
+	var crowded := _is_horde_active()
+	if crowded:
+		var now_ms := SimClock.msec()
 		if now_ms - _near_miss_glyph_ms < 120:
 			return
 		_near_miss_glyph_ms = now_ms
 	_camera("punch_fov", "near_miss", Vector3.ZERO, float(row["punch_fov"]), 0.25)
 	rumble("near_miss")
 	if vfx != null:
-		var travel: Vector3 = player.planar_velocity()
-		vfx.glyph("near_miss", at + Vector3.UP * 1.8, 0.6, 1.4, 0.35, travel if travel.length() > 0.5 else Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
+		# In a pack the escape chevron owns direction. A travel arrow here
+		# can cover the cockpit and point against the next escape.
+		if not crowded:
+			var travel: Vector3 = player.planar_velocity()
+			vfx.glyph("near_miss", at + Vector3.UP * 1.8, 0.6, 1.4, 0.35, travel if travel.length() > 0.5 else Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
 		vfx.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring", Color(0, 0, 0, 0), "P2")
 
 

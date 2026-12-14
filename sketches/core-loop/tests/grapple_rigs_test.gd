@@ -6,6 +6,9 @@ const ChainState := preload("res://src/combat/chain.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
+const LineView := preload("res://src/presentation/line_view.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -14,7 +17,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # rig binding on existing line skills + drive-turn actuation + actuator bone motion), Tally
 # copper alligator-clamp/patch-lead look alongside shell_tally, and TADR-008 committed geometry.
 
-const DT := 1.0 / 60.0
+var _dt := 1.0 / Engine.physics_ticks_per_second
 
 var t := T.new("grapple_rigs_test")
 
@@ -74,7 +77,141 @@ func _run() -> void:
 	_check_tally_copper_palette_law()
 	_check_tadr008_committed_geometry_before_hit()
 	_check_real_player_ball_snapshot()
+	await _check_socket_target()
+	for rate in [60, 90, 120]:
+		_check_cast(rate)
 	quit(t.verdict())
+
+
+func _check_socket_target() -> void:
+	var mount := Node3D.new()
+	mount.set_meta("park_recipe", "intake_headworks")
+	mount.rotation.y = deg_to_rad(37.0)
+	root.add_child(mount)
+	var surface := StaticBody3D.new()
+	mount.add_child(surface)
+	var barrel := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 5.04)
+	barrel.shape = box
+	barrel.position.y = 19.33
+	surface.add_child(barrel)
+	var stub := StubPlayer.new()
+	var tuning := Tuning.new()
+	await physics_frame
+	var space := mount.get_world_3d().direct_space_state
+	for side in [-1.0, 1.0]:
+		var ball := mount.to_global(Vector3(1.55, 18.72, side * 30.0))
+		var contact := mount.to_global(Vector3(1.55, 18.72, side * 2.52))
+		var socket := mount.to_global(Vector3(0, 19.33, side * 2.98))
+		var aim := Harpoon.target(stub.kit, tuning, space, [], ball, ball.direction_to(contact), ball)
+		t.check("rotated eye %s keeps the original physics hit" % side, contact.distance_to(aim.point) < 0.001, str(aim))
+		t.check("rotated eye %s points to the raised centre" % side, socket.is_equal_approx(aim.get("socket", Vector3.ZERO)), str(aim))
+	var outside := mount.to_global(Vector3(1.96, 19.33, 30.0))
+	var rim := Harpoon.target(stub.kit, tuning, space, [], outside, -mount.global_basis.z, outside)
+	t.check("outside the eye retains free aim", rim.state == Augments.AIM_REACH and not rim.has("socket"), str(rim))
+	var blocker := CollisionShape3D.new()
+	blocker.shape = BoxShape3D.new()
+	blocker.position = Vector3(0.35, 19.17, 9.25)
+	surface.add_child(blocker)
+	await physics_frame
+	var origin := mount.to_global(Vector3(1.55, 18.72, 30.0))
+	var blocked := Harpoon.target(stub.kit, tuning, space, [], origin, -mount.global_basis.z, origin)
+	t.check("socket behind cover retains free aim", blocked.state == Augments.AIM_REACH and not blocked.has("socket"), str(blocked))
+	stub.free()
+	mount.free()
+
+
+func _check_cast(rate: int) -> void:
+	var stub := StubPlayer.new()
+	root.add_child(stub)
+	stub.setup_class(_class_by_id("demolitions_caster"))
+	stub.vel = Vector3(6, 0, 0)
+	var events := GameEvents.new()
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 2, 6)
+	var view := LineView.new()
+	root.add_child(view)
+	view.setup(stub, camera, events)
+	var rig := GrappleRig.new()
+	root.add_child(rig)
+	rig.setup_standalone(stub, events, null, view)
+	var delta := 1.0 / rate
+	var contact := Vector3(7, 10, -31)
+	var socket := Vector3(6, 10.5, -30.54)
+	var start := stub.pos
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact, "socket": socket}
+	events.line_state_changed.emit("locked", null, contact, "")
+	view.step(delta)
+	t.check("%d Hz centred lock" % rate, view.brackets.visible and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket))
+	Augments.attach(stub.kit, start, contact, Vector3.BACK)
+	events.grapple_fired.emit(contact)
+	events.line_state_changed.emit("latched_world", null, contact, "")
+	stub.kit.aim = Augments.no_aim()
+	var distance := start.distance_to(socket)
+	var payout := true
+	var joined := true
+	var frames := 0
+	while frames < rate and not view.post_ring.visible:
+		frames += 1
+		stub.pos += stub.vel * delta
+		view.step(delta)
+		rig.step(delta)
+		var vertices: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var end := (vertices[-2] + vertices[-1]) * 0.5
+		joined = joined and end.distance_to(rig.head_node.global_position) < 0.001
+		if not view.post_ring.visible:
+			payout = payout and end.distance_to(socket) < distance and not end.is_equal_approx(socket) \
+				and not view.bite_spark.visible and not view.cable_taut and view.brackets.visible \
+				and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket) and rig.actuator_state().fluke_deg < 0.0
+			distance = end.distance_to(socket)
+	t.check("%d Hz head stays joined to cable mesh" % rate, joined)
+	t.check("%d Hz head travels with flukes folded until impact" % rate, payout)
+	t.near("%d Hz long throw duration" % rate, frames * delta, 0.25, delta * 0.51)
+	t.check("%d Hz bite seats head, spark and ring together" % rate, view.post_ring.visible and not view.brackets.visible \
+		and view.post_ring.mesh.get_aabb().get_center().is_equal_approx(socket) and rig.head_node.global_position.is_equal_approx(socket) \
+		and view.bite_spark.visible and view.bite_spark.global_position.is_equal_approx(socket) and rig.actuator_state().fluke_deg == 0.0)
+	t.check("%d Hz throw leaves live physics alone" % rate, stub.kit.hooked and stub.kit.anchor == contact \
+		and is_equal_approx(stub.kit.rope, start.distance_to(contact)) and stub.vel == Vector3(6, 0, 0))
+	events.grapple_fired.emit(contact)
+	view.step(delta)
+	rig.step(delta)
+	var flying := view.cable_tip
+	stub.kit.drop_line()
+	events.line_state_changed.emit("let_go", null, contact, "")
+	view.step(delta)
+	rig.step(delta)
+	t.check("%d Hz release reels from the moving tip" % rate, view.cable_tip.distance_to(flying) < 1.0 \
+		and view.cable_tip.is_equal_approx(rig.head_node.global_position))
+	for frame in ceili(0.3 * rate):
+		view.step(delta)
+	t.check("%d Hz no late impact after release" % rate, not view.cable.visible and not view.bite_spark.visible and not view.post_ring.visible)
+	var saved := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	Augments.attach(stub.kit, stub.pos, contact, Vector3.BACK)
+	events.grapple_fired.emit(contact)
+	view.step(delta)
+	MotionPrefs.reduced_motion = saved
+	t.check("%d Hz reduced motion seats immediately without stale socket" % rate, view.post_ring.visible and view.cable_tip == contact)
+	events.grapple_fired.emit(contact)
+	view.step(delta)
+	var target := Node3D.new()
+	root.add_child(target)
+	target.position = Vector3(0, 5, -12)
+	Augments.attach(stub.kit, stub.pos, target.position, Vector3.BACK, target)
+	events.grapple_fired.emit(target.position)
+	events.harpoon_bit.emit(target, target.position)
+	view.step(delta)
+	rig.step(delta)
+	t.check("%d Hz body bite interrupts a cast immediately" % rate, view.collar.visible and view.bite_spark.visible \
+		and not view.brackets.visible and view.cable_tip == target.position and rig.head_node.global_position == target.position)
+	target.free()
+	rig.free()
+	view.free()
+	camera.free()
+	events.free()
+	stub.free()
 
 
 func _check_g0_single_chain_and_universal_hook_chain() -> void:
@@ -176,7 +313,7 @@ func _check_drive_turn_payout_and_rewind() -> void:
 	rig.setup_standalone(stub, ev)
 
 	# Rest: line hidden, drive stationary.
-	rig.step(DT)
+	rig.step(_dt)
 	t.check("line hidden at rest", not rig.line_node.visible, "visible=%s" % rig.line_node.visible)
 	t.eq("drive idle at rest", rig.drive_direction, 0)
 
@@ -187,7 +324,7 @@ func _check_drive_turn_payout_and_rewind() -> void:
 	var before_angle := rig.drive_angle
 	for _i in 6:
 		stub.pos += Vector3(0.0, 0.0, 0.25)
-		rig.step(DT)
+		rig.step(_dt)
 	t.check("line visible while hooked", rig.line_node.visible, "visible=%s" % rig.line_node.visible)
 	t.check("payout turns drive positively about +X", rig.drive_angle > before_angle and rig.drive_direction == 1,
 		"before=%.3f after=%.3f dir=%d rot_x=%.3f" % [before_angle, rig.drive_angle, rig.drive_direction, rig.drive_node.rotation.x])
@@ -198,7 +335,7 @@ func _check_drive_turn_payout_and_rewind() -> void:
 	stub.kit.winching = true
 	for _i in 8:
 		stub.pos = stub.pos.move_toward(anchor, 0.3)
-		rig.step(DT)
+		rig.step(_dt)
 	t.check("winch/rewind turns drive negatively about -X", rig.drive_angle < peak_angle and rig.drive_direction == -1,
 		"peak=%.3f after=%.3f dir=%d rot_x=%.3f" % [peak_angle, rig.drive_angle, rig.drive_direction, rig.drive_node.rotation.x])
 
@@ -259,15 +396,15 @@ func _drive_pilot(class_id: String) -> Dictionary:
 
 	# Dry-fire beat
 	ev.line_state_changed.emit("dry_fire", null, stub.pos, "")
-	rig.step(DT)
+	rig.step(_dt)
 	var dry_state := rig.actuator_state()
 
 	# Hooked + payout beat
 	var anchor := Vector3(0.0, 3.0, -12.0)
 	Augments.attach(stub.kit, stub.pos, anchor, Vector3.BACK, null)
 	ev.grapple_fired.emit(anchor)
-	rig.step(DT)
-	rig.step(DT)
+	rig.step(_dt)
+	rig.step(_dt)
 	var hooked_state := rig.actuator_state()
 
 	# Line skill fired beat
@@ -279,7 +416,7 @@ func _drive_pilot(class_id: String) -> Dictionary:
 	stub.kit.drop_line("let_go")
 	ev.grapple_released.emit()
 	ev.line_state_changed.emit("let_go", null, anchor, "")
-	rig.step(DT)
+	rig.step(_dt)
 	var released_state := rig.actuator_state()
 
 	rig.free()
@@ -302,8 +439,8 @@ func _check_actuator_world_space_directions() -> void:
 	var anchor := Vector3(0.0, 3.0, -12.0)
 	Augments.attach(rivet_stub.kit, rivet_stub.pos, anchor, Vector3.BACK, null)
 	rivet_ev.grapple_fired.emit(anchor)
-	rivet_rig.step(DT)
-	rivet_rig.step(DT)
+	rivet_rig.step(_dt)
+	rivet_rig.step(_dt)
 	var g_delta := rivet_rig.mount_skeleton.get_bone_global_pose(g_idx).origin - g_rest
 	t.check("rivet guide slides horizontally along Godot Z (zero vertical Y drift)",
 		absf(g_delta.z) > 0.005 and absf(g_delta.y) < 0.0005 and absf(g_delta.x) < 0.0005,
@@ -330,7 +467,7 @@ func _check_actuator_world_space_directions() -> void:
 		var tip_local := Vector3(cos(phi), 0.0, sin(phi)) * 0.25
 		f_rest_dirs.append(kest_rig.head_skeleton.get_bone_global_pose(f_idx) * tip_local)
 	kest_ev.line_state_changed.emit("dry_fire", null, kest_stub.pos, "")
-	kest_rig.step(DT)
+	kest_rig.step(_dt)
 	var f_axes: Array[Quaternion] = []
 	var flukes_converged := true
 	for k in 3:
@@ -373,7 +510,7 @@ func _check_actuator_world_space_directions() -> void:
 		t_before.append(tarn_rig.head_skeleton.get_bone_global_pose(t_idx) * tip_local)
 	Augments.attach(tarn_stub.kit, tarn_stub.pos, anchor, Vector3.BACK, null)
 	tarn_ev.grapple_fired.emit(anchor)
-	tarn_rig.step(DT)
+	tarn_rig.step(_dt)
 	var t_axes: Array[Quaternion] = []
 	var talons_inward := true
 	for k in 3:
@@ -407,7 +544,7 @@ func _check_actuator_world_space_directions() -> void:
 	var lev_rest_basis := sab_rig.mount_skeleton.get_bone_global_pose(lev_idx).basis
 	Augments.attach(sab_stub.kit, sab_stub.pos, anchor, Vector3.BACK, null)
 	sab_ev.grapple_fired.emit(anchor)
-	sab_rig.step(DT)
+	sab_rig.step(_dt)
 	var lev_rel := lev_rest_basis.inverse() * sab_rig.mount_skeleton.get_bone_global_pose(lev_idx).basis
 	t.check("sable lever rotates about Godot Z axis (Blender Y)",
 		absf(lev_rel.y.y) > 0.999 and absf(lev_rel.x.z) > 0.25,
@@ -430,7 +567,7 @@ func _check_actuator_world_space_directions() -> void:
 	var lock_rest_basis := can_rig.mount_skeleton.get_bone_global_pose(lock_idx).basis
 	Augments.attach(can_stub.kit, can_stub.pos, anchor, Vector3.BACK, null)
 	can_ev.grapple_fired.emit(anchor)
-	can_rig.step(DT)
+	can_rig.step(_dt)
 	var lock_rel := lock_rest_basis.inverse() * can_rig.mount_skeleton.get_bone_global_pose(lock_idx).basis
 	# Bone-local Y maps to Godot -Z, so global Z column stays invariant (|dot(z, z)| ~ 1) while X/Y roll.
 	t.check("cannon lock rotates about Godot Z axis (Blender Y)",
@@ -439,7 +576,7 @@ func _check_actuator_world_space_directions() -> void:
 	can_stub.kit.drop_line("let_go")
 	can_ev.grapple_released.emit()
 	can_ev.line_state_changed.emit("let_go", null, anchor, "")
-	can_rig.step(DT)
+	can_rig.step(_dt)
 	var cap_delta := can_rig.head_skeleton.get_bone_global_pose(cap_idx).origin - cap_rest
 	t.check("cannon cap pops backward off tail along Godot +Z (zero vertical drift)",
 		cap_delta.z > 0.15 and absf(cap_delta.y) < 0.0005 and absf(cap_delta.x) < 0.0005,
@@ -491,13 +628,13 @@ func _check_tadr008_committed_geometry_before_hit() -> void:
 
 	# No aim -> hidden.
 	stub.kit.aim = Augments.no_aim()
-	rig.step(DT)
+	rig.step(_dt)
 	t.eq("no aim hides committed geometry", String(rig.committed_geometry()["phase"]), "none")
 
 	# Aim locked BEFORE hit -> visible committed aim geometry matching kit.aim.point verbatim.
 	var aim_pt := Vector3(3.0, 5.0, -11.0)
 	stub.kit.aim = {"state": Augments.AIM_REACH, "point": aim_pt, "normal": Vector3.BACK}
-	rig.step(DT)
+	rig.step(_dt)
 	var pre := rig.committed_geometry()
 	t.check("TADR-008 draws committed aim geometry BEFORE hit",
 		bool(pre["visible"]) and String(pre["phase"]) == "aim" and (pre["point"] as Vector3).is_equal_approx(aim_pt),
@@ -506,7 +643,7 @@ func _check_tadr008_committed_geometry_before_hit() -> void:
 	# Hooked -> latched committed geometry matching kit.anchor verbatim.
 	var anchor := Vector3(3.0, 5.0, -11.0)
 	Augments.attach(stub.kit, stub.pos, anchor, Vector3.BACK, null)
-	rig.step(DT)
+	rig.step(_dt)
 	var latched := rig.committed_geometry()
 	t.check("TADR-008 draws committed latched geometry at anchor",
 		bool(latched["visible"]) and String(latched["phase"]) == "latched" and (latched["point"] as Vector3).is_equal_approx(anchor),

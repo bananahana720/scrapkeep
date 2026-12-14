@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const BruteMask := preload("res://src/combat/brute_mask.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # C15 limits. The asset: 1,200 T / 3 D ceiling for the whole intact assembly (body plus the one
@@ -165,6 +166,17 @@ func _check_shape(brute: Node3D) -> void:
 	_check(p["r"] <= PLATE_REACH, "the plate group reaches %.3f m <= %.1f" % [p["r"], PLATE_REACH])
 	_check(plo.y >= Y_BOTTOM - 0.001 and phi.y <= 1.3, "the plate group stays between the floor and 1.3 m")
 	_check(phi.z > 1.3, "the slab stands proud of the body at the front (z %.2f)" % phi.z)
+	var finish := plates.material_override as StandardMaterial3D
+	var metal_map := finish.metallic_texture
+	_check(metal_map != null and metal_map == finish.roughness_texture, "one packed finish map on the plate draw")
+	if metal_map != null:
+		var image := metal_map.get_image()
+		var trim := image.get_pixel(0, BruteMask.BRASS)
+		var tusk := image.get_pixel(0, BruteMask.BONE)
+		var paint := image.get_pixel(0, BruteMask.OXIDE)
+		var joint := image.get_pixel(0, BruteMask.RUBBER)
+		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < tusk.g and tusk.g < joint.g,
+			"polished brass, painted shell, ivory and joint rubber reflect differently")
 
 
 # The resting body is Fleet oxide (RUST); the hit flashes through the existing event

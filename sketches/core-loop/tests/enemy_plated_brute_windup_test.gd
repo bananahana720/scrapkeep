@@ -3,6 +3,11 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const BruteStride := preload("res://src/combat/brute_stride.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const PADS := [&"SlamPadLeft", &"SlamPadRight"]
 const T := preload("res://tests/support/t.gd")
 
 var _game
@@ -47,14 +52,15 @@ func _spawn(enabled := true):
 
 # Pose translations in enemy space, independent of the reaction pivot's tilt.
 func _pad(enemy, index: int) -> Vector3:
-	var rig: Skeleton3D = enemy._windup_rig
-	var bone: int = enemy._pad_bones[index]
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	var bone := rig.find_bone(PADS[index])
 	return rig.get_bone_pose_position(bone) - rig.get_bone_rest(bone).origin
 
 
 func _rear(enemy) -> float:
-	var rig: Skeleton3D = enemy._windup_rig
-	var rotation := rig.get_bone_pose_rotation(enemy._rear_bone) * rig.get_bone_rest(enemy._rear_bone).basis.get_rotation_quaternion().inverse()
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	var bone := rig.find_bone("BruteRear")
+	var rotation := rig.get_bone_pose_rotation(bone) * rig.get_bone_rest(bone).basis.get_rotation_quaternion().inverse()
 	return rad_to_deg(rotation.get_angle())
 
 
@@ -73,8 +79,8 @@ func _rest(enemy) -> bool:
 	return _pad(enemy, 0) == Vector3.ZERO and _pad(enemy, 1) == Vector3.ZERO and _rear(enemy) == 0.0
 
 
-func _warn(enemy) -> void:
-	enemy._warn(Vector3.RIGHT * 4.0)
+func _warn(enemy, direction := Vector3.RIGHT) -> void:
+	enemy._warn(direction * 4.0)
 	enemy._pose()
 
 
@@ -88,24 +94,24 @@ func _samples() -> void:
 	var plate: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	var plate_rest := plate.transform
-	for progress in [0.0, 0.5, 1.0]:
+	for progress in [0.0, 0.4, 0.8]:
 		enemy._t = enemy.warn_seconds * progress
 		enemy._pose()
 		values.append(_pad(enemy, 0).y)
 		right.append(_pad(enemy, 1).y)
 		rears.append(_rear(enemy))
-	_t.check("WB-1 e09_pads_raise", _near_all(values, [0.0, 0.625, 2.5]) and _near_all(right, values)
-		and is_zero_approx(rears[0]) and absf(rears[1] - 7.5) < 0.001 and absf(rears[2] - 30.0) < 0.001,
-		"progress 0/0.5/1; pad metres %s; rear degrees %s" % [values, rears])
+	_t.check("WB-1 e09_pads_raise", _near_all(values, [0.0, 1.25, 2.5]) and _near_all(right, values)
+		and is_zero_approx(rears[0]) and absf(rears[1] - 15.0) < 0.001 and absf(rears[2] - 30.0) < 0.001,
+		"progress 0/0.4/0.8; pad metres %s; rear degrees %s" % [values, rears])
 	var monotonic := true
 	var previous := -1.0
-	for tick in 101:
+	for tick in 81:
 		enemy._t = enemy.warn_seconds * float(tick) / 100.0
 		enemy._pose()
 		var height := _pad(enemy, 0).y
-		monotonic = monotonic and height >= previous and (tick == 100 or height < 2.5 - TOLERANCE)
+		monotonic = monotonic and height >= previous and (tick == 80 or height < 2.5 - TOLERANCE)
 		previous = height
-	_t.check("WB-1 monotonic", monotonic, "101 samples; full pose only at progress 1")
+	_t.check("WB-1 monotonic", monotonic, "81 samples to the apex before the downswing")
 	_t.check("WB-2 range", _pad(enemy, 0).length() >= 0.35 and _pad(enemy, 1).length() >= 0.35,
 		"both complete arm/fist pads travel %.3f m in enemy space; torso rears %.3f degrees" % [_pad(enemy, 0).length(), _rear(enemy)])
 	_skinned_pads(enemy)
@@ -113,18 +119,165 @@ func _samples() -> void:
 	_mask_pose(plate, rig, true)
 	_t.check("plate untouched", plate.transform == plate_rest, "plate layers and PlateCrack stay at rest")
 	enemy.phase = enemy.Phase.LIVE
-	enemy._t = 0.08
+	enemy._t = 0.0
 	enemy._pose()
 	_mask_pose(plate, rig, false)
-	_t.check("pads plant", absf(_pad(enemy, 0).y + 0.47) < 0.00001 and _rear(enemy) == 0.0,
-		"0.08 seconds after release; pad offset %.3f m, fist bottom at -1.1 m" % _pad(enemy, 0).y)
+	_t.check("pads plant", _planted(enemy) and _rear(enemy) > 6.0,
+		"on release; pad offset %.3f m, fist bottom at -1.1 m" % _pad(enemy, 0).y)
 	enemy._t = 0.14
 	enemy._pose()
 	_t.check("pads stay planted", absf(_pad(enemy, 0).y + 0.47) < 0.00001)
 	enemy._end()
 	enemy._pose()
-	_t.check("WB-4 cycle rest", _rest(enemy), "all joint poses at rest on the first roam frame")
+	_t.check("WB-4 hold into roam", _planted(enemy) and _rear(enemy) > 6.0)
+	enemy._physics_process(0.5)
+	_t.check("WB-4 cycle rest", _rest(enemy))
 	enemy.free()
+
+
+func _planted(enemy) -> bool:
+	return _near_all([_pad(enemy, 0).y, _pad(enemy, 1).y], [-0.47, -0.47])
+
+
+func _impact(enemy, rate: int) -> void:
+	var ring = enemy.telegraph()
+	var center: Vector3 = ring.center
+	var edge := center + Vector3.RIGHT * 5.99
+	edge.y = ring.terrain.height_at(edge)
+	_t.check("%d Hz full slam area" % rate, ring.contains(center) and ring.contains(edge)
+		and not ring.contains(edge + Vector3.RIGHT * 0.02) and is_equal_approx(ring.reach_up, 2.2))
+	var plates: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var fans := {}
+	var rim := INF
+	for node in enemy.world_root.get_children():
+		if node is GPUParticles3D and node.emitting:
+			var point := plates.to_local(node.global_position)
+			var side := signf(point.x)
+			if point.distance_to(Vector3(side * 1.6, -0.78, 0.72)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
+				fans[side] = true
+		elif node is Threat.Flash and node.has_layer("fill"):
+			var fill := node.get_child(0) as MeshInstance3D
+			rim = INF
+			for point in fill.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var offset: Vector3 = point - center
+				rim = minf(rim, Vector2(offset.x, offset.z).length())
+	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
+	_t.check("%d Hz low paint and outer flash" % rate, ring.painter().lift < 0.06 and rim > 5.0 and rim < 5.3, str(rim))
+
+
+func _contact(rate: int) -> void:
+	var enemy = _spawn()
+	enemy.set_physics_process(false)
+	var mask: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var alert := false
+	var strain := false
+	var blink := true
+	var rebound := false
+	_warn(enemy)
+	var flash := []
+	enemy.telegraph().went_live.connect(func(): flash.append(true))
+	var delta := 1.0 / rate
+	var contact := -1
+	var synced := true
+	var held := true
+	var head_leads := false
+	var split := false
+	for tick in range(1, rate * 2):
+		enemy._physics_process(delta)
+		synced = synced and flash.size() == enemy.slams
+		if enemy.slams == 0:
+			alert = alert or mask.get_blend_shape_value(0) > 0.95
+			strain = strain or (alert and mask.get_blend_shape_value(1) > 0.42)
+			continue
+		if contact < 0:
+			contact = tick
+			_impact(enemy, rate)
+		var elapsed := (tick - contact) * delta
+		if elapsed <= 0.2:
+			blink = blink and mask.get_blend_shape_value(1) > 0.94
+			held = held and _planted(enemy) and _rear(enemy) > 6.0
+		elif elapsed < 0.4:
+			rebound = rebound or mask.get_blend_shape_value(0) > 0.95
+			head_leads = head_leads or (_planted(enemy) and _rear(enemy) < 3.0)
+			split = split or absf(_pad(enemy, 0).y - _pad(enemy, 1).y) > 0.09
+	_t.check("%d Hz flash, strike and plant" % rate, synced and held and flash.size() == 1
+		and absf(contact * delta - 1.1) <= delta + 0.00001, "tick %d, flashes %d, held %s" % [contact, flash.size(), held])
+	_t.check("%d Hz staggered release" % rate, head_leads and split and _rest(enemy))
+	_t.check("%d Hz sight, strain, clench, reopen and rest" % rate, alert and strain and blink and rebound
+		and is_zero_approx(mask.get_blend_shape_value(0)) and is_zero_approx(mask.get_blend_shape_value(1)))
+	enemy.free()
+
+
+func _stride(rate: int) -> void:
+	var enemy = _spawn()
+	enemy.set_physics_process(false)
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	var boots := BruteStride.new(rig)
+	var frame := Transform3D.IDENTITY
+	var delta := 1.0 / rate
+	var step := Vector3.RIGHT * delta * 2.1
+	var support := -1
+	var changes := 0
+	var pin := Vector3.ZERO
+	var drift := 0.0
+	var transferred := true
+	var bones := [rig.find_bone("HoofLeft"), rig.find_bone("HoofRight")]
+	for tick in rate * 2:
+		frame.origin += step
+		boots.advance(delta, step, frame, 1.0)
+		var left := frame * rig.get_bone_pose_position(bones[0])
+		var right := frame * rig.get_bone_pose_position(bones[1])
+		if tick * delta < 0.25 or absf(left.y - right.y) < 0.23:
+			continue
+		var planted := int(right.y < left.y)
+		var foot := left if planted == 0 else right
+		if support != planted:
+			support = planted
+			changes += 1
+			pin = foot
+		drift = maxf(drift, pin.distance_to(foot))
+		var body_shift := boots.weight.x
+		transferred = transferred and (body_shift < -0.1 if planted == 0 else body_shift > 0.1)
+	_t.check("%d Hz planted feet and weight transfer" % rate, changes >= 4 and drift < 0.005 and transferred,
+		"supports %d, slip %.4f m" % [changes, drift])
+	boots.advance(0.2, Vector3.ZERO, frame, 0.0)
+	_t.check("settled feet", boots.weight == Vector3.ZERO and rig.get_bone_pose_position(bones[0]) == rig.get_bone_rest(bones[0]).origin
+		and rig.get_bone_pose_position(bones[1]) == rig.get_bone_rest(bones[1]).origin)
+	enemy.free()
+
+
+func _heading(enemy) -> Vector3:
+	var direction: Vector3 = enemy.reaction_pivot.global_basis.z
+	return Vector3(direction.x, 0.0, direction.z).normalized()
+
+
+func _turn(rate: int) -> void:
+	var previous := EnemyMotion.headless_idle
+	var previous_clips := EnemyClips.headless
+	var previous_rate := Engine.physics_ticks_per_second
+	EnemyMotion.headless_idle = true
+	EnemyClips.headless = true
+	Engine.physics_ticks_per_second = rate
+	var enemy = _spawn()
+	var at: Vector3 = _game.player.ball_position() - Vector3(sin(1.25), 0.0, cos(1.25)) * 12.0
+	enemy.global_position = _game.ctx.terrain.drop_point(at.x, at.z, 15.0)
+	await _frames(rate / 2)
+	var facing := _heading(enemy)
+	var aim := facing.rotated(Vector3.UP, 0.32)
+	var original: Vector3 = enemy.global_basis.z
+	_warn(enemy, aim)
+	var largest := 0.0
+	for tick in rate / 3:
+		var current := _heading(enemy)
+		largest = maxf(largest, facing.angle_to(current))
+		facing = current
+		await physics_frame
+	_t.check("%d Hz continuous commit" % rate, original.angle_to(aim) > 0.4 and largest < 0.23 and facing.angle_to(aim) < 0.02,
+		"root turn %.3f, largest turn %.3f, final %.3f rad, floor %s" % [original.angle_to(aim), largest, facing.angle_to(aim), enemy.is_on_floor()])
+	enemy.free()
+	Engine.physics_ticks_per_second = previous_rate
+	EnemyClips.headless = previous_clips
+	EnemyMotion.headless_idle = previous
 
 
 func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
@@ -143,7 +296,7 @@ func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
 		var travel := _skinned_vertex(plate, rig, arrays, vertex) - point
 		if point.z > 1.5 and absf(point.x) < 0.44 and point.y > -0.31:
 			snout = true
-			follows = follows and (travel.y > 0.3 if raised else travel.length() < TOLERANCE)
+			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
 		elif point.z > 1.2 and point.y < -0.55:
 			chin = true
 			follows = follows and travel.length() < TOLERANCE
@@ -160,17 +313,16 @@ func _cycle() -> void:
 	var first_full := -1
 	var first_attack := -1
 	var pivot_identity := true
-	for frame in 140:
+	for frame in 165:
 		await physics_frame
 		if first_full < 0 and _pad(enemy, 0).y >= 2.5 - TOLERANCE:
 			first_full = frame
 		if first_attack < 0 and enemy.slams > 0:
 			first_attack = frame
 		pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
-	# The warn tick before release has a clock a float32 ulp short of warn_seconds, and its pose is full to within TOLERANCE.
-	_t.check("WB-3 release", first_full >= 0 and first_attack - first_full in [0, 1],
+	_t.check("WB-3 release", first_full >= 0 and first_attack - first_full in [19, 20, 21],
 		"first full frame %d; first attack frame %d; difference %d physics frames" % [first_full, first_attack, first_attack - first_full])
-	_t.check("WB-6 unhit pivot", pivot_identity, "identity at every frame of a 140-frame live cycle")
+	_t.check("WB-6 unhit pivot", pivot_identity, "identity through contact and recovery")
 	_t.check("WB-4 live cycle", _rest(enemy), "rest after the real warn/live/roam cycle")
 	enemy.free()
 
@@ -206,7 +358,7 @@ func _cuts() -> void:
 		_warn(enemy)
 		await _frames(35)
 		_t.check(removal + " starts posed", _pad(enemy, 0).y > 0.0)
-		var rig: Skeleton3D = enemy._windup_rig
+		var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 		if removal == "queue_free":
 			enemy.queue_free()
 		elif removal == "death":
@@ -275,6 +427,10 @@ func _run() -> void:
 	_t.eq("E09 pose name", EventKinds.ATTACK_ROWS["E09"]["pose"], "e09_pads_raise")
 	await _boot()
 	_samples()
+	for rate in [60, 90, 120]:
+		_contact(rate)
+		_stride(rate)
+		await _turn(rate)
 	await _cycle()
 	await _cuts()
 	await _invariance()
@@ -284,8 +440,8 @@ func _run() -> void:
 # Apply the imported skin matrices to actual pad vertices; a moving joint with an
 # unbound mesh cannot satisfy the range check. Skinning does not need a GPU.
 func _skinned_pads(enemy) -> void:
-	var body: MeshInstance3D = enemy._crew
-	var rig: Skeleton3D = enemy._windup_rig
+	var body: MeshInstance3D = enemy.get_node("ReactionPivot/BruteBody")
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	_t.check("live body skinned to the rig", not body.skeleton.is_empty() and body.get_node_or_null(body.skeleton) == rig,
 		"BruteBody.skeleton %s resolves to %s" % [body.skeleton, body.get_node_or_null(body.skeleton)])
 	rig.force_update_all_bone_transforms()
@@ -305,7 +461,7 @@ func _skinned_pads(enemy) -> void:
 			var bone := body.skin.get_bind_bone(bind)
 			if bone < 0:
 				bone = rig.find_bone(body.skin.get_bind_name(bind))
-			var pad: int = enemy._pad_bones.find(bone)
+			var pad := PADS.find(rig.get_bone_name(bone))
 			if pad < 0:
 				continue
 			seen[pad] += 1
@@ -338,8 +494,8 @@ func _skinned_vertex(body: MeshInstance3D, rig: Skeleton3D, arrays: Array, verte
 # never their weights. Wrong weights must fail, rather than remove vertices from the check.
 # Compare all three axes with the pad and reared torso's transformed contact positions.
 func _arms(enemy) -> void:
-	var rig: Skeleton3D = enemy._windup_rig
-	var body: MeshInstance3D = enemy._crew
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	var body: MeshInstance3D = enemy.get_node("ReactionPivot/BruteBody")
 	var worst := 0.0
 	var axes := Vector3.ZERO
 	var seen := [0, 0]
@@ -348,7 +504,7 @@ func _arms(enemy) -> void:
 		var sign_x := -1.0 if side == 0 else 1.0
 		var top_center := Vector3(sign_x * 0.48, 0.6, 0.02)
 		var axis := (Vector3(sign_x * 0.5, -0.4, 0.12) - top_center).normalized()
-		for progress in [0.0, 0.5, 1.0]:
+		for progress in [0.0, 0.4, 0.8]:
 			enemy._t = enemy.warn_seconds * progress
 			enemy._pose()
 			rig.force_update_all_bone_transforms()
@@ -366,7 +522,7 @@ func _arms(enemy) -> void:
 							continue
 						if not rings[ring].has(vertices[vertex]):
 							rings[ring].append(vertices[vertex])
-						var bone: int = enemy._pad_bones[side] if ring == 0 else enemy._rear_bone
+						var bone := rig.find_bone(PADS[side] if ring == 0 else &"BruteRear")
 						var expected := rig.get_bone_global_pose(bone) * rig.get_bone_global_rest(bone).affine_inverse() * vertices[vertex]
 						var gap := (_skinned_vertex(body, rig, arrays, vertex) - expected).abs()
 						axes = axes.max(gap)
@@ -377,4 +533,4 @@ func _arms(enemy) -> void:
 				worst = INF
 			samples += 1
 	_t.check("PC-1 arm joined", samples == 6 and worst < 0.02,
-		"6 samples at progress 0/0.5/1, torso rear 0/7.5/30 degrees; arm top vertices %s; x/y/z gaps %.4f/%.4f/%.4f m; widest gap %.4f m" % [seen, axes.x, axes.y, axes.z, worst])
+		"6 samples at progress 0/0.4/0.8, torso rear 0/15/30 degrees; arm top vertices %s; x/y/z gaps %.4f/%.4f/%.4f m; widest gap %.4f m" % [seen, axes.x, axes.y, axes.z, worst])

@@ -122,6 +122,10 @@ var ending_sequence
 var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
+var _title_shade: ShaderMaterial
+var _play_plate: Wordmark.PlayPlate
+var _title_more: Wordmark.MoreChoices
+var _title_sparks: Wordmark.Sparks
 var _state := ""
 var prologue_enabled := true
 var _prologue_line := -1
@@ -144,6 +148,10 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	_title_shade = Wordmark.sidebar()
+	_title_sparks = Wordmark.Sparks.new(true)
+	_title_sparks.hide()
+	_veil.add_child(_title_sparks)
 
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -189,6 +197,10 @@ func setup(game_ref) -> void:
 	_refusal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_refusal.visible = false
 	_content.add_child(_refusal)
+	_title_more = Wordmark.MoreChoices.new()
+	_title_more.hide()
+	_title_more.pressed.connect(_open_title_choices)
+	_content.add_child(_title_more)
 	_pilot_controls = _row(UiTokens.GAP_XL)
 	_pilot_controls.visible = false
 	_content.add_child(_pilot_controls)
@@ -202,6 +214,7 @@ func setup(game_ref) -> void:
 	prologue_enabled = not game.bot_driven
 	if game.ctx.screen_busy != null:
 		game.ctx.screen_busy.add_source(prologue_showing)
+		game.ctx.screen_busy.add_source(_title_more.is_visible_in_tree)
 	_help = HelpPage.new()
 	_help.tuning = game.tuning
 	_help.visible = false
@@ -382,6 +395,8 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
+	_play_plate = null
+	_title_more.hide()
 	_help.visible = false
 	_achievements.visible = false
 	_work_orders.visible = false
@@ -434,6 +449,8 @@ func _on_flow_changed(state: String) -> void:
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
 				_action("companion", "key_m", "Companion")
 			_action("quit", "key_esc", "Quit")
+			if game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not game.camera.reduced_motion:
+				_set_compact_title(true)
 			_stamp()
 			_announce_ready()
 			if game.flow.saved_run_cause != "":
@@ -1267,6 +1284,12 @@ func _input(event: InputEvent) -> void:
 		var stage = game.presentation.get("title_stage")
 		if stage != null and (not event is InputEventJoypadMotion or absf(event.axis_value) > 0.2):
 			stage.reset_intro_idle()
+			if _title_more.visible and _title_navigation(event):
+				var enter := event.is_action_pressed("ui_down") and button_for("start").has_focus()
+				_open_title_choices(enter)
+				if enter:
+					get_viewport().set_input_as_handled()
+					return
 	if game.launch_take != null and game.launch_take.busy():
 		get_viewport().set_input_as_handled()
 		return
@@ -1418,7 +1441,7 @@ func _action(id: String, key: String, words: String) -> void:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	if primary:
-		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
 		button.add_theme_font_size_override("font_size", UiTokens.BODY)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1686,8 +1709,14 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
-	_veil.anchor_right = Wordmark.COLUMN if title else 1.0
+	if not title and _title_more.visible:
+		_set_compact_title(false)
+	_title_shade.set_shader_parameter("compact", _title_more.visible)
+	_title_sparks.visible = _title_more.visible
+	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
+	_veil.anchor_right = width if title else 1.0
 	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	_veil.material = _title_shade if title else null
 	if title:
 		_fit_name()
 	else:
@@ -1699,7 +1728,7 @@ func _layout_backdrop() -> void:
 
 func _fit_name() -> void:
 	if _state == "title" and _actions.visible and not _walking:
-		Wordmark.fit_menu(_content, _title)
+		Wordmark.fit_menu(_content, _title, _title_more.visible)
 
 
 func _clamp_content() -> void:
@@ -1752,13 +1781,52 @@ func _process(delta: float) -> void:
 	_deal_cards(delta)
 	if _glyph_device != Glyphs.device:
 		_sync_class_select_glyphs()
-	_thump_name()
+	_step_title(delta)
 	_update_enabled()
 
 
-func _thump_name() -> void:
+func _step_title(delta: float) -> void:
+	if _state != "title" or _play_plate == null:
+		return
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
-	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and _state == "title" and stage != null else 0.0)
+	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0)
+	_play_plate.breathe(delta, game.camera.reduced_motion)
+	if _title_more.visible and game.camera.reduced_motion:
+		_set_compact_title(false)
+		_layout_backdrop()
+	elif _title_more.visible:
+		_title_sparks.advance(delta)
+		if _title_more.modulate.a < 1.0 and not game.has_meta(&"intro_hold"):
+			_invite(move_toward(_title_more.modulate.a, 1.0, delta * 6.0))
+
+
+func _invite(amount: float) -> void:
+	_title_more.modulate.a = amount
+	_play_plate.host.modulate.a = amount
+
+
+func _title_navigation(event: InputEvent) -> bool:
+	if event is InputEventAction and event.action.begins_with("ui_"):
+		return event.pressed and not event.is_action("ui_accept")
+	if event is InputEventKey and event.pressed and not event.echo and not event.is_action("ui_accept"):
+		return true
+	return event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or _backs(event)
+
+
+func _open_title_choices(focus_camp := true) -> void:
+	game.presentation.title_stage.skip_deck()
+	_set_compact_title(false)
+	_layout_backdrop()
+	if focus_camp:
+		button_for("camp").grab_focus()
+
+
+func _set_compact_title(compact: bool) -> void:
+	_title_more.visible = compact
+	_invite(0.0 if compact else 1.0)
+	for button in _actions.get_children():
+		button.visible = not compact or button.has_meta("primary")
+	_body.visible = not compact and _body.text != ""
 
 
 func _update_enabled() -> void:
@@ -1768,6 +1836,7 @@ func _update_enabled() -> void:
 	for row in [_choices, _actions]:
 		for child in row.get_children():
 			(child as BaseButton).disabled = not live
+	_title_more.disabled = not live
 	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
 
 

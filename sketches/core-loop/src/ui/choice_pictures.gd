@@ -1,0 +1,103 @@
+extends RefCounted
+
+# Each illustrated choice carries the same silhouette from its panel to the fitted slot.
+const PICTURES := preload("res://assets/ui/kit_pictures.svg")
+const MARKS := preload("res://assets/ui/kit_marks.svg")
+const COLUMNS := 6
+const ROWS := 8
+enum {
+	VAULT_ARC, AIR_STEP, REACH, HOLD, BOLT_PAIR, TRAIL,
+	BLAST, DOUBLE, SCATTER, KEG, TRAP, BANK,
+	GLIDE, GHOST, CLAWS, CLEAVE, LONG_CLAW, GRIP,
+	SPIKES, JACKPOT, SPOOL, BEACON, FOCUS, SALVO,
+	SHELLS, TWIN, HOOK, SLAM, CHAIN, JET,
+	FAN, VORTEX, CROSS, MAGNET, SHIELD, COGS,
+	CORE, RIVETS, BARREL, TRIGGER, FEED, SLAG,
+	FLARE, RAM, SENTRY, SURGE, WATER, RICOCHET,
+}
+
+const PALETTES := [
+	[Color("80ffdf"), Color("122a30")],
+	[Color("ffbd67"), Color("321e27")],
+	[Color("fface6"), Color("321933")],
+	[Color("9aeaff"), Color("122440")],
+	[Color("d1ff8a"), Color("152e28")],
+	[Color("ffab82"), Color("311a25")],
+	[Color("ebbeff"), Color("261d3c")],
+	[Color("ffdf79"), Color("35242a")],
+]
+const TONES := [
+	0, 7, 3, 0, 3, 1,
+	1, 0, 4, 5, 5, 6,
+	0, 6, 1, 5, 7, 3,
+	4, 7, 5, 0, 3, 7,
+	1, 4, 6, 1, 0, 3,
+	0, 6, 1, 0, 5, 7,
+	6, 1, 3, 4, 1, 5,
+	3, 5, 4, 7, 0, 6,
+]
+const LIGHTS := [
+	[Vector2(116, 177), Vector2(297, 72), Vector2(368, 158)],
+	[Vector2(79, 95), Vector2(259, 56), Vector2(345, 160)],
+	[Vector2(87, 199), Vector2(235, 101), Vector2(334, 97)],
+	[Vector2(132, 54), Vector2(192, 95), Vector2(302, 194)],
+	[Vector2(133, 168), Vector2(226, 57), Vector2(366, 119)],
+	[Vector2(108, 117), Vector2(325, 102), Vector2(193, 212)],
+	[Vector2(75, 92), Vector2(312, 188), Vector2(229, 62)],
+	[Vector2(145, 109), Vector2(288, 137), Vector2(346, 70)],
+	[Vector2(63, 157), Vector2(277, 40), Vector2(378, 168)],
+	[Vector2(129, 93), Vector2(325, 46), Vector2(271, 185)],
+	[Vector2(118, 121), Vector2(267, 50), Vector2(319, 139)],
+	[Vector2(74, 102), Vector2(317, 64), Vector2(293, 213)],
+	[Vector2(85, 62), Vector2(323, 91), Vector2(212, 208)],
+	[Vector2(147, 98), Vector2(279, 38), Vector2(346, 219)],
+	[Vector2(123, 178), Vector2(237, 89), Vector2(329, 73)],
+	[Vector2(76, 174), Vector2(210, 76), Vector2(324, 162)],
+	[Vector2(119, 142), Vector2(337, 67), Vector2(267, 214)],
+	[Vector2(104, 82), Vector2(288, 232), Vector2(315, 72)],
+	[Vector2(128, 130), Vector2(213, 55), Vector2(317, 82)],
+	[Vector2(154, 67), Vector2(308, 162), Vector2(193, 216)],
+	[Vector2(95, 60), Vector2(249, 91), Vector2(297, 202)],
+	[Vector2(137, 65), Vector2(331, 140), Vector2(91, 168)],
+	[Vector2(145, 62), Vector2(305, 143), Vector2(150, 212)],
+	[Vector2(211, 93), Vector2(302, 134), Vector2(373, 208)],
+	[Vector2(99, 65), Vector2(219, 131), Vector2(365, 88)],
+	[Vector2(107, 141), Vector2(223, 58), Vector2(334, 120)],
+	[Vector2(137, 214), Vector2(319, 97), Vector2(189, 57)],
+	[Vector2(97, 192), Vector2(252, 110), Vector2(332, 175)],
+	[Vector2(119, 209), Vector2(214, 63), Vector2(352, 177)],
+	[Vector2(94, 192), Vector2(251, 83), Vector2(363, 77)],
+	[Vector2(143, 100), Vector2(257, 73), Vector2(326, 181)],
+	[Vector2(97, 162), Vector2(309, 58), Vector2(209, 167)],
+	[Vector2(120, 63), Vector2(342, 47), Vector2(335, 227)],
+	[Vector2(208, 81), Vector2(324, 116), Vector2(123, 194)],
+	[Vector2(133, 67), Vector2(273, 86), Vector2(317, 176)],
+	[Vector2(94, 128), Vector2(254, 74), Vector2(314, 182)],
+	[Vector2(178, 53), Vector2(280, 127), Vector2(89, 184)],
+	[Vector2(133, 177), Vector2(325, 81), Vector2(242, 194)],
+	[Vector2(109, 165), Vector2(269, 80), Vector2(368, 55)],
+	[Vector2(151, 81), Vector2(294, 122), Vector2(226, 191)],
+	[Vector2(97, 78), Vector2(236, 194), Vector2(319, 93)],
+	[Vector2(122, 77), Vector2(242, 61), Vector2(321, 222)],
+	[Vector2(129, 93), Vector2(284, 127), Vector2(214, 201)],
+	[Vector2(150, 94), Vector2(225, 183), Vector2(350, 143)],
+	[Vector2(110, 181), Vector2(331, 58), Vector2(271, 151)],
+	[Vector2(151, 70), Vector2(304, 127), Vector2(328, 210)],
+	[Vector2(97, 150), Vector2(216, 84), Vector2(301, 196)],
+	[Vector2(127, 89), Vector2(281, 109), Vector2(185, 199)],
+]
+
+
+static func face(frame: int) -> Dictionary:
+	var palette: Array = PALETTES[TONES[frame]]
+	return {"picture": _tile(PICTURES, frame), "mark": _tile(MARKS, frame), "lights": LIGHTS[frame],
+		"ink": palette[0], "shadow": palette[1]}
+
+
+static func _tile(sheet: Texture2D, frame: int) -> AtlasTexture:
+	var tile := AtlasTexture.new()
+	var size := sheet.get_size() / Vector2(COLUMNS, ROWS)
+	tile.atlas = sheet
+	tile.region = Rect2(Vector2(frame % COLUMNS, floori(float(frame) / COLUMNS)) * size, size)
+	tile.filter_clip = true
+	return tile

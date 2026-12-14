@@ -4,6 +4,8 @@ const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
 const PANEL_STEP := 0.6
+const LAND := 0.84
+const LAND_SHORT := 0.58
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
 const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines", "inset"]
@@ -110,18 +112,10 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle",
-		"world": {"full": [{"kind": "eject", "at": 0.0, "seconds": 1.8}], "short": [{"kind": "eject", "at": 0.0, "seconds": 1.1}]},
-		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.9, "text": "FWOOMP", "anchor": "scooter"},
-			{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "ROUTED", "colour": "AMBER", "slot": "centre"},
-			{"kind": "caption", "at": 0.3, "for": 2.1, "slot": "left_low",
-				"text": ["A tactical withdrawal. (Rounded up.)", "Brindle: \"Noted.\"", "The Admiral departs. On schedule."]},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 0.8, "text": "FWOOMP", "anchor": "scooter"},
-			{"kind": "stamp", "at": 0.3, "for": 0.9, "text": "ROUTED", "colour": "AMBER", "slot": "centre"},
-		]},
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.64, "quiet": 0.48,
+		"world": {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]},
+		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"tarn_sign_on": {"priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top",
@@ -388,7 +382,7 @@ static func length(id: String, short: bool) -> float:
 	var end := 0.0
 	for piece in pieces(id, short):
 		end = maxf(end, float(piece.at) + float(piece["for"]))
-	return end
+	return end + float(row(id).get("settle", 0.0))
 
 
 static func pick(value, run_seed: int, salt: String):

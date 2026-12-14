@@ -4,6 +4,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const OwlSling := preload("res://src/combat/owl_sling.gd")
 
 const CYCLE := 3.6
 const TELEGRAPH := 1.3
@@ -13,6 +14,8 @@ const LEAD := 0.5
 const HP := 26.0
 const SCRAP := 4
 const BODY_PAINT := Palette.RUST
+const POUCH := Vector3.UP * 2.6
+const LENS_CLEARANCE := 2.5
 const CLUSTER_RANGE := 10.0
 const CLUSTER_COVER_RANGE := 28.0
 const CLUSTER_COVER_SPEED := 9.0
@@ -47,8 +50,9 @@ var _prime_cue: Node3D
 var _muzzle: MeshInstance3D
 var _muzzle_material: StandardMaterial3D
 var windup_pose_enabled := true
-var _cart: Node3D
-var _barrel: MeshInstance3D
+var _swivel: Node3D
+var _cart: MeshInstance3D
+var _barrel: OwlSling.Rig
 var _cart_rest := Transform3D.IDENTITY
 var _barrel_rest := Transform3D.IDENTITY
 var _muzzle_at_rest := false
@@ -57,7 +61,7 @@ var _built := false
 
 const TUBE_RAISE := deg_to_rad(26.0)
 const CART_SETTLE := deg_to_rad(4.0)
-const POSE_RECOVERY := 0.28
+const POSE_RECOVERY := OwlSling.Rig.SETTLED
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -80,12 +84,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_muzzle_at_rest = false
 	_parts_off_rest = false
 	if _built:
-		if is_instance_valid(_cart):
-			_cart.transform = _cart_rest
-		if is_instance_valid(_barrel):
-			_barrel.transform = _barrel_rest
+		_swivel.rotation = Vector3.ZERO
+		_parts_off_rest = true
+		_reset_parts()
 		_show_charge(0.0)
-		_pose(0.0)
 		return
 	_built = true
 
@@ -95,34 +97,35 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.VERDIGRIS
-	_material = _dress_painted(Palette.solid(BODY_PAINT))
-	_muzzle_material = _dress_painted(Palette.solid(Palette.HAZARD, 0.2))
-	var dressing := Node3D.new()
-	dressing.name = "LobberBody"
-	_visual_parent().add_child(dressing)
-	_cart = dressing
-	_cart_rest = dressing.transform
-	for part in _parts():
-		var mi := MeshInstance3D.new()
-		mi.name = part.name
-		mi.mesh = part.mesh
-		mi.transform = part.xform
-		if part.bulb:
-			mi.name = "LobberBulb"
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.set_meta("no_shadow", true)
-			mi.set_surface_override_material(0, _muzzle_material)
-			_visual_parent().add_child(mi)
-			_muzzle = mi
-		else:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if part.name != "LobberBody":
-				mi.set_meta("no_shadow", true)
-			mi.set_surface_override_material(part.body, _material)
-			dressing.add_child(mi)
-			if part.name == "LobberBarrel":
-				_barrel = mi
-				_barrel_rest = mi.transform
+	var parts := _parts()
+	_material = Palette.solid(BODY_PAINT, 0.0, false)
+	OwlSling.finish(_material, parts.finishes)
+	EnemyModelKit.fade_at_lens(_material, LENS_CLEARANCE)
+	_swivel = Node3D.new()
+	_swivel.name = "LobberBody"
+	_visual_parent().add_child(_swivel)
+	var cart := MeshInstance3D.new()
+	cart.name = "Carriage"
+	cart.mesh = parts.cart
+	cart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cart.set_surface_override_material(0, _material)
+	_swivel.add_child(cart)
+	_cart = cart
+	_cart_rest = _cart.transform
+	_barrel = OwlSling.Rig.new(parts, _material)
+	_cart.add_child(_barrel)
+	_barrel_rest = _barrel.transform
+	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
+	_muzzle_material = Palette.solid(Palette.HAZARD, 0.2)
+	EnemyModelKit.fade_at_lens(_muzzle_material, LENS_CLEARANCE)
+	_muzzle = MeshInstance3D.new()
+	_muzzle.name = "LobberBulb"
+	_muzzle.mesh = parts.bulb
+	_muzzle.position = POUCH
+	_muzzle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_muzzle.set_meta("no_shadow", true)
+	_muzzle.set_surface_override_material(0, _muzzle_material)
+	_visual_parent().add_child(_muzzle)
 
 
 func reset_for_pool() -> void:
@@ -131,38 +134,27 @@ func reset_for_pool() -> void:
 	super.reset_for_pool()
 
 
-static var _warned_asset := false
-static var _shared: Array = []
+static var _shared: Dictionary = {}
 
 
-static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
-	# The loading bulb sits above the cart and swells to nearly twice its radius.
-	EnemyModelKit.fade_at_lens(mat, 2.5)
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 1.4
-	return mat
+static func _reset() -> void:
+	_shared.clear()
 
 
-static func _parts() -> Array:
+static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var mesh: Mesh = mi.mesh.duplicate()
-		var body := 0
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("lobber: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				body = i
-			mesh.surface_set_material(i, charcoal)
-		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body, "bulb": mi.name.begins_with("LobberBulb")})
+	var bulb := scene.find_child("LobberBulb*", true, false) as MeshInstance3D
+	var arrays := bulb.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for index in vertices.size():
+		vertices[index] *= 0.61
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var shot := ArrayMesh.new()
+	shot.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shared = {"cart": OwlSling.new().cart(), "wing": OwlSling.new().wing(), "band": OwlSling.new().band(),
+		"bulb": shot, "finishes": OwlSling.finishes(BODY_PAINT)}
 	scene.free()
 	return _shared
 
@@ -174,7 +166,7 @@ func _apply_rest_look() -> void:
 
 
 func muzzle_point() -> Vector3:
-	return global_position + Vector3.UP * 2.6
+	return global_position + POUCH
 
 
 func recovering() -> bool:
@@ -209,6 +201,9 @@ func _physics_process(delta: float) -> void:
 		_clock = 0.0
 		_show_charge(0.0)
 		return
+	if windup_pose_enabled and to_ball.length_squared() > 0.25:
+		var local := global_basis.inverse() * to_ball
+		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(local.x, local.z), 4.6 * step_dt)
 	if _cluster_active:
 		_step_cluster(step_dt)
 		return
@@ -507,7 +502,11 @@ func _reset_parts() -> void:
 		return
 	_parts_off_rest = false
 	_cart.transform = _cart_rest
+	_cart.set_blend_shape_value(0, 0.0)
+	_cart.set_blend_shape_value(1, 0.0)
+	_cart.set_blend_shape_value(2, 0.0)
 	_barrel.transform = _barrel_rest
+	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
 
 
 func _pose(progress := -1.0) -> void:
@@ -522,20 +521,35 @@ func _pose(progress := -1.0) -> void:
 	var lift := smoothstep(0.0, 1.0, charge if progress < 0.0 else progress)
 	var kick := 0.0
 	var rock := 0.0
+	var spread := 0.98 * lift
+	var sight := sin(PI * lift)
+	var blink := 0.0
+	var tuck := 0.0
+	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
-		var recovery := clampf(_clock / POSE_RECOVERY, 0.0, 1.0)
-		lift = 1.0 - smoothstep(0.0, 1.0, recovery)
-		kick = sin(PI * recovery) * 0.24
-		rock = sin(TAU * recovery) * deg_to_rad(5.0) * (1.0 - recovery)
-	if lift == 0.0 and kick == 0.0 and rock == 0.0:
+		sight = 0.0
+		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
+		spread = _barrel.rebound(_clock)
+		lift = 1.0 - smoothstep(0.0, 0.21, _clock)
+		kick = (smoothstep(0.0, 0.065, _clock) - smoothstep(0.065, 0.23, _clock)) * 0.36
+		var plunge := smoothstep(0.0, 0.095, _clock) - smoothstep(0.095, 0.22, _clock)
+		var spring := smoothstep(0.145, 0.22, _clock) - smoothstep(0.22, 0.29, _clock)
+		rock = deg_to_rad((6.0 + 13.0 * expression) * plunge - 6.0 * spring)
+		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
+		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
+	elif lift == 0.0:
 		_reset_parts()
 		return
 	_parts_off_rest = true
 	var axle := Vector3(0.0, -1.5, -0.68)
 	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
 	_cart.transform = Transform3D(cart_turn, axle - cart_turn * axle) * _cart_rest
+	_cart.set_blend_shape_value(0, sight * expression)
+	_cart.set_blend_shape_value(1, blink * expression)
+	_cart.set_blend_shape_value(2, tuck * expression)
 	_barrel.transform = _barrel_rest * Transform3D(Basis(Vector3.RIGHT, -TUBE_RAISE * lift), Vector3.ZERO)
 	_barrel.position -= (_barrel.basis * Vector3(0.0, cos(0.35), sin(0.35))) * kick
+	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH)
 
 
 func _die() -> void:

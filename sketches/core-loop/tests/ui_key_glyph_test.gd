@@ -53,6 +53,15 @@ func _physics_process(_delta: float) -> bool:
 	var ahead: Vector3 = cam.global_position - cam.global_transform.basis.z * 5.0
 	var view := {"ready": ready, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ahead, "haul": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
+	var driving: Dictionary = view.duplicate(true)
+	driving.ready.interact = true
+	driving.learning_drive = true
+	glyphs.new_run()
+	glyphs.step(0.016, driving)
+	_report("drive gets the ball before hook or mount", glyphs.shown_verbs().is_empty(), str(glyphs.shown_verbs()))
+	driving.learning_drive = false
+	glyphs.step(0.016, driving)
+	_report("mount and hook still get their first turn", "interact" in glyphs.shown_verbs() and "harpoon" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	glyphs.new_run()
 	glyphs.step(0.016, view)
 	var fresh: Array = glyphs.shown_verbs()

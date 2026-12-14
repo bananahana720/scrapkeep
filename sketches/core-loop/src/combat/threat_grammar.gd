@@ -632,22 +632,21 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 	if d["form"] != "radial":
 		push_error("threat_grammar: a WAVE needs a radial form")
 		return
+	var fine := d.has("fine_lines") and not is_full(d)
 	if not motion:
+		if fine:
+			return
 		var period := wave_outline_period(tone)
 		_lined(d, out, "outline", false, Color(tone, OUTLINE_ALPHA), func(grow: float): return _dashed_outline(d, grow, period), {"period": period})
 		return
 	var arming := float(d["front"]) < 0.0
-	var fine := d.has("fine_lines") and not is_full(d)
-	if not arming:
+	if not arming and not fine:
 		var swept: PackedVector3Array
 		if is_full(d):
 			swept = _arc(d, d["r_in"], maxf(float(d["r_in"]), float(d["front"]) - WAVE_EDGE), 0.0, TAU)
 		else:
 			swept = _arc(d, d["r_in"], d["r_out"], d["a0"], front_angle(d))
-		if fine:
-			out.append(_mark("swept", "motion", Color(tone, 0.045), swept))
-		else:
-			out.append(_mark("swept", _area_layer(d, true), _area_tone(d, SWEPT_ALPHA), swept))
+		out.append(_mark("swept", _area_layer(d, true), _area_tone(d, SWEPT_ALPHA), swept))
 	var hot := Color(bright(tone), lerpf(0.35, 0.8, float(d["progress"])) if arming else 1.0)
 	var reach: float = d["reach"]
 	var c: Vector3 = d["centre"]
@@ -671,19 +670,54 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 	var a0: float = d["a0"]
 	var a1: float = d["a1"]
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
-	# A thin centre line over a full-width haze keeps the contact margin visible.
-	var half := FINE_EDGE * 0.5 if fine else WAVE_EDGE
+	var front := {"angle": angle, "offset": maxf(float(d["front"]), 0.0)}
 	if fine:
-		out.append(_mark("margin", "motion", Color(tone, 0.16 * hot.a), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
-	_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, half + grow),
-		{"angle": angle, "offset": maxf(float(d["front"]), 0.0)})
-	var tangent := Vector3(-sin(angle), 0.0, cos(angle)) * sweep
-	var stroke := FINE_EDGE * 0.5 if fine else CHEVRON_LINE
-	_lined(d, out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, stroke + grow), {"along": sweep})
+		_fine_sweep(d, out, front, sweep, hot.a)
+	else:
+		_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, WAVE_EDGE + grow), front)
+		var tangent := Vector3(-sin(angle), 0.0, cos(angle)) * sweep
+		_lined(d, out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, CHEVRON_LINE + grow), {"along": sweep})
 	var line: Array = []
 	for i in 9:
 		line.append(_at(c, angle, lerpf(r_in, r_out, i / 8.0)))
 	_band(out, line, reach, hot, fine)
+
+
+static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: float, alpha: float) -> void:
+	var c: Vector3 = d["centre"]
+	var tone: Color = d["tone"]
+	var r_in: float = d["r_in"]
+	var r_out: float = d["r_out"]
+	var angle: float = front["angle"]
+	var end: float = d["a1"]
+	var charging := float(d["front"]) < 0.0
+	# Roll the warning back with the live edge, leaving clear ground behind it.
+	var veil := _arc(d, r_in, r_out, angle, end)
+	out.append(_mark("ahead", "motion", Color(tone, 0.145 if charging else 0.064), veil, {"ornament": true}))
+	var rim := _arc(d, r_out - FINE_EDGE, r_out, angle, end)
+	rim.append_array(_arc(d, r_in, r_in + FINE_EDGE, angle, end))
+	rim.append_array(_spoke(c, end, r_in, r_out, FINE_EDGE * 0.5))
+	out.append(_mark("outline", "motion", Color(tone, 0.44 if charging else 0.22), rim))
+	out.append(_mark("margin", "motion", Color(tone, 0.16 * alpha), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
+	out.append(_mark("front", "motion", Color(tone, alpha), _spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5), front))
+	if not charging:
+		return
+	var fins := PackedVector3Array()
+	var along := Vector3(cos(angle), 0.0, sin(angle))
+	var tangent := Vector3(-along.z, 0.0, along.x) * sweep
+	for share in SWEEP_CHEVRONS:
+		var foot := _at(c, angle, lerpf(r_in, r_out, share))
+		fins.append(foot - along * 0.52)
+		fins.append(foot + along * 0.52)
+		fins.append(foot + tangent * 0.65)
+	# Teeth grow in from the charging rim and vanish on release, leaving the live edge alone.
+	var depth := minf(r_out - r_in, lerpf(0.52, 1.18, float(d["progress"])))
+	for i in 5:
+		var tooth := (i + 0.5) / 5.0
+		fins.append(_at(c, lerpf(angle, end, tooth - 0.035), r_out))
+		fins.append(_at(c, lerpf(angle, end, tooth + 0.035), r_out))
+		fins.append(_at(c, lerpf(angle, end, tooth + 0.026), r_out - depth))
+	out.append(_mark("chevrons", "motion", Color(tone, alpha), fins, {"along": sweep}))
 
 
 static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
@@ -818,8 +852,9 @@ static func _fence(out: Array, d: Dictionary) -> void:
 				_wall(posts, at + Vector3(-post, 0.0, 0.0), at + Vector3(post, 0.0, 0.0), 0.0, reach)
 				_wall(posts, at + Vector3(0.0, 0.0, -post), at + Vector3(0.0, 0.0, post), 0.0, reach)
 	if soft_fence:
-		out.append(_mark("band", layer, Color(tone, CLEAR_POST_ALPHA), posts, {"height": reach}))
-		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA), _rail(lines, reach, FINE_RAIL_HALF if fine else CLEAR_RAIL_HALF), {"height": reach}))
+		var ink := 0.16 if d.has("ground_strike") else 1.0
+		out.append(_mark("band", layer, Color(tone, CLEAR_POST_ALPHA * ink), posts, {"height": reach}))
+		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA * ink), _rail(lines, reach, FINE_RAIL_HALF if fine else CLEAR_RAIL_HALF), {"height": reach}))
 		return
 	out.append(_mark("band", "base", Color(tone, POST_ALPHA), posts, {"height": reach}))
 	_lined(d, out, "band_top", false, Color(tone, RAIL_ALPHA), func(grow: float): return _rail(lines, reach, (FINE_RAIL_HALF if fine else BAND_TOP) + grow), {"height": reach})
@@ -895,6 +930,9 @@ static func _owner_ticks(d: Dictionary, grow: float) -> PackedVector3Array:
 	var r: float = d["r_out"]
 	var a0: float = d["a0"]
 	var a1: float = d["a1"]
+	if d.has("fine_lines") and int(d["type"]) == Type.WAVE and not is_full(d):
+		# Only the stop stays on the rim for the entire sweep.
+		return _spoke(c, a1, r - 1.2, r + 0.4, 0.2 + grow)
 	var count := int(floor(absf(a1 - a0) / OWNER_STEP + 0.001))
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
 	for i in count + (0 if is_full(d) else 1):
@@ -957,7 +995,7 @@ static func _band(out: Array, line: Array, reach: float, hot: Color, fine := fal
 		_wall(wall, line[i], line[i + 1], 0.0, reach)
 		_wall(top, line[i], line[i + 1], reach - half, reach + half)
 	out.append(_mark("band", "motion", Color(hot, 0.035 if fine else BAND_ALPHA), wall, {"height": reach}))
-	out.append(_mark("band_top", "motion", Color(hot, (0.5 if fine else top_alpha()) * hot.a), top, {"height": reach}))
+	out.append(_mark("band_top", "motion", Color(hot, (0.16 if fine else top_alpha()) * hot.a), top, {"height": reach}))
 
 
 static func rail_half() -> float:
@@ -2079,7 +2117,11 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	parent.add_child(node)
 	var fill: Array = []
 	if instant:
-		var fill_tris := _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
+		var fill_tris: PackedVector3Array
+		if d.has("ground_strike"):
+			fill_tris = _arc(d, d["r_out"] - 0.85, d["r_out"], d["a0"], d["a1"])
+		else:
+			fill_tris = _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
 		fill = [_mark("solid", "fill", Color.WHITE, fill_tris)]
 	var crack := landed.filter(func(m): return m["layer"] == "crack")
 	var puffs: Array = landed[1]["puffs"] if landed.size() > 1 else []

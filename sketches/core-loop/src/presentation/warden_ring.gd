@@ -52,6 +52,7 @@ var _last_mark_col := Color(-1, -1, -1, -1)
 var _last_back_col := Color(-1, -1, -1, -1)
 var _last_arc_cols: Array[Color] = []
 var _last_arc_lit: Array[int] = []
+var _sweep_fade := 0.0
 
 
 func bind(warden: Node3D) -> void:
@@ -127,10 +128,22 @@ func open_now() -> bool:
 	return active() and _warden.staggered()
 
 
+func yield_to_sweep(weight: float) -> void:
+	_sweep_fade = 0.88 * weight
+
+
+func _under_sweep(color: Color) -> Color:
+	# The crack and the open cockpit keep their full contrast.
+	if _sweep_fade > 0.0 and not open_now():
+		color.a *= 1.0 - _sweep_fade
+	return color
+
+
 func arc_color(i: int) -> Color:
-	if lit(i):
-		return BossPlate.bar_color_for(open_now()) if open_now() else BossPlate.pip_color(true)
-	return BossPlate.pip_color(false)
+	var filled := lit(i)
+	if filled and open_now():
+		return BossPlate.bar_color_for(true)
+	return _under_sweep(BossPlate.pip_color(filled))
 
 
 func crack_color() -> Color:
@@ -209,11 +222,11 @@ func _sync() -> void:
 		_build(foot)
 	elif global_position != foot:
 		global_position = foot
-	var b_col := crack_backing()
+	var b_col := _under_sweep(crack_backing())
 	if b_col != _last_backing_col:
 		_last_backing_col = b_col
 		_backing_material.albedo_color = b_col
-		_back_material.albedo_color = b_col
+		_back_material.albedo_color = crack_backing()
 	if _last_arc_cols.size() != ARCS:
 		_last_arc_cols.resize(ARCS)
 		_last_arc_lit.resize(ARCS)

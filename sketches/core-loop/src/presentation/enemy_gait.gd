@@ -102,6 +102,7 @@ func hold() -> void:
 func committed() -> void:
 	_catching = true
 	_aim = NAN
+	_has_held = false
 
 
 func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking := true, ground := Vector3.UP, girth := 0.0) -> void:

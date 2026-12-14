@@ -7,6 +7,8 @@ const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.g
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BITE_SPARK_TIME := 0.24
+const CAST_SPEED := 112.0
+const CAST_MAX_TIME := 0.25
 
 
 const MIN_PX := 5.0
@@ -14,9 +16,13 @@ const REF_HEIGHT := 1080.0
 const SLACK_RADIUS := 0.09
 const TAUT_RADIUS := 0.14
 const TAUT_LIGHTEN := 0.4
-const SLACK_DIM := 0.16
-const TAUT_MAX_PX := 13.0
-const INK_PX := 1.25
+const TAUT_MIN_PX := 14.0
+const TAUT_MAX_PX := 19.0
+const INK_PX := 2.4
+const BRIDLE_REACH := 2.7
+const BRIDLE_TRAVEL_TIME := 0.1
+const BRIDLE_ANGLE := 1.07
+const STAY_RADIUS := 0.055
 const SERVING_SPACING := 3.6
 const SEGMENTS := 20
 const MAX_SAG := 3.0
@@ -68,11 +74,19 @@ var _chords: Array = []
 var _wire: MeshInstance3D
 var cable: MeshInstance3D
 var _cable_ink: ImmediateMesh
+var _swage: MeshInstance3D
+var _bridle_reach := 0.0
 var _sag := 0.0
 var cable_taut := false
 var cable_tension := 0.0
 var cable_radius := SLACK_RADIUS
 var cable_origin := Vector3.ZERO
+var cable_tip := Vector3.ZERO
+var cast_progress := 1.0
+var _cast_duration := 0.0
+var _cast_contact := Vector3.INF
+var _cast_socket := Vector3.ZERO
+var _cast_wake: MeshInstance3D
 var bite_spark: MeshInstance3D
 var _bite_spark_mat: StandardMaterial3D
 var _bite_spark_age := -1.0
@@ -134,6 +148,13 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_cable_ink = _add_ink_underlay(cable, "CableInk", false).mesh
+	_swage = HarpoonPhysicsRig.make_swage()
+	_swage.visible = false
+	add_child(_swage)
+	var wake := _material()
+	wake.vertex_color_use_as_albedo = true
+	wake.render_priority = 2
+	_cast_wake = _node("HarpoonWake", wake)
 	_bracket_material = _material(true)
 	brackets = _node("LockBrackets", _bracket_material)
 	_ring_material = _material(true)
@@ -162,6 +183,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	bite_spark.visible = false
 	add_child(bite_spark)
 	events.line_state_changed.connect(_on_line_state)
+	if events.has_signal("grapple_fired"):
+		events.grapple_fired.connect(_on_grapple_fired)
 	if events.has_signal("harpoon_bit"):
 		events.harpoon_bit.connect(_on_harpoon_bit)
 
@@ -196,17 +219,17 @@ static func _wound_steel() -> StandardMaterial3D:
 	for column in weave.get_width():
 		var across := (column + 0.5) / weave.get_width() * 2.0 - 1.0
 		var bevel := sqrt(1.0 - across * across)
-		var glint := exp(-12.0 * pow(across + 0.32, 2.0))
+		var glint := exp(-15.0 * pow(across + 0.32, 2.0))
 		var serving := brass * (0.63 + 0.46 * bevel + 0.43 * glint)
 		var winding := asin(across) * 0.36
 		for row in weave.get_height():
 			var twist := TAU * (row / 16.0 + winding)
 			var groove := pow(0.5 + 0.5 * cos(twist), 4.0)
-			var steel := 0.38 + 0.52 * bevel + 0.25 * glint - 0.32 * groove
+			var steel := 0.23 + 0.58 * bevel + 0.47 * glint - 0.30 * groove
 			var color := Color(steel, steel, steel)
 			var band := absi(row - 128)
-			if band <= 12:
-				color = serving if band >= 3 and band <= 9 else seam
+			if band <= 15:
+				color = serving if band >= 3 and band <= 12 else seam
 			weave.set_pixel(column, row, color)
 	weave.generate_mipmaps()
 	var material := _material()
@@ -370,6 +393,24 @@ func _advance(delta: float) -> void:
 		_lock_age += delta
 
 
+func _on_grapple_fired(anchor: Vector3) -> void:
+	cast_progress = 1.0
+	_bite_spark_age = -1.0
+	_cast_contact = Vector3.INF
+	if player.kit.on_body:
+		return
+	_cast_contact = anchor
+	var aim: Dictionary = player.kit.aim
+	_cast_socket = aim.get("socket", anchor) if aim.get("point") == anchor else anchor
+	if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+		return
+	cable_tip = player.shown_position()
+	_cast_duration = clampf(cable_tip.distance_to(_cast_socket) / CAST_SPEED, 0.06, CAST_MAX_TIME)
+	cast_progress = 0.0
+	cable_solver.trigger_launch()
+	flight_head.set_mode("launch")
+
+
 func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) -> void:
 	if state.begins_with("chain_"):
 		if state == "chain_link":
@@ -381,6 +422,10 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 		_lock_age = 0.0
 	if state == "locked":
 		_lock_target = target
+	if state == "let_go" or state == "broke":
+		_gone_anchor = cable_tip if cast_progress < 1.0 or (cable.visible and at == _cast_contact) else at
+		_cast_contact = Vector3.INF
+		cast_progress = 1.0
 	_state = state
 	match state:
 		"dry_fire":
@@ -392,14 +437,12 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 				flight_head.set_mode("launch")
 		"let_go":
 			_let_go_age = 0.0
-			_gone_anchor = at
 			if cable_solver != null:
 				cable_solver.trigger_retract()
 			if flight_head != null:
 				flight_head.set_mode("retract")
 		"broke":
 			_broke_age = 0.0
-			_gone_anchor = at
 			if cable_solver != null:
 				cable_solver.trigger_broke()
 		"smash_lands":
@@ -455,14 +498,78 @@ func projected_px(radius: float, depth: float) -> float:
 	return half_width(radius, depth) * 2.0 * focal_px() / depth
 
 
+func _advance_cast(toward: Vector3, delta: float) -> bool:
+	cable_tip = toward
+	if cast_progress >= 1.0:
+		return false
+	cast_progress += delta / _cast_duration
+	if cast_progress >= 1.0 - 0.00001 or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+		cast_progress = 1.0
+		return true
+	var travel := cast_progress * lerpf(0.38, 1.0, cast_progress)
+	cable_tip = cable_origin.lerp(toward, travel)
+	_draw_cast_wake()
+	return false
+
+
+func _draw_cast_wake() -> void:
+	var lens := _line_lens()
+	var to_eye := lens.global_position - cable_tip
+	var side := (cable_tip - cable_origin).cross(to_eye).normalized()
+	if side.is_zero_approx():
+		return
+	var along := to_eye.normalized().cross(side)
+	var pixel := to_eye.length() / focal_px(lens)
+	var span := minf(0.55, 16.0 * pixel) * (0.72 + 0.28 * sin(PI * cast_progress))
+	var tip := cable_tip + along * span * 0.9
+	var brass := EventKinds.role_color("amber")
+	var glint := brass.lightened(FlashGuard.whiten(0.85))
+	var ink := EventKinds.role_color("slate").darkened(0.8)
+	var wake: ImmediateMesh = _cast_wake.mesh
+	wake.clear_surfaces()
+	wake.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for hand in [-1.0, 1.0]:
+		var out := side * span * float(hand)
+		var shoulder := cable_tip + out - along * span * 0.65
+		var barb := cable_tip + out * 0.48 - along * span * 0.42
+		wake.surface_set_color(ink)
+		wake.surface_add_vertex(tip + along * pixel * 3.0)
+		wake.surface_add_vertex(shoulder + out * 0.22 - along * pixel * 4.0)
+		wake.surface_add_vertex(cable_tip - along * span * 0.18)
+		wake.surface_set_color(glint)
+		wake.surface_add_vertex(tip)
+		wake.surface_add_vertex(cable_tip)
+		wake.surface_set_color(brass)
+		wake.surface_add_vertex(shoulder)
+		wake.surface_add_vertex(shoulder)
+		wake.surface_set_color(glint)
+		wake.surface_add_vertex(barb)
+		wake.surface_set_color(Color(brass, 0.0))
+		wake.surface_add_vertex(cable_tip + out * 1.18 - along * span * (3.7 if hand > 0.0 else 2.9))
+	wake.surface_end()
+	_cast_wake.visible = true
+
+
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var toward: Vector3 = kit.anchor if kit.hooked else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
+	_cast_wake.visible = false
+	_swage.visible = false
+	if not kit.hooked and _let_go_age < 0.0:
+		_bridle_reach = 0.0
+	if cable_solver != null:
+		cable_solver.reduced_motion = MotionPrefs.reduced_motion
+	if kit.hooked and not kit.on_body and kit.anchor == _cast_contact:
+		toward = _cast_socket
+	else:
+		cast_progress = 1.0
+		_cast_contact = Vector3.INF
 	var fresh: bool = not cable.visible or (kit.hooked and (not _was_hooked or kit.anchor.distance_to(_last_anchor) > ANCHOR_JUMP))
 	_was_hooked = kit.hooked
 	if kit.hooked:
 		_last_anchor = kit.anchor
-	_fairlead_yaw = fairlead_yaw(_fairlead_yaw, centre, toward, INF if fresh else delta)
-	var ball := fairlead_point(centre, _fairlead_yaw, player.get_meta("carrier_bank", Basis.IDENTITY) if player != null else Basis.IDENTITY)
+	_fairlead_yaw = fairlead_yaw(_fairlead_yaw, centre, kit.anchor if kit.hooked else toward, INF if fresh else delta)
+	var bank: Basis = player.get_meta("carrier_bank", Basis.IDENTITY)
+	var ball := fairlead_point(centre, _fairlead_yaw, bank)
 	cable_origin = ball
 	var mesh: ImmediateMesh = cable.mesh
 	mesh.clear_surfaces()
@@ -473,43 +580,56 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var flight_dir := _dry_dir
 	var flight_live := false
 	if kit.hooked:
+		var arrived := _advance_cast(toward, delta)
 		_dry_age = -1.0
 		_let_go_age = -1.0
 		_broke_age = -1.0
+		var casting := cast_progress < 1.0
+		var bite := arrived or (fresh and not casting)
 		var gap: float = centre.distance_to(kit.anchor)
-		var taut: bool = smash or kit.on_body or kit.winching or gap >= kit.rope - TAUT_MARGIN
+		var hauling: bool = smash or kit.winching
+		var taut: bool = not casting and (hauling or kit.on_body or gap >= kit.rope - TAUT_MARGIN)
 		cable_taut = taut
-		cable_tension = 1.0 if (smash or kit.winching) else (0.78 if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45))
+		cable_tension = (1.0 if hauling else 0.78) if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45)
 		cable_radius = TAUT_RADIUS if taut else SLACK_RADIUS
-		var color := live.lightened(TAUT_LIGHTEN) if taut else live.darkened(SLACK_DIM)
-		if smash:
+		var color := live.lightened(TAUT_LIGHTEN) if taut else live.lightened(0.09)
+		if casting:
+			cable_tension = 0.0
+			color = live.lightened(0.25)
+		elif smash:
 			color = EventKinds.line_color("smash_committed").lightened(FlashGuard.whiten(1.0 - clampf(_smash_age / SMASH_FLASH, 0.0, 1.0)))
 		var slack := maxf(kit.rope - gap - TAUT_MARGIN, 0.0)
 		var target_sag := 0.0 if taut else minf(sqrt(3.0 * slack * gap / 8.0), MAX_SAG)
-		if fresh or smash or kit.on_body or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+		if casting:
+			_sag = minf(0.8, gap * 0.03) * sin(PI * cast_progress)
+		elif bite or smash or kit.on_body or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
 			_sag = target_sag
 		else:
 			_sag = move_toward(_sag, target_sag, delta * (TAKE_UP_SPEED if taut else FALL_SPEED))
-		if fresh:
-			_trigger_bite_spark(kit.anchor)
+		if bite:
+			_trigger_bite_spark(cable_tip)
 			if cable_solver != null:
 				cable_solver.trigger_bite(1.0 if kit.on_body else 0.7)
 		if cable_solver != null:
-			cable_solver.step(delta, ball, kit.anchor, taut)
+			cable_solver.step(delta, ball, cable_tip, taut)
 		var shimmer := 0.0 if MotionPrefs.reduced_motion else (0.14 * sin(_clock * TAU * FlashGuard.rate(6.0)) * cable_tension)
 		_cable_material.albedo_color = color.lightened(clampf(0.18 * cable_tension + shimmer, 0.0, 0.5))
 		_cable_material.emission_enabled = true
 		_cable_material.emission = color
 		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension) if cable_tension > 0.5 else 0.0
-		var pts := _solve_points(ball, kit.anchor, _sag, taut)
+		var pts := _solve_points(ball, cable_tip, _sag, taut)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
+		if casting:
+			_bridle_reach = 0.0
+		else:
+			_draw_bridle(pts, centre, bank, _sag, delta)
 		if not kit.on_body and flight_head != null:
-			if fresh or not flight_head.visible:
-				flight_head.set_mode("world", fresh, MotionPrefs.reduced_motion)
+			if not casting and (bite or not flight_head.visible):
+				flight_head.set_mode("world", bite, MotionPrefs.reduced_motion)
 			show_flight_head = true
-			flight_tip = kit.anchor
-			flight_dir = kit.anchor - ball
-			flight_live = true
+			flight_tip = cable_tip
+			flight_dir = toward - ball
+			flight_live = not casting
 	elif _broke_age >= 0.0:
 		cable_tension = 0.0
 		_cable_material.emission_enabled = true
@@ -532,10 +652,12 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.albedo_color = live
 		_cable_material.emission_energy_multiplier = 0.0
 		var tip := _gone_anchor.lerp(ball, t)
+		cable_tip = tip
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
 		var pts := _solve_points(ball, tip, 0.0, false)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
+		_draw_bridle(pts, centre, bank, 0.0, delta)
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = _gone_anchor - ball
@@ -547,6 +669,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.albedo_color = Color(EventKinds.line_color("dry_fire"), 1.0 - slack * 0.6)
 		_cable_material.emission_energy_multiplier = 0.0
 		var tip := ball + _dry_dir * reach
+		cable_tip = tip
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
 		var pts := _solve_points(ball, tip, slack * DRY_SAG, false)
@@ -571,10 +694,9 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			var spark_col := live.lightened(0.35)
 			bite_spark.visible = true
 			bite_spark.global_position = _bite_spark_at
-			var s := 1.15 if MotionPrefs.reduced_motion else lerpf(0.65, 2.25, u)
-			bite_spark.scale = Vector3.ONE * s
-			if not MotionPrefs.reduced_motion:
-				bite_spark.rotate_y(delta * 9.0)
+			var size := 1.15 if MotionPrefs.reduced_motion else lerpf(1.7, 4.2, 1.0 - (1.0 - u) * (1.0 - u))
+			var spokes := Basis(Vector3.RIGHT, -atan2(1.0, 0.45))
+			bite_spark.global_basis = (_line_lens().global_basis * spokes).scaled(Vector3.ONE * size)
 			_bite_spark_mat.albedo_color = Color(spark_col.r, spark_col.g, spark_col.b, FlashGuard.alpha(1.0 - u))
 			_bite_spark_mat.emission = spark_col
 			_bite_spark_mat.emission_energy_multiplier = FlashGuard.spike(1.0, 3.2 * (1.0 - u * 0.6))
@@ -592,17 +714,42 @@ func _solve_points(from: Vector3, to: Vector3, sag: float, taut: bool) -> Array[
 	return points
 
 
-func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float, ink: ImmediateMesh = null) -> void:
+func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float, ink: ImmediateMesh = null, steps := SEGMENTS) -> void:
 	var points: Array[Vector3] = []
-	for i in SEGMENTS + 1:
-		var f := float(i) / float(SEGMENTS)
-		points.append(from.lerp(to, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f))
+	for index in steps + 1:
+		var part := float(index) / float(steps)
+		points.append(from.lerp(to, part) + Vector3.DOWN * sag * 4.0 * part * (1.0 - part))
 	_ribbon_points(mesh, points, radius, ink)
 
 
 func _line_lens() -> Camera3D:
 	var active := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return active if active != null else camera
+
+
+func _draw_bridle(points: Array[Vector3], centre: Vector3, bank: Basis, sag: float, delta: float) -> void:
+	var target := 0.0 if _let_go_age >= 0.0 else BRIDLE_REACH
+	var travel := BRIDLE_REACH * delta / BRIDLE_TRAVEL_TIME
+	_bridle_reach = target if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion) else move_toward(_bridle_reach, target, travel)
+	var reach := minf(_bridle_reach, cable_origin.distance_to(cable_tip) * 0.5)
+	if reach < 0.001:
+		return
+	for index in range(1, points.size()):
+		var start := points[index - 1]
+		var segment := points[index] - start
+		var length := segment.length()
+		if length < reach:
+			reach -= length
+			continue
+		var joint := start + segment * (reach / length)
+		var axis := segment / length
+		_swage.global_position = joint
+		_swage.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
+		_swage.visible = true
+		for angle in [-BRIDLE_ANGLE, BRIDLE_ANGLE]:
+			var root := fairlead_point(centre, _fairlead_yaw + angle, bank)
+			_ribbon(cable.mesh, root, joint, sag * 0.125, STAY_RADIUS, _cable_ink, 5)
+		return
 
 
 func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null) -> void:
@@ -627,9 +774,10 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		if ink != null:
 			if index > 0:
 				to_tip -= points[index - 1].distance_to(point)
-			half = minf(half, TAUT_MAX_PX * 0.5 * pixel * radius / TAUT_RADIUS)
+			var scale_px := 0.5 * pixel * radius / TAUT_RADIUS
+			half = clampf(radius, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
 			var backing := point - (to_eye / dist) * 0.014
-			var edge := side * (half + INK_PX * pixel)
+			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0))
 			ink.surface_add_vertex(backing + edge)
 			ink.surface_add_vertex(backing - edge)
 			mesh.surface_set_uv(Vector2(0.0, to_tip / SERVING_SPACING))
@@ -678,26 +826,31 @@ func _draw_hanger(centre: Vector3, delta: float) -> void:
 func _draw_lock(kit) -> void:
 	var mesh: ImmediateMesh = brackets.mesh
 	mesh.clear_surfaces()
-	var locked: bool = _state == "locked" and not kit.hooked
+	var casting := cast_progress < 1.0
+	var locked: bool = casting or (_state == "locked" and not kit.hooked)
 	brackets.visible = locked
 	if not locked:
 		lock_scale = 1.0
 		return
-	var at: Vector3 = kit.aim.get("point", Vector3.ZERO)
+	var at: Vector3 = _cast_socket if casting else kit.aim.get("socket", kit.aim.get("point", Vector3.ZERO))
 	var closing := LOCK_FROM_SCALE - (LOCK_FROM_SCALE - 1.0) * clampf(_lock_age / LOCK_CLOSE, 0.0, 1.0)
-	lock_scale = closing * motion_factor("locked")
-	var depth := maxf(camera.global_position.distance_to(at), 0.5)
+	lock_scale = lerpf(1.0, 0.7, cast_progress) if casting else closing * motion_factor("locked")
+	var lens := _line_lens()
+	var depth := maxf(lens.global_position.distance_to(at), 0.5)
 	var half := (BRACKET_BASE + depth * BRACKET_PER_METRE) * lock_scale
 	_bracket_material.albedo_color = EventKinds.line_color("locked")
-	var right := camera.global_basis.x
-	var up := camera.global_basis.y
-	var width := MARK_PX * depth / focal_px()
+	var right := lens.global_basis.x
+	var up := lens.global_basis.y
+	var width := MARK_PX * depth / focal_px(lens)
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for corner in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
 		var tip: Vector3 = at + (right * corner.x + up * corner.y) * half
 		var reach := half * BRACKET_TICK * 2.0
 		_bar(mesh, tip, tip - right * corner.x * reach, up, width)
 		_bar(mesh, tip, tip - up * corner.y * reach, right, width)
+	if casting:
+		mesh.surface_end()
+		return
 	var lock_grip := String(kit.aim.get("grip", ""))
 	if lock_grip == "flail":
 		_hook_mark(mesh, at - up * half * HOOK_DROP, right, up, half * HOOK_SIZE, width)
@@ -776,7 +929,7 @@ func _add_ink_underlay(parent_node: MeshInstance3D, label: String, over := true)
 
 func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 	var on_body: bool = kit.hooked and kit.on_body
-	var on_world: bool = kit.hooked and not kit.on_body
+	var on_world: bool = kit.hooked and not kit.on_body and cast_progress >= 1.0
 	if on_body:
 		_seat_barb(kit, ball, delta)
 	else:
@@ -790,9 +943,12 @@ func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 	if on_world:
 		_ring_material.albedo_color = EventKinds.line_color("latched_world")
 		var r := POST_RING * motion_factor("latched_world")
-		_circle(ring, kit.anchor, r, ball)
+		if _bite_spark_age >= 0.0 and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+			r *= 1.0 + 0.48 * pow(1.0 - _bite_spark_age / BITE_SPARK_TIME, 2.0)
+		var eye := _line_lens().global_position
+		_circle(ring, cable_tip, r, eye)
 		if ring_ink != null:
-			_circle(ring_ink.mesh as ImmediateMesh, kit.anchor, r, ball, 2.2)
+			_circle(ring_ink.mesh as ImmediateMesh, cable_tip, r, eye, 2.2)
 	if on_body and collar != null:
 		var grip := String(snap.get("grip", kit.grip))
 		var mesh: ImmediateMesh = collar.mesh
