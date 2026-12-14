@@ -1,6 +1,8 @@
 extends RefCounted
 
 const BallState := preload("res://src/movement/ball_state.gd")
+const SpillwayWake := preload("res://src/presentation/spillway_wake.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 enum { SAND, SLICK, TAILINGS, BASALT, CINDER, CLOUD, WATER, METAL }
@@ -148,6 +150,12 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		imprint = contact
 		return
 	if not state.grounded:
+		return
+	# The thin wash covers dry ground without changing its gameplay material.
+	# Its moving surface already paints the foam, including the entry ring.
+	if WorldFx.on_water() and absf(point.y - height) <= 0.32:
+		kind = WATER
+		point.y = height + SpillwayWake.FILM_M
 		return
 	if _world != null and _world.get("cinder_heat") != null and not _world.cinder_heat.material_at(at).is_empty():
 		surface = "slag"

@@ -5,6 +5,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
@@ -233,6 +234,14 @@ func _water(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	contact.clear()
 	roll.clear()
 	roll.contact = true
+	roll.kind = RollResponse.WATER
+	state.velocity = Vector3.FORWARD * 18.0
+	var fx := WorldFx.install(root, 1)
+	fx.steer_wake(at, 0.12, state.velocity, true)
+	contact.step(dt, at, state, roll)
+	t.check(label + "a sheet supplies the spray while the shadow follows", contact.visible
+		and fx.wake.any(func(p): return p.emitting) and not dust.visible)
+	fx.free()
 	roll.kind = RollResponse.CINDER
 	contact.press(roll, 1.0)
 	t.check(label + "even a planted slam scatters the local surface", dust.visible

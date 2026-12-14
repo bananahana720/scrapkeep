@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const DustSquall := preload("res://src/world/dust_squall.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
@@ -168,6 +169,20 @@ func _tread(hz: int) -> void:
 	t.check(label + "vertical displacement alone never cuts a rut", not track.visible)
 	track.clear()
 	t.check(label + "clearing the run clears all tracks", not track.visible and pool.visible_instance_count == 0)
+	var fx := WorldFx.install(root, 1)
+	soil.kind = "sandstone"
+	soil.level = 0.0
+	fx.steer_wake(at, 0.12, Vector3.ZERO, true)
+	press.call(at)
+	press.call(at + Vector3.FORWARD)
+	t.check(label + "the wash colours the shell without printing over the foam", response.kind == RollResponse.WATER
+		and response.contact and not track.visible and is_equal_approx(response.point.y, 0.12))
+	fx.steer_wake(at, NAN, Vector3.ZERO)
+	press.call(at + Vector3.FORWARD * 2.0)
+	t.check(label + "the dry bank starts with a clean footprint", response.kind == RollResponse.SLICK and not track.visible)
+	press.call(at + Vector3.FORWARD * 3.0)
+	t.check(label + "the next dry stride presses the bank", track.visible)
+	fx.free()
 	track.free()
 
 
