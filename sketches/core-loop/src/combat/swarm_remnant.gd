@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const Roster := preload("res://src/combat/roster.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
@@ -136,7 +137,7 @@ func seam_lit() -> bool:
 
 
 func commit_formation_lane(from: Vector3, heading: Vector3, lane_length: float, lane_width: float) -> Node3D:
-	var lane := _commit_lane(Threat.Type.LANE, from, heading, lane_length, lane_width)
+	var lane := _commit_lane(Threat.Type.LANE, from, heading, lane_length, lane_width, 3.5, Swarm.LOCK_WARN)
 	lane.owner_voice = String(Roster.faction(Roster.SWARM)["voice"])
 	lane.mechanic_tag = String(Roster.row("swarm_remnant")["tag"])
 	return lane

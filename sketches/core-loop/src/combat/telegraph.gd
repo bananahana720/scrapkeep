@@ -43,6 +43,7 @@ var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
 var _fine_lines := false
+var _crowd_rush := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
 var _bound_centre := Vector3.ZERO
@@ -100,7 +101,7 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node.type = threat_type
 	node.shape = Shape.LANE
@@ -109,6 +110,7 @@ static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, hea
 	node.dir = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 	node.length = lane_length
 	node.width = lane_width
+	node.warn_seconds = rush_warn
 	node.reach_up = reach
 	node.center = Vector3(from.x, ground_under(terrain_ref, from), from.z)
 	parent.add_child(node)
@@ -234,7 +236,8 @@ func _horde_active() -> bool:
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
-	var skip_repaint := _painter != null and _last_painted_progress >= 0.0 \
+	# Two near-simultaneous rushes must agree on which one fires first on this tick.
+	var skip_repaint := not _crowd_rush and _painter != null and _last_painted_progress >= 0.0 \
 		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
 	if skip_repaint:
 		if type == Threat.Type.WAVE:
@@ -259,12 +262,18 @@ func land() -> void:
 	if not is_inside_tree() or not is_hostile():
 		return
 	var floor: bool = _painter != null
-	Threat.flash(get_parent(), descriptor(), center.y, LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	var d := descriptor()
+	if _crowd_rush:
+		# A dash kicks up dirt at takeoff. A full lane of cracks would keep marking spent ground.
+		d["length"] = minf(length, 1.0)
+	Threat.flash(get_parent(), d, center.y, LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 
 
 func run_body(along: float, reach: float) -> void:
 	_body_m = along
 	_body_reach = reach
+	if _crowd_rush:
+		_painter.rush_body(along, reach)
 
 
 func descriptor() -> Dictionary:
@@ -346,6 +355,8 @@ func _build() -> void:
 		add_to_group(Threat.GROUP)
 		if is_inside_tree():
 			_fine_lines = Threat.close_crowd(get_tree(), center)
+			_crowd_rush = _fine_lines and type == Threat.Type.LANE and shape == Shape.LANE \
+				and warn_seconds > 0.0 and _horde_active() and Threat.soft()
 	global_position = center + Vector3.UP * LIFT
 	if not Threat.valid(type):
 		push_error("telegraph committed without an attack type")
@@ -369,7 +380,9 @@ func _build() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
-	if _driven:
+	if _crowd_rush:
+		_painter.paint_rush(Threat.rush_marks(d))
+	elif _driven:
 		var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
 		_painter.paint(base_marks + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
 	else:
@@ -388,6 +401,9 @@ func _repaint() -> void:
 		return
 	_last_painted_progress = progress
 	_last_painted_age = age
+	if _crowd_rush:
+		_painter.rush_phase(length, width * 0.5, progress, remaining_warn())
+		return
 	var d := descriptor()
 	if _driven:
 		_painter.drive(Threat.drive(d))

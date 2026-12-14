@@ -1,0 +1,231 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const Swarm := preload("res://src/combat/swarm.gd")
+const SwarmRemnant := preload("res://src/combat/swarm_remnant.gd")
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const Density := preload("res://src/presentation/density.gd")
+
+var _t := T.new("horde_lane_warning_test")
+var _stage := Node3D.new()
+var _camera := Camera3D.new()
+
+
+class Flat:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _lane(seconds: float) -> Node3D:
+	var lane := Telegraph.lane(_stage, Flat.new(), Threat.Type.LANE, Vector3.FORWARD * 5.5, Vector3.BACK,
+		11.0, 2.8, 3.5, seconds)
+	lane.lands_on_live = false
+	return lane
+
+
+func _run() -> void:
+	var old_look := Threat.look()
+	var old_fill := Density.last_published
+	var had_horde := root.has_meta("horde_active")
+	var old_horde = root.get_meta("horde_active", false)
+	root.add_child(_stage)
+	_stage.add_child(_camera)
+	_camera.current = true
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = 14.0
+	_camera.position = Vector3(0, 18, 0)
+	_camera.look_at(Vector3.ZERO, Vector3.FORWARD)
+	Threat.set_look("tape")
+	Density.publish_fill_scale(Density.FILL_FLOOR)
+	root.set_meta("horde_active", false)
+	var solo := _lane(Chaser.WINDUP)
+	_t.check("An isolated attacker keeps its ordinary outlined lane", solo.painter().vertex_count("base") > 0)
+	solo.free()
+	root.set_meta("horde_active", true)
+	for i in 25:
+		var actor := Node3D.new()
+		_stage.add_child(actor)
+		actor.add_to_group("enemy")
+	var ordinary := _lane(0.0)
+	_t.check("Other lane attacks keep their own marks in a horde", ordinary.painter().vertex_count("base") > 0)
+	ordinary.free()
+	Threat.Painter.warm_env(_stage)
+	var built := Threat.Painter.materials_built
+	var lead := SwarmRemnant.new()
+	lead.setup(null, Flat.new(), _stage, Callable(), 1.0)
+	_stage.add_child(lead)
+	lead.set_hitstop_frozen(true)
+	lead.hide()
+	var dive := lead.commit_formation_lane(Vector3.LEFT * 5.5, Vector3.RIGHT, 11.0, 2.8)
+	dive.lands_on_live = false
+	var rush := _lane(Chaser.WINDUP)
+	rush.run_body(0.0, 2.4)
+	for mark in [rush, dive]:
+		var painter = mark.painter()
+		_t.check("Crowd rushes drop the separate intersecting rails", painter.vertex_count("base") == 0)
+		_t.check("The attacking end still marks jump height", painter.vertex_count("fence") > 0 \
+			and mark.screen_bound_box().end.y >= mark.reach_up)
+		var passes := []
+		for view: MeshInstance3D in painter.get_children():
+			if view.get_instance_shader_parameter("phase") != null:
+				passes.append(view)
+		_t.check("The two passes share one folded mesh and material", passes.size() == 2 \
+			and passes[0].mesh != null and passes[0].mesh == passes[1].mesh \
+			and passes[0].material_override == passes[1].material_override)
+		_t.check("The wind-up keeps its exact hit boundary", mark.contains(mark.end_point()) \
+			and not mark.contains(mark.end_point() + mark.dir * 0.01))
+	for hz in [60, 90, 120]:
+		for tick in int(hz * 0.4) + 1:
+			rush.set_progress(tick / (hz * Chaser.WINDUP))
+			dive.set_progress(tick / (hz * Swarm.LOCK_WARN))
+		_t.near("At %d Hz the lunge has 0.2 seconds left" % hz, rush.remaining_warn(), 0.2)
+		_t.near("At %d Hz the formation has 0.8 seconds left" % hz, dive.remaining_warn(), 0.8)
+	if DisplayServer.get_name() != "headless":
+		await _pixels(rush, dive)
+	rush.set_progress(1.0)
+	dive.set_progress(1.0)
+	_t.eq("Crossing, charging and striking use warmed materials", Threat.Painter.materials_built, built)
+	rush.free()
+	lead.drop_formation_lane()
+	lead.free()
+	await _chaser_read()
+	_stage.free()
+	if had_horde:
+		root.set_meta("horde_active", old_horde)
+	else:
+		root.remove_meta("horde_active")
+	Density.publish_fill_scale(old_fill)
+	Threat.set_look(old_look)
+	await process_frame
+	quit(_t.verdict())
+
+
+func _frame() -> Image:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+func _sample(image: Image, x: float, z: float) -> Color:
+	var screen := _camera.unproject_position(Vector3(x, Telegraph.LIFT, z))
+	var at := Vector2i(screen * Vector2(image.get_size()) / root.get_visible_rect().size)
+	return image.get_pixelv(at)
+
+
+func _difference(a: Image, b: Image, x: float, z: float) -> float:
+	var one := _sample(a, x, z)
+	var two := _sample(b, x, z)
+	return absf(one.r - two.r) + absf(one.g - two.g) + absf(one.b - two.b)
+
+
+func _pixels(rush: Node3D, dive: Node3D) -> void:
+	# The longer formation is further through its animation, yet still lands later.
+	rush.set_progress(0.72)
+	dive.set_progress(0.78)
+	_t.check("Strike order differs from progress order", rush.progress < dive.progress and rush.remaining_warn() < dive.remaining_warn())
+	for sign_x in [-1.0, 1.0]:
+		_camera.position = Vector3(sign_x * 7.0, 18.0, 4.0)
+		_camera.look_at(Vector3.ZERO)
+		rush.hide()
+		dive.hide()
+		var bare := await _frame()
+		dive.show()
+		var late := await _frame()
+		dive.hide()
+		rush.show()
+		var early := await _frame()
+		dive.show()
+		var crossing := await _frame()
+		_t.check("The planted late border is visible on its own", _difference(late, bare, 0.0, 1.32) > 0.12)
+		_t.check("The overlap takes one fill from the sooner strike", _difference(crossing, early, 0.0, 0.0) < 0.025 \
+			and _difference(crossing, late, 0.0, 0.0) > 0.03)
+		_t.check("A later border cannot cross that fill", _difference(crossing, early, 0.0, 1.32) < 0.025)
+		_t.check("Only the outside perimeter remains", _difference(crossing, bare, 3.0, 1.32) > 0.12 \
+			and _difference(crossing, bare, 3.0, 1.6) < 0.02)
+		dive.set_progress(0.99)
+		var swapped := await _frame()
+		rush.hide()
+		var first := await _frame()
+		_t.check("The dive takes the crossing when it becomes imminent", _difference(swapped, first, 0.0, 0.0) < 0.025 \
+			and _difference(swapped, early, 0.0, 0.0) > 0.03)
+		dive.set_progress(0.78)
+	# A 24 ms change is enough to move the dive ahead of the lunge. Waiting for
+	# a full five percent of the animation would leave the wrong arrow on top.
+	rush.show()
+	rush.set_progress(0.55)
+	dive.set_progress(0.77)
+	var before := await _frame()
+	dive.set_progress(0.79)
+	var after := await _frame()
+	rush.hide()
+	var alone := await _frame()
+	_t.check("A close change of order takes effect on the next frame",
+		_difference(before, alone, 0.0, 0.71) > 0.15 and _difference(after, alone, 0.0, 0.71) < 0.025)
+	dive.hide()
+	var ground := await _frame()
+	rush.show()
+	rush.set_progress(1.0)
+	rush.run_body(8.0, 2.4)
+	var charged := await _frame()
+	_t.check("Spent dirt clears behind the moving body", _difference(charged, ground, 0.0, -2.0) < 0.02)
+	_t.check("The body still warns ahead of contact", _difference(charged, ground, 0.0, 3.0) > 0.05)
+	_t.check("The painted retreat changes no committed hit shape", rush.contains(Vector3(0.0, 0.0, -2.0)))
+
+
+func _chaser_read() -> void:
+	var unit := Chaser.new()
+	unit.setup(null, null, null, Callable(), 1.0)
+	_stage.add_child(unit)
+	unit.rotation.y = PI
+	var body := unit.visual_root().get_node("ChaserBody/ChaserBody") as MeshInstance3D
+	var batch := HordeSkin.new().capture(unit.visual_root())
+	for mesh: Mesh in [body.mesh, batch]:
+		var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var hull := false
+		var visor := false
+		for color in colors:
+			hull = hull or (color.b > color.r * 2.0 and color.b > 0.15)
+			visor = visor or (color.r > 0.5 and color.g > 0.25 and color.b < 0.15)
+		_t.check("Blue steel and the brass visor survive the distance change", hull and visor)
+	if DisplayServer.get_name() == "headless":
+		return
+	_camera.position = Vector3(0, 0, 8)
+	_camera.look_at(Vector3.ZERO)
+	_camera.size = 3.5
+	var key := DirectionalLight3D.new()
+	_stage.add_child(key)
+	key.rotation_degrees = Vector3(-35, -30, 0)
+	unit.flash()
+	await physics_frame
+	await physics_frame
+	unit.set_hitstop_frozen(true)
+	unit.position = Vector3.ZERO
+	_t.check("The sampled hit is near its peak", unit.flash_amount() > 0.83)
+	var painted := await _frame()
+	var flooded := body.get_active_material(0).duplicate() as ShaderMaterial
+	flooded.set_shader_parameter("mask_reaction", false)
+	body.set_surface_override_material(0, flooded)
+	var control := _white_share(await _frame())
+	var masked := _white_share(painted)
+	_t.check("An unmasked hit washes out the whole face", control > 0.75, str(control))
+	_t.check("The lit visor stays small enough to leave the armour and sight slit visible",
+		masked > 0.01 and masked < 0.25, str(masked))
+
+
+func _white_share(image: Image) -> float:
+	var bright := 0
+	for x in range(-10, 11):
+		for y in range(-11, 17):
+			var screen := _camera.unproject_position(Vector3(0.05 * x, 0.05 * y, 0.0))
+			var at := Vector2i(screen * Vector2(image.get_size()) / root.get_visible_rect().size)
+			var pixel := image.get_pixelv(at)
+			if minf(pixel.r, minf(pixel.g, pixel.b)) > 0.85:
+				bright += 1
+	return float(bright) / (21 * 28)

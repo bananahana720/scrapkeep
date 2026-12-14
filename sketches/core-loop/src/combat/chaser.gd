@@ -23,6 +23,8 @@ const INTERRUPT := 10.0
 const HP := 60.0
 const SCRAP := 3
 const ACCENT := Color("ffb070")
+const BODY_PAINT := Color("3c658c")
+const HULL_GLOW := 0.12
 
 const REAR_SHIFT := Vector3(0.0, 0.3, 0.7)
 const REAR_PITCH := 42.0
@@ -108,7 +110,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_cue_clock = 0.0
 	_cue_painted = false
 	_parts_off_rest = false
-	_base_color = Palette.RUST
+	_base_color = BODY_PAINT
 	if _mesh != null and is_instance_valid(_mesh):
 		_steers_far_mesh = _mesh
 		_mesh.rotation = Vector3.ZERO
@@ -119,7 +121,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_apply_rest_look()
 		return
 	if _material == null:
-		_material = Palette.solid(Palette.RUST)
+		_material = Palette.solid(BODY_PAINT)
 	var col_shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = radius
@@ -132,6 +134,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_visual_parent().add_child(_mesh)
 	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
 		"use_vertex_color": true,
+		"mask_reaction": true,
 		"tex_scale": 0.5,
 		"roughness": 0.8,
 		"metallic": 0.0,
@@ -228,9 +231,15 @@ static func _parts() -> Array:
 				_warned_asset = true
 				push_warning("chaser: surface has no material; using default finish")
 			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				body = i
-			var color := Palette.RUST if slot == "fleet_paint" else (Palette.BRASS if slot == "requisition_tag" else Palette.CHARCOAL)
+			# Vertex alpha weights the wind-up and hit light. Keep the slit dark
+			# inside the bright visor so a charging face still has a direction.
+			var color := Color(Palette.CHARCOAL, 0.0)
+			match slot:
+				"fleet_paint":
+					body = i
+					color = Color(BODY_PAINT, HULL_GLOW)
+				"requisition_tag":
+					color = Palette.BRASS
 			skin.add_surface(mesh, i, Transform3D.IDENTITY, color)
 			mesh.surface_set_material(i, visor if slot == "requisition_tag" else charcoal)
 		if body >= 0:
@@ -478,7 +487,7 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
-	_commit_lane(Threat.Type.LANE, global_position, to_ball, LUNGE_LENGTH, LUNGE_WIDTH).run_body(0.0, hit_reach())
+	_commit_lane(Threat.Type.LANE, global_position, to_ball, LUNGE_LENGTH, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
 
 
 func _begin_vault() -> void:
