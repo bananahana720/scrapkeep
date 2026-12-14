@@ -1815,7 +1815,6 @@ async function main() {
   const baseCacheFile = path.join(
     path.resolve(root, git(["rev-parse", "--git-common-dir"])),
     "sketch-fast",
-    // Earlier verdicts may have used the head's import cache in the base checkout.
     `base-runs-v2-${baseTreeId}.json`,
   );
   const binaryStat = existsSync(binary) ? statSync(binary) : null;
@@ -1841,7 +1840,6 @@ async function main() {
     if (cancel.cancelled || shouldStop()) return null;
     baseImport ??= inLane(async () => {
       if (shouldStop()) return false;
-      // This checkout starts cold. Never let head-only imports affect the comparison.
       const imported = await importForFast(baseSketch, `${SKETCH} (base)`, 600_000, log);
       return imported.ok;
     });
