@@ -6,6 +6,7 @@ const SurgeRun := preload("res://src/world/surge_run.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
 const ScrapStampede := preload("res://src/world/scrap_stampede.gd")
 const TerrainEvent := preload("res://src/world/terrain_event.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -75,10 +76,10 @@ var _park_gap_s := Vector2i.ZERO
 
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
 	rng.seed = seed_value
-	var mix: Dictionary = def.get("event_mix", {})
 	if "park" in map and not map.park.is_empty():
-		_build_park(map.park, height, mix)
+		_build_park(map.park, height, ParkDefs.EVENT_RHYTHMS.get(def.get("map", ""), {}))
 		return
+	var mix: Dictionary = def.get("event_mix", {})
 	if mix.is_empty():
 		return
 	if mix.has("flood") and not map.basin.is_empty():
@@ -424,6 +425,9 @@ func _park_state(row: Dictionary, weather: bool) -> Dictionary:
 
 
 func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dictionary, facts: Array) -> void:
+	# Correct accumulation drift only on paced timelines. A raw site's lead
+	# remains a strict lower bound when the caller drives the event directly.
+	var now := stage_time + (PARK_CLOCK_SLACK_S if _park_gap_s != Vector2i.ZERO else 0.0)
 	_park_tier = int(context.get("clock_tier", _park_tier))
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
@@ -435,15 +439,15 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if state.phase == LIVE:
 			_park_step_live(state, delta, ball, velocity, ctx, facts)
 	for state in _park_states:
-		if state.phase != ANNOUNCED or stage_time + PARK_CLOCK_SLACK_S < state.due_s:
+		if state.phase != ANNOUNCED or now < state.due_s:
 			continue
-		if stage_time + PARK_CLOCK_SLACK_S < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
+		if now < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
 			state.holding = true
 			continue
 		if state.holding and not state.weather and state.row.telegraph.on_bar:
 			state.due_s = _park_downbeat(stage_time, ctx)
 			state.holding = false
-			if stage_time + PARK_CLOCK_SLACK_S < state.due_s:
+			if now < state.due_s:
 				continue
 		state.phase = LIVE
 		state.live_elapsed_s = 0.0
@@ -454,12 +458,12 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if not state.weather:
 			facts.append(_park_world(state, PARK_LAND_FACTS[state.row.telegraph.form], "land"))
 		facts.append(_park_fact(state, "started"))
-	if stage_time + PARK_CLOCK_SLACK_S < _park_quiet_until:
+	if now < _park_quiet_until:
 		return
 	var candidates := []
 	var total := 0.0
 	for state in _park_states:
-		if state.phase not in [WAITING, COOLDOWN] or stage_time + PARK_CLOCK_SLACK_S < state.ready_s or not _park_triggered(state):
+		if state.phase not in [WAITING, COOLDOWN] or now < state.ready_s or not _park_triggered(state):
 			continue
 		var weight := _park_weight(state)
 		if weight > 0.0:

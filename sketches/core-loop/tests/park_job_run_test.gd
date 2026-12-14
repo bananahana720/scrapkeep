@@ -3,6 +3,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,7 +35,10 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	var hz_before := Engine.physics_ticks_per_second
 	var seed_n := 0
-	while seed_n < 64 and LockRows.job("park_sinkhole", seed_n) != LockRows.HAULER:
+	var authored := Modifier.authored(game.ctx.terrain.map_for(4))
+	while seed_n < 64:
+		if LockRows.job("park_sinkhole", seed_n) == LockRows.HAULER and Modifier.pick(seed_n, 4, authored).get("fx", "") != "":
+			break
 		seed_n += 1
 	game.run.run_seed = seed_n
 	game.run.pocket_draw_cache = {}
@@ -90,6 +94,7 @@ func _front(game, hz: int) -> void:
 	var tag := "%d Hz " % hz
 	var env: Environment = game.ctx.terrain.environment
 	var before := [env.fog_enabled, env.fog_density, env.fog_light_color]
+	var modifier: String = game.world.activities.stage_modifier.get("fx", "")
 	var director = game.world.events
 	var front: Dictionary = game.ctx.terrain.map().park.weather_rows[1]
 	var landed := false
@@ -117,5 +122,4 @@ func _front(game, hz: int) -> void:
 	else:
 		t.check(tag + "the monsoon finishes naturally", ended)
 	t.eq(tag + "the previous environment returns", [env.fog_enabled, env.fog_density, env.fog_light_color], before)
-	if is_instance_valid(WorldFx.current):
-		t.eq(tag + "the modifier returns", WorldFx.current.overlay_kind, game.world.activities.stage_modifier.get("fx", ""))
+	t.check(tag + "the modifier returns", modifier != "" and is_instance_valid(WorldFx.current) and WorldFx.current.overlay_kind == modifier, modifier)

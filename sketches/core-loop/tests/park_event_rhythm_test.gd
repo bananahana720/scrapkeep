@@ -18,11 +18,12 @@ func _initialize() -> void:
 		var def := ParkDefs.of(stage)
 		var map := Map.new()
 		map.park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % def.map))
+		var first_s: Vector2i = ParkDefs.EVENT_RHYTHMS[def.map].first_s
 		var firsts := {}
 		for seed_n in [7, 24, 81, 99]:
 			var warning := _first(seed_n, def, map)
 			firsts[warning] = true
-			t.check("%s gives a seeded opening before tier one" % def.map, warning >= def.event_mix.first_s.x and warning <= def.event_mix.first_s.y, str(warning))
+			t.check("%s gives a seeded opening before tier one" % def.map, warning >= first_s.x and warning <= first_s.y, str(warning))
 		t.check("%s opening varies" % def.map, firsts.size() > 1, str(firsts))
 		var reference := []
 		for hz in [60, 90, 120]:
@@ -52,6 +53,7 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int) -> Array:
 	var director := _director(7, def, map)
 	var warnings := []
 	var started := {}
+	var gap_s: Vector2i = ParkDefs.EVENT_RHYTHMS[def.map].gap_s
 	var last := -INF
 	var spaced := true
 	var lead_ok := true
@@ -62,7 +64,7 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int) -> Array:
 		var tier := 0 if frame < 30 * hz else 3
 		for fact in director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": tier, "pilot_lines": []}):
 			if fact.kind == "announced" and fact.row.trigger.on == "clock_tier":
-				spaced = spaced and fact.time_s - last >= def.event_mix.gap_s.x - 0.000001
+				spaced = spaced and fact.time_s - last >= gap_s.x - 0.000001
 				last = fact.time_s
 				var lead: float = fact.row.lead_s if fact.family == "weather" else fact.row.telegraph.lead_s
 				lead_ok = lead_ok and fact.seconds >= lead - 0.000001

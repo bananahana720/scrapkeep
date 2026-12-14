@@ -205,19 +205,23 @@ const WORLD_FINDS := {
 	},
 }
 
+# A park's opening warning and the time between ordinary threats, in seconds.
+const EVENT_RHYTHMS := {
+	"park_dam": {"opening": "plunge_pool_flood", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
+	"park_flume": {"opening": "hollow_trestle_collapse", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_pit": {"opening": "tailings_slump", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
+	"park_sinkhole": {"opening": "cenote_drain", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
+	"park_islands": {"opening": "fin_rim_collapse", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
+	"park_crown": {"opening": "needle_strikes", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+}
+
 const PARKS := [
-	{"map": "park_dam",
-		"event_mix": {"opening": "plunge_pool_flood", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)}},
-	{"map": "park_flume", "name": "The Flume",
-		"event_mix": {"opening": "hollow_trestle_collapse", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)}},
-	{"map": "park_pit", "packs": PACKS_DIG_BASE,
-		"event_mix": {"opening": "tailings_slump", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)}},
-	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE,
-		"event_mix": {"opening": "cenote_drain", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)}},
-	{"map": "park_islands", "packs": PACKS_DRAFT_BASE,
-		"event_mix": {"opening": "fin_rim_collapse", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)}},
-	{"map": "park_crown", "packs": PACKS_CROWN_BASE,
-		"event_mix": {"opening": "needle_strikes", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)}},
+	{"map": "park_dam"},
+	{"map": "park_flume", "name": "The Flume"},
+	{"map": "park_pit", "packs": PACKS_DIG_BASE},
+	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
+	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
+	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
 ]
 
 static var DEFS: Array
