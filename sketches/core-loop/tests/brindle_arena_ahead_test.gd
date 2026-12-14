@@ -62,7 +62,8 @@ func _run() -> void:
 	_t.check("the yard built ahead is on the game bus once the bowl enters", yard != null
 		and _game.events.fight_phase_changed.is_connected(yard._on_fight_phase) and _game.events.boss_defeated.is_connected(yard._on_rout))
 	_t.check("the entry dresses the ship with the fortress read ahead",
-		boss.ship != null and boss.ship.model == fortress and fortress.get_parent() == boss.ship)
+		boss.ship != null and is_instance_valid(fortress) and boss.ship.model == fortress
+		and fortress.is_inside_tree() and boss.ship.is_ancestor_of(fortress))
 	_t.check("the entry took the fortress; the scooter waits for its phase",
 		not Requisition._ahead.has(Requisition.model_path) and Requisition._ahead.has(Requisition.scooter_path) and BowlDress._ahead.is_empty())
 	var scooter: Node3D = Requisition._ahead.get(Requisition.scooter_path)
