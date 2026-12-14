@@ -66,6 +66,7 @@ var _scatter_mat: StandardMaterial3D
 
 var _far_proxies := {}
 var _proxy_meshes := {}
+var _view_filtered := false
 
 
 static func for_root(root_node: Node) -> RefCounted:
@@ -266,6 +267,18 @@ func has_dressing(kind: String) -> bool:
 	return _proxy_meshes.has(kind)
 
 
+func present_proxies(crowded: bool) -> void:
+	if _far_proxies.is_empty() or (not crowded and not _view_filtered):
+		return
+	var cam := _root.get_viewport().get_camera_3d() if crowded else null
+	var planes: Array[Plane] = []
+	if cam != null:
+		planes = cam.get_frustum()
+	_view_filtered = not planes.is_empty()
+	for batch: InstanceBuffer in _far_proxies.values():
+		batch.fit_view(planes)
+
+
 func far_proxy_draw_count() -> int:
 	var draws := 0
 	for batch in _far_proxies.values():
@@ -320,6 +333,7 @@ func clear() -> void:
 			mmi.queue_free()
 	_far_proxies.clear()
 	_proxy_meshes.clear()
+	_view_filtered = false
 
 
 func detach() -> void:

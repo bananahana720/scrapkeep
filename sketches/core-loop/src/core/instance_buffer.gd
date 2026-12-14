@@ -59,6 +59,50 @@ func follow_slot(slot: int, xf: Transform3D) -> void:
 	multimesh.set_instance_transform(slot, xf)
 
 
+func _place(slot: int, body: Node3D, xf: Transform3D) -> void:
+	_bodies[slot] = body
+	_slots[body] = slot
+	if "proxy_slot" in body:
+		body.proxy_slot = slot
+	follow_slot(slot, xf)
+	multimesh.reset_instance_physics_interpolation(slot)
+
+
+# One MultiMesh draw submits its entire visible prefix, even if only one hull
+# is on screen. Keep hidden slots live so a camera turn needs no new bodies.
+func fit_view(planes: Array[Plane]) -> void:
+	var shown := multimesh.visible_instance_count
+	var end := _poses.size()
+	if not planes.is_empty() and end > 0:
+		var hull := multimesh.mesh.get_aabb()
+		var slot := 0
+		while slot < end:
+			if not _in_view(planes, _poses[slot] * hull, slot < shown):
+				end -= 1
+				while slot < end and not _in_view(planes, _poses[end] * hull, end < shown):
+					end -= 1
+				if slot == end:
+					break
+				var outgoing := _bodies[slot]
+				var pose_out := _poses[slot]
+				_place(slot, _bodies[end], _poses[end])
+				_place(end, outgoing, pose_out)
+			slot += 1
+	if end != shown:
+		multimesh.visible_instance_count = end
+
+
+static func _in_view(planes: Array[Plane], box: AABB, shown: bool) -> bool:
+	var centre := box.get_center()
+	# Allow motion between physics poses. Release a departing hull later than
+	# an incoming one so the two never trade slots on every edge crossing.
+	var reach := box.size.length() * 0.5 + (2.5 if shown else 1.5)
+	for plane in planes:
+		if plane.distance_to(centre) > reach:
+			return false
+	return true
+
+
 func detach(body: Node3D) -> void:
 	var slot: int = _slots.get(body, -1)
 	if slot < 0:
@@ -68,14 +112,7 @@ func detach(body: Node3D) -> void:
 		body.proxy_slot = -1
 	var last := _bodies.size() - 1
 	if slot != last:
-		var moved := _bodies[last]
-		_bodies[slot] = moved
-		_slots[moved] = slot
-		if "proxy_slot" in moved:
-			moved.proxy_slot = slot
-		_poses[slot] = _poses[last]
-		multimesh.set_instance_transform(slot, _poses[slot])
-		multimesh.reset_instance_physics_interpolation(slot)
+		_place(slot, _bodies[last], _poses[last])
 	_bodies.pop_back()
 	_poses.pop_back()
 	multimesh.visible_instance_count = last
