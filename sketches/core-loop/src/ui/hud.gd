@@ -50,15 +50,17 @@ const RunState := preload("res://src/core/run_state.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 
 class CogChip extends Control:
+	const IconShapes := preload("res://src/core/icon_shapes.gd")
 	const ICON := "res_scrap"
 	const COLOR := Palette.STEEL
 	const HOOK_ICON := "res_heft"
 	const WIDTH := 80.0
-	const PIN_WIDTH := 52.0
+	const PIN_WIDTH := 60.0
 	const PAD_X := 10.0
 
 	var amount := 0
 	var hook_class := 0
+	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,8 +76,7 @@ class CogChip extends Control:
 		if heft_class == hook_class:
 			return
 		hook_class = heft_class
-		custom_minimum_size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
-		size = custom_minimum_size
+		size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
 		queue_redraw()
 
 	func drawn_words() -> PackedStringArray:
@@ -88,10 +89,11 @@ class CogChip extends Control:
 		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
 
 	func _draw() -> void:
-		UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
+		UiDraw.pill(self, Rect2(Vector2.ZERO, size).grow(-2.0), UiDraw.TRACK, Palette.COPPER)
 		var mid := size.y * 0.5
-		UiDraw.icon(self, Icons.texture(ICON), Rect2(Vector2(PAD_X, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(ICON, COLOR))
-		UiDraw.text(self, PAD_X + 25.0, mid, str(amount), UiTokens.BODY, Palette.SAND, true)
+		UiDraw.icon(self, _gear, Rect2(Vector2(3.0, mid - 16.0), Vector2(32.0, 32.0)), COLOR)
+		var font_size := UiTokens.BODY if amount < 1000 else UiTokens.CAPTION
+		UiDraw.text(self, PAD_X + 25.0, mid, str(amount), font_size, Palette.SAND, true)
 		if hook_class > 0:
 			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
 			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
@@ -145,10 +147,9 @@ const TOAST_WIDTH := 800.0
 const MARGIN := 18.0
 const BOTTOM_GAP := float(UiTokens.GAP_L)
 const WALLET_GAP := float(UiTokens.GAP_XS)
-const HEALTH_BAR := 190.0
-const HEALTH_WORD := "HEALTH"
+const HEALTH_BAR := 360.0
 const ARMOR_WORD := "ARMOUR"
-const LOW_HEALTH := 0.25
+const LOW_HEALTH := Gauge.LOW_HEALTH
 const FIELD_ARGS := {
 	"stage_cleared": "stage",
 	"event_announced": "event",
@@ -223,7 +224,7 @@ var _detour_site = null
 var _detour_ticked = null
 var _detour_done := Objectives.Done.new()
 var _site = null
-const ARMOR_BAR := 120.0
+const ARMOR_BAR := HEALTH_BAR
 const ARMOR_FLASH := 0.35
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
@@ -520,7 +521,7 @@ func setup(game_ref) -> void:
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
 	_speed = SpeedGlyph.new()
 	instruments.add_child(_speed)
-	_health = Gauge.new("res_health", HEALTH_BAR, true, HEALTH_WORD)
+	_health = Gauge.new("res_health", HEALTH_BAR, true)
 	instruments.add_child(_health)
 	_armor = Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)
 	instruments.add_child(_armor)
@@ -629,6 +630,8 @@ func setup(game_ref) -> void:
 		_threat = 0
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
+		_hud_last_armor_share = -1.0
+		_armor_flash = 0.0
 		part_name.clear()
 		_health.clear()
 		_armor.clear())
@@ -1279,7 +1282,6 @@ func layout(size: Vector2) -> void:
 	_laid_out = size
 	if damage_numbers != null:
 		damage_numbers.size = size
-	_laid_pieces = _piece_sizes()
 	layout_runs += 1
 	var top := ScreenRegions.rect("top", size)
 	var toasts := ScreenRegions.rect("toasts", size)
@@ -1318,22 +1320,18 @@ func layout(size: Vector2) -> void:
 		ability_bar.position = Vector2((size.x - bar_size.x) * 0.5, bar_y)
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
 		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
-			_health.position = Vector2(ability_bar.position.x - BOTTOM_GAP - _health.size.x, slot_mid - _health.bar_mid())
-			_armor.position = Vector2(_health.position.x - BOTTOM_GAP - _armor.size.x, slot_mid - _armor.bar_mid())
-			var left_gauge_x := _armor.position.x if _armor.visible else _health.position.x
-			_companion.position = Vector2(left_gauge_x - BOTTOM_GAP - _companion.size.x, slot_mid - _companion.size.y * 0.5)
-			_speed.position = Vector2(MARGIN, slot_mid - _speed.size.y * 0.5)
-			_cogs.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, slot_mid - _cogs.size.y * 0.5)
-			var gauges_from := _companion.position.x if _companion.visible else left_gauge_x
-			if _cogs.position.x + _cogs.size.x + BOTTOM_GAP > gauges_from:
-				var pair := _speed.size.y + WALLET_GAP + _cogs.size.y
-				var pair_y := slot_mid - pair * 0.5
-				if pair_y < bottom.position.y or pair_y + pair > bottom.end.y:
-					pair_y = bottom.position.y + (bottom.size.y - pair) * 0.5
-				_speed.position.y = pair_y
-				_cogs.position = Vector2(MARGIN, _speed.position.y + _speed.size.y + WALLET_GAP)
-				if _companion.visible and _cogs.position.x + _cogs.size.x + BOTTOM_GAP > _companion.position.x:
-					_companion.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, _speed.position.y + (_speed.size.y - _companion.size.y) * 0.5)
+			# Reserve the hook even while empty so pinning it never shrinks a live health bar.
+			var room: float = ability_bar.position.x - MARGIN - BOTTOM_GAP - UiTokens.GAP_S - CogChip.WIDTH - CogChip.PIN_WIDTH
+			_health.fit_width(room)
+			_armor.fit_width(room)
+			var middle := bottom.get_center().y
+			_health.position = Vector2(MARGIN, middle + WALLET_GAP * 0.5)
+			_armor.position = Vector2(MARGIN, middle - WALLET_GAP * 0.5 - _armor.size.y)
+			var column := MARGIN + _health.size.x + UiTokens.GAP_S
+			_speed.position = Vector2(column, _armor.position.y + (_armor.size.y - _speed.size.y) * 0.5)
+			_cogs.position = Vector2(column, _health.position.y + (_health.size.y - _cogs.size.y) * 0.5)
+			_companion.position = Vector2(column + _speed.size.x + UiTokens.GAP_S,
+				_speed.position.y + (_speed.size.y - _companion.size.y) * 0.5)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
 	if pickup_lines != null:
@@ -1343,6 +1341,7 @@ func layout(size: Vector2) -> void:
 		if consumable_slot != null:
 			var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
 			consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
+	_laid_pieces = _piece_sizes()
 
 
 func _piece_sizes_match() -> bool:
@@ -1779,9 +1778,6 @@ var _hud_last_cogs := -1
 var _hud_last_hook := -1
 var _hud_last_tier := -1
 var _hud_last_tip := "__unset__"
-var _hud_last_hp_share := -1.0
-var _hud_last_cap := -1.0
-var _hud_last_low_hp := false
 var _hud_last_armor_share := -1.0
 var _hud_last_armor_flash := false
 var _hud_last_armor_vis := -1
@@ -1943,17 +1939,7 @@ func _process(delta: float) -> void:
 		var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
 		_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
 
-	var full: float = maxf(1.0, run.max_hp + HullMark.held(run))
-	var cap_share: float = run.max_hp / full
-	var hp_share: float = clampf(run.hp / full, 0.0, 1.0)
-	var low_hp: bool = hp_share <= LOW_HEALTH
-	if absf(cap_share - _hud_last_cap) > 0.0005:
-		_hud_last_cap = cap_share
-		_health.set_cap(cap_share, EventKinds.color("warden_engaged"))
-	if absf(hp_share - _hud_last_hp_share) > 0.0005 or low_hp != _hud_last_low_hp:
-		_hud_last_hp_share = hp_share
-		_hud_last_low_hp = low_hp
-		_health.set_reading(hp_share, Palette.SAND, "", low_hp, EventKinds.color("player_hit"))
+	_health.set_health(run.hp, run.max_hp, HullMark.held(run))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		_armor_flash = maxf(0.0, _armor_flash - step_dt)

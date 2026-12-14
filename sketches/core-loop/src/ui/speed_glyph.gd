@@ -32,9 +32,8 @@ func drawn_marks() -> bool:
 
 
 func _draw() -> void:
-	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
-	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
-	var lit := UiTokens.lift_contrast(SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)], fleet_fill, 4.5)
+	UiDraw.pill(self, Rect2(Vector2.ZERO, size).grow(-3.0), UiDraw.TRACK, UiTokens.hand_edge(UiTokens.Hand.KEEPER))
+	var lit := UiTokens.lift_contrast(SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)], UiDraw.TRACK, 4.5)
 	var out_pts := PackedVector2Array()
 	var fill_pts := PackedVector2Array()
 	var fill_cols := PackedColorArray()
