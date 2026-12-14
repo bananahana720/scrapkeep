@@ -110,7 +110,7 @@
       "judge": "end-of-run and victory moments: the boss defeat payoff, the reward ceremony, the run summary, a sense of earned payoff",
       "bar": "Hades II; Astro Bot; Returnal",
       "areas": "presentation reward_ceremony, victory_lap, ui reward_view, results and summary screens, the victory flow",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; boss; wait 150; warden break; wait 20; mark reward; wait 210; mark end; quit"
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; stage 2; wait 30; tune final_world 1; hud off; boss; vel 0 0 0; wait 125; boss 4; vel 16.45 35.8 35.33; cam high; cam yaw 60; cam pitch -16; cam distance 12.5; cam lift -0.75; cam spin -9; wait 54; mark reward; wait 180; mark end; quit"
     }
   ]
 }
