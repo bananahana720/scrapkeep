@@ -85,7 +85,8 @@ func _samples() -> void:
 	var values := []
 	var rears := []
 	var right := []
-	var plate: Node3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var plate: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	var plate_rest := plate.transform
 	for progress in [0.0, 0.5, 1.0]:
 		enemy._t = enemy.warn_seconds * progress
@@ -109,10 +110,12 @@ func _samples() -> void:
 		"both complete arm/fist pads travel %.3f m in enemy space; torso rears %.3f degrees" % [_pad(enemy, 0).length(), _rear(enemy)])
 	_skinned_pads(enemy)
 	_arms(enemy)
+	_mask_pose(plate, rig, true)
 	_t.check("plate untouched", plate.transform == plate_rest, "plate layers and PlateCrack stay at rest")
 	enemy.phase = enemy.Phase.LIVE
 	enemy._t = 0.08
 	enemy._pose()
+	_mask_pose(plate, rig, false)
 	_t.check("pads plant", absf(_pad(enemy, 0).y + 0.47) < 0.00001 and _rear(enemy) == 0.0,
 		"0.08 seconds after release; pad offset %.3f m, fist bottom at -1.1 m" % _pad(enemy, 0).y)
 	enemy._t = 0.14
@@ -122,6 +125,33 @@ func _samples() -> void:
 	enemy._pose()
 	_t.check("WB-4 cycle rest", _rest(enemy), "all joint poses at rest on the first roam frame")
 	enemy.free()
+
+
+func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
+	var arrays := plate.mesh.surface_get_arrays(0)
+	var bound := plate.skin != null and plate.get_node(plate.skeleton) == rig and arrays[Mesh.ARRAY_BONES] != null
+	_t.check("armor rides the slam rig", bound)
+	if not bound:
+		return
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var snout := false
+	var chin := false
+	var fists := [false, false]
+	var follows := true
+	for vertex in points.size():
+		var point := points[vertex]
+		var travel := _skinned_vertex(plate, rig, arrays, vertex) - point
+		if point.z > 1.5 and absf(point.x) < 0.44 and point.y > -0.31:
+			snout = true
+			follows = follows and (travel.y > 0.3 if raised else travel.length() < TOLERANCE)
+		elif point.z > 1.2 and point.y < -0.55:
+			chin = true
+			follows = follows and travel.length() < TOLERANCE
+		elif absf(point.x) > 1.3:
+			fists[int(point.x > 0.0)] = true
+			follows = follows and absf(travel.y - (2.5 if raised else -0.47)) < TOLERANCE
+	_t.check("snout opens above fixed jaw; gauntlets track both fists", snout and chin and fists.all(func(found): return found) and follows,
+		"raised=%s, snout=%s, chin=%s, fists=%s, follow=%s" % [raised, snout, chin, fists, follows])
 
 
 func _cycle() -> void:
