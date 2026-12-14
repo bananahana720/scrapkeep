@@ -54,6 +54,7 @@ func _process(_delta: float) -> bool:
 	_check_fallbacks(context)
 	_check_tarn(context, claw)
 	_check_strikes(context)
+	_check_ride(context)
 	_check_weight(context)
 	_check_tools(context)
 	_check_splice(context)
@@ -329,6 +330,57 @@ func _check_strikes(context: Dictionary) -> void:
 	events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 2, 10.0)
 	rig.step(0.1)
 	_t.check("finisher contact flashes both knuckles", left.get_node("KnuckleSpark").visible and right.get_node("KnuckleSpark").visible)
+	record.pod.free()
+
+
+func _check_ride(context: Dictionary) -> void:
+	var record := _shell("tarn")
+	var juice := Node3D.new()
+	record.pod.add_child(juice)
+	record.player.juice = juice
+	Signature.fit(record, context)
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var bank := record.pod.get_node("CarrierBank") as Node3D
+	var pilot := record.pilot as Node3D
+	var ear := pilot.find_child("OcellusLeft", true, false) as Node3D
+	var rest := pilot.transform
+	for rate in [60, 90, 120]:
+		juice.position.y = -0.4
+		context.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+		_advance(rig, rate, 1)
+		_t.check("seat clears compressed rim %d Hz" % rate, pilot.position.y + juice.position.y > rest.origin.y - 0.22 and ear.rotation.x < -0.2)
+		juice.position.y = 0.0
+		_advance(rig, rate, 2)
+		_t.check("shoulders and ears rebound %d Hz" % rate, pilot.position.y > rest.origin.y + 0.06 and ear.rotation.x > 0.2)
+		_advance(rig, rate, 4)
+		_t.check("shoulders settle %d Hz" % rate, pilot.transform.is_equal_approx(rest) and is_zero_approx(ear.rotation.x))
+		record.player.state.contact_normal = Vector3(0.6, 0.8, 0)
+		record.player.state.velocity = Vector3(0, 16, -20)
+		_advance(rig, rate, 1)
+		_t.check("bump rolls and loads seat %d Hz" % rate, pilot.rotation.z > 0.12 and pilot.position.y < rest.origin.y - 0.03)
+		_advance(rig, rate, 1)
+		_t.check("bump reverses lean %d Hz" % rate, pilot.rotation.z < -0.03 and pilot.position.y > rest.origin.y)
+		context.events.ultimate_started.emit("redjaw_rend", "arc", Vector3.ZERO, Vector3.UP, 1.0)
+		context.events.ultimate_peak.emit("redjaw_rend", Vector3.UP)
+		var linked := true
+		var clear := true
+		for frame in rate:
+			if frame == int(rate / 2):
+				context.events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 1, 10.0)
+			rig.step(1.0 / rate)
+			for suffix in ["_L", "_R"]:
+				var link := bank.get_node("Hydraulic" + suffix) as Node3D
+				var forearm := bank.get_node("Forearm" + suffix) as Node3D
+				var wrist := bank.get_node("Redjaw" + suffix) as Node3D
+				linked = linked and (link.transform * Vector3.RIGHT).is_equal_approx(forearm.position)
+				linked = linked and (forearm.transform * Vector3.RIGHT).is_equal_approx(wrist.position)
+				clear = clear and _outside_face(wrist, "Sickle") and _outside_face(wrist, "Fang") and _outside_face(wrist, "Rake")
+		_t.check("continuous elbow and wrist %d Hz" % rate, linked)
+		_t.check("both blades and rake stay outside head %d Hz" % rate, clear)
+		record.player.state.velocity = Vector3.ZERO
+		record.player.state.contact_normal = Vector3.UP
+		context.events.stage_content_cleared.emit("test")
+		_t.check("clear resets pilot pose %d Hz" % rate, pilot.transform.is_equal_approx(rest))
 	record.pod.free()
 
 

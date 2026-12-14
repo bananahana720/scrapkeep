@@ -8,6 +8,9 @@ const Outriggers := preload("res://src/presentation/pilot_signature_outriggers.g
 
 var _crests: Array[Node3D] = []
 var _ruff: Node3D
+var _seat: Transform3D
+var _bounce := Vector2.ZERO
+var _last_heave := 0.0
 var _brace_left := 0.0
 var _flex := 0.0
 var _kick := 0.0
@@ -51,6 +54,7 @@ static func fit(record: Dictionary, context) -> void:
 	if Crests.FITTINGS[id].get("gauntlets", false):
 		rig._gauntlets = Gauntlets.fit(pod, events, context.get("spawner"), context.get("root"))
 		if not rig._crests.is_empty():
+			rig._seat = record.pilot.transform
 			rig._ruff = rig._crests[0].get_parent().get_node("TigerRuff")
 		rig.process_priority = 1
 	else:
@@ -100,6 +104,8 @@ func _reset() -> void:
 	if _ruff != null:
 		_ruff.transform = Transform3D.IDENTITY
 	_travel = Vector2.ZERO
+	_bounce = Vector2.ZERO
+	_last_heave = 0.0
 	for crest in _crests:
 		crest.rotation.z = 0.0
 	if _gauntlets != null:
@@ -115,7 +121,7 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	var reduced := MotionPrefs.reduced_motion or bool(_record.get("reduced_pref", false))
-	if _kick > 0.0 or _deployed or _brace_left > 0.0:
+	if _ruff != null or _kick > 0.0 or _deployed or _brace_left > 0.0:
 		_kick = move_toward(_kick, 0.0, delta * 3.8)
 		var fold := _flex * (_kick * _kick - (0.7 if _deployed else 0.0))
 		_brace_left = maxf(0.0, _brace_left - delta)
@@ -149,7 +155,10 @@ func step(delta: float) -> void:
 		var cam := sin(_phase + index * 2.61) * minf(speed / 19.0, 1.0) * 0.13
 		stroke[index] = _travel[index] + cam + _impact * (0.18 * rebound - 0.33 * compress)
 	if _gauntlets != null:
-		stroke += _gauntlets.suspension(grade, delta)
+		var shocks := _gauntlets.suspension(grade, delta)
+		stroke += shocks
+		if _ruff != null:
+			_ride(delta, heave, shocks.x - shocks.y, reduced)
 	if reduced:
 		stroke *= 0.16
 	if _gauntlets != null:
@@ -157,3 +166,25 @@ func step(delta: float) -> void:
 	else:
 		_recoil = move_toward(_recoil, 0.0, delta * 3.8)
 		_outriggers.step(delta, stroke, _phase, _recoil, _deployed, reduced, player)
+
+
+func _ride(delta: float, heave: float, roll: float, reduced: bool) -> void:
+	# A change of vertical speed loads the seat. Steady travel lets it settle.
+	if delta > 0.0:
+		_bounce.y = clampf(_bounce.y + _last_heave - heave, -1.0, 1.0)
+	_last_heave = heave
+	_bounce = _bounce.rotated(-18.0 * delta) * exp(-7.0 * delta)
+	var compress := smoothstep(0.0, 0.07, _impact_age) - smoothstep(0.11, 0.25, _impact_age)
+	var rebound := smoothstep(0.13, 0.27, _impact_age) - smoothstep(0.27, 0.58, _impact_age)
+	var motion := 0.16 if reduced else 1.0
+	var rise := clampf(_bounce.x + _impact * (rebound - compress), -1.0, 1.0) * motion
+	var bank := clampf(roll * 0.6, -0.24, 0.24) * motion
+	var juice: Node3D = _record.player.juice_node()
+	var drop := clampf(-juice.position.y - 0.08, 0.0, 0.28) if juice != null else 0.0
+	var pose := _seat
+	pose.origin.y += 0.17 + drop + 0.085 * rise
+	pose.basis = Basis.from_euler(Vector3(0.19 * rise, 0, bank)) * _seat.basis
+	_record.pilot.transform = pose
+	for ear in _crests:
+		ear.rotation.x = rise * 0.32
+		ear.rotation.z += bank * 0.7

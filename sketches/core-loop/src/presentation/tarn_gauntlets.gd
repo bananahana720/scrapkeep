@@ -9,6 +9,7 @@ enum Stroke { REST, SWEEP, SNAP, PULL, RISE, SLAM, REND, PEAK, HURL, FINISH }
 
 var _arms: Array[Node3D] = []
 var _anchors: Array[Vector3] = []
+var _forearms: Array[Node3D] = []
 var _struts: Array[Node3D] = []
 var _contacts: Contacts
 var _upper: Array[Node3D] = []
@@ -51,8 +52,9 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 		rig._arms.append(arm)
 		rig._anchors.append(arm.position)
 		var link := Forge.mount(bank, "Hydraulic" + suffix, strut)
-		link.position = arm.position - Vector3(signf(arm.position.x) * 0.34, 0.12, 0)
+		link.position = arm.position - Vector3(signf(arm.position.x) * 0.47, 0.29, -0.13)
 		rig._struts.append(link)
+		rig._forearms.append(Forge.mount(bank, "Forearm" + suffix, strut))
 		rig._upper.append(Forge.mount(arm, "Sickle", upper))
 		rig._lower.append(Forge.mount(arm, "Fang", lower))
 		rig._rakes.append(Forge.mount(arm, "Rake", rakes))
@@ -76,7 +78,7 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 
 static func _strut() -> ArrayMesh:
 	var forge := Forge.new()
-	forge.ridge([Vector4(0, 0, 0, 0.084), Vector4(1, 0, 0, 0.07)], Forge.BONE, 0.06)
+	forge.ridge([Vector4(0, 0, 0, 0.102), Vector4(1, 0, 0, 0.089)], Forge.BONE, 0.088)
 	forge.ridge([Vector4(0, 0, 0, 0.125), Vector4(0.53, 0, 0, 0.11)], Forge.RED, 0.104)
 	forge.ridge([Vector4(0.4, 0, 0, 0.13), Vector4(0.55, 0, 0, 0.13)], Forge.GOLD, 0.115)
 	return forge.finish()
@@ -224,6 +226,12 @@ func _land(id: String, _at: Vector3, hits: int, _damage: float) -> void:
 			_flash()
 
 
+static func _connect_link(link: Node3D, end: Vector3) -> void:
+	var reach := end - link.position
+	var up := Vector3.BACK.cross(reach).normalized()
+	link.basis = Basis(reach, up, reach.cross(up).normalized())
+
+
 func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: float, center: Vector3) -> void:
 	_contacts.seat_meter(center)
 	_elapsed += delta
@@ -269,13 +277,18 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 					gape += 0.37 * impact
 					yaw -= 0.37 * impact
 					cut = 1.86 if _stroke == Stroke.FINISH else 1.42
-		var offset := Vector3(side * (absf(stroke[index]) * 0.37 + spread * motion), stroke[index], -stroke[index] * 0.6)
-		_arms[index].position = _anchors[index] + offset
+		# Send the wrist out as the jaws open so the inner blade clears the ears.
+		var roll := clampf(swing * motion + stroke[index] * 0.57, -1.24, 1.24)
+		var extension := smoothstep(0.85, 1.65, absf(roll) + absf(gape) * motion)
+		var reach := absf(stroke[index]) * 0.37 + spread * motion + extension * 0.29
+		var wrist := _anchors[index] + Vector3(side * reach, stroke[index], -stroke[index] * 0.6)
+		_arms[index].position = wrist
 		var link := _struts[index]
-		var reach := _arms[index].position - link.position
-		link.rotation = Vector3(0.0, -atan2(reach.z, reach.x), atan2(reach.y, Vector2(reach.x, reach.z).length()))
-		link.scale.x = reach.length()
-		_arms[index].rotation = Vector3(0, side * yaw * motion, side * (swing * motion + stroke[index] * 0.57))
+		var forearm := _forearms[index]
+		forearm.position = link.position.lerp(wrist, 0.46) + Vector3(side * 0.06, 0.13, 0.12)
+		_connect_link(link, forearm.position)
+		_connect_link(forearm, wrist)
+		_arms[index].rotation = Vector3(0, side * minf(yaw, 0.98) * motion, side * roll)
 		_upper[index].basis = Basis(Vector3.BACK, side * gape * motion).scaled_local(Vector3(side, 1, 1))
 		_lower[index].basis = Basis(Vector3.BACK, -side * gape * motion).scaled_local(Vector3(side, 1, 1))
 		_streak(index, side, cut, reduced)
@@ -292,6 +305,7 @@ func _streak(index: int, side: int, cut: float, reduced: bool) -> void:
 	var outward := _arms[index].basis.transposed().scaled_local(Vector3(side, 1, 1))
 	if rake.visible:
 		var span := _elapsed / duration
+		rake.position = outward * Vector3(0.12, 0.27 * sin(PI * span), 0.0)
 		var direction := -1.0 if _side == 1 or _stroke == Stroke.PEAK else 1.0
 		var arc := Basis(Vector3.BACK, 0.32 - span * 0.68)
 		var width := 1.0 - smoothstep(0.58, 1.0, span) * 0.94
