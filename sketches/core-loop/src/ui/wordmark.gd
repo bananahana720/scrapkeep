@@ -5,6 +5,7 @@ const PATH := "res://assets/ui/wordmark.svg"
 const NAME := "Scrapkeep"
 const ASPECT := 900.0 / 240.0
 const COLUMN := 0.37
+const POSTER_WIDTH := 0.53
 const BACKDROP := Color("0a212bf5")
 const BUTTON := Vector2(384.0, 60.0)
 const THUMP := 0.035
@@ -52,8 +53,11 @@ class Sparks extends Control:
 class MoreChoices extends Button:
 	func _init() -> void:
 		name = "MoreChoices"
+		text = "More"
 		accessibility_name = "More choices"
-		tooltip_text = accessibility_name
+		add_theme_font_size_override("font_size", 20)
+		add_theme_color_override("font_color", Color("ffedc9cc"))
+		add_theme_color_override("font_hover_color", Color("ffcb70"))
 		custom_minimum_size = Vector2(112.0, 52.0)
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -62,12 +66,8 @@ class MoreChoices extends Button:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
 	func _draw() -> void:
-		var lit := has_focus() or is_hovered()
-		var ink := Color("ffcb70") if lit else Color("ffedc9cc")
-		var centre := size * 0.5
-		for side in [-1, 1]:
-			draw_line(centre + Vector2(20 * side, -4), centre + Vector2(42 * side, -4), Color(ink, 0.5), 2.0, true)
-		draw_polyline(PackedVector2Array([centre + Vector2(-12, -5), centre + Vector2(0, 5), centre + Vector2(12, -5)]), ink, 5.0 if lit else 3.0, true)
+		if has_focus() or is_hovered():
+			draw_line(Vector2(24, 43), Vector2(size.x - 24, 43), Color("ffcb70"), 3.0)
 
 
 class PlayPlate extends Node2D:
@@ -118,10 +118,14 @@ static func sidebar() -> ShaderMaterial:
 	surface.shader.code = """shader_type canvas_item;
 render_mode unshaded;
 uniform bool compact = false;
+uniform sampler2D yard : source_color, filter_linear, repeat_disable;
+uniform float poster_width;
 void fragment() {
 	float cut = UV.x + 0.076 * UV.y;
 	if (compact) {
-		COLOR.a *= 1.0 - smoothstep(0.38, 1.0, cut);
+		vec3 paint = texture(yard, UV * vec2(poster_width, 1.0)).rgb;
+		COLOR.rgb = mix(COLOR.rgb, paint, 0.84 - 0.53 * smoothstep(0.48, 1.0, UV.x));
+		COLOR.a *= 1.0 - smoothstep(0.835, 1.0, cut);
 	} else {
 		float grain = fract((UV.x + 1.7 * UV.y) * 2.0);
 		COLOR.rgb += vec3(0.018, 0.066, 0.072) * grain * UV.x;
@@ -132,6 +136,8 @@ void fragment() {
 	}
 }
 """
+	surface.set_shader_parameter("yard", load("res://assets/ui/yard_dawn.svg"))
+	surface.set_shader_parameter("poster_width", POSTER_WIDTH)
 	return surface
 
 
@@ -145,9 +151,11 @@ static func texture() -> Texture2D:
 static func fit_menu(column: VBoxContainer, title: Control, compact := true) -> void:
 	var pixels := column.get_viewport_rect().size
 	var height := minf(149.0, minf(pixels.y * 0.165, pixels.x * 0.093))
+	if compact:
+		height = minf(pixels.y * 0.235, pixels.x * 0.132)
 	title.custom_minimum_size = Vector2(height * ASPECT, height)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.anchor_right = COLUMN
+	column.anchor_right = 0.5 if compact else COLUMN
 	var stack := height + BUTTON.y + 76.0 if compact else 690.0
 	column.offset_top = maxf(10.0, (pixels.y - stack) * 0.5)
 	column.alignment = BoxContainer.ALIGNMENT_BEGIN

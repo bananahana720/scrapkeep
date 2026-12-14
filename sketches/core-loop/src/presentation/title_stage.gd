@@ -21,6 +21,8 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(-0.047, 1.45, 3.5)
+const COCKPIT_FOV := 27.0
+const COCKPIT_LOOK := Vector3(-0.81, 1.42, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0), "portrait": true},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -54,6 +56,7 @@ var _environment: Environment
 var _clock := 0.0
 var _portrait: Node3D
 var _lean: PortraitLean
+var _match_weight := 0.0
 var _deck_skipped := false
 var _warned := {}
 var _flow_state := "title"
@@ -86,7 +89,6 @@ const CREW_AT := [Vector3(-3.02, 0.97, -2.4), Vector3(4.83, 0.97, -4.3), Vector3
 const HERO_SCALE := 1.30
 const PORTRAIT_EXPRESSION := {PilotReactions.MORPH_WINCE: 0.62, PilotReactions.MORPH_CHEER: 1.0, PilotReactions.MORPH_QUIRK: 0.88}
 const SUN_DEPTH := 34.0
-const COCKPIT_DEPTH := 7.38
 const SUN_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never, shadows_disabled;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -196,12 +198,17 @@ func deck_opening() -> bool:
 		and not _deck_skipped and not _reduced_motion() and not looking()
 
 
+func unseal_deck(progress: float) -> void:
+	_match_weight = 1.0 - smoothstep(0.28, 1.0, progress)
+
+
 func skip_deck() -> void:
 	_deck_skipped = intro_hold
 
 
 func release_intro() -> void:
 	intro_hold = false
+	_match_weight = 0.0
 	_deck_skipped = false
 	_intro_idle = 0.0
 
@@ -333,23 +340,23 @@ func stage_environment() -> Environment:
 func frame() -> void:
 	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
-	var close_up := 1.0 - smoothstep(0.0, 1.0, look_weight) if _portrait != null and _flow_state == "title" else 0.0
-	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.28, close_up)
+	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _portrait != null and _flow_state == "title" else 0.0
+	var close_up := _match_weight if deck_opening() and GraphicsPreset.current != "low" else 0.0
+	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.28, hero)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
-	camera.look_at(LOOK.lerp(MATCH_LOOK, close_up) + PUSH_LOOK * rush)
-	camera.fov = lerpf(39.0, MATCH_FOV, close_up) + PUSH_FOV * rush
+	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * rush)
+	camera.fov = lerpf(39.0, lerpf(COCKPIT_FOV, MATCH_FOV, close_up), hero) + PUSH_FOV * rush
 	if look_weight > 0.001 and push <= 0.0:
 		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
-	_hang_sun(close_up)
+	_hang_sun()
 
 
-func _hang_sun(close_up: float) -> void:
+func _hang_sun() -> void:
 	if _disc == null or not camera.is_inside_tree():
 		return
-	var depth := lerpf(SUN_DEPTH, COCKPIT_DEPTH, close_up)
-	var tall := 2.0 * depth * tan(deg_to_rad(camera.fov) * 0.5)
+	var tall := 2.0 * SUN_DEPTH * tan(deg_to_rad(camera.fov) * 0.5)
 	var aspect := float(viewport.size.x) / maxf(1.0, float(viewport.size.y))
-	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * depth)
+	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * SUN_DEPTH)
 	_disc.scale.x = aspect / _disc.texture.get_size().aspect()
 	_disc.pixel_size = tall / float(_disc.texture.get_height())
 	_disc_ink.set_shader_parameter("orbit", look_weight)
@@ -713,6 +720,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 		glance.get_skeleton().add_child(_lean)
 	var live: SkeletonModifier3D = glance.liveliness() if glance != null else PilotLiveliness.attach(fitted.pilot, shell_key)
 	if live != null:
+		HeroAssets.bind_cockpit(live, fitted.pod)
 		live.set("reduced_motion_override", 1 if _reduced_motion() else 0)
 	var morph_drv = PilotReactions.driver_for(fitted.pilot, shell_key)
 	if morph_drv != null:

@@ -72,18 +72,18 @@ func _logo_arrival() -> void:
 		reveal.ready_to_play(false)
 		var step := 1.0 / float(hz)
 		var peak := 0.0
-		for tick in hz:
+		for tick in roundi(hz * 1.1):
 			reveal._process(step)
 			peak = maxf(peak, logo.scale.x)
-		_t.check("the name punches forward at %d Hz" % hz, peak > 1.9 and logo.material != null)
-		_t.near("the name settles large at %d Hz" % hz, logo.scale.x, 1.66, 0.01)
-		for tick in roundi(hz * 0.2):
+		var held := logo.scale.x
+		_t.check("the name punches forward at %d Hz" % hz, peak > held * 1.13 and held > 1.1 and logo.material != null)
+		for tick in roundi(hz * 0.9):
 			reveal._process(step)
-		_t.check("the settled name holds at %d Hz" % hz, reveal.holding())
-		for tick in ceili(hz * (Boot.GROUND_WAIT_S - 1.2)):
+		_t.check("the lit portrait holds the name for the goggle glint at %d Hz" % hz, reveal.holding() and is_equal_approx(logo.scale.x, held))
+		for tick in ceili(hz * (Boot.GROUND_WAIT_S - 2.0)):
 			reveal._process(step)
 		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
-		_t.check("the iris clears inside two seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
+		_t.check("the iris clears in three seconds at %d Hz" % hz, Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.1)
 		reveal.unseal(1.0)
 		_t.check("the name lands in the menu at %d Hz" % hz, logo.scale == Vector2.ONE and logo.rotation == 0.0)
 		reveal.free()
@@ -105,14 +105,14 @@ func _run() -> void:
 	var play := boot.find_child("Play", true, false) as Button
 	var status := boot.find_child("Loading", true, false) as Label
 	var rail := boot.find_children("*", "ProgressBar", true, false)[0] as ProgressBar
-	_t.check("Play is live on the first frame", play.visible and not play.disabled)
+	_t.check("Play is live but leaves the first frame to the name", play.visible and not play.disabled and play.modulate.a == 0.0)
 	play.pressed.emit()
 	await process_frame
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
-	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled)
+	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled and play.modulate.a == 1.0)
 	var logo := boot.find_child("Wordmark", true, false) as TextureRect
-	_t.check("the poster name stays enlarged after layout", logo != null and logo.scale.x > 1.3 and logo.rotation < 0.0)
+	_t.check("the tilted name starts wider than Play", logo != null and logo.size.x * logo.scale.x > play.size.x and logo.rotation < 0.0)
 	var steps: Array[String] = []
 	var early_updates: Array[String] = []
 	var amounts: Array[float] = []
@@ -203,7 +203,8 @@ func _run() -> void:
 	_t.check("no opening plays while the card is up", is_instance_valid(hold_boot) and stage.intro_hold and not stage.intro_playing() and not stage._intro_tried)
 	var menu = hold_game.screens
 	var story: Label = menu.find_children("*", "Label", true, false).filter(func(label): return label.text == menu.said_body()).front()
-	_t.check("only Play is offered during the strike", menu.button_for("start").visible and not menu.button_for("start").disabled
+	var start := menu.button_for("start") as Button
+	_t.check("Play accepts input without covering the strike", start.visible and not start.disabled and start.modulate.a == 0.0
 		and not menu.button_for("camp").visible and not story.visible)
 	frames = 0
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
@@ -213,8 +214,8 @@ func _run() -> void:
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
 	menu._process(6.0)
 	var more := menu.find_child("MoreChoices", true, false) as Button
-	_t.check("the settled portrait keeps Play alone", not stage.deck_opening() and menu.button_for("start").visible
-		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled)
+	_t.check("the settled cockpit invites Play and names the disclosure", not stage.deck_opening() and start.visible and start.modulate.a == 1.0
+		and not menu.button_for("camp").visible and not story.visible and more.visible and not more.disabled and more.text == "More" and more.modulate.a == 1.0)
 	_t.check("the portrait reserves the screen from tune cards", hold_game.ctx.screen_busy.busy())
 	more.pressed.emit()
 	_t.check("more restores every choice and the story together", not more.visible and menu.button_for("camp").has_focus()

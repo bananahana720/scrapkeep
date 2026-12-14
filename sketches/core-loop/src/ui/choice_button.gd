@@ -181,7 +181,7 @@ func _draw() -> void:
 	if waiting:
 		_draw_dots()
 		return
-	if key != "" and not has_meta("primary"):
+	if key != "":
 		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
 
 

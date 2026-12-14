@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -75,9 +76,10 @@ func _run() -> void:
 	await process_frame
 	_t.check("high preset drifts", display.is_processing() and not display.camera.transform.is_equal_approx(before))
 	await _capture(game, "title")
+	await _check_grip(display)
 	_opening_portrait(game, display)
 	GraphicsPreset.apply("low")
-	_t.near("low holds the portrait", display.camera.fov, 11.4, 0.01)
+	_t.near("low holds the whole cockpit", display.camera.fov, display.COCKPIT_FOV, 0.01)
 	before = display.camera.transform
 	await process_frame
 	await process_frame
@@ -137,6 +139,23 @@ func _shape(display: Node, key: StringName) -> float:
 	return -1.0
 
 
+func _check_grip(display: Node) -> void:
+	var shell := display.stage.get_node("SableShell") as Node3D
+	var yoke := shell.find_child("YokeRig", true, false) as Node3D
+	var rig := shell.find_child("PilotGlance", true, false).get_skeleton() as Skeleton3D
+	var hand := rig.find_bone("hand.L")
+	var gaps: Array[float] = []
+	var measure := func():
+		var wrist := yoke.to_local(rig.to_global(rig.get_bone_global_pose(hand).origin))
+		gaps.append(wrist.distance_to(PilotGearKit.YOKE_GRIP_LOCAL_L))
+	rig.skeleton_updated.connect(measure)
+	for tick in 18:
+		display._process(0.2)
+		await process_frame
+	rig.skeleton_updated.disconnect(measure)
+	_t.check("the pilot keeps a fist on the yoke through a breath", gaps.size() >= 2 and gaps.max() < 0.003, str(gaps))
+
+
 func _opening_portrait(game: Node, display: Node) -> void:
 	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
 		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
@@ -145,13 +164,29 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display.frame()
 	var still: Transform3D = display.camera.transform
 	display._process(1.0)
-	_t.check("reduced motion holds a static portrait", display.camera.transform.is_equal_approx(still) and display.camera.fov < 13.0)
+	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
 	game.set_reduced_motion(false)
 	display.intro_hold = true
 	_t.check("the painted fox has a matching portrait", display.deck_opening())
+	display.unseal_deck(0.25)
+	display.frame()
+	_t.near("the iris opens at the painted eye scale", display.camera.fov, 11.4, 0.01)
+	display.unseal_deck(0.6)
+	display.frame()
+	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 15.0 and display.camera.fov < 23.0)
+	display.unseal_deck(1.0)
+	display.frame()
+	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
 	display.release_intro()
 	display._process(6.0)
-	_t.near("the camera stays with the fox after the iris", display.camera.fov, 11.4, 0.01)
+	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
+	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
+	var top: Vector2 = display.camera.unproject_position(core.global_position + Vector3.UP * radius)
+	var bottom: Vector2 = display.camera.unproject_position(core.global_position + Vector3.DOWN * radius)
+	var right: Vector2 = display.camera.unproject_position(core.global_position + display.camera.global_basis.x * radius)
+	var height := float(display.viewport.size.y)
+	_t.check("the entire ball fills the right side", top.y > 0 and bottom.y < height and bottom.y - top.y > height * 0.65
+		and top.x > display.viewport.size.x * 0.65 and right.x < display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
 	display.cast_hero("runner_gunner")
 	display.frame()
 	_t.near("a different pilot keeps the wide shot", display.camera.fov, 39.0, 0.01)

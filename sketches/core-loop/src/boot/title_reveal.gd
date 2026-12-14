@@ -2,8 +2,7 @@ extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const STRIKE_S := 0.76
-const HOLD_END_S := 2.1
-const FORGE_SPEED := 1.62
+const HOLD_END_S := 2.18
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -19,6 +18,7 @@ void fragment() {
 	vec2 offset = UV - centre;
 	vec2 sky = centre + offset * mix(0.93, 1.0, draw_back);
 	vec2 face = centre + offset * mix(0.84, 1.0, draw_back);
+	face.x -= 0.045 * (1.0 - draw_back);
 	float perk = (1.0 - smoothstep(0.0, 0.26, face.y)) * (1.0 - smoothstep(0.83, 0.91, face.x));
 	float ear = smoothstep(0.56, 0.72, face.x);
 	face.x += perk * mix(-0.026, 0.019, ear) * (1.0 - smoothstep(0.0, 0.19, abs(draw_back - 0.23 - 0.1 * ear)));
@@ -134,9 +134,10 @@ func _pose() -> void:
 	var tilt := 1.0 - smoothstep(0.0, 0.54, _opening)
 	var punch := smoothstep(STRIKE_S - 0.12, STRIKE_S + 0.035, _pull)
 	var settle := smoothstep(STRIKE_S + 0.035, STRIKE_S + 0.28, _pull)
-	_title.pivot_offset = _title.size * Vector2(0.075, 1.65)
+	_title.pivot_offset = _title.size * Vector2(0.34, 0.5)
+	_title.position.y = -_title.size.y * 0.31 * tilt
 	_title.rotation = -0.062 * tilt
-	_title.scale = Vector2.ONE * (1.0 + (0.34 + 0.61 * punch - 0.29 * settle) * tilt)
+	_title.scale = Vector2.ONE * (1.0 + (-0.09 + 0.36 * punch - 0.16 * settle) * tilt)
 	if size.x > 0.0 and size.y > 0.0:
 		_print.set_shader_parameter("hub", _hub() / size)
 
@@ -150,7 +151,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_sparks.advance(delta)
 	if _pull >= 0.0:
-		_pull += minf(delta, 1.0 / 30.0) * FORGE_SPEED
+		_pull += minf(delta, 1.0 / 30.0)
 		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.27, _pull))
 		_print.set_shader_parameter("draw_back", smoothstep(0.55, HOLD_END_S, _pull))
 		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S, STRIKE_S + 0.63, _pull))
@@ -173,9 +174,11 @@ func _strike() -> void:
 	var hub := _hub()
 	var burst := clampf((_pull - STRIKE_S + 0.055) / 0.7, 0.0, 1.0)
 	var charge := smoothstep(0.0, STRIKE_S, _pull)
-	var radius := _title.size.y * (0.41 + 0.35 * charge + 1.4 * sqrt(burst))
+	var radius := _title.size.y * (0.29 + 0.25 * charge + sqrt(burst))
 	var gold := Color("ffc252", 1.0 - smoothstep(0.0, 0.58, burst))
 	var turn := _clock * 1.7 + charge * PI
+	if burst <= 0.0:
+		_gather(hub, turn, radius, charge)
 	for side in 3:
 		var angle := turn + TAU * side / 3.0
 		draw_arc(hub, radius, angle, angle + 1.86, 32, gold, 4.0, true)
@@ -193,7 +196,7 @@ func _strike() -> void:
 		for index in 24:
 			var angle := TAU * (index + 0.35 * sin(index * 11.0)) / 24.0
 			var axis := Vector2.from_angle(angle)
-			var length := _title.size.x * (0.36 + 0.28 * spread + 0.12 * cos(index * 17.0))
+			var length := _title.size.x * (0.26 + 0.20 * spread + 0.09 * cos(index * 17.0))
 			var span := axis.orthogonal() * (0.04 + 0.13 * fmod(index * 0.618, 1.0))
 			var scale_to := Vector2(1.55, 0.86) * length
 			var beam := PackedVector2Array([hub, hub + (axis + span) * scale_to, hub + (axis - span) * scale_to])
@@ -209,3 +212,18 @@ func _strike() -> void:
 		rays.append(hub + direction * tip)
 		colors.append(Color(1.0, 0.52 + 0.45 * reach, 0.22 + 0.52 * reach, 1.0 - burst))
 	draw_multiline_colors(rays, colors, 3.0, true)
+
+
+func _gather(hub: Vector2, turn: float, radius: float, charge: float) -> void:
+	var trails := PackedVector2Array()
+	var colors := PackedColorArray()
+	var reach := Vector2(1.0, 0.73)
+	for index in 72:
+		var seed := fmod(index * 0.437, 1.0)
+		var inward := clampf(charge * 1.35 - seed * 0.35, 0.0, 1.0)
+		var angle := TAU * (index % 3) / 3.0 + turn * 0.36 + inward - seed * 1.9 + 0.16 * sin(index * 7.0)
+		var distance := radius + (1.0 - inward) * _title.size.x * (0.12 + 0.45 * seed)
+		trails.append(hub + Vector2.from_angle(angle - 0.08) * (distance + 22.0 * seed) * reach)
+		trails.append(hub + Vector2.from_angle(angle) * distance * reach)
+		colors.append(Color(1.0, 0.54 + 0.4 * seed, 0.24 + 0.5 * seed, sin((0.2 + 0.8 * inward) * PI)))
+	draw_multiline_colors(trails, colors, 3.0, true)

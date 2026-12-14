@@ -1713,7 +1713,7 @@ func _layout_backdrop() -> void:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
 	_title_sparks.visible = _title_more.visible
-	var width := 0.53 if _title_more.visible else Wordmark.COLUMN
+	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
 	_veil.anchor_right = width if title else 1.0
 	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
 	_veil.material = _title_shade if title else null
@@ -1796,6 +1796,13 @@ func _step_title(delta: float) -> void:
 		_layout_backdrop()
 	elif _title_more.visible:
 		_title_sparks.advance(delta)
+		if _title_more.modulate.a < 1.0 and not game.has_meta(&"intro_hold"):
+			_invite(move_toward(_title_more.modulate.a, 1.0, delta * 6.0))
+
+
+func _invite(amount: float) -> void:
+	_title_more.modulate.a = amount
+	_play_plate.host.modulate.a = amount
 
 
 func _title_navigation(event: InputEvent) -> bool:
@@ -1814,6 +1821,7 @@ func _open_title_choices(focus_camp := true) -> void:
 
 func _set_compact_title(compact: bool) -> void:
 	_title_more.visible = compact
+	_invite(0.0 if compact else 1.0)
 	for button in _actions.get_children():
 		button.visible = not compact or button.has_meta("primary")
 	_body.visible = not compact and _body.text != ""
