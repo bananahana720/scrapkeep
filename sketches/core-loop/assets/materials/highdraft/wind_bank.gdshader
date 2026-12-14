@@ -12,6 +12,10 @@ varying float opacity;
 varying vec3 clearance;
 varying flat float bank;
 
+// Upper envelope of all four 128-pixel banks, sampled at the eight
+// subdivisions of the mesh. Clip the empty corners before rasterization.
+const float RIDGE[9] = float[9](42.0, 21.0, 9.0, 3.0, 2.0, 2.0, 5.0, 5.0, 30.0);
+
 void vertex() {
 	// Fade each bank on approach so the ball never flies through a flat card.
 	vec3 center = MODEL_MATRIX[3].xyz;
@@ -27,6 +31,11 @@ void vertex() {
 	vec3 right = INV_VIEW_MATRIX[0].xyz * width;
 	vec3 up = INV_VIEW_MATRIX[1].xyz * height;
 	clearance = vec3(10.0);
+	if (bank > -0.5) {
+		float base = bank > 0.5 ? min(0.86, 0.5 + 6.6 / height) : 0.86;
+		UV.y = mix(RIDGE[int(round(UV.x * 8.0))] / 128.0, base, UV.y);
+		VERTEX.y = 0.5 - UV.y;
+	}
 	if (bank > 0.5) {
 		// Leave a trough between the billows. Sample at the actual vertex so that
 		// even a broad bank facing an oblique camera stays below the landing.

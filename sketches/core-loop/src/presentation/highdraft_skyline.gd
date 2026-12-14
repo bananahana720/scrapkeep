@@ -80,22 +80,25 @@ static func build(parent: Node3D, light: Dictionary, formations: Node) -> Shader
 static func _outcrops(parent: Node3D, label: String, source: MeshInstance3D, material: Material, rows: Array) -> void:
 	if source == null:
 		return
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = source.mesh
-	batch.instance_count = rows.size()
-	var placements: Array[Transform3D] = []
-	for i in rows.size():
-		var row: Array = rows[i]
+	# A single batch spanning the entire park keeps even the cliffs behind
+	# the camera at the nearest cliff's detail. Give each its own bounds.
+	var outcrops := Node3D.new()
+	outcrops.name = label
+	parent.add_child(outcrops)
+	for row in rows:
 		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
-		placements.append(Transform3D(basis, row[0]))
-		batch.set_instance_transform(i, placements[i])
-	_draw(parent, label, batch, material).set_meta("placements", placements)
+		var rock := MeshInstance3D.new()
+		rock.mesh = source.mesh
+		rock.transform = Transform3D(basis, row[0])
+		rock.material_override = material
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		outcrops.add_child(rock)
 
 
 static func _banks(parent: Node3D, material: Material, run: Array) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
+	quad.subdivide_width = 7
 	var rows := BANKS.duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
@@ -109,12 +112,12 @@ static func _banks(parent: Node3D, material: Material, run: Array) -> void:
 		rows.append([run[0].lerp(run[1], 0.5) - Vector3.UP * 3.5, 105, 1, 0.98])
 		# Stagger banks on the descent. Leave the gap over the centre lower than
 		# the billows on either side, so the landing stays in sight.
-		for j in 15:
-			var at: Vector3 = run[0].lerp(run[1], j / 14.0)
+		for j in 11:
+			var at: Vector3 = run[0].lerp(run[1], j / 10.0)
 			for side in [-1, 1]:
 				var offset := Vector3(side * rng.randf_range(23, 34), rng.randf_range(2, 7), rng.randf_range(-7, 7))
-				rows.append([at + offset, rng.randf_range(54, 81), rng.randf_range(16, 27), 0.97])
-			if j > 1 and j < 13:
+				rows.append([at + offset, rng.randf_range(52, 73), rng.randf_range(17, 27), 0.97])
+			if j % 3 == 2:
 				var center := at + Vector3(rng.randf_range(-6, 6), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
 				rows.append([center, 52, rng.randf_range(13, 17), 0.98])
 	var batch := MultiMesh.new()

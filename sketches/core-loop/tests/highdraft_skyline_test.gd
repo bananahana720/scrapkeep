@@ -32,12 +32,12 @@ func _run() -> void:
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
 		for label in ["HangingMesas", "WindNeedles"]:
-			var view := valley.get_node_or_null(label) as MultiMeshInstance3D
+			var view := valley.get_node_or_null(label) as Node3D
 			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
-					view != null and view.multimesh.instance_count > 0):
+					view != null and view.get_child_count() > 0):
 				continue
-			for placement: Transform3D in view.get_meta("placements"):
-				var bounds: AABB = placement * view.multimesh.mesh.get_aabb()
+			for formation: MeshInstance3D in view.get_children():
+				var bounds: AABB = formation.transform * formation.mesh.get_aabb()
 				obstructions.append_array(_blocked(map, bounds))
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
 		var banks := valley.get_node_or_null("WindBanks") as MultiMeshInstance3D
