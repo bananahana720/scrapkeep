@@ -4,6 +4,7 @@ const Layout := preload("res://src/world/camp_layout.gd")
 const Meshes := preload("res://src/world/camp_garden_meshes.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")
 const Crossing := preload("res://src/world/camp_crossing.gd")
+const Banks := preload("res://src/world/camp_banks.gd")
 const FOLLOWERS := 5
 const PADDLERS := 3
 
@@ -13,6 +14,11 @@ class Tender:
 	var home: Vector3
 	var size: float
 	var rest: float
+
+
+class TeaPicker:
+	var body: MeshInstance3D
+	var hand: MeshInstance3D
 
 
 class Rally:
@@ -61,6 +67,7 @@ class Rally:
 
 
 var _tenders: Array[Tender] = []
+var _pickers: Array[TeaPicker] = []
 var _mittens: MultiMesh
 var _rotors: MultiMesh
 var _disc: MeshInstance3D
@@ -70,6 +77,7 @@ var _resting := false
 var _ducklings: MultiMesh
 var _goose: MultiMesh
 var _spray: MultiMesh
+var _steam: MultiMesh
 var _ripples: MultiMesh
 var _bears: MultiMesh
 var _blankets: Array[Transform3D] = []
@@ -121,6 +129,14 @@ func plant(hub) -> void:
 		tender.size = row[3]
 		tender.rest = deg_to_rad(row[2])
 		_tenders.append(tender)
+	for plot: Transform3D in Banks.tea_gardens():
+		var picker := TeaPicker.new()
+		var coat: MultiMesh = coats[_pickers.size() % coats.size()]
+		picker.body = _crossing.resident(self, "TeaPicker" + str(_pickers.size()), coat.mesh as ArrayMesh)
+		picker.body.transform = plot.translated_local(Vector3(-0.82, 0, 0.21)).rotated_local(Vector3.UP, 0.52).scaled_local(Vector3.ONE * 1.17)
+		picker.hand = _crossing.resident(picker.body, "Mitten", _mittens.mesh as ArrayMesh)
+		picker.hand.position = Meshes.SHOULDER
+		_pickers.append(picker)
 	_disc = shapes.flying_disc(self)
 	var fire: Node3D = hub.piece("camp_fire_pit")
 	if fire != null:
@@ -129,6 +145,7 @@ func plant(hub) -> void:
 	_goose = _batch("PostGoose", play.duck(true), 1)
 	_ducklings = _batch("Ducklings", play.duck(false), FOLLOWERS + PADDLERS + Layout.NAPS.size() + 1)
 	_spray = _batch("Spray", play.spray(), PADDLERS * 5)
+	_steam = _batch("Steam", play.spray(Color("fff2d4")), 5)
 	_ripples = _batch("Ripples", play.ripple(), PADDLERS * 2, true)
 	play.bath(self, Layout.BATH)
 	_bears = _batch("Dozers", play.dozer(), Layout.NAPS.size())
@@ -139,7 +156,8 @@ func plant(hub) -> void:
 		rugs.set_instance_transform(_blankets.size(), rug)
 		_blankets.append(rug)
 	var boot := play.boot()
-	_crossing.lay_out(self, _batch("WorkBoots", boot, Crossing.CREW.size() * 2))
+	var feet := _batch("WorkBoots", boot, (Crossing.CREW.size() + Crossing.DEPOTS.size()) * 2)
+	_crossing.lay_out(self, feet, get_node_or_null("Cook") as Node3D)
 	var sleeve := play.sleeve()
 	_decks = _batch("BoardRace", play.deck(), Play.RIDERS.size())
 	_boots = _batch("SkateBoots", boot, Play.RIDERS.size() * 2)
@@ -178,6 +196,7 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 		return
 	_resting = not motion
 	_spray.visible_instance_count = -1 if motion else 0
+	_steam.visible_instance_count = -1 if motion else 0
 	_ripples.visible_instance_count = -1 if motion else 0
 	var time := clock if motion else 0.0
 	for index in _axles.size():
@@ -192,7 +211,7 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 	var local := _to_ridge * visitor if visitor.is_finite() else Vector3.INF
 	_race(time, _sprint.step(time, local, motion))
 	_tumble(time, _spring.step(time, local, motion))
-	for index in Layout.TENDERS.size():
+	for index in _tenders.size() - Layout.PEN_CATCH.size():
 		var tender := _tenders[index]
 		var reach := 0.5 + 0.5 * sin(time * 2.9 + index * 2.39)
 		var axes := Basis(Vector3.UP, tender.rest) * Basis(Vector3.RIGHT, 0.54 * reach)
@@ -203,6 +222,17 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 
 
 func _picnic(time: float) -> void:
+	for index in _pickers.size():
+		var picker := _pickers[index]
+		var pluck := 0.5 + 0.5 * sin(time * (2.1 + 0.17 * index) + index * 2.39)
+		picker.body.rotation.x = 0.54 * pluck
+		picker.hand.basis = Basis(Vector3.RIGHT, 1.6 + pluck) * Basis(Vector3.BACK, -0.66)
+	var spout := Layout.KETTLE + Vector3.UP * 0.18 + Layout.SPOUT.y * 1.16
+	for index in _steam.instance_count:
+		var rise := fposmod(time * 0.89 + index * 0.2, 1.0)
+		var drift := Vector3(-0.55 * rise + 0.11 * sin(time * 4.4 + rise * 7.3), rise * 1.71, 0)
+		var puff := Layout.TEA_TABLE.translated_local(spout + drift)
+		_steam.set_instance_transform(index, puff.scaled_local(Vector3(1.64, 0.78, 1.37) * maxf(0.001, sin(rise * PI))))
 	for index in FOLLOWERS + 1:
 		var angle := time * 0.64 - 1.95 - index * 0.36
 		var waddle := sin(time * (10.0 + index) - index * 1.73)
@@ -349,8 +379,8 @@ func _pose_cub(index: int, seat: Vector3, phase: float, height: float, boost: fl
 
 func _play_catch(time: float) -> void:
 	var beat := fposmod(time * 1.18, 2.0)
-	var left := _catch_hand(Layout.TENDERS.size(), beat)
-	var right := _catch_hand(Layout.TENDERS.size() + 1, fposmod(beat + 1.0, 2.0))
+	var left := _catch_hand(_tenders.size() - 2, beat)
+	var right := _catch_hand(_tenders.size() - 1, fposmod(beat + 1.0, 2.0))
 	var flight := clampf((fmod(beat, 1.0) - 0.21) / 0.79, 0.0, 1.0)
 	var travel := flight if beat < 1.0 else 1.0 - flight
 	_disc.position = left.lerp(right, travel) + Vector3.UP * (7.2 * travel * (1.0 - travel))

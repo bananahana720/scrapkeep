@@ -1,5 +1,6 @@
 extends Node
 
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -82,6 +83,7 @@ const WINK_DELAY := 60.0 / 129.0
 
 const WORD_POOL := 4
 const WORD_LIFE := 0.9
+const HIT_WORD_LIFE := 0.21
 const WORD_SLAM := 0.06
 const WORD_GAP := 0.4
 const WORD_HEIGHT := 3.2
@@ -464,7 +466,8 @@ func _draw_word(slot: Dictionary) -> void:
 	if not reduced_motion and t < WORD_SLAM:
 		size *= lerpf(CROWD_WORD_POP if slot["crowd_hit"] else 1.6, 1.0, t / WORD_SLAM)
 	at = _below_top(slot, at, size)
-	var leave := clampf((t - (life - 0.25)) / 0.25, 0.0, 1.0)
+	var fade := minf(0.25, life * 0.5)
+	var leave := clampf((t - (life - fade)) / maxf(0.0001, fade), 0.0, 1.0)
 	if leave > 0.0:
 		var side := Vector3.RIGHT
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -609,11 +612,14 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_last_hit[id] = _clock
 	var raw_fac = enemy.get("faction")
 	var family := family_of(String(raw_fac)) if raw_fac != null else "fleet"
-	var at := enemy.global_position + Vector3.UP * _lift(enemy)
+	var look := ImpactLook.current(enemy)
+	var at: Vector3 = look.at if not look.is_empty() else enemy.global_position
 	var heavy := force >= 30.0
-	fire(MOMENTS[family]["heavy" if heavy else "hit"], at)
+	var crack: bool = not look.is_empty() and look.split and not look.weight.is_empty()
+	fire(MOMENTS[family]["heavy" if heavy or crack else "hit"], at)
 	if heavy and not PlayerFx.rout_owns_hit(enemy):
-		word(WORDS[family + "_heavy"], at + Vector3.UP * WORD_HEIGHT * 0.6, WORD_TINT[family])
+		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
+		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
 
 
 var _death_fx_frame := -1

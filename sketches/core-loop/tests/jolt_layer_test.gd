@@ -24,7 +24,7 @@ const Intent := preload("res://src/movement/intent.gd")
 # - Its voice loads only if present: a raw RIFF reads as 16-bit mono, and the body carries a
 #   presence loop exactly when the presence file exists.
 
-const EXPECTED_CHECKS := 30
+const EXPECTED_CHECKS := 31
 const OFFSET := Vector3(8.0, 0.0, 3.0)
 const LIMIT := 9.0
 const DT := 1.0 / 60.0
@@ -230,6 +230,8 @@ func _physics_process(delta: float) -> bool:
 		_first_jolt_at = _clock
 		_held_on_jolt = _game.ctx.spawner.fleet.holds.holding()
 		_jammed_on_jolt = player.abilities.jammed()
+		_t.check("a landed pulse lights the coil without flashing the attacking shell", is_zero_approx(_unit.flash_amount()),
+			"hit flash %.3f" % _unit.flash_amount())
 	# Second pulse: lift the ball just before it. Third: start Q 0.2 s before it, inside the wind-up.
 	if live and field != null and field.pulses == 1 and not _lifted and field.lead_fraction() > 0.6:
 		_lifted = true

@@ -14,10 +14,10 @@ const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
 const CHARCOAL := Color("242a28")
 const AMBER := Color("e5a044")
-const FADE_S := 0.66
+const FADE_S := 0.58
 # The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
 # what the card fades onto.
-const GROUND_WAIT_S := TitleReveal.STRIKE_S + 0.04
+const GROUND_WAIT_S := TitleReveal.OPEN_S + 0.04
 # A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
 # thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). While
 # the game loads it draws without vsync, capped at LOAD_FPS, and the project's

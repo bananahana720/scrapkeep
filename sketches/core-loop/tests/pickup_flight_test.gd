@@ -63,6 +63,9 @@ func _run() -> void:
 		_t.near("first catch at %d Hz" % hz, first_arrival, Flight.THROW + Flight.RETURN, dt + 0.0001)
 		_t.near("last catch at %d Hz" % hz, last_arrival, Flight.THROW + Flight.RETURN + 5 * Flight.STAGGER, dt + 0.0001)
 		_t.check("glints expire at %d Hz" % hz, not flight.visible and traces.visible_instance_count == 0)
+		_wreck_origin(flight, hz)
+		_release(flight, hz)
+		_crossing(flight, hz)
 	_follow_ball(flight)
 	flight.clear()
 	flight.credit(Vector3.ONE, 1, 0, false)
@@ -105,3 +108,131 @@ func _follow_ball(flight: Flight) -> void:
 		_t.check("%s stay with their own drop when the first leaves" % batch.name,
 			mm.visible_instance_count > 0 and mm.get_instance_custom_data(0).g == 0.0
 			and samples[0].is_equal_approx(Vector4(-1.0, 0.25, -1.0, 0.54)))
+
+func _wreck_origin(flight: Flight, hz: int) -> void:
+	var dt := 1.0 / hz
+	var drop := Vector3(2.0, 5.0, -1.0)
+	var plates := flight.get_node("Plates") as MultiMeshInstance3D
+	var metal := plates.material_override as ShaderMaterial
+	var trails: ShaderMaterial = flight.get_node("Traces").material_override
+	flight.clear()
+	flight.note_wreck(drop, 1.0, 1.38, 0.12)
+	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	_t.check("a kill alone never pays at %d Hz" % hz, not flight.visible and plates.multimesh.visible_instance_count == 0)
+	flight.credit(Vector3.ZERO, 0, 2, false, 1.0 + dt)
+	flight.credit(Vector3.RIGHT, 2, 0, false, 1.0 + dt)
+	flight.step(0.12 + Flight.REVEAL_GAP + 0.06, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	var rays: PackedVector2Array = metal.get_shader_parameter("fans")
+	var sources: PackedVector4Array = metal.get_shader_parameter("flights")
+	_t.check("metals and trails launch at the downed drone at %d Hz" % hz,
+		Vector3(sources[0].x, sources[0].y, sources[0].z) == drop + Vector3.UP * 0.25
+		and rays[0].x > 1.38 and rays[0].y < 0.4 and rays == trails.get_shader_parameter("fans")
+		and plates.multimesh.visible_instance_count == 2 and flight.get_node("Gears").multimesh.visible_instance_count == 2)
+	flight.clear()
+	flight.note_wreck(Vector3.LEFT, 2.0, 1.38, 0.12)
+	flight.note_wreck(Vector3.LEFT * 3.0, 2.0, 1.0, 0.12)
+	flight.credit(Vector3.ZERO, 1, 0, false, 2.0 + dt)
+	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	rays = metal.get_shader_parameter("fans")
+	_t.check("the nearest heavy shell gives a taller fan at %d Hz" % hz, rays[0].is_equal_approx(Vector2.ONE * 1.38))
+	for fault in ["stale", "far", "reset", "future"]:
+		flight.clear()
+		flight.note_wreck(drop * 4.0 if fault == "far" else drop, 1.0, 1.38, 0.12)
+		if fault == "reset":
+			flight.clear()
+		var clock := 1.0 + Flight.LAUNCH_WINDOW + dt if fault == "stale" else (0.0 if fault == "future" else 1.0)
+		flight.credit(Vector3.ZERO, 1, 0, false, clock)
+		flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+		sources = metal.get_shader_parameter("flights")
+		rays = metal.get_shader_parameter("fans")
+		_t.check("%s wreck cannot hijack a payout at %d Hz" % [fault, hz],
+			sources[0].x == 0.0 and sources[0].y == 0.25 and rays[0] == Vector2.ONE)
+
+
+func _release(flight: Flight, hz: int) -> void:
+	var dt := 1.0 / hz
+	var split := 0.135
+	var scheduled := split + Flight.REVEAL_GAP
+	var plates: MultiMesh = flight.get_node("Plates").multimesh
+	var gears: MultiMesh = flight.get_node("Gears").multimesh
+	var traces: MultiMesh = flight.get_node("Traces").multimesh
+	for delay in [0.0, 0.13, 0.33]:
+		flight.clear()
+		flight.note_wreck(Vector3.RIGHT, 1.0, 1.25, split)
+		flight.credit(Vector3.ZERO, 1, 1, false, 1.0 + delay)
+		var first := INF
+		var first_trace := INF
+		for tick in range(1, ceili(0.42 * hz)):
+			flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+			if plates.visible_instance_count + gears.visible_instance_count > 0:
+				first = minf(first, tick * dt)
+			if traces.visible_instance_count > 0:
+				first_trace = minf(first_trace, tick * dt)
+		var wait := maxf(0.0, scheduled - delay)
+		_t.check("credit at %.2f s reveals metal after the casing at %d Hz" % [delay, hz],
+			first >= wait - 0.00001 and first <= wait + dt + 0.00001 and first == first_trace, str(first))
+	flight.clear()
+	flight.note_wreck(Vector3.LEFT, 2.0, 1.0, split)
+	flight.credit(Vector3.ZERO, 1, 0, false, 2.0)
+	flight.step(0.15, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	flight.note_wreck(Vector3.RIGHT, 2.15, 1.0, split)
+	flight.credit(Vector3.ZERO, 1, 0, false, 2.15)
+	flight.step(scheduled - 0.15 + dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	var first_alone := plates.visible_instance_count == 1
+	flight.step(0.15, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	var sources: PackedVector4Array = flight.get_node("Plates").material_override.get_shader_parameter("flights")
+	_t.check("successive kills have separate launches at %d Hz" % hz, first_alone
+		and plates.visible_instance_count == 2 and sources[0].x < 0.0 and sources[1].x > 0.0)
+	flight.clear()
+	flight.note_wreck(Vector3.RIGHT, 3.0, 1.0, split)
+	flight.credit(Vector3.ZERO, 2, 2, false, 3.0)
+	flight.clear()
+	flight.step(scheduled + dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	_t.check("clear cancels pending arrivals at %d Hz" % hz,
+		not flight.visible and plates.visible_instance_count + gears.visible_instance_count + traces.visible_instance_count == 0)
+
+
+func _crossing(flight: Flight, hz: int) -> void:
+	var dt := 1.0 / hz
+	var split := 0.12
+	var gap := split + Flight.REVEAL_GAP
+	var plates: MultiMesh = flight.get_node("Plates").multimesh
+	var gears: MultiMesh = flight.get_node("Gears").multimesh
+	var start := Vector3.ZERO
+	var second := Vector3.RIGHT * 7.5
+	flight.clear()
+	flight.note_wreck(start, 1.0, 1.0, split)
+	flight.credit(start, 8, 8, false, 1.0)
+	flight.step(0.13, second, Basis.IDENTITY, Vector3.ONE)
+	flight.credit(Vector3.RIGHT * 4.7, 1, 0, false, 1.13)
+	flight.step(0.03, second, Basis.IDENTITY, Vector3.ONE)
+	flight.note_wreck(second, 1.16, 1.0, split)
+	flight.credit(second, 6, 5, false, 1.16)
+	flight.note_wreck(second + Vector3.LEFT, 1.16, 1.0, split)
+	flight.credit(second, 6, 6, false, 1.16)
+	flight.step(dt, second, Basis.IDENTITY, Vector3.ONE)
+	var quiet := plates.visible_instance_count + gears.visible_instance_count == 0
+	flight.step(gap - dt * 2.0, second, Basis.IDENTITY, Vector3.ONE)
+	var first := plates.visible_instance_count == Flight.PER_KIND and gears.visible_instance_count == Flight.PER_KIND
+	flight.step(0.10 + dt, second, Basis.IDENTITY, Vector3.ONE)
+	var paired := plates.visible_instance_count == Flight.PER_KIND + 3 and gears.visible_instance_count == Flight.PER_KIND + 3
+	_t.check("a late scrap cannot steal the next double kill's timing at %d Hz" % hz, quiet and first and paired,
+		"quiet %s, first %s, paired %s" % [quiet, first, paired])
+	flight.clear()
+	flight.credit(second, 1, 0, false, 2.0)
+	flight.step(dt, second, Basis.IDENTITY, Vector3.ONE)
+	flight.note_wreck(second, 2.0 + dt, 1.0, split)
+	flight.credit(second, 4, 4, false, 2.0 + dt)
+	flight.step(0.08, second, Basis.IDENTITY, Vector3.ONE)
+	_t.check("a loose pickup stays separate from the next kill at %d Hz" % hz,
+		plates.visible_instance_count == 1 and gears.visible_instance_count == 0)
+	flight.clear()
+	flight.credit(second, 20, 0, false, 3.0)
+	flight.credit(second + Vector3.RIGHT, 0, 20, false, 3.0)
+	flight.note_wreck(second, 3.0, 1.25, split)
+	flight.credit(second, 2, 2, false, 3.0 + dt)
+	flight.step(gap - dt, second, Basis.IDENTITY, Vector3.ONE)
+	var held := plates.visible_instance_count == 0 and gears.visible_instance_count == 0
+	flight.step(0.1 + dt, second, Basis.IDENTITY, Vector3.ONE)
+	_t.check("a lethal counter-ram pays before the strike but launches once after the split at %d Hz" % hz,
+		held and plates.visible_instance_count == Flight.PER_KIND and gears.visible_instance_count == Flight.PER_KIND)

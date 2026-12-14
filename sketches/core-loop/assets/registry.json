@@ -1983,6 +1983,39 @@
    }
   },
   {
+   "id": "pit_haulage",
+   "path": "res://assets/models/dig/pit_haulage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Suspended trolley, ore bin, hoist cradles and rail."
+   }
+  },
+  {
+   "id": "pit_lodes",
+   "path": "res://assets/models/dig/pit_lodes.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Pendant ore beds with fractured cores of blue mineral."
+   }
+  },
+  {
+   "id": "pit_vault",
+   "path": "res://assets/models/dig/pit_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Windlass, paired ore cages and the vault above the shaft."
+   }
+  },
+  {
    "id": "rim_cut",
    "path": "res://assets/models/dig/rim_cut.glb",
    "class": "park_large",
@@ -2057,6 +2090,50 @@
    "provenance": {
     "recipe": "tools/blender/rim_cut.py",
     "note": "Sandstone banks at the top of the spoil dump."
+   }
+  },
+  {
+   "id": "rim_vault",
+   "path": "res://assets/models/dig/rim_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Fluted limestone, exposed mineral seams and suspended work lights over the wash."
+   }
+  },
+  {
+   "id": "sinkhole_haulage",
+   "path": "res://assets/models/dig/sinkhole_haulage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Suspended trolley, ore bin, hoist cradles and rail."
+   }
+  },
+  {
+   "id": "sinkhole_lodes",
+   "path": "res://assets/models/dig/sinkhole_lodes.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Pendant ore beds with fractured cores of blue mineral."
+   }
+  },
+  {
+   "id": "sinkhole_vault",
+   "path": "res://assets/models/dig/sinkhole_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Windlass, paired ore cages and the vault above the shaft."
    }
   },
   {
@@ -3212,6 +3289,17 @@
    }
   },
   {
+   "id": "highdraft_ferry_cradle",
+   "path": "res://assets/models/highdraft/ferry_cradle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Original underslung ferry hull and four lift fans"
+   }
+  },
+  {
    "id": "island_large",
    "path": "res://assets/models/highdraft/island_large.glb",
    "class": "landform",
@@ -3666,6 +3754,17 @@
    "provenance": {
     "recipe": "tools/blender/highdraft/w3_kit.py",
     "source": "authored Fleet timber A-frame aerial ore tramway tower with sheave wheels (W49-MAPS)"
+   }
+  },
+  {
+   "id": "highdraft_wind_fleet",
+   "path": "res://assets/models/highdraft/wind_fleet.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Original broken wind collector and circling salvage glider"
    }
   },
   {
@@ -45669,6 +45768,7 @@
   "haulage_bed_detail1",
   "haulage_bed_detail2",
   "highdraft_clouds",
+  "highdraft_ferry_cradle",
   "highdraft_w3_balanced_hoodoo",
   "highdraft_w3_deck_post",
   "highdraft_w3_kite_ring",
@@ -45676,6 +45776,7 @@
   "highdraft_w3_ore_bucket",
   "highdraft_w3_shiprock_dike",
   "highdraft_w3_tram_tower",
+  "highdraft_wind_fleet",
   "highdraft_wind_horizon",
   "highdraft_wind_mesas",
   "hooker_clips",

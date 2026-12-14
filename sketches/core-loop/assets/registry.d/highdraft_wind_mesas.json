@@ -1,6 +1,28 @@
 {
  "assets": [
   {
+   "id": "highdraft_ferry_cradle",
+   "path": "res://assets/models/highdraft/ferry_cradle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Original underslung ferry hull and four lift fans"
+   }
+  },
+  {
+   "id": "highdraft_wind_fleet",
+   "path": "res://assets/models/highdraft/wind_fleet.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Original broken wind collector and circling salvage glider"
+   }
+  },
+  {
    "id": "highdraft_wind_mesas",
    "path": "res://assets/models/highdraft/wind_mesas.glb",
    "class": "landform",

@@ -4,6 +4,7 @@ const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
+const CONTOUR_PX := 3.2
 const BACKLIGHT := """shader_type canvas_item;
 render_mode unshaded;
 uniform float strength;
@@ -17,18 +18,26 @@ void fragment() {
 }
 """
 
+const PRINT_MASK := """uniform mat4 to_head;
+varying float inked;
+
+float on_print(vec3 point) {
+	vec3 skull = (to_head * vec4(point, 1.0)).xyz;
+	bool glove = abs(point.x) > 0.20 && point.z < -0.28;
+	return (skull.z > -0.18 && !glove) ? 1.0 : 0.0;
+}
+"""
 const INK := """shader_type spatial;
 render_mode cull_disabled;
+""" + PRINT_MASK + """
 uniform sampler2D portrait : source_color, filter_linear, repeat_disable;
 uniform bool printed;
 uniform bool control;
 uniform float lean;
-uniform mat4 to_head;
 uniform vec3 bridge;
 uniform float glance;
 uniform float blink;
 uniform float coverage;
-varying float inked;
 varying vec2 face;
 varying vec3 panel;
 
@@ -36,9 +45,7 @@ void vertex() {
 	panel = VERTEX;
 	inked = 0.0;
 	if (printed) {
-		vec3 skull = (to_head * vec4(VERTEX, 1.0)).xyz;
-		bool glove = abs(VERTEX.x) > 0.20 && VERTEX.z < -0.28;
-		inked = (skull.z > -0.18 && !glove) ? 1.0 : 0.0;
+		inked = on_print(VERTEX);
 		vec3 pivot = (MODELVIEW_MATRIX * vec4(bridge, 1.0)).xyz;
 		vec3 point = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		face = (point.xy * (pivot.z / point.z) - pivot.xy) / length(MODELVIEW_MATRIX[0].xyz);
@@ -52,13 +59,12 @@ void fragment() {
 	vec3 trim = vec3(0.005, 0.012, 0.019);
 	if (inked < 0.5) {
 		float light = dot(NORMAL, vec3(-0.63, 0.71, 0.31));
-		float key = smoothstep(-0.04, 0.01, light);
 		float rim = smoothstep(0.83, 0.87, light);
-		float edge = smoothstep(0.16, 0.23, abs(dot(NORMAL, VIEW)));
-		vec3 shade = COLOR.rgb * vec3(0.39, 0.42, 0.65) + trim;
-		vec3 sun = COLOR.rgb * vec3(1.58, 1.06, 0.89) + vec3(0.025, 0.014, 0.005);
-		vec3 paint = mix(shade, sun, key) + vec3(0.74, 0.34, 0.095) * rim;
+		float facing = abs(dot(NORMAL, VIEW));
+		float edge = control ? smoothstep(0.16, 0.23, facing) : smoothstep(0.24, 0.3, facing);
+		vec3 paint;
 		if (control) {
+			float key = smoothstep(-0.04, 0.01, light);
 			bool dash = panel.z < -0.54 && abs(panel.x) < 0.255 && panel.y > -0.22;
 			float brass = step(dash ? -0.04 : 0.058, panel.y) * key;
 			float cut = panel.x - panel.y * 0.46 - mix(-0.22, 0.24, lean);
@@ -72,6 +78,12 @@ void fragment() {
 				paint += vec3(0.018, 0.19, 0.18) * (1.0 - smoothstep(0.008, 0.012, abs(abs(arrow - 0.02) - 0.031)));
 			}
 			ALBEDO = paint;
+		} else {
+			vec3 shade = COLOR.rgb * vec3(0.23, 0.19, 0.4) + trim;
+			vec3 bounce = COLOR.rgb * vec3(0.91, 0.48, 0.36) + vec3(0.012, 0.008, 0.009);
+			vec3 sun = COLOR.rgb * vec3(1.73, 1.12, 0.73) + vec3(0.03, 0.017, 0.005);
+			paint = mix(shade, bounce, smoothstep(-0.36, -0.32, light));
+			paint = mix(paint, sun, smoothstep(0.13, 0.17, light)) + vec3(0.84, 0.48, 0.14) * rim;
 		}
 		ALBEDO *= mix(1.0, 0.1 * edge, coverage);
 		EMISSION = mix(trim, paint, edge) * coverage;
@@ -79,14 +91,21 @@ void fragment() {
 		vec2 paper = vec2(969.0 + face.x * 708.0, 448.0 - face.y * 827.0);
 		paper.y -= 35.0 * smoothstep(0.1, 0.26, face.y);
 		paper.x += mix(-15.0, 62.0, smoothstep(0.0, 0.18, face.x)) * smoothstep(0.22, 0.45, face.y);
-		paper.x += 27.0 * smoothstep(0.13, 0.36, face.x);
+		paper.x += 48.0 * smoothstep(0.13, 0.36, face.x);
 		float near_eye = 1.0 - smoothstep(22.0, 51.0, distance(paper, vec2(991.0, 427.0)));
 		float far_eye = 1.0 - smoothstep(9.0, 22.0, distance(paper, vec2(874.0, 429.0)));
 		paper += vec2(18.0, -8.0) * (glance - 0.74) * (near_eye + 0.46 * far_eye);
 		float jaw = 529.0 + max(0.0, paper.x - 853.0) * 0.65;
+		float grain = 1.0 - smoothstep(1.4, 2.5, fwidth(paper.x));
 		if (paper.x < 923.0 && paper.y > jaw && coverage > 0.98) discard;
 		vec4 paint = texture(portrait, (paper - vec2(600.0, 0.0)) / vec2(1000.0, 900.0));
-		vec3 dye = paint.rgb * (0.82 + 1.65 * paint.g);
+		vec3 dye = paint.rgb * (0.94 + 0.55 * paint.g);
+		float cheek = paper.y + (paper.x - 1000.0) * 0.51;
+		float notch = max(0.0, 22.0 - abs(paper.x - 1120.0) * 0.7);
+		dye *= mix(vec3(1.0), vec3(0.77, 0.52, 0.39), smoothstep(537.0, 540.0, cheek - notch));
+		vec2 dot_grid = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
+		float dots = 1.0 - smoothstep(0.035, 0.095, dot(dot_grid, dot_grid));
+		dye *= 1.0 - 0.31 * dots * grain * (1.0 - smoothstep(0.32, 0.8, paint.g));
 		float lid = paper.y + (paper.x - 991.0) * 0.22 * near_eye;
 		if (lid < 392.0 + blink * 60.0 && near_eye + far_eye > 0.1 && blink > 0.0) dye = trim;
 		if (paper.x < 918.0 && paper.y > jaw - 7.0) dye = trim;
@@ -130,10 +149,18 @@ func fit(pilot: Node, pilot_id: String) -> void:
 	_cloth.shader = Shader.new()
 	_cloth.shader.code = INK
 	if InkOutline.enabled:
-		_cloth.next_pass = InkOutline.ink("pilot")
+		var contour := InkOutline.ink("pilot").duplicate() as ShaderMaterial
+		contour.set_shader_parameter("ink", Color("0b1b25"))
+		contour.set_shader_parameter("width_px", CONTOUR_PX)
+		_cloth.next_pass = contour
 	if printed:
 		_ink = ShaderMaterial.new()
 		_ink.shader = _cloth.shader
+		if _cloth.next_pass != null:
+			var outline := _cloth.next_pass.duplicate() as ShaderMaterial
+			outline.shader = Shader.new()
+			outline.shader.code = InkOutline.SHADER % [PRINT_MASK, "inked = on_print(VERTEX);", "", "if (inked >= 0.5) discard;"]
+			_ink.next_pass = outline
 		_ink.set_shader_parameter("printed", true)
 		_ink.set_shader_parameter("portrait", load(style.print))
 	for part: MeshInstance3D in pilot.find_children("*", "MeshInstance3D", true, false):
@@ -194,7 +221,10 @@ func _process_modification() -> void:
 	rig.set_bone_pose_scale(head, Vector3.ONE * 1.13)
 	if _ink != null:
 		var skull := rig.get_bone_global_pose(head)
-		_ink.set_shader_parameter("to_head", skull.affine_inverse())
+		var to_head := skull.affine_inverse()
+		_ink.set_shader_parameter("to_head", to_head)
+		if _ink.next_pass != null:
+			(_ink.next_pass as ShaderMaterial).set_shader_parameter("to_head", to_head)
 		_ink.set_shader_parameter("bridge", skull * Vector3(0.0, 0.08, 0.0))
 
 

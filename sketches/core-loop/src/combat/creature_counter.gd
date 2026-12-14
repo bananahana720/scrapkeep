@@ -21,9 +21,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 				_fittings = CreatureRig.new(_fitting_parent(), catalog[kind], _visual_parent(), half_height)
 				break
 		if _material != null:
+			_material.rim = maxf(_material.rim, 0.48) if _material.rim_enabled else 0.48
+			_material.rim_tint = maxf(_material.rim_tint, 0.35) if _material.rim_enabled else 0.35
 			_material.rim_enabled = true
-			_material.rim = 0.48
-			_material.rim_tint = 0.35
 	else:
 		_fittings.reset()
 

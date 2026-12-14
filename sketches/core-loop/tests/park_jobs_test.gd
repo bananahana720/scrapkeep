@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -68,6 +69,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_cards()
+	_rotation()
+	_saved_beat()
 	var yard := Approach.new()
 	root.add_child(yard)
 	t.eq("park count and parts table", [ParkDefs.COUNT, AlphaDefs.PARTS.size()], [6, 71])
@@ -140,6 +143,45 @@ func _try_route(yard: Approach, tag: String, needs: Array) -> void:
 	t.eq(tag + " releases deferred picks once", [yard.opened, yard.offers], [1, 1])
 	t.check(tag + " no yard prize or overtime", not yard.gate.lock_won and yard.gate.cleared == 0 and yard.gate.overtime.state == "")
 	t.check(tag + " no stale cue", Objectives.yard_job(yard.gate.job_remaining()).is_empty())
+
+
+func _rotation() -> void:
+	var combinations := {}
+	for seed_n in range(-4, 16):
+		var previous := ""
+		var leads := PackedStringArray()
+		for stage in range(1, ParkDefs.COUNT + 1):
+			var map: String = ParkDefs.of(stage).map
+			var first: String = LockRows.job(map, seed_n).get("needs", ["breach"])[0]
+			var next: String = LockRows.job(map, seed_n + 1).get("needs", ["breach"])[0]
+			t.check("%s seed %d changes the lead between parks and runs" % [map, seed_n], first != previous and first != next)
+			leads.append(first)
+			previous = first
+		combinations[",".join(leads)] = true
+	t.check("breach choices vary independently across worlds", combinations.size() >= 8)
+
+
+func _saved_beat() -> void:
+	var run := RunState.new()
+	run.begin(ClassDef.by_id("pylon_engineer"))
+	run.enter_stage(1)
+	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	run.run_seed = 42
+	ParkDefs.rotate_opening(run, 0)
+	var rotated := ParkDefs.rotation_seed(run)
+	t.check("back-to-back random draws switch work without reseeding the run", rotated % 2 == 1 and run.run_seed == 42)
+	var doc = JSON.parse_string(JSON.stringify(run.to_entrance_doc()))
+	var restored := RunState.new()
+	t.check("the shift survives a save", restored.from_entrance_doc(doc) and ParkDefs.rotation_seed(restored) == rotated)
+	doc.erase("flip_park_beat")
+	t.check("legacy saves read the original seed", restored.from_entrance_doc(doc) and ParkDefs.rotation_seed(restored) == 42)
+	restored.route_seed = 1
+	ParkDefs.rotate_opening(restored, 0)
+	t.eq("fixed routes ignore the previous park", ParkDefs.rotation_seed(restored), 42)
+	restored.route_seed = 0
+	restored.run_seed_override = 7
+	ParkDefs.rotate_opening(restored, 0)
+	t.eq("replays ignore the previous park", ParkDefs.rotation_seed(restored), 42)
 
 
 func _cards() -> void:

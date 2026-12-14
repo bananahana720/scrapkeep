@@ -171,7 +171,7 @@ const DISTRICT_GRADES := {
 		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
 		"exposure_add": -0.05, "saturation_add": -0.02},
 	"islands_mesas": {"time": "golden", "ambient": Color("b7c6dc"), "fog_tint": Color("437ed2"),
-		"grade": {"top": Color("3274bf"), "horizon": Color("a5d1fc"), "glow": Color("915122")},
+		"grade": {"top": Color("205eb4"), "horizon": Color("8ccaff"), "glow": Color("3c5565")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
 	"islands_fins": {"time": "golden", "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
 		"grade": {"top": Color("466ea4"), "horizon": Color("e6c6a2"), "glow": Color("7a5c3a")},

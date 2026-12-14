@@ -76,7 +76,7 @@ func _run() -> void:
 		holder.add_child(ground)
 		ground.start(id, null, false, render)
 		await process_frame
-		_check_park(id, render, ground.heights)
+		_check_park(id, render, ground)
 		ground.queue_free()
 		render.queue_free()
 		await process_frame
@@ -268,12 +268,19 @@ func _mark_bite(h: PackedFloat32Array) -> void:
 			_bite[j * CELLS + i] = 1 if steep[a] + steep[a + 1] + steep[a + side] + steep[a + side + 1] > 0 else 0
 
 
-func _check_park(id: String, render: Node3D, heights: PackedFloat32Array) -> void:
-	_mark_bite(heights)
+func _check_park(id: String, render: Node3D, ground: ParkTerrain) -> void:
+	_mark_bite(ground.heights)
 	var dir := "res://assets/park/" + id
 	var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
 	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
 	t.eq(id + " surface.bin size", surface.size(), CELLS * CELLS)
+	var finishes := ["sand", "sandstone", "concrete", "tailings", "basalt", "net"]
+	for slot in finishes.size():
+		var cell := surface.find(slot)
+		if cell >= 0:
+			var centre := Vector3(2 * (cell % CELLS) - 799, 0.0, 2 * floori(float(cell) / CELLS) - 799)
+			t.eq(id + " rolling over " + finishes[slot], ground.finish_at(centre, "outside"), finishes[slot])
+	t.eq(id + " no track material outside the bake", ground.finish_at(Vector3(800, 0, 0), "outside"), "outside")
 	var deep := _deep_cells(surface)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261022

@@ -99,6 +99,8 @@ func _run() -> void:
 		and Augments.anchor_line(tip))
 	t.check("the tether is the GLB's view", rig.tether != null and rig.tether.name == IsleRig.TETHER)
 	t.check("the tether has no collider", rig.tether != null and rig.tether.find_children("*", "CollisionObject3D", true, false).is_empty())
+	var marker := Node3D.new()
+	rig.carry_at_tip(marker)
 	var rest_tip: Vector3 = rig.tip_point()
 	var anchor := _v3(_park["landmark"]["warden"]["anchor"])
 	t.near("the tip rests PIVOT_HEIGHT under the pivot", rest_tip.y, node.position.y - WardenMind.PIVOT_HEIGHT, 0.01)
@@ -122,6 +124,8 @@ func _run() -> void:
 	driver.island_tilt_deg = WardenMind.TILT_DEGREES
 	hand.follow()
 	rig.pose(driver)
+	t.check("keel dressing follows the tilted tip without joining the anchor", marker.get_parent() == node
+		and marker.global_position.is_equal_approx(rig.tip_point()))
 	var moved: Vector3 = rig.tip_point() - rest_tip
 	var swing := Vector3.RIGHT * WardenMind.PIVOT_HEIGHT * sin(deg_to_rad(10.0)) + Vector3.UP * WardenMind.PIVOT_HEIGHT * (1.0 - cos(deg_to_rad(10.0)))
 	t.check("a 10 degree tilt moves the tip by the hand's swing", moved.distance_to(swing) < 0.01, "moved %s, swing %s" % [moved, swing])

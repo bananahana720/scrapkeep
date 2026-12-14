@@ -21,11 +21,10 @@ RIM = [(0, -4.8, 4.0), (1, -6.4, 5.7), (2, -7.7, 6.6), (4, -8.5, 8.3),
        (18, -9.1, 11.2), (21, -8.6, 10.7), (24, -9.6, 9.4), (27, -10.7, 9.8),
        (30, -11.3, 8.5), (33, -10.0, 8.6), (36, -9.8, 7.8), (38, -8.7, 8.4),
        (40, -7.4, 7.8), (41, -6.9, 7), (42, -5.8, 5.7)]
-BEDS = [(.16, .99, "efbd78"), (.48, .97, "c27645"), (.65, .97, "ffc989"),
-        (1.1, .93, "a3462e"), (2.0, .89, "7e3940"), (2.25, .91, "db7952"),
-        (2.9, .85, "b85533"), (3.8, .8, "7e3640"), (4.2, .81, "a74e37"),
-        (4.9, .53, "603143"), (5.7, .49, "8e4241"), (6.8, .16, "412b3b")]
-KEEL = (1.0, -11.6, 21.0)
+BEDS = [(.18, .99, "efbd78"), (.58, .98, "c27645"), (1.2, .975, "ffc989"),
+        (2.7, .94, "a3462e"), (3.8, .86, "7e3940"), (4.3, .89, "db7952"),
+        (7.9, .83, "b85533"), (9.2, .76, "713440"), (10.1, .78, "c8774a"),
+        (15.3, .62, "913f32"), (17.1, .52, "61313b"), (19.2, .23, "4b2e40")]
 
 
 def height(x, z):
@@ -34,12 +33,23 @@ def height(x, z):
             + .028 * max(abs(x)-4.2, 0)**2)
 
 
-def sweep(x, y, z, crossing_x):
+def sweep(x, y, z, crossing_x, grade):
     # Rake the leading edge across the flight path. A marginal landing can
     # glance down this edge instead of meeting the full width head-on.
     t = max(0, min(1, z/16))
     bend = (6.2*math.tanh((x-crossing_x)*.34) - .55) * (1 - t*t*(3 - 2*t))
-    return x, y - .035*bend, z + bend
+    return x, y - grade*bend, z + bend
+
+
+def flight_profile(p, leeward):
+    # Bend the rock, garden and collision together. Rake the nose at the
+    # downhill grade so the skewed edge doesn't tip the rider sideways.
+    x, y, z = p
+    if leeward:
+        # Catch the dive on a downslope, easing out into a shallow third lip.
+        rise = .023*z + .066*max(0, z - 14) - .005*max(0, z - 33)**2
+        return sweep(x, y + rise, z * (38/42), 1, .14)
+    return sweep(x, y + .0125*max(0, z - 30)**2, z, 0, .15)
 
 
 def point(x, z, lift=0):
@@ -57,7 +67,7 @@ def check_closed(rock):
     assert all(count == 1 and edges[b, a] == 1 for (a, b), count in edges.items()), rock.name
 
 
-def ground(base, collider, rng, rim):
+def ground(base, collider, rng, rim, leeward):
     rows = []
     for z, left, right in rim:
         row = [point(left, z), point(left*.68-1.3, z), point(-4.2, z),
@@ -76,30 +86,36 @@ def ground(base, collider, rng, rim):
             collider.poly(pts, col("sandstone"), up=UP)
     edge = rows[0][:-1] + [p[-1] for p in rows[:-1]] + rows[-1][:0:-1] + [p[0] for p in rows[:0:-1]]
     previous = edge
-    flutes = [rng.uniform(.89, 1.09) for _ in edge]
+    flutes = [rng.uniform(.80, 1.12) for _ in edge]
+    fall = .81 if leeward else 1
+    keel = (1.0, -3.6 - 22.4*fall, 21.0)
     for depth, radius, pigment in BEDS:
         band = []
         for i, (x, y, z) in enumerate(edge):
             r = radius * (1 + (flutes[i]-1) * min(1, depth*.48))
             # The nose always recedes below the leading edge, even on a fluted bed.
-            y -= depth*(1 + .08*math.sin(i*.91))
+            y -= depth*fall*(1 + .07*math.sin(i*.91))
             y += (height(0, 21) - height(x, z)) * (1 - radius)
-            band.append((x*r + .14*depth, y, 21 + (z-21)*min(r, 1 - .042*depth)))
+            band.append((x*r + .07*depth, y, 21 + (z-21)*min(r, 1 - .022*depth)))
         for i, a in enumerate(band):
             # Preserve the rim's winding all the way down. The concave beds
             # can face the centre as they turn under the overhang.
             pts = [previous[i-1], previous[i], a, band[i-1]]
-            base.poly(pts, dim(col(pigment), flutes[i]**1.7))
+            base.poly(pts, dim(col(pigment), flutes[i]**2.3))
         if depth == 3.8:
             waist = band
+        if depth == 15.3:
+            foot = band
         previous = band
     for i, p in enumerate(previous):
-        base.poly([previous[i-1], p, KEEL], col("483046"))
+        base.poly([previous[i-1], p, keel], col("483046"))
     # A short landing can skim the rounded edge and continue into the lower chute.
     # Keep the moving ball clear of the underside's small decorative ledges.
     for i, p in enumerate(edge):
         collider.poly([edge[i-1], p, waist[i], waist[i-1]], col("varnish"), inside=(0, -3, 21))
-        collider.poly([waist[i-1], waist[i], KEEL], col("varnish"), up=(0, -1, 0))
+        collider.poly([waist[i-1], waist[i], foot[i], foot[i-1]], col("varnish"), inside=(0, -10, 21))
+        collider.poly([foot[i-1], foot[i], keel], col("varnish"), up=(0, -1, 0))
+    return edge
 
 
 def copse(base, rng, x, z, h, hand):
@@ -209,17 +225,48 @@ def inlay(s, leeward):
                 s.poly([(p[0]+r*math.cos(i*.785), p[1]-.173*r*math.sin(i*.785), z+r*math.sin(i*.785)) for i in range(8)], col(tone), up=UP)
 
 
+def salvage_apron(s, edge):
+    # The old air dock is bolted around the rock, flush with its leading edge.
+    # The plate ends break off where the two juniper roots split the seams.
+    def section(p):
+        x, y, z = p
+        w = math.hypot(x, min(0, z-9))
+        nx, nz = x/w, min(0, z-9)/w
+        return [(x+nx*d, y+h, z+nz*d) for d, h in (
+            (-.54, .046), (.06, .046), (.19, -.08), (.19, -.88), (.09, -1.03), (-.57, -1.03))]
+
+    def strap(a, b, t):
+        cross = [lerp(u, v, t) for u, v in zip(a, b)]
+        mid = lerp(cross[0], cross[3], .5)
+        return [lerp(mid, p, 1.095) for p in cross]
+
+    for i, p in enumerate(edge):
+        prev = edge[i-1]
+        if max(p[2], prev[2]) > (12 if p[0] < 0 else 18):
+            continue
+        a, b = section(prev), section(p)
+        mid = lerp(lerp(a[0], a[3], .48), lerp(b[0], b[3], .48), .5)
+        for j, tone in enumerate(("455969", "99b3ba", "203647" if i % 3 else "294651", "b1763c", "1c2a34")):
+            s.poly([a[j], b[j], b[j+1], a[j+1]], col(tone), inside=mid)
+        if i % 2 == 0:
+            s.ring_solid(strap(a, b, .04), strap(a, b, .14), col("987045"))
+        for k in (.23, .8):
+            at = lerp(lerp(a[0], a[1], .52), lerp(b[0], b[1], .52), k)
+            s.cone(at, .12, .055, 6, col("e9ca8a"))
+
+
 def build(out, recipe, leeward):
     rng = random.Random(722 if leeward else 572)
     rim = [(z, -r-1.0, -l) for z, l, r in RIM] if leeward else RIM
     base, collider, grasses, trims = [Surf(recipe + end) for end in ["", "-col", "_detail1", "_detail2"]]
-    ground(base, collider, rng, rim)
+    edge = ground(base, collider, rng, rim, leeward)
     check_closed(base)
     check_closed(collider)
     gardens(base, grasses, rng, rim, leeward)
     inlay(trims, leeward)
+    salvage_apron(trims, edge)
     for surface in (base, collider, grasses, trims):
-        surface.v = [sweep(*p, -1.8 if leeward else 0) for p in surface.v]
+        surface.v = [flight_profile(p, leeward) for p in surface.v]
     for name, surfaces, budget in [(recipe, [(base, "elastomer"), (collider, None)], (8000,24000)),
                                   (grasses.name, [(grasses,"elastomer")], (1500,3000)),
                                   (trims.name, [(trims,"elastomer")], (1500,3000))]:

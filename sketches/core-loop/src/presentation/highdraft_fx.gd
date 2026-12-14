@@ -66,15 +66,15 @@ var buckets: Array[Dictionary] = []
 var rods: Array[Dictionary] = []
 var gypsum: MultiMeshInstance3D
 var banks: ShaderMaterial
+var fleet: ShaderMaterial
 var _wind_seconds := 0.0
 var _rider: Node
 var _wake: MultiMeshInstance3D
 var _wake_strength := 0.0
 var _wake_distance := 0.0
 var gypsum_rest: Array[Transform3D] = []
-var shear_streaks: MultiMeshInstance3D
-var shear_transforms: Array[Transform3D] = []
-var _shear_seeds: Array[Dictionary] = []
+var _shear_material: ShaderMaterial
+var _shear_seconds := 0.0
 var bolts: Array[Dictionary] = []
 var beat_offset := Callable()
 var _last_offset := INF
@@ -206,33 +206,28 @@ func _step_wake(delta: float, ball: Vector3) -> void:
 
 
 func _build_shear_streaks() -> void:
-	var count := 24
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.instance_count = count
+	mm.use_custom_data = true
+	mm.instance_count = 24
 	mm.mesh = _shear_ribbon_mesh(6.4, 0.42)
-	var mat := _make_shear_material()
+	# Include the whole sweep, the curled tips and the slight downhill drift.
+	mm.custom_aabb = AABB(Vector3(-185, 6, -202), Vector3(370, 40, 404))
+	_shear_material = _build_shear_material()
 	var view := MultiMeshInstance3D.new()
 	view.name = "HighdraftWindShear"
 	view.multimesh = mm
-	view.material_override = mat
+	view.material_override = _shear_material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x816D
-	_shear_seeds.clear()
-	shear_transforms.clear()
-	for i in count:
+	for i in mm.instance_count:
 		var origin := Vector3(rng.randf_range(-160.0, 160.0), rng.randf_range(8.0, 44.0), rng.randf_range(-160.0, 160.0))
 		var speed := rng.randf_range(16.0, 32.0)
 		var phase := rng.randf_range(0.0, TAU)
-		_shear_seeds.append({"origin": origin, "speed": speed, "phase": phase})
-		var xf := Transform3D(Basis.IDENTITY, origin)
-		shear_transforms.append(xf)
-		mm.set_instance_transform(i, xf)
-		mm.set_instance_color(i, Color(0.89, 0.88, 0.80, 0.58))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin))
+		mm.set_instance_custom_data(i, Color(speed, phase, origin.x, 0.0))
 	add_child(view)
-	shear_streaks = view
 
 
 static func _shear_ribbon_mesh(length: float, max_width: float) -> ArrayMesh:
@@ -261,10 +256,6 @@ static func _shear_ribbon_mesh(length: float, max_width: float) -> ArrayMesh:
 	return st.commit()
 
 
-func _make_shear_material() -> ShaderMaterial:
-	return _build_shear_material()
-
-
 static func _build_shear_material() -> ShaderMaterial:
 	if _shear_shader == null:
 		_shear_shader = Shader.new()
@@ -274,6 +265,18 @@ uniform sampler2D wind_map : filter_linear_mipmap, repeat_enable, hint_default_w
 uniform vec3 ivory_col : source_color = vec3(0.89, 0.88, 0.80);
 uniform vec3 sky_col : source_color = vec3(0.67, 0.76, 0.78);
 uniform vec3 slate_ink : source_color = vec3(0.16, 0.21, 0.24);
+uniform float wind_seconds;
+varying float edge_fade;
+
+void vertex() {
+	// Follow the same crosswind as the spindrift. Wrap in stage-local space.
+	float start = INSTANCE_CUSTOM.z;
+	float x = mod(start + 180.0 - wind_seconds * INSTANCE_CUSTOM.x, 360.0) - 180.0;
+	VERTEX.x *= 1.0 + 0.25 * sin(wind_seconds * 2.4 + INSTANCE_CUSTOM.y);
+	VERTEX.y += sin(wind_seconds * 1.6 + INSTANCE_CUSTOM.y) * 0.65;
+	VERTEX.xz += (x - start) * vec2(1.0, 0.12);
+	edge_fade = 1.0 - smoothstep(162.0, 180.0, abs(x));
+}
 
 void fragment() {
 	float rib = texture(wind_map, vec2(UV.x * 0.24 + 0.04, UV.y)).r;
@@ -292,7 +295,7 @@ void fragment() {
 	col = mix(col, slate_ink, rim * 0.98);
 	float near_fade = smoothstep(2.5, 6.5, length(VERTEX));
 	ALBEDO = col;
-	ALPHA = clamp(smoothstep(0.0, aa * 1.1, band) * 0.95 * near_fade, 0.0, 0.96);
+	ALPHA = smoothstep(0.0, aa * 1.1, band) * 0.95 * near_fade * edge_fade;
 }
 """
 	var mat := ShaderMaterial.new()
@@ -564,7 +567,6 @@ func step(delta: float, ball: Vector3) -> void:
 		row.material.set_shader_parameter("fx_time", clock)
 	_step_catches(delta)
 	_step_valley(delta)
-	_step_shear_streaks()
 	_step_wake(delta, ball)
 	if ball != Vector3.INF and _map.has_method("net_deck_height"):
 		var contact: float = _map.net_deck_height() + Tuning.RADIUS
@@ -582,29 +584,6 @@ func step(delta: float, ball: Vector3) -> void:
 			xf.origin.z = wrapf(xf.origin.z, -CLOUD_WRAP, CLOUD_WRAP)
 			cloud_placements[i] = xf
 			clouds.multimesh.set_instance_transform(i, xf)
-
-
-func _step_shear_streaks() -> void:
-	if not is_instance_valid(shear_streaks) or shear_streaks.multimesh == null:
-		return
-	var mm := shear_streaks.multimesh
-	var calm := reduced_motion or FlashGuard.on
-	for i in _shear_seeds.size():
-		var row: Dictionary = _shear_seeds[i]
-		var origin: Vector3 = row["origin"]
-		if calm:
-			var rest_xf := Transform3D(Basis.IDENTITY, origin)
-			shear_transforms[i] = rest_xf
-			mm.set_instance_transform(i, rest_xf)
-			continue
-		var phase: float = float(row["phase"])
-		var speed: float = float(row["speed"])
-		var x := wrapf(origin.x + clock * speed, -180.0, 180.0)
-		var y := origin.y + sin(clock * 1.6 + phase) * 0.65
-		var stretch := 1.0 + 0.25 * sin(clock * 2.4 + phase)
-		var next_xf := Transform3D(Basis.IDENTITY.scaled(Vector3(stretch, 1.0, 1.0)), Vector3(x, y, origin.z))
-		shear_transforms[i] = next_xf
-		mm.set_instance_transform(i, next_xf)
 
 
 func catch_at(ball: Vector3) -> void:
@@ -700,42 +679,55 @@ func _valley(presence: Node) -> void:
 	rods = presence.rods
 	gypsum = presence.gypsum
 	banks = presence.banks
+	fleet = presence.fleet
 	if gypsum != null:
 		gypsum_rest = gypsum.get_meta("placements")
 	_bolt_material = preload("res://src/presentation/world23_chunk_craft.gd").build_lightning_bolt_material()
 
 
-static func along(path: Array[Vector3], t: float) -> Vector3:
-	var total := 0.0
-	for i in path.size() - 1:
-		total += path[i].distance_to(path[i + 1])
-	var want := clampf(t, 0.0, 1.0) * total
-	for i in path.size() - 1:
-		var leg := path[i].distance_to(path[i + 1])
-		if want <= leg:
-			return path[i].lerp(path[i + 1], want / maxf(leg, 0.001))
-		want -= leg
-	return path[-1]
+class HaulRope:
+	# Measure the sagging cable once. All the buckets travel along the same spans.
+	var length := 0.0
+	var _points: Array[Vector3]
+	var _metres := PackedFloat64Array([0.0])
+
+	func _init(path: Array[Vector3]) -> void:
+		_points = path
+		for i in range(1, path.size()):
+			length += path[i - 1].distance_to(path[i])
+			_metres.append(length)
+
+	func along(t: float) -> Vector3:
+		var distance := clampf(t, 0.0, 1.0) * length
+		var end := _metres.bsearch(distance)
+		if end == 0:
+			return _points[0]
+		var fraction := inverse_lerp(_metres[end - 1], _metres[end], distance)
+		return _points[end - 1].lerp(_points[end], fraction)
 
 
 func _step_valley(delta: float) -> void:
 	if not reduced_motion:
+		_wind_seconds += delta
 		if banks != null:
-			_wind_seconds += delta
 			banks.set_shader_parameter("wind_seconds", _wind_seconds)
+		if fleet != null:
+			fleet.set_shader_parameter("wind_seconds", _wind_seconds)
+		if _shear_material != null and not FlashGuard.on:
+			_shear_seconds += delta
+			_shear_material.set_shader_parameter("wind_seconds", _shear_seconds)
 		for ring in rings:
 			var rest: Transform3D = ring["rest"]
 			var turned := Transform3D(rest.basis.rotated(Vector3.UP, clock * RING_SPIN * float(ring["spin"])),
 				rest.origin + Vector3.UP * sin(clock * 0.7 + float(ring["index"])) * 0.6)
 			(ring["view"] as MultiMeshInstance3D).multimesh.set_instance_transform(int(ring["index"]), turned)
 	for line in buckets:
-		var path: Array[Vector3] = line["path"]
-		var span := 0.0
-		for i in path.size() - 1:
-			span += path[i].distance_to(path[i + 1])
-		for k in int(line["count"]):
-			var t := fposmod(float(line["phase"]) + (k + 0.5) / float(line["count"]) + (0.0 if reduced_motion else clock * BUCKET_SPEED / maxf(span, 1.0)), 1.0)
-			(line["view"] as MultiMeshInstance3D).multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, along(path, t)))
+		var rope: HaulRope = line["rope"]
+		var load_view := (line["view"] as MultiMeshInstance3D).multimesh
+		var travel := 0.0 if reduced_motion else clock * BUCKET_SPEED / maxf(rope.length, 1.0)
+		for k in load_view.instance_count:
+			var t := fposmod((k + 0.5) / float(load_view.instance_count) + travel, 1.0)
+			load_view.set_instance_transform(k, Transform3D(Basis.IDENTITY, rope.along(t)))
 	if gypsum != null and not reduced_motion:
 		var rise := float(gypsum.get_meta("rise", 0.0))
 		for i in gypsum_rest.size():

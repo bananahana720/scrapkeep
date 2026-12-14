@@ -4,7 +4,7 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
-const RISE := 3.4
+const RISE := 5.0
 const LATCH_TIME := 0.85
 const VENT_TIME := 0.32
 const DROP_TIME := 0.36
@@ -116,6 +116,13 @@ func shatter() -> void:
 	_panes.visible = true
 
 
+func recoil() -> float:
+	if not _panes.visible:
+		return 0.0
+	# The sheared lift hits the stop, sticks there, then releases the load.
+	return smoothstep(0.0, 0.075, _fall) * (1.0 - smoothstep(0.165, DROP_TIME, _fall))
+
+
 func _scatter(t: float) -> void:
 	var fraction := 1.0 - smoothstep(0.15, DROP_TIME, t)
 	for i in PANES:
@@ -131,11 +138,13 @@ func aim_point() -> Vector3:
 
 
 func casing() -> Array:
-	return [self, AABB(Vector3(-2.02, -4.72, -2.02), Vector3(4.04, 6.48, 4.04)), [get_node("Piston"), _crown, _glass, _crack, _jets]]
+	return [self, AABB(Vector3(-2.45, -6.32, -2.45), Vector3(4.9, 8.08, 4.9)), [get_node("Piston"), _crown, _glass, _crack, _jets]]
 
 
 static func _piston(st: SurfaceTool) -> void:
 	BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 16, [
+		[-6.32, 2.42, Palette.CHARCOAL], [-5.91, 2.42, Palette.RUST], [-5.77, 2.34, Palette.BRASS],
+		[-5.41, 2.05, Palette.COPPER], [-4.98, 2.02, Palette.VERDIGRIS], [-4.88, 1.96, Palette.STEEL],
 		[-4.72, 1.54, Palette.CHARCOAL], [-4.15, 1.54, Palette.VERDIGRIS], [-3.88, 1.38, Palette.COPPER],
 		[-3.76, 1.38, Palette.BRASS], [-3.74, 1.16, Palette.CABLE], [-2.30, 1.16, Palette.STEEL],
 		[-2.27, 1.49, Palette.CABLE], [-2.0, 1.49, Palette.RUST], [-1.76, 1.99, Palette.VERDIGRIS],

@@ -72,21 +72,23 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 	}
 	if (live) {
 		// Emit from where the spoke was, so filings trail the actual curve at every radius.
-		float life = 0.19 + 0.22 * noise1(k + 8.0);
+		float life = 0.24 + 0.30 * noise1(k + 8.0);
 		age = fract(pulse.y / life + noise1(k + 1.0));
 		float dt = age * life;
-		float flight = max(0.0, age - 0.20 * t);
+		float flight = max(0.0, age - 0.32 * t);
 		float x = (2.0 * seed - 1.0) * sweep.x;
-		if (k < 24.0) {
-			x *= 0.105;
+		if (k < 48.0) {
+			x *= 0.18;
 		}
 		float r = orbit.x + x;
 		float turn = -orbit.y * dt;
-		float skid = flight * (0.85 + 1.8 * seed);
-		width = (0.075 + seed * 0.06) * (1.0 - 0.83 * t);
-		gain = clock > 0.0 && pulse.y >= dt ? 1.7 * (1.0 - age) : 0.0;
+		// A fan of incandescent filings leaves the shoe along the old spoke.
+		r += (seed - 0.5) * 8.2 * flight;
+		float skid = flight * (1.45 + 3.65 * noise1(k + 6.0));
+		width = (0.12 + seed * 0.095) * (1.0 - 0.88 * t);
+		gain = clock > 0.0 && pulse.y >= dt ? 2.75 * (1.0 - age * age) : 0.0;
 		return vec3(cos(turn) * r - orbit.x + sin(turn) * sweep.z * skid,
-			sweep.y + 0.12 + flight * (1.0 - flight) * (1.8 + 5.0 * noise1(k + 2.0)),
+			sweep.y + 0.12 + flight * (1.0 - flight) * (3.6 + 10.4 * noise1(k + 2.0)),
 			sin(turn) * r - cos(turn) * sweep.z * skid);
 	}
 	// Accelerate the iron filings into the drum as the ring closes.
@@ -102,7 +104,7 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 void vertex() {
 	strip = vec2(2.0 * VERTEX.x - 1.0, VERTEX.z);
 	vec4 pos;
-	if (pulse.y < 0.0 && ((UV.x > 1.5 && UV.x < 3.5) || UV.x > 6.5)) {
+	if (pulse.y < 0.0 && ((UV.x > 1.5 && UV.x < 3.5) || UV.x > 6.5 || (UV.x == 4.0 && VERTEX.y >= 56.0))) {
 		// Collapse the unused discharge, contact line and flare before rasterization.
 		pos = vec4(0.0, 0.0, -1.0, 1.0);
 		energy = 0.0;
@@ -128,8 +130,8 @@ void vertex() {
 		// The hot spot follows the centre of the committed spoke, even when the drum swings wide.
 		pos = MODELVIEW_MATRIX * vec4(0.0, sweep.y + 0.18, 0.0, 1.0);
 		float surge = pulse.z > 0.0 ? 1.0 - smoothstep(0.0, 0.21, pulse.y) : 0.0;
-		pos.xy += strip * vec2(2.85, 1.6) * (1.0 + surge * 0.45);
-		energy = pulse.w * (1.5 + surge);
+		pos.xy += strip * vec2(3.65, 2.12) * (1.0 + surge * 0.38);
+		energy = pulse.w * (1.82 + surge);
 	} else if (UV.x > 5.5) {
 		// A depth-tested halo gathers at the mast and dims as the charge leaves.
 		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);
@@ -159,6 +161,8 @@ void fragment() {
 		ALBEDO = vec3(0.86, 0.20, 0.035) * (energy * fade * fade * ends);
 	} else if (UV.x > 6.5) {
 		ALBEDO = energy * (vec3(2.8, 0.89, 0.13) * halo + vec3(3.6, 2.8, 1.4) * core);
+	} else if (UV.x == 4.0 && pulse.y >= 0.0) {
+		ALBEDO = energy * (vec3(2.9, 0.59, 0.055) * halo + vec3(2.1, 1.45, 0.38) * core);
 	} else if (UV.x > 0.5 && UV.x < 1.5 && charge_radius > 0.0) {
 		ALBEDO = energy * (vec3(2.5, 0.83, 0.05) * halo + vec3(1.7, 1.1, 0.38) * core);
 	} else {

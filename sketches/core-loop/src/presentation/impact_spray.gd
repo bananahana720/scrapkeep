@@ -1,34 +1,26 @@
 extends Node3D
 
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const SHADER := preload("res://assets/shaders/impact_spray.gdshader")
 
 const POOL := 3
 const LIFE := 0.78
 const PIECES := 64
 const PRIORITY := -3
+const STRIPE_GLOBAL := &"impact_stripe_focus"
+const STRIPE_LIFE := 0.22
 
 var _next := 0
 var _slots: Array[MultiMeshInstance3D] = []
 var _ages := PackedFloat32Array()
 var _rates := PackedFloat32Array()
+var _focus_slot := -1
+var _focus := Vector4.ZERO
 
 
 static func contact_point(enemy: Node3D, ball: Vector3) -> Vector3:
-	if not enemy.is_inside_tree():
-		return ball
-	# The enemy origin is the middle of its capsule. Find the nearest point
-	# on the spine, then the seam between the two surfaces, even in overlap.
-	var centre := enemy.global_position
-	var radius = enemy.get("radius")
-	if radius == null or radius <= 0.0:
-		return centre
-	var height = enemy.get("half_height")
-	var segment := maxf(0.0, float(height) - float(radius)) if height != null else 0.0
-	centre.y += clampf(ball.y - centre.y, -segment, segment)
-	var axis := ball - centre
-	return centre + axis * (float(radius) / maxf(axis.length(), float(radius) + Tuning.RADIUS))
+	return ImpactLook.contact_point(enemy, ball)
 
 
 func _init() -> void:
@@ -70,7 +62,18 @@ func _ready() -> void:
 	set_process(false)
 
 
-func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: Vector3) -> void:
+func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: Vector3, finish := {}, brief := false) -> void:
+	# A small proc can spend an idle slot but never cuts a heavy spray short.
+	if brief:
+		var available := -1
+		for i in POOL:
+			var slot := (_next + i) % POOL
+			if not _slots[slot].visible:
+				available = slot
+				break
+		if available < 0:
+			return
+		_next = available
 	var node := _slots[_next]
 	var along := Vector3(direction.x, 0.0, direction.z)
 	var turn := Basis.looking_at(along.normalized(), Vector3.UP) if along.length_squared() > 0.0001 else Basis.IDENTITY
@@ -81,17 +84,46 @@ func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: 
 	node.set_instance_shader_parameter("opacity", FlashGuard.alpha(governed.x))
 	node.set_instance_shader_parameter("heat", FlashGuard.whiten(1.0))
 	node.set_instance_shader_parameter("paint", tint)
+	node.set_instance_shader_parameter("form", int(finish.get("form", 0)))
+	node.set_instance_shader_parameter("accent", finish.get("color", Color.WHITE))
+	node.set_instance_shader_parameter("brief", brief)
 	node.visible = true
 	_ages[_next] = 0.0
-	_rates[_next] = 1.0 / maxf(0.5, governed.z)
+	_rates[_next] = (3.6 if brief else 1.0) / maxf(0.5, governed.z)
+	if not brief:
+		var radius := clampf(2.1 * power, 1.7, 3.15)
+		_focus_slot = _next
+		_focus = Vector4(at.x, at.z, 1.0 / (radius * radius), 0.0)
+		_publish_focus()
 	_next = (_next + 1) % POOL
 	set_process(true)
+
+
+func stripe_focus() -> Vector4:
+	return _focus
+
+
+func _publish_focus() -> void:
+	if _focus_slot < 0:
+		return
+	var age := _ages[_focus_slot]
+	if age >= STRIPE_LIFE or not _slots[_focus_slot].visible:
+		_focus_slot = -1
+		_focus = Vector4.ZERO
+	else:
+		_focus.w = 0.58 * (1.0 - smoothstep(0.055, STRIPE_LIFE, age))
+	RenderingServer.global_shader_parameter_set(STRIPE_GLOBAL, _focus)
+
+
+func _exit_tree() -> void:
+	clear()
 
 
 func clear() -> void:
 	for node in _slots:
 		node.visible = false
 	_next = 0
+	_publish_focus()
 	set_process(false)
 
 
@@ -107,4 +139,5 @@ func _process(delta: float) -> void:
 			continue
 		node.set_instance_shader_parameter("age", _ages[i])
 		active = true
+	_publish_focus()
 	set_process(active)

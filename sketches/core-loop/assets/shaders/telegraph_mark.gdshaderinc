@@ -24,6 +24,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, depth_test_di
 #endif
 
 #ifdef STRIPES
+#include "res://assets/shaders/impact_stripe.gdshaderinc"
 uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform float uv1_blend_sharpness = 1.0;
 uniform vec3 uv1_scale = vec3(1.0);
@@ -145,6 +146,8 @@ void fragment() {
 	float dark_w = stripe_tape > 0.5 ? clamp(tape_share + 0.12, 0.25, 0.62) : 0.48;
 	float fw = clamp(fwidth(diag) * 2.0, 0.004, 0.28);
 	float is_light = smoothstep(dark_w - fw, dark_w + fw, saw);
+	float inside = is_fill * (1.0 - max(lead, back_ink));
+	is_light = mix(is_light, 0.43, impact_stripe_blend(world_xz) * inside);
 	vec3 stripe_rgb = stripe_tape > 0.5
 			? mix(tape_dark * 0.56, vec3(1.18), is_light)
 			: mix(ink_col, hazard_col, is_light);

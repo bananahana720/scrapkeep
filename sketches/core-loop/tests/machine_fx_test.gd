@@ -6,6 +6,8 @@ extends SceneTree
 # class: arrival, wind-up and release, hits and their words, deaths, the four specials'
 # moments and sound ids, a boss phase, the fall's timing and its wink, and the governor.
 const T := preload("res://tests/support/t.gd")
+const Flight := preload("res://src/presentation/pickup_flight.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -83,6 +85,11 @@ func _run() -> void:
 	game.ctx.events.enemy_struck.emit(chaser, "ram", 50.0)
 	t.eq("a second hit on one body within the gap fires nothing", fx.spawned.get("brass_spark", 0), sparks)
 
+	var clang: Array = fx.root.find_children("*", "Label3D", true, false).filter(func(c): return c.text == "KLANG" and c.visible)
+	var release := Motion.split_time("chaser") + Flight.REVEAL_GAP
+	fx._process(release)
+	t.check("KLANG clears the flight before metal leaves the casing", clang.size() == 1 and is_finite(release)
+		and (not clang[0].visible or (is_zero_approx(clang[0].modulate.a) and is_zero_approx(clang[0].outline_modulate.a))))
 	game.ctx.spawner.strike(chaser, "ram", 99999.0)
 	await _frames(2)
 	t.check("a dead crew unit sighs steam", _moments(fx, "death").size() >= 1)

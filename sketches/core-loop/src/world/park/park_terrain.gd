@@ -92,6 +92,7 @@ var _apron := PackedFloat32Array()
 var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
+var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
 var _collision_tiles: Array[CollisionTile] = []
@@ -378,6 +379,7 @@ static func clear_render(render: Node3D) -> void:
 func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -> void:
 	if _cancel.is_stopped():
 		_cancel = BuildCancel.new()
+	_surface_slots = PackedByteArray()
 	map_id = id
 	_map = map
 	terrain3d = render if draw_regions else null
@@ -530,10 +532,23 @@ func _load() -> void:
 		_apply_bite()
 
 
+# Presentation can read the baker's surface without changing gameplay materials.
+func finish_at(point: Vector3, fallback: String) -> String:
+	if not is_ready() or _surface_slots.is_empty():
+		return fallback
+	var x := floori((point.x + HALF) / STEP)
+	var z := floori((point.z + HALF) / STEP)
+	if x < 0 or x >= CELLS or z < 0 or z >= CELLS:
+		return fallback
+	var slot := _surface_slots[z * CELLS + x]
+	return ParkStamps.SURFACE_SLOTS[slot] if slot < ParkStamps.SURFACE_SLOTS.size() else fallback
+
+
 func _load_tints(path: String) -> void:
 	var surface := FileAccess.get_file_as_bytes(path)
 	if surface.size() != CELLS * CELLS:
 		return
+	_surface_slots = surface
 	var lookup := PackedByteArray()
 	for slot in 6:
 		var c := slot_tint(slot)

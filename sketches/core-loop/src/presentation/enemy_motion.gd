@@ -7,7 +7,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 
 const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
@@ -37,10 +37,13 @@ var _pieces: Array = []
 var _carrier: Node3D
 var _gravity := GRAVITY
 var _power := 1.0
+var _finish := {}
 var ground := Callable()
 var rest := 0.0
 const BOUNCE := 0.3
 const HEAVY_BOUNCE := 0.46
+const HEAVY_CONTACT := 4.0
+const HEAVY_HOP := 3.75
 const SKID := 0.55
 const SETTLE_SPEED := 0.8
 const LAND_REST := 0.9
@@ -65,7 +68,6 @@ static var _shard_material: StandardMaterial3D
 static var _scatter_materials := {}
 static var _live_tags: Array = []
 static var _enemy_script: GDScript
-static var _roster_script: GDScript
 
 
 static func reset_for_tests() -> void:
@@ -75,7 +77,6 @@ static func reset_for_tests() -> void:
 	_shard_material = null
 	_scatter_materials.clear()
 	_live_tags.clear()
-	_roster_script = null
 
 
 class ShiftOverTag extends Node3D:
@@ -402,38 +403,85 @@ static func split_time(kind: String) -> float:
 	return float(death.get("shell", {}).get("split", INF)) if motion_scale > 0.0 else INF
 
 
-static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Callable(), speed := 0.0) -> Node3D:
+# Two parts per crowded kill share one draw. One reserved pair carries
+# an elite's actual machinery and crest, even after its body is recycled.
+static func scatter_crowd(pool, body: Node3D, kind: String, direction: Vector3, land: Callable, tint: Color, wreck: Dictionary) -> void:
 	var death: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
-	var parent := enemy.get_parent()
+	var shell: Dictionary = death.get("shell", {})
+	var size := float(shell.get("size", 1.0))
+	var on_land := Callable()
+	var at := body.global_position
+	if motion_scale > 0.0 and active():
+		if land.is_valid():
+			at.y = maxf(at.y, float(land.call(at.x, at.z)) + size * 0.5)
+		var stage: Node3D = pool.scatter_space()
+		if not shell.is_empty() and (wreck.elite or wreck.crest != null) and not stage.has_node("DeathScatter"):
+			var reserved := wreck.duplicate()
+			reserved.merge({"limit": 2, "parent": stage})
+			if scatter(body, kind, direction, land, 0.0, reserved) != null:
+				return
+		_crowd_burst(at, Vector3.ZERO, stage, clampf(size, 0.65, 1.15), wreck.finish)
+		on_land = _crowd_burst.bind(stage, 0.82, wreck.finish, land)
+	var count := mini(2, int(death.get("parts", 2)))
+	pool.spawn_death_scatter(at, direction, count, float(death.get("seconds", 0.5)), String(death.get("style", "scatter")),
+		land, shell.get("paint", tint), size, wreck.finish, on_land)
+
+
+static func _crowd_burst(at: Vector3, velocity: Vector3, stage: Node3D, power: float, finish: Dictionary, land := Callable()) -> void:
+	var label := "Landing" if land.is_valid() else "Breakup"
+	var burst := stage.get_node_or_null(label) as ShellBurst
+	if burst == null:
+		burst = ShellBurst.new()
+		burst.name = label
+		stage.add_child(burst)
+	if burst.visible:
+		return
+	if land.is_valid():
+		burst.land(at, power, finish, velocity, land)
+	else:
+		burst.fire(at, power, false, finish)
+
+
+static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
+	var death: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
+	var parent: Node = wreck.get("parent", enemy.get_parent())
 	if death.is_empty() or parent == null:
 		return null
 	var shell: Dictionary = death.get("shell", {})
+	var finish: Dictionary = wreck.get("finish", {})
+	var crest: ArrayMesh = wreck.get("crest")
 	var sources := _parts_of(enemy) if shell.is_empty() else []
 	var node: Node3D = (load("res://src/presentation/enemy_motion.gd") as GDScript).new()
 	node.name = "DeathScatter"
 	node.style = String(death.style)
+	node._finish = finish
 	node.seconds = float(death.seconds)
 	parent.add_child(node)
 	var at := enemy.global_position
+	var moving := motion_scale > 0.0 and active()
+	if land.is_valid() and moving:
+		node.ground = land
+		node.rest = LAND_REST
+	var weight: Dictionary = wreck.get("weight", {})
+	if weight.is_empty():
+		weight = ImpactLook.death(kind, crest != null or wreck.get("elite", false))
+	node._power = float(weight.fx_scale)
 	if not shell.is_empty():
 		node._gravity = SHELL_GRAVITY
-		node._power = EventKinds.weigh("enemy_killed", {"kind": kind}).fx_scale
 		if speed > 0.0:
 			node._carrier = enemy
 			at = enemy.global_transform * HULK_PIVOT
+		elif node.ground.is_valid():
+			# A burrower can die halfway through its emergence.
+			var clearance := float(ShellBreak.KITS[shell.kit].get("radius", 0.94)) * float(shell.size)
+			at.y = maxf(at.y, float(land.call(at.x, at.z)) + clearance)
 	node.global_transform = Transform3D(Basis.IDENTITY, at)
-	if _roster_script == null:
-		_roster_script = load("res://src/combat/roster.gd") as GDScript
-	var moving := motion_scale > 0.0 and active()
-	if land.is_valid() and moving and _roster_script.CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
-		node.ground = land
-		node.rest = LAND_REST
 	var material: Material = null
 	if not sources.is_empty():
 		material = sources[0]["material"]
 	var throw := Vector3(direction.x, 0.0, direction.z)
 	throw = throw.normalized() if throw.length_squared() > 0.0001 else Vector3.ZERO
-	var count := part_count(death)
+	var count := mini(part_count(death), int(wreck.get("limit", PARTS_MAX)))
 	var seed_hash := absi(hash(Vector3i(at.round())))
 	if not shell.is_empty() and throw.is_zero_approx():
 		throw = Vector3.FORWARD.rotated(Vector3.UP, TAU * (seed_hash % 31) / 31.0)
@@ -448,17 +496,11 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		node.add_child(piece)
 		var flight: Dictionary
 		if not shell.is_empty():
-			flight = ShellBreak.mount(piece, i, shell, throw, speed, motion_scale)
+			flight = ShellBreak.mount(piece, i, shell, throw, speed, motion_scale, crest if i == mini(2, count - 1) else null)
 			if i == 0 and speed > 0.0:
 				flight.mount = Transform3D(Basis.IDENTITY * float(shell.size), HULK_PIVOT)
 				piece.global_transform = enemy.global_transform * flight.mount
 				flight.velocity = throw * minf(speed * 0.4, 9.0) + Vector3.DOWN * 7.0
-			if moving and flight.dust and (i == 0 or node.ground.is_valid()):
-				var burst := ShellBurst.new()
-				piece.add_child(burst)
-				flight.burst = burst
-				if i == 0:
-					burst.fire(at, node._power, false)
 		elif sources.size() >= 2:
 			var src: Dictionary = sources[i % sources.size()]
 			piece.mesh = src["mesh"]
@@ -482,7 +524,16 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			piece.material_override = _styled_scatter_material(unbaked) if unbaked != null else _build_shard_material()
 			piece.position = out * 0.4 + Vector3.UP * 0.6
 		if flight.is_empty():
-			flight = {"velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "dust": false}
+			# Segmented bodies shed their authored pieces in the same burst.
+			flight = {"velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "dust": i < 2}
+		if not finish.is_empty() and not flight.has("mount"):
+			flight.velocity *= Vector3(finish.peel, finish.lift, finish.peel)
+		if moving and flight.dust and (i == 0 or node.ground.is_valid()):
+			var burst := ShellBurst.new()
+			piece.add_child(burst)
+			flight.burst = burst
+			if i == 0:
+				burst.fire(at, node._power, false, finish)
 		flight.merge({"node": piece, "turn": piece.basis, "aabb": piece.mesh.get_aabb(), "landed": false, "bounced": false})
 		node._pieces.append(flight)
 	return node
@@ -578,7 +629,7 @@ func _physics_process(delta: float) -> void:
 		var v: Vector3 = piece.velocity
 		v.y -= _gravity * delta
 		var pose := Transform3D(turn * size, mi.position + v * delta)
-		if has_ground and (v.y <= 0.0 or piece.bounced):
+		if has_ground:
 			var at := world * pose.origin
 			at.y = float(ground.call(at.x, at.z))
 			var low := maxf(0.0, -(Transform3D(pose.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
@@ -596,11 +647,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _bounce(piece: Dictionary, at: Vector3, v: Vector3) -> Vector3:
-	var heavy: bool = piece.dust and not piece.bounced and v.y < -4.0
+	var heavy: bool = piece.dust and not piece.bounced and v.y < -HEAVY_CONTACT
 	if heavy and piece.has("burst"):
-		piece.burst.fire(at, _power, true)
+		piece.burst.land(at, _power, _finish, v, ground)
 	piece.bounced = true
-	v.y = -v.y * (HEAVY_BOUNCE if heavy else BOUNCE) if v.y < -SETTLE_SPEED else 0.0
+	# Leave enough clearance for a spinning corner on the first rebound.
+	# The minimum is below the speed that qualifies a heavy contact.
+	v.y = maxf(HEAVY_HOP, -v.y * HEAVY_BOUNCE) if heavy else (-v.y * BOUNCE if v.y < -SETTLE_SPEED else 0.0)
 	v.x *= SKID
 	v.z *= SKID
 	var next_spin: Vector3 = piece.spin * SKID

@@ -1684,6 +1684,34 @@
    "fragment": ""
   },
   {
+   "id": "watch_launch",
+   "element": "sky_island",
+   "landform": "sky_island",
+   "society": "none",
+   "at": [
+    4,
+    -546
+   ],
+   "y": 190.25,
+   "size": [
+    42,
+    26,
+    23
+   ],
+   "yaw_deg": 0,
+   "verb": "launch",
+   "ride_fact": "ride_hop",
+   "home": "mast_cutters",
+   "recipe": "windward_mesa",
+   "stamp": "",
+   "hole": false,
+   "budget": "landform",
+   "routes": [
+    "main"
+   ],
+   "fragment": ""
+  },
+  {
    "id": "bajada_lip",
    "element": "kicker",
    "landform": "slickrock",

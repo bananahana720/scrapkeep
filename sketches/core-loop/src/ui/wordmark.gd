@@ -52,21 +52,41 @@ void fragment() {
 			float plate = cell + float(offset);
 			if (plate < 0.0 || plate > 8.0) continue;
 			float order = 2.0 * min(plate, 8.0 - plate) + step(4.5, plate);
-			float age = beat - order * 0.054;
+			float age = beat - order * 0.052;
 			if (age <= 0.0) continue;
 			float side = mod(plate, 2.0) * 2.0 - 1.0;
-			float drop = 1.0 - smoothstep(0.0, 0.385, age);
-			float recoil = 1.0 - smoothstep(0.0, 0.096, abs(age - 0.38));
-			float angle = side * (drop * 0.49 - recoil * 0.064);
+			float drop = 1.0 - smoothstep(0.0, 0.33, age);
+			float recoil = 1.0 - smoothstep(0.0, 0.094, abs(age - 0.365));
+			float angle = side * (drop * 0.64 - recoil * 0.085);
 			vec2 pivot = vec2(121.0 + plate * 80.0, 119.0);
-			vec2 local = point - pivot - vec2((plate - 4.0) * 9.0, side * 165.0) * drop;
-			local.y += side * recoil * 9.0;
+			vec2 local = point - pivot - vec2((plate - 4.0) * 7.0, side * 165.0) * drop;
+			local.y += side * recoil * 7.0;
 			local = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * local;
-			if ((local.x < -40.0 && plate > 0.0) || (local.x >= 40.0 && plate < 8.0) || abs(local.y) > 112.0) continue;
-			vec2 paper = (local + pivot) / vec2(900.0, 240.0);
-			vec4 metal = textureLod(TEXTURE, paper, 0.0);
-			metal.a *= smoothstep(0.0, 0.11, age);
-			if (metal.a > stamp.a) stamp = enamel(metal, paper, max(drop, impact));
+			if (abs(local.y) > 86.0 || abs(local.x) > 75.0) continue;
+			float turn = side * (0.95 * (1.0 - smoothstep(0.07, 0.365, age)) - 0.25 * recoil);
+			vec2 thickness = vec2(32.0 * turn, 9.0 * abs(turn));
+			float width = sqrt(1.0 - turn * turn);
+			for (int layer = 0; layer <= 5; layer++) {
+				if (layer > 0 && abs(turn) < 0.03) break;
+				float depth = float(layer) * 0.2;
+				vec2 slice = local + (0.5 - depth) * thickness;
+				slice.x /= width;
+				if ((slice.x < -40.0 && plate > 0.0) || (slice.x >= 40.0 && plate < 8.0)) continue;
+				vec2 paper = (slice + pivot) / vec2(900.0, 240.0);
+				vec4 metal = textureLod(TEXTURE, paper, 0.0);
+				if (metal.a < 0.05) continue;
+				metal.a *= smoothstep(0.0, 0.1, age);
+				if (metal.a > stamp.a) {
+					if (layer == 0) {
+						stamp = enamel(metal, paper, max(drop, impact));
+					} else {
+						float light = 1.0 - smoothstep(-16.0, -9.0, slice.y - 0.23 * slice.x);
+						vec3 copper = mix(vec3(0.49, 0.15, 0.06), vec3(0.99, 0.64, 0.21), light);
+						stamp = vec4(mix(copper, vec3(0.035, 0.095, 0.12), depth * depth), metal.a);
+					}
+				}
+				break;
+			}
 		}
 		COLOR = stamp;
 	}

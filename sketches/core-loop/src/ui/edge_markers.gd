@@ -172,8 +172,14 @@ func targets() -> Array[Dictionary]:
 			if crew != null:
 				out.append({"at": crew.global_position, "kind": "pack_arrived", "icon": Objectives.glyph(CLAMP_ROW)})
 			if not engaged:
-				for site in unfinished_sites():
-					out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
+				var gate = flow.get("gate")
+				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
+				if not stop.is_empty():
+					out.append({"at": stop.at, "kind": stop.kind, "color": EventKinds.activity_color(stop.kind),
+						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
+				else:
+					for site in unfinished_sites():
+						out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
 				if tool_icon != "" and detour_at.is_finite():
 					out.append({"at": detour_at, "kind": "field_tool", "icon": tool_icon})
@@ -432,6 +438,14 @@ static func view_rect(size: Vector2) -> Rect2:
 	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
 
 
+# A job changes from a numbered arrow to a complete bracket and label.
+# Hysteresis starts at the last place the whole cue fits, inside the HUD.
+static func job_view(size: Vector2, tag: String) -> Rect2:
+	var reach := MARK_MAX * (1.0 + MARK_PULSE) + MARK_STROKE
+	var width := maxf(reach, UiDraw.width(tag, TAG_FONT) * 0.5 + TAG_PAD.x)
+	return mark_view(size).grow_individual(-width, -reach, -width, -reach)
+
+
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if game == null or not game.flow.in_play():
@@ -449,15 +463,19 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var projected := cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
 		var is_mark := bool(target.get("mark", false))
 		var key := _latch_key(target)
-		var offscreen := projected == Vector2.INF or not screen.has_point(projected)
-		var hold_edge := not is_mark and _edge_latched.has(key) and not inner_screen.has_point(projected)
+		var job := target.has("job_step")
+		var bounds := job_view(size, target.tag) if job else screen
+		var inner := bounds.grow(-EDGE_HIDE_INSET) if job else inner_screen
+		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
+		var latch := not is_mark or job
+		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
 		if offscreen or hold_edge:
-			if not is_mark:
+			if latch:
 				next_latched[key] = true
 			away.append(target)
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
-			var seen := in_sight(cam, at)
+			var seen := job or in_sight(cam, at)
 			var color := marker_color(target)
 			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0),
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
@@ -474,6 +492,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for group in groups:
 		var box := _slid(group["box"], room)
 		if covered.any(func(panel: Rect2): return panel.intersects(mark_rect(box, ""))):
+			if group.targets[0].has("job_step"):
+				away.append_array(group.targets)
 			continue
 		var tag: String = group["tag"]
 		var under := false
@@ -483,7 +503,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			under = place.get("under", false)
 			shift = place.get("shift", 0.0)
 			tag = tag if not place.is_empty() else ""
-		if tag == "" and not _free(mark_rect(box, ""), room, taken):
+		if tag == "" and (group.targets[0].has("job_step") or not _free(mark_rect(box, ""), room, taken)):
 			if group["seen"]:
 				away.append_array(group["targets"])
 			continue
@@ -507,18 +527,24 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var near := clampf((ball.distance_to(at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
 		var tip := _on_edge(view, centre, dir)
 		var span := lerpf(MAX_SIZE, MIN_SIZE, near)
+		if target.has("job_step"):
+			span = maxf(span, MARK_MIN)
 		var offset := arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
 		slid_now[at] = offset
 		tip += _edge_tangent(view, tip) * offset
 		taken.append(edge_footprint(tip, dir, span))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"]})
+		if target.has("job_step"):
+			out.back()["job_step"] = target.job_step
 	_slide = slid_now
 	return out
 
 
 static func _latch_key(target: Dictionary) -> String:
 	var kind := String(target.get("kind", ""))
+	if target.has("job_step"):
+		return "job:" + kind
 	if target.has("pocket"):
 		return "pocket:" + String(target["pocket"])
 	if target.has("activity"):
@@ -779,6 +805,10 @@ func _draw() -> void:
 		draw_polyline(ring, UiDraw.OUTLINE, 1.8, false)
 		var icon_at := tip - dir * s * ICON_BACK
 		UiDraw.badge_circle(self, icon_at, s * 0.62, fleet_fill, color)
+		if marker.has("job_step"):
+			var number := str(marker.job_step)
+			UiDraw.text(self, icon_at.x - UiDraw.width(number, TAG_FONT, true) * 0.5, icon_at.y, number, TAG_FONT, color, true)
+			continue
 		UiDraw.icon(self, Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.44, Vector2(s, s) * 0.88),
 			Icons.tint(marker["icon"], color))
 

@@ -4,11 +4,15 @@ global uniform vec4 horde_sight_ball;
 global uniform bool horde_clear_effects;
 varying flat vec3 horde_ball_view;
 
+float rim_coverage(vec3 eye_pos, vec3 centre, float radius) {
+	vec3 across = centre - eye_pos * (dot(centre, eye_pos) / max(dot(eye_pos, eye_pos), 0.0001));
+	float r2 = radius * radius;
+	return smoothstep(r2, r2 * 1.85, dot(across, across));
+}
+
 float horde_coverage(vec3 eye_pos, vec3 centre) {
 	if (!horde_clear_effects || horde_sight_ball.w <= 0.0 || centre.z >= 0.0) {
 		return 1.0;
 	}
-	vec3 across = centre - eye_pos * (dot(centre, eye_pos) / max(dot(eye_pos, eye_pos), 0.0001));
-	float r2 = horde_sight_ball.w * horde_sight_ball.w;
-	return smoothstep(r2, r2 * 1.85, dot(across, across));
+	return rim_coverage(eye_pos, centre, horde_sight_ball.w);
 }

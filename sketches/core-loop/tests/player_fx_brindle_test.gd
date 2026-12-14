@@ -20,8 +20,8 @@ const CAM_M := 26.0
 # The chase camera eases its field of view with how fast the ball went, over game time, so the same frame count
 # shows the ship a few percent larger on a slower run. Every try sets the same field of view.
 const FOV := 74.0
-# Leave room for a whole stamp and its gap above the winding house or below the hull.
-const CLEAR_SPOTS := [Vector2(0.14, 0.33), Vector2(0.86, 0.33), Vector2(0.14, 0.55), Vector2(0.86, 0.55)]
+# A stamp reaches inward from the ball. Leave room for its full width and gap beside the winches or below the hull.
+const CLEAR_SPOTS := [Vector2(0.08, 0.33), Vector2(0.92, 0.33), Vector2(0.14, 0.55), Vector2(0.86, 0.55)]
 
 var t := T.new("player_fx_brindle_test")
 var _game
@@ -90,7 +90,8 @@ func _run() -> void:
 		# Even from the side of the screen a stamp can reach the upper winch or the winding house.
 		# Check those placements for overlap too. Only the clear spots require a stamp.
 		for spot in [Vector3(-4.5, 6.5, -2.0), Vector3(4.5, 6.5, 2.0), Vector3(0.0, 6.5, 4.8), Vector3(0.0, 3.0, 0.0), Vector3(0.0, 6.0, -5.0), Vector3(0.0, 8.5, 0.0), Vector3(-7.0, 8.0, -4.5), Vector3(3.0, 8.0, 4.5), Vector3(-6.0, 7.5, 2.0),
-				Vector2(0.14, 0.5), Vector2(0.86, 0.5), Vector2(0.14, 0.3), Vector2(0.86, 0.3)] + CLEAR_SPOTS:
+				Vector2(0.14, 0.5), Vector2(0.86, 0.5), Vector2(0.14, 0.3), Vector2(0.86, 0.3),
+				Vector2(0.14, 0.33), Vector2(0.86, 0.33)] + CLEAR_SPOTS:
 			ship.global_transform = base_xf
 			if setup == 1:
 				ship.global_transform = Transform3D(base_xf.basis.rotated(Vector3.UP, deg_to_rad(45.0)), base_xf.origin)

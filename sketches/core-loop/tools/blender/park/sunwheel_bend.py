@@ -41,7 +41,8 @@ def rock_point(x, z, lift=0.0):
 
 
 def rim(z, side):
-    flare = min(1.0, .52 + z/18, .58 + (LENGTH-z)/21)
+    # Keep the high outside line supported through the upturned exit.
+    flare = min(1.0, .52 + z/18, .95 + (LENGTH-z)/21)
     return side * (13.4 + 1.4*math.sin(z*.19+side) + .65*math.cos(z*.44+side)) * flare
 
 

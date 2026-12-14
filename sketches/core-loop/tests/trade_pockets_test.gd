@@ -203,6 +203,7 @@ func _runtime(model) -> void:
 		stage += 1
 		var safe := 0
 		var price_ok := true
+		var signs_clear := true
 		var beam_words := {}
 		var door_heads := {}
 		var trials := 1 if "--render-summary" in OS.get_cmdline_user_args() else 20
@@ -226,6 +227,11 @@ func _runtime(model) -> void:
 			door_heads[label.text.get_slice("\n", 0) + " / " + label.text.get_slice("\n", 1)] = true
 			beam_words[s.view.word.text] = true
 			for device in s.trade_devices:
+				var mark := device.get_node_or_null("SalvageSignal") as Node3D
+				if mark != null:
+					var face := mark.get_child(0) as MeshInstance3D
+					var top := mark.position.y + mark.scale.y * face.mesh.get_aabb().end.y
+					signs_clear = signs_clear and s.view.word.position.y >= top + 1.2
 				price_ok = price_ok and (device.sign_words() == "" or label.text.contains(device.sign_words())) and device.offer.cost_kind != "scrap" and device in game.world.interact.devices
 			if trial == 0 and s.trade_devices[0].offer.win_kind == "heal":
 				var ward = s.trade_devices[0]
@@ -272,6 +278,7 @@ func _runtime(model) -> void:
 					game.world.interact.fire(device)
 				t.check(entry.id + " spent device cannot charge twice", game.run.trade_memory == settled and game.run.hp == after_hp and game.run.cogs == after_cogs)
 		t.check(entry.id + " every price shown before entry", price_ok)
+		t.check(entry.id + " the counter name clears both offer signs", signs_clear)
 		# The beam's word is the counter's name alone (the view's own tell); the prices are the door label's.
 		t.check(entry.id + " the beam word is the counter's name", beam_words.keys() == [String(entry.tell.word)], str(beam_words.keys()))
 		# Ruling ci: the door says whose offer it is, in that owner's voice, and never the family's code word.

@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -110,7 +111,7 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES
   return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
-export const FILM_TREES = 6;
+export const FILM_TREES = 3;
 
 function treeClaims(dir) {
   const prefix = `${path.basename(dir)}.lock.`;
@@ -324,6 +325,93 @@ End your turn with only this JSON:
 {"pack1":{"pick":"X","confidence":0.8,"gap":"...","more":["..."]},"pack2":{"pick":"Y","confidence":0.6,"gap":"...","more":["..."]}}`;
 }
 
+export function checkPackSanity(judgeDir, { exec = spawnSync } = {}) {
+  const issues = [];
+  for (const pack of ["pack1", "pack2"]) {
+    const dir = path.join(judgeDir, pack);
+    for (const rel of ["pair.png", "X/clip.mp4", "Y/clip.mp4", "X/strip.png", "Y/strip.png"]) {
+      const file = path.join(dir, rel);
+      if (!existsSync(file) || statSync(file).size === 0) issues.push(`missing:${pack}/${rel}`);
+    }
+  }
+  let pack2Ssim = null;
+  let pack2MinSsim = null;
+  let minLuma = null;
+  const xClip = path.join(judgeDir, "pack2", "X", "clip.mp4");
+  const yClip = path.join(judgeDir, "pack2", "Y", "clip.mp4");
+  if (issues.length === 0) {
+    const statsFile = path.join(judgeDir, ".ssim-check.log");
+    const ssimRes = exec(
+      "ffmpeg",
+      [
+        "-v",
+        "info",
+        "-i",
+        xClip,
+        "-i",
+        yClip,
+        "-lavfi",
+        `ssim=stats_file=${statsFile}`,
+        "-f",
+        "null",
+        "-",
+      ],
+      { encoding: "utf8", timeout: 30_000 },
+    );
+    const out = `${ssimRes.stdout ?? ""}\n${ssimRes.stderr ?? ""}`;
+    const allMatch = out.match(/All:([0-9.]+)/);
+    if (allMatch) {
+      pack2Ssim = Number(allMatch[1]);
+      if (pack2Ssim >= 0.99995) issues.push(`identical_pack2_video:ssim=${pack2Ssim}`);
+    } else if (ssimRes.status !== 0) {
+      issues.push("ssim_probe_failed");
+    }
+    if (existsSync(statsFile)) {
+      const vals = readFileSync(statsFile, "utf8")
+        .split("\n")
+        .map((l) => l.match(/All:([0-9.]+)/))
+        .filter(Boolean)
+        .map((m) => Number(m[1]));
+      if (vals.length) pack2MinSsim = Math.min(...vals);
+      rmSync(statsFile, { force: true });
+    }
+    for (const [label, clip] of [
+      ["X", xClip],
+      ["Y", yClip],
+    ]) {
+      const lumRes = exec(
+        "ffmpeg",
+        [
+          "-v",
+          "info",
+          "-i",
+          clip,
+          "-vf",
+          "select=not(mod(n\\,15)),signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+          "-f",
+          "null",
+          "-",
+        ],
+        { encoding: "utf8", timeout: 30_000 },
+      );
+      const lOut = `${lumRes.stdout ?? ""}\n${lumRes.stderr ?? ""}`;
+      const yavgs = [...lOut.matchAll(/YAVG=([0-9.]+)/g)].map((m) => Number(m[1]));
+      if (yavgs.length) {
+        const sideMin = Math.min(...yavgs);
+        minLuma = minLuma === null ? sideMin : Math.min(minLuma, sideMin);
+        if (sideMin < 8) issues.push(`dark_frame:${label}:yavg=${sideMin.toFixed(1)}`);
+      }
+    }
+  }
+  return {
+    ok: issues.length === 0,
+    pack2_ssim: pack2Ssim,
+    pack2_min_ssim: pack2MinSsim,
+    min_luma: minLuma,
+    issues,
+  };
+}
+
 export function prepareRound({
   lane: laneKey,
   branch,
@@ -366,6 +454,7 @@ export function prepareRound({
     out: path.join(judgeDir, "pack2"),
     key: path.join(keys, "pack2.json"),
   });
+  const sanity = checkPackSanity(judgeDir);
   const meta = {
     lane: laneKey,
     round,
@@ -381,6 +470,7 @@ export function prepareRound({
     old_dir: oldDir,
     keys,
     judge_dir: judgeDir,
+    sanity,
   };
   writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta, null, 2) + "\n");
   writeFileSync(path.join(roundDir, "BRIEF.md"), judgeBrief({ lane, judgeDir }) + "\n");

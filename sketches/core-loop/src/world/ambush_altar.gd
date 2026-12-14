@@ -1,11 +1,13 @@
 extends "res://src/world/device.gd"
 
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const SECONDS := 30.0
 const RING := 10.0
 const BAND_SIZE := 1.42
 const PACK := ["chaser", "chaser", "lobber"]
 
+var _signal: SalvageSignal
 var running := false
 var won := false
 var pack: Array = []
@@ -35,6 +37,7 @@ func build() -> void:
 	if _cap == null:
 		_build_greybox()
 	_build_state_fixtures()
+	_signal = SalvageSignal.mount(self, Vector3.UP * 5.45, Interactables.row(family).shape)
 	_sync_state_visuals()
 
 
@@ -116,6 +119,8 @@ func reach_point() -> Vector3:
 
 
 func ready_now() -> bool:
+	if ctx == null:
+		return false
 	return not spent and not running and ctx.spawner != null and ctx.spawner.has_method("spawn_enemy") and not ctx.calm
 
 
@@ -173,6 +178,7 @@ func tick(delta: float) -> void:
 
 func _sync_state_visuals() -> void:
 	var calm := MotionPrefs.reduced_motion
+	_signal.available(ready_now())
 	if _gauge_needle != null:
 		var frac := clampf(left / SECONDS, 0.0, 1.0) if running else (1.0 if not spent else 0.0)
 		_gauge_needle.rotation.z = lerpf(PI * 0.7, -PI * 0.7, frac)
@@ -198,6 +204,7 @@ func _end(cleared: bool) -> void:
 	running = false
 	spent = true
 	won = cleared
+	_signal.finish(cleared)
 	_sync_state_visuals()
 	if cleared:
 		ctx.run.add_core("ambush", reach_point())

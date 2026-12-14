@@ -103,12 +103,7 @@ func _die() -> void:
 		collision_layer = 0
 		collision_mask = 0
 		_clear_telegraph()
-		var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
-		if ringed_out or not (is_instance_valid(_clips) and _clips.die(_death_direction(), land)):
-			EnemyMotion.scatter(self, kind, _death_direction(), land)
-		if not ringed_out and is_ordinary_kind(kind):
-			var tag_land := Callable(terrain, "height") if terrain != null else Callable()
-			EnemyMotion.pop_shift_tag(self, kind, _death_direction(), tag_land)
+		shed_shell()
 		died.emit(global_position, scrap_value)
 		visible = false
 		set_physics_process(false)

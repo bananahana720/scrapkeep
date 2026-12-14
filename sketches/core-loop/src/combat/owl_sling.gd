@@ -3,6 +3,9 @@ extends "res://src/combat/salvage_cast.gd"
 const HINGE := Vector3(0.71, 0.0, 0.0)
 const EYELET := Vector3(0.02, 2.32, 0.16)
 const NECK := Vector3(0.0, 0.67, 0.0)
+const TRACK_PITCH := deg_to_rad(37.0)
+const WHEEL_LEFT := Vector3(-0.69, -2.0, 0.0)
+const WHEEL_RIGHT := Vector3(0.69, -2.0, 0.0)
 
 var _lenses: Array[Vector2i] = []
 
@@ -76,6 +79,9 @@ func cart() -> ArrayMesh:
 	var bow := Basis(Vector3.RIGHT, deg_to_rad(21.0))
 	var tucked := _points.duplicate()
 	var bowed := _normals.duplicate()
+	var gaze := Basis(Vector3.RIGHT, -TRACK_PITCH)
+	var raised := _points.duplicate()
+	var looking := _normals.duplicate()
 	for index in wheel_start:
 		tilted[index].y -= 0.38 * smoothstep(-1.7, -0.4, _points[index].y)
 	for index in range(head_start, tilted.size()):
@@ -83,13 +89,31 @@ func cart() -> ArrayMesh:
 		normals[index] = tilt * _normals[index]
 		tucked[index] = NECK + bow * (_points[index] - NECK) + Vector3(0.0, -0.3, 0.16)
 		bowed[index] = bow * _normals[index]
+		raised[index] = NECK + gaze * (_points[index] - NECK) + Vector3(0.0, 0.16, 0.18)
+		looking[index] = gaze * _normals[index]
 	var closed := _points.duplicate()
 	for lens in _lenses:
 		for index in range(lens.x, lens.y):
 			closed[index].y = lerpf(_points[index].y, 0.66, 0.91)
 	return _mesh(PackedInt32Array(), PackedFloat32Array(), {
 		"Sight": _expression(tilted, normals), "Blink": _expression(closed, _normals),
-		"Tuck": _expression(tucked, bowed)})
+		"Tuck": _expression(tucked, bowed), "Track": _expression(raised, looking)}, _bounce_light(false))
+
+
+func _bounce_light(fork: bool) -> PackedVector2Array:
+	var mask := PackedVector2Array()
+	for index in _points.size():
+		var point := _points[index]
+		var normal := _normals[index]
+		var strength: float
+		if fork:
+			strength = (1.0 - smoothstep(-0.14, 0.19, point.x)) * smoothstep(0.15, 0.85, point.y)
+			strength *= 1.0 - smoothstep(1.45, 2.85, point.y)
+			strength *= clampf(0.36 - normal.x, 0.12, 1.0)
+		else:
+			strength = smoothstep(0.89, 1.49, point.y) * clampf(0.34 + normal.y, 0.0, 1.0)
+		mask.append(Vector2(0.01 + 0.98 * strength, 0.5))
+	return mask
 
 
 func _wheel() -> void:
@@ -132,7 +156,7 @@ func wing() -> ArrayMesh:
 	_cast(_ring(EYELET.x, EYELET.y, 0.35, 0.35, 12), -0.4, 0.35, OXIDE, 0.2, BRASS)
 	_cast(_ring(EYELET.x, EYELET.y, 0.22, 0.22, 10), 0.33, 0.42, IRON, 0.2, STEEL)
 	_cast(_ring(EYELET.x, EYELET.y, 0.12, 0.12, 6), 0.4, 0.45, LENS)
-	return _mesh()
+	return _mesh(PackedInt32Array(), PackedFloat32Array(), {}, _bounce_light(true))
 
 
 func band() -> ArrayMesh:

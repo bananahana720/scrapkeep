@@ -35,6 +35,8 @@ const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const KEY_H := 28.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
+# The visible cage extends past the collider, especially during a bank or a landing.
+const CAGE_RADIUS := Tuning.RADIUS * 1.32
 const AIM_OFFSET := Vector2(34.0, 24.0)
 const STACK := 36.0
 const WORD_SIZE := UiTokens.BODY
@@ -409,7 +411,7 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 	var sight := Rect2(area.get_center(), Vector2.ZERO).grow(AimReticle.meter_radius() + AimReticle.METER_WIDTH)
 	if not cam.is_position_behind(ball):
 		var centre := cam.unproject_position(ball)
-		var rim := cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)
+		var rim := cam.unproject_position(ball + cam.global_basis.x * CAGE_RADIUS)
 		sight = sight.merge(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim)))
 	sight = sight.grow(UiTokens.GAP_L)
 	var previous := Rect2()

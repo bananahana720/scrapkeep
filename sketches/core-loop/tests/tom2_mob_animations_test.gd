@@ -209,6 +209,7 @@ func _check_w23_clips_and_death() -> void:
 		var enemy = _spawn(kind, -80.0)
 		await _frames(2)
 		var parent: Node = enemy.get_parent()
+		var existing := parent.get_children().filter(func(c): return c is EnemyMotion)
 		enemy.take_damage(enemy.hp + 1.0)
 		var holder: Node = parent.get_node_or_null("DeathClip")
 		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
@@ -216,10 +217,11 @@ func _check_w23_clips_and_death() -> void:
 			holder != null and d_driver != null and d_driver.clip == "death")
 		var death_len: float = EnemyClips.PROCEDURAL_DEATH_LENGTH if (d_driver == null or d_driver._procedural) else float(d_driver.lib.anims.death.length)
 		await _frames(int(ceil(death_len * Engine.physics_ticks_per_second)) + 6)
-		var scattered: bool = parent.get_node_or_null("DeathScatter") != null
+		# An earlier wreck may still be bouncing and own the unsuffixed name.
+		var scattered := parent.get_children().filter(func(c): return c is EnemyMotion and not existing.has(c))
 		await _frames(2)
 		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
-			scattered and not is_instance_valid(holder))
+			scattered.size() == 1 and not is_instance_valid(holder), "%d new wrecks" % scattered.size())
 		await _frames(4)
 
 
