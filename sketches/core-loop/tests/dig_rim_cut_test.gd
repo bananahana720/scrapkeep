@@ -145,14 +145,22 @@ func _check_undercut(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
 		"%.2f m at the exit, largest rise %.2f m per metre" % [depth, steepest_exit])
 	for pattern in ["Sconce_*", "Tap_*"]:
 		var visible := 0
+		var lit := 0
 		for light: Node3D in cut.find_children(pattern, "Node3D", true, false):
 			var target := light.global_position
-			var along := cut.to_local(target).z - 32.0
-			var at := cut.to_global(Vector3(0, 0, along))
+			var along := cut.to_local(target).z
+			var at := cut.to_global(Vector3(0, 0, along - 32.0))
 			var eye: Vector3 = ground.call(at.x, at.z, 2.7)
 			if _exposed(eye, target, ground) and mine.intersect_segment(eye, target).is_empty():
 				visible += 1
+			var pool := light.get_node_or_null("Pool") as MeshInstance3D
+			if pool != null:
+				var below := cut.to_global(Vector3(-15, 0, along))
+				var floor_point: Vector3 = ground.call(below.x, below.z, 0.0)
+				if floor_point.y < target.y and pool.to_local(floor_point).length() < 1.0:
+					lit += 1
 		t.check("the chase camera sees successive %s lights across the drop" % pattern, visible >= 5, str(visible))
+		t.check("%s light reaches the lower riding line" % pattern, lit >= 2, str(lit))
 	var flat := func(x: float, z: float, _pad: float) -> Vector3: return Vector3(x, 0, z)
 	t.check("a planted uncut road hides the lower lamps", not _exposed(Vector3.UP * 3, Vector3(-25, -10, 32), flat))
 

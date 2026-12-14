@@ -59,8 +59,9 @@ static func _work_lights(cut: Node3D) -> void:
 	projection.set_shader_parameter("grit", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
 	projection.set_shader_parameter("cracks", load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png"))
 	var globe := SphereMesh.new()
-	globe.radius = 39
-	globe.height = 78
+	# The shell encloses the full falloff even between the facets of the sphere.
+	globe.radius = 1.03
+	globe.height = 2.06
 	globe.radial_segments = 16
 	globe.rings = 8
 	globe.material = projection
@@ -76,15 +77,16 @@ static func _work_lights(cut: Node3D) -> void:
 		_glow(socket, globe, Color("279dff"), 3.6)
 	# Alternate work light and insulator spill down the bank, leaving dark gaps between pools.
 	for key in ["Tap_52", "Tap_101", "Tap_161"]:
-		_glow(cut.find_child(key, true, false), globe, Color("48baff"), 5.5)
+		_glow(cut.find_child(key, true, false), globe, Color("48baff"), 7.2, 24.0)
 	for key in ["Sconce_82", "Sconce_116", "Sconce_193"]:
-		_glow(cut.find_child(key, true, false), globe, Palette.SODIUM, 6.0)
+		_glow(cut.find_child(key, true, false), globe, Palette.SODIUM, 8.4, 31.0)
 
 
-static func _glow(socket: Node3D, mesh: Mesh, colour: Color, energy: float) -> void:
+static func _glow(socket: Node3D, mesh: Mesh, colour: Color, energy: float, reach := 38.0) -> void:
 	var glow := MeshInstance3D.new()
 	glow.name = "Pool"
 	glow.mesh = mesh
+	glow.scale = Vector3.ONE * reach
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.visibility_range_end = 245.0
 	socket.add_child(glow)
@@ -119,9 +121,13 @@ static func _finish_surfaces(cut: Node3D) -> void:
 		if String(view.name).begins_with("Sandstone"):
 			view.material_override = rock
 		else:
+			var pump := view.get_parent().name == &"PumpMount"
+			# The pump and cable run sit entirely in the shadow of the west bank.
+			if pump or view.name == &"CutFeed":
+				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for surface in view.mesh.get_surface_count():
 				if view.mesh.surface_get_material(surface).resource_name == "hydraulic":
-					view.set_surface_override_material(surface, brass if view.get_parent().name == &"PumpMount" else iron)
+					view.set_surface_override_material(surface, brass if pump else iron)
 		GraphicsPreset.register_scenery(view)
 
 
