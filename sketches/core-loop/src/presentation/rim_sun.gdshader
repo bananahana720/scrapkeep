@@ -5,10 +5,12 @@ render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabl
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying vec3 eye;
 varying vec3 back;
+varying flat float fade;
 
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	back = VERTEX;
+	fade = 1.0 - smoothstep(220.0, 250.0, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
 }
 
 void fragment() {
@@ -39,5 +41,5 @@ void fragment() {
 	vec3 hit = eye + ray * stop;
 	float pool = max(0.0, 1.0 - dot(hit, hit));
 	ALBEDO = vec3(1.0, .65, .38);
-	ALPHA = (dust + .20 * pool * pool) * (.14 + streak);
+	ALPHA = fade * (dust + .20 * pool * pool) * (.14 + streak);
 }

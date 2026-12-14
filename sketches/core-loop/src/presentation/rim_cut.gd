@@ -22,6 +22,32 @@ var _lead_skip: Node3D
 var _exhaust: ShaderMaterial
 
 
+# All the static spill volumes share a draw. Their transforms stay in the cut's
+# local frame so a park can be prepared before it enters the tree.
+class LightPools extends MultiMeshInstance3D:
+	var volumes: Array[Transform3D] = []
+	var _tints := PackedColorArray()
+
+	func add_pool(at: Vector3, colour: Color, energy: float, reach := 38.0) -> void:
+		volumes.append(Transform3D(Basis.from_scale(Vector3.ONE * reach), at))
+		var tone := colour.srgb_to_linear()
+		tone.a = energy
+		_tints.append(tone)
+
+	func build(globe: Mesh) -> void:
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.use_custom_data = true
+		batch.mesh = globe
+		batch.instance_count = volumes.size()
+		for i in volumes.size():
+			batch.set_instance_transform(i, volumes[i])
+			batch.set_instance_custom_data(i, _tints[i])
+		multimesh = batch
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visibility_range_end = 400.0
+
+
 static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 	var cut := new()
 	cut.name = "RimCut"
@@ -123,44 +149,32 @@ static func _work_lights(cut: Node3D) -> void:
 	globe.radial_segments = 16
 	globe.rings = 8
 	globe.material = projection
-	for socket in cut.find_children("Flood_*", "Node3D", true, false):
-		_glow(socket, globe, Palette.SODIUM, 4.6)
-	var bounce := Node3D.new()
-	bounce.name = "RiftLight"
-	bounce.position = Vector3(5, -9, 101)
-	cut.add_child(bounce)
-	_glow(bounce, globe, Color("ffd19a"), 4.8)
+	var pools := LightPools.new()
+	pools.name = "WorkLights"
+	for socket: Node3D in cut.find_children("Flood_*", "Node3D", true, false):
+		pools.add_pool(socket.position, Palette.SODIUM, 4.6)
+	pools.add_pool(Vector3(5, -9, 101), Color("ffd19a"), 4.8)
 	for key in ["DriveLight", "DriveSpill"]:
-		var socket := cut.find_child(key, true, false) as Node3D
-		_glow(socket, globe, Color("279dff"), 3.6)
+		pools.add_pool(cut.find_child(key, true, false).position, Color("279dff"), 3.6)
 	# Alternate work light and insulator spill down the bank, leaving dark gaps between pools.
 	for key in ["Tap_52", "Tap_101", "Tap_161"]:
-		_glow(cut.find_child(key, true, false), globe, Color("48baff"), 7.2, 24.0)
+		pools.add_pool(cut.find_child(key, true, false).position, Color("48baff"), 7.2, 24.0)
 	for key in ["Sconce_82", "Sconce_116", "Sconce_193"]:
-		_glow(cut.find_child(key, true, false), globe, Palette.SODIUM, 8.4, 31.0)
+		pools.add_pool(cut.find_child(key, true, false).position, Palette.SODIUM, 8.4, 31.0)
 	# The near hangers throw light obliquely across the landing and the bend.
-	_glow(cut.find_child("HaulLamp_08", true, false), globe, Palette.SODIUM, 27.0, 54.0)
-	_glow(cut.find_child("HaulLamp_24", true, false), globe, Palette.SODIUM, 22.0, 48.0)
-	_glow(cut.find_child("HaulLamp_40", true, false), globe, Palette.SODIUM, 11.0, 44.0)
-	var headlight := Node3D.new()
-	headlight.name = "Headlight"
-	headlight.position = Vector3(0, 3.6, -3)
-	cut.get_node("LeadSkip").add_child(headlight)
-	_glow(headlight, globe, Palette.SODIUM, 12.0, 39.0)
+	pools.add_pool(cut.find_child("HaulLamp_08", true, false).position, Palette.SODIUM, 27.0, 54.0)
+	pools.add_pool(cut.find_child("HaulLamp_24", true, false).position, Palette.SODIUM, 22.0, 48.0)
+	pools.add_pool(cut.find_child("HaulLamp_40", true, false).position, Palette.SODIUM, 11.0, 44.0)
 	for key in ["HaulFeed_16", "HaulFeed_32"]:
-		_glow(cut.find_child(key, true, false), globe, Color("48baff"), 15.0, 43.0)
-
-
-static func _glow(socket: Node3D, mesh: Mesh, colour: Color, energy: float, reach := 38.0) -> void:
-	var glow := MeshInstance3D.new()
-	glow.name = "Pool"
-	glow.mesh = mesh
-	glow.scale = Vector3.ONE * reach
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glow.visibility_range_end = 245.0
-	socket.add_child(glow)
-	var tone := colour.srgb_to_linear()
-	glow.set_instance_shader_parameter("tint", Vector4(tone.r, tone.g, tone.b, energy))
+		pools.add_pool(cut.find_child(key, true, false).position, Color("48baff"), 15.0, 43.0)
+	pools.build(globe)
+	cut.add_child(pools)
+	# Keep the moving light separate so the static buffer never needs another upload.
+	var headlight := LightPools.new()
+	headlight.name = "Headlight"
+	headlight.add_pool(Vector3(0, 3.6, -3), Palette.SODIUM, 12.0, 39.0)
+	headlight.build(globe)
+	cut.get_node("LeadSkip").add_child(headlight)
 
 
 static func _finish_surfaces(cut: Node3D) -> void:
@@ -212,13 +226,19 @@ static func _skylights(cut: Node3D) -> void:
 	var slant := Basis(Quaternion(Vector3.UP, Vector3(-.39, .88, .27).normalized()))
 	# Openings along the sun direction, in the model's downhill frame. The last two
 	# strike different tiers on the way down the shaft.
-	for rift: Vector4 in [Vector4(-6, 4, 37, 29), Vector4(10, -12, 103, 32), Vector4(18, -28, 160, 35),
-			Vector4(-73, -28, 209, 75), Vector4(-54, -28, 228, 60)]:
-		var shaft := MeshInstance3D.new()
-		shaft.name = "DustShaft"
-		shaft.mesh = volume
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rifts := [Vector4(-6, 4, 37, 29), Vector4(10, -12, 103, 32), Vector4(18, -28, 160, 35),
+			Vector4(-73, -28, 209, 75), Vector4(-54, -28, 228, 60)]
+	var shafts := MultiMesh.new()
+	shafts.transform_format = MultiMesh.TRANSFORM_3D
+	shafts.mesh = volume
+	shafts.instance_count = rifts.size()
+	for i in rifts.size():
+		var rift: Vector4 = rifts[i]
 		var span := Vector3(10, rift.w, 5.5)
-		shaft.transform = Transform3D(slant.scaled_local(span), Vector3(rift.x, rift.y, rift.z))
-		shaft.visibility_range_end = 250.0
-		cut.add_child(shaft)
+		shafts.set_instance_transform(i, Transform3D(slant.scaled_local(span), Vector3(rift.x, rift.y, rift.z)))
+	var view := MultiMeshInstance3D.new()
+	view.name = "DustShafts"
+	view.multimesh = shafts
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = 400.0
+	cut.add_child(view)

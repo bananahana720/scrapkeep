@@ -55,13 +55,27 @@ func _check_scatter(map: ParkMap) -> void:
 	t.check("the outer shoulder still takes clutter", SetDressing.blocked(rows, shoulder, 0.0).is_empty())
 
 
+func _reach(cut: Node3D, socket: Node3D) -> float:
+	var pools = cut.get_node_or_null("WorkLights")
+	if pools != null:
+		for volume: Transform3D in pools.volumes:
+			if pools.to_global(volume.origin).distance_to(socket.global_position) < .01:
+				return volume.basis.x.length()
+	return 0.0
+
+
 func _check_lamps(cut: Node3D) -> void:
 	t.check("the passage adds no live combat lights", cut.find_children("*", "Light3D", true, false).is_empty())
 	var fixtures := cut.find_children("Flood_*", "Node3D", true, false)
 	fixtures.append_array(cut.find_children("Drive*", "Node3D", true, false).filter(
 		func(view): return view.name in [&"DriveLight", &"DriveSpill"]))
 	t.check("four cages and two drive sockets light the road", fixtures.size() == 6 and fixtures.all(
-		func(socket): return socket.get_node_or_null("Pool") is MeshInstance3D))
+		func(socket): return _reach(cut, socket) > 0.0))
+	var batch := cut.get_node_or_null("WorkLights") as MultiMeshInstance3D
+	var shafts := cut.get_node_or_null("DustShafts") as MultiMeshInstance3D
+	t.check("one static batch delivers the eighteen pools with their own colour and reach",
+		batch != null and batch.multimesh.instance_count == 18 and batch.multimesh.use_custom_data)
+	t.check("five openings share one dust volume mesh", shafts != null and shafts.multimesh.instance_count == 5)
 	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower", "SandstoneBenches"]:
 		var rock := cut.find_child(name, true, false) as MeshInstance3D
 		var amber := false
@@ -164,11 +178,11 @@ func _check_undercut(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
 			var eye: Vector3 = ground.call(at.x, at.z, 2.7)
 			if _exposed(eye, target, ground) and mine.intersect_segment(eye, target).is_empty():
 				visible += 1
-			var pool := light.get_node_or_null("Pool") as MeshInstance3D
-			if pool != null:
+			var reach := _reach(cut, light)
+			if reach > 0.0:
 				var below := cut.to_global(Vector3(-15, 0, along))
 				var floor_point: Vector3 = ground.call(below.x, below.z, 0.0)
-				if floor_point.y < target.y and pool.to_local(floor_point).length() < 1.0:
+				if floor_point.y < target.y and target.distance_to(floor_point) < reach:
 					lit += 1
 		t.check("the chase camera sees successive %s lights across the drop" % pattern, visible >= 5, str(visible))
 		t.check("%s light reaches the lower riding line" % pattern, lit >= 2, str(lit))
@@ -207,7 +221,7 @@ func _check_haul(cut: Node3D, fx, mine: TriangleMesh) -> void:
 	var train := cut.get_node_or_null("OreTrain") as MultiMeshInstance3D
 	if not t.check("a train and its headlight run on the suspended line",
 			lead != null and iron != null and train != null and train.multimesh.instance_count > 1
-			and lead.get_node_or_null("Headlight/Pool") is MeshInstance3D):
+			and lead.get_node_or_null("Headlight") is MultiMeshInstance3D):
 		return
 	var rail := TriangleMesh.new()
 	rail.create_from_faces(iron.global_transform * iron.mesh.get_faces())

@@ -4,12 +4,14 @@ render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabl
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D grit : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cracks : hint_normal, filter_linear_mipmap, repeat_enable;
-instance uniform vec4 tint;
+varying flat vec4 tint;
 varying vec3 centre;
 varying flat float inverse_reach_squared;
 
 void vertex() {
 	centre = MODEL_MATRIX[3].xyz;
+	tint = INSTANCE_CUSTOM;
+	tint.a *= 1.0 - smoothstep(215.0, 245.0, distance(centre, CAMERA_POSITION_WORLD));
 	vec3 radius = MODEL_MATRIX[0].xyz;
 	inverse_reach_squared = 1.0 / dot(radius, radius);
 }
