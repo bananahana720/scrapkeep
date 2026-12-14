@@ -113,6 +113,12 @@ func _on_phase(facts: Dictionary) -> void:
 	for g in _vfx._glyphs:
 		if is_zero_approx(g["t"]) and g["node"].visible and g["node"].mesh == _vfx._meshes["star"] and g["color"] == EventKinds.state_color("interrupted"):
 			_star_seen += 1
+			var at: Vector3 = g["node"].global_position
+			var to_ball: Vector3 = _game.player.shown_position() - _unit.global_position
+			var offset := at - _unit.global_position
+			_report("interruption lights the near face for a beat", offset.dot(to_ball) > 0.0
+				and offset.length() <= float(_unit.half_height) + 0.01 and g["life"] <= 0.11,
+				"offset %s, lifespan %.3fs" % [offset, g["life"]])
 
 
 # The rim pulse rides the physics tick, so it is judged after real ticks, not by a direct call.

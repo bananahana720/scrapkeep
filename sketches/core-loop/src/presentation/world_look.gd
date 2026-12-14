@@ -69,13 +69,13 @@ const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
 	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
 		"glow": Color("583414"), "energy": 1.05},
 	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
-const CAMP := {"name": "camp", "sky": "hdri", "background": Color("243b43"),
-	"ambient": Color("9cb0c8"), "energy": 0.30, "exposure": 1.10, "saturation": 1.22,
-	"fog": {"color": Color("d4c4a4"), "density": 0.00045},
-	"sun_color": Color("ffc680"), "sun_energy": 2.35, "sun_rotation": Vector3(-30.0, -35.0, 0.0),
-	"sun_visible": true, "fill": 0.50, "fill_pitch": -45.0, "fill_color": Color("8eb0d4"), "air": {},
-	"time": "afternoon", "grade": {"top": Color("d8e6f4"), "horizon": Color("ffdfb0"), "recolor": 0.22, "highlight": 4.5,
-		"glow": Color("7a481c"), "energy": 1.05}}
+const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
+	"ambient": Color("7088b4"), "energy": 0.19, "exposure": 1.10, "saturation": 1.20,
+	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
+	"sun_color": Color("91b6ff"), "sun_energy": 0.51, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
+	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
+	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
+		"glow": Color("b55231"), "energy": 0.48}}
 const TITLE := {"energy": 0.34, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
 	"fill": 0.7, "background": Color("122b36"), "ambient": Color("499298"), "exposure": 1.1, "contrast": 1.32,
 	"sun_color": Color("ffa44c"), "fill_rotation": Vector3(-35.0, 26.0, 0.0), "fill_color": Color("75c4d8"),

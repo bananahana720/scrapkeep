@@ -510,6 +510,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	h.fine_lines = true
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Rules.CRANE_BAND, bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.hold_fill_until_clear(_cranes[1 - i].get("hazard"))
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
@@ -540,7 +541,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		var head_r: float = (h.r_in + h.r_out) * 0.5
 		if h.state == Hazard.WARN:
 			var wind: float = h.warn_fraction()
-			glow = 0.25 + 0.75 * smoothstep(0.0, 1.0, wind)
+			glow = 0.12 + 0.48 * smoothstep(0.35, 1.0, wind)
 			if c.has("start"):
 				at = ship.to_global(c["start"])
 			at = at.lerp(ship.to_global(c["raised"]), smoothstep(0.04, 0.56, wind))
@@ -1994,8 +1995,14 @@ func plate_targets() -> Array[Dictionary]:
 		if plate_reading()["open"]:
 			out.append({"at": ship.cockpit_point(), "what": "cockpit"})
 		elif phase == 1:
+			# Keep both brackets through the crossing. Either nameplate could cover the other drum.
+			var label := true
+			for crane in _cranes:
+				var sweep = crane.get("hazard")
+				if is_instance_valid(sweep) and not sweep.is_done():
+					label = false
 			for magnet in ship.magnets:
-				out.append({"at": magnet.global_position, "what": "magnet"})
+				out.append({"at": magnet.global_position, "what": "magnet", "show_tag": label})
 		elif phase == 2:
 			for cap in ship.caps:
 				out.append({"at": cap.global_position, "what": "cap"})

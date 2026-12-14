@@ -6,6 +6,7 @@ uniform vec3 hazard_col : source_color;
 uniform vec3 ink_col : source_color;
 uniform float depth_pull;
 uniform float flash_scale;
+uniform float floor_dot;
 uniform vec2 lens;
 
 instance uniform vec3 centre;
@@ -16,11 +17,11 @@ instance uniform vec2 fan = vec2(0.0); // sine and cosine of the volley half-ang
 instance uniform bool rim_only = false;
 
 varying vec2 lane;
-varying vec2 ground;
+varying vec3 ground;
 
 void vertex() {
-	ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-	vec2 delta = ground - centre.xz;
+	ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 delta = ground.xz - centre.xz;
 	lane = vec2(dot(delta, heading), dot(delta, vec2(heading.y, -heading.x)));
 	// Match the terrain pull of the other marks without changing their footprint.
 	vec4 eye = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -43,7 +44,11 @@ void fragment() {
 	float aa = clamp(fwidth(clearance), 0.006, 0.055);
 	float heat = 1.0 - smoothstep(0.045, 0.34, phase.w);
 	float rim = min(phase.y * 0.28, 0.135 + 0.08 * heat);
-	if (clearance < 0.0 || (clearance < rim) != rim_only) {
+	// The lane is folded over the terrain. Leave steep faces out of both
+	// stencil passes so a projected wall cannot hide a warning on the floor.
+	vec3 face = cross(dFdx(ground), dFdy(ground));
+	if (face.y * face.y < floor_dot * floor_dot * dot(face, face)
+			|| clearance < 0.0 || (clearance < rim) != rim_only) {
 		discard;
 	}
 	vec3 paint = mix(hazard_col * 0.55, hazard_col, heat);
@@ -72,7 +77,7 @@ void fragment() {
 		float trim = 1.0 - smoothstep(0.045 - aa, 0.045 + aa, ink);
 		float band = 1.0;
 #ifdef STRIPES
-		float stripe = dot(ground, vec2(0.90, -0.44)) / 1.05;
+		float stripe = dot(ground.xz, vec2(0.90, -0.44)) / 1.05;
 		float fw = clamp(fwidth(stripe), 0.003, 0.16);
 		band = mix(0.36, 1.0, smoothstep(0.17 - fw, 0.17 + fw, abs(fract(stripe) - 0.5)));
 #endif
