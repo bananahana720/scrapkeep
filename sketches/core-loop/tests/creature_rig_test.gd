@@ -47,9 +47,9 @@ func _run() -> void:
 	Motion.headless_idle = true
 	Motion.motion_scale = 1.0
 	Prefs.reduced_motion = false
-	for rows in [Dig.ROWS, Highdraft.ROWS, Specials.ROWS, Specials.FITTINGS]:
+	for rows in [Dig.FITTINGS, Highdraft.FITTINGS, Specials.FITTINGS]:
 		for kind in rows:
-			var fitting: Dictionary = rows[kind].get("fitting", rows[kind])
+			var fitting: Dictionary = rows[kind]
 			var unit = game.combat.spawn_enemy(kind, at)
 			var parts := unit.find_children(fitting.get("style", "HatchScutes"), "MultiMeshInstance3D", true, false) as Array
 			if plant and not parts.is_empty():
@@ -74,7 +74,7 @@ func _run() -> void:
 func _stride(hz: int) -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
-	var rig := Rig.new(parent, Dig.ROWS.drill_crew.fitting, parent, 1.1)
+	var rig := Rig.new(parent, Dig.FITTINGS.drill_crew, parent, 1.1)
 	var boots = parent.get_node("Treads")
 	var ears = parent.get_node("BorerEars")
 	var rest: Transform3D = ears.pose(0)

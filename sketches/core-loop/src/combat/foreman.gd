@@ -7,7 +7,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const CreatureRig := preload("res://src/combat/creature_rig.gd")
-const Fitting := preload("res://src/combat/roster_specials.gd").ROWS.foreman.fitting
+const Fitting := preload("res://src/combat/roster_specials.gd").FITTINGS.foreman
 
 signal special_tell(moment: String)
 signal wiped(crew: Array)

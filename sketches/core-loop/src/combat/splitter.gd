@@ -131,7 +131,7 @@ func _build_crew() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
-	_scutes = Forge.cluster(_visual_parent(), "HatchScutes", SPLIT_PODS, Palette.ARC)
+	_scutes = Forge.cluster(_visual_parent(), "HatchScutes", SPLIT_PODS, Palette.ICE)
 	for offset in pod_offsets():
 		_rays.append((global_basis.inverse() * offset).normalized())
 	ScuteFan.pose(_scutes, _rays, 0.0, 0.0)

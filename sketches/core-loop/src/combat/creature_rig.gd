@@ -37,7 +37,7 @@ func _init(parent: Node3D, fitting: Dictionary, chassis: Node3D, half_height: fl
 		_open = fitting.get("open", 0.0)
 		_sweep = fitting.get("sweep", -0.52)
 		_flutter = fitting.get("flutter", 0.055)
-		_pair = Forge.cluster(parent, fitting.style, 2, fitting.get("light", Paint.ARC))
+		_pair = Forge.cluster(parent, fitting.style, 2, fitting.get("light", Paint.ICE))
 	reset()
 
 
