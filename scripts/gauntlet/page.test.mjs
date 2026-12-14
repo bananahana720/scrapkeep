@@ -144,6 +144,7 @@ test("a lane without a film still gets a card with its newest status", () => {
     lanes: [{ key: "roll", name: "Roll", bar: "Bars" }],
     ledger: {
       events: [
+        { t: "2026-12-14T06:59:00Z", lane: "all", kind: "note", text: "gauntlet started" },
         { t: "2026-12-14T07:00:00Z", lane: "roll", kind: "status", text: "rolling" },
         { t: "2026-12-14T07:01:00Z", lane: "health", kind: "status", text: "fixing red tests" },
         { t: "2026-12-14T07:02:00Z", lane: "health", kind: "status", text: "rerunning <solo>" },
