@@ -2,14 +2,30 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
 import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
-import { capture, findLane, PERF_LOCK, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
+import {
+  capture,
+  findLane,
+  PERF_LOCK,
+  REPO_ROOT,
+  sealPair,
+  unseal,
+  waitForQueuedReadings,
+} from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
 export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
@@ -65,10 +81,10 @@ export function pickBar(packs, round) {
 export function nextRound(lane, root = ROOT) {
   const dir = path.join(root, "rounds", lane);
   if (!existsSync(dir)) return 1;
-  const nums = readdirSync(dir)
+  const prepared = readdirSync(dir)
     .map((d) => Number(d))
-    .filter(Number.isInteger);
-  return nums.length ? Math.max(...nums) + 1 : 1;
+    .filter((n) => Number.isInteger(n) && existsSync(path.join(dir, String(n), "round.json")));
+  return prepared.length ? Math.max(...prepared) + 1 : 1;
 }
 
 const GAME_DIR = "sketches/core-loop";
@@ -81,49 +97,96 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT) {
 
 export const FILM_TREES = 3;
 
-export function claimTree(dir, isAlive = isPidAlive) {
-  const lock = `${dir}.lock`;
-  mkdirSync(path.dirname(lock), { recursive: true });
-  try {
-    writeFileSync(lock, String(process.pid), { flag: "wx" });
-  } catch {
-    if (isAlive(Number(readFileSync(lock, "utf8")))) return null;
-    writeFileSync(lock, String(process.pid));
+function treeClaims(dir) {
+  const prefix = `${path.basename(dir)}.lock.`;
+  return readdirSync(path.dirname(dir))
+    .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
+    .map((name) => Number(name.slice(prefix.length)));
+}
+
+// quirk: a killed prepare leaves its claim behind, so every claim is a new numbered file that appears whole through a hard link, and numbers only grow: two prepares that find the same dead claim race for one number, and the loser backs off.
+export function claimTree(dir, isAlive = isPidAlive, pid = process.pid) {
+  mkdirSync(path.dirname(dir), { recursive: true });
+  const claimFile = (n) => `${dir}.lock.${n}`;
+  const seen = treeClaims(dir);
+  const newest = seen.length ? Math.max(...seen) : 0;
+  if (newest > 0) {
+    let holder;
+    try {
+      holder = Number(readFileSync(claimFile(newest), "utf8"));
+    } catch {
+      return null;
+    }
+    if (holder > 0 && isAlive(holder)) return null;
   }
-  return () => rmSync(lock, { force: true });
+  const mine = claimFile(newest + 1);
+  const draft = `${dir}.draft-${pid}`;
+  writeFileSync(draft, String(pid));
+  try {
+    linkSync(draft, mine);
+  } catch (error) {
+    if (error?.code === "EEXIST") return null;
+    throw error;
+  } finally {
+    rmSync(draft, { force: true });
+  }
+  const release = () => writeFileSync(mine, "0");
+  const now = treeClaims(dir);
+  if (now.some((n) => n > newest + 1)) {
+    release();
+    return null;
+  }
+  for (const n of now) if (n < newest + 1) rmSync(claimFile(n), { force: true });
+  return release;
+}
+
+export const FILM_TREE_WAIT_MS = 60 * 60 * 1000;
+
+export function claimFreeTree(
+  dirs,
+  { isAlive = isPidAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
+) {
+  const deadline = now() + waitMs;
+  for (;;) {
+    for (const dir of dirs) {
+      const release = claimTree(dir, isAlive);
+      if (release) return { dir, release };
+    }
+    if (now() >= deadline) {
+      throw new Error(`all ${dirs.length} film trees stayed busy for ${waitMs / 60000} minutes`);
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  }
 }
 
 export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } = {}) {
   const base = path.join(repo, "artifacts", "local", "gauntlet-film");
-  for (let i = 0; i < trees; i++) {
-    const dir = path.join(base, `f${i}`);
-    const release = claimTree(dir);
-    if (!release) continue;
-    try {
-      if (existsSync(path.join(dir, ".git"))) {
-        git(["checkout", "--detach", "--force", "--quiet", sha], dir);
-      } else {
-        git(["worktree", "add", "--detach", "--force", dir, sha], repo);
-      }
-      linkSandboxNodeModules(dir, repo);
-      ensureSandboxImport({
-        worktreeDir: dir,
-        godotBin: resolveGodotBinary(),
-        sha,
-        homeDir: path.join(base, `f${i}-home`),
-      });
-      return fn(dir);
-    } finally {
-      release();
+  const dirs = Array.from({ length: trees }, (_, i) => path.join(base, `f${i}`));
+  const { dir, release } = claimFreeTree(dirs);
+  try {
+    if (existsSync(path.join(dir, ".git"))) {
+      git(["checkout", "--detach", "--force", "--quiet", sha], dir);
+    } else {
+      git(["worktree", "add", "--detach", "--force", dir, sha], repo);
     }
+    linkSandboxNodeModules(dir, repo);
+    ensureSandboxImport({
+      worktreeDir: dir,
+      godotBin: resolveGodotBinary(),
+      sha,
+      homeDir: `${dir}-home`,
+    });
+    return fn(dir);
+  } finally {
+    release();
   }
-  throw new Error(`all ${trees} film trees are busy`);
 }
 
 export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
+  waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
