@@ -7,6 +7,7 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
 
 const THROW := 13.2
 const SKID := 4.2
@@ -24,9 +25,10 @@ var _downhill: Vector3
 var _flight: float
 var _clock := 0.0
 var _lights: MultiMesh
+var _shower: BrindleShower
 
 
-func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio) -> Node3D:
+func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_held := Callable()) -> Node3D:
 	name = "RoutScooter"
 	_arena = get_parent()
 	_audio = audio
@@ -54,6 +56,9 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio) -> Node3D:
 	_lights = lamps.multimesh
 	_lights.visible_instance_count = 0
 	add_child(lamps)
+	_shower = BrindleShower.new()
+	add_child(_shower)
+	_shower.stage(_start.origin, _strike, seconds, reward_held)
 	return _wreck
 
 
@@ -89,13 +94,16 @@ func advance(delta: float) -> void:
 func settle() -> void:
 	if not is_inside_tree():
 		return
+	if is_instance_valid(_shower):
+		_shower.hide()
+		_shower.queue_free()
 	_clock = _flight + LIGHT_TIME
 	_pose()
 	set_process(false)
 
 
 func _pose() -> void:
-	var flight := minf(1.0, _clock / _flight)
+	var flight := clampf((_clock - BrindleShower.HIT_STOP) / (_flight - BrindleShower.HIT_STOP), 0.0, 1.0)
 	var skid := clampf((_clock - _flight) / SKID_TIME, 0.0, 1.0)
 	var bounce := clampf((_clock - _flight) / REBOUND, 0.0, 1.0)
 	var lift := 4.0 * bounce * (1.0 - bounce)

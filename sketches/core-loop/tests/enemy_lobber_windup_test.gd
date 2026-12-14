@@ -82,7 +82,7 @@ func _sling(rate: int) -> void:
 	var rest := band.transform
 	var closed := rest.basis.x.length()
 	var cart := enemy.find_child("Carriage", true, false) as MeshInstance3D
-	var expressive := cart != null and cart.get_blend_shape_count() == 2
+	var expressive := cart != null and cart.get_blend_shape_count() == 3
 	var delta := 1.0 / rate
 	var opening := 0.0
 	var sight := 0.0
@@ -102,18 +102,30 @@ func _sling(rate: int) -> void:
 	var snap := INF
 	var bounce := 0.0
 	var blink := 0.0
-	for tick in range(1, int(0.31 * rate) + 1):
+	var chest := cart.transform * Vector3(0.0, -0.38, 0.96)
+	var recoil := false
+	var nod := false
+	var loose := false
+	for tick in range(1, int(0.55 * rate) + 1):
 		enemy._physics_process(delta)
-		if tick * delta < 0.13:
+		var age := tick * delta
+		var dip := chest.y - (cart.transform * Vector3(0.0, -0.38, 0.96)).y
+		if expressive and age < 0.115:
+			recoil = recoil or (dip > 0.5 and cart.get_blend_shape_value(2) < -0.45 and band.basis.x.length() > closed + 0.75)
+		if expressive and age > 0.15 and age < 0.23:
+			nod = nod or (dip < 0.2 and cart.get_blend_shape_value(2) > 0.8)
+		if age < 0.2:
 			snap = minf(snap, band.basis.x.length())
 			if expressive:
 				blink = maxf(blink, cart.get_blend_shape_value(1))
-		else:
+		elif age > 0.3 and age < 0.36:
 			bounce = maxf(bounce, band.basis.x.length())
+			loose = loose or (_rest(enemy) and band.basis.x.length() > closed + 0.5)
+	_t.check("%d Hz chassis dives before the head, then springs back under it" % rate, recoil and nod)
 	_t.check("%d Hz sling snaps, rebounds and settles" % rate,
-		snap < closed and bounce > closed + 0.2 and band.transform.is_equal_approx(rest))
+		snap < closed and bounce > closed + 0.5 and loose and band.transform.is_equal_approx(rest))
 	_t.check("%d Hz flinches on release then reopens both eyes" % rate,
-		blink > 0.9 and cart.get_blend_shape_value(1) == 0.0 and cart.get_blend_shape_value(0) == 0.0)
+		blink > 0.9 and cart.get_blend_shape_value(1) == 0.0 and cart.get_blend_shape_value(0) == 0.0 and cart.get_blend_shape_value(2) == 0.0)
 	enemy.free()
 
 

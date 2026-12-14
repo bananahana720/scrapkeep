@@ -289,6 +289,40 @@ test("a film waits only for the readings queued before it arrived", () => {
 });
 
 test(
+  "a film retrying busy slots keeps its arrival snapshot and is not starved by newer queued readings",
+  { skip: process.platform !== "linux" || spawnSync("flock", ["--version"]).status !== 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-slot-starve-"));
+    try {
+      const lock = path.join(dir, "perf.lock");
+      const slot0 = path.join(dir, "slot-0.lock");
+      writeFileSync(lock, "");
+      const key = lockTableKey(statSync(lock));
+      const busy = spawn("flock", ["--exclusive", slot0, "sleep", "0.4"]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      let calls = 0;
+      const table = () => {
+        calls += 1;
+        // Arrival snapshot sees no queued readings; every retry sees a newly arrived writer (999)
+        return calls === 1 ? "" : `1: -> FLOCK  ADVISORY  WRITE 999 ${key} 0 EOF`;
+      };
+      const started = Date.now();
+      const res = runFilm(
+        process.execPath,
+        ["-e", "process.exit(0)"],
+        {},
+        { lock, slots: 1, slotLock: () => slot0, waitS: 2, pauseMs: 50, table },
+      );
+      await new Promise((resolve) => busy.on("exit", resolve));
+      assert.equal(res.status, 0);
+      assert.ok(Date.now() - started < 1500, "newly arrived writer starved slot-retry film");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
   "a film holds back while a reading waits, though Linux would let it share the lock",
   { skip: process.platform !== "linux" || spawnSync("flock", ["--version"]).status !== 0 },
   async () => {
