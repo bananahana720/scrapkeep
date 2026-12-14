@@ -7,7 +7,9 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const CraneBoom := preload("res://src/boss/crane_boom.gd")
+const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
+const CraneScorch := preload("res://src/boss/crane_scorch.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -61,7 +63,9 @@ var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
 var _booms: Array[CraneBoom] = []
+var _drive: CraneDrive
 var _fields: Array[CraneField] = []
+var _scorches: Array[CraneScorch] = []
 var _magnet_mats: Array = []
 var _cap_meshes: Array = []
 var _plates: Array = []
@@ -184,6 +188,11 @@ func build(boss) -> void:
 		var field := CraneField.new()
 		magnet.add_child(field)
 		_fields.append(field)
+		var scorch := CraneScorch.new()
+		scorch.name = "Scorch%d" % i
+		scorch.mesh = _cached_phase_mesh("crane_scorch", CraneScorch.build)
+		add_child(scorch)
+		_scorches.append(scorch)
 		var boom := CraneBoom.new()
 		boom.name = "Boom%d" % i
 		boom.mesh = _cached_phase_mesh("crane_boom", CraneBoom.build)
@@ -475,6 +484,8 @@ func _find_drawn_parts() -> void:
 				fitting_meshes.append(_carriage)
 				fitting_meshes.append_array(_struts)
 			_drawn_parts.append([hull, fittings.grow(0.6), fitting_meshes])
+		if _drive != null:
+			_drawn_parts.append_array(_drive.casings())
 	else:
 		for prim in _prims:
 			var owner_piece = prim.get_parent()
@@ -511,19 +522,28 @@ func pivot(i: int) -> Vector3:
 	return _deck.to_global(CRANE_PIVOTS[i])
 
 
-func brace_cranes(port, starboard) -> void:
+func brace_cranes(port, starboard, delta: float) -> void:
+	_scorches[0].trace(port, delta)
+	_scorches[1].trace(starboard, delta)
 	var ring: Node = hull.get_node_or_null("WardenRing")
 	if ring != null:
 		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
+	var calm := _reduced_motion() or _staggered
+	if _drive != null:
+		_drive.wind(0, port, calm)
+		_drive.wind(1, starboard, calm)
 	var tilt := 0.0
-	if _model_hull != null and not _reduced_motion() and not _staggered:
+	var compression := 0.0
+	if _model_hull != null and not calm:
 		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
-	if tilt == 0.0 and _deck.transform == Transform3D.IDENTITY:
+		compression = clampf(CraneBoom.compression(port) + CraneBoom.compression(starboard), -0.28, 1.0)
+		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
+	if tilt == 0.0 and compression == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
 	var support := Vector3(3.8 * signf(tilt), 0.8, 4.8 * signf(tilt))
-	_deck.transform = Transform3D(lean, support - lean * support)
+	_deck.transform = Transform3D(lean, support - lean * support - Vector3.UP * 0.48 * compression)
 	_follow_suspension()
 
 
@@ -574,15 +594,15 @@ func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
 
 func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> Vector3:
 	var t := elapsed / REWIND_SECONDS
-	var draw := smoothstep(0.13, 0.79, t)
+	var draw := smoothstep(0.21, 0.81, t)
 	var at := released.lerp(rest, draw)
 	if _reduced_motion():
 		return at
 	# Carry the last sweep velocity past the edge, then lift over the deck and rebound at the stop.
-	if is_instance_valid(hazard) and t < 0.46:
+	if is_instance_valid(hazard) and t < 0.57:
 		var omega: float = (hazard.a_to - hazard.a_from) / hazard.live_seconds
 		var velocity: Vector3 = (released - hazard.centre).cross(Vector3.UP) * omega
-		at += velocity * elapsed * (1.0 - smoothstep(0.04, 0.46, t))
+		at += velocity * elapsed * (1.0 - smoothstep(0.11, 0.57, t))
 	at.y += 4.5 * sin(PI * draw)
 	at += (rest - released).limit_length(12.0) * 0.055 * draw * (1.0 - smoothstep(0.78, 1.0, t))
 	return at
@@ -599,7 +619,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
-	from = _booms[i].deploy(from, at, hazard)
+	from = _booms[i].deploy(from, at, hazard, _reduced_motion())
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
@@ -611,11 +631,12 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 
 
 func show_cranes(on: bool) -> void:
-	brace_cranes(null, null)
+	brace_cranes(null, null, 0.0)
 	for i in magnets.size():
 		magnets[i].visible = on
 		_booms[i].visible = false
 		_fields[i].visible = false
+		_scorches[i].visible = false
 		_cables[i].visible = on
 	_show_model_parts("cranes", _model_cranes, on, "enter_furnace")
 
@@ -841,6 +862,11 @@ func phase_visual_state() -> Dictionary:
 
 
 func _build_suspension() -> void:
+	_drive = CraneDrive.new()
+	_drive.position.y = DECK
+	_drive.build(_cached_phase_mesh, CRANE_PIVOTS)
+	model.add_child(_drive)
+	_model_cranes.append(_drive)
 	for part in DRUMS:
 		var wheel := model.find_child(part, true, false) as VisualInstance3D
 		if wheel != null:
@@ -1007,6 +1033,8 @@ func step_radiators(delta: float) -> void:
 		return
 	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
+	if _drive != null:
+		_drive.stow(spread)
 	for hinge in _radiators:
 		hinge.visible = spread > 0.0
 		hinge.rotation.z = signf(hinge.position.x) * lerpf(PI * 0.5, -0.74, spread)
@@ -1043,6 +1071,8 @@ func _apply_phase_visuals(delta: float) -> void:
 		_furnace_mat.emission = f_col
 		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
 	step_radiators(delta)
+	if _drive != null:
+		_drive.expose_core(_staggered and _phase == 1, calm, delta)
 	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
 	for slat in _furnace_louvers:
 		var sgn: float = float(slat.get_meta("side"))
