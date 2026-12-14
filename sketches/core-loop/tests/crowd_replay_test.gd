@@ -15,6 +15,7 @@ var _particles: Array[Node]
 var _title_focus := false
 var _stall := false
 var _hit := false
+var _stalled_pin := false
 var _peak := 0
 
 
@@ -29,6 +30,11 @@ func _initialize() -> void:
 			if game.presentation.title_stage.intro_hold:
 				game.screens.button_for("start").focus_entered.connect(func(): _title_focus = true, CONNECT_ONE_SHOT)
 			_particles = game.presentation.vfx.root.find_children("*", "CPUParticles3D", false, false)
+			# Stall between repeated pin hits inside the damage number cooldown.
+			game.events.enemy_struck.connect(func(_enemy, kind, _force):
+				if _stall and kind == "pin" and not _stalled_pin:
+					_stalled_pin = true
+					ChildRuns.elapse_wall(160))
 			physics_frame.connect(_sample.bind(game)))
 		root.add_child(boot)
 		current_scene = boot
