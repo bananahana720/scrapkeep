@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Interact := preload("res://src/world/interact.gd")
+const Interactables := preload("res://src/world/interactables.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -138,6 +139,7 @@ func _sweep() -> void:
 	var run = _game.run
 	var takes := 0
 	var shown_ok := 0
+	var longest := 0
 	var monotone_ok := 0
 	var ladders := 0
 	var floor_ok := 0
@@ -188,6 +190,7 @@ func _sweep() -> void:
 					var max_before: float = run.max_hp
 					var parts_before: int = run.parts.size()
 					var shown_words: String = StakeDevices.offer_words(o)
+					longest = maxi(longest, shown_words.split(" ", false).size())
 					var r: Dictionary = StakeDevices.take(o, run, Vector3.ZERO)
 					takes += 1
 					var charged := before - _stat(run, cost_kind)
@@ -255,6 +258,8 @@ func _sweep() -> void:
 		"device kinds %s" % [kinds_seen.keys()])
 	_report("cost shown equals cost charged", takes > 0 and shown_ok == takes,
 		"%d of %d takes over %d seeds charged exactly the shown cost, named in the prompt" % [shown_ok, takes, SEEDS])
+	_report("price and prize fit one prompt", longest > 0 and longest <= Interactables.PROMPT_WORDS,
+		"longest trade took %d of %d words" % [longest, Interactables.PROMPT_WORDS])
 	_report("the stated payout lands", takes > 0 and paid_ok == takes, "%d of %d takes paid what the offer showed" % [paid_ok, takes])
 	_report("payout monotone with cost", ladders > 0 and monotone_ok == ladders, "%d of %d tier ladders rise in cost and payout together" % [monotone_ok, ladders])
 	_report("no option can kill", floor_cases > 0 and floor_ok == floor_cases and stated_floor > 0,

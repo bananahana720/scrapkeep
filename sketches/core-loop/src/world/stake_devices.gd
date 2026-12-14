@@ -228,12 +228,12 @@ static func offer_words(o: Dictionary) -> String:
 	var win: String
 	match String(o["win_kind"]):
 		"part":
-			win = "tier-%d part" % int(o["part_tier"])
+			win = "%d-star part" % int(o["part_tier"])
 		"scrap":
 			win = "%d scrap" % int(o["win"])
 		_:
 			win = "%d HP" % int(o["win"])
-	return "%s %s for %s" % [o["verb"], price, win]
+	return "%s %s, +%s" % [o["verb"], price, win]
 
 
 func _init() -> void:
