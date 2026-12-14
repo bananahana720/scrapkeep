@@ -15,9 +15,12 @@ import { test } from "node:test";
 
 import {
   captureArgs,
+  COORD_FILM_SLOTS,
+  coordSlotLock,
   evenTimes,
   FILM_SLOT_BUSY,
   holdForFilm,
+  isTicketHead,
   loadLanes,
   markWindow,
   parseArgs,
@@ -519,3 +522,74 @@ test("flags parse into camelCase options", () => {
     noPerfLock: true,
   });
 });
+
+test("queued film tickets serve strictly FIFO, prune dead holders, and leave coordinator slots independent", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-fifo-queue-"));
+  try {
+    const q = path.join(dir, "q");
+    mkdirSync(q, { recursive: true });
+    const dead = "1-00000000000001-0000999-aaaaaa.ticket";
+    const first = "1-00000000000002-0000101-bbbbbb.ticket";
+    const second = "1-00000000000003-0000202-cccccc.ticket";
+    writeFileSync(path.join(q, dead), "999");
+    writeFileSync(path.join(q, first), "101");
+    writeFileSync(path.join(q, second), "202");
+    const alive = (pid) => pid === 101 || pid === 202;
+    assert.equal(isTicketHead(q, second, alive), false, "second must wait behind live first");
+    assert.equal(existsSync(path.join(q, dead)), false, "stale dead-PID ticket was pruned");
+    assert.equal(isTicketHead(q, first, alive), true, "live first is head of queue");
+    rmSync(path.join(q, first));
+    assert.equal(isTicketHead(q, second, alive), true, "second becomes head once first leaves");
+    assert.ok(COORD_FILM_SLOTS >= 1 && coordSlotLock(0).includes("coord-0"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test(
+  "contending films acquire busy slots in FIFO arrival order instead of starving in a random poll lottery",
+  { skip: !slotPlatforms.includes("linux") },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-fifo-live-"));
+    try {
+      const lock = path.join(dir, "perf.lock");
+      const slot0 = path.join(dir, "slot-0.lock");
+      const q = path.join(dir, "q");
+      const log = path.join(dir, "order.txt");
+      const blocker = spawn("flock", ["--exclusive", slot0, "sleep", "0.7"]);
+      const blockerDone = new Promise((r) => blocker.on("exit", r));
+      await new Promise((r) => setTimeout(r, 150));
+      const worker = (label, delayMs) =>
+        new Promise((resolve, reject) => {
+          setTimeout(() => {
+            const child = spawn(
+              process.execPath,
+              [
+                "--input-type=module",
+                "-e",
+                `import { runFilm } from ${JSON.stringify(path.resolve("scripts/gauntlet/eyes.mjs"))};
+                 const res = runFilm("sh", ["-c", ${JSON.stringify(`echo ${label} >> ${log}; sleep 0.15`)}], {}, {
+                   lock: ${JSON.stringify(lock)},
+                   slots: 1,
+                   slotLock: () => ${JSON.stringify(slot0)},
+                   queueDir: ${JSON.stringify(q)},
+                   pauseMs: 30,
+                   waitS: 10,
+                 });
+                 process.exit(res.status ?? 1);`,
+              ],
+              { stdio: "inherit" },
+            );
+            child.on("exit", (code) =>
+              code === 0 ? resolve() : reject(new Error(`${label}:${code}`)),
+            );
+          }, delayMs);
+        });
+      await Promise.all([worker("A", 0), worker("B", 120), worker("C", 240), blockerDone]);
+      const order = readFileSync(log, "utf8").trim().split("\n");
+      assert.deepEqual(order, ["A", "B", "C"], `expected strict FIFO order, got ${order}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

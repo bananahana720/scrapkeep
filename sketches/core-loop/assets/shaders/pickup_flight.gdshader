@@ -23,6 +23,9 @@ vec3 flight_point(float t, float hang, vec3 start, vec3 arc, vec3 end) {
 	return mix(crest, end, pull * pull * (0.5 + 0.5 * pull));
 }
 
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 particle_view;
+
 void vertex() {
 	float kind = INSTANCE_CUSTOM.x;
 	vec4 flight = flights[int(INSTANCE_CUSTOM.y)];
@@ -37,6 +40,10 @@ void vertex() {
 	// Land the metal, ribbon and glint together on the upper rim, above the
 	// pilot's eyes even as the camera pitches and the ball rolls.
 	vec3 end = facing * normalize(vec3(side * 0.86, 1.0, 0.39)) * catch_fx.z;
+	if (horde_clear_effects) {
+		// Catch the gear at the outside edge, keeping the glint beside the pilot.
+		end = facing * vec3(normalize(vec2(side, 0.82)) * 1.32, 0.12) * catch_fx.z;
+	}
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
@@ -72,7 +79,9 @@ void vertex() {
 			piece = vec4(kind, sin(spin * 2.0), finish.w, finish.x);
 		}
 	}
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + pos, 1.0);
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	particle_view = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + pos, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(particle_view, 1.0);
 }
 
 void fragment() {
@@ -113,5 +122,5 @@ void fragment() {
 		alpha *= min(1.0, star * 3.7 + glow * 0.48) * (1.0 - piece.z);
 	}
 	ALBEDO = col;
-	ALPHA = alpha;
+	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);
 }

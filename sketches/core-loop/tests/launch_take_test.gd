@@ -73,6 +73,7 @@ func _run() -> void:
 	await _frames(2)
 	_t.eq("Play reaches pilot select", flow.state_name(), "class_select")
 	_t.check("the deck covers the main camera before a pick", root.disable_3d)
+	_game.presentation.title_stage.cast_hero(flow.classes[1].id)
 	_game.screen_key(KEY_1)
 	_t.check("the park can start drawing under the launch", not root.disable_3d)
 	_take.set_process(false)
@@ -80,6 +81,7 @@ func _run() -> void:
 	_t.eq("pilot select holds through the wind", flow.state_name(), "class_select")
 	_t.check("a second pick under the take is swallowed", _game.screen_key(KEY_2) and flow.state_name() == "class_select", "")
 	var title_stage = _game.presentation.title_stage
+	_t.eq("the wind frames the pick, not the previous pilot", title_stage.hero_id, flow.classes[0].id)
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
 	await _frames(3)

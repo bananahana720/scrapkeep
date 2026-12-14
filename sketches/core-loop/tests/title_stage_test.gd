@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("title_stage_test")
@@ -157,6 +158,13 @@ func _check_grip(display: Node) -> void:
 
 
 func _opening_portrait(game: Node, display: Node) -> void:
+	var fox := display.stage.get_node("SableShell").find_child("AnimatedPilot", true, false) as Node3D
+	var body := PilotReactions.collect_morph_meshes(fox)[0] as MeshInstance3D
+	var ink := body.material_override as ShaderMaterial
+	var portrait := fox.find_child("TitlePortrait", true, false) as TitlePortrait
+	if not _t.check("the opening print is on the skinned head", portrait != null and portrait.active and ink != null
+			and ink.get_shader_parameter("portrait") == load("res://assets/ui/rivet_dawn.svg")):
+		return
 	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
 		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
 	var reduced: bool = game.camera.reduced_motion
@@ -164,9 +172,12 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display.frame()
 	var still: Transform3D = display.camera.transform
 	display._process(1.0)
+	_t.near("reduced motion holds the gaze", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
 	game.set_reduced_motion(false)
 	display.intro_hold = true
+	display._process(1.0)
+	_t.near("the gaze waits for Play", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.check("the painted fox has a matching portrait", display.deck_opening())
 	display.unseal_deck(0.25)
 	display.frame()
@@ -178,6 +189,16 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display.frame()
 	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
 	display.release_intro()
+	for hz in [60, 90, 120]:
+		portrait.advance(0.0, false, 0.0)
+		for tick in hz:
+			portrait.advance(1.0 / hz, true, 0.0)
+		_t.near("the eyes lead toward Play at %d Hz" % hz, ink.get_shader_parameter("glance"), 1.0, 0.001)
+		for tick in roundi(hz * 1.4):
+			portrait.advance(1.0 / hz, true, 0.0)
+		_t.near("the eyes come back at %d Hz" % hz, ink.get_shader_parameter("glance"), 0.0, 0.001)
+	portrait.advance(0.1, true, 0.5)
+	_t.check("orbit releases the print", body.material_override != ink)
 	display._process(6.0)
 	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
 	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
@@ -189,7 +210,8 @@ func _opening_portrait(game: Node, display: Node) -> void:
 		and top.x > display.viewport.size.x * 0.65 and right.x < display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
 	display.cast_hero("runner_gunner")
 	display.frame()
-	_t.near("a different pilot keeps the wide shot", display.camera.fov, 39.0, 0.01)
+	_t.near("another pilot gets the same cockpit framing", display.camera.fov, display.COCKPIT_FOV, 0.01)
+	_t.check("a new pilot leaves no paint on the fox", not portrait.active and body.material_override != ink)
 	_t.near("switching seats releases the squint", _shape(display, PilotReactions.MORPH_WINCE), 0.0, 0.01)
 	display.cast_hero()
 	display.frame()
