@@ -6,6 +6,7 @@ const Target := preload("res://src/boss/boss_target.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const CraneField := preload("res://src/boss/crane_field.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -51,6 +52,7 @@ var heading := Vector3.FORWARD
 var plate: WorldPrompt
 
 var _cables: Array = []
+var _fields: Array[CraneField] = []
 var _magnet_mats: Array = []
 var _cap_meshes: Array = []
 var _plates: Array = []
@@ -165,6 +167,9 @@ func build(boss) -> void:
 			mag_visual = _craft_part(magnet, EnemyBossCraft.brindle_magnet_housing(1.4, 0.9), mat, Vector3.ZERO, "BrindleMagnetCraft%d" % i)
 		_magnet_visuals.append(mag_visual)
 		magnets.append(magnet)
+		var field := CraneField.new()
+		magnet.add_child(field)
+		_fields.append(field)
 		var cable := MeshInstance3D.new()
 		cable.name = "CableSpan%d" % i
 		cable.mesh = _cable_mesh()
@@ -316,9 +321,13 @@ func _bind_magnet_rigs() -> void:
 		_magnet_pos_ready.append(false)
 
 
+func _reduced_motion() -> bool:
+	return MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+
+
 func step_magnet_motion(delta: float) -> void:
 	var dt := maxf(delta, 0.0001)
-	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var calm := _reduced_motion()
 	for i in mini(magnets.size(), _magnet_rigs.size()):
 		var rig: PropMotionRig = _magnet_rigs[i]
 		rig.reduced_motion = calm
@@ -482,7 +491,7 @@ func magnet_rest(i: int) -> Vector3:
 	return to_global(out)
 
 
-func set_magnet(i: int, at: Vector3, glow: float) -> void:
+func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 	magnets[i].move_to(at)
 	var mat: StandardMaterial3D = _magnet_mats[i]
 	mat.emission_enabled = true
@@ -492,6 +501,7 @@ func set_magnet(i: int, at: Vector3, glow: float) -> void:
 		(_model_magnets[i] as Node3D).global_position = at
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
+	_fields[i].place(hazard, from, at, _reduced_motion())
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
@@ -505,6 +515,7 @@ func set_magnet(i: int, at: Vector3, glow: float) -> void:
 func show_cranes(on: bool) -> void:
 	for i in magnets.size():
 		magnets[i].visible = on
+		_fields[i].visible = false
 		_cables[i].visible = on
 	_show_model_parts("cranes", _model_cranes, on, "enter_furnace")
 
@@ -825,7 +836,7 @@ func _build_phase_assemblies() -> void:
 
 
 func _apply_phase_visuals(delta: float) -> void:
-	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var calm := _reduced_motion()
 	var base_cadence: float = [1.0, 1.25, 1.55][clampi(_phase, 1, 3) - 1]
 	_cadence_scale = 0.35 if _staggered else (1.0 if calm else base_cadence)
 	if _anim != null:

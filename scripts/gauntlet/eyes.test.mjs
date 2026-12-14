@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import {
   markWindow,
   parseArgs,
   sealPair,
+  sharedLockCommand,
   unseal,
 } from "./eyes.mjs";
 
@@ -54,6 +56,68 @@ test("captures always render drawn video at the shared frame", () => {
   assert.equal(args[args.indexOf("--size") + 1], "1280x720");
   assert.equal(args[args.indexOf("--ref") + 1], "main");
 });
+
+test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS", () => {
+  const linux = { platform: "linux", hasFlock: () => true };
+  assert.deepEqual(sharedLockCommand("node", ["a"], { lock: "/tmp/l", ...linux }), {
+    command: "flock",
+    args: ["--shared", "--timeout", "1800", "/tmp/l", "node", "a"],
+  });
+  assert.deepEqual(sharedLockCommand("node", ["a"], { ...linux }), {
+    command: "node",
+    args: ["a"],
+  });
+  const mac = sharedLockCommand("node", ["a"], { lock: "/tmp/l", waitS: 60, platform: "darwin" });
+  assert.equal(mac.command, "perl");
+  assert.deepEqual(mac.args.slice(2), ["/tmp/l", "60", "node", "a"]);
+  assert.deepEqual(
+    sharedLockCommand("node", ["a"], { lock: "/tmp/l", platform: "linux", hasFlock: () => false }),
+    { command: "node", args: ["a"] },
+  );
+});
+
+test(
+  "a film waits while a perf reading holds the lock, and gives up instead of hanging",
+  { skip: process.platform !== "linux" || spawnSync("flock", ["--version"]).status !== 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-lock-"));
+    const lock = path.join(dir, "perf.lock");
+    const holdFor = async (seconds, body) => {
+      const reading = spawn("flock", ["--exclusive", lock, "sleep", String(seconds)]);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      try {
+        return body();
+      } finally {
+        await new Promise((resolve) => reading.on("exit", resolve));
+      }
+    };
+    try {
+      for (const platform of ["linux", "darwin"]) {
+        await holdFor(1, () => {
+          const film = sharedLockCommand(process.execPath, ["-e", "0"], { lock, platform });
+          const started = Date.now();
+          assert.equal(spawnSync(film.command, film.args).status, 0, platform);
+          assert.ok(
+            Date.now() - started >= 500,
+            `${platform}: the film started during the reading`,
+          );
+        });
+        await holdFor(3, () => {
+          const film = sharedLockCommand(process.execPath, ["-e", "0"], {
+            lock,
+            platform,
+            waitS: 1,
+          });
+          const started = Date.now();
+          assert.notEqual(spawnSync(film.command, film.args).status, 0, platform);
+          assert.ok(Date.now() - started < 2500, `${platform}: the film waited past its limit`);
+        });
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("every lane script marks its window and quits", () => {
   const lanes = loadLanes();

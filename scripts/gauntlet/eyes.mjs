@@ -12,6 +12,39 @@ export const STRIP_FRAMES = 8;
 export const SHEET_FRAMES = 16;
 export const DETAIL_FRAMES = 6;
 export const PACK_FILES = ["clip.mp4", "strip.png", "sheet.png"];
+export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
+
+export const PERF_LOCK_WAIT_S = 1800;
+const PERL_SHARED_LOCK =
+  'use Fcntl ":flock"; my ($l, $w) = splice(@ARGV, 0, 2); open(F, ">>", $l) or die "$l: $!\\n"; ' +
+  '$SIG{ALRM} = sub { die "perf lock wait timed out\\n" }; alarm $w; flock(F, LOCK_SH) or die "$l: $!\\n"; ' +
+  "alarm 0; exit(system(@ARGV) >> 8)";
+
+export function sharedLockCommand(
+  command,
+  args,
+  {
+    lock = null,
+    waitS = PERF_LOCK_WAIT_S,
+    platform = process.platform,
+    hasFlock = () => spawnSync("flock", ["--version"]).status === 0,
+  } = {},
+) {
+  if (!lock) return { command, args };
+  if (platform === "linux" && hasFlock()) {
+    return {
+      command: "flock",
+      args: ["--shared", "--timeout", String(waitS), lock, command, ...args],
+    };
+  }
+  if (platform === "darwin") {
+    return {
+      command: "perl",
+      args: ["-e", PERL_SHARED_LOCK, lock, String(waitS), command, ...args],
+    };
+  }
+  return { command, args };
+}
 
 const NORMALIZE = `scale=${FRAME.width}:${FRAME.height}:force_original_aspect_ratio=decrease,pad=${FRAME.width}:${FRAME.height}:(ow-iw)/2:(oh-ih)/2,fps=${FRAME.fps}`;
 
@@ -214,6 +247,7 @@ export function capture({
   timeoutMs = null,
   keepRaw = false,
   root = REPO_ROOT,
+  perfLock = PERF_LOCK,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -221,15 +255,16 @@ export function capture({
   mkdirSync(absOut, { recursive: true });
   const scriptArg = existsSync(script) ? `@${path.resolve(script)}` : script;
   const started = Date.now();
-  const res = spawnSync(
+  const launch = sharedLockCommand(
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    {
-      encoding: "utf8",
-      cwd: root,
-      maxBuffer: 64 * 1024 * 1024,
-    },
+    { lock: perfLock },
   );
+  const res = spawnSync(launch.command, launch.args, {
+    encoding: "utf8",
+    cwd: root,
+    maxBuffer: 64 * 1024 * 1024,
+  });
   let payload = null;
   try {
     payload = JSON.parse(res.stdout);
@@ -399,6 +434,7 @@ export function main(argv = process.argv.slice(2)) {
       seed: 7,
       timeoutMs: num(flags.timeout),
       keepRaw: Boolean(flags.keepRaw),
+      perfLock: flags.noPerfLock ? null : PERF_LOCK,
     });
     result.lane = lane.key;
     writeFileSync(
@@ -417,6 +453,7 @@ export function main(argv = process.argv.slice(2)) {
       size: flags.size ?? null,
       timeoutMs: num(flags.timeout),
       keepRaw: Boolean(flags.keepRaw),
+      perfLock: flags.noPerfLock ? null : PERF_LOCK,
     });
   } else if (command === "cut") {
     if (!positionals[0] || !flags.out) throw new Error("cut <video> --out <dir>");

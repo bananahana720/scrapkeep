@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
 import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
-import { capture, findLane, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
+import { capture, findLane, PERF_LOCK, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
 export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
@@ -126,7 +126,15 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const lane = findLane(laneKey);
   withFilmTree(
     sha,
-    (tree) => capture({ script: lane.script, out, root: tree, seed: 7, timeoutMs: 900_000 }),
+    (tree) =>
+      capture({
+        script: lane.script,
+        out,
+        root: tree,
+        seed: 7,
+        timeoutMs: 900_000,
+        perfLock: PERF_LOCK,
+      }),
     { repo },
   );
   return out;

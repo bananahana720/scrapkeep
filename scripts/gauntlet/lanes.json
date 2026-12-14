@@ -14,7 +14,7 @@
       "judge": "impact VFX, hit-stop, knockback, enemy reactions and death pops, debris, scrap and cogs bursting out and being vacuumed",
       "bar": "Astro Bot (2024); Ratchet & Clank: Rift Apart",
       "areas": "src/combat hit and death reactions, src/presentation impact, debris and pickup bursts",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; god on; spawn chaser 6; spawn plated_brute 2; wait 40; kit auto on; mark impact; press forward 0.6; wait 30; press left 0.7; wait 90; release left; press fire; wait 60; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 65; kit auto on; god on; cam orbit; cam distance 13; cam pitch -22; cam yaw 23; wait 15; events on; spawn chaser 5; wait 5; mark impact; press forward 0.65; wait 35; spawn chaser 4; wait 25; spawn plated_brute 2; wait 25; spawn chaser 5; press left 0.45; wait 35; release left; spawn chaser 4; press fire; wait 18; release all; mark end; events tail 256; quit"
     },
     {
       "key": "world1",
@@ -38,7 +38,7 @@
       "judge": "a crowd of 50+ enemies: density, threat readability, the player stays readable, crowd VFX and performance",
       "bar": "Deep Rock Galactic: Survivor",
       "areas": "src/combat horde, enemy LOD and crowd visuals",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn chaser 25; spawn swarm_remnant 15; spawn lobber 8; wait 30; mark horde; press forward 0.7; wait 60; press fire; press right 0.5; wait 90; release all; press forward 0.7; wait 30; release all; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 110; kit auto on; god on; warp ahead 116; wait 15; hud off; spawn chaser 36; spawn swarm_remnant 5; spawn lobber 7; wait 18; mark horde; inspect enemies; press fire; press forward 0.4; wait 20; release forward; press right 0.45; wait 13; release right; press back 0.53; press look_down 0.77; wait 18; release look_down; release back; press haul; wait 12; release haul; inspect enemies; spawn chaser 9; press forward 0.74; wait 14; spawn chaser 11; wait 15; inspect enemies; spawn chaser 9; spawn swarm_remnant 2; press look_left 0.71; wait 12; spawn chaser 10; wait 11; release look_left; inspect enemies; spawn chaser 9; spawn lobber 3; press left 0.52; wait 16; release left; spawn chaser 11; press haul; wait 12; release haul; inspect enemies; spawn chaser 9; spawn swarm_remnant 2; press right 0.57; wait 14; release right; spawn chaser 11; wait 12; inspect enemies; spawn chaser 9; wait 11; release all; inspect enemies; mark end; assert finite; quit"
     },
     {
       "key": "ui",
