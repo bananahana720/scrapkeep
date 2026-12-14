@@ -5,9 +5,9 @@ shader_type spatial;
 global uniform float water_flow_scale;
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D whitewater : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap;
 // Gravel, refracted light and the projection of the breached fin.
-uniform sampler2D riverbed : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D riverbed : repeat_enable, filter_linear_mipmap;
 uniform vec2 half_span;
 uniform float bank_level_m = -0.75;
 uniform bool under_span = true;
@@ -67,10 +67,10 @@ void fragment() {
 	}
 	float crest = 0.0;
 	float trough = 0.0;
-	if (wake_force.y > 0.0) {
-		vec2 rel = p - wake_path.xy;
+	vec2 rel = p - wake_path.xy;
+	float trail = -dot(rel, wake_path.zw);
+	if (wake_force.y > 0.0 && trail > -0.99 && trail < wake_force.x + 0.1) {
 		vec2 across = vec2(-wake_path.w, wake_path.z);
-		float trail = -dot(rel, wake_path.zw);
 		float side = dot(rel, across);
 		float run = max(0.0, trail);
 		float width = 0.64 + 0.36 * run + wake_force.z;

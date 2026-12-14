@@ -3,7 +3,7 @@
 global uniform float water_flow_scale;
 instance uniform vec4 water_bounds = vec4(0.0); // centre and half extents in metres
 instance uniform vec4 water_plane = vec4(0.0); // channel direction, level, deck half-length
-uniform sampler2D riverbed : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D riverbed : repeat_enable, filter_linear_mipmap;
 
 float reflected_reach(vec3 p) {
 	vec2 relative = p.xz - water_bounds.xy;

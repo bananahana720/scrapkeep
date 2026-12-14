@@ -15,7 +15,7 @@ var _centre: Vector2
 var _half_span: Vector2
 var _bank_level: float
 var _yaw: float
-var _decks: Array
+var _decks: Array[Dictionary] = []
 var _row_path: NodePath
 var _sheets: Array[MeshInstance3D] = []
 var _last := Vector3.INF
@@ -23,16 +23,27 @@ var _inside := false
 var _path := Vector4.ZERO
 var _surge := Vector4.ZERO
 var _ring := Vector4.ZERO
+var _sent_path := Vector4.ZERO
+var _sent_surge := Vector4.ZERO
+var _sent_ring := Vector4.ZERO
 
 
 func setup(row: Dictionary, sites, water: ShaderMaterial) -> void:
 	_ground = sites.ground
 	_centre = Vector2(row.at[0], row.at[1])
 	_yaw = deg_to_rad(row.yaw_deg)
-	_decks = sites.rows(["kicker"])
 	_half_span = water.get_shader_parameter("half_span")
 	_bank_level = water.get_shader_parameter("bank_level_m")
 	_row_path = NodePath("../ParkRows/Park_" + String(row.id))
+	# A deck can mask the wake only where its footprint meets this pool.
+	# Test its enclosing circle once, then keep the exact rotated rectangle.
+	_decks.clear()
+	for deck in sites.rows(["kicker"]):
+		var centre := Vector2(deck.at[0], deck.at[1])
+		var half := ParkMap.footprint_half_extents(deck)
+		if ParkMap.footprint_contains(row, centre, half.length(), Vector2.INF, _half_span):
+			var frame := Transform2D(-deg_to_rad(deck.yaw_deg), centre)
+			_decks.append({"to_local": frame.inverse(), "half": half, "draped": deck.get("fit") == "drape"})
 
 
 # Bind near-bank surfaces once. The shader uses the same pool datum and
@@ -116,15 +127,14 @@ func _waterline(ball: Vector3, bend: Vector2) -> float:
 	if basin > (0.88 if _inside else 0.83):
 		return NAN
 	for deck in _decks:
-		if ParkMap.footprint_contains(deck, Vector2(ball.x, ball.z)):
-			# A draped ramp shares the bed. Keep spray through the crest on
-			# the way out, then require the mean foam line to re-enter.
-			if deck.get("fit") != "drape":
-				return NAN
-			var centre := Vector2(deck.at[0], deck.at[1])
-			var local := (Vector2(ball.x, ball.z) - centre).rotated(deg_to_rad(deck.yaw_deg))
-			if local.y + ParkMap.footprint_half_extents(deck).y > WASH_M + (CREST_M if _inside else 0.0):
-				return NAN
+		var local: Vector2 = deck.to_local * Vector2(ball.x, ball.z)
+		var half: Vector2 = deck.half
+		if absf(local.x) > half.x or absf(local.y) > half.y:
+			continue
+		# A draped ramp shares the bed. Keep spray through the crest on
+		# the way out, then require the mean foam line to re-enter.
+		if not deck.draped or local.y + half.y > WASH_M + (CREST_M if _inside else 0.0):
+			return NAN
 	var y := (_ground.call(ball.x, ball.z, 0.0) as Vector3).y + FILM_M
 	if y > _bank_level + (0.17 if _inside else -0.05) or ball.y - y > (1.6 if _inside else 1.46):
 		return NAN
@@ -132,7 +142,8 @@ func _waterline(ball: Vector3, bend: Vector2) -> float:
 
 
 func _send() -> void:
-	if _sheets.is_empty() or not is_instance_valid(_sheets[0]):
+	var fresh := _sheets.is_empty() or not is_instance_valid(_sheets[0])
+	if fresh:
 		_sheets.clear()
 		var row := get_node_or_null(_row_path)
 		if row == null:
@@ -140,6 +151,12 @@ func _send() -> void:
 		for sheet: MeshInstance3D in row.find_children("*", "MeshInstance3D", true, false):
 			_sheets.append(sheet)
 	for sheet in _sheets:
-		sheet.set_instance_shader_parameter(&"wake_path", _path)
-		sheet.set_instance_shader_parameter(&"wake_force", _surge)
-		sheet.set_instance_shader_parameter(&"splash_ring", _ring)
+		if fresh or _path != _sent_path:
+			sheet.set_instance_shader_parameter(&"wake_path", _path)
+		if fresh or _surge != _sent_surge:
+			sheet.set_instance_shader_parameter(&"wake_force", _surge)
+		if fresh or _ring != _sent_ring:
+			sheet.set_instance_shader_parameter(&"splash_ring", _ring)
+	_sent_path = _path
+	_sent_surge = _surge
+	_sent_ring = _ring

@@ -15,6 +15,17 @@ void vertex() {
 	world_plane = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
+// Most of a wall uses one projection. Take derivatives before branching so
+// the shoulder where two projections meet keeps the same mip levels.
+vec3 rock_face(vec2 uv, float weight) {
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	if (weight == 0.0) {
+		return vec3(0.0);
+	}
+	return textureGrad(erosion, uv, dx, dy).rgb * weight;
+}
+
 void fragment() {
 	vec3 p = world_point;
 	vec3 face = normalize(world_plane);
@@ -24,11 +35,11 @@ void fragment() {
 	vec3 dip = vec3(0.149, 1.0, -0.087);
 	float bed = dot(p, dip) + 3.35 * fold + 1.49 * eddy;
 	vec2 offset = vec2(eddy, fold) * 0.10;
-	vec3 across = texture(erosion, vec2(p.x, bed) * vec2(0.067, 0.123) + offset).rgb;
-	vec3 along = texture(erosion, vec2(p.z, bed) * vec2(0.067, 0.123) + offset).rgb;
-	vec3 roof = texture(erosion, shelf * 0.073 + offset).rgb;
-	vec3 detail = mix(across, along, smoothstep(0.25, 0.85, abs(face.x)));
-	detail = mix(detail, roof, smoothstep(0.58, 0.91, abs(face.y)));
+	float side = smoothstep(0.25, 0.85, abs(face.x));
+	float roof = smoothstep(0.58, 0.91, abs(face.y));
+	vec3 detail = rock_face(vec2(p.x, bed) * vec2(0.067, 0.123) + offset, (1.0 - side) * (1.0 - roof))
+			+ rock_face(vec2(p.z, bed) * vec2(0.067, 0.123) + offset, side * (1.0 - roof))
+			+ rock_face(shelf * 0.073 + offset, roof);
 	float grit = texture(erosion, (shelf + p.y * vec2(0.46, 0.25)) * 0.43).g;
 	float ledge = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.21 * detail.r;
 	vec2 weather = texture(erosion, (p.xz + p.y * vec2(0.052, 0.037)) * 0.085 + fold * 0.19).rg;

@@ -17,9 +17,21 @@ float bed = dot(p, dip) + 3.35 * fold + 1.49 * eddy
 		+ 0.275 * floor_tile.r + 0.062 * gravel.r;
 vec2 rock_scale = vec2(0.075, 0.108);
 vec2 offset = vec2(0.048 * eddy, 0.031 * floor_tile.r);
-vec3 bank_x = texture(noise_texture, vec2(p.x, bed) * rock_scale + offset).rgb;
-vec3 bank_z = texture(noise_texture, vec2(p.z, bed) * rock_scale + offset).rgb;
-vec3 bank_tile = mix(bank_x, bank_z, smoothstep(0.25, 0.85, abs(face.x)));
+// The wash floor needs neither of the two vertical rock projections.
+vec2 uv_x = vec2(p.x, bed) * rock_scale + offset;
+vec2 uv_z = vec2(p.z, bed) * rock_scale + offset;
+vec4 grad_x = vec4(dFdx(uv_x), dFdy(uv_x));
+vec4 grad_z = vec4(dFdx(uv_z), dFdy(uv_z));
+float axis_blend = smoothstep(0.25, 0.85, abs(face.x));
+vec3 bank_tile = vec3(0.5);
+if (face.y < 0.9999) {
+	if (axis_blend < 1.0) {
+		bank_tile = textureGrad(noise_texture, uv_x, grad_x.xy, grad_x.zw).rgb;
+	}
+	if (axis_blend > 0.0) {
+		bank_tile = mix(bank_tile, textureGrad(noise_texture, uv_z, grad_z.xy, grad_z.zw).rgb, axis_blend);
+	}
+}
 float chip = mix(floor_tile.g, bank_tile.g, bank);
 float layer = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.13 * chip;
 float width = fwidth(layer);

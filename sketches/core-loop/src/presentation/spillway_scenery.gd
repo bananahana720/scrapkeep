@@ -127,7 +127,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
@@ -975,7 +975,9 @@ static func _plan(scenery: Node3D, sites, map) -> Array:
 		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 			part.visibility_range_end = relief.range_m
 			part.visibility_range_end_margin = 24.0
-			part.lod_bias = 0.48
+			# Keep the outlines of the large shadow casters. Fine bank cover
+			# has shaded roots baked into its leaves and can simplify earlier.
+			part.lod_bias = 0.48 if relief.shadow else 0.25
 			part.set_meta(RecipeProps.META_FADE, true)
 			if not relief.shadow:
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

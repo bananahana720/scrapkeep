@@ -4,7 +4,7 @@ shader_type spatial;
 // Steel launch deck. The original mesh carries the painted chevrons and edge caps.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D whitewater : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap;
 varying vec3 world;
 instance uniform float half_m = 13.0;
 instance uniform float wash_m = 0.0;
