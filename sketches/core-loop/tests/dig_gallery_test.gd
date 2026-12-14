@@ -238,7 +238,7 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
 
 
 func _check_spurs(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
-	var rail := room.find_child("DriftRail", true, false) as MeshInstance3D
+	var rail := room.find_child("WindingBridge", true, false) as MeshInstance3D
 	var lamps = room.get_node_or_null("BucketLight")
 	var bays := room.find_children("Spur0_*", "Node3D", true, false)
 	if not t.check(id + " has ore shuttles on the outer benches", rail != null and bays.size() >= 4 and lamps != null):

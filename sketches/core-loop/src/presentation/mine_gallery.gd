@@ -68,10 +68,9 @@ func _dress(plan: Dictionary) -> void:
 		match view.name:
 			&"BrokenArch", &"PendantStone":
 				view.material_override = stone
-			&"GantryRail", &"WindingBridge", &"DriftRail":
+			&"GantryRail", &"WindingBridge":
+				# Both batches span the mine, including the outer shuttles.
 				view.material_override = steel
-				if view.name == &"WindingBridge":
-					GraphicsPreset.register_scenery(view)
 			&"CarrierWheels":
 				_trolleys.mesh = view.mesh
 				view.free()

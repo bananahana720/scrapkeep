@@ -400,7 +400,8 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
                 source = vein - UP * 12
                 common.empty("OreLode_Spur%02d" % i, source, holder)
                 cool.append((source, 67))
-            # End shoes disappear into the shoulder and take the load of the track.
+            # The stop seals the exposed rail profile. Steel shoes tie the line into the bed.
+            steel.beam("paint", run[j] - side * 1.8, run[j] + side * 1.8, 2.2, color="763527")
             pad = point + 9 * out + UP * 2
             steel.beam("paint", pad - side * 4, pad + side * 4, 2.6, color="914932")
             for s in (-1, 1):
@@ -638,7 +639,7 @@ def exports(out, label, items, parent):
         part.to_object(parent=parent)
     count = common.tri_total(parent)
     print("TRIS", label, count)
-    assert count <= 16000, (label, count)
+    assert count <= 16000 and len(items) <= 3, (label, count, len(items))
     common.export(parent, str(out / (label + ".glb")))
 
 
@@ -671,11 +672,9 @@ def build(out, key, design, beds):
         common.empty("Rift_%02d" % i, at, root)
         lamps.append((at + UP * 73, 185))
     ceiling = common.empty("Ceiling")
-    spurs = common.Part("DriftRail")
-    spurs.slots = ["paint"]
     warm, cool = [], []
-    side_galleries(dome, spurs, floor, shell, design["spurs"], beds, ceiling, warm, cool)
-    for part in (steel, bucket, trolley, bridge, cage, spurs):
+    side_galleries(dome, bridge, floor, shell, design["spurs"], beds, ceiling, warm, cool)
+    for part in (steel, bucket, trolley, bridge, cage):
         uv = part.bm.loops.layers.uv.new()
         part.bm.normal_update()
         for polygon in part.bm.faces:
@@ -685,7 +684,7 @@ def build(out, key, design, beds):
                 loop[uv].uv = q[(axis + 1) % 3] / 5.5, q[(axis + 2) % 3] / 5.5
     light_rock(dome, lamps + warm, veins + cool, rng)
     light_rock(minerals, lamps, veins, rng)
-    exports(out, key + "_vault", [dome, bridge, cage, spurs], ceiling)
+    exports(out, key + "_vault", [dome, bridge, cage], ceiling)
     exports(out, key + "_lodes", [minerals], common.empty("Crust"))
     exports(out, key + "_haulage", [steel, bucket, trolley], root)
 
