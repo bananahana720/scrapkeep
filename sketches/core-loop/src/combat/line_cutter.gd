@@ -55,6 +55,53 @@ var _throw_arm: MeshInstance3D
 var _pose_clock := 0.0
 
 
+class ShearRig extends CreatureRig:
+	var jaws: Forge.Assembly
+	var sparks: Forge.Assembly
+
+	func _init(parent: Node3D) -> void:
+		super(parent, {}, parent, 0.0)
+		jaws = Forge.cluster(parent, "Shears", 2, Palette.ICE)
+		var burst := MultiMesh.new()
+		burst.transform_format = MultiMesh.TRANSFORM_3D
+		burst.mesh = EnemyModelKit.cached_mesh("shear_spark", func(): return CraftGeo.bevel_box(Vector3(0.065, 0.52, 0.065), 0.02))
+		burst.instance_count = 7
+		sparks = Forge.Assembly.new(burst)
+		sparks.name = "ShearSparks"
+		sparks.material_override = Palette.solid(Palette.LEDGER, 4.0, false)
+		sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sparks.set_meta("no_shadow", true)
+		parent.add_child(sparks)
+		for index in burst.instance_count:
+			var ray := Basis(Vector3.BACK, TAU * index / burst.instance_count)
+			sparks.place(index, Transform3D(ray, ray.y * (0.51 + 0.12 * (index % 3))))
+
+	func reset() -> void:
+		if jaws != null:
+			step(0.0, Vector3.ZERO, 0.0, -1.0, 0.0)
+
+	func step(_delta: float, _travel: Vector3, charge: float, strike_age: float, amount: float) -> void:
+		var spread := smoothstep(0.0, 0.88, charge)
+		var snap := 1.0 - smoothstep(0.045, 0.19, strike_age) if strike_age >= 0.0 else 0.0
+		var kick := sin(PI * smoothstep(0.11, 0.39, strike_age)) * amount
+		var angle := 0.44 - 0.69 * spread + 0.72 * snap - 0.23 * kick
+		var hinge: Vector3 = RosterHighdraft.FITTINGS.line_cutter.hinge
+		hinge.y += (0.24 * spread - 0.18 * snap) * amount
+		for index in 2:
+			var fold := Basis(Vector3.UP, PI * index) * Basis(Vector3.BACK, angle)
+			jaws.place(index, Transform3D(fold, Vector3(hinge.x * (1 - 2 * index), hinge.y, hinge.z)))
+		var flash := 1.0 - smoothstep(0.0, 0.11, strike_age) if strike_age >= 0.0 else 0.0
+		jaws.set_instance_shader_parameter(&"inst_emit_energy", 0.6 + 3.6 * smoothstep(0.55, 1.0, charge) + 6.0 * flash * amount)
+		sparks.visible = flash > 0.0 and amount > 0.0
+		if sparks.visible:
+			sparks.position = Vector3(0.0, hinge.y + 1.45, hinge.z + 0.15)
+			sparks.scale = Vector3.ONE * (0.66 + 0.62 * (1.0 - flash))
+
+
+func _fitting_charge() -> float:
+	return maxf(0.0, windup_run())
+
+
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4
@@ -67,6 +114,10 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	_fittings = ShearRig.new(_visual_parent())
+	_material.rim_enabled = true
+	_material.rim = 0.48
+	_material.rim_tint = 0.35
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -101,7 +152,7 @@ func _pose() -> void:
 	if _body == null or _throw_arm == null:
 		return
 	var cock := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var motion := _creature_motion()
 	var dt := get_physics_process_delta_time()
 	if phase == Phase.LIVE and motion > 0.0:
 		var follow := 1.0 - clampf(_t / 0.28, 0.0, 1.0)

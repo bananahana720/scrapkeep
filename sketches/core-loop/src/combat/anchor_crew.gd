@@ -13,9 +13,15 @@ var winched := 0
 var _windup_rig: Skeleton3D
 var _reel: MeshInstance3D
 var _pose_clock := 0.0
+var _fluke_mount: Node3D
+var _releasing := false
 
 
 func _configure(threat: float) -> void:
+	_releasing = false
+	_pose_clock = 0.0
+	if _fluke_mount != null:
+		_fluke_mount.transform = Transform3D.IDENTITY
 	_set_health(HP * threat)
 	scrap_value = 5
 	weight = 2.0
@@ -28,6 +34,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	_fit_deck()
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -58,6 +65,42 @@ func _build_tool() -> void:
 	_box(Vector3(0.3, POST_HEIGHT * 2.0, 0.3), Palette.CHARCOAL, Vector3(0.0, POST_HEIGHT, -CREW_RADIUS - 0.5))
 
 
+func _fit_deck() -> void:
+	_fluke_mount = Node3D.new()
+	_fluke_mount.name = "FlukeMount"
+	_visual_parent().add_child(_fluke_mount)
+	var cleats := Forge.cluster(_visual_parent(), "Treads", 2, Palette.SODIUM)
+	for index in 2:
+		var side := 1 - 2 * index
+		var foot := Basis(Vector3.UP, side * 0.22).scaled_local(Vector3(1.42, 1.16, 1.38))
+		cleats.place(index, Transform3D(foot, Vector3(side * 0.62, -half_height, side * 0.17)))
+	var patch := BoxMesh.new()
+	patch.size = Vector3(2.0, 0.6, 2.0)
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://assets/shaders/roll_shadow.gdshader")
+	shade.render_priority = -8
+	patch.material = shade
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = patch
+	batch.instance_count = 1
+	var contact := Forge.Assembly.new(batch)
+	contact.name = "DeckContact"
+	contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact.set_meta("no_shadow", true)
+	add_child(contact)
+	contact.place(0, Transform3D(Basis.from_scale(Vector3(1.48, 1.0, 1.48)), Vector3.DOWN * half_height))
+	contact.set_instance_shader_parameter(&"opacity", 0.78)
+
+
+func _fitting_parent() -> Node3D:
+	return _fluke_mount
+
+
+func _on_end() -> void:
+	_releasing = phase == Phase.LIVE
+
+
 static func _parts() -> Dictionary:
 	return EnemyModelKit.rigged_parts("res://assets/models/world_three/enemy_anchor_crew.glb", "anchor_crew", {
 		"require_mesh": "DeckReel",
@@ -70,7 +113,7 @@ func _pose() -> void:
 		return
 	var holding := _holding()
 	var progress := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else (1.0 if holding else 0.0)
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var motion := _creature_motion()
 	var dt := get_physics_process_delta_time()
 	if motion > 0.0:
 		_pose_clock += dt
@@ -78,15 +121,19 @@ func _pose() -> void:
 	var rest := _windup_rig.get_bone_rest(brace)
 	var brace_deg := 8.0 * progress
 	var brace_y := -0.08 * progress
+	var heave := smoothstep(0.42, 0.94, progress) if phase == Phase.WARN else 0.0
+	var drop := 1.0 - smoothstep(0.0, 0.36, _t) if phase == Phase.LIVE else 0.0
+	var release := 1.0 - smoothstep(0.0, 0.48, _t) if phase == Phase.ROAM and _releasing else 0.0
+	_fluke_mount.position = Vector3(0.0, 0.48 * heave - 0.54 * drop - 0.28 * release, 0.32 * drop) * motion
+	_fluke_mount.rotation.x = (-0.21 * heave + 0.24 * drop - 0.15 * release) * motion
+	brace_deg += (11.0 * progress - 29.0 * heave + 13.0 * drop - 12.0 * release) * motion
+	brace_y += (-0.19 * progress + 0.33 * heave - 0.15 * drop - 0.13 * release) * motion
 	if motion > 0.0:
 		if phase == Phase.ROAM:
 			brace_deg += 2.2 * sin(_pose_clock * 2.5) * motion
 			brace_y += 0.02 * sin(_pose_clock * 2.5) * motion
 		elif phase == Phase.WARN and progress > 0.65:
 			brace_deg += 2.0 * progress * sin(_pose_clock * 28.0) * motion
-		elif phase == Phase.LIVE and not holding:
-			var lunge := 1.0 - clampf(_t / 0.24, 0.0, 1.0)
-			brace_deg -= 10.0 * lunge * motion
 	_windup_rig.set_bone_pose_rotation(brace, (Basis(Vector3.RIGHT, deg_to_rad(brace_deg)) * rest.basis).get_rotation_quaternion())
 	_windup_rig.set_bone_pose_position(brace, rest.origin + Vector3(0.0, brace_y, 0.0))
 	var tab_jitter := 0.014 * progress * sin(_pose_clock * 32.0) * motion if motion > 0.0 and phase == Phase.WARN and progress > 0.6 else 0.0

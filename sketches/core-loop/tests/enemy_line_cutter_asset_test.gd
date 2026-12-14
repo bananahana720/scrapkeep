@@ -123,6 +123,7 @@ func _run() -> void:
 	t.check("no added collision or lights", unit.find_children("*", "CollisionObject3D", true, false).is_empty() and unit.find_children("*", "Light3D", true, false).is_empty())
 	if unit._body != null and unit._throw_arm != null:
 		_pose_and_flight(unit)
+		_shear_cycle()
 		var other = game.ctx.spawner.spawn_enemy("line_cutter", Vector3(5, 30, 0))
 		other.set_physics_process(false)
 		t.check("cached meshes", other._body != null and other._body.mesh == unit._body.mesh and other._disc.mesh == unit._disc.mesh)
@@ -137,6 +138,49 @@ func _run() -> void:
 	t.check("same imported/live budget", live.draws == 3)
 	game.free()
 	quit(t.verdict())
+
+
+class CutterProbe extends Cutter:
+	func cycle(checks) -> void:
+		var jaws = find_child("Shears", true, false)
+		var sparks = find_child("ShearSparks", true, false)
+		var tip := Vector3(1.17, 0.96, 0.0)
+		for hz in [60, 90, 120]:
+			var delta: float = 1.0 / hz
+			for duration in [Cutter.PRIMARY_WARN, Cutter.BOOMERANG_WARN]:
+				warn_seconds = duration
+				phase = Phase.WARN
+				_t = 0.0
+				_fittings.reset()
+				var rest: float = (jaws.pose(0) * tip).x
+				for tick in int(duration * hz):
+					_t += delta
+					_fittings.step(delta, Vector3.ZERO, _fitting_charge(), -1.0, 1.0)
+				checks.check("%d Hz jaws spread before launch" % hz, (jaws.pose(0) * tip).x > rest + 0.55 and not sparks.visible)
+				_fittings.step(delta, Vector3.ZERO, 0.0, 0.0, 1.0)
+				if T.plant_active("--plant-no-snap"):
+					_fittings.reset()
+				checks.check("%d Hz edges meet in spark" % hz, (jaws.pose(0) * tip).distance_to(jaws.pose(1) * tip) < 0.1 and sparks.visible)
+				for tick in range(1, int(hz * 0.2) + 1):
+					_fittings.step(delta, Vector3.ZERO, 0.0, tick * delta, 1.0)
+				checks.check("%d Hz recoil outlasts flash" % hz, (jaws.pose(0) * tip).x > rest + 0.1 and not sparks.visible)
+				_fittings.step(delta, Vector3.ZERO, 0.0, 0.0, 0.0)
+				checks.check("reduced motion skips burst", not sparks.visible)
+		_fittings.reset()
+		warn_seconds = Cutter.PRIMARY_WARN
+		phase = Phase.ROAM
+		_t = 0.0
+
+
+func _shear_cycle() -> void:
+	var probe := CutterProbe.new()
+	var fixture := Node3D.new()
+	root.add_child(fixture)
+	fixture.add_child(probe)
+	probe.setup(null, null, fixture, Callable(), 1.0, {"kind": "line_cutter"})
+	probe.set_physics_process(false)
+	probe.cycle(t)
+	fixture.free()
 
 
 func _pose_and_flight(unit) -> void:
