@@ -92,7 +92,8 @@ func _run() -> void:
 	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
 	await _tailwater(false)
 	await _tailwater(true)
-	for point in [Vector2(22, 436), Vector2(-55, 445)]:
+	for point in [Vector2(22, 436), Vector2(-55, 445), Vector2(33, 516), Vector2(-41, 532),
+			Vector2(44, 533), Vector2(52, 580), Vector2(-50, 581)]:
 		var shelf := Vector3(point.x, terrain.height(point.x, point.y) + Tuning.RADIUS + 0.1, point.y)
 		var downhill := Vector3.LEFT if point.x > 0 else Vector3.RIGHT
 		var bank := await _shot(shelf, downhill, 1.6, downhill * 14.0)

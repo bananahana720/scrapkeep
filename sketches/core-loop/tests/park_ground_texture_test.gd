@@ -98,7 +98,7 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 	if not t.check("the tailwater crossing has a rock span", arch != null):
 		return
 	Scenery.dress_park_architecture(terrain.geometry_root(1))
-	for name in ["tailwater_window", "training_wall_west", "west_lane_fin", "east_lane_fin"]:
+	for name in ["tailwater_window", "training_wall_west", "training_wall_east", "west_lane_fin", "east_lane_fin"]:
 		var rock: Node = terrain.park_rows(1).get_node("Park_" + name)
 		var meshes := rock.find_children("*", "MeshInstance3D", true, false)
 		t.check(name + " carries the exposed sandstone beds",
@@ -110,13 +110,23 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 		var water := shell.get_active_material(0) as ShaderMaterial
 		t.check("the shoreline follows one footprint across %s" % shell.name,
 				water != null and water.get_shader_parameter("half_span") == Vector2(extent.x, extent.z) * 0.5)
-	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452)]:
+	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452),
+			Vector2(-29, 458), Vector2(32, 516), Vector2(44, 532), Vector2(52, 580),
+			Vector2(80, 586), Vector2(-40, 532), Vector2(-50, 580)]:
 		var point := Vector3(foot.x, terrain.height(foot.x, foot.y), foot.y)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1))
 		t.check("the bank at %s meets the rolling surface" % foot,
 				not hit.is_empty() and hit.position.distance_to(point) < 0.05, str(hit))
 	t.check("the high shelf and lower approach are distinct",
 			terrain.height(22, 452) > 6.0 and terrain.height(22, 436) > 0.75)
+	t.check("the pump sits above two steps with a low cable saddle between them",
+			terrain.height(52, 580) > 20.0 and terrain.height(44, 532) > 5.0
+			and terrain.height(32, 516) > 1.0 and terrain.height(48, 552) < 0.0)
+	var clear := true
+	for z in range(488, 596, 2):
+		for x in range(-18, 19, 2):
+			clear = clear and terrain.height(x, z) <= 0.1
+	t.check("the full gate approach between the shelves stays below the beacon sill", clear)
 	for x in range(-18, 9, 2):
 		var z := 466.0 - (x + 4) * 0.49
 		var floor_point := Vector3(x, terrain.height(x, z), z)
@@ -124,6 +134,14 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 		var roof := space.intersect_ray(ray)
 		t.check("a hop clears the rock span at x %d" % x,
 				not roof.is_empty() and arch.is_ancestor_of(roof.collider) and roof.position.y - floor_point.y >= 9.0, str(roof))
+	var scenery := Scenery.build_park(terrain.geometry_root(1), terrain.map(), terrain.ground_callable(1), 1)
+	for label in ["spillway_outfall", "spillway_shingle", "spillway_seep"]:
+		var part := scenery.find_child(label, true, false) as MeshInstance3D
+		if t.check(label + " is present on the dam", part != null):
+			for i in part.mesh.get_surface_count():
+				t.check(label + " dresses surface %d" % i, part.get_active_material(i) is ShaderMaterial)
+			t.check(label + " leaves contact to the baked bank", part.get_parent().find_children(
+					"*", "CollisionObject3D", true, false).is_empty())
 
 
 # Terrain3D's tile is 1 / (uv_scale * 0.5) at control 0 (see park_terrain.gd ground_assets).

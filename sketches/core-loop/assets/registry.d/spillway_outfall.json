@@ -1,0 +1,40 @@
+{
+ "assets": [
+  {
+   "id": "spillway_outfall",
+   "path": "res://assets/models/park/spillway_outfall.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "Profile-turn the copper housings around a nine-vane impeller. Sweep three siphons over the east bench, loft the falling curtains and trace chipped outcrops on the baked rock shelves."
+   }
+  },
+  {
+   "id": "spillway_shingle",
+   "path": "res://assets/models/park/spillway_shingle.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway channel-bank deposits",
+    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Fourteen fans grade from broad slabs at the source to scattered chips at the waterline."
+   }
+  },
+  {
+   "id": "spillway_seep",
+   "path": "res://assets/models/park/spillway_seep.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway seep gardens and spray",
+    "recipe": "Group lance-shaped leaves in rosettes on the wet banks, with flower spikes and curved veils of spray at the foot of the chutes."
+   }
+  }
+ ]
+}
