@@ -1,5 +1,8 @@
 extends Node
 
+signal snatch_swung(side: int)
+signal hurled
+
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
@@ -314,6 +317,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 		var side := Vector3(-aim.z, 0.0, aim.x).normalized()
 		if beat % 2 == 0:
 			side = -side
+		snatch_swung.emit(-1 if beat % 2 == 0 else 1)
 		var picks: Array = []
 		for enemy in _enemies():
 			var to: Vector3 = enemy.global_position - ball
@@ -571,6 +575,7 @@ func _launch_seized() -> Dictionary:
 		"claw_material": "worn_steel",
 	}
 	clamp_hurls.append(rec)
+	hurled.emit()
 	_hold(enemy)
 	last_clamp_hurl = {
 		"enemy_id": enemy.get_instance_id(),

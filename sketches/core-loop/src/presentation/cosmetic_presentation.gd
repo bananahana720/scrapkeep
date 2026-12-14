@@ -3,6 +3,7 @@ extends Node3D
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const PilotSignature := preload("res://src/presentation/pilot_signature.gd")
 const TRAIL_LIMIT := 24
 const TRAIL_DISTANCE := 1.8
 const TRAIL_INTERVAL := 0.03
@@ -27,6 +28,7 @@ var set_piece := false
 var _decal_materials := {}
 var _decal_shaders := {}
 var _companion_body_cached: Node = null
+var _fitted_pilot: Node3D
 
 
 func setup(context, hook) -> void:
@@ -88,6 +90,9 @@ func _process(delta: float) -> void:
 		_clear_cards()
 		return
 	var pilot: String = rec["class"]
+	if rec.get("pilot") != null and rec.pilot != _fitted_pilot:
+		_fitted_pilot = rec.pilot
+		PilotSignature.fit(rec, ctx)
 	var decal_row := effective(pilot, "decal")
 	if not decal_row.is_empty() or not _decal.is_empty():
 		_apply_decal(rec, decal_row)
