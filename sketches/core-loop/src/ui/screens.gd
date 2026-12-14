@@ -1480,6 +1480,8 @@ func _action(id: String, key: String, words: String) -> void:
 	if _state == "title":
 		button.custom_minimum_size.x = Wordmark.BUTTON.x
 		button.title_row(primary)
+		if not primary:
+			button.draw.connect(Wordmark.draw_latch.bind(button))
 	_actions.add_child(button)
 
 

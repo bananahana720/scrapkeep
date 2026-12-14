@@ -78,15 +78,20 @@ static var _texture: Texture2D
 
 
 class Sparks extends Control:
+	const CABLE := Vector2(760.0, -152.0)
+	const ANCHOR := Vector2(0.0, 152.0)
 	var _clock := 0.0
 	var _calm: bool
+	var _hoist: Texture2D
 
 	func _init(calm := false) -> void:
 		_calm = calm
 		mouse_filter = MOUSE_FILTER_IGNORE
 		set_anchors_preset(PRESET_FULL_RECT)
 		if calm:
+			name = "SpillwayHaul"
 			anchor_right = 1.0 / POSTER_WIDTH
+			_hoist = load("res://assets/ui/skyhook.svg")
 
 	func advance(delta: float) -> void:
 		var previous := _clock
@@ -95,9 +100,29 @@ class Sparks extends Control:
 		if int(_clock * rate) != int(previous * rate):
 			queue_redraw()
 
+	func carriage_at() -> Vector2:
+		return ANCHOR + CABLE * (0.44 - 0.275 * cos(0.55 + _clock * 0.32))
+
+	func _draw_haul() -> void:
+		var unit := Vector2.ONE * minf(size.x / 1600.0, size.y / 900.0)
+		var iron := Color("0a2029")
+		var pulley := carriage_at()
+		var swing := sin(_clock * 2.4) * 0.072 + sin(_clock * 0.32 + 0.55) * 0.048
+		draw_set_transform(Vector2.ZERO, 0.0, unit)
+		draw_line(ANCHOR, ANCHOR + CABLE, iron, 5.0, true)
+		draw_line(ANCHOR + Vector2.DOWN * 11.0, ANCHOR + CABLE, iron, 2.0, true)
+		draw_line(pulley - CABLE * 0.08 + Vector2.UP, pulley + CABLE * 0.22 + Vector2.UP, Color("d58c49"), 1.5, true)
+		draw_set_transform((pulley + Vector2(3, 13)) * unit, swing, unit)
+		draw_texture_rect_region(_hoist, Rect2(-80, 0, 160, 112), Rect2(0, 112, 320, 224))
+		draw_set_transform(pulley * unit, CABLE.angle(), unit)
+		draw_texture_rect_region(_hoist, Rect2(-80, -22, 160, 56), Rect2(0, 0, 320, 112))
+		draw_set_transform(Vector2.ZERO)
+
 	func _draw() -> void:
 		if size.y <= 0.0:
 			return
+		if _calm:
+			_draw_haul()
 		var streaks := PackedVector2Array()
 		var colors := PackedColorArray()
 		var wind := _clock * 0.24 if _calm else _clock
@@ -115,7 +140,8 @@ class Sparks extends Control:
 				point.y += (curl * 0.035 - 0.07 * phase) * size.y
 				trail = Vector2(1.0, -0.45 + 0.4 * curl) * (3.0 + 9.0 * depth * depth) * size.y / 900.0
 				var away := smoothstep(0.055, 0.21, absf(point.y / size.y - 0.45))
-				alpha *= (0.75 + 0.25 * curl) * away
+				var shaft := 1.0 - smoothstep(0.02, 0.14, absf(point.y / size.y + phase * 0.32 - 0.25))
+				alpha = minf(1.0, alpha * (0.75 + 0.25 * curl) * away * (1.0 + 3.0 * shaft))
 				glows.append(Color(1.0, 0.38, 0.055, alpha * 0.22))
 			streaks.append(point - trail)
 			streaks.append(point)
@@ -153,6 +179,7 @@ class MoreChoices extends Button:
 
 
 class PlayPlate extends Node2D:
+	const PASS_S := 2.4
 	var host: Button
 	var _clock := 0.0
 
@@ -163,21 +190,38 @@ class PlayPlate extends Node2D:
 
 	func breathe(delta: float, still: bool) -> void:
 		var previous := _clock
-		_clock = 0.0 if still else _clock + delta
+		var live := not still and not host.disabled and host.modulate.a > 0.0 and (host.has_focus() or host.is_hovered())
+		_clock = fmod(_clock + delta, PASS_S) if live else 0.0
 		if int(previous * 30.0) != int(_clock * 30.0):
 			queue_redraw()
 
 	func invite(amount: float) -> void:
 		host.pivot_offset = host.size * 0.5
-		host.scale = Vector2.ONE * (1.0 - 0.18 * (1.0 - amount) + 0.12 * sin(amount * PI))
+		var recoil := sin(amount * PI)
+		host.scale = Vector2(0.78, 0.66).lerp(Vector2.ONE, amount) + Vector2(0.19, 0.14) * recoil
 		host.modulate.a = smoothstep(0.0, 0.32, amount)
+
+	func sheen() -> float:
+		return clampf((_clock - 0.08) / 0.54, 0.0, 1.0)
+
+	func _burnish(width: float, height: float) -> void:
+		var phase := sheen()
+		if phase <= 0.0 or phase >= 1.0:
+			return
+		var centre := Vector2(lerpf(44.0, width - 128.0, phase), height * 0.5)
+		var slant := Vector2(18.0, 3.0 - centre.y)
+		var light := Color(1.0, 0.996, 0.88, 0.42 * sin(phase * PI))
+		for span: float in [26.0, 7.0]:
+			var lip := Vector2.RIGHT * span
+			draw_colored_polygon(PackedVector2Array([centre - slant, centre + slant, centre + slant + lip, centre - slant + lip]), light)
+			centre.x += span + 7.0
 
 	func _draw() -> void:
 		var width := host.size.x
 		var height := host.size.y
 		if width < 100.0 or height < 24.0:
 			return
-		var pulse := 0.5 - 0.5 * cos(_clock * 3.0)
+		var pulse := 0.5 - 0.5 * cos(TAU * _clock / PASS_S)
 		var lit := host.has_focus() or host.is_hovered()
 		var fill: Color = host.get_theme_stylebox("hover" if lit else "normal").bg_color
 		var ink := Color("09202b")
@@ -192,16 +236,31 @@ class PlayPlate extends Node2D:
 		draw_polyline(points, ink, 9.0, true)
 		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.22))
 		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 68, 10), Vector2(0, height * 0.64)]), Color(edge, 0.42))
+		_burnish(width, height)
 		draw_colored_polygon(PackedVector2Array([Vector2(width - 84, 0), points[2], points[3], points[4],
 			Vector2(width - 84, height), Vector2(width - 60, height * 0.5)]), ink)
 		draw_polyline(points, edge, 3.0 if lit else 1.5, true)
 		draw_line(Vector2(3, height - 4), Vector2(width - 82, height - 4), Color(ink, 0.27), 5.0)
 		for index in 2:
-			var flash := 1.0 - smoothstep(0.0, 0.29, absf(fmod(_clock, 1.84) - 0.63 + index * 0.18))
+			var flash := 1.0 - smoothstep(0.0, 0.23, absf(_clock - 0.80 + index * 0.16))
 			var tip := Vector2(width - 21.0 - index * 19.0 + 6.0 * pulse + 3.0 * flash, height * 0.5)
 			var glass := Color("6cdcc9") if lit else Color("4c988f")
 			draw_polyline(PackedVector2Array([tip + Vector2(-12, -15), tip, tip + Vector2(-12, 15)]),
 				glass.lerp(edge, flash), 7.0 + 2.0 * flash, true)
+
+
+static func draw_latch(host: Control) -> void:
+	if host is Button and (host.disabled or not (host.has_focus() or host.is_hovered())):
+		return
+	var centre := Vector2(host.size.x - 32.0, host.size.y * 0.5)
+	var brass := Color("ffbf5d")
+	var steel := Color("10333f")
+	var wing := Vector2(0.0, minf(centre.y - 8.0, 22.0))
+	host.draw_colored_polygon(PackedVector2Array([centre - wing + Vector2(-21, 0), centre - wing + Vector2(12, 0),
+		centre + Vector2(24, 0), centre + wing + Vector2(12, 0), centre + wing + Vector2(-21, 0), centre + Vector2(-10, 0)]), brass)
+	for offset in [-4.0, 8.0]:
+		var tip := centre + Vector2(offset, 0.0)
+		host.draw_polyline(PackedVector2Array([tip - wing * 0.57, tip + Vector2(7, 0), tip + wing * 0.57]), steel, 4.0, true)
 
 
 static func forge() -> ShaderMaterial:
@@ -224,6 +283,11 @@ void fragment() {
 	if (compact) {
 		vec3 paint = texture(yard, UV * vec2(poster_width, 1.0)).rgb;
 		COLOR.rgb = mix(COLOR.rgb, paint, 0.84 - 0.53 * smoothstep(0.48, 1.0, UV.x));
+		float shaft = UV.y + UV.x * 0.17;
+		float haze = (1.0 - smoothstep(0.025, 0.15, abs(shaft - 0.25))) * smoothstep(-0.1, 0.56, UV.x);
+		float rays = smoothstep(0.18, 0.184, shaft) - smoothstep(0.185, 0.23, shaft)
+			+ smoothstep(0.263, 0.265, shaft) - smoothstep(0.27, 0.29, shaft);
+		COLOR.rgb += vec3(0.36, 0.22, 0.095) * haze * (0.73 + 0.35 * rays);
 		COLOR.a *= 1.0 - smoothstep(0.835, 1.0, cut);
 	} else {
 		float grain = fract((UV.x + 1.7 * UV.y) * 2.0);

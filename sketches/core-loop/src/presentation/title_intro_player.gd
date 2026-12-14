@@ -830,19 +830,34 @@ func _pointer(text: String, at: Vector2) -> void:
 	_pop(column, 1.2)
 
 
+func _crew_heading(label: Label) -> void:
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = Color("10333f")
+	rail.border_color = Color("ed9941")
+	rail.border_width_bottom = 4
+	rail.content_margin_left = 12.0
+	rail.content_margin_right = 64.0
+	label.add_theme_stylebox_override("normal", rail)
+	label.add_theme_color_override("font_color", Color("fff1cf"))
+	label.draw.connect(Wordmark.draw_latch.bind(label))
+
+
 func _name_card(card: Array, boss: bool, at: Vector2, tilt: float) -> void:
 	var panel := _panel(BOSS_FILL if boss else PAPER, 5)
 	panel.name = "NameCard"
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	panel.add_child(column)
-	column.add_child(_label(String(card[0]), 60, Palette.HAZARD if boss else INK, 3 if boss else 0))
+	var heading := _label(String(card[0]), 56, Palette.HAZARD if boss else INK, 3 if boss else 0)
+	if _row.kind == "pilot" and not boss:
+		_crew_heading(heading)
+	column.add_child(heading)
 	column.add_child(_label(String(card[1]).to_upper(), 18, Color("4a4250")))
 	for i in range(2, card.size() - 1, 2):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		row.add_child(_label(String(card[i]), 24, INK))
-		row.add_child(_label(String(card[i + 1]), 24, Color("4a4250")))
+		row.add_child(_label(String(card[i]), 22, INK))
+		row.add_child(_label(String(card[i + 1]), 22, Color("4a4250")))
 		column.add_child(row)
 	panel.position = at * _screen()
 	panel.rotation_degrees = tilt
