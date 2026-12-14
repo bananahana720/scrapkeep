@@ -1,0 +1,52 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+#include "res://assets/shaders/env_weathering.gdshaderinc"
+
+uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grit : source_color, filter_linear_mipmap, repeat_enable;
+varying vec3 p;
+varying vec3 slope;
+
+void vertex() {
+	p = VERTEX;
+	slope = NORMAL;
+}
+
+float relief(vec3 pos, vec3 weight) {
+	vec3 v = texture(rock, pos.zy).rgb * weight.x
+		+ texture(grit, pos.xz).rgb * weight.y
+		+ texture(rock, pos.xy).rgb * weight.z;
+	return env_luma(v);
+}
+
+void fragment() {
+	// Leave the chase camera room to see a ball that jumps onto the far side of a berm.
+	float dist = length(VERTEX);
+	if (dist < 13.0 && dist < 10.5 + 2.5 * fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) {
+		discard;
+	}
+	vec3 n = normalize(slope);
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= max(dot(w, vec3(1.0)), 0.001);
+	float fault = env_noise2(p.xz * 0.044) * 2.7 + env_noise2(p.xz * 0.215) * 0.55;
+	vec3 bed = vec3(p.x, p.y - .035 * p.x + .074 * p.z + fault, p.z);
+	float grain = relief(bed / vec3(22.0, 14.0, 22.0), w);
+	float lamina = env_noise2(vec2(bed.y * 1.7, (p.x + p.z) * .05));
+	float stripe = env_noise2(vec2(bed.y * .49 + grain * .47, p.x * .023 - p.z * .015));
+	float crust = mix(.70, 1.30, stripe) * (.55 + grain * 1.16 + .20 * lamina);
+	vec3 iron = COLOR.rgb * crust;
+	// Keep the lip hard and the planes weathered, even as the seams disappear in the distance.
+	float height = grain * .14 + stripe * .095 + lamina * .02;
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 coarse = normalize(cross(dx, dy));
+	vec3 facet = faceforward(coarse, -VIEW, coarse);
+	vec3 plane = normalize(mix(NORMAL, facet, .56));
+	vec3 fine = normalize(dx) * dFdx(height) + normalize(dy) * dFdy(height);
+	NORMAL = normalize(plane - fine * (1.0 - smoothstep(32.0, 120.0, dist)));
+	ALBEDO = iron;
+	ROUGHNESS = .94;
+	// UV carries amber cage light and the colder spill from the excavated drive.
+	vec3 pools = UV.x * vec3(1.0, .52, .16) + UV.y * vec3(.052, .43, 1.0);
+	EMISSION = iron * (pools + vec3(.070, .053, .050) * (.6 + .4 * n.y));
+}

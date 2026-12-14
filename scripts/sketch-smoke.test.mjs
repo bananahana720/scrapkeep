@@ -626,6 +626,65 @@ test("a stale waiter directory is swept and a fresh one is kept", async () => {
   }
 });
 
+test("waiters take free slots in arrival order", async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-"));
+  const leases = [];
+  const waiter = (name, pid) => {
+    const dir = path.join(directory, name);
+    mkdirSync(dir);
+    writeFileSync(path.join(dir, name), String(pid));
+    return dir;
+  };
+  try {
+    const older = waiter(`claim-${process.pid}-t1-older`, process.pid);
+    waiter("claim-99999999-t2-gone", 99999999);
+    let sleeps = 0;
+    leases.push(
+      await acquireSlot({
+        directory,
+        slots: 1,
+        pollMs: 5,
+        log: () => {},
+        sleep: async () => {
+          sleeps++;
+          assert.equal(
+            existsSync(path.join(directory, "slot-0")),
+            false,
+            "a newer run jumped the queue",
+          );
+          rmSync(older, { recursive: true, force: true });
+        },
+      }),
+    );
+    assert.equal(sleeps, 1, "the newer run waits only while the older live waiter is ahead");
+    leases[0].release();
+    const untimed = waiter(`claim-${process.pid}-untimed`, process.pid);
+    leases.push(
+      await acquireSlot({
+        directory,
+        slots: 1,
+        pollMs: 5,
+        log: () => {},
+        sleep: async () => rmSync(untimed, { recursive: true, force: true }),
+      }),
+    );
+    assert.equal(existsSync(untimed), false, "a runner from before arrival times queues first");
+    leases[1].release();
+    waiter(`claim-${process.pid}-t3-ahead`, process.pid);
+    leases.push(
+      await acquireSlot({
+        directory,
+        slots: 2,
+        log: () => {},
+        sleep: async () => assert.fail("a spare slot is left for the run behind"),
+      }),
+    );
+  } finally {
+    for (const lease of leases) lease.release();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("waitForMachine claims a slot and records wait duration", async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-named-slot-"));
   const exitsBefore = new Set(process.listeners("exit"));

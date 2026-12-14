@@ -1,10 +1,108 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { barPacks, decide, judgeBrief, nextRound, parseVerdict, pickBar } from "./round.mjs";
+import {
+  barPacks,
+  claimFreeTree,
+  claimTree,
+  filmKey,
+  decide,
+  judgeBrief,
+  nextRound,
+  parseVerdict,
+  pickBar,
+  probeCommit,
+  shipRound,
+} from "./round.mjs";
+
+function scratchRepo(dir) {
+  const g = (...args) => {
+    const res = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    if (res.status !== 0) throw new Error(res.stderr);
+    return res.stdout.trim();
+  };
+  const commit = (file, text, msg) => {
+    writeFileSync(path.join(dir, file), text);
+    g("add", file);
+    g("commit", "-q", "-m", msg);
+    return g("rev-parse", "HEAD");
+  };
+  g("init", "-q", "-b", "main");
+  g("config", "user.name", "t");
+  g("config", "user.email", "t@example.invalid");
+  g("config", "commit.gpgsign", "false");
+  commit("a.txt", "1\n", "a");
+  return { g, commit };
+}
+
+test("a probe is main with the branch merged in, so judges see exactly what would ship", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-probe-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    g("switch", "-q", "-c", "lane");
+    assert.throws(() => probeCommit({ branch: "lane", repo: dir }), /nothing new/);
+    const laneSha = commit("b.txt", "lane\n", "b");
+    const ff = probeCommit({ branch: "lane", repo: dir });
+    assert.deepEqual([ff.fast_forward, ff.probe_sha], [true, laneSha]);
+    g("switch", "-q", "main");
+    const mainSha = commit("c.txt", "main\n", "c");
+    const merged = probeCommit({ branch: "lane", repo: dir, message: ["probe"] });
+    assert.equal(merged.fast_forward, false);
+    assert.equal(g("rev-parse", `${merged.probe_sha}^1`), mainSha);
+    assert.equal(g("rev-parse", `${merged.probe_sha}^2`), laneSha);
+    assert.equal(g("show", `${merged.probe_sha}:b.txt`), "lane");
+    assert.equal(g("rev-parse", "HEAD"), mainSha);
+    commit("b.txt", "main\n", "clash");
+    assert.throws(() => probeCommit({ branch: "lane", repo: dir }), /conflicts with main/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ship moves main to the judged commit and refuses a round that lost", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-ship-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-root-"));
+  try {
+    const { g, commit } = scratchRepo(dir);
+    const baseSha = g("rev-parse", "HEAD");
+    g("switch", "-q", "-c", "lane");
+    const laneSha = commit("b.txt", "lane\n", "b");
+    g("switch", "-q", "main");
+    const roundDir = path.join(root, "rounds", "roll", "1");
+    mkdirSync(roundDir, { recursive: true });
+    const meta = {
+      lane: "roll",
+      round: 1,
+      branch: "lane",
+      base: "main",
+      summary: "the ball trails sparks",
+      new_sha: laneSha,
+      branch_sha: laneSha,
+      base_sha: baseSha,
+      old_dir: "/films/old",
+      new_dir: "/films/new",
+    };
+    writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta));
+    const verdict = (ship) =>
+      writeFileSync(path.join(roundDir, "verdict.json"), JSON.stringify({ result: { ship } }));
+    verdict(false);
+    assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /lost/);
+    verdict(true);
+    const shipped = shipRound({ lane: "roll", round: 1, root, repo: dir });
+    assert.deepEqual(shipped, { sha_main: laneSha, mode: "fast-forward" });
+    const ledger = JSON.parse(readFileSync(path.join(root, "ledger.json"), "utf8"));
+    const events = Array.isArray(ledger) ? ledger : ledger.events;
+    assert.equal(events.at(-1).kind, "ship");
+    assert.equal(events.at(-1).sha_main, laneSha);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("bar clips rotate by round so one shot cannot be tuned to", () => {
   const packs = ["/r/r1", "/r/r2", "/r/r3"];
@@ -15,7 +113,7 @@ test("bar clips rotate by round so one shot cannot be tuned to", () => {
   assert.throws(() => pickBar([], 1), /no bar packs/);
 });
 
-test("only finished bar packs count and rounds number upward", () => {
+test("only finished bar packs count, rounds number upward, and an unprepared round is reused", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-round-"));
   try {
     for (const d of ["r1", "r2", "_work"])
@@ -23,8 +121,14 @@ test("only finished bar packs count and rounds number upward", () => {
     writeFileSync(path.join(root, "refs", "roll", "r1", "strip.png"), "x");
     assert.deepEqual(barPacks("roll", root), [path.join(root, "refs", "roll", "r1")]);
     assert.equal(nextRound("roll", root), 1);
-    mkdirSync(path.join(root, "rounds", "roll", "1"), { recursive: true });
+    const prepared = (n) => {
+      mkdirSync(path.join(root, "rounds", "roll", n), { recursive: true });
+      writeFileSync(path.join(root, "rounds", "roll", n, "round.json"), "{}");
+    };
+    prepared("1");
     mkdirSync(path.join(root, "rounds", "roll", "2"), { recursive: true });
+    assert.equal(nextRound("roll", root), 2, "a round whose prepare was stopped is reused");
+    prepared("2");
     assert.equal(nextRound("roll", root), 3);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -65,12 +169,125 @@ test("unsealed picks decide ship and the bar result separately", () => {
 });
 
 test("the judge brief names only the packs and the lane criteria", () => {
-  const brief = judgeBrief({ lane: { judge: "sense of speed" }, roundDir: "/g/rounds/roll/4" });
-  assert.ok(brief.includes("/g/rounds/roll/4/judge/pack1"));
+  const brief = judgeBrief({ lane: { judge: "sense of speed" }, judgeDir: "/g/blind/3fa9c1" });
+  assert.ok(brief.includes("/g/blind/3fa9c1/pack1"));
+  assert.ok(brief.includes("/g/blind/3fa9c1/work"));
+  assert.ok(!brief.includes("rounds"));
   assert.ok(brief.includes("sense of speed"));
   assert.ok(
     !/keys|ours|bar|baseline|branch name/i.test(
       brief.replace("Do not look at git history, branches", ""),
     ),
   );
+});
+
+test("films are keyed by the game tree and lane script, so tooling commits reuse them", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-film-"));
+  try {
+    const { commit } = scratchRepo(dir);
+    mkdirSync(path.join(dir, "sketches", "core-loop"), { recursive: true });
+    const first = commit("sketches/core-loop/game.gd", "extends Node\n", "game");
+    const tooling = commit("a.txt", "2\n", "tooling only");
+    const game = commit("sketches/core-loop/game.gd", "extends Node3D\n", "game change");
+    assert.equal(filmKey("roll", first, dir), filmKey("roll", tooling, dir));
+    assert.notEqual(filmKey("roll", tooling, dir), filmKey("roll", game, dir));
+    assert.notEqual(filmKey("roll", game, dir), filmKey("impact", game, dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film tree is held by one live process at a time and freed when its holder dies", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const release = claimTree(tree, () => true);
+    assert.equal(typeof release, "function");
+    assert.equal(
+      claimTree(tree, () => true),
+      null,
+    );
+    const takeover = claimTree(tree, () => false);
+    assert.equal(typeof takeover, "function");
+    takeover();
+    const again = claimTree(tree, () => true);
+    assert.equal(typeof again, "function");
+    again();
+    assert.deepEqual(readdirSync(dir), ["f0.lock.3"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("two prepares that find the same dead claim cannot both take the tree", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-race-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const alive = (pid) => pid === 202 || pid === 303;
+    claimTree(tree, alive, 101);
+    let other = null;
+    const first = claimTree(
+      tree,
+      (pid) => {
+        other ??= claimTree(tree, alive, 303);
+        return alive(pid);
+      },
+      202,
+    );
+    assert.equal(typeof other, "function");
+    assert.equal(first, null, "both prepares took the same tree");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a prepare that stalls while others claim and free the tree still backs off", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-stall-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const alive = (pid) => [202, 303, 404, 505].includes(pid);
+    claimTree(tree, alive, 101);
+    let latest = null;
+    const stalled = claimTree(
+      tree,
+      (pid) => {
+        if (latest === null) {
+          claimTree(tree, alive, 303)();
+          latest = claimTree(tree, alive, 404);
+        }
+        return alive(pid);
+      },
+      202,
+    );
+    assert.equal(typeof latest, "function");
+    assert.equal(stalled, null, "a stalled prepare took a tree that was already taken again");
+    assert.equal(claimTree(tree, alive, 505), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film waits for a busy tree to free up, and gives up after its limit", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-trees-"));
+  try {
+    const trees = [path.join(dir, "f0"), path.join(dir, "f1")];
+    const holders = trees.map((tree) => claimTree(tree, () => true));
+    let checks = 0;
+    const holderEndsLater = () => ++checks <= 6;
+    const claimed = claimFreeTree(trees, { isAlive: holderEndsLater, pauseMs: 5, waitMs: 5000 });
+    assert.ok(trees.includes(claimed.dir));
+    assert.ok(checks > 2, "the film took a tree before any holder had finished");
+    claimed.release();
+    holders.forEach((release) => release());
+
+    trees.forEach((tree) => claimTree(tree, () => true));
+    const started = Date.now();
+    assert.throws(
+      () => claimFreeTree(trees, { isAlive: () => true, pauseMs: 5, waitMs: 50 }),
+      /stayed busy/,
+    );
+    assert.ok(Date.now() - started < 2000, "the film waited past its limit");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

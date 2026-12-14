@@ -5,6 +5,7 @@ const DigFx := preload("res://src/presentation/dig_fx.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const RimCut := preload("res://src/presentation/rim_cut.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -786,6 +787,7 @@ func _warn_once(key: String, message: String) -> void:
 
 func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: String) -> void:
 	if landmark_kind == "headframe":
+		RimCut.place(_scenery, sites)
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)

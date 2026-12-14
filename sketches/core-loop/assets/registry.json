@@ -1983,6 +1983,61 @@
    }
   },
   {
+   "id": "rim_cut",
+   "path": "res://assets/models/dig/rim_cut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Faulted canopy and work lights above the pit descent."
+   }
+  },
+  {
+   "id": "rim_drive",
+   "path": "res://assets/models/dig/rim_drive.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Excavated machinery in the west bank."
+   }
+  },
+  {
+   "id": "rim_horizon",
+   "path": "res://assets/models/dig/rim_horizon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Far escarpment beyond the playable rim."
+   }
+  },
+  {
+   "id": "rim_lower",
+   "path": "res://assets/models/dig/rim_lower.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks above the wash."
+   }
+  },
+  {
+   "id": "rim_upper",
+   "path": "res://assets/models/dig/rim_upper.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks at the top of the spoil dump."
+   }
+  },
+  {
    "id": "breach_rim_sector",
    "path": "res://assets/models/dig_mechanical/breach_rim_sector.glb",
    "class": "prop",
@@ -3589,6 +3644,17 @@
    "provenance": {
     "recipe": "tools/blender/highdraft/w3_kit.py",
     "source": "authored Fleet timber A-frame aerial ore tramway tower with sheave wheels (W49-MAPS)"
+   }
+  },
+  {
+   "id": "highdraft_wind_mesas",
+   "path": "res://assets/models/highdraft/wind_mesas.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/wind_mesas.py",
+    "source": "Original fluted sandstone shelves, spires and wind-bent junipers"
    }
   },
   {
@@ -42793,6 +42859,17 @@
    }
   },
   {
+   "id": "spillway_erosion.png",
+   "path": "res://assets/park/spillway_erosion.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/park/park_terrain.gd",
+   "provenance": {
+    "source": "Original procedural tile for the Spillway",
+    "recipe": "1024 px RGB with four octaves of periodic noise in red, warped Voronoi fractures in green and wind ripples with scattered quartz chips in blue."
+   }
+  },
+  {
    "id": "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "class": "texture",
@@ -42894,6 +42971,17 @@
    "provenance": {
     "recipe": "NB3 environmental VFX mask synthesis matched to vfx_world_elements_ref.png (RGB: R=Highdraft wind ribbons, G=Spillway scalloped foam, B=serrated shockwave ring)",
     "model": "procedural-nb3-matched"
+   }
+  },
+  {
+   "id": "highdraft_clouds",
+   "path": "res://assets/textures/highdraft_clouds.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/bake_highdraft_clouds.py",
+    "source": "Original procedural cumulus light and opacity atlas"
    }
   },
   {
@@ -45105,6 +45193,7 @@
   "haulage_bed",
   "haulage_bed_detail1",
   "haulage_bed_detail2",
+  "highdraft_clouds",
   "highdraft_w3_balanced_hoodoo",
   "highdraft_w3_deck_post",
   "highdraft_w3_kite_ring",
@@ -45112,6 +45201,7 @@
   "highdraft_w3_ore_bucket",
   "highdraft_w3_shiprock_dike",
   "highdraft_w3_tram_tower",
+  "highdraft_wind_mesas",
   "hooker_clips",
   "impeller_hub",
   "impeller_rim_sector",
@@ -45709,6 +45799,7 @@
   "sluice_valve_wheel",
   "spil9",
   "spillway.jpg",
+  "spillway_erosion.png",
   "spillway_tunnel",
   "spillway_tunnel_detail1",
   "spillway_tunnel_detail2",

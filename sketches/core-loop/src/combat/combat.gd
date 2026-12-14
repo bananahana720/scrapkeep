@@ -5432,8 +5432,12 @@ func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
 		return
-	_hulks.append({"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy),
-		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()})
+	var hulk := {"at": enemy.global_position, "vel": flat.normalized() * speed, "radius": _hull(enemy),
+		"left": Weapons.HULK_SECONDS, "hit": {enemy.get_instance_id(): true}, "mult": heft()}
+	_hulks.append(hulk)
+	var clips := (enemy as EnemyBase).seated_clips() if enemy is EnemyBase else null
+	if is_instance_valid(clips):
+		clips.follow_hulk(hulk)
 
 
 func _hulk_step(enemies: Array, delta: float, max_pins := 9999) -> void:

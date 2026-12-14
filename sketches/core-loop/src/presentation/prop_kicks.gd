@@ -116,7 +116,7 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 					var hit_reach := radius + float(prop["reach"])
 					if gap <= hit_reach:
 						_wakes.erase(id)
-						_start(id, flat, speed)
+						_start(id, flat, speed, ball_at)
 						kicks += 1
 						out.append({"at": at + Vector3.UP * minf(float(prop["height"]) * 0.5, 1.0), "mode": prop["mode"], "speed": speed, "tags": prop["tags"]})
 					elif not reduced_motion and speed >= WAKE_SPEED and gap <= hit_reach + WAKE_RADIUS_M and not _wakes.has(id) and _live.size() + _wakes.size() < LIVE_CAP:
@@ -155,15 +155,21 @@ func _run_wake(id: int, delta: float) -> bool:
 	return false
 
 
-func _start(id: int, flat: Vector3, speed: float) -> void:
+func _start(id: int, flat: Vector3, speed: float, ball_at: Vector3) -> void:
 	var prop: Dictionary = _props[id]
 	var push := flat / speed
 	var axis := Vector3.UP.cross(push).normalized()
 	var move := {"t": 0.0, "push": push, "axis": axis, "speed": speed, "from": prop["base"]}
 	match String(prop["mode"]):
 		"fly":
-			var side := _rng.randf_range(-0.35, 0.35)
-			move["v"] = (push + axis * side) * speed * FLY_CARRY + Vector3.UP * (FLY_LIFT + FLY_LIFT_PER_SPEED * speed)
+			# Throw light scenery clear of the rolling shell. Only a centred hit
+			# needs a random choice of side.
+			var offset := ((prop["base"] as Transform3D).origin - ball_at).dot(axis)
+			var scatter := _rng.randf_range(-1.0, 1.0)
+			var side := offset if absf(offset) > 0.05 else scatter
+			var outward := axis * (-1.0 if side < 0.0 else 1.0)
+			var carry := push * FLY_CARRY + outward * lerpf(0.5, 0.65, absf(scatter))
+			move["v"] = carry * speed + Vector3.UP * (FLY_LIFT + FLY_LIFT_PER_SPEED * speed)
 			move["p"] = prop["base"].origin
 			move["angle"] = 0.0
 			move["spin"] = _rng.randf_range(7.0, 13.0) * (1.0 if _rng.randf() < 0.75 else -1.0)
