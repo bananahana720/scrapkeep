@@ -3530,7 +3530,7 @@ func _on_spill_recovered(value: int) -> void:
 
 
 func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
-	var rung: int = scrap_streak.bump(Time.get_ticks_msec())
+	var rung: int = scrap_streak.bump(SimClock.msec())
 	if not _admit_horde_event("scrap_collected", 2):
 		return
 	play("scrap_collected", minf(amount, 5.0) * 0.6, Harmony.ratio(Harmony.pentatonic_step(rung)))
@@ -4020,7 +4020,7 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 		_miniboss = null
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
-	var rung: int = kill_streak.bump(Time.get_ticks_msec())
+	var rung: int = kill_streak.bump(SimClock.msec())
 	if not _admit_horde_event("enemy_killed", 1):
 		return
 	play("enemy_killed")
@@ -4160,7 +4160,7 @@ func _warm_grid_key() -> void:
 
 
 func _tend_kill_streak() -> void:
-	if kill_streak.length == 0 or kill_streak.last_ms == _streak_landed_ms or kill_streak.live(Time.get_ticks_msec()):
+	if kill_streak.length == 0 or kill_streak.last_ms == _streak_landed_ms or kill_streak.live(SimClock.msec()):
 		return
 	_streak_landed_ms = kill_streak.last_ms
 	if kill_streak.rung >= STREAK_LAND_RUNG and sound_ready and engine.mode == MusicEngine.PLAY:

@@ -10,6 +10,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -976,7 +977,14 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	_sparkle_next = (_sparkle_next + 1) % _sparkles.size()
 	p.global_position = at
 	p.amount = clampi(6 + amount * 2, 6, 20)
-	p.restart()
+	_restart_particles(p, "scrap", _sparkle_next)
+
+
+func _restart_particles(p: CPUParticles3D, kind: String, slot: int) -> void:
+	# restart() otherwise draws a fresh random seed for each burst, even in movie mode.
+	if SimClock.ticks:
+		p.seed = hash([ctx.run.run_seed, kind, slot, Engine.get_physics_frames()])
+	p.restart(SimClock.ticks)
 	p.emitting = true
 
 
@@ -1388,8 +1396,7 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	FxLibrary.set_heat(p)
 	if not p.visible:
 		p.visible = true
-	p.restart()
-	p.emitting = true
+	_restart_particles(p, kind, _burst_next[kind])
 	spawned["burst_" + kind] = spawned.get("burst_" + kind, 0) + 1
 
 

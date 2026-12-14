@@ -1557,6 +1557,9 @@ func _process(_delta: float) -> void:
 		_reap(free_budget)
 	if _pending and ctx.terrain.is_ready(ctx.terrain.stage):
 		_build_stage()
+	# A recorded frame must not show a different number of props on a slower machine.
+	if not Terrain.worker_builds() and not is_built():
+		finish()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_take()
 	if not _reads.is_empty():

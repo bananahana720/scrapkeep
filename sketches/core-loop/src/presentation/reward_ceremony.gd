@@ -8,6 +8,7 @@ const RewardGates := preload("res://src/build/reward_gates.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -34,7 +35,7 @@ var vfx
 var view
 var short := false
 var pause_armed := true
-var now_ms: Callable = Callable(Time, "get_ticks_msec")
+var now_ms: Callable = SimClock.msec
 var presented: Array = []
 var payoffs: Array = []
 
