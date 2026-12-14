@@ -117,7 +117,7 @@ func wind(i: int, hazard, calm: bool, bowed: float, buckle: float) -> void:
 		_seat(i, at)
 	var mount := Basis(Vector3.FORWARD, side * PI * 0.5)
 	_winches[i].basis = mount if calm else mount * Basis(Vector3.UP, angle)
-	var energy := FlashGuard.spike(0.16, 0.16 + 1.35 * winding)
+	var energy := FlashGuard.spike(0.16, 0.16 + 1.9 * winding)
 	if not is_equal_approx(_coils[i].emission_energy_multiplier, energy):
 		_coils[i].emission_energy_multiplier = energy
 
