@@ -17,7 +17,8 @@ void fragment() {
 	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.76 * (0.52 - billow));
 	float core = 1.0 - smoothstep(0.02, 0.67, length(puff * vec2(1.2, 0.96) + vec2(0.0, 0.21)));
 	float shape = (1.0 - smoothstep(0.81, 0.98, edge)) * (fringe + core * 0.45);
-	float near_fade = smoothstep(2.0, 8.0, length(VERTEX));
+	// Several veils can pass between the chase camera and the rider at once.
+	float near_fade = smoothstep(6.0, 19.0, length(VERTEX));
 	// Vertex alpha carries signed height above the baked shelf, from -8 to 8 m.
 	float clearance = (COLOR.a - 0.5) * 16.0;
 	float lift = smoothstep(0.0, 1.26, clearance + 0.78 * (density - 0.52));

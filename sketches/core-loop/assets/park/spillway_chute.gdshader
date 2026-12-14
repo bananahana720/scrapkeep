@@ -49,10 +49,20 @@ void fragment() {
 	float fan = sheet * smoothstep(0.04, 0.66, UV.y);
 	float thread = sin(27.0 * UV.x + 7.0 * warp.g + 13.0 * COLOR.b + 2.0 * flicker);
 	split += fan * (0.31 * thread + 0.41 * (0.59 - streak)) * (0.41 + hem);
-	if (split > 1.04 || (spray > 0.5 && streak < 0.23 + 0.095 * sin(PI * UV.y))) {
+	if (spray > 0.5) {
+		// Only the low rolling lip stays solid. Open the rising crown into
+		// jets and droplets so the mist behind it shows between the crests.
+		float crest = smoothstep(0.06, 0.98, sin(PI * UV.y));
+		float fingers = sin(TAU * 9.0 * UV.x + 7.0 * warp.g - 3.4 * t + COLOR.b);
+		float flecks = 0.5 * streak + 0.33 * warp.r + 0.28 * drops.g + 0.079 * fingers;
+		float cut = 0.34 + 0.37 * crest + 0.19 * smoothstep(0.86, 1.0, UV.y);
+		if (flecks < cut + 0.21 * (1.0 - smoothstep(5.0, 15.0, distance_m))) {
+			discard;
+		}
+	} else if (split > 1.04) {
 		discard;
 	}
-	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.33 * spray);
+	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.13 * spray);
 	vec3 deep = mix(vec3(0.012, 0.118, 0.165), vec3(0.056, 0.51, 0.54), smoothstep(0.16, 0.68, warp.r));
 	float tendrils = smoothstep(0.47, 0.81, streak + 0.12 * COLOR.b);
 	vec3 chute = mix(deep, vec3(0.43, 0.89, 0.87), 0.82 * tendrils);
