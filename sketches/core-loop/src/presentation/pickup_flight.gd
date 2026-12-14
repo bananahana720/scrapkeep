@@ -37,30 +37,47 @@ var _plates: MultiMesh
 var _gears: MultiMesh
 var _traces: MultiMesh
 var _trace_count := 0
+var _next_change := 0.0
+var _origins := PackedVector4Array()
+var _metal: ShaderMaterial
+var _trail: ShaderMaterial
 
 
 func _init() -> void:
 	name = "PickupFlight"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_origins.resize(PACKETS)
+	_metal = _finish(-1)
+	_trail = _finish(-2)
 	var ribbon := QuadMesh.new()
 	ribbon.subdivide_depth = 7
 	# Both a trailing ribbon and a glint can be visible as each part lands.
-	_traces = _batch("Traces", ribbon, PACKETS * PER_KIND * 4, -2)
-	_plates = _batch("Plates", Metal.plate(), PACKETS * PER_KIND, -1)
-	_gears = _batch("Gears", Metal.cog(), PACKETS * PER_KIND, -1)
+	_traces = _batch("Traces", ribbon, PACKETS * PER_KIND * 4, _trail)
+	_plates = _batch("Plates", Metal.plate(), PACKETS * PER_KIND, _metal)
+	_gears = _batch("Gears", Metal.cog(), PACKETS * PER_KIND, _metal)
 	hide()
 
 
-func _batch(label: String, mesh: Mesh, capacity: int, priority: int) -> MultiMesh:
+func _finish(priority: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	material.render_priority = priority
+	material.set_shader_parameter("timing", Vector4(THROW, RETURN, LAUNCH_STEP, STAGGER))
+	material.set_shader_parameter("catch_fx", Vector3(GLINT, TRAIL, Tuning.RADIUS))
+	return material
+
+
+func _batch(label: String, mesh: Mesh, capacity: int, material: ShaderMaterial) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = capacity
 	mm.visible_instance_count = 0
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	material.render_priority = priority
+	# The shader moves the metal up to five metres beyond its four-metre leash.
+	mm.custom_aabb = AABB(Vector3.ONE * -12.0, Vector3.ONE * 24.0)
+	for i in capacity:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
 	var node := MultiMeshInstance3D.new()
 	node.name = label
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -86,12 +103,14 @@ func credit(at: Vector3, scrap: int, cogs: int, crowded: bool) -> void:
 		_packets.append(group)
 	group.scrap = mini(group.scrap + scrap, group.limit)
 	group.cogs = mini(group.cogs + cogs, group.limit)
+	_next_change = 0.0
 	show()
 
 
 func clear() -> void:
 	_packets.clear()
 	_serial = 0
+	_next_change = 0.0
 	_plates.visible_instance_count = 0
 	_gears.visible_instance_count = 0
 	_traces.visible_instance_count = 0
@@ -99,80 +118,66 @@ func clear() -> void:
 
 
 func step(delta: float, ball: Vector3, view: Basis, governed: Vector3) -> void:
-	var plates := 0
-	var gears := 0
-	_trace_count = 0
+	_next_change -= delta
 	for i in range(_packets.size() - 1, -1, -1):
 		var group := _packets[i]
 		group.age += delta
 		if group.age >= group.lifetime():
 			_packets.remove_at(i)
-			continue
-		# Keep the whole handful in reach as the player rolls away.
-		var from := ball + (group.origin - ball).limit_length(4.0) + Vector3.UP * 0.25
+			_next_change = 0.0
+	if _next_change <= 0.0:
+		_repack()
+	if _packets.is_empty():
+		hide()
+		return
+	global_transform = Transform3D(view, ball)
+	for i in _packets.size():
+		var group := _packets[i]
+		var from := (group.origin - ball).limit_length(4.0) + Vector3.UP * 0.25
+		_origins[i] = Vector4(from.x, from.y, from.z, group.age)
+	var finish := Vector4(FlashGuard.info(governed.x), governed.y, FlashGuard.alpha(governed.x), FlashGuard.whiten(1.0))
+	_metal.set_shader_parameter("flights", _origins)
+	_trail.set_shader_parameter("flights", _origins)
+	_metal.set_shader_parameter("finish", finish)
+	_trail.set_shader_parameter("finish", finish)
+
+
+# Between launches, catches and glint expiries only the handfuls' origins and clocks change.
+func _repack() -> void:
+	_next_change = INF
+	_trace_count = 0
+	var plates := 0
+	var gears := 0
+	for i in range(_packets.size() - 1, -1, -1):
+		var group := _packets[i]
 		for j in group.scrap:
-			if _fly(group, j * 2, _plates, plates, from, ball, view, governed):
+			if _piece(i, j * 2, _plates, plates):
 				plates += 1
 		for j in group.cogs:
-			if _fly(group, j * 2 + 1, _gears, gears, from, ball, view, governed):
+			if _piece(i, j * 2 + 1, _gears, gears):
 				gears += 1
 	_plates.visible_instance_count = plates
 	_gears.visible_instance_count = gears
 	_traces.visible_instance_count = _trace_count
-	visible = not _packets.is_empty()
 
 
-func _fly(group: Packet, rank: int, mesh: MultiMesh, slot: int, from: Vector3, ball: Vector3, view: Basis, governed: Vector3) -> bool:
-	var age := group.age - rank * LAUNCH_STEP
-	var hang := THROW + rank * (STAGGER - LAUNCH_STEP)
-	var landed := age - hang - RETURN
-	if age <= 0.0 or landed >= GLINT:
+func _piece(packet: int, rank: int, mesh: MultiMesh, slot: int) -> bool:
+	var group := _packets[packet]
+	var launch := rank * LAUNCH_STEP - group.age
+	if launch > 0.0:
+		_next_change = minf(_next_change, launch)
 		return false
-	var cog := float(rank % 2)
+	var arrival := THROW + RETURN + rank * STAGGER - group.age
+	if arrival <= -GLINT:
+		return false
 	var angle := group.turn + rank * 2.399963
-	var side := cos(angle)
-	var aim := (view.z + view.y * 0.76 + view.x * side * 1.05).normalized()
-	var end := ball + aim * Tuning.RADIUS
-	var arc := Vector3(side * (3.0 + 0.18 * rank), 2.65 + 1.05 * sin(angle * 2.3 + 0.9), sin(angle) * 2.2)
-	var tip := minf(age, hang + RETURN)
-	var at := _point(tip, hang, from, arc, end)
-	var pull := clampf((age - hang) / RETURN, 0.0, 1.0)
-	var tail := maxf(0.0, age - TRAIL)
-	var past := _point(tail, hang, from, arc, end)
-	var path := at - past
-	var across := path.cross(view.z)
-	if across.length_squared() > 0.002:
-		across = across.normalized()
-		var width := (0.095 + 0.17 * pull) * governed.y
-		var center := (at + past) * 0.5
-		var mid := _point((tip + tail) * 0.5, hang, from, arc, end)
-		var bend := (mid - center).dot(across) / width
-		var alpha := governed.x * (0.52 + 0.48 * pull) * (1.0 - smoothstep(0.0, GLINT, landed))
-		_trace(Transform3D(Basis(across * width, path, view.z), center), Color(2.0, cog, bend, FlashGuard.alpha(alpha)))
-	if landed >= 0.0:
-		var u := landed / GLINT
-		var span := (1.34 - u * 0.62) * governed.y
-		var axes := view * Basis(Vector3.BACK, side * 0.4)
-		var glint := Transform3D(axes.scaled(Vector3.ONE * span), end + view.z * 0.13)
-		_trace(glint, Color(3.0, cog, u, FlashGuard.alpha(governed.x)))
-		return false
-	var spin := angle + age * (4.6 + cog * 2.0)
-	var tilt := Basis(Vector3.UP, sin(spin * 1.65) * 0.76) * Basis(Vector3.RIGHT, 0.30 * cos(spin))
-	var axes := view * tilt * Basis(Vector3.BACK, spin)
-	var radius := (0.42 + cog * 0.075) * governed.y * smoothstep(0.0, 0.10, age) * (1.0 - 0.62 * pow(pull, 6.0))
-	mesh.set_instance_transform(slot, Transform3D(axes.scaled(Vector3.ONE * radius), at))
-	mesh.set_instance_custom_data(slot, Color(cog, sin(spin * 2.0), FlashGuard.whiten(1.0), FlashGuard.info(governed.x)))
-	return true
-
-
-static func _point(t: float, hang: float, start: Vector3, arc: Vector3, end: Vector3) -> Vector3:
-	var rise := minf(t / hang, 1.0)
-	var pull := clampf((t - hang) / RETURN, 0.0, 1.0)
-	var crest := start + arc.rotated(Vector3.UP, 1.30 * pull) * (rise * (2.0 - rise))
-	return crest.lerp(end, pull * pull * (0.5 + 0.5 * pull))
-
-
-func _trace(at: Transform3D, data: Color) -> void:
-	_traces.set_instance_transform(_trace_count, at)
-	_traces.set_instance_custom_data(_trace_count, data)
+	_traces.set_instance_custom_data(_trace_count, Color(2.0, packet, rank, angle))
 	_trace_count += 1
+	if arrival <= 0.0:
+		_next_change = minf(_next_change, arrival + GLINT)
+		_traces.set_instance_custom_data(_trace_count, Color(3.0, packet, rank, angle))
+		_trace_count += 1
+		return false
+	_next_change = minf(_next_change, arrival)
+	mesh.set_instance_custom_data(slot, Color(rank % 2, packet, rank, angle))
+	return true

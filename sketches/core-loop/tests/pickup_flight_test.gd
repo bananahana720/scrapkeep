@@ -63,6 +63,7 @@ func _run() -> void:
 		_t.near("first catch at %d Hz" % hz, first_arrival, Flight.THROW + Flight.RETURN, dt + 0.0001)
 		_t.near("last catch at %d Hz" % hz, last_arrival, Flight.THROW + Flight.RETURN + 5 * Flight.STAGGER, dt + 0.0001)
 		_t.check("glints expire at %d Hz" % hz, not flight.visible and traces.visible_instance_count == 0)
+	_follow_ball(flight)
 	flight.clear()
 	flight.credit(Vector3.ONE, 1, 0, false)
 	flight.step(Flight.THROW + Flight.RETURN + Flight.GLINT + 0.001, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
@@ -81,3 +82,26 @@ func _run() -> void:
 	_t.check("stage clear interrupts flights", not flight.visible and batches.all(func(c): return c.multimesh.visible_instance_count == 0))
 	flight.free()
 	quit(_t.verdict())
+
+
+func _follow_ball(flight: Flight) -> void:
+	flight.clear()
+	var view := Basis(Vector3.UP, 0.6)
+	var ball := Vector3(12.0, 1.0, 14.0)
+	flight.credit(Vector3.ZERO, 1, 0, false)
+	flight.step(0.15, Vector3.RIGHT, Basis.IDENTITY, Vector3.ONE)
+	flight.credit(ball - Vector3.RIGHT, 2, 1, false)
+	flight.step(0.16, ball, view, Vector3.ONE)
+	var plate: ShaderMaterial = flight.get_node("Plates").material_override
+	var origins: PackedVector4Array = plate.get_shader_parameter("flights")
+	_t.check("the catch follows a turning ball and keeps distant drops in reach",
+		flight.global_transform.is_equal_approx(Transform3D(view, ball)) and origins.size() == Flight.PACKETS
+		and Vector3(origins[0].x, origins[0].y, origins[0].z).length() <= 4.25)
+	# The older drop finishes while the second handful is still airborne.
+	flight.step(0.38, ball + Vector3.BACK, view, Vector3.ONE)
+	for batch in flight.get_children():
+		var samples: PackedVector4Array = batch.material_override.get_shader_parameter("flights")
+		var mm: MultiMesh = batch.multimesh
+		_t.check("%s stay with their own drop when the first leaves" % batch.name,
+			mm.visible_instance_count > 0 and mm.get_instance_custom_data(0).g == 0.0
+			and samples[0].is_equal_approx(Vector4(-1.0, 0.25, -1.0, 0.54)))
