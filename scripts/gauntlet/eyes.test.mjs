@@ -8,12 +8,15 @@ import { test } from "node:test";
 import {
   captureArgs,
   evenTimes,
+  holdForFilm,
   loadLanes,
   markWindow,
   parseArgs,
+  readingQueued,
   sealPair,
   sharedLockCommand,
   unseal,
+  waitForQueuedReadings,
 } from "./eyes.mjs";
 
 const markStep = (label, process) => ({ cmd: `mark ${label}`, ok: true, data: { label, process } });
@@ -119,6 +122,96 @@ test(
   },
 );
 
+test("a film sees a reading queued on the perf lock file and nothing else", () => {
+  const table = [
+    "27: FLOCK  ADVISORY  READ 1475695 00:3a:127696 0 EOF",
+    "27: -> FLOCK  ADVISORY  WRITE 1396304 00:3a:127696 0 EOF",
+    "27:  -> FLOCK  ADVISORY  WRITE 1483520 00:3a:127696 0 EOF",
+    "28: FLOCK  ADVISORY  WRITE 2502 00:50:122 0 EOF",
+    "28: -> FLOCK  ADVISORY  READ 2503 00:50:122 0 EOF",
+    "29: -> FLOCK  ADVISORY  WRITE 9 103:03:42 0 EOF",
+  ].join("\n");
+  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127696 }), true);
+  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127697 }), false, "another file");
+  assert.equal(readingQueued(table, { dev: 0x50, ino: 127696 }), false, "another device");
+  assert.equal(
+    readingQueued(table, { dev: 0x50, ino: 122 }),
+    false,
+    "a held lock and a queued film",
+  );
+  const sdaThree = 3 | (259 << 8);
+  assert.equal(readingQueued(table, { dev: sdaThree, ino: 42 }), true, "a device past 255");
+  const held = table
+    .split("\n")
+    .filter((l) => !l.includes("->"))
+    .join("\n");
+  assert.equal(readingQueued(held, { dev: 0x3a, ino: 127696 }), false, "held, none queued");
+});
+
+test(
+  "a film holds back while a reading waits, though Linux would let it share the lock",
+  { skip: process.platform !== "linux" || spawnSync("flock", ["--version"]).status !== 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-queue-"));
+    const lock = path.join(dir, "perf.lock");
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const exited = (child) => new Promise((resolve) => child.on("exit", resolve));
+    const stamp = (name) => `date +%s%3N > ${path.join(dir, name)}`;
+    const read = (name) => Number(readFileSync(path.join(dir, name), "utf8"));
+    try {
+      const film = spawn("flock", ["--shared", lock, "sleep", "1.5"]);
+      await pause(200);
+      const reading = spawn("flock", [
+        "--exclusive",
+        lock,
+        "sh",
+        "-c",
+        `${stamp("reading-start")}; sleep 0.5; ${stamp("reading-end")}`,
+      ]);
+      await pause(200);
+      const waitS = waitForQueuedReadings(lock, { pauseMs: 50 });
+      const next = sharedLockCommand("sh", ["-c", stamp("next-film")], { lock, waitS });
+      assert.equal(spawnSync(next.command, next.args).status, 0);
+      await Promise.all([exited(film), exited(reading)]);
+      assert.ok(
+        read("next-film") >= read("reading-end"),
+        "the next film started before the queued reading finished",
+      );
+
+      const longFilm = spawn("flock", ["--shared", lock, "sleep", "3"]);
+      await pause(200);
+      const stuck = spawn("flock", ["--exclusive", lock, "true"]);
+      await pause(200);
+      const started = Date.now();
+      assert.throws(() => waitForQueuedReadings(lock, { waitS: 1, pauseMs: 50 }), /stayed queued/);
+      assert.ok(Date.now() - started < 2500, "the film waited past its limit");
+      await Promise.all([exited(longFilm), exited(stuck)]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("a held film reports its command's exit status, even after a signal", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-hold-"));
+  const lock = path.join(dir, "perf.lock");
+  try {
+    assert.equal(holdForFilm([process.execPath, "-e", "process.exit(3)"], { lock }), 3);
+    const killed = [process.execPath, "-e", "process.kill(process.pid, 'SIGTERM')"];
+    for (const platform of ["linux", "darwin"]) {
+      if (platform === "linux" && spawnSync("flock", ["--version"]).status !== 0) continue;
+      const film = sharedLockCommand(killed[0], killed.slice(1), { lock, platform, waitS: 5 });
+      assert.notEqual(
+        spawnSync(film.command, film.args).status,
+        0,
+        `${platform}: a killed film passed`,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("every lane script marks its window and quits", () => {
   const lanes = loadLanes();
   assert.ok(lanes.length >= 6);
@@ -199,5 +292,13 @@ test("flags parse into camelCase options", () => {
     command: "capture",
     flags: { script: "x.dev", keepRaw: true, out: "o" },
     positionals: [],
+  });
+  assert.deepEqual(parseArgs(["lane", "roll", "--no-perf-lock", "--out", "o"]).flags, {
+    noPerfLock: true,
+    out: "o",
+  });
+  assert.deepEqual(parseArgs(["capture", "--out", "o", "--no-perf-lock"]).flags, {
+    out: "o",
+    noPerfLock: true,
   });
 });
