@@ -89,10 +89,22 @@ export function nextRound(lane, root = ROOT) {
 
 const GAME_DIR = "sketches/core-loop";
 
-export function filmKey(laneKey, sha, repo = REPO_ROOT) {
+const CAPTURE_TOOLS = ["scripts/dev-console.mjs", "scripts/lib/godot-runtime.mjs"];
+const EYES = fileURLToPath(new URL("./eyes.mjs", import.meta.url));
+
+function blobAt(sha, file, repo) {
+  const res = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${sha}:${file}`], {
+    encoding: "utf8",
+  });
+  return res.status === 0 ? res.stdout.trim() : "";
+}
+
+export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES)) {
   const tree = git(["rev-parse", `${sha}:${GAME_DIR}`], repo);
   const script = createHash("sha256").update(findLane(laneKey).script).digest("hex");
-  return `${tree.slice(0, 12)}-${script.slice(0, 8)}`;
+  const tools = createHash("sha256").update(eyes);
+  for (const file of CAPTURE_TOOLS) tools.update(`\0${file}\0${blobAt(sha, file, repo)}`);
+  return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
 export const FILM_TREES = 3;
