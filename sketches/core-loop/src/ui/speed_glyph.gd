@@ -13,6 +13,7 @@ const PAD_X := float(UiTokens.GAP_M)
 const PAD_Y := float(UiTokens.GAP_S)
 
 var tier := 0
+var _plate := UiDraw.instrument_plate()
 
 
 func _init() -> void:
@@ -32,9 +33,8 @@ func drawn_marks() -> bool:
 
 
 func _draw() -> void:
-	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
-	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
-	var lit := UiTokens.lift_contrast(SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)], fleet_fill, 4.5)
+	draw_style_box(_plate, Rect2(Vector2.ZERO, size).grow(-2.0))
+	var lit := UiTokens.lift_contrast(SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)], UiDraw.TRACK, 4.5)
 	var out_pts := PackedVector2Array()
 	var fill_pts := PackedVector2Array()
 	var fill_cols := PackedColorArray()
