@@ -410,9 +410,11 @@ test("a child's other_test PASS does not satisfy the parent", () => {
   assert.equal(hasVerdictLine("parentXtest: PASS\n", "res://tests/parent.test.gd"), false);
 });
 
-test("the machine pool defaults to two slots and validates SMOKE_SLOTS", () => {
-  assert.equal(machineSlotCount({}), 2);
-  assert.equal(machineSlotCount({ SMOKE_SLOTS: "3" }), 3);
+test("the machine pool grows with hardware threads, never below two, and validates SMOKE_SLOTS", () => {
+  assert.equal(machineSlotCount({}, 4), 2);
+  assert.equal(machineSlotCount({}, 18), 2);
+  assert.equal(machineSlotCount({}, 32), 4);
+  assert.equal(machineSlotCount({ SMOKE_SLOTS: "3" }, 32), 3);
   for (const value of ["0", "-1", "1.5", "nope", "", "Infinity"]) {
     assert.throws(() => machineSlotCount({ SMOKE_SLOTS: value }), /positive integer/);
   }
