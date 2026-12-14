@@ -8,20 +8,23 @@ varying float vent;
 varying float glass;
 varying float shutter;
 varying vec3 ball_view;
+varying float clearance;
 
 void vertex() {
 	shutter = VERTEX.y;
 	vent = 1.0 - step(0.25, COLOR.a);
 	glass = 1.0 - step(0.22, abs(COLOR.a - 0.5));
 	ball_view = (VIEW_MATRIX * vec4(ball_at, 1.0)).xyz;
+	float joint_depth = -(MODELVIEW_MATRIX * vec4(UV2, 0.0, 1.0)).z;
+	clearance = smoothstep(7.65, 8.9, joint_depth);
 }
 
 void fragment() {
-	float near_fade = smoothstep(3.0, 6.0, -VERTEX.z);
+	float near_fade = clearance * smoothstep(4.55, 5.55, -VERTEX.z);
 	// Clear only the foreground jaw along the sightline to the rolling ball.
 	if (ball_view.z < -0.1 && VERTEX.z > ball_view.z) {
 		vec2 offset = VERTEX.xy * (ball_view.z / min(-0.1, VERTEX.z)) - ball_view.xy;
-		near_fade *= smoothstep(1.62, 3.5, length(offset));
+		near_fade *= smoothstep(1.72, 2.85, length(offset));
 	}
 	if (near_fade <= fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) {
 		discard;

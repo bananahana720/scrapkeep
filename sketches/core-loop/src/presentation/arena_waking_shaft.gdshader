@@ -25,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	float seed = UV2.x;
-	vec3 plume = mix(vec3(0.19, 0.48, 0.66), vec3(1.0, 0.36, 0.085), step(0.38, seed));
+	vec3 plume = mix(vec3(0.19, 0.41, 0.50), vec3(0.91, 0.34, 0.12), smoothstep(0.24, 0.61, seed));
 	if (UV2.y > 0.5) {
 		float mote = max(0.0, 1.0 - length(UV * 2.0 - 1.0));
 		ALBEDO = mix(plume, vec3(1.0, 0.8, 0.46), 0.48) * (1.4 + 1.4 * pressure);
@@ -33,12 +33,15 @@ void fragment() {
 	} else {
 		float u = abs(UV.x * 2.0 - 1.0);
 		float v = UV.y;
-		float smoke = texture(grain, UV * vec2(0.44, 0.84) + vec2(seed, -drift * 0.017)).r;
-		float slats = 1.0 - smoothstep(0.19, 0.26, abs(fract(UV.x * 6.0) - 0.5));
+		vec2 flow = vec2(seed, drift * 0.017);
+		float smoke = texture(grain, UV * vec2(0.44, 0.84) + flow).r;
+		float wisps = texture(grain, UV * vec2(1.28, 1.63) + flow * 1.55).r;
+		float slats = 1.0 - smoothstep(0.15, 0.30, abs(fract(UV.x * 6.0) - 0.5));
 		float bloom = (1.0 - smoothstep(0.0, 1.0, u)) * (1.0 - smoothstep(0.0, 0.92, v));
 		float grille = (1.0 - smoothstep(0.0, 0.075, v)) * (1.0 - smoothstep(0.70, 0.75, u));
-		float haze = bloom * (0.36 + 0.38 * smoke) * (0.85 + 0.6 * pressure);
-		ALBEDO = plume * (haze * (0.62 + slats * 0.25) + grille * slats * 2.1);
+		float density = (0.14 + 0.28 * smoke + 0.16 * wisps) * (0.65 + 0.35 * fract(seed * 12.7));
+		float haze = bloom * density * (0.78 + 0.50 * pressure);
+		ALBEDO = plume * (haze * (0.70 + slats * 0.14) + grille * slats * 1.45);
 		ALPHA = smoothstep(0.0, 0.018, v);
 	}
 }

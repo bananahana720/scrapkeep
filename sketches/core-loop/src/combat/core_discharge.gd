@@ -8,6 +8,7 @@ const Roster := preload("res://src/combat/roster.gd")
 
 enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
+const FILL := Color("8cb5c1")
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
@@ -17,6 +18,7 @@ const STREAMS := {
 }
 
 var _mat := ShaderMaterial.new()
+var _armour: StandardMaterial3D
 var _beat := Beat.IDLE
 var _age := 0.0
 
@@ -42,6 +44,21 @@ func burst(beat: Beat) -> void:
 	_age = 0.0
 
 
+func bind_armour(enamel: StandardMaterial3D) -> void:
+	if _armour == enamel:
+		return
+	_armour = enamel
+	_armour.emission_enabled = true
+	_armour.emission_texture = _armour.albedo_texture
+	_armour.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_fill(FILL, 0.0)
+
+
+func _fill(color: Color, heat: float) -> void:
+	_armour.emission = FILL.lerp(color, heat * 0.68)
+	_armour.emission_energy_multiplier = FlashGuard.spike(0.30, 0.30 + 0.54 * heat)
+
+
 func step(delta: float, charge: float, exposed: bool) -> void:
 	_age += delta
 	var duration: float = DURATION.get(_beat, 0.0)
@@ -57,10 +74,16 @@ func step(delta: float, charge: float, exposed: bool) -> void:
 	elif charge > 0.0:
 		beat = Beat.WIND
 		progress = charge
+	var was_lit := visible
 	visible = beat != Beat.IDLE
 	if not visible:
+		if was_lit and _armour != null:
+			_fill(FILL, 0.0)
 		return
 	var color := Palette.ARC if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
+	if _armour != null:
+		var heat := 1.0 if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
+		_fill(color, heat)
 	_mat.set_shader_parameter("beat", beat)
 	_mat.set_shader_parameter("progress", progress)
 	_mat.set_shader_parameter("light_color", color)

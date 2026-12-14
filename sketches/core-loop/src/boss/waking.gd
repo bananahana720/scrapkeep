@@ -74,6 +74,7 @@ var _queued := 0
 var _dropping := 0
 var _drop_left := 0.0
 var _dropped_at := -INF
+var _drop_height := 0.0
 var _breach_floors := {}
 var _dress
 var _arena_dress
@@ -142,6 +143,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_phases = FightPhases.boss(BOSS_ID, ctx.events, FightPhases.BOSS_MAX)
 	_phases.enter(1, 0.0)
 	_clear_preview()
+	AttackRupture.prepare(self)
 	_dress = WakingDress.attach(self)
 	if weak.active():
 		_build_parts()
@@ -166,6 +168,7 @@ func exit_arena() -> void:
 	_dropping = 0
 	_drop_left = 0.0
 	_dropped_at = -INF
+	_drop_height = 0.0
 	_breach_floors.clear()
 	_clear_attacks()
 	_clear_preview()
@@ -206,6 +209,7 @@ func _physics_process(delta: float) -> void:
 	if _dropping != 0:
 		_drop_left -= delta
 		if _drop_left <= 0.0:
+			_drop_height = floors.floor_height(_dropping)
 			_free_body(_floor_bodies.get(_dropping))
 			_floor_bodies.erase(_dropping)
 			if weak.active():
@@ -321,6 +325,10 @@ func floor_warning_fraction() -> float:
 
 func seconds_since_floor_drop() -> float:
 	return clock - _dropped_at
+
+
+func last_drop_height() -> float:
+	return _drop_height
 
 
 func attack_motion() -> AttackRupture.Motion:
@@ -730,13 +738,18 @@ func _seat_warden() -> void:
 		warden.global_position = Vector3(at.x, ground_height_at(at) + Warden.HALF_HEIGHT, at.z)
 
 
+func top_floor() -> int:
+	for k in range(1, floors.floor_count() + 1 if floors != null else 1):
+		if _floor_bodies.has(k):
+			return k
+	return 0
+
+
 func _top() -> float:
 	if not is_instance_valid(pad):
 		return -INF
-	for k in range(1, floors.floor_count() + 1 if floors != null else 1):
-		if _floor_bodies.has(k):
-			return _center.y + floors.floor_height(k)
-	return super()
+	var k := top_floor()
+	return _center.y + floors.floor_height(k) if k != 0 else super()
 
 
 func _bank_rise_at(point: Vector3) -> float:

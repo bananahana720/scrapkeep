@@ -14,7 +14,7 @@ void vertex() {
 	float seed = fract(id * 0.618034 + 0.23);
 	float speed = fract(id * 0.4112 + 0.14);
 	float angle = id * 2.399963;
-	float width = 0.025 + 0.046 * speed;
+	float width = 0.034 + 0.055 * speed;
 	float t = UV.x;
 	float radius;
 	float height;
@@ -25,8 +25,8 @@ void vertex() {
 		float lead = mix(3.4 + 6.0 * seed, 1.95, pull);
 		radius = lead + (1.0 - t) * (0.46 + progress * 1.7) * (0.5 + speed);
 		angle = TAU * mod(id, streams.x) / streams.x + (speed - 0.5) * 0.53;
-		angle += streams.y * (1.0 - t * progress);
-		height = (seed - 0.5) * radius * streams.z;
+		angle += streams.y * (1.0 - t * progress) + 0.16 * (1.0 - t) * (1.0 - t);
+		height = (seed - 0.5) * radius * streams.z + 1.3 * t * (1.0 - t);
 		strength = (0.18 + 0.82 * progress) * (0.35 + 0.65 * speed);
 	} else if (beat == 3 && (speed > 0.79 || calm)) {
 		// Keep the brackets even as the outer sparks subside.

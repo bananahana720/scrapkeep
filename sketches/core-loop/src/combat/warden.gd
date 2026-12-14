@@ -1000,9 +1000,9 @@ func _build_body() -> void:
 	_kit.build(self, family)
 	_base_color = Palette.CHARCOAL
 	_material = _look.body_material
-	fit_camera_shell()
 	_discharge = CoreDischarge.new(family)
 	add_child(_discharge)
+	fit_camera_shell()
 
 
 static func camera_shell_reach() -> float:
@@ -1044,6 +1044,10 @@ func _dress_hero_materials() -> void:
 			continue
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.get_active_material(s) as StandardMaterial3D
+			# Anchor bodies own their enamel. Keep its vertex paint and outline pass.
+			if mat != null and mat.resource_name == "ancient_enamel" and uses_anchor_body():
+				_discharge.bind_armour(mat)
+				continue
 			if mat == null or mat.albedo_texture != null or mat.vertex_color_use_as_albedo:
 				continue
 			if mat.emission_enabled:

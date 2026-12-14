@@ -4,6 +4,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
+const MindDial := preload("res://src/boss/mind_dial.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -63,6 +64,7 @@ var _attack_seen := 0
 var _hands_seen := 0
 var _current := {}
 var _attack_motion := AttackRupture.Motion.new()
+var _dial: MindDial
 var _defeated := false
 var _lens_placed := false
 var _call_in: CanvasLayer
@@ -150,6 +152,9 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	BossModel.play(_kit_anim, "attention")
 	_attach_takeover_panel()
 	_build_phase_assemblies()
+	_dial = MindDial.new()
+	add_child(_dial)
+	_dial.global_position = module.warden.family_point_at()
 	show_call_in()
 
 
@@ -164,6 +169,7 @@ func _physics_process(delta: float) -> void:
 		BossModel.hide_warden_body(warden)
 		_step_lens(warden, delta)
 		var open: bool = warden.staggered()
+		_dial.pose(delta, _lens.global_position, module.ctx.player.shown_position(), _attack_motion, open)
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -181,6 +187,7 @@ func _physics_process(delta: float) -> void:
 	_step_attack()
 	if module.state == module.DEFEATED and not _defeated:
 		_defeated = true
+		_dial.hide()
 		if not BossModel.play(_base_anim, DEFEAT_CLIP):
 			BossModel.play(_base_anim, "final_quiet")
 		BossModel.play(_kit_anim, "final_quiet")

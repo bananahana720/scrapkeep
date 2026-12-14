@@ -13,7 +13,7 @@ const TELLS := {
 	"cave_in": Vector4(0.54, 0.34, -0.16, 0.0),
 	"bore": Vector4(-0.20, 0.15, 0.04, 0.52),
 }
-const PAIRS := [0.89, 1.88, 2.77]
+const PAIRS := [1.16, 1.99, 2.78]
 const ROOT := Vector3(2.22, 8.60, 0.0)
 const HINGE := Vector3(4.24, 2.26, 0.0)
 const IRON := Color("34454a")
@@ -80,7 +80,7 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 		var pair := i >> 1
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var swing := (pair - 1) * (0.07 + 0.035 * float(phase - 1))
-		var spread := (tell.z * tension - 0.12 * kick + 0.30 * _opening) * (1.0 - pair * 0.5)
+		var spread := (tell.z * tension + 0.06 * kick + 0.30 * _opening) * (1.0 - pair * 0.5)
 		var radial := Basis(Vector3.UP, _yaw + tell.w * tension - PI * 0.5 + side * (PAIRS[pair] + spread))
 		var upper := Transform3D(radial * Basis(Vector3.BACK, raise + swing), radial * ROOT)
 		var angle := tell.y * tension + 0.06 * kick + 0.54 * _opening - swing
@@ -94,6 +94,7 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 static func _gauge() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
 	_axle(st, IRON, Vector3(0, 0, 2.03), 1.68, 1.42)
 	_axle(st, COPPER, Vector3(0, 0, 2.68), 1.45, 0.54)
 	_axle(st, IRON, Vector3(0, 0, 2.92), 1.25, 0.36)
@@ -112,6 +113,8 @@ static func _gauge() -> ArrayMesh:
 static func _shoulder() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Both pieces of an arm clear the chase camera together at their common joint.
+	st.set_uv2(Vector2(HINGE.x, HINGE.y))
 	_cast(st, IRON, [Vector4(-0.62, -0.15, 0.72, 0.84), Vector4(1.0, 0.36, 0.88, 0.98),
 		Vector4(2.7, 1.64, 0.73, 0.88), Vector4(4.25, 2.22, 0.64, 0.86)])
 	_cast(st, PETROL, [Vector4(-0.66, 0.15, 0.5, 0.9), Vector4(0.38, 1.24, 0.82, 1.13),
@@ -137,6 +140,7 @@ static func _shoulder() -> ArrayMesh:
 static func _cutter() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
 	_cast(st, IRON, [Vector4(-0.3, 0.18, 0.72, 0.90), Vector4(1.45, -0.03, 0.88, 1.04),
 		Vector4(2.64, -1.62, 0.98, 0.99), Vector4(3.02, -3.42, 0.70, 0.80), Vector4(2.52, -5.12, 0.4, 0.55)])
 	_cast(st, CERAMIC, [Vector4(0.45, 0.55, 0.6, 1.02), Vector4(1.8, 0.57, 0.84, 1.21),

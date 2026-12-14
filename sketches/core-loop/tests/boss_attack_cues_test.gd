@@ -9,9 +9,13 @@ extends SceneTree
 # PLANT --plant-frozen-jaws -> [60 Hz the gauge tracks the ball as the jaws open and close]
 # PLANT --plant-steered-lane -> [60 Hz a dodge cannot steer the gauge off a committed lane]
 # PLANT --plant-one-family -> [each Warden family and the miniboss gather a distinct pattern]
+# PLANT --plant-early-cast -> [preparing the first strike never shows a live attack at entry]
+# PLANT --plant-lingering-sample -> [the warmup draw is released before combat]
+# PLANT --plant-blind-clock -> [60 Hz the dial holds the plate bearing through a dodge]
 
 const Waking := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
+const Dial := preload("res://src/boss/mind_dial.gd")
 const Mantle := preload("res://src/boss/waking_mantle.gd")
 const Rupture := preload("res://src/boss/attack_rupture.gd")
 const Discharge := preload("res://src/combat/core_discharge.gd")
@@ -22,24 +26,54 @@ const T := preload("res://tests/support/t.gd")
 var _t := T.new("boss_attack_cues_test")
 
 
+class RestingWarden:
+	func staggered() -> bool:
+		return false
+
+	func charge_fraction() -> float:
+		return 0.0
+
+	func seconds_since_pulse() -> float:
+		return 1.0
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	await physics_frame
 	var calm := MotionPrefs.reduced_motion
 	var dim := FlashGuard.on
 	_families()
+	await _entry()
+	await physics_frame
 	for hz in [60, 90, 120]:
 		FlashGuard.on = false
 		MotionPrefs.reduced_motion = false
 		_mantle(hz)
+		_dial(hz)
 		var soft := _beats(hz)
 		await _eruptions(hz, soft)
 	FlashGuard.on = dim
 	MotionPrefs.reduced_motion = calm
 	quit(_t.verdict())
+
+
+func _entry() -> void:
+	var host := Node3D.new()
+	root.add_child(host)
+	Rupture.prepare(host)
+	var sample := host.get_child(0) as MultiMeshInstance3D
+	if T.plant_active("--plant-early-cast"):
+		sample.position = Vector3.ZERO
+	_t.check("preparing the first strike never shows a live attack at entry",
+		sample.position.y < -1000.0 and not sample.can_process() and sample.multimesh.instance_count > 0)
+	for frame in 4:
+		await process_frame
+	if T.plant_active("--plant-lingering-sample"):
+		host.add_child(MeshInstance3D.new())
+	_t.eq("the warmup draw is released before combat", host.get_child_count(), 0)
+	host.free()
 
 
 func _families() -> void:
@@ -83,6 +117,29 @@ func _mantle(hz: int) -> void:
 	_t.check("%d Hz a dodge cannot steer the gauge off a committed lane" % hz,
 		gauge.basis.z.dot(Vector3.FORWARD) > 0.98 and material.get_shader_parameter("ball_at") == goal)
 	shell.free()
+
+
+func _dial(hz: int) -> void:
+	var center := Vector3(9, 2, -16)
+	var stamp = Mind.plate(7, center + Vector3.RIGHT * 16, center, 4).front()
+	var sector = Mind.build(stamp)
+	root.add_child(sector)
+	sector.step(sector.warn_seconds * 0.5)
+	var dial := Dial.new()
+	root.add_child(dial)
+	var motion := Rupture.Motion.new()
+	motion.sample(RestingWarden.new(), [{"family": "plate", "hazards": [sector]}])
+	var heading := Vector3.RIGHT.rotated(Vector3.UP, -0.5 * (sector.a_from + sector.a_to))
+	var lens := center + Vector3.UP * 7.0
+	var dodge := center - heading * 12.0
+	if hz == 60 and T.plant_active("--plant-blind-clock"):
+		motion.target = dodge
+	for tick in hz:
+		dial.pose(1.0 / hz, lens, dodge, motion, false)
+	_t.check("%d Hz the dial holds the plate bearing through a dodge" % hz,
+		is_equal_approx(motion.wind, 0.5) and dial.global_basis.z.dot(heading) > 0.99)
+	dial.free()
+	sector.free()
 
 
 func _beats(hz: int) -> bool:
