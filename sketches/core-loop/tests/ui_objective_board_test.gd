@@ -210,13 +210,15 @@ func _play_view() -> void:
 func _part_name() -> void:
 	_hud.set_physics_process(false)
 	var shown = _hud.part_name
-	_game.events.part_gained.emit("sunforged_core_ring", "gate")
+	_game.events.part_gained.emit("sunforged_core", "gate")
 	var first: String = shown.text
+	var first_mark: Array = shown.recipe_marks()
 	_hud._physics_process(1.19)
-	var held: bool = shown.text == first and shown.drawn_words() == PackedStringArray([first])
+	var held: bool = shown.text == first and shown.drawn_words() == PackedStringArray([first]) \
+		and not first_mark.is_empty() and shown.recipe_marks() == first_mark
 	_hud._physics_process(0.02)
-	var gone: bool = shown.text == "" and shown.drawn_words().is_empty() and not shown.visible
-	_game.events.part_gained.emit("sunforged_core_ring", "pickup")
+	var gone: bool = shown.text == "" and shown.drawn_words().is_empty() and shown.recipe_marks().is_empty() and not shown.visible
+	_game.events.part_gained.emit("sunforged_core", "pickup")
 	_hud._physics_process(0.6)
 	_game.events.part_gained.emit("boost_coil", "pickup")
 	var replaced: String = shown.text

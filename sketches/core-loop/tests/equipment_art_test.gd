@@ -88,6 +88,8 @@ func _coverage() -> void:
 		masks[shape] = id
 	_t.check("every piece has its own lit silhouette even at 32 px", failures.is_empty(), "%d shapes, %s" % [masks.size(), failures])
 	_t.check("unknown equipment has no unrelated picture", Marks.for_id("missing") == null and PartCard.for_id("missing").is_empty())
+	_t.eq("a long pickup uses two words from its real name", PartName.name_of("grapple_mut:hot_wire"), "Hot-Wire Arc")
+	_t.eq("a missing pickup never exposes its internal name", PartName.name_of("sunforged_core_ring"), "Spare part")
 	for id in Gear.ROWS:
 		_t.check("tools keep their world emblem in the build", Marks.for_id(id) == load("res://assets/icons/%s.svg" % id))
 		_t.eq("the field tool is named as it fits", PartName.name_of(id), Gear.ROWS[id].name)
