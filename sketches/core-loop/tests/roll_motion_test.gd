@@ -60,6 +60,7 @@ func _run() -> void:
 		_pace(hz)
 		_tread(hz)
 		_movement(hz)
+		_coat(hz)
 	_surfaces()
 	quit(t.verdict())
 
@@ -217,6 +218,8 @@ func _movement(hz: int) -> void:
 	t.near(label + "a vault keeps its vertical speed", response.speed(state), 20.0, 0.001)
 	t.near(label + "air clears drift but keeps the vault pulse", response.vault, 1.0 - 0.20 / RollResponse.VAULT_S, 0.001)
 	t.eq(label + "no drift in air", response.drift, 0.0)
+	t.near(label + "a sustained flight picks up the wind", response.wind, 0.90, 0.001)
+	t.near(label + "the glint follows air distance", response.wind_phase, 4.0 * 0.068, 0.001)
 	player.kit.slamming = true
 	state.velocity = Vector3.DOWN * 23.0
 	response.step(dt, Vector3.UP, state)
@@ -228,9 +231,54 @@ func _movement(hz: int) -> void:
 	t.check(label + "the impact ends both airborne effects", not response.diving and response.vault == 0.0)
 	t.near(label + "slam settles on the ground clock", response.slam, 1.0 - 0.1 / RollResponse.SLAM_S, 0.001)
 	t.eq(label + "all effects leave velocity alone", state.velocity, Vector3.DOWN * 23.0)
+	t.near(label + "a loaded landing holds the edge light", response.compression, 1.0 - 0.10 / 0.24, 0.001)
+	for frame in roundi(0.20 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.check(label + "pressure and wind settle after a slam", response.compression == 0.0 and response.wind == 0.0)
+	player.mass = 1.0
+	events.landed.emit(3.0)
+	t.eq(label + "small ground chatter never lights the rim", response.compression, 0.0)
+	events.landed.emit(20.0)
+	for frame in roundi(0.10 * hz):
+		response.step(dt, Vector3.UP, state)
+	t.near(label + "the unladen shell rebounds sooner", response.compression, 1.0 - 0.10 / 0.16, 0.001)
 	response.clear()
+	t.check(label + "a restart clears compression and the wind clock", response.compression == 0.0 and response.wind_phase == 0.0)
 	t.check(label + "a new run starts cold", response.slam == 0.0 and response.weight == 0.0 and response.gear == 0)
 	events.free()
+
+
+func _coat(hz: int) -> void:
+	var label := "%d Hz " % hz
+	var response := RollResponse.new()
+	var soil := Ground.new()
+	response.setup({"terrain": soil})
+	var state := BallState.new()
+	state.grounded = true
+	var dt := 1.0 / hz
+	soil.kind = "water"
+	response.step(dt, Vector3.UP, state)
+	var wet: Color = RollResponse.GLASS[RollResponse.WATER]
+	t.eq(label + "the starting material is immediate", response.enamel(), wet)
+	soil.kind = "sandstone"
+	soil.biome = 2
+	soil.baked = "slag"
+	for frame in roundi(0.10 * hz):
+		response.step(dt, Vector3.UP, state)
+	var hot: Color = RollResponse.GLASS[RollResponse.CINDER]
+	var mix := wet.lerp(hot, 1.0 - exp(-1.3))
+	t.check(label + "the glass warms after the first hot print", response.kind == RollResponse.CINDER and response.enamel().is_equal_approx(mix))
+	soil.biome = 3
+	soil.baked = "net"
+	for frame in roundi(0.10 * hz):
+		response.step(dt, Vector3.UP, state)
+	var cool: Color = RollResponse.GLASS[RollResponse.CLOUD]
+	t.check(label + "a rapid change cools from the current reflection", response.kind == RollResponse.CLOUD
+		and response.enamel().is_equal_approx(mix.lerp(cool, 1.0 - exp(-1.3))))
+	response.clear()
+	soil.baked = "basalt"
+	response.step(dt, Vector3.UP, state)
+	t.eq(label + "reset does not carry over the previous surface", response.enamel(), RollResponse.GLASS[RollResponse.BASALT])
 
 
 func _surfaces() -> void:

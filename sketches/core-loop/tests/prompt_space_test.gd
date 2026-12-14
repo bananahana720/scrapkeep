@@ -53,7 +53,7 @@ func _run() -> void:
 			game.player.ball = ball
 			var at := cam.unproject_position(ball)
 			var radius := at.distance_to(cam.unproject_position(ball + Vector3.RIGHT))
-			var hull := Rect2(at, Vector2.ZERO).grow(radius)
+			var hull := Rect2(at, Vector2.ZERO).grow(radius * 1.30)
 			for anchor in [centre, at, Vector2(area.end.x - 4.0, at.y), Vector2(4.0, 4.0), area.end - Vector2(4, 4)]:
 				var hook := cam.project_position(anchor, 8.0)
 				var view := {"ready": {"harpoon": true, "boost": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,

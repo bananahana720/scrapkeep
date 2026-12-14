@@ -1103,7 +1103,7 @@ func _process(delta: float) -> void:
 	if _track != null:
 		_track.step(delta, _motion)
 	if _glass != null:
-		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion)
+		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
@@ -1203,7 +1203,7 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	width *= 1.0 + flare * 0.32 + _motion.weight * 0.13
 	_draw_lines(tier, delta, pts, eye, side, ball_dist)
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
-	var cyan_col := (RollResponse.GLASS[_motion.kind] as Color).lerp(class_col, 0.18)
+	var cyan_col := _motion.enamel().lerp(class_col, 0.18)
 	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
 	if _motion.diving:
 		warm_col = Palette.AMBER

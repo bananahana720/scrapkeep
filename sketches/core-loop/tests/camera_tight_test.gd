@@ -48,6 +48,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	await _bank_exit()
 	await _tall_wall()
 	await _low_wall()
 	await _roof()
@@ -91,6 +92,47 @@ func _box(size: Vector3, at: Vector3) -> StaticBody3D:
 	root.add_child(body)
 	body.global_position = at
 	return body
+
+
+func _bank_exit() -> void:
+	for side in [-1.0, 0.0, 1.0]:
+		var wall := _box(Vector3(25.0, 12.0, 0.6), Vector3.FORWARD * 4.0)
+		wall.rotation.y = side * PI * 0.25
+		await physics_frame
+		await physics_frame
+		for hz in [60, 90, 120]:
+			var label := "%d Hz wall %.0f " % [hz, side]
+			var cam := _rig()
+			var dt: float = 1.0 / hz
+			var velocity := Vector3.FORWARD * 16.0
+			cam.target.state.velocity = velocity
+			cam.target.state.grounded = true
+			var heading := cam.yaw_basis()
+			var aim := cam.aim_forward()
+			for i in roundi(hz * 0.3):
+				cam._process(dt)
+			var lead := cam.look_ahead_offset().x
+			_t.check(label + "only an oblique wall opens an exit before contact",
+				absf(lead) < 0.001 if side == 0.0 else lead * side > 1.45, str(lead))
+			_t.check(label + "predicting a bank leaves aim, steering and speed alone",
+				cam.aim_forward().is_equal_approx(aim) and heading.is_equal_approx(cam.yaw_basis()) and cam.target.state.velocity == velocity)
+			cam.look(Vector2(0.0, 3.0))
+			for i in roundi(hz * 0.50):
+				cam._process(dt)
+			_t.near(label + "the smallest look releases the wall", cam.look_ahead_offset().x, 0.0, 0.08)
+			cam.reduced_motion = true
+			for i in hz:
+				cam._process(dt)
+			_t.check(label + "reduced motion never anticipates a bank", cam.look_ahead_offset().length() < 0.035)
+			if side != 0.0:
+				cam.reduced_motion = false
+				cam.target.state.velocity = -wall.global_basis.z * 16.0
+				cam.snap(Vector3.FORWARD)
+				for i in roundi(hz * 0.4):
+					cam._process(dt)
+				_t.check(label + "heading squarely at the face keeps the current lead", cam.look_ahead_offset().x * side < -1.75)
+			cam.free()
+		wall.free()
 
 
 func _tall_wall() -> void:

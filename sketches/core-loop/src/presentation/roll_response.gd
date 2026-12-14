@@ -35,6 +35,10 @@ var slam := 0.0
 var diving := false
 var drift := 0.0
 var gust := Vector3.ZERO
+var wind := 0.0
+var wind_phase := 0.0
+var compression := 0.0
+var _coat := Color.TRANSPARENT
 var _elapsed := 0.0
 var _terrain
 var _world
@@ -56,6 +60,7 @@ func setup(ctx) -> void:
 	for event in ["vault_kicked", "shield_vaulted", "rocket_jumped"]:
 		SignalWire.listen(events, event, _vault)
 	SignalWire.listen(events, "slammed", _slam)
+	SignalWire.listen(events, "landed", _land)
 
 
 func clear() -> void:
@@ -69,6 +74,10 @@ func clear() -> void:
 	gear = 0
 	drift = 0.0
 	gust = Vector3.ZERO
+	wind = 0.0
+	wind_phase = 0.0
+	compression = 0.0
+	_coat = Color.TRANSPARENT
 	_bank = Vector3.ZERO
 	boost = 0.0
 	vault = 0.0
@@ -85,8 +94,13 @@ func _vault(_at: Vector3, _speed: float) -> void:
 	slam = 0.0
 
 
+func _land(impact: float) -> void:
+	compression = maxf(compression, smoothstep(5.0, 18.0, impact))
+
+
 func _slam(_at: Vector3, strength: float, _flatness: float) -> void:
 	slam = clampf(strength, 0.0, 1.0)
+	compression = maxf(compression, slam)
 	vault = 0.0
 
 
@@ -96,6 +110,28 @@ func step(delta: float, at: Vector3, state: BallState) -> void:
 	_elapsed += delta
 	_actions(delta, state)
 	sample_floor(at, state)
+	_finish(delta, state)
+
+
+func enamel() -> Color:
+	return GLASS[kind] if _coat == Color.TRANSPARENT else _coat
+
+
+# The tread changes on the boundary. A little reflected colour stays on the
+# glass and the ribbons as they leave a wash, a hot seam or a cloud bank.
+func _finish(delta: float, state: BallState) -> void:
+	var tone: Color = GLASS[kind]
+	if _coat != tone:
+		if _coat == Color.TRANSPARENT or _coat.is_equal_approx(tone):
+			_coat = tone
+		else:
+			_coat = _coat.lerp(tone, 1.0 - exp(-13.0 * delta))
+	compression = move_toward(compression, 0.0, delta / (0.16 + 0.08 * weight))
+	var airspeed := (state.velocity - gust).length()
+	var airflow := 0.0 if contact else smoothstep(6.0, 18.0, airspeed)
+	wind = move_toward(wind, airflow, delta * (9.0 if contact else 4.5))
+	if wind > 0.0:
+		wind_phase = fposmod(wind_phase + delta * minf(1.85, airspeed * 0.068), 1.0)
 
 
 func _actions(delta: float, state: BallState) -> void:

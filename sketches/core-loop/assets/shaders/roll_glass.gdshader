@@ -4,7 +4,12 @@ render_mode cull_back, unshaded, depth_draw_never, fog_disabled;
 #include "res://assets/shaders/roll_seam.gdshaderinc"
 
 uniform vec4 enamel : source_color = vec4(0.22, 0.98, 0.83, 1.0);
+uniform vec4 pilot_ink : source_color = vec4(1.0);
+uniform int stamp = -1;
 instance uniform float strength;
+instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
+instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
+varying vec4 shoulder_data;
 instance uniform vec4 fittings;
 varying vec4 panel_data;
 varying float light_scale;
@@ -17,11 +22,26 @@ void vertex() {
 	float sun = dot(n, normalize(vec3(-0.67, 0.86, 0.30)));
 	light_scale = 0.76 + 0.25 * n.y + max(0.0, sun) * 0.15;
 	float angle = atan(VERTEX.z, VERTEX.x + VERTEX.y);
+	float load = -dot(n, mat3(VIEW_MATRIX) * pressure_axis);
+	float flow = n.y - n.z * 0.34 + n.x * 0.18;
+	shoulder_data = vec4(sin(2.0 * angle), load, flow, abs(n.x));
 	float rivets = sin((4.0 + fittings.y) * angle);
 	panel_data = vec4(dot(n, normalize(-view_pos.xyz)), sun, roll_seam(VERTEX), rivets);
 	// Sit just proud of the fasteners at the edge of the opening.
 	view_pos.z += 0.095;
 	POSITION = PROJECTION_MATRIX * view_pos;
+}
+
+// Die cuts in the dark half use the same shape as the pilot's field marks.
+float die_cut(vec2 p) {
+	vec2 q = abs(p);
+	if (stamp == 0) { return abs(length(p) - 0.67) - 0.24; }
+	if (stamp == 1) { return abs(p.y + 0.36 - q.x * 0.85) - 0.30; }
+	if (stamp == 2) { return min(q.x, q.y) * 1.85 + max(q.x, q.y) - 0.96; }
+	if (stamp == 3) { return abs(q.x - q.y) - 0.32; }
+	if (stamp == 4) { return abs(max(q.x, q.y) - 0.61) - 0.23; }
+	if (stamp == 5) { return abs(q.x - 0.44) - 0.23; }
+	return abs(p.y - sin(p.x * 3.1) * 0.42) - 0.28;
 }
 
 void fragment() {
@@ -50,6 +70,20 @@ void fragment() {
 		paint = mix(paint, petrol, shoulder * (1.0 - smoothstep(0.83, 1.0, rivet)));
 		paint = mix(paint, brass, shoulder * (1.0 - smoothstep(0.43, 0.63, rivet)));
 	}
+	if (stamp >= 0 && abs(seam + 0.36) < 0.21 && shoulder > 0.0) {
+		vec2 p = vec2(shoulder_data.x * 2.75, (seam + 0.36) * 5.4);
+		float edge = max(die_cut(p), length(p) - 0.98);
+		float cutout = 1.0 - smoothstep(-0.13, 0.13, edge);
+		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.32), shoulder * cutout);
+	}
+	// The light rides the outside of the cage. Impact loads the downhill
+	// shoulder as the existing suspension compresses the entire mount.
+	float sweep = shoulder_data.z + 2.75 * airflow.y - 1.28;
+	float wind = (1.0 - smoothstep(0.025, 0.16, abs(sweep))) + 0.56 * (1.0 - smoothstep(0.0, 0.07, abs(sweep - 0.25)));
+	float glint = wind * airflow.x * smoothstep(0.46, 0.80, shoulder_data.w);
+	float pressure = smoothstep(0.36, 0.85, shoulder_data.y) * (airflow.z + 0.40 * airflow.w);
+	paint = mix(paint, brass, shoulder * min(0.82, pressure));
+	paint = mix(paint, vec3(0.94, 1.0, 1.0), shoulder * glint * 0.86);
 	float sun = max(0.0, panel_data.y);
 	float fresnel = 1.0 - smoothstep(0.0, 0.36, facing);
 	vec3 sky = vec3(0.92, 0.99, 0.95);

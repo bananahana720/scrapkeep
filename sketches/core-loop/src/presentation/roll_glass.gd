@@ -5,8 +5,13 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GLASS := preload("res://assets/shaders/roll_glass.gdshader")
 
+const STAMPS := ["ring", "chevron", "burst", "cross", "square", "lane", "wave"]
+
 var _strength := 0.0
-var _finish := -1
+var _pilot: Resource
+var _coat := Color.TRANSPARENT
+var _airflow := Vector4.ZERO
+var _axis := Vector3.UP
 var _trim := Vector4.ZERO
 
 
@@ -26,17 +31,33 @@ func _init() -> void:
 
 
 # The parent is the actual rolling mount. The coating reads motion and kit without steering it.
-func show_speed(speed: float, reduced: bool, roll: RollResponse = null) -> void:
-	var strength := 0.0 if reduced else FlashGuard.info(smoothstep(3.0, 10.0, speed))
+func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: Resource = null) -> void:
+	var motion := smoothstep(3.0, 10.0, speed)
+	if roll != null:
+		# A vertical slam can lose all horizontal speed on the frame the suspension loads.
+		motion = maxf(motion, maxf(roll.wind, roll.compression))
+	var strength := 0.0 if reduced else FlashGuard.info(motion)
 	if strength != _strength:
 		_strength = strength
 		visible = strength > 0.0
 		set_instance_shader_parameter("strength", strength)
 	if not visible or roll == null:
 		return
-	if _finish != roll.kind:
-		_finish = roll.kind
-		mesh.material.set_shader_parameter("enamel", RollResponse.GLASS[_finish])
+	if _pilot != pilot:
+		_pilot = pilot
+		mesh.material.set_shader_parameter("stamp", STAMPS.find(pilot.shape) if pilot != null else -1)
+		mesh.material.set_shader_parameter("pilot_ink", pilot.color if pilot != null else Color.WHITE)
+	var enamel := roll.enamel()
+	if _coat != enamel:
+		_coat = enamel
+		mesh.material.set_shader_parameter("enamel", _coat)
+	var airflow := Vector4(FlashGuard.info(roll.wind), roll.wind_phase, FlashGuard.info(roll.compression), roll.drift)
+	if _airflow != airflow:
+		_airflow = airflow
+		set_instance_shader_parameter("airflow", airflow)
+	if (roll.compression > 0.0 or roll.drift > 0.0) and _axis != roll.normal:
+		_axis = roll.normal
+		set_instance_shader_parameter("pressure_axis", _axis)
 	var flare := maxf(roll.boost, roll.vault)
 	var down := 1.0 if roll.diving else roll.slam
 	var trim := Vector4(roll.weight, float(roll.gear), FlashGuard.info(flare), FlashGuard.info(down))

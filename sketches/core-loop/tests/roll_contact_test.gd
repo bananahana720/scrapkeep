@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
@@ -118,6 +119,30 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 	trim = glass.get_instance_shader_parameter("fittings")
 	t.check("a plunge glows without carrying old gear", trim.w > 0.0 and trim.x == 0.0 and trim.y == 0.0 and trim.z == 0.0)
 	t.eq("cloud deck shows ice enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.CLOUD])
+	var stamps := {}
+	roll.wind = 0.8
+	roll.wind_phase = 0.35
+	roll.compression = 0.55
+	roll.drift = 0.7
+	roll.normal = Vector3(-0.8, 0.6, 0.0)
+	for pilot in ClassDef.all():
+		glass.show_speed(18.0, false, roll, pilot)
+		var stamp: int = glass.mesh.material.get_shader_parameter("stamp")
+		t.check(pilot.display_name + " carries the pilot mark in their own colour", stamp >= 0 and not stamps.has(stamp)
+			and glass.mesh.material.get_shader_parameter("pilot_ink") == pilot.color)
+		stamps[stamp] = true
+	var wind: Vector4 = glass.get_instance_shader_parameter("airflow")
+	t.check("wind, compression and slip reach the glass together", wind.is_equal_approx(Vector4(0.8, 0.35, 0.55, 0.7)))
+	t.eq("the loaded edge follows the sloping ground", glass.get_instance_shader_parameter("pressure_axis"), roll.normal)
+	roll.wind = 0.0
+	glass.show_speed(0.0, false, roll)
+	t.check("a vertical landing keeps the compression readable", glass.visible)
+	glass.show_speed(0.0, true, roll)
+	t.check("reduced motion still clears a vertical impact", not glass.visible)
+	roll.clear()
+	glass.show_speed(18.0, false, roll)
+	t.check("a cleared cockpit has no former mark or wind", glass.mesh.material.get_shader_parameter("stamp") == -1
+		and glass.get_instance_shader_parameter("airflow") == Vector4.ZERO)
 	mount.rotate_x(PI * 0.6)
 	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))
 	glass.show_speed(18.0, true)
