@@ -12,6 +12,20 @@ export const STRIP_FRAMES = 8;
 export const SHEET_FRAMES = 16;
 export const DETAIL_FRAMES = 6;
 export const PACK_FILES = ["clip.mp4", "strip.png", "sheet.png"];
+export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
+
+export function sharedLockCommand(
+  command,
+  args,
+  {
+    lock = null,
+    platform = process.platform,
+    hasFlock = () => spawnSync("flock", ["--version"]).status === 0,
+  } = {},
+) {
+  if (!lock || platform !== "linux" || !hasFlock()) return { command, args };
+  return { command: "flock", args: ["--shared", lock, command, ...args] };
+}
 
 const NORMALIZE = `scale=${FRAME.width}:${FRAME.height}:force_original_aspect_ratio=decrease,pad=${FRAME.width}:${FRAME.height}:(ow-iw)/2:(oh-ih)/2,fps=${FRAME.fps}`;
 
@@ -214,6 +228,7 @@ export function capture({
   timeoutMs = null,
   keepRaw = false,
   root = REPO_ROOT,
+  perfLock = null,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -221,15 +236,16 @@ export function capture({
   mkdirSync(absOut, { recursive: true });
   const scriptArg = existsSync(script) ? `@${path.resolve(script)}` : script;
   const started = Date.now();
-  const res = spawnSync(
+  const launch = sharedLockCommand(
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    {
-      encoding: "utf8",
-      cwd: root,
-      maxBuffer: 64 * 1024 * 1024,
-    },
+    { lock: perfLock },
   );
+  const res = spawnSync(launch.command, launch.args, {
+    encoding: "utf8",
+    cwd: root,
+    maxBuffer: 64 * 1024 * 1024,
+  });
   let payload = null;
   try {
     payload = JSON.parse(res.stdout);

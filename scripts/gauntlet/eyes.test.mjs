@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import {
   markWindow,
   parseArgs,
   sealPair,
+  sharedLockCommand,
   unseal,
 } from "./eyes.mjs";
 
@@ -54,6 +56,46 @@ test("captures always render drawn video at the shared frame", () => {
   assert.equal(args[args.indexOf("--size") + 1], "1280x720");
   assert.equal(args[args.indexOf("--ref") + 1], "main");
 });
+
+test("a capture given the perf lock runs under a shared flock on Linux only", () => {
+  const linux = { platform: "linux", hasFlock: () => true };
+  assert.deepEqual(sharedLockCommand("node", ["a"], { lock: "/tmp/l", ...linux }), {
+    command: "flock",
+    args: ["--shared", "/tmp/l", "node", "a"],
+  });
+  assert.deepEqual(sharedLockCommand("node", ["a"], { ...linux }), {
+    command: "node",
+    args: ["a"],
+  });
+  assert.deepEqual(
+    sharedLockCommand("node", ["a"], { lock: "/tmp/l", platform: "darwin", hasFlock: () => true }),
+    { command: "node", args: ["a"] },
+  );
+  assert.deepEqual(
+    sharedLockCommand("node", ["a"], { lock: "/tmp/l", platform: "linux", hasFlock: () => false }),
+    { command: "node", args: ["a"] },
+  );
+});
+
+test(
+  "a film waits while a perf reading holds the lock exclusively",
+  { skip: process.platform !== "linux" || spawnSync("flock", ["--version"]).status !== 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-lock-"));
+    const lock = path.join(dir, "perf.lock");
+    try {
+      const reading = spawn("flock", ["--exclusive", lock, "sleep", "1"]);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const film = sharedLockCommand(process.execPath, ["-e", "0"], { lock });
+      const started = Date.now();
+      assert.equal(spawnSync(film.command, film.args).status, 0);
+      assert.ok(Date.now() - started >= 500, "the film started during the perf reading");
+      await new Promise((resolve) => reading.on("exit", resolve));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("every lane script marks its window and quits", () => {
   const lanes = loadLanes();
