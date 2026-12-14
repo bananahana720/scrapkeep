@@ -3925,10 +3925,8 @@ func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
 	var new_meshes: Array = []
 	var child_count := acc_node.get_child_count()
 	var prev_n := int(rec.get("cutaway_n", -1))
-	var nps: Array = rec.get("cutaway_nps", [])
-	var seen_np_ids: Dictionary = rec.get("cutaway_np_ids", {})
 	if rec.get("cutaway_acc") == acc_node and prev_n == child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
-		pass
+		return
 	elif rec.get("cutaway_acc") == acc_node and prev_n >= 0 and prev_n < child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
 		for ci in range(prev_n, child_count):
 			var child := acc_node.get_child(ci)
@@ -3939,13 +3937,9 @@ func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
 		rec["cutaway_n"] = child_count
 	else:
 		new_meshes = acc_node.find_children("*", "MeshInstance3D", true, false)
-		nps = []
-		seen_np_ids = {}
 		rec["cutaway_acc"] = acc_node
 		rec["cutaway_n"] = child_count
 		rec["cutaway_rev"] = _cutaway_rev
-		rec["cutaway_nps"] = nps
-		rec["cutaway_np_ids"] = seen_np_ids
 	for node in new_meshes:
 		if not is_instance_valid(node):
 			continue
@@ -3956,17 +3950,3 @@ func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
 		if sm.next_pass == null and not mi.has_meta("_cutaway_ink_done"):
 			mi.set_meta("_cutaway_ink_done", true)
 			InkOutline.apply(mi, "pilot")
-		if sm.next_pass is ShaderMaterial:
-			var np := sm.next_pass as ShaderMaterial
-			var np_id := np.get_instance_id()
-			if not seen_np_ids.has(np_id):
-				seen_np_ids[np_id] = sm
-				nps.append([np, sm])
-	for pair in nps:
-		var np: ShaderMaterial = pair[0]
-		var sm: ShaderMaterial = pair[1]
-		if is_instance_valid(np) and is_instance_valid(sm) and np.has_meta("ink_role"):
-			var c_at: Variant = sm.get_shader_parameter("centre_at")
-			if not np.has_meta("_last_centre_at") or np.get_meta("_last_centre_at") != c_at:
-				np.set_meta("_last_centre_at", c_at)
-				np.set_shader_parameter("centre_at", c_at)

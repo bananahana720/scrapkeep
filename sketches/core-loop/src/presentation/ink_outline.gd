@@ -451,6 +451,7 @@ static func _cut_ink(mat: ShaderMaterial, role: String) -> ShaderMaterial:
 		var value = mat.get_shader_parameter(key)
 		if value != null:
 			line.set_shader_parameter(key, value)
+	BallLooks.follow_rider(mat, line)
 	return line
 
 

@@ -391,7 +391,11 @@ func _riders() -> void:
 	BallLooks.ride("cutaway", roll)
 	t.check("a fitting stripped for a horde still follows the window",
 		_is_window(unlined) and not _inked(unlined) and _inked(cut) and unlined.get_shader_parameter("centre_at") == roll.global_position)
+	var unused_base: WeakRef = weakref(fixed)
+	fixed = null
 	roll.free()
+	t.check("keeping a fitting after its ball is gone releases the rest of the build",
+		is_instance_valid(cut) and unused_base.get_ref() == null)
 
 
 func _scrap() -> void:
