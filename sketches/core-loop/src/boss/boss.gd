@@ -484,6 +484,7 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 			_next_attack = clock + cadence
 		else:
 			_next_attack = clock + 0.25
+	ship.brace_cranes(_cranes[0].get("hazard"), _cranes[1].get("hazard"))
 	for i in 2:
 		_step_crane(i, delta, ball)
 		if not ctx.flow.in_play():
@@ -496,7 +497,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 		return false
 	if c.get("held", 0) > 0:
 		return false
-	var pivot: Vector3 = ship.pivot(i)
+	var pivot: Vector3 = ship.sweep_origin(i)
 	var centre := Vector3(pivot.x, arena.ground(pivot), pivot.z)
 	var to_ball := Vector3(ball.x - centre.x, 0.0, ball.z - centre.z)
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
@@ -508,7 +509,12 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
-	_cranes[i] = {"hazard": h, "caught": false, "held": 0, "trail": [], "values": [], "dripped": 0, "drip": 0.0}
+	var landing := _head(h, h.a_from, (h.r_in + h.r_out) * 0.5)
+	_cranes[i] = {"hazard": h, "caught": false, "held": 0, "trail": [], "values": [], "dripped": 0, "drip": 0.0,
+		"raised": ship.hoist_offset(i, landing)}
+	if c.has("hold_at"):
+		# A fast combo can take up the same cable before it has finished rewinding.
+		_cranes[i]["start"] = ship.to_local(ship.magnets[i].global_position)
 	_publish("boss_attack_telegraphed", ["crane_sweep", h.warn_seconds])
 	return true
 
@@ -526,8 +532,12 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 	if h != null and is_instance_valid(h) and not h.is_done():
 		var head_r: float = (h.r_in + h.r_out) * 0.5
 		if h.state == Hazard.WARN:
-			glow = 0.25 + 0.75 * smoothstep(0.0, 1.0, h.warn_fraction())
-			at = at.lerp(_head(h, h.a_from, head_r), h.warn_fraction())
+			var wind: float = h.warn_fraction()
+			glow = 0.25 + 0.75 * smoothstep(0.0, 1.0, wind)
+			if c.has("start"):
+				at = ship.to_global(c["start"])
+			at = at.lerp(ship.to_global(c["raised"]), smoothstep(0.04, 0.56, wind))
+			at = at.lerp(_head(h, h.a_from, head_r), smoothstep(0.78, 1.0, wind))
 		else:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
@@ -536,9 +546,17 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 				_crane_catch(i, ball, at)
 				if not ctx.flow.in_play():
 					return
-		c["hold_at"] = at
-	elif c.get("held", 0) > 0:
+			c["hold_at"] = at
+	elif c.has("hold_at") and c.get("held", 0) > 0:
 		at = c["hold_at"]
+		c["stopped"] = true
+	elif c.has("hold_at"):
+		var elapsed: float = c.get("rewind", 0.0) + delta
+		c["rewind"] = elapsed
+		if elapsed < Requisition.REWIND_SECONDS:
+			at = ship.rewind_magnet(c["hold_at"], at, null if c.get("stopped", false) else h, elapsed)
+		else:
+			c.erase("hold_at")
 	if c.get("held", 0) > 0:
 		c["drip"] -= delta
 		while c["drip"] <= 0.0 and c["held"] > 0:
@@ -1655,6 +1673,7 @@ func _cancel_hazards() -> void:
 	for c in _cranes:
 		if c.has("hazard"):
 			c.erase("hazard")
+		c.erase("hold_at")
 		while c.get("held", 0) > 0:
 			_drip(c)
 
