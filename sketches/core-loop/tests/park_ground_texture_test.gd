@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
@@ -88,6 +89,8 @@ func _run() -> void:
 			t.eq(label + " applies slickrock once in the Spillway", passes, 1 if loaded.has(node) and world == 1 else 0)
 			var beds := shader.code.count(STRATA.code) if active else 0
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
+			var basalt := shader.code.count(BASALT.code) if active else 0
+			t.eq(label + " exposes vesicular basalt only in the sinkhole", basalt, 1 if loaded.get(node) == 4 else 0)
 			if active:
 				t.check(label + " has a compiled terrain shader", not shader.get_shader_uniform_list().is_empty())
 	t.eq("both terrain slots take a turn", loaded.size(), 2)

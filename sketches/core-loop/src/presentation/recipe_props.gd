@@ -22,8 +22,12 @@ const ROWS := {
 }
 
 
+const CINDER_LINER := {"map": "w2_cinder_slag", "metres": 9.0, "tint": Color(1.60, 1.72, 1.86)}
 const STONE_FINISHES := {
-	"lava_channel": {"map": "w2_cinder_slag", "metres": 9.0, "tint": Color(1.60, 1.72, 1.86)},
+	"lava_channel": CINDER_LINER,
+	"lava_trench_420x6x40": CINDER_LINER,
+	"lava_chute_3x0p5x8": CINDER_LINER,
+	"dry_wash_1500x4x60": {"map": "w2_cinder_slag", "metres": 10.0, "tint": Color(.46, .60, .88)},
 	"anchor_basalt": {"map": "w2_basalt_strata", "metres": 6.0, "tint": Color(1.44, 1.50, 1.62)},
 }
 
@@ -36,17 +40,19 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 	if source is BaseMaterial3D and not mesh_name.is_empty():
 		for prefix in STONE_FINISHES:
 			if mesh_name.begins_with(prefix):
-				var finish: Dictionary = STONE_FINISHES[prefix]
-				return _dig_stone(source, finish.map, finish.metres, finish.tint)
+				return _dig_stone(source, prefix)
 	if slot_name == "elastomer" and source is BaseMaterial3D:
 		return HighdraftFinishes.park_surface(mesh_name, source)
 	return source
 
 
-static func _dig_stone(source: BaseMaterial3D, surface: String, metres: float, tint: Color) -> Material:
-	return PropMeshes.cached_material("dig:" + surface, func() -> Material:
+static func _dig_stone(source: BaseMaterial3D, prefix: String) -> Material:
+	# Silt and lava share a texture but take different tints and tile sizes.
+	return PropMeshes.cached_material("dig:" + prefix, func() -> Material:
+		var finish: Dictionary = STONE_FINISHES[prefix]
+		var surface: String = finish.map
 		var mat := source.duplicate() as BaseMaterial3D
-		mat.albedo_color = tint
+		mat.albedo_color = finish.tint
 		mat.albedo_texture = load("res://assets/textures/pbr/nb3_%s_albedo.png" % surface)
 		mat.normal_enabled = true
 		mat.normal_texture = Palette.look_normal(surface)
@@ -56,7 +62,7 @@ static func _dig_stone(source: BaseMaterial3D, surface: String, metres: float, t
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.uv1_world_triplanar = true
 		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / metres
+		mat.uv1_scale = Vector3.ONE / float(finish.metres)
 		return mat)
 
 

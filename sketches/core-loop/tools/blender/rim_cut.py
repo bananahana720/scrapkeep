@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
+import rim_vault
 
 rng = Random(28118)
 jitter = rng.uniform
@@ -718,3 +719,5 @@ metal_object(tram, gallery)
 metal_object(skip, gallery)
 print("TRIS", "rim_haul", common.tri_total(gallery))
 common.export(gallery, str(out / "rim_haul.glb"))
+
+rim_vault.build(out, bvh, gallery_face, amber, blue)

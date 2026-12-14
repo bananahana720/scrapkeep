@@ -73,9 +73,12 @@ func _check_lamps(cut: Node3D) -> void:
 		func(socket): return _reach(cut, socket) > 0.0))
 	var batch := cut.get_node_or_null("WorkLights") as MultiMeshInstance3D
 	var shafts := cut.get_node_or_null("DustShafts") as MultiMeshInstance3D
-	t.check("one static batch delivers the eighteen pools with their own colour and reach",
-		batch != null and batch.multimesh.instance_count == 18 and batch.multimesh.use_custom_data)
-	t.check("five openings share one dust volume mesh", shafts != null and shafts.multimesh.instance_count == 5)
+	t.check("twenty-four pools share one draw with independent colour and reach",
+		batch != null and batch.multimesh.instance_count == 24 and batch.multimesh.use_custom_data)
+	if batch != null:
+		_check_shell(batch.multimesh.mesh.get_faces())
+	t.check("the five openings and three cradles share one dust volume mesh",
+		shafts != null and shafts.multimesh.instance_count == 8 and shafts.multimesh.use_custom_data)
 	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower", "SandstoneBenches"]:
 		var rock := cut.find_child(name, true, false) as MeshInstance3D
 		var amber := false
@@ -87,6 +90,18 @@ func _check_lamps(cut: Node3D) -> void:
 					amber = amber or pools.x > .1
 					blue = blue or pools.y > .1
 		t.check("%s carries warm and cold light" % name, amber and blue)
+
+
+func _check_shell(faces: PackedVector3Array) -> void:
+	# A lamp reaches one local metre in every direction. A chord inside that
+	# radius would draw a hard polygon across the outer edge of the light.
+	var inner := INF
+	for i in range(0, faces.size(), 3):
+		var n := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		if n.length_squared() > .000001:
+			inner = minf(inner, absf(n.normalized().dot(faces[i])))
+	t.check("each light encloses its falloff within 120 triangles",
+			inner >= 1.0 and inner < INF and faces.size() <= 360, str([inner, faces.size() / 3]))
 
 
 func _check_descent(cut: Node3D, map: ParkMap, ground: Callable, fx) -> void:
@@ -134,6 +149,7 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable, fx) -> void:
 	t.check("the centre, both banks and the bailout have jump clearance", blocked.is_empty(), str(blocked.slice(0, 3)))
 	_check_undercut(cut, ground, mine)
 	_check_basin(cut, ground, mine)
+	_check_vault(cut, ground)
 	_check_haul(cut, fx, mine)
 	var obstruction := TriangleMesh.new()
 	var ledge := BoxMesh.new()
@@ -213,6 +229,51 @@ func _check_basin(cut: Node3D, ground: Callable, mine: TriangleMesh) -> void:
 	var low := cut.to_global(Vector3(-75, 0, 220))
 	var fall: float = ground.call(rim.x, rim.z, 0).y - ground.call(low.x, low.z, 0).y
 	t.check("the shaft descends more than fifty metres from the approach", fall > 50.0, str(fall))
+
+
+func _check_vault(cut: Node3D, ground: Callable) -> void:
+	var stone := cut.find_child("CalciteVault", true, false) as MeshInstance3D
+	var rig := cut.find_child("VaultCradles", true, false) as MeshInstance3D
+	if not t.check("the wash has a vaulted roof and suspended work lights", stone != null and rig != null):
+		return
+	var cover := TriangleMesh.new()
+	cover.create_from_faces(stone.global_transform * stone.mesh.get_faces())
+	var blocked := []
+	var vault := TriangleMesh.new()
+	vault.create_from_faces(stone.global_transform * stone.mesh.get_faces() + rig.global_transform * rig.mesh.get_faces())
+	for along in range(226, 523, 4):
+		for across in range(-236, 221, 4):
+			var at := cut.to_global(Vector3(across, 0, along))
+			var feet: Vector3 = ground.call(at.x, at.z, 0.0)
+			if not _clear(vault, feet, 12.0):
+				blocked.append(Vector2i(across, along))
+	t.check("the lower road and both wash exits have twelve metres of headroom", blocked.is_empty(), str(blocked.slice(0, 3)))
+	var covered := 0
+	for across in range(-180, 181, 10):
+		var at := cut.to_global(Vector3(across, -44, 373))
+		if not _clear(cover, at, 132.0):
+			covered += 1
+	t.check("the ceiling continues beyond the last rail and across both exits", covered == 37, str(covered))
+	var warm := false
+	var cold := false
+	var prisms := 0
+	var arrays := stone.mesh.surface_get_arrays(0)
+	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+		warm = warm or uv.x > .5
+		cold = cold or uv.y > .5
+	for colour: Color in arrays[Mesh.ARRAY_COLOR]:
+		if colour.a < .5:
+			prisms += 1
+	t.check("the roof has bright mineral facets and two colours of reflected light", warm and cold and prisms > 100)
+	for pattern in ["Cradle_*", "Vein_*"]:
+		var sockets := cut.find_children(pattern, "Node3D", true, false)
+		var lit := 0
+		for socket: Node3D in sockets:
+			var pos := socket.global_position
+			var below: Vector3 = ground.call(pos.x, pos.z, 0.0)
+			if below.y < pos.y and pos.y - below.y < _reach(cut, socket):
+				lit += 1
+		t.check("%s casts light onto the road below each depth" % pattern, lit == 3, str(lit))
 
 
 func _check_haul(cut: Node3D, fx, mine: TriangleMesh) -> void:
