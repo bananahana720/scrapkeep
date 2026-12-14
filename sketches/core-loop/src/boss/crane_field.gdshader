@@ -5,7 +5,7 @@ uniform vec4 danger : source_color;
 instance uniform vec3 mast;
 instance uniform vec3 drum;
 instance uniform float charge_radius;
-instance uniform vec2 orbit; // mid-radius, signed radians per second
+instance uniform vec3 orbit; // mid-radius, signed radians per second, remaining turn
 // Local X lies along the damage spoke. Z is tangent to the sweep.
 instance uniform vec3 sweep; // half length, floor height, direction
 instance uniform vec4 pulse; // wind-up, seconds live (negative before strike), motion clock, intensity
@@ -116,6 +116,14 @@ void vertex() {
 		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
 		pos.xyz += vec3(cos(a), 0.86 * sin(a), 0.51 * sin(a)) * r;
 		energy = pulse.w * (0.63 + 0.95 * pulse.x + 0.6 * tooth) * smoothstep(0.0, 0.15, pulse.x);
+	} else if (UV.x > 7.5) {
+		// The light grazes the floor in front of the weld, bounded by the end of the committed sector.
+		float r = orbit.x + strip.x * sweep.x;
+		float reach = min(orbit.z, 4.2 / max(r, 0.1));
+		float angle = sweep.z * reach * (strip.y * 0.5 + 0.5);
+		pos = MODELVIEW_MATRIX * vec4(cos(angle) * r - orbit.x, sweep.y + 0.065, sin(angle) * r, 1.0);
+		float pool = cos(2.0 * PI * strip.x);
+		energy = pulse.w * (0.58 + 0.42 * pool * pool);
 	} else if (UV.x > 6.5) {
 		// The hot spot follows the centre of the committed spoke, even when the drum swings wide.
 		pos = MODELVIEW_MATRIX * vec4(0.0, sweep.y + 0.18, 0.0, 1.0);
@@ -145,7 +153,11 @@ void fragment() {
 	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
 	float halo = pow(max(1.0 - d, 0.0), 2.5);
 	float core = 1.0 - smoothstep(0.025, 0.19, d);
-	if (UV.x > 6.5) {
+	if (UV.x > 7.5) {
+		float fade = 0.5 - 0.5 * strip.y;
+		float ends = 1.0 - smoothstep(0.78, 1.0, abs(strip.x));
+		ALBEDO = vec3(0.86, 0.20, 0.035) * (energy * fade * fade * ends);
+	} else if (UV.x > 6.5) {
 		ALBEDO = energy * (vec3(2.8, 0.89, 0.13) * halo + vec3(3.6, 2.8, 1.4) * core);
 	} else if (UV.x > 0.5 && UV.x < 1.5 && charge_radius > 0.0) {
 		ALBEDO = energy * (vec3(2.5, 0.83, 0.05) * halo + vec3(1.7, 1.1, 0.38) * core);

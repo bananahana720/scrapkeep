@@ -10,6 +10,9 @@ extends SceneTree
 # PLANT --plant-open-ring -> [60 Hz arm 0 closes the charge ring on release]
 # PLANT --plant-soft-landing -> [60 Hz arm 0 bottoms out on release and kicks the jib back up]
 # PLANT --plant-stuck-rim -> [60 Hz the next cut shows only its rim until the live edge clears]
+# PLANT --plant-early-hoist -> [60 Hz both magnets hang below the deck before the next lift]
+# PLANT --plant-long-glow -> [60 Hz floor light stops at the last spoke and loose chips respect reduced motion]
+# PLANT --plant-jammed-stacks -> [60 Hz the chimneys slide clear of the open heat shields]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -246,6 +249,10 @@ func _check_sweeps(hz: int) -> void:
 	var soft := T.plant_active("--plant-soft-landing") and hz == 60
 	var rim_only := true
 	var overlap := 0.0
+	var hanging := 0.0
+	var spill_limited := true
+	var early := T.plant_active("--plant-early-hoist") and hz == 60
+	var overrun := T.plant_active("--plant-long-glow") and hz == 60
 	var rim_vertices := [0, 0]
 	var revealed := [false, false]
 	var spread := 0.0
@@ -275,6 +282,12 @@ func _check_sweeps(hz: int) -> void:
 			if not h.is_live():
 				if cutting:
 					overlap += 1.0 / hz
+					var idle: float = _boss.ship.to_local(_boss.ship.magnets[i].global_position).y
+					var active_y: float = _boss.ship.to_local(_boss.ship.magnets[1 - i].global_position).y
+					if early:
+						idle = 9.65
+					if maxf(idle, active_y) < Ship.DECK - 0.4:
+						hanging += 1.0 / hz
 					rim_vertices[i] = h.painter().vertex_count("motion")
 					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
 					continue
@@ -305,6 +318,11 @@ func _check_sweeps(hz: int) -> void:
 				field.set_instance_shader_parameter("sweep", Vector3(7.5, -3.5, -1.0))
 			var sweep: Vector3 = field.get_instance_shader_parameter("sweep")
 			var angle := lerpf(h.a_from, h.a_to, (h.age - h.warn_seconds) / h.live_seconds)
+			var orbit: Vector3 = field.get_instance_shader_parameter("orbit")
+			if overrun:
+				orbit.z += 0.25
+			var chips: bool = strokes[i].track.get_instance_shader_parameter("debris") == true
+			spill_limited = spill_limited and absf(orbit.z - absf(h.a_to - angle)) < 0.001 and chips != MotionPrefs.reduced_motion
 			aligned = aligned and is_equal_approx(Threat.front_angle(h.descriptor()), angle) and sweep.z == signf(h.a_to - h.a_from)
 			var ray := Vector3(cos(angle), 0.0, sin(angle))
 			for sign_x in [-1.0, 1.0]:
@@ -323,7 +341,7 @@ func _check_sweeps(hz: int) -> void:
 			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)
 		_t.check("%d Hz arm %d bottoms out on release and kicks the jib back up" % [hz, stroke.arm],
 			is_equal_approx(stroke.bottom, 0.8) if MotionPrefs.reduced_motion else
-			(stroke.bottom < 0.25 and stroke.rebound_height > 0.95 and stroke.tip_high - stroke.tip_low > 1.6),
+			(stroke.bottom < 0.25 and stroke.rebound_height > 1.55 and stroke.tip_high - stroke.tip_low > 3.0),
 			"under load %.2f m, rebound %.2f m, tip rise %.2f m" % [stroke.bottom, stroke.rebound_height, stroke.tip_high - stroke.tip_low])
 		_t.check("%d Hz arm %d winds the heavy coil before release" % [hz, stroke.arm], stroke.wound)
 		_t.check("%d Hz arm %d burns only the struck arc and lets it cool in place" % [hz, stroke.arm],
@@ -340,6 +358,8 @@ func _check_sweeps(hz: int) -> void:
 			"carry %.3f m, rebound %.3f m, settled %s" % [stroke.carry, stroke.rebound, stroke.settled])
 	_t.check("%d Hz the next cut shows only its rim until the live edge clears" % hz,
 		overlap > 0.4 and rim_only and revealed == [true, true], "overlap %.2f s, revealed %s" % [overlap, revealed])
+	_t.check("%d Hz both magnets hang below the deck before the next lift" % hz, hanging > 0.20, "hanging %.2f s" % hanging)
+	_t.check("%d Hz floor light stops at the last spoke and loose chips respect reduced motion" % hz, spill_limited)
 	_t.check("%d Hz striking heads keep their brackets without nameplates" % hz, clear_tags)
 	_t.check("%d Hz the port jib braces the second throw" % hz, spread == 0.0 if MotionPrefs.reduced_motion else spread > 0.18,
 		"held wide for %.2f s" % spread)
@@ -380,6 +400,7 @@ func _check_radiators(hz: int) -> void:
 	var left: Node3D = ship.get_node("Suspension/PortRadiator")
 	var right: Node3D = ship.get_node("Suspension/StarboardRadiator")
 	var tubes: MeshInstance3D = left.get_node("HotTubes")
+	var stacks: MeshInstance3D = left.get_node("Stacks")
 	var winch: MeshInstance3D = ship.model.get_node("CraneDrive/Winch0")
 	var tucked := true
 	var tip := Vector3(0.0, 4.0, 1.3)
@@ -397,6 +418,10 @@ func _check_radiators(hz: int) -> void:
 			var b: Vector3 = ship.to_local(right.to_global(tip))
 			held = held and a.x < -6.5 and b.x > 6.5 and minf(a.y, b.y) > 7.0
 	_t.check("%d Hz the winches retract between the rollers before the vents open" % hz, tucked and not winch.visible)
+	if hz == 60 and T.plant_active("--plant-jammed-stacks"):
+		stacks.position.y = 0.0
+	var lip: Vector3 = ship.to_local(stacks.to_global(Vector3(0.0, stacks.get_aabb().end.y, 1.3)))
+	_t.check("%d Hz the chimneys slide clear of the open heat shields" % hz, stacks.is_visible_in_tree() and lip.y > 9.2 and lip.x < -8.0)
 	_t.check("%d Hz lit radiators hold clear of the vent caps in Furnace" % hz,
 		held and left.is_visible_in_tree() and right.is_visible_in_tree() and tubes.material_override.emission_energy_multiplier > 0.8
 		and (is_equal_approx(halfway, left.rotation.z) if MotionPrefs.reduced_motion else halfway < 0.0))

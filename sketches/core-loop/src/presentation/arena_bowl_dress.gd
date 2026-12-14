@@ -4,6 +4,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const BowlLighting := preload("res://src/presentation/arena_bowl_lighting.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const ASSET_DIR := "res://assets/models/bosses"
@@ -161,7 +162,7 @@ static func build(arena: Node3D) -> Node3D:
 	return dressing
 
 
-static func bind_yard(arena: Node3D) -> void:
+static func bind_yard(arena: Node3D) -> BowlLighting:
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
 	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	if yard != null:
@@ -169,6 +170,11 @@ static func bind_yard(arena: Node3D) -> void:
 	var rim = arena.get_node_or_null("ArenaBowlDress/SlagBowlPhaseRim")
 	if rim != null:
 		rim.bind(events)
+	var lights := BowlLighting.new()
+	lights.name = "BowlLighting"
+	arena.add_child(lights)
+	lights.bind(arena.get_parent(), arena.get_world_3d().environment)
+	return lights
 
 
 func _yard(dressing: Node3D, parts: Dictionary) -> void:

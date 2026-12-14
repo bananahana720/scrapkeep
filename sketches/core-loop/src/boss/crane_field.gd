@@ -42,7 +42,7 @@ func place(hazard, pivot: Vector3, head: Vector3, calm: bool) -> void:
 	set_instance_shader_parameter("charge_radius", radius_now)
 	set_instance_shader_parameter("mast", mast)
 	set_instance_shader_parameter("drum", drum)
-	set_instance_shader_parameter("orbit", Vector2(radius, (hazard.a_to - hazard.a_from) / hazard.live_seconds))
+	set_instance_shader_parameter("orbit", Vector3(radius, (hazard.a_to - hazard.a_from) / hazard.live_seconds, absf(hazard.a_to - angle)))
 	set_instance_shader_parameter("sweep", Vector3(half_span, floor_y, signf(hazard.a_to - hazard.a_from)))
 	set_instance_shader_parameter("pulse", Vector4(charge, live_age, age, strength))
 	# The arch rises over the deck even when the working magnet passes behind the hull.
@@ -54,8 +54,8 @@ static func _ribbons() -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	# Feed, coils, discharge, floor contact, filings, winch sparks, source glow, welding flare.
-	var strips := [[3, 32], [3, 48], [5, 24], [1, 32], [56, 2], [30, 3], [1, 1], [1, 1]]
+	# Feed, coils, discharge, floor contact, filings, winch sparks, source glow, welding flare, reflected light.
+	var strips := [[3, 32], [3, 48], [5, 24], [1, 32], [56, 2], [30, 3], [1, 1], [1, 1], [1, 24]]
 	for family in strips.size():
 		var row: Array = strips[family]
 		for k in row[0]:
