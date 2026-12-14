@@ -28,7 +28,7 @@ export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
 
 export const PERF_LOCK_WAIT_S = 7200;
 export const FILM_SLOTS = 4;
-export const COORD_FILM_SLOTS = 2;
+export const COORD_FILM_SLOTS = 4;
 export const FILM_SLOT_BUSY = 211;
 export const FILM_QUEUE_DIR = "/tmp/scrapkeep-film-queue";
 export const COORD_FILM_QUEUE_DIR = "/tmp/scrapkeep-film-coord-queue";

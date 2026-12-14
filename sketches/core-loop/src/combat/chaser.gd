@@ -144,8 +144,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		"use_vertex_color": true,
 		"mask_reaction": true,
 		"tex_scale": 0.5,
-		"roughness": 0.8,
-		"metallic": 0.0,
+		"roughness": 0.27,
+		"metallic": 0.1,
+		"specular": 0.75,
 	})
 	for part in _parts():
 		var mi := MeshInstance3D.new()
@@ -227,8 +228,9 @@ static func _parts() -> Array:
 		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
 			"use_vertex_color": true,
 			"use_painted_tex": false,
-			"metallic": 0.21,
-			"roughness": 0.36,
+			"metallic": 0.29,
+			"roughness": 0.21,
+			"specular": 0.82,
 		})
 		_shared = PackRat.parts(steel)
 		return _shared

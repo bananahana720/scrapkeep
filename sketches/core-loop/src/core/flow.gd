@@ -1,5 +1,6 @@
 extends Node
 
+const Objectives := preload("res://src/core/objectives.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Beacon := preload("res://src/core/beacon.gd")
@@ -1404,7 +1405,9 @@ func objective_text() -> String:
 				var held: String = gate.objective() if gate != null else ""
 				if held != "":
 					return held
-				return EventKinds.objective("stage_entered" if state == STAGE else "beacon_charge_changed", fight)
+				var chase := EventKinds.objective("stage_entered" if state == STAGE else "beacon_charge_changed", fight)
+				var job := Objectives.yard_job(gate.job_remaining()) if gate != null else ""
+				return chase if job.is_empty() else chase + "  " + job
 			var text := EventKinds.objective("beacon_unsealed", fight)
 			if not beacon.in_ring(ball):
 				text += "  The ring is %d m away." % int(maxf(0.0, to_beacon - beacon.radius))

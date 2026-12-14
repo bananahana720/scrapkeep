@@ -18,7 +18,7 @@ func invitation(parent: Node3D) -> MeshInstance3D:
 		var size := 1.0 - 0.092 * layer
 		var shape := Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3(1.18, 1, 0.72))
 		_turned(Vector3(0, 0, depth), shape, [[0, size, ink], [0, 0, ink]], 24)
-		var tip := Vector3(-0.11, -1.08 + 0.12 * layer, depth)
+		var tip := Vector3(0.49, -1.08 + 0.12 * layer, depth)
 		_panel(tip, tip, Vector3(0.39 * size, -0.5, depth), Vector3(-0.15 * size, -0.5, depth), ink, ink)
 	var ball := Vector3(-0.43, -0.057, 0.069)
 	_turned(ball, Basis(Vector3.RIGHT, PI / 2), [[0, 0.435, INK], [0, 0, INK]], 20)
@@ -32,9 +32,10 @@ func invitation(parent: Node3D) -> MeshInstance3D:
 	var point := Vector3(0.87, -0.21, 0.08)
 	_panel(point, point, Vector3(0.84, 0.34, 0.08), Vector3(0.35, 0, 0.08), arrow, arrow)
 	var bubble := _mount(parent, "PlayFetch", _finish())
-	bubble.scale = Vector3.ONE * 0.81
+	bubble.scale = Vector3.ONE * 0.61
 	var paper := bubble.material_override as StandardMaterial3D
 	paper.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	paper.billboard_keep_scale = true
 	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return bubble
@@ -49,8 +50,10 @@ func build(pen: Node3D) -> void:
 			var base := _rim(angle, band)
 			var end := _rim(angle, band + 1)
 			var shade := 0.046 * (1.0 + sin(4.57 * edge + band))
-			var tone := DUST if absf(base.x) < 2.5 and end.z > 0.0 else BANDS[band][1] as Color
-			_panel(base, _rim(next, band), _rim(next, band + 1), end, tone.darkened(shade), BANDS[band + 1][1])
+			var entry := smoothstep(0.86, 0.974, cos(angle))
+			var tone := (BANDS[band][1] as Color).lerp(DUST, entry)
+			var lip := (BANDS[band + 1][1] as Color).lerp(DUST, entry)
+			_panel(base, _rim(next, band), _rim(next, band + 1), end, tone.darkened(shade), lip)
 		if cos(angle) < 0.855:
 			var rock := _rim(angle, 9) * 0.93
 			_oval(rock, Vector3(0.49, 0.115, 0.36), Color("796550").lightened(0.16 * sin(angle * 14)), 6)
@@ -67,6 +70,7 @@ func build(pen: Node3D) -> void:
 
 func _rim(angle: float, band: int) -> Vector3:
 	var radius: float = BANDS[band][0]
+	radius += 4.96 * smoothstep(0.845, 0.953, cos(angle)) * smoothstep(7.3, 8.75, radius)
 	var wear := 0.041 * sin(7 * angle) + 0.025 * cos(11 * angle) + 0.033 * sin(3 * angle + band * 0.4)
 	var height := 0.142 if band < BANDS.size() - 1 else -0.047
 	return Vector3(sin(angle), 0, cos(angle)) * radius * (1.0 + wear) + Vector3.UP * height

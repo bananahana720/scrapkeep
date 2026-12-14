@@ -47,6 +47,7 @@ func _init(pen: Transform3D, dog: Node3D, toy: Node3D) -> void:
 
 func reset() -> void:
 	_near = false
+	_side = -1.0
 	_run = 0.0
 	_invitation.visible = false
 	_elapsed = ROUND_TRIP
@@ -109,7 +110,7 @@ func step(delta: float, clock: float, visitor: Vector3, motion: bool) -> void:
 func _invite(distance: float, clock: float) -> void:
 	_invitation.visible = not fetching() and distance <= (13.0 if _invitation.visible else 11.0)
 	if _invitation.visible:
-		_invitation.position = _dog.position + Vector3.UP * (3.08 + 0.074 * sin(clock * 4.0))
+		_invitation.position = _dog.position + _pen.basis.x * (_side * 1.12) + Vector3.UP * (2.59 + 0.055 * sin(clock * 4.0))
 
 
 func _carry_toy() -> void:

@@ -85,7 +85,7 @@ var _beat_wait_from := -1
 var _took_interact := -1000
 var _call_index_ready := false
 var _calls_by_event := {}
-var _pair_events := {}
+var _story_events := {}
 
 
 func _ensure_call_index() -> void:
@@ -99,7 +99,9 @@ func _ensure_call_index() -> void:
 		(_calls_by_event[ev] as Array).append(row)
 	for pid in PilotStory.PAIRS:
 		var ev := String(PilotStory.PAIRS[pid]["field"]["on"])
-		_pair_events[ev] = true
+		_story_events[ev] = true
+	for row in LoreRows.WORLD_CALLS:
+		_story_events[String(row["on"])] = true
 
 
 class ExchangeInput extends Node:
@@ -472,16 +474,16 @@ func call_caused(event: String, args: Array) -> Dictionary:
 func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
 	_ensure_call_index()
 	var has_lore: bool = _calls_by_event.has(event)
-	var has_pair: bool = _pair_events.has(event)
-	if not has_lore and not has_pair and not trail:
+	var has_story: bool = _story_events.has(event)
+	if not has_lore and not has_story and not trail:
 		return {}
 	var world: int = _game.ctx.stages.world_of(_game.run.stage)
 	var unlocked: Array = []
-	if has_pair or has_lore:
+	if has_story or has_lore:
 		for def in _game.flow.classes:
 			if _game.pilot_unlocked(def):
 				unlocked.append(String(def.id))
-	if has_pair or trail:
+	if has_story or trail:
 		var story_row := PilotStory.pick_run_call(
 			event, args, world, _game.run.class_id(), _game.run.run_seed,
 			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,

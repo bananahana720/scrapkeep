@@ -20,11 +20,11 @@ import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../work
 import {
   capture,
   COORD_FILM_QUEUE_DIR,
-  COORD_FILM_SLOTS,
   coordSlotLock,
   findLane,
   PERF_LOCK,
   REPO_ROOT,
+  runFilm,
   sealPair,
   unseal,
 } from "./eyes.mjs";
@@ -93,6 +93,7 @@ const GAME_DIR = "sketches/core-loop";
 
 const CAPTURE_TOOLS = ["scripts/dev-console.mjs", "scripts/lib/godot-runtime.mjs"];
 const EYES = fileURLToPath(new URL("./eyes.mjs", import.meta.url));
+const ROUND_SCRIPT = fileURLToPath(import.meta.url);
 
 function blobAt(sha, file, repo) {
   const res = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${sha}:${file}`], {
@@ -109,7 +110,7 @@ export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES
   return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
-export const FILM_TREES = 3;
+export const FILM_TREES = 6;
 
 function treeClaims(dir) {
   const prefix = `${path.basename(dir)}.lock.`;
@@ -241,13 +242,67 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         perfLock: PERF_LOCK,
         ahead: new Set(),
         yieldOnActiveRead: true,
-        slots: COORD_FILM_SLOTS,
+        slots: FILM_TREES,
         slotLock: coordSlotLock,
         queueDir: COORD_FILM_QUEUE_DIR,
       }),
     { repo },
   );
   return out;
+}
+
+// quirk: filming candidate and base under two separate shared-lock acquisitions forces every prepare through two full perf-writer queues; when both clips are uncached, hold one coord slot and one shared lock across both captures.
+export function filmPair(laneKey, newSha, oldSha, root = ROOT, repo = REPO_ROOT, deps = {}) {
+  const keyOf = deps.filmKey ?? filmKey;
+  const newOut = path.join(root, "films", laneKey, keyOf(laneKey, newSha, repo));
+  const oldOut = path.join(root, "films", laneKey, keyOf(laneKey, oldSha, repo));
+  const newDone = existsSync(path.join(newOut, "strip.png"));
+  const oldDone = existsSync(path.join(oldOut, "strip.png"));
+  if (newDone && oldDone) return [newOut, oldOut];
+  const filmOne = deps.filmOne ?? filmAt;
+  if (newDone) return [newOut, filmOne(laneKey, oldSha, root, repo)];
+  if (oldDone) return [filmOne(laneKey, newSha, root, repo), oldOut];
+  const withTree = deps.withTree ?? withFilmTree;
+  const runLocked = deps.runLocked ?? runFilm;
+  withTree(
+    newSha,
+    (tree) => {
+      const res = runLocked(
+        process.execPath,
+        [
+          ROUND_SCRIPT,
+          "_film-pair",
+          "--lane",
+          laneKey,
+          "--tree",
+          tree,
+          "--new-sha",
+          newSha,
+          "--new-out",
+          newOut,
+          "--old-sha",
+          oldSha,
+          "--old-out",
+          oldOut,
+          "--repo",
+          repo,
+        ],
+        { stdio: "inherit" },
+        {
+          lock: PERF_LOCK,
+          slots: FILM_TREES,
+          slotLock: coordSlotLock,
+          queueDir: COORD_FILM_QUEUE_DIR,
+          ahead: new Set(),
+          yieldOnActiveRead: true,
+        },
+      );
+      if (res.error) throw res.error;
+      if (res.status !== 0) throw new Error(`_film-pair exited ${res.status}`);
+    },
+    { repo },
+  );
+  return [newOut, oldOut];
 }
 
 export function judgeBrief({ lane, judgeDir }) {
@@ -296,8 +351,7 @@ export function prepareRound({
   mkdirSync(roundDir, { recursive: true });
   const newSha = probe.probe_sha;
   const baseSha = probe.base_sha;
-  const newDir = filmAt(laneKey, newSha, root, repo);
-  const oldDir = filmAt(laneKey, baseSha, root, repo);
+  const [newDir, oldDir] = filmPair(laneKey, newSha, baseSha, root, repo);
   const keys = path.join(root, "keys", laneKey, String(round));
   const judgeDir = path.join(root, "blind", randomBytes(6).toString("hex"));
   sealPair({
@@ -466,6 +520,34 @@ function main(argv = process.argv.slice(2)) {
     });
     renderBoard();
     console.log(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  if (command === "_film-pair") {
+    const lane = findLane(flags.lane);
+    capture({
+      script: lane.script,
+      out: flags["new-out"],
+      root: flags.tree,
+      seed: 7,
+      timeoutMs: 900_000,
+      perfLock: null,
+    });
+    checkoutFilmTree(flags.tree, flags["old-sha"], flags.repo);
+    linkSandboxNodeModules(flags.tree, flags.repo);
+    ensureSandboxImport({
+      worktreeDir: flags.tree,
+      godotBin: resolveGodotBinary(),
+      sha: flags["old-sha"],
+      homeDir: `${flags.tree}-home`,
+    });
+    capture({
+      script: lane.script,
+      out: flags["old-out"],
+      root: flags.tree,
+      seed: 7,
+      timeoutMs: 900_000,
+      perfLock: null,
+    });
     return 0;
   }
   if (command === "film") {

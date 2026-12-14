@@ -95,6 +95,21 @@ func _sling(rate: int) -> void:
 		if enemy.shots > 0:
 			break
 	_t.check("%d Hz head cocks while sighting" % rate, sight > 0.9)
+	if expressive:
+		var neutral: PackedVector3Array = cart.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var turned: PackedVector3Array = cart.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+		var beak := false
+		var chest_down := false
+		var wheels_fixed := true
+		for index in neutral.size():
+			var travel := (turned[index] - neutral[index]) * sight
+			if neutral[index].z > 1.17:
+				beak = beak or (travel.x > 0.72 and travel.y < -0.44)
+			elif neutral[index].y < -1.75:
+				wheels_fixed = wheels_fixed and travel.length() < 0.005
+			elif neutral[index].y < -0.35:
+				chest_down = chest_down or travel.y < -0.33
+		_t.check("%d Hz beak sweeps aside and chest squats over fixed wheels" % rate, beak and chest_down and wheels_fixed)
 	var taut := band.basis.x.length()
 	_t.check("%d Hz wing tips spread before release" % rate, enemy.shots == 1 and closed < opening and opening < taut and taut > 2.4)
 	var pouch := band.global_position
@@ -111,7 +126,8 @@ func _sling(rate: int) -> void:
 		var age := tick * delta
 		var dip := chest.y - (cart.transform * Vector3(0.0, -0.38, 0.96)).y
 		if expressive and age < 0.115:
-			recoil = recoil or (dip > 0.5 and cart.get_blend_shape_value(2) < -0.45 and band.basis.x.length() > closed + 0.75)
+			recoil = recoil or (dip > 0.58 and cart.get_blend_shape_value(2) < -0.45
+				and cart.get_blend_shape_value(0) < -0.18 and band.basis.x.length() > closed + 0.75)
 		if expressive and age > 0.15 and age < 0.23:
 			nod = nod or (dip < 0.2 and cart.get_blend_shape_value(2) > 0.8)
 		if age < 0.2:

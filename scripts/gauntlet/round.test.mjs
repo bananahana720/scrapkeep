@@ -11,6 +11,7 @@ import {
   claimFreeTree,
   claimTree,
   filmKey,
+  filmPair,
   decide,
   isClaimHolderAlive,
   judgeBrief,
@@ -408,5 +409,56 @@ test("a film tree left locked by a killed checkout still checks out the next fil
     assert.equal(inTree("rev-parse", "HEAD"), second);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("filmPair films both uncached clips under a single shared-lock hold and skips cached clips", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-pair-"));
+  try {
+    const key = (_lane, sha) => `key-${sha}`;
+    let lockedCalls = 0;
+    let singleCalls = [];
+    const runLocked = (_cmd, args, _opts, lockOpts) => {
+      lockedCalls += 1;
+      assert.equal(args[1], "_film-pair");
+      assert.equal(lockOpts.yieldOnActiveRead, true);
+      assert.equal(lockOpts.slots, 6);
+      return { status: 0 };
+    };
+    const [n1, o1] = filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: (_sha, fn) => fn("/fake/tree"),
+      runLocked,
+      filmOne: (_lane, sha) => {
+        singleCalls.push(sha);
+        return path.join(root, "films", "roll", `key-${sha}`);
+      },
+    });
+    assert.equal(lockedCalls, 1);
+    assert.deepEqual(singleCalls, []);
+    mkdirSync(o1, { recursive: true });
+    writeFileSync(path.join(o1, "strip.png"), "cached");
+    filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: () => assert.fail("should not use pair path when base is cached"),
+      runLocked,
+      filmOne: (_lane, sha) => {
+        singleCalls.push(sha);
+        return n1;
+      },
+    });
+    assert.equal(lockedCalls, 1);
+    assert.deepEqual(singleCalls, ["newsha"]);
+    mkdirSync(n1, { recursive: true });
+    writeFileSync(path.join(n1, "strip.png"), "cached");
+    const [n3, o3] = filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: () => assert.fail("should not lock when both clips are cached"),
+      runLocked,
+      filmOne: () => assert.fail("should not film when both clips are cached"),
+    });
+    assert.deepEqual([n3, o3], [n1, o1]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

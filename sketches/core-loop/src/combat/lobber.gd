@@ -522,19 +522,19 @@ func _pose(progress := -1.0) -> void:
 	var kick := 0.0
 	var rock := 0.0
 	var spread := 0.98 * lift
-	var sight := sin(PI * lift)
+	var sight := smoothstep(0.025, 0.42, lift) - smoothstep(0.64, 0.96, lift)
 	var blink := 0.0
 	var tuck := 0.0
 	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
-		sight = 0.0
+		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))
 		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
 		spread = _barrel.rebound(_clock)
 		lift = 1.0 - smoothstep(0.0, 0.21, _clock)
 		kick = (smoothstep(0.0, 0.065, _clock) - smoothstep(0.065, 0.23, _clock)) * 0.36
 		var plunge := smoothstep(0.0, 0.095, _clock) - smoothstep(0.095, 0.22, _clock)
 		var spring := smoothstep(0.145, 0.22, _clock) - smoothstep(0.22, 0.29, _clock)
-		rock = deg_to_rad((6.0 + 13.0 * expression) * plunge - 6.0 * spring)
+		rock = deg_to_rad((6.0 + 17.0 * expression) * plunge - 8.0 * spring)
 		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
 		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
 	elif lift == 0.0:

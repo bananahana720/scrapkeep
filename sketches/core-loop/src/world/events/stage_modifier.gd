@@ -1,5 +1,7 @@
 extends RefCounted
 
+const LockRows := preload("res://src/world/lock_rows.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
@@ -22,7 +24,14 @@ const ROWS := [
 	{"id": "audit_flare", "word": "Audit Flare", "line": "Rim lights on. Beacons read far.", "fx": "plenty", "sight_scale": 2.25, "far": true},
 	{"id": "brownout", "word": "Brownout", "line": "Dim beacons. Fewer pockets.", "fx": "hidden", "count_scale": 0.5, "sight_scale": 0.7},
 ]
-const NOMINAL := [
+# Keep the effect on screen when the crew shares its eight-word line.
+const SHORT_EFFECT := {
+	"surplus": "More pockets.", "lean": "Fewer pockets.",
+	"floodlit": "Beacons read far.", "blackout": "Beacons read near.",
+	"far_haul": "Check outer edges.", "overstock": "More outer pockets.",
+	"audit_flare": "Bright outer beacons.", "brownout": "Fewer, dimmer pockets.",
+}
+const OFFICE := [
 	"Hook the balloon. Pick one part.",
 	"Cracked walls come out of my pay.",
 	"Breaks require two wheels. Nice try.",
@@ -32,6 +41,10 @@ const NOMINAL := [
 	"Overhead freight has right of way.",
 	"Lost tools belong to whoever finds them.",
 	"Nobody signed for that dent.",
+]
+const NOMINAL := OFFICE + [
+	LockRows.CAMP.memo, LockRows.RELAY.memo, LockRows.SURGE.memo, LockRows.AMBUSH.memo,
+	LockRows.HAULER.memo, LockRows.SIGNAL.memo, LockRows.FREIGHT.memo, LockRows.STORM.memo,
 ]
 
 
@@ -73,7 +86,13 @@ static func _eligible(row: Dictionary, stage: int, authored: int) -> bool:
 	return not row.has("count_scale") or slots(row, stage, authored) != base_slots(stage, authored)
 
 
-static func pick(run_seed: int, stage: int, authored: int) -> Dictionary:
+static func _job_memo(run_seed: int, stage: int, enabled: bool) -> String:
+	if not enabled or stage < 1 or stage > ParkDefs.COUNT:
+		return ""
+	return LockRows.job(ParkDefs.of(stage).map, run_seed).get("memo", "")
+
+
+static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true) -> Dictionary:
 	if stage < 1:
 		return {}
 	var rng := RandomNumberGenerator.new()
@@ -83,14 +102,18 @@ static func pick(run_seed: int, stage: int, authored: int) -> Dictionary:
 	var offered := ROWS.filter(func(row): return _eligible(row, stage, authored))
 	if offered.is_empty():
 		return {}
-	return offered[rng.randi_range(0, offered.size() - 1)].duplicate(true)
+	var row: Dictionary = offered[rng.randi_range(0, offered.size() - 1)].duplicate(true)
+	var job := _job_memo(run_seed, stage, jobs_enabled)
+	if job != "":
+		row.line = job + " " + SHORT_EFFECT[row.id]
+	return row
 
 
 static func for_stage(run, terrain, stage: int) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
-	return pick(int(run.run_seed), stage, authored(map))
+	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true))
 
 
 static func _park_map(terrain, stage: int):
@@ -115,10 +138,13 @@ static func caption(row: Dictionary) -> String:
 	return "" if row.is_empty() else "%s: %s" % [row.word, row.line]
 
 
-static func memo(run_seed: int, stage: int, row: Dictionary) -> String:
+static func memo(run_seed: int, stage: int, row: Dictionary, jobs_enabled := true) -> String:
 	if not row.is_empty():
 		return caption(row)
-	return String(NOMINAL[absi(hash([run_seed, stage, "memo"])) % NOMINAL.size()])
+	var job := _job_memo(run_seed, stage, jobs_enabled)
+	if job != "":
+		return job
+	return String(OFFICE[absi(hash([run_seed, stage, "memo"])) % OFFICE.size()])
 
 
 const CURSE := {"id": "curse", "word": "Cursed Run", "line": "You shook on it. Nobody made you."}
@@ -138,7 +164,7 @@ static func card_line(run, terrain, stage: int, profile = null, pages: Array = [
 				adaptive = PilotStory.foreman_crown_line(int(run.run_seed), profile, pages, run)
 			if adaptive == "":
 				adaptive = PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run)
-		lines.append(adaptive if adaptive != "" else memo(int(run.run_seed), stage, row))
+		lines.append(adaptive if adaptive != "" else memo(int(run.run_seed), stage, row, run.get_meta("yard_jobs_enabled", true)))
 	return "  /  ".join(lines)
 
 
