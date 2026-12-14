@@ -63,8 +63,9 @@ func cub(skater: bool) -> ArrayMesh:
 	_oval(head, Vector3(0.78, 0.61, 0.61), fur, 11)
 	for side: float in [-1.0, 1.0]:
 		_oval(feet + Vector3(0.29 * side, 0.2, 0.09), Vector3(0.24, 0.2, 0.33), INK)
-		_oval(feet + Vector3(0.61 * side, 0.84, 0.08), Vector3(0.18, 0.47, 0.217), INK, 7, -1.16 * side)
-		_oval(feet + Vector3(0.98 * side, 1, 0.08), Vector3(0.2, 0.2, 0.2), fur)
+		if skater:
+			_oval(feet + Vector3(0.61 * side, 0.84, 0.08), Vector3(0.18, 0.47, 0.217), INK, 7, -1.16 * side)
+			_oval(feet + Vector3(0.98 * side, 1, 0.08), Vector3(0.2, 0.2, 0.2), fur)
 		var ear := head + Vector3(0.47 * side, 0.28, -0.03)
 		_turned(ear, Basis(Vector3.BACK, -0.38 * side), [[0, 0.28, fur], [0.26, 0.24, CREAM], [0.54, 0, CREAM]], 7)
 		_oval(ear + Vector3(0.06 * side, 0.21, 0.14), Vector3(0.134, 0.21, 0.083), FUR, 6, -0.38 * side)
@@ -73,6 +74,14 @@ func cub(skater: bool) -> ArrayMesh:
 		_oval(head + Vector3(0.12 * side, -0.18, 0.56), Vector3(0.23, 0.168, 0.16), CREAM, 7)
 	_eyes(head + Vector3(0, 0.036, 0.576), 0.297)
 	_oval(head + Vector3(0, -0.077, 0.705), Vector3(0.14, 0.105, 0.085), INK, 6)
+	return _finish()
+
+
+func sleeve() -> ArrayMesh:
+	_begin()
+	_oval(Vector3.UP * 0.29, Vector3(0.198, 0.44, 0.202), INK)
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[0.46, 0.2, ENAMEL], [0.59, 0.21, CREAM]], 8)
+	_oval(Vector3.UP * 0.7, Vector3(0.21, 0.23, 0.21), RUST)
 	return _finish()
 
 
@@ -118,6 +127,26 @@ func spray() -> ArrayMesh:
 	_begin()
 	_oval(Vector3.ZERO, Vector3(0.097, 0.19, 0.097), SKY, 6)
 	return _finish()
+
+
+func sparks(parent: Node3D, label: String, count: int, tint: Color) -> MultiMesh:
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1.35, 0, tint], [0, 0.63, CREAM], [1.35, 0, tint]], 4)
+	_turned(Vector3.ZERO, Basis(Vector3.BACK, PI / 2), [[-1, 0, tint], [0, 0.35, CREAM], [1, 0, tint]], 4)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = _finish()
+	batch.instance_count = count
+	batch.visible_instance_count = 0
+	var light := paint()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var view := MultiMeshInstance3D.new()
+	view.name = label
+	view.multimesh = batch
+	view.material_override = light
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(view)
+	return batch
 
 
 func teeter(parent: Node3D, at: Transform3D) -> MeshInstance3D:
