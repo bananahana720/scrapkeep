@@ -155,16 +155,34 @@ func _fuse_mask() -> void:
 
 
 func _fuse_mantle() -> void:
-	_block(Vector3(0.0, -0.12, -0.08), Vector3(1.07, 0.73, 1.13), Paint.VERDIGRIS, 0.0, 0.65)
-	for side in [-1.0, 1.0]:
-		var socket := Vector3(0.55 * side, -0.18, -0.06)
-		_block(socket, Vector3(0.25, 0.49, 0.78), Paint.CABLE, -0.19 * side)
-		_block(socket + Vector3(0.04 * side, 0.16, 0.0), Vector3(0.32, 0.33, 0.74), Paint.TURQUOISE, -0.19 * side, 0.88)
-		_block(socket + Vector3(0.05 * side, -0.17, 0.0), Vector3(0.28, 0.16, 0.61), Paint.AMBER, -0.19 * side)
-		_pin(socket + Vector3.BACK * 0.4, 0.15, 0.15, Paint.BRASS)
+	_block(Vector3(0.0, -0.12, -0.08), Vector3(0.94, 0.73, 1.13), Paint.VERDIGRIS)
+	_paint(Paint.CHARCOAL)
+	Geo.add_bevel_cyl(_surface, Vector3.ZERO, 0.27, 0.27, 1.55, 10, 0.04,
+		Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, -0.11, -0.06)))
 	_block(Vector3(0.0, 0.32, -0.17), Vector3(0.72, 0.23, 0.91), Paint.COPPER)
 	for slot in 3:
 		_block(Vector3(0.0, 0.46, 0.08 - 0.25 * slot), Vector3(0.57, 0.095, 0.13), Paint.SAND, 0.0, 0.72)
+
+
+func _fuse_shoulder() -> void:
+	_pin(Vector3.ZERO, 0.29, 0.81, Paint.CHARCOAL)
+	_pin(Vector3.ZERO, 0.19, 0.88, Paint.BRASS)
+	_pin(Vector3.ZERO, 0.105, 0.92, Paint.SLATE_INK)
+	_paint(Paint.OLD_VERDIGRIS)
+	Geo.add_bevel_box(_surface, Vector3(0.05, 0.21, 0.0), Vector3(0.52, 0.48, 0.98), 0.1)
+	_block(Vector3(0.06, 0.44, 0.0), Vector3(0.32, 0.09, 0.76), Paint.TURQUOISE, 0.0, 0.72)
+	for side in [-1.0, 1.0]:
+		_block(Vector3(0.29, 0.22, 0.15 * side), Vector3(0.09, 0.27, 0.13), Paint.CABLE, -0.22)
+		_block(Vector3(0.04, 0.26, 0.48 * side), Vector3(0.3, 0.08, 0.07), Paint.SAND, 0.0, 0.72)
+
+
+func _fuse_plunger() -> void:
+	_pin(Vector3.ZERO, 0.2, 0.4, Paint.CHARCOAL)
+	_pin(Vector3.ZERO, 0.12, 0.44, Paint.COPPER)
+	_block(Vector3(0.0, 0.42, 0.0), Vector3(0.21, 0.82, 0.23), Paint.BRASS)
+	_block(Vector3(0.0, 0.64, 0.0), Vector3(0.27, 0.23, 0.29), Paint.SLATE_INK)
+	_block(Vector3(0.0, 0.82, 0.0), Vector3(0.43, 0.22, 0.36), Paint.ICE, 0.0, 1.0)
+	_block(Vector3(0.0, 0.96, 0.0), Vector3(0.34, 0.12, 0.32), Paint.COPPER)
 
 
 func forge(design: String) -> ArrayMesh:
@@ -182,6 +200,10 @@ func forge(design: String) -> ArrayMesh:
 			_fuse_mask()
 		"FuseMantle":
 			_fuse_mantle()
+		"FuseShoulders":
+			_fuse_shoulder()
+		"FusePlungers":
+			_fuse_plunger()
 		"Treads":
 			_block(Vector3(0.0, 0.115, 0.0), Vector3(0.53, 0.23, 0.83), Paint.CHARCOAL)
 			_block(Vector3(0.0, 0.32, -0.09), Vector3(0.43, 0.44, 0.52), Paint.RUST)
