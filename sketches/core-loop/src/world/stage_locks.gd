@@ -3,6 +3,7 @@ extends Node3D
 const Contact := preload("res://src/movement/contact.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -45,6 +46,7 @@ var _sentry_landed := false
 var _sentry: WeakRef = null
 var _also_done := false
 var _job_left: Array = []
+var _first_stop := ""
 var _engaged_s := -1.0
 var _clock := 0.0
 var _refused_at := -INF
@@ -196,6 +198,37 @@ func job_remaining() -> Array:
 	return _job_left.duplicate()
 
 
+func job_words() -> String:
+	if _job_left.size() == 1 and _first_stop.is_empty():
+		return Objectives.yard_job(job_remaining())
+	var stop := job_target()
+	return "" if stop.is_empty() else Objectives.yard_step(stop)
+
+
+# Either order counts. Follow the live carrier, never an empty starting pad.
+func job_target() -> Dictionary:
+	if _job_left.size() != 2 and _first_stop.is_empty():
+		return {}
+	if lock_state != "armed" or _engaged_s >= 0.0 or not ctx.flow.sealed or not ctx.flow.in_stage():
+		return {}
+	var root = ctx.get("root")
+	var world = root.get("world") if root != null else null
+	if world == null or world.activities == null:
+		return {}
+	for id in _job_left:
+		for site in world.activities.sites:
+			if not is_instance_valid(site) or site.id != id or not site.visible or site.is_queued_for_deletion():
+				continue
+			if site.done or site.failed or site.pending_drop.is_finite():
+				continue
+			var target = site.brute if id == "hauler_bounty" else site
+			if target != site and (not _alive(target) or target.is_queued_for_deletion()):
+				continue
+			return {"kind": id, "step": 1 if _first_stop.is_empty() else 2,
+				"after": _first_stop, "at": target.global_position}
+	return {}
+
+
 func objective() -> String:
 	if lock_active():
 		return "Yard locked. Break the crew or ram through at top speed."
@@ -229,7 +262,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 		return
 	row = LockRows.row(String(map.title))
 	if run != null:
-		_job_left = LockRows.job(String(map.title), run.run_seed).get("needs", []).duplicate()
+		_job_left = LockRows.job(String(map.title), ParkDefs.rotation_seed(run)).get("needs", []).duplicate()
 	gate_open = gate_row().is_empty()
 	lock_state = "armed" if not lock_row().is_empty() else ""
 
@@ -246,6 +279,7 @@ func _clear() -> void:
 	_sentry = null
 	_also_done = false
 	_job_left.clear()
+	_first_stop = ""
 	_engaged_s = -1.0
 	_refused_at = -INF
 	_drop_wall()
@@ -279,6 +313,7 @@ func _on_activity_done(id: String, at: Vector3) -> void:
 		return
 	_job_left.erase(id)
 	if not _job_left.is_empty():
+		_first_stop = id
 		return
 	# A crew can stand down before the fight. Only beating the waves pays a yard win.
 	_also_done = true

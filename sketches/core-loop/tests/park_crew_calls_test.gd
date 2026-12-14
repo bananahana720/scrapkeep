@@ -1,6 +1,8 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
 const Flow := preload("res://src/core/flow.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -10,6 +12,9 @@ const Bubble := preload("res://src/ui/moss_bubble.gd")
 
 const CREWS := ["pump_crew", "flume_crew", "dig_crew", "caisson_crew", "roost_crew", "crown_watch"]
 const EVENTS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+
+const FRONTS := {2: "dust_squall", 4: "afternoon_monsoon", 6: "cloudburst"}
+const CLIMBS := {2: ["dam", "Brindle"], 4: ["pit", "Waking"], 6: ["islands", "Foreman"]}
 
 var t := T.new("park_crew_calls_test")
 
@@ -22,11 +27,21 @@ class Workshop extends Node:
 	var run := RunState.new()
 	var ctx := {"stages": ParkDefs, "profile": null}
 	var codex = null
+	var stop := {}
+	var opening = self
+	var live := false
+
+	func waits(_who: String) -> bool:
+		return live
+
+	func job_target() -> Dictionary:
+		return stop
 
 	func _ready() -> void:
 		add_child(events)
 		add_child(flow)
 		flow.state = Flow.STAGE
+		flow.gate = self
 
 
 func _initialize() -> void:
@@ -34,6 +49,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var rows := LoreRows.WORLD_CALLS.duplicate()
+	for handoff in LoreRows.YARD_HANDOFFS:
+		rows.append(handoff.merged({"on": "activity_done"}))
+	t.eq("all crew calls meet the story and word limits", PilotStory.validate_tables(
+		PilotStory.CHAPTERS, PilotStory.PAIRS, PilotStory.PATCH_TRAIL, PilotStory.FOREMAN_AXES,
+		rows, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER,
+		ClassDef.all().map(func(c): return c.id), Array(GameEvents.signal_names()), LoreRows.SPEAKERS.keys()), [])
 	var host := Workshop.new()
 	root.add_child(host)
 	var bubble := Bubble.new()
@@ -52,6 +74,10 @@ func _run() -> void:
 		t.check("crew waits for %s to land" % EVENTS[i], not bubble.visible)
 		host.events.event_started.emit(EVENTS[i])
 		_heard(bubble, CREWS[i], EVENTS[i])
+		host.events.run_started.emit("")
+		var alternate: String = ParkDefs.EVENT_RHYTHMS[ParkDefs.of(stage).map].alternate
+		host.events.event_started.emit(alternate)
+		_heard(bubble, CREWS[i], alternate)
 	host.events.run_started.emit("")
 	host.run.stage = 3
 	host.events.world_fact.emit("wall_crumbled", Vector3.ZERO)
@@ -62,8 +88,57 @@ func _run() -> void:
 		host.events.run_started.emit("")
 		host.events.activity_done.emit(job[1], Vector3.ZERO)
 		_heard(bubble, job[2], "%s on stage %d" % [job[1], job[0]])
+	for stage in FRONTS:
+		host.run.stage = stage
+		host.events.run_started.emit("")
+		host.events.event_started.emit(FRONTS[stage])
+		_heard(bubble, CREWS[stage - 1], FRONTS[stage])
+		var zone := "%d-2" % ParkDefs.world_of(stage)
+		var lines := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.kind == "exchange")
+		var intro := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.get("subject") == "warden")
+		t.check(zone + " carries the previous park into the first line", lines[0].text.to_lower().contains(CLIMBS[stage][0]))
+		t.check(zone + " the local crew answers", lines.any(func(r): return LoreRows.voice_of(r) == CREWS[stage - 1]))
+		t.check(zone + " the Warden sighting names the boss ahead", intro[0].text.contains(CLIMBS[stage][1]))
+	var before := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _handoffs(host, bubble, hz)
+	Engine.physics_ticks_per_second = before
 	host.free()
 	quit(t.verdict())
+
+
+func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
+	for route in [[4, "hold_the_relay", "enemy_camp"], [6, "hauler_bounty", "enemy_camp"], [6, "hold_the_relay", "hauler_bounty"]]:
+		host.run.stage = route[0]
+		for i in [1, 2]:
+			var done: String = route[i]
+			var other: String = route[3 - i]
+			var tag := "%d Hz %s to %s " % [hz, done, other]
+			var stop := {"step": 2, "kind": other, "after": done}
+			host.stop = stop
+			host.events.run_started.emit("")
+			host.events.activity_done.emit("cracked_cache", Vector3.ZERO)
+			t.check(tag + "unrelated work gives no directions", not bubble.visible)
+			host.events.activity_done.emit(done, Vector3.ZERO)
+			_heard(bubble, CREWS[host.run.stage - 1], tag)
+			var action: String = {"hauler_bounty": "hauler", "hold_the_relay": "relay", "enemy_camp": "camp"}[other]
+			t.check(tag + "names the live stop", bubble.text.to_lower().contains(action), bubble.text)
+			if i == 1 and host.run.stage == 4:
+				host.stop = {}
+				for frame in ceili((Bubble.FADE + 0.1) * hz):
+					await physics_frame
+				t.check(tag + "a finished job leaves the air", not bubble.visible)
+				host.stop = stop
+			host.events.run_started.emit("")
+			host.live = true
+			host.events.activity_done.emit(done, Vector3.ZERO)
+			t.check(tag + "respects the opening hold", not bubble.visible)
+			host.stop = {}
+			host.live = false
+			await process_frame
+			await process_frame
+			t.check(tag + "drops a queued direction if the job ended", not bubble.visible, bubble.text)
 
 
 func _heard(bubble: Bubble, who: String, cause: String) -> void:

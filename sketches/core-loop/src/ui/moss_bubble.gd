@@ -471,7 +471,16 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	return row
 
 
+func _job_target() -> Dictionary:
+	var gate = _game.flow.get("gate")
+	return gate.job_target() if gate != null and gate.has_method("job_target") else {}
+
+
 func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
+	if event == "activity_done" and not args.is_empty():
+		var handoff := LoreRows.job_handoff(String(args[0]), _job_target())
+		if not handoff.is_empty() and not _calls_played.has(handoff.id):
+			return handoff
 	_ensure_call_index()
 	var has_lore: bool = _calls_by_event.has(event)
 	var has_story: bool = _story_events.has(event)
@@ -507,6 +516,8 @@ func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
 
 
 func _call_holds(row: Dictionary) -> bool:
+	if row.has("next_stop"):
+		return row == LoreRows.job_handoff(row.after, _job_target())
 	if row.get("when", "") != "low_hull":
 		return true
 	return _game.run.hp > 0.0 and _game.run.hp < _game.run.max_hp * LoreRows.CALL_LOW_HULL
@@ -606,6 +617,9 @@ func _deliver_call(row: Dictionary) -> void:
 
 
 func _tick_call(delta: float) -> void:
+	if _call_up() and _on_air.has("next_stop") and not _call_holds(_on_air):
+		_on_air = {}
+		hush()
 	_call_quiet += delta
 	var combat := _in_combat()
 	if combat:

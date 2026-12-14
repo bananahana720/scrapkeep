@@ -96,6 +96,21 @@ static func activity_words(kind: String, called := "") -> String:
 	return called if called != "" else String(ROWS["find_activity"]["words"])
 
 
+const JOB_TAGS := {
+	"hold_the_relay": "Hold relay",
+	"hauler_bounty": "Stop hauler",
+	"enemy_camp": "Clear camp",
+}
+
+
+static func job_tag(target: Dictionary) -> String:
+	return "%s  %d/2" % [JOB_TAGS[target.kind], target.step]
+
+
+static func yard_step(target: Dictionary) -> String:
+	return "Skip the yard %d/2. %s." % [target.step, activity_words(target.kind)]
+
+
 static func yard_job(remaining: Array) -> String:
 	if remaining.is_empty():
 		return ""

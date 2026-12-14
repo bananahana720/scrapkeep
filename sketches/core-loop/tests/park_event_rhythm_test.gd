@@ -25,12 +25,24 @@ func _initialize() -> void:
 			firsts[warning] = true
 			t.check("%s gives a seeded opening before tier one" % def.map, warning >= first_s.x and warning <= first_s.y, str(warning))
 		t.check("%s opening varies" % def.map, firsts.size() > 1, str(firsts))
+		for alt in [true, false]:
+			# Use the opposite director seed so a dropped run choice cannot pass.
+			var selected := _director(7 if alt else 8, def.merged({"alternate_opening": alt}), map)
+			var expected: String = ParkDefs.EVENT_RHYTHMS[def.map]["alternate" if alt else "opening"]
+			selected.advance(1.0, FAR, Vector3.ZERO)
+			var facts := selected.advance(28.0, FAR, Vector3.ZERO)
+			t.check("%s honours the run's opening %s" % [def.map, expected], facts.any(func(f): return f.id == expected and f.kind == "announced"), str(facts.size()))
 		var reference := []
+		var other := []
 		for hz in [60, 90, 120]:
 			var observed := _timeline(stage, def, map, hz)
 			if reference.is_empty():
 				reference = observed
 			t.eq("%s warnings keep their order and second at %d Hz" % [def.map, hz], observed, reference)
+			var second := _timeline(stage, def, map, hz, 8)
+			if other.is_empty():
+				other = second
+			t.eq("%s alternate order and times at %d Hz" % [def.map, hz], second, other)
 			_reaction(def, map, hz)
 			_rising_threat(stage, def, map, hz)
 			_active_entry(def, map, hz)
@@ -50,9 +62,9 @@ func _first(seed_n: int, def: Dictionary, map: Map) -> int:
 	return -1
 
 
-func _timeline(stage: int, def: Dictionary, map: Map, hz: int) -> Array:
-	var label := "%s at %d Hz" % [def.map, hz]
-	var director := _director(7, def, map)
+func _timeline(stage: int, def: Dictionary, map: Map, hz: int, seed_n := 7) -> Array:
+	var label := "%s seed %d at %d Hz" % [def.map, seed_n, hz]
+	var director := _director(seed_n, def, map)
 	var warnings := []
 	var started := {}
 	var gap_s: Vector2i = ParkDefs.EVENT_RHYTHMS[def.map].gap_s
@@ -60,6 +72,13 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int) -> Array:
 	var spaced := true
 	var lead_ok := true
 	var opening: String = OPENERS[stage - 1]
+	if seed_n == 8:
+		var primary := opening
+		opening = ParkDefs.EVENT_RHYTHMS[def.map].alternate
+		var kinds := {}
+		for row in map.park.event_rows:
+			kinds[row.id] = row.kind
+		t.check(label + "changes the opening hazard", kinds.has(opening) and kinds[opening] != kinds[primary])
 	var front: String = map.park.weather_rows[1].id
 	var dt := 1.0 / hz
 	for frame in 100 * hz:
