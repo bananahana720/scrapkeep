@@ -1189,7 +1189,8 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	# Gravity takes back the launch pad's lift while the ball still races
 	# through the guide rings at the same horizontal speed.
 	var speed: float = player.state.planar_speed() if _launch_boost > 0.0 else player.state.speed()
-	var pts := _route.sample(delta, at, speed, tier, ball_dist, flare)
+	var wind := 0.0 if reduced or _motion.contact else _motion.wind
+	var pts := _route.sample(delta, at, speed, tier, ball_dist, flare, wind)
 	if pts.is_empty():
 		_streaks.clear()
 		return

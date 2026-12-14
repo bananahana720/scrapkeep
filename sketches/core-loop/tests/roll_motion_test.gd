@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-stiff-streamers -> [60 Hz tips dip on launch and curl back up on the dive]
+
 const T := preload("res://tests/support/t.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -58,6 +60,7 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_pace(hz)
+		_slipstream(hz)
 		_flanks(hz)
 		_tread(hz)
 		_movement(hz)
@@ -97,6 +100,32 @@ func _pace(hz: int) -> void:
 	t.check(label + "a warp leaves no bridge", trail.sample(dt, at + Vector3.UP * 30.0, 21.0, SpeedTier.FAST, 7.0).is_empty())
 	trail.clear()
 	t.check(label + "a fresh take has no previous momentum", trail.sample(dt, at, 12.0, SpeedTier.CRUISE, 7.0).is_empty() and trail.width() < 1.0)
+
+
+func _slipstream(hz: int) -> void:
+	var label := "%d Hz " % hz
+	var trail := RollTrail.new()
+	var dt := 1.0 / hz
+	var at := Vector3.ZERO
+	var path: Array[Vector3] = []
+	var wind := 0.0 if T.plant_active("--plant-stiff-streamers") else 1.0
+	var sprint := 0.0
+	for leg in [Vector3.FORWARD, Vector3(0.0, -0.8, -0.6)]:
+		for i in roundi(0.5 * hz):
+			at += leg * (18.0 * dt)
+			path = trail.sample(dt, at, 18.0, SpeedTier.FAST, 7.0)
+		sprint = at.distance_to(path[-1])
+		for i in roundi(0.2 * hz):
+			at += leg * (18.0 * dt)
+			path = trail.sample(dt, at, 18.0, SpeedTier.FAST, 7.0, 0.0, wind)
+		var bow := path[8] - path[0].lerp(path[-1], 8.0 / (path.size() - 1))
+		var tail := path[-1] - at
+		t.check(label + "wind stretches the wake without detaching its head", tail.length() > sprint + 0.78
+			and path[0].distance_to(at - leg * RollTrail.START) < 0.001, str(tail))
+		t.check(label + "tips dip on launch and curl back up on the dive",
+			bow.y > 0.075 if leg == Vector3.FORWARD else bow.y < -0.15, str(bow))
+	path = trail.sample(dt, at + Vector3.FORWARD * 18.0 * dt, 18.0, SpeedTier.FAST, 7.0)
+	t.check(label + "touchdown draws in the flight arc", path[0].distance_to(path[-1]) < sprint)
 
 
 func _framed(view: Transform3D, point: Vector3) -> Vector2:

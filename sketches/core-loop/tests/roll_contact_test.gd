@@ -1,5 +1,8 @@
 extends SceneTree
 
+# PLANT --plant-frozen-panel -> [60 Hz each turn carries the panel over the sloping crown]
+# PLANT --plant-broken-spray -> [60 Hz low spray follows the measured bank arc through a small skip]
+
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -50,6 +53,7 @@ func _run() -> void:
 		_flight(hz, contact, dust)
 		_water(hz, contact, dust)
 		_skips(hz, contact, dust, centre, up)
+		_bank_spray(hz, contact, centre, up)
 	floor_body.free()
 	bank.free()
 	contact.free()
@@ -161,12 +165,33 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 		and glass.get_instance_shader_parameter("airflow") == Vector4.ZERO)
 	mount.rotate_x(PI * 0.6)
 	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))
+	for hz in [60, 90, 120]:
+		_revolution(hz, mount, glass)
 	glass.show_speed(18.0, true)
 	t.check("reduced motion leaves the window clear", not glass.visible)
 	glass.show_speed(18.0, false)
 	glass.show_speed(0.0, false)
 	t.check("coming to rest leaves no tint", not glass.visible)
 	mount.basis = Basis.IDENTITY
+
+
+func _revolution(hz: int, mount: Node3D, glass: RollGlass) -> void:
+	var normal := Vector3(0.6, 0.8, 0.0)
+	var direction := Vector3(-0.48, 0.36, -0.8)
+	var axle := normal.cross(direction)
+	var stamp := -normal
+	var error := 0.0
+	if T.plant_active("--plant-frozen-panel"):
+		glass.top_level = true
+	for i in hz:
+		var phase := TAU * 3.0 * i / hz
+		mount.basis = Basis(axle, phase)
+		glass.show_speed(3.0 * TAU * Tuning.RADIUS, false)
+		var point := glass.global_basis * stamp
+		# On the chase side the plate climbs against travel to reach the crown.
+		var expected := -normal * cos(phase) - direction * sin(phase)
+		error = maxf(error, point.distance_to(expected))
+	t.check("%d Hz each turn carries the panel over the sloping crown" % hz, error < 0.001, str(error))
 
 
 func _diameter(contact: RollContact) -> float:
@@ -270,6 +295,45 @@ func _skips(hz: int, contact: RollContact, dust: GPUParticles3D, centre: Vector3
 	contact.clear()
 	contact.step(dt, foot + normal * 1.28, state)
 	t.check(label + "a flyby cannot start a scrape without contact", not dust.visible)
+	contact.clear()
+
+
+func _bank_spray(hz: int, contact: RollContact, centre: Vector3, normal: Vector3) -> void:
+	var label := "%d Hz " % hz
+	var dt := 1.0 / hz
+	var state := BallState.new()
+	var roll := RollResponse.new()
+	roll.kind = RollResponse.SLICK
+	state.velocity = Vector3.FORWARD * 11.0
+	state.grounded = true
+	state.contact_normal = normal
+	var foot := centre
+	roll.step(dt, foot + normal, state)
+	contact.step(dt, foot + normal, state, roll)
+	var miss := T.plant_active("--plant-broken-spray")
+	var continuity := true
+	for i in range(1, roundi(0.20 * hz) + 1):
+		state.grounded = i <= roundi(0.1 * hz)
+		foot += state.velocity * dt
+		var gap := 0.0 if state.grounded else (0.68 if miss else 0.47)
+		var at := foot + normal * (1.0 + gap)
+		roll.step(dt, at, state)
+		contact.step(dt, at, state, roll)
+		var spray: Vector4 = contact.get_instance_shader_parameter("spray")
+		var swath: Vector2 = contact.get_instance_shader_parameter("swath")
+		continuity = continuity and spray.w > 0.0 and Vector3(spray.x, spray.y, spray.z).is_equal_approx(Vector3.BACK)
+		continuity = continuity and absf(swath.x - i * dt * 11.0) < 0.01 and contact.global_position.distance_to(foot) < 0.01
+	t.check(label + "low spray follows the measured bank arc through a small skip", continuity)
+	state.grounded = true
+	foot += Vector3.FORWARD * 12.0
+	roll.step(dt, foot + normal, state)
+	contact.step(dt, foot + normal, state, roll)
+	t.eq(label + "a warp cannot bridge the bank with sand", contact.get_instance_shader_parameter("spray"), Vector4.ZERO)
+	foot += state.velocity * dt
+	roll.kind = RollResponse.METAL
+	roll.step(dt, foot + normal, state)
+	contact.step(dt, foot + normal, state, roll)
+	t.eq(label + "a metal deck takes no sand veil", contact.get_instance_shader_parameter("spray"), Vector4.ZERO)
 	contact.clear()
 
 

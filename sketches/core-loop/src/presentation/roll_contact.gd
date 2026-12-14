@@ -12,8 +12,10 @@ const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
 const REACH := 6.0
 const SETTLE := 0.20
-const SKIM_GAP := 0.38
+const SKIM_GAP := 0.56
 const SKIM_TIME := 0.34
+const SPRAY_LENGTH := 3.2
+const LOOSE := [RollResponse.SAND, RollResponse.SLICK, RollResponse.TAILINGS, RollResponse.BASALT]
 const EMIT := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -33,6 +35,8 @@ var _finish := -1
 var _weight := 0.0
 var _wet := false
 var _scrape := 0.0
+var _spray_length := 0.0
+var _spray_phase := 0.0
 
 
 func _init(dust: GPUParticles3D) -> void:
@@ -44,8 +48,10 @@ func _init(dust: GPUParticles3D) -> void:
 	var shade := ShaderMaterial.new()
 	shade.shader = SHADOW
 	shade.render_priority = -8
+	shade.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
 	patch.material = shade
 	mesh = patch
+	extra_cull_margin = SPRAY_LENGTH
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var row := EventKinds.juice("rolling")
 	_min_speed = row["min_speed"]
@@ -77,6 +83,7 @@ func clear() -> void:
 	_weight = 0.0
 	_wet = false
 	_scrape = 0.0
+	_end_spray()
 	_dust.set_instance_shader_parameter("scrape", 0.0)
 	set_instance_shader_parameter("water", false)
 	_dust.restart()
@@ -116,12 +123,13 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 		else:
 			normal = hit.normal
 			var gap := (at - (hit.position as Vector3)).dot(normal) - Tuning.RADIUS
-			_shadow(hit.position, normal, maxf(0.0, gap))
+			point = hit.position
 			# Brief skips along a steep bank still pull loose grit past the foot.
 			# Reuse the shadow hit. Neither the tread nor the contact state bridges air.
 			if _rolling and _air < SKIM_TIME and gap < SKIM_GAP and normal.y < 0.86 and _finish != RollResponse.WATER:
 				point = at - normal * (Tuning.RADIUS + gap)
 				scour = 1.0 - 0.55 * smoothstep(0.0, SKIM_GAP, gap)
+			_shadow(point, normal, maxf(0.0, gap))
 	var travel := state.velocity.slide(normal) if touching or scour > 0.0 else Vector3.ZERO
 	return _wake(delta, point, normal, travel, roll, scour)
 
@@ -132,6 +140,7 @@ func _finish_roll(roll: RollResponse) -> void:
 		_settled = false
 	if roll.kind == _finish:
 		return
+	_end_spray()
 	_finish = roll.kind
 	var tone: Color = RollResponse.SPRAY[_finish]
 	var mat := _dust.material_override as ShaderMaterial
@@ -179,18 +188,40 @@ func _scatter(roll: RollResponse, drive: float, count: int) -> void:
 		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)
 
 
+func _end_spray() -> void:
+	if _spray_length > 0.0:
+		set_instance_shader_parameter("spray", Vector4.ZERO)
+	_spray_length = 0.0
+	_spray_phase = 0.0
+
+
+# A thin veil bridges the foot to the separating puffs. Project it with the
+# shadow so it rides the bank even during a short skip between contacts.
+func _spray(stride: float, velocity: Vector3, scour: float) -> void:
+	if scour <= 0.0 or _finish not in LOOSE or stride <= 0.0:
+		_end_spray()
+		return
+	_spray_length = minf(SPRAY_LENGTH, _spray_length + stride)
+	_spray_phase = fposmod(_spray_phase + stride * 0.25, 1.0)
+	var back := -velocity.normalized()
+	set_instance_shader_parameter("spray", Vector4(back.x, back.y, back.z, _scrape))
+	set_instance_shader_parameter("swath", Vector2(_spray_length, _spray_phase))
+
+
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse, scour: float) -> bool:
 	var speed := velocity.length()
 	if _scrape != scour:
 		_scrape = move_toward(_scrape, scour, delta * 10.0)
 		_dust.set_instance_shader_parameter("scrape", _scrape)
 	if speed < _min_speed * (1.0 - 0.42 * scour) or WorldFx.on_water():
+		_end_spray()
 		_rolling = false
 		_tail = maxf(0.0, _tail - delta)
 		_dust.visible = _tail > 0.00001
 		return false
 	var start := not _rolling or point.distance_to(_dust.global_position) > 2.0 * speed * delta + Tuning.RADIUS
 	var previous := point if start else _dust.global_position
+	_spray(point.distance_to(previous), velocity, scour)
 	_dust.global_position = point
 	_dust.visible = true
 	_rolling = true
