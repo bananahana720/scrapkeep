@@ -53,6 +53,7 @@ var _queue: Array = []
 var _cards: Array = []
 var _slot := ""
 var _active := {}
+var _embers: Control
 var _calm_since := -1
 var _armed: Array = []
 var _paid := {}
@@ -97,8 +98,11 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	view = RewardView.new()
-	view.draw.connect(_draw_handoff)
 	layer.add_child(view)
+	_embers = Control.new()
+	_embers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_embers.draw.connect(_draw_handoff)
+	view.add_child(_embers)
 	var events = ctx.events
 	events.part_gained.connect(_on_part_gained)
 	if events.has_signal("maker_set_completed"):
@@ -478,6 +482,9 @@ func advance(delta: float) -> void:
 		_step_ceremony(now)
 	elif not _queue.is_empty():
 		_step_queue(now)
+	_embers.visible = _active.has("badge") and _active.phase == "build"
+	if _embers.visible:
+		_embers.queue_redraw()
 	if view.card.is_empty() and not _cards.is_empty() and _active.is_empty():
 		_next_card()
 	if not view.card.is_empty() and not view.card.get("ceremony", false) and WhyCallout.warden_fight_live(ctx.flow):
@@ -589,9 +596,9 @@ func _draw_handoff() -> void:
 		var at := ember_at(origin, screen, phase, index % 3)
 		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3)
 		var alpha := FlashGuard.alpha(1.0 - smoothstep(0.8, 1.0, phase))
-		Crest.glow(view, at, Vector2.ONE * 26 * span, Color(Crest.GOLD, alpha * 0.56))
-		view.draw_line(tail, at, Color(Crest.GOLD, alpha), 3.0 * span, true)
-		view.draw_circle(at, (3 + index % 3) * span, Color(Crest.IVORY, alpha))
+		Crest.glow(_embers, at, Vector2.ONE * 30 * span, Color(Crest.GOLD, alpha * 0.64))
+		_embers.draw_line(tail, at, Color(Crest.GOLD, alpha), 4.0 * span, true)
+		_embers.draw_circle(at, (3 + index % 3) * span, Color(Crest.IVORY, alpha))
 
 
 func _step_ceremony(now: int) -> void:
