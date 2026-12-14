@@ -45,9 +45,10 @@ func build(root: Node3D) -> void:
 	_begin()
 	for span in CROSS.size() - 1:
 		for row in RIDGE.size() - 1:
-			var colour := _stratum(span, row)
-			_panel(_point(span, row), _point(span + 1, row), _point(span + 1, row + 1), _point(span, row + 1),
-				colour, colour.darkened(0.04))
+			var wear := 0.048 * (1.0 + sin(span * 5.66 + row * 13.92))
+			for corner: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.ZERO, Vector2i.ONE, Vector2i.DOWN]:
+				var point := _point(span + corner.x, row + corner.y)
+				_vertex(point, _ground_cover(point, row + corner.y).darkened(wear))
 	_outcrop(Transform3D.IDENTITY)
 	var bank := Layout.ridge().affine_inverse() * Transform3D(Basis.from_scale(Vector3(1.31, 1.12, 1.09)), Layout.FERN_BANK)
 	bank = bank.translated_local(-REAR)
@@ -82,8 +83,16 @@ func build(root: Node3D) -> void:
 	for span in range(3, CROSS.size() - 3):
 		if absf(CROSS[span][0]) <= 3.5:
 			continue
-		for row in [4, 6, 11, 14]:
+		for row in [2, 4, 6, 11, 14, 16]:
 			_meadow(_point(span, row), span * 3.15 + row)
+	for side in [11, 13]:
+		for row in range(1, RIDGE.size() - 1):
+			var foot := _point(side, row)
+			var scatter := sin(foot.x * 7.4 + row * 23.1)
+			var stone := Vector3(0.23 + 0.12 * scatter, 0.088, 0.32 + 0.11 * scatter)
+			_oval(foot, stone, OCHRE.lerp(PATH, 0.47 + scatter * 0.44), 6)
+			if scatter > -0.2:
+				_meadow(foot.lerp(_point(side, row + 1), 0.4), row * 1.56)
 	_mount(ridge, "Canopy", _finish())
 	_perimeter(root, earth)
 	_tool.clear()
@@ -174,7 +183,15 @@ func flow_water(clock: float) -> void:
 	_water.set_shader_parameter("clock", clock)
 
 
-func _point(span: int, row: int) -> Vector3:
+static func trail_height(along: float) -> float:
+	for row in RIDGE.size() - 1:
+		if along >= RIDGE[row][0] and along <= RIDGE[row + 1][0]:
+			var fraction := inverse_lerp(RIDGE[row][0], RIDGE[row + 1][0], along)
+			return maxf(0.1, lerpf(_point(12, row).y, _point(12, row + 1).y, fraction))
+	return 0.1
+
+
+static func _point(span: int, row: int) -> Vector3:
 	var section: Array = CROSS[span]
 	var profile: Array = RIDGE[row]
 	var across: float = section[0]
@@ -189,16 +206,12 @@ func _point(span: int, row: int) -> Vector3:
 	return Vector3(across + lateral, high - burial, profile[0] * section[2] + along + offset * smoothstep(3.5, 9.7, absf(across)))
 
 
-func _stratum(span: int, row: int) -> Color:
-	var across: float = absf((CROSS[span][0] + CROSS[span + 1][0]) * 0.5)
-	var wear := 0.06 * (1.0 + sin(span * 5.66 + row * 13.92))
-	if across < 3.5:
-		return PATH.darkened(wear * 0.6)
-	if row >= 5 and row <= 12 and across < 16.8:
-		return TURF.lerp(MOSS, wear * 4.0 + (0.35 if row == 12 or row == 5 else 0.0))
-	if row == 3 or row == 14:
-		return PATH.darkened(0.14 + wear)
-	return (ROCK if row % 3 else OCHRE).darkened(wear)
+func _ground_cover(point: Vector3, row: int) -> Color:
+	var scatter := sin(point.x * 2.31 + point.z * 1.77)
+	var slope := minf(RIDGE[row][1], point.y * 0.55)
+	var grass := MOSS.lerp(TURF, clampf(slope * 0.86 + scatter * 0.26, 0.0, 1.0))
+	var loam := OCHRE.lerp(grass, smoothstep(-0.11, 0.54, slope + scatter * 0.18))
+	return PATH.lerp(loam, smoothstep(2.7, 5.05, absf(point.x) + 0.49 * scatter))
 
 
 func _rim(edge: int, layer: int) -> Vector3:

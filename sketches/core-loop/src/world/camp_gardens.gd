@@ -3,6 +3,7 @@ extends Node3D
 const Layout := preload("res://src/world/camp_layout.gd")
 const Meshes := preload("res://src/world/camp_garden_meshes.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")
+const Crossing := preload("res://src/world/camp_crossing.gd")
 const FOLLOWERS := 5
 const PADDLERS := 3
 
@@ -72,7 +73,12 @@ var _spray: MultiMesh
 var _ripples: MultiMesh
 var _bears: MultiMesh
 var _blankets: Array[Transform3D] = []
-var _skaters: MultiMesh
+var _crossing := Crossing.new()
+var _decks: MultiMesh
+var _riders: Array[MeshInstance3D] = []
+var _boots: MultiMesh
+var _legs: MultiMesh
+var _gloves: MultiMesh
 var _jumpers: MultiMesh
 var _sleeves: MultiMesh
 var _board: MeshInstance3D
@@ -132,9 +138,17 @@ func plant(hub) -> void:
 		rug.origin.y = maxf(0.0, hub.plaza_top(Vector2(row[0], row[1])))
 		rugs.set_instance_transform(_blankets.size(), rug)
 		_blankets.append(rug)
-	_skaters = _batch("BoardRace", play.cub(true), 3)
-	_jumpers = _batch("Tumblers", play.cub(false), 2)
-	_sleeves = _batch("Sleeves", play.sleeve(), 4)
+	var boot := play.boot()
+	_crossing.lay_out(self, _batch("WorkBoots", boot, Crossing.CREW.size() * 2))
+	var sleeve := play.sleeve()
+	_decks = _batch("BoardRace", play.deck(), Play.RIDERS.size())
+	_boots = _batch("SkateBoots", boot, Play.RIDERS.size() * 2)
+	_legs = _batch("SkateLegs", play.trouser(), Play.RIDERS.size() * 2)
+	_gloves = _batch("SkateGloves", sleeve, Play.RIDERS.size() * 2)
+	for row: Dictionary in Play.RIDERS:
+		_riders.append(play.rider(self, row))
+	_jumpers = _batch("Tumblers", play.cub(), 2)
+	_sleeves = _batch("Sleeves", sleeve, 4)
 	_board = play.teeter(self, Layout.ridge().translated_local(Layout.SPRING))
 	_sprint = Rally.new(Layout.TRACK, play.sparks(self, "WheelSparks", 21 + Rally.STREAM, Play.GOLD))
 	_spring = Rally.new(Layout.SPRING, play.sparks(self, "SpringSparks", 24 + Rally.STREAM, Play.SKY))
@@ -173,6 +187,7 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 		_skewer.rotation = Vector3(0.13 + 0.055 * sin(time * 3.5), 0.2 * sin(time * 2.3), 0.0)
 	_play_catch(time)
 	_picnic(time)
+	_crossing.walk(time)
 	_paddle(time)
 	var local := _to_ridge * visitor if visitor.is_finite() else Vector3.INF
 	_race(time, _sprint.step(time, local, motion))
@@ -230,24 +245,61 @@ func _paddle(time: float) -> void:
 
 
 func _race(time: float, turn: float) -> void:
-	var burst := TAU * smoothstep(0.0, 0.78, turn)
-	for index in _skaters.instance_count:
-		var angle := time * 1.98 + index * 1.66 + sin(time * 2.1 + index) * 0.25 + burst
-		var trick := clampf((turn - index * 0.09) * 2.1, 0.0, 1.0)
-		var hop := 4.0 * trick * (1.0 - trick)
-		var path := Vector3(cos(angle), 0, sin(angle)) * 2.98 + Vector3(3.51, 1.44, 0.0) * hop
-		var lap := _track.translated_local(path).rotated_local(Vector3.UP, -angle)
-		var carve := lap.rotated_local(Vector3.UP, TAU * smoothstep(0.09, 0.92, trick))
-		carve = carve.rotated_local(Vector3.BACK, 0.28 + 0.11 * sin(angle * 3.0) - hop * 0.6)
-		_skaters.set_instance_transform(index, carve.scaled_local(Vector3.ONE * (1.02 - 0.13 * index)))
+	var burst := sin(PI * turn)
+	for index in _riders.size():
+		var row: Dictionary = Play.RIDERS[index]
+		var phase := fposmod(time / row.period + row.delay, 1.0) if not _resting else 0.0
+		var angle := time * 1.76 + index * TAU / 3.0 - 0.16 * cos(TAU * phase) + burst * 0.63
+		var radius := 2.8 + 0.66 * sin(2.0 * angle + index * 1.8)
+		var path := Vector3(cos(angle), 0, sin(angle)) * radius
+		var lap := _track.translated_local(path).rotated_local(Vector3.UP, -angle + 0.35 * cos(angle * 2.0 + index * 1.8))
+		lap = _skate(index, row, lap, phase, burst)
 		if turn < 1.0:
 			for step in 7:
 				var tail := Vector3(0.18 * sin(time * 28.0 + step), 0.26 + 0.17 * cos(step * 2.4), -0.88 - 0.41 * step)
 				var size := (0.24 - step * 0.025) * sin(PI * sqrt(turn))
 				_sprint.sparks.set_instance_transform(index * 7 + step, lap.translated_local(tail).scaled_local(Vector3.ONE * size))
 	var cheer := sin(PI * clampf(2.2 * turn, 0.0, 1.0))
-	var umpire := _track.rotated_local(Vector3.UP, -time * 1.98 - burst).translated_local(Vector3.UP * (absf(sin(time * 6.0)) * 0.64 + cheer * 1.8))
+	var umpire := _track.rotated_local(Vector3.UP, -time * 1.76 - burst).translated_local(Vector3.UP * (absf(sin(time * 6.0)) * 0.64 + cheer * 1.8))
 	_ducklings.set_instance_transform(_ducklings.instance_count - 1, umpire)
+
+
+func _skate(index: int, row: Dictionary, lap: Transform3D, phase: float, burst: float) -> Transform3D:
+	var push := sin(PI * smoothstep(0.0, 0.29, phase))
+	var coil := sin(PI * smoothstep(0.23, 0.43, phase))
+	var flight := clampf((phase - 0.41) / 0.32, 0.0, 1.0)
+	var arc := 4.0 * flight * (1.0 - flight)
+	var catch := sin(PI * smoothstep(0.71, 0.88, phase))
+	var rebound := sin(PI * smoothstep(0.83, 1.0, phase))
+	var bend := 0.16 * push + 0.38 * coil + 0.4 * catch - 0.11 * rebound
+	var spin := TAU * smoothstep(0.06, 0.94, flight)
+	var flip: bool = row.trick == Play.Trick.FLIP
+	var manual := sin(PI * smoothstep(0.17, 0.77, phase)) if row.trick == Play.Trick.MANUAL else 0.0
+	lap.origin += Vector3.UP * (arc * (row.lift + 0.87 * burst)) + _track.basis.x * (2.42 * burst * arc)
+	var stance := lap.scaled_local(Vector3.ONE * row.size).translated_local(Vector3.UP * 0.35)
+	if row.trick == Play.Trick.SPIN:
+		stance = stance.rotated_local(Vector3.UP, spin)
+	stance = stance.translated_local(Vector3.UP * (0.37 * manual)).rotated_local(Vector3.RIGHT, -0.65 * manual - 0.21 * arc)
+	var deck := stance.rotated_local(Vector3.BACK, spin if flip else 0.0)
+	_decks.set_instance_transform(index, deck.translated_local(Vector3.DOWN * 0.35))
+	var tuck := 0.57 * arc if flip else 0.0
+	var body := stance.translated_local(Vector3.UP * (0.09 + tuck)).rotated_local(Vector3.RIGHT, bend + 0.34 * push + 0.39 * manual)
+	body = body.rotated_local(Vector3.BACK, 0.22 - 0.35 * push - 0.38 * arc)
+	_riders[index].transform = body.scaled_local(Vector3(1 + bend * 0.24, 1 - bend, 1))
+	for limb in 2:
+		var side := 1.0 if limb else -1.0
+		var kick := push if limb else 0.0
+		var foot := Vector3(side * 0.24 + kick * 0.55, 0.1 + tuck - 0.44 * kick, -side * 0.26 - 0.78 * kick)
+		_boots.set_instance_transform(index * 2 + limb, stance.translated_local(foot).rotated_local(Vector3.RIGHT, 0.8 * kick))
+		var ankle := stance * (foot + Vector3.UP * 0.18)
+		var leg := _riders[index].transform * Vector3(side * 0.22, 0.48, 0.0) - ankle
+		var axes := Basis(Quaternion(Vector3.UP, leg.normalized())).scaled_local(Vector3(row.size, leg.length(), row.size))
+		_legs.set_instance_transform(index * 2 + limb, Transform3D(axes, ankle))
+		var arm := _riders[index].transform.translated_local(Vector3(0.39 * side, 0.83, 0.06))
+		var lift := 2.51 - 1.87 * arc + 0.83 * side * manual + 1.36 * side * tuck
+		arm = arm.rotated_local(Vector3.RIGHT, 1.28 * push * side - 1.09 * bend)
+		_gloves.set_instance_transform(index * 2 + limb, arm.rotated_local(Vector3.BACK, -side * lift))
+	return lap
 
 
 func _tumble(time: float, turn: float) -> void:

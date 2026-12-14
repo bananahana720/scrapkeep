@@ -137,6 +137,50 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.check("reduced motion parks the board", is_zero_approx(board.rotation.z))
 	_t.eq("reduced motion settles the water", waves.multimesh.visible_instance_count, 0)
 	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
+	_check_crossing(gardens)
+	_check_skates(gardens)
+
+
+func _check_crossing(gardens: Node3D) -> void:
+	var local := CampLayout.ridge().affine_inverse()
+	var porters := gardens.find_children("Porter*", "MeshInstance3D", true, false)
+	_t.eq("five workers share the footpath", porters.size(), 5)
+	for worker: MeshInstance3D in porters:
+		var rest := worker.transform
+		var travel := AABB(local * worker.position, Vector3.ZERO)
+		for beat in 55:
+			gardens.step(beat * 0.5, true)
+			travel = travel.expand(local * worker.position)
+		_t.check("%s crosses the plaza or carries letters over the ridge" % worker.name,
+			(travel.position.x < -7 and travel.end.x > 13 and travel.end.z > 16) or
+			(travel.position.z < -12 and travel.end.z > 22 and travel.end.y > 1.8), str(travel))
+		gardens.step(28.0, false)
+		_t.check("reduced motion parks %s" % worker.name, worker.transform.is_equal_approx(rest))
+
+
+func _check_skates(gardens: Node3D) -> void:
+	var riders := gardens.find_children("Rider*", "MeshInstance3D", true, false)
+	_t.eq("each deck has a rider", riders.size(), 3)
+	for hz: int in [60, 90, 120]:
+		var peaks := {}
+		var landed := {}
+		var recovered := {}
+		for tick in 3 * hz:
+			gardens.step(float(tick) / hz, true)
+			for rider: MeshInstance3D in riders:
+				var height := rider.position.y - CampLayout.TRACK.y
+				if height > 1.2:
+					peaks[rider.name] = maxf(height, peaks.get(rider.name, 0.0))
+				elif peaks.has(rider.name) and rider.basis.y.length() < 0.68:
+					landed[rider.name] = true
+				elif landed.has(rider.name) and rider.basis.y.length() > 0.91:
+					recovered[rider.name] = true
+		_t.check("two high tricks and a low wheelie at %d Hz" % hz, peaks.size() == 3 and
+			peaks.Rider0 > 2.4 and peaks.Rider1 > 2.4 and peaks.Rider2 < 1.7, str(peaks))
+		_t.eq("all three compress and recover after landing at %d Hz" % hz, recovered.size(), 3)
+		gardens.step(3.0, false)
+		for rider: MeshInstance3D in riders:
+			_t.check("reduced motion grounds %s" % rider.name, rider.position.y < CampLayout.TRACK.y + 0.5)
 
 
 func _check_rally(gardens: Node3D) -> void:
@@ -308,6 +352,8 @@ func _check_fetch() -> void:
 	yard.add_child(toy)
 	var fetch := Fetch.new(pen, dog, toy)
 	var bubble := yard.get_node("PlayFetch") as MeshInstance3D
+	var paper := bubble.material_override as StandardMaterial3D
+	_t.check("the billboard preserves a small throw icon", paper.billboard_keep_scale and bubble.scale.x < 0.7)
 	var ground := _hub.piece("camp_pet_pen").get_node("FetchYard") as MeshInstance3D
 	_t.check("the yard and sill are a single painted surface", ground.mesh.get_surface_count() == 1 and ground.get_child_count() == 0)
 	var home := dog.transform
@@ -329,6 +375,8 @@ func _check_fetch() -> void:
 			fetch.step(1.0 / hz, 1.0 + float(tick) / hz, visitor, true)
 			held = held and bubble.visible and not fetch.fetching() and toy.position.distance_to(dog.transform * mouth.position) < 0.35
 		_t.check("the invitation waits for input at %d Hz" % hz, held and dog.basis.z.normalized().dot(dog.position.direction_to(visitor)) > 0.9)
+		var cue := pen.affine_inverse() * bubble.position
+		_t.check("the throw icon sits outside the dog, away from the door", absf(cue.x) > absf(beside.x) + 0.9 and cue.x * beside.x > 0.0)
 		fetch.throw_ball(visitor)
 		_t.check("the bubble clears on a throw", fetch.fetching() and not bubble.visible)
 		var leap := 0.0
