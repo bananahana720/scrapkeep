@@ -18,14 +18,17 @@ func build(cached: Callable, pivots: Array) -> void:
 	steel.vertex_color_is_srgb = true
 	steel.metallic = 0.44
 	steel.roughness = 0.52
+	# The casting already has face UVs for the metal and its wear.
+	steel.uv1_triplanar = false
+	steel.uv2_triplanar = false
 	_cover = _piece(self, "WindingHouse", cached.call("winding_house", _house), steel)
 	_cover.position.z = -1.1
-	_piece(_cover, "Grille", cached.call("winding_grille", _grille), Palette.solid(Palette.AMBER, 0.9))
+	_piece(_cover, "Grille", cached.call("winding_grille", _grille), Palette.solid(Palette.AMBER, 0.9, false))
 	for i in pivots.size():
 		var rotor := _piece(self, "Winch%d" % i, cached.call("crane_winch", _winch), steel)
 		rotor.position = pivots[i] - position
 		rotor.rotation.z = -signf(rotor.position.x) * PI * 0.5
-		var coil := Palette.solid(Palette.AMBER, 0.16)
+		var coil := Palette.solid(Palette.AMBER, 0.16, false)
 		_piece(rotor, "Coil", cached.call("winch_coil", _coil), coil)
 		_winches.append(rotor)
 		_mounts.append(rotor.position)
@@ -66,6 +69,10 @@ func _lower_cover() -> void:
 	_cover.visible = recess < 1.0
 
 
+func covers_core() -> bool:
+	return visible and _fold == 0.0 and _drop == 0.0
+
+
 func wind(i: int, hazard, calm: bool) -> void:
 	var winding := 0.0
 	var angle := 0.0
@@ -78,14 +85,18 @@ func wind(i: int, hazard, calm: bool) -> void:
 	var side := signf(_winches[i].position.x)
 	var mount := Basis(Vector3.FORWARD, side * PI * 0.5)
 	_winches[i].basis = mount if calm else mount * Basis(Vector3.UP, angle)
-	_coils[i].emission_energy_multiplier = FlashGuard.spike(0.16, 0.16 + 1.9 * winding)
+	var energy := FlashGuard.spike(0.16, 0.16 + 1.9 * winding)
+	if not is_equal_approx(_coils[i].emission_energy_multiplier, energy):
+		_coils[i].emission_energy_multiplier = energy
 
 
-static func _piece(parent: Node3D, label: String, shape: ArrayMesh, surface: Material) -> MeshInstance3D:
+static func _piece(parent: Node3D, label: String, shape: ArrayMesh, surface: StandardMaterial3D) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = label
 	part.mesh = shape
 	part.material_override = surface
+	if surface.emission_enabled:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
 	return part
 
@@ -163,5 +174,7 @@ static func _turn(st: SurfaceTool, at: Vector3, scale_xz: Vector2, sides: int, p
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var n := (b - a).cross(c - a).abs()
 	for p in [a, b, c]:
-		st.set_uv(Vector2(p.x, p.z) if n.y >= maxf(n.x, n.z) else Vector2(p.z if n.x > n.z else p.x, p.y))
+		var uv := Vector2(p.x, p.z) if n.y >= maxf(n.x, n.z) else Vector2(p.z if n.x > n.z else p.x, p.y)
+		st.set_uv(uv)
+		st.set_uv2(uv)
 		st.add_vertex(p)

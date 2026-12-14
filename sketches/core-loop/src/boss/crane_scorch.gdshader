@@ -36,6 +36,10 @@ void fragment() {
 	float pole = clamp(round(track.x / pitch), -1.0, 1.0);
 	float weight = 1.0 - 0.60 * abs(pole);
 	float x = track.x - pole * pitch;
+	// The widest soot edge is 1.25 + 0.75, with at most 0.14 m of sideways jitter.
+	if (since >= passage.z || abs(x) > 2.0 * weight + 0.14) {
+		discard;
+	}
 	float flake = grain(track * vec2(3.9, 1.65));
 	float grit = grain(track * vec2(18.0, 5.0));
 	float rough = 0.52 * flake + 0.23 * grit;

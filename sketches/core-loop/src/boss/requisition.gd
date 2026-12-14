@@ -1073,11 +1073,12 @@ func _apply_phase_visuals(delta: float) -> void:
 	step_radiators(delta)
 	if _drive != null:
 		_drive.expose_core(_staggered and _phase == 1, calm, delta)
+		_exposed_core.visible = _phase != 1 or not _drive.covers_core()
 	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
 	for slat in _furnace_louvers:
 		var sgn: float = float(slat.get_meta("side"))
 		slat.rotation.z = sgn * louver_rad
-	if _exposed_core != null:
+	if _exposed_core != null and _exposed_core.visible:
 		var lift := 0.95 if (_phase >= 3 or _staggered) else (0.35 if _phase == 2 else 0.0)
 		_exposed_core.position.y = DECK + 0.25 + lift
 		for petal in _exposed_petals:
