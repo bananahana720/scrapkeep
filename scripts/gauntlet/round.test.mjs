@@ -216,17 +216,23 @@ test("the judge brief names only the packs and the lane criteria", () => {
   );
 });
 
-test("films are keyed by the game tree and lane script, so tooling commits reuse them", () => {
+test("films are keyed by the game tree, lane script and capture tooling, so other tooling commits reuse them", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-film-"));
   try {
     const { commit } = scratchRepo(dir);
     mkdirSync(path.join(dir, "sketches", "core-loop"), { recursive: true });
+    mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true });
     const first = commit("sketches/core-loop/game.gd", "extends Node\n", "game");
     const tooling = commit("a.txt", "2\n", "tooling only");
+    const flags = commit("scripts/dev-console.mjs", "// boot sync\n", "capture flags");
+    const resolver = commit("scripts/lib/godot-runtime.mjs", "// binary\n", "godot resolver");
     const game = commit("sketches/core-loop/game.gd", "extends Node3D\n", "game change");
     assert.equal(filmKey("roll", first, dir), filmKey("roll", tooling, dir));
-    assert.notEqual(filmKey("roll", tooling, dir), filmKey("roll", game, dir));
+    assert.notEqual(filmKey("roll", tooling, dir), filmKey("roll", flags, dir));
+    assert.notEqual(filmKey("roll", flags, dir), filmKey("roll", resolver, dir));
+    assert.notEqual(filmKey("roll", resolver, dir), filmKey("roll", game, dir));
     assert.notEqual(filmKey("roll", game, dir), filmKey("impact", game, dir));
+    assert.notEqual(filmKey("roll", game, dir, "eyes a"), filmKey("roll", game, dir, "eyes b"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
