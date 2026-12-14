@@ -1983,6 +1983,61 @@
    }
   },
   {
+   "id": "rim_cut",
+   "path": "res://assets/models/dig/rim_cut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Faulted canopy and work lights above the pit descent."
+   }
+  },
+  {
+   "id": "rim_drive",
+   "path": "res://assets/models/dig/rim_drive.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Excavated machinery in the west bank."
+   }
+  },
+  {
+   "id": "rim_horizon",
+   "path": "res://assets/models/dig/rim_horizon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Far escarpment beyond the playable rim."
+   }
+  },
+  {
+   "id": "rim_lower",
+   "path": "res://assets/models/dig/rim_lower.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks above the wash."
+   }
+  },
+  {
+   "id": "rim_upper",
+   "path": "res://assets/models/dig/rim_upper.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks at the top of the spoil dump."
+   }
+  },
+  {
    "id": "breach_rim_sector",
    "path": "res://assets/models/dig_mechanical/breach_rim_sector.glb",
    "class": "prop",
