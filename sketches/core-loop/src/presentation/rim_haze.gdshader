@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_front, blend_mix, depth_draw_never, depth_test_disabled, fog_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float extinction = .011;
+uniform float opacity_limit = 1.0;
 varying vec3 eye;
 varying vec3 back;
 
@@ -31,5 +33,7 @@ void fragment() {
 	float density = max(0.0, 1.0 - dot(mid, mid));
 	float depth = max(0.0, stop - max(start, 46.0));
 	ALBEDO = mix(vec3(.002, .006, .019), vec3(.011, .037, .073), smoothstep(-.45, .54, mid.y));
-	ALPHA = 1.0 - exp(-.011 * depth * density);
+	// Looking back across the pit, a distant pocket of dust dissolves into the room.
+	float near_bank = 1.0 - smoothstep(76.0, 325.0, start);
+	ALPHA = near_bank * min(opacity_limit, 1.0 - exp(-extinction * depth * density));
 }

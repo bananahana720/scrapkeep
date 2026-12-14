@@ -16,7 +16,7 @@ var _drive: Skeleton3D
 var _crank: int
 var _rod: int
 var _crosshead: int
-var _rail := Curve3D.new()
+var _rail: Curve3D
 var _skips: MultiMesh
 var _lead_skip: Node3D
 var _exhaust: ShaderMaterial
@@ -33,6 +33,10 @@ class LightPools extends MultiMeshInstance3D:
 		var tone := colour.srgb_to_linear()
 		tone.a = energy
 		_tints.append(tone)
+
+	func move_pool(i: int, at: Vector3) -> void:
+		volumes[i].origin = at
+		multimesh.set_instance_transform(i, volumes[i])
 
 	func build(globe: Mesh) -> void:
 		var batch := MultiMesh.new()
@@ -68,8 +72,8 @@ static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 	cut._connect_pump(drive_advanced)
 
 
-func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
-	var pins := find_children("HaulPin_*", "Node3D", true, false)
+static func rail_loop(pins: Array[Node]) -> Curve3D:
+	var curve := Curve3D.new()
 	pins.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	var points := PackedVector3Array()
 	# The gallery is authored in the cut's local frame. Parks may be built off-tree.
@@ -78,7 +82,12 @@ func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
 	# The rail is a closed Catmull-Rom spline. Convert the tangents to cubic Bezier handles.
 	for i in points.size() + 1:
 		var handle := (points[(i + 1) % points.size()] - points[i - 1]) / 6.0
-		_rail.add_point(points[i % points.size()], -handle, handle)
+		curve.add_point(points[i % points.size()], -handle, handle)
+	return curve
+
+
+func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
+	_rail = rail_loop(find_children("HaulPin_*", "Node3D", true, false))
 	_skips = MultiMesh.new()
 	_skips.transform_format = MultiMesh.TRANSFORM_3D
 	_skips.mesh = bucket.mesh
@@ -135,11 +144,11 @@ func _turn(seconds: float) -> void:
 			_lead_skip.transform = pose
 
 
-# The rock carries static light in UV. Project the pools and the lead skip's
-# moving light onto the road without pairing new lights with combat particles.
-static func _work_lights(cut: Node3D) -> void:
+# Project the lamp pools onto cinder without pairing new lights with combat particles.
+static func spill_mesh(soft_near_m := 0.0) -> SphereMesh:
 	var projection := ShaderMaterial.new()
 	projection.shader = Spill
+	projection.set_shader_parameter("soft_near_m", soft_near_m)
 	projection.set_shader_parameter("grit", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
 	projection.set_shader_parameter("cracks", load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png"))
 	var globe := SphereMesh.new()
@@ -149,6 +158,11 @@ static func _work_lights(cut: Node3D) -> void:
 	globe.radial_segments = 16
 	globe.rings = 8
 	globe.material = projection
+	return globe
+
+
+static func _work_lights(cut: Node3D) -> void:
+	var globe := spill_mesh()
 	var pools := LightPools.new()
 	pools.name = "WorkLights"
 	for socket: Node3D in cut.find_children("Flood_*", "Node3D", true, false):

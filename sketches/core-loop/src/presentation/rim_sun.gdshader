@@ -3,6 +3,7 @@ render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabl
 #include "res://assets/shaders/env_weathering.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float clearance = 0.0;
 varying vec3 eye;
 varying vec3 back;
 varying flat float fade;
@@ -13,6 +14,9 @@ void vertex() {
 	back = VERTEX;
 	lamp = INSTANCE_CUSTOM.r;
 	fade = 1.0 - smoothstep(220.0, 250.0, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
+	if (fade == 0.0) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {
@@ -25,7 +29,7 @@ void fragment() {
 	float span = sqrt(radial * stretch);
 	float z = texture(scene_depth, SCREEN_UV).r;
 	vec4 surface = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
-	float start = max(0.0, middle - span);
+	float start = max(clearance, middle - span);
 	float depth = length(surface.xyz) / max(surface.w, .00001);
 	float stop = min(depth, middle + span);
 	float thickness = max(stop - start, 0.0);
@@ -45,8 +49,12 @@ void fragment() {
 	if (lamp > .5) {
 		float cone = 1.0 - smoothstep(.29, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
 		dust *= cone * 1.86;
+		if (clearance > 0.0) {
+			dust *= .55 * smoothstep(.16, .67, gaps);
+		}
 		streak = (.55 + .63 * gaps) * (.7 + .5 * haze);
 	}
 	ALBEDO = mix(vec3(1.0, .65, .38), vec3(1.0, .49, .14), lamp);
-	ALPHA = fade * (dust + .20 * pool * pool) * (.14 + streak);
+	float weight = smoothstep(0.0, max(.02, clearance * 1.5), thickness);
+	ALPHA = weight * fade * (dust + .20 * pool * pool) * (.14 + streak);
 }

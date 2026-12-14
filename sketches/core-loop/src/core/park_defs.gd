@@ -62,6 +62,8 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042}
+const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056}
 const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
 const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
 # Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
@@ -85,9 +87,10 @@ const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
-	"park_pit": {"ground": QUARRY_GROUND, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
+	"park_pit": {"ground": QUARRY_GROUND, "gallery": COPPER_GALLERY, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"ground": SINKHOLE_GROUND, "cartway": SINKHOLE_CARTWAY, "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
+	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
+		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
 }

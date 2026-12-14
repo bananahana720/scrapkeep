@@ -15,6 +15,7 @@ const MIDDLE_PLATES := [
 func _init() -> void:
 	super()
 	title = STATION_NAMES.dig_deep
+	scatter["gallery"] = ParkDefs.BASALT_GALLERY
 	scatter["mix"] = {"long": 3, "scoop": 8, "rubble": 12, "strut": 2, "cart": 1, "shell": 6}
 	scatter["relief"] = {"sub": 2, "amp": 0.14, "period": 2.6, "shade": 0.4, "seed": "relief_dig_deep"}
 	scatter["kit"] = [

@@ -1983,6 +1983,39 @@
    }
   },
   {
+   "id": "pit_haulage",
+   "path": "res://assets/models/dig/pit_haulage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Suspended trolley, ore bin, hoist cradles and rail."
+   }
+  },
+  {
+   "id": "pit_lodes",
+   "path": "res://assets/models/dig/pit_lodes.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Pendant ore beds with fractured cores of blue mineral."
+   }
+  },
+  {
+   "id": "pit_vault",
+   "path": "res://assets/models/dig/pit_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Windlass, paired ore cages and the vault above the shaft."
+   }
+  },
+  {
    "id": "rim_cut",
    "path": "res://assets/models/dig/rim_cut.glb",
    "class": "park_large",
@@ -2068,6 +2101,39 @@
    "provenance": {
     "recipe": "tools/blender/rim_cut.py",
     "note": "Fluted limestone, exposed mineral seams and suspended work lights over the wash."
+   }
+  },
+  {
+   "id": "sinkhole_haulage",
+   "path": "res://assets/models/dig/sinkhole_haulage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Suspended trolley, ore bin, hoist cradles and rail."
+   }
+  },
+  {
+   "id": "sinkhole_lodes",
+   "path": "res://assets/models/dig/sinkhole_lodes.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Pendant ore beds with fractured cores of blue mineral."
+   }
+  },
+  {
+   "id": "sinkhole_vault",
+   "path": "res://assets/models/dig/sinkhole_vault.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/mine_gallery.gd",
+   "provenance": {
+    "recipe": "tools/blender/mine_galleries.py",
+    "note": "Windlass, paired ore cages and the vault above the shaft."
    }
   },
   {

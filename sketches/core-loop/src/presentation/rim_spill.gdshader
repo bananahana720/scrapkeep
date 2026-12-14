@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabled, fog_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float soft_near_m = 0.0;
 uniform sampler2D grit : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cracks : hint_normal, filter_linear_mipmap, repeat_enable;
 varying flat vec4 tint;
@@ -12,6 +13,9 @@ void vertex() {
 	centre = MODEL_MATRIX[3].xyz;
 	tint = INSTANCE_CUSTOM;
 	tint.a *= 1.0 - smoothstep(215.0, 245.0, distance(centre, CAMERA_POSITION_WORLD));
+	if (tint.a == 0.0) {
+		VERTEX = vec3(0.0);
+	}
 	vec3 radius = MODEL_MATRIX[0].xyz;
 	inverse_reach_squared = 1.0 / dot(radius, radius);
 }
@@ -36,5 +40,9 @@ void fragment() {
 	float floor_weight = .12 + .88 * smoothstep(.02, .87, abs(slope.y));
 	float weight = mix(delta.y * .61, max(dot(n, delta), 0.0), .66) / max(30.0, dot(delta, delta));
 	ALBEDO = tint.rgb * tint.w * diffuse * weight;
-	ALPHA = floor_weight * fall * fall * smoothstep(0.0, 2.5, delta.y);
+	// A broad pool is bounce on the ground. Keep it off the pilot and the near face of a wall.
+	float d2 = dot(v.xyz, v.xyz);
+	float near = soft_near_m * v.w;
+	float deep = d2 / max(d2 + near * near, .000001);
+	ALPHA = deep * floor_weight * fall * fall * smoothstep(0.0, 2.5, delta.y);
 }

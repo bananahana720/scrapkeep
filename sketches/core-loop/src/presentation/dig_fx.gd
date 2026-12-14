@@ -91,6 +91,8 @@ func _build_subterranean_motes() -> void:
 	var view := MultiMeshInstance3D.new()
 	view.name = "DigSubterraneanMotes"
 	view.multimesh = mm
+	# The shader repeats the same 28 embers through the whole mine.
+	view.custom_aabb = AABB(Vector3(-900, -180, -900), Vector3(1800, 480, 1800))
 	view.material_override = mat
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rng := RandomNumberGenerator.new()
@@ -120,6 +122,16 @@ func _make_mote_material() -> ShaderMaterial:
 render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
 uniform sampler2D slag_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec3 ink_colour : source_color = vec3(0.11, 0.08, 0.06);
+
+void vertex() {
+	// Wrap only when the ember has faded. Nearby embers stay in world space as the rider passes.
+	vec3 cell = vec3(84.0, 34.0, 84.0);
+	vec3 offset = (MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD - vec3(0, 6, 0)) / cell;
+	vec3 repeat_offset = floor(offset + .5);
+	vec3 edge = abs(offset - repeat_offset);
+	VERTEX *= 1.0 - smoothstep(.34, .50, max(edge.x, max(edge.y, edge.z)));
+	MODELVIEW_MATRIX[3].xyz -= mat3(VIEW_MATRIX) * (repeat_offset * cell);
+}
 
 void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
