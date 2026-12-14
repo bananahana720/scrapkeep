@@ -132,6 +132,7 @@ static func is_fodder_word(id: String) -> bool:
 	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
 const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "fused": 0.22}
+const HULL_CLEARANCE := 1.65
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
 const SMASH_WORD_MPS := [22.0, 12.0]
@@ -836,13 +837,13 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		var half := _half_height(cam, ball)
 		var first_side := 1.0 if right_of_ball else -1.0
 		if id in HULL_WORDS:
-			var reach := maxf(1.55, half * 0.38)
 			var screen_ball := cam.unproject_position(ball)
-			var gap := reach * cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
+			var gap := HULL_CLEARANCE * cam.get_viewport().get_visible_rect().size.y / (2.0 * half)
 			avoid.append(Rect2(screen_ball - Vector2.ONE * gap, Vector2.ONE * gap * 2.0))
 			kinds.append("hull")
-			for direction in [first_side, -first_side]:
-				spots.push_front([ball - side * (reach + 0.05) * direction + cam.global_basis.y * half * 0.25, direction < 0.0])
+			for drop in [0.0, 0.25]:
+				for direction in [-first_side, first_side]:
+					spots.push_front([ball + side * (HULL_CLEARANCE + 0.05) * direction + cam.global_basis.y * half * drop, direction > 0.0])
 		for drop in [0.0, SPOT_DROP, -SPOT_DROP, 2.0 * SPOT_DROP, -2.0 * SPOT_DROP]:
 			for sgn in [first_side, -first_side]:
 				var near := clear_of_lane(ball + side * half * SPOT_BESIDE * beside_mult * sgn - cam.global_basis.y * half * drop)
@@ -1183,7 +1184,7 @@ func _draw_word(slot: Dictionary) -> void:
 		if hull_word:
 			var ball: Vector3 = player.shown_position()
 			var away := float(slot["away"])
-			var gap := maxf(1.55 / _half_height(cam, ball), 0.38) * half
+			var gap := HULL_CLEARANCE * half / _half_height(cam, ball)
 			var screen := cam.unproject_position(at)
 			var separation := (screen.x - cam.unproject_position(ball).x) * away / px_per_m
 			at += basis.x * away * maxf(0.0, gap + width_m * scale * 0.5 - separation)
