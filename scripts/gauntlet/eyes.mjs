@@ -128,16 +128,22 @@ export function runFilm(
     pauseMs = 2000,
     platform = process.platform,
     table = () => (existsSync(LOCK_TABLE) ? readFileSync(LOCK_TABLE, "utf8") : ""),
+    ahead = null,
   } = {},
 ) {
   if (!lock) return spawnSync(command, args, options);
   const flockHere = platform === "linux" && spawnSync("flock", ["--version"]).status === 0;
   closeSync(openSync(lock, "a"));
-  const ahead = queuedReadings(table(), statSync(lock));
+  const queuedAhead = ahead ?? queuedReadings(table(), statSync(lock));
   const deadline = Date.now() + waitS * 1000;
   for (;;) {
     const left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
-    const lockWaitS = waitForQueuedReadings(lock, { waitS: left, table, pauseMs, ahead });
+    const lockWaitS = waitForQueuedReadings(lock, {
+      waitS: left,
+      table,
+      pauseMs,
+      ahead: queuedAhead,
+    });
     for (let i = 0; i < slots; i++) {
       const launch = sharedLockCommand(command, args, {
         lock,
@@ -357,6 +363,7 @@ export function capture({
   keepRaw = false,
   root = REPO_ROOT,
   perfLock = PERF_LOCK,
+  ahead = null,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -368,7 +375,7 @@ export function capture({
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
     { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
-    { lock: perfLock },
+    { lock: perfLock, ahead },
   );
   let payload = null;
   try {
