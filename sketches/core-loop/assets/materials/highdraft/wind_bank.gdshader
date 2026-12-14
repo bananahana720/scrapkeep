@@ -61,14 +61,14 @@ void vertex() {
 		VERTEX.y = VERTEX.y * (1.0 - x * x) * cos(roll * 1.3) + 0.38 * x * x;
 		leaf_color = mix(vec3(0.17, 0.39, 0.043), vec3(1.48, 0.72, 0.093), step(1.5, INSTANCE_CUSTOM.x));
 		leaf_color *= 0.95 + 0.38 * sin(roll * 1.3);
+	} else if (bank > 1.5) {
+		// Sweep a pair of tapered streamers along the same arc as the leaves.
+		right = vec3(-0.992, 0.025, -0.121) * width * 1.36;
+		VERTEX.y += 0.26 * sin(UV.x * 6.0 + phase + gust * TAU);
 	} else if (bank > -0.5) {
 		float base = bank > 0.9 ? min(0.86, 0.5 + 6.6 / height) : 0.86;
 		UV.y = mix(RIDGE[int(round(UV.x * 8.0))] / 128.0, base, UV.y);
 		VERTEX.y = 0.5 - UV.y;
-		if (bank > 1.5) {
-			right = vec3(-0.992, 0.025, -0.121) * width;
-			VERTEX.y += 0.19 * sin(UV.x * 8.0 + phase + gust * TAU);
-		}
 	}
 	if (bank > 1.5) {
 		opacity = INSTANCE_CUSTOM.y * smoothstep(5.0, 10.0, length(eye)) * (1.0 - smoothstep(44.0, 84.0, length(eye)));
@@ -103,7 +103,7 @@ void vertex() {
 	} else {
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right, 0.0), vec4(up, 0.0),
 			vec4(INV_VIEW_MATRIX[2].xyz, 0.0), vec4(center, 1.0));
-		if (bank < 2.5) {
+		if (bank < 1.5) {
 			UV.y = (UV.y + INSTANCE_CUSTOM.x) * 0.25;
 		}
 	}
@@ -116,24 +116,30 @@ void fragment() {
 	if (bank > 2.5) {
 		ALBEDO = leaf_color * mix(0.62, 1.17, smoothstep(0.47, 0.53, UV.y));
 		ALPHA = opacity;
+	} else if (bank > 1.5) {
+		float taper = smoothstep(0.0, 0.52, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
+		float aa = max(fwidth(UV.y), 0.012);
+		float spine = abs(UV.y - 0.46);
+		float curl = abs(UV.y - 0.46 - 0.25 * (1.0 - UV.x));
+		float strand = 1.0 - smoothstep(0.035 * taper, 0.035 * taper + aa, spine);
+		float flyaway = 1.0 - smoothstep(0.018 * taper, 0.018 * taper + aa, curl);
+		ALBEDO = mix(vec3(0.54, 0.88, 1.0), sunlight * 1.6, strand);
+		ALPHA = opacity * taper * (max(0.82 * strand, 0.42 * flyaway) + 0.16 * (1.0 - smoothstep(0.0, 0.28, spine)));
+		// Fade the near end even when the centre of a long ribbon is distant.
+		ALPHA *= smoothstep(8.0, 15.0, -VERTEX.z);
 	} else if (bank < -0.5) {
 		vec2 at = UV * vec2(1.5, 2.9) + vec2(wind_seconds * 0.009, 0.0);
 		float mist = texture(billows, at).b;
 		float detail = texture(billows, at.yx * 2.5 - vec2(0.0, wind_seconds * 0.007)).b;
 		vec2 edge = smoothstep(vec2(0.0), vec2(0.12), min(UV, 1.0 - UV));
-		float deck = smoothstep(0.27, 0.91, mix(mist, detail, 0.28));
-		ALBEDO = mix(shadow * vec3(0.46, 0.52, 0.77), sunlight, deck);
-		ALPHA = opacity * edge.x * edge.y * mix(0.50, 1.0, deck);
+		float deck = smoothstep(0.36, 0.94, mix(mist, detail, 0.28));
+		ALBEDO = mix(shadow * vec3(0.20, 0.39, 0.69), sunlight, deck);
+		ALPHA = opacity * edge.x * edge.y * mix(0.74, 1.0, deck);
 	} else {
 		vec4 cloud = texture(billows, UV);
 		float room = min(clearance.z, max(abs(clearance.x) - 8.0, clearance.y));
 		ALBEDO = mix(shadow * 0.9, sunlight * 1.62, smoothstep(0.32, 0.96, cloud.r));
 		ALPHA = opacity * cloud.g * smoothstep(0.0, 4.6, room);
-		if (bank > 1.5) {
-			// Fray the trailing edge into translucent strands of spindrift.
-			float shreds = texture(billows, UV * vec2(0.47, 2.7) - vec2(wind_seconds * 0.04, 0.0)).b;
-			ALPHA *= smoothstep(0.15, 0.85, shreds) * smoothstep(0.0, 0.55, UV.x);
-		}
 	}
 	// Dissolve the near billows into the cliff faces and the landing rim.
 	// Only the low mist and near banks need a depth lookup.

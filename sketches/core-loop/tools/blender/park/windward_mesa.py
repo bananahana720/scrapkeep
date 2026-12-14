@@ -183,14 +183,18 @@ def gardens(base, grasses, rng, rim_rows, leeward):
     if leeward:
         wind_harvester(base, rng)
         copse(base, rng, 8.9, 28.3, 6.2, 1)
-        copse(base, rng, -8.4, 7.4, 2.7, -1)
+        # Keep the hoop-side crown below the chase view on the swept landing.
+        copse(base, rng, -9.5, 10.5, 1.35, -1)
     else:
         copse(base, rng, 9.4, 15.5, 5.1, 1)
         copse(base, rng, -9.6, 29.6, 3.7, -1)
         copse(base, rng, 8.6, 18.2, 2.6, 1)
     for i, (z, left, right) in enumerate(rim_rows[2:-2]):
         for hand, rim in ((-1, left), (1, right)):
-            bush(base, rng, point(.965*rim, z, .12), rng.uniform(.53, 1.39))
+            size = rng.uniform(.53, 1.39)
+            if leeward and hand < 0 and z <= 15:
+                size *= .52
+            bush(base, rng, point(.965*rim, z, .12), size)
             for k in range(2):
                 x = rim - hand*rng.uniform(1.2, 2.9)
                 p = point(x, z + rng.uniform(-.4, .4), -.07)
