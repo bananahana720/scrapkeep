@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const DigFx := preload("res://src/presentation/dig_fx.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
@@ -559,6 +560,8 @@ func _flush(scenery: Node3D, batches: Dictionary) -> void:
 		view.multimesh = multi
 		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
 		view.set_meta("origins", origins)
+		if AppShell.headless():
+			view.set_meta("placements", batch["xf"])
 		view.material_override = batch["material"]
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		scenery.add_child(view)
@@ -985,7 +988,10 @@ func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 		{"center": Vector2(0.0, 185.0), "r": 366.0, "angles": [-155.0, -120.0, -75.0, -30.0, 20.0, 130.0], "scale": 2.0},
 		{"center": Vector2(0.0, 195.0), "r": 292.0, "angles": [-140.0, -95.0, -45.0, 5.0, 55.0, 150.0], "scale": 1.95},
 		{"center": Vector2(0.0, 205.0), "r": 218.0, "angles": [-130.0, -80.0, -25.0, 35.0, 125.0], "scale": 1.85},
-		{"center": Vector2(0.0, 215.0), "r": 146.0, "angles": [-145.0, -90.0, -35.0, 30.0, 115.0], "scale": 1.75},
+		# The sump's west wall is straight. Sample the toe, then recess the panel
+		# behind it with the patinated (+Z) face looking into the wash.
+		{"center": Vector2(-150.0, 140.0), "r": 0.0, "angles": [0.0], "scale": 1.75, "inset": 1.5},
+		{"center": Vector2(0.0, 215.0), "r": 146.0, "angles": [-90.0, -35.0, 30.0, 115.0], "scale": 1.75},
 	]
 	for b in benches:
 		var c: Vector2 = b["center"]
@@ -1000,6 +1006,7 @@ func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 			var inward := -dir
 			var yaw := ParkSites.yaw_toward(inward)
 			var y: float = sites.height(at) - 0.6 * s
+			at -= dir * float(b.get("inset", 0.0))
 			var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
 			_put(batches, face_path, xf)
 

@@ -20,7 +20,15 @@ from rim_vault import site, surface, face, tooth, light_rock, cradle, UP
 
 # Bay lights and overhang roots use (x, z). Each vent also specifies half-width and half-length.
 # Winder columns: crosscut, half span, deck height, upper stop, the pair of guide positions.
+# Outer spur pairs are (x, z, rail height) at the two stops.
 PIT = {
+    "spurs": [
+        ((-82, -438, 31), (106, -388, 39)),
+        ((467, -268, 34), (518, -35, 28)),
+        ((11, 548, 34), (177, 590, 27)),
+        ((-512, -145, 32), (-548, 111, 39)),
+        ((-417, 661, 39), (-227, 589, 35)),
+    ],
     "hoist": (322, 158, 54, -19, (-51, 51)),
     "bays": [
         (-313, -486),
@@ -85,6 +93,13 @@ PIT = {
     ],
 }
 SINK = {
+    "spurs": [
+        ((-524, 659, 32), (-335, 722, 43)),
+        ((-235, 676, 30), (-96, 565, 39)),
+        ((-20, 542, 27), (124, 695, 36)),
+        ((210, 604, 33), (410, 678, 29)),
+        ((365, 742, 44), (579, 629, 36)),
+    ],
     "hoist": (382, 153, 166, 72, (-74, 74)),
     "bays": [
         (-608, -676),
@@ -305,6 +320,112 @@ def spline(points, divisions):
     return out
 
 
+def track(steel, path, normals, loop):
+    sections = []
+    # The paired lips carry the trolley. A blue bus runs along each outside edge.
+    cross = [
+        (-1.28, -0.69),
+        (1.28, -0.69),
+        (1.28, -0.25),
+        (0.68, -0.25),
+        (0.68, 0.45),
+        (1.23, 0.45),
+        (1.23, 0.81),
+        (-1.23, 0.81),
+        (-1.23, 0.45),
+        (-0.68, 0.45),
+        (-0.68, -0.25),
+        (-1.28, -0.25),
+    ]
+    for p, n in zip(path, normals):
+        sections.append([steel.bm.verts.new(p + n * x + UP * z) for x, z in cross])
+    for i in range(0 if loop else 1, len(sections)):
+        row = sections[i]
+        prev = sections[i - 1]
+        for j, v in enumerate(row):
+            bright = j in (0, 2)
+            face(
+                steel,
+                [prev[j - 1], prev[j], v, row[j - 1]],
+                common.rgba("308ffe" if bright else ("b86838" if j in (4, 10) else "542f30")),
+                1,
+                0.35 if bright else 1,
+            )
+
+
+def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, cool):
+    """Short ore lines between broken beds on the outer benches. Set each lip
+    back from its stop, leaving the carriage and its slung bin a clear run."""
+    rng = Random(9031)
+    split = Random(7805)
+    for i, (start, end) in enumerate(crossings):
+        a, b = site(*start), site(*end)
+        forward = (b - a).normalized()
+        side = UP.cross(forward).normalized()
+        run = [a - forward * 13, b + forward * 13]
+        track(steel, run, [side, side], loop=False)
+        for j, point in enumerate([a, b]):
+            common.empty("Spur%d_%02d" % (j, i), point, holder)
+            out = forward * (2 * j - 1)
+            sign = 1 if (i + j) % 2 else -1
+            toe = point + out * 24 + side * sign * rng.uniform(2, 11)
+            toe.z = max(high(floor, toe.x, -toe.y, 26) + 31, point.z + rng.uniform(2, 11))
+            # The shaft beacon rises 140 m above the southern wash. Rake the
+            # underside up along that sightline as it gets closer to the shaft.
+            if beds == BASALT:
+                toe.z = max(toe.z, 162 - (abs(toe.y) - 388) * .335)
+            seat = toe + out * 11 - side * sign * 8
+            top = shell.ray_cast(seat, UP, 350)[0]
+            assert top is not None, ("no bedding over spur", i, seat)
+            root = top + UP * 18
+            width = rng.uniform(27, 37)
+            buttress(rock, rng, root, toe, width, beds)
+            # A separate, higher wedge breaks up the contour of the opening.
+            knee = toe + side * sign * width * .83 + UP * rng.uniform(13, 30)
+            tooth(rock, rng, root.lerp(toe, .18), knee, width * .86, broad=True)
+            shoulder = toe - side * sign * width * .94 + UP * split.uniform(17, 36)
+            buttress(rock, split, root + side * sign * 8, shoulder, width * .81, beds)
+            for k in range(2):
+                tip = toe + side * (k - .5) * 17 + out * rng.uniform(-9, 5)
+                tip.z = max(toe.z - rng.uniform(6, 18), high(floor, tip.x, -tip.y, 5) + 19)
+                tooth(rock, rng, tip + UP * 29, tip, rng.uniform(3.3, 6.6))
+            # The fractured blue fan grows on one end. Hooded sodium lamps rake
+            # across the other end and the cradle between them.
+            if sign < 0:
+                vein = toe - out * 10 - side * 7
+                for k in range(5):
+                    tip = vein + side * (k - 2) * 4 + out * rng.uniform(-6, 4)
+                    tip.z = max(vein.z - rng.uniform(9, 22), high(floor, tip.x, -tip.y, 6) + 19)
+                    tooth(rock, rng, vein + UP * 12, tip, rng.uniform(1.9, 4.6), gem=True)
+                source = vein - UP * 12
+                common.empty("OreLode_Spur%02d" % i, source, holder)
+                cool.append((source, 67))
+            # End shoes disappear into the shoulder and take the load of the track.
+            pad = point + 9 * out + UP * 2
+            steel.beam("paint", pad - side * 4, pad + side * 4, 2.6, color="914932")
+            for s in (-1, 1):
+                socket = pad + side * s * 3
+                steel.beam("paint", socket, toe + UP * 17, 1.3, color="ac6132")
+                steel.beam("paint", socket - UP * 1.5, socket + UP * 1.5, 1.66, color="ff902f", alpha=.17)
+
+        for j, fraction in enumerate((.075, .44 if i % 2 else .57, .925)):
+            point = a.lerp(b, fraction) + UP * 1.45
+            steel.beam("paint", point - side * 5.5, point + side * 5.5, 1.32, color="ad603b")
+            for s in (-1, 1):
+                dock = point + s * side * 4.65
+                mount = shell.ray_cast(dock, UP, 350)[0]
+                if mount is not None:
+                    steel.beam("paint", dock, mount + UP * 2, .57, color="734038")
+                    steel.beam("paint", point + side * s, dock + UP * 5, .81, color="c37531")
+            if j == (2 if i % 2 == 0 else 0):
+                continue
+            socket = point + side * (-4.65 if j == 1 else 4.65) - UP * 3
+            steel.rod("paint", socket, socket + UP * 3, 2.1, 7, "9a582b", r2=.85)
+            steel.rod("paint", socket - UP * .75, socket, 1.72, 7, "ffb74d", alpha=.03)
+            common.empty("Gantry_Spur%02d_%d" % (i, j), socket, holder)
+            warm.append((socket - UP * 2, 98))
+
+
 def rail(steel, floor, rooms, design, root, lamps, veins):
     """A descending ore conveyor. Lift the wire ahead of each ridge, then smooth its crests."""
     guides = spline([site(x, z, 0) for x, z in design["drifts"]], 4)
@@ -324,35 +445,7 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
         common.empty("ChainPin_%03d" % i, p, root)
     path = spline(guides, 3)
     normals = [UP.cross(path[(i + 1) % len(path)] - path[i - 1]).normalized() for i in range(len(path))]
-    sections = []
-    # The paired lips carry the trolley. A blue bus runs along each outside edge.
-    cross = [
-        (-1.28, -0.69),
-        (1.28, -0.69),
-        (1.28, -0.25),
-        (0.68, -0.25),
-        (0.68, 0.45),
-        (1.23, 0.45),
-        (1.23, 0.81),
-        (-1.23, 0.81),
-        (-1.23, 0.45),
-        (-0.68, 0.45),
-        (-0.68, -0.25),
-        (-1.28, -0.25),
-    ]
-    for p, n in zip(path, normals):
-        sections.append([steel.bm.verts.new(p + n * x + UP * z) for x, z in cross])
-    for i, row in enumerate(sections):
-        prev = sections[i - 1]
-        for j, v in enumerate(row):
-            bright = j in (0, 2)
-            face(
-                steel,
-                [prev[j - 1], prev[j], v, row[j - 1]],
-                common.rgba("308ffe" if bright else ("b86838" if j in (4, 10) else "542f30")),
-                1,
-                0.35 if bright else 1,
-            )
+    track(steel, path, normals, loop=True)
     for i in range(0, len(path), 6):
         p, n = path[i], normals[i]
         mid = p + UP * 1.31
@@ -577,7 +670,12 @@ def build(out, key, design, beds):
         assert shell.ray_cast(at, UP, 390)[0] is None, ("closed", key, x, z)
         common.empty("Rift_%02d" % i, at, root)
         lamps.append((at + UP * 73, 185))
-    for part in (steel, bucket, trolley, bridge, cage):
+    ceiling = common.empty("Ceiling")
+    spurs = common.Part("DriftRail")
+    spurs.slots = ["paint"]
+    warm, cool = [], []
+    side_galleries(dome, spurs, floor, shell, design["spurs"], beds, ceiling, warm, cool)
+    for part in (steel, bucket, trolley, bridge, cage, spurs):
         uv = part.bm.loops.layers.uv.new()
         part.bm.normal_update()
         for polygon in part.bm.faces:
@@ -585,9 +683,9 @@ def build(out, key, design, beds):
             for loop in polygon.loops:
                 q = loop.vert.co
                 loop[uv].uv = q[(axis + 1) % 3] / 5.5, q[(axis + 2) % 3] / 5.5
-    for part in (dome, minerals):
-        light_rock(part, lamps, veins, rng)
-    exports(out, key + "_vault", [dome, bridge, cage], common.empty("Ceiling"))
+    light_rock(dome, lamps + warm, veins + cool, rng)
+    light_rock(minerals, lamps, veins, rng)
+    exports(out, key + "_vault", [dome, bridge, cage, spurs], ceiling)
     exports(out, key + "_lodes", [minerals], common.empty("Crust"))
     exports(out, key + "_haulage", [steel, bucket, trolley], root)
 

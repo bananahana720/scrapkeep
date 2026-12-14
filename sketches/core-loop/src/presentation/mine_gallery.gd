@@ -10,7 +10,22 @@ const Beam := preload("res://src/presentation/rim_sun.gdshader")
 const Dust := preload("res://src/presentation/rim_haze.gdshader")
 const HINGE := Vector3(0, -1.29, 0)
 
+class Spur:
+	var middle: Transform3D
+	var half_run: Vector3
+
+	func _init(a: Vector3, b: Vector3) -> void:
+		half_run = (b - a) * .5
+		middle = Transform3D(Basis.looking_at(half_run, Vector3.UP), a.lerp(b, .5))
+
+	func carriage(distance: float) -> Transform3D:
+		# Ease into both loading stops at the same peak speed as the main line.
+		return middle.translated(half_run * cos(distance / half_run.length()))
+
+
 var _rail: Curve3D
+var _loop_cars: int
+var _spurs: Array[Spur] = []
 var _trolleys := MultiMesh.new()
 var _cars := MultiMesh.new()
 var _cages := MultiMesh.new()
@@ -53,7 +68,7 @@ func _dress(plan: Dictionary) -> void:
 		match view.name:
 			&"BrokenArch", &"PendantStone":
 				view.material_override = stone
-			&"GantryRail", &"WindingBridge":
+			&"GantryRail", &"WindingBridge", &"DriftRail":
 				view.material_override = steel
 				if view.name == &"WindingBridge":
 					GraphicsPreset.register_scenery(view)
@@ -68,6 +83,10 @@ func _dress(plan: Dictionary) -> void:
 				view.free()
 	_rail = RimCut.rail_loop(find_children("ChainPin_*", "Node3D", true, false))
 	_speed = plan.speed
+	_loop_cars = plan.cars
+	for start: Node3D in find_children("Spur0_*", "Node3D", true, false):
+		var stop := start.get_parent().get_node(String(start.name).replace("Spur0_", "Spur1_")) as Node3D
+		_spurs.append(Spur.new(start.position, stop.position))
 	for i in 2:
 		var low := find_child("HoistLow_%d" % i, true, false) as Node3D
 		var high := find_child("HoistHigh_%d" % i, true, false) as Node3D
@@ -75,7 +94,7 @@ func _dress(plan: Dictionary) -> void:
 		_top.append(high.position)
 	for batch in [_trolleys, _cars, _cages]:
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.instance_count = _bottom.size() if batch == _cages else plan.cars
+		batch.instance_count = _bottom.size() if batch == _cages else _loop_cars + _spurs.size()
 	_view("Wheelsets", _trolleys, steel)
 	_view("Carriers", _cars, steel)
 	_view("Cages", _cages, steel)
@@ -95,8 +114,13 @@ func _view(label: String, batch: MultiMesh, finish: Material) -> void:
 func _move(seconds: float) -> void:
 	var loop := _rail.get_baked_length()
 	for i in _cars.instance_count:
-		var travel := fposmod(seconds * _speed + i * loop / _cars.instance_count, loop)
-		var trolley := _rail.sample_baked_with_rotation(travel, true)
+		var trolley: Transform3D
+		if i < _loop_cars:
+			var travel := fposmod(seconds * _speed + i * loop / _loop_cars, loop)
+			trolley = _rail.sample_baked_with_rotation(travel, true)
+		else:
+			var spur := i - _loop_cars
+			trolley = _spurs[spur].carriage(seconds * _speed + spur * 127.0)
 		var forward := -trolley.basis.z
 		trolley.basis = Basis.looking_at(forward, Vector3.UP)
 		_trolleys.set_instance_transform(i, trolley)

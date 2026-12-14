@@ -10,6 +10,32 @@ const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 
+# Camera and shown pilot positions while fighting across the sump (seed 7,
+# warp -114 125). Include the passes back through the same spot from another angle.
+const SUMP_RAYS := {
+	0: [Vector3(-116.1687, -95.86418, 117.4467), Vector3(-113.9999, -99.0, 125.0)],
+	3: [Vector3(-115.4356, -95.59455, 119.6957), Vector3(-113.65, -99.00001, 126.3063)],
+	7: [Vector3(-114.5161, -95.2895, 123.0002), Vector3(-113.0609, -99.00001, 128.506)],
+	15: [Vector3(-113.382, -95.08147, 127.3102), Vector3(-111.923, -99.0, 132.7552)],
+	29: [Vector3(-111.7977, -95.21558, 129.6951), Vector3(-110.0368, -98.70278, 136.0505)],
+	42: [Vector3(-114.055, -95.60271, 129.6548), Vector3(-111.3936, -98.98691, 136.3671)],
+	54: [Vector3(-112.6147, -95.83602, 129.037), Vector3(-110.1035, -99.0, 136.1642)],
+	66: [Vector3(-109.8687, -95.75326, 128.2158), Vector3(-108.2762, -99.00464, 135.5767)],
+	77: [Vector3(-111.9978, -95.61413, 128.6747), Vector3(-109.7159, -99.00464, 135.8173)],
+	83: [Vector3(-111.8537, -95.67394, 129.3294), Vector3(-109.5022, -98.98788, 136.7413)],
+	95: [Vector3(-112.0945, -95.80914, 128.2909), Vector3(-109.9254, -99.0, 135.4718)],
+	103: [Vector3(-111.6943, -95.89692, 128.3338), Vector3(-109.5156, -99.0, 135.5361)],
+	115: [Vector3(-111.0834, -95.93351, 128.532), Vector3(-108.9995, -99.0, 135.6526)],
+	125: [Vector3(-110.9905, -95.87955, 128.0504), Vector3(-109.0779, -99.0, 135.194)],
+	131: [Vector3(-111.1282, -95.90593, 127.8385), Vector3(-109.3171, -99.0, 134.8784)],
+	139: [Vector3(-111.8551, -95.58509, 126.1842), Vector3(-109.8745, -99.0, 133.5358)],
+	146: [Vector3(-112.9885, -95.2018, 122.8016), Vector3(-110.6976, -99.0, 131.0439)],
+	153: [Vector3(-113.8596, -95.12594, 120.1309), Vector3(-111.5249, -99.0, 128.5149)],
+	161: [Vector3(-114.132, -95.61126, 119.4347), Vector3(-112.0065, -98.99999, 127.3379)],
+	172: [Vector3(-113.7469, -95.55976, 121.6985), Vector3(-111.7736, -99.0, 129.0086)],
+	177: [Vector3(-113.2404, -95.32761, 124.103), Vector3(-111.472, -99.0, 130.4879)],
+}
+
 var t := T.new("dig_gallery_test")
 
 
@@ -43,6 +69,8 @@ func _check_park(id: String, stage: int) -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var scenery := DigScenery.build_park(holder, map, ground, stage)
+	if id == "park_pit":
+		_check_sump(scenery)
 	var fx := scenery.get_node("DigFx")
 	var room := fx.get_node_or_null("MineGallery") as Node3D
 	if t.check(id + " has underground galleries", room != null):
@@ -52,7 +80,53 @@ func _check_park(id: String, stage: int) -> void:
 		_check_space(id, room, ground, map)
 		_check_tram(id, room, fx, ground)
 		_check_winder(id, room, fx, ground)
+		_check_spurs(id, room, fx, ground)
 	holder.free()
+
+
+func _check_sump(scenery: Node3D) -> void:
+	# Intersect actual transformed triangles, including every nearby batched prop.
+	var bounds := AABB(SUMP_RAYS[0][1], Vector3.ZERO)
+	for ray in SUMP_RAYS.values():
+		bounds = bounds.expand(ray[1])
+	bounds = bounds.grow(50.0)
+	var faces := PackedVector3Array()
+	var has_copper := false
+	for view in scenery.get_children():
+		if not view is MultiMeshInstance3D:
+			continue
+		var multi: MultiMesh = view.multimesh
+		var poses: Array = view.get_meta("placements", [])
+		for i in multi.instance_count:
+			var xf: Transform3D = view.global_transform * (poses[i] if not poses.is_empty() else multi.get_instance_transform(i))
+			if bounds.intersects(xf * multi.mesh.get_aabb()):
+				faces.append_array(xf * multi.mesh.get_faces())
+				if view.name == &"copper_vein_face_CopperVeinFace":
+					has_copper = true
+	t.check("a copper face still dresses the sump bank", has_copper)
+	var rocks := TriangleMesh.new()
+	if not t.check("the sump props have triangles", rocks.create_from_faces(faces)):
+		return
+	var hits := []
+	var orbit_hits := 0
+	for frame in SUMP_RAYS:
+		var eye: Vector3 = SUMP_RAYS[frame][0]
+		var rider: Vector3 = SUMP_RAYS[frame][1]
+		if not rocks.intersect_segment(eye, rider).is_empty():
+			hits.append(frame)
+		for i in 16:
+			var offset := Vector3(0, 3.5, 10).rotated(Vector3.UP, i * TAU / 16)
+			if not rocks.intersect_segment(rider + offset, rider).is_empty():
+				orbit_hits += 1
+	var bank_hits := 0
+	for z in range(120, 159):
+		var rider := Vector3(-148, -99, z)
+		for dz in [-9.0, 9.0]:
+			if not rocks.intersect_segment(rider + Vector3(0, 3.5, dz), rider).is_empty():
+				bank_hits += 1
+	t.check("the copper stays recessed when riding along the west bank", bank_hits == 0, str(bank_hits))
+	t.check("the pilot stays in sight across the sump", hits.is_empty(), str(hits))
+	t.check("orbiting beside the sump keeps the pilot clear", orbit_hits == 0, str(orbit_hits))
 
 
 func _check_air(id: String, room: Node3D) -> void:
@@ -161,6 +235,37 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
 	t.check(id + " the ore stays under the rail through the return bends", misses == 0, str(misses))
 	t.check(id + " the swinging loads stay above the player", clearance > 15.0, str(clearance))
 	t.check(id + " ore travels from the high district to the lower mine", area.size.x > 500 and area.size.z > 800 and area.size.y > 16, str(area.size))
+
+
+func _check_spurs(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
+	var rail := room.find_child("DriftRail", true, false) as MeshInstance3D
+	var lamps = room.get_node_or_null("BucketLight")
+	var bays := room.find_children("Spur0_*", "Node3D", true, false)
+	if not t.check(id + " has ore shuttles on the outer benches", rail != null and bays.size() >= 4 and lamps != null):
+		return
+	var track := TriangleMesh.new()
+	track.create_from_faces(rail.global_transform * rail.mesh.get_faces())
+	var warm := room.find_children("Gantry_Spur*", "Node3D", true, false)
+	var cool := room.find_children("OreLode_Spur*", "Node3D", true, false)
+	t.check(id + " the outer bays have work lights and mineral seams", warm.size() >= bays.size() and cool.size() >= bays.size())
+	var first: int = lamps.volumes.size() - 2 - bays.size()
+	var travel: Array[AABB] = []
+	var clearance := INF
+	var misses := 0
+	for tick in 100:
+		fx.drive_advanced.emit(tick * 0.4)
+		for i in bays.size():
+			var lamp: Vector3 = lamps.volumes[first + i].origin
+			var at: Vector3 = ground.call(lamp.x, lamp.z, 0.0)
+			clearance = minf(clearance, lamp.y - at.y)
+			if tick == 0:
+				travel.append(AABB(lamp, Vector3.ZERO))
+			travel[i] = travel[i].expand(lamp)
+			if track.intersect_segment(lamp + Vector3.UP * 5.9, lamp + Vector3.UP * 9.0).is_empty():
+				misses += 1
+	t.check(id + " the outer skips keep to their rails", misses == 0, str(misses))
+	t.check(id + " the outer skips clear the jumps", clearance > 15.0, str(clearance))
+	t.check(id + " each working line crosses a full bench", travel.all(func(box: AABB): return box.size.length() > 100.0), str(travel))
 
 
 func _check_winder(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
