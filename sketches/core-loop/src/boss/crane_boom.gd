@@ -25,6 +25,13 @@ static func torque(hazard) -> float:
 		- 0.20 * smoothstep(0.42, 0.84, strike)
 
 
+static func sweep_weight(hazard) -> float:
+	if not is_instance_valid(hazard):
+		return 0.0
+	var elapsed: float = hazard.age - hazard.warn_seconds - hazard.live_seconds
+	return smoothstep(0.0, 0.18, hazard.age) * (1.0 - smoothstep(0.0, 0.32, elapsed))
+
+
 # The sheave stays above the load. Only the hanging cable follows the drum down to the floor.
 func deploy(mast: Vector3, head: Vector3, hazard) -> Vector3:
 	var reach := 0.0
