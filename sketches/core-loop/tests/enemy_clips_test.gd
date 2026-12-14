@@ -311,9 +311,8 @@ func _bowled_death() -> void:
 			and motor.global_basis.is_equal_approx(hull.global_basis)
 			and wreck.get_node("Visor").position.z * wreck.get_node("Louvers").position.z < 0.0)
 		await _frames(roundi(hz * 0.4))
-		var scatter := parent.get_node_or_null("DeathScatter") as Node3D
-		_t.check("bowled hull breaks apart downrange at %d Hz" % hz, not is_instance_valid(hull) and scatter != null
-			and scatter.global_position.x > from.origin.x + at.x)
+		_t.check("the motor continues downrange after the roll at %d Hz" % hz, not is_instance_valid(hull)
+			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x)
 		await _frames(int(hz))
 	Engine.physics_ticks_per_second = previous
 

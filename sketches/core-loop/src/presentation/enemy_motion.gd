@@ -424,7 +424,8 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	node.global_transform = Transform3D(Basis.IDENTITY, at)
 	if _roster_script == null:
 		_roster_script = load("res://src/combat/roster.gd") as GDScript
-	if land.is_valid() and motion_scale > 0.0 and active() and _roster_script.CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
+	var moving := motion_scale > 0.0 and active()
+	if land.is_valid() and moving and _roster_script.CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
 		node.ground = land
 		node.rest = LAND_REST
 	var material: Material = null
@@ -439,17 +440,20 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	for i in count:
 		var piece := MeshInstance3D.new()
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var angle := TAU * (float(i) + float((seed_hash >> (i % 16)) % 7) / 14.0) / float(count)
-		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var angle := 0.0
+		var out := Vector3.ZERO
+		if shell.is_empty():
+			angle = TAU * (float(i) + float((seed_hash >> (i % 16)) % 7) / 14.0) / float(count)
+			out = Vector3(cos(angle), 0.0, sin(angle))
 		node.add_child(piece)
 		var flight: Dictionary
 		if not shell.is_empty():
 			flight = ShellBreak.mount(piece, i, shell, throw, speed, motion_scale)
 			if i == 0 and speed > 0.0:
-				flight.mount_scale = float(shell.size)
-				piece.basis = enemy.global_basis * flight.mount_scale
+				flight.mount = Transform3D(Basis.IDENTITY * float(shell.size), HULK_PIVOT)
+				piece.global_transform = enemy.global_transform * flight.mount
 				flight.velocity = throw * minf(speed * 0.4, 9.0) + Vector3.DOWN * 7.0
-			if motion_scale > 0.0 and active() and flight.dust and (i == 0 or node.ground.is_valid()):
+			if moving and flight.dust and (i == 0 or node.ground.is_valid()):
 				var burst := ShellBurst.new()
 				piece.add_child(burst)
 				flight.burst = burst
@@ -552,21 +556,16 @@ func _physics_process(delta: float) -> void:
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)
 	var spin_mult := 3.0 if style == "spin_down" else 1.0
 	var has_ground := ground.is_valid()
-	# Only the exposed motor follows the live bowling path. Loose panels
-	# retain their own world velocities as the centre moves underneath them.
-	var carry := is_instance_valid(_carrier)
-	var shift := Vector3.ZERO
-	if carry:
-		shift = _carrier.global_transform * HULK_PIVOT - global_position
-		global_position += shift
+	# Keep the scatter's origin fixed. Only the exposed motor has to follow
+	# the live bowling path, so its motion never dirties the other pieces.
+	var motor: MeshInstance3D = _pieces[0].node if is_instance_valid(_carrier) else null
+	var world := global_transform
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
-		if carry:
-			if mi == _pieces[0].node:
-				mi.basis = _carrier.global_basis * piece.mount_scale
-				piece.turn = mi.basis
-				continue
-			mi.position -= shift
+		if mi == motor:
+			mi.global_transform = _carrier.global_transform * piece.mount
+			piece.turn = mi.basis
+			continue
 		if piece.landed:
 			if size < 1.0:
 				mi.basis = (piece.turn as Basis) * size
@@ -576,37 +575,40 @@ func _physics_process(delta: float) -> void:
 		if spin.length_squared() > 0.0:
 			turn = turn.rotated(spin.normalized(), spin.length() * delta)
 			piece.turn = turn
-		mi.basis = turn * size
 		var v: Vector3 = piece.velocity
 		v.y -= _gravity * delta
-		mi.position += v * delta
+		var pose := Transform3D(turn * size, mi.position + v * delta)
 		if has_ground and (v.y <= 0.0 or piece.bounced):
-			var at := global_transform * mi.position
-			var low := maxf(0.0, -(Transform3D(mi.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y) if mi.mesh != null else 0.0
-			var floor_y := float(ground.call(at.x, at.z)) - global_position.y + low
-			if mi.position.y < floor_y:
-				mi.position.y = floor_y
+			var at := world * pose.origin
+			at.y = float(ground.call(at.x, at.z))
+			var low := maxf(0.0, -(Transform3D(pose.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
+			var floor_y := at.y - world.origin.y + low
+			if pose.origin.y < floor_y:
+				pose.origin.y = floor_y
 				# A corner can swing below the floor while the centre is rising.
 				# Clear that corner without consuming the rebound a second time.
-				if v.y > 0.0:
-					piece.velocity = v
-					continue
-				var heavy: bool = piece.dust and not piece.bounced and v.y < -4.0
-				if heavy and piece.has("burst"):
-					var touch := Vector3(at.x, global_position.y + floor_y - low, at.z)
-					piece.burst.fire(touch, _power, true)
-				piece.bounced = true
-				v.y = -v.y * (HEAVY_BOUNCE if heavy else BOUNCE) if v.y < -SETTLE_SPEED else 0.0
-				v.x *= SKID
-				v.z *= SKID
-				var next_spin: Vector3 = piece.spin * SKID
-				piece.spin = next_spin if next_spin.length() > SPIN_STILL else Vector3.ZERO
-				if v.y == 0.0 and v.x * v.x + v.z * v.z < 0.02 and piece.spin == Vector3.ZERO:
-					v = Vector3.ZERO
-					piece.landed = true
+				if v.y <= 0.0:
+					v = _bounce(piece, at, v)
+		mi.transform = pose
 		piece.velocity = v
 	if t >= life():
 		queue_free()
+
+
+func _bounce(piece: Dictionary, at: Vector3, v: Vector3) -> Vector3:
+	var heavy: bool = piece.dust and not piece.bounced and v.y < -4.0
+	if heavy and piece.has("burst"):
+		piece.burst.fire(at, _power, true)
+	piece.bounced = true
+	v.y = -v.y * (HEAVY_BOUNCE if heavy else BOUNCE) if v.y < -SETTLE_SPEED else 0.0
+	v.x *= SKID
+	v.z *= SKID
+	var next_spin: Vector3 = piece.spin * SKID
+	piece.spin = next_spin if next_spin.length() > SPIN_STILL else Vector3.ZERO
+	if v.y == 0.0 and v.x * v.x + v.z * v.z < 0.02 and piece.spin == Vector3.ZERO:
+		piece.landed = true
+		return Vector3.ZERO
+	return v
 
 
 static func warm_views(holder: Node3D) -> void:
