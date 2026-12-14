@@ -55,6 +55,7 @@ func cart() -> ArrayMesh:
 		_cast([Vector2(-reach, height), Vector2(reach, height), Vector2(reach - 0.18, height - 0.23),
 			Vector2(0.0, height - 0.34), Vector2(0.18 - reach, height - 0.23)],
 			0.72, 0.96 - row * 0.05, BONE if row == 0 else TEAL, 0.2, IRON)
+	var wheel_start := _points.size()
 	for side in [-1.0, 1.0]:
 		_side = side
 		_wheel()
@@ -69,14 +70,16 @@ func cart() -> ArrayMesh:
 	_side = 1.0
 	_cast([Vector2(0.0, 0.71), Vector2(0.24, 0.43), Vector2(0.0, -0.06), Vector2(-0.24, 0.43)],
 		0.72, 1.19, OCHRE, 0.66, BRASS)
-	var tilt := Basis(Vector3.BACK, deg_to_rad(13.0))
+	var tilt := Basis(Vector3.UP, deg_to_rad(43.0)) * Basis(Vector3.BACK, deg_to_rad(16.0))
 	var tilted := _points.duplicate()
 	var normals := _normals.duplicate()
 	var bow := Basis(Vector3.RIGHT, deg_to_rad(21.0))
 	var tucked := _points.duplicate()
 	var bowed := _normals.duplicate()
+	for index in wheel_start:
+		tilted[index].y -= 0.38 * smoothstep(-1.7, -0.4, _points[index].y)
 	for index in range(head_start, tilted.size()):
-		tilted[index] = NECK + tilt * (_points[index] - NECK)
+		tilted[index] = NECK + tilt * (_points[index] - NECK) + Vector3(0.0, -0.53, 0.13)
 		normals[index] = tilt * _normals[index]
 		tucked[index] = NECK + bow * (_points[index] - NECK) + Vector3(0.0, -0.3, 0.16)
 		bowed[index] = bow * _normals[index]

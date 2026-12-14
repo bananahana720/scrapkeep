@@ -2,6 +2,7 @@ extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 
@@ -192,6 +193,7 @@ var _is_char_body := false
 var _has_windup_run := false
 var _stride := 2.0
 var _attack_plant := -1
+var _load_joints: Array[WindupPoses.LoadJoint] = []
 var _sampled_render_frame := -1
 var _blend_left := 0.0
 var _idle_clock := 0.0
@@ -388,6 +390,7 @@ func _build_procedural(pivot: Node3D) -> void:
 
 func _build(pivot: Node3D, row: Dictionary) -> void:
 	_attack_plant = lib.index.get(row.get("attack_plant", ""), -1)
+	_load_joints = WindupPoses.load_joints(kind, lib.index)
 	var targets := {}
 	for bone_name in row.parts:
 		for part_spec in row.parts[bone_name]:
@@ -776,6 +779,8 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 					_loc_rot[tb[k]] = anim.rotation_track_interpolate(ti[k], t)
 				Animation.TYPE_SCALE_3D:
 					_loc_scl[tb[k]] = anim.scale_track_interpolate(ti[k], t)
+		for joint in _load_joints:
+			joint.apply(clip_name, t / float(entry.length), EnemyMotion.motion_scale, _loc_pos, _loc_rot)
 	if _attack_plant >= 0 and clip_name == "attack":
 		_loc_pos[_attack_plant].y = maxf(_loc_pos[_attack_plant].y, rest_origins[_attack_plant].y)
 	var mix := 1.0

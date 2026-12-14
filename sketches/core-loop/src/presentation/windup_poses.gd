@@ -46,6 +46,63 @@ const SHIVER_HZ := 12.0
 const RELEASE_SNAP := 0.04
 const RELEASE_SECONDS := 0.28
 
+const LOADS := {
+	"mag_trapper": {"base": "cart", "lean": Vector3(-8, 0, 5),
+		"tool": "stack", "turn": Vector3(17, -8, -5), "travel": Vector3(0, 0.36, -0.15)},
+	"jolt_layer": {"base": "body", "lean": Vector3(4, -12, 4),
+		"tool": "coil", "turn": Vector3(0, 42, -9), "travel": Vector3(0, -0.44, 0)},
+	"hooker": {"base": "body", "lean": Vector3(-6, -13, -5),
+		"tool": "harpoon", "turn": Vector3(11, 13, 5), "travel": Vector3(0, 0.12, -0.42)},
+	"ramp_flipper": {"base": "body", "lean": Vector3(-12, 0, 4)},
+	"boom_tender": {"base": "hull", "lean": Vector3(6, 0, -5), "tool": "reel", "turn": Vector3(-50, 0, 0)},
+	"foreman": {"base": "body", "lean": Vector3(-5, 0, 7), "tool": "hand", "turn": Vector3(0, 0, -21)},
+	"dispatcher": {"base": "body", "lean": Vector3(-3, 7, -2), "tool": "radar", "turn": Vector3(0, -32, 0)},
+}
+
+
+class LoadJoint:
+	var bone: int
+	var axis: Vector3
+	var angle: float
+	var travel: Vector3
+	var lag: float
+
+	func _init(index: int, degrees: Vector3, offset: Vector3, delay: float) -> void:
+		bone = index
+		axis = degrees.normalized()
+		angle = deg_to_rad(degrees.length())
+		travel = offset
+		lag = delay
+
+	func apply(clip: String, phase: float, motion: float, positions: PackedVector3Array, rotations: Array[Quaternion]) -> void:
+		var amount: float
+		match clip:
+			"windup":
+				amount = smoothstep(lag, 0.73 + lag, phase) * motion
+			"attack":
+				var beat := phase - lag
+				amount = (1.0 - 1.78 * smoothstep(0.0, 0.14, beat) + 0.96 * smoothstep(0.26, 0.58, beat)
+					- 0.18 * smoothstep(0.58, 0.84, beat)) * motion
+			"move":
+				amount = 0.32 * sin(TAU * (phase - lag))
+			"idle":
+				amount = 0.24 * sin(TAU * (phase - lag))
+			_:
+				return
+		rotations[bone] *= Quaternion(axis, angle * amount)
+		positions[bone] += travel * amount
+
+
+static func load_joints(kind: String, bones: Dictionary) -> Array[LoadJoint]:
+	var joints: Array[LoadJoint] = []
+	var row: Dictionary = LOADS.get(kind, {})
+	if row.is_empty():
+		return joints
+	joints.append(LoadJoint.new(bones[row.base], row.lean, Vector3.ZERO, 0.0))
+	if row.has("tool"):
+		joints.append(LoadJoint.new(bones[row.tool], row.turn, row.get("travel", Vector3.ZERO), 0.11))
+	return joints
+
 
 static func has_pose(pose: String) -> bool:
 	return POSES.has(pose)

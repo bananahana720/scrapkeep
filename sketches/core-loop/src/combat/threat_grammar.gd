@@ -1248,6 +1248,16 @@ static func _dashes(d: Dictionary, r: float, half: float, a0: float, a1: float, 
 
 
 static func _arc(d: Dictionary, r0: float, r1: float, a0: float, a1: float) -> PackedVector3Array:
+	if d.has("ground_strike") and r1 - r0 > 1.0:
+		var bands := PackedVector3Array()
+		while r0 < r1:
+			bands.append_array(_arc_strip(d, r0, minf(r0 + 1.0, r1), a0, a1))
+			r0 += 1.0
+		return bands
+	return _arc_strip(d, r0, r1, a0, a1)
+
+
+static func _arc_strip(d: Dictionary, r0: float, r1: float, a0: float, a1: float) -> PackedVector3Array:
 	var tris := PackedVector3Array()
 	r0 = maxf(0.0, r0)
 	if r1 <= r0:

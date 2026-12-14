@@ -177,6 +177,9 @@ func _check_shape(brute: Node3D) -> void:
 		var joint := image.get_pixel(0, BruteMask.RUBBER)
 		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < tusk.g and tusk.g < joint.g,
 			"polished brass, painted shell, ivory and joint rubber reflect differently")
+		_check(finish.rim_enabled and finish.rim_texture == metal_map and finish.rim > 0.5
+			and trim.r > paint.r + 0.4 and paint.r > 0.1 and joint.r == 0.0 and tusk.r == 0.0,
+			"trim catches a stronger rim than enamel, with no glints on rubber or ivory")
 
 
 # The resting body is Fleet oxide (RUST); the hit flashes through the existing event

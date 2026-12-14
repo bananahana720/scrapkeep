@@ -20,6 +20,10 @@ const W1_SPECIALS := ["dispatcher", "foreman", "linker", "miniboss", "reactor_re
 const W2_KINDS := ["burrower", "drill_crew", "lamp_swarm", "pit_jaw", "prop_crew"]
 const W3_KINDS := ["line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
 const UPGRADED_KINDS := ["warden", "mind_hand", "splitter_pod", "rogue_crane", "rogue_skip", "rogue_tender"]
+const SPILLWAY_RIGS := {
+	"mag_trapper": "cart", "jolt_layer": "body", "hooker": "body", "ramp_flipper": "body",
+	"boom_tender": "hull", "foreman": "body", "dispatcher": "body",
+}
 const TICK_RATES := [60.0, 90.0, 120.0]
 const FRAME := 1.0 / 30.0
 var _game
@@ -169,6 +173,55 @@ func _per_kind() -> void:
 
 # A real chaser lunge: every wind-up tick samples the lane's own progress and the strike tick
 # shows attack frame 0; the code pose (the 42 degree rear-up) is untouched under the joint.
+func _added_turn(driver, joint: Node3D, delta: float) -> Vector3:
+	EnemyMotion.motion_scale = 0.0
+	driver._physics_process(0.0)
+	var authored := joint.basis.orthonormalized()
+	EnemyMotion.motion_scale = 1.0
+	driver._physics_process(delta)
+	return (authored.inverse() * joint.basis.orthonormalized()).get_euler()
+
+
+func _spillway_rigs() -> void:
+	for kind in SPILLWAY_RIGS:
+		var enemy = _spawn(kind)
+		var parts: Dictionary = EnemyClips.ROWS[kind].parts
+		var body := EnemyClips.resolve_part(enemy.reaction_pivot, parts[SPILLWAY_RIGS[kind]][0])
+		await _frames(2)
+		var driver = enemy.seated_clips()
+		_t.check("%s articulated chassis" % kind, body != null and driver != null and not driver.is_procedural())
+		if body == null or driver == null or driver.is_procedural():
+			enemy.free()
+			continue
+		enemy.set_physics_process(false)
+		var enamel := false
+		for paint in enemy.owned_materials():
+			if paint.rim_enabled and paint.rim > 0.5 and paint.metallic > 0.2 and paint.roughness < 0.4:
+				enamel = true
+		_t.check("%s enamel catches light independently of attack flash" % kind, enamel)
+		var joint := body.get_parent() as Node3D
+		var length := float(driver.lib.anims.attack.length)
+		for rate in TICK_RATES:
+			enemy.attack_phase.emit({"phase": "strike"})
+			var delta := 1.0 / float(rate)
+			var load_turn := _added_turn(driver, joint, delta)
+			var kick := Vector3.ZERO
+			var settle := Vector3.ZERO
+			for tick in range(1, roundi(length * rate)):
+				settle = _added_turn(driver, joint, delta)
+				if tick == roundi(length * rate * 0.25):
+					kick = settle
+			_t.check("%s braces, recoils and settles at %d Hz" % [kind, rate],
+				load_turn.length() > 0.1 and kick.dot(load_turn) < -0.5 * load_turn.length_squared() and settle.length() < 0.005,
+				"load=%s kick=%s settle=%s" % [load_turn, kick, settle])
+		enemy.set_windup_fact_progress(0.0)
+		var start := _added_turn(driver, joint, 0.0)
+		enemy.set_windup_fact_progress(0.9)
+		var loaded := _added_turn(driver, joint, 0.0)
+		_t.check("%s leans into the end of its actual warning" % kind, start.length() < 0.005 and loaded.length() > 0.1)
+		enemy.free()
+
+
 func _chaser_cycle() -> void:
 	var enemy = _spawn("chaser")
 	await _frames(2)
@@ -455,6 +508,7 @@ func _run() -> void:
 	EnemyClips.headless = true
 	_library()
 	await _per_kind()
+	await _spillway_rigs()
 	await _upgraded_combatants()
 	await _chaser_cycle()
 	await _bola_cycle()
