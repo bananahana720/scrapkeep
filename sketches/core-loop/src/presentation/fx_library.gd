@@ -95,6 +95,7 @@ const SPEC_STYLE := {
 const _HEAD := """
 shader_type spatial;
 render_mode %s;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 instance uniform vec4 tint : source_color = vec4(1.0);
 // How far a hot particle starts toward white; it cools over its life (FlashGuard.whiten scales it).
 instance uniform float heat = 0.0;
@@ -111,6 +112,7 @@ float seed_of(int id) {
 const LENS_FADE := Vector2(1.5, 4.0)
 const _BILLBOARD := """
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_life = INSTANCE_CUSTOM.y;
 	v_seed = seed_of(INSTANCE_ID);
 	float c = cos(INSTANCE_CUSTOM.x);
@@ -191,6 +193,7 @@ void fragment() {
 	float solid_a = smoothstep(0.0, aa * 1.1, band) * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(1.0, 0.92, v_life);
 	float base_a = max(tint.a, 0.92);
 	ALPHA = clamp(base_a * solid_a, 0.0, 0.98) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
 	"glow": ["unshaded, cull_disabled, blend_add, depth_draw_never", "billboard", """
@@ -326,6 +329,7 @@ void fragment() {
 	}
 	ALBEDO = mix(base_tint, vec3(1.0), hot);%s
 	ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 1.5 ? 0.72 : (fx_style > 0.5 ? 0.78 : 1.0)), 0.0, 0.98)%s;
+	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
 	"chunk": ["diffuse_toon, specular_disabled, cull_back, blend_mix, depth_draw_opaque", "chunk", """
@@ -444,6 +448,7 @@ void fragment() {
 }
 const _STREAK_VERTEX := """
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_life = INSTANCE_CUSTOM.y;
 	v_seed = seed_of(INSTANCE_ID);
 	vec3 along = MODEL_MATRIX[1].xyz;
@@ -459,7 +464,6 @@ void vertex() {
 }
 """
 const _CHUNK_VERTEX := """
-#include "res://assets/shaders/horde_effects.gdshaderinc"
 void vertex() {
 	v_life = INSTANCE_CUSTOM.y;
 	v_seed = seed_of(INSTANCE_ID);

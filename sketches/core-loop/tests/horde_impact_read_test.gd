@@ -174,6 +174,19 @@ func _render_effects() -> void:
 	flight.step(PickupFlight.THROW + PickupFlight.RETURN + 0.02, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 	await _read_effect(cam, "returning gears")
 	flight.free()
+	for look: String in ["puff", "streak"]:
+		var hits := Node3D.new()
+		root.add_child(hits)
+		for x: float in [0.0, 2.0]:
+			var plume := MeshInstance3D.new()
+			var card := QuadMesh.new()
+			card.size = Vector2(1.6, 2.0)
+			plume.mesh = card
+			plume.material_override = FxLibrary.look_material(look)
+			plume.position = Vector3(x, 0.0, 0.5)
+			hits.add_child(plume)
+		await _read_effect(cam, look + " particles")
+		hits.free()
 	var chunks := Node3D.new()
 	root.add_child(chunks)
 	for x: float in [0.2, 2.0]:
