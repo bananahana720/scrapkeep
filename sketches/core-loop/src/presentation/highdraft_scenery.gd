@@ -9,6 +9,7 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 
 const DIR := "res://assets/models/highdraft/"
@@ -78,7 +79,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var ground: Callable = terrain.ground_callable(stage)
 		var scenery := build_park(root, map, contraptions, ground, ctx.player) if park \
 			else build(root, map, contraptions, ground, ctx.player)
-		var lamp: Dictionary = ctx.stages.of(stage).get("lookout_lamp", {}) if park else {}
+		var lamp: Dictionary = ParkDefs.FLOOR_PATCHES.get(map.title, {}).get("lookout_lamp", {}) if park else {}
 		if not lamp.is_empty():
 			var rows = terrain.park_rows(stage)
 			var mount := _lookout_lamp.bind(rows, lamp, map.spawn)
