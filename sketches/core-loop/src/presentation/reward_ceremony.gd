@@ -482,9 +482,10 @@ func advance(delta: float) -> void:
 		_step_ceremony(now)
 	elif not _queue.is_empty():
 		_step_queue(now)
-	_embers.visible = _active.has("badge") and _active.phase == "build"
-	if _embers.visible:
-		_embers.queue_redraw()
+	if _embers != null:
+		_embers.visible = _active.has("badge") and _active.phase == "build"
+		if _embers.visible:
+			_embers.queue_redraw()
 	if view.card.is_empty() and not _cards.is_empty() and _active.is_empty():
 		_next_card()
 	if not view.card.is_empty() and not view.card.get("ceremony", false) and WhyCallout.warden_fight_live(ctx.flow):
