@@ -70,6 +70,7 @@ var _plate: MeshInstance3D
 var windup_pose_enabled := true
 var _windup_rig: Skeleton3D
 var _boots: BruteStride
+var _contacts: BruteMask.Contacts
 var _snarl: BruteMask.Snarl
 var _vents: Array[GPUParticles3D] = []
 var _breath := Breath.NONE
@@ -132,6 +133,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 func _reset_tool_for_pool() -> void:
 	_slam_recovery = false
 	_boots.reset()
+	_contacts.hide()
 	if is_instance_valid(_plate):
 		_plate.visible = true
 	_pose()
@@ -183,6 +185,7 @@ func _build_tool() -> void:
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	_boots = BruteStride.new(_windup_rig)
+	_contacts = BruteMask.Contacts.new(self, parts.patch, -half_height, 0.94, 0.54)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
 		_pad_bones.append(_windup_rig.find_bone(bone_name))
 	_rear_bone = _windup_rig.find_bone("BruteRear")
@@ -243,7 +246,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": mask, "enamel": BruteMask.finishes(PLATE_CLOSED),
+	_shared = {"body": body, "plates": mask, "enamel": BruteMask.finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -685,6 +688,10 @@ func _move(delta: float, desired: Vector3) -> void:
 	var walking := windup_pose_enabled and phase == Phase.ROAM and lod_tier == LodTier.NEAR \
 		and is_on_floor() and _knocked_speed() < 1.0 and EnemyMotion.active()
 	_boots.advance(delta, global_position - before, _crew.global_transform, EnemyMotion.motion_scale if walking else 0.0)
+	if lod_tier == LodTier.NEAR and is_on_floor():
+		_contacts.project(reaction_pivot.transform * _crew.transform, get_floor_normal(), _boots.sole(0), _boots.sole(1))
+	else:
+		_contacts.hide()
 
 
 func _pose() -> void:

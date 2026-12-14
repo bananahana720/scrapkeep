@@ -5,6 +5,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const OwlSling := preload("res://src/combat/owl_sling.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 
 const CYCLE := 3.6
 const TELEGRAPH := 1.3
@@ -53,15 +54,20 @@ var windup_pose_enabled := true
 var _swivel: Node3D
 var _cart: MeshInstance3D
 var _barrel: OwlSling.Rig
+var _contacts: OwlSling.Contacts
 var _cart_rest := Transform3D.IDENTITY
 var _barrel_rest := Transform3D.IDENTITY
 var _muzzle_at_rest := false
+var _watch_flight := 0.0
+var _watch_landing := Vector3.ZERO
+var _watch_launch := Vector3.ZERO
 var _parts_off_rest := false
 var _built := false
 
 const TUBE_RAISE := deg_to_rad(26.0)
 const CART_SETTLE := deg_to_rad(4.0)
 const POSE_RECOVERY := OwlSling.Rig.SETTLED
+const RELOAD := 0.32
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -82,6 +88,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_cluster_active = false
 	_cluster_clock = 0.0
 	_muzzle_at_rest = false
+	_watch_flight = 0.0
 	_parts_off_rest = false
 	if _built:
 		_swivel.rotation = Vector3.ZERO
@@ -100,6 +107,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	var parts := _parts()
 	_material = Palette.solid(BODY_PAINT, 0.0, false)
 	OwlSling.finish(_material, parts.finishes)
+	_material.emission_on_uv2 = true
+	_material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	EnemyModelKit.fade_at_lens(_material, LENS_CLEARANCE)
 	_swivel = Node3D.new()
 	_swivel.name = "LobberBody"
@@ -111,6 +120,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	cart.set_surface_override_material(0, _material)
 	_swivel.add_child(cart)
 	_cart = cart
+	_contacts = OwlSling.Contacts.new(self, parts.patch, -half_height, 0.79, 0.39)
 	_cart_rest = _cart.transform
 	_barrel = OwlSling.Rig.new(parts, _material)
 	_cart.add_child(_barrel)
@@ -130,6 +140,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	_cancel_cluster()
+	_contacts.hide()
+	_watch_flight = 0.0
+	_muzzle_at_rest = false
 	_show_charge(0.0)
 	super.reset_for_pool()
 
@@ -153,8 +166,12 @@ static func _parts() -> Dictionary:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var shot := ArrayMesh.new()
 	shot.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var gradient := []
+	for index in 32:
+		gradient.append(Color.WHITE * (index / 31.0))
 	_shared = {"cart": OwlSling.new().cart(), "wing": OwlSling.new().wing(), "band": OwlSling.new().band(),
-		"bulb": shot, "finishes": OwlSling.finishes(BODY_PAINT)}
+		"bulb": shot, "finishes": OwlSling.finishes(BODY_PAINT), "bounce": mask_texture(gradient, 32),
+		"patch": OwlSling.Contacts.patch()}
 	scene.free()
 	return _shared
 
@@ -185,6 +202,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_flash(step_dt)
 	_move(step_dt, Vector3.ZERO)
+	_step_attack(step_dt)
+	if lod_tier == LodTier.NEAR and is_on_floor():
+		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
+			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
+	else:
+		_contacts.hide()
+
+
+func _step_attack(step_dt: float) -> void:
 	if not _in_play() or target == null or not is_on_floor():
 		if _cluster_active:
 			_cancel_cluster()
@@ -199,10 +225,16 @@ func _physics_process(delta: float) -> void:
 		else:
 			AttackBudget.withdraw(self)
 		_clock = 0.0
+		if _watch_flight > 0.0:
+			_watch_flight = 0.0
+			_muzzle_at_rest = false
 		_show_charge(0.0)
 		return
 	if windup_pose_enabled and to_ball.length_squared() > 0.25:
-		var local := global_basis.inverse() * to_ball
+		var focus := to_ball
+		if _watch_flight > 0.0:
+			focus = (_watch_landing - global_position).lerp(to_ball, smoothstep(_watch_flight, _watch_flight + RELOAD, _clock))
+		var local := global_basis.inverse() * focus
 		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(local.x, local.z), 4.6 * step_dt)
 	if _cluster_active:
 		_step_cluster(step_dt)
@@ -232,6 +264,7 @@ func _physics_process(delta: float) -> void:
 	var aim: Vector3 = _ball() + lead
 	var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
 	shots += 1
+	_watch_shot(landing, FLIGHT)
 	_pose(1.0)
 	recover_left = recovery_seconds
 	fired.emit(muzzle_point(), landing, FLIGHT)
@@ -320,6 +353,8 @@ func _fire_cluster() -> void:
 		var dir := _cluster_dir.rotated(Vector3.UP, half_rad * frac)
 		var aim := global_position + dir * dist
 		var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
+		if is_zero_approx(frac):
+			_watch_shot(landing, CLUSTER_FLIGHT)
 		fired.emit(muzzle_point(), landing, CLUSTER_FLIGHT)
 	if is_inside_tree():
 		for s in get_tree().get_nodes_in_group("enemy_shot"):
@@ -474,18 +509,51 @@ func _shell_ring() -> Dictionary:
 	return {}
 
 
+func _watch_shot(landing: Vector3, duration: float) -> void:
+	_watch_flight = duration
+	_watch_landing = landing
+	_watch_launch = muzzle_point()
+	_muzzle.visible = false
+
+
+func _reload() -> void:
+	var fill := smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
+	_muzzle.visible = fill > 0.0
+	if _muzzle.visible:
+		_muzzle.scale = Vector3.ONE * fill
+	if fill >= 1.0:
+		_watch_flight = 0.0
+
+
+func _reflect_charge(value: float) -> void:
+	var reacting := flash_amount() > 0.0 or strike_flashing()
+	if value <= 0.0 or reacting:
+		_material.emission_texture = null
+		if not reacting:
+			_material.emission_enabled = false
+		return
+	_material.emission_enabled = true
+	_material.emission_texture = _shared.bounce
+	_material.emission = Color("ff8d39")
+	_material.emission_energy_multiplier = FlashGuard.spike(0.0, 4.6 * smoothstep(0.05, 1.0, value))
+
+
 func _show_charge(value: float) -> void:
 	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
-		if _parts_off_rest or (shots > 0 and _clock < POSE_RECOVERY):
+		if _watch_flight > 0.0:
+			_reload()
+		if _parts_off_rest or _watch_flight > 0.0 or (shots > 0 and _clock < POSE_RECOVERY):
 			_pose()
 		return
 	var was_charging := charge > 0.0
 	charge = value
+	_reflect_charge(value)
 	if value <= 0.0:
 		if was_charging or _prime_cue != null:
 			_clear_prime_cue()
 		if not _muzzle_at_rest:
 			_muzzle_at_rest = true
+			_muzzle.visible = true
 			_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8)
 			_muzzle.scale = Vector3.ONE
 	else:
@@ -505,6 +573,7 @@ func _reset_parts() -> void:
 	_cart.set_blend_shape_value(0, 0.0)
 	_cart.set_blend_shape_value(1, 0.0)
 	_cart.set_blend_shape_value(2, 0.0)
+	_cart.set_blend_shape_value(3, 0.0)
 	_barrel.transform = _barrel_rest
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
 
@@ -526,6 +595,7 @@ func _pose(progress := -1.0) -> void:
 	var blink := 0.0
 	var tuck := 0.0
 	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
+	var track := 0.0
 	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
 		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))
 		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
@@ -537,9 +607,17 @@ func _pose(progress := -1.0) -> void:
 		rock = deg_to_rad((6.0 + 17.0 * expression) * plunge - 8.0 * spring)
 		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
 		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
-	elif lift == 0.0:
+	elif lift == 0.0 and _watch_flight == 0.0:
 		_reset_parts()
 		return
+	if _watch_flight > 0.0 and _clock > 0.25 and expression > 0.0:
+		var age := minf(_clock, _watch_flight)
+		var orb := _watch_launch.lerp(_watch_landing, age / _watch_flight)
+		orb.y += 0.5 * Projectile.GRAVITY * age * (_watch_flight - age)
+		var gaze := orb - global_position - OwlSling.NECK
+		var pitch := atan2(gaze.y, Vector2(gaze.x, gaze.z).length())
+		var follow := smoothstep(0.25, 0.55, _clock) - smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
+		track = clampf(pitch / OwlSling.TRACK_PITCH, -0.5, 1.0) * follow
 	_parts_off_rest = true
 	var axle := Vector3(0.0, -1.5, -0.68)
 	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
@@ -547,6 +625,7 @@ func _pose(progress := -1.0) -> void:
 	_cart.set_blend_shape_value(0, sight * expression)
 	_cart.set_blend_shape_value(1, blink * expression)
 	_cart.set_blend_shape_value(2, tuck * expression)
+	_cart.set_blend_shape_value(3, track * expression)
 	_barrel.transform = _barrel_rest * Transform3D(Basis(Vector3.RIGHT, -TUBE_RAISE * lift), Vector3.ZERO)
 	_barrel.position -= (_barrel.basis * Vector3(0.0, cos(0.35), sin(0.35))) * kick
 	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH)

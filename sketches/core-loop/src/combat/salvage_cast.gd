@@ -24,6 +24,63 @@ var _side := 1.0
 var _buried_at := INF
 
 
+class Contacts extends MultiMeshInstance3D:
+	const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
+	var _floor: float
+	var _radius: float
+	var _span: float
+	var _patches: Array[Transform3D] = []
+
+	static func patch() -> BoxMesh:
+		var box := BoxMesh.new()
+		box.size = Vector3(2.0, 0.6, 2.0)
+		var shade := ShaderMaterial.new()
+		shade.shader = SHADOW
+		shade.render_priority = -8
+		box.material = shade
+		return box
+
+	func _init(parent: Node3D, box: BoxMesh, floor_y: float, radius: float, span: float) -> void:
+		name = "TreadContacts"
+		_floor = floor_y
+		_radius = radius
+		_span = span
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = box
+		batch.instance_count = 4
+		_patches.resize(batch.instance_count)
+		multimesh = batch
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visible = false
+		parent.add_child(self)
+		set_instance_shader_parameter(&"opacity", 0.86)
+
+	func patch_pose(index: int) -> Transform3D:
+		return _patches[index]
+
+	func _place(index: int, pose: Transform3D) -> void:
+		if _patches[index].is_equal_approx(pose):
+			return
+		_patches[index] = pose
+		multimesh.set_instance_transform(index, pose)
+
+	func project(frame: Transform3D, normal: Vector3, left: Vector3, right: Vector3) -> void:
+		var up := (global_basis.inverse() * normal).normalized()
+		var layer := Basis(Quaternion(Vector3.UP, up))
+		var tread := frame.basis.z.slide(up).normalized() * _span
+		for index in 2:
+			var point := frame * (left if index == 0 else right)
+			var gap := up.dot(point - Vector3.UP * _floor)
+			var lift := smoothstep(0.035, 0.42, gap)
+			var center := point + up * (0.245 * lift - gap)
+			var reach := _radius * (1.0 + 0.26 * lift)
+			var plane := layer.scaled_local(Vector3(reach, 1.0, reach))
+			_place(index * 2, Transform3D(plane, center - tread))
+			_place(index * 2 + 1, Transform3D(plane, center + tread))
+		visible = true
+
+
 static func finishes(base: Color) -> Dictionary:
 	var colors := Image.create_empty(64, FINISHES.size(), false, Image.FORMAT_RGBAH)
 	var metals := Image.create_empty(1, FINISHES.size(), false, Image.FORMAT_RGBA8)
@@ -66,13 +123,15 @@ func _expression(points: PackedVector3Array, normals: PackedVector3Array) -> Arr
 	return pose
 
 
-func _mesh(joints := PackedInt32Array(), weights := PackedFloat32Array(), shapes := {}) -> ArrayMesh:
+func _mesh(joints := PackedInt32Array(), weights := PackedFloat32Array(), shapes := {}, uv2 := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	if not uv2.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	if not joints.is_empty():
 		arrays[Mesh.ARRAY_BONES] = joints
 		arrays[Mesh.ARRAY_WEIGHTS] = weights

@@ -39,6 +39,10 @@ func _init(rig: Skeleton3D) -> void:
 		_bones.append(rig.find_bone(joint))
 
 
+func sole(index: int) -> Vector3:
+	return _rig.get_bone_pose_position(_bones[index]) + Vector3.BACK * 0.42
+
+
 func _place(index: int, point: Vector3, roll: float) -> void:
 	_rig.set_bone_pose_position(_bones[index], point)
 	_rig.set_bone_pose_rotation(_bones[index], Quaternion(Vector3.RIGHT, 0.24 * roll))
