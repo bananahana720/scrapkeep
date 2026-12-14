@@ -289,6 +289,7 @@ static func make_render(parent: Node, label: String) -> Node3D:
 
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
+const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
@@ -332,12 +333,16 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var slickrock := bool(row.get("slickrock", false))
 	if material.shader_override_enabled != slickrock:
 		# Terrain3D generates a slot's override on first use and keeps it when disabled.
-		# Extend the final fragment pass, retaining its clipmap, holes and route tints.
+		# Read the surrounding relief after Terrain3D applies the clipmap morph.
 		var first_use := slickrock and material.shader_override == null
 		material.shader_override_enabled = slickrock
 		if first_use:
 			var shader: Shader = material.shader_override
-			shader.code = shader.code.insert(shader.code.rfind("}"), SLICKROCK.code)
+			var code := shader.code
+			var vertex := code.find("void vertex()")
+			code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
+			code = code.insert(vertex, "varying float v_scarp;\n")
+			shader.code = code.insert(code.rfind("}"), SLICKROCK.code)
 	material.set_shader_param("noise_texture", EROSION_TILE if slickrock else patch_noise())
 
 

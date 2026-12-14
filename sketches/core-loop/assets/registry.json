@@ -2027,6 +2027,17 @@
    }
   },
   {
+   "id": "rim_undercut",
+   "path": "res://assets/models/dig/rim_undercut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Fractured beds and two levels of power lines on the lower haul road."
+   }
+  },
+  {
    "id": "rim_upper",
    "path": "res://assets/models/dig/rim_upper.glb",
    "class": "park_large",
@@ -39772,6 +39783,18 @@
    }
   },
   {
+   "id": "tailwater_window",
+   "path": "res://assets/models/park/tailwater_window.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway sandstone arch",
+    "recipe": "Loft between 27 paired crest and soffit stations. A 130 by 48 mesh carries the eroded lips and a 65 by 24 closed collision mesh follows the broad curves."
+   }
+  },
+  {
    "id": "timber_portal",
    "path": "res://assets/models/park/timber_portal.glb",
    "class": "detail",
@@ -45952,6 +45975,7 @@
   "tailings_lip",
   "tailings_lip_detail1",
   "tailings_lip_detail2",
+  "tailwater_window",
   "thermal_air",
   "thermal_vent",
   "timber_portal",

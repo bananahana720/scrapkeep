@@ -6,6 +6,7 @@ extends SceneTree
 const Terrain := preload("res://src/world/terrain.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
@@ -47,6 +48,9 @@ func _run() -> void:
 	await process_frame
 	var nodes: Array = w.get_children().filter(func(n): return n.name.begins_with("ParkRender"))
 	t.eq("park build makes two render nodes", nodes.size(), 2)
+	terrain.use(1)
+	await physics_frame
+	_check_window(terrain, w.get_world_3d().direct_space_state)
 	for stage in [1, 2, 3, 4, 5, 6, 2, 1]:
 		terrain.prepare(stage)
 		terrain.use(stage)
@@ -87,6 +91,40 @@ func _run() -> void:
 	if nodes.size() == 2:
 		t.check("each render node has its own asset list", nodes[0].assets != null and nodes[0].assets != nodes[1].assets)
 	quit(t.verdict())
+
+
+func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
+	var arch: Node = terrain.park_rows(1).get_node_or_null("Park_tailwater_window")
+	if not t.check("the tailwater crossing has a rock span", arch != null):
+		return
+	Scenery.dress_park_architecture(terrain.geometry_root(1))
+	for name in ["tailwater_window", "training_wall_west", "west_lane_fin", "east_lane_fin"]:
+		var rock: Node = terrain.park_rows(1).get_node("Park_" + name)
+		var meshes := rock.find_children("*", "MeshInstance3D", true, false)
+		t.check(name + " carries the exposed sandstone beds",
+				meshes.any(func(view): return view.get_active_material(0) == Scenery.SANDSTONE))
+	var bar: Node = terrain.park_rows(1).get_node("Park_tailwater_bar")
+	var sheet: MeshInstance3D = bar.find_child("dam_tailwater_bar", true, false)
+	var extent := sheet.get_aabb().size
+	for shell: MeshInstance3D in bar.find_children("*", "MeshInstance3D", true, false):
+		var water := shell.get_active_material(0) as ShaderMaterial
+		t.check("the shoreline follows one footprint across %s" % shell.name,
+				water != null and water.get_shader_parameter("half_span") == Vector2(extent.x, extent.z) * 0.5)
+	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452)]:
+		var point := Vector3(foot.x, terrain.height(foot.x, foot.y), foot.y)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1))
+		t.check("the bank at %s meets the rolling surface" % foot,
+				not hit.is_empty() and hit.position.distance_to(point) < 0.05, str(hit))
+	t.check("the high shelf and lower approach are distinct",
+			terrain.height(22, 452) > 6.0 and terrain.height(22, 436) > 0.75)
+	for x in range(-18, 9, 2):
+		var z := 466.0 - (x + 4) * 0.49
+		var floor_point := Vector3(x, terrain.height(x, z), z)
+		var ray := PhysicsRayQueryParameters3D.create(floor_point + Vector3.UP * 0.25, floor_point + Vector3.UP * 35.0, 1)
+		var roof := space.intersect_ray(ray)
+		t.check("a hop clears the rock span at x %d" % x,
+				not roof.is_empty() and arch.is_ancestor_of(roof.collider) and roof.position.y - floor_point.y >= 9.0, str(roof))
+
 
 # Terrain3D's tile is 1 / (uv_scale * 0.5) at control 0 (see park_terrain.gd ground_assets).
 func _check_node(node: Node, want: Array, metres: Array, label: String) -> void:
