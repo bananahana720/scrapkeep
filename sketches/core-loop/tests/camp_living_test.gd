@@ -103,8 +103,63 @@ func _check_gardens(gardens: Node3D) -> void:
 		_t.eq("%s shares one mesh surface" % view.name, view.multimesh.mesh.get_surface_count(), 1)
 	_t.eq("one bed per garden", counts.FlowerBeds, CampLayout.GARDENS.size())
 	_t.eq("every windflower has a rotor", counts.Windflowers, CampLayout.WIND_FLOWERS.size())
-	_t.eq("both crews tend the gardens", counts.Tinkers + counts.Pickers, CampLayout.TENDERS.size())
-	_t.eq("each gardener has a waving arm", counts.Mittens, CampLayout.TENDERS.size())
+	var residents := CampLayout.TENDERS.size() + CampLayout.PEN_CATCH.size()
+	_t.eq("both crews tend the gardens and play catch", counts.Tinkers + counts.Pickers, residents)
+	_t.eq("each resident has an animated arm", counts.Mittens, residents)
+	var disc := gardens.get_node("FlyingDisc") as MeshInstance3D
+	var skewer := gardens.get_node("Cook/Skewer") as MeshInstance3D
+	gardens.step(0.0, 0.0, Vector3.INF, false)
+	var rest := disc.position
+	var cook_rest := skewer.transform
+	gardens.step(0.0, 0.5, Vector3.INF, true)
+	_t.check("the disc arcs above the players", disc.position.y > rest.y + 1.0, str(disc.position))
+	_t.check("the cook turns the skewer", skewer.transform != cook_rest)
+	gardens.step(0.0, 0.94, Vector3.INF, true)
+	_t.check("the other player catches the disc", disc.position.distance_to(rest) > 2.0 and disc.position.y < rest.y + 0.4, str(disc.position))
+	gardens.step(0.0, 0.94, Vector3.INF, false)
+	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
+
+
+func _check_landmarks() -> void:
+	var signs := {"camp_pet_pen": "BoneCanopy", "camp_launch_gate": "LaunchWings", "camp_fire_pit": "Stockpot"}
+	for station in signs:
+		var view := _hub.piece(station).get_node(signs[station]) as MeshInstance3D
+		_t.check("%s has a single drawn landmark without new solids" % station,
+			view.mesh.get_surface_count() == 1 and view.get_child_count() == 0)
+	var hull := _hub.root.get_node("SleepingEngine") as StaticBody3D
+	var shapes := hull.find_children("*", "CollisionShape3D", true, false)
+	_t.eq("one continuous ride, no colliders on the vines or optic", shapes.size(), 1)
+	var shell := hull.get_node("RollableShell") as MeshInstance3D
+	var faces := (shapes[0].shape as ConcavePolygonShape3D).get_faces()
+	_t.check("the ball rides the drawn plates", faces == shell.mesh.get_faces())
+	var least_up := 1.0
+	for index in range(0, faces.size(), 3):
+		var across := faces[index + 1] - faces[index]
+		var forward := faces[index + 2] - faces[index]
+		least_up = minf(least_up, forward.cross(across).normalized().y)
+	_t.check("no wall, lip or inverted plate on the wreck", least_up > 0.35, str(least_up))
+	await _cross_hull(hull, 1.0)
+	await _cross_hull(hull, -1.0)
+
+
+func _cross_hull(hull: StaticBody3D, direction: float) -> void:
+	var heading := hull.global_basis.z * direction
+	var entry_speed: float = _game.player.tuning.f("cruise")
+	_game.camera.snap(heading)
+	_game.player.source.hold = {"move": Vector2(0, 1)}
+	_game.player.reset_to(hull.to_global(Vector3(0, 1.05, -26.0 * direction)), heading * entry_speed)
+	var highest := 0.0
+	var position := Vector3.ZERO
+	for tick in 6 * Engine.physics_ticks_per_second:
+		await physics_frame
+		position = hull.to_local(_game.player.shown_position())
+		highest = maxf(highest, position.y)
+		if position.z * direction > 24.0:
+			break
+	_game.player.source.hold = {}
+	var speed: float = _game.player.planar_velocity().dot(heading)
+	_t.check("a rolling approach climbs the wreck from %s" % heading, highest > 18.0, str(highest))
+	_t.check("the far side carries momentum", position.z * direction > 24.0 and speed > 8.0, "%s at %.1f m/s" % [position, speed])
 
 
 func _run() -> void:
@@ -224,4 +279,5 @@ func _run() -> void:
 	await _beside("tally")
 	_t.check("a new walk, a new line", _said.size() == 3 and _said[2][0] == "tally"
 		and _said[2][2] == LoreRows.camp_quip_text(LoreRows.camp_quip("tally"), _hub.walks), str(_said))
+	await _check_landmarks()
 	quit(_t.verdict())

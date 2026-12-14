@@ -15,6 +15,8 @@ class Tender:
 var _tenders: Array[Tender] = []
 var _mittens: MultiMesh
 var _rotors: MultiMesh
+var _disc: MeshInstance3D
+var _skewer: MeshInstance3D
 var _axles: Array[Transform3D] = []
 var _resting := false
 
@@ -38,12 +40,13 @@ func plant(hub) -> void:
 	var rims := _batch("FanRims", shapes.fan_guard(), guards.size())
 	for index in guards.size():
 		rims.set_instance_transform(index, guards[index])
-	var count := Layout.TENDERS.size()
+	var residents := Layout.TENDERS + Layout.PEN_CATCH
+	var count := residents.size()
 	var coats := [_batch("Tinkers", shapes.tender(false), ceili(count * 0.5)),
 		_batch("Pickers", shapes.tender(true), floori(count * 0.5))]
 	_mittens = _batch("Mittens", shapes.mitten(), count)
 	for index in count:
-		var row: Array = Layout.TENDERS[index]
+		var row: Array = residents[index]
 		var tender := Tender.new()
 		tender.batch = coats[index % 2]
 		tender.slot = floori(index * 0.5)
@@ -52,6 +55,10 @@ func plant(hub) -> void:
 		tender.rest = deg_to_rad(row[2])
 		tender.yaw = tender.rest
 		_tenders.append(tender)
+	_disc = shapes.flying_disc(self)
+	var fire: Node3D = hub.piece("camp_fire_pit")
+	if fire != null:
+		_skewer = shapes.cook_at(self, fire.transform)
 	step(0.0, 0.0, Vector3.INF, false)
 
 
@@ -61,12 +68,6 @@ func _place(row: Array) -> Transform3D:
 
 
 func _batch(label: String, mesh: Mesh, count: int, two_sided := false) -> MultiMesh:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.78
-	if two_sided:
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = mesh
@@ -74,7 +75,7 @@ func _batch(label: String, mesh: Mesh, count: int, two_sided := false) -> MultiM
 	var view := MultiMeshInstance3D.new()
 	view.name = label
 	view.multimesh = multi
-	view.material_override = material
+	view.material_override = Meshes.paint(two_sided)
 	add_child(view)
 	return multi
 
@@ -88,7 +89,10 @@ func step(delta: float, clock: float, ball: Vector3, motion: bool) -> void:
 	for index in _axles.size():
 		var spin := index * 2.4 + time * (0.58 + 0.19 * (index % 5))
 		_rotors.set_instance_transform(index, _axles[index].rotated_local(Vector3.BACK, spin))
-	for index in _tenders.size():
+	if _skewer != null:
+		_skewer.rotation = Vector3(0.13 + 0.055 * sin(time * 3.5), 0.2 * sin(time * 2.3), 0.0)
+	_play_catch(time)
+	for index in Layout.TENDERS.size():
 		var tender := _tenders[index]
 		var toward := ball - tender.home
 		var distance := toward.length() if motion else INF
@@ -111,3 +115,26 @@ func step(delta: float, clock: float, ball: Vector3, motion: bool) -> void:
 		arm = arm.rotated_local(Vector3.RIGHT, (1.0 - tender.greeting) * (1.6 + reach))
 		arm = arm.rotated_local(Vector3.BACK, -0.66 + tender.greeting * wave * 0.53)
 		_mittens.set_instance_transform(index, arm)
+
+
+func _play_catch(time: float) -> void:
+	var beat := fposmod(time * 1.18, 2.0)
+	var left := _catch_hand(Layout.TENDERS.size(), beat)
+	var right := _catch_hand(Layout.TENDERS.size() + 1, fposmod(beat + 1.0, 2.0))
+	var flight := clampf((fmod(beat, 1.0) - 0.21) / 0.79, 0.0, 1.0)
+	var travel := flight if beat < 1.0 else 1.0 - flight
+	_disc.position = left.lerp(right, travel) + Vector3.UP * (7.2 * travel * (1.0 - travel))
+	_disc.rotation = Vector3(0.24, 0.0, 0.48 * sin(beat * PI))
+
+
+func _catch_hand(index: int, beat: float) -> Vector3:
+	var tender := _tenders[index]
+	var throw := smoothstep(0.05, 0.32, beat) * (1.0 - smoothstep(0.32, 0.74, beat))
+	var lean := 0.11 + 0.22 * cos(beat * PI) - 0.4 * throw
+	var axes := Basis(Vector3.UP, tender.rest) * Basis(Vector3.RIGHT, lean)
+	var body := Transform3D(axes.scaled(Vector3.ONE * tender.size), tender.home + Vector3.UP * throw * 0.32)
+	tender.batch.set_instance_transform(tender.slot, body)
+	var arm := body.translated_local(Meshes.SHOULDER).rotated_local(Vector3.RIGHT, 1.29 - throw)
+	arm = arm.rotated_local(Vector3.BACK, -0.39)
+	_mittens.set_instance_transform(index, arm)
+	return arm * Vector3(0, 0.67, 0.22)
