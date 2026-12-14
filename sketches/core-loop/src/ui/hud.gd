@@ -1405,6 +1405,10 @@ func layout(size: Vector2) -> void:
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
 		if _heading != null:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
+			# Keep the sightline below the phase diamonds clear for the raised weak point.
+			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS \
+					and MARGIN + _heading.size.x + PLATE_GAP <= _plate.position.x:
+				_heading.position.x = MARGIN
 	if part_name != null:
 		part_name.position = Vector2.ZERO
 		part_name.size = size
@@ -2043,6 +2047,9 @@ func _process(delta: float) -> void:
 		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		var detour := detour_reading(goal)
 		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
+		# Kit confirmations hide the objective, so align notices when the goal changes.
+		if edge_markers.objective_id != goal["id"]:
+			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
