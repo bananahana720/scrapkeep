@@ -12,6 +12,8 @@ const LIFT := 0.16
 const SPLIT := 0.32
 const SETTLE := 0.61
 const SEAL := 86.0
+# At the ends of a fade, single-precision canvas coordinates can collapse a spark to a line.
+const MIN_LIGHT := 0.025
 
 var elapsed := SETTLE
 var origin := Vector2.ZERO
@@ -70,13 +72,16 @@ func _draw() -> void:
 		var deal := smoothstep(SPLIT, SETTLE, elapsed)
 		at = start.lerp(mid, lift).lerp(seat, deal)
 		side = lerpf(lerpf(40.0, 197.0, lift) + 22.0 * sin(PI * rise), SEAL, deal)
-		_burst(start, at, side, deal)
+		if 1.0 - deal >= MIN_LIGHT:
+			_burst(start, at, side, deal)
 	var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
 	if spread() > 0.48:
 		_rails(seat, smoothstep(0.48, 1.0, spread()))
 	draw_texture_rect(PRIZE, rect, false)
 	if opening() and elapsed > 0.08 and elapsed < SPLIT:
 		var lit := sin(PI * inverse_lerp(0.08, SPLIT, elapsed))
+		if lit < MIN_LIGHT:
+			return
 		var origin_px := at - Vector2(0.26, 0.265) * side
 		var glow := Vector2.ONE * (0.32 * side * lit)
 		draw_texture_rect(KitArt.GLOW, Rect2(origin_px - glow, glow * 2.0), false, Color(Palette.SODIUM, FlashGuard.alpha(lit)))
@@ -93,7 +98,7 @@ func _burst(start: Vector2, at: Vector2, side: float, deal: float) -> void:
 	var radius := side * 1.48
 	var light := Rect2(at - Vector2.ONE * radius, Vector2.ONE * 2.0 * radius)
 	draw_texture_rect(KitArt.GLOW, light, false, Color(MINT, FlashGuard.alpha(0.84 * fade)))
-	if impact > 0.0:
+	if impact >= MIN_LIGHT:
 		var ray := Vector2(18.0 * impact, 0)
 		var head := at + Vector2.UP * 400.0 * impact
 		for sign_x in [-1.0, 1.0]:

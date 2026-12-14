@@ -29,6 +29,7 @@ func _run() -> void:
 	for pilot in ["pylon_engineer", "line_splicer"]:
 		_offer(pilot)
 	await _glint_boundaries()
+	await _arrival_boundaries()
 	await _switch_device()
 	await _deal()
 	Glyphs.device = device
@@ -49,6 +50,24 @@ func _glint_boundaries() -> void:
 	await process_frame
 	_t.eq("only one full-size light is drawable at each glint boundary at 50 Hz", lights, [1, 1, 1])
 	face.free()
+
+
+func _arrival_boundaries() -> void:
+	var seal := KitArrival.new()
+	root.add_child(seal)
+	seal.position = Vector2(640, 195)
+	seal.launch(null)
+	var drawn := []
+	seal.draw.connect(func(): drawn.append(seal.elapsed))
+	# Exercise the real renderer where subpixel rays used to collapse into flat polygons.
+	var times := [0.08000000000000002, 0.259999999, 0.31999999999999995, 0.6099999999999999, 0.609999]
+	for t in times:
+		seal.elapsed = t
+		seal.queue_redraw()
+		await process_frame
+		await process_frame
+	_t.check("the arrival draws the last frame of each ray and shard", times.all(func(t): return t in drawn))
+	seal.free()
 
 
 func _switch_device() -> void:
