@@ -26,7 +26,10 @@ var _crumble := 0.0
 var _ring_had_ball := false
 var _glow: StandardMaterial3D
 var _body: Node3D
+var _spring: Node3D
+var _mask: Forge.Assembly
 var _harness: Node3D
+var _landing_age := -1.0
 var _rig: Node
 var _husk_age := -1.0
 var _fuse_collar: MeshInstance3D
@@ -35,6 +38,11 @@ var _fuse_spin := 0.0
 
 
 func _configure(threat: float) -> void:
+	_landing_age = -1.0
+	if _spring != null:
+		_spring.transform = Transform3D.IDENTITY
+		_mask.rotation.x = 0.0
+		_harness.transform = _body.transform
 	_set_health(HP * threat)
 	scrap_value = 1
 	weight = WEIGHT
@@ -63,7 +71,10 @@ func _build_crew() -> void:
 	_body = Node3D.new()
 	_body.name = "PodBody"
 	_visual_parent().add_child(_body)
-	var model := Splitter.SpecialRig.seat(self, _body, BODY, "splitter_piece")
+	_spring = Node3D.new()
+	_spring.name = "PodSpring"
+	_body.add_child(_spring)
+	var model := Splitter.SpecialRig.seat(self, _spring, BODY, "splitter_piece")
 	if model != null:
 		_rig = get_node_or_null("SpecialRig")
 		_rig.moment("spawn")
@@ -74,7 +85,7 @@ func _build_crew() -> void:
 			mi.name = part.name
 			mi.mesh = part.mesh
 			mi.transform = part.xform
-			_body.add_child(mi)
+			_spring.add_child(mi)
 		for i in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(i, _material if part.paint else _glow)
 		if part.paint:
@@ -85,6 +96,11 @@ func _build_crew() -> void:
 	_harness = Node3D.new()
 	_harness.name = "FuseHarness"
 	_visual_parent().add_child(_harness)
+	_mask = Forge.cluster(_harness, "FuseMask", 1, Palette.ICE)
+	_mask.place(0, Transform3D.IDENTITY)
+	var mantle := Forge.cluster(_harness, "FuseMantle", 1, Palette.TURQUOISE)
+	mantle.set_instance_shader_parameter(&"inst_emit_energy", 0.18)
+	mantle.place(0, Transform3D.IDENTITY)
 	_fuse_collar = MeshInstance3D.new()
 	_fuse_collar.name = "FuseCollar"
 	_fuse_collar.mesh = CraftGeo.bevel_ring(BODY_RADIUS * 1.15, 0.14, 0.10, 16)
@@ -132,7 +148,20 @@ func _wants_attack(to_ball: Vector3) -> bool:
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
+	var dropping := velocity.y < -1.5
+	var chasing := phase == Phase.ROAM
 	super(delta, tick_dt)
+	if not _dead and lod_tier == LodTier.NEAR:
+		if _landing_age >= 0.0:
+			_landing_age += delta
+			if _landing_age >= 0.4:
+				_landing_age = -1.0
+		if (dropping and is_on_floor()) or (chasing and phase == Phase.WARN and _landing_age < 0.0):
+			_landing_age = 0.0
+		var rush := clampf(Vector2(velocity.x, velocity.z).length() / WALK - velocity.y * 0.12, 0.0, 1.0)
+		_spring.transform = pounce_pose(rush, _landing_age, _creature_motion())
+		_harness.transform = _body.transform * _spring.transform
+		_mask.rotation.x = -0.56 * _spring.rotation.x
 	if not spent or _dead or phase != Phase.ROAM or recovering():
 		return
 	_crumble += delta
@@ -141,11 +170,25 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_die()
 
 
+static func pounce_pose(rush: float, landing_age: float, motion: float) -> Transform3D:
+	var contact := landing_age >= 0.0 and landing_age < 0.4
+	var brake := smoothstep(0.0, 0.08, landing_age) if contact else 0.0
+	var return_up := smoothstep(0.09, 0.23, landing_age) if contact else 0.0
+	var settle := smoothstep(0.23, 0.4, landing_age) if contact else 1.0
+	var lead := lerpf(1.0 - brake, rush, settle) * motion
+	var compress := (brake - return_up) * motion
+	var rebound := (return_up - settle) * motion if contact else 0.0
+	var pitch := 0.54 * lead + 0.22 * compress - 0.23 * rebound
+	var height := 1.0 + 0.1 * lead - 0.34 * compress + 0.17 * rebound
+	var shape := Vector3(1.0 + 0.23 * compress, height, 1.0 + 0.22 * lead - 0.11 * rebound)
+	var offset := Vector3(0.0, BODY_HALF * (height - 1.0), 0.28 * lead + 0.17 * compress - 0.09 * rebound)
+	return Transform3D(Basis(Vector3.RIGHT, pitch) * Basis.from_scale(shape), offset)
+
+
 func _pose() -> void:
 	if _glow == null:
 		return
 	_wind_up()
-	_harness.transform = _body.transform
 	if spent:
 		_glow.emission_energy_multiplier = GLOW_SPENT
 		if _fuse_collar != null:
