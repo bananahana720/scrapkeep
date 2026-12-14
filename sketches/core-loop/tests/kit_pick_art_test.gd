@@ -6,6 +6,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const KitTransfer := preload("res://src/ui/kit_transfer.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -27,10 +28,27 @@ func _run() -> void:
 	Glyphs.device = "kbm"
 	for pilot in ["pylon_engineer", "line_splicer"]:
 		_offer(pilot)
+	await _glint_boundaries()
 	await _switch_device()
 	await _deal()
 	Glyphs.device = device
 	quit(_t.verdict())
+
+
+func _glint_boundaries() -> void:
+	var face := Control.new()
+	root.add_child(face)
+	var lights: Array[int] = []
+	face.draw.connect(func():
+		# After 23 frames at 50 Hz the second light has just crossed zero.
+		# Sending its eight coincident points to the renderer fails triangulation.
+		for clock in [0.46000000000000013, 0.7199999999999999, 0.9200000000000003]:
+			lights.append(KitArt.glint(face, KitArt.FLUTTER, clock)),
+		CONNECT_ONE_SHOT)
+	await process_frame
+	await process_frame
+	_t.eq("only one full-size light is drawable at each glint boundary at 50 Hz", lights, [1, 1, 1])
+	face.free()
 
 
 func _switch_device() -> void:
