@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 signal special_tell(moment: String)
 
@@ -53,6 +53,10 @@ func _configure(threat: float) -> void:
 	walk_speed = 2.6
 	interruptible = false
 	_combat = fleet.combat if fleet != null else null
+
+
+func _fitting_charge() -> float:
+	return 1.0 if braced else (_brace_t / LINK_WARN if _bracing else 0.0)
 
 
 func _wants_attack(_to_ball: Vector3) -> bool:

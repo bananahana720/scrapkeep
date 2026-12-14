@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const LANE_LENGTH := 18.0
 const LANE_WIDTH := 2.4

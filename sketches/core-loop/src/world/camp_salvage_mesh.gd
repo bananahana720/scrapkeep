@@ -98,6 +98,14 @@ func _oval(at: Vector3, radii: Vector3, ink: Color, sides := 7, lean := 0.0) -> 
 		[0.24, 1, ink], [0.8, 0.64, ink], [1, 0, ink.lightened(0.12)]], sides)
 
 
+func _paw(centre: Vector3, axes: Basis) -> void:
+	for pad: Vector3 in [Vector3(0, 0.37, 0.12), Vector3(-0.38, 0.14, -0.15), Vector3(-0.15, 0.15, -0.37),
+		Vector3(0.15, 0.15, -0.37), Vector3(0.38, 0.14, -0.15)]:
+		var middle := centre + axes * Vector3(pad.x, 0, pad.z)
+		var ring := axes.scaled_local(Vector3(pad.y, 1, pad.y * 0.89))
+		_turned(middle, ring, [[0, 1, Color("bc7448")], [0.005, 0, LEATHER]], 8)
+
+
 func _leaf(base: Vector3, reach: Vector3, height: float, width: float, ink: Color) -> void:
 	var side := reach.cross(Vector3.UP).normalized() * width
 	var belly := base + reach * 0.41 + Vector3.UP * height * 0.77

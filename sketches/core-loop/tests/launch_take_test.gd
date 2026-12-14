@@ -82,6 +82,11 @@ func _run() -> void:
 	_t.check("a second pick under the take is swallowed", _game.screen_key(KEY_2) and flow.state_name() == "class_select", "")
 	var title_stage = _game.presentation.title_stage
 	_t.eq("the wind frames the pick, not the previous pilot", title_stage.hero_id, flow.classes[0].id)
+	var hero := title_stage.stage.get_node("SableShell") as Node3D
+	var tail := hero.find_child("TailTip", true, false) as MeshInstance3D
+	var yoke := hero.find_child("YokeRig", true, false) as MeshInstance3D
+	_t.check("the wind carries the portrait onto tail and controls", tail.material_override is ShaderMaterial
+		and yoke.material_override is ShaderMaterial and yoke.material_override.get_shader_parameter("control"))
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
 	await _frames(3)

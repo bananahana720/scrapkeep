@@ -28,10 +28,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # scripts/gate/sound-recipes-receipt.mjs runs this test and turns the output into the receipt.
 
 const PLANT_ID := "plant_recipe_removed"
-const CUES_PINNED := 232
+const CUES_PINNED := 233
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
-const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick"]
+const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]
 
 var _t := T.new("sound_own_recipes_test")
 
@@ -42,6 +42,7 @@ func _initialize() -> void:
 	var named := named_cues(facts, w1)
 	_t.check("world 1 facts derived", w1.size() >= 50, str(w1.size()))
 	var cues := judge(named)
+	_t.eq("the starting line sounds its own double tick", Rows.sound("lap_started"), "lap_start_tick")
 	var short := cues.keys().filter(func(c): return not cues[c].own)
 	for cue in _sorted(cues.keys()):
 		var c: Dictionary = cues[cue]

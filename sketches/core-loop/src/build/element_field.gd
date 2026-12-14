@@ -41,6 +41,85 @@ const CROSS_HEIGHT := 2.5
 const CONE_HEIGHT := 3.0
 const STAND_GAP := 1.0
 const EVOLUTION_STRIKE := "synergy"
+const WAVE_FORMS := {"kinetic": 0.0, "arc": 1.0, "frost": 2.0, "heat": 3.0}
+const WAVE_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, shadows_disabled;
+uniform vec4 focus_ball = vec4(0.0);
+instance uniform vec4 wave : source_color = vec4(1.0);
+instance uniform vec4 partner : source_color = vec4(1.0);
+instance uniform vec2 forms = vec2(0.0);
+instance uniform float life = 1.0;
+varying flat vec3 ball_view;
+varying vec2 spoke;
+varying float rim;
+
+void vertex() {
+    ball_view = (VIEW_MATRIX * vec4(focus_ball.xyz, 1.0)).xyz;
+    spoke = normalize(VERTEX.xz);
+    rim = clamp((length(VERTEX.xz) - 0.9) * 10.0, 0.0, 1.0);
+    VERTEX.xz = spoke * mix(0.66, 1.0, rim);
+    VERTEX.y *= 1.55;
+}
+
+void fragment() {
+    vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
+    float radius_sq = focus_ball.w * focus_ball.w;
+    float clearance = radius_sq > 0.0 ? smoothstep(1.12 * radius_sq, 1.84 * radius_sq, dot(across, across)) : 1.0;
+    float phase = (atan(spoke.y, spoke.x) / TAU + 0.5) * 8.0;
+    float alternate = mod(floor(phase), 2.0);
+    float form = mix(forms.x, forms.y, alternate);
+    vec4 tint = mix(wave, partner, alternate);
+    float along = fract(phase);
+    float tooth = 1.0 - abs(along * 2.0 - 1.0);
+    float edge = 0.48 + 0.49 * along;
+    float width = 0.26 * along;
+    if (form > 2.5) {
+        edge = 0.56 + 0.31 * sin(along * PI) + 0.11 * sin(along * TAU * 2.0);
+        width = 0.20 * tooth;
+    } else if (form > 1.5) {
+        edge = 0.36 + 0.63 * tooth;
+        width = 0.13 + 0.19 * tooth;
+    } else if (form > 0.5) {
+        edge = 0.33 + 0.61 * along + (along < 0.49 ? 0.22 : -0.12);
+        width = 0.15;
+    }
+    float gap = smoothstep(0.03, 0.10, tooth);
+    float inset = edge - rim;
+    float face = smoothstep(-0.024, 0.015, inset) * (1.0 - smoothstep(width, width + 0.025, inset));
+    float bevel = 1.0 - smoothstep(0.025, 0.082, abs(inset));
+    float track = (1.0 - smoothstep(0.012, 0.037, abs(rim - 0.17))) * step(0.26, along);
+    float glint = max(bevel, track);
+    float bloom = 0.44 * max(0.0, 1.0 - abs(inset) * 2.9);
+    ALBEDO = mix(tint.rgb * 1.35, vec3(1.65, 1.52, 1.35), glint * 0.86);
+    ALPHA = max(max(face, glint), bloom) * gap * clearance * tint.a * life;
+}
+"""
+const FORKS := [
+	[Vector2.ZERO, Vector2(0.21, 0.23), Vector2(0.32, -0.21), Vector2(0.46, -0.08), Vector2(0.58, 0.38), Vector2(0.65, 0.04), Vector2(0.83, -0.18), Vector2.RIGHT],
+	[Vector2(0.21, 0.23), Vector2(0.35, 0.38), Vector2(0.38, 0.31), Vector2(0.47, 0.64)],
+	[Vector2(0.65, 0.04), Vector2(0.67, -0.24), Vector2(0.73, -0.19), Vector2(0.81, -0.53)],
+]
+const BOLT_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, skip_vertex_transform, depth_draw_never, shadows_disabled;
+instance uniform float bend = 1.0;
+instance uniform float life = 1.0;
+
+void vertex() {
+    vec2 side = vec2(MODELVIEW_MATRIX[2].y, -MODELVIEW_MATRIX[2].x);
+    side = length(side) > 0.001 ? normalize(side) : vec2(1.0, 0.0);
+    VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    VERTEX.xy += side * (bend * UV2.x + UV.y * UV2.y);
+}
+
+void fragment() {
+    float edge = abs(UV.y);
+    float core = 1.0 - smoothstep(0.09, 0.27, edge);
+    ALBEDO = mix(vec3(0.01, 0.94, 0.80), vec3(1.9, 2.0, 1.8), core);
+    ALPHA = life * (1.0 - smoothstep(0.30, 1.0, edge));
+}
+"""
 
 var ctx
 var shatter_scale := 1.0
@@ -75,6 +154,9 @@ var _shard_material: StandardMaterial3D
 var _puff_material: StandardMaterial3D
 var _cone_meshes: Dictionary = {}
 var _ring_mesh: TorusMesh
+var _wave_material: ShaderMaterial
+var _bolt_mesh: ArrayMesh
+var _bolt_material: ShaderMaterial
 var _unshaded_cache: Dictionary = {}
 var _flicker := 0.0
 var _blink_accum := 0.0
@@ -161,16 +243,9 @@ static func extra_warm_views() -> Array[Node3D]:
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(cone)
 	var zap := MeshInstance3D.new()
-	var zim := ImmediateMesh.new()
-	zim.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	zim.surface_add_vertex(Vector3.ZERO)
-	zim.surface_add_vertex(Vector3(0.5, 0.5, 0.0))
-	zim.surface_add_vertex(Vector3.UP)
-	zim.surface_end()
-	zap.mesh = zim
-	var zap_mat := Palette.unshaded(Palette.ARC)
-	zap_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	zap.material_override = zap_mat
+	zap.mesh = _make_bolt_mesh()
+	zap.material_override = _fx_material(BOLT_SHADER)
+	zap.rotation.y = PI * 0.5
 	zap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(zap)
 	var prev := MeshInstance3D.new()
@@ -204,9 +279,9 @@ static func extra_warm_views() -> Array[Node3D]:
 	ring_t.inner_radius = 0.9
 	ring_t.outer_radius = 1.0
 	ring_t.rings = 24
-	ring_t.ring_segments = 12
+	ring_t.ring_segments = 8
 	ring_mi.mesh = ring_t
-	ring_mi.material_override = Palette.unshaded(Color(1.0, 1.0, 1.0, 0.5))
+	ring_mi.material_override = _fx_material(WAVE_SHADER)
 	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(ring_mi)
 	var ring_opaque := MeshInstance3D.new()
@@ -331,16 +406,21 @@ static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
 	var mid_r := radius * 0.42
 	var outer_col := Color(Palette.ARC, 0.72)
 	var inner_col := Color(Palette.ARC, 0.25)
+	var conductor := Color("ecfffa")
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
 		var d0 := Vector3(cos(a0), 0.0, sin(a0))
 		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		_st_quad(st, d0 * inner_r, d1 * inner_r, d1 * radius + Vector3(0.0, 0.06, 0.0), d0 * radius + Vector3(0.0, 0.06, 0.0), outer_col)
+		var rim := Vector3.UP * 0.06
+		_st_quad(st, d0 * inner_r, d1 * inner_r, d1 * radius + rim, d0 * radius + rim, outer_col)
+		_st_tri(st, d0 * (radius - 0.20) + rim, d1 * radius + rim, d0 * radius + rim, conductor)
 		_st_tri(st, Vector3(0.0, 0.02, 0.0), d1 * mid_r, d0 * mid_r, inner_col)
 		if i % 3 == 0:
-			var perp := Vector3(-d0.z, 0.0, d0.x) * 0.08
-			_st_quad(st, d0 * mid_r - perp, d0 * mid_r + perp, d0 * inner_r + perp + Vector3(0.0, 0.04, 0.0), d0 * inner_r - perp + Vector3(0.0, 0.04, 0.0), outer_col)
+			var perp := Vector3(-d0.z, 0.0, d0.x) * radius * 0.057
+			var elbow := d0 * radius * 0.60 + rim
+			_st_tri(st, d0 * mid_r - perp + rim, elbow + perp, elbow - perp * 0.40, conductor)
+			_st_tri(st, elbow - perp, d0 * inner_r + perp + rim, elbow + perp * 0.40, conductor)
 	st.generate_normals()
 	var built := st.commit()
 	_arc_zone_meshes[key] = built
@@ -888,7 +968,7 @@ func _steam_cloud(row: Dictionary, result: Dictionary) -> void:
 	node.material_override = _steam_material()
 	add_child(node)
 	node.global_position = at + Vector3.UP * 0.08
-	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5))
+	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5), "heat")
 	var struck := 0
 	var r2 := radius * radius
 	if is_inside_tree():
@@ -916,7 +996,7 @@ func _storm_pulse(cloud_idx: int, row: Dictionary, result: Dictionary) -> void:
 	var at: Vector3 = cloud["at"]
 	var radius: float = float(cloud["radius"])
 	var damage: float = float(row["damage"])
-	flash_ring(at + Vector3.UP * 0.25, radius, Palette.ARC.lerp(STEAM, 0.35))
+	flash_ring(at + Vector3.UP * 0.25, radius, Palette.ARC.lerp(STEAM, 0.35), "arc")
 	var struck := 0
 	var r2 := radius * radius
 	if is_inside_tree():
@@ -944,7 +1024,7 @@ func _flash_condense(cloud_idx: int, row: Dictionary, result: Dictionary) -> voi
 	var radius: float = float(cloud["radius"])
 	var damage: float = float(row["damage"])
 	_create_surface(Elements.SURFACES[row["surface"]], result)
-	flash_ring(at + Vector3.UP * 0.15, radius, FROST.lerp(ICE, 0.5))
+	flash_ring(at + Vector3.UP * 0.15, radius, FROST.lerp(ICE, 0.5), "frost")
 	puff(at + Vector3.UP * 0.3)
 	var struck := 0
 	var r2 := radius * radius
@@ -981,7 +1061,7 @@ func _flash_melt(row: Dictionary, result: Dictionary) -> void:
 			melted.append(slab_at)
 			_remove_slab(i, true)
 		i -= 1
-	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(ICE, 0.5))
+	flash_ring(at + Vector3.UP * 0.12, radius, HEAT, "heat+frost")
 	var struck := 0
 	if not melted.is_empty():
 		for enemy in _candidates_near(at, radius, 4.0):
@@ -1002,7 +1082,7 @@ func _slag_arc_chain(row: Dictionary, result: Dictionary) -> void:
 	var radius: float = float(row.get("radius", 7.5))
 	var damage: float = float(row.get("damage", 22.0))
 	var hops: int = int(row.get("chain_hops", 3))
-	flash_ring(at + Vector3.UP * 0.15, radius, Palette.ARC.lerp(HEAT, 0.35))
+	flash_ring(at + Vector3.UP * 0.15, radius, Palette.ARC, "arc+heat")
 	var struck := 0
 	var r2 := radius * radius
 	if is_inside_tree():
@@ -1087,7 +1167,7 @@ func _wind_aoe(row: Dictionary, result: Dictionary, touch_elem: String, tint: Co
 	var at: Vector3 = result["at"]
 	var radius: float = float(row.get("radius", 7.0))
 	var damage: float = float(row.get("damage", 16.0))
-	flash_ring(at + Vector3.UP * 0.25, radius, tint)
+	flash_ring(at + Vector3.UP * 0.25, radius, tint, touch_elem)
 	puff(at + Vector3.UP * 0.4)
 	var struck := 0
 	var r2 := radius * radius
@@ -1272,6 +1352,29 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 	return mesh
 
 
+static func _fx_material(code: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = code
+	return material
+
+
+static func _make_bolt_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for branch in FORKS.size():
+		var path: Array = FORKS[branch]
+		for segment in path.size() - 1:
+			for corner in [0, 1, 2, 2, 1, 3]:
+				var index: int = segment + (corner >> 1)
+				var point: Vector2 = path[index]
+				var width := 0.145 if branch == 0 else 0.083 * (1.0 - float(index) / (path.size() - 1))
+				surface.set_uv(Vector2(point.x, float(corner % 2) * 2.0 - 1.0))
+				surface.set_uv2(Vector2(point.y, width))
+				surface.add_vertex(Vector3.FORWARD * point.x)
+	return surface.commit()
+
+
 func _flash_ring_mesh() -> TorusMesh:
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new()
@@ -1368,7 +1471,7 @@ func _acquire_puff() -> MeshInstance3D:
 	while not _puff_pool.is_empty():
 		var cached: MeshInstance3D = _puff_pool.pop_back()
 		if is_instance_valid(cached):
-			cached.scale = Vector3.ONE
+			cached.basis = Basis.IDENTITY
 			cached.visible = true
 			return cached
 	var node := MeshInstance3D.new()
@@ -1385,8 +1488,12 @@ func _acquire_zap() -> MeshInstance3D:
 			return cached
 	var node := MeshInstance3D.new()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.mesh = ImmediateMesh.new()
-	node.material_override = _unshaded_material(Palette.ARC)
+	if _bolt_mesh == null:
+		_bolt_mesh = _make_bolt_mesh()
+		_bolt_material = _fx_material(BOLT_SHADER)
+	node.mesh = _bolt_mesh
+	node.material_override = _bolt_material
+	node.extra_cull_margin = 0.9
 	add_child(node)
 	return node
 
@@ -1422,33 +1529,60 @@ func puff(at: Vector3) -> void:
 
 func zap_line(from: Vector3, to: Vector3) -> void:
 	var zap_cap := 4 if _horde_active() else MAX_ZAPS
-	if _zaps.size() >= zap_cap:
+	var span := to - from
+	if _zaps.size() >= zap_cap or span.is_zero_approx():
 		return
 	var node := _acquire_zap()
-	var line := node.mesh as ImmediateMesh
-	line.clear_surfaces()
-	line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	var steps := 5
-	for i in steps + 1:
-		var t := float(i) / steps
-		var jitter := Vector3.ZERO
-		if i > 0 and i < steps:
-			jitter = Vector3(sin(i * 12.9 + _flicker * 40.0), cos(i * 7.3), sin(i * 3.1)) * 0.6
-		line.surface_add_vertex(from.lerp(to, t) + jitter)
-	line.surface_end()
+	var up := Vector3.RIGHT if absf(span.normalized().y) > 0.99 else Vector3.UP
+	var axes := Basis.looking_at(span, up)
+	axes.z = -span
+	node.global_transform = Transform3D(axes, from)
+	var side := 1.0 if _zaps.size() % 2 == 0 else -1.0
+	node.set_instance_shader_parameter(&"bend", side * minf(span.length() * 0.27, 1.0))
+	node.set_instance_shader_parameter(&"life", FlashGuard.info(1.0))
 	_zaps.append({"node": node, "left": ZAP_SECONDS})
 
 
-func flash_ring(at: Vector3, radius: float, color: Color) -> void:
+static func wave_form(element: String, color: Color) -> float:
+	if element != "":
+		return WAVE_FORMS.get(element, 0.0)
+	if color == ICE or color == FROST:
+		return WAVE_FORMS.frost
+	if color == Palette.ARC:
+		return WAVE_FORMS.arc
+	return WAVE_FORMS.heat if color == HEAT else WAVE_FORMS.kinetic
+
+
+func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void:
 	_evict_puffs()
 	var node := _acquire_puff()
 	node.mesh = _flash_ring_mesh()
-	node.material_override = _unshaded_material(Color(color, FlashGuard.info(color.a)))
+	if _wave_material == null:
+		_wave_material = _fx_material(WAVE_SHADER)
+	node.material_override = _wave_material
+	var first := element.get_slice("+", 0)
+	var second := element.get_slice("+", 1) if element.contains("+") else first
+	var main := wave_form(first, color)
+	var tint := Color(color, FlashGuard.info(color.a))
+	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
+	node.set_instance_shader_parameter(&"wave", tint)
+	node.set_instance_shader_parameter(&"partner", Color(partner, tint.a))
+	node.set_instance_shader_parameter(&"forms", Vector2(main, wave_form(second, color)))
 	if is_inside_tree():
 		node.global_position = at
 	else:
 		node.position = at
-	_puffs.append({"node": node, "left": PUFF_SECONDS, "grow": radius})
+	var turn := 0.0 if main == WAVE_FORMS.frost else (0.88 if main == WAVE_FORMS.kinetic else -0.32)
+	_pose_wave(node, radius, turn, 0.0)
+	_puffs.append({"node": node, "left": PUFF_SECONDS, "grow": radius, "turn": turn})
+
+
+static func _pose_wave(node: MeshInstance3D, radius: float, turn: float, age: float) -> void:
+	var travel := 1.0 if MotionPrefs.reduced_motion else 1.0 - (1.0 - age) * (1.0 - age) * 0.76
+	var reach := maxf(0.01, radius * travel)
+	var angle := 0.0 if MotionPrefs.reduced_motion else turn * age
+	node.basis = Basis(Vector3.UP, angle).scaled(Vector3(reach, 1.0, reach))
+	node.set_instance_shader_parameter(&"life", 1.0 - smoothstep(0.44, 1.0, age))
 
 
 func status_of(enemy: Node3D) -> String:
@@ -1658,7 +1792,8 @@ func _fusion_strike(enemy: Node3D, damage: float) -> void:
 func _land(fusion: Dictionary) -> void:
 	fusion["landed"] = true
 	fusion["left"] = fusion["seconds"]
-	flash_ring(fusion["at"], fusion["radius"], fusion["colour"])
+	var key: String = fusion["key"]
+	flash_ring(fusion["at"], fusion["radius"], ELEMENT_COLOURS[key.get_slice("+", 0)], key)
 	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
@@ -1857,6 +1992,9 @@ func _process(delta: float) -> void:
 		_blink_accum = 0.0
 		return
 	var horde_on := _horde_active()
+	if _wave_material != null and not _puffs.is_empty() and ctx != null and ctx.get("player") is Node3D and ctx.player.has_method("shown_position"):
+		var ball: Vector3 = ctx.player.shown_position()
+		_wave_material.set_shader_parameter(&"focus_ball", Vector4(ball.x, ball.y, ball.z, Tuning.RADIUS))
 	_blink_accum += delta
 	var blink_every := 0.064 if horde_on else 0.032
 	if _blink_accum >= blink_every:
@@ -1883,11 +2021,10 @@ func _process(delta: float) -> void:
 				var mat: StandardMaterial3D = slab["material"]
 				if absf(mat.albedo_color.a - 0.85) > 0.002:
 					mat.albedo_color.a = 0.85
-		var want_zone_vis := FlashGuard.blink(fmod(_flicker * 20.0, 1.0) > 0.25)
 		for zone in _zones:
 			var node: MeshInstance3D = zone["node"]
-			if is_instance_valid(node) and node.visible != want_zone_vis:
-				node.visible = want_zone_vis
+			if is_instance_valid(node):
+				node.rotation.y = 0.0 if MotionPrefs.reduced_motion else _flicker * 0.72
 	var lists := [_shards, _puffs, _zaps]
 	var pools := [_shard_pool, _puff_pool, _zap_pool]
 	for li in 3:
@@ -1910,14 +2047,17 @@ func _process(delta: float) -> void:
 					node.queue_free()
 				list.remove_at(i)
 			else:
-				if fx.has("velocity"):
+				if li == 2:
+					var bolt := node as MeshInstance3D
+					bolt.set_instance_shader_parameter(&"life", FlashGuard.info(smoothstep(0.0, ZAP_SECONDS * 0.75, fx["left"])))
+				elif fx.has("velocity"):
 					node.global_position += fx["velocity"] * delta
 					fx["velocity"] += Vector3.DOWN * 30.0 * delta
 				elif fx.has("grow"):
 					var t: float = 1.0 - fx["left"] / PUFF_SECONDS
 					var grow: float = fx.get("grow", 1.0)
-					if grow > 1.0:
-						node.scale = Vector3(grow * t + 0.3, 1.0, grow * t + 0.3)
+					if fx.has("turn"):
+						_pose_wave(node, grow, fx["turn"], t)
 					else:
 						node.scale = Vector3.ONE * (1.4 - t)
 			i -= 1

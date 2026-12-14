@@ -2005,7 +2005,7 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 		hide_placeholder(placeholder)
 	pod.add_child(pilot)
 	paint(pilot, {"class": class_color})
-	BallLooks.light_pilot(ball_look(), pilot)
+	BallLooks.light_pilot(ball_look(), pilot, class_id)
 	for child in pilot.find_children("*", "MeshInstance3D", true, false):
 		(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(pilot, "pilot")

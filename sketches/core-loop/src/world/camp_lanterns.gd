@@ -39,7 +39,7 @@ func build(parent: Node3D, hub) -> Array:
 	_string(kitchen, _mast(Vector3(10, 0, -4), 7.35, 1.0), 10, 1.05, HONEY)
 	_string(kitchen, _mast(Vector3(-9, 0, 16.1), 6.75, -1.0), 7, 1.3, PEACH)
 	var post := _mast(spring + ridge.basis * Vector3(3.2, 0, -3.5), 5.66, 1.0)
-	var end := _mast(spring + ridge.basis * Vector3(-3.4, 0, -3.5), 4.69, -1.0)
+	var end := _mast(spring + ridge.basis * Vector3(3.9, 0, 3.4), 4.69, -1.0)
 	_string(post, end, 6, 0.86, ICE)
 	for index in 18:
 		var rim := track + Vector3.RIGHT.rotated(Vector3.UP, index * TAU / 18) * 3.68

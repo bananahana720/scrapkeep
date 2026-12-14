@@ -340,7 +340,7 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	aura_mat.albedo_color = Color(col.r, col.g, col.b, _alpha(0.68, flash_guarded))
 	aura.material_override = aura_mat
-	aura.position = Vector3(0.0, -half_height + 0.14, 0.0)
+	aura.position = Vector3(0.0, -half_height + 0.055, 0.0)
 	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(aura)
 	var carrier_id := shape_carrier(affix_id)
@@ -417,6 +417,8 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 		aura.rotate_y(-delta * lerpf(0.8, 3.0, u))
 		# Keep the working end aligned with the attack even while idling.
 		crown.rotation.y = -0.12 * sin(3.0 * aura.rotation.y)
+	crown.rotation.x = 0.0 if reduced else -0.29 * smoothstep(0.1, 1.0, u)
+	crown.rotation.z = 0.0 if reduced else 0.085 * sin(2.0 * aura.rotation.y) * (1.0 - u)
 	var scale := _crown_scale(tier) * (1.0 + (0.14 if reduced else 0.24) * u)
 	crown.scale = Vector3.ONE * scale
 	var paint := crown.material_override as StandardMaterial3D

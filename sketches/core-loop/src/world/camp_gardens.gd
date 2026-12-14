@@ -69,6 +69,7 @@ var _resting := false
 var _ducklings: MultiMesh
 var _goose: MultiMesh
 var _spray: MultiMesh
+var _ripples: MultiMesh
 var _bears: MultiMesh
 var _blankets: Array[Transform3D] = []
 var _skaters: MultiMesh
@@ -121,7 +122,8 @@ func plant(hub) -> void:
 	var play := Play.new()
 	_goose = _batch("PostGoose", play.duck(true), 1)
 	_ducklings = _batch("Ducklings", play.duck(false), FOLLOWERS + PADDLERS + Layout.NAPS.size() + 1)
-	_spray = _batch("Spray", play.spray(), 15)
+	_spray = _batch("Spray", play.spray(), PADDLERS * 5)
+	_ripples = _batch("Ripples", play.ripple(), PADDLERS * 2, true)
 	play.bath(self, Layout.BATH)
 	_bears = _batch("Dozers", play.dozer(), Layout.NAPS.size())
 	var rugs := _batch("PicnicRugs", play.blanket(), Layout.NAPS.size())
@@ -161,6 +163,8 @@ func step(clock: float, motion: bool, visitor := Vector3.INF) -> void:
 	if not motion and _resting:
 		return
 	_resting = not motion
+	_spray.visible_instance_count = -1 if motion else 0
+	_ripples.visible_instance_count = -1 if motion else 0
 	var time := clock if motion else 0.0
 	for index in _axles.size():
 		var spin := index * 2.4 + time * (0.58 + 0.19 * (index % 5))
@@ -205,16 +209,24 @@ func _paddle(time: float) -> void:
 	var surface := Layout.BATH + Vector3.UP * Play.WATER
 	for index in PADDLERS:
 		var angle := time * 1.4 + TAU * index / PADDLERS
-		var leap := maxf(0.0, sin(time * 4.3 + index * 2.1))
-		var point := surface + Vector3(cos(angle), -0.41 + leap * 0.86, sin(angle))
-		var axes := Basis(Vector3.UP, -angle) * Basis(Vector3.RIGHT, 0.4 * cos(time * 4.3 + index * 2.1))
+		var phase := time * 4.3 + index * 2.1
+		var leap := maxf(0.0, sin(phase))
+		var point := surface + Vector3(cos(angle) * 0.84, -0.41 + leap * 0.86, sin(angle) * 0.84)
+		var axes := Basis(Vector3.UP, -angle) * Basis(Vector3.RIGHT, 0.4 * cos(phase))
 		_ducklings.set_instance_transform(FOLLOWERS + _blankets.size() + index, Transform3D(axes, point))
-	for index in _spray.instance_count:
-		var flight := fposmod(time * 1.86 + index * 0.37, 1.0)
-		var angle := index * 2.4
-		var point := surface + Vector3(cos(angle), 0, sin(angle)) * (0.6 + 1.1 * flight)
-		point.y += (4.4 + index % 4) * flight * (1.0 - flight)
-		_spray.set_instance_transform(index, Layout.place(point, angle))
+		var age := fposmod(phase - PI, TAU) / 4.3
+		var impact := surface + Vector3.RIGHT.rotated(Vector3.UP, 1.4 * age - angle) * 0.84
+		for wave in 2:
+			var progress := clampf((age - wave * 0.16) / 0.71, 0.0, 1.0)
+			var radius := 0.28 + 0.61 * sqrt(progress)
+			var swell := Vector3.UP * (0.11 * sin(PI * progress) - 0.064)
+			_ripples.set_instance_transform(index * 2 + wave, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * radius), impact + swell))
+		for drop in 5:
+			var flight := minf(1.0, age / (0.33 + 0.034 * drop))
+			var arc := 4.0 * flight * (1.0 - flight)
+			var spray := impact + Vector3.RIGHT.rotated(Vector3.UP, drop * 2.4) * (0.32 + flight * 0.58)
+			spray.y += (1.42 - drop * 0.14) * arc - 0.21
+			_spray.set_instance_transform(index * 5 + drop, Layout.place(spray, drop * 2.4))
 
 
 func _race(time: float, turn: float) -> void:

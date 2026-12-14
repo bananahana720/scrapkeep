@@ -165,6 +165,14 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	if not _t.check("the opening print is on the skinned head", portrait != null and portrait.active and ink != null
 			and ink.get_shader_parameter("portrait") == load("res://assets/ui/rivet_dawn.svg")):
 		return
+	var tail := fox.find_child("TailTip", true, false) as MeshInstance3D
+	var yoke := fox.get_parent().find_child("YokeRig", true, false) as MeshInstance3D
+	var panel := fox.get_parent().find_child("GaugeCluster", true, false) as MeshInstance3D
+	var metal := yoke.material_override as ShaderMaterial
+	var cloth := tail.material_override as ShaderMaterial
+	if not _t.check("ink reaches the tail and both controls", cloth != null and cloth != ink and cloth.shader == ink.shader
+			and metal != null and panel.material_override == metal and metal.get_shader_parameter("control")):
+		return
 	_t.check("fox squints and grins in the match shot", _shape(display, PilotReactions.MORPH_CHEER) > 0.9
 		and _shape(display, PilotReactions.MORPH_WINCE) > 0.5)
 	var reduced: bool = game.camera.reduced_motion
@@ -173,6 +181,7 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	var still: Transform3D = display.camera.transform
 	display._process(1.0)
 	_t.near("reduced motion holds the gaze", ink.get_shader_parameter("glance"), 0.0, 0.001)
+	_t.near("reduced motion holds the reflection", metal.get_shader_parameter("lean"), 0.0, 0.001)
 	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
 	game.set_reduced_motion(false)
 	display.intro_hold = true
@@ -194,11 +203,17 @@ func _opening_portrait(game: Node, display: Node) -> void:
 		for tick in hz:
 			portrait.advance(1.0 / hz, true, 0.0)
 		_t.near("the eyes lead toward Play at %d Hz" % hz, ink.get_shader_parameter("glance"), 1.0, 0.001)
+		_t.near("the glint follows the lean at %d Hz" % hz, metal.get_shader_parameter("lean"), 1.0, 0.001)
 		for tick in roundi(hz * 1.4):
 			portrait.advance(1.0 / hz, true, 0.0)
 		_t.near("the eyes come back at %d Hz" % hz, ink.get_shader_parameter("glance"), 0.0, 0.001)
+		_t.near("the glint recedes at %d Hz" % hz, metal.get_shader_parameter("lean"), 0.0, 0.001)
+	portrait.advance(0.0, true, 0.225)
+	for finish in [ink, cloth, metal]:
+		_t.near("the whole portrait fades together", finish.get_shader_parameter("coverage"), 0.5, 0.001)
 	portrait.advance(0.1, true, 0.5)
-	_t.check("orbit releases the print", body.material_override != ink)
+	_t.check("orbit releases the print and fittings", body.material_override != ink and tail.material_override != cloth
+		and panel.material_override != metal and yoke.material_override != metal)
 	display._process(6.0)
 	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
 	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
@@ -211,7 +226,8 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display.cast_hero("runner_gunner")
 	display.frame()
 	_t.near("another pilot gets the same cockpit framing", display.camera.fov, display.COCKPIT_FOV, 0.01)
-	_t.check("a new pilot leaves no paint on the fox", not portrait.active and body.material_override != ink)
+	_t.check("a new pilot leaves no paint on the fox", not portrait.active and body.material_override != ink
+		and tail.material_override != cloth and panel.material_override != metal and yoke.material_override != metal)
 	_t.near("switching seats releases the squint", _shape(display, PilotReactions.MORPH_WINCE), 0.0, 0.01)
 	display.cast_hero()
 	display.frame()

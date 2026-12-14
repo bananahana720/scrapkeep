@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
@@ -201,7 +201,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	warn_seconds = JACK_WARN
 	live_seconds = JACK_LIVE
 	rest_seconds = JACK_REST
-	return _commit_ring(Threat.Type.INSTANT, global_position, JACK_RADIUS, 2.5)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, JACK_RADIUS, 2.5, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

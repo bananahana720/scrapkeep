@@ -261,7 +261,9 @@ func _run() -> void:
 	_t.eq("the pet reacts once", _hub.pet_reactions, pet_before + 1)
 	_t.check("the pet moved toward the ball", pet.position.distance_to(pet_at) > 0.1 or absf(pet.rotation.y) > 0.01, "")
 	_t.check("the pet chirped", _chirps() > chirps, "")
-	_t.check("the pen has no prompt", not _hub.prompts_shown(), str(_hub.prompt_words()))
+	_t.check("the dog waits for a throw", _hub.prompts_shown() and "Throw ball" in _hub.prompt_words(), str(_hub.prompt_words()))
+	_game.screen_key(KEY_E)
+	_t.check("only a deliberate throw sends the dog away", _hub.card_for("pet") == null and _screens.walk_live())
 
 	# The feature stations the hub attaches: skee lane, time trial, sandbox call box and the scrapbook.
 	var skee = _hub.root.get_node("CampSkee")
