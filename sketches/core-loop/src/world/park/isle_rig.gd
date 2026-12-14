@@ -104,6 +104,12 @@ func pose(driver) -> void:
 	_aim_tether()
 
 
+func carry_at_tip(view: Node3D) -> void:
+	# Keep the visual on the tilting rock, separate from the moving anchor body.
+	view.position = TIP_LOCAL
+	landmark.add_child(view)
+
+
 func tip_point() -> Vector3:
 	return landmark.global_transform * TIP_LOCAL
 

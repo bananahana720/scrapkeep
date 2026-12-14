@@ -74,7 +74,7 @@ const SINKHOLE_CARTWAY := {
 		Vector3(-476, 0.12, -603), Vector3(-462, 0.12, -598),
 	],
 }
-const SKY_GROUND := {"deck_lanes": true, "mesh_size": 16, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
+const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},

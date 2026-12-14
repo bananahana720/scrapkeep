@@ -6,7 +6,7 @@ const ISLANDS := {
 	"spawn": {"at": Vector2(0.0, 120.0), "radius": 18.0, "top": NET_H + 18.0},
 	"mid": {"at": Vector2(0.0, 40.0), "radius": 16.0, "top": NET_H + 16.0},
 	"beacon": {"at": Vector2(0.0, -60.0), "radius": 22.0, "top": NET_H + 14.0},
-	"vault": {"at": Vector2(70.0, 40.0), "radius": 14.0, "top": NET_H + 20.0},
+	"vault": {"at": Vector2(70.0, 40.0), "radius": 14.0, "top": NET_H + 26.0},
 	"west": {"at": Vector2(-70.0, -20.0), "radius": 14.0, "top": NET_H + 12.0},
 }
 const SKIRT := 4.0
@@ -80,6 +80,16 @@ func _init() -> void:
 	]
 	rescue_sites = [{"id": "tally_cage", "quest": "isles", "pilot": "tally", "prompt": "free the bookkeeper",
 		"at": Vector2(-7.5, 52.0), "face": (THERMAL_A - Vector2(-7.5, 52.0)).normalized()}]
+
+
+func sky_moorings() -> Dictionary:
+	return {
+		"spurs": [[Vector3(-52, 16, 113), 0.38, 0.42, 42], [Vector3(83, 8, -57), 0.52, 0.61, -22],
+			[Vector3(-102, 23, 54), 0.29, 0.35, 5], [Vector3(48, 28, -122), 0.46, 0.57, 82]],
+		"collectors": [[Vector3(104, 30, -157), 0.88, 0.82, -30], [Vector3(-158, 13, 108), 0.74, 0.85, 84]],
+		"traffic": [[Vector3(0, 71, -46), 0.79, Vector4(118, 56, 0.74, 0.13)],
+			[Vector3(-27, 54, 104), 0.63, Vector4(63, 25, 3.3, 0.17)]],
+	}
 
 
 func islands() -> Dictionary:

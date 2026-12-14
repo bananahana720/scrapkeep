@@ -2,6 +2,7 @@ extends RefCounted
 
 const SANDSTONE := preload("res://assets/materials/highdraft/wind_mesa.gdshader")
 const CUMULUS := preload("res://assets/materials/highdraft/wind_bank.gdshader")
+const WINDWORK := preload("res://assets/materials/highdraft/wind_fleet.gdshader")
 const STRATA := "res://assets/textures/sandstone-strata.webp"
 const CLOUDS := "res://assets/textures/highdraft_clouds.png"
 
@@ -58,19 +59,23 @@ const BANKS := [
 ]
 
 
-static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node) -> ShaderMaterial:
+static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array()) -> ShaderMaterial:
 	if formations != null:
 		var rock := ShaderMaterial.new()
 		rock.shader = SANDSTONE
 		rock.set_shader_parameter("strata", load(STRATA))
 		rock.set_shader_parameter("skylight", light.shadow)
 		rock.set_shader_parameter("sunlight", light.sunlight)
+		rock.set_shader_parameter("mist_level", light.get("mist_level", 190.0))
 		var far := horizon if horizon != null else formations
 		for spec in [["Mesa", "HangingMesas", MESAS, "mesas"], ["Needle", "WindNeedles", NEEDLES, "needles"]]:
 			var group := Node3D.new()
 			group.name = spec[1]
 			parent.add_child(group)
-			_outcrops(group, far.find_child(spec[0], true, false), rock, spec[2])
+			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
+			_outcrops(group, distant, rock, spec[2])
+			if spec[0] == "Needle":
+				_outcrops(group, distant, rock, light.get("spurs", []))
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
 	cloud.shader = CUMULUS
@@ -79,8 +84,40 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	cloud.set_shader_parameter("shadow", light.shadow)
 	cloud.set_shader_parameter("flight_line", light.get("flight_line", Vector4.ZERO))
 	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
-	_banks(parent, cloud, light.get("cloud_run", []), light.get("wisps", []))
+	_banks(parent, cloud, light, gusts)
 	return cloud
+
+
+static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMaterial:
+	if models == null:
+		return null
+	var paint := ShaderMaterial.new()
+	paint.shader = WINDWORK
+	paint.set_shader_parameter("sunlight", light.sunlight)
+	paint.set_shader_parameter("shadow", light.shadow)
+	var mills := Node3D.new()
+	mills.name = "WindCollectors"
+	parent.add_child(mills)
+	_outcrops(mills, models.find_child("WindHarp", true, false), paint, light.collectors)
+	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
+	if tug == null:
+		return null
+	var canvas := paint.duplicate() as ShaderMaterial
+	canvas.set_shader_parameter("flying", true)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = tug.mesh
+	batch.instance_count = light.traffic.size()
+	var sweep := 0.0
+	for i in batch.instance_count:
+		var row: Array = light.traffic[i]
+		var orbit: Vector4 = row[2]
+		sweep = maxf(sweep, maxf(orbit.x, orbit.y))
+		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * row[1]), row[0]))
+		batch.set_instance_custom_data(i, Color(orbit.x, orbit.y, orbit.z, orbit.w))
+	_draw(parent, "SalvageFlight", batch, canvas).extra_cull_margin = sweep + 30.0
+	return canvas
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array) -> void:
@@ -98,10 +135,7 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 		parent.add_child(rock)
 
 
-static func _banks(parent: Node3D, material: Material, run: Array, wisps: Array) -> void:
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	quad.subdivide_width = 7
+static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
 	var rows := BANKS.duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
@@ -109,49 +143,102 @@ static func _banks(parent: Node3D, material: Material, run: Array, wisps: Array)
 		var angle := TAU * i / 23.0
 		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203), sin(angle) * 1320)
 		rows.append([center, rng.randf_range(595, 905), rng.randf_range(145, 280), 0.94])
-	var distant := rows.size()
+	var run: Array = light.get("cloud_run", [])
+	var veil := -1
 	if not run.is_empty():
-		# A low, sloping veil joins the billows beneath the crossings.
-		rows.append([run[0].lerp(run[1], 0.5) - Vector3.UP * 1.8, 105, 1, 0.98])
-		# Stagger banks on the descent. Leave the gap over the centre lower than
-		# the billows on either side, so the landing stays in sight.
-		var intervals := ceili(run[0].distance_to(run[1]) / 22.0)
-		for j in intervals + 1:
-			var at: Vector3 = run[0].lerp(run[1], float(j) / intervals)
-			for side in [-1, 1]:
-				var offset := Vector3(side * rng.randf_range(23, 34), rng.randf_range(2, 7), rng.randf_range(-7, 7))
-				rows.append([at + offset, rng.randf_range(52, 73), rng.randf_range(17, 27), 0.97])
-			if j % 3 == 2:
-				var center := at + Vector3(rng.randf_range(-6, 6), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
-				rows.append([center, 52, rng.randf_range(13, 17), 0.98])
+		veil = rows.size()
+		rows.append([run[0].lerp(run[1], 0.5), 125, 1, 0.97])
+	var first_pool := rows.size()
+	rows.append_array(light.get("banks", []))
+	var first_shelf := rows.size()
+	var wisps: Array = light.get("wisps", []).duplicate()
+	# A shoulder below the lip, a broken upper collar and spindrift at
+	# flight height. These heights belong to the ledge, not to the camera.
+	for ledge in light.shelves:
+		var lip: Vector3 = ledge[0]
+		var across: float = ledge[1]
+		var fall: float = ledge[2]
+		var foot := lip + Vector3(across, -fall, 0)
+		rows.append([foot, 1.75 * absf(across), fall * 0.76, 0.85])
+		rows.append([foot + Vector3(-0.21 * across, fall * 0.62, -11), 1.32 * absf(across), fall * 0.29, 0.71])
+		rows.append([lip + Vector3(-across * 0.86, -fall * 0.61, 22), 1.54 * absf(across), fall * 0.85, 0.86])
+		wisps.append([lip + Vector3(0, 3, 0), 32, 1.82, 0.73])
+		wisps.append([lip + Vector3(across * 0.61, -fall * 0.24, 5), 35, 2.4, 0.67])
+	for point in gusts:
+		wisps.append([point, rng.randf_range(18, 31), rng.randf_range(1.1, 2.3), 0.71])
 	var first_wisp := rows.size()
 	rows.append_array(wisps)
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.use_custom_data = true
-	batch.mesh = quad
-	batch.instance_count = rows.size()
+	var batch := _wind_batch(rows.size(), 7)
 	for i in rows.size():
 		var row: Array = rows[i]
 		var basis := Basis.from_scale(Vector3(row[1], row[2], 1.0))
 		var bank := 0.0
 		if i >= first_wisp:
 			bank = 2.0
-		elif i == distant:
+		elif i >= first_shelf:
+			bank = 0.75
+		elif i >= first_pool:
+			bank = 1.0
+		elif i == veil:
 			basis = Basis(basis.x, run[1] - run[0], Vector3.DOWN)
 			bank = -1.0
-		elif i > distant:
-			bank = 1.0
 		batch.set_instance_transform(i, Transform3D(basis, row[0]))
 		batch.set_instance_custom_data(i, Color(i % 4, row[3], rng.randf() * TAU, bank))
 	_draw(parent, "WindBanks", batch, material).extra_cull_margin = 475.0
+	if wisps.is_empty():
+		return
+	# A folded leaf needs two quads, while a cloud needs eight to trim the
+	# empty corners of the atlas. Keep the larger mesh out of the leaf draw.
+	var leaves := _wind_batch(wisps.size() * 3, 1)
+	for i in leaves.instance_count:
+		var offset := Vector3(rng.randf_range(-7, 7), rng.randf_range(-2, 3), rng.randf_range(-4, 4))
+		var length := rng.randf_range(0.22, 0.51)
+		var basis := Basis.from_scale(Vector3(length, length * 0.48, 1.0))
+		leaves.set_instance_transform(i, Transform3D(basis, wisps[i % wisps.size()][0] + offset))
+		leaves.set_instance_custom_data(i, Color(i % 4, 1.0, rng.randf() * TAU, 3.0))
+	_draw(parent, "WindLeaves", leaves, material).extra_cull_margin = 32.0
+
+
+static func keel_mist(material: ShaderMaterial, collars: Array) -> MultiMeshInstance3D:
+	# Relative to the island tip. Wisps shear off each collar in world space
+	# even as the island rolls on its tether.
+	var batch := _wind_batch(collars.size() * 2, 7)
+	for i in collars.size():
+		var row: Array = collars[i]
+		var at: Vector3 = row[0]
+		var basis := Basis.from_scale(Vector3(row[1], row[2], 1))
+		batch.set_instance_transform(i*2, Transform3D(basis, at))
+		batch.set_instance_custom_data(i*2, Color(i % 4, row[3], i * 2.39, 0.75))
+		var tuft := Basis.from_scale(Vector3(row[1] * 0.74, 2.5, 1))
+		batch.set_instance_transform(i*2 + 1, Transform3D(tuft, at + Vector3(-8, 4, 0)))
+		batch.set_instance_custom_data(i*2 + 1, Color(i % 4, 0.68, i * 1.37, 2.0))
+	var view := _view("KeelMist", batch, material)
+	view.extra_cull_margin = 55.0
+	return view
+
+
+static func _wind_batch(count: int, subdivisions: int) -> MultiMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.subdivide_width = subdivisions
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = quad
+	batch.instance_count = count
+	return batch
 
 
 static func _draw(parent: Node3D, label: String, batch: MultiMesh, material: Material) -> MultiMeshInstance3D:
+	var view := _view(label, batch, material)
+	parent.add_child(view)
+	return view
+
+
+static func _view(label: String, batch: MultiMesh, material: Material) -> MultiMeshInstance3D:
 	var view := MultiMeshInstance3D.new()
 	view.name = label
 	view.multimesh = batch
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(view)
 	return view

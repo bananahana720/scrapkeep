@@ -5,7 +5,7 @@ const CROWN_ISLANDS := {
 	"spawn": {"at": Vector2(-30.0, 125.0), "radius": 18.0, "top": NET_H + 30.0},
 	"mid": {"at": Vector2(30.0, 10.0), "radius": 16.0, "top": NET_H + 28.0},
 	"beacon": {"at": Vector2(-20.0, -115.0), "radius": 22.0, "top": NET_H + 26.0},
-	"vault": {"at": Vector2(100.0, 60.0), "radius": 14.0, "top": NET_H + 34.0},
+	"vault": {"at": Vector2(100.0, 60.0), "radius": 14.0, "top": NET_H + 42.0},
 	"west": {"at": Vector2(-100.0, -30.0), "radius": 14.0, "top": NET_H + 24.0},
 }
 const CROWN_BRIDGES := [["spawn", "mid"], ["mid", "beacon"]]
@@ -73,6 +73,16 @@ func _init() -> void:
 		{"id": "cracked_cache", "at": Vector2(36.6, 6.5)},
 	]
 	rescue_sites = []
+
+
+func sky_moorings() -> Dictionary:
+	return {
+		"spurs": [[Vector3(-109, 30, 104), 0.39, 0.52, 38], [Vector3(17, 14, 162), 0.32, 0.44, -20],
+			[Vector3(75, 20, -109), 0.38, 0.48, 106], [Vector3(-98, 25, -150), 0.63, 0.67, 79]],
+		"collectors": [[Vector3(-131, 40, -221), 1.21, 1.13, 23], [Vector3(188, 32, 111), 0.82, 0.71, 72]],
+		"traffic": [[Vector3(0, 82, -106), 0.82, Vector4(68, 23, 0.2, 0.18)],
+			[Vector3(23, 69, 39), 1.02, Vector4(116, 33, 4.1, 0.12)]],
+	}
 
 
 func islands() -> Dictionary:
