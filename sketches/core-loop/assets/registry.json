@@ -3647,6 +3647,17 @@
    }
   },
   {
+   "id": "highdraft_wind_horizon",
+   "path": "res://assets/models/highdraft/wind_horizon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/wind_mesas.py",
+    "source": "Original distant cliffs with simplified rock layers and juniper crowns, built with --horizon"
+   }
+  },
+  {
    "id": "highdraft_wind_mesas",
    "path": "res://assets/models/highdraft/wind_mesas.glb",
    "class": "landform",
@@ -39584,6 +39595,42 @@
    }
   },
   {
+   "id": "sunwheel_bend",
+   "path": "res://assets/models/park/sunwheel_bend.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/sunwheel_bend.py",
+    "notes": "Original banked sandstone island and a broken wind turbine spanning its two riding lines"
+   },
+   "class": "landform"
+  },
+  {
+   "id": "sunwheel_bend_detail1",
+   "path": "res://assets/models/park/sunwheel_bend_detail1.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/sunwheel_bend.py",
+    "notes": "Grass tufts on the outer banks"
+   },
+   "class": "detail"
+  },
+  {
+   "id": "sunwheel_bend_detail2",
+   "path": "res://assets/models/park/sunwheel_bend_detail2.glb",
+   "origin": "entry_lip",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/sunwheel_bend.py",
+    "notes": "Inlaid copper feathers tracing the bend"
+   },
+   "class": "detail"
+  },
+  {
    "id": "surge_pylon_28",
    "path": "res://assets/models/park/surge_pylon_28.glb",
    "class": "landform",
@@ -45273,6 +45320,7 @@
   "highdraft_w3_ore_bucket",
   "highdraft_w3_shiprock_dike",
   "highdraft_w3_tram_tower",
+  "highdraft_wind_horizon",
   "highdraft_wind_mesas",
   "hooker_clips",
   "impeller_hub",
@@ -45884,6 +45932,9 @@
   "station_tri_terminal",
   "strut_bent",
   "strut_tall",
+  "sunwheel_bend",
+  "sunwheel_bend_detail1",
+  "sunwheel_bend_detail2",
   "surge_pylon_28",
   "surge_pylon_28_detail1",
   "surge_pylon_28_detail2",
