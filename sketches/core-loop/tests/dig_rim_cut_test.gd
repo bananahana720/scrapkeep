@@ -8,6 +8,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const PilotMask := preload("res://tools/pilot_mask.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 
 var t := T.new("dig_rim_cut_test")
@@ -76,7 +77,10 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable) -> void:
 	var triangles := PackedVector3Array()
 	for view: MeshInstance3D in cut.find_children("*", "MeshInstance3D", true, false):
 		# The light and dust volumes are transparent. Only the imported surfaces can hide the rider.
-		if view.mesh is ArrayMesh:
+		if view.skin != null:
+			var rig := view.get_node(view.skeleton) as Skeleton3D
+			triangles.append_array(rig.global_transform * PilotMask.skinned_faces(view, rig))
+		elif view.mesh is ArrayMesh:
 			triangles.append_array(view.global_transform * view.mesh.get_faces())
 	var mine := TriangleMesh.new()
 	if not t.check("the imported cut has faces", mine.create_from_faces(triangles)):
@@ -174,19 +178,26 @@ func _exposed(eye: Vector3, target: Vector3, ground: Callable) -> bool:
 
 
 func _check_pump(cut: Node3D, fx) -> void:
-	var crank := cut.find_child("WheelCrank", true, false) as Node3D
-	var link := cut.find_child("ConnectingRod", true, false) as Node3D
-	var piston := cut.find_child("Crosshead", true, false) as Node3D
-	if not t.check("the exposed wheel has a crank, link and piston", crank != null and link != null and piston != null):
+	var pump := cut.find_child("CrankPump", true, false) as MeshInstance3D
+	if not t.check("the drive has a rigged pump", pump != null and pump.skin != null):
+		return
+	var rig := pump.get_node(pump.skeleton) as Skeleton3D
+	var crank := rig.find_bone("WheelCrank")
+	var rod := rig.find_bone("ConnectingRod")
+	var piston := rig.find_bone("Crosshead")
+	if not t.check("the exposed wheel has a crank, link and piston", mini(crank, mini(rod, piston)) >= 0):
 		return
 	var coupled := true
 	var top := INF
 	var bottom := -INF
 	for frame in 120:
 		fx.drive_advanced.emit(frame / 30.0)
-		coupled = coupled and (crank.transform * Vector3(5, 0, 0)).distance_to(link.position) < .001
-		coupled = coupled and (link.transform * Vector3(0, 0, 14)).distance_to(piston.position) < .001
-		coupled = coupled and absf(piston.position.x) < .001
-		top = minf(top, piston.position.z)
-		bottom = maxf(bottom, piston.position.z)
+		var pin := rig.get_bone_pose(crank) * Vector3(5, 0, 0)
+		var link := rig.get_bone_pose(rod)
+		var slide := rig.get_bone_pose_position(piston)
+		coupled = coupled and pin.distance_to(link.origin) < .001
+		coupled = coupled and (link * Vector3(0, 0, 14)).distance_to(slide) < .001
+		coupled = coupled and absf(slide.x) < .001
+		top = minf(top, slide.z)
+		bottom = maxf(bottom, slide.z)
 	t.check("both pins stay coupled through the ten metre stroke", coupled and bottom - top > 9.99)

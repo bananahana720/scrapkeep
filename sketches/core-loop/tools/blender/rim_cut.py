@@ -8,6 +8,7 @@ from pathlib import Path
 from random import Random
 import sys
 
+import bpy
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -419,9 +420,42 @@ for x, t, width, reach, drop, angle in [
 
 faults.bm.normal_update()
 paint_rock(faults, bvh, amber, blue, 38)
-faults.to_object(parent=cut)
-benches.to_object(parent=cut)
-haul.to_object(parent=cut)
+
+
+def join_meshes(objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    return objects[0]
+
+
+# Brass, insulators and lamp slits share one surface. The paint mask carries
+# the non-emissive share; project the pitting before the mechanism starts moving.
+def metal_object(part, parent):
+    for face in part.bm.faces:
+        spec = common.SLOTS[part.slots[face.material_index]]
+        if "emit" in spec:
+            colour = common.rgba(spec["color"])
+            for loop in face.loops:
+                loop[part.col] = (*colour[:3], 1 - spec["emit"] / 4)
+        face.material_index = 0
+    part.slots = ["hydraulic"]
+    obj = part.to_object(parent=parent)
+    mesh = obj.data
+    uv = mesh.uv_layers.new()
+    for face in mesh.polygons:
+        axis = max(range(3), key=lambda k: abs(face.normal[k]))
+        for i in face.loop_indices:
+            x, y, z = mesh.vertices[mesh.loops[i].vertex_index].co
+            u, v = ((z, -y), (x, z), (x, -y))[axis]
+            uv.data[i].uv = (u * .31, 1 - v * .31)
+    return obj
+
+
+join_meshes([benches.to_object(parent=cut), faults.to_object(parent=cut)])
+metal_object(haul, cut)
 
 # An old crank pump exposed in the far wall, with the Fleet's feed hanging off its frame.
 # The moving meshes share a local origin on the axle. Their XY plane is the face of the drive.
@@ -460,7 +494,29 @@ link.box("hydraulic", (1.48, 14, 1.24), (0, -7, 8.83), color="ba844f")
 link.box("hydraulic", (.7, 10.2, .22), (0, -7, 9.45), color="2c373b")
 ram.box("hydraulic", (3.65, 2.75, 2.41), (0, 0, 6.13), color="d87327")
 ram.rod("hydraulic", (0, 0, 6.3), (0, -13, 6.3), .95, 10, "c4c9bc")
-for part in (rail, crank, link, ram):
-    part.to_object(parent=mount)
+
+# Each member follows a single rigid joint with its origin at the drive axle.
+# Blender's +Z becomes the local Y axis of the joints on import.
+members = (rail, crank, link, ram)
+bones = bpy.data.armatures.new("DriveJoints")
+rig = bpy.data.objects.new("DriveJoints", bones)
+bpy.context.scene.collection.objects.link(rig)
+rig.parent = mount
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+for part in members:
+    joint = bones.edit_bones.new(part.name)
+    joint.tail = (0, 0, 1)
+bpy.ops.object.mode_set(mode="OBJECT")
+pieces = []
+for part in members:
+    obj = metal_object(part, mount)
+    group = obj.vertex_groups.new(name=part.name)
+    group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    pieces.append(obj)
+pump = join_meshes(pieces)
+pump.name = "CrankPump"
+pump.parent = rig
+pump.modifiers.new(name="Rigid links", type="ARMATURE").object = rig
 print("TRIS", "rim_undercut", common.tri_total(cut))
 common.export(cut, str(out / "rim_undercut.glb"))

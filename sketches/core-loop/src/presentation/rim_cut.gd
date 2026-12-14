@@ -10,9 +10,10 @@ const SECTIONS := ["rim_cut", "rim_upper", "rim_lower", "rim_drive", "rim_horizo
 const THROW_M := 5.0
 const ROD_M := 14.0
 
-var _crank: Node3D
-var _rod: Node3D
-var _crosshead: Node3D
+var _drive: Skeleton3D
+var _crank: int
+var _rod: int
+var _crosshead: int
 
 
 static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
@@ -36,19 +37,24 @@ static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 
 
 func _connect_pump(drive_advanced: Signal) -> void:
-	_crank = find_child("WheelCrank", true, false)
-	_rod = find_child("ConnectingRod", true, false)
-	_crosshead = find_child("Crosshead", true, false)
+	var pump := find_child("CrankPump", true, false) as MeshInstance3D
+	_drive = pump.get_node(pump.skeleton)
+	_crank = _drive.find_bone("WheelCrank")
+	_rod = _drive.find_bone("ConnectingRod")
+	_crosshead = _drive.find_bone("Crosshead")
 	_turn(0.0)
 	drive_advanced.connect(_turn)
 
 
 func _turn(seconds: float) -> void:
 	# The mount's Y axis is the axle. The rod stays rigid as the piston travels down Z.
-	_crank.rotation.y = seconds * 1.65
-	_rod.position = _crank.basis.x * THROW_M
-	_rod.rotation.y = asin(-_rod.position.x / ROD_M)
-	_crosshead.position = _rod.position + _rod.basis.z * ROD_M
+	var crank := Quaternion(Vector3.UP, seconds * 1.65)
+	var pin := crank * (Vector3.RIGHT * THROW_M)
+	var rod := Quaternion(Vector3.UP, asin(-pin.x / ROD_M))
+	_drive.set_bone_pose_rotation(_crank, crank)
+	_drive.set_bone_pose_position(_rod, pin)
+	_drive.set_bone_pose_rotation(_rod, rod)
+	_drive.set_bone_pose_position(_crosshead, pin + rod * (Vector3.BACK * ROD_M))
 
 
 # The bulbs are static. The rock carries their light in UV, and the road takes a
@@ -120,14 +126,14 @@ static func _finish_surfaces(cut: Node3D) -> void:
 			continue
 		if String(view.name).begins_with("Sandstone"):
 			view.material_override = rock
-		else:
-			var pump := view.get_parent().name == &"PumpMount"
+		elif view.name in [&"CrankPump", &"CutFeed"]:
 			# The pump and cable run sit entirely in the shadow of the west bank.
-			if pump or view.name == &"CutFeed":
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			view.material_override = brass
+		else:
 			for surface in view.mesh.get_surface_count():
 				if view.mesh.surface_get_material(surface).resource_name == "hydraulic":
-					view.set_surface_override_material(surface, brass if pump else iron)
+					view.set_surface_override_material(surface, iron)
 		GraphicsPreset.register_scenery(view)
 
 
