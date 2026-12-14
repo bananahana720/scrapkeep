@@ -16,6 +16,6 @@ void fragment() {
 	// Vertex alpha carries signed height above the baked shelf, from -8 to 8 m.
 	float clearance = (COLOR.a - 0.5) * 16.0;
 	float lift = smoothstep(0.0, 1.26, clearance + 0.78 * (density - 0.52));
-	ALBEDO = mix(vec3(0.24, 0.61, 0.62), vec3(0.89, 0.99, 1.0), density);
-	ALPHA = fringe * smoothstep(0.22, 0.72, density) * COLOR.g * near_fade * lift;
+	ALBEDO = mix(vec3(0.21, 0.55, 0.59), vec3(1.1, 1.32, 1.35), density);
+	ALPHA = fringe * smoothstep(0.13, 0.62, density) * COLOR.g * near_fade * lift;
 }

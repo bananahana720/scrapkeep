@@ -6,6 +6,10 @@ extends SceneTree
 # PLANT --plant-cross-deck -> [60 Hz a sweep straight across the deck carries the drum around it]
 # PLANT --plant-drag-scorch -> [60 Hz arm 0 burns only the struck arc and lets it cool in place]
 # PLANT --plant-locked-struts -> [60 Hz arm 0 compresses the suspension, rebounds and settles on the wheels]
+# PLANT --plant-double-fill -> [60 Hz the next cut shows only its rim until the live edge clears]
+# PLANT --plant-open-ring -> [60 Hz arm 0 closes the charge ring on release]
+# PLANT --plant-soft-landing -> [60 Hz arm 0 bottoms out on release and kicks the jib back up]
+# PLANT --plant-stuck-rim -> [60 Hz the next cut shows only its rim until the live edge clears]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -52,6 +56,14 @@ class Stroke:
 	var rebound := 0.0
 	var continuous := true
 	var settled := false
+	var radius := 0.0
+	var widest := 0.0
+	var tightest := INF
+	var closing := true
+	var bottom := INF
+	var rebound_height := 0.0
+	var tip_low := INF
+	var tip_high := 0.0
 
 	func _init(ship, i: int) -> void:
 		arm = i
@@ -63,6 +75,31 @@ class Stroke:
 		cable = ship.get_node("CableSpan%d" % i)
 		winch = ship.model.get_node("CraneDrive/Winch%d" % i)
 		track = ship.get_node("Scorch%d" % i)
+
+	func observe_release(ship, field: MeshInstance3D, h, jam: bool, soft: bool) -> void:
+		if released != Vector3.ZERO and recovery > 0.0:
+			return
+		var rim: float = field.get_instance_shader_parameter("charge_radius")
+		if not h.is_live():
+			if jam:
+				rim = 4.0
+			closing = closing and rim > 1.4 and (radius == 0.0 or rim <= radius)
+			widest = maxf(widest, rim)
+			tightest = minf(tightest, rim)
+			radius = rim
+			return
+		closing = closing and rim == 0.0
+		var side := -1.0 if arm == 0 else 1.0
+		var corner := Vector3(3.8 * side, 0.8, 4.8 * side)
+		var height: float = 0.8 if soft else ship.to_local(ship.model.to_global(corner)).y
+		var tip: float = ship.to_local(boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH)).y
+		var age: float = h.age - h.warn_seconds
+		if age < 0.035:
+			bottom = minf(bottom, height)
+			tip_low = minf(tip_low, tip)
+		elif age >= 0.12 and age < 0.18:
+			rebound_height = maxf(rebound_height, height)
+			tip_high = maxf(tip_high, tip)
 
 	func observe_track(h, hz: int, drag: bool) -> void:
 		if cooled:
@@ -204,15 +241,29 @@ func _check_sweeps(hz: int) -> void:
 	var snap := T.plant_active("--plant-parking-snap") and hz == 60
 	var drag := T.plant_active("--plant-drag-scorch") and hz == 60
 	var locked := T.plant_active("--plant-locked-struts") and hz == 60
+	var double_fill := T.plant_active("--plant-double-fill") and hz == 60
+	var jam := T.plant_active("--plant-open-ring") and hz == 60
+	var soft := T.plant_active("--plant-soft-landing") and hz == 60
+	var rim_only := true
+	var overlap := 0.0
+	var rim_vertices := [0, 0]
+	var revealed := [false, false]
+	var spread := 0.0
+	var clear_tags := true
+	var markers = _game.hud.edge_markers
+	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
 	for _tick in 14 * hz:
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
-		for h in _boss.active_hazards():
+		var hazards: Array = _boss.active_hazards()
+		var cutting := hazards.any(func(h): return h.is_live())
+		for h in hazards:
 			if not h.attack_id.begins_with("crane_"):
 				continue
 			var i := int(h.attack_id.right(1))
 			var field: MeshInstance3D = fields[i]
+			strokes[i].observe_release(_boss.ship, field, h, jam and i == 0, soft and i == 0)
 			active[i] = h
 			var pulse: Vector4 = field.get_instance_shader_parameter("pulse")
 			var mast: Vector3 = field.get_instance_shader_parameter("mast")
@@ -222,10 +273,29 @@ func _check_sweeps(hz: int) -> void:
 			timed = timed and (pulse.y >= 0.0) == h.is_live() and is_equal_approx(pulse.x, minf(h.age / h.warn_seconds, 1.0))
 			timed = timed and (pulse.w < 1.0) == FlashGuard.on and (not MotionPrefs.reduced_motion or pulse.z == 0.0)
 			if not h.is_live():
-				if not warned[i]:
+				if cutting:
+					overlap += 1.0 / hz
+					rim_vertices[i] = h.painter().vertex_count("motion")
+					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
+					continue
+				if not warned[i] or rim_vertices[i] > 0:
 					_check_floor(h.descriptor(), hz, i)
+					if rim_vertices[i] > 0:
+						if hz == 60 and T.plant_active("--plant-stuck-rim"):
+							var stale: Dictionary = h.descriptor()
+							stale["outline_only"] = true
+							h.painter().paint(Threat.marks(stale, true), Threat.MOTION_LAYERS)
+						revealed[i] = h.painter().vertex_count("motion") > rim_vertices[i]
+						rim_vertices[i] = 0
 				warned[i] = true
+				if i == 1 and h.warn_fraction() > 0.60 and h.warn_fraction() < 0.83 and strokes[0].boom.visible:
+					var tip: Vector3 = _boss.ship.to_local(strokes[0].boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH))
+					if tip.z < -11.0:
+						spread += 1.0 / hz
 				continue
+			if not struck[i]:
+				var targets: Array = markers.targets()
+				clear_tags = clear_tags and targets.size() == 2 and targets.all(func(m): return m.mark and m.tag == "")
 			struck[i] = true
 			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
@@ -249,6 +319,12 @@ func _check_sweeps(hz: int) -> void:
 		if strokes.all(func(s): return s.settled and s.cooled) and active != [null, null]:
 			break
 	for stroke in strokes:
+		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
+			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)
+		_t.check("%d Hz arm %d bottoms out on release and kicks the jib back up" % [hz, stroke.arm],
+			is_equal_approx(stroke.bottom, 0.8) if MotionPrefs.reduced_motion else
+			(stroke.bottom < 0.25 and stroke.rebound_height > 0.95 and stroke.tip_high - stroke.tip_low > 1.6),
+			"under load %.2f m, rebound %.2f m, tip rise %.2f m" % [stroke.bottom, stroke.rebound_height, stroke.tip_high - stroke.tip_low])
 		_t.check("%d Hz arm %d winds the heavy coil before release" % [hz, stroke.arm], stroke.wound)
 		_t.check("%d Hz arm %d burns only the struck arc and lets it cool in place" % [hz, stroke.arm],
 			stroke.aligned and stroke.cooled and stroke.cooling > 1.2 and stroke.cooling < 1.6,
@@ -262,6 +338,11 @@ func _check_sweeps(hz: int) -> void:
 		_t.check("%d Hz arm %d follows through before parking" % [hz, stroke.arm],
 			stroke.continuous and stroke.settled and (MotionPrefs.reduced_motion or (stroke.carry > 0.5 and stroke.rebound > 0.1)),
 			"carry %.3f m, rebound %.3f m, settled %s" % [stroke.carry, stroke.rebound, stroke.settled])
+	_t.check("%d Hz the next cut shows only its rim until the live edge clears" % hz,
+		overlap > 0.4 and rim_only and revealed == [true, true], "overlap %.2f s, revealed %s" % [overlap, revealed])
+	_t.check("%d Hz striking heads keep their brackets without nameplates" % hz, clear_tags)
+	_t.check("%d Hz the port jib braces the second throw" % hz, spread == 0.0 if MotionPrefs.reduced_motion else spread > 0.18,
+		"held wide for %.2f s" % spread)
 	_t.check("%d Hz both arms charge, strike and go dark with the hazard" % hz,
 		warned == [true, true] and passed == [true, true] and ended == [true, true] and timed, "warned %s ended %s" % [warned, ended])
 	_t.check("%d Hz live arcs join the moving mast to the committed floor endpoints" % hz,
@@ -348,6 +429,26 @@ func _check_crossing(hz: int) -> void:
 	_t.check("%d Hz a sweep straight across the deck carries the drum around it" % hz,
 		clear and peak_step * hz < 84.0 and last.distance_to(finish) < 0.002,
 		"clear %s, largest step %.3f m, finished at %s" % [clear, peak_step, last])
+
+
+func _rim_only(d: Dictionary, double_fill: bool) -> bool:
+	if double_fill:
+		d.erase("outline_only")
+	var marks := Threat.marks(d, true)
+	if marks.size() != 1 or marks[0].role != "outline" or marks[0].tone.a < 0.3:
+		return false
+	var rim: PackedVector3Array = marks[0].tris
+	# A closed sector has two arcs and two spokes. Check their combined area and all four corners.
+	var area := 0.0
+	for i in range(0, rim.size(), 3):
+		area += 0.5 * (rim[i] - rim[i + 1]).cross(rim[i] - rim[i + 2]).length()
+	for angle in [d.a0, d.a1]:
+		for radius in [d.r_in, d.r_out]:
+			var corner := Vector3(d.centre.x, 0.0, d.centre.z) + Vector3(cos(angle), 0.0, sin(angle)) * float(radius)
+			if not Array(rim).any(func(p: Vector3): return p.distance_squared_to(corner) < 0.0001):
+				return false
+	var length: float = (d.r_out + d.r_in) * absf(d.a1 - d.a0) + 2.0 * (d.r_out - d.r_in)
+	return absf(area / length - Threat.FINE_EDGE) < 0.005
 
 
 func _check_floor(d: Dictionary, hz: int, i: int) -> void:
