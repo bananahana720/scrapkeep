@@ -9,6 +9,7 @@ const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
 
 var _sources: Array[Callable] = []
+var reading := Callable()
 var _combat := false
 var _fights := {}
 var _quiet_for := INF
@@ -102,6 +103,9 @@ func may_show(key: String, hold := SETTLE) -> bool:
 		return true
 	request(key)
 	if _holder != "" or not settled(hold):
+		return false
+	# Let a line finish without restarting the combat quiet clock.
+	if reading.is_valid() and reading.call():
 		return false
 	for older in _waiting:
 		if older == key:

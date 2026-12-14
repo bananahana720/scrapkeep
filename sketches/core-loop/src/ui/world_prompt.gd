@@ -31,6 +31,7 @@ var owner_placed := false
 var crossbar_x := INF
 var name_rows := PackedStringArray()
 var detail_shown := false
+var _price_only := false
 var _structured := false
 var _parts := {"title": "", "detail": "", "icon": DEFAULT_ICON}
 var _parsed_from := ""
@@ -111,6 +112,16 @@ func is_empty() -> bool:
 	return String(parts()["title"]) == "" and not _glyph
 
 
+# While the player learns to steer or fits a kit, only an immediate purchase
+# merits a sign. Crossing the device can spend cogs, so keep the price.
+func limit_offer(on: bool) -> bool:
+	var brief: bool = on and parts()["icon"] == "obj_fabricator"
+	if brief != _price_only:
+		_price_only = brief
+		queue_redraw()
+	return not brief or near
+
+
 func shown_lines() -> PackedStringArray:
 	var p := parts()
 	if owner_placed:
@@ -120,7 +131,13 @@ func shown_lines() -> PackedStringArray:
 		return rows
 	var lines := PackedStringArray([p["title"]])
 	if near and p["detail"] != "":
-		lines.append_array(String(p["detail"]).split("\n", false))
+		var detail := String(p["detail"]).split("\n", false)
+		if _price_only:
+			for line in detail:
+				if line.contains(PRICE_WORD):
+					lines.append(line)
+					return lines
+		lines.append_array(detail)
 	return lines
 
 

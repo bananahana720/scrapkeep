@@ -175,6 +175,11 @@ func _live(player) -> void:
 	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
+	var lessons = _game.hud.first_steps
+	_t.check("the first turn belongs to Drive, with a full ticket still waiting",
+		lessons.drive_leads() and player.clock == 0.0 and not player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	lessons.step(lessons.DRIVE_LEAD + 0.05)
+	await _frames(2)
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size

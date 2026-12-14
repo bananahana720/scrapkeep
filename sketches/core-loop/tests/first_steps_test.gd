@@ -88,10 +88,34 @@ func _physics_process(_delta: float) -> bool:
 	_report("and steps over the aim reticle", ring.size.x > 0.0 and ring.has_point(root.get_visible_rect().size * 0.5) and not name_rect.intersects(ring),
 		"name %s, reticle box %s" % [name_rect, ring])
 
+	_game.player.intent.move = Vector2.ZERO
+	var stage: int = _game.flow.state
+	_game.flow.state = _game.flow.BOSS
+	lessons.new_run()
+	lessons.step(0.016)
+	_report("an unlearned Drive never covers the boss targets", not lessons.drive_leads() and not "roll" in lessons.shown_ids(),
+		str(lessons.shown_ids()))
+	_game.flow.state = stage
+	for hz in [60, 90, 120]:
+		lessons.new_run()
+		lessons.visible = false
+		lessons.step(lessons.DRIVE_LEAD + 0.1)
+		var held: bool = lessons.drive_leads() and lessons.shown_ids().is_empty()
+		lessons.visible = true
+		lessons.step(lessons.DRIVE_LEAD + 0.1, true)
+		held = held and lessons.drive_leads()
+		var ticks := 0
+		while lessons.drive_leads() and ticks < hz * 4:
+			lessons.step(1.0 / hz)
+			ticks += 1
+		_report("drive gets its own turn at %d Hz, then the crew can speak even at rest" % hz,
+			held and absf(float(ticks) / hz - lessons.DRIVE_LEAD) <= 1.01 / hz and "roll" in lessons.shown_ids(),
+			"held %s, ticks %s, shown %s" % [held, ticks, lessons.shown_ids()])
+	lessons.new_run()
 	_game.player.intent.move = Vector2(0.0, 1.0)
 	for i in int(ceil(lessons.DRIVE_LEARNED / 0.1)) + 1:
 		lessons.step(0.1)
-	_report("steering takes it down", not "roll" in lessons.shown_ids() and profile.uses("roll") == 1,
+	_report("steering takes it down", not lessons.drive_leads() and not "roll" in lessons.shown_ids() and profile.uses("roll") == 1,
 		"shown %s, roll uses %d" % [lessons.shown_ids(), profile.uses("roll")])
 	for i in 2:
 		lessons.new_run()
@@ -99,7 +123,7 @@ func _physics_process(_delta: float) -> bool:
 			lessons.step(0.1)
 	lessons.new_run()
 	lessons.step(0.016)
-	_report("three runs retire it", lessons.retired("roll") and not "roll" in lessons.shown_ids(),
+	_report("three runs retire it", lessons.retired("roll") and not lessons.drive_leads() and not "roll" in lessons.shown_ids(),
 		"roll uses %d, shown %s" % [profile.uses("roll"), lessons.shown_ids()])
 
 	var real_warden = _game.flow.warden

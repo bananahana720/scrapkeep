@@ -50,6 +50,7 @@ var clock := 0.0
 var _wall := 0.0
 var run_seed := 0
 var played: Array = []
+var hold_intro := Callable()
 
 var _pieces: Array = []
 var _started: Array[bool] = []
@@ -191,7 +192,7 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	var paused := get_tree().paused
+	var paused := get_tree().paused or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
 	if _layer.visible == paused:
 		_layer.visible = not paused
 	if not paused and playing:
