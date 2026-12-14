@@ -17,6 +17,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
 
 
 const ICON := 40.0
@@ -32,6 +36,8 @@ const PIP := 5.0
 const KEYS := ["key_1", "key_2", "key_3"]
 const REROLL_KEY := "key_v"
 const BRIEFING_SCALE := 1.4
+const DEAL_TIME := 0.26
+const STAGGER := 0.055
 const UNLOCK_WORDS := "A win opens harder runs"
 const TIER_WORD := "Tier"
 const RUNG := 34.0
@@ -67,6 +73,11 @@ var _tile_buttons: Array[Button] = []
 var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
 var _tile_plates := {}
+var _faces: Array[Dictionary] = []
+var _deal := 0.0
+var _glint := 0.0
+var _pad := false
+var _under_kit := false
 
 
 func _init() -> void:
@@ -79,6 +90,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	set_process(visible and _briefing)
 	set_process_input(_interactive)
 	set_process_unhandled_input(false)
 
@@ -100,7 +112,9 @@ func _k() -> float:
 func show_picks(run, profile = null) -> void:
 	_run = run
 	_profile = profile
+	var previous := _tiles
 	_tiles = []
+	_faces.clear()
 	var taken := String(run.start_pick.get("taken", ""))
 	var pilot: String = run.class_id()
 	if taken == "" and int(run.stage) == 1:
@@ -110,10 +124,17 @@ func show_picks(run, profile = null) -> void:
 			if row.is_empty():
 				continue
 			_tiles.append({"key": KEYS[i], "icon": row["icon"], "name": row["name"], "id": row["id"], "effect": String(row.get("effect", ""))})
+			if _briefing:
+				_faces.append(PartCard.face(row))
 	_rerolls = int(run.start_pick.get("rerolls_left", 0))
 	if run.class_def != null:
 		_color = ClassDef.screen_color(run.class_def.color)
+	if not visible or _tiles != previous:
+		_deal = 0.0
+		_glint = 0.0
 	visible = _tiles.size() == StartPicks.OFFERED
+	_pad = Glyphs.is_pad()
+	set_process(visible and _briefing)
 	custom_minimum_size = extent()
 	size = extent()
 	_layout_tiles()
@@ -127,7 +148,22 @@ func show_picks(run, profile = null) -> void:
 
 
 func hide_card() -> void:
+	hold_deal(false)
 	visible = false
+	set_process(false)
+
+
+# The briefing owns the pause and pointer immediately. Its controls become
+# targets only when the departing kit is clear of the table.
+func hold_deal(held: bool) -> void:
+	if _under_kit == held:
+		return
+	_under_kit = held
+	_deal = 0.0
+	modulate.a = 0.0 if held else 1.0
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if held else Control.MOUSE_BEHAVIOR_INHERITED
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if held else Control.FOCUS_BEHAVIOR_INHERITED
+	queue_redraw()
 
 
 func showing() -> bool:
@@ -146,6 +182,10 @@ func tile_rects() -> Array[Rect2]:
 	return _tile_rects.duplicate()
 
 
+func _tile_height() -> float:
+	return PartCard.SIZE.y if _briefing else ICON + PAD * 2.0
+
+
 func _layout_tiles() -> void:
 	var widths := []
 	var total := TILE_GAP * _k() * maxf(0.0, _tiles.size() - 1)
@@ -156,7 +196,7 @@ func _layout_tiles() -> void:
 	_tile_rects.clear()
 	var x := (size.x - total) * 0.5
 	for width in widths:
-		_tile_rects.append(Rect2(x, 0.0, width, (ICON + PAD * 2.0) * _k()))
+		_tile_rects.append(Rect2(x, 0.0, width, _tile_height()))
 		x += width + TILE_GAP * _k()
 
 
@@ -165,6 +205,8 @@ func rerolls_left() -> int:
 
 
 func _tile_width(tile: Dictionary) -> float:
+	if _briefing:
+		return PartCard.SIZE.x
 	var k := _k()
 	var words := maxf(UiDraw.width(String(tile["name"]), int(FONT * k)), UiDraw.width(String(tile.get("effect", "")), int(EFFECT_FONT * k)))
 	return (PAD + KEY + GAP + ICON + GAP + PAD) * k + words
@@ -199,15 +241,20 @@ func _active_override_names() -> PackedStringArray:
 
 
 func _controls_top() -> float:
-	return (ICON + PAD * 2.0 + PIP * 3.0) * _k()
+	return _tile_height() + PIP * 3.0 * _k()
 
 
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
 	if visible:
-		for tile in _tiles:
+		for i in _tiles.size():
+			var tile: Dictionary = _tiles[i]
 			out.append(String(tile["name"]))
-			if String(tile.get("effect", "")) != "":
+			if _briefing:
+				out.append_array(PackedStringArray(_faces[i].effect))
+				if not _faces[i].extra.is_empty():
+					out.append(_faces[i].extra)
+			elif String(tile.get("effect", "")) != "":
 				out.append(String(tile["effect"]))
 		if _interactive and not ladder_open():
 			out.append(UNLOCK_WORDS)
@@ -327,6 +374,8 @@ func _reroll_at(at: Vector2, extent_value: Vector2) -> void:
 	btn.custom_minimum_size = extent_value
 	btn.add_theme_font_size_override("font_size", UiTokens.BODY)
 	btn.pressed.connect(func(): reroll_requested.emit())
+	btn.focus_entered.connect(queue_redraw)
+	btn.focus_exited.connect(queue_redraw)
 	btn.disabled = _rerolls <= 0
 	add_child(btn)
 	reroll_button = btn
@@ -347,7 +396,14 @@ func _controls() -> void:
 		var rect := _tile_rects[index]
 		var button := _button(rect.position, rect.size, "", func(): pick_requested.emit(index))
 		button.flat = true
-		button.tooltip_text = "Take " + String(_tiles[index].name)
+		if _briefing:
+			button.accessibility_name = _tiles[index].name
+			button.accessibility_description = (" ".join(_faces[index].effect) + " " + _faces[index].extra).strip_edges()
+			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			for state in ["hover", "pressed", "focus", "hover_pressed"]:
+				button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		else:
+			button.tooltip_text = "Take " + String(_tiles[index].name)
 		button.mouse_entered.connect(queue_redraw)
 		button.mouse_exited.connect(queue_redraw)
 		button.focus_entered.connect(queue_redraw)
@@ -388,7 +444,7 @@ func _focus_ring() -> Array:
 
 func step_focus(direction: int) -> void:
 	var ring := _focus_ring()
-	if ring.is_empty() or not visible:
+	if _under_kit or ring.is_empty() or not visible:
 		return
 	var at := ring.find(get_viewport().gui_get_focus_owner())
 	var next := clampi(at + direction, 0, ring.size() - 1)
@@ -405,7 +461,7 @@ func focused_tile() -> int:
 
 
 func confirm(pad := false) -> void:
-	if not visible or not is_inside_tree():
+	if _under_kit or not visible or not is_inside_tree():
 		return
 	var held := get_viewport().gui_get_focus_owner()
 	if held is BaseButton and is_ancestor_of(held) and not (held as BaseButton).disabled:
@@ -436,7 +492,7 @@ func _focus_key(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if not _interactive or not visible:
+	if _under_kit or not _interactive or not visible:
 		return
 	if covered.is_valid() and covered.call():
 		return
@@ -459,10 +515,46 @@ func drawn_marks() -> Dictionary:
 	return _drawn.duplicate(true)
 
 
+func _process(delta: float) -> void:
+	if _under_kit:
+		return
+	if _pad != Glyphs.is_pad():
+		_pad = Glyphs.is_pad()
+		queue_redraw()
+	if UiTokens.reduced_motion or FlashGuard.on:
+		if _glint != 0.0 or _deal < DEAL_TIME + STAGGER * 2.0:
+			_glint = 0.0
+			_deal = DEAL_TIME + STAGGER * 2.0
+			queue_redraw()
+		return
+	if _deal < DEAL_TIME + STAGGER * 2.0:
+		_deal += delta
+		queue_redraw()
+	if _tile_buttons.any(func(tile): return tile.has_focus() or tile.is_hovered()):
+		_glint = fmod(_glint + delta, KitArt.GLINT_PERIOD)
+		queue_redraw()
+	else:
+		_glint = 0.0
+
+
+func _part_key(index: int) -> String:
+	if not _pad:
+		return KEYS[index]
+	var current := focused_tile()
+	if current < 0:
+		var owner_control := get_viewport().gui_get_focus_owner()
+		# The first pad press lands on the first card. Tiers and Reroll
+		# follow all three cards in the focus order.
+		current = _tiles.size() if owner_control != null and is_ancestor_of(owner_control) else 0
+	if current == index:
+		return "pad_a"
+	return "pad_dl" if index < current else "pad_dr"
+
+
 func _draw() -> void:
 	_drawn = {"frames": [], "gauges": []}
 	var k := _k()
-	var h := (ICON + PAD * 2.0) * k
+	var h := _tile_height()
 	for index in _tiles.size():
 		var tile: Dictionary = _tiles[index]
 		var rect := _tile_rects[index]
@@ -470,12 +562,18 @@ func _draw() -> void:
 		if index < _tile_buttons.size() and is_instance_valid(_tile_buttons[index]):
 			if _tile_buttons[index].has_focus():
 				tile_state = "focus"
-			elif _tile_buttons[index].is_hovered():
+			elif _tile_buttons[index].is_hovered() and not (_briefing and _pad):
 				tile_state = "hover"
 		if not _tile_plates.has(tile_state):
 			_tile_plates[tile_state] = PageShell.button_nine_patch(UiTokens.Hand.KEEPER, tile_state)
+		if _briefing and not UiTokens.reduced_motion and not FlashGuard.on:
+			var t := clampf((_deal - STAGGER * index) / DEAL_TIME, 0.0, 1.0)
+			rect.position.y += roundf(22.0 * pow(1.0 - t, 3.0))
 		PageShell.draw_plate_box(self, _tile_plates[tile_state], rect)
 		_put_frame(_frames[index], rect)
+		if _briefing:
+			PartCard.draw_face(self, rect, _faces[index], tile.name, _part_key(index), tile_state != "normal", _glint)
+			continue
 		var mid := h * 0.5
 		var cx := rect.position.x + PAD * k
 		Keycap.draw(self, Vector2(cx + KEY * k * 0.5, mid), tile["key"], Palette.SAND, KEY * k)
@@ -489,9 +587,10 @@ func _draw() -> void:
 		else:
 			UiDraw.text(self, cx, mid - NAME_RISE * k, String(tile["name"]), int(FONT * k), _color)
 			UiDraw.text(self, cx, mid + EFFECT_DROP * k, effect, int(EFFECT_FONT * k), Palette.SAND)
-	if reroll_button != null and is_instance_valid(reroll_button):
+	if is_instance_valid(reroll_button) and (not _briefing or not _pad or reroll_button.has_focus()):
 		var cap := reroll_button.position + Vector2(-KEY * 0.5 - GAP, reroll_button.size.y * 0.5)
-		Keycap.draw(self, cap, REROLL_KEY, Color(Palette.SAND, 0.4 if reroll_button.disabled else 1.0), KEY)
+		var key := "pad_a" if _briefing and _pad else REROLL_KEY
+		Keycap.draw(self, cap, key, Color(Palette.SAND, 0.4 if reroll_button.disabled else 1.0), KEY)
 	if ladder_shown():
 		_draw_ladder()
 	var overrides := _active_override_names()
@@ -500,6 +599,10 @@ func _draw() -> void:
 		var ov_y := size.y - 14.0
 		UiDraw.text(self, (size.x - UiDraw.width(ov_line, CONTRACT_FONT)) * 0.5, ov_y, ov_line, CONTRACT_FONT, Palette.AMBER)
 	for i in StartPicks.REROLLS:
+		if _briefing and is_instance_valid(reroll_button):
+			var centre := reroll_button.position + Vector2(reroll_button.size.x + 24.0 + i * 34.0, reroll_button.size.y * 0.5)
+			PartCard.draw_reroll(self, centre, i < _rerolls)
+			continue
 		var at := Vector2(size.x * 0.5 + (i - (StartPicks.REROLLS - 1) * 0.5) * PIP * k * 3.0, h + PIP * k * 1.5)
 		if i < _rerolls:
 			draw_circle(at, PIP * k, _color)

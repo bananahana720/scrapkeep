@@ -231,6 +231,12 @@ func step(delta: float, view: Dictionary) -> void:
 	_boost_wait = BOOST_WAIT_MAX if view.get("fast", true) else _boost_wait + delta
 	if _boost_wait < BOOST_WAIT_MAX or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
+	# Keep the first steer legible. A deliberate attempt, a mount or a live
+	# line still gets its own prompt, and hidden hints keep their first turn.
+	if view.get("learning_drive", false) and view["line"] == "" and not view["mounted"]:
+		for verb in ["harpoon", "interact"]:
+			if _forced[verb] <= 0.0:
+				ready[verb] = false
 	var vault_open: bool = _vault != Vector3.INF and view.get("jump_possible", true)
 	var vault_only: bool = vault_open and not ready["jump"]
 	if vault_open:
@@ -442,8 +448,9 @@ var _phys_accum := 0.0
 func _physics_process(delta: float) -> void:
 	if game == null:
 		return
-	if not game.flow.in_play():
+	if not visible or not game.flow.in_play():
 		shown = []
+		_was_drawn.clear()
 		_phys_accum = 0.0
 		return
 	if game.player.in_set_piece():

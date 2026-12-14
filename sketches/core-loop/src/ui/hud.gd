@@ -32,6 +32,7 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const RadioDial := preload("res://src/ui/radio_dial.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -578,7 +579,10 @@ func setup(game_ref) -> void:
 	_build_ach_toast()
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
-	_busy.add_source(kit_confirming)
+	_busy.add_source(holding_dialogue)
+	_busy.opening_line = _opening_line
+	if game.presentation != null and game.presentation.get("flourish") != null:
+		game.presentation.flourish.hold_intro = _hold_crew
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
 	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
 	var progress = game.get("progress")
@@ -596,7 +600,9 @@ func setup(game_ref) -> void:
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
-	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
+	game.events.part_gained.connect(func(part_id: String, source: String):
+		if source != StartPicks.SOURCE:
+			part_name.show_part(part_id))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
 			if not part_name.visible:
@@ -728,7 +734,33 @@ func _show_lore() -> void:
 
 func _reading() -> bool:
 	var presentation = game.get("presentation")
-	return presentation != null and presentation.reading()
+	return (presentation != null and presentation.reading()) or _moss_speaking()
+
+
+func _opening_line(starter := false) -> bool:
+	# The player just saw this part on the deal. Its notice can wait for
+	# both Drive and the crew, including the frame the two trade places.
+	if starter:
+		return first_steps.drive_leads() or _reading()
+	# The crew's row exists while Drive holds it offstage. Only a line
+	# actually in progress should defer a discovery and its musical cue.
+	var presentation = game.get("presentation")
+	var crew = presentation.get("flourish") if presentation != null else null
+	return _moss_speaking() or (crew != null and crew.playing and crew.id == "cold_open"
+		and crew.clock > 0.0 and crew.reading())
+
+
+func _moss_speaking() -> bool:
+	var shop = game.get_node_or_null("Workshop")
+	return shop != null and shop.bubble.greeting()
+
+
+func _hold_crew() -> bool:
+	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
+
+
+func _hold_radio() -> bool:
+	return _quiet or holding_dialogue() or first_steps.drive_leads() or _busy.showing() != "" or _reading()
 
 
 func lore_pulse_visible() -> bool:
@@ -781,6 +813,8 @@ func _step_lore(delta: float) -> void:
 
 func mount_corner(chip: Control) -> void:
 	chip.process_priority = process_priority - 1
+	if chip is RadioDial:
+		chip.hold_peek = _hold_radio
 	add_child(chip)
 	_corner_chip = chip
 
@@ -1126,6 +1160,16 @@ func toast(text: String, color := Palette.SAND, shape := "diamond", priority := 
 
 func begin_kit_confirmation(mark: Texture2D) -> void:
 	_kit_arriving = mark
+	# A second checkpoint can open before the last confirmation has faded.
+	# Keep secondary finds in order, but only name the kit now flying in.
+	if _toast.has("kit"):
+		drop_toast(_toast.text)
+	elif _toast.has("queued"):
+		_after_kit.push_front(_toast)
+		_toast = {}
+		_toast_row.visible = false
+	if _held_toast.has("kit"):
+		drop_toast(_held_toast.text)
 
 
 func confirm_kit(text: String, mark: Texture2D, ink: Color) -> void:
@@ -1137,14 +1181,18 @@ func kit_confirming() -> bool:
 	return _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit")
 
 
+func holding_dialogue() -> bool:
+	return kit_confirming() or not _after_kit.is_empty() or _toast.has("queued")
+
+
 func _sync_objective() -> void:
-	_objective.visible = not launch_card.showing() and not kit_confirming()
+	_objective.visible = not launch_card.showing() and not kit_confirming() and not first_steps.drive_leads()
 
 
 func _cancel_kit() -> void:
 	_kit_arriving = null
 	_after_kit.clear()
-	if _toast.has("kit"):
+	if _toast.has("kit") or _toast.has("queued"):
 		drop_toast(_toast.text)
 	if _held_toast.has("kit"):
 		drop_toast(_held_toast.text)
@@ -1162,8 +1210,9 @@ func _offer_toast(text: String, color: Color, shape: String, priority: int, hold
 	var entry := {"text": text, "color": color, "shape": shape, "priority": priority, "left": TOAST_IN + hold + TOAST_OUT, "age": 0.0}
 	if kit_mark != null:
 		entry["kit"] = kit_mark
-	elif priority < 3 and kit_confirming():
+	elif priority < 3 and holding_dialogue():
 		if not _after_kit.any(func(waiting: Dictionary): return waiting.text == text):
+			entry["queued"] = true
 			_after_kit.append(entry)
 		return
 	if launch_card.showing():
@@ -1759,11 +1808,14 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	if pickups.has_area():
 		taken.append(pickups)
 	var band_placed := 0
+	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
 	for entry in near:
 		if band_placed >= ScreenRegions.MAX_PROMPTS:
 			break
 		var prompt: Label = entry[1]
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
+		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
+			continue
 		var spot := prompt_spot(prompt, cam.unproject_position(entry[2]), size, taken)
 		if spot.size == Vector2.ZERO:
 			continue
@@ -1831,6 +1883,7 @@ var _hud_done_words := ""
 var _hud_last_playing := -1
 var _hud_last_quiet := false
 var _hud_last_kit := false
+var _hud_last_lead := false
 
 
 const HUD_FAST_WAIT_S := 0.028
@@ -1880,7 +1933,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_hud_mid_accum = 0.0
 		pickup_lines.step(mid_delta)
-		if not kit_confirming():
+		if not holding_dialogue():
 			_step_lore(mid_delta)
 			_step_ach(mid_delta)
 		_step_curse()
@@ -1891,10 +1944,14 @@ func _process(delta: float) -> void:
 		place_prompts(size, playing)
 	var playing_int := 1 if playing else 0
 	var confirming := kit_confirming()
-	if confirming != _hud_last_kit or playing_int != _hud_last_playing:
+	var lead: bool = first_steps.drive_leads()
+	# At a fresh drop the stage name holds the kit toast offscreen. Show
+	# Drive as soon as the player can steer, then defer to the visible kit.
+	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
+	if confirming != _hud_last_kit or playing_int != _hud_last_playing or lead != _hud_last_lead:
+		_hud_last_lead = lead
 		_hud_last_kit = confirming
 		_sync_objective()
-		first_steps.visible = playing and not confirming
 		key_glyphs.visible = playing and not confirming
 		_ach_panel.visible = not _quiet and not confirming and not _ach_entry.is_empty()
 		_lore_panel.visible = not _quiet and not confirming and _lore_left > 0.0

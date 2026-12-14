@@ -1832,6 +1832,7 @@ func tick_kill_count() -> int:
 
 
 func _process(_delta: float) -> void:
+	horde_pool.present_proxies(spatial_hash.size() >= HORDE_NEAR_CAP * 2)
 	if ctx != null and spatial_hash.size() > 0 and ctx.player is Node3D and ctx.player.has_method("shown_position"):
 		EnemyModelKit.set_ball_silhouette(ctx.player.shown_position(), BallTuning.RADIUS)
 
