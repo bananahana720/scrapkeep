@@ -4,6 +4,7 @@ extends Node
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
+const Gardens := preload("res://src/world/camp_gardens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -128,6 +129,7 @@ var _crew := {}
 var _crew_hop_tweens := {}
 var _react_cooldowns := {}
 var _life_clock := 0.0
+var _gardens: Gardens
 var _quipped := {}
 var _pair_played_this_walk := false
 var _quip: Control
@@ -439,6 +441,8 @@ func _motion_enabled() -> bool:
 
 func _step_camp_life(delta: float) -> void:
 	var motion_on := _motion_enabled()
+	var visitor: Vector3 = to_local_point(ball.shown_position()) if ball != null else Vector3.INF
+	_gardens.step(delta, _life_clock, visitor, motion_on)
 	var ball_pos: Vector3 = ball.ball_position() if ball != null else Vector3.INF
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
@@ -585,6 +589,8 @@ func ensure_built() -> void:
 	add_child(root)
 	_build_ground()
 	_place_layout()
+	_gardens = Gardens.new()
+	_gardens.plant(self)
 	_spawn = to_global_spawn()
 	_build_lights()
 	_build_stations()
