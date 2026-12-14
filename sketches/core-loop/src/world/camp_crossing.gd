@@ -2,55 +2,157 @@ extends "res://src/world/camp_mail_meshes.gd"
 
 const Banks := preload("res://src/world/camp_banks.gd")
 enum Load { POST, REELS, LUNCH }
+const VISIT := 2.6
+const KENNEL := Vector3(-6.62, 0.15, -17.75)
+const CLERK := Vector3(4.76, 0.11, 0)
 const CREW := [
-	{"load": Load.POST, "rate": 0.237, "lead": 0.72, "pace": 12.3, "size": 0.85},
+	{"load": Load.POST, "rate": 0.27, "lead": PI, "pace": 12.3, "size": 1.02, "arrival": 10.48, "returning": Load.LUNCH},
 	{"load": Load.LUNCH, "rate": 0.34, "lead": -1.1, "pace": 9.8, "size": 1.03},
 	{"load": Load.REELS, "rate": -0.296, "lead": 4.96, "pace": 8.9, "size": 1.12},
 	{"load": Load.POST, "rate": 0.237, "lead": 3.86, "pace": 13.4, "size": 0.95},
-	{"load": Load.LUNCH, "rate": 0.34, "lead": 2.04, "pace": 11.5, "size": 0.77},
+	{"load": Load.LUNCH, "rate": -0.35, "lead": 0.0, "pace": 11.5, "size": 0.91, "arrival": 5.62, "returning": Load.POST},
+]
+const DEPOTS := [
+	{"load": Load.REELS, "rate": 0.43, "lead": 0.0, "pace": 9.3, "size": 1.09, "arrival": 2.4, "returning": Load.POST, "end": Vector3(-7, 0, -13)},
+	{"load": Load.POST, "rate": 0.39, "lead": 0.0, "pace": 11.1, "size": 0.93, "arrival": 7.1, "returning": Load.REELS, "end": Vector3(-12, 0, 9)},
+	{"load": Load.LUNCH, "rate": 0.4, "lead": 0.0, "pace": 10.6, "size": 1.0, "arrival": 4.2, "returning": Load.REELS, "end": Vector3(-3, 0, 8)},
 ]
 
-var _workers: Array[MeshInstance3D] = []
+class Errand:
+	var body: MeshInstance3D
+	var parcel: MeshInstance3D
+	var reply: MeshInstance3D
+	var host: Node3D
+	var home: Transform3D
+	var grip := Vector3(0, 0.81, 0.73)
+	var start: Vector3
+	var span: Vector3
+	var width: Vector3
+
+var _workers: Array[Errand] = []
 var _feet: MultiMesh
 var _ridge := Layout.ridge()
+var _routes := CREW + DEPOTS
 
 
-func lay_out(parent: Node3D, boots: MultiMesh) -> void:
+func lay_out(parent: Node3D, boots: MultiMesh, cook: Node3D) -> void:
 	_feet = boots
 	var models := [_mouse(Load.POST, BLUE, CREAM), _mouse(Load.REELS, BRASS, HEMP), _mouse(Load.LUNCH, POPPY, Color("9c8198"))]
-	for row: Dictionary in CREW:
-		var worker := _mount(parent, "Porter" + str(_workers.size()), models[row.load])
-		worker.visibility_range_end = 90.0
-		worker.visibility_range_end_margin = 6.0
+	var goods := [_parcel(Load.POST), _parcel(Load.REELS), _parcel(Load.LUNCH)]
+	for index in _routes.size():
+		var row: Dictionary = _routes[index]
+		var worker := Errand.new()
+		worker.body = resident(parent, ("Porter" if index < CREW.size() else "Runner") + str(index), models[row.load])
+		worker.parcel = resident(parent, "Cargo" + str(index), goods[row.load])
 		_workers.append(worker)
+		if not row.has("arrival"):
+			continue
+		worker.reply = resident(parent, "Reply" + str(index), goods[row.returning])
+		if index >= CREW.size():
+			_depot(worker, index - CREW.size(), row.end)
+		elif row.load == Load.POST:
+			worker.host = resident(parent, "KennelTailor", _tailor())
+			worker.home = _ridge * Layout.place(KENNEL, 0.56)
+		elif cook != null:
+			worker.host = cook
+			worker.home = cook.transform
+			worker.grip = Vector3(-0.53, 0.8, 0.67)
+		else:
+			worker.home = Layout.place(Layout.at(160, 15), 0.0)
 
 
-func _road(load_kind: Load, angle: float) -> Vector3:
-	match load_kind:
+func _depot(worker: Errand, index: int, offset: Vector3) -> void:
+	var yard: Vector3 = Layout.MAIL_ROADS[index][0]
+	if yard == Layout.MARKET:
+		var stall := Layout.station_pose("moss")
+		worker.start = stall * Vector3(-1.4, 0.1, 1.62)
+		worker.home = stall.translated_local(Vector3(-1.4, 1.58, -1.17))
+		worker.grip = Vector3.ZERO
+	else:
+		worker.start = yard + Vector3(1.48, 0.11, 0.85)
+		worker.home = Layout.place(yard + CLERK, -PI * 0.5)
+		worker.grip = Vector3(0.15, 0.66, 0.78)
+	worker.span = yard + offset + Vector3.UP * 0.1 - worker.start
+	worker.width = worker.span.normalized().cross(Vector3.UP) * 2.18
+
+
+static func _beat(row: Dictionary, clock: float) -> float:
+	var period: float = TAU / absf(row.rate) + VISIT
+	return fposmod(clock - row.arrival + 0.6, period) - 0.6
+
+
+static func depot_nod(index: int, clock: float) -> float:
+	return sin(PI * smoothstep(1.34, 1.93, _beat(DEPOTS[index], clock)))
+
+
+func _road(worker: Errand, row: Dictionary, angle: float) -> Vector3:
+	if row.has("end"):
+		return worker.start + worker.span * (0.5 - 0.5 * cos(angle)) + worker.width * sin(angle)
+	match row.load:
 		Load.POST:
 			var along := 5.3 + 17.9 * cos(angle)
 			var across := 2.31 * sin(angle) + 11.3 * smoothstep(11.2, 23.2, along)
-			return Vector3(across, Banks.trail_height(along), along)
+			var yard := smoothstep(9.7, 12.6, -along) if worker.reply != null else 0.0
+			return _ridge * Vector3(across - 3.35 * yard, Banks.trail_height(along) + 0.06 * yard, along - 4.52 * yard)
 		Load.REELS:
-			return Vector3(2.1 + 12.9 * cos(angle), 0.1, 20.85 + 2.04 * sin(angle))
+			return _ridge * Vector3(2.1 + 12.9 * cos(angle), 0.1, 20.85 + 2.04 * sin(angle))
 		_:
-			return Vector3(3.4 + 11.8 * cos(angle), 0.1, 15.24 + 1.9 * sin(angle))
+			var kitchen := smoothstep(0.37, 1.0, cos(angle)) if worker.reply != null else 0.0
+			return _ridge * Vector3(3.4 + 11.8 * cos(angle) + 6.05 * kitchen, 0.1, 15.24 + 1.9 * sin(angle) + 7.34 * kitchen)
 
 
 func walk(clock: float) -> void:
-	for index in CREW.size():
-		var row: Dictionary = CREW[index]
-		var angle: float = clock * row.rate + row.lead
-		var foot := _road(row.load, angle)
-		var ahead := _road(row.load, angle + 0.01 * signf(row.rate)) - foot
-		var stride := sin(clock * row.pace + row.lead)
-		var pose := _ridge * Layout.place(foot, atan2(ahead.x, ahead.z)).scaled_local(Vector3.ONE * row.size)
+	for index in _workers.size():
+		var row: Dictionary = _routes[index]
+		var worker := _workers[index]
+		var beat := _beat(row, clock) if worker.reply != null else clock
+		var travel := beat - clampf(beat, 0, VISIT) if worker.reply != null else clock
+		var angle: float = travel * row.rate + row.lead
+		var foot := _road(worker, row, angle)
+		var ahead := _road(worker, row, angle + 0.01 * signf(row.rate)) - foot
+		var yaw := atan2(ahead.x, ahead.z)
+		var pause := 0.0
+		var bow := 0.0
+		if worker.reply != null and beat < VISIT + 0.56:
+			pause = smoothstep(-0.56, 0.0, beat) * (1.0 - smoothstep(VISIT, VISIT + 0.56, beat))
+			var target := worker.home.origin - foot
+			yaw = lerp_angle(yaw, atan2(target.x, target.z), pause)
+			bow = 0.29 * sin(PI * smoothstep(0.08, 0.6, beat)) + 0.24 * sin(PI * smoothstep(1.88, 2.46, beat))
+		var cycle: float = clock * row.pace + row.lead
+		var stride := sin(cycle) * (1.0 - pause)
+		var pose := Layout.place(foot, yaw).scaled_local(Vector3.ONE * row.size)
 		var body := pose.translated_local(Vector3.UP * (0.1 * absf(stride)))
-		_workers[index].transform = body.rotated_local(Vector3.BACK, stride * 0.105).rotated_local(Vector3.RIGHT, 0.09 + 0.05 * stride)
+		worker.body.transform = body.rotated_local(Vector3.BACK, stride * 0.105).rotated_local(Vector3.RIGHT, bow + 0.09 + 0.05 * stride)
+		var paws := worker.body.transform.translated_local(Vector3(0, 0.76, 0.75))
+		if worker.reply != null:
+			_trade(worker, row, paws, beat, clock, pause)
+		else:
+			worker.parcel.transform = paws
 		for leg in 2:
 			var side := 1.0 if leg else -1.0
-			var step := Vector3(0.235 * side, maxf(0.0, cos(clock * row.pace + row.lead) * side * 0.25), 0.39 * stride * side)
+			var step := Vector3(0.235 * side, maxf(0.0, cos(cycle) * side * 0.25) * (1.0 - pause), 0.39 * stride * side)
 			_feet.set_instance_transform(index * 2 + leg, pose.translated_local(step))
+
+
+func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clock: float, pause: float) -> void:
+	var partner := worker.home
+	if worker.host != null:
+		var meet := paws.origin - partner.origin
+		var yaw := lerp_angle(partner.basis.get_euler().y, atan2(meet.x, meet.z), pause)
+		var catch := sin(PI * smoothstep(1.21, 1.83, beat))
+		var toss := sin(PI * smoothstep(0.53, 1.07, beat))
+		partner.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.3 * catch - 0.2 * toss + 0.045 * sin(clock * 3.2))
+		partner.origin.y += 0.19 * toss
+		worker.host.transform = partner
+	var tray := partner.translated_local(worker.grip)
+	var period: float = TAU / absf(row.rate) + VISIT
+	var reverse := fposmod(clock - row.arrival + 0.6, 2 * period) >= period
+	var send := clampf((beat - 0.49) / 0.91, 0.0, 1.0)
+	var reply := clampf((beat - 0.92) / 0.92, 0.0, 1.0)
+	var outgoing := worker.reply if reverse else worker.parcel
+	var incoming := worker.parcel if reverse else worker.reply
+	outgoing.transform = paws.interpolate_with(tray, send).translated(Vector3.UP * (2.14 * sin(PI * send)))
+	incoming.transform = tray.interpolate_with(paws, reply).translated(Vector3.UP * (1.02 * sin(PI * reply)))
 
 
 func _mouse(load_kind: Load, jacket: Color, fur: Color) -> ArrayMesh:
@@ -73,15 +175,56 @@ func _mouse(load_kind: Load, jacket: Color, fur: Color) -> ArrayMesh:
 	_oval(head + Vector3(0, 0.36, 0.39), Vector3(0.56, 0.068, 0.4), jacket.lightened(0.25), 9)
 	match load_kind:
 		Load.POST:
-			_envelope(Vector3(0, 0.76, 0.66), Basis.IDENTITY.scaled(Vector3.ONE * 0.575))
 			_oval(Vector3(0, 0.83, -0.53), Vector3(0.52, 0.52, 0.256), LEATHER)
 			_envelope(Vector3(0, 1.13, -0.77), Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.37))
 		Load.REELS:
 			_basket(Vector3(0, 0.36, -1.02), 1.23, BLUE)
 			_turned(head + Vector3(0, 0.54, 0.38), Basis(Vector3.RIGHT, PI / 2), [[0, 0.21, INK], [0.19, 0.2, INK], [0.2, 0, LIGHT]], 8)
+	return _finish()
+
+
+func _parcel(kind: Load) -> ArrayMesh:
+	_begin()
+	match kind:
+		Load.POST:
+			for side: float in [-1.0, 1.0]:
+				_envelope(Vector3.BACK * side * 0.018, Basis(Vector3.UP, side * PI * 0.5 - PI * 0.5).scaled(Vector3.ONE * 0.58))
+		Load.REELS:
+			var box := Basis(Vector3.UP, PI * 0.25).scaled(Vector3(1.2, 1.0, 0.88))
+			_turned(Vector3.ZERO, box, [[-0.36, 0, INK], [-0.36, 0.66, HEMP], [-0.22, 0.68, BRASS],
+				[-0.18, 0.63, LEATHER], [0.18, 0.63, HEMP], [0.21, 0.68, BRASS], [0.34, 0.67, HEMP], [0.34, 0, INK]], 4)
+			for side: float in [-1.0, 1.0]:
+				_turned(Vector3(side * 0.233, 0.36, 0), Basis(Vector3.RIGHT, 1.55), [[-0.23, 0.2, INK],
+					[0.19, 0.21, ENAMEL], [0.24, 0.16, CREAM], [0.24, 0, INK]], 8)
 		Load.LUNCH:
-			_turned(Vector3(0, 0, 0.75), Basis.IDENTITY, [[0.42, 0, INK], [0.46, 0.42, BLUE], [0.86, 0.53, ENAMEL],
-				[0.94, 0.54, CREAM], [1, 0, LEATHER]], 10)
+			_turned(Vector3.ZERO, Basis.IDENTITY, [[-0.34, 0, INK], [-0.3, 0.42, BLUE], [0.1, 0.53, ENAMEL],
+				[0.18, 0.54, CREAM], [0.24, 0, LEATHER]], 10)
 			for fruit in 5:
-				_oval(Vector3(0.27 * cos(fruit * 2.4), 1.01, 0.75 + 0.26 * sin(fruit * 2.4)), Vector3.ONE * 0.18, POPPY if fruit % 2 else BRASS)
+				_oval(Vector3(0.27 * cos(fruit * 2.4), 0.25, 0.26 * sin(fruit * 2.4)), Vector3.ONE * 0.18, POPPY if fruit % 2 else BRASS)
+	return _finish()
+
+
+func _tailor() -> ArrayMesh:
+	_begin()
+	var russet := Color("dc552c")
+	var face := Vector3(0, 1.62, 0.08)
+	_turned(Vector3(0, 0.47, -0.33), Basis(Vector3.RIGHT, -0.86), [[0, 0.17, LEATHER], [0.49, 0.34, russet],
+		[0.77, 0.41, LEATHER], [1.05, 0.42, russet], [1.35, 0.36, LEATHER], [1.56, 0.3, russet], [1.86, 0, CREAM]], 9)
+	_oval(Vector3(0, 0.76, 0), Vector3(0.59, 0.68, 0.52), BLUE, 10)
+	_oval(Vector3(0, 0.67, 0.33), Vector3(0.48, 0.48, 0.24), ENAMEL)
+	_oval(Vector3(0, 1.12, 0), Vector3(0.62, 0.18, 0.58), BRASS, 9)
+	_oval(face, Vector3(0.76, 0.61, 0.62), russet, 11)
+	for side: float in [-1.0, 1.0]:
+		_oval(Vector3(0.29 * side, 0.18, 0.12), Vector3(0.26, 0.19, 0.36), INK)
+		_oval(Vector3(0.54 * side, 0.85, 0.21), Vector3(0.19, 0.22, 0.44), BLUE)
+		_oval(Vector3(0.48 * side, 0.76, 0.62), Vector3.ONE * 0.215, LEATHER)
+		var ear := face + Vector3(0.42 * side, 0.33, 0)
+		_turned(ear, Basis(Vector3.BACK, -0.44 * side), [[0, 0.31, russet], [0.28, 0.26, INK], [0.5, 0.14, CREAM], [0.57, 0, CREAM]], 7)
+		_oval(face + Vector3(0.38 * side, -0.04, 0.45), Vector3(0.31, 0.23, 0.12), CREAM, 7, -0.52 * side)
+		_oval(face + Vector3(0.27 * side, 0.06, 0.55), Vector3(0.1, 0.13, 0.09), INK)
+		_oval(face + Vector3(0.27 * side, 0.11, 0.63), Vector3.ONE * 0.034, Color.WHITE, 5)
+	_oval(face + Vector3(0, -0.11, 0.59), Vector3(0.28, 0.17, 0.22), CREAM)
+	_oval(face + Vector3(0, -0.04, 0.79), Vector3(0.12, 0.08, 0.09), INK)
+	_oval(face + Vector3(-0.11, 0.48, 0.06), Vector3(0.51, 0.2, 0.53), ENAMEL, 9, 0.21)
+	_oval(face + Vector3(-0.24, 0.65, 0.12), Vector3.ONE * 0.13, BRASS)
 	return _finish()

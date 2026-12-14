@@ -159,9 +159,9 @@ func bath(parent: Node3D, at: Vector3) -> void:
 	_mount(parent, "WashTub", _finish(), false)
 
 
-func spray() -> ArrayMesh:
+func spray(tint := SKY) -> ArrayMesh:
 	_begin()
-	_oval(Vector3.ZERO, Vector3(0.097, 0.19, 0.097), SKY, 6)
+	_oval(Vector3.ZERO, Vector3(0.097, 0.19, 0.097), tint, 6)
 	return _finish()
 
 
