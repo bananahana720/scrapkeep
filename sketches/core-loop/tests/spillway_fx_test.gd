@@ -137,6 +137,7 @@ func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> vo
 	var mask := sky.get_image()
 	var ray: Vector4 = cut.get_instance_shader_parameter(&"projection")
 	var span := Vector2(cut.scale.x, cut.scale.z)
+	var faces := cut.mesh.get_faces()
 	for point: Vector3 in shade + sun:
 		var offset := point - cut.position
 		var uv := (Vector2(offset.x, offset.z) + Vector2(ray.x, ray.y) * offset.y) / span + Vector2.ONE * 0.5
@@ -147,9 +148,19 @@ func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> vo
 		var sample := mask.get_pixelv(at)
 		var overhead := 128.0 * sample.r - 16.0 - offset.y
 		if point in shade:
+			_t.check(site + " encloses " + str(point), _inside_cut(faces, cut.to_local(point)))
 			_t.check(site + " shades " + str(point), overhead > 4.5 and sample.g > 0.8 and sample.b > 0.55, str(sample))
 		else:
 			_t.check(site + " opens into light at " + str(point), sample.g < 0.1 and sample.b < 0.2, str(sample))
+
+
+# The volume is convex. A reversed face would vanish with the camera inside it.
+func _inside_cut(faces: PackedVector3Array, point: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		var plane := Plane(faces[i], faces[i + 1], faces[i + 2])
+		if plane.is_point_over(point):
+			return false
+	return not faces.is_empty()
 
 
 func _lit_bank(bank: Node, bounds: Vector4, level: float, deck := false) -> void:

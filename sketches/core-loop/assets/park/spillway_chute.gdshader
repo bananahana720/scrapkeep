@@ -38,17 +38,9 @@ void fragment() {
 	float hem = abs(UV.x - 0.5) * 2.0 * (1.0 - spray);
 	float mist = smoothstep(0.63, 1.01, UV.y) * (1.0 - runout);
 	float strand = mix(braid.r, drops.g, 0.43);
-	// Break the silhouettes at two scales so distant outlets keep uneven
-	// fingers after the fine whitewater has fallen into the mip chain.
-	float flicker = sin(23.0 * UV.y + 11.0 * UV.x + 30.0 * COLOR.g - 4.2 * t);
-	float scallop = 0.23 * flicker + 1.34 * (warp.r - 0.47) + 0.52 * (drops.g - 0.42);
-	float split = 0.76 * hem * hem + 0.75 * (1.0 - strand) + (0.38 + 0.52 * UV.y) * scallop * hem;
 	float streak = 0.55 * braid.g + 0.34 * drops.r + 0.24 * warp.g;
-	// A fast thread pulls free of the outer sheet between the lip and the toe.
-	float sheet = 1.0 - spray - runout;
-	float fan = sheet * smoothstep(0.04, 0.66, UV.y);
-	float thread = sin(27.0 * UV.x + 7.0 * warp.g + 13.0 * COLOR.b + 2.0 * flicker);
-	split += fan * (0.31 * thread + 0.41 * (0.59 - streak)) * (0.41 + hem);
+	float split = 0.0;
+	float fan = 0.0;
 	if (spray > 0.5) {
 		// Only the low rolling lip stays solid. Open the rising crown into
 		// jets and droplets so the mist behind it shows between the crests.
@@ -59,8 +51,21 @@ void fragment() {
 		if (flecks < cut + 0.21 * (1.0 - smoothstep(5.0, 15.0, distance_m))) {
 			discard;
 		}
-	} else if (split > 1.04) {
-		discard;
+	} else {
+		// Break the silhouettes at two scales so distant outlets keep uneven
+		// fingers after the fine whitewater has fallen into the mip chain.
+		float flicker = sin(23.0 * UV.y + 11.0 * UV.x + 30.0 * COLOR.g - 4.2 * t);
+		float scallop = 0.23 * flicker + 1.34 * (warp.r - 0.47) + 0.52 * (drops.g - 0.42);
+		split = 0.76 * hem * hem + 0.75 * (1.0 - strand) + (0.38 + 0.52 * UV.y) * scallop * hem;
+		if (runout < 0.5) {
+			// A fast thread pulls free of the outer sheet between the lip and the toe.
+			fan = smoothstep(0.04, 0.66, UV.y);
+			float thread = sin(27.0 * UV.x + 7.0 * warp.g + 13.0 * COLOR.b + 2.0 * flicker);
+			split += fan * (0.31 * thread + 0.41 * (0.59 - streak)) * (0.41 + hem);
+		}
+		if (split > 1.04) {
+			discard;
+		}
 	}
 	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.13 * spray);
 	vec3 deep = mix(vec3(0.012, 0.118, 0.165), vec3(0.056, 0.51, 0.54), smoothstep(0.16, 0.68, warp.r));

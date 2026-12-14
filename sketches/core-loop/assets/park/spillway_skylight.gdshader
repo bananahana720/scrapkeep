@@ -19,17 +19,26 @@ void vertex() {
 
 void fragment() {
 	// The pool, the bank and the rider share a single light cut. Reconstruct
-	// the nearest opaque point even with the camera inside the receiving box.
+	// the nearest opaque point even with the camera inside the projected hull.
 	float z = texture(scene_depth, SCREEN_UV).r;
+	if (z <= 0.0 || fade <= 0.0) {
+		discard;
+	}
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	vec3 p = mat3(INV_VIEW_MATRIX) * (hit.xyz / max(0.00001, hit.w) - centre);
 	vec3 box = abs(p * inverse_size);
 	vec2 uv = (p.xz + projection.xy * p.y) * inverse_size.xz + 0.5;
-	vec3 mask = texture(skylight, (projection.zw + uv) * 0.5).rgb;
 	float edge = max(max(box.x, box.z), max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+	if (box.y >= 0.5 || edge >= 0.497) {
+		discard;
+	}
 	// Red stores the highest casting surface in metres relative to the
 	// crossing. Green is its silhouette, blue the wider penumbra.
+	vec3 mask = textureLod(skylight, (projection.zw + uv) * 0.5, 0.0).rgb;
 	float drop = 128.0 * mask.r - 16.0 - p.y;
+	if (drop <= 1.1 || mask.g + mask.b <= 0.0) {
+		discard;
+	}
 	float below = smoothstep(1.1, 4.5, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
 	float shade = mix(mask.g, mask.b, 0.13 + 0.28 * smoothstep(12.0, 66.0, drop));
 	ALBEDO = vec3(0.004, 0.014, 0.042);

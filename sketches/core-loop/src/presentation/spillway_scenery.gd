@@ -117,14 +117,19 @@ const EXPOSED_FACES := {
 const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
+# Outlines enclose the penumbra in metres on the projection plane.
 const CROSSINGS := {
 	"landmark_dam": [
-		{"site": "Window", "at": Vector3(-4, 0, 459), "size": Vector3(106, 24, 94), "projection": Vector4(0.42, -1, 0, 0), "strength": 0.64},
-		{"site": "Eye", "at": Vector3(9, 100, 139), "size": Vector3(154, 42, 101), "projection": Vector4(0.42, -1, 1, 0), "strength": 0.53},
+		{"site": "Window", "at": Vector3(-4, 0, 459), "size": Vector3(106, 24, 94), "projection": Vector4(0.42, -1, 0, 0), "strength": 0.64,
+			"outline": [Vector2(-23, -24), Vector2(23, -36), Vector2(40, -26), Vector2(40, -3), Vector2(15, 23), Vector2(-39, 53), Vector2(-39, 3)]},
+		{"site": "Eye", "at": Vector3(9, 100, 139), "size": Vector3(154, 42, 101), "projection": Vector4(0.42, -1, 1, 0), "strength": 0.53,
+			"outline": [Vector2(-71, -8), Vector2(-57, -33), Vector2(1, -49), Vector2(63, -32), Vector2(63, 9), Vector2(50, 32), Vector2(-71, 32)]},
 	],
 	"landmark_penstock_tower": [
-		{"site": "Siphon", "at": Vector3(80, 1, 269), "size": Vector3(214, 62, 256), "projection": Vector4(0.76, -0.54, 0, 1), "strength": 0.46},
-		{"site": "Penstock", "at": Vector3(270, 0, 462), "size": Vector3(254, 76, 243), "projection": Vector4(0.76, -0.54, 1, 1), "strength": 0.50},
+		{"site": "Siphon", "at": Vector3(80, 1, 269), "size": Vector3(214, 62, 256), "projection": Vector4(0.76, -0.54, 0, 1), "strength": 0.46,
+			"outline": [Vector2(-91, -39), Vector2(-91, -129), Vector2(-51, -129), Vector2(-13, -91), Vector2(79, 70), Vector2(51, 86), Vector2(11, 63)]},
+		{"site": "Penstock", "at": Vector3(270, 0, 462), "size": Vector3(254, 76, 243), "projection": Vector4(0.76, -0.54, 1, 1), "strength": 0.50,
+			"outline": [Vector2(-128, -68), Vector2(-128, -127), Vector2(-71, -112), Vector2(142, 12), Vector2(102, 81), Vector2(36, 119), Vector2(-86, 87)]},
 	],
 }
 const RELIEF := {
@@ -972,20 +977,37 @@ class ParkPass extends RefCounted:
 		return _phase < 5
 
 
-static func _crossings(scenery: Node3D, recipe: String) -> void:
-	if not CROSSINGS.has(recipe):
-		return
-	var volume := _unit_bevel_block()
+# Extrude along the light ray so empty corners of a crossing never need
+# a screen-depth read. Keep the atlas frame independent of the tight hull.
+static func _shade_volume(row: Dictionary) -> ArrayMesh:
+	var low := PackedVector3Array()
+	var high := PackedVector3Array()
+	var half_ray: Vector3 = Vector3(-row.projection.x, 1, -row.projection.y) * (0.5 * row.size.y)
+	for point: Vector2 in row.outline:
+		var middle := Vector3(point.x, 0, point.y)
+		low.append((middle - half_ray) / row.size)
+		high.append((middle + half_ray) / row.size)
+	var tris := PackedVector3Array()
+	_wall(tris, low, high)
+	_fan_cap(tris, high, Vector3.UP)
+	_fan_cap(tris, low, Vector3.DOWN)
+	tris.reverse() # Clockwise outer faces, so only the far side draws from inside.
+	var volume := _solid(tris)
 	volume.surface_set_material(0, SKY_LIGHT)
-	for row in CROSSINGS[recipe]:
+	return volume
+
+
+static func _crossings(scenery: Node3D, recipe: String) -> void:
+	for row in CROSSINGS.get(recipe, []):
 		var cut := MeshInstance3D.new()
 		cut.name = "Shade" + row.site
-		cut.mesh = volume
+		cut.mesh = _shade_volume(row)
 		cut.position = row.at
 		cut.scale = row.size
 		cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cut.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		cut.visibility_range_end = 180.0 + 0.5 * Vector2(row.size.x, row.size.z).length()
+		var offset := (cut.get_aabb().get_center() * cut.scale).length()
+		cut.visibility_range_end = 180.0 + 0.5 * Vector2(row.size.x, row.size.z).length() + offset
 		cut.set_instance_shader_parameter(&"projection", row.projection)
 		cut.set_instance_shader_parameter(&"strength", row.strength)
 		scenery.add_child(cut)
