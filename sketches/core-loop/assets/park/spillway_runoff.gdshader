@@ -11,11 +11,25 @@ instance uniform vec3 rider = vec3(0.0, -1000.0, 0.0);
 instance uniform vec2 velocity = vec2(0.0);
 varying vec3 point;
 varying vec2 metres;
+varying float breaker;
 
 void vertex() {
 	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 rel = point.xz - channel.xy;
 	metres = vec2(dot(rel, vec2(channel.w, -channel.z)), dot(rel, channel.zw));
+	breaker = 0.0;
+	if (extent.z > 0.5) {
+		// The hazard still owns the red lane. Only the live torrent has
+		// breaking water, curling above its banks around a low centre.
+		float time = TIME * water_flow_scale;
+		float run = metres.y - time * 13.5 + 1.13 * metres.x;
+		float bank = 1.0 - smoothstep(0.0, 2.26, extent.x - abs(metres.x));
+		float lip = 1.0 - smoothstep(0.0, 3.74, metres.y + extent.y);
+		float wave = 0.51 + 0.32 * sin(run * 0.58) + 0.17 * sin(1.38 * run + channel.x);
+		breaker = max(bank, lip) * (0.27 + 1.46 * wave);
+		VERTEX.y += breaker;
+		point.y += breaker;
+	}
 }
 
 void fragment() {
@@ -46,12 +60,15 @@ void fragment() {
 		wake *= 1.0 - smoothstep(0.13, 0.93, abs(arm));
 		foam += wake * (0.73 + froth) * smoothstep(2.5, 12.0, speed) * water_flow_scale;
 	}
-	vec3 pool = mix(vec3(0.012, 0.183, 0.24), vec3(0.12, 0.68, 0.59), eddy.r);
+	float crest = smoothstep(0.08, 1.42, breaker);
+	foam += crest * (0.76 + 0.34 * curl.r);
+	vec3 pool = mix(vec3(0.012, 0.159, 0.217), vec3(0.092, 0.591, 0.52), eddy.r);
 	pool += curl * vec3(0.17, 0.23, 0.27);
 	float white = clamp(foam, 0.0, 1.0);
 	ALBEDO = mix(pool, vec3(0.79, 0.97, 0.94), white);
 	EMISSION = ALBEDO * vec3(0.15, 0.29, 0.32) * (0.83 + 0.58 * white);
 	NORMAL = mat3(VIEW_MATRIX) * normalize(vec3(wave.x, 1.0, wave.y));
 	ROUGHNESS = 0.21 + 0.52 * white;
-	ALPHA = (0.56 + 0.29 * white) * smoothstep(-0.16, 0.41, line);
+	EMISSION += vec3(0.23, 0.42, 0.48) * crest;
+	ALPHA = (0.56 + 0.29 * white) * smoothstep(-0.16, 0.41, line + 0.61 * crest);
 }

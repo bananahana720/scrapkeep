@@ -39605,6 +39605,18 @@
    }
   },
   {
+   "id": "spillway_apron_scree",
+   "path": "res://assets/models/park/spillway_apron_scree.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Spread thirteen lobes of water-sorted gravel from the Dam apron banks. Fit fractured shale to the heightfield triangles and graduate the chips toward the runout."
+   }
+  },
+  {
    "id": "spillway_cableway",
    "path": "res://assets/models/park/spillway_cableway.glb",
    "class": "landform",
@@ -39677,6 +39689,18 @@
    }
   },
   {
+   "id": "spillway_forecourt_scree",
+   "path": "res://assets/models/park/spillway_forecourt_scree.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Trace twelve fans of sediment from the Flume forecourt outcrops. Set angular talus and half-buried pebbles along the fall line, clear of the launch plate and arena."
+   }
+  },
+  {
    "id": "spillway_hanging_gardens",
    "path": "res://assets/models/park/spillway_hanging_gardens.glb",
    "class": "park_large",
@@ -39697,7 +39721,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway relief and pressure works",
-    "recipe": "Profile-turn the copper housings around a nine-vane impeller. Sweep three siphons over the east bench, loft the falling curtains and trace chipped outcrops on the baked rock shelves."
+    "recipe": "Profile-turn the copper housings around a nine-vane impeller. Wrap a pressure header over the dam. Divide the outlet curtains into stepped jets with broken edges, impact crowns and runoff channels, and trace chipped outcrops on the baked rock shelves."
    }
   },
   {
@@ -39757,7 +39781,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway channel-bank deposits",
-    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Graded scree fans shed half-buried shards into the shallows."
+    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Join the pier ledges into a submerged toe. Graded scree fans shed half-buried shards into the shallows."
    }
   },
   {
@@ -46256,6 +46280,7 @@
   "spillway.jpg",
   "spillway_ancient_intake",
   "spillway_apron_banks",
+  "spillway_apron_scree",
   "spillway_cableway",
   "spillway_canal_banks",
   "spillway_canyon.png",
@@ -46264,6 +46289,7 @@
   "spillway_escarpment",
   "spillway_exchanger",
   "spillway_eye_shelves",
+  "spillway_forecourt_scree",
   "spillway_hanging_gardens",
   "spillway_outfall",
   "spillway_penstock",

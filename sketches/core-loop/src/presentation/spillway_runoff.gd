@@ -1,6 +1,8 @@
 extends Node3D
 
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const WaterView := preload("res://src/world/events/natural.gd").WaterView
+const GLAZE := preload("res://assets/park/spillway_glaze.tres")
 const RUNOFF := preload("res://assets/park/spillway_runoff.tres")
 
 var _works
@@ -15,6 +17,7 @@ func bind(ctx, stage: int) -> void:
 	var world = ctx.root.get("world")
 	_player = ctx.player
 	_works = world.contraptions.get(stage)
+	_dress_glaze()
 	var natural = world.event_families.get("natural")
 	if natural != null and not natural.child_entered_tree.is_connected(_flood):
 		natural.child_entered_tree.connect(_flood, CONNECT_DEFERRED)
@@ -24,6 +27,49 @@ func bind(ctx, stage: int) -> void:
 		sheet.hide()
 	_flowing.clear()
 	set_process(false)
+
+
+# The glaze marks the two accelerating strips. Its limits come directly
+# from the strip geometry used to accelerate the rider.
+func _dress_glaze() -> void:
+	if not is_instance_valid(_works):
+		return
+	var band: MeshInstance3D = _works.get_node_or_null("GlazeSheen")
+	if band == null or band.material_override == GLAZE:
+		return
+	for glaze in _works.glazes:
+		if glaze.spec.get("sheen", false) and glaze.strips.size() == 1:
+			var strip: Dictionary = glaze.strips[0]
+			band.mesh = _bank_tiles(strip, band.get_aabb())
+			band.material_override = GLAZE
+			band.set_instance_shader_parameter(&"channel", Vector4(strip.centre.x, strip.centre.y, strip.along.x, strip.along.y))
+			band.set_instance_shader_parameter(&"extent", Vector3(strip.half, strip.inner, strip.outer))
+			return
+
+
+# Match the heightfield grid and its diagonal. Long chords laid along
+# the run would cut into a rise and span the hollow on the other side.
+func _bank_tiles(strip: Dictionary, bounds: AABB) -> ArrayMesh:
+	var step := ParkTerrain.STEP
+	var along: Vector2 = strip.along
+	var side := Vector2(along.y, -along.x)
+	var cells := SurfaceTool.new()
+	cells.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners := {}
+	for z in range(floori(bounds.position.z / step), ceili(bounds.end.z / step)):
+		for x in range(floori(bounds.position.x / step), ceili(bounds.end.x / step)):
+			var centre: Vector2 = (Vector2(x, z) + Vector2(0.5, 0.5)) * step - strip.centre
+			var across := absf(centre.dot(side))
+			if absf(centre.dot(along)) > strip.half + step or across < strip.inner - step or across > strip.outer + step:
+				continue
+			for offset in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
+				var key := Vector2i(x, z) + Vector2i(offset)
+				if not corners.has(key):
+					corners[key] = corners.size()
+					cells.add_vertex(_works.ground.call(key.x * step, key.y * step, 0.14))
+				cells.add_index(corners[key])
+	cells.generate_normals()
+	return cells.commit()
 
 
 func _flood(water) -> void:

@@ -1,13 +1,16 @@
 shader_type spatial;
+#include "res://assets/park/spillway_reflection.gdshaderinc"
 
 // Dipping beds continue across the broken cap, the shaded underside and the two abutments.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float wet_level_m = 0.0;
 uniform bool travertine = false;
+instance uniform float skin_lift = 0.0;
 varying vec3 world_point;
 varying vec3 world_plane;
 
 void vertex() {
+	VERTEX.y += skin_lift;
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_plane = MODEL_NORMAL_MATRIX * NORMAL;
 }
@@ -69,4 +72,14 @@ void fragment() {
 	float bevel = sin((ledge - 0.035) * TAU) * (0.11 + 0.24 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.57));
+	if (water_bounds.z > 0.0 && p.y < water_plane.z + 8.0) {
+		float t = TIME * water_flow_scale;
+		float lift = p.y - water_plane.z;
+		float reach = reflected_reach(p) * (1.0 - smoothstep(0.0, 7.0, lift + 1.35 * (detail.r - 0.47)));
+		vec2 ripple = texture(erosion, p.xz * 0.067 - t * vec2(0.013, 0.085)).rg - 0.45;
+		float light = ripple_light(p, ripple, t);
+		float facing = 1.0 - smoothstep(0.25, 0.91, face.y);
+		EMISSION += vec3(0.038, 0.185, 0.194) * reach * (0.24 + 0.76 * facing) * (0.14 + 1.27 * light);
+		ROUGHNESS = mix(ROUGHNESS, 0.24, reach * wet);
+	}
 }

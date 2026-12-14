@@ -33,6 +33,22 @@ func setup(row: Dictionary, sites, water: ShaderMaterial) -> void:
 	_row_path = NodePath("../ParkRows/Park_" + String(row.id))
 
 
+# Bind near-bank surfaces once. The shader uses the same pool datum and
+# channel frame for wet steel, reflected light and the moving water.
+func reflect_on(view: MeshInstance3D, deck := false) -> void:
+	if not view.is_inside_tree():
+		return
+	var box := view.global_transform * view.get_aabb()
+	var centre := box.get_center()
+	var offset := (Vector2(centre.x, centre.z) - _centre).rotated(_yaw).abs()
+	var reach := Vector2(box.size.x, box.size.z).length() * 0.5 + 4.0
+	if box.position.y > _bank_level + 8.0 or offset.x > _half_span.x + reach or offset.y > _half_span.y + reach:
+		return
+	var length_m := view.get_aabb().size.z * 0.5 if deck else 0.0
+	view.set_instance_shader_parameter(&"water_bounds", Vector4(_centre.x, _centre.y, _half_span.x, _half_span.y))
+	view.set_instance_shader_parameter(&"water_plane", Vector4(sin(_yaw), cos(_yaw), _bank_level, length_m))
+
+
 func clear() -> void:
 	_last = Vector3.INF
 	_inside = false

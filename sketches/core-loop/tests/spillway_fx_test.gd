@@ -15,6 +15,7 @@ const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
+const SCREE := preload("res://assets/park/spillway_scree.tres")
 
 # What each Spillway park stands, by set.
 const WANT := {
@@ -57,10 +58,13 @@ func _run() -> void:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
 		var stage_root: Node3D = terrain.geometry_root(stage)
-		_check_ramps(stage_root, terrain, stage)
+		_check_groundcover(stage_root, terrain, stage)
 		if stage == 1:
+			_lit_bank(stage_root.get_node("ParkRows/Park_apron_kicker"), Vector4(-20, 460, 30, 35), -0.75, true)
+			_lit_bank(stage_root.get_node("ParkRows/Park_tailwater_window"), Vector4(-20, 460, 30, 35), -0.75)
 			_cross_pool(stage_root, terrain, "tailwater_bar", Vector2(-20, 426), Vector2(-8, 471))
 		else:
+			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
 		await _runoff(game, stage, stage_root)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
@@ -112,6 +116,19 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _lit_bank(bank: Node, bounds: Vector4, level: float, deck := false) -> void:
+	if not _t.check("a reflective bank is present", bank != null):
+		return
+	var lit := 0
+	for view: MeshInstance3D in bank.find_children("*", "MeshInstance3D", true, false):
+		var area = view.get_instance_shader_parameter("water_bounds")
+		var plane = view.get_instance_shader_parameter("water_plane")
+		if area is Vector4 and area == bounds and plane is Vector4 and is_equal_approx(plane.z, level):
+			if not deck or is_equal_approx(plane.w, view.get_aabb().size.z * 0.5):
+				lit += 1
+	_t.check("%s receives light from its own waterline" % bank.name, lit > 0)
 
 
 func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: Vector2) -> void:
@@ -176,12 +193,20 @@ func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: 
 
 # Overhead vines can frame a jump. Keep the riding surface itself clear of
 # growth, including on draped kickers that use the same soil as their banks.
-func _check_ramps(stage_root: Node3D, terrain, stage: int) -> void:
+func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
+	var ground: Callable = terrain.ground_callable(stage)
+	var lift := Vector2(INF, -INF)
 	var ramps: Array = terrain.map_for(stage).park.park_rows.filter(func(r): return r.element == "kicker")
 	var beds := 0
 	var blocked := {}
 	for part: MeshInstance3D in stage_root.get_node("SpillwayScenery").find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
+			# Screen for a changed bank leaving gravel in mid-air or buried under the rideable surface.
+			if part.get_surface_override_material(i) == SCREE:
+				var corners: PackedVector3Array = part.global_transform * part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				for p in corners:
+					var gap: float = p.y - ground.call(p.x, p.z, 0.0).y
+					lift = Vector2(minf(lift.x, gap), maxf(lift.y, gap))
 			if part.get_surface_override_material(i) != REEDS:
 				continue
 			beds += 1
@@ -197,6 +222,7 @@ func _check_ramps(stage_root: Node3D, terrain, stage: int) -> void:
 					if ParkMap.footprint_contains(ramp, Vector2(p.x, p.z)) and p.y < terrain.height(p.x, p.z) + 5.0:
 						blocked[ramp.id] = p
 						break
+	_t.check("stage %d gravel fans hug the ground" % stage, lift.x <= lift.y and lift.x > 0.0 and lift.y < 0.08, str(lift))
 	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
 
 
@@ -227,8 +253,34 @@ func _runoff(game, stage: int, stage_root: Node3D) -> void:
 		family.handle("end", row, ctx)
 		await process_frame
 	var works = game.world.contraptions[stage]
+	var band: MeshInstance3D = works.get_node_or_null("GlazeSheen")
+	if _t.check("the speed banks retain their paired glaze", band != null and not works.glazes.is_empty()):
+		var strip: Dictionary = works.glazes[0].strips[0]
+		var ground: Callable = terrain.ground_callable(stage)
+		var faces := band.mesh.get_faces()
+		var clearance := Vector2(INF, -INF)
+		for i in range(0, faces.size(), 3):
+			var centre := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+			var gap: float = centre.y - ground.call(centre.x, centre.z, 0.0).y
+			clearance = Vector2(minf(clearance.x, gap), maxf(clearance.y, gap))
+		_t.check("glaze clears the ground across each bank", clearance.x <= clearance.y and clearance.x > 0.0 and clearance.y < 0.18, str(clearance))
+		_t.check("the glaze follows both accelerating edges", band.material_override == preload("res://assets/park/spillway_glaze.tres")
+				and band.get_instance_shader_parameter("extent") == Vector3(strip.half, strip.inner, strip.outer)
+				and band.get_instance_shader_parameter("channel").is_equal_approx(Vector4(strip.centre.x, strip.centre.y, strip.along.x, strip.along.y)))
+	var trunks := PackedVector2Array()
+	var trees := stage_root.get_node_or_null("Cottonwoods")
+	if trees != null:
+		for tree: Node3D in trees.get_children():
+			if not tree is MultiMeshInstance3D:
+				trunks.append(Vector2(tree.position.x, tree.position.z))
 	for valve in works.sluice_valves:
 		var id: String = valve.spec.id
+		var lane_start := Vector2(valve.lane_from.x, valve.lane_from.z)
+		var lane_end := lane_start + Vector2(valve.dir.x, valve.dir.z) * float(valve.length)
+		var margin := INF
+		for at in trunks:
+			margin = minf(margin, at.distance_to(Geometry2D.get_closest_point_to_segment(at, lane_start, lane_end)) - valve.half_width)
+		_t.check(id + " keeps its wash clear of tree trunks", is_finite(margin) and margin > 0.0, str(margin))
 		var opened := false
 		var warned := false
 		for tick in 190:

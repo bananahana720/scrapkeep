@@ -122,6 +122,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
@@ -138,6 +139,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true},
@@ -150,6 +152,7 @@ const RELIEF_SURFACES := {
 	"Spring": preload("res://assets/park/spillway_spring.tres"),
 	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
+	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
@@ -511,6 +514,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 				view.material_override = FIELD_MATERIALS[recipe]
 		return
 	var face: Material = WATER_SURFACES.get(recipe, EXPOSED_FACES.get(recipe))
+	var pool := row_node.get_node_or_null("../../SurfaceWater")
 	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
@@ -524,8 +528,14 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
-				view.set_surface_override_material(i, SANDSTONE if slot == "slickrock" else face)
+			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
+				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
+				view.set_surface_override_material(i, finish)
+				if face == SANDSTONE and slot == "enamel":
+					# Leave room for the terrain's finer triangles between baked samples.
+					view.set_instance_shader_parameter(&"skin_lift", 0.065)
+				if pool != null and (finish == DECK or finish == SANDSTONE):
+					pool.reflect_on(view, finish == DECK)
 				if WATER_SURFACES.has(recipe):
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				elif face == DECK:
@@ -892,6 +902,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 
 const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo", "flume", "dam_face"]
 const PARK_TREES_MAX := 24
+const COTTONWOOD_RADIUS := 3.4
 const PARK_MIST_ROWS_MAX := 10
 const PARK_FACE_MIN_M := 20.0
 
@@ -950,9 +961,10 @@ class ParkPass extends RefCounted:
 
 
 static func _plan(scenery: Node3D, sites, map) -> Array:
+	var water
 	for row in sites.rows(["flow_line", "bowl"]):
 		if WATER_SURFACES.has(row.recipe):
-			var water := preload("res://src/presentation/spillway_wake.gd").new()
+			water = preload("res://src/presentation/spillway_wake.gd").new()
 			water.name = "SurfaceWater"
 			scenery.get_parent().add_child(water)
 			water.setup(row, sites, WATER_SURFACES[row.recipe])
@@ -971,6 +983,8 @@ static func _plan(scenery: Node3D, sites, map) -> Array:
 			for i in part.mesh.get_surface_count():
 				var slot := part.mesh.surface_get_material(i).resource_name
 				part.set_surface_override_material(i, RELIEF_SURFACES[slot])
+				if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
+					water.reflect_on(part)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
 	var rows: Array = sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field")
@@ -1014,6 +1028,17 @@ static func _plan(scenery: Node3D, sites, map) -> Array:
 			trees = trees.filter(func(tree):
 				var foot: Vector3 = tree["foot"]
 				return not ParkSites.in_clear_view(frame, view, Vector2(foot.x, foot.z)))
+	# Keep the whole crown out of each wash, even while the valve is closed.
+	for works in map.park.get("contraption_rows", []):
+		if works.kind != "sluice_valve":
+			continue
+		var lane: Dictionary = works.lane
+		var a := Vector2(lane.from[0], lane.from[1])
+		var b := Vector2(lane.to[0], lane.to[1])
+		trees = trees.filter(func(tree):
+			var root := Vector2(tree.foot.x, tree.foot.z)
+			var bank := Geometry2D.get_closest_point_to_segment(root, a, b)
+			return root.distance_to(bank) > lane.half_width + COTTONWOOD_RADIUS * tree["size"])
 	return trees
 
 
