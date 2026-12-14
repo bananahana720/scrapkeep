@@ -159,7 +159,7 @@ func _snap(rate: int) -> void:
 	t.check("%d Hz strike at fixed axle" % rate, front.rotation.x < -1.2 and rear.rotation.x > 1.2 and burst and burst.visible and anchor.global_transform.is_equal_approx(seated), "")
 	await _frames(roundi(rate * 0.2))
 	t.check("%d Hz trailing spring" % rate, rear.rotation.x > absf(front.rotation.x) + 0.2 and burst and not burst.visible, "")
-	await _frames(roundi(rate * 0.3))
+	await _frames(roundi(rate * 0.19))
 	t.check("%d Hz missed bite settles" % rate, unit.bitten == 0 and is_zero_approx(front.rotation.x) and is_zero_approx(rear.rotation.x), "")
 	unit.free()
 

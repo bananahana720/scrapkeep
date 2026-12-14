@@ -312,7 +312,7 @@ func _pose() -> void:
 		var open := smoothstep(0.0, 0.21, spring)
 		trailing = closed * (open - smoothstep(0.06, 0.29, spring)) * motion
 		closed *= 1.0 - open
-		closed += 0.085 * motion * sin(PI * smoothstep(0.21, 0.36, spring))
+		closed += 0.085 * motion * sin(PI * smoothstep(0.21, 0.285, spring))
 	_close_lips(closed, trailing)
 	_hardware.set_load(heat)
 	var snap_squash := 0.15 * motion * sin(PI * smoothstep(0.0, 0.17, _t)) if phase == Phase.LIVE else 0.0
