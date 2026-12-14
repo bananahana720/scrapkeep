@@ -238,6 +238,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         seed: 7,
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
+        ahead: new Set(),
       }),
     { repo },
   );
