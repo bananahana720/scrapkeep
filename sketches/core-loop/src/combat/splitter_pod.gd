@@ -112,7 +112,7 @@ func _build_crew() -> void:
 	mantle.place(0, Transform3D.IDENTITY)
 	_shoulders = Forge.cluster(_harness, "FuseShoulders", 2, Palette.TURQUOISE)
 	_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.32)
-	_plungers = Forge.cluster(_harness, "FusePlungers", 2, Palette.ARC)
+	_plungers = Forge.cluster(_harness, "FusePlungers", 2, Palette.TURQUOISE)
 	_pose_armor(0.0, 0.0, 0.0)
 
 

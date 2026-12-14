@@ -168,7 +168,7 @@ func _fuse_shoulder() -> void:
 	_pin(Vector3.ZERO, 0.29, 0.81, Paint.CHARCOAL)
 	_pin(Vector3.ZERO, 0.19, 0.88, Paint.BRASS)
 	_pin(Vector3.ZERO, 0.105, 0.92, Paint.SLATE_INK)
-	_paint(Paint.OLD_VERDIGRIS)
+	_paint(Paint.TURQUOISE)
 	Geo.add_bevel_box(_surface, Vector3(0.05, 0.21, 0.0), Vector3(0.52, 0.48, 0.98), 0.1)
 	_block(Vector3(0.06, 0.44, 0.0), Vector3(0.32, 0.09, 0.76), Paint.TURQUOISE, 0.0, 0.72)
 	for side in [-1.0, 1.0]:
