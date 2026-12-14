@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (the live gates and speech clearance are sampled after counted frames)
 extends SceneTree
 
 # PF-22 (wave 42 film): the reward gates' names sat in a detached 2D row below the gates, the row changed
@@ -539,6 +540,7 @@ func _boot(scrapless := false) -> Node:
 	game.player.source = Intent.Scripted.new()
 	if scrapless:
 		game.build.set_modifiers({"scrapless": true})
+	game.run.run_seed_override = 7
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	for _i in 10:

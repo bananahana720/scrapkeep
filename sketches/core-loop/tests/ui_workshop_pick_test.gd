@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 (sample the card handoff while the chosen mark is in flight)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -66,7 +67,8 @@ func _process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_next("opened")
 		"opened":
-			if _wait == SETTLE:
+			if _wait >= SETTLE and (not _ws.pick.prize().opening() or _wait == 180):
+				_report("the pick finishes opening", not _ws.pick.prize().opening(), "%d frames" % _wait)
 				var tree = _game.player.tree
 				_offered = tree.offered(tree.class_id, 1).map(func(n): return n["id"])
 				var cards: Array = _ws.pick.cards()

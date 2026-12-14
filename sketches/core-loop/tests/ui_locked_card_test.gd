@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (the third frame must land inside the quarter-second shake)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
