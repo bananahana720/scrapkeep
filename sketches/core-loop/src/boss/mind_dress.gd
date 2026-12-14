@@ -442,8 +442,9 @@ func _step_phase_visuals(delta: float) -> void:
 	var recoil := 0.0 if calm else _attack_motion.recoil
 	var radial := _attack_motion.family == "rush"
 	var winding := _attack_motion.wind > 0.0 and not _attack_motion.family.is_empty()
-	_pulse_ring.visible = winding and radial
-	_pulse_ring.scale = Vector3.ONE * (1.1 if calm else 1.8 - 0.8 * focus)
+	if _pulse_ring != null:
+		_pulse_ring.visible = winding and radial
+		_pulse_ring.scale = Vector3.ONE * (1.1 if calm else 1.8 - 0.8 * focus)
 	for i in _hands.size():
 		_hands[i].visible = winding and not radial
 		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus)
