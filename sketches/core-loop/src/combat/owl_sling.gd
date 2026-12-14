@@ -1,5 +1,6 @@
 extends "res://src/combat/salvage_cast.gd"
 
+const DRAW := 1.32
 const HINGE := Vector3(0.71, 0.0, 0.0)
 const EYELET := Vector3(0.02, 2.32, 0.16)
 const NECK := Vector3(0.0, 0.67, 0.0)
@@ -16,6 +17,7 @@ class Rig extends Node3D:
 	var _left: MeshInstance3D
 	var _right: MeshInstance3D
 	var _band: MeshInstance3D
+	var _cup: MeshInstance3D
 
 	func _init(parts: Dictionary, paint: StandardMaterial3D) -> void:
 		name = "LobberBarrel"
@@ -23,6 +25,7 @@ class Rig extends Node3D:
 		_left = _part("FlightLeft", parts.wing, paint)
 		_right = _part("FlightRight", parts.wing, paint)
 		_band = _part("SlingBand", parts.band, paint)
+		_cup = _part("SteelCradle", parts.cup, paint)
 
 	func _part(label: String, mesh: Mesh, paint: StandardMaterial3D) -> MeshInstance3D:
 		var part := MeshInstance3D.new()
@@ -34,9 +37,11 @@ class Rig extends Node3D:
 		add_child(part)
 		return part
 
-	func spread(angle: float, pouch: Vector3) -> void:
-		_right.transform = Transform3D(Basis(Vector3.BACK, -angle), HINGE)
+	func spread(angle: float, pouch: Vector3, swell := 1.0, opened := 0.0, squat := 0.0) -> void:
+		_right.transform = Transform3D(Basis(Vector3.BACK, -angle), HINGE + basis.inverse() * Vector3.DOWN * (0.78 * squat))
 		_left.transform = _right.transform.scaled(Vector3(-1.0, 1.0, 1.0))
+		_cup.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * swell), pouch)
+		_cup.set_blend_shape_value(0, opened)
 		var pull := _right.transform * EYELET - pouch
 		var rise := Vector3(0.0, pull.y, pull.z)
 		var normal := Vector3.RIGHT.cross(rise).normalized()
@@ -46,7 +51,34 @@ class Rig extends Node3D:
 		var close := smoothstep(0.012, 0.185, age)
 		var spring := smoothstep(0.185, 0.31, age)
 		var ease := smoothstep(0.31, 0.445, age)
-		return 0.98 - 1.07 * close + 0.39 * spring - 0.34 * ease + 0.04 * smoothstep(0.445, SETTLED, age)
+		return DRAW - (DRAW + 0.09) * close + 0.39 * spring - 0.34 * ease + 0.04 * smoothstep(0.445, SETTLED, age)
+
+
+static func owl_finishes(base: Color) -> Dictionary:
+	var maps := finishes(base)
+	var surface: Image = maps.metal.get_image()
+	for panel in [TEAL, OXIDE]:
+		surface.set_pixel(0, panel, Color(0.36, 0.46, 0.12))
+	surface.set_pixel(0, STEEL, Color(1.0, 0.12, 0.82))
+	surface.set_pixel(0, LENS, Color(0.62, 0.08, 0.0))
+	maps.metal.update(surface)
+	return maps
+
+
+func cradle() -> ArrayMesh:
+	for side in [-1.0, 1.0]:
+		_side = side
+		_cast([Vector2(0.0, -0.46), Vector2(0.35, -0.35), Vector2(0.54, -0.08),
+			Vector2(0.64, -0.13), Vector2(0.46, -0.5), Vector2(0.0, -0.64)], -0.18, 0.19, STEEL, 0.22, IRON)
+		_cast(_ring(0.42, -0.41, 0.09, 0.09), 0.18, 0.23, BRASS, 0.24, IRON)
+	var open := _points.duplicate()
+	var normals := _normals.duplicate()
+	for index in open.size():
+		var turn := Basis(Vector3.BACK, -signf(open[index].x) * 0.74)
+		var pin := Vector3(0.0, -0.55, 0.0)
+		open[index] = pin + turn * (open[index] - pin)
+		normals[index] = turn * normals[index]
+	return _mesh(PackedInt32Array(), PackedFloat32Array(), {"Open": _expression(open, normals)})
 
 
 func cart() -> ArrayMesh:
@@ -82,10 +114,12 @@ func cart() -> ArrayMesh:
 	var gaze := Basis(Vector3.RIGHT, -TRACK_PITCH)
 	var raised := _points.duplicate()
 	var looking := _normals.duplicate()
+	var squat := _points.duplicate()
 	for index in wheel_start:
-		tilted[index].y -= 0.38 * smoothstep(-1.7, -0.4, _points[index].y)
+		squat[index].y -= 0.72 * smoothstep(-1.7, -0.32, _points[index].y)
 	for index in range(head_start, tilted.size()):
-		tilted[index] = NECK + tilt * (_points[index] - NECK) + Vector3(0.0, -0.53, 0.13)
+		squat[index] += Vector3(0.0, -0.94, 0.28)
+		tilted[index] = NECK + tilt * (_points[index] - NECK)
 		normals[index] = tilt * _normals[index]
 		tucked[index] = NECK + bow * (_points[index] - NECK) + Vector3(0.0, -0.3, 0.16)
 		bowed[index] = bow * _normals[index]
@@ -97,7 +131,8 @@ func cart() -> ArrayMesh:
 			closed[index].y = lerpf(_points[index].y, 0.66, 0.91)
 	return _mesh(PackedInt32Array(), PackedFloat32Array(), {
 		"Sight": _expression(tilted, normals), "Blink": _expression(closed, _normals),
-		"Tuck": _expression(tucked, bowed), "Track": _expression(raised, looking)}, _bounce_light(false))
+		"Tuck": _expression(tucked, bowed), "Track": _expression(raised, looking),
+		"Squat": _expression(squat, _normals)}, _bounce_light(false))
 
 
 func _bounce_light(fork: bool) -> PackedVector2Array:
@@ -134,9 +169,9 @@ func _mask() -> void:
 	_cast(_ring(0.52, 0.69, 0.47, 0.52, 12), 0.81, 0.93, IRON, 0.18, OCHRE)
 	_cast(_ring(0.52, 0.69, 0.38, 0.43, 12), 0.88, 0.97, RUBBER, 0.09, STEEL)
 	var lens_start := _points.size()
-	_cast(_ring(0.46, 0.66, 0.23, 0.3, 10), 0.93, 1.02, LENS, 0.18, TEAL)
+	_cast(_ring(0.46, 0.66, 0.27, 0.33, 10), 0.93, 1.02, LENS, 0.18, TEAL)
 	_cast(_ring(0.43, 0.65, 0.1, 0.19), 1.01, 1.04, RUBBER)
-	_cast(_ring(0.52, 0.78, 0.059, 0.059), 1.03, 1.055, BONE)
+	_cast(_ring(0.52, 0.78, 0.076, 0.076), 1.03, 1.055, BONE)
 	_lenses.append(Vector2i(lens_start, _points.size()))
 	_cast([Vector2(0.0, 1.18), Vector2(0.53, 1.43), Vector2(1.19, 1.79), Vector2(1.03, 1.26),
 		Vector2(0.13, 0.86)], 0.54, 1.05, TEAL, 0.16, BRASS)
@@ -146,7 +181,7 @@ func _mask() -> void:
 func wing() -> ArrayMesh:
 	_cast(_ring(0.0, 0.0, 0.36, 0.36, 12), -0.43, 0.41, IRON, 0.14, BRASS)
 	_cast([Vector2(-0.23, 2.41), Vector2(0.28, 2.56), Vector2(0.22, -0.09), Vector2(-0.19, -0.09)],
-		-0.22, 0.12, IRON, 0.12, STEEL)
+		-0.22, 0.12, STEEL, 0.12, IRON)
 	for index in 3:
 		var root := 0.11 + index * 0.63
 		_cast([Vector2(-0.12, root + 0.76), Vector2(0.46, root + 1.42), Vector2(0.41, root + 0.39),
