@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 
 // Riveted armour-class badge (ArmourMarks.icon_material): oil-charcoal keyline for value
 // separation over sandstone and shadow (VISUAL-LANGUAGE.md §2), slate plate face, and worn-bone
@@ -7,6 +8,17 @@ render_mode unshaded, cull_back;
 uniform vec4 badge_color : source_color;
 uniform vec4 keyline_color : source_color;
 uniform vec4 rivet_color : source_color;
+
+void vertex() {
+	if (horde_clear_effects) {
+		vec3 at = MODELVIEW_MATRIX[3].xyz;
+		vec3 ball = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+		// Cap the apparent size of the whole riveted plate before it reaches
+		// the lens. Keep the plate intact as it leaves the pilot's silhouette.
+		float scale = min(0.76, max(0.0, -at.z * 0.058));
+		VERTEX *= scale * smoothstep(2.4, 5.2, -at.z) * horde_coverage(at, ball);
+	}
+}
 
 void fragment() {
 	vec2 uv = fract(UV);

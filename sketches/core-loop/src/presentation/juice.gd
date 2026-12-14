@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
+const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const NUMBER_LIFT := 1.6
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -607,15 +608,11 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var impact_key := _impact_key(enemy, kind)
 	var impact := EventKinds.impact(impact_key)
 	var weight := EventKinds.weigh("enemy_struck", {"kind": impact_key, "damage": dealt, "crit": crit, "strength": 1.0}) if impact["stop"] == "heavy" else {}
-	var hit_center := at + Vector3.UP * 0.6
-	var to_ball := player_pos - hit_center
-	var to_ball_len := to_ball.length()
-	var to_ball_dir := to_ball / to_ball_len if to_ball_len > 0.01 else -Vector3.FORWARD
-	var e_rad = enemy.get("radius") if is_instance_valid(enemy) else null
-	var reach := minf(float(e_rad) if e_rad != null else 0.0, to_ball_len * 0.5)
-	_hits.append({"at": hit_center, "contact": hit_center + to_ball_dir * reach, "damage": dealt, "crit": crit, "weight": weight, "kind": kind,
+	var contact := ImpactSpray.contact_point(enemy, player_pos)
+	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
+	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "weight": weight, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "dir": -to_ball_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -633,12 +630,6 @@ func _number_key(enemy: Node3D) -> String:
 func _raise_number(key: String, dealt: float, at: Vector3, kind: String, crit: bool) -> void:
 	if number_sink.is_valid():
 		number_sink.call(key, dealt, at + Vector3.UP * NUMBER_LIFT, DamageNumbers.type_of_kind(kind), "player", crit)
-
-
-func _contact_point(enemy: Node3D, centre: Vector3) -> Vector3:
-	var to_ball: Vector3 = player.shown_position() - centre
-	var reach := minf(float(enemy.get("radius")) if is_instance_valid(enemy) and enemy.get("radius") != null else 0.0, to_ball.length() * 0.5)
-	return centre + to_ball.normalized() * reach
 
 
 func _impact_key(enemy: Node3D, kind: String) -> String:
@@ -805,7 +796,7 @@ func _flush_hits() -> Dictionary:
 			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
 	var heavy := not lead.is_empty()
 	if heavy:
-		contact = lead["at"]
+		contact = lead["contact"]
 		impact_dir = lead["dir"]
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)

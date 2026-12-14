@@ -20,6 +20,11 @@ class Flat:
 		return 0.0
 
 
+class Ledge:
+	func height(_x: float, z: float) -> float:
+		return clampf(z + 2.0, 0.0, 2.0) * 3.5 + maxf(z, 0.0) * 0.5
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -111,6 +116,8 @@ func _run() -> void:
 	volley.free()
 	lead.drop_formation_lane()
 	lead.free()
+	if DisplayServer.get_name() != "headless":
+		await _ledge_read()
 	await _chaser_read()
 	_stage.free()
 	if had_horde:
@@ -208,6 +215,21 @@ func _pixels(rush: Node3D, dive: Node3D, volley: Node3D) -> void:
 	_t.check("The painted retreat changes no committed hit shape", rush.contains(Vector3(0.0, 0.0, -2.0)))
 
 
+func _ledge_read() -> void:
+	_camera.position = Vector3(0, 22, 0)
+	_camera.look_at(Vector3.ZERO, Vector3.FORWARD)
+	var bare := await _frame()
+	var lane := Telegraph.lane(_stage, Ledge.new(), Threat.Type.LANE, Vector3.FORWARD * 5.5, Vector3.BACK,
+		11.0, 2.8, 3.5, Chaser.WINDUP)
+	lane.set_progress(0.88)
+	var marked := await _frame()
+	for x in [0.0, 1.29]:
+		_t.check("No fill or rim on the cliff at x=%.2f" % x, _difference(marked, bare, x, -1.0) < 0.02)
+		_t.check("The warning continues up the walkable ramp at x=%.2f" % x,
+			_difference(marked, bare, x, 2.0) > 0.04)
+	lane.free()
+
+
 func _chaser_read() -> void:
 	var unit := Chaser.new()
 	unit.setup(null, null, null, Callable(), 1.0)
@@ -231,6 +253,15 @@ func _chaser_read() -> void:
 	var key := DirectionalLight3D.new()
 	_stage.add_child(key)
 	key.rotation_degrees = Vector3(-35, -30, 0)
+	unit.set_physics_process(false)
+	var rest := await _frame()
+	body.set_instance_shader_parameter("inst_emit_color", Color.WHITE)
+	body.set_instance_shader_parameter("inst_emit_energy", 5.0)
+	var warning := await _frame()
+	var changed := _sample_share(warning, rest)
+	_t.check("The warning reaches the lamps and leaves the painted housing in shade",
+		changed > 0.01 and changed < 0.25, str(changed))
+	unit.set_physics_process(true)
 	unit.flash()
 	await physics_frame
 	await physics_frame
@@ -241,20 +272,24 @@ func _chaser_read() -> void:
 	var flooded := body.get_active_material(0).duplicate() as ShaderMaterial
 	flooded.set_shader_parameter("mask_reaction", false)
 	body.set_surface_override_material(0, flooded)
-	var control := _white_share(await _frame())
-	var masked := _white_share(painted)
+	var control := _sample_share(await _frame())
+	var masked := _sample_share(painted)
 	_t.check("An unmasked hit washes out the whole face", control > 0.75, str(control))
 	_t.check("The lit visor stays small enough to leave the armour and sight slit visible",
 		masked > 0.01 and masked < 0.25, str(masked))
 
 
-func _white_share(image: Image) -> float:
+func _sample_share(image: Image, before: Image = null) -> float:
 	var bright := 0
 	for x in range(-10, 11):
 		for y in range(-11, 17):
 			var screen := _camera.unproject_position(Vector3(0.05 * x, 0.05 * y, 0.0))
 			var at := Vector2i(screen * Vector2(image.get_size()) / root.get_visible_rect().size)
 			var pixel := image.get_pixelv(at)
-			if minf(pixel.r, minf(pixel.g, pixel.b)) > 0.85:
+			if before != null:
+				var prior := before.get_pixelv(at)
+				if absf(pixel.r - prior.r) + absf(pixel.g - prior.g) + absf(pixel.b - prior.b) > 0.12:
+					bright += 1
+			elif minf(pixel.r, minf(pixel.g, pixel.b)) > 0.85:
 				bright += 1
 	return float(bright) / (21 * 28)

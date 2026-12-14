@@ -3,6 +3,7 @@ extends Node
 signal finished(id: String, skipped: bool)
 
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
+const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -68,6 +69,8 @@ var _starts: Array[float] = []
 var _row := {}
 var _set: Node3D
 var _subject: Node3D
+var _portrait: TitlePortrait
+var _picture: TextureRect
 var _subject_size := 1.0
 var _postcard: Node3D
 var _postcard_env: Environment
@@ -154,6 +157,8 @@ func advance(delta: float) -> void:
 		shot_index = index
 		_enter_shot(_shots[index])
 	var shot: Dictionary = _shots[shot_index]
+	if _portrait != null and _portrait.active:
+		_portrait.advance(minf(delta, clock - _starts[shot_index]), not reduced_motion, 0.0)
 	var t := clampf((clock - _starts[shot_index]) / (float(shot.bars) * TitleIntros.BAR), 0.0, 1.0)
 	_frame_shot(String(shot.kind), t)
 	if _lines != null:
@@ -188,6 +193,8 @@ func _finish(skipped: bool) -> void:
 		_set.queue_free()
 	_set = null
 	_subject = null
+	_portrait = null
+	_picture = null
 	_postcard = null
 	_postcard_env = null
 	_props.clear()
@@ -217,6 +224,7 @@ func _build_set() -> void:
 		ground.mesh = plane
 		ground.material_override = _flat(look.ground)
 		_set.add_child(ground)
+		_props[ground.name] = ground
 	var landmark := _model(String(look.landmark), "Landmark", float(look.fit))
 	if landmark != null:
 		landmark.position = Vector3(0.0, 0.0 if world != 3 else -24.0, -float(look.behind))
@@ -351,6 +359,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = label
 	holder.position = Vector3(0.0, 1.04, 0.0)
+	holder.rotation.y = PI
 	_set.add_child(holder)
 	var fitted: Dictionary = host.seat_shell(holder, key, color)
 	if fitted.is_empty():
@@ -359,6 +368,8 @@ func _shell(class_id: String, label: String) -> Node3D:
 	_props[label] = holder
 	if label == "Subject":
 		_antics = PilotAntics.new(fitted, key)
+		if _row.kind == "pilot" and fitted.pilot != null:
+			_portrait = host.fit_portrait(fitted.pilot, key)
 	return holder
 
 
@@ -469,6 +480,21 @@ func _enter_shot(shot: Dictionary) -> void:
 	var world: int = int(_row.world)
 	if _antics != null and kind != "antics":
 		_antics.seat()
+	if _portrait != null:
+		var posing := kind in ["hero", "card"]
+		_portrait.pose(posing)
+		_show_prop("IntroGround", not posing)
+		_subject.rotation.y = _portrait.facing if posing else (0.0 if kind == "antics" else PI)
+		if posing:
+			var shade := _picture.material as ShaderMaterial
+			if shade == null:
+				shade = TitlePortrait.backlight()
+			shade.set_shader_parameter("strength", 1.0)
+			shade.set_shader_parameter("focus", Vector2(0.15 if kind == "hero" else -0.32, -0.08))
+			_picture.material = shade
+		else:
+			_picture.material = null
+			host.portrait_sky(false)
 	_clear_overlay()
 	environment.adjustment_enabled = false
 	environment.background_energy_multiplier = SKY_ENERGY
@@ -497,7 +523,7 @@ func _enter_shot(shot: Dictionary) -> void:
 			_caption(String(lines[0]), Vector2(0.03, 0.05))
 			_pointer(TitleIntros.pointer_line(_row.id), Vector2(0.47, 0.56))
 		"hero":
-			camera.fov = 62.0
+			camera.fov = 34.0 if _portrait != null else 62.0
 			_speed_lines()
 			_sfx(String(sfx[0]), Vector2(0.06, 0.12), -10.0, 1.0)
 		"card":
@@ -578,15 +604,24 @@ func _frame_shot(kind: String, t: float) -> void:
 				look = Vector3(4.0, behind * 0.32, -behind)
 				at = at.lerp(look, 0.08 * push)
 		"hero":
-			at = Vector3(0.8, 0.25, 3.6) * s
-			look = Vector3(0.0, 1.7, 0.0) * s
-			roll = -8.0
+			if _portrait != null:
+				at = Vector3(0.0, 1.84, 4.4)
+				look = Vector3(-0.37, 1.13, 0.0)
+				roll = -3.0
+			else:
+				at = Vector3(0.8, 0.25, 3.6) * s
+				look = Vector3(0.0, 1.7, 0.0) * s
+				roll = -8.0
 			at = at.lerp(look, 0.12 * push)
 		"card":
 			at = Vector3(1.0, 1.0, 3.1) * s
 			look = Vector3(0.0, 0.85, 0.0) * s
 			roll = 5.0
-			if _row.kind == "boss":
+			if _portrait != null:
+				at = Vector3(0.08, 1.76, 3.94)
+				look = Vector3(0.72, 1.22, 0.0)
+				roll = 3.0
+			elif _row.kind == "boss":
 				at = Vector3(0.7, 1.3, 1.9) * s
 				look = Vector3(0.0, 1.15, 0.0) * s
 				roll = -4.0
@@ -635,6 +670,8 @@ func _frame_shot(kind: String, t: float) -> void:
 	camera.look_at(SET_AT + look, Vector3.UP)
 	if roll != 0.0:
 		camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(roll))
+	if _portrait != null and _portrait.active:
+		host.portrait_sky(true)
 	_track_pointer()
 
 
@@ -661,14 +698,14 @@ func _build_layer(picture: Texture2D) -> void:
 	_layer.name = "TitleIntro"
 	_layer.layer = LAYER
 	add_child(_layer)
-	var stage_picture := TextureRect.new()
-	stage_picture.name = "IntroPicture"
-	stage_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	stage_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	stage_picture.mouse_filter = Control.MOUSE_FILTER_STOP
-	stage_picture.texture = picture
-	_layer.add_child(stage_picture)
+	_picture = TextureRect.new()
+	_picture.name = "IntroPicture"
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_picture.mouse_filter = Control.MOUSE_FILTER_STOP
+	_picture.texture = picture
+	_layer.add_child(_picture)
 	_lines = Lines.new()
 	_lines.name = "IntroLines"
 	_lines.player = self
@@ -827,6 +864,8 @@ func _logo() -> void:
 	label.name = "Logo"
 	if label is Label:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		label.material = Wordmark.forge()
 	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label.position.y = _screen().y * 0.08

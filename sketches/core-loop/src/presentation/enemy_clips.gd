@@ -203,6 +203,8 @@ var _strike_age := -1.0
 var _hit_age := -1.0
 var _dying := false
 var _death_age := 0.0
+var _split_at := INF
+var _split := false
 var _death_direction := Vector3.ZERO
 var _holder: Node3D
 var _hulk: Dictionary
@@ -489,6 +491,7 @@ func die(direction: Vector3, land := Callable()) -> bool:
 	_dying = true
 	_death_direction = direction
 	_death_age = 0.0
+	_split_at = EnemyMotion.split_time(kind)
 	_set_clip("death")
 	return true
 
@@ -507,7 +510,7 @@ func follow_hulk(hulk: Dictionary) -> void:
 func _roll_hulk(progress: float) -> void:
 	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * EnemyMotion.motion_scale
 	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
-	var pivot := Vector3.UP * 0.6
+	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
 
@@ -534,15 +537,22 @@ var _horde_clip_accum := 0.0
 func _physics_process(delta: float) -> void:
 	if _dying:
 		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural else float(lib.anims.death.length)
-		if _procedural:
-			_sample_procedural("death", _death_age, 1.0)
-		else:
-			_sample("death", _death_age, 1.0)
+		if not _split:
+			if _procedural:
+				_sample_procedural("death", _death_age, 1.0)
+			else:
+				_sample("death", _death_age, 1.0)
 		_death_age += delta
 		if not _hulk.is_empty():
 			_roll_hulk(minf(_death_age / death_len, 1.0))
-		if _death_age >= death_len:
-			EnemyMotion.scatter(_holder, kind, _death_direction, _land)
+		if not _split and _death_age >= _split_at:
+			_split = true
+			(get_parent() as Node3D).hide()
+			var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
+			EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed)
+		if _death_age >= death_len or (_split and _hulk.is_empty()):
+			if not _split:
+				EnemyMotion.scatter(_holder, kind, _death_direction, _land)
 			_holder.queue_free()
 			set_physics_process(false)
 		return

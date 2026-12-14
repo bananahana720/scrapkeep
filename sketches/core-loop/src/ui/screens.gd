@@ -162,6 +162,7 @@ func setup(game_ref) -> void:
 	_title = _label(UiTokens.DISPLAY)
 	_content.add_child(_title)
 	_wordmark = Wordmark.dress(_title)
+	_wordmark.material = Wordmark.forge()
 	_wordmark.visible = false
 	_content.minimum_size_changed.connect(_clamp_content)
 	get_viewport().size_changed.connect(_fit_name)
@@ -1789,7 +1790,7 @@ func _step_title(delta: float) -> void:
 	if _state != "title" or _play_plate == null:
 		return
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
-	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0)
+	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, game.camera.reduced_motion)
 	if _title_more.visible and game.camera.reduced_motion:
 		_set_compact_title(false)
@@ -1797,12 +1798,12 @@ func _step_title(delta: float) -> void:
 	elif _title_more.visible:
 		_title_sparks.advance(delta)
 		if _title_more.modulate.a < 1.0 and not game.has_meta(&"intro_hold"):
-			_invite(move_toward(_title_more.modulate.a, 1.0, delta * 6.0))
+			_invite(move_toward(_title_more.modulate.a, 1.0, delta * 4.0))
 
 
 func _invite(amount: float) -> void:
 	_title_more.modulate.a = amount
-	_play_plate.host.modulate.a = amount
+	_play_plate.invite(amount)
 
 
 func _title_navigation(event: InputEvent) -> bool:
