@@ -30,7 +30,8 @@ class Mat extends "res://src/combat/jolt_layer.gd":
 
 
 class Boom extends "res://src/combat/boom_tender.gd":
-	func _commit_lane(_type: int, _from: Vector3, _heading: Vector3, _length: float, _width: float, _reach := 3.5) -> Node3D:
+	func _commit_lane(_type: int, _from: Vector3, _heading: Vector3, _length: float, _width: float,
+			_reach := 3.5, _rush_warn := 0.0) -> Node3D:
 		return null
 
 
