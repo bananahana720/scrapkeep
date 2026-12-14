@@ -8,6 +8,8 @@ var _lenses: Array[Vector2i] = []
 
 
 class Rig extends Node3D:
+	const SETTLED := 0.52
+
 	var _left: MeshInstance3D
 	var _right: MeshInstance3D
 	var _band: MeshInstance3D
@@ -37,6 +39,12 @@ class Rig extends Node3D:
 		var normal := Vector3.RIGHT.cross(rise).normalized()
 		_band.transform = Transform3D(Basis(Vector3.RIGHT * pull.x, rise, normal), pouch)
 
+	func rebound(age: float) -> float:
+		var close := smoothstep(0.012, 0.185, age)
+		var spring := smoothstep(0.185, 0.31, age)
+		var ease := smoothstep(0.31, 0.445, age)
+		return 0.98 - 1.07 * close + 0.39 * spring - 0.34 * ease + 0.04 * smoothstep(0.445, SETTLED, age)
+
 
 func cart() -> ArrayMesh:
 	_cast(_ring(0.0, -0.59, 1.09, 1.1, 12), -0.79, 0.68, IRON, 0.14, STEEL)
@@ -64,23 +72,21 @@ func cart() -> ArrayMesh:
 	var tilt := Basis(Vector3.BACK, deg_to_rad(13.0))
 	var tilted := _points.duplicate()
 	var normals := _normals.duplicate()
+	var bow := Basis(Vector3.RIGHT, deg_to_rad(21.0))
+	var tucked := _points.duplicate()
+	var bowed := _normals.duplicate()
 	for index in range(head_start, tilted.size()):
 		tilted[index] = NECK + tilt * (_points[index] - NECK)
 		normals[index] = tilt * _normals[index]
+		tucked[index] = NECK + bow * (_points[index] - NECK) + Vector3(0.0, -0.3, 0.16)
+		bowed[index] = bow * _normals[index]
 	var closed := _points.duplicate()
 	for lens in _lenses:
 		for index in range(lens.x, lens.y):
 			closed[index].y = lerpf(_points[index].y, 0.66, 0.91)
 	return _mesh(PackedInt32Array(), PackedFloat32Array(), {
-		"Sight": _expression(tilted, normals), "Blink": _expression(closed, _normals)})
-
-
-func _expression(points: PackedVector3Array, normals: PackedVector3Array) -> Array:
-	var pose := []
-	pose.resize(Mesh.ARRAY_MAX)
-	pose[Mesh.ARRAY_VERTEX] = points
-	pose[Mesh.ARRAY_NORMAL] = normals
-	return pose
+		"Sight": _expression(tilted, normals), "Blink": _expression(closed, _normals),
+		"Tuck": _expression(tucked, bowed)})
 
 
 func _wheel() -> void:

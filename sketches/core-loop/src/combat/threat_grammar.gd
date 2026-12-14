@@ -859,8 +859,9 @@ static func _fence(out: Array, d: Dictionary) -> void:
 				_wall(posts, at + Vector3(-post, 0.0, 0.0), at + Vector3(post, 0.0, 0.0), 0.0, reach)
 				_wall(posts, at + Vector3(0.0, 0.0, -post), at + Vector3(0.0, 0.0, post), 0.0, reach)
 	if soft_fence:
-		out.append(_mark("band", layer, Color(tone, CLEAR_POST_ALPHA), posts, {"height": reach}))
-		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA), _rail(lines, reach, FINE_RAIL_HALF if fine else CLEAR_RAIL_HALF), {"height": reach}))
+		var ink := 0.16 if d.has("ground_strike") else 1.0
+		out.append(_mark("band", layer, Color(tone, CLEAR_POST_ALPHA * ink), posts, {"height": reach}))
+		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA * ink), _rail(lines, reach, FINE_RAIL_HALF if fine else CLEAR_RAIL_HALF), {"height": reach}))
 		return
 	out.append(_mark("band", "base", Color(tone, POST_ALPHA), posts, {"height": reach}))
 	_lined(d, out, "band_top", false, Color(tone, RAIL_ALPHA), func(grow: float): return _rail(lines, reach, (FINE_RAIL_HALF if fine else BAND_TOP) + grow), {"height": reach})
@@ -2123,7 +2124,11 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	parent.add_child(node)
 	var fill: Array = []
 	if instant:
-		var fill_tris := _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
+		var fill_tris: PackedVector3Array
+		if d.has("ground_strike"):
+			fill_tris = _arc(d, d["r_out"] - 0.85, d["r_out"], d["a0"], d["a1"])
+		else:
+			fill_tris = _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
 		fill = [_mark("solid", "fill", Color.WHITE, fill_tris)]
 	var crack := landed.filter(func(m): return m["layer"] == "crack")
 	var puffs: Array = landed[1]["puffs"] if landed.size() > 1 else []
