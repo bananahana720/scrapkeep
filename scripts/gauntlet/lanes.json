@@ -86,7 +86,7 @@
       "judge": "the enemy cast up close in play: silhouettes, materials, idle and walk cycles, attack anticipation and follow-through, personality, readable at gameplay distance",
       "bar": "Ratchet & Clank: Rift Apart; Astro Bot",
       "areas": "src/combat enemy models and kits, presentation enemy_gait, enemy_motion, enemy_clips, mecha_motion",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn chaser 2; spawn plated_brute 1; spawn lobber 1; wait 45; cam orbit; mark enemies; wait 180; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 60; pick 1; wait 15; kit auto on; god on; hud off; warp 78 590; wait 414; hold fire 15; wait 72; warp 62 581; spawn plated_brute; warp 60 574.5; spawn lobber; warp 19 583.5; spawn chaser; warp 78 590; cam orbit; cam pitch -13; cam distance 10.2; cam fov 32; cam lift 0.92; cam yaw -135; cam spin 1.6; wait 9; hud off; mark enemies; wait 180; mark end; quit"
     },
     {
       "key": "camp",
