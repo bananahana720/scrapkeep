@@ -6,7 +6,7 @@ uniform float soft_near_m = 0.0;
 uniform sampler2D grit : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cracks : hint_normal, filter_linear_mipmap, repeat_enable;
 varying flat vec4 tint;
-varying vec3 centre;
+varying flat vec3 centre;
 varying flat float inverse_reach_squared;
 
 void vertex() {
@@ -15,6 +15,10 @@ void vertex() {
 	tint.a *= 1.0 - smoothstep(215.0, 245.0, distance(centre, CAMERA_POSITION_WORLD));
 	if (tint.a == 0.0) {
 		VERTEX = vec3(0.0);
+	} else if (MODEL_MATRIX[0].y == 0.0 && MODEL_MATRIX[2].y == 0.0) {
+		// Upright hoods only illuminate surfaces below them. Keep the whole
+		// shell for the headlight when its carriage pitches with the track.
+		VERTEX.y = min(0.0, VERTEX.y);
 	}
 	vec3 radius = MODEL_MATRIX[0].xyz;
 	inverse_reach_squared = 1.0 / dot(radius, radius);

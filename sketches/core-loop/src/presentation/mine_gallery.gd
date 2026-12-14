@@ -1,6 +1,7 @@
 extends Node3D
 
 const DigFx := preload("res://src/presentation/dig_fx.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stone := preload("res://src/presentation/rim_vault.gdshader")
@@ -46,15 +47,16 @@ func _dress(plan: Dictionary) -> void:
 	steel.shader = Metal
 	steel.set_shader_parameter("iron", load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png"))
 	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		# The canopy extends beyond the play square. Its light is baked, and the
-		# small curtains of rock below it cast the changing shadows on the road.
-		if view.name != &"PendantStone":
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The ceiling and pendants span the park. Their light is baked into
+		# the rock rather than redrawing the entire vault in every shadow split.
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		match view.name:
 			&"BrokenArch", &"PendantStone":
 				view.material_override = stone
 			&"GantryRail", &"WindingBridge":
 				view.material_override = steel
+				if view.name == &"WindingBridge":
+					GraphicsPreset.register_scenery(view)
 			&"CarrierWheels":
 				_trolleys.mesh = view.mesh
 				view.free()
@@ -86,6 +88,8 @@ func _view(label: String, batch: MultiMesh, finish: Material) -> void:
 	view.material_override = finish
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
+	if batch == _cages:
+		GraphicsPreset.register_scenery(view)
 
 
 func _move(seconds: float) -> void:

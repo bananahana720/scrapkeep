@@ -75,6 +75,8 @@ func _check_lamps(cut: Node3D) -> void:
 	var shafts := cut.get_node_or_null("DustShafts") as MultiMeshInstance3D
 	t.check("twenty-four pools share one draw with independent colour and reach",
 		batch != null and batch.multimesh.instance_count == 24 and batch.multimesh.use_custom_data)
+	if batch != null:
+		_check_shell(batch.multimesh.mesh.get_faces())
 	t.check("the five openings and three cradles share one dust volume mesh",
 		shafts != null and shafts.multimesh.instance_count == 8 and shafts.multimesh.use_custom_data)
 	for name in ["SandstoneRoof", "SandstoneUpper", "SandstoneLower", "SandstoneBenches"]:
@@ -88,6 +90,18 @@ func _check_lamps(cut: Node3D) -> void:
 					amber = amber or pools.x > .1
 					blue = blue or pools.y > .1
 		t.check("%s carries warm and cold light" % name, amber and blue)
+
+
+func _check_shell(faces: PackedVector3Array) -> void:
+	# A lamp reaches one local metre in every direction. A chord inside that
+	# radius would draw a hard polygon across the outer edge of the light.
+	var inner := INF
+	for i in range(0, faces.size(), 3):
+		var n := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		if n.length_squared() > .000001:
+			inner = minf(inner, absf(n.normalized().dot(faces[i])))
+	t.check("each light encloses its falloff within 120 triangles",
+			inner >= 1.0 and inner < INF and faces.size() <= 360, str([inner, faces.size() / 3]))
 
 
 func _check_descent(cut: Node3D, map: ParkMap, ground: Callable, fx) -> void:

@@ -152,11 +152,12 @@ static func spill_mesh(soft_near_m := 0.0) -> SphereMesh:
 	projection.set_shader_parameter("grit", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
 	projection.set_shader_parameter("cracks", load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png"))
 	var globe := SphereMesh.new()
-	# The shell encloses the full falloff even between the facets of the sphere.
-	globe.radius = 1.03
-	globe.height = 2.06
-	globe.radial_segments = 16
-	globe.rings = 8
+	# Put a ring on the equator so the shader can close the top at the bulb.
+	# The shortest chord still clears the unit falloff between facets.
+	globe.radius = 1.09
+	globe.height = 2.18
+	globe.radial_segments = 10
+	globe.rings = 5
 	globe.material = projection
 	return globe
 
@@ -235,6 +236,8 @@ static func _finish_surfaces(cut: Node3D) -> void:
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			view.material_override = brass
 		else:
+			# The fixed housings share the pump's shelter under the west bank.
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for surface in view.mesh.get_surface_count():
 				if view.mesh.surface_get_material(surface).resource_name == "hydraulic":
 					view.set_surface_override_material(surface, iron)
