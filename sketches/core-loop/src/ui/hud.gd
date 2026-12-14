@@ -1378,7 +1378,6 @@ func layout(size: Vector2) -> void:
 	var top := ScreenRegions.rect("top", size)
 	var toasts := ScreenRegions.rect("toasts", size)
 	var bottom := ScreenRegions.rect("bottom", size)
-	var side_goal := false
 
 	if _heading != null:
 		_heading.reset_size()
@@ -1392,7 +1391,6 @@ func layout(size: Vector2) -> void:
 			# Keep the sightline below the phase diamonds clear for the raised weak point.
 			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS \
 					and MARGIN + _heading.size.x + PLATE_GAP <= _plate.position.x:
-				side_goal = true
 				_heading.position.x = MARGIN
 	if part_name != null:
 		part_name.position = Vector2.ZERO
@@ -1407,7 +1405,6 @@ func layout(size: Vector2) -> void:
 		_status.position = Vector2(MARGIN, top.position.y + 12.0)
 
 	if _toasts != null:
-		_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if side_goal else BoxContainer.ALIGNMENT_CENTER
 		var toast_width := minf(TOAST_WIDTH, size.x - 2.0 * MARGIN)
 		_toasts.position = Vector2((size.x - toast_width) * 0.5, toasts.position.y + 2.0)
 		_toasts.custom_minimum_size = Vector2(toast_width, 0.0)
@@ -2034,6 +2031,9 @@ func _process(delta: float) -> void:
 		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		var detour := detour_reading(goal)
 		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
+		# Kit confirmations hide the objective, so align notices when the goal changes.
+		if edge_markers.objective_id != goal["id"]:
+			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
