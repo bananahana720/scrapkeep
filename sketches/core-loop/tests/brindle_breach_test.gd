@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-false-crack -> [60 Hz a ram splits the glass on contact without taking a chunk]
 # PLANT --plant-stuck-light -> [60 Hz removing the arena restores the stage lights]
 # PLANT --plant-covered-glass -> [1280 wide the objective clears the lifted cockpit]
+# PLANT --plant-centred-toast -> [the scrap toast leaves the centre of the boss plate clear]
 # PLANT --plant-no-splinters -> [60 Hz the panes burst out at the breaking blow and clear before Furnace]
 
 const Game := preload("res://src/game.gd")
@@ -177,8 +178,20 @@ func _exercise(hz: int) -> void:
 func _check_sightline() -> void:
 	var hud = _game.hud
 	hud.launch_card.hide()
+	hud.clear_toasts()
+	hud.toast_kind("scrap_lost")
 	await process_frame
 	await process_frame
+	var warning := Rect2()
+	for label in hud.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text == hud.toast_on_screen() and label.text != "":
+			warning = label.get_global_rect()
+	var centre: float = hud.piece_rects().top[2].get_center().x
+	if T.plant_active("--plant-centred-toast"):
+		warning.position.x = centre - warning.size.x * 0.5
+	_t.check("the scrap toast leaves the centre of the boss plate clear", warning.has_area() and warning.end.x < centre,
+		"scrap toast %s against the plate centre %.1f" % [warning, centre])
+	hud.clear_toasts()
 	for size in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
 		hud.layout(size)
 		var top: Array = hud.piece_rects().top
