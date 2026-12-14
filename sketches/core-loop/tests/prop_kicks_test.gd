@@ -46,6 +46,11 @@ func _run() -> void:
 			orphan += 1
 	t.check("every indexed prop owns its drawn copies (its LOD batches or its litter batch)", orphan == 0, "%d without a copy" % orphan)
 
+	for inst: Dictionary in list:
+		if eligible.call(inst) and PropKicks.mode_of(inst) == "fly":
+			_clear_roll(inst, views)
+			break
+
 	for mode in ["fly", "shove", "bend"]:
 		var id := _first(kicks, mode)
 		if id < 0:
@@ -78,6 +83,24 @@ func _run() -> void:
 				t.check("bend: came back to where it stood", rest.is_equal_approx(from), "%.3f m off" % moved)
 	built.free()
 	quit(t.verdict())
+
+
+func _clear_roll(inst: Dictionary, views: Array) -> void:
+	var at: Vector3 = inst["pos"]
+	var floor_y := func(_x: float, _z: float) -> float: return at.y
+	var velocity := Vector3.FORWARD * 18.0
+	var kicks := PropKicks.new()
+	for hz in [30, 60, 90, 120]:
+		for side in [-1, 0, 1]:
+			kicks.index([inst], func(_row): return true, views)
+			var ball := at + Vector3(-side * 0.25, RADIUS, 1.0)
+			for frame in roundi(hz * 0.2):
+				kicks.step(1.0 / hz, ball, velocity, RADIUS, floor_y)
+				ball += velocity / hz
+			var gap := kicks.current_of(0).origin.x - ball.x
+			var outward: float = absf(gap) if side == 0 else side * gap
+			t.check("%d Hz a light prop clears the shell on the struck side (%d)" % [hz, side],
+				outward > RADIUS * 1.6, "lateral clearance %.2f m" % outward)
 
 
 func _collect(node: Node, out: Array) -> void:
