@@ -34,6 +34,9 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Director := preload("res://src/world/event_director.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const ParkGround := preload("res://tests/support/park_ground.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const MAP := "park_dam"
@@ -106,6 +109,7 @@ func _run() -> void:
 	var cells = ParkGraph.read(BAKED + "/graph.bin")
 	var misses := pins(park, lines, graph, cells)
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
+	_check_rim_zip()
 
 	# Plants: each change must turn the pins red.
 	var planted: Dictionary = park.duplicate(true)
@@ -161,6 +165,35 @@ func _run() -> void:
 	var overdressed := pins(planted, lines, graph, cells)
 	t.check("planted canal_lip swap on a kept row fails the dressing pin", overdressed.any(func(miss): return String(miss).begins_with("dressing:")), str(overdressed))
 	quit(t.verdict())
+
+
+# A clear cable end can still send the hanging ball through the fin above the apron.
+func _check_rim_zip() -> void:
+	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.id == "rim_zip")
+	if not t.eq("one rim zip", cables.size(), 1):
+		return
+	var ground := ParkGround.ground(MAP)
+	var cable: Dictionary = cables[0]
+	t.check("the rim zip carries a rolling ball over the entire ridge", _rim_clear(cable, ground))
+	var ridge := func(x: float, z: float) -> float:
+		return ground.call(x, z) + (30.0 if absf(z - 460.0) < 1.0 else 0.0)
+	t.check("a fin through the ride fails even with a clear landing", not _rim_clear(cable, ridge))
+
+
+static func _rim_clear(cable: Dictionary, ground: Callable) -> bool:
+	var end: Vector3 = cable.to
+	end.y -= Contraptions.cable_hang(end.y, ground.call(end.x, end.z))
+	# The ride starts at the ball, including when it catches the edge of the grab radius.
+	for offset in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var start: Vector3 = cable.from + offset * (cable.radius - Tuning.RADIUS)
+		start.y = ground.call(start.x, start.z) + Tuning.RADIUS
+		var ride = RideRail.line("grapple_line", start, end, cable.floor, cable.floor)
+		var steps := ceili(start.distance_to(end) / 0.5)
+		for i in range(1, steps + 1):
+			var p: Vector3 = ride.point_at(ride.flight * i / steps)
+			if p.y < ground.call(p.x, p.z) + Tuning.RADIUS - 0.01:
+				return false
+	return true
 
 
 # Every stage fact this test pins; [] when all hold, else one line per miss.
