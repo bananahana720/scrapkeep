@@ -435,31 +435,35 @@ func _run() -> void:
 	var lone_word := _kind_nodes("sfx_word")
 	t.check("i: control, the same word with no stamp is placed (%d)" % lone_word.size(), lone_word.size() == 1)
 	_fl.stop_all()
-	# The real brindle_rout row: FWOOMP at 0.0, ROUTED later; the stamp carries the fact, so the word yields.
 	var real: Array = Rows.resolve("brindle_rout", true, 1)
 	var stamp_at: float = real.filter(func(pc): return pc["kind"] == "stamp")[0]["at"]
 	var scooter := Node3D.new()
 	root.add_child(scooter)
 	scooter.global_position = _world(Vector2(0.62, 0.45))
-	_force_row(real.duplicate(true), {"scooter": scooter})
+	_force_row(real.duplicate(true), {"wreck": scooter})
 	_fl.advance(0.0)
-	var up_first := _kind_nodes("sfx_word")
-	t.check("i: on the real brindle_rout row the word is up before the stamp (%d words, stamp at %.1f s)" % [up_first.size(), stamp_at], up_first.size() == 1 and up_first[0].is_visible_in_tree() and _kind_nodes("stamp").is_empty())
-	var word_rect: Rect2 = up_first[0].get_global_rect() if up_first.size() == 1 else Rect2()
+	t.check("i: the catch stays clear until the landing", _kind_nodes("sfx_word").is_empty() and _kind_nodes("stamp").is_empty())
 	_fl.advance(stamp_at + 0.05)
 	var stamp_now := _kind_nodes("stamp")
-	var word_now := _kind_nodes("sfx_word")
-	var yielded := true
-	for w in word_now:
-		if w.is_visible_in_tree() and stamp_now.size() == 1 and w.get_global_rect().intersects(stamp_now[0].get_global_rect()):
-			yielded = false
-	t.check("i: the real row's stamp starts and no visible word meets it (%d stamps, %d words)" % [stamp_now.size(), word_now.size()], stamp_now.size() == 1 and yielded)
+	t.check("i: one stamp, no shout", stamp_now.size() == 1 and _kind_nodes("sfx_word").is_empty())
+	if stamp_now.size() == 1:
+		var stamp: Control = stamp_now[0]
+		var first_x := stamp.position.x
+		scooter.global_position = _world(Vector2(0.29, 0.45))
+		_fl.advance(0.01)
+		t.check("i: the stamp follows the wreck, not the player", stamp.position.x < first_x - 0.15 * _view.x)
+		for corner in [Vector2.ZERO, Vector2.ONE]:
+			scooter.global_position = _world(corner)
+			_fl.advance(0.01)
+			var box := stamp.get_global_transform() * Rect2(Vector2.ZERO, stamp.size)
+			t.check("i: the popping stamp stays inside the screen at %s" % corner, Rect2(Vector2.ZERO, _view).encloses(box))
 	_fl.stop_all()
-	# The real row with both at 0.0.
 	var both: Array = real.duplicate(true)
+	both.append(word_piece.duplicate())
 	for pc in both:
 		pc["at"] = 0.0
-	_force_row(both, {"scooter": scooter})
+	scooter.global_position = _world(Vector2(0.5, 0.59))
+	_force_row(both, {"wreck": scooter})
 	_fl.advance(0.0)
 	var b_stamp := _kind_nodes("stamp")
 	var b_word := _kind_nodes("sfx_word")
