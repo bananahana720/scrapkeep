@@ -79,6 +79,7 @@ var _spawn_world := "1"
 var _spawn_count := 1
 var _spawn_affix := ""
 var _shots := 0
+var kit_auto := false
 var _busy := false
 
 
@@ -124,6 +125,9 @@ func setup(game_ref) -> void:
 	_build()
 	_drawer.visible = false
 	game.events.flow_changed.connect(_on_flow_changed)
+	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array):
+		if kit_auto:
+			take_owed_kit.call_deferred(0))
 	if agent == null:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--dev-run="):
@@ -440,6 +444,22 @@ func _register() -> void:
 		if game.flow.take_start_pick(index):
 			return "start card taken"
 		return "!no card is open")
+	commands.add("kit", "[take [card] | open | auto on|off]", "take every kit pick the run owes now, open the owed pick on screen, or take each new pick the moment it is offered", func(args: Array[String]):
+		var t = _kit_tree()
+		if t == null:
+			return "!kit works during a run"
+		var mode := DevCommands.word(args, 0, "take").to_lower()
+		if mode == "open":
+			if not t.pending():
+				return "!no kit pick is owed"
+			game.workshop().open_pick()
+			return "kit pick open"
+		if mode == "auto":
+			kit_auto = DevCommands.word(args, 1, "on").to_lower() != "off"
+			var now := take_owed_kit(0) if kit_auto else 0
+			return {"ok": true, "text": "kit auto %s" % ("on" if kit_auto else "off"), "data": {"auto": kit_auto, "taken": now}}
+		var taken := take_owed_kit(DevCommands.whole(args, 1, 1) - 1)
+		return {"ok": true, "text": "kit picks taken: %d" % taken, "data": {"taken": taken, "owed": t.pending()}})
 	commands.add("unpause", "", "close the pause menu", func(_args: Array[String]):
 		return "pause menu closed" if unpause() else "!the pause menu is not open")
 	commands.add("status", "", "enemies, hull, god, calm and time", func(_args: Array[String]): return fight.summary())
@@ -447,6 +467,29 @@ func _register() -> void:
 		_lines.clear()
 		_log.text = ""
 		return "")
+
+
+func take_owed_kit(index := 0) -> int:
+	var t = _kit_tree()
+	if t == null:
+		return 0
+	var ws = game.workshop()
+	var taken := 0
+	while t.pending() and taken < 16:
+		ws.open_pick()
+		var before: int = t.path().size()
+		ws.choose(index)
+		if t.path().size() == before:
+			break
+		taken += 1
+	return taken
+
+
+func _kit_tree():
+	if not is_instance_valid(game) or game.flow == null or not game.flow.in_play():
+		return null
+	var ws = game.workshop()
+	return ws.tree() if ws != null else null
 
 
 func unpause() -> bool:

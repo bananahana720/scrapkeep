@@ -6,7 +6,7 @@
       "judge": "the ball at speed: sense of speed, momentum, weight, ground contact, camera follow, trails and dust",
       "bar": "Super Monkey Ball Banana Rumble; Marble It Up: Mayhem!",
       "areas": "src/movement, camera, ball shell and its trail, dust and speed VFX",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; mark roll; press forward; press boost; wait 75; release boost; press right 0.55; wait 40; release right; press left 0.55; wait 40; release all; press forward; wait 25; release all; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; kit auto on; mark roll; press forward; press boost; wait 75; release boost; press right 0.55; wait 40; release right; press left 0.55; wait 40; release all; press forward; wait 25; release all; mark end; quit"
     },
     {
       "key": "impact",
@@ -14,7 +14,7 @@
       "judge": "impact VFX, hit-stop, knockback, enemy reactions and death pops, debris, scrap and cogs bursting out and being vacuumed",
       "bar": "Astro Bot (2024); Ratchet & Clank: Rift Apart",
       "areas": "src/combat hit and death reactions, src/presentation impact, debris and pickup bursts",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; god on; spawn chaser 6; spawn plated_brute 2; wait 40; mark impact; press forward 0.6; wait 30; press left 0.7; wait 90; release left; press fire; wait 60; release all; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; god on; spawn chaser 6; spawn plated_brute 2; wait 40; kit auto on; mark impact; press forward 0.6; wait 30; press left 0.7; wait 90; release left; press fire; wait 60; release all; mark end; quit"
     },
     {
       "key": "world1",
@@ -22,7 +22,7 @@
       "judge": "environment art while moving through it: landforms, terrain materials, water, lighting, sky, landmarks, sense of place",
       "bar": "Ratchet & Clank: Rift Apart outdoor planets; Astro Bot",
       "areas": "src/world World 1 parks (dam, flume, slag bowl), terrain and water materials, sky and lighting, assets/park",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 45; cam cinema; wait 20; mark world; press forward 0.5; wait 120; release all; wait 60; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 45; cam cinema; wait 20; kit auto on; mark world; press forward 0.5; wait 120; release all; wait 60; mark end; quit"
     },
     {
       "key": "warden",
@@ -30,7 +30,7 @@
       "judge": "boss presence and scale, wind-up and telegraph readability, attacks on the floor, stagger and break moments",
       "bar": "Returnal boss fights; Ratchet & Clank: Rift Apart bosses",
       "areas": "src/boss, Warden and boss arenas, telegraph rendering",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; wait 200; cam high; mark boss; press forward 0.6; wait 90; press left 0.6; wait 60; release all; press fire; wait 60; release all; mark end; quit"
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; wait 200; cam high; kit auto on; mark boss; press forward 0.6; wait 90; press left 0.6; wait 60; release all; press fire; wait 60; release all; mark end; quit"
     },
     {
       "key": "horde",
@@ -38,7 +38,7 @@
       "judge": "a crowd of 50+ enemies: density, threat readability, the player stays readable, crowd VFX and performance",
       "bar": "Deep Rock Galactic: Survivor",
       "areas": "src/combat horde, enemy LOD and crowd visuals",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 150; pick 1; wait 20; god on; spawn chaser 25; spawn swarm_remnant 15; spawn lobber 8; wait 30; mark horde; press forward 0.7; wait 60; press fire; press right 0.5; wait 90; release all; press forward 0.7; wait 30; release all; mark end; quit"
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn chaser 25; spawn swarm_remnant 15; spawn lobber 8; wait 30; mark horde; press forward 0.7; wait 60; press fire; press right 0.5; wait 90; release all; press forward 0.7; wait 30; release all; mark end; quit"
     },
     {
       "key": "ui",
@@ -46,7 +46,7 @@
       "judge": "title screen, run start, the upgrade card pick, HUD in play: clarity, juice, transitions, typography, icons over words",
       "bar": "Hades II; Astro Bot",
       "areas": "src/ui, HUD, kit and part cards, title and menus",
-      "script": "seed 7; run 1; wait 75; mark ui; wait 60; pick 1; wait 120; pick 1; wait 60; press forward; wait 60; release all; mark end; quit"
+      "script": "seed 7; run 1; wait 75; mark ui; wait 60; pick 1; wait 45; kit open; wait 75; pick 1; wait 60; press forward; wait 60; release all; mark end; quit"
     },
     {
       "key": "dig",
@@ -54,7 +54,7 @@
       "judge": "an underground mine and sinkhole: rock strata, light in darkness, machinery, depth and verticality while moving",
       "bar": "Deep Rock Galactic; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 2 parks (pit, sinkhole), cave lighting and materials",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage pit; wait 150; mark dig; press forward 0.8; wait 90; press look_left 0.35; wait 90; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage pit; wait 150; kit auto on; mark dig; press forward 0.8; wait 90; press look_left 0.35; wait 90; release all; mark end; quit"
     },
     {
       "key": "highdraft",
@@ -62,7 +62,7 @@
       "judge": "sky and floating islands: distance, clouds, wind, verticality, launches between islands",
       "bar": "Astro Bot sky levels; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 3 parks (islands, crown), sky, clouds and wind",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; mark sky; press forward 0.8; wait 90; press look_right 0.35; wait 90; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; mark sky; press forward 0.8; wait 90; press look_right 0.35; wait 90; release all; mark end; quit"
     },
     {
       "key": "pilot",
@@ -70,7 +70,7 @@
       "judge": "the character inside the rolling ball: appeal, poses and expressions that read at chase distance, idle and reaction animation",
       "bar": "Super Monkey Ball Banana Rumble; Astro Bot",
       "areas": "pilot models, rigs and reaction clips, ball shell around the pilot",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5.5; cam fov 32; wait 10; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5.5; cam fov 32; wait 10; kit auto on; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
     }
   ]
 }
