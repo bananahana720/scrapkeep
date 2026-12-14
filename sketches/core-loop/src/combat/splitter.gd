@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const CUES := "res://src/combat/special_cues.gd"
 const POD := "splitter_pod"
@@ -41,6 +41,8 @@ var _flare_left := 0.0
 var _pods: Array = []
 var _last_hit := {}
 var _seam_material: StandardMaterial3D
+var _scutes: Forge.Assembly
+var _rays: Array[Vector3] = []
 
 
 func _configure(threat: float) -> void:
@@ -129,6 +131,23 @@ func _build_crew() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
+	_scutes = Forge.cluster(_visual_parent(), "HatchScutes", SPLIT_PODS, Palette.ICE)
+	for offset in pod_offsets():
+		_rays.append((global_basis.inverse() * offset).normalized())
+	ScuteFan.pose(_scutes, _rays, 0.0, 0.0)
+
+
+class ScuteFan:
+	static func pose(scutes: Forge.Assembly, rays: Array[Vector3], flare: float, kick: float) -> void:
+		var amount := EnemyMotion.motion_scale if EnemyMotion.active() and not MotionPrefs.reduced_motion else 0.0
+		var load := smoothstep(0.0, 1.0, flare)
+		var spread := 0.96 + 0.11 * load + (0.28 * load + 0.45 * kick) * amount
+		for index in rays.size():
+			var ray := rays[index].normalized()
+			var turn := Basis(Vector3.UP, atan2(ray.x, ray.z))
+			var pitch := -0.18 + (0.58 * load - 0.72 * kick) * amount
+			var height := 0.5 + (0.35 * load - 0.17 * sin(flare * TAU) + 0.28 * kick) * amount
+			scutes.place(index, Transform3D(turn * Basis(Vector3.RIGHT, pitch), ray * spread + Vector3.UP * height))
 
 
 static var _parts := {}
@@ -187,6 +206,9 @@ func _pose() -> void:
 	if _seam_material == null:
 		return
 	var flare := 1.0 - clampf(_flare_left / POP_DELAY, 0.0, 1.0) if _flare_left > 0.0 else 0.0
+	var since := bud_interval(buds) - _bud_clock
+	var kick := (1.0 - smoothstep(0.0, 0.38, since)) * cos(18.0 * since) if buds > 0 else 0.0
+	ScuteFan.pose(_scutes, _rays, flare, kick)
 	_seam_material.albedo_color = SEAM_BRASS.lerp(SEAM_WHITE, FlashGuard.whiten(flare))
 	_seam_material.emission = _seam_material.albedo_color
 	_seam_material.emission_energy_multiplier = FlashGuard.spike(SEAM_IDLE, lerpf(SEAM_IDLE, SEAM_FLARE, flare))
@@ -227,6 +249,7 @@ class Pop extends Node3D:
 	var _left := POP_DELAY
 	var _shell: MeshInstance3D
 	var _seam_mat: StandardMaterial3D
+	var _petals: Forge.Assembly
 
 	static func _build_pop_mesh() -> ArrayMesh:
 		var mesh := ArrayMesh.new()
@@ -269,6 +292,8 @@ class Pop extends Node3D:
 		_seam_mat = Palette.solid(SEAM_BRASS, FlashGuard.spike(SEAM_IDLE, SEAM_FLARE))
 		_shell.set_surface_override_material(1, _seam_mat)
 		add_child(_shell)
+		_petals = Forge.cluster(self, "HatchScutes", offsets.size(), Palette.SODIUM)
+		ScuteFan.pose(_petals, offsets, 0.0, 0.0)
 
 	func _on_cleared(_reason: String) -> void:
 		set_physics_process(false)
@@ -277,6 +302,7 @@ class Pop extends Node3D:
 	func _physics_process(delta: float) -> void:
 		_left -= delta
 		var u := clampf(1.0 - _left / POP_DELAY, 0.0, 1.0)
+		ScuteFan.pose(_petals, offsets, u, smoothstep(0.73, 1.0, u))
 		var pulse := 0.0 if MotionPrefs.reduced_motion else 0.06 * sin(u * TAU * FlashGuard.rate(4.0))
 		_shell.scale = Vector3.ONE * (lerpf(1.0, 1.28, u) + pulse)
 		if not MotionPrefs.reduced_motion:

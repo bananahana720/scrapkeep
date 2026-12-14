@@ -1,4 +1,4 @@
-extends "res://src/combat/counter.gd"
+extends "res://src/combat/creature_counter.gd"
 
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")

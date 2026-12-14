@@ -5,6 +5,14 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const DIG_KINDS := ["burrower", "drill_crew", "lamp_swarm", "prop_crew", "pit_jaw"]
 const DRAIN_BUDGET_USEC := 8000
 
+const FITTINGS := {
+	"burrower": {"style": "Gouges", "hinge": Vector3(0.58, 0.36, 0.66), "open": -0.54, "sweep": 0.86},
+	"drill_crew": {"style": "BorerEars", "hinge": Vector3(0.38, 1.35, 0.34), "heel": Vector2(0.57, 0.0), "sweep": -0.83},
+	"lamp_swarm": {"style": "Shutters", "hinge": Vector3(0.4, 1.32, 0.12), "flutter": 0.21, "sweep": 0.71},
+	"prop_crew": {"style": "Jacks", "hinge": Vector3(0.53, 0.56, 0.58), "open": -0.71, "sweep": 0.82, "heel": Vector2(0.57, 0.12)},
+	"pit_jaw": {"style": "Fangs", "hinge": Vector3(0.6, 0.23, 0.59), "open": -0.61, "sweep": 0.98, "heel": Vector2(0.66, 0.05)},
+}
+
 const ROWS := {
 	"burrower": {"faction": "fleet", "role": "punisher", "mechanic": "burrow_lane", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["speed", "smash"], "tag": "", "tests": "speed", "script": "res://src/combat/burrower.gd", "world": 2,
