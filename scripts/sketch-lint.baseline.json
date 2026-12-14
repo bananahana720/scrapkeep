@@ -296,7 +296,7 @@
     "sketches/core-loop/tools/work_machines_scan.gd": 1
   },
   "L25": {
-    "sketches/core-loop/tests/ace_arena_release_test.gd": 11,
+    "sketches/core-loop/tests/ace_arena_release_test.gd": 9,
     "sketches/core-loop/tests/ace_fight_floor_test.gd": 5,
     "sketches/core-loop/tests/ace_lead_floor_test.gd": 6,
     "sketches/core-loop/tests/ace_read_ahead_test.gd": 18,

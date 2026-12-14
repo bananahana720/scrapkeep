@@ -62,8 +62,11 @@ func _run() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	await process_frame
 	var audio = game.presentation.audio
+	# Supply the pack before the first flow flush can cache a missing-stem fallback.
+	var manifest := _stub_pack()
+	audio.ace_manifest = manifest
+	await process_frame
 	audio.bake_now()
 	audio.set_process(false)
 	var engine = audio.engine
@@ -74,18 +77,12 @@ func _run() -> void:
 	audio._flush_flow()
 	game.run.mass = 100.0
 
-	audio.ace_manifest = _stub_pack()
-	var stub := Ace.new(audio.ace_manifest)
-	if not t.check("stub stem pack loads", stub.ready(), stub.missing):
+	var stub: Ace = audio.ace
+	if not t.check("stub stem pack loads", stub != null and stub.ready() and audio.ace_manifest == manifest, audio.ace_missing):
 		game.queue_free()
 		await process_frame
 		quit(t.verdict())
 		return
-	audio.ace = stub
-	audio._ace_from = audio.ace_manifest
-	stub.clock = engine.clock
-	audio._prime_band_parameters()
-	stub.start_level(engine.clock)
 	t.check("stub plays as the live ACE band", stub.parameter_enabled and stub.active())
 
 	var phrase: int = engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS
