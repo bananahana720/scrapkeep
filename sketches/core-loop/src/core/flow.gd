@@ -1,6 +1,5 @@
 extends Node
 
-const Objectives := preload("res://src/core/objectives.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Beacon := preload("res://src/core/beacon.gd")
@@ -292,7 +291,12 @@ func stage() -> int:
 
 
 func stage_def() -> Dictionary:
-	return ShiftVariants.stage_def(ctx.stages.of(ctx.run.stage), ctx.run, ctx.run.stage)
+	var def := ShiftVariants.stage_def(ctx.stages.of(ctx.run.stage), ctx.run, ctx.run.stage)
+	if ctx.stages == ParkDefs and not def.is_empty():
+		def = def.duplicate()
+		# The fixed default route ignores the clock-generated run ID.
+		def["alternate_opening"] = run_key() != 0 and bool(ParkDefs.rotation_seed(ctx.run) & 1)
+	return def
 
 
 func stage_look_id() -> String:
@@ -446,7 +450,10 @@ func _begin_run(chosen: Resource) -> void:
 	Secrets.roll_door(ctx.profile)
 	var variant_debuts := ShiftVariants.consume_debuts(ctx.profile, _is_bot())
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
+	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
+	if ctx.stages == ParkDefs and not _is_bot():
+		ParkDefs.rotate_opening(ctx.run, previous)
 	ShiftVariants.attach_run(ctx.run, ctx.profile, variant_debuts, _is_bot())
 	_save_profile("profile_door_save")
 	_seed_companion()
@@ -1406,7 +1413,7 @@ func objective_text() -> String:
 				if held != "":
 					return held
 				var chase := EventKinds.objective("stage_entered" if state == STAGE else "beacon_charge_changed", fight)
-				var job := Objectives.yard_job(gate.job_remaining()) if gate != null else ""
+				var job := String(gate.job_words()) if gate != null else ""
 				return chase if job.is_empty() else chase + "  " + job
 			var text := EventKinds.objective("beacon_unsealed", fight)
 			if not beacon.in_ring(ball):

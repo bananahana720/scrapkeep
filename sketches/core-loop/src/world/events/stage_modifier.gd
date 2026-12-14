@@ -92,7 +92,7 @@ static func _job_memo(run_seed: int, stage: int, enabled: bool) -> String:
 	return LockRows.job(ParkDefs.of(stage).map, run_seed).get("memo", "")
 
 
-static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true) -> Dictionary:
+static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true, job_seed = null) -> Dictionary:
 	if stage < 1:
 		return {}
 	var rng := RandomNumberGenerator.new()
@@ -103,7 +103,7 @@ static func pick(run_seed: int, stage: int, authored: int, jobs_enabled := true)
 	if offered.is_empty():
 		return {}
 	var row: Dictionary = offered[rng.randi_range(0, offered.size() - 1)].duplicate(true)
-	var job := _job_memo(run_seed, stage, jobs_enabled)
+	var job := _job_memo(run_seed if job_seed == null else int(job_seed), stage, jobs_enabled)
 	if job != "":
 		row.line = job + " " + SHORT_EFFECT[row.id]
 	return row
@@ -113,7 +113,7 @@ static func for_stage(run, terrain, stage: int) -> Dictionary:
 	var map = _park_map(terrain, stage)
 	if run == null or map == null:
 		return {}
-	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true))
+	return pick(int(run.run_seed), stage, authored(map), run.get_meta("yard_jobs_enabled", true), ParkDefs.rotation_seed(run))
 
 
 static func _park_map(terrain, stage: int):
@@ -164,7 +164,7 @@ static func card_line(run, terrain, stage: int, profile = null, pages: Array = [
 				adaptive = PilotStory.foreman_crown_line(int(run.run_seed), profile, pages, run)
 			if adaptive == "":
 				adaptive = PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run)
-		lines.append(adaptive if adaptive != "" else memo(int(run.run_seed), stage, row, run.get_meta("yard_jobs_enabled", true)))
+		lines.append(adaptive if adaptive != "" else memo(ParkDefs.rotation_seed(run), stage, row, run.get_meta("yard_jobs_enabled", true)))
 	return "  /  ".join(lines)
 
 

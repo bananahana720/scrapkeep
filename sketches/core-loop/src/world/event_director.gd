@@ -78,7 +78,10 @@ var _park_gap_s := Vector2i.ZERO
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
 	rng.seed = seed_value
 	if "park" in map and not map.park.is_empty():
-		_build_park(map.park, height, ParkDefs.EVENT_RHYTHMS.get(def.get("map", ""), {}))
+		var mix: Dictionary = ParkDefs.EVENT_RHYTHMS.get(def.get("map", ""), {})
+		var alternate := bool(def.get("alternate_opening", posmod(seed_value, 2) == 0))
+		var opening := String(mix.get("alternate" if alternate else "opening", ""))
+		_build_park(map.park, height, mix, opening)
 		return
 	var mix: Dictionary = def.get("event_mix", {})
 	if mix.is_empty():
@@ -398,7 +401,7 @@ func _park_delay(id: String, span: Vector2i) -> int:
 	return span.x + posmod(hash([rng.seed, id, "park_delay"]), span.y - span.x + 1)
 
 
-func _build_park(park: Dictionary, height: Callable, mix: Dictionary) -> void:
+func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: String) -> void:
 	_park = park.duplicate(true)
 	_park_height = height
 	for site in _park.get("park_rows", []):
@@ -410,7 +413,7 @@ func _build_park(park: Dictionary, height: Callable, mix: Dictionary) -> void:
 		if (row.kind in ParkSchema.WATER_KINDS or row.effect.get("material") == "water") and row.effect.has("depth_m"):
 			row.effect.depth_m = minf(float(row.effect.depth_m), ParkSchema.MAX_EVENT_WATER_M)
 		_park_states.append(_park_state(row, false))
-		if row.id == mix.get("opening", "") and row.trigger.on == "clock_tier":
+		if row.id == opening and row.trigger.on == "clock_tier":
 			_park_opening = row.id
 			_park_next_s = _park_delay(row.id, mix.first_s)
 			_park_gap_s = mix.gap_s

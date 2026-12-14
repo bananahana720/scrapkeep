@@ -211,12 +211,12 @@ const WORLD_FINDS := {
 
 # A park's opening warning and the time between ordinary threats, in seconds.
 const EVENT_RHYTHMS := {
-	"park_dam": {"opening": "plunge_pool_flood", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
-	"park_flume": {"opening": "hollow_trestle_collapse", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
-	"park_pit": {"opening": "tailings_slump", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
-	"park_sinkhole": {"opening": "cenote_drain", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
-	"park_islands": {"opening": "fin_rim_collapse", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
-	"park_crown": {"opening": "needle_strikes", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+	"park_dam": {"opening": "plunge_pool_flood", "alternate": "east_bench_dropship", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
+	"park_flume": {"opening": "hollow_trestle_collapse", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
+	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
+	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
+	"park_crown": {"opening": "needle_strikes", "alternate": "meander_flash_flood", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
 }
 
 const PARKS := [
@@ -244,6 +244,17 @@ static func reset(parks: Array = PARKS) -> void:
 		stages.append(stage)
 	stages.make_read_only()
 	DEFS = stages
+
+
+# Only the crew route and the first warning share this beat. A fresh random
+# run can flip it without disturbing the layout, loot or combat streams.
+static func rotation_seed(run) -> int:
+	return int(run.run_seed) ^ int(bool(run.extra.get("flip_park_beat", false)))
+
+
+static func rotate_opening(run, previous: int) -> void:
+	if run.run_seed_override == null and run.route_seed <= 0 and previous == posmod(run.run_seed, 2):
+		run.extra["flip_park_beat"] = true
 
 
 static func of(stage: int) -> Dictionary:
