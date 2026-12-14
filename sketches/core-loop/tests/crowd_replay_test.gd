@@ -13,6 +13,7 @@ const FIGHT := "tune interp on; calm on; seed 7; run 1; wait 90; pick 1; wait 11
 var _ticks := PackedInt64Array()
 var _particles: Array[Node]
 var _title_focus := false
+var _radio_ready := false
 var _stall := false
 var _hit := false
 var _stalled_pin := false
@@ -29,6 +30,7 @@ func _initialize() -> void:
 			# Camp navigation depends on Play handing keyboard focus to the title.
 			if game.presentation.title_stage.intro_hold:
 				game.screens.button_for("start").focus_entered.connect(func(): _title_focus = true, CONNECT_ONE_SHOT)
+			_radio_ready = game.audio().sound_ready
 			_particles = game.presentation.vfx.root.find_children("*", "CPUParticles3D", false, false)
 			# Stall between repeated pin hits inside the damage number cooldown.
 			game.events.enemy_struck.connect(func(_enemy, kind, _force):
@@ -60,6 +62,7 @@ func _initialize() -> void:
 		if not t.check("take %d ran a crowded fight with hit-stop" % arm, complete, "" if complete else "exit %d, %s" % [code, str(output).right(400)]):
 			break
 		t.check("take %d passed focus from the card to the title" % arm, trace.title_focus)
+		t.check("take %d started the radio by the hand-off" % arm, trace.radio_ready)
 		runs.append(trace.ticks)
 	if runs.size() == 2:
 		var first := 0
@@ -73,7 +76,7 @@ func _initialize() -> void:
 func _sample(game) -> void:
 	var state := [game.player.shown_position(), game.player.state.velocity, game.camera.yaw, game.camera.pitch,
 		game.run.hp, game.run.scrap, game.ctx.rng.state, game.is_hit_stopped(),
-		game.hud.damage_numbers.shown(), game.presentation.vfx.spawned]
+		game.hud.damage_numbers.shown(), game.presentation.vfx.spawned, game.audio().engine.clock]
 	# Idle pool slots have arbitrary seeds until their first burst.
 	for p in _particles:
 		if p.emitting:
@@ -100,4 +103,5 @@ func _finalize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dev-out="):
 			var file := FileAccess.open(arg.trim_prefix("--dev-out=").path_join("ticks.json"), FileAccess.WRITE)
-			file.store_string(JSON.stringify({"title_focus": _title_focus, "hit": _hit, "peak": _peak, "ticks": _ticks}))
+			file.store_string(JSON.stringify({"title_focus": _title_focus, "radio_ready": _radio_ready,
+				"hit": _hit, "peak": _peak, "ticks": _ticks}))

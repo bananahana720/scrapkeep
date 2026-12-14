@@ -377,7 +377,11 @@ func setup(ctx_ref) -> void:
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
-	_start_bake()
+	# A replay's radio meter follows the music sample clock from the first frame.
+	if SimClock.ticks and ctx.dev:
+		bake_now()
+	else:
+		_start_bake()
 	_start_ace_load()
 	read_ace_ahead(_music_row(1)["ace_manifest"])
 	_flow_queue.append(["idle"])
