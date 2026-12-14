@@ -51,6 +51,9 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var shower := fall.get_node("BrindleShower") as Shower
 	var lights: MultiMesh = fall.get_node("VictoryLights").multimesh
 	var floods: MultiMeshInstance3D = fall.get_node("VictoryLights/Floodlights")
+	var warm := Fall.bank_lights(0.0)
+	var warm_floods: MultiMeshInstance3D = warm.get_node("Floodlights")
+	warm_floods.set_instance_shader_parameter("wave", 0.25)
 	var waking := false
 	var wave := 0.0
 	var ordered := true
@@ -76,6 +79,9 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var end := wreck.global_position
 	var stamp: Dictionary = Rows.pieces("brindle_rout", short)[0]
 	var tag := "%d Hz %s" % [hz, "short" if short else "full"]
+	_report(tag + " the banks reuse the warmed material with their own ignition", floods.material_override == warm_floods.material_override
+		and warm_floods.get_instance_shader_parameter("wave") == 0.25, "independent waves")
+	warm.free()
 	_report(tag + " the floodlights lead the wings and stay lit", ordered and waking and wave == 1.0
 		and floods.multimesh.instance_count == lights.instance_count, "wave %.2f" % wave)
 	_report(tag + " the wreck holds at contact for 80 ms", moved >= 0.08 and moved <= 0.08 + tick + 0.0001, "moved %.3f" % moved)

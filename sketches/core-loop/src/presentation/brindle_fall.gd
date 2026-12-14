@@ -8,7 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
-const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.gdshader")
+const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.tres")
 
 const THROW := 13.2
 const SKID := 4.2
@@ -139,9 +139,7 @@ static func bank_lights(origin_angle: float) -> MultiMeshInstance3D:
 	floods.name = "Floodlights"
 	floods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floods.multimesh = _banks(_bank_strip(), origin_angle)
-	var material := ShaderMaterial.new()
-	material.shader = FLOODLIGHTS
-	floods.material_override = material
+	floods.material_override = FLOODLIGHTS
 	floods.set_instance_shader_parameter("gain", FlashGuard.alpha(1.0))
 	floods.set_instance_shader_parameter("banks", float(BANKS))
 	lamps.add_child(floods)
