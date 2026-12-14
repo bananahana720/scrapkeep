@@ -9,6 +9,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const Gauge := preload("res://src/ui/gauge.gd")
@@ -196,6 +197,7 @@ var _cards := {}
 var _card_count := 0
 var _busy = null
 var _quiet := false
+var _shopping := false
 var _quiet_hid: Array = []
 var _take_tiers := {}
 var _ach_word: Label
@@ -259,6 +261,7 @@ class ConsumableSlot:
 	var _capacity := 1
 	var _icon: Texture2D = null
 	var _next_icon: Texture2D = null
+	var _armed_icon: Texture2D
 	var _duplicator_left := 0.0
 	var _drawn_dup_bucket := -1
 	var _overload_armed := false
@@ -282,8 +285,8 @@ class ConsumableSlot:
 			return
 		_held = next_held
 		_capacity = next_cap
-		_icon = Icons.texture(Consumables.icon_of(_held[0])) if not _held.is_empty() else null
-		_next_icon = Icons.texture(Consumables.icon_of(_held[1])) if _held.size() >= 2 else null
+		_icon = EquipmentMarks.for_id("consumable:" + _held[0]) if not _held.is_empty() else null
+		_next_icon = EquipmentMarks.for_id("consumable:" + _held[1]) if _held.size() >= 2 else null
 		_sync_size()
 
 	func set_armed(duplicator_left: float, overload_armed: bool) -> void:
@@ -292,6 +295,8 @@ class ConsumableSlot:
 		if bucket == _drawn_dup_bucket and overload_armed == _overload_armed:
 			_duplicator_left = clamped
 			return
+		if (clamped > 0.0) != (_drawn_dup_bucket >= 0) or overload_armed != _overload_armed:
+			_armed_icon = EquipmentMarks.for_id("consumable:duplicator_spool" if clamped > 0.0 else "consumable:overload_fuse")
 		_duplicator_left = clamped
 		_drawn_dup_bucket = bucket
 		_overload_armed = overload_armed
@@ -357,10 +362,9 @@ class ConsumableSlot:
 				UiDraw.icon(self, _icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), Color.WHITE)
 			else:
 				draw_circle(Vector2(main_w * 0.5, 29.0), 10.0, accent)
-		elif armed:
-			var armed_icon := Icons.texture("cons_duplicator_spool" if _duplicator_left > 0.0 else "cons_overload_fuse")
+		elif armed and _armed_icon != null:
 			var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, 15.0)
-			UiDraw.icon(self, armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), accent)
+			UiDraw.icon(self, _armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), Color.WHITE)
 		if _duplicator_left > 0.0:
 			var share := clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0)
 			draw_rect(Rect2(13.0, BOX_H - 9.0, (main_w - 26.0) * share, 3.0), Palette.AMBER, true)
@@ -1960,12 +1964,11 @@ func _process(delta: float) -> void:
 	var lead: bool = first_steps.drive_leads()
 	# At a fresh drop the stage name holds the kit toast offscreen. Show
 	# Drive as soon as the player can steer, then defer to the visible kit.
-	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
+	_drive_prompts(playing, confirming, lead)
 	if confirming != _hud_last_kit or playing_int != _hud_last_playing or lead != _hud_last_lead:
 		_hud_last_lead = lead
 		_hud_last_kit = confirming
 		_sync_objective()
-		key_glyphs.visible = playing and not confirming
 		_ach_panel.visible = not _quiet and not confirming and not _ach_entry.is_empty()
 		_lore_panel.visible = not _quiet and not confirming and _lore_left > 0.0
 	if playing_int != _hud_last_playing:
@@ -2108,7 +2111,9 @@ func _process(delta: float) -> void:
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
 	if (hud_mid or not playing) and (part_name.visible or danger_mark.visible):
-		var cam: Camera3D = game.camera.cam
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			cam = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
 		if not cam.is_position_behind(top):
 			var over: Vector2 = cam.unproject_position(top)
@@ -2314,6 +2319,20 @@ func drop_toast(text: String) -> void:
 		_toast_row.visible = false
 	if not _held_toast.is_empty() and _held_toast["text"] == text:
 		_held_toast = {}
+
+
+func shop_focus(on: bool) -> void:
+	# The shop parks the ball but leaves the world live. Keep threats and vitals.
+	if _shopping == on:
+		return
+	_shopping = on
+	_drive_prompts(game.flow != null and game.flow.in_play(), kit_confirming(), first_steps.drive_leads())
+
+
+func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
+	var driving := playing and not _shopping
+	key_glyphs.visible = driving and not confirming
+	first_steps.visible = driving and (not confirming or (lead and _held_toast.has("kit")))
 
 
 func quiet(on: bool) -> void:

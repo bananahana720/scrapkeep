@@ -4,6 +4,8 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 
@@ -15,6 +17,9 @@ const DETAIL_SIZE := UiTokens.CAPTION
 const SIGN_NAME_SIZE := 25
 const SIGN_DETAIL_SIZE := UiTokens.BODY
 const SIGN_PAD := 4.0
+const SIGN_MARK := 28.0
+const TRADE_ICONS := {"hp": "res_health", "heal": "res_health", "cogs": "res_scrap", "cores": "res_core",
+	"part": "obj_gate", "scrap": "res_heft"}
 const ICON := 24.0
 const ICON_GAP := 6.0
 const LINE_GAP := 2.0
@@ -39,6 +44,8 @@ var keycap := ""
 var gauge := -1.0
 var _glyph := false
 var _last_sig := ""
+var _equipment: Texture2D
+var _trade := {}
 
 
 func _init() -> void:
@@ -69,6 +76,32 @@ func set_parts(title_text: String, detail_text := "", icon_id := DEFAULT_ICON) -
 	_structured = true
 	_parts = {"title": title_text, "detail": detail_text, "icon": icon_id}
 	queue_redraw()
+
+
+func set_equipment(id: String) -> void:
+	_equipment = EquipmentMarks.for_id(id)
+	queue_redraw()
+
+
+func sign_margin() -> float:
+	return SIGN_MARK + ICON_GAP if _equipment != null else 0.0
+
+
+func set_trade(offer: Dictionary, counter: String) -> void:
+	# A paid crate exposes its grade only. Never bind the prize until it has been won.
+	var mystery: bool = offer.win_kind == "part"
+	_trade = {"verb": offer.verb, "price": "−%d" % offer.cost, "cost_icon": TRADE_ICONS[offer.cost_kind],
+		"win_icon": TRADE_ICONS[offer.win_kind], "gain": "Part" if mystery else "+%d" % offer.win,
+		"grade": int(offer.part_tier) if mystery else 0}
+	set_equipment(counter)
+
+
+func _trading() -> bool:
+	return keycap != "" and not _trade.is_empty()
+
+
+func trade_grade() -> int:
+	return int(_trade.grade) if _trading() else 0
 
 
 func set_interact(icon_id: String, words: String, key: String, fill: float, detail := "") -> void:
@@ -125,6 +158,8 @@ func limit_offer(on: bool) -> bool:
 
 func shown_lines() -> PackedStringArray:
 	var p := parts()
+	if _trading():
+		return PackedStringArray(["%s %s %s" % [_trade.verb, _trade.price, _trade.gain]])
 	if owner_placed:
 		var rows := name_rows.duplicate() if not name_rows.is_empty() else PackedStringArray([p["title"]])
 		if detail_shown and p["detail"] != "":
@@ -187,12 +222,16 @@ func _line_width(line: String, size: int) -> float:
 
 func drawn_rows() -> Array:
 	var lines := shown_lines()
+	if _trading():
+		var wide := _cap_width() + sign_margin() + _trade_width()
+		return [{"line": lines[0], "size": title_size(), "width": wide}]
 	if owner_placed:
 		var out: Array = []
 		var names := maxi(1, name_rows.size())
 		for i in lines.size():
 			var size := title_size() if i < names else detail_size()
-			out.append({"line": lines[i], "size": size, "width": _line_width(lines[i], size)})
+			var reserve := sign_margin() if i == 0 and detail_shown else 0.0
+			out.append({"line": lines[i], "size": size, "width": _line_width(lines[i], size) + reserve})
 		return out
 	var rows: Array = [{"line": lines[0], "size": title_size(), "width": _title_row_width(title_size())}]
 	for i in range(1, lines.size()):
@@ -251,20 +290,57 @@ func _process(delta: float) -> void:
 
 
 func _draw_owned(font: Font, color: Color, outline: Color, extent: Vector2) -> void:
+	if _equipment != null:
+		var plate := Rect2(Vector2(-3, -3), extent + Vector2(6, 6))
+		draw_colored_polygon(UiDraw.chamfer_poly(plate, 6.0), Color("07111de3"))
+		draw_line(Vector2(4, extent.y + 2), extent + Vector2(-4, 2), color, 2.0)
 	var y := 0.0
 	var names := maxi(1, name_rows.size())
 	var lines := shown_lines()
 	for i in lines.size():
 		var size: int = title_size() if i < names else detail_size()
-		var w := _line_width(lines[i], size)
+		var reserve := sign_margin() if i == 0 and detail_shown else 0.0
+		var w := _line_width(lines[i], size) + reserve
 		var left := (extent.x - w) * 0.5
 		if is_finite(crossbar_x):
 			left = clampf(crossbar_x - w * 0.5, SIGN_PAD, maxf(SIGN_PAD, extent.x - SIGN_PAD - w))
-		var at := Vector2(left, y + font.get_ascent(size))
+		if reserve > 0.0:
+			var pos := Vector2(left, y + (font.get_height(size) - SIGN_MARK) * 0.5)
+			draw_texture_rect(_equipment, Rect2(pos, Vector2.ONE * SIGN_MARK), false)
+		var at := Vector2(left + reserve, y + font.get_ascent(size))
 		var ink := color if i < names else Color(color, 0.9)
 		draw_string_outline(font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, outline)
 		draw_string(font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
 		y += font.get_height(size) + LINE_GAP
+
+
+func _trade_width() -> float:
+	return UiDraw.width(_trade.verb, TITLE_SIZE) + UiDraw.width(_trade.price, TITLE_SIZE) \
+		+ UiDraw.width(_trade.gain, TITLE_SIZE) + ICON * 2.0 + 53.0
+
+
+func _draw_trade(x: float, y: float) -> void:
+	if _equipment != null:
+		draw_texture_rect(_equipment, Rect2(x, y - SIGN_MARK * 0.5, SIGN_MARK, SIGN_MARK), false)
+		x += sign_margin()
+	x += UiDraw.text(self, x, y, _trade.verb, TITLE_SIZE, Palette.LEDGER_CREAM) + 12.0
+	var pay := Color("ffae92")
+	var gain := Color("9cf8d6")
+	UiDraw.icon(self, Icons.texture(_trade.cost_icon), Rect2(x, y - ICON * 0.5, ICON, ICON), pay)
+	x += ICON + 4.0
+	x += UiDraw.text(self, x, y, _trade.price, TITLE_SIZE, pay) + 9.0
+	draw_line(Vector2(x, y), Vector2(x + 15, y), Palette.SODIUM, 2.0)
+	var tip := Vector2(x + 16, y)
+	draw_polyline(PackedVector2Array([tip + Vector2(-6, -6), tip, tip + Vector2(-6, 6)]), Palette.SODIUM, 2.5, true)
+	x += 24.0
+	var grade := trade_grade()
+	if grade > 0:
+		for i in grade:
+			var at := Vector2(x + ICON * 0.5, y + (grade - 1) * 3.2 - i * 6.4)
+			draw_polyline(PackedVector2Array([at + Vector2(-8, 2), at + Vector2(0, -2), at + Vector2(8, 2)]), gain, 3.0, true)
+	else:
+		UiDraw.icon(self, Icons.texture(_trade.win_icon), Rect2(x, y - ICON * 0.5, ICON, ICON), gain)
+	UiDraw.text(self, x + ICON + 4.0, y, _trade.gain, TITLE_SIZE, gain)
 
 
 func _draw() -> void:
@@ -289,8 +365,15 @@ func _draw() -> void:
 		var cap := Keycap.size_of(keycap, ICON)
 		Keycap.draw(self, Vector2(x + cap.x * 0.5, row_h * 0.5), keycap, ink, ICON)
 		x += cap.x + ICON_GAP
+	if _trading():
+		_draw_trade(x, row_h * 0.5)
+		return
 	var icon: String = parts()["icon"]
-	UiDraw.icon(self, Icons.texture(icon), Rect2(Vector2(x, (row_h - ICON) * 0.5), Vector2(ICON, ICON)), Icons.tint(icon, ink))
+	var picture := Rect2(Vector2(x, (row_h - ICON) * 0.5), Vector2(ICON, ICON))
+	if _equipment != null and _trade.is_empty():
+		draw_texture_rect(_equipment, picture.grow(2.0), false)
+	else:
+		UiDraw.icon(self, Icons.texture(icon), picture, Icons.tint(icon, ink))
 	if gauge >= 0.0:
 		var centre := Vector2(x + ICON * 0.5, row_h * 0.5)
 		draw_arc(centre, ICON * 0.72, 0.0, TAU, 32, UiDraw.OUTLINE, 5.2, true)

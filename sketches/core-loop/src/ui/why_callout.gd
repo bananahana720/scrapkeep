@@ -6,6 +6,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -35,6 +36,10 @@ var _calm_left := 0.0
 
 
 static func callout_icons(id: String, held: Array) -> Array:
+	return _partners(id, held).map(Parts.icon_of)
+
+
+static func _partners(id: String, held: Array) -> Array:
 	var row := Synergies.row(id)
 	if not row.has("callout"):
 		return []
@@ -45,7 +50,7 @@ static func callout_icons(id: String, held: Array) -> Array:
 		if first == "":
 			first = part
 		else:
-			return [Parts.icon_of(first), Parts.icon_of(part)]
+			return [first, part]
 	return []
 
 
@@ -135,15 +140,17 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	var row := EventKinds.cause_row(id)
 	if row.is_empty():
 		return
-	var icons := callout_icons(id, game.run.parts)
-	if icons.is_empty():
+	var pair := _partners(id, game.run.parts)
+	if pair.is_empty():
 		return
 	_since[id] = 0.0
 	var piece := Piece.new()
 	piece.id = id
 	piece.shape = row.shape
 	piece.color = EventKinds.cause_color(id)
-	piece.part_icons = icons
+	piece.part_icons = pair.map(Parts.icon_of)
+	piece.marks = pair.map(EquipmentMarks.for_id)
+	piece.result = EquipmentMarks.for_id(id)
 	var key := USE_PREFIX + id
 	if profile != null and profile.uses(key) < NAME_USES:
 		piece.label = Synergies.row(id).name
@@ -195,7 +202,9 @@ func _place(piece: Piece, target: Node3D, at: Vector3) -> void:
 	var screen := get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 	var world := target.global_position + Vector3.UP if is_instance_valid(target) else at
 	var anchor := screen * 0.5
-	var cam: Camera3D = game.camera.cam if game.camera != null else null
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null and game.camera != null:
+		cam = game.camera.cam
 	if cam != null and cam.is_inside_tree() and not cam.is_position_behind(world):
 		anchor = cam.unproject_position(world)
 	var blocked: Array[Rect2] = []
@@ -212,6 +221,8 @@ class Piece extends Control:
 	var shape := ""
 	var color := Color.WHITE
 	var part_icons: Array = []
+	var marks: Array = []
+	var result: Texture2D
 	var label := ""
 	var age := 0.0
 
@@ -230,19 +241,16 @@ class Piece extends Control:
 		var ink := UiTokens.lift_contrast(color, fill)
 		var text := UiTokens.lift_contrast(color.lightened(0.35), fill)
 		UiDraw.pill(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5), fill, ink)
-		for i in 2:
-			var icon: String = part_icons[i]
-			var box := Rect2(17.0 + i * 44.0, 8.0, 24.0, 24.0)
-			draw_texture_rect(Icons.texture(icon), box, false, Icons.tint(icon, text))
-		draw_line(Vector2(46, 20), Vector2(56, 20), ink, 2.0)
-		draw_line(Vector2(51, 15), Vector2(51, 25), ink, 2.0)
-		draw_texture_rect(Icons.shape("arrow"), Rect2(93, 10, 20, 20), false, ink)
-		var snap := 1.0 if UiTokens.reduced_motion else ease(minf(age / SNAP_S, 1.0), 0.35)
-		var centre := Vector2(137, 20)
-		var radius := lerpf(12.0, 15.0, snap)
-		draw_circle(centre, radius, ink, true, -1.0, true)
-		draw_texture_rect(Icons.shape(shape), Rect2(centre - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, fill)
+		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
+		if result != null and marks.size() == 2 and not marks.has(null):
+			EquipmentMarks.draw_pair(self, Vector2(13, 22), marks, result, ink, pop)
+		else:
+			for i in part_icons.size():
+				var icon: String = part_icons[i]
+				var box := Rect2(17.0 + i * 44.0, 8.0, 24.0, 24.0)
+				draw_texture_rect(Icons.texture(icon), box, false, Icons.tint(icon, text))
+			draw_texture_rect(Icons.shape(shape), Rect2(121, 5, 30, 30), false, ink)
 		var font := UiFonts.bold()
-		var baseline := Vector2(10, 52)
+		var baseline := Vector2(10, 55)
 		draw_string_outline(font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x - 20.0, NAME_FONT, 2, UiDraw.OUTLINE)
 		draw_string(font, baseline, label, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x - 20.0, NAME_FONT, text)

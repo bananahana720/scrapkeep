@@ -2,6 +2,8 @@ extends SceneTree
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -432,72 +434,47 @@ func _opening_tags(menu: Node) -> void:
 	var prior_seed: int = _game.run.run_seed
 	var prior_panels := Array(_game.run.panels).duplicate()
 	var read = menu.build_read
-	read.set_process(false)
-	# The hard check: seed 203 puts the spool near the top edge when the pilot faces the player.
 	var eight := ["punch_rivet", "fin_plate", "splash_skirt", "ram_bumper",
 		"vent_louvre", "winch_drum", "hull_tile", "rope_spool"]
-	var first: Dictionary = await _tag_layout(menu, eight, 24, 203)
-	_t.check("R2 all eight opening tag bounds fit the 720p preview", first.count == eight.size() and first.room >= 0.0,
-		"%d boxes, %.2f px" % [first.count, first.room])
-	_t.check("R2 the opening tag bounds have at most one overlapping pair", first.overlaps.size() <= 1, str(first.overlaps))
-	# The wide read: every panel type at several seeds, because a seed moves where each part sits on
-	# the shell. Only tags on the near side of the shell count; the shell hides the rest in the game.
-	var every: Array = Panels.ROWS.keys()
-	var overlaps := []
-	var tight := []
+	# Count every fitted kind, even the ones on the back of the turning shell.
 	for seed_value in TAG_SEEDS:
-		var laid: Dictionary = await _tag_layout(menu, every, every.size() * 2, seed_value)
-		for pair in laid.overlaps:
-			overlaps.append("seed %d: %s" % [seed_value, pair])
-		if laid.count != every.size() or laid.room < 0.0:
-			tight.append("seed %d: %d boxes, %.2f px" % [seed_value, laid.count, laid.room])
-	_t.known_failure("R2 all %d opening tag bounds fit the 720p preview at every seed" % every.size(),
-		tight.is_empty(), "%d seeds" % TAG_SEEDS.size() if tight.is_empty() else "open problem, a tag leaves the view (px of room): " + "; ".join(tight))
-	_t.known_failure("R2 no two opening tags overlap, at every seed and panel type",
-		overlaps.is_empty(), "%d seeds" % TAG_SEEDS.size() if overlaps.is_empty() else "open problem, tags overlap at: " + "; ".join(overlaps))
+		for stack in [eight, Panels.ROWS.keys()]:
+			_game.run.run_seed = seed_value
+			_game.run.panels.assign(stack + stack + stack.slice(0, 4))
+			read.refresh(_game.run)
+			for screen in [SIZES[0], SHORT]:
+				menu.lay_build(screen)
+				for tick in 4:
+					await process_frame
+				_check_pins(read, Panels.counts(_game.run.panels), screen, seed_value)
 	_game.run.run_seed = prior_seed
-	_game.run.panels.clear()
-	_game.run.panels.append_array(prior_panels)
+	_game.run.panels.assign(prior_panels)
 	read.set_process(true)
 
 
-
-# Lays the Build preview for one ball and measures its tags on screen: how many there are, the least
-# room any near-side tag has inside the view, and which near-side pairs overlap.
-func _tag_layout(menu: Node, stack: Array, plates: int, seed_value: int) -> Dictionary:
-	var read = menu.build_read
-	_game.run.run_seed = seed_value
-	_game.run.panels.clear()
-	for i in plates:
-		_game.run.panels.append(String(stack[i % stack.size()]))
-	menu._show_build()
-	menu.lay_build(SIZES[0])
-	await process_frame
-	await process_frame
-	var view := read._frame.get_child(0) as SubViewport
-	var camera := view.get_camera_3d()
-	var centre: Vector3 = read._labels.global_position
-	var boxes: Array[Rect2] = []
-	var names: Array[String] = []
-	var overlaps := []
-	var room := INF
-	var count := 0
-	for tag: Label3D in read._labels.get_children():
-		count += 1
-		if (tag.global_position - centre).dot(camera.global_position - centre) <= 0.0:
+func _check_pins(read: Control, counts: Dictionary, screen: Vector2, seed_value: int) -> void:
+	var pins: Control = read.find_child("FittedPanels", true, false)
+	var tag := "R2 %d panels, seed %d at %dp" % [counts.size(), seed_value, int(screen.y)]
+	if not _t.check(tag + " each fitted kind has a pin", pins != null and pins.get_child_count() == counts.size()):
+		return
+	var frame := pins.get_global_rect()
+	var pilot := frame.grow_individual(-0.24 * frame.size.x, 0.0, -0.24 * frame.size.x, 0.0)
+	var occupied := [pilot]
+	var missing := counts.duplicate()
+	var collisions := []
+	for pin in pins.get_children():
+		var box: Rect2 = pin.get_global_rect()
+		if not frame.encloses(box) or not box.has_area() or occupied.any(func(other): return other.intersects(box)):
+			collisions.append(box)
+		occupied.append(box)
+		var mark: TextureRect = pin.get_child(0)
+		var count: Label = pin.get_child(1)
+		if count.get_theme_font_size("font_size") < UiTokens.CAPTION or not mark.texture is AtlasTexture:
 			continue
-		# The dummy renderer has no glyph bounds. Estimate the outlined billboard in screen space.
-		var font := tag.font if tag.font != null else ThemeDB.fallback_font
-		var size := font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.font_size)
-		var half := (size + Vector2.ONE * tag.outline_size * 2.0) * tag.pixel_size * 0.5
-		var corner := camera.global_basis.y * half.y - camera.global_basis.x * half.x
-		var a := camera.unproject_position(tag.global_position + corner)
-		var b := camera.unproject_position(tag.global_position - corner)
-		var box := Rect2(a, b - a)
-		room = minf(room, minf(minf(a.x, a.y), minf(view.size.x - b.x, view.size.y - b.y)))
-		for earlier in boxes.size():
-			if boxes[earlier].intersects(box):
-				overlaps.append("%s over %s" % [names[earlier], tag.text])
-		boxes.append(box)
-		names.append(tag.text)
-	return {"count": count if view.size == BuildRead.VIEW else -1, "room": room, "overlaps": overlaps}
+		for id in missing.keys():
+			var fitted := EquipmentMarks.for_id(id) as AtlasTexture
+			if fitted != null and mark.texture.atlas == fitted.atlas and mark.texture.region == fitted.region and count.text == "×%d" % counts[id]:
+				missing.erase(id)
+				break
+	_t.check(tag + " all pictures match their fitted counts", missing.is_empty(), str(missing))
+	_t.check(tag + " every pin fits without covering a neighbour or the pilot", collisions.is_empty(), str(collisions))

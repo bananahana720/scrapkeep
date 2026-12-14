@@ -9,7 +9,7 @@ const Push := preload("res://tests/workshop/push.gd")
 # hooks: stage 1's Warden gates (world-one builds open the pick at the stage-1 visit), the barge docked, the ball rolled into the cradle.
 #   - The catch opens the next upgrade pick over the throw, paused. Moss's greeting
 #     (world.bay_bark) is set in his bubble but not drawn while the pick is up (PF-30).
-#   - A key takes the pick, the greeting shows, and the throw carries on aboard.
+#   - A key takes the pick, the slot confirms it, and the greeting resumes on the ride aboard.
 #   - Rolling up to Moss's hatch slowly opens the counter by itself and parks the ball;
 #     the talk key shows, and T gets a beat.
 #   - Esc leaves; parked in reach again, the counter waits until the ball has rolled away.
@@ -24,6 +24,7 @@ var _failures := 0
 var _phase := "boot"
 var _clock := 0.0
 var _caught := false
+var _greeting := ""
 
 
 func _initialize() -> void:
@@ -77,19 +78,26 @@ func _process(delta: float) -> bool:
 				return _finish("the bay never docked; flow %s" % _game.flow.state_name())
 		"catch":
 			if _caught and _clock > 0.2 and _ws.pick.is_open():
-				var greeting: String = _game.world.bay_bark.get("text", "")
+				_greeting = _game.world.bay_bark.get("text", "")
 				_report("the catch opens the pick", paused and _game.get_meta("menu_held", false) and _ws.pick.depth == 2,
 					"pick open at depth %d, paused %s, held %s" % [_ws.pick.depth, paused, _game.get_meta("menu_held", false)])
-				_report("Moss's greeting waits behind it", greeting != "" and _ws.bubble.text == greeting and not _ws.bubble.visible,
-					"bubble \"%s\" for the bark \"%s\", drawn %s" % [_ws.bubble.text, greeting, _ws.bubble.visible])
+				_report("Moss's greeting waits behind it", _greeting != "" and _ws.bubble.text == _greeting and not _ws.bubble.visible,
+					"bubble \"%s\" for the bark \"%s\", drawn %s" % [_ws.bubble.text, _greeting, _ws.bubble.visible])
 				Push.key(root, KEY_1)
 				_report("a key takes it", player.tree.path().size() == 2 and not paused and not _ws.pick.is_open(),
 					"path %s, paused %s" % [player.tree.path(), paused])
-				_report("the greeting shows once the pick is gone", _ws.bubble.text == greeting and _ws.bubble.visible,
+				_report("the slot confirms before Moss speaks", _game.hud.kit_confirming() and _ws.bubble.text == _greeting and not _ws.bubble.visible,
 					"bubble \"%s\", drawn %s" % [_ws.bubble.text, _ws.bubble.visible])
-				_next("aboard")
+				_next("greeting")
 			elif _clock > 6.0:
 				return _finish("caught %s, pick open %s" % [_caught, _ws.pick.is_open()])
+		"greeting":
+			if _ws.bubble.showing():
+				_report("Moss delivers the saved greeting", not _game.hud.holding_dialogue() and _ws.bubble.text == _greeting,
+					"bubble \"%s\" after %.2fs" % [_ws.bubble.text, _clock])
+				_next("aboard")
+			elif _clock > 6.0:
+				return _finish("Moss never delivered the greeting")
 		"aboard":
 			if _game.world.ride == null and _bay().on_deck(player.ball_position()) and player.state.grounded:
 				_park_by_moss()

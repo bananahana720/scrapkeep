@@ -5,6 +5,8 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
@@ -20,7 +22,7 @@ const SLOT := 88.0
 const NOTCH := 9.0
 const WIDTH := 340.0
 const HEIGHT := 390.0
-const SKIP_PROMPT := "Take it or skip. No reroll."
+const SKIP_PROMPT := "Swap once"
 const FOCUS_SNAP_S := 0.105
 const STAMP_SNAP_S := 0.11
 
@@ -34,7 +36,7 @@ var _piece := ""
 var _effect := ""
 var _glint := 0.0
 var _set_piece: Label
-var _skip_prompt: Label
+var _skip_prompt: ChoiceButton
 var _taken := false
 var _lift := 0.0
 var _focus_t := 0.0
@@ -81,7 +83,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_effect = WorldOneCards.effect_line(node, world_one, shell)
 	_piece = WorldOneCards.set_piece_line(node, set_piece_table, pilot)
 	accessibility_description = _effect if _piece.is_empty() else "%s\n%s" % [_effect, _piece]
-	if node.has("icon") and offer_kind == UpgradeTree.OFFER_PAIR:
+	if node.has("icon"):
 		_art = KitArt.for_node(node_id())
 	custom_minimum_size = Vector2(WIDTH, HEIGHT) if _art.is_empty() else KitArt.SIZE
 	pivot_offset = custom_minimum_size * 0.5
@@ -98,6 +100,14 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_slot.border_width = 3.0
 	_slot.bg_color = Color(_slot.bg_color, 0.0)
 	_slot.fade = 0.0
+	if offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP:
+		_skip_prompt = ChoiceButton.new("skip", "pad_dr" if Glyphs.is_pad() else "key_2", SKIP_PROMPT)
+		_skip_prompt.mouse_entered.connect(func():
+			if not disabled:
+				_skip_prompt.grab_focus())
+		add_child(_skip_prompt)
+		_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 	if not _art.is_empty():
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
 		_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
@@ -118,9 +128,6 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_set_piece = _text(_piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
 	_set_piece.visible = _piece != ""
 	box.add_child(_set_piece)
-	_skip_prompt = _text(SKIP_PROMPT if offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP else "", UiTokens.BODY, Palette.AMBER)
-	_skip_prompt.visible = offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP
-	box.add_child(_skip_prompt)
 
 
 func mark_taken() -> void:
@@ -145,6 +152,10 @@ func set_piece_text() -> String:
 
 func set_piece_visible() -> bool:
 	return not _piece.is_empty() if not _art.is_empty() else _set_piece != null and _set_piece.visible
+
+
+func swap_button() -> ChoiceButton:
+	return _skip_prompt
 
 
 func skip_prompt_text() -> String:

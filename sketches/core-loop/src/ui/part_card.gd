@@ -1,5 +1,7 @@
 extends RefCounted
 
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const OfferEffect := preload("res://src/ui/offer_effect.gd")
 const Art := preload("res://src/ui/choice_pictures.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -10,22 +12,27 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
 const SIZE := Vector2(350, 364)
-const FRAMES := {
-	"chain_arc": Art.CHAIN, "hot_rivets": Art.RIVETS, "long_barrel": Art.BARREL,
-	"rivet_plating": Art.SHIELD, "cogs": Art.COGS, "core": Art.CORE,
-	"loose_trigger": Art.TRIGGER, "double_feed": Art.FEED, "focus_lens": Art.FOCUS,
-	"slag_rounds": Art.SLAG, "cross_split": Art.CROSS, "magnet_spool": Art.MAGNET,
-	"spiral_wave": Art.VORTEX,
-}
+const FRAMES := Art.STARTERS
 
 
 static func for_id(id: String) -> Dictionary:
-	return Art.face(FRAMES[id]) if FRAMES.has(id) else {}
+	if FRAMES.has(id):
+		return Art.face(FRAMES[id])
+	var mark := EquipmentMarks.for_id(id)
+	if mark == null:
+		return {}
+	return {"mark": mark, "ink": Palette.SODIUM, "shadow": Color("102333"), "stamps": EquipmentMarks.forged_stamps(id)}
 
 
 static func face(item: Dictionary) -> Dictionary:
 	var art := for_id(item.id)
-	var part := Parts.row(item.part) if item.has("part") else {}
+	if art.is_empty():
+		return {}
+	if not art.has("picture"):
+		art["effect"] = OfferEffect.compare(item.id, [])
+		art["extra"] = ""
+		return art
+	var part := Parts.row(item.get("part", item.id))
 	art["effect"] = _effect(item, part)
 	art["extra"] = ""
 	if part.has("punch"):
@@ -60,6 +67,19 @@ static func _gain(factor: float) -> String:
 	return "+%d%%" % roundi((factor - 1.0) * 100.0)
 
 
+# The radial teeth leave room for an item's silhouette and for the two corner stamps.
+static func draw_socket(canvas: Control, plate: Rect2, mark: Texture2D, tint: Color) -> void:
+	var hub := plate.get_center()
+	var diameter := minf(plate.size.x, plate.size.y)
+	var radius := diameter * 0.47
+	canvas.draw_circle(hub, radius, Color(tint, 0.14 * tint.a))
+	for i in 8:
+		var ray := Vector2.RIGHT.rotated(TAU * i / 8.0 + 0.19)
+		canvas.draw_line(hub + ray * radius * 0.65, hub + ray * radius, Color(tint, 0.33 * tint.a), radius * 0.055, true)
+	var side := diameter * 0.85
+	canvas.draw_texture_rect(mark, Rect2(hub - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(Color.WHITE, tint.a))
+
+
 static func draw_reroll(canvas: Control, at: Vector2, available: bool) -> void:
 	var ink := Palette.SODIUM if available else UiTokens.disabled(Palette.LEDGER_CREAM)
 	UiDraw.badge_circle(canvas, at, 15.0, Palette.CHARCOAL, ink)
@@ -77,9 +97,13 @@ static func draw_face(canvas: Control, rect: Rect2, art: Dictionary, title: Stri
 	var origin := rect.position
 	var picture := Rect2(origin + Vector2(12, 12), Vector2(326, 213))
 	canvas.draw_rect(rect.grow(-11.0), art.shadow)
-	canvas.draw_texture_rect(art.picture, picture, false)
-	if lit and clock > 0.0:
-		KitArt.glint(canvas, art, clock, picture)
+	if art.has("picture"):
+		canvas.draw_texture_rect(art.picture, picture, false)
+		if lit and clock > 0.0:
+			KitArt.glint(canvas, art, clock, picture)
+	else:
+		draw_socket(canvas, picture, art.mark, art.ink)
+		EquipmentMarks.draw_stamps(canvas, picture.grow(-24.0), art.stamps, 28.0)
 	canvas.draw_rect(picture, UiDraw.OUTLINE, false, 2.0)
 	canvas.draw_line(Vector2(picture.position.x, picture.end.y), picture.end, edge, 3.0)
 	if not art.extra.is_empty():
@@ -95,5 +119,6 @@ static func draw_face(canvas: Control, rect: Rect2, art: Dictionary, title: Stri
 	canvas.draw_string(font, origin + Vector2(98, 255), title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Palette.LEDGER_CREAM)
 	var strip := Rect2(origin + Vector2(22, 267), Vector2(306, 40))
 	canvas.draw_colored_polygon(UiDraw.chamfer_poly(strip, 5.0), Color("0b111880"))
-	KitArt.draw_effect(canvas, strip, art.effect, art.ink)
+	if not art.effect.is_empty():
+		KitArt.draw_effect(canvas, strip, art.effect, art.ink)
 	KitArt.draw_pick_key(canvas, origin + Vector2(rect.size.x * 0.5, 331), 146.0, key, lit, 1.0)

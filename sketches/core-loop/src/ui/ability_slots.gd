@@ -4,6 +4,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
@@ -14,6 +15,8 @@ const ROLES := {"weapon": "weapon", "movement": "move", "special": "special", "s
 	"ultimate": "ult"}
 
 var _warned := false
+var _rack_id := ""
+var _rack_mark: Texture2D
 var _path: Array[String] = []
 var _fitted: Array[Dictionary] = []
 
@@ -43,6 +46,11 @@ func slots(game, arriving: Texture2D = null) -> Array:
 		var record: Dictionary = rack.slot_record()
 		if not record.is_empty():
 			record["key"] = Glyphs.of("active")
+			if _rack_id != record.id:
+				_rack_id = record.id
+				_rack_mark = EquipmentMarks.for_id("active:" + _rack_id.trim_prefix("active_"))
+			if _rack_mark != null:
+				record["gear_mark"] = _rack_mark
 			out.append(record)
 	if valid(out):
 		return out

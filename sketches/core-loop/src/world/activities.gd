@@ -965,7 +965,6 @@ func _trade_sign(s: Site) -> String:
 	for device in s.trade_devices:
 		if device.sign_words() != "":
 			lines.append(device.sign_words())
-	lines.append("Hold at a device")
 	return "\n".join(lines)
 
 

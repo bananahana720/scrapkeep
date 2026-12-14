@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
 # Waking a told-on-wake maker trick says so (world 1 design pass, 9 Nov: "Finishing a part set
@@ -10,7 +11,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 # second distinct piece of a maker, gained in play, raises one "Set complete" banner with the
 # trick's name and its one line, edged in the trick's colour.
 # 1. One piece raises nothing; the second raises build.set_completed once, with the trick's row.
-# 2. The banner shows that name, line, kicker and colour.
+# 2. The trick's emblem carries completion with the same name and line. The kicker is spoken.
 # 3. A third piece, and selling a piece and taking it back, raise nothing: once per run.
 # 4. A recompute with no gain (a resume or a retry restoring a held trick) raises nothing.
 # 5. In cards mode the first showing ever is the card and the next run's is the small banner,
@@ -90,11 +91,17 @@ func _check() -> void:
 		guard += 1
 		banner.dismiss(false)
 		banner.show_next()
+	var panel: PanelContainer = banner.find_children("*", "PanelContainer", true, false).front()
+	var category: Label = panel.find_child("Category", true, false)
+	var detail: Label = panel.find_child("Description", true, false)
+	var card_mark: Texture2D = banner.emblem()
+	var expected := EquipmentMarks.for_id(SET)
 	_t.check("the banner names the set, in its colour", guard == 1 and banner.showing() and banner.last_title == row["name"]
-		and banner._body.text == row["text"] and banner._kicker.text.begins_with("SET COMPLETE")
-		and banner._style.border_color.is_equal_approx(row["color"]) and banner.shown > shown_before,
-		"title '%s', body '%s', kicker '%s', edge %s vs %s" % [banner.last_title, banner._body.text, banner._kicker.text,
-			banner._style.border_color, row["color"]])
+		and detail.text == row["text"] and not category.visible
+		and panel.accessibility_name.begins_with("SET COMPLETE") and card_mark is AtlasTexture
+		and card_mark.atlas == expected.atlas and card_mark.region == expected.region
+		and panel.get_theme_stylebox("panel").border_color.is_equal_approx(row["color"]) and banner.shown > shown_before,
+		"title '%s', card image %s, edge %s" % [banner.last_title, card_mark, panel.get_theme_stylebox("panel").border_color])
 	_t.check("the first showing ever is the card", banner.last_style == "card" and banner.profile.discovered("set:" + SET),
 		"style '%s'" % banner.last_style)
 	run.add_part(FOURTH, "test")
@@ -111,13 +118,12 @@ func _check() -> void:
 	_game.presentation._on_set_completed(SET, row["name"], row["text"], row["color"])
 	_t.check("a later run's completion shows the small banner", banner.showing() and banner.last_style == "banner"
 		and banner.last_title == row["name"] and banner.shown == shown_mid + 1, "style '%s', shown %d to %d" % [banner.last_style, shown_mid, banner.shown])
-	# A banner straight after a card kept the card's trim and lost its whole line (seen in the
-	# 9 Nov captures); the icon wears the set's colour like the edge.
-	var icon_pixel: Color = banner._icon.texture.get_image().get_pixel(32, 32)
-	_t.check("the small banner keeps its line and wears the set's colour", banner._body.visible and banner._body.text == row["text"]
-		and banner._body.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and banner._body.max_lines_visible == -1
-		and Color(icon_pixel.r, icon_pixel.g, icon_pixel.b).is_equal_approx(Color(row["color"].r, row["color"].g, row["color"].b)),
-		"body '%s', overrun %d, icon %s vs %s" % [banner._body.text, banner._body.text_overrun_behavior, icon_pixel, row["color"]])
+	var picture: Texture2D = banner.emblem()
+	_t.check("the small banner keeps the full line, set picture and coloured edge", detail.visible and detail.text == row["text"]
+		and detail.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and detail.max_lines_visible == -1
+		and picture is AtlasTexture and picture.atlas == expected.atlas and picture.region == expected.region
+		and panel.get_theme_stylebox("panel").border_color.is_equal_approx(row["color"]) and not category.visible,
+		"icon %s, edge %s" % [picture, panel.get_theme_stylebox("panel").border_color])
 	banner.dismiss(true)
 	banner.show_discovery(row["name"], "build", row["text"], "Synergy", "set:" + SET)
 	_t.check("an ordinary repeat discovery still shows nothing", not banner.showing() and banner.queued() == 0,

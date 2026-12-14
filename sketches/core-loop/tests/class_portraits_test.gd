@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const PORTRAITS := {"pylon_engineer": "cls_sable", "runner_gunner": "cls_rivet", "demolitions_caster": "cls_kest",
 	"tarn": "cls_tarn", "tally": "cls_tally", "remembered_cannon": "cls_cannon", "line_splicer": "cls_patch"}
 const NEW_GLYPHS := {"cls_tarn": "cross", "cls_tally": "square", "cls_cannon": "lane", "cls_patch": "wave"}
@@ -27,9 +28,20 @@ func _initialize() -> void:
 		var texture := Icons.texture(id)
 		t.check("texture " + id, texture != null and Icons.from_file(id), "SVG loaded, no procedural fallback")
 		var card := ClassCard.new(def)
-		t.check("card " + id, card._glyph.texture == texture and card._glyph.modulate == Color.WHITE
-			and card._glyph.custom_minimum_size.x >= SIDE and card._glyph.custom_minimum_size.y >= SIDE,
+		var heading := card.name_label().get_parent()
+		var name_color := card.name_label().get_theme_color("font_color")
+		var dim := Color(0.78, 0.78, 0.78)
+		t.check("another pilot has focus " + id, UiTokens.contrast(name_color * dim, UiTokens.INK * dim) >= 4.5,
+			"the dimmed pilot name is still legible")
+		var glyph: TextureRect = heading.find_children("*", "TextureRect", false, false).front()
+		t.check("card " + id, glyph.texture == texture and glyph.modulate == Color.WHITE
+			and glyph.custom_minimum_size.x >= SIDE and glyph.custom_minimum_size.y >= SIDE,
 			"portrait keeps its colours and minimum 28 px size")
+		card.set_locked(true, "Find the cage")
+		var lock = heading.get_children().filter(func(item): return item is ClassCard.LockGlyph).front()
+		t.check("locked " + id, lock.visible and lock.portrait == texture
+			and lock.custom_minimum_size == glyph.custom_minimum_size,
+			"keep the pilot visible and the name still when the lock clears")
 		card.free()
 		var image := Image.new()
 		var error := image.load_svg_from_buffer(FileAccess.get_file_as_bytes(path), float(SIDE) / Icons.SIZE)

@@ -6,6 +6,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
@@ -20,6 +21,7 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 
 const KEY_H := 28.0
 const MIN_ICON_SIDE := 28.0
+const PORTRAIT := 48.0
 const HEIGHT := 660.0
 const PAD := 18.0
 const PREVIEW_H := 260.0
@@ -48,15 +50,19 @@ void fragment() {
 
 
 class LockGlyph extends Control:
-	var tint := Color.WHITE
+	var portrait: Texture2D
 
 	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		draw_arc(Vector2(w * 0.5, h * 0.4), w * 0.24, PI, TAU, 16, tint, 3.0)
-		draw_line(Vector2(w * 0.26, h * 0.4), Vector2(w * 0.26, h * 0.5), tint, 3.0)
-		draw_line(Vector2(w * 0.74, h * 0.4), Vector2(w * 0.74, h * 0.5), tint, 3.0)
-		draw_rect(Rect2(w * 0.14, h * 0.48, w * 0.72, h * 0.44), tint)
+		var w := minf(size.x, size.y)
+		var at := size * 0.5
+		if portrait != null:
+			draw_texture_rect(portrait, Rect2(at - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, Color("a9b7ce"))
+		var radius := maxf(10.0, w * 0.29)
+		var pin := at + Vector2.ONE * w * 0.28
+		draw_circle(pin, radius + 1.0, UiDraw.OUTLINE)
+		draw_arc(pin - Vector2.DOWN * radius * 0.17, radius * 0.34, PI, TAU, 16, Palette.LEDGER_CREAM, 2.0, true)
+		draw_rect(Rect2(pin - Vector2(0.55, 0.2) * radius, Vector2(1.1, 0.84) * radius), Palette.SODIUM)
+		draw_circle(pin + Vector2.DOWN * radius * 0.16, 1.6, UiDraw.OUTLINE)
 
 
 class Swatch extends Control:
@@ -84,6 +90,7 @@ var openness := 0.0
 var preview
 var _details: Array[CanvasItem] = []
 var _cells: Array = []
+var _compact_moves: Array[String] = []
 var _box: VBoxContainer
 var _fade_rect: ColorRect
 var _preview_h := PREVIEW_H
@@ -184,6 +191,9 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	_tradeoff.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_details.append(_tradeoff)
 	if _compact:
+		for record in ClassKit.card_keys(def):
+			if record.row == "bar":
+				_compact_moves.append(record.icon)
 		_apply()
 		return
 	var moves := VBoxContainer.new()
@@ -265,6 +275,7 @@ func reset() -> void:
 	_shake = 0.0
 	rotation = 0.0
 	_apply()
+	queue_redraw()
 	if preview != null:
 		preview.reset()
 
@@ -387,6 +398,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	if _alt_row != null:
 		_alt_row.visible = not locked and owns_alt()
 	_apply()
+	queue_redraw()
 
 
 func bind_profile(profile, sitting := false) -> void:
@@ -471,6 +483,7 @@ func _refresh_alt_cells(current: String) -> void:
 			var words := String(rec["words"])
 			cell["words"] = words
 			cell["label_node"].text = _move_name(words)
+	queue_redraw()
 
 
 func paint_options() -> Array:
@@ -599,20 +612,25 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	glyph.modulate = Icons.tint(icon_id, color) if portrait else color
 	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	glyph.custom_minimum_size = Vector2(MIN_ICON_SIDE, MIN_ICON_SIDE)
+	var available := width - 2.0 * PAD - 8.0 - (2.0 * KEY_H if _compact else 0.0)
+	var side := clampf(available - UiFonts.width(def.display_name, UiTokens.LABEL), MIN_ICON_SIDE, 38.0 if _compact else PORTRAIT)
+	glyph.custom_minimum_size = Vector2.ONE * side
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(glyph)
 	_lock = LockGlyph.new()
-	_lock.tint = Palette.SLATE
+	_lock.portrait = glyph.texture
 	_lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_lock.custom_minimum_size = Vector2(28.0, 28.0)
+	_lock.custom_minimum_size = Vector2.ONE * side
 	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lock.visible = false
 	row.add_child(_lock)
 	var font_size := UiTokens.HEADING
-	if _compact or UiFonts.bold().get_string_size(def.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 38.0 > width - 2.0 * PAD:
+	if _compact or UiFonts.width(def.display_name, font_size) + side > available:
 		font_size = UiTokens.LABEL
-	var name_label := _text(def.display_name, font_size, color)
+		while font_size > UiTokens.CAPTION and UiFonts.width(def.display_name, font_size) + side > available:
+			font_size -= 1
+	# A neighbour taking focus dims the whole card, including the pilot's name.
+	var name_label := _text(def.display_name, font_size, UiTokens.lift_contrast(color, Palette.CHARCOAL, 7.0))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label = name_label
@@ -753,13 +771,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
 	rotation = 0.0 if reduced_motion else sin(_shake * 70.0) * 0.035 * (_shake / SHAKE)
-	openness = move_toward(openness, 1.0 if is_open() else 0.0, delta * RATE * (0.35 + openness))
+	var before := openness
+	var target := 1.0 if is_open() else 0.0
+	openness = target if reduced_motion else move_toward(openness, target, delta * RATE * (0.35 + openness))
 	if _swatch != null:
 		_swatch.mouse_filter = Control.MOUSE_FILTER_STOP if openness > 0.5 else Control.MOUSE_FILTER_IGNORE
 	if _alt_button != null:
 		_alt_button.mouse_filter = Control.MOUSE_FILTER_STOP if openness > 0.5 else Control.MOUSE_FILTER_IGNORE
 	_apply()
-	queue_redraw()
+	if before != openness:
+		queue_redraw()
 
 
 func _apply() -> void:
@@ -809,6 +830,8 @@ func _draw() -> void:
 	if def == null:
 		return
 	_backdrop(tint)
+	if locked or openness < 0.5:
+		_draw_kit(tint, 0.94 if locked else 1.0 - smoothstep(0.0, 0.5, openness))
 	if _compact:
 		return
 	var level := ClassKit.difficulty(def)
@@ -823,3 +846,28 @@ func _draw() -> void:
 	var icon_at := Vector2(right - (ClassKit.DIFFICULTY_MAX - 1) * PIP * 2.4 - PIP * 2.0 - 22.0, PAD + KEY_H * 0.5 - 11.0)
 	draw_texture_rect(Icons.texture("res_difficulty"), Rect2(icon_at, Vector2(22.0, 22.0)), false,
 		Icons.tint("res_difficulty", Color(Palette.SAND, 0.8)))
+
+
+# Closed cards keep the four equipped moves side by side, in the same order as the HUD.
+func _draw_kit(tint: Color, alpha: float) -> void:
+	var count := ClassKit.BAR_ROW.size()
+	var top := size.y - PAD - TRADEOFF_H if _compact else _box.position.y + _line.position.y + _line.size.y
+	var pad := minf((size.x - 2.0 * PAD) / count, 59.0)
+	if (_compact_moves.size() if _compact else _cells.size()) < count:
+		return
+	var side := minf(pad * 0.86, size.y - PAD - top - UiTokens.GAP_XS)
+	if side < MIN_ICON_SIDE:
+		return
+	var middle := Vector2(size.x * 0.5, (size.y + top - PAD) * 0.5)
+	var length := Vector2.RIGHT * (count * 0.5 * pad)
+	draw_line(middle - length, middle + length, Color(tint, alpha * 0.65), 3.0, true)
+	for i in count:
+		var at := middle + Vector2.RIGHT * (i - (count - 1) * 0.5) * pad
+		var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+		var corners := UiDraw.chamfer_poly(rect, side * (0.36 if i == count - 1 else 0.14))
+		draw_colored_polygon(corners, Color(UiDraw.OUTLINE, alpha))
+		corners.append(corners[0])
+		draw_polyline(corners, Color(tint, alpha * 0.8), 2.0, true)
+		var mark: String = _compact_moves[i] if _compact else _cells[i].icon
+		var color := Icons.tint(mark, tint)
+		draw_texture_rect(Icons.texture(mark), rect.grow(-side * 0.12), false, Color(color, alpha))

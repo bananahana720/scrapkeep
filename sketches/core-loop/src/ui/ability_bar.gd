@@ -160,6 +160,18 @@ func pip_fills(entry: Dictionary) -> Array[float]:
 	return fills
 
 
+# A filled section is a use in reserve. A partial section shows progress toward the next one.
+func charge_sections(entry: Dictionary) -> Array[float]:
+	var reason := slot_reason(entry)
+	var fills := pip_fills(entry)
+	if reason == "clock" and not fills.is_empty():
+		var next := clampi(int(entry.charges), 0, fills.size() - 1)
+		fills[next] = clampf(1.0 - float(entry.cooldown_frac), 0.0, 1.0)
+	if reason == "" and fills.size() <= 1 and not entry.has("gear_mark"):
+		fills.clear()
+	return fills
+
+
 static func bar_size(count := NUMBERED + 2) -> Vector2:
 	var n := clampi(count, 1, NUMBERED)
 	var chips := maxi(count - NUMBERED, 0)
@@ -585,7 +597,10 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 				hand_centres.append(centre)
 		var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
 		var icon: String = entry["icon"]
-		if entry.has("kit_mark"):
+		if entry.has("gear_mark"):
+			var light := 0.58 if state == "cooling" else icon_alpha
+			tex_calls.append([entry.gear_mark, rect.grow(-scale), Color(Color.WHITE, light), Rect2()])
+		elif entry.has("kit_mark"):
 			tex_calls.append([entry.kit_mark, rect.grow(-1.5 * scale), Color(Color.WHITE, icon_alpha), Rect2()])
 		else:
 			tex_calls.append([Icons.texture(icon), rect.grow(-1.5 * scale), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
@@ -631,27 +646,9 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			tex_calls.append([Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint), Rect2()])
 		if not key_hidden(entry):
 			cap_calls.append([key_centre, entry["key"], look, KEY_H * scale])
-		var fills := pip_fills(entry)
-		var max_charges := fills.size()
-		if max_charges > 1 or reason == "empty":
-			var step_x := PIP * 3.0
-			var y := SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP
-			var tex: Texture2D = Icons.shape(motif)
-			var ts: Vector2 = tex.get_size() if tex != null else Vector2.ZERO
-			for c in max_charges:
-				var at := Vector2(key_centre.x + (c - (max_charges - 1) * 0.5) * step_x, y)
-				var pip := Rect2(at - Vector2(PIP, PIP) * 1.3, Vector2(PIP, PIP) * 2.6)
-				var fill := fills[c]
-				if fill >= 0.999:
-					tex_calls.append([tex, pip, tint, Rect2()])
-				else:
-					tex_calls.append([tex, pip, Color(tint, 0.25), Rect2()])
-					if fill > 0.01 and ts.x > 0.0 and ts.y > 0.0:
-						var fill_h := pip.size.y * fill
-						var dst := Rect2(Vector2(pip.position.x, pip.end.y - fill_h), Vector2(pip.size.x, fill_h))
-						var src_h := ts.y * fill
-						var src := Rect2(Vector2(0.0, ts.y - src_h), Vector2(ts.x, src_h))
-						tex_calls.append([tex, dst, tint, src])
+		var sections := charge_sections(entry)
+		if not sections.is_empty():
+			_draw_reserve(key_centre.x, SLOT * scale, sections, state)
 	# Emit batched passes by primitive/material family
 	for ur in unavail_rects:
 		draw_rect(ur, Color(Palette.VERDIGRIS, 0.45))
@@ -695,6 +692,24 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			draw_circle(hc, HAND * 1.3, fleet_edge)
 	for cc in cap_calls:
 		_draw_cap(cc[0], cc[1], cc[2], cc[3])
+
+
+func _draw_reserve(x: float, span: float, fills: Array[float], state: String) -> void:
+	var centre := Vector2(x, SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP)
+	var gap := minf(3.0, span * 0.3 / fills.size())
+	var width := (span - 2.0 - gap * (fills.size() - 1)) / fills.size()
+	var rail := Rect2(centre - Vector2(span * 0.5, 4.5), Vector2(span, 9.0))
+	draw_rect(rail, UiDraw.OUTLINE)
+	var full := Palette.LEDGER_CREAM if state == "ready" else tint
+	for i in fills.size():
+		var slot := Rect2(rail.position + Vector2(1.0 + (width + gap) * i, 1.5), Vector2(width, 6.0))
+		draw_rect(slot, Color("4b5263"))
+		if fills[i] <= 0.0:
+			continue
+		slot.size.x *= fills[i]
+		draw_rect(slot, full if fills[i] >= 0.999 else Palette.SODIUM)
+		if fills[i] < 0.999:
+			draw_rect(Rect2(slot.end - Vector2(1.0, 7), Vector2(2, 8)), Palette.LEDGER_CREAM)
 
 
 func _slot_rect(entry: Dictionary, rect: Rect2) -> Rect2:

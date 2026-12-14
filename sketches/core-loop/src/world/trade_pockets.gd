@@ -26,7 +26,7 @@ const CONTRACT_META := "w50_trade_contracts"
 const CONTRACTS := {
 	OVERTIME_CONTRACT: {
 		"id": OVERTIME_CONTRACT,
-		"name": "Overtime Contract",
+		"name": "Double Shift",
 		"family": "risk",
 		"interior_base": "scrap_counter",
 		"time_limit_s": 45.0,
@@ -161,7 +161,7 @@ static func stage_contract_devices(stage: int, run_seed: int, at: Vector2) -> Ar
 
 static func door_words(offer: Dictionary, counter: String) -> String:
 	var row: Dictionary = DOOR_WORDS[String(offer.family)]
-	return "%s: %s\n%s" % [row.name, counter, row.line]
+	return "%s · %s\n%s" % [row.name, counter, row.line]
 
 static func is_risky_offer(offer: Dictionary) -> bool:
 	return String(offer.get("family", "safe")) == "risk" \
@@ -185,9 +185,10 @@ static func devices(offer: Dictionary) -> Array:
 	var stage := int(offer.get("stage", 1))
 	var chest_tier := 1 if not risk else maxi(2, int(offer.get("tier", 1)))
 	var rarities := reward_rarities_for(offer, stage)
-	return [{"device": "blood_shrine" if risk else "healing_ward", "tier": 1,
+	var counter := String(offer.get("interior_id", ""))
+	return [{"device": "blood_shrine" if risk else "healing_ward", "tier": 1, "counter": counter,
 		"pay": "health" if risk else "cores", "owner": owner, "rarities": rarities, "high_impact": risk},
-		{"device": "trade_chest", "tier": chest_tier, "pay": "health" if risk else "cogs",
+		{"device": "trade_chest", "tier": chest_tier, "counter": counter, "pay": "health" if risk else "cogs",
 		"owner": owner, "rarities": rarities, "high_impact": risk}]
 
 static func curse_tier(rng: RandomNumberGenerator) -> int:

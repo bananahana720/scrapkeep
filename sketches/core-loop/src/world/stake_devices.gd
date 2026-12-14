@@ -233,7 +233,7 @@ static func offer_words(o: Dictionary) -> String:
 			win = "%d scrap" % int(o["win"])
 		_:
 			win = "%d HP" % int(o["win"])
-	return "%s %s: %s" % [o["verb"], price, win]
+	return "%s %s for %s" % [o["verb"], price, win]
 
 
 func _init() -> void:
@@ -257,6 +257,8 @@ func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
 	var marks: bool = ctx_ref.tuning != null and ctx_ref.tuning.option("marked_hull") == "on"
 	offer = make_offer(kind, int(spec_ref.get("tier", 1)), String(spec_ref.get("pay", pays(kind)[0])), ctx_ref.run, rng, marks)
 	super.setup(ctx_ref, system_ref, spec_ref)
+	if not spec.has("risk"):
+		prompt.set_trade(offer, String(spec.get("contract", spec.get("counter", ""))))
 
 
 func build() -> void:
@@ -327,7 +329,7 @@ func words() -> String:
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
-		return "Raise stake: +1 Warden roll"
+		return "Raise for +1 Warden roll"
 	return offer_words(offer)
 
 

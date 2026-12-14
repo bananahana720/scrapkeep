@@ -5,7 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
-const PartCard := preload("res://src/ui/part_card.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitTransfer := preload("res://src/ui/kit_transfer.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
@@ -13,10 +13,12 @@ const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const KeycapView := preload("res://src/ui/keycap_view.gd")
 
 
 signal chosen(index: int)
 signal later
+signal swap_requested
 
 const FADE_OUT := 0.22
 const POP := KitTransfer.POP
@@ -36,8 +38,10 @@ var _taken_emblem := {}
 var _offered: Array = []
 var _row: HBoxContainer
 var _later: ChoiceButton
+var _swap: ChoiceButton
 var _parts: Button
 var _part_icons: HBoxContainer
+var _parts_key: KeycapView
 var _foot: HBoxContainer
 var _tween: Tween
 var _open := false
@@ -116,6 +120,10 @@ func _process(delta: float) -> void:
 	var back := "pad_b" if Glyphs.is_pad() else "key_esc"
 	if _later.key != back:
 		_later.set_key(back)
+		if _parts_key != null:
+			_parts_key.set_key(Glyphs.notes())
+		if _swap != null:
+			_swap.set_key("pad_dr" if Glyphs.is_pad() else "key_2")
 		for card in cards():
 			card.queue_redraw()
 
@@ -140,7 +148,13 @@ func parts_button() -> Button:
 	return _parts
 
 
-func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: Color) -> void:
+func read_parts() -> void:
+	if _open and _parts.visible:
+		_finish_deal()
+		_parts.pressed.emit()
+
+
+func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: Color, offer_kind := TreeCard.UpgradeTree.OFFER_PAIR) -> void:
 	_generation += 1
 	_open = true
 	_pad_ready = false
@@ -154,8 +168,12 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 	for child in _row.get_children():
 		_row.remove_child(child)
 		child.queue_free()
+	_swap = null
 	for i in nodes.size():
-		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id)
+		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind)
+		if card.swap_button() != null:
+			_swap = card.swap_button()
+			_swap.pressed.connect(func(): swap_requested.emit())
 		card.pressed.connect(func(): chosen.emit(i))
 		_row.add_child(card)
 	_show_parts(pick_depth)
@@ -167,6 +185,7 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 
 
 func _show_parts(pick_depth: int) -> void:
+	_parts_key = null
 	for child in _part_icons.get_children():
 		_part_icons.remove_child(child)
 		child.queue_free()
@@ -174,20 +193,15 @@ func _show_parts(pick_depth: int) -> void:
 	_parts.visible = pick_depth > 1 and not held.is_empty()
 	if not _parts.visible:
 		return
-	var starter := String(get_parent().game.run.start_pick.get("taken", ""))
+	_parts_key = KeycapView.new(Glyphs.notes(), Palette.SAND)
+	_part_icons.add_child(_parts_key)
 	for id in held.slice(0, PART_ICONS):
-		var icon_id := Parts.icon_of(String(id))
-		var icon := TextureRect.new()
-		if id == starter and PartCard.FRAMES.has(id):
-			icon.texture = PartCard.for_id(id).mark
-		else:
+		var icon := EquipmentMarks.chip(id, PART_ICON)
+		if icon.texture == null:
+			var icon_id := Parts.icon_of(String(id))
 			icon.texture = Icons.texture(icon_id)
 			icon.modulate = Icons.tint(icon_id, Palette.SAND)
-		icon.custom_minimum_size = Vector2(PART_ICON, PART_ICON)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon.visible = icon.texture != null
 		_part_icons.add_child(icon)
 	if held.size() > PART_ICONS:
 		var more := Label.new()
@@ -197,8 +211,8 @@ func _show_parts(pick_depth: int) -> void:
 		more.add_theme_color_override("font_color", Palette.SAND)
 		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_part_icons.add_child(more)
-	var shown := mini(held.size(), PART_ICONS) + (1 if held.size() > PART_ICONS else 0)
-	_parts.custom_minimum_size = Vector2(maxf(UiTokens.TARGET, 20.0 + shown * (PART_ICON + 6.0)), maxf(UiTokens.TARGET, PART_ICON + 18.0))
+	var width := _part_icons.get_combined_minimum_size().x + 2.0 * UiTokens.GAP_L
+	_parts.custom_minimum_size = Vector2(maxf(UiTokens.TARGET, width), UiTokens.TARGET)
 
 
 func _held_parts() -> Array:
@@ -292,6 +306,13 @@ func step_focus(direction: int) -> void:
 	if list.is_empty() or not _open:
 		return
 	_finish_deal()
+	if _swap != null:
+		if direction > 0:
+			_swap.grab_focus()
+		else:
+			list[0].grab_focus()
+		_pad_ready = true
+		return
 	var at := focused_index()
 	var next := clampi((0 if at < 0 else at) + direction, 0, list.size() - 1)
 	if at < 0:
@@ -302,6 +323,9 @@ func step_focus(direction: int) -> void:
 
 func confirm() -> void:
 	if not _open:
+		return
+	if _swap != null and _swap.has_focus():
+		swap_requested.emit()
 		return
 	if _later.has_focus():
 		later.emit()
@@ -327,6 +351,8 @@ func _set_live(live: bool) -> void:
 	set_process(live)
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
 	var buttons: Array = cards()
+	if _swap != null:
+		buttons.append(_swap)
 	buttons.append(_later)
 	buttons.append(_parts)
 	for button in buttons:

@@ -51,7 +51,7 @@ const ROWS := {
 		"pilots": ["remembered_cannon"], "slot": AbilityState.MOVEMENT, "cooldown": 0.7, "world": 1},
 	"brace_pin": {"maker": "fleet_surplus", "name": "Brace Pin", "text": "Plate refills 25% sooner",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.SPECIAL, "cooldown": 0.75, "world": 1},
-	"walking_lane": {"maker": "mind_glass", "name": "Walking Lane", "text": "Second call walks the lane further out",
+	"walking_lane": {"maker": "mind_glass", "name": "Walking Lane", "text": "Your second barrage reaches farther",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.WEAPON, "swap": "cannon_lane_walk", "world": 1},
 	"rush_wake": {"maker": "waking", "name": "Rush Wake", "text": "Rush landings leave a lane behind",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.SMASH, "swap": "cannon_rush_wake", "world": 1},
@@ -118,7 +118,7 @@ const ROWS := {
 }
 
 const ALT_ROWS := {
-	"arc_sling": {"maker": "highdraft_roosts", "name": "Arc Sling", "text": "Bank exit leaves a live chord arc",
+	"arc_sling": {"maker": "highdraft_roosts", "name": "Arc Sling", "text": "Bank Shot leaves a live wire",
 		"pilots": ["pylon_engineer"], "slot": AbilityState.LINE, "swap": "bank_arc", "world": 1},
 	"voltaic_ring": {"maker": "mind_glass", "name": "Voltaic Ring", "text": "Blazing shots fire a brass conductive halo",
 		"pilots": ["pylon_engineer"], "slot": AbilityState.WEAPON, "swap": "arc_ring", "world": 1},
@@ -147,17 +147,17 @@ const ALT_ROWS := {
 }
 
 const WORLD_SWAPS := {
-	"storm_sling": {"maker": "spillway_works", "name": "Storm Sling", "text": "Bank exit leaves a live chord arc",
+	"storm_sling": {"maker": "spillway_works", "name": "Storm Sling", "text": "Bank Shot leaves a wider, stronger wire",
 		"pilots": ["pylon_engineer"], "slot": AbilityState.LINE, "swap": "bank_arc", "world": 2, "overdrive": 1.3},
-	"flare_cluster": {"maker": "redjaw", "name": "Flare Cluster", "text": "Trolley drops live cluster charges on wire",
+	"flare_cluster": {"maker": "redjaw", "name": "Flare Cluster", "text": "Ride the wire to drop four charges",
 		"pilots": ["demolitions_caster"], "slot": AbilityState.LINE, "swap": "cable_cluster", "world": 2, "overdrive": 1.35},
-	"march_lane": {"maker": "waking", "name": "March Lane", "text": "Second call walks the barrage further out",
+	"march_lane": {"maker": "waking", "name": "March Lane", "text": "Second barrage reaches farther and hits harder",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.WEAPON, "swap": "cannon_lane_walk", "world": 2, "overdrive": 1.3},
-	"hot_cylinder": {"maker": "fleet_surplus", "name": "Hot Cylinder", "text": "Three staggered rounds, strong sixth ricochet",
+	"hot_cylinder": {"maker": "fleet_surplus", "name": "Hot Cylinder", "text": "Fire three shots. Every sixth burst ricochets.",
 		"pilots": RIVET, "slot": AbilityState.WEAPON, "swap": "fan_burst", "world": 3, "overdrive": 1.35},
-	"maul_chain": {"maker": "waking", "name": "Maul Chain", "text": "Claw drag whips grabbed machine full arc",
+	"maul_chain": {"maker": "waking", "name": "Maul Chain", "text": "Swing your catch through a half circle",
 		"pilots": ["tarn"], "slot": AbilityState.LINE, "swap": "claw_whirl", "world": 3, "overdrive": 1.35},
-	"audit_loop": {"maker": "mind_glass", "name": "Audit Loop", "text": "Splice pulse echoes harder 0.3 s later",
+	"audit_loop": {"maker": "mind_glass", "name": "Audit Loop", "text": "Splice echoes harder after 0.3 seconds",
 		"pilots": ["tally"], "slot": AbilityState.WEAPON, "swap": "ledger_echo", "world": 3, "overdrive": 1.35},
 }
 

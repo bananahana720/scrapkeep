@@ -10,6 +10,8 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const PickQuiet := preload("res://src/ui/pick_quiet.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -60,12 +62,19 @@ static func rim_pop(t: float, land_s: float, reduced := false) -> float:
 
 var now := 0
 var _starter := {}
+var _find_mark: Texture2D
+var _partner_mark: Texture2D
 var card := {}:
 	set(value):
 		card = value
 		_starter = {}
-		if not card.get("ceremony", false) and card.get("find", {}).get("source", "") == StartPicks.SOURCE:
-			_starter = PartCard.for_id(card.part)
+		_find_mark = null
+		_partner_mark = null
+		if not card.get("ceremony", false) and card.has("part"):
+			if card.get("find", {}).get("source", "") == StartPicks.SOURCE:
+				_starter = PartCard.for_id(card.part)
+			_find_mark = starter_mark() if not _starter.is_empty() else EquipmentMarks.for_id(card.part)
+			_partner_mark = EquipmentMarks.for_id(card.get("find", {}).get("partner", ""))
 var ceremony := {}
 var flashes: Array = []
 
@@ -123,6 +132,12 @@ func busy() -> bool:
 
 func starter_mark() -> Texture2D:
 	return _starter.get("mark")
+
+
+func discovery_marks() -> Array:
+	if _find_mark == null:
+		return []
+	return [_find_mark, _partner_mark] if _partner_mark != null else [_find_mark]
 
 
 var _rv_accum := 0.0
@@ -185,7 +200,7 @@ func _card_alpha() -> float:
 	if card.get("ceremony", false):
 		var bt := _burst_seconds()
 		return 0.0 if bt < 0.0 else clampf(bt / 0.2, 0.0, 1.0) * (1.0 - _ceremony_out())
-	return 1.0 - _closing()
+	return 0.0 if PickQuiet.active() else 1.0 - _closing()
 
 
 static func _ease(x: float) -> float:
@@ -207,11 +222,11 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	_plate(Rect2(Vector2.ZERO, CARD), tint, int(card.get("seed", 1)), alpha, rpop, rarity != "common")
 	var own := Vector2(48.0, 52.0)
 	var pop := 1.0 if rm else 1.0 + 0.22 * maxf(0.0, 1.0 - absf(t - land_s) / FOCUS_SNAP_S)
-	if starter_mark() != null:
+	if _find_mark != null:
 		var side := Vector2.ONE * 62.0 * pop
 		var socket := Rect2(own - side * 0.5, side)
-		UiDraw.pill(self, socket, Palette.CHARCOAL, _starter.ink, alpha)
-		draw_texture_rect(starter_mark(), socket.grow(-3.0), false, Color(Color.WHITE, alpha))
+		UiDraw.pill(self, socket, Palette.CHARCOAL, _starter.get("ink", tint), alpha)
+		draw_texture_rect(_find_mark, socket.grow(-3.0), false, Color(Color.WHITE, alpha))
 	else:
 		_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
 	if String(card.get("element_icon", "")) != "":
@@ -341,7 +356,11 @@ func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color,
 			draw_dashed_line(path[i], path[i + 1], _faded(Color(Palette.SAND, 0.4), alpha), 2.0, 5.0)
 	var icon := String(wire.get("partner_icon", card.get("partner_icon", "")))
 	var lit_partner := lit and snap >= 1.0
-	if icon != "":
+	if _partner_mark != null:
+		var socket := Rect2(partner - Vector2.ONE * 19, Vector2.ONE * 38)
+		UiDraw.pill(self, socket, Palette.CHARCOAL, yours if lit_partner else Palette.SAND, alpha)
+		draw_texture_rect(_partner_mark, socket.grow(-2.0), false, Color(Color.WHITE, alpha * (1.0 if lit_partner else 0.55)))
+	elif icon != "":
 		_socket(partner, 18.0, icon, yours if lit_partner else Palette.SAND, alpha * (1.0 if lit_partner else 0.45))
 	else:
 		draw_circle(partner, 18.0, _faded(Color(Palette.CHARCOAL.darkened(0.3), 0.95), alpha))
