@@ -1180,13 +1180,21 @@ function runBoot(sketchDir, timeoutMs = 180_000) {
   });
 }
 
-export async function runBootTask({ inLane, shouldStop, run, onStop, stage }) {
+export async function runBootTask({ inLane, shouldStop, run, onStop, stage, log = null }) {
   return inLane(async () => {
     if (shouldStop()) return { ok: true, killed: true };
     const boot = await run();
     if (boot.killed) return { ok: true, killed: true };
     const ok = stage("boot", boot.ok, { note: boot.reason ?? "300 frames" });
-    if (!ok) onStop();
+    if (!ok) {
+      if (log && boot.output) {
+        const lines = boot.output.trim().split("\n");
+        const shown =
+          lines.length <= 60 ? lines : [...lines.slice(0, 40), "...", ...lines.slice(-20)];
+        log(shown.join("\n"));
+      }
+      onStop();
+    }
     return { ok, killed: false };
   });
 }
@@ -2069,6 +2077,7 @@ async function main() {
           stopRunning();
         },
         stage,
+        log,
       })
     : Promise.resolve({ ok: true, killed: false });
   await Promise.all([

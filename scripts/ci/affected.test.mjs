@@ -48,26 +48,34 @@ test("godot sketch change triggers godot and node tests without web build", () =
 
   const hub = classifyAffected(["sketches/core-loop/src/game.gd"]);
   assert.equal(hub.godot, true);
-  assert.equal(hub.godot_shards, 2);
-  assert.equal(hub.godot_matrix, "[1, 2]");
+  assert.equal(hub.godot_shards, 4);
+  assert.equal(hub.godot_matrix, "[1,2,3,4]");
 
   const supportHub = classifyAffected(["sketches/core-loop/tests/support/source_scan.gd"]);
   assert.equal(supportHub.godot, true);
-  assert.equal(supportHub.godot_shards, 2);
-  assert.equal(supportHub.godot_matrix, "[1, 2]");
+  assert.equal(supportHub.godot_shards, 4);
+  assert.equal(supportHub.godot_matrix, "[1,2,3,4]");
 
   const park = classifyAffected(["sketches/core-loop/assets/park/park_dam/lines.json"]);
   assert.equal(park.godot, true);
-  assert.equal(park.godot_shards, 2);
-  assert.equal(park.godot_matrix, "[1, 2]");
+  assert.equal(park.godot_shards, 4);
+  assert.equal(park.godot_matrix, "[1,2,3,4]");
+
+  const threeFiles = Array.from({ length: 3 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
+  assert.equal(classifyAffected(threeFiles).godot_shards, 1);
+  assert.equal(classifyAffected(threeFiles).godot_matrix, "[1]");
+
+  const fourFiles = Array.from({ length: 4 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
+  assert.equal(classifyAffected(fourFiles).godot_shards, 2);
+  assert.equal(classifyAffected(fourFiles).godot_matrix, "[1,2]");
 
   const sevenFiles = Array.from({ length: 7 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(sevenFiles).godot_shards, 1);
-  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1]");
+  assert.equal(classifyAffected(sevenFiles).godot_shards, 2);
+  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1,2]");
 
   const eightFiles = Array.from({ length: 8 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(eightFiles).godot_shards, 2);
-  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1, 2]");
+  assert.equal(classifyAffected(eightFiles).godot_shards, 4);
+  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1,2,3,4]");
 });
 
 test("sitting-kit, .agents/hooks, and weekly.mjs trigger node and docs surfaces", () => {
@@ -101,12 +109,45 @@ test("CLI --stdin writes github-output and rejects unknown arguments", () => {
     assert.equal(parsed.docs, true);
     assert.equal(parsed.web, false);
     assert.match(readFileSync(out, "utf8"), /godot=true/);
-    assert.match(readFileSync(out, "utf8"), /godot_shards=2/);
-    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1, 2\]/);
+    assert.match(readFileSync(out, "utf8"), /godot_shards=4/);
+    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1,2,3,4\]/);
 
     const bad = spawnSync(process.execPath, [affectedScript, "--bogus"], { encoding: "utf8" });
     assert.equal(bad.status, 2);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("composite actions under .github/actions trigger workflow surfaces and selector sparse checkout holds its imports", () => {
+  const actionRes = classifyAffected([".github/actions/setup-godot/action.yml"]);
+  assert.equal(actionRes.node, true);
+  assert.equal(actionRes.web, true);
+  assert.equal(actionRes.docs, true);
+
+  const root = path.resolve(path.dirname(affectedScript), "..", "..");
+  const workflow = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
+  const body = workflow.match(/\n  changes:\n((?:(?: {4}.*)?\n)+?)(?=  \S|$)/)?.[1] ?? "";
+  const block = body.match(/\n( +)sparse-checkout: \|\n((?:\1 {2}\S.*\n)+)/)?.[2] ?? "";
+  const listed = block
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  assert.ok(listed.includes("scripts/ci"), listed.join(", "));
+  const relImportRe =
+    /(?:^|[\s;(])(?:(?:import|export)\s[^;]*?\sfrom\s*|import\s*\(\s*|import\s+)(["'])(\.{1,2}\/[^"']+)\1/gm;
+  const reached = new Set();
+  const visit = (file) => {
+    if (reached.has(file)) return;
+    reached.add(file);
+    const text = readFileSync(path.join(root, file), "utf8");
+    for (const match of text.matchAll(relImportRe)) {
+      visit(path.posix.normalize(path.posix.join(path.posix.dirname(file), match[2])));
+    }
+  };
+  visit("scripts/ci/affected.mjs");
+  const missing = [...reached].filter(
+    (file) => !listed.some((entry) => file === entry || file.startsWith(`${entry}/`)),
+  );
+  assert.deepEqual(missing, []);
 });

@@ -8,15 +8,16 @@ import { gitLines } from "../lib/git.mjs";
 const WEB_PATTERN =
   /^(index\.html|orchard\.html|vite\.config\.js|package\.json|package-lock\.json|public\/|src\/|server\/|scripts\/check-build\.mjs|scripts\/verify\.mjs)/;
 const GODOT_PATTERN = /^sketches\/core-loop\//;
+const GODOT_MEDIUM_THRESHOLD = 4;
 const GODOT_SHARD_THRESHOLD = 8;
 const GODOT_PARK_PATTERN = /^sketches\/core-loop\/(?:.*\/)?(?:parks?\/|park_[^/]*$)/;
 const GODOT_HUB_PATTERN =
-  /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/parts\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
+  /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/(?:parts|part_offers)\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
 const NODE_PATTERN =
-  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/workflows\/)/;
+  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/(?:workflows|actions)\/)/;
 const DOCS_PATTERN =
   /(\.md$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv)|^\.agents\/(?:skills|agents|rules|hooks\.json|hooks\/)|^\.claude\/(?:skills|agents)\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-skills|check-agents|brief-check|wave-state|known-failing|gate\/weekly))/;
-const WORKFLOW_PATTERN = /^(\.github\/workflows\/|scripts\/ci\/)/;
+const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
   const files = [...new Set(changedFiles.filter(Boolean))];
@@ -41,8 +42,9 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     godot &&
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
       godotFiles.some((f) => GODOT_PARK_PATTERN.test(f) || GODOT_HUB_PATTERN.test(f)));
-  const godot_shards = godotWide ? 2 : 1;
-  const godot_matrix = godot_shards > 1 ? "[1, 2]" : "[1]";
+  const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
+  const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
+  const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
   const node = workflowTouched || godot || web || files.some((f) => NODE_PATTERN.test(f));
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));
   return {

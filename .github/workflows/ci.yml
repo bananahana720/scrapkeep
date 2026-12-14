@@ -49,8 +49,12 @@ jobs:
       - name: Checkout selector script only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            scripts/lib/cli.mjs
+            scripts/lib/git.mjs
           sparse-checkout-cone-mode: false
+          fetch-tags: false
           persist-credentials: false
 
       - name: Classify diff
@@ -76,11 +80,12 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
-      - name: Checkout (blobless, sparse)
+      - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
@@ -92,7 +97,7 @@ jobs:
             !/sketches/core-loop/assets/concepts/
             !/sketches/core-loop/addons/
           sparse-checkout-cone-mode: false
-          persist-credentials: false
+          persist-credentials: true
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -110,13 +115,20 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
 
-      - name: Run JS lint, format, sketch-lint, project, skills and briefs checks
+      - name: Run JS lint, format, sketch-lint, project, skills, agents and briefs checks
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label lint:js --budget 5 -- npm run lint:js
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
@@ -125,6 +137,7 @@ jobs:
           node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
           node scripts/ci/check-budget.mjs --label check:skills --budget 5 -- npm run check:skills
+          node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
 
   docs:
@@ -134,11 +147,12 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
-      - name: Checkout (blobless, sparse)
+      - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
@@ -163,7 +177,7 @@ jobs:
           node scripts/ci/check-budget.mjs --label check:docs --budget 5 -- node scripts/check-docs.mjs
 
   node-tests:
-    name: Node unit tests (${{ matrix.shard }}/2)
+    name: Node unit tests (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -171,13 +185,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/*
@@ -210,6 +225,7 @@ jobs:
         run: npm ci --no-audit --no-fund --prefer-offline
 
       - name: Detect Ubuntu release for apt cache key
+        if: matrix.shard == 1
         id: os-release
         shell: bash
         run: |
@@ -218,6 +234,7 @@ jobs:
           printf 'version=%s\n' "${VERSION_ID:-unknown}" >> "$GITHUB_OUTPUT"
 
       - name: Restore apt ffmpeg cache
+        if: matrix.shard == 1
         id: ffmpeg-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -225,6 +242,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v2
 
       - name: Ensure ffprobe/ffmpeg for audio and brief tests
+        if: matrix.shard == 1
         shell: bash
         env:
           DEB_DIR: ${{ runner.temp }}/apt-ffmpeg-debs
@@ -249,13 +267,13 @@ jobs:
             command -v ffprobe >/dev/null 2>&1
           fi
 
-      - name: Run Node test shard ${{ matrix.shard }}/2 in shuffled order (budget 60s, zero retries)
+      - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
           SCRAPKEEP_WHOLE_TESTS: '1'
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/2" --budget 60 -- \
-            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/2" --shuffle --seed "${{ github.run_id }}"
+          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
+            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
   web-build:
     name: Browser proof build
@@ -269,6 +287,7 @@ jobs:
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /index.html
             /orchard.html
@@ -280,6 +299,7 @@ jobs:
             /tests/
             /scripts/check-build.mjs
             /scripts/ci/
+            /scripts/lib/cli.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -322,95 +342,53 @@ jobs:
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
-      - name: Checkout (blobless, read-only token for base worktree/promisor)
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
+          fetch-tags: false
           persist-credentials: true
+
+      - name: Ensure PR base commit for diff
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Restore Godot binary cache
-        id: godot-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}
-
-      - name: Install pinned Godot on cache miss
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          GODOT_DIR: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$GODOT_DIR"
-          godot_bin="$GODOT_DIR/Godot_v${GODOT_VERSION}_linux.x86_64"
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "$GODOT_DIR/editor.zip" \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          printf '%s  %s\n' "$GODOT_ZIP_SHA512" "$GODOT_DIR/editor.zip" | sha512sum --check --quiet
-          python3 -I -c 'import sys, zipfile; from pathlib import Path; p = Path(sys.argv[2]); p.write_bytes(zipfile.ZipFile(sys.argv[1]).read(p.name)); p.chmod(0o755)' \
-            "$GODOT_DIR/editor.zip" "$godot_bin"
-          rm -f "$GODOT_DIR/editor.zip"
-          printf '%s  %s\n' "$GODOT_BIN_SHA256" "$godot_bin" | sha256sum --check --quiet
-
       - name: Restore Godot import cache
         id: import-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
-      - name: Validate Godot import cache or run clean import
-        shell: bash
-        env:
-          GODOT_BIN: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64
-          EVENT_NAME: ${{ github.event_name }}
-          CACHE_HIT: ${{ steps.import-cache.outputs.cache-hit }}
-        run: |
-          set -euo pipefail
-          if ! node scripts/import-stamp.mjs check; then
-            if [[ "$EVENT_NAME" == "push" && "$CACHE_HIT" != "true" ]]; then
-              echo "Asset hash changed on push; running clean import to seed immutable cache"
-              rm -rf sketches/core-loop/.godot
-              if [[ -d sketches/core-loop/assets ]]; then
-                find sketches/core-loop/assets -type f -exec touch -d '2025-01-01T00:00:00Z' {} +
-              fi
-              node scripts/import-stamp.mjs import
-            else
-              if [[ -d sketches/core-loop/assets ]]; then
-                if [[ "$CACHE_HIT" == "true" ]]; then
-                  find sketches/core-loop/assets -type f -exec touch -d '2025-01-01T00:00:00Z' {} +
-                elif [[ -f sketches/core-loop/.godot/scrapkeep-import.json ]]; then
-                  stamp_head="$(node -e 'try { const s = JSON.parse(require("node:fs").readFileSync("sketches/core-loop/.godot/scrapkeep-import.json", "utf8")); if (typeof s.head === "string" && /^[0-9a-f]{7,40}$/.test(s.head)) process.stdout.write(s.head); } catch {}')"
-                  if [[ -n "$stamp_head" ]] && git cat-file -e "${stamp_head}^{commit}" 2>/dev/null; then
-                    find sketches/core-loop/assets -type f -exec touch -d '2025-01-01T00:00:00Z' {} +
-                    while IFS= read -r changed_file; do
-                      [[ -f "$changed_file" ]] && touch "$changed_file"
-                    done < <(git diff --no-renames --name-only "${stamp_head}..HEAD" -- sketches/core-loop/assets)
-                  fi
-                fi
-              fi
-              if [[ -d sketches/core-loop/.godot ]]; then
-                echo "Import cache miss or stamp mismatch; trying incremental import"
-                if ! node scripts/import-stamp.mjs import; then
-                  echo "Incremental import failed; running clean import"
-                  rm -rf sketches/core-loop/.godot
-                  node scripts/import-stamp.mjs import
-                fi
-              else
-                echo "Import cache miss; running clean import"
-                node scripts/import-stamp.mjs import
-              fi
-            fi
-          fi
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+          clean-on-push-miss: ${{ github.event_name == 'push' }}
 
       - name: Save Godot import cache
         if: github.event_name == 'push' && steps.import-cache.outputs.cache-hit != 'true'
@@ -422,7 +400,7 @@ jobs:
       - name: Run affected Godot tests (or seed cache on push)
         shell: bash
         env:
-          GODOT_BIN: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -444,7 +422,7 @@ jobs:
           fi
 
   godot-full:
-    name: Godot full suite (${{ matrix.shard }}/8, duration-balanced)
+    name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
     needs: changes
     if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full_suite == true)
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -452,13 +430,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           persist-credentials: false
 
       - name: Setup Node
@@ -466,81 +445,32 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Restore Godot binary cache
-        id: godot-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}
-
-      - name: Install pinned Godot on cache miss
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          GODOT_DIR: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$GODOT_DIR"
-          godot_bin="$GODOT_DIR/Godot_v${GODOT_VERSION}_linux.x86_64"
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "$GODOT_DIR/editor.zip" \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          printf '%s  %s\n' "$GODOT_ZIP_SHA512" "$GODOT_DIR/editor.zip" | sha512sum --check --quiet
-          python3 -I -c 'import sys, zipfile; from pathlib import Path; p = Path(sys.argv[2]); p.write_bytes(zipfile.ZipFile(sys.argv[1]).read(p.name)); p.chmod(0o755)' \
-            "$GODOT_DIR/editor.zip" "$godot_bin"
-          rm -f "$GODOT_DIR/editor.zip"
-          printf '%s  %s\n' "$GODOT_BIN_SHA256" "$godot_bin" | sha256sum --check --quiet
-
       - name: Restore Godot import cache
         id: import-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
-      - name: Validate Godot import cache or run clean import
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+
+      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/16
         shell: bash
         env:
-          GODOT_BIN: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64
-          CACHE_HIT: ${{ steps.import-cache.outputs.cache-hit }}
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: |
           set -euo pipefail
-          if ! node scripts/import-stamp.mjs check; then
-            if [[ -d sketches/core-loop/assets ]]; then
-              if [[ "$CACHE_HIT" == "true" ]]; then
-                find sketches/core-loop/assets -type f -exec touch -d '2025-01-01T00:00:00Z' {} +
-              elif [[ -f sketches/core-loop/.godot/scrapkeep-import.json ]]; then
-                stamp_head="$(node -e 'try { const s = JSON.parse(require("node:fs").readFileSync("sketches/core-loop/.godot/scrapkeep-import.json", "utf8")); if (typeof s.head === "string" && /^[0-9a-f]{7,40}$/.test(s.head)) process.stdout.write(s.head); } catch {}')"
-                if [[ -n "$stamp_head" ]] && git cat-file -e "${stamp_head}^{commit}" 2>/dev/null; then
-                  find sketches/core-loop/assets -type f -exec touch -d '2025-01-01T00:00:00Z' {} +
-                  while IFS= read -r changed_file; do
-                    [[ -f "$changed_file" ]] && touch "$changed_file"
-                  done < <(git diff --no-renames --name-only "${stamp_head}..HEAD" -- sketches/core-loop/assets)
-                fi
-              fi
-            fi
-            if [[ -d sketches/core-loop/.godot ]]; then
-              echo "Import cache miss or stamp mismatch; trying incremental import"
-              if ! node scripts/import-stamp.mjs import; then
-                echo "Incremental import failed; running clean import"
-                rm -rf sketches/core-loop/.godot
-                node scripts/import-stamp.mjs import
-              fi
-            else
-              echo "Import cache miss; running clean import"
-              node scripts/import-stamp.mjs import
-            fi
-          fi
-
-      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/8
-        shell: bash
-        env:
-          GODOT_BIN: ${{ runner.temp }}/scrapkeep-godot-${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64
-        run: |
-          set -euo pipefail
-          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/8")"
+          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
 
       - name: Publish Godot shard receipt

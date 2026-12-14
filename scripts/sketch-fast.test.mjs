@@ -1049,12 +1049,18 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   let stopCalls = 0;
   let queuedRan = false;
   const failStages = [];
+  const failLogs = [];
   const failBoot = runBootTask({
     inLane: failPool,
     shouldStop: () => failStopped,
     run: async () => {
       await new Promise((r) => setTimeout(r, 10));
-      return { ok: false, killed: false, reason: "the test exited with code 1" };
+      return {
+        ok: false,
+        killed: false,
+        reason: "the test exited with code 1",
+        output: "SCRIPT ERROR: missing import\n",
+      };
     },
     onStop: () => {
       failStopped = true;
@@ -1064,6 +1070,7 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
       failStages.push({ name, ok, detail });
       return ok;
     },
+    log: (line) => failLogs.push(line),
   });
   const inFlight = failPool(async () => {
     await new Promise((r) => setTimeout(r, 30));
@@ -1082,6 +1089,7 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   assert.deepEqual(failStages, [
     { name: "boot", ok: false, detail: { note: "the test exited with code 1" } },
   ]);
+  assert.deepEqual(failLogs, ["SCRIPT ERROR: missing import"]);
 
   const killStages = [];
   const killedBoot = await runBootTask({
