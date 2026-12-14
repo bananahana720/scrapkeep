@@ -10,7 +10,7 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 # The armour gauge reads as mass and the wallet chip as money: a different icon and a
 # different colour each, and the split adds no word to the HUD (playtest entry 7).
 
-# First drive prompt, world and station, six keys, three meter labels and the cog count.
+# The hull fraction takes one word, like the armour and threat captions.
 const HUD_WORDS := 19
 
 var _game
@@ -56,7 +56,8 @@ func _process(_delta: float) -> bool:
 		if item["kind"] == "hud":
 			read.append("%s: %s" % [item["node"], item["text"]])
 	_report("no new HUD words", words == HUD_WORDS, "%d words, pinned %d: %s" % [words, HUD_WORDS, read])
-	_report("each meter says what it holds", Array(hud._health.drawn_words()).has("HEALTH") and Array(gauge.drawn_words()).has("ARMOUR")
+	var hp := "%d/%d" % [ceili(_game.run.hp), ceili(_game.run.max_hp)]
+	_report("the heart shows current and available health", Array(hud._health.drawn_words()) == [hp] and Array(gauge.drawn_words()).has("ARMOUR")
 			and Array(hud._status.drawn_words()).has("THREAT"),
 		"health %s, armour %s, plate %s" % [hud._health.drawn_words(), gauge.drawn_words(), hud._status.drawn_words()])
 	_report("gauge and chip icons differ", gauge.icon_id == "res_mass" and gauge.icon_id != chip.ICON

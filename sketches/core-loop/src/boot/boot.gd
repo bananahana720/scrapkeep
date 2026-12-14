@@ -8,6 +8,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const BuildStamp := preload("res://src/core/build_stamp.gd")
 # The drawn name (src/ui/wordmark.gd preloads nothing), so the card stamps the same name as the title.
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const TitleReveal := preload("res://src/boot/title_reveal.gd")
 const GAME_SCENE := "res://main.tscn"
 const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
@@ -18,8 +19,8 @@ const FADE_S := 0.7
 # what the card fades onto.
 const GROUND_WAIT_S := 1.5
 # A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
-# thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). The card is one
-# flat panel, so while the game loads it draws without vsync, capped at LOAD_FPS, and the project's
+# thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). While
+# the game loads it draws without vsync, capped at LOAD_FPS, and the project's
 # vsync and frame cap come back at the hand-off, before the game's own setup runs. The 4080 read
 # cold menu-ready at 7.8 to 8.3 s before the card and 9.6 to 10.2 s with it (scrapkeep#241).
 const LOAD_FPS := 480
@@ -33,6 +34,7 @@ var close_handler := Callable()
 var game_scene := GAME_SCENE
 
 var _card: Control
+var _reveal: TitleReveal
 var _play: Button
 var _status: Label
 var _bar: ProgressBar
@@ -146,6 +148,9 @@ func _add_game(scene: PackedScene) -> void:
 	if _card != null:
 		await game.prepare(_advance)
 		_bar.value = _bar.max_value
+		_bar.hide()
+		_status.hide()
+		_reveal.ready_to_play(game.camera.reduced_motion)
 		game.process_mode = mode
 	_game = game
 	tree.current_scene = _game
@@ -210,7 +215,11 @@ func _step_fade(delta: float) -> void:
 		return
 	_fade_started = true
 	var tween := create_tween()
-	tween.tween_property(_card, "modulate:a", 0.0, FADE_S)
+	if _game.flow.state_name() == "title" and not _game.camera.reduced_motion:
+		_game.presentation.title_stage.open_deck()
+		tween.tween_method(_reveal.unseal, 0.0, 1.0, FADE_S)
+	else:
+		tween.tween_property(_card, "modulate:a", 0.0, 0.18)
 	tween.finished.connect(_fade_done)
 
 
@@ -297,25 +306,19 @@ func _build_card() -> void:
 	_card = Control.new()
 	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_card)
-	var vista := TextureRect.new()
-	vista.texture = load("res://assets/app/spillway.jpg")
-	vista.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vista.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	vista.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_card.add_child(vista)
-	var shade := ColorRect.new()
-	shade.color = Wordmark.BACKDROP
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.anchor_right = Wordmark.COLUMN
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(shade)
+	_reveal = TitleReveal.new()
+	_card.add_child(_reveal)
 	var box := VBoxContainer.new()
 	_card.add_child(box)
 	var font: Font = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else null
-	var title := Wordmark.view(0.0)
-	box.add_child(title)
-	Wordmark.fit_menu(box, title)
-	_card.resized.connect(Wordmark.fit_menu.bind(box, title))
+	var slot := Label.new()
+	slot.accessibility_name = Wordmark.NAME
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(slot)
+	_reveal.dress(Wordmark.dress(slot), box)
+	Wordmark.fit_menu(box, slot)
+	_card.resized.connect(Wordmark.fit_menu.bind(box, slot))
 	_play = Button.new()
 	_play.name = "Play"
 	_play.text = "Play"
@@ -339,9 +342,9 @@ func _build_card() -> void:
 	_bar.indeterminate = true
 	_bar.custom_minimum_size = Vector2(Wordmark.BUTTON.x, 6)
 	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var slot := StyleBoxFlat.new()
-	slot.bg_color = CHARCOAL.darkened(0.5)
-	_bar.add_theme_stylebox_override("background", slot)
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = CHARCOAL.darkened(0.5)
+	_bar.add_theme_stylebox_override("background", rail)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = AMBER
 	_bar.add_theme_stylebox_override("fill", fill)

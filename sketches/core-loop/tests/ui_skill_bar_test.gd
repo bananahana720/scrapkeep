@@ -451,11 +451,12 @@ func _build_pixel_view() -> void:
 	var picked: Array = []
 	var active: Array = []
 	for entry in live:
+		var slot := AbilityBar.slot_name(entry)
 		var a: Dictionary = (entry as Dictionary).duplicate(true)
-		a.merge({"state": "ready", "selected": a["slot"] == "special", "select_left": 0.0}, true)
+		a.merge({"state": "ready", "selected": slot == "special", "select_left": 0.0}, true)
 		picked.append(a)
 		var b: Dictionary = (entry as Dictionary).duplicate(true)
-		b.merge({"state": "active" if b["slot"] == "special" else "ready", "selected": b["slot"] == "weapon", "select_left": 0.0}, true)
+		b.merge({"state": "active" if slot == "special" else "ready", "selected": slot == "weapon", "select_left": 0.0}, true)
 		active.append(b)
 	var y := 960.0
 	for list in [picked, active]:

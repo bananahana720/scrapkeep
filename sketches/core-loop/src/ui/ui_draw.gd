@@ -100,6 +100,19 @@ static func hand_plate(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Ha
 	return s
 
 
+# A single mesh for the repeated HUD plates, including the rim and shadow.
+static func instrument_plate(fill := TRACK, edge := Palette.COPPER) -> StyleBoxFlat:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(fill, 0.99)
+	plate.border_color = edge
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(int(CHAMFER) + 1)
+	plate.corner_detail = 1
+	plate.shadow_size = 2
+	plate.shadow_color = OUTLINE
+	return plate
+
+
 static func pill(canvas: CanvasItem, rect: Rect2, fill: Color, border: Color, alpha := 1.0) -> void:
 	var c := clampf(minf(rect.size.x, rect.size.y) * 0.24, 3.0, CHAMFER)
 	var outer := chamfer_poly(rect.grow(1.5), c + 1.0)
