@@ -2,6 +2,7 @@ extends Node3D
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Elements := preload("res://src/build/elements.gd")
+const Dynamo := preload("res://src/build/fusion_dynamo.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -12,6 +13,7 @@ const ICE_BLINK_HZ := 28.0 / TAU
 signal resolved(result: Dictionary)
 signal fused(result: Dictionary)
 signal extended_fused(result: Dictionary)
+signal field_struck(key: String)
 signal shard_cone(cone: Dictionary)
 
 const ICE := Color("c8f0ff")
@@ -172,6 +174,7 @@ var _fusions: Array[Dictionary] = []
 var _held := {}
 var _status_prune_tick := 0
 var _preview_mesh: ArrayMesh
+var _dynamo: Dynamo
 var _next_slab := 0
 var _owner_seq := 0
 var _slab_shapes := {}
@@ -1700,7 +1703,6 @@ func _acquire_preview() -> MeshInstance3D:
 	var preview := MeshInstance3D.new()
 	preview.name = "FusionPreview"
 	preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	preview.mesh = _preview_ring()
 	add_child(preview)
 	return preview
 
@@ -1738,6 +1740,7 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 		_recycle_preview(old.get("preview"))
 	var preview := _acquire_preview()
 	var colour := fusion_colour(key)
+	preview.mesh = _preview_ring()
 	preview.material_override = _unshaded_material(Color(colour, FlashGuard.info(0.58)))
 	preview.global_position = at + Vector3.UP * 0.1
 	preview.scale = Vector3(row["radius"], 1.0, row["radius"])
@@ -1799,7 +1802,17 @@ func _land(fusion: Dictionary) -> void:
 	fusion["landed"] = true
 	fusion["left"] = fusion["seconds"]
 	var key: String = fusion["key"]
-	flash_ring(fusion["at"], fusion["radius"], ELEMENT_COLOURS[key.get_slice("+", 0)], key)
+	var first := key.get_slice("+", 0)
+	var second := key.get_slice("+", 1)
+	if fusion["seconds"] > 0.0:
+		if _dynamo == null:
+			_dynamo = Dynamo.new()
+		_dynamo.light(fusion["preview"], Vector2(WAVE_FORMS[first], WAVE_FORMS[second]), ELEMENT_COLOURS[first], ELEMENT_COLOURS[second])
+	else:
+		flash_ring(fusion["at"], fusion["radius"], ELEMENT_COLOURS[first], key)
+	if fusion["behaviour"] == "grind":
+		_grind(fusion)
+		return
 	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
@@ -1807,6 +1820,8 @@ func _land(fusion: Dictionary) -> void:
 			break
 		match fusion["behaviour"]:
 			"lock":
+				if struck == 0:
+					_aim_field(fusion, enemy)
 				_fusion_strike(enemy, fusion["damage"])
 				if not _elite(enemy):
 					_hold(enemy, fusion["seconds"])
@@ -1814,8 +1829,14 @@ func _land(fusion: Dictionary) -> void:
 			"overload":
 				_fusion_strike(enemy, fusion["damage"])
 				struck += 1
-	if fusion["behaviour"] == "grind":
-		_grind(fusion)
+
+
+func _aim_field(fusion: Dictionary, target: Node3D) -> void:
+	var node: MeshInstance3D = fusion["preview"]
+	var offset := target.global_position + Vector3.UP * 0.55 - node.global_position if target != null else Vector3.ZERO
+	node.set_instance_shader_parameter(&"strike", offset)
+	if target != null:
+		field_struck.emit(fusion["key"])
 
 
 func _grind(fusion: Dictionary) -> void:
@@ -1826,11 +1847,12 @@ func _grind(fusion: Dictionary) -> void:
 		if struck >= cap:
 			break
 		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
-		if struck == 0 and fusion["left"] < fusion["seconds"]:
-			var at: Vector3 = enemy.global_position + Vector3.UP * 0.1
-			flash_ring(at, 2.2, ELEMENT_COLOURS[fusion["key"].get_slice("+", 0)], fusion["key"])
+		if struck == 0:
+			_aim_field(fusion, enemy)
 		_fusion_strike(enemy, dmg)
 		struck += 1
+	if struck == 0:
+		_aim_field(fusion, null)
 
 
 func _hold(enemy: Node3D, seconds: float) -> void:
@@ -1872,6 +1894,8 @@ func _step_fusions(delta: float) -> void:
 		if fusion["landed"] and fusion["left"] <= 0.0:
 			_recycle_preview(fusion["preview"])
 			_fusions.remove_at(i)
+		elif fusion["landed"]:
+			Dynamo.pose(fusion)
 		i -= 1
 	if not _held.is_empty():
 		for id in _held.keys():
@@ -1998,13 +2022,15 @@ func _zap_zone(zone: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_flicker += delta
-	if _slabs.is_empty() and _zones.is_empty() and _shards.is_empty() and _puffs.is_empty() and _zaps.is_empty():
+	if _slabs.is_empty() and _zones.is_empty() and _shards.is_empty() and _puffs.is_empty() and _zaps.is_empty() and _fusions.is_empty():
 		_blink_accum = 0.0
 		return
 	var horde_on := _horde_active()
 	if ctx != null and ctx.get("player") is Node3D and ctx.player.has_method("shown_position"):
 		var ball: Vector3 = ctx.player.shown_position()
 		var focus := Vector4(ball.x, ball.y, ball.z, Tuning.RADIUS)
+		if _dynamo != null and not _fusions.is_empty():
+			_dynamo.focus(focus)
 		if _wave_material != null and not _puffs.is_empty():
 			_wave_material.set_shader_parameter(&"focus_ball", focus)
 		if _bolt_material != null and not _zaps.is_empty():
