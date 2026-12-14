@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,11 +16,15 @@ import { test } from "node:test";
 import {
   captureArgs,
   evenTimes,
+  FILM_SLOT_BUSY,
   holdForFilm,
   loadLanes,
   markWindow,
   parseArgs,
-  readingQueued,
+  PERF_LOCK_WAIT_S,
+  lockTableKey,
+  queuedReadings,
+  runFilm,
   sealPair,
   sharedLockCommand,
   unseal,
@@ -64,7 +76,7 @@ test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS
   const linux = { platform: "linux", hasFlock: () => true };
   assert.deepEqual(sharedLockCommand("node", ["a"], { lock: "/tmp/l", ...linux }), {
     command: "flock",
-    args: ["--shared", "--timeout", "1800", "/tmp/l", "node", "a"],
+    args: ["--shared", "--timeout", String(PERF_LOCK_WAIT_S), "/tmp/l", "node", "a"],
   });
   assert.deepEqual(sharedLockCommand("node", ["a"], { ...linux }), {
     command: "node",
@@ -77,7 +89,107 @@ test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS
     sharedLockCommand("node", ["a"], { lock: "/tmp/l", platform: "linux", hasFlock: () => false }),
     { command: "node", args: ["a"] },
   );
+  const slotted = sharedLockCommand("node", ["a"], { lock: "/tmp/l", slot: "/tmp/s", ...linux });
+  assert.deepEqual(slotted.args.slice(0, 6), [
+    "--exclusive",
+    "--nonblock",
+    "--conflict-exit-code",
+    String(FILM_SLOT_BUSY),
+    "/tmp/s",
+    "flock",
+  ]);
+  const macSlot = sharedLockCommand("node", ["a"], {
+    lock: "/tmp/l",
+    slot: "/tmp/s",
+    waitS: 60,
+    platform: "darwin",
+  });
+  assert.deepEqual(macSlot.args.slice(2, 4), ["/tmp/s", "perl"]);
+  assert.deepEqual(macSlot.args.slice(6), ["/tmp/l", "60", "node", "a"]);
 });
+
+const slotPlatforms = [
+  ...(process.platform === "linux" && spawnSync("flock", ["--version"]).status === 0
+    ? ["linux"]
+    : []),
+  ...(spawnSync("perl", ["-e", "0"]).status === 0 && spawnSync("flock", ["--version"]).status === 0
+    ? ["darwin"]
+    : []),
+];
+
+test(
+  "a film takes any free film slot, and waits while every slot is busy, on Linux and macOS",
+  { skip: slotPlatforms.length === 0 },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-"));
+    const lock = path.join(dir, "perf.lock");
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    const occupy = (i, seconds) => spawn("flock", ["--exclusive", slotLock(i), "sleep", seconds]);
+    const exited = (child) => new Promise((resolve) => child.on("exit", resolve));
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const film = (platform) =>
+      runFilm(
+        "sh",
+        ["-c", "echo filmed"],
+        { encoding: "utf8" },
+        {
+          lock,
+          slots: 2,
+          slotLock,
+          pauseMs: 50,
+          platform,
+        },
+      );
+    try {
+      for (const platform of slotPlatforms) {
+        const first = occupy(0, "2");
+        await pause(200);
+        let started = Date.now();
+        let res = film(platform);
+        assert.equal(res.stdout.trim(), "filmed", platform);
+        assert.ok(Date.now() - started < 1000, `${platform}: the film queued on a busy slot`);
+
+        const second = occupy(1, "1");
+        await pause(200);
+        started = Date.now();
+        res = film(platform);
+        assert.equal(res.status, 0, platform);
+        assert.equal(res.stdout.trim(), "filmed", platform);
+        assert.ok(Date.now() - started >= 500, `${platform}: a film ran while every slot was busy`);
+        await Promise.all([exited(first), exited(second)]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a film gives up when every slot stays busy, and a film inside a reading skips the slots",
+  { skip: !slotPlatforms.includes("linux") },
+  async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-full-"));
+    const lock = path.join(dir, "perf.lock");
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    const busy = spawn("flock", ["--exclusive", slotLock(0), "sleep", "3"]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    try {
+      let started = Date.now();
+      assert.throws(
+        () => runFilm("true", [], {}, { lock, slots: 1, slotLock, waitS: 1, pauseMs: 50 }),
+        /film slots stayed busy/,
+      );
+      assert.ok(Date.now() - started < 2500, "the film waited past its limit");
+      started = Date.now();
+      const inside = runFilm("true", [], {}, { lock: null, slots: 1, slotLock, waitS: 1 });
+      assert.equal(inside.status, 0);
+      assert.ok(Date.now() - started < 500, "a film inside a reading waited for a slot");
+    } finally {
+      await new Promise((resolve) => busy.on("exit", resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test(
   "a film waits while a perf reading holds the lock, and gives up instead of hanging",
@@ -122,7 +234,7 @@ test(
   },
 );
 
-test("a film sees a reading queued on the perf lock file and nothing else", () => {
+test("a film reads which readings are queued on the perf lock file and nothing else", () => {
   const table = [
     "27: FLOCK  ADVISORY  READ 1475695 00:3a:127696 0 EOF",
     "27: -> FLOCK  ADVISORY  WRITE 1396304 00:3a:127696 0 EOF",
@@ -131,21 +243,49 @@ test("a film sees a reading queued on the perf lock file and nothing else", () =
     "28: -> FLOCK  ADVISORY  READ 2503 00:50:122 0 EOF",
     "29: -> FLOCK  ADVISORY  WRITE 9 103:03:42 0 EOF",
   ].join("\n");
-  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127696 }), true);
-  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127697 }), false, "another file");
-  assert.equal(readingQueued(table, { dev: 0x50, ino: 127696 }), false, "another device");
+  const lock = { dev: 0x3a, ino: 127696 };
+  assert.deepEqual([...queuedReadings(table, lock)], [1396304, 1483520]);
+  assert.equal(queuedReadings(table, { dev: 0x3a, ino: 127697 }).size, 0, "another file");
+  assert.equal(queuedReadings(table, { dev: 0x50, ino: 127696 }).size, 0, "another device");
   assert.equal(
-    readingQueued(table, { dev: 0x50, ino: 122 }),
-    false,
-    "a held lock and a queued film",
+    queuedReadings(table, { dev: 0x50, ino: 122 }).size,
+    0,
+    "a held lock, a queued film",
   );
-  const sdaThree = 3 | (259 << 8);
-  assert.equal(readingQueued(table, { dev: sdaThree, ino: 42 }), true, "a device past 255");
+  const sdaThree = { dev: 3 | (259 << 8), ino: 42 };
+  assert.equal(lockTableKey(sdaThree), "103:03:42", "a device past 255");
+  assert.deepEqual([...queuedReadings(table, sdaThree)], [9]);
   const held = table
     .split("\n")
     .filter((l) => !l.includes("->"))
     .join("\n");
-  assert.equal(readingQueued(held, { dev: 0x3a, ino: 127696 }), false, "held, none queued");
+  assert.equal(queuedReadings(held, lock).size, 0, "held, none queued");
+});
+
+test("a film waits only for the readings queued before it arrived", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-order-"));
+  try {
+    const lock = path.join(dir, "perf.lock");
+    writeFileSync(lock, "");
+    const key = lockTableKey(statSync(lock));
+    const queued = (...pids) =>
+      pids.map((pid) => `1: -> FLOCK  ADVISORY  WRITE ${pid} ${key} 0 EOF`).join("\n");
+    const replay = (...tables) => {
+      let reads = 0;
+      const table = () => tables[Math.min(reads++, tables.length - 1)];
+      table.reads = () => reads;
+      return table;
+    };
+    const behind = replay(queued(101), queued(101, 202), queued(101, 202), queued(202));
+    waitForQueuedReadings(lock, { table: behind, pauseMs: 1, waitS: 1 });
+    assert.equal(behind.reads(), 4, "the film left as soon as the reading ahead of it started");
+
+    const first = replay(queued(), queued(202));
+    waitForQueuedReadings(lock, { table: first, pauseMs: 1, waitS: 1 });
+    assert.equal(first.reads(), 2, "a reading that arrived later held the film back");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test(
@@ -196,7 +336,8 @@ test("a held film reports its command's exit status, even after a signal", () =>
   const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-hold-"));
   const lock = path.join(dir, "perf.lock");
   try {
-    assert.equal(holdForFilm([process.execPath, "-e", "process.exit(3)"], { lock }), 3);
+    const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
+    assert.equal(holdForFilm([process.execPath, "-e", "process.exit(3)"], { lock, slotLock }), 3);
     const killed = [process.execPath, "-e", "process.kill(process.pid, 'SIGTERM')"];
     for (const platform of ["linux", "darwin"]) {
       if (platform === "linux" && spawnSync("flock", ["--version"]).status !== 0) continue;
@@ -224,6 +365,22 @@ test("a lane script without an end mark is refused", () => {
     const file = path.join(dir, "lanes.json");
     writeFileSync(file, JSON.stringify({ lanes: [{ key: "x", script: "mark go; wait 5; quit" }] }));
     assert.throws(() => loadLanes(file), /mark a start and an end/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a lane script that changes game speed is refused, since every bar plays at real speed", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-lanes-"));
+  try {
+    const file = path.join(dir, "lanes.json");
+    const lane = (script) => writeFileSync(file, JSON.stringify({ lanes: [{ key: "x", script }] }));
+    lane("mark go; time 0.6; wait 5; time 1; mark end; quit");
+    assert.throws(() => loadLanes(file), /real speed/);
+    lane("time 0.5; mark go; wait 5; mark end; quit");
+    assert.throws(() => loadLanes(file), /real speed/);
+    lane("mark go; spawn timer_drone 1; wait 5; mark end; quit");
+    assert.equal(loadLanes(file).length, 1, "a word that merely starts with time is fine");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
