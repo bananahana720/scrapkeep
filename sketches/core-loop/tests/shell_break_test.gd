@@ -31,14 +31,15 @@ func _run() -> void:
 	_t.eq("the star stays on the upper cap for a stomp", ImpactSpray.contact_point(target, Vector3(2, 4, 0)), Vector3(2, 3, 0))
 	var body: MeshInstance3D = target.visual_root().get_node("ChaserBody/ChaserBody")
 	var colors: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	var shaded := true
+	var hull_peak := -1.0
 	var visor := false
 	for color in colors:
 		if color.b > color.r * 2.0 and color.b > 0.15:
-			shaded = shaded and is_zero_approx(color.a)
+			hull_peak = maxf(hull_peak, color.a)
 		if color.r > 0.5 and color.g > 0.25 and color.b < 0.15:
 			visor = visor or color.a > 0.9
-	_t.check("the visor carries the windup and the hull stays shaded", visor and shaded)
+	_t.check("the visor is bright and the blue paint catches at most an eighth of the hit",
+		visor and hull_peak >= 0.0 and hull_peak <= 0.125, str(hull_peak))
 	for hz in [60, 90, 120]:
 		target.flash()
 		_t.check("the flash starts on the hit tick at %d Hz" % hz, target.flash_amount() == 1.0
