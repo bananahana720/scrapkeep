@@ -32,6 +32,7 @@ const STAY_RADIUS := 0.055
 const SERVING_SPACING := 3.6
 const SEGMENTS := 20
 const MAX_SAG := 3.0
+const TAKE_UP_SPEED := 34.0
 const FALL_SPEED := 16.0
 const TAUT_MARGIN := 0.4
 
@@ -799,10 +800,10 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		var target_sag := 0.0 if taut else minf(sqrt(3.0 * slack * gap / 8.0), MAX_SAG)
 		if casting:
 			_sag = minf(0.8, gap * 0.03) * sin(PI * cast_progress)
-		elif taut or bite or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+		elif bite or smash or HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
 			_sag = target_sag
 		else:
-			_sag = move_toward(_sag, target_sag, delta * FALL_SPEED)
+			_sag = move_toward(_sag, target_sag, delta * (TAKE_UP_SPEED if taut else FALL_SPEED))
 		if bite:
 			_trigger_bite_spark(cable_tip)
 			if cable_solver != null:

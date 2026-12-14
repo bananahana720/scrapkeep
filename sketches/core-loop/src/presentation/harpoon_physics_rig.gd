@@ -244,7 +244,7 @@ class CableSolver extends RefCounted:
 			return pts
 
 		var dir := chord / length
-		if taut:
+		if taut and sag <= 0.0001:
 			var stroke := 0.0 if _calm() else strum_energy * sin(strum_phase) * minf(0.32, length * 0.08)
 			pts[0] = from
 			pts[segments] = to
@@ -273,7 +273,7 @@ class CableSolver extends RefCounted:
 			if eff_sag > 0.0001:
 				var cat_profile := (cosh_k - cosh((2.0 * f - 1.0) * cat_k)) / cat_denom
 				p += Vector3.DOWN * eff_sag * cat_profile
-			if not calm:
+			if not calm and not taut:
 				if strum_energy > 0.0005:
 					var m1 := sin(PI * f) * sin(strum_phase)
 					var m2 := 0.35 * sin(TAU * f) * sin(strum_phase * 1.95 + 0.7)
