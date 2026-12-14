@@ -48,6 +48,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
+uniform bool mask_reaction = false;
 %s
 uniform bool use_painted_tex = true;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -89,7 +90,8 @@ void fragment() {
 		float sz = texture(painted_tex, p.xy).r;
 		col *= (sx * w.x + sy * w.y + sz * w.z);
 	}
-	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0));
+	float reaction = mask_reaction ? COLOR.a : 1.0;
+	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
@@ -97,7 +99,7 @@ void fragment() {
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
-	EMISSION = inst_emit_color.rgb * inst_emit_energy;
+	EMISSION = inst_emit_color.rgb * (inst_emit_energy * reaction);
 	ROUGHNESS = mat_roughness;
 	METALLIC = mat_metallic;
 	SPECULAR = mat_specular;
@@ -200,6 +202,7 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	mat.set_shader_parameter("lens_fade", LENS_FADE)
 	mat.set_shader_parameter("base_albedo", opts.get("albedo", Color.WHITE))
 	mat.set_shader_parameter("use_vertex_color", bool(opts.get("use_vertex_color", false)))
+	mat.set_shader_parameter("mask_reaction", bool(opts.get("mask_reaction", false)))
 	mat.set_shader_parameter("use_painted_tex", bool(opts.get("use_painted_tex", true)))
 	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
