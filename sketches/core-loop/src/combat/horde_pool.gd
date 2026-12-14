@@ -48,6 +48,7 @@ class Shard:
 	var ground: Callable
 	var has_ground: bool
 	var landed: bool
+	var on_land: Callable
 	var color: Color
 	var slot: int
 
@@ -62,7 +63,7 @@ var _scatter_mm: MultiMesh
 var _scatter_shards: Array[Shard] = []
 var _scatter_free: Array[Shard] = []
 var _scatter_mesh: ArrayMesh
-var _scatter_mat: StandardMaterial3D
+var _scatter_space: Node3D
 
 var _far_proxies := {}
 var _proxy_meshes := {}
@@ -144,14 +145,22 @@ func release_status_rig(rig: Node3D) -> bool:
 	return true
 
 
+func scatter_space() -> Node3D:
+	if not is_instance_valid(_scatter_space):
+		_scatter_space = Node3D.new()
+		_scatter_space.name = "CrowdWreckage"
+		_root.add_child(_scatter_space)
+	return _scatter_space
+
+
 func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: float,
-		style: String, land: Callable, tint: Color = Palette.RUST) -> void:
+		style: String, land: Callable, tint: Color = Palette.RUST, scale := 1.0, finish := {}, on_land := Callable()) -> void:
 	if _root == null or not is_instance_valid(_root):
 		return
 	_ensure_scatter_multimesh()
 	var throw := Vector3(direction.x, 0.0, direction.z)
 	throw = throw.normalized() if throw.length_squared() > 0.0001 else Vector3.ZERO
-	var shard_count := clampi(count, 2, 6)
+	var shard_count := clampi(count, 1, 6)
 	var seed_hash := absi(hash(Vector3i(at.round())))
 	var has_ground := land.is_valid()
 	for i in shard_count:
@@ -166,11 +175,14 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 		var ca := cos(angle)
 		var sa := sin(angle)
 		var out := Vector3(ca, 0.0, sa)
-		var shard_scale := 1.0 - 0.07 * float(i % 4)
+		var shard_scale := scale * (1.0 - 0.13 * float(i % 4))
 		var turn := Basis(Vector3(ca * shard_scale, 0.0, -sa * shard_scale), Vector3(0.0, shard_scale, 0.0), Vector3(sa * shard_scale, 0.0, ca * shard_scale))
-		rec.pos = at + out * 0.4 + Vector3.UP * 0.6
+		rec.pos = at + out * 0.34 + Vector3.UP * 0.2
 		rec.vel = _throw_vel(style, out, throw)
-		rec.spin = _spin_vel(style, out)
+		if not finish.is_empty():
+			rec.vel = rec.vel * Vector3(finish.peel, finish.lift, finish.peel) + out * 1.8 + Vector3.UP * (2.4 if i == 0 else 0.6)
+		rec.spin = _spin_vel(style, out) * (1.0 if i == 0 else 1.4)
+		rec.on_land = on_land if i == 0 and has_ground else Callable()
 		rec.turn = turn
 		rec.t = 0.0
 		rec.life = seconds + (SCATTER_LAND_REST if has_ground else 0.0)
@@ -227,9 +239,13 @@ func step_scatter(delta: float) -> void:
 			v.y -= SCATTER_GRAVITY * delta
 			var pos: Vector3 = shard.pos + v * delta
 			if has_ground and v.y <= 0.0:
-				var floor_y := float(shard.ground.call(pos.x, pos.z)) + 0.08
+				var surface := float(shard.ground.call(pos.x, pos.z))
+				var floor_y := surface + size * (absf(turn.x.y) * 0.45 + absf(turn.y.y) * 0.14 + absf(turn.z.y) * 0.34)
 				if pos.y < floor_y:
 					pos.y = floor_y
+					if shard.on_land.is_valid() and v.y < -4.0:
+						shard.on_land.call(Vector3(pos.x, surface, pos.z), v)
+					shard.on_land = Callable()
 					v.y = -v.y * SCATTER_BOUNCE if v.y < -SCATTER_SETTLE_SPEED else 0.0
 					v.x *= SCATTER_SKID
 					v.z *= SCATTER_SKID
@@ -320,6 +336,9 @@ func clear() -> void:
 				rig_node.queue_free()
 	_status_rig_pool.clear()
 	_scatter_accum = 0.0
+	if is_instance_valid(_scatter_space):
+		_scatter_space.queue_free()
+	_scatter_space = null
 	_scatter_shards.clear()
 	_scatter_free.clear()
 	if is_instance_valid(_scatter_mmi):
@@ -347,12 +366,6 @@ func _ensure_scatter_multimesh() -> void:
 		return
 	if _scatter_mesh == null:
 		_scatter_mesh = _build_shard_mesh()
-	if _scatter_mat == null:
-		_scatter_mat = Palette.solid(Color.WHITE, 0.0)
-		_scatter_mat.vertex_color_use_as_albedo = true
-		_scatter_mat.albedo_texture = Palette.painted_texture()
-		_scatter_mat.uv1_triplanar = true
-		_scatter_mat.uv1_scale = Vector3.ONE / 1.4
 	_scatter_mm = MultiMesh.new()
 	_scatter_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_scatter_mm.use_colors = true
@@ -361,7 +374,7 @@ func _ensure_scatter_multimesh() -> void:
 	_scatter_mmi = MultiMeshInstance3D.new()
 	_scatter_mmi.name = "PooledDeathScatter"
 	_scatter_mmi.multimesh = _scatter_mm
-	_scatter_mmi.material_override = _scatter_mat
+	_scatter_mmi.material_override = _horde_paint()
 	_scatter_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scatter_mmi.visible = false
 	_root.add_child(_scatter_mmi)
@@ -394,11 +407,15 @@ static func _new_batch(geometry: ArrayMesh, count: int, steered := false) -> Ins
 	mm.mesh = geometry
 	var batch: InstanceBuffer = SteeredBatch.new() if steered else InstanceBuffer.new()
 	batch.multimesh = mm
-	batch.material_override = EnemyModelKit.shared_archetype_material("horde_paint", {
-		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,
-	})
+	batch.material_override = _horde_paint()
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return batch
+
+
+static func _horde_paint() -> ShaderMaterial:
+	return EnemyModelKit.shared_archetype_material("horde_paint", {
+		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,
+	})
 
 
 static func reset_for_tests() -> void:
@@ -458,8 +475,10 @@ static func _st_box(st: SurfaceTool, center: Vector3, size: Vector3, color: Colo
 static func _build_shard_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st_box(st, Vector3.ZERO, Vector3(0.42, 0.14, 0.34), Palette.RUST)
-	_st_box(st, Vector3(0.0, 0.075, 0.0), Vector3(0.32, 0.04, 0.24), Palette.CHARCOAL)
+	_st_box(st, Vector3.ZERO, Vector3(0.9, 0.14, 0.68), Color.WHITE)
+	_st_box(st, Vector3(0, -0.1, 0), Vector3(0.65, 0.08, 0.48), Palette.CHARCOAL)
+	for z in [-0.13, 0.13]:
+		_st_box(st, Vector3(0, 0.105, z), Vector3(0.56, 0.07, 0.11), Palette.CHARCOAL)
 	return st.commit()
 
 

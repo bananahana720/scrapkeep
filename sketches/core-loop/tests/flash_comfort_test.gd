@@ -131,8 +131,6 @@ const EXEMPT := {
 		"the crane warning ramps up once and boss.gd damps its peak before passing it to the magnet"],
 	"boss_model.gd:own.emission_energy_multiplier": ["emission_energy_multiplier = energy", "boss/boss.gd", "glow *= FlashGuard.spike(0.5, 1.0)",
 		"the model receives the same damped magnet energy through signal_glow"],
-	"jolt_layer.gd:flash()": ["flash()", "combat/enemy.gd", "FlashGuard.spike(0.0, _flash * 2.0)",
-		"calls Enemy.flash, whose draw is guarded in _update_flash"],
 	"combat.gd:exposure tint": ["set_shader_parameter(\"tint\", Palette.ANCIENT)", "",
 		"", "the exposure mark's tint is set once; its alpha is a fade-out, not a flash"],
 	"cutting_torch.gd:glow": ["ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot))", "combat/actives/active_fx.gd", "FlashGuard.info",

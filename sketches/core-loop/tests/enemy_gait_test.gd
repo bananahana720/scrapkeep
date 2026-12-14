@@ -277,13 +277,12 @@ func _lands(enemy) -> void:
 	_t.check("the rest still ends", ref.get_ref() == null, "%d ticks" % ticks)
 
 
-# Only a walking crew's death lands, and only where pieces move at all: an airborne kind, reduced
-# motion and a headless run keep the old in-air scatter (W1-86 review).
+# Flight changes the drop height. Both kinds require terrain and visible motion.
 func _grounding() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
-	var cases := [["hooker", true, 1.0, true], ["winch_drone", true, 1.0, false], ["hooker", true, 0.0, false], ["hooker", false, 1.0, false]]
+	var cases := [["hooker", true, 1.0, true], ["winch_drone", true, 1.0, true], ["hooker", true, 0.0, false], ["hooker", false, 1.0, false]]
 	var all_right := true
 	var said := []
 	for c in cases:
@@ -298,4 +297,4 @@ func _grounding() -> void:
 	EnemyMotion.headless_idle = false
 	EnemyMotion.motion_scale = 1.0
 	holder.free()
-	_t.check("deaths land only for walking kinds with motion on", all_right, ", ".join(said))
+	_t.check("flying and walking wrecks land with motion on", all_right, ", ".join(said))
