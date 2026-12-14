@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -34,7 +35,9 @@ var vfx
 var view
 var short := false
 var pause_armed := true
-var now_ms: Callable = Callable(Time, "get_ticks_msec")
+var rout_stamp_visible: Callable
+var _elapsed_s := 0.0
+var now_ms: Callable = func() -> int: return roundi(_elapsed_s * 1000.0)
 var presented: Array = []
 var payoffs: Array = []
 
@@ -337,6 +340,10 @@ func _release_slot() -> void:
 	_slot = ""
 
 
+static func _is_crest(find: Dictionary) -> bool:
+	return find["part"] == BossRules.CREST_PART and find["source"] == "boss"
+
+
 func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 	var row := EventKinds.reward_row("reveal")
 	var d: Resource = Parts.def(find["part"])
@@ -351,6 +358,7 @@ func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 	var title: String = Relics.name_of(relic) if relic != "" else Parts.display_name(find["part"])
 	var body: String = String(Relics.row(relic).get("text", "")) if relic != "" else card_words(find["part"])
 	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp, "rarity": rarity,
+		"crest": in_ceremony and _is_crest(find),
 		"icon": icon_of(find["part"]), "element_icon": "el_" + element if element != "" else "",
 		"tint": RewardGates.rarity_color(rarity), "heart": row["heart"] if rarity == "relic" else false,
 		"partner_icon": icon_of(find["partner"]) if String(find["partner"]) != "" else "", "link": find["link"],
@@ -411,6 +419,11 @@ func phase() -> String:
 
 
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
+	_elapsed_s += delta / maxf(Engine.time_scale, 0.01)
 	var now := int(now_ms.call())
 	view.now = now
 	if not _active.is_empty():
@@ -440,6 +453,8 @@ func _step_queue(now: int) -> void:
 		return
 	if _calm_since < 0:
 		_calm_since = now
+	if _is_crest(_queue[0]) and rout_stamp_visible.is_valid() and rout_stamp_visible.call():
+		return
 	if now - _calm_since >= int(float(row["calm_hold_s"]) * 1000.0) and _take_crate_slot(_queue[0]):
 		_calm_since = -1
 		_begin(_queue.pop_front())
@@ -483,9 +498,6 @@ func _begin(find: Dictionary) -> void:
 	var slots := int(row["hull_slots"])
 	hull = hull.slice(maxi(0, hull.size() - (slots - 1)))
 	hull.append(icon_of(find["part"]))
-	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
-		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
-		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
 		_cards.push_front(view.card["find"])
 		if _busy() != null and _slot != "":
@@ -493,6 +505,9 @@ func _begin(find: Dictionary) -> void:
 		_slot = ""
 	_mark_seen(find["part"])
 	view.card = card_state(find, now, true)
+	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
+		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
+		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
 	audio.play("reward_ceremony")
 	started.emit(find["part"])
 
