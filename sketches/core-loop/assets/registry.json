@@ -3592,6 +3592,17 @@
    }
   },
   {
+   "id": "highdraft_wind_mesas",
+   "path": "res://assets/models/highdraft/wind_mesas.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/wind_mesas.py",
+    "source": "Original fluted sandstone shelves, spires and wind-bent junipers"
+   }
+  },
+  {
    "id": "panel_bracket",
    "path": "res://assets/models/item_panels/panel_bracket.glb",
    "class": "prop",
@@ -42897,6 +42908,17 @@
    }
   },
   {
+   "id": "highdraft_clouds",
+   "path": "res://assets/textures/highdraft_clouds.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/bake_highdraft_clouds.py",
+    "source": "Original procedural cumulus light and opacity atlas"
+   }
+  },
+  {
    "path": "res://assets/textures/packed-sand-floor.webp",
    "class": "texture",
    "ships": true,
@@ -45105,6 +45127,7 @@
   "haulage_bed",
   "haulage_bed_detail1",
   "haulage_bed_detail2",
+  "highdraft_clouds",
   "highdraft_w3_balanced_hoodoo",
   "highdraft_w3_deck_post",
   "highdraft_w3_kite_ring",
@@ -45112,6 +45135,7 @@
   "highdraft_w3_ore_bucket",
   "highdraft_w3_shiprock_dike",
   "highdraft_w3_tram_tower",
+  "highdraft_wind_mesas",
   "hooker_clips",
   "impeller_hub",
   "impeller_rim_sector",

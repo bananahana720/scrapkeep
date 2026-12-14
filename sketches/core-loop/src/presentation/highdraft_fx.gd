@@ -65,6 +65,8 @@ var rings: Array[Dictionary] = []
 var buckets: Array[Dictionary] = []
 var rods: Array[Dictionary] = []
 var gypsum: MultiMeshInstance3D
+var banks: ShaderMaterial
+var _wind_seconds := 0.0
 var gypsum_rest: Array[Transform3D] = []
 var shear_streaks: MultiMeshInstance3D
 var shear_transforms: Array[Transform3D] = []
@@ -645,6 +647,7 @@ func _valley(presence: Node) -> void:
 	buckets = presence.buckets
 	rods = presence.rods
 	gypsum = presence.gypsum
+	banks = presence.banks
 	if gypsum != null:
 		gypsum_rest = gypsum.get_meta("placements")
 	_bolt_material = preload("res://src/presentation/world23_chunk_craft.gd").build_lightning_bolt_material()
@@ -665,6 +668,9 @@ static func along(path: Array[Vector3], t: float) -> Vector3:
 
 func _step_valley(delta: float) -> void:
 	if not reduced_motion:
+		if banks != null:
+			_wind_seconds += delta
+			banks.set_shader_parameter("wind_seconds", _wind_seconds)
 		for ring in rings:
 			var rest: Transform3D = ring["rest"]
 			var turned := Transform3D(rest.basis.rotated(Vector3.UP, clock * RING_SPIN * float(ring["spin"])),
