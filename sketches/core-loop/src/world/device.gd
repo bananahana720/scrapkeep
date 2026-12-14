@@ -3,6 +3,9 @@ extends Node3D
 const Gear := preload("res://src/core/field_tools.gd")
 const MotionSettings := preload("res://src/core/motion_prefs.gd")
 const TOOL_REACH := 58.0
+const PROMPT_LIFT := Vector3.UP * 2.2
+const PROMPT_LEAD_M := 5.0
+const PROMPT_RELEASE_M := 5.0
 const PULL_SECONDS := 0.36
 const SEAT_SECONDS := 0.12
 const Interactables := preload("res://src/world/interactables.gd")
@@ -33,6 +36,7 @@ var spent := false
 var roll = null
 var prompt: Label
 var _prompt_anchor: Node3D
+var _prompt_live := false
 var _display: Node3D
 var _tool_id := ""
 var _heard := false
@@ -104,7 +108,7 @@ func acquirable(ball: Vector3, forward: Vector3) -> bool:
 	if roll != null:
 		return roll.in_lane(ball)
 	var to := reach_point() - ball
-	if to.length() > Interactables.LOCK_REACH:
+	if to.length_squared() > Interactables.LOCK_REACH * Interactables.LOCK_REACH:
 		return false
 	var flat := Vector2(to.x, to.z)
 	var look := Vector2(forward.x, forward.z)
@@ -118,12 +122,12 @@ func acquirable(ball: Vector3, forward: Vector3) -> bool:
 func holds_lock(ball: Vector3) -> bool:
 	if roll != null:
 		return roll.in_lane(ball)
-	return ball.distance_to(reach_point()) <= Interactables.RELEASE_REACH
+	return ball.distance_squared_to(reach_point()) <= Interactables.RELEASE_REACH * Interactables.RELEASE_REACH
 
 
 # Close enough to win E over a steep face Sable could mount.
 func near(ball: Vector3) -> bool:
-	return roll != null or ball.distance_to(reach_point()) <= Interactables.REACH
+	return roll != null or ball.distance_squared_to(reach_point()) <= Interactables.REACH * Interactables.REACH
 
 
 func display_tool(socket: Vector3, size: float) -> void:
@@ -176,8 +180,22 @@ func reward_words() -> String:
 	return "%d %s" % [count, "core" if count == 1 else "cores"] if count > 0 else ""
 
 
+func refresh_prompt(ball: Vector3, targeted: bool) -> void:
+	# Prepare the label before the HUD can show it. Field tools also use this path to
+	# announce a find at a separate socket, so keep listening until they leave it.
+	var needed := targeted or _display != null
+	if not needed and not spent:
+		var reach: float = prompt.reach + PROMPT_LEAD_M + (PROMPT_RELEASE_M if _prompt_live else 0.0)
+		needed = ball.distance_squared_to(reach_point() + PROMPT_LIFT + prompt.offset) <= reach * reach
+	if needed:
+		show_prompt(targeted)
+	elif _prompt_live:
+		prompt.set_interact("", "", "", -1.0)
+	_prompt_live = needed
+
+
 func show_prompt(targeted: bool) -> void:
-	_prompt_anchor.global_position = reach_point() + Vector3.UP * 2.2
+	_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
 	var icon: String = Interactables.row(family)["icon"]
 	if spent and not targeted:
 		prompt.set_interact("", "", "", -1.0)

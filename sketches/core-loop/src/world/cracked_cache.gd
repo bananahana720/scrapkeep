@@ -12,6 +12,8 @@ const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
+const SalvageShower := preload("res://src/world/salvage_shower.gd")
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -56,6 +58,7 @@ void fragment() {
 }
 """
 
+var _signal: SalvageSignal
 var state := SEALED
 var offers: Array = []
 var taken := ""
@@ -103,6 +106,7 @@ func build() -> void:
 			_build_model(kit)
 		display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 		_build_rim_glow()
+		_signal = SalvageSignal.mount(self, Vector3(0, HEIGHT * 0.5, HALF_D + 1.75), Interactables.row(family).shape, 1.36)
 		ctx.events.slammed.connect(_on_slammed)
 		chest.z = -HALF_D + 1.2
 	chest.y = ground_y(chest)
@@ -257,6 +261,7 @@ func crumble() -> void:
 	if state != SEALED or _wall == null:
 		return
 	state = OPEN
+	_signal.finish(true)
 	var at: Vector3 = _wall.global_position
 	_wall.position += Vector3.DOWN * 400.0
 	_wall.visible = false
@@ -294,6 +299,7 @@ func fire() -> bool:
 		_lid.position = lid_target
 		_lid.rotation.x = -0.9
 	if is_inside_tree():
+		SalvageShower.spill(self, _lid.position + Vector3.UP * 0.5, 0.0, 0.4)
 		var lid_at := _lid.global_position + Vector3.UP * 0.5
 		FxLibrary.burst(self, "brass_spark", lid_at, 14, Palette.BRASS)
 		FxLibrary.burst(self, "steam_puff", lid_at, 6)

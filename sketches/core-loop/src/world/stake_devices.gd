@@ -11,10 +11,11 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const KINDS := {
-	"trade_chest": {"verb": "Trade", "pays": ["health", "cogs"], "wins": "part"},
-	"blood_shrine": {"verb": "Bleed", "pays": ["health"], "wins": "scrap"},
-	"healing_ward": {"verb": "Mend", "pays": ["cores"], "wins": "heal"},
+	"trade_chest": {"verb": "Trade", "pays": ["health", "cogs"], "wins": "part", "seal": "diamond", "height": 2.85},
+	"blood_shrine": {"verb": "Bleed", "pays": ["health"], "wins": "scrap", "seal": "cross", "height": 4.7},
+	"healing_ward": {"verb": "Mend", "pays": ["cores"], "wins": "heal", "seal": "ring", "height": 4.8},
 }
 const TIERS := [1, 2, 3]
 const HEALTH_SHARES := [0.25, 0.5, 0.75]
@@ -43,6 +44,8 @@ var offer := {}
 var last := {}
 var spot_owner := ""
 var _offered := false
+var _signal: SalvageSignal
+var _lid: MeshInstance3D
 var _pulse: Tween
 
 
@@ -261,6 +264,10 @@ func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
 
 func build() -> void:
 	var tier: int = offer.get("tier", 1)
+	if KINDS.has(kind):
+		var row: Dictionary = KINDS[kind]
+		_signal = SalvageSignal.mount(self, Vector3.UP * row.height, row.seal, 0.74)
+		_signal.available(ready_now())
 	if spot_owner == "kindness":
 		_build_kindness(tier)
 		return
@@ -279,8 +286,8 @@ func build() -> void:
 		_:
 			_dress(PropMeshes.stake_chest_body(), PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.30, 0.0, "chest_body", true, 2.4), "ChestBody")
 			_solid_box(Vector3(2.2, 1.3, 1.5), Vector3.UP * 0.65)
-			var lid := _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", true, 2.0), "ChestLid")
-			lid.position = Vector3.UP * 1.45
+			_lid = _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", true, 2.0), "ChestLid")
+			_lid.position = Vector3.UP * 1.45
 	var stud_mat := bolt_material()
 	var stud_mesh := PropMeshes.stake_tier_rivet()
 	var stud_y := 1.62 if kind == "blood_shrine" else 1.0
@@ -305,6 +312,10 @@ func _solid_box(size: Vector3, at: Vector3) -> void:
 
 func reach_point() -> Vector3:
 	return global_position + Vector3.UP * 1.2
+
+
+func signal_top() -> float:
+	return _signal.top_height() if _signal != null else 0.0
 
 
 func ready_now() -> bool:
@@ -332,7 +343,11 @@ func words() -> String:
 
 
 func sign_words() -> String:
-	return "" if nothing_to_mend(offer, ctx.run) else words()
+	return words() if price_visible() else ""
+
+
+func price_visible() -> bool:
+	return not nothing_to_mend(offer, ctx.run)
 
 
 func refusal_reason(_ball: Vector3) -> String:
@@ -358,7 +373,26 @@ func fire() -> bool:
 		last = take(offer, ctx.run, reach_point())
 	var took := bool(last.get("ok", false))
 	spent = took or spent
+	if took and _signal != null:
+		_signal.finish(true)
+	if took and _lid != null:
+		if MotionSettings.reduced_motion or not is_inside_tree():
+			_open_lid(1.0)
+		else:
+			var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			tw.tween_method(_open_lid, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return took
+
+
+func _open_lid(fraction: float) -> void:
+	_lid.rotation.x = -1.65 * fraction
+	_lid.position = Vector3(0.0, 1.45, -0.7) + _lid.basis.z * 0.7
+
+
+func tick(_delta: float) -> void:
+	# The enamel signal is readable long before the HUD price comes into range.
+	if _signal != null and not spent:
+		_signal.available(ready_now())
 
 
 func show_prompt(targeted: bool) -> void:

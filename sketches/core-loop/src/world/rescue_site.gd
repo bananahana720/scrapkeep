@@ -3,6 +3,7 @@ extends Node3D
 
 const Interactables := preload("res://src/world/interactables.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -45,6 +46,7 @@ class Cage extends "res://src/world/device.gd":
 	var _latch: Node3D
 	var _pilot: Node3D
 	var _signal: StandardMaterial3D
+	var _seal: SalvageSignal
 	var _animator: AnimationPlayer
 	var _pose := ""
 	var _freed_now := false
@@ -74,6 +76,8 @@ class Cage extends "res://src/world/device.gd":
 		if owner_site != null and owner_site.is_done(quest):
 			_bars.visible = false
 			spent = true
+		else:
+			_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
 		_visual_state()
 
 	static func _add_part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material, yaw := 0.0) -> MeshInstance3D:
@@ -250,6 +254,7 @@ class Cage extends "res://src/world/device.gd":
 		if spent or breaking:
 			return false
 		breaking = true
+		_seal.available(false)
 		progress = 0.0
 		_visual_state()
 		return false
@@ -263,6 +268,7 @@ class Cage extends "res://src/world/device.gd":
 			return
 		breaking = false
 		spent = true
+		_seal.finish(true)
 		_visual_state()
 		system.fired(self)
 		owner_site.complete(quest)
