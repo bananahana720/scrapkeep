@@ -4,12 +4,19 @@ const Crests := preload("res://src/presentation/pilot_crests.gd")
 const Gauntlets := preload("res://src/presentation/tarn_gauntlets.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Outriggers := preload("res://src/presentation/pilot_signature_outriggers.gd")
 
 var _crests: Array[Node3D] = []
 var _flex := 0.0
 var _kick := 0.0
+var _recoil := 0.0
 var _deployed := false
 var _gauntlets: Gauntlets
+var _outriggers: Outriggers
+var _travel := Vector2.ZERO
+var _phase := 0.0
+var _impact := 0.0
+var _impact_age := 0.0
 var _record: Dictionary
 
 
@@ -31,7 +38,8 @@ static func fit(record: Dictionary, context) -> void:
 		return
 	events.shot_fired.connect(rig._pulse.bind(0.65).unbind(3))
 	events.slot_cast.connect(rig._pulse.bind(1.0).unbind(3))
-	events.slammed.connect(rig._pulse.bind(1.0).unbind(3))
+	events.slammed.connect(rig._slam)
+	events.landed.connect(rig._land)
 	events.jumped.connect(rig._pulse.bind(0.8).unbind(1))
 	events.ultimate_started.connect(rig._deploy.bind(true).unbind(5))
 	events.ultimate_landed.connect(rig._deploy.bind(false).unbind(4))
@@ -39,12 +47,32 @@ static func fit(record: Dictionary, context) -> void:
 	events.stage_content_cleared.connect(rig._reset.unbind(1))
 	events.player_died.connect(rig._reset)
 	if Crests.FITTINGS[id].get("gauntlets", false):
-		rig._gauntlets = Gauntlets.fit(pod, events, context.get("spawner"))
+		rig._gauntlets = Gauntlets.fit(pod, events, context.get("spawner"), context.get("root"))
+		rig.process_priority = 1
+	else:
+		rig._outriggers = Outriggers.new(pod, Crests.FITTINGS[id].kit, events, record.player)
 	rig.step(0.0)
 
 
 func _pulse(force: float) -> void:
 	_kick = maxf(force, _kick)
+	_recoil = maxf(force, _recoil)
+
+
+func _land(speed: float) -> void:
+	var weight := clampf(speed / 28.0, 0.0, 0.75)
+	if _impact_age > 0.16 or weight >= _impact:
+		_impact = weight
+		_impact_age = 0.0
+
+
+func _slam(at: Vector3, strength: float, _flatness: float) -> void:
+	_kick = 1.0
+	_recoil = 0.0
+	_impact = clampf(strength, 0.0, 1.0)
+	_impact_age = 0.0
+	if _gauntlets != null and strength >= 0.05:
+		_gauntlets.plant(at, _record.player.state.contact_normal, strength)
 
 
 func _deploy(active: bool) -> void:
@@ -55,11 +83,18 @@ func _deploy(active: bool) -> void:
 func _reset() -> void:
 	_deployed = false
 	_kick = 0.0
+	_recoil = 0.0
+	_phase = 0.0
+	_impact = 0.0
+	_impact_age = 0.0
+	_travel = Vector2.ZERO
 	for crest in _crests:
 		crest.rotation.z = 0.0
 	if _gauntlets != null:
 		_gauntlets.reset()
-		step(0.0)
+	if _outriggers != null:
+		_outriggers.reset()
+	step(0.0)
 
 
 func _process(delta: float) -> void:
@@ -73,6 +108,30 @@ func step(delta: float) -> void:
 		var fold := _flex * (_kick * _kick - (0.7 if _deployed else 0.0))
 		for crest in _crests:
 			crest.rotation.z = -signf(crest.position.x) * fold * (0.18 if reduced else 1.0)
+	if _gauntlets == null and _outriggers == null:
+		return
+	var player = _record.player
+	var velocity: Vector3 = player.planar_velocity()
+	var speed := velocity.length()
+	var right := global_basis.x.normalized()
+	var lean := clampf(velocity.dot(right) / 20.0 + player.state.contact_normal.dot(right), -1.0, 1.0)
+	var heave := clampf(player.state.velocity.y / 18.0, -1.0, 1.0)
+	_phase = fmod(_phase + delta * (2.5 + minf(speed, 35.0) * 0.21), TAU)
+	_impact_age += delta
+	var stroke := Vector2.ZERO
+	for index in 2:
+		var side := index * 2 - 1
+		var target := -heave * 0.19 - side * lean * 0.14
+		_travel[index] = lerpf(_travel[index], target, 1.0 - exp(-delta * (11.0 - index * 4.0)))
+		var age := maxf(0.0, _impact_age - index * 0.045)
+		var compress := smoothstep(0.0, 0.07, age) - smoothstep(0.11, 0.27, age)
+		var rebound := smoothstep(0.13, 0.29, age) - smoothstep(0.29, 0.62, age)
+		var cam := sin(_phase + index * 2.61) * minf(speed / 19.0, 1.0) * 0.13
+		stroke[index] = _travel[index] + cam + _impact * (0.18 * rebound - 0.33 * compress)
+	if reduced:
+		stroke *= 0.16
 	if _gauntlets != null:
-		var speed: float = _record.player.planar_velocity().length()
-		_gauntlets.step(delta, speed, reduced)
+		_gauntlets.step(delta, speed, reduced, stroke, _phase, player.shown_position())
+	else:
+		_recoil = move_toward(_recoil, 0.0, delta * 3.8)
+		_outriggers.step(delta, stroke, _phase, _recoil, _deployed, reduced)

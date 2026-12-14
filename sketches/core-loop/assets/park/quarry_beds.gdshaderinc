@@ -1,0 +1,32 @@
+// Bed height is continuous around a turn, even where the projected ground texture changes axis.
+vec3 face = normalize(w_normal);
+float bank = 1.0 - smoothstep(.52, .91, face.y);
+vec2 shelf = v_vertex.xz + vec2(.31, -.24) * v_vertex.y;
+float fold = texture(noise_texture, shelf * .005).r;
+vec3 talus = texture(noise_texture, shelf.yx * .028 + vec2(fold, .5) * .17).rgb;
+float bed = dot(v_vertex, dip) + 6.3 * fold + 1.78 * talus.r + .42 * talus.g;
+float span = dot(v_vertex.xz, vec2(.74, .67));
+vec3 flakes = texture(noise_texture, vec2(span * .049, bed * .084) + .08 * talus.rg).rgb;
+float oxide = texture(noise_texture, vec2(span * .003, bed * .033)).r;
+float layer = bed * .233 + .21 * sin(bed * .66) + .28 * flakes.r;
+float width = fwidth(layer);
+float edge = abs(fract(layer + .5) - .5);
+float cleft = (1.0 - smoothstep(.01, .066 + width, edge)) * (1.0 - smoothstep(.05, .32, width));
+float lip = smoothstep(.53, .97, cos((layer - .12) * TAU));
+vec3 seam = mix(shale, ore, smoothstep(.28, .67, oxide));
+seam = mix(seam, patina, lip * smoothstep(.34, .76, talus.r) * .61);
+seam *= max(.16, .94 + 1.18 * (flakes.g - .5) + .6 * (talus.g - .5) - .62 * cleft);
+// Broken beds surface through cinder on the flat, and catch the blue of the drilled seams.
+float exposure = cavern * smoothstep(.34, .8, talus.g + .28 * (fold - .5));
+float plates = bank + (1.0 - bank) * exposure * .33;
+float fissure = smoothstep(.49, .73, .66 * flakes.g + .34 * talus.g);
+float split = cleft * smoothstep(.45, .7, oxide + (flakes.b - .5) * .34) * (.18 + .82 * fissure);
+vec3 grain = sqrt(color_map.rgb) * macrov;
+vec3 gravel = ALBEDO * (1.0 - cavern * (.24 + .44 * smoothstep(.32, .75, fold)));
+ALBEDO = mix(gravel, seam * grain, plates * .95);
+EMISSION = seam * bank * vec3(.081, .071, .063) + mineral * split * (.09 * exposure + bank * .86);
+EMISSION += cavern * grain * (.008 + .018 * talus.b) * vec3(.45, .83, 1.36);
+NORMAL_MAP_DEPTH *= 1.0 - .91 * bank;
+vec3 rise = dip - face * dot(dip, face);
+float bevel = .22 * sin(layer * TAU) + .57 * (flakes.g - .5);
+NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * rise * bevel * plates);

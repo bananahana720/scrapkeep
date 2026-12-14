@@ -2,6 +2,7 @@ extends RefCounted
 
 const Layout := preload("res://src/world/camp_layout.gd")
 const Mail := preload("res://src/world/camp_mail_meshes.gd")
+const Crossing := preload("res://src/world/camp_crossing.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")
 const RADIUS := 3.85
 const RELEASE := 5.45
@@ -42,7 +43,7 @@ func build(parent: Node3D) -> void:
 		marker.position = start + Vector3.UP * 2.86
 		_markers.append(marker)
 		var clerk := art.resident(route, "Postmaster", bird)
-		clerk.position = start + Vector3(4.76, 0.11, 0)
+		clerk.position = start + Crossing.CLERK
 		_clerks.append(clerk)
 	art.build(route, _points, bird)
 	for index in CONVOYS:
@@ -106,7 +107,8 @@ func step(clock: float, visitor: Vector3, motion: bool) -> void:
 		var phase := time * 2.7 + index * 1.83
 		var tip := cheer if at == _last else 0.0
 		clerk.position.y = 0.11 + tip * 1.45
-		clerk.rotation = Vector3(0.13 * sin(phase), -PI * 0.5 + 0.4 * sin(phase * 0.51) + TAU * tip, -0.12 * cos(phase))
+		var nod := Crossing.depot_nod(index, time) if at != Layout.MARKET else 0.0
+		clerk.rotation = Vector3(0.13 * sin(phase) + 0.42 * nod, -PI * 0.5 + 0.4 * sin(phase * 0.51) + TAU * tip, -0.12 * cos(phase))
 		_markers[index].position.y = 2.86 + 0.19 * sin(phase)
 		if _next < 0 and index != _inside:
 			_markers[index].show()

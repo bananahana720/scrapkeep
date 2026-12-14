@@ -25,7 +25,6 @@ vec3 flight_point(float t, float hang, vec3 start, vec3 arc, vec3 end) {
 
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 varying vec3 particle_view;
-varying flat vec3 catch_view;
 
 void vertex() {
 	float kind = INSTANCE_CUSTOM.x;
@@ -37,15 +36,13 @@ void vertex() {
 	float hang = timing.x + rank * (timing.w - timing.z);
 	float landed = age - hang - timing.y;
 	mat3 facing = mat3(MODEL_MATRIX);
-	catch_view = MODELVIEW_MATRIX[3].xyz;
+	// The batch follows the shown centre even when there are no enemies.
+	horde_ball_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
 	float side = cos(angle);
-	// Land the metal, ribbon and glint together on the upper rim, above the
-	// pilot's eyes even as the camera pitches and the ball rolls.
-	vec3 end = facing * normalize(vec3(side * 0.86, 1.0, 0.39)) * catch_fx.z;
-	if (horde_clear_effects) {
-		// Catch the gear at the outside edge, keeping the glint beside the pilot.
-		end = facing * vec3(normalize(vec2(side, 0.82)) * 1.32, 0.12) * catch_fx.z;
-	}
+	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
+	// eyes and the hook sight clear even as the camera pitches.
+	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 1.0 - 0.45 * abs(side));
+	vec3 end = facing * vec3(normalize(shoulder) * 1.44, 0.08) * catch_fx.z;
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
@@ -57,7 +54,7 @@ void vertex() {
 		float pull = clamp((age - hang) / timing.y, 0.0, 1.0);
 		float tip = min(age, hang + timing.y);
 		vec3 at = flight_point(tip, hang, flight.xyz, arc, end);
-		float depth = -(catch_view + mat3(VIEW_MATRIX) * at).z;
+		float depth = -(horde_ball_view + mat3(VIEW_MATRIX) * at).z;
 		float size = smoothstep(0.5, 5.0, depth);
 		if (kind == 2.0) {
 			float tail = max(0.0, age - catch_fx.y);
@@ -83,7 +80,6 @@ void vertex() {
 			piece = vec4(kind, sin(spin * 2.0), finish.w, finish.x);
 		}
 	}
-	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	particle_view = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + pos, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(particle_view, 1.0);
 }
@@ -126,8 +122,6 @@ void fragment() {
 		alpha *= min(1.0, star * 3.7 + glow * 0.48) * (1.0 - piece.z);
 	}
 	ALBEDO = col;
-	vec3 across = catch_view - particle_view * (dot(catch_view, particle_view) / max(0.0001, dot(particle_view, particle_view)));
-	float rim = smoothstep(0.83, 1.22, dot(across, across) / (catch_fx.z * catch_fx.z));
 	float lens = smoothstep(1.35, 4.2, -particle_view.z);
-	ALPHA = alpha * lens * rim * horde_coverage(particle_view, horde_ball_view);
+	ALPHA = alpha * lens * rim_coverage(particle_view, horde_ball_view, catch_fx.z * 1.10);
 }

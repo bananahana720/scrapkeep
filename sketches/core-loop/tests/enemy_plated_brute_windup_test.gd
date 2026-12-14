@@ -277,6 +277,8 @@ func _stride(rate: int) -> void:
 	enemy.set_physics_process(false)
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	var boots := BruteStride.new(rig)
+	var contacts = enemy.get_node("TreadContacts")
+	var anchored := true
 	var frame := Transform3D.IDENTITY
 	var delta := 1.0 / rate
 	var step := Vector3.RIGHT * delta * 2.1
@@ -296,6 +298,12 @@ func _stride(rate: int) -> void:
 			continue
 		var planted := int(right.y < left.y)
 		var foot := left if planted == 0 else right
+		contacts.project(frame, Vector3.UP, boots.sole(0), boots.sole(1))
+		var near: Transform3D = contacts.patch_pose(2 * planted)
+		var far: Transform3D = contacts.patch_pose(2 * planted + 1)
+		var lifted: Transform3D = contacts.patch_pose(2 * (1 - planted))
+		anchored = anchored and (near.origin + far.origin).distance_to(2.0 * (foot + Vector3.BACK * 0.42)) < 0.005 \
+			and lifted.origin.y > near.origin.y + 0.11 and lifted.basis.x.length() > near.basis.x.length()
 		if support != planted:
 			support = planted
 			changes += 1
@@ -308,6 +316,7 @@ func _stride(rate: int) -> void:
 		"supports %d, slip %.4f m" % [changes, drift])
 	_t.check("%d Hz chest clears alternating cloven feet" % rate,
 		stride_peak.x > 0.22 and stride_peak.y > 0.21 and stride_peak.z > 0.38)
+	_t.check("%d Hz contact shadow follows the planted hoof and softens under the lifted one" % rate, anchored and contacts.visible)
 	boots.advance(0.2, Vector3.ZERO, frame, 0.0)
 	_t.check("settled feet", boots.weight == Vector3.ZERO and rig.get_bone_pose_position(bones[0]) == rig.get_bone_rest(bones[0]).origin
 		and rig.get_bone_pose_position(bones[1]) == rig.get_bone_rest(bones[1]).origin)

@@ -1,6 +1,8 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
 const Layout := preload("res://src/world/camp_layout.gd")
+const Banks := preload("res://src/world/camp_banks.gd")
+const Crossing := preload("res://src/world/camp_crossing.gd")
 const HONEY := Color("ffad42")
 const ICE := Color("52faff")
 const PEACH := Color("ff7741")
@@ -50,20 +52,114 @@ func build(parent: Node3D, hub) -> Array:
 	_boardwalk(Layout.POST_ROAD)
 	_boardwalk(Layout.YARD_ROAD)
 	_post_road()
+	_sewing_bench(ridge.translated_local(Crossing.KENNEL + Vector3(-0.48, -0.03, -1.64)).rotated_local(Vector3.UP, 0.26))
+	_tea_table(Layout.TEA_TABLE)
 	_fair_lights()
 	var copper := _mount(parent, "CopperLines", _finish())
 	copper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gardens := Banks.tea_gardens()
+	for index in gardens.size():
+		_begin()
+		_tea_garden(gardens[index], index)
+		var stall := _mount(parent, "TeaGarden" + str(index), _finish())
+		stall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_begin()
 	_start_line(ridge.translated_local(Layout.START_LINE).rotated_local(Vector3.RIGHT, 0.38))
 	for index in _bulbs.size():
 		var shade := _inks[index]
 		_turned(_bulbs[index], Basis.IDENTITY.scaled(Vector3.ONE * _sizes[index]), [[-1.12, 0.47, shade],
-			[-0.8, 0.86, shade], [0, 1, shade.lightened(0.82)], [0.88, 0.89, shade], [1.12, 0.46, shade]], 7)
+			[-0.8, 0.86, shade], [0, 1, shade.lightened(0.82)], [0.88, 0.89, shade], [1.12, 0.46, shade]], 5 if _sizes[index] < 0.25 else 7)
 	var paper := _mount(parent, "CellLanterns", _finish())
 	(paper.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_halos(parent)
 	return pools
+
+
+func _plank(pose: Transform3D, centre: Vector3, size: Vector3, ink: Color) -> void:
+	var axes := pose.basis.scaled_local(Vector3(size.x * 0.707, size.y, size.z * 0.707)) * Basis(Vector3.UP, PI / 4)
+	_turned(pose * centre, axes, [[-0.5, 0, LEATHER], [-0.5, 1, ink.darkened(0.37)],
+		[0.39, 1, ink], [0.5, 0.96, ink.lightened(0.12)], [0.5, 0, ink]], 4)
+
+
+func _bench(pose: Transform3D) -> void:
+	for side: float in [-1.0, 1.0]:
+		_plank(pose, Vector3(1.25 * side, 0.45, 0), Vector3(0.3, 1.1, 0.97), LEATHER)
+		_plank(pose, Vector3(0, 0.97, 0.32 * side), Vector3(3.63, 0.19, 0.62), Color("cf7641"))
+		_oval(pose * Vector3(side * 1.26, 0.98, 0.63), Vector3.ONE * 0.077, BRASS)
+
+
+func _tea_table(pose: Transform3D) -> void:
+	_bench(pose)
+	var kettle := pose * Layout.KETTLE
+	var copper := Color("d14b22")
+	_turned(kettle, pose.basis, [[0, 0.43, INK], [0.16, 0.57, BRASS], [0.38, 0.6, copper], [0.66, 0.46, copper],
+		[0.71, 0.38, WIRE], [0.75, 0.44, BRASS], [0.86, 0.12, BRASS], [1, 0.1, INK], [1.02, 0, LEATHER]], 12)
+	_turned(kettle + Vector3.UP * 0.51, pose.basis * Basis(Vector3.RIGHT, PI / 2), [[-0.07, 0.79, LEATHER],
+		[0.07, 0.79, INK], [0.07, 0.68, BRASS], [-0.07, 0.68, LEATHER], [-0.07, 0.79, INK]], 14)
+	_turned(kettle + Vector3.UP * 0.18, pose.basis * Layout.SPOUT, [[0.36, 0.24, LEATHER],
+		[0.77, 0.11, copper], [1.14, 0.16, BRASS], [1.16, 0, INK]], 8)
+	for index in 3:
+		var cup := pose * Vector3(0.63 + 0.4 * index, 1.06, 0.24 if index % 2 else -0.17)
+		_turned(cup, pose.basis, [[0, 0.16, INK], [0.32, 0.24, ENAMEL], [0.37, 0.24, CREAM], [0.37, 0.19, CREAM], [0.31, 0, LEATHER]], 8)
+		_turned(pose * Vector3(1.92, 0.52 * index, -0.89), pose.basis, [[0, 0.47, LEATHER], [0.4, 0.54, copper],
+			[0.5, 0.57, BRASS], [0.52, 0, LEATHER]], 9)
+	_bulb(pose * Vector3(1.92, 1.82, -0.89), HONEY, 0.31)
+	_bench(pose.translated_local(Vector3(-0.1, 0, 1.58)).scaled_local(Vector3(0.88, 0.48, 0.57)))
+
+
+func _sewing_bench(pose: Transform3D) -> void:
+	_bench(pose)
+	for side: float in [-1.0, 1.0]:
+		_plank(pose, Vector3(side * 1.56, 1.57, -0.41), Vector3(0.15, 3.4, 0.17), LEATHER)
+		_bulb(pose * Vector3(side * 1.51, 2.62, -0.15), HONEY, 0.23)
+	_plank(pose, Vector3(0, 3.04, -0.38), Vector3(3.95, 0.21, 0.19), Color("b8542f"))
+	for index in 4:
+		var ink: Color = [PEACH, ENAMEL, CREAM, Color("db4072")][index]
+		var peg := pose * Vector3((index - 1.5) * 0.6, 3.08, -0.24)
+		var fold := peg + pose.basis.z * 0.08 + Vector3.DOWN * (0.46 + 0.12 * (index % 2))
+		var half := pose.basis.x * 0.28
+		_panel(peg - half, peg + half, fold + half, fold - half, ink, ink.darkened(0.17))
+		_panel(fold - half, fold + half, fold + Vector3.DOWN * 0.39, fold + Vector3.DOWN * 0.39, ink, ink.lightened(0.22))
+		var spool := pose * Vector3((index - 1.5) * 0.79, 1.07, 0.06)
+		_turned(spool, pose.basis, [[0, 0.33, LEATHER], [0.09, 0.33, BRASS], [0.1, 0.28, ink], [0.54, 0.28, ink],
+			[0.55, 0.33, LEATHER], [0.62, 0.33, BRASS], [0.62, 0.09, CREAM], [0.58, 0, INK]], 9)
+	var box := pose.translated_local(Vector3(-2.24, 0, 0.94)).rotated_local(Vector3.UP, 0.33)
+	_plank(box, Vector3.UP * 0.32, Vector3(1.53, 0.64, 0.92), Color("bc3732"))
+	_plank(box, Vector3.UP * 0.66, Vector3(1.59, 0.13, 0.98), BRASS)
+	for side: float in [-1.0, 1.0]:
+		var axis := box.basis * Basis(Vector3.BACK, -side * 0.27)
+		var grip := box * Vector3(side * 0.32, 0.7, 0)
+		_turned(grip, axis, [[0, 0.09, INK], [0.34, 0.13, ENAMEL], [0.46, 0.07, BRASS], [0.97, 0.07, CREAM]], 6)
+		_turned(grip + axis.y * 0.94, axis * Basis(Vector3.BACK, PI / 2), [[-0.22, 0.16, INK], [0.24, 0.15, CREAM], [0.26, 0, INK]], 6)
+
+
+func _tea_garden(pose: Transform3D, index: int) -> void:
+	var cloth: Color = [Color("dc5225"), ENAMEL, Color("ac4678")][index % 3]
+	var peak := pose * Vector3(0, 5.27 + 0.47 * (index % 3), -0.53)
+	for side: float in [-1.0, 1.0]:
+		for depth: float in [-2.21, 1.11]:
+			var post := pose * Vector3(side * 3.1, 0, depth)
+			_turned(post, pose.basis, [[-0.69, 0.25, INK], [0.42, 0.21, BRASS], [3.65, 0.13, LEATHER], [3.93, 0, BRASS]], 7)
+		_bulb(pose * Vector3(side * 2.62, 2.52, 1.21), HONEY, 0.44)
+		var corner := pose * Vector3(side * 3.69, 3.61, -2.42)
+		_panel(corner, corner + pose.basis.z * 3.75, peak, peak, cloth.darkened(0.32), cloth)
+	for stripe in 9:
+		var start := pose * Vector3(stripe * 0.82 - 3.69, 3.61, -2.42)
+		var end := start + pose.basis.x * 0.82
+		var reach := pose.basis.z * 3.75
+		var ink := CREAM if stripe in [1, 7] else cloth
+		_panel(start, end, peak, peak, ink, ink.lightened(0.37))
+		_panel(start + reach, end + reach, peak, peak, ink.darkened(0.16), ink.lightened(0.28))
+		var edge := start.lerp(end, 0.5) + reach + Vector3.DOWN * 0.52
+		_panel(start + reach, end + reach, edge, edge, ink, ink.darkened(0.17))
+	_string(pose * Vector3(-3.1, 3.62, 1.09), pose * Vector3(3.1, 3.62, 1.09), 5, 0.56, HONEY)
+	for pot in 4:
+		var base := pose * Vector3(pot * 1.55 - 2.27, 0, 1.63)
+		_turned(base, pose.basis, [[-0.15, 0.52, LEATHER], [0.74, 0.7, cloth], [0.87, 0.76, BRASS], [0.9, 0, LEATHER]], 8)
+		for leaf in 7:
+			var reach := Vector3.FORWARD.rotated(Vector3.UP, leaf * 2.4 + pot) * (0.94 - leaf * 0.11)
+			_leaf(base + Vector3.UP * 0.84, reach, 0.43 + leaf * 0.154, 0.26, LEAVES[leaf % 4])
 
 
 func _boardwalk(road: Array) -> void:

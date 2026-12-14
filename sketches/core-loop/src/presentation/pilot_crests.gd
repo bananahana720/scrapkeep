@@ -4,11 +4,16 @@ const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FITTINGS := {
 	"tarn": {"hinge": Vector3(0.175, 0.118, 0.012), "part": "Ocellus", "flex": 0.24, "gauntlets": true},
-	"runner_gunner": {"hinge": Vector3(0.235, 0.015, 0.055), "part": "EarDefender", "flex": 0.12},
-	"demolitions_caster": {"hinge": Vector3(0.064, 0.106, 0.045), "part": "FlightFeathers", "flex": 0.37},
-	"tally": {"hinge": Vector3(0.167, 0.092, 0.038), "part": "Receiver", "flex": 0.29},
-	"remembered_cannon": {"hinge": Vector3(0.163, 0.012, 0.081), "part": "Crown", "flex": 0.18},
-	"line_splicer": {"hinge": Vector3(0.17, 0.08, 0.034), "part": "SplitTerminal", "flex": 0.32},
+	"runner_gunner": {"hinge": Vector3(0.235, 0.015, 0.055), "part": "EarDefender", "flex": 0.12,
+		"kit": {"part": "Ratchet", "at": Vector3(0.68, 0.83, 0.22)}},
+	"demolitions_caster": {"hinge": Vector3(0.064, 0.106, 0.045), "part": "FlightFeathers", "flex": 0.37,
+		"kit": {"part": "Pinion", "at": Vector3(0.93, 0.36, 0.28)}},
+	"tally": {"hinge": Vector3(0.167, 0.092, 0.038), "part": "Receiver", "flex": 0.29,
+		"kit": {"part": "Semaphore", "at": Vector3(1.27, 0.44, 0.26)}},
+	"remembered_cannon": {"hinge": Vector3(0.163, 0.012, 0.081), "part": "Crown", "flex": 0.18,
+		"kit": {"part": "Mirror", "at": Vector3(0.86, -0.15, 0.65)}},
+	"line_splicer": {"hinge": Vector3(0.17, 0.08, 0.034), "part": "SplitTerminal", "flex": 0.32,
+		"kit": {"part": "Spool", "at": Vector3(0.97, 0.13, 0.57)}},
 }
 
 

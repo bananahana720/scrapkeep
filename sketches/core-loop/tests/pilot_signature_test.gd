@@ -4,6 +4,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const TarnClaw := preload("res://src/combat/tarn_claw.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("pilot_signature_test")
@@ -11,8 +12,19 @@ var _done := false
 
 
 class Player:
+	signal line_spliced(start: Vector3, end: Vector3)
+
+	var state := preload("res://src/movement/ball_state.gd").new()
+	var juice: Node3D
+
+	func juice_node() -> Node3D:
+		return juice
+
+	func shown_position() -> Vector3:
+		return Vector3(6, 3, -7)
+
 	func planar_velocity() -> Vector3:
-		return Vector3(12, 0, 0)
+		return state.velocity.slide(Vector3.UP)
 
 
 class Combat extends Node:
@@ -39,6 +51,9 @@ func _process(_delta: float) -> bool:
 	_check_roster(context)
 	_check_fallbacks(context)
 	_check_tarn(context, claw)
+	_check_weight(context)
+	_check_splice(context)
+	_check_contacts()
 	_t.check("retiring pilot disconnects gestures", events.shot_fired.get_connections().is_empty() and claw.snatch_swung.get_connections().is_empty())
 	combat.free()
 	events.free()
@@ -86,6 +101,141 @@ func _check_roster(context: Dictionary) -> void:
 				_t.check(id + " flares in opposite directions", frame.get_child(0).rotation.z * frame.get_child(1).rotation.z < 0)
 		record.pod.free()
 	_t.eq("six different silhouettes", shapes.size(), 6)
+
+
+func _check_weight(context: Dictionary) -> void:
+	var parts := {"tarn": "Redjaw", "line_splicer": "Spool", "runner_gunner": "Ratchet",
+		"remembered_cannon": "Mirror", "tally": "Semaphore", "demolitions_caster": "Pinion"}
+	var events := context.events as GameEvents
+	for id in parts:
+		var record := _shell(id)
+		Signature.fit(record, context)
+		var rig := record.pod.get_node("PilotSignature") as Signature
+		var left := record.pod.find_child(parts[id] + "_L", true, false) as Node3D
+		var right := record.pod.find_child(parts[id] + "_R", true, false) as Node3D
+		var rest := left.position
+		var reference := Vector2.ZERO
+		for rate in [60, 90, 120]:
+			events.stage_content_cleared.emit("test")
+			_t.check(id + " resets both mounts", left.position.is_equal_approx(rest) and is_equal_approx(right.position.y, rest.y))
+			events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+			for frame in int(rate / 10):
+				rig.step(1.0 / rate)
+			_t.check(id + " independent compression %d Hz" % rate, left.position.y < rest.y - 0.21 and right.position.y > left.position.y + 0.018)
+			for frame in int(rate / 5):
+				rig.step(1.0 / rate)
+			var rebound := Vector2(left.position.y, right.position.y)
+			if rate == 60:
+				reference = rebound
+			_t.check(id + " delayed return %d Hz" % rate, rebound.is_equal_approx(reference) and rebound.x > rest.y + 0.1 and rebound.x > rebound.y + 0.01)
+		rig.step(0.6)
+		_t.check(id + " settles at rest", left.position.is_equal_approx(rest))
+		record.player.state.velocity = Vector3(18, 0, 0)
+		rig.step(0.2)
+		_t.check(id + " banks on travel", absf(left.position.y - right.position.y) > 0.1)
+		record.player.state.velocity = Vector3.ZERO
+		rig.step(0.05)
+		_t.check(id + " weight lags braking", left.position.y > rest.y + 0.03 and right.position.y < rest.y - 0.03)
+		if id != "tarn":
+			var head := left.get_node("Rotor") as MeshInstance3D
+			var idle := head.rotation.z
+			events.shot_fired.emit("test", Vector3.ZERO, Vector3.FORWARD)
+			rig.step(0.0)
+			_t.check(id + " kick reaches the tool", absf(head.rotation.z - idle) > 0.25 and head.mesh == right.get_node("Rotor").mesh)
+		events.player_died.emit()
+		record.reduced_pref = true
+		events.landed.emit(28.0)
+		rig.step(0.1)
+		_t.check(id + " reduced landing still registers", rest.y - left.position.y > 0.02 and rest.y - left.position.y < 0.06)
+		record.pod.free()
+
+
+func _check_splice(context: Dictionary) -> void:
+	var record := _shell("line_splicer")
+	Signature.fit(record, context)
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var left := record.pod.get_node("Spool_L") as Node3D
+	var right := record.pod.get_node("Spool_R") as Node3D
+	var rest := right.position
+	var events := context.events as GameEvents
+	var center: Vector3 = record.player.shown_position()
+	for rate in [60, 90, 120]:
+		events.grapple_fired.emit(center + Vector3.LEFT)
+		for frame in int(rate / 5):
+			rig.step(1.0 / rate)
+		_t.check("fire loads only near spool %d Hz" % rate, left.position.y > right.position.y + 0.2 and not left.get_node("Splice").visible)
+		events.grapple_fired.emit(center + Vector3.RIGHT)
+		record.player.line_spliced.emit(center + Vector3.LEFT, center + Vector3.RIGHT)
+		for frame in int(rate / 10):
+			rig.step(1.0 / rate)
+		_t.check("transfer crosses both wires %d Hz" % rate, left.get_node("Splice").visible and right.get_node("Splice").visible and left.get_node("Splice").scale.x > 0.99)
+		for frame in int(rate / 5):
+			rig.step(1.0 / rate)
+		_t.check("wires withdraw together %d Hz" % rate, right.get_node("Splice").visible and absf(right.get_node("Splice").scale.x - 0.56236) < 0.01)
+		for frame in int(rate / 5):
+			rig.step(1.0 / rate)
+		_t.check("only far spool stays loaded %d Hz" % rate, right.position.y > left.position.y + 0.2 and not right.get_node("Splice").visible)
+		events.grapple_released.emit()
+		rig.step(0.7)
+		_t.check("release lets go %d Hz" % rate, right.position.distance_to(rest) < 0.02)
+		record.player.line_spliced.emit(center, center + Vector3.LEFT)
+		rig.step(0.05)
+		events.stage_content_cleared.emit("test")
+		_t.check("clear strands and tension %d Hz" % rate, not left.get_node("Splice").visible and right.position.is_equal_approx(rest))
+	record.pod.free()
+	_t.check("detach spool signals", record.player.line_spliced.get_connections().is_empty() and events.grapple_fired.get_connections().is_empty())
+
+
+func _check_contacts() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var events := GameEvents.new()
+	var record := _shell("tarn")
+	record.player.juice = world
+	var context := {"root": world, "player": record.player, "events": events, "camera": null, "run": {"run_seed": 7}}
+	var effects := Vfx.new()
+	world.add_child(effects)
+	effects.setup(context)
+	var carrier := Node3D.new()
+	carrier.name = "PlayerFxRoot"
+	world.add_child(carrier)
+	var meter := MeshInstance3D.new()
+	meter.name = "DunkGlow"
+	carrier.add_child(meter)
+	Signature.fit(record, context)
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var at: Vector3 = record.player.shown_position()
+	rig.step(0.08)
+	rig.step(0.08)
+	_t.check("meter follows below seat without drift", meter.visible and meter.global_position.is_equal_approx(at - Vector3.UP * 0.53))
+	meter.hide()
+	meter.global_position = at
+	rig.step(0.08)
+	_t.check("inactive meter left alone", meter.global_position == at and not meter.visible)
+	var other := at + Vector3.LEFT * 4.0
+	effects.glyph("slammed", other, 1.0, 2.0, 0.3)
+	var normal := Vector3(0.0, 0.8, 0.6)
+	record.player.state.contact_normal = normal
+	events.slammed.emit(at, 1.0, 1.0)
+	var floor_hit := at - normal * 0.91
+	var ground := 0
+	var sides := 0
+	var untouched := 0
+	for node in effects.root.get_children():
+		if node is MeshInstance3D and node.visible and node.material_override is ShaderMaterial and node.material_override.shader == Vfx.GLYPH_SHADER:
+			if node.global_position == other:
+				untouched += 1
+			elif node.global_position.distance_to(floor_hit) < 0.1:
+				ground += 1
+			elif absf(node.global_position.x - at.x) > 1.4:
+				sides += 1
+	_t.check("rings follow slope, points split and unrelated cue stays", ground == 2 and sides == 5 and untouched == 1)
+	_t.check("stamp clear of the seat", effects.kill_mark.get_child(0).global_position.x < at.x - 1.5)
+	_t.check("dust splits to opposite ground strikes", effects.root.get_node("Fx_slam_dust_0").global_position.x > at.x + 1.4 and effects.root.get_node("Burst_dust_0").global_position.x < at.x - 1.4)
+	_t.check("debris clears shell and outer band follows floor", effects.root.get_node("Burst_debris_0").global_position.x > at.x + 1.4 and effects.root.get_node("Fx_slam_ring_0").global_position.is_equal_approx(floor_hit))
+	record.pod.free()
+	world.free()
+	events.free()
 
 
 func _check_fallbacks(context: Dictionary) -> void:

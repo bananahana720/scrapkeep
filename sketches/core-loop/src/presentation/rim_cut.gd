@@ -6,7 +6,7 @@ const Rock := preload("res://src/presentation/rim_cut.gdshader")
 const Horizon := preload("res://src/presentation/rim_horizon.gdshader")
 const Spill := preload("res://src/presentation/rim_spill.gdshader")
 const SunDust := preload("res://src/presentation/rim_sun.gdshader")
-const SECTIONS := ["rim_cut", "rim_upper", "rim_lower", "rim_drive", "rim_horizon", "rim_undercut", "rim_haul"]
+const SECTIONS := ["rim_cut", "rim_upper", "rim_lower", "rim_drive", "rim_horizon", "rim_undercut", "rim_haul", "rim_vault"]
 const THROW_M := 5.0
 const ROD_M := 14.0
 const SKIP_SPEED := 15.0
@@ -16,7 +16,7 @@ var _drive: Skeleton3D
 var _crank: int
 var _rod: int
 var _crosshead: int
-var _rail := Curve3D.new()
+var _rail: Curve3D
 var _skips: MultiMesh
 var _lead_skip: Node3D
 var _exhaust: ShaderMaterial
@@ -33,6 +33,10 @@ class LightPools extends MultiMeshInstance3D:
 		var tone := colour.srgb_to_linear()
 		tone.a = energy
 		_tints.append(tone)
+
+	func move_pool(i: int, at: Vector3) -> void:
+		volumes[i].origin = at
+		multimesh.set_instance_transform(i, volumes[i])
 
 	func build(globe: Mesh) -> void:
 		var batch := MultiMesh.new()
@@ -68,8 +72,8 @@ static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 	cut._connect_pump(drive_advanced)
 
 
-func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
-	var pins := find_children("HaulPin_*", "Node3D", true, false)
+static func rail_loop(pins: Array[Node]) -> Curve3D:
+	var curve := Curve3D.new()
 	pins.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	var points := PackedVector3Array()
 	# The gallery is authored in the cut's local frame. Parks may be built off-tree.
@@ -78,7 +82,12 @@ func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
 	# The rail is a closed Catmull-Rom spline. Convert the tangents to cubic Bezier handles.
 	for i in points.size() + 1:
 		var handle := (points[(i + 1) % points.size()] - points[i - 1]) / 6.0
-		_rail.add_point(points[i % points.size()], -handle, handle)
+		curve.add_point(points[i % points.size()], -handle, handle)
+	return curve
+
+
+func _hang_skips(bucket: MeshInstance3D, iron: Material) -> void:
+	_rail = rail_loop(find_children("HaulPin_*", "Node3D", true, false))
 	_skips = MultiMesh.new()
 	_skips.transform_format = MultiMesh.TRANSFORM_3D
 	_skips.mesh = bucket.mesh
@@ -135,20 +144,26 @@ func _turn(seconds: float) -> void:
 			_lead_skip.transform = pose
 
 
-# The rock carries static light in UV. Project the pools and the lead skip's
-# moving light onto the road without pairing new lights with combat particles.
-static func _work_lights(cut: Node3D) -> void:
+# Project the lamp pools onto cinder without pairing new lights with combat particles.
+static func spill_mesh(soft_near_m := 0.0) -> SphereMesh:
 	var projection := ShaderMaterial.new()
 	projection.shader = Spill
+	projection.set_shader_parameter("soft_near_m", soft_near_m)
 	projection.set_shader_parameter("grit", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
 	projection.set_shader_parameter("cracks", load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png"))
 	var globe := SphereMesh.new()
-	# The shell encloses the full falloff even between the facets of the sphere.
-	globe.radius = 1.03
-	globe.height = 2.06
-	globe.radial_segments = 16
-	globe.rings = 8
+	# Put a ring on the equator so the shader can close the top at the bulb.
+	# The shortest chord still clears the unit falloff between facets.
+	globe.radius = 1.09
+	globe.height = 2.18
+	globe.radial_segments = 10
+	globe.rings = 5
 	globe.material = projection
+	return globe
+
+
+static func _work_lights(cut: Node3D) -> void:
+	var globe := spill_mesh()
 	var pools := LightPools.new()
 	pools.name = "WorkLights"
 	for socket: Node3D in cut.find_children("Flood_*", "Node3D", true, false):
@@ -167,6 +182,11 @@ static func _work_lights(cut: Node3D) -> void:
 	pools.add_pool(cut.find_child("HaulLamp_40", true, false).position, Palette.SODIUM, 11.0, 44.0)
 	for key in ["HaulFeed_16", "HaulFeed_32"]:
 		pools.add_pool(cut.find_child(key, true, false).position, Color("48baff"), 15.0, 43.0)
+	# The cradles rake the far floor. The broken prisms throw a colder pool beneath them.
+	for socket: Node3D in cut.find_children("Cradle_*", "Node3D", true, false):
+		pools.add_pool(socket.position, Palette.SODIUM, 23.0, 58.0)
+	for socket: Node3D in cut.find_children("Vein_*", "Node3D", true, false):
+		pools.add_pool(socket.position, Color("48cfff"), 17.0, 58.0)
 	pools.build(globe)
 	cut.add_child(pools)
 	# Keep the moving light separate so the static buffer never needs another upload.
@@ -201,16 +221,23 @@ static func _finish_surfaces(cut: Node3D) -> void:
 			view.material_override = haze
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		if String(view.name).begins_with("Sandstone"):
+		if view.name == &"CalciteVault":
+			var stone := ShaderMaterial.new()
+			stone.shader = preload("res://src/presentation/rim_vault.gdshader")
+			stone.set_shader_parameter("stone", rock.get_shader_parameter("rock"))
+			view.material_override = stone
+		elif String(view.name).begins_with("Sandstone"):
 			view.material_override = rock
 		elif view.name == &"OreSkip":
 			cut._hang_skips(view, brass)
 			continue
-		elif view.name in [&"CrankPump", &"CutFeed", &"HaulRail"]:
+		elif view.name in [&"CrankPump", &"CutFeed", &"HaulRail", &"VaultCradles"]:
 			# The pump and cable run sit entirely in the shadow of the west bank.
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			view.material_override = brass
 		else:
+			# The fixed housings share the pump's shelter under the west bank.
+			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for surface in view.mesh.get_surface_count():
 				if view.mesh.surface_get_material(surface).resource_name == "hydraulic":
 					view.set_surface_override_material(surface, iron)
@@ -231,14 +258,36 @@ static func _skylights(cut: Node3D) -> void:
 	var shafts := MultiMesh.new()
 	shafts.transform_format = MultiMesh.TRANSFORM_3D
 	shafts.mesh = volume
-	shafts.instance_count = rifts.size()
+	var cradles := cut.find_children("Cradle_*", "Node3D", true, false)
+	shafts.use_custom_data = true
+	shafts.instance_count = rifts.size() + cradles.size()
 	for i in rifts.size():
 		var rift: Vector4 = rifts[i]
 		var span := Vector3(10, rift.w, 5.5)
 		shafts.set_instance_transform(i, Transform3D(slant.scaled_local(span), Vector3(rift.x, rift.y, rift.z)))
+		shafts.set_instance_custom_data(i, Color.BLACK)
+	# Dust under a cage flares outward from the lamp and stops at the floor.
+	for i in cradles.size():
+		var lamp: Node3D = cradles[i]
+		var down := Vector3(.18, -1.0, -.08).normalized()
+		var span := Basis(Quaternion(Vector3.DOWN, down)).scaled_local(Vector3(11, 26, 11))
+		shafts.set_instance_transform(i + rifts.size(), Transform3D(span, lamp.position + down * 26.0))
+		shafts.set_instance_custom_data(i + rifts.size(), Color.WHITE)
 	var view := MultiMeshInstance3D.new()
 	view.name = "DustShafts"
 	view.multimesh = shafts
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visibility_range_end = 400.0
 	cut.add_child(view)
+
+	var air := MeshInstance3D.new()
+	air.name = "VaultHaze"
+	var haze := ShaderMaterial.new()
+	haze.shader = preload("res://src/presentation/rim_haze.gdshader")
+	haze.render_priority = -16
+	air.mesh = volume
+	air.material_override = haze
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	air.position = Vector3(-36, -31, 409)
+	air.scale = Vector3(375, 126, 226)
+	cut.add_child(air)

@@ -157,7 +157,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_mesh.add_child(mi)
 		_pose_parts[part.name] = {"node": mi, "rest": part.xform}
 		if part.has("boot"):
-			_boots = RatStride.new(_mesh, part.boot)
+			_boots = RatStride.new(_mesh, part.boot, mi)
 		if part.body >= 0:
 			mi.set_surface_override_material(part.body, arch_body)
 			register_shader_instance(mi)
@@ -775,6 +775,7 @@ func _pose() -> void:
 			pitch = lerpf(deg_to_rad(REAR_PITCH), deg_to_rad(-12.0), snap)
 			flare = deg_to_rad(32.0) * (1.0 - snap)
 	var bank := 0.0
+	var ears := Transform3D.IDENTITY
 	if _boots != null:
 		var run := windup_pose_enabled and not _dead and (state == State.CHASE or state == State.CALL)
 		var pull := flare / deg_to_rad(32.0)
@@ -782,7 +783,8 @@ func _pose() -> void:
 		_boots.pose(dt, global_position, run, pull, trail, EnemyMotion.motion_scale)
 		shift += _boots.weight
 		bank = _boots.weight.x * 0.7
-	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0:
+		ears = _boots.ears
+	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0 and ears == Transform3D.IDENTITY:
 		if _parts_off_rest:
 			_parts_off_rest = false
 			for part in _pose_parts.values():
@@ -798,7 +800,7 @@ func _pose() -> void:
 			"ChaserBody":
 				node.transform = body_pose * rest
 			"ChaserFin":
-				node.transform = body_pose * rest * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
+				node.transform = body_pose * rest * ears * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
 				node.transform = rest.translated(_boots.weight) if _boots != null else rest
 
