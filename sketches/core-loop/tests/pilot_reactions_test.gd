@@ -268,6 +268,13 @@ func run_policy() -> void:
 		check(class_id + " missed_drop alone plays wince", rec.reaction == "wince")
 		finish(rec)
 		check(class_id + " slam reactions preserve physical velocity", player.body().linear_velocity == before_body)
+		hero._process(20.0)
+		var face: Reactions = Reactions.driver_for(rec.pilot, class_id)
+		face.reset()
+		check(class_id + " starts the part cheer", hero.react(player, "part_gained") and face.active_event() == "big_cheer")
+		check(class_id + " a hit interrupts the pickup smile with the body",
+			hero.react(player, "player_hit") and rec.reaction == "wince" and face.active_event() == "wince")
+		finish(rec)
 
 
 func _build_a9_test_mesh(shape_names: Array) -> ArrayMesh:

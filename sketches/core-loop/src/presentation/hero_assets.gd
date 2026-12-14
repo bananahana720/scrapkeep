@@ -2147,7 +2147,7 @@ func _start_reaction(rec: Dictionary, clip: String, priority: int, blend: float,
 			mecha.cast(clip, contact.control, contact.seconds)
 	var pilot_node = rec.get("pilot")
 	if pilot_node != null and is_instance_valid(pilot_node):
-		PilotReactions.drive_reaction(pilot_node, clip, String(rec.get("class", "")))
+		PilotReactions.drive_reaction(pilot_node, clip, String(rec.get("class", "")), priority)
 		for outfit_player in pilot_node.find_children("OutfitAnimator", "AnimationPlayer", true, false):
 			if outfit_player.has_animation(clip):
 				outfit_player.play(clip, blend)

@@ -130,8 +130,9 @@ const BLINK_TOTAL_S := BLINK_CLOSE_S + BLINK_HOLD_S + BLINK_OPEN_S
 
 # Maps both bus events and clip names to standardized A9 blend shapes.
 # `aperture_iris` is included alongside standard keys so Cannon shares the same expression API.
-const COCKPIT_REACTIONS := ["peek", "launch", "touchdown", "salvage", "vault_grin"]
+const COCKPIT_REACTIONS := ["peek", "launch", "touchdown", "salvage", "vault_grin", "rush"]
 const EXPRESSION_PROFILES := {
+	"rush": {"shapes": {"brace_grimace": 0.62, "species_quirk": 0.70}, "hold_s": 0.58, "priority": 7},
 	"peek": {"shapes": {"species_quirk": 0.55}, "hold_s": 0.98, "priority": 2},
 	"launch": {"shapes": {"shout_open": 0.45, "species_quirk": 0.7, "aperture_iris": 0.55}, "hold_s": 0.26, "priority": 12},
 	"touchdown": {"shapes": {"blink": 0.95, "brace_grimace": 0.8, "aperture_iris": 0.9}, "hold_s": 0.12, "priority": 12},
@@ -173,7 +174,7 @@ const EXPRESSION_PROFILES := {
 	"ult_recover": {"shapes": {"brace_grimace": 0.45, "blink": 0.30, "aperture_iris": 0.40}, "hold_s": 0.40, "priority": 69},
 	"ultimate_landed": {"shapes": {"brace_grimace": 0.45, "blink": 0.30, "aperture_iris": 0.40}, "hold_s": 0.40, "priority": 69},
 	"ultimate_cancelled": {"shapes": {"wince_squint": 0.55, "blink": 0.35, "aperture_iris": 0.55}, "hold_s": 0.42, "priority": 72},
-	"phew": {"shapes": {"blink": 0.55, "cheer_grin": 0.35, "species_quirk": 0.25}, "hold_s": 0.45, "priority": 20},
+	"phew": {"shapes": {"cheer_grin": 0.35, "species_quirk": 0.25}, "hold_s": 0.56, "priority": 20},
 	"near_miss": {"shapes": {"blink": 0.55, "cheer_grin": 0.35, "species_quirk": 0.25}, "hold_s": 0.45, "priority": 20},
 	"hold_broken": {"shapes": {"blink": 0.50, "cheer_grin": 0.30}, "hold_s": 0.40, "priority": 20},
 	"slump": {"shapes": {"blink": 0.85, "wince_squint": 0.35, "aperture_iris": 0.90}, "hold_s": 1.00, "priority": 100},
@@ -274,9 +275,10 @@ static func driver_for(pilot: Node, class_id := ""):
 	return drv
 
 
-static func drive_reaction(pilot: Node, event_or_clip: String, class_id := "") -> bool:
+static func drive_reaction(pilot: Node, event_or_clip: String, class_id := "", priority := -1) -> bool:
 	var drv = driver_for(pilot, class_id)
-	return drv.trigger(event_or_clip) if drv != null else false
+	# Part pickups and stage wins share a clip but yield to different events.
+	return drv.trigger(event_or_clip, -1.0, priority) if drv != null else false
 
 
 static func step_driver(pilot: Node, delta: float) -> Dictionary:
@@ -358,6 +360,12 @@ func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override:
 	var faces: Dictionary = seat.get("faces", {})
 	if duration_s <= 0.0 and event_or_clip in ["vault_grin", "salvage", "touchdown"]:
 		_active_left_s /= float(seat.get("tempo", 1.0))
+	if duration_s <= 0.0 and event_or_clip == "big_cheer" and not _reduced_motion and not seat.is_empty():
+		# Keep the smile through the second pump of the victory clip.
+		_active_left_s = float(seat.get("cheer_s", 1.90))
+	if event_or_clip == "phew" and not _reduced_motion:
+		# The dodge closes the eyes. They reopen before the glance.
+		_blink_timer = 0.0
 	_active_targets = (faces.get(event_or_clip, prof.shapes) as Dictionary).duplicate()
 	return true
 
