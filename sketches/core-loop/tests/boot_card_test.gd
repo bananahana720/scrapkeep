@@ -98,9 +98,9 @@ func _logo_arrival() -> void:
 				if opened == 0.0:
 					opened = time
 				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
-		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.82 and strike <= 0.85, str(strike))
+		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.67 and strike <= 0.70, str(strike))
 		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
-		_t.check("the lit name holds for half a second at %d Hz" % hz, lit and opened - strike >= 0.49 and opened - strike <= 0.53, str(opened - strike))
+		_t.check("the lit name holds for 650 ms at %d Hz" % hz, lit and opened - strike >= 0.64 and opened - strike <= 0.68, str(opened - strike))
 		_t.check("the iris clears by two seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)

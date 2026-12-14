@@ -191,21 +191,25 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display._process(1.0)
 	_t.near("reduced motion holds the gaze", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.near("reduced motion holds the reflection", metal.get_shader_parameter("lean"), 0.0, 0.001)
-	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
+	_t.near("reduced motion parks the lamps", metal.get_shader_parameter("signal_light"), 0.0, 0.001)
+	_t.near("reduced motion parks the light on the goggles", ink.get_shader_parameter("warmth"), 0.0, 0.001)
+	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and is_equal_approx(display.camera.fov, display.COCKPIT_FOV))
 	game.set_reduced_motion(false)
 	display.intro_hold = true
 	display._process(1.0)
 	_t.near("the gaze waits for Play", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.check("the painted fox has a matching portrait", display.deck_opening())
-	display.unseal_deck(0.25)
+	display.unseal_deck(0.4)
 	display.frame()
+	_t.near("the eyes and goggles stay in poster coordinates through the iris", ink.get_shader_parameter("poster_match"), 1.0, 0.001)
 	_t.near("the iris opens at the painted eye scale", display.camera.fov, 11.4, 0.01)
 	display.unseal_deck(0.6)
 	display.frame()
-	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 15.0 and display.camera.fov < 23.0)
+	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 12.0 and display.camera.fov < 14.0)
 	display.unseal_deck(1.0)
 	display.frame()
 	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
+	_t.near("the settled face follows the skull", ink.get_shader_parameter("poster_match"), 0.0, 0.001)
 	display.release_intro()
 	for hz in [60, 90, 120]:
 		portrait.advance(0.0, false, 0.0)
@@ -217,6 +221,11 @@ func _opening_portrait(game: Node, display: Node) -> void:
 			portrait.advance(1.0 / hz, true, 0.0)
 		_t.near("the eyes come back at %d Hz" % hz, ink.get_shader_parameter("glance"), 0.0, 0.001)
 		_t.near("the glint recedes at %d Hz" % hz, metal.get_shader_parameter("lean"), 0.0, 0.001)
+		for tick in roundi(hz * 0.5):
+			portrait.advance(1.0 / hz, true, 0.0)
+		_t.check("the instruments and warm rim stay alive after the glance at %d Hz" % hz,
+			metal.get_shader_parameter("signal_light") > 0.95 and ink.get_shader_parameter("warmth") > 0.45
+			and ink.get_shader_parameter("warmth") == cloth.get_shader_parameter("warmth"))
 	portrait.advance(0.0, true, 0.225)
 	for finish in [ink, cloth, metal]:
 		_t.near("the whole portrait fades together", finish.get_shader_parameter("coverage"), 0.5, 0.001)
@@ -230,8 +239,8 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	var bottom: Vector2 = display.camera.unproject_position(core.global_position + Vector3.DOWN * radius)
 	var right: Vector2 = display.camera.unproject_position(core.global_position + display.camera.global_basis.x * radius)
 	var height := float(display.viewport.size.y)
-	_t.check("the entire ball fills the right side", top.y > 0 and bottom.y < height and bottom.y - top.y > height * 0.65
-		and top.x > display.viewport.size.x * 0.65 and right.x < display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
+	_t.check("the cropped rim frames the pilot to the right of Play", bottom.y > height and bottom.y - top.y > height * 1.2
+		and top.x > display.viewport.size.x * 0.65 and right.x > display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
 	display.cast_hero("runner_gunner")
 	display.frame()
 	_t.near("another pilot gets the same cockpit framing", display.camera.fov, display.COCKPIT_FOV, 0.01)

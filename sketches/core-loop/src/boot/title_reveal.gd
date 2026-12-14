@@ -1,8 +1,8 @@
 extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const STRIKE_S := 0.83
-const OPEN_S := STRIKE_S + 0.5
+const STRIKE_S := 0.68
+const OPEN_S := STRIKE_S + 0.65
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -40,7 +40,7 @@ void fragment() {
 	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim);
 	ink += vec3(0.48, 0.72, 0.64) * (1.0 - smoothstep(0.0, 0.003, abs(edge)));
 	ink += vec3(0.24, 0.16, 0.07) * (1.0 - smoothstep(0.0, 0.034, abs(edge)));
-	COLOR *= vec4(ink, smoothstep(-0.002, 0.0, edge));
+	COLOR *= vec4(ink, smoothstep(-0.055, 0.0, edge));
 }
 """
 
@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 	if _pull >= 0.0:
 		_pull += minf(delta, 1.0 / 30.0)
 		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.37, _pull))
-		_print.set_shader_parameter("draw_back", smoothstep(0.29, STRIKE_S + 0.09, _pull))
+		_print.set_shader_parameter("draw_back", smoothstep(0.19, STRIKE_S + 0.09, _pull))
 		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S - 0.19, STRIKE_S + 0.12, _pull))
 		_print.set_shader_parameter("heat", impact)
 		_shine.set_shader_parameter("beat", _pull)

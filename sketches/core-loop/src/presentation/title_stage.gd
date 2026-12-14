@@ -21,9 +21,9 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
-const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
-const COCKPIT_FOV := 27.0
-const COCKPIT_LOOK := Vector3(-0.81, 1.42, 3.5)
+const MATCH_LOOK := Vector3(0.013, 1.46, 3.5)
+const COCKPIT_FOV := 16.4
+const COCKPIT_LOOK := Vector3(-0.39, 1.50, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -186,7 +186,7 @@ func deck_opening() -> bool:
 
 
 func unseal_deck(progress: float) -> void:
-	_match_weight = 1.0 - smoothstep(0.28, 1.0, progress)
+	_match_weight = 1.0 - smoothstep(0.4, 1.0, progress)
 
 
 func skip_deck() -> void:
@@ -334,12 +334,14 @@ func frame() -> void:
 	var centre := smoothstep(0.0, 0.41, push)
 	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
 	var close_up := _match_weight if deck_opening() and GraphicsPreset.current != "low" else 0.0
+	if _lean != null and _lean.printed:
+		_lean.match_poster(close_up)
 	var shade := _backlight if hero > 0.0 and not intro_playing() else null
 	if _picture.material != shade:
 		_picture.material = shade
 	if shade != null:
 		shade.set_shader_parameter("strength", hero * (1.0 - close_up))
-		shade.set_shader_parameter("focus", Vector2(0.36 * (1.0 - centre), -0.063))
+		shade.set_shader_parameter("focus", Vector2(0.36 * (1.0 - centre), -0.1))
 	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.28, hero)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
 	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * Vector3(centre, rush, rush))

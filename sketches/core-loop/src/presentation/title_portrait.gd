@@ -38,6 +38,9 @@ uniform vec3 bridge;
 uniform float glance;
 uniform float blink;
 uniform float coverage;
+uniform float poster_match;
+uniform float warmth;
+uniform float signal_light;
 varying vec2 face;
 varying vec3 panel;
 
@@ -72,10 +75,11 @@ void fragment() {
 			vec3 steel = mix(trim, vec3(0.027, 0.074, 0.088), key);
 			paint = mix(steel, vec3(0.67, 0.18, 0.024), brass);
 			paint += vec3(0.46, 0.24, 0.07) * rim + vec3(1.9, 1.36, 0.62) * flash * brass;
-			paint += vec3(0.04, 0.66, 0.54) * step(0.9, COLOR.b);
+			paint += vec3(0.04, 0.66, 0.54) * step(0.9, COLOR.b) * (1.0 + signal_light);
 			if (dash && panel.y < -0.056 && panel.y > -0.158) {
 				float arrow = panel.x + 0.76 * abs(panel.y + 0.107);
-				paint += vec3(0.018, 0.19, 0.18) * (1.0 - smoothstep(0.008, 0.012, abs(abs(arrow - 0.02) - 0.031)));
+				float pulse = 1.0 + signal_light * (arrow < 0.02 ? 3.0 : 1.5);
+				paint += vec3(0.018, 0.19, 0.18) * pulse * (1.0 - smoothstep(0.008, 0.012, abs(abs(arrow - 0.02) - 0.031)));
 			}
 			ALBEDO = paint;
 		} else {
@@ -86,6 +90,7 @@ void fragment() {
 			paint = mix(paint, sun, smoothstep(0.13, 0.17, light)) + vec3(0.84, 0.48, 0.14) * rim;
 		}
 		ALBEDO *= mix(1.0, 0.1 * edge, coverage);
+		paint += vec3(0.32, 0.13, 0.025) * warmth * smoothstep(0.34, 0.95, light);
 		EMISSION = mix(trim, paint, edge) * coverage;
 	} else {
 		vec2 paper = vec2(969.0 + face.x * 708.0, 448.0 - face.y * 827.0);
@@ -95,6 +100,7 @@ void fragment() {
 		float near_eye = 1.0 - smoothstep(22.0, 51.0, distance(paper, vec2(991.0, 427.0)));
 		float far_eye = 1.0 - smoothstep(9.0, 22.0, distance(paper, vec2(874.0, 429.0)));
 		paper += vec2(18.0, -8.0) * (glance - 0.74) * (near_eye + 0.46 * far_eye);
+		paper = mix(paper, SCREEN_UV * vec2(1600.0, 900.0), poster_match);
 		float jaw = 529.0 + max(0.0, paper.x - 853.0) * 0.65;
 		float grain = 1.0 - smoothstep(1.4, 2.5, fwidth(paper.x));
 		if (paper.x < 923.0 && paper.y > jaw && coverage > 0.98) discard;
@@ -103,6 +109,9 @@ void fragment() {
 		float cheek = paper.y + (paper.x - 1000.0) * 0.51;
 		float notch = max(0.0, 22.0 - abs(paper.x - 1120.0) * 0.7);
 		dye *= mix(vec3(1.0), vec3(0.77, 0.52, 0.39), smoothstep(537.0, 540.0, cheek - notch));
+		float glimmer = 1.0 - smoothstep(0.0, 105.0, abs(paper.x + paper.y * 0.45 - 1060.0 - 270.0 * warmth));
+		dye += vec3(0.42, 0.20, 0.045) * warmth * (glimmer + 0.28) * paint.g;
+		dye = mix(dye, paint.rgb, poster_match);
 		vec2 dot_grid = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
 		float dots = 1.0 - smoothstep(0.035, 0.095, dot(dot_grid, dot_grid));
 		dye *= 1.0 - 0.31 * dots * grain * (1.0 - smoothstep(0.32, 0.8, paint.g));
@@ -126,6 +135,7 @@ var _cloth: ShaderMaterial
 var _metal: ShaderMaterial
 var _clock := 0.0
 var _turn := 0.0
+var _breath := 0.0
 
 
 static func backlight() -> ShaderMaterial:
@@ -182,6 +192,11 @@ func pose(on: bool) -> void:
 	advance(0.0, false, 0.0)
 
 
+func match_poster(weight: float) -> void:
+	if _ink != null:
+		_ink.set_shader_parameter("poster_match", weight)
+
+
 func advance(delta: float, moving: bool, orbit: float) -> void:
 	if _finishes.is_empty():
 		return
@@ -198,6 +213,12 @@ func advance(delta: float, moving: bool, orbit: float) -> void:
 	_metal.set_shader_parameter("coverage", coverage)
 	_cloth.set_shader_parameter("coverage", coverage)
 	if printed:
+		var phase := _clock * TAU / 7.0
+		_breath = sin(phase * 2.0)
+		var warmth := 0.5 - 0.5 * cos(phase * 3.0)
+		for finish in [_ink, _cloth, _metal]:
+			finish.set_shader_parameter("warmth", warmth)
+		_metal.set_shader_parameter("signal_light", pow(0.5 - 0.5 * cos(phase * 6.0), 4.0))
 		_ink.set_shader_parameter("coverage", coverage)
 		_ink.set_shader_parameter("glance", glance)
 		_ink.set_shader_parameter("blink", 1.0 - smoothstep(0.01, 0.09, absf(_clock - 1.76)))
@@ -213,11 +234,18 @@ func _process_modification() -> void:
 		_tip(rig, head, Quaternion(Vector3.UP, -0.16 * _turn) * Quaternion(Vector3.BACK, _cant) * Quaternion(Vector3.RIGHT, 0.08 - _turn * 0.1))
 		rig.set_bone_pose_scale(head, Vector3.ONE * 1.09)
 		return
-	_tip(rig, neck, Quaternion(Vector3.RIGHT, -0.34))
+	_tip(rig, neck, Quaternion(Vector3.RIGHT, -0.34 + 0.055 * _breath) * Quaternion(Vector3.BACK, 0.035 * _breath))
 	_tip(rig, head, Quaternion(Vector3.UP, -0.12 - _turn * 0.065) * Quaternion(Vector3.BACK, _cant) * Quaternion(Vector3.RIGHT, 0.45 - _turn * 0.05))
-	var ear := rig.find_bone("ear.L")
-	if ear >= 0:
-		_tip(rig, ear, Quaternion(Vector3.BACK, 0.14 * (1.0 - smoothstep(0.0, 0.21, absf(_clock - 0.86)))))
+	var wrist := rig.find_bone("hand.L")
+	if wrist >= 0:
+		_tip(rig, wrist, Quaternion(Vector3.UP, 0.085 * _breath))
+	for side in [-1, 1]:
+		var ear := rig.find_bone("ear.L" if side == 1 else "ear.R")
+		if ear >= 0:
+			var beat := fmod(_clock, 3.5) - (0.86 if side == 1 else 2.37)
+			var flick := 1.0 - smoothstep(0.0, 0.22, absf(beat))
+			var rebound := 1.0 - smoothstep(0.0, 0.14, absf(beat - 0.25))
+			_tip(rig, ear, Quaternion(Vector3.BACK, side * (0.24 * flick - 0.09 * rebound + 0.035 * _breath)))
 	rig.set_bone_pose_scale(head, Vector3.ONE * 1.13)
 	if _ink != null:
 		var skull := rig.get_bone_global_pose(head)
