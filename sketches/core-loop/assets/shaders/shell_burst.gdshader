@@ -34,7 +34,18 @@ void vertex() {
 	age = clamp(phase / mix(family == 1.0 ? 0.44 : 0.75, family == 1.0 ? 0.72 : 1.0, seed), 0.0, 1.0);
 	float spread = age * (2.0 - age);
 	float end = 1.0 - smoothstep(0.52, 1.0, age);
-	if (dust && i < 0.5) {
+	if (!dust && i < 0.5) {
+		// The first card sits behind the departing metal. Open the centre
+		// before the pickups launch, leaving only the torn copper rim.
+		family = 4.0;
+		age = clamp(phase / 0.52, 0.0, 1.0);
+		float open = age * (2.0 - age);
+		float diameter = (2.35 + open * 3.56) * pow(power, 0.55);
+		centre -= INV_VIEW_MATRIX[2].xyz * 0.85;
+		centre += (right * card.x + up * card.y * 0.91) * diameter;
+		card = vec2(0.0);
+		end = 1.0 - smoothstep(0.46, 1.0, age);
+	} else if (dust && i < 0.5) {
 		family = 3.0;
 		vec2 along = length(skid.xy) > 0.01 ? normalize(skid.xy) : vec2(1.0, 0.0);
 		vec2 lateral = vec2(-along.y, along.x);
@@ -87,7 +98,24 @@ void fragment() {
 	vec3 hot = mix(vec3(0.94, 0.36, 0.08), vec3(3.2, 2.1, 0.92), heat);
 	vec3 color;
 	float alpha = fade;
-	if (family > 2.5) {
+	if (family > 3.5) {
+		float radius = length(p);
+		if (radius > 1.0) { discard; }
+		float a = atan(p.y, p.x + 0.00001);
+		float tooth = abs(fract(a * 1.90986 + 0.12) - 0.5) * 2.0;
+		float seam = 0.76 + 0.17 * tooth * tooth + 0.062 * sin(a * 5.0);
+		float d = radius / seam;
+		float hole = mix(-0.18, 0.94, smoothstep(0.0, 1.0, age));
+		if (d > 1.0 || d < hole) { discard; }
+		float k = (d - hole) / (1.0 - hole);
+		vec3 soot = vec3(0.054, 0.027, 0.056);
+		vec3 copper = form == 0 ? vec3(1.82, 0.26, 0.025) : accent.rgb * 1.68;
+		color = mix(soot, copper, smoothstep(0.06, 0.18, k));
+		color = mix(color, hot, smoothstep(0.32, 0.47, k));
+		color = mix(color, copper, smoothstep(0.72, 0.78, k));
+		color = mix(color, ink, smoothstep(0.87, 0.96, k));
+		alpha *= 0.93;
+	} else if (family > 2.5) {
 		float d = length(p);
 		color = ink;
 		alpha *= (1.0 - smoothstep(0.25, 0.99, d)) * 0.48;

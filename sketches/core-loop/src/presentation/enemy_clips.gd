@@ -2,6 +2,7 @@ extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
@@ -18,6 +19,7 @@ const ROGUE_CLIP_KINDS := ["rogue_crane", "rogue_skip", "rogue_tender"]
 const CLIPS := ["idle", "move", "windup", "attack", "hit", "death"]
 const HARD := ["windup", "attack", "hit", "death"]
 const BLEND := 0.15
+const HIT_RELEASE := 0.125
 const MOVE_MIN := 0.8
 const JOINT_PREFIX := "Clip_"
 const PROCEDURAL_IDLE_LENGTH := 1.6
@@ -201,6 +203,8 @@ var _rolled := 0.0
 var _last_at := Vector3.INF
 var _strike_age := -1.0
 var _hit_age := -1.0
+var _contact_hold := 0.0
+var _contact_at := Vector3.ZERO
 var _dying := false
 var _death_age := 0.0
 var _split_at := INF
@@ -471,6 +475,14 @@ func hit() -> void:
 		_hit_age = 0.0
 
 
+func hold_contact(seconds: float) -> void:
+	if _dying or seconds <= 0.0 or clip in ["windup", "attack"] or EnemyMotion.motion_scale <= 0.0:
+		return
+	_contact_hold = seconds
+	_contact_at = (get_parent() as Node3D).global_position
+	_hit_age = 0.0
+
+
 var _land := Callable()
 
 
@@ -501,6 +513,7 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	_death_direction = direction
 	_death_age = 0.0
 	_split_at = EnemyMotion.split_time(kind)
+	_contact_hold = minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_set_clip("death")
 	return true
 
@@ -517,13 +530,14 @@ func follow_hulk(hulk: Dictionary) -> void:
 	_launch_basis = _holder.global_basis
 
 
-# Catch the shell in recoil, then release into the split. Only the
-# detached art samples this curve. Combat advances the hulk every tick.
+# Catch the artwork in recoil, then release into the split. The body
+# and the damaging hulk keep following their ordinary physics paths.
 func _recoil_time(age: float) -> float:
-	if not is_finite(_split_at) or age >= _split_at:
+	var release := minf(_split_at, 0.135) if _dying else HIT_RELEASE
+	if _contact_hold <= 0.0 or age >= release:
 		return age
-	var held := _split_at * 0.34
-	return minf(age * 1.9, held) + (_split_at - held) * smoothstep(0.62 * _split_at, _split_at, age)
+	var held := minf(0.022, _contact_hold * 0.5)
+	return minf(age * 2.8, held) + (release - held) * smoothstep(_contact_hold, release, age)
 
 
 func _roll_hulk(progress: float) -> void:
@@ -531,9 +545,9 @@ func _roll_hulk(progress: float) -> void:
 	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
-	if is_finite(_split_at) and _death_age < _split_at:
-		var lag := (at - _launch_from).limit_length(0.86)
-		at -= lag * (1.0 - smoothstep(0.46 * _split_at, _split_at, _death_age))
+	var release := minf(_split_at, 0.135)
+	if _contact_hold > 0.0 and _death_age < release:
+		at = _launch_from.lerp(at, smoothstep(_contact_hold, release, _death_age))
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
 
 
@@ -600,6 +614,15 @@ func _physics_process(delta: float) -> void:
 	var choice := _choose()
 	_set_clip(String(choice[0]))
 	clip_time = float(choice[1])
+	if clip == "hit":
+		if _contact_hold > 0.0:
+			var pivot := get_parent() as Node3D
+			pivot.global_position = _contact_at.lerp(enemy.global_position, smoothstep(_contact_hold, HIT_RELEASE, clip_time))
+			if clip_time >= HIT_RELEASE:
+				_contact_hold = 0.0
+		clip_time = _recoil_time(clip_time)
+	else:
+		_contact_hold = 0.0
 	var is_hard := clip == "windup" or clip == "attack" or clip == "hit" or clip == "death"
 	var weight := 1.0 if is_hard else EnemyMotion.motion_scale
 	var render_frame := Engine.get_process_frames()

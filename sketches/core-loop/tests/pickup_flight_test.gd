@@ -8,12 +8,25 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 var _t := T.new("pickup_flight_test")
 
 
+# The headless renderer drops per-instance data. Keep a copy of the
+# stamps sent to each real batch so the same checks work offscreen.
+class RecordedFlight:
+	extends Flight
+	var stamps := {}
+
+	func _stamp(batch: MultiMesh, slot: int, data: Color) -> void:
+		super._stamp(batch, slot, data)
+		if not stamps.has(batch):
+			stamps[batch] = {}
+		stamps[batch][slot] = data
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	var flight := Flight.new()
+	var flight := RecordedFlight.new()
 	root.add_child(flight)
 	var batches := flight.get_children()
 	var plates: MultiMesh = flight.get_node("Plates").multimesh
@@ -66,6 +79,7 @@ func _run() -> void:
 		_wreck_origin(flight, hz)
 		_release(flight, hz)
 		_crossing(flight, hz)
+		_catches(flight, hz)
 	_follow_ball(flight)
 	flight.clear()
 	flight.credit(Vector3.ONE, 1, 0, false)
@@ -87,7 +101,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _follow_ball(flight: Flight) -> void:
+func _follow_ball(flight: RecordedFlight) -> void:
 	flight.clear()
 	var view := Basis(Vector3.UP, 0.6)
 	var ball := Vector3(12.0, 1.0, 14.0)
@@ -106,7 +120,7 @@ func _follow_ball(flight: Flight) -> void:
 		var samples: PackedVector4Array = batch.material_override.get_shader_parameter("flights")
 		var mm: MultiMesh = batch.multimesh
 		_t.check("%s stay with their own drop when the first leaves" % batch.name,
-			mm.visible_instance_count > 0 and mm.get_instance_custom_data(0).g == 0.0
+			mm.visible_instance_count > 0 and flight.stamps[mm][0].g == 0.0
 			and samples[0].is_equal_approx(Vector4(-1.0, 0.25, -1.0, 0.54)))
 
 func _wreck_origin(flight: Flight, hz: int) -> void:
@@ -214,7 +228,7 @@ func _crossing(flight: Flight, hz: int) -> void:
 	var quiet := plates.visible_instance_count + gears.visible_instance_count == 0
 	flight.step(gap - dt * 2.0, second, Basis.IDENTITY, Vector3.ONE)
 	var first := plates.visible_instance_count == Flight.PER_KIND and gears.visible_instance_count == Flight.PER_KIND
-	flight.step(0.10 + dt, second, Basis.IDENTITY, Vector3.ONE)
+	flight.step(5 * Flight.LAUNCH_STEP + 2.0 * dt, second, Basis.IDENTITY, Vector3.ONE)
 	var paired := plates.visible_instance_count == Flight.PER_KIND + 3 and gears.visible_instance_count == Flight.PER_KIND + 3
 	_t.check("a late scrap cannot steal the next double kill's timing at %d Hz" % hz, quiet and first and paired,
 		"quiet %s, first %s, paired %s" % [quiet, first, paired])
@@ -233,6 +247,57 @@ func _crossing(flight: Flight, hz: int) -> void:
 	flight.credit(second, 2, 2, false, 3.0 + dt)
 	flight.step(gap - dt, second, Basis.IDENTITY, Vector3.ONE)
 	var held := plates.visible_instance_count == 0 and gears.visible_instance_count == 0
-	flight.step(0.1 + dt, second, Basis.IDENTITY, Vector3.ONE)
+	flight.step((2 * Flight.PER_KIND - 1) * Flight.LAUNCH_STEP + 2.0 * dt, second, Basis.IDENTITY, Vector3.ONE)
 	_t.check("a lethal counter-ram pays before the strike but launches once after the split at %d Hz" % hz,
 		held and plates.visible_instance_count == Flight.PER_KIND and gears.visible_instance_count == Flight.PER_KIND)
+
+
+func _catches(flight: RecordedFlight, hz: int) -> void:
+	var dt := 1.0 / hz
+	var traces: MultiMesh = flight.get_node("Traces").multimesh
+	var plates: MultiMesh = flight.get_node("Plates").multimesh
+	var gears: MultiMesh = flight.get_node("Gears").multimesh
+	flight.clear()
+	flight.credit(Vector3.LEFT, 4, 4, false)
+	flight.step(0.15, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	var lanes := {}
+	var ordered := plates.visible_instance_count == 4 and gears.visible_instance_count == 4
+	for metal in [plates, gears]:
+		var last := 0.0
+		for i in metal.visible_instance_count:
+			var piece: Color = flight.stamps[metal][i]
+			ordered = ordered and (piece.a < 0.0 if metal == plates else piece.a > 0.0) and absf(piece.a) > last
+			last = absf(piece.a)
+			lanes[int(piece.b)] = piece.a
+	_t.check("plates and cogs open to opposite shoulders at %d Hz" % hz, ordered)
+	var caught := {}
+	var separate := true
+	var time := 0.15
+	while time < 1.3:
+		time += dt
+		flight.step(dt, Vector3.RIGHT * time * 12.0, Basis(Vector3.UP, time), Vector3.ONE)
+		for i in traces.visible_instance_count:
+			var ray: Color = flight.stamps[traces][i]
+			var rank := int(ray.b)
+			separate = separate and ray.a == lanes.get(rank)
+			if ray.r == 3.0 and not caught.has(rank):
+				separate = separate and rank == caught.size() and absf(time - 0.56 - rank * 0.07) <= dt + 0.0001
+				caught[rank] = time
+	_t.check("each arrival lights its own shoulder on a separate beat at %d Hz" % hz,
+		caught.size() == 8 and separate and not flight.visible, str(caught))
+	flight.clear()
+	flight.credit(Vector3.LEFT, 3, 3, false)
+	flight.step(2.0 * Flight.STAGGER, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	flight.credit(Vector3.RIGHT, 2, 2, false)
+	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	var metal_delays: PackedFloat32Array = flight.get_node("Plates").material_override.get_shader_parameter("delays")
+	var trace_delays: PackedFloat32Array = flight.get_node("Traces").material_override.get_shader_parameter("delays")
+	_t.check("a second wreck threads the gaps in the first stream at %d Hz" % hz,
+		metal_delays == trace_delays and is_zero_approx(metal_delays[0])
+		and is_equal_approx(metal_delays[1], Flight.STAGGER * 0.5))
+	flight.credit(Vector3.RIGHT * 9.0, 2, 2, false)
+	flight.step(dt, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	metal_delays = flight.get_node("Plates").material_override.get_shader_parameter("delays")
+	var phase := fposmod(dt + metal_delays[2], Flight.STAGGER)
+	_t.near("a third stream lands between both earlier catches at %d Hz" % hz,
+		absf(phase - Flight.STAGGER * 0.5), Flight.STAGGER * 0.25, 0.00001)

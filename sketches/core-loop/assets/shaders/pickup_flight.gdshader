@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // Each entry holds a world-space offset from the ball and the elapsed seconds.
 uniform vec4 flights[5];
 uniform vec2 fans[5]; // Horizontal and vertical spread from the wreck.
+uniform float delays[5]; // Offset a second stream between catches in the first.
 uniform vec4 timing; // Throw, return, launch interval and catch interval.
 uniform vec3 catch_fx; // Glint time, trailing time and ball radius.
 uniform vec4 finish; // Metal opacity, scale, trail opacity and highlight strength.
@@ -19,9 +20,12 @@ vec2 turn(vec2 p, float angle) {
 vec3 flight_point(float t, float hang, vec3 start, vec3 arc, vec3 end) {
 	float rise = min(t / hang, 1.0);
 	float pull = clamp((t - hang) / timing.y, 0.0, 1.0);
-	arc.xz = turn(arc.xz, -1.30 * pull);
 	vec3 crest = start + arc * (rise * (2.0 - rise));
-	return mix(crest, end, pull * pull * (0.5 + 0.5 * pull));
+	// Bend out over each shoulder, then turn smartly toward the rim.
+	// Metal, glint and both ends of the ribbon share this camera-space path.
+	float bow = 4.0 * pull * (1.0 - pull);
+	crest.xy += vec2(arc.x * 0.14, 0.52 - 0.22 * abs(arc.x)) * bow;
+	return mix(crest, end, pull * (0.32 + 0.68 * pull));
 }
 
 #include "res://assets/shaders/horde_effects.gdshaderinc"
@@ -31,49 +35,53 @@ void vertex() {
 	float kind = INSTANCE_CUSTOM.x;
 	vec4 flight = flights[int(INSTANCE_CUSTOM.y)];
 	float rank = INSTANCE_CUSTOM.z;
-	float angle = INSTANCE_CUSTOM.w;
+	float side = INSTANCE_CUSTOM.w;
 	float cog = mod(rank, 2.0);
 	float age = max(0.0, flight.w - rank * timing.z);
-	float hang = timing.x + rank * (timing.w - timing.z);
+	float hang = timing.x + rank * (timing.w - timing.z) + delays[int(INSTANCE_CUSTOM.y)];
 	float landed = age - hang - timing.y;
 	mat3 facing = mat3(MODEL_MATRIX);
 	// The batch follows the shown centre even when there are no enemies.
 	horde_ball_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
-	float side = cos(angle);
 	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
 	// eyes and the hook sight clear even as the camera pitches.
 	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 1.0 - 0.45 * abs(side));
-	vec3 end = facing * vec3(normalize(shoulder) * 1.44, 0.08) * catch_fx.z;
+	vec3 end = vec3(normalize(shoulder) * 1.44, 0.08) * catch_fx.z;
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
-		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.34 - u * 0.62) * finish.y;
-		pos = end + facing * vec3(glint, 0.13);
+		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.04 + 0.62 * u) * finish.y;
+		pos = facing * (end + vec3(glint, 0.13));
 		piece = vec4(kind, cog, u, finish.z);
 	} else {
-		vec3 arc = vec3(side * (3.0 + 0.18 * rank), 2.65 + 1.05 * sin(angle * 2.3 + 0.9), sin(angle) * 2.2);
+		vec3 start = transpose(facing) * flight.xyz;
 		vec2 fan = fans[int(INSTANCE_CUSTOM.y)];
-		arc *= vec3(fan.x, fan.y, fan.x);
+		float spread = abs(side);
+		// Alternate high and low crests. The spread varies by wreck so
+		// successive handfuls don't stack at the top.
+		float outboard = sign(side) * (1.25 + 4.08 * spread) * fan.x;
+		float lift = 2.55 + 0.38 * cog + 1.05 * sin(11.0 * spread + 0.25 * rank + 0.65);
+		vec3 arc = vec3(outboard - start.x * 0.65, lift * fan.y, (spread - 0.5) * 2.2);
 		float pull = clamp((age - hang) / timing.y, 0.0, 1.0);
 		float tip = min(age, hang + timing.y);
-		vec3 at = flight_point(tip, hang, flight.xyz, arc, end);
+		vec3 at = facing * flight_point(tip, hang, start, arc, end);
 		float depth = -(horde_ball_view + mat3(VIEW_MATRIX) * at).z;
 		float size = smoothstep(0.5, 5.0, depth);
 		if (kind == 2.0) {
 			float tail = max(0.0, age - catch_fx.y);
-			vec3 past = flight_point(tail, hang, flight.xyz, arc, end);
+			vec3 past = facing * flight_point(tail, hang, start, arc, end);
 			vec3 across = cross(at - past, facing[2]);
 			float span = dot(across, across);
 			across *= inversesqrt(max(0.002, span));
 			// Fit the tapered strip through the midpoint of the same curling path.
-			vec3 mid = flight_point((tip + tail) * 0.5, hang, flight.xyz, arc, end);
+			vec3 mid = facing * flight_point((tip + tail) * 0.5, hang, start, arc, end);
 			float bend = dot(mid - (at + past) * 0.5, across);
 			float width = (0.095 + 0.17 * pull) * finish.y * size;
 			pos = mix(at, past, UV.y) + across * (1.0 - UV.y) * (VERTEX.x * width + 4.0 * UV.y * bend);
 			float fade = (0.52 + 0.48 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
 			piece = vec4(kind, cog, 0.0, finish.z * fade * step(0.002, span));
 		} else {
-			float spin = angle + age * (4.6 + cog * 2.0);
+			float spin = side * 4.7 + rank * 2.4 + age * (4.6 + cog * 2.0);
 			vec3 stamp = VERTEX;
 			stamp.xy = turn(stamp.xy, spin);
 			stamp.yz = turn(stamp.yz, 0.30 * cos(spin));
@@ -119,10 +127,13 @@ void fragment() {
 		alpha *= head * (1.0 - smoothstep(0.5, 1.0, d));
 	} else {
 		vec2 q = abs(p);
-		float star = 1.0 - smoothstep(0.0, 0.95, sqrt(q.x) + sqrt(q.y));
-		float glow = 1.0 - smoothstep(0.09, 0.60, length(q));
-		col = mix(enamel, shine * 1.7, min(1.0, star * 4.0));
-		alpha *= min(1.0, star * 3.7 + glow * 0.48) * (1.0 - piece.z);
+		float d = min(q.x + 4.4 * q.y, 1.09 * q.y + 4.0 * q.x);
+		float r = length(q);
+		float star = 1.0 - smoothstep(0.77, 1.0, d);
+		float catch_ring = 1.0 - smoothstep(0.025, 0.09, abs(r - 0.31 - piece.z * 0.41));
+		float core = 1.0 - smoothstep(0.15, 0.38, r);
+		col = mix(enamel, shine * 1.68, max(core, star) * finish.w);
+		alpha *= max(max(core, star), catch_ring * 0.85) * (1.0 - smoothstep(0.30, 1.0, piece.z));
 	}
 	ALBEDO = col;
 	float lens = smoothstep(1.35, 4.2, -particle_view.z);

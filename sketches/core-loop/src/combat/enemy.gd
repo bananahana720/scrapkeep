@@ -335,6 +335,8 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 
 func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
+	if is_instance_valid(_clips) and _impact_look.has("beat"):
+		_clips.hold_contact(_impact_look.beat.hold)
 	if _reaction_handed:
 		_reaction_handed = false
 		return

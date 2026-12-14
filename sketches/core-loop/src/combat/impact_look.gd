@@ -4,6 +4,15 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 
+# Hold the struck pose through the hot centre of the flash. These are
+# seconds of sampled artwork, independent of the combat stop timer.
+const CONTACT := {
+	"none": {"hold": 0.0, "diameter": 1.12},
+	"hit": {"hold": 0.052, "diameter": 1.92},
+	"heavy": {"hold": 0.073, "diameter": 2.82},
+}
+const COOL := 0.036
+
 const KIND_TYPES := {
 	"arc": "arc", "electric": "arc", "electrify": "arc", "spark": "arc",
 	"frost": "frost", "ice": "frost", "chill": "frost", "hoar": "frost",
@@ -102,9 +111,10 @@ static func strike(enemy: Node3D, hit: Dictionary, player, plating: float, hot: 
 		elif key in ["slam", "stomp"]:
 			finish = "slam"
 	var impact := EventKinds.impact(key)
+	var beat: Dictionary = CONTACT[impact.stop if through else "none"]
 	var weight := EventKinds.weigh("enemy_struck", {"kind": key, "damage": float(result.get("dealt", hit.force)),
 		"crit": crit, "strength": 1.0}) if impact.stop == "heavy" else {}
-	return {"at": point, "impact": impact, "weight": weight, "plating": plating, "crit": crit, "split": split,
+	return {"at": point, "impact": impact, "beat": beat, "weight": weight, "plating": plating, "crit": crit, "split": split,
 		"element": element, "finish": FINISH[finish], "through": through}
 
 
