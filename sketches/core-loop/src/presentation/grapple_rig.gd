@@ -432,7 +432,13 @@ func _on_line_skill_fired(_id: String, _target: Node3D, _at: Vector3, _on: Strin
 	_skill_pulse_age = 0.0
 
 
+func _shown_tip(fallback: Vector3) -> Vector3:
+	return line_view.cable_tip if line_view != null and line_view.cable.visible else fallback
+
+
 func _on_line_state(state: String, _target: Node3D, at: Vector3, _cause: String) -> void:
+	if state == "let_go" or state == "broke":
+		_gone_anchor = _shown_tip(at)
 	match state:
 		"dry_fire":
 			_dry_age = 0.0
@@ -440,11 +446,9 @@ func _on_line_state(state: String, _target: Node3D, at: Vector3, _cause: String)
 		"let_go":
 			_let_go_age = 0.0
 			_release_age = 0.0
-			_gone_anchor = at
 		"broke":
 			_broke_age = 0.0
 			_release_age = 0.0
-			_gone_anchor = at
 
 
 func _dry_direction(from: Vector3) -> Vector3:
@@ -838,11 +842,14 @@ func step(delta: float) -> void:
 	var dock_xform: Transform3D = socket_head.global_transform if socket_head != null and socket_head.is_inside_tree() else Transform3D(Basis.IDENTITY, fairlead)
 	var head_pos := dock_xform.origin
 	var line_active := false
+	var casting: bool = hooked and line_view != null and line_view.cast_progress < 1.0
 
 	if hooked:
-		head_pos = state["anchor"] as Vector3
+		head_pos = state.anchor if state.on_body else _shown_tip(state.anchor)
 		line_active = true
 		_pose_head_world(head_pos, fairlead, state.get("anchor_normal", Vector3.ZERO) as Vector3)
+		if casting and head_node != null:
+			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * line_view.cast_progress))
 	elif _dry_age >= 0.0:
 		var reach := DRY_DART_M * clampf(_dry_age / DRY_REACH_S, 0.0, 1.0)
 		var back := clampf((_dry_age - DRY_REACH_S) / maxf(0.01, DRY_TIME_S - DRY_REACH_S), 0.0, 1.0)
@@ -851,7 +858,7 @@ func step(delta: float) -> void:
 		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
 	elif _let_go_age >= 0.0:
 		var t := clampf(_let_go_age / LET_GO_TIME_S, 0.0, 1.0)
-		head_pos = _gone_anchor.lerp(dock_xform.origin, t)
+		head_pos = _shown_tip(_gone_anchor.lerp(dock_xform.origin, t))
 		line_active = t < 0.99
 		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
 	elif _broke_age >= 0.0:
@@ -865,8 +872,8 @@ func step(delta: float) -> void:
 
 	var span_len := fairlead.distance_to(head_pos) if line_active else 0.0
 	_pose_line(fairlead, head_pos, line_active, span_len)
-	_step_drive(delta, state, line_active, fresh_hook, span_len)
-	_step_actuators(state, line_active)
+	_step_drive(delta, state, line_active, fresh_hook, fairlead.distance_to(state.anchor) if hooked else span_len)
+	_step_actuators(state, line_active, casting)
 	_step_tension_craft(delta, state, fresh_hook, head_pos)
 	_draw_committed_geometry(state, fairlead)
 
@@ -1038,8 +1045,8 @@ func _step_drive(delta: float, state: Dictionary, line_active: bool, fresh_hook:
 		drive_node.rotation = Vector3(drive_angle, 0.0, 0.0)
 
 
-func _step_actuators(state: Dictionary, _line_active: bool) -> void:
-	var hooked: bool = bool(state.get("hooked", false))
+func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> void:
+	var hooked := bool(state.get("hooked", false)) and not casting
 	var spec := spec_for(active_class_id, active_line_id)
 	var pilot := String(spec["pilot"])
 	var release_t := 1.0 - clampf(_release_age / RELEASE_ACTUATOR_S, 0.0, 1.0) if _release_age >= 0.0 else 0.0
@@ -1062,7 +1069,7 @@ func _step_actuators(state: Dictionary, _line_active: bool) -> void:
 			summary["guide_m"] = guide_m
 			summary["toggle_deg"] = toggle_deg
 		"kest":
-			var in_flight := _dry_age >= 0.0
+			var in_flight := casting or _dry_age >= 0.0
 			var fluke_deg := -50.0 if in_flight else 0.0
 			var trolley_m := 0.24 * skill_t if _skill_pulse_age >= 0.0 else (0.08 if hooked else 0.0)
 			_pose_bone_slide(mount_skeleton, _mount_rest, "trolley", Vector3(0.0, trolley_m, 0.0))
@@ -1095,7 +1102,7 @@ func _step_actuators(state: Dictionary, _line_active: bool) -> void:
 				_tally_jaws[0].rotation.x = deg_to_rad(jaw_deg)
 				_tally_jaws[1].rotation.x = -deg_to_rad(jaw_deg)
 			summary["jaw_deg"] = jaw_deg
-	_step_mutation_actuators(state, hooked, _line_active, summary)
+	_step_mutation_actuators(state, hooked, line_active, summary)
 	_last_actuator = summary
 
 

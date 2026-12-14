@@ -252,6 +252,11 @@ func advance(delta: float) -> void:
 			_drop(entry)
 		elif String(entry.piece.kind) == "sfx_word" and is_instance_valid(entry.node) and entry.node.visible:
 			_place_word(entry.node, entry.piece)
+		elif String(entry.piece.kind) == "stamp" and entry.piece.has("anchor"):
+			var at := _stamp_above(entry.node, _subject_of(entry.piece))
+			if entry.node.position != at:
+				entry.node.position = at
+				_yield_words(entry.node)
 		elif String(entry.piece.kind) == "panels":
 			_reveal_panels(entry)
 	if _lines != null and String(_lines.get("mode")) != "":
@@ -367,7 +372,7 @@ func _build(piece: Dictionary) -> Node:
 		"card":
 			return _card(piece.card, String(piece.get("slot", "left_top")), String(piece.get("accent", "")))
 		"stamp":
-			return _stamp(String(piece.text), _colour(String(piece.get("colour", "HAZARD"))), String(piece.get("slot", "column")))
+			return _stamp(piece)
 		"caption":
 			return _caption(String(piece.text), String(piece.get("slot", "left_top")))
 		"panels":
@@ -586,15 +591,44 @@ func _seat(node: Control, at: Vector2) -> void:
 	node.position = Vector2(at.x, maxf(ceiling, minf(at.y, floor_y - node.size.y)))
 
 
-func _stamp(text: String, colour: Color, slot: String) -> Control:
-	var label := _label(text, int(56 * _scale()), colour, int(12 * _scale()))
+func _stamp_above(label: Control, subject: Node3D) -> Vector2:
+	var screen := _screen()
+	var centre := Vector2(0.5, STAMP_CENTRE_Y) * screen
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if subject != null and camera != null and not camera.is_position_behind(subject.global_position):
+		centre = camera.unproject_position(subject.global_position) - Vector2(0.0, screen.y * 0.19)
+	var margin := (label.size + Vector2(label.size.y, label.size.x) * absf(sin(label.rotation))) * 0.7 + Vector2.ONE * 30.0 * _scale()
+	return centre.clamp(margin, screen - margin) - label.size * 0.5
+
+
+func _stamp_tag(label: Label, colour: Color) -> void:
+	var pad := 18.0 * _scale()
+	var wide := label.size.x
+	var high := label.size.y
+	var middle := wide * 0.5
+	var plate := Polygon2D.new()
+	plate.show_behind_parent = true
+	plate.color = INK
+	plate.polygon = PackedVector2Array([Vector2(0, 0), Vector2(wide + pad, 0), Vector2(wide, high),
+		Vector2(middle + pad, high), Vector2(middle, high + pad), Vector2(middle - pad, high), Vector2(-pad, high)])
+	label.add_child(plate)
+	var notch := Polygon2D.new()
+	notch.color = colour
+	notch.polygon = PackedVector2Array([Vector2(middle - pad * 0.6, high), Vector2(middle + pad * 0.6, high), Vector2(middle, high + pad * 0.6)])
+	label.add_child(notch)
+
+
+func _stamp(piece: Dictionary) -> Control:
+	var colour := _colour(String(piece.get("colour", "HAZARD")))
+	var label := _label(String(piece.text), int(56 * _scale()), colour, int(12 * _scale()))
 	label.name = "FlourishStamp"
 	label.rotation_degrees = -8.0
 	_overlay.add_child(label)
 	label.reset_size()
-	if slot == "centre":
-		var screen := _screen()
-		label.position = Vector2(0.5, STAMP_CENTRE_Y) * screen - label.size * 0.5
+	if piece.get("slot", "column") == "centre":
+		if piece.has("anchor"):
+			_stamp_tag(label, colour)
+		label.position = _stamp_above(label, _subject_of(piece))
 		_pop(label, 1.4)
 	else:
 		_seat(label, _stamp_at(label))
@@ -702,12 +736,13 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 		asked + Vector2(0.0, extent.y + gap), asked - Vector2(extent.x + gap, 0.0), asked + Vector2(extent.x + gap, 0.0)]
 	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
 	var avoid := _avoid_rects()
+	var facts := keep_clear_rects()
 	for i in spots.size():
 		var at := Vector2(clampf(spots[i].x, view.position.x, maxf(view.position.x, view.end.x - label.size.x)),
 			clampf(spots[i].y, view.position.y, maxf(view.position.y, view.end.y - label.size.y)))
 		var rect := Rect2(at, label.size)
 		var pop_rect := Rect2(at - pad, extent)
-		if avoid.any(func(r): return r.intersects(rect)):
+		if avoid.any(func(r): return r.intersects(rect)) or facts.any(func(fact): return fact.intersects(pop_rect)):
 			continue
 		if room != null:
 			var free: bool = room.flourish_spot_free(rect, pop_rect, label) if room.has_method("flourish_spot_free") else room.spot_free(rect)
