@@ -287,6 +287,29 @@ func _death() -> void:
 		await _frames(Engine.physics_ticks_per_second)
 
 
+func _bowled_death() -> void:
+	var previous := Engine.physics_ticks_per_second
+	for hz in TICK_RATES:
+		Engine.physics_ticks_per_second = int(hz)
+		var enemy = _spawn("chaser")
+		await _frames(2)
+		var parent: Node = enemy.get_parent()
+		var from: Transform3D = enemy.global_transform
+		enemy.take_damage(enemy.hp + 1.0)
+		_game.combat.bowl_hulk(enemy, Vector3.RIGHT, 20.0)
+		var hull := parent.get_node_or_null("DeathClip") as Node3D
+		await _frames(roundi(hz * 0.15))
+		var at := hull.global_position - from.origin if is_instance_valid(hull) else Vector3.ZERO
+		_t.check("bowled hull flies and rolls at %d Hz" % hz, at.x > 1.5 and at.y > 1.0 and absf(at.z) < 0.01
+			and not hull.global_basis.is_equal_approx(from.basis), "offset %s" % at)
+		await _frames(roundi(hz * 0.4))
+		var scatter := parent.get_node_or_null("DeathScatter") as Node3D
+		_t.check("bowled hull breaks apart downrange at %d Hz" % hz, not is_instance_valid(hull) and scatter != null
+			and scatter.global_position.x > from.origin.x + at.x)
+		await _frames(int(hz))
+	Engine.physics_ticks_per_second = previous
+
+
 # A hit flinches a body at rest but never a committed wind-up.
 func _hits() -> void:
 	var enemy = _spawn("plated_brute")
@@ -437,6 +460,7 @@ func _run() -> void:
 	await _bola_cycle()
 	await _carried_parts()
 	await _death()
+	await _bowled_death()
 	await _hits()
 	await _reduced_motion()
 	await _no_double_windup()
