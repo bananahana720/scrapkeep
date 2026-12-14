@@ -1,9 +1,11 @@
 extends Node3D
 
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
@@ -21,6 +23,14 @@ const CASTS := {
 const SOCKETS := [0.45, 0.04, -0.37]
 const CAST_TIME := 0.46
 const PULSE_TIME := 0.32
+const WINDUP := 0.10
+const RECOVERY := 0.38
+const HIT_FORMS := {
+	"arc": "arc", "turret": "arc", "runner": "heat", "sticky": "heat",
+	"ledger": "kinetic", "cannon": "kinetic", "claw": "kinetic",
+	"rocket": "heat", "silo": "kinetic", "torch": "heat", "lift_pulse": "arc",
+	"quake": "kinetic", "lance": "frost", "slag_mortar": "heat", "magnet_sling": "arc",
+}
 const VANE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
@@ -33,7 +43,7 @@ void vertex() {
     if (stream > 0.5) {
         float travel = UV.x * (1.0 - 0.32 * COLOR.g);
         float curl = sin(11.0 * travel - drive.x * 13.0 + COLOR.g * 3.0);
-        VERTEX.z += travel * (0.68 + 2.40 * drive.y);
+        VERTEX.z += travel * (0.35 + 2.70 * drive.y);
         VERTEX.y -= travel * (0.26 + 0.31 * drive.y);
         VERTEX.x += travel * (0.24 + drive.y * (0.61 + 0.12 * curl));
     }
@@ -62,7 +72,11 @@ var _bank := []
 var _cast := []
 var _charge := {}
 var _cast_left := 0.0
-var _kick := 0.0
+var _relay: Relay
+var _form := ""
+var _aim := Vector3.INF
+var _socket := -1
+var _age := 0.0
 var _surge := 0.0
 var _clock := 0.0
 var _refresh := 0.0
@@ -93,7 +107,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.element_resolved.connect(func(element, _material, _behaviour, _at): _ignite(element))
 	ctx.events.evolution_fired.connect(func(_id): _surge = 1.0)
 	ctx.events.maker_set_completed.connect(func(_maker, _bonus): _surge = 1.0)
-	ctx.events.shot_fired.connect(func(_id, _from, _to): _kick = 1.0)
+	ctx.events.shot_fired.connect(_on_shot)
+	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.boosted.connect(func(_direction): _surge = 1.0)
 	ctx.events.slammed.connect(func(_at, _strength, _flatness): _surge = 1.0)
 	ctx.events.ultimate_started.connect(func(_id, _path, _from, _to, _seconds): _surge = 1.0)
@@ -106,7 +121,12 @@ func _reset(_reason: String) -> void:
 	_bank = []
 	_cast = []
 	_charge.clear()
-	_kick = 0.0
+	_form = ""
+	_socket = -1
+	_age = 0.0
+	_aim = Vector3.INF
+	if _relay != null:
+		_relay.clear()
 	_surge = 0.0
 	_cast_left = 0.0
 	_clock = 0.0
@@ -157,11 +177,52 @@ func _sync() -> void:
 func _on_active(id: String, _at: Vector3, _count: int) -> void:
 	_cast = CASTS.get(id, [])
 	_cast_left = CAST_TIME
-	_surge = 1.0
+	if not _cast.is_empty() and not _relaying():
+		_arm(_cast[0], Vector3.INF)
 
 
-func _on_cause(id: String, _target: Node3D, _at: Vector3) -> void:
-	_ignite(_synergy_form(id))
+func _on_shot(id: String, _from: Vector3, to: Vector3) -> void:
+	if not _relaying() and (_form == "" or _age >= 0.20):
+		_arm(HIT_FORMS[Weapons.strike_kind(id)], to)
+
+
+func _arm(form: String, aim: Vector3) -> void:
+	_form = form
+	_aim = aim
+	_age = 0.0
+	_socket = -1
+
+
+func _relaying() -> bool:
+	return _relay != null and _relay.busy()
+
+
+func _on_struck(target: Node3D, kind: String, _force: float) -> void:
+	if HIT_FORMS.has(kind) and is_instance_valid(target) and target.is_inside_tree():
+		_contact(kind, HIT_FORMS[kind], target, target.global_position)
+
+
+func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	if not _relaying():
+		if _relay == null:
+			_relay = Relay.new()
+			add_child(_relay)
+		if form != _form or _age >= WINDUP:
+			_arm(form, at)
+		else:
+			_aim = at
+			_socket = -1
+	_relay.contact(kind, target, at)
+
+
+func _on_cause(id: String, target: Node3D, at: Vector3) -> void:
+	var form := _synergy_form(id)
+	if is_instance_valid(target):
+		_contact(id, form, target, at)
+	elif not _relaying():
+		_ignite(form)
 
 
 func _ignite(form: String) -> void:
@@ -184,15 +245,24 @@ func _process(delta: float) -> void:
 func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 	_clock += delta
 	_cast_left = maxf(0.0, _cast_left - delta)
-	_kick = maxf(0.0, _kick - delta / 0.14)
+	_age += delta
 	_surge = maxf(0.0, _surge - delta / 0.56)
 	var bank := _cast if _cast_left > 0.0 else _bank
-	visible = not bank.is_empty()
+	visible = not bank.is_empty() or (_relay != null and _relay.visible)
 	if not visible:
+		if _relaying():
+			_relay.clear()
+		_form = ""
+		_socket = -1
 		return
 	global_transform = Transform3D(yaw, center)
 	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
-	var wake := clampf(speed / 27.0 + 0.85 * _surge, 0.0, 1.0)
+	var wake := 0.22 * clampf(speed / 27.0, 0.0, 1.0) + 0.18 * _surge
+	if _form != "" and _socket < 0:
+		var side := 1 if _aim.is_finite() and (_aim - center).dot(yaw.x) < 0.0 else 0
+		_socket = 2 * maxi(0, bank.find(_form)) + side
+	var wind := smoothstep(0.0, WINDUP, _age) * (1.0 - smoothstep(WINDUP, WINDUP + 0.05, _age))
+	var kick := smoothstep(WINDUP - 0.025, WINDUP + 0.04, _age) * (1.0 - smoothstep(WINDUP + 0.06, RECOVERY, _age))
 	for slot in SOCKETS.size():
 		if slot >= bank.size():
 			_vanes[2 * slot].visible = false
@@ -200,20 +270,33 @@ func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 			continue
 		var form: String = bank[slot]
 		var pulse := clampf((float(_charge.get(form, 0.0)) - _clock) / PULSE_TIME, 0.0, 1.0)
-		var power := maxf(pulse, maxf(_surge, _kick * 0.42))
-		var spread := (0.14 * _surge + 0.08 * pulse + 0.045 * _kick) * motion
-		var angle := float(SOCKETS[slot]) + (1 - slot) * spread
-		var length := (1.04 - 0.105 * slot) + motion * (power * 0.36 + 0.38 * _cast_left / CAST_TIME)
-		var hinge := Vector3(1.13 + spread, 0.0, -0.04 + 0.13 * motion * _kick)
-		var pivot := Basis(Vector3.BACK, angle)
-		var drive := Vector4(_clock * motion, maxf(wake, pulse) * motion, power, FlashGuard.info(1.0))
-		var mesh := Gear.vane_mesh(form)
+		var power := maxf(0.35 * pulse, 0.28 * _surge)
+		var spread := (0.07 * _surge + 0.04 * pulse) * motion
+		var mount := Basis(Vector3.BACK, float(SOCKETS[slot]) + (1 - slot) * spread)
 		for index in 2:
 			var vane := _vanes[slot * 2 + index]
+			var firing := slot * 2 + index == _socket and _age < RECOVERY
+			var enamel := _form if firing else form
+			var mesh := Gear.vane_mesh(enamel)
 			if vane.mesh != mesh:
 				vane.mesh = mesh
-				vane.set_instance_shader_parameter(&"enamel", TINTS[form])
+				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
 			vane.visible = true
+			var pull := wind * motion if firing else 0.0
+			var fire := kick * motion if firing else 0.0
+			var length := 1.04 - 0.105 * slot + motion * (power * 0.36 + 0.26 * _cast_left / CAST_TIME) - 0.23 * pull + 0.82 * fire
+			var hinge := Vector3(1.13 + spread + 0.25 * fire, 0.0, -0.04 + 0.27 * pull - 0.34 * fire)
+			var pivot := mount.rotated(Vector3.BACK, 0.17 * pull - 0.14 * fire) if firing else mount
 			var mirror := Vector3(1.0 if index == 0 else -1.0, 1.0, 1.0)
-			vane.transform = Transform3D(pivot * Basis.from_scale(Vector3(length, 1.0, 1.0)), pivot * hinge).scaled(mirror)
+			var scale_vane := Vector3(length, 1.0 + 0.84 * pull + 0.49 * fire, 1.0)
+			vane.transform = Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
+			var light := maxf(power, maxf(wind, kick)) if firing else power
+			var drive := Vector4(_clock * motion, maxf(wake * motion, fire), light, FlashGuard.info(1.0))
 			vane.set_instance_shader_parameter(&"drive", drive)
+	if _relaying() and _age >= WINDUP:
+		var point: Vector2 = Gear.VANE_TIPS[_form][2]
+		var tip := _vanes[_socket].global_transform * Vector3(point.x, point.y, point.x * 0.31)
+		_relay.step(_age - WINDUP, tip, _form, TINTS[_form], center)
+	if _age >= RECOVERY and not _relaying():
+		_form = ""
+		_socket = -1

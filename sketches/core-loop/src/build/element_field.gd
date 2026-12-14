@@ -65,7 +65,7 @@ void vertex() {
 void fragment() {
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float radius_sq = focus_ball.w * focus_ball.w;
-    float clearance = radius_sq > 0.0 ? smoothstep(1.12 * radius_sq, 1.84 * radius_sq, dot(across, across)) : 1.0;
+    float clearance = radius_sq > 0.0 ? smoothstep(2.56 * radius_sq, 6.25 * radius_sq, dot(across, across)) : 1.0;
     float phase = (atan(spoke.y, spoke.x) / TAU + 0.5) * 8.0;
     float alternate = mod(floor(phase), 2.0);
     float form = mix(forms.x, forms.y, alternate);
@@ -103,10 +103,13 @@ const FORKS := [
 const BOLT_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, depth_draw_never, shadows_disabled;
+uniform vec4 focus_ball = vec4(0.0);
 instance uniform float bend = 1.0;
 instance uniform float life = 1.0;
+varying flat vec3 ball_view;
 
 void vertex() {
+    ball_view = (VIEW_MATRIX * vec4(focus_ball.xyz, 1.0)).xyz;
     vec2 side = vec2(MODELVIEW_MATRIX[2].y, -MODELVIEW_MATRIX[2].x);
     side = length(side) > 0.001 ? normalize(side) : vec2(1.0, 0.0);
     VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -117,7 +120,10 @@ void fragment() {
     float edge = abs(UV.y);
     float core = 1.0 - smoothstep(0.09, 0.27, edge);
     ALBEDO = mix(vec3(0.01, 0.94, 0.80), vec3(1.9, 2.0, 1.8), core);
-    ALPHA = life * (1.0 - smoothstep(0.30, 1.0, edge));
+    vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
+    float radius_sq = focus_ball.w * focus_ball.w;
+    float clearance = radius_sq > 0.0 ? smoothstep(1.12 * radius_sq, 2.56 * radius_sq, dot(across, across)) : 1.0;
+    ALPHA = life * clearance * (1.0 - smoothstep(0.30, 1.0, edge));
 }
 """
 
@@ -1578,7 +1584,7 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 
 
 static func _pose_wave(node: MeshInstance3D, radius: float, turn: float, age: float) -> void:
-	var travel := 1.0 if MotionPrefs.reduced_motion else 1.0 - (1.0 - age) * (1.0 - age) * 0.76
+	var travel := 1.0 if MotionPrefs.reduced_motion else 1.0 - (1.0 - age) * (1.0 - age) * 0.48
 	var reach := maxf(0.01, radius * travel)
 	var angle := 0.0 if MotionPrefs.reduced_motion else turn * age
 	node.basis = Basis(Vector3.UP, angle).scaled(Vector3(reach, 1.0, reach))
@@ -1732,7 +1738,7 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 		_recycle_preview(old.get("preview"))
 	var preview := _acquire_preview()
 	var colour := fusion_colour(key)
-	preview.material_override = _unshaded_material(Color(colour.r, colour.g, colour.b, 0.7))
+	preview.material_override = _unshaded_material(Color(colour, FlashGuard.info(0.58)))
 	preview.global_position = at + Vector3.UP * 0.1
 	preview.scale = Vector3(row["radius"], 1.0, row["radius"])
 	var result := {
@@ -1820,6 +1826,9 @@ func _grind(fusion: Dictionary) -> void:
 		if struck >= cap:
 			break
 		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
+		if struck == 0 and fusion["left"] < fusion["seconds"]:
+			var at: Vector3 = enemy.global_position + Vector3.UP * 0.1
+			flash_ring(at, 2.2, ELEMENT_COLOURS[fusion["key"].get_slice("+", 0)], fusion["key"])
 		_fusion_strike(enemy, dmg)
 		struck += 1
 
@@ -1880,11 +1889,12 @@ func _preview_ring() -> ArrayMesh:
 		return _preview_mesh
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 32:
-		var a := TAU * i / 32.0
-		var b := TAU * (i + 1) / 32.0
-		for p in [Vector2(a, 0.9), Vector2(b, 0.9), Vector2(a, 1.0), Vector2(b, 0.9), Vector2(b, 1.0), Vector2(a, 1.0)]:
-			surface.add_vertex(Vector3(cos(p.x) * p.y, 0.0, sin(p.x) * p.y))
+	for segment in 24:
+		var start := TAU * segment / 24.0
+		var end := start + TAU * 0.69 / 24.0
+		var inner := 0.89 if segment % 3 == 0 else 0.965
+		for corner in [Vector2(start, inner), Vector2(end, 0.97), Vector2(start, 1.0), Vector2(end, 0.97), Vector2(end, 1.0), Vector2(start, 1.0)]:
+			surface.add_vertex(Vector3(cos(corner.x) * corner.y, 0.0, sin(corner.x) * corner.y))
 	_preview_mesh = surface.commit()
 	return _preview_mesh
 
@@ -1992,9 +2002,13 @@ func _process(delta: float) -> void:
 		_blink_accum = 0.0
 		return
 	var horde_on := _horde_active()
-	if _wave_material != null and not _puffs.is_empty() and ctx != null and ctx.get("player") is Node3D and ctx.player.has_method("shown_position"):
+	if ctx != null and ctx.get("player") is Node3D and ctx.player.has_method("shown_position"):
 		var ball: Vector3 = ctx.player.shown_position()
-		_wave_material.set_shader_parameter(&"focus_ball", Vector4(ball.x, ball.y, ball.z, Tuning.RADIUS))
+		var focus := Vector4(ball.x, ball.y, ball.z, Tuning.RADIUS)
+		if _wave_material != null and not _puffs.is_empty():
+			_wave_material.set_shader_parameter(&"focus_ball", focus)
+		if _bolt_material != null and not _zaps.is_empty():
+			_bolt_material.set_shader_parameter(&"focus_ball", focus)
 	_blink_accum += delta
 	var blink_every := 0.064 if horde_on else 0.032
 	if _blink_accum >= blink_every:

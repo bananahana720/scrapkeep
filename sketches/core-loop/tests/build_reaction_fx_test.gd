@@ -31,6 +31,8 @@ func _run() -> void:
 	FlashGuard.on = false
 	_check_loadout()
 	_check_casts()
+	for hz in [60, 90, 120]:
+		_check_relay(hz)
 	_check_field()
 	MotionPrefs.reduced_motion = motion_before
 	FlashGuard.on = flash_before
@@ -105,6 +107,78 @@ func _check_casts() -> void:
 	FlashGuard.on = false
 
 
+func _check_relay(hz: int) -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	var first := Node3D.new()
+	var second := Node3D.new()
+	root.add_child(first)
+	root.add_child(second)
+	first.global_position = CENTER + Vector3(-4.0, 0.0, -6.0)
+	second.global_position = CENTER + Vector3(3.0, 1.0, -8.0)
+	var anchor := first.global_position + Vector3.UP * 0.65
+	var destination := second.global_position + Vector3.UP * 0.65
+	events.active_fired.emit("magnet_sling", CENTER, 2)
+	events.shot_fired.emit("arc_caster", CENTER, CENTER + Vector3.FORWARD * 70.0)
+	events.enemy_struck.emit(second if plant else first, "arc", 1.0)
+	events.enemy_struck.emit(first, "arc", 1.0)
+	events.enemy_struck.emit(first, "arc", 1.0)
+	events.enemy_struck.emit(second, "arc", 1.0)
+	events.cause_fired.emit("linked_spiral", first, first.global_position)
+	var relay := rig.get_node("VaneRelay") as MeshInstance3D
+	var left := rig.get_node("Vane1") as MeshInstance3D
+	var right := rig.get_node("Vane0") as MeshInstance3D
+	var launch := Vector3.ZERO
+	var suffix := " at %d Hz" % hz
+	for tick in range(1, hz):
+		var center := CENTER + Vector3.BACK * (float(tick) / hz) * 12.0
+		rig.step(1.0 / hz, center, Basis.IDENTITY, 35.0)
+		if tick == roundi(hz * 0.06):
+			checks.check("windup compresses one vane before launch" + suffix, not relay.visible and left.scale.abs().x < right.scale.abs().x - 0.06)
+		elif tick == roundi(hz * 0.16):
+			launch = relay.global_position
+			var fired: Vector4 = left.get_instance_shader_parameter(&"drive")
+			var idle: Vector4 = (left if plant else right).get_instance_shader_parameter(&"drive")
+			checks.check("only firing vane extends and streams" + suffix, left.scale.abs().x > right.scale.abs().x + 0.6 and fired.y > 0.9 and idle.y < 0.3)
+			checks.check("bolt departs from firing side" + suffix, relay.visible and launch.x < CENTER.x - 1.6 and (launch + relay.get_instance_shader_parameter(&"span")).is_equal_approx(anchor))
+			first.free()
+			second.free()
+		elif tick == roundi(hz * 0.27):
+			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
+			if plant:
+				relay.global_position = center
+			checks.check("impact holds in world space before jumping" + suffix, relay.visible and relay.global_position.is_equal_approx(launch) and beat.x == 1.0 and beat.y > 0.0)
+		elif tick == roundi(hz * 0.41):
+			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
+			checks.check("second hop skips duplicates and keeps both contacts" + suffix, relay.visible and relay.global_position.is_equal_approx(anchor) and (relay.global_position + relay.get_instance_shader_parameter(&"span")).is_equal_approx(destination) and beat.x < 1.0)
+			if plant:
+				left.scale *= 1.4
+			checks.check("vane recovers before second impact" + suffix, left.scale.abs().is_equal_approx(right.scale.abs()) and left.get_instance_shader_parameter(&"drive").y < 0.3)
+		elif tick == roundi(hz * 0.63):
+			if plant:
+				relay.visible = true
+			checks.check("no extra hop after repeated fragments" + suffix, not relay.visible and not rig.visible)
+	events.active_fired.emit("glass_lance", CENTER, 1)
+	events.enemy_struck.emit(rig, "rocket" if plant else "lance", 1.0)
+	rig.step(0.15, CENTER, Basis.IDENTITY, 0.0)
+	var tint: Color = relay.get_instance_shader_parameter(&"enamel")
+	checks.check("next cast reuses relay with frost profile" + suffix, rig.get_child_count() == 7 and relay.visible and tint == Vanes.TINTS.frost)
+	if not plant:
+		events.stage_content_cleared.emit("reset")
+	checks.check("stage clear cancels live hop" + suffix, not relay.visible)
+	MotionPrefs.reduced_motion = not plant
+	events.active_fired.emit("glass_lance", CENTER, 1)
+	events.enemy_struck.emit(rig, "lance", 1.0)
+	rig.step(0.15, CENTER, Basis.IDENTITY, 0.0)
+	checks.check("reduced motion omits travelling relay" + suffix, not relay.visible)
+	MotionPrefs.reduced_motion = false
+	rig.free()
+	events.free()
+
+
 func _check_field() -> void:
 	var field := TimedField.new()
 	root.add_child(field)
@@ -123,6 +197,9 @@ func _check_field() -> void:
 	for hz in [60, 90, 120]:
 		field.flash_ring(CENTER, 5.0, Field.HEAT)
 		var wave := field.get_child(0) as MeshInstance3D
+		if plant:
+			wave.scale = Vector3.ONE
+		checks.check("wave opens away from the core at %d Hz" % hz, wave.scale.x >= 2.5)
 		for tick in roundi(Field.PUFF_SECONDS * hz) - 1:
 			field.advance(1.0 / hz)
 		checks.check("wave eases out at %d Hz" % hz, wave.visible and wave.scale.x > 4.9 and wave.get_instance_shader_parameter(&"life") < 0.05)

@@ -135,11 +135,6 @@ func _on_completed(bonus_id: String) -> void:
 	_announced[bonus_id] = true
 	ctx.events.cause_armed.emit("set_" + bonus_id)
 	ctx.events.maker_set_completed.emit(MakerSets.maker_of_bonus(bonus_id), bonus_id)
-	var fx = _effects()
-	if fx != null:
-		var ball: Vector3 = ctx.player.ball_position()
-		for i in 3:
-			fx.ring(ball, 2.5 + 2.0 * i, Palette.BRASS)
 
 
 func _on_stage() -> void:
@@ -160,10 +155,7 @@ func _clear_flight() -> void:
 func _on_active_fired(_active_id: String, at: Vector3, _count: int) -> void:
 	if not has("full_pressure") or not ctx.flow.in_play():
 		return
-	var fx = _effects()
-	if fx != null:
-		fx.ring(at, STEAM_RADIUS, Palette.SAND)
-		fx.ring(at, STEAM_RADIUS * 0.6, Palette.SAND)
+	build.field.flash_ring(at + Vector3.DOWN * 0.8, STEAM_RADIUS, Palette.SAND, "heat")
 	for enemy in build.enemies_near(at, STEAM_RADIUS, 32):
 		if not is_instance_valid(enemy):
 			continue
@@ -307,10 +299,7 @@ func _on_landed(impact: float) -> void:
 	_tremor_ready = _clock + TREMOR_GAP
 	var at: Vector3 = ctx.player.ball_position()
 	var radius := minf(TREMOR_MAX, TREMOR_RADIUS + TREMOR_GROWTH * impact)
-	var fx = _effects()
-	if fx != null:
-		fx.ring(at, radius, Palette.ANCIENT)
-		fx.ring(at, radius * 0.5, Palette.ANCIENT)
+	build.field.flash_ring(ctx.player.shown_position() + Vector3.DOWN * 0.8, radius, Palette.ANCIENT, "kinetic")
 	var scale := clampf(impact / TREMOR_REF, 0.75, 2.0)
 	for enemy in build.enemies_near(at, radius, 32):
 		if not is_instance_valid(enemy):
