@@ -1,6 +1,8 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const Flow := preload("res://src/core/flow.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
 const FAR := Vector3(3000, 1, 3000)
@@ -14,6 +16,7 @@ class Map:
 
 
 func _initialize() -> void:
+	_route_key()
 	for stage in range(1, ParkDefs.COUNT + 1):
 		var def := ParkDefs.of(stage)
 		var map := Map.new()
@@ -47,6 +50,19 @@ func _initialize() -> void:
 			_rising_threat(stage, def, map, hz)
 			_active_entry(def, map, hz)
 	quit(t.verdict())
+
+
+func _route_key() -> void:
+	var flow := Flow.new()
+	var run := RunState.new()
+	flow.ctx = {"run": run, "root": {"test_mode": true}, "stages": ParkDefs}
+	run.stage = 2
+	for value in [8, 9]:
+		run.run_seed = value
+		t.check("an unseeded route ignores generated run id %d" % value, not flow.stage_def().alternate_opening)
+	run.run_seed_override = 7
+	t.check("a fixed route uses the chosen beat", flow.stage_def().alternate_opening)
+	flow.free()
 
 
 func _director(seed_n: int, def: Dictionary, map: Map) -> Director:

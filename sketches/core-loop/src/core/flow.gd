@@ -294,7 +294,8 @@ func stage_def() -> Dictionary:
 	var def := ShiftVariants.stage_def(ctx.stages.of(ctx.run.stage), ctx.run, ctx.run.stage)
 	if ctx.stages == ParkDefs and not def.is_empty():
 		def = def.duplicate()
-		def["alternate_opening"] = bool(ParkDefs.rotation_seed(ctx.run) & 1)
+		# The fixed default route ignores the clock-generated run ID.
+		def["alternate_opening"] = run_key() != 0 and bool(ParkDefs.rotation_seed(ctx.run) & 1)
 	return def
 
 

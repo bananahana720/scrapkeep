@@ -37,6 +37,7 @@ func _run() -> void:
 				var needs: Array = LockRows.job(ParkDefs.of(stage).map, seed_n).get("needs", [])
 				if needs.size() != 2:
 					continue
+				game.run.run_seed_override = seed_n
 				game.run.run_seed = seed_n
 				game.run.pocket_draw_cache = {}
 				for first in [0, 1]:
