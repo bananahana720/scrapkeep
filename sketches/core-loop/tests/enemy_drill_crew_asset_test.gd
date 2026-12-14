@@ -4,6 +4,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
+const Prefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
 const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 0.8, "BORE_RADIUS": 3.0,
@@ -11,6 +13,14 @@ const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 0.8, "BORE_RADIUS"
 var t := T.new("enemy_drill_crew_asset_test")
 var game
 var fixture: Node3D
+
+
+class RigClock extends Drill:
+	func sample(stage: int, seconds: float) -> void:
+		phase = stage
+		_t = seconds
+		recover_left = maxf(0.0, recovery_seconds - seconds) if stage == Phase.ROAM else 0.0
+		_pose()
 
 
 func _initialize() -> void:
@@ -209,7 +219,63 @@ func _pose(rig, bit: MeshInstance3D) -> void:
 	t.check("pose leaves actor transform untouched", rig.transform.is_equal_approx(actor))
 
 
+func _stroke() -> void:
+	var idle := Motion.headless_idle
+	var amount := Motion.motion_scale
+	var reduced := Prefs.reduced_motion
+	Motion.headless_idle = true
+	Motion.motion_scale = 1.0
+	Prefs.reduced_motion = false
+	var rig := RigClock.new()
+	var stage := Node3D.new()
+	root.add_child(stage)
+	stage.add_child(rig)
+	rig.setup(null, null, stage, Callable(), 1.0, {"kind": "drill_crew"})
+	var bit := rig.find_child("DrillBit", true, false) as Node3D
+	var body := rig.find_child("DrillCrewBody", true, false) as Node3D
+	var yokes = rig.find_child("DrillYokes", true, false)
+	var feet = rig.find_child("DrillContacts", true, false)
+	var foot: Transform3D = feet.pose(0)
+	var rest := body.transform
+	var first := Basis.IDENTITY
+	for rate in [60, 90, 120]:
+		var slow := 0.0
+		var fast := 0.0
+		for tick in range(roundi(rate * rig.warn_seconds) + 1):
+			var before := bit.basis
+			rig.sample(rig.Phase.WARN, float(tick) / rate)
+			var speed := before.get_rotation_quaternion().angle_to(bit.basis.get_rotation_quaternion()) * float(rate)
+			if tick == roundi(0.4 * rate):
+				slow = speed
+			if tick == rate:
+				fast = speed
+		t.check("two gears at %d Hz" % rate, slow > 5.0 and slow < 8.0 and fast > 23.0)
+		t.check("braced before release", body.rotation.x < -0.13 and bit.position.y > 0.75)
+		if rate == 60:
+			first = bit.basis
+		t.check("same loaded screw angle", first.is_equal_approx(bit.basis))
+		var loaded := bit.transform
+		rig.sample(rig.Phase.LIVE, 0.0)
+		t.check("no release pop", bit.transform.is_equal_approx(loaded))
+		rig.sample(rig.Phase.LIVE, roundi(0.1 * rate) / float(rate))
+		t.check("bit plunges forward", bit.position.z > 2.8 and bit.position.y < 0.0)
+		t.check("shoulder kicks back", yokes.pose(0).origin.z < 0.5)
+		t.check("treads stay planted", feet.pose(0).is_equal_approx(foot) and foot.origin.y < -1.05)
+		rig.sample(rig.Phase.ROAM, 0.1)
+		t.check("weight lingers after live", body.rotation.x > 0.12)
+		rig.sample(rig.Phase.ROAM, rig.recovery_seconds)
+		t.check("chassis settles", body.transform.is_equal_approx(rest))
+	Prefs.reduced_motion = true
+	rig.sample(rig.Phase.LIVE, 0.1)
+	t.check("reduced motion holds chassis", body.transform.is_equal_approx(rest) and yokes.pose(0).origin.z > 0.8)
+	stage.free()
+	Motion.headless_idle = idle
+	Motion.motion_scale = amount
+	Prefs.reduced_motion = reduced
+
+
 func _run() -> void:
+	_stroke()
 	_baseline()
 	var packed := load(GLB) as PackedScene
 	if not t.check("GLB loads", packed != null):

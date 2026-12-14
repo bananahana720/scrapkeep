@@ -2,6 +2,7 @@ extends "res://src/combat/creature_counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const DrillRig := preload("res://src/combat/drill_crew_rig.gd")
 
 const PLATING := 22.0
 const HP := 90.0
@@ -42,6 +43,8 @@ var _bit_rest := Vector3.ZERO
 var _bit_rest_basis := Basis.IDENTITY
 var _plate_rest := Vector3.ZERO
 var _auger_spin := 0.0
+var _spin_start := 0.0
+var _rig: DrillRig
 var _plate_rattle := 0.0
 var _bore_teeth: Forge.Assembly
 
@@ -68,6 +71,7 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		Palette.surface_grain(_material)
+		var body: MeshInstance3D
 		for part in parts:
 			if part.mesh != null and part.mesh.has_meta("bake_safe"):
 				part.mesh.remove_meta("bake_safe")
@@ -78,16 +82,18 @@ func _build_tool() -> void:
 			if part.flash >= 0:
 				mi.set_surface_override_material(part.flash, _material)
 			_visual_parent().add_child(mi)
-			if part.name == "DrillPlate":
+			if part.name == "DrillCrewBody":
+				body = mi
+			elif part.name == "DrillPlate":
 				_plate = mi
 				_plate_rest = mi.position
 			elif part.name == "DrillBit":
 				_bit = mi
 				_bit_rest = mi.position
 				_bit_rest_basis = mi.basis
-				_fit_screw()
+		_fit_screw(body)
 		return
-	_box(Vector3(1.6, 0.9, 1.6), Palette.CHARCOAL, Vector3(0.0, 0.5, 1.3))
+	var carriage := _box(Vector3(1.6, 0.9, 1.6), Palette.CHARCOAL, Vector3(0.0, 0.5, 1.3))
 	_plate = _box(Vector3(2.2, 1.8, 0.25), Palette.BRASS, Vector3(0.0, 0.6, -1.0), 0.4)
 	_plate_rest = _plate.position
 	var bit := _cylinder(0.45, 2.4, Palette.HAZARD, Vector3(0.0, 0.5, 2.4), 0.6)
@@ -95,11 +101,12 @@ func _build_tool() -> void:
 	_bit = bit
 	_bit_rest = bit.position
 	_bit_rest_basis = bit.basis
-	_fit_screw()
+	_fit_screw(carriage)
 
 
-func _fit_screw() -> void:
+func _fit_screw(body: Node3D) -> void:
 	var thread := Forge.cluster(_bit, "Cutters", 12, Palette.SODIUM)
+	_rig = DrillRig.new(self, body, thread, half_height)
 	for index in 12:
 		var turn := Basis(Vector3.BACK, index * 1.15)
 		var mount := turn * Vector3(0.0, 0.41 - 0.023 * index, -1.0 + 0.18 * index)
@@ -130,6 +137,11 @@ static func _parts() -> Array:
 	})
 
 
+func _wind_turn(progress: float) -> float:
+	var high_gear := maxf(0.0, progress - 0.55)
+	return warn_seconds * (3.0 * progress + 5.0 * progress * progress + 25.0 * high_gear * high_gear)
+
+
 func _pose() -> void:
 	if _bit == null:
 		return
@@ -139,32 +151,37 @@ func _pose() -> void:
 			withdrawal = clampf(_warn_progress(), 0.0, 1.0)
 		elif phase == Phase.LIVE:
 			withdrawal = 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
-	_bit.position = _bit_rest - Vector3(0.0, 0.0, 0.25 * withdrawal)
 	var motion := _creature_motion()
+	var brace := withdrawal
+	var heat := 0.32 * withdrawal + 0.68 * smoothstep(0.55, 0.94, withdrawal)
+	var drive := 0.0
+	var kick := 0.0
+	var turn := _t * 2.4
+	if phase == Phase.WARN:
+		turn = _wind_turn(withdrawal)
+	elif phase == Phase.LIVE:
+		var age := 1.0 - withdrawal
+		brace = 1.0 - smoothstep(0.0, 0.32, age)
+		drive = (1.0 - brace) * (1.0 - 0.38 * smoothstep(0.38, 1.0, age))
+		kick = smoothstep(0.18, 0.46, age) * (1.0 - smoothstep(0.5, 1.0, age))
+		heat = 1.0 - smoothstep(0.34, 1.0, age)
+		turn = _wind_turn(1.0) + live_seconds * age * (35.5 - 16.55 * age)
+	elif recovering():
+		drive = 0.62 * smoothstep(0.16, 0.88, recover_left / recovery_seconds)
+	var chassis := _rig.pose(brace * motion, drive * motion, kick * motion, heat)
+	_auger_spin = wrapf(_spin_start + turn * motion, -PI, PI) if motion > 0.0 else 0.0
+	_bit.position = chassis * (_bit_rest + Vector3.BACK * (0.42 * drive * motion - 0.25 * withdrawal))
+	_bit.basis = chassis.basis * _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
 	var ring := telegraph()
 	_bore_teeth.visible = not _core_jet and ring != null and phase != Phase.ROAM
 	if _bore_teeth.visible:
 		_bore_teeth.global_position = ring.center + Vector3.UP * lerpf(-0.25, 0.06, withdrawal)
 		_bore_teeth.rotation.y = -_auger_spin * 0.4 * motion
 		_bore_teeth.scale = Vector3.ONE * (1.0 + withdrawal * 0.52)
-	if motion <= 0.0:
-		_bit.basis = _bit_rest_basis
-		if _plate != null:
-			_plate.position = _plate_rest
-		return
-	var dt := get_physics_process_delta_time()
-	var rpm := 2.4
-	if phase == Phase.WARN:
-		rpm = lerpf(4.0, 26.0, withdrawal * withdrawal)
-	elif phase == Phase.LIVE:
-		rpm = 30.0 * (1.0 - clampf(_t / maxf(live_seconds, 0.05), 0.0, 1.0)) + 4.0
-		_bit.position.z += 0.46 * sin(withdrawal * PI) * motion
-	_auger_spin = wrapf(_auger_spin + rpm * dt * motion, -PI, PI)
-	_bit.basis = _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
 	if _plate != null and _plate.visible:
-		_plate_rattle = maxf(0.0, _plate_rattle - dt * 4.0)
+		_plate_rattle = maxf(0.0, _plate_rattle - get_physics_process_delta_time() * 4.0)
 		var buzz := (0.012 * withdrawal + 0.04 * _plate_rattle) * sin(_auger_spin * 5.0) * motion
-		_plate.position = _plate_rest + Vector3(buzz, absf(buzz) * 0.5, 0.0)
+		_plate.position = chassis * _plate_rest + Vector3(buzz, absf(buzz) * 0.5, 0.0)
 
 
 func absorbs_hit(result: Dictionary) -> bool:
@@ -172,10 +189,12 @@ func absorbs_hit(result: Dictionary) -> bool:
 
 
 func _on_end() -> void:
+	_spin_start = _auger_spin
 	_core_jet = false
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	if _bit != null:
+		_rig.pose(0.0, 0.0, 0.0, 0.0)
 		_bore_teeth.visible = false
 		_bit.position = _bit_rest
 		_bit.basis = _bit_rest_basis
@@ -192,6 +211,7 @@ func _use_core_jet() -> bool:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
+	_spin_start = _auger_spin
 	var is_jet := _use_core_jet()
 	_core_jet = is_jet
 	next_attack = ""
