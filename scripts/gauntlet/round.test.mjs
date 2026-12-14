@@ -113,7 +113,7 @@ test("bar clips rotate by round so one shot cannot be tuned to", () => {
   assert.throws(() => pickBar([], 1), /no bar packs/);
 });
 
-test("only finished bar packs count and rounds number upward", () => {
+test("only finished bar packs count, rounds number upward, and an unprepared round is reused", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-round-"));
   try {
     for (const d of ["r1", "r2", "_work"])
@@ -121,8 +121,14 @@ test("only finished bar packs count and rounds number upward", () => {
     writeFileSync(path.join(root, "refs", "roll", "r1", "strip.png"), "x");
     assert.deepEqual(barPacks("roll", root), [path.join(root, "refs", "roll", "r1")]);
     assert.equal(nextRound("roll", root), 1);
-    mkdirSync(path.join(root, "rounds", "roll", "1"), { recursive: true });
+    const prepared = (n) => {
+      mkdirSync(path.join(root, "rounds", "roll", n), { recursive: true });
+      writeFileSync(path.join(root, "rounds", "roll", n, "round.json"), "{}");
+    };
+    prepared("1");
     mkdirSync(path.join(root, "rounds", "roll", "2"), { recursive: true });
+    assert.equal(nextRound("roll", root), 2, "a round whose prepare was stopped is reused");
+    prepared("2");
     assert.equal(nextRound("roll", root), 3);
   } finally {
     rmSync(root, { recursive: true, force: true });

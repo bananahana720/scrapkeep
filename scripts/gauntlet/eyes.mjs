@@ -24,7 +24,7 @@ export const DETAIL_FRAMES = 6;
 export const PACK_FILES = ["clip.mp4", "strip.png", "sheet.png"];
 export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
 
-export const PERF_LOCK_WAIT_S = 1800;
+export const PERF_LOCK_WAIT_S = 7200;
 const PERL_SHARED_LOCK =
   'use Fcntl ":flock"; my ($l, $w) = splice(@ARGV, 0, 2); open(F, ">>", $l) or die "$l: $!\\n"; ' +
   '$SIG{ALRM} = sub { die "perf lock wait timed out\\n" }; alarm $w; flock(F, LOCK_SH) or die "$l: $!\\n"; ' +
@@ -64,13 +64,19 @@ function devicePair(dev) {
   return `${hex((d >> 8n) & 0xfffn)}:${hex((d & 0xffn) | ((d >> 12n) & 0xfff00n))}`;
 }
 
-// quirk: Linux keeps granting shared flock holds while an exclusive request waits, so films check /proc/locks for a queued ("->") reading first.
-export function readingQueued(table, { dev, ino }) {
-  const file = `${devicePair(dev)}:${ino}`;
-  return table.split("\n").some((line) => {
-    const match = /^\d+:\s+->\s+FLOCK\s+\S+\s+WRITE\s+\d+\s+(\S+)\s/.exec(line);
-    return match !== null && match[1] === file;
-  });
+// quirk: Linux keeps granting shared flock holds while an exclusive request waits, so films read the queued ("->") readings from /proc/locks.
+export function lockTableKey({ dev, ino }) {
+  return `${devicePair(dev)}:${ino}`;
+}
+
+export function queuedReadings(table, file) {
+  const key = lockTableKey(file);
+  const pids = new Set();
+  for (const line of table.split("\n")) {
+    const match = /^\d+:\s+->\s+FLOCK\s+\S+\s+WRITE\s+(\d+)\s+(\S+)\s/.exec(line);
+    if (match !== null && match[2] === key) pids.add(Number(match[1]));
+  }
+  return pids;
 }
 
 export function waitForQueuedReadings(
@@ -85,7 +91,10 @@ export function waitForQueuedReadings(
   closeSync(openSync(lock, "a"));
   const file = statSync(lock);
   const deadline = now() + waitS * 1000;
-  while (readingQueued(table(), file)) {
+  const ahead = queuedReadings(table(), file);
+  for (;;) {
+    const queued = queuedReadings(table(), file);
+    if (![...ahead].some((pid) => queued.has(pid))) break;
     if (now() >= deadline) throw new Error(`a perf reading stayed queued on ${lock} for ${waitS}s`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
   }
@@ -294,6 +303,7 @@ export function capture({
   keepRaw = false,
   root = REPO_ROOT,
   perfLock = PERF_LOCK,
+  lockWaitS = null,
 }) {
   if (!script) throw new Error("capture needs --script <file|commands>");
   if (!out) throw new Error("capture needs --out <dir>");
@@ -304,7 +314,10 @@ export function capture({
   const launch = sharedLockCommand(
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    { lock: perfLock, waitS: perfLock ? waitForQueuedReadings(perfLock) : PERF_LOCK_WAIT_S },
+    {
+      lock: perfLock,
+      waitS: perfLock ? (lockWaitS ?? waitForQueuedReadings(perfLock)) : PERF_LOCK_WAIT_S,
+    },
   );
   const res = spawnSync(launch.command, launch.args, {
     encoding: "utf8",

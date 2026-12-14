@@ -9,7 +9,15 @@ import { fileURLToPath } from "node:url";
 
 import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
 import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
-import { capture, findLane, PERF_LOCK, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
+import {
+  capture,
+  findLane,
+  PERF_LOCK,
+  REPO_ROOT,
+  sealPair,
+  unseal,
+  waitForQueuedReadings,
+} from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
 export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
@@ -65,10 +73,10 @@ export function pickBar(packs, round) {
 export function nextRound(lane, root = ROOT) {
   const dir = path.join(root, "rounds", lane);
   if (!existsSync(dir)) return 1;
-  const nums = readdirSync(dir)
+  const prepared = readdirSync(dir)
     .map((d) => Number(d))
-    .filter(Number.isInteger);
-  return nums.length ? Math.max(...nums) + 1 : 1;
+    .filter((n) => Number.isInteger(n) && existsSync(path.join(dir, String(n), "round.json")));
+  return prepared.length ? Math.max(...prepared) + 1 : 1;
 }
 
 const GAME_DIR = "sketches/core-loop";
@@ -139,6 +147,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
   if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
+  const lockWaitS = waitForQueuedReadings(PERF_LOCK);
   withFilmTree(
     sha,
     (tree) =>
@@ -149,6 +158,7 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         seed: 7,
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
+        lockWaitS,
       }),
     { repo },
   );

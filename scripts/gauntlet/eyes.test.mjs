@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -12,7 +20,9 @@ import {
   loadLanes,
   markWindow,
   parseArgs,
-  readingQueued,
+  PERF_LOCK_WAIT_S,
+  lockTableKey,
+  queuedReadings,
   sealPair,
   sharedLockCommand,
   unseal,
@@ -64,7 +74,7 @@ test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS
   const linux = { platform: "linux", hasFlock: () => true };
   assert.deepEqual(sharedLockCommand("node", ["a"], { lock: "/tmp/l", ...linux }), {
     command: "flock",
-    args: ["--shared", "--timeout", "1800", "/tmp/l", "node", "a"],
+    args: ["--shared", "--timeout", String(PERF_LOCK_WAIT_S), "/tmp/l", "node", "a"],
   });
   assert.deepEqual(sharedLockCommand("node", ["a"], { ...linux }), {
     command: "node",
@@ -122,7 +132,7 @@ test(
   },
 );
 
-test("a film sees a reading queued on the perf lock file and nothing else", () => {
+test("a film reads which readings are queued on the perf lock file and nothing else", () => {
   const table = [
     "27: FLOCK  ADVISORY  READ 1475695 00:3a:127696 0 EOF",
     "27: -> FLOCK  ADVISORY  WRITE 1396304 00:3a:127696 0 EOF",
@@ -131,21 +141,49 @@ test("a film sees a reading queued on the perf lock file and nothing else", () =
     "28: -> FLOCK  ADVISORY  READ 2503 00:50:122 0 EOF",
     "29: -> FLOCK  ADVISORY  WRITE 9 103:03:42 0 EOF",
   ].join("\n");
-  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127696 }), true);
-  assert.equal(readingQueued(table, { dev: 0x3a, ino: 127697 }), false, "another file");
-  assert.equal(readingQueued(table, { dev: 0x50, ino: 127696 }), false, "another device");
+  const lock = { dev: 0x3a, ino: 127696 };
+  assert.deepEqual([...queuedReadings(table, lock)], [1396304, 1483520]);
+  assert.equal(queuedReadings(table, { dev: 0x3a, ino: 127697 }).size, 0, "another file");
+  assert.equal(queuedReadings(table, { dev: 0x50, ino: 127696 }).size, 0, "another device");
   assert.equal(
-    readingQueued(table, { dev: 0x50, ino: 122 }),
-    false,
-    "a held lock and a queued film",
+    queuedReadings(table, { dev: 0x50, ino: 122 }).size,
+    0,
+    "a held lock, a queued film",
   );
-  const sdaThree = 3 | (259 << 8);
-  assert.equal(readingQueued(table, { dev: sdaThree, ino: 42 }), true, "a device past 255");
+  const sdaThree = { dev: 3 | (259 << 8), ino: 42 };
+  assert.equal(lockTableKey(sdaThree), "103:03:42", "a device past 255");
+  assert.deepEqual([...queuedReadings(table, sdaThree)], [9]);
   const held = table
     .split("\n")
     .filter((l) => !l.includes("->"))
     .join("\n");
-  assert.equal(readingQueued(held, { dev: 0x3a, ino: 127696 }), false, "held, none queued");
+  assert.equal(queuedReadings(held, lock).size, 0, "held, none queued");
+});
+
+test("a film waits only for the readings queued before it arrived", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-order-"));
+  try {
+    const lock = path.join(dir, "perf.lock");
+    writeFileSync(lock, "");
+    const key = lockTableKey(statSync(lock));
+    const queued = (...pids) =>
+      pids.map((pid) => `1: -> FLOCK  ADVISORY  WRITE ${pid} ${key} 0 EOF`).join("\n");
+    const replay = (...tables) => {
+      let reads = 0;
+      const table = () => tables[Math.min(reads++, tables.length - 1)];
+      table.reads = () => reads;
+      return table;
+    };
+    const behind = replay(queued(101), queued(101, 202), queued(101, 202), queued(202));
+    waitForQueuedReadings(lock, { table: behind, pauseMs: 1, waitS: 1 });
+    assert.equal(behind.reads(), 4, "the film left as soon as the reading ahead of it started");
+
+    const first = replay(queued(), queued(202));
+    waitForQueuedReadings(lock, { table: first, pauseMs: 1, waitS: 1 });
+    assert.equal(first.reads(), 2, "a reading that arrived later held the film back");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test(
