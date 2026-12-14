@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check_tiers()
 	_check_spots()
 	_check_arrivals()
+	_check_requested_arrivals()
 	_check_cap()
 	print("world_director_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -120,6 +121,33 @@ func _check_arrivals() -> void:
 		shortest = minf(shortest, g)
 	_report("arrival rings", not gaps.is_empty() and shortest >= Director.ARRIVAL - H * 0.5 and too_close == 0,
 		"%d bodies each arrived %.3f s or more after their ring; %d within 25 m of the ball" % [gaps.size(), shortest, too_close])
+
+
+func _check_requested_arrivals() -> void:
+	for hz in [60, 90, 120]:
+		var d := Director.new(5)
+		d.paused = true
+		var ball := Vector2.ZERO
+		var queued := d.request_arrivals("chaser", 9, ball, Vector2.UP, "stamp")
+		queued += d.request_arrivals("lobber", 3, ball, Vector2.UP)
+		var sites: Array[Vector2] = []
+		var spaced := true
+		for a in d.arrivals:
+			for other in sites:
+				spaced = spaced and other.distance_to(a.at) >= Director.PACK_SPREAD - 0.001
+			sites.append(a.at)
+		var early := 0
+		for tick in hz - 1:
+			early += d.advance(1.0 / hz, 0, ball).size()
+		var due := d.advance(1.0 / hz, 0, ball)
+		due.append_array(d.advance(1.0 / hz, 0, ball))
+		var stamped := due.filter(func(a): return a.get("affix") == "stamp")
+		_report("requested wave at %d Hz" % hz, queued == 12 and spaced and early == 0 and due.size() == 12 and stamped.size() == 9,
+			"%d queued, %d early, %d due, %d affixed" % [queued, early, due.size(), stamped.size()])
+		d.request_arrivals("chaser", 1, ball, Vector2.UP)
+		var stepped_inside := d.advance(Director.ARRIVAL, 0, Vector2.UP * Director.MIN_GAP)
+		_report("requested wave respects the moving ball at %d Hz" % hz, stepped_inside.is_empty() and d.arrivals.is_empty(),
+			"%d bodies inside the safe radius" % stepped_inside.size())
 
 
 func _check_cap() -> void:

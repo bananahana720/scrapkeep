@@ -362,6 +362,27 @@ func _test_session() -> void:
 	_t.check("DevSession runs in-process and inspects player", not snap.is_empty() and snap.has("hp"), str(snap))
 	var ok_res: Dictionary = session.assert_ok("assert finite")
 	_t.check("DevSession.assert_ok succeeds", ok_res.ok, str(ok_res))
+	if session.game.flow.start_pick_open():
+		session.exec("pick 1")
+	session.exec("warp ahead 116; vel 0 0 0")
+	await session.tick(4)
+	var queued: Dictionary = session.exec("spawn chaser 2 stamp arrive; spawn lobb arrive")
+	_t.check("an affixed wave and a single enemy can announce themselves", queued.ok, queued.text)
+	_t.check("director-only arrivals refuse a boss", not session.exec("spawn warden arrive").ok, "")
+	_t.check("an unknown affix cannot fall back to instant spawn", not session.exec("spawn chaser bogus arrive").ok, "")
+	# A normal wave already in flight must still be suppressed by calm.
+	var director = session.game.world.director
+	if not director.arrivals.is_empty():
+		var ambient: Dictionary = director.arrivals.back().duplicate()
+		ambient.erase("requested")
+		ambient.left = 0.25
+		director.arrivals.append(ambient)
+	_t.check("queued enemies are absent at the start of the warning", session.exec("assert enemies 0").ok, "")
+	await session.tick(Engine.physics_ticks_per_second - 3)
+	_t.check("calm waits for the whole arrival warning", session.exec("assert enemies 0").ok, "")
+	await session.tick(6)
+	_t.check("explicit arrivals survive calm", session.exec("assert enemies 3").ok, "")
+	_t.check("plain spawn still adds bodies immediately", session.exec("spawn chaser 2; assert enemies 5").ok, "")
 	session.close()
 
 
