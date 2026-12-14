@@ -108,7 +108,8 @@ func _on_summary() -> void:
 	await _frames(6)
 	var screens = _game.screens
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
-	_t.check("a loss never seals the run, even carrying an earlier trophy", screens._seal == null and not screens._comic_row.has_node("SealSlot"))
+	_t.check("a loss never seals the run, even carrying an earlier trophy", screens.find_child("VictorySeal", true, false) == null
+		and screens.find_child("SealSlot", true, false) == null)
 	var codex = _game.ctx.codex
 	var profile = _game.ctx.profile
 	var sitting: bool = _game.tuning != null and _game.tuning.sitting()

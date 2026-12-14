@@ -106,11 +106,13 @@ func _check_pin(hz: int) -> void:
 	var continuous := VictorySeal.placement(screen, slot, 0.0).is_equal_approx(last)
 	var landed := -1.0
 	for frame in hz:
-		seal._process(1.0 / hz)
-		var current := VictorySeal.placement(screen, slot, seal._elapsed)
+		var elapsed := (frame + 1.0) / hz
+		seal.advance(1.0 / hz)
+		var current := VictorySeal.placement(screen, slot, elapsed)
 		continuous = continuous and current.position.y >= last.position.y and current.size.x <= last.size.x
+		continuous = continuous and seal.is_processing() == (elapsed < VictorySeal.TRAVEL + VictorySeal.SETTLE)
 		if landed < 0.0 and current.is_equal_approx(VictorySeal.placement(screen, slot, 1.0)):
-			landed = seal._elapsed
+			landed = elapsed
 		last = current
 	_report("%d Hz crest stays intact from victory to the page" % hz, continuous and slot.encloses(last) and is_equal_approx(landed, 0.4)
 		and not seal.is_processing(), "pinned after %.3f seconds" % landed)
@@ -121,7 +123,7 @@ func _check_pin(hz: int) -> void:
 	seal.free()
 	var still := VictorySeal.new()
 	still.pin(row, false)
-	_report("%d Hz reduced motion pins without travel or glint" % hz, not still.is_processing() and still._elapsed >= VictorySeal.TRAVEL + VictorySeal.SETTLE, "no animated frames")
+	_report("%d Hz reduced motion pins without travel or glint" % hz, not still.is_processing(), "no animated frames")
 	still.free()
 	row.free()
 

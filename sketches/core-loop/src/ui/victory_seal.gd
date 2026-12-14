@@ -52,6 +52,10 @@ func _sync_visibility() -> void:
 
 
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_elapsed += delta
