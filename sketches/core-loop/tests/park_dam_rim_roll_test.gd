@@ -21,6 +21,7 @@ extends SceneTree
 # teleport (the cloud's 4 vCPU box runs this scene several times slower than real time), so the shots are short and few.
 
 const Game := preload("res://src/game.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
@@ -132,6 +133,10 @@ func _tailwater(hop: bool) -> void:
 	player.reset_to(start, heading * 22.0)
 	var jumped := false
 	var clearance := 0.0
+	var threw_spray := false
+	var clear_of_water := false
+	var dust := game.find_child("Fx_roll_dust_0", true, false) as GPUParticles3D
+	var contact := game.find_child("RollContact", true, false) as MeshInstance3D
 	var slowest := INF
 	var end := start
 	for tick in 3 * Engine.physics_ticks_per_second:
@@ -142,6 +147,10 @@ func _tailwater(hop: bool) -> void:
 		await physics_frame
 		end = player.shown_position()
 		slowest = minf(slowest, player.state.velocity.dot(heading))
+		if WorldFx.on_water() and WorldFx.current.wake.any(func(p): return p.emitting):
+			threw_spray = threw_spray or (dust != null and not dust.visible and contact != null and contact.visible)
+		if not WorldFx.on_water() and end.y - terrain.height(end.x, end.z) > Tuning.RADIUS + 2.0:
+			clear_of_water = true
 		if end.z >= 463.0 and end.z <= 473.0:
 			clearance = maxf(clearance, end.y - terrain.height(end.x, end.z) - Tuning.RADIUS)
 		if end.z >= 481.0:
@@ -150,7 +159,9 @@ func _tailwater(hop: bool) -> void:
 	t.check("crossing the tailwater keeps forward speed, hop %s" % hop, end.z >= 481.0 and slowest > 8.0,
 			"end %s, slowest %.2f m/s" % [end, slowest])
 	if hop:
-		t.check("the ball rises under the crown", jumped and clearance > 2.5, str(clearance))
+		t.check("the ball rises clear of the water under the crown", jumped and clearance > 2.5 and clear_of_water, str(clearance))
+	else:
+		t.check("spray replaces dry dust and the contact shadow follows", threw_spray)
 
 
 func _drop(hook: bool) -> float:

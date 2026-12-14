@@ -9,6 +9,11 @@ const Wreck := preload("res://src/world/camp_wreck.gd")
 const Banks := preload("res://src/world/camp_banks.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
 const Landmarks := preload("res://src/world/camp_landmarks.gd")
+const Lanterns := preload("res://src/world/camp_lanterns.gd")
+const Skyline := preload("res://src/world/camp_skyline.gd")
+const Airmail := preload("res://src/world/camp_airmail.gd")
+const Pastimes := preload("res://src/world/camp_pastimes.gd")
+const Fair := preload("res://src/world/camp_fair.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -67,7 +72,7 @@ const LIGHT_KINDS := {
 	"marquee": {"color": Color("e5a044"), "energy": 2.6, "range": 20.0},
 }
 
-const CREW_SPOTS := [[148.0, 12.0], [172.0, 12.0], [138.0, 16.5], [182.0, 16.5], [160.0, 21.5], [160.0, 9.6]]
+const CREW_SPOTS := [[148.0, 12.0], [172.0, 12.0], [138.0, 16.5], [182.0, 16.5], [160.0, 21.5], [160.0, 9.6], [190.0, 12.5]]
 const CREW_ZONE_M := 6.0
 const CREW_SCALE := 1.6
 const CREW_FIRE := [160.0, 15.0]
@@ -126,6 +131,11 @@ var _clock: Label
 var _pet: Node3D
 var _fetch: Fetch
 var _look_owner: Node3D
+var _evening: Node3D
+var _airmail := Airmail.new()
+var _pastimes := Pastimes.new()
+var _fair := Fair.new()
+var _banks := Banks.new()
 var _spawn := Vector3.ZERO
 var _crew := {}
 var _crew_hop_tweens := {}
@@ -363,6 +373,17 @@ func enter_walk() -> void:
 	_look_owner.name = "CampLook"
 	add_child(_look_owner)
 	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
+	if _evening == null:
+		_evening = Node3D.new()
+		_evening.name = "Evening"
+		root.add_child(_evening)
+		Skyline.new().build(_evening, GROUND_R)
+		_banks.build_spillway(_evening)
+		_airmail.build(_evening)
+		_fair.build(_evening, root)
+		for pool: Dictionary in Lanterns.new().build(_evening, self):
+			_light(_evening, pool.name, _evening.to_global(pool.at), pool)
+	_evening.visible = true
 	_place_ball()
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
@@ -380,6 +401,10 @@ func leave_walk() -> void:
 	if not walking:
 		return
 	walking = false
+	_evening.visible = false
+	_airmail.step(0.0, 0.0, Vector3.INF, false)
+	_fair.step(0.0, false)
+	_gardens.step(0.0, false)
 	if _fetch != null:
 		_fetch.reset()
 	_inside.clear()
@@ -442,13 +467,17 @@ func _motion_enabled() -> bool:
 
 func _step_camp_life(delta: float) -> void:
 	var motion_on := _motion_enabled()
-	_gardens.step(_life_clock, motion_on)
 	var ball_pos: Vector3 = ball.shown_position() if ball != null else Vector3.INF
+	var visitor := to_local_point(ball_pos)
+	_gardens.step(_life_clock, motion_on, visitor)
+	_airmail.step(delta, _life_clock, visitor, motion_on)
+	_fair.step(_life_clock, motion_on)
+	_banks.flow_water(_life_clock if motion_on else 0.0)
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
 
 	if _fetch != null and ball_pos.is_finite():
-		_fetch.step(delta, _life_clock, to_local_point(ball_pos), motion_on)
+		_fetch.step(delta, _life_clock, visitor, motion_on)
 		if boost_now and ball_pos.distance_to(_pet.global_position) <= PET_LOOK_RADIUS and float(_react_cooldowns.get("pet", 0.0)) <= 0.0:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
@@ -457,6 +486,7 @@ func _step_camp_life(delta: float) -> void:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
 			continue
+		_pastimes.step(cid, _life_clock if motion_on else 0.0)
 		var hop_tw = _crew_hop_tweens.get(cid)
 		var hopping := hop_tw is Tween and (hop_tw as Tween).is_valid()
 		var pod := figure.get_node_or_null("Pod") as Node3D
@@ -574,7 +604,7 @@ func ensure_built() -> void:
 	add_child(root)
 	_build_ground()
 	_place_layout()
-	Banks.new().build(root)
+	_banks.build(root)
 	var pen := piece("camp_pet_pen")
 	if pen != null:
 		Wreck.new().build(root, pen.transform)
@@ -683,8 +713,7 @@ func _place_layout() -> void:
 	var glbs := {"gate": "camp_launch_gate", "lockers": "camp_lockers", "achieve": "camp_trophy_wall",
 		"settings": "camp_settings_console", "skee": "camp_skee_lane", "pet": "camp_pet_pen", "moss": "camp_moss_stall"}
 	for sid in glbs:
-		var st: Dictionary = Layout.station(sid)
-		_place(glbs[sid], Layout.place(st.at, st.yaw), glbs[sid] in SHELLED)
+		_place(glbs[sid], Layout.station_pose(sid), glbs[sid] in SHELLED)
 	var jukebox_at := socket("camp_moss_stall", "jukebox")
 	_prop("moss_jukebox", Transform3D(jukebox_at.basis, to_local_point(jukebox_at.origin)), true)
 	_prop("moss_hover_barge", Layout.place(Layout.BARGE_AT, deg_to_rad(Layout.BARGE_YAW_DEG)), false)
@@ -791,18 +820,23 @@ func _build_lights() -> void:
 		for holder: Node3D in root.get_children().filter(func(n): return n.name.begins_with(stem) and n is Node3D):
 			for socket_name: String in row[0]:
 				var marker := holder.get_node_or_null("Sockets/" + socket_name) as Node3D
-				if marker == null or light_count >= MAX_LIGHTS:
-					continue
-				var light := OmniLight3D.new()
-				light.name = "Light_" + socket_name
-				light.light_color = kind.color
-				light.light_energy = kind.energy
-				light.omni_range = kind.range
-				light.omni_attenuation = 1.2
-				light.shadow_enabled = false
-				holder.add_child(light)
-				light.global_transform = Transform3D(Basis.IDENTITY, marker.global_position)
-				light_count += 1
+				if marker != null:
+					_light(holder, "Light_" + socket_name, marker.global_position, kind)
+
+
+func _light(holder: Node3D, label: String, at: Vector3, kind: Dictionary) -> void:
+	if light_count >= MAX_LIGHTS:
+		return
+	var light := OmniLight3D.new()
+	light.name = label
+	light.light_color = kind.color
+	light.light_energy = kind.energy
+	light.omni_range = kind.range
+	light.omni_attenuation = 1.2
+	light.shadow_enabled = false
+	holder.add_child(light)
+	light.global_transform = Transform3D(Basis.IDENTITY, at)
+	light_count += 1
 
 
 func _build_stations() -> void:
@@ -1047,6 +1081,7 @@ func _build_figure(def, index: int) -> Node3D:
 	holder.set_meta("rest_yaw", holder.rotation.y)
 	holder.set_meta("crew_index", index)
 	_stand_on_plaza(holder)
+	_pastimes.equip(holder, String(def.id), CREW_FADE_M, maxf(0.0, plaza_top(Vector2(at.x, at.z))))
 	holder.set_meta("base_y", holder.position.y)
 	_crew[String(def.id)] = holder
 	add_zone("crew_" + String(def.id), holder.global_position + Vector3.UP, CREW_ZONE_M, _quip_from.bind(String(def.id)))

@@ -55,6 +55,8 @@ func _run() -> void:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
 		var stage_root: Node3D = terrain.geometry_root(stage)
+		if stage == 1:
+			_cross_pool(stage_root, terrain)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
 		_t.check("stage %d hangs the Spillway's effects" % stage, fx != null)
 		if fx == null:
@@ -104,6 +106,66 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _cross_pool(stage_root: Node3D, terrain) -> void:
+	var pool := stage_root.get_node_or_null("SurfaceWater")
+	if not _t.check("the tailwater tracks the ball", pool != null):
+		return
+	var bar := stage_root.get_node("ParkRows/Park_tailwater_bar")
+	var sheets := bar.find_children("*", "MeshInstance3D", true, false)
+	if not _t.check("the water has draped shells", not sheets.is_empty()):
+		return
+	for hz: int in [60, 90, 120]:
+		var label := "%d Hz " % hz
+		var dt := 1.0 / hz
+		pool.clear()
+		var entry := Vector4.ZERO
+		var last := Vector4.ZERO
+		var ball := Vector3.ZERO
+		for tick in hz:
+			var z := 426.0 + 18.0 * tick * dt
+			ball = Vector3(-20.0, terrain.height(-20.0, z) + 1.0, z)
+			pool.track(ball, dt, false)
+			last = sheets[0].get_instance_shader_parameter("splash_ring")
+			if last.w > 0.0 and entry.w == 0.0:
+				entry = last
+		_t.check(label + "a single entry ring expands from the bank",
+				entry.w > 0.0 and entry.y == last.y and last.z > entry.z + 3.0 and last.w < entry.w, str(last))
+		_t.check(label + "all shells carry the travelling wake and keep their shadow off", sheets.all(func(sheet):
+			var force: Vector4 = sheet.get_instance_shader_parameter("wake_force")
+			var path: Vector4 = sheet.get_instance_shader_parameter("wake_path")
+			return force.x > 8.0 and force.y > 0.8 and is_equal_approx(path.y, ball.z) and path.w > 0.99 \
+					and sheet.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+		for tick in hz:
+			pool.track(ball, dt, false)
+		_t.check(label + "a stopped ball lets the ripples settle",
+				sheets[0].get_instance_shader_parameter("wake_force").y == 0.0
+				and sheets[0].get_instance_shader_parameter("splash_ring").w == 0.0)
+		pool.track(ball + Vector3.BACK * 18.0 * dt, dt, true)
+		var calm: Vector4 = sheets[0].get_instance_shader_parameter("wake_force")
+		_t.check(label + "reduced motion damps the wake", calm.y > 0.0 and calm.y < 0.5)
+		_t.check(label + "a hop clears the shallows", is_nan(pool.track(ball + Vector3.UP * 4.0, dt, false)))
+		var deck := Vector3(-8.0, terrain.height(-8.0, 471.0) + 1.0, 471.0)
+		_t.check(label + "the steel ramp above the wash stays dry", is_nan(pool.track(deck, dt, false)))
+		_t.check(label + "warping leaves no stripe between the two points", sheets.all(func(sheet):
+			return sheet.get_instance_shader_parameter("wake_force") == Vector4.ZERO))
+		pool.track(ball, dt, false)
+		for step in 160:
+			ball.z -= 0.125
+			ball.y = terrain.height(ball.x, ball.z) + 1.0
+			if is_nan(pool.track(ball, dt, false)):
+				break
+		_t.check(label + "an eddy at the outward edge cannot retrigger the splash",
+				ball.z > 425.0 and is_nan(pool.track(ball + Vector3.BACK * 0.25, dt, false)))
+	pool.clear()
+	var fx := WorldFx.current
+	fx.steer_wake(Vector3(-20, -3, 444), -4.0, Vector3.BACK * 18.0, true)
+	_t.check("the draped sheet supplies its own ring while spray rises off it",
+			fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_spray")
+			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam")
+			and not fx.has_node("Word_SPLOSH"))
+	fx.steer_wake(Vector3(-20, -3, 444), NAN, Vector3.ZERO)
 
 
 func _table() -> void:

@@ -39690,7 +39690,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway channel-bank deposits",
-    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Fourteen fans grade from broad slabs at the source to scattered chips at the waterline."
+    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Graded scree fans shed half-buried shards into the shallows."
    }
   },
   {
@@ -39915,7 +39915,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway sandstone arch",
-    "recipe": "Loft between 27 paired crest and soffit stations. A 130 by 48 mesh carries the eroded lips and a 65 by 24 closed collision mesh follows the broad curves."
+    "recipe": "Loft a 104 by 32 skin between 27 paired crest and soffit stations. Pinching bedrock shelves and fractured caps follow the exposed faces. A 65 by 24 closed collision mesh follows the broad curves."
    }
   },
   {
@@ -43125,6 +43125,17 @@
    }
   },
   {
+   "id": "spillway_canyon.png",
+   "path": "res://assets/park/spillway_canyon.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "provenance": {
+    "source": "Original procedural Spillway canyon panorama",
+    "recipe": "Three relief layers and a sunlit sky in four 2048 by 256 bands. Chisel mesa profiles using wind-cut ridges, shadowed gullies and stepped strata. Project each layer at a separate distance across the dam bays."
+   }
+  },
+  {
    "id": "spillway_erosion.png",
    "path": "res://assets/park/spillway_erosion.png",
    "class": "texture",
@@ -46069,6 +46080,7 @@
   "sluice_valve_wheel",
   "spil9",
   "spillway.jpg",
+  "spillway_canyon.png",
   "spillway_erosion.png",
   "spillway_outfall",
   "spillway_seep",
