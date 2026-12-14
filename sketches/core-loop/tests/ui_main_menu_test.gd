@@ -61,14 +61,37 @@ func _run() -> void:
 	game.set_meta(&"intro_hold", true)
 	stage.intro_hold = true
 	game.flow.show_title()
+	await _frames(2)
 	screens._process(0.2)
-	_t.check("only Play is available before navigation", screens.button_for("start").visible and not screens.button_for("camp").visible)
+	var start: Button = screens.button_for("start")
+	var logo := screens.find_child("Wordmark", true, false) as TextureRect
+	var fitted_width := minf(logo.size.x, logo.size.y * logo.texture.get_size().aspect())
+	_t.check("the name leads the invitation", fitted_width >= start.size.x * 1.9, "%s over %s" % [fitted_width, start.size.x])
+	_t.check("only keyed Play is available before navigation", start.visible and start.key == "key_space" and not screens.button_for("camp").visible)
+	start.grab_focus()
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.16
+	screens._input(stick)
+	_t.check("stick drift does not open the menu", not screens.button_for("camp").visible)
 	var down := InputEventKey.new()
 	down.keycode = KEY_DOWN
 	down.pressed = true
 	screens._input(down)
-	stage.open_deck()
-	_t.check("navigation reveals all choices and cancels the camera move", screens.button_for("quit").visible and not stage.deck_opening() and stage.camera.fov == 39.0)
+	_t.check("navigation shows all choices without pulling away", screens.button_for("quit").visible and not stage.deck_opening()
+		and start.modulate.a == 1.0 and screens.button_for("camp").has_focus() and is_equal_approx(stage.camera.fov, stage.COCKPIT_FOV))
+	game.flow.show_title()
+	screens.button_for("start").grab_focus()
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	pad.pressed = true
+	screens._input(pad)
+	_t.check("one pad step reaches Camp", screens.button_for("camp").has_focus())
+	game.flow.show_title()
+	game.screen_key(KEY_S)
+	_t.check("settings shortcut opens without a disclosure over it", screens.settings_open() and not screens.find_child("MoreChoices", true, false).visible)
+	screens.toggle_settings()
+	_t.check("closing settings restores the full menu", screens.button_for("quit").visible)
 	stage.release_intro()
 
 	stage.intro_hold = true

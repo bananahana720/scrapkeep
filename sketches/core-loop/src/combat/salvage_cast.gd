@@ -50,6 +50,14 @@ static func finish(material: StandardMaterial3D, maps: Dictionary) -> void:
 	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 
 
+func _expression(points: PackedVector3Array, normals: PackedVector3Array) -> Array:
+	var pose := []
+	pose.resize(Mesh.ARRAY_MAX)
+	pose[Mesh.ARRAY_VERTEX] = points
+	pose[Mesh.ARRAY_NORMAL] = normals
+	return pose
+
+
 func _mesh(joints := PackedInt32Array(), weights := PackedFloat32Array(), shapes := {}) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
