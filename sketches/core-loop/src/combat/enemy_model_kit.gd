@@ -2,6 +2,10 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 
+# Inside the chase arm, dissolve foreground armour before it fills the lens.
+# The same interval applies to articulated parts and their batched silhouette.
+const LENS_FADE := Vector2(2.75, 4.5)
+
 static var _parts: Dictionary = {}
 static var _named: Dictionary = {}
 static var _slots: Dictionary = {}
@@ -20,6 +24,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
+uniform vec2 lens_fade;
+uniform vec4 sight_ball = vec4(0.0);
 uniform bool use_painted_tex = true;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform float tex_scale = 0.5;
@@ -38,15 +44,31 @@ instance uniform float inst_emit_energy = 0.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
-varying vec3 v_world_pos;
+varying flat vec3 ball_view;
 
 void vertex() {
 	v_local_pos = VERTEX;
 	v_local_nrm = NORMAL;
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ball_view = (VIEW_MATRIX * vec4(sight_ball.xyz, 1.0)).xyz;
 }
 
 void fragment() {
+	float view_dist = length(VERTEX);
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist);
+	if (sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
+		// Only pierce armour in front of the ball, along rays through its silhouette.
+		vec3 offset = VERTEX - ball_view;
+		vec3 across = offset - VIEW * dot(offset, VIEW);
+		float radius_sq = sight_ball.w * sight_ball.w;
+		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
+	}
+	if (coverage < 1.0) {
+		// A fixed screen-door pattern keeps the hull in the opaque pass.
+		float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (coverage <= threshold) {
+			discard;
+		}
+	}
 	vec3 col = base_albedo.rgb;
 	if (use_vertex_color) {
 		col *= COLOR.rgb;
@@ -62,7 +84,6 @@ void fragment() {
 	}
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0));
 	if (single_pass_outline) {
-		float view_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
@@ -136,6 +157,18 @@ static func _archetype_shader() -> Shader:
 	return _archetype_shader_base
 
 
+static func set_ball_silhouette(at: Vector3, radius: float) -> void:
+	var ball := Vector4(at.x, at.y, at.z, radius)
+	for key in _archetype_mats:
+		_archetype_mats[key].set_shader_parameter("sight_ball", ball)
+
+
+static func fade_at_lens(paint: BaseMaterial3D) -> void:
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = LENS_FADE.x
+	paint.distance_fade_max_distance = LENS_FADE.y
+
+
 static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial:
 	var single_pass := bool(opts.get("single_pass_outline", single_pass_outline_enabled))
 	var full_key := "%s|sp=%s" % [key, str(single_pass)]
@@ -144,6 +177,7 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	var mat := ShaderMaterial.new()
 	mat.shader = _archetype_shader()
 	mat.resource_name = "arch_" + key
+	mat.set_shader_parameter("lens_fade", LENS_FADE)
 	mat.set_shader_parameter("base_albedo", opts.get("albedo", Color.WHITE))
 	mat.set_shader_parameter("use_vertex_color", bool(opts.get("use_vertex_color", false)))
 	mat.set_shader_parameter("use_painted_tex", bool(opts.get("use_painted_tex", true)))

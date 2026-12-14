@@ -4,6 +4,10 @@ const Game := preload("res://src/game.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const Lobber := preload("res://src/combat/lobber.gd")
+const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const ROLES := ["chaser", "hooker", "lobber", "plated_brute", "winch_drone", "netcaster", "swatter"]
@@ -17,9 +21,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_test_lens_clearance()
 	await _test_scatter_restart()
 	if DisplayServer.get_name() != "headless":
 		await _test_reassigned_slot()
+		await _test_ball_silhouette()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -71,6 +77,9 @@ func _run() -> void:
 	_t.check("The body and its trim stay distinct", colors_ok)
 	_t.eq("Every live proxy surface is counted", combat.horde_pool.far_proxy_draw_count(), surfaces)
 	_t.eq("One draw per visible kind", surfaces, ROLES.size())
+	_t.check("The crowd keeps the same lens clearance as the close fighters", batches.all(
+		func(batch): return _clears_lens(batch.material_override)))
+	var crowd_paint := batches[0].material_override as ShaderMaterial
 	var old: Vector3 = far[0].global_position
 	var moved := old + Vector3.RIGHT * 18.0
 	far[0].global_position = moved
@@ -124,6 +133,9 @@ func _run() -> void:
 	_t.check("The last hit removes exactly the struck silhouette", not _at(gone) and _at(far[2].global_position))
 	await process_frame
 	await process_frame
+	var sight = crowd_paint.get_shader_parameter("sight_ball")
+	_t.check("The opening follows the displayed ball", sight is Vector4 and sight.w > 0.0
+		and Vector3(sight.x, sight.y, sight.z).distance_to(_game.player.shown_position()) < 1.0, str(sight))
 	_t.eq("The retired machine waits for its next life", combat.horde_pool.pooled_enemy_count("hooker"), 1)
 	var fresh := _spawn("hooker", here + Vector3.BACK * 2.0)
 	_t.check("A distant casualty comes back close with its rig visible", fresh == target and fresh.is_visible_in_tree() and target.reaction_pivot.is_visible_in_tree() and not target.is_proxy_rendered())
@@ -154,8 +166,64 @@ func _run() -> void:
 		body.free()
 	_t.eq("Temporary actors leave once without a death signal", grid.size(), live_count - 1)
 	_game.free()
+	_t.eq("Leaving the fight clears the opening on shared paint", crowd_paint.get_shader_parameter("sight_ball"), Vector4.ZERO)
 	await process_frame
 	quit(_t.verdict())
+
+
+func _test_lens_clearance() -> void:
+	for script in [Chaser, Lobber, Remnant]:
+		var body: Enemy = script.new()
+		body.setup(null, null, null, Callable(), 1.0)
+		var parts := body.visual_root().find_children("*", "MeshInstance3D", true, false)
+		var blocked := []
+		for part in parts:
+			for surface in part.mesh.get_surface_count():
+				if not _clears_lens(part.get_active_material(surface)):
+					blocked.append(part.name)
+		_t.check("The %s clears the camera with all its moving parts" % body.kind,
+			not parts.is_empty() and blocked.is_empty(), str(blocked))
+		body.free()
+
+
+func _clears_lens(paint: Material) -> bool:
+	var lens: Vector2
+	if paint is ShaderMaterial:
+		var fade = paint.get_shader_parameter("lens_fade")
+		if not fade is Vector2:
+			return false
+		lens = fade
+	elif paint is BaseMaterial3D and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER:
+		lens = Vector2(paint.distance_fade_min_distance, paint.distance_fade_max_distance)
+	return lens.x >= 2.0 and lens.y > lens.x and lens.y < 7.5
+
+
+func _test_ball_silhouette() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.set_orthogonal(8.0, 0.1, 20.0)
+	camera.position.z = 10.0
+	camera.current = true
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = Color.GREEN
+	var plate := MeshInstance3D.new()
+	plate.mesh = QuadMesh.new()
+	plate.mesh.size = Vector2(8.0, 8.0)
+	plate.material_override = EnemyModelKit.shared_archetype_material("sight_test", {"albedo": Color.BLACK, "use_painted_tex": false})
+	plate.position.z = 3.0
+	root.add_child(plate)
+	for ball_z in [0.0, 5.0]:
+		EnemyModelKit.set_ball_silhouette(Vector3.BACK * ball_z, 1.0)
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var centre := image.get_size() / 2
+		var edge := centre + Vector2i(image.get_height() / 4, 0)
+		_t.eq("Only foreground armour opens around the ball at z=%s" % ball_z, image.get_pixelv(centre).g > 0.6, ball_z == 0.0)
+		_t.check("Armour beside the ball stays opaque", image.get_pixelv(edge).g < 0.3)
+	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
+	plate.free()
+	camera.free()
 
 
 func _test_reassigned_slot() -> void:
