@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import {
   barPacks,
+  checkPackSanity,
   checkoutFilmTree,
   claimFreeTree,
   claimTree,
@@ -460,5 +461,47 @@ test("filmPair films both uncached clips under a single shared-lock hold and ski
     assert.deepEqual([n3, o3], [n1, o1]);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("checkPackSanity flags missing files, identical pack2 videos, and dark frames, and passes distinct lit clips", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-sanity-"));
+  try {
+    assert.equal(checkPackSanity(dir).ok, false);
+    for (const pack of ["pack1", "pack2"]) {
+      for (const side of ["X", "Y"]) mkdirSync(path.join(dir, pack, side), { recursive: true });
+      for (const rel of ["pair.png", "X/clip.mp4", "Y/clip.mp4", "X/strip.png", "Y/strip.png"]) {
+        writeFileSync(path.join(dir, pack, rel), "ok");
+      }
+    }
+    const pass = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM Y:0.97 U:0.98 V:0.98 All:0.9785 (16.6)" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=94.2\nlavfi.signalstats.YAVG=112.0\n" },
+    });
+    assert.equal(pass.ok, true);
+    assert.equal(pass.pack2_ssim, 0.9785);
+    assert.equal(pass.min_luma, 94.2);
+
+    const same = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM Y:1.0 U:1.0 V:1.0 All:1.000000 (inf)" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=100.0\n" },
+    });
+    assert.equal(same.ok, false);
+    assert.ok(same.issues.some((i) => i.startsWith("identical_pack2_video")));
+
+    const dark = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM All:0.94" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=2.5\n" },
+    });
+    assert.equal(dark.ok, false);
+    assert.ok(dark.issues.some((i) => i.startsWith("dark_frame:")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
