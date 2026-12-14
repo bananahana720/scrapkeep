@@ -6,6 +6,7 @@ const Target := preload("res://src/boss/boss_target.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const CraneBoom := preload("res://src/boss/crane_boom.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -21,6 +22,7 @@ const CAP_SPOTS := [Vector3(0.0, 5.4, -4.5), Vector3(-2.6, 5.4, 0.8), Vector3(2.
 const CRANE_PIVOTS := [Vector3(-4.5, 7.5, -2.0), Vector3(4.5, 7.5, 2.0)]
 const MAGNET_REST := 6.0
 const MAGNET_HANG := 4.5
+const REWIND_SECONDS := 0.62
 const CAP_SIZE := Vector3(2.2, 0.8, 2.2)
 const PLATE_REACH := 160.0
 const PLATE_LIFT := DECK + 4.0
@@ -39,9 +41,9 @@ static func reset_for_tests() -> void:
 	model_path = MODEL
 	scooter_path = SCOOTER_MODEL
 	_phase_mesh_cache.clear()
-const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing",
+const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing", "HatchL", "HatchR",
 	"Armour0", "Armour1", "Armour2", "Armour3"]
-const FITTING_PARTS := ["DrumL0", "DrumL1", "DrumL2", "DrumL3", "DrumR0", "DrumR1", "DrumR2", "DrumR3", "HatchL", "HatchR"]
+const DRUMS := ["DrumL0", "DrumL1", "DrumL2", "DrumL3", "DrumR0", "DrumR1", "DrumR2", "DrumR3"]
 const MODEL_PARTS := ["Hull", "CockpitShield", "CraneMasts", "CranePort", "CraneStarboard", "CableSpans", "MagnetSocketPort",
 	"MagnetSocketStarboard", "MagnetPort", "MagnetStarboard", "Cap0", "Cap1", "Cap2", "Armour0", "Armour1", "Armour2", "Armour3"]
 
@@ -52,6 +54,11 @@ var heading := Vector3.FORWARD
 var plate: WorldPrompt
 
 var _cables: Array = []
+var _deck: Node3D
+var _carriage: MeshInstance3D
+var _rollers := []
+var _struts: Array[MeshInstance3D] = []
+var _booms: Array[CraneBoom] = []
 var _fields: Array[CraneField] = []
 var _magnet_mats: Array = []
 var _cap_meshes: Array = []
@@ -103,6 +110,9 @@ var _cutaway_warmed := false
 func build(boss) -> void:
 	name = "Requisition"
 	_boss = boss
+	_deck = Node3D.new()
+	_deck.name = "Suspension"
+	add_child(_deck)
 	var legacy_box_seam := model_path != MODEL and not ResourceLoader.exists(model_path)
 	hull = Target.new()
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
@@ -170,6 +180,11 @@ func build(boss) -> void:
 		var field := CraneField.new()
 		magnet.add_child(field)
 		_fields.append(field)
+		var boom := CraneBoom.new()
+		boom.name = "Boom%d" % i
+		boom.mesh = _cached_phase_mesh("crane_boom", CraneBoom.build)
+		add_child(boom)
+		_booms.append(boom)
 		var cable := MeshInstance3D.new()
 		cable.name = "CableSpan%d" % i
 		cable.mesh = _cable_mesh()
@@ -182,6 +197,8 @@ func build(boss) -> void:
 	_dress()
 	if not legacy_box_seam:
 		_build_phase_assemblies()
+		if _model_hull != null:
+			_build_suspension()
 	_bind_magnet_rigs()
 	plate = WorldPrompt.new()
 	plate.name = "BrindlePlate"
@@ -255,7 +272,7 @@ func _drop_cutaway_warm_later(holder: Node3D) -> void:
 func _build_camera_bodies() -> void:
 	drawn_boxes()
 	for part in _drawn_parts:
-		if part[0] in _cables:
+		if part[0] in _cables or part[0] is CraneBoom:
 			continue
 		var body := ChaseCamera.camera_body()
 		body.name = "CameraBox"
@@ -442,25 +459,25 @@ func _find_drawn_parts() -> void:
 			var found := model.find_child(part, true, false)
 			if found != null:
 				nodes.append(found)
-		var hull_mesh := model.find_child("Hull", true, false) as Node3D
 		var fittings := AABB()
 		var fitting_meshes := []
-		var any := false
-		for part in FITTING_PARTS:
-			var f := model.find_child(part, true, false) as VisualInstance3D
-			if f != null and hull_mesh != null:
-				fitting_meshes.append(f)
-				var local: AABB = hull_mesh.global_transform.affine_inverse() * f.global_transform * f.get_aabb()
-				fittings = local if not any else fittings.merge(local)
-				any = true
-		if any:
-			_drawn_parts.append([hull_mesh, fittings.grow(0.6), fitting_meshes])
+		for roller in _rollers:
+			var f: VisualInstance3D = roller[0]
+			var local: AABB = hull.global_transform.affine_inverse() * f.global_transform * f.get_aabb()
+			fittings = local if fitting_meshes.is_empty() else fittings.merge(local)
+			fitting_meshes.append(f)
+		if not fitting_meshes.is_empty():
+			if _carriage != null:
+				fitting_meshes.append(_carriage)
+				fitting_meshes.append_array(_struts)
+			_drawn_parts.append([hull, fittings.grow(0.6), fitting_meshes])
 	else:
 		for prim in _prims:
 			var owner_piece = prim.get_parent()
 			if not (owner_piece is Target) or owner_piece == hull:
 				nodes.append(prim)
 	nodes.append_array(_cables)
+	nodes.append_array(_booms)
 	for node in nodes:
 		if node is VisualInstance3D and (node as VisualInstance3D).layers != 0:
 			var box: AABB = (node as VisualInstance3D).get_aabb()
@@ -481,14 +498,66 @@ func move_to(at: Vector3, dir: Vector3) -> void:
 		magnet.force_update_transform()
 
 
-func pivot(i: int) -> Vector3:
+# The pressure on the suspension cannot move a committed attack or the solid hull.
+func sweep_origin(i: int) -> Vector3:
 	return to_global(CRANE_PIVOTS[i])
+
+
+func pivot(i: int) -> Vector3:
+	return _deck.to_global(CRANE_PIVOTS[i])
+
+
+func brace_cranes(port, starboard) -> void:
+	var tilt := 0.0
+	if _model_hull != null and not _reduced_motion() and not _staggered:
+		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
+	if tilt == 0.0 and _deck.transform == Transform3D.IDENTITY:
+		return
+	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
+	# Pivot at the drums on the compressed end of the carriage.
+	var support := Vector3(3.8 * signf(tilt), 0.8, 4.8 * signf(tilt))
+	_deck.transform = Transform3D(lean, support - lean * support)
+	_follow_suspension()
+
+
+func _follow_suspension() -> void:
+	# The imported clips spin each drum. Cancel only the deck displacement at its axle.
+	var counter := _model_hull.transform.affine_inverse() * _deck.transform.affine_inverse() * _model_hull.transform
+	for roller in _rollers:
+		roller[0].position = counter * roller[1]
+	for strut in _struts:
+		var top := strut.position + Vector3(0.0, 0.72, signf(strut.position.z) * 0.85)
+		var span := _deck.transform * top - strut.position
+		strut.basis = Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(1.0, span.length(), 1.0))
 
 
 func magnet_rest(i: int) -> Vector3:
 	var p: Vector3 = CRANE_PIVOTS[i]
 	var out := Vector3(signf(p.x) * MAGNET_REST, p.y - MAGNET_HANG + 2.0, p.z)
-	return to_global(out)
+	return _deck.to_global(out)
+
+
+func hoist_offset(i: int, strike: Vector3) -> Vector3:
+	var side := signf(CRANE_PIVOTS[i].x)
+	# A throw across the deck has to clear the bow or stern before it can swing in.
+	var across := smoothstep(-0.5, 2.0, -side * to_local(strike).x)
+	return Vector3(side * (4.5 - 4.0 * across), 9.65, side * (10.5 + 3.9 * across))
+
+
+func rewind_magnet(released: Vector3, rest: Vector3, hazard, elapsed: float) -> Vector3:
+	var t := elapsed / REWIND_SECONDS
+	var draw := smoothstep(0.13, 0.79, t)
+	var at := released.lerp(rest, draw)
+	if _reduced_motion():
+		return at
+	# Carry the last sweep velocity past the edge, then lift over the deck and rebound at the stop.
+	if is_instance_valid(hazard) and t < 0.46:
+		var omega: float = (hazard.a_to - hazard.a_from) / hazard.live_seconds
+		var velocity: Vector3 = (released - hazard.centre).cross(Vector3.UP) * omega
+		at += velocity * elapsed * (1.0 - smoothstep(0.04, 0.46, t))
+	at.y += 4.5 * sin(PI * draw)
+	at += (rest - released).limit_length(12.0) * 0.055 * draw * (1.0 - smoothstep(0.78, 1.0, t))
+	return at
 
 
 func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
@@ -502,6 +571,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
+	from = _booms[i].deploy(from, at, hazard)
 	var cable: MeshInstance3D = _cables[i]
 	var span := at - from
 	if span.length() < 0.1:
@@ -513,8 +583,10 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 
 
 func show_cranes(on: bool) -> void:
+	brace_cranes(null, null)
 	for i in magnets.size():
 		magnets[i].visible = on
+		_booms[i].visible = false
 		_fields[i].visible = false
 		_cables[i].visible = on
 	_show_model_parts("cranes", _model_cranes, on, "enter_furnace")
@@ -596,7 +668,7 @@ func _dress() -> void:
 		return
 	model = loaded
 	model.name = "BrindleModel"
-	add_child(model)
+	_deck.add_child(model)
 	for mesh in _prims:
 		BossModel.hide_primitive(mesh)
 	_anim = BossModel.player_of(model)
@@ -740,6 +812,40 @@ func phase_visual_state() -> Dictionary:
 	}
 
 
+func _build_suspension() -> void:
+	for part in DRUMS:
+		var wheel := model.find_child(part, true, false) as VisualInstance3D
+		if wheel != null:
+			_rollers.append([wheel, wheel.position])
+	_carriage = MeshInstance3D.new()
+	_carriage.name = "Carriage"
+	_carriage.mesh = _cached_phase_mesh("axle_rails", func(st: SurfaceTool):
+		for x in [-3.62, 3.62]:
+			_append_box(st, Vector3(x, 0.83, 0.0), Vector3(0.66, 0.72, 10.1))
+			_append_box(st, Vector3(x, 1.22, 0.0), Vector3(0.84, 0.15, 10.35)))
+	_carriage.material_override = Palette.solid(Palette.CHARCOAL)
+	add_child(_carriage)
+	var piston := _cached_phase_mesh("deck_piston", func(st: SurfaceTool):
+		st.set_color(Palette.STEEL)
+		_append_cyl(st, Vector3.UP * 0.72, 0.16, 0.16, 0.64, 8)
+		st.set_color(Palette.VERDIGRIS)
+		_append_cyl(st, Vector3.UP * 0.27, 0.30, 0.30, 0.58, 8)
+		st.set_color(Palette.AMBER)
+		_append_cyl(st, Vector3.UP * 0.54, 0.33, 0.33, 0.12, 8))
+	var metal := Palette.solid(Color.WHITE)
+	metal.vertex_color_use_as_albedo = true
+	metal.metallic = 0.45
+	for x in [-3.85, 3.85]:
+		for z in [-3.2, 3.2]:
+			var strut := MeshInstance3D.new()
+			strut.position = Vector3(x, 0.82, z)
+			strut.mesh = piston
+			strut.material_override = metal
+			add_child(strut)
+			_struts.append(strut)
+	_follow_suspension()
+
+
 func _build_phase_assemblies() -> void:
 	var shutter_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
 	shutter_mat.roughness = 0.54
@@ -753,8 +859,8 @@ func _build_phase_assemblies() -> void:
 	for i in caps.size():
 		var holder := Node3D.new()
 		holder.name = "CapVentAssembly%d" % i
-		holder.position = Vector3(0.0, 0.46, 0.0)
-		caps[i].add_child(holder)
+		holder.position = CAP_SPOTS[i] + Vector3.UP * 0.46
+		_deck.add_child(holder)
 		var cmat := Palette.solid(Palette.AMBER, 0.35)
 		_cap_core_mats.append(cmat)
 		var core_mi := MeshInstance3D.new()
@@ -787,8 +893,8 @@ func _build_phase_assemblies() -> void:
 	for side in [-1.0, 1.0]:
 		var bank := Node3D.new()
 		bank.name = "FurnaceBankPort" if side < 0.0 else "FurnaceBankStarboard"
-		bank.position = Vector3(side * (HULL.x * 0.5 + 0.06), -0.35, 0.0)
-		hull.add_child(bank)
+		bank.position = Vector3(side * (HULL.x * 0.5 + 0.06), HULL.y * 0.5 - 0.35, 0.0)
+		_deck.add_child(bank)
 		var strip := MeshInstance3D.new()
 		strip.name = "FurnaceGlowStrip"
 		strip.mesh = glow_strip_mesh
@@ -806,7 +912,7 @@ func _build_phase_assemblies() -> void:
 	_exposed_core = Node3D.new()
 	_exposed_core.name = "ExposedCoreManifold"
 	_exposed_core.position = Vector3(0.0, DECK + 0.55, -1.2)
-	add_child(_exposed_core)
+	_deck.add_child(_exposed_core)
 	_exposed_core_mat = Palette.solid(Palette.AMBER, 0.3)
 	var core_mesh := _cached_phase_mesh("brindle_dorsal_core", func(st: SurfaceTool):
 		_append_cyl(st, Vector3.ZERO, 1.35, 1.08, 1.25, 12)

@@ -1,0 +1,75 @@
+extends MeshInstance3D
+
+const Palette := preload("res://src/core/palette.gd")
+const LENGTH := 8.0
+
+
+func _init() -> void:
+	visible = false
+	var steel := Palette.solid(Color.WHITE)
+	steel.vertex_color_use_as_albedo = true
+	steel.metallic = 0.38
+	steel.roughness = 0.6
+	material_override = steel
+
+
+# Each winch loads the opposite end of the same chassis. The other arm may already be sweeping.
+static func torque(hazard) -> float:
+	if not is_instance_valid(hazard) or hazard.is_done():
+		return 0.0
+	if not hazard.is_live():
+		var wind: float = hazard.warn_fraction()
+		return smoothstep(0.0, 0.5, wind) - 1.62 * smoothstep(0.77, 1.0, wind)
+	var strike: float = hazard.live_fraction()
+	return -0.62 - 0.20 * smoothstep(0.0, 0.06, strike) + 1.02 * smoothstep(0.06, 0.42, strike) \
+		- 0.20 * smoothstep(0.42, 0.84, strike)
+
+
+# The sheave stays above the load. Only the hanging cable follows the drum down to the floor.
+func deploy(mast: Vector3, head: Vector3, hazard) -> Vector3:
+	var reach := 0.0
+	if is_instance_valid(hazard):
+		reach = smoothstep(0.0, 0.50, hazard.warn_fraction())
+		if hazard.is_done():
+			reach *= 1.0 - smoothstep(0.0, 0.46, hazard.age - hazard.warn_seconds - hazard.live_seconds)
+	if reach <= 0.0:
+		visible = false
+		return mast
+	var span := head - mast
+	span.y = maxf(1.65, span.y + 1.65)
+	span = span.limit_length(10.2 + 4.2 * smoothstep(-3.5, 0.0, head.y - mast.y)) * reach
+	span.y = maxf(span.y, head.y + 0.85 - mast.y)
+	visible = span.length_squared() > 0.04
+	if not visible:
+		return mast
+	var direction := span.normalized()
+	var frame := Basis.looking_at(direction, Vector3.UP if absf(direction.y) < 0.999 else Vector3.RIGHT)
+	global_transform = Transform3D(frame.scaled_local(Vector3(1.0, 1.0, span.length() / LENGTH)), mast)
+	return mast + span
+
+
+# A tapered lattice leaves daylight between the rails even in silhouette.
+static func build(st: SurfaceTool) -> void:
+	_rail(st, Vector3(0, 0.66, 0), Vector3(0, 0.32, -LENGTH), 0.48, 0.24, Palette.SAND)
+	_rail(st, Vector3(0, -0.66, 0), Vector3(0, -0.32, -LENGTH), 0.55, 0.34, Palette.VERDIGRIS)
+	for i in 6:
+		var a := float(i) / 6.0
+		var b := float(i + 1) / 6.0
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var p := Vector3(0, side * lerpf(0.66, 0.32, a), -LENGTH * a)
+		var q := Vector3(0, -side * lerpf(0.66, 0.32, b), -LENGTH * b)
+		_rail(st, p, q, 0.32, 0.17, Palette.AMBER)
+	for end in [0.0, -LENGTH]:
+		_rail(st, Vector3(0, 0, end + 0.38), Vector3(0, 0, end - 0.38), 0.88, 1.05, Palette.CABLE)
+		_rail(st, Vector3(0, 0, end + 0.21), Vector3(0, 0, end - 0.21), 0.96, 1.12, Palette.COPPER)
+
+
+static func _rail(st: SurfaceTool, a: Vector3, b: Vector3, width: float, depth: float, tone: Color) -> void:
+	var x := Vector3.RIGHT * width * 0.5
+	var y := Vector3.RIGHT.cross(b - a).normalized() * depth * 0.5
+	var points := [a - x - y, a + x - y, a + x + y, a - x + y, b - x - y, b + x - y, b + x + y, b - x + y]
+	st.set_color(tone)
+	for face in [[0, 1, 2, 3], [5, 4, 7, 6], [1, 5, 6, 2], [4, 0, 3, 7], [3, 2, 6, 7], [4, 5, 1, 0]]:
+		for k in [0, 2, 1, 0, 3, 2]:
+			st.set_uv(Vector2(1 if k in [1, 2] else 0, 1 if k >= 2 else 0))
+			st.add_vertex(points[face[k]])

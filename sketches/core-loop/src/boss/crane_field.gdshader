@@ -28,7 +28,8 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		width = (k < 0.5 ? 0.55 : 0.28) * (0.5 + charge * 0.5);
 		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.72 : 0.5 + 0.5 * charge);
 		vec3 p = mix(mast, vec3(0.0, 0.45, 0.0), t);
-		p.y += (live ? 2.0 : 1.9 + charge * 1.75) * bow;
+		float raised = smoothstep(6.0, 9.5, -sweep.y);
+		p.y += (live ? 2.0 : mix(1.9 + charge * 1.75, 2.1, raised)) * bow;
 		return p + vec3(cos(a), 0.35 * sin(a), sin(a)) * turn;
 	}
 	if (family < 1.5) {
