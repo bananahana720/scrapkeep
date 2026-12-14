@@ -12,6 +12,8 @@ const SafeStore := preload("res://src/core/safe_store.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const Crest := preload("res://src/core/crest_mark.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 signal started(part_id: String)
@@ -95,6 +97,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	view = RewardView.new()
+	view.draw.connect(_draw_handoff)
 	layer.add_child(view)
 	var events = ctx.events
 	events.part_gained.connect(_on_part_gained)
@@ -551,11 +554,44 @@ func _begin(find: Dictionary) -> void:
 			_busy().give_back(_slot)
 		_slot = ""
 	_show_card(find, now, true)
+	if view.card.get("crest", false) and find.part == "admirals_crest" and is_inside_tree():
+		var badge := get_tree().get_first_node_in_group("brindle_anchor_badge") as Marker3D
+		if badge != null and badge.get_viewport() == view.get_viewport():
+			_active["badge"] = badge
 	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
 		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
 		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
 	audio.play("reward_ceremony")
 	started.emit(find["part"])
+
+
+static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int) -> Vector2:
+	var curl := Vector2.from_angle(phase * TAU * 1.35 + strand * TAU / 3.0)
+	var span := minf(screen.x / 1600.0, screen.y / 900.0)
+	return origin.lerp(screen * 0.5, phase) + (curl * Vector2(81, 35) + Vector2.UP * 116) * sin(PI * phase) * span
+
+
+func _draw_handoff() -> void:
+	if not _active.has("badge") or _active.phase != "build" or RewardView.is_reduced_motion():
+		return
+	var seconds: float = (view.now - _active.start) / 1000.0
+	var badge: Marker3D = _active.badge
+	var camera := get_viewport().get_camera_3d()
+	if seconds > 0.84 or not is_instance_valid(badge) or camera == null or camera.is_position_behind(badge.global_position):
+		return
+	var origin := camera.unproject_position(badge.global_position)
+	var screen := get_viewport().get_visible_rect().size
+	var span := minf(screen.x / 1600.0, screen.y / 900.0)
+	for index in 30:
+		var phase := (seconds - index * 0.012) / 0.49
+		if phase < 0.0 or phase > 1.0:
+			continue
+		var at := ember_at(origin, screen, phase, index % 3)
+		var tail := ember_at(origin, screen, maxf(0.0, phase - 0.035), index % 3)
+		var alpha := FlashGuard.alpha(1.0 - smoothstep(0.8, 1.0, phase))
+		Crest.glow(view, at, Vector2.ONE * 26 * span, Color(Crest.GOLD, alpha * 0.56))
+		view.draw_line(tail, at, Color(Crest.GOLD, alpha), 3.0 * span, true)
+		view.draw_circle(at, (3 + index % 3) * span, Color(Crest.IVORY, alpha))
 
 
 func _step_ceremony(now: int) -> void:

@@ -18,6 +18,9 @@ const SKID_TIME := 0.55
 const REBOUND := 0.23
 const LIGHT_TIME := 1.05
 const BANKS := 24
+const BREAK_AT := 0.58
+const SCATTER := [Vector3(-4.6, 0.24, 0.2), Vector3(3.7, 0.24, -0.8), Vector3(1.85, 0.43, 0.9),
+	Vector3(-2.65, 0.15, 1.2), Vector3(0.35, 0.12, 2.15)]
 
 var _arena: Node3D
 var _motion: Dictionary
@@ -39,6 +42,7 @@ var _offset: Vector2
 var _victor: Callable
 var _scrap: MultiMeshInstance3D
 var _plates: Array[Transform3D] = []
+var _parts: Array[MeshInstance3D] = []
 
 
 static func seat_admiral(scooter: Node3D) -> void:
@@ -67,6 +71,11 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 		add_child(_rider)
 		_rider.global_transform = _start.translated_local(Rider.SEAT)
 	_portrait = _start.basis.orthonormalized()
+	var badge := Marker3D.new()
+	badge.name = "AnchorBadge"
+	_rider.get_node("PeakedCap").add_child(badge)
+	badge.position = Vector3(0, 1.03, -1.23)
+	badge.add_to_group("brindle_anchor_badge")
 	var model := scooter.get_node_or_null("ScooterModel") if scooter != null else null
 	if model != null:
 		var chase := BossModel.player_of(model)
@@ -86,6 +95,7 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_floods.hide()
 	add_child(lamps)
 	_scatter_plates()
+	_build_parts()
 	_shower_at(_start.origin, reward_held)
 	return _wreck
 
@@ -214,6 +224,7 @@ func _pose() -> void:
 	_wreck.global_transform = Transform3D(spin * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch), at)
 	var landed_for := maxf(0.0, _clock - _flight)
 	_throw_admiral(at, flight, landed_for, lift)
+	_tumble(flight, landed_for)
 	_compose(flight, landed_for)
 	if landed_for > 0.0:
 		_kick_plates(landed_for)
@@ -237,6 +248,79 @@ func _throw_admiral(at: Vector3, flight: float, landed_for: float, lift: float) 
 	_rider.pose(flight, landed_for)
 	if _mark != null:
 		_mark.global_position = rider_at + Vector3.UP * lerpf(2.64, 0.92, slump)
+
+
+static func _block(surface: SurfaceTool, tint: Color, at: Vector3, size: Vector3, yaw := 0.0) -> void:
+	surface.set_color(tint.srgb_to_linear())
+	Shapes.bevel_box(surface, Vector3.ZERO, size, 0.035, 0.5, Transform3D(Basis(Vector3.UP, yaw), at))
+
+
+func _build_parts() -> void:
+	var steel := Color("63838b")
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for band in [[Rider.INK, 0.52, 0.36], [steel, 0.37, 0.39], [Rider.GOLD, 0.28, 0.42], [Rider.INK, 0.14, 0.48]]:
+		surface.set_color(band[0].srgb_to_linear())
+		Shapes.bevel_cyl(surface, Vector3.ZERO, band[1], band[1], band[2], 16)
+	for tooth in 16:
+		var angle := TAU * tooth / 16
+		_block(surface, Color("293538"), Vector3.BACK.rotated(Vector3.UP, angle) * 0.52, Vector3(0.15, 0.38, 0.09), angle)
+	var tire := surface.commit()
+	_add_part("FrontWheel", tire)
+	_add_part("RearWheel", tire)
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_block(surface, steel, Vector3.ZERO, Vector3(1.55, 0.8, 0.95))
+	_block(surface, Rider.COAT, Vector3.ZERO, Vector3(1.16, 0.86, 1.0))
+	for side in [-1, 1]:
+		for height in [-1, 1]:
+			_block(surface, Rider.GOLD, Vector3(side * 0.67, height * 0.26, 0), Vector3(0.13, 0.13, 1.04))
+	for slot in range(-2, 3):
+		_block(surface, Rider.INK, Vector3(slot * 0.18, 0, 0), Vector3(0.1, 0.44, 1.03))
+	_add_part("MotorHousing", surface.commit())
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_block(surface, steel, Vector3.ZERO, Vector3(2.25, 0.22, 0.88))
+	_block(surface, Rider.INK, Vector3.ZERO, Vector3(1.74, 0.3, 0.63))
+	for side in [-1, 1]:
+		_block(surface, Rider.GOLD, Vector3(side * 0.91, 0, 0), Vector3(0.12, 0.28, 0.9))
+	_add_part("Deck", surface.commit())
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_block(surface, steel, Vector3.ZERO, Vector3(0.16, 0.16, 1.52))
+	_block(surface, Rider.GOLD, Vector3.BACK * 0.7, Vector3(1.74, 0.16, 0.16))
+	for side in [-1, 1]:
+		_block(surface, Rider.INK, Vector3(side * 0.72, 0, 0.7), Vector3(0.46, 0.24, 0.24))
+	_add_part("Handlebars", surface.commit())
+
+
+func _add_part(label: String, mesh: ArrayMesh) -> void:
+	var part := MeshInstance3D.new()
+	part.name = label
+	part.mesh = mesh
+	part.material_override = _scrap.material_override
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.hide()
+	add_child(part)
+	_parts.append(part)
+
+
+func _tumble(flight: float, seconds: float) -> void:
+	if flight < BREAK_AT:
+		return
+	_wreck.get_child(0).hide()
+	var split := (flight - BREAK_AT) / (1.0 - BREAK_AT)
+	for index in _parts.size():
+		var part := _parts[index]
+		var rest: Vector3 = SCATTER[index]
+		var arc := minf(1.0, seconds / (0.44 + 0.055 * index))
+		var skip := clampf((seconds - 0.44 - 0.055 * index) / 0.22, 0.0, 1.0)
+		var hop := 4.0 * arc * (1.0 - arc) + skip * (1.0 - skip)
+		var spread := 0.56 * split + 0.36 * arc + 0.08 * skip
+		var point := _wreck.global_position + _portrait * Vector3(rest.x, 0, rest.z) * spread
+		point.y = lerpf(point.y, _arena.ground(point) + rest.y, split) + split * (1.0 - split) * (5.0 - index)
+		point.y += hop * (2.25 - index * 0.34)
+		var turn := (1.0 - split) * 4.3 + (1.0 - arc) * (7.8 - index) + 0.62 * (1.0 - skip)
+		var spin := Basis(Vector3.RIGHT, turn if index % 2 else -turn) * Basis(Vector3.UP, turn * 1.4 + index * 0.71)
+		part.global_transform = Transform3D(_portrait * spin, point)
+		part.show()
 
 
 func _scatter_plates() -> void:
