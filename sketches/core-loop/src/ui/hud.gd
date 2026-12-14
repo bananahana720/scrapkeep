@@ -580,7 +580,7 @@ func setup(game_ref) -> void:
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
 	_busy.add_source(holding_dialogue)
-	_busy.reading = _reading
+	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
@@ -732,8 +732,19 @@ func _show_lore() -> void:
 
 func _reading() -> bool:
 	var presentation = game.get("presentation")
-	if presentation != null and presentation.reading():
-		return true
+	return (presentation != null and presentation.reading()) or _moss_speaking()
+
+
+func _opening_line() -> bool:
+	# The crew's row exists while Drive holds it offstage. Only a line
+	# actually in progress should defer a discovery and its musical cue.
+	var presentation = game.get("presentation")
+	var crew = presentation.get("flourish") if presentation != null else null
+	return _moss_speaking() or (crew != null and crew.playing and crew.id == "cold_open"
+		and crew.clock > 0.0 and crew.reading())
+
+
+func _moss_speaking() -> bool:
 	var shop = game.get_node_or_null("Workshop")
 	return shop != null and shop.bubble.greeting()
 
@@ -777,7 +788,7 @@ func _sync_glyphs() -> void:
 
 
 func _step_lore(delta: float) -> void:
-	if _lore_due and _busy.may_show(NOTE_KEY):
+	if _lore_due and not _reading() and _busy.may_show(NOTE_KEY):
 		_lore_due = false
 		_lore_left = LORE_TOTAL
 		_lore_age = 0.0
@@ -939,7 +950,7 @@ func _step_ach(delta: float) -> void:
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
 		_busy.ready(head)
-	if _ach_entry.is_empty() and head != "" and not _corner_swollen() and not game.opening.waits("plate") \
+	if _ach_entry.is_empty() and head != "" and not _corner_swollen() and not game.opening.waits("plate") and not _reading() \
 			and _busy.may_show(head):
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)

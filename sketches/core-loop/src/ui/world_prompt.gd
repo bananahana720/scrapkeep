@@ -115,7 +115,8 @@ func is_empty() -> bool:
 # While the player learns to steer or fits a kit, only an immediate purchase
 # merits a sign. Crossing the device can spend cogs, so keep the price.
 func limit_offer(on: bool) -> bool:
-	var brief: bool = on and parts()["icon"] == "obj_fabricator"
+	# Plain world signs can also mention cogs and get the same fallback icon.
+	var brief: bool = on and _structured and not _glyph and _parts["icon"] == "obj_fabricator"
 	if brief != _price_only:
 		_price_only = brief
 		queue_redraw()

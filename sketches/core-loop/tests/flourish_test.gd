@@ -178,12 +178,15 @@ func _live(player) -> void:
 	var lessons = _game.hud.first_steps
 	_t.check("the first turn belongs to Drive, with a full ticket still waiting",
 		lessons.drive_leads() and player.clock == 0.0 and not player.live_nodes()[0].is_visible_in_tree(), str(player.clock))
+	var gate = _game.ctx.screen_busy
+	_t.check("a hidden crew line leaves discovery chimes free", not gate.opening_line.call())
 	lessons.step(lessons.DRIVE_LEAD + 0.05)
 	await _frames(2)
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
 	_caption_arrow(player, size)
+	_t.check("a visible crew line holds discoveries", gate.opening_line.call())
 	var ticket := Rect2()
 	var lines := []
 	for node in player.live_nodes():
