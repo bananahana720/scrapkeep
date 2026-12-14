@@ -1983,6 +1983,61 @@
    }
   },
   {
+   "id": "rim_cut",
+   "path": "res://assets/models/dig/rim_cut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Faulted canopy and work lights above the pit descent."
+   }
+  },
+  {
+   "id": "rim_drive",
+   "path": "res://assets/models/dig/rim_drive.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Excavated machinery in the west bank."
+   }
+  },
+  {
+   "id": "rim_horizon",
+   "path": "res://assets/models/dig/rim_horizon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Far escarpment beyond the playable rim."
+   }
+  },
+  {
+   "id": "rim_lower",
+   "path": "res://assets/models/dig/rim_lower.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks above the wash."
+   }
+  },
+  {
+   "id": "rim_upper",
+   "path": "res://assets/models/dig/rim_upper.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/rim_cut.gd",
+   "provenance": {
+    "recipe": "tools/blender/rim_cut.py",
+    "note": "Sandstone banks at the top of the spoil dump."
+   }
+  },
+  {
    "id": "breach_rim_sector",
    "path": "res://assets/models/dig_mechanical/breach_rim_sector.glb",
    "class": "prop",
@@ -42804,6 +42859,17 @@
    }
   },
   {
+   "id": "spillway_erosion.png",
+   "path": "res://assets/park/spillway_erosion.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/park/park_terrain.gd",
+   "provenance": {
+    "source": "Original procedural tile for the Spillway",
+    "recipe": "1024 px RGB with four octaves of periodic noise in red, warped Voronoi fractures in green and wind ripples with scattered quartz chips in blue."
+   }
+  },
+  {
    "id": "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "class": "texture",
@@ -45733,6 +45799,7 @@
   "sluice_valve_wheel",
   "spil9",
   "spillway.jpg",
+  "spillway_erosion.png",
   "spillway_tunnel",
   "spillway_tunnel_detail1",
   "spillway_tunnel_detail2",

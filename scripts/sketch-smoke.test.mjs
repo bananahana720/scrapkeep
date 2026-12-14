@@ -658,6 +658,18 @@ test("waiters take free slots in arrival order", async () => {
     );
     assert.equal(sleeps, 1, "the newer run waits only while the older live waiter is ahead");
     leases[0].release();
+    const untimed = waiter(`claim-${process.pid}-untimed`, process.pid);
+    leases.push(
+      await acquireSlot({
+        directory,
+        slots: 1,
+        pollMs: 5,
+        log: () => {},
+        sleep: async () => rmSync(untimed, { recursive: true, force: true }),
+      }),
+    );
+    assert.equal(existsSync(untimed), false, "a runner from before arrival times queues first");
+    leases[1].release();
     waiter(`claim-${process.pid}-t3-ahead`, process.pid);
     leases.push(
       await acquireSlot({

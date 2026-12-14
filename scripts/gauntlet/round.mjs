@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { resolveGodotBinary } from "../lib/godot-runtime.mjs";
 import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../worktree-sandbox.mjs";
-import { capture, findLane, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
+import { capture, findLane, PERF_LOCK, REPO_ROOT, sealPair, unseal } from "./eyes.mjs";
 import { appendEvent } from "./page.mjs";
 
 export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
@@ -93,31 +93,46 @@ export function claimTree(dir, isAlive = isPidAlive) {
   return () => rmSync(lock, { force: true });
 }
 
+export const FILM_TREE_WAIT_MS = 60 * 60 * 1000;
+
+export function claimFreeTree(
+  dirs,
+  { isAlive = isPidAlive, waitMs = FILM_TREE_WAIT_MS, pauseMs = 5000, now = Date.now } = {},
+) {
+  const deadline = now() + waitMs;
+  for (;;) {
+    for (const dir of dirs) {
+      const release = claimTree(dir, isAlive);
+      if (release) return { dir, release };
+    }
+    if (now() >= deadline) {
+      throw new Error(`all ${dirs.length} film trees stayed busy for ${waitMs / 60000} minutes`);
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  }
+}
+
 export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } = {}) {
   const base = path.join(repo, "artifacts", "local", "gauntlet-film");
-  for (let i = 0; i < trees; i++) {
-    const dir = path.join(base, `f${i}`);
-    const release = claimTree(dir);
-    if (!release) continue;
-    try {
-      if (existsSync(path.join(dir, ".git"))) {
-        git(["checkout", "--detach", "--force", "--quiet", sha], dir);
-      } else {
-        git(["worktree", "add", "--detach", "--force", dir, sha], repo);
-      }
-      linkSandboxNodeModules(dir, repo);
-      ensureSandboxImport({
-        worktreeDir: dir,
-        godotBin: resolveGodotBinary(),
-        sha,
-        homeDir: path.join(base, `f${i}-home`),
-      });
-      return fn(dir);
-    } finally {
-      release();
+  const dirs = Array.from({ length: trees }, (_, i) => path.join(base, `f${i}`));
+  const { dir, release } = claimFreeTree(dirs);
+  try {
+    if (existsSync(path.join(dir, ".git"))) {
+      git(["checkout", "--detach", "--force", "--quiet", sha], dir);
+    } else {
+      git(["worktree", "add", "--detach", "--force", dir, sha], repo);
     }
+    linkSandboxNodeModules(dir, repo);
+    ensureSandboxImport({
+      worktreeDir: dir,
+      godotBin: resolveGodotBinary(),
+      sha,
+      homeDir: `${dir}-home`,
+    });
+    return fn(dir);
+  } finally {
+    release();
   }
-  throw new Error(`all ${trees} film trees are busy`);
 }
 
 export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
@@ -126,7 +141,15 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const lane = findLane(laneKey);
   withFilmTree(
     sha,
-    (tree) => capture({ script: lane.script, out, root: tree, seed: 7, timeoutMs: 900_000 }),
+    (tree) =>
+      capture({
+        script: lane.script,
+        out,
+        root: tree,
+        seed: 7,
+        timeoutMs: 900_000,
+        perfLock: PERF_LOCK,
+      }),
     { repo },
   );
   return out;

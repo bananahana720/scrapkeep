@@ -36,6 +36,7 @@ var reach := 3.0
 var ground := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
+var fine_lines := false
 var owner_voice := ""
 var mechanic_tag := ""
 var prev_fraction := 0.0
@@ -164,8 +165,16 @@ func seconds_until_live() -> float:
 	return maxf(0.0, warn_seconds - age)
 
 
+func warn_fraction() -> float:
+	return clampf(age / warn_seconds, 0.0, 1.0)
+
+
 func live_fraction() -> float:
 	return clampf((age - warn_seconds) / maxf(0.001, live_seconds), 0.0, 1.0)
+
+
+func sweep_angle() -> float:
+	return lerpf(a_from, a_to, live_fraction())
 
 
 func front() -> float:
@@ -241,8 +250,10 @@ static func _flat(v: Vector3) -> Vector3:
 
 
 func descriptor() -> Dictionary:
-	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": clampf(age / warn_seconds, 0.0, 1.0),
+	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": warn_fraction(),
 		"live": state == LIVE}
+	if fine_lines:
+		d["fine_lines"] = true
 	if state == LIVE:
 		d["live_age"] = maxf(age - warn_seconds, 0.0)
 	match shape:

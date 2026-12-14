@@ -394,17 +394,16 @@ function touch(target) {
 
 function claimTicket(name) {
   const match = /^claim-\d+-t(\d+)-/.exec(name);
-  return match ? Number(match[1]) : null;
+  return match ? Number(match[1]) : 0;
 }
 
 function waitersAhead(directory, own) {
   const mine = claimTicket(own);
-  if (mine === null) return 0;
   let ahead = 0;
   for (const name of readdirSync(directory)) {
+    if (!name.startsWith("claim-") || name === own) continue;
     const ticket = claimTicket(name);
-    if (name === own || ticket === null || ticket > mine || (ticket === mine && name > own))
-      continue;
+    if (ticket > mine || (ticket === mine && name > own)) continue;
     const dir = path.join(directory, name);
     try {
       if (Date.now() - statSync(dir).mtimeMs >= STALE_CLAIM_MS) continue;

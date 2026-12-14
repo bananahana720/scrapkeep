@@ -101,13 +101,37 @@ func _process(_delta: float) -> bool:
 			_next(400)
 		2:
 			_sent_before = _sent().size()
+			var sprays: int = _juice.vfx.spawned.get("impact_spray", 0)
+			var sounds: int = _juice.audio.cue_log_total
+			var was_ready: bool = _juice.audio.sound_ready
+			_juice.audio.sound_ready = true
+			var body: String = EventKinds.weigh("enemy_struck", {"kind": "ram"})["body"]
+			_juice.audio.clear_sound_gap(body)
+			var at := _enemy.global_position + Vector3.UP * 0.6
 			for i in 5:
 				_game.events.enemy_struck.emit(_enemy, "ram", 30.0)
+			_enemy.global_position += Vector3.RIGHT * 3.0
 			_game.events.enemy_struck.emit(_enemy, "ram", 10.0)
 			_game.events.enemy_struck.emit(_enemy, "arc", 99.0)
 			_game.events.enemy_struck.emit(_enemy, "stomp", 5.0)
 			var logged_before: int = _juice.hit_stop_log.size()
 			_juice.flush()
+			var played: Array = _juice.audio.cues_since(sounds).filter(func(c: Array): return c[1] == body and c[2] == "now")
+			var spray: Node = _juice.vfx.root.get_node("ImpactSpray")
+			var live := spray.get_children().filter(func(c): return c.visible)
+			_check("heavy contact", _juice.vfx.spawned.get("impact_spray", 0) == sprays + 1 and live.size() == 1
+				and live[0].global_position.is_equal_approx(at) and played.size() == 1,
+				"one spray at the strongest contact, one body sound in the same flush")
+			var reduced: bool = _game.camera.reduced_motion
+			_game.camera.reduced_motion = true
+			_juice.vfx.impact_spray(at, Vector3.RIGHT, 1.4)
+			_check("reduced motion", _juice.vfx.spawned.get("impact_spray", 0) == sprays + 1,
+				"the extra spray stays off")
+			_game.camera.reduced_motion = reduced
+			_game.events.slammed.emit(at, 1.0, 1.0)
+			played = _juice.audio.cues_since(sounds).filter(func(c: Array): return c[1] == body and c[2] == "now")
+			_check("one low layer", played.size() == 1, "a simultaneous slam cannot double the ram sound")
+			_juice.audio.sound_ready = was_ready
 			var sent := _sent().size() - _sent_before
 			_check("no stack", sent == 1 and _juice.hit_stop_log.size() - logged_before == 1,
 				"eight hits in one frame ask once and send %d stop" % sent)
@@ -116,6 +140,7 @@ func _process(_delta: float) -> bool:
 			_juice.reset_stops()
 			_game.camera._shake = 0.0
 			var gun_base: int = _juice.hit_stop_log.size()
+			var sprays: int = _juice.vfx.spawned.get("impact_spray", 0)
 			var cues_before: int = _juice.audio.cue_log_total if _juice.audio != null else 0
 			_juice.resolve_of = func(_e, _k, force): return {"dealt": force * 2.0, "punch": force, "full": true, "part": "", "plating": 0.0}
 			for gun in ["runner", "arc", "turret"]:
@@ -127,6 +152,10 @@ func _process(_delta: float) -> bool:
 			_check("guns do not stop", _juice.hit_stop_log.size() == gun_base and _game.camera._shake == 0.0,
 				"laser, arc and turret hits, crits among them, ask for %d stops and the camera shake is %.2f" % [_juice.hit_stop_log.size() - gun_base, _game.camera._shake])
 			_check("gun crit pings", pinged, "a crit on a gun kind still plays crit_ping")
+			var body: String = EventKinds.weigh("enemy_struck", {"kind": "ram"})["body"]
+			_check("gun crit stays light", _juice.vfx.spawned.get("impact_spray", 0) == sprays
+				and not _juice.audio.cues_since(cues_before).any(func(c: Array): return c[1] == body),
+				"no heavy spray or low layer on a gun hit")
 			_juice.reset_stops()
 			_game.events.enemy_struck.emit(_enemy, "sticky", 16.0)
 			_juice.flush()

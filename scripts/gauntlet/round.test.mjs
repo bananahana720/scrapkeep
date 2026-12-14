@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import {
   barPacks,
+  claimFreeTree,
   claimTree,
   filmKey,
   decide,
@@ -206,6 +207,31 @@ test("a film tree is held by one live process at a time and freed when its holde
     const again = claimTree(tree, () => true);
     assert.equal(typeof again, "function");
     again();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a film waits for a busy tree to free up, and gives up after its limit", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-trees-"));
+  try {
+    const trees = [path.join(dir, "f0"), path.join(dir, "f1")];
+    const holders = trees.map((tree) => claimTree(tree, () => true));
+    let checks = 0;
+    const holderEndsLater = () => ++checks <= 6;
+    const claimed = claimFreeTree(trees, { isAlive: holderEndsLater, pauseMs: 5, waitMs: 5000 });
+    assert.ok(trees.includes(claimed.dir));
+    assert.ok(checks > 2, "the film took a tree before any holder had finished");
+    claimed.release();
+    holders.forEach((release) => release());
+
+    trees.forEach((tree) => claimTree(tree, () => true));
+    const started = Date.now();
+    assert.throws(
+      () => claimFreeTree(trees, { isAlive: () => true, pauseMs: 5, waitMs: 50 }),
+      /stayed busy/,
+    );
+    assert.ok(Date.now() - started < 2000, "the film waited past its limit");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
