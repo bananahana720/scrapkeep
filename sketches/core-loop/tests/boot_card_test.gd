@@ -14,6 +14,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
+const TitleReveal := preload("res://src/boot/title_reveal.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const BOOT_SCENE := "res://src/boot/boot.tscn"
 const FRAMES_MAX := 4000
@@ -58,7 +59,36 @@ func _advances(readings: Array[float]) -> bool:
 	return previous > 0.0
 
 
+func _logo_arrival() -> void:
+	for hz in [60, 90, 120]:
+		var reveal := TitleReveal.new()
+		var column := VBoxContainer.new()
+		var logo := TextureRect.new()
+		root.add_child(reveal)
+		reveal.add_child(column)
+		column.add_child(logo)
+		reveal.dress(logo, column)
+		reveal.ready_to_play(false)
+		var step := 1.0 / float(hz)
+		var peak := 0.0
+		for tick in hz:
+			reveal._process(step)
+			peak = maxf(peak, logo.scale.x)
+		_t.check("the name punches forward at %d Hz" % hz, peak > 1.9 and logo.material != null)
+		for tick in hz:
+			reveal._process(step)
+		_t.near("the name settles large at %d Hz" % hz, logo.scale.x, 1.66, 0.01)
+		_t.check("the settled name holds at %d Hz" % hz, reveal.holding())
+		for tick in ceili(hz * 0.12):
+			reveal._process(step)
+		_t.check("the deck can open at %d Hz" % hz, not reveal.holding())
+		reveal.unseal(1.0)
+		_t.check("the name lands in the menu at %d Hz" % hz, logo.scale == Vector2.ONE and logo.rotation == 0.0)
+		reveal.free()
+
+
 func _run() -> void:
+	_logo_arrival()
 	# 1. The card takes input before the game exists; an early Start is held, then honoured.
 	_t.check("the 3D title has not announced itself yet", not Screens._ready_announced)
 	var max_fps := Engine.max_fps
@@ -73,6 +103,7 @@ func _run() -> void:
 	var play := boot.find_child("Play", true, false) as Button
 	var status := boot.find_child("Loading", true, false) as Label
 	var rail := boot.find_children("*", "ProgressBar", true, false)[0] as ProgressBar
+	_t.check("Play is live on the first frame", play.visible and not play.disabled)
 	play.pressed.emit()
 	await process_frame
 	await process_frame
@@ -168,12 +199,22 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_t.check("no opening plays while the card is up", is_instance_valid(hold_boot) and stage.intro_hold and not stage.intro_playing() and not stage._intro_tried)
+	var menu = hold_game.screens
+	var story: Label = menu.find_children("*", "Label", true, false).filter(func(label): return label.text == menu.said_body()).front()
+	_t.check("only Play is offered during the strike", menu.button_for("start").visible and not menu.button_for("start").disabled
+		and not menu.button_for("camp").visible and not story.visible)
 	frames = 0
 	while is_instance_valid(hold_boot) and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
 	_t.check("the card is gone after its fade", not is_instance_valid(hold_boot), "%d frames" % frames)
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
+	_t.check("the pullback still holds the other choices", stage.deck_opening() and not menu.button_for("camp").visible and not story.visible)
+	stage.frame(stage.OPEN_DECK_S)
+	menu._process(0.08)
+	_t.check("choices arrive in order before the story", menu.button_for("camp").visible and not menu.button_for("quit").visible and not story.visible)
+	menu._process(1.0)
+	_t.check("the settled deck shows every choice and the story", menu.button_for("quit").visible and story.visible and story.modulate.a == 1.0)
 	await process_frame
 	await process_frame
 	_t.check("the title stays available after the fade", not stage.intro_playing() and not stage._intro_tried)
@@ -228,12 +269,16 @@ func _run() -> void:
 
 	# 5b. A Start pressed during the card: the run starts, no opening plays over it, the hold is released.
 	var start_boot = _card()
+	var held_at_selection := []
+	start_boot.handed_off.connect(func(ready: Node):
+		ready.ctx.events.flow_changed.connect(func(state: String):
+			if state == "class_select":
+				held_at_selection.append(ready.presentation.title_stage.intro_hold)))
 	start_boot._play.pressed.emit()
 	var start_game = await _wait_for_game()
 	var start_stage = start_game.presentation.title_stage
 	start_stage.intro_autoplay = true
-	await process_frame
-	_t.check("the early Start reached the class select with the stage held", start_game.flow.state_name() == "class_select" and start_stage.intro_hold)
+	_t.check("the early Start reached the class select with the stage held", start_game.flow.state_name() == "class_select" and held_at_selection == [true])
 	frames = 0
 	while is_instance_valid(start_boot) and frames < FRAMES_MAX:
 		await process_frame
@@ -270,6 +315,7 @@ func _run() -> void:
 	var paused_game = await _wait_for_game()
 	node_added.disconnect(use_save)
 	var resume: Button = paused_game.screens.button_for("continue")
+	_t.check("a saved run skips the logo hold", paused_boot.find_child("Wordmark", true, false).material == null and paused_game.screens.button_for("camp").visible)
 	_t.check("early Play offers the saved run before New run", paused_game.flow.state_name() == "title" and resume != null and resume.has_focus(), paused_game.flow.state_name())
 	_t.check("showing Continue keeps the whole save intact", FileAccess.get_file_as_bytes(path) == saved)
 	if resume != null:

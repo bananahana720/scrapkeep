@@ -71,9 +71,57 @@ func _rest(enemy) -> bool:
 	return enemy._cart.transform == enemy._cart_rest and enemy._barrel.transform == enemy._barrel_rest
 
 
+func _sling(rate: int) -> void:
+	var enemy = await _spawn()
+	enemy.set_physics_process(false)
+	var band := enemy.find_child("SlingBand", true, false) as MeshInstance3D
+	_t.check("a visible sling joins the two wings", band != null)
+	if band == null:
+		enemy.free()
+		return
+	var rest := band.transform
+	var closed := rest.basis.x.length()
+	var cart := enemy.find_child("Carriage", true, false) as MeshInstance3D
+	var expressive := cart != null and cart.get_blend_shape_count() == 2
+	var delta := 1.0 / rate
+	var opening := 0.0
+	var sight := 0.0
+	for tick in rate * 4:
+		enemy._physics_process(delta)
+		if enemy.charge >= 0.5 and opening == 0.0:
+			opening = band.basis.x.length()
+			if expressive:
+				sight = cart.get_blend_shape_value(0)
+		if enemy.shots > 0:
+			break
+	_t.check("%d Hz head cocks while sighting" % rate, sight > 0.9)
+	var taut := band.basis.x.length()
+	_t.check("%d Hz wing tips spread before release" % rate, enemy.shots == 1 and closed < opening and opening < taut and taut > 2.4)
+	var pouch := band.global_position
+	_t.check("the stretched pouch holds the charge", pouch.distance_to(enemy.muzzle_point()) < 0.01)
+	var snap := INF
+	var bounce := 0.0
+	var blink := 0.0
+	for tick in range(1, int(0.31 * rate) + 1):
+		enemy._physics_process(delta)
+		if tick * delta < 0.13:
+			snap = minf(snap, band.basis.x.length())
+			if expressive:
+				blink = maxf(blink, cart.get_blend_shape_value(1))
+		else:
+			bounce = maxf(bounce, band.basis.x.length())
+	_t.check("%d Hz sling snaps, rebounds and settles" % rate,
+		snap < closed and bounce > closed + 0.2 and band.transform.is_equal_approx(rest))
+	_t.check("%d Hz flinches on release then reopens both eyes" % rate,
+		blink > 0.9 and cart.get_blend_shape_value(1) == 0.0 and cart.get_blend_shape_value(0) == 0.0)
+	enemy.free()
+
+
 func _samples() -> void:
 	var enemy = await _spawn()
 	enemy.set_physics_process(false)
+	var band := enemy.find_child("SlingBand", true, false) as MeshInstance3D
+	var folded := band.transform if band != null else Transform3D.IDENTITY
 	var angles := []
 	var bulb_ok := true
 	var pivot_untouched := true
@@ -92,6 +140,7 @@ func _samples() -> void:
 		monotonic = monotonic and angle >= previous - 0.0001
 		previous = angle
 	enemy._show_charge(0.0)
+	_t.check("cancel folds both wings", band != null and band.transform.is_equal_approx(folded))
 	_t.check("WL-1 e02_tube_raise", _rest(enemy) and angles[0] < 0.001 and absf(angles[1] - 15.0) < 0.01 and absf(angles[2] - 30.0) < 0.01 and monotonic,
 		"progress 0 / 0.5 / 1: %.3f / %.3f / %.3f deg; 101 monotonic samples" % angles)
 	_t.check("WL-2 barrel in enemy space", angles[2] >= 25.0, "%.3f deg at full pose" % angles[2])
@@ -242,6 +291,8 @@ func _run() -> void:
 	_t.eq("physics frame rate", Engine.physics_ticks_per_second, 90)
 	await _boot()
 	await _samples()
+	for rate in [60, 90, 120]:
+		await _sling(rate)
 	_game.free()
 	_game = null
 	await _invariance()

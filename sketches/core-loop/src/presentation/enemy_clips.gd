@@ -28,7 +28,7 @@ const PROCEDURAL_DEATH_LENGTH := 0.38
 const ROWS := {
 	"chaser": {"stride": 2.2, "parts": {"body": ["ChaserBody/ChaserBody"], "fin": ["ChaserBody/ChaserFin"],
 		"claws": ["ChaserBody/ChaserClaws"]}},
-	"lobber": {"stride": 1.6, "parts": {"body": ["LobberBody"], "barrel": ["LobberBody/LobberBarrel"], "bulb": ["LobberBulb"]}},
+	"lobber": {"stride": 1.6, "parts": {"body": ["LobberBody"], "barrel": ["LobberBody/Carriage/LobberBarrel"], "bulb": ["LobberBulb"]}},
 	"mag_trapper": {"stride": 1.8, "parts": {"cart": ["MagTrapperBody/Cart"], "stack": ["MagTrapperBody/MagStack"]}},
 	"plated_brute": {"stride": 1.5, "parts": {"body": ["BruteBody", "BrutePlates"]},
 		"bones": {"feet": ["Skeleton3D", "BruteFeet", "prs"], "pad_l": ["Skeleton3D", "SlamPadLeft", "rs"],

@@ -51,16 +51,18 @@ func set_hand(which: int) -> void:
 
 
 func title_row(primary: bool) -> void:
-	_backing.visible = primary
-	_backing.primary_chrome = primary
-	_backing.sync()
+	_backing.hide()
 	if primary:
 		set_meta("primary", true)
 	else:
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var edge := Palette.AMBER if state == "hover" or state == "pressed" else Color(Palette.SAND, 0.3)
-			add_theme_stylebox_override(state, UiTokens.plate(edge, 1))
-	add_theme_stylebox_override("focus", UiTokens.focus_ring())
+			var raised: bool = state == "hover" or state == "pressed"
+			var box := UiTokens.plate(Palette.AMBER if raised else Color("37616a"), 0)
+			box.bg_color = Color("235362") if raised else Color("11333eb0")
+			box.border_width_left = 5 if raised else 2
+			box.corner_radius_top_right = 15
+			add_theme_stylebox_override(state, box)
+		add_theme_stylebox_override("focus", UiTokens.focus_ring())
 	var inset := Keycap.size_of(key, KEY_H).x + PAD * 2.0
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var box := get_theme_stylebox(state)

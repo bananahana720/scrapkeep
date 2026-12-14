@@ -1,6 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const BruteMask := preload("res://src/combat/brute_mask.gd")
+const BruteStride := preload("res://src/combat/brute_stride.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
@@ -66,12 +67,16 @@ var _absorb := false
 var _plate: MeshInstance3D
 var windup_pose_enabled := true
 var _windup_rig: Skeleton3D
+var _boots: BruteStride
 var _pad_bones: Array[int] = []
 var _rear_bone := -1
+var _slam_recovery := false
 const PAD_RISE := 2.5
 const REAR_ANGLE := -30.0
 const PAD_DROP_SECONDS := 0.08
 const PAD_PLANT := -0.47
+const SLAM_PITCH := 10.0
+const DOWNSWING := 0.14
 
 
 func _configure(threat: float) -> void:
@@ -80,6 +85,7 @@ func _configure(threat: float) -> void:
 	plates = 1
 	plates_popped = 0
 	slams = 0
+	_slam_recovery = false
 	charges = 0
 	charge_crashes = 0
 	last_crash_cause = ""
@@ -116,6 +122,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 
 func _reset_tool_for_pool() -> void:
+	_slam_recovery = false
+	_boots.reset()
 	if is_instance_valid(_plate):
 		_plate.visible = true
 	_pose()
@@ -166,6 +174,7 @@ func _build_tool() -> void:
 	_dress_painted(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
+	_boots = BruteStride.new(_windup_rig)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
 		_pad_bones.append(_windup_rig.find_bone(bone_name))
 	_rear_bone = _windup_rig.find_bone("BruteRear")
@@ -180,9 +189,7 @@ func _build_tool() -> void:
 	_plate.name = "BrutePlates"
 	_plate.mesh = parts["plates"]
 	var enamel := _plate_material(_rim_mask())
-	enamel.albedo_texture = parts["enamel"]
-	enamel.metallic = 0.2
-	enamel.roughness = 0.32
+	BruteMask.finish(enamel, parts["enamel"])
 	_plate.material_override = enamel
 	_visual_parent().add_child(_plate)
 	_plate.skin = _crew.skin
@@ -203,7 +210,9 @@ static func _parts() -> Dictionary:
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
 	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
-	var body: Mesh = source.mesh.duplicate()
+	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skin: Skin = source.skin.duplicate()
+	var body := BruteStride.split_boots(source.mesh, rig, skin)
 	for surface in body.get_surface_count():
 		var surface_material := body.surface_get_material(surface)
 		if surface_material == null and not _warned_asset:
@@ -218,15 +227,13 @@ static func _parts() -> Dictionary:
 			_warned_asset = true
 			push_warning("enemy_plated_brute.glb has no fleet_paint surface; using default finish")
 		flash = 0
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	var skin := source.skin
 	for child in rig.get_children():
 		child.free()
 	rig.get_parent().remove_child(rig)
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": BruteMask.new().build(), "enamel": BruteMask.enamel(PLATE_CLOSED),
+	_shared = {"body": body, "plates": BruteMask.new().build(), "enamel": BruteMask.finishes(PLATE_CLOSED),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -321,7 +328,12 @@ func _roam(to_ball: Vector3) -> Vector3:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
+	_slam_recovery = false
+	var keep_pose := _noticing() and reaction_pivot != null
+	var pose := reaction_pivot.global_transform if keep_pose else Transform3D.IDENTITY
 	_facing(to_ball)
+	if keep_pose:
+		reaction_pivot.global_transform = pose
 	_charging = false
 	_charge_hit_player = false
 	_charge_crashed = false
@@ -463,6 +475,7 @@ func _live(_delta: float) -> bool:
 
 
 func _on_end() -> void:
+	_slam_recovery = phase == Phase.LIVE and not (_charging or _hurl or _affix_attack)
 	_charging = false
 	_charge_hit_player = false
 	_charge_crashed = false
@@ -638,32 +651,62 @@ func take_damage(amount: float) -> float:
 	return super.take_damage(amount)
 
 
+func _move(delta: float, desired: Vector3) -> void:
+	var before := global_position
+	super(delta, desired)
+	if _boots == null:
+		return
+	var walking := windup_pose_enabled and phase == Phase.ROAM and lod_tier == LodTier.NEAR \
+		and is_on_floor() and _knocked_speed() < 1.0 and EnemyMotion.active()
+	_boots.advance(delta, global_position - before, _crew.global_transform, EnemyMotion.motion_scale if walking else 0.0)
+
+
 func _pose() -> void:
 	if _windup_rig == null:
 		return
 	var lift := 0.0
-	var rear := 0.0
-	var lean_deg := REAR_ANGLE
+	var pitch := 0.0
+	var press := 0.0
+	var releasing := false
 	if windup_pose_enabled and not is_dead() and _in_play():
 		if _charging:
-			lean_deg = CHARGE_LEAN_ANGLE
+			var brace := smoothstep(0.0, 1.0, _warn_progress()) if phase == Phase.WARN else 1.0
+			pitch = CHARGE_LEAN_ANGLE * brace
+			lift = CHARGE_PAD_DROP * brace
+		elif _hurl or _affix_attack:
 			if phase == Phase.WARN:
-				var progress := smoothstep(0.0, 1.0, clampf(_warn_progress(), 0.0, 1.0))
-				lift = (CHARGE_PAD_DROP / PAD_RISE) * progress
-				rear = progress
+				var progress := clampf(_warn_progress(), 0.0, 1.0)
+				lift = PAD_RISE * progress * progress
+				pitch = REAR_ANGLE * progress * progress
 			elif phase == Phase.LIVE:
-				lift = CHARGE_PAD_DROP / PAD_RISE
-				rear = 1.0
+				var drop := clampf(_t / PAD_DROP_SECONDS, 0.0, 1.0)
+				lift = lerpf(PAD_RISE, PAD_PLANT, drop)
+				pitch = REAR_ANGLE * (1.0 - drop)
 		elif phase == Phase.WARN:
-			var progress := clampf(_warn_progress(), 0.0, 1.0)
-			lift = progress * progress
-			rear = lift
+			var rise := smoothstep(0.0, 0.8, _warn_progress())
+			var swing := clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
+			press = swing * swing
+			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
+			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
 		elif phase == Phase.LIVE:
-			rear = 1.0 - clampf(_t / PAD_DROP_SECONDS, 0.0, 1.0)
-			lift = lerpf(PAD_PLANT / PAD_RISE, 1.0, rear)
-	for bone in _pad_bones:
+			press = 1.0
+			lift = PAD_PLANT
+			pitch = SLAM_PITCH + 3.0 * sin(PI * _t / SLAM_LIVE)
+		elif _slam_recovery:
+			releasing = true
+			press = 1.0 - smoothstep(0.055, 0.21, _t)
+			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
+			_slam_recovery = _t < 0.47
+	for index in _pad_bones.size():
+		var bone := _pad_bones[index]
 		var rest := _windup_rig.get_bone_rest(bone)
-		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * PAD_RISE * lift)
+		if releasing:
+			var age := _t - index * 0.08
+			lift = PAD_PLANT + 0.61 * smoothstep(0.17, 0.32, age) - 0.14 * smoothstep(0.32, 0.39, age)
+		var swing := _boots.weight.x * (-1.0 if index == 0 else 1.0)
+		var follow := _boots.weight + Vector3(0.0, swing * 0.65, swing * 1.42)
+		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * lift + follow)
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
-	var tilt := Basis(Vector3.RIGHT, deg_to_rad(lean_deg) * rear)
+	var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
+	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + Vector3.DOWN * (0.13 * press))
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
