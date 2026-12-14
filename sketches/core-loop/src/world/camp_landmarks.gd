@@ -1,5 +1,6 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
+const Yard := preload("res://src/world/camp_dog_yard.gd")
 const VERMILION := Color("cf352e")
 const WINE := Color("732339")
 const TEAL := Color("125b68")
@@ -9,6 +10,7 @@ const MINT := Color("a0ffdf")
 func build(hub) -> void:
 	var pen: Node3D = hub.piece("camp_pet_pen")
 	if pen != null and hub.has_socket("camp_pet_pen", "kennel"):
+		Yard.new().build(pen)
 		var canopy := _mount(pen, "BoneCanopy", _kennel())
 		canopy.position = pen.to_local(hub.socket("camp_pet_pen", "kennel").origin) - Vector3(0, 1, 1.8)
 	var gate: Node3D = hub.piece("camp_launch_gate")

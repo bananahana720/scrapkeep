@@ -68,7 +68,7 @@ func equip(holder: Node3D, pilot: String, fade: float, ground: float) -> void:
 	step(pilot, 0.0)
 
 
-func step(pilot: String, clock: float) -> void:
+func step(pilot: String, clock: float, nearby := 0.0) -> void:
 	if not _props.has(pilot):
 		return
 	var prop: MeshInstance3D = _props[pilot][0]
@@ -77,25 +77,25 @@ func step(pilot: String, clock: float) -> void:
 	var wave := sin(phase)
 	match KITS[pilot][0]:
 		"Glider":
-			prop.position = rest + Vector3(0.65 * wave, 0.71 * (1 - cos(phase)), -0.56 * wave)
-			prop.rotation = Vector3(wave * 0.56, -phase, 0.44)
+			prop.position = rest + Vector3(0.65 * wave, 0.71 * (1 - cos(phase)), -0.56 * wave) * (1.0 + nearby)
+			prop.rotation = Vector3(wave * 0.56, -phase, 0.44 + nearby * sin(phase * 2.0))
 		"Flywheel":
-			prop.position = rest + Vector3.UP * 0.12 * wave
-			prop.rotation = Vector3(0, -0.44, phase * 2.6)
+			prop.position = rest + Vector3.UP * (0.12 * wave + nearby * (0.9 - 0.6 * cos(phase)))
+			prop.rotation = Vector3(nearby * wave, -0.44, phase * 2.6)
 		"Teacup":
 			var sip := smoothstep(-0.3, 0.92, wave)
-			prop.position = rest + Vector3(0.49, 0.41, 0.12) * sip
-			prop.rotation.x = 0.48 * sip
+			prop.position = rest + (Vector3(0.49, 0.41, 0.12) * sip).lerp(Vector3(-0.23, 0.84 + 0.16 * wave, -0.46), nearby)
+			prop.rotation.x = 0.48 * sip * (1.0 - nearby)
 		"Kickball":
-			prop.position = rest + Vector3.UP * absf(wave) * 0.97
+			prop.position = rest + Vector3(0, 0.97 + 0.7 * nearby, -1.5 * nearby) * absf(wave)
 			prop.rotation.z = phase
 		"Logbook":
-			prop.position = rest + Vector3.UP * 0.045 * wave
-			prop.rotation = Vector3(0.48, wave * 0.32, 0.08)
+			prop.position = rest + Vector3(0, 0.045 * wave + 0.45 * nearby, -0.45 * nearby)
+			prop.rotation = Vector3(0.48 - 1.68 * nearby, wave * 0.32, 0.08)
 		"Biscuit":
 			var toss := maxf(0, wave)
-			prop.position = rest + Vector3.UP * (1.42 * toss)
+			prop.position = rest + Vector3(0, 1.42 + nearby, -0.9 * nearby) * toss
 			prop.rotation.x = 0.78 + TAU * smoothstep(0, PI, fposmod(phase, TAU))
 		"CableReel":
-			prop.position = rest + Vector3.LEFT * 0.19 * wave
+			prop.position = rest + Vector3(-0.19 * wave, nearby * (0.23 + 0.6 * wave), -nearby * (0.94 - cos(phase)))
 			prop.rotation = Vector3(wave * 2.6, 0.29, 0.3 * cos(phase))

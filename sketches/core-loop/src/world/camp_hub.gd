@@ -12,6 +12,7 @@ const Landmarks := preload("res://src/world/camp_landmarks.gd")
 const Lanterns := preload("res://src/world/camp_lanterns.gd")
 const Skyline := preload("res://src/world/camp_skyline.gd")
 const Airmail := preload("res://src/world/camp_airmail.gd")
+const Delivery := preload("res://src/world/camp_delivery.gd")
 const Pastimes := preload("res://src/world/camp_pastimes.gd")
 const Fair := preload("res://src/world/camp_fair.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -133,6 +134,7 @@ var _fetch: Fetch
 var _look_owner: Node3D
 var _evening: Node3D
 var _airmail := Airmail.new()
+var _delivery := Delivery.new()
 var _pastimes := Pastimes.new()
 var _fair := Fair.new()
 var _banks := Banks.new()
@@ -199,6 +201,8 @@ func _verb_glyph(verb: String) -> String:
 
 
 func _zone_glyph(zone: Dictionary) -> String:
+	if zone["label"] == "":
+		return ""
 	var verb := String(zone.get("verb", ""))
 	var key := String(zone.get("key", ""))
 	if verb == "" and key == "":
@@ -299,7 +303,7 @@ func press_key(keycode: int) -> bool:
 
 
 func press_station(id: String) -> bool:
-	if not walking or not (id in _inside) or not _zones.has(id):
+	if not walking or not (id in _inside) or not _zones.has(id) or _zones[id]["label"] == "":
 		return false
 	var press: Callable = _zones[id]["on_press"]
 	if press.is_valid():
@@ -380,6 +384,7 @@ func enter_walk() -> void:
 		Skyline.new().build(_evening, GROUND_R)
 		_banks.build_spillway(_evening)
 		_airmail.build(_evening)
+		_delivery.build(_evening)
 		_fair.build(_evening, root)
 		for pool: Dictionary in Lanterns.new().build(_evening, self):
 			_light(_evening, pool.name, _evening.to_global(pool.at), pool)
@@ -403,10 +408,12 @@ func leave_walk() -> void:
 	walking = false
 	_evening.visible = false
 	_airmail.step(0.0, 0.0, Vector3.INF, false)
+	_delivery.reset()
 	_fair.step(0.0, false)
 	_gardens.step(0.0, false)
 	if _fetch != null:
 		_fetch.reset()
+		set_label("pet", "Throw ball")
 	_inside.clear()
 	_refresh_prompts()
 	set_clock("")
@@ -471,13 +478,17 @@ func _step_camp_life(delta: float) -> void:
 	var visitor := to_local_point(ball_pos)
 	_gardens.step(_life_clock, motion_on, visitor)
 	_airmail.step(delta, _life_clock, visitor, motion_on)
+	_delivery.step(_life_clock, visitor, motion_on)
 	_fair.step(_life_clock, motion_on)
 	_banks.flow_water(_life_clock if motion_on else 0.0)
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
 
 	if _fetch != null and ball_pos.is_finite():
+		var fetching := _fetch.fetching()
 		_fetch.step(delta, _life_clock, visitor, motion_on)
+		if fetching and not _fetch.fetching():
+			set_label("pet", "Throw ball")
 		if boost_now and ball_pos.distance_to(_pet.global_position) <= PET_LOOK_RADIUS and float(_react_cooldowns.get("pet", 0.0)) <= 0.0:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
@@ -486,7 +497,8 @@ func _step_camp_life(delta: float) -> void:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
 			continue
-		_pastimes.step(cid, _life_clock if motion_on else 0.0)
+		var nearby := 1.0 - smoothstep(2.5, 7.5, figure.position.distance_to(visitor)) if motion_on else 0.0
+		_pastimes.step(cid, _life_clock if motion_on else 0.0, nearby)
 		var hop_tw = _crew_hop_tweens.get(cid)
 		var hopping := hop_tw is Tween and (hop_tw as Tween).is_valid()
 		var pod := figure.get_node_or_null("Pod") as Node3D
@@ -619,6 +631,13 @@ func ensure_built() -> void:
 	_build_records()
 	for feature in FEATURES:
 		feature.attach(self)
+	root.get_node("CampTrial").lap_started.connect(_lap_bell)
+
+
+func _lap_bell() -> void:
+	var audio = game.audio()
+	if audio != null:
+		audio.play_at("lap_started", socket("camp_trial_track", "start").origin)
 
 
 func to_global_spawn() -> Vector3:
@@ -860,8 +879,9 @@ func _build_stations() -> void:
 	if tarp != null:
 		add_station("logbook", tarp.global_position + Vector3(0.0, 1.0, 0.0), "Logbook", "key_l", 3.5, func(): screens.toggle_logbook())
 	var pen: Node3D = _pieces.get("camp_pet_pen")
-	if pen != null:
-		add_zone("pet", pen.global_transform * Vector3(0.0, 1.0, 2.0), 6.0, _pet_react)
+	if pen != null and _fetch != null:
+		add_station("pet", pen.global_transform * Vector3(0.0, 1.0, 1.0), "Throw ball", "interact", 8.7, _throw_ball)
+		_zones["pet"]["enter"] = _pet_react
 
 
 func _station(id: String, stem: String, socket_name: String, label: String, key: String, radius: float, offset: Vector3, on_press: Callable) -> void:
@@ -1002,12 +1022,15 @@ func card_for(id: String) -> Button:
 	return _prompt_buttons.get(id)
 
 
+func _throw_ball() -> void:
+	_fetch.throw_ball(to_local_point(ball.shown_position()))
+	set_label("pet", "")
+
+
 func _pet_react() -> void:
 	if _pet == null or not is_instance_valid(_pet):
 		return
 	pet_reactions += 1
-	if _fetch != null:
-		_fetch.offer()
 	if is_instance_valid(root) and _motion_enabled():
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
 		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
