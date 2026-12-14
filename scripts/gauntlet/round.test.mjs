@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -113,7 +113,7 @@ test("bar clips rotate by round so one shot cannot be tuned to", () => {
   assert.throws(() => pickBar([], 1), /no bar packs/);
 });
 
-test("only finished bar packs count and rounds number upward", () => {
+test("only finished bar packs count, rounds number upward, and an unprepared round is reused", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-round-"));
   try {
     for (const d of ["r1", "r2", "_work"])
@@ -121,8 +121,14 @@ test("only finished bar packs count and rounds number upward", () => {
     writeFileSync(path.join(root, "refs", "roll", "r1", "strip.png"), "x");
     assert.deepEqual(barPacks("roll", root), [path.join(root, "refs", "roll", "r1")]);
     assert.equal(nextRound("roll", root), 1);
-    mkdirSync(path.join(root, "rounds", "roll", "1"), { recursive: true });
+    const prepared = (n) => {
+      mkdirSync(path.join(root, "rounds", "roll", n), { recursive: true });
+      writeFileSync(path.join(root, "rounds", "roll", n, "round.json"), "{}");
+    };
+    prepared("1");
     mkdirSync(path.join(root, "rounds", "roll", "2"), { recursive: true });
+    assert.equal(nextRound("roll", root), 2, "a round whose prepare was stopped is reused");
+    prepared("2");
     assert.equal(nextRound("roll", root), 3);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -207,6 +213,55 @@ test("a film tree is held by one live process at a time and freed when its holde
     const again = claimTree(tree, () => true);
     assert.equal(typeof again, "function");
     again();
+    assert.deepEqual(readdirSync(dir), ["f0.lock.3"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("two prepares that find the same dead claim cannot both take the tree", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-race-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const alive = (pid) => pid === 202 || pid === 303;
+    claimTree(tree, alive, 101);
+    let other = null;
+    const first = claimTree(
+      tree,
+      (pid) => {
+        other ??= claimTree(tree, alive, 303);
+        return alive(pid);
+      },
+      202,
+    );
+    assert.equal(typeof other, "function");
+    assert.equal(first, null, "both prepares took the same tree");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a prepare that stalls while others claim and free the tree still backs off", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-tree-stall-"));
+  try {
+    const tree = path.join(dir, "f0");
+    const alive = (pid) => [202, 303, 404, 505].includes(pid);
+    claimTree(tree, alive, 101);
+    let latest = null;
+    const stalled = claimTree(
+      tree,
+      (pid) => {
+        if (latest === null) {
+          claimTree(tree, alive, 303)();
+          latest = claimTree(tree, alive, 404);
+        }
+        return alive(pid);
+      },
+      202,
+    );
+    assert.equal(typeof latest, "function");
+    assert.equal(stalled, null, "a stalled prepare took a tree that was already taken again");
+    assert.equal(claimTree(tree, alive, 505), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

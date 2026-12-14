@@ -25,7 +25,7 @@ node scripts/import-stamp.mjs import          # stamp imports before lab/band re
 
 ## Safety boundaries
 
-Never touch live Godot saves (`~/.local/share/godot/app_userdata/core-loop`), `sketches/core-loop/package.json`, dependencies/engine versions, paid services, deployments, or anything outside this repository without explicit user approval. Never force-push or rewrite shared history.
+Get explicit user approval before touching live Godot saves (`~/.local/share/godot/app_userdata/core-loop`), `sketches/core-loop/package.json`, dependencies or engine versions, paid services, or deployments, and before changing anything outside this repository that other work shares: other repositories, config under `~/.config` and `~/.claude`, and system settings. Your own scratch space (the session scratchpad, `artifacts/local/`) and memory notes need no approval. Never force-push or rewrite shared history.
 
 ## Domain judgment calls
 

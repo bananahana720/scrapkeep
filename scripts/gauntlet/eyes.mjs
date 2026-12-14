@@ -24,7 +24,18 @@ export const DETAIL_FRAMES = 6;
 export const PACK_FILES = ["clip.mp4", "strip.png", "sheet.png"];
 export const PERF_LOCK = "/tmp/scrapkeep-gpu-perf.lock";
 
-export const PERF_LOCK_WAIT_S = 1800;
+export const PERF_LOCK_WAIT_S = 7200;
+export const FILM_SLOTS = 4;
+export const FILM_SLOT_BUSY = 211;
+
+export function filmSlotLock(i) {
+  return `/tmp/scrapkeep-film-slot-${i}.lock`;
+}
+
+const PERL_FILM_SLOT =
+  'use Fcntl ":flock"; my $s = shift @ARGV; open(S, ">>", $s) or die "$s: $!\\n"; ' +
+  `flock(S, LOCK_EX | LOCK_NB) or exit ${FILM_SLOT_BUSY}; ` +
+  "my $r = system(@ARGV); exit($r == -1 ? 127 : $r & 127 ? 128 + ($r & 127) : $r >> 8)";
 const PERL_SHARED_LOCK =
   'use Fcntl ":flock"; my ($l, $w) = splice(@ARGV, 0, 2); open(F, ">>", $l) or die "$l: $!\\n"; ' +
   '$SIG{ALRM} = sub { die "perf lock wait timed out\\n" }; alarm $w; flock(F, LOCK_SH) or die "$l: $!\\n"; ' +
@@ -36,22 +47,25 @@ export function sharedLockCommand(
   {
     lock = null,
     waitS = PERF_LOCK_WAIT_S,
+    slot = null,
     platform = process.platform,
     hasFlock = () => spawnSync("flock", ["--version"]).status === 0,
   } = {},
 ) {
   if (!lock) return { command, args };
   if (platform === "linux" && hasFlock()) {
+    const shared = ["--shared", "--timeout", String(waitS), lock, command, ...args];
+    if (!slot) return { command: "flock", args: shared };
+    const busy = ["--conflict-exit-code", String(FILM_SLOT_BUSY)];
     return {
       command: "flock",
-      args: ["--shared", "--timeout", String(waitS), lock, command, ...args],
+      args: ["--exclusive", "--nonblock", ...busy, slot, "flock", ...shared],
     };
   }
   if (platform === "darwin") {
-    return {
-      command: "perl",
-      args: ["-e", PERL_SHARED_LOCK, lock, String(waitS), command, ...args],
-    };
+    const shared = ["-e", PERL_SHARED_LOCK, lock, String(waitS), command, ...args];
+    if (!slot) return { command: "perl", args: shared };
+    return { command: "perl", args: ["-e", PERL_FILM_SLOT, slot, "perl", ...shared] };
   }
   return { command, args };
 }
@@ -64,13 +78,19 @@ function devicePair(dev) {
   return `${hex((d >> 8n) & 0xfffn)}:${hex((d & 0xffn) | ((d >> 12n) & 0xfff00n))}`;
 }
 
-// quirk: Linux keeps granting shared flock holds while an exclusive request waits, so films check /proc/locks for a queued ("->") reading first.
-export function readingQueued(table, { dev, ino }) {
-  const file = `${devicePair(dev)}:${ino}`;
-  return table.split("\n").some((line) => {
-    const match = /^\d+:\s+->\s+FLOCK\s+\S+\s+WRITE\s+\d+\s+(\S+)\s/.exec(line);
-    return match !== null && match[1] === file;
-  });
+// quirk: Linux keeps granting shared flock holds while an exclusive request waits, so films read the queued ("->") readings from /proc/locks.
+export function lockTableKey({ dev, ino }) {
+  return `${devicePair(dev)}:${ino}`;
+}
+
+export function queuedReadings(table, file) {
+  const key = lockTableKey(file);
+  const pids = new Set();
+  for (const line of table.split("\n")) {
+    const match = /^\d+:\s+->\s+FLOCK\s+\S+\s+WRITE\s+(\d+)\s+(\S+)\s/.exec(line);
+    if (match !== null && match[2] === key) pids.add(Number(match[1]));
+  }
+  return pids;
 }
 
 export function waitForQueuedReadings(
@@ -85,11 +105,50 @@ export function waitForQueuedReadings(
   closeSync(openSync(lock, "a"));
   const file = statSync(lock);
   const deadline = now() + waitS * 1000;
-  while (readingQueued(table(), file)) {
+  const ahead = queuedReadings(table(), file);
+  for (;;) {
+    const queued = queuedReadings(table(), file);
+    if (![...ahead].some((pid) => queued.has(pid))) break;
     if (now() >= deadline) throw new Error(`a perf reading stayed queued on ${lock} for ${waitS}s`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
   }
   return Math.max(1, Math.ceil((deadline - now()) / 1000));
+}
+
+export function runFilm(
+  command,
+  args,
+  options,
+  {
+    lock = PERF_LOCK,
+    slots = FILM_SLOTS,
+    slotLock = filmSlotLock,
+    waitS = PERF_LOCK_WAIT_S,
+    pauseMs = 2000,
+    platform = process.platform,
+  } = {},
+) {
+  if (!lock) return spawnSync(command, args, options);
+  const flockHere = platform === "linux" && spawnSync("flock", ["--version"]).status === 0;
+  const deadline = Date.now() + waitS * 1000;
+  for (;;) {
+    const left = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+    const lockWaitS = waitForQueuedReadings(lock, { waitS: left });
+    for (let i = 0; i < slots; i++) {
+      const launch = sharedLockCommand(command, args, {
+        lock,
+        waitS: lockWaitS,
+        slot: slotLock(i),
+        platform,
+        hasFlock: () => flockHere,
+      });
+      const res = spawnSync(launch.command, launch.args, options);
+      if (res.status !== FILM_SLOT_BUSY) return res;
+    }
+    if (Date.now() >= deadline)
+      throw new Error(`all ${slots} film slots stayed busy for ${waitS}s`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pauseMs);
+  }
 }
 
 const NORMALIZE = `scale=${FRAME.width}:${FRAME.height}:force_original_aspect_ratio=decrease,pad=${FRAME.width}:${FRAME.height}:(ow-iw)/2:(oh-ih)/2,fps=${FRAME.fps}`;
@@ -301,16 +360,12 @@ export function capture({
   mkdirSync(absOut, { recursive: true });
   const scriptArg = existsSync(script) ? `@${path.resolve(script)}` : script;
   const started = Date.now();
-  const launch = sharedLockCommand(
+  const res = runFilm(
     process.execPath,
     captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    { lock: perfLock, waitS: perfLock ? waitForQueuedReadings(perfLock) : PERF_LOCK_WAIT_S },
+    { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
+    { lock: perfLock },
   );
-  const res = spawnSync(launch.command, launch.args, {
-    encoding: "utf8",
-    cwd: root,
-    maxBuffer: 64 * 1024 * 1024,
-  });
   let payload = null;
   try {
     payload = JSON.parse(res.stdout);
@@ -472,18 +527,14 @@ const HELP = `Usage: node scripts/gauntlet/eyes.mjs <command> [options]
   unseal --key <file> --pick X|Y
       Say which source the judge picked.
   hold -- <command> [args...]
-      Run a film you drive yourself under the perf lock the way lane and capture do:
-      wait out any queued reading, then hold the lock shared.
+      Run a film you drive yourself the way lane and capture do: take one of the
+      machine's four film slots, wait out any queued reading, then hold the perf lock shared.
 
   lane and capture take --no-perf-lock to film inside your own locked reading.`;
 
-export function holdForFilm(command, { lock = PERF_LOCK } = {}) {
+export function holdForFilm(command, { lock = PERF_LOCK, slotLock = filmSlotLock } = {}) {
   if (command.length === 0) throw new Error("hold -- <command> [args...]");
-  const launch = sharedLockCommand(command[0], command.slice(1), {
-    lock,
-    waitS: waitForQueuedReadings(lock),
-  });
-  const res = spawnSync(launch.command, launch.args, { stdio: "inherit" });
+  const res = runFilm(command[0], command.slice(1), { stdio: "inherit" }, { lock, slotLock });
   if (res.error) throw res.error;
   return res.status ?? 1;
 }
