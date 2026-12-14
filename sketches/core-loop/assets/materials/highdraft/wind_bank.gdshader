@@ -20,6 +20,13 @@ varying flat vec3 leaf_color;
 // subdivisions of the mesh. Clip the empty corners before rasterization.
 const float RIDGE[9] = float[9](42.0, 21.0, 9.0, 3.0, 2.0, 2.0, 5.0, 5.0, 30.0);
 
+// Fold the mist up the flanks of the recovery channel. Keep the centre deep
+// so the islands still break the cloud line far above the lower run.
+float shoulder(vec3 bed) {
+	float ceiling = flight_line.y + (bed.z - flight_line.z) * flight_line.w;
+	return max(0.0, ceiling - bed.y) * 1.62 * smoothstep(6.0, 47.0, abs(bed.x - flight_line.x));
+}
+
 void vertex() {
 	// Fade each bank on approach so the ball never flies through a flat card.
 	vec3 center = MODEL_MATRIX[3].xyz;
@@ -85,10 +92,13 @@ void vertex() {
 		opacity *= 1.0 - smoothstep(230.0, 390.0, length(eye));
 	}
 	if (bank < -0.5) {
-		// The veil follows the run. Fade out above the recovery path.
+		// The local normal of this strip points down. Dissolve the whole veil
+		// before a rider on either side can pass through it.
+		VERTEX.z -= shoulder((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 		vec3 slope = MODEL_MATRIX[1].xyz;
 		float at_eye = (CAMERA_POSITION_WORLD.z - MODEL_MATRIX[3].z) / slope.z;
-		float below = CAMERA_POSITION_WORLD.y - (MODEL_MATRIX[3].y + at_eye * slope.y);
+		vec3 bed = vec3(CAMERA_POSITION_WORLD.x, MODEL_MATRIX[3].y + at_eye * slope.y, CAMERA_POSITION_WORLD.z);
+		float below = CAMERA_POSITION_WORLD.y - bed.y - shoulder(bed);
 		opacity = INSTANCE_CUSTOM.y * smoothstep(0.5, 6.0, below);
 	} else {
 		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right, 0.0), vec4(up, 0.0),
@@ -113,7 +123,7 @@ void fragment() {
 		vec2 edge = smoothstep(vec2(0.0), vec2(0.12), min(UV, 1.0 - UV));
 		float deck = smoothstep(0.27, 0.91, mix(mist, detail, 0.28));
 		ALBEDO = mix(shadow * vec3(0.46, 0.52, 0.77), sunlight, deck);
-		ALPHA = opacity * edge.x * edge.y * mix(0.55, 1.0, deck);
+		ALPHA = opacity * edge.x * edge.y * mix(0.50, 1.0, deck);
 	} else {
 		vec4 cloud = texture(billows, UV);
 		float room = min(clearance.z, max(abs(clearance.x) - 8.0, clearance.y));

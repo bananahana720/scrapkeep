@@ -208,7 +208,7 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 	_net_deck(scenery, map)
 	_anchors(scenery, state, stage_root, map, ground)
 	_props(scenery, map)
-	_sky_pieces(scenery)
+	_offshore(_sky_pieces(scenery))
 	_archipelago(scenery, state, map)
 	_relief(scenery, stage_root, map)
 	state.fx = HighdraftFx.install(scenery, state, map)
@@ -232,8 +232,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	for i in 17:
 		for j in 17:
 			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
-	_sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
-	state.sky = scenery.get_node("Sky")
+	state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
@@ -1385,11 +1384,29 @@ static func _gypsum(root: Node3D, state: Node, spec: Dictionary) -> void:
 		state.gypsum.set_meta("rise", float(spec["rise"]))
 
 
-static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
+static func _sky_pieces(parent: Node3D, drop := 0.0) -> Node3D:
 	var sky := Node3D.new()
 	sky.name = "Sky"
 	parent.add_child(sky)
 	sky.position.y = drop
+	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
+	var deck := MeshInstance3D.new()
+	deck.name = "CloudPlane"
+	deck.mesh = craft.get_cloud_sea_mesh(CLOUD_DECK_SIZE)
+	deck.position = Vector3(0.0, CLOUD_DECK_Y, 0.0)
+	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sky.add_child(deck)
+	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
+	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
+	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
+	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
+	return sky
+
+
+# Only the net has an open view of the low offshore rocks. The parks have
+# solid ground over this whole ring and their own banks at each shelf.
+static func _offshore(sky: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7_310_006
 	var clouds: Array[Transform3D] = []
@@ -1400,14 +1417,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
 		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, -26.0, sin(angle) * reach)))
 	_multi(sky, "CloudDeck", _mesh("sky_cloud.glb", "CloudHull"), clouds)
-	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
-	var deck := MeshInstance3D.new()
-	deck.name = "CloudPlane"
-	deck.mesh = craft.get_cloud_sea_mesh(CLOUD_DECK_SIZE)
-	deck.position = Vector3(0.0, CLOUD_DECK_Y, 0.0)
-	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sky.add_child(deck)
 	var mesas: Array[Transform3D] = []
 	for k in 7:
 		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
@@ -1416,10 +1425,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scale, scale, scale))
 		mesas.append(Transform3D(basis, Vector3(cos(angle) * reach, -50.0, sin(angle) * reach)))
 	_multi(sky, "DistantMesas", _mesh("sky_mesa.glb", "MesaHull"), mesas)
-	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
-	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
 
 
 static func _cloud_material() -> StandardMaterial3D:

@@ -73,9 +73,8 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 			group.name = spec[1]
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
-			_outcrops(group, distant, rock, spec[2])
-			if spec[0] == "Needle":
-				_outcrops(group, distant, rock, light.get("spurs", []))
+			var fringe: Array = spec[2] + light.get("spurs", []) if spec[0] == "Needle" else spec[2]
+			_outcrops(group, distant, rock, fringe, horizon != null)
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
 	cloud.shader = CUMULUS
@@ -98,7 +97,7 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	var mills := Node3D.new()
 	mills.name = "WindCollectors"
 	parent.add_child(mills)
-	_outcrops(mills, models.find_child("WindHarp", true, false), paint, light.collectors)
+	_outcrops(mills, models.find_child("WindHarp", true, false), paint, light.collectors, true)
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -120,19 +119,37 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	return canvas
 
 
-static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array) -> void:
+static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:
 	if source == null:
 		return
-	# A single batch spanning the entire park keeps even the cliffs behind
-	# the camera at the nearest cliff's detail. Give each its own bounds.
+	# The simplified silhouettes can share one draw per stretch of valley.
+	# Keep fine fluting on individual bounds for close-up culling and LOD.
+	var stretches := {}
 	for row in rows:
 		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
+		var pose := Transform3D(basis, row[0])
+		if distant:
+			var belt := floori(pose.origin.z / 480.0)
+			if not stretches.has(belt):
+				stretches[belt] = []
+			stretches[belt].append(pose)
+			continue
 		var rock := MeshInstance3D.new()
 		rock.mesh = source.mesh
-		rock.transform = Transform3D(basis, row[0])
+		rock.transform = pose
 		rock.material_override = material
 		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rock)
+	for belt in stretches:
+		var placements: Array = stretches[belt]
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = source.mesh
+		batch.instance_count = placements.size()
+		for i in placements.size():
+			batch.set_instance_transform(i, placements[i])
+		var view := _draw(parent, "Horizon%d" % belt, batch, material)
+		view.set_meta("placements", placements)
 
 
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:

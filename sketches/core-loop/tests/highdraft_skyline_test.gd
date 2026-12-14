@@ -33,14 +33,24 @@ func _run() -> void:
 		var valley := scenery.get_node("ValleyDress")
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
+		var batches := 0
+		var silhouettes := 0
 		for label in ["HangingMesas", "WindNeedles", "WindCollectors"]:
 			var view := valley.get_node_or_null(label) as Node3D
 			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
 					view != null and view.get_child_count() > 0):
 				continue
-			for formation: MeshInstance3D in view.get_children():
-				var bounds: AABB = formation.transform * formation.mesh.get_aabb()
-				obstructions.append_array(_blocked(map, bounds))
+			for formation in view.get_children():
+				if formation is MultiMeshInstance3D:
+					var placements: Array = formation.get_meta("placements")
+					batches += 1
+					silhouettes += formation.multimesh.instance_count
+					t.eq(label + " batches every placement", formation.multimesh.instance_count, placements.size())
+					for pose: Transform3D in placements:
+						obstructions.append_array(_blocked(map, pose * formation.multimesh.mesh.get_aabb()))
+				else:
+					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
+		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
 		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
 		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
