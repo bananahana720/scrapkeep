@@ -207,6 +207,14 @@ func _run() -> void:
 	var early := await _wait_until(func() -> bool: return _ceremony().active(), CALM_HOLD_S + 0.2)
 	_t.check("the crest waits for ROUTED", not early and _ceremony().queued() == 1 and _ceremony().rout_stamp_visible.call(),
 		"active %s, queued %d" % [early, _ceremony().queued()])
+	var existing = _busy()
+	var quiet := ScreenBusy.new()
+	_game.ctx.screen_busy = quiet
+	_ceremony().advance(0.0)
+	_game.ctx.screen_busy = existing
+	var note_cut_in := quiet.may_show(Hud.NOTE_KEY)
+	quiet.free()
+	_t.check("a queued note cannot take the crest's turn", not note_cut_in, "note took slot %s" % note_cut_in)
 	_game.presentation.flourish.skip()
 	var crest_started := await _wait_until(func() -> bool: return _ceremony().active(), SLACK_S)
 	_t.check("clearing the stamp releases the crest", crest_started and _ceremony().view.card.get("crest", false),

@@ -16,9 +16,13 @@ const REF_HEIGHT := 1080.0
 const SLACK_RADIUS := 0.09
 const TAUT_RADIUS := 0.14
 const TAUT_LIGHTEN := 0.4
-const SLACK_DIM := 0.16
-const TAUT_MAX_PX := 13.0
-const INK_PX := 1.25
+const TAUT_MIN_PX := 14.0
+const TAUT_MAX_PX := 19.0
+const INK_PX := 2.4
+const BRIDLE_REACH := 2.7
+const BRIDLE_TRAVEL_TIME := 0.1
+const BRIDLE_ANGLE := 1.07
+const STAY_RADIUS := 0.055
 const SERVING_SPACING := 3.6
 const SEGMENTS := 20
 const MAX_SAG := 3.0
@@ -70,6 +74,8 @@ var _chords: Array = []
 var _wire: MeshInstance3D
 var cable: MeshInstance3D
 var _cable_ink: ImmediateMesh
+var _swage: MeshInstance3D
+var _bridle_reach := 0.0
 var _sag := 0.0
 var cable_taut := false
 var cable_tension := 0.0
@@ -142,6 +148,9 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_cable_ink = _add_ink_underlay(cable, "CableInk", false).mesh
+	_swage = HarpoonPhysicsRig.make_swage()
+	_swage.visible = false
+	add_child(_swage)
 	var wake := _material()
 	wake.vertex_color_use_as_albedo = true
 	wake.render_priority = 2
@@ -210,17 +219,17 @@ static func _wound_steel() -> StandardMaterial3D:
 	for column in weave.get_width():
 		var across := (column + 0.5) / weave.get_width() * 2.0 - 1.0
 		var bevel := sqrt(1.0 - across * across)
-		var glint := exp(-12.0 * pow(across + 0.32, 2.0))
+		var glint := exp(-15.0 * pow(across + 0.32, 2.0))
 		var serving := brass * (0.63 + 0.46 * bevel + 0.43 * glint)
 		var winding := asin(across) * 0.36
 		for row in weave.get_height():
 			var twist := TAU * (row / 16.0 + winding)
 			var groove := pow(0.5 + 0.5 * cos(twist), 4.0)
-			var steel := 0.38 + 0.52 * bevel + 0.25 * glint - 0.32 * groove
+			var steel := 0.23 + 0.58 * bevel + 0.47 * glint - 0.30 * groove
 			var color := Color(steel, steel, steel)
 			var band := absi(row - 128)
-			if band <= 12:
-				color = serving if band >= 3 and band <= 9 else seam
+			if band <= 15:
+				color = serving if band >= 3 and band <= 12 else seam
 			weave.set_pixel(column, row, color)
 	weave.generate_mipmaps()
 	var material := _material()
@@ -544,6 +553,11 @@ func _draw_cast_wake() -> void:
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var toward: Vector3 = kit.anchor if kit.hooked else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
+	_swage.visible = false
+	if not kit.hooked and _let_go_age < 0.0:
+		_bridle_reach = 0.0
+	if cable_solver != null:
+		cable_solver.reduced_motion = MotionPrefs.reduced_motion
 	if kit.hooked and not kit.on_body and kit.anchor == _cast_contact:
 		toward = _cast_socket
 	else:
@@ -553,8 +567,9 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	_was_hooked = kit.hooked
 	if kit.hooked:
 		_last_anchor = kit.anchor
-	_fairlead_yaw = fairlead_yaw(_fairlead_yaw, centre, toward, INF if fresh else delta)
-	var ball := fairlead_point(centre, _fairlead_yaw, player.get_meta("carrier_bank", Basis.IDENTITY) if player != null else Basis.IDENTITY)
+	_fairlead_yaw = fairlead_yaw(_fairlead_yaw, centre, kit.anchor if kit.hooked else toward, INF if fresh else delta)
+	var bank: Basis = player.get_meta("carrier_bank", Basis.IDENTITY)
+	var ball := fairlead_point(centre, _fairlead_yaw, bank)
 	cable_origin = ball
 	var mesh: ImmediateMesh = cable.mesh
 	mesh.clear_surfaces()
@@ -577,7 +592,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_taut = taut
 		cable_tension = (1.0 if hauling else 0.78) if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45)
 		cable_radius = TAUT_RADIUS if taut else SLACK_RADIUS
-		var color := live.lightened(TAUT_LIGHTEN) if taut else live.darkened(SLACK_DIM)
+		var color := live.lightened(TAUT_LIGHTEN) if taut else live.lightened(0.09)
 		if casting:
 			cable_tension = 0.0
 			color = live.lightened(0.25)
@@ -604,6 +619,10 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension) if cable_tension > 0.5 else 0.0
 		var pts := _solve_points(ball, cable_tip, _sag, taut)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
+		if casting:
+			_bridle_reach = 0.0
+		else:
+			_draw_bridle(pts, centre, bank, _sag, delta)
 		if not kit.on_body and flight_head != null:
 			if not casting and (bite or not flight_head.visible):
 				flight_head.set_mode("world", bite, MotionPrefs.reduced_motion)
@@ -638,6 +657,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			cable_solver.step(delta, ball, tip, false)
 		var pts := _solve_points(ball, tip, 0.0, false)
 		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
+		_draw_bridle(pts, centre, bank, 0.0, delta)
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = _gone_anchor - ball
@@ -694,17 +714,42 @@ func _solve_points(from: Vector3, to: Vector3, sag: float, taut: bool) -> Array[
 	return points
 
 
-func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float, ink: ImmediateMesh = null) -> void:
+func _ribbon(mesh: ImmediateMesh, from: Vector3, to: Vector3, sag: float, radius: float, ink: ImmediateMesh = null, steps := SEGMENTS) -> void:
 	var points: Array[Vector3] = []
-	for i in SEGMENTS + 1:
-		var f := float(i) / float(SEGMENTS)
-		points.append(from.lerp(to, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f))
+	for index in steps + 1:
+		var part := float(index) / float(steps)
+		points.append(from.lerp(to, part) + Vector3.DOWN * sag * 4.0 * part * (1.0 - part))
 	_ribbon_points(mesh, points, radius, ink)
 
 
 func _line_lens() -> Camera3D:
 	var active := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return active if active != null else camera
+
+
+func _draw_bridle(points: Array[Vector3], centre: Vector3, bank: Basis, sag: float, delta: float) -> void:
+	var target := 0.0 if _let_go_age >= 0.0 else BRIDLE_REACH
+	var travel := BRIDLE_REACH * delta / BRIDLE_TRAVEL_TIME
+	_bridle_reach = target if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion) else move_toward(_bridle_reach, target, travel)
+	var reach := minf(_bridle_reach, cable_origin.distance_to(cable_tip) * 0.5)
+	if reach < 0.001:
+		return
+	for index in range(1, points.size()):
+		var start := points[index - 1]
+		var segment := points[index] - start
+		var length := segment.length()
+		if length < reach:
+			reach -= length
+			continue
+		var joint := start + segment * (reach / length)
+		var axis := segment / length
+		_swage.global_position = joint
+		_swage.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
+		_swage.visible = true
+		for angle in [-BRIDLE_ANGLE, BRIDLE_ANGLE]:
+			var root := fairlead_point(centre, _fairlead_yaw + angle, bank)
+			_ribbon(cable.mesh, root, joint, sag * 0.125, STAY_RADIUS, _cable_ink, 5)
+		return
 
 
 func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null) -> void:
@@ -729,9 +774,10 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		if ink != null:
 			if index > 0:
 				to_tip -= points[index - 1].distance_to(point)
-			half = minf(half, TAUT_MAX_PX * 0.5 * pixel * radius / TAUT_RADIUS)
+			var scale_px := 0.5 * pixel * radius / TAUT_RADIUS
+			half = clampf(radius, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
 			var backing := point - (to_eye / dist) * 0.014
-			var edge := side * (half + INK_PX * pixel)
+			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0))
 			ink.surface_add_vertex(backing + edge)
 			ink.surface_add_vertex(backing - edge)
 			mesh.surface_set_uv(Vector2(0.0, to_tip / SERVING_SPACING))
@@ -899,9 +945,10 @@ func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 		var r := POST_RING * motion_factor("latched_world")
 		if _bite_spark_age >= 0.0 and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
 			r *= 1.0 + 0.48 * pow(1.0 - _bite_spark_age / BITE_SPARK_TIME, 2.0)
-		_circle(ring, cable_tip, r, ball)
+		var eye := _line_lens().global_position
+		_circle(ring, cable_tip, r, eye)
 		if ring_ink != null:
-			_circle(ring_ink.mesh as ImmediateMesh, cable_tip, r, ball, 2.2)
+			_circle(ring_ink.mesh as ImmediateMesh, cable_tip, r, eye, 2.2)
 	if on_body and collar != null:
 		var grip := String(snap.get("grip", kit.grip))
 		var mesh: ImmediateMesh = collar.mesh
