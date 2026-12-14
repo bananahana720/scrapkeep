@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Weather := preload("res://src/world/events/weather.gd")
+const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const SCRIPTS := {
 	"natural": Natural,
@@ -7,6 +9,36 @@ const SCRIPTS := {
 	"ancient": preload("res://src/world/events/ancient.gd"),
 	"industrial": preload("res://src/world/events/industrial.gd"),
 }
+
+
+# WorldLook already applies the all-stage sky. A passing front borrows the
+# environment and the modifier's particle slot only for its live interval.
+class WeatherFront:
+	var _world
+	var _weather: Weather
+	var _id := ""
+
+	func _init(world) -> void:
+		_world = world
+
+	func handle(action: String, row: Dictionary, context: Dictionary) -> void:
+		if row.trigger.on == "always" and float(row.live_s) == 0.0:
+			return
+		if action == "land":
+			_id = row.id
+			_weather = Weather.new(_world.terrain.environment)
+			_weather.hook(action, row, context)
+		elif action == "end" and row.id == _id:
+			release()
+
+	func release() -> void:
+		if _weather == null:
+			return
+		_weather.hook("end", {}, {})
+		_weather = null
+		_id = ""
+		if is_instance_valid(_world.get("activities")):
+			StageModifier.set_air(_world.activities.stage_modifier)
 
 
 static func prepare(terrain, stage: int) -> Dictionary:
@@ -28,6 +60,9 @@ static func build(world, director) -> Dictionary:
 		handler.setup(world)
 		director.register_family(family, Callable(handler, "handle"))
 		handlers[family] = handler
+	var weather := WeatherFront.new(world)
+	director.register_family("weather", weather.handle)
+	handlers.weather = weather
 	return handlers
 
 

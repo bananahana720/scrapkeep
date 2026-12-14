@@ -96,6 +96,15 @@ static func activity_words(kind: String, called := "") -> String:
 	return called if called != "" else String(ROWS["find_activity"]["words"])
 
 
+static func yard_job(remaining: Array) -> String:
+	if remaining.is_empty():
+		return ""
+	var steps := PackedStringArray()
+	for kind in remaining:
+		steps.append(activity_words(kind))
+	return "To skip the yard, %s." % " and ".join(steps).to_lower()
+
+
 static func done_words(kind: String, called := "") -> String:
 	if DONE_WORDS.has(kind):
 		return String(DONE_WORDS[kind])

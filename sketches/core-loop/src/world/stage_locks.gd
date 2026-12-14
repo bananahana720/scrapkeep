@@ -44,6 +44,7 @@ var _facing := 0.0
 var _sentry_landed := false
 var _sentry: WeakRef = null
 var _also_done := false
+var _job_left: Array = []
 var _engaged_s := -1.0
 var _clock := 0.0
 var _refused_at := -INF
@@ -189,6 +190,12 @@ static func _nearest(pool: Array, ball: Vector3, reach: float) -> Node3D:
 	return best
 
 
+func job_remaining() -> Array:
+	if lock_state != "armed" or _engaged_s >= 0.0:
+		return []
+	return _job_left.duplicate()
+
+
 func objective() -> String:
 	if lock_active():
 		return "Yard locked. Break the crew or ram through at top speed."
@@ -211,12 +218,15 @@ func note_member(enemy: Node3D, seq: int, rider := false) -> void:
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	_clear()
 	row = {}
-	if not active or ctx.calm or ctx.stages != ParkDefs:
+	var enabled: bool = active and not ctx.calm and ctx.stages == ParkDefs
+	ctx.run.set_meta("yard_jobs_enabled", enabled)
+	if not enabled:
 		return
 	var map = ctx.terrain.map()
 	if map == null or not "title" in map:
 		return
 	row = LockRows.row(String(map.title))
+	_job_left = LockRows.job(String(map.title), ctx.run.run_seed).get("needs", []).duplicate()
 	gate_open = gate_row().is_empty()
 	lock_state = "armed" if not lock_row().is_empty() else ""
 
@@ -232,6 +242,7 @@ func _clear() -> void:
 	_sentry_landed = false
 	_sentry = null
 	_also_done = false
+	_job_left.clear()
 	_engaged_s = -1.0
 	_refused_at = -INF
 	_drop_wall()
@@ -256,9 +267,21 @@ func _on_flow_changed(state: String) -> void:
 		overtime.clear()
 
 
-func _on_activity_done(id: String, _at: Vector3) -> void:
+func _on_activity_done(id: String, at: Vector3) -> void:
 	if id in gate_row().get("also", []):
 		_also_done = true
+	if id not in _job_left or lock_state != "armed" or _engaged_s >= 0.0:
+		return
+	if not ctx.flow.sealed or not ctx.flow.in_stage():
+		return
+	_job_left.erase(id)
+	if not _job_left.is_empty():
+		return
+	# A crew can stand down before the fight. Only beating the waves pays a yard win.
+	_also_done = true
+	_step_gate()
+	lock_centre = at
+	_unlock(false)
 
 
 func _on_enemy_struck(enemy: Node3D, _kind: String, _force: float) -> void:

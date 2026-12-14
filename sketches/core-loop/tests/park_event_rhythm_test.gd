@@ -1,0 +1,97 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Director := preload("res://src/world/event_director.gd")
+const FAR := Vector3(3000, 1, 3000)
+const OPENERS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+
+var t := T.new("park_event_rhythm_test")
+
+
+class Map:
+	var park: Dictionary
+
+
+func _initialize() -> void:
+	for stage in range(1, ParkDefs.COUNT + 1):
+		var def := ParkDefs.of(stage)
+		var map := Map.new()
+		map.park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % def.map))
+		var firsts := {}
+		for seed_n in [7, 24, 81, 99]:
+			var warning := _first(seed_n, def, map)
+			firsts[warning] = true
+			t.check("%s gives a seeded opening before tier one" % def.map, warning >= def.event_mix.first_s.x and warning <= def.event_mix.first_s.y, str(warning))
+		t.check("%s opening varies" % def.map, firsts.size() > 1, str(firsts))
+		var reference := []
+		for hz in [60, 90, 120]:
+			var observed := _timeline(stage, def, map, hz)
+			if reference.is_empty():
+				reference = observed
+			t.eq("%s warnings keep their order and second at %d Hz" % [def.map, hz], observed, reference)
+			_reaction(def, map, hz)
+	quit(t.verdict())
+
+
+func _director(seed_n: int, def: Dictionary, map: Map) -> Director:
+	return Director.new(seed_n, def, map, 14.0, func(_x, _z): return 0.0)
+
+
+func _first(seed_n: int, def: Dictionary, map: Map) -> int:
+	var director := _director(seed_n, def, map)
+	for _second in 30:
+		for fact in director.advance(1.0, FAR, Vector3.ZERO):
+			if fact.kind == "announced" and fact.family != "weather":
+				return roundi(fact.time_s)
+	return -1
+
+
+func _timeline(stage: int, def: Dictionary, map: Map, hz: int) -> Array:
+	var label := "%s at %d Hz" % [def.map, hz]
+	var director := _director(7, def, map)
+	var warnings := []
+	var started := {}
+	var last := -INF
+	var spaced := true
+	var lead_ok := true
+	var opening: String = OPENERS[stage - 1]
+	var front: String = map.park.weather_rows[1].id
+	var dt := 1.0 / hz
+	for frame in 100 * hz:
+		var tier := 0 if frame < 30 * hz else 3
+		for fact in director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": tier, "pilot_lines": []}):
+			if fact.kind == "announced" and fact.row.trigger.on == "clock_tier":
+				spaced = spaced and fact.time_s - last >= def.event_mix.gap_s.x - 0.000001
+				last = fact.time_s
+				var lead: float = fact.row.lead_s if fact.family == "weather" else fact.row.telegraph.lead_s
+				lead_ok = lead_ok and fact.seconds >= lead - 0.000001
+				warnings.append([fact.id, roundi(fact.time_s * 1000.0)])
+			elif fact.kind == "started":
+				started[fact.id] = true
+	t.check(label + " opens with the park's own warning", not warnings.is_empty() and warnings[0][0] == opening and started.has(opening), str(warnings))
+	t.check(label + " clock warnings are spaced and keep full lead", warnings.size() >= 3 and spaced and lead_ok)
+	t.check(label + " the passing front lands over the local sky", started.has(front), str(started.keys()))
+	return warnings
+
+
+func _reaction(def: Dictionary, map: Map, hz: int) -> void:
+	var director := _director(7, def, map)
+	var dt := 1.0 / hz
+	var label := "%s at %d Hz" % [def.map, hz]
+	director.advance(dt, FAR, Vector3.ZERO)
+	for row in map.park.event_rows:
+		if row.trigger.on == "activity":
+			director.notify_activity(row.trigger.value)
+		elif row.trigger.on == "warden_phase":
+			director.notify_warden_phase(row.trigger.value)
+		else:
+			continue
+		var facts := director.advance(dt, FAR, Vector3.ZERO)
+		t.check(label + " answers " + row.id + " without waiting for the clock", facts.any(func(f): return f.kind == "announced" and f.id == row.id))
+	director.notify_warden_phase("broken")
+	var quiet := true
+	for frame in 20 * hz - 1:
+		for fact in director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 4}):
+			quiet = quiet and fact.kind not in ["announced", "started"]
+	t.check(label + " stays quiet at the open gate", quiet)
