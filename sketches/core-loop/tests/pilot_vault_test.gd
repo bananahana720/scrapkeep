@@ -312,7 +312,14 @@ func _cast_trace(id: String, hz: int, poses: Dictionary, faces: Dictionary) -> v
 	_events.landed.emit(14.0)
 	var hit := _advance(hz, 0.1, true, Vector3.ZERO)
 	_t.check(label + "catches the impact and blinks", hit.head.z < air.head.z - 0.10 and _face.current_weights().blink > 0.75)
-	var turn := _advance(hz, 0.57, true, Vector3.ZERO)
+	var spring := _advance(hz, 0.24, true, Vector3.ZERO)
+	if id == "remembered_cannon":
+		var iris := _skin(&"snout") * Vector3(0.0, 0.25, -0.29)
+		_t.check(label + "kicks both struts out from behind the round seat",
+			hit.right.x - hit.left.x > 1.03 and hit.grips.length() < 0.02)
+		_t.check(label + "shows the iris over the seat on the first rebound",
+			iris.y > 0.34 and spring.gaze.z > 0.62 and _face.current_weights().blink < 0.20)
+	var turn := _advance(hz, 0.33, true, Vector3.ZERO)
 	var smile := _face.current_weights()
 	_t.check(label + "shares a reaction over one shoulder",
 		turn.gaze.z > 0.70 and is_equal_approx(turn.grips.length(), 1.0) and smile.cheer_grin > 0.48)

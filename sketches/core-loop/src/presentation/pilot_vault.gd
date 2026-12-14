@@ -175,7 +175,8 @@ func step(dt: float, driving: bool) -> void:
 	if _celebrate and _landing_s >= GRIN_AT and _landing_s - recovery < GRIN_AT:
 		_celebrate = _face.trigger("vault_grin")
 		_cooldown_s = LOOK_COOLDOWN
-	var look := _beat(_landing_s, 0.16, 0.51, 0.94, LOOK_END) if _celebrate else 0.0
+	var window: Vector2 = _seat.get("look_window", Vector2(0.16, 0.51))
+	var look := _beat(_landing_s, window.x, window.y, 0.94, LOOK_END) if _celebrate else 0.0
 	_turn = move_toward(_turn, look, dt * 6.0)
 	_drive(dt, driving, v, speed)
 	_brace = maxf(launch, _pace * 0.31 * (1.0 - _lift)) * (1.0 - maxf(_turn, _fold))
@@ -249,7 +250,9 @@ func pose(skel: Skeleton3D, weight: float, cheering: bool) -> Vector2:
 		var rise := 0.046 * lift + 0.030 * turn + 0.026 * _rebound * weight + 0.046 * salute
 		_rise(skel, &"spine_01", rise * float(_seat.rise))
 	if _seat.has("scope_lift"):
-		_rise(skel, &"neck", float(_seat.scope_lift) * maxf(turn, maxf(salute, lift)))
+		# The scope clears the round seat while the chest is still compressed.
+		var pop := _impact * _beat(_landing_s, 0.095, 0.225, 0.30, 0.46) * weight
+		_rise(skel, &"neck", float(_seat.scope_lift) * maxf(pop, maxf(turn, maxf(salute, lift))))
 	_rotate(skel, &"spine_01", Vector3(
 		-0.44 * duck,
 		-0.41 * look - 0.18 * salute,
@@ -272,6 +275,13 @@ func pose(skel: Skeleton3D, weight: float, cheering: bool) -> Vector2:
 	_rotate(skel, &"lower_arm.L", Vector3(0.10, 0.0, 0.28) * spread)
 	_rotate(skel, &"lower_arm.R", Vector3(0.18, 0.0, -0.36) * spread + _seat.elbow * salute)
 	_rotate(skel, &"hand.R", Vector3(-0.45 * spread + 0.22 * salute, -0.81 * salute, -0.19 * right - 0.39 * salute))
+	if _seat.has("strut_kick"):
+		# Splay both struts on compression, then catch the yoke again.
+		var splay := _impact * _beat(_landing_s, 0.0, 0.07, 0.135, 0.30) * weight
+		var recoil: Vector3 = _seat.strut_kick * splay
+		_rotate(skel, &"upper_arm.L", recoil)
+		_rotate(skel, &"upper_arm.R", recoil * Vector3(1, -1, -1))
+		lift = maxf(lift, splay)
 	return Vector2(1.0 - maxf(lift, maxf(kick, left)), 1.0 - maxf(lift, maxf(right, salute)))
 
 
