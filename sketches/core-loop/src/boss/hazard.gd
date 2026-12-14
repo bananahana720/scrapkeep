@@ -43,6 +43,7 @@ var prev_fraction := 0.0
 
 var _painter
 var _preceding_sweep
+var _outline_drawn := false
 var _open: Array[bool] = []
 var _bound := AABB()
 var _bound_stale := false
@@ -323,6 +324,10 @@ func _paint(reshaped: bool) -> void:
 		return
 	_painter.visible = state != DONE
 	var d := descriptor()
+	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
+	if _outline_drawn and d.has("outline_only") and not reshaped:
+		return
+	_outline_drawn = d.has("outline_only")
 	if reshaped:
 		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
 	_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)

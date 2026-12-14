@@ -50,12 +50,12 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		vec3 p = mix(drum + vec3(1.2 * x, -0.32, 0.0), vec3(x * sweep.x, sweep.y + 0.09, 0.0), t);
 		p += vec3(0.38 * jitter, 0.43 * jitter + 0.12 * ripple, -sweep.z * (0.60 + 0.18 * ripple)) * bow;
 		width = 0.21 + 0.14 * kick + 0.07 * bow;
-		gain = live ? (0.46 + 0.1 * ripple + 0.29 * kick) : 0.0;
+		gain = 0.46 + 0.1 * ripple + 0.29 * kick;
 		return p;
 	}
 	if (family < 3.5) {
 		width = 0.88 + 0.38 * kick;
-		gain = live ? 2.35 + kick : 0.0;
+		gain = 2.35 + kick;
 		return vec3((t * 2.0 - 1.0) * sweep.x, sweep.y + 0.12, 0.0);
 	}
 	// Iron filings draw into the magnet, then spit out of the passing contact line.
@@ -102,7 +102,11 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 void vertex() {
 	strip = vec2(2.0 * VERTEX.x - 1.0, VERTEX.z);
 	vec4 pos;
-	if (UV.x > 0.5 && UV.x < 1.5 && charge_radius > 0.0) {
+	if (pulse.y < 0.0 && ((UV.x > 1.5 && UV.x < 3.5) || UV.x > 6.5)) {
+		// Collapse the unused discharge, contact line and flare before rasterization.
+		pos = vec4(0.0, 0.0, -1.0, 1.0);
+		energy = 0.0;
+	} else if (UV.x > 0.5 && UV.x < 1.5 && charge_radius > 0.0) {
 		// The three coils join into one inclined ring. Keep its open centre readable from above.
 		float turn = TAU * (VERTEX.x + VERTEX.y) / 3.0;
 		float a = turn + sweep.z * pulse.z * 0.85;
@@ -117,7 +121,7 @@ void vertex() {
 		pos = MODELVIEW_MATRIX * vec4(0.0, sweep.y + 0.18, 0.0, 1.0);
 		float surge = pulse.z > 0.0 ? 1.0 - smoothstep(0.0, 0.21, pulse.y) : 0.0;
 		pos.xy += strip * vec2(2.85, 1.6) * (1.0 + surge * 0.45);
-		energy = pulse.y >= 0.0 ? pulse.w * (1.5 + surge) : 0.0;
+		energy = pulse.w * (1.5 + surge);
 	} else if (UV.x > 5.5) {
 		// A depth-tested halo gathers at the mast and dims as the charge leaves.
 		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);

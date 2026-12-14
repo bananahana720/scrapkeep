@@ -9,6 +9,7 @@ extends SceneTree
 # PLANT --plant-double-fill -> [60 Hz the next cut shows only its rim until the live edge clears]
 # PLANT --plant-open-ring -> [60 Hz arm 0 closes the charge ring on release]
 # PLANT --plant-soft-landing -> [60 Hz arm 0 bottoms out on release and kicks the jib back up]
+# PLANT --plant-stuck-rim -> [60 Hz the next cut shows only its rim until the live edge clears]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -245,7 +246,7 @@ func _check_sweeps(hz: int) -> void:
 	var soft := T.plant_active("--plant-soft-landing") and hz == 60
 	var rim_only := true
 	var overlap := 0.0
-	var queued := [false, false]
+	var rim_vertices := [0, 0]
 	var revealed := [false, false]
 	var spread := 0.0
 	var clear_tags := true
@@ -274,14 +275,18 @@ func _check_sweeps(hz: int) -> void:
 			if not h.is_live():
 				if cutting:
 					overlap += 1.0 / hz
-					queued[i] = true
+					rim_vertices[i] = h.painter().vertex_count("motion")
 					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
 					continue
-				if not warned[i] or queued[i]:
+				if not warned[i] or rim_vertices[i] > 0:
 					_check_floor(h.descriptor(), hz, i)
-					if queued[i]:
-						revealed[i] = true
-						queued[i] = false
+					if rim_vertices[i] > 0:
+						if hz == 60 and T.plant_active("--plant-stuck-rim"):
+							var stale: Dictionary = h.descriptor()
+							stale["outline_only"] = true
+							h.painter().paint(Threat.marks(stale, true), Threat.MOTION_LAYERS)
+						revealed[i] = h.painter().vertex_count("motion") > rim_vertices[i]
+						rim_vertices[i] = 0
 				warned[i] = true
 				if i == 1 and h.warn_fraction() > 0.60 and h.warn_fraction() < 0.83 and strokes[0].boom.visible:
 					var tip: Vector3 = _boss.ship.to_local(strokes[0].boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH))
