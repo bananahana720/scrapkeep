@@ -1,10 +1,14 @@
 extends SceneTree
 
+const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -26,6 +30,14 @@ func _run() -> void:
 	floor_body.add_child(collision)
 	floor_body.position.y = -1.0
 	root.add_child(floor_body)
+	var bank := StaticBody3D.new()
+	var face := CollisionShape3D.new()
+	face.shape = box
+	bank.add_child(face)
+	var up := Vector3(0.8, 0.6, 0.0)
+	var centre := Vector3.RIGHT * 100.0
+	bank.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), centre - up)
+	root.add_child(bank)
 	var dust := FxLibrary.build("roll_dust")
 	root.add_child(dust)
 	var contact := RollContact.new(dust)
@@ -36,7 +48,10 @@ func _run() -> void:
 	await physics_frame
 	for hz in [60, 90, 120]:
 		_flight(hz, contact, dust)
+		_water(hz, contact, dust)
+		_skips(hz, contact, dust, centre, up)
 	floor_body.free()
+	bank.free()
 	contact.free()
 	dust.free()
 	_landing_sand()
@@ -51,18 +66,107 @@ func _landing_sand() -> void:
 	var vfx := Vfx.new()
 	for node in [player, events, vfx]:
 		world.add_child(node)
-	player.setup(Tuning.new(), events, Vector3.UP)
-	vfx.setup({"root": world, "player": player, "events": events, "run": null, "camera": null})
+	var tuning := Tuning.new()
+	player.setup(tuning, events, Vector3.UP)
+	vfx.setup({"root": world, "player": player, "events": events, "run": null, "camera": null, "tuning": tuning})
 	var wake := vfx.root.get_node("Fx_roll_dust_0") as GPUParticles3D
 	var burst := vfx.root.get_node("Burst_dust_0") as CPUParticles3D
+	var mount := player.roll_node().get_parent() as Node3D
+	var shell := mount.get_node_or_null("RollGlass") as RollGlass
+	if t.check("the speed glass is on the same axle as the shell", shell != null):
+		_glass(mount, shell)
 	player.state.grounded = true
+	player.state.velocity = Vector3.FORWARD * 18.0
 	vfx.anticipation_coil(Vector3.ZERO, Vector3.UP, 0.5, Color.WHITE)
 	t.check("a landing kicks up the same sand as the wake", burst.visible and wake.material_override != null
 		and burst.material_override == wake.material_override)
+	events.landed.emit(23.0)
+	t.eq("a rolling landing has one pressure ring and no rising spokes", vfx.spawned.get("landed", 0), 1)
+	var rings := vfx.root.get_children().filter(func(node): return node is MeshInstance3D and node.visible and node.mesh is TorusMesh)
+	if t.eq("one ring in the scene", rings.size(), 1):
+		var mark: Vector3 = rings[0].global_position
+		t.check("the burst is low and falls behind the contact point", absf(mark.y) < 0.08 and mark.z > 0.25, str(mark))
+		t.check("the moving footprint is broad and pressed flat", rings[0].global_basis.x.length() > 0.9
+			and rings[0].global_basis.y.length() < 0.16)
+	events.landed.emit(4.2)
+	t.eq("a shallow ripple stays quiet", vfx.spawned.get("landed", 0), 1)
+	events.landed.emit(8.6)
+	t.eq("a bank rebound leaves its own expanding footprint", vfx.spawned.get("landed", 0), 2)
 	for i in int(Vfx.BURSTS.dust.pool):
 		vfx.burst("dust", Vector3.ONE, Color.WHITE, 4)
 	t.check("a recycled burst gets its own style back", burst.global_position == Vector3.ONE and burst.material_override == null)
+	vfx.clear()
+	var bank := Vector3(0.6, 0.8, 0.0)
+	var centre := Vector3(5.0, 3.0, -7.0)
+	player.state.contact_normal = bank
+	player.state.velocity = Vector3.ZERO
+	events.slammed.emit(centre, 1.0, bank.y)
+	events.landed.emit(22.0)
+	var shapes := vfx.root.get_children().filter(func(n): return n is MeshInstance3D and n.visible and n.material_override is ShaderMaterial)
+	if t.eq("one low shockfront even when the same drop reports landed", shapes.size(), 1):
+		var rim := shapes.front() as MeshInstance3D
+		t.check("the shockfront lies tangent to the bank below the rider", rim.mesh is TorusMesh
+			and rim.global_basis.y.normalized().is_equal_approx(bank) and rim.global_basis.y.length() < 0.2
+			and rim.global_position.distance_to(centre - bank * Tuning.RADIUS) < 0.08)
+	t.check("a vertical slam still presses out grit at the foot", wake.visible and wake.global_position.is_equal_approx(centre - bank * Tuning.RADIUS))
 	world.free()
+
+
+func _glass(mount: Node3D, glass: RollGlass) -> void:
+	t.check("the rider is clear at rest", not glass.visible)
+	glass.show_speed(6.0, false)
+	var half: float = glass.get_instance_shader_parameter("strength")
+	glass.show_speed(18.0, false)
+	var full: float = glass.get_instance_shader_parameter("strength")
+	t.check("the canopy comes in as the shell gathers speed", glass.visible and half > 0.0 and full > half)
+	var roll := RollResponse.new()
+	roll.kind = RollResponse.BASALT
+	roll.weight = 0.75
+	roll.gear = 3
+	roll.vault = 0.8
+	glass.show_speed(18.0, false, roll)
+	var trim: Vector4 = glass.get_instance_shader_parameter("fittings")
+	t.check("the rotating brass registers gear, heft and vault", trim.x == 0.75 and trim.y == 3.0 and trim.z > 0.0 and trim.w == 0.0)
+	t.eq("hot stone shows warm enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.BASALT])
+	roll.clear()
+	roll.kind = RollResponse.CLOUD
+	roll.diving = true
+	glass.show_speed(22.0, false, roll)
+	trim = glass.get_instance_shader_parameter("fittings")
+	t.check("a plunge glows without carrying old gear", trim.w > 0.0 and trim.x == 0.0 and trim.y == 0.0 and trim.z == 0.0)
+	t.eq("cloud deck shows ice enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.CLOUD])
+	var stamps := {}
+	roll.wind = 0.8
+	roll.wind_phase = 0.35
+	roll.compression = 0.55
+	roll.drift = 0.7
+	roll.normal = Vector3(-0.8, 0.6, 0.0)
+	for pilot in ClassDef.all():
+		glass.show_speed(18.0, false, roll, pilot)
+		var stamp: int = glass.mesh.material.get_shader_parameter("stamp")
+		t.check(pilot.display_name + " carries the pilot mark in their own colour", stamp >= 0 and not stamps.has(stamp)
+			and glass.mesh.material.get_shader_parameter("pilot_ink") == pilot.color)
+		stamps[stamp] = true
+	var wind: Vector4 = glass.get_instance_shader_parameter("airflow")
+	t.check("wind, compression and slip reach the glass together", wind.is_equal_approx(Vector4(0.8, 0.35, 0.55, 0.7)))
+	t.eq("the loaded edge follows the sloping ground", glass.get_instance_shader_parameter("pressure_axis"), roll.normal)
+	roll.wind = 0.0
+	glass.show_speed(0.0, false, roll)
+	t.check("a vertical landing keeps the compression readable", glass.visible)
+	glass.show_speed(0.0, true, roll)
+	t.check("reduced motion still clears a vertical impact", not glass.visible)
+	roll.clear()
+	glass.show_speed(18.0, false, roll)
+	t.check("a cleared cockpit has no former mark or wind", glass.mesh.material.get_shader_parameter("stamp") == -1
+		and glass.get_instance_shader_parameter("airflow") == Vector4.ZERO)
+	mount.rotate_x(PI * 0.6)
+	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))
+	glass.show_speed(18.0, true)
+	t.check("reduced motion leaves the window clear", not glass.visible)
+	glass.show_speed(18.0, false)
+	glass.show_speed(0.0, false)
+	t.check("coming to rest leaves no tint", not glass.visible)
+	mount.basis = Basis.IDENTITY
 
 
 func _diameter(contact: RollContact) -> float:
@@ -141,3 +245,78 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 	contact.clear()
 	t.check(label + "stage reset clears both reads", not contact.visible and not dust.visible)
 	t.check(label + "a paused frame cannot restart the wake", not contact.step(0.0, at, state) and not dust.visible)
+
+
+func _skips(hz: int, contact: RollContact, dust: GPUParticles3D, centre: Vector3, normal: Vector3) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var state := BallState.new()
+	state.velocity = Vector3.FORWARD * 11.0
+	state.grounded = true
+	state.contact_normal = normal
+	contact.step(dt, centre + normal, state)
+	state.grounded = false
+	state.contact_normal = Vector3.UP
+	var foot := centre
+	for frame in roundi(hz * 0.2):
+		foot += state.velocity * dt
+		contact.step(dt, foot + normal * 1.28, state)
+	t.check(label + "a close skip keeps a fine spray on the bank", dust.visible
+		and dust.global_position.distance_to(foot) < 0.01 and dust.get_instance_shader_parameter("scrape") > 0.40)
+	t.check(label + "the spray cannot ground or redirect the rider", not state.grounded and state.velocity == Vector3.FORWARD * 11.0)
+	var last := dust.global_position
+	contact.step(dt, foot + normal * 1.62 + state.velocity * dt, state)
+	t.eq(label + "a clear gap releases the bank", dust.global_position, last)
+	contact.clear()
+	contact.step(dt, foot + normal * 1.28, state)
+	t.check(label + "a flyby cannot start a scrape without contact", not dust.visible)
+	contact.clear()
+
+
+func _water(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
+	var dt := 1.0 / hz
+	var label := "%d Hz " % hz
+	var state := BallState.new()
+	var roll := RollResponse.new()
+	var at := Vector3.UP * Tuning.RADIUS
+	roll.contact = true
+	contact.step(dt, at, state, roll)
+	var size := _diameter(contact)
+	var opacity := _opacity(contact)
+	roll.weight = 1.0
+	contact.step(dt, at, state, roll)
+	t.check(label + "a heavier shell has a broader, darker footprint", _diameter(contact) > size and _opacity(contact) > opacity)
+	roll.kind = RollResponse.WATER
+	roll.point = Vector3.UP * 0.5
+	state.velocity = Vector3.DOWN * 15.0
+	contact.step(dt, at, state, roll)
+	t.check(label + "a vertical entry throws spray at the surface", dust.visible and dust.global_position == roll.point
+		and contact.get_instance_shader_parameter("water") and contact.global_position == roll.point)
+	t.eq(label + "the wake matches the wet surface", dust.material_override.get_shader_parameter("finish"), RollResponse.WATER)
+	roll.contact = false
+	for i in roundi(0.4 * hz):
+		contact.step(dt, at + Vector3.UP, state, roll)
+	t.check(label + "leaving water restores ground projection and the spray dies", not contact.get_instance_shader_parameter("water")
+		and contact.global_position.is_zero_approx() and not dust.visible)
+	contact.clear()
+	roll.clear()
+	roll.contact = true
+	roll.kind = RollResponse.WATER
+	state.velocity = Vector3.FORWARD * 18.0
+	var fx := WorldFx.install(root, 1)
+	fx.steer_wake(at, 0.12, state.velocity, true)
+	contact.step(dt, at, state, roll)
+	t.check(label + "a sheet supplies the spray while the shadow follows", contact.visible
+		and fx.wake.any(func(p): return p.emitting) and not dust.visible)
+	fx.free()
+	roll.kind = RollResponse.CINDER
+	contact.press(roll, 1.0)
+	t.check(label + "even a planted slam scatters the local surface", dust.visible
+		and dust.material_override.get_shader_parameter("finish") == RollResponse.CINDER)
+	state.velocity = Vector3.ZERO
+	for i in roundi(0.40 * hz) - 1:
+		contact.step(dt, at, state, roll)
+	t.check(label + "grit finishes its arc while the ball is planted", dust.visible)
+	contact.step(dt, at, state, roll)
+	t.check(label + "no extra frame of grit after the arc", not dust.visible)
+	contact.clear()

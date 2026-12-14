@@ -7,6 +7,7 @@ const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.g
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
 const LOAD_SPARK_TIME := 0.28
@@ -177,6 +178,7 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	_cast_wake = _node("HarpoonWake", wake)
 	_load_sparks = _node("LoadSparks", wake)
 	_bracket_material = _material(true)
+	_bracket_material.vertex_color_use_as_albedo = true
 	brackets = _node("LockBrackets", _bracket_material)
 	_ring_material = _material(true)
 	post_ring = _node("PostRing", _ring_material)
@@ -367,7 +369,7 @@ func step(delta: float) -> void:
 	_smash_age = _smash_age + delta if smash else 0.0
 	_draw_cable(kit, ball, smash, delta)
 	_draw_wires()
-	_draw_lock(kit)
+	_draw_lock(kit, ball)
 	_draw_latch(kit, ball, delta, snap)
 	_draw_swing_arc(snap, ball)
 	_draw_pop()
@@ -1019,7 +1021,7 @@ func _draw_hanger(centre: Vector3, delta: float) -> void:
 	_ribbon(mesh, clamp_at - along + grip, clamp_at + along + grip, 0.0, CLAMP_RADIUS, _hanger_ink, 2)
 
 
-func _draw_lock(kit) -> void:
+func _draw_lock(kit, ball: Vector3) -> void:
 	var mesh: ImmediateMesh = brackets.mesh
 	mesh.clear_surfaces()
 	var casting := cast_progress < 1.0
@@ -1038,15 +1040,35 @@ func _draw_lock(kit) -> void:
 	var right := lens.global_basis.x
 	var up := lens.global_basis.y
 	var width := MARK_PX * depth / focal_px(lens)
+	# Project the cage into the socket plane. Close around the true target
+	# before the corners touch the uprights, retaining a legible minimum.
+	var centre := lens.to_local(ball)
+	var socket := lens.to_local(at)
+	var offset := Vector2.ZERO
+	var rim := 0.0
+	if centre.z < -Tuning.RADIUS and socket.z < 0.0:
+		var scale := socket.z / centre.z
+		var gap := socket - centre * scale
+		offset = Vector2(gap.x, gap.y)
+		rim = Tuning.RADIUS * scale
+		var room := maxf(absf(gap.x) - 1.20 * rim, absf(gap.y) - 1.40 * rim)
+		half = minf(half, maxf(9.0 * width, room - width))
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for corner in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
 		var tip: Vector3 = at + (right * corner.x + up * corner.y) * half
 		var reach := half * BRACKET_TICK * 2.0
+		if rim > 0.0:
+			# Fade only the crossing corner. A lock directly over the pilot stays readable.
+			var edge: Vector2 = offset + corner * half
+			var outside := smoothstep(1.05, 1.34, edge.length() / rim)
+			var direct := 1.0 - smoothstep(0.70, 1.12, offset.length() / rim)
+			mesh.surface_set_color(Color(Color.WHITE, maxf(outside, direct)))
 		_bar(mesh, tip, tip - right * corner.x * reach, up, width)
 		_bar(mesh, tip, tip - up * corner.y * reach, right, width)
 	if casting:
 		mesh.surface_end()
 		return
+	mesh.surface_set_color(Color.WHITE)
 	var lock_grip := String(kit.aim.get("grip", ""))
 	if lock_grip == "flail":
 		_hook_mark(mesh, at - up * half * HOOK_DROP, right, up, half * HOOK_SIZE, width)

@@ -27,6 +27,9 @@ const ROLL_LIFT := 0.12
 const ROLL_LEAD_M := 2.1
 const ROLL_LEAD_RATE := 7.0
 const TURN_LEAD_M := 1.1
+const EXIT_LEAD_M := 2.22
+const EXIT_LOOK_S := 0.54
+const EXIT_RELEASE_S := 0.56
 const LOOK_HOLD := 0.65
 const ROLL_FOLLOW_GAIN := 11.0
 const FALL_SPEED := -8.0
@@ -42,6 +45,7 @@ const TIGHT_ARM := 4.0
 const TIGHT_FULL := 1.5
 const TIGHT_LIFT := 0.6
 const MAX_ARM_PITCH := -1.5
+const WORLD_BIT := 1
 const CAMERA_BODY_BIT := 8
 const PROBE_RADIUS := 0.3
 const LIFT_GAIN := 0.3
@@ -110,6 +114,8 @@ var _glance_from := Vector2.ZERO
 var _glance_drift := 0.0
 var _look_ahead := Vector3.ZERO
 var _look_hold := 0.0
+var _wall_ray := PhysicsRayQueryParameters3D.new()
+var _exit_side := 0.0
 
 
 static func camera_body() -> AnimatableBody3D:
@@ -130,8 +136,9 @@ func setup(target_ref, tuning_ref) -> void:
 	_query.shape = probe
 	arm.spring_length = 8.0
 	arm.margin = 0.25
-	arm.collision_mask = 1 | CAMERA_BODY_BIT
+	arm.collision_mask = WORLD_BIT | CAMERA_BODY_BIT
 	_query.collision_mask = arm.collision_mask
+	_wall_ray.collision_mask = WORLD_BIT
 	add_child(arm)
 	# The arm rewrites its direct child's transform every physics tick, so shake and
 	# roll go on a grandchild; writing them on the arm's child snapped the camera to
@@ -206,6 +213,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_previous_velocity = target.state.velocity
 	_look_ahead = Vector3.ZERO
 	_look_hold = 0.0
+	_exit_side = 0.0
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
@@ -433,6 +441,27 @@ func _roll_framing(speed: float) -> float:
 	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
 
 
+# Follow the open side of an approaching bank before velocity turns at contact.
+# Ignore level ground and a head-on wall with no clear exit.
+func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
+	if not is_inside_tree() or travel.dot(-yaw_basis().z) < 6.0:
+		return 0.0
+	var heading := travel.normalized()
+	var reach := minf(travel.length() * EXIT_LOOK_S, 9.0)
+	_wall_ray.from = ball
+	_wall_ray.to = ball + heading * reach
+	var face := get_world_3d().direct_space_state.intersect_ray(_wall_ray)
+	if face.is_empty():
+		return 0.0
+	var normal: Vector3 = face.normal
+	if absf(normal.y) >= 0.84 or normal.is_zero_approx():
+		return 0.0
+	var tangent := heading.slide(Vector3(normal.x, 0.0, normal.z).normalized())
+	var side := tangent.dot(right)
+	var bank := (1.0 - smoothstep(0.68, 0.84, absf(normal.y))) * smoothstep(0.14, 0.38, absf(side))
+	return signf(side) * bank * (1.0 - smoothstep(0.38, 1.0, ball.distance_to(face.position) / reach))
+
+
 func _process(delta: float) -> void:
 	if target == null:
 		return
@@ -442,6 +471,7 @@ func _process(delta: float) -> void:
 	var fraction := SpeedTier.fraction(velocity.length(), tuning.f("cruise"))
 	shoulder_blend = move_toward(shoulder_blend, clampf(shoulder_target, 0.0, 1.0), SHOULDER_RATE * delta)
 
+	var ball: Vector3 = target.shown_position()
 	var right := yaw_basis().x
 	var shoulder := right * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
@@ -455,9 +485,14 @@ func _process(delta: float) -> void:
 		var lead := LOOK_AHEAD_MAX_M * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
 		lead_target = flat_vel.normalized() * lerpf(lead, ROLL_LEAD_M, rolling) * (1.0 - shoulder_blend)
 	var lead_rate := lerpf(LOOK_AHEAD_RATE, ROLL_LEAD_RATE, rolling)
-	_look_hold = maxf(0.0, _look_hold - delta)
 	# Slide the pivot into the exit. Yaw also drives steering, so leave it to the player.
-	if rolling > 0.0 and _look_hold <= 0.0 and not glancing():
+	var automatic := rolling > 0.0 and _look_hold <= 0.0 and not glancing() and shoulder_target <= 0.0
+	_look_hold = maxf(0.0, _look_hold - delta)
+	var load_gain := 0.0
+	var carve := 0.0
+	if automatic:
+		if target.has_method("heft"):
+			load_gain = smoothstep(1.0, 3.2, target.heft()) * rolling * _comfort_scale()
 		var turn := flat_vel.dot(right) / flat_speed
 		if target.state.grounded:
 			var bank_side: float = target.state.contact_normal.dot(right)
@@ -466,8 +501,18 @@ func _process(delta: float) -> void:
 		var weight := rolling * smoothstep(0.12, 0.44, absf(turn)) * _comfort_scale()
 		lead_target += right * signf(turn) * TURN_LEAD_M * weight
 		lead_rate += 8.0 * weight
+		if target.state.carving and target.state.grounded:
+			carve = signf(turn) * weight
+		var side := _bank_exit(ball, flat_vel, right)
+		var rate := 4.6 if absf(side) > absf(_exit_side) else 1.0 / EXIT_RELEASE_S
+		_exit_side = move_toward(_exit_side, side, rate * delta)
+		var exit_weight := absf(_exit_side) * rolling * _comfort_scale()
+		lead_target += right * (signf(_exit_side) * EXIT_LEAD_M - lead_target.dot(right)) * exit_weight
+		lead_rate += 6.0 * exit_weight
+	else:
+		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = target.shown_position() + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
+	var anchor: Vector3 = ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
 	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
@@ -484,6 +529,7 @@ func _process(delta: float) -> void:
 	# A running drop still widens the lens. Keep the shell low in the picture
 	# by lifting the arm independently of the player's aim.
 	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
+	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
 	var profile_ease := 1.0 - exp(-PROFILE_EASE * delta)
 	_pitch_bias = lerpf(_pitch_bias, clampf(bias_target, -BIAS_LIMIT, BIAS_LIMIT), profile_ease)
@@ -511,7 +557,7 @@ func _process(delta: float) -> void:
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
 	var roll_cap := float(feel["roll_cap"])
-	var bank := -accel.dot(right) * float(feel["roll_gain"])
+	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.48
 	var bank_rate := 8.0
 	# Ignore shallow ripples and carry the bank across short skips off a wall.
 	var bank_weight := rolling * _comfort_scale()
