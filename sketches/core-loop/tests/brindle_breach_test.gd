@@ -7,11 +7,13 @@ extends SceneTree
 # PLANT --plant-stuck-light -> [60 Hz removing the arena restores the stage lights]
 # PLANT --plant-covered-glass -> [1280 wide the objective clears the lifted cockpit]
 # PLANT --plant-centred-toast -> [the scrap toast leaves the centre of the boss plate clear]
+# PLANT --plant-centred-kit -> [the kit stays clear while the objective is hidden]
 # PLANT --plant-no-splinters -> [60 Hz the panes burst out at the breaking blow and clear before Furnace]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Icons := preload("res://src/ui/icons.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -175,18 +177,29 @@ func _exercise(hz: int) -> void:
 		_env.ambient_light_color.is_equal_approx(_stage_ambient) and _fill.light_color.is_equal_approx(_stage_fill))
 
 
+func _notice(hud) -> Rect2:
+	await process_frame
+	await process_frame
+	for label in hud.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text == hud.toast_on_screen() and label.text != "":
+			return label.get_global_rect()
+	return Rect2()
+
+
 func _check_sightline() -> void:
 	var hud = _game.hud
 	hud.launch_card.hide()
 	hud.clear_toasts()
-	hud.toast_kind("scrap_lost")
-	await process_frame
-	await process_frame
-	var warning := Rect2()
-	for label in hud.find_children("*", "Label", true, false):
-		if label.is_visible_in_tree() and label.text == hud.toast_on_screen() and label.text != "":
-			warning = label.get_global_rect()
+	hud.confirm_kit("Kit taken", Icons.shape("diamond"), Color.WHITE)
+	var kit := await _notice(hud)
 	var centre: float = hud.piece_rects().top[2].get_center().x
+	if T.plant_active("--plant-centred-kit"):
+		kit.position.x = centre - kit.size.x * 0.5
+	_t.check("the kit stays clear while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
+		and kit.has_area() and kit.end.x < centre, "kit %s against the plate centre %.1f" % [kit, centre])
+	hud.clear_toasts()
+	hud.toast_kind("scrap_lost")
+	var warning := await _notice(hud)
 	if T.plant_active("--plant-centred-toast"):
 		warning.position.x = centre - warning.size.x * 0.5
 	_t.check("the scrap toast leaves the centre of the boss plate clear", warning.has_area() and warning.end.x < centre,
