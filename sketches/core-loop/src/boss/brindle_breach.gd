@@ -39,8 +39,8 @@ func build(seat: Vector3, cached: Callable) -> void:
 	_piece("Piston", cached.call("cockpit_piston", _piston), steel)
 	_crown = _piece("Crown", cached.call("cockpit_crown", _lid), steel)
 	_guarded = FlashGuard.on
-	var hot := Palette.solid(Color.WHITE, FlashGuard.spike(1.2, 2.6), false)
-	hot.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	var hot := Palette.solid(Color.WHITE, FlashGuard.spike(0.55, 1.24), false)
+	hot.emission = Palette.ANCIENT
 	hot.vertex_color_use_as_albedo = true
 	hot.vertex_color_is_srgb = true
 	_glass = _piece("PressureGlass", cached.call("cockpit_glass", _lens), hot)
@@ -75,7 +75,7 @@ func step(open: bool, cracked: bool, seconds: float, calm: bool, delta: float) -
 		return
 	if _guarded != FlashGuard.on:
 		_guarded = FlashGuard.on
-		_glass.material_override.emission_energy_multiplier = FlashGuard.spike(1.2, 2.6)
+		_glass.material_override.emission_energy_multiplier = FlashGuard.spike(0.55, 1.24)
 	if open != _open or (open and cracked != _crack.visible):
 		_burst = VENT_TIME if open and not calm and not FlashGuard.on else 0.0
 		_open = open

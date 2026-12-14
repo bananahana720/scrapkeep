@@ -45,7 +45,8 @@ static func touchdown(hazard) -> float:
 		return 0.0
 	var t: float = hazard.age - hazard.warn_seconds
 	# The load hits the stops on release and springs back once, before the long sweep.
-	return smoothstep(-0.045, 0.008, t) - 1.36 * smoothstep(0.05, 0.15, t) + 0.36 * smoothstep(0.15, 0.32, t)
+	return smoothstep(-0.05, 0.006, t) - 1.82 * smoothstep(0.068, 0.17, t) \
+		+ 0.94 * smoothstep(0.17, 0.32, t) - 0.12 * smoothstep(0.32, 0.43, t)
 
 
 static func counterweight(port, starboard) -> float:
@@ -76,7 +77,9 @@ func deploy(mast: Vector3, head: Vector3, hazard, calm: bool, brace := Vector3.Z
 		visible = false
 		return mast
 	var span := head - mast
-	span.y = maxf(1.65, span.y + 1.65)
+	span.y = maxf(1.65, span.y + 1.0)
+	if is_instance_valid(hazard) and not hazard.is_live() and not hazard.is_done():
+		span.y -= 3.1 * smoothstep(2.0, 4.4, mast.y - head.y) * (1.0 - smoothstep(0.48, 0.65, hazard.warn_fraction()))
 	span = span.limit_length(10.2 + 4.2 * smoothstep(-3.5, 0.0, head.y - mast.y)) * reach
 	if not calm:
 		span += carry + brace - Vector3.UP * (0.65 * compression(hazard) + 1.48 * touchdown(hazard))
