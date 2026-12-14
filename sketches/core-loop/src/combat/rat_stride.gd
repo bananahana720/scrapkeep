@@ -2,15 +2,18 @@ extends "res://src/combat/planted_stride.gd"
 
 const SOLES := [Vector3(-0.46, -1.5, 0.04), Vector3(0.46, -1.5, 0.04)]
 
+var ears := Transform3D.IDENTITY
 var _root: Node3D
+var _claws: MeshInstance3D
 var _paws: Array[MeshInstance3D] = []
 var _last := Vector3.INF
 var _loaded := false
 
 
-func _init(root: Node3D, boot: Mesh) -> void:
+func _init(root: Node3D, boot: Mesh, claws: MeshInstance3D) -> void:
 	super(SOLES, 1.08, 0.44, Vector2(0.23, 0.17))
 	_root = root
+	_claws = claws
 	for index in 2:
 		var paw := MeshInstance3D.new()
 		paw.name = "LeftPaw" if index == 0 else "RightPaw"
@@ -24,6 +27,9 @@ func _init(root: Node3D, boot: Mesh) -> void:
 func reset() -> void:
 	_last = Vector3.INF
 	_loaded = false
+	_claws.set_blend_shape_value(0, 0.0)
+	_claws.set_blend_shape_value(1, 0.0)
+	ears = Transform3D.IDENTITY
 	super()
 
 
@@ -43,6 +49,13 @@ func pose(delta: float, at: Vector3, running: bool, brace: float, trail: float, 
 	var motion := at - _last if _last.is_finite() else Vector3.ZERO
 	_last = at
 	advance(delta, motion, _root.global_transform, amount if running else 0.0)
+	if _mix > 0.0:
+		var swing := -cos(PI * _phase) * _mix
+		_claws.set_blend_shape_value(0, maxf(swing, 0.0))
+		_claws.set_blend_shape_value(1, maxf(-swing, 0.0))
+		var dip := cos(TAU * (_phase - 0.16)) * _mix
+		var roll := cos(PI * (_phase - 0.16)) * _mix
+		ears = Transform3D(Basis(Vector3.BACK, 0.26 * roll) * Basis(Vector3.RIGHT, -0.42 * dip), Vector3.DOWN * 0.13 * dip)
 
 
 func _place(index: int, point: Vector3, roll: float) -> void:

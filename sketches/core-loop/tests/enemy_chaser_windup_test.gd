@@ -118,9 +118,15 @@ func _samples() -> void:
 
 
 func _stride(rate: int) -> void:
+	var enemy = _spawn()
+	var claws := enemy.find_child("ChaserClaws", true, false) as MeshInstance3D
 	var frame := Node3D.new()
 	root.add_child(frame)
-	var boots := RatStride.new(frame, null)
+	var boots := RatStride.new(frame, null, claws)
+	var arms := claws.mesh.surface_get_blend_shape_arrays(0)
+	var reaches := [false, false]
+	var lagged := 0
+	var since_plant := 0.0
 	var left: Node3D = frame.get_node("LeftPaw")
 	var right: Node3D = frame.get_node("RightPaw")
 	var delta := 1.0 / rate
@@ -132,6 +138,22 @@ func _stride(rate: int) -> void:
 	for tick in rate * 2:
 		frame.position.z -= 4.8 * delta
 		boots.pose(delta, frame.position, true, 0.0, 0.0, 1.0)
+		if tick * delta > 0.25:
+			var lead := int(right.position.z > left.position.z)
+			if claws.get_blend_shape_value(lead) > 0.97:
+				var forward := 1.0 if lead == 1 else -1.0
+				var tips := Vector2.ZERO
+				for point in arms[lead][Mesh.ARRAY_VERTEX]:
+					if point.x * forward > 0.6:
+						tips.x = minf(tips.x, point.z)
+					elif point.x * forward < -0.6:
+						tips.y = maxf(tips.y, point.z)
+				reaches[lead] = tips.x < -0.9 and tips.y > 0.6 and claws.get_blend_shape_value(1 - lead) == 0.0
+				since_plant = 0.0
+			elif since_plant < 0.05 and boots.ears.origin.y < -0.12:
+				lagged += 1
+				since_plant = INF
+			since_plant += delta
 		if tick * delta < 0.25 or absf(left.position.y - right.position.y) < 0.3:
 			continue
 		var planted := int(right.position.y < left.position.y)
@@ -145,13 +167,18 @@ func _stride(rate: int) -> void:
 			and (boots.weight.x < -0.14 if planted == 0 else boots.weight.x > 0.14)
 	_t.check("%d Hz rat steps carry the shell over the planted paw" % rate, changes >= 7 and loaded and drift < 0.005,
 		"supports %d, drift %.4f m" % [changes, drift])
+	_t.check("%d Hz shoulders reach opposite the paws and ears dip after landing" % rate,
+		reaches.all(func(reach): return reach) and lagged >= 6, "arms %s lag %d" % [reaches, lagged])
 	boots.pose(delta, frame.position, false, 0.0, 1.0, 1.0)
+	_t.check("%d Hz pounce clears shoulder swing and ear lag" % rate, boots.ears == Transform3D.IDENTITY
+		and claws.get_blend_shape_value(0) == 0.0 and claws.get_blend_shape_value(1) == 0.0)
 	_t.check("%d Hz paws trail the pounce" % rate, left.position.z > 0.5 and right.position.z > 0.9
 		and right.position.y > left.position.y and left.position.y > -1.4)
 	boots.reset()
 	_t.check("%d Hz reset clears stride and kick" % rate, left.position == RatStride.SOLES[0]
 		and right.position == RatStride.SOLES[1] and boots.weight == Vector3.ZERO)
 	frame.free()
+	enemy.free()
 
 
 func _cycle() -> void:

@@ -298,9 +298,9 @@ static func _ensure_visual_assets() -> void:
 		if _shell_mesh == null:
 			_shell_mesh = _build_mortar_mesh()
 	if _shell_body_mat == null:
-		var body_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
-		body_mat.roughness = 0.56
-		body_mat.metallic = 0.44
+		var body_mat := Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.8, 5.8))
+		body_mat.roughness = 0.28
+		body_mat.metallic = 0.16
 		_shell_body_mat = body_mat
 	if _shell_band_mat == null:
 		_shell_band_mat = Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.7, 1.45))
@@ -313,10 +313,10 @@ static func _ensure_visual_assets() -> void:
 	if _trail_mesh == null:
 		_trail_mesh = _build_trail_mesh()
 	if _trail_mat == null:
-		_trail_mat = Palette.unshaded(Color(Palette.HAZARD, Enemy.FlashGuard.alpha(0.58)))
+		_trail_mat = Palette.unshaded(Color(Palette.HAZARD, Enemy.FlashGuard.alpha(0.78)))
 		_trail_mat.emission_enabled = true
 		_trail_mat.emission = Palette.HAZARD
-		_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.45, 0.95)
+		_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.45, 3.2)
 	if _returned_trail_mat == null:
 		_returned_trail_mat = Palette.unshaded(Color(Palette.AMBER.lerp(Palette.SAND, 0.25), Enemy.FlashGuard.alpha(0.72)))
 		_returned_trail_mat.emission_enabled = true
