@@ -2,6 +2,8 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WakingBurrow := preload("res://src/boss/waking_burrow.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const WakingMantle := preload("res://src/boss/waking_mantle.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -98,6 +100,7 @@ static func _has_parts(scene: Node, parts: Array) -> bool:
 func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	process_priority = 10
 	get_tree().process_frame.connect(_restore_frame)
+	module.ctx.events.boss_attack_telegraphed.connect(_dress_lane)
 	base = base_scene
 	kit = kit_scene
 	base.name = "WakingBase"
@@ -365,6 +368,18 @@ func _exit_tree() -> void:
 	if get_tree().process_frame.is_connected(_restore_frame):
 		get_tree().process_frame.disconnect(_restore_frame)
 	dismiss_intro_card()
+
+
+func _dress_lane(id: String, _warn: float) -> void:
+	# A combo can repeat the same attack id while the previous seam is cooling.
+	for i in range(module.attacks.size() - 1, -1, -1):
+		var hazards: Array = module.attacks[i].hazards
+		if hazards.is_empty():
+			continue
+		var h := hazards.back() as Hazard
+		if is_instance_valid(h) and h.attack_id == id and h.shape == Hazard.Shape.LANE:
+			WakingBurrow.new().attach(h, module.floor_bodies().get(module.top_floor(), module.pad))
+			return
 
 
 func _restore_frame() -> void:

@@ -9,7 +9,6 @@ const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd"
 const Hazard := preload("res://src/boss/hazard.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const WakingBurrow := preload("res://src/boss/waking_burrow.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
@@ -399,8 +398,6 @@ func _lay_pending() -> void:
 	ctx.root.add_child(h)
 	(item["attack"]["hazards"] as Array).append(h)
 	AttackRupture.attach(h, d["family"])
-	if h.shape == Hazard.Shape.LANE and is_instance_valid(_arena_dress):
-		WakingBurrow.new().attach(h, _floor_bodies.get(top_floor(), pad))
 	_warned(String(d["id"]), h.warn_seconds)
 
 
