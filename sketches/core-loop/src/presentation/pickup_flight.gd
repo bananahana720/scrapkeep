@@ -108,11 +108,13 @@ func step(delta: float, ball: Vector3, view: Basis, governed: Vector3) -> void:
 		if group.age >= group.lifetime():
 			_packets.remove_at(i)
 			continue
+		# Keep the whole handful in reach as the player rolls away.
+		var from := ball + (group.origin - ball).limit_length(4.0) + Vector3.UP * 0.25
 		for j in group.scrap:
-			if _fly(group, j * 2, _plates, plates, ball, view, governed):
+			if _fly(group, j * 2, _plates, plates, from, ball, view, governed):
 				plates += 1
 		for j in group.cogs:
-			if _fly(group, j * 2 + 1, _gears, gears, ball, view, governed):
+			if _fly(group, j * 2 + 1, _gears, gears, from, ball, view, governed):
 				gears += 1
 	_plates.visible_instance_count = plates
 	_gears.visible_instance_count = gears
@@ -120,7 +122,7 @@ func step(delta: float, ball: Vector3, view: Basis, governed: Vector3) -> void:
 	visible = not _packets.is_empty()
 
 
-func _fly(group: Packet, rank: int, mesh: MultiMesh, slot: int, ball: Vector3, view: Basis, governed: Vector3) -> bool:
+func _fly(group: Packet, rank: int, mesh: MultiMesh, slot: int, from: Vector3, ball: Vector3, view: Basis, governed: Vector3) -> bool:
 	var age := group.age - rank * LAUNCH_STEP
 	var hang := THROW + rank * (STAGGER - LAUNCH_STEP)
 	var landed := age - hang - RETURN
@@ -131,8 +133,6 @@ func _fly(group: Packet, rank: int, mesh: MultiMesh, slot: int, ball: Vector3, v
 	var side := cos(angle)
 	var aim := (view.z + view.y * 0.76 + view.x * side * 1.05).normalized()
 	var end := ball + aim * Tuning.RADIUS
-	# Keep the arc in reach of a fast, turning ball without ever moving the ball.
-	var from := ball + (group.origin - ball).limit_length(4.0) + Vector3.UP * 0.25
 	var arc := Vector3(side * (3.0 + 0.18 * rank), 2.65 + 1.05 * sin(angle * 2.3 + 0.9), sin(angle) * 2.2)
 	var tip := minf(age, hang + RETURN)
 	var at := _point(tip, hang, from, arc, end)
@@ -161,7 +161,7 @@ func _fly(group: Packet, rank: int, mesh: MultiMesh, slot: int, ball: Vector3, v
 	var axes := view * tilt * Basis(Vector3.BACK, spin)
 	var radius := (0.42 + cog * 0.075) * governed.y * smoothstep(0.0, 0.10, age) * (1.0 - 0.62 * pow(pull, 6.0))
 	mesh.set_instance_transform(slot, Transform3D(axes.scaled(Vector3.ONE * radius), at))
-	mesh.set_instance_custom_data(slot, Color(cog, spin, FlashGuard.whiten(1.0), FlashGuard.info(governed.x)))
+	mesh.set_instance_custom_data(slot, Color(cog, sin(spin * 2.0), FlashGuard.whiten(1.0), FlashGuard.info(governed.x)))
 	return true
 
 

@@ -3,7 +3,8 @@ extends RefCounted
 # Each contour gives the next step in the stamping, from the back edge to the hub.
 # UV2 carries the finish from dark cut metal through enamel to the polished bevel.
 const EDGE := [
-	[1.0, -0.20, 0.0], [1.0, 0.03, 0.16], [0.91, 0.04, 0.0], [0.82, 0.14, 1.0],
+	# Only the inner half of the bevel catches light. The rest is dark cut metal.
+	[1.0, -0.20, 0.0], [1.0, 0.04, -1.0], [0.82, 0.14, 1.0],
 ]
 const HUB := [
 	[0.52, 0.14, 0.57], [0.45, 0.18, 1.0], [0.34, 0.18, 0.67],
@@ -23,10 +24,10 @@ static func cog() -> ArrayMesh:
 	var rim: Array[Vector2] = []
 	var hub: Array[Vector2] = []
 	for tooth in 8:
+		hub.append(Vector2.from_angle(tooth * TAU / 8.0))
 		for side in [-0.32, -0.19, 0.19, 0.32]:
 			var radial := Vector2.from_angle((tooth + float(side)) * TAU / 8.0)
 			rim.append(radial * (1.0 if absf(side) < 0.2 else 0.76))
-			hub.append(radial)
 	return _stamp(rim, hub)
 
 
@@ -37,15 +38,19 @@ static func _stamp(rim: Array, hub: Array) -> ArrayMesh:
 	for band in range(1, rows.size()):
 		var from := hub if band > EDGE.size() else rim
 		var to := hub if band >= EDGE.size() and not hub.is_empty() else rim
-		for i in rim.size():
-			var j := (i + 1) % rim.size()
+		# Four points define a tooth, but its matching hub facet needs only one.
+		var ratio := float(to.size()) / from.size()
+		for i in from.size():
+			var j := (i + 1) % from.size()
+			var a := int(i * ratio)
+			var b := int(j * ratio)
 			_vertex(tool, from[i], rows[band - 1])
 			_vertex(tool, from[j], rows[band - 1])
-			_vertex(tool, to[i], rows[band])
-			if rows[band][0] > 0.0:
-				_vertex(tool, to[i], rows[band])
+			_vertex(tool, to[a], rows[band])
+			if a != b and rows[band][0] > 0.0:
+				_vertex(tool, to[a], rows[band])
 				_vertex(tool, from[j], rows[band - 1])
-				_vertex(tool, to[j], rows[band])
+				_vertex(tool, to[b], rows[band])
 	tool.index()
 	return tool.commit()
 

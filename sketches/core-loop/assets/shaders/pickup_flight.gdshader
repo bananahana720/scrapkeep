@@ -7,6 +7,7 @@ void vertex() {
 	piece = INSTANCE_CUSTOM;
 	if (piece.x == 2.0) {
 		// The midpoint is sampled from the same accelerating arc as the metal.
+		VERTEX.x *= 1.0 - UV.y;
 		VERTEX.x += 4.0 * UV.y * (1.0 - UV.y) * piece.z;
 	}
 }
@@ -23,11 +24,11 @@ void fragment() {
 	vec3 col;
 	float alpha = piece.w;
 	if (token < 1.5) {
-		float level = UV2.x;
+		float level = max(UV2.x, 0.0);
 		col = mix(ink, shade, smoothstep(0.10, 0.28, level));
 		col = mix(col, enamel, smoothstep(0.28, 0.66, level));
 		col = mix(col, shine, smoothstep(0.78, 1.0, level));
-		float sweep = abs(dot(p, vec2(0.80, -0.43)) - sin(piece.y * 2.0));
+		float sweep = abs(dot(p, vec2(0.80, -0.43)) - piece.y);
 		float gleam = 1.0 - smoothstep(0.04, 0.22, sweep);
 		col += shine * (0.55 * gleam * level * piece.z);
 		if (cog < 0.5 && UV2.y > 0.13) {
@@ -38,7 +39,7 @@ void fragment() {
 		}
 	} else if (token < 2.5) {
 		float head = 1.0 - UV.y;
-		float d = abs(p.x) / max(0.01, head);
+		float d = abs(p.x);
 		col = mix(enamel, shine, 1.0 - smoothstep(0.0, 0.40, d));
 		alpha *= head * (1.0 - smoothstep(0.5, 1.0, d));
 	} else {

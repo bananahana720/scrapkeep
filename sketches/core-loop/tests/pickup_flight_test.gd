@@ -25,6 +25,15 @@ func _run() -> void:
 	_t.check("batches never interpolate across payouts", batches.all(func(c): return not c.is_physics_interpolated()))
 	_t.check("stamped parts have depth and distinct outlines", plates.mesh.get_aabb().size.z > 0.25
 		and gears.mesh.get_aabb().size.z > 0.25 and gears.mesh.surface_get_array_len(0) > plates.mesh.surface_get_array_len(0))
+	_t.check("a full batch of cog teeth and hubs stays within 5120 triangles",
+		gears.mesh.surface_get_array_index_len(0) * gears.instance_count <= 5120 * 3)
+	var faces := gears.mesh.get_faces()
+	var intact := not faces.is_empty()
+	for i in range(0, faces.size(), 3):
+		var normal := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		intact = intact and normal.length_squared() > 0.000001 \
+			and Geometry3D.segment_intersects_triangle(Vector3.BACK, Vector3.FORWARD, faces[i], faces[i + 1], faces[i + 2]) == null
+	_t.check("cog faces have area and leave the axle hole open", intact)
 	for hz in [60, 90, 120]:
 		flight.clear()
 		var dt := 1.0 / float(hz)
