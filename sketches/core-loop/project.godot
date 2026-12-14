@@ -35,6 +35,10 @@ anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+horde_sight_ball={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 threat_fill_scale={
 "type": "float",
 "value": 1.0
