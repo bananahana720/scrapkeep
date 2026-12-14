@@ -54,7 +54,7 @@
       "judge": "an underground mine and sinkhole: rock strata, light in darkness, machinery, depth and verticality while moving",
       "bar": "Deep Rock Galactic; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 2 parks (pit, sinkhole), cave lighting and materials",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage pit; wait 150; kit auto on; mark dig; press forward 0.8; wait 90; press look_left 0.35; wait 90; release all; mark end; quit"
+      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage pit; wait 150; kit auto on; mark dig; press forward 0.8; wait 30; press right 0.63; wait 22; press look_right 0.70; press look_down 0.65; wait 18; release right; release look_right; release look_down; wait 32; press look_left 0.64; wait 12; release look_left; wait 20; press boost; wait 14; press look_right 0.75; wait 25; release look_right; release boost; wait 39; press look_left 0.63; press look_up 0.57; wait 16; release look_left; release look_up; wait 42; release all; mark end; quit"
     },
     {
       "key": "highdraft",

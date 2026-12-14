@@ -129,6 +129,7 @@ const BLINK_TOTAL_S := BLINK_CLOSE_S + BLINK_HOLD_S + BLINK_OPEN_S
 # Maps both bus events and clip names to standardized A9 blend shapes.
 # `aperture_iris` is included alongside standard keys so Cannon shares the same expression API.
 const EXPRESSION_PROFILES := {
+	"vault_grin": {"shapes": {"cheer_grin": 1.0, "blink": 0.91, "shout_open": 0.7, "species_quirk": 0.36}, "hold_s": 0.82, "priority": 12},
 	"big_cheer": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.45, "aperture_iris": 0.15}, "hold_s": 0.75, "priority": 80},
 	"boss_defeated": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.55, "aperture_iris": 0.10}, "hold_s": 0.85, "priority": 80},
 	"stage_cleared": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.50, "aperture_iris": 0.10}, "hold_s": 0.85, "priority": 80},
