@@ -207,7 +207,6 @@ func _live(delta: float) -> bool:
 	match String(field.pulse_player(player, _real_ball())):
 		"landed":
 			jolts += 1
-			flash()
 			_cue("jam")
 			_recall_q()
 		"speed", "air", "line":
@@ -251,7 +250,6 @@ func _live_whip(delta: float) -> bool:
 					player.abilities.jam(WHIP_JAM_S)
 				_recall_q()
 				hit_player.emit(WHIP_DAMAGE, _whip_dir * WHIP_SHOVE)
-				flash()
 				_cue("jam")
 	return _t < WHIP_LIVE
 

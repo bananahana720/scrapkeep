@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
@@ -13,6 +14,7 @@ const PULSE := 0.25
 const FLOOR_REACH := 2.5
 
 signal patched(at: Vector3)
+signal sparked(at: Vector3)
 
 var patches: Array = []
 var hits := 0
@@ -105,12 +107,14 @@ func _touch(patch: Dictionary, enemy) -> void:
 		return
 	_last_hit[id] = _clock
 	hits += 1
-	var at: Vector3 = enemy.global_position
+	var at: Vector3 = ImpactLook.contact_point(enemy, patch.at, 0.0) if enemy is Node3D else enemy.global_position
 	var tagged: bool = "last_damage_source" in enemy
 	if tagged:
 		enemy.last_damage_source = "spark"
 	if deal.is_valid():
-		deal.call(enemy, DAMAGE)
+		var removed = deal.call(enemy, DAMAGE)
+		if removed != null and float(removed) > 0.0:
+			sparked.emit(at)
 	else:
 		enemy.take_damage(DAMAGE)
 	if tagged and is_instance_valid(enemy):

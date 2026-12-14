@@ -9,6 +9,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -94,6 +95,7 @@ var max_hp := 40.0
 var plating := 0.0
 var scrap_value := 3
 var last_damage_source := ""
+var _impact_look := {}
 var ringed_out := false
 var _ring_from := INF
 var weight := 1.0
@@ -532,7 +534,6 @@ func _death_direction() -> Vector3:
 	return away.normalized() if away.length_squared() > 0.0001 else Vector3.ZERO
 
 
-const _EMPTY_DEATH_ROW := {}
 var _terrain_height_cb: Callable
 
 
@@ -923,6 +924,18 @@ func damage_scale() -> float:
 	return 1.0
 
 
+# A reaction may synchronously strike this same target again. Restore the
+# earlier strike when the inner hit finishes, including on a pooled body.
+func exchange_impact(next: Dictionary) -> Dictionary:
+	var previous := _impact_look
+	_impact_look = next
+	return previous
+
+
+func impact_look() -> Dictionary:
+	return _impact_look
+
+
 func take_damage(amount: float) -> float:
 	if _dead:
 		return 0.0
@@ -951,8 +964,6 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_clear_telegraph()
-	var dir := _death_direction()
-	var land := _terrain_height_cb if not ringed_out and is_on_floor() and terrain != null else Callable()
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null:
@@ -961,32 +972,47 @@ func _die() -> void:
 		remove_from_group("enemy")
 		if kind == "warden" or kind == "swarm_remnant":
 			remove_from_group("windup_subject")
+		var dir := _death_direction()
+		var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
+		var wreck := _wreck()
 		var death_pos := global_position
 		died.emit(death_pos, scrap_value)
 		if not ringed_out:
-			var kind_row: Dictionary = WindupRows.ROWS.get(kind, _EMPTY_DEATH_ROW)
-			var death_row: Dictionary = kind_row.get("death", _EMPTY_DEATH_ROW)
-			var parts_n := mini(int(death_row.get("parts", 4)), 2)
-			var secs := float(death_row.get("seconds", 0.5))
-			var style := String(death_row.get("style", "scatter"))
-			var tag_land := _terrain_height_cb if terrain != null else Callable()
-			pool.spawn_death_scatter(death_pos, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
+			EnemyMotion.scatter_crowd(pool, self, kind, dir, land, _base_color, wreck)
 			var tick := Engine.get_physics_frames()
 			if tick - _horde_tag_frame >= 24 and is_ordinary_kind(kind) and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap():
 				_horde_tag_frame = tick
-				EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
+				EnemyMotion.pop_shift_tag(self, kind, dir, land)
 		if pooled_archetype:
 			pool.recycle_enemy.call_deferred(kind, self)
 		else:
 			queue_free()
 		return
-	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land)):
-		EnemyMotion.scatter(self, kind, dir, land)
-	if not ringed_out and is_ordinary_kind(kind):
-		var tag_land := Callable(terrain, "height") if terrain != null else Callable()
-		EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
+	shed_shell()
 	died.emit(global_position, scrap_value)
 	queue_free()
+
+
+func _wreck() -> Dictionary:
+	var finish: Dictionary = _impact_look.get("finish", {})
+	if finish.is_empty():
+		finish = ImpactLook.FINISH[ImpactLook.family(self, last_damage_source)]
+	var affix := String(get_meta("elite_affix", ""))
+	var elite := bool(get_meta("elite_pack", false)) or is_instance_valid(_elite_cue) or affix != ""
+	return {"finish": finish, "elite": elite, "weight": ImpactLook.death(kind, elite, _impact_look),
+		"crest": _EliteAffixes.crown_mesh(affix) if _EliteAffixes.ROWS.has(affix) else null}
+
+
+# A falling roof keeps its crew node alive until the danger has passed.
+# The pieces leave the body immediately in either case.
+func shed_shell() -> void:
+	var dir := _death_direction()
+	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
+	var wreck := _wreck()
+	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
+		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
+	if not ringed_out and is_ordinary_kind(kind):
+		EnemyMotion.pop_shift_tag(self, kind, dir, land)
 
 
 func _exit_tree() -> void:
@@ -1091,6 +1117,7 @@ func reset_for_pool() -> void:
 	ringed_out = false
 	_ring_from = INF
 	last_damage_source = ""
+	_impact_look = {}
 	_lod_manual_tick = false
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1

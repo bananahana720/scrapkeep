@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 // Each entry holds a world-space offset from the ball and the elapsed seconds.
 uniform vec4 flights[5];
+uniform vec2 fans[5]; // Horizontal and vertical spread from the wreck.
 uniform vec4 timing; // Throw, return, launch interval and catch interval.
 uniform vec3 catch_fx; // Glint time, trailing time and ball radius.
 uniform vec4 finish; // Metal opacity, scale, trail opacity and highlight strength.
@@ -50,6 +51,8 @@ void vertex() {
 		piece = vec4(kind, cog, u, finish.z);
 	} else {
 		vec3 arc = vec3(side * (3.0 + 0.18 * rank), 2.65 + 1.05 * sin(angle * 2.3 + 0.9), sin(angle) * 2.2);
+		vec2 fan = fans[int(INSTANCE_CUSTOM.y)];
+		arc *= vec3(fan.x, fan.y, fan.x);
 		float pull = clamp((age - hang) / timing.y, 0.0, 1.0);
 		float tip = min(age, hang + timing.y);
 		vec3 at = flight_point(tip, hang, flight.xyz, arc, end);

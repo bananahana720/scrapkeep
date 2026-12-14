@@ -1,0 +1,367 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const ShotBits := preload("res://src/build/shot_bits.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Posture := preload("res://src/combat/boss_posture.gd")
+const Impact := preload("res://src/combat/impact_look.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
+const Clips := preload("res://src/presentation/enemy_clips.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+
+class WeakPoint:
+	extends Node3D
+	var status := ""
+
+	func weak_points() -> Array:
+		return [{"id": "lens", "at": global_position + Vector3.UP * 2.0}]
+
+	func diegetic_status_active(id: String) -> bool:
+		return id == status
+
+var _t := T.new("impact_families_test")
+var _game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_read()
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "slice"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_game.ctx.rng.seed = 11
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	for i in 3:
+		await physics_frame
+	var active := Motion.headless_idle
+	var seated := Clips.headless
+	var before := Engine.physics_ticks_per_second
+	Motion.headless_idle = true
+	Clips.headless = true
+	_bolt("frost")
+	_bolt("heat")
+	_called()
+	_elite()
+	_nested()
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _breakup(hz)
+	Engine.physics_ticks_per_second = before
+	await _warden_break()
+	await _falling_roof()
+	_trail_contact()
+	Motion.headless_idle = active
+	Clips.headless = seated
+	quit(_t.verdict())
+
+
+func _read() -> void:
+	var target := WeakPoint.new()
+	root.add_child(target)
+	target.position = Vector3(3.0, 1.5, 0.0)
+	var hit := {"kind": "cannon", "force": 30.0, "impact": "", "result": {"part": "", "full": true, "dealt": 30.0, "punch": 30.0}}
+	var forms := {}
+	var voices := {}
+	for family in Impact.FINISH:
+		var record: Dictionary = Impact.FINISH[family]
+		forms[record.form] = true
+		voices[record.sound] = true
+	_t.check("families differ in outline and sound", forms.size() == Impact.FINISH.size() and voices.size() == forms.size())
+	for kind: String in ["spark", "arc", "hoar", "frost", "heat", "slag", "slam", "stomp"]:
+		hit.kind = kind
+		var look := Impact.strike(target, hit, null, 10.0, false)
+		var expected := "arc" if kind in ["spark", "arc"] else ("frost" if kind in ["hoar", "frost"] else ("heat" if kind in ["heat", "slag"] else "slam"))
+		_t.check(kind + " resolves a distinct impact", look.finish == Impact.FINISH[expected] and look.through)
+		if expected == "slam":
+			var weight := EventKinds.weigh("enemy_struck", {"kind": kind, "damage": 30.0, "crit": false, "strength": 1.0})
+			_t.eq("camera, sound and spray use one heavy record for " + kind, look.weight, weight)
+	hit.kind = "cannon"
+	target.status = "slag"
+	_t.eq("a hot target sheds slag", Impact.strike(target, hit, null, 10.0, false).finish, Impact.FINISH.heat)
+	hit.element = "frost"
+	_t.eq("a direct freezing bolt outranks heat", Impact.strike(target, hit, null, 10.0, true).finish, Impact.FINISH.frost)
+	target.status = ""
+	hit.element = ""
+	hit.result.part = "lens"
+	var weak := Impact.strike(target, hit, null, 10.0, false)
+	_t.check("a weak-point fracture sits on the open lens", weak.split and weak.finish == Impact.FINISH["break"]
+		and weak.at == target.weak_points()[0].at)
+	hit.contact = Vector3(0.5, 2.4, -1.2)
+	_t.eq("a projectile supplies its exact surface point", Impact.strike(target, hit, null, 10.0, false).at, hit.contact)
+	hit.result.absorbed = true
+	var blocked := Impact.strike(target, hit, null, 10.0, true)
+	_t.check("an absorbed hit cannot claim a fracture", not blocked.crit and not blocked.through and blocked.finish == Impact.FINISH.kinetic)
+	target.free()
+
+
+func _spawn():
+	var at: Vector3 = _game.ctx.terrain.drop_point(-100, -90, 1.6)
+	var target = _game.combat.spawn_enemy("chaser", at)
+	target.hp = 200.0
+	return target
+
+
+func _bolt(element: String) -> void:
+	var juice = _game.presentation.juice
+	var spray := juice.vfx.root.get_node("ImpactSpray") as Node3D
+	spray.clear()
+	var sound: String = Impact.FINISH[element].sound
+	var was_ready: bool = juice.audio.sound_ready
+	juice.audio.sound_ready = true
+	juice.audio.clear_sound_gap(sound)
+	var mark: int = juice.audio.cue_log_total
+	var target = _spawn()
+	target.position.y += 12.0
+	var from: Vector3 = target.global_position + Vector3.BACK * 4.0 + Vector3.UP * 0.35
+	var bolts = _game.combat.bolts
+	var points := []
+	var receive: Callable = bolts.on_hit
+	bolts.clear()
+	bolts.on_hit = func(bolt: Dictionary, body: Node3D, point: Vector3, part: String):
+		points.append(point)
+		receive.call(bolt, body, point, part)
+	bolts.fire({"origin": from, "dir": Vector3.FORWARD, "speed": 60.0, "max_dist": 8.0, "damage": 10.0,
+		"kind": "runner", "weapon_id": "rapid_laser", "radius": 0.25, "knock": 0.0,
+		"chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0, "color": Color.WHITE,
+		"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0, "pierce": 0, "source": "weapon",
+		"bits": ShotBits.bit("heat") if element == "heat" else 0, "hoar": element == "frost"})
+	for tick in 16:
+		bolts.step(1.0 / 90.0, _game.get_world_3d().direct_space_state, [target])
+		if not points.is_empty():
+			break
+	bolts.on_hit = receive
+	bolts.clear()
+	juice.flush()
+	var views := spray.get_children().filter(func(c): return c.visible)
+	var accents: Array = juice.audio.cues_since(mark).filter(func(c): return c[1] == sound and c[2] == "now")
+	_t.check(element + " cuts at the actual bolt collision and sounds in the same flush",
+		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(points[0])
+		and views[0].get_instance_shader_parameter("form") == Impact.FINISH[element].form and accents.size() == 1,
+		"contacts %s, sprays %d, accents %s" % [points, views.size(), accents])
+	juice.audio.sound_ready = was_ready
+	target.free()
+
+
+func _called() -> void:
+	var spray: Node3D = _game.presentation.juice.vfx.root.get_node("ImpactSpray")
+	var at: Vector3 = _game.player.shown_position() + Vector3.FORWARD * 5.0
+	spray.clear()
+	_game.events.world_fact.emit("call_missed", at)
+	_t.check("a missed call never claims the fracture", spray.get_children().all(func(c): return not c.visible))
+	_game.events.world_fact.emit("call_met", at)
+	_t.check("a met call fractures exactly at the stamp", spray.get_children().any(func(c):
+		return c.visible and c.global_position.is_equal_approx(at) and c.get_instance_shader_parameter("form") == Impact.Form.BREAK))
+	spray.clear()
+
+
+func _elite() -> void:
+	var at: Vector3 = _game.ctx.terrain.drop_point(-103, -90, 1.6)
+	var brute = _game.combat.spawn_enemy("plated_brute", at, "rail")
+	brute.apply_elite_affix("rail")
+	var hp: float = brute.hp
+	var parent: Node = brute.get_parent()
+	_game.combat.strike(brute, "arc", 150.0, "", "weapon")
+	_t.check("the first strike peels armour without a kill burst", brute.plates == 0 and brute.hp == hp and not parent.has_node("DeathScatter"))
+	var juice = _game.presentation.juice
+	juice.flush()
+	var spray: Node3D = juice.vfx.root.get_node("ImpactSpray")
+	spray.clear()
+	var weights := []
+	var shots := []
+	_game.events.enemy_struck.connect(func(target, _kind, _force): shots.append(Impact.current(target)), CONNECT_ONE_SHOT)
+	_game.events.enemy_killed.connect(func(_kind, _at, _value): weights.append(_game.run.kill_tags.get("wreck", {})), CONNECT_ONE_SHOT)
+	var ordinary := EventKinds.weigh("enemy_killed", {"kind": "plated_brute"})
+	var elite := EventKinds.weigh("enemy_killed", {"kind": "plated_brute", "elite": true})
+	var was_ready: bool = juice.audio.sound_ready
+	juice.audio.sound_ready = true
+	juice.audio.clear_sound_gap(elite.body)
+	var mark: int = juice.audio.cue_log_total
+	var contact: Vector3 = brute.global_position + Vector3.LEFT * brute.radius
+	_game.combat.strike(brute, "arc", hp + 500.0, "", "weapon", "", 0.2, contact)
+	juice.flush()
+	var views := spray.get_children().filter(func(c): return c.visible)
+	_t.check("one spray carries the lethal upgrade", views.size() == 1
+		and not views[0].get_instance_shader_parameter("brief") and views[0].global_position.is_equal_approx(contact))
+	_t.check("the kill stamp lands at the fatal contact", juice.vfx.kill_mark.get_children().any(func(c):
+		return c.visible and c.global_position.is_equal_approx(contact)))
+	var accents: Array = juice.audio.cues_since(mark).filter(func(cue): return cue[1] == elite.body)
+	_t.check("a lethal elite strike shares its deeper voice and weight with the reward", shots.size() == 1
+		and weights.size() == 1 and is_same(weights[0], shots[0].weight) and weights[0] == elite
+		and elite.fx_scale > ordinary.fx_scale and elite.shake > ordinary.shake and elite.stop_ms > ordinary.stop_ms
+		and elite.body != ordinary.body and accents.size() == 1 and _game.run.kill_tags.is_empty(), str(accents))
+	juice.audio.sound_ready = was_ready
+	var wreck := parent.get_node_or_null("DeathScatter")
+	_t.check("the fatal blow sheds the elite crest with an electrical burst", wreck != null and wreck.has_node("AffixCrown")
+		and wreck.get_node("Motor/ShellBurst").get_instance_shader_parameter("form") == Impact.Form.SPARK)
+	if wreck != null:
+		wreck.free()
+
+
+func _nested() -> void:
+	var target = _spawn()
+	var seen := []
+	var point: Vector3 = target.global_position + Vector3.RIGHT
+	var listen := func(enemy, kind: String, _force: float):
+		if enemy != target:
+			return
+		seen.append(enemy.impact_look())
+		if kind == "cannon":
+			_game.combat.strike(enemy, "arc", 7.0, "", "weapon")
+			seen.append(enemy.impact_look())
+	_game.ctx.events.enemy_struck.connect(listen)
+	_game.combat.strike(target, "cannon", 8.0, "", "weapon", "", 0.2, point, "frost")
+	_game.ctx.events.enemy_struck.disconnect(listen)
+	_t.check("a nested strike restores the outer contact, then clears it", seen.size() == 3
+		and seen[0].at == point and seen[0].finish == Impact.FINISH.frost and seen[1].finish == Impact.FINISH.arc
+		and is_same(seen[0], seen[2]) and target.impact_look().is_empty())
+	target.free()
+
+
+func _breakup(hz: int) -> void:
+	var target = _spawn()
+	await physics_frame
+	await physics_frame
+	var parent: Node = target.get_parent()
+	var kills: int = _game.run.kills
+	var velocity: Vector3 = _game.player.state.velocity
+	var at: Vector3 = target.global_position + Vector3.FORWARD
+	_game.combat.strike(target, "cannon", 900.0, "", "weapon", "", 0.2, at, "frost")
+	var clip := parent.get_node_or_null("DeathClip")
+	_t.check("credit lands on the kill tick without changing the ball at %d Hz" % hz, clip != null
+		and _game.run.kills == kills + 1 and _game.player.state.velocity == velocity and target.impact_look().is_empty(),
+		"clip %s, kills %d, dv %s" % [clip, _game.run.kills - kills, _game.player.state.velocity - velocity])
+	var ticks := 0
+	var wreck: Node
+	while ticks < ceili(0.20 * hz):
+		await physics_frame
+		ticks += 1
+		wreck = parent.get_node_or_null("DeathScatter")
+		if wreck != null:
+			break
+	var burst := wreck.get_node_or_null("Motor/ShellBurst") as MeshInstance3D if wreck != null else null
+	_t.check("the delayed casing retains the killing element at %d Hz" % hz, burst != null
+		and burst.get_instance_shader_parameter("form") == Impact.Form.ICE
+		and absf(float(ticks) / hz - Motion.split_time("chaser")) <= 2.1 / hz, "%d ticks" % ticks)
+	if wreck != null:
+		wreck.free()
+	await physics_frame
+
+
+
+func _warden_break() -> void:
+	var at: Vector3 = _game.ctx.terrain.drop_point(-92, -90, 1.6)
+	var body = _game.combat.spawn_enemy("warden", at)
+	await physics_frame
+	await physics_frame
+	body.set_physics_process(false)
+	var collar := body.find_child("WardenCollar", true, false) as MeshInstance3D
+	var kit := body.find_child("WardenKit", true, false) as Node3D
+	var model := collar.mesh
+	var parent: Node = body.get_parent()
+	for i in Posture.CHUNKS:
+		await physics_frame
+		body.apply_posture_hit({"gain": Posture.FULL})
+		await physics_frame
+		_game.player.smash_landing = body
+		_game.combat.strike(body, "slam", 2000.0, "", "special", "slam")
+		_game.player.smash_landing = null
+		if body.is_dead():
+			break
+	await physics_frame
+	await physics_frame
+	var holder := parent.get_node_or_null("DeathClip")
+	_t.check("the collar and equipment stay with the death clip after the Warden body leaves",
+		not is_instance_valid(body) and is_instance_valid(collar) and is_instance_valid(kit) and holder != null
+		and holder.is_ancestor_of(collar) and holder.is_ancestor_of(kit))
+	var wreck: Node
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		wreck = parent.get_node_or_null("DeathScatter")
+		if wreck != null:
+			break
+	_t.check("the Warden sheds its own collar on a posture break",
+		wreck != null and wreck.get_children().any(func(part): return part.mesh == model))
+	if wreck != null:
+		wreck.free()
+
+
+func _falling_roof() -> void:
+	var at: Vector3 = _game.ctx.terrain.drop_point(-85, -90, 1.6)
+	var crew = _game.combat.spawn_enemy("prop_crew", at)
+	await physics_frame
+	await physics_frame
+	var parent: Node = crew.get_parent()
+	_game.combat.strike(crew, "slam", 1500.0, "", "special", "slam")
+	var fall = crew.last_fall
+	var wreck: Node
+	for i in ceili(0.25 * Engine.physics_ticks_per_second):
+		await physics_frame
+		wreck = parent.get_node_or_null("DeathScatter")
+		if wreck != null:
+			break
+	var pop := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
+	_t.check("the falling roof keeps its warning while the crew sheds slam wreckage", is_instance_valid(fall)
+		and fall.committed() and is_instance_valid(crew) and crew.is_dead() and not crew.visible
+		and pop != null and wreck.has_node("Jack") and wreck.has_node("Timber") and wreck.ground.is_valid()
+		and pop.get_instance_shader_parameter("form") == Impact.Form.SLAM)
+
+
+func _trail_contact() -> void:
+	var trail = _game.combat.wear_trail
+	var player = _game.player
+	var setting: String = _game.ctx.tuning.option("world_one_builds")
+	_game.ctx.tuning.set_option("world_one_builds", "on")
+	player.tree.reset("runner_gunner")
+	player.tree.world_one = true
+	player.tree.max_depth = 2
+	for id in ["r_fan_hammer", "r_run_gun"]:
+		player.tree.open_checkpoint()
+		player.tree.pick(id)
+	var juice = _game.presentation.juice
+	var spray := juice.vfx.root.get_node("ImpactSpray") as Node3D
+	spray.clear()
+	var sound: String = Impact.FINISH.arc.sound
+	var was_ready: bool = juice.audio.sound_ready
+	juice.audio.sound_ready = true
+	juice.audio.clear_sound_gap(sound)
+	var mark: int = juice.audio.cue_log_total
+	var target = _spawn()
+	var hp: float = target.hp
+	var edge: Vector3 = target.global_position + Vector3.RIGHT * target.radius
+	var strikes := []
+	var on_struck := func(_enemy, _kind, _force): strikes.append(true)
+	_game.ctx.events.enemy_struck.connect(on_struck)
+	# Even overlapping live patches can only damage the same foot once.
+	for i in 2:
+		trail.patches.append({"age": 0.0, "pulse": 0.0, "at": edge + Vector3.RIGHT * (0.35 + 0.1 * i)})
+	trail.step(1.0 / 90.0, [target])
+	_game.ctx.events.enemy_struck.disconnect(on_struck)
+	var views := spray.get_children().filter(func(c): return c.visible)
+	var accents: Array = juice.audio.cues_since(mark).filter(func(c): return c[1] == sound and c[2] == "now")
+	_t.check("a wear spark lands once without raising a weapon strike", is_equal_approx(hp - target.hp, trail.DAMAGE)
+		and strikes.is_empty() and accents.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(edge)
+		and views[0].get_instance_shader_parameter("form") == Impact.Form.SPARK,
+		"damage %s, strikes %s, accents %s, sprays %d" % [hp - target.hp, strikes, accents, views.size()])
+	var blocked = _spawn()
+	spray.clear()
+	var deal: Callable = trail.deal
+	trail.deal = func(_enemy, _amount): return 0.0
+	trail.step(1.0 / 90.0, [blocked])
+	trail.deal = deal
+	_t.check("a patch that removes no health never adds a hit burst", trail.hits >= 2
+		and spray.get_children().all(func(c): return not c.visible))
+	blocked.free()
+	juice.audio.sound_ready = was_ready
+	_game.ctx.tuning.set_option("world_one_builds", setting)
+	target.free()

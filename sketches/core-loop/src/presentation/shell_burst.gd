@@ -23,7 +23,7 @@ func _init() -> void:
 	set_physics_process(false)
 
 
-func fire(at: Vector3, weight: float, landing: bool) -> void:
+func fire(at: Vector3, weight: float, landing: bool, finish := {}) -> void:
 	var budget := Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, LIFE)
 	_phase = 0.0
 	_rate = 1.0 / budget.z
@@ -31,10 +31,24 @@ func fire(at: Vector3, weight: float, landing: bool) -> void:
 	set_instance_shader_parameter("phase", _phase)
 	set_instance_shader_parameter("power", weight * budget.y)
 	set_instance_shader_parameter("dust", landing)
+	set_instance_shader_parameter("form", int(finish.get("form", 0)))
+	set_instance_shader_parameter("accent", finish.get("color", Color.WHITE))
 	set_instance_shader_parameter("opacity", FlashGuard.alpha(budget.x))
 	set_instance_shader_parameter("heat", FlashGuard.whiten(1.0))
 	show()
 	set_physics_process(true)
+
+
+func land(at: Vector3, weight: float, finish: Dictionary, velocity: Vector3, ground: Callable) -> void:
+	# One card lies on the landing plane. The rest kick forward with the
+	# sliding part. Sample the slope once, even while the dust is drifting.
+	var step := 0.5
+	var dx := (float(ground.call(at.x + step, at.z)) - at.y) / step
+	var dz := (float(ground.call(at.x, at.z + step)) - at.y) / step
+	var slope := Vector2(dx, dz).limit_length(0.8)
+	var drive := Vector2(velocity.x, velocity.z).limit_length(9.0) / 9.0
+	set_instance_shader_parameter("skid", Vector4(drive.x, drive.y, slope.x, slope.y))
+	fire(at, weight, true, finish)
 
 
 func _physics_process(delta: float) -> void:

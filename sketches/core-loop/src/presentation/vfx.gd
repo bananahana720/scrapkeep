@@ -18,7 +18,9 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
 
@@ -233,6 +235,7 @@ func setup(ctx_ref) -> void:
 			impact_shockwave(at, speed, Vector3.UP, player.class_color(), "dunk_shockwave"))
 	events.shot_fired.connect(_on_shot)
 	events.enemy_struck.connect(_on_struck)
+	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
 	events.part_gained.connect(func(_id: String, _source: String): glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
@@ -932,9 +935,13 @@ func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 			_struck_glyph_at = _clock
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var ball_pos: Vector3 = player.shown_position()
-	var hit_at := ImpactSpray.contact_point(enemy, ball_pos)
+	var look := ImpactLook.current(enemy)
+	var hit_at: Vector3 = look.at if not look.is_empty() else ImpactSpray.contact_point(enemy, ball_pos)
+	var tint := _hot("enemy_struck")
+	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
+		tint = look.finish.color
 	glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
-		Vector3.ZERO, "", _hot("enemy_struck"))
+		Vector3.ZERO, "", tint)
 	if force >= 20.0 and not (camera != null and camera.get("reduced_motion") == true):
 		var toward: Vector3 = hit_at - ball_pos
 		var slash_dir: Vector3 = (toward.normalized() + Vector3.UP * 0.35).normalized() if toward.length_squared() > 0.01 else Vector3.UP
@@ -972,11 +979,24 @@ func _make_sparkle() -> CPUParticles3D:
 	return p
 
 
+func _on_wreck(kind: String, at: Vector3, value: int) -> void:
+	if value <= 0 or (camera != null and camera.get("reduced_motion") == true):
+		return
+	if at.distance_squared_to(player.shown_position()) > PickupFlight.LAUNCH_REACH * PickupFlight.LAUNCH_REACH:
+		return
+	var tags = ctx.run.get("kill_tags") if ctx != null and ctx.run != null else null
+	var weight: Dictionary = tags.get("wreck", {}) if tags is Dictionary else {}
+	if weight.is_empty():
+		weight = EventKinds.weigh("enemy_killed", {"kind": kind, "elite": tags is Dictionary and tags.get("elite", false)})
+	var split := 0.0 if ctx.root.get_meta("horde_active", false) else EnemyMotion.split_time(kind)
+	_pickup_flight.note_wreck(at, _clock, float(weight.fx_scale), split)
+
+
 func _on_cogs(amount: int, _total: int) -> void:
 	if camera != null and camera.get("reduced_motion") == true:
 		return
 	# Cog receipts have no position. A matching scrap receipt supplies the origin.
-	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)))
+	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)), _clock)
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
@@ -985,7 +1005,7 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	var fly: bool = not (camera != null and camera.get("reduced_motion") == true) and at.distance_squared_to(player.shown_position()) <= 36.0
 	if fly:
-		_pickup_flight.credit(at, amount, 0, horde_on)
+		_pickup_flight.credit(at, amount, 0, horde_on, _clock)
 	if horde_on and frame - _scrap_sparkle_frame < 6:
 		return
 	if frame != _scrap_sparkle_frame:
@@ -1452,10 +1472,16 @@ func _build_fx() -> void:
 	root.add_child(_roll)
 
 
-func impact_spray(at: Vector3, direction: Vector3, power: float) -> void:
+func contact_accent(at: Vector3, power: float, finish: Dictionary) -> void:
 	if _impact_spray == null or not _impact_spray.is_inside_tree() or (camera != null and camera.get("reduced_motion") == true):
 		return
-	_impact_spray.fire(at, direction, power, kill_tint(), _govern_fx("enemy_struck"))
+	_impact_spray.fire(at, Vector3.FORWARD, power, finish.color, _govern_fx("enemy_struck"), finish, true)
+
+
+func impact_spray(at: Vector3, direction: Vector3, power: float, finish := {}) -> void:
+	if _impact_spray == null or not _impact_spray.is_inside_tree() or (camera != null and camera.get("reduced_motion") == true):
+		return
+	_impact_spray.fire(at, direction, power, kill_tint(), _govern_fx("enemy_struck"), finish)
 	spawned["impact_spray"] = spawned.get("impact_spray", 0) + 1
 
 
@@ -1494,6 +1520,8 @@ func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.T
 
 
 func _on_world_fact_fx(kind: String, at: Vector3) -> void:
+	if kind == "call_met":
+		contact_accent(at, 1.35, ImpactLook.FINISH["break"])
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)
 	if kind in ["wall_crumbled", "piece_shattered"]:
@@ -1528,7 +1556,7 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var cap := float(maxi(1, int(row.get("chain_cap", 7))))
 	var punch := clampf(float(_chain_rung) / cap, 0.0, 1.0)
 	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	kill_mark.fire(at + Vector3.UP * 0.8, KILL_MARK_M * scale, tint,
+	kill_mark.fire(at, KILL_MARK_M * scale, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()

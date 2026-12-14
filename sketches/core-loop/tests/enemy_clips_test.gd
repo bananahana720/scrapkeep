@@ -265,7 +265,8 @@ func _death() -> void:
 			await physics_frame
 			settle += 1
 		var parent: Node = enemy.get_parent()
-		var standing: bool = enemy.is_on_floor() and kind != "winch_drone"
+		var sample := enemy.global_position as Vector3
+		var floor_y: float = enemy.terrain.height(sample.x, sample.z)
 		enemy.take_damage(enemy.hp + 1.0)
 		var holder: Node = parent.get_node_or_null("DeathClip")
 		var pivot: Node3D = enemy.reaction_pivot
@@ -274,8 +275,8 @@ func _death() -> void:
 		# The dead body's last tick leaves the clip's pivot in the pose it died in (W1-86 review).
 		_t.check("%s death clip keeps the pose it died in" % kind, pivot != null and pivot.global_transform.is_equal_approx(pose), str(pivot.global_transform if pivot != null else null))
 		var driver = holder.find_child("EnemyClips", true, false) if holder != null else null
-		_t.check("%s death clip lands only a standing body" % kind, driver != null and driver._land.is_valid() == standing,
-			"standing %s, lands %s" % [standing, driver != null and driver._land.is_valid()])
+		_t.check("%s death clip keeps the terrain under the wreck" % kind, driver != null and driver._land.is_valid()
+			and is_equal_approx(driver._land.call(sample.x, sample.z), floor_y))
 		await _frames(1)
 		var playing: bool = holder != null and holder.find_child("EnemyClips", true, false) != null \
 			and holder.find_child("EnemyClips", true, false).clip == "death"
@@ -299,17 +300,25 @@ func _bowled_death() -> void:
 		enemy.take_damage(enemy.hp + 1.0)
 		_game.combat.bowl_hulk(enemy, Vector3.RIGHT, 20.0)
 		var hull := parent.get_node_or_null("DeathClip") as Node3D
-		await _frames(roundi(hz * 0.15))
+		var grip := ceili(hz * 0.035)
+		var release := roundi(hz * 0.064)
+		await _frames(grip)
+		var caught := hull.global_basis if is_instance_valid(hull) else Basis.IDENTITY
+		await _frames(release - grip)
+		_t.check("the intact shell holds its recoil before the casing opens at %d Hz" % hz,
+			is_instance_valid(hull) and body.is_visible_in_tree() and not caught.is_equal_approx(from.basis)
+			and hull.global_basis.is_equal_approx(caught) and not parent.has_node("DeathScatter"))
+		await _frames(roundi(hz * 0.15) - release)
 		var at := hull.global_position - from.origin if is_instance_valid(hull) else Vector3.ZERO
 		_t.check("bowled hull flies and rolls at %d Hz" % hz, at.x > 1.5 and at.y > 1.0 and absf(at.z) < 0.01
 			and not hull.global_basis.is_equal_approx(from.basis), "offset %s" % at)
 		var wreck := parent.get_node_or_null("DeathScatter") as Node3D
 		var motor := wreck.get_node_or_null("Motor") as Node3D if wreck != null else null
 		_t.check("only the exposed motor still rides the bowling line at %d Hz" % hz,
-			motor != null and motor.is_visible_in_tree() and not body.is_visible_in_tree()
+			motor != null and motor.is_visible_in_tree() and not hull.is_visible_in_tree() and not body.is_visible_in_tree()
 			and motor.global_position.distance_to(hull.global_transform * EnemyMotion.HULK_PIVOT) < 0.4
 			and motor.global_basis.is_equal_approx(hull.global_basis)
-			and wreck.get_node("Visor").position.z * wreck.get_node("Louvers").position.z < 0.0)
+			and wreck.has_node("RatFace") and wreck.get_node("LeftEar").position.z * wreck.get_node("RightEar").position.z < 0.0)
 		await _frames(roundi(hz * 0.4))
 		_t.check("the motor continues downrange after the roll at %d Hz" % hz, not is_instance_valid(hull)
 			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x)

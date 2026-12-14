@@ -14,13 +14,20 @@ const THROW := 0.24
 const RETURN := 0.32
 const LAUNCH_STEP := 0.012
 const STAGGER := 0.042
+const REVEAL_GAP := 0.115
+const LAUNCH_WINDOW := 0.65
+const LAUNCH_REACH := 10.0
 const GLINT := 0.115
 const TRAIL := 0.125
 
 
 class Packet:
 	var origin: Vector3
+	var receipt: Vector3
+	var fan := Vector2.ONE
 	var age := 0.0
+	var paid_at := -INF
+	var next_wreck := -INF
 	var turn := 0.0
 	var scrap := 0
 	var cogs := 0
@@ -32,6 +39,8 @@ class Packet:
 
 
 var _packets: Array[Packet] = []
+var _launches: Array[Dictionary] = []
+var _fans := PackedVector2Array()
 var _serial := 0
 var _plates: MultiMesh
 var _gears: MultiMesh
@@ -47,6 +56,7 @@ func _init() -> void:
 	name = "PickupFlight"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_origins.resize(PACKETS)
+	_fans.resize(PACKETS)
 	_metal = _finish(-1)
 	_trail = _finish(-2)
 	var ribbon := QuadMesh.new()
@@ -74,8 +84,8 @@ func _batch(label: String, mesh: Mesh, capacity: int, material: ShaderMaterial) 
 	mm.mesh = mesh
 	mm.instance_count = capacity
 	mm.visible_instance_count = 0
-	# The shader moves the metal up to five metres beyond its four-metre leash.
-	mm.custom_aabb = AABB(Vector3.ONE * -12.0, Vector3.ONE * 24.0)
+	# Include the full eight-metre launch offset plus the widest aerial fan.
+	mm.custom_aabb = AABB(Vector3.ONE * -20.0, Vector3.ONE * 40.0)
 	for i in capacity:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 	var node := MultiMeshInstance3D.new()
@@ -87,20 +97,79 @@ func _batch(label: String, mesh: Mesh, capacity: int, material: ShaderMaterial) 
 	return mm
 
 
-# The run has already credited these pickups. Pool nearby ticks into one handful.
-func credit(at: Vector3, scrap: int, cogs: int, crowded: bool) -> void:
+# Receipts arrive at the ball and cogs carry no position. Keep a short
+# list of nearby wrecks for launch framing. Only a receipt creates metal.
+func note_wreck(at: Vector3, clock: float, power: float, split: float) -> void:
+	# Pooled shells split immediately. Leave one short beat for the hit word.
+	var release := clock + clampf(split, 0.10, 0.19) + REVEAL_GAP
+	var mark := {"at": at, "clock": clock, "power": power, "release": release}
+	# A new counter-ram can pay its discovery bonus before damage is resolved.
+	# Catch that same undrawn payout without rewinding a loose pickup in flight.
+	if not _packets.is_empty():
+		var group := _packets.back() as Packet
+		if group.paid_at == clock and group.age == 0.0 and group.next_wreck == -INF and group.receipt == at:
+			_launch(group, mark, clock)
+			return
+	if _launches.size() >= PACKETS:
+		_launches.pop_front()
+	_launches.append(mark)
+
+
+func _nearest_wreck(at: Vector3, clock: float) -> int:
+	var best := LAUNCH_REACH * LAUNCH_REACH
+	var index := -1
+	for i in range(_launches.size() - 1, -1, -1):
+		var mark := _launches[i]
+		if clock < float(mark.clock):
+			continue
+		if clock - float(mark.clock) > LAUNCH_WINDOW:
+			break
+		var d := at.distance_squared_to(mark.at)
+		if d < best:
+			best = d
+			index = i
+	return index
+
+
+func _launch(group: Packet, source: Dictionary, clock: float) -> void:
+	group.origin = source.at
+	# Receipts can arrive before or after the plates fly apart. Let the
+	# split read once, with no second wait for late or unrelated pickups.
+	group.age = minf(clock - float(source.release), 0.0)
+	group.next_wreck = group.age + GATHER
+	var scale := clampf(float(source.power), 0.95, 1.55)
+	var height := group.origin.y - group.receipt.y
+	# A rotor sheds a wide fan below its wings. A heavy hull throws a taller fountain.
+	var sky := smoothstep(1.5, 5.0, height)
+	group.fan = Vector2(scale + sky * 0.22, lerpf(scale, 0.29, sky))
+
+
+func credit(at: Vector3, scrap: int, cogs: int, crowded: bool, clock := INF) -> void:
 	if scrap <= 0 and cogs <= 0:
 		return
 	var group: Packet = _packets.back() if not _packets.is_empty() else null
-	if group == null or group.age >= GATHER or group.origin.distance_squared_to(at) > GROUP_RADIUS * GROUP_RADIUS:
+	var wreck := _nearest_wreck(at, clock)
+	# The last few pieces of one wreck may reach a fast ball near the next
+	# target. Keep that tail together, but give the next kill its own clock.
+	var fresh := wreck >= 0 and (group == null or group.age >= group.next_wreck)
+	var reach := LAUNCH_REACH if group != null and group.age < 0.0 and wreck < 0 else GROUP_RADIUS
+	if fresh or group == null or group.age >= GATHER or group.receipt.distance_squared_to(at) > reach * reach:
 		if _packets.size() >= PACKETS:
 			return
+		var chain := wreck >= 0 and group != null and group.age < GATHER
 		group = Packet.new()
 		group.origin = at
+		group.receipt = at
+		group.paid_at = clock
+		if wreck >= 0:
+			_launch(group, _launches.pop_at(wreck), clock)
 		group.turn = _serial * 1.78
-		group.limit = 2 if crowded else PER_KIND
+		group.limit = 2 if crowded else (3 if chain else PER_KIND)
 		_serial = (_serial + 1) % 17
 		_packets.append(group)
+	elif wreck >= 0:
+		# Adjacent kills inside one beat share the existing fountain.
+		_launches.remove_at(wreck)
 	group.scrap = mini(group.scrap + scrap, group.limit)
 	group.cogs = mini(group.cogs + cogs, group.limit)
 	_next_change = 0.0
@@ -109,6 +178,7 @@ func credit(at: Vector3, scrap: int, cogs: int, crowded: bool) -> void:
 
 func clear() -> void:
 	_packets.clear()
+	_launches.clear()
 	_serial = 0
 	_next_change = 0.0
 	_plates.visible_instance_count = 0
@@ -133,7 +203,8 @@ func step(delta: float, ball: Vector3, view: Basis, governed: Vector3) -> void:
 	global_transform = Transform3D(view, ball)
 	for i in _packets.size():
 		var group := _packets[i]
-		var from := (group.origin - ball).limit_length(4.0) + Vector3.UP * 0.25
+		var reach := 4.0 if group.origin == group.receipt else 8.0
+		var from := (group.origin - ball).limit_length(reach) + Vector3.UP * 0.25
 		_origins[i] = Vector4(from.x, from.y, from.z, group.age)
 	var finish := Vector4(FlashGuard.info(governed.x), governed.y, FlashGuard.alpha(governed.x), FlashGuard.whiten(1.0))
 	_metal.set_shader_parameter("flights", _origins)
@@ -150,12 +221,15 @@ func _repack() -> void:
 	var gears := 0
 	for i in range(_packets.size() - 1, -1, -1):
 		var group := _packets[i]
+		_fans[i] = group.fan
 		for j in group.scrap:
 			if _piece(i, j * 2, _plates, plates):
 				plates += 1
 		for j in group.cogs:
 			if _piece(i, j * 2 + 1, _gears, gears):
 				gears += 1
+	_metal.set_shader_parameter("fans", _fans)
+	_trail.set_shader_parameter("fans", _fans)
 	_plates.visible_instance_count = plates
 	_gears.visible_instance_count = gears
 	_traces.visible_instance_count = _trace_count

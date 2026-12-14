@@ -54,6 +54,17 @@ func _run() -> void:
 	t.check("Reduced motion drops the overshoot and the card's slam", is_equal_approx(float(KillMark.shape_at(KillMark.POP, 0, true)["scale"]), 1.0)
 		and is_equal_approx(float(KillMark.shape_at(0.0, 1, true)["scale"]), 1.0))
 	t.check("the mark holds, then fades out", float(KillMark.shape_at(0.4, 0)["alpha"]) == 1.0 and float(KillMark.shape_at(0.999, 0)["alpha"]) < 0.01)
+	mark.clear()
+	for hz in [60, 90, 120]:
+		var at := Vector3(6.0, 1.1, -17.0)
+		mark.fire(at, 2.0, Palette.COPPER)
+		for i in ceili(0.07 * hz):
+			mark.step(1.0 / hz)
+		t.check("the kill stamp holds its contact at %d Hz" % hz, mark.get_children().any(func(c):
+			return c.visible and c.global_position.is_equal_approx(at) and not c.is_physics_interpolated()))
+		for i in ceili(0.11 * hz):
+			mark.step(1.0 / hz)
+		t.check("the stamp clears the reward arc at %d Hz" % hz, mark.get_children().all(func(c): return not c.visible))
 	mark.queue_free()
 
 	var vfx := _vfx()
