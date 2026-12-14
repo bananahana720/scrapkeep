@@ -87,6 +87,8 @@ func advance(delta: float) -> void:
 
 
 func settle() -> void:
+	if not is_inside_tree():
+		return
 	_clock = _flight + LIGHT_TIME
 	_pose()
 	set_process(false)
