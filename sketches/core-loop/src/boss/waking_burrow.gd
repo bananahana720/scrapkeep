@@ -1,5 +1,6 @@
 extends MeshInstance3D
 
+const CueWarm := preload("res://src/combat/boss_cue_warm.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const COOL := 1.45
@@ -10,34 +11,55 @@ var _since := -1.0
 var _duration := 0.0
 
 
+static func prepare(host: Node) -> void:
+	var sample = new()
+	var lane := Hazard.new()
+	lane.half_width = 1.0
+	lane.length = 1.0
+	sample.mesh = _strip(lane)
+	CueWarm.submit(host, sample)
+	lane.free()
+
+
+func _init() -> void:
+	_skin.shader = preload("res://src/boss/waking_burrow.gdshader")
+	material_override = _skin
+
+
 func attach(lane: Hazard, floor_body: Node3D) -> void:
 	_lane = lane
 	_duration = lane.live_seconds
 	name = "BurrowSeam"
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_skin.shader = preload("res://src/boss/waking_burrow.gdshader")
 	_skin.set_shader_parameter("extent", Vector2(lane.half_width, lane.length))
-	material_override = _skin
 	floor_body.add_child(self)
 	global_position = lane.centre
+	mesh = _strip(lane)
+	lane.painter().paint([], ["stripe"])
+	advance(0.0)
+
+
+static func _strip(lane: Hazard) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Follow the bank beyond both rails so the heat can spill onto adjacent plates.
 	var width := lane.half_width + 2.8
 	var steps := ceili(lane.length)
-	for i in steps:
-		for j in 6:
-			for corner: int in [0, 1, 2, 2, 1, 3]:
-				var across := width * ((j + (corner & 1)) / 3.0 - 1.0)
-				var along := lane.length * (i + (corner >> 1)) / steps
-				var point := lane.heading * along + lane.side() * across
-				point.y = lane.ground_at(point + lane.centre) - lane.centre.y + Hazard.DRAW_LIFT
-				st.set_uv(Vector2(across, along))
-				st.add_vertex(point)
-	st.index()
-	mesh = st.commit()
-	lane.painter().paint([], ["stripe"])
-	advance(0.0)
+	var side := lane.side()
+	for i in steps + 1:
+		var along := lane.length * i / steps
+		for j in 7:
+			var across := width * (j / 3.0 - 1.0)
+			var point := lane.heading * along + side * across
+			point.y = lane.ground_at(point + lane.centre) - lane.centre.y + Hazard.DRAW_LIFT
+			st.set_uv(Vector2(across, along))
+			st.add_vertex(point)
+			if i == 0 or j == 0:
+				continue
+			var end := i * 7 + j
+			for offset in [8, 7, 1, 1, 7, 0]:
+				st.add_index(end - offset)
+	return st.commit()
 
 
 func _physics_process(delta: float) -> void:

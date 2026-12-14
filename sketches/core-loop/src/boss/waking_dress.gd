@@ -100,6 +100,7 @@ static func _has_parts(scene: Node, parts: Array) -> bool:
 func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	process_priority = 10
 	get_tree().process_frame.connect(_restore_frame)
+	WakingBurrow.prepare(self)
 	module.ctx.events.boss_attack_telegraphed.connect(_dress_lane)
 	base = base_scene
 	kit = kit_scene
