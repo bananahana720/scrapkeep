@@ -1,18 +1,19 @@
 extends RefCounted
 
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
+const CATCHLIGHT_U := 31.5 / 64.0
 const FINISHES := [
 	{ "dye": Color("445781"), "rough": 0.28, "metal": 0.58, "rim": 0.52 },
 	{ "dye": Color("100e1c"), "rough": 0.91, "metal": 0.0 },
-	{ "dye": Color("fb4d23"), "rough": 0.24, "metal": 0.11, "rim": 0.34 },
-	{ "dye": Color("ffa320"), "rough": 0.27, "metal": 0.16, "rim": 0.38 },
-	{ "dye": Color("ffc457"), "rough": 0.18, "metal": 0.78, "rim": 0.94, "gain": 3.2 },
+	{ "dye": Color("fb4d23"), "rough": 0.51, "metal": 0.06, "rim": 0.19 },
+	{ "dye": Color("ffa320"), "rough": 0.46, "metal": 0.1, "rim": 0.24 },
+	{ "dye": Color("ffc457"), "rough": 0.14, "metal": 0.82, "rim": 0.98, "gain": 2.9 },
 	{ "dye": Color("fff2c8"), "rough": 0.61, "metal": 0.0, "gain": 1.7 },
-	{ "dye": Color("bce6ff"), "rough": 0.2, "metal": 0.71, "rim": 1.0, "gain": 2.4 },
-	{ "dye": Color("ff5614"), "rough": 0.2, "metal": 0.0, "gain": 5.0 },
+	{ "dye": Color("bce6ff"), "rough": 0.16, "metal": 0.77, "rim": 1.0, "gain": 2.4 },
+	{ "dye": Color("ff7314"), "rough": 0.08, "metal": 0.0, "gain": 5.0 },
 	{ "dye": Color("ecd7a3"), "rough": 0.29, "metal": 0.36 },
-	{ "dye": Color("19dfd7"), "rough": 0.24, "metal": 0.13, "rim": 0.46 },
-	{ "dye": Color("59ffff"), "rough": 0.19, "metal": 0.0, "gain": 4.5 },
+	{ "dye": Color("19dfd7"), "rough": 0.48, "metal": 0.08, "rim": 0.23 },
+	{ "dye": Color("59ffff"), "rough": 0.08, "metal": 0.0, "gain": 4.5 },
 ]
 
 var _points := PackedVector3Array()
@@ -84,6 +85,7 @@ class Contacts extends MultiMeshInstance3D:
 static func finishes(base: Color) -> Dictionary:
 	var colors := Image.create_empty(64, FINISHES.size(), false, Image.FORMAT_RGBAH)
 	var metals := Image.create_empty(1, FINISHES.size(), false, Image.FORMAT_RGBA8)
+	var glint := Color("ecfbff").srgb_to_linear() / base.srgb_to_linear() * 6.0
 	for index in FINISHES.size():
 		var row: Dictionary = FINISHES[index]
 		var dye: Color = row.dye.srgb_to_linear() / base.srgb_to_linear() * row.get("gain", 1.0)
@@ -93,7 +95,10 @@ static func finishes(base: Color) -> Dictionary:
 			var shade := lerpf(0.13, 1.87, exposure)
 			if row.has("rim"):
 				shade += smoothstep(0.72, 1.0, exposure) * row.rim * 2.6
-			var sample := dye * (1.0 if index in [GLASS, RIM, LENS] else shade)
+			var sample := dye * (1.0 if index == RIM else shade)
+			if index in [GLASS, LENS]:
+				var caustic := 1.38 - 1.24 * smoothstep(0.18, 0.71, exposure)
+				sample = (dye * caustic).lerp(glint, 0.42 * smoothstep(0.72, 0.94, exposure)) if column < 31 else glint
 			sample.a = 1.0
 			colors.set_pixel(column, index, sample)
 	return {"color": ImageTexture.create_from_image(colors), "metal": ImageTexture.create_from_image(metals)}
@@ -153,6 +158,15 @@ func _ring(center: float, height: float, width: float, radius: float, sides := 8
 		var angle := (0.5 - index) * TAU / sides
 		outline.append(Vector2(center + width * cos(angle), height + radius * sin(angle)))
 	return outline
+
+
+func _catchlight(center: Vector3, radius: float, glass: int) -> void:
+	var spot := PackedVector3Array()
+	for point in _ring(center.x, center.y, radius, radius * 0.88):
+		spot.append(Vector3(point.x, point.y, center.z))
+	_face(spot, glass)
+	for index in range(_uvs.size() - spot.size(), _uvs.size()):
+		_uvs[index].x = CATCHLIGHT_U
 
 
 func _cast(outline: Array[Vector2], back: float, front: float, paint: int, bevel := 0.0, edge := STEEL) -> void:

@@ -18,22 +18,26 @@ class Snarl:
 	const JAW := Vector3(0.0, -0.34, 0.49)
 	const MUZZLE := Vector3(0.0, 0.03, 0.9)
 	const CHEEK := Vector3(0.51, -0.51, 1.17)
-	const JOINTS := [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight"]
+	const EAR := Vector3(0.78, 0.73, 0.42)
+	const JOINTS := [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight", &"EarLeft", &"EarRight"]
 	var _rig: Skeleton3D
 	var _jaw: int
 	var _nose: int
 	var _left: int
 	var _right: int
+	var _ear_left: int
+	var _ear_right: int
 	var _active := false
 	var _carrying := false
 
 	static func mount(rig: Skeleton3D, skin: Skin) -> void:
-		var pivots := [JAW, MUZZLE, CHEEK * Vector3(-1, 1, 1), CHEEK]
+		var mirror := Vector3(-1, 1, 1)
+		var pivots := [JAW, MUZZLE, CHEEK * mirror, CHEEK, EAR * mirror, EAR]
 		for index in JOINTS.size():
 			var bone := rig.add_bone(JOINTS[index])
 			var bind := Transform3D(Basis.IDENTITY, pivots[index])
 			var rest := bind
-			if index == 1:
+			if index == 1 or index >= 4:
 				var rear := rig.find_bone(&"BruteRear")
 				rig.set_bone_parent(bone, rear)
 				rest = rig.get_bone_global_rest(rear).affine_inverse() * bind
@@ -47,11 +51,14 @@ class Snarl:
 		_nose = rig.find_bone(JOINTS[1])
 		_left = rig.find_bone(JOINTS[2])
 		_right = rig.find_bone(JOINTS[3])
+		_ear_left = rig.find_bone(JOINTS[4])
+		_ear_right = rig.find_bone(JOINTS[5])
 
 	func load_up(rise: float, swing: float, strength: float) -> void:
 		var bite := smoothstep(0.28, 0.94, rise) * (1.0 - smoothstep(0.12, 0.91, swing))
 		var flare := smoothstep(0.58, 1.0, rise) * (1.0 - 0.4 * swing)
-		_drive(bite * strength, (bite - 0.85 * swing) * strength, flare * strength)
+		var ears := 0.64 * smoothstep(0.04, 0.36, rise) - 1.45 * smoothstep(0.36, 0.96, rise) + 1.57 * swing
+		_drive(bite * strength, (bite - 0.85 * swing) * strength, flare * strength, ears * strength)
 
 	func carry(weight: Vector3) -> void:
 		if not _carrying and weight == Vector3.ZERO:
@@ -63,30 +70,35 @@ class Snarl:
 
 	func plant(age: float, strength: float) -> void:
 		var flare := 0.6 - 1.04 * smoothstep(0.0, 0.068, age) + 0.64 * smoothstep(0.068, 0.15, age)
-		_drive(0.0, -0.85 * strength, flare * strength)
+		var nose := -0.85 - 0.69 * smoothstep(0.0, 0.046, age) + 1.38 * smoothstep(0.046, 0.15, age)
+		var ears := 0.76 - 1.98 * smoothstep(0.034, 0.144, age)
+		_drive(0.0, nose * strength, flare * strength, ears * strength)
 
 	func release(age: float, strength: float) -> void:
 		var breath := smoothstep(0.07, 0.19, age) - smoothstep(0.19, 0.37, age)
-		var nose := 0.55 * breath - 0.85 * (1.0 - smoothstep(0.035, 0.16, age))
+		var nose := 0.55 * breath - 0.16 - 0.55 * smoothstep(0.0, 0.056, age) + 0.71 * smoothstep(0.056, 0.16, age)
 		var flare := 0.2 - 0.36 * smoothstep(0.0, 0.09, age) + 0.67 * smoothstep(0.11, 0.24, age) - 0.51 * smoothstep(0.25, 0.46, age)
-		_drive(0.62 * breath * strength, nose * strength, flare * strength)
+		var ears := -1.22 + 1.84 * smoothstep(0.02, 0.165, age) - 0.89 * smoothstep(0.18, 0.33, age) + 0.27 * smoothstep(0.33, 0.51, age)
+		_drive(0.62 * breath * strength, nose * strength, flare * strength, ears * strength)
 
 	func rest() -> void:
 		if _active:
-			_drive(0.0, 0.0, 0.0)
+			_drive(0.0, 0.0, 0.0, 0.0)
 
 	func nostril(side: float) -> Vector3:
 		var muzzle := _rig.get_bone_global_pose(_nose)
 		var point := PORT * Vector3(side, 1.0, 1.0)
 		return point.lerp(muzzle * (point - MUZZLE), HOOD_WEIGHT)
 
-	func _drive(bite: float, nose: float, flare: float) -> void:
-		_active = bite != 0.0 or nose != 0.0 or flare != 0.0
+	func _drive(bite: float, nose: float, flare: float, ears: float) -> void:
+		_active = bite != 0.0 or nose != 0.0 or flare != 0.0 or ears != 0.0
 		_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.29))
 		_rig.set_bone_pose_position(_nose, _rig.get_bone_rest(_nose).origin + Vector3(0.0, 0.045, 0.21) * nose)
 		_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.14))
 		_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.36))
 		_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.36))
+		_rig.set_bone_pose_rotation(_ear_left, Quaternion(Vector3.BACK, -ears))
+		_rig.set_bone_pose_rotation(_ear_right, Quaternion(Vector3.BACK, ears))
 
 
 func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
@@ -99,6 +111,8 @@ func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 	_snout()
 	for side in [-1.0, 1.0]:
 		_side = side
+		_bind(mandible + (4 if side < 0.0 else 5), HOOD_WEIGHT)
+		_ear()
 		_bind(REAR, HOOD_WEIGHT)
 		_brow()
 		_bind(mandible + (2 if side < 0.0 else 3))
@@ -162,13 +176,18 @@ func _snout() -> void:
 		_cast(_ring(offset, PORT.y, 0.124, 0.17, 6), 1.55, PORT.z, RUBBER)
 
 
+func _ear() -> void:
+	_cast([Vector2(0.56, 0.85), Vector2(0.99, 1.29), Vector2(1.29, 1.26),
+		Vector2(1.12, 0.68), Vector2(0.79, 0.47)], -0.15, 0.76, IRON, 0.21, OCHRE)
+	_cast([Vector2(0.78, 0.88), Vector2(1.16, 1.19), Vector2(1.03, 0.77)], 0.75, 0.78, RUBBER)
+
+
 func _brow() -> void:
-	_cast([Vector2(0.58, 0.83), Vector2(0.98, 1.23), Vector2(1.19, 1.26),
-		Vector2(1.04, 0.62), Vector2(0.86, 0.44)], -0.19, 0.76, IRON, 0.19, BRASS)
 	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
 		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.25, GLASS, 0.18, OXIDE)
-	_cast(_ring(0.42, 0.53, 0.09, 0.14, 6), 1.24, 1.27, BONE)
+	_cast(_ring(0.4, 0.495, 0.108, 0.145, 8), 1.24, 1.27, RUBBER)
+	_catchlight(Vector3(0.47, 0.556, 1.28), 0.074, GLASS)
 	var brow := _points.size()
 	_cast([Vector2(0.04, 0.86), Vector2(0.51, 1.09), Vector2(0.93, 0.97), Vector2(0.98, 0.81),
 		Vector2(0.15, 0.5)], 0.79, 1.31, OCHRE, 0.15, BRASS)
@@ -210,16 +229,16 @@ func _gauntlet() -> void:
 	_piston = false
 	_cast(_ring(0.96, 0.03, 0.55, 0.47), -0.47, 0.62, IRON, 0.12, STEEL)
 	_cast([Vector2(0.86, 0.58), Vector2(1.17, 0.78), Vector2(1.5, 0.65), Vector2(1.61, 0.17),
-		Vector2(1.49, -0.33), Vector2(0.87, -0.33)], -0.72, 0.77, OXIDE, 0.15, BRASS)
+		Vector2(1.49, -0.33), Vector2(0.87, -0.33)], -0.72, 0.77, OXIDE, 0.09, OCHRE)
 	_cast([Vector2(0.91, 0.56), Vector2(1.19, 0.79), Vector2(1.53, 0.65),
 		Vector2(1.62, 0.13), Vector2(1.47, -0.08), Vector2(0.9, 0.05)], -0.34, -0.13, IRON)
 	_cast([Vector2(0.84, -0.04), Vector2(1.52, -0.04), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
-		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.86, RUBBER, 0.18, STEEL)
-	_cast(_ring(1.22, 0.22, 0.267, 0.27, 6), 0.71, 0.88, IRON, 0.15, RIM)
-	_cast(_ring(1.22, 0.22, 0.15, 0.15, 6), 0.84, 0.94, BRASS, 0.28, OCHRE)
-	for offset in [1.03, 1.25]:
-		_cast([Vector2(offset, -0.1), Vector2(offset + 0.14, -0.1), Vector2(offset + 0.02, -0.5),
-			Vector2(offset - 0.12, -0.5)], 0.84, 0.88, BONE)
+		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.86, RUBBER, 0.15, IRON)
+	_cast([Vector2(0.98, 0.46), Vector2(1.39, 0.4), Vector2(1.44, 0.23), Vector2(1.03, 0.29)],
+		0.74, 0.81, IRON)
+	for offset in [0.91, 1.22]:
+		_cast([Vector2(offset, -0.1), Vector2(offset + 0.24, -0.1), Vector2(offset + 0.16, -0.51),
+			Vector2(offset - 0.05, -0.51)], 0.84, 0.92, IRON)
 
 
 func _bind(joint: int, weight := 1.0) -> void:

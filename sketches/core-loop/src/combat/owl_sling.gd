@@ -4,6 +4,7 @@ const HINGE := Vector3(0.71, 0.0, 0.0)
 const EYELET := Vector3(0.02, 2.32, 0.16)
 const NECK := Vector3(0.0, 0.67, 0.0)
 const TRACK_PITCH := deg_to_rad(37.0)
+const LOCK_ON := 2.14
 const WHEEL_LEFT := Vector3(-0.69, -2.0, 0.0)
 const WHEEL_RIGHT := Vector3(0.69, -2.0, 0.0)
 
@@ -16,6 +17,7 @@ class Rig extends Node3D:
 	var _left: MeshInstance3D
 	var _right: MeshInstance3D
 	var _band: MeshInstance3D
+	var _tension := 0.0
 
 	func _init(parts: Dictionary, paint: StandardMaterial3D) -> void:
 		name = "LobberBarrel"
@@ -34,9 +36,13 @@ class Rig extends Node3D:
 		add_child(part)
 		return part
 
-	func spread(angle: float, pouch: Vector3) -> void:
+	func spread(angle: float, pouch: Vector3, tension := 0.0) -> void:
 		_right.transform = Transform3D(Basis(Vector3.BACK, -angle), HINGE)
 		_left.transform = _right.transform.scaled(Vector3(-1.0, 1.0, 1.0))
+		if _tension != tension:
+			_tension = tension
+			_right.set_blend_shape_value(0, tension)
+			_left.set_blend_shape_value(0, tension)
 		var pull := _right.transform * EYELET - pouch
 		var rise := Vector3(0.0, pull.y, pull.z)
 		var normal := Vector3.RIGHT.cross(rise).normalized()
@@ -82,6 +88,13 @@ func cart() -> ArrayMesh:
 	var gaze := Basis(Vector3.RIGHT, -TRACK_PITCH)
 	var raised := _points.duplicate()
 	var looking := _normals.duplicate()
+	var listen := Basis(Vector3.UP, deg_to_rad(-26.0)) * Basis(Vector3.BACK, deg_to_rad(-34.0))
+	var cocked := _points.duplicate()
+	var angled := _normals.duplicate()
+	for lens in _lenses:
+		for index in range(lens.x, lens.y):
+			cocked[index].x -= 0.11
+			cocked[index].y = 0.71 + (_points[index].y - 0.66) * 0.68
 	for index in wheel_start:
 		tilted[index].y -= 0.38 * smoothstep(-1.7, -0.4, _points[index].y)
 	for index in range(head_start, tilted.size()):
@@ -91,13 +104,16 @@ func cart() -> ArrayMesh:
 		bowed[index] = bow * _normals[index]
 		raised[index] = NECK + gaze * (_points[index] - NECK) + Vector3(0.0, 0.16, 0.18)
 		looking[index] = gaze * _normals[index]
+		cocked[index] = NECK + listen * (cocked[index] - NECK) + Vector3(-0.19, 0.14, 0.1)
+		angled[index] = listen * _normals[index]
 	var closed := _points.duplicate()
 	for lens in _lenses:
 		for index in range(lens.x, lens.y):
 			closed[index].y = lerpf(_points[index].y, 0.66, 0.91)
 	return _mesh(PackedInt32Array(), PackedFloat32Array(), {
 		"Sight": _expression(tilted, normals), "Blink": _expression(closed, _normals),
-		"Tuck": _expression(tucked, bowed), "Track": _expression(raised, looking)}, _bounce_light(false))
+		"Tuck": _expression(tucked, bowed), "Track": _expression(raised, looking),
+		"Listen": _expression(cocked, angled)}, _bounce_light(false))
 
 
 func _bounce_light(fork: bool) -> PackedVector2Array:
@@ -136,7 +152,7 @@ func _mask() -> void:
 	var lens_start := _points.size()
 	_cast(_ring(0.46, 0.66, 0.23, 0.3, 10), 0.93, 1.02, LENS, 0.18, TEAL)
 	_cast(_ring(0.43, 0.65, 0.1, 0.19), 1.01, 1.04, RUBBER)
-	_cast(_ring(0.52, 0.78, 0.059, 0.059), 1.03, 1.055, BONE)
+	_catchlight(Vector3(0.5, 0.754, 1.055), 0.085, LENS)
 	_lenses.append(Vector2i(lens_start, _points.size()))
 	_cast([Vector2(0.0, 1.18), Vector2(0.53, 1.43), Vector2(1.19, 1.79), Vector2(1.03, 1.26),
 		Vector2(0.13, 0.86)], 0.54, 1.05, TEAL, 0.16, BRASS)
@@ -145,18 +161,33 @@ func _mask() -> void:
 
 func wing() -> ArrayMesh:
 	_cast(_ring(0.0, 0.0, 0.36, 0.36, 12), -0.43, 0.41, IRON, 0.14, BRASS)
-	_cast([Vector2(-0.23, 2.41), Vector2(0.28, 2.56), Vector2(0.22, -0.09), Vector2(-0.19, -0.09)],
-		-0.22, 0.12, IRON, 0.12, STEEL)
+	var spring_start := _points.size()
+	for segment in 3:
+		var base := 0.77 * segment
+		_cast([Vector2(-0.23, base + 0.85), Vector2(0.25, base + 0.85),
+			Vector2(0.22, base), Vector2(-0.19, base)], -0.22, 0.12, IRON, 0.12, STEEL)
 	for index in 3:
 		var root := 0.11 + index * 0.63
 		_cast([Vector2(-0.12, root + 0.76), Vector2(0.46, root + 1.42), Vector2(0.41, root + 0.39),
 			Vector2(0.05, root), Vector2(-0.16, root + 0.19)], -0.31, 0.23 + index * 0.03, TEAL, 0.18, BRASS)
+	var tip_start := _points.size()
 	_cast([Vector2(-0.2, 2.58), Vector2(0.38, 3.36), Vector2(0.39, 2.62), Vector2(-0.02, 2.18)],
 		-0.24, 0.21, BONE, 0.22, BRASS)
+	var socket_start := _points.size()
 	_cast(_ring(EYELET.x, EYELET.y, 0.35, 0.35, 12), -0.4, 0.35, OXIDE, 0.2, BRASS)
 	_cast(_ring(EYELET.x, EYELET.y, 0.22, 0.22, 10), 0.33, 0.42, IRON, 0.2, STEEL)
 	_cast(_ring(EYELET.x, EYELET.y, 0.12, 0.12, 6), 0.4, 0.45, LENS)
-	return _mesh(PackedInt32Array(), PackedFloat32Array(), {}, _bounce_light(true))
+	var bowed := _points.duplicate()
+	var normals := _normals.duplicate()
+	for index in range(spring_start, tip_start):
+		var along := clampf(_points[index].y / EYELET.y, 0.0, 1.0)
+		bowed[index] += Vector3(0.47, 0.0, -0.21) * sin(PI * along)
+		normals[index] = Basis(Vector3.BACK, -0.56 * cos(PI * along)) * _normals[index]
+	var bend := Basis(Vector3.BACK, 0.53)
+	for index in range(tip_start, socket_start):
+		bowed[index] = EYELET + bend * (_points[index] - EYELET)
+		normals[index] = bend * _normals[index]
+	return _mesh(PackedInt32Array(), PackedFloat32Array(), {"Flex": _expression(bowed, normals)}, _bounce_light(true))
 
 
 func band() -> ArrayMesh:

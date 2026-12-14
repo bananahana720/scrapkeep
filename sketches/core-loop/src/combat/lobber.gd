@@ -62,6 +62,7 @@ var _watch_flight := 0.0
 var _watch_landing := Vector3.ZERO
 var _watch_launch := Vector3.ZERO
 var _parts_off_rest := false
+var _sling_off_rest := false
 var _built := false
 
 const TUBE_RAISE := deg_to_rad(26.0)
@@ -542,7 +543,7 @@ func _show_charge(value: float) -> void:
 	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
 		if _watch_flight > 0.0:
 			_reload()
-		if _parts_off_rest or _watch_flight > 0.0 or (shots > 0 and _clock < POSE_RECOVERY):
+		if _parts_off_rest or _watch_flight > 0.0 or (shots > 0 and _clock < POSE_RECOVERY) or _searching():
 			_pose()
 		return
 	var was_charging := charge > 0.0
@@ -565,15 +566,28 @@ func _show_charge(value: float) -> void:
 	_pose()
 
 
+func _searching() -> bool:
+	return shots == 0 and _clock > 0.09 and _clock < OwlSling.LOCK_ON and lod_tier == LodTier.NEAR \
+		and windup_pose_enabled and EnemyMotion.motion_scale > 0.0
+
+
 func _reset_parts() -> void:
 	if not _parts_off_rest:
 		return
 	_parts_off_rest = false
-	_cart.transform = _cart_rest
 	_cart.set_blend_shape_value(0, 0.0)
 	_cart.set_blend_shape_value(1, 0.0)
 	_cart.set_blend_shape_value(2, 0.0)
 	_cart.set_blend_shape_value(3, 0.0)
+	_cart.set_blend_shape_value(4, 0.0)
+	_rest_sling()
+
+
+func _rest_sling() -> void:
+	if not _sling_off_rest:
+		return
+	_sling_off_rest = false
+	_cart.transform = _cart_rest
 	_barrel.transform = _barrel_rest
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
 
@@ -596,10 +610,14 @@ func _pose(progress := -1.0) -> void:
 	var tuck := 0.0
 	var expression := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	var track := 0.0
-	if progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY:
+	var listen := 0.0
+	var tension := smoothstep(0.57, 0.99, lift)
+	var recovering := progress < 0.0 and charge == 0.0 and shots > 0 and _clock < POSE_RECOVERY
+	if recovering:
 		sight = -0.28 * (smoothstep(0.02, 0.125, _clock) - smoothstep(0.13, 0.275, _clock))
 		blink = smoothstep(0.0, 0.055, _clock) - smoothstep(0.15, 0.245, _clock)
 		spread = _barrel.rebound(_clock)
+		tension = 1.0 - 1.48 * smoothstep(0.0, 0.095, _clock) + 0.69 * smoothstep(0.095, 0.21, _clock) - 0.21 * smoothstep(0.21, 0.39, _clock)
 		lift = 1.0 - smoothstep(0.0, 0.21, _clock)
 		kick = (smoothstep(0.0, 0.065, _clock) - smoothstep(0.065, 0.23, _clock)) * 0.36
 		var plunge := smoothstep(0.0, 0.095, _clock) - smoothstep(0.095, 0.22, _clock)
@@ -607,6 +625,11 @@ func _pose(progress := -1.0) -> void:
 		rock = deg_to_rad((6.0 + 17.0 * expression) * plunge - 8.0 * spring)
 		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
 		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
+	elif progress < 0.0 and lift == 0.0 and _searching():
+		listen = smoothstep(0.09, 0.52, _clock) - smoothstep(0.92, 1.29, _clock)
+		blink = smoothstep(1.06, 1.14, _clock) - smoothstep(1.14, 1.25, _clock)
+		sight = 0.56 * (smoothstep(1.17, 1.49, _clock) - smoothstep(1.72, 1.98, _clock))
+		tuck = 0.44 * (smoothstep(1.78, 1.96, _clock) - smoothstep(1.96, OwlSling.LOCK_ON, _clock))
 	elif lift == 0.0 and _watch_flight == 0.0:
 		_reset_parts()
 		return
@@ -619,16 +642,21 @@ func _pose(progress := -1.0) -> void:
 		var follow := smoothstep(0.25, 0.55, _clock) - smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
 		track = clampf(pitch / OwlSling.TRACK_PITCH, -0.5, 1.0) * follow
 	_parts_off_rest = true
-	var axle := Vector3(0.0, -1.5, -0.68)
-	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
-	_cart.transform = Transform3D(cart_turn, axle - cart_turn * axle) * _cart_rest
 	_cart.set_blend_shape_value(0, sight * expression)
 	_cart.set_blend_shape_value(1, blink * expression)
 	_cart.set_blend_shape_value(2, tuck * expression)
 	_cart.set_blend_shape_value(3, track * expression)
+	_cart.set_blend_shape_value(4, listen * expression)
+	if lift == 0.0 and not recovering:
+		_rest_sling()
+		return
+	_sling_off_rest = true
+	var axle := Vector3(0.0, -1.5, -0.68)
+	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
+	_cart.transform = Transform3D(cart_turn, axle - cart_turn * axle) * _cart_rest
 	_barrel.transform = _barrel_rest * Transform3D(Basis(Vector3.RIGHT, -TUBE_RAISE * lift), Vector3.ZERO)
 	_barrel.position -= (_barrel.basis * Vector3(0.0, cos(0.35), sin(0.35))) * kick
-	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH)
+	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH, tension * expression)
 
 
 func _die() -> void:

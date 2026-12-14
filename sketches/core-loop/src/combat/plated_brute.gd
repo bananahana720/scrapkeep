@@ -704,6 +704,10 @@ func _pose() -> void:
 	var releasing := false
 	var rise := 0.0
 	var swing := 0.0
+	var rock := Vector3.ZERO
+	var sweep := 0.0
+	var draw := 0.0
+	var strength := EnemyMotion.motion_scale if lod_tier == LodTier.NEAR else 0.0
 	var posing := windup_pose_enabled and not is_dead() and _in_play()
 	if posing:
 		if _charging:
@@ -726,17 +730,25 @@ func _pose() -> void:
 			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
 			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
+			draw = rise * (1.0 - smoothstep(0.0, 0.88, swing))
+			sweep = sin(PI * rise) * strength
+			rock = Vector3(-0.42 * sweep, 0.32 * draw * strength - 0.24 * sweep, -0.63 * draw * strength)
 		elif phase == Phase.LIVE:
 			press = 1.0
 			gaze = -1.0
 			lift = PAD_PLANT
-			pitch = SLAM_PITCH + 3.0 * sin(PI * _t / SLAM_LIVE)
+			var crush := sin(PI * _t / SLAM_LIVE)
+			pitch = SLAM_PITCH + (3.0 + 5.0 * strength) * crush
+			rock = Vector3(0.0, -0.19, 0.21) * crush * strength
 		elif _slam_recovery:
 			releasing = true
 			press = 1.0 - smoothstep(0.055, 0.21, _t)
 			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
 			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
+			var recoil := smoothstep(0.08, 0.22, _t) - smoothstep(0.22, 0.48, _t)
+			rock = Vector3(0.2, 0.17, -0.32) * recoil * strength
 			_slam_recovery = _t < PAD_SETTLE + PAD_STAGGER
+	rock.z += 0.59 * press * strength
 	gaze *= EnemyMotion.motion_scale
 	_plate.set_blend_shape_value(0, maxf(0.0, gaze))
 	_plate.set_blend_shape_value(1, maxf(0.0, -gaze))
@@ -751,14 +763,16 @@ func _pose() -> void:
 		var side := -1.0 if index == 0 else 1.0
 		var sway := _boots.weight.x * side
 		var follow := _boots.weight + Vector3(0.0, sway * 0.47 + _boots.weight.y * 0.42, sway * 1.42)
+		follow += Vector3(side * (0.59 + 0.13 * side), 0.0, -0.45 * side) * sweep
+		follow += Vector3(0.29 * side, 0.0, -0.56) * draw * strength
 		follow += PAD_REACH * Vector3(side, 1.0, 1.0) * extension
 		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * lift + follow)
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
-	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + Vector3.DOWN * (0.13 * press))
+	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + rock + Vector3.DOWN * (0.13 * press))
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
 	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
-	_snarl.carry(_boots.weight * BruteMask.HOOD_WEIGHT)
+	_snarl.carry((_boots.weight + Vector3.RIGHT * rock.x) * BruteMask.HOOD_WEIGHT)
 	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		_rest_mask()
 	elif phase == Phase.WARN:

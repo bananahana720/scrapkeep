@@ -77,7 +77,7 @@ func _near_all(got: Array, want: Array) -> bool:
 
 func _rest(enemy) -> bool:
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
-	for label in [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight"]:
+	for label in [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight", &"EarLeft", &"EarRight", &"BruteRear"]:
 		var bone := rig.find_bone(label)
 		if bone < 0 or not rig.get_bone_pose(bone).is_equal_approx(rig.get_bone_rest(bone)):
 			return false
@@ -204,6 +204,14 @@ func _contact(rate: int) -> void:
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	var jaw := rig.find_bone(&"Mandible")
 	var cheek := rig.find_bone(&"CheekLeft")
+	var rear := rig.find_bone(&"BruteRear")
+	var muzzle := rig.find_bone(&"Muzzle")
+	var ear := rig.find_bone(&"EarRight")
+	var arced := false
+	var braced := false
+	var lunged := false
+	var crushed := false
+	var sprang := false
 	var loaded := false
 	var clamped := false
 	var delayed := false
@@ -235,8 +243,11 @@ func _contact(rate: int) -> void:
 	var split := false
 	for tick in range(1, rate * 2):
 		enemy._physics_process(delta)
+		var weight := rig.get_bone_pose_position(rear) - rig.get_bone_rest(rear).origin
 		synced = synced and flash.size() == enemy.slams
 		if enemy.slams == 0:
+			arced = arced or (weight.x < -0.32 and _pad(enemy, 1).x > 0.55 and _pad(enemy, 0).z - _pad(enemy, 1).z > 0.7)
+			braced = braced or (weight.z < -0.52 and weight.y > 0.23 and _pad(enemy, 1).z < -0.5)
 			alert = alert or mask.get_blend_shape_value(0) > 0.95
 			strain = strain or (alert and mask.get_blend_shape_value(1) > 0.42)
 			loaded = loaded or (rig.get_bone_pose_rotation(jaw).get_angle() > 0.26 and rig.get_bone_pose_rotation(cheek).z > 0.15)
@@ -247,6 +258,12 @@ func _contact(rate: int) -> void:
 			clamped = rig.get_bone_pose_rotation(jaw).is_equal_approx(Quaternion.IDENTITY) and rig.get_bone_pose_rotation(cheek).z > 0.09
 			_t.check("%d Hz pressure jets from both moving nostrils at contact" % rate, _exhaust(mask, rig, false))
 		var elapsed := (tick - contact) * delta
+		var travel := rig.get_bone_pose_position(muzzle) - rig.get_bone_rest(muzzle).origin
+		lunged = lunged or (_planted(enemy) and weight.z > 0.72 and weight.y < -0.26 and _rear(enemy) > 15.0)
+		if elapsed < 0.07:
+			crushed = crushed or (travel.z < -0.29 and rig.get_bone_pose_rotation(ear).z > 0.15)
+		elif elapsed < 0.19:
+			sprang = sprang or (travel.z > -0.08 and rig.get_bone_pose_rotation(ear).z < -0.49)
 		if elapsed > 0.045 and elapsed < 0.09:
 			delayed = delayed or rig.get_bone_pose_rotation(cheek).z < -0.065
 		elif elapsed >= 0.32 and elapsed < 0.32 + delta:
@@ -265,6 +282,8 @@ func _contact(rate: int) -> void:
 	_t.check("%d Hz flash, strike and plant" % rate, synced and held and flash.size() == 1
 		and absf(contact * delta - 1.1) <= delta + 0.00001, "tick %d, flashes %d, held %s" % [contact, flash.size(), held])
 	_t.check("%d Hz staggered release" % rate, head_leads and split and _rest(enemy))
+	_t.check("%d Hz shoulders sweep back and chassis dives across planted fists" % rate, arced and braced and lunged)
+	_t.check("%d Hz muzzle compresses first and rebounds as the ears fold" % rate, crushed and sprang)
 	_t.check("%d Hz bite closes before cheek recoil; jaw reopens and tusks flare" % rate,
 		loaded and clamped and delayed and exhaled and flared, str([loaded, clamped, delayed, exhaled, flared]))
 	_t.check("%d Hz sight, strain, clench, reopen and rest" % rate, alert and strain and blink and rebound

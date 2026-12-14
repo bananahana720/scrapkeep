@@ -175,11 +175,32 @@ func _check_shape(brute: Node3D) -> void:
 		var tusk := image.get_pixel(0, BruteMask.BONE)
 		var paint := image.get_pixel(0, BruteMask.OXIDE)
 		var joint := image.get_pixel(0, BruteMask.RUBBER)
+		var lens := image.get_pixel(0, BruteMask.GLASS)
+		_check(paint.g - trim.g > 0.31 and trim.g > lens.g, "satin paint leaves sharp reflections to trim and glass")
+		_check_contrast(plates, finish.albedo_texture.get_image())
 		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < tusk.g and tusk.g < joint.g,
 			"polished brass, painted shell, ivory and joint rubber reflect differently")
 		_check(finish.rim_enabled and finish.rim_texture == metal_map and finish.rim > 0.5
 			and trim.r > paint.r + 0.4 and paint.r > 0.1 and joint.r == 0.0 and tusk.r == 0.0,
 			"trim catches a stronger rim than enamel, with no glints on rubber or ivory")
+
+
+func _check_contrast(plates: MeshInstance3D, atlas: Image) -> void:
+	var arrays := plates.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var catchlights := [false, false]
+	var subdued := true
+	for index in points.size():
+		var row := int(uvs[index].y * atlas.get_height())
+		if row == BruteMask.GLASS and uvs[index].x > 0.48:
+			catchlights[int(points[index].x > 0.0)] = true
+		if absf(points[index].x) > 1.3 and points[index].z > 0.78:
+			subdued = subdued and row in [BruteMask.IRON, BruteMask.RUBBER]
+	var fleck := atlas.get_pixel(int(BruteMask.CATCHLIGHT_U * atlas.get_width()), BruteMask.GLASS)
+	_check(not catchlights.has(false) and fleck.b > atlas.get_pixel(8, BruteMask.GLASS).b * 4.0,
+		"paired cool catchlights over amber lenses")
+	_check(subdued, "dark inset knuckles leave the strongest contrast on the face")
 
 
 # The resting body is Fleet oxide (RUST); the hit flashes through the existing event
