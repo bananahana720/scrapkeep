@@ -1,0 +1,59 @@
+// The erosion tile packs broad folds in red, broken stone in green and
+// sand with quartz chips in blue. Read it in metres, across region edges.
+vec3 p = v_vertex;
+vec3 face = normalize(w_normal);
+float bank = 1.0 - smoothstep(0.65, 0.96, face.y);
+float detail = 1.0 - smoothstep(48.0, 240.0, v_vertex_xz_dist);
+vec2 shelf = p.xz + vec2(0.31, -0.24) * p.y;
+float fold = texture(noise_texture, shelf * 0.0053).r;
+float eddy = texture(noise_texture, shelf.yx * 0.018 + 0.63).r;
+vec3 floor_tile = texture(noise_texture, shelf * 0.088 + 0.040 * eddy).rgb;
+vec3 gravel = texture(noise_texture, shelf.yx * 0.19 + 0.063 * floor_tile.r).rgb;
+
+// The same slanted beds sweep wide on the flats and pinch into ledges on banks.
+vec3 dip = vec3(0.149, 1.0, -0.087);
+float bed = dot(p, dip) + 3.35 * fold + 1.49 * eddy
+		+ 0.275 * floor_tile.r + 0.062 * gravel.r;
+vec2 rock_scale = vec2(0.075, 0.108);
+vec2 offset = vec2(0.048 * eddy, 0.031 * floor_tile.r);
+vec3 bank_x = texture(noise_texture, vec2(p.x, bed) * rock_scale + offset).rgb;
+vec3 bank_z = texture(noise_texture, vec2(p.z, bed) * rock_scale + offset).rgb;
+vec3 bank_tile = mix(bank_x, bank_z, smoothstep(0.25, 0.85, abs(face.x)));
+float chip = mix(floor_tile.g, bank_tile.g, bank);
+float layer = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.13 * chip;
+float width = fwidth(layer);
+float edge = abs(fract(layer + 0.5) - 0.5);
+float cleft = (1.0 - smoothstep(0.009, 0.037 + width, edge))
+		* (1.0 - smoothstep(0.035, 0.22, width));
+float ledge = smoothstep(0.57, 0.94, cos((layer - 0.09) * TAU));
+float mineral = 0.5 + 0.5 * sin(bed * 0.63 + fold * 5.7 + 0.53 * sin(bed * 1.19));
+float seam = smoothstep(0.64, 0.78, mineral + chip * 0.12) * (1.0 - smoothstep(0.80, 0.92, mineral));
+float stain = smoothstep(0.44, 0.84, 0.7 * bank_tile.r + 0.3 * eddy);
+vec3 oxide = mix(vec3(0.227, 0.065, 0.044), vec3(0.63, 0.231, 0.120), mineral);
+vec3 rock = mix(oxide, vec3(0.93, 0.627, 0.384), seam * (0.24 + 0.57 * fold));
+rock = mix(rock, vec3(0.092, 0.065, 0.085), bank * stain * 0.57);
+rock *= max(0.12, 0.86 + 0.23 * ledge - 0.52 * cleft + 1.44 * (chip - 0.47));
+
+// Windblown sand settles in the low bands, leaving broad sweeps of bedrock.
+float sand_depth = 0.22 * fold + 0.27 * eddy + 0.17 * floor_tile.r + 0.07 * gravel.r + 0.27 * (1.0 - mineral);
+float dust = smoothstep(0.34, 0.68, sand_depth);
+vec3 sand = mix(vec3(0.48, 0.245, 0.130), vec3(0.83, 0.559, 0.324), dust);
+sand *= max(0.12, 1.0 + (floor_tile.b - 0.5) * 1.53 + (gravel.b - 0.5) * 0.68);
+float bare = max(bank, 0.91 * (1.0 - smoothstep(0.36, 0.59, sand_depth)));
+vec3 stone = mix(sand, rock, bare);
+vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
+vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
+ALBEDO = mix(distant, stone, 0.49 + 0.51 * detail) * tint * mix(vec3(1.0), macrov, 0.60);
+ROUGHNESS = mix(0.89, 0.70 + 0.17 * chip, bare);
+SPECULAR = 0.27;
+AO = 1.0 - 0.38 * cleft * bare;
+AO_LIGHT_AFFECT = 0.4;
+
+// Tilt only the lighting normal across each shelf. Leave the profile and
+// the ball's contact points on the same unmodified height field.
+vec3 rise = dip - face * dot(dip, face);
+float bevel = sin((layer - 0.04) * TAU) * (0.09 + 0.21 * ledge);
+vec3 flute = cross(face, vec3(0.0, 1.0, 0.0)) * (bank_tile.r - 0.5);
+NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + flute * 0.68) * bare * detail);
+NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+NORMAL_MAP_DEPTH = 0.0;
