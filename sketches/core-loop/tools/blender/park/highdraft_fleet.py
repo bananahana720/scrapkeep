@@ -146,7 +146,7 @@ def harp():
 
 if __name__ == "__main__":
     out = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else MODELS.parent / "highdraft"
-    parts = [(shape(), "windwork") for shape in (ferry, kite, harp)]
-    row = export("wind_fleet", parts, out)
-    print(row["meshes"])
-    assert sum(mesh["tris"] for mesh in row["meshes"].values()) < 3200
+    for file, shapes, limit in (("wind_fleet", (kite, harp), 2400), ("ferry_cradle", (ferry,), 1000)):
+        row = export(file, [(shape(), "windwork") for shape in shapes], out)
+        print(row["meshes"])
+        assert sum(mesh["tris"] for mesh in row["meshes"].values()) <= limit

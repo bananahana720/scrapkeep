@@ -387,7 +387,9 @@ func _deck_recipe(deck: MeshInstance3D, with_cradle := true) -> bool:
 	probe.free()
 	if with_cradle:
 		var cradle := deck.get_node_or_null("FerryCradle") as MeshInstance3D
-		if cradle == null or cradle.get_aabb().end.y >= 1.0 or _signature(cradle.mesh) != _glb_signature("wind_fleet.glb", "Cradle"):
+		if cradle == null or cradle.get_aabb().end.y >= 1.0:
+			return false
+		if _signature(cradle.mesh) != _glb_signature("ferry_cradle.glb", "Cradle"):
 			return false
 		want.append(cradle.mesh)
 	var have: Array = []

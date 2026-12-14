@@ -20,7 +20,7 @@ const LOOK := {
 }
 const PETROL_PROPS := ["prop_crate.glb", "prop_spool.glb", "prop_bench.glb", "prop_pot.glb", "prop_bearing.glb"]
 const DECK_PIECES := [
-	"bridge_skin.glb", "return_ramp_skin.glb", "net_edge.glb", "net_shoe.glb", "wind_fleet.glb",
+	"bridge_skin.glb", "return_ramp_skin.glb", "net_edge.glb", "net_shoe.glb", "ferry_cradle.glb",
 	"thermal_vent.glb", "anchor_mast.glb", "anchor_eye.glb", "anchor_collar.glb",
 	"w3_tram_tower.glb", "w3_ore_bucket.glb", "w3_lightning_rod.glb", "w3_kite_ring.glb",
 ]

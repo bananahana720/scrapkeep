@@ -528,7 +528,7 @@ static func _lookout_lamp(rows: Node, fixture: Dictionary, spawn: Vector2) -> vo
 
 
 static func _barges(contraptions: Node) -> void:
-	var hull := _mesh("wind_fleet.glb", "Cradle")
+	var hull := _mesh("ferry_cradle.glb", "Cradle")
 	for barge in contraptions.barges:
 		var deck: MeshInstance3D = barge["deck"]
 		if deck.get_node_or_null("HighdraftWeatherSail") != null:
