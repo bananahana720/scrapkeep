@@ -5,6 +5,7 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
@@ -121,6 +122,7 @@ var _splash_overheat := false
 var _splash_instance := 0
 var _splash_phase := ""
 var _since_pulse := INF
+var _discharge: CoreDischarge
 var _look: Node3D
 var _kit: Node3D
 var _guard_wait := 0.0
@@ -371,6 +373,9 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
+	_discharge.step(delta, charge_fraction(), staggered())
+	if _discharge.visible:
+		_discharge.global_position = family_point_at()
 
 
 func _step_slag(delta: float) -> void:
@@ -946,6 +951,7 @@ func _pulse() -> void:
 		if shrug_delay <= 0.0:
 			_shrug()
 	pulses += 1
+	_discharge.burst(CoreDischarge.Beat.PULSE)
 	if family == Roster.REACTOR:
 		if fleet != null:
 			fleet.events().vent_erupted.emit(global_position)
@@ -995,6 +1001,8 @@ func _build_body() -> void:
 	_base_color = Palette.CHARCOAL
 	_material = _look.body_material
 	fit_camera_shell()
+	_discharge = CoreDischarge.new(family)
+	add_child(_discharge)
 
 
 static func camera_shell_reach() -> float:
@@ -1221,6 +1229,7 @@ func _apply_posture(result: Dictionary) -> void:
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
 	if _posture.chunks < chunks_before:
+		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
@@ -1269,6 +1278,7 @@ func _step_posture(delta: float) -> void:
 
 
 func _begin_stagger() -> void:
+	_discharge.burst(CoreDischarge.Beat.OPEN)
 	_end_counter()
 	_flaring = -1
 	_shrug_left = -1.0

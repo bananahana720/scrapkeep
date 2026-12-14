@@ -7,6 +7,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
@@ -534,6 +535,7 @@ func _commit_attack(family := "") -> void:
 		h.ground = Callable(self, "ground_height_at")
 		ctx.root.add_child(h)
 		laid.append(h)
+		AttackRupture.attach(h, d["family"])
 		_family = String(d["family"])
 		if d.has("verb"):
 			_plate_verb = String(d["verb"])

@@ -7,6 +7,7 @@ const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -85,6 +86,7 @@ var _pending: Array = []
 var _attack_clock := 0.0
 var _combo_left := -1
 var _family := ""
+var _motion := AttackRupture.Motion.new()
 var _last_warn := -INF
 var warnings: Array = []
 var _taught := {}
@@ -170,6 +172,7 @@ func exit_arena() -> void:
 	_phases = null
 	landings.clear()
 	_family = ""
+	_motion = AttackRupture.Motion.new()
 	_last_warn = -INF
 	warnings.clear()
 	_taught.clear()
@@ -242,6 +245,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _in_transition():
 		_lay_pending()
+	_motion.sample(warden, attacks)
 	_set_plating()
 	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty() or _in_transition():
 		return
@@ -311,6 +315,18 @@ func dropping_floor() -> int:
 	return _dropping
 
 
+func floor_warning_fraction() -> float:
+	return 1.0 - _drop_left / FLOOR_WARN if _dropping != 0 else 0.0
+
+
+func seconds_since_floor_drop() -> float:
+	return clock - _dropped_at
+
+
+func attack_motion() -> AttackRupture.Motion:
+	return _motion
+
+
 func floor_bodies() -> Dictionary:
 	return _floor_bodies
 
@@ -374,6 +390,7 @@ func _lay_pending() -> void:
 	h.ground = Callable(self, "ground_height_at")
 	ctx.root.add_child(h)
 	(item["attack"]["hazards"] as Array).append(h)
+	AttackRupture.attach(h, d["family"])
 	_warned(String(d["id"]), h.warn_seconds)
 
 

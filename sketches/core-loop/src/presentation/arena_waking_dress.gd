@@ -1,5 +1,7 @@
 extends Node3D
 
+const Shaft := preload("res://src/presentation/arena_waking_shaft.gd")
+const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -40,6 +42,7 @@ uniform vec4 amber_color : source_color;
 uniform vec4 ancient_color : source_color;
 uniform float phase_heat = 0.0;
 uniform float stagger_open = 0.0;
+uniform float stroke = 0.0;
 uniform float panel_pitch = 4.0;
 uniform float seam_width = 0.12;
 varying vec3 local_at;
@@ -79,6 +82,10 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, heat_tint * 1.15, clamp(heat_mask * (phase_heat * 0.65 + stagger_open * 0.75), 0.0, 0.85));
 	ROUGHNESS = mix(0.92, 0.64, bank_mask);
 	METALLIC = mix(0.0, 0.28, bank_mask);
+	float vent = (1.0 - smoothstep(0.045, 0.069, abs(rib_edge - 0.20))) * smoothstep(1.9, 2.4, local_at.y);
+	float grate = smoothstep(0.12, 0.30, fract(local_at.y * 1.4));
+	float pilot = max(vent * grate * (1.0 - coping_band), coping_band * amber_bay * 0.46);
+	EMISSION = heat_tint * (0.30 + phase_heat * 0.68 + stroke * 1.35 + stagger_open) * pilot;
 }
 """
 const ENV_PROPERTIES := ["background_mode", "background_color", "ambient_light_source", "ambient_light_color", "ambient_light_energy", "reflected_light_source", "fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter"]
@@ -108,6 +115,7 @@ var _floor_pools := []
 var _light_values := {}
 var _dressed_parts := {}
 var _abyss_mat: ShaderMaterial
+var _shaft: Shaft
 var _phase := 1
 var _staggered := false
 var _clock := 0.0
@@ -278,6 +286,8 @@ func _build() -> void:
 			_put(wall_batches, file, Transform3D(Basis(Vector3.UP, angle).scaled(scale_), at))
 	_flush(walls, wall_batches)
 	_works()
+	_shaft = Shaft.new(_materials["stone"].get_shader_parameter("tex_grain"))
+	add_child(_shaft)
 	_dress_weak_parts()
 	_reactor_light = _light_pool.get_node_or_null("ReactorBounce") as OmniLight3D
 	if _reactor_light == null:
@@ -512,8 +522,17 @@ func _step_phase_escalation(delta: float) -> void:
 	if FlashGuard.on:
 		_rim_heat = minf(_rim_heat, 0.72)
 	var rim_mat := _materials.get("rim_bank") as ShaderMaterial
+	var stroke = module.attack_motion()
+	var split: float = module.floor_warning_fraction()
+	var heat: float = stroke.wind + (0.0 if calm else stroke.recoil) + split
+	var dropped_y: float = (module.floor_bodies().size() + 1) * WakingFloors.SPACING
+	_shaft.step(_clock, heat, module.seconds_since_floor_drop(), dropped_y)
+	var floor_mat := _materials["floor"] as ShaderMaterial
+	floor_mat.set_shader_parameter("pressure", Vector4(stroke.wind, 0.0 if calm else stroke.recoil, split, float(_staggered)))
+	floor_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
 	if rim_mat != null:
 		rim_mat.set_shader_parameter("phase_heat", _rim_heat)
+		rim_mat.set_shader_parameter("stroke", FlashGuard.info(heat))
 		rim_mat.set_shader_parameter("stagger_open", 1.0 if _staggered else 0.0)
 	if _abyss_mat != null:
 		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))

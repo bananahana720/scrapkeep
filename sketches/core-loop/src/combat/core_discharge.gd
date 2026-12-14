@@ -1,0 +1,79 @@
+extends MultiMeshInstance3D
+
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Roster := preload("res://src/combat/roster.gd")
+
+enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
+const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
+# Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
+const STREAMS := {
+	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
+	Roster.SWARM: Vector3(3.0, 1.15, 1.45),
+	Roster.MIND: Vector3(8.0, -0.62, 0.48),
+	"miniboss": Vector3(4.0, 0.0, 0.85),
+}
+
+var _mat := ShaderMaterial.new()
+var _beat := Beat.IDLE
+var _age := 0.0
+
+
+func _init(family: String) -> void:
+	name = "CoreDischarge"
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visible = false
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = PropMeshes.cached_mesh("core_discharge", _ribbon)
+	multimesh.instance_count = 72
+	multimesh.custom_aabb = AABB(Vector3(-12, -10, -12), Vector3(24, 20, 24))
+	for i in multimesh.instance_count:
+		multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+	_mat.shader = preload("res://src/combat/core_discharge.gdshader")
+	_mat.set_shader_parameter("streams", STREAMS.get(family, STREAMS[Roster.REACTOR]))
+	material_override = _mat
+
+
+func burst(beat: Beat) -> void:
+	_beat = beat
+	_age = 0.0
+
+
+func step(delta: float, charge: float, exposed: bool) -> void:
+	_age += delta
+	var duration: float = DURATION.get(_beat, 0.0)
+	if _age + 0.000001 >= duration or (_beat == Beat.OPEN and not exposed):
+		_beat = Beat.IDLE
+	var beat := _beat
+	var progress := 0.0
+	if beat != Beat.IDLE:
+		progress = _age / duration
+	elif exposed:
+		beat = Beat.OPEN
+		progress = 1.0
+	elif charge > 0.0:
+		beat = Beat.WIND
+		progress = charge
+	visible = beat != Beat.IDLE
+	if not visible:
+		return
+	var color := Palette.ARC if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
+	_mat.set_shader_parameter("beat", beat)
+	_mat.set_shader_parameter("progress", progress)
+	_mat.set_shader_parameter("light_color", color)
+	_mat.set_shader_parameter("intensity", FlashGuard.info(1.0))
+	_mat.set_shader_parameter("calm", MotionPrefs.reduced_motion)
+
+
+static func _ribbon() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 6:
+		for uv in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			var p := Vector2((i + uv.x) / 6.0, uv.y)
+			st.set_uv(p)
+			st.add_vertex(Vector3(p.x, p.y, 0.0))
+	return st.commit()

@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -61,6 +62,7 @@ var _phase := 1
 var _attack_seen := 0
 var _hands_seen := 0
 var _current := {}
+var _attack_motion := AttackRupture.Motion.new()
 var _defeated := false
 var _lens_placed := false
 var _call_in: CanvasLayer
@@ -157,6 +159,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_cards(delta)
 	var warden = module.warden
+	_attack_motion.sample(warden, module.attacks)
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
 		_step_lens(warden, delta)
@@ -367,15 +370,17 @@ func _step_phase_visuals(delta: float) -> void:
 	var amp := 0.14
 	_vane_deg = float(PHASE_VANE_DEG[idx]) * (0.55 if _open else 1.0)
 	_iris_deg = STAGGER_IRIS_DEG if _open else float(PHASE_IRIS_DEG[idx])
-	var vane_rad := deg_to_rad(_vane_deg + (0.0 if calm else 2.5 * wave))
+	var focus := _attack_motion.wind * _attack_motion.wind
+	var recoil := 0.0 if calm else _attack_motion.recoil
+	var vane_rad := deg_to_rad(_vane_deg + 18.0 * focus - 12.0 * recoil + 2.5 * wave)
 	for vane in _crown_vanes:
 		if is_instance_valid(vane):
 			vane.rotation.z = -vane_rad
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * delta
-		_crown_halo.position.y = -0.35 if _open else (0.25 * float(idx))
-	var iris_rad := deg_to_rad(_iris_deg + (0.0 if calm else 3.0 * wave))
+		_crown_halo.position.y = -0.35 if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
+	var iris_rad := deg_to_rad(_iris_deg - 14.0 * focus + 25.0 * recoil + 3.0 * wave)
 	for blade in _iris_blades:
 		if is_instance_valid(blade):
 			blade.rotation.y = iris_rad
@@ -390,6 +395,7 @@ func _step_phase_visuals(delta: float) -> void:
 		var ie := FlashGuard.spike(2.0, 3.2) if _open else (1.0 + 0.75 * float(idx) if idx < 2 else FlashGuard.spike(1.5, 1.0 + 0.75 * float(idx)))
 		_iris_core_mat.albedo_color = icol
 		_iris_core_mat.emission = icol
+		ie = FlashGuard.spike(ie, ie * (1.0 + 0.85 * focus + 1.2 * recoil))
 		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave))
 
 

@@ -1,0 +1,165 @@
+extends SceneTree
+
+# PLANT --plant-dry-burrow -> [the first burrow winds the jaws and recoils on impact]
+# PLANT --plant-closed-claws -> [stagger opens the cutters and marks the exposed socket]
+# PLANT --plant-late-fracture -> [the deck cracks with the drop and the next deck arrives intact]
+# PLANT --plant-stuck-debris -> [only the removed deck sheds plates and reduced motion hides them]
+# PLANT --plant-stuck-halo -> [the Mind draws its halo up and snaps it down on the live lane]
+# PLANT --plant-muted-slam -> [the miniboss draws in its slam and shows the weak window on landing]
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Discharge := preload("res://src/combat/core_discharge.gd")
+const Miniboss := preload("res://src/combat/miniboss.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("boss_cues_fight_test")
+var _game
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game.ctx.calm = true
+	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
+	Harness.boot(_game)
+	await _miniboss()
+	Harness.enter_world(_game, 2)
+	var waking = Harness.module(_game, 2)
+	await _waking(waking)
+	waking.exit_arena()
+	await process_frame
+	Harness.enter_world(_game, 3)
+	var mind = Harness.module(_game, 3)
+	await _mind(mind)
+	mind.exit_arena()
+	await process_frame
+	ChallengeDials.reset()
+	_game.free()
+	await process_frame
+	quit(_t.verdict())
+
+
+func _miniboss() -> void:
+	var terrain = _game.ctx.terrain
+	var anchor: Vector3 = terrain.spawn_point(1)
+	var ahead: Vector3 = anchor + terrain.entry_heading(1) * 14.0
+	var at: Vector3 = terrain.drop_point(ahead.x, ahead.z, Miniboss.HALF_HEIGHT + 0.2)
+	var mini = _game.ctx.spawner.spawn_enemy("miniboss", at)
+	var socket := mini.find_child("CoreDischarge", true, false) as MultiMeshInstance3D
+	var core := mini.find_child("MinibossCore", true, false) as MeshInstance3D
+	var cue := socket.material_override as ShaderMaterial
+	var wound := false
+	var opened := false
+	for i in 6 * Engine.physics_ticks_per_second:
+		_game.player.reset_to(anchor)
+		await physics_frame
+		if T.plant_active("--plant-muted-slam"):
+			socket.hide()
+		if socket.visible and mini.telegraph() != null and cue.get_shader_parameter("beat") == Discharge.Beat.WIND:
+			wound = wound or float(cue.get_shader_parameter("progress")) > 0.65
+		if mini.is_weak():
+			opened = socket.visible and cue.get_shader_parameter("beat") == Discharge.Beat.OPEN \
+				and socket.global_position.is_equal_approx(core.global_position)
+			break
+	_t.check("the miniboss draws in its slam and shows the weak window on landing", wound and opened)
+
+
+func _waking(mod) -> void:
+	var w = mod.warden
+	var cutters := w.get_node("WakingKit/WakingMantle/Cutters") as MultiMeshInstance3D
+	var skin := cutters.material_override as ShaderMaterial
+	var socket := w.get_node("CoreDischarge") as MultiMeshInstance3D
+	var light := socket.material_override as ShaderMaterial
+	var top: Node = mod.floor_bodies()[1]
+	var plate := top.get_node("PadDeckMesh").material_override as ShaderMaterial
+	var pieces := mod.get_node("ArenaWakingDress/ShaftVents/FallingPlates") as MeshInstance3D
+	var original_y: float = mod.ground_height_at(mod.arena_center())
+	var socket_moves := false
+	var wound := false
+	var struck := false
+	for i in 8 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.WIND:
+			socket_moves = socket.global_position.is_equal_approx(w.family_point_at())
+		if mod.attacks.is_empty() or mod.attacks.front().hazards.is_empty():
+			continue
+		var h = mod.attacks.front().hazards.front()
+		if T.plant_active("--plant-dry-burrow"):
+			skin.set_shader_parameter("stroke", Vector4.ZERO)
+		var stroke: Vector4 = skin.get_shader_parameter("stroke")
+		if not h.is_live():
+			var aim = mod.attack_motion()
+			var locked: bool = aim.family == "burrow" and aim.target.is_equal_approx(h.centre + h.heading * h.length)
+			wound = wound or (locked and stroke.x > 0.7 and h.warn_fraction() > 0.7)
+		elif h.live_fraction() < 0.2:
+			var pressure: Vector4 = plate.get_shader_parameter("pressure")
+			struck = h.has_node("AttackRupture") and stroke.y > 0.7 and pressure.y > 0.7
+			break
+	_t.check("the first burrow winds the jaws and recoils on impact", wound and struck and socket_moves)
+	w.apply_posture_hit({"gain": 100.0})
+	for i in ceili(0.36 * Engine.physics_ticks_per_second):
+		await physics_frame
+	if T.plant_active("--plant-closed-claws"):
+		skin.set_shader_parameter("stroke", Vector4.ZERO)
+	var spread: Vector4 = skin.get_shader_parameter("stroke")
+	_t.check("stagger opens the cutters and marks the exposed socket",
+		w.staggered() and spread.z > 0.95 and socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.OPEN)
+	w.apply_posture_hit({"shatter": true, "take": 1, "dealt": 1.0})
+	var opening := false
+	var cracked := false
+	var released := false
+	var intact := not pieces.visible
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if T.plant_active("--plant-late-fracture"):
+			plate.set_shader_parameter("pressure", Vector4.ZERO)
+		var deck: Vector4 = plate.get_shader_parameter("pressure")
+		if mod.dropping_floor() == 1:
+			intact = intact and not pieces.visible
+			var synced := is_equal_approx(deck.z, mod.floor_warning_fraction())
+			if deck.z < 0.2:
+				opening = opening or (synced and socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.BREAK)
+			if deck.z > 0.8:
+				cracked = cracked or synced
+		elif not mod.floor_bodies().has(1):
+			var fresh: ShaderMaterial = mod.floor_bodies()[2].get_node("PadDeckMesh").material_override
+			released = fresh.get_shader_parameter("pressure").z == 0.0 and mod.phase == 2
+			break
+	_t.check("the deck cracks with the drop and the next deck arrives intact", opening and cracked and released)
+	var falling := pieces.visible and is_equal_approx(pieces.global_position.y, original_y)
+	var calm := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	await physics_frame
+	var hidden := not pieces.visible
+	MotionPrefs.reduced_motion = calm
+	for i in ceili(1.2 * Engine.physics_ticks_per_second):
+		await physics_frame
+	if T.plant_active("--plant-stuck-debris"):
+		pieces.show()
+	_t.check("only the removed deck sheds plates and reduced motion hides them", intact and falling and hidden and not pieces.visible)
+
+
+func _mind(mod) -> void:
+	var halo := mod.find_child("MindPhaseCrown", true, false) as Node3D
+	var rose := false
+	var struck := false
+	for i in 8 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if mod.attacks.is_empty() or mod.attacks.front().hazards.is_empty():
+			continue
+		var h = mod.attacks.front().hazards.front()
+		if T.plant_active("--plant-stuck-halo"):
+			halo.position.y = 0.0
+		if not h.is_live():
+			rose = rose or (halo.position.y > 0.55 and h.warn_fraction() > 0.7)
+		else:
+			struck = h.has_node("AttackRupture") and halo.position.y < -0.35
+			break
+	_t.check("the Mind draws its halo up and snaps it down on the live lane", rose and struck)
