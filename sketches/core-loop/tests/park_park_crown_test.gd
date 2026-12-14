@@ -59,7 +59,7 @@ const PLANT_PATH := "user://park_crown_plant.json"
 
 const WAYMARKS := ["drop_in", "turnstone", "split_spire", "landmark"]
 # 2026-10-17 crown authored pass (stage page section 17): the gust lips, the hammocks and the mooring deck are GLB rows.
-const DRESSED := {"hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
+const DRESSED := {"watch_launch": "windward_mesa", "hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
 	"hoodoo_gust_lip_3": "mesa_lip_kicker", "hoodoo_gust_lip_4": "mesa_lip_kicker", "needle_gust_lip": "mesa_lip_kicker",
 	"gauntlet_toe_lip": "mesa_lip_kicker", "signal_foot_lip": "mesa_lip_kicker", "kite_runout_lip": "mesa_lip_kicker",
 	"scree_gust_lip": "mesa_lip_kicker", "meander_cross_lip": "mesa_lip_kicker", "needle_hammock": "net_deck",

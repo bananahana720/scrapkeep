@@ -16,9 +16,7 @@ const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
 const ISLAND_LIFT := 0.03
 const STRIP_LIFT := 0.05
-const WALL_OUT := 0.12
-const WALL_SEARCH := 5.0
-const WALL_STRETCH := 2.0
+const RIM_DEPTH := 1.2
 const NET_TILE := 4.0
 const NET_MARGIN := 36.0
 const NET_LIFT := 0.125
@@ -210,7 +208,8 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 	_net_deck(scenery, map)
 	_anchors(scenery, state, stage_root, map, ground)
 	_props(scenery, map)
-	_sky_pieces(scenery)
+	_offshore(_sky_pieces(scenery))
+	_archipelago(scenery, state, map)
 	_relief(scenery, stage_root, map)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
@@ -233,8 +232,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	for i in 17:
 		for j in 17:
 			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
-	_sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
-	state.sky = scenery.get_node("Sky")
+	state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
@@ -446,15 +444,12 @@ static func _fit(v: Vector3, centre: Vector2, radius: float, top: float, scale: 
 		var spot := centre + flat
 		return Vector3(spot.x, minf(top, _height(ground, map, spot.x, spot.y)) + ISLAND_LIFT, spot.y)
 	var dir := flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
-	var target := top + v.y * WALL_STRETCH
-	var reach := radius
-	while reach < radius + WALL_SEARCH:
-		var at := centre + dir * reach
-		if _height(ground, map, at.x, at.y) <= target + 0.05:
-			break
-		reach += 0.25
-	var place := centre + dir * (reach + WALL_OUT)
-	return Vector3(place.x, minf(target, _height(ground, map, place.x, place.y) + ISLAND_LIFT), place.y)
+	# Stretch the three courses of the stone facing all the way to the net.
+	# A bridge can cover part of the skirt, so sample the actual surface too.
+	var edge := clampf(-v.y / RIM_DEPTH, 0.0, 1.0)
+	var place := centre + dir * (radius + edge * HighdraftMap.SKIRT)
+	var target := lerpf(top, map.net_deck_height(), smoothstep(0.0, 1.0, edge))
+	return Vector3(place.x, minf(target, _height(ground, map, place.x, place.y)) + ISLAND_LIFT, place.y)
 
 
 static func _bridges_and_ramps(parent: Node3D, map) -> void:
@@ -532,10 +527,17 @@ static func _lookout_lamp(rows: Node, fixture: Dictionary, spawn: Vector2) -> vo
 
 
 static func _barges(contraptions: Node) -> void:
+	var hull := _mesh("ferry_cradle.glb", "Cradle")
 	for barge in contraptions.barges:
 		var deck: MeshInstance3D = barge["deck"]
 		if deck.get_node_or_null("HighdraftWeatherSail") != null:
 			continue
+		if hull != null and not deck.has_node("FerryCradle"):
+			var cradle := MeshInstance3D.new()
+			cradle.name = "FerryCradle"
+			cradle.mesh = hull
+			cradle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			deck.add_child(cradle)
 		for marker in [
 			{"name": "HighdraftWeatherSail", "at": Vector3(5.5, 1.0, -5.5), "scale": 1.0},
 			{"name": "HighdraftPennant", "at": Vector3(-5.5, 1.0, 5.5), "scale": 0.5},
@@ -937,34 +939,145 @@ static func _keepouts(map) -> Array:
 	return rows
 
 
+# Shelves give a lip, signed crosswind reach and fall to the lower bank.
+# Traffic gives a centre, scale and (orbit X, orbit Z, phase, radians/second).
 const VALLEY := {
 	"sky_island": {
 		"skyline": {
 			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"),
-			"mesas": [[Vector3(38, 211, -557), 0.21, 0.24, 36], [Vector3(-58, 196, -485), 0.39, 0.42, 150],
-				[Vector3(-30, 245, -543), 0.23, 0.23, -43]],
-			"needles": [[Vector3(-20, 211, -591), 0.25, 0.33, 35], [Vector3(24, 205, -516), 0.26, 0.29, -11],
-				[Vector3(-28, 188, -441), 0.35, 0.38, 92], [Vector3(32, 233, -468), 0.22, 0.25, 48],
-				[Vector3(48, 181, -327), 0.48, 0.66, 177], [Vector3(-48, 179, -320), 0.46, 0.57, -6]],
-			"wisps": [
-				[Vector3(15, 236, -594), 27, 2.6, 0.61], [Vector3(-16, 234, -579), 23, 3.4, 0.67],
-				[Vector3(-21, 228, -556), 33, 2.3, 0.50], [Vector3(13, 225, -536), 19, 2.1, 0.69],
-				[Vector3(-15, 221, -523), 26, 3.8, 0.59], [Vector3(19, 217, -496), 30, 2.4, 0.66],
-				[Vector3(-15, 215, -477), 22, 2.6, 0.70], [Vector3(15, 214, -466), 29, 3.5, 0.54],
-				[Vector3(25, 208, -435), 22, 2.9, 0.58], [Vector3(-7, 207, -422), 21, 2.3, 0.60],
-				[Vector3(22, 205, -393), 25, 3.4, 0.67], [Vector3(-16, 201, -373), 34, 2.7, 0.62],
+			"shelves": [
+				[Vector3(-79, 234, -583), -52, 12], [Vector3(89, 233, -574), 55, 12],
+				[Vector3(0, 231, -549), -68, 17], [Vector3(0, 220, -506), 69, 18],
+				[Vector3(7, 211, -454), -65, 14], [Vector3(4, 203, -388), 62, 12],
+				[Vector3(0, 169, -226), 86, 23], [Vector3(-97, 206, -235), -63, 35],
+				[Vector3(-195, 180, -266), 57, 20], [Vector3(266, 166, -167), -55, 27],
+				[Vector3(10, 146, -86), 42, 23], [Vector3(-282, 120, 60), -49, 34],
+				[Vector3(-358, 144, 235), 74, 46], [Vector3(95, 111, 134), 47, 24],
+				[Vector3(250, 93, 274), -63, 31], [Vector3(-162, 95, 343), 61, 36],
+				[Vector3(-432, 171, 452), 69, 65], [Vector3(402, 150, 473), -72, 58],
+				# Both cloud-wash crossings have a high arc and a flatter, faster line.
+				[Vector3(-143, 184, 450), -51, 48], [Vector3(143, 187, 446), 47, 53],
+				[Vector3(-128, 107, 464), -44, 38], [Vector3(158, 104, 434), 52, 36],
+				[Vector3(-71, 90, 489), -81, 39], [Vector3(91, 89, 557), 66, 36],
+				[Vector3(0, 214, 469), 148, 68], [Vector3(0, 64, 675), -74, 18],
 			],
-			"cloud_run": [Vector3(0, 222, -635), Vector3(0, 193.5, -343)],
-			"flight_line": Vector4(0, 226, -583, -0.167),
+			"spurs": [
+				[Vector3(-161, 184, -274), 0.49, 0.72, 17], [Vector3(189, 169, -126), 0.39, 0.61, 65],
+				[Vector3(-282, 141, 126), 0.44, 0.49, -65], [Vector3(164, 128, 88), 0.38, 0.57, 145],
+				[Vector3(-303, 113, 324), 0.54, 0.64, 95], [Vector3(339, 113, 375), 0.64, 0.77, 30],
+				[Vector3(-334, 125, 551), 0.56, 0.83, 20], [Vector3(168, 86, 637), 0.82, 0.68, 97],
+			],
+			"collectors": [
+				[Vector3(161, 255, -336), 1.17, 1.18, -25], [Vector3(-536, 199, -325), 2.1, 1.83, 55],
+				[Vector3(607, 176, 88), 1.94, 2.18, -68], [Vector3(-548, 174, 503), 1.12, 1.48, 82],
+				[Vector3(283, 148, 931), 2.35, 2.05, 146],
+			],
+			"traffic": [
+				[Vector3(1, 266, -252), 1.62, Vector4(95, 20, 0.27, 0.148)],
+				[Vector3(-209, 263, -371), 1.48, Vector4(95, 33, 0.6, 0.13)],
+				[Vector3(235, 213, -262), 1.34, Vector4(89, 20, 1.3, 0.105)],
+				[Vector3(0, 170, 38), 1.04, Vector4(133, 42, 4.2, 0.12)],
+				[Vector3(-358, 211, 322), 1.15, Vector4(144, 74, 0.5, 0.095)],
+				[Vector3(278, 154, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
+				[Vector3(0, 119, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
+			],
+			"mesas": [[Vector3(39, 190, -557), 0.21, 0.38, 36], [Vector3(-54, 186, -485), 0.31, 0.51, 150],
+				[Vector3(-30, 245, -543), 0.23, 0.23, -43]],
+			"needles": [[Vector3(-23, 182, -591), 0.21, 0.52, 35], [Vector3(26, 182, -519), 0.21, 0.44, -11],
+				[Vector3(-28, 184, -441), 0.32, 0.41, 92], [Vector3(32, 233, -468), 0.22, 0.25, 48],
+				[Vector3(48, 181, -327), 0.48, 0.66, 177], [Vector3(-48, 179, -320), 0.46, 0.57, -6],
+				[Vector3(18, 194, -585), 0.11, 0.17, -35], [Vector3(-17, 189, -532), 0.10, 0.21, 52],
+				[Vector3(21, 186, -475), 0.13, 0.18, 161]],
+			# Low pools of mist, then broken shelves and thin collars around individual spires.
+			# Each row gives the centre, width, height and peak opacity.
+			"banks": [
+				[Vector3(-9, 194, -581), 49, 13, 0.93], [Vector3(15, 192, -547), 62, 17, 0.93],
+				[Vector3(-18, 194, -511), 48, 15, 0.92], [Vector3(10, 192, -476), 54, 11, 0.93],
+				[Vector3(-18, 192, -445), 56, 14, 0.91], [Vector3(31, 191, -422), 44, 13, 0.97],
+				[Vector3(4, 192, -373), 73, 12, 0.90],
+				[Vector3(35, 210, -596), 47, 24, 0.93], [Vector3(-36, 205, -566), 53, 21, 0.95],
+				[Vector3(44, 197, -528), 66, 20, 0.96], [Vector3(-38, 204, -513), 38, 14, 0.96],
+				[Vector3(45, 200, -489), 48, 16, 0.95], [Vector3(-27, 196, -462), 45, 16, 0.93],
+				[Vector3(36, 197, -446), 48, 14, 0.95], [Vector3(-25, 196, -405), 52, 19, 0.92],
+				[Vector3(45, 195, -391), 46, 18, 0.92], [Vector3(-34, 193, -358), 53, 17, 0.96],
+				[Vector3(29, 223, -581), 39, 25, 0.98], [Vector3(-35, 222, -580), 52, 26, 0.96],
+				[Vector3(-27, 215, -550), 42, 22, 0.96], [Vector3(30, 218, -543), 38, 23, 0.95],
+				[Vector3(35, 212, -514), 49, 21, 0.98], [Vector3(-36, 211, -517), 51, 23, 0.98],
+				[Vector3(33, 203, -472), 40, 19, 0.94], [Vector3(-34, 201, -438), 41, 21, 0.97],
+				[Vector3(40, 197, -424), 47, 18, 0.97], [Vector3(-29, 196, -391), 49, 15, 0.97],
+				[Vector3(-23, 221, -599), 28, 6, 0.72], [Vector3(33, 217, -565), 42, 8, 0.85],
+				[Vector3(26, 209, -525), 33, 6, 0.79], [Vector3(-31, 212, -489), 39, 8, 0.76],
+				[Vector3(-28, 204, -450), 40, 8, 0.86], [Vector3(37, 203, -441), 37, 9, 0.71],
+			],
+			"wisps": [
+				[Vector3(8, 236, -594), 23, 1.8, 0.73], [Vector3(-12, 234, -579), 23, 2.1, 0.64],
+				[Vector3(-21, 229, -556), 33, 1.6, 0.63], [Vector3(7, 230, -536), 19, 1.3, 0.75],
+				[Vector3(-9, 224, -525), 31, 2.3, 0.70], [Vector3(13, 218, -512), 25, 1.5, 0.71],
+				[Vector3(-10, 213, -493), 22, 1.6, 0.67], [Vector3(5, 212, -475), 29, 2.0, 0.61],
+				[Vector3(-5, 206, -461), 18, 1.3, 0.68], [Vector3(20, 206, -435), 22, 2.1, 0.70],
+				[Vector3(-7, 207, -422), 21, 1.4, 0.70], [Vector3(22, 205, -393), 25, 1.7, 0.63],
+				[Vector3(-16, 201, -373), 34, 1.9, 0.66],
+			],
+			"cloud_run": [Vector3(0, 191, -616), Vector3(0, 190, -350)],
+			"flight_line": Vector4(0, 215, -583, -0.11),
 			"bend": Vector3(-462, 96, 10.5),
 		},
+		"keel_banks": [
+			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
+			[Vector3(34, 84, -24), 73, 15, 0.82], [Vector3(-45, 109, 26), 81, 18, 0.73],
+			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
+			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
+		],
 		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
 		"tram_ends": [["lookout_line", 0], ["lookout_line", 1], ["bench_line", 0], ["ore_line", 1]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
 		"gypsum": {"reach": 840.0, "count": 44, "y": 18.0, "rise": 4.0},
 	},
 	"spire": {
-		"skyline": {"sunlight": Color("f9c9b6"), "shadow": Color("525684")},
+		"skyline": {
+			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 47.0,
+			"mesas": [[Vector3(83, 162, -462), 0.43, 0.76, -45], [Vector3(-64, 120, -388), 0.48, 0.6, 141]],
+			"needles": [[Vector3(-29, 169, -538), 0.28, 0.49, 43], [Vector3(34, 166, -505), 0.21, 0.34, -20],
+				[Vector3(-37, 138, -481), 0.31, 0.56, 88], [Vector3(28, 113, -420), 0.3, 0.45, 56]],
+			"spurs": [
+				[Vector3(-163, 118, -448), 0.74, 0.89, 86], [Vector3(185, 105, -383), 0.57, 0.82, 112],
+				[Vector3(59, 89, -283), 0.56, 0.72, -43], [Vector3(164, 75, -183), 0.49, 0.79, 80],
+				[Vector3(-178, 90, -111), 0.46, 1.04, 62], [Vector3(86, 62, -58), 0.34, 0.48, 9],
+				[Vector3(-275, 85, 166), 0.58, 0.95, 43], [Vector3(285, 154, 93), 0.69, 0.84, 33],
+				[Vector3(-349, 88, 404), 0.68, 0.94, -136], [Vector3(196, 65, 386), 0.45, 0.61, -60],
+				[Vector3(-171, 83, 576), 0.73, 0.54, 124], [Vector3(318, 64, 545), 0.82, 0.86, 82],
+			],
+			"shelves": [
+				[Vector3(8, 211, -693), -133, 82], [Vector3(6, 192, -563), 128, 81],
+				[Vector3(6, 189, -519), -43, 21], [Vector3(7, 178, -493), 63, 33],
+				[Vector3(5, 156, -469), -79, 35], [Vector3(0, 125, -428), 72, 33],
+				[Vector3(0, 85, -350), -75, 17], [Vector3(-135, 89, -255), -63, 27],
+				[Vector3(110, 66, -272), -48, 16], [Vector3(110, 57, -183), 56, 10],
+				[Vector3(59, 47, -69), -61, 14], [Vector3(17, 41, 23), 63, 10],
+				[Vector3(-265, 162, -67), 106, 83], [Vector3(405, 73, -40), -66, 24],
+				[Vector3(-168, 120, 179), 73, 67], [Vector3(-411, 188, 281), 93, 92],
+				[Vector3(214, 159, 146), 58, 58], [Vector3(329, 125, 209), -73, 57],
+				[Vector3(249, 65, 321), 79, 48], [Vector3(0, 21, 318), 71, 17],
+				[Vector3(98, 116, 362), 53, 57], [Vector3(88, 39, 371), -45, 25],
+				[Vector3(-86, 66, 485), -123, 42], [Vector3(136, 73, 491), 68, 40],
+				[Vector3(0, 45, 647), 89, 29],
+			],
+			"collectors": [
+				[Vector3(-163, 151, -294), 1.48, 1.39, 22], [Vector3(415, 144, -463), 1.77, 1.6, -57],
+				[Vector3(305, 134, 28), 1.36, 1.13, -28], [Vector3(-547, 196, 241), 1.27, 1.56, 92],
+				[Vector3(-247, 93, 751), 2.24, 2.35, 31], [Vector3(557, 76, 589), 1.81, 1.6, 59],
+			],
+			"traffic": [
+				[Vector3(-10, 236, -539), 1.2, Vector4(82, 35, 4.8, 0.135)],
+				[Vector3(1, 144, -280), 0.93, Vector4(113, 51, 1.3, 0.145)],
+				[Vector3(180, 109, -127), 1.2, Vector4(125, 15, 0.6, 0.123)],
+				[Vector3(-208, 232, -39), 1.62, Vector4(132, 29, 3.5, 0.11)],
+				[Vector3(-323, 250, 281), 1.38, Vector4(147, 80, 5.2, 0.113)],
+				[Vector3(322, 234, 213), 1.55, Vector4(114, 38, 1.7, 0.089)],
+				[Vector3(-26, 86, 308), 1.11, Vector4(158, 43, 3.8, 0.105)],
+				[Vector3(71, 104, 650), 1.29, Vector4(163, 49, 1.6, 0.087)],
+			],
+		},
 		"hoodoos": [[-648.0, -430.0, 20.0, 1.3], [-690.0, -270.0, 70.0, 1.6], [-642.0, -100.0, 140.0, 1.1],
 			[-700.0, 60.0, 200.0, 1.4], [652.0, -470.0, 250.0, 1.5], [694.0, -310.0, 300.0, 1.2], [660.0, -40.0, 330.0, 1.7]],
 		"rods": [[-470.0, 285.0, 0.0, 1.0, -530.0, 330.0], [-432.0, 330.0, 40.0, 0.9, -470.0, 400.0],
@@ -985,19 +1098,77 @@ const ROPE_COLOUR := Color("2a3231")
 const GROUNDING_COLOUR := Color("8a5f3c")
 
 
+static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: PackedVector3Array) -> void:
+	var formations := _scene("wind_mesas.glb")
+	var horizon := _scene("wind_horizon.glb")
+	var fleet := _scene("wind_fleet.glb")
+	state.banks = Skyline.build(root, light, formations, horizon, gusts)
+	state.fleet = Skyline.fleet(root, light, fleet)
+	for source in [horizon, formations, fleet]:
+		if source != null:
+			source.free()
+
+
+static func _park_gusts(map, ground: Callable) -> PackedVector3Array:
+	var gusts := PackedVector3Array()
+	for lip: Dictionary in map.park.get("park_rows", []):
+		if lip.element != "kicker":
+			continue
+		var yaw := deg_to_rad(float(lip.yaw_deg))
+		var at := Vector2(lip.at[0], lip.at[1])
+		var foot := float(lip.y) if lip.y != null else _height(ground, map, at.x, at.y)
+		at += Vector2(sin(yaw), cos(yaw)) * (float(lip.size[0]) * 0.5 + 6.0)
+		gusts.append(Vector3(at.x, foot + float(lip.size[1]) + 2.0, at.y))
+	for line: Dictionary in map.park.get("contraption_rows", []):
+		if line.kind == "barge" or line.kind == "cable":
+			var ends: Array = [line.a, line.b] if line.kind == "barge" else [line.from, line.to]
+			var a := Vector3(ends[0][0], ends[0][1], ends[0][2])
+			var b := Vector3(ends[1][0], ends[1][1], ends[1][2])
+			var steps := ceili(a.distance_to(b) / 64.0)
+			for i in steps:
+				gusts.append(a.lerp(b, (i + 0.5) / steps) + Vector3.UP * 3.0)
+		elif line.kind in ["thermal", "lift"]:
+			var floor_y := _height(ground, map, line.at[0], line.at[1])
+			var rise := float(line.get("height", line.get("rise", 0.0)))
+			for h in range(15, int(rise), 45):
+				gusts.append(Vector3(line.at[0], floor_y + h, line.at[1]))
+	return gusts
+
+
+static func _archipelago(root: Node3D, state: Node, map) -> void:
+	var light: Dictionary = map.sky_moorings()
+	light.sunlight = Color("fff0d6")
+	light.shadow = Color("7799c3")
+	light.mist_level = map.net_deck_height()
+	light.shelves = []
+	var gusts := PackedVector3Array()
+	var islands: Dictionary = map.islands()
+	for id in islands:
+		var isle: Dictionary = islands[id]
+		var point := Vector3(isle.at.x, isle.top, isle.at.y)
+		var across := -1.0 if isle.at.x < 0 else 1.0
+		light.shelves.append([point, (isle.radius + 17.0) * across, (isle.top - light.mist_level) * 0.67])
+	for link in map.bridges():
+		var a: Dictionary = islands[link[0]]
+		var b: Dictionary = islands[link[1]]
+		var from := Vector3(a.at.x, a.top, a.at.y)
+		var to := Vector3(b.at.x, b.top, b.at.y)
+		for t in [0.25, 0.5, 0.75]:
+			gusts.append(from.lerp(to, t) + Vector3.UP * 1.9)
+	_airspace(root, state, light, gusts)
+
+
 static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var dress: Dictionary = VALLEY.get(landmark_kind(map), {})
 	var root := Node3D.new()
 	root.name = "ValleyDress"
 	parent.add_child(root)
 	if dress.has("skyline"):
-		var formations := _scene("wind_mesas.glb")
-		var horizon := _scene("wind_horizon.glb")
-		state.banks = Skyline.build(root, dress.skyline, formations, horizon)
-		if horizon != null:
-			horizon.free()
-		if formations != null:
-			formations.free()
+		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
+	if dress.has("keel_banks"):
+		var rig := parent.get_parent().find_child("IsleRig", true, false)
+		if rig != null:
+			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_tramways(root, state, map, ground, dress)
@@ -1068,16 +1239,15 @@ static func _tramways(root: Node3D, state: Node, map, ground: Callable, dress: D
 		return
 	root.add_child(_line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06))
 	var count := BUCKETS_PER_LINE * (haul.size() - 1)
-	state.buckets.append({"path": rope, "count": count, "phase": 0.0})
+	var cable := HighdraftFx.HaulRope.new(rope)
 	var hung: Array[Transform3D] = []
 	for k in count:
-		hung.append(Transform3D(Basis.IDENTITY, HighdraftFx.along(rope, (k + 0.5) / float(count))))
+		hung.append(Transform3D(Basis.IDENTITY, cable.along((k + 0.5) / float(count))))
 	var view := _multi(root, "OreBuckets", bucket, hung)
 	if view == null:
-		state.buckets.clear()
 		return
 	view.custom_aabb = view.custom_aabb.grow(40.0)
-	state.buckets[0]["view"] = view
+	state.buckets.append({"rope": cable, "view": view})
 
 
 static func _rods(root: Node3D, state: Node, map, ground: Callable, dress: Dictionary) -> void:
@@ -1213,11 +1383,29 @@ static func _gypsum(root: Node3D, state: Node, spec: Dictionary) -> void:
 		state.gypsum.set_meta("rise", float(spec["rise"]))
 
 
-static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
+static func _sky_pieces(parent: Node3D, drop := 0.0) -> Node3D:
 	var sky := Node3D.new()
 	sky.name = "Sky"
 	parent.add_child(sky)
 	sky.position.y = drop
+	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
+	var deck := MeshInstance3D.new()
+	deck.name = "CloudPlane"
+	deck.mesh = craft.get_cloud_sea_mesh(CLOUD_DECK_SIZE)
+	deck.position = Vector3(0.0, CLOUD_DECK_Y, 0.0)
+	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sky.add_child(deck)
+	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
+	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
+	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
+	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
+	return sky
+
+
+# Only the net has an open view of the low offshore rocks. The parks have
+# solid ground over this whole ring and their own banks at each shelf.
+static func _offshore(sky: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7_310_006
 	var clouds: Array[Transform3D] = []
@@ -1228,14 +1416,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
 		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, -26.0, sin(angle) * reach)))
 	_multi(sky, "CloudDeck", _mesh("sky_cloud.glb", "CloudHull"), clouds)
-	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
-	var deck := MeshInstance3D.new()
-	deck.name = "CloudPlane"
-	deck.mesh = craft.get_cloud_sea_mesh(CLOUD_DECK_SIZE)
-	deck.position = Vector3(0.0, CLOUD_DECK_Y, 0.0)
-	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sky.add_child(deck)
 	var mesas: Array[Transform3D] = []
 	for k in 7:
 		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
@@ -1244,10 +1424,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scale, scale, scale))
 		mesas.append(Transform3D(basis, Vector3(cos(angle) * reach, -50.0, sin(angle) * reach)))
 	_multi(sky, "DistantMesas", _mesh("sky_mesa.glb", "MesaHull"), mesas)
-	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
-	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)
-	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleB", 265.0, SKY_RING + 60.0, 55.0, 2.6)
 
 
 static func _cloud_material() -> StandardMaterial3D:
@@ -1309,6 +1485,7 @@ class Updater extends Node3D:
 	var rods: Array[Dictionary] = []
 	var gypsum: MultiMeshInstance3D
 	var banks: ShaderMaterial
+	var fleet: ShaderMaterial
 	var fx: Node3D
 	var sky: Node3D
 

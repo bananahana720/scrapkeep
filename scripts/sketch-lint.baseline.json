@@ -1089,7 +1089,7 @@
     "sketches/core-loop/tests/tom2_mob_animations_test.gd": 69,
     "sketches/core-loop/tests/tom2_neutral_world_life_test.gd": 15,
     "sketches/core-loop/tests/tom2_status_transforms_test.gd": 9,
-    "sketches/core-loop/tests/tom2_worlds_env_objects_test.gd": 22,
+    "sketches/core-loop/tests/tom2_worlds_env_objects_test.gd": 19,
     "sketches/core-loop/tests/tom3_specials_companions_test.gd": 22,
     "sketches/core-loop/tests/tom4_endrun_meta_polish_test.gd": 20,
     "sketches/core-loop/tests/tom4_player_beacons_test.gd": 14,

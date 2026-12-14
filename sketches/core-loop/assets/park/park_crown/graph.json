@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "f668ac995a78bfa5b1591777bcc262dacbe392d72e3b05067d12cd4d45360331",
+  "bake_sha256": "c7ef7b04b5b00f2c54ee92fe716d1f98aa989bf8f4d5ac677fffa5ef4fc6b8d8",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1008629,
-  "edges": 328273,
+  "bytes": 1008821,
+  "edges": 328481,
   "first_failed": "",
   "flags": {
-    "deck": 1370,
-    "door_ok": 39680,
-    "line": 387,
-    "open": 40828,
-    "sight_ok": 9094,
+    "deck": 1388,
+    "door_ok": 39692,
+    "line": 393,
+    "open": 40838,
+    "sight_ok": 9110,
     "under": 0
   },
-  "full_visit_m": 2304,
-  "full_visit_ratio": "1.866",
-  "graph_sha256": "c39d2bdc9f92dfdd6b8f9d04f11fec436b74e4463bf52c1aa2f701c7e74ab98e",
+  "full_visit_m": 2303,
+  "full_visit_ratio": "1.865",
+  "graph_sha256": "0ee667cffcb6fca28818e433f587289db818a3e15bc8e4b9fec095f1554d79b3",
   "line_errors": [],
   "line_path_nodes": 150,
   "longest_est_m": 2478,
   "map": "park_crown",
-  "nodes": 41771,
-  "park_sha256": "c11642b5826b162a772d4a9f8078955e9a2227b0020e04f44a7b41fe004dc96f",
+  "nodes": 41789,
+  "park_sha256": "2e4a1b2ef95743ae6cc7e0f2d901d037d7016f98e8cd6b988ab49f739b0facbf",
   "pockets": [
     {
       "clear_ring": [],
@@ -53,7 +53,7 @@
     {
       "clear_ring": [],
       "d_landmark": 872,
-      "d_spawn": 555,
+      "d_spawn": 554,
       "detour_m": 239,
       "door_at": [
         -232,
@@ -80,7 +80,7 @@
     {
       "clear_ring": [],
       "d_landmark": 524,
-      "d_spawn": 851,
+      "d_spawn": 850,
       "detour_m": 191,
       "door_at": [
         200,
@@ -108,7 +108,7 @@
     {
       "clear_ring": [],
       "d_landmark": 919,
-      "d_spawn": 447,
+      "d_spawn": 446,
       "detour_m": 147,
       "door_at": [
         160,
@@ -163,7 +163,7 @@
     {
       "clear_ring": [],
       "d_landmark": 671,
-      "d_spawn": 625,
+      "d_spawn": 624,
       "detour_m": 72,
       "door_at": [
         88,
@@ -225,7 +225,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.866
+      "value": 1.865
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
@@ -240,7 +240,7 @@
         "viable": true
       },
       {
-        "cost": 1428.0,
+        "cost": 1427.1,
         "d_landmark": 528.4,
         "name": "kite_mooring_deck",
         "on_route": false,
@@ -248,7 +248,7 @@
         "viable": true
       },
       {
-        "cost": 1305.0,
+        "cost": 1304.2,
         "d_landmark": 251.3,
         "name": "gauntlet_shelf",
         "on_route": false,
@@ -256,7 +256,7 @@
         "viable": true
       },
       {
-        "cost": 1274.6,
+        "cost": 1273.7,
         "d_landmark": 271.4,
         "name": "kick_nlast_9",
         "on_route": false,
@@ -264,7 +264,7 @@
         "viable": false
       },
       {
-        "cost": 1231.2,
+        "cost": 1230.3,
         "d_landmark": 152.6,
         "name": "kite_runout_lip",
         "on_route": false,
@@ -272,7 +272,7 @@
         "viable": false
       },
       {
-        "cost": 1183.2,
+        "cost": 1182.3,
         "d_landmark": 161.2,
         "name": "kick_wlast_12",
         "on_route": false,
@@ -280,7 +280,7 @@
         "viable": false
       },
       {
-        "cost": 1181.3,
+        "cost": 1180.4,
         "d_landmark": 398.0,
         "name": "signal_foot_lip",
         "on_route": false,
@@ -288,7 +288,7 @@
         "viable": false
       },
       {
-        "cost": 1144.4,
+        "cost": 1143.5,
         "d_landmark": 255.2,
         "name": "kick_wlast_11",
         "on_route": false,
@@ -296,7 +296,7 @@
         "viable": false
       },
       {
-        "cost": 1136.9,
+        "cost": 1136.1,
         "d_landmark": 431.1,
         "name": "gauntlet_net_2",
         "on_route": false,
@@ -304,7 +304,7 @@
         "viable": true
       },
       {
-        "cost": 1131.9,
+        "cost": 1131.0,
         "d_landmark": 158.4,
         "name": "kick_slast_14",
         "on_route": false,
@@ -312,7 +312,7 @@
         "viable": false
       },
       {
-        "cost": 1091.1,
+        "cost": 1090.2,
         "d_landmark": 641.6,
         "name": "signal_approach_lip",
         "on_route": false,
@@ -328,7 +328,7 @@
         "viable": true
       },
       {
-        "cost": 1003.5,
+        "cost": 1002.6,
         "d_landmark": 664.9,
         "name": "gauntlet_kite_lip",
         "on_route": false,
@@ -336,7 +336,7 @@
         "viable": false
       },
       {
-        "cost": 951.3,
+        "cost": 950.4,
         "d_landmark": 349.0,
         "name": "needle_gust_lip",
         "on_route": false,
@@ -344,7 +344,7 @@
         "viable": false
       },
       {
-        "cost": 859.3,
+        "cost": 858.4,
         "d_landmark": 515.8,
         "name": "gauntlet_toe_lip",
         "on_route": false,
@@ -368,7 +368,7 @@
         "viable": false
       },
       {
-        "cost": 792.5,
+        "cost": 791.6,
         "d_landmark": 794.8,
         "name": "east_bajada_lip_2",
         "on_route": false,
@@ -392,7 +392,7 @@
         "viable": false
       },
       {
-        "cost": 742.9,
+        "cost": 742.0,
         "d_landmark": 523.0,
         "name": "kick_wmid_5",
         "on_route": false,
@@ -400,7 +400,7 @@
         "viable": false
       },
       {
-        "cost": 723.7,
+        "cost": 722.8,
         "d_landmark": 607.9,
         "name": "east_ribs",
         "on_route": false,
@@ -408,7 +408,7 @@
         "viable": true
       },
       {
-        "cost": 696.3,
+        "cost": 695.4,
         "d_landmark": 651.2,
         "name": "hoodoo_gust_lip_2",
         "on_route": false,
@@ -416,7 +416,7 @@
         "viable": false
       },
       {
-        "cost": 687.1,
+        "cost": 686.2,
         "d_landmark": 719.3,
         "name": "hoodoo_gust_lip_4",
         "on_route": false,
@@ -432,7 +432,7 @@
         "viable": false
       },
       {
-        "cost": 644.6,
+        "cost": 643.7,
         "d_landmark": 601.2,
         "name": "hoodoo_gust_lip_3",
         "on_route": false,
@@ -440,7 +440,7 @@
         "viable": false
       },
       {
-        "cost": 636.6,
+        "cost": 635.7,
         "d_landmark": 422.6,
         "name": "meander_bend",
         "on_route": false,
@@ -448,7 +448,7 @@
         "viable": true
       },
       {
-        "cost": 624.0,
+        "cost": 623.2,
         "d_landmark": 710.1,
         "name": "meander_cross_lip",
         "on_route": false,
@@ -456,7 +456,7 @@
         "viable": false
       },
       {
-        "cost": 588.5,
+        "cost": 587.6,
         "d_landmark": 702.6,
         "name": "hoodoo_gust_lip_1",
         "on_route": false,
@@ -464,7 +464,7 @@
         "viable": false
       },
       {
-        "cost": 550.6,
+        "cost": 549.8,
         "d_landmark": 872.2,
         "name": "scree_gust_lip",
         "on_route": false,
@@ -528,11 +528,11 @@
         "viable": true
       }
     ],
-    "count": 74,
+    "count": 75,
     "crossings": {
       "drop": 35,
       "ride": 13,
-      "walk": 77
+      "walk": 79
     },
     "hidden": [
       {

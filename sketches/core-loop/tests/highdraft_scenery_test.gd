@@ -106,7 +106,10 @@ func _zone(label: String, map_script: GDScript) -> void:
 			best = maxf(best, v.y)
 		var id := String(view.name).trim_prefix("IslandSkin_")
 		top_ok = top_ok and absf(best - (float(map.islands()[id]["top"]) + Scenery.ISLAND_LIFT)) < 0.01
+		_t.check("%s %s facing reaches the catch net" % [label, id], view.get_aabb().position.y <= map.net_deck_height() + 0.1)
 	_t.check("%s island skins hug the ground (none over 0.2 m above it) and top out at top+lift" % label, fit_ok and top_ok)
+	_t.check("%s keeps the high wind and salvage fleet on both approaches" % label, scenery.has_node("WindBanks")
+		and scenery.has_node("SalvageFlight") and scenery.has_node("WindCollectors"))
 	# Bridges and ramps: the GLB's own bay mesh.
 	var bridge := scenery.get_node("BridgeSkins") as MultiMeshInstance3D
 	_t.eq("%s bridge skins carry bridge_skin.glb" % label, _signature(bridge.multimesh.mesh), _glb_signature("bridge_skin.glb", "HardwareSkin"))
@@ -117,13 +120,17 @@ func _zone(label: String, map_script: GDScript) -> void:
 	# 2026-10-09 swap-wave 12-F: re-pinned from barge_skin.glb's HardwareSkin to the barge recipe (base and shells,
 	# contraptions.gd _build_barge); the deck carries no mesh of its own and the box collider stays child 0.
 	var barge_ok: bool = contraptions.barges.size() == 2
+	var climb := 0.0
 	for barge in contraptions.barges:
+		var path: Dictionary = barge["spec"]
+		climb = maxf(climb, path.b.y - path.a.y)
 		barge_ok = barge_ok and _deck_recipe(barge["deck"])
 		barge_ok = barge_ok and (barge["deck"] as Node).get_node_or_null("HighdraftWeatherSail") != null
 		for child in (barge["body"] as Node).get_children():
 			if child is MeshInstance3D and child != barge["deck"]:
 				barge_ok = barge_ok and not child.visible
 		barge_ok = barge_ok and (barge["body"] as Node).get_child(0) is CollisionShape3D
+	_t.check("%s the vault ferry climbs between distinct shelves" % label, climb >= 10.0)
 	_t.check("%s barges wear the barge recipe on the deck node and hide the greybox" % label, barge_ok)
 	# Thermals: vent and air scenes, greybox cylinders hidden.
 	var thermal_ok: bool = contraptions.thermals.size() == 3
@@ -231,11 +238,10 @@ func _fallback() -> void:
 	var scenery := Scenery.build(stage_root, map, contraptions, f["terrain"].ground_callable(1), null)
 	Scenery.dir = Scenery.DIR
 	_t.eq("fallback: no island skin without the GLB", scenery.find_children("IslandSkin_*", "MeshInstance3D", false, false).size(), 0)
-	# 2026-10-09 swap-wave 12-F: the barge's picture is the recipe contraptions builds, not the Highdraft kit, so a
-	# missing kit leaves it on the deck and only the kit's sail is absent.
+	# The platform still carries its recipe when the sail and engine kit is missing.
 	var deck_ok := true
 	for barge in contraptions.barges:
-		deck_ok = deck_ok and _deck_recipe(barge["deck"])
+		deck_ok = deck_ok and _deck_recipe(barge["deck"], false)
 		deck_ok = deck_ok and (barge["deck"] as Node).get_node_or_null("HighdraftWeatherSail") == null
 	_t.check("fallback: barge keeps its recipe deck and has no kit sail", deck_ok)
 	_t.eq("fallback: thermal column and grate stay visible", _visible_cylinders(contraptions), cylinders_before)
@@ -373,12 +379,19 @@ func _run() -> void:
 
 # The barge recipe's meshes (base and shells, recipe_props.gd ROWS "barge"), each one visible on a deck that draws
 # no mesh of its own.
-func _deck_recipe(deck: MeshInstance3D) -> bool:
+func _deck_recipe(deck: MeshInstance3D, with_cradle := true) -> bool:
 	var probe := Node3D.new()
 	var want: Array = []
 	for view in RecipeProps.base("barge", probe, Transform3D.IDENTITY) + RecipeProps.shells("barge", probe, Transform3D.IDENTITY):
 		want.append((view as MeshInstance3D).mesh)
 	probe.free()
+	if with_cradle:
+		var cradle := deck.get_node_or_null("FerryCradle") as MeshInstance3D
+		if cradle == null or cradle.get_aabb().end.y >= 1.0:
+			return false
+		if _signature(cradle.mesh) != _glb_signature("ferry_cradle.glb", "Cradle"):
+			return false
+		want.append(cradle.mesh)
 	var have: Array = []
 	for child in deck.get_children():
 		if child is MeshInstance3D and (child as MeshInstance3D).visible:
