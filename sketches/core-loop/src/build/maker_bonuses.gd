@@ -135,6 +135,7 @@ func _on_completed(bonus_id: String) -> void:
 	_announced[bonus_id] = true
 	ctx.events.cause_armed.emit("set_" + bonus_id)
 	ctx.events.maker_set_completed.emit(MakerSets.maker_of_bonus(bonus_id), bonus_id)
+	build.field.flash_ring(ctx.player.shown_position() + Vector3.DOWN * 0.8, 3.5, Palette.BRASS, "kinetic")
 
 
 func _on_stage() -> void:
