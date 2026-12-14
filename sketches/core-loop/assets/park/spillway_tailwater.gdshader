@@ -127,11 +127,10 @@ void fragment() {
 	pool *= 1.0 - 0.48 * trough;
 	float shade = 0.0;
 	if (under_span) {
-		// The span is higher at the pier. Its projected shadow reaches farther up the wash there.
-		float span = p.y - (450.4 - 0.62 * (p.x + 4.0)) - 1.26 * sin(0.27 * p.x) - 1.64 * (shelf.r - 0.5);
-		shade = (1.0 - smoothstep(5.5, 10.5, abs(span))) * smoothstep(-38.0, -29.0, p.x);
-		shade = max(shade, 1.0 - smoothstep(0.5, 8.0, foot));
-		pool *= mix(vec3(1.0), vec3(0.23, 0.44, 0.54), shade);
+		// The shade volume covers the water and dry banks together. Keep
+		// the contact at the submerged foot and let the open sky glint.
+		shade = 1.0 - smoothstep(0.5, 6.2, foot);
+		pool *= mix(vec3(1.04, 1.19, 1.11), vec3(0.26, 0.46, 0.58), shade);
 		// Reflect into the vertical plane of the span. A low-frequency normal
 		// holds the sandstone together across the finer whitecaps.
 		vec3 ray = reflect(mat3(INV_VIEW_MATRIX) * (-VIEW), normalize(vec3(a.x * 0.31, 1.0, b.y * 0.35)));

@@ -115,6 +115,18 @@ const EXPOSED_FACES := {
 	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
 }
 const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
+const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
+# Each cell holds the actual silhouette and height of the rock or steel overhead.
+const CROSSINGS := {
+	"landmark_dam": [
+		{"site": "Window", "at": Vector3(-4, 0, 459), "size": Vector3(106, 24, 94), "projection": Vector4(0.42, -1, 0, 0), "strength": 0.64},
+		{"site": "Eye", "at": Vector3(9, 100, 139), "size": Vector3(154, 42, 101), "projection": Vector4(0.42, -1, 1, 0), "strength": 0.53},
+	],
+	"landmark_penstock_tower": [
+		{"site": "Siphon", "at": Vector3(80, 1, 269), "size": Vector3(214, 62, 256), "projection": Vector4(0.76, -0.54, 0, 1), "strength": 0.46},
+		{"site": "Penstock", "at": Vector3(270, 0, 462), "size": Vector3(254, 76, 243), "projection": Vector4(0.76, -0.54, 1, 1), "strength": 0.50},
+	],
+}
 const RELIEF := {
 	"landmark_dam": [
 		ESCARPMENT,
@@ -960,6 +972,23 @@ class ParkPass extends RefCounted:
 		return _phase < 5
 
 
+static func _crossings(scenery: Node3D, recipe: String) -> void:
+	var volume := BoxMesh.new()
+	volume.material = SKY_LIGHT
+	for row in CROSSINGS.get(recipe, []):
+		var cut := MeshInstance3D.new()
+		cut.name = "Shade" + row.site
+		cut.mesh = volume
+		cut.position = row.at
+		cut.scale = row.size
+		cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cut.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		cut.visibility_range_end = 180.0 + 0.5 * Vector2(row.size.x, row.size.z).length()
+		cut.set_instance_shader_parameter(&"projection", row.projection)
+		cut.set_instance_shader_parameter(&"strength", row.strength)
+		scenery.add_child(cut)
+
+
 static func _plan(scenery: Node3D, sites, map) -> Array:
 	var water
 	for row in sites.rows(["flow_line", "bowl"]):
@@ -969,7 +998,9 @@ static func _plan(scenery: Node3D, sites, map) -> Array:
 			scenery.get_parent().add_child(water)
 			water.setup(row, sites, WATER_SURFACES[row.recipe])
 	# The relief is authored in the same frame as its rideable terrain stamps.
-	for relief in RELIEF.get(map.park["landmark"]["recipe"], []):
+	var landmark: String = map.park["landmark"]["recipe"]
+	_crossings(scenery, landmark)
+	for relief in RELIEF.get(landmark, []):
 		var works := (load(relief.path) as PackedScene).instantiate()
 		scenery.add_child(works)
 		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):

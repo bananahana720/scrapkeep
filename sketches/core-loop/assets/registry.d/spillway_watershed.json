@@ -21,7 +21,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Follow the bent penstock siphon and sluice race with staggered pressure collars, pouring lips and storm grates."
+    "recipe": "Follow the bent penstock siphon with staggered pressure collars. Split the discharge into separate jets and flare spray over the storm grates."
    }
   },
   {
@@ -33,7 +33,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Divert three failing seals on the trestle into stepped curtains, circular drains and spray."
+    "recipe": "Divert three failing seals on the trestle into split streams, circular drains and windblown crowns of spray."
    }
   },
   {
@@ -45,7 +45,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Run relief valves off the weir aqueduct and split falling water over flush storm drains on the lower bench."
+    "recipe": "Run relief valves off the weir aqueduct and split falling water into curved jets and impact plumes over the storm drains."
    }
   },
   {
@@ -105,7 +105,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Turn stepped bronze pressure jackets and arc three relief pipes outward from the tower. Split the high flow through a receiving bowl, with a broken branch over the gorge and spray at each landing."
+    "recipe": "Turn stepped bronze pressure jackets around a sunlit tower crown and arc three relief pipes outward. Split each jet before it hits the receiving bowl or gorge and fan spray over the impact points."
    }
   },
   {
@@ -117,7 +117,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Mount four bronze scuppers through the face of the weir. Loft the free falls along curved paths and veil their feet with windblown spray."
+    "recipe": "Mount four bronze scuppers through the weir. Loft separate streams along curved paths into flared impact crowns and windblown spray."
    }
   },
   {
@@ -141,7 +141,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Plant the high water marks of the weir pond and the gatehouse drains with sedges, trumpet flowers and small gravel islands."
+    "recipe": "Plant the weir pond and gatehouse drains with broad sedges and trumpet flowers, with prickly pear on the dry shelves."
    }
   },
   {
@@ -153,7 +153,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Drape fans of fractured shale and seep growth on the canal shoulders and around the trestle bents."
+    "recipe": "Drape fractured shale, low grass and prickly pear over the dry canal shoulders, and broad sedges at the foot of the trestle."
    }
   },
   {
@@ -165,7 +165,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Shape storm-washed sediment fans and flowering verges beside the stepped surge lanes and forecourt."
+    "recipe": "Shape storm-washed sediment fans, flowering verges and prickly pear on the dry forecourt above the stepped surge lanes."
    }
   },
   {
@@ -212,7 +212,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Raycast both faces of the eroded arch and the shingle fans. Root folded sedges, hanging willow runners and trumpet flowers in damp crevices and the outfall skirts."
+    "recipe": "Raycast the arch and shingle fans. Root broad folded sedges, hanging willow runners and trumpet flowers in damp crevices, with shorter straw grasses on dry shelves."
    }
   },
   {
@@ -273,6 +273,17 @@
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
     "recipe": "Trace twelve fans of sediment from the Flume forecourt outcrops. Set angular talus and half-buried pebbles along the fall line, clear of the launch plate and arena."
+   }
+  },
+  {
+   "id": "spillway_skylight.png",
+   "path": "res://assets/park/spillway_skylight.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "provenance": {
+    "source": "Original Spillway rock and steelwork projections",
+    "recipe": "Project the Tailwater Window, Eye, siphon and penstock meshes along the local skylight. Store the highest caster and the coverage at two penumbra widths in four tiles."
    }
   }
  ]

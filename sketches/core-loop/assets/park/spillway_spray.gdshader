@@ -11,11 +11,16 @@ void fragment() {
 	vec3 curls = texture(erosion, UV * vec2(0.82, 0.53) - drift * 0.51 + COLOR.r).rgb;
 	vec3 air = texture(erosion, UV * vec2(1.7, 0.86) - drift + 0.29 * curls.r).rgb;
 	float density = 0.65 * curls.r + 0.35 * air.g;
-	float fringe = 1.0 - smoothstep(0.12, 1.0, length(puff) + 0.4 * (0.5 - density));
+	// White impact core and detached wisps stretched sideways by the updraft.
+	float billow = 0.48 * curls.g + 0.52 * air.r;
+	float edge = length(puff);
+	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.76 * (0.52 - billow));
+	float core = 1.0 - smoothstep(0.02, 0.67, length(puff * vec2(1.2, 0.96) + vec2(0.0, 0.21)));
+	float shape = (1.0 - smoothstep(0.81, 0.98, edge)) * (fringe + core * 0.45);
 	float near_fade = smoothstep(2.0, 8.0, length(VERTEX));
 	// Vertex alpha carries signed height above the baked shelf, from -8 to 8 m.
 	float clearance = (COLOR.a - 0.5) * 16.0;
 	float lift = smoothstep(0.0, 1.26, clearance + 0.78 * (density - 0.52));
-	ALBEDO = mix(vec3(0.21, 0.55, 0.59), vec3(1.1, 1.32, 1.35), density);
-	ALPHA = fringe * smoothstep(0.13, 0.62, density) * COLOR.g * near_fade * lift;
+	ALBEDO = mix(vec3(0.24, 0.49, 0.56), vec3(1.14, 1.28, 1.31), min(1.0, density + 0.31 * core));
+	ALPHA = min(1.0, shape * smoothstep(0.12, 0.63, density + 0.13 * core) * COLOR.g) * near_fade * lift;
 }
