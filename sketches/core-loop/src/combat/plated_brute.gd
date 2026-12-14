@@ -246,7 +246,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": mask, "enamel": BruteMask.finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
+	_shared = {"body": body, "plates": mask, "enamel": BruteMask.boar_finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -700,6 +700,8 @@ func _pose() -> void:
 	var lift := 0.0
 	var pitch := 0.0
 	var press := 0.0
+	var rock := 0.0
+	var rebound := 0.0
 	var gaze := 0.0
 	var releasing := false
 	var rise := 0.0
@@ -723,6 +725,7 @@ func _pose() -> void:
 			rise = smoothstep(0.0, 0.8, _warn_progress())
 			swing = clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
 			press = swing * swing
+			rock = rise * (1.0 - smoothstep(0.0, 1.0, swing))
 			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
 			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
@@ -735,7 +738,8 @@ func _pose() -> void:
 			releasing = true
 			press = 1.0 - smoothstep(0.055, 0.21, _t)
 			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
-			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
+			rebound = smoothstep(0.055, 0.18, _t) - smoothstep(0.18, 0.41, _t)
+			pitch = SLAM_PITCH * press - 9.0 * rebound
 			_slam_recovery = _t < PAD_SETTLE + PAD_STAGGER
 	gaze *= EnemyMotion.motion_scale
 	_plate.set_blend_shape_value(0, maxf(0.0, gaze))
@@ -751,14 +755,17 @@ func _pose() -> void:
 		var side := -1.0 if index == 0 else 1.0
 		var sway := _boots.weight.x * side
 		var follow := _boots.weight + Vector3(0.0, sway * 0.47 + _boots.weight.y * 0.42, sway * 1.42)
+		follow += Vector3(0.21 * side, 0.0, -0.48) * rock
 		follow += PAD_REACH * Vector3(side, 1.0, 1.0) * extension
 		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * lift + follow)
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
-	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + Vector3.DOWN * (0.13 * press))
+	# Load over the heels, then let the head spring back while both pads hold.
+	var shift := Vector3(0.0, 0.46, -0.15) * rock + Vector3(0.0, -0.08, 0.32) * press
+	shift += Vector3(0.0, 0.15, -0.08) * rebound
+	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + shift)
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
 	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
-	_snarl.carry(_boots.weight * BruteMask.HOOD_WEIGHT)
 	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		_rest_mask()
 	elif phase == Phase.WARN:

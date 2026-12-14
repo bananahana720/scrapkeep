@@ -2,7 +2,6 @@ extends "res://src/combat/salvage_cast.gd"
 
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 
-const HOOD_WEIGHT := 0.68
 const PORT := Vector3(0.205, -0.05, 1.59)
 enum { FEET, REAR, LEFT_PAD, RIGHT_PAD }
 
@@ -18,26 +17,25 @@ class Snarl:
 	const JAW := Vector3(0.0, -0.34, 0.49)
 	const MUZZLE := Vector3(0.0, 0.03, 0.9)
 	const CHEEK := Vector3(0.51, -0.51, 1.17)
-	const JOINTS := [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight"]
+	const EAR := Vector3(0.0, 0.66, 0.24)
+	const JOINTS := [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight", &"Ears"]
 	var _rig: Skeleton3D
 	var _jaw: int
 	var _nose: int
 	var _left: int
 	var _right: int
 	var _active := false
-	var _carrying := false
+	var _ears: int
 
 	static func mount(rig: Skeleton3D, skin: Skin) -> void:
-		var pivots := [JAW, MUZZLE, CHEEK * Vector3(-1, 1, 1), CHEEK]
+		var pivots := [JAW, MUZZLE, CHEEK * Vector3(-1, 1, 1), CHEEK, EAR]
+		var rear := rig.find_bone(&"BruteRear")
+		var local := rig.get_bone_global_rest(rear).affine_inverse()
 		for index in JOINTS.size():
 			var bone := rig.add_bone(JOINTS[index])
 			var bind := Transform3D(Basis.IDENTITY, pivots[index])
-			var rest := bind
-			if index == 1:
-				var rear := rig.find_bone(&"BruteRear")
-				rig.set_bone_parent(bone, rear)
-				rest = rig.get_bone_global_rest(rear).affine_inverse() * bind
-			rig.set_bone_rest(bone, rest)
+			rig.set_bone_parent(bone, rear)
+			rig.set_bone_rest(bone, local * bind)
 			rig.reset_bone_pose(bone)
 			skin.add_bind(bone, bind.affine_inverse())
 
@@ -47,46 +45,63 @@ class Snarl:
 		_nose = rig.find_bone(JOINTS[1])
 		_left = rig.find_bone(JOINTS[2])
 		_right = rig.find_bone(JOINTS[3])
+		_ears = rig.find_bone(JOINTS[4])
 
 	func load_up(rise: float, swing: float, strength: float) -> void:
 		var bite := smoothstep(0.28, 0.94, rise) * (1.0 - smoothstep(0.12, 0.91, swing))
 		var flare := smoothstep(0.58, 1.0, rise) * (1.0 - 0.4 * swing)
-		_drive(bite * strength, (bite - 0.85 * swing) * strength, flare * strength)
-
-	func carry(weight: Vector3) -> void:
-		if not _carrying and weight == Vector3.ZERO:
-			return
-		_carrying = weight != Vector3.ZERO
-		_rig.set_bone_pose_position(_jaw, JAW + weight)
-		_rig.set_bone_pose_position(_left, _rig.get_bone_rest(_left).origin + weight)
-		_rig.set_bone_pose_position(_right, CHEEK + weight)
+		_drive(bite * strength, (bite - 0.85 * swing) * strength, flare * strength, (0.35 * bite - swing) * strength)
 
 	func plant(age: float, strength: float) -> void:
 		var flare := 0.6 - 1.04 * smoothstep(0.0, 0.068, age) + 0.64 * smoothstep(0.068, 0.15, age)
-		_drive(0.0, -0.85 * strength, flare * strength)
+		var ears := -1.0 + 1.8 * smoothstep(0.015, 0.106, age)
+		_drive(0.0, -0.85 * strength, flare * strength, ears * strength)
 
 	func release(age: float, strength: float) -> void:
 		var breath := smoothstep(0.07, 0.19, age) - smoothstep(0.19, 0.37, age)
-		var nose := 0.55 * breath - 0.85 * (1.0 - smoothstep(0.035, 0.16, age))
+		var nose := -0.85 + 1.65 * smoothstep(0.08, 0.245, age) - 0.8 * smoothstep(0.245, 0.42, age)
+		var ears := 0.8 - 1.5 * smoothstep(0.0, 0.15, age) + 1.1 * smoothstep(0.15, 0.31, age) - 0.4 * smoothstep(0.31, 0.49, age)
 		var flare := 0.2 - 0.36 * smoothstep(0.0, 0.09, age) + 0.67 * smoothstep(0.11, 0.24, age) - 0.51 * smoothstep(0.25, 0.46, age)
-		_drive(0.62 * breath * strength, nose * strength, flare * strength)
+		_drive(0.62 * breath * strength, nose * strength, flare * strength, ears * strength)
 
 	func rest() -> void:
 		if _active:
-			_drive(0.0, 0.0, 0.0)
+			_drive(0.0, 0.0, 0.0, 0.0)
 
 	func nostril(side: float) -> Vector3:
 		var muzzle := _rig.get_bone_global_pose(_nose)
 		var point := PORT * Vector3(side, 1.0, 1.0)
-		return point.lerp(muzzle * (point - MUZZLE), HOOD_WEIGHT)
+		return muzzle * (point - MUZZLE)
 
-	func _drive(bite: float, nose: float, flare: float) -> void:
-		_active = bite != 0.0 or nose != 0.0 or flare != 0.0
+	func _drive(bite: float, nose: float, flare: float, ears: float) -> void:
+		_active = bite != 0.0 or nose != 0.0 or flare != 0.0 or ears != 0.0
+		_rig.set_bone_pose_rotation(_ears, Quaternion(Vector3.RIGHT, ears * 0.54))
 		_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.29))
 		_rig.set_bone_pose_position(_nose, _rig.get_bone_rest(_nose).origin + Vector3(0.0, 0.045, 0.21) * nose)
 		_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.14))
 		_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.36))
 		_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.36))
+
+
+# Keep the shared cast dyes and bright claw inlays. The exposure coordinate
+# doubles as a wear gradient from the brushed flats to polished steel edges.
+static func boar_finishes(base: Color) -> Dictionary:
+	var maps := finishes(base)
+	var source: Image = maps.metal.get_image()
+	var packed := Image.create_empty(64, source.get_height(), false, Image.FORMAT_RGBA8)
+	for row in source.get_height():
+		for column in packed.get_width():
+			var finish := source.get_pixel(0, row)
+			match row:
+				OXIDE:
+					finish = Color(0.34, 0.23, 0.04)
+				STEEL:
+					finish = Color(1.0, lerpf(0.56, 0.31, smoothstep(5.0, 30.0, column)), 0.82)
+				GLASS:
+					finish = Color(0.48, 0.07, 0.0)
+			packed.set_pixel(column, row, finish)
+	maps.metal = ImageTexture.create_from_image(packed)
+	return maps
 
 
 func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
@@ -95,11 +110,11 @@ func build(rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 	_buried_at = 0.7
 	_jaw(mandible)
 	_hood()
-	_bind(mandible + 1, HOOD_WEIGHT)
+	_bind(mandible + 1)
 	_snout()
 	for side in [-1.0, 1.0]:
 		_side = side
-		_bind(REAR, HOOD_WEIGHT)
+		_bind(mandible + 4)
 		_brow()
 		_bind(mandible + (2 if side < 0.0 else 3))
 		_tusk()
@@ -117,10 +132,10 @@ func _gaze(alert: bool) -> Array:
 		var side := signf(points[span.x].x)
 		var pin := Vector3(side * 0.72, 0.91, 1.31)
 		var hinge := Basis(Vector3.BACK, side * (-0.42 if alert else 0.17))
-		var travel := Vector3(side * 0.09, 0.095, 0.0) if alert else Vector3(0.0, -0.19, 0.0)
+		var travel := Vector3(side * 0.09, 0.095, 0.0) if alert else Vector3(0.0, -0.125, 0.0)
 		for index in range(span.x, span.y):
 			var slit := 0.26 + 0.22 * absf(points[index].x)
-			points[index].y = 0.54 + (points[index].y - 0.5) * 1.34 if alert else lerpf(points[index].y, slit, 0.96)
+			points[index].y = 0.54 + (points[index].y - 0.5) * 1.34 if alert else lerpf(points[index].y, slit, 0.35)
 		for index in range(span.y, span.z):
 			points[index] = pin + hinge * (points[index] - pin) + travel
 			normals[index] = hinge * normals[index]
@@ -141,7 +156,7 @@ func _jaw(mandible: int) -> void:
 
 
 func _hood() -> void:
-	_bind(REAR, HOOD_WEIGHT)
+	_bind(REAR)
 	_cast([Vector2(-0.53, 1.17), Vector2(0.53, 1.17), Vector2(0.93, 0.91), Vector2(1.04, 0.44),
 		Vector2(0.84, -0.1), Vector2(0.51, -0.3), Vector2(-0.51, -0.3), Vector2(-0.84, -0.1),
 		Vector2(-1.04, 0.44), Vector2(-0.93, 0.91)], -0.76, 1.08, OXIDE, 0.2, OCHRE)
@@ -165,10 +180,11 @@ func _snout() -> void:
 func _brow() -> void:
 	_cast([Vector2(0.58, 0.83), Vector2(0.98, 1.23), Vector2(1.19, 1.26),
 		Vector2(1.04, 0.62), Vector2(0.86, 0.44)], -0.19, 0.76, IRON, 0.19, BRASS)
+	_bind(REAR)
 	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
 		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.25, GLASS, 0.18, OXIDE)
-	_cast(_ring(0.42, 0.53, 0.09, 0.14, 6), 1.24, 1.27, BONE)
+	_cast(_ring(0.42, 0.53, 0.105, 0.155, 6), 1.24, 1.27, BONE)
 	var brow := _points.size()
 	_cast([Vector2(0.04, 0.86), Vector2(0.51, 1.09), Vector2(0.93, 0.97), Vector2(0.98, 0.81),
 		Vector2(0.15, 0.5)], 0.79, 1.31, OCHRE, 0.15, BRASS)
@@ -189,9 +205,9 @@ func _tusk() -> void:
 			var angle := TAU * index / 6.0
 			ring.append(Vector3(section[0] + cos(angle) * section[3], section[1], section[2] + sin(angle) * section[3]))
 		if not last.is_empty():
-			_bridge(last, ring, BRASS if section[1] < -0.3 else BONE)
+			_bridge(last, ring, BRASS if section[1] < -0.3 else STEEL)
 		last = ring
-	_face(last, BONE)
+	_face(last, STEEL)
 
 
 func _hoof() -> void:
