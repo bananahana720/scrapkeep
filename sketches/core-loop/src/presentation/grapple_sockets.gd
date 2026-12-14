@@ -6,10 +6,19 @@ const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.g
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+const FINISHES := {
+	1: {"shell": Palette.RUST, "rim": Palette.BRASS, "rail": Palette.VERDIGRIS, "lamp": Palette.SODIUM, "shoulder": 2.44, "vane_tip": 1.56},
+	2: {"shell": Palette.SLATE, "rim": Palette.STEEL, "rail": Palette.REDJAW_ASH, "lamp": Palette.AMBER, "shoulder": 2.68, "vane_tip": 1.28},
+	3: {"shell": Palette.COPPER, "rim": Palette.SANDSTONE, "rail": Palette.RUST, "lamp": Palette.LEDGER_CREAM, "shoulder": 2.26, "vane_tip": 1.95},
+}
 
 const HIDE_MARGIN := 3.0
 const OPEN_TIME := 0.42
 const BITE_TIME := 0.1
+const RELEASE_TIME := 0.21
+const SPRING_TIME := 0.075
 const JAW_STROKE := 1.16
 const RIM_RADIUS := 2.68
 const FIELD_SCALE := 0.41
@@ -25,6 +34,7 @@ var _in_stage := false
 var _faces: Array[Socket] = []
 var _field: Socket
 var _aim_left := 0.0
+var _finish: Dictionary = FINISHES[1]
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
 var _glow: QuadMesh
@@ -49,6 +59,8 @@ class Socket extends Node3D:
 	var lens: MeshInstance3D
 	var glow: MeshInstance3D
 	var ready_to_catch := false
+	var caught := false
+	var release_left := 0.0
 	var travel := 0.0
 
 	func piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
@@ -70,6 +82,8 @@ class Socket extends Node3D:
 
 	func pose() -> void:
 		var spread := smoothstep(0.0, 1.0, travel)
+		if release_left > 0.0:
+			spread *= 1.0 + 0.36 * sin(PI * release_left / RELEASE_TIME)
 		var twist := Basis(Vector3.BACK, deg_to_rad(-32.0) * (1.0 - spread))
 		global_transform = rest * Transform3D(twist, Vector3.ZERO)
 		for index in jaws.size():
@@ -106,6 +120,11 @@ func _clear(_reason: String) -> void:
 
 func _enter_stage(stage: int, _retry: bool) -> void:
 	_clear("stage")
+	var hardware: Dictionary = FINISHES.get(ParkDefs.world_of(stage), FINISHES[1])
+	if hardware != _finish:
+		_finish = hardware
+		_jaw = null
+		_lit = null
 	_in_stage = true
 	_rows = _terrain.park_rows(stage)
 	if _rows == null:
@@ -184,7 +203,7 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 			var hand := 1.0 if index == 0 else -1.0
 			vane.visible = showing
 			vane.position = face.jaws[index].position + Vector3(hand * 2.1, 0.0, -0.23)
-			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught else sweep
+			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught or face.release_left > 0.0 else sweep
 			vane.basis = Basis(Vector3.BACK, angle).scaled(Vector3(hand, 1.0, 1.0))
 	_step_field(delta, state, reach, seated_tip, fixed_eye)
 
@@ -257,11 +276,21 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 		face.lens.material_override = _lit if active else _idle
 		for jaw in face.jaws:
 			jaw.material_override = face.lens.material_override
+	if face.caught and not caught:
+		face.release_left = RELEASE_TIME
+	face.caught = caught
 	var goal := 1.0 if active and not caught else 0.0
-	if face.travel == goal:
+	if face.travel == goal and face.release_left <= 0.0:
 		return
-	var advance := delta / (BITE_TIME if caught else opening)
-	face.travel = goal if HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion) else move_toward(face.travel, goal, advance)
+	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
+	if caught or still:
+		face.release_left = 0.0
+	elif face.release_left > 0.0:
+		face.release_left = maxf(0.0, face.release_left - delta)
+		if face.release_left > 0.0:
+			goal = 1.0
+			opening = SPRING_TIME
+	face.travel = goal if still else move_toward(face.travel, goal, delta / (BITE_TIME if caught else opening))
 	face.pose()
 
 
@@ -338,15 +367,15 @@ func _build_hardware() -> void:
 	_glow = _build_glow()
 
 
-static func _build_signal(crown: bool) -> ArrayMesh:
+func _build_signal(crown: bool) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ink := Palette.CHARCOAL.darkened(0.45)
 	var profile := [Vector3(0.0, -0.4, 0.43), Vector3(0.75, -0.39, 0.72), Vector3(1.78, 0.16, 1.44),
-		Vector3(2.12, 0.43, 1.56), Vector3(2.43, 0.7, 1.56)]
+		Vector3(2.12, 0.43, 1.56), Vector3(2.43, 0.7, _finish.vane_tip)]
 	var bevel := [Vector2(0, -0.2), Vector2(0, 0.16), Vector2(0.15, 0.3), Vector2(0.36, 0.3),
 		Vector2(0.44, 0.26), Vector2(0.78, 0.26), Vector2(0.88, 0.28), Vector2(1, 0.13), Vector2(1, -0.2), Vector2(0, -0.2)]
-	var finish := [ink, Palette.RUST, Palette.BRASS, ink, Palette.SODIUM, ink, Palette.ARC, ink, Palette.VERDIGRIS]
+	var finish := [ink, _finish.shell, _finish.rim, ink, _finish.lamp, ink, Palette.ARC, ink, _finish.rail]
 	for hand: float in ([1.0, -1.0] if crown else [1.0]):
 		var root := Vector3(hand * 0.72, 0.92, 0) if crown else Vector3.ZERO
 		var last := PackedVector3Array()
@@ -373,31 +402,31 @@ static func _build_signal(crown: bool) -> ArrayMesh:
 			var last := _rib(Vector3(index * 45, 0, 1), 1.0, rim)
 			var next := _rib(Vector3((index + 1) * 45, 0, 1), 1.0, rim)
 			for strip in rim.size() - 1:
-				_quad(tool, hub + last[strip], hub + next[strip], hub + next[strip + 1], hub + last[strip + 1], [Palette.ARC, Palette.BRASS, ink, Palette.RUST][strip])
+				_quad(tool, hub + last[strip], hub + next[strip], hub + next[strip + 1], hub + last[strip + 1], [Palette.ARC, _finish.rim, ink, _finish.shell][strip])
 		_quad(tool, Vector3(-0.42, -1.4, 0), Vector3(0.42, -1.4, 0), Vector3(0.62, 0.52, 0), Vector3(-0.62, 0.52, 0), ink)
 	return tool.commit()
 
 
-static func _build_jaw() -> ArrayMesh:
+func _build_jaw() -> ArrayMesh:
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ribs := [Vector3(0, 1.27, RIM_RADIUS), Vector3(12, 1.29, RIM_RADIUS), Vector3(18, 1.3, 2.44),
+	var ribs := [Vector3(0, 1.27, RIM_RADIUS), Vector3(12, 1.29, RIM_RADIUS), Vector3(18, 1.3, _finish.shoulder),
 		Vector3(38, 1.36, 2.37), Vector3(54, 1.35, 2.18), Vector3(68, 1.2, 1.86), Vector3(79, 0.93, 1.35)]
 	var profile := [Vector2(0.0, -0.37), Vector2(0.0, 0.14), Vector2(0.12, 0.31), Vector2(0.37, 0.31),
 		Vector2(0.44, 0.38), Vector2(0.76, 0.38), Vector2(0.91, 0.25), Vector2(1.0, 0.1),
 		Vector2(1.0, -0.13), Vector2(1.0, -0.32), Vector2(1.0, -0.58), Vector2(0.0, -0.37)]
 	var ink := Palette.CHARCOAL.darkened(0.4)
-	var colors := [Palette.VERDIGRIS, ink, Palette.ARC, ink, Palette.RUST, Palette.SODIUM,
-		Palette.RUST, ink, Palette.ARC, ink, Palette.CHARCOAL]
+	var colors := [_finish.rail, ink, Palette.ARC, ink, _finish.shell, _finish.lamp,
+		_finish.shell, ink, Palette.ARC, ink, Palette.CHARCOAL]
 	for hand: float in [-1.0, 1.0]:
 		var rail := Vector3(0.38, hand * 0.31, -0.31)
 		var reach := Vector3.RIGHT * 1.87
 		var depth := Vector3.FORWARD * 0.47
 		var width := Vector3.DOWN * hand * 0.31
-		_quad(shell, rail, rail + reach, rail + reach + depth, rail + depth, Palette.BRASS)
+		_quad(shell, rail, rail + reach, rail + reach + depth, rail + depth, _finish.rim)
 		for edge in [Vector3.ZERO, depth]:
 			var corner: Vector3 = rail + edge
-			_quad(shell, corner, corner + reach, corner + reach + width, corner + width, Palette.VERDIGRIS)
+			_quad(shell, corner, corner + reach, corner + reach + width, corner + width, _finish.rail)
 		for index in range(1, ribs.size()):
 			var last := _rib(ribs[index - 1], hand, profile)
 			var next := _rib(ribs[index], hand, profile)
@@ -409,15 +438,15 @@ static func _build_jaw() -> ArrayMesh:
 			if index == ribs.size() - 1:
 				var centre := next[0].lerp(next[7], 0.5)
 				for strip in colors.size():
-					_triangle(shell, centre, next[strip], next[strip + 1], Palette.BRASS)
+					_triangle(shell, centre, next[strip], next[strip + 1], _finish.rim)
 	return shell.commit()
 
 
-static func _build_lens() -> ArrayMesh:
+func _build_lens() -> ArrayMesh:
 	var glass := SurfaceTool.new()
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rim := [Vector2(0.99, -0.13), Vector2(0.84, 0.04), Vector2(0.67, 0.05), Vector2(0.42, 0.19)]
-	var facets := [Palette.CHARCOAL, Palette.BRASS, Palette.ARC]
+	var facets := [Palette.CHARCOAL, _finish.rim, Palette.ARC]
 	for index in 8:
 		var last := _rib(Vector3(index * 45, 0, 1), 1.0, rim)
 		var next := _rib(Vector3((index + 1) * 45, 0, 1), 1.0, rim)

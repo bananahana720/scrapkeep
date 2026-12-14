@@ -8,10 +8,12 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const Items := preload("res://src/build/items.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -29,6 +31,10 @@ var t := T.new("grapple_rigs_test")
 class SocketRows extends Node3D:
 	func park_rows(_stage: int) -> Node:
 		return self
+
+
+class HaulTarget extends Node3D:
+	var kind := "chaser"
 
 
 class StubPlayer extends Node3D:
@@ -94,9 +100,47 @@ func _run() -> void:
 	await _check_parks()
 	_check_fittings()
 	for rate in [60, 90, 120]:
+		_check_load(rate)
 		_check_cast(rate)
 		_check_mobile(rate)
 	quit(t.verdict())
+
+
+func _check_load(rate: int) -> void:
+	var cable := HarpoonPhysicsRig.CableSolver.new(20)
+	var delta := 1.0 / rate
+	var arm := Vector3.RIGHT * 7.0
+	cable.trigger_bite(0.0)
+	var peak := 0.0
+	var pinned := true
+	for frame in roundi(rate * 0.3):
+		arm = arm.rotated(Vector3.FORWARD, delta * 2.0)
+		cable.step(delta, -arm, arm, true)
+		var points := cable.sample_points(-arm, arm, 0.0, true)
+		pinned = pinned and points.front() == -arm and points.back() == arm
+		peak = maxf(peak, points[10].length())
+	t.check("%d Hz peak swing vibrates between fixed pins" % rate, pinned and peak > 0.09 and peak < 0.11)
+	for frame in roundi(rate * 0.15):
+		var shift := Vector3.UP * 44.0 * frame * delta
+		cable.step(delta, shift - arm, shift + arm, true)
+	t.check("%d Hz common translation sheds vibration" % rate, is_zero_approx(cable.load_energy))
+	cable.trigger_bite(0.0)
+	for frame in roundi(rate * 0.15):
+		cable.step(delta, Vector3.ZERO, Vector3.RIGHT * (18.0 - frame * delta * 26.0), true, true)
+	t.check("%d Hz winch closure excites a taut strand" % rate, cable.load_energy > 0.9)
+	cable.step(delta, Vector3.ZERO, arm, false, true)
+	t.check("%d Hz slack kills the ripple" % rate, cable.load_energy == 0.0)
+	cable.reduced_motion = true
+	cable.step(delta, Vector3.ZERO, Vector3.UP * 2.0, true, true)
+	t.check("%d Hz still cable has no load vibration" % rate, cable.load_energy == 0.0)
+
+
+func _has_finish(mesh: Mesh, finish: Color) -> bool:
+	var expected := finish.srgb_to_linear()
+	for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if absf(color.r - expected.r) + absf(color.g - expected.g) + absf(color.b - expected.b) < 0.016:
+			return true
+	return false
 
 
 func _check_parks() -> void:
@@ -108,11 +152,13 @@ func _check_parks() -> void:
 	sockets.setup(rows, events)
 	var stub := StubPlayer.new()
 	stub.setup_class(_class_by_id("runner_gunner"))
-	for park in ["dam", "flume", "pit", "sinkhole", "crown", "islands"]:
+	for stage: Dictionary in ParkDefs.DEFS:
+		var park := String(stage.map).trim_prefix("park_")
+		var rim: Color = [Palette.BRASS, Palette.STEEL, Palette.SANDSTONE][stage.world - 1]
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % park))
 		var row: Dictionary = data.park_rows.filter(func(entry): return entry.element == "anchor_field").front()
 		var point := Vector2(row.at[0], row.at[1])
-		events.stage_entered.emit(1, false)
+		events.stage_entered.emit(stage.stage, false)
 		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		await physics_frame
 		var posts := post.get_node("Posts") as MultiMeshInstance3D
@@ -125,6 +171,7 @@ func _check_parks() -> void:
 		t.check("%s one vane pair per crown before lock" % park, signals != null and signals.multimesh.visible_instance_count == 1 \
 			and signals.multimesh.mesh.get_aabb().size.x > 6.0 and not sockets.has_node("FieldSocket"))
 		if signals != null:
+			t.check("%s semaphore has regional trim" % park, _has_finish(signals.multimesh.mesh, rim))
 			var counts := []
 			for distance: float in [73.0, 79.0, 73.0, 67.0]:
 				stub.pos = peak + Vector3.BACK * distance
@@ -142,6 +189,8 @@ func _check_parks() -> void:
 			and field.global_basis.z.normalized().is_equal_approx(aim.normal), str(aim))
 		if field != null:
 			var jaw := field.get_node("Starboard") as MeshInstance3D
+			t.check("%s socket casting matches its park" % park, _has_finish(jaw.mesh, rim) and _has_finish(field.get_node("Lens").mesh, rim) \
+				and _has_finish(jaw.mesh, Palette.ARC))
 			stub.pos = aim.point + Vector3.BACK * 37.0
 			sockets.step(0.4, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			stub.kit.aim = Augments.no_aim()
@@ -218,7 +267,7 @@ func _check_mobile(rate: int) -> void:
 	var rig := GrappleRig.new()
 	root.add_child(rig)
 	rig.setup_standalone(stub, events, null, view)
-	var target := Node3D.new()
+	var target := HaulTarget.new()
 	root.add_child(target)
 	target.position = Vector3(0, 5, -22)
 	var delta := 1.0 / rate
@@ -227,6 +276,8 @@ func _check_mobile(rate: int) -> void:
 	events.grapple_fired.emit(target.position)
 	events.harpoon_bit.emit(target, target.position)
 	var sparks := view.get_node("LoadSparks") as MeshInstance3D
+	var shoes := view.get_node("ClampShoes") as MeshInstance3D
+	var heat := view.get_node("HaulHeat") as MeshInstance3D
 	var joined := true
 	var early := false
 	var frames := 0
@@ -237,13 +288,15 @@ func _check_mobile(rate: int) -> void:
 		rig.step(delta)
 		joined = joined and rig.head_node.global_position.is_equal_approx(view.cable_tip)
 		if view.cast_progress < 1.0:
-			early = early or sparks.visible or view.bite_spark.visible or view.collar != null or rig.actuator_state().jaw_deg != 14.0
+			early = early or sparks.visible or heat.visible or shoes.visible or view.bite_spark.visible or view.collar != null or rig.actuator_state().jaw_deg != 14.0
 		frames += 1
 	t.check("%d Hz Patch flies to a moving body before closing" % rate, not early and joined and frames >= rate * 0.18 and frames <= rate * 0.22)
 	t.check("%d Hz Patch catches the current contact without erasing slack" % rate, view.collar != null and view.collar.visible \
 		and view.bite_spark.visible and view.cable_tip == target.position and rig.actuator_state().jaw_deg == 4.0 and not view.cable_taut)
 	t.check("%d Hz brass shower starts at the moving collar" % rate, sparks.visible and sparks.mesh.get_aabb().has_point(target.position) \
 		and view.bite_spark.global_basis.x.length() > 2.8)
+	var light_count: int = shoes.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	t.check("%d Hz light clamp spreads on arrival" % rate, shoes.visible and not heat.visible and shoes.mesh.get_aabb().size.x > view.collar_radius * 3.0)
 	stub.kit.reel_left = 0.25
 	stub.kit.reel_body = target
 	target.position.x += 3.0
@@ -253,12 +306,27 @@ func _check_mobile(rate: int) -> void:
 	rig.step(delta)
 	t.check("%d Hz haul pins spark and head under load" % rate, view.cable_taut and view.cable_tension == 1.0 \
 		and view.bite_spark.global_position == target.position and rig.head_node.global_position.is_equal_approx(target.position))
+	t.check("%d Hz enemy reel drives the winding drum" % rate, rig.drive_omega <= GrappleRig.WINCH_OMEGA)
+	var spray_points: PackedVector3Array = heat.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var pull := target.position.direction_to(view.cable_origin)
+	t.check("%d Hz reel glints at both ends" % rate, heat.visible and spray_points[0].distance_to(view.cable_origin) < 1.0 \
+		and spray_points[spray_points.size() / 2].distance_to(target.position) < 1.3)
+	t.check("%d Hz haul streak points down cable" % rate, (spray_points[-1] - spray_points[-3]).dot(pull) > 1.9)
+	for frame in roundi(rate * 0.12):
+		view.step(delta)
+	t.check("%d Hz light clamp bites down" % rate, shoes.mesh.get_aabb().size.x < view.collar_radius * 2.4)
 	stub.kit.reel_left = 0.0
+	for kind in ["plated_brute", "drill_crew"]:
+		target.kind = kind
+		view.step(delta)
+		t.eq("%d Hz %s doubles the shoes" % [rate, kind], shoes.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(), light_count * 2)
+	target.kind = "chaser"
 	stub.kit.grip = "pole"
 	for frame in ceili(rate * 0.3):
 		view.step(delta)
 		rig.step(delta)
-	t.check("%d Hz no continuous shower on a slack pole" % rate, not sparks.visible and not view.cable_taut)
+	t.check("%d Hz no continuous shower on a slack pole" % rate, not sparks.visible and not heat.visible and not view.cable_taut)
+	var rest_width := shoes.mesh.get_aabb().size.x
 	stub.kit.winching = true
 	view.step(delta)
 	rig.step(delta)
@@ -266,7 +334,9 @@ func _check_mobile(rate: int) -> void:
 	for frame in ceili(rate * 0.3):
 		view.step(delta)
 		rig.step(delta)
-	t.check("%d Hz steady haul cannot retrigger strain" % rate, not sparks.visible)
+		if frame == roundi(rate * 0.06):
+			t.check("%d Hz pole shoes kick inward under tension" % rate, shoes.mesh.get_aabb().size.x < rest_width * 0.91)
+	t.check("%d Hz steady haul cannot retrigger strain" % rate, not sparks.visible and heat.visible and is_equal_approx(shoes.mesh.get_aabb().size.x, rest_width))
 	var runner := view.get_node("DunkRunner") as MeshInstance3D
 	var before := runner.global_position.distance_to(target.position)
 	stub.dunk.tick(1.5)
@@ -276,6 +346,12 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	t.check("%d Hz dunk lands on the body" % rate, not runner.visible and view.pop.visible and view.pop.mesh.get_aabb().get_center().distance_to(target.position) < 0.05)
 	t.check("%d Hz dunk strikes the seated collar" % rate, sparks.visible)
+	var motion := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	view.step(delta)
+	t.check("%d Hz still haul keeps clamp without heat" % rate, shoes.visible and not heat.visible)
+	MotionPrefs.reduced_motion = motion
+	view.step(delta)
 	stub.kit.drop_line("landed")
 	events.line_state_changed.emit("smash_lands", target, stub.pos, "")
 	for frame in roundi(rate * 0.075):
@@ -291,7 +367,7 @@ func _check_mobile(rate: int) -> void:
 	events.line_state_changed.emit("smash_lands", null, stub.pos, "")
 	view.step(delta)
 	rig.step(delta)
-	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
+	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible and not shoes.visible and not heat.visible)
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}
@@ -324,7 +400,12 @@ func _check_mobile(rate: int) -> void:
 	chords.clear()
 	view.step(delta)
 	t.check("%d Hz expired splice retires the braid and contacts" % rate, not braid.visible and not view.get_node("LiveWire").visible)
+	Augments.attach(stub.kit, stub.pos, target.position, Vector3.BACK, target)
+	view.step(delta)
+	var clamped := shoes.visible
 	target.free()
+	view.step(delta)
+	t.check("%d Hz clamp retires before the next physics step when the target despawns" % rate, clamped and not shoes.visible)
 	rig.free()
 	view.free()
 	camera.free()
@@ -494,7 +575,10 @@ func _check_cast(rate: int) -> void:
 	for frame in ceili(0.3 * rate):
 		view.step(delta)
 		rig.step(delta)
-	t.check("%d Hz jaws reopen on release" % rate, right.position.x > 0.8 and right.position.x < opened)
+		if frame == roundi(rate * 0.075):
+			t.check("%d Hz jaws spring past the stops" % rate, right.position.x > opened * 1.28 and left.position.x == -right.position.x \
+				and front.global_position.is_equal_approx(socket))
+	t.check("%d Hz jaws settle open on release" % rate, is_equal_approx(right.position.x, opened))
 	t.check("%d Hz no late impact after release" % rate, not view.cable.visible and not view.bite_spark.visible and not view.post_ring.visible)
 	var saved := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true

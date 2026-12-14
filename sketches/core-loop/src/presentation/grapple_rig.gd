@@ -900,10 +900,14 @@ var _bite_spark_age := -1.0
 var _tension_glow := 0.0
 
 
+func _hauling(state: Dictionary) -> bool:
+	return bool(state.get("winching", false)) or int(state.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH \
+		or (line_view != null and line_view.cable_taut and line_view.cable_tension >= 1.0)
+
+
 func _step_tension_craft(delta: float, state: Dictionary, fresh_hook: bool, head_pos: Vector3) -> void:
 	var hooked: bool = bool(state.get("hooked", false))
-	var winching: bool = bool(state.get("winching", false)) or int(state.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
-	_tension_glow = 1.0 if (hooked and winching) else (0.72 if hooked else 0.0)
+	_tension_glow = 1.0 if (hooked and _hauling(state)) else (0.72 if hooked else 0.0)
 	if _materials.has("tally_amber"):
 		var amat := _materials["tally_amber"] as StandardMaterial3D
 		if amat != null:
@@ -1020,7 +1024,6 @@ func _pose_line(from: Vector3, to: Vector3, show_line: bool, span_len: float) ->
 
 func _step_drive(delta: float, state: Dictionary, line_active: bool, fresh_hook: bool, span_len: float) -> void:
 	var hooked: bool = bool(state.get("hooked", false))
-	var winching: bool = bool(state.get("winching", false)) or int(state.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
 	var target_omega := 0.0
 	if hooked:
 		if fresh_hook:
@@ -1029,7 +1032,7 @@ func _step_drive(delta: float, state: Dictionary, line_active: bool, fresh_hook:
 		else:
 			var delta_len := span_len - _prev_length
 			_prev_length = span_len
-			if winching:
+			if _hauling(state):
 				target_omega = minf(WINCH_OMEGA, delta_len / maxf(0.001, delta * DRIVE_RADIUS_M))
 			elif _payout_left > 0.0 and delta_len >= -0.02:
 				target_omega = maxf(PAYOUT_BURST_OMEGA, delta_len / maxf(0.001, delta * DRIVE_RADIUS_M))

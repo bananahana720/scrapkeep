@@ -1,6 +1,8 @@
 extends Node3D
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const DamageFamilies := preload("res://src/combat/damage_families.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -101,6 +103,9 @@ var _cast_socket := Vector3.ZERO
 var _cast_body: Node3D
 var _cast_wake: MeshInstance3D
 var _load_sparks: MeshInstance3D
+var _haul_heat: MeshInstance3D
+var _haul_age := LOAD_SPARK_TIME
+var _clamp_shoes: MeshInstance3D
 var _load_age := LOAD_SPARK_TIME
 var _load_at := Vector3.ZERO
 var _load_size := 1.0
@@ -176,6 +181,12 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	wake.render_priority = 2
 	_cast_wake = _node("HarpoonWake", wake)
 	_load_sparks = _node("LoadSparks", wake)
+	_haul_heat = _node("HaulHeat", wake)
+	var shoes := _material(true)
+	shoes.vertex_color_use_as_albedo = true
+	shoes.vertex_color_is_srgb = true
+	shoes.render_priority = 11
+	_clamp_shoes = _node("ClampShoes", shoes)
 	_bracket_material = _material(true)
 	brackets = _node("LockBrackets", _bracket_material)
 	_ring_material = _material(true)
@@ -670,9 +681,53 @@ func _swarf(mesh: ImmediateMesh, centre: Vector3, reach: float, age: float, lens
 		mesh.surface_add_vertex(tip + across)
 
 
+func _draw_heat(on_body: bool) -> void:
+	var lens := _line_lens().global_basis
+	var pull := cable_tip.direction_to(cable_origin)
+	var side := lens.z.cross(pull).normalized()
+	if side.is_zero_approx():
+		side = lens.x
+	var mesh: ImmediateMesh = _haul_heat.mesh
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var brass := EventKinds.role_color("amber")
+	var hot := brass.lightened(FlashGuard.whiten(0.84))
+	var phase := _clock * FlashGuard.rate(4.5)
+	for end in 2:
+		var along := pull if end == 1 else -pull
+		var source := cable_tip if end == 1 else cable_origin
+		var radius := 0.36 if end == 0 else 0.56
+		var hub := source + lens.z * radius + along * radius * 0.45
+		mesh.surface_set_color(Color(hot, FlashGuard.alpha(0.94)))
+		_bar(mesh, hub - side * radius, hub + side * radius, lens.z.cross(side), 0.12)
+		for index in 6:
+			var age := fposmod(phase + index * 0.39 + end * 0.27, 1.0)
+			var out := side if index % 2 == 0 else -side
+			var direction := out * (1.5 + (index % 3) * 0.45) + along * (0.6 + index * 0.49)
+			var point := hub + (out * 0.62 + direction * age + Vector3.DOWN * age * age) * radius
+			var edge := lens.z.cross(direction).normalized() * radius * 0.1 * (1.0 - age)
+			mesh.surface_set_color(Color(brass, 0.0))
+			mesh.surface_add_vertex(point - direction * radius * 0.54)
+			mesh.surface_set_color(Color(hot, FlashGuard.alpha(1.0 - age * age)))
+			mesh.surface_add_vertex(point - edge)
+			mesh.surface_add_vertex(point + edge)
+	if on_body and _haul_age < LOAD_SPARK_TIME:
+		var age := _haul_age / LOAD_SPARK_TIME
+		for hand: float in [-1.0, 1.0]:
+			var streak := cable_tip + side * hand * _load_size * 1.1 + pull * age * 3.0
+			mesh.surface_set_color(Color(brass, 0.0))
+			mesh.surface_add_vertex(streak - pull * 2.1 + side * hand * 0.46)
+			mesh.surface_set_color(Color(hot, FlashGuard.alpha(1.0 - age)))
+			mesh.surface_add_vertex(streak + side * 0.11)
+			mesh.surface_add_vertex(streak - side * 0.11)
+	mesh.surface_end()
+	_haul_heat.visible = true
+
+
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var toward: Vector3 = kit.anchor if kit.hooked else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
+	_haul_heat.visible = false
 	_swage.visible = false
 	if _dunk_runner != null:
 		_dunk_runner.visible = false
@@ -724,6 +779,10 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			_load_size = clampf(COLLAR_MIN + gap * COLLAR_PER_METRE, COLLAR_MIN, COLLAR_MAX) if kit.on_body else GrappleSockets.RIM_RADIUS
 			if bite or (taut and (not cable_taut or (hauling and cable_tension < 1.0)) and _load_age >= LOAD_SPARK_TIME):
 				_load_age = 0.0
+		if hauling and not casting:
+			_haul_age = 0.0 if bite or cable_tension < 1.0 else minf(LOAD_SPARK_TIME, _haul_age + delta)
+		else:
+			_haul_age = LOAD_SPARK_TIME
 		cable_taut = taut
 		cable_tension = (1.0 if hauling else 0.78) if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45)
 		cable_radius = TAUT_RADIUS if taut else SLACK_RADIUS
@@ -748,7 +807,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			if cable_solver != null:
 				cable_solver.trigger_bite(1.0 if kit.on_body else 0.7)
 		if cable_solver != null:
-			cable_solver.step(delta, ball, cable_tip, taut)
+			cable_solver.step(delta, ball, cable_tip, taut, hauling)
 		var shimmer := 0.0 if MotionPrefs.reduced_motion else (0.14 * sin(_clock * TAU * FlashGuard.rate(6.0)) * cable_tension)
 		_cable_material.albedo_color = color.lightened(clampf(0.18 * cable_tension + shimmer, 0.0, 0.5))
 		_cable_material.emission_enabled = true
@@ -763,6 +822,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		else:
 			_draw_bridle(pts, centre, bank, _sag, delta)
 			_draw_fittings(pts, gap)
+			if hauling and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+				_draw_heat(kit.on_body)
 		if (casting or not kit.on_body) and flight_head != null:
 			if not casting and (bite or not flight_head.visible):
 				flight_head.set_mode("world", bite, MotionPrefs.reduced_motion)
@@ -1189,6 +1250,7 @@ func _seat_barb(kit, ball: Vector3, delta: float) -> void:
 	if ink_mesh != null:
 		ink_mesh.clear_surfaces()
 	var eye := _line_lens().global_position
+	_draw_shoes(kit, collar_radius * collar_scale)
 	_circle(mesh, kit.anchor, collar_radius * collar_scale, eye)
 	if ink_mesh != null:
 		_circle(ink_mesh, kit.anchor, collar_radius * collar_scale, eye, 2.2)
@@ -1199,7 +1261,50 @@ func _seat_barb(kit, ball: Vector3, delta: float) -> void:
 			_circle(ink_mesh, kit.anchor, rr, eye, 2.2)
 
 
+func _draw_shoes(kit, radius: float) -> void:
+	if not is_instance_valid(kit.anchor_body):
+		_clamp_shoes.visible = false
+		return
+	var target: Node3D = kit.anchor_body
+	var heavy: bool = kit.grip == "pole" or Augments.anchor_line(target)
+	if not heavy:
+		heavy = DamageFamilies.armour_of(target) == "plated" or ("kind" in target and Roster.row(target.kind).get("chassis") == "heavy")
+	var count := 4 if heavy else 2
+	var spread := 1.0
+	if not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+		if _bite_spark_age >= 0.0:
+			spread += 0.52 * (1.0 - smoothstep(0.0, 0.105, _bite_spark_age))
+		var stroke := _haul_age / LOAD_SPARK_TIME
+		spread -= sin(TAU * stroke) * (1.0 - stroke) * (0.26 if heavy else 0.18)
+	var lens := _line_lens().global_basis
+	var mesh: ImmediateMesh = _clamp_shoes.mesh
+	var ink := EventKinds.role_color("slate").darkened(0.75)
+	var brass := EventKinds.role_color("amber")
+	var edge := brass.lightened(0.32)
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in count:
+		var radial := lens.x.rotated(lens.z, TAU * index / count + (PI * 0.25 if heavy else 0.0))
+		var tangent := lens.z.cross(radial)
+		var joint: Vector3 = kit.anchor + radial * radius * spread
+		var wing := tangent * radius * (0.34 if heavy else 0.43)
+		mesh.surface_set_color(ink)
+		_bar(mesh, joint - wing, joint + wing, radial, radius * 0.28)
+		mesh.surface_set_color(brass)
+		_bar(mesh, joint - wing * 0.82, joint + wing * 0.82, radial, radius * 0.16)
+		for hand: float in [-1.0, 1.0]:
+			var heel := joint + wing * hand
+			var tooth := heel - (radial + tangent * hand * 0.46) * radius * 0.27
+			mesh.surface_set_color(ink)
+			_bar(mesh, heel + radial * radius * 0.14, tooth, tangent, radius * 0.2)
+			mesh.surface_set_color(edge)
+			_bar(mesh, heel + radial * radius * 0.08, tooth + radial * radius * 0.05, tangent, radius * 0.1)
+	mesh.surface_end()
+	_clamp_shoes.visible = true
+
+
 func _free_barb() -> void:
+	_clamp_shoes.visible = false
 	if barb != null:
 		barb.free()
 		barb = null

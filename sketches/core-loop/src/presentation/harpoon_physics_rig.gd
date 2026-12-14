@@ -79,6 +79,7 @@ class CableSolver extends RefCounted:
 	var phase_age := 0.0
 	var strum_energy := 0.0
 	var strum_phase := 0.0
+	var load_energy := 0.0
 	var whip_energy := 0.0
 	var whip_phase := 0.0
 	var whip_direction := 1.0
@@ -89,6 +90,7 @@ class CableSolver extends RefCounted:
 
 	var _last_span := -1.0
 	var _last_mid := Vector3.ZERO
+	var _last_chord := Vector3.ZERO
 	var _has_mid := false
 	var _was_taut := false
 
@@ -136,6 +138,7 @@ class CableSolver extends RefCounted:
 	func trigger_retract() -> void:
 		phase = PHASE_RETRACT
 		phase_age = 0.0
+		load_energy = 0.0
 		strum_energy = 0.0
 		whip_energy = 0.0 if _calm() else 0.48
 		whip_phase = 0.0
@@ -145,6 +148,7 @@ class CableSolver extends RefCounted:
 	func trigger_broke() -> void:
 		phase = PHASE_BROKE
 		phase_age = 0.0
+		load_energy = 0.0
 		strum_energy = 0.0
 		whip_energy = 0.0 if _calm() else 0.38
 		whip_phase = 0.0
@@ -155,15 +159,28 @@ class CableSolver extends RefCounted:
 		return EnemyMotion.motion_scale <= 0.0 or reduced_motion
 
 	func _clear_sway() -> void:
+		load_energy = 0.0
 		sway_offset = Vector3.ZERO
 		sway_velocity = Vector3.ZERO
 		_last_mid = Vector3.ZERO
 		_has_mid = false
 
-	func step(delta: float, from: Vector3, to: Vector3, taut: bool) -> void:
+	func step(delta: float, from: Vector3, to: Vector3, taut: bool, hauling := false) -> void:
 		var dt := clampf(delta, 0.0, 0.05)
 		phase_age += dt
-		var span := from.distance_to(to)
+		var chord := to - from
+		var span := chord.length()
+		var travel := chord - _last_chord
+		_last_chord = chord
+		if taut and phase == PHASE_LATCHED and _has_mid and span > 1.0 and dt > 0.0001 and not _calm():
+			var axis := chord / span
+			var speed := travel / dt
+			var swing_load := speed.slide(axis).length_squared() / span
+			var pull := smoothstep(4.0, 22.0, -speed.dot(axis)) if hauling else 0.0
+			var peak := maxf(smoothstep(10.0, 42.0, swing_load), pull)
+			load_energy = move_toward(load_energy, peak, dt * 12.0)
+		else:
+			load_energy = 0.0
 		if _calm():
 			strum_energy = 0.0
 			whip_energy = 0.0
@@ -206,8 +223,7 @@ class CableSolver extends RefCounted:
 			var lag := Vector3.ZERO
 			if phase == PHASE_LATCHED and span > 0.001:
 				var axis := (to - from) / span
-				var travel := mid - _last_mid
-				var cross_speed := (travel - axis * travel.dot(axis)) / dt
+				var cross_speed := (mid - _last_mid).slide(axis) / dt
 				lag = (-cross_speed * (0.018 if taut else 0.14)).limit_length(0.14 if taut else 0.75)
 			var stiffness := 190.0 if taut else 46.0
 			var damping := 20.0 if taut else 6.5
@@ -250,6 +266,10 @@ class CableSolver extends RefCounted:
 				var cat_profile := (cosh_k - cosh((2.0 * f - 1.0) * cat_k)) / cat_denom
 				p += Vector3.DOWN * eff_sag * cat_profile
 			if not calm:
+				if taut and load_energy > 0.0:
+					var ripple := TAU * (2.0 * f + 9.0 * phase_age)
+					var amplitude := 0.105 * load_energy * env * minf(1.0, span_scale)
+					p += (side * sin(ripple) + ortho_up * (0.66 * cos(ripple))) * amplitude
 				if strum_energy > 0.0005:
 					var m1 := sin(PI * f) * sin(strum_phase)
 					var m2 := 0.35 * sin(TAU * f) * sin(strum_phase * 1.95 + 0.7)
