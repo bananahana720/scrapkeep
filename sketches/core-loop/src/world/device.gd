@@ -1,5 +1,6 @@
 extends Node3D
 
+const FlumeCrew := preload("res://src/world/flume_lock.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const MotionSettings := preload("res://src/core/motion_prefs.gd")
 const TOOL_REACH := 58.0
@@ -55,6 +56,8 @@ func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
 	prompt.attach(_prompt_anchor, Vector3.ZERO, Interactables.GLYPH_REACH)
 	_prompt_anchor.add_child(prompt)
 	build()
+	if spec.get("device") == "salvage_lock":
+		FlumeCrew.mount(get_node("SalvageWorks"), spent)
 
 
 func build() -> void:

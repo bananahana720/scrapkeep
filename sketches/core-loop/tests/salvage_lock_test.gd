@@ -12,6 +12,7 @@ const Bet := preload("res://src/world/bet_crate.gd")
 const T := preload("res://tests/support/t.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const Crew := preload("res://src/world/flume_lock.gd")
 const Works := preload("res://src/world/salvage_works.gd")
 const SignalView := preload("res://src/world/salvage_signal.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
@@ -99,6 +100,8 @@ func _run() -> void:
 		_pass(rows[0], 1.0, false, false, true)
 		for hz in [60, 90, 120]:
 			_timing(hz)
+			for side: float in [-1.0, 1.0]:
+				_reveal(hz, side)
 	_signals()
 	_prompts()
 	_activity()
@@ -133,6 +136,11 @@ func _pass(row: Dictionary, side: float, past: bool, stopped := false, dry := fa
 	lock.rotation.y = atan2(row.face.x, row.face.y)
 	lock.setup(ctx, system, row)
 	system.register(lock)
+	var station := lock.get_node("SalvageWorks/PumpCrew") as Node3D
+	var boots := station.get_children().filter(func(part): return part.mesh == station.get_node("WorkBoot").mesh)
+	t.check("a pair of abandoned boots beside the tools leaves the lane clear", boots.size() == 2
+		and boots.all(func(boot): return absf(boot.position.x) > 4 and boot.position.length() < 9)
+		and station.has_node("PumpTools"))
 	if dry:
 		system.fire(lock)
 		t.check("no bait or loot in a scrapless run", lock.spent and field.count() == 0 and field.cog_count() == 0
@@ -169,6 +177,33 @@ func _pass(row: Dictionary, side: float, past: bool, stopped := false, dry := fa
 	t.eq("all pickups are on the exit line", field.pull_along_segment(from, to, 2.5, 0.0), 6)
 	t.check("the reversed line misses pickups", field.pull_along_segment(to - way * 34.0, from, 2.5, 0.0) < 6)
 	system.free()
+
+
+func _reveal(hz: int, side: float) -> void:
+	var works := Works.new()
+	root.add_child(works)
+	works.build()
+	Crew.mount(works, false)
+	var crew := works.get_node("PumpCrew") as Crew
+	var right := works.get_node("PressureJaw") as MeshInstance3D
+	var left := works.get_node("ReturnJaw") as MeshInstance3D
+	var grate := right.get_node("Firebox") as MeshInstance3D
+	t.check("closed lock conceals the firebox", not grate.visible)
+	works.release(side)
+	var spray := works.get_node("SalvageShower") as MeshInstance3D
+	for i in int(0.4 * hz):
+		works.step(1.0 / hz, INF)
+		crew.sync_opening()
+	t.check("both jaws swing toward the rider at %d Hz" % hz,
+		right.rotation.y * side > 1.0 and left.rotation.y * side < -1.0)
+	t.check("lit interior precedes the arc at %d Hz" % hz, grate.visible and grate.get_instance_shader_parameter("lit") > 0.9
+		and not spray.visible and not spray.can_process())
+	for i in int(0.2 * hz):
+		works.step(1.0 / hz, INF)
+		crew.sync_opening()
+	t.check("spray launches down the exit at %d Hz" % hz, spray.visible and spray.can_process()
+		and spray.get_instance_shader_parameter("along") == side)
+	works.free()
 
 
 func _timing(hz: int) -> void:
