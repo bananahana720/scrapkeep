@@ -29,4 +29,7 @@ void fragment() {
 	METALLIC = 0.52 - tarnish * 0.31;
 	EMISSION = shade * (vec3(0.34, 0.30, 0.25) + edge * vec3(0.49, 0.35, 0.18))
 			+ vec3(0.012, 0.053, 0.075) * max(0.0, -n.y) + COLOR.rgb * lamp * 2.55;
+	float haze = smoothstep(79.0, 257.0, length(VERTEX)) * (0.15 + 0.11 * scale.g);
+	ALBEDO *= 1.0 - haze;
+	EMISSION = mix(EMISSION, vec3(0.34, 0.57, 0.62), haze);
 }

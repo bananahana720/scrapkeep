@@ -1,6 +1,7 @@
 extends Node3D
 
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const SHADER := preload("res://assets/shaders/impact_spray.gdshader")
 
 const POOL := 3
@@ -12,6 +13,22 @@ var _next := 0
 var _slots: Array[MultiMeshInstance3D] = []
 var _ages := PackedFloat32Array()
 var _rates := PackedFloat32Array()
+
+
+static func contact_point(enemy: Node3D, ball: Vector3) -> Vector3:
+	if not enemy.is_inside_tree():
+		return ball
+	# The enemy origin is the middle of its capsule. Find the nearest point
+	# on the spine, then the seam between the two surfaces, even in overlap.
+	var centre := enemy.global_position
+	var radius = enemy.get("radius")
+	if radius == null or radius <= 0.0:
+		return centre
+	var height = enemy.get("half_height")
+	var segment := maxf(0.0, float(height) - float(radius)) if height != null else 0.0
+	centre.y += clampf(ball.y - centre.y, -segment, segment)
+	var axis := ball - centre
+	return centre + axis * (float(radius) / maxf(axis.length(), float(radius) + Tuning.RADIUS))
 
 
 func _init() -> void:

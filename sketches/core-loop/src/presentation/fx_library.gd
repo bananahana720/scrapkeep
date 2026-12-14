@@ -459,6 +459,7 @@ void vertex() {
 }
 """
 const _CHUNK_VERTEX := """
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 void vertex() {
 	v_life = INSTANCE_CUSTOM.y;
 	v_seed = seed_of(INSTANCE_ID);
@@ -467,7 +468,8 @@ void vertex() {
 	float c = cos(a);
 	float s = sin(a);
 	mat3 turn = mat3(c) + (1.0 - c) * outerProduct(axis, axis) + s * mat3(vec3(0.0, axis.z, -axis.y), vec3(-axis.z, 0.0, axis.x), vec3(axis.y, -axis.x, 0.0));
-	VERTEX = turn * VERTEX;
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	VERTEX = (turn * VERTEX) * horde_coverage(MODELVIEW_MATRIX[3].xyz, horde_ball_view);
 	NORMAL = turn * NORMAL;
 }
 """

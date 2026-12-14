@@ -5,6 +5,12 @@ const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const KillMark := preload("res://src/presentation/kill_mark.gd")
+const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
+const GlyphShader := preload("res://assets/shaders/fx_glyph.gdshader")
 const WayOut := preload("res://src/presentation/way_out_paint.gd")
 
 var _t := T.new("horde_impact_read_test")
@@ -69,6 +75,7 @@ func _run() -> void:
 	_guide()
 	if DisplayServer.get_name() != "headless":
 		await _render_guide()
+		await _render_effects()
 	quit(_t.verdict())
 
 
@@ -122,3 +129,96 @@ func _render_guide() -> void:
 	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	paint.free()
 	cam.free()
+
+
+func _render_effects() -> void:
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.current = true
+	cam.position.z = 7.0
+	cam.environment = Environment.new()
+	cam.environment.background_mode = Environment.BG_COLOR
+	cam.environment.background_color = Color.BLACK
+	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	cam.environment.ambient_light_color = Color.WHITE
+	var burst := MeshInstance3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(4.8, 1.6)
+	burst.mesh = mesh
+	var ink := ShaderMaterial.new()
+	ink.shader = GlyphShader
+	burst.material_override = ink
+	root.add_child(burst)
+	await _read_effect(cam, "impact stars")
+	burst.free()
+	var mark := KillMark.new()
+	root.add_child(mark)
+	mark.set_process(false)
+	mark.fire(Vector3(0.6, 0.0, -0.6), 4.2, Color.WHITE)
+	mark.step(KillMark.LIFE * KillMark.POP)
+	await _read_effect(cam, "kill flashes")
+	mark.free()
+	var spray := ImpactSpray.new()
+	root.add_child(spray)
+	spray.fire(Vector3.ZERO, Vector3.FORWARD, 1.0, Color.WHITE, Vector3.ONE)
+	spray.set_process(false)
+	spray.get_child(0).set_instance_shader_parameter("age", 0.07)
+	await _read_effect(cam, "flying chips")
+	spray.free()
+	var flight := PickupFlight.new()
+	root.add_child(flight)
+	flight.credit(Vector3.ZERO, 2, 2, true)
+	flight.step(PickupFlight.THROW + PickupFlight.RETURN + 0.02, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
+	await _read_effect(cam, "returning gears")
+	flight.free()
+	var chunks := Node3D.new()
+	root.add_child(chunks)
+	for x: float in [0.2, 2.0]:
+		var chip := MeshInstance3D.new()
+		chip.mesh = BoxMesh.new()
+		chip.material_override = FxLibrary.look_material("chunk")
+		chip.position.x = x
+		chunks.add_child(chip)
+	await _read_effect(cam, "solid debris")
+	chunks.free()
+	var badges := Node3D.new()
+	root.add_child(badges)
+	for x: float in [0.0, 1.65]:
+		var icon := ArmourMarks.icon_view(ArmourMarks.icon_mesh(), ArmourMarks.icon_material())
+		icon.position = Vector3(x, 0.0, 1.7)
+		badges.add_child(icon)
+	var reads := await _read_effect(cam, "armour badges")
+	_t.check("An approaching armour badge stays compact", reads[1].y * 4 < reads[0].y, str(reads))
+	badges.free()
+	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
+	cam.free()
+
+
+func _read_effect(cam: Camera3D, label: String) -> Array[Vector2i]:
+	# The same frozen draw must reveal the pilot without losing the hit outside
+	# the rim. The camera and ball stay fixed while combat enters and leaves a crowd.
+	var counts: Array[Vector2i] = []
+	for crowded: bool in [false, true, false]:
+		ModelKit.set_ball_silhouette(Vector3.ZERO, 1.0, crowded)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var scale := Vector2(image.get_size()) / root.get_visible_rect().size
+		var centre := cam.unproject_position(Vector3.ZERO) * scale
+		var radius := centre.distance_to(cam.unproject_position(Vector3.RIGHT) * scale)
+		var hits := Vector2i.ZERO
+		for y in range(0, image.get_height(), 4):
+			for x in range(0, image.get_width(), 4):
+				if image.get_pixel(x, y).v < 0.12:
+					continue
+				var distance := Vector2(x, y).distance_to(centre) / radius
+				if distance < 0.93:
+					hits.x += 1
+				elif distance > 1.23:
+					hits.y += 1
+		counts.append(hits)
+	_t.check("Ordinary %s reach the contact" % label, counts[0].x > 5, str(counts))
+	_t.check("Crowded %s clear the pilot and keep their accent" % label,
+		counts[1].x == 0 and counts[1].y > 5, str(counts))
+	_t.check("The full %s return after a crowd" % label, counts[2].x > 5, str(counts))
+	return counts

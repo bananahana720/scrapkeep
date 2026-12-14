@@ -1146,8 +1146,8 @@ func pick_pilot(index: int) -> void:
 		screens.fade_for_launch()
 		_launch_whoosh()
 		var title_stage = presentation.get("title_stage") if presentation != null else null
-		if title_stage != null:
-			title_stage.launch_push(LaunchTake.WIND_S + LaunchTake.COVER_S), _dam_drawn)
+		if title_stage != null and index >= 0 and index < flow.classes.size():
+			title_stage.launch_push(LaunchTake.WIND_S + LaunchTake.COVER_S, flow.classes[index].id), _dam_drawn)
 
 
 func gate_pilot() -> Resource:
