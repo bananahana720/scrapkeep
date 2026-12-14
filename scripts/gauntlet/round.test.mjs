@@ -162,8 +162,10 @@ test("unsealed picks decide ship and the bar result separately", () => {
 });
 
 test("the judge brief names only the packs and the lane criteria", () => {
-  const brief = judgeBrief({ lane: { judge: "sense of speed" }, roundDir: "/g/rounds/roll/4" });
-  assert.ok(brief.includes("/g/rounds/roll/4/judge/pack1"));
+  const brief = judgeBrief({ lane: { judge: "sense of speed" }, judgeDir: "/g/blind/3fa9c1" });
+  assert.ok(brief.includes("/g/blind/3fa9c1/pack1"));
+  assert.ok(brief.includes("/g/blind/3fa9c1/work"));
+  assert.ok(!brief.includes("rounds"));
   assert.ok(brief.includes("sense of speed"));
   assert.ok(
     !/keys|ours|bar|baseline|branch name/i.test(
