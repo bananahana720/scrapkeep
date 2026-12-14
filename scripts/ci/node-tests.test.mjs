@@ -14,15 +14,18 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  EXCLUDED_TESTS,
   FFMPEG_TESTS,
   buildNodeTestArgs,
   discoverRepoTestFiles,
   estimateFileMs,
   partitionDurationShards,
+  resolveCiTestFiles,
   resolveTestFiles,
   selectShardFiles,
   shuffleFiles,
 } from "./node-tests.mjs";
+import { selectStage1NodeTests } from "../sketch-fast.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -270,4 +273,39 @@ test("CLI skips empty shards without running bare node --test and fails closed o
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("sparse-checkout full-asset tests stay out of CI node-tests and run via sketch-fast --ci-godot-only", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  const all = resolveTestFiles(pkg.scripts.test, root);
+  const ci = resolveCiTestFiles(pkg.scripts.test, root);
+  for (const [file, reason] of Object.entries(EXCLUDED_TESTS)) {
+    assert.ok(reason.trim().length > 0);
+    assert.ok(all.includes(file), `${file} must remain in package.json test script`);
+    assert.ok(!ci.includes(file), `${file} must be excluded from sparse CI node-tests`);
+  }
+  assert.deepEqual(
+    selectStage1NodeTests({
+      changedNode: [],
+      changedGodot: ["assets/registry.json"],
+      allNodeTests: all,
+      readText: () => "",
+      ciGodotOnly: true,
+      coveredByCi: ci,
+      isPrimaryShard: true,
+    }),
+    ["scripts/budget-audit.test.mjs"],
+  );
+  assert.deepEqual(
+    selectStage1NodeTests({
+      changedNode: [],
+      changedGodot: ["assets/models/park/props/dam/barrel.glb"],
+      allNodeTests: all,
+      readText: () => "",
+      ciGodotOnly: true,
+      coveredByCi: ci,
+      isPrimaryShard: true,
+    }),
+    ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
+  );
 });

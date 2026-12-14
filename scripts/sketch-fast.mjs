@@ -42,7 +42,7 @@ import {
 import { readLedger } from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { resolveCiTestFiles, resolveTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -122,6 +122,12 @@ export const NODE_PATH_RULES = [
     name: "park prop far meshes",
     match: /(^|\/)park\/props\/|^tools\/model_audit\.py$/,
     tests: ["scripts/far-faults.test.mjs"],
+  },
+  {
+    name: "asset budget audit",
+    match:
+      /^(tools\/budget_audit\.mjs|assets\/asset_budgets\.json|assets\/registry\.json)$|^assets\/models\//,
+    tests: ["scripts/budget-audit.test.mjs"],
   },
   {
     name: "palette",
@@ -1609,7 +1615,7 @@ async function main() {
       if (options.ciGodotOnly) {
         try {
           const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          coveredByCi = resolveTestFiles(pkg.scripts?.test ?? "", root);
+          coveredByCi = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
         } catch {
           coveredByCi = [];
         }

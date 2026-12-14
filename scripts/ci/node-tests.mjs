@@ -19,6 +19,14 @@ function expandToken(token, baseDir = root) {
     .map((name) => path.posix.join(dir, name));
 }
 
+export const EXCLUDED_TESTS = Object.freeze({
+  "scripts/budget-audit.test.mjs":
+    "audits every model in sketches/core-loop/assets/registry.json, which the node-tests partial checkout leaves out of sketches/core-loop/assets/models/; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
+  "scripts/far-faults.test.mjs":
+    "scans the park prop models under sketches/core-loop/assets/models/park/props/, which the node-tests partial checkout leaves out; scripts/sketch-fast.mjs runs it on a full checkout through NODE_PATH_RULES",
+});
+const EXCLUDED_TEST_SET = new Set(Object.keys(EXCLUDED_TESTS));
+
 export function resolveTestFiles(testScript, baseDir = root) {
   const prefix = "node --test ";
   if (!testScript.startsWith(prefix)) {
@@ -26,6 +34,10 @@ export function resolveTestFiles(testScript, baseDir = root) {
   }
   const tokens = testScript.slice(prefix.length).trim().split(/\s+/).filter(Boolean);
   return [...new Set(tokens.flatMap((token) => expandToken(token, baseDir)))];
+}
+
+export function resolveCiTestFiles(testScript, baseDir = root, excluded = EXCLUDED_TEST_SET) {
+  return resolveTestFiles(testScript, baseDir).filter((file) => !excluded.has(file));
 }
 
 const SKIP_DISCOVERY_DIRS = new Set([
@@ -245,7 +257,7 @@ if (isMain(import.meta.url)) {
     }
     const seed = opts.shuffle ? (opts.seed ?? (Date.now() & 0xffffffff) >>> 0) : null;
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-    const files = resolveTestFiles(pkg.scripts?.test ?? "", root);
+    const files = resolveCiTestFiles(pkg.scripts?.test ?? "", root);
     const args = buildNodeTestArgs(files, { shard: opts.shard, shuffle: opts.shuffle, seed });
     const selected = args ? args.slice(1) : [];
     if (opts.shuffle) {

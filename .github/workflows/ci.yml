@@ -90,7 +90,6 @@ jobs:
             /*
             !/sketches/core-loop/assets/models/
             !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/park/**/*.bin
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/
             !/sketches/core-loop/assets/fonts/
