@@ -295,6 +295,7 @@ func _bowled_death() -> void:
 		await _frames(2)
 		var parent: Node = enemy.get_parent()
 		var from: Transform3D = enemy.global_transform
+		var body: Node3D = enemy.reaction_pivot
 		enemy.take_damage(enemy.hp + 1.0)
 		_game.combat.bowl_hulk(enemy, Vector3.RIGHT, 20.0)
 		var hull := parent.get_node_or_null("DeathClip") as Node3D
@@ -302,10 +303,16 @@ func _bowled_death() -> void:
 		var at := hull.global_position - from.origin if is_instance_valid(hull) else Vector3.ZERO
 		_t.check("bowled hull flies and rolls at %d Hz" % hz, at.x > 1.5 and at.y > 1.0 and absf(at.z) < 0.01
 			and not hull.global_basis.is_equal_approx(from.basis), "offset %s" % at)
+		var wreck := parent.get_node_or_null("DeathScatter") as Node3D
+		var motor := wreck.get_node_or_null("Motor") as Node3D if wreck != null else null
+		_t.check("only the exposed motor still rides the bowling line at %d Hz" % hz,
+			motor != null and motor.is_visible_in_tree() and not body.is_visible_in_tree()
+			and motor.global_position.distance_to(hull.global_transform * EnemyMotion.HULK_PIVOT) < 0.4
+			and motor.global_basis.is_equal_approx(hull.global_basis)
+			and wreck.get_node("Visor").position.z * wreck.get_node("Louvers").position.z < 0.0)
 		await _frames(roundi(hz * 0.4))
-		var scatter := parent.get_node_or_null("DeathScatter") as Node3D
-		_t.check("bowled hull breaks apart downrange at %d Hz" % hz, not is_instance_valid(hull) and scatter != null
-			and scatter.global_position.x > from.origin.x + at.x)
+		_t.check("the motor continues downrange after the roll at %d Hz" % hz, not is_instance_valid(hull)
+			and is_instance_valid(motor) and motor.is_visible_in_tree() and motor.global_position.x > from.origin.x + at.x)
 		await _frames(int(hz))
 	Engine.physics_ticks_per_second = previous
 

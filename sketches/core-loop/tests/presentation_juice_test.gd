@@ -5,6 +5,13 @@ const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+
+class StrikeTarget extends Node3D:
+	var radius := 0.8
+	var half_height := 1.3
+
 
 # Juice through the real game: the camera hooks fire for dash, slam and launch; a
 # landing squashes the ball; the hits of one frame send one stop, never above the
@@ -17,7 +24,7 @@ var _juice
 var _failures := 0
 var _step := 0
 var _wait_until := 0
-var _enemy: Node3D
+var _enemy: StrikeTarget
 var _stop_started := -1
 var _stop_seen_ms := 0.0
 var _enemy_freeze_started := -1
@@ -82,7 +89,7 @@ func _process(_delta: float) -> bool:
 			_game.ctx.calm = true
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_enemy = Node3D.new()
+			_enemy = StrikeTarget.new()
 			_enemy.set_physics_process(true)
 			_game.add_child(_enemy)
 			_enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
@@ -107,7 +114,10 @@ func _process(_delta: float) -> bool:
 			_juice.audio.sound_ready = true
 			var body: String = EventKinds.weigh("enemy_struck", {"kind": "ram"})["body"]
 			_juice.audio.clear_sound_gap(body)
-			var at := _enemy.global_position + Vector3.UP * 0.6
+			# The ball touches the lower side of an upright capsule. The spray
+			# stays at that seam even when the next, weaker hit is elsewhere.
+			var at: Vector3 = _game.player.shown_position() + Vector3.FORWARD * Tuning.RADIUS
+			_enemy.global_position = at + Vector3.FORWARD * _enemy.radius + Vector3.UP * 0.3
 			for i in 5:
 				_game.events.enemy_struck.emit(_enemy, "ram", 30.0)
 			_enemy.global_position += Vector3.RIGHT * 3.0

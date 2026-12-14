@@ -35,6 +35,10 @@ anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+horde_clear_effects={
+"type": "bool",
+"value": false
+}
 horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
