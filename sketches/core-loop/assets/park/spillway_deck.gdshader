@@ -2,6 +2,7 @@ shader_type spatial;
 
 // Steel launch deck. The original mesh carries the painted chevrons and edge caps.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+instance uniform float half_m = 13.0;
 varying vec2 deck_m;
 varying vec3 face;
 
@@ -25,8 +26,10 @@ void fragment() {
 	float key = smoothstep(-0.27, 0.86, dot(n, vec3(-0.42, 0.77, -0.47)));
 	float arrow = smoothstep(0.20, 0.39, COLOR.r - COLOR.g) * smoothstep(0.38, 0.66, COLOR.r);
 	float edge = smoothstep(0.49, 0.72, COLOR.g);
-	float track = band(x - 9.66, 0.84);
-	float runner = band(x - 8.73, 0.092) + band(x - 10.62, 0.092);
+	float inset = min(3.34, half_m * 0.27);
+	float rail = x - half_m + inset;
+	float track = band(rail, min(0.84, 0.36 * inset));
+	float runner = band(rail - min(0.96, 0.41 * inset), 0.092) + band(rail + min(0.93, 0.41 * inset), 0.092);
 	float wear = smoothstep(0.33, 0.73, 0.41 * cast.r + 0.34 * salt.r + 0.25 * grain.g);
 	float rust = smoothstep(0.49, 0.75, 0.55 * cast.r + 0.26 * salt.g + 0.19 * grain.r + 0.09 * track);
 	vec3 steel = mix(vec3(0.048, 0.118, 0.139), vec3(0.245, 0.341, 0.36), wear);
@@ -45,6 +48,15 @@ void fragment() {
 	steel = mix(steel, vec3(1.0, 0.43, 0.048), paint * (0.51 + 0.49 * scuff));
 	steel = mix(steel, vec3(0.84, 0.69, 0.43), max(runner, edge) * (0.62 + 0.38 * scuff));
 	steel *= 0.94 + 0.62 * (grain.g - 0.43) + 0.52 * (salt.g - 0.47);
+	// Salt catches in the seams. The far end keeps a polished wheel line.
+	float shoulder = smoothstep(0.70, 0.91, x / half_m);
+	float crust = smoothstep(0.46, 0.72, salt.g + 0.16 * (grain.b - 0.50));
+	steel = mix(steel, vec3(0.35, 0.656, 0.586), 0.31 * shoulder * crust * (1.0 - paint));
+	float skin = 0.015 * grain.b + 0.027 * salt.g + 0.021 * lip - 0.043 * seam;
+	vec3 across = cross(dFdy(VERTEX), NORMAL);
+	float area = dot(dFdx(VERTEX), across);
+	vec3 tilt = (across * dFdx(skin) + cross(NORMAL, dFdx(VERTEX)) * dFdy(skin)) * sign(area) / max(abs(area), 0.0001);
+	NORMAL = normalize(NORMAL - tilt * inversesqrt(1.0 + 4.0 * dot(tilt, tilt)));
 	ALBEDO = steel;
 	METALLIC = 0.38 - 0.25 * rust - 0.11 * paint;
 	ROUGHNESS = clamp(0.29 + 0.28 * salt.g + 0.29 * rust - 0.09 * key, 0.25, 0.88);

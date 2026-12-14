@@ -2,8 +2,8 @@ extends Node3D
 
 const ParkMap := preload("res://src/world/park/park_map.gd")
 
-# The tailwater is a thin film draped on the wash. It can feed the same
-# splash and spray as a flood without making the ground a flooded volume.
+# The pond and tailwater are thin films draped on their rideable basins.
+# They feed the same splash and spray as a flood without changing traction.
 const FILM_M := 0.12
 const TRAIL_M := 19.0
 const RING_SECONDS := 0.86
@@ -11,6 +11,7 @@ const RING_SECONDS := 0.86
 var _ground: Callable
 var _centre: Vector2
 var _half_span: Vector2
+var _bank_level: float
 var _yaw: float
 var _decks: Array
 var _row_path: NodePath
@@ -28,6 +29,7 @@ func setup(row: Dictionary, sites, water: ShaderMaterial) -> void:
 	_yaw = deg_to_rad(row.yaw_deg)
 	_decks = sites.rows(["kicker"])
 	_half_span = water.get_shader_parameter("half_span")
+	_bank_level = water.get_shader_parameter("bank_level_m")
 	_row_path = NodePath("../ParkRows/Park_" + String(row.id))
 
 
@@ -97,7 +99,7 @@ func _waterline(ball: Vector3, bend: Vector2) -> float:
 		if ParkMap.footprint_contains(deck, Vector2(ball.x, ball.z)):
 			return NAN
 	var y := (_ground.call(ball.x, ball.z, 0.0) as Vector3).y + FILM_M
-	if y > (-0.58 if _inside else -0.80) or ball.y - y > (1.6 if _inside else 1.46):
+	if y > _bank_level + (0.17 if _inside else -0.05) or ball.y - y > (1.6 if _inside else 1.46):
 		return NAN
 	return y
 

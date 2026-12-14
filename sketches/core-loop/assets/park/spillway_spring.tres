@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/park/spillway_wall.gdshader" id="1_stone"]
+[ext_resource type="Texture2D" path="res://assets/park/spillway_erosion.png" id="2_erosion"]
+
+[resource]
+shader = ExtResource("1_stone")
+shader_parameter/erosion = ExtResource("2_erosion")
+shader_parameter/wet_level_m = 69.0
+shader_parameter/travertine = true

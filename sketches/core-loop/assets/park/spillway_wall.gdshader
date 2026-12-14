@@ -2,6 +2,8 @@ shader_type spatial;
 
 // Dipping beds continue across the broken cap, the shaded underside and the two abutments.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float wet_level_m = 0.0;
+uniform bool travertine = false;
 varying vec3 world_point;
 varying vec3 world_plane;
 
@@ -42,9 +44,17 @@ void fragment() {
 	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.19 * lip * flake);
 	stone *= max(0.12, 0.88 + 1.52 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.48 * fissure + 0.43 * (flake - 0.42));
 	float sunward = smoothstep(-0.52, 0.86, face.y);
-	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y + 1.6 * (detail.r - 0.38));
+	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y - wet_level_m + 1.6 * (detail.r - 0.38));
+	if (travertine) {
+		vec2 trickle = texture(erosion, p.zy * vec2(0.17, 0.019) + detail.rr * 0.098).rg;
+		float streak = smoothstep(0.34, 0.71, trickle.r + 0.11 * (grit - 0.5));
+		float moss = smoothstep(0.43, 0.79, trickle.g + 0.21 * (flake - 0.4));
+		stone = mix(stone, stone * vec3(0.81, 1.14, 1.3) + vec3(0.34, 0.23, 0.10), 0.79 * streak);
+		stone = mix(stone, vec3(0.096, 0.171, 0.063) * (0.56 + grit), moss * (0.91 - 0.51 * streak));
+		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
+	}
 	float key = smoothstep(0.11, 0.86, dot(face, vec3(-0.54, 0.66, -0.52)));
-	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y)) * (1.0 - sunward);
+	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y - wet_level_m)) * (1.0 - sunward);
 	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
 	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.27 * key);
 	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.53), wet);
