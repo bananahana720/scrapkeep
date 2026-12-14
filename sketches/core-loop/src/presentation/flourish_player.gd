@@ -194,7 +194,12 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	var paused := get_tree().paused or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
+	if playing and _sync_layer():
+		_advance(delta)
+
+
+func _sync_layer() -> bool:
+	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
 	if _layer.visible == paused:
 		_layer.visible = not paused
 		# _start builds the ticket at time zero, while Drive can still hold it
@@ -203,8 +208,7 @@ func _process(delta: float) -> void:
 			for entry in _live:
 				if entry.node is CrewTicket:
 					entry.node.fold()
-	if not paused and playing:
-		advance(delta)
+	return not paused
 
 
 func _input(event: InputEvent) -> void:
@@ -236,6 +240,13 @@ static func skips(event: InputEvent) -> bool:
 func advance(delta: float) -> void:
 	if not playing:
 		return
+	# A skip can start the next row before another process frame. Apply its
+	# visibility even when the caller is stepping the clock by hand.
+	_sync_layer()
+	_advance(delta)
+
+
+func _advance(delta: float) -> void:
 	clock += delta
 	_wall += delta / maxf(Engine.time_scale, 0.01)
 	for entry in _queue:
@@ -342,6 +353,8 @@ func _drop(entry: Dictionary) -> void:
 		_clear_lines()
 	var node = entry.node
 	if is_instance_valid(node) and node is Node:
+		if node is CanvasItem:
+			node.hide()
 		node.queue_free()
 
 

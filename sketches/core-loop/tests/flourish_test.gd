@@ -60,6 +60,7 @@ func _run() -> void:
 	_t.check("10 presentation builds the player", player is FlourishPlayer, str(player))
 	_stage_name_once()
 	await _live(player)
+	await _held_handoff(player)
 	_ticket_timing(player)
 	await _sweep(player)
 	await _order(player)
@@ -67,6 +68,29 @@ func _run() -> void:
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())
+
+
+func _held_handoff(player) -> void:
+	var previous: Callable = player.hold_intro
+	player.hold_intro = func(): return true
+	player.play("cold_open", SEED, {}, "full")
+	var waiting: Control = player.live_nodes()[0]
+	_t.check("Drive holds the crew ticket from its first frame", not waiting.is_visible_in_tree())
+	await _frames(2)
+	_t.check("a held ticket has its full reading time left", player.clock == 0.0 and not waiting.is_visible_in_tree())
+	player.stop_all()
+	player.play("bowl_handoff", SEED, {}, "short")
+	var stamp: Control = player.live_nodes()[0]
+	_t.check("the next stamp appears immediately without flashing the held ticket",
+		stamp.is_visible_in_tree() and not waiting.is_visible_in_tree())
+	paused = true
+	player.advance(0.0)
+	_t.check("pausing hides the stamp even on a manual step", not stamp.is_visible_in_tree())
+	paused = false
+	player.advance(0.0)
+	_t.check("a manual step restores the stamp before the next process frame", stamp.is_visible_in_tree())
+	player.stop_all()
+	player.hold_intro = previous
 
 
 func _ticket_timing(player) -> void:
