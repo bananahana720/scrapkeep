@@ -243,6 +243,7 @@ func setup(game_ref) -> void:
 	_camp.button_for("jukebox").pressed.connect(_press.bind("key_j"))
 	_content.add_child(_camp)
 	_camp.customize.back_requested.connect(_sync_walk)
+	game.hud.visibility_changed.connect(_sync_walk_hud)
 	_jukebox = JukeboxPage.new()
 	_jukebox.visible = false
 	_jukebox.sleeve_chosen.connect(_spin_toggle)
@@ -832,16 +833,23 @@ func page_open() -> bool:
 	return is_instance_valid(_walk_page)
 
 
+func _sync_walk_hud() -> void:
+	if not _walking:
+		return
+	var shown: bool = walk_live() and game.hud.visible
+	var customizing: bool = _camp.customize != null and _camp.customize.visible
+	game.camp_hub.set_prompts_visible(shown)
+	for card in get_tree().get_nodes_in_group(CampScrapbook.LINE_GROUP):
+		card.visible = shown
+	_camp.visible = shown or customizing
+
+
 func _sync_walk() -> void:
 	if not _walking:
 		return
 	var live := walk_live()
-	var customizing: bool = _camp.customize != null and _camp.customize.visible
 	game.walk_input(live)
-	game.camp_hub.set_prompts_visible(live)
-	for card in get_tree().get_nodes_in_group(CampScrapbook.LINE_GROUP):
-		card.visible = live
-	_camp.visible = live or customizing
+	_sync_walk_hud()
 	_veil.visible = not live
 	_title.visible = not live and _title.text != ""
 	_content.alignment = BoxContainer.ALIGNMENT_END if live else BoxContainer.ALIGNMENT_CENTER

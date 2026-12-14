@@ -502,6 +502,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	var bearing: float = atan2(to_ball.z, to_ball.x) if to_ball.length() > 0.5 else arena.angle_of(pivot)
 	var sweep := 1.0 if i == 0 else -1.0
 	var h = _new_hazard()
+	h.fine_lines = true
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Rules.CRANE_BAND, bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
 	_add_hazard(h)
@@ -525,12 +526,12 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 	if h != null and is_instance_valid(h) and not h.is_done():
 		var head_r: float = (h.r_in + h.r_out) * 0.5
 		if h.state == Hazard.WARN:
-			glow = 0.5 + 0.5 * sin(h.age * TAU * FlashGuard.rate(4.0))
-			at = at.lerp(_head(h, h.a_from, head_r), clampf(h.age / h.warn_seconds, 0.0, 1.0))
+			glow = 0.25 + 0.75 * smoothstep(0.0, 1.0, h.warn_fraction())
+			at = at.lerp(_head(h, h.a_from, head_r), h.warn_fraction())
 		else:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
-			at = _head(h, lerpf(h.a_from, h.a_to, h.live_fraction()), head_r)
+			at = _head(h, h.sweep_angle(), head_r)
 			if not c["caught"] and h.contains(ball) and _swept(h, ball) and not _ball_cruising():
 				_crane_catch(i, ball, at)
 				if not ctx.flow.in_play():
@@ -543,7 +544,8 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		while c["drip"] <= 0.0 and c["held"] > 0:
 			_drip(c)
 			c["drip"] += Rules.DRIP
-	ship.set_magnet(i, at, glow if c.get("held", 0) <= 0 else maxf(glow, 0.6))
+	glow *= FlashGuard.spike(0.5, 1.0)
+	ship.set_magnet(i, at, glow if c.get("held", 0) <= 0 else maxf(glow, 0.6), h)
 
 
 func _head(h, angle: float, r: float) -> Vector3:

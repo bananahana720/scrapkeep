@@ -14,6 +14,8 @@ const ROWS := {
 		"const": "ANCHOR_CEILING", "worlds": "all", "what": "the six costliest anchored sets standing together"},
 	"hits_and_kills": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
 		"const": "CEILING", "worlds": "all", "what": "the player's hit, crit, kill and ball pools (owner vfx)"},
+	"impact_spray": {"unit": "draws", "owner": "res://src/presentation/impact_spray.gd",
+		"const": "POOL", "worlds": "all", "what": "one MultiMesh of flying chips and sparks per heavy impact"},
 	"machines": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
 		"const": "MACHINE_CEILING", "worlds": "all", "what": "what enemies and bosses throw off (owner machine)"},
 	"dig_pools": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",

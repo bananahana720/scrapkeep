@@ -21,6 +21,12 @@ const LOOK_AHEAD_MAX_M := 1.65
 const LOOK_AHEAD_SPEED_START := 6.0
 const LOOK_AHEAD_SPEED_FULL := 36.0
 const LOOK_AHEAD_RATE := 4.5
+const REST_ARM := 7.5
+const ROLL_ARM := 8.1
+const ROLL_LIFT := 0.12
+const ROLL_LEAD_M := 2.1
+const ROLL_LEAD_RATE := 7.0
+const ROLL_FOLLOW_GAIN := 11.0
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
 const PROFILE_EASE := 5.0
@@ -414,6 +420,13 @@ func shake(amount: float, time := 0.4) -> void:
 		_shake_decay = amount / maxf(0.05, time)
 
 
+func _roll_framing(speed: float) -> float:
+	if _locked or _boss_reach or reduced_motion or MotionPrefs.reduced_motion:
+		return 0.0
+	var level := 1.0 - smoothstep(0.4, 0.9, absf(pitch))
+	return smoothstep(3.0, 12.0, speed) * level * (1.0 - shoulder_blend)
+
+
 func _process(delta: float) -> void:
 	if target == null:
 		return
@@ -423,19 +436,24 @@ func _process(delta: float) -> void:
 	var fraction := SpeedTier.fraction(velocity.length(), tuning.f("cruise"))
 	shoulder_blend = move_toward(shoulder_blend, clampf(shoulder_target, 0.0, 1.0), SHOULDER_RATE * delta)
 
-	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
-	var shoulder := yaw_basis().x * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
+	var right := yaw_basis().x
+	var shoulder := right * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var flat_speed := flat_vel.length()
+	var rolling := _roll_framing(flat_speed)
+	# At cruise, the pivot needs to catch the ball before it can lead the turn.
+	var follow_rate := lerpf(6.0, 15.0, fraction) + ROLL_FOLLOW_GAIN * rolling
+	var follow := 1.0 - exp(-follow_rate * delta)
 	var lead_target := Vector3.ZERO
-	if not reduced_motion and not MotionPrefs.reduced_motion and flat_speed > LOOK_AHEAD_SPEED_START:
-		var lead_share := clampf((flat_speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
-		lead_target = (flat_vel / flat_speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, lead_share) * (1.0 - shoulder_blend))
-	_look_ahead = _look_ahead.lerp(lead_target, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
+	if not reduced_motion and not MotionPrefs.reduced_motion:
+		var lead := LOOK_AHEAD_MAX_M * smoothstep(LOOK_AHEAD_SPEED_START, LOOK_AHEAD_SPEED_FULL, flat_speed)
+		lead_target = flat_vel.normalized() * lerpf(lead, ROLL_LEAD_M, rolling) * (1.0 - shoulder_blend)
+	var lead_rate := lerpf(LOOK_AHEAD_RATE, ROLL_LEAD_RATE, rolling)
+	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
 	var anchor: Vector3 = target.shown_position() + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
-	var speed_arm := lerpf(7.5, 10.5, fraction)
+	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
 	var rows := active_profiles()
 	var bias_target := 0.0
 	var add_target := 0.0
@@ -446,6 +464,10 @@ func _process(delta: float) -> void:
 		bias_target += profile["pitch_bias"]
 		add_target = maxf(add_target, profile["fov_add"])
 		shake_cap = minf(shake_cap, profile["shake_cap"])
+	# A running drop still widens the lens. Keep the shell low in the picture
+	# by lifting the arm independently of the player's aim.
+	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
+	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
 	var profile_ease := 1.0 - exp(-PROFILE_EASE * delta)
 	_pitch_bias = lerpf(_pitch_bias, clampf(bias_target, -BIAS_LIMIT, BIAS_LIMIT), profile_ease)
 	_fov_add = lerpf(_fov_add, add_target, profile_ease)
@@ -471,9 +493,17 @@ func _process(delta: float) -> void:
 
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
-	var lateral := accel.dot(yaw_basis().x)
 	var roll_cap := float(feel["roll_cap"])
-	_roll = lerpf(_roll, clampf(-lateral * float(feel["roll_gain"]), -roll_cap, roll_cap), 1.0 - exp(-8.0 * delta))
+	var bank := -accel.dot(right) * float(feel["roll_gain"])
+	var bank_rate := 8.0
+	# Ignore shallow ripples and carry the bank across short skips off a wall.
+	var bank_weight := rolling * _comfort_scale()
+	if target.state.grounded:
+		var slope: float = target.state.contact_normal.dot(right)
+		bank -= slope * absf(slope) * roll_cap * bank_weight
+	else:
+		bank_rate = lerpf(bank_rate, 3.0, bank_weight)
+	_roll = lerpf(_roll, clampf(bank, -roll_cap, roll_cap), 1.0 - exp(-bank_rate * delta))
 	_bank_kick = lerpf(_bank_kick, 0.0, 1.0 - exp(-float(feel["bank_return"]) * delta))
 
 	_shake = maxf(_shake, clampf(target.state.impact / 30.0, 0.0, 1.2) * _comfort_scale())

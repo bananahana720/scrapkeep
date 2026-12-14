@@ -17,6 +17,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 
 
 const POOL := 48
@@ -107,6 +108,7 @@ var trails := true
 var pops := PopGate.new()
 var kill_mark: KillMark
 var hero_fx: HeroFx
+var _impact_spray: ImpactSpray
 var _fill_scale := 1.0
 var _density_target := 0.0
 var _density_wait := 0.0
@@ -196,6 +198,8 @@ func setup(ctx_ref) -> void:
 	hero_fx = HeroFx.new()
 	root.add_child(hero_fx)
 	hero_fx.setup()
+	_impact_spray = ImpactSpray.new()
+	root.add_child(_impact_spray)
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	_build_bursts()
@@ -579,6 +583,8 @@ func clear() -> void:
 		kill_mark.clear()
 	if hero_fx != null:
 		hero_fx.clear()
+	if _impact_spray != null:
+		_impact_spray.clear()
 	_trail_points.clear()
 	_streaks.clear()
 	pops.clear()
@@ -1401,6 +1407,13 @@ func _build_fx() -> void:
 		_fx_next[id] = 0
 	_roll = _fx["roll_dust"][0]
 	_roll.set_instance_shader_parameter("tint", FxLibrary.colour("roll_dust", "rolling"))
+
+
+func impact_spray(at: Vector3, direction: Vector3, power: float) -> void:
+	if _impact_spray == null or not _impact_spray.is_inside_tree() or (camera != null and camera.get("reduced_motion") == true):
+		return
+	_impact_spray.fire(at, direction, power, kill_tint(), _govern_fx("enemy_struck"))
+	spawned["impact_spray"] = spawned.get("impact_spray", 0) + 1
 
 
 func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := "", toward := Vector3.ZERO) -> void:

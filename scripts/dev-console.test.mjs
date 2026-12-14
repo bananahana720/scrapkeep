@@ -25,6 +25,7 @@ import {
   diffPngBuffers,
   formatCensusSummaryLine,
   formatPerfSummaryLine,
+  hardenGamescopeLaunch,
   parseArgs,
   RECIPES,
   REPO_ROOT,
@@ -189,6 +190,52 @@ describe("buildGodotLaunchSpec", () => {
     assert.ok(spec.args.includes("/opt/godot"));
     assert.equal(spec.args[spec.args.indexOf("--audio-driver") + 1], "Dummy");
     assert.ok(!spec.args.includes("--windowed"));
+  });
+
+  it("hardens gamescope launches so the compositor exits cleanly in a bare agent shell", () => {
+    const spec = buildGodotLaunchSpec({
+      godotBin: "/opt/godot",
+      mode: "drawn",
+      platform: "linux",
+      userArgs: ["--dev"],
+      findTool: (name) => (name === "gamescope" ? "/usr/bin/gamescope" : null),
+    });
+    const present = new Set([
+      "/run/user/1000",
+      "/usr/lib/libvulkan.so.1",
+      "/usr/lib/libEGL_nvidia.so.0",
+    ]);
+    const exists = (p) => present.has(p);
+    const bare = hardenGamescopeLaunch(spec, { PATH: "/usr/bin" }, { exists, uid: 1000 });
+    assert.equal(bare.env.XDG_RUNTIME_DIR, "/run/user/1000");
+    assert.equal(bare.env.LD_PRELOAD, "/usr/lib/libvulkan.so.1:/usr/lib/libEGL_nvidia.so.0");
+    const split = bare.args.indexOf("--");
+    assert.deepEqual(bare.args.slice(split, split + 5), [
+      "--",
+      "/usr/bin/env",
+      "-u",
+      "LD_PRELOAD",
+      "/opt/godot",
+    ]);
+    assert.deepEqual(bare.args.slice(0, split), spec.args.slice(0, split));
+
+    const session = hardenGamescopeLaunch(
+      spec,
+      { XDG_RUNTIME_DIR: "/run/user/1000", LD_PRELOAD: "/opt/mine.so" },
+      { exists, uid: 1000 },
+    );
+    assert.equal(session.env.LD_PRELOAD.split(":").at(-1), "/opt/mine.so");
+    assert.ok(session.args.includes("LD_PRELOAD=/opt/mine.so"));
+
+    const amd = hardenGamescopeLaunch(spec, {}, { exists: (p) => p === "/run/user/7", uid: 7 });
+    assert.equal(amd.env.LD_PRELOAD, undefined);
+    assert.deepEqual(amd.args, spec.args);
+    assert.equal(amd.env.XDG_RUNTIME_DIR, "/run/user/7");
+
+    const xvfb = { ...spec, wrapper: "xvfb-run" };
+    assert.deepEqual(hardenGamescopeLaunch(xvfb, { A: "1" }, { exists, uid: 1000 }).env, {
+      A: "1",
+    });
   });
 
   it("falls back to xvfb-run on linux --drawn when gamescope is absent", () => {

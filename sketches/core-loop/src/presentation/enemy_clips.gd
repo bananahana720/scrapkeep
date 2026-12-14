@@ -202,6 +202,9 @@ var _dying := false
 var _death_age := 0.0
 var _death_direction := Vector3.ZERO
 var _holder: Node3D
+var _hulk: Dictionary
+var _launch_basis: Basis
+var _launch_height := 0.0
 
 
 static func active() -> bool:
@@ -485,6 +488,25 @@ func die(direction: Vector3, land := Callable()) -> bool:
 	return true
 
 
+func follow_hulk(hulk: Dictionary) -> void:
+	if not _dying:
+		return
+	# Combat owns the path that can still hit other enemies. Only the detached art rolls.
+	_hulk = hulk
+	var velocity: Vector3 = hulk["vel"]
+	_death_direction = velocity.normalized()
+	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
+	_launch_basis = _holder.global_basis
+
+
+func _roll_hulk(progress: float) -> void:
+	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * EnemyMotion.motion_scale
+	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
+	var pivot := Vector3.UP * 0.6
+	var at: Vector3 = _hulk["at"]
+	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
+
+
 func _detach_away_tools() -> void:
 	for row in _joints:
 		for part in (row.joint as Node3D).get_children():
@@ -512,6 +534,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			_sample("death", _death_age, 1.0)
 		_death_age += delta
+		if not _hulk.is_empty():
+			_roll_hulk(minf(_death_age / death_len, 1.0))
 		if _death_age >= death_len:
 			EnemyMotion.scatter(_holder, kind, _death_direction, _land)
 			_holder.queue_free()

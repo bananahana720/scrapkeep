@@ -604,14 +604,16 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var absorbed := bool(result.get("absorbed", false))
 	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
 	var crit := DamageNumbers.is_crit(result, body_plating)
-	var impact := EventKinds.impact(_impact_key(enemy, kind))
+	var impact_key := _impact_key(enemy, kind)
+	var impact := EventKinds.impact(impact_key)
+	var weight := EventKinds.weigh("enemy_struck", {"kind": impact_key, "damage": dealt, "crit": crit, "strength": 1.0}) if impact["stop"] == "heavy" else {}
 	var hit_center := at + Vector3.UP * 0.6
 	var to_ball := player_pos - hit_center
 	var to_ball_len := to_ball.length()
 	var to_ball_dir := to_ball / to_ball_len if to_ball_len > 0.01 else -Vector3.FORWARD
 	var e_rad = enemy.get("radius") if is_instance_valid(enemy) else null
 	var reach := minf(float(e_rad) if e_rad != null else 0.0, to_ball_len * 0.5)
-	_hits.append({"at": hit_center, "contact": hit_center + to_ball_dir * reach, "damage": dealt, "crit": crit, "heavy": impact["stop"] == "heavy", "kind": kind,
+	_hits.append({"at": hit_center, "contact": hit_center + to_ball_dir * reach, "damage": dealt, "crit": crit, "weight": weight, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
 		"enemy": enemy, "dir": -to_ball_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
@@ -769,7 +771,7 @@ func _flush_hits() -> Dictionary:
 	var row := EventKinds.juice("enemy_struck")
 	var stop := 0.0
 	var shake := 0.0
-	var heavy := false
+	var lead := {}
 	var crit := false
 	var shear := false
 	var contact := Vector3.ZERO
@@ -777,12 +779,15 @@ func _flush_hits() -> Dictionary:
 	var targets: Array = []
 	for i in _hits.size():
 		var hit: Dictionary = _hits[i]
+		var weight: Dictionary = hit["weight"]
 		var throw := float(hit.get("throw", -1.0))
 		if hit["stop"]:
-			stop = maxf(stop, maxf(stop_ms_for(hit["damage"], hit["crit"], hit["heavy"]), throw_stop_ms(throw, hit["crit"]) if throw >= 0.0 else 0.0))
+			var base_stop := stop_ms_for(hit["damage"], hit["crit"]) if weight.is_empty() else float(weight["stop_ms"])
+			stop = maxf(stop, maxf(base_stop, throw_stop_ms(throw, hit["crit"]) if throw >= 0.0 else 0.0))
 			if hit["crit"]:
 				shake = maxf(shake, float(row["crit"]["shake"]))
-		shake = maxf(shake, maxf(hit["shake"], lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
+		var base_shake := float(hit["shake"]) if weight.is_empty() else float(weight["shake"])
+		shake = maxf(shake, maxf(base_shake, lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
 		crit = crit or hit["crit"]
 		shear = shear or bool(hit.get("shear", false))
 		var enemy_ref = hit.get("enemy")
@@ -792,15 +797,16 @@ func _flush_hits() -> Dictionary:
 			impact_dir = Vector3(hit["dir"])
 		if contact == Vector3.ZERO:
 			contact = hit["contact"]
-		if hit["heavy"]:
-			heavy = true
-			contact = hit["at"]
+		if not weight.is_empty() and (lead.is_empty() or throw > lead["throw"] or (throw == lead["throw"] and hit["damage"] > lead["damage"])):
+			lead = hit
 		if vfx != null and i < MAX_BURSTS:
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(hit["kind"]), "player", hit["crit"]), "crit" if hit["crit"] else "")
-			if bool(hit.get("shear", false)) and vfx.has_method("burst"):
-				vfx.burst("sparks", hit["contact"], Palette.BRASS if hit["crit"] else Palette.AMBER, 8)
 		if not hit.get("absorbed", false):
 			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
+	var heavy := not lead.is_empty()
+	if heavy:
+		contact = lead["at"]
+		impact_dir = lead["dir"]
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
@@ -814,11 +820,14 @@ func _flush_hits() -> Dictionary:
 		_camera("kick", "enemy_struck", impact_dir, 0.14 * float(punch_preset()["bump_kick"]))
 		_camera("punch_fov", "enemy_struck", Vector3.ZERO, -1.8 * float(punch_preset()["impact_zoom_mult"]), 0.14)
 	if heavy:
-		_thump(contact, float(row["heavy"]["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
-		var throw_max := 0.0
-		for hit in _hits:
-			throw_max = maxf(throw_max, float(hit.get("throw", -1.0)))
-		rumble("ram", lerpf(0.45, 1.0, throw_share(throw_max)))
+		var weight: Dictionary = lead["weight"]
+		var share := throw_share(lead["throw"])
+		_thump(contact, float(weight["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
+		if vfx != null and vfx.has_method("impact_spray"):
+			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share))
+		if audio != null and weight["body"] != "":
+			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
+		rumble("ram", lerpf(0.45, 1.0, share))
 	_hits.clear()
 	return {"stop": stop, "shake": shake}
 
