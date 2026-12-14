@@ -8050,12 +8050,12 @@
     ],
     "max": [
      54.6065,
-     8.8332,
+     12.0299,
      55
     ],
     "size": [
      109.6065,
-     8.7979,
+     11.9946,
      110
     ]
    }
@@ -8078,12 +8078,12 @@
     ],
     "max": [
      37.6542,
-     6.8229,
+     8.8637,
      38.4181
     ],
     "size": [
      87.7701,
-     6.1176,
+     8.1584,
      85.85
     ]
    }
@@ -8100,19 +8100,19 @@
    },
    "bounds": {
     "min": [
-     -51.797,
-     0.0375,
-     -48.4773
+     -53.7174,
+     0.0881,
+     -48.8561
     ],
     "max": [
-     50.0881,
-     7.8805,
-     53.9733
+     51.7453,
+     9.0186,
+     52.3739
     ],
     "size": [
-     101.8851,
-     7.843,
-     102.4506
+     105.4627,
+     8.9305,
+     101.23
     ]
    }
   },
@@ -8129,17 +8129,17 @@
    "bounds": {
     "min": [
      -8,
-     -1.8015,
+     -2.5815,
      -8
     ],
     "max": [
      8,
-     14.7849,
+     17.184,
      8
     ],
     "size": [
      16,
-     16.5864,
+     19.7655,
      16
     ]
    }
@@ -8157,17 +8157,17 @@
    "bounds": {
     "min": [
      -7.9406,
-     -1.6021,
+     -2.3821,
      -7.9406
     ],
     "max": [
      7.9406,
-     14.6583,
+     16.9909,
      7.9406
     ],
     "size": [
      15.8812,
-     16.2604,
+     19.373,
      15.8812
     ]
    }
@@ -8184,19 +8184,19 @@
    },
    "bounds": {
     "min": [
-     -1.963,
-     1.7434,
-     -1.9846
+     -1.952,
+     8.8454,
+     -1.9861
     ],
     "max": [
-     6.7881,
-     14.7425,
-     3.6903
+     6.4234,
+     17.1306,
+     6.3639
     ],
     "size": [
-     8.7511,
-     12.9991,
-     5.6749
+     8.3754,
+     8.2852,
+     8.35
     ]
    }
   },
@@ -9153,17 +9153,17 @@
    "bounds": {
     "min": [
      -30,
-     -1.7338,
+     -2.7445,
      -35
     ],
     "max": [
      30,
-     6.9921,
+     5.0356,
      35
     ],
     "size": [
      60,
-     8.7259,
+     7.7801,
      70
     ]
    }
@@ -9180,19 +9180,19 @@
    },
    "bounds": {
     "min": [
-     -27.4202,
-     -0.5702,
-     -30.8549
+     -27.8788,
+     -2.7045,
+     -32.7319
     ],
     "max": [
-     27.8907,
-     3.3449,
-     31.025
+     27.4671,
+     3.4373,
+     32.4059
     ],
     "size": [
-     55.3109,
-     3.9151,
-     61.8799
+     55.3459,
+     6.1418,
+     65.1378
     ]
    }
   },
@@ -9208,19 +9208,19 @@
    },
    "bounds": {
     "min": [
-     -29.9049,
-     -1.6301,
+     -29.8907,
+     -2.4222,
      -34.9078
     ],
     "max": [
-     29.7079,
-     3.7301,
-     34.9857
+     29.0286,
+     3.1277,
+     34.9418
     ],
     "size": [
-     59.6128,
-     5.3602,
-     69.8935
+     58.9193,
+     5.5499,
+     69.8496
     ]
    }
   },
@@ -9409,17 +9409,17 @@
    "bounds": {
     "min": [
      -4,
-     -0.2163,
+     -0.4263,
      -22.5
     ],
     "max": [
      4,
-     8.3454,
+     8.2191,
      22.5
     ],
     "size": [
      8,
-     8.5617,
+     8.6454,
      45.0
     ]
    }
@@ -9437,17 +9437,17 @@
    "bounds": {
     "min": [
      -4,
-     -0.196,
+     -0.3482,
      -20.7627
     ],
     "max": [
      4,
-     8.3854,
+     8.226,
      20.53
     ],
     "size": [
      8,
-     8.5814,
+     8.5742,
      41.2927
     ]
    }
@@ -9464,19 +9464,19 @@
    },
    "bounds": {
     "min": [
-     -3.9886,
-     0.0843,
-     -22.428
+     -3.8747,
+     0.0382,
+     -22.3571
     ],
     "max": [
-     3.9834,
-     0.3994,
-     22.4571
+     3.9074,
+     8.1902,
+     22.4619
     ],
     "size": [
-     7.972,
-     0.3151,
-     44.8851
+     7.7821,
+     8.152,
+     44.819
     ]
    }
   },
@@ -9522,7 +9522,7 @@
     "min": [
      -4,
      -1.3683,
-     -25.4879
+     -26.4173
     ],
     "max": [
      4,
@@ -9532,7 +9532,7 @@
     "size": [
      8,
      15.6446,
-     51.2988
+     52.2282
     ]
    }
   },
@@ -9549,17 +9549,17 @@
    "bounds": {
     "min": [
      -3.9938,
-     -0.8985,
+     0.0062,
      -27.4624
     ],
     "max": [
      3.9907,
-     0.0953,
+     2.3532,
      27.4606
     ],
     "size": [
      7.9845,
-     0.9938,
+     2.347,
      54.923
     ]
    }
@@ -39559,6 +39559,42 @@
    }
   },
   {
+   "id": "spillway_outfall",
+   "path": "res://assets/models/park/spillway_outfall.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "Profile-turn the copper housings around a nine-vane impeller. Sweep three siphons over the east bench, loft the falling curtains and trace chipped outcrops on the baked rock shelves."
+   }
+  },
+  {
+   "id": "spillway_seep",
+   "path": "res://assets/models/park/spillway_seep.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway seep gardens and spray",
+    "recipe": "Group lance-shaped leaves in rosettes on the wet banks, with flower spikes and curved veils of spray at the foot of the chutes."
+   }
+  },
+  {
+   "id": "spillway_shingle",
+   "path": "res://assets/models/park/spillway_shingle.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway channel-bank deposits",
+    "recipe": "Fractured sandstone skirts and clustered slivers of shale cut into the baked banks. Fourteen fans grade from broad slabs at the source to scattered chips at the waterline."
+   }
+  },
+  {
    "id": "spillway_tunnel",
    "path": "res://assets/models/park/spillway_tunnel.glb",
    "class": "park_large",
@@ -45898,6 +45934,9 @@
   "spil9",
   "spillway.jpg",
   "spillway_erosion.png",
+  "spillway_outfall",
+  "spillway_seep",
+  "spillway_shingle",
   "spillway_tunnel",
   "spillway_tunnel_detail1",
   "spillway_tunnel_detail2",

@@ -493,10 +493,15 @@ func _on_evolution(part_id: String) -> void:
 	word("fused", _beside_ball())
 
 
+static func rout_owns_hit(enemy: Node3D) -> bool:
+	return not enemy.visible and enemy.get("kind") == "brindle_scooter"
+
+
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	_mote_flare = 1.0
 	if kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
-		word("wham", enemy.global_position + Vector3.UP * 1.8, Color.TRANSPARENT, enemy)
+		if not rout_owns_hit(enemy):
+			word("wham", enemy.global_position + Vector3.UP * 1.8, Color.TRANSPARENT, enemy)
 		impact_frame(enemy.global_position, clampf(0.6 + 0.4 * might, 0.0, 1.0))
 	elif kind in CONTACT_KINDS and might_tier(might) >= 2 and is_instance_valid(enemy) and enemy.is_inside_tree():
 		impact_frame(enemy.global_position, 0.4 + 0.4 * might)
@@ -557,6 +562,8 @@ func on_beat_hit(enemy: Node3D, kind: String) -> void:
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
 func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
+	if is_instance_valid(enemy) and rout_owns_hit(enemy):
+		return
 	for w in _words:
 		if w["t"] < 1.0 and float(w.get("born", -1.0)) >= at_clock and w["id"] != "read":
 			var grown: Array[Rect2] = []

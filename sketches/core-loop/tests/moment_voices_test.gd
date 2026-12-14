@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 #   warden break   no toast; the plate tick and the next objective stay
 #   phase change   Brindle: one caption, no stamp and no world word (PF-26); never two of a kind at once
 #   arrival        one card, one world word at a time, and the plate keeps its name off meanwhile
-#   rout           no toast; at most one of each kind and three carriers in the two seconds after
+#   rout           just the named stamp in the two seconds after the catch
 #   colour         no celebration stamp is drawn in the hazard colour
 #   names          the flume Warden's plate reads its card's name; the core toast says what it does
 # Gaps, written down: the HUD's own clock (toast, achievement panel and call-in timers) is private
@@ -31,7 +31,7 @@ const T := preload("res://tests/support/t.gd")
 
 const DT := 1.0 / 90.0
 const WINDOW := 2.0
-const ROUT_CARRIERS := 3
+const ROUT_CARRIERS := 1
 # The HUD still toasts a phase's name (hud.gd:359-360, another unit's file). That one toast per
 # phase is owed: check 52 collects every distinct toast over the phase window and wants exactly
 # [the phase's name as the HUD prints it]. Change PHASE_TOAST_OWED to false when the HUD stops
@@ -99,7 +99,7 @@ func _rule_toasts(table: Dictionary, kind: String) -> bool:
 
 # Celebration stamps drawn in the hazard colour, as "row form text", and how many were seen.
 func _hazard_celebrations(rows: Dictionary) -> Dictionary:
-	var celebrate := ["CLOCKED IN", "SHIFT COMPLETE", "ROUTED", "HIRED", "STILLED"]
+	var celebrate := ["CLOCKED IN", "SHIFT COMPLETE", "BRINDLE ROUTED", "HIRED", "STILLED"]
 	var seen := 0
 	var bad: Array = []
 	for id in rows:
@@ -119,7 +119,7 @@ func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 
 # The rout's two count rules, shared by the live check and the planted one.
 func _one_voice(counts: Dictionary, machine: int) -> bool:
-	return _worst(counts) <= 1 and counts.get("sfx_word", 0) + machine <= 1
+	return _worst(counts) <= 1 and counts.get("sfx_word", 0) + machine == 0
 
 
 func _few_carriers(counts: Dictionary, machine: int, extra: int) -> bool:
@@ -178,7 +178,7 @@ func _colours() -> void:
 		if piece.kind == "stamp":
 			piece["colour"] = "HAZARD"
 	var caught := _hazard_celebrations(planted)
-	_t.check("11 planted: a celebration stamp set back to hazard is reported", caught.bad == ["brindle_rout full ROUTED"], str(caught.bad))
+	_t.check("11 planted: a celebration stamp set back to hazard is reported", caught.bad == ["brindle_rout full BRINDLE ROUTED"], str(caught.bad))
 
 
 # A minimal posture Warden: what the plate and the run summary read for its name.
@@ -368,17 +368,16 @@ func _rout() -> void:
 	var extra: int = toasts.size() + (1 if panels > 0 else 0)
 	var carriers := _total(counts) + machine + extra
 	_t.check("61 the rout raises no toast and the victory card still waits (the achievement panel needs the HUD clock, not stepped here)", toasts.is_empty() and panels == 0, "%s, panel frames %d" % [toasts.keys(), panels])
-	_t.check("62 at most one of each kind, world words from the row and the machine together", _one_voice(counts, machine),
+	_t.check("62 no shout from the row or machine over the impact", _one_voice(counts, machine),
 		"row %s, machine words %d" % [counts, machine])
-	_t.check("63 at most three carriers in all", _few_carriers(counts, machine, extra), "%d carriers: row %s, machine %d, toasts and panels %d" % [carriers, counts, machine, extra])
-	_t.check("64 the kept three are the shout, the stamp and the caption", counts.get("sfx_word", 0) == 1 and counts.get("stamp", 0) == 1 and counts.get("caption", 0) == 1
-		and Rows.pieces("brindle_rout", false).any(func(p): return p.kind == "sfx_word" and p.text == "FWOOMP"), str(counts))
+	_t.check("63 at most one carrier in all", _few_carriers(counts, machine, extra), "%d carriers: row %s, machine %d, toasts and panels %d" % [carriers, counts, machine, extra])
+	_t.check("64 only the stamp calls the rout", counts == {"stamp": 1}, str(counts))
 	_t.check("65 Brindle's fall carries no word of his own", not MachineFx.BOSSES["brindle"].has("fall_word"), "")
 	# Planted: the removed shout put back in a copy of the row trips the same counts.
 	var planted: Array = Rows.pieces("brindle_rout", false).duplicate(true)
 	planted.append(PLANTED_SHOUTS)
 	var planted_counts := _by_kind(planted)
-	_t.check("66 planted: with a second shout put back, both rout rules trip", not _one_voice(planted_counts, machine) and not _few_carriers(planted_counts, machine, extra),
+	_t.check("66 planted: with a shout put back, both rout rules trip", not _one_voice(planted_counts, machine) and not _few_carriers(planted_counts, machine, extra),
 		str(planted_counts))
 	# The rout's stamp is amber, read from the resolved piece.
 	var stamp_colour := Palette.AMBER

@@ -17,6 +17,7 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
+const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
@@ -328,6 +329,9 @@ func _warm_stage_extras() -> void:
 		warm_wave_shaders(holder)
 	if not _warm.has("combat_extras"):
 		_warm["combat_extras"] = true
+		var lamps := BrindleFall.bank_lights(0.0)
+		holder.add_child(lamps)
+		_stage_kept.append(lamps.material_override)
 		for view in Enemy.warm_status_views():
 			holder.add_child(view)
 		for view in ElementField.warm_views():

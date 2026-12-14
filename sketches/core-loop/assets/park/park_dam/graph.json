@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "dcd0c76dd2a2fe1447c40f31fcd685c0e757b07582e24cb3d9a75d8893c15744",
+  "bake_sha256": "88f35b5910e3dad0af8c954c365a86f7f020d5c142a6968465323feb28683238",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1316926,
-  "edges": 307656,
+  "bytes": 1325886,
+  "edges": 307403,
   "first_failed": "",
   "flags": {
     "deck": 0,
     "door_ok": 40028,
     "line": 284,
     "open": 40401,
-    "sight_ok": 8295,
+    "sight_ok": 8125,
     "under": 0
   },
-  "full_visit_m": 2455,
-  "full_visit_ratio": "1.814",
-  "graph_sha256": "dbf541b52c0efa4601a867ac0cbbdf0a4f891dde905e99d0525b6bd98acb0028",
+  "full_visit_m": 2456,
+  "full_visit_ratio": "1.815",
+  "graph_sha256": "f5387e26eda8363de66fa4cbc1b2b9c0c9687cee8c7835e0077bdb69b5a98840",
   "line_errors": [],
   "line_path_nodes": 159,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "f92ccd4fe0afe6baed11fd78163ebf66417f11599252b4f5be4188b21d60c6f6",
+  "park_sha256": "d3d4409c24674a42366efe16c0137f838364f0a255e7df082e48f36f217464bd",
   "pockets": [
     {
       "clear_ring": [],
@@ -162,14 +162,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 196,
+      "d_landmark": 197,
       "d_spawn": 1394,
-      "detour_m": 268,
+      "detour_m": 269,
       "door_at": [
         -168,
         544
       ],
-      "door_m": 250,
+      "door_m": 251,
       "flags": [
         "open",
         "door_ok",
@@ -226,31 +226,31 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.814
+      "value": 1.815
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
   "zones": {
     "anchors": [
       {
-        "cost": 1394.3,
-        "d_landmark": 153.8,
-        "name": "east_abutment",
-        "on_route": false,
-        "rank": 1,
-        "viable": true
-      },
-      {
-        "cost": 1342.2,
-        "d_landmark": 63.7,
+        "cost": 1473.1,
+        "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
+        "cost": 1394.3,
+        "d_landmark": 160.6,
+        "name": "east_abutment",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 1330.3,
-        "d_landmark": 189.9,
+        "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
         "rank": 2,
@@ -273,16 +273,8 @@
         "viable": false
       },
       {
-        "cost": 1273.9,
-        "d_landmark": 77.5,
-        "name": "training_wall_east",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 1041.2,
-        "d_landmark": 235.9,
+        "d_landmark": 236.0,
         "name": "cliff_rooms_west",
         "on_route": false,
         "rank": 0,
@@ -346,7 +338,7 @@
       },
       {
         "cost": 603.6,
-        "d_landmark": 996.8,
+        "d_landmark": 996.7,
         "name": "hoodoo_stack_4",
         "on_route": false,
         "rank": 0,
@@ -529,11 +521,11 @@
         "viable": true
       }
     ],
-    "count": 125,
+    "count": 139,
     "crossings": {
-      "drop": 48,
+      "drop": 53,
       "ride": 15,
-      "walk": 188
+      "walk": 225
     },
     "hidden": [
       {
