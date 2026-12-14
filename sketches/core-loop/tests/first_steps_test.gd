@@ -2,12 +2,13 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # The FIRST-TIMER lessons (ui/first_steps.gd) on a fresh profile:
 #   - the drive keys show at the ball on the drop with the word DRIVE, and say so on the bus;
-#   - a part's name gained on the drop (the start pick's) rides above the ball's top edge, clear
+#   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
 #   - a staggered Warden shows Space Ctrl SLAM on the ground and Ctrl SLAM alone in the air;
@@ -78,7 +79,8 @@ func _physics_process(_delta: float) -> bool:
 		"drive ends %.0f, shell starts %.0f" % [row_end, rim])
 	var ball_top: float = cam_now.unproject_position(_game.player.shown_position() + cam_now.global_basis.y * Tuning.RADIUS).y
 	var row_top: float = placed[0]["at"].y - lessons.KEY_H * 0.5 if not placed.is_empty() else -INF
-	_game.hud.part_name.show_part("rivet_plating")
+	_starting_part(lessons)
+	_game.run.add_part("rivet_plating", "pickup")
 	_game.hud._process(0.0)
 	var name_rect: Rect2 = _game.hud.part_name.rect()
 	_report("a part's name rides above the ball, clear of the prompts beside it",
@@ -158,3 +160,25 @@ func _physics_process(_delta: float) -> bool:
 	print("first_steps_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+func _starting_part(lessons) -> void:
+	var gate = _game.ctx.screen_busy
+	var crew = _game.presentation.flourish
+	var kit = _game.presentation.ceremony
+	var key := "find:long_barrel"
+	StartPicks.apply(_game.run, "pylon_engineer", "long_barrel")
+	_report("the selected part waits off the ball and out of Drive's way",
+		not _game.hud.part_name.visible and kit.view.card.is_empty() and gate.showing() == "" and key in gate.waiting(),
+		"part %s, showing %s, waiting %s" % [_game.hud.part_name.text, gate.showing(), gate.waiting()])
+	lessons.step(lessons.DRIVE_LEAD)
+	gate.step(gate.FIND_HOLD)
+	kit.advance(0.01)
+	_report("the field kit cannot slip in between Drive and the crew's first frame",
+		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty() and not gate.may_show("part:long_barrel"),
+		"crew %.3f, showing %s" % [crew.clock, gate.showing()])
+	crew.stop_all()
+	kit.advance(0.01)
+	_report("the part still arrives after the crew finishes", gate.showing() == key and not kit.view.card.is_empty(),
+		"showing %s, waiting %s" % [gate.showing(), gate.waiting()])
+	lessons.new_run()

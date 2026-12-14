@@ -2,6 +2,7 @@ extends Node
 
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 
 
 const SETTLE := 2.0
@@ -10,6 +11,7 @@ const ASK_WINDOW := 0.3
 
 var _sources: Array[Callable] = []
 var opening_line := Callable()
+var _starter := ""
 var _combat := false
 var _fights := {}
 var _quiet_for := INF
@@ -26,6 +28,11 @@ func setup(ctx) -> void:
 	name = "ScreenBusy"
 	_flow = ctx.flow
 	var events = ctx.events
+	# The reveal and its codex card can request the screen in the very
+	# same signal that grants the part, before the deal has closed.
+	events.part_gained.connect(func(id: String, source: String):
+		if source == StartPicks.SOURCE:
+			_starter = id)
 	events.pressure_changed.connect(func(pressure: float): _combat = MixRows.combat_after(_combat, pressure))
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _fights[id] = true)
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
@@ -105,7 +112,8 @@ func may_show(key: String, hold := SETTLE) -> bool:
 	if _holder != "" or not settled(hold):
 		return false
 	# Let a line finish without restarting the combat quiet clock.
-	if opening_line.is_valid() and opening_line.call():
+	var starter := _starter != "" and (key == "find:" + _starter or key == "part:" + _starter)
+	if opening_line.is_valid() and opening_line.call(starter):
 		return false
 	for older in _waiting:
 		if older == key:
@@ -152,6 +160,7 @@ func showing() -> String:
 
 
 func drop_all() -> void:
+	_starter = ""
 	_waiting.clear()
 	_asked.clear()
 	_firsts.clear()

@@ -600,7 +600,9 @@ func setup(game_ref) -> void:
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
-	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
+	game.events.part_gained.connect(func(part_id: String, source: String):
+		if source != StartPicks.SOURCE:
+			part_name.show_part(part_id))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
 			if not part_name.visible:
@@ -735,7 +737,11 @@ func _reading() -> bool:
 	return (presentation != null and presentation.reading()) or _moss_speaking()
 
 
-func _opening_line() -> bool:
+func _opening_line(starter := false) -> bool:
+	# The player just saw this part on the deal. Its notice can wait for
+	# both Drive and the crew, including the frame the two trade places.
+	if starter:
+		return first_steps.drive_leads() or _reading()
 	# The crew's row exists while Drive holds it offstage. Only a line
 	# actually in progress should defer a discovery and its musical cue.
 	var presentation = game.get("presentation")
