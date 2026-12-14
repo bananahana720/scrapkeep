@@ -30,6 +30,7 @@ const SETTLE_TIME := 1.1
 const GRACE := 0.25
 const BEAT_TIME := 2.5
 const STILL_SPEED := 0.4
+const START_RADIUS := 3.0
 const STILL_TIME := 6.0
 const LEFT_BAR := 3.0
 const LEAVE_Z := 5.0
@@ -37,6 +38,8 @@ const LEAVE_X := 9.0
 const LEAVE_Y := -4.0
 
 enum Phase { IDLE, PLAYING, SETTLING }
+
+signal scored
 
 var hub
 var records
@@ -108,7 +111,7 @@ func setup(hub_ref, records_ref = null) -> void:
 	score_label = _board_label()
 	_show_idle()
 	var at: Vector3 = hub.socket(PIECE, "interact").origin
-	hub.add_station("camp_skee", at, "Skee-ball: nine balls", "interact", 3.0, Callable(self, "start_game"))
+	hub.add_station("camp_skee", at, "Skee-ball: nine balls", "interact", START_RADIUS, Callable(self, "start_game"))
 	if hub.has_signal("walk_left"):
 		hub.walk_left.connect(_on_walk_left)
 
@@ -161,17 +164,19 @@ func start_game() -> void:
 	if phase != Phase.IDLE:
 		return
 	match_state.reset(BALLS)
-	_serve()
+	var rolling: bool = hub.ball.has_method("planar_velocity") and hub.ball.planar_velocity().length() > STILL_SPEED
+	_serve(rolling and hub.ball.shown_position().distance_to(hub.socket(PIECE, "interact").origin) <= START_RADIUS + 1.0)
 	score_label.text = match_state.board()
 
 
-func _serve() -> void:
+func _serve(rolling := false) -> void:
 	phase = Phase.PLAYING
 	_rolled = false
 	_still = 0.0
 	_grace = GRACE
 	_seated.clear()
-	hub.ball.reset_to(hub.socket(PIECE, "start").origin, Vector3.ZERO)
+	if not rolling:
+		hub.ball.reset_to(hub.socket(PIECE, "start").origin, Vector3.ZERO)
 
 
 func _ball_body() -> Node3D:
@@ -242,6 +247,7 @@ func land(id: String) -> void:
 	score_label.text = match_state.board()
 	var at: Vector3 = hub.ball.body().global_position
 	if CUPS.has(id):
+		scored.emit()
 		_say(CUPS[id]["word"], _sensors[id].global_position + Vector3.UP * 1.5, points >= 100)
 	else:
 		_say(GUTTER_WORD if id == "return" else DEAD_WORD, at + Vector3.UP * 2.0, false)

@@ -33,7 +33,9 @@ void fragment() {
 	chute = mix(chute, vec3(0.82, 0.98, 0.95), foam);
 	chute *= COLOR.r * (0.32 + 0.68 * smoothstep(0.0, 0.32, UV.y)) * (0.74 + 0.49 * drops.g);
 	ALBEDO = chute;
-	EMISSION = chute * vec3(0.45, 0.59, 0.69) * (0.94 + 0.32 * mist);
+	float light = smoothstep(0.38, 0.78, drops.g + 0.22 * warp.r);
+	EMISSION = chute * vec3(0.55, 0.78, 0.83) * (0.89 + 0.43 * mist + 0.38 * light);
+	EMISSION += vec3(0.10, 0.18, 0.19) * smoothstep(102.0, 262.0, length(VERTEX));
 	ROUGHNESS = 0.27 + 0.4 * foam;
 	SPECULAR = 0.32;
 }
