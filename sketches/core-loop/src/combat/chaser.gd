@@ -5,6 +5,8 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const PackRat := preload("res://src/combat/pack_rat.gd")
+const RatStride := preload("res://src/combat/rat_stride.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const SPEED := 4.8
@@ -28,7 +30,6 @@ const HP := 60.0
 const SCRAP := 3
 const ACCENT := Color("ffb070")
 const BODY_PAINT := Color("3c658c")
-const HULL_GLOW := 0.12
 
 const REAR_SHIFT := Vector3(0.0, 0.3, 0.7)
 const REAR_PITCH := 42.0
@@ -80,6 +81,7 @@ var _vault_parried := false
 var _mesh: Node3D
 var windup_pose_enabled := true
 var _pose_parts: Dictionary = {}
+var _boots: RatStride
 var _parts_off_rest := false
 static var _vault_ground_frame := -1
 static var _vault_ground_terrain_id := 0
@@ -151,6 +153,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mesh.add_child(mi)
 		_pose_parts[part.name] = {"node": mi, "rest": part.xform}
+		if part.has("boot"):
+			_boots = RatStride.new(_mesh, part.boot)
 		if part.body >= 0:
 			mi.set_surface_override_material(part.body, arch_body)
 			register_shader_instance(mi)
@@ -158,6 +162,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	super.reset_for_pool()
+	if _boots != null:
+		_boots.reset()
 	state = State.CHASE
 	_clock = 0.0
 	_age = 0.0
@@ -213,7 +219,18 @@ static func _reset() -> void:
 static func _parts() -> Array:
 	if not _shared.is_empty():
 		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
+	var authored := "res://assets/models/world_one/enemy_chaser.glb"
+	var selected := ModelVariants.path(authored)
+	if selected == authored:
+		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
+			"use_vertex_color": true,
+			"use_painted_tex": false,
+			"metallic": 0.21,
+			"roughness": 0.36,
+		})
+		_shared = PackRat.parts(steel)
+		return _shared
+	var scene := (load(selected) as PackedScene).instantiate()
 	var charcoal := EnemyModelKit.shared_archetype_material("chaser_charcoal", {
 		"albedo": Palette.CHARCOAL,
 		"tex_scale": 1.0 / 1.8,
@@ -241,7 +258,7 @@ static func _parts() -> Array:
 			match slot:
 				"fleet_paint":
 					body = i
-					color = Color(BODY_PAINT, HULL_GLOW)
+					color = Color(BODY_PAINT, PackRat.HULL_GLOW)
 				"requisition_tag":
 					color = Palette.BRASS
 			skin.add_surface(mesh, i, Transform3D.IDENTITY, color)
@@ -737,6 +754,14 @@ func _pose() -> void:
 			shift = REAR_SHIFT.lerp(Vector3(0.0, -0.08, -0.25), snap)
 			pitch = lerpf(deg_to_rad(REAR_PITCH), deg_to_rad(-12.0), snap)
 			flare = deg_to_rad(32.0) * (1.0 - snap)
+	var bank := 0.0
+	if _boots != null:
+		var run := windup_pose_enabled and not _dead and (state == State.CHASE or state == State.CALL)
+		var pull := flare / deg_to_rad(32.0)
+		var trail := 1.0 - pull if state == State.LUNGE and windup_pose_enabled else 0.0
+		_boots.pose(dt, global_position, run, pull, trail, EnemyMotion.motion_scale)
+		shift += _boots.weight
+		bank = _boots.weight.x * 0.7
 	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0:
 		if _parts_off_rest:
 			_parts_off_rest = false
@@ -744,7 +769,7 @@ func _pose() -> void:
 				part.node.transform = part.rest
 		return
 	_parts_off_rest = true
-	var body_pose := Transform3D(Basis(Vector3.RIGHT, pitch), shift)
+	var body_pose := Transform3D(Basis(Vector3.BACK, bank) * Basis(Vector3.RIGHT, pitch), shift)
 	for part_name in _pose_parts:
 		var part: Dictionary = _pose_parts[part_name]
 		var node: Node3D = part.node
@@ -755,7 +780,7 @@ func _pose() -> void:
 			"ChaserFin":
 				node.transform = body_pose * rest * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
-				node.transform = rest
+				node.transform = rest.translated(_boots.weight) if _boots != null else rest
 
 
 func cue_state() -> String:

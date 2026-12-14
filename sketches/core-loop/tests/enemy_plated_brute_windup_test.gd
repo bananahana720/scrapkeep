@@ -6,6 +6,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const PADS := [&"SlamPadLeft", &"SlamPadRight"]
 const T := preload("res://tests/support/t.gd")
 
@@ -138,9 +139,40 @@ func _planted(enemy) -> bool:
 	return _near_all([_pad(enemy, 0).y, _pad(enemy, 1).y], [-0.47, -0.47])
 
 
+func _impact(enemy, rate: int) -> void:
+	var ring = enemy.telegraph()
+	var center: Vector3 = ring.center
+	var edge := center + Vector3.RIGHT * 5.99
+	edge.y = ring.terrain.height_at(edge)
+	_t.check("%d Hz full slam area" % rate, ring.contains(center) and ring.contains(edge)
+		and not ring.contains(edge + Vector3.RIGHT * 0.02) and is_equal_approx(ring.reach_up, 2.2))
+	var plates: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var fans := {}
+	var rim := INF
+	for node in enemy.world_root.get_children():
+		if node is GPUParticles3D and node.emitting:
+			var point := plates.to_local(node.global_position)
+			var side := signf(point.x)
+			if point.distance_to(Vector3(side * 1.6, -0.78, 0.72)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
+				fans[side] = true
+		elif node is Threat.Flash and node.has_layer("fill"):
+			var fill := node.get_child(0) as MeshInstance3D
+			rim = INF
+			for point in fill.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var offset: Vector3 = point - center
+				rim = minf(rim, Vector2(offset.x, offset.z).length())
+	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
+	_t.check("%d Hz low paint and outer flash" % rate, ring.painter().lift < 0.06 and rim > 5.0 and rim < 5.3, str(rim))
+
+
 func _contact(rate: int) -> void:
 	var enemy = _spawn()
 	enemy.set_physics_process(false)
+	var mask: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var alert := false
+	var strain := false
+	var blink := true
+	var rebound := false
 	_warn(enemy)
 	var flash := []
 	enemy.telegraph().went_live.connect(func(): flash.append(true))
@@ -154,18 +186,25 @@ func _contact(rate: int) -> void:
 		enemy._physics_process(delta)
 		synced = synced and flash.size() == enemy.slams
 		if enemy.slams == 0:
+			alert = alert or mask.get_blend_shape_value(0) > 0.95
+			strain = strain or (alert and mask.get_blend_shape_value(1) > 0.42)
 			continue
 		if contact < 0:
 			contact = tick
+			_impact(enemy, rate)
 		var elapsed := (tick - contact) * delta
 		if elapsed <= 0.2:
+			blink = blink and mask.get_blend_shape_value(1) > 0.94
 			held = held and _planted(enemy) and _rear(enemy) > 6.0
 		elif elapsed < 0.4:
+			rebound = rebound or mask.get_blend_shape_value(0) > 0.95
 			head_leads = head_leads or (_planted(enemy) and _rear(enemy) < 3.0)
 			split = split or absf(_pad(enemy, 0).y - _pad(enemy, 1).y) > 0.09
 	_t.check("%d Hz flash, strike and plant" % rate, synced and held and flash.size() == 1
 		and absf(contact * delta - 1.1) <= delta + 0.00001, "tick %d, flashes %d, held %s" % [contact, flash.size(), held])
 	_t.check("%d Hz staggered release" % rate, head_leads and split and _rest(enemy))
+	_t.check("%d Hz sight, strain, clench, reopen and rest" % rate, alert and strain and blink and rebound
+		and is_zero_approx(mask.get_blend_shape_value(0)) and is_zero_approx(mask.get_blend_shape_value(1)))
 	enemy.free()
 
 
