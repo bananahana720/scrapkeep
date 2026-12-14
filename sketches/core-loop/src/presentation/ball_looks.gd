@@ -17,6 +17,8 @@ const COCKPIT_RIG_NODE := "CraftCockpitRig"
 const WINDOW := 0.76
 const WINDOW_INK := 0.035
 const WINDOW_FRINGE := 0.11
+const ROLL_WINDOW := 0.82
+const ROLL_FRINGE := 0.076
 
 const CUTAWAY_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway.gdshader")
 const CUTAWAY_BANDS_SHADER_RES := preload("res://assets/shaders/actor_ball_cutaway_bands.gdshader")
@@ -200,6 +202,8 @@ static func _cut(core: Node) -> void:
 					cut.set_shader_parameter("enamel", enamel)
 					cut.set_shader_parameter("enamel_take", 1.0)
 					if cut.resource_name == "paint":
+						cut.set_shader_parameter("window", ROLL_WINDOW)
+						cut.set_shader_parameter("fringe", ROLL_FRINGE)
 						cut.set_shader_parameter("roll_panel", _roll_panel(cut, enamel))
 				cuts[key] = cut
 			_wear(view, i, cuts[key])

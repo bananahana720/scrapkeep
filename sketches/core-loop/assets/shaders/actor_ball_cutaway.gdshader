@@ -125,15 +125,15 @@ void fragment() {
 	}
 	vec3 emit = glow;
 	if (roll_panel.a > 0.0 && FRONT_FACING) {
-		// Offset the opposing quarters so the two halves of a turn are distinct.
+		// A long shoulder and a short return sweep over the crown once per revolution.
 		vec3 p = normalize(seat_pos);
-		float seam = (p.x + 0.28) * (p.y + 0.06) + p.z * 0.08;
-		float softness = max(fwidth(seam), 0.02);
-		float panel = smoothstep(-softness, softness, seam + 0.02);
+		float seam = (p.x + 0.38) * (p.y + 0.20) + p.z * 0.20;
+		float softness = max(fwidth(seam) * 0.75, 0.012);
+		float panel = smoothstep(-softness, softness, seam);
 		vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
-		vec3 striped = mix(vec3(0.97, 0.94, 0.74), roll_panel.rgb, smoothstep(0.04, 0.085, seam));
-		base = mix(mix(base, coat, 0.52), striped, panel);
-		emit += base * mix(0.26, 0.57, panel);
+		vec3 striped = mix(vec3(0.97, 0.87, 0.61), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
+		base = mix(mix(base, coat, 0.64), striped, panel);
+		emit += base * mix(0.22, 0.55, panel);
 		rough_out = mix(rough_out, 0.43, panel);
 	}
 	float edge = window - ink_width;

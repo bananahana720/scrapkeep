@@ -271,6 +271,11 @@ func _roll_paint(painter: HeroAssets, shell: Dictionary, pilot: String) -> void:
 		var panel = mat.get_shader_parameter("roll_panel")
 		t.check("%s's rotating panels stand out against %s" % [pilot, Cosmetics.ROWS[id].name],
 			panel is Color and panel.a > 0.0 and absf(panel.srgb_to_linear().get_luminance() - tint.srgb_to_linear().get_luminance()) > 0.5, str(panel))
+		var window := _number(mat, "window")
+		var opening := sqrt(1.0 - window * window)
+		t.check("%s's painted shoulder leaves over half the diameter for the pilot" % pilot,
+			window > BallLooks.WINDOW and opening > 0.55 and _number(mat, "fringe") < BallLooks.WINDOW_FRINGE)
+		t.check("%s's paint and ink leave the same opening" % pilot, _inked(mat) and _number(mat.next_pass, "window") == window)
 
 
 func _mounted_cockpit(pilot: String) -> void:
