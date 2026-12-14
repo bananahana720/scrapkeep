@@ -6,6 +6,7 @@ const Target := preload("res://src/boss/boss_target.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const BrindleBreach := preload("res://src/boss/brindle_breach.gd")
 const CraneBoom := preload("res://src/boss/crane_boom.gd")
 const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
@@ -66,6 +67,7 @@ var _rollers := []
 var _struts: Array[MeshInstance3D] = []
 var _booms: Array[CraneBoom] = []
 var _drive: CraneDrive
+var _breach: BrindleBreach
 var _fields: Array[CraneField] = []
 var _scorches: Array[CraneScorch] = []
 var _magnet_mats: Array = []
@@ -108,7 +110,9 @@ var _cap_core_mats: Array[StandardMaterial3D] = []
 var _furnace_louvers: Array[Node3D] = []
 var _furnace_mat: StandardMaterial3D
 var _radiators: Array[Node3D] = []
+var _stacks: Array[MeshInstance3D] = []
 var _radiator_travel := 0.0
+var _radiator_lift := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
@@ -488,6 +492,8 @@ func _find_drawn_parts() -> void:
 			_drawn_parts.append([hull, fittings.grow(0.6), fitting_meshes])
 		if _drive != null:
 			_drawn_parts.append_array(_drive.casings())
+		if _breach != null:
+			_drawn_parts.append(_breach.casing())
 	else:
 		for prim in _prims:
 			var owner_piece = prim.get_parent()
@@ -525,12 +531,13 @@ func pivot(i: int) -> Vector3:
 
 
 func brace_cranes(port, starboard, delta: float) -> void:
-	_scorches[0].trace(port, delta)
-	_scorches[1].trace(starboard, delta)
+	var reduced := _reduced_motion()
+	_scorches[0].trace(port, delta, reduced)
+	_scorches[1].trace(starboard, delta, reduced)
 	var ring: Node = hull.get_node_or_null("WardenRing")
 	if ring != null:
 		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
-	var calm := _reduced_motion() or _staggered
+	var calm := reduced or _staggered
 	# The starboard throw spreads the unloaded port jib to balance the cantilever.
 	_counterweight = Vector3.ZERO if calm else global_basis * Vector3(-1.2, 1.42, -13.6) * CraneBoom.counterweight(port, starboard)
 	if _drive != null:
@@ -542,9 +549,10 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		tilt = clampf(CraneBoom.torque(port) - CraneBoom.torque(starboard), -1.0, 1.0)
 		compression = clampf(CraneBoom.compression(port) + CraneBoom.compression(starboard), -0.28, 1.0)
 		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
-	var port_load := 0.0 if calm else CraneBoom.touchdown(port)
-	var landing := 0.0 if calm else CraneBoom.touchdown(starboard) - port_load
-	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and _deck.transform == Transform3D.IDENTITY:
+	var port_load := 0.0 if reduced else CraneBoom.touchdown(port)
+	var landing := 0.0 if reduced else CraneBoom.touchdown(starboard) - port_load
+	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
+	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
@@ -553,11 +561,19 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	# Pivot the striking corner down around the opposite axle. Keep the cable guide and
 	# damage targets on their uninterrupted path as the sprung chassis bottoms out.
 	var sprung := _guide_frame
+	# Take the weight on both banks at the end stop, then lift into the next throw.
+	if compression > 0.0:
+		sprung = sprung.interpolate_with(Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.64), smoothstep(0.0, 1.0, compression))
+	if bowed > 0.0:
+		var kneel := Transform3D(Basis(Vector3.RIGHT, -0.135), Vector3.DOWN * 0.48)
+		sprung = sprung.interpolate_with(kneel, bowed)
 	if landing != 0.0:
 		var side := -1.0 if port_load != 0.0 else 1.0
 		var axle := Vector3(-3.8 * side, 0.8, -4.8 * side)
-		var dip := Basis(Vector3(4.8, 0.0, -3.8).normalized(), landing * 0.055)
+		landing *= 1.0 - 0.55 * bowed
+		var dip := Basis(Vector3(4.8, 0.0, -3.8).normalized(), landing * 0.061)
 		sprung *= Transform3D(dip, axle - dip * axle)
+		sprung.origin.y += 0.54 * maxf(0.0, -side * landing)
 	_deck.transform = sprung
 	_follow_suspension()
 
@@ -585,6 +601,17 @@ func hoist_offset(i: int, local_strike: Vector3) -> Vector3:
 	var across := smoothstep(-0.5, 2.0, -side * local_strike.x)
 	var end := side if absf(local_strike.z) < 1.0 else signf(local_strike.z)
 	return Vector3(side * (4.5 - 4.0 * across), 9.65, end * (10.5 + 3.9 * across))
+
+
+func slack_magnet(i: int, at: Vector3, wind: float, handover: float) -> Vector3:
+	# Pay out beside the hull while the other magnet is cutting. Both drums hang
+	# low at the handover, then the cable goes taut before the overhead hold.
+	var slack := smoothstep(0.0, 0.21, wind) * (1.0 - smoothstep(handover + 0.02, 0.60, wind))
+	var loose := to_local(at)
+	var alongside := 1.0 - smoothstep(7.0, 10.0, absf(loose.z))
+	loose.x = lerpf(loose.x, signf(CRANE_PIVOTS[i].x) * 7.65, alongside)
+	loose.y = 2.85
+	return at.lerp(to_global(loose), slack)
 
 
 func guide_magnet(i: int, at: Vector3, delta: float) -> Vector3:
@@ -695,7 +722,19 @@ func _flush_hides(clip: StringName, ended: bool) -> void:
 
 
 func cockpit_point() -> Vector3:
+	if _breach != null and _breach.visible:
+		return _breach.aim_point()
 	return _cockpit.global_position
+
+
+func step_cockpit(open: bool, cracked: bool, seconds: float, delta: float) -> void:
+	if _breach != null and (open or _breach.visible):
+		_breach.step(open, cracked, seconds, _reduced_motion(), delta)
+
+
+func shatter_cockpit() -> void:
+	if _breach != null:
+		_breach.shatter()
 
 
 func cockpit_open(open: bool, clip := "") -> void:
@@ -918,6 +957,9 @@ func _build_suspension() -> void:
 
 
 func _build_phase_assemblies() -> void:
+	_breach = BrindleBreach.new()
+	_breach.build(_cockpit.position, _cached_phase_mesh)
+	_deck.add_child(_breach)
 	var shutter_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
 	shutter_mat.roughness = 0.54
 	shutter_mat.metallic = 0.45
@@ -1013,6 +1055,17 @@ func _build_phase_assemblies() -> void:
 		_exposed_petals.append(petal)
 
 
+static func _chimneys(st: SurfaceTool) -> void:
+	for k in 3:
+		var h := 2.6 + 0.72 * k
+		BossModel.turn_profile(st, Vector3(0.0, h, (k - 1) * 1.3), Vector2.ONE, 8, [
+			[-2.84, 0.30, Palette.CABLE], [-2.30, 0.30, Palette.STEEL], [-2.18, 0.41, Palette.BRASS],
+			[-2.02, 0.41, Palette.COPPER], [-1.91, 0.33, Palette.CABLE], [-0.81, 0.33, Palette.VERDIGRIS],
+			[-0.69, 0.45, Palette.BRASS], [-0.39, 0.45, Palette.CHARCOAL], [-0.28, 0.47, Palette.LEDGER_CREAM],
+			[-0.10, 0.48, Palette.COPPER], [0.04, 0.51, Palette.BRASS], [0.04, 0.34, Palette.STEEL],
+			[-0.41, 0.32, Palette.CHARCOAL], [-0.41, 0.0, Palette.CABLE]])
+
+
 func _build_radiators(steel: StandardMaterial3D) -> void:
 	# The short end faces the vent caps. Gaps between the ribs keep the cockpit visible.
 	var frame := _cached_phase_mesh("radiator_frame", func(st: SurfaceTool):
@@ -1028,33 +1081,49 @@ func _build_radiators(steel: StandardMaterial3D) -> void:
 		for k in 3:
 			var height := 2.6 + 0.72 * k
 			_append_box(st, Vector3(0.0, height * 0.5, (k - 1) * 1.3), Vector3(0.32, height - 0.12, 0.38)))
+	var stacks := _cached_phase_mesh("radiator_stacks", _chimneys)
+	var copper := Palette.solid(Color.WHITE, 0.26, false)
+	copper.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	copper.vertex_color_use_as_albedo = true
+	copper.vertex_color_is_srgb = true
+	copper.metallic = 0.48
+	copper.roughness = 0.52
 	for side in [-1.0, 1.0]:
 		var hinge := Node3D.new()
 		hinge.name = "PortRadiator" if side < 0.0 else "StarboardRadiator"
 		hinge.position = Vector3(side * 4.15, DECK - 0.38, 4.1)
 		hinge.visible = false
 		_deck.add_child(hinge)
-		for part in [["HeatShield", frame, steel], ["HotTubes", tubes, _furnace_mat]]:
+		for part in [["HeatShield", frame, steel], ["HotTubes", tubes, _furnace_mat], ["Stacks", stacks, copper]]:
 			var panel := MeshInstance3D.new()
 			panel.name = part[0]
 			panel.mesh = part[1]
 			panel.material_override = part[2]
 			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			hinge.add_child(panel)
+		_stacks.append(hinge.get_node("Stacks"))
 		_radiators.append(hinge)
 
 
 func step_radiators(delta: float) -> void:
 	var target := 1.0 if _phase == 2 else 0.0
-	if _radiator_travel == target:
+	var lift := _breach.spread if _breach != null else 0.0
+	if _radiator_travel == target and lift == _radiator_lift:
 		return
+	_radiator_lift = lift
 	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
-	for hinge in _radiators:
-		hinge.visible = spread > 0.0
-		hinge.rotation.z = signf(hinge.position.x) * lerpf(PI * 0.5, -0.74, spread)
+	# Slide the chimneys out only once the banks have swung clear of the hatch.
+	var angle := lerpf(lerpf(PI * 0.5, -0.74, spread), -1.04, lift)
+	var extension := smoothstep(-0.22, 0.72, -angle) * 2.72
+	for i in _radiators.size():
+		var hinge := _radiators[i]
+		hinge.visible = spread > 0.0 or lift > 0.0
+		hinge.rotation.z = signf(hinge.position.x) * angle
+		_stacks[i].visible = extension > 0.0
+		_stacks[i].position.y = extension
 
 
 func _apply_phase_visuals(delta: float) -> void:
@@ -1075,15 +1144,16 @@ func _apply_phase_visuals(delta: float) -> void:
 		var leaves: Array = _cap_vent_shutters[i]
 		for leaf in leaves:
 			(leaf as Node3D).rotation.z = -shutter_rad
-	var cap_col := Palette.ANCIENT if _staggered else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
-	var cap_energy := FlashGuard.spike(1.0, 2.8) if _staggered else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
+	var venting := _breach != null and _breach.visible
+	var cap_col := Palette.VERDIGRIS if venting else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
+	var cap_energy := 0.24 if venting else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
 	for cmat in _cap_core_mats:
 		cmat.albedo_color = cap_col
 		cmat.emission = cap_col
 		cmat.emission_energy_multiplier = FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))
 	if _furnace_mat != null:
-		var f_col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
-		var f_energy := FlashGuard.spike(0.6, 2.4) if _staggered else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
+		var f_col := Palette.ARC if venting else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
+		var f_energy := 0.62 if venting else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
 		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
@@ -1101,13 +1171,13 @@ func _apply_phase_visuals(delta: float) -> void:
 		for petal in _exposed_petals:
 			petal.rotation.z = -shutter_rad
 	if _exposed_core_mat != null:
-		var c_col := Palette.ANCIENT if _staggered else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
-		var c_energy := FlashGuard.spike(1.2, 3.4) if _staggered else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
+		var c_col := Palette.VERDIGRIS if venting else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
+		var c_energy := 0.42 if venting else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col
 		_exposed_core_mat.emission_energy_multiplier = FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))
 	if model != null and not _bracing:
-		if _staggered:
+		if _staggered and _phase != 1:
 			model.position.y = -0.52
 			model.rotation.x = -0.11
 		elif _phase >= 3 and not calm:

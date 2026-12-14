@@ -249,3 +249,36 @@ static func signal_glow(mesh: MeshInstance3D, color: Color, energy: float) -> vo
 	own.emission_enabled = true
 	own.emission = color
 	own.emission_energy_multiplier = energy
+
+
+# Turn a stepped profile about the axle. Each row specifies height, radius and the finish of the incoming band.
+static func turn_profile(st: SurfaceTool, at: Vector3, scale_xz: Vector2, sides: int, profile: Array) -> void:
+	for k in sides:
+		var a := TAU * (k + 0.5) / sides
+		var b := TAU * (k + 1.5) / sides
+		var u := Vector3(cos(a) * scale_xz.x, 0.0, sin(a) * scale_xz.y)
+		var v := Vector3(cos(b) * scale_xz.x, 0.0, sin(b) * scale_xz.y)
+		var p := Vector3.ZERO
+		var q := Vector3.ZERO
+		for j in profile.size():
+			var row: Array = profile[j]
+			var centre := at + Vector3.UP * float(row[0])
+			var r := centre + v * float(row[1])
+			var s := centre + u * float(row[1])
+			if j > 0:
+				st.set_color(row[2])
+				if p != q:
+					_profile_triangle(st, p, q, r)
+				if r != s:
+					_profile_triangle(st, p, r, s)
+			p = s
+			q = r
+
+
+static func _profile_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a).abs()
+	for p in [a, b, c]:
+		var uv := Vector2(p.x, p.z) if n.y >= maxf(n.x, n.z) else Vector2(p.z if n.x > n.z else p.x, p.y)
+		st.set_uv(uv)
+		st.set_uv2(uv)
+		st.add_vertex(p)

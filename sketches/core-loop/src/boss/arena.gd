@@ -47,6 +47,7 @@ const CLEARANCE := 30.0
 var _quenched_until := [0.0, 0.0, 0.0, 0.0]
 var _vent_ready_at := [0.0, 0.0, 0.0, 0.0]
 var _crusts := {}
+var _lights
 
 
 static func place(terrain, stage: int) -> Vector3:
@@ -278,8 +279,12 @@ func _ready() -> void:
 		child_entered_tree.connect(_on_arena_child_entered)
 	while not build_step():
 		pass
-	BowlDress.bind_yard(self)
+	_lights = BowlDress.bind_yard(self)
 	StandCrew.bind_bowl(self)
+
+
+func step_lighting(phase: int, open: bool, delta: float) -> void:
+	_lights.step(phase, open, delta)
 
 
 func _on_arena_child_entered(node: Node) -> void:
