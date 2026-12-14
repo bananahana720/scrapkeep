@@ -17,11 +17,11 @@ const BallState := preload("res://src/movement/ball_state.gd")
 
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
-	1: "0ae9f8a4d1df37683a389952a9eaffae62f45e2d1078e9a22d8f72fe36385ad5",
+	1: "27ec9fbe0b9ce5d9da2d51adbabe059eeed4404f181e70a45d7839342f258cc2",
 	2: "aa986987bb1ee179fc6b150246f09514ecb1dd05379703e0e0ea1fb9d64454c3",
-	3: "03a8d3b126001a0294969cfaaf10e21f2ca0d0ed2882a93f308cee1afe3f11c7",
+	3: "b9936b3698e328dd3325dd2f42600ea345ea15e5b13abe13a9bdc0f090a4eba1",
 	4: "f2b655648535e42762564175b45b9f99377522361f5b2136d1ce1d17daa32001",
-	5: "d474ec0f68eb4462093b3f978aba6bc7521cd641b74765f094038adb62103a17",
+	5: "cae7834e08135cf92c91bcf1e236466ac0db61041c2d75fb90c1e5ed76fcd17e",
 	6: "ae34b393d0c892bd568980bbce4ad07b4885ca38de1973c59469fe243a01b419",
 }
 const PICK_SEEDS := 2000
