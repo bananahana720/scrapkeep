@@ -24,8 +24,12 @@ class Snarl:
 	var _nose: int
 	var _left: int
 	var _right: int
-	var _active := false
 	var _ears: int
+	var _nose_rest: Vector3
+	var _last_bite := 0.0
+	var _last_nose := 0.0
+	var _last_flare := 0.0
+	var _last_ears := 0.0
 
 	static func mount(rig: Skeleton3D, skin: Skin) -> void:
 		var pivots := [JAW, MUZZLE, CHEEK * Vector3(-1, 1, 1), CHEEK, EAR]
@@ -43,6 +47,7 @@ class Snarl:
 		_rig = rig
 		_jaw = rig.find_bone(JOINTS[0])
 		_nose = rig.find_bone(JOINTS[1])
+		_nose_rest = rig.get_bone_rest(_nose).origin
 		_left = rig.find_bone(JOINTS[2])
 		_right = rig.find_bone(JOINTS[3])
 		_ears = rig.find_bone(JOINTS[4])
@@ -65,7 +70,7 @@ class Snarl:
 		_drive(0.62 * breath * strength, nose * strength, flare * strength, ears * strength)
 
 	func rest() -> void:
-		if _active:
+		if _last_bite != 0.0 or _last_nose != 0.0 or _last_flare != 0.0 or _last_ears != 0.0:
 			_drive(0.0, 0.0, 0.0, 0.0)
 
 	func nostril(side: float) -> Vector3:
@@ -74,13 +79,20 @@ class Snarl:
 		return muzzle * (point - MUZZLE)
 
 	func _drive(bite: float, nose: float, flare: float, ears: float) -> void:
-		_active = bite != 0.0 or nose != 0.0 or flare != 0.0 or ears != 0.0
-		_rig.set_bone_pose_rotation(_ears, Quaternion(Vector3.RIGHT, ears * 0.54))
-		_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.29))
-		_rig.set_bone_pose_position(_nose, _rig.get_bone_rest(_nose).origin + Vector3(0.0, 0.045, 0.21) * nose)
-		_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.14))
-		_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.36))
-		_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.36))
+		if not is_equal_approx(ears, _last_ears):
+			_rig.set_bone_pose_rotation(_ears, Quaternion(Vector3.RIGHT, ears * 0.54))
+			_last_ears = ears
+		if not is_equal_approx(bite, _last_bite):
+			_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.29))
+			_last_bite = bite
+		if not is_equal_approx(nose, _last_nose):
+			_rig.set_bone_pose_position(_nose, _nose_rest + Vector3(0.0, 0.045, 0.21) * nose)
+			_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.14))
+			_last_nose = nose
+		if not is_equal_approx(flare, _last_flare):
+			_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.36))
+			_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.36))
+			_last_flare = flare
 
 
 # Keep the shared cast dyes and bright claw inlays. The exposure coordinate
