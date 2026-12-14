@@ -157,6 +157,7 @@ func _check_gardens(gardens: Node3D) -> void:
 	_check_crossing(gardens)
 	_check_trades(gardens)
 	_check_relay(gardens)
+	_check_home(gardens)
 	_check_skates(gardens)
 
 
@@ -225,6 +226,7 @@ func _check_relay(gardens: Node3D) -> void:
 	var bundle := gardens.get_node("Cargo3") as MeshInstance3D
 	var tailor := gardens.get_node("KennelTailor") as Node3D
 	var tail := tailor.get_node("RingTail") as Node3D
+	var line := gardens.get_node("StitchedLine") as MeshInstance3D
 	var pennant := gardens.get_node("PawPennant") as MeshInstance3D
 	var thread := (gardens.get_node("GoldThread") as MultiMeshInstance3D).multimesh
 	var parked := bundle.transform
@@ -247,7 +249,7 @@ func _check_relay(gardens: Node3D) -> void:
 				peak = maxf(peak, bundle.position.y)
 			elif tick == hz:
 				_t.check("a moving visitor carries the same parcel at %d Hz" % hz, bundle.visible and bundle.position.distance_to(visitor) < 2.2 and
-					bundle.position.distance_to(porter.position) > 6 and not pennant.visible)
+					bundle.position.distance_to(porter.position) > 6 and not pennant.visible and not line.visible)
 			elif seconds > 1.0 and bundle.visible and thread.visible_instance_count > 0:
 				send = send or (bundle.position.y > 3 and bundle.position.distance_to(tailor.position) < 8)
 			if pennant.visible:
@@ -259,12 +261,51 @@ func _check_relay(gardens: Node3D) -> void:
 		gardens.step(16.0, true, porter.position)
 		gardens.step(16.2, true, stop)
 		_t.check("the courier restocks after departure", not pennant.visible and bundle.visible and bundle.position.distance_to(porter.position) < 1.4)
+		_t.check("the stitched line stays up after restock at %d Hz" % hz, line.visible and line.position.y > 5.9 and
+			line.mesh.get_aabb().size.x > 12.0 and line.scale.y > 0.99)
 		gardens.step(16.3, true, porter.position)
 		gardens.step(16.5, true, porter.position)
 		_t.check("the same walk supports another relay", thread.visible_instance_count > 0)
 		gardens.step(16.6, false, porter.position)
 		_t.check("leaving camp returns the bundle and clears the relay", bundle.visible and bundle.transform.is_equal_approx(parked) and
-			not pennant.visible and thread.visible_instance_count == 0)
+			not pennant.visible and not line.visible and thread.visible_instance_count == 0)
+
+
+func _check_home(gardens: Node3D) -> void:
+	var lamp := gardens.get_node("WelcomeLantern") as MeshInstance3D
+	var glow := lamp.material_override as StandardMaterial3D
+	var steam := gardens.get_node("IronSupper/Aroma0") as Node3D
+	var cargo := gardens.get_node("SalvageCrate") as Node3D
+	var crank := gardens.get_node("QuayDerrick/HandCrank") as Node3D
+	var gate := CampLayout.station_pose("gate")
+	var deck := CampLayout.place(CampLayout.BARGE_AT, deg_to_rad(CampLayout.BARGE_YAW_DEG))
+	for hz: int in [60, 90, 120]:
+		gardens.step(0.0, false)
+		_t.check("reduced motion parks the welcome and steam", not lamp.visible and not steam.visible)
+		var peak := 0.0
+		var rise := 0.0
+		for tick in hz + 1:
+			var age := float(tick) / hz
+			gardens.step(age, true, gate * Vector3(0, 1, 13 if tick == 0 else 15))
+			peak = maxf(peak, glow.emission_energy_multiplier)
+			rise = maxf(rise, steam.position.y)
+		_t.check("welcome pulses and holds across the edge at %d Hz" % hz, lamp.visible and peak > glow.emission_energy_multiplier * 2.0)
+		_t.check("fragrant steam rises at %d Hz" % hz, steam.visible and rise > 1.5)
+		gardens.step(1.1, true, gate * Vector3(0, 1, 18))
+		_t.check("welcome fades away beyond the exit radius", not lamp.visible)
+		var arrival: float = Crossing.DEPOTS[1].arrival
+		gardens.step(arrival, true, CampLayout.QUAY)
+		var pickup := cargo.position
+		var handle := crank.basis
+		var high := 0.0
+		for tick in 11 * hz:
+			gardens.step(arrival + float(tick) / hz, true, CampLayout.QUAY)
+			high = maxf(high, cargo.position.y)
+		var landed := deck.affine_inverse() * cargo.position
+		_t.check("crank lifts quay salvage and leaves it on deck at %d Hz" % hz, pickup.distance_to(CampLayout.QUAY) < 0.3 and
+			high > cargo.position.y + 1.4 and not crank.basis.is_equal_approx(handle) and is_equal_approx(landed.y, 4.0) and
+			absf(landed.x) < 30.0 and absf(landed.z) < 20.0, str([pickup, high, landed]))
+	gardens.step(0.0, false)
 
 
 func _check_skates(gardens: Node3D) -> void:

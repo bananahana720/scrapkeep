@@ -30,6 +30,17 @@ class Errand:
 	var span: Vector3
 	var width: Vector3
 
+var _steam: Array[MeshInstance3D] = []
+var _boom: MeshInstance3D
+var _landing: Transform3D
+var _winch: MeshInstance3D
+var _rope: MeshInstance3D
+var _crate: MeshInstance3D
+var _stops: Array[Transform3D] = []
+var _welcome: MeshInstance3D
+var _paper: StandardMaterial3D
+var _near := -1
+var _greeted := 0.0
 var _workers: Array[Errand] = []
 var _feet: MultiMesh
 var _ridge := Layout.ridge()
@@ -39,6 +50,9 @@ var _relay := StitchRelay.new()
 
 func lay_out(parent: Node3D, boots: MultiMesh, cook: Node3D) -> void:
 	_feet = boots
+	_make_supper(parent)
+	_make_derrick(parent)
+	_make_welcome(parent)
 	var models := [_mouse(Load.POST, BLUE, CREAM), _mouse(Load.REELS, BRASS, HEMP), _mouse(Load.LUNCH, POPPY, Color("9c8198"))]
 	var goods := [_parcel(Load.POST), _parcel(Load.REELS), _parcel(Load.LUNCH)]
 	var tailor := resident(parent, "KennelTailor", _tailor())
@@ -139,6 +153,9 @@ func walk(clock: float, visitor: Vector3) -> void:
 			var step := Vector3(0.235 * side, maxf(0.0, cos(cycle) * side * 0.25) * (1.0 - pause), 0.39 * stride * side)
 			_feet.set_instance_transform(index * 2 + leg, pose.translated_local(step))
 	_relay.step(clock, visitor)
+	_serve(clock, visitor.is_finite())
+	_hoist(_beat(DEPOTS[1], clock))
+	_greet(clock, visitor)
 
 
 func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clock: float, pause: float) -> void:
@@ -150,6 +167,10 @@ func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clo
 		var toss := sin(PI * smoothstep(0.53, 1.07, beat))
 		partner.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.3 * catch - 0.2 * toss + 0.045 * sin(clock * 3.2))
 		partner.origin.y += 0.19 * toss
+		if row.load == Load.LUNCH:
+			var cheer := sin(PI * smoothstep(1.84, 2.46, beat))
+			partner.origin.y += 0.26 * cheer
+			partner = partner.rotated_local(Vector3.BACK, -0.19 * cheer)
 		worker.host.transform = partner
 	var tray := partner.translated_local(worker.grip)
 	var period: float = TAU / absf(row.rate) + VISIT
@@ -246,3 +267,142 @@ func _tailor() -> ArrayMesh:
 	_oval(face + Vector3(-0.11, 0.48, 0.06), Vector3(0.51, 0.2, 0.53), ENAMEL, 9, 0.21)
 	_oval(face + Vector3(-0.24, 0.65, 0.12), Vector3.ONE * 0.13, BRASS)
 	return _finish()
+
+
+func _make_supper(parent: Node3D) -> void:
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[0, 0.32, INK], [0.22, 0.53, BLUE], [0.53, 0.54, INK],
+		[0.61, 0.46, INK], [0.65, 0.53, BRASS], [0.72, 0.53, INK], [0.72, 0.44, CREAM], [0.67, 0, POPPY]], 14)
+	for side: float in [-1.0, 1.0]:
+		_oval(Vector3(0.57 * side, 0.48, 0), Vector3(0.19, 0.09, 0.13), INK)
+		var bowl := Vector3(side * 1.02, 0, 0)
+		_turned(bowl, Basis.IDENTITY, [[0, 0.15, BLUE], [0.23, 0.33, ENAMEL], [0.29, 0.35, CREAM],
+			[0.33, 0.34, CREAM], [0.33, 0.29, BRASS], [0.3, 0, POPPY]], 10)
+		_oval(bowl + Vector3(0.06, 0.33, 0), Vector3(0.13, 0.07, 0.08), LEAVES[1])
+	for i in 6:
+		_oval(Vector3(0.28 * cos(i), 0.71, 0.28 * sin(i)), Vector3(0.11, 0.07, 0.1), BRASS if i % 2 else LEAVES[1])
+	_turned(Vector3(0.23, 0.65, 0), Basis(Vector3.BACK, -0.54), [[0, 0.05, LEATHER], [0.67, 0.07, HEMP], [0.74, 0, BRASS]], 7)
+	var pot := resident(parent, "IronSupper", _finish())
+	for row: Array in Layout.DRESSING:
+		if row[0] == "camp_bench":
+			var at := Layout.at(row[1], row[2])
+			pot.transform = Layout.place(at + Vector3.UP * 0.77, Layout.yaw_to_centre(at.x, at.z))
+			break
+	_begin()
+	for i in 7:
+		var u := i / 6.0
+		_oval(Vector3(0.105 * sin(TAU * u), u * 0.78, 0), Vector3(0.082, 0.16, 0.068) * (1.0 - 0.69 * u), CREAM, 5)
+	var curl := _finish()
+	for index in 5:
+		var wisp := resident(pot, "Aroma" + str(index), curl)
+		(wisp.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_steam.append(wisp)
+
+
+func _serve(clock: float, motion: bool) -> void:
+	var beat := _beat(CREW[4], clock)
+	var fresh := smoothstep(1.4, 1.9, beat) * (1.0 - smoothstep(2.1, 4.6, beat))
+	for index in _steam.size():
+		var curl := _steam[index]
+		curl.visible = motion
+		var rise := fposmod(clock * 0.71 + index * 0.39, 1.0)
+		var bowl := index >= 3
+		var x := (-1.02 if index == 3 else 1.02) if bowl else (index - 1) * 0.21
+		curl.position = Vector3(x + rise * 0.18, (0.34 if bowl else 0.71) + rise * 1.18, 0.12 * sin(clock * 3 + index))
+		curl.rotation.y = clock * 2.2 + index
+		curl.scale = Vector3.ONE * maxf(0.001, sin(PI * rise) * (0.61 if bowl else 1.12) * (1.0 + fresh * 0.44))
+
+
+func _make_welcome(parent: Node3D) -> void:
+	for id: String in Layout.STATIONS:
+		_stops.append(Layout.station_pose(id))
+	for row: Array in Layout.DRESSING:
+		if row[0] in ["camp_shift_board", "camp_tarp", "camp_fire_pit"]:
+			var at := Layout.at(row[1], row[2])
+			_stops.append(Layout.place(at, Layout.yaw_to_centre(at.x, at.z)))
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-0.89, 0, POPPY], [-0.58, 0.16, BRASS], [-0.47, 0.29, LEATHER],
+		[-0.36, 0.42, POPPY], [0, 0.51, CREAM], [0.39, 0.42, BRASS], [0.46, 0.31, LEATHER], [0.59, 0, BRASS]], 9)
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			_oval(Vector3(0.82 * side, i * 0.36 - 0.36, 0), Vector3(0.17, 0.053, 0.05), BRASS, 5, (i - 1) * side * 0.47)
+	_welcome = resident(parent, "WelcomeLantern", _finish())
+	_paper = _welcome.material_override as StandardMaterial3D
+	_paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_paper.emission_enabled = true
+	_paper.emission = Color("ff9d32")
+
+
+func _greet(clock: float, visitor: Vector3) -> void:
+	if _near >= 0 and (clock < _greeted or visitor.distance_to(_stops[_near].origin) > 17.0):
+		_near = -1
+	if _near < 0 and visitor.is_finite():
+		var radius := 14.0
+		for index in _stops.size():
+			var gap := visitor.distance_to(_stops[index].origin)
+			if gap < radius:
+				radius = gap
+				_near = index
+				_greeted = clock
+	_welcome.visible = _near >= 0
+	if _near < 0:
+		return
+	var age := clock - _greeted
+	var pulse := sin(PI * smoothstep(0.0, 0.92, age))
+	var size := smoothstep(0.0, 0.22, age) * (0.83 + 0.43 * pulse + 0.06 * sin(age * 4.7))
+	size *= 1.0 - smoothstep(15.0, 17.0, visitor.distance_to(_stops[_near].origin))
+	var perch := Vector3(2.45, 2.65 + 0.58 * pulse + 0.12 * sin(age * 3.8), 3.55)
+	_welcome.transform = _stops[_near].translated_local(perch).scaled_local(Vector3.ONE * maxf(size, 0.001))
+	_paper.emission_energy_multiplier = size * (0.21 + 1.6 * pulse)
+
+
+func _make_derrick(parent: Node3D) -> void:
+	var deck := Layout.place(Layout.BARGE_AT, deg_to_rad(Layout.BARGE_YAW_DEG))
+	var quay := deck.affine_inverse() * Layout.QUAY
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1, 1.22, INK], [0.42, 1.1, BLUE], [0.62, 0.71, BRASS],
+		[4.2, 0.44, HEMP], [4.5, 0.58, INK], [6.0, 0.38, HEMP], [6.4, 0, BRASS]], 8)
+	_turned(Vector3.UP * 4.44, Basis(Vector3.BACK, -PI / 2), [[-1.6, 0.49, INK], [0, 0.36, POPPY],
+		[5.6, 0.22, BRASS], [6.35, 0.27, INK]], 6)
+	_turned(Vector3.UP * 1.1, Basis(Vector3.BACK, -0.87), [[0, 0.23, LEATHER], [5.18, 0.18, BRASS]], 6)
+	_turned(Vector3(6, 4.45, 0), Basis(Vector3.RIGHT, PI / 2), [[-0.31, 0, INK], [-0.3, 0.49, INK],
+		[0.3, 0.49, POPPY], [0.31, 0, BRASS]], 10)
+	_boom = resident(parent, "QuayDerrick", _finish())
+	_boom.transform = deck.translated_local(Vector3(quay.x - 6, 4, quay.z))
+	_landing = _boom.transform.rotated_local(Vector3.UP, PI).translated_local(Vector3.RIGHT * 6)
+	_begin()
+	var axle := Basis(Vector3.RIGHT, PI / 2)
+	_turned(Vector3.ZERO, axle, [[0, 0.67, INK], [0.22, 0.77, BRASS], [0.27, 0.56, BLUE], [0.28, 0, BLUE]], 12)
+	_turned(Vector3.BACK * 0.34, Basis.IDENTITY, [[-0.13, 0.11, INK], [0.71, 0.11, BRASS]], 6)
+	_turned(Vector3.UP * 0.65, axle, [[0.28, 0.14, INK], [0.95, 0.16, POPPY], [0.99, 0, BRASS]], 7)
+	_winch = resident(_boom, "HandCrank", _finish())
+	_winch.position = Vector3(0, 1.64, 0.57)
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1.0, 0.077, LEATHER], [0, 0.077, INK]], 6)
+	_rope = resident(_boom, "Cable", _finish())
+	_rope.position = Vector3(6, 4.45, 0)
+	_begin()
+	var box := Basis(Vector3.UP, PI / 4)
+	_turned(Vector3.ZERO, box, [[0, 0, INK], [0, 1.47, INK], [0.21, 1.47, BRASS], [0.24, 1.39, LEATHER],
+		[1.46, 1.39, HEMP], [1.5, 1.48, BRASS], [1.68, 1.48, INK], [1.68, 0, HEMP]], 4)
+	for side: float in [-1.0, 1.0]:
+		_turned(Vector3(0, 0.85, side * 1.02), Basis(Vector3.BACK, 0.96), [[-1.09, 0.12, BRASS], [1.09, 0.12, BRASS]], 4)
+		_turned(Vector3.UP * 2.48, Basis(Vector3.BACK, side * 0.82), [[-1.24, 0.08, INK], [0, 0.08, LEATHER]], 6)
+	_oval(Vector3.UP * 2.48, Vector3.ONE * 0.19, BRASS)
+	_crate = resident(parent, "SalvageCrate", _finish())
+
+
+func _hoist(beat: float) -> void:
+	var lift := smoothstep(1.4, 4.9, beat)
+	var swing := smoothstep(4.9, 7.6, beat)
+	var land := smoothstep(7.6, 8.9, beat)
+	var rewind := smoothstep(9.3, 10.3, beat)
+	var back := smoothstep(10.3, 13.0, beat)
+	var lower := smoothstep(13.0, 15.8, beat)
+	var low := Layout.QUAY.y + 0.15 - _boom.position.y
+	var height := lerpf(low, 1.5, lift - lower) - 1.5 * (land - rewind)
+	_boom.rotation.y = deg_to_rad(Layout.BARGE_YAW_DEG) + PI * (swing - back)
+	_winch.rotation.z = height * 3.2
+	_rope.scale.y = 4.45 - height - 2.48
+	_crate.transform = _boom.transform.translated_local(Vector3(6, height, 0)) if beat < 9.3 or beat >= 15.8 else _landing
+	_crate.scale = Vector3.ONE * maxf(0.001, 1.0 - smoothstep(13.0, 15.1, beat) + smoothstep(15.8, 17.0, beat))
