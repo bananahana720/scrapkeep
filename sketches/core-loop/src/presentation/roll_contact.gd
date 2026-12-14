@@ -92,7 +92,7 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 			_wet = wet
 			set_instance_shader_parameter("water", wet)
 			if wet and state.velocity.y < -3.0:
-				_splash(point, -state.velocity.y)
+				_scatter(roll, clampf(-state.velocity.y / 14.0, 0.35, 1.0), 8)
 	if touching:
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
 		_air = 0.0
@@ -139,15 +139,29 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 	visible = true
 
 
-func _splash(point: Vector3, fall: float) -> void:
+# Use the same world-space pool and surface as the wake, even on a vertical drop.
+func press(roll: RollResponse, strength: float) -> void:
+	if not roll.contact:
+		return
+	_finish_roll(roll)
+	var drive := clampf(strength, 0.25, 1.0)
+	_scatter(roll, drive, 8 + roundi(8.0 * drive))
+
+
+func _scatter(roll: RollResponse, drive: float, count: int) -> void:
 	_dust.visible = true
-	_dust.global_position = point
+	_dust.global_position = roll.point
 	_tail = _dust.lifetime
-	var drive := clampf(fall / 14.0, 0.35, 1.0) + 0.24 * _weight
-	for i in 8:
-		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + _rng.randf() * 0.42) / 8.0)
-		var kick := out * 6.0 * drive + Vector3.UP * _rng.randf_range(1.8, 3.4)
-		_dust.emit_particle(Transform3D(Basis.IDENTITY, point + out * 0.46), kick, Color.WHITE, Color.WHITE, EMIT)
+	var plane := Basis(Quaternion(Vector3.UP, roll.normal))
+	var spray := roll.kind == RollResponse.WATER
+	for i in count:
+		var angle := TAU * (i + _rng.randf() * 0.56) / count
+		var out := plane * Vector3.RIGHT.rotated(Vector3.UP, angle)
+		var lift := _rng.randf_range(1.8, 3.4) if spray else _rng.randf_range(0.6, 1.3)
+		var shove := _rng.randf_range(5.5, 9.0) * (0.65 + drive * 0.45 + 0.24 * _weight)
+		var kick := out * shove + roll.normal * lift + roll.gust * 0.5
+		var from := roll.point + out * 0.83 + roll.normal * 0.055
+		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)
 
 
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, roll: RollResponse) -> bool:

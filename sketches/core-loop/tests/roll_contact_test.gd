@@ -77,6 +77,20 @@ func _landing_sand() -> void:
 	for i in int(Vfx.BURSTS.dust.pool):
 		vfx.burst("dust", Vector3.ONE, Color.WHITE, 4)
 	t.check("a recycled burst gets its own style back", burst.global_position == Vector3.ONE and burst.material_override == null)
+	vfx.clear()
+	var bank := Vector3(0.6, 0.8, 0.0)
+	var centre := Vector3(5.0, 3.0, -7.0)
+	player.state.contact_normal = bank
+	player.state.velocity = Vector3.ZERO
+	events.slammed.emit(centre, 1.0, bank.y)
+	events.landed.emit(22.0)
+	var shapes := vfx.root.get_children().filter(func(n): return n is MeshInstance3D and n.visible and n.material_override is ShaderMaterial)
+	if t.eq("one low shockfront even when the same drop reports landed", shapes.size(), 1):
+		var rim := shapes.front() as MeshInstance3D
+		t.check("the shockfront lies tangent to the bank below the rider", rim.mesh is TorusMesh
+			and rim.global_basis.y.normalized().is_equal_approx(bank) and rim.global_basis.y.length() < 0.2
+			and rim.global_position.distance_to(centre - bank * Tuning.RADIUS) < 0.08)
+	t.check("a vertical slam still presses out grit at the foot", wake.visible and wake.global_position.is_equal_approx(centre - bank * Tuning.RADIUS))
 	world.free()
 
 
@@ -216,4 +230,17 @@ func _water(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 		contact.step(dt, at + Vector3.UP, state, roll)
 	t.check(label + "leaving water restores ground projection and the spray dies", not contact.get_instance_shader_parameter("water")
 		and contact.global_position.is_zero_approx() and not dust.visible)
+	contact.clear()
+	roll.clear()
+	roll.contact = true
+	roll.kind = RollResponse.CINDER
+	contact.press(roll, 1.0)
+	t.check(label + "even a planted slam scatters the local surface", dust.visible
+		and dust.material_override.get_shader_parameter("finish") == RollResponse.CINDER)
+	state.velocity = Vector3.ZERO
+	for i in roundi(0.40 * hz) - 1:
+		contact.step(dt, at, state, roll)
+	t.check(label + "grit finishes its arc while the ball is planted", dust.visible)
+	contact.step(dt, at, state, roll)
+	t.check(label + "no extra frame of grit after the arc", not dust.visible)
 	contact.clear()

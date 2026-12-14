@@ -78,7 +78,11 @@ func _press(roll: RollResponse) -> void:
 		var path := (point - _anchor) / distance
 		var side := (_normal + normal).cross(path).normalized()
 		var load_on_edge := minf(1.0, roll.weight * 0.7 + roll.drift * 0.55 + roll.slam)
-		var width := (1.0 + load_on_edge * 0.36) * (1.48 if _kind == RollResponse.WATER else 1.0)
+		var width := 1.0 + load_on_edge * 0.36
+		if _kind == RollResponse.WATER:
+			width *= 2.06
+		elif _kind == RollResponse.CLOUD:
+			width *= 1.65
 		var frame := Basis(side * width, path.cross(side), path * distance)
 		var stamp := Transform3D(frame, point.lerp(_anchor, 0.5))
 		multimesh.set_instance_transform(_next, stamp)

@@ -798,6 +798,8 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
 	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
+	if kind == "slammed" and shape == "ring":
+		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.14, 1.0))
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
 	slot["t"] = 0.0
@@ -876,7 +878,7 @@ func _draw_glyph(slot: Dictionary) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	if impact < 10.0:
+	if impact < 10.0 or _motion.slam > 0.0:
 		return
 	_reset_trail()
 	var normal: Vector3 = player.state.contact_normal
@@ -892,7 +894,19 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.05:
 		return
 	_reset_trail()
-	glyph("slammed", at + Vector3.UP * 0.15, 1.0, player.slam_radius() if player.has_method("slam_radius") else Augments.SLAM_RADIUS, 0.35, player.state.contact_normal)
+	var radius: float = player.slam_radius() if player.has_method("slam_radius") else Augments.SLAM_RADIUS
+	if player.state.grounded:
+		# The rigid-body event carries the centre. Keep the full shock radius
+		# tangent to the floor and send the surface outwards under the shell.
+		_motion.sample_floor(at, player.state)
+		var tone: Color = RollResponse.SPRAY[_motion.kind]
+		var foot := _motion.point + _motion.normal * 0.055
+		glyph("slammed", foot, 1.05, radius, 0.32, _motion.normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.32))
+		if _roll != null and not (camera != null and camera.get("reduced_motion") == true):
+			_roll.press(_motion, strength)
+		return
+	# A mid-air harpoon smash has no ground plane.
+	glyph("slammed", at + Vector3.UP * 0.15, 1.0, radius, 0.35, player.state.contact_normal)
 	play_fx("slammed", at + Vector3.UP * 0.15)
 	if strength >= 0.65:
 		impact_shockwave(at + Vector3.UP * 0.2, 16.0 + strength * 18.0, player.state.contact_normal, Palette.AMBER, "slam_shockwave")
