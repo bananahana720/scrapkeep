@@ -1388,6 +1388,10 @@ func layout(size: Vector2) -> void:
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
 		if _heading != null:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
+			# Keep the sightline below the phase diamonds clear for the raised weak point.
+			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS \
+					and MARGIN + _heading.size.x + PLATE_GAP <= _plate.position.x:
+				_heading.position.x = MARGIN
 	if part_name != null:
 		part_name.position = Vector2.ZERO
 		part_name.size = size

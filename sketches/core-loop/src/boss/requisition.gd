@@ -6,6 +6,7 @@ const Target := preload("res://src/boss/boss_target.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const BrindleBreach := preload("res://src/boss/brindle_breach.gd")
 const CraneBoom := preload("res://src/boss/crane_boom.gd")
 const CraneDrive := preload("res://src/boss/crane_drive.gd")
 const CraneField := preload("res://src/boss/crane_field.gd")
@@ -66,6 +67,7 @@ var _rollers := []
 var _struts: Array[MeshInstance3D] = []
 var _booms: Array[CraneBoom] = []
 var _drive: CraneDrive
+var _breach: BrindleBreach
 var _fields: Array[CraneField] = []
 var _scorches: Array[CraneScorch] = []
 var _magnet_mats: Array = []
@@ -109,6 +111,7 @@ var _furnace_louvers: Array[Node3D] = []
 var _furnace_mat: StandardMaterial3D
 var _radiators: Array[Node3D] = []
 var _radiator_travel := 0.0
+var _radiator_lift := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
@@ -488,6 +491,8 @@ func _find_drawn_parts() -> void:
 			_drawn_parts.append([hull, fittings.grow(0.6), fitting_meshes])
 		if _drive != null:
 			_drawn_parts.append_array(_drive.casings())
+		if _breach != null:
+			_drawn_parts.append(_breach.casing())
 	else:
 		for prim in _prims:
 			var owner_piece = prim.get_parent()
@@ -695,7 +700,19 @@ func _flush_hides(clip: StringName, ended: bool) -> void:
 
 
 func cockpit_point() -> Vector3:
+	if _breach != null and _breach.visible:
+		return _breach.aim_point()
 	return _cockpit.global_position
+
+
+func step_cockpit(open: bool, cracked: bool, seconds: float, delta: float) -> void:
+	if _breach != null and (open or _breach.visible):
+		_breach.step(open, cracked, seconds, _reduced_motion(), delta)
+
+
+func shatter_cockpit() -> void:
+	if _breach != null:
+		_breach.shatter()
 
 
 func cockpit_open(open: bool, clip := "") -> void:
@@ -918,6 +935,9 @@ func _build_suspension() -> void:
 
 
 func _build_phase_assemblies() -> void:
+	_breach = BrindleBreach.new()
+	_breach.build(_cockpit.position, _cached_phase_mesh)
+	_deck.add_child(_breach)
 	var shutter_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
 	shutter_mat.roughness = 0.54
 	shutter_mat.metallic = 0.45
@@ -1046,15 +1066,18 @@ func _build_radiators(steel: StandardMaterial3D) -> void:
 
 func step_radiators(delta: float) -> void:
 	var target := 1.0 if _phase == 2 else 0.0
-	if _radiator_travel == target:
+	var lift := _breach.spread if _breach != null else 0.0
+	if _radiator_travel == target and lift == _radiator_lift:
 		return
+	_radiator_lift = lift
 	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
 	for hinge in _radiators:
-		hinge.visible = spread > 0.0
-		hinge.rotation.z = signf(hinge.position.x) * lerpf(PI * 0.5, -0.74, spread)
+		hinge.visible = spread > 0.0 or lift > 0.0
+		var angle := lerpf(PI * 0.5, -0.74, spread)
+		hinge.rotation.z = signf(hinge.position.x) * lerpf(angle, -1.18, lift)
 
 
 func _apply_phase_visuals(delta: float) -> void:
@@ -1075,15 +1098,16 @@ func _apply_phase_visuals(delta: float) -> void:
 		var leaves: Array = _cap_vent_shutters[i]
 		for leaf in leaves:
 			(leaf as Node3D).rotation.z = -shutter_rad
-	var cap_col := Palette.ANCIENT if _staggered else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
-	var cap_energy := FlashGuard.spike(1.0, 2.8) if _staggered else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
+	var venting := _breach != null and _breach.visible
+	var cap_col := Palette.VERDIGRIS if venting else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
+	var cap_energy := 0.24 if venting else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
 	for cmat in _cap_core_mats:
 		cmat.albedo_color = cap_col
 		cmat.emission = cap_col
 		cmat.emission_energy_multiplier = FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))
 	if _furnace_mat != null:
-		var f_col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
-		var f_energy := FlashGuard.spike(0.6, 2.4) if _staggered else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
+		var f_col := Palette.ARC if venting else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
+		var f_energy := 0.62 if venting else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
 		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
@@ -1101,8 +1125,8 @@ func _apply_phase_visuals(delta: float) -> void:
 		for petal in _exposed_petals:
 			petal.rotation.z = -shutter_rad
 	if _exposed_core_mat != null:
-		var c_col := Palette.ANCIENT if _staggered else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
-		var c_energy := FlashGuard.spike(1.2, 3.4) if _staggered else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
+		var c_col := Palette.VERDIGRIS if venting else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
+		var c_energy := 0.42 if venting else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col
 		_exposed_core_mat.emission_energy_multiplier = FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))

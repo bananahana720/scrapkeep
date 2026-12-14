@@ -11,6 +11,7 @@ const CHARGE_MIN_LANE := 4.0
 const PICKUP_HULL_MARGIN := 0.25
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -248,6 +249,7 @@ func advance(delta: float) -> void:
 		_maybe_turn_phase()
 	elif state == EJECT:
 		_step_scooter(delta)
+	_present_opening(delta)
 	_step_ghost()
 	ctx.flow.boss_plating = live_plating()
 	_update_readout()
@@ -1924,6 +1926,12 @@ func _apply_posture(result: Dictionary) -> void:
 		_bank(result)
 	_posture.apply(result, Engine.get_physics_frames())
 	_sync_stagger(was_staggered)
+	if was_staggered and _posture.shattered_this_stagger and not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
+		var at: Vector3 = ship.cockpit_point()
+		ship.shatter_cockpit()
+		FxLibrary.burst(arena, "brass_spark", at, 16)
+	if was_staggered or _posture.staggered:
+		_present_opening(0.0)
 	_publish_posture(before)
 
 
@@ -1979,8 +1987,21 @@ func _update_readout() -> void:
 	ship.set_readout(readout_text(), Palette.AMBER if beats else PLATE_SHORT, anchor, 2.5 if anchor != null else Requisition.PLATE_LIFT)
 
 
+func _cockpit_exposed() -> bool:
+	return (stunned() or staggered()) and not charge_coming()
+
+
+func _present_opening(delta: float) -> void:
+	if not is_instance_valid(ship) or not is_instance_valid(arena):
+		return
+	var open := _cockpit_exposed()
+	var seconds := maxf(stagger_left(), float(_charge.timer) if stunned() else 0.0)
+	ship.step_cockpit(open, chunk_cracked(), seconds, delta)
+	arena.step_lighting(phase if state == FIGHT else 1, open, delta)
+
+
 func plate_reading() -> Dictionary:
-	return {"phase": phase if active() else 0, "open": (stunned() or staggered()) and not charge_coming()}
+	return {"phase": phase if active() else 0, "open": _cockpit_exposed()}
 
 
 func charge_coming() -> bool:
