@@ -45,6 +45,7 @@ func _run() -> void:
 	await _assembled_warden()
 	_roster()
 	_tools()
+	_burrow()
 	_affixes()
 	_swaps()
 	_lost_plate()
@@ -219,6 +220,27 @@ func _tools() -> void:
 	_t.check("A distant net has both visible strands and open sky between them",
 		holes > 95 and holes < 290, str(holes))
 	frame.free()
+
+
+func _burrow() -> void:
+	var unit := _spawn("burrower")
+	var marker := unit.find_child("BurrowMarker", true, false) as MeshInstance3D
+	var claws := unit.find_child("BreachClaws", true, false) as MultiMeshInstance3D
+	var crew := unit.find_child("BurrowBody", true, false) as MeshInstance3D
+	var batch := _game.find_child("HordeFarProxy_burrower", true, false) as MultiMeshInstance3D
+	if not _t.check("The underground crew has a distant warning", marker != null and claws != null and crew != null and batch != null):
+		return
+	var shell := batch.multimesh.mesh
+	var count := marker.mesh.get_faces().size() + claws.multimesh.instance_count * claws.multimesh.mesh.get_faces().size()
+	_t.check("A buried crew shows only its ground marker and closed claws",
+		shell.get_faces().size() == count and shell.get_aabb().end.y < 0.0 and shell.get_aabb().position.y > -unit.half_height - 1.0,
+		str([shell.get_faces().size(), count, shell.get_aabb()]))
+	for tier: int in [Enemy.LodTier.FAR, Enemy.LodTier.MID, Enemy.LodTier.NEAR]:
+		unit.set_lod_tier(tier)
+		var near := tier == Enemy.LodTier.NEAR
+		_t.check("The crossing has one warning and no solid hull at tier %d" % tier,
+			unit.is_proxy_rendered() != near and marker.is_visible_in_tree() == near and claws.is_visible_in_tree() == near
+			and not crew.is_visible_in_tree() and not unit.get_collision_layer_value(3))
 
 
 func _intersects(points: PackedVector3Array, at: Vector3) -> bool:

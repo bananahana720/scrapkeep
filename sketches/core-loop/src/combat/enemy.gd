@@ -299,6 +299,10 @@ func visual_root() -> Node3D:
 	return _visual_parent()
 
 
+func crowd_model_root() -> Node3D:
+	return reaction_pivot
+
+
 var _ordinary_kind := ""
 var _ordinary_cached := true
 

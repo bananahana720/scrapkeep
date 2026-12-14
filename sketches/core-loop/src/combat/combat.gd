@@ -843,7 +843,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
 	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
 	if horde_lod_enabled and enemy is EnemyBase and not enemy.is_shadow_caster_kind():
-		horde_pool.cache_dressing(kind, enemy.reaction_pivot)
+		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 	if "threat_level" in enemy:
 		enemy.threat_level = _threat()
 	if "landed_attack" in enemy:

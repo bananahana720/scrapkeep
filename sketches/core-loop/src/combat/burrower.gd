@@ -53,13 +53,30 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _marker == null:
 		_build_marker()
 		_marker_y = _marker.position.y
-		_claws = Forge.cluster(self, "BreachClaws", 6, Palette.SODIUM)
-		_claws.top_level = true
+		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
 	_burst_release = -1.0
 	_pose_clock = 0.0
 	_set_hidden(true)
 	if _reaction_bus != null:
 		_reaction_bus.slammed.connect(_on_slammed)
+
+
+# The exposed hull only appears during an attack. The distance model is
+# the closed claws and the ground plate, which stays outside the recoil pivot.
+func crowd_model_root() -> Node3D:
+	return self
+
+
+func set_proxy_rendered(proxied: bool) -> void:
+	super(proxied and hidden)
+	if _marker != null:
+		_marker.visible = hidden and not is_proxy_rendered()
+
+
+func set_lod_tier(next_tier: int) -> void:
+	super(next_tier)
+	if hidden:
+		set_collision_layer_value(3, false)
 
 
 func _configure(threat: float) -> void:
@@ -82,6 +99,7 @@ func _build_marker() -> void:
 			_marker.name = part.name
 			_marker.mesh = part.mesh
 			_marker.transform = part.xform
+			_marker.material_override = _material
 			add_child(_marker)
 			_marker_lip = _marker.find_blend_shape_by_name("MarkerWorkingLip")
 			return
@@ -132,17 +150,22 @@ func _fitting_parent() -> Node3D:
 
 func _tunnel(progress: float, motion: float) -> void:
 	_claws.visible = is_inside_tree() and (hidden or _burst_release >= 0.0)
-	if not _claws.visible:
+	if not _claws.visible or is_proxy_rendered():
 		return
-	var point := global_position
-	var ring := telegraph()
-	if phase == Phase.WARN and not _wall_skim and ring != null:
-		point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
-	point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
 	var burst := smoothstep(0.0, 0.28, _burst_release) if _burst_release >= 0.0 else 0.0
 	var rise := smoothstep(0.43, 1.0, progress) if hidden else 1.0 - burst
-	_claws.global_position = point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55)
-	_claws.rotation.y = _pose_clock * motion * 0.57 + progress * motion * 1.6
+	var spin := Basis(Vector3.UP, _pose_clock * motion * 0.57 + progress * motion * 1.6)
+	if phase == Phase.ROAM:
+		# Bake the closed claws with the marker at the foot of the rig.
+		# A spawn can still be above the ground when its batch is built.
+		_claws.transform = Transform3D(spin, Vector3.DOWN * (half_height + 0.61))
+	else:
+		var point := global_position
+		var ring := telegraph()
+		if phase == Phase.WARN and not _wall_skim and ring != null:
+			point = point.lerp(ring.center, smoothstep(0.0, 0.83, progress))
+		point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
+		_claws.global_transform = Transform3D(spin, point + Vector3.UP * (-0.61 + 0.51 * rise - burst * 0.55))
 	for index in 6:
 		var turn := Basis(Vector3.UP, TAU * index / 6.0)
 		var angle := -0.16 + 0.46 * rise - 1.27 * burst
@@ -210,7 +233,7 @@ func _set_hidden(value: bool) -> void:
 		_crew.position.y = -SINK if value else 0.0
 		_crew.visible = not value
 	if _marker != null:
-		_marker.visible = value
+		_marker.visible = value and not is_proxy_rendered()
 		_tunnel(0.0, 0.0)
 
 
