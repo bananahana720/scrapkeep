@@ -4,6 +4,7 @@ const SafeStore := preload("res://src/core/safe_store.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const DevInspect := preload("res://src/dev/dev_inspect.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const DEFAULT_IDLE_S := 180.0
 const DEFAULT_UNTIL_FRAMES := 300
@@ -160,6 +161,8 @@ func run_scenario(steps: Array, options := {}) -> Dictionary:
 
 
 func _run_batch() -> void:
+	# Hit-stop budgets must follow the recorded ticks even when rendering a frame takes longer.
+	SimClock.ticks = true
 	var steps := _batch_steps.duplicate()
 	_batch_steps.clear()
 	var receipt: Dictionary = await run_scenario(steps, {"out": out_dir, "scripted": true, "reset_assertions": true})

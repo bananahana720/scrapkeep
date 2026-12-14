@@ -261,6 +261,7 @@ export function buildUserArgs({
   extra = [],
 } = {}) {
   const args = ["--dev", "--no-intro"];
+  if (devFile || devRun) args.push("--boot-sync", "--smoothing=1");
   if (table) {
     if (!VALID_TABLES.has(table)) {
       throw new Error(
@@ -281,9 +282,9 @@ export function buildUserArgs({
   return args;
 }
 
-export function movieEngineArgs(flags = {}) {
-  if (!flags.movie) return [];
-  return ["--write-movie", path.resolve(flags.movie), "--fixed-fps", String(flags.fps ?? 30)];
+export function scriptEngineArgs(flags = {}) {
+  const movie = flags.movie ? ["--write-movie", path.resolve(flags.movie)] : [];
+  return [...movie, "--fixed-fps", String(flags.fps ?? 30)];
 }
 
 export function buildGodotLaunchSpec({
@@ -299,7 +300,7 @@ export function buildGodotLaunchSpec({
   if (!godotBin) {
     throw new Error("buildGodotLaunchSpec requires godotBin");
   }
-  if (engineArgs.length > 0 && mode === "headless") {
+  if (engineArgs.includes("--write-movie") && mode === "headless") {
     throw new Error("Engine capture flags such as --movie need --drawn or --windowed rendering");
   }
   if (mode !== "headless" && mode !== "drawn" && mode !== "windowed") {
@@ -310,7 +311,16 @@ export function buildGodotLaunchSpec({
   if (mode === "headless") {
     return {
       command: godotBin,
-      args: ["--headless", "--audio-driver", "Dummy", "--path", sketchDir, "--", ...userArgs],
+      args: [
+        "--headless",
+        ...engineArgs,
+        "--audio-driver",
+        "Dummy",
+        "--path",
+        sketchDir,
+        "--",
+        ...userArgs,
+      ],
       mode,
       platform,
       size: parsedSize,
@@ -1225,7 +1235,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
         mode,
         size: flags.size,
         userArgs,
-        engineArgs: movieEngineArgs(flags),
+        engineArgs: scriptEngineArgs(flags),
       }),
       env,
     );
@@ -1798,7 +1808,7 @@ Options:
   --windowed         Explicitly allow a visible desktop window (never default)
   --capture          Capture live 1080p frame for visual-qa-pack
   --movie <file.avi> Record the whole run as fixed-fps video (needs --drawn)
-  --fps <n>          Frame rate for --movie (default: 30)
+  --fps <n>          Fixed frame rate for scripted runs, including movies (default: 30)
   --strict           Exit non-zero from ledger-audit when red/overdue/drift/placeholder findings exist
   --out <dir>        Output directory for receipts and shots
   --table <name>     Stage table: park | alpha | slice | default
