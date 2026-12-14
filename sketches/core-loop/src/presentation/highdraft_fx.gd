@@ -168,7 +168,7 @@ func _build_wake(rider: Node) -> void:
 	batch.use_custom_data = true
 	batch.mesh = QuadMesh.new()
 	batch.instance_count = 72
-	batch.custom_aabb = AABB(Vector3(-5, -5, -8), Vector3(10, 10, 16))
+	batch.custom_aabb = AABB(Vector3(-5, -5, -10), Vector3(10, 10, 20))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5311
 	for i in batch.instance_count:
@@ -201,6 +201,7 @@ func _step_wake(delta: float, ball: Vector3) -> void:
 		_wake.global_transform = Transform3D(Basis.looking_at(velocity.normalized(), Vector3.UP, true), ball)
 		_wake_distance += velocity.length() * delta
 		_wake.material_override.set_shader_parameter("distance_flown", _wake_distance)
+		_wake.material_override.set_shader_parameter("airspeed", velocity.length())
 		_wake.material_override.set_shader_parameter("strength", _wake_strength)
 
 

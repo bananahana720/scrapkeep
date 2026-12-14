@@ -12,6 +12,17 @@
    }
   },
   {
+   "id": "highdraft_wind_horizon",
+   "path": "res://assets/models/highdraft/wind_horizon.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/highdraft/wind_mesas.py",
+    "source": "Original distant cliffs with simplified rock layers and juniper crowns, built with --horizon"
+   }
+  },
+  {
    "id": "highdraft_clouds",
    "path": "res://assets/textures/highdraft_clouds.png",
    "class": "texture",

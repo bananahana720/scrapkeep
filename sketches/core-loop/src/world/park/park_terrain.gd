@@ -312,6 +312,11 @@ static func patch_noise() -> Texture2D:
 static func dress_floor(render: Node3D, id: String) -> void:
 	var row: Dictionary = FLOOR_PATCHES.get(id, {})
 	var ground: Dictionary = row.get("ground", {})
+	# The high decks use smaller clipmap rings under their separate ride meshes.
+	# Restore the default when this render slot is reused in another park.
+	var mesh_size := int(ground.get("mesh_size", MESH_SIZE))
+	if render.mesh_size != mesh_size:
+		render.mesh_size = mesh_size
 	var base: Dictionary = MaterialSlots.row("ground")
 	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
 	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
@@ -326,19 +331,24 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	if material.shader_override_enabled != slickrock:
-		# Terrain3D generates a slot's override on first use and keeps it when disabled.
-		# Read the surrounding relief after Terrain3D applies the clipmap morph.
-		var first_use := slickrock and material.shader_override == null
-		material.shader_override_enabled = slickrock
-		if first_use:
-			var shader: Shader = material.shader_override
-			var code := shader.code
-			var vertex := code.find("void vertex()")
-			code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-			code = code.insert(vertex, "varying float v_scarp;\n")
-			shader.code = code.insert(code.rfind("}"), SLICKROCK.code)
-	material.set_shader_param("noise_texture", EROSION_TILE if slickrock else patch_noise())
+	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	if material.shader_override_enabled != (banks != null):
+		material.shader_override_enabled = banks != null
+	if banks != null:
+		# Terrain3D keeps its override when a render slot changes parks. Start each
+		# finish from this slot's original generated shader so the two never stack.
+		var shader: Shader = material.shader_override
+		if not shader.has_meta(&"generated"):
+			shader.set_meta(&"generated", shader.code)
+		if not shader.has_meta(&"banks") or shader.get_meta(&"banks") != banks:
+			var code: String = shader.get_meta(&"generated")
+			if slickrock:
+				var vertex := code.find("void vertex()")
+				code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
+				code = code.insert(vertex, "varying float v_scarp;\n")
+			shader.code = code.insert(code.rfind("}"), banks.code)
+			shader.set_meta(&"banks", banks)
+	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 
 
 static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:

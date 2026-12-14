@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const WordFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Push := preload("res://tests/workshop/push.gd")
+const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
 # The kit pick a first-timer can read (PF-01, PF-10, PF-30):
 #   - copy: no sentence appears on two world-one cards, none of the old jargon lines survives, and
@@ -128,12 +129,22 @@ func _process(_delta: float) -> bool:
 				_report("the core applies with the starting kit", _game.run.start_pick.get("taken") == "core" and _game.run.bonus_cores == 1, str(_game.run.start_pick))
 				_next("stage_card")
 		"stage_card":
+			if _wait == 8:
+				var hud = _game.hud
+				_report("Drive is visible on release while the stage name holds the kit toast",
+					hud.launch_card.showing() and hud.kit_confirming() and hud.first_steps.is_visible_in_tree()
+					and "roll" in hud.first_steps.shown_ids() and not hud.key_glyphs.is_visible_in_tree(),
+					"Drive %s, visible %s, toast %s" % [hud.first_steps.shown_ids(), hud.first_steps.is_visible_in_tree(), hud.toast_texts()])
 			if _game.hud.launch_card.showing() and _wait < 1500:
 				return false
 			if not _after_card:
 				_after_card = true
 				return false
 			var left: float = float(_game.hud._toast.get("left", 0.0))
+			var lines := _shop_lines()
+			_report("the kit keeps the nearby price but defers the sales pitch",
+				lines == PackedStringArray(["Arc Coil", "68 cogs"]), str(lines))
+			_report("a distant vendor stays off the pilot during a kit confirmation", _shop_lines(18.0).is_empty(), "")
 			_report("t2 the kit toast is shown when the stage card ends, with its life intact", _game.hud.toast_texts() == [_name + " taken"] and left > 2.4,
 				"toasts %s, %.2f s left after %d frames" % [_game.hud.toast_texts(), left, _wait])
 			_next("t_expire")
@@ -195,9 +206,16 @@ func _process(_delta: float) -> bool:
 			var hud = _game.hud
 			if (hud.kit_confirming() or hud.toast_texts().is_empty()) and _wait < 900:
 				return false
-			_report("Moss, objectives and prompts resume with the queued find", not hud.kit_confirming() and _ws.bubble.showing()
-				and _ws.bubble.text == "Mind the gap." and hud.first_steps.is_visible_in_tree() and hud.key_glyphs.is_visible_in_tree()
-				and hud.objective_rect().has_area() and hud.toast_texts() == ["Next find"], str(hud.toast_texts()))
+			_report("the queued find gets its own turn before Moss", not hud.kit_confirming() and not _ws.bubble.showing()
+				and hud.first_steps.is_visible_in_tree() and hud.key_glyphs.is_visible_in_tree()
+				and hud.objective_rect().has_area() != hud.first_steps.drive_leads() and hud.toast_texts() == ["Next find"],
+				"toasts %s, Moss %s, Drive %s, prompts %s, objective %s" % [hud.toast_texts(), _ws.bubble.showing(),
+					hud.first_steps.is_visible_in_tree(), hud.key_glyphs.is_visible_in_tree(), hud.objective_rect()])
+			hud.first_steps.step(hud.first_steps.DRIVE_LEAD + 0.05)
+			var lines := _shop_lines()
+			_report("the offer returns when confirmation and Drive clear",
+				lines == PackedStringArray(["Arc Coil", "Slams spark", "68 cogs"]), str(lines))
+			_report("the distant vendor returns as a short sign", _shop_lines(18.0) == PackedStringArray(["Arc Coil"]), "")
 			hud.drop_toast("Next find")
 			_next("next_find")
 		"next_find":
@@ -206,7 +224,13 @@ func _process(_delta: float) -> bool:
 				return false
 			_report("the next distinct notice follows in order, skipping the retired one", hud.toast_texts() == ["Last find"], str(hud.toast_texts()))
 			hud.drop_toast("Last find")
-			_next("chain_open")
+			_next("dialogue")
+		"dialogue":
+			if _wait == 3:
+				_report("Moss finishes the interrupted line after the finds", _ws.bubble.showing()
+					and _ws.bubble.text == "Mind the gap.", _ws.bubble.text)
+				_report("the objective returns after Drive", _game.hud.objective_rect().has_area(), str(_game.hud.objective_rect()))
+				_next("chain_open")
 		"chain_open":
 			if _wait >= 3 and not _ws.pick.visible:
 				_game.hud.launch_card.visible = false
@@ -220,6 +244,9 @@ func _process(_delta: float) -> bool:
 			if _wait >= SETTLE and _ws.pick.is_open():
 				_name = String(_ws.pick.cards()[1].node.get("name", ""))
 				Push.key(root, KEY_2)
+				if not _chain.is_empty():
+					_report("the previous kit name clears before the new mark flies in",
+						_game.hud.kit_confirming() and not _game.hud.toast_texts().has(_chain.back()[0]), str(_game.hud.toast_texts()))
 				_next("chain_gone")
 		"chain_gone":
 			if _ws.pick.visible and _wait < 600:
@@ -274,6 +301,20 @@ func _process(_delta: float) -> bool:
 			_finish()
 			return true
 	return false
+
+
+func _shop_lines(distance := 0.0) -> PackedStringArray:
+	var post := Node3D.new()
+	_game.add_child(post)
+	post.global_position = _game.player.shown_position() - _game.camera.cam.global_basis.z * distance
+	var sign := WorldPrompt.new()
+	post.add_child(sign)
+	sign.attach(post, Vector3.ZERO, 60.0)
+	sign.set_parts("Arc Coil", "Slams spark\n68 cogs", "obj_fabricator")
+	_game.hud.place_prompts(root.get_visible_rect().size, true)
+	var lines := sign.drawn_words()
+	post.free()
+	return lines
 
 
 func _quiet_kit() -> bool:

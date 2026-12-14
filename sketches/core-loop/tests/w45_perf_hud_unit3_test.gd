@@ -286,9 +286,13 @@ class _Game:
 
 class _Boss:
 	var at := Vector3(0, 1.5, -30)
+	var other := Vector3.INF
 
 	func plate_targets() -> Array:
-		return [{"at": at, "what": "magnet"}]
+		var heads := [{"at": at, "what": "magnet"}]
+		if other.is_finite():
+			heads.append({"at": other, "what": "magnet"})
+		return heads
 
 
 func _marker_camera() -> void:
@@ -316,6 +320,18 @@ func _marker_camera() -> void:
 	var centre: Vector2 = shot.unproject_position(target)
 	_t.check("a second camera puts the magnet brackets on its own projection", shown.size() == 1 and shown[0].has("box")
 		and shown[0].box.get_center().distance_to(centre) < 1.0 and centre.distance_to(rig.unproject_position(target)) > 100.0, str(shown))
+	# Follow both heads out of one shared bracket, including the first pixel
+	# of clearance between the unpainted boxes.
+	var missed := []
+	for gap in range(0, 142, 2):
+		var away := centre + Vector2(gap, gap * 0.72)
+		game.ctx.boss.other = shot.project_position(away, 30.0)
+		shown = marks.markers(size)
+		for point in [centre, away]:
+			if not shown.any(func(mark): return mark.has("box") and mark.box.has_point(point)):
+				missed.append(gap)
+	_t.check("neither magnet loses its bracket when the pair splits", missed.is_empty() and shown.size() == 2, str(missed))
+	game.ctx.boss.other = Vector3.INF
 	shot.position.x = 90.0
 	shown = marks.markers(size)
 	_t.check("the shot's left edge carries the offscreen magnet", shown.size() == 1 and shown[0].has("dir")

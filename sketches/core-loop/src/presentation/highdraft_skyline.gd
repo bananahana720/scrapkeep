@@ -58,33 +58,36 @@ const BANKS := [
 ]
 
 
-static func build(parent: Node3D, light: Dictionary, formations: Node) -> ShaderMaterial:
+static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node) -> ShaderMaterial:
 	if formations != null:
 		var rock := ShaderMaterial.new()
 		rock.shader = SANDSTONE
 		rock.set_shader_parameter("strata", load(STRATA))
 		rock.set_shader_parameter("skylight", light.shadow)
 		rock.set_shader_parameter("sunlight", light.sunlight)
-		_outcrops(parent, "HangingMesas", formations.find_child("Mesa", true, false), rock, MESAS + light.get("mesas", []))
-		_outcrops(parent, "WindNeedles", formations.find_child("Needle", true, false), rock, NEEDLES + light.get("needles", []))
+		var far := horizon if horizon != null else formations
+		for spec in [["Mesa", "HangingMesas", MESAS, "mesas"], ["Needle", "WindNeedles", NEEDLES, "needles"]]:
+			var group := Node3D.new()
+			group.name = spec[1]
+			parent.add_child(group)
+			_outcrops(group, far.find_child(spec[0], true, false), rock, spec[2])
+			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
 	cloud.shader = CUMULUS
 	cloud.set_shader_parameter("billows", load(CLOUDS))
 	cloud.set_shader_parameter("sunlight", light.sunlight)
 	cloud.set_shader_parameter("shadow", light.shadow)
 	cloud.set_shader_parameter("flight_line", light.get("flight_line", Vector4.ZERO))
-	_banks(parent, cloud, light.get("cloud_run", []))
+	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
+	_banks(parent, cloud, light.get("cloud_run", []), light.get("wisps", []))
 	return cloud
 
 
-static func _outcrops(parent: Node3D, label: String, source: MeshInstance3D, material: Material, rows: Array) -> void:
+static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array) -> void:
 	if source == null:
 		return
 	# A single batch spanning the entire park keeps even the cliffs behind
 	# the camera at the nearest cliff's detail. Give each its own bounds.
-	var outcrops := Node3D.new()
-	outcrops.name = label
-	parent.add_child(outcrops)
 	for row in rows:
 		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
 		var rock := MeshInstance3D.new()
@@ -92,10 +95,10 @@ static func _outcrops(parent: Node3D, label: String, source: MeshInstance3D, mat
 		rock.transform = Transform3D(basis, row[0])
 		rock.material_override = material
 		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		outcrops.add_child(rock)
+		parent.add_child(rock)
 
 
-static func _banks(parent: Node3D, material: Material, run: Array) -> void:
+static func _banks(parent: Node3D, material: Material, run: Array, wisps: Array) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.subdivide_width = 7
@@ -108,18 +111,21 @@ static func _banks(parent: Node3D, material: Material, run: Array) -> void:
 		rows.append([center, rng.randf_range(595, 905), rng.randf_range(145, 280), 0.94])
 	var distant := rows.size()
 	if not run.is_empty():
-		# A low, sloping veil joins the billows beneath the two gaps.
-		rows.append([run[0].lerp(run[1], 0.5) - Vector3.UP * 3.5, 105, 1, 0.98])
+		# A low, sloping veil joins the billows beneath the crossings.
+		rows.append([run[0].lerp(run[1], 0.5) - Vector3.UP * 1.8, 105, 1, 0.98])
 		# Stagger banks on the descent. Leave the gap over the centre lower than
 		# the billows on either side, so the landing stays in sight.
-		for j in 11:
-			var at: Vector3 = run[0].lerp(run[1], j / 10.0)
+		var intervals := ceili(run[0].distance_to(run[1]) / 22.0)
+		for j in intervals + 1:
+			var at: Vector3 = run[0].lerp(run[1], float(j) / intervals)
 			for side in [-1, 1]:
 				var offset := Vector3(side * rng.randf_range(23, 34), rng.randf_range(2, 7), rng.randf_range(-7, 7))
 				rows.append([at + offset, rng.randf_range(52, 73), rng.randf_range(17, 27), 0.97])
 			if j % 3 == 2:
 				var center := at + Vector3(rng.randf_range(-6, 6), rng.randf_range(-1, 1), rng.randf_range(-4, 4))
 				rows.append([center, 52, rng.randf_range(13, 17), 0.98])
+	var first_wisp := rows.size()
+	rows.append_array(wisps)
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
@@ -129,7 +135,9 @@ static func _banks(parent: Node3D, material: Material, run: Array) -> void:
 		var row: Array = rows[i]
 		var basis := Basis.from_scale(Vector3(row[1], row[2], 1.0))
 		var bank := 0.0
-		if i == distant:
+		if i >= first_wisp:
+			bank = 2.0
+		elif i == distant:
 			basis = Basis(basis.x, run[1] - run[0], Vector3.DOWN)
 			bank = -1.0
 		elif i > distant:

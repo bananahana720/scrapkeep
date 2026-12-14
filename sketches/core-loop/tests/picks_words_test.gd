@@ -116,7 +116,8 @@ func _every_card() -> void:
 					if shell == false and world_one == false and WordBudget.words_in(String(n.get("effect", ""))) > UpgradeTree.EFFECT_WORDS:
 						t.check("%s %s: the effect fits %d words" % [pilot, n["id"], UpgradeTree.EFFECT_WORDS], false, String(n["effect"]))
 					var card := TreeCard.new(n, "key_1", Color.WHITE, depth, world_one, shell, WorldOneCards.SET_PIECE_LINES, pilot)
-					for text in [String(n.get("name", "")), card.effect_text(), card.set_piece_text()]:
+					var copy := [String(n.get("name", "")), card.effect_text(), card.set_piece_text()]
+					for text in copy + Array(card.drawn_words()):
 						if text == "" or lines.has(text):
 							continue
 						lines[text] = true
