@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="-180 -180 360 360">
+  <defs>
+    <linearGradient id="brass" x1=".4" y1="0" x2=".6" y2="1">
+      <stop stop-color="#fffac6"/><stop offset=".31" stop-color="#e88e34"/><stop offset=".56" stop-color="#fff4ac"/><stop offset="1" stop-color="#a85628"/>
+    </linearGradient>
+    <radialGradient id="lens" cx=".45" cy=".42" r=".6">
+      <stop stop-color="#fffcdc"/><stop offset=".46" stop-color="#91fff4"/><stop offset=".8" stop-color="#17a7bc"/><stop offset="1" stop-color="#1b4363"/>
+    </radialGradient>
+  </defs>
+  <g stroke="#071923" stroke-width="9" stroke-linejoin="round">
+    <path fill="url(#brass)" d="M0-164l28 98 59-60-9 96 76-38-34 68 34 68-76-38 9 96-59-60L0 164l-28-98-59 60 9-96-76 38 34-68-34-68 76 38-9-96 59 60z"/>
+    <circle r="105" fill="#264252"/><circle r="94" fill="none" stroke="#9ce6d9" stroke-dasharray="3 16.69" stroke-width="10"/>
+    <path fill="url(#brass)" d="M-158 0Q0-157 158 0 0 157-158 0z"/>
+    <path fill="#101c2c" d="M-128 0Q0-118 128 0 0 118-128 0z"/>
+    <circle r="67" fill="#357281"/><circle r="54" fill="url(#lens)"/>
+    <path fill="#071923" d="M0-42l19 36v12L0 42-19 6V-6z"/>
+    <g fill="#fffbd7" stroke="none"><circle cx="-21" cy="-23" r="12"/><circle cx="-34" cy="-6" r="5"/><path d="M-117 0l22-9 12 9-12 9zM117 0L95-9 83 0l12 9z"/></g>
+    <g fill="#9dffea" stroke-width="6"><circle cy="-142" r="12"/><circle cy="142" r="12"/><circle cx="-82" cy="-119" r="10"/><circle cx="82" cy="-119" r="10"/></g>
+  </g>
+</svg>

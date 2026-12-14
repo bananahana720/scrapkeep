@@ -36,6 +36,7 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ChasePlate := preload("res://src/ui/chase_plate.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const VictorySeal := preload("res://src/ui/victory_seal.gd")
+const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 
 
 const FADE_IN := 0.3
@@ -75,6 +76,7 @@ const MEMO_SERIAL := 48
 
 var game
 var _victory_boss := {}
+var _victory_trophy := ""
 var _seal: VictorySeal
 var _veil_wait := 0.0
 var _still_wait := false
@@ -294,7 +296,9 @@ func setup(game_ref) -> void:
 	_latch_cue.visible = false
 	add_child(_latch_cue)
 	game.events.flow_changed.connect(_on_flow_changed)
-	game.events.run_started.connect(func(_class_id): _victory_boss = {})
+	game.events.run_started.connect(func(_class_id):
+		_victory_boss = {}
+		_victory_trophy = "")
 	if game.run_moments != null:
 		game.run_moments.page_ready.connect(_show_comic_page)
 
@@ -506,21 +510,25 @@ func _on_flow_changed(state: String) -> void:
 			if game.flow.can_replay_final_stage():
 				_action("replay", "key_t", "Replay stage %d" % game.ctx.stages.local(game.flow.final_stage()))
 			_guard = CLICK_GUARD
+		"lap":
+			if _victory_trophy != "" and is_instance_valid(game.flow.lap):
+				game.flow.lap.pin_trophy(_victory_trophy)
 		"victory":
 			var boss := _beaten_boss()
 			_victory_boss = boss
-			if VictorySeal.awarded(game.run.parts, boss):
-				_seal = VictorySeal.new()
+			_victory_trophy = RewardCeremony.victory_trophy(game.ctx)
+			if _victory_trophy != "":
+				_seal = VictorySeal.new(_victory_trophy)
 				_veil.add_child(_seal)
 			_show(String(boss.get("title", "BOSS ROUTED")), EventKinds.color("boss_defeated"), String(boss.get("victory", "")))
 			_mark.text = String(boss.get("stamp", ""))
-			if _mark.text != "":
+			if _mark.text != "" and _seal == null:
 				_mark.visible = true
 				_stamp(_mark)
 		"summary":
 			var body := String(game.run.summary()["class"])
-			if game.flow.run_won and VictorySeal.earned(game.run.parts):
-				_seal = VictorySeal.new()
+			if game.flow.run_won and _victory_trophy != "":
+				_seal = VictorySeal.new(_victory_trophy)
 				_veil.add_child(_seal)
 				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and game.camera != null and not game.camera.reduced_motion)
 			var memo := ""

@@ -74,7 +74,6 @@ var _dropping := 0
 var _drop_left := 0.0
 var _dropped_at := -INF
 var _breach_floors := {}
-var _dress
 var _arena_dress
 var attacks: Array = []
 var landings: Array = []

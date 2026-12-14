@@ -1,6 +1,5 @@
 extends Control
 
-const BossRules := preload("res://src/boss/boss_rules.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Crest := preload("res://src/ui/crest_ceremony.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -14,17 +13,11 @@ const REVEAL_DELAY := 0.23
 
 var _slot: Control
 var _elapsed := 0.0
+var trophy: String
 
 
-static func earned(parts: Array) -> bool:
-	return BossRules.CREST_PART in parts
-
-
-static func awarded(parts: Array, boss: Dictionary) -> bool:
-	return earned(parts) and boss.get("kind") == Parts.token(BossRules.CREST_PART).boss
-
-
-func _init() -> void:
+func _init(award: String) -> void:
+	trophy = award
 	name = "VictorySeal"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,7 +69,7 @@ static func placement(screen: Vector2, space: Rect2, elapsed: float) -> Rect2:
 func _draw() -> void:
 	if _slot == null:
 		draw_texture_rect(Crest.GLOW, Rect2(size * Vector2(-0.2, 0.47), size * Vector2(1.4, 0.7)), false, Color(Crest.INK, 0.96))
-		Crest.seal(self, Crest.dock(size), -1.0)
+		Crest.seal(self, Crest.dock(size), -1.0, trophy)
 		return
 	var space := _slot.get_global_rect()
 	var fit := minf(space.size.x / CLOTH.x, space.size.y / CLOTH.y)
@@ -85,8 +78,8 @@ func _draw() -> void:
 	var show := smoothstep(0.16, TRAVEL, _elapsed)
 	var at := space.get_center() + Vector2.DOWN * (1.0 - show) * 34.0 * fit
 	draw_texture_rect(PENNANT, Rect2(at - CLOTH * fit * 0.5, CLOTH * fit), false, Color(Color.WHITE, show))
-	var words := Parts.display_name(BossRules.CREST_PART).to_upper()
+	var words := Parts.display_name(trophy).to_upper()
 	var label := at + Vector2(-140, 69) * fit
 	draw_string(UiFonts.face(UiTokens.Hand.KEEPER), label, words, HORIZONTAL_ALIGNMENT_CENTER, 280 * fit,
 		maxi(UiTokens.CAPTION, roundi(24 * fit)), Color(Crest.IVORY, show))
-	Crest.seal(self, placement(size, space, _elapsed), _elapsed - TRAVEL)
+	Crest.seal(self, placement(size, space, _elapsed), _elapsed - TRAVEL, trophy)

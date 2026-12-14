@@ -23,6 +23,7 @@ var state := IDLE
 var clock := 0.0
 var pad: StaticBody3D
 var warden: Node3D
+var _dress
 var _posture_seen: Array = []
 var _phase_started := 0.0
 var _phase_open_at := 0.0
@@ -423,6 +424,14 @@ func _place_ball(center: Vector3, entry_velocity: Vector3) -> void:
 	ctx.player.reset_to(at, heading * flat)
 	if ctx.camera != null and ctx.camera.has_method("snap"):
 		ctx.camera.snap(heading)
+
+
+func routed() -> bool:
+	return state == DEFEATED
+
+
+func fallen_kit() -> Node3D:
+	return _dress.kit if routed() and is_instance_valid(_dress) and is_instance_valid(_dress.kit) else null
 
 
 func _on_warden_died(_at: Vector3, _scrap: int) -> void:
