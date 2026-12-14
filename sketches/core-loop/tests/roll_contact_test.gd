@@ -83,6 +83,8 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 		if contact.step(dt, at, state):
 			starts += 1
 	t.eq(label + "one continuous wake", starts, 1)
+	t.check(label + "a settled shadow stays under a moving shell", contact.visible and contact.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS)
+		and is_equal_approx(contact.size.x, width) and is_equal_approx(contact.modulate.a, strength))
 	t.check(label + "the wake leaves the point of contact", dust.visible and dust.global_position.is_equal_approx(at - Vector3.UP * Tuning.RADIUS))
 	state.grounded = false
 	var above := at + Vector3.UP * 2.0
@@ -111,9 +113,10 @@ func _flight(hz: int, contact: RollContact, dust: GPUParticles3D) -> void:
 		contact.step(dt, at, state)
 	t.near(label + "settled after 0.2 s", contact.size.x, width)
 	state.grounded = false
-	contact.step(dt, at, state)
+	contact.step(dt, at + Vector3.LEFT * (FLOOR_HALF + Tuning.RADIUS), state)
 	state.grounded = true
 	contact.step(dt, at, state)
+	t.check(label + "a one-frame gap cannot leave the shadow hidden", contact.visible)
 	t.near(label + "one missed contact cannot pulse", contact.size.x, width)
 	state.contact_normal = Vector3(0.6, 0.8, 0.0)
 	state.velocity = Vector3.FORWARD * 22.0

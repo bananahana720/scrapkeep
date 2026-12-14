@@ -12,7 +12,7 @@ const RADIAL_MASKS_PATH := "res://assets/textures/fx/nb3_fx_radial_masks.png"
 const WIND_RIBBON_PATH := "res://assets/textures/fx/nb3_fx_wind_ribbon.png"
 
 const SPECS := {
-	"roll_dust": {"pool": 1, "max": 64, "life": 0.4, "speed": [0.0, 0.0], "spread": 0.0, "gravity": -2.0,
+	"roll_dust": {"pool": 1, "max": 48, "life": 0.4, "speed": [0.0, 0.0], "spin": 0.0, "spread": 0.0, "gravity": -2.0,
 		"size": 0.52, "scale": [0.55, 1.4], "colour": "SANDSTONE", "attach": "ball", "blend": "mix", "shape": "point"},
 	"spark_core": {"pool": 4, "max": 24, "life": 0.3, "speed": [8.0, 16.0], "spread": 180.0, "gravity": -12.0,
 		"size": Vector3(0.1, 0.1, 0.5), "colour": "row", "attach": "world", "blend": "mix", "shape": "point", "align": true},

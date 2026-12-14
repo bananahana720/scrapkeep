@@ -13,8 +13,11 @@ const EMIT := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOC
 
 var _ray := PhysicsRayQueryParameters3D.new()
 var _dust: GPUParticles3D
+var _min_speed: float
+var _rate: float
 var _air := 0.0
 var _press := 0.0
+var _settled := false
 var _tail := 0.0
 var _rolling := false
 var _carry := 0.0
@@ -35,6 +38,9 @@ func _init(dust: GPUParticles3D) -> void:
 	shade.gradient.colors = PackedColorArray([Color.BLACK, Color.BLACK, Color(0, 0, 0, 0.8), Color(0, 0, 0, 0.2), Color.TRANSPARENT])
 	texture_albedo = shade
 	normal_fade = 0.6
+	var row := EventKinds.juice("rolling")
+	_min_speed = row["min_speed"]
+	_rate = row["fx"]["roll_dust"]
 	_dust = dust
 	_dust.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_dust.fixed_fps = 0
@@ -51,6 +57,7 @@ func clear() -> void:
 	visible = false
 	_air = 0.0
 	_press = 0.0
+	_settled = false
 	_rolling = false
 	_tail = 0.0
 	_carry = 0.0
@@ -86,21 +93,24 @@ func step(delta: float, at: Vector3, state: BallState) -> bool:
 
 
 func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
+	global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), point)
+	visible = true
+	# A settled shadow moves with the shell without resizing the decal on each frame.
+	var settled := gap == 0.0 and _press == 0.0
+	if settled and _settled:
+		return
+	_settled = settled
 	var weight := smoothstep(0.0, SETTLE, _press)
 	var width := 2.95 - 0.65 * weight + 1.35 * smoothstep(0.0, 3.0, gap)
 	var strength := (0.84 + 0.15 * weight) * (1.0 - 0.6 * smoothstep(0.0, 2.3, gap))
 	strength *= 1.0 - smoothstep(1.0, REACH, gap)
-	global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), point)
 	size = Vector3(width, 0.6, width)
 	modulate = Color(1, 1, 1, strength)
-	visible = true
 
 
 func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> bool:
-	var row := EventKinds.juice("rolling")
 	var speed := velocity.length()
-	var minimum: float = row["min_speed"]
-	if speed < minimum:
+	if speed < _min_speed:
 		_rolling = false
 		_tail = maxf(0.0, _tail - delta)
 		_dust.visible = _tail > 0.00001
@@ -112,8 +122,8 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3) -> 
 	_rolling = true
 	_tail = _dust.lifetime
 	var across := normal.cross(velocity).normalized()
-	var drive := minf(speed / (minimum * 2.0), 1.0)
-	var count := float(row["fx"]["roll_dust"]) * drive * minf(delta, 0.1)
+	var drive := minf(speed / (_min_speed * 2.0), 1.0)
+	var count := _rate * drive * minf(delta, 0.1)
 	# Space sub-frame births along the contact path, even on a slow frame.
 	if start:
 		_carry = 1.0
