@@ -20,6 +20,7 @@ const CUTS := [
 var _source := Rect2()
 var _socket := Rect2()
 var _target := Rect2()
+var _rail := 0.0
 var _picture: Texture2D
 var _mark: Texture2D
 var _ink := Color.WHITE
@@ -32,12 +33,16 @@ func _init() -> void:
 	hide()
 
 
-func launch(card: Control, emblem: Dictionary, destination: Rect2) -> float:
+func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vector2.INF) -> float:
 	var local := get_global_transform_with_canvas().affine_inverse()
 	var from := local * card.get_global_transform_with_canvas()
 	_source = from * Rect2(Vector2.ZERO, card.size)
 	_socket = from * emblem.rect
 	_target = local * destination if destination.has_area() else Rect2()
+	# Bank around the shell and enter the socket from the side closest to it.
+	var centre := (local * ball).x if ball.is_finite() else size.x * 0.5
+	var side := -1.0 if _target.get_center().x < centre else 1.0
+	_rail = clampf(centre + side * size.y * 0.4, _socket.size.x, maxf(_socket.size.x, size.x - _socket.size.x))
 	_picture = emblem.get("picture")
 	_mark = emblem.texture
 	_ink = emblem.ink
@@ -125,8 +130,7 @@ func _burst(at: Vector2, t: float, radius: float) -> void:
 func _path(u: float) -> Vector2:
 	var from := _source.get_center() + (_socket.get_center() - _source.get_center()) * POP
 	var to := _target.get_center()
-	var elbow := Vector2(to.x, from.y - 110.0)
-	return from.lerp(elbow, u).lerp(elbow.lerp(to, u), u)
+	return from.bezier_interpolate(Vector2(_rail, from.y - 130.0), Vector2(_rail, to.y + 35.0), to, u)
 
 
 func _fly(t: float) -> void:

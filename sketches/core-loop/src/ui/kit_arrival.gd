@@ -1,0 +1,130 @@
+extends Control
+
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
+
+
+const PRIZE := preload("res://assets/ui/kit_prize.svg")
+const MINT := Color("88ffdc")
+const LIFT := 0.16
+const SPLIT := 0.32
+const SETTLE := 0.61
+const SEAL := 86.0
+
+var elapsed := SETTLE
+var origin := Vector2.ZERO
+var _centre := Vector2.ZERO
+
+
+func _init() -> void:
+	accessibility_name = "Paused"
+	custom_minimum_size = Vector2(320, 70)
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z_index = 1
+
+
+func launch(player) -> void:
+	var view := get_viewport()
+	var screen := view.get_visible_rect()
+	_centre = screen.get_center()
+	origin = _centre + Vector2.DOWN * screen.size.y * 0.15
+	var camera := view.get_camera_3d()
+	if player != null and camera != null:
+		var ball: Vector3 = player.shown_position()
+		if not camera.is_position_behind(ball):
+			var point := camera.unproject_position(ball)
+			if screen.has_point(point):
+				origin = point
+	elapsed = SETTLE if UiTokens.reduced_motion else 0.0
+	modulate.a = 1.0
+	queue_redraw()
+
+
+func advance(delta: float) -> void:
+	if elapsed < SETTLE:
+		elapsed = SETTLE if UiTokens.reduced_motion else minf(SETTLE, elapsed + delta)
+		queue_redraw()
+
+
+func opening() -> bool:
+	return elapsed < SETTLE
+
+
+func spread() -> float:
+	return clampf(inverse_lerp(SPLIT, SETTLE, elapsed), 0.0, 1.0)
+
+
+func _draw() -> void:
+	var seat := size * 0.5
+	var at := seat
+	var side := SEAL
+	if opening():
+		var local := get_global_transform_with_canvas().affine_inverse()
+		var start := local * origin
+		var mid := local * _centre
+		var rise := clampf(elapsed / LIFT, 0.0, 1.0)
+		var lift := 1.0 - pow(1.0 - rise, 3.0)
+		var deal := smoothstep(SPLIT, SETTLE, elapsed)
+		at = start.lerp(mid, lift).lerp(seat, deal)
+		side = lerpf(lerpf(40.0, 197.0, lift) + 22.0 * sin(PI * rise), SEAL, deal)
+		_burst(start, at, side, deal)
+	var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	if spread() > 0.48:
+		_rails(seat, smoothstep(0.48, 1.0, spread()))
+	draw_texture_rect(PRIZE, rect, false)
+	if opening() and elapsed > 0.08 and elapsed < SPLIT:
+		var lit := sin(PI * inverse_lerp(0.08, SPLIT, elapsed))
+		var origin_px := at - Vector2(0.26, 0.265) * side
+		var glow := Vector2.ONE * (0.32 * side * lit)
+		draw_texture_rect(KitArt.GLOW, Rect2(origin_px - glow, glow * 2.0), false, Color(Palette.SODIUM, FlashGuard.alpha(lit)))
+		for i in 4:
+			var arm := Vector2.from_angle(PI * i * 0.5 + 0.21)
+			var wing := arm.orthogonal() * 5.0 * lit
+			var tip := origin_px + arm * side * (0.25 if i % 2 == 1 else 0.37) * lit
+			draw_colored_polygon(PackedVector2Array([origin_px - wing, tip, origin_px + wing]), Color(Palette.LEDGER_CREAM, FlashGuard.info(lit)))
+
+
+func _burst(start: Vector2, at: Vector2, side: float, deal: float) -> void:
+	var impact := 1.0 - smoothstep(0.04, 0.26, elapsed)
+	var fade := 1.0 - deal
+	var radius := side * 1.48
+	var light := Rect2(at - Vector2.ONE * radius, Vector2.ONE * 2.0 * radius)
+	draw_texture_rect(KitArt.GLOW, light, false, Color(MINT, FlashGuard.alpha(0.84 * fade)))
+	if impact > 0.0:
+		var ray := Vector2(18.0 * impact, 0)
+		var head := at + Vector2.UP * 400.0 * impact
+		for sign_x in [-1.0, 1.0]:
+			var offset := Vector2.RIGHT * 47.0 * float(sign_x) * (1.4 - impact)
+			var beam := at + offset + Vector2.UP * 290.0 * impact
+			var gold := Color(Palette.SODIUM if sign_x > 0 else MINT, FlashGuard.alpha(impact * 0.65))
+			draw_colored_polygon(PackedVector2Array([beam, at + offset * 0.65, at + offset * 1.45]), gold)
+		draw_colored_polygon(PackedVector2Array([head, at - ray, at + ray]), Color(MINT, FlashGuard.alpha(impact)))
+		draw_line(start, head, Color(Palette.LEDGER_CREAM, FlashGuard.info(impact)), 6.0, true)
+		var ring := 22.0 + 185.0 * (1.0 - impact)
+		draw_arc(start, ring, 0.0, TAU, 60, Color(Palette.SODIUM, FlashGuard.info(impact)), 8.0 * impact + 1.0, true)
+	var wave := 1.0 - pow(1.0 - clampf(elapsed / 0.43, 0.0, 1.0), 3.0)
+	var r := 47.0 + 90.0 * wave + 192.0 * deal
+	for i in 8:
+		var a := i * TAU / 8.0 + 1.2 * wave
+		draw_arc(at, r, a, a + 0.58, 10, Color(MINT, FlashGuard.info(0.78 * fade)), 3.0, true)
+	for i in 30:
+		var aim := Vector2.from_angle(TAU * (i + 0.17 * (i % 4)) / 30.0)
+		var offset := (i * 17 % 13) / 12.0
+		var tip := at + aim * (r + wave * (22.0 + 131.0 * offset))
+		var wing := aim.orthogonal() * (2.0 + 5.0 * offset) * fade
+		var tail := tip - aim * (12.0 + 55.0 * (impact + deal)) * (0.5 + offset)
+		var ink := Palette.LEDGER_CREAM if i % 3 == 0 else Palette.SODIUM if i % 3 == 1 else MINT
+		draw_colored_polygon(PackedVector2Array([tail, tip - wing, tip + aim * 12.0, tip + wing]), Color(ink, FlashGuard.info(fade)))
+
+
+func _rails(at: Vector2, t: float) -> void:
+	var edge := Color(Palette.SODIUM, t)
+	for side in [-1.0, 1.0]:
+		var near: Vector2 = at + Vector2(side * 44.0, 0)
+		var end: Vector2 = near + Vector2(side * 104.0 * t, 0)
+		draw_line(near, end, edge, 2.0, true)
+		draw_line(near + Vector2.DOWN * 5, near.lerp(end, 0.66) + Vector2.DOWN * 5, Color(Palette.COPPER, t), 2.0, true)
+		draw_colored_polygon(PackedVector2Array([end + Vector2.LEFT * 6, end + Vector2.DOWN * 5, end + Vector2.RIGHT * 6, end + Vector2.UP * 5]), edge)

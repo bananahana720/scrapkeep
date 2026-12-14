@@ -7,6 +7,7 @@ const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
+const CrewTicket := preload("res://src/presentation/crew_ticket.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
@@ -195,6 +196,12 @@ func _process(delta: float) -> void:
 	var paused := get_tree().paused or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
 	if _layer.visible == paused:
 		_layer.visible = not paused
+		# _start builds the ticket at time zero, while Drive can still hold it
+		# completely offstage. Only fold a line the player has actually seen.
+		if paused and clock > 0.0:
+			for entry in _live:
+				if entry.node is CrewTicket:
+					entry.node.fold()
 	if not paused and playing:
 		advance(delta)
 
@@ -251,6 +258,8 @@ func advance(delta: float) -> void:
 	for entry in _live.duplicate():
 		if clock >= float(entry.end):
 			_drop(entry)
+		elif entry.node is CrewTicket:
+			entry.node.advance(clock, reduced_motion)
 		elif String(entry.piece.kind) == "sfx_word" and is_instance_valid(entry.node) and entry.node.visible:
 			_place_word(entry.node, entry.piece)
 		elif String(entry.piece.kind) == "stamp" and entry.piece.has("anchor"):
@@ -455,6 +464,13 @@ func _ticket(piece: Dictionary) -> Control:
 	var s := _scale()
 	var width := floorf(minf(424.0 * s, _column_right() - at.x))
 	var size := maxi(WordBudget.CAPTION_MIN_PX, roundi(21.0 * s))
+	if id == "cold_open":
+		var crew_size := maxi(WordBudget.CAPTION_MIN_PX, roundi(24.0 * s))
+		var line := _label(piece.text, crew_size, Palette.LEDGER_CREAM) if piece.kind == "caption" else null
+		var crew := CrewTicket.new(line, width, maxf(44.0, roundf(64.0 * s)))
+		_overlay.add_child(crew)
+		_seat(crew, at)
+		return crew
 	var stamp := _colour(piece.colour)
 	var ticket := VBoxContainer.new()
 	ticket.name = "ShiftTicket"

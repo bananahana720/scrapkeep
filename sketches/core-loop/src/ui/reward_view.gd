@@ -9,6 +9,9 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
 
@@ -56,7 +59,13 @@ static func rim_pop(t: float, land_s: float, reduced := false) -> float:
 	return maxf(0.0, 1.0 - d)
 
 var now := 0
-var card := {}
+var _starter := {}
+var card := {}:
+	set(value):
+		card = value
+		_starter = {}
+		if not card.get("ceremony", false) and card.get("find", {}).get("source", "") == StartPicks.SOURCE:
+			_starter = PartCard.for_id(card.part)
 var ceremony := {}
 var flashes: Array = []
 
@@ -110,6 +119,10 @@ func drawn_words() -> PackedStringArray:
 
 func busy() -> bool:
 	return not card.is_empty() or not ceremony.is_empty() or not flashes.is_empty()
+
+
+func starter_mark() -> Texture2D:
+	return _starter.get("mark")
 
 
 var _rv_accum := 0.0
@@ -194,7 +207,13 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	_plate(Rect2(Vector2.ZERO, CARD), tint, int(card.get("seed", 1)), alpha, rpop, rarity != "common")
 	var own := Vector2(48.0, 52.0)
 	var pop := 1.0 if rm else 1.0 + 0.22 * maxf(0.0, 1.0 - absf(t - land_s) / FOCUS_SNAP_S)
-	_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
+	if starter_mark() != null:
+		var side := Vector2.ONE * 62.0 * pop
+		var socket := Rect2(own - side * 0.5, side)
+		UiDraw.pill(self, socket, Palette.CHARCOAL, _starter.ink, alpha)
+		draw_texture_rect(starter_mark(), socket.grow(-3.0), false, Color(Color.WHITE, alpha))
+	else:
+		_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
 	if String(card.get("element_icon", "")) != "":
 		var e := String(card["element_icon"])
 		draw_texture_rect(Icons.texture(e), Rect2(own + Vector2(12.0, 10.0), Vector2(22.0, 22.0)), false, _faded(Icons.tint(e, Palette.SAND), alpha))

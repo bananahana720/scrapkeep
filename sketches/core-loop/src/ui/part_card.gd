@@ -19,8 +19,12 @@ const FRAMES := {
 }
 
 
+static func for_id(id: String) -> Dictionary:
+	return Art.face(FRAMES[id]) if FRAMES.has(id) else {}
+
+
 static func face(item: Dictionary) -> Dictionary:
-	var art := Art.face(FRAMES[item.id])
+	var art := for_id(item.id)
 	var part := Parts.row(item.part) if item.has("part") else {}
 	art["effect"] = _effect(item, part)
 	art["extra"] = ""

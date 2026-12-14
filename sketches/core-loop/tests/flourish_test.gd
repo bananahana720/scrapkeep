@@ -60,12 +60,37 @@ func _run() -> void:
 	_t.check("10 presentation builds the player", player is FlourishPlayer, str(player))
 	_stage_name_once()
 	await _live(player)
+	_ticket_timing(player)
 	await _sweep(player)
 	await _order(player)
 	await _hooks(player)
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())
+
+
+func _ticket_timing(player) -> void:
+	var saved := FlourishPlayer.reduced_motion
+	for hz in [60, 90, 120]:
+		for calm in [false, true]:
+			FlourishPlayer.reduced_motion = calm
+			player.play("cold_open", SEED, {}, "full")
+			var crew = player.live_nodes()[0]
+			var badge: Rect2 = crew.badge_rect()
+			var before: float = crew.size.x
+			var dt: float = 1.0 / hz
+			var folding := false
+			var ticks := 0
+			while crew.size.x > badge.size.x and ticks < hz * 3:
+				player.advance(dt)
+				ticks += 1
+				folding = folding or (crew.size.x < before and crew.size.x > badge.size.x)
+			var span: float = crew.READ + (0.0 if calm else crew.FOLD)
+			_t.check("at %d Hz a crew line folds once, still %s" % [hz, calm],
+				before > badge.size.x and folding != calm and absf(ticks * dt - span) <= dt + 0.0001
+				and crew.size.x == badge.size.x, "%.3fs" % (ticks * dt))
+			player.stop_all()
+	FlourishPlayer.reduced_motion = saved
 
 
 func _rows() -> void:
@@ -196,8 +221,8 @@ func _live(player) -> void:
 		var bounds: Rect2 = node.get_global_rect()
 		ticket = ticket.merge(bounds) if ticket.has_area() else bounds
 	_t.check("one shift ticket keeps the lane ahead of the ball clear",
-		player.live_kinds() == ["caption"] and lines.size() == 3 and lines[0] == "PUMP CREW"
-		and lines[1] == "CLOCKED IN" and lines[2] in Rows.pieces("cold_open", false)[0].text
+		player.live_kinds() == ["caption"] and lines.size() == 1 and lines[0] in Rows.pieces("cold_open", false)[0].text
+		and player.live_nodes()[0].accessibility_name == "Pump Crew"
 		and ticket.end.x <= size.x * 0.34 and ticket.size.y <= size.y * 0.17,
 		"%s at %s" % [player.live_kinds(), ticket])
 	var clashes: Array = []
@@ -208,14 +233,18 @@ func _live(player) -> void:
 		for band in ["top", "toasts", "prompts", "bottom"]:
 			if rect.intersects(ScreenRegions.rect(band, size)):
 				clashes.append("%s over %s" % [node.name, band])
-	_t.check("43 nothing over the top, toast, prompts or bottom bands", clashes.is_empty() and player.live_nodes().size() == 1 and lines.size() == 3,
+	_t.check("43 nothing over the top, toast, prompts or bottom bands", clashes.is_empty() and player.live_nodes().size() == 1 and lines.size() == 1,
 		"%d pieces; %s" % [player.live_nodes().size(), clashes])
 	paused = true
 	var before: float = player.clock
 	await _frames(3)
 	_t.check("44 a paused tree hides the row and stops its clock", not player._layer.visible and player.clock == before, "clock %.3f -> %.3f" % [before, player.clock])
 	paused = false
-	await _frames(1)
+	await _frames(2)
+	var resumed = player.live_nodes()[0]
+	_t.check("44b after a pause only the crew helmet returns", resumed.is_visible_in_tree()
+		and resumed.size.x == resumed.badge_rect().size.x and resumed.size.x < ticket.size.x
+		and not resumed.find_children("*", "Label", true, false).any(func(label): return label.is_visible_in_tree()))
 	player.stop_all()
 	_t.check("42b a full row cut before SEEN_SHARE stays unseen", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	_game.run.set_meta("flourishes", [])
@@ -343,14 +372,12 @@ func _order(player) -> void:
 	player.play("cold_open", SEED, {}, "full")
 	player.advance(1.5)
 	await _frames(6)
-	var header: Array[Rect2] = []
-	for node in player.live_nodes():
-		for label in node.find_children("*", "Label", true, false):
-			if label.is_visible_in_tree() and label.text in ["PUMP CREW", "CLOCKED IN"]:
-				header.append(label.get_parent().get_global_rect())
-	_t.check("68 the stamp and crew fields stay separate beside the pick card",
-		header.size() == 2 and header[0].has_area() and header[1].has_area()
-		and not header[0].intersects(header[1]), str(header))
+	var crew = player.live_nodes()[0]
+	var caption: Label = crew.find_child("*", true, false)
+	var badge: Rect2 = crew.badge_rect()
+	_t.check("68 the helmet and the crew line fit separately beside the pick card",
+		badge.has_area() and caption.is_visible_in_tree() and not badge.intersects(caption.get_rect())
+		and Rect2(Vector2.ZERO, crew.size).encloses(caption.get_rect()), str(caption.get_rect()))
 	player.stop_all()
 	layer.free()
 

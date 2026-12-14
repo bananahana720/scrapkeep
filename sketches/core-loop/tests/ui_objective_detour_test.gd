@@ -76,6 +76,11 @@ func _run() -> void:
 	_t.check("the plate draws the goal and the detour", drawn.has(Objectives.words("find_warden")) and drawn.has("Free the runner"), str(drawn))
 	_t.near("the detour row is drawn dim, at the quiet alpha", view.detour_ink().a, Interactables.color("ally").a * UiTokens.QUIET_ALPHA, 0.001)
 	_t.check("the plate grows by the detour row", view.extent().y > view.ICON, str(view.extent()))
+	var rows: Array = view.row_rects()
+	_t.check("both distances have air above and below, with distinct route and detour shapes",
+		rows.size() == 2 and rows[1].position.y >= rows[0].end.y + 3.0 and rows[1].position.x > rows[0].position.x
+		and rows[0].size.y - view.FONT >= 16 and rows[1].size.y - view.DETOUR_FONT >= 16
+		and rows[1].end.x == rows[0].end.x and rows[1].end.y + 12.0 <= 720.0 * 0.14, str(rows))
 	var choices := _side_arrows()
 	_t.check("the road points to the named cage alone", choices.size() == 1 and choices[0].icon == detour.icon, str(choices.size()))
 	var targets := _cage_targets()

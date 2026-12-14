@@ -5,6 +5,8 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const KitArrival := preload("res://src/ui/kit_arrival.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const KitTransfer := preload("res://src/ui/kit_transfer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
@@ -26,6 +28,7 @@ func _run() -> void:
 	for pilot in ["pylon_engineer", "line_splicer"]:
 		_offer(pilot)
 	await _switch_device()
+	await _deal()
 	Glyphs.device = device
 	quit(_t.verdict())
 
@@ -50,6 +53,50 @@ func _switch_device() -> void:
 	await process_frame
 	_t.check("returning to keys restores both numbers and escape without moving focus",
 		cards[0].drawn_words()[0] == "1" and cards[1].drawn_words()[0] == "2" and pick.later_button().key == "key_esc" and pick.focused_index() == 1)
+	pick.free()
+
+
+func _deal() -> void:
+	var still := UiTokens.reduced_motion
+	var pilot := "pylon_engineer"
+	var tree := UpgradeTree.new()
+	tree.reset(pilot)
+	var pair := tree.offered(pilot, 1)
+	var pick := TreePick.new()
+	root.add_child(pick)
+	for hz in [60, 90, 120]:
+		UiTokens.reduced_motion = false
+		pick.open(pilot, 1, pair, [], Palette.ARC)
+		pick.set_process(false)
+		await process_frame
+		await process_frame
+		var cards := pick.cards()
+		var seal := pick.prize()
+		var dt: float = 1.0 / hz
+		var frames := 0
+		var alone := 0
+		var spreading := 0
+		var live := true
+		while seal.opening() and frames < hz:
+			frames += 1
+			pick._process(dt)
+			if seal.elapsed >= KitArrival.LIFT and seal.elapsed < KitArrival.SPLIT and cards[0].modulate.a == 0.0 and cards[1].modulate.a == 0.0:
+				alone += 1
+			if cards[0].modulate.a > 0.0 and cards[0].scale.x < 0.9:
+				var left: Control = cards[0]
+				var right: Control = cards[1]
+				if (left.position + left.pivot_offset).is_equal_approx(right.position + right.pivot_offset):
+					spreading += 1
+			live = live and not cards[0].disabled and not cards[1].disabled and pick.focused_index() == 0
+		_t.check("at %d Hz a single prize holds then deals two live cards from the seam" % hz, live and alone * dt >= 0.12
+			and spreading > 2 and absf(frames * dt - KitArrival.SETTLE) <= dt + 0.0001
+			and cards.all(func(card): return card.scale == Vector2.ONE and card.rotation == 0.0 and card.modulate.a == 1.0),
+			"%d ticks, %d held, %d spreading" % [frames, alone, spreading])
+	UiTokens.reduced_motion = true
+	pick.open(pilot, 1, pair, [], Palette.ARC)
+	_t.check("still mode shows the seal and both choices at full size immediately", not pick.prize().opening()
+		and pick.cards().all(func(card): return card.modulate.a == 1.0 and card.scale == Vector2.ONE and not card.disabled))
+	UiTokens.reduced_motion = still
 	pick.free()
 
 
@@ -97,6 +144,8 @@ func _offer(pilot: String) -> void:
 		_t.check(pilot + " targets the fitted socket through HUD scaling", socket.has_area() and socket.get_center().distance_to(
 			bar.get_global_transform_with_canvas() * bar.slot_rects()[AbilityState.WEAPON].get_center()) <= 5.0, str(socket))
 		_flight(card, socket)
+		if card == left and pilot == "pylon_engineer":
+			_pulse(bar)
 	left.free()
 	right.free()
 	bar.free()
@@ -142,3 +191,19 @@ func _flight(card: Control, target: Rect2) -> void:
 	_t.check("no empty flight after the shards clear before the HUD is ready",
 		not transfer.visible and burst > 0.0 and burst <= KitTransfer.DURATION * KitTransfer.BREAK_END)
 	transfer.free()
+
+
+func _pulse(bar: AbilityBar) -> void:
+	var still := UiTokens.reduced_motion
+	for hz in [60, 90, 120]:
+		for calm in [false, true]:
+			UiTokens.reduced_motion = calm
+			var ticks := 0
+			var lit := bar.confirm_fit(AbilityState.WEAPON, Palette.ARC)
+			while bar.fitted_slot() == AbilityState.WEAPON and ticks < hz:
+				ticks += 1
+				bar.step(1.0 / hz)
+			_t.check("at %d Hz, still %s, the chosen socket clears in one short beat" % [hz, calm],
+				lit and absf(float(ticks) / hz - AbilityBar.FIT_SECONDS) <= 1.0 / hz + 0.0001
+				and AbilityBar.FIT_SECONDS < 0.5 and bar.fitted_slot().is_empty())
+	UiTokens.reduced_motion = still

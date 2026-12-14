@@ -19,6 +19,7 @@ const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
+const FIT_SECONDS := 0.42
 const SWEEP_STEP := TAU / 64.0
 const NUMBERED := 3
 const CHIP_SCALE := 0.75
@@ -66,6 +67,9 @@ var _pointed := ""
 var _clock := 0.0
 var _hidden: Array[String] = []
 var _pulses := {}
+var _fitted := ""
+var _fit_left := 0.0
+var _fit_ink := Color.WHITE
 var _last_state := {}
 var _shown: Array = []
 var _was_pulsing := false
@@ -263,6 +267,27 @@ func pulse_left(id: String) -> float:
 	return _pulses.get(id, 0.0)
 
 
+func fitted_slot() -> String:
+	return _fitted
+
+
+func confirm_fit(slot: String, ink: Color) -> bool:
+	if slot.is_empty() or not socket_on_screen(slot).has_area():
+		return false
+	_fitted = slot
+	_fit_left = FIT_SECONDS
+	_fit_ink = ink
+	queue_redraw()
+	return true
+
+
+func clear_fit() -> void:
+	if _fitted != "":
+		_fitted = ""
+		_fit_left = 0.0
+		queue_redraw()
+
+
 func cooldown_refunded(record: Dictionary) -> void:
 	if record.get("kind", "") != "cooldown_refunded":
 		return
@@ -368,6 +393,12 @@ func slot_look(entry: Dictionary) -> Dictionary:
 
 func step(delta: float) -> void:
 	_step_refunds(delta)
+	if _fit_left > 0.0:
+		_fit_left -= delta
+		if _fit_left <= 0.0:
+			clear_fit()
+		elif not reduced_motion and not UiTokens.reduced_motion:
+			queue_redraw()
 	_clock += delta
 	for id in _pulses.keys():
 		_pulses[id] = maxf(0.0, _pulses[id] - delta)
@@ -467,9 +498,27 @@ func _draw() -> void:
 		_draw_socket(rect, entry)
 		items.append([entry, rect, CHIP_SCALE if is_chip(entry) else 1.0])
 	_draw_slot_bodies_batched(items)
+	if _fitted != "":
+		for item in items:
+			if slot_name(item[0]) == _fitted:
+				_draw_fit(item[1])
+				break
 	if not slots.is_empty():
 		_draw_glyph()
 	_draw_pointer()
+
+
+func _draw_fit(rect: Rect2) -> void:
+	var still := reduced_motion or UiTokens.reduced_motion
+	var t := 1.0 - _fit_left / FIT_SECONDS
+	var fade := 1.0 if still else 1.0 - smoothstep(0.4, 1.0, t)
+	var pad := 3.0 if still else 2.5 + 5.5 * sin(t * PI)
+	var ink := Color(_fit_ink.lerp(Palette.LEDGER_CREAM, FlashGuard.whiten(0.45)), fade)
+	for dir in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var tip: Vector2 = rect.get_center() + dir * (rect.size * 0.5 + Vector2.ONE * pad)
+		var cut := PackedVector2Array([tip - Vector2(dir.x * 13, 0), tip, tip - Vector2(0, dir.y * 13)])
+		draw_polyline(cut, Color(UiDraw.OUTLINE, fade), 7.0, true)
+		draw_polyline(cut, ink, 3.5, true)
 
 
 func _draw_socket(rect: Rect2, entry: Dictionary) -> void:

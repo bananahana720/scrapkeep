@@ -163,6 +163,7 @@ var game
 var reticle
 var profile
 var ability_bar
+var _instruments: Control
 var key_glyphs
 var first_steps
 var field_tips
@@ -453,6 +454,7 @@ func setup(game_ref) -> void:
 	profile = UiProfile.new(game.storage_dir)
 
 	var instruments := Control.new()
+	_instruments = instruments
 	instruments.name = "Instruments"
 	instruments.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(instruments)
@@ -1160,6 +1162,8 @@ func toast(text: String, color := Palette.SAND, shape := "diamond", priority := 
 
 func begin_kit_confirmation(mark: Texture2D) -> void:
 	_kit_arriving = mark
+	if ability_bar != null:
+		ability_bar.clear_fit()
 	# A second checkpoint can open before the last confirmation has faded.
 	# Keep secondary finds in order, but only name the kit now flying in.
 	if _toast.has("kit"):
@@ -1172,13 +1176,19 @@ func begin_kit_confirmation(mark: Texture2D) -> void:
 		drop_toast(_held_toast.text)
 
 
-func confirm_kit(text: String, mark: Texture2D, ink: Color) -> void:
+func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	_kit_arriving = null
-	_offer_toast(text, ink, "diamond", 3, -1.0, mark)
+	if ability_bar != null and ability_bar.confirm_fit(slot, ink):
+		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
+		_sync_objective()
+		return
+	# A paired pick or a deal before the sockets exist still needs a receipt.
+	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
 
 
 func kit_confirming() -> bool:
-	return _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit")
+	return _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit") \
+		or (ability_bar != null and ability_bar.fitted_slot() != "")
 
 
 func holding_dialogue() -> bool:
@@ -1186,11 +1196,14 @@ func holding_dialogue() -> bool:
 
 
 func _sync_objective() -> void:
-	_objective.visible = not launch_card.showing() and not kit_confirming() and not first_steps.drive_leads()
+	var in_flight := _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit")
+	_objective.visible = not launch_card.showing() and not in_flight and not first_steps.drive_leads()
 
 
 func _cancel_kit() -> void:
 	_kit_arriving = null
+	if ability_bar != null:
+		ability_bar.clear_fit()
 	_after_kit.clear()
 	if _toast.has("kit") or _toast.has("queued"):
 		drop_toast(_toast.text)
@@ -2305,6 +2318,10 @@ func drop_toast(text: String) -> void:
 
 func quiet(on: bool) -> void:
 	_quiet = on
+	# Leave the socket geometry available for a transfer on the very first frame.
+	for piece in [_instruments, edge_markers, danger_mark, pickup_lines]:
+		if piece != null:
+			piece.modulate.a = 0.0 if on else 1.0
 	if on:
 		for piece in [_heading, _toast_row, _toasts, why_callout, damage_numbers, part_name, _ach_panel, _lore_panel]:
 			if piece != null and piece.visible:
@@ -2323,7 +2340,7 @@ func _step_toast(delta: float) -> void:
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)
 		_held_toast = {}
-	if not _after_kit.is_empty() and _toast.is_empty() and _kit_arriving == null and not launch_card.showing():
+	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_keep_event_line(delta)
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
