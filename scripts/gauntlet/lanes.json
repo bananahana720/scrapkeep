@@ -71,6 +71,46 @@
       "bar": "Super Monkey Ball Banana Rumble; Astro Bot",
       "areas": "pilot models, rigs and reaction clips, ball shell around the pilot",
       "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5.5; cam fov 32; wait 10; kit auto on; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
+    },
+    {
+      "key": "harpoon",
+      "name": "Harpoon, line and winch",
+      "judge": "the harpoon line in play: the throw, the latch on an anchor or an enemy, the line tension and physicality, the reel-in pull or swing, readable anchor points",
+      "bar": "Ratchet & Clank: Rift Apart; Marvel's Spider-Man 2",
+      "areas": "src/movement/harpoon.gd, presentation harpoon and grapple rigs, winch and haul feedback, line VFX and sound cues",
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn plated_brute 1; spawn chaser 2; wait 40; cam high; mark harpoon; press harpoon; wait 30; release harpoon; press winch; wait 45; release winch; press forward 0.6; wait 40; press harpoon; wait 30; release all; wait 25; mark end; quit"
+    },
+    {
+      "key": "enemies",
+      "name": "Enemy look and animation",
+      "judge": "the enemy cast up close in play: silhouettes, materials, idle and walk cycles, attack anticipation and follow-through, personality, readable at gameplay distance",
+      "bar": "Ratchet & Clank: Rift Apart; Astro Bot",
+      "areas": "src/combat enemy models and kits, presentation enemy_gait, enemy_motion, enemy_clips, mecha_motion",
+      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; spawn chaser 2; spawn plated_brute 1; spawn lobber 1; wait 45; cam orbit; mark enemies; wait 180; mark end; quit"
+    },
+    {
+      "key": "camp",
+      "name": "The camp between runs",
+      "judge": "the hub between runs while moving through it: layout, landmarks, characters and ambient life, activities and interactables, a sense of home",
+      "bar": "Hades II; Astro Bot",
+      "areas": "src/world camp_* scripts, camp props and characters, ambient life, camp menu hooks",
+      "script": "seed 7; wait 120; mark camp; press forward 0.5; wait 90; press right 0.4; wait 60; release all; wait 30; mark end; quit"
+    },
+    {
+      "key": "title",
+      "name": "Title and first impression",
+      "judge": "the first seconds of the game: title screen, logo reveal, opening shot, menu composition and motion, the invitation to start",
+      "bar": "Astro Bot; Hades II; Ratchet & Clank: Rift Apart",
+      "areas": "presentation title_intros, title_stage, title_intro_player, opening, ui wordmark and title menus",
+      "script": "seed 7; wait 10; mark title; wait 210; mark end; quit"
+    },
+    {
+      "key": "reward",
+      "name": "Victory and run rewards",
+      "judge": "end-of-run and victory moments: the boss defeat payoff, the reward ceremony, the run summary, a sense of earned payoff",
+      "bar": "Hades II; Astro Bot; Returnal",
+      "areas": "presentation reward_ceremony, victory_lap, ui reward_view, results and summary screens, the victory flow",
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; boss; wait 150; warden break; wait 20; mark reward; wait 210; mark end; quit"
     }
   ]
 }
