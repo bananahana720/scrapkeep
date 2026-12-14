@@ -103,6 +103,70 @@ static func synergy_contact_mesh(tint: Color, teeth: int) -> ArrayMesh:
 	return mesh
 
 
+const VANE_TIPS := {
+	"arc": [Vector2(0.59, 0.25), Vector2(0.47, -0.09), Vector2(1.08, 0.53)],
+	"frost": [Vector2(0.61, 0.22), Vector2(0.56, -0.19), Vector2(1.17, 0.14)],
+	"heat": [Vector2(0.52, 0.27), Vector2(0.69, -0.21), Vector2(1.07, 0.13)],
+	"kinetic": [Vector2(0.73, 0.25), Vector2(0.67, -0.19), Vector2(0.93, 0.25)],
+}
+
+
+static func vane_mesh(form: String) -> ArrayMesh:
+	var key := "vane:" + form
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var surface := _begin()
+	var profile: Array = VANE_TIPS[form]
+	var crown: Vector2 = profile[0]
+	var heel: Vector2 = profile[1]
+	var tip: Vector2 = profile[2]
+	for strand in 2:
+		var head := heel.lerp(tip, 0.68 if strand == 0 else 0.14)
+		for segment in 10:
+			for corner in [0, 1, 2, 2, 1, 3]:
+				var progress := (segment + float(corner >> 1)) / 10.0
+				var across := float(corner % 2) * 2.0 - 1.0
+				var width := (0.132 if strand == 0 else 0.051) * (1.0 - progress)
+				surface.set_uv(Vector2(progress, across))
+				surface.set_color(Color(0.0, float(strand), 0.0, 0.0))
+				surface.add_vertex(Vector3(head.x + width * across, head.y, head.x * 0.31))
+	var ink := Color("171d2b")
+	var root := Vector2(0.06, 0.0)
+	var spine := crown.lerp(heel, 0.53)
+	_vane_face(surface, [root, crown, tip, heel], ink)
+	_vane_face(surface, [root, crown.lerp(spine, 0.12), tip.lerp(spine, 0.06), spine], Color.WHITE, 1.0)
+	_vane_face(surface, [root, spine, tip.lerp(spine, 0.06), heel.lerp(spine, 0.13)], Color("5994bb"), 1.0)
+	_vane_face(surface, [root, crown.lerp(spine, 0.77), tip, spine], Color.WHITE, 2.0)
+	if form == "arc":
+		_vane_face(surface, [Vector2(0.20, -0.07), Vector2(0.51, -0.19), Vector2(0.85, 0.13)], Color.WHITE, 1.0)
+	elif form == "heat":
+		_vane_face(surface, [Vector2(0.26, 0.08), Vector2(0.47, 0.22), Vector2(0.83, 0.41)], Color.WHITE, 1.0)
+	var base := Vector2(-0.23, 0.0)
+	_vane_face(surface, [base, Vector2(0.18, 0.18), Vector2(0.42, 0.11), Vector2(0.29, -0.14), Vector2(0.02, -0.17)], ink)
+	_vane_face(surface, [base, Vector2(0.18, 0.15), Vector2(0.37, 0.10), Vector2(0.26, -0.11), Vector2(0.02, -0.14)], Color("a95028"))
+	_vane_face(surface, [base, Vector2(0.18, 0.15), Vector2(0.37, 0.10), Vector2(0.12, 0.065)], Color("ffcb77"))
+	for stripe in 2:
+		var start := Vector2(0.18 + stripe * 0.078, 0.094)
+		_vane_face(surface, [start, start + Vector2(0.042, -0.01), start - Vector2(0.04, 0.18), start - Vector2(0.076, 0.18)], ink)
+	for layer in [[0.157, ink], [0.132, Color("ffc269")], [0.104, Color("293544")], [0.067, Color.WHITE]]:
+		var points := []
+		for corner in 6:
+			points.append(Vector2.from_angle(TAU * corner / 6.0) * float(layer[0]))
+		_vane_face(surface, points, layer[1], 1.0 if layer[1] == Color.WHITE else 0.0)
+	var mesh := surface.commit()
+	mesh.resource_name = "CraftVane_" + form
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+static func _vane_face(surface: SurfaceTool, points: Array, color: Color, light := 0.0) -> void:
+	for index in range(2, points.size()):
+		for point: Vector2 in [points[0], points[index - 1], points[index]]:
+			surface.set_uv(Vector2(point.x, light))
+			surface.set_color(color.srgb_to_linear())
+			surface.add_vertex(Vector3(point.x, point.y, point.x * 0.31))
+
+
 static func bolt_dart_mesh() -> ArrayMesh:
 	var key := "bolt:fluted_dart"
 	if _mesh_cache.has(key):
