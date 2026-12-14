@@ -548,15 +548,13 @@ class LampPool extends Node3D:
 		return holder.get_node_or_null("LampPool") if holder != null else null
 
 	func setup(spec: Dictionary, stage_root: Node3D, player) -> void:
-		_spec = spec
+		_spec = spec.duplicate()
+		_spec.color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
 		_stage = stage_root
 		_player = player
-		var colour: Color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
 		for i in int(spec.count):
 			var light := OmniLight3D.new()
 			light.name = "Lamp%d" % i
-			light.light_color = colour
-			light.light_energy = spec.energy
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
 			light.shadow_enabled = false
@@ -579,7 +577,11 @@ class LampPool extends Node3D:
 		for i in _lights.size():
 			_lights[i].visible = i < order.size()
 			if i < order.size():
-				_lights[i].global_position = fx.to_global(order[i])
+				var light := _lights[i]
+				var style := fx.lamp_style(order[i], _spec)
+				light.light_color = style.color
+				light.light_energy = style.energy
+				light.global_position = fx.to_global(order[i])
 
 
 class DistrictGrade extends Node3D:

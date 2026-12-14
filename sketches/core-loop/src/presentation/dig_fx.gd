@@ -21,6 +21,7 @@ static func reset_for_tests() -> void:
 var available := false
 var lamp_centres: Array[Vector3] = []
 var lamp_views: Array[MultiMeshInstance3D] = []
+var _lamp_styles := {}
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []
 var skylight_shafts: Array = []
@@ -48,6 +49,16 @@ var _frozen := false
 var _played := {}
 var _cold_open_shown := false
 var _story: StageCard
+
+
+func add_fixture(socket: Node3D, colour: Color, energy: float) -> void:
+	var centre := to_local(socket.global_position)
+	lamp_centres.append(centre)
+	_lamp_styles[centre] = {"color": colour, "energy": energy}
+
+
+func lamp_style(centre: Vector3, fallback: Dictionary) -> Dictionary:
+	return _lamp_styles.get(centre, fallback)
 
 
 func prepare(stage_root: Node3D, map: RefCounted) -> void:
