@@ -102,7 +102,7 @@
       "judge": "the first seconds of the game: title screen, logo reveal, opening shot, menu composition and motion, the invitation to start",
       "bar": "Astro Bot; Hades II; Ratchet & Clank: Rift Apart",
       "areas": "presentation title_intros, title_stage, title_intro_player, opening, ui wordmark and title menus",
-      "script": "seed 7; wait 10; mark title; wait 210; mark end; quit"
+      "script": "seed 7; mark title; wait 180; mark end; quit"
     },
     {
       "key": "reward",
