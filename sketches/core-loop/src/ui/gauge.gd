@@ -41,6 +41,7 @@ var _lost_from := -1.0
 var _lost_left := 0.0
 var _health := Vector3.INF
 var _preferred_width := 0.0
+var _plate := UiDraw.instrument_plate(TRACK, RIM)
 
 
 func _init(icon := "", width_of_bar := 0.0, quarter_ticks := false, word := "") -> void:
@@ -172,7 +173,8 @@ func _draw() -> void:
 	var height := BAR_H if heart else BAR_H - 5.0
 	var bar := Rect2(x, mid - height * 0.5, bar_width, height)
 	var casing := Rect2(ICON * 0.5, bar.position.y - 4.0, size.x - ICON * 0.5 - 1.0, height + 8.0)
-	UiDraw.pill(self, casing, TRACK, edge)
+	_plate.border_color = edge
+	draw_style_box(_plate, casing.grow(1.0))
 	if bar_width > 0.0 and fraction >= 0.0:
 		_draw_track(bar, fill)
 		if cap < 1.0:
@@ -210,13 +212,17 @@ func _draw_track(bar: Rect2, fill: Color) -> void:
 		if fraction < 1.0:
 			draw_rect(Rect2(lit.end.x - 1.0, lit.position.y, 2.0, lit.size.y), Palette.LEDGER_CREAM)
 	if ticks:
+		var cuts := PackedVector2Array()
 		for i in range(1, TICKS):
 			if i * 2 == TICKS:
 				continue
 			var notch := Vector2(bar.position.x + bar.size.x * i / TICKS, bar.position.y)
-			draw_line(notch, notch + Vector2(-2, 6), RIM, 2.0, true)
+			cuts.append(notch)
+			cuts.append(notch + Vector2(-2, 6))
 			notch.y = bar.end.y
-			draw_line(notch, notch + Vector2(2, -6), RIM, 2.0, true)
+			cuts.append(notch)
+			cuts.append(notch + Vector2(2, -6))
+		draw_multiline(cuts, RIM, 2.0, true)
 
 
 func _draw_heart(at: Vector2, beat: float) -> void:

@@ -73,7 +73,7 @@ var _refund_pending := {}
 var _refund_flashes := {}
 var _refund_count := 0
 var _plates := Plates.new()
-var _sb_back := StyleBoxFlat.new()
+var _socket := UiDraw.instrument_plate()
 var _sb_wash := StyleBoxFlat.new()
 var _sb_frame := StyleBoxFlat.new()
 var _sb_outer := StyleBoxFlat.new()
@@ -89,6 +89,7 @@ class Plates:
 	extends Control
 
 	var bar
+	var _plate := UiDraw.instrument_plate()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,7 +99,7 @@ class Plates:
 	func _draw() -> void:
 		var rects: Dictionary = bar.slot_rects()
 		for name in rects:
-			UiDraw.pill(self, rects[name], UiDraw.TRACK, Palette.COPPER)
+			draw_style_box(_plate, rects[name].grow(1.0))
 
 
 func plates_shown() -> bool:
@@ -463,7 +464,8 @@ func _draw_socket(rect: Rect2, entry: Dictionary) -> void:
 	var selected: bool = entry.get("selected", false)
 	var dim: bool = entry["state"] == "unavailable" or slot_reason(entry) == "empty"
 	var edge := Palette.SODIUM if selected else Palette.COPPER.darkened(0.42 if dim else 0.06)
-	UiDraw.pill(self, rect, UiDraw.TRACK, edge)
+	_socket.border_color = edge
+	draw_style_box(_socket, rect.grow(1.0))
 	if entry["state"] == "active":
 		var top := rect.position + Vector2(UiDraw.CHAMFER, 1.0)
 		draw_line(top, top + Vector2.RIGHT * (rect.size.x - 2.0 * UiDraw.CHAMFER), tint, 3.0)

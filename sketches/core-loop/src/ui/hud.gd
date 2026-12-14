@@ -61,6 +61,7 @@ class CogChip extends Control:
 	var amount := 0
 	var hook_class := 0
 	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
+	var _plate := UiDraw.instrument_plate()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,7 +90,7 @@ class CogChip extends Control:
 		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
 
 	func _draw() -> void:
-		UiDraw.pill(self, Rect2(Vector2.ZERO, size).grow(-2.0), UiDraw.TRACK, Palette.COPPER)
+		draw_style_box(_plate, Rect2(Vector2.ZERO, size).grow(-1.0))
 		var mid := size.y * 0.5
 		UiDraw.icon(self, _gear, Rect2(Vector2(3.0, mid - 16.0), Vector2(32.0, 32.0)), COLOR)
 		var font_size := UiTokens.BODY if amount < 1000 else UiTokens.CAPTION
