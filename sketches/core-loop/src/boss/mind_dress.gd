@@ -409,12 +409,12 @@ func _build_clock_charge() -> void:
 func _build_escapement() -> void:
 	var brass := Palette.solid(Palette.BRASS)
 	var wheel := _cached_mesh("mind_escape_wheel", func(st: SurfaceTool):
-		_append_ring(st, Vector3.ZERO, 4.76, 5.48, 0.65, 48)
 		for i in 24:
 			var turn := Transform3D(Basis(Vector3.UP, i * TAU / 24.0), Vector3.ZERO)
 			PropMeshes.bevel_box(st, Vector3(5.68, 0, 0), Vector3(0.8, 0.58, 0.65), 0.08, 0.5, turn)
 			if i % 4 == 0:
-				PropMeshes.bevel_box(st, Vector3(2.45, 0, 0), Vector3(4.92, 0.4, 0.5), 0.06, 0.5, turn))
+				PropMeshes.bevel_box(st, Vector3(2.45, 0, 0), Vector3(4.92, 0.4, 0.5), 0.06, 0.5, turn)
+		_append_ring(st, Vector3.ZERO, 4.76, 5.48, 0.65, 48))
 	for i in 2:
 		var gear := MeshInstance3D.new()
 		gear.name = "EscapeWheel%d" % i
