@@ -50,7 +50,7 @@ const SEATS := {
 		"peek": Vector3(-0.13, 2.31, -0.17), "bank": 0.83, "crouch": 1.16, "rise": 0.71, "ear_pin": 0.92,
 		"claws": 0.54, "tail": Vector3(0.43, -0.37, 0.0), "tip": Vector3(0.33, -0.79, 0.0),
 		"air_l": Vector3(0.43, 0.54, -0.30), "air_r": Vector3(0.46, -0.74, 0.21),
-		"salute": Vector3(0.46, -0.66, 0.07), "elbow": Vector3(0.41, -0.22, -0.83), "wave": Vector3(0.61, 0.0, -0.82),
+		"salute": Vector3(0.46, -0.66, 0.07), "elbow": Vector3(0.41, -0.22, -0.83), "wave": Vector3(0.61, -0.09, -0.55),
 		"faces": {
 			"peek": {"wince_squint": 0.32, "species_quirk": 0.74},
 			"launch": {"shout_open": 0.55, "brace_grimace": 0.39, "species_quirk": 0.76},
@@ -66,7 +66,7 @@ const SEATS := {
 		"sniff": 0.11, "tail": Vector3(0.16, -0.12, -0.31), "tip": Vector3(0.0, 0.0, -0.65),
 		"yaw_limit": Vector2(-deg_to_rad(9.0), PI),
 		"air_l": Vector3(0.84, 0.69, -0.28), "air_r": Vector3(0.45, -0.61, 0.16),
-		"salute": Vector3(0.98, -0.67, 0.05), "elbow": Vector3(-0.22, -0.38, -0.61), "wave": Vector3(1.0, -0.2, -0.94),
+		"salute": Vector3(0.98, -0.67, 0.05), "elbow": Vector3(-0.22, -0.38, -0.61), "wave": Vector3(0.91, -0.29, -0.67),
 		"faces": {
 			"peek": {"species_quirk": 0.86, "cheer_grin": 0.49},
 			"launch": {"cheer_grin": 0.70, "species_quirk": 0.84, "shout_open": 0.27},
@@ -80,7 +80,7 @@ const SEATS := {
 		"scope_lift": 0.074, "tempo": 0.82, "backlight": Color(0.70, 0.93, 0.91),
 		"peek": Vector3(0.05, 2.75, 0.0), "bank": 0.67, "crouch": 0.78, "rise": 0.62, "ear_pin": 0.0,
 		"air_l": Vector3(0.48, 0.59, -0.09), "air_r": Vector3(0.48, -0.59, 0.09),
-		"salute": Vector3(0.65, -0.54, 0.21), "elbow": Vector3(0.26, 0.12, -0.86), "wave": Vector3(0.44, 0.15, 0.99),
+		"salute": Vector3(0.65, -0.54, 0.21), "elbow": Vector3(0.26, 0.12, -0.86), "wave": Vector3(0.53, 0.15, 0.65),
 		"faces": {
 			"peek": {"aperture_iris": 0.53, "species_quirk": 0.81},
 			"launch": {"aperture_iris": 0.44, "species_quirk": 0.94},

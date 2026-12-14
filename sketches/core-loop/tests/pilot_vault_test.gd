@@ -316,6 +316,11 @@ func _cast_trace(id: String, hz: int, poses: Dictionary, faces: Dictionary) -> v
 	var smile := _face.current_weights()
 	_t.check(label + "shares a reaction over one shoulder",
 		turn.gaze.z > 0.70 and is_equal_approx(turn.grips.length(), 1.0) and smile.cheer_grin > 0.48)
+	# Seen from behind, leave the eye line and half a glove between the
+	# centre of the face in the bind pose and the raised wrist.
+	var face := _skin(&"head") * Vector3(0, 0.20, -0.21)
+	var wrist: Vector3 = turn.left if turn.grips.x < 0.5 else turn.right
+	_t.check(label + "keeps the raised hand beside the face", absf(wrist.x - face.x) > 0.25)
 	if hz == 60:
 		poses[[air.left.snapped(Vector3.ONE * 0.04), air.right.snapped(Vector3.ONE * 0.04)]] = id
 		faces[Vector3(smile.cheer_grin, smile.shout_open, smile.species_quirk).snapped(Vector3.ONE * 0.05)] = id
