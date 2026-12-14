@@ -3,6 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CampLayout := preload("res://src/world/camp_layout.gd")
+const Banks := preload("res://src/world/camp_banks.gd")
+const Crossing := preload("res://src/world/camp_crossing.gd")
 const Airmail := preload("res://src/world/camp_airmail.gd")
 const Delivery := preload("res://src/world/camp_delivery.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
@@ -111,6 +113,11 @@ func _check_gardens(gardens: Node3D) -> void:
 	var residents := CampLayout.TENDERS.size() + CampLayout.PEN_CATCH.size()
 	_t.eq("both crews tend the gardens and play catch", counts.Tinkers + counts.Pickers, residents)
 	_t.eq("each resident has an animated arm", counts.Mittens, residents)
+	var pickers := gardens.find_children("TeaPicker*", "MeshInstance3D", false, false)
+	_t.eq("each hillside garden has a picker", pickers.size(), Banks.tea_gardens().size())
+	for picker: MeshInstance3D in pickers:
+		_t.check("distant tea pickers and mittens cull together", picker.visibility_range_end > 0.0 and
+			picker.visibility_range_end == (picker.get_node("Mitten") as MeshInstance3D).visibility_range_end)
 	var disc := gardens.get_node("FlyingDisc") as MeshInstance3D
 	var skewer := gardens.get_node("Cook/Skewer") as MeshInstance3D
 	_t.eq("three riders race on the bank", counts.BoardRace, 3)
@@ -121,12 +128,14 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.eq("the bath has a single batch of splashes", counts.Spray, 15)
 	_t.eq("each landing casts a trailing ring", counts.Ripples, 6)
 	var waves := gardens.get_node("Ripples") as MultiMeshInstance3D
+	var steam := gardens.get_node("Steam") as MultiMeshInstance3D
 	var board := gardens.get_node("Springboard") as MeshInstance3D
 	gardens.step(0.0, false)
 	var rest := disc.position
 	var cook_rest := skewer.transform
 	gardens.step(0.5, true)
 	_t.eq("lapping rings follow moving swimmers", waves.multimesh.visible_instance_count, -1)
+	_t.eq("the tea kettle steams", steam.multimesh.visible_instance_count, -1)
 	_t.check("the cubs launch one another without a visitor", board.rotation.z > 0.2)
 	_t.check("the disc arcs above the players", disc.position.y > rest.y + 1.0, str(disc.position))
 	_t.check("the cook turns the skewer", skewer.transform != cook_rest)
@@ -136,8 +145,10 @@ func _check_gardens(gardens: Node3D) -> void:
 	gardens.step(0.94, false)
 	_t.check("reduced motion parks the board", is_zero_approx(board.rotation.z))
 	_t.eq("reduced motion settles the water", waves.multimesh.visible_instance_count, 0)
+	_t.eq("reduced motion rests the kettle", steam.multimesh.visible_instance_count, 0)
 	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
 	_check_crossing(gardens)
+	_check_trades(gardens)
 	_check_skates(gardens)
 
 
@@ -156,6 +167,49 @@ func _check_crossing(gardens: Node3D) -> void:
 			(travel.position.z < -12 and travel.end.z > 22 and travel.end.y > 1.8), str(travel))
 		gardens.step(28.0, false)
 		_t.check("reduced motion parks %s" % worker.name, worker.transform.is_equal_approx(rest))
+
+
+func _check_trades(gardens: Node3D) -> void:
+	var routes := Crossing.CREW + Crossing.DEPOTS
+	var stops := [CampLayout.ridge() * Crossing.KENNEL, (gardens.get_node("Cook") as Node3D).position,
+		CampLayout.POST + Crossing.CLERK, CampLayout.QUAY + Crossing.CLERK, CampLayout.station_pose("moss") * Vector3(-1.4, 0, -1.17)]
+	var hosts := [gardens.get_node("KennelTailor"), gardens.get_node("Cook")]
+	var station := 0
+	for index in routes.size():
+		var row: Dictionary = routes[index]
+		if not row.has("arrival"):
+			continue
+		var label := ("Porter" if index < Crossing.CREW.size() else "Runner") + str(index)
+		var worker := gardens.get_node(label) as Node3D
+		var parcel := gardens.get_node("Cargo" + str(index)) as MeshInstance3D
+		var reply := gardens.get_node("Reply" + str(index)) as MeshInstance3D
+		var parked := parcel.transform
+		for hz: int in [60, 90, 120]:
+			var start := ceili(row.arrival * hz)
+			gardens.step(float(start) / hz, true)
+			var feet := worker.position
+			var home := reply.position
+			var greeting: Basis = hosts[station].basis if station < hosts.size() else Basis.IDENTITY
+			var peak := 0.0
+			var still := true
+			for tick in range(1, 2 * hz + 1):
+				gardens.step(float(start + tick) / hz, true)
+				peak = maxf(peak, parcel.position.y)
+				still = still and feet.is_equal_approx(worker.position)
+				if station < hosts.size() and tick == roundi(1.5 * hz):
+					_t.check("%s gets a nod at %d Hz" % [label, hz], greeting.y.dot(hosts[station].basis.y) < 0.985)
+			_t.check("%s stops and trades at %d Hz" % [label, hz], still and peak > home.y + 1.2 and
+				parcel.mesh != reply.mesh and parcel.position.distance_to(stops[station]) < 1.9 and
+				parcel.position.distance_to(home) < 0.5 and reply.position.distance_to(feet) < 1.45, str([feet, home, peak, parcel.position]))
+			gardens.step(row.arrival + 5.0, true)
+			_t.check("%s leaves with the reply" % label, worker.position.distance_to(feet) > 1.0 and
+				reply.position.distance_to(worker.position) < 1.45 and parcel.position.distance_to(stops[station]) < 1.9)
+			gardens.step(row.arrival + Crossing.VISIT + TAU / absf(row.rate), true)
+			_t.check("%s keeps the same cargo across the loop" % label, parcel.position.distance_to(home) < 0.5 and reply.position.distance_to(feet) < 1.45)
+			gardens.step(19.0, false)
+			_t.check("reduced motion parks %s and its load" % label, parcel.transform.is_equal_approx(parked))
+		station += 1
+	_t.eq("the kitchen, kennel, balloon, quay and Moss trade supplies", station, stops.size())
 
 
 func _check_skates(gardens: Node3D) -> void:

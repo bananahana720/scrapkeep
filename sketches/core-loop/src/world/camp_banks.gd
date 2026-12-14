@@ -41,6 +41,16 @@ const OUTCROP := [
 var _water: ShaderMaterial
 
 
+static func tea_gardens() -> Array[Transform3D]:
+	var height: float = OUTCROP[0][1]
+	var gardens: Array[Transform3D] = [Layout.ridge().translated_local(REAR + Vector3(-5.7, height, 2.55)).rotated_local(Vector3.UP, 0.32)]
+	for index in [1, 4, 7, 10]:
+		var terrace: Array = Layout.TERRACES[index]
+		var summit: Vector3 = terrace[0] + Vector3.UP * height * terrace[2].y
+		gardens.append(Layout.place(summit, Layout.yaw_to_centre(summit.x, summit.z)))
+	return gardens
+
+
 func build(root: Node3D) -> void:
 	_begin()
 	for span in CROSS.size() - 1:
