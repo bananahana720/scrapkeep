@@ -41,7 +41,7 @@ const T := preload("res://tests/support/t.gd")
 # four event/aim waits raise the measured count from 93 to 101.
 # 2026-10-12 (PC-TALLY round 6): readiness observes without steering, 101 to 102.
 # 2026-10-12 (PC-TALLY round 6): wait begins before setup, 102 to 103.
-const EXPECTED_CHECKS := 103
+const EXPECTED_CHECKS := 105
 
 var _t := T.new("tally_kit_test")
 var _game
@@ -420,6 +420,12 @@ func _gather_planted() -> void:
 	var b := _tough(_spawn("chaser", _planar(at) - side * 3.5))
 	_record["a"] = a
 	_record["b"] = b
+	# Keep real knockback and floor contacts. A lunge can otherwise carry a chaser
+	# back past the plate on the last tick of the one-second measurement.
+	for chaser in [a, b]:
+		chaser.live = func(): return false
+	_record["a_knocks"] = a.knocks
+	_record["b_knocks"] = b.knocks
 	_record["a_id"] = a.get_instance_id()
 	_record["b_id"] = b.get_instance_id()
 	_record["a_d"] = _planar(a.global_position - at).length()
@@ -440,6 +446,7 @@ func _check_gather() -> void:
 	for key in ["a", "b"]:
 		var enemy: Node3D = _record[key]
 		var d := _planar(enemy.global_position - at).length()
+		_t.check("gather knocks chaser %s" % key, int(enemy.knocks) > int(_record[key + "_knocks"]))
 		_t.check("gather pulls chaser %s toward the plate" % key, d < float(_record[key + "_d"]),
 			"%.2f m -> %.2f m" % [_record[key + "_d"], d])
 		_t.check("gather does no damage to %s" % key, is_equal_approx(float(enemy.hp), 100000.0)

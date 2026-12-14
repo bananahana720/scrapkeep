@@ -9,6 +9,10 @@ const IGNORED_WARNINGS: Array[String] = [
 ]
 const DressWarning := preload("res://tests/support/dress_warning.gd")
 const Game := preload("res://src/game.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const PackRat := preload("res://src/combat/pack_rat.gd")
+const Lobber := preload("res://src/combat/lobber.gd")
+const OwlSling := preload("res://src/combat/owl_sling.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Alpha := preload("res://src/core/alpha_defs.gd")
@@ -150,6 +154,34 @@ func _paths(node: Node) -> Array:
 	return paths
 
 
+# The pack rat and owl cast their own bodies. Check the visible parts against fresh
+# casts so a decorative mesh or the owl's GLB projectile cannot stand in for the rig.
+func _cast_body(node: Node, meshes: Array) -> Dictionary:
+	var expected := {}
+	if node is Chaser:
+		for part in PackRat.parts(null):
+			expected[part.name] = _signature(part.mesh)
+			if part.has("boot"):
+				expected["LeftPaw"] = _signature(part.boot)
+				expected["RightPaw"] = expected["LeftPaw"]
+		if not expected.has("ChaserBody"):
+			return _result(false, "missing pack rat hull")
+	else:
+		var wing := _signature(OwlSling.new().wing())
+		expected = {
+			"Carriage": _signature(OwlSling.new().cart()),
+			"FlightLeft": wing, "FlightRight": wing,
+			"SlingBand": _signature(OwlSling.new().band()),
+		}
+	for mesh in meshes:
+		var label := String(mesh.name)
+		if expected.has(label) and mesh.mesh is ArrayMesh and mesh.mesh.get_surface_count() > 0 and _signature(mesh.mesh) == expected[label]:
+			expected.erase(label)
+	if not expected.is_empty():
+		return _result(false, "missing or mismatched cast parts %s" % [expected.keys()])
+	return _result(true, "visible cast body and rig")
+
+
 func _body(node: Node, extra_paths: Array = []) -> Dictionary:
 	if not is_instance_valid(node):
 		return _result(false, "no body")
@@ -165,6 +197,8 @@ func _body(node: Node, extra_paths: Array = []) -> Dictionary:
 		return _result(false, "no visible body")
 	if meshes.any(func(mesh): return mesh.mesh is CapsuleMesh):
 		return _result(false, "visible capsule fallback")
+	if node is Chaser or node is Lobber:
+		return _cast_body(node, meshes)
 	for mesh in meshes:
 		if mesh.mesh is ArrayMesh:
 			var signature := _signature(mesh.mesh)
