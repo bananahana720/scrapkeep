@@ -219,14 +219,17 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	_clear()
 	row = {}
 	var enabled: bool = active and not ctx.calm and ctx.stages == ParkDefs
-	ctx.run.set_meta("yard_jobs_enabled", enabled)
+	var run = ctx.get("run")
+	if run != null:
+		run.set_meta("yard_jobs_enabled", enabled)
 	if not enabled:
 		return
 	var map = ctx.terrain.map()
 	if map == null or not "title" in map:
 		return
 	row = LockRows.row(String(map.title))
-	_job_left = LockRows.job(String(map.title), ctx.run.run_seed).get("needs", []).duplicate()
+	if run != null:
+		_job_left = LockRows.job(String(map.title), run.run_seed).get("needs", []).duplicate()
 	gate_open = gate_row().is_empty()
 	lock_state = "armed" if not lock_row().is_empty() else ""
 

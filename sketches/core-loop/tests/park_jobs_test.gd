@@ -110,6 +110,12 @@ func _run() -> void:
 	yard.enter(6, 7)
 	t.check("calm play carries no defensive job", yard.gate.job_remaining().is_empty() and not yard.run.get_meta("yard_jobs_enabled"))
 	t.eq("no yard shortcut pays a Warden kill or gate", yard.awards, [])
+	yard.calm = false
+	yard.title = ParkDefs.of(2).map
+	yard.run = null
+	yard.events.stage_entered.emit(2, false)
+	t.eq("without a run, wayfinding still sees the clamp and no seeded job",
+		[yard.gate.packs_wanted(), yard.gate.locked(), yard.gate.job_remaining()], [1, true, []])
 	yard.free()
 	quit(t.verdict())
 
