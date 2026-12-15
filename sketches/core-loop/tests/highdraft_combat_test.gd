@@ -260,10 +260,14 @@ func _check_ballast_heavy_counter_tug() -> void:
 
 func _check_gap_net_shock_net() -> void:
 	_clear_budget_gap()
-	_park_ball(Vector3(12.0, 0.0, 40.0))
+	# Stay clear of the post until physics is paused so the bow can't crush it on spawn.
+	_park_ball(Vector3(8.0, 0.0, 40.0))
 	await _frames(2)
 	var net = _game.combat.spawn_enemy("gap_net", Vector3(12.0, _ground(12.0, 40.0) + 1.2, 40.0))
 	await _frames(2)
+	if not _t.check("gap_net survives setup before physics is paused (check ball spawn overlap)",
+			is_instance_valid(net) and not net.is_dead()):
+		return
 	net.set_physics_process(false)
 	if not net.nets.is_empty():
 		var c0: Vector3 = net.nets[0]["center"]
