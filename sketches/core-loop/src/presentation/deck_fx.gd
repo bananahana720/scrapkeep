@@ -35,6 +35,27 @@ static func clear_cache() -> void:
 	_cache.clear()
 
 
+static func wav_of(pcm: PackedVector2Array, key := "") -> AudioStreamWAV:
+	var cache_key := "wav:" + key if key != "" else ""
+	if cache_key != "" and _cache.has(cache_key):
+		return _cache[cache_key]
+	var n := pcm.size()
+	var bytes := PackedByteArray()
+	bytes.resize(n * 4)
+	for i in n:
+		var v := pcm[i]
+		bytes.encode_s16(i * 4, int(clampf(v.x, -1.0, 1.0) * 32767.0))
+		bytes.encode_s16(i * 4 + 2, int(clampf(v.y, -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = true
+	wav.data = bytes
+	if cache_key != "":
+		_cache[cache_key] = wav
+	return wav
+
+
 static func cache_size() -> int:
 	return _cache.size()
 

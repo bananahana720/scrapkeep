@@ -304,9 +304,27 @@ static var _bake_ctx := {}
 const THEMED := ["synergy_fanfare"]
 static var _streams := {}
 const RENDERED_DIR := "res://assets/audio/sfx/"
+const BAKED_DIR := "res://assets/audio/baked_sfx/"
 static var _rendered := {}
 static var _cache_lock := Mutex.new()
+static var _workers_active := 0
 static var bake_cancel := false
+
+
+static func begin_worker_phase() -> void:
+	_cache_lock.lock()
+	_workers_active += 1
+	_cache_lock.unlock()
+
+
+static func end_worker_phase() -> void:
+	_cache_lock.lock()
+	_workers_active = maxi(0, _workers_active - 1)
+	_cache_lock.unlock()
+
+
+static func _needs_lock() -> bool:
+	return _workers_active > 0 or OS.get_thread_caller_id() != OS.get_main_thread_id()
 
 
 static func _push_bake_ctx(step: int, shift: int, theme: int) -> Variant:
@@ -329,23 +347,38 @@ static func _pop_bake_ctx(prev: Variant) -> void:
 
 
 static func _ctx_step() -> int:
-	_cache_lock.lock()
-	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
-	_cache_lock.unlock()
+	var tid := OS.get_thread_caller_id()
+	var hit: Variant
+	if _workers_active == 0 and tid == OS.get_main_thread_id():
+		hit = _bake_ctx.get(tid)
+	else:
+		_cache_lock.lock()
+		hit = _bake_ctx.get(tid)
+		_cache_lock.unlock()
 	return int((hit as Array)[0]) if hit is Array else Synth.score_step
 
 
 static func _ctx_shift() -> int:
-	_cache_lock.lock()
-	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
-	_cache_lock.unlock()
+	var tid := OS.get_thread_caller_id()
+	var hit: Variant
+	if _workers_active == 0 and tid == OS.get_main_thread_id():
+		hit = _bake_ctx.get(tid)
+	else:
+		_cache_lock.lock()
+		hit = _bake_ctx.get(tid)
+		_cache_lock.unlock()
 	return int((hit as Array)[1]) if hit is Array else _shift
 
 
 static func _ctx_theme() -> int:
-	_cache_lock.lock()
-	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
-	_cache_lock.unlock()
+	var tid := OS.get_thread_caller_id()
+	var hit: Variant
+	if _workers_active == 0 and tid == OS.get_main_thread_id():
+		hit = _bake_ctx.get(tid)
+	else:
+		_cache_lock.lock()
+		hit = _bake_ctx.get(tid)
+		_cache_lock.unlock()
 	return int((hit as Array)[2]) if hit is Array else _theme
 
 
@@ -441,6 +474,8 @@ static func _event_wave(id: String) -> AudioStreamWAV:
 
 
 static func _cache_has(cache: Dictionary, key: String) -> bool:
+	if not _needs_lock():
+		return cache.has(key)
 	_cache_lock.lock()
 	var hit := cache.has(key)
 	_cache_lock.unlock()
@@ -448,6 +483,17 @@ static func _cache_has(cache: Dictionary, key: String) -> bool:
 
 
 static func _cache_get(cache: Dictionary, key: String) -> Variant:
+	if not _needs_lock():
+		return cache.get(key)
+	_cache_lock.lock()
+	var value: Variant = cache.get(key)
+	_cache_lock.unlock()
+	return value
+
+
+static func _cache_lookup(cache: Dictionary, key: String) -> Variant:
+	if not _needs_lock():
+		return cache.get(key)
 	_cache_lock.lock()
 	var value: Variant = cache.get(key)
 	_cache_lock.unlock()
@@ -455,6 +501,10 @@ static func _cache_get(cache: Dictionary, key: String) -> Variant:
 
 
 static func _cache_put(cache: Dictionary, key: String, value: Variant) -> Variant:
+	if not _needs_lock():
+		if not cache.has(key):
+			cache[key] = value
+		return cache[key]
 	_cache_lock.lock()
 	if not cache.has(key):
 		cache[key] = value
@@ -541,6 +591,7 @@ static func reset_for_tests() -> void:
 	_theme = 0
 	bake_cancel = false
 	_cache_lock.lock()
+	_workers_active = 0
 	_bake_ctx.clear()
 	_voice_tts = false
 	_voice_clips.clear()
@@ -698,31 +749,93 @@ static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
 const LOOPED := ["line_hum", "panel_cache", "find_drip", "find_radio", "find_patch",
 	"foreman_presence", "dispatcher_presence", "splitter_presence", "linker_presence"]
 
+static func _baked_name(id: String) -> String:
+	return id.replace(":", "__").replace("/", "__")
+
+
+static func _baked_path(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> String:
+	var safe := _baked_name(id)
+	if _plain(id, step, shift, theme):
+		return BAKED_DIR + safe + ".wav"
+	if file_backed(id) and shift == 0:
+		return BAKED_DIR + safe + ".wav"
+	var s := step if _gridded(id) else Harmony.STEP
+	var t := theme if id in THEMED else 0
+	return "%s%s__s%d_k%d_t%d.wav" % [BAKED_DIR, safe, s, shift, t]
+
+
+static func _load_wav_file(path: String) -> AudioStreamWAV:
+	var info := _riff_info(path)
+	if not info.is_empty():
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = int(info["mix_rate"])
+		wav.stereo = bool(info["stereo"])
+		wav.data = info["data"] as PackedByteArray
+		return wav
+	if ResourceLoader.exists(path):
+		return ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+	return null
+
+
+static func _pcm16_baked(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
+	var frames := data.size() / (4 if stereo else 2)
+	var out := PackedFloat32Array()
+	out.resize(frames)
+	for i in frames:
+		if stereo:
+			out[i] = (data.decode_s16(i * 4) + data.decode_s16(i * 4 + 2)) / 65534.0
+		else:
+			out[i] = data.decode_s16(i * 2) / 32767.0
+	return out
+
+
+static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, theme := 0) -> PackedFloat32Array:
+	var path := _baked_path(id, step, shift, theme)
+	var info := _riff_info(path)
+	if not info.is_empty():
+		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
+	if ResourceLoader.exists(path):
+		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+		if wav != null and wav.format == AudioStreamWAV.FORMAT_16_BITS:
+			return _pcm16_baked(wav.data, wav.stereo)
+	return PackedFloat32Array()
+
+
 static func loop_stream(id: String) -> AudioStreamWAV:
 	assert(id in LOOPED, "a looped sound must be listed in SfxBank.LOOPED: " + id)
 	var key := id + "@loop"
-	if _cache_has(_streams, key):
-		return _cache_get(_streams, key)
+	var hit: Variant = _cache_lookup(_streams, key)
+	if hit != null:
+		return hit
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() / 2
+	wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
 	return _cache_put(_streams, key, wav)
 
 
 static func hum_stream() -> AudioStreamWAV:
-	if _cache_has(_streams, "line_hum"):
-		return _cache_get(_streams, "line_hum")
-	var wav := Synth.to_wav(samples("line_hum"))
+	var hit: Variant = _cache_lookup(_streams, "line_hum")
+	if hit != null:
+		return hit
+	var wav := _load_wav_file(_baked_path("line_hum"))
+	if wav == null:
+		wav = Synth.to_wav(samples("line_hum"))
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() / 2
+	wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
 	return _cache_put(_streams, "line_hum", wav)
 
 
 static func samples(id: String) -> PackedFloat32Array:
-	if _cache_has(_samples, id):
-		return _cache_get(_samples, id)
+	var hit: Variant = _cache_lookup(_samples, id)
+	if hit != null:
+		return hit
+	if not file_backed(id):
+		var prebaked := _load_baked_samples(id)
+		if not prebaked.is_empty():
+			return _cache_put(_samples, id, prebaked)
 	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		var shared := "%s@file@0" % id
 		if _cache_has(_samples, shared) and _event_wave(id) != null:
@@ -739,8 +852,14 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 	if _plain(id, step, shift, theme):
 		return samples(id)
 	var key := _key_at(id, step, shift, theme)
-	if _cache_has(_samples, key):
-		return _cache_get(_samples, key)
+	var hit: Variant = _cache_lookup(_samples, key)
+	if hit != null:
+		return hit
+	var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and _cache_get(_event_waves, id) == null
+	if not mocked_missing:
+		var prebaked := _load_baked_samples(id, step, shift, theme)
+		if not prebaked.is_empty():
+			return _cache_put(_samples, key, prebaked)
 	if (FILE_SOUNDS.has(id) or id.begins_with(STINGER_PREFIX)) and shift == 0:
 		return _cache_put(_samples, key, samples(id))
 	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
@@ -793,8 +912,12 @@ static func _n(instrument: String, midi: int) -> PackedFloat32Array:
 static func stream(id: String) -> AudioStreamWAV:
 	if id == "line_hum":
 		return hum_stream()
-	if _cache_has(_streams, id):
-		return _cache_get(_streams, id)
+	var hit: Variant = _cache_lookup(_streams, id)
+	if hit != null:
+		return hit
+	var wav := _load_wav_file(_baked_path(id))
+	if wav != null:
+		return _cache_put(_streams, id, wav)
 	return _cache_put(_streams, id, Synth.to_wav(samples(id)))
 
 
