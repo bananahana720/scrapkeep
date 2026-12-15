@@ -117,7 +117,7 @@ func _meshes(node: Node) -> Array:
 	return out
 
 
-func _visible(mesh: MeshInstance3D) -> bool:
+func _visible(mesh: GeometryInstance3D) -> bool:
 	if mesh.layers == 0:
 		return false
 	var node: Node = mesh
@@ -162,8 +162,11 @@ func _cast_body(node: Node, meshes: Array) -> Dictionary:
 		for part in PackRat.parts(null):
 			expected[part.name] = _signature(part.mesh)
 			if part.has("boot"):
-				expected["LeftPaw"] = _signature(part.boot)
-				expected["RightPaw"] = expected["LeftPaw"]
+				var shoes := node.find_child("Paws", true, false) as MultiMeshInstance3D
+				if shoes == null or not _visible(shoes) or shoes.multimesh == null or shoes.multimesh.instance_count != 2 \
+						or shoes.multimesh.visible_instance_count in [0, 1] or not shoes.multimesh.mesh is ArrayMesh \
+						or _signature(shoes.multimesh.mesh) != _signature(part.boot):
+					return _result(false, "missing or mismatched pack rat paws")
 		if not expected.has("ChaserBody"):
 			return _result(false, "missing pack rat hull")
 	else:

@@ -104,15 +104,20 @@ func _samples() -> void:
 		and absf(values[2][1] - 42.0) < 0.001 and absf(values[1][1] - 21.0) < 0.001,
 		"travel %.4f m and nose %.3f deg at progress 1; %.4f m and %.3f deg at 0.5" % [values[2][0], values[2][1], values[1][0], values[1][1]])
 	_t.check("pose row", EventKinds.attack_row("E01")["pose"] == "e01_brace_back")
-	var left: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/LeftPaw")
-	var right: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/RightPaw")
-	var steel := left.get_active_material(0) as ShaderMaterial
+	var left: Node3D = enemy.visual_root().get_node("ChaserBody/LeftPaw")
+	var right: Node3D = enemy.visual_root().get_node("ChaserBody/RightPaw")
+	var shoes: MultiMeshInstance3D = enemy.visual_root().get_node("ChaserBody/Paws")
+	var steel := shoes.multimesh.mesh.surface_get_material(0) as ShaderMaterial
 	_t.check("spring stance widens on the floor", right.position.x - left.position.x >= 1.2
 		and is_equal_approx(left.position.y, -1.5) and is_equal_approx(right.position.y, -1.5))
-	_t.check("painted paws share metal outside the body flash", left.mesh == right.mesh and steel != null
-		and steel == right.get_active_material(0) and steel.get_shader_parameter("use_vertex_color")
+	_t.check("painted paws share metal outside the body flash", shoes.multimesh.instance_count == 2 and steel != null
+		and steel.get_shader_parameter("use_vertex_color")
 		and steel.get_shader_parameter("mat_metallic") > 0.0
-		and not enemy.shader_instances().has(left) and not enemy.shader_instances().has(right))
+		and not enemy.shader_instances().has(shoes))
+	if DisplayServer.get_name() != "headless":
+		_t.check("both rendered paws follow their stance",
+			shoes.multimesh.get_instance_transform(0).is_equal_approx(left.transform)
+			and shoes.multimesh.get_instance_transform(1).is_equal_approx(right.transform))
 	_t.check("no scale squash", enemy._mesh.scale == Vector3.ONE)
 	enemy.free()
 

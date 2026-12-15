@@ -5,7 +5,8 @@ const SOLES := [Vector3(-0.46, -1.5, 0.04), Vector3(0.46, -1.5, 0.04)]
 var ears := Transform3D.IDENTITY
 var _root: Node3D
 var _claws: MeshInstance3D
-var _paws: Array[MeshInstance3D] = []
+var _paws: Array[Node3D] = []
+var _pair := MultiMesh.new()
 var _last := Vector3.INF
 var _loaded := false
 
@@ -14,11 +15,17 @@ func _init(root: Node3D, boot: Mesh, claws: MeshInstance3D) -> void:
 	super(SOLES, 1.08, 0.44, Vector2(0.23, 0.17))
 	_root = root
 	_claws = claws
+	_pair.transform_format = MultiMesh.TRANSFORM_3D
+	_pair.mesh = boot
+	_pair.instance_count = 2
+	var shoes := MultiMeshInstance3D.new()
+	shoes.name = "Paws"
+	shoes.multimesh = _pair
+	shoes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(shoes)
 	for index in 2:
-		var paw := MeshInstance3D.new()
+		var paw := Node3D.new()
 		paw.name = "LeftPaw" if index == 0 else "RightPaw"
-		paw.mesh = boot
-		paw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(paw)
 		_paws.append(paw)
 	reset()
@@ -63,3 +70,4 @@ func _place(index: int, point: Vector3, roll: float) -> void:
 	var leg := Basis(Vector3.RIGHT, -0.43 * roll)
 	leg.y = (hip - point) / 1.15
 	_paws[index].transform = Transform3D(leg, point)
+	_pair.set_instance_transform(index, _paws[index].transform)
