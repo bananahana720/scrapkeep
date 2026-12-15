@@ -2,6 +2,8 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WakingBurrow := preload("res://src/boss/waking_burrow.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const WakingMantle := preload("res://src/boss/waking_mantle.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -64,6 +66,10 @@ var _crown_spin_rate := 0.35
 var _shroud_shutters: Array[Node3D] = []
 var _shroud_core_mat: StandardMaterial3D
 var _crown_base_y := 0.0
+var _retreat := 0.0
+var _framed: Camera3D
+var _original := Transform3D.IDENTITY
+var _original_fov := 0.0
 
 
 static func attach(owner_module):
@@ -92,6 +98,10 @@ static func _has_parts(scene: Node, parts: Array) -> bool:
 
 
 func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
+	process_priority = 10
+	get_tree().process_frame.connect(_restore_frame)
+	WakingBurrow.prepare(self)
+	module.ctx.events.boss_attack_telegraphed.connect(_dress_lane)
 	base = base_scene
 	kit = kit_scene
 	base.name = "WakingBase"
@@ -355,7 +365,62 @@ func dismiss_intro_card() -> void:
 
 
 func _exit_tree() -> void:
+	_restore_frame()
+	if get_tree().process_frame.is_connected(_restore_frame):
+		get_tree().process_frame.disconnect(_restore_frame)
 	dismiss_intro_card()
+
+
+func _dress_lane(id: String, _warn: float) -> void:
+	# A combo can repeat the same attack id while the previous seam is cooling.
+	for i in range(module.attacks.size() - 1, -1, -1):
+		var hazards: Array = module.attacks[i].hazards
+		if hazards.is_empty():
+			continue
+		var h := hazards.back() as Hazard
+		if is_instance_valid(h) and h.attack_id == id and h.shape == Hazard.Shape.LANE:
+			WakingBurrow.new().attach(h, module.floor_bodies().get(module.top_floor(), module.pad))
+			return
+
+
+func _restore_frame() -> void:
+	if is_instance_valid(_framed):
+		_framed.transform = _original
+		_framed.fov = _original_fov
+	_framed = null
+
+
+# Dolly along the existing sightline. The arm keeps its own collision and aim targets.
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.projection != Camera3D.PROJECTION_PERSPECTIVE or not is_instance_valid(kit):
+		return
+	var ball: Vector3 = module.ctx.player.shown_position()
+	var local_ball := cam.to_local(ball)
+	if local_ball.z > -6.0 or local_ball.z < -32.0 or MotionPrefs.reduced_motion:
+		return
+	var hub := cam.to_local(kit.global_position + Vector3.UP * 8.0)
+	var view := get_viewport().get_visible_rect().size
+	var aspect := view.x / maxf(view.y, 1.0)
+	var half := tan(deg_to_rad(maxf(cam.fov, 62.0)) * 0.5)
+	# Reserve the lower HUD band for the feet and the full span of a raised cutter.
+	var vertical := maxf(hub.y + 6.0, (10.0 - hub.y) / 0.76)
+	var depth := maxf((absf(hub.x) + 12.0) / aspect, vertical) / half
+	var wanted := clampf(depth + hub.z, 0.0, 40.0)
+	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 5.0))
+	var back := cam.global_basis.z
+	var offset := cam.global_position - kit.global_position
+	# Stay inside the hanging hoists even when the ball rolls up the bank.
+	var flat := Vector2(offset.x, offset.z)
+	var travel := Vector2(back.x, back.z)
+	var along := flat.dot(travel.normalized())
+	var chord := sqrt(maxf(0.0, 46.0 * 46.0 - flat.length_squared() + along * along))
+	var room := maxf(0.0, chord - along) / maxf(travel.length(), 0.001)
+	_framed = cam
+	_original = cam.transform
+	_original_fov = cam.fov
+	cam.fov = maxf(cam.fov, 62.0)
+	cam.global_position += back * minf(room, _retreat)
 
 
 func _input(event: InputEvent) -> void:
