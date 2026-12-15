@@ -22,8 +22,9 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
-const COCKPIT_FOV := 27.0
-const COCKPIT_LOOK := Vector3(-0.81, 1.42, 3.5)
+const PULLBACK_S := 1.92
+const COCKPIT_FOV := 28.5
+const COCKPIT_LOOK := Vector3(-0.92, 1.34, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -58,7 +59,7 @@ var _environment: Environment
 var _clock := 0.0
 var _portrait: Node3D
 var _lean: TitlePortrait
-var _match_weight := 0.0
+var _pullback := PULLBACK_S
 var _deck_skipped := false
 var _warned := {}
 var _flow_state := "title"
@@ -163,6 +164,8 @@ func setup(ctx) -> void:
 func show_flow(state: String) -> void:
 	if state != "title" and _lean != null and _lean.active:
 		_pose_portrait(false)
+	if state != "title":
+		_pullback = PULLBACK_S
 	_flow_state = state
 	if state != "class_select":
 		_set_push(0.0)
@@ -186,16 +189,18 @@ func deck_opening() -> bool:
 
 
 func unseal_deck(progress: float) -> void:
-	_match_weight = 1.0 - smoothstep(0.28, 1.0, progress)
+	if deck_opening():
+		# The iris exposes the face first. Start moving only once it clears the ears.
+		_pullback = 0.12 * smoothstep(0.64, 1.0, progress)
 
 
 func skip_deck() -> void:
 	_deck_skipped = intro_hold
+	_pullback = PULLBACK_S
 
 
 func release_intro() -> void:
 	intro_hold = false
-	_match_weight = 0.0
 	_deck_skipped = false
 	_intro_idle = 0.0
 
@@ -311,6 +316,8 @@ func _resize() -> void:
 func _process(delta: float) -> void:
 	if intro_playing():
 		return
+	if not intro_hold:
+		_pullback = minf(PULLBACK_S, _pullback + delta)
 	_clock += delta
 	_step_antics()
 	_step_liveliness(delta)
@@ -333,7 +340,13 @@ func frame() -> void:
 	var rush := push * push
 	var centre := smoothstep(0.0, 0.41, push)
 	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
-	var close_up := _match_weight if deck_opening() and GraphicsPreset.current != "low" else 0.0
+	if _reduced_motion() or looking() or GraphicsPreset.current == "low" or push > 0.0:
+		_pullback = PULLBACK_S
+	# Ease projected size, since linear FOV changes shrink the near portrait fastest.
+	var wide := smoothstep(0.0, PULLBACK_S, _pullback)
+	var close_up := 1.0 - wide * MATCH_FOV / lerpf(COCKPIT_FOV, MATCH_FOV, wide)
+	if _lean != null and _lean.active and _lean.printed:
+		_lean.match_poster(1.0 - smoothstep(0.0, 0.48, _pullback))
 	var shade := _backlight if hero > 0.0 and not intro_playing() else null
 	if _picture.material != shade:
 		_picture.material = shade

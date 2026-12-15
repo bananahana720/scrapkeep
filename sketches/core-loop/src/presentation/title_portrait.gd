@@ -37,6 +37,7 @@ uniform float lean;
 uniform vec3 bridge;
 uniform float glance;
 uniform float blink;
+uniform float poster;
 uniform float coverage;
 varying vec2 face;
 varying vec3 panel;
@@ -92,6 +93,8 @@ void fragment() {
 		paper.y -= 35.0 * smoothstep(0.1, 0.26, face.y);
 		paper.x += mix(-15.0, 62.0, smoothstep(0.0, 0.18, face.x)) * smoothstep(0.22, 0.45, face.y);
 		paper.x += 48.0 * smoothstep(0.13, 0.36, face.x);
+		float landmarks = smoothstep(0.12, 0.31, SCREEN_UV.y) * (1.0 - smoothstep(0.57, 0.7, SCREEN_UV.y));
+		paper = mix(paper, SCREEN_UV * vec2(1600.0, 900.0), poster * landmarks);
 		float near_eye = 1.0 - smoothstep(22.0, 51.0, distance(paper, vec2(991.0, 427.0)));
 		float far_eye = 1.0 - smoothstep(9.0, 22.0, distance(paper, vec2(874.0, 429.0)));
 		paper += vec2(18.0, -8.0) * (glance - 0.74) * (near_eye + 0.46 * far_eye);
@@ -177,6 +180,12 @@ func fit(pilot: Node, pilot_id: String) -> void:
 		_originals[part] = part.material_override
 
 
+# Keep the printed landmarks on the poster pixels until the iris clears.
+func match_poster(weight: float) -> void:
+	if _ink != null:
+		_ink.set_shader_parameter("poster", weight)
+
+
 func pose(on: bool) -> void:
 	active = on
 	advance(0.0, false, 0.0)
@@ -217,7 +226,7 @@ func _process_modification() -> void:
 	_tip(rig, head, Quaternion(Vector3.UP, -0.12 - _turn * 0.065) * Quaternion(Vector3.BACK, _cant) * Quaternion(Vector3.RIGHT, 0.45 - _turn * 0.05))
 	var ear := rig.find_bone("ear.L")
 	if ear >= 0:
-		_tip(rig, ear, Quaternion(Vector3.BACK, 0.14 * (1.0 - smoothstep(0.0, 0.21, absf(_clock - 0.86)))))
+		_tip(rig, ear, Quaternion(Vector3.BACK, 0.14 * (1.0 - smoothstep(0.0, 0.21, minf(absf(_clock - 0.86), absf(_clock - 2.66))))))
 	rig.set_bone_pose_scale(head, Vector3.ONE * 1.13)
 	if _ink != null:
 		var skull := rig.get_bone_global_pose(head)
