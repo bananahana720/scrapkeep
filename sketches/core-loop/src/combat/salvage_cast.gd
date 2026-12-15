@@ -24,8 +24,59 @@ var _side := 1.0
 var _buried_at := INF
 
 
-class Contacts extends MultiMeshInstance3D:
+# Dense groups of four. Moving the last group into a hole keeps hidden treads
+# out of the draw and resets interpolation only for the reassigned slots.
+class TreadBatch extends MultiMeshInstance3D:
+	const GROUP := &"enemy_tread_batches"
+	var handles: Array[Contacts] = []
+
+	func _init(box: BoxMesh) -> void:
+		name = "EnemyTreads"
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = box
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		set_instance_shader_parameter(&"opacity", 0.86)
+		add_to_group(GROUP)
+
+	func acquire(handle: Contacts) -> void:
+		handles.append(handle)
+		var count := handles.size() * 4
+		if count > multimesh.instance_count:
+			multimesh.instance_count = maxi(count, multimesh.instance_count * 2)
+			for item in handles:
+				write(item, true)
+		else:
+			write(handle, true)
+		multimesh.visible_instance_count = count
+
+	func write(handle: Contacts, snap := false) -> void:
+		var start := handles.find(handle) * 4
+		var world := handle.global_transform
+		for i in 4:
+			multimesh.set_instance_transform(start + i, world * handle.patch_pose(i))
+			if snap:
+				multimesh.reset_instance_physics_interpolation(start + i)
+
+	func release(handle: Contacts) -> void:
+		var index := handles.find(handle)
+		var last: Contacts = handles.pop_back()
+		if index < handles.size():
+			handles[index] = last
+			write(last, true)
+		multimesh.visible_instance_count = handles.size() * 4
+		if handles.is_empty():
+			hide()
+			queue_free()
+
+
+class Contacts extends Node3D:
 	const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
+	var _box: BoxMesh
+	var _batch: TreadBatch
+	var multimesh: MultiMesh:
+		get:
+			return _batch.multimesh if is_instance_valid(_batch) else null
 	var _floor: float
 	var _radius: float
 	var _span: float
@@ -45,16 +96,51 @@ class Contacts extends MultiMeshInstance3D:
 		_floor = floor_y
 		_radius = radius
 		_span = span
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = box
-		batch.instance_count = 4
-		_patches.resize(batch.instance_count)
-		multimesh = batch
-		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_box = box
+		_patches.resize(4)
 		visible = false
+		set_notify_transform(true)
+		visibility_changed.connect(_sync)
 		parent.add_child(self)
-		set_instance_shader_parameter(&"opacity", 0.86)
+
+	func _enter_tree() -> void:
+		_sync()
+
+	func _exit_tree() -> void:
+		_detach()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED and is_instance_valid(_batch):
+			_batch.write(self)
+
+	func _detach() -> void:
+		if is_instance_valid(_batch):
+			_batch.release(self)
+		_batch = null
+
+	func _sync() -> void:
+		if not is_inside_tree() or not is_visible_in_tree():
+			_detach()
+			return
+		if is_instance_valid(_batch):
+			_batch.write(self)
+			return
+		var viewport := get_viewport()
+		for batch in get_tree().get_nodes_in_group(TreadBatch.GROUP):
+			if batch.get_viewport() == viewport and not batch.is_queued_for_deletion():
+				_batch = batch
+				break
+		if _batch == null:
+			_batch = TreadBatch.new(_box)
+			viewport.add_child(_batch)
+		_batch.acquire(self)
+
+	static func reset_for_tests() -> void:
+		var tree := Engine.get_main_loop() as SceneTree
+		for batch in tree.get_nodes_in_group(TreadBatch.GROUP):
+			for handle in batch.handles.duplicate():
+				handle.hide()
+			batch.free()
 
 	func patch_pose(index: int) -> Transform3D:
 		return _patches[index]
@@ -63,7 +149,6 @@ class Contacts extends MultiMeshInstance3D:
 		if _patches[index].is_equal_approx(pose):
 			return
 		_patches[index] = pose
-		multimesh.set_instance_transform(index, pose)
 
 	func project(frame: Transform3D, normal: Vector3, left: Vector3, right: Vector3) -> void:
 		var up := (global_basis.inverse() * normal).normalized()
@@ -78,7 +163,10 @@ class Contacts extends MultiMeshInstance3D:
 			var plane := layer.scaled_local(Vector3(reach, 1.0, reach))
 			_place(index * 2, Transform3D(plane, center - tread))
 			_place(index * 2 + 1, Transform3D(plane, center + tread))
-		visible = true
+		if visible:
+			_sync()
+		else:
+			show()
 
 
 static func finishes(base: Color) -> Dictionary:
