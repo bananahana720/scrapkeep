@@ -147,6 +147,41 @@ const WORLD_RIGS := {
 const WORLD_FIRST_SHADERS := {
 	3: "mind_shaders",
 }
+const WORLD_EXTRA_GLBS := {
+	1: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
+		"res://assets/models/world_one/enemy_linker.glb",
+		"res://assets/models/world_one/enemy_miniboss.glb",
+		"res://assets/models/world_one/enemy_reactor.glb",
+		"res://assets/models/world_one/enemy_swarm_remnant.glb",
+		"res://assets/models/world_one/enemy_vault.glb",
+	],
+	2: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/world_props/w2_dig_bore_thumper.glb",
+		"res://assets/models/world_two/enemy_burrower.glb",
+		"res://assets/models/world_two/enemy_drill_crew.glb",
+		"res://assets/models/world_two/enemy_lamp_swarm.glb",
+		"res://assets/models/world_two/enemy_pit_jaw.glb",
+		"res://assets/models/world_two/enemy_prop_crew.glb",
+	],
+	3: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
+		"res://assets/models/world_three/enemy_anchor_crew.glb",
+		"res://assets/models/world_three/enemy_ballast_heavy.glb",
+		"res://assets/models/world_three/enemy_gap_net.glb",
+		"res://assets/models/world_three/enemy_gap_net_curtain.glb",
+		"res://assets/models/world_three/enemy_kite_drone.glb",
+		"res://assets/models/world_three/enemy_line_cutter.glb",
+	],
+}
+const WORLD_LANDMARKS := {
+	1: ["sluice_gauge_tower"],
+	2: ["dig_bore_thumper"],
+	3: ["highdraft_wind_pylon"],
+}
 
 const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
 const GLYPHS_A_FRAME := 4
@@ -196,6 +231,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
+			release_off_world(world)
+			_prune_off_world_queue(world)
 			_to_stand = _stage_kinds(row).filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
@@ -215,10 +252,45 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 					if kit is Script and not _queue.has(kit):
 						_queue.append(kit)
 			if not AppShell.headless() and not SimClock.ticks:
-				_warm_stage_extras()
+				_warm_stage_extras(world)
 			if not is_warmed():
 				set_process(true)
 			return
+
+
+static func _world_glb_set(world: int) -> Dictionary:
+	var keep := {HeroAssets.CHUNKS_PATH: true}
+	for path in WORLD_RIGS.get(world, []):
+		keep[String(path)] = true
+	for path in WORLD_EXTRA_GLBS.get(world, []):
+		keep[String(path)] = true
+	return keep
+
+
+static func release_off_world(world: int) -> int:
+	if world <= 0:
+		return 0
+	var keep := _world_glb_set(world)
+	var released := 0
+	for key in _held.keys():
+		var path := String(key)
+		if path.ends_with(".glb") and not keep.has(path):
+			_held.erase(key)
+			_warm.erase(key)
+			released += 1
+	for other_world in WORLD_EXTRA_GLBS:
+		if int(other_world) != world:
+			_warm.erase("tom_gpu_warm_%d" % int(other_world))
+	return released
+
+
+func _prune_off_world_queue(world: int) -> void:
+	if world <= 0 or _queue.is_empty():
+		return
+	var keep := _world_glb_set(world)
+	_queue = _queue.filter(func(item) -> bool:
+		return not (item is String and String(item).ends_with(".glb") and not keep.has(String(item)))
+	)
 
 
 func _stage_kinds(row: Dictionary) -> Array:
@@ -234,7 +306,7 @@ func _stage_kinds(row: Dictionary) -> Array:
 	return kinds
 
 
-func _warm_stage_extras() -> void:
+func _warm_stage_extras(world := 1) -> void:
 	if not is_inside_tree():
 		return
 	if not _warm.has("build_cpu"):
@@ -245,32 +317,14 @@ func _warm_stage_extras() -> void:
 			CraftedGear.part_mesh(kind, kind)
 		for id in Parts.ids():
 			Accretion.warm_part_mesh(String(id))
-	if not _warm.has("tom_gpu_warm"):
-		_warm["tom_gpu_warm"] = true
+	if not _warm.has("enemy_clips"):
+		_warm["enemy_clips"] = true
 		for k in EnemyClips.ROWS:
 			EnemyClips.library(String(k))
-		for glb_path in [
-			"res://assets/models/vfx/boss_shutter_vent.glb",
-			"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
-			"res://assets/models/world_props/w2_dig_bore_thumper.glb",
-			"res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
-			"res://assets/models/world_one/enemy_linker.glb",
-			"res://assets/models/world_one/enemy_miniboss.glb",
-			"res://assets/models/world_one/enemy_reactor.glb",
-			"res://assets/models/world_one/enemy_swarm_remnant.glb",
-			"res://assets/models/world_one/enemy_vault.glb",
-			"res://assets/models/world_two/enemy_burrower.glb",
-			"res://assets/models/world_two/enemy_drill_crew.glb",
-			"res://assets/models/world_two/enemy_lamp_swarm.glb",
-			"res://assets/models/world_two/enemy_pit_jaw.glb",
-			"res://assets/models/world_two/enemy_prop_crew.glb",
-			"res://assets/models/world_three/enemy_anchor_crew.glb",
-			"res://assets/models/world_three/enemy_ballast_heavy.glb",
-			"res://assets/models/world_three/enemy_gap_net.glb",
-			"res://assets/models/world_three/enemy_gap_net_curtain.glb",
-			"res://assets/models/world_three/enemy_kite_drone.glb",
-			"res://assets/models/world_three/enemy_line_cutter.glb",
-		]:
+	var world_gpu_key := "tom_gpu_warm_%d" % world
+	if not _warm.has(world_gpu_key):
+		_warm[world_gpu_key] = true
+		for glb_path in WORLD_EXTRA_GLBS.get(world, []):
 			warm(glb_path)
 	Threat.Painter.warm_env(self)
 	var holder := Node3D.new()
@@ -285,8 +339,8 @@ func _warm_stage_extras() -> void:
 			holder.add_child(vent)
 	var ct := load("res://src/world/contraptions.gd") as GDScript
 	if ct != null:
-		for lid in ["sluice_gauge_tower", "dig_bore_thumper", "highdraft_wind_pylon"]:
-			var lm = ct.instantiate_landmark(lid)
+		for lid in WORLD_LANDMARKS.get(world, []):
+			var lm = ct.instantiate_landmark(String(lid))
 			if lm != null:
 				holder.add_child(lm)
 	var beacon := MeshInstance3D.new()
