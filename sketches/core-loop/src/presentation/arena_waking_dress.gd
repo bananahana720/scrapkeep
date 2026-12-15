@@ -113,6 +113,11 @@ var _reactor_light: OmniLight3D
 var _core_key: SpotLight3D
 var _light_pool: Node3D
 var _dress_lights := []
+var _lamps: Array[OmniLight3D] = []
+var _afterglow := 0.0
+var _last_deck: ShaderMaterial
+var _last_pressure := Vector4.INF
+var _last_energy := -1.0
 var _floor_pools := []
 var _light_values := {}
 var _dressed_parts := {}
@@ -353,6 +358,7 @@ func release_lights() -> void:
 		light.reparent(_light_pool, false)
 	_floor_pools.clear()
 	_dress_lights.clear()
+	_lamps.clear()
 
 
 func _retire_floor(pools: Node3D) -> void:
@@ -445,6 +451,7 @@ func _works() -> void:
 				light.name = light_name
 				_light_pool.add_child(light)
 			light.reparent(works, false)
+			_lamps.append(light)
 			light.light_color = DigScenery.LAMP_LIGHT
 			light.light_energy = LIGHTS.lamp_pool.energy
 			light.omni_range = LIGHTS.lamp_pool.range
@@ -530,10 +537,27 @@ func _step_phase_escalation(delta: float) -> void:
 	var stroke = module.attack_motion()
 	var split: float = module.floor_warning_fraction()
 	var heat: float = stroke.wind + (0.0 if calm else stroke.recoil) + split
-	_shaft.step(_clock, heat, module.seconds_since_floor_drop(), module.last_drop_height())
+	var pulse := maxf(0.0, _afterglow - delta * 0.94)
+	if calm or _staggered:
+		pulse = 0.0
+	else:
+		pulse = maxf(pulse, FlashGuard.spike(0.0, stroke.recoil))
+	if pulse != _afterglow:
+		_afterglow = pulse
+		for lamp in _lamps:
+			lamp.light_energy = LIGHTS.lamp_pool.energy * (1.0 + 6.0 * pulse)
+		_core_key.light_energy = LIGHTS.core_key.energy * (1.0 + 1.25 * pulse)
+	_shaft.step(_clock, heat + 4.0 * pulse, module.seconds_since_floor_drop(), module.last_drop_height())
 	var floor_mat := _decks[module.top_floor()] as ShaderMaterial
-	floor_mat.set_shader_parameter("pressure", Vector4(stroke.wind, 0.0 if calm else stroke.recoil, split, float(_staggered)))
-	floor_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
+	var pressure := Vector4(stroke.wind, 0.0 if calm else stroke.recoil, split, float(_staggered))
+	var energy := FlashGuard.info(1.0)
+	if floor_mat != _last_deck or pressure != _last_pressure:
+		floor_mat.set_shader_parameter("pressure", pressure)
+		_last_pressure = pressure
+	if floor_mat != _last_deck or energy != _last_energy:
+		floor_mat.set_shader_parameter("energy", energy)
+		_last_energy = energy
+	_last_deck = floor_mat
 	if rim_mat != null:
 		rim_mat.set_shader_parameter("phase_heat", _rim_heat)
 		rim_mat.set_shader_parameter("stroke", FlashGuard.info(heat))

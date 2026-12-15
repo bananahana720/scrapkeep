@@ -36,6 +36,8 @@ var _chips := MultiMesh.new()
 var _impact_age := INF
 var _yaw := 0.0
 var _opening := 0.0
+var _last_stroke := Vector4.INF
+var _last_ball := Vector3.INF
 
 
 func _init(core_height: float) -> void:
@@ -98,6 +100,9 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 	var tell: Vector4 = TELLS.get(stroke.family, TELLS[""])
 	var tension := smoothstep(0.0, 0.78, stroke.wind) * (0.32 if calm else 1.0)
 	var kick := 0.0 if calm else stroke.recoil
+	# Raise the carriage under tension, seat it with the teeth, then rebound on the springs.
+	var rebound := smoothstep(0.14, 0.34, _impact_age) * (1.0 - smoothstep(0.34, 0.82, _impact_age))
+	position.y = 0.0 if calm or exposed else 3.6 * tension * (1.0 - drive) + 1.55 * rebound
 	_opening = move_toward(_opening, 1.0 if exposed else 0.0, delta * 3.5)
 	var raise := tell.x * tension - 0.14 * kick + 0.18 * _opening
 	for i in 2 * PAIRS.size():
@@ -113,10 +118,15 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 		_shoulders.set_instance_transform(i, upper)
 		_cutters.set_instance_transform(i, lower)
 		if i == 0:
-			_leading_tip = lower * Vector3(1.50, -6.12, 0.0)
+			_leading_tip = position + lower * Vector3(1.50, -6.12, 0.0)
 	_step_spall(calm or exposed)
-	_material.set_shader_parameter("ball_at", ball_at)
-	_material.set_shader_parameter("stroke", Vector4(FlashGuard.info(stroke.wind), FlashGuard.info(stroke.recoil), _opening, float(phase - 1)))
+	if ball_at != _last_ball:
+		_last_ball = ball_at
+		_material.set_shader_parameter("ball_at", ball_at)
+	var state := Vector4(FlashGuard.info(stroke.wind), FlashGuard.info(stroke.recoil), _opening, float(phase - 1))
+	if state != _last_stroke:
+		_last_stroke = state
+		_material.set_shader_parameter("stroke", state)
 
 
 func leading_tip() -> Vector3:
@@ -132,13 +142,13 @@ func _step_spall(quiet: bool) -> void:
 	for i in _chips.instance_count:
 		var arm := i >> 3
 		var seed := fposmod(i * 0.618034, 1.0)
-		var radius := 6.45 + t * (2.0 + seed * 4.0)
+		var radius := 6.45 + t * (4.0 + seed * 11.0)
 		var side := 1.0 if arm % 2 == 0 else -1.0
 		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (float(i % 8) - 3.5) * 0.105
 		var at := Vector3(sin(bearing) * radius, 0.12 + t * (1.0 - t) * (5.0 + seed * 8.0), cos(bearing) * radius)
 		var size := (0.16 + seed * 0.36) * (1.0 - smoothstep(0.7, 1.0, t))
 		var basis := Basis(Vector3(1, 2, 0).normalized(), seed * 8.0 + t * 9.0).scaled_local(Vector3(1, 0.6, 1.5) * size)
-		_chips.set_instance_transform(i, Transform3D(basis, at))
+		_chips.set_instance_transform(i, Transform3D(basis, at - position))
 		_chips.set_instance_color(i, IRON.lerp(Color(1.0, 0.49, 0.12), FlashGuard.info(1.0 - smoothstep(0.0, 0.6, t))))
 
 
