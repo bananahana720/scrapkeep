@@ -87,7 +87,7 @@ void fragment() {
 """
 
 var ctx
-var _material := ShaderMaterial.new()
+var _material := _vane_material()
 var _vanes: Array[MeshInstance3D] = []
 var _vane_forms: Array[String] = []
 var _drives: Array[Vector4] = []
@@ -111,12 +111,25 @@ var _idle_intensity := -1.0
 var _settle_at := 0.0
 
 
+static func _vane_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = VANE_SHADER
+	return material
+
+
+static func warm_view() -> MeshInstance3D:
+	var vane := MeshInstance3D.new()
+	vane.mesh = Gear.vane_mesh("arc")
+	vane.material_override = _vane_material()
+	vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return vane
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "InductionVanes"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_material.shader = Shader.new()
-	_material.shader.code = VANE_SHADER
 	for index in SOCKETS.size() * 2:
 		var vane := MeshInstance3D.new()
 		vane.name = "Vane%d" % index

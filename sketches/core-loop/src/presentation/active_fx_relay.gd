@@ -111,10 +111,22 @@ func _init() -> void:
 	top_level = true
 	visible = false
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	material_override = _relay_material()
+
+
+static func _relay_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = Shader.new()
 	material.shader.code = RELAY_SHADER
-	material_override = material
+	return material
+
+
+static func warm_view() -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = _profile_mesh("arc")
+	view.material_override = _relay_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
 
 
 static func _profile_mesh(form: String) -> ArrayMesh:
@@ -185,10 +197,11 @@ func burst(target: Node3D, center: Vector3, tint: Color, cam: Camera3D = null) -
 		at = cam.project_position(cam.get_viewport().get_visible_rect().size * edge, 4.5)
 		_edge_camera = cam
 		_edge_anchor = cam.to_local(at)
-	set_instance_shader_parameter(&"burst_scale", 0.22 if _edge_camera != null else 1.0)
 	_contacts.append(at)
 	_burst_age = 0.0
 	step(FLIGHT, at, "kinetic", tint, center)
+	if visible:
+		set_instance_shader_parameter(&"burst_scale", 0.22 if _edge_camera != null else 1.0)
 	if visible and target.has_method("flash"):
 		target.flash()
 

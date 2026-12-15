@@ -305,6 +305,10 @@ static func extra_warm_views() -> Array[Node3D]:
 	ring_opaque.material_override = ring_op_mat
 	ring_opaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(ring_opaque)
+	var conductor := MeshInstance3D.new()
+	conductor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Dynamo.new().light(conductor, Vector2(1.0, 3.0), Palette.ARC, HEAT)
+	out.append(conductor)
 	return out
 
 

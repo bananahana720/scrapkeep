@@ -1,5 +1,6 @@
 extends Node
 
+const Vanes := preload("res://src/presentation/active_fx.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -2042,6 +2043,8 @@ static func warm_views() -> Array[Node3D]:
 		_make_warm_emitter(_column_material(), _box(Vector3(0.07, 0.6, 0.07)), COLUMN, 0.8, "add", true),
 		_make_warm_emitter(_boon_material(), _box(Vector3.ONE * 0.16), BOON, 0.3, "add", true),
 		rim_view,
+		Vanes.warm_view(),
+		Relay.warm_view(),
 	]
 
 
