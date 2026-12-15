@@ -187,6 +187,50 @@ func _pose(actor) -> void:
 	hold.free()
 
 
+class AnchorProbe extends Anchor:
+	func cycle(checks) -> void:
+		var old_idle: bool = EnemyMotion.headless_idle
+		var old_reduced: bool = CreaturePrefs.reduced_motion
+		EnemyMotion.headless_idle = true
+		CreaturePrefs.reduced_motion = false
+		var mount := find_child("FlukeMount", true, false) as Node3D
+		var boots = find_child("Treads", true, false)
+		var contact = get_node("DeckContact")
+		var sole: Transform3D = boots.pose(0)
+		checks.check("wide cleats seated on contact plane", sole.origin.x > 0.55 and is_equal_approx(sole.origin.y, -half_height) and contact.pose(0).origin.y == sole.origin.y)
+		for hz in [60, 90, 120]:
+			phase = Phase.WARN
+			_t = 0.0
+			for tick in hz:
+				_t += 1.0 / hz
+				_pose()
+			var raised := mount.position.y
+			phase = Phase.LIVE
+			_t = 0.0
+			_pose()
+			if T.plant_active("--plant-no-drop"):
+				mount.position.y = raised
+			checks.check("%d Hz heave then drop over planted soles" % hz, raised > 0.4 and mount.position.y < -0.45 and boots.pose(0) == sole)
+			_end()
+			_pose()
+			var recoil := mount.position.y
+			for tick in int(hz * 0.5):
+				_t += 1.0 / hz
+				_pose()
+			checks.check("%d Hz release settles" % hz, recoil < -0.2 and mount.position.is_zero_approx())
+		EnemyMotion.headless_idle = old_idle
+		CreaturePrefs.reduced_motion = old_reduced
+
+
+func _deck_cycle() -> void:
+	var probe := AnchorProbe.new()
+	fixture.add_child(probe)
+	probe.setup(null, null, fixture, Callable(), 1.0, {"kind": "anchor_crew"})
+	probe.set_physics_process(false)
+	probe.cycle(t)
+	probe.free()
+
+
 class HoldFixture extends Node:
 	var active := true
 	func held(_actor) -> bool:
@@ -229,6 +273,7 @@ func _run() -> void:
 	if body != null and reel != null and tools != null and actor._windup_rig != null:
 		_geometry(actor)
 		_pose(actor)
+		_deck_cycle()
 		var other = _spawn()
 		t.check("meshes cached", body.mesh == other.find_child("AnchorCrewBody", true, false).mesh and reel.mesh == other.find_child("DeckReel", true, false).mesh)
 		t.check("pose and flash isolated", actor._windup_rig != other._windup_rig and actor._material != other._material)
