@@ -54,6 +54,7 @@ func _process(_delta: float) -> bool:
 	_check_fallbacks(context)
 	_check_tarn(context, claw)
 	_check_strikes(context)
+	_check_ride(context)
 	_check_weight(context)
 	_check_tools(context)
 	_check_splice(context)
@@ -332,6 +333,63 @@ func _check_strikes(context: Dictionary) -> void:
 	record.pod.free()
 
 
+func _check_ride(context: Dictionary) -> void:
+	var record := _shell("tarn")
+	var juice := Node3D.new()
+	record.pod.add_child(juice)
+	record.player.juice = juice
+	Signature.fit(record, context)
+	var rig := record.pod.get_node("PilotSignature") as Signature
+	var bank := record.pod.get_node("CarrierBank") as Node3D
+	var pilot := record.pilot as Node3D
+	var ear := pilot.find_child("OcellusLeft", true, false) as Node3D
+	var rest := pilot.transform
+	for rate in [60, 90, 120]:
+		juice.position.y = -0.4
+		context.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+		_advance(rig, rate, 1)
+		_t.check("seat clears compressed rim %d Hz" % rate, pilot.position.y + juice.position.y > rest.origin.y - 0.05 and ear.rotation.x < -0.2)
+		juice.position.y = 0.0
+		_advance(rig, rate, 2)
+		_t.check("shoulders and ears rebound %d Hz" % rate, pilot.position.y > rest.origin.y + 0.06 and ear.rotation.x > 0.2)
+		_advance(rig, rate, 4)
+		_t.check("shoulders settle %d Hz" % rate, pilot.transform.is_equal_approx(rest) and is_zero_approx(ear.rotation.x))
+		record.player.state.contact_normal = Vector3(0.6, 0.8, 0)
+		record.player.state.velocity = Vector3(0, 16, 0)
+		_advance(rig, rate, 1)
+		_t.check("bump rolls and loads seat %d Hz" % rate, pilot.rotation.z > 0.12 and pilot.position.y < rest.origin.y - 0.03)
+		_advance(rig, rate, 1)
+		_t.check("bump reverses lean %d Hz" % rate, pilot.rotation.z < -0.03 and pilot.position.y > rest.origin.y)
+		record.player.state.velocity = Vector3(0, 0, -20)
+		record.player.state.contact_normal = Vector3.UP
+		_advance(rig, rate, 10)
+		var rolling := pilot.transform
+		_advance(rig, rate, 2)
+		_t.check("steady roll follows alternate cams %d Hz" % rate, absf(pilot.rotation.z - rolling.basis.get_euler().z) > 0.08 and absf(pilot.position.y - rolling.origin.y) > 0.02)
+		context.events.ultimate_started.emit("redjaw_rend", "arc", Vector3.ZERO, Vector3.UP, 1.0)
+		context.events.ultimate_peak.emit("redjaw_rend", Vector3.UP)
+		var linked := true
+		var clear := true
+		for frame in rate:
+			if frame == int(rate / 2):
+				context.events.ultimate_landed.emit("redjaw_rend", Vector3.ZERO, 1, 10.0)
+			rig.step(1.0 / rate)
+			for suffix in ["_L", "_R"]:
+				var link := bank.get_node("Hydraulic" + suffix) as Node3D
+				var forearm := bank.get_node("Forearm" + suffix) as Node3D
+				var wrist := bank.get_node("Redjaw" + suffix) as Node3D
+				linked = linked and (link.transform * Vector3.RIGHT).is_equal_approx(forearm.position)
+				linked = linked and (forearm.transform * Vector3.RIGHT).is_equal_approx(wrist.position)
+				clear = clear and _outside_face(wrist, "Sickle") and _outside_face(wrist, "Fang") and _outside_face(wrist, "Rake")
+		_t.check("continuous elbow and wrist %d Hz" % rate, linked)
+		_t.check("both blades and rake stay outside head %d Hz" % rate, clear)
+		record.player.state.velocity = Vector3.ZERO
+		record.player.state.contact_normal = Vector3.UP
+		context.events.stage_content_cleared.emit("test")
+		_t.check("clear resets pilot pose %d Hz" % rate, pilot.transform.is_equal_approx(rest))
+	record.pod.free()
+
+
 func _check_contacts() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -339,6 +397,15 @@ func _check_contacts() -> void:
 	var record := _shell("tarn")
 	record.player.juice = world
 	var context := {"root": world, "player": record.player, "events": events, "camera": null, "run": {"run_seed": 7}}
+	var parent := world
+	for part in ["Presentation", "PanelFx", "InductionVanes", "Vane0"]:
+		var child := Node3D.new()
+		child.name = part
+		parent.add_child(child)
+		parent = child
+	var vane := parent
+	vane.position = Vector3(1.1, 0.6, 0)
+	vane.get_parent().rotation.y = PI / 2.0
 	var effects := Vfx.new()
 	world.add_child(effects)
 	effects.setup(context)
@@ -358,6 +425,18 @@ func _check_contacts() -> void:
 	meter.global_position = at
 	rig.step(0.08)
 	_t.check("inactive meter left alone", meter.global_position == at and not meter.visible)
+	var brace := record.pod.get_node("CarrierBank/VaneBrace_R") as Node3D
+	var wrist := record.pod.get_node("CarrierBank/Redjaw_R") as Node3D
+	_t.check("broadside wrist clears head and brace reaches hinge", wrist.position.z < -0.9 and brace.to_global(Vector3.RIGHT).is_equal_approx(vane.global_position))
+	vane.hide()
+	rig.step(0.05)
+	_t.check("no brace on inactive vane", not brace.visible)
+	var ring := effects.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring")
+	var unrelated := effects.glyph("slammed", at, 1.0, 2.0, 0.3, Vector3.UP, "ring", Color.BLUE)
+	events.near_miss.emit("test", at)
+	_t.check("only the near miss arches above the pilot", ring.node.global_position.y > at.y + 1.5 and unrelated.node.global_position == at)
+	effects.end_glyph(ring, ring.node.global_position)
+	effects.end_glyph(unrelated, at)
 	var other := at + Vector3.LEFT * 4.0
 	effects.glyph("slammed", other, 1.0, 2.0, 0.3)
 	var normal := Vector3(0.0, 0.8, 0.6)
