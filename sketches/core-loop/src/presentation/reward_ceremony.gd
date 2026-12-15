@@ -54,6 +54,7 @@ var _cards: Array = []
 var _slot := ""
 var _active := {}
 var _embers: Control
+var _ember_ms := -1
 var _calm_since := -1
 var _armed: Array = []
 var _paid := {}
@@ -100,6 +101,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	view = RewardView.new()
 	layer.add_child(view)
 	_embers = Control.new()
+	_embers.hide()
 	_embers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_embers.draw.connect(_draw_handoff)
 	view.add_child(_embers)
@@ -482,9 +484,11 @@ func advance(delta: float) -> void:
 		_step_ceremony(now)
 	elif not _queue.is_empty():
 		_step_queue(now)
-	if _embers != null:
-		_embers.visible = _active.has("badge") and _active.phase == "build"
-		if _embers.visible:
+	if _embers != null and _embers.visible:
+		if _active.get("phase") != "build" or now - _active.start > 840:
+			_embers.hide()
+		elif now != _ember_ms:
+			_ember_ms = now
 			_embers.queue_redraw()
 	if view.card.is_empty() and not _cards.is_empty() and _active.is_empty():
 		_next_card()
@@ -566,6 +570,7 @@ func _begin(find: Dictionary) -> void:
 		var badge := get_tree().get_first_node_in_group("brindle_anchor_badge") as Marker3D
 		if badge != null and badge.get_viewport() == view.get_viewport():
 			_active["badge"] = badge
+			_embers.show()
 	view.set_ceremony({"start_ms": now, "burst_ms": -1, "close_ms": -1, "in_s": row["in_s"], "build_s": row["build_s"],
 		"hold_s": row["hold_s"], "out_s": row["out_s"], "tint": RewardGates.rarity_color(find["rarity"]),
 		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
@@ -819,6 +824,8 @@ func _reset(new_run: bool) -> void:
 	_cards.clear()
 	_calm_since = -1
 	if not _active.is_empty():
+		if _embers != null:
+			_embers.hide()
 		_release_crate(_active["find"])
 		_hold(false)
 		_active = {}

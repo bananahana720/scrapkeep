@@ -19,6 +19,8 @@ const REBOUND := 0.23
 const LIGHT_TIME := 1.05
 const BANKS := 24
 const BREAK_AT := 0.58
+const BURST_TIMES := [0.24, 0.47, 0.70]
+const PLATE_COLORS := [Rider.FUR, Rider.GOLD, Rider.INK]
 const SCATTER := [Vector3(-4.6, 0.24, 0.2), Vector3(3.7, 0.24, -0.8), Vector3(1.85, 0.43, 0.9),
 	Vector3(-2.65, 0.15, 1.2), Vector3(0.35, 0.12, 2.15)]
 
@@ -43,10 +45,25 @@ var _victor: Callable
 var _scrap: MultiMeshInstance3D
 var _plates: Array[Transform3D] = []
 var _parts: Array[MeshInstance3D] = []
+var _settled_parts := 0
+var _settled_plates := 0
+
+
+class Wreckage:
+	var meshes: Dictionary[String, ArrayMesh] = {}
+	var plate := Shapes.bevel_prop_box(Vector3.ONE)
+	var paint := Palette.solid(Color.WHITE, 0.0, false)
+	var wings: ArrayMesh
+	var strip: ArrayMesh
+	var metal := Palette.unshaded(Color.WHITE)
+
+	func _init() -> void:
+		paint.vertex_color_use_as_albedo = true
 
 
 static func seat_admiral(scooter: Node3D) -> void:
 	if scooter != null and not scooter.has_node("Admiral"):
+		scooter.set_meta(&"brindle_wreckage", _build_parts())
 		scooter.add_child(Rider.new())
 
 
@@ -88,14 +105,16 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 		hull.mesh.size = Vector3(2.0, 1.0, 2.8)
 		hull.material_override = Palette.solid(Palette.BRASS, 0.8)
 		_wreck.add_child(hull)
-	var lamps := bank_lights(angle)
+	var kit: Wreckage = scooter.get_meta(&"brindle_wreckage") if scooter != null and scooter.has_meta(&"brindle_wreckage") else _build_parts()
+	var lamps := bank_lights(angle, kit)
 	_lights = lamps.multimesh
 	_lights.visible_instance_count = 0
 	_floods = lamps.get_node("Floodlights")
 	_floods.hide()
 	add_child(lamps)
-	_scatter_plates()
-	_build_parts()
+	_scatter_plates(kit)
+	for label in kit.meshes:
+		_add_part(label, kit.meshes[label])
 	_shower_at(_start.origin, reward_held)
 	return _wreck
 
@@ -173,7 +192,7 @@ func advance(delta: float) -> void:
 	var before := _clock
 	_clock += delta
 	_pose()
-	for share in [0.24, 0.47, 0.70]:
+	for share in BURST_TIMES:
 		if before < _flight * share and _clock >= _flight * share:
 			FxLibrary.burst(_arena, "steam_puff", _wreck.global_position, 5, Color("635448"))
 			FxLibrary.burst(_arena, "brass_spark", _wreck.global_position, 6)
@@ -229,9 +248,13 @@ func _pose() -> void:
 	if landed_for > 0.0:
 		_kick_plates(landed_for)
 	var wave := clampf((_clock - _flight - REBOUND) / (LIGHT_TIME - REBOUND), 0.0, 1.0)
-	_floods.visible = wave > 0.0
-	_floods.set_instance_shader_parameter("wave", wave)
-	_lights.visible_instance_count = roundi(BANKS * smoothstep(0.19, 0.86, wave))
+	if wave > 0.0:
+		if not _floods.visible:
+			_floods.show()
+		_floods.set_instance_shader_parameter("wave", wave)
+		var lit := roundi(BANKS * smoothstep(0.19, 0.86, wave))
+		if lit != _lights.visible_instance_count:
+			_lights.visible_instance_count = lit
 
 
 func _throw_admiral(at: Vector3, flight: float, landed_for: float, lift: float) -> void:
@@ -255,7 +278,10 @@ static func _block(surface: SurfaceTool, tint: Color, at: Vector3, size: Vector3
 	Shapes.bevel_box(surface, Vector3.ZERO, size, 0.035, 0.5, Transform3D(Basis(Vector3.UP, yaw), at))
 
 
-func _build_parts() -> void:
+static func _build_parts() -> Wreckage:
+	var kit := Wreckage.new()
+	kit.wings = _wing_lights()
+	kit.strip = _bank_strip()
 	var steel := Color("63838b")
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -266,8 +292,8 @@ func _build_parts() -> void:
 		var angle := TAU * tooth / 16
 		_block(surface, Color("293538"), Vector3.BACK.rotated(Vector3.UP, angle) * 0.52, Vector3(0.15, 0.38, 0.09), angle)
 	var tire := surface.commit()
-	_add_part("FrontWheel", tire)
-	_add_part("RearWheel", tire)
+	kit.meshes["FrontWheel"] = tire
+	kit.meshes["RearWheel"] = tire
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_block(surface, steel, Vector3.ZERO, Vector3(1.55, 0.8, 0.95))
 	_block(surface, Rider.COAT, Vector3.ZERO, Vector3(1.16, 0.86, 1.0))
@@ -276,19 +302,20 @@ func _build_parts() -> void:
 			_block(surface, Rider.GOLD, Vector3(side * 0.67, height * 0.26, 0), Vector3(0.13, 0.13, 1.04))
 	for slot in range(-2, 3):
 		_block(surface, Rider.INK, Vector3(slot * 0.18, 0, 0), Vector3(0.1, 0.44, 1.03))
-	_add_part("MotorHousing", surface.commit())
+	kit.meshes["MotorHousing"] = surface.commit()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_block(surface, steel, Vector3.ZERO, Vector3(2.25, 0.22, 0.88))
 	_block(surface, Rider.INK, Vector3.ZERO, Vector3(1.74, 0.3, 0.63))
 	for side in [-1, 1]:
 		_block(surface, Rider.GOLD, Vector3(side * 0.91, 0, 0), Vector3(0.12, 0.28, 0.9))
-	_add_part("Deck", surface.commit())
+	kit.meshes["Deck"] = surface.commit()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_block(surface, steel, Vector3.ZERO, Vector3(0.16, 0.16, 1.52))
 	_block(surface, Rider.GOLD, Vector3.BACK * 0.7, Vector3(1.74, 0.16, 0.16))
 	for side in [-1, 1]:
 		_block(surface, Rider.INK, Vector3(side * 0.72, 0, 0.7), Vector3(0.46, 0.24, 0.24))
-	_add_part("Handlebars", surface.commit())
+	kit.meshes["Handlebars"] = surface.commit()
+	return kit
 
 
 func _add_part(label: String, mesh: ArrayMesh) -> void:
@@ -303,11 +330,14 @@ func _add_part(label: String, mesh: ArrayMesh) -> void:
 
 
 func _tumble(flight: float, seconds: float) -> void:
-	if flight < BREAK_AT:
+	if flight < BREAK_AT or _settled_parts == _parts.size():
 		return
-	_wreck.get_child(0).hide()
+	if not _parts[0].visible:
+		_wreck.get_child(0).hide()
+		for piece in _parts:
+			piece.show()
 	var split := (flight - BREAK_AT) / (1.0 - BREAK_AT)
-	for index in _parts.size():
+	for index in range(_settled_parts, _parts.size()):
 		var part := _parts[index]
 		var rest: Vector3 = SCATTER[index]
 		var arc := minf(1.0, seconds / (0.44 + 0.055 * index))
@@ -320,20 +350,19 @@ func _tumble(flight: float, seconds: float) -> void:
 		var turn := (1.0 - split) * 4.3 + (1.0 - arc) * (7.8 - index) + 0.62 * (1.0 - skip)
 		var spin := Basis(Vector3.RIGHT, turn if index % 2 else -turn) * Basis(Vector3.UP, turn * 1.4 + index * 0.71)
 		part.global_transform = Transform3D(_portrait * spin, point)
-		part.show()
+		if skip == 1.0:
+			_settled_parts = index + 1
 
 
-func _scatter_plates() -> void:
+func _scatter_plates(kit: Wreckage) -> void:
 	_scrap = MultiMeshInstance3D.new()
 	_scrap.name = "ThrownPlating"
 	var pieces := MultiMesh.new()
 	pieces.transform_format = MultiMesh.TRANSFORM_3D
 	pieces.use_colors = true
-	pieces.mesh = Shapes.bevel_prop_box(Vector3.ONE)
+	pieces.mesh = kit.plate
 	pieces.instance_count = 42
-	var paint := Palette.solid(Color.WHITE, 0.0, false)
-	paint.vertex_color_use_as_albedo = true
-	_scrap.material_override = paint
+	_scrap.material_override = kit.paint
 	_scrap.multimesh = pieces
 	_scrap.hide()
 	add_child(_scrap)
@@ -345,14 +374,19 @@ func _scatter_plates() -> void:
 		at.y = _arena.ground(_strike + at) - _strike.y + size * 0.14
 		var slab := Basis(Vector3.UP, bearing * 3.7).scaled_local(Vector3(1.0 + 0.42 * cos(index), 0.28, 0.63) * size)
 		_plates.append(Transform3D(slab, at))
-		pieces.set_instance_color(index, [Rider.FUR, Rider.GOLD, Rider.INK][index % 3].srgb_to_linear())
+		pieces.set_instance_color(index, PLATE_COLORS[index % 3].srgb_to_linear())
 
 
 func _kick_plates(seconds: float) -> void:
-	_scrap.show()
+	if _settled_plates == _plates.size():
+		return
+	if not _scrap.visible:
+		_scrap.show()
 	var reached := mini(_plates.size(), ceili(seconds / 0.011))
-	_scrap.multimesh.visible_instance_count = reached
-	for index in reached:
+	var pieces := _scrap.multimesh
+	if pieces.visible_instance_count != reached:
+		pieces.visible_instance_count = reached
+	for index in range(_settled_plates, reached):
 		var rest := _plates[index]
 		var wave := seconds - 0.011 * index
 		var rise := clampf(wave / 0.34, 0.0, 1.0)
@@ -361,7 +395,9 @@ func _kick_plates(seconds: float) -> void:
 		var point := rest.origin * Vector3(0.77 + 0.23 * rise, 1.0, 0.77 + 0.23 * rise)
 		point.y += hop * (1.2 + 0.75 * sin(index))
 		var tumble := Basis(Vector3.RIGHT, TAU * rise + 0.54 * hop) * rest.basis
-		_scrap.multimesh.set_instance_transform(index, Transform3D(tumble, point))
+		pieces.set_instance_transform(index, Transform3D(tumble, point))
+		if skip == 1.0:
+			_settled_plates = index + 1
 
 
 func _pose_kit(flight: float, bounce: float, settle: float) -> void:
@@ -375,19 +411,20 @@ func _pose_kit(flight: float, bounce: float, settle: float) -> void:
 	_wreck.global_transform = Transform3D(spin, at)
 
 
-static func bank_lights(origin_angle: float) -> MultiMeshInstance3D:
+static func bank_lights(origin_angle: float, kit: Wreckage = null) -> MultiMeshInstance3D:
 	var lamps := MultiMeshInstance3D.new()
 	lamps.name = "VictoryLights"
 	lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var gain := FlashGuard.spike(1.0, 1.6)
-	var metal := Palette.unshaded(Color(gain, gain, gain))
+	var metal := kit.metal if kit != null else Palette.unshaded(Color.WHITE)
+	metal.albedo_color = Color(gain, gain, gain)
 	metal.vertex_color_use_as_albedo = true
 	lamps.material_override = metal
-	lamps.multimesh = _banks(_wing_lights(), origin_angle)
+	lamps.multimesh = _banks(kit.wings if kit != null else _wing_lights(), origin_angle)
 	var floods := MultiMeshInstance3D.new()
 	floods.name = "Floodlights"
 	floods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	floods.multimesh = _banks(_bank_strip(), origin_angle)
+	floods.multimesh = _banks(kit.strip if kit != null else _bank_strip(), origin_angle)
 	floods.material_override = FLOODLIGHTS
 	floods.set_instance_shader_parameter("gain", FlashGuard.alpha(1.0))
 	floods.set_instance_shader_parameter("banks", float(BANKS))
