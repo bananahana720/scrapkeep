@@ -380,6 +380,30 @@ struct HordeStepperNative {
 		clock_dirty[i] = 0;
 	}
 
+	void move_slot(int32_t dst, int32_t src) {
+		if (dst == src || dst < 0 || src < 0 || dst >= cap || src >= cap) return;
+		node_id[dst] = node_id[src];
+		steer_mesh_id[dst] = steer_mesh_id[src];
+		pos_x[dst] = pos_x[src]; pos_y[dst] = pos_y[src]; pos_z[dst] = pos_z[src];
+		vel_x[dst] = vel_x[src]; vel_y[dst] = vel_y[src]; vel_z[dst] = vel_z[src];
+		steer_x[dst] = steer_x[src]; steer_z[dst] = steer_z[src];
+		sep_x[dst] = sep_x[src]; sep_z[dst] = sep_z[src];
+		shoulder_x[dst] = shoulder_x[src]; shoulder_z[dst] = shoulder_z[src];
+		sw_fwd[dst] = sw_fwd[src]; sw_side[dst] = sw_side[src];
+		half_h[dst] = half_h[src]; radius[dst] = radius[src]; yaw[dst] = yaw[src];
+		flash[dst] = flash[src]; flash_dur[dst] = flash_dur[src];
+		flash_mix[dst] = flash_mix[src]; flash_peak[dst] = flash_peak[src];
+		pending_acc[dst] = pending_acc[src]; bait_acc[dst] = bait_acc[src];
+		last_elapsed[dst] = last_elapsed[src];
+		flags[dst] = flags[src]; serial[dst] = serial[src]; rank[dst] = rank[src];
+		last_tick[dst] = last_tick[src]; manual_frame[dst] = manual_frame[src];
+		shoulder_tick[dst] = shoulder_tick[src]; proxy_slot[dst] = proxy_slot[src];
+		batch_id[dst] = batch_id[src]; spatial_cx[dst] = spatial_cx[src];
+		spatial_cz[dst] = spatial_cz[src]; swarm_id[dst] = swarm_id[src];
+		wing_state[dst] = wing_state[src]; tier[dst] = tier[src];
+		flash_dirty[dst] = flash_dirty[src]; clock_dirty[dst] = clock_dirty[src];
+	}
+
 	void build_spatial_grid(int32_t n) {
 		std::memset(cell_head, -1, sizeof(cell_head));
 		for (int32_t i = 0; i < n; ++i) {
@@ -1154,6 +1178,18 @@ static void call_sync_slot(void *, GDExtensionClassInstancePtr p_inst,
 }
 
 // Method 3: set_slot_rank(idx, rank)
+static void call_move_slot(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 2) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t dst = 0, src = 0;
+	g_api.from_var_int(&dst, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_int(&src, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	self->move_slot(static_cast<int32_t>(dst), static_cast<int32_t>(src));
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
 static void call_set_slot_rank(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
 		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
@@ -1419,6 +1455,11 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
 		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("move_slot", call_move_slot, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
 	reg_method("set_slot_rank", call_set_slot_rank, {

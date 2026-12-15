@@ -723,6 +723,61 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 	var _unused := combat
 
 
+func _move_slot(dst: int, src: int) -> void:
+	if dst == src:
+		return
+	var moved := nodes[src]
+	nodes[dst] = moved
+	pos_x[dst] = pos_x[src]
+	pos_y[dst] = pos_y[src]
+	pos_z[dst] = pos_z[src]
+	vel_x[dst] = vel_x[src]
+	vel_y[dst] = vel_y[src]
+	vel_z[dst] = vel_z[src]
+	steer_x[dst] = steer_x[src]
+	steer_z[dst] = steer_z[src]
+	sep_x[dst] = sep_x[src]
+	sep_z[dst] = sep_z[src]
+	shoulder_x[dst] = shoulder_x[src]
+	shoulder_z[dst] = shoulder_z[src]
+	sw_fwd[dst] = sw_fwd[src]
+	sw_side[dst] = sw_side[src]
+	half_h[dst] = half_h[src]
+	radius[dst] = radius[src]
+	yaw[dst] = yaw[src]
+	flash[dst] = flash[src]
+	flash_dur[dst] = flash_dur[src]
+	flash_mix[dst] = flash_mix[src]
+	flash_peak[dst] = flash_peak[src]
+	pending_acc[dst] = pending_acc[src]
+	bait_acc[dst] = bait_acc[src]
+	tier[dst] = tier[src]
+	flags[dst] = flags[src]
+	serial[dst] = serial[src]
+	rank[dst] = rank[src]
+	last_tick[dst] = last_tick[src]
+	manual_frame[dst] = manual_frame[src]
+	shoulder_tick[dst] = shoulder_tick[src]
+	proxy_slot[dst] = proxy_slot[src]
+	batch_id[dst] = batch_id[src]
+	spatial_cx[dst] = spatial_cx[src]
+	spatial_cz[dst] = spatial_cz[src]
+	swarm_id[dst] = swarm_id[src]
+	wing_state[dst] = wing_state[src]
+	flash_dirty[dst] = flash_dirty[src]
+	clock_dirty[dst] = clock_dirty[src]
+	if dst < _dirty_mark.size() and src < _dirty_mark.size():
+		_dirty_mark[dst] = _dirty_mark[src]
+		_dirty_mark[src] = 0
+		if _dirty_mark[dst] != 0:
+			_dirty_queue.append(dst)
+	if is_instance_valid(moved):
+		_node_to_idx[moved] = dst
+		moved.soa_rebind_idx(dst)
+	if _native_synced and _native_stepper != null:
+		_native_stepper.call("move_slot", dst, src)
+
+
 func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: int,
 		horde_on: bool, player_ref: Variant, ball: Vector3, flow_cb: Callable, uncloaked: bool,
 		horde_pool: RefCounted, out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
@@ -734,103 +789,106 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var by := ball.y
 	var bz := ball.z
 
-	# Fast check: is the alive EnemyBase roster identical to our current SoA table?
-	var same_roster := count > 0 and enemies.size() == count
-	if same_roster:
-		for e in enemies:
-			if not is_instance_valid(e) or not (e is EnemyBase) or not _node_to_idx.has(e) or (e as EnemyBase).is_dead():
-				same_roster = false
-				break
-
 	out_mid_list.clear()
 	_mid_indices.clear()
 	_rank_keys.clear()
 
-	if same_roster:
-		# In-place re-rank: pull latest positions from native C++ table in 1 bulk call when active
-		var pos3 := PackedFloat32Array()
-		if _native_active and _native_stepper != null:
-			pos3 = _native_stepper.call("read_positions", count)
-		var has_pos3 := pos3.size() >= count * 3
-		for i in count:
-			var eb := nodes[i]
-			var f := flags[i]
-			if eb.soa_dirty:
-				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
-				f = flags[i]
-			elif (f & FLAG_BATCHED) == 0:
-				var p := eb.position if (f & FLAG_FLAT_PARENT) != 0 else eb.global_position
-				pos_x[i] = p.x
-				pos_y[i] = p.y
-				pos_z[i] = p.z
-			elif has_pos3:
-				var o3 := i * 3
-				pos_x[i] = pos3[o3]
-				pos_y[i] = pos3[o3 + 1]
-				pos_z[i] = pos3[o3 + 2]
-			var dx := pos_x[i] - bx
-			var dy := pos_y[i] - by
-			var dz := pos_z[i] - bz
-			var d2 := dx * dx + dy * dy + dz * dz
-			dist_sq[i] = d2
-			var sticky_bias := 0.85 if tier[i] == EnemyBase.LodTier.NEAR else 1.0
-			var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFFFFFF)
-			_rank_keys.append((order << 16) | (i & 0xFFFF))
-	else:
-		# Membership changed (spawn/death): rebuild dense table cleanly
-		for i in count:
-			var old_eb := nodes[i]
-			if is_instance_valid(old_eb):
-				flush_clocks_to(i, old_eb)
-				old_eb.soa_unbind()
-		_native_synced = false
-		_native_active = false
-		_dirty_queue.clear()
-		_dirty_mark.fill(0)
-		out_candidates.clear()
-		out_plated.clear()
-		_node_to_idx.clear()
-		_batches.clear()
-		_batch_map.clear()
-		_batch_dirty.clear()
-		_batch_strides.clear()
-		_batch_bufs.clear()
-		_swarms.clear()
-		_swarm_map.clear()
-		_swarm_state.clear()
-		_swarm_high.clear()
-		_ensure_capacity(enemies.size())
-		var w := 0
-		for e in enemies:
-			if not is_instance_valid(e):
-				continue
-			if not (e is EnemyBase):
-				out_plated.append(e)
-				continue
-			var eb := e as EnemyBase
-			if eb.is_dead():
-				continue
-			if eb.plating > 0.0:
-				out_plated.append(eb)
-			if w >= nodes.size():
-				nodes.append(eb)
-			else:
-				nodes[w] = eb
-			_node_to_idx[eb] = w
-			_pull_node(w, eb, player_ref, flow_cb, uncloaked)
-			var dx := pos_x[w] - bx
-			var dy := pos_y[w] - by
-			var dz := pos_z[w] - bz
-			var d2 := dx * dx + dy * dy + dz * dz
-			dist_sq[w] = d2
-			var sticky_bias := 0.85 if tier[w] == EnemyBase.LodTier.NEAR else 1.0
-			var order := -1 if (flags[w] & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFFFFFF)
-			_rank_keys.append((order << 16) | (w & 0xFFFF))
-			out_candidates.append(eb)
-			w += 1
-		count = w
-		if nodes.size() > w:
-			nodes.resize(w)
+	# Periodically prune stale Swarm rack entries or freed InstanceBuffers (e.g. stage switch)
+	var stale_batch := _swarms.size() > 96
+	if not stale_batch:
+		for b in _batches:
+			if not is_instance_valid(b):
+				stale_batch = true
+				break
+	if stale_batch:
+		clear()
+
+	# 1. Incremental swap-remove of any dead, freed, or departed slots (O(removed) instead of O(N)!)
+	var seen_epoch := _node_to_idx.size() > 0
+	var live_set: Dictionary = {}
+	out_candidates.clear()
+	out_plated.clear()
+	var n_en := enemies.size()
+	for k in n_en:
+		var e: Variant = enemies[k]
+		if not is_instance_valid(e):
+			continue
+		if not (e is EnemyBase):
+			out_plated.append(e)
+			continue
+		var eb := e as EnemyBase
+		if eb.is_dead():
+			continue
+		if eb.plating > 0.0:
+			out_plated.append(eb)
+		out_candidates.append(eb)
+		if seen_epoch:
+			live_set[eb] = true
+
+	# Remove dead/freed/departed entries in O(removed) via swap-with-last
+	var i := count - 1
+	while i >= 0:
+		var cur := nodes[i]
+		if not is_instance_valid(cur) or cur.is_dead() or (seen_epoch and not live_set.has(cur)):
+			if is_instance_valid(cur):
+				flush_clocks_to(i, cur)
+				cur.soa_unbind()
+			_node_to_idx.erase(cur)
+			var last := count - 1
+			if i != last:
+				_move_slot(i, last)
+			count = last
+		i -= 1
+	if nodes.size() > count:
+		nodes.resize(count)
+
+	# 2. Pull latest positions from native C++ table in ONE bulk call for all surviving mobs
+	var pos3 := PackedFloat32Array()
+	if _native_active and _native_stepper != null and count > 0:
+		pos3 = _native_stepper.call("read_positions", count)
+	var has_pos3 := pos3.size() >= count * 3
+
+	# 3. Append any newly spawned mobs in O(added)
+	var n_cand := out_candidates.size()
+	if n_cand > count:
+		_ensure_capacity(n_cand)
+		for k in n_cand:
+			var eb := out_candidates[k]
+			if not _node_to_idx.has(eb):
+				var w := count
+				count += 1
+				if w >= nodes.size():
+					nodes.append(eb)
+				else:
+					nodes[w] = eb
+				_node_to_idx[eb] = w
+				_pull_node(w, eb, player_ref, flow_cb, uncloaked)
+
+	# 4. Score distances and build sort keys directly from SoA arrays
+	for idx in count:
+		var eb := nodes[idx]
+		var f := flags[idx]
+		if eb.soa_dirty:
+			_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
+			f = flags[idx]
+		elif (f & FLAG_BATCHED) == 0:
+			var p := eb.position if (f & FLAG_FLAT_PARENT) != 0 else eb.global_position
+			pos_x[idx] = p.x
+			pos_y[idx] = p.y
+			pos_z[idx] = p.z
+		elif has_pos3 and idx * 3 + 2 < pos3.size():
+			var o3 := idx * 3
+			pos_x[idx] = pos3[o3]
+			pos_y[idx] = pos3[o3 + 1]
+			pos_z[idx] = pos3[o3 + 2]
+		var dx := pos_x[idx] - bx
+		var dy := pos_y[idx] - by
+		var dz := pos_z[idx] - bz
+		var d2 := dx * dx + dy * dy + dz * dz
+		dist_sq[idx] = d2
+		var sticky_bias := 0.85 if tier[idx] == EnemyBase.LodTier.NEAR else 1.0
+		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFFFFFF)
+		_rank_keys.append((order << 16) | (idx & 0xFFFF))
 
 	_rank_keys.sort()
 	var near_used := 0
@@ -1283,11 +1341,13 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	var n_batches := _batches.size()
 	if n_mm > 0 and n_batches > 0:
 		for b_idx in n_batches:
-			_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer()
+			_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer() if is_instance_valid(_batches[b_idx]) else PackedFloat32Array()
 		for k in n_mm:
 			var i := _mm_idx[k]
 			var bid := batch_id[i]
 			var pslot := proxy_slot[i]
+			if bid < 0 or bid >= n_batches or not is_instance_valid(_batches[bid]):
+				continue
 			var f := flags[i]
 			var buf: PackedFloat32Array = _batch_bufs[bid]
 			_batch_bufs[bid] = null
@@ -1318,13 +1378,14 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 		for b_idx in n_batches:
 			var buf: PackedFloat32Array = _batch_bufs[b_idx]
 			_batch_bufs[b_idx] = null
-			_batches[b_idx].return_raw_buffer(buf, _batch_dirty[b_idx] != 0)
+			if is_instance_valid(_batches[b_idx]):
+				_batches[b_idx].return_raw_buffer(buf, _batch_dirty[b_idx] != 0)
 			_batch_dirty[b_idx] = 0
 	elif n_batches > 0:
 		for b_idx in n_batches:
-			if _batch_dirty[b_idx] != 0:
+			if _batch_dirty[b_idx] != 0 and is_instance_valid(_batches[b_idx]):
 				_batches[b_idx].flush()
-				_batch_dirty[b_idx] = 0
+			_batch_dirty[b_idx] = 0
 
 
 func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
@@ -1433,7 +1494,7 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 	_native_active = true
 	var n_batches := _batches.size()
 	for b_idx in n_batches:
-		_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer()
+		_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer() if is_instance_valid(_batches[b_idx]) else PackedFloat32Array()
 		_batch_dirty[b_idx] = 0
 
 	var flash_scale := FlashGuard.WHITE_SHARE if FlashGuard.on else 1.0
@@ -1454,7 +1515,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 	for b_idx in n_batches:
 		var buf: PackedFloat32Array = _batch_bufs[b_idx]
 		_batch_bufs[b_idx] = null
-		_batches[b_idx].return_raw_buffer(buf, _batch_dirty[b_idx] != 0)
+		if is_instance_valid(_batches[b_idx]):
+			_batches[b_idx].return_raw_buffer(buf, _batch_dirty[b_idx] != 0)
 		_batch_dirty[b_idx] = 0
 
 	# Process the small set of non-standard / due / fallback events (~5-15 per tick)

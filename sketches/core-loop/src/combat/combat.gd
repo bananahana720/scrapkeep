@@ -902,6 +902,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		_enemy_group_count += 1
 	else:
 		_enemy_group_dirty = true
+	if ctx != null and ctx.player != null and at.distance_squared_to(ctx.player.ball_position()) <= 2304.0:
+		_horde_mid_dirty = true
 	if reused_from_pool and enemy is EnemyBase:
 		var old_eb := enemy as EnemyBase
 		_lod_candidates.erase(old_eb)
@@ -1950,10 +1952,11 @@ func _physics_process(delta: float) -> void:
 		var mid_mask := 15 if enemies.size() > 60 else (7 if enemies.size() > 40 else 3)
 		var mid_target := 5 if enemies.size() > 60 else (3 if enemies.size() > 40 else 1)
 		var mid_radius := 44.0 if is_cards else 24.0
-		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_enemy_count != enemies.size() or mid_radius > _horde_mid_radius:
+		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_dirty or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
 			_horde_mid_enemy_count = enemies.size()
 			_horde_mid_radius = mid_radius
+			_horde_mid_dirty = false
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
@@ -2099,6 +2102,7 @@ var _sim_tick := 0
 var _horde_mid_cache: Array = []
 var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
+var _horde_mid_dirty := false
 var _lod_candidates: Array[EnemyBase] = []
 var _horde_soa := HordeSoA.new()
 

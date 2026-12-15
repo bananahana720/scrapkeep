@@ -2328,6 +2328,10 @@ func soa_unbind() -> void:
 	_soa_idx = -1
 
 
+func soa_rebind_idx(idx: int) -> void:
+	_soa_idx = idx
+
+
 func soa_apply_clocks(last_t: int, pend: float, bait_d: float, fl: float, has_fl: bool,
 		vx: float, vy: float, vz: float, stx: float, stz: float, shx: float, shz: float, sh_t: int) -> void:
 	if last_t >= 0:
