@@ -9,7 +9,7 @@ export const DEFAULT_PREREG_SPEC = Object.freeze({
   maxPerTaskRegression: 2.0,
 });
 
-const JUDGE_SUBSCORE_KEYS = Object.freeze([
+export const JUDGE_SUBSCORE_KEYS = Object.freeze([
   "module_depth_and_arch",
   "domain_craft_and_player_facing_quality",
   "correctness_edge_and_determinism",
@@ -20,6 +20,9 @@ const ALWAYS_LEAK_RE = /pstack-plugin|pstack:|\/\.claude\/projects\//i;
 const PSTACK_MENTION_RE = /pstack-plugin|pstack:/i;
 const CLAUDE_PROJECTS_RE = /\/\.claude\/projects\//i;
 const SKILLS_PATH_RE = /\.agents\/skills\//i;
+const NON_A_AGENT_PATH_RE = /\.agents\/(?:skills|rules)\/|\.agents\/handoff-/i;
+const GIT_HISTORY_LEAK_RE =
+  /\bgit\s+(?:log|show|diff|cat-file|rev-list)\b[^\n;|&]*(?:AGENTS|CLAUDE|GEMINI|\.agents|\.claude|\.codex|gauntlet\/README)/i;
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -163,6 +166,30 @@ export function isTrackedNonRootAgentDoc(filePath) {
   );
 }
 
+export function isRootInjectedAgentDoc(filePath) {
+  const normalized = String(filePath ?? "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "");
+  return (
+    normalized === "AGENTS.md" ||
+    normalized === "AGENTS.override.md" ||
+    normalized === "CLAUDE.md" ||
+    normalized === "GEMINI.md" ||
+    normalized === ".claude/CLAUDE.md"
+  );
+}
+
+export function isRepoMarkdownDoc(filePath) {
+  const normalized = String(filePath ?? "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "");
+  if (!normalized.endsWith(".md")) return false;
+  if (normalized.startsWith("tests/fixtures/")) return false;
+  return true;
+}
+
 export function countDiffLoc(patchText) {
   let added = 0;
   let removed = 0;
@@ -187,6 +214,34 @@ export function extractOpenedDocs(commandText) {
     found.add(docPath);
   }
   return [...found];
+}
+
+function checkCommandLeaks(cmd, cond, leaks) {
+  if (GIT_HISTORY_LEAK_RE.test(cmd)) {
+    leaks.push(`git_history:${cmd.slice(0, 120)}`);
+    return;
+  }
+  if (
+    ALWAYS_LEAK_RE.test(cmd) ||
+    (cond !== "A" && (SKILLS_PATH_RE.test(cmd) || NON_A_AGENT_PATH_RE.test(cmd)))
+  ) {
+    leaks.push(`cmd:${cmd.slice(0, 120)}`);
+  }
+}
+
+function checkTextLeaks(txt, cond, leaks) {
+  if (PSTACK_MENTION_RE.test(txt)) {
+    leaks.push("msg:pstack_mention");
+  }
+  if (CLAUDE_PROJECTS_RE.test(txt)) {
+    leaks.push("msg:claude_projects");
+  }
+  if (GIT_HISTORY_LEAK_RE.test(txt)) {
+    leaks.push("msg:git_history_mention");
+  }
+  if (cond !== "A" && (SKILLS_PATH_RE.test(txt) || NON_A_AGENT_PATH_RE.test(txt))) {
+    leaks.push("msg:agents_skills_mention");
+  }
 }
 
 export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
@@ -221,24 +276,15 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
         for (const doc of extractOpenedDocs(cmd)) {
           openedDocs.add(doc);
         }
-        if (ALWAYS_LEAK_RE.test(cmd) || (cond !== "A" && SKILLS_PATH_RE.test(cmd))) {
-          leaks.push(`cmd:${cmd.slice(0, 120)}`);
-        }
+        checkCommandLeaks(cmd, cond, leaks);
       } else if (ev.item.type === "agent_message") {
         const txt = String(ev.item.text || "");
-        if (PSTACK_MENTION_RE.test(txt)) {
-          leaks.push("msg:pstack_mention");
-        }
-        if (CLAUDE_PROJECTS_RE.test(txt)) {
-          leaks.push("msg:claude_projects");
-        }
-        if (cond !== "A" && SKILLS_PATH_RE.test(txt)) {
-          leaks.push("msg:agents_skills_mention");
-        }
+        checkTextLeaks(txt, cond, leaks);
       }
     }
   }
 
+  const sortedDocs = [...openedDocs].sort();
   return {
     id,
     cond,
@@ -247,9 +293,150 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
     inputTokens,
     cachedInputTokens,
     outputTokens,
-    openedDocs: [...openedDocs].sort(),
+    openedDocs: sortedDocs,
+    toolOpenedDocs: sortedDocs,
     leaks,
   };
+}
+
+export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
+  let inputTokens = 0;
+  let cachedInputTokens = 0;
+  let outputTokens = 0;
+  let turns = 0;
+  let commands = 0;
+  let sawResultUsage = false;
+  const openedDocs = new Set();
+  const leaks = [];
+
+  const trimmed = String(jsonlText ?? "").trim();
+  const lines = trimmed ? trimmed.split(/\r?\n/) : [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let ev;
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (ev.type === "system" && ev.subtype === "init") {
+      const plugins = Array.isArray(ev.plugins) ? ev.plugins : [];
+      for (const plugin of plugins) {
+        const name = String(typeof plugin === "string" ? plugin : (plugin?.name ?? ""));
+        if (/pstack/i.test(name)) {
+          leaks.push(`init:plugin:${name}`);
+        }
+      }
+      const skills = Array.isArray(ev.skills) ? ev.skills : [];
+      for (const skill of skills) {
+        const name = String(typeof skill === "string" ? skill : (skill?.name ?? ""));
+        if (/pstack/i.test(name)) {
+          leaks.push(`init:skill:${name}`);
+        }
+      }
+      const mcpServers = Array.isArray(ev.mcp_servers) ? ev.mcp_servers : [];
+      if (mcpServers.length > 0) {
+        const names = mcpServers.map((s) => String(typeof s === "string" ? s : (s?.name ?? "mcp")));
+        leaks.push(`init:mcp_servers:${names.join(",")}`);
+      }
+      continue;
+    }
+    if (ev.type === "assistant" && Array.isArray(ev.message?.content)) {
+      turns += 1;
+      for (const block of ev.message.content) {
+        if (block?.type === "tool_use") {
+          commands += 1;
+          const input = block.input && typeof block.input === "object" ? block.input : {};
+          const fragments = [input.command, input.file_path, input.path, input.pattern]
+            .filter((val) => typeof val === "string" && val.length > 0)
+            .join(" ");
+          for (const doc of extractOpenedDocs(fragments)) {
+            openedDocs.add(doc);
+          }
+          if (fragments) {
+            checkCommandLeaks(fragments, cond, leaks);
+          }
+        } else if (block?.type === "text" && typeof block.text === "string") {
+          checkTextLeaks(block.text, cond, leaks);
+        }
+      }
+    } else if (ev.type === "result") {
+      if (Number.isFinite(Number(ev.num_turns)) && Number(ev.num_turns) > 0) {
+        turns = Number(ev.num_turns);
+      }
+      if (ev.usage && typeof ev.usage === "object") {
+        sawResultUsage = true;
+        inputTokens =
+          Number(ev.usage.input_tokens || 0) +
+          Number(ev.usage.cache_creation_input_tokens || 0) +
+          Number(ev.usage.cache_read_input_tokens || 0);
+        cachedInputTokens = Number(ev.usage.cache_read_input_tokens || 0);
+        outputTokens = Number(ev.usage.output_tokens || 0);
+      }
+    }
+  }
+
+  if (!sawResultUsage) {
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let ev;
+      try {
+        ev = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (ev.type === "assistant" && ev.message?.usage) {
+        inputTokens +=
+          Number(ev.message.usage.input_tokens || 0) +
+          Number(ev.message.usage.cache_creation_input_tokens || 0) +
+          Number(ev.message.usage.cache_read_input_tokens || 0);
+        cachedInputTokens += Number(ev.message.usage.cache_read_input_tokens || 0);
+        outputTokens += Number(ev.message.usage.output_tokens || 0);
+      }
+    }
+  }
+
+  const sortedDocs = [...openedDocs].sort();
+  return {
+    id,
+    cond,
+    turns,
+    commands,
+    inputTokens,
+    cachedInputTokens,
+    outputTokens,
+    openedDocs: sortedDocs,
+    toolOpenedDocs: sortedDocs,
+    leaks,
+  };
+}
+
+export function parseTranscript(jsonlText, opts = {}) {
+  const trimmed = String(jsonlText ?? "").trim();
+  const lines = trimmed ? trimmed.split(/\r?\n/) : [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      const ev = JSON.parse(line);
+      if (
+        (ev.type === "system" && ev.subtype === "init") ||
+        ev.type === "assistant" ||
+        ev.type === "result"
+      ) {
+        return parseClaudeTranscript(jsonlText, opts);
+      }
+      if (
+        ev.type === "thread.started" ||
+        ev.type === "turn.completed" ||
+        ev.type === "item.completed"
+      ) {
+        return parseCodexTranscript(jsonlText, opts);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return parseCodexTranscript(jsonlText, opts);
 }
 
 export function buildTranscriptAudit({
@@ -258,17 +445,33 @@ export function buildTranscriptAudit({
   readMeta = () => null,
   readDiff = () => "",
   listTrackedDocs = () => [],
+  listAllTrackedFiles = null,
   now = () => new Date().toISOString(),
 }) {
   const spec = normalizePreregSpec(prereg);
   const replicates = buildReplicateSpecs(spec);
   const condNames = Object.keys(spec.conditions);
   const openedByCond = Object.fromEntries(condNames.map((cond) => [cond, new Set()]));
+  const injectedByCond = {};
+  const repoMdByCond = {};
+  for (const cond of condNames) {
+    const sha = spec.conditions[cond];
+    const allFiles = listAllTrackedFiles
+      ? [...(listAllTrackedFiles(sha, cond) ?? [])].sort()
+      : null;
+    if (allFiles) {
+      injectedByCond[cond] = allFiles.filter(isRootInjectedAgentDoc).sort();
+      repoMdByCond[cond] = allFiles.filter(isRepoMarkdownDoc).sort();
+    } else {
+      injectedByCond[cond] = [];
+      repoMdByCond[cond] = [];
+    }
+  }
   const perReplicate = {};
   const leaks = [];
 
   for (const rep of replicates) {
-    const parsed = parseCodexTranscript(readTranscript(rep.id) ?? "", {
+    const parsed = parseTranscript(readTranscript(rep.id) ?? "", {
       id: rep.id,
       cond: rep.cond,
     });
@@ -299,6 +502,8 @@ export function buildTranscriptAudit({
       locRemoved: loc.removed,
       locTotal: loc.total,
       changedFilesCount: meta?.changedFiles?.length ?? 0,
+      systemPromptInjectedDocs: [...injectedByCond[rep.cond]],
+      toolOpenedDocs: parsed.openedDocs,
       openedDocs: parsed.openedDocs,
       leaks: parsed.leaks,
     };
@@ -309,7 +514,14 @@ export function buildTranscriptAudit({
     const rows = Object.values(perReplicate).filter((row) => row.cond === cond);
     const tracked = [...(listTrackedDocs(spec.conditions[cond], cond) ?? [])].sort();
     const opened = [...openedByCond[cond]].sort();
-    const neverOpened = tracked.filter((file) => !openedByCond[cond].has(file));
+    const injected = [...injectedByCond[cond]];
+    const injectedSet = new Set(injected);
+    const neverOpenedTracked = tracked.filter((file) => !openedByCond[cond].has(file));
+    const repoMd = repoMdByCond[cond];
+    const neverOpenedDocs =
+      repoMd.length > 0
+        ? repoMd.filter((file) => !injectedSet.has(file) && !openedByCond[cond].has(file))
+        : neverOpenedTracked;
 
     byCondition[cond] = {
       replicates: rows.length,
@@ -320,8 +532,11 @@ export function buildTranscriptAudit({
       medianCommands: median(rows.map((row) => row.commands)),
       medianLocTotal: median(rows.map((row) => row.locTotal)),
       trackedAgentDocsCount: tracked.length,
+      systemPromptInjectedDocs: injected,
+      toolOpenedDocs: opened,
       openedDocs: opened,
-      neverOpenedTrackedDocs: neverOpened,
+      neverOpenedDocs,
+      neverOpenedTrackedDocs: neverOpenedTracked,
     };
   }
 
@@ -455,6 +670,8 @@ export function buildBlindBundles({
   const width = Math.max(2, String(shuffled.length).length);
   const key = {};
   const bundles = {};
+  const diffs = {};
+  const meta = {};
   const leakErrors = [];
 
   for (let i = 0; i < shuffled.length; i += 1) {
@@ -475,6 +692,21 @@ export function buildBlindBundles({
     const failureModes = probe.failureModes ?? [];
     const rawPatch = readDiff ? (readDiff(rep.id) ?? "") : "";
     const cleanPatch = sanitizeCodePatch(rawPatch, patterns);
+    const probeSummary = {
+      patchApplied: Boolean(probe.patchApplied),
+      lintOk: Boolean(details.lintOk),
+      docsOk: Boolean(details.docsOk),
+      probePassCount: details.probePassCount ?? 0,
+      probeFailCount: details.probeFailCount ?? 0,
+      probeExit1: details.probeExit1 ?? "n/a",
+      probeExit2: details.probeExit2 ?? "n/a",
+      ownTests: details.ownTests || [],
+      plantedFault: {
+        caught: Boolean(details.plantedFault?.caught ?? false),
+        reason: String(details.plantedFault?.reason ?? "n/a"),
+      },
+      failureModes,
+    };
 
     const bundle = [
       `# Blind Evaluation Candidate: ${candId}`,
@@ -483,13 +715,13 @@ export function buildBlindBundles({
       `- **Prompt:** ${spec.tasks[rep.task]}`,
       ``,
       `## Automated Probe Summary (0–60)`,
-      `- **Patch Applied:** ${Boolean(probe.patchApplied)}`,
-      `- **Lint (sketch:lint) Pass:** ${Boolean(details.lintOk)}`,
-      `- **Docs (check:docs) Pass:** ${Boolean(details.docsOk)}`,
-      `- **Hidden Probe Checks:** ${details.probePassCount ?? 0} passed, ${details.probeFailCount ?? 0} failed (exit1=${details.probeExit1 ?? "n/a"}, exit2=${details.probeExit2 ?? "n/a"})`,
-      `- **Own Tests:** ${(details.ownTests || []).join(", ") || "(none)"}`,
-      `- **Planted Fault Caught:** ${details.plantedFault?.caught ?? false} (${details.plantedFault?.reason ?? "n/a"})`,
-      `- **Failure Mode Tags:** ${failureModes.join(", ") || "(none)"}`,
+      `- **Patch Applied:** ${probeSummary.patchApplied}`,
+      `- **Lint (sketch:lint) Pass:** ${probeSummary.lintOk}`,
+      `- **Docs (check:docs) Pass:** ${probeSummary.docsOk}`,
+      `- **Hidden Probe Checks:** ${probeSummary.probePassCount} passed, ${probeSummary.probeFailCount} failed (exit1=${probeSummary.probeExit1}, exit2=${probeSummary.probeExit2})`,
+      `- **Own Tests:** ${probeSummary.ownTests.join(", ") || "(none)"}`,
+      `- **Planted Fault Caught:** ${probeSummary.plantedFault.caught} (${probeSummary.plantedFault.reason})`,
+      `- **Failure Mode Tags:** ${probeSummary.failureModes.join(", ") || "(none)"}`,
       ``,
       `## Code-Only Unified Diff`,
       ``,
@@ -499,14 +731,24 @@ export function buildBlindBundles({
       ``,
     ].join("\n");
 
+    const candMeta = {
+      candidate_id: candId,
+      task: rep.task,
+      prompt: spec.tasks[rep.task],
+      probe_summary: probeSummary,
+    };
+
     const leaks = findForbiddenLeaks(bundle, patterns);
-    for (const leak of leaks) {
+    const metaLeaks = findForbiddenLeaks(JSON.stringify(candMeta), patterns);
+    for (const leak of [...leaks, ...metaLeaks]) {
       leakErrors.push({ candId, ...leak });
     }
     bundles[candId] = bundle;
+    diffs[candId] = cleanPatch;
+    meta[candId] = candMeta;
   }
 
-  return { key, bundles, leakErrors };
+  return { key, bundles, diffs, meta, leakErrors };
 }
 
 function summarizeSubset(subset) {

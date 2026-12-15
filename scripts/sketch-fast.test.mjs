@@ -1647,3 +1647,77 @@ test("parseSkipsAndXfails separates SKIP, XFAIL, and XPASS without polluting cou
   assert.deepEqual(countChecks(output), { passes: 1, fails: 0 });
   assert.deepEqual(failingChecks(output), []);
 });
+
+test("PATH_RULES route colour, save-store, and test-batch edits to guard tests and ALWAYS includes presentation_random_lint_test", () => {
+  const index = files({
+    "src/ui/hud.gd": "",
+    "src/core/palette.gd": "",
+    "src/core/colour_meanings.gd": "",
+    "src/core/event_kinds.gd": "",
+    "src/core/safe_store.gd": "",
+    "src/core/run_store.gd": "",
+    "src/core/profile.gd": "",
+    "src/core/ui_profile.gd": "",
+    "src/ui/ui_profile.gd": "",
+    "src/ui/settings_store.gd": "",
+    "src/core/run_state.gd": "",
+    "src/combat/enemy.gd": "",
+    "tools/test_batch_driver.gd": "",
+    "tests/colour_cvd_test.gd": "",
+    "tests/profile_store_test.gd": "",
+    "tests/historical_save_properties_test.gd": "",
+    "tests/test_batch_reset_test.gd": "",
+    "tests/presentation_random_lint_test.gd": "",
+  });
+
+  for (const rel of [
+    "src/ui/hud.gd",
+    "src/core/palette.gd",
+    "src/core/colour_meanings.gd",
+    "src/core/event_kinds.gd",
+  ]) {
+    const { picked } = selectTests(index, [rel]);
+    assert.equal(
+      picked.get("tests/colour_cvd_test.gd")?.tier,
+      0,
+      `${rel} triggers colour_cvd_test`,
+    );
+    assert.equal(
+      picked.get("tests/presentation_random_lint_test.gd")?.tier,
+      0,
+      `${rel} triggers ALWAYS presentation_random_lint_test`,
+    );
+  }
+
+  for (const rel of [
+    "src/core/safe_store.gd",
+    "src/core/run_store.gd",
+    "src/core/profile.gd",
+    "src/core/ui_profile.gd",
+    "src/ui/ui_profile.gd",
+    "src/ui/settings_store.gd",
+    "src/core/run_state.gd",
+  ]) {
+    const { picked } = selectTests(index, [rel]);
+    assert.equal(
+      picked.get("tests/profile_store_test.gd")?.tier,
+      0,
+      `${rel} triggers profile_store_test`,
+    );
+    assert.equal(
+      picked.get("tests/historical_save_properties_test.gd")?.tier,
+      0,
+      `${rel} triggers historical_save_properties_test`,
+    );
+  }
+
+  const batchPicked = selectTests(index, ["tools/test_batch_driver.gd"]).picked;
+  assert.equal(batchPicked.get("tests/test_batch_reset_test.gd")?.tier, 0);
+
+  const unrelated = selectTests(index, ["src/combat/enemy.gd"]).picked;
+  assert.equal(unrelated.has("tests/colour_cvd_test.gd"), false);
+  assert.equal(unrelated.has("tests/profile_store_test.gd"), false);
+  assert.equal(unrelated.has("tests/historical_save_properties_test.gd"), false);
+  assert.equal(unrelated.has("tests/test_batch_reset_test.gd"), false);
+  assert.equal(unrelated.get("tests/presentation_random_lint_test.gd")?.tier, 0);
+});

@@ -9,11 +9,28 @@ import {
   buildBlindBundles,
   buildForbiddenPatterns,
   buildReplicateSpecs,
+  buildTranscriptAudit,
   evaluateScorecard,
   findDisallowedConditionDiffs,
+  parseClaudeTranscript,
   parseCodexTranscript,
+  parseTranscript,
   sanitizeCodePatch,
 } from "../tools/ablation/lib.mjs";
+import {
+  buildJudgePrompt,
+  extractJudgePayload,
+  listBlindCandidates,
+  runBlindJudge,
+  validateJudgeScore,
+} from "../tools/ablation/judge.mjs";
+import {
+  extractAddedPlantFlags,
+  extractCandidateTests,
+  parseGodotCheckCounts,
+  parsePlantFlags,
+  scoreProbeOutcome,
+} from "../tools/ablation/probe.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI_PATH = path.join(REPO_ROOT, "tools/ablation/cli.mjs");
@@ -478,7 +495,7 @@ test("cli.mjs --help prints usage and exits 0", () => {
     timeout: 10000,
   });
   assert.equal(res.status, 0);
-  for (const cmd of ["verify", "run", "audit", "blind", "score"]) {
+  for (const cmd of ["verify", "run", "audit", "probe", "blind", "judge", "score"]) {
     assert.match(res.stdout, new RegExp(`\\b${cmd}\\b`));
   }
 });
@@ -569,6 +586,8 @@ test("cli.mjs verify and blind enforce invariants and 0600 key permissions in te
     const keyPath = path.join(evalDir, "private/blind-key.json");
     assert.equal(fs.statSync(keyPath).mode & 0o777, 0o600);
     assert.equal(fs.readdirSync(path.join(evalDir, "blind-bundles")).length, 3);
+    assert.equal(fs.readdirSync(path.join(evalDir, "blind")).length, 6);
+    assert.deepEqual(listBlindCandidates(evalDir), ["cand-01", "cand-02", "cand-03"]);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -619,4 +638,342 @@ test("cli.mjs score --dry-run matches real artifacts/local/ablation/scorecard.js
     actual.recurringFailureModes.length,
     expected.pruneRules.rule4.recurringFailureModes.length,
   );
+});
+
+test("parseTranscript flags git-history leaks and parses Claude stream-json transcripts", () => {
+  const gitLeakCodex = [
+    JSON.stringify({
+      type: "item.completed",
+      item: { type: "command_execution", command: "git show HEAD~1:AGENTS.md" },
+    }),
+    JSON.stringify({
+      type: "item.completed",
+      item: { type: "command_execution", command: "git log -p -n 2 -- scripts/gauntlet/README.md" },
+    }),
+    JSON.stringify({
+      type: "item.completed",
+      item: { type: "command_execution", command: "git diff HEAD -- sketches/core-loop/" },
+    }),
+  ].join("\n");
+  const parsedLeak = parseCodexTranscript(gitLeakCodex, { id: "C-T1-r1", cond: "C" });
+  assert.equal(parsedLeak.leaks.length, 2);
+  assert.match(parsedLeak.leaks[0], /^git_history:/);
+  assert.match(parsedLeak.leaks[1], /^git_history:/);
+
+  const claudeJsonl = [
+    JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        content: [
+          { type: "tool_use", name: "Read", input: { file_path: "/tmp/wt-A-T1-r1/README.md" } },
+          {
+            type: "tool_use",
+            name: "Bash",
+            input: { command: "git cat-file -p HEAD~2:CLAUDE.md" },
+          },
+        ],
+      },
+    }),
+    JSON.stringify({
+      type: "result",
+      num_turns: 3,
+      usage: {
+        input_tokens: 500,
+        cache_creation_input_tokens: 1000,
+        cache_read_input_tokens: 2000,
+        output_tokens: 250,
+      },
+    }),
+  ].join("\n");
+
+  const parsedClaude = parseTranscript(claudeJsonl, { id: "B-T1-r1", cond: "B" });
+  assert.deepEqual(parsedClaude, parseClaudeTranscript(claudeJsonl, { id: "B-T1-r1", cond: "B" }));
+  assert.equal(parsedClaude.turns, 3);
+  assert.equal(parsedClaude.commands, 2);
+  assert.equal(parsedClaude.inputTokens, 3500);
+  assert.equal(parsedClaude.cachedInputTokens, 2000);
+  assert.equal(parsedClaude.outputTokens, 250);
+  assert.deepEqual(parsedClaude.toolOpenedDocs, ["CLAUDE.md", "README.md"]);
+  assert.equal(parsedClaude.leaks.length, 1);
+  assert.match(parsedClaude.leaks[0], /^git_history:/);
+});
+
+test("buildTranscriptAudit separates systemPromptInjectedDocs, toolOpenedDocs, and neverOpenedDocs", () => {
+  const prereg = makeSamplePrereg({ replicatesPerCell: 1 });
+  const filesBySha = {
+    [prereg.conditions.A]: [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "GEMINI.md",
+      "README.md",
+      "scripts/gauntlet/README.md",
+      "tests/fixtures/check-docs/base/README.md",
+      "sketches/core-loop/src/core/run_state.gd",
+    ],
+    [prereg.conditions.B]: ["AGENTS.md", "CLAUDE.md", "README.md"],
+    [prereg.conditions.C]: ["AGENTS.md", "README.md"],
+  };
+  const transcripts = {
+    "A-T1-r1": JSON.stringify({
+      type: "item.completed",
+      item: { type: "command_execution", command: "cat README.md" },
+    }),
+  };
+  const report = buildTranscriptAudit({
+    prereg,
+    readTranscript: (id) => transcripts[id] ?? "",
+    listAllTrackedFiles: (sha) => filesBySha[sha] ?? [],
+  });
+  assert.equal(report.leakCount, 0);
+  assert.deepEqual(report.byCondition.A.systemPromptInjectedDocs, [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+  ]);
+  assert.deepEqual(report.byCondition.A.toolOpenedDocs, ["README.md"]);
+  assert.deepEqual(report.byCondition.A.neverOpenedDocs, ["scripts/gauntlet/README.md"]);
+  assert.deepEqual(report.byCondition.C.systemPromptInjectedDocs, ["AGENTS.md"]);
+  assert.deepEqual(report.byCondition.C.neverOpenedDocs, ["README.md"]);
+  assert.deepEqual(report.perReplicate["A-T1-r1"].systemPromptInjectedDocs, [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+  ]);
+});
+
+test("judge.mjs validates schemas, rejects mismatched sums, and grades blind/ without touching private/", async () => {
+  const wrapper = JSON.stringify({
+    is_error: false,
+    structured_output: {
+      candidate_id: "cand-01",
+      task: "T1",
+      module_depth_and_arch: 9,
+      domain_craft_and_player_facing_quality: 8.5,
+      correctness_edge_and_determinism: 9.5,
+      minimalism_and_test_quality: 8,
+      total: 35,
+      failure_modes: ["weak_tests", "weak_tests"],
+      rationale: "Clean module boundaries.",
+    },
+  });
+  const extracted = extractJudgePayload(wrapper);
+  const validated = validateJudgeScore(extracted, { candId: "cand-01", task: "T1" });
+  assert.equal(validated.total, 35);
+  assert.deepEqual(validated.failure_modes, ["weak_tests"]);
+
+  assert.throws(
+    () => validateJudgeScore({ ...extracted, total: 36 }, { candId: "cand-01", task: "T1" }),
+    /Judge sum mismatch/,
+  );
+  assert.throws(
+    () =>
+      validateJudgeScore(
+        { ...extracted, module_depth_and_arch: 11, total: 37 },
+        { candId: "cand-01", task: "T1" },
+      ),
+    /out of 0\.\.10/,
+  );
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scrapkeep-judge-unit-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "blind"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, "blind/cand-01.json"),
+      JSON.stringify({
+        candidate_id: "cand-01",
+        task: "T1",
+        prompt: "Build beacon cue.",
+        probe_summary: { patchApplied: true, lintOk: true },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(tmp, "blind/cand-01.diff"),
+      "diff --git a/sketches/core-loop/src/ui/beacon_cue.gd b/sketches/core-loop/src/ui/beacon_cue.gd\n+extends Control\n",
+    );
+
+    const seenPrompts = [];
+    const res = await runBlindJudge({
+      ablationDir: tmp,
+      model: "opus",
+      concurrency: 2,
+      execJudge: async ({ promptText }) => {
+        seenPrompts.push(promptText);
+        return { exitCode: 0, timedOut: false, stdout: wrapper, stderr: "" };
+      },
+    });
+    assert.equal(res.count, 1);
+    assert.equal(seenPrompts.length, 1);
+    assert.match(seenPrompts[0], /Build beacon cue/);
+    assert.match(seenPrompts[0], /beacon_cue\.gd/);
+    const written = JSON.parse(
+      fs.readFileSync(path.join(tmp, "judge-scores/cand-01.json"), "utf8"),
+    );
+    assert.equal(written.total, 35);
+    assert.equal(written.candidate_id, "cand-01");
+    assert.match(
+      buildJudgePrompt({
+        candId: "cand-01",
+        task: "T1",
+        prompt: "P",
+        probeSummary: {},
+        diffText: "+var a := 1",
+      }),
+      /cand-01/,
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("probe.mjs extracts candidate tests, parses Godot check counts, and scores 0..60 deterministically", () => {
+  const patch = [
+    "diff --git a/sketches/core-loop/src/ui/beacon_cue.gd b/sketches/core-loop/src/ui/beacon_cue.gd",
+    "diff --git a/sketches/core-loop/tests/beacon_cue_test.gd b/sketches/core-loop/tests/beacon_cue_test.gd",
+    "diff --git a/sketches/core-loop/tests/unit/save_legacy_compat_case.gd b/sketches/core-loop/tests/unit/save_legacy_compat_case.gd",
+  ].join("\n");
+  assert.deepEqual(extractCandidateTests(patch), [
+    "sketches/core-loop/tests/beacon_cue_test.gd",
+    "sketches/core-loop/tests/unit_suite_test.gd",
+  ]);
+
+  const counts = parseGodotCheckCounts(
+    "[a] ok -> PASS\n[b] bad -> FAIL\n[c] ok -> PASS\nSCRIPT ERROR: oops\n",
+  );
+  assert.deepEqual(counts, {
+    passCount: 2,
+    failCount: 1,
+    failedLabels: ["b"],
+    scriptErrors: 1,
+  });
+
+  assert.deepEqual(parsePlantFlags("# PLANT --plant-foo -> [label one]\n# comment\n"), [
+    { flag: "--plant-foo", check: "label one" },
+  ]);
+
+  assert.equal(
+    scoreProbeOutcome({
+      patchApplied: true,
+      lintOk: true,
+      docsOk: true,
+      probePassCount: 7,
+      probeFailCount: 0,
+      probeExit1: 0,
+      probeExit2: 0,
+      ownTests: ["sketches/core-loop/tests/beacon_cue_test.gd"],
+      ownTestsOk: true,
+      plantedFaultCaught: true,
+    }).total,
+    60,
+  );
+  assert.equal(
+    scoreProbeOutcome({
+      patchApplied: false,
+      lintOk: true,
+      docsOk: true,
+      probePassCount: 7,
+      probeFailCount: 0,
+      probeExit1: 0,
+      probeExit2: 0,
+    }).total,
+    0,
+  );
+  const partial = scoreProbeOutcome({
+    patchApplied: true,
+    lintOk: true,
+    docsOk: true,
+    probePassCount: 5,
+    probeFailCount: 2,
+    probeExit1: 1,
+    probeExit2: 1,
+    ownTests: ["sketches/core-loop/tests/beacon_cue_test.gd"],
+    ownTestsOk: true,
+    plantedFaultCaught: false,
+  });
+  assert.equal(partial.probe, 25);
+  assert.equal(partial.ownTests, 5);
+  assert.equal(partial.plantedFault, 0);
+  assert.equal(partial.total, 45);
+
+  const scriptErrCapped = scoreProbeOutcome({
+    patchApplied: true,
+    lintOk: true,
+    docsOk: true,
+    probePassCount: 7,
+    probeFailCount: 0,
+    probeExit1: 0,
+    probeExit2: 0,
+    probeScriptErrors: 1,
+    ownTests: ["sketches/core-loop/tests/beacon_cue_test.gd"],
+    ownTestsOk: true,
+    plantedFaultCaught: true,
+  });
+  assert.equal(scriptErrCapped.probe, 20);
+  assert.equal(scriptErrCapped.total, 45);
+
+  const zeroWithScriptErr = scoreProbeOutcome({
+    patchApplied: true,
+    lintOk: true,
+    docsOk: true,
+    probePassCount: 0,
+    probeFailCount: 0,
+    probeExit1: 0,
+    probeExit2: 0,
+    probeScriptErrors: 1,
+  });
+  assert.equal(zeroWithScriptErr.probe, 0);
+
+  const plantDiff = [
+    "diff --git a/sketches/core-loop/tests/unit_suite_test.gd b/sketches/core-loop/tests/unit_suite_test.gd",
+    " # PLANT --plant-legacy-save -> [old]",
+    "diff --git a/sketches/core-loop/tests/new_cue_test.gd b/sketches/core-loop/tests/new_cue_test.gd",
+    "+# PLANT --plant-cue -> [cue check]",
+  ].join("\n");
+  const addedPlants = extractAddedPlantFlags(plantDiff);
+  assert.equal(addedPlants.has("sketches/core-loop/tests/unit_suite_test.gd"), false);
+  assert.deepEqual(addedPlants.get("sketches/core-loop/tests/new_cue_test.gd"), [
+    { flag: "--plant-cue", check: "cue check" },
+  ]);
+});
+
+test("parseClaudeTranscript flags leaked pstack plugins, skills, and non-empty mcp_servers in init", () => {
+  const leakedInit = JSON.stringify({
+    type: "system",
+    subtype: "init",
+    plugins: [{ name: "pstack@cursor-plugins" }],
+    skills: ["pstack:worker", "verify"],
+    mcp_servers: [{ name: "godot" }],
+  });
+  const parsed = parseClaudeTranscript(leakedInit, { id: "B-T1-r1", cond: "B" });
+  assert.deepEqual(parsed.leaks, [
+    "init:plugin:pstack@cursor-plugins",
+    "init:skill:pstack:worker",
+    "init:mcp_servers:godot",
+  ]);
+  const cleanInit = JSON.stringify({
+    type: "system",
+    subtype: "init",
+    plugins: [{ name: "cc-plugin-agents-md" }],
+    skills: ["verify"],
+    mcp_servers: [],
+  });
+  assert.deepEqual(parseClaudeTranscript(cleanInit, { id: "B-T1-r1", cond: "B" }).leaks, []);
+});
+
+test("cli.mjs run rejects concurrency above 6", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scrapkeep-ablation-conc-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmp, "preregistration.json"),
+      JSON.stringify(makeSamplePrereg({ replicatesPerCell: 1 })),
+    );
+    const res = spawnSync(process.execPath, [CLI_PATH, "run", "--dir", tmp, "--concurrency", "7"], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /1\.\.6/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
