@@ -1,5 +1,6 @@
 extends Node3D
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const COUNT := 24
 const SETTLE_S := 1.5
@@ -101,7 +102,8 @@ func refresh() -> void:
 		if cue.landed:
 			power = (0.8 if MotionPrefs.reduced_motion else 1.5) * (1.0 - age / SETTLE_S)
 		var mat: StandardMaterial3D = spray.multimesh.mesh.material
-		mat.emission_energy_multiplier = power * (0.55 if cue.form in ROCK else 2.0)
+		var scale := 0.55 if cue.form in ROCK else 2.0
+		mat.emission_energy_multiplier = FlashGuard.spike(0.3 * scale, power * scale)
 		var clock := 0.0 if MotionPrefs.reduced_motion else float(_director.stage_time) - float(cue.start)
 		_scatter(spray.multimesh, cue.form, clock, power)
 

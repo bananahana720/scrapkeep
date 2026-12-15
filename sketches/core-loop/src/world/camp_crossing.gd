@@ -1,6 +1,7 @@
 extends "res://src/world/camp_mail_meshes.gd"
 
 const Banks := preload("res://src/world/camp_banks.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const StitchRelay := preload("res://src/world/camp_stitch_relay.gd")
 enum Load { POST, REELS, LUNCH }
 const VISIT := 2.6
@@ -378,7 +379,7 @@ func _greet(clock: float, visitor: Vector3) -> void:
 	size *= 1.0 - smoothstep(15.0, 17.0, visitor.distance_to(_stops[_near].origin))
 	var perch := Vector3(2.45, 2.65 + 0.58 * pulse + 0.12 * sin(age * 3.8), 3.55)
 	_welcome.transform = _stops[_near].translated_local(perch).scaled_local(Vector3.ONE * maxf(size, 0.001))
-	var emission := size * (0.21 + 1.6 * pulse)
+	var emission := size * FlashGuard.spike(0.21, 0.21 + 1.6 * pulse)
 	if absf(emission - _emission) > 0.002:
 		_emission = emission
 		_paper.emission_energy_multiplier = emission
