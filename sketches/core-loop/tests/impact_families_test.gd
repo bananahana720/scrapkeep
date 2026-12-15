@@ -9,6 +9,8 @@ const Impact := preload("res://src/combat/impact_look.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Clips := preload("res://src/presentation/enemy_clips.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Glyph := preload("res://assets/shaders/fx_glyph.gdshader")
+const Density := preload("res://src/presentation/density.gd")
 
 class WeakPoint:
 	extends Node3D
@@ -57,6 +59,7 @@ func _run() -> void:
 	_nested()
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		await _contact(hz)
 		await _breakup(hz)
 	Engine.physics_ticks_per_second = before
 	await _warden_break()
@@ -102,7 +105,11 @@ func _read() -> void:
 	_t.eq("a projectile supplies its exact surface point", Impact.strike(target, hit, null, 10.0, false).at, hit.contact)
 	hit.result.absorbed = true
 	var blocked := Impact.strike(target, hit, null, 10.0, true)
-	_t.check("an absorbed hit cannot claim a fracture", not blocked.crit and not blocked.through and blocked.finish == Impact.FINISH.kinetic)
+	_t.check("an absorbed hit cannot claim a fracture", not blocked.crit and not blocked.through
+		and blocked.finish == Impact.FINISH.kinetic and blocked.beat.hold == 0.0)
+	_t.check("the heavy contact covers more of the seam for longer than a stagger",
+		weak.beat.hold > 0.0 and weak.beat.hold < Impact.CONTACT.heavy.hold
+		and weak.beat.diameter < Impact.CONTACT.heavy.diameter)
 	target.free()
 
 
@@ -245,6 +252,53 @@ func _nested() -> void:
 	target.free()
 
 
+func _contact(hz: int) -> void:
+	var target = _spawn()
+	await physics_frame
+	await physics_frame
+	var driver = target.seated_clips()
+	var pivot: Node3D = target.reaction_pivot
+	var start := pivot.global_position
+	var origin: Vector3 = target.global_position
+	var seam := origin + Vector3.FORWARD * 0.7
+	var vfx = _game.presentation.juice.vfx
+	var horde = _game.get_meta("horde_active", false)
+	var governor := Density.live()
+	var level := governor.value
+	var forced := governor.hold
+	governor.force(1.0)
+	_game.set_meta("horde_active", true)
+	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
+	_game.set_meta("horde_active", horde)
+	governor.force(level)
+	governor.hold = forced
+	var weld: MeshInstance3D
+	for node in vfx.root.get_children():
+		if not node is MeshInstance3D or not node.visible or not node.global_position.is_equal_approx(seam):
+			continue
+		var ink := node.material_override as ShaderMaterial
+		if ink != null and ink.shader == Glyph and ink.get_shader_parameter("mode") == 3:
+			weld = node
+	var dt := 1.0 / hz
+	var held := true
+	var hot := weld != null
+	for tick in ceili(0.15 * hz):
+		var age := tick * dt
+		# Advance the body underneath the seated art just as a knockback would.
+		var at := origin + Vector3.RIGHT * (age * 20.0)
+		target.global_position = at
+		driver._physics_process(dt)
+		if age >= 0.02 and age <= 0.067:
+			held = held and target.global_position.is_equal_approx(at) and pivot.global_position.is_equal_approx(start)
+			hot = hot and weld.visible and weld.material_override.get_shader_parameter("heat") > 0.8
+		vfx._process(dt)
+	_t.check("only the art holds against moving knockback at %d Hz" % hz, held
+		and pivot.global_position.is_equal_approx(target.global_position) and target.global_position.x > origin.x + 2.5)
+	_t.check("one hot horde contact at the seam clears before the casing at %d Hz" % hz,
+		hot and not weld.visible)
+	target.free()
+
+
 func _breakup(hz: int) -> void:
 	var target = _spawn()
 	await physics_frame
@@ -269,6 +323,8 @@ func _breakup(hz: int) -> void:
 	var burst := wreck.get_node_or_null("Motor/ShellBurst") as MeshInstance3D if wreck != null else null
 	_t.check("the delayed casing retains the killing element at %d Hz" % hz, burst != null
 		and burst.get_instance_shader_parameter("form") == Impact.Form.ICE
+		and burst.visible and not burst.get_instance_shader_parameter("dust")
+		and burst.get_instance_shader_parameter("phase") < 0.12
 		and absf(float(ticks) / hz - Motion.split_time("chaser")) <= 2.1 / hz, "%d ticks" % ticks)
 	if wreck != null:
 		wreck.free()

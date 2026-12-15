@@ -3,6 +3,7 @@ extends "res://src/combat/salvage_cast.gd"
 const BLUE := 11
 const EDGE := 12
 const HULL_GLOW := 0.12
+const SPENT_GLASS := Color("182434")
 const PAINT := {
 	BLUE: Color("409eff"), EDGE: Color("a8f3ff"), IRON: Color("303357"), RUBBER: Color("100f1e"),
 	BRASS: Color("ffce37"), OCHRE: Color("fc6920"), BONE: Color("fff5cd"), STEEL: Color("c8ebff"),
@@ -41,8 +42,9 @@ func _mask(frame: bool) -> void:
 	for side in [-1.0, 1.0]:
 		_side = side
 		_cast([Vector2(0.08, 0.34), Vector2(0.55, 0.48), Vector2(0.48, 0.1), Vector2(0.23, 0.06),
-			Vector2(0.12, 0.15)], 0.7, 0.76, GLASS, 0.21, BRASS)
-		_cast(_ring(0.27, 0.234, 0.057, 0.119, 6), 0.75, 0.78, RUBBER)
+			Vector2(0.12, 0.15)], 0.7, 0.76, GLASS, 0.21, BRASS if frame else IRON)
+		if frame:
+			_cast(_ring(0.27, 0.234, 0.057, 0.119, 6), 0.75, 0.78, RUBBER)
 		_cast([Vector2(0.025, 0.58), Vector2(0.57, 0.74), Vector2(0.62, 0.49), Vector2(0.09, 0.31)],
 			0.43, 0.76, BLUE, 0.19, EDGE)
 		_cast([Vector2(0.04, 0.01), Vector2(0.48, 0.1), Vector2(0.41, -0.16), Vector2(0.18, -0.23)],
@@ -84,6 +86,12 @@ static func wreck_piece(piece: String) -> ArrayMesh:
 func _cut(piece: String) -> ArrayMesh:
 	if piece == "RatFace":
 		_mask(false)
+		# The live glass carries full emission in vertex alpha. Cut the power
+		# on this piece only, retaining the cut of the lenses and cheek plates.
+		var dark := Color(SPENT_GLASS.srgb_to_linear(), 0.0)
+		for i in _colors.size():
+			if _colors[i].a == 1.0:
+				_colors[i] = dark
 	else:
 		_dish(1.0 if piece == "LeftEar" else -1.0)
 	var bounds := AABB(_points[0], Vector3.ZERO)

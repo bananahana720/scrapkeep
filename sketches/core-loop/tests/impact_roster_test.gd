@@ -111,9 +111,18 @@ func _rat() -> void:
 		_t.check(ear + " keeps its original dish and brass inlay on its own axle", same)
 	_t.eq("the two dishes restore the whole fin", cursor, ears[Mesh.ARRAY_VERTEX].size())
 	var mask: ArrayMesh = wreck.get_node("RatFace").mesh
-	var eyes := _features(live[0].mesh)
+	var eyes := _features(live[0].mesh, PackRat.GLASS)
+	var sockets := _features(mask, PackRat.GLASS)
+	var teeth := _features(live[0].mesh, PackRat.BONE)
 	_t.check("the flying mask retains both lenses, teeth and highlights",
-		eyes.size() > 24 and _features(mask) == eyes and mask.get_aabb().get_center().length() < 0.001)
+		eyes.size() > 12 and sockets.size() == eyes.size() and not teeth.is_empty()
+		and _features(mask, PackRat.BONE) == teeth and mask.get_aabb().get_center().length() < 0.001)
+	var dark := not sockets.is_empty()
+	for socket in sockets:
+		dark = dark and socket.a == 0.0 and socket.get_luminance() < 0.03
+	for eye in eyes:
+		dark = dark and eye.a > 0.9 and eye.get_luminance() > 0.55
+	_t.check("only the separated lenses go dark", dark)
 	_t.check("without a camera the eyes face back toward the strike", _detail_front(wreck.get_node("RatFace")).z > 0.0)
 	body.get_parent().free()
 
@@ -149,10 +158,11 @@ func _detail_front(view: MeshInstance3D) -> Vector3:
 	var arrays := view.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var finish: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var mask := view.name == "RatFace"
 	var depth := 0.0
 	for i in points.size():
-		var glass := paint[i].a > 0.9
+		var glass := floori(finish[i].y * PackRat.FINISHES.size()) == PackRat.GLASS
 		var brass := paint[i].r > 0.45 and paint[i].g > 0.23 and paint[i].b < 0.17
 		if (mask and glass) or (not mask and brass):
 			if absf(points[i].z) > absf(depth):
@@ -160,13 +170,13 @@ func _detail_front(view: MeshInstance3D) -> Vector3:
 	return view.global_basis.z.normalized() * signf(depth)
 
 
-func _features(mesh: ArrayMesh) -> PackedColorArray:
+func _features(mesh: ArrayMesh, finish: int) -> PackedColorArray:
 	var face := mesh.surface_get_arrays(0)
 	var details := PackedColorArray()
 	for i in face[Mesh.ARRAY_COLOR].size():
 		var uv: Vector2 = face[Mesh.ARRAY_TEX_UV][i]
 		var paint := floori(uv.y * PackRat.FINISHES.size())
-		if paint == PackRat.GLASS or paint == PackRat.BONE:
+		if paint == finish:
 			details.append(face[Mesh.ARRAY_COLOR][i])
 	return details
 

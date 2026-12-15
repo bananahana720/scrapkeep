@@ -13,6 +13,7 @@ uniform float heat = 0.0;
 // 0 = UV-inked tapered comic spoke/ribbon (hit burst, star, cross, arc)
 // 1 = Fresnel-inked 3D silhouette (ring, wave, diamond, chevron, pip)
 // 2 = Alpha-erosion illustrated burst/mask (dissolves along erosion_mask with stepped two-tone ink rim)
+// 3 = White weld at the seam between two touching hulls
 uniform int mode = 0;
 // Optional alpha-erosion hooks (backwards-compatible: unbound white texture + cutoff 0.0 keeps modes 0/1 identical).
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -41,12 +42,33 @@ float sample_erosion(vec2 uv) {
 
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	if (mode == 3) {
+		// Pull the quad through the front skin along the eye ray. Scaling its
+		// axes with depth keeps the contact at exactly the same screen point.
+		float scale = 1.0 - min(0.25, 1.15 / max(0.01, -MODELVIEW_MATRIX[3].z));
+		MODELVIEW_MATRIX[0].xyz *= scale;
+		MODELVIEW_MATRIX[1].xyz *= scale;
+		MODELVIEW_MATRIX[3].xyz *= scale;
+	}
 }
 
 void fragment() {
 	vec3 body = tint.rgb;
 	float ink = 0.0;
-	if (mode == 0) {
+	if (mode == 3) {
+		vec2 p = UV * 2.0 - 1.0;
+		vec2 q = abs(vec2(p.x + 0.24 * p.y, p.y - 0.24 * p.x));
+		vec2 bevel = abs(vec2(q.x + q.y, q.x - q.y)) * 0.7071;
+		float r = length(p);
+		float blade = min(q.x + 4.25 * q.y, q.y * 1.13 + 3.45 * q.x);
+		float d = min(1.99 * r, min(blade, 1.34 * bevel.x + 4.5 * bevel.y));
+		if (d > 1.0) { discard; }
+		float core = 1.0 - smoothstep(0.50, 0.78, d);
+		vec3 edge = mix(vec3(1.9, 0.47, 0.052), tint.rgb * 1.74, 0.60);
+		vec3 weld = mix(tint.rgb, vec3(5.7, 5.1, 4.0), heat);
+		body = mix(edge, weld, core);
+		ink = smoothstep(0.82, 0.945, d);
+	} else if (mode == 0) {
 		float across = abs(UV.x * 2.0 - 1.0);
 		float along = abs(UV.y * 2.0 - 1.0);
 		// Taper each spoke into a razor kinetic spearhead wedge toward both tips.

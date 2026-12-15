@@ -12,13 +12,13 @@ const GATHER := 0.10
 const GROUP_RADIUS := 5.0
 const THROW := 0.24
 const RETURN := 0.32
-const LAUNCH_STEP := 0.012
-const STAGGER := 0.042
+const LAUNCH_STEP := 0.020
+const STAGGER := 0.070
 const REVEAL_GAP := 0.115
 const LAUNCH_WINDOW := 0.65
 const LAUNCH_REACH := 10.0
-const GLINT := 0.115
-const TRAIL := 0.125
+const GLINT := 0.102
+const TRAIL := 0.104
 
 
 class Packet:
@@ -29,18 +29,20 @@ class Packet:
 	var paid_at := -INF
 	var next_wreck := -INF
 	var turn := 0.0
+	var catch_delay := 0.0
 	var scrap := 0
 	var cogs := 0
 	var limit := PER_KIND
 
 	func lifetime() -> float:
 		var last_rank := maxi(scrap * 2 - 2, cogs * 2 - 1)
-		return THROW + RETURN + last_rank * STAGGER + GLINT
+		return THROW + RETURN + catch_delay + last_rank * STAGGER + GLINT
 
 
 var _packets: Array[Packet] = []
 var _launches: Array[Dictionary] = []
 var _fans := PackedVector2Array()
+var _delays := PackedFloat32Array()
 var _serial := 0
 var _plates: MultiMesh
 var _gears: MultiMesh
@@ -57,6 +59,7 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_origins.resize(PACKETS)
 	_fans.resize(PACKETS)
+	_delays.resize(PACKETS)
 	_metal = _finish(-1)
 	_trail = _finish(-2)
 	var ribbon := QuadMesh.new()
@@ -109,6 +112,7 @@ func note_wreck(at: Vector3, clock: float, power: float, split: float) -> void:
 		var group := _packets.back() as Packet
 		if group.paid_at == clock and group.age == 0.0 and group.next_wreck == -INF and group.receipt == at:
 			_launch(group, mark, clock)
+			_space_catches(group, _packets.size() - 1)
 			return
 	if _launches.size() >= PACKETS:
 		_launches.pop_front()
@@ -144,6 +148,25 @@ func _launch(group: Packet, source: Dictionary, clock: float) -> void:
 	group.fan = Vector2(scale + sky * 0.22, lerpf(scale, 0.29, sky))
 
 
+func _space_catches(group: Packet, index: int) -> void:
+	if index == 0:
+		return
+	# Find the widest gap in the repeating catches from the other wrecks.
+	# Only the return leg waits. Credit and the outward pop keep their clocks.
+	var phases: Array[float] = []
+	for i in index:
+		var prior := _packets[i]
+		phases.append(fposmod(group.age - prior.age + prior.catch_delay, STAGGER))
+	phases.sort()
+	var start := phases[-1] - STAGGER
+	var widest := 0.0
+	for end in phases:
+		if end - start > widest:
+			widest = end - start
+			group.catch_delay = fposmod(start + widest * 0.5, STAGGER)
+		start = end
+
+
 func credit(at: Vector3, scrap: int, cogs: int, crowded: bool, clock := INF) -> void:
 	if scrap <= 0 and cogs <= 0:
 		return
@@ -163,6 +186,7 @@ func credit(at: Vector3, scrap: int, cogs: int, crowded: bool, clock := INF) -> 
 		group.paid_at = clock
 		if wreck >= 0:
 			_launch(group, _launches.pop_at(wreck), clock)
+		_space_catches(group, _packets.size())
 		group.turn = _serial * 1.78
 		group.limit = 2 if crowded else (3 if chain else PER_KIND)
 		_serial = (_serial + 1) % 17
@@ -222,6 +246,7 @@ func _repack() -> void:
 	for i in range(_packets.size() - 1, -1, -1):
 		var group := _packets[i]
 		_fans[i] = group.fan
+		_delays[i] = group.catch_delay
 		for j in group.scrap:
 			if _piece(i, j * 2, _plates, plates):
 				plates += 1
@@ -230,6 +255,8 @@ func _repack() -> void:
 				gears += 1
 	_metal.set_shader_parameter("fans", _fans)
 	_trail.set_shader_parameter("fans", _fans)
+	_metal.set_shader_parameter("delays", _delays)
+	_trail.set_shader_parameter("delays", _delays)
 	_plates.visible_instance_count = plates
 	_gears.visible_instance_count = gears
 	_traces.visible_instance_count = _trace_count
@@ -241,17 +268,23 @@ func _piece(packet: int, rank: int, mesh: MultiMesh, slot: int) -> bool:
 	if launch > 0.0:
 		_next_change = minf(_next_change, launch)
 		return false
-	var arrival := THROW + RETURN + rank * STAGGER - group.age
+	var arrival := THROW + RETURN + group.catch_delay + rank * STAGGER - group.age
 	if arrival <= -GLINT:
 		return false
-	var angle := group.turn + rank * 2.399963
-	_traces.set_instance_custom_data(_trace_count, Color(2.0, packet, rank, angle))
+	# Signed lanes keep the plates on the left and brass on the right, even
+	# through a camera turn. Successive pairs catch progressively wider.
+	var lane := (0.17 + 0.24 * (rank >> 1) + 0.08 * cos(group.turn)) * (-1.0 if rank % 2 == 0 else 1.0)
+	_stamp(_traces, _trace_count, Color(2.0, packet, rank, lane))
 	_trace_count += 1
 	if arrival <= 0.0:
 		_next_change = minf(_next_change, arrival + GLINT)
-		_traces.set_instance_custom_data(_trace_count, Color(3.0, packet, rank, angle))
+		_stamp(_traces, _trace_count, Color(3.0, packet, rank, lane))
 		_trace_count += 1
 		return false
 	_next_change = minf(_next_change, arrival)
-	mesh.set_instance_custom_data(slot, Color(rank % 2, packet, rank, angle))
+	_stamp(mesh, slot, Color(rank % 2, packet, rank, lane))
 	return true
+
+
+func _stamp(batch: MultiMesh, slot: int, data: Color) -> void:
+	batch.set_instance_custom_data(slot, data)

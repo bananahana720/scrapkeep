@@ -141,9 +141,9 @@ static func _build(part: String, paint: Color) -> ArrayMesh:
 			_drum(tool, -0.12, 0.50, 0.48, IRON)
 			_drum(tool, 0.15, 0.77, 0.22, paint)
 			_drum(tool, 0.29, 0.62, 0.09, STEEL)
-			_drum(tool, 0.36, 0.48, 0.095, CUT if part == "Lamp" else IRON)
+			_drum(tool, 0.36, 0.48, 0.095, IRON)
 			if part == "Lamp":
-				_drum(tool, 0.42, 0.32, 0.1, Color("ffb52c"))
+				_drum(tool, 0.42, 0.32, 0.1, PackRat.SPENT_GLASS)
 			elif part == "Lock":
 				for i in 3:
 					_box(tool, Vector3(0.44, 0, 0), Vector3(0.13, 1.22, 0.125), COPPER, Basis(Vector3.RIGHT, i * PI / 3.0))
@@ -200,11 +200,11 @@ static func _build(part: String, paint: Color) -> ArrayMesh:
 				for side in [-1.0, 1.0]:
 					var tilt := Basis(Vector3.FORWARD, 0.58 * side)
 					_box(tool, Vector3(side * 0.32, 0.15, 0.14), Vector3(0.85, 0.26, 0.12), IRON, tilt)
-					_box(tool, Vector3(side * 0.32, 0.15, 0.215), Vector3(0.78, 0.10, 0.06), CUT, tilt)
+					_box(tool, Vector3(side * 0.32, 0.15, 0.215), Vector3(0.78, 0.10, 0.06), PackRat.SPENT_GLASS, tilt)
 				_box(tool, Vector3(0, -0.5, 0.12), Vector3(1.55, 0.23, 0.27), STEEL)
 			elif part == "Visor":
 				_box(tool, Vector3(0.0, 0.13, 0.13), Vector3(1.18, 0.56, 0.19), IRON)
-				_box(tool, Vector3(0.0, 0.13, 0.22), Vector3(0.96, 0.28, 0.07), COPPER)
+				_box(tool, Vector3(0.0, 0.13, 0.22), Vector3(0.96, 0.28, 0.07), PackRat.SPENT_GLASS)
 				_box(tool, Vector3(0.0, 0.13, 0.26), Vector3(0.74, 0.09, 0.05), IRON)
 			else:
 				for slat in 3:

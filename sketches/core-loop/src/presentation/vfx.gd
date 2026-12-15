@@ -37,7 +37,7 @@ const GLYPH_PRIORITY := -2
 const TRAIL_PRIORITY := -4
 const GLYPH_SHADER := preload("res://assets/shaders/fx_glyph.gdshader")
 const INK_SHAPES := ["burst", "star", "cross", "arc"]
-const POP_SHAPES := ["flash", "star", "burst"]
+const POP_SHAPES := ["flash", "star", "burst", "contact"]
 const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
 const TRAIL_LIFT := Vector3.UP * 0.26
@@ -692,6 +692,7 @@ func _build_meshes() -> void:
 	dot.radial_segments = 12
 	dot.rings = 6
 	_meshes["flash"] = dot
+	_meshes["contact"] = QuadMesh.new()
 	_meshes["disc"] = dot
 	var bolt := BoxMesh.new()
 	bolt.size = Vector3(0.14, 0.9, 0.14)
@@ -782,7 +783,6 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
 	size_from *= governed.y
 	size_to *= governed.y
-	life = governed.z
 	var silhouette: String = shape if shape != "" else Rows.shape(kind)
 	var slot: Dictionary = _glyphs[0]
 	for g in _glyphs:
@@ -809,13 +809,20 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
 	slot["t"] = 0.0
-	slot["life"] = maxf(0.05, life)
+	slot["life"] = maxf(0.05, governed.z)
 	slot["from"] = size_from
 	slot["to"] = size_to
 	slot["spin"] = 3.0 if not mark and silhouette in ["star", "burst", "diamond", "square", "core"] else 0.0
 	var pop: bool = not mark and (silhouette in POP_SHAPES or not _meshes.has(silhouette))
 	slot["alpha"] = FlashGuard.alpha(governed.x) if pop else FlashGuard.info(governed.x)
 	var ink_mode := 2 if mark else (0 if silhouette in INK_SHAPES else 1)
+	if silhouette == "contact":
+		ink_mode = 3
+		# Thin the core and shorten its afterglow under pressure, but keep
+		# the instant of contact lit for exactly as long as the recoil holds.
+		var held := maxf(0.0, life - ImpactLook.COOL)
+		slot["life"] = maxf(0.05, held + ImpactLook.COOL * governed.z / maxf(life, 0.001))
+		slot["cool_from"] = held / float(slot.life)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
 	var mat = slot["mat"]
@@ -877,6 +884,11 @@ func _draw_glyph(slot: Dictionary) -> void:
 	var mat = slot["mat"]
 	if mat is ShaderMaterial:
 		var hot: float = FlashGuard.whiten(0.88) * maxf(0.0, 1.0 - t / 0.65) if slot.get("pop", false) else 0.0
+		if slot.ink_mode == 3:
+			# Show the hot weld even when three physics steps share one film frame.
+			var cool := smoothstep(slot.cool_from, 1.0, t)
+			hot = FlashGuard.whiten(1.0 - cool)
+			alpha = float(slot.alpha) * (1.0 - cool)
 		mat.set_shader_parameter("alpha", alpha)
 		mat.set_shader_parameter("heat", hot)
 	elif mat is StandardMaterial3D:
@@ -950,31 +962,12 @@ func _hot(kind: String) -> Color:
 	return Color(c.r * k, c.g * k, c.b * k, c.a)
 
 
-var _heavy_struck_frame := -1
-var _heavy_struck_count := 0
 
 
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
-	if not is_instance_valid(_root_cached):
-		_root_cached = ctx.get("root") if ctx != null else null
-	var root_node2 = _root_cached
-	var horde_on := root_node2 != null and bool(root_node2.get_meta("horde_active", false))
-	if horde_on:
-		if force < 20.0:
-			if _clock - _struck_glyph_at < 0.045:
-				return
-			_struck_glyph_at = _clock
-		else:
-			var pframe := Engine.get_physics_frames()
-			if pframe != _heavy_struck_frame:
-				_heavy_struck_frame = pframe
-				_heavy_struck_count = 0
-			if _heavy_struck_count >= 1 or _clock - _struck_glyph_at < 0.03:
-				return
-			_heavy_struck_count += 1
-			_struck_glyph_at = _clock
+	# glyph() spends the shared horde allowance only when a mark is admitted.
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var ball_pos: Vector3 = player.shown_position()
 	var look := ImpactLook.current(enemy)
@@ -982,8 +975,14 @@ func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	var tint := _hot("enemy_struck")
 	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
 		tint = look.finish.color
-	glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
-		Vector3.ZERO, "", tint)
+	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
+	if beat.hold > 0.0 and not (camera != null and camera.get("reduced_motion") == true):
+		var width := float(beat.diameter) * grow
+		glyph("enemy_struck", hit_at, width, width * 1.12, beat.hold + ImpactLook.COOL,
+			Vector3.ZERO, "contact", tint)
+	else:
+		glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
+			Vector3.ZERO, "", tint)
 	if force >= 20.0 and not (camera != null and camera.get("reduced_motion") == true):
 		var toward: Vector3 = hit_at - ball_pos
 		var slash_dir: Vector3 = (toward.normalized() + Vector3.UP * 0.35).normalized() if toward.length_squared() > 0.01 else Vector3.UP
