@@ -200,6 +200,7 @@ var _cap_pending := {}
 var _warned := {}
 var _reaction_clock := 0.0
 var _reaction_connections: Array = []
+var _watched_hosts: Array = []
 var _pilot_tables := {}
 var _pressure := 0.0
 
@@ -213,12 +214,18 @@ func setup(ctx_ref) -> void:
 	if ctx != null and ctx.get("profile") != null:
 		profile = ctx.get("profile")
 	name = "HeroAssets"
+	if ctx != null:
+		_disconnect_tree_fallback()
+		_connect_target_hosts()
 	_connect_pilot_events()
 	_connect_shell_events()
 	_prewarm_strokes_in_time()
 	_dress_bay.call_deferred()
 	if ctx != null and ctx.player != null:
 		attach_player(ctx.player)
+		var roll: Node = ctx.player.roll_node() if ctx.player.has_method("roll_node") else null
+		if roll != null:
+			_watch_host_child(roll, _on_roll_child)
 	if ctx != null and ctx.get("build") != null and ctx.build.has_signal("shell_air_changed"):
 		ctx.build.shell_air_changed.connect(air_cue)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -231,7 +238,10 @@ func setup(ctx_ref) -> void:
 
 
 func _enter_tree() -> void:
-	if not get_tree().node_added.is_connected(_on_node_added):
+	if ctx != null:
+		_disconnect_tree_fallback()
+		_connect_target_hosts()
+	elif not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)
 
 
@@ -240,6 +250,7 @@ func _exit_tree() -> void:
 		if is_instance_valid(connection.bus) and connection.bus.is_connected(connection.event, connection.callback):
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
+	_unwatch_hosts()
 	for rec in _players.values():
 		var pilot = rec.get("pilot")
 		if pilot != null and is_instance_valid(pilot):
@@ -249,8 +260,159 @@ func _exit_tree() -> void:
 	_wardens.clear()
 	_cap_pending.clear()
 	_restore_mast()
-	if get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.disconnect(_on_node_added)
+	_disconnect_tree_fallback()
+
+
+func _disconnect_tree_fallback() -> void:
+	var tree := get_tree()
+	if tree != null and tree.node_added.is_connected(_on_node_added):
+		tree.node_added.disconnect(_on_node_added)
+
+
+func _watch_host_child(host: Node, cb: Callable) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if not host.child_entered_tree.is_connected(cb):
+		host.child_entered_tree.connect(cb)
+		_watched_hosts.append({"node": host, "cb": cb})
+
+
+func _unwatch_hosts() -> void:
+	for entry in _watched_hosts:
+		var host = entry.get("node")
+		var cb: Callable = entry.get("cb")
+		if is_instance_valid(host) and host.child_entered_tree.is_connected(cb):
+			host.child_entered_tree.disconnect(cb)
+	_watched_hosts.clear()
+
+
+func _connect_target_hosts() -> void:
+	if ctx == null:
+		return
+	var bus = ctx.get("events")
+	if bus != null:
+		if bus.has_signal("enemy_spawned") and not bus.is_connected("enemy_spawned", _on_enemy_spawned):
+			bus.connect("enemy_spawned", _on_enemy_spawned)
+			_reaction_connections.append({"bus": bus, "event": "enemy_spawned", "callback": _on_enemy_spawned})
+		if bus.has_signal("boss_arena_entered") and not bus.is_connected("boss_arena_entered", _watch_boss_arena):
+			bus.connect("boss_arena_entered", _watch_boss_arena)
+			_reaction_connections.append({"bus": bus, "event": "boss_arena_entered", "callback": _watch_boss_arena})
+	var build_mod = ctx.get("build")
+	if build_mod != null:
+		var gates = build_mod.get("gates")
+		if gates is Node:
+			_watch_gates(gates as Node)
+		var acc = build_mod.get("accretion")
+		if acc is Node:
+			_watch_accretion(acc as Node)
+	var root_node = ctx.get("root")
+	if root_node is Node:
+		var root_n := root_node as Node
+		_watch_host_child(root_n, _on_root_child)
+		for child in root_n.get_children():
+			_on_root_child(child)
+
+
+func _on_enemy_spawned(enemy: Node, _kind: String) -> void:
+	if enemy != null and is_instance_valid(enemy) and enemy.has_method("look_node") and enemy.has_method("kit_node"):
+		_watch_warden(enemy)
+
+
+func _watch_warden(enemy: Node) -> void:
+	if enemy.has_node("WardenLook") or enemy.has_node("WardenKit"):
+		_dress_warden.call_deferred(enemy)
+	else:
+		_watch_host_child(enemy, _on_warden_child)
+
+
+func _on_warden_child(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var parent := node.get_parent()
+	if parent != null and (node.get_script() == WardenLook or node.get_script() == WardenKit) \
+			and parent.has_method("look_node") and parent.has_method("kit_node"):
+		_dress_warden.call_deferred(parent)
+
+
+func _on_root_child(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node.has_method("look_node") and node.has_method("kit_node"):
+		_watch_warden(node)
+	elif node.get_script() == RewardGates:
+		_watch_gates(node)
+	elif node.name == &"SlagBowl" or node.has_method("ground_query"):
+		_watch_host_child(node, _on_arena_child)
+		for child in node.get_children():
+			_on_arena_child(child)
+
+
+func _watch_boss_arena() -> void:
+	if ctx == null:
+		return
+	var boss_mod = ctx.get("boss") if "boss" in ctx else null
+	if boss_mod == null:
+		return
+	var arena_node = boss_mod.get("arena")
+	if arena_node is Node and is_instance_valid(arena_node):
+		_watch_host_child(arena_node as Node, _on_arena_child)
+		for child in (arena_node as Node).get_children():
+			_on_arena_child(child)
+
+
+func _on_arena_child(node: Node) -> void:
+	if node != null and is_instance_valid(node) and node.get_script() == RewardGates:
+		_watch_gates(node)
+
+
+func _watch_gates(gates: Node) -> void:
+	_watch_host_child(gates, _on_gate_child)
+	for child in gates.get_children():
+		_on_gate_child(child)
+
+
+func _on_gate_child(node: Node) -> void:
+	if node is Node3D and is_instance_valid(node):
+		_dress_gate.call_deferred(node)
+
+
+func _on_roll_child(node: Node) -> void:
+	if node != null and is_instance_valid(node) and node.get_script() == Accretion:
+		_watch_accretion(node)
+
+
+func _watch_accretion(acc: Node) -> void:
+	_watch_host_child(acc, _on_accretion_child)
+	for child in acc.get_children():
+		_on_accretion_child(child)
+
+
+func _on_accretion_child(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is MeshInstance3D:
+		dress_chunk(node)
+	else:
+		_watch_host_child(node, _on_accretion_part_child)
+		for grand in node.get_children():
+			_on_accretion_part_child(grand)
+
+
+func _on_accretion_part_child(node: Node) -> void:
+	if not (node is MeshInstance3D) or not is_instance_valid(node):
+		return
+	var parent := node.get_parent()
+	if parent == null:
+		return
+	var acc_node := parent.get_parent()
+	if acc_node == null or acc_node.get_script() != Accretion:
+		return
+	if node.name == Accretion.CRAFTED_NODE:
+		InkOutline.apply(node, "pilot")
+	var aid := acc_node.get_instance_id()
+	if not _cap_pending.has(aid):
+		_cap_pending[aid] = true
+		_cap_accretion_meshes.call_deferred(aid)
 
 
 func _on_node_added(node: Node) -> void:

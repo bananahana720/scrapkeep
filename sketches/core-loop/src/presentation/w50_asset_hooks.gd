@@ -52,6 +52,8 @@ var ctx
 var _vfx_root: Node3D
 var _pools := {}
 var _clock := 0.0
+var _watched_hosts: Array[Node] = []
+var _using_tree_fallback := false
 
 
 static func reset_for_tests() -> void:
@@ -175,28 +177,87 @@ func setup(ctx_ref) -> void:
 				if not events.is_connected(sig, cb):
 					events.connect(sig, cb)
 	if is_inside_tree():
-		_connect_tree()
+		_connect_targets()
 		_scan_existing.call_deferred()
 
 
 func _enter_tree() -> void:
-	_connect_tree()
+	if ctx != null:
+		_connect_targets()
+	else:
+		_connect_tree_fallback()
 
 
 func _exit_tree() -> void:
-	var tree := get_tree()
-	if tree != null and tree.node_added.is_connected(_on_node_added):
-		tree.node_added.disconnect(_on_node_added)
+	_disconnect_tree_fallback()
+	_disconnect_hosts()
 	_clear_live_props()
 
 
-func _connect_tree() -> void:
+func _connect_tree_fallback() -> void:
 	var tree := get_tree()
 	if tree != null and not tree.node_added.is_connected(_on_node_added):
 		tree.node_added.connect(_on_node_added)
+		_using_tree_fallback = true
+
+
+func _disconnect_tree_fallback() -> void:
+	var tree := get_tree()
+	if tree != null and tree.node_added.is_connected(_on_node_added):
+		tree.node_added.disconnect(_on_node_added)
+	_using_tree_fallback = false
+
+
+func _disconnect_hosts() -> void:
+	for host in _watched_hosts:
+		if is_instance_valid(host) and host.child_entered_tree.is_connected(_on_host_child_entered):
+			host.child_entered_tree.disconnect(_on_host_child_entered)
+	_watched_hosts.clear()
+
+
+func _watch_host(host: Node) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if not host.child_entered_tree.is_connected(_on_host_child_entered):
+		host.child_entered_tree.connect(_on_host_child_entered)
+		_watched_hosts.append(host)
+
+
+func _connect_targets() -> void:
+	if ctx == null:
+		_connect_tree_fallback()
+		return
+	_disconnect_tree_fallback()
+	var root_node = ctx.get("root")
+	if root_node is Node:
+		_watch_host(root_node as Node)
+	var build_mod = ctx.get("build")
+	if build_mod != null:
+		var fabs = build_mod.get("fabricators")
+		if fabs is Node:
+			_watch_host(fabs as Node)
+	var spawner = ctx.get("spawner")
+	if spawner is Node:
+		_watch_host(spawner as Node)
+		var orbitals = spawner.get("orbitals")
+		if orbitals is Node:
+			_watch_host(orbitals as Node)
+		var ult = spawner.get("ultimate")
+		if ult != null:
+			var stakes = ult.get("stakes")
+			if stakes is Node:
+				_watch_host(stakes as Node)
 
 
 func _scan_existing() -> void:
+	if ctx != null:
+		_connect_targets()
+		for host in _watched_hosts.duplicate():
+			if not is_instance_valid(host):
+				continue
+			for child in host.get_children():
+				_on_host_child_entered(child)
+		return
 	var tree := get_tree()
 	if tree == null or tree.root == null:
 		return
@@ -205,6 +266,18 @@ func _scan_existing() -> void:
 		var n: Node = stack.pop_back()
 		_maybe_dress(n)
 		stack.append_array(n.get_children())
+
+
+func _on_host_child_entered(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var nname := String(node.name)
+	if nname == "Fabricators" or nname == "SableStakes" or nname == "OrbitalSatellites":
+		_watch_host(node)
+		for child in node.get_children():
+			_on_node_added(child)
+		return
+	_on_node_added(node)
 
 
 func _on_node_added(node: Node) -> void:
