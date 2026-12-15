@@ -1,2 +1,0 @@
-date	unit	branch	head	writer	fix_rounds	verifier	gate	overturned	smoke_after_merge	debt_notes	hours_to_merge	escapes	notes	gate_fail_cause
-2026-12-01	archive	main	HEAD	docs-curator	0	archived	archived	no	archived	0	0	0	Historical wave-lane ledger compacted in Batch DC-3; full Sept-Nov 2026 ledger preserved in git history (git log -p -- sketches/core-loop/tools/coordinator/lane-ledger.tsv). Live state is in project-guide/handoff/STATE.md.	

@@ -402,10 +402,23 @@ export function scanRuleN5(root = REPO_ROOT, files = collectAllJsFiles(root)) {
 
 export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BASELINE) {
   const normalized = relPath.split(path.sep).join("/");
-  if (!isTestFileName(normalized) || baseline.has(normalized)) return [];
+  if (!isTestFileName(normalized)) return [];
   const mkdtempMatch = /\bmkdtemp(?:Sync)?\s*\(/.exec(source);
-  if (!mkdtempMatch) return [];
-  if (/\bfinally\s*\{/.test(source)) return [];
+  const offends = Boolean(mkdtempMatch) && !/\bfinally\s*\{/.test(source);
+  if (baseline.has(normalized)) {
+    if (offends) return [];
+    return [
+      {
+        rule: "N6",
+        file: normalized,
+        line: 1,
+        token: "N6_TEMP_CLEANUP_BASELINE",
+        detail:
+          "stale N6_TEMP_CLEANUP_BASELINE entry: file no longer violates N6; remove it from N6_TEMP_CLEANUP_BASELINE in scripts/check-node-arch.mjs",
+      },
+    ];
+  }
+  if (!offends) return [];
   const line = source.slice(0, mkdtempMatch.index).split("\n").length;
   return [
     {
@@ -416,6 +429,35 @@ export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BAS
       detail: "Node test calls mkdtemp/mkdtempSync without a finally block to clean up temp dirs",
     },
   ];
+}
+
+export function scanRuleN6(
+  root = REPO_ROOT,
+  files = collectAllJsFiles(root),
+  baseline = N6_TEMP_CLEANUP_BASELINE,
+) {
+  const findings = [];
+  const seen = new Set();
+  for (const relPath of files) {
+    if (!isTestFileName(relPath)) continue;
+    const normalized = relPath.split(path.sep).join("/");
+    seen.add(normalized);
+    const source = readFileSync(path.join(root, relPath), "utf8");
+    findings.push(...scanRuleN6Source(source, relPath, baseline));
+  }
+  for (const entry of [...baseline].sort()) {
+    if (!seen.has(entry)) {
+      findings.push({
+        rule: "N6",
+        file: entry,
+        line: 1,
+        token: "N6_TEMP_CLEANUP_BASELINE",
+        detail:
+          "stale N6_TEMP_CLEANUP_BASELINE entry: file does not exist; remove it from N6_TEMP_CLEANUP_BASELINE in scripts/check-node-arch.mjs",
+      });
+    }
+  }
+  return findings;
 }
 
 export function scanRuleN7Source(source, relPath) {
@@ -486,7 +528,10 @@ export function scanRuleN7(root = REPO_ROOT) {
   return findings;
 }
 
-export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
+export function checkNodeArch(
+  root = REPO_ROOT,
+  { rules = ALL_RULES, n6Baseline = N6_TEMP_CLEANUP_BASELINE } = {},
+) {
   const ruleSet = new Set(rules);
   const findings = [];
   const allJsFiles = collectAllJsFiles(root);
@@ -547,11 +592,7 @@ export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
   }
 
   if (ruleSet.has("N6")) {
-    for (const relPath of allJsFiles) {
-      if (!isTestFileName(relPath)) continue;
-      const source = readFileSync(path.join(root, relPath), "utf8");
-      findings.push(...scanRuleN6Source(source, relPath));
-    }
+    findings.push(...scanRuleN6(root, allJsFiles, n6Baseline));
   }
 
   if (ruleSet.has("N7")) {

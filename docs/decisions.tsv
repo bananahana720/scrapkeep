@@ -1,2 +1,0 @@
-ts	phase	decision	why	evidence	result
-2026-12-01T00:00:00Z	archive	Historical per-wave decisions compacted in Batch DC-3 (full log preserved in git history prior to DC-3)	Canonical product rulings now live in project-guide/handoff/DECISIONS.md and open inquiries in project-guide/handoff/OPEN-INQUIRIES.md	git log -p -- docs/decisions.tsv	archived

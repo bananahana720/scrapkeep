@@ -74,7 +74,12 @@ const PRUNE_DIR_NAMES = new Set([
 ]);
 
 function shouldSkipDir(dir) {
-  return PRUNE_EXACT_DIRS.has(dir) || PRUNE_DIR_NAMES.has(path.posix.basename(dir));
+  return (
+    PRUNE_EXACT_DIRS.has(dir) ||
+    dir === "artifacts/local" ||
+    dir.endsWith("/artifacts/local") ||
+    PRUNE_DIR_NAMES.has(path.posix.basename(dir))
+  );
 }
 
 async function markdownFiles(root) {

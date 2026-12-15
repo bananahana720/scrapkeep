@@ -123,6 +123,19 @@ test("artifacts/local is pruned before traversal", async () => {
   }
 });
 
+test("nested artifacts/local directories (e.g. sketches/core-loop/artifacts/local) are pruned before traversal", async () => {
+  const { status, stdout, report } = await runCustomRepo({
+    "sketches/core-loop/artifacts/local/report.md": "[broken](./does-not-exist.md)\n",
+    "sketches/core-loop/artifacts/local/nested/summary.md": "[broken](/home/alice/missing.md)\n",
+  });
+  assert.equal(status, 0, stdout);
+  assert.equal(report.failures, 0);
+  assert.ok(!Object.hasOwn(report.manifest, "sketches/core-loop/artifacts/local/report.md"));
+  assert.ok(
+    !Object.hasOwn(report.manifest, "sketches/core-loop/artifacts/local/nested/summary.md"),
+  );
+});
+
 test("unknown npm run scripts in root or handoff Markdown files fail check:docs", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "check-docs-npm-"));
   try {

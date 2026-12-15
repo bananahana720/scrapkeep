@@ -1,11 +1,49 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const LIVE_SAVE_SEGMENT =
   /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
-const SCRATCH_ARTIFACTS_PREFIX = /(?:^|\/)artifacts\/local\//;
+const SCRATCH_ARTIFACTS_PREFIX = /(?:^|\/)artifacts\/local(?:\/|$)/;
+const ANTIGRAVITY_BRAIN_RE = /(?:^|\/)(?:\.gemini\/antigravity|antigravity-acp)\/brain(?:\/|$)/;
+const SHARED_CONFIG_PATH_RE = /^\/(?:home|Users)\/[^/]+\/(\.config|\.claude)(?:\/|$)/;
+const DOT_GODOT_SEGMENT = /(?:^|\/)\.godot(?:\/|$)/;
+const DOT_GODOT_TRANSFER_CMDS = new Set(["cp", "rsync", "mv", "ln"]);
+const ENV_ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
+const SAVE_ISOLATION_VAR_RE = /^(?:HOME|XDG_DATA_HOME)$/;
+const GODOT_BIN_CMD_RE = /^(?:godot4?|godot[_-]?v?\d.*)$/i;
+const GODOT_BIN_VAR_RE = /^\$\{?GODOT_BIN\}?$/;
+const ENGINE_VERSION_LINE_RE = /^(?:config_version|config\/features|3d\/physics_engine)\s*=/;
+const ENGINE_VERSION_TEXT_RE =
+  /(?:^|[\r\n])\s*(?:config_version|config\/features|3d\/physics_engine)\s*=/;
+const SHELL_REDIRECT_RE = /(?<![-=>])(?:\d*>>?\|?|&>>?)\s*(?:"([^"]+)"|'([^']+)'|([^\s;|&<>()]+))/g;
+const GIT_MUTATING_SUBCOMMANDS = new Set([
+  "add",
+  "am",
+  "apply",
+  "branch",
+  "checkout",
+  "cherry-pick",
+  "clean",
+  "commit",
+  "config",
+  "merge",
+  "mv",
+  "pull",
+  "rebase",
+  "reset",
+  "restore",
+  "revert",
+  "rm",
+  "stash",
+  "switch",
+  "tag",
+]);
+const DIRECT_MUTATE_CMDS = new Set(["rm", "mkdir", "rmdir", "touch", "truncate", "tee"]);
+const MODE_MUTATE_CMDS = new Set(["chmod", "chown", "chgrp"]);
+const DEST_MUTATE_CMDS = new Set(["cp", "mv", "ln", "rsync", "install"]);
 const PARENT_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)/;
 const SHELL_EXPANSION = /[{}*$?[\]`\\'"]/;
 const NPM_PUBLISH = /\bnpm\s+publish\b/;
@@ -125,6 +163,18 @@ function applyFileEditArgs(beforeText, args) {
     if (!beforeText.includes(args.TargetContent)) return null;
     return beforeText.replaceAll(args.TargetContent, args.ReplacementContent);
   }
+  if (Array.isArray(args.Edits) && args.Edits.length > 0) {
+    let cur = beforeText;
+    for (const edit of args.Edits) {
+      const target = edit?.Target;
+      const replacement = edit?.Replacement;
+      if (typeof target !== "string" || typeof replacement !== "string" || !cur.includes(target)) {
+        return null;
+      }
+      cur = cur.replaceAll(target, replacement);
+    }
+    return cur;
+  }
   if (Array.isArray(args.ReplacementChunks) && args.ReplacementChunks.length > 0) {
     let cur = beforeText;
     for (const chunk of args.ReplacementChunks) {
@@ -169,6 +219,297 @@ function isPackageJsonScriptsOnlyEdit(absPath, args) {
   return [...keys].every(
     (key) => JSON.stringify(beforeJson[key]) === JSON.stringify(afterJson[key]),
   );
+}
+
+function extractEngineVersionSignature(text) {
+  return String(text)
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => ENGINE_VERSION_LINE_RE.test(line))
+    .join("\n");
+}
+
+function collectEditStrings(args) {
+  const out = [];
+  for (const key of [
+    "Content",
+    "CodeContent",
+    "content",
+    "Target",
+    "Replacement",
+    "TargetContent",
+    "ReplacementContent",
+    "old_string",
+    "new_string",
+  ]) {
+    if (typeof args[key] === "string") out.push(args[key]);
+  }
+  if (Array.isArray(args.Edits)) {
+    for (const edit of args.Edits) {
+      if (typeof edit?.Target === "string") out.push(edit.Target);
+      if (typeof edit?.Replacement === "string") out.push(edit.Replacement);
+    }
+  }
+  if (Array.isArray(args.ReplacementChunks)) {
+    for (const chunk of args.ReplacementChunks) {
+      if (typeof chunk?.TargetContent === "string") out.push(chunk.TargetContent);
+      if (typeof chunk?.ReplacementContent === "string") out.push(chunk.ReplacementContent);
+    }
+  }
+  return out;
+}
+
+function isProjectGodotEngineVersionEdit(absPath, args) {
+  if (absPath && existsSync(absPath)) {
+    try {
+      const beforeText = readFileSync(absPath, "utf8");
+      const afterText = applyFileEditArgs(beforeText, args);
+      if (afterText !== null) {
+        return (
+          extractEngineVersionSignature(beforeText) !== extractEngineVersionSignature(afterText)
+        );
+      }
+    } catch {
+      return true;
+    }
+  }
+  return collectEditStrings(args).some((s) => ENGINE_VERSION_TEXT_RE.test(s));
+}
+
+function expandHomePath(rawPath, homeDir = os.homedir()) {
+  const norm = String(rawPath).replace(/\\/g, "/");
+  if (norm === "~" || norm === "$HOME" || norm === "${HOME}") return homeDir;
+  if (norm.startsWith("~/")) return path.join(homeDir, norm.slice(2));
+  if (norm.startsWith("$HOME/")) return path.join(homeDir, norm.slice("$HOME/".length));
+  if (norm.startsWith("${HOME}/")) return path.join(homeDir, norm.slice("${HOME}/".length));
+  return norm;
+}
+
+function isInsideDir(targetAbs, dirAbs) {
+  const rel = path.relative(path.resolve(dirAbs), path.resolve(targetAbs));
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function findRepoRootForPath(absPath) {
+  let start = path.resolve(absPath);
+  try {
+    if (!existsSync(start) || !statSync(start).isDirectory()) {
+      start = path.dirname(start);
+    }
+  } catch {
+    start = path.dirname(start);
+  }
+  return findRepoRoot(start);
+}
+
+function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
+  const text = String(rawPath ?? "").trim();
+  if (!text) return null;
+  if (text === "/dev/null" || text.startsWith("/dev/") || /^&\d+$/.test(text)) return null;
+  const normRaw = text.replace(/\\/g, "/");
+  const homeDir = os.homedir();
+  const expanded = expandHomePath(normRaw, homeDir);
+  const absPath = path.isAbsolute(expanded)
+    ? path.resolve(expanded)
+    : path.resolve(baseCwd || process.cwd(), expanded);
+  const absNorm = absPath.replace(/\\/g, "/");
+
+  if (repoRoot && isInsideDir(absPath, repoRoot)) return null;
+  if (ANTIGRAVITY_BRAIN_RE.test(absNorm)) return null;
+
+  if (isInsideDir(absPath, path.join(homeDir, ".config"))) {
+    return "AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/.config.";
+  }
+  if (isInsideDir(absPath, path.join(homeDir, ".claude"))) {
+    return "AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/.claude.";
+  }
+  const sharedMatch = SHARED_CONFIG_PATH_RE.exec(absNorm);
+  if (sharedMatch) {
+    return `AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/${sharedMatch[1]}.`;
+  }
+  if (absNorm === "/etc" || absNorm.startsWith("/etc/")) {
+    return "AGENTS.md requires Andrew's go-ahead before modifying system files under /etc.";
+  }
+
+  if (
+    !PARENT_TRAVERSAL.test(normRaw) &&
+    !normRaw.startsWith("~") &&
+    !normRaw.startsWith("$HOME") &&
+    !normRaw.startsWith("${HOME}") &&
+    SCRATCH_ARTIFACTS_PREFIX.test(absNorm)
+  ) {
+    return null;
+  }
+
+  const targetRepo = findRepoRootForPath(absPath);
+  if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
+    return "AGENTS.md requires Andrew's go-ahead before modifying another git repository outside this repo root.";
+  }
+
+  if (
+    isInsideDir(absPath, "/tmp") ||
+    isInsideDir(absPath, "/private/tmp") ||
+    isInsideDir(absPath, os.tmpdir())
+  ) {
+    return null;
+  }
+
+  return null;
+}
+
+function extractSegmentCommand(segment) {
+  const tokens = tokenize(segment);
+  const envVars = new Set();
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    const assign = ENV_ASSIGN_RE.exec(tok);
+    if (assign) {
+      envVars.add(assign[1]);
+      i += 1;
+      continue;
+    }
+    if (tok === "env") {
+      i += 1;
+      while (i < tokens.length) {
+        const sub = tokens[i];
+        if (sub === "--") {
+          i += 1;
+          break;
+        }
+        if (sub === "-u" || sub === "--unset" || sub === "-C" || sub === "--chdir") {
+          i += 2;
+          continue;
+        }
+        if (sub.startsWith("-")) {
+          i += 1;
+          continue;
+        }
+        const envAssign = ENV_ASSIGN_RE.exec(sub);
+        if (envAssign) {
+          envVars.add(envAssign[1]);
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      continue;
+    }
+    if (tok === "sudo" || tok === "nohup") {
+      i += 1;
+      while (i < tokens.length && tokens[i].startsWith("-")) i += 1;
+      continue;
+    }
+    if (tok === "command" && tokens[i + 1] && !tokens[i + 1].startsWith("-")) {
+      i += 1;
+      continue;
+    }
+    break;
+  }
+  if (i >= tokens.length) {
+    return { envVars, cmdToken: "", cmdName: "", args: [], tokens };
+  }
+  const cmdToken = tokens[i];
+  const cmdName = path.posix.basename(cmdToken.replace(/\\/g, "/"));
+  return { envVars, cmdToken, cmdName, args: tokens.slice(i + 1), tokens };
+}
+
+function isGodotCommand(cmdToken, cmdName) {
+  if (!cmdToken) return false;
+  return GODOT_BIN_VAR_RE.test(cmdToken) || GODOT_BIN_CMD_RE.test(cmdName);
+}
+
+function extractShellMutationTargets(segment, parsed, git) {
+  const targets = [];
+  SHELL_REDIRECT_RE.lastIndex = 0;
+  let redir;
+  while ((redir = SHELL_REDIRECT_RE.exec(segment)) !== null) {
+    const target = redir[1] ?? redir[2] ?? redir[3];
+    if (target) targets.push(target);
+  }
+
+  const { cmdName, args } = parsed;
+  if (DIRECT_MUTATE_CMDS.has(cmdName)) {
+    for (const a of args) {
+      if (!a.startsWith("-")) targets.push(a);
+    }
+  } else if (MODE_MUTATE_CMDS.has(cmdName)) {
+    const positionals = args.filter((a) => !a.startsWith("-"));
+    targets.push(...positionals.slice(1));
+  } else if (DEST_MUTATE_CMDS.has(cmdName)) {
+    let targetDir = null;
+    const positionals = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if ((a === "-t" || a === "--target-directory") && i + 1 < args.length) {
+        targetDir = args[i + 1];
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("--target-directory=")) {
+        targetDir = a.slice("--target-directory=".length);
+        continue;
+      }
+      if (
+        cmdName === "install" &&
+        (a === "-m" || a === "-o" || a === "-g") &&
+        i + 1 < args.length
+      ) {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      positionals.push(a);
+    }
+    if (cmdName === "mv") {
+      targets.push(...positionals);
+      if (targetDir) targets.push(targetDir);
+    } else if (targetDir) {
+      targets.push(targetDir);
+    } else if (positionals.length > 0) {
+      targets.push(positionals[positionals.length - 1]);
+    }
+  } else if (
+    cmdName === "sed" &&
+    args.some(
+      (a) =>
+        a === "-i" || a === "--in-place" || a.startsWith("--in-place=") || /^-[a-zA-Z]*i/.test(a),
+    )
+  ) {
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === "-e" || a === "-f") {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      if (!/^s[/|#]/.test(a)) targets.push(a);
+    }
+  } else if (
+    cmdName === "perl" &&
+    args.some((a) => a === "-i" || a.startsWith("-i") || /^-[a-zA-Z]*i/.test(a))
+  ) {
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (a === "-e" || a === "-E") {
+        i += 1;
+        continue;
+      }
+      if (a.startsWith("-")) continue;
+      targets.push(a);
+    }
+  } else if (cmdName === "dd") {
+    for (const a of args) {
+      if (a.startsWith("of=")) targets.push(a.slice(3));
+    }
+  }
+
+  if (git?.cDir && GIT_MUTATING_SUBCOMMANDS.has(git.subcommand)) {
+    targets.push(git.cDir);
+  }
+
+  return targets;
 }
 
 function parseGitInvocation(segment) {
@@ -423,14 +764,39 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     if (normPath === "package-lock.json" || normPath.endsWith("/package-lock.json")) {
       return ask("AGENTS.md requires Andrew's go-ahead before modifying package-lock.json.");
     }
+    const baseCwd = cwd || process.cwd();
+    const absPath = path.isAbsolute(targetPath)
+      ? path.resolve(targetPath)
+      : path.resolve(baseCwd, targetPath);
     if (normPath === "package.json" || normPath.endsWith("/package.json")) {
-      const baseCwd = cwd || process.cwd();
-      const absPath = path.isAbsolute(targetPath) ? targetPath : path.resolve(baseCwd, targetPath);
       if (!isPackageJsonScriptsOnlyEdit(absPath, args)) {
         return ask(
           "AGENTS.md requires Andrew's go-ahead before modifying package.json fields outside scripts.",
         );
       }
+    }
+    if (
+      normPath === ".github/actions/setup-godot/action.yml" ||
+      normPath.endsWith("/.github/actions/setup-godot/action.yml")
+    ) {
+      return ask(
+        "AGENTS.md requires Andrew's go-ahead before modifying Godot engine setup (.github/actions/setup-godot/action.yml).",
+      );
+    }
+    if (
+      normPath === "sketches/core-loop/project.godot" ||
+      normPath.endsWith("/sketches/core-loop/project.godot")
+    ) {
+      if (isProjectGodotEngineVersionEdit(absPath, args)) {
+        return ask(
+          "AGENTS.md requires Andrew's go-ahead before changing Godot engine version settings in sketches/core-loop/project.godot.",
+        );
+      }
+    }
+    const repoRoot = findRepoRoot(baseCwd);
+    const externalReason = classifyExternalWriteTarget(targetPath, baseCwd, repoRoot);
+    if (externalReason) {
+      return ask(externalReason);
     }
     return allow();
   }
@@ -455,11 +821,52 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     }
 
     const segments = splitShellSegments(cmd);
+    const baseCwd = cwd || process.cwd();
+    const repoRoot = findRepoRoot(baseCwd);
     let sawGitAdd = false;
+    let exportedSaveIsolation = false;
     let askReason = null;
 
     for (const seg of segments) {
+      const parsed = extractSegmentCommand(seg);
+      if (parsed.cmdName === "export") {
+        for (const a of parsed.args) {
+          const m = ENV_ASSIGN_RE.exec(a);
+          if (m && SAVE_ISOLATION_VAR_RE.test(m[1])) {
+            exportedSaveIsolation = true;
+          }
+        }
+      }
+
+      if (
+        DOT_GODOT_TRANSFER_CMDS.has(parsed.cmdName) &&
+        parsed.args.some((a) => DOT_GODOT_SEGMENT.test(String(a).replace(/\\/g, "/")))
+      ) {
+        return deny(
+          "Blocked by AGENTS.md: never copy, move, or link .godot across worktrees. Run node scripts/import-stamp.mjs import instead.",
+        );
+      }
+
+      if (isGodotCommand(parsed.cmdToken, parsed.cmdName)) {
+        const isInfoOnly = parsed.args.some(
+          (a) => a === "--version" || a === "--help" || a === "-h",
+        );
+        const hasSaveIsolation =
+          exportedSaveIsolation || [...parsed.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k));
+        if (!isInfoOnly && !hasSaveIsolation) {
+          askReason ??=
+            "Bare godot invocation without HOME or XDG_DATA_HOME save isolation can touch live Godot saves; use npm run / node scripts/ or isolate HOME/XDG_DATA_HOME under artifacts/local/.";
+        }
+      }
+
       const git = parseGitInvocation(seg);
+      for (const target of extractShellMutationTargets(seg, parsed, git)) {
+        const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot);
+        if (externalReason) {
+          askReason ??= externalReason;
+        }
+      }
+
       if (!git) continue;
 
       if (git.subcommand === "add") {
@@ -506,7 +913,6 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       }
 
       if (git.subcommand === "commit") {
-        const baseCwd = cwd || process.cwd();
         const repoDir = git.cDir ? path.resolve(baseCwd, git.cDir) : baseCwd;
         const stagesAll = sawGitAdd || commitMayReadWorkingTree(git.args);
         if (inspectProjectGodot(repoDir, { checkWorkingTree: stagesAll })) {
@@ -514,9 +920,17 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
             "Blocked: McpBridge is present/staged in sketches/core-loop/project.godot. Call godot stop_project and remove McpBridge before committing.",
           );
         }
+        if (git.args.includes("--amend")) {
+          askReason ??=
+            "AGENTS.md forbids rewriting shared history; confirm before running git commit --amend.";
+        }
         continue;
       }
 
+      if (git.subcommand === "rebase") {
+        askReason ??=
+          "AGENTS.md forbids rewriting shared history; confirm before running git rebase.";
+      }
       if (git.subcommand === "reset" && git.args.includes("--hard")) {
         askReason ??= "Confirm before running git reset --hard.";
       }

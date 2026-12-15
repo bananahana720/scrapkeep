@@ -25,7 +25,7 @@
     "scope": "browser-proof",
     "commands": [
       "npm run verify",
-      "CONTRIBUTING.md Verification browser checks"
+      "browser proof checks for the changed UI paths"
     ],
     "noBuild": false,
     "status": 0
@@ -46,7 +46,7 @@
     "name": "native",
     "paths": ["game/project.godot", "game/main.tscn", "game/player.gd"],
     "scope": "native",
-    "commands": ["npm run check:godot"],
+    "commands": ["npm run sketch:fast"],
     "noBuild": false,
     "status": 0
   },

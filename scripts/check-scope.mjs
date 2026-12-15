@@ -17,8 +17,7 @@ const classes = [
     build: false,
     patterns: [/^sketches\//],
     commands: ["npm run sketch:smoke"],
-    evidence:
-      "headless Godot boot and sketch tests; feel needs Andrew's play (ORCHESTRATOR, Light play lane)",
+    evidence: "headless Godot boot and sketch tests; feel needs Andrew's play",
   },
   {
     name: "configuration",
@@ -36,7 +35,7 @@ const classes = [
     ],
     commands: [
       "npm run check:docs",
-      "scenario review of the changed instructions or configuration against ORCHESTRATOR.md and AGENTS.md",
+      "scenario review of the changed instructions or configuration against AGENTS.md",
     ],
     evidence: "structural documentation checks plus a manual scenario review",
   },
@@ -50,10 +49,8 @@ const classes = [
       /(^|\/)project\.godot$/,
       /(^|\/)export_presets\.cfg$/,
     ],
-    commands: [
-      "npm run check:godot (reserved name, currently unavailable until the engineering handoff)",
-    ],
-    evidence: "unavailable; no native check command exists yet",
+    commands: ["npm run sketch:fast"],
+    evidence: "diff-scoped Godot tests, GDScript lint, and docs checks",
   },
   {
     name: "documentation-only",
@@ -186,8 +183,7 @@ function main() {
     const configEntry = classes.find((entry) => entry.name === "configuration");
     for (const command of configEntry.commands) commands.add(command);
   }
-  if (uiChanged)
-    commands.add("CONTRIBUTING.md Verification browser checks for the changed UI paths");
+  if (uiChanged) commands.add("browser proof checks for the changed UI paths");
 
   console.log("check:scope " + base + ".." + candidate);
   console.log("scope: " + scope + " (" + files.length + " changed paths)");

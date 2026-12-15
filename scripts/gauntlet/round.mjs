@@ -312,7 +312,7 @@ export function judgeBrief({ lane, judgeDir }) {
 You judge two packs. Each pack has two sides, X and Y, with labels stripped and sides shuffled:
 - Pack 1: ${path.join(judgeDir, "pack1")}
 - Pack 2: ${path.join(judgeDir, "pack2")}
-In each pack, pair.png stacks X's 8-frame strip (top) over Y's (bottom), timed left to right. Each side folder has strip.png, sheet.png (16 frames), frames/f1.png to f6.png at full size, and clip.mp4 (about 6 seconds at 30 fps). Look at all of it with your image viewer. When motion matters, pull more frames from clip.mp4 with ffmpeg into ${path.join(judgeDir, "work")} and look at those too.
+In each pack, pair.png stacks X's 8-frame strip (top) over Y's (bottom), timed left to right. Each side folder has strip.png, sheet.png (16 frames), frames/f1.png to f6.png at full size, and clip.mp4 (about 6 seconds at 30 fps). Inspect strip.png first, then sheet.png and frames/, with your image viewer. When motion matters, pull more frames from clip.mp4 with ffmpeg into ${path.join(judgeDir, "work")} and look at those too.
 
 Judge only this: ${lane.judge}.
 Judge what a player would see and feel: quality, clarity, weight, polish, craft. Ignore watermarks, resolution differences and which game you think it is.
@@ -657,9 +657,13 @@ function main(argv = process.argv.slice(2)) {
       "       round.mjs verdict --lane <key> --round <n> (--json '<judge json>' | --file <path>)",
       "       round.mjs ship --lane <key> --round <n>",
       "       round.mjs film --lane <key> [--ref <commit>]",
+      "",
+      "Rules:",
+      "  - Ship only original or CC0 assets; never copy content from bar footage.",
+      "  - Inspect strip.png first, then sheet.png/frames/, pulling ffmpeg frames when motion matters.",
     ].join("\n"),
   );
-  return 2;
+  return command === "--help" || command === "-h" ? 0 : 2;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

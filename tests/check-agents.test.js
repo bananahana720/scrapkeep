@@ -240,7 +240,7 @@ test("catches hardcoded flash/pro model pins in .agents/skills/*/scripts/*.py", 
       (f) => f.check === "workflows" && f.file === ".agents/skills/demo/scripts/pinned.py",
     );
     assert.equal(hits.length, 2);
-    assert.match(hits[0].message, /Rule 11/);
+    assert.match(hits[0].message, /hardcoded model tier pin/);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -296,6 +296,61 @@ test("bans /Users/ and /home/ local paths in active agent docs and allows absent
     assert.equal(badRun.status, 1);
     assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "AGENTS.md"));
     assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "GEMINI.md"));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("scans all .agents/**/*.md, README.md, and scripts/gauntlet/README.md for local paths and sketches/core-loop/tools/ for retired tokens", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    await mkdir(path.join(repo, ".agents/notes"), { recursive: true });
+    await mkdir(path.join(repo, "scripts/gauntlet"), { recursive: true });
+    await mkdir(path.join(repo, "sketches/core-loop/tools/coordinator"), { recursive: true });
+
+    await writeFile(
+      path.join(repo, ".agents/handoff.md"),
+      "# Handoff\nSee /home/alice/scratch/plan.md\n",
+    );
+    await writeFile(path.join(repo, ".agents/notes/sub.md"), "# Sub\nSee /Users/bob/private.md\n");
+    await writeFile(path.join(repo, "README.md"), "# Repo\nPath: /home/carol/repo\n");
+    await writeFile(
+      path.join(repo, "scripts/gauntlet/README.md"),
+      "# Gauntlet\nPath: /Users/dave/gauntlet\n",
+    );
+    await writeFile(
+      path.join(repo, "sketches/core-loop/tools/coordinator/dispatch.sh"),
+      '#!/usr/bin/env bash\nmodel="gpt-6-astra"\n',
+    );
+
+    const { status, findings } = runCheck(repo);
+    assert.equal(status, 1);
+    assert.ok(
+      findings.some((f) => f.check === "local-path" && f.file === ".agents/handoff.md"),
+      JSON.stringify(findings),
+    );
+    assert.ok(
+      findings.some((f) => f.check === "local-path" && f.file === ".agents/notes/sub.md"),
+      JSON.stringify(findings),
+    );
+    assert.ok(
+      findings.some((f) => f.check === "local-path" && f.file === "README.md"),
+      JSON.stringify(findings),
+    );
+    assert.ok(
+      findings.some((f) => f.check === "local-path" && f.file === "scripts/gauntlet/README.md"),
+      JSON.stringify(findings),
+    );
+    assert.ok(
+      findings.some(
+        (f) =>
+          f.check === "tokens" &&
+          f.file === "sketches/core-loop/tools/coordinator/dispatch.sh" &&
+          f.message.includes("gpt-6-astra"),
+      ),
+      JSON.stringify(findings),
+    );
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

@@ -205,6 +205,47 @@ test("Rule N6 flags Node tests calling mkdtemp/mkdtempSync without finally clean
   ].join("\n");
   assert.deepEqual(scanRuleN6Source(clean, "scripts/planted.test.mjs", new Set()), []);
   assert.deepEqual(scanRuleN6Source(bad, "scripts/non-test.mjs", new Set()), []);
+
+  const stillOffendingBaselined = scanRuleN6Source(
+    bad,
+    "scripts/legacy.test.mjs",
+    new Set(["scripts/legacy.test.mjs"]),
+  );
+  assert.deepEqual(stillOffendingBaselined, []);
+
+  const staleFixed = scanRuleN6Source(
+    clean,
+    "scripts/legacy.test.mjs",
+    new Set(["scripts/legacy.test.mjs"]),
+  );
+  assert.equal(staleFixed.length, 1);
+  assert.equal(staleFixed[0].rule, "N6");
+  assert.equal(staleFixed[0].token, "N6_TEMP_CLEANUP_BASELINE");
+  assert.match(staleFixed[0].detail, /stale N6_TEMP_CLEANUP_BASELINE entry/);
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-n6-stale-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(path.join(tmp, "scripts", "fixed.test.mjs"), clean + "\n");
+    writeFileSync(path.join(tmp, "scripts", "still-bad.test.mjs"), bad + "\n");
+    const { findings } = checkNodeArch(tmp, {
+      rules: ["N6"],
+      n6Baseline: new Set([
+        "scripts/fixed.test.mjs",
+        "scripts/still-bad.test.mjs",
+        "scripts/removed.test.mjs",
+      ]),
+    });
+    assert.deepEqual(
+      findings.map((f) => [f.rule, f.file, f.token]),
+      [
+        ["N6", "scripts/fixed.test.mjs", "N6_TEMP_CLEANUP_BASELINE"],
+        ["N6", "scripts/removed.test.mjs", "N6_TEMP_CLEANUP_BASELINE"],
+      ],
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("Rule N7 bans pkill -f in scripts/.agents and hardcoded cycles.device CPU in tools/blender", () => {

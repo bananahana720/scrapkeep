@@ -34,11 +34,11 @@ const RETIRED_SCRIPT_TOKENS = [
   },
   {
     pattern: /\bgpt-6-astra\b/,
-    message: "retired 'gpt-6-astra' model pin; use gpt-6.2-astra (AGENTS.md Rule 11)",
+    message: "retired 'gpt-6-astra' model pin; update to a current supported model",
   },
   {
     pattern: /\bclaude-opus-4-6\b/,
-    message: "retired 'claude-opus-4-6' model pin; use AGENTS.md Rule 11 models",
+    message: "retired 'claude-opus-4-6' model pin; update to a current supported model",
   },
 ];
 const HARDCODED_PY_MODEL_PIN = /\bmodel\s*=\s*["'](?:flash|flash_lite|pro)["']/;
@@ -337,6 +337,21 @@ async function checkHooksFile(findings, root) {
   }
 }
 
+async function walkAgentMarkdownFiles(root, dir, out = []) {
+  const absDir = path.join(root, dir);
+  if (!(await exists(absDir))) return out;
+  for (const e of await readdir(absDir, { withFileTypes: true })) {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) {
+      await walkAgentMarkdownFiles(root, rel, out);
+    } else if (e.isFile() && e.name.endsWith(".md")) {
+      if (rel.endsWith("/references/lessons.md")) continue;
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
 async function checkEntrypointsAndAstack(findings, root) {
   for (const entry of ENTRYPOINT_FILES) {
     const abs = path.join(root, entry);
@@ -363,37 +378,10 @@ async function checkEntrypointsAndAstack(findings, root) {
     }
   }
 
-  const liveFiles = [
-    ...ENTRYPOINT_FILES,
-    ".agents/skills/README.md",
-    "docs/project/AI-WORKFLOW.md",
-    "project-guide/handoff/START-HERE.md",
-  ];
-  for (const dir of [".agents/rules", ".agents/agents"]) {
-    const absDir = path.join(root, dir);
-    if (await exists(absDir)) {
-      for (const e of await readdir(absDir, { withFileTypes: true })) {
-        if (e.isFile() && e.name.endsWith(".md")) liveFiles.push(`${dir}/${e.name}`);
-      }
-    }
-  }
-  const skillsDir = path.join(root, ".agents/skills");
-  if (await exists(skillsDir)) {
-    for (const e of await readdir(skillsDir, { withFileTypes: true })) {
-      if (!e.isDirectory()) continue;
-      liveFiles.push(`.agents/skills/${e.name}/SKILL.md`);
-      const refDir = path.join(skillsDir, e.name, "references");
-      if (await exists(refDir)) {
-        for (const r of await readdir(refDir, { withFileTypes: true })) {
-          if (r.isFile() && r.name.endsWith(".md") && r.name !== "lessons.md") {
-            liveFiles.push(`.agents/skills/${e.name}/references/${r.name}`);
-          }
-        }
-      }
-    }
-  }
+  const liveFiles = [...ENTRYPOINT_FILES, "README.md", "scripts/gauntlet/README.md"];
+  await walkAgentMarkdownFiles(root, ".agents", liveFiles);
 
-  for (const rel of liveFiles.sort()) {
+  for (const rel of [...new Set(liveFiles)].sort()) {
     const abs = path.join(root, rel);
     if (!(await exists(abs))) continue;
     const lines = (await readNormalized(abs)).split("\n");
@@ -435,7 +423,9 @@ async function walkScriptFiles(root, dir, out = []) {
 
 async function checkScriptTokens(findings, root) {
   const files = [];
-  for (const dir of ["scripts", "tools"]) await walkScriptFiles(root, dir, files);
+  for (const dir of ["scripts", "tools", "sketches/core-loop/tools"]) {
+    await walkScriptFiles(root, dir, files);
+  }
   for (const rel of files.sort()) {
     const lines = (await readNormalized(path.join(root, rel))).split("\n");
     for (let i = 0; i < lines.length; i += 1) {
@@ -499,7 +489,7 @@ async function checkPythonWorkflows(findings, root) {
           "workflows",
           rel,
           i + 1,
-          'hardcoded model tier pin violates AGENTS.md Rule 11; use model=args.get(...) or "inherit"',
+          'hardcoded model tier pin in workflow script; use model=args.get(...) or "inherit"',
         );
       }
     }
