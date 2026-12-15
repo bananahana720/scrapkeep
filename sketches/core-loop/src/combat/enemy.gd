@@ -7,6 +7,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -634,7 +635,7 @@ func _step_arrival(dt: float) -> void:
 		return
 	if _arrival_was_visible:
 		_arrival_seen_s += dt
-	_arrival_was_visible = _arrival_visible(cam)
+	_arrival_was_visible = _arrival_visible(_Chase.sight_view(cam))
 	if _arrival_seen_s >= ARRIVAL_LEAD_S:
 		_arrival_ready = true
 		set_meta("arrival_state", "live")

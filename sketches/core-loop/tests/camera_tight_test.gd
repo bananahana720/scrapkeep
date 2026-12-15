@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-late-bank -> [60 Hz bank 1 the approach opens progressively before contact]
+
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,12 +36,13 @@ class Tuning:
 
 class Target:
 	var state := BallState.new()
+	var at := Vector3.ZERO
 
 	func shown_position() -> Vector3:
-		return Vector3.ZERO
+		return at
 
 	func ball_position() -> Vector3:
-		return Vector3.ZERO
+		return at
 
 
 func _initialize() -> void:
@@ -49,6 +52,9 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	await _bank_exit()
+	if T.plant_active("--plant-late-bank"):
+		quit(_t.verdict())
+		return
 	await _tall_wall()
 	await _low_wall()
 	await _roof()
@@ -131,8 +137,35 @@ func _bank_exit() -> void:
 				for i in roundi(hz * 0.4):
 					cam._process(dt)
 				_t.check(label + "heading squarely at the face keeps the current lead", cam.look_ahead_offset().x * side < -1.75)
+				_approach(cam, hz, side)
 			cam.free()
 		wall.free()
+
+
+func _approach(cam: ChaseCamera, hz: int, side: float) -> void:
+	var label := "%d Hz bank %.0f " % [hz, side]
+	var dt := 1.0 / hz
+	var start := Vector3.BACK * 12.8
+	var late := T.plant_active("--plant-late-bank")
+	cam.target.at = start
+	cam.target.state.velocity = Vector3.FORWARD * 16.0
+	cam.snap(Vector3.FORWARD)
+	var before := 0.0
+	var fastest := 0.0
+	var halfway := 0.0
+	for i in range(1, roundi(0.8 * hz) + 1):
+		# A late sight line hides the face until the final quarter second.
+		if not late or i * dt > 0.55:
+			cam.target.at = start + cam.target.state.velocity * (i * dt)
+		cam._process(dt)
+		var shift := side * cam.look_ahead_offset().x
+		fastest = maxf(fastest, absf(shift - before) / dt)
+		if i == roundi(hz * 0.50):
+			halfway = shift
+		before = shift
+	_t.check(label + "the approach opens progressively before contact", halfway > 0.45
+		and halfway < 0.85 and fastest < 5.6 and before > 1.65,
+		"early %.2f, peak %.2f m/s, exit %.2f" % [halfway, fastest, before])
 
 
 func _tall_wall() -> void:

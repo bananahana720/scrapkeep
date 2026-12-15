@@ -5,6 +5,7 @@ render_mode cull_back, unshaded, depth_draw_never, fog_disabled;
 
 uniform vec4 enamel : source_color = vec4(0.22, 0.98, 0.83, 1.0);
 uniform vec4 pilot_ink : source_color = vec4(1.0);
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform int stamp = -1;
 instance uniform float strength;
 instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
@@ -13,11 +14,13 @@ varying vec4 shoulder_data;
 instance uniform vec4 fittings;
 varying vec4 panel_data;
 varying float light_scale;
+varying flat vec3 hub;
 
 void vertex() {
 	// The shell is smooth. Interpolate its light and enamel across the triangles
 	// and keep only the crisp trim edges and rivet masks in the fragment pass.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	hub = MODELVIEW_MATRIX[3].xyz;
 	vec3 n = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
 	float sun = dot(n, normalize(vec3(-0.67, 0.86, 0.30)));
 	light_scale = 0.76 + 0.25 * n.y + max(0.0, sun) * 0.15;
@@ -46,8 +49,18 @@ float die_cut(vec2 p) {
 
 void fragment() {
 	float facing = clamp(panel_data.x, 0.0, 1.0);
-	// Keep the rider's opening clear, including when the brass joint is face on.
-	float shoulder = 1.0 - smoothstep(0.38, 0.68, facing);
+	float shoulder = 1.0 - smoothstep(0.40, 0.69, facing);
+	// Continue the front panel across the exposed lining. Only the far wall
+	// receives it, so the pilot, seat and hardware cut a clean silhouette.
+	float lining = 0.0;
+	if (facing > 0.40) {
+		float depth = texture(scene_depth, SCREEN_UV).r;
+		vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		vec3 offset = hit.xyz / max(0.00001, hit.w) - hub;
+		float r2 = dot(offset, offset);
+		lining = smoothstep(0.18, 0.39, dot(offset, normalize(hub)))
+			* smoothstep(0.51, 0.73, r2) * (1.0 - smoothstep(1.04, 1.30, r2));
+	}
 	float seam = panel_data.z;
 	float aa = max(fwidth(seam), 0.012);
 	float panel = smoothstep(-aa, aa, seam);
@@ -57,10 +70,14 @@ void fragment() {
 	float cut = 1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(seam - 0.15));
 	float rail = max(lip, trim);
 
-	// A single bone-coloured toe interrupts the enamel once per turn.
+	// The warm half has one broad enamel key. Its two edges traverse the
+	// shoulders together, from the contact patch up and over the crown.
 	vec3 petrol = vec3(0.008, 0.019, 0.029);
-	float toe = smoothstep(0.72 - aa, 0.72 + aa, seam - 0.11 * shoulder_data.x);
-	vec3 paint = mix(petrol, mix(enamel.rgb, vec3(1.0, 0.84, 0.50), toe), panel);
+	float key = seam - 0.10 * shoulder_data.x;
+	float toe = smoothstep(0.36 - aa, 0.36 + aa, key);
+	vec3 shell = mix(vec3(0.98, 0.44, 0.055), vec3(1.0, 0.85, 0.55), toe);
+	vec3 paint = mix(petrol, shell, panel);
+	paint = mix(paint, enamel.rgb, 1.0 - smoothstep(0.068 - aa, 0.068 + aa, abs(seam + 0.19)));
 	paint = mix(paint, petrol, trim);
 	vec3 brass = mix(vec3(1.0, 0.77, 0.37), vec3(1.0, 1.0, 0.92), fittings.z);
 	paint = mix(paint, mix(brass, vec3(1.0, 0.31, 0.07), fittings.w), lip);
@@ -91,6 +108,8 @@ void fragment() {
 	paint *= light_scale;
 	paint = mix(paint, sky, fresnel * (0.39 + 0.55 * sun));
 	ALBEDO = mix(paint, sky, 0.82 * smoothstep(0.98, 1.0, sun));
-	float glaze = mix(0.80, 0.64, panel) + toe * 0.18;
-	ALPHA = strength * shoulder * min(0.96, glaze + fresnel * 0.16 + rail * 0.20);
+	float glaze = mix(0.86, 0.76, panel) + toe * 0.10;
+	float rim = shoulder * min(0.96, glaze + fresnel * 0.16 + rail * 0.20);
+	float pane = lining * (0.64 + rail * 0.25);
+	ALPHA = strength * max(rim, pane);
 }

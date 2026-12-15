@@ -1,7 +1,9 @@
 extends Control
 
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const AimStyle := preload("res://src/movement/aim_style.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -114,6 +116,7 @@ var _cast_reach := -1.0
 var _prepared_frame := -1
 var _drawn_style := {}
 var _drawn_centre := Vector2.ZERO
+var _sight_offset := Vector2.ZERO
 var _has_drawn := false
 var _d_aim_state := -1
 var _d_far := false
@@ -196,7 +199,8 @@ func _process(delta: float) -> void:
 	var aim := reading()
 	_refresh_out_of_range(aim)
 	var view := get_viewport_rect().size
-	var centre := view * 0.5 + shake_offset()
+	_sight_offset = _project_sight(view * 0.5)
+	var centre := _centre()
 	_cover = cover(centre)
 	var aim_state: int = aim.get("state", Augments.AIM_NONE)
 	var grip := String(aim.get("grip", ""))
@@ -251,7 +255,7 @@ func _process(delta: float) -> void:
 		or hooked != _d_hooked or grapple != _d_grapple \
 		or meter_full != _d_meter_full or meter_active != _d_meter_active \
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
-		or view != _d_view or glyph != _d_glyph \
+		or view != _d_view or glyph != _d_glyph or centre.round() != _drawn_centre.round() \
 		or cadence_inst_diff or cadence_color != _d_cadence_color \
 		or (has_snap and cam_fov != _d_cam_fov)
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
@@ -301,13 +305,31 @@ func _process(delta: float) -> void:
 	_was_animating = animating
 
 
+# The rolling lens can sit to one side of the shot. Project the unaided ray
+# at its first hit so a nearby wall and a distant target both line up.
+func _project_sight(middle: Vector2) -> Vector2:
+	var sight := ChaseCamera.sight_view(camera)
+	if sight == camera or not camera.is_inside_tree():
+		return Vector2.ZERO
+	var forward := -sight.global_basis.z
+	if forward.cross(sight.global_position - camera.global_position).length_squared() < 0.000004:
+		return Vector2.ZERO
+	var space := sight.get_world_3d().direct_space_state
+	var point: Vector3 = Hitscan.aim(space, sight.global_position, forward, player.shown_position(), Augments.AIM_CAST)["point"]
+	return Vector2.ZERO if camera.is_position_behind(point) else camera.unproject_position(point) - middle
+
+
+func _centre() -> Vector2:
+	return get_viewport_rect().size * 0.5 + _sight_offset + shake_offset()
+
+
 func _refresh_out_of_range(aim: Dictionary) -> void:
 	if camera == null or not camera.is_inside_tree() or not player.kit.on(Augments.GRAPPLE) \
 			or aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE:
 		_out_of_range_cached = false
 		_cast_frame = -1
 		return
-	var at := camera.global_transform
+	var at := ChaseCamera.sight_view(camera).global_transform
 	var ball: Vector3 = player.shown_position()
 	var reach: float = player.grapple_range()
 	var now := Engine.get_physics_frames()
@@ -449,7 +471,7 @@ func harpoon_readiness() -> float:
 func rect() -> Rect2:
 	if not is_visible_in_tree():
 		return Rect2()
-	var centre := get_viewport_rect().size * 0.5 + shake_offset()
+	var centre := _centre()
 	var r := GAUGE_RING + METER_GAP + METER_WIDTH
 	return Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0)
 
@@ -465,8 +487,9 @@ func _out_of_range(aim: Dictionary) -> bool:
 		return false
 	if aim.get("state", Augments.AIM_NONE) != Augments.AIM_NONE:
 		return false
-	var from := camera.global_position
-	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * Augments.AIM_CAST,
+	var sight := ChaseCamera.sight_view(camera)
+	var from := sight.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from - sight.global_basis.z * Augments.AIM_CAST,
 		Augments.WORLD_MASK | Augments.ENEMY_MASK)
 	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(query)
 	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(player.shown_position()) > player.grapple_range()
@@ -504,7 +527,7 @@ func _draw() -> void:
 		centre = _drawn_centre
 	else:
 		style = AimStyle.of(aim, _out_of_range(aim), grace_frac)
-		centre = get_viewport_rect().size * 0.5 + shake_offset()
+		centre = _centre()
 		_cover = cover(centre)
 	var color: Color = style["color"]
 	var ink := _back(UiDraw.OUTLINE)

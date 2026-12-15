@@ -25,14 +25,15 @@ func width() -> float:
 	return 0.78 + 0.38 * smoothstep(6.0, 21.0, _speed) + _surge * 0.50
 
 
-func _reach(eye_distance: float, flare: float) -> float:
+func _reach(eye_distance: float, flare: float, wind: float) -> float:
 	var coast := lerpf(1.08, 2.52, smoothstep(7.0, 21.0, _speed))
 	var limit := eye_distance * lerpf(0.50, 0.64, smoothstep(3.0, 7.0, eye_distance))
-	return minf(limit, maxf(0.86, coast + _surge * 2.80 + flare * 0.65))
+	var draw := coast + _surge * 2.80 + flare * 0.65 + wind * 1.10
+	return minf(limit, maxf(0.86, draw))
 
 
 # The ink and glints sample one arc, with a short flare when speed changes.
-func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: float, flare := 0.0) -> Array[Vector3]:
+func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: float, flare := 0.0, wind := 0.0) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if delta <= 0.0:
 		return out
@@ -53,7 +54,8 @@ func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: fl
 		return out
 	var lengths := PackedFloat32Array([0.0])
 	var total := 0.0
-	var limit := _reach(eye_distance, flare)
+	var flight := wind * smoothstep(11.0, 20.0, speed)
+	var limit := _reach(eye_distance, flare, flight)
 	for i in range(1, _points.size()):
 		total += _points[i].distance_to(_points[i - 1])
 		lengths.append(total)
@@ -69,7 +71,23 @@ func sample(delta: float, at: Vector3, speed: float, tier: int, eye_distance: fl
 			seg += 1
 		var f := (d - lengths[seg]) / maxf(lengths[seg + 1] - lengths[seg], 0.0001)
 		out.append(_points[seg].lerp(_points[seg + 1], f))
+	_bow(out, end - START, flight)
 	return out
+
+
+# The tips trail below a launch and curl upwards on a dive. On a turn,
+# exaggerate the bend in the travelled line without moving either attachment.
+# Bend the centre path once so both streamers keep exactly the same curve.
+static func _bow(path: Array[Vector3], span: float, flight: float) -> void:
+	var head := path[0]
+	var chord := path[-1] - head
+	var side := Vector3.UP.cross(chord).normalized()
+	var dive := smoothstep(0.28, 0.72, chord.y / span)
+	var lift := flight * smoothstep(0.5, 2.6, span) * lerpf(-0.48, 1.05, dive)
+	for i in range(1, SAMPLES):
+		var u := float(i) / float(SAMPLES - 1)
+		var turn := (path[i] - head - chord * u).dot(side)
+		path[i] += side * clampf(turn * 0.90, -0.26, 0.26) + Vector3.UP * (lift * u * u)
 
 
 # Project the path's transverse axis into the view plane once. At half the
