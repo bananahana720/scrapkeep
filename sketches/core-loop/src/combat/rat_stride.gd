@@ -5,8 +5,7 @@ const SOLES := [Vector3(-0.46, -1.5, 0.04), Vector3(0.46, -1.5, 0.04)]
 var ears := Transform3D.IDENTITY
 var _root: Node3D
 var _claws: MeshInstance3D
-var _paws: Array[Node3D] = []
-var _pair := MultiMesh.new()
+var _pair: PawPair
 var _last := Vector3.INF
 var _loaded := false
 
@@ -15,19 +14,8 @@ func _init(root: Node3D, boot: Mesh, claws: MeshInstance3D) -> void:
 	super(SOLES, 1.08, 0.44, Vector2(0.23, 0.17))
 	_root = root
 	_claws = claws
-	_pair.transform_format = MultiMesh.TRANSFORM_3D
-	_pair.mesh = boot
-	_pair.instance_count = 2
-	var shoes := MultiMeshInstance3D.new()
-	shoes.name = "Paws"
-	shoes.multimesh = _pair
-	shoes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(shoes)
-	for index in 2:
-		var paw := Node3D.new()
-		paw.name = "LeftPaw" if index == 0 else "RightPaw"
-		root.add_child(paw)
-		_paws.append(paw)
+	_pair = PawPair.new(boot)
+	root.add_child(_pair)
 	reset()
 
 
@@ -69,5 +57,25 @@ func _place(index: int, point: Vector3, roll: float) -> void:
 	var hip: Vector3 = SOLES[index] + Vector3.UP * 1.15 + weight
 	var leg := Basis(Vector3.RIGHT, -0.43 * roll)
 	leg.y = (hip - point) / 1.15
-	_paws[index].transform = Transform3D(leg, point)
-	_pair.set_instance_transform(index, _paws[index].transform)
+	_pair.place(index, Transform3D(leg, point))
+
+
+class PawPair extends MultiMeshInstance3D:
+	# Keep the two local poses available even on the headless renderer.
+	var _poses: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+
+	func _init(boot: Mesh) -> void:
+		name = "Paws"
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = boot
+		multimesh.instance_count = 2
+
+	func place(index: int, pose: Transform3D) -> void:
+		if pose != _poses[index]:
+			_poses[index] = pose
+			multimesh.set_instance_transform(index, pose)
+
+	func paw_pose(index: int) -> Transform3D:
+		return _poses[index]
