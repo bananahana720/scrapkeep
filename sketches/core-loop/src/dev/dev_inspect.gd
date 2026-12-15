@@ -3,13 +3,23 @@ extends Node
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Relics := preload("res://src/build/relics.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
+const Hud := preload("res://src/ui/hud.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 const EVENTS_CAP := 256
 const ITEMS_CAP := 128
 const PERF_RING_CAP := 60
 const PERF_DEFAULT_SAMPLES := 30
+const HUD_CLIP_EPS := 1.0
+const HUD_OVERLAP_EPS := 0.5
+const FLASH_GUARD_MAX_EMISSION := 4.5
+const UNGUARDED_MAX_EMISSION := 32.0
 const PRIMITIVE_MESH_CLASSES := ["BoxMesh", "CylinderMesh", "SphereMesh", "CapsuleMesh", "PrismMesh", "TorusMesh"]
 const PERF_BUDGETS := {
 	"draw_calls": 500.0,
@@ -17,7 +27,8 @@ const PERF_BUDGETS := {
 	"physics_bodies": 200.0,
 	"navigation_agents": 64.0,
 }
-const TOPICS := ["state", "player", "enemies", "boss", "telegraphs", "build", "look", "lens", "perf", "prims", "ui", "events", "anomalies"]
+const TOPICS := ["state", "player", "enemies", "boss", "telegraphs", "build", "look", "lens", "perf", "prims", "ui", "events", "anomalies", "shaders", "hud-bounds", "flash-guard"]
+const TOPIC_ALIASES := {"hud_bounds": "hud-bounds", "flash_guard": "flash-guard"}
 
 var game
 var console
@@ -29,6 +40,7 @@ var _assertions: Array[Dictionary] = []
 var _assert_passed := 0
 var _assert_failed := 0
 var _perf_ring: Array[Dictionary] = []
+var _shader_uniform_cache := {}
 
 
 func setup(game_ref, console_ref) -> void:
@@ -98,8 +110,19 @@ func assertion_summary() -> Dictionary:
 	return {"passed": _assert_passed, "failed": _assert_failed, "rows": _assertions.duplicate(true)}
 
 
+func complete_args(head: String) -> Array:
+	if head == "inspect":
+		return TOPICS.duplicate()
+	if head == "events":
+		return ["on", "off", "tail", "clear"]
+	if head == "assert":
+		return ["finite", "no_anomalies", "state", "stage", "enemies", "hp", "draws", "event", "no_event", "expr"]
+	return []
+
+
 func snapshot(topic := "all", extra: Array[String] = []) -> Dictionary:
 	var key := topic.strip_edges().to_lower()
+	key = String(TOPIC_ALIASES.get(key, key))
 	if key == "" or key == "all":
 		var all_data := {}
 		for t in TOPICS:
@@ -162,6 +185,12 @@ func _topic_data(topic: String, extra: Array[String] = []) -> Variant:
 			return _snap_events()
 		"anomalies":
 			return _snap_anomalies()
+		"shaders":
+			return _snap_shaders()
+		"hud-bounds":
+			return _snap_hud_bounds(extra)
+		"flash-guard":
+			return _snap_flash_guard()
 	return null
 
 
@@ -852,8 +881,520 @@ func _snap_anomalies() -> Dictionary:
 	return {"count": items.size(), "items": items}
 
 
+func _required_instance_uniforms(shader: Shader) -> Array[String]:
+	if shader == null:
+		return []
+	var key := shader.get_instance_id()
+	if _shader_uniform_cache.has(key):
+		return _shader_uniform_cache[key]
+	var required: Array[String] = []
+	var rx := RegEx.create_from_string("^\\s*instance\\s+uniform\\s+[A-Za-z0-9_]+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?::[^;=]+)?\\s*;")
+	for raw_line in String(shader.code).split("\n"):
+		var m := rx.search(raw_line)
+		if m != null:
+			required.append(m.get_string(1))
+	_shader_uniform_cache[key] = required
+	return required
+
+
+func _active_shader_materials(mi: MeshInstance3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if mi.material_override != null:
+		if mi.material_override is ShaderMaterial:
+			out.append({"mat": mi.material_override as ShaderMaterial, "surface": -1, "source": "material_override"})
+		return out
+	if mi.mesh == null:
+		return out
+	for s in mi.mesh.get_surface_count():
+		var ov := mi.get_surface_override_material(s)
+		if ov != null:
+			if ov is ShaderMaterial:
+				out.append({"mat": ov as ShaderMaterial, "surface": s, "source": "surface_override"})
+		else:
+			var base_mat := mi.mesh.surface_get_material(s)
+			if base_mat is ShaderMaterial:
+				out.append({"mat": base_mat as ShaderMaterial, "surface": s, "source": "mesh_surface"})
+	return out
+
+
+func _snap_shaders() -> Dictionary:
+	var unregistered: Array[Dictionary] = []
+	var invalid_shaders: Array[Dictionary] = []
+	var enemies_checked := 0
+	var boss_checked := 0
+	var shader_meshes := 0
+	var registered_count := 0
+	var parameterized_count := 0
+	if not is_inside_tree() or not is_instance_valid(game):
+		return {
+			"ok": true,
+			"enemies_checked": 0,
+			"boss_checked": 0,
+			"shader_meshes": 0,
+			"registered_count": 0,
+			"parameterized_count": 0,
+			"unregistered_count": 0,
+			"unregistered": unregistered,
+			"invalid_shaders": invalid_shaders,
+		}
+	var actor_entries: Array[Dictionary] = []
+	var seen_actors := {}
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(e) or e.is_queued_for_deletion() or not (e is Node):
+			continue
+		var aid: int = e.get_instance_id()
+		if seen_actors.has(aid):
+			continue
+		seen_actors[aid] = true
+		enemies_checked += 1
+		var reg := {}
+		if e.has_method("shader_instances"):
+			for gi in e.shader_instances():
+				if is_instance_valid(gi):
+					reg[gi.get_instance_id()] = true
+		var label := String(e.kind) if "kind" in e else String(e.name)
+		actor_entries.append({"node": e, "role": "enemy", "label": label, "registered": reg})
+	var boss_ref = game.ctx.boss if game.ctx != null and "boss" in game.ctx else null
+	var boss_live: bool = boss_ref != null and ((game.flow != null and bool(game.flow.boss_active)) or (boss_ref.has_method("active") and bool(boss_ref.active())))
+	if boss_live:
+		var boss_roots: Array[Node] = []
+		if boss_ref is Node and is_instance_valid(boss_ref):
+			boss_roots.append(boss_ref as Node)
+		for prop in ["ship", "scooter"]:
+			if prop in boss_ref:
+				var sub = boss_ref.get(prop)
+				if sub is Node and is_instance_valid(sub) and not sub.is_queued_for_deletion():
+					boss_roots.append(sub as Node)
+		var boss_reg := {}
+		if boss_ref.has_method("shader_instances"):
+			for gi in boss_ref.shader_instances():
+				if is_instance_valid(gi):
+					boss_reg[gi.get_instance_id()] = true
+		for broot in boss_roots:
+			var bid := broot.get_instance_id()
+			if seen_actors.has(bid):
+				continue
+			seen_actors[bid] = true
+			boss_checked += 1
+			var sub_reg := boss_reg.duplicate()
+			if broot.has_method("shader_instances"):
+				for gi in broot.shader_instances():
+					if is_instance_valid(gi):
+						sub_reg[gi.get_instance_id()] = true
+			actor_entries.append({"node": broot, "role": "boss", "label": String(broot.name), "registered": sub_reg})
+	var seen_meshes := {}
+	for entry in actor_entries:
+		var root_node: Node = entry.node
+		var reg_map: Dictionary = entry.registered
+		var candidates: Array[MeshInstance3D] = []
+		if root_node is MeshInstance3D:
+			candidates.append(root_node as MeshInstance3D)
+		for child in root_node.find_children("*", "MeshInstance3D", true, false):
+			if child is MeshInstance3D and is_instance_valid(child):
+				candidates.append(child as MeshInstance3D)
+		for mi in candidates:
+			var mid := mi.get_instance_id()
+			if seen_meshes.has(mid):
+				continue
+			seen_meshes[mid] = true
+			var shader_mats := _active_shader_materials(mi)
+			if shader_mats.is_empty():
+				continue
+			var rel_path := String(game.get_path_to(mi)) if game.is_ancestor_of(mi) else String(mi.get_path())
+			var is_reg := reg_map.has(mid)
+			var has_flash_param := mi.get_instance_shader_parameter(&"inst_flash_albedo") != null
+			var has_emit_param := mi.get_instance_shader_parameter(&"inst_emit_energy") != null
+			for item in shader_mats:
+				shader_meshes += 1
+				var mat: ShaderMaterial = item.mat
+				var surface_idx: int = item.surface
+				var source: String = item.source
+				if mat.shader == null:
+					invalid_shaders.append({
+						"path": rel_path,
+						"actor": entry.label,
+						"role": entry.role,
+						"surface": surface_idx,
+						"source": source,
+						"reason": "null_shader",
+					})
+					continue
+				var code := String(mat.shader.code)
+				var shader_id := String(mat.shader.resource_path)
+				if shader_id.is_empty():
+					shader_id = "inline:archetype" if EnemyModelKit.uses_sightline(mat.shader) else "inline"
+				var needs_flash_cutaway := EnemyModelKit.uses_sightline(mat.shader) or code.contains("inst_flash_albedo")
+				if needs_flash_cutaway:
+					if is_reg:
+						registered_count += 1
+					elif has_flash_param:
+						parameterized_count += 1
+					else:
+						unregistered.append({
+							"path": rel_path,
+							"actor": entry.label,
+							"role": entry.role,
+							"surface": surface_idx,
+							"source": source,
+							"shader": shader_id,
+							"has_emit_param": has_emit_param,
+							"reason": "unregistered_cutaway_hit_flash",
+						})
+				elif mi.is_visible_in_tree():
+					var missing_params: Array[String] = []
+					for uname in _required_instance_uniforms(mat.shader):
+						if mi.get_instance_shader_parameter(StringName(uname)) == null:
+							missing_params.append(uname)
+					if not missing_params.is_empty():
+						unregistered.append({
+							"path": rel_path,
+							"actor": entry.label,
+							"role": entry.role,
+							"surface": surface_idx,
+							"source": source,
+							"shader": shader_id,
+							"missing_params": missing_params,
+							"reason": "missing_required_instance_params",
+						})
+					else:
+						parameterized_count += 1
+	return {
+		"ok": unregistered.is_empty() and invalid_shaders.is_empty(),
+		"enemies_checked": enemies_checked,
+		"boss_checked": boss_checked,
+		"shader_meshes": shader_meshes,
+		"registered_count": registered_count,
+		"parameterized_count": parameterized_count,
+		"unregistered_count": unregistered.size(),
+		"unregistered": unregistered,
+		"invalid_shaders": invalid_shaders,
+	}
+
+
+static func _rect_arr(r: Rect2) -> Array:
+	return [
+		_safe_float(snappedf(r.position.x, 0.1)),
+		_safe_float(snappedf(r.position.y, 0.1)),
+		_safe_float(snappedf(r.size.x, 0.1)),
+		_safe_float(snappedf(r.size.y, 0.1)),
+	]
+
+
+static func _parse_size_arg(text: String) -> Vector2:
+	var parts := text.to_lower().split("x", false)
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return Vector2.ZERO
+	var w := parts[0].to_int()
+	var h := parts[1].to_int()
+	if w < 64 or h < 64 or w > 7680 or h > 4320:
+		return Vector2.ZERO
+	return Vector2(float(w), float(h))
+
+
+func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
+	var vp_size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+	if not is_instance_valid(game) or game.get("hud") == null:
+		return {
+			"ok": false,
+			"skipped": false,
+			"hud_visible": false,
+			"in_play": false,
+			"viewport": [_safe_float(vp_size.x), _safe_float(vp_size.y)],
+			"objective_id": "",
+			"checked_count": 0,
+			"pieces": [],
+			"clipped": [],
+			"overlaps": [],
+			"sightline_safe_zone": null,
+			"sightline_intrusions": [],
+			"reason": "no_hud",
+		}
+	var hud = game.hud
+	var in_play: bool = game.flow != null and game.flow.in_play()
+	var hud_visible: bool = bool(hud.visible)
+	var requested_size := _parse_size_arg(extra[0]) if not extra.is_empty() else Vector2.ZERO
+	var check_size := requested_size if requested_size != Vector2.ZERO else vp_size
+	if not hud_visible or not in_play:
+		return {
+			"ok": true,
+			"skipped": true,
+			"hud_visible": hud_visible,
+			"in_play": in_play,
+			"viewport": [_safe_float(check_size.x), _safe_float(check_size.y)],
+			"objective_id": "",
+			"checked_count": 0,
+			"pieces": [],
+			"clipped": [],
+			"overlaps": [],
+			"sightline_safe_zone": null,
+			"sightline_intrusions": [],
+			"reason": "hud_hidden_or_not_in_play",
+		}
+	if requested_size != Vector2.ZERO and hud.has_method("layout"):
+		hud.layout(requested_size)
+	var raw_rects: Dictionary = hud.piece_rects() if hud.has_method("piece_rects") else {}
+	var pieces: Array[Dictionary] = []
+	var top_rects: Array = raw_rects.get("top", [])
+	var obj_rect: Rect2 = hud.objective_rect() if hud.has_method("objective_rect") else Rect2()
+	var card_showing: bool = hud.launch_card != null and hud.launch_card.has_method("showing") and bool(hud.launch_card.showing())
+	if obj_rect.has_area():
+		pieces.append({"name": "objective", "band": "top", "rect": obj_rect})
+	elif card_showing and hud.launch_card is Control:
+		var card_rect: Rect2 = (hud.launch_card as Control).get_global_rect()
+		if card_rect.has_area():
+			pieces.append({"name": "launch_card", "band": "top", "rect": card_rect})
+	elif top_rects.size() >= 1 and top_rects[0] is Rect2 and (top_rects[0] as Rect2).has_area() and card_showing:
+		pieces.append({"name": "heading", "band": "top", "rect": top_rects[0] as Rect2})
+	if top_rects.size() >= 2 and top_rects[1] is Rect2 and (top_rects[1] as Rect2).has_area():
+		pieces.append({"name": "status", "band": "top", "rect": top_rects[1] as Rect2})
+	var boss_plate_active := false
+	var boss_plate_rect := Rect2()
+	if hud.boss_plate != null and is_instance_valid(hud.boss_plate) and hud.boss_plate.is_inside_tree() and hud.boss_plate.is_visible_in_tree():
+		boss_plate_rect = hud.boss_plate.get_global_rect()
+		if boss_plate_rect.has_area():
+			boss_plate_active = true
+			pieces.append({"name": "plate", "band": "top", "rect": boss_plate_rect})
+	elif top_rects.size() >= 3 and top_rects[2] is Rect2 and (top_rects[2] as Rect2).has_area():
+		pieces.append({"name": "plate", "band": "top", "rect": top_rects[2] as Rect2})
+	var toast_text := String(hud.toast_on_screen()) if hud.has_method("toast_on_screen") else ""
+	var toast_rects: Array = raw_rects.get("toasts", [])
+	if not toast_text.is_empty() and toast_rects.size() >= 1 and toast_rects[0] is Rect2 and (toast_rects[0] as Rect2).has_area():
+		pieces.append({"name": "toast", "band": "toasts", "rect": toast_rects[0] as Rect2})
+	var bottom_rects: Array = raw_rects.get("bottom", [])
+	var bottom_names: Array[String] = ["ability_bar", "health", "speed", "cogs", "chain_counter"]
+	for i in bottom_rects.size():
+		if not (bottom_rects[i] is Rect2):
+			continue
+		var br: Rect2 = bottom_rects[i] as Rect2
+		if not br.has_area():
+			continue
+		if i == 0 and hud.ability_bar != null and not hud.ability_bar.is_visible_in_tree():
+			continue
+		if i == 4:
+			var chain_showing: bool = hud.chain_counter != null and hud.chain_counter.is_visible_in_tree() and (not hud.chain_counter.has_method("showing") or bool(hud.chain_counter.showing()))
+			if not chain_showing:
+				continue
+		var bname: String = bottom_names[i] if i < bottom_names.size() else "bottom_%d" % i
+		pieces.append({"name": bname, "band": "bottom", "rect": br})
+	if (requested_size == Vector2.ZERO or requested_size.is_equal_approx(vp_size)) and hud.has_method("corner_rects"):
+		for row in hud.corner_rects():
+			if row is Dictionary and row.get("rect") is Rect2:
+				var cr: Rect2 = row.get("rect") as Rect2
+				if cr.has_area():
+					pieces.append({"name": "corner:" + String(row.get("id", "chip")), "band": "corner", "rect": cr})
+	var clipped: Array[Dictionary] = []
+	for p in pieces:
+		var r: Rect2 = p.rect
+		var overflow: Array[String] = []
+		if r.position.x < -HUD_CLIP_EPS:
+			overflow.append("left=%.1f" % r.position.x)
+		if r.position.y < -HUD_CLIP_EPS:
+			overflow.append("top=%.1f" % r.position.y)
+		if r.end.x > check_size.x + HUD_CLIP_EPS:
+			overflow.append("right=%.1f>%.1f" % [r.end.x, check_size.x])
+		if r.end.y > check_size.y + HUD_CLIP_EPS:
+			overflow.append("bottom=%.1f>%.1f" % [r.end.y, check_size.y])
+		if not overflow.is_empty():
+			clipped.append({
+				"name": p.name,
+				"band": p.band,
+				"rect": _rect_arr(r),
+				"overflow": overflow,
+			})
+	var overlaps: Array[Dictionary] = []
+	for i in pieces.size():
+		for j in range(i + 1, pieces.size()):
+			var a: Dictionary = pieces[i]
+			var b: Dictionary = pieces[j]
+			var inter: Rect2 = (a.rect as Rect2).intersection(b.rect as Rect2)
+			if inter.size.x > HUD_OVERLAP_EPS and inter.size.y > HUD_OVERLAP_EPS:
+				overlaps.append({
+					"a": a.name,
+					"b": b.name,
+					"a_rect": _rect_arr(a.rect as Rect2),
+					"b_rect": _rect_arr(b.rect as Rect2),
+					"intersection": _rect_arr(inter),
+					"area": _safe_float(snappedf(inter.get_area(), 0.1)),
+				})
+	var obj_id := String(hud.edge_markers.objective_id) if hud.edge_markers != null else ""
+	var has_safe_zone := boss_plate_active and obj_id in Hud.OPEN_ROWS
+	var safe_zone := Rect2()
+	var sightline_intrusions: Array[Dictionary] = []
+	if has_safe_zone:
+		var toasts_band := ScreenRegions.rect("toasts", check_size)
+		safe_zone = Rect2(
+			boss_plate_rect.position.x,
+			boss_plate_rect.end.y,
+			boss_plate_rect.size.x,
+			maxf(1.0, toasts_band.end.y - boss_plate_rect.end.y),
+		)
+		for p in pieces:
+			if p.name == "plate" or p.band != "top":
+				continue
+			var inter: Rect2 = (p.rect as Rect2).intersection(safe_zone)
+			if inter.size.x > HUD_OVERLAP_EPS and inter.size.y > HUD_OVERLAP_EPS:
+				sightline_intrusions.append({
+					"name": p.name,
+					"objective_id": obj_id,
+					"rect": _rect_arr(p.rect as Rect2),
+					"safe_zone": _rect_arr(safe_zone),
+					"intersection": _rect_arr(inter),
+				})
+	if requested_size != Vector2.ZERO and hud.has_method("layout"):
+		hud.layout(vp_size)
+	var serialized: Array[Dictionary] = []
+	for p in pieces:
+		serialized.append({"name": p.name, "band": p.band, "rect": _rect_arr(p.rect as Rect2)})
+	return {
+		"ok": clipped.is_empty() and overlaps.is_empty() and sightline_intrusions.is_empty(),
+		"skipped": false,
+		"hud_visible": true,
+		"in_play": in_play,
+		"viewport": [_safe_float(check_size.x), _safe_float(check_size.y)],
+		"objective_id": obj_id,
+		"checked_count": pieces.size(),
+		"pieces": serialized,
+		"clipped": clipped,
+		"overlaps": overlaps,
+		"sightline_safe_zone": _rect_arr(safe_zone) if has_safe_zone else null,
+		"sightline_intrusions": sightline_intrusions,
+	}
+
+
+func _collect_active_materials(gi: GeometryInstance3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if gi.material_override != null:
+		out.append({"mat": gi.material_override, "surface": -1})
+		return out
+	var mesh: Mesh = null
+	if gi is MeshInstance3D:
+		mesh = (gi as MeshInstance3D).mesh
+	elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+		mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+	if mesh == null:
+		return out
+	for s in mesh.get_surface_count():
+		var mat: Material = null
+		if gi is MeshInstance3D:
+			mat = (gi as MeshInstance3D).get_surface_override_material(s)
+		if mat == null:
+			mat = mesh.surface_get_material(s)
+		if mat != null:
+			out.append({"mat": mat, "surface": s})
+	return out
+
+
+static func _is_rendered_in_tree(node: Node) -> bool:
+	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+		return false
+	if node is Node3D and not (node as Node3D).is_visible_in_tree():
+		return false
+	if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
+		return false
+	var cur: Node = node
+	while cur != null:
+		if cur is SubViewport:
+			var parent := cur.get_parent()
+			if parent is CanvasItem and not (parent as CanvasItem).is_visible_in_tree():
+				return false
+		cur = cur.get_parent()
+	return true
+
+
+func _snap_flash_guard() -> Dictionary:
+	var rf := FlashGuard.on
+	var rm := MotionPrefs.reduced_motion
+	var max_allowed := FLASH_GUARD_MAX_EMISSION if rf else UNGUARDED_MAX_EMISSION
+	var guard_checks_ok := true
+	if rf:
+		guard_checks_ok = (
+			FlashGuard.rate(20.0) <= 3.001
+			and FlashGuard.spike(0.0, 10.0) <= 10.0 * FlashGuard.SPIKE_SHARE + 0.01
+			and FlashGuard.alpha(1.0) <= FlashGuard.ALPHA_SHARE + 0.001
+			and FlashGuard.info(1.0) <= FlashGuard.INFO_SHARE + 0.001
+			and FlashGuard.whiten(1.0) <= FlashGuard.WHITE_SHARE + 0.001
+		)
+	var emissive_count := 0
+	var peak_emission := 0.0
+	var peak_inst_emission := 0.0
+	var emitters: Array[Dictionary] = []
+	var violations: Array[Dictionary] = []
+	var craft_mismatches: Array[Dictionary] = []
+	if is_instance_valid(game):
+		for node in game.find_children("*", "GeometryInstance3D", true, false):
+			var gi := node as GeometryInstance3D
+			if gi == null or not _is_rendered_in_tree(gi):
+				continue
+			if is_instance_valid(console) and (gi == console or console.is_ancestor_of(gi)):
+				continue
+			var rel_path := String(game.get_path_to(gi))
+			var inst_e: Variant = gi.get_instance_shader_parameter(&"inst_emit_energy")
+			if inst_e != null and (inst_e is float or inst_e is int):
+				var iv := float(inst_e)
+				if not is_finite(iv) or iv < 0.0:
+					violations.append({"path": rel_path, "surface": -1, "kind": "instance_shader", "energy": _safe_float(iv), "reason": "invalid_instance_emit_energy"})
+				else:
+					peak_inst_emission = maxf(peak_inst_emission, iv)
+					if iv > max_allowed:
+						violations.append({"path": rel_path, "surface": -1, "kind": "instance_shader", "energy": _safe_float(snappedf(iv, 0.001)), "max_allowed": max_allowed, "reason": "exceeds_flash_guard_bound"})
+			for entry in _collect_active_materials(gi):
+				var mat: Material = entry.mat
+				var surface_idx: int = entry.surface
+				if mat is BaseMaterial3D:
+					var bm := mat as BaseMaterial3D
+					if not bm.emission_enabled:
+						continue
+					emissive_count += 1
+					var energy := float(bm.emission_energy_multiplier)
+					if not is_finite(energy) or energy < 0.0:
+						violations.append({"path": rel_path, "surface": surface_idx, "kind": String(bm.get_class()), "energy": _safe_float(energy), "reason": "invalid_emission_energy"})
+						continue
+					peak_emission = maxf(peak_emission, energy)
+					emitters.append({
+						"path": rel_path,
+						"surface": surface_idx,
+						"kind": String(bm.get_class()),
+						"energy": _safe_float(snappedf(energy, 0.001)),
+					})
+					if energy > max_allowed:
+						violations.append({
+							"path": rel_path,
+							"surface": surface_idx,
+							"kind": String(bm.get_class()),
+							"energy": _safe_float(snappedf(energy, 0.001)),
+							"max_allowed": max_allowed,
+							"reason": "exceeds_flash_guard_bound",
+						})
+				elif mat is ShaderMaterial:
+					var sm := mat as ShaderMaterial
+					if sm.shader != null and sm.shader.resource_path == CraftLookdev.MASTER_SHADER_PATH:
+						var shader_rf := bool(sm.get_shader_parameter("reduce_flashes"))
+						if shader_rf != rf:
+							craft_mismatches.append({
+								"path": rel_path,
+								"surface": surface_idx,
+								"expected": rf,
+								"actual": shader_rf,
+							})
+	emitters.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.energy) > float(b.energy))
+	return {
+		"ok": guard_checks_ok and violations.is_empty() and craft_mismatches.is_empty(),
+		"reduce_flashes": rf,
+		"reduced_motion": rm,
+		"emissive_count": emissive_count,
+		"peak_emission_energy": _safe_float(snappedf(peak_emission, 0.001)),
+		"peak_instance_emit_energy": _safe_float(snappedf(peak_inst_emission, 0.001)),
+		"max_allowed_emission": max_allowed,
+		"guard_checks_ok": guard_checks_ok,
+		"violations": violations,
+		"craft_shader_mismatches": craft_mismatches,
+		"top_emitters": emitters.slice(0, 8),
+	}
+
+
 func _cmd_inspect(args: Array[String]):
 	var topic := DevCommands.word(args, 0, "all").to_lower()
+	topic = String(TOPIC_ALIASES.get(topic, topic))
 	if topic != "all" and not topic in TOPICS:
 		return {"ok": false, "text": "!unknown inspect topic '%s' (%s)" % [topic, ", ".join(TOPICS)], "data": null}
 	var extra: Array[String] = []
@@ -864,7 +1405,13 @@ func _cmd_inspect(args: Array[String]):
 		if not pmode in ["default", "full", "greybox"]:
 			return {"ok": false, "text": "!unknown prims mode '%s' (default|full|greybox)" % pmode, "data": null}
 	var data: Variant = snapshot("all") if topic == "all" else _topic_data(topic, extra)
-	return {"ok": true, "text": _summarize(topic, data), "data": data}
+	var step_ok := true
+	if topic in ["shaders", "hud-bounds", "flash-guard"] and data is Dictionary:
+		step_ok = bool(data.get("ok", false))
+	var summary := _summarize(topic, data)
+	if not step_ok and not summary.begins_with("!"):
+		summary = "!" + summary
+	return {"ok": step_ok, "text": summary, "data": data}
 
 
 func _cmd_events(args: Array[String]):
@@ -1147,6 +1694,37 @@ static func _summarize(topic: String, data: Variant) -> String:
 		"events":
 			if data is Dictionary:
 				return "events: %d (recording=%s)" % [int(data.get("count", 0)), str(data.get("recording", false))]
+		"shaders":
+			if data is Dictionary:
+				return "shaders %s: meshes=%d reg=%d unreg=%d invalid=%d" % [
+					"ok" if bool(data.get("ok", false)) else "FAIL",
+					int(data.get("shader_meshes", 0)),
+					int(data.get("registered_count", 0)),
+					int(data.get("unregistered_count", 0)),
+					(data.get("invalid_shaders", []) as Array).size(),
+				]
+		"hud-bounds":
+			if data is Dictionary:
+				if bool(data.get("skipped", false)):
+					return "hud-bounds skipped (%s)" % String(data.get("reason", ""))
+				return "hud-bounds %s: checked=%d clipped=%d overlaps=%d sightline=%d" % [
+					"ok" if bool(data.get("ok", false)) else "FAIL",
+					int(data.get("checked_count", 0)),
+					(data.get("clipped", []) as Array).size(),
+					(data.get("overlaps", []) as Array).size(),
+					(data.get("sightline_intrusions", []) as Array).size(),
+				]
+		"flash-guard":
+			if data is Dictionary:
+				return "flash-guard %s: rf=%s rm=%s emissive=%d peak=%.2f inst_peak=%.2f violations=%d" % [
+					"ok" if bool(data.get("ok", false)) else "FAIL",
+					"on" if bool(data.get("reduce_flashes", false)) else "off",
+					"on" if bool(data.get("reduced_motion", false)) else "off",
+					int(data.get("emissive_count", 0)),
+					float(data.get("peak_emission_energy", 0.0)),
+					float(data.get("peak_instance_emit_energy", 0.0)),
+					(data.get("violations", []) as Array).size(),
+				]
 	return "inspect %s ok" % topic
 
 

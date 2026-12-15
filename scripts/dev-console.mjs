@@ -38,10 +38,14 @@ export const DEV_FLAGS = [
   "dev-idle",
   "route-seed",
   "table",
+  "ball-look",
+  "models",
   "no-intro",
 ];
 
 export const VALID_TABLES = new Set(["park", "alpha", "slice", "default"]);
+export const VALID_BALL_LOOKS = new Set(["today", "gyro", "bell", "cutaway"]);
+export const VALID_MODELS = new Set(["authored", "tripo", "tripo-all"]);
 
 export const RECIPES = {
   smoke: {
@@ -128,6 +132,16 @@ export const RECIPES = {
       "Capture an offscreen 1080p frame and emit the 4-oracle QA pack (1080p RGB, 720p, Rec.709 greyscale, Machado deuteranopia)",
     script:
       "calm on; hud off; run 1; wait 90; pick 1; wait 60; freeze; qa_pack visual_qa_pack; assert finite; quit",
+  },
+  "combat-visual-check": {
+    name: "combat-visual-check",
+    mode: "drawn",
+    defaultSize: "1280x720",
+    verdict: "combat-visual-check",
+    description:
+      "Boot deterministic combat + boss phase offscreen, check shaders, HUD bounds, FlashGuard, perf draws > 0, and write 4-oracle QA pack + verdict.json",
+    script:
+      "seed 7; calm on; god on; run 1; wait 90; pick 1; wait 90; kit auto on; spawn chaser 3; spawn lobber 1; spawn jolt_layer 1; wait 20; inspect shaders; inspect hud-bounds; access reduce_flashes off; wait 4; inspect flash-guard; shot combat_flash_off; access reduce_flashes on; wait 4; inspect flash-guard; shot combat_flash_on; qa_pack combat_qa_pack; access reduce_flashes off; boss; wait 120; inspect shaders; inspect hud-bounds; shot boss_phase1; inspect perf 15; assert finite; quit",
   },
 };
 
@@ -255,6 +269,8 @@ export function scratchEnv(
 export function buildUserArgs({
   table = null,
   seed = null,
+  ballLook = null,
+  models = null,
   devRun = null,
   devFile = null,
   devOut = null,
@@ -272,6 +288,22 @@ export function buildUserArgs({
       );
     }
     args.push(`--table=${table}`);
+  }
+  if (ballLook) {
+    if (!VALID_BALL_LOOKS.has(ballLook)) {
+      throw new Error(
+        `Invalid --ball-look "${ballLook}": expected one of ${[...VALID_BALL_LOOKS].join(", ")}`,
+      );
+    }
+    args.push(`--ball-look=${ballLook}`);
+  }
+  if (models) {
+    if (!VALID_MODELS.has(models)) {
+      throw new Error(
+        `Invalid --models "${models}": expected one of ${[...VALID_MODELS].join(", ")}`,
+      );
+    }
+    args.push(`--models=${models}`);
   }
   if (seed !== null && seed !== undefined) {
     args.push(`--route-seed=${seed}`);
@@ -550,6 +582,259 @@ export function analyzeOutput({
     nonFiniteErrors,
     deadFrames,
     failedAssertions,
+  };
+}
+
+const REQUIRED_QA_ORACLES = [
+  "rgb_1080p",
+  "downscale_720p",
+  "greyscale_rec709",
+  "cvd_deuteranopia_machado",
+];
+
+function stepMatches(step, pattern) {
+  return Boolean(step && typeof step.cmd === "string" && pattern.test(step.cmd.trim()));
+}
+
+export function evaluateCombatVisualVerdict({
+  receipt = null,
+  analysis = null,
+  outDir = null,
+  existsFn = existsSync,
+} = {}) {
+  const issues = [];
+  if (analysis && analysis.ok === false) {
+    for (const item of analysis.issues ?? []) {
+      issues.push(item);
+    }
+  }
+  const steps = Array.isArray(receipt?.steps) ? receipt.steps : [];
+
+  const shaderSteps = steps.filter((step) => stepMatches(step, /^inspect\s+shaders\b/i));
+  const unregistered = [];
+  const invalidShaders = [];
+  let totalShaderMeshes = 0;
+  let totalRegistered = 0;
+  let shadersOk = shaderSteps.length > 0;
+  if (shaderSteps.length === 0) {
+    issues.push("missing inspect shaders step");
+  }
+  for (const step of shaderSteps) {
+    const data = step.data && typeof step.data === "object" ? step.data : null;
+    if (!data || step.ok === false || data.ok !== true) {
+      shadersOk = false;
+    }
+    totalShaderMeshes += Number(data?.shader_meshes ?? 0);
+    totalRegistered += Number(data?.registered_count ?? 0);
+    if (Array.isArray(data?.unregistered)) unregistered.push(...data.unregistered);
+    if (Array.isArray(data?.invalid_shaders)) invalidShaders.push(...data.invalid_shaders);
+  }
+  if (shaderSteps.length > 0 && totalShaderMeshes <= 0) {
+    shadersOk = false;
+    issues.push("inspect shaders saw 0 shader meshes");
+  }
+  if (unregistered.length > 0) {
+    shadersOk = false;
+    issues.push(
+      `unregistered shader meshes (${unregistered.length}): ${unregistered
+        .slice(0, 4)
+        .map((row) => row.path ?? "unknown")
+        .join(", ")}`,
+    );
+  }
+  if (invalidShaders.length > 0) {
+    shadersOk = false;
+    issues.push(`invalid shader meshes (${invalidShaders.length})`);
+  }
+
+  const hudSteps = steps.filter((step) => stepMatches(step, /^inspect\s+hud[-_]bounds\b/i));
+  const clipped = [];
+  const overlaps = [];
+  const sightlineIntrusions = [];
+  let hudChecked = 0;
+  let hudOk = hudSteps.length > 0;
+  if (hudSteps.length === 0) {
+    issues.push("missing inspect hud-bounds step");
+  }
+  for (const step of hudSteps) {
+    const data = step.data && typeof step.data === "object" ? step.data : null;
+    if (!data || step.ok === false || data.ok !== true) {
+      hudOk = false;
+    }
+    if (data && data.skipped !== true) {
+      hudChecked += Number(data.checked_count ?? 0);
+    }
+    if (Array.isArray(data?.clipped)) clipped.push(...data.clipped);
+    if (Array.isArray(data?.overlaps)) overlaps.push(...data.overlaps);
+    if (Array.isArray(data?.sightline_intrusions)) {
+      sightlineIntrusions.push(...data.sightline_intrusions);
+    }
+  }
+  if (hudSteps.length > 0 && hudChecked <= 0) {
+    hudOk = false;
+    issues.push("inspect hud-bounds checked 0 visible HUD pieces");
+  }
+  if (clipped.length > 0) {
+    hudOk = false;
+    issues.push(`HUD off-screen clipping (${clipped.length})`);
+  }
+  if (overlaps.length > 0) {
+    hudOk = false;
+    issues.push(`HUD sibling overlap (${overlaps.length})`);
+  }
+  if (sightlineIntrusions.length > 0) {
+    hudOk = false;
+    issues.push(`HUD boss/cockpit sightline intrusion (${sightlineIntrusions.length})`);
+  }
+
+  const flashSteps = steps.filter((step) => stepMatches(step, /^inspect\s+flash[-_]guard\b/i));
+  let flashOff = null;
+  let flashOn = null;
+  const flashViolations = [];
+  const craftMismatches = [];
+  let flashOk = flashSteps.length > 0;
+  if (flashSteps.length === 0) {
+    issues.push("missing inspect flash-guard step");
+  }
+  for (const step of flashSteps) {
+    const data = step.data && typeof step.data === "object" ? step.data : null;
+    if (!data || step.ok === false || data.ok !== true) {
+      flashOk = false;
+    }
+    if (data) {
+      if (data.reduce_flashes === false) flashOff = data;
+      if (data.reduce_flashes === true) flashOn = data;
+      if (Array.isArray(data.violations)) flashViolations.push(...data.violations);
+      if (Array.isArray(data.craft_shader_mismatches)) {
+        craftMismatches.push(...data.craft_shader_mismatches);
+      }
+    }
+  }
+  const flashToggled = Boolean(flashOff && flashOn);
+  if (flashSteps.length > 0 && !flashToggled) {
+    flashOk = false;
+    issues.push("inspect flash-guard did not observe both reduce_flashes off and on");
+  }
+  if (flashViolations.length > 0) {
+    flashOk = false;
+    issues.push(`flash-guard emission bound violations (${flashViolations.length})`);
+  }
+  if (craftMismatches.length > 0) {
+    flashOk = false;
+    issues.push(`flash-guard CraftLookdev shader mismatches (${craftMismatches.length})`);
+  }
+
+  const perfSteps = steps.filter((step) => stepMatches(step, /^(?:inspect\s+)?perf\b/i));
+  const lastPerfStep = perfSteps.length > 0 ? perfSteps[perfSteps.length - 1] : null;
+  const perfData =
+    lastPerfStep?.data && typeof lastPerfStep.data === "object" ? lastPerfStep.data : null;
+  const drawCalls = Number(perfData?.draws ?? 0);
+  const primitives = Number(perfData?.primitives ?? 0);
+  const fps = Number(perfData?.fps ?? 0);
+  const headless = Boolean(perfData?.headless ?? receipt?.headless ?? true);
+  const renderingDriver = String(perfData?.rendering_driver ?? receipt?.renderer ?? "unknown");
+  let perfOk = Boolean(perfData) && drawCalls > 0 && primitives > 0 && !headless;
+  if (!perfData) {
+    issues.push("missing inspect perf step");
+  } else {
+    if (headless) issues.push("perf ran in headless mode instead of drawn mode");
+    if (drawCalls <= 0) issues.push(`perf draw_calls must be > 0 (got ${drawCalls})`);
+    if (primitives <= 0) issues.push(`perf primitives must be > 0 (got ${primitives})`);
+  }
+
+  const shotRows = Array.isArray(receipt?.shots) ? receipt.shots : [];
+  const qaPackSteps = steps.filter((step) => stepMatches(step, /^qa_pack\b/i));
+  const deadFrames = shotRows.filter((row) => row && row.dead_frame === true).length;
+  const shotPaths = shotRows
+    .filter((row) => row && typeof row.path === "string" && row.path.length > 0)
+    .map((row) => row.path);
+  const qaOraclePaths = {};
+  for (const step of qaPackSteps) {
+    const oracles = step?.data?.oracles;
+    if (oracles && typeof oracles === "object") {
+      for (const [key, entry] of Object.entries(oracles)) {
+        if (entry && typeof entry.path === "string" && entry.path.length > 0) {
+          qaOraclePaths[key] = entry.path;
+        }
+      }
+    }
+  }
+  const missingFiles = [];
+  if (outDir !== null) {
+    for (const filePath of [...shotPaths, ...Object.values(qaOraclePaths)]) {
+      if (!existsFn(filePath)) missingFiles.push(filePath);
+    }
+  }
+  const missingOracles = REQUIRED_QA_ORACLES.filter((key) => !qaOraclePaths[key]);
+  let capturesOk =
+    shotPaths.length > 0 &&
+    deadFrames === 0 &&
+    missingOracles.length === 0 &&
+    missingFiles.length === 0;
+  if (shotPaths.length === 0) issues.push("no drawn screenshots recorded");
+  if (deadFrames > 0) issues.push(`dead_frame detected in ${deadFrames} capture(s)`);
+  if (missingOracles.length > 0) {
+    issues.push(`missing visual-qa-pack oracle(s): ${missingOracles.join(", ")}`);
+  }
+  if (missingFiles.length > 0) {
+    issues.push(`missing capture file(s) on disk: ${missingFiles.join(", ")}`);
+  }
+
+  const dedupedIssues = [...new Set(issues)];
+  const ok = dedupedIssues.length === 0 && shadersOk && hudOk && flashOk && perfOk && capturesOk;
+
+  return {
+    ok,
+    recipe: "combat-visual-check",
+    generated_at: new Date().toISOString(),
+    issues: dedupedIssues,
+    shaders: {
+      ok: shadersOk,
+      checks: shaderSteps.length,
+      shader_meshes: totalShaderMeshes,
+      registered_count: totalRegistered,
+      unregistered_count: unregistered.length,
+      unregistered,
+      invalid_shaders: invalidShaders,
+    },
+    hud_bounds: {
+      ok: hudOk,
+      checks: hudSteps.length,
+      checked_count: hudChecked,
+      clipped_count: clipped.length,
+      overlap_count: overlaps.length,
+      sightline_intrusion_count: sightlineIntrusions.length,
+      clipped,
+      overlaps,
+      sightline_intrusions: sightlineIntrusions,
+    },
+    flash_guard: {
+      ok: flashOk,
+      toggled: flashToggled,
+      peak_emission_off: flashOff ? Number(flashOff.peak_emission_energy ?? 0) : null,
+      peak_emission_on: flashOn ? Number(flashOn.peak_emission_energy ?? 0) : null,
+      peak_instance_emission_off: flashOff ? Number(flashOff.peak_instance_emit_energy ?? 0) : null,
+      peak_instance_emission_on: flashOn ? Number(flashOn.peak_instance_emit_energy ?? 0) : null,
+      emissive_count: flashOn ? Number(flashOn.emissive_count ?? 0) : 0,
+      violations: flashViolations,
+      craft_shader_mismatches: craftMismatches,
+    },
+    perf: {
+      ok: perfOk,
+      draw_calls: drawCalls,
+      primitives,
+      fps,
+      rendering_driver: renderingDriver,
+      headless,
+    },
+    captures: {
+      ok: capturesOk,
+      shot_count: shotPaths.length,
+      shots: shotPaths,
+      qa_pack_oracles: qaOraclePaths,
+      dead_frames: deadFrames,
+      missing_files: missingFiles,
+    },
   };
 }
 
@@ -1013,6 +1298,8 @@ export function parseArgs(argv) {
     mode: null,
     out: null,
     table: null,
+    ballLook: null,
+    models: null,
     seed: null,
     size: "1280x720",
     sizeExplicit: false,
@@ -1056,6 +1343,20 @@ export function parseArgs(argv) {
     } else if (arg === "--table") {
       if (i + 1 >= argv.length) throw new Error("--table requires a value");
       flags.table = argv[++i];
+    } else if (arg === "--ball-look") {
+      if (i + 1 >= argv.length) throw new Error("--ball-look requires a value");
+      flags.ballLook = argv[++i];
+    } else if (arg.startsWith("--ball-look=")) {
+      const value = arg.slice("--ball-look=".length);
+      if (!value) throw new Error("--ball-look requires a value");
+      flags.ballLook = value;
+    } else if (arg === "--models") {
+      if (i + 1 >= argv.length) throw new Error("--models requires a value");
+      flags.models = argv[++i];
+    } else if (arg.startsWith("--models=")) {
+      const value = arg.slice("--models=".length);
+      if (!value) throw new Error("--models requires a value");
+      flags.models = value;
     } else if (arg === "--seed") {
       if (i + 1 >= argv.length) throw new Error("--seed requires an integer");
       const n = Number(argv[++i]);
@@ -1188,7 +1489,7 @@ function resolveOutDir(outFlag, prefix) {
   return path.join(REPO_ROOT, "artifacts", "local", "dev-console", makeRunId(prefix));
 }
 
-async function cmdRun({ scriptInput, flags, prefix = "run" }) {
+async function cmdRun({ scriptInput, flags, prefix = "run", verdictKind = null }) {
   if (!scriptInput) {
     throw new Error("run requires <commands-or-@file>");
   }
@@ -1235,6 +1536,8 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
     const userArgs = buildUserArgs({
       table: flags.table,
       seed: flags.seed,
+      ballLook: flags.ballLook,
+      models: flags.models,
       devOut: outDir,
       devFile: scriptFile,
       live: flags.live,
@@ -1265,8 +1568,19 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
       receipt,
     });
 
+    let verdict = null;
+    let verdictPath = null;
+    if (verdictKind === "combat-visual-check") {
+      verdict = evaluateCombatVisualVerdict({ receipt, analysis, outDir });
+      verdictPath = path.join(outDir, "verdict.json");
+      writeFileSync(verdictPath, JSON.stringify(verdict, null, 2) + "\n", "utf8");
+    }
+
+    const combinedOk = analysis.ok && (verdict ? verdict.ok : true);
+    const combinedIssues = verdict ? verdict.issues : analysis.issues;
+
     const payload = {
-      ok: analysis.ok,
+      ok: combinedOk,
       mode,
       out: outDir,
       home,
@@ -1280,11 +1594,12 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
           }
         : {}),
       receipt_path: existsSync(receiptPath) ? receiptPath : null,
+      ...(verdict ? { verdict_path: verdictPath, verdict } : {}),
       movie: flags.movie ? path.resolve(flags.movie) : null,
       exit_code: ran.exitCode,
       timed_out: ran.timedOut,
       ms: ran.ms,
-      issues: analysis.issues,
+      issues: combinedIssues,
       receipt,
     };
 
@@ -1308,7 +1623,12 @@ async function cmdRun({ scriptInput, flags, prefix = "run" }) {
           }
         }
       }
-      for (const issue of analysis.issues) console.error(`  ! ${issue}`);
+      if (verdict) {
+        console.log(
+          `  verdict: ${verdict.ok ? "PASS" : "FAIL"} | shaders=${verdict.shaders.ok ? "ok" : "FAIL"}(meshes=${verdict.shaders.shader_meshes},unreg=${verdict.shaders.unregistered_count}) | hud=${verdict.hud_bounds.ok ? "ok" : "FAIL"}(checked=${verdict.hud_bounds.checked_count}) | flash=${verdict.flash_guard.ok ? "ok" : "FAIL"}(off=${verdict.flash_guard.peak_emission_off},on=${verdict.flash_guard.peak_emission_on}) | perf=${verdict.perf.ok ? "ok" : "FAIL"}(draws=${verdict.perf.draw_calls},prims=${verdict.perf.primitives}) -> ${verdictPath}`,
+        );
+      }
+      for (const issue of combinedIssues) console.error(`  ! ${issue}`);
     }
     return payload.ok ? 0 : 1;
   } finally {
@@ -1363,6 +1683,8 @@ async function cmdServe({ flags, silent = false }) {
   const userArgs = buildUserArgs({
     table: flags.table ?? "park",
     seed: flags.seed,
+    ballLook: flags.ballLook,
+    models: flags.models,
     devInbox: paths.inbox,
     devOut: paths.artifactsDir,
     devIdle: flags.idle,
@@ -1404,7 +1726,9 @@ async function cmdServe({ flags, silent = false }) {
     const logTail = existsSync(paths.logFile)
       ? readFileSync(paths.logFile, "utf8").split(/\r?\n/).slice(-15).join("\n")
       : "";
-    throw new Error(`${error.message}${logTail ? `\n--- godot.log ---\n${logTail}` : ""}`);
+    throw new Error(`${error.message}${logTail ? `\n--- godot.log ---\n${logTail}` : ""}`, {
+      cause: error,
+    });
   }
 
   const resolvedPid = Number(ready.pid ?? child.pid);
@@ -1575,6 +1899,7 @@ async function cmdRecipe({ name, flags }) {
     scriptInput: recipe.script,
     flags: mergedFlags,
     prefix: `recipe-${name}`,
+    verdictKind: recipe.verdict ?? null,
   });
 }
 
@@ -1693,6 +2018,8 @@ async function cmdBench({ flags }) {
       const userArgs = buildUserArgs({
         table: flags.table ?? "park",
         seed: flags.seed ?? 7,
+        ballLook: flags.ballLook,
+        models: flags.models,
         devOut: turnDir,
         devFile: scriptFile,
       });
@@ -1827,6 +2154,8 @@ Options:
   --strict           Exit non-zero from ledger-audit when red/overdue/drift/placeholder findings exist
   --out <dir>        Output directory for receipts and shots
   --table <name>     Stage table: park | alpha | slice | default
+  --ball-look <name> Ball look variant: today | gyro | bell | cutaway
+  --models <name>    Model variant set: authored | tripo | tripo-all
   --seed <n>         Deterministic route seed
   --size <WxH>       Viewport resolution for drawn/windowed mode (default: 1280x720)
   --timeout <ms>     Command timeout in milliseconds

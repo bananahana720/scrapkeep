@@ -8,8 +8,11 @@ import { fileURLToPath } from "node:url";
 
 import {
   aggregateOutcomes,
+  buildShotDevConsoleArgs,
+  DEFAULT_SHOT_SCRIPT,
   findOnPath,
   jobLimit,
+  parseShotInvocation,
   pickPrimary,
   playScratchEnv,
   testEntry,
@@ -434,4 +437,46 @@ test("playScratchEnv isolates XDG directories on Linux and moves HOME with data 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("parseShotInvocation and buildShotDevConsoleArgs rewire play shot to dev-console drawn capture", () => {
+  const bare = parseShotInvocation([]);
+  assert.equal(bare.sketchName, null);
+  assert.equal(bare.requestedOut, undefined);
+  assert.equal(bare.script, DEFAULT_SHOT_SCRIPT);
+  assert.deepEqual(bare.devFlags, ["--drawn", "--size", "1280x720", "--table", "park"]);
+
+  const pngOnly = parseShotInvocation(["custom.png"]);
+  assert.equal(pngOnly.sketchName, null);
+  assert.equal(pngOnly.requestedOut, "custom.png");
+
+  const named = parseShotInvocation([
+    "core-loop",
+    "shot.png",
+    "--size",
+    "1600x900",
+    "--ball-look=cutaway",
+  ]);
+  assert.equal(named.sketchName, "core-loop");
+  assert.equal(named.requestedOut, "shot.png");
+  assert.deepEqual(named.devFlags, [
+    "--size",
+    "1600x900",
+    "--ball-look",
+    "cutaway",
+    "--drawn",
+    "--table",
+    "park",
+  ]);
+
+  const argv = buildShotDevConsoleArgs({
+    devConsolePath: "/repo/scripts/dev-console.mjs",
+    script: named.script,
+    devFlags: named.devFlags,
+    runDir: "/repo/artifacts/local/dev-console/play-shot-1",
+  });
+  assert.equal(argv[0], "/repo/scripts/dev-console.mjs");
+  assert.equal(argv[1], "run");
+  assert.ok(argv.includes("--drawn"));
+  assert.ok(argv.includes("--out"));
 });

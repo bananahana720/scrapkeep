@@ -2,9 +2,11 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   watch as watchFs,
@@ -437,6 +439,105 @@ export function shotOutputPath(repoRoot, entry, requested, { tmpRoots = ["/tmp",
 }
 
 export const SHOT_TIMEOUT_MS = 60_000;
+export const DEFAULT_SHOT_SCRIPT =
+  "calm on; seed 7; run 1; wait 90; pick 1; wait 45; shot play_shot; quit";
+const SHOT_VALUE_FLAGS = new Set([
+  "--size",
+  "--seed",
+  "--table",
+  "--ball-look",
+  "--models",
+  "--timeout",
+  "--fps",
+]);
+const SHOT_MODE_FLAGS = new Set(["--drawn", "--headless", "--windowed"]);
+
+export function parseShotInvocation(rest, afterDashes = []) {
+  const positionals = [];
+  const devFlags = [];
+  let script = DEFAULT_SHOT_SCRIPT;
+  let hasMode = false;
+  let hasSize = false;
+  let hasTable = false;
+  const combined = [...rest, ...afterDashes];
+  for (let i = 0; i < combined.length; i += 1) {
+    const token = combined[i];
+    if (token === "--script") {
+      if (i + 1 >= combined.length) throw new Error("--script requires a command string");
+      script = combined[++i];
+      continue;
+    }
+    if (token.startsWith("--script=")) {
+      script = token.slice("--script=".length);
+      continue;
+    }
+    if (SHOT_MODE_FLAGS.has(token)) {
+      hasMode = true;
+      devFlags.push(token);
+      continue;
+    }
+    if (token === "--live") {
+      devFlags.push(token);
+      continue;
+    }
+    if (SHOT_VALUE_FLAGS.has(token)) {
+      if (i + 1 >= combined.length) throw new Error(`${token} requires a value`);
+      if (token === "--size") hasSize = true;
+      if (token === "--table") hasTable = true;
+      devFlags.push(token, combined[++i]);
+      continue;
+    }
+    const eqIndex = token.indexOf("=");
+    if (eqIndex > 0 && SHOT_VALUE_FLAGS.has(token.slice(0, eqIndex))) {
+      const flagName = token.slice(0, eqIndex);
+      const flagValue = token.slice(eqIndex + 1);
+      if (flagName === "--size") hasSize = true;
+      if (flagName === "--table") hasTable = true;
+      devFlags.push(flagName, flagValue);
+      continue;
+    }
+    if (token.startsWith("--")) {
+      throw new Error(`Unknown shot flag "${token}"`);
+    }
+    positionals.push(token);
+  }
+  if (!hasMode) devFlags.push("--drawn");
+  if (!hasSize) devFlags.push("--size", "1280x720");
+  if (!hasTable) devFlags.push("--table", "park");
+
+  let sketchName = null;
+  let requestedOut;
+  if (positionals.length === 1) {
+    if (positionals[0].toLowerCase().endsWith(".png")) {
+      requestedOut = positionals[0];
+    } else {
+      sketchName = positionals[0];
+    }
+  } else if (positionals.length >= 2) {
+    sketchName = positionals[0];
+    requestedOut = positionals[1];
+  }
+  return { sketchName, requestedOut, script, devFlags };
+}
+
+export function buildShotDevConsoleArgs({
+  devConsolePath,
+  script = DEFAULT_SHOT_SCRIPT,
+  devFlags = ["--drawn", "--size", "1280x720", "--table", "park"],
+  runDir,
+}) {
+  return [devConsolePath, "run", script, ...devFlags, "--out", runDir];
+}
+
+function defaultShotEntry(entries, cwdTree) {
+  const core = resolve(entries, "core-loop", cwdTree);
+  if (core.entry !== undefined) return core.entry;
+  const localPrimary = entries.find(
+    (entry) => entry.primary && cwdTree !== null && entry.treePath === cwdTree,
+  );
+  if (localPrimary !== undefined) return localPrimary;
+  return entries.find((entry) => entry.primary) ?? entries[0];
+}
 
 export function shotSpawnOptions({ timeoutMs = SHOT_TIMEOUT_MS } = {}) {
   return { stdio: "inherit", timeout: timeoutMs, killSignal: "SIGKILL" };
@@ -563,7 +664,7 @@ function showList(entries, all) {
   if (hidden > 0) {
     console.log(dim(`\n  ${hidden} secondary copy(s) hidden; list --all shows them.`));
   }
-  console.log(dim("\n  play <name> | test [name] | watch [name] | shot <name> [out.png] | list"));
+  console.log(dim("\n  play <name> | test [name] | watch [name] | shot [name] [out.png] | list"));
   console.log(dim("  Names match on any unambiguous prefix: play core-loop"));
   console.log(dim("\n  Headless checks prove the systems run. Feel needs your play.\n"));
 }
@@ -690,65 +791,83 @@ async function main(argv) {
       return;
     }
   } else if (command === "shot") {
-    const entry = requireEntry(entries, name);
-    const tool = path.join(entry.directory, "tools", "shot.gd");
-    if (!existsSync(tool)) {
-      console.error(`${entry.id} has no tools/shot.gd.`);
+    let parsedShot;
+    try {
+      parsedShot = parseShotInvocation(words.slice(1), afterDashes);
+    } catch (error) {
+      console.error(error.message);
       process.exit(2);
-    } else {
-      let paths;
-      try {
-        paths = shotOutputPath(root, entry, words[2]);
-      } catch (error) {
-        console.error(error.message);
-        process.exit(2);
-        return;
-      }
-      const { shotsDir, out } = paths;
-      mkdirSync(shotsDir, { recursive: true });
-      rmSync(out, { force: true });
-      const scriptArgs = [
-        "--path",
-        entry.directory,
-        "--script",
-        "res://tools/shot.gd",
-        "--",
-        out,
-        ...afterDashes,
-      ];
-      const opener = findOnPath("claude-open");
-      const scratchDir = makePlayScratchDir("shot-");
-      let result;
-      try {
-        const spawnOpts = {
-          ...shotSpawnOptions(),
-          env: { ...process.env, ...playScratchEnv(scratchDir) },
-        };
-        if (opener !== null) {
-          console.log(
-            dim("shot.gd needs a real window; opened via claude-open on workspace 10.\n"),
-          );
-          result = spawnSync(opener, [binary, ...scriptArgs], spawnOpts);
-        } else {
-          console.log(dim("claude-open not found on PATH; running headless instead.\n"));
-          result = spawnSync(binary, ["--headless", ...scriptArgs], spawnOpts);
-        }
-      } finally {
-        rmSync(scratchDir, { recursive: true, force: true });
-      }
-      const failure = shotLaunchFailure(result);
+      return;
+    }
+    const cwdTree = currentTree(root, process.cwd());
+    const entry = parsedShot.sketchName
+      ? requireEntry(entries, parsedShot.sketchName)
+      : defaultShotEntry(entries, cwdTree);
+    if (entry === undefined) {
+      console.error("No sketch found. Run with no arguments to list them.");
+      process.exit(2);
+      return;
+    }
+    let paths;
+    try {
+      paths = shotOutputPath(root, entry, parsedShot.requestedOut);
+    } catch (error) {
+      console.error(error.message);
+      process.exit(2);
+      return;
+    }
+    const { shotsDir, out } = paths;
+    mkdirSync(shotsDir, { recursive: true });
+    mkdirSync(path.dirname(out), { recursive: true });
+    rmSync(out, { force: true });
+
+    const treeDevConsole = path.join(entry.treePath ?? root, "scripts", "dev-console.mjs");
+    const devConsolePath = existsSync(treeDevConsole)
+      ? treeDevConsole
+      : path.join(root, "scripts", "dev-console.mjs");
+    const runBase = path.join(root, "artifacts", "local", "dev-console");
+    mkdirSync(runBase, { recursive: true });
+    const runDir = mkdtempSync(path.join(runBase, "play-shot-"));
+    const shotTimeoutMs = Math.max(SHOT_TIMEOUT_MS, 120_000);
+    const devArgs = buildShotDevConsoleArgs({
+      devConsolePath,
+      script: parsedShot.script,
+      devFlags: parsedShot.devFlags,
+      runDir,
+    });
+
+    let result;
+    try {
+      result = spawnSync(process.execPath, devArgs, {
+        ...shotSpawnOptions({ timeoutMs: shotTimeoutMs }),
+        env: process.env,
+      });
+      const failure = shotLaunchFailure(result, shotTimeoutMs);
       if (failure !== null) {
         console.error(failure.message);
         process.exit(failure.code);
         return;
       }
-      const saved = await waitForShot(out);
-      if (saved) {
-        console.log(`${green("saved")} ${out}`);
-      } else {
-        console.error(`shot.gd did not write ${out} within the timeout.`);
-        process.exit(1);
+      const preferred = path.join(runDir, "play_shot.png");
+      let captured = existsSync(preferred) ? preferred : null;
+      if (captured === null && existsSync(runDir)) {
+        const pngs = readdirSync(runDir)
+          .filter((file) => file.toLowerCase().endsWith(".png"))
+          .sort();
+        if (pngs.length > 0) captured = path.join(runDir, pngs[0]);
       }
+      if (captured !== null) {
+        copyFileSync(captured, out);
+      }
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+    const saved = await waitForShot(out, { timeoutMs: 5_000 });
+    if (saved) {
+      console.log(`${green("saved")} ${out}`);
+    } else {
+      console.error(`dev-console did not write ${out} within the timeout.`);
+      process.exit(1);
     }
   }
 }

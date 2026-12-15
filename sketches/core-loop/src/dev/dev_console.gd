@@ -13,6 +13,9 @@ const FrameRead := preload("res://src/presentation/frame_read.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 
 const LAYER := 90
 const TOGGLE_KEYS := [KEY_QUOTELEFT, KEY_F10]
@@ -469,6 +472,8 @@ func _register() -> void:
 		return {"ok": true, "text": "kit picks taken: %d" % taken, "data": {"taken": taken, "owed": t.pending()}})
 	commands.add("unpause", "", "close the pause menu", func(_args: Array[String]):
 		return "pause menu closed" if unpause() else "!the pause menu is not open")
+	commands.add("access", "[reduce_flashes|reduced_motion] [on|off]", "read or toggle reduce_flashes and reduced_motion live", _cmd_access)
+	commands.add("camp", "[on|off]", "jump directly into or out of the Camp Hub", _cmd_camp)
 	commands.add("status", "", "enemies, hull, god, calm and time", func(_args: Array[String]): return fight.summary())
 	commands.add("cls", "", "clear the console log", func(_args: Array[String]):
 		_lines.clear()
@@ -505,6 +510,67 @@ func unpause() -> bool:
 		return false
 	menu.close()
 	return true
+
+
+func _cmd_access(args: Array[String]):
+	if not is_instance_valid(game):
+		return "!no game mounted"
+	if args.is_empty():
+		var state := {"reduce_flashes": FlashGuard.on, "reduced_motion": MotionPrefs.reduced_motion}
+		return {"ok": true, "text": "access reduce_flashes=%s reduced_motion=%s" % [
+			"on" if state.reduce_flashes else "off",
+			"on" if state.reduced_motion else "off",
+		], "data": state}
+	var key := args[0].strip_edges().to_lower().replace("-", "_")
+	if key == "reduce_flashes":
+		var want := DevCommands.flag(args, 1, FlashGuard.on)
+		if game.has_method("set_reduce_flashes"):
+			game.set_reduce_flashes(want)
+		else:
+			FlashGuard.on = want
+		CraftLookdev.sync_flash_guard(FlashGuard.on)
+		var state := {"reduce_flashes": FlashGuard.on, "reduced_motion": MotionPrefs.reduced_motion}
+		return {"ok": true, "text": "access reduce_flashes %s" % ("on" if FlashGuard.on else "off"), "data": state}
+	if key == "reduced_motion":
+		var want := DevCommands.flag(args, 1, MotionPrefs.reduced_motion)
+		if game.has_method("set_reduced_motion"):
+			game.set_reduced_motion(want)
+		else:
+			MotionPrefs.reduced_motion = want
+		var state := {"reduce_flashes": FlashGuard.on, "reduced_motion": MotionPrefs.reduced_motion}
+		return {"ok": true, "text": "access reduced_motion %s" % ("on" if MotionPrefs.reduced_motion else "off"), "data": state}
+	return "!unknown access setting '%s' (reduce_flashes|reduced_motion)" % args[0]
+
+
+func _cmd_camp(args: Array[String]):
+	if not is_instance_valid(game) or game.flow == null or game.screens == null:
+		return "!camp requires game flow and screens"
+	unpause()
+	var mode := DevCommands.word(args, 0, "on").strip_edges().to_lower()
+	if mode in ["off", "leave", "exit", "0", "false"]:
+		if game.screens.walking():
+			game.screens.toggle_camp()
+		var left_ok: bool = not game.screens.walking()
+		return {
+			"ok": left_ok,
+			"text": "left camp hub" if left_ok else "!could not leave camp hub",
+			"data": {"walking": game.screens.walking(), "camp_open": game.screens.camp_open(), "flow": game.flow.state_name()},
+		}
+	if not mode in ["on", "enter", "1", "true"]:
+		return "!camp [on|off]"
+	if game.flow.state_name() != "title":
+		game.flow.show_title()
+	if not game.screens.walking():
+		if game.screens.has_method("open_camp_from_summary") and game.screens.camp_open():
+			game.screens.open_camp_from_summary()
+		else:
+			game.screens.toggle_camp()
+	var entered: bool = game.screens.walking()
+	return {
+		"ok": entered,
+		"text": "entered camp hub" if entered else "!could not enter camp hub (flow=%s)" % game.flow.state_name(),
+		"data": {"walking": entered, "camp_open": game.screens.camp_open(), "flow": game.flow.state_name()},
+	}
 
 
 func shot(id := "", close_menu := false) -> String:
@@ -1443,6 +1509,10 @@ func _line_keys(event: InputEvent) -> void:
 						pool = SHEET_AXES
 					"quality":
 						pool = GraphicsPreset.PRESETS.keys()
+					"access":
+						pool = ["reduce_flashes", "reduced_motion"]
+					"camp":
+						pool = ["on", "off"]
 					"help":
 						pool = commands.names() + ["json"]
 					_:
