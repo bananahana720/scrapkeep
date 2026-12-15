@@ -1,8 +1,8 @@
 extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const STRIKE_S := 0.68
-const OPEN_S := STRIKE_S + 0.65
+const STRIKE_S := 0.8
+const OPEN_S := STRIKE_S + 0.4
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_processing():
 		return
-	if _pull < STRIKE_S + 0.65:
+	if _pull < OPEN_S:
 		_strike()
 
 

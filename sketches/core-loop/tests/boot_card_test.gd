@@ -98,14 +98,18 @@ func _logo_arrival() -> void:
 				if opened == 0.0:
 					opened = time
 				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
-		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.67 and strike <= 0.70, str(strike))
+		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.79 and strike <= 0.82, str(strike))
 		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
-		_t.check("the lit name holds for 650 ms at %d Hz" % hz, lit and opened - strike >= 0.64 and opened - strike <= 0.68, str(opened - strike))
+		_t.check("the lit name holds for 400 ms at %d Hz" % hz, lit and opened - strike >= 0.39 and opened - strike <= 0.43, str(opened - strike))
 		_t.check("the iris clears by two seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
 			and logo.rotation < 0.0 and logo.scale.is_equal_approx(menu.scale) and is_equal_approx(logo.rotation, menu.rotation))
+		TitleReveal.Wordmark.thump(logo, 1.0, true)
+		var stamped := logo.get_transform() * printed
+		_t.check("the last P stays short of the rim even on the beat at %d Hz" % hz,
+			stamped.end.x - logo.size.x * 0.5 < logo.size.x * 0.465)
 		menu.free()
 		reveal.ready_to_play(true)
 		_t.check("reduced motion skips the strike and hold at %d Hz" % hz, not reveal.holding() and logo.material == null)

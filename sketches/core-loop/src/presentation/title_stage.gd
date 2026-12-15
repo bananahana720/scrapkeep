@@ -22,8 +22,8 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(0.013, 1.46, 3.5)
-const COCKPIT_FOV := 16.4
-const COCKPIT_LOOK := Vector3(-0.39, 1.50, 3.5)
+const COCKPIT_FOV := 26.1
+const COCKPIT_LOOK := Vector3(-0.76, 1.35, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},

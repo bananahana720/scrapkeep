@@ -205,7 +205,7 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	_t.near("the iris opens at the painted eye scale", display.camera.fov, 11.4, 0.01)
 	display.unseal_deck(0.6)
 	display.frame()
-	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 12.0 and display.camera.fov < 14.0)
+	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 14.0 and display.camera.fov < 16.0)
 	display.unseal_deck(1.0)
 	display.frame()
 	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
@@ -239,8 +239,11 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	var bottom: Vector2 = display.camera.unproject_position(core.global_position + Vector3.DOWN * radius)
 	var right: Vector2 = display.camera.unproject_position(core.global_position + display.camera.global_basis.x * radius)
 	var height := float(display.viewport.size.y)
-	_t.check("the cropped rim frames the pilot to the right of Play", bottom.y > height and bottom.y - top.y > height * 1.2
-		and top.x > display.viewport.size.x * 0.65 and right.x > display.viewport.size.x, "%s to %s in %s" % [top, bottom, display.viewport.size])
+	var left: Vector2 = display.camera.unproject_position(core.global_position - display.camera.global_basis.x * radius)
+	var width := float(display.viewport.size.x)
+	_t.check("the rim clears the logo and leaves floor below the ball", top.y > height * 0.08 and bottom.y < height * 0.94
+		and left.x > width * 0.48 and right.x < width * 0.96 and display.camera.fov < 27.0,
+		"%s to %s, sides %s to %s in %s" % [top, bottom, left, right, display.viewport.size])
 	display.cast_hero("runner_gunner")
 	display.frame()
 	_t.near("another pilot gets the same cockpit framing", display.camera.fov, display.COCKPIT_FOV, 0.01)
