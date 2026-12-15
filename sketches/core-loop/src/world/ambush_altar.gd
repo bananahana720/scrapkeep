@@ -7,6 +7,11 @@ const RING := 10.0
 const BAND_SIZE := 1.42
 const PACK := ["chaser", "chaser", "lobber"]
 
+const Hardware := preload("res://src/world/salvage_hardware.gd")
+const Shower := preload("res://src/world/salvage_shower.gd")
+const SWING := 0.22
+
+var _hopper: Hopper
 var _signal: SalvageSignal
 var running := false
 var won := false
@@ -37,6 +42,7 @@ func build() -> void:
 	if _cap == null:
 		_build_greybox()
 	_build_state_fixtures()
+	_hopper = Hopper.mount(self, 4.08, 1.02)
 	_signal = SalvageSignal.mount(self, Vector3.UP * 5.45, Interactables.row(family).shape)
 	_sync_state_visuals()
 
@@ -76,11 +82,11 @@ func _build_state_fixtures() -> void:
 	var ring_mesh := MeshInstance3D.new()
 	ring_mesh.name = "AltarBeaconRing"
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.82
-	torus.outer_radius = 1.02
+	torus.inner_radius = 1.04
+	torus.outer_radius = 1.23
 	ring_mesh.mesh = torus
 	ring_mesh.material_override = _beacon_mat
-	ring_mesh.position = Vector3.UP * 3.92
+	ring_mesh.position = Vector3.UP * 3.73
 	add_child(ring_mesh)
 	_beacon_ring = ring_mesh
 	var dial_hub := Node3D.new()
@@ -150,6 +156,7 @@ func fire() -> bool:
 			pack.append(enemy)
 	running = true
 	left = SECONDS
+	_hopper.open(0.0)
 	_sync_state_visuals()
 	return true
 
@@ -170,6 +177,8 @@ func tick(delta: float) -> void:
 	if not running:
 		return
 	left = maxf(0.0, left - delta)
+	if SECONDS - left < SWING + delta:
+		_hopper.open(SECONDS - left)
 	if alive() == 0:
 		_end(true)
 	elif left <= 0.0:
@@ -204,8 +213,87 @@ func _end(cleared: bool) -> void:
 	running = false
 	spent = true
 	won = cleared
-	_signal.finish(cleared)
+	_signal.finish(false)
+	_hopper.settle(cleared)
 	_sync_state_visuals()
 	if cleared:
+		spill(self, _hopper.position, ctx)
 		ctx.run.add_core("ambush", reach_point())
 	ctx.events.ambush_ended.emit(id, cleared, reach_point())
+
+
+# Twin leaves clear the bet dial's spindle and leave the timer face exposed.
+class Hopper extends Node3D:
+	var leaves: Array[MeshInstance3D] = []
+	var tray: MeshInstance3D
+
+	static func mount(parent: Node3D, height: float, radius: float) -> Hopper:
+		var hopper := Hopper.new()
+		hopper.name = "RewardHatch"
+		parent.add_child(hopper)
+		hopper.position.y = height
+		hopper.scale = Vector3.ONE * radius
+		hopper.tray = hardware(hopper, "HopperTray", _tray_mesh)
+		for side in [-1.0, 1.0]:
+			var leaf := hardware(hopper, "HopperLeaf", _leaf_mesh)
+			leaf.position.x = side
+			leaf.rotation.y = PI if side > 0.0 else 0.0
+			hopper.leaves.append(leaf)
+		return hopper
+
+	func open(elapsed: float) -> void:
+		var t := 1.0 if MotionPrefs.reduced_motion else clampf(elapsed / SWING, 0.0, 1.0)
+		for leaf in leaves:
+			leaf.rotation.z = 1.94 * (1.0 - (1.0 - t) * (1.0 - t))
+
+	func settle(won_round: bool) -> void:
+		open(SWING)
+		tray.set_instance_shader_parameter("lit", 0.32 if won_round else 0.0)
+		for leaf in leaves:
+			leaf.set_instance_shader_parameter("lit", 0.0)
+
+	static func _tray_mesh() -> ArrayMesh:
+		var st := metal()
+		plate(st, Vector3(0, -0.16, 0), Vector3(2.08, 0.24, 1.88), Hardware.IRON)
+		plate(st, Vector3(0, -0.04, 0), Vector3(2.02, 0.11, 1.82), Hardware.LAMP, 1.15)
+		for side in [-1.0, 1.0]:
+			plate(st, Vector3(side, 0.03, 0), Vector3(0.18, 0.26, 2.0), Hardware.GOLD)
+		return st.commit()
+
+	static func _leaf_mesh() -> ArrayMesh:
+		var st := metal()
+		plate(st, Vector3(0.42, 0.12, 0), Vector3(0.89, 0.2, 1.88), Hardware.BLUE)
+		for side in [-1.0, 1.0]:
+			plate(st, Vector3(0.42, 0.17, side * 0.66), Vector3(0.94, 0.27, 0.16), Hardware.ORANGE)
+		plate(st, Vector3(0.81, 0.23, 0), Vector3(0.1, 0.08, 1.88), Hardware.PEARL, 1.25)
+		return st.commit()
+
+
+	static func metal() -> SurfaceTool:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		return st
+
+
+	static func plate(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color, glow := 0.0) -> void:
+		st.set_color(tint.srgb_to_linear())
+		st.set_uv2(Vector2(glow, 0))
+		DevicePropMeshes.bevel_box(st, at, size, 0.055)
+
+
+	static func hardware(parent: Node3D, key: String, maker: Callable) -> MeshInstance3D:
+		var mesh := Hardware.part(parent, key, maker)
+		mesh.set_instance_shader_parameter("motion", 0.0)
+		return mesh
+
+
+static func spill(parent: Node3D, at: Vector3, context) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	var player = context.get("player")
+	var velocity: Vector3 = player.planar_velocity() if player != null else Vector3.ZERO
+	var moving := velocity.length_squared() > 1.0
+	Shower.spill(parent, at, 0.65 if moving else 0.0, 0.4)
+	if moving:
+		var shower := parent.get_node("SalvageShower") as Node3D
+		shower.look_at(shower.global_position + velocity, Vector3.UP)

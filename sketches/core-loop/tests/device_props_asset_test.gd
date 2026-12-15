@@ -139,6 +139,8 @@ func _run() -> void:
 			_check_altar(device)
 		_dispose(device)
 	_check_gameplay_sources()
+	for hz in [60, 90, 120]:
+		_check_hatches(hz)
 	_finish()
 
 
@@ -354,3 +356,44 @@ const BASE_CONSTS := {
 	"bet_crate": {"ODDS": 0.5, "SPIN": 0.9, "LAND": 0.35, "TURNS": 3.0},
 	"ambush_altar": {"SECONDS": 30.0, "RING": 10.0, "PACK": ["chaser", "chaser", "lobber"]},
 }
+
+
+func _check_hatches(hz: int) -> void:
+	var dt := 1.0 / hz
+	var velocity := Vector3(14, 5, -9)
+	game.player.reset_to(Vector3(30, 40, 0), velocity)
+	var cache := _device(Cache, "swing_cache")
+	cache.rotation.y = PI * 0.5
+	cache.crumble()
+	var reach: Vector3 = cache.reach_point()
+	var lid := cache.get_node("CacheLid") as Node3D
+	var hinge := lid.position + Vector3.FORWARD * 0.76
+	cache.fire()
+	var bet := _device(Bet, "swing_bet")
+	game.run.bonus_cores = 1
+	bet.fire()
+	bet.outcome = true
+	bet.tick(Bet.SPIN)
+	var altar := _device(Altar, "swing_altar")
+	altar.fire()
+	for frame in ceili(Altar.SWING * hz):
+		_check(not cache.has_node("SalvageShower"), "cache waits for clearance at %d Hz" % hz)
+		cache.tick(dt)
+		bet.tick(dt)
+		altar.tick(dt)
+		_check((lid.transform * (Vector3.FORWARD * 0.76)).is_equal_approx(hinge), "fixed rear hinge at %d Hz" % hz)
+	_check(lid.rotation.x < -1.5 and reach.is_equal_approx(cache.reach_point()), "open cache holds reach at %d Hz" % hz)
+	for device in [altar, bet]:
+		var hatch: Node3D = device.get_node("RewardHatch")
+		for leaf in hatch.leaves:
+			_check(leaf.basis.x.y > 0.85, "both shutters rise before payout at %d Hz" % hz)
+		_check(not device.has_node("SalvageShower"), "no premature payout at %d Hz" % hz)
+	altar.pack.clear()
+	altar.tick(dt)
+	bet.tick(Bet.LAND)
+	for device in [cache, bet, altar]:
+		var spray := device.get_node_or_null("SalvageShower") as MeshInstance3D
+		var flat := Vector3(velocity.x, 0, velocity.z).normalized()
+		_check(spray != null and -spray.global_basis.z.normalized().dot(flat) > 0.99
+			and float(spray.get_instance_shader_parameter("along")) > 0.5, "forward reward at %d Hz" % hz)
+		_dispose(device)

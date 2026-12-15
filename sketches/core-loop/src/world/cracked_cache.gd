@@ -13,7 +13,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
-const SalvageShower := preload("res://src/world/salvage_shower.gd")
+const Altar := preload("res://src/world/ambush_altar.gd")
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -69,6 +69,10 @@ var _wall: Node3D
 var _back: Node3D
 var _shell: MeshInstance3D
 var _lid: Node3D
+var _chest: Vector3
+var _opening := -1.0
+var _tray: MeshInstance3D
+var _clamps: MeshInstance3D
 var _rim_glow: StandardMaterial3D
 var _balloon: StaticBody3D
 var _pedestals: Array = []
@@ -106,11 +110,15 @@ func build() -> void:
 			_build_model(kit)
 		display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 		_build_rim_glow()
+		_clamps = Altar.Hopper.hardware(self, "CacheClamps", _clamp_mesh)
 		_signal = SalvageSignal.mount(self, Vector3(0, HEIGHT * 0.5, HALF_D + 1.75), Interactables.row(family).shape, 1.36)
 		ctx.events.slammed.connect(_on_slammed)
 		chest.z = -HALF_D + 1.2
 	chest.y = ground_y(chest)
+	_chest = chest
 	_build_chest(kit, chest)
+	_tray = Altar.Hopper.hardware(self, "CacheTray", _tray_mesh)
+	_tray.position = chest
 	_build_pedestals(kit)
 	ctx.events.world_fact.connect(_on_world_fact)
 	if ctx.events.has_signal("interact_fired"):
@@ -193,7 +201,7 @@ func stand_down() -> void:
 
 
 func reach_point() -> Vector3:
-	return _lid.global_position - Vector3.UP * 0.35
+	return to_global(_chest + Vector3.UP)
 
 
 func ready_now() -> bool:
@@ -230,7 +238,13 @@ func _approach() -> float:
 	return -v.dot(global_basis.z)
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
+	if _opening >= 0.0:
+		_opening += delta
+		_swing(_opening)
+		if _opening >= Altar.SWING:
+			_opening = -1.0
+			_release()
 	match state:
 		SEALED:
 			if _wall != null:
@@ -261,7 +275,7 @@ func crumble() -> void:
 	if state != SEALED or _wall == null:
 		return
 	state = OPEN
-	_signal.finish(true)
+	_signal.finish(false)
 	var at: Vector3 = _wall.global_position
 	_wall.position += Vector3.DOWN * 400.0
 	_wall.visible = false
@@ -282,27 +296,46 @@ func _lower_shutter(open: float) -> void:
 		_shell.set_blend_shape_value(_shell.find_blend_shape_by_name("Open"), open)
 
 
+static func _clamp_mesh() -> ArrayMesh:
+	var st := Altar.Hopper.metal()
+	for side in [-1.0, 1.0]:
+		var x: float = side * 6.42
+		Altar.Hopper.plate(st, Vector3(x, 4.15, 6.24), Vector3(0.88, 7.7, 0.56), Altar.Hardware.IRON)
+		Altar.Hopper.plate(st, Vector3(x, 7.42, 5.68), Vector3(1.16, 0.9, 2.0), Altar.Hardware.ORANGE)
+		Altar.Hopper.plate(st, Vector3(x, 4.1, 6.55), Vector3(0.24, 6.8, 0.14), Altar.Hardware.LAMP, 1.4)
+	return st.commit()
+
+
+static func _tray_mesh() -> ArrayMesh:
+	var st := Altar.Hopper.metal()
+	Altar.Hopper.plate(st, Vector3(0, 1.19, 0), Vector3(2.18, 0.14, 1.58), Altar.Hardware.LAMP, 1.3)
+	return st.commit()
+
+
+func _swing(elapsed: float) -> void:
+	var t := clampf(elapsed / Altar.SWING, 0.0, 1.0)
+	var arm := Vector3.BACK * 0.76
+	_lid.rotation.x = -lerpf(0.06, 1.68, 1.0 - (1.0 - t) * (1.0 - t))
+	_lid.position = _chest + Vector3.UP * 1.35 - arm + _lid.basis * arm
+
+
+func _release() -> void:
+	if spent or UiTokens.reduced_motion:
+		return
+	var mouth := _chest + Vector3.UP * 1.4
+	Altar.spill(self, mouth, ctx)
+	FxLibrary.burst(self, "brass_spark", to_global(mouth), 14, Palette.BRASS)
+	FxLibrary.burst(self, "steam_puff", to_global(mouth), 6)
+
+
 func fire() -> bool:
 	if spent or state == PICKING:
 		return false
 	state = PICKING
 	prompt.anchor.hide()
-	var lid_target := _lid.position + Vector3(0.0, 0.6, -0.4)
-	var animate := EnemyMotion.motion_scale > 0.0 and is_inside_tree()
-	if animate:
-		_lid.rotation.x = -0.06
-		var tw := _lid.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(_lid, "position", lid_target, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_lid, "rotation:x", -0.9, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		_lid.position = lid_target
-		_lid.rotation.x = -0.9
-	if is_inside_tree():
-		SalvageShower.spill(self, _lid.position + Vector3.UP * 0.5, 0.0, 0.4)
-		var lid_at := _lid.global_position + Vector3.UP * 0.5
-		FxLibrary.burst(self, "brass_spark", lid_at, 14, Palette.BRASS)
-		FxLibrary.burst(self, "steam_puff", lid_at, 6)
+	var animate := EnemyMotion.motion_scale > 0.0 and not UiTokens.reduced_motion and is_inside_tree()
+	_opening = 0.0 if animate else -1.0
+	_swing(0.0 if animate else Altar.SWING)
 	var relic := ""
 	if spec.has("risk"):
 		offers = Parts.roll_high_impact(system.luck(id), ["rare"], ctx.run.class_id(), ctx.run.parts, PICKS, [], {}, ctx.run.stage)
@@ -394,6 +427,10 @@ func take(index: int) -> void:
 		return
 	taken = offers[index]
 	state = TAKEN
+	if _tray != null:
+		_tray.set_instance_shader_parameter("lit", 0.0)
+	if _clamps != null:
+		_clamps.set_instance_shader_parameter("lit", 0.0)
 	spent = true
 	if _rim_glow != null:
 		_rim_glow.albedo_color = Palette.CHARCOAL
@@ -451,7 +488,7 @@ func _build_rim_glow() -> void:
 	bar.rings = 2
 	strip.mesh = bar
 	strip.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	strip.position = Vector3(0.0, HEIGHT - RIM_STRIP, HALF_D)
+	strip.position = Vector3(0.0, HEIGHT - RIM_STRIP, HALF_D + 1.28)
 	strip.material_override = _rim_glow
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(strip)
@@ -491,8 +528,19 @@ func _drop_consumable() -> void:
 	var consumables := load("res://src/build/consumables.gd") as Script
 	consumable_dropped = consumables.roll_id(system.luck(id + ":consumable"))
 	if consumable_dropped != "" and ctx != null and ctx.spawner != null and ctx.spawner.has_method("drop_consumable"):
-		var drop_local := Vector3(0.0, ground_y(Vector3(0.0, 0.0, 0.5)), 0.5)
-		ctx.spawner.drop_consumable(consumable_dropped, to_global(drop_local))
+		var lead: Vector3 = (ctx.player.planar_velocity() * 0.08).limit_length(1.6)
+		var landing := Vector3.BACK * 0.5 + global_basis.inverse() * lead
+		landing.y = ground_y(landing)
+		var drop: Node3D = ctx.spawner.drop_consumable(consumable_dropped, to_global(landing))
+		if drop != null and _opening >= 0.0:
+			var start := to_global(_chest + Vector3.UP * 1.35)
+			var end := drop.global_position
+			drop.global_position = start
+			var flight := drop.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			flight.tween_interval(Altar.SWING)
+			flight.tween_method(func(t: float) -> void:
+				drop.global_position = start.lerp(end, t) + Vector3.UP * (5.6 * t * (1.0 - t))
+			, 0.0, 1.0, 0.34)
 
 
 func _exit_tree() -> void:

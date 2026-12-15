@@ -10,6 +10,7 @@ const SPIN := 0.9
 const LAND := 0.35
 const TURNS := 3.0
 
+var _hopper: Altar.Hopper
 var _signal: SalvageSignal
 var stake := 0
 var outcome := false
@@ -46,6 +47,7 @@ func build() -> void:
 	else:
 		_build_greybox()
 	_build_status_lantern()
+	_hopper = Altar.Hopper.mount(self, 2.12, 1.38)
 	_signal = SalvageSignal.mount(self, Vector3.UP * 7.05, Interactables.row(family).shape, 0.86)
 	_sync_state_visuals()
 
@@ -138,6 +140,8 @@ func tick(delta: float) -> void:
 	var t := clampf(_clock / SPIN, 0.0, 1.0)
 	_needle.rotation.z = rest + TAU * TURNS * (1.0 - t) * (1.0 - t)
 	_sync_state_visuals()
+	if _clock >= SPIN:
+		_hopper.open(_clock - SPIN)
 	if not _landed and _clock >= SPIN:
 		_landed = true
 		system.fired(self)
@@ -188,7 +192,10 @@ func _resolve() -> void:
 	else:
 		ctx.run.burn_cores()
 	spent = true
-	_signal.finish(outcome)
+	_signal.finish(false)
+	_hopper.settle(outcome)
+	if outcome:
+		Altar.spill(self, _hopper.position, ctx)
 	_sync_state_visuals()
 	last = {"won": outcome, "stake": stake, "cores": ctx.run.bonus_cores}
 	ctx.events.bet_resolved.emit(id, outcome, stake, at)
