@@ -14,11 +14,11 @@ const DOT_GODOT_TRANSFER_CMDS = new Set(["cp", "rsync", "mv", "ln"]);
 const ENV_ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const SAVE_ISOLATION_VAR_RE = /^(?:HOME|XDG_DATA_HOME)$/;
 const GODOT_BIN_CMD_RE = /^(?:godot4?|godot[_-]?v?\d.*)$/i;
-const GODOT_BIN_VAR_RE = /^\$\{?GODOT_BIN\}?$/;
+const GODOT_BIN_VAR_RE = /^\$(?:GODOT_BIN|\{GODOT_BIN(?:[:?+-][^}]*)?\})$/;
+const RSYNC_FILTER_VALUE_FLAGS = new Set(["--exclude", "--exclude-from", "--filter", "-f"]);
 const ENGINE_VERSION_LINE_RE = /^(?:config_version|config\/features|3d\/physics_engine)\s*=/;
 const ENGINE_VERSION_TEXT_RE =
   /(?:^|[\r\n])\s*(?:config_version|config\/features|3d\/physics_engine)\s*=/;
-const SHELL_REDIRECT_RE = /(?<![-=>])(?:\d*>>?\|?|&>>?)\s*(?:"([^"]+)"|'([^']+)'|([^\s;|&<>()]+))/g;
 const GIT_MUTATING_SUBCOMMANDS = new Set([
   "add",
   "am",
@@ -98,10 +98,64 @@ function ask(reason) {
 }
 
 function splitShellSegments(commandLine) {
-  return String(commandLine)
-    .split(/(?:&&|\|\||;|\n|\|)/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const str = String(commandLine);
+  const segments = [];
+  let cur = "";
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (inSingle) {
+      cur += ch;
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      cur += ch;
+      if (ch === "\\" && i + 1 < str.length) {
+        cur += str[i + 1];
+        i += 1;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+    if (ch === "\\" && i + 1 < str.length) {
+      cur += ch + str[i + 1];
+      i += 1;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      cur += ch;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      cur += ch;
+      continue;
+    }
+    if (ch === "\n" || ch === ";") {
+      if (cur.trim()) segments.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    if (ch === "&" && str[i + 1] === "&") {
+      if (cur.trim()) segments.push(cur.trim());
+      cur = "";
+      i += 1;
+      continue;
+    }
+    if (ch === "|") {
+      if (cur.trim()) segments.push(cur.trim());
+      cur = "";
+      if (str[i + 1] === "|") i += 1;
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) segments.push(cur.trim());
+  return segments;
 }
 
 function tokenize(segment) {
@@ -303,6 +357,14 @@ function findRepoRootForPath(absPath) {
   return findRepoRoot(start);
 }
 
+function isInsideTmp(absPath) {
+  return (
+    isInsideDir(absPath, "/tmp") ||
+    isInsideDir(absPath, "/private/tmp") ||
+    isInsideDir(absPath, os.tmpdir())
+  );
+}
+
 function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
   const text = String(rawPath ?? "").trim();
   if (!text) return null;
@@ -342,16 +404,16 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
     return null;
   }
 
+  if (isInsideTmp(absPath) && (!repoRoot || !isInsideTmp(repoRoot))) {
+    return null;
+  }
+
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
     return "AGENTS.md requires Andrew's go-ahead before modifying another git repository outside this repo root.";
   }
 
-  if (
-    isInsideDir(absPath, "/tmp") ||
-    isInsideDir(absPath, "/private/tmp") ||
-    isInsideDir(absPath, os.tmpdir())
-  ) {
+  if (isInsideTmp(absPath)) {
     return null;
   }
 
@@ -420,14 +482,101 @@ function isGodotCommand(cmdToken, cmdName) {
   return GODOT_BIN_VAR_RE.test(cmdToken) || GODOT_BIN_CMD_RE.test(cmdName);
 }
 
-function extractShellMutationTargets(segment, parsed, git) {
-  const targets = [];
-  SHELL_REDIRECT_RE.lastIndex = 0;
-  let redir;
-  while ((redir = SHELL_REDIRECT_RE.exec(segment)) !== null) {
-    const target = redir[1] ?? redir[2] ?? redir[3];
-    if (target) targets.push(target);
+function hasDotGodotTransferArg(cmdName, args) {
+  for (let i = 0; i < args.length; i += 1) {
+    const a = String(args[i]);
+    if (cmdName === "rsync") {
+      if (RSYNC_FILTER_VALUE_FLAGS.has(a)) {
+        i += 1;
+        continue;
+      }
+      if (
+        a.startsWith("--exclude=") ||
+        a.startsWith("--exclude-from=") ||
+        a.startsWith("--filter=") ||
+        (a.startsWith("-f") && a.length > 2)
+      ) {
+        continue;
+      }
+    }
+    if (DOT_GODOT_SEGMENT.test(a.replace(/\\/g, "/"))) {
+      return true;
+    }
   }
+  return false;
+}
+
+function extractShellRedirects(segment) {
+  const str = String(segment);
+  const targets = [];
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === "\\" && i + 1 < str.length) {
+        i += 1;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+    if (ch === "\\" && i + 1 < str.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      continue;
+    }
+    if (ch !== ">") continue;
+    const prev = i > 0 ? str[i - 1] : "";
+    if (prev === "-" || prev === "=" || prev === ">") continue;
+    let j = i + 1;
+    if (str[j] === ">" || str[j] === "|") j += 1;
+    while (j < str.length && /\s/.test(str[j])) j += 1;
+    if (j >= str.length) break;
+    let word = "";
+    if (str[j] === '"' || str[j] === "'") {
+      const quote = str[j];
+      j += 1;
+      while (j < str.length && str[j] !== quote) {
+        if (quote === '"' && str[j] === "\\" && j + 1 < str.length) {
+          word += str[j + 1];
+          j += 2;
+        } else {
+          word += str[j];
+          j += 1;
+        }
+      }
+      if (j < str.length && str[j] === quote) j += 1;
+    } else {
+      while (j < str.length && !/[\s;|&<>()]/.test(str[j])) {
+        if (str[j] === "\\" && j + 1 < str.length) {
+          word += str[j + 1];
+          j += 2;
+        } else {
+          word += str[j];
+          j += 1;
+        }
+      }
+    }
+    if (word) targets.push(word);
+    i = j - 1;
+  }
+  return targets;
+}
+
+function extractShellMutationTargets(segment, parsed, git) {
+  const targets = extractShellRedirects(segment);
 
   const { cmdName, args } = parsed;
   if (DIRECT_MUTATE_CMDS.has(cmdName)) {
@@ -512,13 +661,12 @@ function extractShellMutationTargets(segment, parsed, git) {
   return targets;
 }
 
-function parseGitInvocation(segment) {
-  const tokens = tokenize(segment);
-  const gitIdx = tokens.findIndex((t) => t === "git" || t.endsWith("/git"));
-  if (gitIdx === -1) return null;
+function parseGitInvocation(parsed) {
+  if (parsed.cmdName !== "git") return null;
+  const tokens = parsed.args;
 
   let cDir = null;
-  let i = gitIdx + 1;
+  let i = 0;
   while (i < tokens.length) {
     const tok = tokens[i];
     if (tok === "--") {
@@ -825,14 +973,22 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     const repoRoot = findRepoRoot(baseCwd);
     let sawGitAdd = false;
     let exportedSaveIsolation = false;
+    const assignedEnvVars = new Set();
     let askReason = null;
 
     for (const seg of segments) {
       const parsed = extractSegmentCommand(seg);
+      if (!parsed.cmdToken) {
+        for (const k of parsed.envVars) assignedEnvVars.add(k);
+        continue;
+      }
       if (parsed.cmdName === "export") {
         for (const a of parsed.args) {
+          if (a.startsWith("-")) continue;
           const m = ENV_ASSIGN_RE.exec(a);
           if (m && SAVE_ISOLATION_VAR_RE.test(m[1])) {
+            exportedSaveIsolation = true;
+          } else if (SAVE_ISOLATION_VAR_RE.test(a) && assignedEnvVars.has(a)) {
             exportedSaveIsolation = true;
           }
         }
@@ -840,7 +996,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
 
       if (
         DOT_GODOT_TRANSFER_CMDS.has(parsed.cmdName) &&
-        parsed.args.some((a) => DOT_GODOT_SEGMENT.test(String(a).replace(/\\/g, "/")))
+        hasDotGodotTransferArg(parsed.cmdName, parsed.args)
       ) {
         return deny(
           "Blocked by AGENTS.md: never copy, move, or link .godot across worktrees. Run node scripts/import-stamp.mjs import instead.",
@@ -859,7 +1015,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
         }
       }
 
-      const git = parseGitInvocation(seg);
+      const git = parseGitInvocation(parsed);
       for (const target of extractShellMutationTargets(seg, parsed, git)) {
         const externalReason = classifyExternalWriteTarget(target, baseCwd, repoRoot);
         if (externalReason) {

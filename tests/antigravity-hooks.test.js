@@ -545,6 +545,9 @@ test("denies copying, moving, or linking .godot across worktrees while allowing 
 
   for (const cmd of [
     "cp sketches/core-loop/project.godot /tmp/project.godot.bak",
+    "rsync -a --exclude .godot src/ /tmp/dst/",
+    "rsync -a --exclude=.godot --filter '- .godot/' src/ /tmp/dst/",
+    "rsync -a -f '- .godot' --exclude-from .godot/ignore src/ /tmp/dst/",
     "rm -rf sketches/core-loop/.godot",
     "ls sketches/core-loop/.godot",
     "node scripts/import-stamp.mjs import",
@@ -755,6 +758,8 @@ test("prompts (ask) on bare godot invocations without save isolation while allow
     "/usr/local/bin/godot4 --headless --script test.gd",
     "/opt/Godot_v4.7.2-stable_linux.x86_64 --headless --path sketches/core-loop",
     '"$GODOT_BIN" --headless --path sketches/core-loop --quit',
+    '"${GODOT_BIN:-godot}" --headless --path sketches/core-loop --quit',
+    "export XDG_DATA_HOME && godot --headless --path sketches/core-loop --quit",
   ]) {
     const res = evaluateHook({
       toolCall: { name: "run_command", args: { CommandLine: cmd } },
@@ -767,9 +772,12 @@ test("prompts (ask) on bare godot invocations without save isolation while allow
     "godot --version",
     "godot --help",
     '"$GODOT_BIN" --version',
+    '"${GODOT_BIN:-godot}" --version',
     "XDG_DATA_HOME=artifacts/local/xdg godot --headless --path sketches/core-loop --quit",
     "HOME=artifacts/local/home XDG_DATA_HOME=artifacts/local/xdg godot --headless --quit",
     "export XDG_DATA_HOME=artifacts/local/xdg && godot --headless --path sketches/core-loop",
+    "XDG_DATA_HOME=/tmp/x && export XDG_DATA_HOME && godot --headless --path sketches/core-loop",
+    'HOME=/tmp/h; export HOME; "${GODOT_BIN:-godot}" --headless --quit',
     "env HOME=artifacts/local/home godot --headless --quit",
     "npm run sketch:fast -- --base main",
     "node scripts/import-stamp.mjs import",
@@ -781,5 +789,38 @@ test("prompts (ask) on bare godot invocations without save isolation while allow
       cwd: root,
     });
     assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
+  }
+});
+
+test("allows /tmp git worktrees from repo root and quoted multi-line git commit / echo text mentioning restricted commands", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-tmp-wt-"));
+  try {
+    const tmpWt = path.join(tmp, "ablation-wt");
+    mkdirSync(path.join(tmpWt, ".git"), { recursive: true });
+    mkdirSync(path.join(tmpWt, "src"), { recursive: true });
+
+    const wtWrite = evaluateHook({
+      toolCall: { name: "write_file", args: { Path: path.join(tmpWt, "src/probe.gd") } },
+      cwd: root,
+    });
+    assert.equal(wtWrite.decision, "allow");
+
+    for (const cmd of [
+      `rm -rf ${tmpWt}`,
+      `git -C ${tmpWt} commit -m "temp worktree commit"`,
+      'git commit -m "feat: safety checks\n\n- ask on git rebase\n- deny cp .godot\n- guard > ~/.config/foo"',
+      "git commit -m 'notes; git rebase; cp .godot dst'",
+      "echo git rebase is blocked",
+      'echo "git push --force && cp .godot /tmp/x"',
+      'grep -n "git rebase" AGENTS.md',
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "run_command", args: { CommandLine: cmd } },
+        cwd: root,
+      });
+      assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
