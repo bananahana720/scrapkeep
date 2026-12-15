@@ -30,13 +30,21 @@ var _spring: Node3D
 var _mask: Forge.Assembly
 var _harness: Node3D
 var _landing_age := -1.0
-var _rig: Node
+var _pod_player: AnimationPlayer
+var _fuse_idle := false
+var _armor_pose := Vector4(-1.0, -1.0, -1.0, -1.0)
+var _eye_intent := -1.0
+var _eye_energy := -1.0
+var _plunger_energy := -1.0
 var _husk_age := -1.0
 var _shoulders: Forge.Assembly
 var _plungers: Forge.Assembly
+var _rings: Forge.Assembly
+var _eyes: Forge.Assembly
 
 
 func _configure(threat: float) -> void:
+	_fuse_idle = false
 	_landing_age = -1.0
 	_husk_age = -1.0
 	_crumble = 0.0
@@ -78,11 +86,12 @@ func _build_crew() -> void:
 	if model != null:
 		_body = model
 		_spring = model.get_node("SplitterPiece/SplitterPieceRig")
-		_rig = get_node("SpecialRig")
-		_rig.model_root = model.get_node("SplitterPiece")
-		_rig.player.reparent(_rig.model_root)
-		_rig.player.root_node = _rig.player.get_path_to(_body)
-		_rig.moment("spawn")
+		var rig := get_node("SpecialRig")
+		rig.model_root = model.get_node("SplitterPiece")
+		_pod_player = rig.player
+		_pod_player.reparent(rig.model_root)
+		_pod_player.root_node = _pod_player.get_path_to(_body)
+		rig.moment("spawn")
 	else:
 		_body = Node3D.new()
 		_visual_parent().add_child(_body)
@@ -113,7 +122,47 @@ func _build_crew() -> void:
 	_shoulders = Forge.cluster(_harness, "FuseShoulders", 2, Palette.TURQUOISE)
 	_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.32)
 	_plungers = Forge.cluster(_harness, "FusePlungers", 2, Palette.TURQUOISE)
+	_rings = _hardware(_harness, "PodRings", 6, _ring_mesh)
+	_rings.set_instance_shader_parameter(&"inst_emit_color", Palette.SODIUM.srgb_to_linear())
+	_rings.set_instance_shader_parameter(&"inst_emit_energy", 0.66)
+	_eyes = _hardware(_mask, "PodEyes", 2, _eye_mesh)
 	_pose_armor(0.0, 0.0, 0.0)
+
+
+static func _hardware(parent: Node3D, design: String, count: int, build: Callable) -> Forge.Assembly:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = EnemyModelKit.cached_mesh(design, build)
+	batch.instance_count = count
+	var part := Forge.Assembly.new(batch)
+	part.name = design
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.material_override = EnemyModelKit.shared_archetype_material("pod_hardware", {
+		"use_vertex_color": true, "mask_reaction": true, "use_painted_tex": false,
+		"metallic": 0.56, "roughness": 0.26, "specular": 0.8,
+	})
+	parent.add_child(part)
+	return part
+
+
+static func _ring_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(Palette.LEDGER.srgb_to_linear())
+	Forge.Geo.add_bevel_ring(surface, Vector3.ZERO, 0.18, 0.28, 0.1, 12, 0.025)
+	surface.index()
+	return surface.commit()
+
+
+static func _eye_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(Color(Palette.CHARCOAL.srgb_to_linear(), 0.0))
+	Forge.Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.44, 0.32, 0.14), 0.05)
+	surface.set_color(Palette.SAND.srgb_to_linear())
+	Forge.Geo.add_bevel_box(surface, Vector3(0.0, 0.0, 0.08), Vector3(0.36, 0.22, 0.1), 0.04)
+	surface.index()
+	return surface.commit()
 
 
 func _fitting_parent() -> Node3D:
@@ -175,40 +224,82 @@ func _pose_harness() -> void:
 	var pounce := pounce_pose(rush, _landing_age, motion)
 	var stroke := 1.0 + _husk_age if spent else fuse_progress()
 	var recoil := flash_amount() * motion
-	_harness.transform = slam_pose(_body.transform * pounce, stroke, motion)
+	var target := slam_pose(_body.transform * pounce, stroke, motion)
+	if not _harness.transform.is_equal_approx(target):
+		_harness.transform = target
 	if _spring != null:
-		_spring.transform = _body.transform.affine_inverse() * _harness.transform
-	_mask.rotation.x = -0.56 * pounce.basis.get_euler().x - 0.31 * recoil
-	_mask.position.z = -0.2 * recoil
+		var local := pounce if stroke <= 0.36 else _body.transform.affine_inverse() * target
+		if not _spring.transform.is_equal_approx(local):
+			_spring.transform = local
+	var pitch := -0.56 * pounce.basis.get_euler().x - 0.31 * recoil
+	if not is_equal_approx(_mask.rotation.x, pitch):
+		_mask.rotation.x = pitch
+	if not is_equal_approx(_mask.position.z, -0.2 * recoil):
+		_mask.position.z = -0.2 * recoil
+	if stroke == 0.0 and recoil == 0.0 and _armor_pose == Vector4.ZERO and _eye_intent == 0.0 and _plunger_energy == 0.45:
+		return
 	_pose_armor(stroke, motion, recoil)
 
 
 func _pose_armor(stroke: float, motion: float, recoil: float) -> void:
-	var fire := smoothstep(0.85, 1.0, stroke)
-	var charge := smoothstep(0.12, 0.82, stroke) * (1.0 - fire)
+	var fire := smoothstep(0.88, 1.0, stroke)
+	var charge := smoothstep(0.12, 0.72, stroke) * (1.0 - fire)
+	var release := smoothstep(1.035, 1.145, stroke)
+	var spring := (release - smoothstep(1.16, 1.42, stroke)) * motion
 	var brace := charge * motion
-	var press := fire * (1.0 - smoothstep(1.32, 1.7, stroke)) * motion
-	var flare := 0.28 + 0.66 * charge * (0.32 + 0.68 * motion) + 0.81 * fire * motion
-	var lift := 0.72 + 0.54 * brace - 0.36 * fire
-	var plate := Basis(Vector3.BACK, -0.22 + 0.64 * brace - 0.48 * press + 0.42 * recoil)
+	var press := fire * (1.0 - release) * motion
+	var fade := smoothstep(1.04, 1.32, stroke)
+	_pose_eyes(smoothstep(0.28, 0.82, stroke) - fade, fade)
+	var energy := GLOW_SPENT if spent else FlashGuard.spike(0.45, 0.45 + 2.3 * charge)
+	if not is_equal_approx(energy, _plunger_energy):
+		_plungers.set_instance_shader_parameter(&"inst_emit_energy", energy)
+		_plunger_energy = energy
+	var pose := Vector4(brace, press, spring, recoil)
+	if _armor_pose.is_equal_approx(pose):
+		return
+	_armor_pose = pose
+	var flare := 0.28 + 0.35 * brace + 2.5 * press + 0.48 * spring
+	var lift := 0.72 + 1.02 * brace - 0.36 * press + 0.85 * spring
+	var plate := Basis(Vector3.BACK, -0.22 + 0.92 * brace - 0.48 * press + 0.7 * spring + 0.42 * recoil)
 	var piston := Basis(Vector3.BACK, -flare) * Basis.from_scale(Vector3(1.0, lift, 1.0))
-	var socket := Vector3(0.64 + 0.19 * brace, -0.11 + 0.17 * brace - 0.19 * press, -0.06 + 0.25 * press - 0.23 * recoil)
+	var socket := Vector3(0.64 + 0.2 * brace, -0.11 + 0.64 * brace - 0.19 * press + 0.43 * spring, -0.06 + 0.25 * press - 0.23 * recoil)
+	var pivot := Vector3(0.29 + 0.41 * press, 0.4 - 0.69 * press, -0.34 + 0.73 * press)
+	var pin := Basis(Vector3.RIGHT, PI * 0.5)
 	for index in 2:
 		var mirror := Basis(Vector3.UP, PI * index)
 		var side := Vector3(1 - 2 * index, 1.0, 1.0)
 		_shoulders.place(index, Transform3D(mirror * plate, side * socket))
-		_plungers.place(index, Transform3D(mirror * piston, side * Vector3(0.29, 0.4, -0.34)))
-	_plungers.set_instance_shader_parameter(&"inst_emit_energy", GLOW_SPENT if spent else FlashGuard.spike(0.45, 0.45 + 2.3 * charge))
+		var shaft := Transform3D(mirror * piston, side * pivot)
+		_plungers.place(index, shaft)
+		_rings.place(index, Transform3D(pin, side * socket + Vector3.BACK * 0.44))
+		_rings.place(index + 2, Transform3D(pin.scaled(Vector3.ONE * 0.76), side * pivot + Vector3.BACK * 0.21))
+		_rings.place(index + 4, shaft * Transform3D(Basis.from_scale(Vector3.ONE * 0.79), Vector3.UP * 0.65))
+
+
+func _pose_eyes(intent: float, fade: float) -> void:
+	var light := FlashGuard.spike(1.35, 1.35 + 1.65 * intent)
+	var energy := lerpf(light, GLOW_SPENT, fade)
+	if not is_equal_approx(energy, _eye_energy):
+		_eyes.set_instance_shader_parameter(&"inst_emit_energy", energy)
+		_eye_energy = energy
+	if is_equal_approx(intent, _eye_intent):
+		return
+	_eye_intent = intent
+	for index in 2:
+		var side := Vector3(1 - 2 * index, 1.0, 1.0)
+		var brow := Basis(Vector3.BACK, side.x * (0.06 + 0.37 * intent))
+		_eyes.place(index, Transform3D(brow * Basis.from_scale(Vector3(1.0, 1.0 - 0.42 * intent, 1.0)), side * Vector3(0.23, 0.07, 1.0)))
+	_eyes.set_instance_shader_parameter(&"inst_emit_color", Palette.ICE.lerp(Palette.AMBER, intent).srgb_to_linear())
 
 
 static func slam_pose(rest: Transform3D, stroke: float, motion: float) -> Transform3D:
 	var weight := (smoothstep(0.36, 0.78, stroke) - smoothstep(1.24, 1.68, stroke)) * motion
 	if weight <= 0.0:
 		return rest
-	var drive := smoothstep(0.85, 1.0, stroke)
+	var drive := smoothstep(0.88, 1.0, stroke)
 	var pitch := lerpf(-0.49, 0.53, drive)
 	var shape := Vector3(1.04 + 0.22 * drive, 1.18 - 0.4 * drive, 0.96 + 0.1 * drive)
-	var shift := Vector3(0.0, 0.14 - 0.37 * drive, -0.23 + 0.55 * drive)
+	var shift := Vector3(0.0, 0.38 - 0.61 * drive, -0.23 + 0.55 * drive)
 	return rest.interpolate_with(Transform3D(Basis(Vector3.RIGHT, pitch) * Basis.from_scale(shape), shift), weight)
 
 
@@ -230,17 +321,25 @@ static func pounce_pose(rush: float, landing_age: float, motion: float) -> Trans
 func _pose() -> void:
 	if _glow == null:
 		return
-	_wind_up()
-	if spent:
-		_glow.emission_energy_multiplier = GLOW_SPENT
-		return
 	var burn := fuse_progress()
+	if _fuse_idle and not spent and burn == 0.0:
+		return
+	_fuse_idle = not spent and burn == 0.0
+	_wind_up(burn)
+	if spent:
+		if not is_equal_approx(_glow.emission_energy_multiplier, GLOW_SPENT):
+			_glow.emission_energy_multiplier = GLOW_SPENT
+		return
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var blink := 1.0 if calm else (0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(lerpf(3.0, 10.0, burn))))
 	var col := Palette.AMBER.lerp(Palette.HAZARD, burn)
-	_glow.albedo_color = col
-	_glow.emission = col
-	_glow.emission_energy_multiplier = FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn * blink))
+	if not _glow.albedo_color.is_equal_approx(col):
+		_glow.albedo_color = col
+	if not _glow.emission.is_equal_approx(col):
+		_glow.emission = col
+	var energy := FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn * blink))
+	if not is_equal_approx(_glow.emission_energy_multiplier, energy):
+		_glow.emission_energy_multiplier = energy
 
 
 func fuse_progress() -> float:
@@ -257,12 +356,12 @@ func release_basis() -> Basis:
 	return WindupPoses.release(WIND_POSE, _husk_age, EnemyMotion.motion_scale)
 
 
-func _wind_up() -> void:
+func _wind_up(burn: float) -> void:
 	if _body != null:
-		if spent:
-			_body.basis = release_basis()
-		else:
-			_body.basis = wind_basis()
-		_body.position = Vector3(0.0, -BODY_HALF * (1.0 - _body.basis.y.length()), 0.0)
-	if _rig != null:
-		_rig.player.speed_scale = 0.0 if spent else 1.0 - fuse_progress()
+		var tilt := release_basis() if spent else wind_basis()
+		var target := Transform3D(tilt, Vector3.UP * BODY_HALF * (tilt.y.length() - 1.0))
+		if not _body.transform.is_equal_approx(target):
+			_body.transform = target
+	var speed := 0.0 if spent else 1.0 - burn
+	if _pod_player != null and not is_equal_approx(_pod_player.speed_scale, speed):
+		_pod_player.speed_scale = speed
