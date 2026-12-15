@@ -87,6 +87,36 @@ function runSync(cmd, args, cwd, env = process.env) {
   });
 }
 
+function runAsync(cmd, args, cwd, env = process.env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve(stdout);
+        return;
+      }
+      const err = new Error(`${cmd} ${args.join(" ")} failed (exit=${code}): ${stderr || stdout}`);
+      err.stdout = stdout;
+      err.stderr = stderr;
+      err.code = code;
+      reject(err);
+    });
+  });
+}
+
 function requireDirOption(values) {
   if (!values.dir) {
     throw new Error("missing required option: --dir <dir>");
@@ -113,10 +143,10 @@ function parseCsvSet(raw, transform = (value) => value) {
   return items.length > 0 ? new Set(items) : null;
 }
 
-function removeWorktree(wtDir, repoRoot) {
+async function removeWorktree(wtDir, repoRoot) {
   if (!fs.existsSync(wtDir)) return;
   try {
-    runSync("git", ["worktree", "remove", "--force", wtDir], repoRoot);
+    await runAsync("git", ["worktree", "remove", "--force", wtDir], repoRoot);
   } catch {
     fs.rmSync(wtDir, { recursive: true, force: true });
   }
@@ -263,12 +293,12 @@ async function runSingleReplicate({
           mode: 0o600,
         });
       }
-      await withGitWorktreeLock(() => {
-        removeWorktree(wtDir, repoRoot);
-        runSync("git", ["worktree", "add", "--detach", wtDir, sha], repoRoot);
+      await withGitWorktreeLock(async () => {
+        await removeWorktree(wtDir, repoRoot);
+        await runAsync("git", ["worktree", "add", "--detach", wtDir, sha], repoRoot);
       });
-      runSync("npm", ["run", "worktree:deps"], wtDir);
-      runSync("node", ["scripts/import-stamp.mjs", "import"], wtDir, isolatedEnv);
+      await runAsync("npm", ["run", "worktree:deps"], wtDir);
+      await runAsync("node", ["scripts/import-stamp.mjs", "import"], wtDir, isolatedEnv);
     } catch (err) {
       setupError = String(err?.stderr || err?.message || err);
     }
@@ -316,7 +346,7 @@ async function runSingleReplicate({
       });
 
       try {
-        runSync("git", ["add", "-N", "sketches/core-loop/", "scripts/"], wtDir);
+        await runAsync("git", ["add", "-N", "sketches/core-loop/", "scripts/"], wtDir);
       } catch {
         setupError = setupError ?? null;
       }
@@ -324,7 +354,7 @@ async function runSingleReplicate({
       let diffText = "";
       let changedFiles = [];
       try {
-        diffText = runSync(
+        diffText = await runAsync(
           "git",
           [
             "-c",
@@ -341,10 +371,12 @@ async function runSingleReplicate({
           ],
           wtDir,
         );
-        const names = runSync(
-          "git",
-          ["diff", "--name-only", sha, "--", "sketches/core-loop/", "scripts/"],
-          wtDir,
+        const names = (
+          await runAsync(
+            "git",
+            ["diff", "--name-only", sha, "--", "sketches/core-loop/", "scripts/"],
+            wtDir,
+          )
         ).trim();
         changedFiles = names ? names.split(/\r?\n/).filter(Boolean) : [];
       } catch {
@@ -390,8 +422,8 @@ async function runSingleReplicate({
       console.error(`[${id}] SETUP_ERROR: ${setupError}`);
     }
   } finally {
-    await withGitWorktreeLock(() => {
-      removeWorktree(wtDir, repoRoot);
+    await withGitWorktreeLock(async () => {
+      await removeWorktree(wtDir, repoRoot);
     });
     fs.rmSync(scratchHome, { recursive: true, force: true });
     fs.rmSync(codexHome, { recursive: true, force: true });
