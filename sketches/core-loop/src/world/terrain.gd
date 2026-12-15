@@ -208,8 +208,14 @@ func build(parent: Node3D, threaded_first := false) -> void:
 	_build_sky(parent)
 	_pad_rows()
 	if _is_park.has(true) and parent.is_inside_tree():
-		for n in mini(2, _is_park.count(true)):
-			_render.append(ParkTerrain.make_render(parent, "ParkRender%d" % (n + 1)))
+		var park_ids: Array[String] = []
+		for i in maps.size():
+			if _is_park[i]:
+				park_ids.append(String(maps[i].title))
+				if park_ids.size() == 2:
+					break
+		for n in park_ids.size():
+			_render.append(ParkTerrain.make_render(parent, "ParkRender%d" % (n + 1), park_ids[n]))
 			_render_owner.append(-1)
 	for i in maps.size():
 		if _worlds[i] == _worlds[0] and (not _is_park[i] or i == 0):
