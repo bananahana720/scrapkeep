@@ -308,7 +308,7 @@ func _check_sweeps(hz: int) -> void:
 				continue
 			if not struck[i]:
 				var targets: Array = markers.targets()
-				clear_tags = clear_tags and targets.size() == 2 and targets.all(func(m): return m.mark and m.tag == "")
+				clear_tags = clear_tags and targets.size() <= 1 and targets.all(func(m): return m.at != _boss.ship.magnets[i].global_position and m.tag == "")
 			struck[i] = true
 			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
@@ -360,7 +360,7 @@ func _check_sweeps(hz: int) -> void:
 		overlap > 0.4 and rim_only and revealed == [true, true], "overlap %.2f s, revealed %s" % [overlap, revealed])
 	_t.check("%d Hz both magnets hang below the deck before the next lift" % hz, hanging > 0.20, "hanging %.2f s" % hanging)
 	_t.check("%d Hz floor light stops at the last spoke and loose chips respect reduced motion" % hz, spill_limited)
-	_t.check("%d Hz striking heads keep their brackets without nameplates" % hz, clear_tags)
+	_t.check("%d Hz striking heads clear their targeting brackets" % hz, clear_tags)
 	_t.check("%d Hz the port jib braces the second throw" % hz, spread == 0.0 if MotionPrefs.reduced_motion else spread > 0.18,
 		"held wide for %.2f s" % spread)
 	_t.check("%d Hz both arms charge, strike and go dark with the hazard" % hz,

@@ -63,7 +63,7 @@ static func counterweight(port, starboard) -> float:
 
 # The sheave stays above the load. Only the hanging cable follows the drum down to the floor.
 func deploy(mast: Vector3, head: Vector3, hazard, calm: bool, brace := Vector3.ZERO, buckle := 0.0) -> Vector3:
-	var reach := 0.0
+	var reach := buckle
 	var carry := Vector3.ZERO
 	if is_instance_valid(hazard):
 		reach = smoothstep(0.0, 0.50, hazard.warn_fraction())
@@ -88,7 +88,7 @@ func deploy(mast: Vector3, head: Vector3, hazard, calm: bool, brace := Vector3.Z
 			var cut: float = hazard.live_fraction()
 			span.y += 1.4 * smoothstep(0.14, 0.24, cut) * (1.0 - smoothstep(0.70, 0.96, cut))
 		span += carry + brace - Vector3.UP * (0.65 * compression(hazard) + 1.48 * touchdown(hazard))
-		# A broken jack folds the shoe down the cable while the live load keeps moving.
+		# A broken jack folds the shoe down the cable as the brake catches the drum.
 		span.y = lerpf(span.y, head.y + 1.16 - mast.y, buckle)
 	span.y = maxf(span.y, head.y + 0.85 - mast.y)
 	visible = span.length_squared() > 0.04

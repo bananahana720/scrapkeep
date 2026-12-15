@@ -1,8 +1,10 @@
 extends SceneTree
 
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]
-# PLANT --plant-rigid-deck -> [60 Hz the breaking blow pitches the deck and drops the shoe while the sweep continues]
+# PLANT --plant-rigid-deck -> [60 Hz the breaking blow pitches the deck and drops the shoe at the stopped sweep]
 # PLANT --plant-dead-stacks -> [60 Hz the pressure climbs the chimneys before the annulus commits and vents on that tick]
+# PLANT --plant-short-draw -> [60 Hz the magnet holds high and outboard as the field closes]
+# PLANT --plant-stalled-wave -> [60 Hz the pressure wave leaves the wheels and reaches the marked rim]
 # PLANT --plant-flat-bank -> [the outer arc follows the rising bank and flattens on return]
 
 const Game := preload("res://src/game.gd")
@@ -123,6 +125,13 @@ func _break_crane(hz: int) -> void:
 		and lift > 3.2 and top > 10.4 and boom.global_position.distance_to(winch.global_position) < 0.01,
 		"bearing %.2f, shoe %.2f, tower %.2f" % [lift, top, height])
 	winch.position = raised
+	var drum: Vector3 = ship.to_local(ship.magnets[0].global_position)
+	if hz == 60 and T.plant_active("--plant-short-draw"):
+		drum.y = 9.65
+	var field := ship.magnets[0].get_node("CraneField") as MeshInstance3D
+	var rim: float = field.get_instance_shader_parameter("charge_radius")
+	_t.check("%d Hz the magnet holds high and outboard as the field closes" % hz,
+		(quiet or (drum.y > 10.7 and absf(drum.x) > 5.0)) and rim < 2.2, "drum %s, radius %.2f" % [drum, rim])
 	for i in 4:
 		_game.combat.strike(ship.hull, "ram", 150.0)
 		await physics_frame
@@ -135,6 +144,8 @@ func _break_crane(hz: int) -> void:
 	var high: float = deck.to_local(ship.cockpit_point()).y
 	var was_up := boom.to_global(shoe).y
 	var before: float = sweep.live_fraction()
+	var stopped_at: Vector3 = ship.magnets[0].global_position
+	var track := ship.get_node("Scorch0") as MeshInstance3D
 	var old := deck.transform
 	_game.player.smash_landing = ship.hull
 	_game.combat.strike(ship.hull, "ram", 150.0)
@@ -143,18 +154,24 @@ func _break_crane(hz: int) -> void:
 	if hz == 60 and T.plant_active("--plant-rigid-deck"):
 		deck.transform = old
 	var fall := was_up - boom.to_global(shoe).y
-	var moving: bool = sweep.is_live() and sweep.live_fraction() > before and before > 0.0
+	var stopped: bool = before > 0.0 and _boss.active_hazards().is_empty() and not field.visible
+	var passage: Vector4 = track.get_instance_shader_parameter("passage")
+	stopped = stopped and track.visible and is_equal_approx(passage.y, before)
 	var pitched := deck.basis.z.y < -0.25 and fall > 4.0
 	var tip: Vector3 = boom.to_global(shoe)
 	var floor_gap: float = tip.y - ship.magnets[0].global_position.y
 	_t.check("%d Hz the arm stays on its bearing as the cockpit folds" % hz,
-		boom.global_position.distance_to(winch.global_position) < 0.002)
-	_t.check("%d Hz the breaking blow pitches the deck and drops the shoe while the sweep continues" % hz,
-		_boss.chunks_left() == 3 and high > 10.9 and pitched != quiet and moving and floor_gap > 0.8 and ship.hull.transform == hull,
+		not boom.visible if quiet else boom.visible and boom.global_position.distance_to(winch.global_position) < 0.002)
+	_t.check("%d Hz the breaking blow pitches the deck and drops the shoe at the stopped sweep" % hz,
+		_boss.chunks_left() == 3 and high > 10.9 and pitched != quiet and stopped and (quiet or floor_gap > 0.8) and ship.hull.transform == hull,
 		"cockpit %.2f, pitch %.2f, drop %.2f, clearance %.2f" % [high, deck.basis.z.y, fall, floor_gap])
-	_advance(0.34)
-	_t.check("%d Hz the winch recovers before the live sweep ends" % hz, sweep.is_live() and boom.visible
-		and deck.basis.z.y > -0.22 and winch.position.y > 3.9 and (quiet or boom.to_global(shoe).y > tip.y + 3.0))
+	_advance(0.30)
+	_t.check("%d Hz the brake holds past the falling glass without advancing the hot track" % hz,
+		(quiet or (deck.basis.z.y < -0.25 and boom.visible)) and _boss.active_hazards().is_empty()
+		and stopped_at.distance_to(ship.magnets[0].global_position) < 0.01
+		and is_equal_approx(track.get_instance_shader_parameter("passage").y, before))
+	_advance(0.39)
+	_t.check("%d Hz the jack recovers after the break hold" % hz, deck.basis.z.y > -0.22 and winch.position.y > 3.9)
 
 
 func _furnace(hz: int) -> void:
@@ -168,12 +185,27 @@ func _furnace(hz: int) -> void:
 	var wide := bank.rotation.z
 	var charged := 0.0
 	var peak := 0.0
+	var wave := _boss.arena.get_node("PressureWave") as MeshInstance3D
+	var first := INF
+	var last := 0.0
+	var end := INF
+	var start := INF
+	var continuous := true
 	for i in 2 * hz:
 		if _boss.active_hazards().size() > 0:
 			break
 		if is_instance_valid(_boss.preview()):
 			var state: Vector4 = mat.get_shader_parameter("heat")
 			charged = maxf(charged, state.x)
+			if wave.visible:
+				var radius := wave.global_basis.x.length()
+				var centre: Vector3 = _boss.preview().centre
+				if first == INF:
+					first = radius
+					start = wave.global_position.distance_to(_boss.ship.global_position)
+				continuous = continuous and radius > last
+				last = radius
+				end = wave.global_position.distance_to(centre)
 			peak = maxf(peak, wide - bank.rotation.z)
 		_advance(_dt)
 	if hz == 60 and T.plant_active("--plant-dead-stacks"):
@@ -183,6 +215,11 @@ func _furnace(hz: int) -> void:
 	if not _t.check("%d Hz the preview hands over to a slag ring" % hz, not _boss.active_hazards().is_empty()):
 		return
 	var slag = _boss.active_hazards().front()
+	if hz == 60 and T.plant_active("--plant-stalled-wave"):
+		last = first
+	_t.check("%d Hz the pressure wave leaves the wheels and reaches the marked rim" % hz,
+		first == INF if MotionPrefs.reduced_motion else continuous and first < 5.0 and start < 0.6 and end < 0.6 and absf(last - slag.r_in) < 0.6,
+		"radii %.2f to %.2f, offsets %.2f to %.2f" % [first, last, start, end])
 	var quiet := MotionPrefs.reduced_motion or FlashGuard.on
 	_t.check("%d Hz the pressure climbs the chimneys before the annulus commits and vents on that tick" % hz,
 		low.x < 0.4 and charged > 0.95 and (peak > 0.24) != MotionPrefs.reduced_motion

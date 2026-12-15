@@ -10,6 +10,40 @@ var _heat := ShaderMaterial.new()
 var _banks: Array[MeshInstance3D] = []
 
 
+# The rolling boiler is still driving in when it vents. The leading edge
+# starts under its wheels and meets the stationary annulus on the cue tick.
+class Wave extends MeshInstance3D:
+	const TRAVEL := 0.54
+
+	func _init() -> void:
+		name = "PressureWave"
+		visible = false
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rim := TorusMesh.new()
+		rim.inner_radius = 0.935
+		rim.outer_radius = 1.0
+		rim.rings = 80
+		rim.ring_segments = 6
+		mesh = rim
+		var brass := StandardMaterial3D.new()
+		brass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		brass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		brass.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material_override = brass
+
+	func travel(ring, base: Vector3, calm: bool) -> void:
+		var t: float = 1.0 - ring.seconds_until_live() / TRAVEL
+		visible = not calm and t > 0.0 and t < 1.0
+		if not visible:
+			return
+		var radius: float = lerpf(4.2, ring.r_in, t)
+		var at: Vector3 = base.lerp(ring.centre, t)
+		at.y = ring.centre.y + 0.20
+		global_transform = Transform3D(Basis.from_scale(Vector3(radius, 5.0, radius)), at)
+		var fade := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.88, 1.0, t))
+		material_override.albedo_color = Color(1.0, 0.78, 0.38, fade * FlashGuard.spike(0.32, 0.94))
+
+
 func fit(stack: MeshInstance3D, cached: Callable) -> void:
 	if _banks.is_empty():
 		_heat.shader = Heat

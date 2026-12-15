@@ -146,7 +146,12 @@ func _exercise(hz: int) -> void:
 			and glass.global_position.distance_to(targets[0].at) < 0.01
 	_t.check("%d Hz the cockpit marker follows the glass through the last jaw movement" % hz, tracked and glass.scale.y < 0.32)
 	_advance(hz, 0.15)
-	var dark: bool = not glass.is_visible_in_tree() and not _boss.plate_reading().open and _boss.plate_targets().size() == 2
+	var parked: Array = ship.magnets.map(func(m): return m.global_position)
+	for sweep in _boss.active_hazards():
+		if sweep.attack_id.begins_with("crane_"):
+			parked.erase(ship.magnets[int(sweep.attack_id.right(1))].global_position)
+	var dark: bool = not glass.is_visible_in_tree() and not _boss.plate_reading().open \
+		and _boss.plate_targets().map(func(m): return m.at) == parked
 	_advance(hz, 0.80)
 	_t.check("%d Hz the bowl goes cool for the opening and the warm light returns" % hz,
 		dim and dark and not lift.visible and not left.visible and _env.ambient_light_color.is_equal_approx(day) and _fill.light_color.is_equal_approx(fill))

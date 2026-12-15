@@ -29,7 +29,7 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float turn = 0.08 + 0.65 * bow;
 		float flow = fract(1.8 * t - clock * 1.8 + k / 3.0);
 		width = (k < 0.5 ? 0.55 : 0.28) * (0.5 + charge * 0.5);
-		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.30 : 0.16 + 0.34 * charge);
+		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.30 : 0.09 + 0.28 * charge);
 		vec3 p = mix(mast, drum + vec3(0.0, 0.45, 0.0), t);
 		float raised = smoothstep(6.0, 9.5, -sweep.y);
 		p.y += (live ? 2.0 : mix(1.9 + charge * 1.75, 2.1, raised)) * bow;
@@ -67,7 +67,7 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float a = k * 2.4 + spin * 1.8 + trail * 0.7;
 		float radius = live ? 0.15 + age * 1.5 + (1.0 - t) * kick : 0.24 + (1.0 - trail) * (1.4 + seed * 1.8);
 		width = (0.075 + 0.12 * seed) * (1.0 - 0.65 * t);
-		gain = live ? (1.0 - age) * (0.4 + 1.6 * kick) : (0.35 + charge * 1.65) * age;
+		gain = live ? (1.0 - age) * (0.4 + 1.6 * kick) : 0.35 * age * (1.0 - charge);
 		return mast + vec3(cos(a), seed * 1.35 - 0.55, sin(a)) * radius;
 	}
 	if (live) {
@@ -97,7 +97,7 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 	float a = k * 2.40 + trail * sweep.z * 0.48;
 	float r = mix(charge_radius + 1.25 + seed, 1.18, trail);
 	width = (0.11 + seed * 0.105) * (1.0 - t * 0.85);
-	gain = (0.8 + charge * 2.0) * smoothstep(0.0, 0.55, age) * (1.0 - t * 0.5);
+	gain = smoothstep(0.28, 0.64, charge) * (0.5 + charge * 1.6) * smoothstep(0.0, 0.55, age) * (1.0 - t * 0.5);
 	return drum + vec3(cos(a), 1.75 * (seed - 0.5), sin(a)) * r;
 }
 
@@ -113,11 +113,12 @@ void vertex() {
 		float turn = TAU * (VERTEX.x + VERTEX.y) / 3.0;
 		float a = turn + sweep.z * pulse.z * 0.85;
 		float tooth = pow(max(0.0, cos(6.0 * turn)), 6.0);
-		float width = 0.18 + 0.12 * pulse.x + 0.24 * tooth;
-		float r = charge_radius - 0.24 * tooth + strip.y * width;
+		float draw = smoothstep(0.24, 0.57, pulse.x) * (1.0 - smoothstep(0.58, 0.81, pulse.x));
+		float width = 0.14 + 0.21 * pulse.x + (0.24 + 1.45 * draw) * tooth;
+		float r = charge_radius + (1.45 * draw - 0.24) * tooth + strip.y * width;
 		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
 		pos.xyz += vec3(cos(a), 0.86 * sin(a), 0.51 * sin(a)) * r;
-		energy = pulse.w * (0.63 + 0.95 * pulse.x + 0.6 * tooth) * smoothstep(0.0, 0.15, pulse.x);
+		energy = pulse.w * (0.63 + 0.95 * pulse.x + 0.6 * tooth) * smoothstep(0.15, 0.54, pulse.x);
 	} else if (UV.x > 7.5) {
 		// The light grazes the floor in front of the weld, bounded by the end of the committed sector.
 		float r = orbit.x + strip.x * sweep.x;
@@ -133,11 +134,11 @@ void vertex() {
 		pos.xy += strip * vec2(3.65, 2.12) * (1.0 + surge * 0.38);
 		energy = pulse.w * (1.82 + surge);
 	} else if (UV.x > 5.5) {
-		// A depth-tested halo gathers at the mast and dims as the charge leaves.
-		pos = MODELVIEW_MATRIX * vec4(mast, 1.0);
+		// The last turn pulls the light off the bearing and into the drum.
+		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
 		pos.xy += strip * (2.1 + pulse.x * 0.85);
 		pos.z += 0.35;
-		energy = pulse.w * (pulse.y >= 0.0 ? 0.25 : 0.25 + 1.5 * pulse.x * pulse.x);
+		energy = pulse.w * (pulse.y >= 0.0 ? 0.25 : 2.9 * smoothstep(0.40, 0.78, pulse.x));
 	} else {
 		float width, gain, other_width, other_gain;
 		vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
