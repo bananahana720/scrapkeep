@@ -1,0 +1,147 @@
+# smoke: solo (checks fresh-process staged menu boot cache and lazy loading)
+extends SceneTree
+
+# Verifies Question C: main.tscn loads only the minimal title+menu script graph before
+# SCRAPKEEP_MENU_READY, Settings/Help/Quit work immediately while gameplay scripts compile in
+# the background, an early Play press is held cleanly and fires the instant gameplay finishes,
+# and full pilot select -> Stage 1 entry completes with zero errors.
+
+const T := preload("res://tests/support/t.gd")
+
+const DEFERRED_PATHS := [
+	"res://src/world/world.gd",
+	"res://src/combat/combat.gd",
+	"res://src/build/build.gd",
+	"res://src/presentation/presentation.gd",
+	"res://src/ui/hud.gd",
+	"res://src/core/run_state.gd",
+	"res://src/movement/player_ball.gd",
+	"res://src/ui/class_card.gd",
+	"res://src/ui/camp_menu.gd",
+	"res://src/ui/help_page.gd",
+	"res://src/ui/settings_pages.gd",
+	"res://src/ui/ending_sequence.gd",
+	"res://src/world/victory_lap.gd",
+]
+const FRAMES_MAX := 6000
+
+var _t := T.new("staged_menu_boot_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	# 1. Fresh-process static closure guard on main.tscn.
+	var scene := load("res://main.tscn") as PackedScene
+	_t.check("main.tscn loads cleanly", scene != null)
+	for path in DEFERRED_PATHS:
+		_t.check("main.tscn does not statically preload %s" % path.get_file(),
+			not ResourceLoader.has_cached(path), path)
+
+	# 2. Staged menu-first boot: menu becomes ready BEFORE gameplay graph loads.
+	var game := scene.instantiate()
+	game.staged_boot_override = true
+	game.ground_behind_menu = false
+	var tmp_dir := "user://staged-boot-test-%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(tmp_dir)
+	game.storage_dir = tmp_dir
+	game.set_meta(&"intro_hold", true)
+	root.add_child(game)
+	await game.prepare()
+	await process_frame
+
+	_t.check("menu reports ready after staged prepare", game.menu_ready())
+	_t.eq("staged boot lands on title", game.flow.state_name(), "title")
+	_t.check("gameplay is not ready yet at MENU_READY", not game.gameplay_ready())
+	_t.check("world.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/world/world.gd"))
+	_t.check("combat.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/combat/combat.gd"))
+	_t.check("presentation.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/presentation/presentation.gd"))
+	_t.check("hud.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/ui/hud.gd"))
+
+	var start_btn: Button = game.screens.button_for("start")
+	var settings_btn: Button = game.screens.button_for("settings")
+	var help_btn: Button = game.screens.button_for("help")
+	_t.check("title Play, Settings, Help buttons are visible at MENU_READY",
+		start_btn != null and start_btn.visible and not start_btn.disabled
+		and settings_btn != null and settings_btn.visible
+		and help_btn != null and help_btn.visible)
+
+	# 3. Settings and Help work immediately while gameplay is still loading.
+	game.screen_key(KEY_S)
+	_t.check("Settings opens immediately before gameplay is ready", game.screens.settings_open())
+	game.screens.toggle_settings()
+	_t.check("Settings closes cleanly", not game.screens.settings_open())
+
+	game.screen_key(KEY_H)
+	_t.check("Help opens immediately before gameplay is ready", game.screens.help_open())
+	game.screens.toggle_help()
+	_t.check("Help closes cleanly", not game.screens.help_open())
+
+	# 4. Pressing Play before gameplay is ready holds Play cleanly and shows player-facing status.
+	var pressed_early: bool = not game.gameplay_ready()
+	_t.check("gameplay still loading when early Play is pressed", pressed_early)
+	game.screen_key(KEY_SPACE)
+	await process_frame
+	_t.check("early Play stays on title and queues play_pending",
+		game.flow.state_name() == "title" and game.play_pending(),
+		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])
+	start_btn = game.screens.button_for("start")
+	_t.check("early Play disables button with player-facing preparing label",
+		start_btn != null and start_btn.disabled and start_btn.text.contains("Preparing"),
+		start_btn.text if start_btn != null else "null")
+
+	# 5. Background loader + incremental setup completes and automatically honours the queued Play.
+	var frames := 0
+	while not game.gameplay_ready() and frames < FRAMES_MAX:
+		await process_frame
+		frames += 1
+	await process_frame
+
+	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)
+	_t.check("every core gameplay module is wired after background load",
+		game.world != null and game.combat != null and game.build != null
+		and game.presentation != null and game.hud != null
+		and game.player != null and game.camera != null
+		and game.ctx != null and game.ctx.terrain != null and game.ctx.spawner != null)
+	_t.check("queued early Play automatically enters class_select once ready",
+		game.flow.state_name() == "class_select" and not game.play_pending(),
+		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])
+
+	# 6. Picking a pilot after staged boot enters Stage 1 cleanly.
+	game.ctx.calm = true
+	game.flow.choose_class(0)
+	for _i in 4:
+		await physics_frame
+	_t.eq("pilot pick after staged boot enters stage", game.flow.state_name(), "stage")
+	_t.eq("stage 1 is active", int(game.run.stage), 1)
+	_t.check("player ball is unfrozen in stage 1", not game.player.frozen())
+
+	# 7. Constant-sync guard for copied lightweight menu strings.
+	var screens_script: Script = load("res://src/ui/screens.gd") as Script
+	var field_notes_script: Script = load("res://src/ui/field_notes.gd") as Script
+	var player_fx_script: Script = load("res://src/presentation/player_fx.gd") as Script
+	var camp_scrapbook_script: Script = load("res://src/ui/camp_scrapbook.gd") as Script
+	_t.eq("Screens.TITLE_OBJECTIVE matches FieldNotes.OBJECTIVE",
+		String(screens_script.get("TITLE_OBJECTIVE")), String(field_notes_script.get("OBJECTIVE")))
+	_t.eq("Screens.KEEP_CLEAR_GROUP matches PlayerFx.KEEP_GROUP",
+		String(screens_script.get("KEEP_CLEAR_GROUP")), String(player_fx_script.get("KEEP_GROUP")))
+	_t.eq("Screens.CAMP_LINE_GROUP matches CampScrapbook.LINE_GROUP",
+		String(screens_script.get("CAMP_LINE_GROUP")), String(camp_scrapbook_script.get("LINE_GROUP")))
+
+	game.free()
+	await process_frame
+	_cleanup_dir(tmp_dir)
+	quit(_t.verdict())
+
+
+func _cleanup_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for file in dir.get_files():
+		dir.remove(file)
+	for sub in dir.get_directories():
+		_cleanup_dir(path.path_join(sub))
+	DirAccess.remove_absolute(path)
