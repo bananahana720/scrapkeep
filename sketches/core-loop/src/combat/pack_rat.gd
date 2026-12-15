@@ -43,6 +43,7 @@ func _mask(frame: bool) -> void:
 		_cast([Vector2(0.08, 0.34), Vector2(0.55, 0.48), Vector2(0.48, 0.1), Vector2(0.23, 0.06),
 			Vector2(0.12, 0.15)], 0.7, 0.76, GLASS, 0.21, BRASS)
 		_cast(_ring(0.27, 0.234, 0.057, 0.119, 6), 0.75, 0.78, RUBBER)
+		_cast(_ring(0.32, 0.29, 0.054, 0.046, 6), 0.755, 0.80, BONE)
 		_cast([Vector2(0.025, 0.58), Vector2(0.57, 0.74), Vector2(0.62, 0.49), Vector2(0.09, 0.31)],
 			0.43, 0.76, BLUE, 0.19, EDGE)
 		_cast([Vector2(0.04, 0.01), Vector2(0.48, 0.1), Vector2(0.41, -0.16), Vector2(0.18, -0.23)],
@@ -101,6 +102,18 @@ func _claws() -> ArrayMesh:
 	for height in [-0.21, -0.04, 0.13]:
 		_cast(_ring(0.0, height, 0.31, 0.084), -0.56, 0.12, OCHRE, 0.18, BRASS)
 	_cast(_ring(0.0, -0.43, 0.61, 0.31), -0.42, 0.41, RUBBER, 0.22, IRON)
+	# A tapered, jointed cable shares the yoke draw and pivots behind the hips.
+	_side = 1.0
+	_cast(_ring(0.0, -0.42, 0.13, 0.13, 6), -1.19, -0.34, IRON)
+	_cast(_ring(0.0, -0.42, 0.15, 0.15, 6), -1.18, -1.01, BRASS)
+	var cable := _points.size()
+	_cast(_ring(0.0, -0.42, 0.082, 0.082, 6), -1.82, -1.15, STEEL)
+	_cast(_ring(0.0, -0.42, 0.115, 0.115, 6), -1.91, -1.69, OCHRE, 0.18, BRASS)
+	var joint := Vector3(0.0, -0.42, 1.15)
+	var bend := Basis(Vector3.RIGHT, -0.52)
+	for index in range(cable, _points.size()):
+		_points[index] = joint + bend * (_points[index] - joint)
+		_normals[index] = bend * _normals[index]
 	var shoulders := _points.size()
 	for side in [-1.0, 1.0]:
 		_side = side
@@ -120,8 +133,8 @@ func _reach(shoulders: int, lead: float) -> Array:
 		var side := signf(points[index].x)
 		var direction := side * lead
 		var pivot := Vector3(0.61 * side, -0.12, 0.0)
-		var swing := Basis(Vector3.RIGHT, 0.94 * direction)
-		points[index] = pivot + swing * (points[index] - pivot) + Vector3(0.16 * side, 0.14 * direction, -0.16 * direction)
+		var swing := Basis(Vector3.RIGHT, 1.08 * direction)
+		points[index] = pivot + swing * (points[index] - pivot) + Vector3(0.23 * side, 0.22 * direction, -0.22 * direction)
 		normals[index] = swing * normals[index]
 	return _expression(points, normals)
 

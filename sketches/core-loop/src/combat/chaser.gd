@@ -144,7 +144,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		"use_vertex_color": true,
 		"mask_reaction": true,
 		"tex_scale": 0.5,
-		"roughness": 0.27,
+		"roughness": 0.36,
 		"metallic": 0.1,
 		"specular": 0.75,
 	})
@@ -228,7 +228,7 @@ static func _parts() -> Array:
 		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
 			"use_vertex_color": true,
 			"use_painted_tex": false,
-			"metallic": 0.29,
+			"metallic": 0.52,
 			"roughness": 0.21,
 			"specular": 0.82,
 		})
@@ -782,7 +782,7 @@ func _pose() -> void:
 		var trail := 1.0 - pull if state == State.LUNGE and windup_pose_enabled else 0.0
 		_boots.pose(dt, global_position, run, pull, trail, EnemyMotion.motion_scale)
 		shift += _boots.weight
-		bank = _boots.weight.x * 0.7
+		bank = _boots.bank
 		ears = _boots.ears
 	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0 and ears == Transform3D.IDENTITY:
 		if _parts_off_rest:
@@ -802,7 +802,7 @@ func _pose() -> void:
 			"ChaserFin":
 				node.transform = body_pose * rest * ears * Transform3D(Basis(Vector3.RIGHT, flare), Vector3.ZERO)
 			_:
-				node.transform = rest.translated(_boots.weight) if _boots != null else rest
+				node.transform = _boots.shoulders * rest if _boots != null else rest
 
 
 func cue_state() -> String:
@@ -849,9 +849,12 @@ func _paint_cue() -> void:
 	var energy := PLATE_GLOW_LIVE * swing
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, emit_c, energy)
 	if _material != null:
-		_material.emission_enabled = true
-		_material.emission = emit_c
-		_material.emission_energy_multiplier = energy
+		if not _material.emission_enabled:
+			_material.emission_enabled = true
+		if _material.emission != emit_c:
+			_material.emission = emit_c
+		if not is_equal_approx(_material.emission_energy_multiplier, energy):
+			_material.emission_energy_multiplier = energy
 
 
 func _apply_rest_look() -> void:
