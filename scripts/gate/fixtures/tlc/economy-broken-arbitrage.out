@@ -1,0 +1,170 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 63 and seed -7980583483111039611 with 4 workers on 32 cores with 13355MB heap and 64MB offheap memory [pid: 1921258] (Linux 7.3.6-17-omarchy amd64, Arch Linux 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /tmp/tmp.8sjmcUs3Dl/EconomyTransaction.tla
+Parsing file /tmp/Integers.tla
+Parsing file /tmp/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module EconomyTransaction
+Starting... (2026-12-15 00:49:30)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-15 00:49:30.
+Error: Invariant NoInfiniteArbitrage is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ overtimePaidCount = 0
+/\ docUsed = 0
+/\ stageStartWealth = 6
+/\ docTruth = [overtimeSigned |-> FALSE, overtimeSettled |-> FALSE, auctionSpent |-> FALSE]
+/\ auctionSpent = FALSE
+/\ doc = [ stage |-> 1,
+  cogs |-> 0,
+  scrap |-> 0,
+  parts |-> 0,
+  ingots |-> 0,
+  cores |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE ]
+/\ scrap = 2
+/\ rerollsLeft = 1
+/\ inShop = FALSE
+/\ snap = [ stage |-> 1,
+  cogs |-> 2,
+  scrap |-> 2,
+  parts |-> 1,
+  ingots |-> 0,
+  cores |-> 1,
+  carriedCore |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE,
+  overtimePaidCount |-> 0,
+  auctionCount |-> 0,
+  stageStartWealth |-> 6,
+  stageExternalGain |-> 0 ]
+/\ stockAuxRng = 0
+/\ stage = 1
+/\ parts = 1
+/\ carriedCore = 0
+/\ cores = 1
+/\ triClosed = FALSE
+/\ overtimeSettled = FALSE
+/\ overtimeSigned = FALSE
+/\ last = "Init"
+/\ cogs = 2
+/\ shopRng = 0
+/\ ingots = 0
+/\ stockShopRng = 0
+/\ auxRng = 0
+/\ shelfSold = FALSE
+/\ stockSaved = FALSE
+/\ stageExternalGain = 0
+/\ auctionCount = 0
+
+State 2: <EnterShop line 144, col 3 to line 159, col 54 of module EconomyTransaction>
+/\ overtimePaidCount = 0
+/\ docUsed = 0
+/\ stageStartWealth = 6
+/\ docTruth = [overtimeSigned |-> FALSE, overtimeSettled |-> FALSE, auctionSpent |-> FALSE]
+/\ auctionSpent = FALSE
+/\ doc = [ stage |-> 1,
+  cogs |-> 0,
+  scrap |-> 0,
+  parts |-> 0,
+  ingots |-> 0,
+  cores |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE ]
+/\ scrap = 2
+/\ rerollsLeft = 1
+/\ inShop = TRUE
+/\ snap = [ stage |-> 1,
+  cogs |-> 2,
+  scrap |-> 2,
+  parts |-> 1,
+  ingots |-> 0,
+  cores |-> 1,
+  carriedCore |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE,
+  overtimePaidCount |-> 0,
+  auctionCount |-> 0,
+  stageStartWealth |-> 6,
+  stageExternalGain |-> 0 ]
+/\ stockAuxRng = 0
+/\ stage = 1
+/\ parts = 1
+/\ carriedCore = 0
+/\ cores = 1
+/\ triClosed = FALSE
+/\ overtimeSettled = FALSE
+/\ overtimeSigned = FALSE
+/\ last = "Step"
+/\ cogs = 2
+/\ shopRng = 0
+/\ ingots = 0
+/\ stockShopRng = 0
+/\ auxRng = 0
+/\ shelfSold = FALSE
+/\ stockSaved = TRUE
+/\ stageExternalGain = 0
+/\ auctionCount = 0
+
+State 3: <SellPart line 192, col 3 to line 202, col 54 of module EconomyTransaction>
+/\ overtimePaidCount = 0
+/\ docUsed = 0
+/\ stageStartWealth = 6
+/\ docTruth = [overtimeSigned |-> FALSE, overtimeSettled |-> FALSE, auctionSpent |-> FALSE]
+/\ auctionSpent = FALSE
+/\ doc = [ stage |-> 1,
+  cogs |-> 0,
+  scrap |-> 0,
+  parts |-> 0,
+  ingots |-> 0,
+  cores |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE ]
+/\ scrap = 2
+/\ rerollsLeft = 1
+/\ inShop = TRUE
+/\ snap = [ stage |-> 1,
+  cogs |-> 2,
+  scrap |-> 2,
+  parts |-> 1,
+  ingots |-> 0,
+  cores |-> 1,
+  carriedCore |-> 0,
+  overtimeSigned |-> FALSE,
+  overtimeSettled |-> FALSE,
+  auctionSpent |-> FALSE,
+  overtimePaidCount |-> 0,
+  auctionCount |-> 0,
+  stageStartWealth |-> 6,
+  stageExternalGain |-> 0 ]
+/\ stockAuxRng = 0
+/\ stage = 1
+/\ parts = 0
+/\ carriedCore = 0
+/\ cores = 1
+/\ triClosed = FALSE
+/\ overtimeSettled = FALSE
+/\ overtimeSigned = FALSE
+/\ last = "Step"
+/\ cogs = 5
+/\ shopRng = 0
+/\ ingots = 0
+/\ stockShopRng = 0
+/\ auxRng = 0
+/\ shelfSold = FALSE
+/\ stockSaved = TRUE
+/\ stageExternalGain = 0
+/\ auctionCount = 0
+
+81 states generated, 40 distinct states found, 20 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 3 (minimum is 0, the maximum 6 and the 95th percentile is 6).
+Finished in 00s at (2026-12-15 00:49:30)

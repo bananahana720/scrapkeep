@@ -42,28 +42,38 @@ describe("auditFormalSync", () => {
   it("detects synced models, drifted covered files, and missing coverage sync commits", () => {
     const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-formal-audit-"));
     try {
-      const refs = path.join(tmp, ".agents", "skills", "scrapkeep-verify-formal", "references");
-      mkdirSync(refs, { recursive: true });
+      const formalDir = path.join(tmp, "sketches", "core-loop", "formal");
+      mkdirSync(formalDir, { recursive: true });
       writeFileSync(
-        path.join(refs, "synced.md"),
-        "Covers `sketches/core-loop/src/core/flow.gd`.\nSynced at `abcdef1234`.\n",
-        "utf8",
-      );
-      writeFileSync(
-        path.join(refs, "drifted.md"),
-        "Covers `sketches/core-loop/src/combat/bolts.gd`.\nSynced at `1111111111`.\n",
-        "utf8",
-      );
-      writeFileSync(
-        path.join(refs, "nosync.md"),
-        "Covers `sketches/core-loop/src/core/progress.gd`.\nNo commit hash here.\n",
+        path.join(formalDir, "sync-manifest.json"),
+        JSON.stringify(
+          {
+            m_synced: {
+              spec: "A.tla",
+              sync: "abcdef1234",
+              files: ["sketches/core-loop/src/core/flow.gd"],
+            },
+            m_drifted: {
+              spec: "B.tla",
+              sync: "1111111111",
+              files: ["sketches/core-loop/src/combat/bolts.gd"],
+            },
+            m_nosync: {
+              spec: "C.tla",
+              sync: null,
+              files: ["sketches/core-loop/src/core/progress.gd"],
+            },
+          },
+          null,
+          2,
+        ),
         "utf8",
       );
 
       const mockRows = {
-        m_synced: { spec: "A.tla", coverage: "references/synced.md" },
-        m_drifted: { spec: "B.tla", coverage: "references/drifted.md" },
-        m_nosync: { spec: "C.tla", coverage: "references/nosync.md" },
+        m_synced: { spec: "A.tla" },
+        m_drifted: { spec: "B.tla" },
+        m_nosync: { spec: "C.tla" },
       };
 
       const res = auditFormalSync(tmp, {

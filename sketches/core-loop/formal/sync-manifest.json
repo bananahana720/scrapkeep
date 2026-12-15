@@ -128,5 +128,15 @@
       "sketches/core-loop/src/combat/combat.gd",
       "sketches/core-loop/src/combat/weapon_driver.gd"
     ]
+  },
+  "economy-transaction-safe": {
+    "spec": "EconomyTransaction.tla",
+    "sync": "215df6ee8f1b5ad2dc20f6f19d6dee63ae3bf177",
+    "files": [
+      "sketches/core-loop/src/build/fabricators.gd",
+      "sketches/core-loop/src/build/shop.gd",
+      "sketches/core-loop/src/core/run_state.gd",
+      "sketches/core-loop/src/world/trade_pockets.gd"
+    ]
   }
 }

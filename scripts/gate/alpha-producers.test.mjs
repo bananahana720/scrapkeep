@@ -250,11 +250,15 @@ test("words-on-screen-receipt buildAlphaReceipt, summarizeAllModels, and release
   assert.equal(wordsMissedFilmPlant.pass, false);
   assert.equal(wordsMissedFilmPlant.plant_caught, false);
 
+  const modelCount = Object.keys(MODEL_ROWS).length;
   const allModels = Object.fromEntries(Object.keys(MODEL_ROWS).map((id) => [id, makeSubReceipt()]));
   const modelsOk = summarizeAllModels(allModels, HEAD);
   assert.equal(modelsOk.pass, true);
   assert.equal(modelsOk.plant_caught, true);
-  assert.match(modelsOk.measured, /11 of 11 TLA\+ formal models passed live TLC/);
+  assert.match(
+    modelsOk.measured,
+    new RegExp(`${modelCount} of ${modelCount} TLA\\+ formal models passed live TLC`),
+  );
 
   const missingMutant = {
     ...allModels,
