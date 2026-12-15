@@ -90,3 +90,28 @@ warden_look.gd	BoxMesh	Jaws/*/MeshInstance3D	code	-	the Warden's jaw plates and 
 warden_kit.gd	*	CharacterBody3D/WardenKit/MeshInstance3D	code	-	the Warden family kit on the clamp (warden_kit.gd header: reactor stacks, hive cells, mind arm); visual audit may reclassify
 crew_lamp_field.gd	SphereMesh	Node3D/CrewLamps	code	-	crew lamp eyes (W1-83): one multimesh of glowing spheres that brighten through the wind-up, a mark meant to be a shape
 game.gd	QuadMesh	WorldLook/NightDress/Glow	code	-	Dam Night Shift lamp glows (world_look.gd NightShift.Dress._card): a soft sodium lighting card at each floodlight mast's lamp, only on a Night Shift dam; the mast is camp_lamp_post.glb
+bet_crate.gd	CylinderMesh	Interact/dam_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+bet_crate.gd	CylinderMesh	Interact/flume_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+bet_crate.gd	CylinderMesh	Interact/pit_bet_crate/BetStatusLantern	code	-	tapered status light above the crate changes with the bet
+brindle_shower.gd	QuadMesh	RoutScooter/BrindleShower/MultiMeshInstance3D	code	-	the defeat burst shader animates a spray of fragments
+cracked_cache.gd	CapsuleMesh	Interact/find_pit_drill_seep/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state
+cracked_cache.gd	CapsuleMesh	Interact/find_pit_hoist_radio/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state
+cracked_cache.gd	CapsuleMesh	Interact/relic_cache/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state
+cracked_cache.gd	CapsuleMesh	Interact/risk_flume_rim_bend/CacheRimGlow	code	-	emissive strip across the cache rim shows the seal state
+game.gd	BoxMesh	Stage/DigScenery/lamp_posts	code	-	dig_scenery.gd fits square iron posts and caps between each mine lamp rail and the ground
+grapple_sockets.gd	QuadMesh	GrappleSockets/FieldSocket/Glow	code	-	additive billboard lights up the active grapple socket
+grapple_sockets.gd	QuadMesh	GrappleSockets/Node3D/Glow	code	-	additive billboard lights up the active grapple socket
+impact_spray.gd	QuadMesh	PresentationFx/ImpactSpray/MultiMeshInstance3D	code	-	instanced sparks animated by the impact spray shader
+mine_gallery.gd	BoxMesh	DigFx/MineGallery/ColdAir	code	-	shader volume for mist in the mine gallery
+mine_gallery.gd	BoxMesh	DigFx/MineGallery/LightShafts	code	-	shader volumes for beams under vents and lamps
+mine_gallery.gd	SphereMesh	DigFx/MineGallery/BucketLight	code	-	moving light volumes below the ore cars and cages
+mine_gallery.gd	SphereMesh	DigFx/MineGallery/GantryLight	code	-	depth-clipped pools of light from the mine gantry
+none	BoxMesh	EnemyTreads	code	-	salvage_cast.gd attaches four shadow projections per rig directly to the viewport
+pickup_flight.gd	QuadMesh	PresentationFx/PickupFlight/Traces	code	-	shader ribbons trail flying pickups
+rim_cut.gd	BoxMesh	DigScenery/RimCut/DustShafts	code	-	instanced shader volumes for sunlight in airborne dust
+rim_cut.gd	BoxMesh	DigScenery/RimCut/VaultHaze	code	-	shader volume for haze inside the quarry vault
+rim_cut.gd	SphereMesh	DigScenery/RimCut/WorkLights	code	-	depth-clipped light projected from the quarry lamps
+rim_cut.gd	SphereMesh	RimCut/LeadSkip/Headlight	code	-	depth-clipped light following the ore train
+roll_contact.gd	BoxMesh	Node3D/PresentationFx/RollContact	code	-	projection volume for the shadow under the rolling ball
+roll_glass.gd	SphereMesh	Juice/MeshInstance3D/RollGlass	code	-	transparent coating carries the moving highlights and pilot mark over the rolling shell
+roll_track.gd	BoxMesh	Node3D/PresentationFx/RollTrack	code	-	projection volumes stamp the short-lived track behind the ball
