@@ -197,17 +197,26 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	display._process(1.0)
 	_t.near("the gaze waits for Play", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.check("the painted fox has a matching portrait", display.deck_opening())
-	display.unseal_deck(0.25)
-	display.frame()
-	_t.near("the iris opens at the painted eye scale", display.camera.fov, 11.4, 0.01)
-	display.unseal_deck(0.6)
-	display.frame()
-	_t.check("the lens widens as the iris crosses the cockpit", display.camera.fov > 15.0 and display.camera.fov < 23.0)
-	display.unseal_deck(1.0)
-	display.frame()
-	_t.near("the lens settles before the card clears", display.camera.fov, display.COCKPIT_FOV, 0.01)
-	display.release_intro()
 	for hz in [60, 90, 120]:
+		display.intro_hold = true
+		display.unseal_deck(0.6)
+		display.frame()
+		_t.near("the iris holds the painted eye scale", display.camera.fov, 11.4, 0.01)
+		_t.near("the print matches the poster through the wipe", ink.get_shader_parameter("poster"), 1.0, 0.001)
+		display.unseal_deck(1.0)
+		display.release_intro()
+		var last := 11.4
+		var gradual := true
+		for tick in hz * 2:
+			display._process(1.0 / hz)
+			var lens: float = display.camera.fov
+			gradual = gradual and lens >= last and lens - last < 26.0 / hz
+			last = lens
+			if tick == hz:
+				_t.check("the cockpit holds intermediate scale at %d Hz" % hz, lens > 16.0 and lens < 22.0, str(lens))
+		_t.check("no jump in the pullback at %d Hz" % hz, gradual)
+		_t.near("the full cockpit settles at %d Hz" % hz, last, display.COCKPIT_FOV, 0.01)
+		_t.near("the print follows the moving pilot", ink.get_shader_parameter("poster"), 0.0, 0.001)
 		portrait.advance(0.0, false, 0.0)
 		for tick in hz:
 			portrait.advance(1.0 / hz, true, 0.0)

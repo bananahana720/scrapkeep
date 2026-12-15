@@ -21,7 +21,7 @@ varying vec4 veil;
 
 void vertex() {
 	veil = COLOR;
-	if (beat < 0.96) {
+	if (beat < 1.32) {
 		VERTEX.y += (UV.y - 0.5) * height;
 		UV.y = UV.y * 2.0 - 0.5;
 	}
@@ -35,14 +35,14 @@ vec4 enamel(vec4 metal, vec2 paper, float heat) {
 	gold += (1.0 - smoothstep(0.49, 0.50, cut)) * vec3(0.04, 0.11, 0.13);
 	gold += crown * vec3(0.05, 0.075, 0.055);
 	gold = mix(gold, vec3(1.0, 0.98, 0.77), max(bevel, heat));
-	float sweep = cut * 0.15 + paper.x - (beat - 0.98) * 2.5;
+	float sweep = cut * 0.15 + paper.x - (beat - 1.43) * 1.64;
 	gold += (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.36, 0.44, 0.35);
 	vec3 rim = mix(vec3(0.035, 0.095, 0.12), vec3(0.81, 0.32, 0.14), smoothstep(0.18, 0.53, metal.r));
 	return vec4(mix(rim, gold, face), metal.a);
 }
 
 void fragment() {
-	if (beat >= 0.96) {
+	if (beat >= 1.32) {
 		COLOR = enamel(texture(TEXTURE, UV), UV, impact);
 	} else {
 		vec2 point = UV * vec2(900.0, 240.0);
@@ -52,19 +52,19 @@ void fragment() {
 			float plate = cell + float(offset);
 			if (plate < 0.0 || plate > 8.0) continue;
 			float order = 2.0 * min(plate, 8.0 - plate) + step(4.5, plate);
-			float age = beat - order * 0.052;
+			float age = beat - order * 0.078 - step(7.5, order) * 0.065;
 			if (age <= 0.0) continue;
 			float side = mod(plate, 2.0) * 2.0 - 1.0;
-			float drop = 1.0 - smoothstep(0.0, 0.33, age);
-			float recoil = 1.0 - smoothstep(0.0, 0.094, abs(age - 0.365));
+			float drop = 1.0 - smoothstep(0.0, 0.46, age);
+			float recoil = 1.0 - smoothstep(0.0, 0.114, abs(age - 0.51));
 			float angle = side * (drop * 0.64 - recoil * 0.085);
 			vec2 pivot = vec2(121.0 + plate * 80.0, 119.0);
 			vec2 local = point - pivot - vec2((plate - 4.0) * 7.0, side * 165.0) * drop;
 			local.y += side * recoil * 7.0;
 			local = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * local;
 			if (abs(local.y) > 86.0 || abs(local.x) > 75.0) continue;
-			float turn = side * (0.95 * (1.0 - smoothstep(0.07, 0.365, age)) - 0.25 * recoil);
-			vec2 thickness = vec2(32.0 * turn, 9.0 * abs(turn));
+			float turn = side * (0.95 * (1.0 - smoothstep(0.12, 0.51, age)) - 0.25 * recoil);
+			vec2 thickness = vec2(41.0 * turn, 12.0 * abs(turn));
 			float width = sqrt(1.0 - turn * turn);
 			for (int layer = 0; layer <= 5; layer++) {
 				if (layer > 0 && abs(turn) < 0.03) break;
@@ -80,8 +80,8 @@ void fragment() {
 					if (layer == 0) {
 						stamp = enamel(metal, paper, max(drop, impact));
 					} else {
-						float light = 1.0 - smoothstep(-16.0, -9.0, slice.y - 0.23 * slice.x);
-						vec3 copper = mix(vec3(0.49, 0.15, 0.06), vec3(0.99, 0.64, 0.21), light);
+						float light = 1.0 - smoothstep(-16.0, -9.0, slice.y - 0.23 * slice.x + 54.0 * abs(turn) - 29.0);
+						vec3 copper = mix(vec3(0.66, 0.21, 0.06), vec3(0.99, 0.64, 0.21), light);
 						stamp = vec4(mix(copper, vec3(0.035, 0.095, 0.12), depth * depth), metal.a);
 					}
 				}
@@ -125,17 +125,21 @@ class Sparks extends Control:
 
 	func _draw_haul() -> void:
 		var unit := Vector2.ONE * minf(size.x / 1600.0, size.y / 900.0)
-		var iron := Color("0a2029")
+		var iron := Color("071921")
+		var rig := unit * 1.34
 		var pulley := carriage_at()
 		var swing := sin(_clock * 2.4) * 0.072 + sin(_clock * 0.32 + 0.55) * 0.048
 		draw_set_transform(Vector2.ZERO, 0.0, unit)
 		draw_line(ANCHOR, ANCHOR + CABLE, iron, 5.0, true)
 		draw_line(ANCHOR + Vector2.DOWN * 11.0, ANCHOR + CABLE, iron, 2.0, true)
 		draw_line(pulley - CABLE * 0.08 + Vector2.UP, pulley + CABLE * 0.22 + Vector2.UP, Color("d58c49"), 1.5, true)
-		draw_set_transform((pulley + Vector2(3, 13)) * unit, swing, unit)
+		draw_set_transform((pulley + Vector2(3, 17)) * unit, swing, rig)
 		draw_texture_rect_region(_hoist, Rect2(-80, 0, 160, 112), Rect2(0, 112, 320, 224))
-		draw_set_transform(pulley * unit, CABLE.angle(), unit)
+		draw_polyline(PackedVector2Array([Vector2(13, 40), Vector2(33, 58), Vector2(38, 78), Vector2(29, 92)]), Color("ffb751"), 2.6, true)
+		draw_arc(Vector2(-4, 72), 22.0, -1.45, 0.15, 14, Color("ffd381"), 2.6, true)
+		draw_set_transform(pulley * unit, CABLE.angle(), rig)
 		draw_texture_rect_region(_hoist, Rect2(-80, -22, 160, 56), Rect2(0, 0, 320, 112))
+		draw_line(Vector2(-25, -4), Vector2(55, -4), Color("ffce72"), 2.8, true)
 		draw_set_transform(Vector2.ZERO)
 
 	func _draw() -> void:

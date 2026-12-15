@@ -1,8 +1,9 @@
 extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const STRIKE_S := 0.83
-const OPEN_S := STRIKE_S + 0.5
+const STRIKE_S := 1.22
+const OPEN_S := STRIKE_S + 0.91
+const BURST_S := 1.36
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -32,10 +33,10 @@ void fragment() {
 	vec2 cell = fract(vec2(paper.x + paper.y, paper.x - paper.y) / 9.0) - 0.5;
 	float shade = smoothstep(0.0, 0.32, ink.g) * (1.0 - smoothstep(0.32, 0.8, ink.g));
 	ink *= 1.0 - shade * 0.31 * (1.0 - smoothstep(0.035, 0.095, dot(cell, cell)));
-	ink *= mix(vec3(0.46, 0.61, 0.67), vec3(1.0), daylight);
+	ink *= mix(vec3(0.31, 0.43, 0.52), vec3(1.0), daylight);
 	vec2 flare = (UV - hub) * vec2(1.1, 1.7);
 	ink += heat * vec3(1.0, 0.56, 0.14) * max(0.0, 1.0 - length(flare) * 3.0);
-	float edge = length((UV - vec2(0.60, 0.38)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
+	float edge = length((UV - vec2(0.59, 0.46)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
 	float rim = 1.0 - smoothstep(0.0, 0.012, abs(edge - 0.008));
 	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim);
 	ink += vec3(0.48, 0.72, 0.64) * (1.0 - smoothstep(0.0, 0.003, abs(edge)));
@@ -130,9 +131,9 @@ func _process(delta: float) -> void:
 	_sparks.advance(delta)
 	if _pull >= 0.0:
 		_pull += minf(delta, 1.0 / 30.0)
-		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.37, _pull))
+		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.69, _pull))
 		_print.set_shader_parameter("draw_back", smoothstep(0.29, STRIKE_S + 0.09, _pull))
-		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S - 0.19, STRIKE_S + 0.12, _pull))
+		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S + 0.06, STRIKE_S + 0.49, _pull))
 		_print.set_shader_parameter("heat", impact)
 		_shine.set_shader_parameter("beat", _pull)
 		_shine.set_shader_parameter("impact", impact)
@@ -144,13 +145,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_processing():
 		return
-	if _pull < STRIKE_S + 0.65:
+	if _pull < STRIKE_S + BURST_S:
 		_strike()
 
 
 func _strike() -> void:
 	var hub := _hub()
-	var burst := clampf((_pull - STRIKE_S + 0.055) / 0.7, 0.0, 1.0)
+	var burst := clampf((_pull - STRIKE_S + 0.015) / BURST_S, 0.0, 1.0)
 	var charge := smoothstep(0.0, STRIKE_S, _pull)
 	var radius := _title.size.y * (0.29 + 0.25 * charge + sqrt(burst))
 	var gold := Color("ffc252", 1.0 - smoothstep(0.0, 0.58, burst))
@@ -161,15 +162,15 @@ func _strike() -> void:
 		var angle := turn + TAU * side / 3.0
 		draw_arc(hub, radius, angle, angle + 1.86, 32, gold, 4.0, true)
 		draw_arc(hub, radius * 0.85, angle, angle + 1.26, 24, gold, 1.5, true)
-	if _pull < 0.62:
-		var core := radius * (1.0 - smoothstep(0.36, 0.62, _pull))
+	if _pull < 0.92:
+		var core := radius * (1.0 - smoothstep(0.54, 0.92, _pull))
 		draw_circle(hub, core * 0.68, Color("0b252c"), true, -1.0, true)
 		draw_circle(hub, core * 0.52, gold, false, 5.0, true)
 		draw_circle(hub, core * 0.31, Color("fff3bd"), true, -1.0, true)
 	if burst <= 0.0:
 		return
 	var spread := sqrt(burst)
-	var flash := 1.0 - smoothstep(0.06, 0.55, burst)
+	var flash := 1.0 - smoothstep(0.06, 0.79, burst)
 	if flash > 0.0:
 		for index in 24:
 			var angle := TAU * (index + 0.35 * sin(index * 11.0)) / 24.0

@@ -82,26 +82,33 @@ func _logo_arrival() -> void:
 		var opened := 0.0
 		var clear_space := true
 		var lit := true
-		for tick in hz * 2:
+		var dim := true
+		var afterglow := false
+		for tick in hz * 3:
 			reveal._process(step)
 			var time: float = (tick + 1) * step
 			if strike == 0.0 and logo.material.get_shader_parameter("impact") > 0.98:
 				strike = time
+			if time <= 1.25:
+				dim = dim and poster.material.get_shader_parameter("daylight") < 0.01
+			if tick == roundi(1.65 * hz):
+				afterglow = poster.material.get_shader_parameter("heat") > 0.25
 			if reveal.holding():
 				var bounds := logo.get_transform() * printed
 				clear_space = clear_space and bounds.position.x >= 22 and bounds.end.x <= 626
 				peak = maxf(peak, logo.scale.x)
 				if strike > 0.0:
-					lit = lit and logo.scale.x >= 1.05 and poster.material.get_shader_parameter("daylight") > 0.6 \
+					lit = lit and logo.scale.x >= 1.05 and (time < 1.72 or poster.material.get_shader_parameter("daylight") > 0.98) \
 						and logo.material.get_shader_parameter("crown") == 0.0
 			else:
 				if opened == 0.0:
 					opened = time
 				reveal.unseal(minf(1.0, (time - opened) / Boot.FADE_S))
-		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 0.82 and strike <= 0.85, str(strike))
+		_t.check("the name punches forward on the flash at %d Hz" % hz, peak > start_scale * 1.24 and strike >= 1.20 and strike <= 1.24, str(strike))
 		_t.check("the strike clears both the edge and goggles at %d Hz" % hz, clear_space)
-		_t.check("the lit name holds for half a second at %d Hz" % hz, lit and opened - strike >= 0.49 and opened - strike <= 0.53, str(opened - strike))
-		_t.check("the iris clears by two seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 2.0)
+		_t.check("the portrait lights after the landing at %d Hz" % hz, dim and afterglow)
+		_t.check("the completed name holds through the burst at %d Hz" % hz, lit and opened - strike >= 0.89 and opened - strike <= 0.94, str(opened - strike))
+		_t.check("the iris clears within three seconds at %d Hz" % hz, not column.visible and Boot.GROUND_WAIT_S + Boot.FADE_S + 2.0 * step <= 3.0)
 		var menu := TextureRect.new()
 		TitleReveal.Wordmark.thump(menu, 0.0, true)
 		_t.check("the enamel lands at the menu's larger angle and scale at %d Hz" % hz, logo.material != null
