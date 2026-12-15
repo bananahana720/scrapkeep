@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Fall := preload("res://src/presentation/brindle_fall.gd")
+const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
 const Shower := preload("res://src/presentation/brindle_shower.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
@@ -61,6 +62,11 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var arm: Node3D = fall.get_node("Admiral/Port")
 	var eyes: Node3D = cap.get_node("Eyes")
 	var scrap: MultiMeshInstance3D = fall.get_node("ThrownPlating")
+	var wheel: MeshInstance3D = fall.get_node("FrontWheel")
+	var intact := true
+	var airborne := false
+	var turning := false
+	var previous := Basis.IDENTITY
 	var flinched := false
 	var shared_frame := false
 	var spreading := false
@@ -81,6 +87,14 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	for frame in 2 * hz:
 		fall.advance(tick)
 		var elapsed := (frame + 1) * tick
+		if elapsed < flight * 0.5:
+			intact = intact and not wheel.visible and wreck.get_child(0).visible
+		elif elapsed < flight and wheel.visible and not wreck.get_child(0).visible:
+			airborne = true
+		if elapsed > flight + 0.24 and elapsed < flight + 0.4:
+			turning = turning or (floods.visible and wheel.global_position.y > boss.arena.ground(wheel.global_position) + 1.0
+				and not wheel.global_basis.is_equal_approx(previous))
+		previous = wheel.global_basis
 		if elapsed < flight:
 			flinched = flinched or (arm.basis.y.y < -0.4 and eyes.scale.y > 1.2 and cap.global_position.y > start.y + 2.0)
 		if elapsed > flight and elapsed < flight + 0.2:
@@ -101,6 +115,26 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var end := wreck.global_position
 	var stamp: Dictionary = Rows.pieces("brindle_rout", short)[0]
 	var tag := "%d Hz %s" % [hz, "short" if short else "full"]
+	_report(tag + " wheels separate in flight and spin through the wave", intact and airborne and turning, str(wheel.global_position))
+	var scattered := true
+	var parked: Array[Vector3] = []
+	for label in ["FrontWheel", "RearWheel", "MotorHousing", "Deck", "Handlebars"]:
+		var part: MeshInstance3D = fall.get_node(label)
+		var point := part.global_position
+		var bottom := point.y + part.get_aabb().position.y
+		scattered = scattered and part.is_visible_in_tree() and absf(bottom - boss.arena.ground(point)) < 0.02
+		for other in parked:
+			scattered = scattered and point.distance_to(other) > 1.4
+		parked.append(point)
+	_report(tag + " five distinct scooter parts rest on the floor", scattered, str(parked))
+	var badge: Marker3D = cap.get_node("AnchorBadge")
+	var origin := camera.unproject_position(badge.global_position)
+	var screen := Vector2(1280, 720)
+	var linked := badge.is_in_group("brindle_anchor_badge")
+	for strand in 3:
+		linked = linked and Ceremony.ember_at(origin, screen, 0.0, strand).is_equal_approx(origin) and Ceremony.ember_at(origin, screen, 1.0, strand).is_equal_approx(screen * 0.5)
+		linked = linked and Ceremony.ember_at(origin, screen, 0.5, strand).y < origin.lerp(screen * 0.5, 0.5).y - 50.0
+	_report(tag + " sparks lift from the badge and meet at the crest", linked, str(origin))
 	_report(tag + " Brindle throws up his paws then goes limp", flinched and eyes.scale.y < 0.1 and absf(cap.global_basis.y.y) < 0.2, str(cap.global_basis.y))
 	_report(tag + " the pair share the shot without changing aim and the lens releases", shared_frame and is_equal_approx(camera.h_offset, 0.32)
 		and is_equal_approx(camera.v_offset, -0.14) and camera.global_transform == aim, str(camera.h_offset))
