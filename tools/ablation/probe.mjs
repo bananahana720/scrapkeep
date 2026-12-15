@@ -123,7 +123,7 @@ function spawnCommand(cmd, args, { cwd, env, timeoutMs }) {
 export function extractCandidateTests(patchText) {
   const tests = new Set();
   for (const line of String(patchText ?? "").split(/\r?\n/)) {
-    const match = /^diff --git a\/(.+?) b\/(.+?)\s*$/.exec(line);
+    const match = /^diff --git [a-z]\/(.+?) [a-z]\/(.+?)\s*$/.exec(line);
     if (!match) continue;
     const bPath = match[2];
     if (/^sketches\/core-loop\/tests\/[^/]+_test\.gd$/.test(bPath)) {
@@ -253,7 +253,7 @@ export function extractAddedPlantFlags(patchText) {
   const byFile = new Map();
   let currentFile = null;
   for (const line of String(patchText ?? "").split(/\r?\n/)) {
-    const header = /^diff --git a\/(.+?) b\/(.+?)\s*$/.exec(line);
+    const header = /^diff --git [a-z]\/(.+?) [a-z]\/(.+?)\s*$/.exec(line);
     if (header) {
       currentFile = header[2];
       continue;

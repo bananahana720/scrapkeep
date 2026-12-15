@@ -960,6 +960,32 @@ test("parseClaudeTranscript flags leaked pstack plugins, skills, and non-empty m
   assert.deepEqual(parseClaudeTranscript(cleanInit, { id: "B-T1-r1", cond: "B" }).leaks, []);
 });
 
+test("mnemonic git diff prefixes (c/ w/) are parsed by probe and canonicalized by sanitizeCodePatch", () => {
+  const mnemonicPatch = [
+    "diff --git c/sketches/core-loop/tests/beacon_cue_test.gd w/sketches/core-loop/tests/beacon_cue_test.gd",
+    "index 1111111..2222222 100644",
+    "--- c/sketches/core-loop/tests/beacon_cue_test.gd",
+    "+++ w/sketches/core-loop/tests/beacon_cue_test.gd",
+    "@@ -0,0 +1,2 @@",
+    "+# PLANT --plant-beacon -> [beacon check]",
+    "+extends SceneTree",
+  ].join("\n");
+  assert.deepEqual(extractCandidateTests(mnemonicPatch), [
+    "sketches/core-loop/tests/beacon_cue_test.gd",
+  ]);
+  assert.deepEqual(
+    extractAddedPlantFlags(mnemonicPatch).get("sketches/core-loop/tests/beacon_cue_test.gd"),
+    [{ flag: "--plant-beacon", check: "beacon check" }],
+  );
+  const cleaned = sanitizeCodePatch(mnemonicPatch, []);
+  assert.match(
+    cleaned,
+    /^diff --git a\/sketches\/core-loop\/tests\/beacon_cue_test\.gd b\/sketches\/core-loop\/tests\/beacon_cue_test\.gd/m,
+  );
+  assert.match(cleaned, /^--- a\/sketches\/core-loop\/tests\/beacon_cue_test\.gd/m);
+  assert.match(cleaned, /^\+\+\+ b\/sketches\/core-loop\/tests\/beacon_cue_test\.gd/m);
+});
+
 test("cli.mjs run rejects concurrency above 6", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scrapkeep-ablation-conc-"));
   try {

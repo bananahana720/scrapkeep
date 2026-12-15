@@ -617,11 +617,11 @@ export function findForbiddenLeaks(text, forbiddenPatterns = []) {
   return matches;
 }
 
-function isAllowedCodeDiffHeader(line) {
-  const match = /^diff --git a\/(.+?) b\/(.+?)\s*$/.exec(line);
-  if (!match) return false;
+function parseCodeDiffHeader(line) {
+  const match = /^diff --git [a-z]\/(.+?) [a-z]\/(.+?)\s*$/.exec(line);
+  if (!match) return null;
   const [, aPath, bPath] = match;
-  return [aPath, bPath].every(
+  const allowed = [aPath, bPath].every(
     (filePath) =>
       (filePath.startsWith("sketches/core-loop/") || filePath.startsWith("scripts/")) &&
       !filePath.endsWith(".md") &&
@@ -629,6 +629,7 @@ function isAllowedCodeDiffHeader(line) {
       !filePath.includes(".claude/") &&
       !filePath.includes(".codex/"),
   );
+  return allowed ? { aPath, bPath } : null;
 }
 
 export function sanitizeCodePatch(rawPatch, forbiddenPatterns = []) {
@@ -638,12 +639,21 @@ export function sanitizeCodePatch(rawPatch, forbiddenPatterns = []) {
 
   for (const line of normalized.split("\n")) {
     if (line.startsWith("diff --git ")) {
-      skipFile = !isAllowedCodeDiffHeader(line);
-      if (!skipFile) outLines.push(line);
+      const header = parseCodeDiffHeader(line);
+      skipFile = !header;
+      if (header) outLines.push(`diff --git a/${header.aPath} b/${header.bPath}`);
       continue;
     }
     if (skipFile) continue;
     if (line.startsWith("index ")) continue;
+    if (/^--- [a-z]\//.test(line)) {
+      outLines.push(`--- a/${line.slice(6)}`);
+      continue;
+    }
+    if (/^\+\+\+ [a-z]\//.test(line)) {
+      outLines.push(`+++ b/${line.slice(6)}`);
+      continue;
+    }
     outLines.push(line);
   }
 

@@ -324,7 +324,23 @@ async function runSingleReplicate({
       let diffText = "";
       let changedFiles = [];
       try {
-        diffText = runSync("git", ["diff", sha, "--", "sketches/core-loop/", "scripts/"], wtDir);
+        diffText = runSync(
+          "git",
+          [
+            "-c",
+            "diff.mnemonicPrefix=false",
+            "-c",
+            "diff.noprefix=false",
+            "diff",
+            "--no-ext-diff",
+            "--no-color",
+            sha,
+            "--",
+            "sketches/core-loop/",
+            "scripts/",
+          ],
+          wtDir,
+        );
         const names = runSync(
           "git",
           ["diff", "--name-only", sha, "--", "sketches/core-loop/", "scripts/"],
@@ -427,6 +443,33 @@ async function cmdRun(argv) {
   const authSrc = path.join(sourceCodexHome, "auth.json");
   if (!useClaude && !fs.existsSync(authSrc)) {
     throw new Error(`Missing Codex auth file at ${authSrc}`);
+  }
+
+  const condCount = Object.keys(prereg.conditions).length;
+  if (concurrency > condCount && specs.length > condCount) {
+    console.log(
+      `=== Starting Interleaved Pool (${specs.length} replicates, concurrency=${concurrency}): ${specs.map((x) => x.id).join(", ")} ===`,
+    );
+    await runPool(
+      specs.map(
+        (spec) => () =>
+          runSingleReplicate({
+            spec,
+            prereg,
+            ablationDir,
+            repoRoot,
+            authSrc,
+            godotBin,
+            timeoutMs,
+            transcriptsDir,
+            diffsDir,
+            metaDir,
+          }),
+      ),
+      concurrency,
+    );
+    console.log(`=== Finished Interleaved Pool ===`);
+    return 0;
   }
 
   const byBatch = new Map();
