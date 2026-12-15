@@ -71,6 +71,10 @@ var _wing_bones: Array[int] = []
 var _paw_bones: Array[int] = []
 var _chin: MeshInstance3D
 var _pose_clock := 0.0
+var _bank := 0.0
+var _pullout := false
+var _tails: Forge.Assembly
+var _beacon: StandardMaterial3D
 
 
 func _configure(threat: float) -> void:
@@ -117,6 +121,19 @@ func _build_tool() -> void:
 				mi.set_surface_override_material(surface, _material)
 			if part.name == "DiveChin":
 				_chin = mi
+				_beacon = mi.get_active_material(0).duplicate() as StandardMaterial3D
+				_beacon.emission = Palette.SODIUM
+				mi.set_surface_override_material(0, _beacon)
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = BoxMesh.new()
+		batch.instance_count = 4
+		_tails = Forge.Assembly.new(batch)
+		_tails.name = "SailTails"
+		_tails.material_override = Palette.solid(Palette.AMBER, 0.0, false)
+		_tails.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_visual_parent().add_child(_tails)
+		_pose()
 		return
 	_box(Vector3(3.2, 0.12, 0.7), Palette.CHARCOAL, Vector3(0.0, CREW_HALF + 0.4, 0.0), 0.0, _crew)
 	_cylinder(0.5, 0.9, Palette.RUST, Vector3(0.0, CREW_HALF + 0.1, 0.0), 0.0, _crew)
@@ -128,6 +145,26 @@ static func _parts() -> Dictionary:
 	})
 
 
+func _reset_tool_for_pool() -> void:
+	_bank = 0.0
+	_pose_clock = 0.0
+	_pullout = false
+	if _beacon != null:
+		_beacon.emission_enabled = false
+
+
+func _trail(index: int, side: float, sail: Basis, motion: float) -> void:
+	var tip := Vector3.UP * 1.5 + sail * Vector3(side * 1.56, 0.0, 0.02)
+	for segment in 2:
+		var wave := sin(_pose_clock * 17.0 + side - segment * 1.25)
+		var bend := -0.58 + wave * motion * (0.28 + segment * 0.32)
+		var cloth := sail * Basis(Vector3.UP, -side * 0.52) * Basis(Vector3.RIGHT, bend)
+		var span := -cloth.z * 0.52
+		var strip := cloth * Basis.from_scale(Vector3(0.19 - segment * 0.06, 0.035, 0.53))
+		_tails.place(index * 2 + segment, Transform3D(strip, tip + span * 0.5))
+		tip += span
+
+
 func _pose() -> void:
 	if _windup_rig == null:
 		return
@@ -136,22 +173,24 @@ func _pose() -> void:
 		tension = clampf(_warn_progress(), 0.0, 1.0)
 	elif phase == Phase.LIVE:
 		tension = 1.0
-	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
-	var flap := 0.0
-	var fold_extra := 0.0
-	if motion > 0.0:
-		if phase == Phase.ROAM:
-			flap = 6.5 * sin(_pose_clock * 4.2) * motion
-		elif phase == Phase.WARN:
-			fold_extra = 19.0 * tension * motion
-		elif phase == Phase.LIVE:
-			fold_extra = (22.0 + 2.5 * sin(_pose_clock * 26.0)) * motion
+	var motion := _creature_motion()
+	var spring := 0.0
+	if phase == Phase.ROAM and _pullout:
+		spring = cos(_t * 15.0) * (1.0 - smoothstep(0.0, 0.55, _t))
+	var load := smoothstep(0.0, 1.0, tension) + spring
+	var pitch := Basis(Vector3.RIGHT, load * motion * 0.64)
+	var fold := 5.0 * tension + 22.0 * load * motion
+	if phase == Phase.ROAM:
+		fold += 6.5 * sin(_pose_clock * 4.2) * motion * (1.0 - spring)
+	elif phase == Phase.LIVE:
+		fold += 2.5 * sin(_pose_clock * 26.0) * motion
+	var inverse := _windup_rig.basis.inverse()
 	for i in _wing_bones.size():
 		var rest := _windup_rig.get_bone_rest(_wing_bones[i])
-		var axis := _windup_rig.basis.inverse() * Vector3.BACK
 		var side := -1.0 if i == 0 else 1.0
-		var wing_deg := side * (5.0 * tension + fold_extra + flap)
-		var tilt := Basis(axis, deg_to_rad(wing_deg))
+		var sail := Basis(Vector3.BACK, _bank * motion + side * deg_to_rad(fold)) * pitch
+		_trail(i, side, sail, motion)
+		var tilt := inverse * sail * _windup_rig.basis
 		_windup_rig.set_bone_pose_rotation(_wing_bones[i],
 			(tilt * rest.basis).get_rotation_quaternion())
 	for bone in _paw_bones:
@@ -159,10 +198,12 @@ func _pose() -> void:
 		_windup_rig.set_bone_pose_position(bone,
 			rest.origin + _windup_rig.basis.inverse() * Vector3(0.0, 0.08, -0.08) * tension)
 	if _chin != null:
-		var chin_deg := 12.0 * tension
-		if motion > 0.0 and phase == Phase.LIVE:
-			chin_deg += 8.0 * motion
-		_chin.rotation.x = deg_to_rad(chin_deg)
+		_chin.rotation.x = deg_to_rad(12.0 * tension + 19.0 * motion * load)
+		var lit := phase == Phase.WARN and tension > 0.0
+		if _beacon.emission_enabled != lit:
+			_beacon.emission_enabled = lit
+		if lit:
+			_beacon.emission_energy_multiplier = FlashGuard.spike(0.0, 2.8) * tension * tension
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -262,6 +303,7 @@ func _live(_delta: float) -> bool:
 
 
 func _on_end() -> void:
+	_pullout = phase == Phase.LIVE
 	_swoop = false
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
@@ -483,7 +525,7 @@ func _needs_airborne_wake() -> bool:
 func _move_body(delta: float, desired: Vector3) -> void:
 	if lod_tier != LodTier.FAR:
 		_retarget -= delta
-		if EnemyMotion.active() and EnemyMotion.motion_scale > 0.0:
+		if _creature_motion() > 0.0:
 			_pose_clock += delta
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
@@ -505,6 +547,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 			velocity.y = _knock.y
 			climb = 0.0
 		_knock.y = 0.0
+	var crosswind := clampf(velocity.dot(global_basis.x) / walk_speed, -1.0, 1.0)
+	_bank = lerpf(_bank, -0.42 * crosswind, 1.0 - exp(-12.0 * delta))
 	_move_hover(delta, climb)
 	if _lod_physics_paused and not _lod_manual_tick and lod_tier != LodTier.FAR and target != null and _in_play():
 		_watch_air_ram()

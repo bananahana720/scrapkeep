@@ -163,6 +163,56 @@ func _poses(drone, pod: MeshInstance3D, sail: MeshInstance3D) -> void:
 	t.check("pose preserves actor and clock", drone.transform.is_equal_approx(actor_transform) and is_zero_approx(drone._t))
 
 
+class FlightProbe extends "res://src/combat/kite_drone.gd":
+	func check_motion(suite) -> void:
+		var previous: bool = EnemyMotion.headless_idle
+		EnemyMotion.headless_idle = true
+		var tails := find_child("SailTails", true, false) as Forge.Assembly
+		var lamp := find_child("DiveChin", true, false) as MeshInstance3D
+		var beacon := lamp.get_active_material(0) as StandardMaterial3D
+		for hz in [60, 90, 120]:
+			var step := 1.0 / float(hz)
+			phase = Phase.ROAM
+			_reset_tool_for_pool()
+			for frame in int(hz / 3.0):
+				_move_body(step, Vector3.RIGHT * 6.0)
+			_pose()
+			suite.check("crosswind lowers downwind tip %d" % hz, tails.pose(2).origin.y < tails.pose(0).origin.y - 0.55)
+			var tip: Basis = tails.pose(1).basis
+			_move_body(0.1, Vector3.RIGHT * 6.0)
+			_pose()
+			suite.check("ribbon changes pitch %d" % hz, not tip.is_equal_approx(tails.pose(1).basis))
+			phase = Phase.WARN
+			_t = 0.0
+			for frame in roundi(0.8 * hz):
+				_t += step
+				_pose()
+			suite.check("dive beacon peaks before release %d" % hz, beacon.emission_enabled and beacon.emission_energy_multiplier > 1.5 and lamp.rotation.x > 0.4)
+			phase = Phase.LIVE
+			_t = 0.0
+			_pose()
+			suite.check("release extinguishes beacon %d" % hz, not beacon.emission_enabled)
+			_on_end()
+			phase = Phase.ROAM
+			_t = roundi(0.2 * hz) * step
+			_pose()
+			suite.check("climb springs past level %d" % hz, lamp.rotation.x < -0.08)
+			_t = roundi(0.6 * hz) * step
+			_pose()
+			suite.near("climb settles %d" % hz, lamp.rotation.x, 0.0)
+		EnemyMotion.headless_idle = previous
+
+
+func _flight() -> void:
+	var probe := FlightProbe.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(probe)
+	probe.setup(null, null, world, Callable(), 1.0, {"kind": "kite_drone"})
+	probe.check_motion(t)
+	world.free()
+
+
 func _run() -> void:
 	var packed := load(GLB) as PackedScene if ResourceLoader.exists(GLB) else null
 	t.check("GLB loads", packed != null)
@@ -202,6 +252,7 @@ func _run() -> void:
 			t.check("flash registration " + mi.name, _material(mi, 0) == drone._material and drone._material.vertex_color_use_as_albedo)
 		_geometry(drone, pod, sail, chin)
 		_poses(drone, pod, sail)
+		_flight()
 		var other = _spawn(Vector3(5, 30, 0))
 		other.set_physics_process(false)
 		var other_pod := other.find_child("KiteCrewPod", true, false) as MeshInstance3D

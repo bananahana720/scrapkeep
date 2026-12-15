@@ -114,6 +114,47 @@ func _samples() -> void:
 	drone.free()
 
 
+class ReelProbe extends "res://src/combat/winch_drone.gd":
+	func check_motion(suite) -> void:
+		var rims = find_child("ReelRims", true, false)
+		suite.check("flanges follow the suspended drum", rims.get_parent() == _drum and _drum.position.y < -1.0)
+		var previous: bool = EnemyMotion.headless_idle
+		EnemyMotion.headless_idle = true
+		for hz in [60, 90, 120]:
+			var step := 1.0 / float(hz)
+			phase = Phase.LIVE
+			_t = 0.0
+			caught_live = 0
+			_pose()
+			suite.near("no brace on miss %d" % hz, _aim.rotation.z, 0.0)
+			caught_live = 1
+			var start: Vector3 = rims.global_transform * rims.pose(16).origin
+			for frame in roundi(0.1 * hz):
+				_t += step
+				_pose()
+			suite.check("loaded reel braces %d" % hz, _aim.rotation.z >= 0.25)
+			suite.check("winding bar turns %d" % hz, start.distance_to(rims.global_transform * rims.pose(16).origin) > 0.5)
+			phase = Phase.ROAM
+			_t = 0.0
+			_pose()
+			suite.check("release starts from lock %d" % hz, _aim.rotation.z >= 0.25)
+			for frame in roundi(0.3 * hz):
+				_t += step
+				_pose()
+			suite.check("load clears %d" % hz, _aim.transform == Transform3D.IDENTITY and _drum.transform == _drum_rest)
+		EnemyMotion.headless_idle = previous
+
+
+func _brace() -> void:
+	var probe := ReelProbe.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(probe)
+	probe.setup(null, null, world, Callable(), 1.0, {"kind": "winch_drone"})
+	probe.check_motion(t)
+	world.free()
+
+
 # PC-4: a hovering drone's rotor turns at the idle rate, and not at all with the pose off.
 func _idle() -> void:
 	var drone = _spawn()
@@ -296,6 +337,7 @@ func _interruptions() -> void:
 func _run() -> void:
 	await _boot()
 	_samples()
+	_brace()
 	await _idle()
 	await _coast_restart()
 	game.free()
