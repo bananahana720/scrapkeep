@@ -120,6 +120,8 @@ class BuildState extends RefCounted:
 	var map: RefCounted
 	var berm_rows: Dictionary = {}
 	var draw_regions := true
+	var use_region_bake := false
+	var region_meta: Dictionary = {}
 	var cancel: BuildCancel
 	var lock := Mutex.new()
 	var heights := PackedFloat32Array()
@@ -287,11 +289,31 @@ static func has_bake(id: String) -> bool:
 	return FileAccess.file_exists(bake_dir(id) + "/bake.json")
 
 
+static func has_region_bake(id: String) -> bool:
+	return FileAccess.file_exists(bake_dir(id) + "/terrain3d_bake.json")
+
+
+static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
+	var state := BuildState.new()
+	state.map_id = id
+	state.baked = has_bake(id)
+	state.map = map
+	state.berm_rows = PylonBite.BERM_ROWS
+	state.draw_regions = true
+	state.use_region_bake = false
+	state.cancel = BuildCancel.new()
+	_load_state(state)
+	var built: Array = []
+	for loc: Vector2i in REGIONS:
+		built.append(_build_region_state(state, loc))
+	return {"regions": built, "bite_masked": state.bite_masked}
+
+
 func is_ready() -> bool:
 	return phase == Phase.READY
 
 
-static func make_render(parent: Node, label: String) -> Node3D:
+static func make_render(parent: Node, label: String, id := "") -> Node3D:
 	var node: Node3D = ClassDB.instantiate("Terrain3D")
 	node.name = label
 	node.mesh_lods = MESH_LODS
@@ -310,7 +332,7 @@ static func make_render(parent: Node, label: String) -> Node3D:
 	material.set_shader_param("enable_projection", true)
 	material.set_shader_param("projection_threshold", 0.87)
 	material.set_shader_param("blend_sharpness", 0.35)
-	dress_floor(node, "")
+	dress_floor(node, id)
 	return node
 
 
@@ -433,6 +455,8 @@ func _make_build_state() -> BuildState:
 	state.map = _map
 	state.berm_rows = berm_rows
 	state.draw_regions = draw_regions
+	state.use_region_bake = baked and draw_regions and _map != null and "park" in _map \
+			and berm_rows == PylonBite.BERM_ROWS and has_region_bake(map_id)
 	state.cancel = _cancel
 	state.regions.resize(REGION_COUNT)
 	state.collision_tiles.resize(TILE_COUNT)
@@ -569,9 +593,6 @@ static func _load_state(state: BuildState) -> void:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
 		if state.cancel.is_stopped():
 			return
-		state.apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
-		if state.cancel.is_stopped():
-			return
 		state.holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 		state.under.resize(CELLS * CELLS)
@@ -581,6 +602,20 @@ static func _load_state(state: BuildState) -> void:
 			state.under[k] = floors[state.hole_cells.size()]
 			state.hole_cells.append(k)
 			k = state.holes.find(1, k + 1)
+		if state.use_region_bake:
+			var meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "/terrain3d_bake.json"))
+			if meta is Dictionary and meta.get("schema") == "scrapkeep-terrain3d-bake/1" \
+					and (meta.get("regions", []) as Array).size() == REGION_COUNT:
+				state.region_meta = meta
+				state.bite_masked = int(meta.get("bite_masked", 0))
+				var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
+				if surface.size() == CELLS * CELLS:
+					state.surface_slots = surface
+				return
+			state.use_region_bake = false
+		state.apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
+		if state.cancel.is_stopped():
+			return
 		_load_tints_state(state, dir + "/surface.bin")
 		state.apron_rows.resize(APRON_SIDE)
 		var at := 0
@@ -856,7 +891,7 @@ static func _build_piece_state(p: int, state: BuildState) -> void:
 		return
 	if p < REGION_COUNT:
 		if state.draw_regions:
-			state.regions[p] = _build_region_state(state, REGIONS[p])
+			state.regions[p] = _load_region_bake(state, p) if state.use_region_bake else _build_region_state(state, REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
 		state.collision_tiles[index] = CollisionTile.new(_build_tile_state(state, index))
@@ -875,6 +910,42 @@ func _build_region(location: Vector2i) -> Array:
 	state.tints = _tints
 	state.deck = _deck
 	return _build_region_state(state, location)
+
+
+static func _load_region_bake(state: BuildState, p: int) -> Array:
+	var dir := bake_dir(state.map_id)
+	var row: Dictionary = (state.region_meta["regions"] as Array)[p]
+	var loc_arr: Array = row["location"]
+	var loc := Vector2i(int(loc_arr[0]), int(loc_arr[1]))
+	var range_arr: Array = row["height_range"]
+	var map_bytes := REGION_SIZE * REGION_SIZE * 4
+	var h_bytes := _read_zstd(dir + "/" + String(row["height"]), map_bytes)
+	if state.cancel.is_stopped():
+		return []
+	var c_name := String(row.get("control", ""))
+	var c_bytes: PackedByteArray
+	if c_name.is_empty():
+		var control := PackedInt32Array()
+		control.resize(REGION_SIZE * REGION_SIZE)
+		control.fill(AUTO_BIT)
+		c_bytes = control.to_byte_array()
+	else:
+		c_bytes = _read_zstd(dir + "/" + c_name, map_bytes)
+	if state.cancel.is_stopped():
+		return []
+	var color_bytes := int(state.region_meta.get("color_bytes", REGION_SIZE * REGION_SIZE * 4))
+	var col_bytes := _read_zstd(dir + "/" + String(row["color"]), color_bytes)
+	var has_mips := color_bytes > REGION_SIZE * REGION_SIZE * 4
+	var col_img := Image.create_from_data(REGION_SIZE, REGION_SIZE, has_mips, Image.FORMAT_RGBA8, col_bytes)
+	if not has_mips:
+		col_img.generate_mipmaps()
+	return [
+		loc,
+		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, h_bytes),
+		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, c_bytes),
+		col_img,
+		Vector2(float(range_arr[0]), float(range_arr[1])),
+	]
 
 
 static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
