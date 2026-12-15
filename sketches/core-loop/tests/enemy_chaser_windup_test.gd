@@ -127,7 +127,8 @@ func _stride(rate: int) -> void:
 	var claws := enemy.find_child("ChaserClaws", true, false) as MeshInstance3D
 	var frame := Node3D.new()
 	root.add_child(frame)
-	var boots := RatStride.new(frame, null, claws)
+	var pair: RatStride.PawPair = enemy.visual_root().get_node("ChaserBody/Paws")
+	var boots := RatStride.new(frame, pair.multimesh.mesh, claws)
 	var arms := claws.mesh.surface_get_blend_shape_arrays(0)
 	var reaches := [false, false]
 	var lagged := 0
