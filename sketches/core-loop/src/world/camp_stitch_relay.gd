@@ -19,6 +19,9 @@ var _tailor: Node3D
 var _tail: MeshInstance3D
 var _arm: MeshInstance3D
 var _pennant: MeshInstance3D
+var _line: MeshInstance3D
+var _line_home: Transform3D
+var _hoisted := -INF
 var _glints: MultiMesh
 var _axes := Layout.ridge().basis
 
@@ -29,6 +32,7 @@ func set_up(parent: Node3D, courier: Node3D, cargo: MeshInstance3D, tailor: Node
 	_bundle.mesh = _sewing_kit()
 	_tailor = tailor
 	_glints = Play.new().sparks(parent, "GoldThread", 12, Play.GOLD)
+	_make_line(parent)
 	_pennant = resident(parent, "PawPennant", _banner())
 	_begin()
 	_oval(Vector3(-0.06, 0, 0.27), Vector3(0.19, 0.22, 0.46), BLUE)
@@ -48,6 +52,7 @@ func step(clock: float, visitor: Vector3) -> void:
 	var distance := visitor.distance_to(_courier.position)
 	var yard := visitor.distance_to(_tailor.position)
 	if not visitor.is_finite() or clock < _started:
+		_hoisted = -INF
 		_phase = Phase.READY
 		_started = 0.0
 	elif _phase == Phase.READY and distance <= PICKUP and yard > YARD and absf(visitor.y - _courier.position.y) < 2.6:
@@ -55,7 +60,9 @@ func step(clock: float, visitor: Vector3) -> void:
 		_phase = Phase.CARRY
 		_started = clock
 	var age := clock - _started
-	var sidecar := Transform3D(_axes, visitor - _axes.x * 1.59 + Vector3.UP * (0.94 + 0.13 * sin(clock * 7.2)))
+	var sidecar: Transform3D
+	if _phase == Phase.CARRY:
+		sidecar = Transform3D(_axes, visitor - _axes.x * 1.59 + Vector3.UP * (0.94 + 0.13 * sin(clock * 7.2)))
 	if _phase == Phase.CARRY and age >= LOB:
 		if yard <= YARD and absf(visitor.y - _tailor.position.y) < 3.7:
 			_launch = sidecar
@@ -67,11 +74,19 @@ func step(clock: float, visitor: Vector3) -> void:
 	if _phase == Phase.THROW and age >= PASS:
 		_phase = Phase.STITCH
 		_started += PASS
+		_hoisted = _started
 		age = clock - _started
 	if _phase == Phase.STITCH and age >= SHOW:
 		_phase = Phase.RESTOCK
 	if _phase == Phase.RESTOCK and distance > RELEASE:
 		_phase = Phase.READY
+	if _line.visible != is_finite(_hoisted):
+		_line.visible = is_finite(_hoisted)
+	if _line.visible:
+		var lift := smoothstep(0.04, 0.86, clock - _hoisted)
+		var pose := _line_home.rotated_local(Vector3.RIGHT, 0.12 * sin(clock * 3.3))
+		pose.origin.y = 2.9 + 3.1 * lift
+		_line.transform = pose.scaled_local(Vector3(1, 0.08 + 0.92 * lift, 1))
 	_bundle.visible = _phase != Phase.STITCH and _phase != Phase.RESTOCK
 	_pennant.visible = _phase == Phase.STITCH
 	_glints.visible_instance_count = 0
@@ -159,3 +174,35 @@ func _banner() -> ArrayMesh:
 	for index in 5:
 		_oval(Vector3(-0.31 - 0.31 * index, 0.44, 0.045), Vector3(0.092, 0.035, 0.025), CREAM, 5)
 	return _finish()
+
+
+func _make_line(parent: Node3D) -> void:
+	_begin()
+	for side: float in [-1.0, 1.0]:
+		_turned(Vector3.RIGHT * side * 6.3, Basis.IDENTITY, [[-0.3, 0.17, LEATHER], [5.8, 0.1, HEMP],
+			[6.0, 0.17, BRASS], [6.3, 0.23, LIGHT], [6.55, 0, BRASS]], 8)
+	var posts := resident(parent, "YardMasts", _finish())
+	posts.transform = Layout.ridge().translated_local(Vector3(-5.2, 0, -20.35))
+	_begin()
+	var a := Vector3.LEFT * 6.3
+	for index in 9:
+		var u := (index + 1) / 9.0
+		var b := Vector3(12.6 * u - 6.3, -3.1 * u * (1.0 - u), 0)
+		var hem := Vector3.UP * 0.075
+		_panel(a, b, b + hem, a + hem, LEATHER, BRASS)
+		var centre := a.lerp(b, 0.5)
+		var tip := centre + Vector3(0, -1.53, 0.18)
+		var tint: Color = [Play.BERRY, ENAMEL, POPPY, BLUE][index % 4]
+		_panel(a, b, tip, tip, CREAM, BRASS)
+		var front := Vector3.BACK * 0.025
+		var edge := (b - a) * 0.41
+		_panel(centre - edge + front, centre + edge + front, tip + front + hem * 3, tip + front + hem * 3, tint, tint)
+		if index % 2 == 0:
+			var patch := centre + Vector3(0, -0.4, 0.09)
+			_oval(patch, Vector3(0.32, 0.31, 0.04), CREAM)
+			_paw(patch + Vector3.BACK * 0.05, Basis(Vector3.RIGHT, PI / 2).scaled(Vector3.ONE * 0.49))
+		a = b
+	_line = resident(parent, "StitchedLine", _finish())
+	_line_home = posts.transform
+	_line.transform = _line_home
+	_line.visible = false
