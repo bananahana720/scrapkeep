@@ -3,7 +3,7 @@ extends SceneTree
 const Cast := preload("res://src/combat/salvage_cast.gd")
 const T := preload("res://tests/support/t.gd")
 
-var _t := T.new("tread_contacts")
+var _t := T.new("tread_contacts_test")
 
 
 func _initialize() -> void:
