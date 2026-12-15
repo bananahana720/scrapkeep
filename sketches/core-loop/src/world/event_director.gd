@@ -13,6 +13,9 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
 
+signal site_changed(action: String, state: Dictionary, at: Vector3)
+
+
 enum { WAITING, ANNOUNCED, ARMED, LIVE, COOLDOWN, DONE }
 enum { SQUALL_CALM, SQUALL_WARNING, SQUALL_LIVE }
 
@@ -69,6 +72,7 @@ var _park_families := {}
 var _park_height: Callable
 var _park_tier := 0
 var _park_entry_tier := -1
+var _park_break_pending := false
 var _park_quiet_until := -INF
 var _park_opening := ""
 var _park_next_s := 0.0
@@ -363,6 +367,7 @@ func pilot_lines() -> Array:
 func notify_warden_phase(phase: String) -> void:
 	if phase == "broken":
 		_park_quiet_until = stage_time + PARK_QUIET_S
+		_park_break_pending = true
 	for state in _park_states:
 		var trigger: Dictionary = state.row.trigger
 		if trigger.get("on") == "warden_phase" and trigger.get("value") == phase:
@@ -395,6 +400,25 @@ func finish_row(id: String) -> Array:
 		if state.row.id == id and state.phase == LIVE and (state.weather or float(state.row.live_s) > 0.0) and _park_can_end(state):
 			_park_end(state, facts)
 	return facts
+
+
+# A broken Warden cannot resume an attack. Clock and unfinished crew
+# events can return after the gate clears, with a full new warning.
+func _clear_gate_warnings(facts: Array) -> void:
+	_park_break_pending = false
+	for state in _park_states:
+		var trigger: String = state.row.trigger.on
+		if trigger == "warden_phase":
+			state.pending = 0
+		if state.phase != ANNOUNCED:
+			continue
+		_park_end(state, facts)
+		state.holding = false
+		if trigger != "warden_phase":
+			state.phase = WAITING
+			state.ready_s = _park_quiet_until
+			if trigger == "activity":
+				state.pending = 1
 
 
 func _park_delay(id: String, span: Vector2i) -> int:
@@ -437,6 +461,8 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		_park_entry_tier = _park_tier
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
+	if _park_break_pending:
+		_clear_gate_warnings(facts)
 	var ctx := context.duplicate(false)
 	ctx.merge({"clock_s": stage_time, "ball": ball, "velocity": velocity, "delta_s": delta,
 		"grounded": context.get("grounded", ball.y <= float(_park_height.call(ball.x, ball.z)) + float(context.get("ball_radius_m", 1.2)))}, false)
@@ -657,6 +683,8 @@ func _park_end(state: Dictionary, facts: Array) -> void:
 
 
 func _park_hook(action: String, state: Dictionary, context: Dictionary) -> void:
+	if not state.weather and action != "step" and site_changed.has_connections():
+		site_changed.emit(action, state, _park_at(state))
 	var family: String = "weather" if state.weather else state.row.family
 	var handler: Callable = _park_families.get(family, Callable())
 	if handler.is_valid():
