@@ -236,6 +236,10 @@ export async function spawnClaudeJudge({
   timeoutMs = DEFAULT_TIMEOUT_MS,
 }) {
   const emptyCwd = fs.mkdtempSync(path.join(os.tmpdir(), "scrapkeep-blind-judge-"));
+  const settingsJson = JSON.stringify({
+    disableAllHooks: true,
+    autoMemoryEnabled: false,
+  });
   try {
     return await new Promise((resolve, reject) => {
       const child = spawn(
@@ -250,8 +254,13 @@ export async function spawnClaudeJudge({
           schemaJson,
           "--no-session-persistence",
           "--restricted",
+          "--strict-mcp-config",
+          "--tools",
+          "",
           "--setting-sources",
-          "user",
+          "project",
+          "--settings",
+          settingsJson,
           promptText,
         ],
         {

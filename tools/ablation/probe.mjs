@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO_ROOT, formatJson, isMain, parseCliArgs, runPool } from "../../scripts/lib/cli.mjs";
 import {
+  ensureGodotStateDirs,
   isolatedXdgStateEnv,
   resolveGodotBinary,
   withGodotBin,
@@ -176,6 +177,7 @@ export function scoreProbeOutcome({
   probeFailCount,
   probeExit1,
   probeExit2,
+  probeScriptErrors = 0,
   ownTests = [],
   ownTestsOk = false,
   plantedFaultCaught = false,
@@ -187,15 +189,21 @@ export function scoreProbeOutcome({
   const lint = lintOk ? 7 : 0;
   const docs = docsOk ? 3 : 0;
   const totalChecks = Number(probePassCount || 0) + Number(probeFailCount || 0);
+  const hasScriptErrors = Number(probeScriptErrors || 0) > 0;
   let probe = 0;
   if (totalChecks > 0) {
     const ratioScore = Math.round((35 * Number(probePassCount || 0)) / totalChecks);
-    if (probeExit1 === 0 && probeExit2 === 0 && Number(probeFailCount || 0) === 0) {
+    if (
+      probeExit1 === 0 &&
+      probeExit2 === 0 &&
+      Number(probeFailCount || 0) === 0 &&
+      !hasScriptErrors
+    ) {
       probe = 35;
     } else if (Number(probePassCount || 0) > 0) {
-      probe = Math.min(ratioScore, 28);
+      probe = Math.min(ratioScore, hasScriptErrors ? 20 : 28);
     }
-  } else if (probeExit1 === 0 && probeExit2 === 0) {
+  } else if (probeExit1 === 0 && probeExit2 === 0 && !hasScriptErrors) {
     probe = 35;
   }
   const own = ownTests.length > 0 && ownTestsOk ? 5 : 0;
@@ -241,11 +249,30 @@ async function runGodotScript(godotBin, wtDir, scriptRel, env, timeoutMs, userAr
   return spawnCommand(godotBin, args, { cwd: wtDir, env, timeoutMs });
 }
 
+export function extractAddedPlantFlags(patchText) {
+  const byFile = new Map();
+  let currentFile = null;
+  for (const line of String(patchText ?? "").split(/\r?\n/)) {
+    const header = /^diff --git a\/(.+?) b\/(.+?)\s*$/.exec(line);
+    if (header) {
+      currentFile = header[2];
+      continue;
+    }
+    if (!currentFile || !line.startsWith("+") || line.startsWith("+++")) continue;
+    const match = /^\+\s*#\s*PLANT\s+(\S+)(?:\s*->\s*\[([^\]]+)\])?\s*$/.exec(line);
+    if (!match) continue;
+    if (!byFile.has(currentFile)) byFile.set(currentFile, []);
+    byFile.get(currentFile).push({ flag: match[1], check: match[2] ?? null });
+  }
+  return byFile;
+}
+
 async function runPlantedFaultCheck({
   task,
   probesDir,
   wtDir,
   ownTests,
+  patchText,
   godotBin,
   godotEnv,
   timeoutMs,
@@ -253,10 +280,10 @@ async function runPlantedFaultCheck({
   if (ownTests.length === 0) {
     return { caught: false, reason: "no_candidate_tests" };
   }
+  const addedPlants = extractAddedPlantFlags(patchText);
   for (const rel of ownTests) {
-    const full = path.join(wtDir, rel);
-    if (!fs.existsSync(full)) continue;
-    const directives = parsePlantFlags(fs.readFileSync(full, "utf8"));
+    if (rel === "sketches/core-loop/tests/unit_suite_test.gd") continue;
+    const directives = addedPlants.get(rel) ?? [];
     if (directives.length === 0) continue;
     const scriptRel = rel.replace(/^sketches\/core-loop\//, "");
     const res = await runGodotScript(godotBin, wtDir, scriptRel, godotEnv, timeoutMs, [
@@ -357,6 +384,7 @@ export async function runSingleProbe({
   fs.rmSync(scratchDir, { recursive: true, force: true });
   fs.mkdirSync(scratchDir, { recursive: true });
   const godotEnv = withGodotBin(godotBin, isolatedXdgStateEnv(process.env, scratchDir));
+  ensureGodotStateDirs(godotEnv);
 
   let patchApplied = false;
   let lintOk = false;
@@ -365,6 +393,7 @@ export async function runSingleProbe({
   let probeFailCount = 0;
   let probeExit1 = -1;
   let probeExit2 = -1;
+  let probeScriptErrors = 0;
   const ownTests = extractCandidateTests(patchText);
   let ownTestsOk = false;
   let plantedFault = { caught: false, reason: "not_run" };
@@ -429,6 +458,8 @@ export async function runSingleProbe({
         const run2 = await runGodotScript(godotBin, wtDir, probeRel, godotEnv, timeoutMs);
         probeExit2 = run2.exitCode;
         const parsed2 = parseGodotCheckCounts(run2.output);
+        probeScriptErrors = parsed1.scriptErrors + parsed2.scriptErrors;
+        if (parsed2.scriptErrors > 0) failureModes.push("probe_script_error");
         if (
           run2.exitCode !== run1.exitCode ||
           parsed2.passCount !== parsed1.passCount ||
@@ -454,6 +485,7 @@ export async function runSingleProbe({
               probesDir,
               wtDir,
               ownTests,
+              patchText,
               godotBin,
               godotEnv,
               timeoutMs,
@@ -481,6 +513,7 @@ export async function runSingleProbe({
     probeFailCount,
     probeExit1,
     probeExit2,
+    probeScriptErrors,
     ownTests,
     ownTestsOk,
     plantedFaultCaught: plantedFault.caught,
@@ -503,6 +536,7 @@ export async function runSingleProbe({
       probeFailCount,
       probeExit1,
       probeExit2,
+      probeScriptErrors,
       ownTests,
       ownTestsOk,
       plantedFault,

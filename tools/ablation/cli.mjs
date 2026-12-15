@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, formatJson, isMain, parseCliArgs, runPool } from "../../scripts/lib/cli.mjs";
 import {
+  ensureGodotStateDirs,
   isolatedHomeAndDataEnv,
   isolatedXdgStateEnv,
   resolveGodotBinary,
@@ -168,9 +169,10 @@ function isClaudeRunner(runner) {
 function buildExecutorInvocation({ prereg, wtDir, prompt, isolatedEnv, codexHome }) {
   if (isClaudeRunner(prereg.runner)) {
     const settingsJson = JSON.stringify({
-      enabledPlugins: {},
-      hooks: {},
+      enabledPlugins: { "pstack@cursor-plugins": false },
+      disableAllHooks: true,
       autoMemoryEnabled: false,
+      enabledMcpjsonServers: [],
     });
     return {
       cmd: "claude",
@@ -183,6 +185,7 @@ function buildExecutorInvocation({ prereg, wtDir, prompt, isolatedEnv, codexHome
         "--verbose",
         "--dangerously-skip-permissions",
         "--no-session-persistence",
+        "--strict-mcp-config",
         "--setting-sources",
         "project",
         "--settings",
@@ -241,6 +244,7 @@ async function runSingleReplicate({
   const isolatedEnv = useClaude
     ? withGodotBin(godotBin, isolatedXdgStateEnv(process.env, scratchHome))
     : withGodotBin(godotBin, isolatedHomeAndDataEnv(scratchHome, process.env));
+  ensureGodotStateDirs(isolatedEnv);
   const startedAt = Date.now();
   let exitCode = -1;
   let timedOut = false;
@@ -320,10 +324,10 @@ async function runSingleReplicate({
       let diffText = "";
       let changedFiles = [];
       try {
-        diffText = runSync("git", ["diff", "HEAD", "--", "sketches/core-loop/", "scripts/"], wtDir);
+        diffText = runSync("git", ["diff", sha, "--", "sketches/core-loop/", "scripts/"], wtDir);
         const names = runSync(
           "git",
-          ["diff", "--name-only", "HEAD", "--", "sketches/core-loop/", "scripts/"],
+          ["diff", "--name-only", sha, "--", "sketches/core-loop/", "scripts/"],
           wtDir,
         ).trim();
         changedFiles = names ? names.split(/\r?\n/).filter(Boolean) : [];

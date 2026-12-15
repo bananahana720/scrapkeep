@@ -319,6 +319,28 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
     } catch {
       continue;
     }
+    if (ev.type === "system" && ev.subtype === "init") {
+      const plugins = Array.isArray(ev.plugins) ? ev.plugins : [];
+      for (const plugin of plugins) {
+        const name = String(typeof plugin === "string" ? plugin : (plugin?.name ?? ""));
+        if (/pstack/i.test(name)) {
+          leaks.push(`init:plugin:${name}`);
+        }
+      }
+      const skills = Array.isArray(ev.skills) ? ev.skills : [];
+      for (const skill of skills) {
+        const name = String(typeof skill === "string" ? skill : (skill?.name ?? ""));
+        if (/pstack/i.test(name)) {
+          leaks.push(`init:skill:${name}`);
+        }
+      }
+      const mcpServers = Array.isArray(ev.mcp_servers) ? ev.mcp_servers : [];
+      if (mcpServers.length > 0) {
+        const names = mcpServers.map((s) => String(typeof s === "string" ? s : (s?.name ?? "mcp")));
+        leaks.push(`init:mcp_servers:${names.join(",")}`);
+      }
+      continue;
+    }
     if (ev.type === "assistant" && Array.isArray(ev.message?.content)) {
       turns += 1;
       for (const block of ev.message.content) {

@@ -25,6 +25,7 @@ import {
   validateJudgeScore,
 } from "../tools/ablation/judge.mjs";
 import {
+  extractAddedPlantFlags,
   extractCandidateTests,
   parseGodotCheckCounts,
   parsePlantFlags,
@@ -893,6 +894,70 @@ test("probe.mjs extracts candidate tests, parses Godot check counts, and scores 
   assert.equal(partial.ownTests, 5);
   assert.equal(partial.plantedFault, 0);
   assert.equal(partial.total, 45);
+
+  const scriptErrCapped = scoreProbeOutcome({
+    patchApplied: true,
+    lintOk: true,
+    docsOk: true,
+    probePassCount: 7,
+    probeFailCount: 0,
+    probeExit1: 0,
+    probeExit2: 0,
+    probeScriptErrors: 1,
+    ownTests: ["sketches/core-loop/tests/beacon_cue_test.gd"],
+    ownTestsOk: true,
+    plantedFaultCaught: true,
+  });
+  assert.equal(scriptErrCapped.probe, 20);
+  assert.equal(scriptErrCapped.total, 45);
+
+  const zeroWithScriptErr = scoreProbeOutcome({
+    patchApplied: true,
+    lintOk: true,
+    docsOk: true,
+    probePassCount: 0,
+    probeFailCount: 0,
+    probeExit1: 0,
+    probeExit2: 0,
+    probeScriptErrors: 1,
+  });
+  assert.equal(zeroWithScriptErr.probe, 0);
+
+  const plantDiff = [
+    "diff --git a/sketches/core-loop/tests/unit_suite_test.gd b/sketches/core-loop/tests/unit_suite_test.gd",
+    " # PLANT --plant-legacy-save -> [old]",
+    "diff --git a/sketches/core-loop/tests/new_cue_test.gd b/sketches/core-loop/tests/new_cue_test.gd",
+    "+# PLANT --plant-cue -> [cue check]",
+  ].join("\n");
+  const addedPlants = extractAddedPlantFlags(plantDiff);
+  assert.equal(addedPlants.has("sketches/core-loop/tests/unit_suite_test.gd"), false);
+  assert.deepEqual(addedPlants.get("sketches/core-loop/tests/new_cue_test.gd"), [
+    { flag: "--plant-cue", check: "cue check" },
+  ]);
+});
+
+test("parseClaudeTranscript flags leaked pstack plugins, skills, and non-empty mcp_servers in init", () => {
+  const leakedInit = JSON.stringify({
+    type: "system",
+    subtype: "init",
+    plugins: [{ name: "pstack@cursor-plugins" }],
+    skills: ["pstack:worker", "verify"],
+    mcp_servers: [{ name: "godot" }],
+  });
+  const parsed = parseClaudeTranscript(leakedInit, { id: "B-T1-r1", cond: "B" });
+  assert.deepEqual(parsed.leaks, [
+    "init:plugin:pstack@cursor-plugins",
+    "init:skill:pstack:worker",
+    "init:mcp_servers:godot",
+  ]);
+  const cleanInit = JSON.stringify({
+    type: "system",
+    subtype: "init",
+    plugins: [{ name: "cc-plugin-agents-md" }],
+    skills: ["verify"],
+    mcp_servers: [],
+  });
+  assert.deepEqual(parseClaudeTranscript(cleanInit, { id: "B-T1-r1", cond: "B" }).leaks, []);
 });
 
 test("cli.mjs run rejects concurrency above 6", () => {
