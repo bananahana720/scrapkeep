@@ -27,7 +27,7 @@ const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
 const RadioPage := preload("res://src/ui/radio_page.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
@@ -1229,8 +1229,18 @@ func ending_open() -> bool:
 	return _ending.visible or (is_instance_valid(ending_sequence) and ending_sequence.active)
 
 
+func _ending_sequence_script() -> Script:
+	var script := load(ENDING_SEQUENCE_PATH) as Script
+	if script == null:
+		push_warning("screens: ending sequence script did not load")
+	return script
+
+
 func start_ending_sequence() -> void:
 	if is_instance_valid(ending_sequence):
+		return
+	var script := _ending_sequence_script()
+	if script == null:
 		return
 	_ending.visible = false
 	_content.visible = false
@@ -1238,7 +1248,7 @@ func start_ending_sequence() -> void:
 	if game.hud != null:
 		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = EndingSequence.new()
+	ending_sequence = script.new()
 	add_child(ending_sequence)
 	ending_sequence.finished.connect(_close_ending)
 	ending_sequence.start(game, game.flow.lap_stats)
@@ -1247,12 +1257,16 @@ func start_ending_sequence() -> void:
 func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
+	var script := _ending_sequence_script()
+	if script == null:
+		game.flow.start_lap()
+		return
 	_content.visible = false
 	_veil.visible = false
 	if game.hud != null:
 		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = EndingSequence.new()
+	ending_sequence = script.new()
 	add_child(ending_sequence)
 	ending_sequence.finished.connect(_close_prelude)
 	ending_sequence.start(game, {}, true)

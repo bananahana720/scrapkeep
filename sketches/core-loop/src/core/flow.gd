@@ -15,7 +15,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const StartPickCard := preload("res://src/ui/start_pick_card.gd")
-const VictoryLap := preload("res://src/world/victory_lap.gd")
+const VICTORY_LAP_PATH := "res://src/world/victory_lap.gd"
 const SlagBowl := preload("res://src/boss/arena.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -1151,7 +1151,11 @@ func _begin_ending() -> bool:
 	boss_active = false
 	in_arena = false
 	ctx.events.stage_content_cleared.emit("lap")
-	lap = VictoryLap.new()
+	var lap_script := load(VICTORY_LAP_PATH) as Script
+	if lap_script == null:
+		warn_once("victory_lap", "flow: victory lap script did not load; the run ends without the victory lap")
+		return false
+	lap = lap_script.new()
 	ctx.root.add_child(lap)
 	if not lap.build(ctx):
 		warn_once("victory_lap", "flow: the crater did not place; the run ends without the victory lap")
