@@ -72,6 +72,7 @@ export const ALWAYS = [
   "tests/app_shell_test.gd",
   "tests/identity_value_lint_test.gd",
   "tests/asset_registry_test.gd",
+  "tests/presentation_random_lint_test.gd",
 ];
 export const PATH_RULES = [
   {
@@ -114,6 +115,21 @@ export const PATH_RULES = [
       "tests/park_scrap_trail_test.gd",
       "tests/dam_incline_yard_test.gd",
     ],
+  },
+  {
+    name: "colour accessibility",
+    match: /^src\/ui\/|^src\/core\/(?:palette|colour_meanings|event_kinds)\.gd$/,
+    tests: ["tests/colour_cvd_test.gd"],
+  },
+  {
+    name: "save store compatibility",
+    match: /^src\/(?:core|ui)\/(?:[^/]*store[^/]*|profile|ui_profile|run_state)\.gd$/,
+    tests: ["tests/profile_store_test.gd", "tests/historical_save_properties_test.gd"],
+  },
+  {
+    name: "test batch reset",
+    match: /^tools\/test_batch_driver\.gd$/,
+    tests: ["tests/test_batch_reset_test.gd"],
   },
 ];
 export const NODE_PATH_RULES = [
