@@ -5,6 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  CANONICAL_IDS,
+  CONTACT_OWNERS,
   FAULT_SWITCHES,
   ID_COMPARE_LEGACY,
   L14_STATIC_VAR_BASELINE,
@@ -28,7 +30,9 @@ import {
   lintL12,
   lintL13,
   lintL14,
+  lintL14Baseline,
   lintL15,
+  lintL15Baseline,
   lintL16,
   lintL17,
   lintL18,
@@ -39,9 +43,13 @@ import {
   lintL23,
   lintL24,
   lintL26,
+  lintL27,
+  lintL27Owners,
   lintSketch,
+  loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
+  parseCanonicalIds,
   parseTuning,
   stripGdLineComment,
   syncBaseline,
@@ -56,6 +64,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 import {
   SOURCES,
+  checkW9,
   lintFile,
   lintS8,
   lintS8Text,
@@ -671,6 +680,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     W6: {},
     W7: {},
     W8: {},
+    W9: {},
     S8: {},
     L11b: {},
     L12: {},
@@ -783,6 +793,11 @@ test("words: a planted bad string for every rule is reported with its code", () 
     ["W6", "Press “go”"],
     ["W6", "Cast time: a knock drops it"],
     ["W6", "KEPT IN YOUR TOTALS"],
+    ["W9", "Run --heat=on for this shift"],
+    ["W9", "Check boss.gd for details"],
+    ["W9", "Glows in Palette.HAZARD"],
+    ["W9", "Read WorldLook.ROWS next"],
+    ["W9", "Enter park_dam now"],
     ["S8", "Esc to close"],
   ];
   for (const [code, value] of planted) {
@@ -1308,7 +1323,9 @@ test("L15 blocks hardcoded 60 Hz physics frame math and passes Engine.physics_ti
   assert.deepEqual(lintL15(file, rel, nonPhysics, {}), []);
 
   assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 3 }), []);
-  assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 4 }), []);
+  const shrunk = lintL15(file, rel, badSrc, { [rel]: 4 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 3 from 4: lower L15_HZ_BASELINE to 3/);
   const ratcheted = lintL15(file, rel, badSrc, { [rel]: 2 });
   assert.equal(ratcheted.length, 3);
   assert.match(ratcheted[0].message, /Engine\.physics_ticks_per_second/);
@@ -1719,4 +1736,258 @@ test("L26: flags *_test.gd files with no real assertion or verdict call", () => 
   ].join("\n");
   assert.deepEqual(lintL26("sketches/core-loop/tests/planted_l26_sub_test.gd", subclassTest), []);
   assert.deepEqual(lintL26("sketches/core-loop/tests/support/helper.gd", emptyTest), []);
+});
+
+test("L22: enforces >= 15px floor in src/presentation/ and on draw_string 6th arg", () => {
+  const planted = [
+    "extends Node2D",
+    "const TINY_FONT := 12",
+    "func _draw() -> void:",
+    '\tcanvas.draw_string(font, Vector2(1.0, 2.0), "hi, there", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)',
+    '\tdraw_string_outline(font, pos, "ok", HORIZONTAL_ALIGNMENT_LEFT, -1,',
+    "\t\t14, 4, color)",
+  ].join("\n");
+  const hits = lintL22(
+    "sketches/core-loop/src/presentation/planted_l22.gd",
+    "src/presentation/planted_l22.gd",
+    planted,
+  );
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L22 2", "L22 4", "L22 6"],
+  );
+
+  const clean = [
+    "extends Node2D",
+    "const GOOD_FONT := 15",
+    "func _draw() -> void:",
+    '\tvar note := "draw_string(f, p, t, 0, -1, 10, c)"',
+    "\t# draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)",
+    '\tdraw_string(font, Vector2(1.0, 2.0), "hi, there", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)',
+    '\tdraw_string(font, pos, "ok", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, color)',
+  ].join("\n");
+  assert.deepEqual(
+    lintL22(
+      "sketches/core-loop/src/presentation/planted_l22_ok.gd",
+      "src/presentation/planted_l22_ok.gd",
+      clean,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    lintL22("sketches/core-loop/src/combat/other.gd", "src/combat/other.gd", planted),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L22"),
+    [],
+  );
+});
+
+test("W9: flags leaked CLI flags, .gd filenames, and internal symbol/ID prefixes in player copy", () => {
+  const planted = [
+    "Pass --self-play=1 to launch",
+    "Open src/boss/boss.gd for stats",
+    "Tint with Palette.AMBER",
+    "Look up WorldLook.ROWS",
+    "Drop into park_flume",
+  ];
+  for (const value of planted) {
+    assert.ok(checkW9(value).length > 0, `checkW9 missed "${value}"`);
+    assert.ok(codesOf(value).includes("W9"), `lintString missed W9 for "${value}"`);
+    assert.ok(codesOf(value, true).includes("W9"), `voice string missed W9 for "${value}"`);
+  }
+  const clean = [
+    "Back at the park before sundown.",
+    "Two-piece hull holds steady.",
+    "Check the spillway gauge.",
+    "World look holds steady at dusk.",
+  ];
+  for (const value of clean) {
+    assert.deepEqual(checkW9(value), [], `checkW9 false positive on "${value}"`);
+  }
+  const rel = "src/ui/camp_menu.gd";
+  const text = readFileSync(path.join(sketchDir, rel), "utf8");
+  const source = SOURCES.find((entry) => entry.read === "ui");
+  const lines = text.split("\n");
+  const at = lines.findIndex((line) => line.startsWith("func "));
+  lines.splice(at + 1, 0, '\tgame.hud.toast("Enter park_dam with --heat=on via boss.gd")');
+  const after = lintFile(rel, lines.join("\n"), source, wordCtx);
+  const w9OnLine = after.findings.filter((item) => item.line === at + 2 && item.rule === "W9");
+  assert.equal(w9OnLine.length, 3);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "W9"),
+    [],
+  );
+});
+
+test("L11: dynamically parses canonical stage/world/pilot IDs and catches newly added IDs", () => {
+  const liveIds = loadCanonicalIds(sketchDir);
+  assert.deepEqual(liveIds, CANONICAL_IDS);
+
+  const syntheticIds = parseCanonicalIds({
+    parkDefs: 'const PARKS := [\n\t{"map": "park_sluice", "name": "Sluice"},\n]\n',
+    alphaDefs: 'const DEFS := [\n\t{"map": "basin", "name": "Basin"},\n]\n',
+    classDef:
+      'static func all() -> Array:\n\treturn [make({"id": "spark_rigger", "role": "Zip"})]\n',
+  });
+  assert.deepEqual(syntheticIds, ["park_sluice", "basin", "spark_rigger"]);
+
+  const planted = [
+    'if map_id == "park_sluice":\n\tpass\n',
+    'if world_id != &"basin":\n\tpass\n',
+    'match pilot_id:\n\t"spark_rigger":\n\t\treturn 1\n',
+    'if pilot_id.begins_with("spark_rigger"):\n\tpass\n',
+  ];
+  for (const src of planted) {
+    assert.equal(
+      lintL11("x/foo.gd", "src/combat/foo.gd", src, {}, undefined, syntheticIds).length,
+      1,
+      src,
+    );
+  }
+  assert.deepEqual(
+    lintL11(
+      "x/foo.gd",
+      "src/combat/foo.gd",
+      'var row := {"map": "park_sluice", "pilot": "spark_rigger"}\n',
+      {},
+      undefined,
+      syntheticIds,
+    ),
+    [],
+  );
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-l11-"));
+  try {
+    assert.throws(() => loadCanonicalIds(tmp), /parsed 0 canonical IDs/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("L14: fails on stale or newly-reset baseline entries and deleted files", () => {
+  const file = "sketches/core-loop/src/presentation/planted_stale.gd";
+  const rel = "src/presentation/planted_stale.gd";
+  const driverText = 'const Planted := preload("res://src/presentation/planted_stale.gd")\n';
+  const wiredRefs = parseBatchDriverRefs(driverText);
+  const wiredVars = parseBatchDriverVars(driverText);
+  const baseline = new Set([`${rel}:_cache`]);
+
+  const nowReset = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    "\t_cache.clear()",
+  ].join("\n");
+  const resetStale = lintL14(file, rel, nowReset, wiredRefs, baseline, wiredVars);
+  assert.equal(resetStale.length, 1);
+  assert.equal(resetStale[0].rule, "L14");
+  assert.match(resetStale[0].message, /no longer an unreset static var: remove the entry/);
+
+  const removedVar = "extends RefCounted\nvar inst := 1\n";
+  const removedStale = lintL14(file, rel, removedVar, wiredRefs, baseline, wiredVars);
+  assert.equal(removedStale.length, 1);
+  assert.match(removedStale[0].message, /no longer an unreset static var: remove the entry/);
+
+  const missingFile = lintL14Baseline(new Set(), "sketches/core-loop", baseline);
+  assert.equal(missingFile.length, 1);
+  assert.equal(missingFile[0].rule, "L14");
+  assert.match(missingFile[0].message, /whose file is gone: remove the entry/);
+});
+
+test("L15: flags hardcoded 90/120 Hz literals and fails on shrunk, empty, or deleted baseline entries", () => {
+  const file = "sketches/core-loop/tests/planted_hz_test.gd";
+  const rel = "tests/planted_hz_test.gd";
+  const planted = [
+    "extends SceneTree",
+    "const DT90 := 1.0 / 90.0",
+    "const DT90_INT := 1.0 / 90",
+    "const DT120 := 1.0 / 120.0",
+    "const DT120_INT := 1.0 / 120",
+    "const F90 := int(2.0 * 90.0)",
+    "const F120 := int(2.0 * 120.0)",
+    "func _wait() -> void:",
+    "\tawait physics_frame",
+  ].join("\n");
+  const bad = lintL15(file, rel, planted, {});
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line}`),
+    ["L15 2", "L15 3", "L15 4", "L15 5", "L15 6", "L15 7"],
+  );
+  assert.match(bad[0].message, /Engine\.physics_ticks_per_second/);
+
+  assert.deepEqual(lintL15(file, rel, planted, { [rel]: 6 }), []);
+  const shrunk = lintL15(file, rel, planted, { [rel]: 8 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 6 from 8: lower L15_HZ_BASELINE to 6/);
+
+  const clean = [
+    "extends SceneTree",
+    "func _wait() -> void:",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second)",
+    "\tawait physics_frame",
+  ].join("\n");
+  const zeroLeft = lintL15(file, rel, clean, { [rel]: 2 });
+  assert.equal(zeroLeft.length, 1);
+  assert.match(zeroLeft[0].message, /remove the entry/);
+
+  const deleted = lintL15Baseline(new Set(), "sketches/core-loop", { [rel]: 1 });
+  assert.equal(deleted.length, 1);
+  assert.equal(deleted[0].rule, "L15");
+  assert.match(deleted[0].message, /test file that is gone: remove the entry/);
+});
+
+test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches drift and stale entries", () => {
+  const owners = {
+    "src/movement/ball_rules.gd": { sites: 1, why: "sorted contacts" },
+  };
+  const plantedMethods = [
+    "for i in body_state.get_contact_count():\n\tpass\n",
+    "var hit := body.get_colliding_bodies()\n",
+    "var bodies := area.get_overlapping_bodies()\n",
+    "var areas := area.get_overlapping_areas()\n",
+  ];
+  for (const src of plantedMethods) {
+    const hits = lintL27("x/foo.gd", "src/combat/foo.gd", src, owners);
+    assert.deepEqual(
+      hits.map((h) => `${h.rule} ${h.line}`),
+      ["L27 1"],
+      src,
+    );
+    assert.match(hits[0].message, /CONTACT_OWNERS does not list/);
+  }
+  const cleanCommentsAndStrings = [
+    "# body_state.get_contact_count()",
+    'var note := "area.get_overlapping_bodies()"',
+    "var ok := true",
+  ].join("\n");
+  assert.deepEqual(lintL27("x/foo.gd", "src/combat/foo.gd", cleanCommentsAndStrings, owners), []);
+
+  const one = "for i in body_state.get_contact_count():\n\tpass\n";
+  assert.deepEqual(lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one, owners), []);
+  const drifted = lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one + one, owners);
+  assert.equal(drifted.length, 2);
+  assert.match(drifted[0].message, /2 Jolt contact\/overlap query sites, CONTACT_OWNERS lists 1/);
+
+  assert.deepEqual(lintL27Owners(new Set(["src/movement/ball_rules.gd"]), "s", owners), []);
+  const stale = lintL27Owners(new Set(), "s", owners);
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0].rule, "L27");
+  assert.match(stale[0].message, /remove the entry/);
+
+  for (const [rel, row] of Object.entries(CONTACT_OWNERS)) {
+    const text = readFileSync(path.join(sketchDir, rel), "utf8");
+    assert.deepEqual(lintL27(rel, rel, text), [], rel);
+    assert.equal(lintL27(rel, rel, text, {}).length, row.sites, rel);
+    assert.equal(
+      lintL27(rel, rel, `${text}\nvar extra := area.get_overlapping_bodies()\n`).length,
+      row.sites + 1,
+      rel,
+    );
+  }
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L27"),
+    [],
+  );
 });
