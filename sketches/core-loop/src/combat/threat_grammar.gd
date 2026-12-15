@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const BatchPool := preload("res://src/combat/threat_batch_pool.gd")
 
 enum Type { INSTANT, WAVE, PROJECTILE, LANE }
 
@@ -150,6 +151,14 @@ static func reset_for_tests() -> void:
 	Painter._materials.clear()
 	Painter.materials_built = 0
 	Painter._warmed = false
+	Painter.batching_enabled = true
+	if is_instance_valid(Painter._batch_pool):
+		if Painter._batch_pool.is_inside_tree():
+			Painter._batch_pool.get_parent().remove_child(Painter._batch_pool)
+		Painter._batch_pool.free()
+	Painter._batch_pool = null
+	_unit_cos.clear()
+	_unit_sin.clear()
 
 
 static func underlay_width() -> float:
@@ -618,13 +627,13 @@ static func _instant(d: Dictionary, motion: bool, out: Array, include_fill := tr
 	var area_a := hostile_area_alpha() if stance(tone) == "hostile" else AREA_ALPHA
 	var edge_a := hostile_edge_alpha() if stance(tone) == "hostile" else EDGE_ALPHA
 	var fp := _footprint(d)
-	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), fp))
+	out.append(_with_footprint_batch(_mark("area", _area_layer(d, false), _area_tone(d, area_a), fp), d))
 	_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 		{"r_in": d.get("r_in", 0.0), "r_out": d.get("r_out", 0.0)})
 	if stance(tone) == "hostile":
 		_emit_hostile_ornament(out, d, Color(tone, edge_a))
 	if include_fill:
-		out.append(_mark("solid", "fill", Color.WHITE, fp))
+		out.append(_with_footprint_batch(_mark("solid", "fill", Color.WHITE, fp), d))
 
 
 static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
@@ -732,7 +741,7 @@ static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
 	var c: Vector3 = d["centre"]
 	var r: float = d["r_out"]
 	if not motion:
-		out.append(_mark("area", _area_layer(d, false), _area_tone(d, SHELL_AREA_ALPHA), _footprint(d)))
+		out.append(_with_footprint_batch(_mark("area", _area_layer(d, false), _area_tone(d, SHELL_AREA_ALPHA), _footprint(d)), d))
 		var w := outline_width(d)
 		_lined(d, out, "edge", false, Color(tone, EDGE_ALPHA * 0.8), func(grow: float): return _own_edge_tris(d, grow) if stance(tone) == "owned" else _arc(d, r - w - grow, r + grow, 0.0, TAU),
 			{"r_out": r, "centre": c})
@@ -780,7 +789,7 @@ static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
 		if motion:
 			out.append(_grown_fill(d, "run", run_tone, run_layer))
 			return
-		out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
+		out.append(_with_footprint_batch(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)), d))
 		_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 			{"half_width": half, "length": length})
 		if stance(tone) == "hostile":
@@ -793,7 +802,7 @@ static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
 	if motion:
 		out.append(_grown_fill(d, "run", run_tone, run_layer))
 		return
-	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
+	out.append(_with_footprint_batch(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)), d))
 	var c: Vector3 = d["centre"]
 	_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _spoke(c, a0, r_in, r_out, RAIL + grow) + _spoke(c, a1, r_in, r_out, RAIL + grow),
 		{"r_out": r_out})
@@ -824,14 +833,39 @@ static func _area_tone(d: Dictionary, alpha: float) -> Color:
 	return Color(base_col, alpha * HAZE_FILL) if haze() else Color(1.0, 1.0, 1.0, alpha)
 
 
+static func _with_footprint_batch(m: Dictionary, d: Dictionary) -> Dictionary:
+	if d["form"] == "lane":
+		var from_m := -float(d["back"])
+		var to_m := float(d["length"])
+		var half := float(d["half_width"])
+		if to_m > from_m and half > 0.0:
+			m["batch_quad"] = [d["centre"], d["dir"], from_m, to_m, -half, half]
+	else:
+		var open: Array = d.get("open", [])
+		var r0 := maxf(0.0, float(d["r_in"]))
+		var r1 := float(d["r_out"])
+		if r1 > r0 and not open.has(true):
+			m["batch_rad"] = [d["centre"], r0, r1, float(d["a0"]), float(d["a1"])]
+	return m
+
+
 static func _grown_fill(d: Dictionary, role: String, tone: Color, layer := "") -> Dictionary:
 	var span := fill_span(d)
 	var tris: PackedVector3Array
+	var extra := {"span": span, "share": fill_share(d)}
 	if d["form"] == "lane":
-		tris = _lane_strip(d, -float(d["back"]), float(d["length"]) if _live_lane(d) else fill_end(d), -span.y, span.y)
+		var from_m := -float(d["back"])
+		var to_m := float(d["length"]) if _live_lane(d) else fill_end(d)
+		tris = _lane_strip(d, from_m, to_m, -span.y, span.y)
+		if to_m > from_m and span.y > 0.0:
+			extra["batch_quad"] = [d["centre"], d["dir"], from_m, to_m, -span.y, span.y]
 	else:
 		tris = _arc(d, span.x, span.y, d["a0"], d["a1"])
-	return _mark(role, layer if layer != "" else _area_layer(d, true), tone, tris, {"span": span, "share": fill_share(d)})
+		var open: Array = d.get("open", [])
+		var r0 := maxf(0.0, span.x)
+		if span.y > r0 and not open.has(true):
+			extra["batch_rad"] = [d["centre"], r0, span.y, float(d["a0"]), float(d["a1"])]
+	return _mark(role, layer if layer != "" else _area_layer(d, true), tone, tris, extra)
 
 
 static func _fence(out: Array, d: Dictionary) -> void:
@@ -1264,6 +1298,21 @@ static func _arc(d: Dictionary, r0: float, r1: float, a0: float, a1: float) -> P
 	return _arc_strip(d, r0, r1, a0, a1)
 
 
+static var _unit_cos := PackedFloat32Array()
+static var _unit_sin := PackedFloat32Array()
+
+
+static func _ensure_unit_circle() -> void:
+	if _unit_cos.size() == SEGMENTS + 1:
+		return
+	_unit_cos.resize(SEGMENTS + 1)
+	_unit_sin.resize(SEGMENTS + 1)
+	for i in SEGMENTS + 1:
+		var a := TAU * float(i) / float(SEGMENTS)
+		_unit_cos[i] = cos(a)
+		_unit_sin[i] = sin(a)
+
+
 static func _arc_strip(d: Dictionary, r0: float, r1: float, a0: float, a1: float) -> PackedVector3Array:
 	var tris := PackedVector3Array()
 	r0 = maxf(0.0, r0)
@@ -1275,17 +1324,20 @@ static func _arc_strip(d: Dictionary, r0: float, r1: float, a0: float, a1: float
 	var open: Array = d.get("open", [])
 	var has_open := open.size() == SEGMENTS
 	var span := a1 - a0
-	var segs := maxi(1, int(ceil(absf(span) / TAU * SEGMENTS - 0.001)))
+	var full_lut := a0 == 0.0 and is_equal_approx(a1, TAU)
+	var segs := SEGMENTS if full_lut else maxi(1, int(ceil(absf(span) / TAU * SEGMENTS - 0.001)))
+	if full_lut:
+		_ensure_unit_circle()
 	tris.resize(segs * 6)
 	var write := 0
 	var b0 := a0
-	var c0 := cos(b0)
-	var s0 := sin(b0)
+	var c0 := _unit_cos[0] if full_lut else cos(b0)
+	var s0 := _unit_sin[0] if full_lut else sin(b0)
 	for i in segs:
 		var b1 := a0 + span * (i + 1) / segs
-		var c1 := cos(b1)
-		var s1 := sin(b1)
-		if not has_open or not open[int(floor(wrapf((b0 + b1) * 0.5, 0.0, TAU) / TAU * SEGMENTS)) % SEGMENTS]:
+		var c1 := _unit_cos[i + 1] if full_lut else cos(b1)
+		var s1 := _unit_sin[i + 1] if full_lut else sin(b1)
+		if not has_open or not open[i if full_lut else int(floor(wrapf((b0 + b1) * 0.5, 0.0, TAU) / TAU * SEGMENTS)) % SEGMENTS]:
 			var a := Vector3(cx + c0 * r0, 0.0, cz + s0 * r0)
 			var b := Vector3(cx + c0 * r1, 0.0, cz + s0 * r1)
 			var p := Vector3(cx + c1 * r1, 0.0, cz + s1 * r1)
@@ -1402,6 +1454,44 @@ class Painter:
 	var _layers := {}
 	var _driven_values := {}
 	var _last_pull_cam := Vector3.INF
+	var _bound_host: MeshInstance3D
+	var _bound_proxy: VisibleOnScreenNotifier3D
+	var _batched := {}
+	var _layer_tints := {}
+	var _exact_heights := {}
+	var _coarse_heights := {}
+	var _ground_planar := false
+	var _plane_fit_done := false
+	var _plane_cx := 0.0
+	var _plane_cz := 0.0
+	var _plane_y0 := 0.0
+	var _plane_sx := 0.0
+	var _plane_sz := 0.0
+	var _pending_motion: Array = []
+	var _has_pending_motion := false
+	var _batch_hidden := false
+
+	static var batching_enabled := true
+	static var _batch_pool
+
+	static func _ensure_pool(tree: SceneTree):
+		if tree == null or tree.root == null:
+			return null
+		if is_instance_valid(_batch_pool) and _batch_pool.is_inside_tree() and _batch_pool.get_tree() == tree:
+			return _batch_pool
+		if is_instance_valid(_batch_pool):
+			if _batch_pool.is_inside_tree():
+				_batch_pool.get_parent().remove_child(_batch_pool)
+			_batch_pool.free()
+		var pool := BatchPool.new()
+		pool.name = "ThreatBatchPool"
+		pool.process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.root.add_child(pool)
+		_batch_pool = pool
+		return pool
+
+	static func _current_pool():
+		return _batch_pool if is_instance_valid(_batch_pool) else null
 
 	static var _stripes := {}
 	# Godot frees a shader when its last material referencing it is freed (~5 ms compile hitch).
@@ -1606,7 +1696,437 @@ class Painter:
 			_stripes[tape] = ImageTexture.create_from_image(image)
 		return _stripes[tape]
 
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_EXIT_TREE:
+			_release_all_batched()
+		elif what == NOTIFICATION_VISIBILITY_CHANGED:
+			if not is_inside_tree():
+				return
+			var shown := visible and is_visible_in_tree()
+			if not shown and not _batch_hidden:
+				_hide_all_batched()
+			elif shown and _batch_hidden:
+				_restore_all_batched()
+
+	static func _batch_cfg(layer: String) -> Dictionary:
+		return {
+			"lens": Vector2(FENCE_CLEAR, FENCE_FULL) if layer == "fence" else Vector2(LENS_CLEAR, LENS_FULL),
+			"ink_col": Palette.CHARCOAL,
+			"depth_pull": DEPTH_PULL,
+			"stripe_pitch": STRIPE_PITCH,
+			"tape_dark": Color(TAPE_SHADE, TAPE_SHADE, TAPE_SHADE),
+			"tape_share": TAPE_SHARE,
+			"hazard_col": Palette.HAZARD,
+		}
+
+	static func _mul_color(a: Color, b: Color) -> Color:
+		return Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a)
+
+	func _release_all_batched() -> void:
+		var pool = _current_pool()
+		if pool != null:
+			pool.unmark_dirty(self)
+			for info in _batched.values():
+				if info["submitted"]:
+					pool.remove(info["key"], info["id"])
+		_batched.clear()
+		_has_pending_motion = false
+		_pending_motion.clear()
+		_batch_hidden = false
+
+	func _hide_all_batched() -> void:
+		_batch_hidden = true
+		var pool = _current_pool()
+		if pool != null:
+			pool.unmark_dirty(self)
+			for info in _batched.values():
+				if info["submitted"]:
+					pool.remove(info["key"], info["id"])
+					info["submitted"] = false
+
+	func _restore_all_batched() -> void:
+		_batch_hidden = false
+		var pool = _ensure_pool(get_tree())
+		if pool == null:
+			return
+		for layer in _batched:
+			_push_batched_entry(pool, layer, _batched[layer])
+		if _has_pending_motion:
+			pool.mark_dirty(self)
+
+	func _remove_batched_layer(layer: String) -> void:
+		if not _batched.has(layer):
+			return
+		var info: Dictionary = _batched[layer]
+		var pool = _current_pool()
+		if pool != null and info["submitted"]:
+			pool.remove(info["key"], info["id"])
+		_batched.erase(layer)
+
+	func _sync_bound_proxy() -> void:
+		var merged := AABB()
+		var has_any := false
+		for info in _batched.values():
+			var box: AABB = info["aabb"]
+			if box.size != Vector3.ZERO:
+				merged = merged.merge(box) if has_any else box
+				has_any = true
+		if not has_any:
+			if _bound_proxy != null:
+				_bound_proxy.visible = false
+				_bound_proxy.aabb = AABB()
+			return
+		if _bound_proxy == null:
+			_bound_host = MeshInstance3D.new()
+			_bound_host.top_level = true
+			_bound_host.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(_bound_host)
+			_bound_proxy = VisibleOnScreenNotifier3D.new()
+			_bound_proxy.top_level = true
+			_bound_host.add_child(_bound_proxy)
+		_bound_proxy.aabb = merged
+		_bound_proxy.visible = true
+
+	func _fit_ground_plane() -> void:
+		if _plane_fit_done:
+			return
+		_plane_fit_done = true
+		if flat_ground:
+			_ground_planar = true
+			_plane_cx = centre.x
+			_plane_cz = centre.z
+			_plane_y0 = floor_y
+			_plane_sx = 0.0
+			_plane_sz = 0.0
+			return
+		var n := _exact_heights.size()
+		if n < 3:
+			_ground_planar = false
+			return
+		var mx := 0.0
+		var mz := 0.0
+		var my := 0.0
+		for k: Vector2 in _exact_heights:
+			mx += k.x
+			mz += k.y
+			my += float(_exact_heights[k])
+		var inv_n := 1.0 / float(n)
+		mx *= inv_n
+		mz *= inv_n
+		my *= inv_n
+		var sxx := 0.0
+		var sxz := 0.0
+		var szz := 0.0
+		var sxy := 0.0
+		var szy := 0.0
+		for k: Vector2 in _exact_heights:
+			var dx := k.x - mx
+			var dz := k.y - mz
+			var dy := float(_exact_heights[k]) - my
+			sxx += dx * dx
+			sxz += dx * dz
+			szz += dz * dz
+			sxy += dx * dy
+			szy += dz * dy
+		var det := sxx * szz - sxz * sxz
+		var sx := 0.0
+		var sz := 0.0
+		if absf(det) >= 1.0e-4:
+			sx = (szz * sxy - sxz * szy) / det
+			sz = (sxx * szy - sxz * sxy) / det
+		var max_err := 0.0
+		for k: Vector2 in _exact_heights:
+			var pred := my + sx * (k.x - mx) + sz * (k.y - mz)
+			max_err = maxf(max_err, absf(float(_exact_heights[k]) - pred))
+		if max_err <= 0.22:
+			_ground_planar = true
+			_plane_cx = mx
+			_plane_cz = mz
+			_plane_y0 = my
+			_plane_sx = sx
+			_plane_sz = sz
+		else:
+			_ground_planar = false
+
+	func flush_deferred() -> void:
+		if not _has_pending_motion:
+			return
+		_has_pending_motion = false
+		var pending := _pending_motion
+		_pending_motion = []
+		if not is_inside_tree() or not visible or not is_visible_in_tree():
+			return
+		_paint_batched(pending, MOTION_LAYERS, true)
+
+	func _push_batched_entry(pool, layer: String, info: Dictionary) -> void:
+		var tinted: bool = info["tinted"]
+		var tint_col: Color = _layer_tints.get(layer, Color(0.0, 0.0, 0.0, 0.0) if layer == "fill" else Color.WHITE) if tinted else Color.WHITE
+		if tint_col.a <= 0.001:
+			if info["submitted"]:
+				pool.remove(info["key"], info["id"])
+				info["submitted"] = false
+			return
+		var cfg := _batch_cfg(layer)
+		var shape: String = info["shape"]
+		var kind: String = info["kind"]
+		var stripes: bool = info["stripes"]
+		var priority: int = info["priority"]
+		var soft: bool = info["soft"]
+		var sort_off: float = info["sort"]
+		if shape == "rad":
+			var col := _mul_color(info["tone"], tint_col)
+			pool.submit_radial(info["key"], info["id"], info["xf"], col, info["custom"], kind, stripes, priority, soft, sort_off, cfg)
+			info["submitted"] = true
+		elif shape == "quad":
+			var col := _mul_color(info["tone"], tint_col)
+			pool.submit_quad(info["key"], info["id"], info["xf"], col, kind, stripes, priority, soft, sort_off, cfg)
+			info["submitted"] = true
+		else:
+			var packed: PackedFloat32Array = info["packed"] if not tinted else BatchPool.pack_tris(info["raw_verts"], info["raw_colors"], tint_col, layer == "fence", info["raw_rel_y"])
+			pool.submit_tris(info["key"], info["id"], packed, int(info["verts"]) / 3, kind, stripes, priority, soft, sort_off, cfg)
+			info["submitted"] = true
+
+	func _paint_batched(all: Array, layers: Array, is_motion: bool) -> void:
+		var pool = _ensure_pool(get_tree())
+		if pool == null:
+			return
+		var shown := visible and is_visible_in_tree()
+		var use_batch := false
+		var batch_ys := PackedFloat64Array()
+		if not flat_ground and not _ground_planar and ground_many.is_valid():
+			var key_count := 0
+			for layer in layers:
+				for m in all:
+					if m["layer"] == layer and not bool(m["abs"]):
+						key_count += (m["tris"] as PackedVector3Array).size()
+			if key_count > 0:
+				var keys := PackedVector2Array()
+				keys.resize(key_count)
+				var kw := 0
+				for layer in layers:
+					for m in all:
+						if m["layer"] == layer and not bool(m["abs"]):
+							var mtris: PackedVector3Array = m["tris"]
+							var mlen := mtris.size()
+							for k in mlen:
+								var v := mtris[k]
+								keys[kw + k] = Vector2(v.x, v.z)
+							kw += mlen
+				batch_ys = ground_many.call(keys)
+				use_batch = batch_ys.size() == key_count
+				if use_batch:
+					for k in key_count:
+						var pt := keys[k]
+						_exact_heights[pt] = batch_ys[k]
+						_coarse_heights[Vector2i(roundi(pt.x), roundi(pt.y))] = batch_ys[k]
+		var ground_checked := false
+		var has_ground := false
+		var y_read := 0
+		var flat_y := floor_y + lift
+		var soft := soft_on()
+		var striped := striped_on()
+		var bounds_dirty := false
+		for layer in layers:
+			var layer_marks: Array = []
+			var total := 0
+			for m in all:
+				if m["layer"] == layer:
+					var sz := (m["tris"] as PackedVector3Array).size()
+					if sz > 0:
+						layer_marks.append(m)
+						total += sz
+			if total == 0:
+				if _batched.has(layer):
+					_remove_batched_layer(layer)
+					bounds_dirty = true
+				continue
+			var stripes: bool = layer.begins_with("stripe") and striped
+			var kind := "fence" if layer == "fence" else ("fill" if layer == "stripe_motion" else "")
+			var priority := _priority(layer)
+			var sort_off := CRACK_SORT if layer == "crack" else 0.0
+			var tinted: bool = layer in TINTED_LAYERS
+			var single: Dictionary = layer_marks[0] if layer_marks.size() == 1 else {}
+			var can_planar := _ground_planar and layer_marks.size() == 1 and not bool(single["abs"])
+			if can_planar and single.has("batch_rad"):
+				var rad: Array = single["batch_rad"]
+				var c: Vector3 = rad[0]
+				var r0: float = rad[1]
+				var r1: float = rad[2]
+				var a0: float = rad[3]
+				var a1: float = rad[4]
+				if r1 <= r0:
+					if _batched.has(layer):
+						_remove_batched_layer(layer)
+						bounds_dirty = true
+					continue
+				var cy := _plane_y0 + _plane_sx * (c.x - _plane_cx) + _plane_sz * (c.z - _plane_cz) + lift
+				var xf := BatchPool.radial_transform(c.x, cy, c.z, _plane_sx, _plane_sz, r1)
+				var custom := Color(r0 / r1, a0, a1 - a0, 0.0)
+				var dy_span := r1 * (absf(_plane_sx) + absf(_plane_sz)) + 0.1
+				var box := AABB(Vector3(c.x - r1, cy - dy_span, c.z - r1), Vector3(r1 * 2.0, dy_span * 2.0, r1 * 2.0))
+				var bkey := "rad|%s|%s|%d|%s|%.0f" % [kind, str(stripes), priority, str(soft), sort_off]
+				var entry_id := _reuse_or_alloc_entry(pool, layer, bkey)
+				var info := {"key": bkey, "id": entry_id, "verts": total, "aabb": box, "shape": "rad",
+					"tinted": tinted, "xf": xf, "custom": custom, "tone": single["tone"],
+					"kind": kind, "stripes": stripes, "priority": priority, "soft": soft, "sort": sort_off,
+					"submitted": _batched.has(layer) and bool(_batched[layer]["submitted"]) and _batched[layer]["key"] == bkey}
+				_batched[layer] = info
+				if shown:
+					_push_batched_entry(pool, layer, info)
+				bounds_dirty = true
+				continue
+			if can_planar and single.has("batch_quad"):
+				var qd: Array = single["batch_quad"]
+				var c: Vector3 = qd[0]
+				var dir: Vector3 = qd[1]
+				var from_m: float = qd[2]
+				var to_m: float = qd[3]
+				var left_m: float = qd[4]
+				var right_m: float = qd[5]
+				var xf := BatchPool.quad_transform(c, dir, from_m, to_m, left_m, right_m, _plane_y0 + lift, _plane_cx, _plane_cz, _plane_sx, _plane_sz)
+				var p00 := xf * Vector3(0.0, 0.0, -1.0)
+				var p01 := xf * Vector3(0.0, 0.0, 1.0)
+				var p10 := xf * Vector3(1.0, 0.0, -1.0)
+				var p11 := xf * Vector3(1.0, 0.0, 1.0)
+				var box := AABB(p00, Vector3.ZERO).expand(p01).expand(p10).expand(p11)
+				if box.size.y < 0.05:
+					box.size.y = 0.05
+				var bkey := "quad|%s|%s|%d|%s|%.0f" % [kind, str(stripes), priority, str(soft), sort_off]
+				var entry_id := _reuse_or_alloc_entry(pool, layer, bkey)
+				var info := {"key": bkey, "id": entry_id, "verts": total, "aabb": box, "shape": "quad",
+					"tinted": tinted, "xf": xf, "tone": single["tone"],
+					"kind": kind, "stripes": stripes, "priority": priority, "soft": soft, "sort": sort_off,
+					"submitted": _batched.has(layer) and bool(_batched[layer]["submitted"]) and _batched[layer]["key"] == bkey}
+				_batched[layer] = info
+				if shown:
+					_push_batched_entry(pool, layer, info)
+				bounds_dirty = true
+				continue
+			var verts := PackedVector3Array()
+			verts.resize(total)
+			var colors := PackedColorArray()
+			colors.resize(total)
+			var is_fence: bool = layer == "fence"
+			var rel_y := PackedFloat32Array()
+			if is_fence:
+				rel_y.resize(total)
+			var fill_single := layer_marks.size() == 1
+			if fill_single:
+				colors.fill(layer_marks[0]["tone"])
+			var write := 0
+			for m in layer_marks:
+				var tone: Color = m["tone"]
+				var absolute: bool = m["abs"]
+				var mtris: PackedVector3Array = m["tris"]
+				var mlen := mtris.size()
+				if is_fence:
+					for k in mlen:
+						rel_y[write + k] = mtris[k].y
+				if absolute:
+					for k in mlen:
+						verts[write + k] = mtris[k]
+				elif flat_ground:
+					for k in mlen:
+						var v := mtris[k]
+						verts[write + k] = Vector3(v.x, flat_y + v.y, v.z)
+				elif _ground_planar:
+					for k in mlen:
+						var v := mtris[k]
+						var hy := _plane_y0 + _plane_sx * (v.x - _plane_cx) + _plane_sz * (v.z - _plane_cz)
+						verts[write + k] = Vector3(v.x, hy + lift + v.y, v.z)
+				elif use_batch:
+					for k in mlen:
+						var v := mtris[k]
+						verts[write + k] = Vector3(v.x, batch_ys[y_read + k] + lift + v.y, v.z)
+					y_read += mlen
+				else:
+					if not ground_checked:
+						ground_checked = true
+						has_ground = ground.is_valid()
+					if is_motion:
+						for k in mlen:
+							var v := mtris[k]
+							var ck := Vector2i(roundi(v.x), roundi(v.z))
+							var h: float
+							if _coarse_heights.has(ck):
+								h = float(_coarse_heights[ck])
+							else:
+								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
+								_coarse_heights[ck] = h
+							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
+					else:
+						for k in mlen:
+							var v := mtris[k]
+							var key := Vector2(v.x, v.z)
+							var h: float
+							if _exact_heights.has(key):
+								h = float(_exact_heights[key])
+							else:
+								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
+								_exact_heights[key] = h
+								_coarse_heights[Vector2i(roundi(v.x), roundi(v.z))] = h
+							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
+				if not fill_single:
+					for k in mlen:
+						colors[write + k] = tone
+				write += mlen
+			var vmin := verts[0]
+			var vmax := verts[0]
+			for k in range(1, total):
+				var p := verts[k]
+				vmin = vmin.min(p)
+				vmax = vmax.max(p)
+			var box := AABB(vmin, (vmax - vmin).max(Vector3(0.01, 0.01, 0.01)))
+			var bkey := "tri|%s|%s|%d|%s|%.0f" % [kind, str(stripes), priority, str(soft), sort_off]
+			var entry_id := _reuse_or_alloc_entry(pool, layer, bkey)
+			var info := {"key": bkey, "id": entry_id, "verts": total, "aabb": box, "shape": "tri",
+				"tinted": tinted, "kind": kind, "stripes": stripes, "priority": priority, "soft": soft, "sort": sort_off,
+				"submitted": _batched.has(layer) and bool(_batched[layer]["submitted"]) and _batched[layer]["key"] == bkey}
+			if tinted:
+				info["raw_verts"] = verts
+				info["raw_colors"] = colors
+				info["raw_rel_y"] = rel_y
+			else:
+				info["packed"] = BatchPool.pack_tris(verts, colors, Color.WHITE, is_fence, rel_y)
+			_batched[layer] = info
+			if shown:
+				_push_batched_entry(pool, layer, info)
+			bounds_dirty = true
+		if not is_motion and not _plane_fit_done and ("under" in layers or "base" in layers or "stripe" in layers):
+			_fit_ground_plane()
+		if bounds_dirty:
+			_sync_bound_proxy()
+
+	func _reuse_or_alloc_entry(pool, layer: String, bkey: String) -> int:
+		if _batched.has(layer):
+			var prev: Dictionary = _batched[layer]
+			if prev["key"] == bkey:
+				return int(prev["id"])
+			if pool != null and prev["submitted"]:
+				pool.remove(prev["key"], prev["id"])
+		return pool.alloc_entry_id()
+
 	func paint(all: Array, layers: Array) -> void:
+		if batching_enabled and is_inside_tree():
+			var driven_list: Array = []
+			var batch_list: Array = []
+			for layer in layers:
+				if _is_driven(layer):
+					driven_list.append(layer)
+				else:
+					batch_list.append(layer)
+			if driven_list.is_empty() and batch_list == MOTION_LAYERS:
+				_pending_motion = all
+				_has_pending_motion = true
+				var pool = _ensure_pool(get_tree())
+				if pool != null and visible and is_visible_in_tree():
+					pool.mark_dirty(self)
+				return
+			if not batch_list.is_empty():
+				_paint_batched(all, batch_list, false)
+			if driven_list.is_empty():
+				return
+			layers = driven_list
 		var use_batch := false
 		var batch_ys := PackedFloat64Array()
 		if not flat_ground and ground_many.is_valid():
@@ -1779,12 +2299,37 @@ class Painter:
 			_driven_values[layer] = now
 
 	func has_layer(layer: String) -> bool:
-		return _layers.has(layer)
+		return _layers.has(layer) or _batched.has(layer)
+
+	func hide_layer(layer: String) -> void:
+		if _batched.has(layer):
+			var info: Dictionary = _batched[layer]
+			var pool = _current_pool()
+			if pool != null and info["submitted"]:
+				pool.remove(info["key"], info["id"])
+				info["submitted"] = false
+			return
+		if _layers.has(layer):
+			_layers[layer].visible = false
 
 	func tint(layer: String, color: Color) -> void:
-		var mat := _layer(layer).material_override as StandardMaterial3D
+		var prev = _layer_tints.get(layer)
+		if prev is Color and (prev as Color) == color:
+			return
+		_layer_tints[layer] = color
+		if _batched.has(layer):
+			if visible and is_visible_in_tree():
+				var pool = _ensure_pool(get_tree())
+				if pool != null:
+					_push_batched_entry(pool, layer, _batched[layer])
+			return
+		if batching_enabled and is_inside_tree() and not _is_driven(layer) and layer in TINTED_LAYERS:
+			return
+		var instance := _layer(layer)
+		var mat := instance.material_override as StandardMaterial3D
 		if mat != null and mat.albedo_color != color:
 			mat.albedo_color = color
+		instance.visible = color.a > 0.001 and instance.mesh != null
 
 	func _is_driven(layer: String) -> bool:
 		return driven and layer in DRIVEN_LAYERS
@@ -1808,6 +2353,10 @@ class Painter:
 			into[off + 3] = pw
 
 	func vertex_count(layer: String) -> int:
+		if _has_pending_motion and layer in MOTION_LAYERS:
+			flush_deferred()
+		if _batched.has(layer):
+			return int(_batched[layer]["verts"])
 		if not _layers.has(layer) or _layers[layer].mesh == null:
 			return 0
 		return (_layers[layer].mesh as ArrayMesh).surface_get_array_len(0)
@@ -2010,7 +2559,7 @@ class Flash:
 		if _fill:
 			if age >= FLASH_SECONDS:
 				_fill = false
-				_layer("fill").visible = false
+				hide_layer("fill")
 			else:
 				tint("fill", Color(_tone, FlashGuard.info(FLASH_ALPHA) * (1.0 - age / FLASH_SECONDS)))
 		if _crack:
@@ -2018,7 +2567,7 @@ class Flash:
 		if _dust.is_valid():
 			if age >= DUST_SECONDS:
 				_dust = Callable()
-				_layer("dust").visible = false
+				hide_layer("dust")
 				return
 			if age == 0.0 or _dust_accum >= 0.032:
 				_dust_accum = 0.0
