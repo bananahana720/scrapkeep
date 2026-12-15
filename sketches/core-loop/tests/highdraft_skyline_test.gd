@@ -22,6 +22,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_landing_clearance()
 	_render_slot()
 	var rope := HighdraftFx.HaulRope.new([Vector3.ZERO, Vector3(3, -4, 0), Vector3(3, -4, 0), Vector3(3, -4, 15)])
 	t.near("haul rope includes the sloped span", rope.length, 20.0)
@@ -72,6 +73,19 @@ func _run() -> void:
 		_flight(scenery.get_node("WindEffects"), rider)
 		stage.free()
 	quit(t.verdict())
+
+
+func _landing_clearance() -> void:
+	var island := preload("res://assets/models/park/leeward_mesa.glb").instantiate()
+	var deck := island.find_child("leeward_mesa", true, false) as MeshInstance3D
+	# The broken collector sits outboard of the landing. Keep its garden
+	# below one ball diameter above the 14% approach grade.
+	var highest := -INF
+	for point: Vector3 in deck.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if point.x > -9.0 and point.x < -4.0 and point.z > -6.0 and point.z < 10.0:
+			highest = maxf(highest, point.y + 0.14 * point.z)
+	t.check("hoop-side garden clears the swept landing", is_finite(highest) and highest < 2.0, str(highest))
+	island.free()
 
 
 func _render_slot() -> void:
