@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -400,7 +401,7 @@ func _far_approach(desired: Vector3, tick: int) -> Vector3:
 # Alternate slots run behind a shoulder. Picking only from the front slots
 # prevents cycles and lets the runner close a gap on its next decision.
 func _pack_approach(desired: Vector3) -> Vector3:
-	if not _lod_horde_active or _is_priority or desired == Vector3.ZERO:
+	if not _lod_horde_active or desired == Vector3.ZERO:
 		return desired
 	var follows := _unit_serial % 2 != 0
 	var avoid := lod_tier != LodTier.MID
@@ -417,7 +418,7 @@ func _pack_approach(desired: Vector3) -> Vector3:
 	var offset := 0.0
 	var own_type: Script = get_script()
 	for peer in AttackBudget.nearby_units(at, SHOULDER_SEARCH if follows else spacing, get_tree()):
-		if peer == self or peer.get_script() != own_type or peer.is_hitstop_frozen() or peer.is_dead():
+		if peer == self or not peer is EnemyBase or peer.is_hitstop_frozen() or peer.is_dead():
 			continue
 		var serial: int = peer.lod_slot_id()
 		var delta: Vector3 = peer.global_position - at
@@ -425,13 +426,22 @@ func _pack_approach(desired: Vector3) -> Vector3:
 			continue
 		# Only runners steer. Leave a winding-up neighbour's position free
 		# without following a committed lunge or doubling the mid-rank push.
-		if avoid and peer.state != State.LUNGE:
+		var runner: bool = peer.get_script() == own_type
+		if avoid and (not runner or peer.state != State.LUNGE):
 			delta.y = 0.0
 			var distance := delta.length()
 			if distance < spacing:
-				var away := -delta / distance if distance > 0.01 else side * signi(serial - _unit_serial)
+				# A neighbour moving on the same tick may already be one small
+				# step ahead. Split side by side instead of pushing the second
+				# runner backwards for its whole steering interval.
+				var lateral := delta.dot(side)
+				var away: Vector3
+				if absf(delta.dot(forward)) < 0.75:
+					away = side * (signi(serial - _unit_serial) if absf(lateral) < 0.08 else -signf(lateral))
+				else:
+					away = -delta / distance
 				spread += away * (spacing - distance) * 3.0
-		if not follows or peer.state != State.CHASE or serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
+		if not runner or not follows or peer.state != State.CHASE or serial % 2 != 0 or not peer.can_rally() or peer.pressure.get("flanker", false):
 			continue
 		var ahead := delta.dot(forward)
 		if ahead < -0.35 or ahead > 4.8:

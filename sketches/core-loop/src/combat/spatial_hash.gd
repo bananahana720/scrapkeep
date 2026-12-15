@@ -121,7 +121,7 @@ func sync_tracked_cell(enemy: EnemyBase) -> void:
 		enemy.clear_spatial_cell()
 
 
-func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) -> Vector3:
+func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D, shoulder := Vector3.ZERO) -> Vector3:
 	if radius <= 0.0 or not is_finite(radius) or not is_finite(pad) or _cells.is_empty():
 		return Vector3.ZERO
 	var reach := radius + maxf(0.0, pad)
@@ -131,6 +131,7 @@ func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) ->
 	var min_cz := floori((pos.z - reach) * _inv_cell)
 	var max_cz := floori((pos.z + reach) * _inv_cell)
 	var push := Vector3.ZERO
+	var runner := exclude as EnemyBase if shoulder != Vector3.ZERO else null
 	for cx in range(min_cx, max_cx + 1):
 		for cz in range(min_cz, max_cz + 1):
 			var key := Vector2i(cx, cz)
@@ -147,11 +148,23 @@ func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) ->
 				elif nb3.has_method("is_dead") and nb3.is_dead():
 					continue
 				var away := pos - nb3.global_position
+				if runner != null and (absf(away.y) > 2.0 or (nb3 is EnemyBase and nb3.is_hitstop_frozen())):
+					continue
 				away.y = 0.0
 				var len_sq := away.length_squared()
+				# Coincident hulls and single-file rows have no natural lateral.
+				# Stable spawn slots send the two shoulders to opposite sides.
+				if runner != null and nb3 is EnemyBase and len_sq < r_sq and absf(away.dot(shoulder)) < 0.08:
+					var bias := signi(runner.lod_slot_id() - nb3.lod_slot_id())
+					push += shoulder * bias * (radius - sqrt(len_sq)) * 1.5
 				if len_sq > 0.0001 and len_sq < r_sq:
 					var dist := sqrt(len_sq)
-					push += (away / dist) * (radius - dist) * 2.5
+					var normal := away / dist
+					# A neighbour beside us calls for a sidestep. Only a
+					# body in the row ahead should slow the approach.
+					if runner != null and absf(away.cross(shoulder).y) < 0.75:
+						normal = shoulder * normal.dot(shoulder)
+					push += normal * (radius - dist) * (3.8 if runner != null else 2.5)
 	return push
 
 

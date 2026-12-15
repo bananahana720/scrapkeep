@@ -84,6 +84,7 @@ var _rest := 0.0
 var _strafe := 1.0
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
+var _stride_goal := Vector3.ZERO
 var _eye: Node3D
 var _crew_built := false
 
@@ -110,6 +111,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	recover_left = 0.0
 	_t = 0.0
 	_stride = Vector3.ZERO
+	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO
 	var stage_threat: float = spec.get("stage_threat", threat)
 	_configure(stage_threat)
@@ -292,6 +294,7 @@ func _step_timers(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	var elapsed := should_step_lod(delta)
 	if elapsed > 0.0:
+		_stride_goal = Vector3.ZERO
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
 
 
@@ -310,7 +313,12 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			if stunned():
 				_move(delta, Vector3.ZERO)
 			else:
-				_move(delta, _ramp(delta, Vector3.ZERO if open else _roam(seek)))
+				var roam := Vector3.ZERO if open else _roam(seek)
+				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
+					roam = _spaced_approach(roam, Engine.get_physics_frames())
+				if _lod_horde_active and lod_tier == LodTier.MID:
+					_stride_goal = roam
+				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
@@ -348,6 +356,15 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_eye.watch(delta, _t / maxf(warn_seconds, 0.001) if phase == Phase.WARN else (1.0 if phase == Phase.LIVE else 0.0))
 
 
+# Continue accelerating between steering decisions. Holding the first slow
+# step for a full stride leaves a gap when the front rank breaks.
+func _continue_stride(dt: float) -> Vector3:
+	if _stride_goal != Vector3.ZERO and _lod_steer != Vector3.ZERO and _lod_steer != _stride_goal \
+			and lod_tier == LodTier.MID and _lod_horde_active and phase == Phase.ROAM:
+		_lod_steer = _ramp(dt, _stride_goal)
+	return _lod_steer
+
+
 func _ramp(delta: float, desired: Vector3) -> Vector3:
 	_stride = _stride.move_toward(desired, maxf(walk_speed, desired.length()) / STRIDE_RAMP * delta)
 	return _stride
@@ -365,6 +382,8 @@ func _move_hover(delta: float, climb: float) -> void:
 	else:
 		# Distant hulls have no collision mask. A sparse step can span several physics frames.
 		var motion := velocity * delta
+		if lod_tier == LodTier.MID and _lod_horde_active and phase == Phase.ROAM and _knocked_speed() < 1.0:
+			motion += _lod_separation * delta
 		if climb > 0.0:
 			motion.y = velocity.y * (1.0 - exp(-climb * delta)) / climb
 		global_position += motion
@@ -567,6 +586,7 @@ func reset_for_pool() -> void:
 	broken_by = ""
 	caught_live = 0
 	_stride = Vector3.ZERO
+	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO
 	super.reset_for_pool()
 

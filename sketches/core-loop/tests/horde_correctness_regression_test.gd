@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WinchDrone := preload("res://src/combat/winch_drone.gd")
 const CatchTrap := preload("res://src/combat/catch_trap.gd")
@@ -55,7 +56,7 @@ func _run() -> void:
 	await _test_horde_no_28m_truncation_and_no_drops(ball)
 	_clear_enemies()
 	await physics_frame
-	await _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball)
+	await _test_horde_do_rank_and_mid_hit_preserves_far_proxies(ball)
 	_clear_enemies()
 	await physics_frame
 	await _test_horde_60fps_ran_phys_no_starvation(ball)
@@ -97,7 +98,10 @@ func _test_emplacements() -> void:
 	if not _t.check("A gap net has a panel to guard", not net.nets.is_empty()):
 		return
 	var panel := net.nets[0].mesh as Node3D
-	var fixed_at := panel.global_position
+	var idle := EnemyMotion.headless_idle
+	EnemyMotion.headless_idle = true
+	var fixed_at: Vector3 = net.nets[0].origin
+	var normal: Vector3 = net.nets[0].normal
 	for body in posts:
 		var start: Vector3 = body.global_position
 		for tier in [EnemyBase.LodTier.MID, EnemyBase.LodTier.FAR]:
@@ -108,10 +112,20 @@ func _test_emplacements() -> void:
 				body.step_lod_due(1.0 / 90.0, Engine.get_physics_frames() + tick)
 			var moved: Vector3 = body.global_position - start
 			moved.y = 0.0
-			_t.check("%s stays put in crowd tier %d" % [body.kind, tier], body.is_proxy_rendered() and moved.length() < 0.001)
+			_t.check("%s stays put in crowd tier %d" % [body.kind, tier], moved.length() < 0.001, str(moved))
+			if body.kind == "foreman":
+				_t.check("The crew leader keeps its full rig at tier %d" % tier, not body.is_proxy_rendered() and body.visual_root().is_visible_in_tree())
+			else:
+				_t.check("%s keeps its batched hull at tier %d" % [body.kind, tier], body.is_proxy_rendered())
 		body.set_lod_tier(EnemyBase.LodTier.NEAR)
 		_t.check("%s returns with its rig visible" % body.kind, body.visual_root().is_visible_in_tree())
-	_t.check("The net remains strung at its original crossing", panel.global_position.is_equal_approx(fixed_at))
+	EnemyMotion.headless_idle = idle
+	# The cloth billows up to 8 cm normal to its span. Its mooring and
+	# height must remain fixed as the post changes detail.
+	var sway := panel.global_position - fixed_at
+	_t.check("The net remains strung at its original crossing",
+		fixed_at.is_equal_approx(net.nets[0].origin) and sway.slide(normal).length() < 0.001 and sway.length() <= 0.081,
+		str(sway))
 	var before: Vector3 = net.global_position
 	net.set_lod_tier(EnemyBase.LodTier.FAR)
 	net.knock(Vector3.RIGHT, 20.0)
@@ -489,7 +503,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 			e.free()
 
 
-func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> void:
+func _test_horde_do_rank_and_mid_hit_preserves_far_proxies(ball: Vector3) -> void:
 	var default_preset: String = _game.combat.lod_preset
 	_game.combat.lod_preset = "B"
 	var enemies: Array = []
@@ -502,14 +516,14 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 		if i == 0:
 			near_movable = e
 		enemies.append(e)
-	var mid_flip = null
+	var mid_hit = null
 	for j in 6:
 		var ang := TAU * float(j) / 6.0
 		var me = _game.combat.spawn_enemy("chaser", ball + Vector3(cos(ang) * 54.0, 0.0, sin(ang) * 54.0))
 		me.hp = 1000.0
 		me.set_physics_process(false)
 		if j == 0:
-			mid_flip = me
+			mid_hit = me
 		enemies.append(me)
 	for k in 14:
 		var ang := TAU * float(k) / 14.0
@@ -528,14 +542,18 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 		_game.combat.horde_pool.far_proxy_draw_count() == 1 and initial_count >= 14,
 		"draw_count=%d visible=%d" % [_game.combat.horde_pool.far_proxy_draw_count(), initial_count])
 
-	mid_flip.take_damage(1.0)
+	var hit_slot: int = mid_hit.proxy_slot
+	mid_hit.take_damage(1.0)
 	await physics_frame
 	await physics_frame
-	var after_flip_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
-	_t.check("A flashing mid rig leaves its batch without dropping any distant hulls",
-		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_flip_count >= 14
-			and after_flip_count == initial_count - 1 and not mid_flip.is_proxy_rendered(),
-		"draws=%d visible=%d mid=%s" % [_game.combat.horde_pool.far_proxy_draw_count(), after_flip_count, mid_flip.is_proxy_rendered()])
+	var after_hit_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
+	_t.check("A hit lights just the struck slot without dropping or reordering the distant hulls",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_hit_count == initial_count
+			and hit_slot >= 0 and mid_hit.is_proxy_rendered() and mid_hit.proxy_slot == hit_slot
+			and mid_hit.crowd_tint().r > 1.0 and enemies.back().crowd_tint() == Color.WHITE,
+		"draws=%d visible=%d slot=%d->%d" % [_game.combat.horde_pool.far_proxy_draw_count(), after_hit_count, hit_slot, mid_hit.proxy_slot])
+	if DisplayServer.get_name() != "headless" and hit_slot >= 0:
+		_t.check("The struck hull receives its own flash in the shared draw", mmi.multimesh.get_instance_color(hit_slot).is_equal_approx(mid_hit.crowd_tint()))
 
 	near_movable.global_position = ball + Vector3(115.0, 0.0, 0.0)
 	_game.combat.spatial_hash.rebuild(enemies)
@@ -546,8 +564,8 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 	var after_rerank_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
 	_t.check("A newly distant hull joins its batch on the same tick with no change in crowd size",
 		_game.combat.horde_pool.far_proxy_draw_count() == 1 and near_movable.lod_tier == EnemyBase.LodTier.FAR
-			and after_rerank_count >= after_flip_count + 1,
-		"before=%d after=%d" % [after_flip_count, after_rerank_count])
+			and after_rerank_count >= after_hit_count + 1,
+		"before=%d after=%d" % [after_hit_count, after_rerank_count])
 	_game.combat.lod_preset = default_preset
 
 	for e in enemies:

@@ -11,6 +11,8 @@ const GUARD_RACK := [1, 2, 3, 4]
 const SPACING := 1.7
 const ROW_GAP := 1.5
 const STANDOFF := 16.0
+const RACK_GAP := SPACING * 3.5
+const BANK_TICKS := 8
 const GUARD_RADIUS := 9.0
 const FORM_SPEED := 9.0
 const IN_SLOT := 1.0
@@ -40,6 +42,9 @@ var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
 var last_scatter_at := Vector3.ZERO
 
+var _order := -1
+var _bank := 0.0
+var _next_bank := -1
 var _frame := -1
 var _rest := 0.0
 var _lane: Node3D
@@ -61,6 +66,7 @@ func size() -> int:
 func add(drone: Node3D) -> int:
 	if drones.is_empty():
 		centre = drone.global_position
+		_order = drone.lod_slot_id()
 	var index := drones.size()
 	drones.append(drone)
 	drone.died.connect(func(_at: Vector3, _value: int): drones[index] = null, CONNECT_ONE_SHOT)
@@ -106,6 +112,10 @@ func slot(index: int) -> Vector3:
 	return centre + facing * (depth - row * ROW_GAP) + side * (i - (in_row - 1) * 0.5) * SPACING
 
 
+func step_due(tick: int) -> bool:
+	return tick != _frame
+
+
 func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 	var frame := Engine.get_physics_frames()
 	if frame == _frame:
@@ -129,7 +139,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 				facing = to_ball.normalized()
 			var want := _post(ball)
 			centre = centre.move_toward(Vector3(want.x, centre.y, want.z), FORM_SPEED * delta)
-			if _rest <= 0.0 and (_in_slots() or t >= FORM_MAX) and to_ball.length() < STANDOFF * 1.8:
+			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
 				var first = lead()
 				if first != null and first.lod_tier == first.LodTier.NEAR:
 					_lock(ball)
@@ -214,7 +224,37 @@ func _post(ball: Vector3) -> Vector3:
 		var out := Vector3(ball.x - home.x, 0.0, ball.z - home.z)
 		return home + (out.normalized() if out.length() > 0.1 else Vector3.FORWARD) * GUARD_RADIUS
 	var back := Vector3(centre.x - ball.x, 0.0, centre.z - ball.z)
-	return ball + (back.normalized() if back.length() > 0.1 else Vector3.FORWARD) * STANDOFF
+	var out := back.normalized() if back.length() > 0.1 else Vector3.FORWARD
+	var side := out.cross(Vector3.UP)
+	if _frame >= _next_bank:
+		_bank = _clearance(side)
+		_next_bank = _frame + BANK_TICKS
+	return ball + (out * STANDOFF + side * _bank).normalized() * STANDOFF
+
+
+# Share the standoff ring between racks. Move a whole triangle sideways;
+# never pull its individual members apart or push a guard off its post.
+func _clearance(side: Vector3) -> float:
+	if fleet == null or fleet.get("combat") == null or fleet.combat.get("spatial_hash") == null:
+		return 0.0
+	var seen := {}
+	var lateral := 0.0
+	for body in fleet.combat.spatial_hash.query_radius(centre, RACK_GAP + ROW_GAP * 2.0):
+		if not body.get("is_swarm"):
+			continue
+		var peer = body.swarm
+		if peer == null or peer == self or seen.has(peer):
+			continue
+		seen[peer] = true
+		var offset: Vector3 = centre - peer.centre
+		offset.y = 0.0
+		var gap := offset.length()
+		if gap >= RACK_GAP:
+			continue
+		var cross := offset.dot(side)
+		var sign_side := signf(cross) if absf(cross) > 0.15 else signf(_order - peer._order)
+		lateral += sign_side * (RACK_GAP - gap)
+	return clampf(lateral, -RACK_GAP, RACK_GAP)
 
 
 func _radius() -> float:

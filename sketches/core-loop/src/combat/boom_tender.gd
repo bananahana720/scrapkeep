@@ -123,6 +123,10 @@ func _build_tool() -> void:
 			_reel = mi
 
 
+func hull_reach() -> float:
+	return BUOY_OUT + 1.0
+
+
 func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 	_floats = _multimesh("BoomFloats", mesh, FLOAT_OUT.size() + 1, false)
 	for i in FLOAT_OUT.size():

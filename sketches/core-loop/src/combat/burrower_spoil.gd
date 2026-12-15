@@ -31,6 +31,7 @@ func _batch(parent: Node3D, label: String, count: int, build: Callable) -> Forge
 	var part := Forge.Assembly.new(batch)
 	part.name = label
 	part.top_level = true
+	part.visible = false
 	part.set_meta("no_shadow", true)
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
@@ -73,6 +74,11 @@ func breach(point: Vector3) -> void:
 
 func dive(point: Vector3) -> void:
 	_wake = point
+
+
+func hide() -> void:
+	_stones.visible = false
+	_haze.visible = false
 
 
 func pose(point: Vector3, clock: float, charge: float, live: float, wake: float, motion: float) -> void:

@@ -48,7 +48,8 @@ var _body: MeshInstance3D
 var _slab: Node3D
 var _seam_material: StandardMaterial3D
 var _seamless := false
-var _swarm_accum := 0.0
+var _flight := Vector3.ZERO
+var _wing_state := -1
 static var _shared: Array = []
 static var _asset_warned := false
 static var _hazard_stripe: StandardMaterial3D
@@ -68,7 +69,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	half_height = 0.3
 	pins_led = 0
 	_seamless = false
-	_swarm_accum = 0.0
+	_flight = Vector3.ZERO
+	_wing_state = -1
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
@@ -100,7 +102,8 @@ func reset_for_pool() -> void:
 	index = 0
 	pins_led = 0
 	_seamless = false
-	_swarm_accum = 0.0
+	_flight = Vector3.ZERO
+	_wing_state = -1
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
@@ -150,30 +153,43 @@ func drop_formation_lane() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
-	if not _lod_manual_tick and _lod_horde_active and _lod_horde_rank >= 2 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
-		_swarm_accum += delta
-		var stride := 8 if _lod_horde_rank >= 8 else 6
-		if (lod_slot_id() + Engine.get_physics_frames()) % stride != 0:
-			return
-		delta = _swarm_accum
-		_swarm_accum = 0.0
-	else:
-		_swarm_accum = 0.0
 	var step_dt := should_step_lod(delta)
 	if step_dt <= 0.0:
 		return
-	_update_flash(step_dt)
-	if not _in_play() or target == null or swarm == null:
-		_hover(step_dt, Vector3.ZERO)
-		return
-	var ball := _ball()
-	var speed: float = target.planar_velocity().length()
-	swarm.step(step_dt, ball, speed)
+	_update_flash(delta)
+	_move(step_dt, Vector3.ZERO)
+
+
+func _far_approach(_desired: Vector3, _tick: int) -> Vector3:
+	return Vector3.ZERO
+
+
+# Each rack shares a clock. Step it once on the movement tick, including
+# between steering decisions, so staggered slots cannot multiply its age.
+func _move_body(delta: float, _desired: Vector3) -> void:
+	_hover(delta, _batch_stride(delta, _in_play()))
+
+
+func _batch_stride(delta: float, playing: bool) -> Vector3:
+	if not playing or target == null or swarm == null:
+		return Vector3.ZERO
+	var tick := Engine.get_physics_frames()
+	if swarm.step_due(tick):
+		swarm.step(delta, _ball(), target.planar_velocity().length())
+	if _lod_horde_active and _lod_horde_rank >= 2 and not _is_priority and not is_telegraphing() and swarm.state != Swarm.State.DIVING and _knocked_speed() < 1.0:
+		var stride := 8 if _lod_horde_rank >= 8 else 6
+		if _wing_state == swarm.state and (lod_slot_id() + tick) % stride != 0:
+			return _flight
+	_wing_state = swarm.state
 	var desired := Vector3.ZERO
 	match swarm.state:
 		swarm.State.SCATTERED:
+			var ball := _ball()
+			var speed: float = target.planar_velocity().length()
 			if lod_tier == LodTier.FAR or (_lod_horde_active and (lod_tier != LodTier.NEAR or _lod_horde_rank >= 2)):
 				desired = _follow(ball, speed).limit_length(MAX_SPEED)
+				if _lod_horde_active:
+					desired = _spaced_approach(desired, Engine.get_physics_frames())
 			else:
 				desired = (_follow(ball, speed) + _spread()).limit_length(MAX_SPEED)
 				if not _lod_horde_active or (Engine.get_physics_frames() + _unit_serial) % 3 == 0:
@@ -183,8 +199,9 @@ func _physics_process(delta: float) -> void:
 			to_slot.y = 0.0
 			desired = (to_slot * SLOT_GAIN).limit_length(MAX_SPEED)
 			if lod_tier != LodTier.FAR and swarm.state == swarm.State.DIVING:
-				_dive_check(ball)
-	_hover(step_dt, desired)
+				_dive_check(_ball())
+	_flight = desired
+	return desired
 
 
 # At the ball's heels: its speed, plus FOLLOW_CLOSE a metre of gap still to close.
@@ -252,6 +269,18 @@ func _hover(delta: float, desired: Vector3) -> void:
 	var next_x := pos.x + horizontal.x * delta
 	var next_z := pos.z + horizontal.z * delta
 	var ground: float = terrain.height(next_x, next_z) if terrain != null else pos.y - HOVER
+	_apply_hover(delta, horizontal, ground)
+
+
+func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
+	var dt := _lod_motion_dt
+	_lod_motion_dt = 0.0
+	var ground: float = ground_y if has_ground_y else (terrain.height(nx, nz) if terrain != null else global_position.y - HOVER)
+	_apply_hover(dt, Vector3(velocity.x, 0.0, velocity.z), ground)
+
+
+func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
+	var pos := global_position
 	var hover := HOVER_HIGH if swarm != null and swarm.flying_high() else HOVER
 	var target_y := lerpf(pos.y, ground + hover, minf(1.0, CLIMB * delta))
 	var climb := (maxf(target_y, ground + HOVER) - pos.y) / maxf(delta, 0.000001)

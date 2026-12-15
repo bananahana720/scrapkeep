@@ -17,6 +17,15 @@ func transform_for(body: Node3D) -> Transform3D:
 	return body.global_transform
 
 
+func color_for(_body: Node3D) -> Color:
+	return Color.WHITE
+
+
+func refresh_color(slot: int) -> void:
+	if multimesh.use_colors:
+		multimesh.set_instance_color(slot, color_for(_bodies[slot]))
+
+
 func refresh() -> void:
 	for slot in _bodies.size():
 		_poses[slot] = transform_for(_bodies[slot])
@@ -32,12 +41,14 @@ func attach(body: Node3D) -> void:
 		reserve(multimesh, maxi(1, slot * 2))
 		for i in slot:
 			multimesh.set_instance_transform(i, _poses[i])
+			refresh_color(i)
 		multimesh.reset_instances_physics_interpolation()
 	_slots[body] = slot
 	if "proxy_slot" in body:
 		body.proxy_slot = slot
 	_bodies.append(body)
 	_poses.append(transform_for(body))
+	refresh_color(slot)
 	multimesh.set_instance_transform(slot, _poses[slot])
 	multimesh.visible_instance_count = slot + 1
 	multimesh.reset_instance_physics_interpolation(slot)
@@ -65,6 +76,7 @@ func _place(slot: int, body: Node3D, xf: Transform3D) -> void:
 	if "proxy_slot" in body:
 		body.proxy_slot = slot
 	follow_slot(slot, xf)
+	refresh_color(slot)
 	multimesh.reset_instance_physics_interpolation(slot)
 
 

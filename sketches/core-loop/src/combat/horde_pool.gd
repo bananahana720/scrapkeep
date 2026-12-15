@@ -374,13 +374,18 @@ func _ensure_scatter_multimesh() -> void:
 	_scatter_mmi = MultiMeshInstance3D.new()
 	_scatter_mmi.name = "PooledDeathScatter"
 	_scatter_mmi.multimesh = _scatter_mm
-	_scatter_mmi.material_override = _horde_paint()
+	_scatter_mmi.material_override = _horde_paint(true)
 	_scatter_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scatter_mmi.visible = false
 	_root.add_child(_scatter_mmi)
 
 
-class SteeredBatch extends InstanceBuffer:
+class PaintedBatch extends InstanceBuffer:
+	func color_for(body: Node3D) -> Color:
+		return body.crowd_tint() if body.has_method("crowd_tint") else Color.WHITE
+
+
+class SteeredBatch extends PaintedBatch:
 	func transform_for(body: Node3D) -> Transform3D:
 		return body.proxy_transform()
 
@@ -403,18 +408,20 @@ func attach_proxy(kind: String, body: Node3D) -> InstanceBuffer:
 static func _new_batch(geometry: ArrayMesh, count: int, steered := false) -> InstanceBuffer:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
-	var batch: InstanceBuffer = SteeredBatch.new() if steered else InstanceBuffer.new()
+	var batch: InstanceBuffer = SteeredBatch.new() if steered else PaintedBatch.new()
 	batch.multimesh = mm
 	batch.material_override = _horde_paint()
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return batch
 
 
-static func _horde_paint() -> ShaderMaterial:
-	return EnemyModelKit.shared_archetype_material("horde_paint", {
+static func _horde_paint(loose_scrap := false) -> ShaderMaterial:
+	return EnemyModelKit.shared_archetype_material("horde_scrap" if loose_scrap else "horde_paint", {
 		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,
+		"loose_scrap": loose_scrap, "tex_scale": 1.0 / 1.4 if loose_scrap else 0.5,
 	})
 
 

@@ -30,12 +30,16 @@ static var _clear_effects := false
 # The optional second ink pass must open the same pixels as its painted hull.
 const SIGHT_UNIFORMS := """uniform vec2 lens_fade;
 global uniform vec4 horde_sight_ball;
+global uniform bool horde_clear_effects;
+uniform bool loose_scrap = false;
+uniform float surface_opacity = 1.0;
 varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
-	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist);
-	if (horde_sight_ball.w > 0.0 && VERTEX.z > ball_view.z) {
-		// Only pierce armour in front of the ball, along rays through its silhouette.
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist) * surface_opacity;
+	// Armour opens in front. Flying scrap also shows through the cage from behind.
+	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;
+	if (horde_sight_ball.w > 0.0 && occludes) {
 		vec3 offset = VERTEX - ball_view;
 		vec3 across = offset - VIEW * dot(offset, VIEW);
 		float radius_sq = horde_sight_ball.w * horde_sight_ball.w;
@@ -54,9 +58,12 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
+uniform vec3 surface_glow = vec3(0.0);
 uniform bool mask_reaction = false;
 %s
 uniform bool use_painted_tex = true;
+uniform bool use_uv_atlas = false;
+uniform sampler2D finish_rows : hint_default_white, filter_nearest;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform float tex_scale = 0.5;
 uniform float mat_roughness = 0.8;
@@ -87,7 +94,13 @@ void fragment() {
 	if (use_vertex_color) {
 		col *= COLOR.rgb;
 	}
-	if (use_painted_tex) {
+	vec2 finish = vec2(1.0);
+	if (use_uv_atlas) {
+		ivec2 size = textureSize(painted_tex, 0);
+		ivec2 at = clamp(ivec2(UV * vec2(size)), ivec2(0), size - ivec2(1));
+		col *= texelFetch(painted_tex, at, 0).rgb;
+		finish = texture(finish_rows, UV).gb;
+	} else if (use_painted_tex) {
 		vec3 w = abs(normalize(v_local_nrm));
 		w = w / max(w.x + w.y + w.z, 0.0001);
 		vec3 p = v_local_pos * tex_scale;
@@ -107,9 +120,9 @@ void fragment() {
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
-	EMISSION = inst_emit_color.rgb * (inst_emit_energy * light_mask);
-	ROUGHNESS = mat_roughness;
-	METALLIC = mat_metallic;
+	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	ROUGHNESS = mat_roughness * finish.x;
+	METALLIC = mat_metallic * finish.y;
 	SPECULAR = mat_specular;
 }
 """
@@ -227,6 +240,7 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	mat.set_shader_parameter("base_albedo", opts.get("albedo", Color.WHITE))
 	mat.set_shader_parameter("use_vertex_color", bool(opts.get("use_vertex_color", false)))
 	mat.set_shader_parameter("mask_reaction", bool(opts.get("mask_reaction", false)))
+	mat.set_shader_parameter("loose_scrap", bool(opts.get("loose_scrap", false)))
 	mat.set_shader_parameter("use_painted_tex", bool(opts.get("use_painted_tex", true)))
 	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))

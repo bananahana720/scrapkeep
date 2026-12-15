@@ -2658,11 +2658,16 @@ func _dress_warden(warden) -> void:
 		var shader := Shader.new()
 		shader.code = """shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_back;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform vec3 tint : source_color = vec3(0.659, 0.761, 0.831);
 uniform float energy = 0.8;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+}
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = tint * rim * energy;
+	float coverage = VERTEX.z > horde_ball_view.z ? horde_coverage(VERTEX, horde_ball_view) : 1.0;
+	ALBEDO = tint * rim * energy * coverage;
 }
 """
 		var cool := ShaderMaterial.new()

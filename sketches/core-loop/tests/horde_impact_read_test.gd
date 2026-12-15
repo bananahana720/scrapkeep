@@ -10,6 +10,9 @@ const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const Cover := preload("res://src/combat/horde_cover.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const GlyphShader := preload("res://assets/shaders/fx_glyph.gdshader")
 const WayOut := preload("res://src/presentation/way_out_paint.gd")
@@ -180,6 +183,19 @@ func _render_effects() -> void:
 	flight.step(PickupFlight.THROW + PickupFlight.RETURN + 0.02, Vector3.ZERO, Basis.IDENTITY, Vector3.ONE)
 	await _read_effect(cam, "returning gears")
 	flight.free()
+	for look: String in ["puff", "streak"]:
+		var hits := Node3D.new()
+		root.add_child(hits)
+		for x: float in [0.0, 2.0]:
+			var plume := MeshInstance3D.new()
+			var card := QuadMesh.new()
+			card.size = Vector2(1.6, 2.0)
+			plume.mesh = card
+			plume.material_override = FxLibrary.look_material(look)
+			plume.position = Vector3(x, 0.0, 0.5)
+			hits.add_child(plume)
+		await _read_effect(cam, look + " particles")
+		hits.free()
 	var chunks := Node3D.new()
 	root.add_child(chunks)
 	for x: float in [0.2, 2.0]:
@@ -190,6 +206,16 @@ func _render_effects() -> void:
 		chunks.add_child(chip)
 	await _read_effect(cam, "solid debris")
 	chunks.free()
+	var pile := Node3D.new()
+	root.add_child(pile)
+	var pool := HordePool.new()
+	pool.setup(pile)
+	for x: float in [0.0, 2.4]:
+		pool.spawn_death_scatter(Vector3(x, -0.6, -0.45), Vector3.ZERO, 2, 1.0, "pop", Callable(), Color.WHITE)
+	pool.step_scatter(0.01)
+	await _read_effect(cam, "pooled wreckage")
+	pool.detach()
+	pile.free()
 	var badges := Node3D.new()
 	root.add_child(badges)
 	for x: float in [0.0, 1.65]:
@@ -199,16 +225,46 @@ func _render_effects() -> void:
 	var reads := await _read_effect(cam, "armour badges")
 	_t.check("An approaching armour badge stays compact", reads[1].y * 4 < reads[0].y, str(reads))
 	badges.free()
+	await _read_stock_parts(cam)
 	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	cam.free()
 
 
-func _read_effect(cam: Camera3D, label: String) -> Array[Vector2i]:
+func _read_stock_parts(cam: Camera3D) -> void:
+	var cover := Cover.new()
+	var body := Enemy.new()
+	body.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(body)
+	body.position.z = 1.7
+	# One half uses a surface paint, the other a whole-part override.
+	for side in [-1, 1]:
+		var plate := MeshInstance3D.new()
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(2.0, 1.7)
+		var stock := Palette.solid(Color.WHITE)
+		if side == 1:
+			plate.material_override = stock
+		else:
+			mesh.material = stock
+		plate.mesh = mesh
+		plate.position.x = side
+		body.visual_root().add_child(plate)
+	await _read_effect(cam, "articulated hulls", func(crowded: bool):
+		if crowded:
+			cover.present([body], cam.global_position, Vector3.ZERO, 1.0)
+		else:
+			cover.clear())
+	body.free()
+
+
+func _read_effect(cam: Camera3D, label: String, apply := Callable()) -> Array[Vector2i]:
 	# The same frozen draw must reveal the pilot without losing the hit outside
 	# the rim. The camera and ball stay fixed while combat enters and leaves a crowd.
 	var counts: Array[Vector2i] = []
 	for crowded: bool in [false, true, false]:
 		ModelKit.set_ball_silhouette(Vector3.ZERO, 1.0, crowded)
+		if apply.is_valid():
+			apply.call(crowded)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()

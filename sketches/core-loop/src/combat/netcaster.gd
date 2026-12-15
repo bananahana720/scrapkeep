@@ -1,5 +1,6 @@
 extends "res://src/combat/counter.gd"
 
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
@@ -11,6 +12,8 @@ const HANG := 5.0
 const MAX_HOLD := 1.6
 const HP := 45.0
 const MAST_HEIGHT := 3.6
+const PANEL := Vector3(2.4, 1.6, 0.04)
+const WEAVE := Vector2i(8, 5)
 
 const PRIMARY_WARN := 1.2
 const PRIMARY_LIVE := 2.6
@@ -104,11 +107,36 @@ func _build_tool() -> void:
 	body.set_surface_override_material(parts["flash"], _material)
 	dress.add_child(body)
 	_body_node = body
-	_net = _box(Vector3(2.4, 1.6, 0.04), Palette.HAZARD, Vector3(0.0, MAST_HEIGHT - CREW_HALF - 0.9, -0.3), 0.9)
-	_net.mesh = _uv_box_mesh(Vector3(2.4, 1.6, 0.04))
+	_net = _box(PANEL, Palette.HAZARD, Vector3(0.0, MAST_HEIGHT - CREW_HALF - 0.9, -0.3), 0.9)
+	_net.mesh = _uv_box_mesh(PANEL)
+	HordeSkin.set_rest_shape(_net, _rest_net)
 	_net.name = "NetcasterNet"
 	_net_mat = _make_net_material()
 	_net.material_override = _net_mat
+
+
+# Carry the two families of diagonal cords into the single distant draw.
+# A strand starts and ends where its diagonal meets the rectangular frame.
+static func _rest_net() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for dir in [-1.0, 1.0]:
+		for i in range(-WEAVE.y, WEAVE.x):
+			var offset := float(i) + 0.5
+			var low := maxf(0.0, -offset)
+			var high := minf(WEAVE.y, WEAVE.x - offset)
+			var a := Vector3((offset + low) / WEAVE.x - 0.5, (low / WEAVE.y - 0.5) * dir, 0.0) * PANEL
+			var b := Vector3((offset + high) / WEAVE.x - 0.5, (high / WEAVE.y - 0.5) * dir, 0.0) * PANEL
+			var side := (b - a).normalized().cross(Vector3.BACK) * 0.027
+			var corners := [a - side, a + side, b + side, b - side]
+			st.set_color(Palette.HAZARD.lerp(Palette.BRASS, 0.45).srgb_to_linear())
+			st.set_normal(Vector3.FORWARD)
+			for j in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(corners[j])
+			st.set_normal(Vector3.BACK)
+			for j in [2, 1, 0, 3, 2, 0]:
+				st.add_vertex(corners[j])
+	return st.commit()
 
 
 static func _uv_box_mesh(sz: Vector3) -> ArrayMesh:
@@ -140,13 +168,18 @@ static func _make_net_material() -> ShaderMaterial:
 		_net_shader = Shader.new()
 		_net_shader.code = """shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+uniform vec2 weave;
 uniform vec3 hazard_col : source_color = vec3(0.95, 0.25, 0.14);
 uniform vec3 brass_col : source_color = vec3(0.95, 0.68, 0.20);
 uniform vec3 ink_col : source_color = vec3(0.11, 0.10, 0.10);
 uniform float charge = 0.35;
 uniform float motion = 1.0;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+}
 void fragment() {
-	vec2 uv = UV * vec2(8.0, 5.0);
+	vec2 uv = UV * weave;
 	float t = TIME * 2.4 * motion;
 	float d1 = abs(fract(uv.x + uv.y + sin(uv.y * 2.5 + t) * 0.12) - 0.5);
 	float d2 = abs(fract(uv.x - uv.y - cos(uv.x * 2.5 + t) * 0.12) - 0.5);
@@ -158,10 +191,11 @@ void fragment() {
 	float ink_rim = smoothstep(0.15, 0.38, mask) * (1.0 - smoothstep(0.45, 0.72, mask));
 	vec3 core = mix(hazard_col, brass_col, clamp(charge * 0.65 + surge * 0.25, 0.0, 1.0));
 	ALBEDO = mix(core * (1.0 + charge * 0.45), ink_col, ink_rim * 0.75);
-	ALPHA = clamp(mask * (0.72 + charge * 0.28), 0.0, 1.0);
+	ALPHA = clamp(mask * (0.72 + charge * 0.28), 0.0, 1.0) * horde_coverage(VERTEX, horde_ball_view);
 }"""
 	var mat := ShaderMaterial.new()
 	mat.shader = _net_shader
+	mat.set_shader_parameter("weave", Vector2(WEAVE))
 	mat.set_shader_parameter("hazard_col", Palette.HAZARD)
 	mat.set_shader_parameter("brass_col", Palette.BRASS)
 	mat.set_shader_parameter("ink_col", Palette.CHARCOAL)

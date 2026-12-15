@@ -1,5 +1,8 @@
 extends SceneTree
 
+const World := preload("res://src/world/world.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const EventView := preload("res://src/world/event_view.gd")
@@ -12,6 +15,10 @@ var _t := T.new("horde_arrivals_test")
 class Ground:
 	var environment = null
 	var samples := 0
+	var stage := 1
+
+	func perch_near(point: Vector3, _salt: int) -> Vector3:
+		return point + Vector3(2.0, 13.0, -4.0)
 
 	func drop_point(x: float, z: float, lift: float) -> Vector3:
 		samples += 1
@@ -37,6 +44,9 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			_wave(view, gate.multimesh, terrain, hz)
 		_profiles(view, gate.multimesh)
+		_packs(view, gate)
+		_double_shift(view, gate)
+		_crests(view, gate)
 		view.clear()
 		_t.eq("A stage change clears live warnings", gate.multimesh.visible_instance_count, 0)
 	view.free()
@@ -95,3 +105,78 @@ func _profiles(view: EventView, batch: MultiMesh) -> void:
 	view.show_arrivals(director.arrivals)
 	_t.check("Reduced motion holds the same marker when the queue shifts",
 		batch.visible_instance_count == 2 and batch.get_instance_transform(0).is_equal_approx(tall))
+
+
+func _packs(view: EventView, gate: Gates) -> void:
+	var seen := {}
+	for stage in range(1, ParkDefs.COUNT + 1):
+		var row := ParkDefs.of(stage)
+		var stage_waves := Director.new(7)
+		stage_waves.author(row, ParkDefs)
+		var missed := []
+		for pack in stage_waves.authored + [stage_waves.elite]:
+			# Make the real interval draw pick this pack. Keep the stage's
+			# extra crew, leader and elite rules, with room for the whole wave.
+			var wave := Director.new(7)
+			wave.world = int(row.get("world", 1))
+			wave.dial_stage = stage
+			wave.threat = 3.0
+			var elite: bool = pack == stage_waves.elite
+			wave.author({"packs": [pack], "elite": stage_waves.elite, "elite_arrival": 1 if elite else 0}, ParkDefs)
+			wave.advance(Director.FIRST_SPAWN, 0, Vector2.ZERO, Vector2.ZERO, Vector2.UP)
+			wave.paused = true
+			var expected: Array = pack.kinds
+			var names := wave.arrivals.map(func(a): return Director.KIND_NAMES[a.kind])
+			for kind in names:
+				seen[kind] = true
+			view.show_arrivals(wave.arrivals)
+			var count := gate.multimesh.visible_instance_count
+			var early := wave.advance(0.99, 0)
+			var due := wave.advance(0.02, 0)
+			var actual := due.map(func(a): return Director.KIND_NAMES[a.kind])
+			if not early.is_empty() or count != names.size() or actual != names or names.slice(0, expected.size()) != expected:
+				missed.append([pack.id, expected, names, actual])
+			view.show_arrivals(wave.arrivals)
+		_t.check("Every authored crew and elite has a full lead on stage %d" % stage, missed.is_empty(), str(missed))
+	_t.check("The roster and all six packs agree on the available signs", Director.KIND_NAMES.all(
+		func(kind): return Gates.PROFILES.has(kind)) and seen.has_all(["linker", "dispatcher", "foreman"]))
+
+
+func _crests(view: EventView, gate: Gates) -> void:
+	var director := Director.new(8)
+	for id in EliteAffixes.ROWS:
+		director.request_arrivals("chaser", 2, Vector2.ZERO, Vector2.UP, id)
+	view.show_arrivals(director.arrivals)
+	var missing := []
+	for id in EliteAffixes.ROWS:
+		var crown := gate.get_node_or_null("Incoming_" + id) as MultiMeshInstance3D
+		if crown == null or not crown.visible or crown.multimesh.mesh != EliteAffixes.crown_mesh(id) or crown.multimesh.visible_instance_count != 2:
+			missing.append(id)
+	_t.check("Each affix warns with its own equipped crest in one shared draw", missing.is_empty(), str(missing))
+	var at := Vector2(25.0, 44.0)
+	var leaders := ["foreman", "dispatcher", "linker"]
+	view.show_arrivals(leaders.map(func(id): return {"kind": Director.KIND_NAMES.find(id), "at": at, "left": 0.5}))
+	_t.check("Spent crests cannot trail an ordinary pack", gate.get_children().all(
+		func(child): return not child.visible and child.multimesh.visible_instance_count == 0))
+	if DisplayServer.get_name() != "headless":
+		var signs := {}
+		for i in leaders.size():
+			var sign := gate.multimesh.get_instance_custom_data(i).r
+			signs[sign] = true
+		_t.eq("The three pack leaders carry different tool silhouettes", signs.size(), 3)
+		_t.check("The dispatcher warns on its raised perch", gate.multimesh.get_instance_transform(1).origin.is_equal_approx(Vector3(27, 13, 40)))
+
+
+func _double_shift(view: EventView, gate: Gates) -> void:
+	var director := Director.new(7)
+	director.paused = true
+	director.request_arrivals("line_cutter", 1, Vector2.ZERO, Vector2.UP, "rail")
+	director.request_arrivals("dispatcher", 1, Vector2.ZERO, Vector2.UP)
+	var warned := World.arrival_sites(director.arrivals, true)
+	view.show_arrivals(warned)
+	_t.check("Double shifts warn both hulls and just one perch", gate.multimesh.visible_instance_count == 3
+		and warned[1].at == warned[0].at + Vector2(2.6, 0.0) and warned[1].affix == "rail")
+	var due := director.advance(1.01, 0)
+	var sites := World.arrival_sites(due, true)
+	_t.check("Both partners keep their warned spots and the original wave stays intact", due.size() == 2
+		and World.arrival_sites(due, false).size() == 2 and sites.map(func(a): return a.at) == warned.map(func(a): return a.at))

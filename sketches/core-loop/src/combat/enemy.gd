@@ -84,7 +84,11 @@ static var _next_unit_serial := 0
 var _unit_serial := 0
 var spawn_epoch := 0
 
-var kind := "chaser"
+var kind := "chaser":
+	set(value):
+		kind = value
+		# Several rigs choose their final identity after common setup.
+		_refresh_priority()
 var faction := "fleet"
 var target
 var terrain
@@ -124,6 +128,14 @@ var _walled_knock := -1
 var _knock := Vector3.ZERO
 var _rally_left := 0.0
 var _rally_target := Vector3.ZERO
+# Duration, paint mix and time to peak in seconds. All hits respond on
+# contact. A sweep rolls the highlights along the line without delaying damage.
+const SOLO_HIT := Vector3(DEFAULT_HIT_FLASH_SECONDS, 1.0, 0.0)
+const CROWD_HITS := [
+	Vector3(0.15, 0.38, 0.046), Vector3(0.085, 0.52, 0.0),
+	Vector3(0.125, 0.42, 0.032), Vector3(0.105, 0.48, 0.016),
+]
+var _hit_profile := SOLO_HIT
 var _flash := 0.0
 var _strike_frames := 0
 var _dead := false
@@ -234,8 +246,11 @@ var _lod_steer := Vector3.ZERO
 var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
+var _hull_parts: Array[GeometryInstance3D] = []
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
+var _shoulder_push := Vector3.ZERO
+var _shoulder_tick := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
@@ -285,6 +300,10 @@ func _visual_parent() -> Node3D:
 
 func visual_root() -> Node3D:
 	return _visual_parent()
+
+
+func crowd_model_root() -> Node3D:
+	return reaction_pivot
 
 
 var _ordinary_kind := ""
@@ -568,6 +587,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_has_proxy_transform_method = has_method("proxy_transform")
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
+	_shoulder_tick = -1
+	_shoulder_push = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
@@ -731,8 +752,27 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 func flash() -> void:
+	_hit_profile = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
 	_flash = 1.0
 	_paint_flash()
+
+
+func _hit_light() -> float:
+	if _flash <= 0.0:
+		return 0.0
+	var peak := _hit_profile.z
+	if peak == 0.0:
+		return _flash * _hit_profile.y
+	var elapsed := (1.0 - _flash) * _hit_profile.x
+	if elapsed < peak:
+		return _hit_profile.y * lerpf(0.45, 1.0, elapsed / peak)
+	return _hit_profile.y * (_flash * _hit_profile.x) / (_hit_profile.x - peak)
+
+
+func crowd_tint() -> Color:
+	# Modulate baked enamel instead of bleaching every material in the batch.
+	var lift := FlashGuard.whiten(_hit_light())
+	return Color(1.0 + lift * 2.0, 1.0 + lift * 1.7, 1.0 + lift)
 
 
 func is_dead() -> bool:
@@ -818,7 +858,12 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 	_clear_elite_cue()
 	if not affix_id.is_empty():
 		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
+		_lod_geo_cached = false
 	_refresh_priority()
+	# The director attaches the affix after spawn, sometimes to an already
+	# batched body. Show the crown and its rig before the first drawn frame.
+	if _is_priority and lod_tier != LodTier.NEAR:
+		set_lod_tier(LodTier.NEAR)
 
 
 func _clear_elite_cue() -> void:
@@ -1101,6 +1146,7 @@ func reset_for_pool() -> void:
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
 	_flash = 0.0
+	_hit_profile = SOLO_HIT
 	_strike_frames = 0
 	_soaked_left = 0.0
 	_spec_armour = ""
@@ -1237,6 +1283,8 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 func _move(delta: float, desired: Vector3) -> void:
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
+		if _lod_horde_active and lod_tier == LodTier.MID and desired == Vector3.ZERO:
+			clear_lod_separation()
 		# A steering decision can span several ticks. move_and_slide advances one.
 		if _lod_motion_dt > 0.0:
 			delta = _lod_motion_dt
@@ -1444,26 +1492,35 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 			gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
 
 
+func _fade_hit(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta / _hit_profile.x)
+	_paint_flash()
+
+
 func _paint_flash() -> void:
-	var w := FlashGuard.whiten(_flash)
-	var e := FlashGuard.spike(0.0, _flash * 2.0)
+	if is_proxy_rendered():
+		_proxy.refresh_color(proxy_slot)
+		return
+	if _flash <= 0.0:
+		_apply_rest_look()
+		return
+	var light := _hit_light()
+	var w := FlashGuard.whiten(light)
+	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, e)
+	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy)
 	if _material != null:
 		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
-		_material.emission_energy_multiplier = e
+		_material.emission_energy_multiplier = energy
 
 
 func _update_flash(delta: float) -> void:
+	if _flash > 0.0 and not _lod_manual_tick:
+		_fade_hit(delta)
 	if _material == null and _shader_instances.is_empty():
 		return
-	if _flash > 0.0:
-		_flash = maxf(0.0, _flash - delta / DEFAULT_HIT_FLASH_SECONDS)
-		_paint_flash()
-		if _flash <= 0.0:
-			_apply_rest_look()
 	if _strike_frames > 0:
 		_strike_frames -= 1
 		if _flash <= 0.0:
@@ -1700,6 +1757,10 @@ func _notification(what: int) -> void:
 					_proxy.follow_slot(proxy_slot, xf)
 				else:
 					_proxy.follow(self)
+	elif what == NOTIFICATION_CHILD_ORDER_CHANGED and _is_priority:
+		# Bosses can replace their provisional hull with an articulated rig
+		# after the first LOD pass. Include the new parts in the next cutaway.
+		_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
 		_flat_parent = p != null and not (p is Node3D)
@@ -1780,7 +1841,10 @@ func _dress_bake() -> void:
 
 
 func _refresh_priority() -> void:
-	_is_priority = kind in ["warden", "miniboss", "vault", "rogue_crane", "rogue_skip", "rogue_tender"] \
+	# Vaults and site rogues use their fitted distance models. Only crew
+	# signals, active boss rigs and elite emblems need full-time animation.
+	_is_priority = kind in ["warden", "miniboss", "crew_fitter"] \
+		or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
 
@@ -1805,12 +1869,24 @@ func _cache_lod_nodes() -> void:
 		return
 	_lod_geo_cached = true
 	_lod_geos.clear()
+	_hull_parts.clear()
 	_lod_colliders.clear()
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		_lod_geos.append(node as GeometryInstance3D)
+		if node is MultiMeshInstance3D or (node is MeshInstance3D and not _shader_instances.has(node)):
+			_hull_parts.append(node)
 	for child in get_children():
 		if child is CollisionShape3D:
 			_lod_colliders.append(child as CollisionShape3D)
+
+
+func hull_reach() -> float:
+	return maxf(radius, half_height) + 5.0
+
+
+func hull_parts() -> Array[GeometryInstance3D]:
+	_cache_lod_nodes()
+	return _hull_parts
 
 
 func apply_shadow_lod(cast_shadows: bool) -> void:
@@ -1847,6 +1923,7 @@ func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
 	_far_yaw_cached = INF
+	_shoulder_tick = -1
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1
@@ -1995,8 +2072,38 @@ static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: in
 	_batch_eb.clear()
 
 
-func _far_approach(desired: Vector3, _tick: int) -> Vector3:
-	return desired
+func _continue_stride(_dt: float) -> Vector3:
+	return _lod_steer
+
+
+func _batch_stride(dt: float, playing: bool) -> Vector3:
+	if not playing:
+		_lod_steer = Vector3.ZERO
+		return Vector3.ZERO
+	return _continue_stride(dt)
+
+
+func _far_approach(desired: Vector3, tick: int) -> Vector3:
+	return _spaced_approach(desired, tick)
+
+
+# Bend only an existing approach. A post, a committed attack or a formation
+# slot owns its position. The middle rank reuses the push between updates.
+func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
+	if desired == Vector3.ZERO or _movement_index == null or not accepts_crowd_steering or _rally_left > 0.0:
+		return desired
+	var side := Vector3(-desired.z, 0.0, desired.x).normalized()
+	if _shoulder_tick < 0 or tick - _shoulder_tick >= 8 or (tick + _unit_serial) % 8 == 0:
+		var span := clampf(radius * 2.0 + 1.0, 2.1, 3.6)
+		_shoulder_push = _movement_index.separation_for(global_position, span, 0.0, self, side)
+		_shoulder_tick = tick
+	if _shoulder_push == Vector3.ZERO:
+		return desired
+	var speed := desired.length()
+	var forward := desired / speed
+	var across := clampf(_shoulder_push.dot(side), -speed * 0.64, speed * 0.64)
+	var yield_to_front := clampf(-_shoulder_push.dot(forward), 0.0, speed * 0.9)
+	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
 func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_ref,
@@ -2017,11 +2124,13 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 	var due := is_far or (slot_tick + 2) % 16 == _unit_serial % 16
 	if _lod_last_step_tick < 0:
 		due = true
-	if _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
+	if (_standard_far_move or is_swarm) and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
 		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 		_lod_last_step_tick = slot_tick
 		_lod_manual_frame = slot_tick
 		var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
+		if _flash > 0.0:
+			_fade_hit(elapsed)
 		_bait_clock += elapsed
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - elapsed)
@@ -2029,7 +2138,7 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 		_lod_cached_y = pos.y
 		var desired := Vector3.ZERO
 		var move_dt := elapsed
-		if is_far:
+		if is_far and not is_swarm:
 			if target != null:
 				var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
 				if in_play_now:
@@ -2051,19 +2160,20 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 					_far_yaw_cached = yaw
 					_steers_far_mesh.rotation.y = yaw
 		else:
-			_lod_pending_dt += elapsed
-			move_dt = tick_dt
-			var in_play_mid: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
-			if in_play_mid:
-				desired = _lod_steer
-			else:
-				_lod_steer = Vector3.ZERO
-		var horiz := desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
+			# A formation owns its flight heading even in the rear rank.
+			# Share the terrain pass with walkers without steering it at the ball.
+			if not is_far:
+				_lod_pending_dt += elapsed
+				move_dt = tick_dt
+			var playing: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+			desired = _batch_stride(move_dt, playing)
+		if not is_swarm:
+			desired = desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
 		_lod_motion_dt = move_dt
-		velocity.x = horiz.x
-		velocity.z = horiz.z
+		velocity.x = desired.x
+		velocity.z = desired.z
 		_batch_eb.append(self)
-		_batch_xz.append(Vector2(pos.x + horiz.x * move_dt, pos.z + horiz.z * move_dt))
+		_batch_xz.append(Vector2(pos.x + desired.x * move_dt, pos.z + desired.z * move_dt))
 		return
 	_step_scheduled(tick_dt, slot_tick, due)
 
@@ -2101,6 +2211,10 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	_lod_manual_frame = slot_tick
 	var elapsed := minf(float(ticks) * tick_dt, 0.70 if lod_tier == LodTier.FAR else 0.30)
 	_advance_lod_clocks(elapsed)
+	# A manual decision spans several ticks. Fade once per observed tick
+	# even while the far batch is the only thing being drawn.
+	if _flash > 0.0:
+		_fade_hit(elapsed)
 	if lod_tier == LodTier.FAR:
 		_lod_base_step(elapsed)
 		var to_ball := _flat_to_ball() if target != null and _in_play() else Vector3.ZERO
@@ -2112,7 +2226,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	_lod_pending_dt += elapsed
 	if not due:
 		_lod_motion_dt = 0.0
-		_move(tick_dt, _lod_steer if _in_play() else Vector3.ZERO)
+		_move(tick_dt, _continue_stride(tick_dt) if _in_play() else Vector3.ZERO)
 		return
 	var step_dt := _lod_pending_dt
 	_lod_pending_dt = 0.0
@@ -2142,6 +2256,13 @@ func should_step_lod(delta: float) -> float:
 	return elapsed
 
 
+func space_mid_rank(tick: int) -> void:
+	if _lod_steer == Vector3.ZERO or is_telegraphing() or _hitstop_frozen:
+		clear_lod_separation()
+	else:
+		_lod_separation = _spaced_approach(_lod_steer, tick) - _lod_steer
+
+
 func set_lod_separation(push: Vector3) -> void:
 	_lod_separation = push
 
@@ -2161,10 +2282,14 @@ func set_proxy_rendered(proxied: bool) -> void:
 		_proxy = pool.attach_proxy(kind, self)
 		if _proxy == null:
 			return
+		if _flash > 0.0:
+			_apply_rest_look()
 	else:
 		_proxy.detach(self)
 		_proxy = null
 		proxy_slot = -1
+		if _flash > 0.0:
+			_paint_flash()
 	var want_vis := not proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		if reaction_pivot.visible != want_vis:

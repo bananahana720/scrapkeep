@@ -149,10 +149,11 @@ func _update_flash(delta: float) -> void:
 	if strike_flashing():
 		_show_strike(_disc_material, Color.WHITE)
 		return
-	_disc_material.albedo_color = Color.WHITE.lerp(Color(1.0, 1.0, 0.85), FlashGuard.whiten(_flash))
+	var light := _hit_light()
+	_disc_material.albedo_color = Color.WHITE.lerp(Color(1.0, 1.0, 0.85), FlashGuard.whiten(light))
 	_disc_material.emission_enabled = _flash > 0.0
 	_disc_material.emission = EventKinds.role_color("neutral")
-	_disc_material.emission_energy_multiplier = FlashGuard.spike(0.0, _flash * 2.0)
+	_disc_material.emission_energy_multiplier = FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
