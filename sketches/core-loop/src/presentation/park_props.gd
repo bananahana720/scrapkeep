@@ -1545,11 +1545,17 @@ func _kick(delta: float) -> void:
 
 
 var _kick_accum := 0.0
+var _entry_skip_frame := -1
 
 
 func _process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	last_steps = PackedStringArray()
+	if _entry_skip_frame == Engine.get_process_frames():
+		last_process_usec = Time.get_ticks_usec() - started
+		last_process_frame = Engine.get_process_frames()
+		return
+	_entry_skip_frame = -1
 	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
 	var slice_budget := 800 if horde_on else BUILD_SLICE_USEC
 	var free_budget := 400 if horde_on else FREE_SLICE_USEC
@@ -1562,6 +1568,9 @@ func _process(_delta: float) -> void:
 		finish()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_take()
+		last_process_usec = Time.get_ticks_usec() - started
+		last_process_frame = Engine.get_process_frames()
+		return
 	if not _reads.is_empty():
 		_read_meshes(slice_budget)
 	elif not _jobs.is_empty():
@@ -1606,6 +1615,8 @@ func finish() -> void:
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
 	_build_stage()
+	if Terrain.worker_builds():
+		_entry_skip_frame = Engine.get_process_frames()
 	last_entry_usec = Time.get_ticks_usec() - started
 
 
@@ -1635,7 +1646,8 @@ func _free_views() -> void:
 		if _dying.has(child):
 			continue
 		child.name = "Freed%s" % child.name
-		child.visible = false
+		if child is Node3D:
+			(child as Node3D).visible = false
 		child.process_mode = Node.PROCESS_MODE_DISABLED
 		_dying.append(child)
 	views.clear()

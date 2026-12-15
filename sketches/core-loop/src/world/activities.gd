@@ -1,5 +1,7 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
 const MonsoonRunoff := preload("res://src/world/monsoon_runoff.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -195,12 +197,23 @@ var last_entry_steps := PackedStringArray()
 var _ahead := {}
 var _site_parent: Node = null
 const AHEAD_PLAN_TICKS := 2
+const NEAR_SITE_M := 90.0
+const SITE_BUILD_SLICE_USEC := 2000
 var last_ahead_plan_usec := 0
 var last_ahead_steps := PackedStringArray()
 var last_entry_adopted := 0
 var _holders: Array = []
 var wards: Array = []
 var plates: Array = []
+var _pending_entries: Array = []
+var _pending_wards: Array = []
+var _pending_plates: Array = []
+var _pending_bounties: Array = []
+var _pending_guests: Array = []
+var _entry_skip_frame := -1
+var _last_ahead_frame := -1
+var _loading_glbs: Array[String] = []
+var _pending_stage_id := -1
 static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
@@ -384,6 +397,8 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
+	_settle_glbs()
+	StageReaper.flush(self)
 	for id in _prep:
 		_settle(id)
 	if not _owns_shared:
@@ -495,25 +510,171 @@ func _enter_stage(retry: bool) -> void:
 		_ahead = {}
 	else:
 		_drop_ahead()
-	for i in plan.sites.size():
-		var entry: Dictionary = plan.sites[i]
-		var site: Site = _adopt(ahead, i, entry)
-		if site == null:
-			site = _build_entry(entry, stage_modifier)
-		else:
-			_arm(site)
-			last_entry_adopted += 1
-		if entry.spec.get("runoff", false):
-			var runoff := MonsoonRunoff.new()
-			site.add_child(runoff)
-			runoff.setup(ctx)
-		sites.append(site)
-	if not ahead.is_empty():
-		_uncover(ahead)
-	if _graph_map != "":
-		_build_wards_and_plates(map)
+	var is_park: bool = "park" in map and map.park is Dictionary and not map.park.is_empty()
+	var defer_build: bool = is_park and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
+	if defer_build:
+		_pending_stage_id = ctx.run.stage
+		_entry_skip_frame = Engine.get_process_frames()
+		var spawn_pt: Vector3 = ctx.terrain.spawn_point(ctx.run.stage) if ctx.terrain.has_method("spawn_point") else Vector3.ZERO
+		var spawn_xz := Vector2(spawn_pt.x, spawn_pt.z)
+		var deferred_list: Array = []
+		for i in plan.sites.size():
+			var entry: Dictionary = plan.sites[i]
+			var site: Site = _adopt(ahead, i, entry)
+			if site != null:
+				_arm(site)
+				last_entry_adopted += 1
+				_attach_site_runoff(site, entry)
+				sites.append(site)
+			else:
+				var at_v: Vector2 = entry.at
+				var d2 := at_v.distance_squared_to(spawn_xz)
+				if d2 <= NEAR_SITE_M * NEAR_SITE_M:
+					site = _build_entry(entry, stage_modifier)
+					_attach_site_runoff(site, entry)
+					sites.append(site)
+				else:
+					deferred_list.append({"d2": d2, "entry": entry})
+		deferred_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d2"]) < float(b["d2"]))
+		for item in deferred_list:
+			_pending_entries.append(item["entry"])
+		if not ahead.is_empty():
+			_uncover(ahead)
+		if _graph_map != "":
+			_pending_wards = Secrets.ward_sites(map.park).duplicate()
+			_pending_plates = Secrets.plate_sites(map.park).duplicate()
+		_prefetch_activity_glbs()
+	else:
+		for i in plan.sites.size():
+			var entry: Dictionary = plan.sites[i]
+			var site: Site = _adopt(ahead, i, entry)
+			if site == null:
+				site = _build_entry(entry, stage_modifier)
+			else:
+				_arm(site)
+				last_entry_adopted += 1
+			_attach_site_runoff(site, entry)
+			sites.append(site)
+		if not ahead.is_empty():
+			_uncover(ahead)
+		if _graph_map != "":
+			_build_wards_and_plates(map)
 	StageModifier.set_air(stage_modifier)
 	_pending_stage = true
+
+
+func _attach_site_runoff(site: Site, entry: Dictionary) -> void:
+	if entry.spec.get("runoff", false):
+		var runoff := MonsoonRunoff.new()
+		site.add_child(runoff)
+		runoff.setup(ctx)
+	if site.has_meta("pending_guest_pilot"):
+		_pending_guests.append({"site": site, "info": site.get_meta("pending_guest_pilot")})
+		site.remove_meta("pending_guest_pilot")
+
+
+func is_built() -> bool:
+	return _pending_entries.is_empty() and _pending_wards.is_empty() and _pending_plates.is_empty() and _pending_guests.is_empty()
+
+
+func _prefetch_activity_glbs() -> void:
+	if AppShell.headless():
+		return
+	for path in [POCKET_KIT, WARD_MODEL, CrackedCache.MODEL, AmbushAltar.MODEL, "res://assets/models/world_one/bet_crate.glb", FindKit.ROOMS, FindKit.MODEL, "res://assets/models/world_one/enemy_plated_brute.glb"]:
+		if not _loading_glbs.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_loading_glbs.append(path)
+
+
+func _poll_glbs() -> void:
+	for path: String in _loading_glbs.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(path)
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loading_glbs.erase(path)
+
+
+func _settle_glbs() -> void:
+	for path: String in _loading_glbs:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
+	_loading_glbs.clear()
+
+
+func finish_build() -> void:
+	_settle_glbs()
+	while not _pending_entries.is_empty():
+		var entry: Dictionary = _pending_entries.pop_front()
+		var site := _build_entry(entry, stage_modifier)
+		_attach_site_runoff(site, entry)
+		sites.append(site)
+		if site.id == "hauler_bounty":
+			_pending_bounties.append(site)
+	while not _pending_wards.is_empty():
+		wards.append(_build_ward(_pending_wards.pop_front()))
+	while not _pending_plates.is_empty():
+		plates.append(_build_plate(_pending_plates.pop_front()))
+	_step_pending_guests(true)
+
+
+func _process(_delta: float) -> void:
+	_poll_glbs()
+	if is_built():
+		return
+	if _entry_skip_frame == Engine.get_process_frames():
+		return
+	_entry_skip_frame = -1
+	if ctx == null or _pending_stage_id != ctx.run.stage:
+		_pending_entries.clear()
+		_pending_wards.clear()
+		_pending_plates.clear()
+		_pending_guests.clear()
+		return
+	if not _loading_glbs.is_empty():
+		return
+	var deadline := Time.get_ticks_usec() + SITE_BUILD_SLICE_USEC
+	while not _pending_entries.is_empty():
+		var entry: Dictionary = _pending_entries.pop_front()
+		var site := _build_entry(entry, stage_modifier)
+		_attach_site_runoff(site, entry)
+		sites.append(site)
+		if site.id == "hauler_bounty":
+			_pending_bounties.append(site)
+		if Time.get_ticks_usec() >= deadline:
+			return
+	while not _pending_wards.is_empty():
+		wards.append(_build_ward(_pending_wards.pop_front()))
+		if Time.get_ticks_usec() >= deadline:
+			return
+	while not _pending_plates.is_empty():
+		plates.append(_build_plate(_pending_plates.pop_front()))
+		if Time.get_ticks_usec() >= deadline:
+			return
+	_step_pending_guests(false)
+
+
+func _step_pending_guests(blocking: bool) -> void:
+	if _pending_guests.is_empty() or ctx == null:
+		return
+	var presentation = ctx.root.get_node_or_null("Presentation")
+	var hero = presentation.hero_assets if presentation != null else null
+	if hero == null:
+		_pending_guests.clear()
+		return
+	var remain: Array = []
+	for item in _pending_guests:
+		var site = item["site"]
+		var info: Dictionary = item["info"]
+		var rack = info.get("rack")
+		if not is_instance_valid(site) or not is_instance_valid(rack):
+			continue
+		var pid := String(info["pilot"])
+		if not blocking and not hero.poll_pilot_scene(pid):
+			remain.append(item)
+			continue
+		FindKit.attach_guest_pilot(rack, pid, info["color"], hero)
+	_pending_guests = remain
 
 
 func _use_map(map) -> Dictionary:
@@ -792,6 +953,14 @@ func _free_holder(ahead: Dictionary) -> void:
 
 func clear() -> void:
 	_wire_waiting = {}
+	_pending_entries.clear()
+	_pending_wards.clear()
+	_pending_plates.clear()
+	_pending_bounties.clear()
+	_pending_guests.clear()
+	_pending_stage_id = -1
+	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
+	var dying: Array = []
 	for site in sites:
 		if is_instance_valid(site):
 			for device in site.trade_devices:
@@ -801,22 +970,47 @@ func clear() -> void:
 			for enemy in site.minibosses:
 				if is_instance_valid(enemy):
 					enemy.queue_free()
+			site.minibosses.clear()
 			for hazard in site.hazards:
 				hazard.stop()
 			for enemy in site.pack:
 				if is_instance_valid(enemy):
 					enemy.queue_free()
-			site.queue_free()
+			site.pack.clear()
+			if is_instance_valid(site.yard_mast):
+				if defer_free:
+					dying.append(site.yard_mast)
+				else:
+					site.yard_mast.queue_free()
+				site.yard_mast = null
+			if defer_free:
+				if site.get_parent() == self:
+					dying.append(site)
+			else:
+				site.queue_free()
 	sites.clear()
 	for holder in _holders:
 		if is_instance_valid(holder):
-			holder.queue_free()
+			if defer_free:
+				dying.append(holder)
+			else:
+				holder.queue_free()
 	_holders.clear()
 	for node in wards + plates:
 		if is_instance_valid(node):
-			node.queue_free()
+			if node is MendWard:
+				for enemy in (node as MendWard).guard:
+					if is_instance_valid(enemy):
+						enemy.queue_free()
+				(node as MendWard).guard.clear()
+			if defer_free:
+				dying.append(node)
+			else:
+				node.queue_free()
 	wards.clear()
 	plates.clear()
+	if defer_free and not dying.is_empty():
+		StageReaper.take(self, dying, 1500)
 	_pending_stage = false
 
 
@@ -1356,19 +1550,28 @@ func _mesh_cylinder(parent: Node3D, radius: float, height: float, at: Vector3, m
 
 func _physics_process(delta: float) -> void:
 	if not _ahead.is_empty():
-		if _ahead.wait > 0:
-			_ahead.wait -= 1
-			if _ahead.wait == 0:
-				_plan_ahead()
-		elif _ahead.built.size() < _ahead.plan.sites.size():
-			_step_ahead()
+		var threaded: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
+		var frame := Engine.get_process_frames()
+		if not threaded or _last_ahead_frame != frame:
+			_last_ahead_frame = frame
+			if _ahead.wait > 0:
+				_ahead.wait -= 1
+				if _ahead.wait == 0:
+					_plan_ahead()
+			elif _ahead.built.size() < _ahead.plan.sites.size():
+				_step_ahead()
 	if ctx == null or not ctx.flow.in_stage():
 		return
 	if _pending_stage and ctx.spawner != null and not ctx.calm:
 		_pending_stage = false
 		for s in sites:
-			if s.id == "hauler_bounty":
+			if s.id == "hauler_bounty" and s.brute == null and not s.done:
 				_spawn_bounty(s)
+	elif not _pending_bounties.is_empty() and ctx.spawner != null and not ctx.calm:
+		if not _loading_glbs.has("res://assets/models/world_one/enemy_plated_brute.glb"):
+			var bs: Site = _pending_bounties.pop_front()
+			if is_instance_valid(bs) and bs.brute == null and not bs.done:
+				_spawn_bounty(bs)
 	var ball: Vector3 = ctx.player.ball_position()
 	# A fallen rogue can reveal a room during play. Keep stone out of a rider's path.
 	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:

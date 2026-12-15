@@ -110,6 +110,7 @@ var _no_visuals := false
 var _exiting := false
 
 var _queue: Array[Callable] = []
+var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
 var _shard_meshes := {}
 var _piece_meshes := {}
@@ -223,6 +224,10 @@ func build(map_or_rows: Variant, ctx: Variant) -> void:
 		taken[piece.id] = true
 	if not _no_visuals:
 		_queue_visuals()
+		if bool(_ctx_get(ctx, "defer_skip", false)):
+			_entry_skip_until = Engine.get_process_frames() + 1
+		else:
+			_entry_skip_until = -1
 	set_process(true)
 
 
@@ -233,6 +238,21 @@ func finish_build() -> void:
 
 func is_built() -> bool:
 	return _queue.is_empty()
+
+
+func prepare_reap() -> void:
+	set_process(false)
+	_queue.clear()
+	_pieces.clear()
+	_order.clear()
+	_grid.clear()
+	_refused.clear()
+	_breaks.clear()
+	_shards.clear()
+	_puffs.clear()
+	_ctx = null
+	_tuning = null
+	_build = null
 
 
 func teardown() -> void:
@@ -800,6 +820,10 @@ func _queue_visuals() -> void:
 
 
 func _process(delta: float) -> void:
+	if Engine.get_process_frames() <= _entry_skip_until:
+		_run_fx(delta)
+		return
+	_entry_skip_until = -1
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	var horde_on := root != null and bool(root.get_meta("horde_active", false))

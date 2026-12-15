@@ -474,9 +474,9 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	if overlay_map == null:
 		overlay_map = OverlayMap.new("")
 		for property in current.get_property_list():
-			if int(property.usage) & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE) and property.name != "script":
-				var value = current.get(property.name)
-				overlay_map.set(property.name, value.duplicate(true) if value is Dictionary or value is Array else value)
+			if int(property.usage) & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE) \
+					and property.name != "script" and property.name != "swaps" and property.name != "profiles":
+				overlay_map.set(property.name, current.get(property.name))
 		overlay_map.source = current
 		if world.terrain.has_method("surface_moved"):
 			overlay_map.surface_moved = world.terrain.surface_moved
