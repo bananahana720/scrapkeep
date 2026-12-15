@@ -68,6 +68,7 @@ const TUBE_RAISE := deg_to_rad(26.0)
 const CART_SETTLE := deg_to_rad(4.0)
 const POSE_RECOVERY := OwlSling.Rig.SETTLED
 const RELOAD := 0.32
+const SEARCH_END := 1.8
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -170,7 +171,7 @@ static func _parts() -> Dictionary:
 	for index in 32:
 		gradient.append(Color.WHITE * (index / 31.0))
 	_shared = {"cart": OwlSling.new().cart(), "wing": OwlSling.new().wing(), "band": OwlSling.new().band(),
-		"bulb": shot, "finishes": OwlSling.finishes(BODY_PAINT), "bounce": mask_texture(gradient, 32),
+		"cup": OwlSling.new().cradle(), "bulb": shot, "finishes": OwlSling.owl_finishes(BODY_PAINT), "bounce": mask_texture(gradient, 32),
 		"patch": OwlSling.Contacts.patch()}
 	scene.free()
 	return _shared
@@ -334,7 +335,6 @@ func _fire_cluster() -> void:
 	_cluster_clock = 0.0
 	_clock = 0.0
 	_show_charge(0.0)
-	_pose(1.0)
 	recover_left = recovery_seconds
 	AttackBudget.release(self)
 	var half_rad := deg_to_rad(CLUSTER_SPREAD_DEG * 0.5)
@@ -348,13 +348,14 @@ func _fire_cluster() -> void:
 		var now_flat := Vector3(_ball().x - global_position.x, 0.0, _ball().z - global_position.z)
 		if now_flat.length() > 1.0:
 			dist = clampf(now_flat.length(), CLUSTER_MIN_DIST, CLUSTER_MAX_DIST)
+	var center := global_position + _cluster_dir * dist
+	_watch_shot(Vector3(center.x, Telegraph.ground_under(terrain, center), center.z), CLUSTER_FLIGHT)
+	_pose(1.0)
 	for i in CLUSTER_COUNT:
 		var frac := (float(i) / float(maxi(CLUSTER_COUNT - 1, 1))) * 2.0 - 1.0
 		var dir := _cluster_dir.rotated(Vector3.UP, half_rad * frac)
 		var aim := global_position + dir * dist
-		var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
-		if is_zero_approx(frac):
-			_watch_shot(landing, CLUSTER_FLIGHT)
+		var landing := _watch_landing if is_zero_approx(frac) else Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
 		fired.emit(muzzle_point(), landing, CLUSTER_FLIGHT)
 	if is_inside_tree():
 		for s in get_tree().get_nodes_in_group("enemy_shot"):
@@ -542,7 +543,7 @@ func _show_charge(value: float) -> void:
 	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
 		if _watch_flight > 0.0:
 			_reload()
-		if _parts_off_rest or _watch_flight > 0.0 or (shots > 0 and _clock < POSE_RECOVERY):
+		if _parts_off_rest or _watch_flight > 0.0 or _clock < SEARCH_END:
 			_pose()
 		return
 	var was_charging := charge > 0.0
@@ -574,6 +575,7 @@ func _reset_parts() -> void:
 	_cart.set_blend_shape_value(1, 0.0)
 	_cart.set_blend_shape_value(2, 0.0)
 	_cart.set_blend_shape_value(3, 0.0)
+	_cart.set_blend_shape_value(4, 0.0)
 	_barrel.transform = _barrel_rest
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
 
@@ -590,7 +592,10 @@ func _pose(progress := -1.0) -> void:
 	var lift := smoothstep(0.0, 1.0, charge if progress < 0.0 else progress)
 	var kick := 0.0
 	var rock := 0.0
-	var spread := 0.98 * lift
+	var spread := OwlSling.DRAW * lift
+	var squat := smoothstep(0.0, 0.85, lift)
+	var retreat := 0.0
+	var opened := 0.0
 	var sight := smoothstep(0.025, 0.42, lift) - smoothstep(0.64, 0.96, lift)
 	var blink := 0.0
 	var tuck := 0.0
@@ -604,12 +609,20 @@ func _pose(progress := -1.0) -> void:
 		kick = (smoothstep(0.0, 0.065, _clock) - smoothstep(0.065, 0.23, _clock)) * 0.36
 		var plunge := smoothstep(0.0, 0.095, _clock) - smoothstep(0.095, 0.22, _clock)
 		var spring := smoothstep(0.145, 0.22, _clock) - smoothstep(0.22, 0.29, _clock)
-		rock = deg_to_rad((6.0 + 17.0 * expression) * plunge - 8.0 * spring)
+		rock = deg_to_rad(-(6.0 + 20.0 * expression) * plunge + 7.0 * spring)
+		retreat = 0.62 * (smoothstep(0.0, 0.09, _clock) - smoothstep(0.11, 0.29, _clock))
+		squat = 1.0 - smoothstep(0.0, 0.105, _clock)
 		tuck = -0.66 * plunge + (smoothstep(0.075, 0.175, _clock) - smoothstep(0.175, 0.33, _clock))
 		tuck -= 0.26 * (smoothstep(0.245, 0.33, _clock) - smoothstep(0.33, 0.41, _clock))
+	elif lift == 0.0 and shots == 0 and _clock > 0.0 and _clock < SEARCH_END and expression > 0.0:
+		sight = 0.92 * (smoothstep(0.12, 0.46, _clock) - smoothstep(0.8, 1.17, _clock))
+		sight -= 0.38 * (smoothstep(0.94, 1.23, _clock) - smoothstep(1.48, SEARCH_END, _clock))
+		blink = smoothstep(0.74, 0.82, _clock) - smoothstep(0.86, 0.96, _clock)
 	elif lift == 0.0 and _watch_flight == 0.0:
 		_reset_parts()
 		return
+	if _watch_flight > 0.0:
+		opened = 1.0 - smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
 	if _watch_flight > 0.0 and _clock > 0.25 and expression > 0.0:
 		var age := minf(_clock, _watch_flight)
 		var orb := _watch_launch.lerp(_watch_landing, age / _watch_flight)
@@ -622,13 +635,16 @@ func _pose(progress := -1.0) -> void:
 	var axle := Vector3(0.0, -1.5, -0.68)
 	var cart_turn := Basis(Vector3.RIGHT, -CART_SETTLE * lift + rock)
 	_cart.transform = Transform3D(cart_turn, axle - cart_turn * axle) * _cart_rest
+	_cart.position.z -= retreat
+	_cart.set_blend_shape_value(4, squat)
 	_cart.set_blend_shape_value(0, sight * expression)
 	_cart.set_blend_shape_value(1, blink * expression)
 	_cart.set_blend_shape_value(2, tuck * expression)
 	_cart.set_blend_shape_value(3, track * expression)
 	_barrel.transform = _barrel_rest * Transform3D(Basis(Vector3.RIGHT, -TUBE_RAISE * lift), Vector3.ZERO)
 	_barrel.position -= (_barrel.basis * Vector3(0.0, cos(0.35), sin(0.35))) * kick
-	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * POUCH)
+	var pouch := POUCH.lerp(_cart.transform * POUCH, smoothstep(0.0, 0.07, _clock) * opened)
+	_barrel.spread(spread, (_cart.transform * _barrel.transform).affine_inverse() * pouch, 1.0 + 0.9 * lift, opened, squat)
 
 
 func _die() -> void:

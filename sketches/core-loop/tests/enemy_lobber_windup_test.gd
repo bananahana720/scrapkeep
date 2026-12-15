@@ -111,10 +111,14 @@ func _sling(rate: int) -> void:
 	var rest := band.transform
 	var closed := rest.basis.x.length()
 	var cart := enemy.find_child("Carriage", true, false) as MeshInstance3D
-	var expressive := cart != null and cart.get_blend_shape_count() == 4 and cart.find_blend_shape_by_name("Track") == 3
+	var expressive := cart != null and cart.get_blend_shape_count() == 5 and cart.find_blend_shape_by_name("Track") == 3
 	var bulb := enemy.find_child("LobberBulb", true, false) as MeshInstance3D
 	var wing := enemy.find_child("FlightRight", true, false) as MeshInstance3D
 	var paint := cart.get_active_material(0) as StandardMaterial3D
+	var cup := enemy.find_child("SteelCradle", true, false) as MeshInstance3D
+	var search := 0.0
+	var search_blink := 0.0
+	var cupped := false
 	var mid_glow := 0.0
 	var peak_glow := 0.0
 	var delta := 1.0 / rate
@@ -122,12 +126,16 @@ func _sling(rate: int) -> void:
 	var sight := 0.0
 	for tick in rate * 4:
 		enemy._physics_process(delta)
+		if tick * delta < 1.8 and expressive:
+			search = maxf(search, cart.get_blend_shape_value(0))
+			search_blink = maxf(search_blink, cart.get_blend_shape_value(1))
 		if enemy.charge >= 0.5 and opening == 0.0:
 			opening = band.basis.x.length()
 			mid_glow = paint.emission_energy_multiplier
 			if expressive:
 				sight = cart.get_blend_shape_value(0)
 		if enemy.charge > 0.9 and paint.emission_enabled and paint.emission_texture != null:
+			cupped = cup.get_blend_shape_value(0) == 0.0 and cup.scale.x > 1.8 and bulb.visible
 			peak_glow = maxf(peak_glow, paint.emission_energy_multiplier)
 		if enemy.shots > 0:
 			break
@@ -138,26 +146,30 @@ func _sling(rate: int) -> void:
 	var contacts = enemy.get_node("TreadContacts")
 	_t.check("%d Hz wheel shadows bracket each tread" % rate, contacts.visible and contacts.multimesh.instance_count == 4
 		and contacts.patch_pose(0).origin.distance_to(contacts.patch_pose(2).origin) > 1.3)
+	_t.check("%d Hz searches and blinks before draw" % rate, search > 0.85 and search_blink > 0.9)
 	_t.check("%d Hz head cocks while sighting" % rate, sight > 0.9)
 	if expressive:
 		var neutral: PackedVector3Array = cart.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var turned: PackedVector3Array = cart.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+		var squat: PackedVector3Array = cart.mesh.surface_get_blend_shape_arrays(0)[4][Mesh.ARRAY_VERTEX]
 		var beak := false
 		var chest_down := false
 		var wheels_fixed := true
 		for index in neutral.size():
-			var travel := (turned[index] - neutral[index]) * sight
+			var travel := (squat[index] - neutral[index]) * cart.get_blend_shape_value(4)
 			if neutral[index].z > 1.17:
-				beak = beak or (travel.x > 0.72 and travel.y < -0.44)
+				beak = beak or ((turned[index].x - neutral[index].x) * sight > 0.72 and travel.y < -0.88)
 			elif neutral[index].y < -1.75:
 				wheels_fixed = wheels_fixed and travel.length() < 0.005
 			elif neutral[index].y < -0.35:
-				chest_down = chest_down or travel.y < -0.33
+				chest_down = chest_down or travel.y < -0.64
 		_t.check("%d Hz beak sweeps aside and chest squats over fixed wheels" % rate, beak and chest_down and wheels_fixed)
 	var taut := band.basis.x.length()
-	_t.check("%d Hz wing tips spread before release" % rate, enemy.shots == 1 and closed < opening and opening < taut and taut > 2.4)
+	_t.check("%d Hz wing tips spread before release" % rate, enemy.shots == 1 and closed < opening and opening < taut and taut > 2.92)
 	var pouch := band.global_position
 	_t.check("the stretched pouch holds the charge", pouch.distance_to(enemy.muzzle_point()) < 0.01)
+	_t.check("%d Hz steel jaws snap open around the empty pouch" % rate,
+		cupped and cup.get_blend_shape_value(0) > 0.95 and cup.global_position.distance_to(pouch) < 0.01 and not bulb.visible)
 	var snap := INF
 	var bounce := 0.0
 	var blink := 0.0
@@ -168,12 +180,12 @@ func _sling(rate: int) -> void:
 	for tick in range(1, int(0.55 * rate) + 1):
 		enemy._physics_process(delta)
 		var age := tick * delta
-		var dip := chest.y - (cart.transform * Vector3(0.0, -0.38, 0.96)).y
+		var back := chest.z - (cart.transform * Vector3(0.0, -0.38, 0.96)).z
 		if expressive and age < 0.115:
-			recoil = recoil or (dip > 0.58 and cart.get_blend_shape_value(2) < -0.45
+			recoil = recoil or (back > 1.0 and cart.position.z < -0.74 and cart.get_blend_shape_value(2) < -0.45
 				and cart.get_blend_shape_value(0) < -0.18 and band.basis.x.length() > closed + 0.75)
 		if expressive and age > 0.15 and age < 0.23:
-			nod = nod or (dip < 0.2 and cart.get_blend_shape_value(2) > 0.8)
+			nod = nod or (back < 0.2 and cart.get_blend_shape_value(2) > 0.8)
 		if age < 0.2:
 			snap = minf(snap, band.basis.x.length())
 			if expressive:
@@ -181,7 +193,7 @@ func _sling(rate: int) -> void:
 		elif age > 0.3 and age < 0.36:
 			bounce = maxf(bounce, band.basis.x.length())
 			loose = loose or (_rest(enemy) and band.basis.x.length() > closed + 0.5)
-	_t.check("%d Hz chassis dives before the head, then springs back under it" % rate, recoil and nod)
+	_t.check("%d Hz wheels roll back, chest kicks behind them and springs forward" % rate, recoil and nod)
 	_t.check("%d Hz sling snaps, rebounds and settles" % rate,
 		snap < closed and bounce > closed + 0.5 and loose and band.transform.is_equal_approx(rest))
 	_t.check("%d Hz flinches on release then reopens both eyes" % rate,
@@ -198,7 +210,7 @@ func _sling(rate: int) -> void:
 		elif bulb.visible and bulb.scale.x > 0.2 and bulb.scale.x < 0.8:
 			filling = true
 	_t.check("%d Hz gaze follows the arc and the empty sling refills only after landing" % rate,
-		raised and lowered and empty and filling and bulb.visible and bulb.scale == Vector3.ONE and enemy.shots == 1,
+		raised and lowered and empty and filling and cup.get_blend_shape_value(0) == 0.0 and bulb.visible and bulb.scale == Vector3.ONE and enemy.shots == 1,
 		"up %s down %s empty %s filling %s" % [raised, lowered, empty, filling])
 	enemy.free()
 
