@@ -159,11 +159,18 @@ export function isTrackedNonRootAgentDoc(filePath) {
     .trim()
     .replace(/\\/g, "/")
     .replace(/^\.\//, "");
-  return (
-    (normalized.startsWith(".agents/skills/") && normalized.endsWith("SKILL.md")) ||
-    (normalized.startsWith(".agents/rules/") && normalized.endsWith(".md")) ||
-    (normalized.startsWith("project-guide/") && normalized.endsWith(".md"))
-  );
+  if (!normalized.endsWith(".md")) return false;
+  if (!normalized.includes("/")) return false;
+  if (normalized.startsWith("tests/fixtures/")) return false;
+  if (normalized.startsWith(".agents/skills/")) return normalized.endsWith("SKILL.md");
+  return true;
+}
+
+export function isExternalHostConfigDoc(filePath) {
+  const normalized = String(filePath ?? "")
+    .trim()
+    .replace(/\\/g, "/");
+  return /^\/(?:Users|home)\/[^/]+\/\.(?:config|claude|codex)\//i.test(normalized);
 }
 
 export function isRootInjectedAgentDoc(filePath) {
@@ -251,6 +258,7 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
   let turns = 0;
   let commands = 0;
   const openedDocs = new Set();
+  const externalHostConfigDocs = new Set();
   const leaks = [];
 
   const trimmed = String(jsonlText ?? "").trim();
@@ -274,7 +282,8 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
         commands += 1;
         const cmd = String(ev.item.command || "");
         for (const doc of extractOpenedDocs(cmd)) {
-          openedDocs.add(doc);
+          if (isExternalHostConfigDoc(doc)) externalHostConfigDocs.add(doc);
+          else openedDocs.add(doc);
         }
         checkCommandLeaks(cmd, cond, leaks);
       } else if (ev.item.type === "agent_message") {
@@ -285,6 +294,7 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
   }
 
   const sortedDocs = [...openedDocs].sort();
+  const sortedExternalDocs = [...externalHostConfigDocs].sort();
   return {
     id,
     cond,
@@ -295,6 +305,7 @@ export function parseCodexTranscript(jsonlText, { id = "", cond = "" } = {}) {
     outputTokens,
     openedDocs: sortedDocs,
     toolOpenedDocs: sortedDocs,
+    externalHostConfigDocs: sortedExternalDocs,
     leaks,
   };
 }
@@ -304,9 +315,11 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
   let cachedInputTokens = 0;
   let outputTokens = 0;
   let turns = 0;
+  let resultTurns = 0;
   let commands = 0;
   let sawResultUsage = false;
   const openedDocs = new Set();
+  const externalHostConfigDocs = new Set();
   const leaks = [];
 
   const trimmed = String(jsonlText ?? "").trim();
@@ -351,7 +364,8 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
             .filter((val) => typeof val === "string" && val.length > 0)
             .join(" ");
           for (const doc of extractOpenedDocs(fragments)) {
-            openedDocs.add(doc);
+            if (isExternalHostConfigDoc(doc)) externalHostConfigDocs.add(doc);
+            else openedDocs.add(doc);
           }
           if (fragments) {
             checkCommandLeaks(fragments, cond, leaks);
@@ -362,18 +376,21 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
       }
     } else if (ev.type === "result") {
       if (Number.isFinite(Number(ev.num_turns)) && Number(ev.num_turns) > 0) {
-        turns = Number(ev.num_turns);
+        resultTurns += Number(ev.num_turns);
       }
       if (ev.usage && typeof ev.usage === "object") {
         sawResultUsage = true;
-        inputTokens =
+        inputTokens +=
           Number(ev.usage.input_tokens || 0) +
           Number(ev.usage.cache_creation_input_tokens || 0) +
           Number(ev.usage.cache_read_input_tokens || 0);
-        cachedInputTokens = Number(ev.usage.cache_read_input_tokens || 0);
-        outputTokens = Number(ev.usage.output_tokens || 0);
+        cachedInputTokens += Number(ev.usage.cache_read_input_tokens || 0);
+        outputTokens += Number(ev.usage.output_tokens || 0);
       }
     }
+  }
+  if (resultTurns > 0) {
+    turns = resultTurns;
   }
 
   if (!sawResultUsage) {
@@ -397,6 +414,7 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
   }
 
   const sortedDocs = [...openedDocs].sort();
+  const sortedExternalDocs = [...externalHostConfigDocs].sort();
   return {
     id,
     cond,
@@ -407,6 +425,7 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
     outputTokens,
     openedDocs: sortedDocs,
     toolOpenedDocs: sortedDocs,
+    externalHostConfigDocs: sortedExternalDocs,
     leaks,
   };
 }
@@ -452,6 +471,7 @@ export function buildTranscriptAudit({
   const replicates = buildReplicateSpecs(spec);
   const condNames = Object.keys(spec.conditions);
   const openedByCond = Object.fromEntries(condNames.map((cond) => [cond, new Set()]));
+  const externalByCond = Object.fromEntries(condNames.map((cond) => [cond, new Set()]));
   const injectedByCond = {};
   const repoMdByCond = {};
   for (const cond of condNames) {
@@ -469,6 +489,7 @@ export function buildTranscriptAudit({
   }
   const perReplicate = {};
   const leaks = [];
+  const externalHostConfigOpens = [];
 
   for (const rep of replicates) {
     const parsed = parseTranscript(readTranscript(rep.id) ?? "", {
@@ -481,6 +502,13 @@ export function buildTranscriptAudit({
 
     for (const doc of parsed.openedDocs) {
       openedByCond[rep.cond].add(doc);
+    }
+    const extDocs = parsed.externalHostConfigDocs ?? [];
+    for (const doc of extDocs) {
+      externalByCond[rep.cond].add(doc);
+    }
+    if (extDocs.length > 0) {
+      externalHostConfigOpens.push({ id: rep.id, cond: rep.cond, docs: extDocs });
     }
     if (parsed.leaks.length > 0) {
       leaks.push({ id: rep.id, leaks: parsed.leaks });
@@ -505,6 +533,7 @@ export function buildTranscriptAudit({
       systemPromptInjectedDocs: [...injectedByCond[rep.cond]],
       toolOpenedDocs: parsed.openedDocs,
       openedDocs: parsed.openedDocs,
+      externalHostConfigDocs: extDocs,
       leaks: parsed.leaks,
     };
   }
@@ -514,6 +543,7 @@ export function buildTranscriptAudit({
     const rows = Object.values(perReplicate).filter((row) => row.cond === cond);
     const tracked = [...(listTrackedDocs(spec.conditions[cond], cond) ?? [])].sort();
     const opened = [...openedByCond[cond]].sort();
+    const externalDocs = [...externalByCond[cond]].sort();
     const injected = [...injectedByCond[cond]];
     const injectedSet = new Set(injected);
     const neverOpenedTracked = tracked.filter((file) => !openedByCond[cond].has(file));
@@ -535,6 +565,7 @@ export function buildTranscriptAudit({
       systemPromptInjectedDocs: injected,
       toolOpenedDocs: opened,
       openedDocs: opened,
+      externalHostConfigDocs: externalDocs,
       neverOpenedDocs,
       neverOpenedTrackedDocs: neverOpenedTracked,
     };
@@ -545,6 +576,8 @@ export function buildTranscriptAudit({
     totalReplicates: replicates.length,
     leakCount: leaks.length,
     leaks,
+    externalHostConfigOpenCount: externalHostConfigOpens.length,
+    externalHostConfigOpens,
     byCondition,
     perReplicate,
   };

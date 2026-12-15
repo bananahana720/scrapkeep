@@ -12,6 +12,8 @@ import {
   buildTranscriptAudit,
   evaluateScorecard,
   findDisallowedConditionDiffs,
+  isExternalHostConfigDoc,
+  isTrackedNonRootAgentDoc,
   parseClaudeTranscript,
   parseCodexTranscript,
   parseTranscript,
@@ -984,6 +986,61 @@ test("mnemonic git diff prefixes (c/ w/) are parsed by probe and canonicalized b
   );
   assert.match(cleaned, /^--- a\/sketches\/core-loop\/tests\/beacon_cue_test\.gd/m);
   assert.match(cleaned, /^\+\+\+ b\/sketches\/core-loop\/tests\/beacon_cue_test\.gd/m);
+});
+
+test("parseClaudeTranscript sums multiple result events, separates external host config docs, and tracks non-root repo docs", () => {
+  const resumedJsonl = [
+    JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        content: [
+          {
+            type: "tool_use",
+            name: "Bash",
+            input: { command: "cat /home/alice/.config/agent-prefs/preferences.md README.md" },
+          },
+        ],
+      },
+    }),
+    JSON.stringify({
+      type: "result",
+      num_turns: 20,
+      usage: {
+        input_tokens: 1000,
+        cache_creation_input_tokens: 2000,
+        cache_read_input_tokens: 5000,
+        output_tokens: 400,
+      },
+    }),
+    JSON.stringify({
+      type: "result",
+      num_turns: 7,
+      usage: {
+        input_tokens: 300,
+        cache_creation_input_tokens: 400,
+        cache_read_input_tokens: 1000,
+        output_tokens: 150,
+      },
+    }),
+  ].join("\n");
+
+  const parsed = parseClaudeTranscript(resumedJsonl, { id: "C-T2-r2", cond: "C" });
+  assert.equal(parsed.turns, 27);
+  assert.equal(parsed.inputTokens, 9700);
+  assert.equal(parsed.cachedInputTokens, 6000);
+  assert.equal(parsed.outputTokens, 550);
+  assert.deepEqual(parsed.toolOpenedDocs, ["README.md"]);
+  assert.deepEqual(parsed.externalHostConfigDocs, [
+    "/home/alice/.config/agent-prefs/preferences.md",
+  ]);
+  assert.equal(isExternalHostConfigDoc("/home/alice/.config/agent-prefs/preferences.md"), true);
+  assert.equal(isExternalHostConfigDoc("scripts/gauntlet/README.md"), false);
+  assert.equal(isTrackedNonRootAgentDoc("scripts/gauntlet/README.md"), true);
+  assert.equal(isTrackedNonRootAgentDoc("AGENTS.md"), false);
+  assert.equal(isTrackedNonRootAgentDoc("tests/fixtures/check-docs/base/README.md"), false);
+  assert.equal(isTrackedNonRootAgentDoc(".agents/skills/demo/SKILL.md"), true);
+  assert.equal(isTrackedNonRootAgentDoc(".agents/skills/demo/references/lessons.md"), false);
 });
 
 test("cli.mjs run rejects concurrency above 6", () => {

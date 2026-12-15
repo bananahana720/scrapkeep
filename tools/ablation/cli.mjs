@@ -572,7 +572,9 @@ function cmdAudit(argv) {
 
   const outPath = path.join(ablationDir, "transcript-audit.json");
   fs.writeFileSync(outPath, formatJson(report), "utf8");
-  console.log(`Wrote ${outPath} (replicates=${report.totalReplicates}, leaks=${report.leakCount})`);
+  console.log(
+    `Wrote ${outPath} (replicates=${report.totalReplicates}, leaks=${report.leakCount}, externalHostConfigOpens=${report.externalHostConfigOpenCount ?? 0})`,
+  );
   return report.leakCount > 0 ? 1 : 0;
 }
 
