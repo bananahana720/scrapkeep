@@ -897,12 +897,9 @@ func overtime_active() -> bool:
 	if locks == null:
 		return false
 	var ot = locks.get("overtime")
-	if ot == null:
+	if ot == null or not ot.has_method("is_active"):
 		return false
-	if ot.has_method("is_active"):
-		return bool(ot.is_active())
-	var st := String(ot.get("state")) if ot.get("state") != null else ""
-	return st in ["offered", "live", "flooding"]
+	return bool(ot.is_active())
 
 
 func camp_sandbox() -> Node:
