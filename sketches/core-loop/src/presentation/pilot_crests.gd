@@ -5,7 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const FITTINGS := {
 	"tarn": {"hinge": Vector3(0.175, 0.118, 0.012), "part": "Ocellus", "flex": 0.24, "gauntlets": true},
 	"runner_gunner": {"hinge": Vector3(0.235, 0.015, 0.055), "part": "EarDefender", "flex": 0.12,
-		"kit": {"part": "Ratchet", "at": Vector3(0.68, 0.83, 0.22)}},
+		"kit": {"part": "Ratchet", "at": Vector3(0.94, 0.83, 0.22)}},
 	"demolitions_caster": {"hinge": Vector3(0.064, 0.106, 0.045), "part": "FlightFeathers", "flex": 0.37,
 		"kit": {"part": "Pinion", "at": Vector3(0.93, 0.36, 0.28)}},
 	"tally": {"hinge": Vector3(0.167, 0.092, 0.038), "part": "Receiver", "flex": 0.29,

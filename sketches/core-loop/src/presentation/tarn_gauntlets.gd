@@ -14,6 +14,11 @@ var _contacts: Contacts
 var _upper: Array[Node3D] = []
 var _lower: Array[Node3D] = []
 var _rakes: Array[Node3D] = []
+var _sparks: Array[Node3D] = []
+var _flash_age := 1.0
+var _flash_side := 0
+var _grade := 0.0
+var _shocks: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _combat: Node
 var _stroke := Stroke.REST
 var _side := 0
@@ -36,6 +41,7 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 	var upper := _blade(true)
 	var lower := _blade(false)
 	var rakes := _rake_mesh()
+	var spark := _spark_mesh()
 	var strut := _strut()
 	for suffix in ["_L", "_R"]:
 		var arm := Node3D.new()
@@ -50,9 +56,11 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 		rig._upper.append(Forge.mount(arm, "Sickle", upper))
 		rig._lower.append(Forge.mount(arm, "Fang", lower))
 		rig._rakes.append(Forge.mount(arm, "Rake", rakes))
+		rig._sparks.append(Forge.mount(arm, "KnuckleSpark", spark))
 		bank.get_node("ClawUpper" + suffix).hide()
 		bank.get_node("ClawLower" + suffix).hide()
 	events.shot_fired.connect(rig._shot)
+	events.enemy_struck.connect(rig._hit)
 	events.line_state_changed.connect(rig._line)
 	events.slot_cast.connect(rig._cast)
 	events.jumped.connect(rig._strike.bind(Stroke.RISE).unbind(1))
@@ -76,6 +84,7 @@ static func _strut() -> ArrayMesh:
 
 func plant(at: Vector3, normal: Vector3, strength: float) -> void:
 	_strike(Stroke.SLAM)
+	_flash()
 	_contacts.plant(at, normal, strength)
 
 
@@ -114,11 +123,25 @@ static func _rake_mesh() -> ArrayMesh:
 		var spine: Array[Vector4] = []
 		for segment in 17:
 			var fraction := segment / 16.0
-			var angle := lerpf(1.65 - index * 0.16, -0.55, fraction)
-			var radius := 0.78 + index * 0.141 + fraction * 0.08
-			spine.append(Vector4(radius * cos(angle), radius * sin(angle), 0.13 - 0.51 * fraction,
-				0.001 + sin(fraction * PI) * (0.034 + 0.013 * index)))
-		forge.ridge(spine, [Forge.EMBER, Forge.GOLD, Forge.BONE][index], 0.02)
+			var angle := lerpf(1.12 - index * 0.23, -0.72 - index * 0.13, fraction)
+			var radius := 0.74 + index * 0.175 + fraction * 0.09
+			var edge := fraction * (1.0 - smoothstep(0.72, 1.0, fraction))
+			spine.append(Vector4(radius * cos(angle), radius * sin(angle), 0.09 - 0.22 * fraction,
+				0.002 + edge * (0.062 + 0.032 * index)))
+		forge.ridge(spine, [Forge.EMBER, Forge.GOLD, Forge.BONE][index], 0.0)
+	forge.ridge([Vector4(1.14, -0.46, 0, 0.004), Vector4(0.89, -0.83, 0, 0.097),
+		Vector4(0.39, -1.15, 0, 0.003)], Forge.GOLD, 0.0)
+	return forge.finish()
+
+
+static func _spark_mesh() -> ArrayMesh:
+	var forge := Forge.new()
+	for index in 7:
+		var ray := Vector2.from_angle(-1.41 + index * 0.47)
+		var tip := ray * (0.73 if index % 2 else 0.43)
+		forge.ridge([Vector4(0, 0, 0, 0.008), Vector4(ray.x * 0.18, ray.y * 0.18, 0, 0.074),
+			Vector4(tip.x, tip.y, 0, 0.002)], Forge.BONE if index % 2 else Forge.EMBER, 0.0)
+	forge.boss(Vector3.ZERO, Vector3(0.154, 0.154, 0.047), Forge.GOLD, 4)
 	return forge.finish()
 
 
@@ -131,7 +154,29 @@ func _strike(stroke: Stroke, side := 0) -> void:
 func reset() -> void:
 	_rend = false
 	_latched = false
+	_flash_age = 1.0
+	_shocks.fill(Vector2.ZERO)
 	_strike(Stroke.REST)
+
+
+func suspension(grade: float, delta: float) -> Vector2:
+	var change := grade - _grade if delta > 0.0 else 0.0
+	_grade = grade
+	for index in 2:
+		var shock := _shocks[index]
+		shock.y = clampf(shock.y + change * (0.59 if index == 0 else -0.59), -0.64, 0.64)
+		_shocks[index] = shock.rotated(-delta * (24.0 - index * 6.0)) * exp(-delta * (9.0 - index * 2.0))
+	return Vector2(_shocks[0].x, _shocks[1].x)
+
+
+func _flash() -> void:
+	_flash_side = _side
+	_flash_age = 0.0
+
+
+func _hit(_enemy: Node3D, kind: String, _force: float) -> void:
+	if kind == "claw" and _elapsed < 0.4 and _stroke in [Stroke.SWEEP, Stroke.SNAP, Stroke.PULL, Stroke.REND, Stroke.PEAK]:
+		_flash()
 
 
 func _shot(weapon: String, _from: Vector3, _to: Vector3) -> void:
@@ -171,15 +216,18 @@ func _peak(id: String, _at: Vector3) -> void:
 		_strike(Stroke.PEAK)
 
 
-func _land(id: String, _at: Vector3, _hits: int, _damage: float) -> void:
+func _land(id: String, _at: Vector3, hits: int, _damage: float) -> void:
 	if id in TarnClaw.SET_PIECES:
 		_rend = false
 		_strike(Stroke.FINISH)
+		if hits > 0:
+			_flash()
 
 
 func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: float, center: Vector3) -> void:
 	_contacts.seat_meter(center)
 	_elapsed += delta
+	_flash_age += delta
 	var travel := clampf(speed / 23.0, 0.0, 1.0)
 	var motion := 0.22 if reduced else 1.0
 	var load := 1.0 - smoothstep(0.065, 0.165, _elapsed)
@@ -202,7 +250,7 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 			match _stroke:
 				Stroke.SWEEP, Stroke.REND:
 					var heft := 1.22 if _side == 0 or _rend else 1.0
-					swing += (lift * 0.65 - strike * 0.97) * heft
+					swing += (lift * 0.65 - strike * 0.97) * heft * (-1.0 if _side == 1 else 1.0)
 					gape += lift * 0.46 - strike * 0.33
 					yaw += strike * 0.57
 					cut = heft
@@ -230,10 +278,25 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 		_arms[index].rotation = Vector3(0, side * yaw * motion, side * (swing * motion + stroke[index] * 0.57))
 		_upper[index].basis = Basis(Vector3.BACK, side * gape * motion).scaled_local(Vector3(side, 1, 1))
 		_lower[index].basis = Basis(Vector3.BACK, -side * gape * motion).scaled_local(Vector3(side, 1, 1))
-		var rake := _rakes[index]
-		var duration := 0.5 if _stroke in [Stroke.SLAM, Stroke.FINISH] else 0.32
-		rake.visible = not reduced and cut > 0.0 and _elapsed < duration
-		if rake.visible:
-			var span := _elapsed / duration
-			rake.rotation = Vector3(0.0, -side * yaw * 0.76, side * (0.49 - span * 1.51))
-			rake.scale = Vector3(side, 1.0 - smoothstep(0.58, 1.0, span) * 0.94, 1) * cut * (0.7 + span * 0.53)
+		_streak(index, side, cut, reduced)
+
+
+func _streak(index: int, side: int, cut: float, reduced: bool) -> void:
+	var rake := _rakes[index]
+	var spark := _sparks[index]
+	var duration := 0.5 if _stroke in [Stroke.SLAM, Stroke.FINISH] else 0.32
+	rake.visible = not reduced and cut > 0.0 and _elapsed < duration
+	spark.visible = not reduced and _flash_age < 0.19 and (_flash_side == 0 or _flash_side == side)
+	if not rake.visible and not spark.visible:
+		return
+	var outward := _arms[index].basis.transposed().scaled_local(Vector3(side, 1, 1))
+	if rake.visible:
+		var span := _elapsed / duration
+		var direction := -1.0 if _side == 1 or _stroke == Stroke.PEAK else 1.0
+		var arc := Basis(Vector3.BACK, 0.32 - span * 0.68)
+		var width := 1.0 - smoothstep(0.58, 1.0, span) * 0.94
+		rake.basis = outward.scaled_local(Vector3(1, direction, 1)) * arc.scaled_local(Vector3(1, width, 1) * cut * (0.76 + span * 0.52))
+	if spark.visible:
+		var age := _flash_age / 0.19
+		spark.position = outward * Vector3(0.29 + age * 0.54, 0.07 - age * 0.12, 0.26)
+		spark.basis = outward.scaled_local(Vector3.ONE * (1.0 - smoothstep(0.28, 1.0, age) * 0.98))

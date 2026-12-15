@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
+const Clips := preload("res://src/presentation/enemy_clips.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
 const Rig := preload("res://src/combat/creature_rig.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
@@ -116,6 +117,16 @@ func _landing(hz: int) -> void:
 	checks.check("%d Hz rebound reverses the pitch" % hz, spring.basis.z.y > 0.18 and spring.basis.y.length() > 1.14)
 	checks.check("%d Hz pod settles" % hz, Pod.pounce_pose(0.0, 0.08 if plant else 0.4, 1.0).is_equal_approx(Transform3D.IDENTITY))
 	checks.check("%d Hz calm pod stays level" % hz, Pod.pounce_pose(1.0, 0.08, 1.0 - motion).is_equal_approx(Transform3D.IDENTITY))
+	var rest := Transform3D.IDENTITY
+	var brace := Pod.slam_pose(rest, roundi(0.8 * hz) * step, motion)
+	var impact := Pod.slam_pose(rest, hz * step, motion)
+	var hold := Pod.slam_pose(rest, roundi(1.21 * hz) * step, motion)
+	var haul := Pod.slam_pose(rest, roundi(1.46 * hz) * step, motion)
+	var chin := Vector3(0.0, -0.15, 1.0)
+	checks.check("%d Hz pod draws its chin up and back" % hz, (brace * chin).y > 0.35 and brace.origin.z < -0.2)
+	checks.check("%d Hz chin reaches floor at blast" % hz, absf((impact * chin).y + Pod.BODY_HALF) < 0.06 and impact.origin.z > 0.3)
+	checks.check("%d Hz chin stays down before hauling up" % hz, hold.is_equal_approx(impact) and (haul * chin).y > (hold * chin).y + 0.2 and (haul * chin).y < -0.32)
+	checks.check("%d Hz calm strike preserves the authored pose" % hz, Pod.slam_pose(brace, 1.0, 1.0 - motion).is_equal_approx(brace))
 
 
 func _flight(hz: int, fitting: Dictionary) -> void:
@@ -252,9 +263,22 @@ func _split() -> void:
 
 func _fuse(ball: Vector3) -> void:
 	game.player.reset_to(ball)
+	var old_clips := Clips.headless
+	Clips.headless = not plant
 	var pod = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(ball.x + 2.5, ball.z, 1.2))
-	var spring := pod.find_child("PodSpring", true, false) as Node3D
+	var spring := pod.find_child("SplitterPieceRig", true, false) as Node3D
 	var mask := pod.find_child("FuseMask", true, false) as Node3D
+	var shoulders = pod.find_child("FuseShoulders", true, false)
+	var plungers = pod.find_child("FusePlungers", true, false)
+	var socket: Transform3D = shoulders.pose(0)
+	var idle: Transform3D = plungers.pose(0)
+	if not plant:
+		pod.flash()
+	await physics_frame
+	Clips.headless = old_clips
+	var driver = pod.find_child("EnemyClips", true, false)
+	checks.check("skinned pod seats the authored clips", driver != null and not driver.is_procedural())
+	checks.check("pod pulls visor and shoulders back on hit", mask.position.z < -0.1 and shoulders.pose(0).origin.z < socket.origin.z - 0.1)
 	var tucked := false
 	var recovered := false
 	pod.prime_attack()
@@ -275,7 +299,26 @@ func _fuse(ball: Vector3) -> void:
 	var body := pod.find_child("PodBody", true, false) as Node3D
 	if plant:
 		harness.position.y += 1.0
-	checks.check("fuse follows the wound body", pod.fuse_progress() >= 0.8 and harness.transform.is_equal_approx(body.transform) and harness.has_node("FuseCollar"), "burn %.2f" % pod.fuse_progress())
+		shoulders.place(0, socket)
+		plungers.place(0, idle)
+	checks.check("fuse follows the wound body", pod.fuse_progress() >= 0.8 and harness.transform.is_equal_approx(body.transform * spring.transform), "burn %.2f" % pod.fuse_progress())
+	checks.check("shoulder hinges spread on brace", shoulders.pose(0).origin.x > socket.origin.x + 0.15 and shoulders.pose(0).basis.x.y > 0.3)
+	checks.check("twin plungers extend in opposite directions", plungers.pose(0).basis.y.x > 0.9 and plungers.pose(1).basis.y.x < -0.9)
+	for tick in Engine.physics_ticks_per_second:
+		await physics_frame
+		if pod.spent:
+			break
+	if plant:
+		plungers.place(0, idle)
+	var chin := Vector3(0.0, -0.15, 1.0)
+	checks.check("plungers bottom out at detonation", pod.blasts == 1 and plungers.pose(0).basis.y.length() < 0.4)
+	for tick in roundi(0.6 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if plant:
+			harness.position.y += 1.0
+		if tick == roundi(0.16 * Engine.physics_ticks_per_second):
+			checks.check("spent pod holds its chin on the ground", absf((harness.transform * chin).y + Pod.BODY_HALF) < 0.06)
+	checks.check("spent pod lifts before crumbling", absf((harness.transform * chin).y) < 0.32)
 	pod.free()
 
 

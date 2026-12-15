@@ -37,6 +37,8 @@ void vertex() {
 	float hang = timing.x + rank * (timing.w - timing.z);
 	float landed = age - hang - timing.y;
 	mat3 facing = mat3(MODEL_MATRIX);
+	// The batch follows the shown centre even when there are no enemies.
+	horde_ball_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
 	float side = cos(angle);
 	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
 	// eyes and the hook sight clear even as the camera pitches.
@@ -55,6 +57,8 @@ void vertex() {
 		float pull = clamp((age - hang) / timing.y, 0.0, 1.0);
 		float tip = min(age, hang + timing.y);
 		vec3 at = flight_point(tip, hang, flight.xyz, arc, end);
+		float depth = -(horde_ball_view + mat3(VIEW_MATRIX) * at).z;
+		float size = smoothstep(0.5, 5.0, depth);
 		if (kind == 2.0) {
 			float tail = max(0.0, age - catch_fx.y);
 			vec3 past = flight_point(tail, hang, flight.xyz, arc, end);
@@ -64,7 +68,7 @@ void vertex() {
 			// Fit the tapered strip through the midpoint of the same curling path.
 			vec3 mid = flight_point((tip + tail) * 0.5, hang, flight.xyz, arc, end);
 			float bend = dot(mid - (at + past) * 0.5, across);
-			float width = (0.095 + 0.17 * pull) * finish.y;
+			float width = (0.095 + 0.17 * pull) * finish.y * size;
 			pos = mix(at, past, UV.y) + across * (1.0 - UV.y) * (VERTEX.x * width + 4.0 * UV.y * bend);
 			float fade = (0.52 + 0.48 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
 			piece = vec4(kind, cog, 0.0, finish.z * fade * step(0.002, span));
@@ -75,12 +79,10 @@ void vertex() {
 			stamp.yz = turn(stamp.yz, 0.30 * cos(spin));
 			stamp.xz = turn(stamp.xz, -0.76 * sin(spin * 1.65));
 			float radius = (0.42 + cog * 0.075) * finish.y * smoothstep(0.0, 0.10, age) * (1.0 - 0.62 * pow(pull, 6.0));
-			pos = at + facing * stamp * radius;
+			pos = at + facing * stamp * radius * size;
 			piece = vec4(kind, sin(spin * 2.0), finish.w, finish.x);
 		}
 	}
-	// The batch follows the shown centre even when there are no enemies.
-	horde_ball_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
 	particle_view = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + pos, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(particle_view, 1.0);
 }
@@ -123,5 +125,6 @@ void fragment() {
 		alpha *= min(1.0, star * 3.7 + glow * 0.48) * (1.0 - piece.z);
 	}
 	ALBEDO = col;
-	ALPHA = alpha * rim_coverage(particle_view, horde_ball_view, catch_fx.z * 1.10);
+	float lens = smoothstep(1.35, 4.2, -particle_view.z);
+	ALPHA = alpha * lens * rim_coverage(particle_view, horde_ball_view, catch_fx.z * 1.10);
 }

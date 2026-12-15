@@ -4,10 +4,12 @@ signal landed(at: Vector3, direction: Vector3)
 
 const Arena := preload("res://src/boss/arena.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const Shapes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BrindleShower := preload("res://src/presentation/brindle_shower.gd")
+const Rider := preload("res://src/presentation/brindle_rider.gd")
 const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.tres")
 
 const THROW := 13.2
@@ -29,6 +31,19 @@ var _clock := 0.0
 var _lights: MultiMesh
 var _floods: MultiMeshInstance3D
 var _shower: BrindleShower
+var _rider: Rider
+var _mark: Marker3D
+var _portrait: Basis
+var _camera: Camera3D
+var _offset: Vector2
+var _victor: Callable
+var _scrap: MultiMeshInstance3D
+var _plates: Array[Transform3D] = []
+
+
+static func seat_admiral(scooter: Node3D) -> void:
+	if scooter != null and not scooter.has_node("Admiral"):
+		scooter.add_child(Rider.new())
 
 
 func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_held := Callable()) -> Node3D:
@@ -43,6 +58,15 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_strike.y = _arena.ground(_strike) + 0.98
 	add_child(_wreck)
 	_wreck.global_transform = _start
+	seat_admiral(scooter)
+	if scooter != null:
+		_rider = scooter.get_node("Admiral")
+		_rider.reparent(self)
+	else:
+		_rider = Rider.new()
+		add_child(_rider)
+		_rider.global_transform = _start.translated_local(Rider.SEAT)
+	_portrait = _start.basis.orthonormalized()
 	var model := scooter.get_node_or_null("ScooterModel") if scooter != null else null
 	if model != null:
 		var chase := BossModel.player_of(model)
@@ -61,8 +85,51 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_floods = lamps.get_node("Floodlights")
 	_floods.hide()
 	add_child(lamps)
+	_scatter_plates()
 	_shower_at(_start.origin, reward_held)
 	return _wreck
+
+
+func frame_rout(victor: Callable) -> Marker3D:
+	_mark = Marker3D.new()
+	add_child(_mark)
+	_mark.global_position = _start.origin
+	_camera = get_viewport().get_camera_3d()
+	if _camera != null:
+		_victor = victor
+		_offset = Vector2(_camera.h_offset, _camera.v_offset)
+		var toward := _camera.global_basis.z.slide(Vector3.UP)
+		if not toward.is_zero_approx():
+			_portrait = Basis.looking_at(toward.normalized(), Vector3.UP)
+		process_priority = 20
+	return _mark
+
+
+func _exit_tree() -> void:
+	_release_camera()
+
+
+func _release_camera() -> void:
+	if is_instance_valid(_camera):
+		_camera.h_offset = _offset.x
+		_camera.v_offset = _offset.y
+	_camera = null
+
+
+func _compose(flight: float, landed_for: float) -> void:
+	if not is_instance_valid(_camera):
+		return
+	if _camera != get_viewport().get_camera_3d() or not _victor.is_valid() or _clock >= _flight + LIGHT_TIME:
+		_release_camera()
+		return
+	var target := _camera.to_local(_rider.global_position.lerp(_wreck.global_position, 0.5))
+	var ball := _camera.to_local(_victor.call())
+	var hold := smoothstep(0.0, 0.32, flight) * (1.0 - smoothstep(0.54, LIGHT_TIME, landed_for))
+	var kick := sin(TAU * minf(1.0, landed_for / 0.29)) * (1.0 - smoothstep(0.0, 0.29, landed_for))
+	var reach := minf(4.5, maxf(0.0, -ball.z * 0.34))
+	_camera.h_offset = _offset.x + hold * clampf((target.x - ball.x) * 0.5, -reach, reach)
+	var headroom := clampf(ball.y - ball.z * 0.34, 0.0, 2.93)
+	_camera.v_offset = _offset.y + hold * (clampf((target.y - ball.y) * 0.65, -0.65, headroom) - 0.35 * kick)
 
 
 func stage_kit(kit: Node3D, motion: Dictionary, player_at: Vector3, seconds: float, audio, reward_held: Callable) -> Node3D:
@@ -138,17 +205,79 @@ func _pose() -> void:
 		_pose_kit(flight, lift, slide)
 		return
 	var at := _start.origin.lerp(_strike, flight) + _downhill * SKID * slide
-	at.y += 10.0 * flight * (1.0 - flight) + 0.43 * lift
+	at.y += 9.0 * flight * (1.0 - flight) + 0.43 * lift
 	if flight == 1.0:
 		at.y += _arena.ground(at) - _arena.ground(_strike)
-	var pitch := PI * flight * flight - 0.38 * sin(PI * minf(1.0, flight * 3.0))
-	var roll := -PI * 0.5 * flight + 0.32 * lift
+	var pitch := -0.68 * sin(PI * minf(1.0, flight * 2.0)) + 0.28 * sin(PI * flight)
+	var roll := -PI * 0.5 * smoothstep(0.34, 1.0, flight) + 0.32 * lift
 	var spin := Basis(Vector3.UP, 0.85 * flight - 1.24 * slide) * _start.basis
 	_wreck.global_transform = Transform3D(spin * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch), at)
+	var landed_for := maxf(0.0, _clock - _flight)
+	_throw_admiral(at, flight, landed_for, lift)
+	_compose(flight, landed_for)
+	if landed_for > 0.0:
+		_kick_plates(landed_for)
 	var wave := clampf((_clock - _flight - REBOUND) / (LIGHT_TIME - REBOUND), 0.0, 1.0)
 	_floods.visible = wave > 0.0
 	_floods.set_instance_shader_parameter("wave", wave)
 	_lights.visible_instance_count = roundi(BANKS * smoothstep(0.19, 0.86, wave))
+
+
+func _throw_admiral(at: Vector3, flight: float, landed_for: float, lift: float) -> void:
+	var flinch := smoothstep(0.0, 0.28, flight)
+	var fall := smoothstep(0.48, 1.0, flight)
+	var slump := smoothstep(0.0, 0.32, landed_for)
+	var facing := _start.basis.orthonormalized().slerp(_portrait, flinch)
+	var rider_at := at + (_start.basis * Rider.SEAT).lerp(_portrait * Vector3(-0.26, 0.47, -0.28), flinch)
+	rider_at += _portrait * Vector3(-0.93, 0.0, -1.07) * fall
+	rider_at.y = lerpf(rider_at.y, _arena.ground(rider_at) + 1.07 + 0.56 * lift, fall)
+	var tilt := -0.31 * flinch - 0.63 * fall - 0.43 * slump + 0.22 * lift
+	var lean := 0.28 * sin(PI * flight) + 0.24 * fall
+	_rider.global_transform = Transform3D(facing * Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, tilt), rider_at)
+	_rider.pose(flight, landed_for)
+	if _mark != null:
+		_mark.global_position = rider_at + Vector3.UP * lerpf(2.64, 0.92, slump)
+
+
+func _scatter_plates() -> void:
+	_scrap = MultiMeshInstance3D.new()
+	_scrap.name = "ThrownPlating"
+	var pieces := MultiMesh.new()
+	pieces.transform_format = MultiMesh.TRANSFORM_3D
+	pieces.use_colors = true
+	pieces.mesh = Shapes.bevel_prop_box(Vector3.ONE)
+	pieces.instance_count = 42
+	var paint := Palette.solid(Color.WHITE, 0.0, false)
+	paint.vertex_color_use_as_albedo = true
+	_scrap.material_override = paint
+	_scrap.multimesh = pieces
+	_scrap.hide()
+	add_child(_scrap)
+	_scrap.global_position = _strike
+	for index in pieces.instance_count:
+		var bearing := index * 2.4
+		var at := Arena.dir(bearing) * (2.0 + 0.29 * index)
+		var size := 0.29 + 0.38 * absf(sin(index * 5.2))
+		at.y = _arena.ground(_strike + at) - _strike.y + size * 0.14
+		var slab := Basis(Vector3.UP, bearing * 3.7).scaled_local(Vector3(1.0 + 0.42 * cos(index), 0.28, 0.63) * size)
+		_plates.append(Transform3D(slab, at))
+		pieces.set_instance_color(index, [Rider.FUR, Rider.GOLD, Rider.INK][index % 3].srgb_to_linear())
+
+
+func _kick_plates(seconds: float) -> void:
+	_scrap.show()
+	var reached := mini(_plates.size(), ceili(seconds / 0.011))
+	_scrap.multimesh.visible_instance_count = reached
+	for index in reached:
+		var rest := _plates[index]
+		var wave := seconds - 0.011 * index
+		var rise := clampf(wave / 0.34, 0.0, 1.0)
+		var skip := clampf((wave - 0.34) / 0.19, 0.0, 1.0)
+		var hop := 4.0 * rise * (1.0 - rise) + 0.86 * skip * (1.0 - skip)
+		var point := rest.origin * Vector3(0.77 + 0.23 * rise, 1.0, 0.77 + 0.23 * rise)
+		point.y += hop * (1.2 + 0.75 * sin(index))
+		var tumble := Basis(Vector3.RIGHT, TAU * rise + 0.54 * hop) * rest.basis
+		_scrap.multimesh.set_instance_transform(index, Transform3D(tumble, point))
 
 
 func _pose_kit(flight: float, bounce: float, settle: float) -> void:

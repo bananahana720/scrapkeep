@@ -74,6 +74,23 @@ func rider(parent: Node3D, row: Dictionary) -> MeshInstance3D:
 	return _mount(parent, "Rider" + str(row.trick), cub(row.trick, row.fur, row.scarf), false)
 
 
+func streamers(racer: MeshInstance3D, row: Dictionary) -> MeshInstance3D:
+	_begin()
+	for side: float in [-1.0, 1.0]:
+		var edge := Vector3(0.13 * side, 0, 0)
+		var hem := Vector3(0.17, 0.046 * side, 0)
+		for strip in 6:
+			var length := 0.38 if strip < 4 else 0.19
+			var tip := edge + Vector3(side * 0.106, 0.14 * sin(strip * 1.25 + side), -length * (1.0 + side * 0.16))
+			var dye: Color = CREAM if strip == 4 else row.scarf
+			_panel(edge - hem, edge + hem, tip + hem, tip - hem, dye, dye.lightened(0.14))
+			edge = tip
+	var silk := _mount(racer, "Streamers", _finish())
+	silk.position = Vector3(0, 1.03, -0.41)
+	silk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return silk
+
+
 func cub(trick := Trick.SEESAW, fur := RUST, scarf := ENAMEL) -> ArrayMesh:
 	_begin()
 	var trim := INK if trick == Trick.FLIP or trick == Trick.SPIN else CREAM

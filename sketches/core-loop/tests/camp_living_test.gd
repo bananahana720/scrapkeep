@@ -120,6 +120,8 @@ func _check_gardens(gardens: Node3D) -> void:
 			picker.visibility_range_end == (picker.get_node("Mitten") as MeshInstance3D).visibility_range_end)
 	var disc := gardens.get_node("FlyingDisc") as MeshInstance3D
 	var skewer := gardens.get_node("Cook/Skewer") as MeshInstance3D
+	var supper := gardens.get_node("FlyingSupper") as MeshInstance3D
+	var silk := gardens.get_node("Rider1/Streamers") as MeshInstance3D
 	_t.eq("three riders race on the bank", counts.BoardRace, 3)
 	_t.eq("two cubs trade jumps", counts.Tumblers, 2)
 	_t.eq("a bear on each picnic rug", counts.Dozers, counts.PicnicRugs)
@@ -133,12 +135,16 @@ func _check_gardens(gardens: Node3D) -> void:
 	gardens.step(0.0, false)
 	var rest := disc.position
 	var cook_rest := skewer.transform
+	var meal_rest := supper.transform
+	var scarf_rest := silk.transform
 	gardens.step(0.5, true)
 	_t.eq("lapping rings follow moving swimmers", waves.multimesh.visible_instance_count, -1)
 	_t.eq("the tea kettle steams", steam.multimesh.visible_instance_count, -1)
 	_t.check("the cubs launch one another without a visitor", board.rotation.z > 0.2)
 	_t.check("the disc arcs above the players", disc.position.y > rest.y + 1.0, str(disc.position))
 	_t.check("the cook turns the skewer", skewer.transform != cook_rest)
+	_t.check("the cook flips the catch above the spit", supper.position.y > meal_rest.origin.y + 1.0 and supper.basis.y.y < -0.5)
+	_t.check("the silk trails the spinning hare", not silk.transform.is_equal_approx(scarf_rest))
 	gardens.step(0.94, true)
 	_t.check("the board tips to the other side", board.rotation.z < -0.1)
 	_t.check("the other player catches the disc", disc.position.distance_to(rest) > 2.0 and disc.position.y < rest.y + 0.4, str(disc.position))
@@ -147,8 +153,10 @@ func _check_gardens(gardens: Node3D) -> void:
 	_t.eq("reduced motion settles the water", waves.multimesh.visible_instance_count, 0)
 	_t.eq("reduced motion rests the kettle", steam.multimesh.visible_instance_count, 0)
 	_t.check("reduced motion rests the disc and skewer", disc.position.is_equal_approx(rest) and skewer.transform.is_equal_approx(cook_rest))
+	_t.check("reduced motion settles the scarf and supper", silk.transform.is_equal_approx(scarf_rest) and supper.transform.is_equal_approx(meal_rest))
 	_check_crossing(gardens)
 	_check_trades(gardens)
+	_check_relay(gardens)
 	_check_skates(gardens)
 
 
@@ -210,6 +218,53 @@ func _check_trades(gardens: Node3D) -> void:
 			_t.check("reduced motion parks %s and its load" % label, parcel.transform.is_equal_approx(parked))
 		station += 1
 	_t.eq("the kitchen, kennel, balloon, quay and Moss trade supplies", station, stops.size())
+
+
+func _check_relay(gardens: Node3D) -> void:
+	var porter := gardens.get_node("Porter3") as Node3D
+	var bundle := gardens.get_node("Cargo3") as MeshInstance3D
+	var tailor := gardens.get_node("KennelTailor") as Node3D
+	var tail := tailor.get_node("RingTail") as Node3D
+	var pennant := gardens.get_node("PawPennant") as MeshInstance3D
+	var thread := (gardens.get_node("GoldThread") as MultiMeshInstance3D).multimesh
+	var parked := bundle.transform
+	for hz: int in [60, 90, 120]:
+		gardens.step(7.9, true)
+		var start := porter.position + Vector3.UP
+		var stop := tailor.position + Vector3.UP
+		gardens.step(7.95, true, porter.position + Vector3.UP * 3.2)
+		gardens.step(7.99, true, porter.position + Vector3.UP * 3.2)
+		_t.check("flying over the porter skips pickup at %d Hz" % hz, thread.visible_instance_count == 0 and bundle.position.distance_to(porter.position) < 1.4)
+		var peak := 0.0
+		var hop := 0.0
+		var send := false
+		var swish := tail.rotation.z
+		for tick in 3 * hz + 1:
+			var seconds := float(tick) / hz
+			var visitor := start.lerp(stop, seconds * 0.5)
+			gardens.step(8.0 + seconds, true, visitor)
+			if seconds < 0.5:
+				peak = maxf(peak, bundle.position.y)
+			elif tick == hz:
+				_t.check("a moving visitor carries the same parcel at %d Hz" % hz, bundle.visible and bundle.position.distance_to(visitor) < 2.2 and
+					bundle.position.distance_to(porter.position) > 6 and not pennant.visible)
+			elif seconds > 1.0 and bundle.visible and thread.visible_instance_count > 0:
+				send = send or (bundle.position.y > 3 and bundle.position.distance_to(tailor.position) < 8)
+			if pennant.visible:
+				hop = maxf(hop, tailor.position.y - stop.y + 1.0)
+		_t.check("both throws arc at %d Hz" % hz, peak > start.y + 1.3 and send, str([peak, start, send]))
+		_t.check("the tailor catches, hops and waves the finished patch at %d Hz" % hz,
+			pennant.visible and not bundle.visible and pennant.basis.x.length() > 0.9 and hop > 0.4 and
+			pennant.position.distance_to(tailor.position) < 2.3 and absf(tail.rotation.z - swish) > 0.1, str([hop, pennant.position]))
+		gardens.step(16.0, true, porter.position)
+		gardens.step(16.2, true, stop)
+		_t.check("the courier restocks after departure", not pennant.visible and bundle.visible and bundle.position.distance_to(porter.position) < 1.4)
+		gardens.step(16.3, true, porter.position)
+		gardens.step(16.5, true, porter.position)
+		_t.check("the same walk supports another relay", thread.visible_instance_count > 0)
+		gardens.step(16.6, false, porter.position)
+		_t.check("leaving camp returns the bundle and clears the relay", bundle.visible and bundle.transform.is_equal_approx(parked) and
+			not pennant.visible and thread.visible_instance_count == 0)
 
 
 func _check_skates(gardens: Node3D) -> void:

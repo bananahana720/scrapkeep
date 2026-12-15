@@ -1,6 +1,7 @@
 extends "res://src/world/camp_mail_meshes.gd"
 
 const Banks := preload("res://src/world/camp_banks.gd")
+const StitchRelay := preload("res://src/world/camp_stitch_relay.gd")
 enum Load { POST, REELS, LUNCH }
 const VISIT := 2.6
 const KENNEL := Vector3(-6.62, 0.15, -17.75)
@@ -9,7 +10,7 @@ const CREW := [
 	{"load": Load.POST, "rate": 0.27, "lead": PI, "pace": 12.3, "size": 1.02, "arrival": 10.48, "returning": Load.LUNCH},
 	{"load": Load.LUNCH, "rate": 0.34, "lead": -1.1, "pace": 9.8, "size": 1.03},
 	{"load": Load.REELS, "rate": -0.296, "lead": 4.96, "pace": 8.9, "size": 1.12},
-	{"load": Load.POST, "rate": 0.237, "lead": 3.86, "pace": 13.4, "size": 0.95},
+	{"load": Load.POST, "rate": 0.237, "lead": 3.86, "pace": 13.4, "size": 0.95, "express": true},
 	{"load": Load.LUNCH, "rate": -0.35, "lead": 0.0, "pace": 11.5, "size": 0.91, "arrival": 5.62, "returning": Load.POST},
 ]
 const DEPOTS := [
@@ -33,26 +34,31 @@ var _workers: Array[Errand] = []
 var _feet: MultiMesh
 var _ridge := Layout.ridge()
 var _routes := CREW + DEPOTS
+var _relay := StitchRelay.new()
 
 
 func lay_out(parent: Node3D, boots: MultiMesh, cook: Node3D) -> void:
 	_feet = boots
 	var models := [_mouse(Load.POST, BLUE, CREAM), _mouse(Load.REELS, BRASS, HEMP), _mouse(Load.LUNCH, POPPY, Color("9c8198"))]
 	var goods := [_parcel(Load.POST), _parcel(Load.REELS), _parcel(Load.LUNCH)]
+	var tailor := resident(parent, "KennelTailor", _tailor())
 	for index in _routes.size():
 		var row: Dictionary = _routes[index]
 		var worker := Errand.new()
 		worker.body = resident(parent, ("Porter" if index < CREW.size() else "Runner") + str(index), models[row.load])
 		worker.parcel = resident(parent, "Cargo" + str(index), goods[row.load])
 		_workers.append(worker)
+		if row.get("express", false):
+			_relay.set_up(parent, worker.body, worker.parcel, tailor)
 		if not row.has("arrival"):
 			continue
 		worker.reply = resident(parent, "Reply" + str(index), goods[row.returning])
 		if index >= CREW.size():
 			_depot(worker, index - CREW.size(), row.end)
 		elif row.load == Load.POST:
-			worker.host = resident(parent, "KennelTailor", _tailor())
+			worker.host = tailor
 			worker.home = _ridge * Layout.place(KENNEL, 0.56)
+			worker.grip = Vector3(0.44, 0.8, 0.73)
 		elif cook != null:
 			worker.host = cook
 			worker.home = cook.transform
@@ -101,7 +107,7 @@ func _road(worker: Errand, row: Dictionary, angle: float) -> Vector3:
 			return _ridge * Vector3(3.4 + 11.8 * cos(angle) + 6.05 * kitchen, 0.1, 15.24 + 1.9 * sin(angle) + 7.34 * kitchen)
 
 
-func walk(clock: float) -> void:
+func walk(clock: float, visitor: Vector3) -> void:
 	for index in _workers.size():
 		var row: Dictionary = _routes[index]
 		var worker := _workers[index]
@@ -132,6 +138,7 @@ func walk(clock: float) -> void:
 			var side := 1.0 if leg else -1.0
 			var step := Vector3(0.235 * side, maxf(0.0, cos(cycle) * side * 0.25) * (1.0 - pause), 0.39 * stride * side)
 			_feet.set_instance_transform(index * 2 + leg, pose.translated_local(step))
+	_relay.step(clock, visitor)
 
 
 func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clock: float, pause: float) -> void:
@@ -177,6 +184,18 @@ func _mouse(load_kind: Load, jacket: Color, fur: Color) -> ArrayMesh:
 		Load.POST:
 			_oval(Vector3(0, 0.83, -0.53), Vector3(0.52, 0.52, 0.256), LEATHER)
 			_envelope(Vector3(0, 1.13, -0.77), Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.37))
+			for side: float in [-1.0, 1.0]:
+				_oval(head + Vector3(0.22 * side, 0.62, 0.36), Vector3(0.28, 0.086, 0.09), BRASS, 6, side * 0.4)
+				_oval(head + Vector3(0.27 * side, 0.76, 0.33), Vector3(0.31, 0.08, 0.08), CREAM, 6, side * 0.72)
+		Load.LUNCH:
+			var pack := Vector3(0, 0.41, -0.61)
+			_turned(pack, Basis.IDENTITY, [[0, 0.34, LEATHER], [0.47, 0.49, HEMP], [0.55, 0.51, BRASS], [0.61, 0, LEATHER]], 9)
+			for side: float in [-1.0, 1.0]:
+				var carrot := pack + Vector3(0.18 * side, 0.38, -0.18)
+				var axis := Basis(Vector3.BACK, -side * 0.55)
+				_turned(carrot, axis, [[0, 0.08, POPPY], [0.74, 0.21, BRASS], [0.88, 0, POPPY]], 7)
+				for leaf in 3:
+					_leaf(carrot + axis.y * 0.8, Vector3(side * (0.23 + 0.21 * leaf), 0, -0.19 * leaf), 0.97 - 0.19 * leaf, 0.21, LEAVES[leaf])
 		Load.REELS:
 			_basket(Vector3(0, 0.36, -1.02), 1.23, BLUE)
 			_turned(head + Vector3(0, 0.54, 0.38), Basis(Vector3.RIGHT, PI / 2), [[0, 0.21, INK], [0.19, 0.2, INK], [0.2, 0, LIGHT]], 8)
@@ -208,16 +227,15 @@ func _tailor() -> ArrayMesh:
 	_begin()
 	var russet := Color("dc552c")
 	var face := Vector3(0, 1.62, 0.08)
-	_turned(Vector3(0, 0.47, -0.33), Basis(Vector3.RIGHT, -0.86), [[0, 0.17, LEATHER], [0.49, 0.34, russet],
-		[0.77, 0.41, LEATHER], [1.05, 0.42, russet], [1.35, 0.36, LEATHER], [1.56, 0.3, russet], [1.86, 0, CREAM]], 9)
 	_oval(Vector3(0, 0.76, 0), Vector3(0.59, 0.68, 0.52), BLUE, 10)
 	_oval(Vector3(0, 0.67, 0.33), Vector3(0.48, 0.48, 0.24), ENAMEL)
 	_oval(Vector3(0, 1.12, 0), Vector3(0.62, 0.18, 0.58), BRASS, 9)
 	_oval(face, Vector3(0.76, 0.61, 0.62), russet, 11)
 	for side: float in [-1.0, 1.0]:
 		_oval(Vector3(0.29 * side, 0.18, 0.12), Vector3(0.26, 0.19, 0.36), INK)
-		_oval(Vector3(0.54 * side, 0.85, 0.21), Vector3(0.19, 0.22, 0.44), BLUE)
-		_oval(Vector3(0.48 * side, 0.76, 0.62), Vector3.ONE * 0.215, LEATHER)
+		if side > 0:
+			_oval(Vector3(0.54, 0.85, 0.21), Vector3(0.19, 0.22, 0.44), BLUE)
+			_oval(Vector3(0.48, 0.76, 0.62), Vector3.ONE * 0.215, LEATHER)
 		var ear := face + Vector3(0.42 * side, 0.33, 0)
 		_turned(ear, Basis(Vector3.BACK, -0.44 * side), [[0, 0.31, russet], [0.28, 0.26, INK], [0.5, 0.14, CREAM], [0.57, 0, CREAM]], 7)
 		_oval(face + Vector3(0.38 * side, -0.04, 0.45), Vector3(0.31, 0.23, 0.12), CREAM, 7, -0.52 * side)

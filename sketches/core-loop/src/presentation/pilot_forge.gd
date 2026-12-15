@@ -55,6 +55,13 @@ func ridge(spine: Array[Vector4], tint: Color, depth: float) -> void:
 		var tangent := spine[mini(index + 1, spine.size() - 1)] - spine[maxi(0, index - 1)]
 		var across := Vector3(-tangent.y, tangent.x, 0.0).normalized() * point.w
 		var center := Vector3(point.x, point.y, point.z)
+		if depth == 0.0:
+			var strip := PackedVector3Array([center - across, center + across * 0.4, center + across])
+			if index > 0:
+				_face(previous[0], strip[0], strip[1], previous[1], tint)
+				_face(previous[1], strip[1], strip[2], previous[2], colors[3])
+			previous = strip
+			continue
 		var rise := Vector3.BACK * clampf(depth, -point.w, point.w)
 		var ring := PackedVector3Array([
 			center - across - rise, center - across, center - across * 0.75 + rise * 0.7,
