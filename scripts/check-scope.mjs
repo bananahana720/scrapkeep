@@ -13,6 +13,20 @@ const noBuildToolingPaths = [
 ];
 const classes = [
   {
+    name: "native",
+    build: true,
+    patterns: [
+      /\.gd$/,
+      /\.gdshader$/,
+      /\.tscn$/,
+      /\.tres$/,
+      /(^|\/)project\.godot$/,
+      /(^|\/)export_presets\.cfg$/,
+    ],
+    commands: ["npm run sketch:fast"],
+    evidence: "diff-scoped Godot tests, GDScript lint, and docs checks",
+  },
+  {
     name: "sketch",
     build: false,
     patterns: [/^sketches\//],
@@ -38,19 +52,6 @@ const classes = [
       "scenario review of the changed instructions or configuration against AGENTS.md",
     ],
     evidence: "structural documentation checks plus a manual scenario review",
-  },
-  {
-    name: "native",
-    build: true,
-    patterns: [
-      /\.gd$/,
-      /\.tscn$/,
-      /\.tres$/,
-      /(^|\/)project\.godot$/,
-      /(^|\/)export_presets\.cfg$/,
-    ],
-    commands: ["npm run sketch:fast"],
-    evidence: "diff-scoped Godot tests, GDScript lint, and docs checks",
   },
   {
     name: "documentation-only",

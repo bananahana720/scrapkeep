@@ -6,16 +6,24 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { defaultInspectProjectGodot, evaluateHook } from "../.agents/hooks/safety-gate.mjs";
+import {
+  defaultInspectProjectGodot,
+  evaluateHook,
+  formatHookOutput,
+} from "../.agents/hooks/safety-gate.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hookScript = path.join(root, ".agents/hooks/safety-gate.mjs");
 
-function runHookCli(payloadOrRaw) {
+function runHookCliRaw(payloadOrRaw) {
   const input = typeof payloadOrRaw === "string" ? payloadOrRaw : JSON.stringify(payloadOrRaw);
   const child = spawnSync(process.execPath, [hookScript], { input, encoding: "utf8" });
   assert.equal(child.status, 0, child.stderr);
-  return JSON.parse(child.stdout);
+  return child.stdout;
+}
+
+function runHookCli(payloadOrRaw) {
+  return JSON.parse(runHookCliRaw(payloadOrRaw));
 }
 
 test("denies force pushes (including with git -C / global flags), npm publish, gh repo delete, and live Godot save access", () => {
@@ -196,17 +204,6 @@ test("prompts (ask) on pushes to main, global-flag reset/branch, package mutatio
       cwd: root,
     });
     assert.equal(res.decision, "ask", `Expected ask for: ${cmd}`);
-  }
-
-  for (const [toolName, key] of [
-    ["edit_file", "Path"],
-    ["replace_file_content", "TargetFile"],
-  ]) {
-    const pkgEdit = evaluateHook({
-      toolCall: { name: toolName, args: { [key]: "/repo/sketches/core-loop/package.json" } },
-      cwd: root,
-    });
-    assert.equal(pkgEdit.decision, "ask");
   }
 
   const badJson = runHookCli("{not valid json");
@@ -820,6 +817,141 @@ test("allows /tmp git worktrees from repo root and quoted multi-line git commit 
       });
       assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
     }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("supports Claude Code PreToolUse payloads, wires .claude/settings.json, and avoids stale AGENTS.md messages", () => {
+  const hookSource = readFileSync(hookScript, "utf8");
+  assert.doesNotMatch(hookSource, /AGENTS\.md/);
+  assert.doesNotMatch(hookSource, /sketches\/core-loop\/package\.json/);
+
+  const claudeSettings = JSON.parse(readFileSync(path.join(root, ".claude/settings.json"), "utf8"));
+  assert.ok(Array.isArray(claudeSettings.hooks?.PreToolUse));
+  const preEntry = claudeSettings.hooks.PreToolUse[0];
+  for (const tool of [
+    "Bash",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "Read",
+    "Grep",
+    "Glob",
+  ]) {
+    assert.ok(
+      preEntry.matcher.split("|").includes(tool),
+      `Expected .claude/settings.json PreToolUse matcher to include ${tool}`,
+    );
+  }
+  assert.ok(
+    preEntry.hooks.some((h) => String(h.command).includes(".agents/hooks/safety-gate.mjs")),
+    "Expected .claude/settings.json PreToolUse to invoke .agents/hooks/safety-gate.mjs",
+  );
+  assert.ok(
+    !claudeSettings.permissions?.allow?.includes("Bash(npm run check:skills)"),
+    "Dead check:skills allow entry should be removed from .claude/settings.json",
+  );
+
+  const deniedBash = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "git push --force origin feat" },
+    cwd: root,
+  });
+  assert.equal(deniedBash.hookSpecificOutput?.hookEventName, "PreToolUse");
+  assert.equal(deniedBash.hookSpecificOutput?.permissionDecision, "deny");
+  assert.doesNotMatch(deniedBash.hookSpecificOutput?.permissionDecisionReason ?? "", /AGENTS\.md/);
+
+  const deniedRead = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Read",
+    tool_input: {
+      file_path: "/home/andrew/.local/share/godot/app_userdata/core-loop/settings.cfg",
+    },
+    cwd: root,
+  });
+  assert.equal(deniedRead.hookSpecificOutput?.permissionDecision, "deny");
+
+  const deniedDotGodot = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "cp -r ../main/sketches/core-loop/.godot sketches/core-loop/.godot" },
+    cwd: root,
+  });
+  assert.equal(deniedDotGodot.hookSpecificOutput?.permissionDecision, "deny");
+
+  const askedRebase = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "git rebase main" },
+    cwd: root,
+  });
+  assert.equal(askedRebase.hookSpecificOutput?.permissionDecision, "ask");
+
+  const askedExternalWrite = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Write",
+    tool_input: { file_path: "~/.config/hypr/hyprland.conf", content: "x=1\n" },
+    cwd: root,
+  });
+  assert.equal(askedExternalWrite.hookSpecificOutput?.permissionDecision, "ask");
+
+  const allowedBashStdout = runHookCliRaw({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "npm run check:docs" },
+    cwd: root,
+  });
+  assert.equal(allowedBashStdout, "");
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-claude-hook-"));
+  try {
+    mkdirSync(path.join(tmp, ".git"), { recursive: true });
+    const pkgPath = path.join(tmp, "package.json");
+    writeFileSync(
+      pkgPath,
+      JSON.stringify(
+        {
+          name: "demo",
+          scripts: { test: "node --test" },
+          dependencies: { three: "^0.180.0" },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+
+    const multiEditDeps = runHookCli({
+      hook_event_name: "PreToolUse",
+      tool_name: "MultiEdit",
+      tool_input: {
+        file_path: pkgPath,
+        edits: [{ old_string: '"three": "^0.180.0"', new_string: '"three": "^0.181.0"' }],
+      },
+      cwd: tmp,
+    });
+    assert.equal(multiEditDeps.hookSpecificOutput?.permissionDecision, "ask");
+
+    const editScriptsOnlyStdout = runHookCliRaw({
+      hook_event_name: "PreToolUse",
+      tool_name: "Edit",
+      tool_input: {
+        file_path: pkgPath,
+        old_string: '"test": "node --test"',
+        new_string: '"test": "node --test tests/*.test.js"',
+      },
+      cwd: tmp,
+    });
+    assert.equal(editScriptsOnlyStdout, "");
+    assert.equal(
+      formatHookOutput(
+        { hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: pkgPath } },
+        { decision: "allow", reason: "ok" },
+      ),
+      null,
+    );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -1,3 +1,6 @@
+import { access, readFile } from "node:fs/promises";
+import path from "node:path";
+
 export function stripFences(content) {
   let fenced = false;
   return String(content ?? "")
@@ -69,6 +72,107 @@ export function extractLocalLinks(contentOrLines) {
     }
   }
   return links;
+}
+
+export async function validateLocalMarkdownLinks({ root, files, hasFile = null, loadDoc = null }) {
+  const existsCache = new Map();
+  const docCache = new Map();
+  const checkExists =
+    hasFile ??
+    (async (relPath) => {
+      if (!existsCache.has(relPath)) {
+        try {
+          await access(path.join(root, relPath));
+          existsCache.set(relPath, true);
+        } catch {
+          existsCache.set(relPath, false);
+        }
+      }
+      return existsCache.get(relPath);
+    });
+  const readDoc =
+    loadDoc ??
+    (async (relPath) => {
+      if (!docCache.has(relPath)) {
+        const content = await readFile(path.join(root, relPath), "utf8");
+        docCache.set(relPath, {
+          lines: visibleMarkdownLines(content),
+          lineCount: content.replace(/\r\n?/g, "\n").split("\n").length,
+          anchors: collectMarkdownAnchors(content),
+        });
+      }
+      return docCache.get(relPath);
+    });
+
+  let checkedLinks = 0;
+  const failures = [];
+  for (const file of files) {
+    const { lines } = await readDoc(file);
+    for (const { line, target } of extractLocalLinks(lines)) {
+      checkedLinks += 1;
+      if (target.startsWith("/")) {
+        failures.push({
+          file,
+          line,
+          target,
+          message:
+            "non-portable absolute link: " +
+            target +
+            "; replace with a repo-relative path from this file",
+        });
+        continue;
+      }
+      const [rawPath, rawAnchor] = target.split("#");
+      let anchor = "";
+      let decodedPath = "";
+      try {
+        anchor = rawAnchor ? decodeURIComponent(rawAnchor) : "";
+        decodedPath = rawPath ? decodeURIComponent(rawPath) : "";
+      } catch {
+        failures.push({
+          file,
+          line,
+          target,
+          message: "malformed percent-encoding in link: " + target,
+        });
+        continue;
+      }
+      let targetFile = file;
+      if (decodedPath) {
+        targetFile = path.posix.normalize(path.posix.join(path.posix.dirname(file), decodedPath));
+        if (targetFile === ".." || targetFile.startsWith("../")) {
+          failures.push({
+            file,
+            line,
+            target,
+            message: "link escapes repository: " + target,
+          });
+          continue;
+        }
+        if (!(await checkExists(targetFile))) {
+          failures.push({
+            file,
+            line,
+            target,
+            message:
+              "missing link target: " + target + "; update to an existing repo-relative path",
+          });
+          continue;
+        }
+      }
+      if (!anchor || !targetFile.endsWith(".md")) continue;
+      const { anchors, lineCount } = await readDoc(targetFile);
+      if (!anchors.has(anchor) && !isValidLineAnchor(anchor, lineCount)) {
+        failures.push({
+          file,
+          line,
+          target,
+          message: "broken anchor: " + target + " (no heading or <a id> for #" + anchor + ")",
+        });
+      }
+    }
+  }
+  return { checkedLinks, failures };
 }
 
 function unquoteYaml(value) {

@@ -59,7 +59,13 @@ const FILE_WRITE_TOOLS = new Set([
   "write_to_file",
   "replace_file_content",
   "multi_replace_file_content",
+  "Edit",
+  "Write",
+  "MultiEdit",
+  "NotebookEdit",
 ]);
+
+const SHELL_TOOLS = new Set(["run_command", "Bash"]);
 
 const FILE_READ_SEARCH_TOOLS = new Set([
   "read_file",
@@ -245,6 +251,18 @@ function applyFileEditArgs(beforeText, args) {
     if (!beforeText.includes(args.old_string)) return null;
     return beforeText.replaceAll(args.old_string, args.new_string);
   }
+  if (Array.isArray(args.edits) && args.edits.length > 0) {
+    let cur = beforeText;
+    for (const edit of args.edits) {
+      const target = edit?.old_string;
+      const replacement = edit?.new_string;
+      if (typeof target !== "string" || typeof replacement !== "string" || !cur.includes(target)) {
+        return null;
+      }
+      cur = cur.replaceAll(target, replacement);
+    }
+    return cur;
+  }
   return null;
 }
 
@@ -309,6 +327,12 @@ function collectEditStrings(args) {
     for (const chunk of args.ReplacementChunks) {
       if (typeof chunk?.TargetContent === "string") out.push(chunk.TargetContent);
       if (typeof chunk?.ReplacementContent === "string") out.push(chunk.ReplacementContent);
+    }
+  }
+  if (Array.isArray(args.edits)) {
+    for (const edit of args.edits) {
+      if (typeof edit?.old_string === "string") out.push(edit.old_string);
+      if (typeof edit?.new_string === "string") out.push(edit.new_string);
     }
   }
   return out;
@@ -381,17 +405,17 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
   if (ANTIGRAVITY_BRAIN_RE.test(absNorm)) return null;
 
   if (isInsideDir(absPath, path.join(homeDir, ".config"))) {
-    return "AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/.config.";
+    return "Shared config under ~/.config requires explicit user approval before modification.";
   }
   if (isInsideDir(absPath, path.join(homeDir, ".claude"))) {
-    return "AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/.claude.";
+    return "Shared config under ~/.claude requires explicit user approval before modification.";
   }
   const sharedMatch = SHARED_CONFIG_PATH_RE.exec(absNorm);
   if (sharedMatch) {
-    return `AGENTS.md requires Andrew's go-ahead before modifying shared config under ~/${sharedMatch[1]}.`;
+    return `Shared config under ~/${sharedMatch[1]} requires explicit user approval before modification.`;
   }
   if (absNorm === "/etc" || absNorm.startsWith("/etc/")) {
-    return "AGENTS.md requires Andrew's go-ahead before modifying system files under /etc.";
+    return "System files under /etc require explicit user approval before modification.";
   }
 
   if (
@@ -410,7 +434,7 @@ function classifyExternalWriteTarget(rawPath, baseCwd, repoRoot) {
 
   const targetRepo = findRepoRootForPath(absPath);
   if (targetRepo && repoRoot && path.resolve(targetRepo) !== path.resolve(repoRoot)) {
-    return "AGENTS.md requires Andrew's go-ahead before modifying another git repository outside this repo root.";
+    return "Modifying another git repository outside this repo root requires explicit user approval.";
   }
 
   if (isInsideTmp(absPath)) {
@@ -867,9 +891,34 @@ function commitMayReadWorkingTree(args) {
   return false;
 }
 
+export function isClaudeCodePayload(payload) {
+  return Boolean(
+    payload &&
+    typeof payload === "object" &&
+    !payload.toolCall &&
+    (typeof payload.tool_name === "string" || payload.hook_event_name === "PreToolUse"),
+  );
+}
+
+export function formatHookOutput(payload, result) {
+  if (!isClaudeCodePayload(payload)) {
+    return result;
+  }
+  if (result.decision === "allow") {
+    return null;
+  }
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: result.decision,
+      permissionDecisionReason: result.reason,
+    },
+  };
+}
+
 export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProjectGodot } = {}) {
-  const toolName = payload?.toolCall?.name ?? "";
-  const args = payload?.toolCall?.args ?? {};
+  const toolName = payload?.toolCall?.name ?? payload?.tool_name ?? "";
+  const args = payload?.toolCall?.args ?? payload?.tool_input ?? {};
   const cwd = payload?.cwd ?? "";
 
   if (FILE_READ_SEARCH_TOOLS.has(toolName)) {
@@ -885,7 +934,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     ].filter((value) => typeof value === "string" && value.length > 0);
     if (candidatePaths.some((value) => touchesLiveSaveFilePath(value))) {
       return deny(
-        "Blocked by AGENTS.md: never access Andrew's live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Denied: never access live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
       );
     }
     return allow();
@@ -893,24 +942,25 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
 
   if (FILE_WRITE_TOOLS.has(toolName)) {
     const targetPath = String(
-      args.Path ?? args.path ?? args.AbsolutePath ?? args.TargetFile ?? args.target_file ?? "",
+      args.Path ??
+        args.path ??
+        args.AbsolutePath ??
+        args.TargetFile ??
+        args.target_file ??
+        args.file_path ??
+        args.notebook_path ??
+        "",
     );
     const normPath = targetPath.replace(/\\/g, "/");
     if (touchesLiveSaveFilePath(targetPath)) {
       return deny(
-        "Blocked by AGENTS.md: never modify Andrew's live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
-      );
-    }
-    if (
-      normPath === "sketches/core-loop/package.json" ||
-      normPath.endsWith("/sketches/core-loop/package.json")
-    ) {
-      return ask(
-        "AGENTS.md requires Andrew's go-ahead before editing sketches/core-loop/package.json.",
+        "Denied: never modify live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
       );
     }
     if (normPath === "package-lock.json" || normPath.endsWith("/package-lock.json")) {
-      return ask("AGENTS.md requires Andrew's go-ahead before modifying package-lock.json.");
+      return ask(
+        "Modifying package-lock.json changes locked dependencies and requires explicit user approval.",
+      );
     }
     const baseCwd = cwd || process.cwd();
     const absPath = path.isAbsolute(targetPath)
@@ -919,7 +969,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     if (normPath === "package.json" || normPath.endsWith("/package.json")) {
       if (!isPackageJsonScriptsOnlyEdit(absPath, args)) {
         return ask(
-          "AGENTS.md requires Andrew's go-ahead before modifying package.json fields outside scripts.",
+          "Modifying package.json fields outside scripts changes dependencies or metadata and requires explicit user approval.",
         );
       }
     }
@@ -928,7 +978,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       normPath.endsWith("/.github/actions/setup-godot/action.yml")
     ) {
       return ask(
-        "AGENTS.md requires Andrew's go-ahead before modifying Godot engine setup (.github/actions/setup-godot/action.yml).",
+        "Modifying Godot engine setup (.github/actions/setup-godot/action.yml) requires explicit user approval.",
       );
     }
     if (
@@ -937,7 +987,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     ) {
       if (isProjectGodotEngineVersionEdit(absPath, args)) {
         return ask(
-          "AGENTS.md requires Andrew's go-ahead before changing Godot engine version settings in sketches/core-loop/project.godot.",
+          "Changing Godot engine version or physics engine settings in sketches/core-loop/project.godot requires explicit user approval.",
         );
       }
     }
@@ -949,22 +999,20 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     return allow();
   }
 
-  if (toolName === "run_command") {
-    const cmd = String(args.CommandLine ?? args.commandLine ?? "");
+  if (SHELL_TOOLS.has(toolName)) {
+    const cmd = String(args.CommandLine ?? args.commandLine ?? args.command ?? "");
     if (NPM_PUBLISH.test(cmd)) {
-      return deny("Blocked by Scrapkeep safety policy: npm publish is denied.");
+      return deny("Denied: npm publish is blocked.");
     }
     if (GH_REPO_DELETE.test(cmd)) {
-      return deny("Blocked by AGENTS.md: deleting a repository is denied.");
+      return deny("Denied: deleting a GitHub repository (gh repo delete) is blocked.");
     }
     if (PKILL_F.test(cmd)) {
-      return deny(
-        "Blocked by Scrapkeep safety policy: pkill -f is denied because it can kill unrelated processes.",
-      );
+      return deny("Denied: pkill -f is blocked because it can kill unrelated processes.");
     }
     if (touchesLiveSavePath(cmd)) {
       return deny(
-        "Blocked by AGENTS.md: never access or modify Andrew's live Godot saves under ~/.local/share/godot/app_userdata/core-loop. Set XDG_DATA_HOME/HOME under artifacts/local/.",
+        "Denied: never access or modify live Godot saves under ~/.local/share/godot/app_userdata/core-loop. Set XDG_DATA_HOME/HOME under artifacts/local/.",
       );
     }
 
@@ -999,7 +1047,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
         hasDotGodotTransferArg(parsed.cmdName, parsed.args)
       ) {
         return deny(
-          "Blocked by AGENTS.md: never copy, move, or link .godot across worktrees. Run node scripts/import-stamp.mjs import instead.",
+          "Denied: never copy, move, or link .godot across worktrees. Run node scripts/import-stamp.mjs import instead.",
         );
       }
 
@@ -1033,7 +1081,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       if (git.subcommand === "push") {
         if (isForcePushArgs(git.args)) {
           return deny(
-            "Blocked by AGENTS.md: force-push / history rewrite requires Andrew's explicit go-ahead.",
+            "Denied: force-push or history rewrite is blocked without explicit user approval.",
           );
         }
         const pushPos = [];
@@ -1073,19 +1121,17 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
         const stagesAll = sawGitAdd || commitMayReadWorkingTree(git.args);
         if (inspectProjectGodot(repoDir, { checkWorkingTree: stagesAll })) {
           return deny(
-            "Blocked: McpBridge is present/staged in sketches/core-loop/project.godot. Call godot stop_project and remove McpBridge before committing.",
+            "Denied: McpBridge is present/staged in sketches/core-loop/project.godot. Call godot stop_project and remove McpBridge before committing.",
           );
         }
         if (git.args.includes("--amend")) {
-          askReason ??=
-            "AGENTS.md forbids rewriting shared history; confirm before running git commit --amend.";
+          askReason ??= "Confirm before running git commit --amend (rewrites commit history).";
         }
         continue;
       }
 
       if (git.subcommand === "rebase") {
-        askReason ??=
-          "AGENTS.md forbids rewriting shared history; confirm before running git rebase.";
+        askReason ??= "Confirm before running git rebase (rewrites commit history).";
       }
       if (git.subcommand === "reset" && git.args.includes("--hard")) {
         askReason ??= "Confirm before running git reset --hard.";
@@ -1109,7 +1155,7 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     if (askReason) return ask(askReason);
     if (NPM_PKG_MUTATE.test(cmd)) {
       return ask(
-        "AGENTS.md requires Andrew's go-ahead for dependency changes (npm install/uninstall). Use npm ci for lockfile installs.",
+        "Dependency mutations (npm install/uninstall/update/pkg) require explicit user approval. Use npm ci for lockfile installs.",
       );
     }
     if (GH_REPO_OR_API.test(cmd)) {
@@ -1134,7 +1180,10 @@ function main() {
     return;
   }
   const result = evaluateHook(payload);
-  process.stdout.write(JSON.stringify(result) + "\n");
+  const formatted = formatHookOutput(payload, result);
+  if (formatted !== null) {
+    process.stdout.write(JSON.stringify(formatted) + "\n");
+  }
 }
 
 if (

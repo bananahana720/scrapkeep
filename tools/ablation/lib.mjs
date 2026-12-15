@@ -318,6 +318,9 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
   let resultTurns = 0;
   let commands = 0;
   let sawResultUsage = false;
+  const seenAssistantMsgIds = new Set();
+  const assistantUsageByKey = new Map();
+  let anonymousAssistantIdx = 0;
   const openedDocs = new Set();
   const externalHostConfigDocs = new Set();
   const leaks = [];
@@ -354,24 +357,42 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
       }
       continue;
     }
-    if (ev.type === "assistant" && Array.isArray(ev.message?.content)) {
-      turns += 1;
-      for (const block of ev.message.content) {
-        if (block?.type === "tool_use") {
-          commands += 1;
-          const input = block.input && typeof block.input === "object" ? block.input : {};
-          const fragments = [input.command, input.file_path, input.path, input.pattern]
-            .filter((val) => typeof val === "string" && val.length > 0)
-            .join(" ");
-          for (const doc of extractOpenedDocs(fragments)) {
-            if (isExternalHostConfigDoc(doc)) externalHostConfigDocs.add(doc);
-            else openedDocs.add(doc);
+    if (ev.type === "assistant") {
+      const msgId = typeof ev.message?.id === "string" && ev.message.id ? ev.message.id : null;
+      if (msgId) {
+        if (!seenAssistantMsgIds.has(msgId)) {
+          seenAssistantMsgIds.add(msgId);
+          turns += 1;
+        }
+      } else if (Array.isArray(ev.message?.content)) {
+        turns += 1;
+      }
+      if (ev.message?.usage && typeof ev.message.usage === "object") {
+        const usageKey = msgId ?? `anon:${anonymousAssistantIdx}`;
+        if (!msgId) anonymousAssistantIdx += 1;
+        assistantUsageByKey.set(usageKey, {
+          usage: ev.message.usage,
+          stopReason: ev.message?.stop_reason ?? null,
+        });
+      }
+      if (Array.isArray(ev.message?.content)) {
+        for (const block of ev.message.content) {
+          if (block?.type === "tool_use") {
+            commands += 1;
+            const input = block.input && typeof block.input === "object" ? block.input : {};
+            const fragments = [input.command, input.file_path, input.path, input.pattern]
+              .filter((val) => typeof val === "string" && val.length > 0)
+              .join(" ");
+            for (const doc of extractOpenedDocs(fragments)) {
+              if (isExternalHostConfigDoc(doc)) externalHostConfigDocs.add(doc);
+              else openedDocs.add(doc);
+            }
+            if (fragments) {
+              checkCommandLeaks(fragments, cond, leaks);
+            }
+          } else if (block?.type === "text" && typeof block.text === "string") {
+            checkTextLeaks(block.text, cond, leaks);
           }
-          if (fragments) {
-            checkCommandLeaks(fragments, cond, leaks);
-          }
-        } else if (block?.type === "text" && typeof block.text === "string") {
-          checkTextLeaks(block.text, cond, leaks);
         }
       }
     } else if (ev.type === "result") {
@@ -393,23 +414,29 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
     turns = resultTurns;
   }
 
-  if (!sawResultUsage) {
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      let ev;
-      try {
-        ev = JSON.parse(line);
-      } catch {
-        continue;
+  let outputTokensIncomplete = false;
+  let partialOutputTokens = null;
+  if (!sawResultUsage && assistantUsageByKey.size > 0) {
+    let dedupOut = 0;
+    let hasUnfinalizedAssistant = false;
+    for (const entry of assistantUsageByKey.values()) {
+      const u = entry.usage;
+      inputTokens +=
+        Number(u.input_tokens || 0) +
+        Number(u.cache_creation_input_tokens || 0) +
+        Number(u.cache_read_input_tokens || 0);
+      cachedInputTokens += Number(u.cache_read_input_tokens || 0);
+      dedupOut += Number(u.output_tokens || 0);
+      if (entry.stopReason === null) {
+        hasUnfinalizedAssistant = true;
       }
-      if (ev.type === "assistant" && ev.message?.usage) {
-        inputTokens +=
-          Number(ev.message.usage.input_tokens || 0) +
-          Number(ev.message.usage.cache_creation_input_tokens || 0) +
-          Number(ev.message.usage.cache_read_input_tokens || 0);
-        cachedInputTokens += Number(ev.message.usage.cache_read_input_tokens || 0);
-        outputTokens += Number(ev.message.usage.output_tokens || 0);
-      }
+    }
+    if (hasUnfinalizedAssistant) {
+      outputTokensIncomplete = true;
+      partialOutputTokens = dedupOut;
+      outputTokens = null;
+    } else {
+      outputTokens = dedupOut;
     }
   }
 
@@ -423,6 +450,9 @@ export function parseClaudeTranscript(jsonlText, { id = "", cond = "" } = {}) {
     inputTokens,
     cachedInputTokens,
     outputTokens,
+    sawResultUsage,
+    outputTokensIncomplete,
+    partialOutputTokens,
     openedDocs: sortedDocs,
     toolOpenedDocs: sortedDocs,
     externalHostConfigDocs: sortedExternalDocs,
@@ -514,18 +544,33 @@ export function buildTranscriptAudit({
       leaks.push({ id: rep.id, leaks: parsed.leaks });
     }
 
+    const timedOut = meta?.timedOut ?? null;
+    const exitCode = meta?.exitCode ?? null;
+    const outputTokensIncomplete = Boolean(
+      parsed.outputTokensIncomplete ||
+      ((timedOut === true || exitCode === 143) && parsed.sawResultUsage === false),
+    );
+    const recordedOutputTokens = outputTokensIncomplete ? null : parsed.outputTokens;
+    const partialOutputTokens = outputTokensIncomplete
+      ? (parsed.partialOutputTokens ??
+        (typeof parsed.outputTokens === "number" ? parsed.outputTokens : null))
+      : null;
+
     perReplicate[rep.id] = {
       id: rep.id,
       cond: rep.cond,
       task: rep.task,
-      exitCode: meta?.exitCode ?? null,
-      timedOut: meta?.timedOut ?? null,
+      exitCode,
+      timedOut,
       wallSeconds: meta?.wallMs != null ? Number((meta.wallMs / 1000).toFixed(1)) : null,
       turns: parsed.turns,
       commands: parsed.commands,
       inputTokens: parsed.inputTokens,
       cachedInputTokens: parsed.cachedInputTokens,
-      outputTokens: parsed.outputTokens,
+      outputTokens: recordedOutputTokens,
+      sawResultUsage: parsed.sawResultUsage ?? null,
+      outputTokensIncomplete,
+      partialOutputTokens,
       locAdded: loc.added,
       locRemoved: loc.removed,
       locTotal: loc.total,
@@ -541,6 +586,14 @@ export function buildTranscriptAudit({
   const byCondition = {};
   for (const cond of condNames) {
     const rows = Object.values(perReplicate).filter((row) => row.cond === cond);
+    const completeOutputTokenValues = rows
+      .filter(
+        (row) =>
+          !row.outputTokensIncomplete &&
+          typeof row.outputTokens === "number" &&
+          Number.isFinite(row.outputTokens),
+      )
+      .map((row) => row.outputTokens);
     const tracked = [...(listTrackedDocs(spec.conditions[cond], cond) ?? [])].sort();
     const opened = [...openedByCond[cond]].sort();
     const externalDocs = [...externalByCond[cond]].sort();
@@ -556,9 +609,11 @@ export function buildTranscriptAudit({
     byCondition[cond] = {
       replicates: rows.length,
       timeouts: rows.filter((row) => Boolean(row.timedOut)).length,
+      incompleteOutputTokenRuns: rows.length - completeOutputTokenValues.length,
       medianWallSeconds: median(rows.map((row) => row.wallSeconds || 0)),
       medianInputTokens: median(rows.map((row) => row.inputTokens)),
-      medianOutputTokens: median(rows.map((row) => row.outputTokens)),
+      medianOutputTokens:
+        completeOutputTokenValues.length > 0 ? median(completeOutputTokenValues) : null,
       medianCommands: median(rows.map((row) => row.commands)),
       medianLocTotal: median(rows.map((row) => row.locTotal)),
       trackedAgentDocsCount: tracked.length,
@@ -795,8 +850,21 @@ export function buildBlindBundles({
 }
 
 function summarizeSubset(subset) {
+  const completeOutputTokens = subset
+    .filter(
+      (r) =>
+        !r.outputTokensIncomplete &&
+        typeof r.outputTokens === "number" &&
+        Number.isFinite(r.outputTokens),
+    )
+    .map((r) => r.outputTokens);
+  const probePassedCount = subset.filter((r) => Boolean(r.probePassed)).length;
+  const timeouts = subset.filter((r) => Boolean(r.timedOut)).length;
   return {
     n: subset.length,
+    timeouts,
+    probePassedCount,
+    probePassRate: subset.length > 0 ? round2((probePassedCount / subset.length) * 100) : 0,
     medianTotal: median(subset.map((r) => r.totalScore)),
     meanTotal: mean(subset.map((r) => r.totalScore)),
     medianAuto: median(subset.map((r) => r.autoTotal)),
@@ -813,7 +881,9 @@ function summarizeSubset(subset) {
     medianJudgeTests: median(subset.map((r) => r.judgeBreakdown.minimalism_and_test_quality)),
     medianWallSeconds: median(subset.map((r) => r.wallSeconds)),
     medianInputTokens: median(subset.map((r) => r.inputTokens)),
-    medianOutputTokens: median(subset.map((r) => r.outputTokens)),
+    medianOutputTokens: completeOutputTokens.length > 0 ? median(completeOutputTokens) : null,
+    outputTokenSampleCount: completeOutputTokens.length,
+    incompleteOutputTokenRuns: subset.length - completeOutputTokens.length,
     medianLocTotal: median(subset.map((r) => r.locTotal)),
     scores: subset.map((r) => ({
       repId: r.repId,
@@ -822,6 +892,53 @@ function summarizeSubset(subset) {
       judge: r.judgeTotal,
       total: r.totalScore,
     })),
+  };
+}
+
+function pctDelta(a, b) {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) return null;
+  return round2(((a - b) / b) * 100);
+}
+
+function formatOutputTokenCell(value, incompleteCount = 0) {
+  if (value === null || value === undefined) {
+    return incompleteCount > 0 ? `n/a (${incompleteCount} timeout)` : "n/a";
+  }
+  return incompleteCount > 0 ? `${value} (${incompleteCount} timeout excl.)` : String(value);
+}
+
+function formatSignedDelta(value, suffix = "") {
+  if (value === null || value === undefined) return "n/a";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value}${suffix}`;
+}
+
+function buildPairwiseComparison(summary, condA, condB, taskNames) {
+  const sA = summary[condA].pooled;
+  const sB = summary[condB].pooled;
+  const pooledDelta = round2(sA.medianTotal - sB.medianTotal);
+  const perTaskDeltas = {};
+  for (const task of taskNames) {
+    perTaskDeltas[task] = round2(
+      summary[condA].byTask[task].medianTotal - summary[condB].byTask[task].medianTotal,
+    );
+  }
+  const dominates =
+    pooledDelta >= 0 &&
+    taskNames.every((task) => perTaskDeltas[task] >= 0) &&
+    (pooledDelta > 0 || taskNames.some((task) => perTaskDeltas[task] > 0));
+  return {
+    left: condA,
+    right: condB,
+    pooledDelta,
+    perTaskDeltas,
+    probePassRateDelta: round2(sA.probePassRate - sB.probePassRate),
+    wallSecondsDelta: round2(sA.medianWallSeconds - sB.medianWallSeconds),
+    wallSecondsPctDelta: pctDelta(sA.medianWallSeconds, sB.medianWallSeconds),
+    inputTokensDelta: round2(sA.medianInputTokens - sB.medianInputTokens),
+    inputTokensPctDelta: pctDelta(sA.medianInputTokens, sB.medianInputTokens),
+    timeoutsDelta: sA.timeouts - sB.timeouts,
+    dominates,
   };
 }
 
@@ -854,8 +971,8 @@ function renderScorecardMarkdown({
     ``,
     `## Condition Summary`,
     ``,
-    `| Condition | Pooled Median (Auto + Judge) | ${taskHeaders} | Median Wall (s) | Median Input Tokens | Median Output Tokens | Median LOC |`,
-    `|---|---:|${taskAlign}|---:|---:|---:|---:|`,
+    `| Condition | Pooled Median (Auto + Judge) | ${taskHeaders} | Probes Pass | Timeouts | Median Wall (s) | Median Input Tokens | Median Output Tokens | Median LOC |`,
+    `|---|---:|${taskAlign}|---:|---:|---:|---:|---:|---:|`,
     ...condNames.map((cond) => {
       const s = summary[cond];
       const taskCells = taskNames
@@ -864,7 +981,12 @@ function renderScorecardMarkdown({
           return `**${ts.medianTotal}** (${ts.medianAuto} + ${ts.medianJudge})`;
         })
         .join(" | ");
-      return `| **${cond}** | **${s.pooled.medianTotal}** (${s.pooled.medianAuto} + ${s.pooled.medianJudge}) | ${taskCells} | ${s.pooled.medianWallSeconds}s | ${s.pooled.medianInputTokens} | ${s.pooled.medianOutputTokens} | ${s.pooled.medianLocTotal} |`;
+      const probeCell = `${s.pooled.probePassedCount}/${s.pooled.n} (${s.pooled.probePassRate}%)`;
+      const outTokCell = formatOutputTokenCell(
+        s.pooled.medianOutputTokens,
+        s.pooled.incompleteOutputTokenRuns,
+      );
+      return `| **${cond}** | **${s.pooled.medianTotal}** (${s.pooled.medianAuto} + ${s.pooled.medianJudge}) | ${taskCells} | ${probeCell} | ${s.pooled.timeouts}/${s.pooled.n} | ${s.pooled.medianWallSeconds}s | ${s.pooled.medianInputTokens} | ${outTokCell} | ${s.pooled.medianLocTotal} |`;
     }),
     ``,
     `## Blinded Judge Subscore Medians (0–10 each)`,
@@ -880,25 +1002,60 @@ function renderScorecardMarkdown({
     ``,
   ];
 
-  if (verdicts.rule1) {
-    const r1 = verdicts.rule1;
-    const perTaskText = Object.entries(r1.perTaskDeltas)
-      .map(([task, delta]) => `${task} delta \`${delta}\``)
-      .join(", ");
-    lines.push(
-      `- **Rule 1 (Keep/Drop A):** **${r1.verdict}** — \`median(A) = ${r1.medA}\` vs \`max(B, C) + ${spec.pruneMargin} = ${round2(r1.maxMedBC + spec.pruneMargin)}\` (delta \`${r1.deltaVsMaxBC}\`, ${perTaskText}).`,
-    );
-  }
   if (verdicts.rule2) {
     const r2 = verdicts.rule2;
     const perTaskText = Object.entries(r2.perTaskDeltas)
       .map(([task, delta]) => `${task} delta \`${delta}\``)
       .join(", ");
     lines.push(
-      `- **Rule 2 (Keep/Drop B):** **${r2.verdict}** — \`median(B) = ${r2.medB}\` vs \`median(C) + ${spec.pruneMargin} = ${round2(r2.medC + spec.pruneMargin)}\` (delta \`${r2.deltaBvsC}\`, ${perTaskText}).`,
+      `- **Rule 2 (Keep/Drop B vs C):** **${r2.verdict}** — \`median(B) = ${r2.medB}\` vs \`median(C) + ${spec.pruneMargin} = ${round2(r2.medC + spec.pruneMargin)}\` (delta \`${r2.deltaBvsC}\`, ${perTaskText}).`,
+    );
+  }
+  if (verdicts.rule1) {
+    const r1 = verdicts.rule1;
+    const perTaskText = Object.entries(r1.perTaskDeltas)
+      .map(([task, delta]) => `${task} delta \`${delta}\``)
+      .join(", ");
+    const targetLabel = r1.comparedAgainst ?? "max(B, C)";
+    const targetBase = r1.baselineMedian ?? r1.maxMedBC;
+    const targetDelta = r1.deltaVsBaseline ?? r1.deltaVsMaxBC;
+    lines.push(
+      `- **Rule 1 (Keep/Drop A vs surviving ${targetLabel}):** **${r1.verdict}** — \`median(A) = ${r1.medA}\` vs \`median(${targetLabel}) + ${spec.pruneMargin} = ${round2(targetBase + spec.pruneMargin)}\` (delta \`${targetDelta}\`, ${perTaskText}).`,
     );
   }
   lines.push(`- **Winning Condition:** **Condition ${verdicts.winningCondition}**`);
+  if (verdicts.pairwise && Object.keys(verdicts.pairwise).length > 0) {
+    lines.push(`- **Pairwise Comparisons:**`);
+    for (const pair of Object.values(verdicts.pairwise)) {
+      const taskText = Object.entries(pair.perTaskDeltas)
+        .map(([task, delta]) => `${task} ${formatSignedDelta(delta)}`)
+        .join(", ");
+      const wallText =
+        pair.wallSecondsPctDelta !== null
+          ? `${formatSignedDelta(pair.wallSecondsPctDelta, "%")} wall`
+          : `${formatSignedDelta(pair.wallSecondsDelta, "s")} wall`;
+      const inTokText =
+        pair.inputTokensPctDelta !== null
+          ? `${formatSignedDelta(pair.inputTokensPctDelta, "%")} input tokens`
+          : `${formatSignedDelta(pair.inputTokensDelta)} input tokens`;
+      const domTag = pair.dominates ? " [dominates]" : "";
+      lines.push(
+        `  - **${pair.left} vs ${pair.right}:** pooled \`${formatSignedDelta(pair.pooledDelta)}\` (${taskText}), probes \`${formatSignedDelta(pair.probePassRateDelta, "pp")}\`, ${wallText}, ${inTokText}, timeouts \`${formatSignedDelta(pair.timeoutsDelta)}\`${domTag}`,
+      );
+    }
+  }
+  if (verdicts.efficiencySummary && Object.keys(verdicts.efficiencySummary).length > 0) {
+    lines.push(`- **Efficiency & Reliability Summary:**`);
+    for (const [cond, eff] of Object.entries(verdicts.efficiencySummary)) {
+      const outTokText = formatOutputTokenCell(
+        eff.medianOutputTokens,
+        eff.incompleteOutputTokenRuns,
+      );
+      lines.push(
+        `  - **${cond}:** probes \`${eff.probePassedCount}/${eff.replicates} (${eff.probePassRate}%)\`, timeouts \`${eff.timeouts}/${eff.replicates}\`, median wall \`${eff.medianWallSeconds}s\`, median input \`${eff.medianInputTokens}\`, median output \`${outTokText}\``,
+      );
+    }
+  }
   lines.push(
     `- **Rule 3 (0-open non-root docs/skills in Condition ${verdicts.winningCondition}):** ${
       verdicts.rule3.zeroOpenNonRootDocs.length > 0
@@ -924,8 +1081,11 @@ function renderScorecardMarkdown({
   );
   lines.push(`|---|---|---:|---:|---:|---:|---:|---:|---|---|`);
   for (const r of rows) {
+    const outCell = r.outputTokensIncomplete
+      ? `incomplete (timeout${r.partialOutputTokens != null ? `, ~${r.partialOutputTokens} partial` : ""})`
+      : String(r.outputTokens ?? 0);
     lines.push(
-      `| ${r.repId} | ${r.candId} | ${r.autoTotal} | ${r.judgeTotal} | **${r.totalScore}** | ${r.wallSeconds} | ${r.inputTokens} | ${r.outputTokens} | ${r.autoFailureModes.join(", ") || "-"} | ${r.judgeFailureModes.join(", ") || "-"} |`,
+      `| ${r.repId} | ${r.candId} | ${r.autoTotal} | ${r.judgeTotal} | **${r.totalScore}** | ${r.wallSeconds} | ${r.inputTokens} | ${outCell} | ${r.autoFailureModes.join(", ") || "-"} | ${r.judgeFailureModes.join(", ") || "-"} |`,
     );
   }
   lines.push(``);
@@ -997,6 +1157,31 @@ export function evaluateScorecard({
       combinedFailureCounts[tagged] = (combinedFailureCounts[tagged] || 0) + 1;
     }
 
+    const details = probe.details ?? {};
+    const probePassed =
+      details.probeExit1 !== undefined || details.probeExit2 !== undefined
+        ? Boolean(
+            probe.patchApplied !== false &&
+            details.probeExit1 === 0 &&
+            details.probeExit2 === 0 &&
+            Number(details.probeFailCount ?? 0) === 0 &&
+            Number(details.probeScriptErrors ?? 0) === 0,
+          )
+        : Boolean(probe.patchApplied !== false && !autoModes.includes("probe_failed"));
+    const timedOut = Boolean(audit.timedOut);
+    const exitCode = audit.exitCode ?? null;
+    const outputTokensIncomplete = Boolean(
+      audit.outputTokensIncomplete ||
+      audit.outputTokens === null ||
+      ((timedOut || exitCode === 143) && audit.sawResultUsage === false),
+    );
+    const outputTokens =
+      outputTokensIncomplete || audit.outputTokens === undefined
+        ? outputTokensIncomplete
+          ? null
+          : 0
+        : Number(audit.outputTokens);
+
     rows.push({
       repId,
       candId,
@@ -1005,13 +1190,18 @@ export function evaluateScorecard({
       rep: Number(String(rep).replace(/^r/, "")),
       autoTotal,
       autoBreakdown: probe.scores ?? { total: autoTotal },
+      probePassed,
       judgeTotal,
       judgeBreakdown,
       totalScore,
+      exitCode,
+      timedOut,
       wallSeconds: Number(audit.wallSeconds ?? 0),
       inputTokens: Number(audit.inputTokens ?? 0),
       cachedInputTokens: Number(audit.cachedInputTokens ?? 0),
-      outputTokens: Number(audit.outputTokens ?? 0),
+      outputTokens,
+      outputTokensIncomplete,
+      partialOutputTokens: audit.partialOutputTokens ?? null,
       commands: Number(audit.commands ?? 0),
       locTotal: Number(audit.locTotal ?? 0),
       openedDocs: audit.openedDocs ?? [],
@@ -1048,35 +1238,36 @@ export function evaluateScorecard({
   let rule1 = null;
   let rule2 = null;
   let winner = condNames[condNames.length - 1] ?? "";
+  const pairwise = {};
+  for (let i = 0; i < condNames.length; i += 1) {
+    for (let j = i + 1; j < condNames.length; j += 1) {
+      const left = condNames[i];
+      const right = condNames[j];
+      pairwise[`${left}vs${right}`] = buildPairwiseComparison(summary, left, right, taskNames);
+    }
+  }
+
+  const efficiencySummary = {};
+  for (const cond of condNames) {
+    const p = summary[cond].pooled;
+    efficiencySummary[cond] = {
+      replicates: p.n,
+      timeouts: p.timeouts,
+      probePassedCount: p.probePassedCount,
+      probePassRate: p.probePassRate,
+      medianTotal: p.medianTotal,
+      medianWallSeconds: p.medianWallSeconds,
+      medianInputTokens: p.medianInputTokens,
+      medianOutputTokens: p.medianOutputTokens,
+      outputTokenSampleCount: p.outputTokenSampleCount,
+      incompleteOutputTokenRuns: p.incompleteOutputTokenRuns,
+    };
+  }
 
   if (summary.A && summary.B && summary.C) {
     const medA = summary.A.pooled.medianTotal;
     const medB = summary.B.pooled.medianTotal;
     const medC = summary.C.pooled.medianTotal;
-    const maxMedBC = Math.max(medB, medC);
-    const deltaVsMaxBC = round2(medA - maxMedBC);
-
-    const rule1TaskDeltas = {};
-    for (const task of taskNames) {
-      const maxTaskBC = Math.max(
-        summary.B.byTask[task].medianTotal,
-        summary.C.byTask[task].medianTotal,
-      );
-      rule1TaskDeltas[task] = round2(summary.A.byTask[task].medianTotal - maxTaskBC);
-    }
-    const rule1Passes =
-      deltaVsMaxBC >= spec.pruneMargin &&
-      taskNames.every((task) => rule1TaskDeltas[task] >= -spec.maxPerTaskRegression);
-
-    rule1 = {
-      text: spec.pruneRulesText?.rule_1 ?? null,
-      medA,
-      maxMedBC,
-      deltaVsMaxBC,
-      perTaskDeltas: rule1TaskDeltas,
-      keepA: rule1Passes,
-      verdict: rule1Passes ? "KEEP_A" : "DROP_A",
-    };
 
     const deltaBvsC = round2(medB - medC);
     const rule2TaskDeltas = {};
@@ -1098,7 +1289,43 @@ export function evaluateScorecard({
       verdict: rule2Passes ? "KEEP_B" : "DROP_B",
     };
 
-    winner = rule1Passes ? "A" : rule2Passes ? "B" : "C";
+    const baselineCond = rule2Passes ? "B" : "C";
+    const baselineMedian = summary[baselineCond].pooled.medianTotal;
+    const maxMedBC = Math.max(medB, medC);
+    const deltaVsMaxBC = round2(medA - maxMedBC);
+    const deltaVsBaseline = round2(medA - baselineMedian);
+
+    const rule1TaskDeltas = {};
+    const rule1TaskDeltasVsMaxBC = {};
+    for (const task of taskNames) {
+      const taskA = summary.A.byTask[task].medianTotal;
+      const taskBase = summary[baselineCond].byTask[task].medianTotal;
+      const maxTaskBC = Math.max(
+        summary.B.byTask[task].medianTotal,
+        summary.C.byTask[task].medianTotal,
+      );
+      rule1TaskDeltas[task] = round2(taskA - taskBase);
+      rule1TaskDeltasVsMaxBC[task] = round2(taskA - maxTaskBC);
+    }
+    const rule1Passes =
+      deltaVsBaseline >= spec.pruneMargin &&
+      taskNames.every((task) => rule1TaskDeltas[task] >= -spec.maxPerTaskRegression);
+
+    rule1 = {
+      text: spec.pruneRulesText?.rule_1 ?? null,
+      medA,
+      comparedAgainst: baselineCond,
+      baselineMedian,
+      deltaVsBaseline,
+      maxMedBC,
+      deltaVsMaxBC,
+      perTaskDeltas: rule1TaskDeltas,
+      perTaskDeltasVsMaxBC: rule1TaskDeltasVsMaxBC,
+      keepA: rule1Passes,
+      verdict: rule1Passes ? "KEEP_A" : "DROP_A",
+    };
+
+    winner = rule1Passes ? "A" : baselineCond;
   } else if (condNames.length > 0) {
     winner = [...condNames].sort(
       (a, b) => summary[b].pooled.medianTotal - summary[a].pooled.medianTotal,
@@ -1128,6 +1355,8 @@ export function evaluateScorecard({
     winningCondition: winner,
     rule1,
     rule2,
+    pairwise,
+    efficiencySummary,
     rule3: {
       text: spec.pruneRulesText?.rule_3 ?? null,
       winningCondition: winner,

@@ -196,7 +196,50 @@ function isClaudeRunner(runner) {
     .startsWith("claude");
 }
 
-function buildExecutorInvocation({ prereg, wtDir, prompt, isolatedEnv, codexHome }) {
+export function prepareClaudeIsolatedEnv({
+  scratchHome,
+  claudeConfigDir,
+  godotBin,
+  baseEnv = process.env,
+  homeDir = os.homedir(),
+  platform = process.platform,
+}) {
+  fs.rmSync(claudeConfigDir, { recursive: true, force: true });
+  fs.mkdirSync(claudeConfigDir, { recursive: true, mode: 0o700 });
+
+  const sourceClaudeDir = baseEnv?.CLAUDE_CONFIG_DIR || path.join(homeDir, ".claude");
+  const credsSrc = path.join(sourceClaudeDir, ".credentials.json");
+  let credentialsCopied = false;
+  if (fs.existsSync(credsSrc)) {
+    const credsDst = path.join(claudeConfigDir, ".credentials.json");
+    fs.copyFileSync(credsSrc, credsDst);
+    fs.chmodSync(credsDst, 0o600);
+    credentialsCopied = true;
+  }
+
+  const sanitizedBase = { ...baseEnv };
+  delete sanitizedBase.OMARCHY_AGENT_CLAUDE_HOME;
+  delete sanitizedBase.CLAUDE_ENV_FILE;
+
+  const xdgEnv = isolatedXdgStateEnv(sanitizedBase, scratchHome);
+  const isolateHome = credentialsCopied || platform !== "darwin";
+  const env = withGodotBin(godotBin, {
+    ...xdgEnv,
+    ...(isolateHome ? { HOME: scratchHome } : {}),
+    CLAUDE_CONFIG_DIR: claudeConfigDir,
+  });
+  ensureGodotStateDirs(env);
+  return { env, claudeConfigDir, credentialsCopied, isolatedHome: isolateHome };
+}
+
+export function buildExecutorInvocation({
+  prereg,
+  wtDir,
+  prompt,
+  isolatedEnv,
+  codexHome,
+  claudeConfigDir,
+}) {
   if (isClaudeRunner(prereg.runner)) {
     const settingsJson = JSON.stringify({
       enabledPlugins: { "pstack@cursor-plugins": false },
@@ -222,7 +265,10 @@ function buildExecutorInvocation({ prereg, wtDir, prompt, isolatedEnv, codexHome
         settingsJson,
         prompt,
       ],
-      env: isolatedEnv,
+      env: {
+        ...isolatedEnv,
+        ...(claudeConfigDir ? { CLAUDE_CONFIG_DIR: claudeConfigDir } : {}),
+      },
     };
   }
   return {
@@ -262,6 +308,7 @@ async function runSingleReplicate({
   const wtDir = path.join(ablationDir, `wt-${id}`);
   const scratchHome = path.join(ablationDir, `scratch-home-${id}`);
   const codexHome = path.join(ablationDir, `codex-home-${id}`);
+  const claudeConfigDir = path.join(ablationDir, `claude-config-${id}`);
   const transcriptPath = path.join(transcriptsDir, `${id}.jsonl`);
   const stderrPath = path.join(transcriptsDir, `${id}.stderr.log`);
   const diffPath = path.join(diffsDir, `${id}.patch`);
@@ -272,7 +319,12 @@ async function runSingleReplicate({
   fs.mkdirSync(scratchHome, { recursive: true });
 
   const isolatedEnv = useClaude
-    ? withGodotBin(godotBin, isolatedXdgStateEnv(process.env, scratchHome))
+    ? prepareClaudeIsolatedEnv({
+        scratchHome,
+        claudeConfigDir,
+        godotBin,
+        baseEnv: process.env,
+      }).env
     : withGodotBin(godotBin, isolatedHomeAndDataEnv(scratchHome, process.env));
   ensureGodotStateDirs(isolatedEnv);
   const startedAt = Date.now();
@@ -312,6 +364,7 @@ async function runSingleReplicate({
         prompt,
         isolatedEnv,
         codexHome,
+        claudeConfigDir,
       });
 
       await new Promise((resolve) => {
@@ -427,6 +480,7 @@ async function runSingleReplicate({
     });
     fs.rmSync(scratchHome, { recursive: true, force: true });
     fs.rmSync(codexHome, { recursive: true, force: true });
+    fs.rmSync(claudeConfigDir, { recursive: true, force: true });
   }
 }
 

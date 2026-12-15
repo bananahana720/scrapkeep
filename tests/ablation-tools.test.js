@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { buildExecutorInvocation, prepareClaudeIsolatedEnv } from "../tools/ablation/cli.mjs";
 import {
   buildBlindBundles,
   buildForbiddenPatterns,
@@ -1056,6 +1057,350 @@ test("cli.mjs run rejects concurrency above 6", () => {
     });
     assert.equal(res.status, 1);
     assert.match(res.stderr, /1\.\.6/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("evaluateScorecard fixes Dec 14 Condorcet elimination bug and reports pairwise/efficiency summaries", () => {
+  const fixture = makeScoreFixture({
+    A: {
+      T1: [
+        { auto: 60, judge: 35.5 },
+        { auto: 55, judge: 34 },
+        { auto: 60, judge: 35.5 },
+      ],
+      T2: [
+        { auto: 60, judge: 35 },
+        { auto: 60, judge: 35 },
+        { auto: 60, judge: 35 },
+      ],
+    },
+    B: {
+      T1: [
+        { auto: 40, judge: 25 },
+        { auto: 55, judge: 30.5 },
+        { auto: 60, judge: 35 },
+      ],
+      T2: [
+        { auto: 60, judge: 35.5 },
+        { auto: 60, judge: 35.5 },
+        { auto: 60, judge: 35.5 },
+      ],
+    },
+    C: {
+      T1: [
+        { auto: 60, judge: 34.5 },
+        { auto: 55, judge: 32 },
+        { auto: 55, judge: 32 },
+      ],
+      T2: [
+        { auto: 53, judge: 29 },
+        { auto: 53, judge: 29 },
+        { auto: 53, judge: 26 },
+      ],
+    },
+  });
+
+  const dec14Metrics = {
+    "A-T1-r1": { wallSeconds: 478.6, inputTokens: 1927461, outputTokens: 22645, timedOut: false },
+    "A-T1-r2": { wallSeconds: 598.1, inputTokens: 1872699, outputTokens: 25713, timedOut: false },
+    "A-T1-r3": { wallSeconds: 815.7, inputTokens: 1898261, outputTokens: 28240, timedOut: false },
+    "A-T2-r1": {
+      wallSeconds: 1357.6,
+      inputTokens: 2836414,
+      outputTokens: null,
+      outputTokensIncomplete: true,
+      partialOutputTokens: 508,
+      timedOut: true,
+      exitCode: 143,
+    },
+    "A-T2-r2": { wallSeconds: 854.3, inputTokens: 2251117, outputTokens: 33958, timedOut: false },
+    "A-T2-r3": { wallSeconds: 473.9, inputTokens: 2432628, outputTokens: 30840, timedOut: false },
+    "B-T1-r1": {
+      wallSeconds: 1360.3,
+      inputTokens: 4554194,
+      outputTokens: 38763,
+      timedOut: true,
+      exitCode: 143,
+      probeFail: true,
+    },
+    "B-T1-r2": {
+      wallSeconds: 1362.4,
+      inputTokens: 3058345,
+      outputTokens: null,
+      outputTokensIncomplete: true,
+      partialOutputTokens: 366,
+      timedOut: true,
+      exitCode: 143,
+    },
+    "B-T1-r3": { wallSeconds: 600.8, inputTokens: 3364249, outputTokens: 32801, timedOut: false },
+    "B-T2-r1": { wallSeconds: 850.1, inputTokens: 2402392, outputTokens: 29558, timedOut: false },
+    "B-T2-r2": { wallSeconds: 598.5, inputTokens: 2597786, outputTokens: 30081, timedOut: false },
+    "B-T2-r3": {
+      wallSeconds: 1320.5,
+      inputTokens: 2900000,
+      outputTokens: null,
+      outputTokensIncomplete: true,
+      partialOutputTokens: 410,
+      timedOut: true,
+      exitCode: 143,
+    },
+    "C-T1-r1": {
+      wallSeconds: 1361.8,
+      inputTokens: 3500000,
+      outputTokens: null,
+      outputTokensIncomplete: true,
+      partialOutputTokens: 390,
+      timedOut: true,
+      exitCode: 143,
+    },
+    "C-T1-r2": { wallSeconds: 1084.4, inputTokens: 3274518, outputTokens: 35274, timedOut: false },
+    "C-T1-r3": {
+      wallSeconds: 1399.3,
+      inputTokens: 3400000,
+      outputTokens: null,
+      outputTokensIncomplete: true,
+      partialOutputTokens: 375,
+      timedOut: true,
+      exitCode: 143,
+    },
+    "C-T2-r1": {
+      wallSeconds: 1205.5,
+      inputTokens: 3122744,
+      outputTokens: 30473,
+      timedOut: false,
+      probeFail: true,
+    },
+    "C-T2-r2": {
+      wallSeconds: 1314.6,
+      inputTokens: 3304120,
+      outputTokens: 28487,
+      timedOut: false,
+      probeFail: true,
+    },
+    "C-T2-r3": {
+      wallSeconds: 595.7,
+      inputTokens: 3355953,
+      outputTokens: 32446,
+      timedOut: false,
+      probeFail: true,
+    },
+  };
+
+  for (const [repId, m] of Object.entries(dec14Metrics)) {
+    Object.assign(fixture.transcriptAudit.perReplicate[repId], m);
+    if (m.probeFail) {
+      fixture.probeScores.results[repId].failureModes = ["probe_failed"];
+    }
+  }
+  fixture.transcriptAudit.byCondition.A.timeouts = 1;
+  fixture.transcriptAudit.byCondition.B.timeouts = 3;
+  fixture.transcriptAudit.byCondition.C.timeouts = 2;
+
+  const report = evaluateScorecard(fixture);
+  assert.equal(report.verdicts.rule2.verdict, "DROP_B");
+  assert.equal(report.verdicts.rule2.perTaskDeltas.T1, -1.5);
+  assert.equal(report.verdicts.rule1.comparedAgainst, "C");
+  assert.equal(report.verdicts.rule1.deltaVsBaseline, 10.5);
+  assert.equal(report.verdicts.rule1.perTaskDeltas.T1, 8.5);
+  assert.equal(report.verdicts.rule1.perTaskDeltas.T2, 13);
+  assert.equal(report.verdicts.rule1.verdict, "KEEP_A");
+  assert.equal(report.verdicts.winningCondition, "A");
+
+  assert.equal(report.verdicts.pairwise.AvsC.dominates, true);
+  assert.equal(report.verdicts.pairwise.AvsC.pooledDelta, 10.5);
+  assert.equal(report.verdicts.pairwise.AvsC.timeoutsDelta, -1);
+  assert.ok(report.verdicts.pairwise.AvsC.wallSecondsPctDelta < -40);
+  assert.ok(report.verdicts.pairwise.AvsC.inputTokensPctDelta < -30);
+
+  assert.equal(report.verdicts.efficiencySummary.A.probePassRate, 100);
+  assert.equal(report.verdicts.efficiencySummary.A.timeouts, 1);
+  assert.equal(report.verdicts.efficiencySummary.A.medianOutputTokens, 28240);
+  assert.equal(report.verdicts.efficiencySummary.A.incompleteOutputTokenRuns, 1);
+  assert.equal(report.verdicts.efficiencySummary.B.medianOutputTokens, 31441);
+  assert.equal(report.verdicts.efficiencySummary.C.medianOutputTokens, 31459.5);
+  assert.match(report.markdown, /Winning Condition:\*\* \*\*Condition A\*\*/);
+  assert.match(report.markdown, /A vs C/);
+  assert.match(report.markdown, /Efficiency & Reliability Summary/);
+  assert.match(report.markdown, /incomplete \(timeout/);
+});
+
+test("parseClaudeTranscript and buildTranscriptAudit handle SIGTERM transcripts without corrupting token medians", () => {
+  const sigtermJsonl = [
+    JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        id: "msg_turn1",
+        stop_reason: null,
+        usage: {
+          input_tokens: 10,
+          cache_creation_input_tokens: 4000,
+          cache_read_input_tokens: 16000,
+          output_tokens: 8,
+        },
+        content: [{ type: "thinking", thinking: "plan" }],
+      },
+    }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        id: "msg_turn1",
+        stop_reason: null,
+        usage: {
+          input_tokens: 10,
+          cache_creation_input_tokens: 4000,
+          cache_read_input_tokens: 16000,
+          output_tokens: 8,
+        },
+        content: [{ type: "tool_use", name: "Bash", input: { command: "ls" } }],
+      },
+    }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        id: "msg_turn2",
+        stop_reason: null,
+        usage: {
+          input_tokens: 20,
+          cache_creation_input_tokens: 1000,
+          cache_read_input_tokens: 20000,
+          output_tokens: 16,
+        },
+        content: [{ type: "tool_use", name: "Read", input: { file_path: "README.md" } }],
+      },
+    }),
+  ].join("\n");
+
+  const parsedSigterm = parseClaudeTranscript(sigtermJsonl, { id: "A-T1-r1", cond: "A" });
+  assert.equal(parsedSigterm.turns, 2);
+  assert.equal(parsedSigterm.commands, 2);
+  assert.equal(parsedSigterm.inputTokens, 41030);
+  assert.equal(parsedSigterm.cachedInputTokens, 36000);
+  assert.equal(parsedSigterm.sawResultUsage, false);
+  assert.equal(parsedSigterm.outputTokens, null);
+  assert.equal(parsedSigterm.outputTokensIncomplete, true);
+  assert.equal(parsedSigterm.partialOutputTokens, 24);
+
+  const completedJsonl = [
+    JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+    JSON.stringify({
+      type: "result",
+      num_turns: 10,
+      usage: {
+        input_tokens: 100,
+        cache_creation_input_tokens: 1900,
+        cache_read_input_tokens: 18000,
+        output_tokens: 30000,
+      },
+    }),
+  ].join("\n");
+
+  const completedJsonl2 = [
+    JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+    JSON.stringify({
+      type: "result",
+      num_turns: 12,
+      usage: {
+        input_tokens: 100,
+        cache_creation_input_tokens: 1900,
+        cache_read_input_tokens: 18000,
+        output_tokens: 34000,
+      },
+    }),
+  ].join("\n");
+
+  const prereg = makeSamplePrereg({
+    conditions: { A: "deadbeef11112222333344445555666677778888" },
+    tasks: { T1: "Task 1" },
+    replicatesPerCell: 3,
+  });
+  const audit = buildTranscriptAudit({
+    prereg,
+    readTranscript: (id) =>
+      id === "A-T1-r1" ? sigtermJsonl : id === "A-T1-r2" ? completedJsonl : completedJsonl2,
+    readMeta: (id) =>
+      id === "A-T1-r1"
+        ? { exitCode: 143, timedOut: true, wallMs: 900_000 }
+        : { exitCode: 0, timedOut: false, wallMs: 300_000 },
+  });
+
+  assert.equal(audit.perReplicate["A-T1-r1"].outputTokens, null);
+  assert.equal(audit.perReplicate["A-T1-r1"].outputTokensIncomplete, true);
+  assert.equal(audit.perReplicate["A-T1-r1"].partialOutputTokens, 24);
+  assert.equal(audit.perReplicate["A-T1-r2"].outputTokens, 30000);
+  assert.equal(audit.byCondition.A.timeouts, 1);
+  assert.equal(audit.byCondition.A.incompleteOutputTokenRuns, 1);
+  assert.equal(audit.byCondition.A.medianOutputTokens, 32000);
+});
+
+test("prepareClaudeIsolatedEnv isolates CLAUDE_CONFIG_DIR, XDG_CONFIG_HOME, and HOME while preserving auth credentials only", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "scrapkeep-claude-iso-"));
+  try {
+    const fakeHostHome = path.join(tmp, "host-home");
+    const hostClaudeDir = path.join(fakeHostHome, ".claude");
+    const hostPrefsDir = path.join(fakeHostHome, ".config/agent-prefs");
+    fs.mkdirSync(hostClaudeDir, { recursive: true });
+    fs.mkdirSync(hostPrefsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(hostClaudeDir, ".credentials.json"),
+      JSON.stringify({ claudeAiOauth: { accessToken: "unit-test-token" } }),
+    );
+    fs.writeFileSync(
+      path.join(hostClaudeDir, "CLAUDE.md"),
+      `@${path.join(hostPrefsDir, "preferences.md")}\n`,
+    );
+    fs.writeFileSync(path.join(hostClaudeDir, "settings.json"), '{"model":"host"}\n');
+    fs.writeFileSync(path.join(hostPrefsDir, "preferences.md"), "host preferences leak\n");
+
+    const scratchHome = path.join(tmp, "scratch-home");
+    const claudeConfigDir = path.join(tmp, "claude-config");
+    fs.mkdirSync(scratchHome, { recursive: true });
+
+    const prepared = prepareClaudeIsolatedEnv({
+      scratchHome,
+      claudeConfigDir,
+      godotBin: "/opt/godot",
+      baseEnv: {
+        PATH: process.env.PATH,
+        HOME: fakeHostHome,
+        XDG_CONFIG_HOME: path.join(fakeHostHome, ".config"),
+        OMARCHY_AGENT_CLAUDE_HOME: hostClaudeDir,
+        CLAUDE_ENV_FILE: "/tmp/should-not-leak",
+      },
+      homeDir: fakeHostHome,
+      platform: "linux",
+    });
+
+    assert.equal(prepared.credentialsCopied, true);
+    assert.equal(prepared.isolatedHome, true);
+    assert.equal(prepared.env.CLAUDE_CONFIG_DIR, claudeConfigDir);
+    assert.equal(prepared.env.HOME, scratchHome);
+    assert.equal(prepared.env.XDG_CONFIG_HOME, path.join(scratchHome, "config"));
+    assert.equal(prepared.env.OMARCHY_AGENT_CLAUDE_HOME, undefined);
+    assert.equal(prepared.env.CLAUDE_ENV_FILE, undefined);
+
+    const copiedCreds = path.join(claudeConfigDir, ".credentials.json");
+    assert.equal(fs.existsSync(copiedCreds), true);
+    assert.equal(fs.statSync(copiedCreds).mode & 0o777, 0o600);
+    assert.equal(fs.existsSync(path.join(claudeConfigDir, "CLAUDE.md")), false);
+    assert.equal(fs.existsSync(path.join(claudeConfigDir, "settings.json")), false);
+    assert.equal(
+      fs.existsSync(path.join(prepared.env.XDG_CONFIG_HOME, "agent-prefs/preferences.md")),
+      false,
+    );
+
+    const inv = buildExecutorInvocation({
+      prereg: makeSamplePrereg({ runner: "claude", model: "sonnet" }),
+      wtDir: path.join(tmp, "wt"),
+      prompt: "Do task.",
+      isolatedEnv: prepared.env,
+      claudeConfigDir,
+    });
+    assert.equal(inv.cmd, "claude");
+    assert.equal(inv.env.CLAUDE_CONFIG_DIR, claudeConfigDir);
+    assert.equal(inv.env.HOME, scratchHome);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

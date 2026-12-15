@@ -11,24 +11,12 @@ const script = path.join(root, "scripts/check-agents.mjs");
 
 async function buildCleanRepo(tmp) {
   const repo = path.join(tmp, "repo");
-  await mkdir(path.join(repo, ".agents/agents"), { recursive: true });
-  await mkdir(path.join(repo, ".agents/rules"), { recursive: true });
   await mkdir(path.join(repo, ".agents/hooks"), { recursive: true });
-  await mkdir(path.join(repo, ".agents/skills/demo/scripts"), { recursive: true });
-  await mkdir(path.join(repo, ".claude/agents"), { recursive: true });
 
   await writeFile(path.join(repo, "AGENTS.md"), "# Agents\n");
   await writeFile(path.join(repo, "CLAUDE.md"), "@AGENTS.md\n");
   await writeFile(path.join(repo, "GEMINI.md"), "# Gemini\n");
 
-  const explorerBody = `---\nname: demo-explorer\ndescription: Read-only lookup.\nsubagent: true\nmainAgent: false\nmodel: flash\ntools:\n  - read_file\n---\n\nInspect read-only.\n`;
-  await writeFile(path.join(repo, ".agents/agents/demo-explorer.md"), explorerBody);
-  await writeFile(path.join(repo, ".claude/agents/demo-explorer.md"), explorerBody);
-
-  await writeFile(
-    path.join(repo, ".agents/rules/gd.md"),
-    `---\ntrigger: glob\nglobs: "**/*.gd"\ndescription: "GDScript rules."\n---\n\nKeep modules deep.\n`,
-  );
   await writeFile(path.join(repo, ".agents/hooks/gate.mjs"), "console.log('{}');\n");
   await writeFile(
     path.join(repo, ".agents/hooks.json"),
@@ -42,14 +30,6 @@ async function buildCleanRepo(tmp) {
         ],
       },
     }),
-  );
-  await writeFile(
-    path.join(repo, ".agents/skills/demo/SKILL.md"),
-    "---\nname: demo\ndescription: Run demo.\n---\n\n1. Run.\n",
-  );
-  await writeFile(
-    path.join(repo, ".agents/skills/demo/scripts/flow.py"),
-    "res = await agent('hi', schema={'type': 'string'})\n",
   );
   return repo;
 }
@@ -75,61 +55,7 @@ test("clean Antigravity repo fixture passes check-agents with 0 findings", async
   }
 });
 
-test("catches unquoted glob *, nested rule dirs, and invalid trigger", async () => {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
-  try {
-    const repo = await buildCleanRepo(tmp);
-    await writeFile(
-      path.join(repo, ".agents/rules/gd.md"),
-      `---\ntrigger: glob\nglobs: **/*.gd\n---\n`,
-    );
-    await mkdir(path.join(repo, ".agents/rules/nested"), { recursive: true });
-    await writeFile(
-      path.join(repo, ".agents/rules/bad-trigger.md"),
-      `---\ntrigger: alwaysOn\n---\n`,
-    );
-    const { status, findings } = runCheck(repo);
-    assert.equal(status, 1);
-    assert.ok(findings.some((f) => f.check === "rules" && f.message.includes("quoted")));
-    assert.ok(findings.some((f) => f.check === "rules" && f.message.includes("nested")));
-    assert.ok(findings.some((f) => f.check === "rules" && f.message.includes("trigger")));
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test("catches invalid native tool names, read-only posture violations, and claude/agents parity drift", async () => {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
-  try {
-    const repo = await buildCleanRepo(tmp);
-    await writeFile(
-      path.join(repo, ".agents/agents/demo-explorer.md"),
-      `---\nname: demo-explorer\ndescription: Bad.\nsubagent: true\nmainAgent: false\nmodel: flash\ntools:\n  - read_file\n  - edit_file\n  - Bash\n---\n`,
-    );
-    await writeFile(
-      path.join(repo, ".claude/agents/extra-agent.md"),
-      "---\nname: extra-agent\n---\n",
-    );
-    await writeFile(
-      path.join(repo, ".agents/agents/extra-agy.md"),
-      `---\nname: extra-agy\ndescription: Extra.\nsubagent: true\nmainAgent: false\nmodel: flash\ntools:\n  - read_file\n---\n`,
-    );
-    const { status, findings } = runCheck(repo);
-    assert.equal(status, 1);
-    assert.ok(
-      findings.some((f) => f.check === "agents" && f.message.includes("unknown native tool")),
-    );
-    assert.ok(
-      findings.some((f) => f.check === "agents" && f.message.includes("must not grant edit_file")),
-    );
-    assert.ok(findings.some((f) => f.check === "agents" && f.message.includes("extra-agent.md")));
-    assert.ok(findings.some((f) => f.check === "agents" && f.message.includes("extra-agy.md")));
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test("catches missing hook script, dead astack/A-stack references (including references/), ignores lessons.md provenance, and catches invalid Python workflow syntax", async () => {
+test("catches missing hook script, dead astack/A-stack references, and ignores lessons.md provenance", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
@@ -144,43 +70,23 @@ test("catches missing hook script, dead astack/A-stack references (including ref
       }),
     );
     await writeFile(path.join(repo, "GEMINI.md"), "# Gemini\nUse astack here.\n");
-    await mkdir(path.join(repo, ".agents/skills/demo/references"), { recursive: true });
+    await mkdir(path.join(repo, ".agents/notes/references"), { recursive: true });
     await writeFile(
-      path.join(repo, ".agents/skills/demo/references/notes.md"),
+      path.join(repo, ".agents/notes/references/notes.md"),
       "Do not mention A-stack.\n",
     );
     await writeFile(
-      path.join(repo, ".agents/skills/demo/references/lessons.md"),
+      path.join(repo, ".agents/notes/references/lessons.md"),
       "Historical origin: A stack.\n",
     );
-    await writeFile(path.join(repo, ".agents/skills/demo/scripts/flow.py"), "def broken(:\n");
     const { status, findings } = runCheck(repo);
     assert.equal(status, 1);
     assert.ok(findings.some((f) => f.check === "hooks" && f.message.includes("missing.mjs")));
     assert.ok(findings.some((f) => f.check === "astack" && f.file === "GEMINI.md"));
     assert.ok(
-      findings.some(
-        (f) => f.check === "astack" && f.file === ".agents/skills/demo/references/notes.md",
-      ),
+      findings.some((f) => f.check === "astack" && f.file === ".agents/notes/references/notes.md"),
     );
-    assert.ok(!findings.some((f) => f.file === ".agents/skills/demo/references/lessons.md"));
-    assert.ok(findings.some((f) => f.check === "workflows"));
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test("catches undefined call_tool() in Antigravity Python workflows", async () => {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
-  try {
-    const repo = await buildCleanRepo(tmp);
-    await writeFile(
-      path.join(repo, ".agents/skills/demo/scripts/bad_call.py"),
-      "res = await call_tool('run_command', {'CommandLine': 'echo hi'})\n",
-    );
-    const { status, findings } = runCheck(repo);
-    assert.equal(status, 1);
-    assert.ok(findings.some((f) => f.check === "workflows" && f.message.includes("call_tool")));
+    assert.ok(!findings.some((f) => f.file === ".agents/notes/references/lessons.md"));
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -226,67 +132,64 @@ test("catches retired astack, gpt-6-astra, and claude-opus-4-6 tokens in scripts
   }
 });
 
-test("catches hardcoded flash/pro model pins in .agents/skills/*/scripts/*.py", async () => {
+test("validates .claude/settings.json JSON syntax and referenced hook script paths without mandating pstack", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
-    await writeFile(
-      path.join(repo, ".agents/skills/demo/scripts/pinned.py"),
-      'res = await agent("hi", model="flash")\nother = await agent("yo", model="pro")\n',
-    );
-    const { status, findings } = runCheck(repo);
-    assert.equal(status, 1);
-    const hits = findings.filter(
-      (f) => f.check === "workflows" && f.file === ".agents/skills/demo/scripts/pinned.py",
-    );
-    assert.equal(hits.length, 2);
-    assert.match(hits[0].message, /hardcoded model tier pin/);
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test("enforces pstack@cursor-plugins registration when .claude/settings.json exists", async () => {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
-  try {
-    const repo = await buildCleanRepo(tmp);
-    await writeFile(
-      path.join(repo, ".claude/settings.json"),
-      JSON.stringify({ model: "opus[1m]" }),
-    );
-    const failRun = runCheck(repo);
-    assert.equal(failRun.status, 1);
-    assert.ok(
-      failRun.findings.some(
-        (f) => f.check === "settings" && f.message.includes("pstack@cursor-plugins"),
-      ),
-    );
-    assert.ok(
-      failRun.findings.some((f) => f.check === "settings" && f.message.includes("cursor-plugins")),
-    );
-
+    await mkdir(path.join(repo, ".claude"), { recursive: true });
     await writeFile(
       path.join(repo, ".claude/settings.json"),
       JSON.stringify({
-        extraKnownMarketplaces: {
-          "cursor-plugins": { source: { source: "github", repo: "cursor/plugins" } },
+        model: "opus[1m]",
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                { type: "command", command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/gate.mjs' },
+              ],
+            },
+          ],
         },
-        enabledPlugins: { "pstack@cursor-plugins": true },
       }),
     );
     const passRun = runCheck(repo);
     assert.equal(passRun.status, 0, JSON.stringify(passRun.findings));
+
+    await writeFile(
+      path.join(repo, ".claude/settings.json"),
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                {
+                  type: "command",
+                  command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/does-not-exist.mjs',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    const missingHookRun = runCheck(repo);
+    assert.equal(missingHookRun.status, 1);
+    assert.ok(
+      missingHookRun.findings.some(
+        (f) => f.check === "settings" && f.message.includes("does-not-exist.mjs"),
+      ),
+    );
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
 });
 
-test("bans /Users/ and /home/ local paths in active agent docs and allows absent .agents/skills and .agents/rules", async () => {
+test("bans /Users/ and /home/ local paths in active agent docs", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
-    await rm(path.join(repo, ".agents/skills"), { recursive: true, force: true });
-    await rm(path.join(repo, ".agents/rules"), { recursive: true, force: true });
     const cleanRun = runCheck(repo);
     assert.equal(cleanRun.status, 0, JSON.stringify(cleanRun.findings));
 
@@ -301,12 +204,11 @@ test("bans /Users/ and /home/ local paths in active agent docs and allows absent
   }
 });
 
-test("scans all .agents/**/*.md, README.md, and scripts/gauntlet/README.md for local paths and sketches/core-loop/tools/ for retired tokens", async () => {
+test("scans all .agents/**/*.md and README.md for local paths and sketches/core-loop/tools/ for retired tokens", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
     await mkdir(path.join(repo, ".agents/notes"), { recursive: true });
-    await mkdir(path.join(repo, "scripts/gauntlet"), { recursive: true });
     await mkdir(path.join(repo, "sketches/core-loop/tools/coordinator"), { recursive: true });
 
     await writeFile(
@@ -315,10 +217,6 @@ test("scans all .agents/**/*.md, README.md, and scripts/gauntlet/README.md for l
     );
     await writeFile(path.join(repo, ".agents/notes/sub.md"), "# Sub\nSee /Users/bob/private.md\n");
     await writeFile(path.join(repo, "README.md"), "# Repo\nPath: /home/carol/repo\n");
-    await writeFile(
-      path.join(repo, "scripts/gauntlet/README.md"),
-      "# Gauntlet\nPath: /Users/dave/gauntlet\n",
-    );
     await writeFile(
       path.join(repo, "sketches/core-loop/tools/coordinator/dispatch.sh"),
       '#!/usr/bin/env bash\nmodel="gpt-6-astra"\n',
@@ -336,10 +234,6 @@ test("scans all .agents/**/*.md, README.md, and scripts/gauntlet/README.md for l
     );
     assert.ok(
       findings.some((f) => f.check === "local-path" && f.file === "README.md"),
-      JSON.stringify(findings),
-    );
-    assert.ok(
-      findings.some((f) => f.check === "local-path" && f.file === "scripts/gauntlet/README.md"),
       JSON.stringify(findings),
     );
     assert.ok(

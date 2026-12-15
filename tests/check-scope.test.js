@@ -81,6 +81,14 @@ const contentCases = [
     status: 0,
   },
   {
+    name: "native Godot files under sketches/core-loop/ are refused under --no-build",
+    paths: ["sketches/core-loop/src/combat/chaser.gd", "sketches/core-loop/project.godot"],
+    scope: "native",
+    commands: ["npm run sketch:fast"],
+    noBuild: true,
+    status: 1,
+  },
+  {
     name: "tooling-no-build alongside configuration and docs",
     paths: [
       "GEMINI.md",
