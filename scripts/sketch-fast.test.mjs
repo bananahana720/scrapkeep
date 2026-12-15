@@ -133,6 +133,7 @@ test("a hub's own tests are selected but nothing is reached through a hub", () =
 test("unit_suite always runs, park data pulls every park test, and movement changes name shard proofs", () => {
   const index = files({
     "src/movement/ball.gd": "",
+    "src/world/unreferenced.gd": "",
     "assets/park/park_dam/bake.json": "",
     "tests/unit_suite_test.gd": "",
     "tests/app_shell_test.gd": "",
@@ -150,6 +151,7 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   const { picked, shards, unmapped } = selectTests(index, [
     "assets/park/park_dam/bake.json",
     "src/movement/ball.gd",
+    "src/world/unreferenced.gd",
   ]);
   assert.equal(picked.get("tests/unit_suite_test.gd").tier, 0);
   assert.equal(picked.get("tests/app_shell_test.gd").tier, 0);
@@ -175,7 +177,7 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
     "tests/posture_bands_reactor_test.gd",
   ]);
   assert.equal(picked.has("tests/posture_bands_reactor_test.gd"), false);
-  assert.deepEqual(unmapped, ["src/movement/ball.gd"]);
+  assert.deepEqual(unmapped, ["src/world/unreferenced.gd"]);
   assert.equal(selectTests(index, []).picked.size, 0);
 });
 
@@ -1662,12 +1664,16 @@ test("PATH_RULES route colour, save-store, and test-batch edits to guard tests a
     "src/ui/settings_store.gd": "",
     "src/core/run_state.gd": "",
     "src/combat/enemy.gd": "",
+    "src/movement/contact.gd": "",
     "tools/test_batch_driver.gd": "",
     "tests/colour_cvd_test.gd": "",
     "tests/profile_store_test.gd": "",
     "tests/historical_save_properties_test.gd": "",
     "tests/test_batch_reset_test.gd": "",
     "tests/presentation_random_lint_test.gd": "",
+    "tests/boss_momentum_test.gd": "",
+    "tests/hit_stop_ticks_test.gd": "",
+    "tests/contact_order_test.gd": "",
   });
 
   for (const rel of [
@@ -1720,4 +1726,27 @@ test("PATH_RULES route colour, save-store, and test-batch edits to guard tests a
   assert.equal(unrelated.has("tests/historical_save_properties_test.gd"), false);
   assert.equal(unrelated.has("tests/test_batch_reset_test.gd"), false);
   assert.equal(unrelated.get("tests/presentation_random_lint_test.gd")?.tier, 0);
+
+  for (const rel of ["src/movement/contact.gd", "src/combat/enemy.gd"]) {
+    const { picked } = selectTests(index, [rel]);
+    assert.equal(
+      picked.get("tests/boss_momentum_test.gd")?.tier,
+      0,
+      `${rel} triggers boss_momentum_test`,
+    );
+    assert.equal(
+      picked.get("tests/hit_stop_ticks_test.gd")?.tier,
+      0,
+      `${rel} triggers hit_stop_ticks_test`,
+    );
+    assert.equal(
+      picked.get("tests/contact_order_test.gd")?.tier,
+      0,
+      `${rel} triggers contact_order_test`,
+    );
+  }
+  const uiPicked = selectTests(index, ["src/ui/hud.gd"]).picked;
+  assert.equal(uiPicked.has("tests/boss_momentum_test.gd"), false);
+  assert.equal(uiPicked.has("tests/hit_stop_ticks_test.gd"), false);
+  assert.equal(uiPicked.has("tests/contact_order_test.gd"), false);
 });

@@ -131,6 +131,15 @@ export const PATH_RULES = [
     match: /^tools\/test_batch_driver\.gd$/,
     tests: ["tests/test_batch_reset_test.gd"],
   },
+  {
+    name: "momentum and contact",
+    match: /^src\/(?:movement|combat)\//,
+    tests: [
+      "tests/boss_momentum_test.gd",
+      "tests/hit_stop_ticks_test.gd",
+      "tests/contact_order_test.gd",
+    ],
+  },
 ];
 export const NODE_PATH_RULES = [
   {

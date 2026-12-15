@@ -11,6 +11,7 @@ import {
   ID_COMPARE_LEGACY,
   L14_STATIC_VAR_BASELINE,
   L15_HZ_BASELINE,
+  L28_SHOWN_POS_MOCK_BASELINE,
   applyBaseline,
   baselineFrom,
   formatFinding,
@@ -45,6 +46,8 @@ import {
   lintL26,
   lintL27,
   lintL27Owners,
+  lintL28,
+  lintL28Baseline,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -1988,6 +1991,130 @@ test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches 
   }
   assert.deepEqual(
     coreLoopFindings().filter((item) => item.rule === "L27"),
+    [],
+  );
+});
+
+test("L9: catches single-file helper aliasing player into .position/.global_position in src/ui/ and src/presentation/", () => {
+  const aliased = [
+    "extends Control",
+    "func update_cue(player, beacon) -> void:",
+    "\tvar a := _ground(player)",
+    "\tvar b := self._ground(game.player)",
+    "\tvar c := _ground(beacon)",
+    "\tvar d := _ground(player.shown_position())",
+    "static func _ground(thing) -> Vector2:",
+    "\tif thing is Vector3:",
+    "\t\treturn Vector2(thing.x, thing.z)",
+    "\tvar at: Vector3 = thing.global_position if thing is Node3D else thing.position",
+    "\treturn Vector2(at.x, at.z)",
+  ].join("\n");
+  const hitsUi = lintL9(
+    "sketches/core-loop/src/ui/planted_alias.gd",
+    aliased,
+    "src/ui/planted_alias.gd",
+  );
+  assert.deepEqual(
+    hitsUi.map((h) => `${h.rule} ${h.line}`),
+    ["L9 3", "L9 4"],
+  );
+  const hitsPres = lintL9(
+    "sketches/core-loop/src/presentation/planted_alias.gd",
+    aliased,
+    "src/presentation/planted_alias.gd",
+  );
+  assert.deepEqual(
+    hitsPres.map((h) => `${h.rule} ${h.line}`),
+    ["L9 3", "L9 4"],
+  );
+  assert.deepEqual(
+    lintL9(
+      "sketches/core-loop/src/combat/planted_alias.gd",
+      aliased,
+      "src/combat/planted_alias.gd",
+    ),
+    [],
+  );
+
+  const guarded = [
+    "extends Control",
+    "func update_cue(player, beacon) -> void:",
+    "\tvar a := _world_pos(player)",
+    "\tvar b := _world_pos(beacon)",
+    "static func _world_pos(thing) -> Vector3:",
+    '\tif thing.has_method("shown_position"):',
+    "\t\treturn thing.shown_position()",
+    "\treturn thing.global_position",
+  ].join("\n");
+  assert.deepEqual(
+    lintL9("sketches/core-loop/src/ui/planted_ok.gd", guarded, "src/ui/planted_ok.gd"),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L9"),
+    [],
+  );
+});
+
+test("L28: flags test mocks where shown_position() returns position or global_position and ratchets baseline downward", () => {
+  const file = "sketches/core-loop/tests/planted_l28_test.gd";
+  const rel = "tests/planted_l28_test.gd";
+  const planted = [
+    "extends SceneTree",
+    "class BadPos extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn position",
+    "class BadGlobal extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn global_position",
+    "class BadSelfPos extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn self.position",
+    "class BadSelfGlobal extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn self.global_position",
+    "class BadInline extends Node3D:",
+    "\tfunc shown_position() -> Vector3: return position",
+  ].join("\n");
+  const hits = lintL28(file, rel, planted, {});
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L28 4", "L28 7", "L28 10", "L28 13", "L28 15"],
+  );
+  assert.match(hits[0].message, /independent field/);
+
+  const clean = [
+    "extends SceneTree",
+    "class GoodField extends Node3D:",
+    "\tvar _shown := Vector3.ZERO",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn _shown",
+    "class GoodChild extends Node3D:",
+    "\tvar body: Node3D",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn body.global_position",
+    "class GoodConst extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\t# return position",
+    "\t\treturn Vector3.ZERO",
+  ].join("\n");
+  assert.deepEqual(lintL28(file, rel, clean, {}), []);
+
+  assert.deepEqual(lintL28(file, rel, planted, { [rel]: 5 }), []);
+  const shrunk = lintL28(file, rel, planted, { [rel]: 6 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 5 from 6: lower L28_SHOWN_POS_MOCK_BASELINE to 5/);
+  const zeroLeft = lintL28(file, rel, clean, { [rel]: 1 });
+  assert.equal(zeroLeft.length, 1);
+  assert.match(zeroLeft[0].message, /remove the entry/);
+  const gone = lintL28Baseline(new Set(), "sketches/core-loop", { [rel]: 1 });
+  assert.equal(gone.length, 1);
+  assert.equal(gone[0].rule, "L28");
+  assert.match(gone[0].message, /test file that is gone: remove the entry/);
+
+  assert.ok(Object.keys(L28_SHOWN_POS_MOCK_BASELINE).length > 0);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L28"),
     [],
   );
 });

@@ -393,9 +393,96 @@ export function lintL8(file, rel, text, allowed = SIM_READS) {
 const ownPlace =
   /(?<![\w.])(?:\w+\s*\.\s*)*_?player\s*\.\s*(?:global_position|global_transform|position)\b/;
 const placeGuard = /has_method\(\s*["'](?:ball_position|shown_position)["']\s*\)/;
+const playerArgExpr =
+  /^(?:\(\s*)?(?:[A-Za-z_]\w*\s*\.\s*)*_?player(?:\s+as\s+[A-Za-z_]\w*)?(?:\s*\))?$/;
 
-export function lintL9(file, text) {
-  return codeLines(text)
+function splitTopLevelCommas(raw) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+    else if (ch === "," && depth === 0) {
+      parts.push(raw.slice(start, i));
+      start = i + 1;
+    }
+  }
+  const tail = raw.slice(start);
+  if (tail.trim() || parts.length > 0) parts.push(tail);
+  return parts;
+}
+
+function parseCallArgsAt(text, openParenIdx) {
+  let depth = 1;
+  let argStart = openParenIdx + 1;
+  const args = [];
+  for (let i = openParenIdx + 1; i < text.length && depth > 0; i++) {
+    const ch = text[i];
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (depth === 0) {
+        const piece = text.slice(argStart, i);
+        if (piece.trim() || args.length > 0) args.push(piece);
+      }
+    } else if (ch === "," && depth === 1) {
+      args.push(text.slice(argStart, i));
+      argStart = i + 1;
+    }
+  }
+  return args;
+}
+
+function findUnsafePlaceHelpers(maskedLines) {
+  const helpers = new Map();
+  const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
+  for (let i = 0; i < maskedLines.length; i++) {
+    const match = maskedLines[i].match(fnHeader);
+    if (!match) continue;
+    const indent = match[1].length;
+    const fnName = match[2];
+    const params = splitTopLevelCommas(match[3]).map((part) => {
+      const m = part.trim().match(/^([A-Za-z_]\w*)/);
+      return m ? m[1] : "";
+    });
+    if (params.every((p) => !p)) continue;
+    const bodyLines = [];
+    const colonIdx = match[4].indexOf(":");
+    if (colonIdx !== -1 && match[4].slice(colonIdx + 1).trim()) {
+      bodyLines.push(match[4].slice(colonIdx + 1));
+    }
+    for (let j = i + 1; j < maskedLines.length; j++) {
+      const raw = maskedLines[j];
+      if (!raw.trim()) continue;
+      const lineIndent = raw.match(/^[ \t]*/)[0].length;
+      if (lineIndent <= indent) break;
+      bodyLines.push(raw);
+    }
+    const body = bodyLines.join("\n");
+    const unsafeIndices = [];
+    for (let idx = 0; idx < params.length; idx++) {
+      const param = params[idx];
+      if (!param) continue;
+      const readRe = new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:global_position|global_transform|position)\\b`,
+      );
+      if (!readRe.test(body)) continue;
+      const safeRe = new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:shown_position|ball_position)\\s*\\(|(?<![\\w.])${param}\\s*\\.\\s*has_method\\s*\\(\\s*["'](?:shown_position|ball_position)["']\\s*\\)`,
+      );
+      if (safeRe.test(body)) continue;
+      unsafeIndices.push({ idx, param });
+    }
+    if (unsafeIndices.length > 0) helpers.set(fnName, unsafeIndices);
+  }
+  return helpers;
+}
+
+export function lintL9(file, text, rel = "") {
+  const results = codeLines(text)
     .filter((line) => ownPlace.test(line.raw) && !placeGuard.test(line.raw))
     .map((line) =>
       finding(
@@ -405,6 +492,47 @@ export function lintL9(file, text) {
         "the player node never leaves the origin: ask ball_position() for a rule or shown_position() for a picture, not the node's own place",
       ),
     );
+  const checkHelpers =
+    /^src\/(?:ui|presentation)\//.test(rel) ||
+    (!rel && /(?:^|\/)src\/(?:ui|presentation)\//.test(file));
+  if (!checkHelpers) return results;
+
+  const masked = maskGdStringsAndComments(text);
+  const maskedLines = masked.split("\n");
+  const helpers = findUnsafePlaceHelpers(maskedLines);
+  if (helpers.size === 0) return results;
+
+  const flaggedLines = new Set(results.map((r) => r.line));
+  for (const [fnName, unsafeParams] of helpers) {
+    const callRe = new RegExp(`(?:(?<![\\w.])|\\bself\\s*\\.\\s*)${fnName}\\s*\\(`, "g");
+    const defRe = new RegExp(`(?:static\\s+)?func\\s+${fnName}\\s*\\(`);
+    for (let i = 0; i < maskedLines.length; i++) {
+      const line = maskedLines[i];
+      if (!line.includes(fnName) || defRe.test(line)) continue;
+      callRe.lastIndex = 0;
+      let match;
+      while ((match = callRe.exec(line)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(line, openIdx);
+        for (const { idx, param } of unsafeParams) {
+          const arg = (args[idx] ?? "").trim();
+          if (!arg || !playerArgExpr.test(arg)) continue;
+          const lineNum = i + 1;
+          if (flaggedLines.has(lineNum)) continue;
+          flaggedLines.add(lineNum);
+          results.push(
+            finding(
+              "L9",
+              file,
+              lineNum,
+              `helper ${fnName}() reads ${param}.position/global_position on a player argument: the player node never leaves the origin; read shown_position() or ball_position() instead`,
+            ),
+          );
+        }
+      }
+    }
+  }
+  return results;
 }
 
 export const HAND_MOVED = {
@@ -1932,6 +2060,69 @@ export function lintL27Owners(contactFiles, relative, owners = CONTACT_OWNERS) {
     );
 }
 
+export const L28_SHOWN_POS_MOCK_BASELINE = {
+  "tests/cableway_hanger_test.gd": 1,
+  "tests/harpoon_prop_physics_test.gd": 1,
+  "tests/line_view_test.gd": 1,
+  "tests/tom2_neutral_world_life_test.gd": 1,
+};
+
+const shownPosFuncHeader = /^([ \t]*)func\s+shown_position\s*\(\s*\)\s*(?:->\s*[^:\n]+)?\s*:(.*)$/;
+const aliasedPosReturn = /\breturn\s+(?:\(\s*)?(?:self\s*\.\s*)?(?:global_)?position(?:\s*\))?\s*$/;
+
+export function lintL28(file, rel, text, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
+  const listed = baseline[rel] ?? 0;
+  if (!text.includes("shown_position") && listed === 0) return [];
+  const rawLines = text.split("\n");
+  const sites = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const code = stripGdLineComment(rawLines[i]);
+    const match = code.match(shownPosFuncHeader);
+    if (!match) continue;
+    const indent = match[1].length;
+    const inlineBody = match[2].trim();
+    if (inlineBody) {
+      if (aliasedPosReturn.test(inlineBody)) sites.push(i + 1);
+      continue;
+    }
+    for (let j = i + 1; j < rawLines.length; j++) {
+      const bodyCode = stripGdLineComment(rawLines[j]);
+      if (!bodyCode.trim()) continue;
+      const bodyIndent = bodyCode.match(/^[ \t]*/)[0].length;
+      if (bodyIndent <= indent) break;
+      if (aliasedPosReturn.test(bodyCode.trim())) {
+        sites.push(j + 1);
+      }
+    }
+  }
+  if (sites.length === listed) return [];
+  if (sites.length < listed) {
+    const message =
+      sites.length === 0
+        ? "L28_SHOWN_POS_MOCK_BASELINE lists a test file with no aliased shown_position() mock left: remove the entry"
+        : `aliased shown_position() mocks fell to ${sites.length} from ${listed}: lower L28_SHOWN_POS_MOCK_BASELINE to ${sites.length}`;
+    return [finding("L28", file, 1, message)];
+  }
+  const message =
+    listed === 0
+      ? "test mock shown_position() returns node position/global_position, hiding PlayerBall.shown_position() bugs; return an independent field instead"
+      : `${sites.length} aliased shown_position() mocks, L28_SHOWN_POS_MOCK_BASELINE allows ${listed}; return an independent field instead`;
+  return sites.map((line) => finding("L28", file, line, message));
+}
+
+export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
+  return Object.keys(baseline)
+    .filter((rel) => !seenTestRels.has(rel))
+    .map((rel) =>
+      finding(
+        "L28",
+        `${relative}/${rel}`,
+        1,
+        "L28_SHOWN_POS_MOCK_BASELINE lists a test file that is gone: remove the entry",
+      ),
+    );
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -1961,9 +2152,13 @@ export function lintSketch(sketch) {
       findings.push(...lintL23(file.path, file.text));
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
+      findings.push(...lintL28(file.path, rel, file.text));
     }
   }
-  if (sketch === "core-loop") findings.push(...lintL15Baseline(seenTestRels, relative));
+  if (sketch === "core-loop") {
+    findings.push(...lintL15Baseline(seenTestRels, relative));
+    findings.push(...lintL28Baseline(seenTestRels, relative));
+  }
   const lit = new Set();
   const contacted = new Set();
   const seenSrcRels = new Set();
@@ -1988,7 +2183,7 @@ export function lintSketch(sketch) {
       contacted.add(rel);
     findings.push(...lintL6(file.path, rel, file.text));
     findings.push(...lintL8(file.path, rel, file.text));
-    findings.push(...lintL9(file.path, file.text));
+    findings.push(...lintL9(file.path, file.text, rel));
     findings.push(...lintL10(file.path, rel, file.text));
     findings.push(
       ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
