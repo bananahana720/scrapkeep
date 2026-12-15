@@ -131,6 +131,7 @@ func _stride(rate: int) -> void:
 	var boots := RatStride.new(frame, pair.multimesh.mesh, claws)
 	var arms := claws.mesh.surface_get_blend_shape_arrays(0)
 	var reaches := [false, false]
+	var twists := [false, false]
 	var lagged := 0
 	var since_plant := 0.0
 	var shoes: RatStride.PawPair = frame.get_node("Paws")
@@ -156,6 +157,7 @@ func _stride(rate: int) -> void:
 					elif point.x * forward < -0.6:
 						tips.y = maxf(tips.y, point.z)
 				reaches[lead] = tips.x < -0.9 and tips.y > 0.6 and claws.get_blend_shape_value(1 - lead) == 0.0
+				twists[lead] = twists[lead] or boots.shoulders.basis.z.x * forward > 0.24
 				since_plant = 0.0
 			elif since_plant < 0.05 and boots.ears.origin.y < -0.12:
 				lagged += 1
@@ -170,14 +172,17 @@ func _stride(rate: int) -> void:
 			changes += 1
 			pin = frame.to_global(paw.origin)
 		drift = maxf(drift, pin.distance_to(frame.to_global(paw.origin)))
-		loaded = loaded and is_equal_approx(paw.origin.y, -1.5) and boots.weight.y > 0.1 \
-			and (boots.weight.x < -0.14 if planted == 0 else boots.weight.x > 0.14)
+		loaded = loaded and is_equal_approx(paw.origin.y, -1.5) and boots.weight.y < -0.08 \
+			and (boots.weight.x < -0.21 if planted == 0 else boots.weight.x > 0.21) \
+			and (paw * Vector3(0.0, 1.15, 0.0)).y < -0.50 \
+			and boots.shoulders.basis.x.y * paw.origin.x < -0.07
 	_t.check("%d Hz rat steps carry the shell over the planted paw" % rate, changes >= 7 and loaded and drift < 0.005,
 		"supports %d, drift %.4f m" % [changes, drift])
+	_t.check("%d Hz shoulder yoke turns into each reach" % rate, twists == [true, true], str(twists))
 	_t.check("%d Hz shoulders reach opposite the paws and ears dip after landing" % rate,
 		reaches.all(func(reach): return reach) and lagged >= 6, "arms %s lag %d" % [reaches, lagged])
 	boots.pose(delta, frame.position, false, 0.0, 1.0, 1.0)
-	_t.check("%d Hz pounce clears shoulder swing and ear lag" % rate, boots.ears == Transform3D.IDENTITY
+	_t.check("%d Hz pounce clears shoulder swing and ear lag" % rate, boots.ears == Transform3D.IDENTITY and boots.shoulders == Transform3D.IDENTITY
 		and claws.get_blend_shape_value(0) == 0.0 and claws.get_blend_shape_value(1) == 0.0)
 	_t.check("%d Hz paws trail the pounce" % rate, shoes.paw_pose(0).origin.z > 0.5 and shoes.paw_pose(1).origin.z > 0.9
 		and shoes.paw_pose(1).origin.y > shoes.paw_pose(0).origin.y and shoes.paw_pose(0).origin.y > -1.4)
