@@ -687,8 +687,10 @@ func _place_under(line: Label, id: String) -> void:
 	_scroll_to.call_deferred(line, box)
 
 
-func _scroll_to(line: Control, box: Node) -> void:
-	if line.is_inside_tree() and line.visible:
+func _scroll_to(line, box) -> void:
+	if not is_instance_valid(line) or not is_instance_valid(box):
+		return
+	if line is Control and line.is_inside_tree() and line.visible:
 		for page in PAGES:
 			if _boxes[page] == box:
 				_scrolls[page].ensure_control_visible(line)

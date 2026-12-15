@@ -765,7 +765,7 @@ func _shove_cutaway() -> void:
 	ball.position = Vector3(0, 2, -4)
 	await physics_frame
 	var outer := ship.model.find_child("Hull", true, false) as MeshInstance3D
-	_t.check("B4 ordinary bow contact is opaque", outer.transparency == 0.0)
+	_t.check("B4 ordinary bow contact is opaque", not ship.is_cutaway(outer) and outer.transparency == 0.0)
 	var original_layers := {}
 	for body in ship.get_children():
 		if body is AnimatableBody3D:
@@ -781,9 +781,12 @@ func _shove_cutaway() -> void:
 				solid += 1
 		else:
 			_t.eq("B5 the shove preserves %s's gameplay layer" % body.name, body.collision_layer, original_layers[body])
-	_t.check("B5 a shove cuts the covering hull and keeps other parts solid", outer.transparency > 0.8 and cut > 0 and solid > 0, "%d cut, %d solid" % [cut, solid])
+	var cut_mat := outer.material_override as StandardMaterial3D
+	_t.check("B5 a shove cuts the covering hull and keeps other parts solid",
+		ship.is_cutaway(outer) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and outer.transparency == 0.0 and cut > 0 and solid > 0,
+		"%d cut, %d solid" % [cut, solid])
 	ship.follow_shoved_rider(null)
-	_t.check("B6 the outer hull returns when the charge releases the rider", outer.transparency == 0.0)
+	_t.check("B6 the outer hull returns when the charge releases the rider", not ship.is_cutaway(outer) and outer.transparency == 0.0)
 	for body in original_layers:
 		_t.eq("B6 release restores %s's original layer" % body.name, body.collision_layer, original_layers[body])
 	ball.free()

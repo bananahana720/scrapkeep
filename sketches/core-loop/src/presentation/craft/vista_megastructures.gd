@@ -3,7 +3,7 @@ extends Node3D
 
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const COMBAT_EXCLUSION_RADIUS_M := 160.0
 const MIN_VISTA_DISTANCE_M := 180.0
@@ -184,7 +184,7 @@ func _build_materials() -> Dictionary:
 	ancient_seam.roughness = 0.35
 	ancient_seam.emission_enabled = true
 	ancient_seam.emission = Palette.ANCIENT
-	ancient_seam.emission_energy_multiplier = 3.8
+	ancient_seam.emission_energy_multiplier = FlashGuard.emit(3.8)
 
 	var plume_mats: Array[StandardMaterial3D] = []
 	for alpha in [0.22, 0.14, 0.07]:
@@ -223,7 +223,7 @@ func _make_vent_material(energy: float) -> StandardMaterial3D:
 	mat.roughness = 0.4
 	mat.emission_enabled = true
 	mat.emission = Palette.SODIUM.lerp(Palette.AMBER, 0.35)
-	mat.emission_energy_multiplier = energy
+	mat.emission_energy_multiplier = FlashGuard.emit(energy)
 	_vent_materials.append({"material": mat, "base_energy": energy})
 	return mat
 

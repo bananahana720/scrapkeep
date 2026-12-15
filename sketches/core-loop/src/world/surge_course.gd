@@ -4,7 +4,7 @@ const SurgeRun := preload("res://src/world/surge_run.gd")
 const EventView := preload("res://src/world/event_view.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 
 

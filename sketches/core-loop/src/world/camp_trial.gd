@@ -2,6 +2,7 @@ extends Node3D
 
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Records := preload("res://src/world/camp_records.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
@@ -247,7 +248,7 @@ func lamp_lit(medal: String) -> bool:
 func _light(earned: Array) -> void:
 	for medal in lamps:
 		var on := earned.has(medal)
-		lamps[medal]["mat"].emission_energy_multiplier = 3.0 if on else 0.0
+		lamps[medal]["mat"].emission_energy_multiplier = FlashGuard.emit(3.0) if on else 0.0
 
 
 func _build_ghost() -> void:

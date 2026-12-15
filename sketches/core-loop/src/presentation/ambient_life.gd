@@ -507,8 +507,9 @@ static func _vertex_painted(mat: BaseMaterial3D) -> BaseMaterial3D:
 func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	if _fade_now.get(m.id, -1.0) != m.fade:
 		_fade_now[m.id] = m.fade
+		var show_views := m.fade > 0.01
 		for view: GeometryInstance3D in node.get_meta("views"):
-			view.transparency = 1.0 - m.fade
+			view.visible = show_views
 	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
 	var startled := m.state == "flee" or m.state == "react"
 	if motion_on and startled:
@@ -556,6 +557,9 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 		node.scale = Vector3.ONE
 		node.rotation.z = 0.0
 		node.rotation.x = 0.0
+	var fade_scale := clampf(m.fade, 0.001, 1.0)
+	if fade_scale < 0.999:
+		node.scale *= fade_scale
 	var players: Array = node.get_meta("players")
 	if players.is_empty():
 		return

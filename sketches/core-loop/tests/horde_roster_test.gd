@@ -11,7 +11,7 @@ const Director := preload("res://src/world/director.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("horde_roster_test")

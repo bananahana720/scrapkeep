@@ -5,7 +5,7 @@ extends Node3D
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DETAIL_TEX_PATH := "res://assets/textures/craft/oxidized_iron_detail.png"
 
 
@@ -260,7 +260,7 @@ static func make_weathered_pbr(
 	if emit_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emit_color
-		mat.emission_energy_multiplier = emit_energy
+		mat.emission_energy_multiplier = FlashGuard.emit(emit_energy)
 	return mat
 
 

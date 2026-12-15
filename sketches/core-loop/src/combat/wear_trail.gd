@@ -2,7 +2,7 @@ extends RefCounted
 
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const NODE_ID := "r_run_gun"
 const DAMAGE := 14.0

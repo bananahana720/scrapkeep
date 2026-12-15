@@ -4,6 +4,7 @@ const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -285,7 +286,7 @@ func crumble() -> void:
 		else:
 			var gate := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 			gate.tween_method(_lower_shutter, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_rim_glow.emission_energy_multiplier = RIM_GLOW.fired
+	_rim_glow.emission_energy_multiplier = FlashGuard.emit(RIM_GLOW.fired)
 	ctx.events.world_fact.emit("wall_crumbled", at)
 	ctx.events.world_fact.emit("route_opened", at)
 
@@ -478,7 +479,7 @@ func _build_rim_glow() -> void:
 	_rim_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_rim_glow.emission_enabled = true
 	_rim_glow.emission = Palette.SAND
-	_rim_glow.emission_energy_multiplier = RIM_GLOW.sealed
+	_rim_glow.emission_energy_multiplier = FlashGuard.emit(RIM_GLOW.sealed)
 	var strip := MeshInstance3D.new()
 	strip.name = "CacheRimGlow"
 	var bar := CapsuleMesh.new()

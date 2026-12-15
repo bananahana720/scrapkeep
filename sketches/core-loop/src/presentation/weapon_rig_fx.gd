@@ -2,7 +2,7 @@ extends Node3D
 
 
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -339,7 +339,7 @@ func _mat(color: Color, metal := 0.36, rough := 0.64, emit := 0.0, heat_reactive
 	if heat_reactive:
 		m.emission_enabled = true
 		m.emission = color
-		m.emission_energy_multiplier = maxf(emit, 0.22)
+		m.emission_energy_multiplier = FlashGuard.emit(maxf(emit, 0.22))
 		m.set_meta("heat_base_emit", color)
 		_heat_materials.append(m)
 	return m

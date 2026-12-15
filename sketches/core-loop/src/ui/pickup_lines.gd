@@ -5,7 +5,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const FONT := UiTokens.HEADING

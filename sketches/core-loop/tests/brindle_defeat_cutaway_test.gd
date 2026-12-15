@@ -38,9 +38,14 @@ func _run() -> void:
 	boss._commit_charge()
 	boss._charge_hit(boss._charge["hazard"], at)
 	await physics_frame
-	_t.check("D0 the shove cuts the hull away over the ball", hull.transparency > 0.8, "transparency %.2f" % hull.transparency)
+	var cut_mat := hull.material_override as StandardMaterial3D
+	_t.check("D0 the shove cuts the hull away over the ball",
+		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.transparency == 0.0,
+		"cutaway=%s alpha=%s trans=%.2f" % [ship.is_cutaway(hull), cut_mat.albedo_color.a if cut_mat != null else -1.0, hull.transparency])
 	Harness.defeat(game)
 	await physics_frame
-	_t.check("D1 defeat inside the grace makes the hull opaque again", hull.transparency == 0.0, "transparency %.2f" % hull.transparency)
+	_t.check("D1 defeat inside the grace makes the hull opaque again",
+		not ship.is_cutaway(hull) and hull.transparency == 0.0,
+		"cutaway=%s trans=%.2f" % [ship.is_cutaway(hull), hull.transparency])
 	game.free()
 	quit(_t.verdict())

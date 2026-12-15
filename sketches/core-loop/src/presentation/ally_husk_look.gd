@@ -4,7 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const CLIP_PATH := "res://assets/models/ally_husk/ally_husk_clip.glb"
@@ -301,7 +301,7 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 				mat.albedo_color = Palette.AMBER
 				mat.emission_enabled = true
 				mat.emission = Palette.AMBER
-				mat.emission_energy_multiplier = 1.8
+				mat.emission_energy_multiplier = FlashGuard.emit(1.8)
 				mat.roughness = 0.35
 				_dress_painted(mat, 1.4)
 				amber_mats.append(mat)
@@ -760,7 +760,7 @@ static func build_takeover_shackle(host: Node3D, body_radius: float, half_height
 	core_mat.albedo_color = color
 	core_mat.emission_enabled = true
 	core_mat.emission = color
-	core_mat.emission_energy_multiplier = 2.2
+	core_mat.emission_energy_multiplier = FlashGuard.emit(2.2)
 	core_mat.roughness = 0.25
 	_dress_painted(core_mat, 1.4)
 

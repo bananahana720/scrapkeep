@@ -28,7 +28,7 @@ import {
   lintL10,
   parseLintArgs,
   lintL11,
-  lintL12,
+  lintL12f,
   lintL13,
   lintL14,
   lintL14Baseline,
@@ -48,6 +48,7 @@ import {
   lintL27Owners,
   lintL28,
   lintL28Baseline,
+  lintL29,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -372,7 +373,7 @@ test("L11's frozen allow table matches the game source, and a planted branch in 
   }
 });
 
-test("L12 flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
+test("L12f flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
   const switches = {
     lead_plant: { home: "src/combat/pack_pressure.gd", why: "a planted lead" },
     _test_pending: { home: "src/core/cosmetics.gd", why: "planted pending art" },
@@ -394,10 +395,10 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   ];
   for (const text of fails) {
     assert.deepEqual(
-      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches).map(
+      lintL12f("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches).map(
         (item) => `${item.rule} ${item.line}`,
       ),
-      ["L12 2"],
+      ["L12f 2"],
       text,
     );
   }
@@ -415,7 +416,7 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   ];
   for (const text of passes) {
     assert.deepEqual(
-      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches),
+      lintL12f("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches),
       [],
       text,
     );
@@ -423,48 +424,66 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   const home =
     'static var lead_plant := ""\n\n\nstatic func reset_for_tests() -> void:\n\tlead_plant = ""\n\n\nstatic func lead() -> String:\n\treturn lead_plant\n';
   assert.deepEqual(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", home, switches),
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", home, switches),
     [],
   );
   const armed = `${home}\n\nstatic func arm() -> void:\n\tlead_plant = "full"\n`;
   assert.deepEqual(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", armed, switches).map(
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", armed, switches).map(
       (item) => item.line,
     ),
     [13],
   );
   const borrowed = 'func reset_for_tests() -> void:\n\tPackPressure.lead_plant = ""\n';
-  assert.equal(lintL12("x/world.gd", "src/world/world.gd", borrowed, switches).length, 1);
+  assert.equal(lintL12f("x/world.gd", "src/world/world.gd", borrowed, switches).length, 1);
   assert.match(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", "var other := 1\n", switches)[0]
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", "var other := 1\n", switches)[0]
       .message,
     /no longer declares: remove the entry/,
   );
+  const faultHit = lintL12f(
+    "x/world.gd",
+    "src/world/world.gd",
+    'func _go():\n\tlead_plant = "x"\n',
+    switches,
+  );
+  const reachHit = lintL12File("x/world.gd", "func _go(other):\n\tother._secret = 1\n");
+  assert.equal(faultHit[0].rule, "L12f");
+  assert.equal(reachHit[0].rule, "L12");
+  const afterBase = applyBaseline(
+    [...faultHit, ...reachHit],
+    { L12: { "x/world.gd": 1 } },
+    () => true,
+  );
+  assert.deepEqual(
+    afterBase.map((item) => `${item.rule} ${item.path}`),
+    ["L12f x/world.gd"],
+  );
 });
 
-test("L12's switch table matches the game source, and a planted write from src/ fails", () => {
+test("L12f's switch table matches the game source, and a planted write from src/ fails", () => {
   const homes = new Set(Object.values(FAULT_SWITCHES).map((row) => row.home));
   for (const rel of homes) {
     const text = readFileSync(path.join(sketchDir, rel), "utf8");
-    assert.deepEqual(lintL12(rel, rel, text), [], rel);
+    assert.deepEqual(lintL12f(rel, rel, text), [], rel);
   }
   const other = "src/world/world.gd";
   const world = readFileSync(path.join(sketchDir, other), "utf8");
-  assert.deepEqual(lintL12(other, other, world), []);
+  assert.deepEqual(lintL12f(other, other, world), []);
   for (const [name, row] of Object.entries(FAULT_SWITCHES)) {
     const home = readFileSync(path.join(sketchDir, row.home), "utf8");
     assert.match(home, new RegExp(`^(?:static\\s+)?var\\s+${name}\\b`, "m"), name);
     const plant = `\nfunc _planted(holder) -> void:\n\tholder.${name} = null\n`;
-    assert.equal(lintL12(row.home, row.home, home + plant).length, 1, `${row.home} ${name}`);
-    assert.equal(lintL12(other, other, world + plant).length, 1, `${other} ${name}`);
-    assert.match(lintL12(other, other, world + plant)[0].message, new RegExp(name));
+    assert.equal(lintL12f(row.home, row.home, home + plant).length, 1, `${row.home} ${name}`);
+    assert.equal(lintL12f(other, other, world + plant).length, 1, `${other} ${name}`);
+    assert.match(lintL12f(other, other, world + plant)[0].message, new RegExp(name));
     for (const write of [
       `holder.${name}[0] = null`,
       `holder.${name}.append(null)`,
       `holder.${name}.push_back(null)`,
     ]) {
       const indexed = `\nfunc _planted(holder) -> void:\n\t${write}\n`;
-      assert.equal(lintL12(other, other, world + indexed).length, 1, `${other} ${write}`);
+      assert.equal(lintL12f(other, other, world + indexed).length, 1, `${other} ${write}`);
     }
   }
 });
@@ -964,7 +983,7 @@ test("words: a bad line planted in a real UI file is found by the same reader an
 });
 
 test("words: the count baseline holds a file at its count, fails it above, and asks to lower or drop it below", () => {
-  const hit = (path) => ({ rule: "W6", path, line: 1, message: "m" });
+  const hit = (filePath) => ({ rule: "W6", path: filePath, line: 1, message: "m" });
   const baseline = { W6: { "a.gd": 2, "b.gd": 2, "c.gd": 1 } };
   const out = applyBaseline(
     [hit("a.gd"), hit("a.gd"), hit("b.gd"), hit("b.gd"), hit("b.gd"), hit("d.gd")],
@@ -1620,7 +1639,7 @@ test("L22: enforces WordBudget.CAPTION_MIN_PX (>= 15px) floor in src/ui/", () =>
   );
 });
 
-test("L23: guards tests against call_deferred targeting typed Node callbacks", () => {
+test("L23: guards tests and src against call_deferred targeting typed Node callbacks", () => {
   const bad = [
     "extends SceneTree",
     "func _check(target: Node3D) -> void:",
@@ -1633,6 +1652,15 @@ test("L23: guards tests against call_deferred targeting typed Node callbacks", (
   assert.equal(hits.length, 2);
   assert.ok(hits.every((h) => h.rule === "L23"));
 
+  const srcHits = lintL23(
+    "sketches/core-loop/src/ui/planted_l23.gd",
+    "extends Control\nfunc _focus(card: Control) -> void:\n\tpass\nfunc _open(card) -> void:\n\t_focus.call_deferred(card)\n",
+  );
+  assert.deepEqual(
+    srcHits.map((h) => `${h.rule} ${h.line}`),
+    ["L23 5"],
+  );
+
   const clean = [
     "extends SceneTree",
     "func _run() -> void:",
@@ -1644,6 +1672,10 @@ test("L23: guards tests against call_deferred targeting typed Node callbacks", (
     '\tcall_deferred("_check", null)',
   ].join("\n");
   assert.deepEqual(lintL23("sketches/core-loop/tests/planted_l23_ok_test.gd", clean), []);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L23"),
+    [],
+  );
 });
 
 test("L24: bans networking classes in sketches/core-loop/src/", () => {
@@ -1942,7 +1974,7 @@ test("L15: flags hardcoded 90/120 Hz literals and fails on shrunk, empty, or del
 });
 
 test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches drift and stale entries", () => {
-  const owners = {
+  const contactOwners = {
     "src/movement/ball_rules.gd": { sites: 1, why: "sorted contacts" },
   };
   const plantedMethods = [
@@ -1952,7 +1984,7 @@ test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches 
     "var areas := area.get_overlapping_areas()\n",
   ];
   for (const src of plantedMethods) {
-    const hits = lintL27("x/foo.gd", "src/combat/foo.gd", src, owners);
+    const hits = lintL27("x/foo.gd", "src/combat/foo.gd", src, contactOwners);
     assert.deepEqual(
       hits.map((h) => `${h.rule} ${h.line}`),
       ["L27 1"],
@@ -1965,27 +1997,38 @@ test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches 
     'var note := "area.get_overlapping_bodies()"',
     "var ok := true",
   ].join("\n");
-  assert.deepEqual(lintL27("x/foo.gd", "src/combat/foo.gd", cleanCommentsAndStrings, owners), []);
+  assert.deepEqual(
+    lintL27("x/foo.gd", "src/combat/foo.gd", cleanCommentsAndStrings, contactOwners),
+    [],
+  );
 
   const one = "for i in body_state.get_contact_count():\n\tpass\n";
-  assert.deepEqual(lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one, owners), []);
-  const drifted = lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one + one, owners);
+  assert.deepEqual(
+    lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one, contactOwners),
+    [],
+  );
+  const drifted = lintL27(
+    "x/ball_rules.gd",
+    "src/movement/ball_rules.gd",
+    one + one,
+    contactOwners,
+  );
   assert.equal(drifted.length, 2);
   assert.match(drifted[0].message, /2 Jolt contact\/overlap query sites, CONTACT_OWNERS lists 1/);
 
-  assert.deepEqual(lintL27Owners(new Set(["src/movement/ball_rules.gd"]), "s", owners), []);
-  const stale = lintL27Owners(new Set(), "s", owners);
+  assert.deepEqual(lintL27Owners(new Set(["src/movement/ball_rules.gd"]), "s", contactOwners), []);
+  const stale = lintL27Owners(new Set(), "s", contactOwners);
   assert.equal(stale.length, 1);
   assert.equal(stale[0].rule, "L27");
   assert.match(stale[0].message, /remove the entry/);
 
-  for (const [rel, row] of Object.entries(CONTACT_OWNERS)) {
+  for (const [rel, ownerRow] of Object.entries(CONTACT_OWNERS)) {
     const text = readFileSync(path.join(sketchDir, rel), "utf8");
     assert.deepEqual(lintL27(rel, rel, text), [], rel);
-    assert.equal(lintL27(rel, rel, text, {}).length, row.sites, rel);
+    assert.equal(lintL27(rel, rel, text, {}).length, ownerRow.sites, rel);
     assert.equal(
       lintL27(rel, rel, `${text}\nvar extra := area.get_overlapping_bodies()\n`).length,
-      row.sites + 1,
+      ownerRow.sites + 1,
       rel,
     );
   }
@@ -2115,6 +2158,65 @@ test("L28: flags test mocks where shown_position() returns position or global_po
   assert.ok(Object.keys(L28_SHOWN_POS_MOCK_BASELINE).length > 0);
   assert.deepEqual(
     coreLoopFindings().filter((item) => item.rule === "L28"),
+    [],
+  );
+});
+
+test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard and passes core-loop at zero baseline", () => {
+  const file = "sketches/core-loop/src/combat/planted_l29.gd";
+  const rel = "src/combat/planted_l29.gd";
+  const planted = [
+    "extends Node3D",
+    "func _bad(mat: StandardMaterial3D, tween: Tween, pulse: float) -> void:",
+    "\tmat.emission_energy_multiplier = 2.4",
+    "\tmat.emission_energy_multiplier = 0.5 + 1.5 * pulse",
+    "\tvar raw := 3.0",
+    "\tmat.emission_energy_multiplier = raw",
+    "\tvar half_guarded := FlashGuard.spike(0.5, 2.0)",
+    "\tif pulse > 0.5:",
+    "\t\thalf_guarded = 4.0",
+    "\tmat.emission_energy_multiplier = half_guarded",
+    '\ttween.tween_property(mat, "emission_energy_multiplier", 2.6, 0.2)',
+    '\tmat.set("emission_energy_multiplier", 3.5)',
+    "\tmat.emission_energy_multiplier += 0.2",
+  ].join("\n");
+  const hits = lintL29(file, rel, planted);
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L29 3", "L29 4", "L29 6", "L29 10", "L29 11", "L29 12", "L29 13"],
+  );
+  assert.ok(hits.every((h) => h.unconditional === true));
+
+  const clean = [
+    "extends Node3D",
+    "func _good(mat: StandardMaterial3D, tween: Tween, pulse: float) -> void:",
+    "\tmat.emission_energy_multiplier = 0.0",
+    "\tmat.emission_energy_multiplier = 0.65",
+    "\tmat.emission_energy_multiplier = 1.0",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.4 * pulse)",
+    "\tmat.emission_energy_multiplier = FlashGuard.emit(2.2)",
+    "\tmat.emission_energy_multiplier = FlashGuard.info(1.8)",
+    "\tvar safe := FlashGuard.spike(0.2, 3.0 * pulse)",
+    "\tmat.emission_energy_multiplier = safe",
+    "\tvar rest_ok := 0.5",
+    "\tif pulse > 0.2:",
+    "\t\trest_ok = FlashGuard.spike(0.5, 2.5)",
+    "\tmat.emission_energy_multiplier = rest_ok",
+    '\ttween.tween_property(mat, "emission_energy_multiplier", FlashGuard.spike(1.0, 2.6), 0.2)',
+    '\ttween.tween_property(mat, "emission_energy_multiplier", 0.4, 0.2)',
+    '\tmat.set("emission_energy_multiplier", FlashGuard.emit(2.0))',
+    "\tFlashGuard.set_emission(mat, 0.4, 2.8)",
+    "\tif mat.emission_energy_multiplier == 2.0:",
+    "\t\tpass",
+    "\t# mat.emission_energy_multiplier = 9.0",
+  ].join("\n");
+  assert.deepEqual(lintL29(file, rel, clean), []);
+  assert.deepEqual(
+    lintL29("sketches/core-loop/src/core/flash_guard.gd", "src/core/flash_guard.gd", planted),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L29"),
     [],
   );
 });

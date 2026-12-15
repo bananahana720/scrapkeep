@@ -10,7 +10,7 @@ const WeakPoints := preload("res://src/boss/weak_points.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const STONE_DIR := "res://assets/models/dig_stone/"
 const MECH_DIR := "res://assets/models/dig_mechanical/"
 const BOSS_DIR := "res://assets/models/bosses/"
@@ -198,14 +198,14 @@ func _prepare() -> bool:
 			material.metallic = 0.0
 			material.emission_enabled = true
 			material.emission = DigScenery.LAMP_LIGHT
-			material.emission_energy_multiplier = 1.45
+			material.emission_energy_multiplier = FlashGuard.emit(1.45)
 		elif slot == "ancient_light":
 			material.albedo_color = Palette.ANCIENT
 			material.roughness = 0.26
 			material.metallic = 0.0
 			material.emission_enabled = true
 			material.emission = Palette.ANCIENT
-			material.emission_energy_multiplier = 3.0
+			material.emission_energy_multiplier = FlashGuard.emit(3.0)
 		_materials[slot] = material
 	for file in STONE_FILES:
 		if not _load_parts(stone_dir + file):

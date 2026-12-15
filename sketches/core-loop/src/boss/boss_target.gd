@@ -1,7 +1,7 @@
 extends AnimatableBody3D
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const SLATE := Color("5d6b78")
 const HIT_GLOW := 0.7
@@ -234,7 +234,7 @@ func _show_rest() -> void:
 		var m := mat as StandardMaterial3D
 		m.emission_enabled = _rest_energy > 0.0
 		m.emission = _rest_glow
-		m.emission_energy_multiplier = _rest_energy
+		m.emission_energy_multiplier = FlashGuard.emit(_rest_energy)
 
 
 func _process(delta: float) -> void:

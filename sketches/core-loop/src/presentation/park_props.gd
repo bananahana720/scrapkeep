@@ -1672,7 +1672,11 @@ func _build_stage() -> void:
 	var out := {}
 	_out = out
 	var ground: Callable = ctx.terrain.ground_callable(stage)
-	_task = WorkerThreadPool.add_task(func(): out.merge(prepare(id, map, ground, stage, low)), false, "park props plan")
+	_task = WorkerThreadPool.add_task(_prepare_task.bind(id, map, ground, stage, low, out), false, "park props plan")
+
+
+static func _prepare_task(id: String, map, ground: Callable, stage: int, low: bool, out: Dictionary) -> void:
+	out.merge(prepare(id, map, ground, stage, low))
 
 
 func _take() -> void:
@@ -1759,7 +1763,7 @@ func _prepare_next() -> void:
 	var ground: Callable = ctx.terrain.ground_callable(stage)
 	var out := {}
 	_next = {"key": key, "out": out, "listed": false,
-		"task": WorkerThreadPool.add_task(func(): out.merge(prepare(id, map, ground, stage, low)), false, "park props next plan")}
+		"task": WorkerThreadPool.add_task(_prepare_task.bind(id, map, ground, stage, low, out), false, "park props next plan")}
 
 
 func next_read(stage: int) -> bool:

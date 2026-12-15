@@ -2,7 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Foreman := preload("res://src/combat/foreman.gd")

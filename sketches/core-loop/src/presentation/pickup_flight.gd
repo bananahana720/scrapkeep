@@ -1,6 +1,6 @@
 extends Node3D
 
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Metal := preload("res://src/presentation/pickup_metal.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SHADER := preload("res://assets/shaders/pickup_flight.gdshader")

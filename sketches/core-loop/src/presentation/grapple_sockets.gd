@@ -3,7 +3,7 @@ extends Node3D
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 

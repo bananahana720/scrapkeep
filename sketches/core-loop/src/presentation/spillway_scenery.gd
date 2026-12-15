@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -1363,7 +1364,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	elif label == "LanternLenses":
 		material.emission_enabled = true
 		material.emission = tint
-		material.emission_energy_multiplier = 1.1
+		material.emission_energy_multiplier = FlashGuard.emit(1.1)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(view)
 	GraphicsPreset.register_scenery(view)

@@ -2,6 +2,7 @@ extends Node3D
 
 const FightPhases := preload("res://src/combat/fight_phases.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const FIGHT_ID := "brindle"
@@ -149,7 +150,7 @@ func _set_melt(row: Dictionary) -> void:
 	if melt_material != null:
 		melt_material.emission = row.color
 		melt_material.albedo_color = row.color.darkened(0.35)
-		melt_material.emission_energy_multiplier = row.emission
+		melt_material.emission_energy_multiplier = FlashGuard.emit(row.emission)
 
 
 func _weather_yard_surfaces() -> void:

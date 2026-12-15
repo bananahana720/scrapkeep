@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -508,7 +509,7 @@ static func _lookout_lamp(rows: Node, fixture: Dictionary, spawn: Vector2) -> vo
 	var glass := lens.surface_get_material(0).duplicate() as BaseMaterial3D
 	glass.emission_enabled = true
 	glass.emission = LOOK["catch_edge"]
-	glass.emission_energy_multiplier = 2.4
+	glass.emission_energy_multiplier = FlashGuard.emit(2.4)
 	lens.surface_set_material(0, glass)
 	var face := host.to_local(Vector3(spawn.x, 0.0, spawn.y)) - foot
 	face.y = 0.0

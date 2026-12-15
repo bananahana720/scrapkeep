@@ -11,7 +11,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 

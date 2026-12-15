@@ -2357,12 +2357,16 @@ static func band_bakes() -> Dictionary:
 	return {"held": held, "running": running, "scope": _band_scope, "want": _band_want}
 
 
+static func _babble_task(text, beat, live, out: Array) -> void:
+	out.append(SfxBank.babble(text, beat, live))
+
+
 func _next_babble() -> void:
 	if not _babble_job.is_empty() or _babble_queue.is_empty():
 		return
 	var ask: Array = _babble_queue.pop_front()
 	var out: Array = []
-	var task := WorkerThreadPool.add_task(func(): out.append(SfxBank.babble(ask[2], ask[3], ask[4])), true, "babble")
+	var task := WorkerThreadPool.add_task(_babble_task.bind(ask[2], ask[3], ask[4], out), true, "babble")
 	_babble_job = {"key": ask[0], "kind": ask[1], "task": task, "out": out}
 
 

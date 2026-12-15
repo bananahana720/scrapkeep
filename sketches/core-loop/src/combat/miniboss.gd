@@ -673,7 +673,7 @@ func _model_pose(delta: float) -> void:
 	var target_scale := 1.5 * pulse if weak else 0.8
 	var target_lean := float(row.lean) * t
 	var target_color := Palette.live() if weak else Palette.VERDIGRIS
-	var target_energy := FlashGuard.spike(1.2, 4.0) if weak else 0.0
+	var target_energy := 4.0 if weak else 0.0
 	if blend >= 1.0:
 		_core_pos_cur = socket
 		_core_scale_cur = target_scale
@@ -693,7 +693,7 @@ func _model_pose(delta: float) -> void:
 	_core_material.albedo_color = _core_color_cur
 	_core_material.emission_enabled = weak or _core_energy_cur > 0.02
 	_core_material.emission = Palette.live()
-	_core_material.emission_energy_multiplier = _core_energy_cur
+	_core_material.emission_energy_multiplier = FlashGuard.spike(minf(_core_energy_cur, 1.2), _core_energy_cur)
 	if tint_state == "":
 		_model_plate_material.albedo_color = Palette.SLATE
 	if _model_plate_material.next_pass == null:

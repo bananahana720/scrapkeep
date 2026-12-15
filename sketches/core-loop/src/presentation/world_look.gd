@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
@@ -280,7 +281,7 @@ static func consumed_material(albedo: Color) -> StandardMaterial3D:
 		material.albedo_color = Color(albedo.r * k, albedo.g * k, albedo.b * k, albedo.a)
 		material.emission_enabled = true
 		material.emission = CONSUMED_GLOW.color
-		material.emission_energy_multiplier = CONSUMED_GLOW.energy
+		material.emission_energy_multiplier = FlashGuard.emit(CONSUMED_GLOW.energy)
 	return material
 
 

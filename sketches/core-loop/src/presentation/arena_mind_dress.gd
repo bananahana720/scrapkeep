@@ -6,7 +6,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "MindArenaDress"
 const PARTS := {
@@ -61,7 +61,11 @@ static func prepare() -> void:
 	if _sky_material == null and _panorama_task < 0:
 		var out := {}
 		_panorama_out = out
-		_panorama_task = WorkerThreadPool.add_task(func(): out["image"] = _paint_panorama(), false, "mind panorama")
+		_panorama_task = WorkerThreadPool.add_task(_paint_panorama_task.bind(out), false, "mind panorama")
+
+
+static func _paint_panorama_task(out: Dictionary) -> void:
+	out["image"] = _paint_panorama()
 
 
 static func settle() -> void:

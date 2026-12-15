@@ -1211,8 +1211,8 @@ func _open_first_pilot() -> void:
 			return
 
 
-func _focus_card(card: Control) -> void:
-	if is_instance_valid(card) and card.is_inside_tree() and card.is_visible_in_tree() and get_viewport().gui_get_focus_owner() == null:
+func _focus_card(card) -> void:
+	if is_instance_valid(card) and card is Control and card.is_inside_tree() and card.is_visible_in_tree() and get_viewport().gui_get_focus_owner() == null:
 		card.grab_focus()
 
 

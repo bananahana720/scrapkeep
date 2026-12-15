@@ -207,7 +207,7 @@ func _update_cue(delta: float) -> void:
 		energy = SEAM_DIM
 	elif fit_state == State.FITTING:
 		energy = lerpf(SEAM_LIT, SEAM_SEALING, clampf(seal_progress, 0.0, 1.0))
-	_seam_material.emission_energy_multiplier = energy
+	_seam_material.emission_energy_multiplier = FlashGuard.emit(energy)
 	_seam_material.albedo_color = Roster.ANCIENT_LIGHT.darkened(0.6) if dark else Roster.ANCIENT_LIGHT
 	var sparking := fit_state == State.FITTING
 	if sparking and _spark == null:

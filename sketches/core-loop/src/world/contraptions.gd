@@ -708,7 +708,9 @@ func _process(delta: float) -> void:
 		var f: float = clampf(1.0 - p["left"] / PUFF_SECONDS, 0.0, 1.0)
 		node.scale = Vector3.ONE * lerpf(0.4, 1.15, f) * p["size"]
 		node.position.y += delta * 3.0
-		node.transparency = clampf(f * f, 0.0, 1.0)
+		var pmat := p.get("mat") as StandardMaterial3D
+		if pmat != null:
+			pmat.albedo_color.a = float(p.get("alpha", 0.55)) * (1.0 - clampf(f * f, 0.0, 1.0))
 		if p["left"] <= 0.0:
 			node.queue_free()
 			_puffs.erase(p)
@@ -1849,11 +1851,12 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 func _puff(at: Vector3, size: float) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = PropMeshes.steam_puff_cloud()
-	node.material_override = _steam_mat
+	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
+	node.material_override = puff_mat if puff_mat != null else _steam_mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.position = to_local(at) if is_inside_tree() else at
 	add_child(node)
-	_puffs.append({"node": node, "left": PUFF_SECONDS, "size": size})
+	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})
 	if is_inside_tree():
 		FxLibrary.burst(self, "steam_puff", at, 8)
 

@@ -245,7 +245,11 @@ func _plan_marks(planned: Dictionary) -> void:
 		if record.get("overlay_map") != null and record.overlay_map.profiles.has(record.swap + "_after") and not record.overlay_map.swaps[record.swap].get("cave", false):
 			geometry[id].landed = record.overlay_map.profiles[record.swap + "_after"]
 	var out := {}
-	_marks_job = {"key": key, "out": out, "task": WorkerThreadPool.add_task(func(): out.merge(plan_marks(snapshot, park, geometry)), false, "natural marks")}
+	_marks_job = {"key": key, "out": out, "task": WorkerThreadPool.add_task(_plan_marks_task.bind(snapshot, park, geometry, out), false, "natural marks")}
+
+
+static func _plan_marks_task(snapshot, park: Dictionary, geometry: Dictionary, out: Dictionary) -> void:
+	out.merge(plan_marks(snapshot, park, geometry))
 
 
 func _take_marks() -> void:

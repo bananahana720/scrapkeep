@@ -18,7 +18,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const HULL := Vector3(9.0, 5.0, 14.0)
 const DECK := 5.0
@@ -40,6 +40,7 @@ const SCOOTER_MODEL := "res://assets/models/bosses/boss_brindle_scooter.glb"
 static var model_path := MODEL
 static var scooter_path := SCOOTER_MODEL
 static var _phase_mesh_cache := {}
+static var _cutaway_mat: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
@@ -47,6 +48,17 @@ static func reset_for_tests() -> void:
 	model_path = MODEL
 	scooter_path = SCOOTER_MODEL
 	_phase_mesh_cache.clear()
+	_cutaway_mat = null
+
+
+static func _cutaway_material() -> StandardMaterial3D:
+	if _cutaway_mat == null:
+		_cutaway_mat = StandardMaterial3D.new()
+		_cutaway_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cutaway_mat.albedo_color = Color(Palette.CHARCOAL, 1.0 - CUTAWAY_TRANSPARENCY)
+		_cutaway_mat.roughness = 0.7
+		_cutaway_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return _cutaway_mat
 const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing", "HatchL", "HatchR",
 	"Armour0", "Armour1", "Armour2", "Armour3"]
 const DRUMS := ["DrumL0", "DrumL1", "DrumL2", "DrumL3", "DrumR0", "DrumR1", "DrumR2", "DrumR3"]
@@ -97,6 +109,7 @@ var _strike_flash_color := Palette.HAZARD
 var _pending_hides := {}
 var _drawn_parts: Array = []
 var _camera_bodies: Array = []
+var _cutaway_saved := {}
 var _shoved_rider: Node3D
 var _magnet_visuals: Array = []
 var _magnet_rigs: Array[PropMotionRig] = []
@@ -260,13 +273,8 @@ func _warm_cutaway_views() -> void:
 			var copy := MeshInstance3D.new()
 			copy.mesh = mi.mesh
 			copy.skin = mi.skin
-			copy.transparency = CUTAWAY_TRANSPARENCY
-			copy.material_override = mi.material_override
+			copy.material_override = _cutaway_material()
 			copy.material_overlay = mi.material_overlay
-			for s in mi.mesh.get_surface_count():
-				var ov := mi.get_surface_override_material(s)
-				if ov != null:
-					copy.set_surface_override_material(s, ov)
 			copy.cast_shadow = mi.cast_shadow
 			copy.extra_cull_margin = 16384.0
 			var skel: Node = mi.get_node_or_null(mi.skeleton) if mi.skeleton != NodePath() else null
@@ -384,6 +392,23 @@ func magnet_motion_rig(i: int) -> PropMotionRig:
 	return _magnet_rigs[i] if i >= 0 and i < _magnet_rigs.size() else null
 
 
+func is_cutaway(mesh: MeshInstance3D) -> bool:
+	return is_instance_valid(mesh) and _cutaway_saved.has(mesh.get_instance_id())
+
+
+func _set_mesh_cutaway(mesh: MeshInstance3D, covering: bool) -> void:
+	if not is_instance_valid(mesh):
+		return
+	var id := mesh.get_instance_id()
+	if covering:
+		if not _cutaway_saved.has(id):
+			_cutaway_saved[id] = mesh.material_override
+		mesh.material_override = _cutaway_material()
+	elif _cutaway_saved.has(id):
+		mesh.material_override = _cutaway_saved[id]
+		_cutaway_saved.erase(id)
+
+
 func _follow_drawn_parts() -> void:
 	for row in _camera_bodies:
 		var node: Node3D = row[1]
@@ -410,7 +435,8 @@ func _follow_drawn_parts() -> void:
 		if body.collision_layer != layer:
 			body.collision_layer = layer
 			for mesh in row[4]:
-				mesh.transparency = CUTAWAY_TRANSPARENCY if covering else 0.0
+				if mesh is MeshInstance3D:
+					_set_mesh_cutaway(mesh as MeshInstance3D, covering)
 
 
 static func _cable_mesh() -> ArrayMesh:
@@ -666,7 +692,7 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 	var mat: StandardMaterial3D = _magnet_mats[i]
 	mat.emission_enabled = true
 	mat.emission = Palette.HAZARD
-	mat.emission_energy_multiplier = maxf(0.0, 2.5 * glow)
+	mat.emission_energy_multiplier = FlashGuard.emit(maxf(0.0, 2.5 * glow))
 	if model != null:
 		(_model_magnets[i] as Node3D).global_position = at
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
@@ -838,7 +864,7 @@ func set_hook_brace(on: bool, token := 0) -> void:
 	if _hull_prim_mat != null:
 		_hull_prim_mat.emission_enabled = true
 		_hull_prim_mat.emission = Palette.HAZARD
-		_hull_prim_mat.emission_energy_multiplier = 1.6 if on else 0.0
+		_hull_prim_mat.emission_energy_multiplier = FlashGuard.emit(1.6 if on else 0.0)
 	if on and changed:
 		_cue("charge_warn", token, "hook")
 
@@ -879,7 +905,7 @@ func _apply_strike_flash(frac: float) -> void:
 		var prim_energy := maxf(1.6 if _bracing else 0.0, 1.5 * frac * scale)
 		_hull_prim_mat.emission_enabled = true
 		_hull_prim_mat.emission = _strike_flash_color if frac > 0.0 else Palette.HAZARD
-		_hull_prim_mat.emission_energy_multiplier = maxf(0.0, prim_energy)
+		_hull_prim_mat.emission_energy_multiplier = FlashGuard.emit(maxf(0.0, prim_energy))
 
 
 func _cue(clip: String, token: int, tag := "") -> void:

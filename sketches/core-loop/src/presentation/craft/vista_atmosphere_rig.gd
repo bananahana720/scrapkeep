@@ -3,7 +3,7 @@ extends Node3D
 
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HEAT_HAZE_SHADER := preload("res://assets/shaders/craft_heat_haze.gdshader")
 
 const COMBAT_CLEAR_FOG_BEGIN_M := 68.0
@@ -721,7 +721,7 @@ func _make_particle_mat(color: Color, alpha: float, emit: float) -> StandardMate
 	if emit > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = emit
+		mat.emission_energy_multiplier = FlashGuard.emit(emit)
 	return mat
 
 

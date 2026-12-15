@@ -61,10 +61,12 @@ func _run() -> void:
 	_t.check("live trail retains its card pool", view._cards.size() > 0 and view.trail.get_child_count() <= View.TRAIL_LIMIT)
 	enemies[0].position = Vector3(0, 0, 0)
 	view._step_trail(0.001, row)
-	_t.check("moving enemy hides nearby trail cards", view._cards[0]["meshes"][0].transparency == 1.0)
+	var card_mesh: MeshInstance3D = view._cards[0]["meshes"][0]
+	var card_mat := card_mesh.material_override as StandardMaterial3D
+	_t.check("moving enemy hides nearby trail cards", not card_mesh.visible and card_mat != null and card_mat.albedo_color.a == 0.0 and card_mesh.transparency == 0.0)
 	enemies[0].remove_from_group("enemy")
 	view._step_trail(0.001, row)
-	_t.check("leaving enemy group restores trail visibility", view._cards[0]["meshes"][0].transparency < 1.0)
+	_t.check("leaving enemy group restores trail visibility", card_mesh.visible and card_mat != null and card_mat.albedo_color.a > 0.0 and card_mesh.transparency == 0.0)
 	for enemy in enemies:
 		enemy.free()
 	view._step_trail(0.001, row)

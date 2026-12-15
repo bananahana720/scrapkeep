@@ -6,7 +6,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const ArrivalGates := preload("res://src/world/arrival_gates.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 

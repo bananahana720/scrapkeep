@@ -394,8 +394,11 @@ func _step_trail(delta: float, row: Dictionary) -> void:
 			_retire(card)
 			continue
 		var obscures := _near_threat(node.global_position, threats)
+		var alpha_scale := 0.0 if obscures else 1.0 - clampf(float(card["age"]) / maxf(0.001, float(card["life"])), 0.0, 1.0)
 		for mesh in card["meshes"]:
-			mesh.transparency = 1.0 if obscures else float(card["age"]) / float(card["life"])
+			mesh.visible = not obscures
+		for entry in card["mats"]:
+			(entry["mat"] as StandardMaterial3D).albedo_color.a = float(entry["base_alpha"]) * alpha_scale
 	_trail_clock += delta
 	if _trail_clock < TRAIL_INTERVAL or _cards.size() >= TRAIL_LIMIT:
 		return
@@ -418,11 +421,28 @@ func _step_trail(delta: float, row: Dictionary) -> void:
 	_cards.append(card)
 
 
+static func _trail_fade_material(mesh: MeshInstance3D) -> Dictionary:
+	var src: Material = mesh.material_override
+	if src == null and mesh.mesh != null and mesh.mesh.get_surface_count() > 0:
+		src = mesh.get_active_material(0)
+	var mat: StandardMaterial3D
+	if src is StandardMaterial3D:
+		mat = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+	else:
+		mat = StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var base_alpha := mat.albedo_color.a
+	mesh.material_override = mat
+	return {"mat": mat, "base_alpha": base_alpha}
+
+
 func _take_card(row: Dictionary, key: String) -> Dictionary:
 	if not _spare.is_empty():
 		var card: Dictionary = _spare.pop_back()
 		for mesh in card["meshes"]:
-			mesh.transparency = 0.0
+			mesh.visible = true
+		for entry in card["mats"]:
+			(entry["mat"] as StandardMaterial3D).albedo_color.a = float(entry["base_alpha"])
 		return card
 	var packed := row["resource"] as PackedScene
 	var node := packed.instantiate() as Node3D
@@ -435,15 +455,18 @@ func _take_card(row: Dictionary, key: String) -> Dictionary:
 		resolver._warn(key)
 		return {}
 	trail.add_child(node)
+	var mats: Array = []
 	for mesh in meshes:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mesh is MeshInstance3D:
+			mats.append(_trail_fade_material(mesh as MeshInstance3D))
 	var clips: Array = []
 	for animator in node.find_children("*", "AnimationPlayer", true, false):
 		for clip in animator.get_animation_list():
 			if clip != "RESET":
 				clips.append([animator, clip])
 				break
-	return {"node": node, "meshes": meshes, "clips": clips, "age": 0.0, "life": 0.0}
+	return {"node": node, "meshes": meshes, "mats": mats, "clips": clips, "age": 0.0, "life": 0.0}
 
 
 func _threat_points() -> Array[Vector3]:

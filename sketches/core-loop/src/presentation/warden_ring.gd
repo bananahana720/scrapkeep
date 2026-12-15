@@ -5,7 +5,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const WardenBody := preload("res://src/combat/warden.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const ARCS := BossPosture.CHUNKS

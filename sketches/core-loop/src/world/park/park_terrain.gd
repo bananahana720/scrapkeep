@@ -113,10 +113,35 @@ class BuildCancel extends RefCounted:
 		return stopped
 
 
+# Worker-safe snapshot of build data: avoids capturing `self` (Node3D) in WorkerThreadPool tasks.
+class BuildState extends RefCounted:
+	var map_id := ""
+	var baked := false
+	var map: RefCounted
+	var berm_rows: Dictionary = {}
+	var draw_regions := true
+	var cancel: BuildCancel
+	var lock := Mutex.new()
+	var heights := PackedFloat32Array()
+	var holes := PackedByteArray()
+	var under := PackedFloat32Array()
+	var hole_cells := PackedInt32Array()
+	var apron := PackedFloat32Array()
+	var apron_rows := PackedInt32Array()
+	var surface_slots := PackedByteArray()
+	var tints: Image
+	var deck: Dictionary = {}
+	var bite_masked := 0
+	var bite_mask := PackedByteArray()
+	var regions: Array = []
+	var collision_tiles: Array[CollisionTile] = []
+	var worker_pieces := 0
+
+
 var _cancel := BuildCancel.new()
+var _build: BuildState
 var _task := -1
 var _group := -1
-var _lock := Mutex.new()
 var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
@@ -389,19 +414,53 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	name = "Ground"
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(TILE_COUNT)
+	_build = _make_build_state()
 	if threaded:
 		phase = Phase.LOADING
-		_task = WorkerThreadPool.add_task(_load, false, "park_terrain load %s" % id)
+		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
 		set_process(true)
 	else:
-		_load()
+		_load_state(_build)
+		_adopt_load(_build)
 		_start_build(-1)
 		finish()
 
 
+func _make_build_state() -> BuildState:
+	var state := BuildState.new()
+	state.map_id = map_id
+	state.baked = baked
+	state.map = _map
+	state.berm_rows = berm_rows
+	state.draw_regions = draw_regions
+	state.cancel = _cancel
+	state.regions.resize(REGION_COUNT)
+	state.collision_tiles.resize(TILE_COUNT)
+	return state
+
+
+func _adopt_load(state: BuildState) -> void:
+	heights = state.heights
+	holes = state.holes
+	under = state.under
+	bite_masked = state.bite_masked
+	_apron = state.apron
+	_apron_rows = state.apron_rows
+	_hole_cells = state.hole_cells
+	_tints = state.tints
+	_surface_slots = state.surface_slots
+	_deck = state.deck
+
+
+func _adopt_build(state: BuildState) -> void:
+	_regions = state.regions
+	_collision_tiles = state.collision_tiles
+	worker_pieces = state.worker_pieces
+
+
 func _start_build(tasks: int) -> void:
 	phase = Phase.BUILDING
-	_group = WorkerThreadPool.add_group_task(_build_piece, PIECES, tasks, true, "park_terrain build %s" % map_id)
+	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, tasks, true, "park_terrain build %s" % map_id)
 
 
 func finish() -> void:
@@ -475,11 +534,13 @@ func _pump(block := false) -> void:
 			if block or WorkerThreadPool.is_task_completed(_task):
 				WorkerThreadPool.wait_for_task_completion(_task)
 				_task = -1
+				_adopt_load(_build)
 				_start_build(-1 if block else build_tasks)
 		Phase.BUILDING:
 			if block or WorkerThreadPool.is_group_task_completed(_group):
 				WorkerThreadPool.wait_for_group_task_completion(_group)
 				_group = -1
+				_adopt_build(_build)
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
@@ -495,41 +556,47 @@ static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, 
 
 
 func _load() -> void:
-	if _cancel.is_stopped():
+	_build = _make_build_state()
+	_load_state(_build)
+	_adopt_load(_build)
+
+
+static func _load_state(state: BuildState) -> void:
+	if state.cancel.is_stopped():
 		return
-	var dir := bake_dir(map_id)
-	if baked:
-		heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
-		if _cancel.is_stopped():
+	var dir := bake_dir(state.map_id)
+	if state.baked:
+		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+		if state.cancel.is_stopped():
 			return
-		_apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
-		if _cancel.is_stopped():
+		state.apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
+		if state.cancel.is_stopped():
 			return
-		holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
+		state.holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
-		under.resize(CELLS * CELLS)
-		_hole_cells.clear()
-		var k := holes.find(1)
+		state.under.resize(CELLS * CELLS)
+		state.hole_cells.clear()
+		var k := state.holes.find(1)
 		while k >= 0:
-			under[k] = floors[_hole_cells.size()]
-			_hole_cells.append(k)
-			k = holes.find(1, k + 1)
-		_load_tints(dir + "/surface.bin")
-		_apron_rows.resize(APRON_SIDE)
+			state.under[k] = floors[state.hole_cells.size()]
+			state.hole_cells.append(k)
+			k = state.holes.find(1, k + 1)
+		_load_tints_state(state, dir + "/surface.bin")
+		state.apron_rows.resize(APRON_SIDE)
 		var at := 0
 		for j in APRON_SIDE:
-			_apron_rows[j] = at
+			state.apron_rows[j] = at
 			at += APRON_SIDE if absi(j - APRON_HALF) > int(HALF) else APRON_SIDE - (SIDE * 2 - 1)
 	else:
-		heights.resize(SIDE * SIDE)
+		state.heights.resize(SIDE * SIDE)
 		for j in SIDE:
-			if _cancel.is_stopped():
+			if state.cancel.is_stopped():
 				return
 			var z := -HALF + j * STEP
 			for i in SIDE:
-				heights[j * SIDE + i] = float(_map.sample(-HALF + i * STEP, z)[0])
-	if not _cancel.is_stopped():
-		_apply_bite()
+				state.heights[j * SIDE + i] = float(state.map.sample(-HALF + i * STEP, z)[0])
+	if not state.cancel.is_stopped():
+		_apply_bite_state(state)
 
 
 # Presentation can read the baker's surface without changing gameplay materials.
@@ -544,11 +611,11 @@ func finish_at(point: Vector3, fallback: String) -> String:
 	return ParkStamps.SURFACE_SLOTS[slot] if slot < ParkStamps.SURFACE_SLOTS.size() else fallback
 
 
-func _load_tints(path: String) -> void:
+static func _load_tints_state(state: BuildState, path: String) -> void:
 	var surface := FileAccess.get_file_as_bytes(path)
 	if surface.size() != CELLS * CELLS:
 		return
-	_surface_slots = surface
+	state.surface_slots = surface
 	var lookup := PackedByteArray()
 	for slot in 6:
 		var c := slot_tint(slot)
@@ -557,7 +624,7 @@ func _load_tints(path: String) -> void:
 	pixels.resize(CELLS * CELLS * 4)
 	pixels.fill(255)
 	for k in surface.size():
-		if (k & 8191) == 0 and _cancel.is_stopped():
+		if (k & 8191) == 0 and state.cancel.is_stopped():
 			return
 		var slot := surface[k]
 		pixels[k * 4 + 3] = COLOR_ALPHA_BYTE
@@ -568,16 +635,16 @@ func _load_tints(path: String) -> void:
 			pixels[at + 1] = lookup[from + 1]
 			pixels[at + 2] = lookup[from + 2]
 	var image := Image.create_from_data(CELLS, CELLS, false, Image.FORMAT_RGBA8, pixels)
-	if _cancel.is_stopped():
+	if state.cancel.is_stopped():
 		return
-	_tints = feather(image, _cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
-	if _cancel.is_stopped():
+	state.tints = feather(image, state.cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
+	if state.cancel.is_stopped():
 		return
-	if _map != null and "park" in _map:
-		var patch: Dictionary = FLOOR_PATCHES.get(map_id, {})
-		var wear := paint_wear(_tints, _map.park.get("wear_rows", []) + patch.get("aprons", []), _cancel)
-		if draw_regions and patch.get("ground", {}).get("deck_lanes", false):
-			_deck = wear
+	if state.map != null and "park" in state.map:
+		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
+		var wear := paint_wear(state.tints, state.map.park.get("wear_rows", []) + patch.get("aprons", []), state.cancel)
+		if state.draw_regions and patch.get("ground", {}).get("deck_lanes", false):
+			state.deck = wear
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) -> Dictionary:
@@ -633,19 +700,19 @@ static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null) ->
 	return strength
 
 
-func _normal_y(i: int, j: int) -> float:
+static func _normal_y_state(heights_buf: PackedFloat32Array, i: int, j: int) -> float:
 	var idx := j * SIDE + i
-	var dx := heights[idx - (1 if i > 0 else 0)] - heights[idx + (1 if i < SIDE - 1 else 0)]
-	var dz := heights[idx - (SIDE if j > 0 else 0)] - heights[idx + (SIDE if j < SIDE - 1 else 0)]
+	var dx := heights_buf[idx - (1 if i > 0 else 0)] - heights_buf[idx + (1 if i < SIDE - 1 else 0)]
+	var dz := heights_buf[idx - (SIDE if j > 0 else 0)] - heights_buf[idx + (SIDE if j < SIDE - 1 else 0)]
 	return 2.0 * STEP / sqrt(dx * dx + 4.0 * STEP * STEP + dz * dz)
 
 
-func _berm_mask() -> PackedByteArray:
-	bite_masked = 0
-	var ids: Array = berm_rows.get(map_id, [])
+static func _berm_mask_state(state: BuildState) -> PackedByteArray:
+	state.bite_masked = 0
+	var ids: Array = state.berm_rows.get(state.map_id, [])
 	if ids.is_empty():
 		return PackedByteArray()
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % state.map_id))
 	var mask := PackedByteArray()
 	if not data is Dictionary:
 		return mask
@@ -668,12 +735,12 @@ func _berm_mask() -> PackedByteArray:
 				var d: Vector2 = Vector2(-HALF + i * STEP, -HALF + j * STEP) - (f["at"] as Vector2)
 				if absf(d.dot(f["along"])) <= rel_x and absf(d.dot(f["across"])) <= rel_z and mask[j * SIDE + i] == 0:
 					mask[j * SIDE + i] = 1
-					bite_masked += 1
+					state.bite_masked += 1
 	return mask
 
 
-func _mark(i: int, j: int, dx: float, dz: float, weights: PackedFloat32Array, ny: PackedFloat32Array, flagged: PackedByteArray, cells: PackedInt32Array) -> void:
-	if not _bite_mask.is_empty() and _bite_mask[j * SIDE + i] == 1:
+static func _mark_state(state: BuildState, i: int, j: int, dx: float, dz: float, weights: PackedFloat32Array, ny: PackedFloat32Array, flagged: PackedByteArray, cells: PackedInt32Array) -> void:
+	if not state.bite_mask.is_empty() and state.bite_mask[j * SIDE + i] == 1:
 		return
 	var y := 2.0 * STEP / sqrt(dx * dx + 4.0 * STEP * STEP + dz * dz)
 	ny[j * SIDE + i] = y
@@ -686,8 +753,8 @@ func _mark(i: int, j: int, dx: float, dz: float, weights: PackedFloat32Array, ny
 				cells.append(k)
 
 
-func _apply_bite() -> void:
-	_bite_mask = _berm_mask()
+static func _apply_bite_state(state: BuildState) -> void:
+	state.bite_mask = _berm_mask_state(state)
 	var weights := PackedFloat32Array()
 	var ny := PackedFloat32Array()
 	weights.resize(SIDE * SIDE)
@@ -695,9 +762,9 @@ func _apply_bite() -> void:
 	var flagged := PackedByteArray()
 	flagged.resize(CELLS * CELLS)
 	var cells := PackedInt32Array()
-	var h := heights
+	var h := state.heights
 	for j in SIDE:
-		if _cancel.is_stopped():
+		if state.cancel.is_stopped():
 			return
 		var up := SIDE if j > 0 else 0
 		var down := SIDE if j < SIDE - 1 else 0
@@ -707,29 +774,29 @@ func _apply_bite() -> void:
 			var dx := h[idx - 1] - h[idx + 1]
 			var dz := h[idx - up] - h[idx + down]
 			if dx * dx + dz * dz > BITE_G2:
-				_mark(i, j, dx, dz, weights, ny, flagged, cells)
+				_mark_state(state, i, j, dx, dz, weights, ny, flagged, cells)
 		for i: int in [0, SIDE - 1]:
 			var idx := row + i
 			var dx := h[idx - (1 if i > 0 else 0)] - h[idx + (1 if i < SIDE - 1 else 0)]
 			var dz := h[idx - up] - h[idx + down]
 			if dx * dx + dz * dz > BITE_G2:
-				_mark(i, j, dx, dz, weights, ny, flagged, cells)
-	_bite_mask = PackedByteArray()
+				_mark_state(state, i, j, dx, dz, weights, ny, flagged, cells)
+	state.bite_mask = PackedByteArray()
 	if cells.is_empty():
 		return
 	var pixels := PackedByteArray()
-	if _tints != null:
-		pixels = _tints.get_data()
+	if state.tints != null:
+		pixels = state.tints.get_data()
 	else:
 		pixels.resize((CELLS * 2 + 2 * FEATHER_MARGIN) * (CELLS * 2 + 2 * FEATHER_MARGIN) * 4)
 		pixels.fill(255)
 		for p in range(3, pixels.size(), 4):
-			if (p & 32767) == 3 and _cancel.is_stopped():
+			if (p & 32767) == 3 and state.cancel.is_stopped():
 				return
 			pixels[p] = COLOR_ALPHA_BYTE
 	var row_px := CELLS * 2 + 2 * FEATHER_MARGIN
 	for index in cells.size():
-		if (index & 255) == 0 and _cancel.is_stopped():
+		if (index & 255) == 0 and state.cancel.is_stopped():
 			return
 		var k := cells[index]
 		var i := k % CELLS
@@ -737,9 +804,9 @@ func _apply_bite() -> void:
 		var a := j * SIDE + i
 		var b := a + 1
 		var c := a + SIDE
-		var ya := ny[a] if weights[a] > 0.0 else _normal_y(i, j)
-		var yb := ny[b] if weights[b] > 0.0 else _normal_y(i + 1, j)
-		var yc := ny[c] if weights[c] > 0.0 else _normal_y(i, j + 1)
+		var ya := ny[a] if weights[a] > 0.0 else _normal_y_state(h, i, j)
+		var yb := ny[b] if weights[b] > 0.0 else _normal_y_state(h, i + 1, j)
+		var yc := ny[c] if weights[c] > 0.0 else _normal_y_state(h, i, j + 1)
 		for q in 4:
 			var w := 0.0
 			var y := 0.0
@@ -762,7 +829,7 @@ func _apply_bite() -> void:
 			pixels[at + 1] = roundi(m.g * 255.0)
 			pixels[at + 2] = roundi(m.b * 255.0)
 			pixels[at + 3] = COLOR_ALPHA_BYTE
-	_tints = Image.create_from_data(row_px, row_px, false, Image.FORMAT_RGBA8, pixels)
+	state.tints = Image.create_from_data(row_px, row_px, false, Image.FORMAT_RGBA8, pixels)
 
 
 static func _read_zstd(path: String, size: int) -> PackedByteArray:
@@ -784,32 +851,43 @@ class CollisionTile:
 		bounds = ShapeBounds.vertices(triangles)
 
 
-func _build_piece(p: int) -> void:
-	if _cancel.is_stopped():
+static func _build_piece_state(p: int, state: BuildState) -> void:
+	if state.cancel.is_stopped():
 		return
 	if p < REGION_COUNT:
-		if draw_regions:
-			_regions[p] = _build_region(REGIONS[p])
+		if state.draw_regions:
+			state.regions[p] = _build_region_state(state, REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
-		_collision_tiles[index] = CollisionTile.new(_build_tile(index))
+		state.collision_tiles[index] = CollisionTile.new(_build_tile_state(state, index))
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
-		_lock.lock()
-		worker_pieces += 1
-		_lock.unlock()
+		state.lock.lock()
+		state.worker_pieces += 1
+		state.lock.unlock()
 
 
 func _build_region(location: Vector2i) -> Array:
+	var state := _build if _build != null else _make_build_state()
+	state.heights = heights
+	state.apron = _apron
+	state.apron_rows = _apron_rows
+	state.hole_cells = _hole_cells
+	state.tints = _tints
+	state.deck = _deck
+	return _build_region_state(state, location)
+
+
+static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 	var x0 := location.x * REGION_SIZE
 	var z0 := location.y * REGION_SIZE
-	var h := heights
+	var h := state.heights
 	var data := PackedFloat32Array()
 	data.resize(REGION_SIZE * REGION_SIZE)
 	var inner := int(HALF)
 	var low := INF
 	var high := -INF
 	for row in REGION_SIZE:
-		if _cancel.is_stopped():
+		if state.cancel.is_stopped():
 			return []
 		var z := z0 + row
 		var base := row * REGION_SIZE
@@ -829,7 +907,7 @@ func _build_region(location: Vector2i) -> Array:
 				else:
 					v = (h[a] + h[a + 1]) * 0.5 if not odd_z else (h[a + 1] + h[a + SIDE]) * 0.5
 			else:
-				v = _outside(x, z)
+				v = _outside_state(state, x, z)
 			data[base + col] = v
 			if v < low:
 				low = v
@@ -837,17 +915,17 @@ func _build_region(location: Vector2i) -> Array:
 				high = v
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
-	if _deck.is_empty():
+	if state.deck.is_empty():
 		control.fill(AUTO_BIT)
 	else:
 		var blend: int = Terrain3DUtil.enc_base(GROUND_STRATA_ID) | Terrain3DUtil.enc_overlay(GROUND_FLOOR_ID)
 		control.fill(blend)
 		var rect := Rect2i(x0 + inner + FEATHER_MARGIN, z0 + inner + FEATHER_MARGIN, REGION_SIZE, REGION_SIZE)
-		for pixel: Vector2i in _deck:
+		for pixel: Vector2i in state.deck:
 			if rect.has_point(pixel):
 				var local := pixel - rect.position
-				control[local.y * REGION_SIZE + local.x] = blend | Terrain3DUtil.enc_blend(roundi(_deck[pixel] * 255.0))
-	for k in _hole_cells:
+				control[local.y * REGION_SIZE + local.x] = blend | Terrain3DUtil.enc_blend(roundi(state.deck[pixel] * 255.0))
+	for k in state.hole_cells:
 		var px := -inner + 2 * (k % CELLS) - x0
 		var pz := -inner + 2 * (k / CELLS) - z0
 		for dz in 2:
@@ -858,7 +936,7 @@ func _build_region(location: Vector2i) -> Array:
 					control[cz * REGION_SIZE + cx] = AUTO_BIT | HOLE_BIT
 	return [location, Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, data.to_byte_array()),
 		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, control.to_byte_array()),
-		color_map(_tints, -inner - FEATHER_MARGIN - x0, -inner - FEATHER_MARGIN - z0), Vector2(low, high)]
+		color_map(state.tints, -inner - FEATHER_MARGIN - x0, -inner - FEATHER_MARGIN - z0), Vector2(low, high)]
 
 
 static func color_map(tints: Image = null, x := 0, z := 0) -> Image:
@@ -896,34 +974,34 @@ static func _make_region(maps: Array) -> Object:
 	return region
 
 
-func _outside(x: int, z: int) -> float:
-	if _apron.is_empty():
+static func _outside_state(state: BuildState, x: int, z: int) -> float:
+	if state.apron.is_empty():
 		var cx := clampf(float(x), -HALF, HALF)
 		var cz := clampf(float(z), -HALF, HALF)
 		var i := clampi(int((cx + HALF) / STEP), 0, CELLS)
 		var j := clampi(int((cz + HALF) / STEP), 0, CELLS)
-		return heights[j * SIDE + i]
+		return state.heights[j * SIDE + i]
 	var ja := z + APRON_HALF
 	var ia := x + APRON_HALF
-	var start := _apron_rows[ja]
+	var start := state.apron_rows[ja]
 	if absi(z) > int(HALF):
-		return _apron[start + ia]
+		return state.apron[start + ia]
 	var left := APRON_HALF - int(HALF)
-	return _apron[start + ia] if ia < left else _apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
+	return state.apron[start + ia] if ia < left else state.apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
 
 
-func _build_tile(t: int) -> PackedVector3Array:
+static func _build_tile_state(state: BuildState, t: int) -> PackedVector3Array:
 	var i0 := (t % TILES_PER_SIDE) * TILE_CELLS
 	var j0 := (t / TILES_PER_SIDE) * TILE_CELLS
-	var h := heights
+	var h := state.heights
 	var faces := PackedVector3Array()
 	faces.resize(TILE_CELLS * TILE_CELLS * 6)
 	var w := 0
-	var has_holes := not holes.is_empty()
+	var has_holes := not state.holes.is_empty()
 	for j in range(j0, j0 + TILE_CELLS):
 		var z := -HALF + j * STEP
 		for i in range(i0, i0 + TILE_CELLS):
-			if has_holes and holes[j * CELLS + i] == 1:
+			if has_holes and state.holes[j * CELLS + i] == 1:
 				continue
 			var x := -HALF + i * STEP
 			var a := j * SIDE + i

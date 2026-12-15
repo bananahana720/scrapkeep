@@ -4,6 +4,7 @@ extends RefCounted
 
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const GEAR_GOGGLES := &"riveted_goggles"
 const GEAR_HARNESS := &"shoulder_harness"
@@ -621,7 +622,7 @@ static func slot_material(slot: String, accent_color: Color = Palette.ARC) -> St
 			mat.metallic = 0.05
 			mat.emission_enabled = true
 			mat.emission = accent_color
-			mat.emission_energy_multiplier = 2.0
+			mat.emission_energy_multiplier = FlashGuard.emit(2.0)
 		_:
 			mat.albedo_color = Palette.STEEL
 	return mat

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -423,6 +424,7 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 	crown.scale = Vector3.ONE * scale
 	var paint := crown.material_override as StandardMaterial3D
 	var energy := _rest_energy(tier, paint.emission)
-	paint.emission_energy_multiplier = _spike(energy * 0.65, energy + rank_energy(tier) * 0.30 * u, flash_guarded)
+	var peak := energy + rank_energy(tier) * 0.30 * u
+	paint.emission_energy_multiplier = _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak)
 	var ring_scale := 1.0 + (0.08 if reduced else 0.18) * u
 	aura.scale = Vector3(ring_scale, 1.0, ring_scale)

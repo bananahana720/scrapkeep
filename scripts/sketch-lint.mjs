@@ -543,7 +543,7 @@ export const HAND_MOVED = {
 };
 
 const handMove =
-  /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*\/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
+  /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
 
 export function lintL10(file, rel, text, allowed = HAND_MOVED) {
   const writes = codeLines(text).flatMap((line) =>
@@ -1026,7 +1026,7 @@ function faultWrite(name) {
   return re;
 }
 
-export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
+export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   const out = [];
   const names = Object.keys(switches);
   const activeNames = names.filter((name) => text.includes(name));
@@ -1040,7 +1040,7 @@ export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
         if (resetting && switches[name].home === rel) continue;
         out.push(
           finding(
-            "L12",
+            "L12f",
             file,
             line.number,
             `game code writes the fault switch ${name}; only a test or a tool may set it, and ${switches[name].home} clears it in reset_for_tests()`,
@@ -1056,7 +1056,7 @@ export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
     if (!declared.test(text))
       out.push(
         finding(
-          "L12",
+          "L12f",
           file,
           1,
           `FAULT_SWITCHES lists ${name}, which this file no longer declares: remove the entry`,
@@ -1700,7 +1700,7 @@ export function lintL18(file, text) {
 
 const nodeSubclassExtends =
   /^extends\s+(?:Node(?:2D|3D)?|Control|CanvasItem|CharacterBody3D|RigidBody3D|StaticBody3D|Area3D|MeshInstance3D|Camera3D|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|ColorRect|Label|Button)\b/m;
-const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,\)]+)/;
+const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,)]+)/;
 
 export function lintL19(file, text) {
   if (!text.includes("WorkerThreadPool.") || !nodeSubclassExtends.test(text)) return [];
@@ -2123,6 +2123,120 @@ export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS
     );
 }
 
+const flashGuardCallRe = /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
+const lowEmissionLiteralRe = /^\s*(?:\(\s*)?(\d+(?:\.\d+)?)(?:\s*\))?\s*$/;
+const bareIdentRe = /^[A-Za-z_]\w*$/;
+const emissionAssignRe = /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
+const emissionTweenRe = /\btween_property\s*\(/g;
+const emissionReflectSetRe = /\.set(?:_deferred|_indexed)?\s*\(/g;
+const emissionPropLiteralRe = /^&?["']emission_energy_multiplier["']$/;
+const localVarAssignRe = /^[ \t]*var\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*(.+)$/;
+const localIdentAssignRe = /^[ \t]*([A-Za-z_]\w*)\s*([-+*/]?=)(?!=)\s*(.+)$/;
+
+function isGuardedEmissionValue(rhs, localGuarded) {
+  const trimmed = rhs.trim();
+  if (!trimmed) return false;
+  const numMatch = trimmed.match(lowEmissionLiteralRe);
+  if (numMatch) return Number(numMatch[1]) <= 1.0;
+  if (flashGuardCallRe.test(trimmed)) return true;
+  if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true) return true;
+  return false;
+}
+
+export function lintL29(file, rel, text) {
+  if (rel === "src/core/flash_guard.gd" || !text.includes("emission_energy_multiplier")) return [];
+  const results = [];
+  const rawLines = text.split("\n");
+  const localGuarded = new Map();
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const code = stripGdLineComment(rawLines[i]);
+    if (!code.trim()) continue;
+    if (/^[ \t]*(?:static\s+)?func\s+/.test(code)) {
+      localGuarded.clear();
+      continue;
+    }
+    const lineNum = i + 1;
+
+    const varMatch = code.match(localVarAssignRe);
+    if (varMatch) {
+      localGuarded.set(varMatch[1], isGuardedEmissionValue(varMatch[2], localGuarded));
+    } else {
+      const assignVar = code.match(localIdentAssignRe);
+      if (assignVar && localGuarded.has(assignVar[1])) {
+        const isPlain = assignVar[2] === "=";
+        const ok = isPlain
+          ? localGuarded.get(assignVar[1]) && isGuardedEmissionValue(assignVar[3], localGuarded)
+          : flashGuardCallRe.test(assignVar[3]);
+        localGuarded.set(assignVar[1], ok);
+      }
+    }
+
+    if (!code.includes("emission_energy_multiplier")) continue;
+
+    const direct = code.match(emissionAssignRe);
+    if (direct) {
+      const isPlain = direct[1] === "=";
+      if (!isPlain || !isGuardedEmissionValue(direct[2], localGuarded)) {
+        results.push(
+          finding(
+            "L29",
+            file,
+            lineNum,
+            "unguarded emission_energy_multiplier write outside FlashGuard; route through FlashGuard.set_emission()/spike()/emit()/info() or use a rest literal <= 1.0",
+            { unconditional: true },
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (code.includes("tween_property")) {
+      emissionTweenRe.lastIndex = 0;
+      let match;
+      while ((match = emissionTweenRe.exec(code)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(code, openIdx);
+        if (args.length >= 3 && emissionPropLiteralRe.test(args[1].trim())) {
+          if (!isGuardedEmissionValue(args[2], localGuarded)) {
+            results.push(
+              finding(
+                "L29",
+                file,
+                lineNum,
+                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0",
+                { unconditional: true },
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    if (code.includes(".set")) {
+      emissionReflectSetRe.lastIndex = 0;
+      let match;
+      while ((match = emissionReflectSetRe.exec(code)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(code, openIdx);
+        if (args.length >= 2 && emissionPropLiteralRe.test(args[0].trim())) {
+          if (!isGuardedEmissionValue(args[1], localGuarded)) {
+            results.push(
+              finding(
+                "L29",
+                file,
+                lineNum,
+                "unguarded reflective set on emission_energy_multiplier; route through FlashGuard.set_emission()/spike()/emit()/info() or use <= 1.0",
+                { unconditional: true },
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+  return results;
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2188,7 +2302,7 @@ export function lintSketch(sketch) {
     findings.push(
       ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
     );
-    findings.push(...lintL12(file.path, rel, file.text));
+    findings.push(...lintL12f(file.path, rel, file.text));
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(
       ...lintL14(file.path, rel, file.text, driverRefs, L14_STATIC_VAR_BASELINE, driverVars),
@@ -2198,8 +2312,10 @@ export function lintSketch(sketch) {
     findings.push(...lintL19(file.path, file.text));
     findings.push(...lintL20(file.path, rel, file.text));
     findings.push(...lintL22(file.path, rel, file.text));
+    findings.push(...lintL23(file.path, file.text));
     findings.push(...lintL24(file.path, file.text));
     findings.push(...lintL27(file.path, rel, file.text));
+    findings.push(...lintL29(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     findings.push(...lintL14Baseline(seenSrcRels, relative));
@@ -2313,7 +2429,7 @@ function main() {
   );
   for (const item of findings) console.log(formatFinding(item));
   if (options.sketch === "core-loop") {
-    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, entry]) => entry.open)) {
+    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, info]) => info.open)) {
       console.log(`L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`);
     }
   }

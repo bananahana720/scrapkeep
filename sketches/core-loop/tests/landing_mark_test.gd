@@ -5,7 +5,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 # FX-05 (effects critique E5): a hostile mark lands. When a hostile ground mark goes live it

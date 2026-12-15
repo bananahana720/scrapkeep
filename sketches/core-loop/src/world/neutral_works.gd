@@ -1,6 +1,7 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -420,7 +421,7 @@ func _arm_discharge(h: Hauler, cause: String) -> bool:
 		h.core_mat.albedo_color = Palette.AMBER
 		h.core_mat.emission_enabled = true
 		h.core_mat.emission = Palette.AMBER
-		h.core_mat.emission_energy_multiplier = 2.0
+		h.core_mat.emission_energy_multiplier = FlashGuard.emit(2.0)
 	if _on_warn.is_valid():
 		_on_warn.call({"id": h.id, "stencil": h.stencil, "at": h.node.global_position, "cause": cause, "warn_seconds": SURGE_WARN_S})
 	return true
@@ -476,7 +477,7 @@ func _discharge(h: Hauler, ball_pos: Vector3, ball_vel: Vector3, planar: float, 
 		h.core_mat.albedo_color = Palette.ANCIENT
 		h.core_mat.emission_enabled = true
 		h.core_mat.emission = Palette.ANCIENT
-		h.core_mat.emission_energy_multiplier = 1.4
+		h.core_mat.emission_energy_multiplier = FlashGuard.emit(1.4)
 	_apply_visual_pose(h, 0.0, 0.0, 0.0)
 
 

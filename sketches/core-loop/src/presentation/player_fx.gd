@@ -9,7 +9,7 @@ const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -382,7 +382,7 @@ func _draw_dunk_glow() -> void:
 		_dunk_pip_lit[i] = burning
 		_dunk_pips[i].albedo_color = Color(colour.r, colour.g, colour.b, 0.88) if burning else Color(INK.r, INK.g, INK.b, 0.35)
 		_dunk_pips[i].emission = colour if burning else Color.BLACK
-		_dunk_pips[i].emission_energy_multiplier = DUNK_PIP_EMISSION if burning else 0.0
+		_dunk_pips[i].emission_energy_multiplier = FlashGuard.emit(DUNK_PIP_EMISSION) if burning else 0.0
 	var v: Vector3 = _velocity()
 	if Vector2(v.x, v.z).length() >= DUNK_HOLD_SPEED:
 		_dunk_yaw = atan2(-v.x, -v.z)
