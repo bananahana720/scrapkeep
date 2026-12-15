@@ -25,10 +25,11 @@ const REGIONS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1
 const APRON_HALF := 1024
 const APRON_SIDE := 2048
 const TILE_CELLS := 80
+const TILE_SIDE := TILE_CELLS + 1
 const TILE_M := TILE_CELLS * STEP
 const TILES_PER_SIDE := CELLS / TILE_CELLS
 const TILE_COUNT := TILES_PER_SIDE * TILES_PER_SIDE
-const COLLISION_PIECES := 1
+const COLLISION_PIECES := TILE_COUNT
 const REGION_COUNT := 4
 const PIECES := REGION_COUNT + COLLISION_PIECES
 const TILES_PER_FRAME := 5
@@ -915,7 +916,7 @@ static func _build_piece_state(p: int, state: BuildState) -> void:
 			state.regions[p] = _load_region_bake(state, p) if state.use_region_bake else _build_region_state(state, REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
-		state.collision_tiles[index] = _build_heightmap_state(state)
+		state.collision_tiles[index] = _build_heightmap_tile_state(state, index % TILES_PER_SIDE, index / TILES_PER_SIDE)
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		state.lock.lock()
 		state.worker_pieces += 1
@@ -1082,65 +1083,89 @@ static func _outside_state(state: BuildState, x: int, z: int) -> float:
 	return state.apron[start + ia] if ia < left else state.apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
 
 
-static func _build_heightmap_state(state: BuildState) -> CollisionTile:
+static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> CollisionTile:
+	var i0 := tx * TILE_CELLS
+	var j0 := ty * TILE_CELLS
 	var h := state.heights
-	var data := h.duplicate()
+	var data := PackedFloat32Array()
+	data.resize(TILE_SIDE * TILE_SIDE)
 	var lo := INF
 	var hi := -INF
-	for v in h:
-		if v < lo:
-			lo = v
-		if v > hi:
-			hi = v
+	for lj in TILE_SIDE:
+		if (lj & 15) == 0 and state.cancel.is_stopped():
+			return null
+		var src := (j0 + lj) * SIDE + i0
+		var dst := lj * TILE_SIDE
+		for li in TILE_SIDE:
+			var v := h[src + li]
+			data[dst + li] = v
+			if v < lo:
+				lo = v
+			if v > hi:
+				hi = v
 	if lo > hi:
 		lo = 0.0
 		hi = 0.0
 	var collar := PackedVector3Array()
 	if not state.hole_cells.is_empty():
-		var nan_v := PackedByteArray()
-		nan_v.resize(SIDE * SIDE)
-		var touched := {}
+		var tile_holes: Array[int] = []
 		for hc in state.hole_cells:
 			var ci := hc % CELLS
 			var cj := hc / CELLS
-			var v0 := cj * SIDE + ci
-			nan_v[v0] = 1
-			nan_v[v0 + 1] = 1
-			nan_v[v0 + SIDE] = 1
-			nan_v[v0 + SIDE + 1] = 1
-			data[v0] = NAN
-			data[v0 + 1] = NAN
-			data[v0 + SIDE] = NAN
-			data[v0 + SIDE + 1] = NAN
-			for dj in range(-1, 2):
-				var nj := cj + dj
-				if nj < 0 or nj >= CELLS:
+			if ci >= i0 and ci < i0 + TILE_CELLS and cj >= j0 and cj < j0 + TILE_CELLS:
+				tile_holes.append(hc)
+		if not tile_holes.is_empty():
+			var nan_v := PackedByteArray()
+			nan_v.resize(TILE_SIDE * TILE_SIDE)
+			var touched := {}
+			for hc in tile_holes:
+				var ci := hc % CELLS
+				var cj := hc / CELLS
+				var li := ci - i0
+				var lj := cj - j0
+				var v0 := lj * TILE_SIDE + li
+				nan_v[v0] = 1
+				nan_v[v0 + 1] = 1
+				nan_v[v0 + TILE_SIDE] = 1
+				nan_v[v0 + TILE_SIDE + 1] = 1
+				data[v0] = NAN
+				data[v0 + 1] = NAN
+				data[v0 + TILE_SIDE] = NAN
+				data[v0 + TILE_SIDE + 1] = NAN
+				for dj in range(-1, 2):
+					var nj := cj + dj
+					if nj < j0 or nj >= j0 + TILE_CELLS:
+						continue
+					for di in range(-1, 2):
+						var ni := ci + di
+						if ni >= i0 and ni < i0 + TILE_CELLS and state.holes[nj * CELLS + ni] == 0:
+							touched[nj * CELLS + ni] = true
+			for tc: int in touched:
+				var ci := tc % CELLS
+				var cj := tc / CELLS
+				var li := ci - i0
+				var lj := cj - j0
+				var v0 := lj * TILE_SIDE + li
+				if nan_v[v0] == 0 and nan_v[v0 + 1] == 0 and nan_v[v0 + TILE_SIDE] == 0 and nan_v[v0 + TILE_SIDE + 1] == 0:
 					continue
-				for di in range(-1, 2):
-					var ni := ci + di
-					if ni >= 0 and ni < CELLS and state.holes[nj * CELLS + ni] == 0:
-						touched[nj * CELLS + ni] = true
-		for tc: int in touched:
-			var ci := tc % CELLS
-			var cj := tc / CELLS
-			var a := cj * SIDE + ci
-			if nan_v[a] == 0 and nan_v[a + 1] == 0 and nan_v[a + SIDE] == 0 and nan_v[a + SIDE + 1] == 0:
-				continue
-			var x := -HALF + ci * STEP
-			var z := -HALF + cj * STEP
-			var va := Vector3(x, h[a], z)
-			var vb := Vector3(x + STEP, h[a + 1], z)
-			var vc := Vector3(x, h[a + SIDE], z + STEP)
-			var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
-			collar.append(va)
-			collar.append(vb)
-			collar.append(vc)
-			collar.append(vb)
-			collar.append(vd)
-			collar.append(vc)
-	var span := float(CELLS)
+				var a := cj * SIDE + ci
+				var x := -HALF + ci * STEP
+				var z := -HALF + cj * STEP
+				var va := Vector3(x, h[a], z)
+				var vb := Vector3(x + STEP, h[a + 1], z)
+				var vc := Vector3(x, h[a + SIDE], z + STEP)
+				var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
+				collar.append(va)
+				collar.append(vb)
+				collar.append(vc)
+				collar.append(vb)
+				collar.append(vd)
+				collar.append(vc)
+	var cx := -HALF + (float(tx) + 0.5) * TILE_M
+	var cz := -HALF + (float(ty) + 0.5) * TILE_M
+	var span := float(TILE_CELLS)
 	var local_bounds := AABB(Vector3(-span * 0.5, lo, -span * 0.5), Vector3(span, maxf(hi - lo, 0.001), span))
-	return CollisionTile.new(SIDE, SIDE, data, Vector3.ZERO, local_bounds, collar)
+	return CollisionTile.new(TILE_SIDE, TILE_SIDE, data, Vector3(cx, 0.0, cz), local_bounds, collar)
 
 
 func _attach_step(deadline: int) -> void:
@@ -1283,7 +1308,7 @@ func _add_tile(t: int) -> void:
 	else:
 		group = _holder(tile)
 	var body := StaticBody3D.new()
-	body.name = "GroundHeightMap"
+	body.name = "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
 	for h in group:
 		body.add_child(h)
 	_tiles_root.add_child(body)
@@ -1296,19 +1321,14 @@ func _add_tile(t: int) -> void:
 
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
 	var started := Time.get_ticks_usec()
-	if tiles.is_empty() or heights.size() != SIDE * SIDE or radius_m <= 0.0:
-		return {"usec": 0, "vertices": 0, "shapes": 0, "mode": "option_a_801"}
+	if tiles.size() != TILE_COUNT or heights.size() != SIDE * SIDE or radius_m <= 0.0:
+		return {"usec": 0, "vertices": 0, "shapes": 0, "mode": "option_b_100x81"}
 	var i0 := maxi(0, floori((center.x - radius_m + HALF) / STEP))
 	var i1 := mini(CELLS, ceili((center.x + radius_m + HALF) / STEP))
 	var j0 := maxi(0, floori((center.y - radius_m + HALF) / STEP))
 	var j1 := mini(CELLS, ceili((center.y + radius_m + HALF) / STEP))
 	var r2 := radius_m * radius_m
 	var changed := 0
-	var hm := (tiles[0].get_child(0) as CollisionShape3D).shape as HeightMapShape3D
-	var old_bounds := ShapeBounds.of(hm)
-	var min_y := old_bounds.position.y
-	var max_y := old_bounds.end.y
-	var data := hm.map_data
 	for j in range(j0, j1 + 1):
 		var z := -HALF + j * STEP
 		var dz := z - center.y
@@ -1321,13 +1341,46 @@ func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictiona
 			var k := j * SIDE + i
 			var drop := depth_m * 0.5 * (1.0 + cos(PI * sqrt(d2) / radius_m))
 			heights[k] -= drop
-			if not is_nan(data[k]):
-				data[k] = heights[k]
-				min_y = minf(min_y, heights[k])
-				max_y = maxf(max_y, heights[k])
 			changed += 1
-	if changed > 0:
-		hm.map_data = data
-		ShapeBounds.remember(hm, AABB(Vector3(old_bounds.position.x, min_y, old_bounds.position.z),
-				Vector3(old_bounds.size.x, maxf(max_y - min_y, 0.001), old_bounds.size.z)))
-	return {"usec": Time.get_ticks_usec() - started, "vertices": changed, "shapes": 1 if changed > 0 else 0, "mode": "option_a_801"}
+	if changed == 0:
+		return {"usec": Time.get_ticks_usec() - started, "vertices": 0, "shapes": 0, "mode": "option_b_100x81"}
+	var tx0 := clampi(maxi(i0 - 1, 0) / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var tx1 := clampi(i1 / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var ty0 := clampi(maxi(j0 - 1, 0) / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var ty1 := clampi(j1 / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var shapes_rebuilt := 0
+	for ty in range(ty0, ty1 + 1):
+		var tj0 := ty * TILE_CELLS
+		var lj_lo := maxi(0, j0 - tj0)
+		var lj_hi := mini(TILE_CELLS, j1 - tj0)
+		for tx in range(tx0, tx1 + 1):
+			var ti0 := tx * TILE_CELLS
+			var li_lo := maxi(0, i0 - ti0)
+			var li_hi := mini(TILE_CELLS, i1 - ti0)
+			var hm := (tiles[ty * TILES_PER_SIDE + tx].get_child(0) as CollisionShape3D).shape as HeightMapShape3D
+			var old_bounds := ShapeBounds.of(hm)
+			var min_y := old_bounds.position.y
+			var max_y := old_bounds.end.y
+			var data := hm.map_data
+			var touched := false
+			for lj in range(lj_lo, lj_hi + 1):
+				var gj := tj0 + lj
+				var dz := (-HALF + gj * STEP) - center.y
+				for li in range(li_lo, li_hi + 1):
+					var gi := ti0 + li
+					var dx := (-HALF + gi * STEP) - center.x
+					if dx * dx + dz * dz >= r2:
+						continue
+					var lk := lj * TILE_SIDE + li
+					if not is_nan(data[lk]):
+						var hv := heights[gj * SIDE + gi]
+						data[lk] = hv
+						min_y = minf(min_y, hv)
+						max_y = maxf(max_y, hv)
+						touched = true
+			if touched:
+				hm.map_data = data
+				ShapeBounds.remember(hm, AABB(Vector3(old_bounds.position.x, min_y, old_bounds.position.z),
+						Vector3(old_bounds.size.x, maxf(max_y - min_y, 0.001), old_bounds.size.z)))
+				shapes_rebuilt += 1
+	return {"usec": Time.get_ticks_usec() - started, "vertices": changed, "shapes": shapes_rebuilt, "mode": "option_b_100x81"}
