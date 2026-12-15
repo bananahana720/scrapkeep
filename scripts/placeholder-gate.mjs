@@ -218,11 +218,11 @@ export function cosmeticRows(source) {
   return rows;
 }
 
-export function cosmeticsWithoutArt(rows, assetPaths, fileExists, pending = []) {
+export function cosmeticsWithoutArt(rows, knownAssetPaths, fileExists, pending = []) {
   return rows
     .filter((row) => row.slot !== "paint" && !pending.includes(row.id))
     .flatMap((row) => {
-      const target = assetPaths[row.asset];
+      const target = knownAssetPaths[row.asset];
       if (!row.asset)
         return [
           { kind: "cosmetic", where: row.id, what: `${row.slot} "${row.name}" names no asset` },

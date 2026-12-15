@@ -212,18 +212,18 @@ export function classifyFailure(test, soloResults, ledgerRows, evidence = null, 
       : carried;
   const loadCanExplain = unnamed.every((word) => word === TIME_OUT);
   if ((call.call === "new-red" || call.call === "mismatch") && evidence && loadCanExplain) {
-    const failed = evidence.runs.filter((_, index) => !soloResults[index]);
+    const failedRuns = evidence.runs.filter((_, index) => !soloResults[index]);
     const line = evidence.threads * SUSPECT_LOAD_FACTOR;
     if (
-      failed.length > 0 &&
-      failed.every((run) => run.timedOut && run.failLines === 0) &&
-      failed.some((run) => run.load > line)
+      failedRuns.length > 0 &&
+      failedRuns.every((entry) => entry.timedOut && entry.failLines === 0) &&
+      failedRuns.some((entry) => entry.load > line)
     ) {
-      const peak = Math.max(...failed.map((run) => run.load));
+      const peak = Math.max(...failedRuns.map((entry) => entry.load));
       return {
         ...call,
         call: "suspect-load",
-        note: `${failed.length} solo run(s) timed out with no failing check, one at load ${peak} on ${evidence.threads} threads; rerun alone on a quiet machine with retime`,
+        note: `${failedRuns.length} solo run(s) timed out with no failing check, one at load ${peak} on ${evidence.threads} threads; rerun alone on a quiet machine with retime`,
       };
     }
   }
@@ -288,19 +288,21 @@ export function failedChecks(text) {
 }
 
 export function whatFailed(runs, platform = process.platform) {
-  const failed = runs.filter((run) => !run.ok);
+  const failed = runs.filter((entry) => !entry.ok);
   const labels = [];
-  for (const run of failed) {
-    for (const label of run.text === null ? ["a failed run left no log"] : failedChecks(run.text))
+  for (const entry of failed) {
+    for (const label of entry.text === null
+      ? ["a failed run left no log"]
+      : failedChecks(entry.text))
       if (!labels.includes(label)) labels.push(label);
   }
   return {
     labels,
-    timedOut: failed.some((run) => run.timedOut),
+    timedOut: failed.some((entry) => entry.timedOut),
     errorLine: failed.some(
-      (run) =>
-        run.text !== null &&
-        /^(?:SCRIPT ERROR|ERROR)\b/m.test(withoutTeardownNoise(run.text, platform)),
+      (entry) =>
+        entry.text !== null &&
+        /^(?:SCRIPT ERROR|ERROR)\b/m.test(withoutTeardownNoise(entry.text, platform)),
     ),
   };
 }
@@ -677,8 +679,8 @@ export async function retime({
   save();
   const step = stepper(state, save, refuse, load);
   for (const test of tests) {
-    for (let run = 1; run <= runs; run++) {
-      const name = `retime-${test}-${run}`;
+    for (let attempt = 1; attempt <= runs; attempt++) {
+      const name = `retime-${test}-${attempt}`;
       if (!state.steps[name]) {
         let polls = 0;
         while (load() > maxLoad) {
@@ -691,7 +693,7 @@ export async function retime({
           await sleep(QUIET_POLL_MS);
         }
       }
-      await step(name, () => runSolo(test, run));
+      await step(name, () => runSolo(test, attempt));
     }
   }
   refuse();
@@ -764,9 +766,9 @@ async function runRetime(options) {
   refuse();
   const threads = os.availableParallelism();
   const env = withGodotBin(godot, process.env);
-  const runSolo = async (test, run) => {
-    const name = `retime-${test}-${run}`;
-    const logDir = `logs-${test}-${run}`;
+  const runSolo = async (test, attempt) => {
+    const name = `retime-${test}-${attempt}`;
+    const logDir = `logs-${test}-${attempt}`;
     await runToFile(
       process.execPath,
       smokeArgs(options.bots, [test], { noBatch: true }),

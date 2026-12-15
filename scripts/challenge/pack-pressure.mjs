@@ -159,7 +159,8 @@ async function run() {
           logFile: path.join(jd, "log.txt"),
         });
         const row = parseNdjson(read(path.join(out, "bots.ndjson"))).at(-1) ?? null;
-        const { gate, ...rest } = job;
+        const rest = { ...job };
+        delete rest.gate;
         appendFileSync(
           runsFile,
           JSON.stringify({

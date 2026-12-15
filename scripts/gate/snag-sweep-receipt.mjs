@@ -332,12 +332,12 @@ export function produce({ damPath, flumePath, controlLogPath, head, platform = p
   try {
     dam = JSON.parse(readFileSync(damPath, "utf8"));
   } catch (e) {
-    throw new Error(`cannot parse --dam JSON (${damPath}): ${e?.message ?? e}`);
+    throw new Error(`cannot parse --dam JSON (${damPath}): ${e?.message ?? e}`, { cause: e });
   }
   try {
     flume = JSON.parse(readFileSync(flumePath, "utf8"));
   } catch (e) {
-    throw new Error(`cannot parse --flume JSON (${flumePath}): ${e?.message ?? e}`);
+    throw new Error(`cannot parse --flume JSON (${flumePath}): ${e?.message ?? e}`, { cause: e });
   }
   const controlLog = readFileSync(controlLogPath, "utf8");
   return evaluate({ dam, flume, controlLog, head, platform });

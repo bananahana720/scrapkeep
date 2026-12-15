@@ -65,10 +65,10 @@ export function sync(to, sources) {
 
 export function defaultSources(repo, home = os.homedir()) {
   const common = gitExec(["rev-parse", "--git-common-dir"], { cwd: repo });
-  const main = path.resolve(repo, common, "..");
+  const mainRepo = path.resolve(repo, common, "..");
   const scratch = path.join(home, "scratch");
   return [
-    path.join(main, MUSIC),
+    path.join(mainRepo, MUSIC),
     path.join(scratch, "w46", "music_ace-v2"),
     path.join(scratch, "w33", "music_ace-full"),
     path.join(scratch, "w19", "music_ace-full"),

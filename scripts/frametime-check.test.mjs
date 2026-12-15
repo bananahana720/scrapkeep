@@ -567,9 +567,9 @@ test("an engine reading says whether it measured a packed build and on what cach
 });
 
 test("--home reuses an existing scratch HOME under artifacts/local and refuses any other folder", async () => {
-  const { engineHome, parseArgs } = await import("./frametime-check.mjs");
-  assert.equal(parseArgs(["--home=/l/run/home"]).home, "/l/run/home");
-  assert.equal(parseArgs([]).home, null);
+  const { engineHome, parseArgs: parseFrametimeArgs } = await import("./frametime-check.mjs");
+  assert.equal(parseFrametimeArgs(["--home=/l/run/home"]).home, "/l/run/home");
+  assert.equal(parseFrametimeArgs([]).home, null);
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "home-")));
   const local = path.join(base, "local");
   const kept = path.join(local, "frametime/a/home");

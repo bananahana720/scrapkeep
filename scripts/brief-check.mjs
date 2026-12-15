@@ -69,7 +69,7 @@ export function loadSpecs(dir) {
     try {
       raw = JSON.parse(readFileSync(full, "utf8"));
     } catch (error) {
-      specs.push({ id: name, _file: full, _parseError: error.message });
+      specs.push({ id: name, _file: full, parseError: error.message });
       continue;
     }
     specs.push({ ...applyDefaults(raw), id: raw.id ?? name, _file: full });
@@ -136,8 +136,8 @@ export function checkSpec(rawSpec, options = {}) {
   const unchecked = [];
   const id = rawSpec.id;
   const find = (code, field, message) => findings.push({ code, id, field, message });
-  if (rawSpec._parseError) {
-    find("BAD_SPEC", "(file)", `not valid JSON: ${rawSpec._parseError}`);
+  if (rawSpec.parseError) {
+    find("BAD_SPEC", "(file)", `not valid JSON: ${rawSpec.parseError}`);
     return { findings, unchecked };
   }
   const spec = applyDefaults(rawSpec);

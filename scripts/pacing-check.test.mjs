@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -194,18 +194,22 @@ test("a skipper that finds a secret fails the target", () => {
 
 test("readRows reads a folder and its children, and the report names the verdict", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "pacing-"));
-  mkdirSync(path.join(dir, "skipper-tarn-1"));
-  writeFileSync(path.join(dir, "bots.ndjson"), `${JSON.stringify(row())}\n`);
-  writeFileSync(
-    path.join(dir, "skipper-tarn-1", "bots.ndjson"),
-    `${JSON.stringify(row({ seed: 2 }))}\n\n`,
-  );
-  const rows = readRows([dir]);
-  assert.equal(rows.length, 2);
-  const report = renderMarkdown(evaluate(budget, rows, "floor"));
-  assert.match(report, /Verdict: FAIL/);
-  assert.match(report, /reach Brindle's rout \| completionist \| 0\/0/);
-  assert.match(renderMarkdown(evaluate(budget, [], "floor")), /NOTHING MEASURED/);
+  try {
+    mkdirSync(path.join(dir, "skipper-tarn-1"));
+    writeFileSync(path.join(dir, "bots.ndjson"), `${JSON.stringify(row())}\n`);
+    writeFileSync(
+      path.join(dir, "skipper-tarn-1", "bots.ndjson"),
+      `${JSON.stringify(row({ seed: 2 }))}\n\n`,
+    );
+    const rows = readRows([dir]);
+    assert.equal(rows.length, 2);
+    const report = renderMarkdown(evaluate(budget, rows, "floor"));
+    assert.match(report, /Verdict: FAIL/);
+    assert.match(report, /reach Brindle's rout \| completionist \| 0\/0/);
+    assert.match(renderMarkdown(evaluate(budget, [], "floor")), /NOTHING MEASURED/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("buildJobs plays every policy, pilot and seed with the budget's flags", () => {
@@ -238,7 +242,11 @@ test("a launched run that wrote no row counts against reach", () => {
 
 test("readRows reads a folder named twice once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "pacing-"));
-  mkdirSync(path.join(dir, "a"));
-  writeFileSync(path.join(dir, "a", "bots.ndjson"), `${JSON.stringify(row())}\n`);
-  assert.equal(readRows([dir, path.join(dir, "a")]).length, 1);
+  try {
+    mkdirSync(path.join(dir, "a"));
+    writeFileSync(path.join(dir, "a", "bots.ndjson"), `${JSON.stringify(row())}\n`);
+    assert.equal(readRows([dir, path.join(dir, "a")]).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

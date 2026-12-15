@@ -9,23 +9,19 @@ import { gitLines } from "../lib/git.mjs";
 
 const root = REPO_ROOT;
 const FORMAT_ROOT_DIRS = [
-  "src",
-  "server",
   "scripts",
   "tests",
   "tools",
   "project-guide/handoff/sitting-kit",
   ".agents/hooks",
-  ".agents/skills",
 ];
 const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "fixtures"]);
 const JS_FILE =
-  /^(?:src|server|scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks|\.agents\/skills)\/(?!fixtures\/).*\.(?:js|mjs|cjs)$|^vite\.config\.js$/;
+  /^(?:scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks)\/(?!fixtures\/).*\.(?:js|mjs|cjs)$/;
 
 export function allFormatTargets(cwd = root) {
   const found = [];
-  if (existsSync(path.join(cwd, "vite.config.js"))) found.push("vite.config.js");
   for (const relDir of FORMAT_ROOT_DIRS) {
     const absDir = path.join(cwd, relDir);
     if (!existsSync(absDir)) continue;
@@ -56,7 +52,7 @@ export function changedFilesSince(baseRef, { cwd = root, spawn = spawnSync } = {
       },
     );
   } catch (error) {
-    throw new Error(`git diff against ${baseRef} failed: ${error.message}`);
+    throw new Error(`git diff against ${baseRef} failed: ${error.message}`, { cause: error });
   }
 }
 

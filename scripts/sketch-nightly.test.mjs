@@ -76,8 +76,8 @@ test("nightly launches bot-tier tests with their smoke marker caps", async () =>
     mkdirSync(path.join(directory, "tests"));
     for (const [name, source] of Object.entries(sources))
       writeFileSync(path.join(directory, "tests", name), source);
-    const options = parseArgs(["--runs", "1"]);
-    const plan = buildPlan(options, {
+    const runOpts = parseArgs(["--runs", "1"]);
+    const plan = buildPlan(runOpts, {
       directory,
       scripts: Object.keys(sources).map((name) => `res://tests/${name}`),
       baseline: {},
@@ -86,7 +86,7 @@ test("nightly launches bot-tier tests with their smoke marker caps", async () =>
     }).filter((step) => step.kind === "test");
     assert.equal(plan.find((step) => step.script === "res://tests/bots.gd").timeout_ms, 900_000);
     const launches = {};
-    await runNightly(options, {
+    await runNightly(runOpts, {
       plan,
       git,
       startedAt,
@@ -486,7 +486,7 @@ test("artifact validation rejects missing seeds and hard fuzz violations", async
     const rows = Array.from({ length: 200 }, (_, i) => ({
       seed: i + 1,
       ticks: 8100,
-      natural: Array.from({ length: 12 }, (_, k) => `trigger${k}`),
+      natural: [...Array(12).keys()].map((k) => `trigger${k}`),
       injected: [],
       anomalies: [],
     }));

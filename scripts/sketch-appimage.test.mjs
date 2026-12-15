@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -59,12 +67,16 @@ test("newestTarball picks the most recently written export and ignores other fil
     "notes.txt",
   ];
   const dir = mkdtempSync(path.join(os.tmpdir(), "appimage-newest-"));
-  assert.equal(newestTarball(dir), null);
-  assert.equal(newestTarball(path.join(dir, "missing")), null);
-  assert.equal(
-    newestTarball(dir, list, (file) => times["/e/" + path.basename(file)] ?? 0),
-    path.join(dir, "scrapkeep-core-loop-bbbbbbb.tar.gz"),
-  );
+  try {
+    assert.equal(newestTarball(dir), null);
+    assert.equal(newestTarball(path.join(dir, "missing")), null);
+    assert.equal(
+      newestTarball(dir, list, (file) => times["/e/" + path.basename(file)] ?? 0),
+      path.join(dir, "scrapkeep-core-loop-bbbbbbb.tar.gz"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the desktop entry names the game, its icon, main/sitting loop parity and the Game category", () => {
@@ -201,78 +213,89 @@ test("installPaths puts the AppImage, icon and app-menu entry under the data hom
   ]);
 });
 
-function fakeExport() {
+async function withFakeExport(fn) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "appimage-build-"));
-  const stage = path.join(dir, "stage", "scrapkeep-core-loop-abcdef1");
-  mkdirSync(path.join(stage, "music_ace/spillway"), { recursive: true });
-  writeFileSync(path.join(stage, EXECUTABLE), '#!/bin/sh\necho game "$@"\n');
-  writeFileSync(path.join(stage, "music_ace/spillway/manifest.json"), "{}\n");
-  writeFileSync(path.join(stage, "BUILD.txt"), "commit: abc\n");
-  const tarball = path.join(dir, "scrapkeep-core-loop-abcdef1.tar.gz");
-  const tar = spawnSync("tar", ["-czf", tarball, "-C", path.dirname(stage), path.basename(stage)]);
-  assert.equal(tar.status, 0, String(tar.stderr));
-  const tool = path.join(dir, "fake-appimagetool");
-  writeFileSync(
-    tool,
-    '#!/bin/sh\necho "$@" > "$(dirname "$0")/tool-args"\necho "$ARCH" > "$(dirname "$0")/tool-arch"\nprintf image > "$3"\n',
-    { mode: 0o755 },
-  );
-  return { dir, tarball, tool };
+  try {
+    const stage = path.join(dir, "stage", "scrapkeep-core-loop-abcdef1");
+    mkdirSync(path.join(stage, "music_ace/spillway"), { recursive: true });
+    writeFileSync(path.join(stage, EXECUTABLE), '#!/bin/sh\necho game "$@"\n');
+    writeFileSync(path.join(stage, "music_ace/spillway/manifest.json"), "{}\n");
+    writeFileSync(path.join(stage, "BUILD.txt"), "commit: abc\n");
+    const tarball = path.join(dir, "scrapkeep-core-loop-abcdef1.tar.gz");
+    const tar = spawnSync("tar", [
+      "-czf",
+      tarball,
+      "-C",
+      path.dirname(stage),
+      path.basename(stage),
+    ]);
+    assert.equal(tar.status, 0, String(tar.stderr));
+    const tool = path.join(dir, "fake-appimagetool");
+    writeFileSync(
+      tool,
+      '#!/bin/sh\necho "$@" > "$(dirname "$0")/tool-args"\necho "$ARCH" > "$(dirname "$0")/tool-arch"\nprintf image > "$3"\n',
+      { mode: 0o755 },
+    );
+    return await fn({ dir, tarball, tool });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test("buildAppImage lays out the AppDir, packs it and installs the app-menu entry", async () => {
-  const { dir, tarball, tool } = fakeExport();
-  const home = path.join(dir, "home");
-  const result = await buildAppImage({
-    tarball,
-    appimagetool: tool,
-    env: { PATH: process.env.PATH },
-    home,
-    log: () => {},
-  });
-  const appDir = path.join(dir, "Scrapkeep-abcdef1-x86_64.AppDir");
-  assert.equal(result.appDir, appDir);
-  assert.equal(result.output, path.join(dir, "Scrapkeep-abcdef1-x86_64.AppImage"));
-  assert.ok(statSync(path.join(appDir, "usr/lib/scrapkeep", EXECUTABLE)).mode & 0o100);
-  assert.ok(existsSync(path.join(appDir, "usr/lib/scrapkeep/music_ace/spillway/manifest.json")));
-  assert.ok(statSync(path.join(appDir, "AppRun")).mode & 0o100);
-  const loopArgs = SITTING_LOOP_FLAGS.join(" ");
-  assert.match(
-    readFileSync(path.join(appDir, "scrapkeep.desktop"), "utf8"),
-    new RegExp(`^Exec=scrapkeep -- ${loopArgs}$`, "m"),
-  );
-  assert.ok(existsSync(path.join(appDir, "scrapkeep.svg")));
-  assert.ok(existsSync(path.join(appDir, ".DirIcon")));
-  assert.equal(
-    readFileSync(path.join(dir, "tool-args"), "utf8").trim(),
-    `--no-appstream ${appDir} ${result.output}`,
-  );
-  assert.equal(readFileSync(path.join(dir, "tool-arch"), "utf8").trim(), "x86_64");
+  await withFakeExport(async ({ dir, tarball, tool }) => {
+    const home = path.join(dir, "home");
+    const result = await buildAppImage({
+      tarball,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH },
+      home,
+      log: () => {},
+    });
+    const appDir = path.join(dir, "Scrapkeep-abcdef1-x86_64.AppDir");
+    assert.equal(result.appDir, appDir);
+    assert.equal(result.output, path.join(dir, "Scrapkeep-abcdef1-x86_64.AppImage"));
+    assert.ok(statSync(path.join(appDir, "usr/lib/scrapkeep", EXECUTABLE)).mode & 0o100);
+    assert.ok(existsSync(path.join(appDir, "usr/lib/scrapkeep/music_ace/spillway/manifest.json")));
+    assert.ok(statSync(path.join(appDir, "AppRun")).mode & 0o100);
+    const loopArgs = SITTING_LOOP_FLAGS.join(" ");
+    assert.match(
+      readFileSync(path.join(appDir, "scrapkeep.desktop"), "utf8"),
+      new RegExp(`^Exec=scrapkeep -- ${loopArgs}$`, "m"),
+    );
+    assert.ok(existsSync(path.join(appDir, "scrapkeep.svg")));
+    assert.ok(existsSync(path.join(appDir, ".DirIcon")));
+    assert.equal(
+      readFileSync(path.join(dir, "tool-args"), "utf8").trim(),
+      `--no-appstream ${appDir} ${result.output}`,
+    );
+    assert.equal(readFileSync(path.join(dir, "tool-arch"), "utf8").trim(), "x86_64");
 
-  const run = spawnSync(path.join(appDir, "AppRun"), ["--", "--profile=sitting"], {
-    encoding: "utf8",
-    env: { APPDIR: appDir },
-  });
-  assert.equal(run.stdout.trim(), "game -- --profile=sitting");
+    const run = spawnSync(path.join(appDir, "AppRun"), ["--", "--profile=sitting"], {
+      encoding: "utf8",
+      env: { APPDIR: appDir },
+    });
+    assert.equal(run.stdout.trim(), "game -- --profile=sitting");
 
-  const share = path.join(home, ".local/share");
-  assert.equal(readFileSync(path.join(share, "scrapkeep/Scrapkeep.AppImage"), "utf8"), "image");
-  assert.ok(statSync(path.join(share, "scrapkeep/Scrapkeep.AppImage")).mode & 0o100);
-  assert.ok(existsSync(path.join(share, "icons/hicolor/scalable/apps/scrapkeep.svg")));
-  const entry = readFileSync(path.join(share, "applications/scrapkeep.desktop"), "utf8");
-  assert.match(
-    entry,
-    new RegExp(
-      `^Exec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage -- ${loopArgs}$`,
-      "m",
-    ),
-  );
-  assert.match(
-    entry,
-    new RegExp(`^TryExec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage$`, "m"),
-  );
-  assert.match(entry, /^Categories=Game;ActionGame;$/m);
-  assert.ok(statSync(path.join(appDir, "usr/bin/scrapkeep-install")).mode & 0o100);
+    const share = path.join(home, ".local/share");
+    assert.equal(readFileSync(path.join(share, "scrapkeep/Scrapkeep.AppImage"), "utf8"), "image");
+    assert.ok(statSync(path.join(share, "scrapkeep/Scrapkeep.AppImage")).mode & 0o100);
+    assert.ok(existsSync(path.join(share, "icons/hicolor/scalable/apps/scrapkeep.svg")));
+    const entry = readFileSync(path.join(share, "applications/scrapkeep.desktop"), "utf8");
+    assert.match(
+      entry,
+      new RegExp(
+        `^Exec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage -- ${loopArgs}$`,
+        "m",
+      ),
+    );
+    assert.match(
+      entry,
+      new RegExp(`^TryExec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage$`, "m"),
+    );
+    assert.match(entry, /^Categories=Game;ActionGame;$/m);
+    assert.ok(statSync(path.join(appDir, "usr/bin/scrapkeep-install")).mode & 0o100);
+  });
 });
 
 function runImage(appDir, image, dataHome, args) {
@@ -289,103 +312,107 @@ function runImage(appDir, image, dataHome, args) {
 }
 
 test("the AppImage installs and uninstalls itself with --install and --uninstall, keeping saves", async () => {
-  const { dir, tarball, tool } = fakeExport();
-  const { appDir, output } = await buildAppImage({
-    tarball,
-    install: false,
-    appimagetool: tool,
-    env: { PATH: process.env.PATH },
-    log: () => {},
+  await withFakeExport(async ({ dir, tarball, tool }) => {
+    const { appDir, output } = await buildAppImage({
+      tarball,
+      install: false,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH },
+      log: () => {},
+    });
+    const dataHome = path.join(dir, "a b", "share");
+    const install = runImage(appDir, output, dataHome, ["--install"]);
+    assert.equal(install.status, 0, install.stderr);
+    assert.doesNotMatch(install.stdout, /^game/m);
+    const app = path.join(dataHome, "scrapkeep/Scrapkeep.AppImage");
+    assert.equal(readFileSync(app, "utf8"), "image");
+    const entry = readFileSync(path.join(dataHome, "applications/scrapkeep.desktop"), "utf8");
+    const loopArgs = SITTING_LOOP_FLAGS.join(" ");
+    assert.ok(entry.includes(`\nExec="${app}" -- ${loopArgs}\nTryExec=${app}\n`), entry);
+    assert.match(entry, /^Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;$/m);
+    assert.ok(
+      entry.includes(`\nExec="${app}" -- --profile=sitting-earned --final-world=last\n`),
+      entry,
+    );
+    assert.ok(entry.endsWith(`\nExec="${app}" -- --profile=sitting --final-world=last\n`), entry);
+    assert.equal(entry.match(/^TryExec=/gm).length, 1);
+    assert.match(entry, /^Name=Scrapkeep$/m);
+    assert.match(entry, new RegExp(`^StartupWMClass=${WM_CLASS}$`, "m"));
+    assert.match(entry, /^StartupNotify=true$/m);
+    assert.ok(existsSync(path.join(dataHome, "icons/hicolor/scalable/apps/scrapkeep.svg")));
+
+    const again = runImage(appDir, app, dataHome, ["--install"]);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(readFileSync(app, "utf8"), "image");
+
+    const saves = path.join(dataHome, "godot/app_userdata/core-loop");
+    mkdirSync(saves, { recursive: true });
+    writeFileSync(path.join(saves, "profile.json"), "{}");
+    const remove = runImage(appDir, output, dataHome, ["--uninstall"]);
+    assert.equal(remove.status, 0, remove.stderr);
+    assert.match(remove.stdout, /saves and settings are kept/);
+    for (const gone of [
+      "scrapkeep",
+      "applications/scrapkeep.desktop",
+      "icons/hicolor/scalable/apps/scrapkeep.svg",
+    ])
+      assert.ok(!existsSync(path.join(dataHome, gone)), gone);
+    assert.ok(existsSync(path.join(saves, "profile.json")));
   });
-  const dataHome = path.join(dir, "a b", "share");
-  const install = runImage(appDir, output, dataHome, ["--install"]);
-  assert.equal(install.status, 0, install.stderr);
-  assert.doesNotMatch(install.stdout, /^game/m);
-  const app = path.join(dataHome, "scrapkeep/Scrapkeep.AppImage");
-  assert.equal(readFileSync(app, "utf8"), "image");
-  const entry = readFileSync(path.join(dataHome, "applications/scrapkeep.desktop"), "utf8");
-  const loopArgs = SITTING_LOOP_FLAGS.join(" ");
-  assert.ok(entry.includes(`\nExec="${app}" -- ${loopArgs}\nTryExec=${app}\n`), entry);
-  assert.match(entry, /^Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;$/m);
-  assert.ok(
-    entry.includes(`\nExec="${app}" -- --profile=sitting-earned --final-world=last\n`),
-    entry,
-  );
-  assert.ok(entry.endsWith(`\nExec="${app}" -- --profile=sitting --final-world=last\n`), entry);
-  assert.equal(entry.match(/^TryExec=/gm).length, 1);
-  assert.match(entry, /^Name=Scrapkeep$/m);
-  assert.match(entry, new RegExp(`^StartupWMClass=${WM_CLASS}$`, "m"));
-  assert.match(entry, /^StartupNotify=true$/m);
-  assert.ok(existsSync(path.join(dataHome, "icons/hicolor/scalable/apps/scrapkeep.svg")));
-
-  const again = runImage(appDir, app, dataHome, ["--install"]);
-  assert.equal(again.status, 0, again.stderr);
-  assert.equal(readFileSync(app, "utf8"), "image");
-
-  const saves = path.join(dataHome, "godot/app_userdata/core-loop");
-  mkdirSync(saves, { recursive: true });
-  writeFileSync(path.join(saves, "profile.json"), "{}");
-  const remove = runImage(appDir, output, dataHome, ["--uninstall"]);
-  assert.equal(remove.status, 0, remove.stderr);
-  assert.match(remove.stdout, /saves and settings are kept/);
-  for (const gone of [
-    "scrapkeep",
-    "applications/scrapkeep.desktop",
-    "icons/hicolor/scalable/apps/scrapkeep.svg",
-  ])
-    assert.ok(!existsSync(path.join(dataHome, gone)), gone);
-  assert.ok(existsSync(path.join(saves, "profile.json")));
 });
 
 test("--install without an AppImage to copy fails and writes nothing", async () => {
-  const { dir, tarball, tool } = fakeExport();
-  const { appDir } = await buildAppImage({
-    tarball,
-    install: false,
-    appimagetool: tool,
-    env: { PATH: process.env.PATH },
-    log: () => {},
+  await withFakeExport(async ({ dir, tarball, tool }) => {
+    const { appDir } = await buildAppImage({
+      tarball,
+      install: false,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH },
+      log: () => {},
+    });
+    const dataHome = path.join(dir, "share");
+    const run = runImage(appDir, "", dataHome, ["--install"]);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /no AppImage to install/);
+    assert.ok(!existsSync(dataHome));
   });
-  const dataHome = path.join(dir, "share");
-  const run = runImage(appDir, "", dataHome, ["--install"]);
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /no AppImage to install/);
-  assert.ok(!existsSync(dataHome));
 });
 
 test("buildAppImage honours XDG_DATA_HOME and --no-install", async () => {
-  const { dir, tarball, tool } = fakeExport();
-  const dataHome = path.join(dir, "xdg");
-  await buildAppImage({
-    tarball,
-    appimagetool: tool,
-    env: { PATH: process.env.PATH, XDG_DATA_HOME: dataHome },
-    home: "/nonexistent",
-    log: () => {},
+  await withFakeExport(async ({ dir, tarball, tool }) => {
+    const dataHome = path.join(dir, "xdg");
+    await buildAppImage({
+      tarball,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH, XDG_DATA_HOME: dataHome },
+      home: "/nonexistent",
+      log: () => {},
+    });
+    assert.ok(existsSync(path.join(dataHome, "applications/scrapkeep.desktop")));
+    const skipped = await buildAppImage({
+      tarball,
+      install: false,
+      appimagetool: tool,
+      env: { PATH: process.env.PATH, XDG_DATA_HOME: path.join(dir, "none") },
+      log: () => {},
+    });
+    assert.equal(skipped.installed, null);
+    assert.ok(!existsSync(path.join(dir, "none")));
   });
-  assert.ok(existsSync(path.join(dataHome, "applications/scrapkeep.desktop")));
-  const skipped = await buildAppImage({
-    tarball,
-    install: false,
-    appimagetool: tool,
-    env: { PATH: process.env.PATH, XDG_DATA_HOME: path.join(dir, "none") },
-    log: () => {},
-  });
-  assert.equal(skipped.installed, null);
-  assert.ok(!existsSync(path.join(dir, "none")));
 });
 
 test("buildAppImage without appimagetool leaves the AppDir and says how to get the tool", async () => {
-  const { dir, tarball } = fakeExport();
-  await assert.rejects(
-    buildAppImage({ tarball, env: { PATH: "" }, home: path.join(dir, "home"), log: () => {} }),
-    (error) =>
-      error instanceof AppImageError &&
-      /appimagetool not found/.test(error.message) &&
-      /yay -S/.test(error.message),
-  );
-  assert.ok(existsSync(path.join(dir, "Scrapkeep-abcdef1-x86_64.AppDir/AppRun")));
-  assert.ok(!existsSync(path.join(dir, "home/.local/share/applications")));
+  await withFakeExport(async ({ dir, tarball }) => {
+    await assert.rejects(
+      buildAppImage({ tarball, env: { PATH: "" }, home: path.join(dir, "home"), log: () => {} }),
+      (error) =>
+        error instanceof AppImageError &&
+        /appimagetool not found/.test(error.message) &&
+        /yay -S/.test(error.message),
+    );
+    assert.ok(existsSync(path.join(dir, "Scrapkeep-abcdef1-x86_64.AppDir/AppRun")));
+    assert.ok(!existsSync(path.join(dir, "home/.local/share/applications")));
+  });
 });
 
 test("buildAppImage refuses a file that is not a sketch:export tarball", async () => {

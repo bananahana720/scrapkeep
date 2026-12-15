@@ -80,19 +80,19 @@ export function trackedManifests(directory, list = readdirSync, exists = existsS
 
 export function parseArgs(argv) {
   let stemsFrom = null;
-  let winProof = false;
+  let runWinProof = false;
   let bossSmokeOnly = false;
   let selfPlay = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--win-proof") winProof = true;
+    if (arg === "--win-proof") runWinProof = true;
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
     else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
     else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
   }
-  return { stemsFrom, winProof, bossSmokeOnly, selfPlay };
+  return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay };
 }
 
 export function defaultStemsFrom(gitCommonDir) {
@@ -208,8 +208,8 @@ export function buildStamp({
   godot,
   stems,
   stemsFrom,
-  winProof,
-  bossSmoke,
+  winProof: winProofText,
+  bossSmoke: bossSmokeLineText,
   selfPlay = false,
 }) {
   return (
@@ -220,8 +220,8 @@ export function buildStamp({
       "godot: " + godot,
       "stems: " + stems + " from " + stemsFrom,
       ...(selfPlay ? ["self-play pack (tools/ included)"] : []),
-      ...(bossSmoke ? [bossSmoke] : []),
-      winProof ?? "win proof: not run (pass --win-proof)",
+      ...(bossSmokeLineText ? [bossSmokeLineText] : []),
+      winProofText ?? "win proof: not run (pass --win-proof)",
     ].join("\n") + "\n"
   );
 }
@@ -249,7 +249,14 @@ export function resolveBossSmokeGpu({ env = process.env, probe = defaultGpuProbe
   return "1";
 }
 
-export function bossSmokeCommand({ queue, binary, project, boss, crash = false, gpu = "1" }) {
+export function bossSmokeCommand({
+  queue,
+  binary: godotBin,
+  project: projectDir,
+  boss,
+  crash = false,
+  gpu = "1",
+}) {
   return {
     command: queue,
     args: [
@@ -271,7 +278,7 @@ export function bossSmokeCommand({ queue, binary, project, boss, crash = false, 
       "sh",
       "-c",
       'exec "$0" --gpu-index "$SCRAPKEEP_GPU_INDEX" "$@"',
-      binary,
+      godotBin,
       "--rendering-driver",
       "vulkan",
       "--display-driver",
@@ -279,7 +286,7 @@ export function bossSmokeCommand({ queue, binary, project, boss, crash = false, 
       "--audio-driver",
       "Dummy",
       "--path",
-      project,
+      projectDir,
       "--resolution",
       "1280x720",
       "--script",
@@ -331,7 +338,7 @@ export function bossSmokeFailures(boss, output, status, signal = null) {
 const runText = ({ status, signal, wall }) =>
   `${exitText(status, signal)}, ${(wall / 1000).toFixed(1)} s wall`;
 
-export function bossSmokeLine(boss, output, run) {
+export function bossSmokeLine(boss, output, runResult) {
   const lines = output.split("\n");
   const pass = lines.find((line) => line.startsWith(`BOSS_SMOKE boss=${boss} `)) ?? "";
   const ticks = pass.match(/ticks=(\d+)/)?.[1] ?? "?";
@@ -341,21 +348,21 @@ export function bossSmokeLine(boss, output, run) {
     .slice(lines.indexOf(pass) + 1)
     .filter((line) => /^(SCRIPT ERROR|ERROR)\b/.test(line)).length;
   return (
-    `boss smoke ${boss}: PASS, ${runText(run)}, stage ${stage} arena, ${ticks} ticks, Vulkan on ${device}` +
+    `boss smoke ${boss}: PASS, ${runText(runResult)}, stage ${stage} arena, ${ticks} ticks, Vulkan on ${device}` +
     (after > 0 ? `, ${after} teardown error lines` : "")
   );
 }
 
-export function bossSmokeFailLine(boss, failures, run) {
+export function bossSmokeFailLine(boss, failures, runResult) {
   const reasons = failures.map((failure) => failure.slice(`${boss}: `.length));
-  return `boss smoke ${boss}: FAIL, ${runText(run)}: ${reasons.join("; ")}`;
+  return `boss smoke ${boss}: FAIL, ${runText(runResult)}: ${reasons.join("; ")}`;
 }
 
 export function runBossSmoke({
   runner,
   queue,
-  binary,
-  project,
+  binary: godotBin,
+  project: projectDir,
   bosses = BOSS_SMOKE,
   crash = null,
   gpu = "1",
@@ -366,21 +373,25 @@ export function runBossSmoke({
   for (const boss of bosses) {
     const { command, args } = bossSmokeCommand({
       queue,
-      binary,
-      project,
+      binary: godotBin,
+      project: projectDir,
       boss,
       crash: boss === crash,
       gpu,
     });
     const started = now();
     const result = runner(command, args);
-    const run = { status: result.status, signal: result.signal ?? null, wall: now() - started };
+    const runResult = {
+      status: result.status,
+      signal: result.signal ?? null,
+      wall: now() - started,
+    };
     const output = (result.stdout ?? "") + (result.stderr ?? "");
-    const found = bossSmokeFailures(boss, output, result.status, run.signal);
+    const found = bossSmokeFailures(boss, output, result.status, runResult.signal);
     if (found.length > 0) {
       failures.push(...found);
-      lines.push(bossSmokeFailLine(boss, found, run));
-    } else lines.push(bossSmokeLine(boss, output, run));
+      lines.push(bossSmokeFailLine(boss, found, runResult));
+    } else lines.push(bossSmokeLine(boss, output, runResult));
   }
   return { lines, failures };
 }

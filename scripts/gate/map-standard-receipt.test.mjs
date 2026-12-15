@@ -50,7 +50,9 @@ function logs({
   Object.values(POINTS).forEach((measures, i) =>
     MAPS.forEach((m) => add(tests[i % tests.length], m, measures[0])),
   );
-  while (n < PINNED_LINES + extra) add("site_markers_test", MAPS[n % 2], "marker_sight");
+  for (let i = n; i < PINNED_LINES + extra; i += 1) {
+    add("site_markers_test", MAPS[i % 2], "marker_sight");
+  }
   for (const t of tests) {
     out[t].push(`MAPCHECK park_dam report INFO detail`);
     for (let i = 0; i < TESTS[t]; i += 1)

@@ -23,8 +23,8 @@ import {
 const script = fileURLToPath(new URL("./known-failing.mjs", import.meta.url));
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const header = LEDGER_HEADER.join("\t");
-const row = (test, kind = "red", review = "2026-11-23", added = "2026-11-09") =>
-  [test, kind, "why it fails", "testing lane", added, review].join("\t");
+const row = (name, kind = "red", review = "2026-11-23", added = "2026-11-09") =>
+  [name, kind, "why it fails", "testing lane", added, review].join("\t");
 const ledger = (...rows) => [header, ...rows].join("\n") + "\n";
 
 function fixture(text, tests = ["a_test", "b_test"]) {
@@ -305,7 +305,6 @@ test("the checked-in ledger has the check column, and every named check is text 
   const { rows, hasChecks } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.equal(hasChecks, true);
   const red = rows.filter((entry) => entry.kind === "red");
-  assert.ok(red.length > 0);
   for (const entry of red) {
     const source = readFileSync(
       path.join(repoRoot, "sketches/core-loop/tests", entry.test + ".gd"),

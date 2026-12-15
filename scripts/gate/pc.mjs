@@ -327,16 +327,16 @@ function readRuns(text) {
   const runs = new Map();
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
-    const run = JSON.parse(line);
+    const entry = JSON.parse(line);
     runs.set(
       JSON.stringify([
-        run.cell ?? null,
-        run.band ?? null,
-        run.build ?? null,
-        run.seed ?? null,
-        run.attempt ?? null,
+        entry.cell ?? null,
+        entry.band ?? null,
+        entry.build ?? null,
+        entry.seed ?? null,
+        entry.attempt ?? null,
       ]),
-      run,
+      entry,
     );
   }
   return runs;
@@ -1118,7 +1118,7 @@ async function run(options) {
     throw new Error(
       `this checkout is not at ${options.head.slice(0, 8)}; run pc.mjs from a checkout of the head, where the lists are counted`,
     );
-  const { lists, steps } = buildPlan(options);
+  const { steps } = buildPlan(options);
   const head8 = options.head.slice(0, 8);
   const receipts = path.join(options.root, `w${options.wave}-${head8}`);
   const wtDir = path.join(receipts, "wt");

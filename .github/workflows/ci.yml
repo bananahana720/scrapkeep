@@ -41,7 +41,6 @@ jobs:
       lint: ${{ steps.select.outputs.lint }}
       docs: ${{ steps.select.outputs.docs }}
       node: ${{ steps.select.outputs.node }}
-      web: ${{ steps.select.outputs.web }}
       godot: ${{ steps.select.outputs.godot }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
@@ -273,56 +272,6 @@ jobs:
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
-  web-build:
-    name: Browser proof build
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
-    steps:
-      - name: Checkout (shallow, blobless, sparse)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 1
-          fetch-tags: false
-          sparse-checkout: |
-            /index.html
-            /orchard.html
-            /vite.config.js
-            /package.json
-            /package-lock.json
-            /src/
-            /public/
-            /tests/
-            /scripts/check-build.mjs
-            /scripts/ci/
-            /scripts/lib/cli.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
-
-      - name: Build and verify static output (budget 30s)
-        run: |
-          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label vite-build --budget 20 -- npm run build
-          node scripts/ci/check-budget.mjs --label check:build --budget 10 -- npm run check:build
-
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
     needs: changes
@@ -484,7 +433,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, web-build, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -495,7 +444,6 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
-          WEB_RESULT: ${{ needs.web-build.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
         run: |
@@ -508,7 +456,6 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
-            "web-build:$WEB_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do
             name="${pair%%:*}"

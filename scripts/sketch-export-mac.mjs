@@ -93,7 +93,15 @@ export function appExecutable(app, list = readdirSync) {
 }
 
 // quirk: macOS codesign rejects loose data files in Contents/MacOS, so BUILD.txt lives in Contents/Resources.
-export function macBuildStamp({ sha, dirty, stamp, godot, stems, selfPlay, boot = null }) {
+export function macBuildStamp({
+  sha,
+  dirty,
+  stamp,
+  godot,
+  stems: stemNote,
+  selfPlay,
+  boot = null,
+}) {
   return (
     [
       "commit: " + sha,
@@ -101,7 +109,7 @@ export function macBuildStamp({ sha, dirty, stamp, godot, stems, selfPlay, boot 
       "built: " + stamp,
       "godot: " + godot,
       "target: macOS universal .app (runs native arm64 on Apple silicon), ad-hoc signed, not notarized",
-      "stems: " + stems,
+      "stems: " + stemNote,
       ...(selfPlay ? ["self-play pack (tools/ included); not the shipped pack"] : []),
       ...(boot
         ? [

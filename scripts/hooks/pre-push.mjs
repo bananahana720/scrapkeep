@@ -25,8 +25,9 @@ export function isHighLoad({ loadStart, loadEnd, cpus }) {
 
 const KNOWN_FAILING_LEDGER = "project-guide/handoff/KNOWN-FAILING.tsv";
 const DOCS_OR_PKG =
-  /(?:\.md$|^package(?:-lock)?\.json$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv)|^\.agents\/skills\/|^\.claude\/skills\/)/;
-const SKILLS_TRIGGER = /^(?:\.agents\/skills\/|\.claude\/skills\/|scripts\/check-skills\.mjs$)/;
+  /(?:\.md$|^package(?:-lock)?\.json$|^project-guide\/handoff\/(?:KNOWN-FAILING\.tsv|WEEKLY\.tsv|UI-FINDINGS\.tsv|PLAY-FINDINGS\.tsv))/;
+const UI_AUDIT_TRIGGER =
+  /^(?:project-guide\/handoff\/UI-FINDINGS\.tsv|sketches\/core-loop\/design-v3\/ui-audit\/principles\.json|scripts\/ui-audit\.mjs)$/;
 const BRIEFS_TRIGGER = /(?:^|\/)sound\/briefs\/|^scripts\/brief-check\.mjs$/;
 
 export function parsePushStdin(text) {
@@ -65,10 +66,10 @@ export function planHookChecks(changedFiles, exists = (f) => existsSync(path.joi
   const jsFiles = filterFormatTargets(changedFiles, exists);
   const hasSketch = changedFiles.some((f) => f.startsWith("sketches/core-loop/"));
   const hasDocsOrPkg = changedFiles.some((f) => DOCS_OR_PKG.test(f));
-  const hasSkills = changedFiles.some((f) => SKILLS_TRIGGER.test(f));
+  const hasUiAudit = changedFiles.some((f) => UI_AUDIT_TRIGGER.test(f));
   const hasBriefs = changedFiles.some((f) => BRIEFS_TRIGGER.test(f));
   const hasKnownFailing = changedFiles.includes(KNOWN_FAILING_LEDGER);
-  return { jsFiles, hasSketch, hasDocsOrPkg, hasSkills, hasBriefs, hasKnownFailing };
+  return { jsFiles, hasSketch, hasDocsOrPkg, hasUiAudit, hasBriefs, hasKnownFailing };
 }
 
 function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
@@ -162,12 +163,12 @@ export function executeHookPlan(
     });
     if (!r2.ok) ok = false;
   }
-  if (plan.hasSkills) {
-    ranLabels.push("check:skills");
+  if (plan.hasUiAudit) {
+    ranLabels.push("sketch:ui-audit");
     const r = runStep(
-      "check:skills",
+      "sketch:ui-audit",
       process.execPath,
-      [path.join(cwd, "scripts/check-skills.mjs")],
+      [path.join(cwd, "scripts/ui-audit.mjs")],
       { cwd, spawn },
     );
     if (!r.ok) ok = false;

@@ -246,7 +246,8 @@ test("an offset stem is flagged when gap: true is the only thing hiding its leng
     lengthFindings(offsetSpec(src)).map((f) => f.code),
     ["LENGTH_RAW"],
   );
-  const { pick_from_s, ...noPick } = src;
+  const noPick = { ...src };
+  delete noPick.pick_from_s;
   assert.deepEqual(
     lengthFindings(offsetSpec(noPick)).map((f) => f.code),
     ["PICK_FROM_MISSING", "LENGTH_RAW"],

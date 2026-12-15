@@ -143,10 +143,11 @@ export async function watchDrawnRun(run, start = startSampler) {
   };
   try {
     await bounded(read(), 5000);
+    const doneObserving = () => exitMs !== undefined && samples.at(-1).at > exitMs;
     const observing = (async () => {
       do {
         await bounded(read(), 1500);
-      } while (exitMs === undefined || samples.at(-1).at <= exitMs);
+      } while (!doneObserving());
     })().then(
       () => null,
       (e) => {

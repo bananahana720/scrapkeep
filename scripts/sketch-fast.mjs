@@ -39,9 +39,15 @@ import {
   testTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { readLedger } from "./known-failing.mjs";
+import { parseKnownFailingTsv } from "./ledger-audit.mjs";
+import {
+  checkLedger as checkUiLedger,
+  checkPrinciples as checkUiPrinciples,
+  parseLedger as parseUiLedger,
+} from "./ui-audit.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { resolveCiTestFiles, resolveTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { resolveCiTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
@@ -272,8 +278,7 @@ export function classify(paths) {
   const prefix = SKETCH + "/";
   for (const file of paths) {
     if (file.startsWith(prefix)) out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
-    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools|server)\//.test(file))
-      out.node.push(file);
+    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools)\//.test(file)) out.node.push(file);
     else if (file.endsWith(".md")) out.docs.push(file);
     else out.other.push(file);
   }
@@ -1306,6 +1311,73 @@ function importForFast(sketchDir, name, timeoutMs, log) {
   );
 }
 
+export function uiAuditGate(repoRoot = root) {
+  const sketchDir = path.join(repoRoot, SKETCH);
+  const principlesPath = path.join(sketchDir, "design-v3", "ui-audit", "principles.json");
+  const ledgerPath = path.join(repoRoot, "project-guide", "handoff", "UI-FINDINGS.tsv");
+  if (!existsSync(principlesPath) || !existsSync(ledgerPath)) {
+    return { ok: true, skipped: true, errors: [], principles: 0, rows: 0 };
+  }
+  const pkgPath = path.join(repoRoot, "package.json");
+  const pkgScripts = existsSync(pkgPath)
+    ? (JSON.parse(readFileSync(pkgPath, "utf8")).scripts ?? {})
+    : {};
+  const has = {
+    test: (ref) => /^\w+_test\.gd$/.test(ref) && existsSync(path.join(sketchDir, "tests", ref)),
+    capture: (ref) => /^\w+\.(gd|py)$/.test(ref) && existsSync(path.join(sketchDir, "tools", ref)),
+    lint: (ref) => Object.hasOwn(pkgScripts, ref),
+    read: (ref) =>
+      /^\w+_test\.gd$/.test(ref) && existsSync(path.join(sketchDir, "tests", ref))
+        ? readFileSync(path.join(sketchDir, "tests", ref), "utf8")
+        : "",
+  };
+  let principles;
+  let rows;
+  try {
+    principles = JSON.parse(readFileSync(principlesPath, "utf8")).principles;
+    rows = parseUiLedger(readFileSync(ledgerPath, "utf8"));
+  } catch (error) {
+    return {
+      ok: false,
+      skipped: false,
+      errors: [String(error?.message ?? error)],
+      principles: 0,
+      rows: 0,
+    };
+  }
+  const errors = [...checkUiPrinciples(principles, has), ...checkUiLedger(rows, principles, has)];
+  return {
+    ok: errors.length === 0,
+    skipped: false,
+    errors,
+    principles: principles.length,
+    rows: rows.length,
+  };
+}
+
+export function knownFailingOverdueGate(
+  repoRoot = root,
+  { today = new Date().toISOString().slice(0, 10) } = {},
+) {
+  const ledgerPath = path.join(repoRoot, "project-guide", "handoff", "KNOWN-FAILING.tsv");
+  if (!existsSync(ledgerPath)) {
+    return { ok: true, skipped: true, total: 0, overdue: [], today };
+  }
+  const parsed = parseKnownFailingTsv(readFileSync(ledgerPath, "utf8"), { today });
+  return {
+    ok: parsed.overdue.length === 0,
+    skipped: false,
+    total: parsed.total,
+    overdue: parsed.overdue.map((row) => ({
+      test: row.test,
+      kind: row.kind,
+      owner: row.owner,
+      review: row.review,
+    })),
+    today,
+  };
+}
+
 function sourceOf(sketchDir, test) {
   return readFileSync(path.join(sketchDir, test), "utf8");
 }
@@ -1422,6 +1494,43 @@ async function main() {
       !options.dryRun
     )
       finish();
+    if (!options.ciGodotOnly) {
+      const uiGate = uiAuditGate(root);
+      if (
+        !uiGate.skipped &&
+        !stage("ui-audit", uiGate.ok, {
+          note: uiGate.ok
+            ? `${uiGate.principles} principles, ${uiGate.rows} ledger rows`
+            : uiGate.errors.slice(0, 3).join("; "),
+          errors: uiGate.errors,
+        }) &&
+        !options.dryRun
+      ) {
+        for (const err of uiGate.errors) log(`  ui-audit: ${err}`);
+        finish();
+      }
+      const kfGate = knownFailingOverdueGate(root);
+      if (
+        !kfGate.skipped &&
+        !stage("known-failing review dates", kfGate.ok, {
+          note: kfGate.ok
+            ? `${kfGate.total} rows, 0 overdue (${kfGate.today})`
+            : `${kfGate.overdue.length} overdue: ${kfGate.overdue
+                .slice(0, 5)
+                .map((row) => `${row.test} (${row.review})`)
+                .join(", ")}`,
+          overdue: kfGate.overdue,
+        }) &&
+        !options.dryRun
+      ) {
+        for (const row of kfGate.overdue) {
+          log(
+            `  known-failing overdue: ${row.test} [${row.kind}] review=${row.review} < ${kfGate.today} (owner=${row.owner})`,
+          );
+        }
+        finish();
+      }
+    }
     const show = (ref, file) => {
       const r = gitRun(["show", `${ref}:${file}`]);
       return r.status === 0 ? r.stdout : null;

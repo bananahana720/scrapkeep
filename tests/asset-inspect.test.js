@@ -33,8 +33,10 @@ function fixture({
     5125: [4, "writeUInt32LE"],
   }[indexComponent];
   const indices = Buffer.alloc(indexed ? triangles * 3 * indexBytes : 0);
-  for (let i = 0; i < triangles * 3 && indexed; i++)
-    indices[writeIndex](indexValues?.[i] ?? i % 3, i * indexBytes);
+  if (indexed) {
+    for (let i = 0; i < triangles * 3; i++)
+      indices[writeIndex](indexValues?.[i] ?? i % 3, i * indexBytes);
+  }
   const bin = Buffer.concat([positions, indices]);
   const doc = {
     asset: { version: "2.0" },
@@ -89,10 +91,13 @@ function pack(doc, bin) {
   bh.writeUInt32LE(0x004e4942, 4);
   return Buffer.concat([header, json, bh, body]);
 }
-function workspace(t) {
+async function withWorkspace(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "asset-inspect-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  try {
+    return await fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 async function execute(args, options = {}) {
   try {
@@ -410,138 +415,145 @@ test("optional material metadata does not block core geometry", () => {
   );
 });
 describe("asset-inspect CLI", { concurrency: CONCURRENCY }, () => {
-  test("CLI inventory is not approval; exact ceiling passes and above fails", async (t) => {
-    const dir = workspace(t);
-    const f30000 = save(dir, "30000.glb", fixture({ triangles: 30000 }));
-    const f30001 = save(dir, "30001.glb", fixture({ triangles: 30001 }));
-    const [pass30k, over30k, inv] = await Promise.all([
-      execute([f30000, "--profile", "generic-30k"]),
-      execute([f30001, "--profile", "generic-30k"]),
-      execute([f30000]),
-    ]);
-    for (const [r, count, status, code] of [
-      [pass30k, 30000, "pass", 0],
-      [over30k, 30001, "over_budget", 2],
-    ]) {
-      assert.equal(r.code, code);
-      assert.equal(r.report.status, status);
-      assert.equal(r.report.assembly.triangles, count);
-    }
-    assert.equal(inv.report.status, "inventory");
-    assert.equal(inv.report.budget, null);
-    assert.equal(inv.report.engine_import, "not_run");
-    assert.equal(inv.report.gpu_memory_bytes, null);
+  test("CLI inventory is not approval; exact ceiling passes and above fails", async () => {
+    await withWorkspace(async (dir) => {
+      const f30000 = save(dir, "30000.glb", fixture({ triangles: 30000 }));
+      const f30001 = save(dir, "30001.glb", fixture({ triangles: 30001 }));
+      const [pass30k, over30k, inv] = await Promise.all([
+        execute([f30000, "--profile", "generic-30k"]),
+        execute([f30001, "--profile", "generic-30k"]),
+        execute([f30000]),
+      ]);
+      for (const [r, count, status, code] of [
+        [pass30k, 30000, "pass", 0],
+        [over30k, 30001, "over_budget", 2],
+      ]) {
+        assert.equal(r.code, code);
+        assert.equal(r.report.status, status);
+        assert.equal(r.report.assembly.triangles, count);
+      }
+      assert.equal(inv.report.status, "inventory");
+      assert.equal(inv.report.budget, null);
+      assert.equal(inv.report.engine_import, "not_run");
+      assert.equal(inv.report.gpu_memory_bytes, null);
+    });
   });
-  test("three million triangles have real binary index storage and fail 30k", async (t) => {
-    const dir = workspace(t),
-      bytes = fixture({ triangles: 3000000 });
-    assert.ok(bytes.length > 36000000);
-    const file = save(dir, "large.glb", bytes),
-      r = await execute([file, "--max-tris", "30000"]);
-    assert.equal(r.code, 2);
-    assert.equal(r.report.files[0].inventory.triangles, 3000000);
+  test("three million triangles have real binary index storage and fail 30k", async () => {
+    await withWorkspace(async (dir) => {
+      const bytes = fixture({ triangles: 3000000 });
+      assert.ok(bytes.length > 36000000);
+      const file = save(dir, "large.glb", bytes),
+        r = await execute([file, "--max-tris", "30000"]);
+      assert.equal(r.code, 2);
+      assert.equal(r.report.files[0].inventory.triangles, 3000000);
+    });
   });
-  test("manifest totals intentional instances; combined placement remains unknown", async (t) => {
-    const dir = workspace(t);
-    save(dir, "part.glb", fixture());
-    const manifest = save(
-      dir,
-      "assembly.json",
-      JSON.stringify({
-        version: 1,
-        name: "pair",
-        parts: [
-          { file: "part.glb", nodes: [0], lod: "high" },
-          { file: "part.glb", nodes: [0], lod: "high" },
-        ],
-      }),
-    );
-    const r = await execute(["--manifest", manifest, "--max-tris", "2"]);
-    assert.equal(r.code, 0);
-    assert.equal(r.report.assembly.triangles, 2);
-    assert.equal(r.report.assembly.static_world_bounds, null);
-    assert.equal(r.report.assembly.bounds_status, "unknown_no_shared_placement");
-    assert.equal(r.report.files[0].lod, "high");
-  });
-  test("manifest fields and unsafe paths are rejected", async (t) => {
-    const dir = workspace(t);
-    const parts = [
-      { file: "https://example.com/a.glb", nodes: [0] },
-      { file: "/absolute.glb", nodes: [0] },
-      { file: "part.glb", nodes: ["0"] },
-      { file: "part.glb", nodes: [0], unexpected: true },
-    ];
-    const results = await Promise.all(
-      parts.map((part, i) => {
-        const manifest = save(
-          dir,
-          `bad-${i}.json`,
-          JSON.stringify({ version: 1, name: "bad", parts: [part] }),
-        );
-        return execute(["--manifest", manifest]);
-      }),
-    );
-    for (const r of results) assert.equal(r.code, 1);
-  });
-  test("output cannot overwrite direct, symlink, hardlink or manifest inputs", async (t) => {
-    const dir = workspace(t),
-      bytes = fixture(),
-      file = save(dir, "part.glb", bytes),
-      sym = path.join(dir, "symlink.json"),
-      hard = path.join(dir, "hardlink.json");
-    fs.symlinkSync(file, sym);
-    fs.linkSync(file, hard);
-    const manifest = save(
+  test("manifest totals intentional instances; combined placement remains unknown", async () => {
+    await withWorkspace(async (dir) => {
+      save(dir, "part.glb", fixture());
+      const manifest = save(
         dir,
         "assembly.json",
         JSON.stringify({
           version: 1,
-          name: "part",
-          parts: [{ file: "part.glb", nodes: [0] }],
+          name: "pair",
+          parts: [
+            { file: "part.glb", nodes: [0], lod: "high" },
+            { file: "part.glb", nodes: [0], lod: "high" },
+          ],
         }),
-      ),
-      original = fs.readFileSync(manifest);
-    const output = path.join(dir, "receipt.json");
-    const [directRes, symRes, hardRes, manifestRes, okRes] = await Promise.all([
-      execute([file, "--output", file]),
-      execute([file, "--output", sym]),
-      execute([file, "--output", hard]),
-      execute(["--manifest", manifest, "--output", manifest]),
-      execute([file, "--output", output]),
-    ]);
-    for (const r of [directRes, symRes, hardRes]) {
-      assert.equal(r.code, 1);
-      assert.match(r.report.errors.join(" "), /aliases/);
-    }
-    assert.equal(manifestRes.code, 1);
-    assert.deepEqual(fs.readFileSync(manifest), original);
-    assert.equal(okRes.code, 0);
-    assert.equal(JSON.parse(fs.readFileSync(output)).status, "inventory");
-    assert.deepEqual(fs.readFileSync(file), bytes);
+      );
+      const r = await execute(["--manifest", manifest, "--max-tris", "2"]);
+      assert.equal(r.code, 0);
+      assert.equal(r.report.assembly.triangles, 2);
+      assert.equal(r.report.assembly.static_world_bounds, null);
+      assert.equal(r.report.assembly.bounds_status, "unknown_no_shared_placement");
+      assert.equal(r.report.files[0].lod, "high");
+    });
   });
-  test("failed inspection writes explicitly invalid receipt safely", async (t) => {
-    const dir = workspace(t),
-      file = save(
-        dir,
-        "bad.glb",
-        fixture({
-          edit: (d) => {
-            d.meshes[0].primitives[0].mode = 1;
-          },
+  test("manifest fields and unsafe paths are rejected", async () => {
+    await withWorkspace(async (dir) => {
+      const parts = [
+        { file: "https://example.com/a.glb", nodes: [0] },
+        { file: "/absolute.glb", nodes: [0] },
+        { file: "part.glb", nodes: ["0"] },
+        { file: "part.glb", nodes: [0], unexpected: true },
+      ];
+      const results = await Promise.all(
+        parts.map((part, i) => {
+          const manifest = save(
+            dir,
+            `bad-${i}.json`,
+            JSON.stringify({ version: 1, name: "bad", parts: [part] }),
+          );
+          return execute(["--manifest", manifest]);
         }),
-      ),
-      output = path.join(dir, "failed.json");
-    assert.equal((await execute([file, "--output", output, "--profile", "generic-30k"])).code, 1);
-    assert.equal(JSON.parse(fs.readFileSync(output)).status, "invalid");
+      );
+      for (const r of results) assert.equal(r.code, 1);
+    });
   });
-  test("batch totals selected instances and does not claim shared bounds", async (t) => {
-    const dir = workspace(t),
-      a = save(dir, "a.glb", fixture()),
-      b = save(dir, "b.glb", fixture({ triangles: 2 }));
-    const r = await execute([a, b, "--max-tris", "2"]);
-    assert.equal(r.code, 2);
-    assert.equal(r.report.assembly.triangles, 3);
-    assert.equal(r.report.assembly.static_world_bounds, null);
+  test("output cannot overwrite direct, symlink, hardlink or manifest inputs", async () => {
+    await withWorkspace(async (dir) => {
+      const bytes = fixture(),
+        file = save(dir, "part.glb", bytes),
+        sym = path.join(dir, "symlink.json"),
+        hard = path.join(dir, "hardlink.json");
+      fs.symlinkSync(file, sym);
+      fs.linkSync(file, hard);
+      const manifest = save(
+          dir,
+          "assembly.json",
+          JSON.stringify({
+            version: 1,
+            name: "part",
+            parts: [{ file: "part.glb", nodes: [0] }],
+          }),
+        ),
+        original = fs.readFileSync(manifest);
+      const output = path.join(dir, "receipt.json");
+      const [directRes, symRes, hardRes, manifestRes, okRes] = await Promise.all([
+        execute([file, "--output", file]),
+        execute([file, "--output", sym]),
+        execute([file, "--output", hard]),
+        execute(["--manifest", manifest, "--output", manifest]),
+        execute([file, "--output", output]),
+      ]);
+      for (const r of [directRes, symRes, hardRes]) {
+        assert.equal(r.code, 1);
+        assert.match(r.report.errors.join(" "), /aliases/);
+      }
+      assert.equal(manifestRes.code, 1);
+      assert.deepEqual(fs.readFileSync(manifest), original);
+      assert.equal(okRes.code, 0);
+      assert.equal(JSON.parse(fs.readFileSync(output)).status, "inventory");
+      assert.deepEqual(fs.readFileSync(file), bytes);
+    });
+  });
+  test("failed inspection writes explicitly invalid receipt safely", async () => {
+    await withWorkspace(async (dir) => {
+      const file = save(
+          dir,
+          "bad.glb",
+          fixture({
+            edit: (d) => {
+              d.meshes[0].primitives[0].mode = 1;
+            },
+          }),
+        ),
+        output = path.join(dir, "failed.json");
+      assert.equal((await execute([file, "--output", output, "--profile", "generic-30k"])).code, 1);
+      assert.equal(JSON.parse(fs.readFileSync(output)).status, "invalid");
+    });
+  });
+  test("batch totals selected instances and does not claim shared bounds", async () => {
+    await withWorkspace(async (dir) => {
+      const a = save(dir, "a.glb", fixture()),
+        b = save(dir, "b.glb", fixture({ triangles: 2 }));
+      const r = await execute([a, b, "--max-tris", "2"]);
+      assert.equal(r.code, 2);
+      assert.equal(r.report.assembly.triangles, 3);
+      assert.equal(r.report.assembly.static_world_bounds, null);
+    });
   });
   test("CLI usage rejects conflicting or malformed options with bounded diagnostics", async () => {
     const results = await Promise.all(
@@ -561,27 +573,28 @@ describe("asset-inspect CLI", { concurrency: CONCURRENCY }, () => {
     }
   });
 
-  test("an option cannot consume the next option as its missing value", async (t) => {
-    const dir = workspace(t);
-    const file = save(dir, "valid.glb", fixture());
-    const results = await Promise.all(
-      ["--output", "--manifest", "--nodes", "--scene", "--profile", "--max-tris"].map((option) =>
-        execFileAsync(process.execPath, [cli, file, option, "--json"], {
-          cwd: dir,
-          encoding: "utf8",
-        }).then(
-          (res) => ({ status: 0, stdout: res.stdout }),
-          (err) => ({ status: err.code, stdout: err.stdout }),
+  test("an option cannot consume the next option as its missing value", async () => {
+    await withWorkspace(async (dir) => {
+      const file = save(dir, "valid.glb", fixture());
+      const results = await Promise.all(
+        ["--output", "--manifest", "--nodes", "--scene", "--profile", "--max-tris"].map((option) =>
+          execFileAsync(process.execPath, [cli, file, option, "--json"], {
+            cwd: dir,
+            encoding: "utf8",
+          }).then(
+            (res) => ({ status: 0, stdout: res.stdout }),
+            (err) => ({ status: err.code, stdout: err.stdout }),
+          ),
         ),
-      ),
-    );
-    for (const result of results) {
-      assert.equal(result.status, 1);
-      const report = JSON.parse(result.stdout);
-      assert.equal(report.status, "invalid");
-      assert.match(report.errors.join(" "), /Missing value/);
-      assert.equal(fs.existsSync(path.join(dir, "--json")), false);
-    }
+      );
+      for (const result of results) {
+        assert.equal(result.status, 1);
+        const report = JSON.parse(result.stdout);
+        assert.equal(report.status, "invalid");
+        assert.match(report.errors.join(" "), /Missing value/);
+        assert.equal(fs.existsSync(path.join(dir, "--json")), false);
+      }
+    });
   });
 });
 

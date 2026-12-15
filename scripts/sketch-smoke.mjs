@@ -497,7 +497,9 @@ export function holdQuietSync({
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         if (late())
-          throw new Error(`the quiet hold's lock (${lock}) is stuck; no frame reading taken`);
+          throw new Error(`the quiet hold's lock (${lock}) is stuck; no frame reading taken`, {
+            cause: error,
+          });
         try {
           if (Math.abs(Date.now() - statSync(lock).mtimeMs) > QUIET_LOCK_STALE_MS)
             rmSync(lock, { recursive: true, force: true });
@@ -594,36 +596,38 @@ export async function acquireSlot({
       touch(claim);
       if (await quietWait()) continue;
       const myTurn = waitersAhead(directory, owner) < freeSlots(directory, slots);
-      for (let index = 0; myTurn && index < slots; index++) {
-        const slot = path.join(directory, `slot-${index}`);
-        const holder = slotOwner(slot);
-        if (holder && !holder.alive) releaseSlot(slot, holder.owner);
-        try {
-          beforePublish();
-          touch(path.join(claim, owner));
-          renameSync(claim, slot);
-          if (quietHolder(quietDirectory) !== null) {
-            releaseSlot(slot, owner);
-            mkdirSync(claim, { recursive: true });
-            writeFileSync(path.join(claim, owner), String(process.pid));
-            break;
-          }
-          let released = false;
-          const claimFile = path.join(slot, owner);
-          const beat = setInterval(() => touch(claimFile), heartbeatMs);
-          beat.unref();
-          return {
-            slot,
-            waitMs: Date.now() - started,
-            release: () => {
-              if (released) return;
-              clearInterval(beat);
+      if (myTurn) {
+        for (let index = 0; index < slots; index++) {
+          const slot = path.join(directory, `slot-${index}`);
+          const holder = slotOwner(slot);
+          if (holder && !holder.alive) releaseSlot(slot, holder.owner);
+          try {
+            beforePublish();
+            touch(path.join(claim, owner));
+            renameSync(claim, slot);
+            if (quietHolder(quietDirectory) !== null) {
               releaseSlot(slot, owner);
-              released = true;
-            },
-          };
-        } catch (error) {
-          if (!["EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+              mkdirSync(claim, { recursive: true });
+              writeFileSync(path.join(claim, owner), String(process.pid));
+              break;
+            }
+            let released = false;
+            const claimFile = path.join(slot, owner);
+            const beat = setInterval(() => touch(claimFile), heartbeatMs);
+            beat.unref();
+            return {
+              slot,
+              waitMs: Date.now() - started,
+              release: () => {
+                if (released) return;
+                clearInterval(beat);
+                releaseSlot(slot, owner);
+                released = true;
+              },
+            };
+          } catch (error) {
+            if (!["EEXIST", "ENOTEMPTY"].includes(error.code)) throw error;
+          }
         }
       }
       if (quietHolder(quietDirectory) !== null) continue;
@@ -925,7 +929,7 @@ function keepOutput(job, output, env = process.env) {
 }
 
 function report(job, status, output, ms, signal = null) {
-  const { ok, verdict, skips, missing, reason } = judge({ test: job.test, status, output });
+  const { ok, verdict, skips, reason } = judge({ test: job.test, status, output });
   const quarantined = Boolean(job.quarantined);
   const { passes, fails } = countChecks(output);
   console.log(`${ok ? "PASS" : "FAIL"} ${job.label} exit=${status} ${(ms / 1000).toFixed(1)}s`);

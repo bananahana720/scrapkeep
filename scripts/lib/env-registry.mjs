@@ -1,24 +1,11 @@
-export const SERVER_ENV_KEYS = Object.freeze([
-  "APP_ORIGIN",
-  "BRAND_NAME",
-  "CAPTURE_ENABLED",
-  "HOST",
-  "LEADS_DATA_DIR",
-  "PORT",
-  "PRIVACY_URL",
-  "STORE_URL",
-]);
-
 export const TOOLING_ENV_KEYS = Object.freeze([
   "ARTIFACT_DIR",
   "BRIEF_CHECK_MUSIC_DIR",
-  "CHROMIUM_PATH",
   "CI",
   "CLAUDE_OPEN_WAIT",
   "CODEX_HOME",
   "DISPLAY",
   "FRAMETIME_NO_QUIET",
-  "GAME_URL",
   "GITHUB_OUTPUT",
   "GITHUB_STEP_SUMMARY",
   "GODOT_BIN",
@@ -42,8 +29,6 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "SMOKE_SLOTS",
   "SMOKE_TIME_SCALE",
   "TLA2TOOLS",
-  "VERIFY_WEB_KIT_PORT",
-  "VERIFY_WEB_VITE_PORT",
   "WAYLAND_DISPLAY",
   "XDG_CACHE_HOME",
   "XDG_CONFIG_HOME",
@@ -52,17 +37,4 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "npm_execpath",
 ]);
 
-export const ALL_ENV_KEYS = new Set([...SERVER_ENV_KEYS, ...TOOLING_ENV_KEYS]);
-
-export function parseDotEnvKeys(text) {
-  const keys = [];
-  for (const rawLine of String(text ?? "")
-    .replace(/\r\n?/g, "\n")
-    .split("\n")) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#")) continue;
-    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-    if (match) keys.push(match[1]);
-  }
-  return [...new Set(keys)].sort();
-}
+export const ALL_ENV_KEYS = new Set(TOOLING_ENV_KEYS);

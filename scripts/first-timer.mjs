@@ -172,10 +172,10 @@ export const MECHANICS = [
   },
 ];
 
-export function judge(mechanic, probe) {
-  const need = mechanic.need ? probe.needed?.[mechanic.need] : undefined;
+export function judge(mechanic, probeResult) {
+  const need = mechanic.need ? probeResult.needed?.[mechanic.need] : undefined;
   const lessons = mechanic.teach
-    .map((id) => ({ id, ...(probe.taught?.[id] ?? {}) }))
+    .map((id) => ({ id, ...(probeResult.taught?.[id] ?? {}) }))
     .filter((lesson) => Number.isInteger(lesson.tick))
     .sort((a, b) => a.tick - b.tick);
   const first = lessons[0];
@@ -205,10 +205,10 @@ export const FAILING = new Set(["late", "never"]);
 
 export function audit(probes) {
   const rows = MECHANICS.map((mechanic) => {
-    const runs = probes.map((probe) => ({
-      pilot: probe.pilot,
-      hz: probe.tick_hz || 90,
-      ...judge(mechanic, probe),
+    const runs = probes.map((probeResult) => ({
+      pilot: probeResult.pilot,
+      hz: probeResult.tick_hz || 90,
+      ...judge(mechanic, probeResult),
     }));
     const failed = mechanic.needed === "required" && runs.some((run) => FAILING.has(run.verdict));
     return { ...mechanic, runs, failed };

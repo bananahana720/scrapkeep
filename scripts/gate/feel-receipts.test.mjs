@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -142,21 +142,25 @@ test("contact orders: a plant that did not fail voids a pass, and a lost known d
 
 test("contact orders: the producer takes the head from git, runs the plant with its switch, and refuses a dirty checkout", () => {
   const { repo, head } = repoWith({ "a.txt": "one" });
-  const calls = [];
-  const run = (cwd, name, env = {}) => {
-    calls.push([name, env]);
-    return env.CONTACT_PLANT ? plantRun() : { ok: true, log: contactLog() };
-  };
-  const r = contactProduce({ cwd: repo, run });
-  assert.equal(r.head, head);
-  assert.equal(r.pass, true);
-  assert.deepEqual(calls, [
-    ["contact_orders_all_test", {}],
-    ["contact_orders_all_test", { CONTACT_PLANT: "nosort" }],
-  ]);
-  writeFileSync(path.join(repo, "a.txt"), "two");
-  assert.throws(() => contactProduce({ cwd: repo, run }), /refusing: uncommitted changes/);
-  assert.equal(calls.length, 2, "a dirty checkout never runs the test");
+  try {
+    const calls = [];
+    const run = (cwd, name, env = {}) => {
+      calls.push([name, env]);
+      return env.CONTACT_PLANT ? plantRun() : { ok: true, log: contactLog() };
+    };
+    const r = contactProduce({ cwd: repo, run });
+    assert.equal(r.head, head);
+    assert.equal(r.pass, true);
+    assert.deepEqual(calls, [
+      ["contact_orders_all_test", {}],
+      ["contact_orders_all_test", { CONTACT_PLANT: "nosort" }],
+    ]);
+    writeFileSync(path.join(repo, "a.txt"), "two");
+    assert.throws(() => contactProduce({ cwd: repo, run }), /refusing: uncommitted changes/);
+    assert.equal(calls.length, 2, "a dirty checkout never runs the test");
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });
 
 const LEDGER = "test\tkind\tcause\towner\tadded\treview\tcheck\n";
@@ -228,34 +232,38 @@ test("core feel: the producer refuses a loaded machine before any run, and runs 
   const { repo, head } = repoWith({
     "project-guide/handoff/KNOWN-FAILING.tsv": LEDGER + ledgerRow("hit_stop_ticks_test", "flake"),
   });
-  const calls = [];
-  const run = (cwd, name, env = {}) => {
-    calls.push([name, env]);
-    return env.FEEL_PLANT ? feelPlant() : { ok: true, exit: 0, seconds: 1, log: "" };
-  };
-  await assert.rejects(
-    feelProduce({ cwd: repo, run, threads: 8, load: () => 2.5 }),
-    /refusing: the 1-minute load 2.5 is above 2/,
-  );
-  assert.equal(calls.length, 0);
-  const loads = [1, 1, 3, 1];
-  let slept = 0;
-  const r = await feelProduce({
-    cwd: repo,
-    run,
-    threads: 8,
-    load: () => (loads.length ? loads.shift() : 1),
-    sleep: async () => {
-      slept += 1;
-    },
-  });
-  assert.equal(r.head, head);
-  assert.equal(slept, 1, "a loaded moment between runs is waited out");
-  assert.equal(calls.length, 19);
-  assert.deepEqual(calls.at(-1), ["hit_stop_ticks_test", { FEEL_PLANT: "zero_stop" }]);
-  assert.equal(r.pass, false, "the carried flake row fails it");
-  assert.match(
-    r.measured,
-    /^18 of 18 .*; KNOWN-FAILING.tsv still carries hit_stop_ticks_test \(flake\)/,
-  );
+  try {
+    const calls = [];
+    const run = (cwd, name, env = {}) => {
+      calls.push([name, env]);
+      return env.FEEL_PLANT ? feelPlant() : { ok: true, exit: 0, seconds: 1, log: "" };
+    };
+    await assert.rejects(
+      feelProduce({ cwd: repo, run, threads: 8, load: () => 2.5 }),
+      /refusing: the 1-minute load 2.5 is above 2/,
+    );
+    assert.equal(calls.length, 0);
+    const loads = [1, 1, 3, 1];
+    let slept = 0;
+    const r = await feelProduce({
+      cwd: repo,
+      run,
+      threads: 8,
+      load: () => (loads.length ? loads.shift() : 1),
+      sleep: async () => {
+        slept += 1;
+      },
+    });
+    assert.equal(r.head, head);
+    assert.equal(slept, 1, "a loaded moment between runs is waited out");
+    assert.equal(calls.length, 19);
+    assert.deepEqual(calls.at(-1), ["hit_stop_ticks_test", { FEEL_PLANT: "zero_stop" }]);
+    assert.equal(r.pass, false, "the carried flake row fails it");
+    assert.match(
+      r.measured,
+      /^18 of 18 .*; KNOWN-FAILING.tsv still carries hit_stop_ticks_test \(flake\)/,
+    );
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

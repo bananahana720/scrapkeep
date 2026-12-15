@@ -57,6 +57,8 @@ import {
   parsePlantDirectives,
   judgePlantRun,
   parseSkipsAndXfails,
+  uiAuditGate,
+  knownFailingOverdueGate,
 } from "./sketch-fast.mjs";
 import {
   IMPORT_TRIES,
@@ -219,8 +221,8 @@ test("plan selects cheapest-first within the budget, keeps changed tests, schedu
     timings,
     budgetMs: 293_000,
     width: 2,
-    solo: (test) => test.includes("solo"),
-    bots: (test) => test.includes("bot_"),
+    solo: (name) => name.includes("solo"),
+    bots: (name) => name.includes("bot_"),
   });
   assert.deepEqual(
     out.parallel.map((row) => row.test),
@@ -251,11 +253,17 @@ test("a ledger flake that is red twice gets more head runs: one green is flaky, 
     newChecks: [],
     ledger: true,
   });
-  assert.deepEqual(settleLedgerFlake(prRed, Array(LEDGER_FLAKE_RUNS).fill(red)), {
-    kind: "pr-red",
-    newChecks: [],
-    ledgerRuns: LEDGER_FLAKE_RUNS,
-  });
+  assert.deepEqual(
+    settleLedgerFlake(
+      prRed,
+      Array.from({ length: LEDGER_FLAKE_RUNS }, () => ({ ...red })),
+    ),
+    {
+      kind: "pr-red",
+      newChecks: [],
+      ledgerRuns: LEDGER_FLAKE_RUNS,
+    },
+  );
   assert.equal(settleLedgerFlake(prRed, [red, { ok: false, killed: true }]).kind, "stopped");
   const grew = classifyFailure({
     rerunOk: false,
@@ -854,7 +862,7 @@ test("a changed test picks a test two steps away, and a loop of references ends"
     "tests/other_test.gd": "extends SceneTree\n",
   });
   const { picked } = selectTests(index, ["tests/dress_material_test.gd"]);
-  assert.deepEqual([...picked.keys()].filter((test) => test.includes("dress")).sort(), [
+  assert.deepEqual([...picked.keys()].filter((name) => name.includes("dress")).sort(), [
     "tests/dress_material_test.gd",
     "tests/dress_wog_fallback_test.gd",
     "tests/dress_wog_test.gd",
@@ -1117,7 +1125,7 @@ test("a plain SceneTree test batches; a timed, solo or extended one does not", (
 });
 
 test("takeBatch takes consecutive batchable rows within the test and time caps", () => {
-  const rows = (list) => list.map(([test, ms, ok = true]) => ({ test, ms, ok }));
+  const rows = (list) => list.map(([name, ms, ok = true]) => ({ test: name, ms, ok }));
   const can = (row) => row.ok;
   const q1 = rows([
     ["a", 10_000],
@@ -1223,13 +1231,13 @@ test("checkLabels reads a check helper with a longer name", () => {
 });
 
 test("checksRemoved compares a renamed test with its old path and a deleted one with nothing", () => {
-  const files = {
+  const snapshots = {
     "base:sketches/core-loop/tests/a_test.gd": 't.eq("one", 1, 1)\nt.eq("two", 2, 2)\n',
     "head:sketches/core-loop/tests/b_test.gd": 't.eq("one", 1, 1)\n',
     "base:sketches/core-loop/tests/gone_test.gd": 't.eq("three", 3, 3)\n',
     "head:sketches/core-loop/tests/new_test.gd": 't.eq("four", 4, 4)\n',
   };
-  const show = (ref, file) => files[`${ref}:${file}`] ?? null;
+  const show = (ref, file) => snapshots[`${ref}:${file}`] ?? null;
   const lines = [
     "R090\tsketches/core-loop/tests/a_test.gd\tsketches/core-loop/tests/b_test.gd",
     "D\tsketches/core-loop/tests/gone_test.gd",
@@ -1267,9 +1275,9 @@ test("a fresh merge-base import exposes a head failure hidden in the old verdict
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
     const sketch = path.join(dir, "sketches/core-loop");
-    const test = "tests/isolated_test.gd";
+    const testRel = "tests/isolated_test.gd";
     mkdirSync(path.join(sketch, "tests"), { recursive: true });
-    writeFileSync(path.join(sketch, test), "extends SceneTree\n");
+    writeFileSync(path.join(sketch, testRel), "extends SceneTree\n");
     const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
     git("init", "-q");
     git("add", "sketches");
@@ -1308,7 +1316,7 @@ process.exit(bad ? 1 : 0);
     writeFileSync(path.join(sketch, ".godot/head-only"), "");
     const { size, mtimeMs } = statSync(fake);
     const binary = `${fake} ${size} ${mtimeMs}`;
-    const tests = { [test]: { ok: false, confirmed: true, checks: ["isolated"] } };
+    const tests = { [testRel]: { ok: false, confirmed: true, checks: ["isolated"] } };
     const cache = path.join(dir, ".git/sketch-fast");
     mkdirSync(cache);
     writeFileSync(
@@ -1326,7 +1334,7 @@ process.exit(bad ? 1 : 0);
           "--base",
           "HEAD",
           "--test",
-          test,
+          testRel,
           "--base-check",
         ],
         {
@@ -1379,7 +1387,7 @@ test("resolveNamedTests strips prefixes/suffixes, matches globs, and plan allowB
     timings: {},
     budgetMs: Infinity,
     width: 4,
-    solo: (test) => test.includes("bot_"),
+    solo: (name) => name.includes("bot_"),
     bots: () => false,
     allowBots: true,
   });
@@ -1749,4 +1757,187 @@ test("PATH_RULES route colour, save-store, and test-batch edits to guard tests a
   assert.equal(uiPicked.has("tests/boss_momentum_test.gd"), false);
   assert.equal(uiPicked.has("tests/hit_stop_ticks_test.gd"), false);
   assert.equal(uiPicked.has("tests/contact_order_test.gd"), false);
+});
+
+test("uiAuditGate passes on valid repo and fails loud when a finding class repeats without a guard", () => {
+  const live = uiAuditGate(path.resolve(path.dirname(new URL(import.meta.url).pathname), ".."));
+  assert.equal(live.ok, true, live.errors.join("\n"));
+  assert.equal(live.skipped, false);
+  assert.ok(live.principles >= 10);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-ui-audit-"));
+  try {
+    assert.equal(uiAuditGate(dir).skipped, true);
+    mkdirSync(path.join(dir, "sketches/core-loop/design-v3/ui-audit"), { recursive: true });
+    mkdirSync(path.join(dir, "sketches/core-loop/tests"), { recursive: true });
+    mkdirSync(path.join(dir, "project-guide/handoff"), { recursive: true });
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ scripts: {} }));
+    writeFileSync(path.join(dir, "sketches/core-loop/tests/a_test.gd"), "extends SceneTree\n");
+    writeFileSync(
+      path.join(dir, "sketches/core-loop/design-v3/ui-audit/principles.json"),
+      JSON.stringify({
+        principles: [
+          {
+            id: "P4",
+            name: "Readable",
+            rule: "15px floor",
+            source: "XAG 101",
+            standing: "established",
+            checks: [{ kind: "test", ref: "a_test.gd" }],
+            gap: "",
+          },
+        ],
+      }),
+    );
+    const header = "id\tprinciple\tclass\twhere\tfinding\tevidence\tstate\tguard\tadded";
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/UI-FINDINGS.tsv"),
+      [
+        header,
+        "UF-01\tP4\tsmall-text\thud\tToo small\tnotes:1\topen\t\t2026-12-15",
+        "UF-02\tP4\tsmall-text\tshop\tToo small again\tnotes:2\topen\t\t2026-12-15",
+      ].join("\n") + "\n",
+    );
+    const failed = uiAuditGate(dir);
+    assert.equal(failed.ok, false);
+    assert.equal(failed.skipped, false);
+    assert.match(failed.errors[0], /lesson owed: "small-text"/);
+
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/UI-FINDINGS.tsv"),
+      [
+        header,
+        "UF-01\tP4\tsmall-text\thud\tToo small\tnotes:1\tfixed\ta_test.gd\t2026-12-15",
+        "UF-02\tP4\tsmall-text\tshop\tToo small again\tnotes:2\tfixed\ta_test.gd\t2026-12-15",
+      ].join("\n") + "\n",
+    );
+    const guarded = uiAuditGate(dir);
+    assert.equal(guarded.ok, true, guarded.errors.join("\n"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("knownFailingOverdueGate fails loud when KNOWN-FAILING.tsv rows pass their review date", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-kf-overdue-"));
+  try {
+    assert.equal(knownFailingOverdueGate(dir, { today: "2026-12-15" }).skipped, true);
+    mkdirSync(path.join(dir, "project-guide/handoff"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/KNOWN-FAILING.tsv"),
+      [
+        "test\tkind\tcause\towner\tadded\treview\tcheck",
+        "alpha_test\tflake\tload\tcoord\t2026-11-09\t2026-12-15\t-",
+        "beta_test\tred\tbug\tcoord\t2026-11-09\t2026-12-14\tcheck a",
+      ].join("\n") + "\n",
+    );
+    const onDec14 = knownFailingOverdueGate(dir, { today: "2026-12-14" });
+    assert.equal(onDec14.ok, true);
+    assert.equal(onDec14.overdue.length, 0);
+
+    const onDec15 = knownFailingOverdueGate(dir, { today: "2026-12-15" });
+    assert.equal(onDec15.ok, false);
+    assert.deepEqual(
+      onDec15.overdue.map((r) => r.test),
+      ["beta_test"],
+    );
+
+    const onDec16 = knownFailingOverdueGate(dir, { today: "2026-12-16" });
+    assert.equal(onDec16.ok, false);
+    assert.deepEqual(
+      onDec16.overdue.map((r) => r.test),
+      ["alpha_test", "beta_test"],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI sketch:fast runs ui-audit and known-failing review dates and fails loud on overdue rows or repeated unguarded UI findings", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "fast-gates-cli-"));
+  try {
+    mkdirSync(path.join(dir, "sketches/core-loop/design-v3/ui-audit"), { recursive: true });
+    mkdirSync(path.join(dir, "sketches/core-loop/tests"), { recursive: true });
+    mkdirSync(path.join(dir, "project-guide/handoff"), { recursive: true });
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ scripts: {} }));
+    writeFileSync(path.join(dir, "sketches/core-loop/tests/a_test.gd"), "extends SceneTree\n");
+    writeFileSync(
+      path.join(dir, "sketches/core-loop/design-v3/ui-audit/principles.json"),
+      JSON.stringify({
+        principles: [
+          {
+            id: "P4",
+            name: "Readable",
+            rule: "15px",
+            source: "XAG",
+            standing: "established",
+            checks: [{ kind: "test", ref: "a_test.gd" }],
+            gap: "",
+          },
+        ],
+      }),
+    );
+    const uiHeader = "id\tprinciple\tclass\twhere\tfinding\tevidence\tstate\tguard\tadded";
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/UI-FINDINGS.tsv"),
+      `${uiHeader}\nUF-01\tP4\tsmall-text\thud\tSmall\tnotes:1\tfixed\ta_test.gd\t2026-11-13\n`,
+    );
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/KNOWN-FAILING.tsv"),
+      "test\tkind\tcause\towner\tadded\treview\tcheck\na_test\tflake\tload\tcoord\t2020-01-01\t2020-01-15\t-\n",
+    );
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "init",
+      "--no-gpg-sign",
+    );
+    symlinkSync(new URL(".", import.meta.url), path.join(dir, "scripts"), "dir");
+
+    const runCli = () =>
+      spawnSync(
+        process.execPath,
+        [
+          "--preserve-symlinks",
+          "--preserve-symlinks-main",
+          "scripts/sketch-fast.mjs",
+          "--base",
+          "HEAD",
+        ],
+        { cwd: dir, encoding: "utf8", timeout: 20_000 },
+      );
+
+    const overdueRun = runCli();
+    assert.equal(overdueRun.status, 1, overdueRun.stdout + overdueRun.stderr);
+    assert.match(overdueRun.stdout, /PASS ui-audit/);
+    assert.match(
+      overdueRun.stdout,
+      /FAIL known-failing review dates \(1 overdue: a_test \(2020-01-15\)\)/,
+    );
+
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/KNOWN-FAILING.tsv"),
+      "test\tkind\tcause\towner\tadded\treview\tcheck\n",
+    );
+    writeFileSync(
+      path.join(dir, "project-guide/handoff/UI-FINDINGS.tsv"),
+      [
+        uiHeader,
+        "UF-01\tP4\tsmall-text\thud\tSmall 1\tnotes:1\topen\t\t2026-12-15",
+        "UF-02\tP4\tsmall-text\tshop\tSmall 2\tnotes:2\topen\t\t2026-12-15",
+      ].join("\n") + "\n",
+    );
+    const uiFailRun = runCli();
+    assert.equal(uiFailRun.status, 1, uiFailRun.stdout + uiFailRun.stderr);
+    assert.match(uiFailRun.stdout, /FAIL ui-audit .*lesson owed: "small-text"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

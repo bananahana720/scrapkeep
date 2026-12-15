@@ -19,7 +19,6 @@ const ref = (values, id, label) => {
   check(integer(id) && id < values.length, `Invalid ${label} reference ${id}`);
   return values[id];
 };
-const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const multiply = (a, b) =>
   Array.from({ length: 16 }, (_, i) => {
     const r = i % 4,
@@ -662,7 +661,11 @@ export function inspectGlb(bytes, selection = {}) {
       longest_clip_s: longestClip(animations, parsed),
       texture_max_side: imageSides(images, views, bin),
     },
-    meshes: meshes.map(({ geometry, ...m }) => m),
+    meshes: meshes.map((entry) => {
+      const m = { ...entry };
+      delete m.geometry;
+      return m;
+    }),
     selection: {
       scene: sceneId,
       roots: [...roots],

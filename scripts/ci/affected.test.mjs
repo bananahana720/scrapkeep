@@ -15,7 +15,6 @@ test("full mode and empty changed-file list fail safe to full suite", () => {
     lint: true,
     docs: true,
     node: true,
-    web: true,
     godot: true,
     godot_shards: 1,
     godot_matrix: "[1]",
@@ -26,22 +25,20 @@ test("full mode and empty changed-file list fail safe to full suite", () => {
   assert.equal(classifyAffected([]).godot_matrix, "[1]");
 });
 
-test("docs-only change skips web build and godot tests", () => {
-  const res = classifyAffected(["project-guide/handoff/STATE.md", "README.md"]);
+test("docs-only change skips node and godot tests", () => {
+  const res = classifyAffected(["project-guide/handoff/KNOWN-FAILING.tsv", "README.md"]);
   assert.equal(res.lint, true);
   assert.equal(res.docs, true);
   assert.equal(res.node, false);
-  assert.equal(res.web, false);
   assert.equal(res.godot, false);
   assert.equal(res.godot_shards, 1);
   assert.equal(res.godot_matrix, "[1]");
 });
 
-test("godot sketch change triggers godot and node tests without web build", () => {
+test("godot sketch change triggers godot and node tests", () => {
   const small = classifyAffected(["sketches/core-loop/src/ui/badge.gd"]);
   assert.equal(small.godot, true);
   assert.equal(small.node, true);
-  assert.equal(small.web, false);
   assert.equal(small.docs, false);
   assert.equal(small.godot_shards, 1);
   assert.equal(small.godot_matrix, "[1]");
@@ -78,21 +75,15 @@ test("godot sketch change triggers godot and node tests without web build", () =
   assert.equal(classifyAffected(eightFiles).godot_matrix, "[1,2,3,4]");
 });
 
-test("sitting-kit, .agents/hooks, and weekly.mjs trigger node and docs surfaces", () => {
+test("sitting-kit, .agents/hooks, ui-audit, and weekly.mjs trigger node and docs surfaces", () => {
   assert.equal(classifyAffected(["project-guide/handoff/sitting-kit/serve.mjs"]).node, true);
   assert.equal(classifyAffected(["scripts/gate/weekly.mjs"]).docs, true);
+  assert.equal(classifyAffected(["project-guide/handoff/UI-FINDINGS.tsv"]).docs, true);
+  assert.equal(classifyAffected(["scripts/ingest-sitting.mjs"]).docs, true);
   const hookRes = classifyAffected([".agents/hooks/safety-gate.mjs"]);
   assert.equal(hookRes.node, true);
   assert.equal(hookRes.docs, true);
-  assert.equal(hookRes.web, false);
   assert.equal(hookRes.godot, false);
-});
-
-test("browser proof change triggers web build and node tests without godot", () => {
-  const res = classifyAffected(["src/orchard/simulation.js"]);
-  assert.equal(res.web, true);
-  assert.equal(res.node, true);
-  assert.equal(res.godot, false);
 });
 
 test("CLI --stdin writes github-output and rejects unknown arguments", () => {
@@ -107,7 +98,7 @@ test("CLI --stdin writes github-output and rejects unknown arguments", () => {
     const parsed = JSON.parse(ran.stdout.trim());
     assert.equal(parsed.godot, true);
     assert.equal(parsed.docs, true);
-    assert.equal(parsed.web, false);
+    assert.equal(Object.hasOwn(parsed, "web"), false);
     assert.match(readFileSync(out, "utf8"), /godot=true/);
     assert.match(readFileSync(out, "utf8"), /godot_shards=4/);
     assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1,2,3,4\]/);
@@ -122,7 +113,6 @@ test("CLI --stdin writes github-output and rejects unknown arguments", () => {
 test("composite actions under .github/actions trigger workflow surfaces and selector sparse checkout holds its imports", () => {
   const actionRes = classifyAffected([".github/actions/setup-godot/action.yml"]);
   assert.equal(actionRes.node, true);
-  assert.equal(actionRes.web, true);
   assert.equal(actionRes.docs, true);
 
   const root = path.resolve(path.dirname(affectedScript), "..", "..");
