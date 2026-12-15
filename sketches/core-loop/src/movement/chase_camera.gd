@@ -71,6 +71,31 @@ const FEEL_PRESETS := {
 	"overdrive": {"kick_return": 22.0, "kick_spring": 0.0, "kick_damp": 0.0, "roll_gain": 0.0034, "roll_cap": 0.19, "fov_fast_add": 4.0, "bank_return": 16.0},
 }
 
+# The two arms follow the same obstruction rules. Only the rendered view
+# closes the gap at speed, lifts over drops and looks into the turn.
+class ChaseArm extends SpringArm3D:
+	var rest := Node3D.new()
+	var bias := 0.0
+	var tight := 0.0
+	var lift := 0.0
+
+	func _init(probe: Shape3D) -> void:
+		shape = probe
+		spring_length = 8.0
+		margin = 0.25
+		collision_mask = WORLD_BIT | CAMERA_BODY_BIT
+		add_child(rest)
+
+	func reset_pose(angle: float) -> void:
+		rotation = Vector3(angle, 0.0, 0.0)
+		tight = 0.0
+		lift = 0.0
+
+
+class ChaseView extends Camera3D:
+	var sight := Camera3D.new()
+
+
 var target
 var tuning
 var yaw := PI
@@ -86,8 +111,8 @@ var motion_scale := 1.0
 var reduced_motion := false
 var feel_mode := "snap"
 
-var arm: SpringArm3D
-var cam: Camera3D
+var arm: ChaseArm
+var cam: ChaseView
 
 var _roll := 0.0
 var _bank_kick := 0.0
@@ -100,12 +125,15 @@ var _punch_decay := 0.0
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
 var _base_fov := FOV_REST
+var _sight_fov := FOV_REST
 var _locked := false
 var _boss_reach := false
-var _pitch_bias := 0.0
-var _tight := 0.0
+var _pitch_bias: float:
+	get: return arm.bias if arm != null else 0.0
+var _sight: Node3D
+var _sight_arm: ChaseArm
+var _sight_lead := Vector3.ZERO
 var _contact_subject: Node3D
-var _contact_lift := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _fov_add := 0.0
 var _glance_subject: Node3D
@@ -119,6 +147,12 @@ var _wall_ray := PhysicsRayQueryParameters3D.new()
 var _exit_side := 0.0
 
 
+# Enemy arrivals and targeting share the unshaken sight line. A standalone
+# camera already supplies its own sight line.
+static func sight_view(view: Camera3D) -> Camera3D:
+	return view.sight if view is ChaseView else view
+
+
 static func camera_body() -> AnimatableBody3D:
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
@@ -130,29 +164,32 @@ static func camera_body() -> AnimatableBody3D:
 func setup(target_ref, tuning_ref) -> void:
 	target = target_ref
 	tuning = tuning_ref
-	arm = SpringArm3D.new()
 	var probe := SphereShape3D.new()
 	probe.radius = PROBE_RADIUS
-	arm.shape = probe
+	arm = ChaseArm.new(probe)
+	add_child(arm)
+	_sight = Node3D.new()
+	# A top-level child shares the camera's lifetime without inheriting its lead.
+	_sight.top_level = true
+	add_child(_sight)
+	_sight_arm = ChaseArm.new(probe)
+	_sight.add_child(_sight_arm)
 	_query.shape = probe
-	arm.spring_length = 8.0
-	arm.margin = 0.25
-	arm.collision_mask = WORLD_BIT | CAMERA_BODY_BIT
 	_query.collision_mask = arm.collision_mask
 	_wall_ray.collision_mask = WORLD_BIT
-	add_child(arm)
-	# The arm rewrites its direct child's transform every physics tick, so shake and
-	# roll go on a grandchild; writing them on the arm's child snapped the camera to
-	# the pivot on every frame between ticks.
-	var mount := Node3D.new()
-	arm.add_child(mount)
-	cam = Camera3D.new()
+	# SpringArm3D rewrites its direct child's transform each physics tick.
+	# Keep the picture's kick, shake and bank one node farther down.
+	cam = ChaseView.new()
 	cam.fov = 65.0
 	# Cover the diagonal of a 1,600 m park and the far side of its landmark.
 	cam.far = 2400.0
 	cam.current = true
-	mount.add_child(cam)
+	arm.rest.add_child(cam)
+	cam.sight.far = cam.far
+	cam.sight.fov = cam.fov
+	_sight_arm.rest.add_child(cam.sight)
 	global_position = target.shown_position()
+	_sight.global_position = global_position
 	# The camera is placed per frame from the ball's shown (interpolated) position, so
 	# the renderer must not interpolate it a second time.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -210,7 +247,12 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	rotation = Vector3(0.0, yaw, 0.0)
 	if arm != null:
-		arm.rotation = Vector3(pitch, 0.0, 0.0)
+		arm.reset_pose(pitch)
+		_sight.global_position = global_position
+		_sight.rotation = rotation
+		_sight_arm.reset_pose(pitch)
+		cam.sight.rotation = Vector3.ZERO
+	_sight_lead = Vector3.ZERO
 	_previous_velocity = target.state.velocity
 	_look_ahead = Vector3.ZERO
 	_look_hold = 0.0
@@ -218,8 +260,6 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
-	_tight = 0.0
-	_contact_lift = 0.0
 	_glance_subject = null
 	if is_inside_tree():
 		reset_physics_interpolation()
@@ -244,10 +284,14 @@ func glancing() -> bool:
 
 
 func in_view(point: Vector3) -> bool:
-	var to := point - global_position
+	return _in_view_from(point, _sight.global_position)
+
+
+func _in_view_from(point: Vector3, pivot: Vector3) -> bool:
+	var to := point - pivot
 	var forward := -yaw_basis().z
 	var view := get_viewport().get_visible_rect().size
-	var half := atan(tan(deg_to_rad(cam.fov) * 0.5) * view.x / maxf(view.y, 1.0))
+	var half := atan(tan(deg_to_rad(cam.sight.fov) * 0.5) * view.x / maxf(view.y, 1.0))
 	return absf(Vector2(forward.x, forward.z).angle_to(Vector2(to.x, to.z))) < half * GLANCE_IN_VIEW
 
 
@@ -290,7 +334,7 @@ func _step_glance(delta: float) -> void:
 		return
 	_glance_age += delta
 	var f := smoothstep(0.0, 1.0, _glance_age / _glance_seconds)
-	var to := _glance_subject.global_position - global_position
+	var to := _glance_subject.global_position - _sight.global_position
 	if Vector2(to.x, to.z).length_squared() > 1.0:
 		yaw = lerp_angle(_glance_from.x, atan2(-to.x, -to.z), f)
 	pitch = lerpf(_glance_from.y, GLANCE_PITCH, f)
@@ -315,28 +359,28 @@ func clear_contact_subject(subject: Node3D) -> void:
 		_contact_subject = null
 
 
-func _tight_target(arm_pitch: float) -> float:
-	var free := _free_arm(arm_pitch)
+func _tight_target(pivot: Vector3, arm_pitch: float) -> float:
+	var free := _free_arm(pivot, arm_pitch)
 	if free >= TIGHT_ARM:
 		return 0.0
-	if _free_arm(maxf(arm_pitch - TIGHT_LIFT, MAX_ARM_PITCH)) < free + LIFT_GAIN:
+	if _free_arm(pivot, maxf(arm_pitch - TIGHT_LIFT, MAX_ARM_PITCH)) < free + LIFT_GAIN:
 		return 0.0
 	return clampf((TIGHT_ARM - free) / (TIGHT_ARM - TIGHT_FULL), 0.0, 1.0)
 
 
-func _free_arm(arm_pitch: float, reach := TIGHT_ARM, ignore_floor := true) -> float:
+func _free_arm(pivot: Vector3, arm_pitch: float, reach := TIGHT_ARM, ignore_floor := true) -> float:
 	if not is_inside_tree():
 		return reach
 	var space := get_world_3d().direct_space_state
 	var dir: Vector3 = yaw_basis() * Basis(Vector3.RIGHT, arm_pitch) * Vector3.BACK
-	_query.transform = Transform3D(Basis.IDENTITY, global_position)
+	_query.transform = Transform3D(Basis.IDENTITY, pivot)
 	_query.motion = dir * reach
 	var fractions := space.cast_motion(_query)
 	if fractions.size() < 2 or fractions[0] >= 1.0:
 		return reach
 	if not ignore_floor:
 		return fractions[0] * reach
-	_query.transform = Transform3D(Basis.IDENTITY, global_position + dir * reach * fractions[1])
+	_query.transform = Transform3D(Basis.IDENTITY, pivot + dir * reach * fractions[1])
 	_query.motion = Vector3.ZERO
 	var rest := space.get_rest_info(_query)
 	if not rest.is_empty() and (rest["normal"] as Vector3).y > BallState.MAX_SLOPE_DOT:
@@ -344,20 +388,19 @@ func _free_arm(arm_pitch: float, reach := TIGHT_ARM, ignore_floor := true) -> fl
 	return fractions[0] * reach
 
 
-func _boss_contact_lift(arm_pitch: float, subject: Node3D) -> float:
+func _boss_contact_lift(pivot: Vector3, arm_pitch: float, reach: float, subject: Node3D) -> float:
 	if subject == null or shoulder_target > 0.0 or shoulder_blend > 0.0:
 		return 0.0
-	var distance := global_position.distance_to(subject.global_position)
-	if distance >= CONTACT_RANGE or (distance >= CONTACT_BOW_FAR and not in_view(subject.global_position)):
+	var distance := pivot.distance_to(subject.global_position)
+	if distance >= CONTACT_RANGE or (distance >= CONTACT_BOW_FAR and not _in_view_from(subject.global_position, pivot)):
 		return 0.0
 	var near_bow := 1.0 - smoothstep(CONTACT_BOW_NEAR, CONTACT_BOW_FAR, distance)
-	var reach := arm.spring_length
-	var normal_reach := _free_arm(arm_pitch, reach, false)
+	var normal_reach := _free_arm(pivot, arm_pitch, reach, false)
 	var floor_press := (1.0 - smoothstep(CONTACT_FLOOR_PINNED, CONTACT_FLOOR_FREE, normal_reach / reach)) if arm_pitch > 0.0 else 0.0
 	floor_press *= 1.0 - smoothstep(CONTACT_FADE_START, CONTACT_RANGE, distance)
 	var perch := lerpf(CONTACT_PERCH_FAR, CONTACT_PERCH_NEAR, near_bow)
 	var lift := minf(maxf(0.0, arm_pitch - perch), CONTACT_LIFT_MAX) * maxf(floor_press, near_bow)
-	if lift <= 0.0 or _free_arm(arm_pitch - lift, reach, false) < normal_reach - LIFT_GAIN:
+	if lift <= 0.0 or _free_arm(pivot, arm_pitch - lift, reach, false) < normal_reach - LIFT_GAIN:
 		return 0.0
 	return lift
 
@@ -374,11 +417,11 @@ func active_profiles() -> Array:
 
 
 func aim_origin() -> Vector3:
-	return (cam.get_parent() as Node3D).global_position
+	return cam.sight.global_position
 
 
 func aim_forward() -> Vector3:
-	return -cam.global_basis.z
+	return -cam.sight.global_basis.z
 
 
 func _comfort_scale() -> float:
@@ -463,6 +506,33 @@ func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
 	return signf(side) * bank * (1.0 - smoothstep(0.24, 1.0, ball.distance_to(face.position) / reach))
 
 
+func _follow_sight(delta: float, ball: Vector3, velocity: Vector3, shoulder: Vector3, fraction: float) -> void:
+	var speed := velocity.length()
+	var lead := Vector3.ZERO
+	if speed > LOOK_AHEAD_SPEED_START:
+		var share := clampf((speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
+		lead = (velocity / speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
+	_sight_lead = _sight_lead.lerp(lead, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
+	var anchor := ball + Vector3.UP * 0.8 + _sight_lead + shoulder * shoulder_blend
+	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
+	_sight.global_position = _sight.global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
+	_sight.rotation = Vector3(0.0, yaw, 0.0)
+
+
+func _place_arm(rig: ChaseArm, length_m: float, bias: float, ease: float, profile_ease: float, delta: float) -> void:
+	var pivot := rig.global_position
+	rig.bias = lerpf(rig.bias, clampf(bias, -BIAS_LIMIT, BIAS_LIMIT), profile_ease)
+	var tight := _tight_target(pivot, pitch + rig.bias)
+	rig.tight = tight if tight < rig.tight else lerpf(rig.tight, tight, profile_ease)
+	var lift := maxf(-TIGHT_LIFT * rig.tight, MAX_ARM_PITCH - (pitch + rig.bias))
+	rig.spring_length = lerpf(rig.spring_length, lerpf(length_m, SHOULDER_ARM, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
+	var angle := minf(pitch + rig.bias + lift, -MAX_ARM_PITCH)
+	var contact := _boss_contact_lift(pivot, angle, rig.spring_length, _contact_subject)
+	rig.lift = lerpf(rig.lift, contact, 1.0 - exp(-CONTACT_LIFT_RATE * delta))
+	rig.lift = minf(rig.lift, angle - MAX_ARM_PITCH)
+	rig.rotation = Vector3(angle - rig.lift, 0.0, 0.0)
+
+
 func _process(delta: float) -> void:
 	if target == null:
 		return
@@ -477,6 +547,7 @@ func _process(delta: float) -> void:
 	var shoulder := right * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
 	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var flat_speed := flat_vel.length()
+	_follow_sight(delta, ball, flat_vel, shoulder, fraction)
 	var rolling := _roll_framing(flat_speed)
 	# At cruise, the pivot needs to catch the ball before it can lead the turn.
 	var follow_rate := lerpf(6.0, 15.0, fraction) + ROLL_FOLLOW_GAIN * rolling
@@ -529,33 +600,24 @@ func _process(delta: float) -> void:
 		bias_target += profile["pitch_bias"]
 		add_target = maxf(add_target, profile["fov_add"])
 		shake_cap = minf(shake_cap, profile["shake_cap"])
-	# A running drop still widens the lens. Keep the shell low in the picture
-	# by lifting the arm independently of the player's aim.
+	var profile_ease := 1.0 - exp(-PROFILE_EASE * delta)
+	_fov_add = lerpf(_fov_add, add_target, profile_ease)
+	if not is_instance_valid(_contact_subject):
+		_contact_subject = null
+	_place_arm(_sight_arm, speed_arm, bias_target, ease, profile_ease, delta)
+	cam.sight.rotation = Vector3(pitch - _sight_arm.rotation.x, 0.0, 0.0)
+	# Apply chase framing to the picture after resolving the sight line.
+	rotation = Vector3(0.0, yaw, 0.0)
 	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
 	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
-	var profile_ease := 1.0 - exp(-PROFILE_EASE * delta)
-	_pitch_bias = lerpf(_pitch_bias, clampf(bias_target, -BIAS_LIMIT, BIAS_LIMIT), profile_ease)
-	_fov_add = lerpf(_fov_add, add_target, profile_ease)
-	var tight_target := _tight_target(pitch + _pitch_bias)
-	_tight = tight_target if tight_target < _tight else lerpf(_tight, tight_target, profile_ease)
-	var lift := maxf(-TIGHT_LIFT * _tight, MAX_ARM_PITCH - (pitch + _pitch_bias))
-	arm.spring_length = lerpf(arm.spring_length, lerpf(speed_arm, SHOULDER_ARM, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
+	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
-	var high_speed_breathe := FOV_BREATHE_MAX * smoothstep(0.35, 1.0, fraction) * _comfort_scale()
-	var fast_fov := FOV_FAST + float(feel["fov_fast_add"]) * _comfort_scale() + high_speed_breathe
+	var high_speed_breathe := FOV_BREATHE_MAX * smoothstep(0.35, 1.0, fraction)
+	_sight_fov = lerpf(_sight_fov, lerpf(FOV_REST, FOV_FAST + high_speed_breathe, fraction), ease)
+	var fast_fov := FOV_FAST + (float(feel["fov_fast_add"]) + high_speed_breathe) * _comfort_scale()
 	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
-
-	rotation = Vector3(0.0, yaw, 0.0)
-	var arm_pitch := minf(pitch + _pitch_bias + lift, -MAX_ARM_PITCH)
-	if not is_instance_valid(_contact_subject):
-		_contact_subject = null
-	var subject := _contact_subject
-	var contact_lift := _boss_contact_lift(arm_pitch, subject)
-	_contact_lift = lerpf(_contact_lift, contact_lift, 1.0 - exp(-CONTACT_LIFT_RATE * delta))
-	_contact_lift = minf(_contact_lift, arm_pitch - MAX_ARM_PITCH)
-	arm.rotation = Vector3(arm_pitch - _contact_lift, 0.0, 0.0)
 
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
@@ -589,6 +651,7 @@ func _process(delta: float) -> void:
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
 	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
 	cam.fov = minf(_base_fov + _fov_add + _punch, FOV_CAP)
+	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
 
 static func _seeded_shake_rng() -> RandomNumberGenerator:

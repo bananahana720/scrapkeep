@@ -1,13 +1,17 @@
 extends SceneTree
 
+# PLANT --plant-framing-input -> [60 Hz the moving view never steers the sight line]
+# PLANT --plant-reticle-centre -> [b5 the reticle follows the shot through parallax]
+
+const Augments := preload("res://src/movement/augments.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Game := preload("res://src/game.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W16-1: shots aim from the lens rest. Camera kick, shake jitter and the comfort Screen
-# shake row move the picture, never where a shot lands. Part a measures the stand-in rig
+# Shots aim from the sight arm's rest. Chase framing, kick, shake jitter and the comfort
+# setting move the picture, never where a shot lands. Part a measures the stand-in rig
 # (stepped with a fixed delta); part b measures the real game's camera, context and harpoon aim.
 
 const DT := 1.0 / 60.0
@@ -51,6 +55,7 @@ func _process(_delta: float) -> bool:
 		_kick_and_shake()
 		_comfort_row()
 		_roll_and_impact()
+		_rolling_sight()
 	return false
 
 
@@ -86,7 +91,7 @@ func _step(cam, frames: int) -> void:
 
 
 func _rest(cam) -> Vector3:
-	return (cam.cam.get_parent() as Node3D).global_position
+	return (ChaseCamera.sight_view(cam.cam).get_parent() as Node3D).global_position
 
 
 func _kick_and_shake() -> void:
@@ -101,7 +106,7 @@ func _kick_and_shake() -> void:
 	_t.check("a1 the kick and shake move the lens (leak is live)", hit.cam.position.length() > LEAK_LIVE, "lens offset %.4f m" % hit.cam.position.length())
 	var gap: float = hit.aim_origin().distance_to(calm.aim_origin())
 	_t.check("a1 aim_origin matches the calm twin", gap < ORIGIN_TOL, "gap %.7f m" % gap)
-	_t.check("a1 aim_origin is the lens rest", hit.aim_origin().is_equal_approx(_rest(hit)), "origin %s rest %s" % [hit.aim_origin(), _rest(hit)])
+	_t.check("a1 aim_origin is the sight rest", hit.aim_origin().is_equal_approx(_rest(hit)), "origin %s rest %s" % [hit.aim_origin(), _rest(hit)])
 	var angle: float = hit.aim_forward().angle_to(calm.aim_forward())
 	_t.check("a1 aim_forward matches the calm twin", angle < ANGLE_TOL, "angle %.7f rad" % angle)
 	var worst_gap := 0.0
@@ -178,6 +183,52 @@ func _roll_and_impact() -> void:
 	hit.free()
 
 
+func _rolling_sight() -> void:
+	var standalone := Camera3D.new()
+	_t.check("standalone cameras keep their own sight line", ChaseCamera.sight_view(standalone) == standalone)
+	standalone.free()
+	for hz in [60, 90, 120]:
+		var auto: ChaseCamera = _rig()[0]
+		var manual: ChaseCamera = _rig()[0]
+		var dt := 1.0 / float(hz)
+		var label := "%d Hz " % hz
+		var sight := ChaseCamera.sight_view(auto.cam)
+		var leak := T.plant_active("--plant-framing-input")
+		var camera_gap := 0.0
+		var ray_gap := 0.0
+		var angle_gap := 0.0
+		var arrival_gap := 0.0
+		for i in 2 * hz:
+			var velocity := Vector3(9.0 if i < hz else -9.0, 0.0, -16.0)
+			auto.target.state.velocity = velocity
+			manual.target.state.velocity = velocity
+			# Equal and opposite mouse movement leaves the same heading while
+			# suspending the extra lead in the second view.
+			manual.look(Vector2(2.0, 0.0))
+			manual.look(Vector2(-2.0, 0.0))
+			if i == hz:
+				manual.reduced_motion = true
+				auto.set_feel_mode("overdrive")
+				auto.kick(Vector3.RIGHT, KICK)
+				auto.punch_fov(8.0, 0.3)
+			auto._process(dt)
+			manual._process(dt)
+			var from := auto.cam.global_position if leak else auto.aim_origin()
+			camera_gap = maxf(camera_gap, auto.cam.global_position.distance_to(manual.cam.global_position))
+			ray_gap = maxf(ray_gap, from.distance_to(manual.aim_origin()))
+			angle_gap = maxf(angle_gap, auto.aim_forward().angle_to(manual.aim_forward()))
+			arrival_gap = maxf(arrival_gap, sight.global_position.distance_to(manual.aim_origin()))
+			arrival_gap = maxf(arrival_gap, absf(sight.fov - ChaseCamera.sight_view(manual.cam).fov))
+		_t.check(label + "the two chase views visibly separate", camera_gap > 0.8, str(camera_gap))
+		_t.check(label + "the moving view never steers the sight line",
+			ray_gap < ORIGIN_TOL and angle_gap < ANGLE_TOL and auto.yaw_basis() == manual.yaw_basis(),
+			"origin %.6f m, direction %.6f rad" % [ray_gap, angle_gap])
+		_t.check(label + "arrivals use the steady view through a turn and FOV kick",
+			arrival_gap < ORIGIN_TOL and not sight.current and manual.cam.current, str(arrival_gap))
+		auto.free()
+		manual.free()
+
+
 func _real_game() -> void:
 	var cam = _game.camera
 	cam.kick(cam.cam.global_basis.x, KICK)
@@ -185,10 +236,11 @@ func _real_game() -> void:
 	cam._process(DT)
 	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
 	var ball: Vector3 = _game.player.ball_position()
-	var rest := (cam.cam.get_parent() as Node3D).global_position
+	var rest := _rest(cam)
+	var rendered := (cam.cam.get_parent() as Node3D).global_position
 	var lens: Vector3 = cam.cam.global_position
-	_t.check("b1 the kick is live in the real rig", lens.distance_to(rest) > LEAK_LIVE, "lens to rest %.4f m" % lens.distance_to(rest))
-	_t.check("b2 ctx.aim_origin is the lens rest", _game.ctx.aim_origin().is_equal_approx(rest), "origin %s rest %s" % [_game.ctx.aim_origin(), rest])
+	_t.check("b1 the kick is live in the real rig", lens.distance_to(rendered) > LEAK_LIVE, "lens to rest %.4f m" % lens.distance_to(rendered))
+	_t.check("b2 ctx.aim_origin is the sight rest", _game.ctx.aim_origin().is_equal_approx(rest), "origin %s rest %s" % [_game.ctx.aim_origin(), rest])
 	var angle: float = _game.ctx.aim_forward().angle_to(-cam.cam.global_basis.z)
 	_t.check("b2 ctx.aim_forward is the view direction", angle < ANGLE_TOL, "angle %.7f rad" % angle)
 	var forward: Vector3 = _game.ctx.aim_forward()
@@ -196,7 +248,16 @@ func _real_game() -> void:
 	var at_rest: Vector3 = Hitscan.aim(space, rest, forward, ball, REACH)["point"]
 	var at_lens: Vector3 = Hitscan.aim(space, lens, forward, ball, REACH)["point"]
 	_t.check("b3 the shot lands where the rest aims", at_origin.is_equal_approx(at_rest), "point %s rest point %s" % [at_origin, at_rest])
-	_t.check("b3 the shaken lens would have moved the shot", at_lens.distance_to(at_rest) > SHOT_LEAK, "lens point moved %.4f m" % at_lens.distance_to(at_rest))
+	var at_rendered: Vector3 = Hitscan.aim(space, rendered, forward, ball, REACH)["point"]
+	_t.check("b3 the shaken lens would have moved the shot", at_lens.distance_to(at_rendered) > SHOT_LEAK, "lens point moved %.4f m" % at_lens.distance_to(at_rendered))
 	var source := FileAccess.get_file_as_string("res://src/game.gd")
 	_t.check("b4 the harpoon aim reads the camera's aim functions", source.contains("aim_along(camera.aim_origin(), camera.aim_forward())"))
 	_t.check("b4 the harpoon aim no longer reads the shaken lens", not source.contains("aim_along(camera.cam.global_position"))
+	var reticle = _game.hud.reticle
+	reticle._process(0.0)
+	var shot: Vector3 = Hitscan.aim(space, rest, forward, _game.player.shown_position(), Augments.AIM_CAST)["point"]
+	var pixel: Vector2 = cam.cam.unproject_position(shot)
+	var middle: Vector2 = reticle.get_viewport_rect().size * 0.5
+	var centre: Vector2 = middle if T.plant_active("--plant-reticle-centre") else reticle.rect().get_center()
+	_t.check("b5 the shot is off the moving lens axis", middle.distance_to(pixel) > 2.0, str(pixel))
+	_t.check("b5 the reticle follows the shot through parallax", centre.distance_to(pixel) < 0.1, "ring %s shot %s" % [centre, pixel])
