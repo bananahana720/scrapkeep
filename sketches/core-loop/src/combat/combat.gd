@@ -3767,6 +3767,18 @@ func _cannon_ground(p: Vector3) -> float:
 	return _floor_at(p + Vector3.UP).y
 
 
+func cannon_ground_reader() -> Callable:
+	return _cannon_ground
+
+
+func cannon_hazard_sets() -> int:
+	return _cannon.size()
+
+
+func fire_cannon_family(family: String, target: Vector3, centre: Vector3, radius: float, damage: float) -> void:
+	_commit_cannon(family, target, centre, radius, damage, "special")
+
+
 func _commit_cannon(family: String, target: Vector3, centre: Vector3, radius: float, damage: float, source: String,
 		expose := false, overrides := {}) -> Dictionary:
 	_cannon_count += 1

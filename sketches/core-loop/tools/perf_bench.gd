@@ -8,6 +8,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Director := preload("res://src/world/director.gd")
+const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
 
@@ -24,12 +25,15 @@ const SCENES := {
 	"s3": {"packs": 6, "per_type": 8, "warden": true, "view": "fight"},
 	"s4_horde60": {"packs": 15, "per_type": 4, "warden": false, "view": "fight", "horde": true},
 	"s5_horde100": {"packs": 25, "per_type": 6, "warden": true, "view": "fight", "horde": true},
+	"s6_cannon_boss": {"packs": 15, "per_type": 4, "warden": true, "view": "fight", "horde": true, "cannon": true},
 	"p1": {"packs": 0, "per_type": 0, "warden": false, "view": "stand", "table": "park"},
 	"p2": {"packs": 0, "per_type": 0, "warden": false, "view": "swap", "table": "park"},
 	"p3": {"packs": 0, "per_type": 0, "warden": false, "view": "carve", "table": "park"},
 	"level-sites": {"packs": 0, "per_type": 0, "warden": false, "view": "sites", "table": "park"},
 }
 const CARVE_EVERY := 60
+const CANNON_EVERY := 12
+const CANNON_REACH := 30.0
 const FLAT_LIFT := 40.0
 const FLAT_AHEAD := 30.0
 const FLAT_THICK := 30.0
@@ -78,6 +82,9 @@ class Probe extends Node:
 
 var _out := ""
 var _scene_id := ""
+var _boss_hazards: Array = []
+var _cannon_volleys := 0
+var _cannon_peak := 0
 var _off := {}
 var _native := false
 var _game
@@ -166,7 +173,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if not SCENES.has(_scene_id) or not _out.is_absolute_path() or not _out.ends_with(".json"):
-		printerr("perf_bench: needs -- --scene=s1|s2|s3|s4_horde60|s5_horde100|p1|p2|p3|level-sites --out=<absolute .json path>")
+		printerr("perf_bench: needs -- --scene=s1|s2|s3|s4_horde60|s5_horde100|s6_cannon_boss|p1|p2|p3|level-sites --out=<absolute .json path>")
 		quit(2)
 		return
 	_view = String(SCENES[_scene_id]["view"])
@@ -264,6 +271,8 @@ func _process(delta: float) -> bool:
 		"warm", "drain", "record":
 			_maintain_load()
 			_step_threats(delta)
+			if bool(SCENES[_scene_id].get("cannon", false)):
+				_step_cannon_storm(delta)
 			if _off.has("no-vfx") and _game.combat.effects != null:
 				_game.combat.effects.clear()
 			if _view == "swap" and _phase == "record":
@@ -860,6 +869,33 @@ func _wake_warden(ball: Vector3, fwd: Vector3) -> void:
 	_warden_note = "moved to 16 m ahead, pulse charge started, HP raised"
 
 
+# Every CANNON_EVERY frames: one Cannon volley through combat (its hazards read the
+# ground by raycast) and one boss volley of the same family stepped here.
+func _step_cannon_storm(delta: float) -> void:
+	var ball: Vector3 = _game.player.shown_position()
+	if _frame % CANNON_EVERY == 0:
+		var n := _cannon_volleys
+		_cannon_volleys += 1
+		var family: String = MindAttacks.FAMILIES[n % MindAttacks.FAMILIES.size()]
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * float(n % 8) / 8.0)
+		_game.combat.fire_cannon_family(family, ball + dir * 12.0, ball, CANNON_REACH, 1.0)
+		for d in MindAttacks.commit(family, n + 1, ball - dir * 12.0, ball, 3, CANNON_REACH):
+			d["id"] = "bench_%s_%d" % [d["id"], n]
+			var h = MindAttacks.build(d)
+			h.ground = _game.combat.cannon_ground_reader()
+			_game.ctx.root.add_child(h)
+			_boss_hazards.append(h)
+	var kept: Array = []
+	for h in _boss_hazards:
+		h.step(delta)
+		if h.is_done():
+			h.queue_free()
+		else:
+			kept.append(h)
+	_boss_hazards = kept
+	_cannon_peak = maxi(_cannon_peak, _boss_hazards.size() + _game.combat.cannon_hazard_sets())
+
+
 func _step_threats(delta: float) -> void:
 	for node in _threats:
 		if not is_instance_valid(node):
@@ -951,7 +987,7 @@ func _apply_ablations() -> void:
 		vfx.trails = false
 		vfx._trail.mesh.clear_surfaces()
 		vfx._lines.mesh.clear_surfaces()
-		vfx._trail_points.clear()
+		vfx._route.clear()
 		vfx._streaks.clear()
 	for node in get_nodes_in_group("enemy"):
 		_ablate_new(node)
@@ -1040,7 +1076,7 @@ func _checks() -> Dictionary:
 		"vfx_particles_emitting": emitting, "vfx_listeners": _listeners_of(vfx),
 		"juice_has_vfx": _game.presentation.juice.vfx != null,
 		"effects_processing": effects.can_process(),
-		"trail_points": vfx._trail_points.size(), "speed_lines": vfx._streaks.size(),
+		"trail_points": vfx._route._points.size(), "speed_lines": vfx._streaks.size(),
 		"hud_processing": _game.hud.can_process(), "hud_visible": _game.hud.visible,
 		"hud_listeners": _listeners_of(_game.hud),
 		"enemies": enemy_positions.size(), "enemies_thinking": enemies_thinking,
@@ -1124,6 +1160,8 @@ func _finish() -> void:
 		segments["flight_and_landing"] = _segment_stats(_samples.filter(func(s): return s["segment"] in ["flight", "landing"]))
 	if not _load_ok:
 		_errors.append("load fell below target during the window")
+	if bool(SCENES[_scene_id].get("cannon", false)) and _cannon_peak < 4:
+		_errors.append("%s: only %d Cannon and boss hazards were ever alive at once" % [_scene_id, _cannon_peak])
 	var stats := {}
 	for key in KEYS:
 		stats[key] = _stats(key)
@@ -1146,6 +1184,7 @@ func _finish() -> void:
 	var ablations: Array = _off.keys()
 	ablations.sort()
 	var info := {
+		"cannon_volleys": _cannon_volleys, "cannon_hazards_peak": _cannon_peak,
 		"tool": "perf_bench", "scene": _scene_id, "table": _table, "scene_def": SCENES[_scene_id], "ablations": ablations,
 		"errors": _errors, "valid": _errors.is_empty(),
 		"godot": Engine.get_version_info()["string"], "display": DisplayServer.get_name(),
