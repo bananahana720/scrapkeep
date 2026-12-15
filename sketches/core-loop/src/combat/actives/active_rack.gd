@@ -354,8 +354,8 @@ func _drop_node(id: String, at: Vector3) -> Node3D:
 	node.add_child(pod)
 	var label := WorldPrompt.new()
 	label.name = "Prompt"
-	label.text = "%s\n%s" % [row.get("name", ""), ActiveOffers.mark(row)]
-	label.set_parts(String(row.get("name", "")), "Roll over it to rack it\n" + ActiveOffers.mark(row), ActiveOffers.ICON)
+	label.set_equipment(ActiveOffers.offer_id(id))
+	label.set_parts(row.name, "Roll over to swap", ActiveOffers.ICON)
 	label.attach(node, Vector3(0.0, 1.4, 0.0), 30.0)
 	node.add_child(label)
 	return node

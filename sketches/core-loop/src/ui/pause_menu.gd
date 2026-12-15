@@ -516,6 +516,8 @@ func _toggles(event: InputEvent) -> bool:
 
 
 func _menu_key(event: InputEvent) -> bool:
+	if build_read.page(event):
+		return true
 	if event.is_pressed() and game.notes.shortcut(event):
 		press("notes")
 		return true

@@ -15,6 +15,8 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
+const OfferEffect := preload("res://src/ui/offer_effect.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -29,7 +31,8 @@ signal leave_wanted
 const WIDTH := 756.0
 const PAD := 26.0
 const GAP := 12
-const SHELF_TILE := Vector2(118.0, 134.0)
+const SHELF_TILE := Vector2(164.0, 182.0)
+const ACTION_TILE := Vector2(78.0, SHELF_TILE.y)
 const HOOK_TILE := Vector2(158.0, 134.0)
 const CELL_TILE := Vector2(106.0, 134.0)
 const SELL_TILE := Vector2(104.0, 122.0)
@@ -161,6 +164,10 @@ func open(shop_ref, rest_x: float) -> void:
 	focus_first()
 	if _tween != null:
 		_tween.kill()
+	if UiTokens.reduced_motion:
+		modulate.a = 1.0
+		position.x = _rest_x
+		return
 	modulate.a = 0.0
 	position.x = _rest_x + SLIDE
 	_tween = create_tween().set_parallel(true)
@@ -177,6 +184,9 @@ func close() -> void:
 	var generation := _generation
 	if _tween != null:
 		_tween.kill()
+	if UiTokens.reduced_motion:
+		visible = false
+		return
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(self, "position:x", _rest_x + SLIDE, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -261,17 +271,18 @@ func _build_buy() -> void:
 	var shelf := _row()
 	for offer in shop.shelf_offers():
 		var state := "sold" if offer["sold"] else ("ok" if offer["affordable"] else "poor")
-		_tile(shelf, {"kind": "shelf", "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
+		_tile(shelf, {"kind": "shelf", "name": offer["name"], "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
 			"rarity": offer["rarity"], "element_icon": offer["element_icon"], "trigger_icon": offer["trigger_icon"],
-			"price": offer["price"], "state": state, "headline": offer.get("headline", ""),
+			"price": offer["price"], "state": state, "text": offer.get("text", ""),
 			"set_held": offer.get("set_held", 0), "set_pieces": offer.get("set_pieces", 0)}, SHELF_TILE)
 	var cost: int = shop.reroll_price()
-	_tile(shelf, {"kind": "reroll", "price": cost,
-		"state": "spent" if shop.rerolls_left <= 0 else ("ok" if game.run.cogs >= cost else "poor")}, SHELF_TILE)
+	_tile(shelf, {"kind": "reroll", "name": "New offers", "price": cost,
+		"state": "spent" if shop.rerolls_left <= 0 else ("ok" if game.run.cogs >= cost else "poor")}, ACTION_TILE)
 	var tree = game.player.get("tree") if game.player != null else null
 	if tree != null and tree.pending():
 		var pair: Array = tree.offered(tree.class_id, tree.path().size() + 1)
-		_tile(shelf, {"kind": "pick", "icons": pair.map(func(n): return n["icon"]), "color": _class_color()}, SHELF_TILE)
+		_tile(shelf, {"kind": "pick", "name": "Upgrade", "icons": pair.map(func(n): return n["icon"]),
+			"marks": pair.map(func(n): return KitArt.for_node(n.id).get("mark")), "color": _class_color()}, ACTION_TILE)
 	var lower := _row()
 	var top: Dictionary = shop.top_shelf()
 	if not top.is_empty():
@@ -313,7 +324,7 @@ func _build_stock() -> void:
 		_tile(tri_row, {
 			"kind": "tri", "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
 			"rarity": offer["rarity"], "element_icon": offer["element_icon"], "trigger_icon": offer["trigger_icon"],
-			"price": offer["price"], "state": state, "revealed": revealed, "headline": offer.get("headline", ""),
+			"price": offer["price"], "state": state, "revealed": revealed, "text": offer.get("text", "") if revealed else "",
 			"name": String(offer.get("name", "")) if revealed else "Sealed crate",
 		}, SHELF_TILE)
 	var belt_row := _row()
@@ -398,7 +409,7 @@ func _build_sell() -> void:
 
 func _part_rec(kind: String, part_id: String, price: int, state: String) -> Dictionary:
 	var d: Resource = Parts.def(part_id)
-	return {"kind": kind, "part_id": part_id, "price": price, "state": state,
+	return {"kind": kind, "name": Parts.display_name(part_id), "part_id": part_id, "price": price, "state": state,
 		"icon": "cat_" + (d.icon_category if d != null and d.icon_category != "" else "utility"),
 		"rarity": d.rarity if d != null else "common",
 		"element_icon": "el_" + d.element if d != null and d.element != "" else "",
@@ -418,6 +429,8 @@ func _row() -> HBoxContainer:
 
 
 func _tile(row: HBoxContainer, rec: Dictionary, tile_size: Vector2) -> void:
+	if rec.kind in ["shelf", "tri", "top"] and rec.get("revealed", true) and rec.state != "sold":
+		rec["effect"] = OfferEffect.compare(rec.part_id, game.run.parts)
 	var tile := ShopTile.new(rec, tile_size)
 	tile.pressed.connect(press.bind(tile))
 	tile.focus_entered.connect(_update_detail)
@@ -583,8 +596,8 @@ func _tile_detail(rec: Dictionary) -> String:
 func _detail_line(rec: Dictionary) -> String:
 	var part_id := String(rec["part_id"])
 	if Parts.def(part_id) == null:
-		return String(rec.get("headline", "")).replace(": ", ". ")
-	if String(rec.get("kind", "")) == "shelf":
+		return ("%s. %s" % [rec.get("name", ""), rec.get("text", "")]).strip_edges().trim_suffix(".")
+	if String(rec.get("kind", "")) in ["shelf", "tri", "top"]:
 		return Parts.offer_shop_line(part_id, game.run.parts)
 	return Parts.shop_line(part_id)
 

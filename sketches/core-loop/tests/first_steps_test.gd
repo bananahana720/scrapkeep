@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -79,8 +80,13 @@ func _physics_process(_delta: float) -> bool:
 		"drive ends %.0f, shell starts %.0f" % [row_end, rim])
 	var ball_top: float = cam_now.unproject_position(_game.player.shown_position() + cam_now.global_basis.y * Tuning.RADIUS).y
 	var row_top: float = placed[0]["at"].y - lessons.KEY_H * 0.5 if not placed.is_empty() else -INF
+	var effects: Dictionary = _game.presentation.vfx.spawned
+	var before := int(effects.get("part_gained", 0))
 	_starting_part(lessons)
+	var fitted := int(effects.get("part_gained", 0))
+	_report("the starter badge keeps the pickup flare off the reticle", fitted == before, str(effects))
 	_game.run.add_part("rivet_plating", "pickup")
+	_report("a field pickup still fires its flare", int(effects.get("part_gained", 0)) == fitted + 1, str(effects))
 	_game.hud._process(0.0)
 	var name_rect: Rect2 = _game.hud.part_name.rect()
 	_report("a part's name rides above the ball, clear of the prompts beside it",
@@ -167,7 +173,15 @@ func _starting_part(lessons) -> void:
 	var crew = _game.presentation.flourish
 	var kit = _game.presentation.ceremony
 	var key := "find:long_barrel"
+	var banner = _game.hud.launch_card
+	var old_size: Vector2 = banner.extent()
+	var heading: PackedStringArray = banner.drawn_words()
 	StartPicks.apply(_game.run, "pylon_engineer", "long_barrel")
+	var shown := banner.starter_mark() as AtlasTexture
+	var picked := PartCard.for_id("long_barrel").mark as AtlasTexture
+	_report("the selected picture confirms in the stage badge without growing the heading", shown != null
+		and shown.atlas == picked.atlas and shown.region == picked.region and banner.extent() == old_size
+		and banner.drawn_words() == heading and not heading.is_empty(), str(heading))
 	_report("the selected part waits off the ball and out of Drive's way",
 		not _game.hud.part_name.visible and kit.view.card.is_empty() and gate.showing() == "" and key in gate.waiting(),
 		"part %s, showing %s, waiting %s" % [_game.hud.part_name.text, gate.showing(), gate.waiting()])
@@ -181,4 +195,6 @@ func _starting_part(lessons) -> void:
 	kit.advance(0.01)
 	_report("the part still arrives after the crew finishes", gate.showing() == key and not kit.view.card.is_empty(),
 		"showing %s, waiting %s" % [gate.showing(), gate.waiting()])
+	banner.show_stage(_game.ctx.stages, _game.run.stage, Color.WHITE, "")
+	_report("the next heading clears the fitted badge", banner.starter_mark() == null, str(banner.drawn_words()))
 	lessons.new_run()

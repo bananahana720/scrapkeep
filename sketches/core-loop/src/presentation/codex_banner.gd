@@ -2,6 +2,8 @@ extends Control
 
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const EquipmentAtlas := preload("res://src/presentation/equipment_atlas.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
@@ -23,6 +25,7 @@ const CARD_WORD_HOLD := 0.2
 const CARD_HOLD_MAX := 8.0
 const MAX_HELD := 3
 const GLYPH_CARD := 120.0
+const BANNER_HEIGHT := 125.0
 const CARD_HEIGHT := 264.0
 const CARD_LINES := 7
 const GLYPH_PERIOD := 1.2
@@ -54,6 +57,8 @@ var _in_time := IN_TIME
 var _out_time := OUT_TIME
 var _glyph: Control
 var _glyph_shape := "star"
+var _equipment: Texture2D
+var _ingredients: Array = []
 var _glyph_color := Color.WHITE
 var _started_ms := -1
 var _panel: PanelContainer
@@ -102,15 +107,18 @@ func _init() -> void:
 	row.add_child(_glyph)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(column)
 	_kicker = Label.new()
+	_kicker.name = "Category"
 	_kicker.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	column.add_child(_kicker)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 24)
 	column.add_child(_title)
 	_body = Label.new()
+	_body.name = "Description"
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
@@ -219,6 +227,12 @@ func queued() -> int:
 	return _queue.size()
 
 
+func emblem() -> Texture2D:
+	if not showing():
+		return null
+	return _equipment if _glyph.visible else _icon.texture
+
+
 func dismiss(clear_queue := true) -> void:
 	_started_ms = -1
 	visible = false
@@ -315,11 +329,20 @@ func show_next() -> void:
 	_apply_style(style, entry, item[5])
 	if item[7] is Color:
 		_glyph_color = color
-	_icon.texture = CodexStyle.icon(item[1], item[7])
+	var id := String(item[6]).trim_prefix("set:").trim_prefix("part:")
+	_equipment = EquipmentAtlas.for_id(id)
+	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
+	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
+	_kicker.visible = _equipment == null
+	if _equipment != null and style == "banner":
+		# Keep the same landing space when the emblem replaces the category line.
+		_panel.custom_minimum_size.y = minf(BANNER_HEIGHT, ScreenRegions.rect("toasts", _screen()).size.y)
+	_glyph.queue_redraw()
 	_kicker.text = String(entry["label"]).to_upper()
 	if item[8]:
 		_kicker.text = "%s  ·  %s" % [String(item[3]).to_upper(), _kicker.text]
 	_kicker.add_theme_color_override("font_color", color.lightened(TINT_KICKER_LIFT) if item[7] is Color else color)
+	_panel.accessibility_name = "%s. %s" % [_kicker.text, item[0]]
 	_title.text = item[0]
 	_body.text = item[2]
 	_body.visible = item[2] != ""
@@ -384,6 +407,35 @@ func _screen() -> Vector2:
 	return get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+static func ingredients(id: String) -> Array:
+	var pair := Synergies.evolution_pair(id)
+	if pair.size() == 2:
+		var parts := pair.map(EquipmentAtlas.for_id)
+		return [] if parts.has(null) else parts
+	var maker := String(Synergies.row(id).get("maker", ""))
+	if maker != "":
+		var seal := EquipmentAtlas.for_id("maker:" + maker)
+		if seal != null:
+			return [seal]
+	return []
+
+
+func _draw_ingredients(at: Vector2, tint: Color) -> void:
+	if _ingredients.size() == 2:
+		for i in 2:
+			var center := at + Vector2.RIGHT * (i * 66.0 - 33.0)
+			_glyph.draw_texture_rect(_ingredients[i], Rect2(center - Vector2.ONE * 22.0, Vector2.ONE * 44.0), false)
+		for axis in [Vector2.RIGHT, Vector2.DOWN]:
+			_glyph.draw_line(at - axis * 6.0, at + axis * 6.0, Color.WHITE, 2.0, true)
+	else:
+		_glyph.draw_texture_rect(_ingredients[0], Rect2(at - Vector2.ONE * 24.0, Vector2.ONE * 48.0), false)
+		for i in Synergies.AT:
+			var x := (i - (Synergies.AT - 1) * 0.5) * 68.0
+			_glyph.draw_colored_polygon(_poly(at + Vector2(x, 0), 6.0, 4, 0.0), tint)
+	var tip := at + Vector2.DOWN * 36.0
+	_glyph.draw_polyline(PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)]), tint, 3.0, true)
+
+
 func _draw_glyph() -> void:
 	if _started_ms < 0:
 		return
@@ -394,8 +446,15 @@ func _draw_glyph() -> void:
 	var ph := 0.25 if MotionPrefs.reduced_motion else fmod(t / GLYPH_PERIOD, 1.0)
 	var pulse := 1.0 if MotionPrefs.reduced_motion else 1.0 + 0.1 * sin(ph * TAU)
 	var col := _glyph_color
+	if not _ingredients.is_empty():
+		_draw_ingredients(c - Vector2.DOWN * 68.0, col)
+		c.y += 34.0
 	_glyph.draw_circle(c, minf(side, _glyph.size.y) * 0.48, Color(0.05, 0.06, 0.06, 0.55))
 	_glyph.draw_arc(c, r * (1.0 + 0.55 * ph), 0.0, TAU, 40, Color(col, 1.0 - ph), 2.0)
+	if _equipment != null:
+		var ext := Vector2.ONE * r * 1.3 * pulse
+		_glyph.draw_texture_rect(_equipment, Rect2(c - ext, ext * 2.0), false)
+		return
 	var lw := maxf(2.0, r * 0.14)
 	match _glyph_shape:
 		"ring":

@@ -13,12 +13,13 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 const SLOT := UiTokens.TARGET
 const GAP := float(UiTokens.GAP_M)
-const KEY_GAP := 2.0
+const KEY_GAP := float(UiTokens.GAP_XS)
 const KEY_H := 28.0
 const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
+const FIT_SECONDS := 0.42
 const SWEEP_STEP := TAU / 64.0
 const NUMBERED := 3
 const CHIP_SCALE := 0.75
@@ -66,6 +67,9 @@ var _pointed := ""
 var _clock := 0.0
 var _hidden: Array[String] = []
 var _pulses := {}
+var _fitted := ""
+var _fit_left := 0.0
+var _fit_ink := Color.WHITE
 var _last_state := {}
 var _shown: Array = []
 var _was_pulsing := false
@@ -156,6 +160,18 @@ func pip_fills(entry: Dictionary) -> Array[float]:
 	return fills
 
 
+# A filled section is a use in reserve. A partial section shows progress toward the next one.
+func charge_sections(entry: Dictionary) -> Array[float]:
+	if entry.max_charges == 1 and entry.state != "cooling" and not entry.has("gear_mark"):
+		return []
+	var fills := pip_fills(entry)
+	# A second charge keeps filling even while the first is ready to use.
+	var next := int(entry.charges)
+	if entry.get("refill", "time") == "time" and next < fills.size():
+		fills[next] = clampf(1.0 - float(entry.cooldown_frac), 0.0, 1.0)
+	return fills
+
+
 static func bar_size(count := NUMBERED + 2) -> Vector2:
 	var n := clampi(count, 1, NUMBERED)
 	var chips := maxi(count - NUMBERED, 0)
@@ -202,11 +218,25 @@ func socket_on_screen(slot: String) -> Rect2:
 
 func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void:
 	var shape := class_shape if class_shape != "" else "ring"
-	var changed := class_tint != tint or shape != motif or list != _shown
+	var count_changed := list.size() != _shown.size()
+	var changed := class_tint != tint or shape != motif or count_changed
+	if count_changed:
+		_shown.resize(list.size())
 	tint = class_tint
 	motif = shape
 	var swelled := false
-	for entry in list:
+	for i in list.size():
+		var entry: Dictionary = list[i]
+		if entry != _shown[i]:
+			var face := entry.duplicate()
+			# Contact refills only move the short rail, never the clock hand.
+			# Compare its pixel, keeping the exact charge in slots for play.
+			if entry.get("refill") == "contact":
+				face.erase("cooldown_frac")
+				face["charge_frac"] = floori(float(entry.get("charge_frac", 0.0)) * SLOT)
+			if face != _shown[i]:
+				_shown[i] = face
+				changed = true
 		var id: String = entry["id"]
 		if entry["state"] == "ready" and _last_state.get(id, "ready") == "cooling":
 			_pulses[id] = PULSE_SECONDS
@@ -215,11 +245,11 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 	if swelled:
 		_ring_ready()
 	slots = list
-	if changed:
-		_shown = list.duplicate(true)
+	if count_changed:
 		custom_minimum_size = bar_size(list.size())
 		size = custom_minimum_size
 		_plates.size = size
+	if changed:
 		if _plates.visible:
 			_plates.queue_redraw()
 		queue_redraw()
@@ -261,6 +291,27 @@ func key_hidden(entry: Dictionary) -> bool:
 
 func pulse_left(id: String) -> float:
 	return _pulses.get(id, 0.0)
+
+
+func fitted_slot() -> String:
+	return _fitted
+
+
+func confirm_fit(slot: String, ink: Color) -> bool:
+	if slot.is_empty() or not socket_on_screen(slot).has_area():
+		return false
+	_fitted = slot
+	_fit_left = FIT_SECONDS
+	_fit_ink = ink
+	queue_redraw()
+	return true
+
+
+func clear_fit() -> void:
+	if _fitted != "":
+		_fitted = ""
+		_fit_left = 0.0
+		queue_redraw()
 
 
 func cooldown_refunded(record: Dictionary) -> void:
@@ -312,8 +363,10 @@ func point_at(slot: String) -> void:
 
 
 func pointer_rect() -> Rect2:
+	if _pointed == "":
+		return Rect2()
 	var rects := slot_rects()
-	if _pointed == "" or not rects.has(_pointed):
+	if not rects.has(_pointed):
 		return Rect2()
 	var slot: Rect2 = rects[_pointed]
 	return Rect2(Vector2(slot.get_center().x - POINT_W * 0.5, slot.position.y - POINT_GAP - POINT_H), Vector2(POINT_W, POINT_H))
@@ -368,6 +421,12 @@ func slot_look(entry: Dictionary) -> Dictionary:
 
 func step(delta: float) -> void:
 	_step_refunds(delta)
+	if _fit_left > 0.0:
+		_fit_left -= delta
+		if _fit_left <= 0.0:
+			clear_fit()
+		elif not reduced_motion and not UiTokens.reduced_motion:
+			queue_redraw()
 	_clock += delta
 	for id in _pulses.keys():
 		_pulses[id] = maxf(0.0, _pulses[id] - delta)
@@ -467,9 +526,27 @@ func _draw() -> void:
 		_draw_socket(rect, entry)
 		items.append([entry, rect, CHIP_SCALE if is_chip(entry) else 1.0])
 	_draw_slot_bodies_batched(items)
+	if _fitted != "":
+		for item in items:
+			if slot_name(item[0]) == _fitted:
+				_draw_fit(item[1])
+				break
 	if not slots.is_empty():
 		_draw_glyph()
 	_draw_pointer()
+
+
+func _draw_fit(rect: Rect2) -> void:
+	var still := reduced_motion or UiTokens.reduced_motion
+	var t := 1.0 - _fit_left / FIT_SECONDS
+	var fade := 1.0 if still else 1.0 - smoothstep(0.4, 1.0, t)
+	var pad := 3.0 if still else 2.5 + 5.5 * sin(t * PI)
+	var ink := Color(_fit_ink.lerp(Palette.LEDGER_CREAM, FlashGuard.whiten(0.45)), fade)
+	for dir in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var tip: Vector2 = rect.get_center() + dir * (rect.size * 0.5 + Vector2.ONE * pad)
+		var cut := PackedVector2Array([tip - Vector2(dir.x * 13, 0), tip, tip - Vector2(0, dir.y * 13)])
+		draw_polyline(cut, Color(UiDraw.OUTLINE, fade), 7.0, true)
+		draw_polyline(cut, ink, 3.5, true)
 
 
 func _draw_socket(rect: Rect2, entry: Dictionary) -> void:
@@ -536,7 +613,10 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 				hand_centres.append(centre)
 		var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
 		var icon: String = entry["icon"]
-		if entry.has("kit_mark"):
+		if entry.has("gear_mark"):
+			var light := 0.58 if state == "cooling" else icon_alpha
+			tex_calls.append([entry.gear_mark, rect.grow(-scale), Color(Color.WHITE, light), Rect2()])
+		elif entry.has("kit_mark"):
 			tex_calls.append([entry.kit_mark, rect.grow(-1.5 * scale), Color(Color.WHITE, icon_alpha), Rect2()])
 		else:
 			tex_calls.append([Icons.texture(icon), rect.grow(-1.5 * scale), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
@@ -582,27 +662,9 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			tex_calls.append([Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint), Rect2()])
 		if not key_hidden(entry):
 			cap_calls.append([key_centre, entry["key"], look, KEY_H * scale])
-		var fills := pip_fills(entry)
-		var max_charges := fills.size()
-		if max_charges > 1 or reason == "empty":
-			var step_x := PIP * 3.0
-			var y := SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP
-			var tex: Texture2D = Icons.shape(motif)
-			var ts: Vector2 = tex.get_size() if tex != null else Vector2.ZERO
-			for c in max_charges:
-				var at := Vector2(key_centre.x + (c - (max_charges - 1) * 0.5) * step_x, y)
-				var pip := Rect2(at - Vector2(PIP, PIP) * 1.3, Vector2(PIP, PIP) * 2.6)
-				var fill := fills[c]
-				if fill >= 0.999:
-					tex_calls.append([tex, pip, tint, Rect2()])
-				else:
-					tex_calls.append([tex, pip, Color(tint, 0.25), Rect2()])
-					if fill > 0.01 and ts.x > 0.0 and ts.y > 0.0:
-						var fill_h := pip.size.y * fill
-						var dst := Rect2(Vector2(pip.position.x, pip.end.y - fill_h), Vector2(pip.size.x, fill_h))
-						var src_h := ts.y * fill
-						var src := Rect2(Vector2(0.0, ts.y - src_h), Vector2(ts.x, src_h))
-						tex_calls.append([tex, dst, tint, src])
+		var sections := charge_sections(entry)
+		if not sections.is_empty():
+			_draw_reserve(key_centre.x, SLOT * scale, sections, state)
 	# Emit batched passes by primitive/material family
 	for ur in unavail_rects:
 		draw_rect(ur, Color(Palette.VERDIGRIS, 0.45))
@@ -646,6 +708,24 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			draw_circle(hc, HAND * 1.3, fleet_edge)
 	for cc in cap_calls:
 		_draw_cap(cc[0], cc[1], cc[2], cc[3])
+
+
+func _draw_reserve(x: float, span: float, fills: Array[float], state: String) -> void:
+	var centre := Vector2(x, SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP)
+	var gap := minf(3.0, span * 0.3 / fills.size())
+	var width := (span - 2.0 - gap * (fills.size() - 1)) / fills.size()
+	var rail := Rect2(centre - Vector2(span * 0.5, 4.5), Vector2(span, 9.0))
+	draw_rect(rail, UiDraw.OUTLINE)
+	var full := Palette.LEDGER_CREAM if state == "ready" else tint
+	for i in fills.size():
+		var slot := Rect2(rail.position + Vector2(1.0 + (width + gap) * i, 1.5), Vector2(width, 6.0))
+		draw_rect(slot, Color("4b5263"))
+		if fills[i] <= 0.0:
+			continue
+		slot.size.x *= fills[i]
+		draw_rect(slot, full if fills[i] >= 0.999 else Palette.SODIUM)
+		if fills[i] < 0.999:
+			draw_rect(Rect2(slot.end - Vector2(1.0, 7), Vector2(2, 8)), Palette.LEDGER_CREAM)
 
 
 func _slot_rect(entry: Dictionary, rect: Rect2) -> Rect2:

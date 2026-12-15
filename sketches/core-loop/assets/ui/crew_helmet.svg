@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="tin" x2="0" y2="1">
+      <stop stop-color="#ffe995"/><stop offset=".55" stop-color="#ffbe3f"/><stop offset="1" stop-color="#df7225"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#101422" stroke-width="5" stroke-linejoin="round">
+    <path d="M16 43H80L78 71 61 85H35L18 71Z" fill="#7a4129"/>
+    <path d="M10 46H86V66L77 73H19L10 66Z" fill="#e48739"/>
+    <path d="M16 52H80L78 68 62 80H34L18 68Z" fill="#18233a"/>
+    <path d="M13 44V37Q16 15 40 12H56Q80 15 83 37V44Z" fill="url(#tin)"/>
+    <path d="M36 37 39 9 56 9 60 37" fill="#f39225"/>
+    <path d="M6 42 26 36H70L90 42V50L64 47H32L6 50Z" fill="url(#tin)"/>
+  </g>
+  <path fill="#fff6b4" d="m22 33 6-9 7-3-2 10zm21-20h6l-1 16-7 2zM11 43l18-5h28l-2 3-25 1-19 4z"/>
+  <path d="M26 55 39 53 42 58 37 68H24L21 63ZM70 55 57 53 54 58 59 68H72L75 63Z" fill="#65f6d8"/>
+  <path d="M26 56 36 55 28 64 24 63ZM59 55 69 56 62 64 59 63Z" fill="#e1fffe"/>
+  <path d="m41 76 5-6h4l5 6z" fill="#ffd56f"/>
+</svg>

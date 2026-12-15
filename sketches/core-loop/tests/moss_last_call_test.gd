@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (the cog chip must render between physics ticks 30 and 33)
 extends SceneTree
 
 const Intent := preload("res://src/movement/intent.gd")

@@ -10,10 +10,8 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 # The kit pick a first-timer can read (PF-01, PF-10, PF-30):
 #   - copy: no sentence appears on two world-one cards, none of the old jargon lines survives, and
 #     every card's first sentence is within the word budget;
-#   - taking a card marks it with the amber, the edge weight and the pop, and no word, and the kit's
-#     name toasts once, after the screen has left; a skipped depth reopens the screen without
-#     closing it, and its two kits share one toast after the final close;
-#   - while a pick card is up in the middle of a fight, the "Paused" line shows and the hit
+#   - one kit lands in its socket. A deal before the HUD and a skipped pair get one brief receipt;
+#   - while a pick card is up in the middle of a fight, the prize shows and the hit
 #     word, the synergy callout, the toast row and Moss's line behind it do not. Fight cues return
 #     on release. Coaching, Moss and new equipment wait for the kit confirmation to clear;
 #   - pick_quiet.gd reaches the HUD through quiet() alone: no tree walk, no read of a HUD member.
@@ -32,6 +30,7 @@ var _wait := 0
 var _word: Label3D
 var _hidden_words := 0
 var _name := ""
+var _slot := ""
 var _chain: Array = []
 var _skip_names: Array = []
 var _watched := 0
@@ -111,7 +110,8 @@ func _process(_delta: float) -> bool:
 			if _wait == SETTLE:
 				var cards: Array = _ws.pick.cards()
 				var name_of: String = String(cards[0].node.get("name", ""))
-				_report("held line on the first pick", _ws.pick.held_text() != "" and paused, "line '%s', tree paused %s" % [_ws.pick.held_text(), paused])
+				_report("the first pick shows the pause seal", _ws.pick.prize().is_visible_in_tree()
+					and _ws.pick.prize().accessibility_name == "Paused" and paused, "tree paused %s" % paused)
 				Push.key(root, KEY_1)
 				_report("a1 taken card marked, with no word", cards[0].is_taken() and not cards[1].is_taken() and _ws.pick.visible and _no_taken_label(cards[0]),
 					"card 0 taken %s, card 1 taken %s, screen still up %s" % [cards[0].is_taken(), cards[1].is_taken(), _ws.pick.visible])
@@ -145,7 +145,7 @@ func _process(_delta: float) -> bool:
 			_report("the kit keeps the nearby price but defers the sales pitch",
 				lines == PackedStringArray(["Arc Coil", "68 cogs"]), str(lines))
 			_report("a distant vendor stays off the pilot during a kit confirmation", _shop_lines(18.0).is_empty(), "")
-			_report("t2 the kit toast is shown when the stage card ends, with its life intact", _game.hud.toast_texts() == [_name + " taken"] and left > 2.4,
+			_report("t2 the brief receipt starts after the stage card", _game.hud.toast_texts() == [_name + " taken"] and left > 0.85 and left <= 1.1,
 				"toasts %s, %.2f s left after %d frames" % [_game.hud.toast_texts(), left, _wait])
 			_next("t_expire")
 		"t_expire":
@@ -176,7 +176,13 @@ func _process(_delta: float) -> bool:
 		"held":
 			if _wait == 3:
 				var open: bool = _ws.pick.is_open()
-				_report("held line shows mid-fight", open and _ws.pick.held_text() != "", "open %s, line '%s'" % [open, _ws.pick.held_text()])
+				var seal = _ws.pick.prize()
+				var cam := root.get_camera_3d()
+				var hero := cam.unproject_position(_game.player.shown_position())
+				_report("the reward rises from the projected ball as instruments clear", open and paused and seal.opening()
+					and seal.origin.distance_to(hero) < 2.0 and seal.is_visible_in_tree() and _game.hud.ability_bar.get_parent().modulate.a == 0.0,
+					"open %s, origin %s, hero %s" % [open, seal.origin, hero])
+				_slot = String(_ws.pick.cards()[0].node.key)
 				_report("the toast row is hidden behind the card", not _game.hud._toast_row.is_visible_in_tree(), "toast row visible %s" % _game.hud._toast_row.is_visible_in_tree())
 				_report("fight words hidden behind the card", _ws.bubble.showing() == false and not _word.is_visible_in_tree() and not _ws.bubble.is_visible_in_tree() and not _game.hud.why_callout.is_visible_in_tree(),
 					"hit word %s, Moss's line %s, callout %s" % [_word.is_visible_in_tree(), _ws.bubble.is_visible_in_tree(), _game.hud.why_callout.is_visible_in_tree()])
@@ -199,8 +205,10 @@ func _process(_delta: float) -> bool:
 			hud.toast("Old find", Color.WHITE, "diamond", 2)
 			hud.toast("Last find", Color.WHITE, "diamond", 2)
 			hud.drop_toast("Old find")
-			_report("no secondary notice preempts the fitted kit", _quiet_kit() and not _ws.bubble.showing() and kit.size() == 1
-				and kit[0].ends_with(" taken") and kit == hud.toast_texts(), str(hud.toast_texts()))
+			_report("the slot confirms the kit without a second headline or an early find", hud.kit_confirming()
+				and hud.ability_bar.fitted_slot() == _slot and not _ws.bubble.showing()
+				and kit.all(func(line): return not line.ends_with(" taken")) and kit == hud.toast_texts(), str(hud.toast_texts()))
+			hud.drop_toast("Test toast")
 			_next("release")
 		"release":
 			var hud = _game.hud
@@ -243,18 +251,21 @@ func _process(_delta: float) -> bool:
 				return true
 			if _wait >= SETTLE and _ws.pick.is_open():
 				_name = String(_ws.pick.cards()[1].node.get("name", ""))
+				_slot = String(_ws.pick.cards()[1].node.key)
 				Push.key(root, KEY_2)
 				if not _chain.is_empty():
-					_report("the previous kit name clears before the new mark flies in",
-						_game.hud.kit_confirming() and not _game.hud.toast_texts().has(_chain.back()[0]), str(_game.hud.toast_texts()))
+					_report("the previous pulse clears before the new mark flies in",
+						_game.hud.kit_confirming() and _game.hud.ability_bar.fitted_slot() == "", str(_game.hud.toast_texts()))
 				_next("chain_gone")
 		"chain_gone":
 			if _ws.pick.visible and _wait < 600:
 				return false
 			_report("a3 the screen has gone", not _ws.pick.visible, "visible %s after %d frames" % [_ws.pick.visible, _wait])
 			var seen: Array = _game.hud.toast_texts()
-			_chain.append(seen.duplicate())
-			_report("a3 pick %d toasts its kit once" % _chain.size(), seen.count(_name + " taken") == 1, "toasts %s for %s" % [seen, _name])
+			_chain.append(_slot)
+			_report("a3 pick %d pulses only the chosen socket with navigation back" % _chain.size(),
+				_game.hud.ability_bar.fitted_slot() == _slot and _game.hud.objective_rect().has_area()
+				and not seen.has(_name + " taken"), "toasts %s for %s, slot %s" % [seen, _name, _slot])
 			if _chain.size() < 2:
 				_next("chain_open")
 				return false

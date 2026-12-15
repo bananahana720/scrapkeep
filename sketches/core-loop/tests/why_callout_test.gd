@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (sample the opening before the first maker set takes the discovery slot)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

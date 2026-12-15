@@ -1,21 +1,7 @@
-extends RefCounted
+extends "res://src/presentation/equipment_atlas.gd"
 
 # Each illustrated choice carries the same silhouette from its panel to the fitted slot.
 const PICTURES := preload("res://assets/ui/kit_pictures.svg")
-const MARKS := preload("res://assets/ui/kit_marks.svg")
-const COLUMNS := 6
-const ROWS := 8
-enum {
-	VAULT_ARC, AIR_STEP, REACH, HOLD, BOLT_PAIR, TRAIL,
-	BLAST, DOUBLE, SCATTER, KEG, TRAP, BANK,
-	GLIDE, GHOST, CLAWS, CLEAVE, LONG_CLAW, GRIP,
-	SPIKES, JACKPOT, SPOOL, BEACON, FOCUS, SALVO,
-	SHELLS, TWIN, HOOK, SLAM, CHAIN, JET,
-	FAN, VORTEX, CROSS, MAGNET, SHIELD, COGS,
-	CORE, RIVETS, BARREL, TRIGGER, FEED, SLAG,
-	FLARE, RAM, SENTRY, SURGE, WATER, RICOCHET,
-}
-
 const PALETTES := [
 	[Color("80ffdf"), Color("122a30")],
 	[Color("ffbd67"), Color("321e27")],
@@ -90,14 +76,5 @@ const LIGHTS := [
 
 static func face(frame: int) -> Dictionary:
 	var palette: Array = PALETTES[TONES[frame]]
-	return {"picture": _tile(PICTURES, frame), "mark": _tile(MARKS, frame), "lights": LIGHTS[frame],
+	return {"picture": choice_tile(PICTURES, frame), "mark": mark(frame), "lights": LIGHTS[frame],
 		"ink": palette[0], "shadow": palette[1]}
-
-
-static func _tile(sheet: Texture2D, frame: int) -> AtlasTexture:
-	var tile := AtlasTexture.new()
-	var size := sheet.get_size() / Vector2(COLUMNS, ROWS)
-	tile.atlas = sheet
-	tile.region = Rect2(Vector2(frame % COLUMNS, floori(float(frame) / COLUMNS)) * size, size)
-	tile.filter_clip = true
-	return tile

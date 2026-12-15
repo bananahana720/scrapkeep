@@ -12,12 +12,12 @@ const PIP_STEP := 24.0
 const ROW_GAP := 8.0
 const BAR_X := 28.0
 const THREAT_TIERS := 2
-const STEP := Vector2(22.0, 13.0)
+const STEP := Vector2(22.0, 17.0)
 const STEP_GAP := 5.0
 const STEP_FOOT := 0.35
 const THREAT_WORD := "THREAT"
-const WORD_FONT := UiTokens.CAPTION
-const WORD_GAP := 2.0
+const WORD_FONT := UiTokens.BODY
+const WORD_GAP := 5.0
 const WORD_PAD := 6.0
 const RISE_BLINK := 1.5
 const RISE_HZ := 3.0
@@ -39,7 +39,7 @@ var _drawn := false
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var inner_w := maxf(PLATE_WIDTH, word_left() + UiDraw.width(THREAT_WORD, WORD_FONT) + WORD_PAD + PILL_PAD_X)
-	custom_minimum_size = Vector2(inner_w + PLATE_PAD_X * 2.0, PIP + ROW_GAP + 14.0 + PLATE_PAD_Y * 2.0)
+	custom_minimum_size = Vector2(inner_w + PLATE_PAD_X * 2.0, PIP + ROW_GAP + STEP.y + 1.0 + PLATE_PAD_Y * 2.0)
 	size = custom_minimum_size
 	set_process(false)
 
@@ -85,7 +85,7 @@ func _draw() -> void:
 	var threat_color := UiTokens.lift_contrast(threat_raw, fleet_fill, 4.5)
 	var foot := size.y - PLATE_PAD_Y - 1.0
 	var hot := threat >= 1 or rising()
-	var bright := Palette.LEDGER_CREAM if rising() and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5 else threat_color
+	var bright := Palette.LEDGER_CREAM if rising() and (UiTokens.reduced_motion or fmod(_rise_left * RISE_HZ, 1.0) >= 0.5) else threat_color
 	var word_w := UiDraw.width(THREAT_WORD, WORD_FONT)
 	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y - PILL_PAD_Y),
 		Vector2(word_w + PILL_PAD_X, STEP.y + PILL_PAD_Y * 2.0))
@@ -110,13 +110,17 @@ func _draw() -> void:
 		var rect := Rect2(at, Vector2(PIP, PIP))
 		var n := i + 1
 		if n < stage or in_arena:
-			UiDraw.icon(self, diamond, rect, cleared_color)
+			var centre := rect.get_center()
+			var tick := PackedVector2Array([centre + Vector2(-8, -1), centre + Vector2(-2, 6), centre + Vector2(9, -6)])
+			draw_polyline(tick, UiDraw.OUTLINE, 7.0, true)
+			draw_polyline(tick, cleared_color, 4.0, true)
 		elif n == stage:
 			current_centre = rect.get_center()
 			has_current_arc = true
 			UiDraw.icon(self, diamond, rect, current_color)
 		else:
-			UiDraw.icon(self, diamond, rect, Color(current_color, 0.35))
+			UiDraw.icon(self, diamond, rect, Color(current_color, 0.65))
+			UiDraw.icon(self, diamond, rect.grow(-4.0), fleet_fill)
 	if has_boss:
 		var boss_color := UiTokens.lift_contrast(EventKinds.color("boss_arena_entered"), fleet_fill, 4.5)
 		UiDraw.icon(self, Icons.texture("fac_fleet"), Rect2(Vector2(ox + stages * PIP_STEP, oy - 2.0), Vector2(PIP + 4.0, PIP + 4.0)),
@@ -158,6 +162,6 @@ static func steps_lit_at(tier: int) -> int:
 
 static func step_points(i: int, origin: Vector2) -> PackedVector2Array:
 	var left := origin.x + i * (STEP.x + STEP_GAP)
-	var low := STEP.y * (i + STEP_FOOT) / steps()
-	var high := STEP.y * (i + 1.0) / steps()
+	var low := 4.0 + (STEP.y - 4.0) * (i + STEP_FOOT) / steps()
+	var high := 4.0 + (STEP.y - 4.0) * (i + 1.0) / steps()
 	return PackedVector2Array([Vector2(left, origin.y), Vector2(left, origin.y - low), Vector2(left + STEP.x, origin.y - high), Vector2(left + STEP.x, origin.y)])

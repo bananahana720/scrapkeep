@@ -101,8 +101,9 @@ func _initialize() -> void:
 		and not snap["pair_bonds"].is_empty() and not snap["stories"].is_empty() and bool(snap["curses"].get("cursed", false)),
 		str(snap.keys()))
 	var words := readout.visible_text()
-	t.check("BuildReadout visible_text contains Curse stacks and Maker set",
-		words.contains("Curse stacks") and words.contains("Paired"), words)
+	t.check("BuildReadout shows the curse count, live damage bonus and paired parts",
+		words.contains("2 curses") and words.contains("+%d%% hit damage" % roundi(run.curse_damage_bonus() * 100.0))
+		and words.contains("Paired"), words)
 	t.check("BuildReadout renders Part stories cleanly", words.contains(Parts.story_of("hot_rivets")), words)
 	var labels := readout.find_children("*", "Label", true, false)
 	var px_ok := not labels.is_empty()

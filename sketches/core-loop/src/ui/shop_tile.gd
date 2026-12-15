@@ -3,12 +3,17 @@ extends Button
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
+const KitArt := preload("res://src/ui/kit_art.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
 const ICON := 44.0
+const OFFER_ICON := 70.0
 const GLYPH := 18.0
 const PRICE_FONT := UiTokens.BODY
 const COG := 15.0
@@ -24,6 +29,7 @@ const FOCUS_SNAP_S := 0.105
 const STAMP_SNAP_S := 0.11
 
 var rec := {}
+var _mark: Texture2D
 var index := -1
 var _lift := 0.0
 var _focus_t := 0.0
@@ -71,7 +77,14 @@ func _init(record := {}, tile_size := Vector2(112.0, 124.0)) -> void:
 
 func set_record(record: Dictionary) -> void:
 	rec = record
-	accessibility_name = String(rec.get("name", rec.get("id", "")))
+	accessibility_name = String(rec.get("name", "")) if rec.get("revealed", true) else "Sealed crate"
+	var id := String(rec.get("part_id", ""))
+	if rec.has("consumable_id"):
+		id = "consumable:" + String(rec.consumable_id)
+	elif rec.get("kind") == "belt":
+		id = "belt:pocket_belt"
+	_mark = EquipmentMarks.for_id(id) if rec.get("revealed", true) and state() != "sold" else null
+	accessibility_description = " ".join(drawn_words())
 	var serial := String(rec.get("id", rec.get("kind", ""))).hash()
 	_plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
 	_ring = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
@@ -85,12 +98,20 @@ func state() -> String:
 	return String(rec.get("state", "ok"))
 
 
+func emblem() -> Texture2D:
+	return _mark
+
+
 func price_shown() -> bool:
 	return int(rec.get("price", -1)) >= 0 and not state() in ["sold", "welded", "spent", "capped"]
 
 
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
+	if state() in ["sold", "spent"]:
+		return out
+	if rec.get("revealed", true):
+		out.append_array(PackedStringArray(rec.get("effect", [])))
 	if String(rec.get("kind", "")) == "weigh":
 		out.append(str(int(rec.get("mass", 0))))
 	if price_shown():
@@ -127,6 +148,11 @@ func _draw() -> void:
 	var s := state()
 	if s == "sold" or s == "spent":
 		_dashed(rect.grow(-3.0), Color(Palette.SAND, 0.35))
+		if s == "sold":
+			var hub := rect.get_center()
+			var ink := Color(Palette.LEDGER_CREAM, 0.56)
+			draw_arc(hub, 19.0, 0.0, TAU, 20, ink, 2.0, true)
+			draw_polyline(PackedVector2Array([hub + Vector2(-10, 0), hub + Vector2(-2, 7), hub + Vector2(12, -9)]), ink, 4.0, true)
 		return
 	var rm := UiTokens.reduced_motion
 	var focused := has_focus() or is_hovered()
@@ -145,18 +171,30 @@ func _draw() -> void:
 	var dim := 0.45 if s in ["poor", "capped", "welded"] else 1.0
 	var lift_px := 0.0 if rm else 3.0 * snap_curve(_lift, false)
 	var has_key := rec.has("key") and String(rec["key"]) != ""
-	var top_pad := 42.0 if has_key else 26.0
-	var centre := Vector2(size.x * 0.5, top_pad + ICON * 0.5 - lift_px)
-	var icon_rect := Rect2(centre - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON))
+	var offer: bool = rec.get("kind") in ["shelf", "tri"] and size.y >= 172.0
+	var top_offer: bool = rec.get("kind") == "top"
+	var side := OFFER_ICON if offer else (36.0 if top_offer else ICON)
+	var top_pad := 42.0 if has_key else (19.0 if top_offer else 26.0)
+	if rec.get("kind") in ["reroll", "pick"]:
+		top_pad = size.y * 0.44 - side * 0.5
+	var centre := Vector2(size.x * 0.5, top_pad + side * 0.5 - lift_px)
+	if top_offer and s == "locked":
+		centre.x -= 12.0
+	var icon_rect := Rect2(centre - Vector2.ONE * side * 0.5, Vector2.ONE * side)
 	match String(rec.get("kind", "shelf")):
 		"reroll":
 			_cycle(centre, ICON * 0.36, Color(Palette.SAND, dim))
 		"pick":
 			var icons: Array = rec.get("icons", [])
 			for i in icons.size():
-				var r := Rect2(centre + Vector2((i - 0.5) * ICON * 0.62 - ICON * 0.28, -ICON * 0.28), Vector2(ICON * 0.56, ICON * 0.56))
-				draw_texture_rect(Icons.texture(icons[i]), r, false, Icons.tint(icons[i], rec.get("color", Palette.SAND)))
-			draw_texture_rect(Icons.shape("diamond"), Rect2(centre + Vector2(-7.0, ICON * 0.3), Vector2(14.0, 14.0)), false, Palette.SAND)
+				var mark: Texture2D = rec.marks[i] if rec.has("marks") else null
+				var r := Rect2(icon_rect.position + Vector2(0, (i - 0.5) * 56.0), icon_rect.size)
+				UiDraw.pill(self, r.grow(1.0), Palette.CHARCOAL, Palette.COPPER)
+				if mark != null:
+					draw_texture_rect(mark, r.grow(-2.0), false)
+				else:
+					draw_texture_rect(Icons.texture(icons[i]), r.grow(-4.0), false, Icons.tint(icons[i], rec.get("color", Palette.SAND)))
+			draw_texture_rect(Icons.shape("diamond"), Rect2(centre - Vector2.ONE * 6.0, Vector2.ONE * 12.0), false, Palette.SAND)
 		"weigh":
 			draw_texture_rect(Icons.texture("res_mass"), icon_rect.grow(-10.0), false, Icons.tint("res_mass", Color(rec.get("color", Palette.SAND), dim)))
 			var mass := str(int(rec.get("mass", 0)))
@@ -166,31 +204,26 @@ func _draw() -> void:
 			draw_texture_rect(Icons.texture("res_core"), icon_rect.grow(-14.0), false, Icons.tint("res_core", Color(rec.get("color", Palette.SAND), dim)))
 			var seat := String(rec.get("seat_icon", ""))
 			if seat != "":
-				var side := 24.0
-				var at := Rect2(Vector2(centre.x - side * 0.5, icon_rect.end.y + 6.0), Vector2(side, side))
+				var seat_side := 24.0
+				var at := Rect2(Vector2(centre.x - seat_side * 0.5, icon_rect.end.y + 6.0), Vector2(seat_side, seat_side))
 				draw_texture_rect(Icons.texture(seat), at, false, Icons.tint(seat, Color(Palette.SAND, dim)))
-				draw_line(at.position + Vector2(0.0, side), at.position + Vector2(side, 0.0), Color(Palette.HAZARD, dim), 3.0, true)
+				draw_line(at.position + Vector2(0.0, seat_side), at.position + Vector2(seat_side, 0.0), Color(Palette.HAZARD, dim), 3.0, true)
 		"cell", "brew", "belt":
-			var icon_id := String(rec.get("icon", ""))
-			draw_texture_rect(Icons.texture(icon_id), icon_rect.grow(-8.0), false, Icons.tint(icon_id, Color(rec.get("color", Palette.SAND), dim)))
+			_draw_mark(icon_rect.grow(-4.0), Color(rec.get("color", Palette.SAND), dim))
 			_pips(Vector2(centre.x, icon_rect.end.y + 2.0), int(rec.get("cells", 0)), int(rec.get("cap", 2)), dim)
 		"consumable":
 			var accent: Color = rec.get("color", Palette.SAND)
 			draw_rect(Rect2(6.0, 6.0, size.x - 12.0, 5.0), Color(accent, dim))
-			var icon_id := String(rec.get("icon", ""))
-			draw_texture_rect(Icons.texture(icon_id), icon_rect.grow(-6.0), false, Icons.tint(icon_id, Color(accent, dim)))
-		"tri":
-			if bool(rec.get("revealed", true)):
-				_framed(icon_rect, dim)
-			else:
-				var frame: Dictionary = RARITY.get(String(rec.get("rarity", "common")), RARITY["common"])
-				draw_rect(icon_rect.grow(4.0), Color(frame["color"], dim), false, 2.0)
-				UiDraw.text(self, centre.x - UiDraw.width("?", UiTokens.HEADING) * 0.5, centre.y, "?", UiTokens.HEADING, Color(Palette.SAND, dim))
+			_draw_mark(icon_rect.grow(4.0), Color(accent, dim))
 		"ingot_readout":
 			var frame: Dictionary = RARITY.get(String(rec.get("rarity", "common")), RARITY["common"])
 			var box_r := Rect2(Vector2(10.0, 12.0), Vector2(30.0, 30.0))
 			draw_rect(box_r, Color(frame["color"], dim), false, 2.5)
 			draw_texture_rect(Icons.texture("res_scrap_ingot"), box_r.grow(-4.0), false, Icons.tint("res_scrap_ingot", Color(frame["color"], dim)))
+			var grade := int(rec.get("tier", 1))
+			for i in grade:
+				var x := box_r.get_center().x + 9.0 * (i - (grade - 1) * 0.5)
+				draw_line(Vector2(x - 3, box_r.end.y), Vector2(x + 3, box_r.end.y), Palette.LEDGER_CREAM, 4.0)
 			UiDraw.text(self, 48.0, 27.0, str(int(rec.get("count", 0))), PRICE_FONT, Color(Palette.SAND, dim), true)
 		"scrap", "press":
 			_framed(icon_rect, dim)
@@ -200,15 +233,41 @@ func _draw() -> void:
 		_:
 			_framed(icon_rect, dim)
 			if int(rec.get("set_pieces", 0)) > 0:
-				_set_pips(Vector2(centre.x, icon_rect.end.y + 20.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
+				_set_pips(Vector2(centre.x, 16.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
+	if (offer or top_offer) and rec.get("revealed", true) and rec.has("effect") and not rec.effect.is_empty():
+		_comparison(rec.effect, focused)
 	if has_key:
 		Keycap.draw(self, Vector2(size.x * 0.5, 25.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
 	if s == "locked":
-		_lock_dial(Vector2(icon_rect.end.x - 2.0, icon_rect.end.y - 6.0))
+		_lock_dial(Vector2(size.x - 33.0, centre.y + 6.0))
 	if price_shown():
 		_price(Vector2(size.x * 0.5, size.y - 28.0), int(rec["price"]), s == "poor")
 	elif s == "welded":
 		draw_texture_rect(Icons.shape("cross"), Rect2(Vector2(size.x * 0.5 - 9.0, size.y - 34.0), Vector2(18.0, 18.0)), false, Color(Palette.SAND, 0.6))
+
+
+func _draw_mark(rect: Rect2, tint: Color) -> void:
+	if _mark != null:
+		draw_texture_rect(_mark, rect, false, Color(Color.WHITE, tint.a))
+	else:
+		var icon_id := String(rec.get("icon", ""))
+		UiDraw.icon(self, Icons.texture(icon_id), rect.grow(-5.0), Icons.tint(icon_id, tint))
+
+
+func _comparison(effect: Array, focused: bool) -> void:
+	var rect := Rect2(9.0, size.y - 74.0, size.x - 18.0, 30.0)
+	draw_colored_polygon(UiDraw.chamfer_poly(rect, 5.0), Color("0c1421"))
+	var accent := Palette.SODIUM if focused else Color("97f4ee")
+	var value := String(effect[0]) if effect.size() == 2 else ""
+	var words := String(effect.back())
+	var size_px := KitArt.fit(UiFonts.bold(), value + " " + words, rect.size.x - 15.0, UiTokens.BODY)
+	var value_px := size_px + 3
+	var w := UiDraw.width(words, size_px)
+	var number_w := UiDraw.width(value, value_px) + 6.0 if value != "" else 0.0
+	var origin := rect.get_center() - Vector2.RIGHT * (w + number_w) * 0.5
+	if number_w > 0.0:
+		UiDraw.text(self, origin.x, origin.y, value, value_px, accent)
+	UiDraw.text(self, origin.x + number_w, origin.y, words, size_px, Palette.LEDGER_CREAM if number_w > 0.0 else accent)
 
 
 func _framed(icon_rect: Rect2, dim: float) -> void:
@@ -219,6 +278,9 @@ func _framed(icon_rect: Rect2, dim: float) -> void:
 	var tint := Color(popped, dim)
 	var width := float(frame["width"]) + 0.8 * _lift
 	var outer := icon_rect.grow(4.0)
+	draw_rect(outer, Color("0d1620"))
+	if _mark != null:
+		PartCard.draw_socket(self, outer, _mark, tint)
 	var rim := [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]
 	if frame["dashed"]:
 		for k in 4:
@@ -236,23 +298,36 @@ func _framed(icon_rect: Rect2, dim: float) -> void:
 			var r := NOTCH * 1.6
 			for corner in rim:
 				draw_colored_polygon(PackedVector2Array([corner + Vector2(0.0, -r), corner + Vector2(r, 0.0), corner + Vector2(0.0, r), corner + Vector2(-r, 0.0)]), tint)
-	var icon_id := String(rec.get("icon", ""))
-	UiDraw.icon(self, Icons.texture(icon_id), icon_rect.grow(-10.0), Icons.tint(icon_id, Color(Palette.SAND, dim)))
-	var corners := [[String(rec.get("element_icon", "")), Vector2(outer.position.x, outer.end.y)],
-		[String(rec.get("trigger_icon", "")), outer.end]]
-	for c in corners:
-		if c[0] == "":
-			continue
-		var r := Rect2(c[1] - Vector2(GLYPH, GLYPH) * 0.5, Vector2(GLYPH, GLYPH))
-		UiDraw.badge_circle(self, r.get_center(), GLYPH * 0.62, Palette.CHARCOAL, Color(Palette.COPPER, dim))
-		UiDraw.icon(self, Icons.texture(c[0]), r.grow(-2.0), Icons.tint(c[0], Color(Palette.SAND, dim)))
+	if not rec.get("revealed", true):
+		_draw_crate(icon_rect, dim)
+		return
+	if _mark == null:
+		_draw_mark(icon_rect.grow(-2.0), Color(Palette.SAND, dim))
+	var stamps := PackedStringArray([rec.get("element_icon", ""), rec.get("trigger_icon", "")])
+	EquipmentMarks.draw_stamps(self, outer, stamps, GLYPH, dim)
+
+
+func _draw_crate(rect: Rect2, dim: float) -> void:
+	var box := rect.grow_individual(-6.0, -10.0, -6.0, -7.0)
+	var hub := box.get_center()
+	var brass := Color(Palette.SODIUM, dim)
+	var edge := Color(Palette.LEDGER_CREAM, dim)
+	draw_colored_polygon(UiDraw.chamfer_poly(box, 5.0), Color(Palette.COPPER.darkened(0.42), dim))
+	for s in [-1, 1]:
+		var strap := box.size.x * 0.33 * float(s)
+		draw_line(Vector2(hub.x + strap, box.position.y), Vector2(hub.x + strap, box.end.y), brass, 4.0)
+	var lid := Rect2(box.position - Vector2(2, 2), Vector2(box.size.x + 4.0, 14))
+	draw_colored_polygon(UiDraw.chamfer_poly(lid, 4.0), brass)
+	draw_line(lid.position + Vector2.RIGHT * 4.0, lid.position + Vector2.RIGHT * (lid.size.x - 4.0), edge, 2.0)
+	UiDraw.badge_circle(self, hub, 15.0, UiDraw.OUTLINE, brass)
+	UiDraw.text(self, hub.x - UiDraw.width("?", UiTokens.LABEL) * 0.5, hub.y, "?", UiTokens.LABEL, edge)
 
 
 func _price(at: Vector2, amount: int, poor: bool) -> void:
 	var digits := str(amount)
 	var w := COG + 5.0 + UiDraw.width(digits, PRICE_FONT, true)
 	var x := at.x - w * 0.5
-	var chit := Rect2(Vector2(x - 6.0, at.y - 10.0), Vector2(w + 12.0, 20.0))
+	var chit := Rect2(Vector2(x - 7.0, at.y - 12.0), Vector2(w + 14.0, 24.0))
 	UiDraw.pill(self, chit, Palette.CHARCOAL.darkened(0.24), Color(Palette.SAND, 0.55) if poor else Palette.COPPER)
 	var tint := Color(Palette.SAND, 0.58) if poor else Palette.LEDGER_CREAM
 	UiDraw.icon(self, Icons.texture("res_scrap"), Rect2(Vector2(x, at.y - COG * 0.5), Vector2(COG, COG)), Icons.tint("res_scrap", Color(Palette.STEEL, 0.55 if poor else 1.0)))

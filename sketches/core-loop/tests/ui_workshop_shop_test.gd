@@ -72,6 +72,8 @@ func _process(delta: float) -> bool:
 				_next("buy")
 		"buy":
 			if _wait == SETTLE:
+				_report("parked at the counter", not _game.hud.first_steps.visible and not _game.hud.key_glyphs.visible
+						and _game.hud.ability_bar.visible, "driving lessons wait while the equipped rack stays in view")
 				var tile: Control = _ws.counter.tile_for("shelf", 0)
 				var part_id: String = tile.rec["part_id"]
 				var cogs: int = _game.run.cogs
@@ -204,6 +206,8 @@ func _process(delta: float) -> bool:
 		"cut_settled":
 			var settle_budget_s := (ShopCounter.FADE_OUT + 0.5) * _time_scale()
 			if _wait >= 2 and (not _ws.counter.visible or (_elapsed >= settle_budget_s and _wait >= CUT_SETTLE_MIN_TICKS)):
+				_report("leaving restores the controls", _game.hud.kit_confirming() or
+						(_game.hud.first_steps.visible and _game.hud.key_glyphs.visible), "no stale counter hold")
 				var owner: Control = root.gui_get_focus_owner()
 				_report("counter cut mid slide", not _ws.counter.visible and not _game.get_meta("menu_held", false) and (owner == null or owner.is_visible_in_tree()),
 					"visible %s, held %s, focus owner %s, elapsed %.3f s (%d ticks)" % [_ws.counter.visible, _game.get_meta("menu_held", false), owner, _elapsed, _wait])

@@ -975,7 +975,6 @@ func _update_prices(s: Site) -> void:
 	for i in s.trade_devices.size():
 		if mask & (1 << i):
 			lines.append(s.trade_devices[i].sign_words())
-	lines.append("Hold at a device")
 	s.trade_sign.text = "\n".join(lines)
 
 

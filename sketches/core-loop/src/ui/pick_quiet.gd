@@ -7,6 +7,10 @@ static var _holds := {}
 static var _total := 0
 
 
+static func active() -> bool:
+	return _total > 0
+
+
 static func hush(host) -> Array:
 	var game = host.get("game") if host != null else null
 	if game == null:

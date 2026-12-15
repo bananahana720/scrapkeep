@@ -11,6 +11,7 @@ const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 
@@ -125,7 +126,7 @@ func setup(game_ref) -> void:
 	_brief_line = Label.new()
 	_brief_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_brief_line.add_theme_font_override("font", UiFonts.bold())
-	_brief_line.add_theme_font_size_override("font_size", 26)
+	_brief_line.add_theme_font_size_override("font_size", UiTokens.LABEL)
 	_brief_line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_brief_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brief.add_child(_brief_line)
@@ -133,6 +134,7 @@ func setup(game_ref) -> void:
 	add_child(pick)
 	pick.chosen.connect(choose)
 	pick.later.connect(close_pick)
+	pick.swap_requested.connect(_swap_late_offer)
 	# The tween can finish after this frame's workshop update. Release input
 	# on the very frame the kit leaves, even at a slow render cadence.
 	pick.visibility_changed.connect(func():
@@ -238,13 +240,20 @@ func open_pick() -> void:
 		return
 	var depth: int = t.path().size() + 1
 	var nodes: Array = t.offered(t.class_id, depth)
-	if nodes.size() != 2:
+	var kind: String = t.offer_kind(depth)
+	if nodes.size() != (2 if kind == UpgradeTree.OFFER_PAIR else 1):
 		return
 	var color: Color = game.run.class_def.color if game.run.class_def != null else Palette.SAND
-	pick.open(t.class_id, depth, nodes, t.path(), color)
+	pick.open(t.class_id, depth, nodes, t.path(), color, kind)
 	counter.visible = false
 	_resync_start_card()
 	_apply_hold()
+
+
+func _swap_late_offer() -> void:
+	var t = tree()
+	if pick.is_open() and t != null and t.skip():
+		open_pick()
 
 
 func close_pick(chosen_index := -1) -> void:
@@ -350,6 +359,7 @@ func _apply_hold() -> void:
 		return
 	_held = held_now
 	_paused = pause
+	game.hud.shop_focus(counter.is_open())
 	game.sync_holds()
 	if held_now:
 		game.capture_mouse(false)
@@ -603,7 +613,10 @@ func _pick_key(event: InputEvent) -> bool:
 				pick.chosen.emit(0)
 				return true
 			KEY_2, KEY_KP_2:
-				pick.chosen.emit(1)
+				if tree().offer_kind(pick.depth) == UpgradeTree.OFFER_TAKE_OR_SKIP:
+					_swap_late_offer()
+				else:
+					pick.chosen.emit(1)
 				return true
 			KEY_A:
 				_note_menu_nav()
@@ -616,6 +629,8 @@ func _pick_key(event: InputEvent) -> bool:
 			KEY_P:
 				return true
 	if _notes_key(event):
+		if event.is_pressed() and not event.is_echo():
+			pick.read_parts()
 		return true
 	if event.is_action_pressed("ui_cancel"):
 		close_pick()

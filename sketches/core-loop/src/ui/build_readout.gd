@@ -2,6 +2,9 @@ extends Button
 
 const Gear := preload("res://src/core/field_tools.gd")
 const Parts := preload("res://src/build/parts.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const OfferEffect := preload("res://src/ui/offer_effect.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
@@ -10,9 +13,11 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const BuildPager := preload("res://src/ui/build_pager.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
@@ -70,6 +75,9 @@ const STAT_WORDS := {
 var _data := {}
 var _popup: PopupPanel
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _back: ChoiceButton
+var _pager: BuildPager
 
 
 func _init() -> void:
@@ -87,19 +95,25 @@ func _init() -> void:
 	_popup.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	var close := ChoiceButton.new("back", "key_esc", "Back")
-	close.name = "Back"
-	close.pressed.connect(_popup.hide)
-	column.add_child(close)
-	_popup.window_input.connect(close_on_key)
+	var nav := HBoxContainer.new()
+	column.add_child(nav)
+	_back = ChoiceButton.new("back", "key_esc", "Back")
+	_back.name = "Back"
+	_back.pressed.connect(_popup.hide)
+	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(_back)
+	_popup.window_input.connect(_read_input)
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.custom_minimum_size = Vector2(580.0, 400.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pager = BuildPager.new(scroll)
+	nav.add_child(_pager)
 	column.add_child(scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override("separation", 12)
+	_rows.add_theme_constant_override("separation", UiTokens.GAP_S)
 	scroll.add_child(_rows)
 
 
@@ -111,10 +125,18 @@ func _open() -> void:
 			if game != null:
 				var build = game.get("build")
 				var extra_ctx := {"curses": game.run.curse_summary()} if game.run != null and game.run.has_method("curse_summary") else {}
-				extra_ctx.tools = Gear.instructions(game.run)
+				extra_ctx.tools = Gear.active(game.run)
+				var combat = game.get("combat")
+				if combat != null and combat.get("actives") != null:
+					extra_ctx.gadget = combat.actives.active_id
 				show_build(game.run.parts, {}, build.dropped_shot_bits() if build != null else [],
 					ShotBits.names(build.shot_bits()) if build != null else [], extra_ctx)
-				_popup.popup_centered()
+				var screen := get_viewport_rect().size
+				_pager.use_pad(Glyphs.is_pad())
+				_back.set_key("pad_b" if Glyphs.is_pad() else "key_esc")
+				# PopupPanel otherwise shrinks to its children after centring.
+				_popup.min_size = Vector2i(minf(720.0, screen.x * 0.8), minf(750.0, screen.y * 0.82))
+				_popup.popup_centered(_popup.min_size)
 			return
 		ancestor = ancestor.get_parent()
 
@@ -123,11 +145,21 @@ func popup_visible() -> bool:
 	return _popup.visible
 
 
-func close_on_key(event: InputEvent) -> bool:
-	if _popup.visible and event.is_action_pressed("ui_cancel"):
+func _read_input(event: InputEvent) -> void:
+	if not _popup.visible or not event.is_pressed():
+		return
+	if event is InputEventKey or event is InputEventJoypadButton:
+		_back.set_key("pad_b" if event is InputEventJoypadButton else "key_esc")
+	var tab: bool = event is InputEventKey and event.physical_keycode == KEY_TAB and not event.echo
+	var back: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_BACK
+	if tab or back or event.is_action_pressed("ui_cancel"):
+		_popup.set_input_as_handled()
 		_popup.hide()
-		return true
-	return false
+	elif _pager.handle(event):
+		_popup.set_input_as_handled()
+	elif event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
+		_scroll.scroll_vertical += UiTokens.TARGET * (-1 if event.is_action_pressed("ui_up", true) else 1)
+		_popup.set_input_as_handled()
 
 
 func snapshot() -> Dictionary:
@@ -135,45 +167,62 @@ func snapshot() -> Dictionary:
 
 
 func visible_text() -> String:
-	return "\n".join(_rows.find_children("*", "Label", true, false).map(func(label): return label.text))
+	return " ".join(_rows.find_children("*", "Label", true, false).map(func(label): return label.text))
 
 
 func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [], extra := {}) -> void:
 	_data = describe(held, extra)
+	_scroll.scroll_vertical = 0
 	_data["shot_bits"] = kept.duplicate()
 	_data["struck_bits"] = dropped.duplicate()
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
-	for tool in extra.get("tools", []):
-		_line(tool)
+	for id in extra.get("tools", []):
+		var tool: Dictionary = Gear.ROWS.get(id, {})
+		if not tool.is_empty():
+			_fitting([id], tool.name, tool.action)
 	if not loadout.is_empty():
 		_data["attachments"] = describe_attachments(loadout)
-		_line(_data["attachments"])
-	for key in _data["pools"]:
-		var words: String = _data["pools"][key]["text"]
-		if words != "":
-			_line(words)
-	for m in _data.get("makers", []):
-		_line(String(m["summary"]))
-	for s in _data.get("synergies", []):
-		_line("Trick active %s" % String(s))
-	for cs in _data.get("cross_synergies", []):
-		_line("Cross trick %s, %s" % [String(cs["name"]), String(cs["text"])])
-	for ev in _data.get("evolutions", []):
-		_line("Evolved %s" % Parts.display_name(String(ev)))
-	for gm in _data.get("grapple_mutations", []):
-		_line("Tether swap %s, %s" % [String(gm["name"]), String(gm["text"])])
-	for mm in _data.get("micro_mutations", []):
-		_line("Micro %s, %s" % [String(mm["name"]), String(mm["text"])])
-	for pb in _data.get("pair_bonds", []):
-		_line("Paired %s, %s" % [String(pb["name"]), String(pb["text"])])
+		_line(_data.attachments.get_slice("\n", 0).replace(": ", "   "))
+		for id in loadout.get("attachments", []):
+			var fitting: Dictionary = Attachments.ROWS.get(id, {})
+			if not fitting.is_empty():
+				_fitting([id], fitting.name, fitting.text)
+		var mode := Attachments.second_mode(loadout)
+		if not mode.is_empty():
+			_fitting([], mode.name, mode.text)
+	var gadget := String(extra.get("gadget", ""))
+	if ActiveDefs.ROWS.has(gadget):
+		var row: Dictionary = ActiveDefs.ROWS[gadget]
+		_fitting(["active:" + gadget], row.name, row.text)
+	_totals(_data.pools)
+	for m in _data.makers:
+		_fitting(["maker:" + m.id], m.summary, MakerSets.SETS[m.id].text)
+	for id in _data.synergy_ids:
+		var row := Synergies.row(id)
+		_fitting([id], row.name, row.text)
+	for cs in _data.cross_synergies:
+		_fitting([cs.id], cs.name, cs.text)
+	for ev in _data.evolutions:
+		if not ev in held:
+			_fitting([ev], Parts.display_name(ev), Parts.def(ev).text)
+	for gm in _data.grapple_mutations:
+		var hook_id := Parts.GRAPPLE_MUTATION_PREFIX + String(gm.id)
+		if hook_id not in held:
+			_fitting([hook_id], gm.name, gm.text)
+	for pb in _data.pair_bonds:
+		_fitting(pb.pair, "Paired %s" % pb.name, pb.text)
 	var curses: Dictionary = _data.get("curses", {})
 	if bool(curses.get("cursed", false)) or int(curses.get("total_stacks", 0)) > 0:
 		var bonus_pct := roundi(float(curses.get("damage_bonus", 0.0)) * 100.0)
-		_line("Curse stacks %d (+%d%% hit bonus)" % [int(curses.get("total_stacks", 0)), bonus_pct])
+		var count := int(curses.get("total_stacks", 0))
+		_fitting(["curse_counter"], "1 curse" if count == 1 else "%d curses" % count, "+%d%% hit damage" % bonus_pct)
 	for row in _data["parts"]:
 		_part_row(row)
+	for mm in _data.micro_mutations:
+		var source := String(mm.part_id)
+		_fitting([source], mm.name if mm.has("name") else Parts.display_name(source), mm.text)
 	var stories: Dictionary = _data.get("stories", {})
 	if not stories.is_empty():
 		var story_keys := stories.keys()
@@ -196,8 +245,69 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 		for bit in dropped:
 			chips.add_child(BitChip.new(String(bit), true))
 		_rows.add_child(chips)
-	if extra.get("tools", []).is_empty() and _data["parts"].is_empty() and int(curses.get("total_stacks", 0)) <= 0:
+	if _rows.get_child_count() == 0:
 		_line("No parts fitted")
+
+
+func _totals(pools: Dictionary) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", UiTokens.GAP_M)
+	grid.add_theme_constant_override("v_separation", UiTokens.GAP_XS)
+	for entry in pools.values():
+		if entry.text == "":
+			continue
+		var chip := PanelContainer.new()
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("0a1525e0")
+		plate.border_color = Palette.COPPER
+		plate.border_width_left = 3
+		plate.content_margin_left = 12.0
+		plate.content_margin_right = 10.0
+		plate.content_margin_top = 4.0
+		plate.content_margin_bottom = 4.0
+		chip.add_theme_stylebox_override("panel", plate)
+		var box := HBoxContainer.new()
+		var name_tag := _label(entry.text.trim_suffix(" " + entry.change))
+		name_tag.add_theme_font_size_override("font_size", UiTokens.CAPTION)
+		box.add_child(name_tag)
+		var amount := _label(entry.change)
+		amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+		amount.size_flags_horizontal = Control.SIZE_SHRINK_END
+		amount.add_theme_color_override("font_color", Palette.SODIUM)
+		amount.add_theme_font_size_override("font_size", UiTokens.LABEL)
+		box.add_child(amount)
+		chip.add_child(box)
+		grid.add_child(chip)
+	if grid.get_child_count() > 0:
+		_rows.add_child(grid)
+	else:
+		grid.free()
+
+
+func _fitting(ids: Array, title: String, detail: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiTokens.GAP_S)
+	for id in ids:
+		row.add_child(EquipmentMarks.chip(id, 42.0))
+	row.add_child(_description(title, detail))
+	_rows.add_child(row)
+
+
+func _description(title: String, detail: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 0)
+	var heading := _label(title)
+	heading.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	column.add_child(heading)
+	var note := _label(detail)
+	note.add_theme_font_size_override("font_size", UiTokens.CAPTION)
+	note.add_theme_color_override("font_color", Color("a7eae2") if detail.begins_with("+") else Color("dbd4bd"))
+	column.add_child(note)
+	return column
 
 
 func _line(words: String) -> void:
@@ -207,6 +317,7 @@ func _line(words: String) -> void:
 func _label(words: String) -> Label:
 	var label := Label.new()
 	label.text = words
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_override("font", UiFonts.bold())
@@ -224,13 +335,14 @@ func _part_row(row: Dictionary) -> void:
 	var icon_id := Parts.icon_of(String(row["id"]))
 	var icon := TextureRect.new()
 	icon.texture = Icons.texture(icon_id)
-	icon.custom_minimum_size = Vector2(24.0, 24.0)
+	icon.custom_minimum_size = Vector2(18.0, 18.0)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = Icons.tint(icon_id, Palette.SAND)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(icon)
-	box.add_child(_label(row["text"]))
+	box.add_child(EquipmentMarks.chip(row.id, 44.0))
+	box.add_child(_description(row.title, row.text.trim_prefix(row.title + " ")))
 	if not row["pips"].is_empty():
 		var pips := PipRow.new(int(row["pips"]["filled"]), int(row["pips"]["total"]))
 		pips.name = "Pips"
@@ -362,6 +474,8 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 		_pool(pools, "cooldown." + key, "multiplying", effects.cooldown_scale[key])
 	_pool(pools, "price_scale", "multiplying", effects.price_scale)
 	_pool(pools, "hp_per_mass", "additive", effects.hp_per_mass)
+	if effects.hp_per_mass > 0.0:
+		pools.hp_per_mass.text = "Health per %d heft %s" % [effects.hp_mass_step, pools.hp_per_mass.change]
 	_pool(pools, "vault_cooldown_scale", "multiplying", effects.vault_cooldown_scale)
 	_pool(pools, "vault_charges", "additive", effects.vault_charges)
 	var counts := {}
@@ -389,10 +503,11 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 		var pips := {}
 		if d.stack_rule in ["linear", "capped"] and d.stack_cap >= 1.0:
 			pips = {"filled": mini(n, int(d.stack_cap)), "total": int(d.stack_cap)}
-		rows.append({"id": id, "copies": n, "layer": d.layer, "reads": d.reads.duplicate(), "icon": d.icon_category,
+		var title: String = d.display_name if n <= 1 or not pips.is_empty() else "%s x%d" % [d.display_name, n]
+		rows.append({"id": id, "title": title, "copies": n, "layer": d.layer, "reads": d.reads.duplicate(), "icon": d.icon_category,
 			"cap": d.stack_cap, "stack": d.stack_rule, "at_cap": at_cap, "pips": pips,
 			"over": maxi(0, n - int(pips["total"])) if not pips.is_empty() else 0, "bonuses": bonuses,
-			"text": _part_words(d, n if pips.is_empty() else 1, bonuses)})
+			"text": _part_words(d, title, bonuses, effects, n)})
 	_pool(pools, "resistance", "multiplying remaining", effects.damage_reduction, 1.0 - remaining_cap)
 	var maker_counts := Parts.maker_counts(held)
 	var active_bonuses := MakerSets.live_bonuses(maker_counts)
@@ -409,11 +524,13 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 			"summary": "%s (%s)" % [String(info.get("name", mid)), String(info.get("bonus_name", bonus_id))],
 		})
 	var active_synergies: Array = []
+	var synergy_ids: Array = []
 	for tid in Synergies.active(maker_counts):
 		var srow := Synergies.row(String(tid))
 		var sname := String(srow.get("name", tid))
 		if sname != "" and not sname in active_synergies:
 			active_synergies.append(sname)
+			synergy_ids.append(String(tid))
 	var cross_ids := Synergies.cross_system_active(held, func(pid: String) -> Dictionary:
 		var d = Parts.def(pid)
 		return {"tags": d.tags, "bits": d.bits} if d != null else {}
@@ -445,6 +562,7 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 		"parts": rows,
 		"makers": maker_rows,
 		"synergies": active_synergies,
+		"synergy_ids": synergy_ids,
 		"cross_synergies": cross_active,
 		"evolutions": live_evolutions,
 		"grapple_mutations": grapple_rows,
@@ -465,8 +583,13 @@ static func _pool(out: Dictionary, key: String, pool: String, total: float, cap 
 static func _change(key: String, pool: String, total: float) -> String:
 	if pool == "multiplying":
 		return _signed((total - 1.0) * 100.0, "%")
-	if key == "resistance" or key.ends_with(".chance") or pool == "multiplying remaining":
+	if key in ["resistance", "speed.gain", "pocket_aura.per", "burden_payout.per"] or pool == "multiplying remaining" \
+			or key.ends_with(".chance") or key.ends_with(".share") or key.ends_with(".bonus"):
 		return _signed(total * 100.0, "%")
+	if key.ends_with(".seconds"):
+		return _signed(total, "s")
+	if key == "dash.speed":
+		return _signed(total, " m/s")
 	return _signed(total, "")
 
 
@@ -479,24 +602,69 @@ static func _signed(value: float, unit: String) -> String:
 	return ("+" if value >= 0.0 else "") + shown + unit
 
 
-static func _part_words(d: Resource, copies: int, bonuses: Array) -> String:
-	var head: String = d.display_name if copies <= 1 else "%s x%d" % [d.display_name, copies]
+static func _part_words(d: Resource, head: String, bonuses: Array, effects: ItemEffects, copies: int) -> String:
+	var outcome := _outcome(d, effects, copies)
+	if not outcome.is_empty():
+		return head + " " + outcome
 	var given: Array = []
 	for bonus in bonuses:
 		if bonus["change"] == "":
 			continue
 		var stat := _stat_words(bonus["key"])
+		if bonus["change"] in ["+1", "-1"] and (stat.ends_with(" charges") or bonus["key"].begins_with("pattern.") or stat == "Satellites"):
+			stat = stat.trim_suffix("es" if stat.ends_with("breeches") else "s")
 		var phrase := "%s %s" % [bonus["change"], stat.substr(0, 1).to_lower() + stat.substr(1)]
-		var candidate := head + ": " + ", ".join(given + [phrase])
+		var candidate := head + " " + ", ".join(given + [phrase])
 		if not given.is_empty() and candidate.split(" ", false).size() > ROW_WORDS:
 			break
 		given.append(phrase)
 	if given.is_empty():
-		var own := "%s: %s" % [head, d.text]
+		var own := "%s %s" % [head, d.text]
 		if own.split(" ", false).size() > ROW_WORDS and d.verb != "":
-			own = "%s: %s" % [head, d.verb]
+			own = "%s %s" % [head, d.verb]
+		if own.split(" ", false).size() > ROW_WORDS:
+			var short_read := OfferEffect.compare(d.id, [])
+			if not short_read.is_empty():
+				return head + " " + " ".join(short_read)
 		return own
-	return head + ": " + ", ".join(given)
+	return head + " " + ", ".join(given)
+
+
+# Some coefficients scale a base value, or only take effect on the second
+# copy. Read the same resolved effect as play instead of showing that rate.
+static func _outcome(d: Resource, effects: ItemEffects, copies: int) -> String:
+	var forged := OfferEffect.fitted_forge(d, copies)
+	if not forged.is_empty():
+		return forged
+	match d.effect.get("do", ""):
+		"boomerang_return":
+			var shot := effects.boomerang_stats()
+			return "Return shot deals %d%% damage" % roundi(shot.damage_mult * 100.0)
+		"seismic_cone":
+			return "%d damage on a wall break" % roundi(effects.basalt_cone_damage())
+		"coin_shot":
+			return "%d damage per coin shot" % roundi(effects.coin_shot_damage())
+		"air_static":
+			return "%s air shock damage" % _signed((effects.storm_static_mult() - 1.0) * 100.0, "%")
+		"prism_refract":
+			return "Splits into %d rays" % effects.prism_rays()
+		"slag_zone":
+			return "Molten pool reaches %s m" % String.num(effects.slag_radius(), 1)
+		"burden_payout":
+			if effects.burden_count == 0:
+				return "Take a burden to boost hits"
+			return "%s hit damage from burdens" % _signed(effects.burden_payout(d, copies) * 100.0, "%")
+		"pocket_aura":
+			return "%s damage with a pocket tool" % _signed(effects.pocket_aura_bonus(true) * 100.0, "%")
+		"hp_per_mass":
+			return "+%d health per %d heft" % [effects.hp_per_mass, effects.hp_mass_step]
+		"return_arc":
+			return "Arcs back %d%% of damage taken" % roundi(ItemEffects.stacked(d, "share", copies) * 100.0)
+		"rebound_strike":
+			return "Bounces deal %d%% shot damage" % roundi(ItemEffects.stacked(d, "mult", copies) * 100.0)
+		"last_word":
+			return "%s hit below %d%% health" % [_signed(ItemEffects.stacked(d, "bonus", copies) * 100.0, "%"), d.effect.below * 100.0]
+	return ""
 
 
 static func _stat_words(key: String) -> String:

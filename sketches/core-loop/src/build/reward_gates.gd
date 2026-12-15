@@ -140,7 +140,8 @@ static func inside_arch(rel: Vector3, facing: Vector3) -> bool:
 func _build_offer_record(part_id: String, at: Vector3, facing: Vector3) -> Dictionary:
 	if ActiveOffers.is_offer(part_id):
 		var row: Dictionary = active_row.call(ActiveOffers.active_of(part_id)) if active_row.is_valid() else {}
-		return ActiveOffers.gate_record(part_id, row).merged({"at": at, "facing": facing, "width": WIDTH})
+		return ActiveOffers.gate_record(part_id, row).merged({"at": at, "facing": facing, "width": WIDTH,
+			"refill_s": row.get("recharge", 0.0)})
 	if Consumables.is_offer(part_id):
 		return Consumables.gate_record(part_id).merged({"at": at, "facing": facing, "width": WIDTH})
 	var d: Resource = Parts.offer_def(part_id, _held)
@@ -388,7 +389,13 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 	if offer.get("punch", 0.0) > 0.0 and not "punch" in first.to_lower():
 		first += ", +%d punch" % int(offer["punch"])
 	var lines := PackedStringArray([first])
-	if offer.get("mark", "") != "":
+	if offer.get("active", "") != "":
+		var refill := float(offer.get("refill_s", 0.0))
+		var maker := ActiveOffers.maker_name(offer)
+		var caption := (("%ds refill   " % refill if refill > 0.0 else "") + maker).strip_edges()
+		if not caption.is_empty():
+			lines.append(caption)
+	elif offer.get("mark", "") != "":
 		lines.append(offer["mark"])
 	return {"title": title, "detail": "\n".join(lines), "icon": "obj_gate"}
 
@@ -652,6 +659,7 @@ static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
 	prompt.name = "Name"
 	prompt.owner_placed = true
 	prompt.set_parts(parts["title"], parts["detail"], parts["icon"])
+	prompt.set_equipment(String(offer.get("part_id", "")))
 	prompt.add_theme_color_override("font_color", tint.lerp(Color.WHITE, 0.25))
 	prompt.visible = false
 	var one := PackedStringArray([parts["title"]])
@@ -666,11 +674,13 @@ static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
 	var two_w := 0.0
 	for row in two:
 		two_w = maxf(two_w, WorldPrompt.row_width(row, big))
+	# Keep the full sightline for names. The fitted mark arrives with the effect when both fit.
+	var title_w := WorldPrompt.row_width(one[0], big)
 	prompt.set_meta("fit", {
-		"w1": WorldPrompt.row_width(one[0], big) + 2.0 * WorldPrompt.SIGN_PAD,
+		"w1": title_w + 2.0 * WorldPrompt.SIGN_PAD,
 		"w2": two_w + 2.0 * WorldPrompt.SIGN_PAD, "two": two,
 		"h1": font.get_height(big), "h2": 2.0 * font.get_height(big) + WorldPrompt.LINE_GAP,
-		"dw": detail_w + 2.0 * WorldPrompt.SIGN_PAD,
+		"dw": maxf(detail_w, title_w + prompt.sign_margin()) + 2.0 * WorldPrompt.SIGN_PAD,
 		"dh": lines.size() * (font.get_height(small) + WorldPrompt.LINE_GAP),
 	})
 	return prompt

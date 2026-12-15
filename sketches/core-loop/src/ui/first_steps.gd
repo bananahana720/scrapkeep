@@ -313,9 +313,19 @@ func _process(delta: float) -> void:
 		return
 	_proc_accum = 0.0
 	var now := _placements()
-	if now != _placed:
-		_placed = now
-		queue_redraw()
+	if now == _placed:
+		return
+	var previous := _placed
+	_placed = now
+	# One lesson can follow the camera on its canvas transform. Keep the
+	# screen positions in _placed for the HUD's overlap checks.
+	if now.size() == 1 and now[0].has("parts"):
+		position = now[0].at
+		if previous.size() == 1 and previous[0].get("parts") == now[0].parts:
+			return
+	else:
+		position = Vector2.ZERO
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -325,11 +335,12 @@ func _draw() -> void:
 		if lesson.has("dir"):
 			_draw_streak(lesson, live)
 			continue
+		var at: Vector2 = lesson.at - position
 		if lesson.parts.back().has("cluster"):
-			_draw_drive(lesson.at, lesson.parts)
+			_draw_drive(at, lesson.parts)
 			continue
-		var x: float = lesson["at"].x
-		var y: float = lesson["at"].y
+		var x := at.x
+		var y := at.y
 		for part in lesson["parts"]:
 			if part.has("key"):
 				var size := Keycap.size_of(part["key"], KEY_H)

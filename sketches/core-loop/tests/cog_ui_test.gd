@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (shop and HUD transactions are sampled on counted frames)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -21,7 +22,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #     and its steel wears the state tint: dark copper short of cogs, amber when you can buy;
 #   - an activity's payout adds cogs beside its mass;
 #   - an item whose effect is scrap reads as mass, not money.
-# Every wait is a counted physics frame; none reads the wall clock.
 
 const SETTLE := 20
 
@@ -85,7 +85,7 @@ func _process(_delta: float) -> bool:
 				var rich := _states()
 				_check("tiles ok on cogs", rich == ["ok", "ok", "ok"],
 					"scrap still high, cogs 5000: reroll/top/cell %s" % [rich])
-				_ws.counter.close()
+				_ws.close_counter()
 				_phase = "hud"
 				_wait = 0
 		"hud":

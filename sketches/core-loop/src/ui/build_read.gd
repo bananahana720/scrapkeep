@@ -1,6 +1,7 @@
 extends PanelContainer
 
 const Panels := preload("res://src/build/panels.gd")
+const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -8,6 +9,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const BuildPager := preload("res://src/ui/build_pager.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Parts := preload("res://src/build/parts.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Gear := preload("res://src/core/field_tools.gd")
@@ -17,8 +20,6 @@ const Synergies := preload("res://src/build/synergies.gd")
 const VIEW := Vector2i(300, 240)
 const TURN := 0.6
 const OPEN_ANGLE := deg_to_rad(175.0)
-const LABEL_LIFT := 1.75
-const TAG_HEIGHT := 0.16
 const MARGIN := float(UiTokens.GAP_XL)
 const VIEW_MIN := 0.6
 
@@ -26,11 +27,15 @@ var reduced_motion := false
 var shell
 var lines: Array[String] = []
 var _pivot: Node3D
-var _labels: Node3D
+var _pins := Control.new()
 var _list: VBoxContainer
+var _scroll: ScrollContainer
+var _pager: BuildPager
 var _ball: MeshInstance3D
 var _frame: SubViewportContainer
 var _worn := {}
+var _screen := Vector2.ZERO
+var _column_left := 0.0
 
 
 func _init() -> void:
@@ -69,45 +74,51 @@ func _init() -> void:
 	view.add_child(_pivot)
 	shell = PanelShell.new()
 	_pivot.add_child(shell)
-	_labels = Node3D.new()
-	_pivot.add_child(_labels)
+	_pins.name = "FittedPanels"
+	_pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(_pins)
+	_pins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pins.resized.connect(_position_pins)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_pager = BuildPager.new(_scroll)
+	box.add_child(_pager)
+	box.add_child(_scroll)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 0)
-	box.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	_scroll.add_child(_list)
+	_list.minimum_size_changed.connect(_fit_rows)
 
 
 func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 	var held: Array = Array(run.panels) if run != null else []
 	shell.show_panels(held, run.run_seed if run != null else 0)
-	for child in _labels.get_children():
-		child.queue_free()
+	for child in _pins.get_children():
+		child.free()
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.free()
-	lines = Gear.instructions(run)
+	lines.clear()
+	_scroll.scroll_vertical = 0
+	for id in Gear.active(run):
+		var tool: Dictionary = Gear.ROWS[id]
+		_entry(id, tool.action, "%s. %s" % [tool.name, tool.action])
 	var counts := Panels.counts(held)
 	var folded: Dictionary = effective if not effective.is_empty() else counts
 	for id in Panels.ROWS:
 		if int(folded.get(id, 0)) > 0:
-			var line := Panels.stat_line(id, int(folded[id]))
-			lines.append(line)
-		if not counts.has(id):
-			continue
-		var at: Vector3 = shell.centroid(id)
-		if at != Vector3.ZERO:
-			var tag := Label3D.new()
-			tag.text = "%s x%d" % [String(Panels.ROWS[id]["noun"]).to_upper(), int(counts[id])]
-			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			tag.font_size = UiTokens.HEADING
-			tag.pixel_size = TAG_HEIGHT / UiTokens.HEADING
-			tag.outline_size = UiTokens.GAP_S
-			tag.modulate = UiTokens.TEXT
-			tag.position = at * LABEL_LIFT
-			_labels.add_child(tag)
+			var number := int(folded[id])
+			var row: Dictionary = Panels.ROWS[id]
+			_entry(id, row.words, Panels.stat_line(id, number), Panels.amount_text(id, number), number)
+		if counts.has(id):
+			_pin(id, int(counts[id]))
+	_position_pins()
 	if overflow > 0:
 		var to := Panels.overflow_of(class_id)
 		var line := "Past the fire-rate cap, %d louvre%s became %s" % [overflow, "" if overflow == 1 else "s", String(Panels.ROWS[to]["words"]).to_lower()]
-		lines.append(line)
+		_entry(to, line, line)
 	if run != null:
 		var run_parts: Array = Array(run.parts) if run.get("parts") != null else []
 		if not run_parts.is_empty():
@@ -116,11 +127,11 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 				var mid := MakerSets.maker_of_bonus(String(bonus_id))
 				var info: Dictionary = MakerSets.SETS.get(mid, {})
 				var mline := "Maker %s (%d pieces)" % [String(info.get("name", mid)), int(counts_m.get(mid, 0))]
-				lines.append(mline)
+				_entry("maker:" + mid, info.name, mline, "", int(counts_m.get(mid, 0)))
 			for tid in Synergies.active(counts_m):
 				var sname := String(Synergies.row(String(tid)).get("name", tid))
 				var sline := "Trick %s" % sname
-				lines.append(sline)
+				_entry(tid, sname, sline)
 			var cross_ids := Synergies.cross_system_active(run_parts, func(pid: String) -> Dictionary:
 				var d = Parts.def(pid)
 				return {"tags": d.tags, "bits": d.bits} if d != null else {}
@@ -128,30 +139,86 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 			for cid in cross_ids:
 				var crow := Synergies.cross_system_row_read(String(cid))
 				var cline := "Cross %s" % String(crow.get("name", cid))
-				lines.append(cline)
+				_entry(cid, crow.name, cline)
 			for evo in Synergies.all_evolutions_w52():
 				if String(evo) in run_parts and Synergies.evolved_live(String(evo), run_parts):
 					var eline := "Evolved %s" % Parts.display_name(String(evo))
-					lines.append(eline)
+					_entry(evo, eline, eline)
 			var gmuts := Parts.active_grapple_mutations(run_parts)
 			for slot in gmuts:
 				var gm: Dictionary = gmuts[slot]
 				var gline := "Tether %s" % String(gm.get("name", ""))
-				lines.append(gline)
+				_entry("grapple_mut:" + String(gm.id), gm.name, gline)
 			for bond in Parts.active_pair_bonds(run_parts):
 				var bline := "Paired %s" % String(bond.get("name", ""))
-				lines.append(bline)
+				_entry(bond.pair[0], bline, bline)
 		if run.has_method("curse_summary"):
 			var cs: Dictionary = run.curse_summary()
 			if bool(cs.get("cursed", false)) or int(cs.get("total_stacks", 0)) > 0:
 				var pct := roundi(float(cs.get("damage_bonus", 0.0)) * 100.0)
 				var curse_line := "Curses %d (+%d%% hit bonus)" % [int(cs.get("total_stacks", 0)), pct]
-				lines.append(curse_line)
+				var count := int(cs.get("total_stacks", 0))
+				_entry("curse_counter", "1 curse" if count == 1 else "%d curses" % count, curse_line, "+%d%% hit" % pct)
 
 	if lines.is_empty():
-		lines.append("No panels yet. Machines drop them.")
-	for line in lines:
-		_list.add_child(_line(line))
+		_entry("", "No panels yet. Machines drop them.", "No panels yet. Machines drop them.")
+
+
+func _pin(id: String, copies: int) -> void:
+	var pin := HBoxContainer.new()
+	pin.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	pin.accessibility_name = "%s ×%d" % [String(Panels.ROWS[id].noun).capitalize(), copies]
+	pin.tooltip_text = "%s   %s" % [pin.accessibility_name, Panels.stat_line(id, copies)]
+	var icon := EquipmentMarks.chip(id, 22.0)
+	var count := _line("×%d" % copies)
+	count.autowrap_mode = TextServer.AUTOWRAP_OFF
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.add_child(icon)
+	pin.add_child(count)
+	_pins.add_child(pin)
+
+
+# Keep the actual panels in two rails outside the pilot's turning silhouette.
+# The list below shows the effective totals, including converted overflow.
+func _position_pins() -> void:
+	var total := _pins.get_child_count()
+	if total == 0 or _pins.size.y < 1.0:
+		return
+	var rows := ceili(total * 0.5)
+	var pitch := minf(40.0, (_pins.size.y - 2.0 * UiTokens.GAP_XS) / rows)
+	for i in total:
+		var pin: HBoxContainer = _pins.get_child(i)
+		var icon: TextureRect = pin.get_child(0)
+		icon.custom_minimum_size = Vector2.ONE * clampf(floorf(pitch) - 1.0, 20.0, 32.0)
+		pin.size = pin.get_combined_minimum_size()
+		var x: float = UiTokens.GAP_XS if i % 2 == 0 else _pins.size.x - UiTokens.GAP_XS - pin.size.x
+		var y := (_pins.size.y - pin.size.y) * 0.5 + (floorf(i * 0.5) - (rows - 1) * 0.5) * pitch
+		pin.position = Vector2(x, y).round()
+
+
+func _entry(id: String, title: String, description: String, amount := "", copies := 0) -> void:
+	lines.append(description)
+	var row := HBoxContainer.new()
+	row.accessibility_name = description
+	row.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	row.add_child(EquipmentMarks.chip(id, 26.0))
+	var label := _line(title)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	if not amount.is_empty():
+		var value := _line(amount)
+		value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		value.add_theme_font_size_override("font_size", UiTokens.BODY)
+		value.add_theme_color_override("font_color", Color("91f7dd"))
+		row.add_child(value)
+	if copies > 0:
+		var number := _line("×%d" % copies)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		number.autowrap_mode = TextServer.AUTOWRAP_OFF
+		number.custom_minimum_size.x = 31.0
+		number.add_theme_color_override("font_color", Palette.SODIUM)
+		row.add_child(number)
+	_list.add_child(row)
 
 
 func wear(painter, player) -> void:
@@ -193,17 +260,38 @@ static func _craft_inspection_core() -> ArrayMesh:
 	return st.commit()
 
 
+func page(event: InputEvent) -> bool:
+	return visible and _pager.handle(event)
+
+
 func layout(screen: Vector2, column_left: float) -> void:
-	_frame.custom_minimum_size = Vector2(VIEW)
-	var room := screen.y - MARGIN * 2.0
-	var over := get_combined_minimum_size().y - room
-	if over > 0.0:
-		_frame.custom_minimum_size.y = maxf(VIEW.y * VIEW_MIN, VIEW.y - over)
-	var want := get_combined_minimum_size()
+	_screen = screen
+	_column_left = column_left
+	_pager.use_pad(Glyphs.is_pad())
+	_fit_rows()
+
+
+func _fit_rows() -> void:
+	# Wrapped captions only have a reliable height once their column has a width.
+	if _screen == Vector2.ZERO:
+		return
+	var trim := get_theme_stylebox("panel").get_minimum_size()
+	var chrome := trim.y + UiTokens.GAP_XS
+	var room := _screen.y - MARGIN * 2.0 - chrome
+	var list_h := _list.get_combined_minimum_size().y
+	_pager.visible = room - list_h < VIEW.y * VIEW_MIN
+	if _pager.visible:
+		var pages := UiTokens.TARGET + UiTokens.GAP_XS
+		chrome += pages
+		room -= pages
+	var view_h := clampf(room - list_h, VIEW.y * VIEW_MIN, VIEW.y)
+	_frame.custom_minimum_size = Vector2(VIEW.x, view_h)
+	_scroll.custom_minimum_size.y = clampf(room - view_h, 0.0, list_h)
+	var want := Vector2(maxf(custom_minimum_size.x, VIEW.x + trim.x), view_h + chrome + _scroll.custom_minimum_size.y)
 	size = want
-	var x := clampf((column_left - want.x) * 0.5, MARGIN, maxf(MARGIN, column_left - MARGIN - want.x))
-	var centered_y := (screen.y - want.y) * 0.5
-	var max_y := maxf(0.0, screen.y - want.y)
+	var x := clampf((_column_left - want.x) * 0.5, MARGIN, maxf(MARGIN, _column_left - MARGIN - want.x))
+	var centered_y := (_screen.y - want.y) * 0.5
+	var max_y := maxf(0.0, _screen.y - want.y)
 	var min_y := minf(MARGIN, max_y * 0.5)
 	position = Vector2(x, clampf(maxf(MARGIN, centered_y), min_y, max_y) if max_y < MARGIN * 2.0 else maxf(MARGIN, centered_y))
 
@@ -211,10 +299,11 @@ func layout(screen: Vector2, column_left: float) -> void:
 func _line(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", UiTokens.BODY)
+	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_size_override("font_size", UiTokens.CAPTION)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color", UiTokens.TEXT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = VIEW.x
 	return label
 
 

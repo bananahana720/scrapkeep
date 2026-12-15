@@ -31,6 +31,7 @@ var title := ""
 var world := ""
 var line := ""
 var color := Color.WHITE
+var _part: Texture2D
 var _tween: Tween
 var _memo_box: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, SERIAL)
 
@@ -102,6 +103,17 @@ func showing() -> bool:
 	return visible
 
 
+# The full discovery waits for Drive and the crew. Stamp the existing
+# stage badge now without putting another line beside the ball.
+func stamp_part(mark: Texture2D) -> void:
+	_part = mark
+	queue_redraw()
+
+
+func starter_mark() -> Texture2D:
+	return _part if visible else null
+
+
 func show_stage(table, stage: int, tint: Color, subline: String) -> void:
 	var region: int = table.world_of(stage)
 	var entering: bool = stage == table.first_of(region) and table.worlds().size() > 1
@@ -109,6 +121,7 @@ func show_stage(table, stage: int, tint: Color, subline: String) -> void:
 
 
 func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:
+	_part = null
 	icon_id = icon
 	title = text
 	world = world_name
@@ -159,7 +172,16 @@ func _draw() -> void:
 	var banner := Rect2(Vector2(x - float(UiTokens.GAP_XL), mid - ICON * 0.5 - float(UiTokens.GAP_M)),
 		Vector2(w + float(UiTokens.GAP_XL) * 2.0, ICON + float(UiTokens.GAP_M) * 2.0))
 	UiDraw.hand_plate(self, banner, UiTokens.Hand.FLEET)
-	UiDraw.icon(self, Icons.texture(icon_id), Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON)), Icons.tint(icon_id, color))
+	var socket := Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON))
+	if _part == null:
+		UiDraw.icon(self, Icons.texture(icon_id), socket, Icons.tint(icon_id, color))
+	else:
+		UiDraw.pill(self, socket.grow(2.0), UiDraw.OUTLINE, BONE)
+		draw_texture_rect(_part, socket, false)
+		var pin := socket.end - Vector2(3, 3)
+		draw_circle(pin, 11.0, UiDraw.OUTLINE)
+		draw_circle(pin, 9.0, Color("b3ffcf"))
+		draw_polyline(PackedVector2Array([pin + Vector2(-5, 0), pin + Vector2(-1, 4), pin + Vector2(6, -4)]), UiDraw.OUTLINE, 3.0, true)
 	x += ICON + GAP
 	if not world.is_empty():
 		_words(x, mid, world, LINE_FONT)

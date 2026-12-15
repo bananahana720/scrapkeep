@@ -104,7 +104,7 @@ func _check_table() -> void:
 		var swap := Relics.swap_of(id)
 		_t.check("%s swaps to a row with a WORDS entry" % id, ClassKit.WORDS.has(swap) and AbilityState.ABILITIES.has(swap), swap)
 	_t.eq("walking lane is the weapon swap", [Relics.slot_of("walking_lane"), Relics.swap_of("walking_lane"), Relics.row("walking_lane")["maker"],
-		Relics.row("walking_lane")["text"]], [AbilityState.WEAPON, "cannon_lane_walk", "mind_glass", "Second call walks the lane further out"])
+		Relics.row("walking_lane")["text"]], [AbilityState.WEAPON, "cannon_lane_walk", "mind_glass", "Your second barrage reaches farther"])
 	_t.eq("rush wake is the smash swap", [Relics.slot_of("rush_wake"), Relics.swap_of("rush_wake"), Relics.row("rush_wake")["maker"],
 		Relics.row("rush_wake")["text"]], [AbilityState.SMASH, "cannon_rush_wake", "waking", "Rush landings leave a lane behind"])
 	_t.eq("the swap rows' icons", [AbilityState.ABILITIES["cannon_lane_walk"]["icon"], AbilityState.ABILITIES["cannon_rush_wake"]["icon"]],

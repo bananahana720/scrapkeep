@@ -167,7 +167,10 @@ func _run() -> void:
 		arch.get("name") == "Test Torch" and arch.get("rarity") == "relic" and arch.get("maker") == "redjaw_workshops"
 			and String(arch.get("mark", "")).contains("Redjaw Workshops") and arch.has("at") and arch.has("facing"),
 		str(arch))
-	_t.check("15 the arch's prompt carries the maker tag", String(RewardGates.prompt_parts(arch)["detail"]).contains("Redjaw Workshops"))
+	var detail := String(RewardGates.prompt_parts(arch)["detail"])
+	_t.check("15 the arch's prompt carries the maker tag", detail.contains("Redjaw Workshops"))
+	_t.check("the same arch gives its actual refill time", "%ds refill" % rack.rows()[TORCH].recharge in detail
+		and not "* active" in detail, detail)
 	var chosen: Array = []
 	_game.events.reward_chosen.connect(func(id: String): chosen.append(id))
 	var spent := 1

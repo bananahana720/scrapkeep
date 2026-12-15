@@ -5,6 +5,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
+const RewardView := preload("res://src/ui/reward_view.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -115,17 +116,31 @@ func _kits() -> void:
 func _parts() -> void:
 	var seen := {}
 	var failed := PackedStringArray()
+	var notice := RewardView.new()
 	for pilot in StartPicks.LISTS:
 		for item in StartPicks.list_for(pilot):
 			if seen.has(item.id):
 				continue
 			var art := PartCard.face(item)
+			if item.has("part"):
+				notice.card = {"find": {"source": StartPicks.SOURCE}, "part": item.part}
+				var mark := notice.starter_mark() as AtlasTexture
+				if mark == null or mark.atlas != art.mark.atlas or mark.region != art.mark.region:
+					failed.append("%s changes its mark after the deal" % item.name)
 			for id in seen:
 				if not _distinct(art.picture, seen[id].picture) or not _distinct(art.mark, seen[id].mark):
 					failed.append("%s looks like %s" % [item.name, id])
 			if not _fits_strip(art.effect, 306.0) or not _fits(UiFonts.face(UiTokens.Hand.KEEPER), item.name, 232.0, 26):
 				failed.append("%s does not fit" % item.name)
 			seen[item.id] = art
+	for state in [{"find": {"source": "shop"}}, {"find": {"source": StartPicks.SOURCE}, "ceremony": true}, {}]:
+		notice.card = {"find": {"source": StartPicks.SOURCE}, "part": "chain_arc"}
+		notice.card = state
+		_t.check("a different source, a ceremony and a reset each clear the starter mark", notice.starter_mark() == null, str(state))
+	for screen in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
+		var panel := Rect2(notice.card_rest(screen), notice.CARD)
+		_t.check("equipment stays left of the ball at %s" % screen, panel.end.x < screen.x * 0.35, str(panel))
+	notice.free()
 	_t.check("all starter parts have their own picture and mark with a readable effect", seen.size() >= 13 and failed.is_empty(), str(failed))
 	_t.eq("range has a quantity and a benefit", seen.long_barrel.effect, ["+12%", "shot range"])
 	_t.eq("Hot Rivets keeps its second stat", seen.hot_rivets.extra, "+4 punch")

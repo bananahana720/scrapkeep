@@ -62,7 +62,8 @@ static func comparisons(node: Dictionary, art: Dictionary, world_one := false, s
 	]
 
 
-static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := PICTURE) -> void:
+static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := PICTURE) -> int:
+	var drawn := 0
 	for i: int in art.lights.size():
 		var phase := (clock - i * 0.46) / 0.72
 		if phase <= 0.0 or phase >= 1.0:
@@ -70,12 +71,16 @@ static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := 
 		var at: Vector2 = picture.position + art.lights[i] * picture.size / PICTURE.size
 		var shine := sin(phase * PI)
 		var r := 46.0 * shine
+		if r < 0.5:
+			continue
 		canvas.draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, Color(art.ink, shine * 0.75))
 		var points := PackedVector2Array()
 		for j in 8:
 			var length := r * (1.0 if j % 4 == 0 else 0.77 if j % 2 == 0 else 0.13)
 			points.append(at + Vector2.from_angle(PI * j / 4.0 + phase * 0.65 - 0.32) * length)
 		canvas.draw_colored_polygon(points, Color(Color.WHITE, shine))
+		drawn += 1
+	return drawn
 
 
 static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float) -> void:
@@ -133,8 +138,10 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float) 
 	if row.size() <= 2:
 		draw_effect(canvas, strip, row, ink)
 		return
-	UiDraw.text(canvas, 44.0, y, row[0], 20, Palette.SAND)
-	canvas.draw_string(UiFonts.face(UiTokens.Hand.KEEPER), Vector2(168, y + 14), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, 38, ink)
+	UiDraw.text(canvas, 44.0, y, row[0], UiTokens.BODY, Palette.SAND)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	var base := y + (font.get_ascent(UiTokens.HEADING) - font.get_descent(UiTokens.HEADING)) * 0.5
+	canvas.draw_string(font, Vector2(168, base), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, UiTokens.HEADING, ink)
 	UiDraw.text(canvas, 220.0, y, row[2], UiTokens.LABEL, Palette.LEDGER_CREAM)
 
 
