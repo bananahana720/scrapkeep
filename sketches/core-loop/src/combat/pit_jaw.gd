@@ -5,6 +5,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const PitJawRig := preload("res://src/combat/pit_jaw_rig.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
@@ -41,7 +42,8 @@ var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
 var _pose_clock := 0.0
-var _bite_snap := -1.0
+var _hardware: PitJawRig
+var _release_at := 0.0
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -90,18 +92,12 @@ func _build_tool() -> void:
 				_jaw.add_child(mi)
 				mi.position.y = 0.0
 				_lips.append(mi)
-				var side := 1.0 if part.name == "PitJawA" else -1.0
-				var teeth := Forge.cluster(mi, "Cutters", 7, Palette.SODIUM)
-				for index in 7:
-					var arc := (index - 3) * 0.4
-					var point := Vector3(1.14 * sin(arc), 0.12, side * 1.89 * cos(arc))
-					var aim := Basis(Vector3.UP, atan2(-point.z, point.x))
-					teeth.place(index, Transform3D(aim.scaled(Vector3.ONE * 0.85), point))
 			elif part.name in ["PitJaw", "CatchCup"]:
 				_jaw.add_child(mi)
 				mi.position.y = 0.0
 			else:
 				_visual_parent().add_child(mi)
+	_hardware = PitJawRig.new(_jaw, _lips)
 	_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
 	_jaw.position = _jaw_rest
 	_jaw_rig = PropMotionRig.new()
@@ -170,7 +166,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
-	_bite_snap = 0.0
+	_release_at = 0.18
 	if not _spring_spit:
 		return
 	spits += 1
@@ -255,20 +251,21 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 func _on_end() -> void:
 	clenched = false
 	_spring_spit = false
-	_bite_snap = -1.0
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	if _jaw != null:
+		_hardware.set_load(0.0)
 		_close_lips(0.0)
 		_jaw.top_level = false
+		_hardware.plant(-1.0)
 		_jaw.position = _jaw_rest
 		_jaw.rotation = Vector3.ZERO
 		_jaw.scale = Vector3.ONE
 
 
-func _close_lips(closed: float) -> void:
+func _close_lips(closed: float, trailing := 0.0) -> void:
 	for lip in _lips:
-		lip.rotation.x = (-1.0 if lip.name == &"PitJawA" else 1.0) * closed * PI * 0.5
+		lip.rotation.x = (-closed if lip.name == &"PitJawA" else closed + trailing) * PI * 0.5
 
 
 func _pose() -> void:
@@ -294,30 +291,34 @@ func _pose() -> void:
 		var coil := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
 		_close_lips(0.82 + 0.16 * coil if phase == Phase.WARN else 0.96 * (1.0 - smoothstep(0.0, 0.16, _t)))
 		var rattle := deg_to_rad(6.0 * coil * sin(_pose_clock * 30.0)) * motion if coil > 0.5 else 0.0
-		_jaw.global_position = _jaw_set + Vector3.UP * (0.04 * (1.0 - coil))
+		var lift := 0.04 * (1.0 - coil)
+		_jaw.global_position = _jaw_set + Vector3.UP * lift
 		_jaw.rotation.y = rattle
 		_jaw.scale = Vector3(1.0 - 0.15 * coil, 1.0 + 0.35 * coil, 1.0 - 0.15 * coil)
+		_hardware.set_load(coil)
+		_hardware.plant(-1.0, lift)
 		return
-	var part := 0.0
-	if not is_dead():
-		if phase == Phase.WARN:
-			var t := clampf(_warn_progress(), 0.0, 1.0)
-			part = t * t * (3.0 - 2.0 * t)
+	var part := smoothstep(0.0, 1.0, windup_run())
 	var closed := part * 0.19
+	var trailing := 0.0
+	var heat := part
 	if phase == Phase.LIVE:
-		closed = lerpf(0.19, 0.94, smoothstep(0.0, 0.09, _t))
-		if not _holding():
-			closed *= 1.0 - smoothstep(0.15, 0.41, _t)
-	_close_lips(closed)
-	var snap_squash := 0.0
-	if _bite_snap >= 0.0 and motion > 0.0:
-		_bite_snap += dt
-		var u := clampf(_bite_snap / 0.22, 0.0, 1.0)
-		snap_squash = sin(u * PI) * 0.24 * motion
-		if _bite_snap >= 0.22:
-			_bite_snap = -1.0
+		part = 1.0 - smoothstep(0.0, PitJawRig.SNAP, _t)
+		heat = 1.0 - smoothstep(PitJawRig.SNAP, 0.22, _t)
+		if _holding():
+			_release_at = maxf(_release_at, _t)
+		var spring := _t - _release_at
+		closed = lerpf(0.94, 0.19, part)
+		var open := smoothstep(0.0, 0.21, spring)
+		trailing = closed * (open - smoothstep(0.06, 0.29, spring)) * motion
+		closed *= 1.0 - open
+		closed += 0.085 * motion * sin(PI * smoothstep(0.21, 0.285, spring))
+	_close_lips(closed, trailing)
+	_hardware.set_load(heat)
+	var snap_squash := 0.15 * motion * sin(PI * smoothstep(0.0, 0.17, _t)) if phase == Phase.LIVE else 0.0
 	var tremor := deg_to_rad(7.0 * part * sin(_pose_clock * 28.0)) * motion if phase == Phase.WARN and part > 0.5 else 0.0
 	_jaw.global_position = _jaw_set
 	_jaw.rotation.y = tremor
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
 		1.0 + JAW_SPREAD * part + snap_squash * 0.5)
+	_hardware.plant(_t if phase == Phase.LIVE and motion > 0.0 else -1.0)

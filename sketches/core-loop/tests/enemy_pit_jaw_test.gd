@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
 
 # The pit jaw (design-v3/WORLD-ROSTERS.md): it sets under a ball on the floor, bites and holds
 # it there, passes under a ball that is off the floor, and dies to a slam on its open jaw.
@@ -127,10 +128,53 @@ func _slam() -> void:
 	idle.free()
 
 
+func _snap(rate: int) -> void:
+	Engine.physics_ticks_per_second = rate
+	game.player.reset_to(ball)
+	await _frames(20)
+	var unit = await _spawn(Vector3.RIGHT * 8.0)
+	unit.prime_attack()
+	for tick in rate * 4:
+		if unit.windup_run() >= 0.3:
+			break
+		await physics_frame
+	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
+	var front := pivot.get_node("PitJawA") as Node3D
+	var rear := pivot.get_node("PitJawB") as Node3D
+	var teeth := front.get_node("Cutters") as MultiMeshInstance3D
+	var anchor := pivot.get_node_or_null("Anvil") as Node3D
+	var burst := pivot.get_node_or_null("Anvil/StrikeChips") as Node3D
+	t.check("%d Hz planted hardware" % rate, anchor != null and burst != null, "")
+	var seated := anchor.global_transform if anchor else Transform3D.IDENTITY
+	var glow: float = teeth.get_instance_shader_parameter(&"inst_emit_energy")
+	game.player.reset_to(ball + Vector3.LEFT * 9.0)
+	await _frames(roundi(rate * 0.6))
+	t.check("%d Hz jaws load before contact" % rate, unit.phase == unit.Phase.WARN and front.rotation.x > -0.6 and teeth.get_instance_shader_parameter(&"inst_emit_energy") > glow and (not burst or not burst.visible), "")
+	for tick in rate:
+		if unit.phase == unit.Phase.LIVE:
+			break
+		await physics_frame
+	t.check("%d Hz full warning" % rate, absf(unit.last_warn - 1.0) <= 1.01 / rate, str(unit.last_warn))
+	await _frames(roundi(rate * 0.1))
+	t.check("%d Hz strike at fixed axle" % rate, front.rotation.x < -1.2 and rear.rotation.x > 1.2 and burst and burst.visible and anchor.global_transform.is_equal_approx(seated), "")
+	await _frames(roundi(rate * 0.2))
+	t.check("%d Hz trailing spring" % rate, rear.rotation.x > absf(front.rotation.x) + 0.2 and burst and not burst.visible, "")
+	await _frames(roundi(rate * 0.19))
+	t.check("%d Hz missed bite settles" % rate, unit.bitten == 0 and is_zero_approx(front.rotation.x) and is_zero_approx(rear.rotation.x), "")
+	unit.free()
+
+
 func _run() -> void:
 	await _boot()
 	await _bite()
 	await _off_floor()
 	await _slam()
+	var original_rate := Engine.physics_ticks_per_second
+	var old_idle := Motion.headless_idle
+	Motion.headless_idle = true
+	for rate in [60, 90, 120]:
+		await _snap(rate)
+	Engine.physics_ticks_per_second = original_rate
+	Motion.headless_idle = old_idle
 	game.free()
 	quit(t.verdict())
