@@ -6,8 +6,10 @@ const RunState := preload("res://src/core/run_state.gd")
 const Context := preload("res://src/core/context.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Flow := preload("res://src/core/flow.gd")
-const SittingNotes := preload("res://src/core/sitting_notes.gd")
-const FrameLog := preload("res://src/core/frame_log.gd")
+const SITTING_NOTES_PATH := "res://src/core/sitting_notes.gd"
+const FRAME_LOG_PATH := "res://src/core/frame_log.gd"
+const SITTING_NOTES_FLAG := "--sitting-notes"
+const FRAME_LOG_FLAG := "--frame-log="
 const Beacon := preload("res://src/core/beacon.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Codex := preload("res://src/core/codex.gd")
@@ -59,24 +61,23 @@ const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const Opening := preload("res://src/presentation/opening.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
-const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
-const SCENERY := {
-	"spillway_scenery": SpillwayScenery,
-	"dig_scenery": DigScenery,
-	"highdraft_scenery": HighdraftScenery,
+const SCENERY_PATHS := {
+	"spillway_scenery": "res://src/presentation/spillway_scenery.gd",
+	"dig_scenery": "res://src/presentation/dig_scenery.gd",
+	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
 }
 const WorldLook := preload("res://src/presentation/world_look.gd")
-const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
+const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const MENU_PATHS := [
-	"res://src/world/camp_hub.gd",
-	"res://src/ui/camp_enemy_picker.gd",
 	"res://src/ui/workshop.gd",
 	"res://src/ui/pause_menu.gd",
+	"res://src/world/camp_hub.gd",
+	"res://src/ui/camp_enemy_picker.gd",
 ]
+const RUN_MENU_STEPS := 2
 const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
 
@@ -127,7 +128,13 @@ var ctx
 var world
 var combat
 var build
-var boss
+var _boss
+var boss:
+	get:
+		_ensure_boss()
+		return _boss
+	set(value):
+		_boss = value
 var presentation
 var _session_seed := randi() # lint: session seed
 var hud
@@ -143,6 +150,12 @@ var camp_hub:
 var _menu_step := 0
 var _menu_wait := -1
 var _menu_requested := -1
+var _bg_queue: Array[String] = []
+var _bg_inflight := ""
+var _bg_loaded := {}
+var _hooked_scenery := {}
+var _bake_warm_hooked := false
+var _boss_ready := false
 var notes
 var panel
 var keyboard
@@ -322,19 +335,16 @@ func _prepare_world() -> void:
 	world = _module(World)
 	_boot("world")
 
-	var hooked_scenery := {}
-	for w in ctx.stages.worlds():
-		var key := Worlds.scenery_of(int(w))
-		if key != "" and not hooked_scenery.has(key) and SCENERY.has(key):
-			hooked_scenery[key] = true
-			SCENERY[key].hook(ctx)
-	for key in SCENERY:
-		if not hooked_scenery.has(key):
-			hooked_scenery[key] = true
-			SCENERY[key].hook(ctx)
+	var start_worlds: Array = ctx.stages.worlds()
+	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
+	_ensure_world_scenery(initial_world)
+	ctx.events.world_entered.connect(_ensure_world_scenery)
+	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
+	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
 	WorldLook.hook(ctx)
 	WorldFx.hook(ctx)
-	BakeWarm.hook(ctx)
+	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
+	ctx.events.world_entered.connect(_ensure_bake_warm.unbind(1))
 	_boot("world_hooks")
 	combat = _module(Combat)
 	_boot("combat")
@@ -344,8 +354,11 @@ func _prepare_combat() -> void:
 	build = _module(Build)
 	events.run_started.connect(_apply_player_run_options)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
-	if ResourceLoader.exists(BOSS_PATH):
-		boss = _module(load(BOSS_PATH))
+	if test_mode:
+		_ensure_boss()
+	else:
+		_declare_boss_codex()
+		events.stage_entered.connect(func(_stage: int, _retry: bool): _ensure_boss())
 	_boot("build_boss")
 
 
@@ -407,12 +420,12 @@ func _prepare_controls() -> void:
 	add_child(auto_pause)
 	auto_pause.setup(self)
 	if test_mode:
-		menu_modules()
+		run_menu_modules()
 	else:
 		events.flow_changed.connect(func(state: String):
 			if state != "title":
-				menu_modules())
-		events.run_started.connect(func(_class_id: String): menu_modules())
+				run_menu_modules())
+		events.run_started.connect(func(_class_id: String): run_menu_modules())
 
 	if not test_mode:
 		keyboard = Intent.Keyboard.new()
@@ -433,14 +446,15 @@ func _prepare_title() -> void:
 	_boot("title")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
 	if _launch_flag("--self-play") and not test_mode:
 		_start_self_play()
-	if SittingNotes.wanted() and not test_mode:
-		var sitting_notes := SittingNotes.new()
+	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
+		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()
 		sitting_notes.game = self
 		add_child(sitting_notes)
-	if FrameLog.wanted() and not test_mode:
-		add_child(FrameLog.new())
+	if not AppShell.flag_values(FRAME_LOG_FLAG, true).is_empty() and not test_mode:
+		add_child(load(FRAME_LOG_PATH).new())
 	if dev and not test_mode:
 		load("res://src/dev/dev_console.gd").hook(self)
 	if _launch_flag("--boot-profile"):
@@ -453,6 +467,11 @@ func _profile_first_frames() -> void:
 		if not is_inside_tree():
 			return
 		_boot("frame %d" % (frame + 1))
+
+
+func run_menu_modules() -> void:
+	while _menu_step < RUN_MENU_STEPS:
+		_menu_step_once()
 
 
 func menu_modules() -> void:
@@ -470,57 +489,160 @@ func _menu_step_once() -> void:
 	var loaded := Time.get_ticks_msec()
 	match step:
 		0:
+			add_child(script.new())
+		1:
+			add_child(script.new())
+		2:
 			var hub = script.new()
 			camp_hub = hub
 			add_child(hub)
 			hub.setup(self)
 			hub.camp_store = ctx.profile
-		1:
-			script.watch(self)
-		2:
-			add_child(script.new())
 		3:
-			add_child(script.new())
+			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
 
 
 func _menu_script(step: int) -> Script:
-	var path: String = MENU_PATHS[step]
-	if _menu_requested == step:
-		_menu_requested = -1
-		var threaded: Script = ResourceLoader.load_threaded_get(path)
+	return _take_script(MENU_PATHS[step])
+
+
+func _take_script(path: String) -> Script:
+	if _bg_loaded.has(path):
+		return _bg_loaded[path] as Script
+	if _bg_inflight == path:
+		_bg_inflight = ""
+		var threaded: Script = ResourceLoader.load_threaded_get(path) as Script
 		if threaded != null:
+			_bg_loaded[path] = threaded
 			return threaded
-	return load(path)
+	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size() and MENU_PATHS[_menu_requested] == path:
+		_menu_requested = -1
+		var threaded: Script = ResourceLoader.load_threaded_get(path) as Script
+		if threaded != null:
+			_bg_loaded[path] = threaded
+			return threaded
+	var script: Script = load(path) as Script
+	if script != null:
+		_bg_loaded[path] = script
+	return script
+
+
+func _settle_bg_loads() -> void:
+	if not _bg_inflight.is_empty():
+		if ResourceLoader.load_threaded_get_status(_bg_inflight) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_bg_loaded[_bg_inflight] = ResourceLoader.load_threaded_get(_bg_inflight)
+		_bg_inflight = ""
+	if _menu_requested >= 0 and _menu_requested < MENU_PATHS.size():
+		var path: String = MENU_PATHS[_menu_requested]
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_bg_loaded[path] = ResourceLoader.load_threaded_get(path)
+		_menu_requested = -1
+	_bg_queue.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_settle_bg_loads()
 
 
 func workshop() -> Node:
-	menu_modules()
+	run_menu_modules()
 	return get_node("Workshop")
 
 
 # Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
+	if not _bg_inflight.is_empty():
+		match ResourceLoader.load_threaded_get_status(_bg_inflight):
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				pass
+			ResourceLoader.THREAD_LOAD_LOADED:
+				_bg_loaded[_bg_inflight] = ResourceLoader.load_threaded_get(_bg_inflight)
+				_bg_inflight = ""
+			_:
+				_bg_inflight = ""
+	if _bg_inflight.is_empty():
+		while not _bg_queue.is_empty():
+			var next_path: String = _bg_queue.pop_front()
+			if _bg_loaded.has(next_path) or not ResourceLoader.exists(next_path):
+				continue
+			if ResourceLoader.has_cached(next_path):
+				_bg_loaded[next_path] = load(next_path)
+				continue
+			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
+				_bg_inflight = next_path
+				break
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
-	if _menu_requested < 0:
+	var path: String = MENU_PATHS[_menu_step]
+	if _bg_inflight == path:
+		return
+	if _bg_loaded.has(path) or _bg_inflight.is_empty():
 		_menu_wait -= 1
 		if _menu_wait > 0:
 			return
-		_menu_requested = _menu_step
-		if ResourceLoader.load_threaded_request(MENU_PATHS[_menu_step], "", false) != OK:
-			_menu_requested = -1
-			_menu_step_once()
-			_menu_wait = MENU_MODULES_FRAMES_APART
+		_menu_step_once()
+		_menu_wait = MENU_MODULES_FRAMES_APART
+
+
+func _ensure_world_scenery(world_id: int) -> void:
+	var key := Worlds.scenery_of(world_id)
+	if key == "" or not SCENERY_PATHS.has(key) or _hooked_scenery.has(key):
 		return
-	match ResourceLoader.load_threaded_get_status(MENU_PATHS[_menu_requested]):
-		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
-		_:
-			_menu_step_once()
-			_menu_wait = MENU_MODULES_FRAMES_APART
+	var script: Script = load(SCENERY_PATHS[key]) as Script
+	if script == null:
+		return
+	_hooked_scenery[key] = script
+	script.call("hook", ctx)
+	if key == "spillway_scenery" and camera != null and camera.reduced_motion:
+		script.call("set_water_calm", true)
+
+
+func _ensure_next_world_scenery(stage: int) -> void:
+	if ctx == null or ctx.stages == null or ctx.terrain == null:
+		return
+	if stage >= 1 and stage < ctx.terrain.maps.size():
+		_ensure_world_scenery(ctx.stages.world_of(stage + 1))
+
+
+func _on_flow_changed_world_hooks(state: String) -> void:
+	if state == "gates" and ctx != null and ctx.run != null:
+		_ensure_next_world_scenery(ctx.run.stage)
+
+
+func _ensure_bake_warm() -> void:
+	if _bake_warm_hooked or ctx == null:
+		return
+	_bake_warm_hooked = true
+	var script: Script = _take_script(BAKE_WARM_PATH)
+	if script == null:
+		return
+	script.call("hook", ctx)
+
+
+func _declare_boss_codex() -> void:
+	if ctx == null or ctx.codex == null or not ctx.codex.has_method("declare") or not ResourceLoader.exists(BOSS_CODEX_PATH):
+		return
+	var entries_script: Script = load(BOSS_CODEX_PATH) as Script
+	if entries_script == null:
+		return
+	for entry in entries_script.call("all"):
+		var declared: Dictionary = entry.duplicate()
+		declared["category"] = entries_script.get("CATEGORY")
+		ctx.codex.declare(declared)
+
+
+func _ensure_boss() -> void:
+	if _boss_ready or ctx == null:
+		return
+	_boss_ready = true
+	if ResourceLoader.exists(BOSS_PATH):
+		var script := _take_script(BOSS_PATH)
+		if script != null:
+			_boss = _module(script)
 
 
 func _park_on_title_ground(stage: int) -> void:
@@ -784,7 +906,7 @@ func overtime_active() -> bool:
 
 
 func camp_sandbox() -> Node:
-	if _menu_step <= 0:
+	if _menu_step <= RUN_MENU_STEPS:
 		return null
 	var hub = camp_hub
 	if hub == null:
@@ -801,7 +923,7 @@ func sync_wave3_hooks() -> void:
 		build.sync_curses()
 	if world != null and world.has_method("sync_overtime"):
 		world.sync_overtime()
-	if _menu_step > 0 and camp_hub != null and camp_hub.has_method("sync_sandbox"):
+	if _menu_step > RUN_MENU_STEPS and camp_hub != null and camp_hub.has_method("sync_sandbox"):
 		camp_hub.sync_sandbox()
 
 
@@ -810,6 +932,7 @@ func pilot_unlocked(def) -> bool:
 
 
 func _exit_tree() -> void:
+	_settle_bg_loads()
 	cover_park(false)
 	slow_motion(1.0)
 	_unfreeze_frozen_targets()
@@ -1242,7 +1365,7 @@ func held_glyph() -> String:
 
 
 func _register_actions() -> void:
-	Bindings.register_actions(SittingNotes.wanted())
+	Bindings.register_actions(_launch_flag(SITTING_NOTES_FLAG))
 
 
 func apply_saved_bindings() -> void:
@@ -1302,7 +1425,10 @@ static func set_motion_statics(on: bool) -> void:
 	ClassPreview.reduced_motion = on
 	BossPlate.reduced_motion = on
 	WorldFx.preferred = on
-	SpillwayScenery.set_water_calm(on)
+	if ResourceLoader.has_cached(SCENERY_PATHS["spillway_scenery"]):
+		(load(SCENERY_PATHS["spillway_scenery"]) as GDScript).set_water_calm(on)
+	else:
+		RenderingServer.global_shader_parameter_set("water_flow_scale", 0.35 if on else 1.0)
 	FlourishPlayer.reduced_motion = on
 
 
