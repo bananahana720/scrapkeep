@@ -39,7 +39,8 @@ const ALIGN_MAX_DEG := 12.0
 const LINE_REACH_M := 64.0
 const KICK_MARGIN_M := 8.0
 const KICK_RUNOUT_M := 40.0
-const LITTER_CHUNK_M := 160.0
+const LITTER_CHUNK_M := 96.0
+const PROP_CHUNK_M := 96.0
 const LITTER_SCALE_MIN := 0.9
 const LITTER_SCALE_MAX := 1.15
 const LITTER_GAP_RATIO := 0.5
@@ -1146,18 +1147,28 @@ static func build_nodes(list: Array, kit: Dictionary, low := false) -> Node3D:
 	return root
 
 
+static func prop_chunk(pos: Vector3) -> Vector2i:
+	return Vector2i(floori(pos.x / PROP_CHUNK_M), floori(pos.z / PROP_CHUNK_M))
+
+
 static func jobs(list: Array, low := false) -> Array:
-	var by_vignette := {}
-	var out := []
+	var by_chunk := {}
+	var cells: Array[Vector2i] = []
 	var litter := []
 	for inst: Dictionary in list:
 		if inst["litter"]:
 			litter.append(inst)
 			continue
-		if not by_vignette.has(inst["vignette"]):
-			by_vignette[inst["vignette"]] = {"name": "Vignette_" + String(inst["vignette"]), "members": [], "litter": false}
-			out.append(by_vignette[inst["vignette"]])
-		by_vignette[inst["vignette"]]["members"].append(inst)
+		var cell := prop_chunk(inst["pos"] as Vector3)
+		if not by_chunk.has(cell):
+			by_chunk[cell] = {"name": "Chunk_%d_%d" % [cell.x, cell.y], "members": [], "litter": false}
+			cells.append(cell)
+		by_chunk[cell]["members"].append(inst)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.x < b.x if a.x != b.x else a.y < b.y)
+	var out := []
+	for cell in cells:
+		out.append(by_chunk[cell])
 	if not litter.is_empty() and not low:
 		out.append({"name": "Litter", "members": litter, "litter": true})
 	return out
