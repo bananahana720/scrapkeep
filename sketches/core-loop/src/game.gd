@@ -261,6 +261,9 @@ var _gameplay_setup_step := -1
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
+var _harpoon_script: Script
+var _grip_script: Script
+var _augments_script: Script
 
 
 class _MenuCtx extends RefCounted:
@@ -1518,7 +1521,9 @@ func step_stick_look(delta: float) -> void:
 func stick_on_target() -> bool:
 	if player == null:
 		return false
-	var aim_none = (load(AUGMENTS_PATH) as Script).get("AIM_NONE")
+	if _augments_script == null:
+		_augments_script = load(AUGMENTS_PATH) as Script
+	var aim_none = _augments_script.get("AIM_NONE")
 	return player.kit.aim.get("state", aim_none) != aim_none
 
 
@@ -1553,11 +1558,13 @@ func restart_hold_fraction() -> float:
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
-	var harpoon := load(HARPOON_PATH) as Script
-	var grip := load(GRIP_PATH) as Script
-	player.kit.aim = harpoon.call("target", player.kit, tuning, get_world_3d().direct_space_state,
+	if _harpoon_script == null:
+		_harpoon_script = load(HARPOON_PATH) as Script
+	if _grip_script == null:
+		_grip_script = load(GRIP_PATH) as Script
+	player.kit.aim = _harpoon_script.call("target", player.kit, tuning, get_world_3d().direct_space_state,
 		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
-	grip.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
+	_grip_script.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
 	return player.kit.aim
 
 
@@ -1954,6 +1961,27 @@ func set_quality(level: int) -> void:
 static func set_motion_statics(on: bool) -> void:
 	UiTokens.reduced_motion = on
 	MotionPrefs.reduced_motion = on
+	if ResourceLoader.has_cached(ABILITY_BAR_PATH):
+		var AbilityBar: Variant = load(ABILITY_BAR_PATH)
+		AbilityBar.reduced_motion = on
+	if ResourceLoader.has_cached(AIM_RETICLE_PATH):
+		var AimReticle: Variant = load(AIM_RETICLE_PATH)
+		AimReticle.reduced_motion = on
+	if ResourceLoader.has_cached(REWARD_VIEW_PATH):
+		var RewardView: Variant = load(REWARD_VIEW_PATH)
+		RewardView.reduced_motion = on
+	if ResourceLoader.has_cached(MOSS_BUBBLE_PATH):
+		var MossBubble: Variant = load(MOSS_BUBBLE_PATH)
+		MossBubble.reduced_motion = on
+	if ResourceLoader.has_cached(CLASS_CARD_PATH):
+		var ClassCard: Variant = load(CLASS_CARD_PATH)
+		ClassCard.reduced_motion = on
+	if ResourceLoader.has_cached(PILOT_ANTICS_PATH):
+		var PilotAntics: Variant = load(PILOT_ANTICS_PATH)
+		PilotAntics.reduced_motion = on
+	if ResourceLoader.has_cached(CLASS_PREVIEW_PATH):
+		var ClassPreview: Variant = load(CLASS_PREVIEW_PATH)
+		ClassPreview.reduced_motion = on
 	for spec in MOTION_STATIC_SPECS:
 		var path := String(spec[0])
 		if not ResourceLoader.has_cached(path):
