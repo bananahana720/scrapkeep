@@ -17,6 +17,7 @@ instance uniform vec4 focus_ball;
 instance uniform vec3 span;
 instance uniform vec3 beat;
 instance uniform vec3 impact;
+instance uniform float burst_scale = 1.0;
 varying flat vec3 ball_view;
 varying float fade;
 varying float band;
@@ -34,7 +35,9 @@ void vertex() {
     band = UV.y;
     shine = UV.x;
     fade = beat.z;
-    if (part < 1.5) {
+    if ((part < 1.5 && hit >= 0.70) || (part >= 1.5 && flight < 1.0)) {
+        VERTEX = origin;
+    } else if (part < 1.5) {
         float travel = part < 0.5 ? profile.x : flight;
         vec2 tangent = path.xy + vec2(0.0, 4.0 * lift * (1.0 - 2.0 * travel));
         vec2 axis = length(tangent) > 0.001 ? normalize(tangent) : vec2(1.0, 0.0);
@@ -43,6 +46,7 @@ void vertex() {
         VERTEX.y += 4.0 * lift * travel * (1.0 - travel);
         if (part < 0.5) {
             float wake = flight - travel + hit * 0.92;
+            fade *= step(0.001, dot(span, span));
             float kink = sin(travel * TAU * 3.0) * sin(travel * PI) * 0.13;
             VERTEX.xy += side * (profile.y * 0.25 + kink);
             fade *= (1.0 - smoothstep(0.04, 0.63, wake)) * step(0.0, wake);
@@ -56,8 +60,10 @@ void vertex() {
         vec2 axis = vec2(cos(angle), sin(angle));
         vec2 side = vec2(-axis.y, axis.x);
         VERTEX = origin + path;
-        VERTEX.xy += axis * (0.28 + hit + profile.x * (1.25 - hit)) + side * profile.y;
-        fade *= step(1.0, flight) * (1.0 - smoothstep(0.24, 1.0, hit));
+        VERTEX -= normalize(VERTEX) * 0.85;
+        float release = smoothstep(0.08, 0.62, hit);
+        VERTEX.xy += axis * (0.36 + release * 1.32 + profile.x * (1.65 - release)) + side * profile.y * 1.35;
+        fade *= step(1.0, flight) * smoothstep(0.06, 0.25, hit) * (1.0 - smoothstep(0.54, 1.0, hit));
     } else {
         VERTEX = origin + path;
         VERTEX -= normalize(VERTEX) * 0.72;
@@ -72,6 +78,7 @@ void vertex() {
             fade *= smoothstep(0.0, 0.18, impact.y) * (1.0 - smoothstep(0.68, 1.0, hit));
         }
     }
+    VERTEX = origin + (VERTEX - origin) * burst_scale;
 }
 
 void fragment() {
@@ -85,6 +92,10 @@ void fragment() {
 }
 """
 
+const BURST_SECONDS := 0.24
+var _burst_age := 0.0
+var _edge_camera: Camera3D
+var _edge_anchor := Vector3.ZERO
 var _meshes := {}
 var _contacts: Array[Vector3] = []
 var _ids: Array[int] = []
@@ -133,10 +144,12 @@ static func _profile_mesh(form: String) -> ArrayMesh:
 			var edge: float = 2.0 * (corner % 2) - 1.0
 			surface.set_uv(Vector2(1.0, edge))
 			surface.add_vertex(Vector3(along, edge, 7.0 + floorf(segment / 4.0)))
+	surface.index()
 	return surface.commit()
 
 
 func clear() -> void:
+	_edge_camera = null
 	_contacts.clear()
 	_ids.clear()
 	_hop = -1
@@ -158,6 +171,36 @@ func contact(kind: String, target: Node3D, at: Vector3) -> void:
 	if id not in _ids:
 		_ids.append(id)
 		_contacts.append(at + Vector3.UP * 0.65)
+
+
+# Callouts already have a confirmed hit. Start at contact, skipping the launch.
+func burst(target: Node3D, center: Vector3, tint: Color, cam: Camera3D = null) -> void:
+	clear()
+	var at := target.global_position + Vector3.UP * 0.65
+	# A pin can land behind the chase camera. Hold one edge echo on the
+	# victim's side for this beat, without reclassifying it as the camera turns.
+	if cam != null and not cam.is_position_in_frustum(at):
+		var right := (at - center).dot(cam.global_basis.x) >= 0.0
+		var edge := Vector2(0.86 if right else 0.14, 0.78)
+		at = cam.project_position(cam.get_viewport().get_visible_rect().size * edge, 4.5)
+		_edge_camera = cam
+		_edge_anchor = cam.to_local(at)
+	set_instance_shader_parameter(&"burst_scale", 0.22 if _edge_camera != null else 1.0)
+	_contacts.append(at)
+	_burst_age = 0.0
+	step(FLIGHT, at, "kinetic", tint, center)
+	if visible and target.has_method("flash"):
+		target.flash()
+
+
+func advance_burst(delta: float, center: Vector3) -> void:
+	_burst_age += delta
+	if _burst_age >= BURST_SECONDS:
+		clear()
+	else:
+		if is_instance_valid(_edge_camera):
+			global_position = _edge_camera.to_global(_edge_anchor)
+		step(FLIGHT + STRIKE * _burst_age / BURST_SECONDS, global_position, "kinetic", Color.WHITE, center)
 
 
 func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) -> void:
@@ -182,7 +225,7 @@ func step(age: float, tip: Vector3, form: String, tint: Color, center: Vector3) 
 	var strike := maxf(0.0, (elapsed - FLIGHT) / STRIKE)
 	var flash := 1.0 - smoothstep(0.16, 0.56, strike) if flight >= 1.0 else 0.0
 	var wave := smoothstep(0.24, 0.96, strike)
-	var impact := Vector3(flash, wave, 2.15 if hop > 0 else 1.12)
+	var impact := Vector3(flash, wave, 2.15 if hop > 0 or _ids.is_empty() else 1.12)
 	if impact != _impact:
 		_impact = impact
 		set_instance_shader_parameter(&"impact", impact)

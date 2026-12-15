@@ -33,6 +33,7 @@ const SHARD_SECONDS := 0.45
 const PUFF_SECONDS := 0.4
 const MAX_ZAPS := 12
 const ZAP_SECONDS := 0.12
+const ZAP_SPACING := 0.085
 const MAX_FUSIONS := 24
 const ZONE_MAX_TARGETS := 6
 const FUSION_MAX_TARGETS := 8
@@ -60,7 +61,7 @@ void vertex() {
     ball_view = (VIEW_MATRIX * vec4(focus_ball.xyz, 1.0)).xyz;
     spoke = normalize(VERTEX.xz);
     rim = clamp((length(VERTEX.xz) - 0.9) * 10.0, 0.0, 1.0);
-    VERTEX.xz = spoke * mix(0.66, 1.0, rim);
+    VERTEX.xz = spoke * mix(0.76, 1.0, rim);
     VERTEX.y *= 1.55;
 }
 
@@ -165,6 +166,8 @@ var _puff_material: StandardMaterial3D
 var _cone_meshes: Dictionary = {}
 var _ring_mesh: TorusMesh
 var _wave_material: ShaderMaterial
+var _zap_tick := -1
+var _zap_order := 0
 var _bolt_mesh: ArrayMesh
 var _bolt_material: ShaderMaterial
 var _unshaded_cache: Dictionary = {}
@@ -415,7 +418,7 @@ static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
 	var segs := 18
 	var inner_r := radius * 0.78
 	var mid_r := radius * 0.42
-	var outer_col := Color(Palette.ARC, 0.72)
+	var outer_col := Color(Palette.ARC, 0.58)
 	var inner_col := Color(Palette.ARC, 0.25)
 	var conductor := Color("ecfffa")
 	for i in segs:
@@ -425,7 +428,7 @@ static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
 		var d1 := Vector3(cos(a1), 0.0, sin(a1))
 		var rim := Vector3.UP * 0.06
 		_st_quad(st, d0 * inner_r, d1 * inner_r, d1 * radius + rim, d0 * radius + rim, outer_col)
-		_st_tri(st, d0 * (radius - 0.20) + rim, d1 * radius + rim, d0 * radius + rim, conductor)
+		_st_quad(st, d0 * (radius - 0.20) + rim, d1 * (radius - 0.20) + rim, d1 * radius + rim, d0 * radius + rim, conductor)
 		_st_tri(st, Vector3(0.0, 0.02, 0.0), d1 * mid_r, d0 * mid_r, inner_col)
 		if i % 3 == 0:
 			var perp := Vector3(-d0.z, 0.0, d0.x) * radius * 0.057
@@ -547,6 +550,8 @@ func clear_providers() -> void:
 
 
 func clear() -> void:
+	_zap_tick = -1
+	_zap_order = 0
 	clear_dynamic_materials()
 	for slab in _slabs:
 		if is_instance_valid(slab["body"]):
@@ -893,6 +898,7 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 	for zone in _zones:
 		if (zone["at"] as Vector3).distance_squared_to(at) < merge_r2:
 			zone["left"] = row["seconds"]
+			zone["node"].scale = Vector3.ONE
 			result["zone"] = zone
 			return
 	var zone_cap := 3 if _horde_active() else MAX_ZONES
@@ -921,6 +927,7 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 		node.material_override = _arc_zone_mat
 		add_child(node)
 	node.mesh = build_arc_zone_mesh(float(row["radius"]))
+	node.scale = Vector3.ONE
 	node.visible = true
 	node.global_position = at + Vector3.UP * 0.08
 	var zone := {
@@ -1550,8 +1557,16 @@ func zap_line(from: Vector3, to: Vector3) -> void:
 	node.global_transform = Transform3D(axes, from)
 	var side := 1.0 if _zaps.size() % 2 == 0 else -1.0
 	node.set_instance_shader_parameter(&"bend", side * minf(span.length() * 0.27, 1.0))
-	node.set_instance_shader_parameter(&"life", FlashGuard.info(1.0))
-	_zaps.append({"node": node, "left": ZAP_SECONDS})
+	var tick := Engine.get_physics_frames()
+	if tick != _zap_tick:
+		_zap_tick = tick
+		_zap_order = 0
+	var delay := 0.0 if MotionPrefs.reduced_motion else mini(_zap_order, 3) * ZAP_SPACING
+	_zap_order += 1
+	node.visible = delay == 0.0
+	var life := FlashGuard.info(1.0)
+	node.set_instance_shader_parameter(&"life", life)
+	_zaps.append({"node": node, "left": ZAP_SECONDS + delay, "life": life})
 
 
 static func wave_form(element: String, color: Color) -> float:
@@ -1578,6 +1593,9 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 	if first == second and radius > 2.0 and radius < 6.0 and not MotionPrefs.reduced_motion:
 		radius *= 0.68
 		color.a *= 0.64
+	# Leave the first contact clear when several reactions share a frame.
+	if not _puffs.is_empty() and first == second and not MotionPrefs.reduced_motion:
+		color.a *= 0.68
 	var tint := Color(color, FlashGuard.info(color.a))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
 	node.set_instance_shader_parameter(&"wave", tint)
@@ -1956,6 +1974,9 @@ func step(delta: float) -> void:
 	while i >= 0:
 		var zone: Dictionary = _zones[i]
 		zone["left"] -= env_dt
+		if zone["left"] < 0.24 and not MotionPrefs.reduced_motion:
+			var collapse := 1.0 - smoothstep(0.0, 0.24, zone["left"])
+			zone["node"].scale = Vector3(1.0, 1.0 + 5.0 * collapse, 1.0) * (1.0 - 0.95 * collapse)
 		zone["clock"] -= env_dt
 		if zone["clock"] <= 0.0:
 			if not horde_on or zaps_done < 1:
@@ -2072,10 +2093,6 @@ func _process(delta: float) -> void:
 				var mat: StandardMaterial3D = slab["material"]
 				if absf(mat.albedo_color.a - 0.85) > 0.002:
 					mat.albedo_color.a = 0.85
-		for zone in _zones:
-			var node: MeshInstance3D = zone["node"]
-			if is_instance_valid(node):
-				node.rotation.y = 0.0 if MotionPrefs.reduced_motion else _flicker * 0.72
 	for li in 3:
 		var list: Array[Dictionary] = _fx_lists[li]
 		var pool: Array[MeshInstance3D] = _fx_pools[li]
@@ -2098,7 +2115,13 @@ func _process(delta: float) -> void:
 			else:
 				if li == 2:
 					var bolt := node as MeshInstance3D
-					bolt.set_instance_shader_parameter(&"life", FlashGuard.info(smoothstep(0.0, ZAP_SECONDS * 0.75, fx["left"])))
+					if fx["left"] <= ZAP_SECONDS:
+						if not bolt.visible:
+							bolt.visible = true
+						var life := FlashGuard.info(smoothstep(0.0, ZAP_SECONDS * 0.75, fx["left"]))
+						if life != fx["life"]:
+							fx["life"] = life
+							bolt.set_instance_shader_parameter(&"life", life)
 				elif fx.has("velocity"):
 					node.global_position += fx["velocity"] * delta
 					fx["velocity"] += Vector3.DOWN * 30.0 * delta

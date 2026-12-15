@@ -1,5 +1,6 @@
 extends Node
 
+const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -131,7 +132,7 @@ static func is_high_signal_word(id: String) -> bool:
 static func is_fodder_word(id: String) -> bool:
 	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
-const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "fused": 0.22}
+const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "beat": 0.39, "fused": 0.22}
 const HULL_CLEARANCE := 1.65
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
@@ -163,6 +164,7 @@ var pose := {}
 var overdrive := false
 var heat := 0.0
 var _evolutions := 0
+var _receiver: Relay
 var _clock := 0.0
 var _warn_frame := -1
 var _warn_rects: Array[Rect2] = []
@@ -552,11 +554,21 @@ func _on_smashed(enemy: Node3D, at: Vector3, speed: float) -> void:
 		impact_frame(at, clampf(0.6 + might * 0.4, 0.0, 1.0))
 
 
+func _receive(target: Node3D, tint: Color) -> void:
+	if reduced_motion or root == null or player == null:
+		return
+	if _receiver == null:
+		_receiver = Relay.new()
+		root.add_child(_receiver)
+	_receiver.burst(target, player.shown_position(), tint, camera.cam if camera != null else null)
+
+
 func _on_pinned(victim: Node3D, _damage: float) -> void:
 	_pin_times.append(_clock)
 	while not _pin_times.is_empty() and _clock - float(_pin_times[0]) > STRIKE_WINDOW_S:
 		_pin_times.pop_front()
 	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree():
+		_receive(victim, Palette.BRASS)
 		word("strike", victim.global_position + Vector3.UP * 2.0, Palette.BRASS, victim)
 		impact_frame(victim.global_position, 0.8)
 
@@ -584,6 +596,7 @@ func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
 	if word("beat", _beside_ball(), Color.TRANSPARENT, enemy):
+		_receive(enemy, Palette.ARC)
 		_words_by_id("beat")["size"] *= ONBEAT_GROW
 
 
@@ -605,6 +618,8 @@ func _on_killed(_kind: String, at: Vector3, _scrap: int) -> void:
 
 
 func clear() -> void:
+	if _receiver != null:
+		_receiver.clear()
 	for w in _words:
 		w["t"] = 1.0
 		w["node"].visible = false
@@ -2410,6 +2425,8 @@ func _process(delta: float) -> void:
 	if player == null or root == null:
 		return
 	_clock += delta
+	if _receiver != null and _receiver.visible:
+		_receiver.advance_burst(delta, player.shown_position())
 	_might_wait -= delta
 	if _might_wait <= 0.0:
 		_might_wait = MIGHT_REFRESH_S
