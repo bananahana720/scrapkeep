@@ -48,9 +48,12 @@ void fragment() {
 	EMISSION = circuit * (bar + key * 0.65) * (0.16 + energy * (intake * pressure.x * 1.1 + kick * 2.6 + pressure.w));
 	EMISSION += vec3(0.16, 0.22, 0.28) * plate;
 	if (pressure.y > 0.0) {
-		float shock = abs(radius - 6.45 - 7.0 * (1.0 - pressure.y));
+		float lag = 6.45 + 27.0 * (1.0 - pressure.y) - radius;
+		float shock = abs(lag + (tone - 0.5) * 1.6);
 		float bloom = 1.0 - smoothstep(0.0, 1.8, shock);
-		EMISSION += vec3(1.0, 0.43, 0.085) * energy * pressure.y * bloom * (1.25 + 3.0 * seam);
+		EMISSION += vec3(1.0, 0.43, 0.085) * energy * smoothstep(0.0, 0.25, pressure.y) * bloom * (0.52 + 3.0 * seam);
+		float dust = smoothstep(0.0, 2.0, lag) * (1.0 - smoothstep(2.0, 9.0, lag));
+		EMISSION += vec3(0.58, 0.30, 0.12) * energy * dust * grain * tone * pressure.y;
 	}
 	if (pressure.z > 0.0) {
 		float fault = abs(sin(9.0 * angle + 0.34 * radius + tone * 2.0 + grain * 0.45)) * radius / 9.0;

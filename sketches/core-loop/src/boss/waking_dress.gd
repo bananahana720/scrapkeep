@@ -50,6 +50,11 @@ var _core_anim: AnimationPlayer
 var _pulse_kit_anim: AnimationPlayer
 var _pulse_base_anim: AnimationPlayer
 var _seat: Node3D
+var _housing: Node3D
+var _housing_y := 0.0
+var _anchor: Node3D
+var _anchor_y := 0.0
+var _shroud: Node3D
 var _crown: Node3D
 var _intro_layer: CanvasLayer
 var _intro_root: Control
@@ -109,6 +114,11 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	add_child(base)
 	module.warden.add_child(kit)
 	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT
+	_housing = base.find_child("BellHousing", true, false)
+	if _housing != null:
+		_housing_y = _housing.position.y
+	_anchor = kit.find_child("CombatSeatAnchor", true, false)
+	_anchor_y = _anchor.position.y
 	_seat = base.find_child("CombatSeat", true, false)
 	_enforce_guard1_materials(base)
 	_enforce_guard1_materials(kit)
@@ -200,10 +210,10 @@ func _attach_drill_crown() -> void:
 func _build_phase_shroud() -> void:
 	if kit == null:
 		return
-	var shroud := Node3D.new()
-	shroud.name = "WakingPhaseShroud"
-	shroud.position = Vector3(0.0, Warden.HALF_HEIGHT + 1.8, 0.0)
-	kit.add_child(shroud)
+	_shroud = Node3D.new()
+	_shroud.name = "WakingPhaseShroud"
+	_shroud.position = Vector3(0.0, Warden.HALF_HEIGHT + 1.8, 0.0)
+	kit.add_child(_shroud)
 	_shroud_core_mat = Palette.solid(Palette.ANCIENT, 1.8, false)
 	var collar_mesh := _cached_mesh("waking_phase_collar", func(st: SurfaceTool):
 		_append_ring(st, Vector3.ZERO, 1.75, 2.25, 0.42, 18))
@@ -212,7 +222,7 @@ func _build_phase_shroud() -> void:
 	collar.mesh = collar_mesh
 	collar.material_override = _shroud_core_mat
 	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shroud.add_child(collar)
+	_shroud.add_child(collar)
 	var fin_mesh := _cached_mesh("waking_shroud_fin", func(st: SurfaceTool):
 		_append_box(st, Vector3.ZERO, Vector3(0.28, 1.65, 1.10)))
 	var fin_mat := EnemyBossCraft.waking_enamel_material(null, false)
@@ -223,7 +233,7 @@ func _build_phase_shroud() -> void:
 		pivot.name = "ShroudPivot%d" % i
 		pivot.rotation.y = angle
 		pivot.position = Vector3(cos(angle) * 2.28, 0.1, sin(angle) * 2.28)
-		shroud.add_child(pivot)
+		_shroud.add_child(pivot)
 		var fin := MeshInstance3D.new()
 		fin.name = "ShroudFin%d" % i
 		fin.mesh = fin_mesh
@@ -404,7 +414,7 @@ func _process(delta: float) -> void:
 	var aspect := view.x / maxf(view.y, 1.0)
 	var half := tan(deg_to_rad(maxf(cam.fov, 62.0)) * 0.5)
 	# Reserve the lower HUD band for the feet and the full span of a raised cutter.
-	var vertical := maxf(hub.y + 6.0, (10.0 - hub.y) / 0.76)
+	var vertical := maxf(hub.y + 9.5, (10.0 - hub.y) / 0.76)
 	var depth := maxf((absf(hub.x) + 12.0) / aspect, vertical) / half
 	var wanted := clampf(depth + hub.z, 0.0, 40.0)
 	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 5.0))
@@ -420,7 +430,11 @@ func _process(delta: float) -> void:
 	_original = cam.transform
 	_original_fov = cam.fov
 	cam.fov = maxf(cam.fov, 62.0)
-	cam.global_position += back * minf(room, _retreat)
+	var distance := minf(room, _retreat)
+	# Spend spare headroom lowering the eye on steep passes. Preserve the aim basis.
+	var headroom := (distance - hub.z) * half * 0.88 - hub.y - 10.0
+	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 10.0))
+	cam.global_position += back * distance - Vector3.UP * (0.68 * descent)
 
 
 func _input(event: InputEvent) -> void:
@@ -446,7 +460,6 @@ func _physics_process(delta: float) -> void:
 	var warden = module.warden
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
-		_seat.global_position = warden.global_position
 		var open: bool = warden.staggered()
 		if open != _open:
 			_open = open
@@ -459,6 +472,12 @@ func _physics_process(delta: float) -> void:
 			BossModel.play(_pulse_kit_anim, pulse)
 		_step_phase_visuals(warden, delta)
 		_mantle.pose(delta, module.phase, module.attack_motion(), _open, module.ctx.player.shown_position())
+		var lift := _mantle.position.y
+		_seat.global_position = warden.global_position + Vector3.UP * lift
+		_anchor.position.y = _anchor_y + lift
+		_shroud.position.y = Warden.HALF_HEIGHT + 1.8 + lift
+		if _housing != null:
+			_housing.position.y = _housing_y + lift
 	var dropping: int = module.dropping_floor()
 	if dropping != _dropping:
 		if dropping != 0:
