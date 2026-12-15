@@ -649,25 +649,26 @@ func _process(delta: float) -> void:
 		_anim_aux_accum = 0.0
 	if horde_on and (not ran_phys or run_steer or run_steps or run_aux):
 		_tuck_tick += 1
-	if not run_steer and not run_steps and not run_aux:
-		return
+	# The window follows every displayed frame, even when the horde skips pod animation.
+	var look := ball_look()
 	var dead_players: Array = []
-	if run_steer or run_steps:
-		for key in _players:
-			var rec: Dictionary = _players[key]
-			var player = rec["player"]
-			if not is_instance_valid(player):
-				dead_players.append(key)
-				continue
-			if run_steer:
-				_fit(rec)
-				_steer_pod(rec, player, anim_dt)
-			if run_steps:
-				_step_mecha(rec, player, step_dt)
-				_step_weapon_rig(rec, step_dt)
-				_step_pilot_morphs(rec, step_dt)
-		for key in dead_players:
-			_players.erase(key)
+	for key in _players:
+		var rec: Dictionary = _players[key]
+		var player = rec["player"]
+		if not is_instance_valid(player):
+			dead_players.append(key)
+			continue
+		if BallLooks.PLATED.has(look):
+			BallLooks.ride(look, player.roll_node(), player.shown_position())
+		if run_steer:
+			_fit(rec)
+			_steer_pod(rec, player, anim_dt)
+		if run_steps:
+			_step_mecha(rec, player, step_dt)
+			_step_weapon_rig(rec, step_dt)
+			_step_pilot_morphs(rec, step_dt)
+	for key in dead_players:
+		_players.erase(key)
 	if run_aux:
 		if horde_on or (_tuck_tick % 2) == 0:
 			_tuck_chunks()
@@ -741,7 +742,6 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 		rec["lattice_children"] = roll.get_child_count()
 		sync_lattice(core, roll)
 	if BallLooks.PLATED.has(look):
-		BallLooks.ride(look, roll)
 		var acc_node: Node = roll.get_node_or_null("Accretion")
 		if acc_node != null and acc_node.get_child_count() != int(rec.get("cutaway_children", -1)):
 			rec["cutaway_children"] = acc_node.get_child_count()

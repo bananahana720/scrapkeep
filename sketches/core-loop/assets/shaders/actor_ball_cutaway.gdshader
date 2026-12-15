@@ -199,9 +199,9 @@ void fragment() {
 		float longeron = min(section.y, abs(dot(section, vec2(0.8660254, -0.5)))) / max(length(section), 0.001);
 		float frame = min(abs(abs(n.x) - 0.42), abs(n.x));
 		// Keep the roll visible at the rim while the head and hands read against quiet enamel.
-		float shoulder = 1.0 - smoothstep(0.28, 0.96, -facing);
+		float shoulder = 1.0 - smoothstep(0.28, 0.76, -facing);
 		float rib = 1.0 - smoothstep(0.74, 1.0, min(longeron / 0.04815, frame / 0.029));
-		vec3 wall = mix(lining, lining_frame, rib * (0.18 + 0.82 * shoulder));
+		vec3 wall = mix(lining, lining_frame, rib * shoulder);
 		wall = mix(wall, lining_hub, smoothstep(0.93, 0.96, abs(n.x)) * shoulder);
 		wall *= 1.0 - 0.30 * shoulder;
 		ALBEDO = facing > edge ? ink : wall;
