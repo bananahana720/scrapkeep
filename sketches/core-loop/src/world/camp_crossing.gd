@@ -31,6 +31,8 @@ class Errand:
 	var width: Vector3
 
 var _steam: Array[MeshInstance3D] = []
+var _supper_at: Vector3
+var _last_steam := -INF
 var _boom: MeshInstance3D
 var _landing: Transform3D
 var _winch: MeshInstance3D
@@ -42,6 +44,7 @@ var _welcome: MeshInstance3D
 var _paper: StandardMaterial3D
 var _near := -1
 var _greeted := 0.0
+var _emission := -1.0
 var _workers: Array[Errand] = []
 var _feet: MultiMesh
 var _ridge := Layout.ridge()
@@ -154,8 +157,10 @@ func walk(clock: float, visitor: Vector3) -> void:
 			var step := Vector3(0.235 * side, maxf(0.0, cos(cycle) * side * 0.25) * (1.0 - pause), 0.39 * stride * side)
 			_feet.set_instance_transform(index * 2 + leg, pose.translated_local(step))
 	_relay.step(clock, visitor)
-	_serve(clock, visitor.is_finite())
-	_hoist(_beat(DEPOTS[1], clock))
+	_serve(clock, visitor)
+	# Resident meshes cull at 104 m. Allow for the camera boom and the full crane swing.
+	if not visitor.is_finite() or visitor.distance_squared_to(Layout.QUAY) < 128.0 * 128.0:
+		_hoist(_beat(DEPOTS[1], clock))
 	_greet(clock, visitor)
 
 
@@ -168,7 +173,7 @@ func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clo
 		var toss := sin(PI * smoothstep(0.53, 1.07, beat))
 		partner.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.3 * catch - 0.2 * toss + 0.045 * sin(clock * 3.2))
 		partner.origin.y += 0.19 * toss
-		if row.load == Load.LUNCH:
+		if row.load == Load.LUNCH and beat > 1.84 and beat < 2.46:
 			var cheer := sin(PI * smoothstep(1.84, 2.46, beat))
 			partner.origin.y += 0.26 * cheer
 			partner = partner.rotated_local(Vector3.BACK, -0.19 * cheer)
@@ -176,10 +181,19 @@ func _trade(worker: Errand, row: Dictionary, paws: Transform3D, beat: float, clo
 	var tray := partner.translated_local(worker.grip)
 	var period: float = TAU / absf(row.rate) + VISIT
 	var reverse := fposmod(clock - row.arrival + 0.6, 2 * period) >= period
-	var send := clampf((beat - 0.49) / 0.91, 0.0, 1.0)
-	var reply := clampf((beat - 0.92) / 0.92, 0.0, 1.0)
 	var outgoing := worker.reply if reverse else worker.parcel
 	var incoming := worker.parcel if reverse else worker.reply
+	# Only interpolate while the parcels are airborne.
+	if beat <= 0.49:
+		outgoing.transform = paws
+		incoming.transform = tray
+		return
+	if beat >= 1.84:
+		outgoing.transform = tray
+		incoming.transform = paws
+		return
+	var send := clampf((beat - 0.49) / 0.91, 0.0, 1.0)
+	var reply := clampf((beat - 0.92) / 0.92, 0.0, 1.0)
 	outgoing.transform = paws.interpolate_with(tray, send).translated(Vector3.UP * (2.14 * sin(PI * send)))
 	incoming.transform = tray.interpolate_with(paws, reply).translated(Vector3.UP * (1.02 * sin(PI * reply)))
 
@@ -287,6 +301,7 @@ func _make_supper(parent: Node3D) -> void:
 	for row: Array in Layout.DRESSING:
 		if row[0] == "camp_bench":
 			var at := Layout.at(row[1], row[2])
+			_supper_at = at
 			pot.transform = Layout.place(at + Vector3.UP * 0.77, Layout.yaw_to_centre(at.x, at.z))
 			break
 	_begin()
@@ -300,18 +315,26 @@ func _make_supper(parent: Node3D) -> void:
 		_steam.append(wisp)
 
 
-func _serve(clock: float, motion: bool) -> void:
+func _serve(clock: float, visitor: Vector3) -> void:
+	var motion := visitor.is_finite()
+	if _steam[0].visible != motion:
+		for curl in _steam:
+			curl.visible = motion
+	if not motion:
+		_last_steam = -INF
+		return
+	if visitor.distance_squared_to(_supper_at) > 32.0 * 32.0 and clock >= _last_steam and clock - _last_steam < 1.0 / 30.0:
+		return
+	_last_steam = clock
 	var beat := _beat(CREW[4], clock)
 	var fresh := smoothstep(1.4, 1.9, beat) * (1.0 - smoothstep(2.1, 4.6, beat))
 	for index in _steam.size():
-		var curl := _steam[index]
-		curl.visible = motion
 		var rise := fposmod(clock * 0.71 + index * 0.39, 1.0)
 		var bowl := index >= 3
 		var x := (-1.02 if index == 3 else 1.02) if bowl else (index - 1) * 0.21
-		curl.position = Vector3(x + rise * 0.18, (0.34 if bowl else 0.71) + rise * 1.18, 0.12 * sin(clock * 3 + index))
-		curl.rotation.y = clock * 2.2 + index
-		curl.scale = Vector3.ONE * maxf(0.001, sin(PI * rise) * (0.61 if bowl else 1.12) * (1.0 + fresh * 0.44))
+		var point := Vector3(x + rise * 0.18, (0.34 if bowl else 0.71) + rise * 1.18, 0.12 * sin(clock * 3 + index))
+		var size := maxf(0.001, sin(PI * rise) * (0.61 if bowl else 1.12) * (1.0 + fresh * 0.44))
+		_steam[index].transform = Layout.place(point, clock * 2.2 + index).scaled_local(Vector3.ONE * size)
 
 
 func _make_welcome(parent: Node3D) -> void:
@@ -345,7 +368,8 @@ func _greet(clock: float, visitor: Vector3) -> void:
 				radius = gap
 				_near = index
 				_greeted = clock
-	_welcome.visible = _near >= 0
+	if _welcome.visible != (_near >= 0):
+		_welcome.visible = _near >= 0
 	if _near < 0:
 		return
 	var age := clock - _greeted
@@ -354,7 +378,10 @@ func _greet(clock: float, visitor: Vector3) -> void:
 	size *= 1.0 - smoothstep(15.0, 17.0, visitor.distance_to(_stops[_near].origin))
 	var perch := Vector3(2.45, 2.65 + 0.58 * pulse + 0.12 * sin(age * 3.8), 3.55)
 	_welcome.transform = _stops[_near].translated_local(perch).scaled_local(Vector3.ONE * maxf(size, 0.001))
-	_paper.emission_energy_multiplier = size * (0.21 + 1.6 * pulse)
+	var emission := size * (0.21 + 1.6 * pulse)
+	if absf(emission - _emission) > 0.002:
+		_emission = emission
+		_paper.emission_energy_multiplier = emission
 
 
 func _make_derrick(parent: Node3D, porter: ArrayMesh) -> void:

@@ -20,6 +20,7 @@ var _tail: MeshInstance3D
 var _arm: MeshInstance3D
 var _pennant: MeshInstance3D
 var _line: MeshInstance3D
+var _line_home: Transform3D
 var _hoisted := -INF
 var _glints: MultiMesh
 var _axes := Layout.ridge().basis
@@ -59,7 +60,9 @@ func step(clock: float, visitor: Vector3) -> void:
 		_phase = Phase.CARRY
 		_started = clock
 	var age := clock - _started
-	var sidecar := Transform3D(_axes, visitor - _axes.x * 1.59 + Vector3.UP * (0.94 + 0.13 * sin(clock * 7.2)))
+	var sidecar: Transform3D
+	if _phase == Phase.CARRY:
+		sidecar = Transform3D(_axes, visitor - _axes.x * 1.59 + Vector3.UP * (0.94 + 0.13 * sin(clock * 7.2)))
 	if _phase == Phase.CARRY and age >= LOB:
 		if yard <= YARD and absf(visitor.y - _tailor.position.y) < 3.7:
 			_launch = sidecar
@@ -77,12 +80,13 @@ func step(clock: float, visitor: Vector3) -> void:
 		_phase = Phase.RESTOCK
 	if _phase == Phase.RESTOCK and distance > RELEASE:
 		_phase = Phase.READY
-	_line.visible = is_finite(_hoisted)
+	if _line.visible != is_finite(_hoisted):
+		_line.visible = is_finite(_hoisted)
 	if _line.visible:
 		var lift := smoothstep(0.04, 0.86, clock - _hoisted)
-		_line.position.y = 2.9 + 3.1 * lift
-		_line.scale.y = 0.08 + 0.92 * lift
-		_line.rotation.x = 0.12 * sin(clock * 3.3)
+		var pose := _line_home.rotated_local(Vector3.RIGHT, 0.12 * sin(clock * 3.3))
+		pose.origin.y = 2.9 + 3.1 * lift
+		_line.transform = pose.scaled_local(Vector3(1, 0.08 + 0.92 * lift, 1))
 	_bundle.visible = _phase != Phase.STITCH and _phase != Phase.RESTOCK
 	_pennant.visible = _phase == Phase.STITCH
 	_glints.visible_instance_count = 0
@@ -199,5 +203,6 @@ func _make_line(parent: Node3D) -> void:
 			_paw(patch + Vector3.BACK * 0.05, Basis(Vector3.RIGHT, PI / 2).scaled(Vector3.ONE * 0.49))
 		a = b
 	_line = resident(parent, "StitchedLine", _finish())
-	_line.transform = posts.transform
+	_line_home = posts.transform
+	_line.transform = _line_home
 	_line.visible = false
