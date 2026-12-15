@@ -340,19 +340,23 @@ func _test_visual_probes_and_camp(game, console) -> void:
 		sh_ok.ok and sh_ok.data is Dictionary and bool(sh_ok.data.ok) and int(sh_ok.data.shader_meshes) > 0 and int(sh_ok.data.unregistered_count) == 0,
 		str(sh_ok))
 	if not living.is_empty():
-		var enemy_node: Node = living[0]
+		# Enemy auto-registers child archetype ShaderMaterials; use a bare "enemy"-group rig to plant unregistered meshes.
+		var rogue_enemy := Node3D.new()
+		rogue_enemy.name = "UnregisteredShaderActor"
+		rogue_enemy.add_to_group("enemy")
+		game.add_child(rogue_enemy)
 		var arch_mat := EnemyModelKit.shared_archetype_material("chaser_steel", {"use_vertex_color": true})
 		var bad_surface := MeshInstance3D.new()
 		bad_surface.name = "UnregisteredSurfaceClaw"
 		var box_a := BoxMesh.new()
 		box_a.surface_set_material(0, arch_mat)
 		bad_surface.mesh = box_a
-		enemy_node.add_child(bad_surface)
+		rogue_enemy.add_child(bad_surface)
 		var bad_override := MeshInstance3D.new()
 		bad_override.name = "UnregisteredOverridePart"
 		bad_override.mesh = BoxMesh.new()
 		bad_override.set_surface_override_material(0, arch_mat)
-		enemy_node.add_child(bad_override)
+		rogue_enemy.add_child(bad_override)
 		var sh_fail: Dictionary = console.commands.run_one_detailed("inspect shaders")
 		var paths: Array = (sh_fail.data.unregistered as Array).map(func(r): return String(r.path)) if sh_fail.data is Dictionary else []
 		_t.check("inspect shaders catches unregistered mesh-surface and override ShaderMaterials",
@@ -361,8 +365,7 @@ func _test_visual_probes_and_camp(game, console) -> void:
 			and paths.any(func(p: String): return p.ends_with("UnregisteredSurfaceClaw"))
 			and paths.any(func(p: String): return p.ends_with("UnregisteredOverridePart")),
 			str(sh_fail))
-		bad_surface.free()
-		bad_override.free()
+		rogue_enemy.free()
 		var sh_recovered: Dictionary = console.commands.run_one_detailed("inspect shaders")
 		_t.check("inspect shaders passes again once unregistered meshes are removed", sh_recovered.ok and bool(sh_recovered.data.ok), str(sh_recovered))
 	console.commands.run_one("clear hard")
