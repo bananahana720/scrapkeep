@@ -13,6 +13,7 @@ instance uniform vec4 secondary : source_color;
 instance uniform vec2 forms;
 instance uniform vec3 strike;
 instance uniform vec4 cycle;
+instance uniform float expiry;
 varying flat vec3 ball_view;
 varying vec3 pigment;
 varying float strength;
@@ -28,7 +29,13 @@ void vertex() {
     float form = mix(forms.x, forms.y, mate);
     pigment = mix(primary.rgb, secondary.rgb, mate);
     strength = cycle.w;
-    if (part < 8.0) {
+    if (part >= 10.0) {
+        // Fixed, ink-edged conductor at the actual damage radius.
+        float angle = (part - 10.0 + along) * TAU / 8.0;
+        float radius = 0.972 + 0.028 * side;
+        VERTEX = (MODELVIEW_MATRIX * vec4(cos(angle) * radius, 0.14, sin(angle) * radius, 1.0)).xyz;
+        strength *= 1.0 - smoothstep(0.0, 0.14, expiry - abs(2.0 * along - 1.0));
+    } else if (part < 8.0) {
         float angle = (part + 0.86 * along) * TAU / 8.0 + cycle.x;
         vec2 axis = vec2(cos(angle), sin(angle));
         float tooth = 1.0 - abs(2.0 * along - 1.0);
@@ -40,11 +47,13 @@ void vertex() {
         } else if (form > 0.5) {
             crest = along * 1.35 - step(0.49, along) * 0.56;
         }
-        float rise = crest * (0.65 + 1.05 * beat + 0.50 * charge);
-        float radius = 0.92 + 0.055 * side + 0.04 * crest - 0.06 * charge;
+        float rise = crest * (0.38 + 0.68 * beat + 0.28 * charge) * (1.0 - expiry);
+        float radius = 0.86 + 0.045 * side + 0.04 * crest - 0.32 * expiry;
         float height = 0.08 + (side + 1.0) * rise * 0.5;
         VERTEX = (MODELVIEW_MATRIX * vec4(axis.x * radius, height, axis.y * radius, 1.0)).xyz;
         strength *= (0.50 + 0.32 * beat + 0.18 * charge) * smoothstep(0.0, 0.25, tooth);
+    } else if (beat <= 0.0 || dot(strike, strike) < 0.001) {
+        VERTEX = MODELVIEW_MATRIX[3].xyz;
     } else {
         float sign_side = 1.0 - 2.0 * mate;
         vec2 axis = vec2(cos(cycle.x), sin(cycle.x)) * sign_side;
@@ -57,8 +66,8 @@ void vertex() {
         VERTEX = mix(root, end, along);
         VERTEX.y += arch * 3.25;
         VERTEX.xy += across * (kink * arch + side * (0.11 + 0.15 * arch));
-        float front = (1.0 - beat) * 2.4 + 0.28;
-        strength *= beat * step(0.001, dot(strike, strike)) * smoothstep(along - 0.2, along, front);
+        float front = (1.0 - beat) * 2.4 + 0.28 - mate * 0.55;
+        strength *= beat * smoothstep(along - 0.2, along, front);
     }
 }
 
@@ -83,12 +92,14 @@ func _init() -> void:
 	_material.shader.code = SHADER
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part in SPOKES + 2:
-		for segment in SEGMENTS:
+	for part in SPOKES * 2 + 2:
+		var steps := SEGMENTS if part < SPOKES + 2 else 6
+		for segment in steps:
 			for corner in [0, 1, 2, 2, 1, 3]:
-				var along := (segment + float(corner >> 1)) / SEGMENTS
+				var along := (segment + float(corner >> 1)) / steps
 				surface.set_uv(Vector2(along, 2.0 * (corner % 2) - 1.0))
 				surface.add_vertex(Vector3(part, along, corner % 2))
+	surface.index()
 	_mesh = surface.commit()
 	_mesh.custom_aabb = AABB(Vector3(-1.2, -5.0, -1.2), Vector3(2.4, 15.0, 2.4))
 
@@ -115,8 +126,14 @@ static func pose(fusion: Dictionary) -> void:
 	var since: float = fusion["interval"] - fusion["beat"] if fusion["interval"] > 0.0 else elapsed
 	var beat := 1.0 - smoothstep(0.09, 0.36, since)
 	var charge := 1.0 - smoothstep(0.0, 0.20, fusion["beat"]) if fusion["interval"] > 0.0 else 0.0
-	var opacity := FlashGuard.info(smoothstep(0.0, 0.25, left))
+	var expiry := 0.0 if MotionPrefs.reduced_motion else 1.0 - smoothstep(0.0, 0.28, left)
+	if expiry != fusion.get("expiry", -1.0):
+		fusion["expiry"] = expiry
+		node.set_instance_shader_parameter(&"expiry", expiry)
+	var opacity := FlashGuard.info(smoothstep(0.0, 0.08, left))
 	var cycle := Vector4(elapsed * 1.75, beat, charge, opacity)
 	if MotionPrefs.reduced_motion:
 		cycle = Vector4(0.0, 0.0, 0.5, opacity)
-	node.set_instance_shader_parameter(&"cycle", cycle)
+	if cycle != fusion.get("cycle"):
+		fusion["cycle"] = cycle
+		node.set_instance_shader_parameter(&"cycle", cycle)

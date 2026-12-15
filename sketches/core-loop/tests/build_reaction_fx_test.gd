@@ -2,6 +2,7 @@ extends SceneTree
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Vanes := preload("res://src/presentation/active_fx.gd")
+const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
@@ -10,6 +11,13 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 const CENTER := Vector3(30.0, 5.0, -9.0)
+
+class Victim extends Node3D:
+	var flashes := 0
+
+	func flash() -> void:
+		flashes += 1
+
 
 class TimedField extends Field:
 	func advance(seconds: float) -> void:
@@ -41,6 +49,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
 		_check_salvo(hz)
+		_check_contacts(hz)
 		_check_dynamo(hz)
 	_check_field()
 	MotionPrefs.reduced_motion = motion_before
@@ -236,6 +245,45 @@ func _check_salvo(hz: int) -> void:
 	events.free()
 
 
+func _check_contacts(hz: int) -> void:
+	var suffix := " at %d Hz" % hz
+	var field := TimedField.new()
+	root.add_child(field)
+	field.setup(null)
+	field.set_process(false)
+	field.zap_line(CENTER, CENTER + Vector3.RIGHT)
+	var first := field.get_child(-1)
+	field.zap_line(CENTER + Vector3.RIGHT, CENTER + Vector3.BACK)
+	var second := field.get_child(-1)
+	if T.plant_active("--plant-early-arc"):
+		second.visible = true
+	checks.check("secondary waits for first bolt" + suffix, first.visible and not second.visible)
+	for tick in ceili(Field.ZAP_SPACING * hz):
+		field.advance(1.0 / hz)
+	checks.check("second arc starts as first fades" + suffix, second.visible and first.get_instance_shader_parameter(&"life") < 0.5)
+	field.free()
+	var receiver := Relay.new()
+	var victim := Victim.new()
+	root.add_child(receiver)
+	root.add_child(victim)
+	victim.global_position = CENTER + Vector3.LEFT * 4.0
+	receiver.burst(victim, CENTER, Color.GOLD)
+	var anchor := victim.global_position + Vector3.UP * 0.65
+	checks.check("burst flashes receiving victim" + suffix, victim.flashes == 1 and receiver.global_position == anchor and receiver.get_instance_shader_parameter(&"impact").x == 1.0)
+	var profile := receiver.mesh
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	victim.global_position = Vector3(-5, 0, 4)
+	receiver.burst(victim, Vector3.ZERO, Color.CYAN, cam)
+	checks.check("rear hit echoes on victim side" + suffix, receiver.mesh == profile and cam.is_position_in_frustum(receiver.global_position) and receiver.position.x < 0.0)
+	victim.free()
+	for tick in ceili(Relay.BURST_SECONDS * hz):
+		receiver.advance_burst(1.0 / hz, CENTER)
+	checks.check("burst retires after victim despawn" + suffix, not receiver.visible)
+	receiver.free()
+	cam.free()
+
+
 func _check_dynamo(hz: int) -> void:
 	var build := Loadout.new()
 	var field := build.field
@@ -249,6 +297,16 @@ func _check_dynamo(hz: int) -> void:
 	rig.setup({"events": events, "build": build, "run": run})
 	rig.set_process(false)
 	rig.sync_loadout()
+	var vane := rig.get_child(0) as MeshInstance3D
+	rig.step(0.01, CENTER, Basis.IDENTITY, 0.0)
+	var idle: Vector4 = vane.get_instance_shader_parameter(&"drive")
+	events.boosted.emit(Vector3.FORWARD)
+	for tick in hz:
+		rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 40.0)
+		if tick == roundi(0.15 * hz):
+			if T.plant_active("--plant-idle-bolt"):
+				vane.scale *= 2.0
+			checks.check("boost keeps compact quiet fins at %d Hz" % hz, vane.scale.x < 0.85 and idle == vane.get_instance_shader_parameter(&"drive"))
 	var target := Node3D.new()
 	root.add_child(target)
 	target.add_to_group("enemy")
@@ -287,8 +345,8 @@ func _check_dynamo(hz: int) -> void:
 			checks.check("field hands next beat to distinct victim" + suffix, zone.global_position == origin and end.is_equal_approx(other.global_position + Vector3.UP * 0.55) and zone.get_instance_shader_parameter(&"cycle").y > 0.9)
 			var wakes := []
 			for index in [0, 2, 4]:
-				wakes.append(rig.get_child(index).get_instance_shader_parameter(&"drive").y)
-			checks.check("only matching fins answer without another shot" + suffix, wakes[0] > 0.55 and wakes[1] == 0.0 and wakes[2] > 0.55 and rig.get_child_count() == 6)
+				wakes.append(rig.get_child(index).get_instance_shader_parameter(&"drive"))
+			checks.check("only matching fins answer without another shot" + suffix, wakes[0].z > 0.15 and wakes[1].z == 0.0 and wakes[2].z > 0.15 and wakes[0].y == 0.0 and wakes[2].y == 0.0 and rig.get_child_count() == 6)
 			target.global_position += Vector3.RIGHT * 20.0
 			other.free()
 		elif tick == roundi(1.38 * hz):
@@ -300,6 +358,10 @@ func _check_dynamo(hz: int) -> void:
 		elif tick == roundi(1.85 * hz):
 			var cycle: Vector4 = zone.get_instance_shader_parameter(&"cycle")
 			checks.check("reduced field is steady and capped" + suffix, cycle.x == 0.0 and cycle.y == 0.0 and is_equal_approx(cycle.w, FlashGuard.INFO_SHARE))
+			MotionPrefs.reduced_motion = false
+		elif tick == roundi(3.12 * hz):
+			var expiry: float = zone.get_instance_shader_parameter(&"expiry")
+			checks.check("rim breaks up before recycle" + suffix, expiry > 0.35 and expiry < 0.8 and zone.visible and zone.global_position == origin)
 	MotionPrefs.reduced_motion = false
 	FlashGuard.on = false
 	if plant:
