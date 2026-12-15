@@ -536,6 +536,7 @@ func _commit_attack(family := "") -> void:
 		ctx.root.add_child(h)
 		laid.append(h)
 		AttackRupture.attach(h, d["family"])
+		MindDress.attach_contact(h)
 		_family = String(d["family"])
 		if d.has("verb"):
 			_plate_verb = String(d["verb"])
