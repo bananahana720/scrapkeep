@@ -1,0 +1,1560 @@
+// Minimal C++17 GDExtension horde stepper for Scrapkeep (Lane 3 Option B).
+// Uses Godot 4.7.2's C gdextension_interface.h directly (zero godot-cpp dependency).
+
+#include "gdextension_interface.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+#include <vector>
+
+namespace {
+
+// Exact bit flags matched to sketches/core-loop/src/combat/enemy.gd
+constexpr int32_t FLAG_ALIVE           = 1 << 0;
+constexpr int32_t FLAG_PRIORITY        = 1 << 1;
+constexpr int32_t FLAG_STD_FAR         = 1 << 2;
+constexpr int32_t FLAG_CHASER          = 1 << 3;
+constexpr int32_t FLAG_SWARM           = 1 << 4;
+constexpr int32_t FLAG_CROWD_STEER     = 1 << 5;
+constexpr int32_t FLAG_STEERS_MESH     = 1 << 6;
+constexpr int32_t FLAG_FLAT_PARENT     = 1 << 7;
+constexpr int32_t FLAG_FLANKER         = 1 << 8;
+constexpr int32_t FLAG_BATCHED         = 1 << 9;
+constexpr int32_t FLAG_CLIPS_READY     = 1 << 10;
+constexpr int32_t FLAG_CAN_FAST        = 1 << 11;
+constexpr int32_t FLAG_PROXIED         = 1 << 12;
+constexpr int32_t FLAG_BAITED          = 1 << 13;
+constexpr int32_t FLAG_SOAKED          = 1 << 14;
+constexpr int32_t FLAG_FROZEN          = 1 << 15;
+constexpr int32_t FLAG_CHASER_CHASE    = 1 << 16;
+constexpr int32_t FLAG_CHASER_LUNGE    = 1 << 17;
+constexpr int32_t FLAG_CAN_RALLY       = 1 << 18;
+constexpr int32_t FLAG_CUSTOM_PROXY_XF = 1 << 19;
+constexpr int32_t FLAG_HAS_TERRAIN     = 1 << 20;
+constexpr int32_t FLAG_ON_FLOOR        = 1 << 21;
+constexpr int32_t FLAG_PLAYER_TARGET   = 1 << 22;
+constexpr int32_t FLAG_FLOW_LIVE       = 1 << 23;
+constexpr int32_t FLAG_HAS_MOVE_IDX    = 1 << 24;
+constexpr int32_t FLAG_CUSTOM_MID      = 1 << 25;
+constexpr int32_t FLAG_HOVER_FAR       = 1 << 26;
+
+constexpr uint8_t TIER_NEAR = 0;
+constexpr uint8_t TIER_MID  = 1;
+constexpr uint8_t TIER_FAR  = 2;
+
+constexpr float FAR_SPEED             = 4.5f;
+constexpr float GRAVITY               = 26.0f;
+constexpr float CELL_SIZE             = 8.0f;
+constexpr float INV_CELL              = 1.0f / CELL_SIZE;
+constexpr int32_t HASH_BUCKETS        = 256;
+constexpr int32_t HASH_MASK           = HASH_BUCKETS - 1;
+constexpr float CHASER_ROW_DEPTH      = 2.6f;
+constexpr float CHASER_SHOULDER       = 1.05f;
+constexpr float CHASER_SHOULDER_SRCH  = 5.4f;
+constexpr float CHASER_PROXY_SPACING  = 2.65f;
+constexpr int32_t CHASER_FAR_TICKS    = 16;
+constexpr float SWARM_HOVER           = 0.3f;
+constexpr float SWARM_HOVER_HIGH      = 3.4f;
+constexpr float SWARM_CLIMB           = 6.0f;
+constexpr float SWARM_SLOT_GAIN       = 5.0f;
+constexpr float SWARM_MAX_SPEED       = 26.0f;
+constexpr float SWARM_FOLLOW_GAP      = 4.5f;
+constexpr float SWARM_FOLLOW_CLOSE    = 2.5f;
+constexpr int32_t SWARM_STATE_DIVING  = 2;
+constexpr int32_t SWARM_STATE_SCAT    = 3;
+constexpr float WINCH_HOVER           = 5.5f;
+constexpr float WINCH_CLIMB           = 4.0f;
+constexpr float NEAR_MAX_SLOPE        = 1.7320508f;
+constexpr float PI_F                  = 3.14159265358979323846f;
+constexpr float TAU_F                 = 6.28318530717958647692f;
+
+// Event codes returned to GDScript as [index_or_bid, code] pairs
+constexpr int32_t EVT_NEAR_NATIVE_DUE    = 1;
+constexpr int32_t EVT_NEAR_DUE           = 2;
+constexpr int32_t EVT_NEAR_SLOPE_FB      = 3;
+constexpr int32_t EVT_SYNC_RATE          = 4;
+constexpr int32_t EVT_LOD_DUE            = 5;
+constexpr int32_t EVT_SWARM_DUE          = 6;
+constexpr int32_t EVT_MID_CUSTOM         = 7;
+constexpr int32_t EVT_CUSTOM_TARGET      = 8;
+constexpr int32_t EVT_SOAKED             = 9;
+constexpr int32_t EVT_FLASH_PAINT        = 10;
+constexpr int32_t EVT_YAW_CUSTOM         = 11;
+constexpr int32_t EVT_RELOCATE           = 12;
+constexpr int32_t EVT_MM_CUSTOM          = 13;
+constexpr int32_t EVT_BATCH_DIRTY        = 14;
+constexpr int32_t EVT_NODE_DEAD          = 15;
+
+// Opaque Godot float_64 built-in storage structs (verified via --dump-extension-api)
+struct GDStringName { uint64_t data = 0; };
+struct GDString { uint64_t data = 0; };
+struct GDArray { uint64_t data = 0; };
+struct GDPackedArray { uint64_t data[2] = {0, 0}; };
+struct GDVector3 { float x, y, z; };
+struct GDVector2 { float x, y; };
+
+struct Api {
+	GDExtensionInterfaceStringNameNewWithLatin1Chars sn_new_latin1 = nullptr;
+	GDExtensionInterfaceStringNewWithLatin1Chars str_new_latin1 = nullptr;
+	GDExtensionInterfaceVariantGetPtrDestructor get_destructor = nullptr;
+	GDExtensionInterfaceVariantGetPtrConstructor get_constructor = nullptr;
+	GDExtensionInterfaceVariantGetPtrBuiltinMethod get_builtin_method = nullptr;
+	GDExtensionInterfaceGetVariantFromTypeConstructor get_to_variant = nullptr;
+	GDExtensionInterfaceGetVariantToTypeConstructor get_from_variant = nullptr;
+	GDExtensionInterfaceVariantDestroy variant_destroy = nullptr;
+	GDExtensionInterfaceVariantGetType variant_get_type = nullptr;
+	GDExtensionInterfacePackedFloat32ArrayOperatorIndex pfa_index = nullptr;
+	GDExtensionInterfacePackedFloat32ArrayOperatorIndexConst pfa_index_const = nullptr;
+	GDExtensionInterfacePackedFloat64ArrayOperatorIndexConst pf64_index_const = nullptr;
+	GDExtensionInterfacePackedInt32ArrayOperatorIndex pia_index = nullptr;
+	GDExtensionInterfacePackedInt32ArrayOperatorIndexConst pia_index_const = nullptr;
+	GDExtensionInterfacePackedByteArrayOperatorIndexConst pba_index_const = nullptr;
+	GDExtensionInterfaceArrayOperatorIndex array_index = nullptr;
+	GDExtensionInterfaceClassdbConstructObject3 construct_obj3 = nullptr;
+	GDExtensionInterfaceClassdbGetMethodBind get_method_bind = nullptr;
+	GDExtensionInterfaceClassdbRegisterExtensionClass6 register_class6 = nullptr;
+	GDExtensionInterfaceClassdbRegisterExtensionClassMethod register_method = nullptr;
+	GDExtensionInterfaceObjectSetInstance object_set_instance = nullptr;
+	GDExtensionInterfaceObjectSetInstanceBinding object_set_binding = nullptr;
+	GDExtensionInterfaceObjectGetInstanceFromId object_from_id = nullptr;
+	GDExtensionInterfaceObjectMethodBindPtrcall ptrcall = nullptr;
+
+	// Cached built-in type helpers
+	GDExtensionPtrDestructor dtor_sn = nullptr;
+	GDExtensionPtrDestructor dtor_str = nullptr;
+	GDExtensionPtrDestructor dtor_arr = nullptr;
+	GDExtensionPtrDestructor dtor_pfa = nullptr;
+	GDExtensionPtrDestructor dtor_pf64 = nullptr;
+	GDExtensionPtrDestructor dtor_pia = nullptr;
+	GDExtensionPtrDestructor dtor_pba = nullptr;
+
+	GDExtensionPtrConstructor ctor_pfa_default = nullptr;
+	GDExtensionPtrConstructor ctor_pia_default = nullptr;
+
+	GDExtensionPtrBuiltInMethod arr_size = nullptr;
+	GDExtensionPtrBuiltInMethod pfa_size = nullptr;
+	GDExtensionPtrBuiltInMethod pfa_resize = nullptr;
+	GDExtensionPtrBuiltInMethod pf64_size = nullptr;
+	GDExtensionPtrBuiltInMethod pia_size = nullptr;
+	GDExtensionPtrBuiltInMethod pia_resize = nullptr;
+	GDExtensionPtrBuiltInMethod pba_size = nullptr;
+
+	GDExtensionVariantFromTypeConstructorFunc to_var_bool = nullptr;
+	GDExtensionVariantFromTypeConstructorFunc to_var_int = nullptr;
+	GDExtensionVariantFromTypeConstructorFunc to_var_float = nullptr;
+	GDExtensionVariantFromTypeConstructorFunc to_var_pfa = nullptr;
+	GDExtensionVariantFromTypeConstructorFunc to_var_pia = nullptr;
+
+	GDExtensionTypeFromVariantConstructorFunc from_var_bool = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_int = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_float = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_arr = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_pfa = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_pf64 = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_pia = nullptr;
+	GDExtensionTypeFromVariantConstructorFunc from_var_pba = nullptr;
+
+	// Cached Godot engine MethodBinds (exact Godot 4.7.2 hashes)
+	GDExtensionMethodBindPtr mb_is_phys_proc = nullptr;
+	GDExtensionMethodBindPtr mb_set_notify_local = nullptr;
+	GDExtensionMethodBindPtr mb_set_position = nullptr;
+	GDExtensionMethodBindPtr mb_get_position = nullptr;
+	GDExtensionMethodBindPtr mb_set_global_position = nullptr;
+	GDExtensionMethodBindPtr mb_get_global_position = nullptr;
+	GDExtensionMethodBindPtr mb_set_rotation = nullptr;
+	GDExtensionMethodBindPtr mb_get_rotation = nullptr;
+	GDExtensionMethodBindPtr mb_is_on_floor = nullptr;
+};
+
+Api g_api;
+GDExtensionClassLibraryPtr g_library = nullptr;
+GDStringName g_sn_class;
+GDStringName g_sn_parent;
+
+static GDStringName make_sn(const char *s) {
+	GDStringName sn;
+	g_api.sn_new_latin1(&sn, s, 0);
+	return sn;
+}
+
+static GDString make_str(const char *s) {
+	GDString st;
+	g_api.str_new_latin1(&st, s);
+	return st;
+}
+
+static int64_t builtin_size(GDExtensionPtrBuiltInMethod fn, void *obj) {
+	int64_t ret = 0;
+	fn(obj, nullptr, &ret, 0);
+	return ret;
+}
+
+static void builtin_resize(GDExtensionPtrBuiltInMethod fn, void *obj, int64_t sz) {
+	const void *args[1] = { &sz };
+	int64_t ret = 0;
+	fn(obj, args, &ret, 1);
+}
+
+static inline float clampf_c(float v, float lo, float hi) {
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
+static inline float lerpf_c(float a, float b, float t) {
+	return a + (b - a) * t;
+}
+
+static inline float angle_diff_c(float from, float to) {
+	float d = std::fmod(to - from, TAU_F);
+	return std::fmod(2.0f * d, TAU_F) - d;
+}
+
+static inline float fade_hit_light(float fl, float dur, float mix, float peak) {
+	if (fl <= 0.0f) return 0.0f;
+	if (peak == 0.0f) return fl * mix;
+	float elapsed = (1.0f - fl) * dur;
+	if (elapsed < peak) {
+		return mix * lerpf_c(0.45f, 1.0f, elapsed / peak);
+	}
+	return mix * (fl * dur) / (dur - peak);
+}
+
+static inline int32_t floori_c(float v) {
+	return static_cast<int32_t>(std::floor(v));
+}
+
+struct HordeStepperNative {
+	// Dense SoA mob state owned in native C++ memory
+	int32_t cap = 0;
+	std::vector<uint64_t> node_id;
+	std::vector<uint64_t> steer_mesh_id;
+	std::vector<float> pos_x, pos_y, pos_z;
+	std::vector<float> vel_x, vel_y, vel_z;
+	std::vector<float> steer_x, steer_z;
+	std::vector<float> sep_x, sep_z;
+	std::vector<float> shoulder_x, shoulder_z;
+	std::vector<float> sw_fwd, sw_side;
+	std::vector<float> half_h, radius, yaw;
+	std::vector<float> flash, flash_dur, flash_mix, flash_peak;
+	std::vector<float> pending_acc, bait_acc, last_elapsed;
+	std::vector<int32_t> flags, serial, rank, last_tick, manual_frame, shoulder_tick;
+	std::vector<int32_t> proxy_slot, batch_id, spatial_cx, spatial_cz, swarm_id, wing_state;
+	std::vector<uint8_t> tier, flash_dirty, clock_dirty;
+
+	// Flat 256-bucket spatial hash
+	int32_t cell_head[HASH_BUCKETS];
+	std::vector<int32_t> cell_next, cell_cx, cell_cz;
+
+	// Cached analytic terrain heightfield (exact match to terrain.gd:532-550)
+	bool has_hf = false;
+	float hf_half = 200.0f;
+	float hf_inv_step = 0.5f;
+	int32_t hf_cells = 200;
+	int32_t hf_side = 201;
+	float hf_max_cell = 199.999f;
+	bool hf_has_holes = false;
+	std::vector<float> hf_heights;
+	std::vector<uint8_t> hf_holes;
+	std::vector<float> hf_under;
+
+	// Scratch buffers reused across ticks (zero per-tick heap allocations)
+	std::vector<int32_t> events;
+	std::vector<uint8_t> batch_dirty_local;
+
+	void ensure_capacity(int32_t need) {
+		if (cap >= need) return;
+		int32_t ncap = cap > 64 ? cap : 64;
+		while (ncap < need) ncap *= 2;
+		cap = ncap;
+		node_id.resize(ncap, 0);
+		steer_mesh_id.resize(ncap, 0);
+		pos_x.resize(ncap, 0.0f); pos_y.resize(ncap, 0.0f); pos_z.resize(ncap, 0.0f);
+		vel_x.resize(ncap, 0.0f); vel_y.resize(ncap, 0.0f); vel_z.resize(ncap, 0.0f);
+		steer_x.resize(ncap, 0.0f); steer_z.resize(ncap, 0.0f);
+		sep_x.resize(ncap, 0.0f); sep_z.resize(ncap, 0.0f);
+		shoulder_x.resize(ncap, 0.0f); shoulder_z.resize(ncap, 0.0f);
+		sw_fwd.resize(ncap, 0.0f); sw_side.resize(ncap, 0.0f);
+		half_h.resize(ncap, 0.5f); radius.resize(ncap, 0.5f); yaw.resize(ncap, INFINITY);
+		flash.resize(ncap, 0.0f); flash_dur.resize(ncap, 0.1f);
+		flash_mix.resize(ncap, 0.0f); flash_peak.resize(ncap, 0.0f);
+		pending_acc.resize(ncap, 0.0f); bait_acc.resize(ncap, 0.0f);
+		last_elapsed.resize(ncap, 0.0f);
+		flags.resize(ncap, 0); serial.resize(ncap, 0); rank.resize(ncap, 0);
+		last_tick.resize(ncap, -1); manual_frame.resize(ncap, -1);
+		shoulder_tick.resize(ncap, -1); proxy_slot.resize(ncap, -1);
+		batch_id.resize(ncap, -1); spatial_cx.resize(ncap, 0); spatial_cz.resize(ncap, 0);
+		swarm_id.resize(ncap, -1); wing_state.resize(ncap, -1);
+		tier.resize(ncap, 0); flash_dirty.resize(ncap, 0); clock_dirty.resize(ncap, 0);
+		cell_next.resize(ncap, -1); cell_cx.resize(ncap, 0); cell_cz.resize(ncap, 0);
+	}
+
+	void set_heightfield(const GDPackedArray &h_arr, const GDPackedArray &holes_arr,
+			const GDPackedArray &under_arr, float half, int32_t cells, int32_t side, float inv_step) {
+		int64_t h_sz = builtin_size(g_api.pfa_size, const_cast<GDPackedArray *>(&h_arr));
+		if (h_sz <= 0 || cells <= 0 || side <= 0) {
+			has_hf = false;
+			hf_heights.clear();
+			hf_holes.clear();
+			hf_under.clear();
+			return;
+		}
+		hf_heights.resize(static_cast<size_t>(h_sz));
+		const float *hp = g_api.pfa_index_const(&h_arr, 0);
+		std::memcpy(hf_heights.data(), hp, static_cast<size_t>(h_sz) * sizeof(float));
+
+		int64_t hole_sz = builtin_size(g_api.pba_size, const_cast<GDPackedArray *>(&holes_arr));
+		hf_has_holes = false;
+		if (hole_sz > 0) {
+			hf_holes.resize(static_cast<size_t>(hole_sz));
+			const uint8_t *bp = g_api.pba_index_const(&holes_arr, 0);
+			std::memcpy(hf_holes.data(), bp, static_cast<size_t>(hole_sz));
+			for (int64_t k = 0; k < hole_sz; ++k) {
+				if (hf_holes[k] == 1) { hf_has_holes = true; break; }
+			}
+		} else {
+			hf_holes.clear();
+		}
+
+		int64_t under_sz = builtin_size(g_api.pfa_size, const_cast<GDPackedArray *>(&under_arr));
+		if (under_sz > 0) {
+			hf_under.resize(static_cast<size_t>(under_sz));
+			const float *up = g_api.pfa_index_const(&under_arr, 0);
+			std::memcpy(hf_under.data(), up, static_cast<size_t>(under_sz) * sizeof(float));
+		} else {
+			hf_under.clear();
+		}
+		hf_half = half;
+		hf_cells = cells;
+		hf_side = side;
+		hf_inv_step = inv_step;
+		hf_max_cell = static_cast<float>(cells) - 0.001f;
+		has_hf = true;
+	}
+
+	inline float sample_height(float x, float z) const {
+		float gx = clampf_c((x + hf_half) * hf_inv_step, 0.0f, hf_max_cell);
+		float gz = clampf_c((z + hf_half) * hf_inv_step, 0.0f, hf_max_cell);
+		int32_t gi = static_cast<int32_t>(gx);
+		int32_t gj = static_cast<int32_t>(gz);
+		if (hf_has_holes && hf_holes[gj * hf_cells + gi] == 1) {
+			return hf_under[gj * hf_cells + gi];
+		}
+		float fx = gx - static_cast<float>(gi);
+		float fz = gz - static_cast<float>(gj);
+		int32_t base = gj * hf_side + gi;
+		float a = hf_heights[base];
+		float b = hf_heights[base + 1];
+		float c = hf_heights[base + hf_side];
+		float d = hf_heights[base + hf_side + 1];
+		if (fx + fz <= 1.0f) {
+			return a + (b - a) * fx + (c - a) * fz;
+		}
+		return d + (c - d) * (1.0f - fx) + (b - d) * (1.0f - fz);
+	}
+
+	void sync_slot(int32_t i, uint64_t nid, uint64_t mid, uint8_t tr,
+			const float *f21, const int32_t *i12) {
+		ensure_capacity(i + 1);
+		node_id[i] = nid;
+		steer_mesh_id[i] = mid;
+		tier[i] = tr;
+		pos_x[i] = f21[0]; pos_y[i] = f21[1]; pos_z[i] = f21[2];
+		vel_x[i] = f21[3]; vel_y[i] = f21[4]; vel_z[i] = f21[5];
+		steer_x[i] = f21[6]; steer_z[i] = f21[7];
+		sep_x[i] = f21[8]; sep_z[i] = f21[9];
+		shoulder_x[i] = f21[10]; shoulder_z[i] = f21[11];
+		half_h[i] = f21[12]; radius[i] = f21[13]; yaw[i] = f21[14];
+		flash[i] = f21[15]; flash_dur[i] = f21[16]; flash_mix[i] = f21[17]; flash_peak[i] = f21[18];
+		sw_fwd[i] = f21[19]; sw_side[i] = f21[20];
+		flags[i] = i12[0]; serial[i] = i12[1]; rank[i] = i12[2];
+		last_tick[i] = i12[3]; manual_frame[i] = i12[4]; shoulder_tick[i] = i12[5];
+		proxy_slot[i] = i12[6]; batch_id[i] = i12[7];
+		spatial_cx[i] = i12[8]; spatial_cz[i] = i12[9];
+		swarm_id[i] = i12[10]; wing_state[i] = i12[11];
+		pending_acc[i] = 0.0f;
+		bait_acc[i] = 0.0f;
+		last_elapsed[i] = 0.0f;
+		flash_dirty[i] = 0;
+		clock_dirty[i] = 0;
+	}
+
+	void build_spatial_grid(int32_t n) {
+		std::memset(cell_head, -1, sizeof(cell_head));
+		for (int32_t i = 0; i < n; ++i) {
+			int32_t f = flags[i];
+			if ((f & FLAG_ALIVE) == 0 || (f & FLAG_FROZEN) != 0) continue;
+			if ((f & FLAG_BATCHED) == 0) {
+				GDExtensionObjectPtr obj = g_api.object_from_id(node_id[i]);
+				if (obj) {
+					GDVector3 p{0, 0, 0};
+					if ((f & FLAG_FLAT_PARENT) != 0) {
+						g_api.ptrcall(g_api.mb_get_position, obj, nullptr, &p);
+					} else {
+						g_api.ptrcall(g_api.mb_get_global_position, obj, nullptr, &p);
+					}
+					pos_x[i] = p.x;
+					pos_y[i] = p.y;
+					pos_z[i] = p.z;
+				}
+			}
+			int32_t cx = floori_c(pos_x[i] * INV_CELL);
+			int32_t cz = floori_c(pos_z[i] * INV_CELL);
+			cell_cx[i] = cx;
+			cell_cz[i] = cz;
+			int32_t h = ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK;
+			cell_next[i] = cell_head[h];
+			cell_head[h] = i;
+		}
+	}
+
+	inline void pack_approach(int32_t i, float dx, float dz, float speed, float &ox_out, float &oz_out) const {
+		int32_t ser = serial[i];
+		bool follows = (ser & 1) != 0;
+		bool is_mid = tier[i] == TIER_MID;
+		bool avoid = !is_mid;
+		float spacing = CHASER_PROXY_SPACING;
+		if ((!follows && !avoid) || (flags[i] & FLAG_FLANKER) != 0) {
+			ox_out = dx;
+			oz_out = dz;
+			return;
+		}
+		float ax = pos_x[i], ay = pos_y[i], az = pos_z[i];
+		float inv_spd = 1.0f / speed;
+		float fwd_x = dx * inv_spd, fwd_z = dz * inv_spd;
+		float side_x = -fwd_z, side_z = fwd_x;
+		float search = CHASER_SHOULDER_SRCH > spacing ? CHASER_SHOULDER_SRCH : spacing;
+		float spacing_sq = spacing * spacing;
+		float best_score = INFINITY;
+		int32_t lead_id = 0;
+		float lead_gap = 0.0f, lead_offset = 0.0f;
+		float spread_x = 0.0f, spread_z = 0.0f;
+
+		int32_t min_cx = floori_c((ax - search) * INV_CELL);
+		int32_t max_cx = floori_c((ax + search) * INV_CELL);
+		int32_t min_cz = floori_c((az - search) * INV_CELL);
+		int32_t max_cz = floori_c((az + search) * INV_CELL);
+		for (int32_t cx = min_cx; cx <= max_cx; ++cx) {
+			for (int32_t cz = min_cz; cz <= max_cz; ++cz) {
+				int32_t h = ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK;
+				for (int32_t j = cell_head[h]; j >= 0; j = cell_next[j]) {
+					if (j == i || cell_cx[j] != cx || cell_cz[j] != cz) continue;
+					int32_t fj = flags[j];
+					if ((fj & FLAG_ALIVE) == 0 || std::fabs(pos_y[j] - ay) > 2.0f) continue;
+					float ox = pos_x[j] - ax;
+					float oz = pos_z[j] - az;
+					bool is_runner = (fj & FLAG_CHASER) != 0;
+					if (avoid && (!is_runner || (fj & FLAG_CHASER_LUNGE) == 0)) {
+						float d2 = ox * ox + oz * oz;
+						if (d2 < spacing_sq) {
+							float d = std::sqrt(d2);
+							float lateral = ox * side_x + oz * side_z;
+							float fwd_dot = ox * fwd_x + oz * fwd_z;
+							float away_x, away_z;
+							if (std::fabs(fwd_dot) < 0.75f) {
+								float sgn;
+								if (std::fabs(lateral) < 0.08f) {
+									int32_t diff = serial[j] - ser;
+									sgn = diff > 0 ? 1.0f : (diff < 0 ? -1.0f : 0.0f);
+								} else {
+									sgn = lateral > 0.0f ? -1.0f : (lateral < 0.0f ? 1.0f : 0.0f);
+								}
+								away_x = side_x * sgn;
+								away_z = side_z * sgn;
+							} else {
+								float inv_d = -1.0f / (d > 0.0001f ? d : 0.0001f);
+								away_x = ox * inv_d;
+								away_z = oz * inv_d;
+							}
+							float w = (spacing - d) * 3.0f;
+							spread_x += away_x * w;
+							spread_z += away_z * w;
+						}
+					}
+					if (is_runner && follows && (fj & FLAG_CHASER_CHASE) != 0 &&
+							(serial[j] & 1) == 0 && (fj & FLAG_CAN_RALLY) != 0 && (fj & FLAG_FLANKER) == 0) {
+						float ahead = ox * fwd_x + oz * fwd_z;
+						if (ahead >= -0.35f && ahead <= 4.8f) {
+							float across = ox * side_x + oz * side_z;
+							float ex = ahead - CHASER_ROW_DEPTH;
+							float ey = std::fabs(across) - CHASER_SHOULDER;
+							float score = ex * ex + ey * ey;
+							int32_t jser = serial[j];
+							if (score < best_score || (score == best_score && jser < lead_id)) {
+								best_score = score;
+								lead_id = jser;
+								lead_gap = ahead;
+								lead_offset = across;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		float app_x = dx, app_z = dz;
+		if (lead_id != 0) {
+			float shoulder = (lead_offset > 0.0f || (lead_offset == 0.0f && (ser & 3) == 1))
+					? CHASER_SHOULDER : -CHASER_SHOULDER;
+			float advance = clampf_c(1.0f + (lead_gap - CHASER_ROW_DEPTH) * 0.5f, 0.16f, 1.0f);
+			float shift = (lead_offset - shoulder) * 2.8f;
+			app_x = dx * advance + side_x * shift;
+			app_z = dz * advance + side_z * shift;
+		}
+		float sp_len2 = spread_x * spread_x + spread_z * spread_z;
+		if (sp_len2 > 12.25f) {
+			float sp_s = 3.5f / std::sqrt(sp_len2);
+			spread_x *= sp_s;
+			spread_z *= sp_s;
+		}
+		float out_x = app_x + spread_x;
+		float out_z = app_z + spread_z;
+		float out_len2 = out_x * out_x + out_z * out_z;
+		if (out_len2 > speed * speed) {
+			float out_s = speed / std::sqrt(out_len2);
+			out_x *= out_s;
+			out_z *= out_s;
+		}
+		ox_out = out_x;
+		oz_out = out_z;
+	}
+
+	inline void separation(int32_t i, float span, float tie_x, float tie_z, bool has_tie,
+			float &px_out, float &pz_out) const {
+		float ax = pos_x[i], az = pos_z[i];
+		int32_t ser_i = serial[i];
+		int32_t min_cx = floori_c((ax - span) * INV_CELL);
+		int32_t max_cx = floori_c((ax + span) * INV_CELL);
+		int32_t min_cz = floori_c((az - span) * INV_CELL);
+		int32_t max_cz = floori_c((az + span) * INV_CELL);
+		float span_sq = span * span;
+		float push_x = 0.0f, push_z = 0.0f;
+		int32_t hits = 0;
+		for (int32_t cx = min_cx; cx <= max_cx && hits < 8; ++cx) {
+			for (int32_t cz = min_cz; cz <= max_cz && hits < 8; ++cz) {
+				int32_t h = ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK;
+				for (int32_t j = cell_head[h]; j >= 0; j = cell_next[j]) {
+					if (j == i || cell_cx[j] != cx || cell_cz[j] != cz) continue;
+					int32_t fj = flags[j];
+					if ((fj & FLAG_ALIVE) == 0 || (fj & FLAG_FROZEN) != 0) continue;
+					float rx = ax - pos_x[j];
+					float rz = az - pos_z[j];
+					float d2 = rx * rx + rz * rz;
+					if (d2 < span_sq) {
+						if (d2 > 0.0001f) {
+							float d = std::sqrt(d2);
+							float inv_d = (1.0f - d / span) / d;
+							push_x += rx * inv_d;
+							push_z += rz * inv_d;
+						} else {
+							float sgn = ser_i < serial[j] ? -1.0f : 1.0f;
+							if (has_tie) {
+								push_x += tie_x * sgn;
+								push_z += tie_z * sgn;
+							} else {
+								float ang = static_cast<float>(ser_i) * 2.3999632f;
+								push_x += std::cos(ang);
+								push_z += std::sin(ang);
+							}
+						}
+						if (++hits >= 8) break;
+					}
+				}
+			}
+		}
+		if (hits == 0) {
+			px_out = 0.0f; pz_out = 0.0f;
+			return;
+		}
+		float plen2 = push_x * push_x + push_z * push_z;
+		if (plen2 > 1.0f) {
+			float inv_p = 1.0f / std::sqrt(plen2);
+			push_x *= inv_p;
+			push_z *= inv_p;
+		}
+		float mult = has_tie ? 4.0f : 0.4f;
+		px_out = push_x * mult;
+		pz_out = push_z * mult;
+	}
+
+	inline void spaced_approach(int32_t i, float dx, float dz, float speed, int32_t tick,
+			float &ox_out, float &oz_out) {
+		if ((flags[i] & FLAG_CROWD_STEER) == 0 || (flags[i] & FLAG_HAS_MOVE_IDX) == 0) {
+			ox_out = dx; oz_out = dz;
+			return;
+		}
+		float inv_spd = 1.0f / speed;
+		float fwd_x = dx * inv_spd, fwd_z = dz * inv_spd;
+		float side_x = -fwd_z, side_z = fwd_x;
+		int32_t st = shoulder_tick[i];
+		int32_t ser = serial[i];
+		if (st < 0 || tick - st >= 8 || ((tick + ser) & 7) == 0) {
+			float span = clampf_c(radius[i] * 2.0f + 1.0f, 2.1f, 3.6f);
+			float sx = 0.0f, sz = 0.0f;
+			separation(i, span, side_x, side_z, true, sx, sz);
+			shoulder_x[i] = sx;
+			shoulder_z[i] = sz;
+			shoulder_tick[i] = tick;
+		}
+		float px = shoulder_x[i], pz = shoulder_z[i];
+		if (px == 0.0f && pz == 0.0f) {
+			ox_out = dx; oz_out = dz;
+			return;
+		}
+		float across = clampf_c(px * side_x + pz * side_z, -speed * 0.64f, speed * 0.64f);
+		float yield_front = clampf_c(-(px * fwd_x + pz * fwd_z), 0.0f, speed * 0.9f);
+		float ox = dx - fwd_x * yield_front + side_x * across;
+		float oz = dz - fwd_z * yield_front + side_z * across;
+		float ol2 = ox * ox + oz * oz;
+		if (ol2 > speed * speed) {
+			float os = speed / std::sqrt(ol2);
+			ox *= os;
+			oz *= os;
+		}
+		ox_out = ox;
+		oz_out = oz;
+	}
+
+	inline void write_node_pos(GDExtensionObjectPtr obj, bool flat_parent, float nx, float ny, float nz) const {
+		GDExtensionBool b_false = 0;
+		GDExtensionBool b_true = 1;
+		const void *a_false[1] = { &b_false };
+		const void *a_true[1] = { &b_true };
+		GDVector3 pos{nx, ny, nz};
+		const void *a_pos[1] = { &pos };
+		g_api.ptrcall(g_api.mb_set_notify_local, obj, a_false, nullptr);
+		if (flat_parent) {
+			g_api.ptrcall(g_api.mb_set_position, obj, a_pos, nullptr);
+		} else {
+			g_api.ptrcall(g_api.mb_set_global_position, obj, a_pos, nullptr);
+		}
+		g_api.ptrcall(g_api.mb_set_notify_local, obj, a_true, nullptr);
+	}
+
+	void step_tick(int32_t n, float tick_dt, int32_t slot_tick, bool horde_on, bool flow_live,
+			float bx, float bz, float ball_spd, float flash_scale,
+			const GDPackedArray &sw_states_arr, const GDPackedArray &sw_highs_arr,
+			const GDPackedArray &sw_data_arr,
+			const GDPackedArray &b_strides_arr, GDArray &batch_bufs_arr) {
+		events.clear();
+		if (n <= 0 || !has_hf) return;
+
+		int64_t n_sw = builtin_size(g_api.pia_size, const_cast<GDPackedArray *>(&sw_states_arr));
+		const int32_t *sw_states = n_sw > 0 ? g_api.pia_index_const(&sw_states_arr, 0) : nullptr;
+		int64_t n_swh = builtin_size(g_api.pba_size, const_cast<GDPackedArray *>(&sw_highs_arr));
+		const uint8_t *sw_highs = n_swh > 0 ? g_api.pba_index_const(&sw_highs_arr, 0) : nullptr;
+		int64_t n_swd = builtin_size(g_api.pfa_size, const_cast<GDPackedArray *>(&sw_data_arr));
+		const float *sw_data = n_swd > 0 ? g_api.pfa_index_const(&sw_data_arr, 0) : nullptr;
+
+		int64_t n_batches = builtin_size(g_api.pia_size, const_cast<GDPackedArray *>(&b_strides_arr));
+		const int32_t *b_strides = n_batches > 0 ? g_api.pia_index_const(&b_strides_arr, 0) : nullptr;
+
+		// Check if spatial grid is needed this tick (FAR walkers or scattered swarms)
+		bool need_grid = false;
+		if (horde_on) {
+			for (int32_t i = 0; i < n; ++i) {
+				int32_t f = flags[i];
+				if ((f & FLAG_ALIVE) != 0 && (f & FLAG_FROZEN) == 0 && (tier[i] == TIER_FAR || (f & FLAG_SWARM) != 0)) {
+					need_grid = true;
+					break;
+				}
+			}
+		}
+		if (need_grid) {
+			build_spatial_grid(n);
+		}
+
+		// Lazily checkout MultiMesh PackedFloat32Arrays from batch_bufs_arr on first write
+		std::vector<GDPackedArray> local_bufs(static_cast<size_t>(n_batches));
+		std::vector<float *> local_ptrs(static_cast<size_t>(n_batches), nullptr);
+		std::vector<int64_t> local_lens(static_cast<size_t>(n_batches), 0);
+		batch_dirty_local.assign(static_cast<size_t>(n_batches), 0);
+
+		auto get_batch_ptr = [&](int32_t bid) -> float * {
+			if (bid < 0 || bid >= n_batches) return nullptr;
+			if (!local_ptrs[bid]) {
+				GDExtensionVariantPtr vp = g_api.array_index(&batch_bufs_arr, bid);
+				g_api.from_var_pfa(&local_bufs[bid], vp);
+				int64_t len = builtin_size(g_api.pfa_size, &local_bufs[bid]);
+				local_lens[bid] = len;
+				if (len > 0) {
+					local_ptrs[bid] = g_api.pfa_index(&local_bufs[bid], 0);
+				}
+			}
+			batch_dirty_local[bid] = 1;
+			return local_ptrs[bid];
+		};
+
+		auto push_evt = [&](int32_t idx, int32_t code) {
+			events.push_back(idx);
+			events.push_back(code);
+		};
+
+		for (int32_t i = 0; i < n; ++i) {
+			int32_t f = flags[i];
+			if ((f & FLAG_ALIVE) == 0 || (f & FLAG_FROZEN) != 0) continue;
+			GDExtensionObjectPtr obj = g_api.object_from_id(node_id[i]);
+			if (!obj) {
+				flags[i] = 0;
+				push_evt(i, EVT_NODE_DEAD);
+				continue;
+			}
+			uint8_t tr = tier[i];
+
+			// --- NEAR tier ---
+			if (tr == TIER_NEAR) {
+				if (!horde_on) continue;
+				int32_t ser = serial[i];
+				int32_t rk = rank[i];
+				bool due = (rk >= 8) ? (((slot_tick + 1) % 10) == (ser % 10)) : ((slot_tick % 5) == (ser % 5));
+				GDExtensionBool phys_on = 0;
+				g_api.ptrcall(g_api.mb_is_phys_proc, obj, nullptr, &phys_on);
+				if ((f & FLAG_BATCHED) == 0) {
+					if (due || !phys_on) {
+						push_evt(i, EVT_NEAR_NATIVE_DUE);
+					}
+					continue;
+				}
+				if (!due && (f & FLAG_CAN_FAST) != 0 && (f & FLAG_SWARM) == 0 &&
+						(f & FLAG_HAS_TERRAIN) != 0 && (f & FLAG_ON_FLOOR) != 0 && !phys_on &&
+						(f & FLAG_FLOW_LIVE) != 0) {
+					GDExtensionBool on_floor = 0;
+					g_api.ptrcall(g_api.mb_is_on_floor, obj, nullptr, &on_floor);
+					int32_t lt = last_tick[i];
+					if (on_floor && lt >= 0 && slot_tick != lt && slot_tick != manual_frame[i]) {
+						int32_t ticks = slot_tick - lt;
+						if (ticks < 1) ticks = 1;
+						float elapsed = static_cast<float>(ticks) * tick_dt;
+						if (elapsed > 0.30f) elapsed = 0.30f;
+						last_tick[i] = slot_tick;
+						manual_frame[i] = slot_tick;
+						pending_acc[i] += elapsed;
+						bait_acc[i] += elapsed;
+						last_elapsed[i] = elapsed;
+						clock_dirty[i] = 1;
+						if ((f & FLAG_SOAKED) != 0) push_evt(i, EVT_SOAKED);
+						if (flash[i] > 0.0f) {
+							float nfl = flash[i] - elapsed / flash_dur[i];
+							flash[i] = nfl > 0.0f ? nfl : 0.0f;
+							flash_dirty[i] = 1;
+							push_evt(i, EVT_FLASH_PAINT);
+						}
+						float dx = 0.0f, dz = 0.0f;
+						if (flow_live && (f & FLAG_CROWD_STEER) != 0) {
+							dx = steer_x[i] + sep_x[i];
+							dz = steer_z[i] + sep_z[i];
+						}
+						vel_x[i] = dx;
+						vel_z[i] = dz;
+						float nx = pos_x[i] + dx * tick_dt;
+						float nz = pos_z[i] + dz * tick_dt;
+						float gy = sample_height(nx, nz);
+						float hh = half_h[i];
+						float step_dist = std::sqrt((nx - pos_x[i]) * (nx - pos_x[i]) + (nz - pos_z[i]) * (nz - pos_z[i]));
+						float cur_foot = pos_y[i] - hh;
+						float max_rise = step_dist * NEAR_MAX_SLOPE + 0.08f;
+						if (max_rise < 0.18f) max_rise = 0.18f;
+						if (std::fabs(gy - cur_foot) > max_rise) {
+							push_evt(i, EVT_NEAR_SLOPE_FB);
+							continue;
+						}
+						float py = gy + hh;
+						pos_x[i] = nx; pos_y[i] = py; pos_z[i] = nz;
+						vel_y[i] = 0.0f;
+						write_node_pos(obj, (f & FLAG_FLAT_PARENT) != 0, nx, py, nz);
+						if ((f & FLAG_HAS_MOVE_IDX) != 0) {
+							int32_t ncx = floori_c(nx * INV_CELL);
+							int32_t ncz = floori_c(nz * INV_CELL);
+							if (ncx != spatial_cx[i] || ncz != spatial_cz[i]) {
+								spatial_cx[i] = ncx;
+								spatial_cz[i] = ncz;
+								push_evt(i, EVT_RELOCATE);
+							}
+						}
+						continue;
+					}
+				}
+				push_evt(i, EVT_NEAR_DUE);
+				continue;
+			}
+
+			// --- MID & FAR tiers ---
+			if ((f & FLAG_PRIORITY) != 0) continue;
+			GDExtensionBool phys_on = 0;
+			g_api.ptrcall(g_api.mb_is_phys_proc, obj, nullptr, &phys_on);
+			if (phys_on) {
+				push_evt(i, EVT_SYNC_RATE);
+				continue;
+			}
+			if ((f & FLAG_BATCHED) == 0) continue;
+			int32_t lt = last_tick[i];
+			if (slot_tick == lt || slot_tick == manual_frame[i]) continue;
+			bool is_far = (tr == TIER_FAR);
+			bool due = is_far || (((slot_tick + 2) & 15) == (serial[i] & 15));
+			if (lt < 0) due = true;
+
+			bool is_hover_far = is_far && (f & FLAG_HOVER_FAR) != 0;
+			if (((f & FLAG_CAN_FAST) != 0 || is_hover_far) && (is_far || !due)) {
+				// Non-standard play/target check -> hand off to GDScript
+				if ((f & FLAG_FLOW_LIVE) == 0 || (is_far && (f & FLAG_SWARM) == 0 && (f & FLAG_PLAYER_TARGET) == 0)) {
+					push_evt(i, EVT_CUSTOM_TARGET);
+					continue;
+				}
+				bool is_sw = (f & FLAG_SWARM) != 0;
+				bool sw_recompute = false;
+				int32_t sw_st = -1;
+				int32_t sid = swarm_id[i];
+				if (is_sw) {
+					sw_st = (sid >= 0 && sid < n_sw) ? sw_states[sid] : -1;
+					int32_t sw_stride = (rank[i] >= 8) ? 8 : 6;
+					bool can_reuse = !flow_live || (horde_on && rank[i] >= 2 && sw_st >= 0 &&
+							sw_st != SWARM_STATE_DIVING && wing_state[i] == sw_st &&
+							((serial[i] + slot_tick) % sw_stride) != 0);
+					if (!can_reuse) {
+						// Only MID diving (needs _dive_check) or low-rank scattered (needs _spread/_lead_into_pin) need GDScript
+						bool need_gd = (sid < 0 || sid * 6 + 5 >= n_swd || sw_st < 0) ||
+							(!is_far && sw_st == SWARM_STATE_DIVING) ||
+							(sw_st == SWARM_STATE_SCAT && !is_far && (!horde_on || rank[i] < 2));
+						if (need_gd) {
+							push_evt(i, EVT_SWARM_DUE);
+							continue;
+						}
+						sw_recompute = true;
+					}
+				} else if (!is_far && (f & FLAG_CUSTOM_MID) != 0) {
+					push_evt(i, EVT_MID_CUSTOM);
+					continue;
+				}
+
+				int32_t ticks = lt >= 0 ? (slot_tick - lt) : 1;
+				if (ticks < 1) ticks = 1;
+				float max_el = is_far ? 0.70f : 0.30f;
+				float elapsed = static_cast<float>(ticks) * tick_dt;
+				if (elapsed > max_el) elapsed = max_el;
+				last_tick[i] = slot_tick;
+				manual_frame[i] = slot_tick;
+				float move_dt = elapsed;
+				if (!is_far) {
+					pending_acc[i] += elapsed;
+					move_dt = tick_dt;
+				}
+				bait_acc[i] += elapsed;
+				last_elapsed[i] = elapsed;
+				clock_dirty[i] = 1;
+
+				if ((f & FLAG_SOAKED) != 0) {
+					push_evt(i, EVT_SOAKED);
+				}
+
+				int32_t bid = batch_id[i];
+				int32_t pslot = proxy_slot[i];
+				if (flash[i] > 0.0f) {
+					float nfl = flash[i] - elapsed / flash_dur[i];
+					if (nfl < 0.0f) nfl = 0.0f;
+					flash[i] = nfl;
+					flash_dirty[i] = 1;
+					if (bid >= 0 && pslot >= 0 && bid < n_batches && b_strides[bid] >= 16) {
+						float *ptr = get_batch_ptr(bid);
+						int64_t o = static_cast<int64_t>(pslot) * b_strides[bid] + 12;
+						if (ptr && o + 3 < local_lens[bid]) {
+							float lift = fade_hit_light(nfl, flash_dur[i], flash_mix[i], flash_peak[i]) * flash_scale;
+							ptr[o]     = 1.0f + lift * 2.0f;
+							ptr[o + 1] = 1.0f + lift * 1.7f;
+							ptr[o + 2] = 1.0f + lift;
+							ptr[o + 3] = 1.0f;
+						}
+					} else {
+						push_evt(i, EVT_FLASH_PAINT);
+					}
+				}
+
+				float dx = 0.0f, dz = 0.0f;
+				if (is_far && !is_sw) {
+					if (flow_live) {
+						float rx = bx - pos_x[i];
+						float rz = bz - pos_z[i];
+						float d2 = rx * rx + rz * rz;
+						if (d2 > 1.0f) {
+							float inv_d = FAR_SPEED / std::sqrt(d2);
+							dx = rx * inv_d;
+							dz = rz * inv_d;
+							if (horde_on) {
+								if ((f & FLAG_CHASER) != 0) {
+									if ((f & FLAG_FLANKER) == 0) {
+										float stx = steer_x[i], stz = steer_z[i];
+										if ((stx == 0.0f && stz == 0.0f) || (slot_tick % CHASER_FAR_TICKS) == (serial[i] % CHASER_FAR_TICKS)) {
+											float ax = dx, az = dz;
+											pack_approach(i, dx, dz, FAR_SPEED, ax, az);
+											steer_x[i] = ax; steer_z[i] = az;
+											dx = ax; dz = az;
+										} else {
+											dx = stx; dz = stz;
+										}
+									}
+								} else {
+									float ax = dx, az = dz;
+									spaced_approach(i, dx, dz, FAR_SPEED, slot_tick, ax, az);
+									dx = ax; dz = az;
+								}
+							}
+						}
+					}
+					if ((f & FLAG_STEERS_MESH) != 0 && (dx != 0.0f || dz != 0.0f)) {
+						float cur_yaw = yaw[i];
+						if (std::isinf(cur_yaw) || (((slot_tick + serial[i]) & 3) == 0)) {
+							if ((f & FLAG_FLAT_PARENT) != 0 && steer_mesh_id[i] != 0) {
+								GDExtensionObjectPtr mesh = g_api.object_from_id(steer_mesh_id[i]);
+								if (mesh) {
+									float next_yaw = std::atan2(-dx, -dz);
+									GDVector3 rot{0, 0, 0};
+									if (std::isinf(cur_yaw)) {
+										g_api.ptrcall(g_api.mb_get_rotation, mesh, nullptr, &rot);
+										cur_yaw = rot.y;
+									}
+									if (std::fabs(angle_diff_c(cur_yaw, next_yaw)) > 0.025f) {
+										yaw[i] = next_yaw;
+										rot.y = next_yaw;
+										const void *a_rot[1] = { &rot };
+										g_api.ptrcall(g_api.mb_set_rotation, mesh, a_rot, nullptr);
+										if (bid >= 0 && pslot >= 0 && bid < n_batches) {
+											float *ptr = get_batch_ptr(bid);
+											int64_t o = static_cast<int64_t>(pslot) * b_strides[bid];
+											if (ptr && o + 11 < local_lens[bid]) {
+												float cy = std::cos(next_yaw);
+												float sy = std::sin(next_yaw);
+												ptr[o]     = cy;  ptr[o + 1] = 0.0f; ptr[o + 2]  = sy;
+												ptr[o + 4] = 0.0f; ptr[o + 5] = 1.0f; ptr[o + 6]  = 0.0f;
+												ptr[o + 8] = -sy; ptr[o + 9] = 0.0f; ptr[o + 10] = cy;
+											}
+										}
+									} else {
+										yaw[i] = cur_yaw;
+									}
+								}
+							} else {
+								push_evt(i, EVT_YAW_CUSTOM);
+							}
+						}
+					}
+				} else if (is_sw) {
+					if (flow_live) {
+						if (sw_recompute) {
+							wing_state[i] = sw_st;
+							if (sw_st == SWARM_STATE_SCAT) {
+								float rx = bx - pos_x[i];
+								float rz = bz - pos_z[i];
+								float d2 = rx * rx + rz * rz;
+								if (d2 > SWARM_FOLLOW_GAP * SWARM_FOLLOW_GAP) {
+									float d = std::sqrt(d2);
+									float spd = ball_spd + (d - SWARM_FOLLOW_GAP) * SWARM_FOLLOW_CLOSE;
+									if (spd > SWARM_MAX_SPEED) spd = SWARM_MAX_SPEED;
+									dx = rx * (spd / d);
+									dz = rz * (spd / d);
+									if (horde_on && spd > 0.0001f) {
+										float ax = dx, az = dz;
+										spaced_approach(i, dx, dz, spd, slot_tick, ax, az);
+										dx = ax; dz = az;
+									}
+								}
+							} else {
+								bool recov = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 2) != 0);
+								if (!recov) {
+									const float *sd = sw_data + sid * 6;
+									float sx = sd[0] + sd[2] * sw_fwd[i] + sd[4] * sw_side[i];
+									float sz = sd[1] + sd[3] * sw_fwd[i] + sd[5] * sw_side[i];
+									float tx = (sx - pos_x[i]) * SWARM_SLOT_GAIN;
+									float tz = (sz - pos_z[i]) * SWARM_SLOT_GAIN;
+									float tl2 = tx * tx + tz * tz;
+									if (tl2 > SWARM_MAX_SPEED * SWARM_MAX_SPEED) {
+										float s = SWARM_MAX_SPEED / std::sqrt(tl2);
+										tx *= s; tz *= s;
+									}
+									dx = tx; dz = tz;
+								}
+							}
+							steer_x[i] = dx;
+							steer_z[i] = dz;
+						} else {
+							dx = steer_x[i];
+							dz = steer_z[i];
+						}
+					}
+				} else {
+					// MID non-due standard walker (_continue_stride returns _lod_steer)
+					if (flow_live) {
+						dx = steer_x[i];
+						dz = steer_z[i];
+					} else {
+						steer_x[i] = 0.0f;
+						steer_z[i] = 0.0f;
+					}
+				}
+
+				if (!is_sw) {
+					if ((f & FLAG_CROWD_STEER) != 0) {
+						dx += sep_x[i];
+						dz += sep_z[i];
+					} else {
+						dx = 0.0f;
+						dz = 0.0f;
+					}
+				}
+
+				vel_x[i] = dx;
+				vel_z[i] = dz;
+				float nx = pos_x[i] + dx * move_dt;
+				float nz = pos_z[i] + dz * move_dt;
+				float py = pos_y[i];
+				float vy = vel_y[i];
+				float gy = sample_height(nx, nz);
+
+				if (is_sw) {
+					float hover = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 1) != 0) ? SWARM_HOVER_HIGH : SWARM_HOVER;
+					float t = SWARM_CLIMB * move_dt;
+					if (t > 1.0f) t = 1.0f;
+					float target_y = lerpf_c(py, gy + hover, t);
+					float min_y = gy + SWARM_HOVER;
+					float next_y = target_y > min_y ? target_y : min_y;
+					vy = (next_y - py) / (move_dt > 0.000001f ? move_dt : 0.000001f);
+					py = next_y;
+				} else if (is_hover_far) {
+					float gy0 = sample_height(pos_x[i], pos_z[i]);
+					float diff = gy0 + WINCH_HOVER - py;
+					vy = diff * WINCH_CLIMB;
+					py = py + diff * (1.0f - std::exp(-WINCH_CLIMB * move_dt));
+				} else {
+					float floor_y = gy + half_h[i];
+					if (vy > 0.0f || py > floor_y + 0.05f) {
+						vy -= GRAVITY * move_dt;
+						py += vy * move_dt;
+						if (py <= floor_y) {
+							py = floor_y;
+							vy = 0.0f;
+						}
+					} else {
+						py = floor_y;
+						vy = 0.0f;
+					}
+				}
+
+				pos_x[i] = nx; pos_y[i] = py; pos_z[i] = nz;
+				vel_y[i] = vy;
+				write_node_pos(obj, (f & FLAG_FLAT_PARENT) != 0, nx, py, nz);
+
+				if (is_sw && (f & FLAG_PROXIED) == 0 && (dx * dx + dz * dz) > 0.25f) {
+					GDVector3 rot{0.0f, std::atan2(dx, dz), 0.0f};
+					const void *a_rot[1] = { &rot };
+					g_api.ptrcall(g_api.mb_set_rotation, obj, a_rot, nullptr);
+				}
+
+				if ((f & FLAG_HAS_MOVE_IDX) != 0) {
+					int32_t ncx = floori_c(nx * INV_CELL);
+					int32_t ncz = floori_c(nz * INV_CELL);
+					if (ncx != spatial_cx[i] || ncz != spatial_cz[i]) {
+						spatial_cx[i] = ncx;
+						spatial_cz[i] = ncz;
+						push_evt(i, EVT_RELOCATE);
+					}
+				}
+
+				if (bid >= 0 && pslot >= 0 && bid < n_batches) {
+					if ((f & FLAG_FLAT_PARENT) != 0 && ((f & FLAG_CUSTOM_PROXY_XF) == 0 || (f & FLAG_STEERS_MESH) != 0)) {
+						float *ptr = get_batch_ptr(bid);
+						int64_t o = static_cast<int64_t>(pslot) * b_strides[bid];
+						if (ptr && o + 11 < local_lens[bid]) {
+							ptr[o + 3]  = nx;
+							ptr[o + 7]  = py;
+							ptr[o + 11] = nz;
+						}
+					} else {
+						push_evt(i, EVT_MM_CUSTOM);
+					}
+				}
+				continue;
+			}
+
+			push_evt(i, EVT_LOD_DUE);
+		}
+
+		// Commit modified PackedFloat32Arrays back into batch_bufs_arr
+		for (int64_t bid = 0; bid < n_batches; ++bid) {
+			if (batch_dirty_local[bid]) {
+				GDExtensionVariantPtr vp = g_api.array_index(&batch_bufs_arr, bid);
+				g_api.variant_destroy(vp);
+				g_api.to_var_pfa(vp, &local_bufs[bid]);
+				g_api.dtor_pfa(&local_bufs[bid]);
+				push_evt(static_cast<int32_t>(bid), EVT_BATCH_DIRTY);
+			}
+		}
+	}
+};
+
+// --- GDExtension class callbacks ---
+
+static GDExtensionObjectPtr horde_create(void * /*userdata*/, GDExtensionBool /*notify_postinit*/) {
+	GDExtensionObjectPtr obj = g_api.construct_obj3(&g_sn_parent);
+	auto *self = new HordeStepperNative();
+	g_api.object_set_instance(obj, &g_sn_class, self);
+	static const GDExtensionInstanceBindingCallbacks kCallbacks = { nullptr, nullptr, nullptr };
+	g_api.object_set_binding(obj, g_library, self, &kCallbacks);
+	return obj;
+}
+
+static void horde_free(void * /*userdata*/, GDExtensionClassInstancePtr p_instance) {
+	delete reinterpret_cast<HordeStepperNative *>(p_instance);
+}
+
+// Method 1: set_heightfield(heights, holes, under, half, cells, side, inv_step)
+static void call_set_heightfield(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 7) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	GDPackedArray h, holes, under;
+	double half = 0.0, inv_step = 0.5;
+	int64_t cells = 0, side = 0;
+	g_api.from_var_pfa(&h, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_pba(&holes, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_pfa(&under, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	g_api.from_var_float(&half, const_cast<GDExtensionVariantPtr>(p_args[3]));
+	g_api.from_var_int(&cells, const_cast<GDExtensionVariantPtr>(p_args[4]));
+	g_api.from_var_int(&side, const_cast<GDExtensionVariantPtr>(p_args[5]));
+	g_api.from_var_float(&inv_step, const_cast<GDExtensionVariantPtr>(p_args[6]));
+	self->set_heightfield(h, holes, under, static_cast<float>(half),
+		static_cast<int32_t>(cells), static_cast<int32_t>(side), static_cast<float>(inv_step));
+	g_api.dtor_pfa(&h);
+	g_api.dtor_pba(&holes);
+	g_api.dtor_pfa(&under);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 2: sync_slot(idx, node_id, mesh_id, tier, f19, i12)
+static void call_sync_slot(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 6) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0, nid = 0, mid = 0, tr = 0;
+	GDPackedArray f19, i12;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_int(&nid, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_int(&mid, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	g_api.from_var_int(&tr, const_cast<GDExtensionVariantPtr>(p_args[3]));
+	g_api.from_var_pfa(&f19, const_cast<GDExtensionVariantPtr>(p_args[4]));
+	g_api.from_var_pia(&i12, const_cast<GDExtensionVariantPtr>(p_args[5]));
+	if (idx >= 0 && builtin_size(g_api.pfa_size, &f19) >= 21 && builtin_size(g_api.pia_size, &i12) >= 12) {
+		self->sync_slot(static_cast<int32_t>(idx), static_cast<uint64_t>(nid),
+			static_cast<uint64_t>(mid), static_cast<uint8_t>(tr),
+			g_api.pfa_index_const(&f19, 0), g_api.pia_index_const(&i12, 0));
+	}
+	g_api.dtor_pfa(&f19);
+	g_api.dtor_pia(&i12);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 3: set_slot_rank(idx, rank)
+static void call_set_slot_rank(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 2) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0, rk = 0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_int(&rk, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	if (idx >= 0 && idx < self->cap) {
+		self->rank[idx] = static_cast<int32_t>(rk);
+	}
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 4: set_slot_sep(idx, sx, sz)
+static void call_set_slot_sep(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 3) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0;
+	double sx = 0.0, sz = 0.0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&sx, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_float(&sz, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	if (idx >= 0 && idx < self->cap) {
+		self->sep_x[idx] = static_cast<float>(sx);
+		self->sep_z[idx] = static_cast<float>(sz);
+	}
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 5: read_slot_flush(idx) -> PackedFloat32Array (15 floats, empty if clean)
+static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 1) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	GDPackedArray out;
+	g_api.ctor_pfa_default(&out, nullptr);
+	if (idx >= 0 && idx < self->cap && (self->clock_dirty[idx] || self->flash_dirty[idx])) {
+		builtin_resize(g_api.pfa_resize, &out, 17);
+		float *p = g_api.pfa_index(&out, 0);
+		p[0]  = static_cast<float>(self->last_tick[idx]);
+		p[1]  = self->pending_acc[idx];
+		p[2]  = self->bait_acc[idx];
+		p[3]  = self->flash[idx];
+		p[4]  = static_cast<float>(self->flash_dirty[idx]);
+		p[5]  = self->vel_x[idx];
+		p[6]  = self->vel_y[idx];
+		p[7]  = self->vel_z[idx];
+		p[8]  = self->steer_x[idx];
+		p[9]  = self->steer_z[idx];
+		p[10] = self->shoulder_x[idx];
+		p[11] = self->shoulder_z[idx];
+		p[12] = static_cast<float>(self->shoulder_tick[idx]);
+		p[13] = self->pos_x[idx];
+		p[14] = self->pos_y[idx];
+		p[15] = self->pos_z[idx];
+		p[16] = self->last_elapsed[idx];
+		self->pending_acc[idx] = 0.0f;
+		self->bait_acc[idx] = 0.0f;
+		self->clock_dirty[idx] = 0;
+		self->flash_dirty[idx] = 0;
+	}
+	g_api.to_var_pfa(r_ret, &out);
+	g_api.dtor_pfa(&out);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 6: read_slot_state(idx) -> PackedFloat32Array (9 floats: pos, vel, steer, last_elapsed)
+static void call_read_slot_state(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 1) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	GDPackedArray out;
+	g_api.ctor_pfa_default(&out, nullptr);
+	if (idx >= 0 && idx < self->cap) {
+		builtin_resize(g_api.pfa_resize, &out, 10);
+		float *p = g_api.pfa_index(&out, 0);
+		p[0] = self->pos_x[idx]; p[1] = self->pos_y[idx]; p[2] = self->pos_z[idx];
+		p[3] = self->vel_x[idx]; p[4] = self->vel_y[idx]; p[5] = self->vel_z[idx];
+		p[6] = self->steer_x[idx]; p[7] = self->steer_z[idx];
+		p[8] = self->last_elapsed[idx];
+		p[9] = self->flash[idx];
+	}
+	g_api.to_var_pfa(r_ret, &out);
+	g_api.dtor_pfa(&out);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 7: read_positions(count) -> PackedFloat32Array (3 * count: x,y,z)
+static void call_read_positions(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 1) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t count = 0;
+	g_api.from_var_int(&count, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	if (count > self->cap) count = self->cap;
+	if (count < 0) count = 0;
+	GDPackedArray out;
+	g_api.ctor_pfa_default(&out, nullptr);
+	if (count > 0) {
+		builtin_resize(g_api.pfa_resize, &out, count * 3);
+		float *p = g_api.pfa_index(&out, 0);
+		for (int64_t i = 0; i < count; ++i) {
+			p[i * 3]     = self->pos_x[i];
+			p[i * 3 + 1] = self->pos_y[i];
+			p[i * 3 + 2] = self->pos_z[i];
+		}
+	}
+	g_api.to_var_pfa(r_ret, &out);
+	g_api.dtor_pfa(&out);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 8: step_tick(count, tick_dt, slot_tick, horde_on, flow_live, bx, bz, ball_spd, flash_scale,
+//                     swarm_states, swarm_highs, swarm_data, batch_strides, batch_bufs) -> PackedInt32Array
+static void call_step_tick(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 14) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t count = 0, slot_tick = 0;
+	double tick_dt = 0.0, bx = 0.0, bz = 0.0, ball_spd = 0.0, flash_scale = 1.0;
+	GDExtensionBool horde_on = 0, flow_live = 0;
+	GDPackedArray sw_states, sw_highs, sw_data, b_strides;
+	GDArray batch_bufs;
+
+	g_api.from_var_int(&count, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&tick_dt, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_int(&slot_tick, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	g_api.from_var_bool(&horde_on, const_cast<GDExtensionVariantPtr>(p_args[3]));
+	g_api.from_var_bool(&flow_live, const_cast<GDExtensionVariantPtr>(p_args[4]));
+	g_api.from_var_float(&bx, const_cast<GDExtensionVariantPtr>(p_args[5]));
+	g_api.from_var_float(&bz, const_cast<GDExtensionVariantPtr>(p_args[6]));
+	g_api.from_var_float(&ball_spd, const_cast<GDExtensionVariantPtr>(p_args[7]));
+	g_api.from_var_float(&flash_scale, const_cast<GDExtensionVariantPtr>(p_args[8]));
+	g_api.from_var_pia(&sw_states, const_cast<GDExtensionVariantPtr>(p_args[9]));
+	g_api.from_var_pba(&sw_highs, const_cast<GDExtensionVariantPtr>(p_args[10]));
+	g_api.from_var_pfa(&sw_data, const_cast<GDExtensionVariantPtr>(p_args[11]));
+	g_api.from_var_pia(&b_strides, const_cast<GDExtensionVariantPtr>(p_args[12]));
+	g_api.from_var_arr(&batch_bufs, const_cast<GDExtensionVariantPtr>(p_args[13]));
+
+	self->step_tick(static_cast<int32_t>(count), static_cast<float>(tick_dt),
+		static_cast<int32_t>(slot_tick), horde_on != 0, flow_live != 0,
+		static_cast<float>(bx), static_cast<float>(bz), static_cast<float>(ball_spd), static_cast<float>(flash_scale),
+		sw_states, sw_highs, sw_data, b_strides, batch_bufs);
+
+	g_api.dtor_pia(&sw_states);
+	g_api.dtor_pba(&sw_highs);
+	g_api.dtor_pfa(&sw_data);
+	g_api.dtor_pia(&b_strides);
+	g_api.dtor_arr(&batch_bufs);
+
+	GDPackedArray out;
+	g_api.ctor_pia_default(&out, nullptr);
+	if (!self->events.empty()) {
+		builtin_resize(g_api.pia_resize, &out, static_cast<int64_t>(self->events.size()));
+		int32_t *p = g_api.pia_index(&out, 0);
+		std::memcpy(p, self->events.data(), self->events.size() * sizeof(int32_t));
+	}
+	g_api.to_var_pia(r_ret, &out);
+	g_api.dtor_pia(&out);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+static void reg_method(const char *name, GDExtensionClassMethodCall fn,
+		const std::vector<GDExtensionVariantType> &arg_types,
+		GDExtensionVariantType ret_type) {
+	GDStringName sn_name = make_sn(name);
+	GDStringName sn_empty = make_sn("");
+	GDString str_empty = make_str("");
+
+	std::vector<GDExtensionPropertyInfo> args_info(arg_types.size());
+	std::vector<GDExtensionClassMethodArgumentMetadata> args_meta(arg_types.size(), GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE);
+	std::vector<GDStringName> arg_names(arg_types.size());
+	for (size_t k = 0; k < arg_types.size(); ++k) {
+		char buf[16];
+		buf[0] = 'a'; buf[1] = static_cast<char>('0' + (k / 10)); buf[2] = static_cast<char>('0' + (k % 10)); buf[3] = '\0';
+		arg_names[k] = make_sn(buf);
+		args_info[k] = { arg_types[k], &arg_names[k], &sn_empty, 0, &str_empty, 0 };
+	}
+
+	GDExtensionPropertyInfo ret_info = { ret_type, &sn_empty, &sn_empty, 0, &str_empty, 0 };
+	GDExtensionClassMethodInfo mi = {};
+	mi.name = &sn_name;
+	mi.method_userdata = nullptr;
+	mi.call_func = fn;
+	mi.ptrcall_func = nullptr;
+	mi.method_flags = GDEXTENSION_METHOD_FLAGS_DEFAULT;
+	mi.has_return_value = (ret_type != GDEXTENSION_VARIANT_TYPE_NIL) ? 1 : 0;
+	mi.return_value_info = &ret_info;
+	mi.return_value_metadata = GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE;
+	mi.argument_count = static_cast<uint32_t>(arg_types.size());
+	mi.arguments_info = args_info.empty() ? nullptr : args_info.data();
+	mi.arguments_metadata = args_meta.empty() ? nullptr : args_meta.data();
+	mi.default_argument_count = 0;
+	mi.default_arguments = nullptr;
+
+	g_api.register_method(g_library, &g_sn_class, &mi);
+
+	for (auto &an : arg_names) g_api.dtor_sn(&an);
+	g_api.dtor_str(&str_empty);
+	g_api.dtor_sn(&sn_empty);
+	g_api.dtor_sn(&sn_name);
+}
+
+static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel p_level) {
+	if (p_level != GDEXTENSION_INITIALIZATION_SCENE) return;
+
+	g_sn_class = make_sn("HordeStepperNative");
+	g_sn_parent = make_sn("RefCounted");
+
+	// Cache engine MethodBinds (hashes verified via Godot 4.7.2 --dump-extension-api)
+	auto bind_mb = [](const char *cls, const char *mtd, int64_t hash) -> GDExtensionMethodBindPtr {
+		GDStringName c = make_sn(cls);
+		GDStringName m = make_sn(mtd);
+		GDExtensionMethodBindPtr mb = g_api.get_method_bind(&c, &m, hash);
+		g_api.dtor_sn(&c);
+		g_api.dtor_sn(&m);
+		return mb;
+	};
+	g_api.mb_is_phys_proc        = bind_mb("Node", "is_physics_processing", 36873697);
+	g_api.mb_set_notify_local    = bind_mb("Node3D", "set_notify_local_transform", 2586408642);
+	g_api.mb_set_position        = bind_mb("Node3D", "set_position", 3460891852);
+	g_api.mb_get_position        = bind_mb("Node3D", "get_position", 3360562783);
+	g_api.mb_set_global_position = bind_mb("Node3D", "set_global_position", 3460891852);
+	g_api.mb_get_global_position = bind_mb("Node3D", "get_global_position", 3360562783);
+	g_api.mb_set_rotation        = bind_mb("Node3D", "set_rotation", 3460891852);
+	g_api.mb_get_rotation        = bind_mb("Node3D", "get_rotation", 3360562783);
+	g_api.mb_is_on_floor         = bind_mb("CharacterBody3D", "is_on_floor", 36873697);
+
+	GDExtensionClassCreationInfo6 ci = {};
+	ci.is_virtual = 0;
+	ci.is_abstract = 0;
+	ci.is_exposed = 1;
+	ci.is_runtime = 1;
+	ci.create_instance_func = horde_create;
+	ci.free_instance_func = horde_free;
+	g_api.register_class6(g_library, &g_sn_class, &g_sn_parent, &ci);
+
+	reg_method("set_heightfield", call_set_heightfield, {
+		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("sync_slot", call_sync_slot, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("set_slot_rank", call_set_slot_rank, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("set_slot_sep", call_set_slot_sep, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("read_slot_flush", call_read_slot_flush, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+
+	reg_method("read_slot_state", call_read_slot_state, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+
+	reg_method("read_positions", call_read_positions, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+
+	reg_method("step_tick", call_step_tick, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_BOOL,
+		GDEXTENSION_VARIANT_TYPE_BOOL,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_ARRAY,
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+}
+
+static void deinitialize_level(void * /*userdata*/, GDExtensionInitializationLevel p_level) {
+	if (p_level != GDEXTENSION_INITIALIZATION_SCENE) return;
+	g_api.dtor_sn(&g_sn_class);
+	g_api.dtor_sn(&g_sn_parent);
+}
+
+} // namespace
+
+#if defined(_WIN32)
+#define HORDE_EXPORT __declspec(dllexport)
+#else
+#define HORDE_EXPORT __attribute__((visibility("default")))
+#endif
+
+extern "C" {
+
+HORDE_EXPORT GDExtensionBool horde_stepper_init(
+		GDExtensionInterfaceGetProcAddress p_get_proc_address,
+		GDExtensionClassLibraryPtr p_library,
+		GDExtensionInitialization *r_initialization) {
+	g_library = p_library;
+	auto load = [&](auto &fn, const char *name) {
+		fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(p_get_proc_address(name));
+	};
+
+	load(g_api.sn_new_latin1, "string_name_new_with_latin1_chars");
+	load(g_api.str_new_latin1, "string_new_with_latin1_chars");
+	load(g_api.get_destructor, "variant_get_ptr_destructor");
+	load(g_api.get_constructor, "variant_get_ptr_constructor");
+	load(g_api.get_builtin_method, "variant_get_ptr_builtin_method");
+	load(g_api.get_to_variant, "get_variant_from_type_constructor");
+	load(g_api.get_from_variant, "get_variant_to_type_constructor");
+	load(g_api.variant_destroy, "variant_destroy");
+	load(g_api.variant_get_type, "variant_get_type");
+	load(g_api.pfa_index, "packed_float32_array_operator_index");
+	load(g_api.pfa_index_const, "packed_float32_array_operator_index_const");
+	load(g_api.pf64_index_const, "packed_float64_array_operator_index_const");
+	load(g_api.pia_index, "packed_int32_array_operator_index");
+	load(g_api.pia_index_const, "packed_int32_array_operator_index_const");
+	load(g_api.pba_index_const, "packed_byte_array_operator_index_const");
+	load(g_api.array_index, "array_operator_index");
+	load(g_api.construct_obj3, "classdb_construct_object3");
+	load(g_api.get_method_bind, "classdb_get_method_bind");
+	load(g_api.register_class6, "classdb_register_extension_class6");
+	load(g_api.register_method, "classdb_register_extension_class_method");
+	load(g_api.object_set_instance, "object_set_instance");
+	load(g_api.object_set_binding, "object_set_instance_binding");
+	load(g_api.object_from_id, "object_get_instance_from_id");
+	load(g_api.ptrcall, "object_method_bind_ptrcall");
+
+	g_api.dtor_sn   = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME);
+	g_api.dtor_str  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_STRING);
+	g_api.dtor_arr  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_ARRAY);
+	g_api.dtor_pfa  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	g_api.dtor_pf64 = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
+	g_api.dtor_pia  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+	g_api.dtor_pba  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+
+	g_api.ctor_pfa_default = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, 0);
+	g_api.ctor_pia_default = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, 0);
+
+	GDStringName sn_size = make_sn("size");
+	GDStringName sn_resize = make_sn("resize");
+	g_api.arr_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_ARRAY, &sn_size, 3173160232);
+	g_api.pfa_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_size, 3173160232);
+	g_api.pfa_resize = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_resize, 848867239);
+	g_api.pf64_size  = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY, &sn_size, 3173160232);
+	g_api.pia_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_size, 3173160232);
+	g_api.pia_resize = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_resize, 848867239);
+	g_api.pba_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, &sn_size, 3173160232);
+	g_api.dtor_sn(&sn_size);
+	g_api.dtor_sn(&sn_resize);
+
+	g_api.to_var_bool  = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_BOOL);
+	g_api.to_var_int   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_INT);
+	g_api.to_var_float = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_FLOAT);
+	g_api.to_var_pfa   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	g_api.to_var_pia   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+
+	g_api.from_var_bool  = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_BOOL);
+	g_api.from_var_int   = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_INT);
+	g_api.from_var_float = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_FLOAT);
+	g_api.from_var_arr   = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_ARRAY);
+	g_api.from_var_pfa   = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	g_api.from_var_pf64  = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
+	g_api.from_var_pia   = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+	g_api.from_var_pba   = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+
+	r_initialization->initialize = initialize_level;
+	r_initialization->deinitialize = deinitialize_level;
+	r_initialization->userdata = nullptr;
+	r_initialization->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE;
+	return 1;
+}
+
+} // extern "C"

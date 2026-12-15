@@ -29,6 +29,25 @@ const FLAG_ON_FLOOR := EnemyBase.SOA_FLAG_ON_FLOOR
 const FLAG_PLAYER_TARGET := EnemyBase.SOA_FLAG_PLAYER_TARGET
 const FLAG_FLOW_LIVE := EnemyBase.SOA_FLAG_FLOW_LIVE
 const FLAG_HAS_MOVE_IDX := EnemyBase.SOA_FLAG_HAS_MOVE_IDX
+const FLAG_CUSTOM_MID := EnemyBase.SOA_FLAG_CUSTOM_MID
+const FLAG_HOVER_FAR := EnemyBase.SOA_FLAG_HOVER_FAR
+
+# Native C++ HordeStepperNative event codes (matched to native/horde_stepper/horde_stepper.cpp)
+const EVT_NEAR_NATIVE_DUE := 1
+const EVT_NEAR_DUE := 2
+const EVT_NEAR_SLOPE_FB := 3
+const EVT_SYNC_RATE := 4
+const EVT_LOD_DUE := 5
+const EVT_SWARM_DUE := 6
+const EVT_MID_CUSTOM := 7
+const EVT_CUSTOM_TARGET := 8
+const EVT_SOAKED := 9
+const EVT_FLASH_PAINT := 10
+const EVT_YAW_CUSTOM := 11
+const EVT_RELOCATE := 12
+const EVT_MM_CUSTOM := 13
+const EVT_BATCH_DIRTY := 14
+const EVT_NODE_DEAD := 15
 
 const FAR_SPEED := 4.5
 const GRAVITY := EnemyBase.GRAVITY
@@ -57,6 +76,15 @@ const NEAR_MAX_SLOPE := 1.7320508
 var _native_checked := false
 var _native_stepper: Object = null
 var native_disabled := false
+var _native_synced := false
+var _native_active := false
+var _hf_ground: Variant = null
+var _hf_stage := -1
+var _hf_ready := false
+var _sync_f := PackedFloat32Array()
+var _sync_i := PackedInt32Array()
+var _dirty_queue := PackedInt32Array()
+var _dirty_mark := PackedByteArray()
 
 # Persistent dense Structure-of-Arrays mob table (public so EnemyBase.soa_pull_into writes in 1 call)
 var count := 0
@@ -96,6 +124,8 @@ var spatial_cx := PackedInt32Array()
 var spatial_cz := PackedInt32Array()
 var swarm_id := PackedInt32Array()
 var wing_state := PackedInt32Array()
+var sw_fwd := PackedFloat32Array()
+var sw_side := PackedFloat32Array()
 var flash_dirty := PackedByteArray()
 var clock_dirty := PackedByteArray()
 
@@ -118,6 +148,8 @@ var _swarms: Array = []
 var _swarm_map: Dictionary = {}
 var _swarm_state := PackedInt32Array()
 var _swarm_high := PackedByteArray()
+var _swarm_data := PackedFloat32Array()
+var _last_ball_spd := 0.0
 
 # Per-tick staging buffers for bulk terrain.heights() and MultiMesh packing
 var _fast_idx := PackedInt32Array()
@@ -138,6 +170,14 @@ var _mid_indices := PackedInt32Array()
 
 func _init() -> void:
 	_cell_head.resize(HASH_BUCKETS)
+	_sync_f.resize(21)
+	_sync_i.resize(12)
+
+
+func mark_dirty(i: int) -> void:
+	if i >= 0 and i < _dirty_mark.size() and _dirty_mark[i] == 0:
+		_dirty_mark[i] = 1
+		_dirty_queue.append(i)
 
 
 func native_stepper() -> Object:
@@ -145,7 +185,7 @@ func native_stepper() -> Object:
 		return null
 	if not _native_checked:
 		_native_checked = true
-		if OS.get_environment("HORDE_NATIVE") == "0":
+		if OS.get_environment("HORDE_NATIVE") == "0" or "--horde-native=0" in OS.get_cmdline_user_args():
 			_native_stepper = null
 		elif ClassDB.class_exists(&"HordeStepperNative"):
 			_native_stepper = ClassDB.instantiate(&"HordeStepperNative")
@@ -170,11 +210,19 @@ func clear() -> void:
 	_swarm_map.clear()
 	_swarm_state.clear()
 	_swarm_high.clear()
+	_swarm_data.clear()
 	_mid_indices.clear()
 	_last_enemy_count = -1
 	_last_rank_tick = -100
 	_last_rank_ball = Vector3.INF
 	_grid_built_tick = -1
+	_native_synced = false
+	_native_active = false
+	_hf_ground = null
+	_hf_stage = -1
+	_hf_ready = false
+	_dirty_queue.clear()
+	_dirty_mark.fill(0)
 
 
 func _ensure_capacity(need: int) -> void:
@@ -218,11 +266,14 @@ func _ensure_capacity(need: int) -> void:
 	spatial_cz.resize(cap)
 	swarm_id.resize(cap)
 	wing_state.resize(cap)
+	sw_fwd.resize(cap)
+	sw_side.resize(cap)
 	flash_dirty.resize(cap)
 	clock_dirty.resize(cap)
 	_cell_next.resize(cap)
 	_cell_cx.resize(cap)
 	_cell_cz.resize(cap)
+	_dirty_mark.resize(cap)
 
 
 func _batch_index(buf: InstanceBuffer) -> int:
@@ -251,11 +302,32 @@ func _swarm_index(sw: Variant) -> int:
 	_swarm_map[sw] = idx
 	_swarm_state.append(0)
 	_swarm_high.append(0)
+	_swarm_data.resize((idx + 1) * 6)
 	return idx
 
 
 func flush_clocks_to(i: int, eb: EnemyBase) -> void:
 	if i < 0 or i >= count or nodes[i] != eb:
+		return
+	if _native_active and _native_stepper != null:
+		var fl: PackedFloat32Array = _native_stepper.call("read_slot_flush", i)
+		if not fl.is_empty():
+			pos_x[i] = fl[13]
+			pos_y[i] = fl[14]
+			pos_z[i] = fl[15]
+			vel_x[i] = fl[5]
+			vel_y[i] = fl[6]
+			vel_z[i] = fl[7]
+			steer_x[i] = fl[8]
+			steer_z[i] = fl[9]
+			shoulder_x[i] = fl[10]
+			shoulder_z[i] = fl[11]
+			shoulder_tick[i] = int(fl[12])
+			last_tick[i] = int(fl[0])
+			manual_frame[i] = int(fl[0])
+			flash[i] = fl[3]
+			eb.soa_apply_clocks(int(fl[0]), fl[1], fl[2], fl[3], fl[4] != 0.0,
+				fl[5], fl[6], fl[7], fl[8], fl[9], fl[10], fl[11], int(fl[12]))
 		return
 	if clock_dirty[i] == 0 and flash_dirty[i] == 0:
 		return
@@ -271,20 +343,80 @@ func flush_clocks_to(i: int, eb: EnemyBase) -> void:
 		shoulder_x[i], shoulder_z[i], shoulder_tick[i])
 
 
+func _push_slot_to_native(native: Object, i: int, eb: EnemyBase) -> void:
+	_sync_f[0] = pos_x[i]
+	_sync_f[1] = pos_y[i]
+	_sync_f[2] = pos_z[i]
+	_sync_f[3] = vel_x[i]
+	_sync_f[4] = vel_y[i]
+	_sync_f[5] = vel_z[i]
+	_sync_f[6] = steer_x[i]
+	_sync_f[7] = steer_z[i]
+	_sync_f[8] = sep_x[i]
+	_sync_f[9] = sep_z[i]
+	_sync_f[10] = shoulder_x[i]
+	_sync_f[11] = shoulder_z[i]
+	_sync_f[12] = half_h[i]
+	_sync_f[13] = radius[i]
+	_sync_f[14] = yaw[i]
+	_sync_f[15] = flash[i]
+	_sync_f[16] = flash_dur[i]
+	_sync_f[17] = flash_mix[i]
+	_sync_f[18] = flash_peak[i]
+	_sync_f[19] = sw_fwd[i]
+	_sync_f[20] = sw_side[i]
+	_sync_i[0] = flags[i]
+	_sync_i[1] = serial[i]
+	_sync_i[2] = rank[i]
+	_sync_i[3] = last_tick[i]
+	_sync_i[4] = manual_frame[i]
+	_sync_i[5] = shoulder_tick[i]
+	_sync_i[6] = proxy_slot[i]
+	_sync_i[7] = batch_id[i]
+	_sync_i[8] = spatial_cx[i]
+	_sync_i[9] = spatial_cz[i]
+	_sync_i[10] = swarm_id[i]
+	_sync_i[11] = wing_state[i]
+	var mesh := eb.soa_steers_mesh()
+	var mid := mesh.get_instance_id() if (mesh != null and is_instance_valid(mesh)) else 0
+	native.call("sync_slot", i, eb.get_instance_id(), mid, int(tier[i]), _sync_f, _sync_i)
+
+
 func _pull_node(i: int, eb: EnemyBase, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> void:
 	var f := eb.soa_pull_into(self, i, player_ref, flow_cb, uncloaked)
 	clock_dirty[i] = 0
 	flash_dirty[i] = 0
+	if i < _dirty_mark.size():
+		_dirty_mark[i] = 0
 	if (f & FLAG_PROXIED) != 0:
 		batch_id[i] = _batch_index(eb.soa_proxy_buffer())
 	else:
 		batch_id[i] = -1
 	if (f & FLAG_SWARM) != 0:
-		swarm_id[i] = _swarm_index(eb.get("swarm"))
+		var sw: Variant = eb.get("swarm")
+		swarm_id[i] = _swarm_index(sw)
 		wing_state[i] = -1
+		if sw != null:
+			var rows_arr: Array = sw.rows
+			var idx_in: int = int(eb.get("index"))
+			var row := 0
+			while row < rows_arr.size() and idx_in >= int(rows_arr[row]):
+				idx_in -= int(rows_arr[row])
+				row += 1
+			var in_row := int(rows_arr[mini(row, rows_arr.size() - 1)]) if not rows_arr.is_empty() else 1
+			var depth := float(rows_arr.size() - 1) * float(sw.ROW_GAP) * 0.5
+			sw_fwd[i] = depth - float(row) * float(sw.ROW_GAP)
+			sw_side[i] = (float(idx_in) - float(in_row - 1) * 0.5) * float(sw.SPACING)
+		else:
+			sw_fwd[i] = 0.0
+			sw_side[i] = 0.0
 	else:
 		swarm_id[i] = -1
 		wing_state[i] = -1
+		sw_fwd[i] = 0.0
+		sw_side[i] = 0.0
+	if _native_synced and _native_stepper != null:
+		_push_slot_to_native(_native_stepper, i, eb)
 
 
 func _build_spatial_grid(n: int) -> void:
@@ -582,6 +714,8 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 					sep_z[idx] = sep_v.y
 					eb.set_lod_separation(Vector3(sep_v.x, 0.0, sep_v.y))
 				eb.soa_dirty = false
+				if _native_synced and _native_stepper != null:
+					_native_stepper.call("set_slot_sep", idx, sep_x[idx], sep_z[idx])
 			var want_proxy: bool = horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing())
 			if want_proxy != eb.is_proxy_rendered():
 				eb.set_proxy_rendered(want_proxy)
@@ -613,7 +747,11 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	_rank_keys.clear()
 
 	if same_roster:
-		# In-place re-rank: ZERO redundant _pull_node calls for clean batched mobs!
+		# In-place re-rank: pull latest positions from native C++ table in 1 bulk call when active
+		var pos3 := PackedFloat32Array()
+		if _native_active and _native_stepper != null:
+			pos3 = _native_stepper.call("read_positions", count)
+		var has_pos3 := pos3.size() >= count * 3
 		for i in count:
 			var eb := nodes[i]
 			var f := flags[i]
@@ -625,6 +763,11 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 				pos_x[i] = p.x
 				pos_y[i] = p.y
 				pos_z[i] = p.z
+			elif has_pos3:
+				var o3 := i * 3
+				pos_x[i] = pos3[o3]
+				pos_y[i] = pos3[o3 + 1]
+				pos_z[i] = pos3[o3 + 2]
 			var dx := pos_x[i] - bx
 			var dy := pos_y[i] - by
 			var dz := pos_z[i] - bz
@@ -640,6 +783,10 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			if is_instance_valid(old_eb):
 				flush_clocks_to(i, old_eb)
 				old_eb.soa_unbind()
+		_native_synced = false
+		_native_active = false
+		_dirty_queue.clear()
+		_dirty_mark.fill(0)
 		out_candidates.clear()
 		out_plated.clear()
 		_node_to_idx.clear()
@@ -730,7 +877,10 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		if tier_changed or eb.soa_dirty:
 			_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
 		else:
-			rank[idx] = rank_now
+			if rank[idx] != rank_now:
+				rank[idx] = rank_now
+				if _native_synced and _native_stepper != null:
+					_native_stepper.call("set_slot_rank", idx, rank_now)
 
 
 func step_batch_direct(candidates: Array, tick_dt: float, slot_tick: int,
@@ -751,6 +901,7 @@ func step_batch_direct(candidates: Array, tick_dt: float, slot_tick: int,
 	_swarm_map.clear()
 	_swarm_state.clear()
 	_swarm_high.clear()
+	_swarm_data.clear()
 	_ensure_capacity(n)
 	var w := 0
 	for idx in n:
@@ -784,7 +935,38 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	var n := count
 	if n == 0:
 		return
-	# 1. Refresh ONLY genuinely dirty entries (never re-pull clean native NEAR mobs)
+	# 1. Step unique Swarm racks ONCE per rack per tick (shared by Option A and Option B)
+	var n_swarms := _swarms.size()
+	_last_ball_spd = 0.0
+	if n_swarms > 0:
+		if player_ref != null and player_ref.has_method("planar_velocity"):
+			_last_ball_spd = (player_ref.planar_velocity() as Vector3).length()
+		for s in n_swarms:
+			var sw: Variant = _swarms[s]
+			if sw != null:
+				if flow_live and sw.step_due(slot_tick):
+					sw.step(tick_dt, ball_pos, _last_ball_spd)
+				_swarm_state[s] = int(sw.state)
+				_swarm_high[s] = (1 if sw.flying_high() else 0) | (2 if sw.recovering() else 0)
+				var ctr: Vector3 = sw.centre
+				var fac: Vector3 = sw.facing
+				var side_v := fac.cross(Vector3.UP).normalized()
+				var s6 := s * 6
+				_swarm_data[s6] = ctr.x
+				_swarm_data[s6 + 1] = ctr.z
+				_swarm_data[s6 + 2] = fac.x
+				_swarm_data[s6 + 3] = fac.z
+				_swarm_data[s6 + 4] = side_v.x
+				_swarm_data[s6 + 5] = side_v.z
+
+	# 2. Option B fast path: native C++ GDExtension hot-loop stepper (before O(N) GDScript scan!)
+	var native := native_stepper()
+	if native != null and not direct_mode:
+		if _step_native(native, tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash):
+			return
+	_native_active = false
+
+	# 3. Option A pure-GDScript path: refresh dirty entries + build flat spatial grid
 	var need_grid := false
 	for i in n:
 		var eb := nodes[i]
@@ -797,30 +979,9 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 		if (f & FLAG_ALIVE) != 0 and (f & FLAG_FROZEN) == 0 and tier[i] == EnemyBase.LodTier.FAR and (f & FLAG_SWARM) == 0 and horde_on:
 			need_grid = true
 
-	# 2. Step unique Swarm racks ONCE per rack per tick (not once per drone)
-	var n_swarms := _swarms.size()
-	if n_swarms > 0:
-		var ball_spd := 0.0
-		if player_ref != null and player_ref.has_method("planar_velocity"):
-			ball_spd = (player_ref.planar_velocity() as Vector3).length()
-		for s in n_swarms:
-			var sw: Variant = _swarms[s]
-			if sw != null:
-				if flow_live and sw.step_due(slot_tick):
-					sw.step(tick_dt, ball_pos, ball_spd)
-				_swarm_state[s] = int(sw.state)
-				_swarm_high[s] = 1 if sw.flying_high() else 0
-
-	# 3. Build flat spatial grid once if any FAR walker needs crowd steering
 	if need_grid:
 		_build_spatial_grid(n)
 		_grid_built_tick = slot_tick
-
-	# 4. Option B hook: native C++ GDExtension hot-loop stepper (when available)
-	var native := native_stepper()
-	if native != null and not direct_mode:
-		if _step_native(native, tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash):
-			return
 
 	_fast_idx.clear()
 	_fast_dt.clear()
@@ -1074,7 +1235,7 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			elif mode == 2:
 				# Exact swarm_remnant hover integration (matched to swarm_remnant.gd:_apply_hover)
 				var sid := swarm_id[i]
-				var hover := SWARM_HOVER_HIGH if (sid >= 0 and _swarm_high[sid] != 0) else SWARM_HOVER
+				var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
 				var target_y := lerpf(py, gy + hover, minf(1.0, SWARM_CLIMB * move_dt))
 				py = maxf(target_y, gy + SWARM_HOVER)
 				vy = (py - _fast_base_y[k]) / maxf(move_dt, 0.000001)
@@ -1184,8 +1345,308 @@ func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 		flash_dirty[i] = 0
 
 
-func _step_native(_native: Object, _tick_dt: float, _slot_tick: int, _horde_on: bool,
-		_player_ref: Variant, _ball_pos: Vector3, _flow_cb: Callable, _flow_live: bool,
-		_uncloaked: bool, _ground_ref: Variant, _spatial_hash: RefCounted) -> bool:
-	# Wired in Option B commit when HordeStepperNative GDExtension is built.
-	return false
+func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
+	if ground_ref == null:
+		_hf_ready = false
+		return false
+	var terr: Variant = ground_ref
+	if not terr.has_method("stage_floor_parts"):
+		var gctx: Variant = ground_ref.get("ctx")
+		if gctx == null:
+			_hf_ready = false
+			return false
+		var gflow: Variant = gctx.get("flow")
+		if gflow != null and bool(gflow.get("in_arena")):
+			_hf_ready = false
+			return false
+		terr = gctx.get("terrain")
+		if terr == null or not terr.has_method("stage_floor_parts"):
+			_hf_ready = false
+			return false
+	var ov: Variant = terr.get("overlays")
+	if ov is Array and not (ov as Array).is_empty():
+		_hf_ready = false
+		return false
+	var stg := int(terr.get("stage"))
+	if _hf_ready and terr == _hf_ground and stg == _hf_stage:
+		return true
+	var parts: Dictionary = terr.stage_floor_parts(stg, false)
+	var roofs: Array = parts.get("roofs", [])
+	if not roofs.is_empty():
+		_hf_ready = false
+		return false
+	var h_arr: PackedFloat32Array = parts.get("heights", PackedFloat32Array())
+	if h_arr.is_empty():
+		_hf_ready = false
+		return false
+	var holes: PackedByteArray = parts.get("holes", PackedByteArray())
+	var under: PackedFloat32Array = parts.get("under", PackedFloat32Array())
+	var park_side := int(terr.PARK_SIDE)
+	var half: float
+	var cells: int
+	var side: int
+	if h_arr.size() == park_side * park_side:
+		half = float(terr.PARK_HALF)
+		cells = int(terr.PARK_CELLS)
+		side = park_side
+	else:
+		half = float(terr.HALF)
+		cells = int(terr.CELLS)
+		side = int(terr.SIDE)
+	var inv_step := float(terr.INV_STEP)
+	native.call("set_heightfield", h_arr, holes, under, half, cells, side, inv_step)
+	_hf_ground = terr
+	_hf_stage = stg
+	_hf_ready = true
+	return true
+
+
+func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool,
+		player_ref: Variant, ball_pos: Vector3, flow_cb: Callable, flow_live: bool,
+		uncloaked: bool, ground_ref: Variant, spatial_hash: RefCounted) -> bool:
+	if not _ensure_native_heightfield(native, ground_ref):
+		return false
+	var n := count
+	if not _native_synced:
+		for i in n:
+			var eb := nodes[i]
+			if is_instance_valid(eb):
+				if eb.soa_dirty:
+					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+				else:
+					_push_slot_to_native(native, i, eb)
+		_dirty_queue.clear()
+		_dirty_mark.fill(0)
+		_native_synced = true
+	elif not _dirty_queue.is_empty():
+		var dq := _dirty_queue
+		_dirty_queue = PackedInt32Array()
+		for k in dq.size():
+			var idx := dq[k]
+			if idx >= 0 and idx < _dirty_mark.size():
+				_dirty_mark[idx] = 0
+			if idx >= 0 and idx < n:
+				var eb := nodes[idx]
+				if is_instance_valid(eb) and eb.soa_dirty:
+					_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
+
+	_native_active = true
+	var n_batches := _batches.size()
+	for b_idx in n_batches:
+		_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer()
+		_batch_dirty[b_idx] = 0
+
+	var flash_scale := FlashGuard.WHITE_SHARE if FlashGuard.on else 1.0
+	EnemyBase.soa_syncing = true
+	var ev: PackedInt32Array = native.call("step_tick", n, tick_dt, slot_tick, horde_on, flow_live,
+		ball_pos.x, ball_pos.z, _last_ball_spd, flash_scale, _swarm_state, _swarm_high, _swarm_data, _batch_strides, _batch_bufs)
+	EnemyBase.soa_syncing = false
+
+	# First mark dirty batches and return ALL MultiMesh buffers before running any GDScript callbacks
+	var ev_len := ev.size()
+	var k := 0
+	while k + 1 < ev_len:
+		if ev[k + 1] == EVT_BATCH_DIRTY:
+			var bid := ev[k]
+			if bid >= 0 and bid < n_batches:
+				_batch_dirty[bid] = 1
+		k += 2
+	for b_idx in n_batches:
+		var buf: PackedFloat32Array = _batch_bufs[b_idx]
+		_batch_bufs[b_idx] = null
+		_batches[b_idx].return_raw_buffer(buf, _batch_dirty[b_idx] != 0)
+		_batch_dirty[b_idx] = 0
+
+	# Process the small set of non-standard / due / fallback events (~5-15 per tick)
+	var extra_mm_dirty := false
+	k = 0
+	while k + 1 < ev_len:
+		var i := ev[k]
+		var code := ev[k + 1]
+		k += 2
+		if code == EVT_BATCH_DIRTY or i < 0 or i >= n:
+			continue
+		var eb := nodes[i]
+		if code == EVT_NODE_DEAD or not is_instance_valid(eb):
+			flags[i] = 0
+			continue
+		match code:
+			EVT_NEAR_NATIVE_DUE:
+				eb.step_near_due(tick_dt, slot_tick)
+				if eb.soa_dirty:
+					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			EVT_NEAR_DUE:
+				eb.step_near_due(tick_dt, slot_tick)
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			EVT_NEAR_SLOPE_FB:
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				flush_clocks_to(i, eb)
+				if st.size() >= 6:
+					eb.soa_fallback_near_slide(tick_dt, Vector3(st[3], 0.0, st[5]))
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			EVT_SYNC_RATE:
+				eb.soa_sync_rate()
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			EVT_LOD_DUE, EVT_CUSTOM_TARGET:
+				eb.step_lod_due(tick_dt, slot_tick)
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			EVT_SWARM_DUE:
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				if st.size() >= 3:
+					pos_x[i] = st[0]
+					pos_y[i] = st[1]
+					pos_z[i] = st[2]
+				var is_far := tier[i] == EnemyBase.LodTier.FAR
+				var lt := last_tick[i]
+				var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
+				var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
+				var move_dt := elapsed if is_far else tick_dt
+				var sv := eb.soa_step_swarm_stride(move_dt, flow_live)
+				var sid := swarm_id[i]
+				var sw_st := _swarm_state[sid] if sid >= 0 else -1
+				steer_x[i] = sv.x
+				steer_z[i] = sv.z
+				vel_x[i] = sv.x
+				vel_z[i] = sv.z
+				wing_state[i] = sw_st
+				last_tick[i] = slot_tick
+				manual_frame[i] = slot_tick
+				var nx := pos_x[i] + sv.x * move_dt
+				var nz := pos_z[i] + sv.z * move_dt
+				var gy: float = ground_ref.height(nx, nz)
+				var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
+				var py := maxf(lerpf(pos_y[i], gy + hover, minf(1.0, SWARM_CLIMB * move_dt)), gy + SWARM_HOVER)
+				vel_y[i] = (py - pos_y[i]) / maxf(move_dt, 0.000001)
+				pos_x[i] = nx
+				pos_y[i] = py
+				pos_z[i] = nz
+				var f := flags[i]
+				EnemyBase.soa_syncing = true
+				eb.set_notify_local_transform(false)
+				if (f & FLAG_FLAT_PARENT) != 0:
+					eb.position = Vector3(nx, py, nz)
+				else:
+					eb.global_position = Vector3(nx, py, nz)
+				eb.set_notify_local_transform(true)
+				EnemyBase.soa_syncing = false
+				if (f & FLAG_PROXIED) == 0 and sv.x * sv.x + sv.z * sv.z > 0.25:
+					eb.rotation.y = atan2(sv.x, sv.z)
+				if (f & FLAG_HAS_MOVE_IDX) != 0 and spatial_hash != null:
+					var ncx := floori(nx * INV_CELL)
+					var ncz := floori(nz * INV_CELL)
+					if ncx != spatial_cx[i] or ncz != spatial_cz[i]:
+						spatial_cx[i] = ncx
+						spatial_cz[i] = ncz
+						spatial_hash.relocate(eb)
+				var bid := batch_id[i]
+				var pslot := proxy_slot[i]
+				if bid >= 0 and pslot >= 0:
+					_batches[bid].write_slot_pos_only(pslot, nx, py, nz)
+					_batch_dirty[bid] = 1
+					extra_mm_dirty = true
+				eb.soa_record_step(slot_tick, elapsed, not is_far)
+				_push_slot_to_native(native, i, eb)
+			EVT_MID_CUSTOM:
+				var sv := eb.soa_step_mid_stride(tick_dt)
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				if st.size() >= 6:
+					pos_x[i] = st[0]
+					pos_y[i] = st[1]
+					pos_z[i] = st[2]
+					vel_y[i] = st[4]
+				var lt := last_tick[i]
+				var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
+				var elapsed := minf(float(ticks) * tick_dt, 0.30)
+				var f := flags[i]
+				var dx := (sv.x + sep_x[i]) if (f & FLAG_CROWD_STEER) != 0 else 0.0
+				var dz := (sv.z + sep_z[i]) if (f & FLAG_CROWD_STEER) != 0 else 0.0
+				steer_x[i] = sv.x
+				steer_z[i] = sv.z
+				vel_x[i] = dx
+				vel_z[i] = dz
+				last_tick[i] = slot_tick
+				manual_frame[i] = slot_tick
+				var nx := pos_x[i] + dx * tick_dt
+				var nz := pos_z[i] + dz * tick_dt
+				var gy: float = ground_ref.height(nx, nz)
+				var floor_y := gy + half_h[i]
+				var py := pos_y[i]
+				var vy := vel_y[i]
+				if vy > 0.0 or py > floor_y + 0.05:
+					vy -= GRAVITY * tick_dt
+					py += vy * tick_dt
+					if py <= floor_y:
+						py = floor_y
+						vy = 0.0
+				else:
+					py = floor_y
+					vy = 0.0
+				pos_x[i] = nx
+				pos_y[i] = py
+				pos_z[i] = nz
+				vel_y[i] = vy
+				EnemyBase.soa_syncing = true
+				eb.set_notify_local_transform(false)
+				if (f & FLAG_FLAT_PARENT) != 0:
+					eb.position = Vector3(nx, py, nz)
+				else:
+					eb.global_position = Vector3(nx, py, nz)
+				eb.set_notify_local_transform(true)
+				EnemyBase.soa_syncing = false
+				if (f & FLAG_HAS_MOVE_IDX) != 0 and spatial_hash != null:
+					var ncx := floori(nx * INV_CELL)
+					var ncz := floori(nz * INV_CELL)
+					if ncx != spatial_cx[i] or ncz != spatial_cz[i]:
+						spatial_cx[i] = ncx
+						spatial_cz[i] = ncz
+						spatial_hash.relocate(eb)
+				var bid := batch_id[i]
+				var pslot := proxy_slot[i]
+				if bid >= 0 and pslot >= 0:
+					_batches[bid].write_slot_pos_only(pslot, nx, py, nz)
+					_batch_dirty[bid] = 1
+					extra_mm_dirty = true
+				eb.soa_record_step(slot_tick, elapsed, true)
+				_push_slot_to_native(native, i, eb)
+			EVT_SOAKED:
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				if st.size() >= 9 and not eb.soa_tick_soaked(st[8]):
+					flags[i] = flags[i] & ~FLAG_SOAKED
+					_push_slot_to_native(native, i, eb)
+			EVT_FLASH_PAINT:
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				if st.size() >= 10:
+					eb.soa_set_flash_and_paint(st[9])
+			EVT_YAW_CUSTOM:
+				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				var mesh := eb.soa_steers_mesh()
+				if st.size() >= 6 and mesh != null and is_instance_valid(mesh):
+					var local_v := eb.global_basis.transposed() * Vector3(st[3], 0.0, st[5])
+					var next_yaw := atan2(-local_v.x, -local_v.z)
+					if absf(angle_difference(mesh.rotation.y, next_yaw)) > 0.025:
+						mesh.rotation.y = next_yaw
+						eb.soa_set_far_yaw(next_yaw)
+						var bid := batch_id[i]
+						var pslot := proxy_slot[i]
+						if bid >= 0 and pslot >= 0:
+							_batches[bid].write_slot_transform_deferred(pslot, eb.proxy_transform())
+							_batch_dirty[bid] = 1
+							extra_mm_dirty = true
+			EVT_RELOCATE:
+				if spatial_hash != null:
+					spatial_hash.relocate(eb)
+			EVT_MM_CUSTOM:
+				var bid := batch_id[i]
+				var pslot := proxy_slot[i]
+				if bid >= 0 and pslot >= 0:
+					var xf: Transform3D = eb.proxy_transform() if (flags[i] & FLAG_CUSTOM_PROXY_XF) != 0 else eb.global_transform
+					_batches[bid].write_slot_transform_deferred(pslot, xf)
+					_batch_dirty[bid] = 1
+					extra_mm_dirty = true
+
+	if extra_mm_dirty:
+		for b_idx in n_batches:
+			if _batch_dirty[b_idx] != 0:
+				_batches[b_idx].flush()
+				_batch_dirty[b_idx] = 0
+	return true

@@ -52,6 +52,8 @@ const SOA_FLAG_ON_FLOOR := 1 << 21
 const SOA_FLAG_PLAYER_TARGET := 1 << 22
 const SOA_FLAG_FLOW_LIVE := 1 << 23
 const SOA_FLAG_HAS_MOVE_IDX := 1 << 24
+const SOA_FLAG_CUSTOM_MID := 1 << 25
+const SOA_FLAG_HOVER_FAR := 1 << 26
 const ARRIVAL_RAY_INTERVAL_TICKS := 6
 const OUTLINE_CULL_DIST_M := 70.0
 
@@ -296,9 +298,14 @@ var _hitstop_frozen := false
 var _proxy: InstanceBuffer
 var proxy_slot := -1
 var _has_proxy_transform_method := false
+var _has_custom_mid_stride := false
 var _flat_parent := false
 var _far_yaw_cached := INF
-var soa_dirty := true
+var soa_dirty := true:
+	set(v):
+		soa_dirty = v
+		if v and _soa_owner != null and _soa_idx >= 0:
+			_soa_owner.call("mark_dirty", _soa_idx)
 var _soa_owner: RefCounted = null
 var _soa_idx := -1
 static var soa_syncing := false
@@ -627,6 +634,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
 	_has_proxy_transform_method = has_method("proxy_transform")
+	_has_custom_mid_stride = _is_custom_mid_script(get_script())
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
@@ -1232,6 +1240,7 @@ func reset_for_pool() -> void:
 	soa_dirty = true
 	_has_phys_proc = has_method("_physics_process")
 	_has_proxy_transform_method = has_method("proxy_transform")
+	_has_custom_mid_stride = _is_custom_mid_script(get_script())
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
@@ -2300,6 +2309,12 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_FLOW_LIVE
 	if _movement_index != null:
 		f |= SOA_FLAG_HAS_MOVE_IDX
+	if _has_custom_mid_stride:
+		f |= SOA_FLAG_CUSTOM_MID
+	if not _dead and not _hitstop_frozen and not _is_priority and _lod_mode == LodStepMode.BATCHED \
+			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and kind == "winch_drone" \
+			and get_script() != null and (get_script() as Script).resource_path == "res://src/combat/winch_drone.gd":
+		f |= SOA_FLAG_HOVER_FAR
 	return f
 
 
@@ -2611,6 +2626,15 @@ func set_proxy_rendered(proxied: bool) -> void:
 	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
 		_elite_cue.visible = want_vis
 	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy) or _lod_mode == LodStepMode.BATCHED)
+
+
+static func _is_custom_mid_script(script: Script) -> bool:
+	var cur := script
+	while cur != null:
+		if cur.resource_path == "res://src/combat/counter.gd":
+			return true
+		cur = cur.get_base_script()
+	return false
 
 
 static func _is_standard_far_script(script: Script) -> bool:
