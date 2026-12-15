@@ -153,6 +153,8 @@ var _zaps: Array[Dictionary] = []
 var _shard_pool: Array[MeshInstance3D] = []
 var _puff_pool: Array[MeshInstance3D] = []
 var _zap_pool: Array[MeshInstance3D] = []
+var _fx_lists := [_shards, _puffs, _zaps]
+var _fx_pools := [_shard_pool, _puff_pool, _zap_pool]
 var _preview_pool: Array[MeshInstance3D] = []
 var _zone_pool: Array[MeshInstance3D] = []
 var _slab_pool: Array[Dictionary] = []
@@ -1565,13 +1567,17 @@ static func wave_form(element: String, color: Color) -> float:
 func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void:
 	_evict_puffs()
 	var node := _acquire_puff()
-	node.mesh = _flash_ring_mesh()
 	if _wave_material == null:
 		_wave_material = _fx_material(WAVE_SHADER)
-	node.material_override = _wave_material
+	if node.material_override != _wave_material:
+		node.mesh = _flash_ring_mesh()
+		node.material_override = _wave_material
 	var first := element.get_slice("+", 0)
 	var second := element.get_slice("+", 1) if element.contains("+") else first
 	var main := wave_form(first, color)
+	if first == second and radius > 2.0 and radius < 6.0 and not MotionPrefs.reduced_motion:
+		radius *= 0.68
+		color.a *= 0.64
 	var tint := Color(color, FlashGuard.info(color.a))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
 	node.set_instance_shader_parameter(&"wave", tint)
@@ -1842,17 +1848,22 @@ func _aim_field(fusion: Dictionary, target: Node3D) -> void:
 func _grind(fusion: Dictionary) -> void:
 	fusion["beat"] = fusion["interval"]
 	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
-	var struck := 0
-	for enemy in _in_area(fusion):
-		if struck >= cap:
-			break
-		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
-		if struck == 0:
-			_aim_field(fusion, enemy)
-		_fusion_strike(enemy, dmg)
-		struck += 1
-	if struck == 0:
+	var victims := _in_area(fusion)
+	var count := mini(cap, victims.size())
+	if count > 0:
+		var next := 0
+		for index in count:
+			if victims[index].get_instance_id() == fusion.get("last_focus", 0):
+				next = (index + 1) % count
+				break
+		fusion["last_focus"] = victims[next].get_instance_id()
+		_aim_field(fusion, victims[next])
+	else:
 		_aim_field(fusion, null)
+	for index in count:
+		var enemy: Node3D = victims[index]
+		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
+		_fusion_strike(enemy, dmg)
 
 
 func _hold(enemy: Node3D, seconds: float) -> void:
@@ -2065,11 +2076,9 @@ func _process(delta: float) -> void:
 			var node: MeshInstance3D = zone["node"]
 			if is_instance_valid(node):
 				node.rotation.y = 0.0 if MotionPrefs.reduced_motion else _flicker * 0.72
-	var lists := [_shards, _puffs, _zaps]
-	var pools := [_shard_pool, _puff_pool, _zap_pool]
 	for li in 3:
-		var list: Array[Dictionary] = lists[li]
-		var pool: Array[MeshInstance3D] = pools[li]
+		var list: Array[Dictionary] = _fx_lists[li]
+		var pool: Array[MeshInstance3D] = _fx_pools[li]
 		var i: int = list.size() - 1
 		while i >= 0:
 			var fx: Dictionary = list[i]

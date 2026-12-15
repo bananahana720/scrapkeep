@@ -57,7 +57,8 @@ void vertex() {
         VERTEX = mix(root, end, along);
         VERTEX.y += arch * 3.25;
         VERTEX.xy += across * (kink * arch + side * (0.11 + 0.15 * arch));
-        strength *= beat * step(0.001, dot(strike, strike));
+        float front = (1.0 - beat) * 2.4 + 0.28;
+        strength *= beat * step(0.001, dot(strike, strike)) * smoothstep(along - 0.2, along, front);
     }
 }
 
@@ -74,6 +75,7 @@ void fragment() {
 
 var _mesh: ArrayMesh
 var _material := ShaderMaterial.new()
+var _focus := Vector4.INF
 
 
 func _init() -> void:
@@ -92,7 +94,9 @@ func _init() -> void:
 
 
 func focus(ball: Vector4) -> void:
-	_material.set_shader_parameter(&"focus_ball", ball)
+	if ball != _focus:
+		_focus = ball
+		_material.set_shader_parameter(&"focus_ball", ball)
 
 
 func light(node: MeshInstance3D, forms: Vector2, primary: Color, secondary: Color) -> void:

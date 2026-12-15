@@ -155,17 +155,28 @@ func _check_relay(hz: int) -> void:
 			checks.check("bolt departs from firing side" + suffix, relay.visible and launch.x < CENTER.x - 1.6 and (launch + relay.get_instance_shader_parameter(&"span")).is_equal_approx(anchor))
 			first.free()
 			second.free()
+		elif tick == roundi(hz * 0.24):
+			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
+			if plant:
+				impact.y = 1.0
+			checks.check("white contact precedes fracture" + suffix, impact.x > 0.85 and impact.y == 0.0)
 		elif tick == roundi(hz * 0.27):
 			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
 			if plant:
 				relay.global_position = center
 			checks.check("impact holds in world space before jumping" + suffix, relay.visible and relay.global_position.is_equal_approx(launch) and beat.x == 1.0 and beat.y > 0.0)
+		elif tick == roundi(hz * 0.31):
+			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
+			checks.check("fracture outlasts white core" + suffix, impact.x == 0.0 and impact.y > 0.5 and impact.z < 1.5)
 		elif tick == roundi(hz * 0.41):
 			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
 			checks.check("second hop skips duplicates and keeps both contacts" + suffix, relay.visible and relay.global_position.is_equal_approx(anchor) and (relay.global_position + relay.get_instance_shader_parameter(&"span")).is_equal_approx(destination) and beat.x < 1.0)
 			if plant:
 				left.scale *= 1.4
 			checks.check("vane recovers before second impact" + suffix, left.scale.abs().is_equal_approx(right.scale.abs()) and left.get_instance_shader_parameter(&"drive").y < 0.3)
+		elif tick == roundi(hz * 0.56):
+			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
+			checks.check("chain owns the wide pulse" + suffix, impact.z > 2.0 and impact.y > 0.5)
 		elif tick == roundi(hz * 0.63):
 			if plant:
 				relay.visible = true
@@ -178,6 +189,17 @@ func _check_relay(hz: int) -> void:
 	if not plant:
 		events.stage_content_cleared.emit("reset")
 	checks.check("stage clear cancels live hop" + suffix, not relay.visible)
+	events.stage_content_cleared.emit("reset")
+	if not plant:
+		events.evolution_fired.emit("cross_split")
+	events.active_fired.emit("lift_pulse", CENTER, 1)
+	events.enemy_struck.emit(rig, "arc", 1.0)
+	for tick in roundi(0.23 * hz):
+		rig.step(1.0 / hz, CENTER, Basis.IDENTITY, 0.0)
+	checks.check("fused clears before launch" + suffix, not relay.visible)
+	rig.step(0.08, CENTER, Basis.IDENTITY, 0.0)
+	checks.check("post-fusion bolt in flight" + suffix, relay.visible and relay.get_instance_shader_parameter(&"beat").x < 1.0)
+	events.stage_content_cleared.emit("reset")
 	MotionPrefs.reduced_motion = not plant
 	events.active_fired.emit("glass_lance", CENTER, 1)
 	events.enemy_struck.emit(rig, "lance", 1.0)
@@ -231,6 +253,9 @@ func _check_dynamo(hz: int) -> void:
 	root.add_child(target)
 	target.add_to_group("enemy")
 	target.global_position = CENTER
+	var other := Node3D.new()
+	root.add_child(other)
+	other.global_position = CENTER + Vector3.LEFT
 	field.touch(target, "arc")
 	var fusion := field.touch(target, "heat")
 	var zone: MeshInstance3D = fusion.preview
@@ -246,6 +271,8 @@ func _check_dynamo(hz: int) -> void:
 				zone.set_instance_shader_parameter(&"forms", Vector2.ONE)
 			checks.check("lead ring becomes two live crests" + suffix, zone.mesh != ring and zone.get_instance_shader_parameter(&"forms") == Vector2(1, 3) and zone.get_instance_shader_parameter(&"cycle").y > 0.95)
 			target.global_position += Vector3.RIGHT * 2.0
+			if not plant:
+				other.add_to_group("enemy")
 		elif tick == roundi(0.66 * hz):
 			if plant:
 				zone.set_instance_shader_parameter(&"strike", strike + Vector3.RIGHT * 2.0)
@@ -257,12 +284,13 @@ func _check_dynamo(hz: int) -> void:
 				events.boosted.emit(Vector3.BACK)
 				rig.step(0.16, CENTER, Basis.IDENTITY, 0.0)
 			var end := zone.global_position + Vector3(zone.get_instance_shader_parameter(&"strike"))
-			checks.check("remote field retargets on the next beat" + suffix, zone.global_position == origin and end.is_equal_approx(target.global_position + Vector3.UP * 0.55) and zone.get_instance_shader_parameter(&"cycle").y > 0.9)
+			checks.check("field hands next beat to distinct victim" + suffix, zone.global_position == origin and end.is_equal_approx(other.global_position + Vector3.UP * 0.55) and zone.get_instance_shader_parameter(&"cycle").y > 0.9)
 			var wakes := []
 			for index in [0, 2, 4]:
 				wakes.append(rig.get_child(index).get_instance_shader_parameter(&"drive").y)
 			checks.check("only matching fins answer without another shot" + suffix, wakes[0] > 0.55 and wakes[1] == 0.0 and wakes[2] > 0.55 and rig.get_child_count() == 6)
 			target.global_position += Vector3.RIGHT * 20.0
+			other.free()
 		elif tick == roundi(1.38 * hz):
 			if plant:
 				zone.set_instance_shader_parameter(&"strike", strike)
@@ -304,8 +332,11 @@ func _check_field() -> void:
 	checks.eq("six fusion recipes", pairs.size(), 6)
 	field.advance(0.5)
 	for hz in [60, 90, 120]:
-		field.flash_ring(CENTER, 5.0, Field.HEAT)
+		field.flash_ring(CENTER, 5.0, Field.HEAT, "heat+arc" if plant else "heat")
 		var wave := field.get_child(0) as MeshInstance3D
+		checks.check("routine pulse stays small at %d Hz" % hz, wave.scale.x < 2.0 and wave.get_instance_shader_parameter(&"wave").a < 0.7)
+		field.advance(0.5)
+		field.flash_ring(CENTER, 5.0, Field.HEAT, "heat+arc")
 		if plant:
 			wave.scale = Vector3.ONE
 		checks.check("wave opens away from the core at %d Hz" % hz, wave.scale.x >= 2.5)

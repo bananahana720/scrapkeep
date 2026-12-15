@@ -76,7 +76,7 @@ void fragment() {
         ALBEDO = mix(enamel.rgb, vec3(1.5), core * 0.84) * (1.15 + light);
         ALPHA = clear * cut * (1.0 - UV.x * UV.x) * (1.0 - edge * edge) * drive.y * drive.w;
     } else {
-        vec3 blade = COLOR.rgb * enamel.rgb * (1.18 + light * 2.3);
+        vec3 blade = mix(COLOR.rgb * enamel.rgb * (1.18 + light * 2.3), vec3(1.8), smoothstep(0.68, 0.94, drive.z) * drive.w);
         vec3 line = mix(enamel.rgb, vec3(1.55), 0.71 + light * 0.25);
         ALBEDO = UV.y < 0.5 ? COLOR.rgb : (UV.y < 1.5 ? blade : line);
         ALPHA = clear;
@@ -87,6 +87,8 @@ void fragment() {
 var ctx
 var _material := ShaderMaterial.new()
 var _vanes: Array[MeshInstance3D] = []
+var _vane_forms: Array[String] = []
+var _focus := Vector3.INF
 var _bank := []
 var _cast := []
 var _charge := {}
@@ -99,6 +101,7 @@ var _socket := -1
 var _age := 0.0
 var _surge := 0.0
 var _clock := 0.0
+var _fused_until := 0.0
 var _refresh := 0.0
 
 
@@ -117,6 +120,7 @@ func setup(ctx_ref) -> void:
 		vane.visible = false
 		add_child(vane)
 		_vanes.append(vane)
+		_vane_forms.append("")
 	ctx.events.run_started.connect(_reset)
 	ctx.events.stage_content_cleared.connect(_reset)
 	ctx.events.part_gained.connect(func(_id, _source): _refresh = 0.0)
@@ -124,7 +128,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.cause_armed.connect(func(_id): _refresh = 0.0)
 	ctx.events.cause_fired.connect(_on_cause)
 	ctx.events.element_resolved.connect(func(element, _material, _behaviour, _at): _ignite(element))
-	ctx.events.evolution_fired.connect(func(_id): _surge = 1.0)
+	ctx.events.evolution_fired.connect(_on_evolution)
 	ctx.events.maker_set_completed.connect(func(_maker, _bonus): _surge = 1.0)
 	ctx.events.shot_fired.connect(_on_shot)
 	ctx.events.enemy_struck.connect(_on_struck)
@@ -152,6 +156,7 @@ func _reset(_reason: String) -> void:
 	_surge = 0.0
 	_cast_left = 0.0
 	_clock = 0.0
+	_fused_until = 0.0
 	_refresh = 0.0
 	visible = false
 
@@ -208,10 +213,15 @@ func _on_shot(id: String, _from: Vector3, to: Vector3) -> void:
 		_arm(HIT_FORMS[Weapons.strike_kind(id)], to)
 
 
+func _on_evolution(_id: String) -> void:
+	_surge = 1.0
+	_fused_until = _clock + 0.18
+
+
 func _arm(form: String, aim: Vector3) -> void:
 	_form = form
 	_aim = aim
-	_age = 0.0
+	_age = minf(0.0, _clock - _fused_until)
 	_socket = -1
 
 
@@ -283,7 +293,11 @@ func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 		_socket = -1
 		return
 	global_transform = Transform3D(yaw, center)
-	_material.set_shader_parameter(&"focus_ball", center)
+	if center != _focus:
+		_focus = center
+		_material.set_shader_parameter(&"focus_ball", center)
+	var relaying := _relaying()
+	var intensity := FlashGuard.info(1.0)
 	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
 	var wake := 0.22 * clampf(speed / 27.0, 0.0, 1.0) + 0.18 * _surge
 	if _form != "" and _socket < 0:
@@ -305,25 +319,27 @@ func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 		var power := maxf(0.35 * pulse, 0.28 * _surge)
 		var spread := (0.07 * _surge + 0.04 * pulse) * motion
 		var mount := Basis(Vector3.BACK, float(SOCKETS[slot]) + (1 - slot) * spread)
+		var paired := slot == (_socket >> 1) and _age < RECOVERY
 		for index in 2:
-			var vane := _vanes[slot * 2 + index]
-			var firing := slot * 2 + index == _socket and _age < RECOVERY
+			var socket := slot * 2 + index
+			var vane := _vanes[socket]
+			var firing := socket == _socket and _age < RECOVERY
 			var enamel := _form if firing else form
 			var hinge_angle: float = HINGES[enamel]
 			var age := _age if firing else follow
-			var paired := slot == (_socket >> 1) and _age < RECOVERY
-			var weight := 1.0 if firing else (0.0 if paired else echo)
+			var weight := 1.0 if firing else (0.0 if paired or relaying else echo)
 			var snap := smoothstep(WINDUP - 0.033, WINDUP + 0.012, age)
 			var wind := weight * smoothstep(0.0, WINDUP - 0.025, age) * (1.0 - snap)
 			var kick := weight * snap * (1.0 - smoothstep(WINDUP + 0.065, RECOVERY, age))
 			if not paired and _cast_left <= 0.0:
 				kick = maxf(kick, answer)
-			var mesh := Gear.vane_mesh(enamel)
-			if vane.mesh != mesh:
-				vane.mesh = mesh
+			if _vane_forms[socket] != enamel:
+				_vane_forms[socket] = enamel
+				vane.mesh = Gear.vane_mesh(enamel)
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
 				vane.set_instance_shader_parameter(&"motif", Vector2(hinge_angle, Field.WAVE_FORMS[enamel]))
-			vane.visible = true
+			if not vane.visible:
+				vane.visible = true
 			var pull := wind * motion
 			var fire := kick * motion
 			var length := 1.04 - 0.105 * slot + motion * power * 0.36 - 0.34 * pull + 1.09 * fire
@@ -331,11 +347,13 @@ func step(delta: float, center: Vector3, yaw: Basis, speed: float) -> void:
 			var pivot := mount.rotated(Vector3.BACK, hinge_angle * (pull - 0.86 * fire))
 			var mirror := Vector3(1.0 if index == 0 else -1.0, 1.0, 1.0)
 			var scale_vane := Vector3(length, 1.0 + 0.84 * pull + 0.49 * fire, 1.0)
-			vane.transform = Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
+			var pose := Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
+			if vane.transform != pose:
+				vane.transform = pose
 			var light := maxf(power, maxf(wind, kick))
-			var drive := Vector4(_clock * motion, maxf(wake * motion, fire), light, FlashGuard.info(1.0))
+			var drive := Vector4(_clock * motion, maxf(wake * motion, fire), light, intensity)
 			vane.set_instance_shader_parameter(&"drive", drive)
-	if _relaying() and _age >= WINDUP:
+	if relaying and _age >= WINDUP:
 		var point: Vector2 = Gear.VANE_TIPS[_form][2]
 		var tip := _vanes[_socket].global_transform * Vector3(point.x, point.y, point.x * 0.31)
 		_relay.step(_age - WINDUP, tip, _form, TINTS[_form], center)
