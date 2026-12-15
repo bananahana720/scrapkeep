@@ -172,13 +172,18 @@ func _check_shape(brute: Node3D) -> void:
 	if metal_map != null:
 		var image := metal_map.get_image()
 		var trim := image.get_pixel(0, BruteMask.BRASS)
-		var tusk := image.get_pixel(0, BruteMask.BONE)
+		var ivory := image.get_pixel(0, BruteMask.BONE)
 		var paint := image.get_pixel(0, BruteMask.OXIDE)
 		var joint := image.get_pixel(0, BruteMask.RUBBER)
-		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < tusk.g and tusk.g < joint.g,
+		var lens := image.get_pixel(0, BruteMask.GLASS)
+		var steel := image.get_pixel(0, BruteMask.STEEL)
+		var edge := image.get_pixel(image.get_width() - 1, BruteMask.STEEL)
+		_check(lens.g + 0.12 < paint.g and paint.g + 0.06 < edge.g and edge.g + 0.18 < steel.g
+			and steel.b > 0.75 and paint.b < 0.1, "glossy lenses, enamel and steel with polished edges")
+		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < ivory.g and ivory.g < joint.g,
 			"polished brass, painted shell, ivory and joint rubber reflect differently")
 		_check(finish.rim_enabled and finish.rim_texture == metal_map and finish.rim > 0.5
-			and trim.r > paint.r + 0.4 and paint.r > 0.1 and joint.r == 0.0 and tusk.r == 0.0,
+			and trim.r > paint.r + 0.4 and paint.r > 0.1 and joint.r == 0.0 and ivory.r == 0.0,
 			"trim catches a stronger rim than enamel, with no glints on rubber or ivory")
 
 

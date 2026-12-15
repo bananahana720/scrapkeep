@@ -75,7 +75,15 @@ var _snarl: BruteMask.Snarl
 var _vents: Array[GPUParticles3D] = []
 var _breath := Breath.NONE
 var _pad_bones: Array[int] = []
+var _pad_rest: Array[Vector3] = []
+var _pad_positions: Array[Vector3] = []
 var _rear_bone := -1
+var _rear_rest: Transform3D
+var _rear_position := Vector3.ZERO
+var _resting := false
+var _last_weight := Vector3.ZERO
+var _last_gaze := 0.0
+var _last_pitch := 0.0
 var _slam_recovery := false
 const PAD_RISE := 2.5
 const REAR_ANGLE := -30.0
@@ -187,8 +195,14 @@ func _build_tool() -> void:
 	_boots = BruteStride.new(_windup_rig)
 	_contacts = BruteMask.Contacts.new(self, parts.patch, -half_height, 0.94, 0.54)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
-		_pad_bones.append(_windup_rig.find_bone(bone_name))
+		var pad := _windup_rig.find_bone(bone_name)
+		_pad_bones.append(pad)
+		var origin := _windup_rig.get_bone_rest(pad).origin
+		_pad_rest.append(origin)
+		_pad_positions.append(origin)
 	_rear_bone = _windup_rig.find_bone("BruteRear")
+	_rear_rest = _windup_rig.get_bone_rest(_rear_bone)
+	_rear_position = _rear_rest.origin
 	_crew = MeshInstance3D.new()
 	_crew.name = "BruteBody"
 	_crew.mesh = parts["body"]
@@ -246,7 +260,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": body, "plates": mask, "enamel": BruteMask.finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
+	_shared = {"body": body, "plates": mask, "enamel": BruteMask.boar_finishes(PLATE_CLOSED), "patch": BruteMask.Contacts.patch(),
 		"flash": flash, "rig": packed_rig, "skin": skin}
 	scene.free()
 	return _shared
@@ -697,14 +711,23 @@ func _move(delta: float, desired: Vector3) -> void:
 func _pose() -> void:
 	if _windup_rig == null:
 		return
+	# Finish the transition to rest once, including after cancellation or pooling.
+	var resting := phase == Phase.ROAM and not _slam_recovery and not _charging
+	var weight := _boots.weight
+	if resting and _resting and weight.is_equal_approx(_last_weight):
+		return
+	_resting = resting
+	_last_weight = weight
 	var lift := 0.0
 	var pitch := 0.0
 	var press := 0.0
+	var rock := 0.0
+	var rebound := 0.0
 	var gaze := 0.0
 	var releasing := false
 	var rise := 0.0
 	var swing := 0.0
-	var posing := windup_pose_enabled and not is_dead() and _in_play()
+	var posing := not resting and windup_pose_enabled and not is_dead() and _in_play()
 	if posing:
 		if _charging:
 			var brace := smoothstep(0.0, 1.0, _warn_progress()) if phase == Phase.WARN else 1.0
@@ -723,6 +746,7 @@ func _pose() -> void:
 			rise = smoothstep(0.0, 0.8, _warn_progress())
 			swing = clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
 			press = swing * swing
+			rock = rise * (1.0 - smoothstep(0.0, 1.0, swing))
 			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
 			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
@@ -735,30 +759,45 @@ func _pose() -> void:
 			releasing = true
 			press = 1.0 - smoothstep(0.055, 0.21, _t)
 			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
-			pitch = SLAM_PITCH * press - 4.0 * (1.0 - press) * (1.0 - smoothstep(0.21, 0.41, _t))
+			rebound = smoothstep(0.055, 0.18, _t) - smoothstep(0.18, 0.41, _t)
+			pitch = SLAM_PITCH * press - 9.0 * rebound
 			_slam_recovery = _t < PAD_SETTLE + PAD_STAGGER
 	gaze *= EnemyMotion.motion_scale
-	_plate.set_blend_shape_value(0, maxf(0.0, gaze))
-	_plate.set_blend_shape_value(1, maxf(0.0, -gaze))
+	if not is_equal_approx(gaze, _last_gaze):
+		if gaze > 0.0 or _last_gaze > 0.0:
+			_plate.set_blend_shape_value(0, maxf(0.0, gaze))
+		if gaze < 0.0 or _last_gaze < 0.0:
+			_plate.set_blend_shape_value(1, maxf(0.0, -gaze))
+		_last_gaze = gaze
+	var reach := maxf(press, smoothstep(0.0, 0.85, swing))
 	for index in _pad_bones.size():
 		var bone := _pad_bones[index]
-		var rest := _windup_rig.get_bone_rest(bone)
-		var extension := maxf(press, smoothstep(0.0, 0.85, swing))
+		var extension := reach
 		if releasing:
 			var age := _t - index * PAD_STAGGER
 			lift = lerpf(PAD_PLANT, 0.14, smoothstep(0.29, 0.46, age)) - 0.14 * smoothstep(0.46, PAD_SETTLE, age)
 			extension = 1.0 - smoothstep(0.31, 0.51, age)
 		var side := -1.0 if index == 0 else 1.0
-		var sway := _boots.weight.x * side
-		var follow := _boots.weight + Vector3(0.0, sway * 0.47 + _boots.weight.y * 0.42, sway * 1.42)
+		var sway := weight.x * side
+		var follow := weight + Vector3(0.0, sway * 0.47 + weight.y * 0.42, sway * 1.42)
+		follow += Vector3(0.21 * side, 0.0, -0.48) * rock
 		follow += PAD_REACH * Vector3(side, 1.0, 1.0) * extension
-		_windup_rig.set_bone_pose_position(bone, rest.origin + Vector3.UP * lift + follow)
-	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
-	var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
-	_windup_rig.set_bone_pose_position(_rear_bone, rear_rest.origin + _boots.weight + Vector3.DOWN * (0.13 * press))
-	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
+		var point := _pad_rest[index] + Vector3.UP * lift + follow
+		if not point.is_equal_approx(_pad_positions[index]):
+			_windup_rig.set_bone_pose_position(bone, point)
+			_pad_positions[index] = point
+	# Load over the heels, then let the head spring back while both pads hold.
+	var shift := Vector3(0.0, 0.46, -0.15) * rock + Vector3(0.0, -0.08, 0.32) * press
+	shift += Vector3(0.0, 0.15, -0.08) * rebound
+	var rear := _rear_rest.origin + weight + shift
+	if not rear.is_equal_approx(_rear_position):
+		_windup_rig.set_bone_pose_position(_rear_bone, rear)
+		_rear_position = rear
+	if not is_equal_approx(pitch, _last_pitch):
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
+		_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * _rear_rest.basis).get_rotation_quaternion())
+		_last_pitch = pitch
 	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
-	_snarl.carry(_boots.weight * BruteMask.HOOD_WEIGHT)
 	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		_rest_mask()
 	elif phase == Phase.WARN:

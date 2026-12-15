@@ -77,7 +77,7 @@ func _near_all(got: Array, want: Array) -> bool:
 
 func _rest(enemy) -> bool:
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
-	for label in [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight"]:
+	for label in [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight", &"Ears"]:
 		var bone := rig.find_bone(label)
 		if bone < 0 or not rig.get_bone_pose(bone).is_equal_approx(rig.get_bone_rest(bone)):
 			return false
@@ -232,6 +232,11 @@ func _contact(rate: int) -> void:
 	var synced := true
 	var held := true
 	var head_leads := false
+	var rear := rig.find_bone(&"BruteRear")
+	var nose := rig.find_bone(&"Muzzle")
+	var ears := rig.find_bone(&"Ears")
+	var peaks := Vector3.ZERO
+	var times := Vector3.ZERO
 	var split := false
 	for tick in range(1, rate * 2):
 		enemy._physics_process(delta)
@@ -247,6 +252,14 @@ func _contact(rate: int) -> void:
 			clamped = rig.get_bone_pose_rotation(jaw).is_equal_approx(Quaternion.IDENTITY) and rig.get_bone_pose_rotation(cheek).z > 0.09
 			_t.check("%d Hz pressure jets from both moving nostrils at contact" % rate, _exhaust(mask, rig, false))
 		var elapsed := (tick - contact) * delta
+		if elapsed > 0.21 and elapsed < 0.55:
+			var offsets := Vector3(-rig.get_bone_pose_rotation(rear).x,
+				rig.get_bone_pose_position(nose).z - rig.get_bone_rest(nose).origin.z,
+				rig.get_bone_pose_rotation(ears).x)
+			for part in 3:
+				if offsets[part] > peaks[part]:
+					peaks[part] = offsets[part]
+					times[part] = elapsed
 		if elapsed > 0.045 and elapsed < 0.09:
 			delayed = delayed or rig.get_bone_pose_rotation(cheek).z < -0.065
 		elif elapsed >= 0.32 and elapsed < 0.32 + delta:
@@ -264,6 +277,9 @@ func _contact(rate: int) -> void:
 			split = split or absf(_pad(enemy, 0).y - _pad(enemy, 1).y) > 0.09
 	_t.check("%d Hz flash, strike and plant" % rate, synced and held and flash.size() == 1
 		and absf(contact * delta - 1.1) <= delta + 0.00001, "tick %d, flashes %d, held %s" % [contact, flash.size(), held])
+	_t.check("%d Hz head, muzzle and ear rebound in sequence" % rate,
+		peaks.x > 0.07 and peaks.y > 0.15 and peaks.z > 0.09
+		and times.y - times.x > 0.035 and times.z - times.y > 0.035, str([peaks, times]))
 	_t.check("%d Hz staggered release" % rate, head_leads and split and _rest(enemy))
 	_t.check("%d Hz bite closes before cheek recoil; jaw reopens and tusks flare" % rate,
 		loaded and clamped and delayed and exhaled and flared, str([loaded, clamped, delayed, exhaled, flared]))
@@ -370,15 +386,18 @@ func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
 	var tusks := [false, false]
 	var fists := [false, false]
 	var follows := true
+	var rear := rig.find_bone(&"BruteRear")
+	var unrock := rig.get_bone_global_rest(rear) * rig.get_bone_global_pose(rear).affine_inverse()
 	for vertex in points.size():
 		var point := points[vertex]
 		var travel := _skinned_vertex(plate, rig, arrays, vertex) - point
 		if point.z > 1.5 and absf(point.x) < 0.44 and point.y > -0.31:
 			snout = true
-			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
+			follows = follows and (travel.y > 1.1 and travel.z < -0.48 if raised else travel.y < -0.3 and travel.z > 0.18)
 		elif point.z > 1.34 and absf(point.x) < 0.4 and point.y < -0.57:
 			chin = true
-			follows = follows and (travel.y < -0.19 if raised else travel.length() < TOLERANCE)
+			var bite := unrock * (point + travel) - point
+			follows = follows and (travel.y > 0.7 and bite.y < -0.19 if raised else travel.y < -0.3 and bite.length() < TOLERANCE)
 		elif is_equal_approx(point.z, 1.37) and is_equal_approx(point.y, -0.55):
 			fangs[int(point.x > 0.0)] = true
 			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
