@@ -16,6 +16,9 @@ class Rider extends RefCounted:
 	func drive_heading() -> Vector3:
 		return Vector3.FORWARD
 
+	func shown_position() -> Vector3:
+		return Vector3.ZERO
+
 
 var _t := T.new("pilot_vault_test")
 var _vault: Vault
@@ -260,11 +263,13 @@ func _roster(hero: Node) -> void:
 		var bus := GameEvents.new()
 		live.bind_travel(rider, bus, _face)
 		live.bind_travel(rider, bus, _face)
-		var signals := [bus.jumped, bus.landed, bus.scrap_collected, bus.vault_kicked, bus.rocket_jumped, bus.shield_vaulted]
+		var signals := [bus.jumped, bus.landed, bus.scrap_collected, bus.vault_kicked, bus.rocket_jumped,
+			bus.shield_vaulted, bus.boosted, bus.dashed, bus.world_fact, bus.harpoon_bit]
 		_t.check(id + " has one listener per travel event", signals.all(func(sig): return sig.get_connections().size() == 1))
 		_vault = Vault.new(_skel, _state, _events, _face, func(): return _wish, live.profile())
 		for hz in [60, 90, 120]:
 			_cast_trace(id, hz, poses, faces)
+			_speed_trace(id, hz)
 		_resting_glance(id, glance, live)
 		Reactions.reset_driver(seat.pilot)
 		_face = Reactions.driver_for(seat.pilot, id)
@@ -275,6 +280,48 @@ func _roster(hero: Node) -> void:
 		bus.free()
 	_t.eq("each pilot has a distinct airborne silhouette", poses.size(), ClassDef.all().size())
 	_t.eq("each pilot has a distinct landing expression", faces.size(), ClassDef.all().size())
+
+
+func _speed_trace(id: String, hz: int) -> void:
+	var label := "%s at %d Hz " % [id, hz]
+	_face.reset()
+	_vault.reset()
+	_wish = Vector3.FORWARD
+	var speed := Vector3.FORWARD * 24.0
+	_advance(hz, 0.7, true, speed)
+	_events.boosted.emit(_wish)
+	var shove := _advance(hz, 0.11, true, speed)
+	var tuck := _advance(hz, 0.22, true, speed)
+	_t.check(label + "rocks back and drops low even when boosting at full speed",
+		shove.head.z > tuck.head.z + 0.08 and shove.head.y > tuck.head.y + 0.04
+		and tuck.grips == Vector2.ONE and _face.active_event() == "rush" and _state.velocity == speed)
+	_events.world_fact.emit("enter_camp", Vector3.ZERO)
+	var ground := _advance(hz, 0.68, true, speed)
+	_t.check(label + "keeps driving through unrelated events", ground.grips == Vector2.ONE and _face.active_event() == "")
+	_events.world_fact.emit("ride_grapple_line", Vector3.ZERO)
+	var rail := _advance(hz, 0.33, false, speed)
+	var palm: Vector3 = rail.left if rail.grips.x < 0.5 else rail.right
+	_t.check(label + "reaches out to balance while holding the yoke with one hand",
+		is_equal_approx(rail.grips.length(), 1.0) and absf(palm.x - rail.head.x) > 0.43
+		and absf(_vault.yoke_roll()) > 0.15 and rail.head.y > tuck.head.y + 0.06)
+	_events.jumped.emit(false)
+	var air := _advance(hz, 0.45, false, Vector3(0, 10, -24))
+	_t.check(label + "lets go of the rail on a jump", air.grips.length() < 0.03 and is_zero_approx(_vault.yoke_roll()))
+	_vault.reset()
+	_face.reset()
+	_state.carving = true
+	var carve := _advance(hz, 0.24, false, speed)
+	_state.carving = false
+	var release := _advance(hz, 0.34, true, speed)
+	_t.check(label + "recovers both grips after carving", carve.grips == rail.grips and release.grips == Vector2.ONE)
+	_events.dashed.emit(_wish)
+	_advance(hz, 0.12, true, speed)
+	_t.eq(label + "reacts to a dash", _face.active_event(), "rush")
+	_face.trigger("player_hit")
+	_events.world_fact.emit("ride_grapple_line", Vector3.ZERO)
+	_advance(hz, 0.10, false, speed)
+	_t.eq(label + "a rail mount cannot replace a hit expression", _face.active_event(), "player_hit")
+	_wish = Vector3.ZERO
 
 
 func _cast_trace(id: String, hz: int, poses: Dictionary, faces: Dictionary) -> void:
@@ -312,7 +359,14 @@ func _cast_trace(id: String, hz: int, poses: Dictionary, faces: Dictionary) -> v
 	_events.landed.emit(14.0)
 	var hit := _advance(hz, 0.1, true, Vector3.ZERO)
 	_t.check(label + "catches the impact and blinks", hit.head.z < air.head.z - 0.10 and _face.current_weights().blink > 0.75)
-	var turn := _advance(hz, 0.57, true, Vector3.ZERO)
+	var spring := _advance(hz, 0.24, true, Vector3.ZERO)
+	if id == "remembered_cannon":
+		var iris := _skin(&"snout") * Vector3(0.0, 0.25, -0.29)
+		_t.check(label + "kicks both struts out from behind the round seat",
+			hit.right.x - hit.left.x > 1.03 and hit.grips.length() < 0.02)
+		_t.check(label + "shows the iris over the seat on the first rebound",
+			iris.y > 0.34 and spring.gaze.z > 0.62 and _face.current_weights().blink < 0.20)
+	var turn := _advance(hz, 0.33, true, Vector3.ZERO)
 	var smile := _face.current_weights()
 	_t.check(label + "shares a reaction over one shoulder",
 		turn.gaze.z > 0.70 and is_equal_approx(turn.grips.length(), 1.0) and smile.cheer_grin > 0.48)

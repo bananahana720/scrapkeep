@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const CrestMark := preload("res://src/core/crest_mark.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -132,6 +133,10 @@ func reading(row_id := "") -> bool:
 		return false
 	var quiet := float(Rows.row(id).get("quiet", 0.0))
 	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
+
+
+func holding_rout() -> bool:
+	return playing and Rows.row(id).get("on") == "rout" and reading()
 
 
 func has(row_id: String) -> bool:
@@ -622,6 +627,9 @@ func _stamp_tag(label: Label, colour: Color) -> void:
 
 func _stamp(piece: Dictionary) -> Control:
 	var colour := _colour(String(piece.get("colour", "HAZARD")))
+	var pilot := String(Rows.row(id).get("pilot", ""))
+	if pilot != "":
+		return _crew_badge(pilot, piece.text, colour)
 	var label := _label(String(piece.text), int(56 * _scale()), colour, int(12 * _scale()))
 	label.name = "FlourishStamp"
 	label.rotation_degrees = -8.0
@@ -636,6 +644,28 @@ func _stamp(piece: Dictionary) -> Control:
 		_seat(label, _stamp_at(label))
 		_pop(label, 1.4, 0.0)
 	return label
+
+
+func _crew_badge(pilot: String, caption: String, colour: Color) -> Control:
+	var badge := Control.new()
+	badge.name = "CrewBadge"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fit := maxf(0.75, _scale())
+	badge.custom_minimum_size = Vector2(246, 178) * fit
+	badge.rotation_degrees = -6.0
+	badge.draw.connect(CrestMark.crew_mark.bind(badge, pilot))
+	_overlay.add_child(badge)
+	var title := _label(pilot.to_upper(), int(36 * fit), CrestMark.IVORY, int(9 * fit))
+	var line := _label(caption, maxi(WordBudget.CAPTION_MIN_PX, int(20 * fit)), colour, int(7 * fit))
+	for label in [title, line]:
+		badge.add_child(label)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size.x = badge.custom_minimum_size.x
+		label.position.y = (101.0 if label == title else 144.0) * fit
+	badge.reset_size()
+	_seat(badge, _stamp_at(badge))
+	_pop(badge, 1.2)
+	return badge
 
 
 func _reveal_panels(entry: Dictionary) -> void:
@@ -684,7 +714,7 @@ func _stamp_at(label: Control) -> Vector2:
 	var start := top.position.x + top.size.x + top_tilt + stamp_tilt + STAMP_GAP * _scale()
 	var limit := minf(screen.x * STAMP_RIGHT, _avoid_right())
 	var room := maxf(0.0, limit - start)
-	if label.size.x * (1.0 - STAMP_OVERLAP) > room:
+	if label is Label and label.size.x * (1.0 - STAMP_OVERLAP) > room:
 		var share := clampf(room / (label.size.x * (1.0 - STAMP_OVERLAP)), STAMP_MIN_SHARE, 1.0)
 		label.add_theme_font_size_override("font_size", int(label.get_theme_font_size("font_size") * share))
 		label.reset_size()

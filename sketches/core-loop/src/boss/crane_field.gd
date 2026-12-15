@@ -55,7 +55,7 @@ static func _ribbons() -> ArrayMesh:
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	# Feed, coils, discharge, floor contact, filings, winch sparks, source glow, welding flare, reflected light.
-	var strips := [[3, 32], [3, 48], [5, 24], [1, 32], [56, 2], [30, 3], [1, 1], [1, 1], [1, 24]]
+	var strips := [[3, 32], [3, 48], [5, 24], [1, 32], [88, 2], [30, 3], [1, 1], [1, 1], [1, 24]]
 	for family in strips.size():
 		var row: Array = strips[family]
 		for k in row[0]:

@@ -62,29 +62,33 @@ func _verify_live_audio_refills_during_render_draw_stall() -> void:
 	var music_pb := music_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	var stinger_pb := stinger_player.get_stream_playback() as AudioStreamGeneratorPlayback
 
+	# The generator rounds the requested bar up to a larger ring. Measure an empty one.
+	var empty_ring := music_player.stream.instantiate_playback() as AudioStreamGeneratorPlayback
+	var capacity := empty_ring.get_frames_available()
+
 	for _i in 12:
 		await process_frame
 	_t.eq("Stage music lead stays at QUEUE_TARGET after stage warm pumps finish",
 		audio.music_lead_frames(), AceSequencer.QUEUE_TARGET)
-	_spin_until(func(): return (Harmony.BAR - music_pb.get_frames_available()) <= Audio.STALL_LEAD_FRAMES - 4096)
+	_spin_until(func(): return (capacity - music_pb.get_frames_available()) <= Audio.STALL_LEAD_FRAMES - 4096)
 
 	var draw_skips0 := music_pb.get_skips()
 	var draw_stinger_skips0 := stinger_pb.get_skips()
-	var draw_clock0: int = audio.engine.clock
 	audio.begin_render_draw_window()
+	var draw_clock0: int = audio.engine.clock
 	_spin_until(func(): return int(audio.engine.clock) > draw_clock0)
 	audio.end_render_draw_window()
 	var draw_skips1 := music_pb.get_skips()
 	var draw_stinger_skips1 := stinger_pb.get_skips()
 	var draw_clock1: int = audio.engine.clock
-	var queued_after := Harmony.BAR - music_pb.get_frames_available()
+	var queued_after := capacity - music_pb.get_frames_available()
 	_t.eq("Live music ring records zero skips across a render draw stall", draw_skips1, draw_skips0)
 	_t.eq("Live stinger ring records zero skips across a render draw stall", draw_stinger_skips1, draw_stinger_skips0)
 	_t.check("Keepalive thread advances music clock while main thread is parked in render draw",
 		draw_clock1 > draw_clock0,
 		"clock %d -> %d, queued %d" % [draw_clock0, draw_clock1, queued_after])
 
-	_spin_until(func(): return (Harmony.BAR - music_pb.get_frames_available()) <= Audio.STALL_LEAD_FRAMES - 4096)
+	_spin_until(func(): return (capacity - music_pb.get_frames_available()) <= Audio.STALL_LEAD_FRAMES - 4096)
 	var post_draw_clock := int(audio.engine.clock)
 	var build_holder := Node3D.new()
 	root.add_child(build_holder)

@@ -5,6 +5,7 @@ const DigFx := preload("res://src/presentation/dig_fx.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -147,6 +148,9 @@ func _build(scenery: Node3D, stage_root: Node3D, map: RefCounted, map_id: String
 	_lamp_lines(batches, ground, map_id)
 	_flush(scenery, batches)
 	_breach_skins(stage_root, map)
+	if map.scatter.has("gallery"):
+		var arena := Transform3D(Basis.from_scale(Vector3.ONE * .21), Vector3.UP * 47.0)
+		MineGallery.hang(_fx, map.scatter.gallery, arena)
 	_fx.finish_build()
 
 
@@ -214,9 +218,14 @@ func _park_step() -> bool:
 				_tube += 1
 		4:
 			_flush(_scenery, _batches)
-			_fx.finish_build()
 			_phase = 5
-	return _phase < 5
+		5:
+			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
+			if patch.has("gallery"):
+				MineGallery.hang(_fx, patch.gallery)
+			_fx.finish_build()
+			_phase = 6
+	return _phase < 6
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],

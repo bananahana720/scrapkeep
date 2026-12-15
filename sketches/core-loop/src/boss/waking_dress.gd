@@ -2,6 +2,7 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WakingMantle := preload("res://src/boss/waking_mantle.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Palette := preload("res://src/core/palette.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -54,6 +55,7 @@ var _intro_left := 0.0
 var _open := false
 var _charging := false
 var _dropping := 0
+var _mantle: WakingMantle
 var _defeated := false
 var _phase := 1
 var _clock := 0.0
@@ -100,8 +102,17 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_seat = base.find_child("CombatSeat", true, false)
 	_enforce_guard1_materials(base)
 	_enforce_guard1_materials(kit)
+	# When a fast pass takes the chase camera over the shaft, keep the deck in view.
+	for view: MeshInstance3D in base.find_children("*", "MeshInstance3D", true, false):
+		if view.name in [&"BellHousing", &"CeilingCollar", &"SpineOuter"] or view.name.begins_with("VaneCasting"):
+			view.visibility_range_begin = 6.0
+			view.visibility_range_begin_margin = 2.0
+			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_attach_drill_crown()
 	_build_phase_shroud()
+	_mantle = WakingMantle.new(kit.to_local(module.warden.family_point_at()).y)
+	kit.add_child(_mantle)
+	_mantle.pose(0.0, module.phase, module.attack_motion(), false, module.ctx.player.shown_position())
 	_base_anim = BossModel.player_of(base)
 	_kit_anim = BossModel.player_of(kit)
 	BossModel.own_clips(_base_anim)
@@ -382,6 +393,7 @@ func _physics_process(delta: float) -> void:
 			BossModel.play(_pulse_base_anim, pulse)
 			BossModel.play(_pulse_kit_anim, pulse)
 		_step_phase_visuals(warden, delta)
+		_mantle.pose(delta, module.phase, module.attack_motion(), _open, module.ctx.player.shown_position())
 	var dropping: int = module.dropping_floor()
 	if dropping != _dropping:
 		if dropping != 0:

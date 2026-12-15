@@ -9,6 +9,12 @@ const FUR := Color("824335")
 const SEAT := 2.35
 const AXLE_HEIGHT := 0.94
 const WATER := 0.82
+enum Trick { FLIP, SPIN, MANUAL, SEESAW }
+const RIDERS := [
+	{"trick": Trick.FLIP, "fur": Color("7685a3"), "scarf": GOLD, "size": 1.02, "period": 1.72, "delay": 0.2, "lift": 1.56},
+	{"trick": Trick.SPIN, "fur": CREAM, "scarf": BERRY, "size": 0.85, "period": 2.09, "delay": 0.73, "lift": 2.13},
+	{"trick": Trick.MANUAL, "fur": RUST, "scarf": ENAMEL, "size": 0.93, "period": 1.42, "delay": 0.06, "lift": 0.8},
+]
 
 
 func _eyes(at: Vector3, width: float) -> void:
@@ -41,34 +47,81 @@ func duck(adult: bool) -> ArrayMesh:
 	return _finish()
 
 
-func cub(skater: bool) -> ArrayMesh:
+func deck() -> ArrayMesh:
 	_begin()
-	var fur := Color("64768d") if skater else RUST
-	var trim := INK if skater else CREAM
-	var scarf := GOLD if skater else ENAMEL
-	var feet := Vector3.UP * (0.43 if skater else 0.0)
-	if skater:
-		_oval(Vector3(0, 0.35, 0.08), Vector3(0.59, 0.13, 1.09), BERRY, 9)
-		for end: float in [-0.59, 0.62]:
-			_turned(Vector3(0, 0.22, end), Basis(Vector3.BACK, PI / 2), [[-0.54, 0, GOLD], [-0.53, 0.12, BRASS],
-				[-0.51, 0.22, INK], [0.51, 0.22, INK], [0.53, 0.12, BRASS], [0.54, 0, GOLD]], 8)
-	var tail := Basis(Vector3.RIGHT, -0.98) * Basis.from_scale(Vector3(1, 1, 0.91))
-	_turned(feet + Vector3(0, 0.35, -0.26), tail, [[0, 0.19, fur], [0.37, 0.34, fur], [0.4, 0.35, trim],
-		[0.66, 0.38, trim], [0.7, 0.39, fur], [1, 0.36, fur], [1.05, 0.36, trim], [1.3, 0.27, trim],
-		[1.35, 0.26, fur], [1.52, 0, fur]], 8)
-	_oval(feet + Vector3(0, 0.65, 0), Vector3(0.52, 0.59, 0.47), INK, 9)
-	_oval(feet + Vector3(0, 0.69, 0.32), Vector3(0.34, 0.38, 0.2), fur, 7)
-	_oval(feet + Vector3(0, 1.03, 0.04), Vector3(0.61, 0.172, 0.56), scarf, 9)
-	var head := feet + Vector3(0, 1.52, 0.12)
-	_oval(head, Vector3(0.78, 0.61, 0.61), fur, 11)
+	_oval(Vector3(0, 0.35, 0.08), Vector3(0.59, 0.13, 1.09), BERRY, 9)
+	_oval(Vector3(0, 0.25, 0.08), Vector3(0.31, 0.06, 0.81), GOLD, 7)
+	for end: float in [-0.59, 0.62]:
+		_turned(Vector3(0, 0.22, end), Basis(Vector3.BACK, PI / 2), [[-0.54, 0, GOLD], [-0.53, 0.12, BRASS],
+			[-0.51, 0.22, INK], [0.51, 0.22, INK], [0.53, 0.12, BRASS], [0.54, 0, GOLD]], 8)
+	return _finish()
+
+
+func boot() -> ArrayMesh:
+	_begin()
+	_oval(Vector3(0, 0.21, 0.09), Vector3(0.235, 0.24, 0.36), INK)
+	_oval(Vector3(0, 0.06, 0.1), Vector3(0.232, 0.059, 0.36), BRASS)
+	return _finish()
+
+
+func trouser() -> ArrayMesh:
+	_begin()
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[0, 0.153, INK], [0.31, 0.174, ENAMEL], [0.37, 0.17, INK], [1, 0.205, INK]], 7)
+	return _finish()
+
+
+func rider(parent: Node3D, row: Dictionary) -> MeshInstance3D:
+	return _mount(parent, "Rider" + str(row.trick), cub(row.trick, row.fur, row.scarf), false)
+
+
+func streamers(racer: MeshInstance3D, row: Dictionary) -> MeshInstance3D:
+	_begin()
 	for side: float in [-1.0, 1.0]:
-		_oval(feet + Vector3(0.29 * side, 0.2, 0.09), Vector3(0.24, 0.2, 0.33), INK)
-		if skater:
-			_oval(feet + Vector3(0.61 * side, 0.84, 0.08), Vector3(0.18, 0.47, 0.217), INK, 7, -1.16 * side)
-			_oval(feet + Vector3(0.98 * side, 1, 0.08), Vector3(0.2, 0.2, 0.2), fur)
+		var edge := Vector3(0.13 * side, 0, 0)
+		var hem := Vector3(0.17, 0.046 * side, 0)
+		for strip in 6:
+			var length := 0.38 if strip < 4 else 0.19
+			var tip := edge + Vector3(side * 0.106, 0.14 * sin(strip * 1.25 + side), -length * (1.0 + side * 0.16))
+			var dye: Color = CREAM if strip == 4 else row.scarf
+			_panel(edge - hem, edge + hem, tip + hem, tip - hem, dye, dye.lightened(0.14))
+			edge = tip
+	var silk := _mount(racer, "Streamers", _finish())
+	silk.position = Vector3(0, 1.03, -0.41)
+	silk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return silk
+
+
+func cub(trick := Trick.SEESAW, fur := RUST, scarf := ENAMEL) -> ArrayMesh:
+	_begin()
+	var trim := INK if trick == Trick.FLIP or trick == Trick.SPIN else CREAM
+	var tail := Basis(Vector3.RIGHT, -0.98) * Basis.from_scale(Vector3(1, 1, 0.91))
+	if trick == Trick.SPIN:
+		_oval(Vector3(0, 0.53, -0.58), Vector3.ONE * 0.34, CREAM)
+	else:
+		_turned(Vector3(0, 0.35, -0.26), tail, [[0, 0.19, fur], [0.37, 0.34, fur], [0.4, 0.35, trim],
+			[0.66, 0.38, trim], [0.7, 0.39, fur], [1, 0.36, fur], [1.05, 0.36, trim], [1.3, 0.27, trim],
+			[1.35, 0.26, fur], [1.52, 0, fur]], 8)
+	_oval(Vector3(0, 0.65, 0), Vector3(0.52, 0.59, 0.47), INK, 9)
+	_oval(Vector3(0, 0.69, 0.32), Vector3(0.34, 0.38, 0.2), fur, 7)
+	_oval(Vector3(0, 1.03, 0.04), Vector3(0.61, 0.172, 0.56), scarf, 9)
+	var head := Vector3(0, 1.52, 0.12)
+	_oval(head, Vector3(0.78, 0.61, 0.61), fur, 11)
+	if trick == Trick.FLIP:
+		_oval(head + Vector3.UP * 0.39, Vector3(0.78, 0.45, 0.64), GOLD, 10)
+		_oval(head + Vector3(0, 0.31, 0.53), Vector3(0.73, 0.073, 0.45), BERRY, 9)
+	elif trick == Trick.MANUAL:
+		_oval(head + Vector3.UP * 0.39, Vector3(0.735, 0.43, 0.63), GLAZE, 10)
+		_oval(head + Vector3.UP * 0.88, Vector3.ONE * 0.28, ENAMEL)
+	for side: float in [-1.0, 1.0]:
+		if trick == Trick.SEESAW:
+			_oval(Vector3(0.29 * side, 0.2, 0.09), Vector3(0.24, 0.2, 0.33), INK)
 		var ear := head + Vector3(0.47 * side, 0.28, -0.03)
-		_turned(ear, Basis(Vector3.BACK, -0.38 * side), [[0, 0.28, fur], [0.26, 0.24, CREAM], [0.54, 0, CREAM]], 7)
-		_oval(ear + Vector3(0.06 * side, 0.21, 0.14), Vector3(0.134, 0.21, 0.083), FUR, 6, -0.38 * side)
+		if trick == Trick.SPIN:
+			_oval(ear + Vector3.UP * 0.65, Vector3(0.24, 0.85, 0.19), CREAM, 8, -side * 0.29)
+			_oval(ear + Vector3(0, 0.66, 0.1), Vector3(0.153, 0.66, 0.14), BERRY, 7, -side * 0.29)
+		else:
+			_turned(ear, Basis(Vector3.BACK, -0.38 * side), [[0, 0.28, fur], [0.26, 0.24, CREAM], [0.54, 0, CREAM]], 7)
+			_oval(ear + Vector3(0.06 * side, 0.21, 0.14), Vector3(0.134, 0.21, 0.083), FUR, 6, -0.38 * side)
 		_oval(head + Vector3(0.36 * side, -0.06, 0.45), Vector3(0.4, 0.224, 0.151), trim, 8, 0.53 * side)
 		_oval(head + Vector3(0.312 * side, 0.246, 0.467), Vector3(0.155, 0.077, 0.072), CREAM, 6, -0.36 * side)
 		_oval(head + Vector3(0.12 * side, -0.18, 0.56), Vector3(0.23, 0.168, 0.16), CREAM, 7)
@@ -123,9 +176,9 @@ func bath(parent: Node3D, at: Vector3) -> void:
 	_mount(parent, "WashTub", _finish(), false)
 
 
-func spray() -> ArrayMesh:
+func spray(tint := SKY) -> ArrayMesh:
 	_begin()
-	_oval(Vector3.ZERO, Vector3(0.097, 0.19, 0.097), SKY, 6)
+	_oval(Vector3.ZERO, Vector3(0.097, 0.19, 0.097), tint, 6)
 	return _finish()
 
 

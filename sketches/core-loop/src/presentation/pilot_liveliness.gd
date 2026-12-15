@@ -5,10 +5,12 @@ extends SkeletonModifier3D
 const SPECIES_PROFILES := preload("res://src/presentation/pilot_motion.gd").SEATS
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
+const PilotGestures := preload("res://src/presentation/pilot_gestures.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const PilotVault := preload("res://src/presentation/pilot_vault.gd")
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const NODE_NAME := "PilotLiveliness"
 
@@ -84,6 +86,7 @@ var _prev_vel := Vector3.ZERO
 
 var _animator: AnimationPlayer
 var _vault: PilotVault
+var _cable_side := 0.0
 var _handles: Dictionary[StringName, Dictionary] = {}
 var _controls := {}
 var _control_rest := {}
@@ -137,7 +140,16 @@ func bind_travel(player, events, face) -> void:
 	if state == null:
 		return
 	_vault = PilotVault.new(self, state, events, face, Callable(player, &"drive_heading"), profile())
+	SignalLifetime.listen(self, events.harpoon_bit, _take_strain.bind(Callable(player, &"shown_position")))
 	set_process(true)
+
+
+func _take_strain(_enemy: Node3D, at: Vector3, position_of: Callable) -> void:
+	var skel := get_skeleton()
+	if skel == null or not position_of.is_valid():
+		return
+	var line: Vector3 = at - position_of.call()
+	_cable_side = clampf(1.5 * line.normalized().dot(skel.global_basis.x.normalized()), -1.0, 1.0)
 
 
 # Keep the launch and contact poses at render cadence even when horde
@@ -169,6 +181,7 @@ func cockpit_control(key: String) -> Node3D:
 func reset_state() -> void:
 	if _vault != null:
 		_vault.reset()
+	_cable_side = 0.0
 	_phase = 0.0
 	_look_yaw = 0.0
 	_look_pitch = 0.0
@@ -722,6 +735,8 @@ func _process_modification() -> void:
 	if _vault != null:
 		var cheering := is_instance_valid(_animator) and _animator.current_animation == "big_cheer"
 		grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
+		if is_instance_valid(_animator) and _animator.current_animation != PilotReactions.BASES.idle.clip:
+			PilotGestures.pose(skel, _animator, profile(), liveliness_weight, _cable_side)
 	if w <= 0.001:
 		return
 	var breath := _breath_signal() * w

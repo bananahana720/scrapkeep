@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -20,11 +21,11 @@ import { ensureSandboxImport, isPidAlive, linkSandboxNodeModules } from "../work
 import {
   capture,
   COORD_FILM_QUEUE_DIR,
-  COORD_FILM_SLOTS,
   coordSlotLock,
   findLane,
   PERF_LOCK,
   REPO_ROOT,
+  runFilm,
   sealPair,
   unseal,
 } from "./eyes.mjs";
@@ -93,6 +94,7 @@ const GAME_DIR = "sketches/core-loop";
 
 const CAPTURE_TOOLS = ["scripts/dev-console.mjs", "scripts/lib/godot-runtime.mjs"];
 const EYES = fileURLToPath(new URL("./eyes.mjs", import.meta.url));
+const ROUND_SCRIPT = fileURLToPath(import.meta.url);
 
 function blobAt(sha, file, repo) {
   const res = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--quiet", `${sha}:${file}`], {
@@ -241,13 +243,67 @@ export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
         perfLock: PERF_LOCK,
         ahead: new Set(),
         yieldOnActiveRead: true,
-        slots: COORD_FILM_SLOTS,
+        slots: FILM_TREES,
         slotLock: coordSlotLock,
         queueDir: COORD_FILM_QUEUE_DIR,
       }),
     { repo },
   );
   return out;
+}
+
+// quirk: filming candidate and base under two separate shared-lock acquisitions forces every prepare through two full perf-writer queues; when both clips are uncached, hold one coord slot and one shared lock across both captures.
+export function filmPair(laneKey, newSha, oldSha, root = ROOT, repo = REPO_ROOT, deps = {}) {
+  const keyOf = deps.filmKey ?? filmKey;
+  const newOut = path.join(root, "films", laneKey, keyOf(laneKey, newSha, repo));
+  const oldOut = path.join(root, "films", laneKey, keyOf(laneKey, oldSha, repo));
+  const newDone = existsSync(path.join(newOut, "strip.png"));
+  const oldDone = existsSync(path.join(oldOut, "strip.png"));
+  if (newDone && oldDone) return [newOut, oldOut];
+  const filmOne = deps.filmOne ?? filmAt;
+  if (newDone) return [newOut, filmOne(laneKey, oldSha, root, repo)];
+  if (oldDone) return [filmOne(laneKey, newSha, root, repo), oldOut];
+  const withTree = deps.withTree ?? withFilmTree;
+  const runLocked = deps.runLocked ?? runFilm;
+  withTree(
+    newSha,
+    (tree) => {
+      const res = runLocked(
+        process.execPath,
+        [
+          ROUND_SCRIPT,
+          "_film-pair",
+          "--lane",
+          laneKey,
+          "--tree",
+          tree,
+          "--new-sha",
+          newSha,
+          "--new-out",
+          newOut,
+          "--old-sha",
+          oldSha,
+          "--old-out",
+          oldOut,
+          "--repo",
+          repo,
+        ],
+        { stdio: "inherit" },
+        {
+          lock: PERF_LOCK,
+          slots: FILM_TREES,
+          slotLock: coordSlotLock,
+          queueDir: COORD_FILM_QUEUE_DIR,
+          ahead: new Set(),
+          yieldOnActiveRead: true,
+        },
+      );
+      if (res.error) throw res.error;
+      if (res.status !== 0) throw new Error(`_film-pair exited ${res.status}`);
+    },
+    { repo },
+  );
+  return [newOut, oldOut];
 }
 
 export function judgeBrief({ lane, judgeDir }) {
@@ -267,6 +323,93 @@ Read only the two pack folders above. Do not look at git history, branches, othe
 
 End your turn with only this JSON:
 {"pack1":{"pick":"X","confidence":0.8,"gap":"...","more":["..."]},"pack2":{"pick":"Y","confidence":0.6,"gap":"...","more":["..."]}}`;
+}
+
+export function checkPackSanity(judgeDir, { exec = spawnSync } = {}) {
+  const issues = [];
+  for (const pack of ["pack1", "pack2"]) {
+    const dir = path.join(judgeDir, pack);
+    for (const rel of ["pair.png", "X/clip.mp4", "Y/clip.mp4", "X/strip.png", "Y/strip.png"]) {
+      const file = path.join(dir, rel);
+      if (!existsSync(file) || statSync(file).size === 0) issues.push(`missing:${pack}/${rel}`);
+    }
+  }
+  let pack2Ssim = null;
+  let pack2MinSsim = null;
+  let minLuma = null;
+  const xClip = path.join(judgeDir, "pack2", "X", "clip.mp4");
+  const yClip = path.join(judgeDir, "pack2", "Y", "clip.mp4");
+  if (issues.length === 0) {
+    const statsFile = path.join(judgeDir, ".ssim-check.log");
+    const ssimRes = exec(
+      "ffmpeg",
+      [
+        "-v",
+        "info",
+        "-i",
+        xClip,
+        "-i",
+        yClip,
+        "-lavfi",
+        `ssim=stats_file=${statsFile}`,
+        "-f",
+        "null",
+        "-",
+      ],
+      { encoding: "utf8", timeout: 30_000 },
+    );
+    const out = `${ssimRes.stdout ?? ""}\n${ssimRes.stderr ?? ""}`;
+    const allMatch = out.match(/All:([0-9.]+)/);
+    if (allMatch) {
+      pack2Ssim = Number(allMatch[1]);
+      if (pack2Ssim >= 0.99995) issues.push(`identical_pack2_video:ssim=${pack2Ssim}`);
+    } else if (ssimRes.status !== 0) {
+      issues.push("ssim_probe_failed");
+    }
+    if (existsSync(statsFile)) {
+      const vals = readFileSync(statsFile, "utf8")
+        .split("\n")
+        .map((l) => l.match(/All:([0-9.]+)/))
+        .filter(Boolean)
+        .map((m) => Number(m[1]));
+      if (vals.length) pack2MinSsim = Math.min(...vals);
+      rmSync(statsFile, { force: true });
+    }
+    for (const [label, clip] of [
+      ["X", xClip],
+      ["Y", yClip],
+    ]) {
+      const lumRes = exec(
+        "ffmpeg",
+        [
+          "-v",
+          "info",
+          "-i",
+          clip,
+          "-vf",
+          "select=not(mod(n\\,15)),signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+          "-f",
+          "null",
+          "-",
+        ],
+        { encoding: "utf8", timeout: 30_000 },
+      );
+      const lOut = `${lumRes.stdout ?? ""}\n${lumRes.stderr ?? ""}`;
+      const yavgs = [...lOut.matchAll(/YAVG=([0-9.]+)/g)].map((m) => Number(m[1]));
+      if (yavgs.length) {
+        const sideMin = Math.min(...yavgs);
+        minLuma = minLuma === null ? sideMin : Math.min(minLuma, sideMin);
+        if (sideMin < 8) issues.push(`dark_frame:${label}:yavg=${sideMin.toFixed(1)}`);
+      }
+    }
+  }
+  return {
+    ok: issues.length === 0,
+    pack2_ssim: pack2Ssim,
+    pack2_min_ssim: pack2MinSsim,
+    min_luma: minLuma,
+    issues,
+  };
 }
 
 export function prepareRound({
@@ -296,8 +439,7 @@ export function prepareRound({
   mkdirSync(roundDir, { recursive: true });
   const newSha = probe.probe_sha;
   const baseSha = probe.base_sha;
-  const newDir = filmAt(laneKey, newSha, root, repo);
-  const oldDir = filmAt(laneKey, baseSha, root, repo);
+  const [newDir, oldDir] = filmPair(laneKey, newSha, baseSha, root, repo);
   const keys = path.join(root, "keys", laneKey, String(round));
   const judgeDir = path.join(root, "blind", randomBytes(6).toString("hex"));
   sealPair({
@@ -312,6 +454,7 @@ export function prepareRound({
     out: path.join(judgeDir, "pack2"),
     key: path.join(keys, "pack2.json"),
   });
+  const sanity = checkPackSanity(judgeDir);
   const meta = {
     lane: laneKey,
     round,
@@ -327,6 +470,7 @@ export function prepareRound({
     old_dir: oldDir,
     keys,
     judge_dir: judgeDir,
+    sanity,
   };
   writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta, null, 2) + "\n");
   writeFileSync(path.join(roundDir, "BRIEF.md"), judgeBrief({ lane, judgeDir }) + "\n");
@@ -466,6 +610,34 @@ function main(argv = process.argv.slice(2)) {
     });
     renderBoard();
     console.log(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  if (command === "_film-pair") {
+    const lane = findLane(flags.lane);
+    capture({
+      script: lane.script,
+      out: flags["new-out"],
+      root: flags.tree,
+      seed: 7,
+      timeoutMs: 900_000,
+      perfLock: null,
+    });
+    checkoutFilmTree(flags.tree, flags["old-sha"], flags.repo);
+    linkSandboxNodeModules(flags.tree, flags.repo);
+    ensureSandboxImport({
+      worktreeDir: flags.tree,
+      godotBin: resolveGodotBinary(),
+      sha: flags["old-sha"],
+      homeDir: `${flags.tree}-home`,
+    });
+    capture({
+      script: lane.script,
+      out: flags["old-out"],
+      root: flags.tree,
+      seed: 7,
+      timeoutMs: 900_000,
+      perfLock: null,
+    });
     return 0;
   }
   if (command === "film") {

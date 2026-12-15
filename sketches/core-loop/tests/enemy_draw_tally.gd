@@ -1,5 +1,6 @@
 extends SceneTree
 
+const SalvageCast := preload("res://src/combat/salvage_cast.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Director := preload("res://src/world/director.gd")
@@ -177,6 +178,9 @@ func _count_enemy_draws() -> Dictionary:
 			mid_mobs += 1
 		else:
 			far_mobs += 1
+	for batch in get_nodes_in_group(SalvageCast.TreadBatch.GROUP):
+		if batch.is_visible_in_tree():
+			node_draws += _geometry_surfaces(batch)
 	var proxy_draws: int = _game.combat.horde_pool.far_proxy_draw_count()
 	return {
 		"live_mobs": live_mobs,
@@ -205,23 +209,29 @@ func _enemy_surfaces(enemy: Node) -> int:
 		var geo := node as GeometryInstance3D
 		if not geo.is_visible_in_tree():
 			continue
-		var mesh: Mesh = null
-		if geo is MeshInstance3D:
-			mesh = (geo as MeshInstance3D).mesh
-		elif geo is MultiMeshInstance3D and (geo as MultiMeshInstance3D).multimesh != null:
-			mesh = (geo as MultiMeshInstance3D).multimesh.mesh
-		if mesh == null:
-			continue
-		var shadow_passes := 1 if geo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 2
-		for s in mesh.get_surface_count():
-			var mat := geo.material_override if geo.material_override != null else (
-				(geo as MeshInstance3D).get_active_material(s) if geo is MeshInstance3D else mesh.surface_get_material(s))
-			var mat_passes := 1
-			var walk := mat
-			while walk != null and walk.next_pass != null:
-				mat_passes += 1
-				walk = walk.next_pass
-			n += mat_passes * shadow_passes
+		n += _geometry_surfaces(geo)
+	return n
+
+
+func _geometry_surfaces(geo: GeometryInstance3D) -> int:
+	var n := 0
+	var mesh: Mesh = null
+	if geo is MeshInstance3D:
+		mesh = (geo as MeshInstance3D).mesh
+	elif geo is MultiMeshInstance3D and (geo as MultiMeshInstance3D).multimesh != null:
+		mesh = (geo as MultiMeshInstance3D).multimesh.mesh
+	if mesh == null:
+		return 0
+	var shadow_passes := 1 if geo.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 2
+	for s in mesh.get_surface_count():
+		var mat := geo.material_override if geo.material_override != null else (
+			(geo as MeshInstance3D).get_active_material(s) if geo is MeshInstance3D else mesh.surface_get_material(s))
+		var mat_passes := 1
+		var walk := mat
+		while walk != null and walk.next_pass != null:
+			mat_passes += 1
+			walk = walk.next_pass
+		n += mat_passes * shadow_passes
 	return n
 
 
@@ -237,6 +247,7 @@ func _reset() -> void:
 			_game.combat.spatial_hash.clear()
 		_game.queue_free()
 		_game = null
+	SalvageCast.Contacts.reset_for_tests()
 	EnemyBase.reset_for_tests()
 	Chaser.reset_for_tests()
 	EnemyModelKit.reset_for_tests()

@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (two frames must sample the 0.1 s charge collapse while it is visible)
 extends SceneTree
 
 # Player effects (PLAYER-FX.md) through the real game: might grows with the build, sound
@@ -219,6 +220,9 @@ func _run() -> void:
 		"said %s at %s foe %s" % [said, took, big])
 	# FX-07: a read word (DENT) speaks inside the sound words' gap, but places by their rules:
 	# beside the foe, clear of its body by the warning gap, inside the safe area, at render priority.
+	# A tall opening caption can cover the only free spot beside the foe.
+	# Clear that caption while keeping both warnings, the reticle and the ball.
+	_game.presentation.flourish.stop_all()
 	foe.global_position = ball + Vector3(3, 2, 0)
 	(shape.mesh as BoxMesh).size = Vector3(1.5, 1.5, 1.5)
 	await _frames(1)

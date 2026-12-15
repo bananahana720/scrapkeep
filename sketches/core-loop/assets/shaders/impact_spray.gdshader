@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
+#include "res://assets/shaders/impact_cut.gdshaderinc"
+
+instance uniform bool brief = false;
 instance uniform float age = 0.0;
 instance uniform float power = 1.0;
 instance uniform float size = 1.0;
@@ -27,6 +30,24 @@ void vertex() {
 	float t = min(age, duration);
 	vec3 velocity = mat3(MODEL_MATRIX) * INSTANCE_CUSTOM.xyz * power;
 	vec3 gravity = vec3(0.0, -32.0, 0.0);
+	if (brief) {
+		// Fast procs unfurl at the contact, clear the plate, and expire before the next beat.
+		vec2 ray = vec2(cos(float(INSTANCE_ID) * 2.4), sin(float(INSTANCE_ID) * 2.4));
+		if (form == FRACTURE) {
+			float a = float(INSTANCE_ID % 4) * 1.570796 + 0.55 + 0.21 * seed;
+			ray = vec2(cos(a), sin(a));
+		}
+		progress = clamp(age / (0.42 + 0.35 * seed), 0.0, 1.0);
+		t = progress * (2.0 - progress);
+		velocity = (INV_VIEW_MATRIX[0].xyz * ray.x + INV_VIEW_MATRIX[1].xyz * ray.y) * (1.35 + 2.0 * seed) * power;
+		gravity = vec3(0.0);
+	} else if (form == SLAM) {
+		velocity.xz *= 1.22;
+		velocity.y = max(0.9, velocity.y * 0.54);
+	} else if (form == SLAG) {
+		gravity.y = -18.0;
+		velocity.y += 1.8;
+	}
 	vec3 pos = MODEL_MATRIX[3].xyz + (velocity + gravity * (t * 0.5)) * t;
 	vec3 eye = CAMERA_POSITION_WORLD - pos;
 	float d = length(eye);
@@ -34,7 +55,11 @@ void vertex() {
 	float end = 1.0 - smoothstep(0.64, 1.0, progress);
 	fade = opacity * smoothstep(1.3, 3.6, d) * end;
 	vec2 q = VERTEX.xy;
-	if (chip > 0.5) {
+	if (brief && INSTANCE_ID >= (form == FRACTURE ? 8 : 11)) {
+		end = 0.0;
+		fade = 0.0;
+	}
+	if (chip > 0.5 && !brief) {
 		float a = seed * 26.0 + t * (13.0 + seed * 9.0);
 		float b = seed * 8.0 - t * (7.0 + seed * 6.0);
 		vec3 right = vec3(cos(a), 0.0, sin(a));
@@ -49,6 +74,20 @@ void vertex() {
 		side /= max(0.001, length(side));
 		float width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare);
 		float span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare);
+		if (form != 0) {
+			// Only the leading rays carry the large signature cut. Leave air for the casing.
+			if (flare > 0.5) {
+				width *= form == SPARK ? 2.80 : (form == ICE ? 2.12 : 1.64);
+				span *= form == SLAM ? 0.52 : 0.81;
+			} else {
+				width *= 0.78;
+				span *= 0.82;
+			}
+			if (brief) {
+				width = (0.54 + seed * 0.24) * (form == SPARK ? 1.44 : 1.0);
+				span = (1.50 + seed * 1.22) * (form == FRACTURE ? 1.28 : 1.0);
+			}
+		}
 		span *= 1.0 - 0.72 * progress;
 		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
 		light = 1.0;
@@ -63,7 +102,11 @@ void fragment() {
 	vec3 hot = mix(vec3(1.0, 0.44, 0.06), vec3(3.8, 2.55, 1.17), heat);
 	vec3 col;
 	float alpha = fade;
-	if (family < 0.5) {
+	if (form != 0 && (brief || family == 1.0)) {
+		vec4 cut = cut_fragment(p, progress, seed, heat);
+		col = cut.rgb;
+		alpha *= cut.a;
+	} else if (family < 0.5) {
 		float edge = max(max(abs(p.x), abs(p.y)), max(0.65 * p.x - 0.64 * p.y, dot(p, vec2(-0.79, 0.68))));
 		if (edge > 0.98) { discard; }
 		vec3 enamel = mix(vec3(0.054, 0.064, 0.083), paint.rgb, 0.22 + 0.48 * seed);
@@ -80,6 +123,7 @@ void fragment() {
 		float inner = 1.0 - smoothstep(0.08, 0.40, r);
 		float tail = smoothstep(-0.98, 0.85, p.y);
 		vec3 rim = family > 2.5 ? vec3(0.035, 0.88, 1.4) : vec3(1.6, 0.33, 0.025);
+		if (form != 0) { rim = mix(accent.rgb * 1.1, rim, 0.13); }
 		col = mix(rim, hot, inner * (1.0 - tail * 0.72));
 		col = mix(col, vec3(0.022, 0.018, 0.026), smoothstep(0.49, 0.72, r));
 		alpha *= (1.0 - smoothstep(0.65, 0.99, r)) * (1.0 - tail * 0.45);

@@ -4,16 +4,16 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
 const FINISHES := [
-	{ "dye": Color("58627d"), "rough": 0.39, "metal": 0.67 },
-	{ "dye": Color("141320"), "rough": 0.91, "metal": 0.0 },
-	{ "dye": Color("d84e28"), "rough": 0.32, "metal": 0.12 },
-	{ "dye": Color("ff9e36"), "rough": 0.33, "metal": 0.12 },
-	{ "dye": Color("ffbf4c"), "rough": 0.22, "metal": 0.82, "gain": 2.6 },
+	{ "dye": Color("445781"), "rough": 0.28, "metal": 0.58, "rim": 0.52 },
+	{ "dye": Color("100e1c"), "rough": 0.91, "metal": 0.0 },
+	{ "dye": Color("fb4d23"), "rough": 0.24, "metal": 0.11, "rim": 0.34 },
+	{ "dye": Color("ffa320"), "rough": 0.27, "metal": 0.16, "rim": 0.38 },
+	{ "dye": Color("ffc457"), "rough": 0.18, "metal": 0.78, "rim": 0.94, "gain": 3.2 },
 	{ "dye": Color("fff2c8"), "rough": 0.61, "metal": 0.0, "gain": 1.7 },
-	{ "dye": Color("c1daf5"), "rough": 0.26, "metal": 0.76, "gain": 1.8 },
+	{ "dye": Color("bce6ff"), "rough": 0.2, "metal": 0.71, "rim": 1.0, "gain": 2.4 },
 	{ "dye": Color("ff5614"), "rough": 0.2, "metal": 0.0, "gain": 5.0 },
 	{ "dye": Color("ecd7a3"), "rough": 0.29, "metal": 0.36 },
-	{ "dye": Color("28b4ae"), "rough": 0.35, "metal": 0.15 },
+	{ "dye": Color("19dfd7"), "rough": 0.24, "metal": 0.13, "rim": 0.46 },
 	{ "dye": Color("59ffff"), "rough": 0.19, "metal": 0.0, "gain": 4.5 },
 ]
 
@@ -26,15 +26,163 @@ var _side := 1.0
 var _buried_at := INF
 
 
+# Dense groups of four. Moving the last group into a hole keeps hidden treads
+# out of the draw and resets interpolation only for the reassigned slots.
+class TreadBatch extends MultiMeshInstance3D:
+	const GROUP := &"enemy_tread_batches"
+	var handles: Array[Contacts] = []
+
+	func _init(box: BoxMesh) -> void:
+		name = "EnemyTreads"
+		multimesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = box
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		set_instance_shader_parameter(&"opacity", 0.86)
+		add_to_group(GROUP)
+
+	func acquire(handle: Contacts) -> void:
+		handles.append(handle)
+		var count := handles.size() * 4
+		if count > multimesh.instance_count:
+			multimesh.instance_count = maxi(count, multimesh.instance_count * 2)
+			for item in handles:
+				write(item, true)
+		else:
+			write(handle, true)
+		multimesh.visible_instance_count = count
+
+	func write(handle: Contacts, snap := false) -> void:
+		var start := handles.find(handle) * 4
+		var world := handle.global_transform
+		for i in 4:
+			multimesh.set_instance_transform(start + i, world * handle.patch_pose(i))
+			if snap:
+				multimesh.reset_instance_physics_interpolation(start + i)
+
+	func release(handle: Contacts) -> void:
+		var index := handles.find(handle)
+		var last: Contacts = handles.pop_back()
+		if index < handles.size():
+			handles[index] = last
+			write(last, true)
+		multimesh.visible_instance_count = handles.size() * 4
+		if handles.is_empty():
+			hide()
+			queue_free()
+
+
+class Contacts extends Node3D:
+	const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
+	var _box: BoxMesh
+	var _batch: TreadBatch
+	var multimesh: MultiMesh:
+		get:
+			return _batch.multimesh if is_instance_valid(_batch) else null
+	var _floor: float
+	var _radius: float
+	var _span: float
+	var _patches: Array[Transform3D] = []
+
+	static func patch() -> BoxMesh:
+		var box := BoxMesh.new()
+		box.size = Vector3(2.0, 0.6, 2.0)
+		var shade := ShaderMaterial.new()
+		shade.shader = SHADOW
+		shade.render_priority = -8
+		box.material = shade
+		return box
+
+	func _init(parent: Node3D, box: BoxMesh, floor_y: float, radius: float, span: float) -> void:
+		name = "TreadContacts"
+		_floor = floor_y
+		_radius = radius
+		_span = span
+		_box = box
+		_patches.resize(4)
+		visible = false
+		set_notify_transform(true)
+		visibility_changed.connect(_sync)
+		parent.add_child(self)
+
+	func _enter_tree() -> void:
+		_sync()
+
+	func _exit_tree() -> void:
+		_detach()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED and is_instance_valid(_batch):
+			_batch.write(self)
+
+	func _detach() -> void:
+		if is_instance_valid(_batch):
+			_batch.release(self)
+		_batch = null
+
+	func _sync() -> void:
+		if not is_inside_tree() or not is_visible_in_tree():
+			_detach()
+			return
+		if is_instance_valid(_batch):
+			_batch.write(self)
+			return
+		var viewport := get_viewport()
+		for batch in get_tree().get_nodes_in_group(TreadBatch.GROUP):
+			if batch.get_viewport() == viewport and not batch.is_queued_for_deletion():
+				_batch = batch
+				break
+		if _batch == null:
+			_batch = TreadBatch.new(_box)
+			viewport.add_child(_batch)
+		_batch.acquire(self)
+
+	static func reset_for_tests() -> void:
+		var tree := Engine.get_main_loop() as SceneTree
+		for batch in tree.get_nodes_in_group(TreadBatch.GROUP):
+			for handle in batch.handles.duplicate():
+				handle.hide()
+			batch.free()
+
+	func patch_pose(index: int) -> Transform3D:
+		return _patches[index]
+
+	func _place(index: int, pose: Transform3D) -> void:
+		if _patches[index].is_equal_approx(pose):
+			return
+		_patches[index] = pose
+
+	func project(frame: Transform3D, normal: Vector3, left: Vector3, right: Vector3) -> void:
+		var up := (global_basis.inverse() * normal).normalized()
+		var layer := Basis(Quaternion(Vector3.UP, up))
+		var tread := frame.basis.z.slide(up).normalized() * _span
+		for index in 2:
+			var point := frame * (left if index == 0 else right)
+			var gap := up.dot(point - Vector3.UP * _floor)
+			var lift := smoothstep(0.035, 0.42, gap)
+			var center := point + up * (0.245 * lift - gap)
+			var reach := _radius * (1.0 + 0.26 * lift)
+			var plane := layer.scaled_local(Vector3(reach, 1.0, reach))
+			_place(index * 2, Transform3D(plane, center - tread))
+			_place(index * 2 + 1, Transform3D(plane, center + tread))
+		if visible:
+			_sync()
+		else:
+			show()
+
+
 static func finishes(base: Color) -> Dictionary:
 	var colors := Image.create_empty(64, FINISHES.size(), false, Image.FORMAT_RGBAH)
 	var metals := Image.create_empty(1, FINISHES.size(), false, Image.FORMAT_RGBA8)
 	for index in FINISHES.size():
 		var row: Dictionary = FINISHES[index]
 		var dye: Color = row.dye.srgb_to_linear() / base.srgb_to_linear() * row.get("gain", 1.0)
-		metals.set_pixel(0, index, Color(1.0, row.rough, row.metal))
+		metals.set_pixel(0, index, Color(row.get("rim", 0.0), row.rough, row.metal))
 		for column in colors.get_width():
-			var shade := lerpf(0.19, 1.85, minf(column / 31.0, 1.0))
+			var exposure := minf(column / 31.0, 1.0)
+			var shade := lerpf(0.13, 1.87, exposure)
+			if row.has("rim"):
+				shade += smoothstep(0.72, 1.0, exposure) * row.rim * 2.6
 			var sample := dye * (1.0 if index in [GLASS, RIM, LENS] else shade)
 			sample.a = 1.0
 			colors.set_pixel(column, index, sample)
@@ -46,6 +194,11 @@ static func finish(material: StandardMaterial3D, maps: Dictionary) -> void:
 	material.albedo_texture = maps.color
 	HordeSkin.set_atlas(material, maps.palette)
 	material.metallic = 1.0
+	material.metallic_specular = 0.78
+	material.rim_enabled = true
+	material.rim = 0.86
+	material.rim_tint = 0.8
+	material.rim_texture = maps.metal
 	material.roughness = 1.0
 	material.metallic_texture = maps.metal
 	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
@@ -61,13 +214,15 @@ func _expression(points: PackedVector3Array, normals: PackedVector3Array) -> Arr
 	return pose
 
 
-func _mesh(joints := PackedInt32Array(), weights := PackedFloat32Array(), shapes := {}) -> ArrayMesh:
+func _mesh(joints := PackedInt32Array(), weights := PackedFloat32Array(), shapes := {}, uv2 := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	if not uv2.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	if not joints.is_empty():
 		arrays[Mesh.ARRAY_BONES] = joints
 		arrays[Mesh.ARRAY_WEIGHTS] = weights
@@ -129,7 +284,7 @@ func _face(points: PackedVector3Array, paint: int) -> void:
 	center /= points.size()
 	for point in points:
 		var radial := (point - center).normalized()
-		var crown := (normal + radial * (0.38 if absf(normal.z) > 0.95 else 0.15)).normalized()
+		var crown := (normal + radial * (0.61 if absf(normal.z) > 0.95 else 0.28)).normalized()
 		var light := 0.24 + 0.14 * normal.y + 0.19 * radial.y + 0.07 * radial.z
 		if point.z < 0.6 and paint in [IRON, STEEL]:
 			light -= 0.1

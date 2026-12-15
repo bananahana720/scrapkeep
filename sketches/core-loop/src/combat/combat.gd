@@ -1,6 +1,7 @@
 extends Node
 
 const Chaser := preload("res://src/combat/chaser.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
@@ -941,16 +942,21 @@ func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
 	var jackpot := false
 	if enemy.has_meta(REEL_MARK):
 		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
-	return {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": jackpot,
-		"yard": bool(enemy.get_meta("yard_crew", false))}
+	var tags := {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
+		"jackpot": jackpot, "yard": bool(enemy.get_meta("yard_crew", false))}
+	var look := ImpactLook.current(enemy)
+	if look.has("wreck"):
+		tags["wreck"] = look.wreck
+		tags["contact"] = look.at
+	return tags
 
 
 func build_read() -> Dictionary:
 	return fleet.build_read()
 
 
-func strike(enemy: Node3D, kind: String, force: float, part := "", source := "", impact := "", chip := CHIP) -> void:
+func strike(enemy: Node3D, kind: String, force: float, part := "", source := "", impact := "", chip := CHIP,
+		contact := Vector3.INF, element := "") -> void:
 	if not is_instance_valid(enemy):
 		return
 	var eb := enemy as EnemyBase
@@ -977,7 +983,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 	_sync_tick_counters()
 	_tick_strikes += 1
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
-		"impact": impact, "dunk": dunk, "chip": chip})
+		"impact": impact, "dunk": dunk, "chip": chip, "contact": contact, "element": element})
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -1088,6 +1094,9 @@ func _door_announce(hit: Dictionary) -> void:
 	hit["hp_before"] = _hp_of(enemy)
 	var outer_impact := last_impact
 	last_impact = {"key": hit["impact"], "enemy": enemy.get_instance_id()} if hit["impact"] != "" else {}
+	if enemy is EnemyBase:
+		var look := ImpactLook.strike(enemy, hit, ctx.player, plating_of(enemy), heated(enemy))
+		hit["previous_look"] = enemy.exchange_impact(look)
 	ctx.events.enemy_struck.emit(enemy, kind, force)
 	last_impact = outer_impact
 	if not result["full"]:
@@ -1111,6 +1120,8 @@ func _door_plates(hit: Dictionary) -> void:
 
 func _door_health(hit: Dictionary) -> void:
 	hit["removed"] = DamageDoor.health(hit["enemy"], hit["result"]["dealt"], hit["hp_before"])
+	if hit.has("previous_look") and is_instance_valid(hit.enemy):
+		hit.enemy.exchange_impact(hit.previous_look)
 
 
 func _door_execute(hit: Dictionary) -> void:
@@ -2979,7 +2990,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 			long_barrel_stagger = true
 			_note_micro("long_barrel", {"dist": hit_dist, "knock": hit_knock})
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
-	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip)
+	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
+	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":
@@ -3326,7 +3338,8 @@ func refuse_cast(slot: String, reason: String) -> void:
 	_refuse_cast(slot, reason)
 
 
-func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP) -> void:
+func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP,
+		contact := Vector3.INF, element := "") -> void:
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
 	var imp: Dictionary = EventKinds.impact(impact if impact != "" else kind)
@@ -3337,7 +3350,7 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	elif enemy.has_method("react"):
 		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
-	strike(enemy, kind, damage, part, source, impact, chip)
+	strike(enemy, kind, damage, part, source, impact, chip, contact, element)
 	var id := enemy.get_instance_id()
 	if _marks.has(id) and enemy.is_dead():
 		var live: bool = _marks[id] > _clock

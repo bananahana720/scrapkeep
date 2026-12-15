@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/park/spillway_posts.gdshader" id="1_profile"]
+[ext_resource type="Texture2D" path="res://assets/park/spillway_erosion.png" id="2_erosion"]
+
+[resource]
+shader = ExtResource("1_profile")
+shader_parameter/erosion = ExtResource("2_erosion")
+shader_parameter/growth = 1

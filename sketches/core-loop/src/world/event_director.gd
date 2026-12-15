@@ -6,6 +6,7 @@ const SurgeRun := preload("res://src/world/surge_run.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
 const ScrapStampede := preload("res://src/world/scrap_stampede.gd")
 const TerrainEvent := preload("res://src/world/terrain_event.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -67,13 +68,20 @@ var _park_pilot_lines: Array = []
 var _park_families := {}
 var _park_height: Callable
 var _park_tier := 0
+var _park_entry_tier := -1
 var _park_quiet_until := -INF
+var _park_opening := ""
+var _park_next_s := 0.0
+var _park_gap_s := Vector2i.ZERO
 
 
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
 	rng.seed = seed_value
 	if "park" in map and not map.park.is_empty():
-		_build_park(map.park, height)
+		var mix: Dictionary = ParkDefs.EVENT_RHYTHMS.get(def.get("map", ""), {})
+		var alternate := bool(def.get("alternate_opening", posmod(seed_value, 2) == 0))
+		var opening := String(mix.get("alternate" if alternate else "opening", ""))
+		_build_park(map.park, height, mix, opening)
 		return
 	var mix: Dictionary = def.get("event_mix", {})
 	if mix.is_empty():
@@ -389,7 +397,11 @@ func finish_row(id: String) -> Array:
 	return facts
 
 
-func _build_park(park: Dictionary, height: Callable) -> void:
+func _park_delay(id: String, span: Vector2i) -> int:
+	return span.x + posmod(hash([rng.seed, id, "park_delay"]), span.y - span.x + 1)
+
+
+func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: String) -> void:
 	_park = park.duplicate(true)
 	_park_height = height
 	for site in _park.get("park_rows", []):
@@ -401,6 +413,10 @@ func _build_park(park: Dictionary, height: Callable) -> void:
 		if (row.kind in ParkSchema.WATER_KINDS or row.effect.get("material") == "water") and row.effect.has("depth_m"):
 			row.effect.depth_m = minf(float(row.effect.depth_m), ParkSchema.MAX_EVENT_WATER_M)
 		_park_states.append(_park_state(row, false))
+		if row.id == opening and row.trigger.on == "clock_tier":
+			_park_opening = row.id
+			_park_next_s = _park_delay(row.id, mix.first_s)
+			_park_gap_s = mix.gap_s
 	for row in _park.get("weather_rows", []):
 		_park_states.append(_park_state(row, true))
 	_park_read_lines()
@@ -413,7 +429,12 @@ func _park_state(row: Dictionary, weather: bool) -> Dictionary:
 
 
 func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dictionary, facts: Array) -> void:
+	# Correct accumulation drift only on paced timelines. A raw site's lead
+	# remains a strict lower bound when the caller drives the event directly.
+	var now := stage_time + (PARK_CLOCK_SLACK_S if _park_gap_s != Vector2i.ZERO else 0.0)
 	_park_tier = int(context.get("clock_tier", _park_tier))
+	if _park_entry_tier < 0:
+		_park_entry_tier = _park_tier
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
 	var ctx := context.duplicate(false)
@@ -424,15 +445,15 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if state.phase == LIVE:
 			_park_step_live(state, delta, ball, velocity, ctx, facts)
 	for state in _park_states:
-		if state.phase != ANNOUNCED or stage_time < state.due_s:
+		if state.phase != ANNOUNCED or now < state.due_s:
 			continue
-		if stage_time < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
+		if now < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
 			state.holding = true
 			continue
 		if state.holding and not state.weather and state.row.telegraph.on_bar:
 			state.due_s = _park_downbeat(stage_time, ctx)
 			state.holding = false
-			if stage_time < state.due_s:
+			if now < state.due_s:
 				continue
 		state.phase = LIVE
 		state.live_elapsed_s = 0.0
@@ -443,17 +464,21 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if not state.weather:
 			facts.append(_park_world(state, PARK_LAND_FACTS[state.row.telegraph.form], "land"))
 		facts.append(_park_fact(state, "started"))
-	if stage_time < _park_quiet_until:
+	if now < _park_quiet_until:
 		return
 	var candidates := []
 	var total := 0.0
 	for state in _park_states:
-		if state.phase not in [WAITING, COOLDOWN] or stage_time < state.ready_s or not _park_triggered(state):
+		if state.phase not in [WAITING, COOLDOWN] or now < state.ready_s or not _park_triggered(state):
 			continue
 		var weight := _park_weight(state)
 		if weight > 0.0:
 			total += weight
 			candidates.append([state, weight])
+	# Sample between whole-second tier changes, so a one-tick difference in the
+	# threat clock cannot shift the rest of the stage. Reactive calls never wait.
+	if _park_gap_s != Vector2i.ZERO and stage_time + PARK_CLOCK_SLACK_S >= _park_next_s:
+		_park_next_s = floor(stage_time + 0.5 + PARK_CLOCK_SLACK_S) + 0.5
 	if candidates.is_empty():
 		return
 	var pick := rng.randf() * total
@@ -464,6 +489,9 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 			selected = candidate[0]
 			break
 	var lead := float(selected.row.lead_s) if selected.weather else maxf(float(selected.row.telegraph.lead_s), ParkSchema._lead_floor(selected.row))
+	if selected.row.trigger.on == "clock_tier" and _park_gap_s != Vector2i.ZERO:
+		_park_opening = ""
+		_park_next_s = ceil(stage_time - 0.5 - PARK_CLOCK_SLACK_S) + 0.5 + _park_delay(selected.row.id, _park_gap_s)
 	selected.phase = ANNOUNCED
 	selected.pending = maxi(0, int(selected.pending) - 1)
 	selected.holding = false
@@ -481,7 +509,18 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 func _park_triggered(state: Dictionary) -> bool:
 	match state.row.trigger.on:
 		"always": return true
-		"clock_tier": return _park_tier >= int(state.row.trigger.value)
+		"clock_tier":
+			# Warnings already due on entry share the opening music bar.
+			var tier := int(state.row.trigger.value)
+			var tier_ready := _park_tier >= tier
+			if state.phase == WAITING and tier_ready and _park_entry_tier >= tier:
+				return true
+			# A threat spike can bring the opening forward. Later warnings need
+			# both their authored tier and room after the previous warning.
+			var due := stage_time + PARK_CLOCK_SLACK_S >= _park_next_s
+			if not _park_opening.is_empty():
+				return state.row.id == _park_opening and (tier_ready or due)
+			return tier_ready and due
 		"warden_phase", "activity": return state.pending > 0
 	return false
 
@@ -500,6 +539,11 @@ static func _park_ground(row: Dictionary) -> bool:
 	return row.kind in ParkSchema.GROUND_KINDS or row.family in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
 
 
+# An all-stage sky sets the background. Only passing fronts compete for the weather slot.
+static func _park_front(row: Dictionary) -> bool:
+	return row.kind != "clear" and (row.trigger.on != "always" or float(row.live_s) > 0.0)
+
+
 func _park_capacity(candidate: Dictionary) -> bool:
 	var ground := int(not candidate.weather and _park_ground(candidate.row))
 	var family := 1
@@ -507,7 +551,7 @@ func _park_capacity(candidate: Dictionary) -> bool:
 		if state.phase != LIVE or is_same(state, candidate):
 			continue
 		if candidate.weather:
-			if state.weather and state.row.kind != "clear" and candidate.row.kind != "clear":
+			if state.weather and _park_front(state.row) and _park_front(candidate.row):
 				return false
 		elif not state.weather:
 			var progress_s: float = state.live_elapsed_s

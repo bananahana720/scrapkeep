@@ -7,7 +7,7 @@ const HIGHDRAFT_KINDS := ["line_cutter", "kite_drone", "ballast_heavy", "gap_net
 const FITTINGS := {
 	"line_cutter": {"style": "Shears", "hinge": Vector3(0.43, 1.31, 0.17), "open": -0.39, "sweep": 0.95},
 	"anchor_crew": {"style": "Flukes", "hinge": Vector3(0.52, 1.73, 0.26), "open": -0.5, "sweep": 0.82},
-	"kite_drone": {"style": "FlightFeathers", "hinge": Vector3(0.68, 1.47, 0.04), "flutter": 0.39, "sweep": -0.89, "size": 1.17},
+	"kite_drone": {"style": "FlightFeathers", "hinge": Vector3(0.68, 1.47, 0.04), "flutter": 0.39, "sweep": -0.89, "size": 1.17, "bank": 0.41},
 	"ballast_heavy": {"style": "BullHorns", "hinge": Vector3(0.71, 0.07, 1.12), "size": 1.22, "sweep": -0.79},
 	"gap_net": {"style": "Spurs", "hinge": Vector3(0.54, 0.27, 0.85), "open": -0.84, "sweep": 1.03},
 }

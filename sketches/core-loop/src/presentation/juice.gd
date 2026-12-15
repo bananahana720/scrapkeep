@@ -4,7 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
-const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const NUMBER_LIFT := 1.6
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -212,6 +212,9 @@ func setup(ctx_ref) -> void:
 		plating_of = Callable(ctx.spawner, "plating_of")
 	if ctx.spawner != null and ctx.spawner.has_method("heft"):
 		heft_of = Callable(ctx.spawner, "heft")
+	var trail = ctx.spawner.get("wear_trail") if ctx.spawner != null else null
+	if trail != null:
+		SignalWire.listen(trail, "sparked", _on_trail_spark)
 	var charges = ctx.spawner.get("sticky") if ctx.spawner != null else null
 	if charges != null and charges.has_signal("stuck"):
 		charges.stuck.connect(_on_stuck)
@@ -603,14 +606,16 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var dealt := float(result.get("dealt", force))
 	var key := _number_key(enemy)
 	var absorbed := bool(result.get("absorbed", false))
-	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
-	var crit := DamageNumbers.is_crit(result, body_plating)
-	var impact_key := _impact_key(enemy, kind)
-	var impact := EventKinds.impact(impact_key)
-	var weight := EventKinds.weigh("enemy_struck", {"kind": impact_key, "damage": dealt, "crit": crit, "strength": 1.0}) if impact["stop"] == "heavy" else {}
-	var contact := ImpactSpray.contact_point(enemy, player_pos)
+	var look := ImpactLook.current(enemy)
+	if look.is_empty():
+		var plating := float(plating_of.call(enemy)) if plating_of.is_valid() else -INF
+		look = ImpactLook.strike(enemy, {"kind": kind, "impact": _impact_key(enemy, kind), "result": result, "force": force}, player, plating, false)
+	var body_plating := float(look.plating)
+	var crit := bool(look.crit)
+	var impact: Dictionary = look.impact
+	var contact: Vector3 = look.at
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
-	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "weight": weight, "kind": kind,
+	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
 		"enemy": enemy, "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
@@ -763,6 +768,7 @@ func _flush_hits() -> Dictionary:
 	var stop := 0.0
 	var shake := 0.0
 	var lead := {}
+	var accent := {}
 	var crit := false
 	var shear := false
 	var contact := Vector3.ZERO
@@ -770,7 +776,7 @@ func _flush_hits() -> Dictionary:
 	var targets: Array = []
 	for i in _hits.size():
 		var hit: Dictionary = _hits[i]
-		var weight: Dictionary = hit["weight"]
+		var weight: Dictionary = hit.look.weight
 		var throw := float(hit.get("throw", -1.0))
 		if hit["stop"]:
 			var base_stop := stop_ms_for(hit["damage"], hit["crit"]) if weight.is_empty() else float(weight["stop_ms"])
@@ -788,21 +794,34 @@ func _flush_hits() -> Dictionary:
 			impact_dir = Vector3(hit["dir"])
 		if contact == Vector3.ZERO:
 			contact = hit["contact"]
-		if not weight.is_empty() and (lead.is_empty() or throw > lead["throw"] or (throw == lead["throw"] and hit["damage"] > lead["damage"])):
-			lead = hit
+		if not weight.is_empty():
+			var equal: bool = not lead.is_empty() and weight.fx_scale == lead.look.weight.fx_scale
+			if lead.is_empty() or weight.fx_scale > lead.look.weight.fx_scale or (equal and
+					(throw > lead.throw or (throw == lead.throw and hit.damage > lead.damage))):
+				lead = hit
+		var element := String(hit.look.element)
+		if hit.look.finish.sound != "" and (accent.is_empty() or hit.damage > accent.damage):
+			accent = hit
 		if vfx != null and i < MAX_BURSTS:
-			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(hit["kind"]), "player", hit["crit"]), "crit" if hit["crit"] else "")
+			# A fatal blow may have gained a full spray when health settled.
+			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
+				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
+			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
 		if not hit.get("absorbed", false):
-			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
+			_raise_number(hit["key"], hit["damage"], hit["world"], element, hit["crit"])
 	var heavy := not lead.is_empty()
 	if heavy:
 		contact = lead["contact"]
 		impact_dir = lead["dir"]
+		if lead.look.finish.sound != "":
+			accent = lead
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
 			stop = _escalate_heavy_stop(stop) if stop >= 32.0 else minf(stop * float(punch_preset()["heavy_stop_mult"]), HEAVY_STOP_CAP_MS)
 		_pending_localized = {"targets": targets, "dir": impact_dir, "at": contact, "shear": shear}
+	if not accent.is_empty() and audio != null:
+		audio.play("enemy_struck", -8.0 if accent.look.weight.is_empty() else -4.0, 1.0, "SFX", accent.look.finish.sound)
 	if crit and audio != null:
 		audio.play("enemy_struck", 0.0, 1.0, "SFX", String(row["crit"]["sound"]))
 	if crit and not heavy and stop > 0.0:
@@ -811,11 +830,11 @@ func _flush_hits() -> Dictionary:
 		_camera("kick", "enemy_struck", impact_dir, 0.14 * float(punch_preset()["bump_kick"]))
 		_camera("punch_fov", "enemy_struck", Vector3.ZERO, -1.8 * float(punch_preset()["impact_zoom_mult"]), 0.14)
 	if heavy:
-		var weight: Dictionary = lead["weight"]
+		var weight: Dictionary = lead.look.weight
 		var share := throw_share(lead["throw"])
 		_thump(contact, float(weight["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
 		if vfx != null and vfx.has_method("impact_spray"):
-			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share))
+			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), lead.look.finish)
 		if audio != null and weight["body"] != "":
 			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
 		rumble("ram", lerpf(0.45, 1.0, share))
@@ -908,7 +927,9 @@ func _on_unsealed(_stage: int) -> void:
 
 
 func _on_killed(_kind: String, at: Vector3, _value: int) -> void:
-	_kills.append(at)
+	var run = ctx.get("run") if ctx != null else null
+	var tags = run.get("kill_tags") if run != null else null
+	_kills.append(tags.get("contact", at) if tags is Dictionary else at)
 	_queue_flush()
 
 
@@ -1047,6 +1068,15 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
+
+
+# Wear skips the strike event so a patch cannot trigger another weapon proc.
+func _on_trail_spark(at: Vector3) -> void:
+	var finish: Dictionary = ImpactLook.FINISH.arc
+	if vfx != null:
+		vfx.contact_accent(at, 0.67, finish)
+	if audio != null:
+		audio.play("enemy_struck", -8.0, 1.0, "SFX", finish.sound)
 
 
 func _on_stuck(at: Vector3) -> void:

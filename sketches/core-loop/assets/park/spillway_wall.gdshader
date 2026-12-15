@@ -1,13 +1,29 @@
 shader_type spatial;
+#include "res://assets/park/spillway_reflection.gdshaderinc"
 
 // Dipping beds continue across the broken cap, the shaded underside and the two abutments.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float wet_level_m = 0.0;
+uniform bool travertine = false;
+instance uniform float skin_lift = 0.0;
 varying vec3 world_point;
 varying vec3 world_plane;
 
 void vertex() {
+	VERTEX.y += skin_lift;
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_plane = MODEL_NORMAL_MATRIX * NORMAL;
+}
+
+// Most of a wall uses one projection. Take derivatives before branching so
+// the shoulder where two projections meet keeps the same mip levels.
+vec3 rock_face(vec2 uv, float weight) {
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	if (weight == 0.0) {
+		return vec3(0.0);
+	}
+	return textureGrad(erosion, uv, dx, dy).rgb * weight;
 }
 
 void fragment() {
@@ -19,11 +35,11 @@ void fragment() {
 	vec3 dip = vec3(0.149, 1.0, -0.087);
 	float bed = dot(p, dip) + 3.35 * fold + 1.49 * eddy;
 	vec2 offset = vec2(eddy, fold) * 0.10;
-	vec3 across = texture(erosion, vec2(p.x, bed) * vec2(0.067, 0.123) + offset).rgb;
-	vec3 along = texture(erosion, vec2(p.z, bed) * vec2(0.067, 0.123) + offset).rgb;
-	vec3 roof = texture(erosion, shelf * 0.073 + offset).rgb;
-	vec3 detail = mix(across, along, smoothstep(0.25, 0.85, abs(face.x)));
-	detail = mix(detail, roof, smoothstep(0.58, 0.91, abs(face.y)));
+	float side = smoothstep(0.25, 0.85, abs(face.x));
+	float roof = smoothstep(0.58, 0.91, abs(face.y));
+	vec3 detail = rock_face(vec2(p.x, bed) * vec2(0.067, 0.123) + offset, (1.0 - side) * (1.0 - roof))
+			+ rock_face(vec2(p.z, bed) * vec2(0.067, 0.123) + offset, side * (1.0 - roof))
+			+ rock_face(shelf * 0.073 + offset, roof);
 	float grit = texture(erosion, (shelf + p.y * vec2(0.46, 0.25)) * 0.43).g;
 	float ledge = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.21 * detail.r;
 	vec2 weather = texture(erosion, (p.xz + p.y * vec2(0.052, 0.037)) * 0.085 + fold * 0.19).rg;
@@ -42,9 +58,17 @@ void fragment() {
 	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.19 * lip * flake);
 	stone *= max(0.12, 0.88 + 1.52 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.48 * fissure + 0.43 * (flake - 0.42));
 	float sunward = smoothstep(-0.52, 0.86, face.y);
-	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y + 1.6 * (detail.r - 0.38));
+	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y - wet_level_m + 1.6 * (detail.r - 0.38));
+	if (travertine) {
+		vec2 trickle = texture(erosion, p.zy * vec2(0.17, 0.019) + detail.rr * 0.098).rg;
+		float streak = smoothstep(0.34, 0.71, trickle.r + 0.11 * (grit - 0.5));
+		float moss = smoothstep(0.43, 0.79, trickle.g + 0.21 * (flake - 0.4));
+		stone = mix(stone, stone * vec3(0.81, 1.14, 1.3) + vec3(0.34, 0.23, 0.10), 0.79 * streak);
+		stone = mix(stone, vec3(0.096, 0.171, 0.063) * (0.56 + grit), moss * (0.91 - 0.51 * streak));
+		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
+	}
 	float key = smoothstep(0.11, 0.86, dot(face, vec3(-0.54, 0.66, -0.52)));
-	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y)) * (1.0 - sunward);
+	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y - wet_level_m)) * (1.0 - sunward);
 	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
 	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.27 * key);
 	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.53), wet);
@@ -59,4 +83,14 @@ void fragment() {
 	float bevel = sin((ledge - 0.035) * TAU) * (0.11 + 0.24 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.57));
+	if (water_bounds.z > 0.0 && p.y < water_plane.z + 8.0) {
+		float t = TIME * water_flow_scale;
+		float lift = p.y - water_plane.z;
+		float reach = reflected_reach(p) * (1.0 - smoothstep(0.0, 7.0, lift + 1.35 * (detail.r - 0.47)));
+		vec2 ripple = texture(erosion, p.xz * 0.067 - t * vec2(0.013, 0.085)).rg - 0.45;
+		float light = ripple_light(p, ripple, t);
+		float facing = 1.0 - smoothstep(0.25, 0.91, face.y);
+		EMISSION += vec3(0.038, 0.185, 0.194) * reach * (0.24 + 0.76 * facing) * (0.14 + 1.27 * light);
+		ROUGHNESS = mix(ROUGHNESS, 0.24, reach * wet);
+	}
 }

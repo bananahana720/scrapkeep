@@ -1,6 +1,9 @@
 // One stencil class for both passes. The earliest hit owns each exposed pixel.
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
+#ifdef STRIPES
+#include "res://assets/shaders/impact_stripe.gdshaderinc"
+#endif
 global uniform float threat_fill_scale;
 uniform vec3 hazard_col : source_color;
 uniform vec3 ink_col : source_color;
@@ -80,6 +83,7 @@ void fragment() {
 		float stripe = dot(ground.xz, vec2(0.90, -0.44)) / 1.05;
 		float fw = clamp(fwidth(stripe), 0.003, 0.16);
 		band = mix(0.36, 1.0, smoothstep(0.17 - fw, 0.17 + fw, abs(fract(stripe) - 0.5)));
+		band = mix(band, 0.64, impact_stripe_blend(ground.xz));
 #endif
 		paint *= band;
 		float density = 0.32 + 0.38 * heat;

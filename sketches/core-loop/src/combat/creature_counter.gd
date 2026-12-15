@@ -8,6 +8,7 @@ const FITTINGS := [
 	preload("res://src/combat/roster_specials.gd").FITTINGS,
 ]
 const CreaturePrefs := preload("res://src/core/motion_prefs.gd")
+const STRIKE_INK := {"stripe": 0.32, "stripe_motion": 0.48, "fill": 0.35}
 
 var _fittings: CreatureRig
 
@@ -20,9 +21,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 				_fittings = CreatureRig.new(_fitting_parent(), catalog[kind], _visual_parent(), half_height)
 				break
 		if _material != null:
+			_material.rim = maxf(_material.rim, 0.48) if _material.rim_enabled else 0.48
+			_material.rim_tint = maxf(_material.rim_tint, 0.35) if _material.rim_enabled else 0.35
 			_material.rim_enabled = true
-			_material.rim = 0.48
-			_material.rim_tint = 0.35
 	else:
 		_fittings.reset()
 
@@ -49,5 +50,11 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 func _seat_strike(ring: Node3D) -> Node3D:
 	_clear_telegraph()
 	_telegraph = ring
+	var zone: Dictionary = ring.descriptor()
+	var marks := Threat.marks(zone, false) + Threat.driven_marks(zone)
+	for mark in marks:
+		if STRIKE_INK.has(mark.layer):
+			mark.tone.a *= STRIKE_INK[mark.layer]
+	ring.painter().paint(marks, STRIKE_INK.keys())
 	_facts_begin(ring)
 	return ring

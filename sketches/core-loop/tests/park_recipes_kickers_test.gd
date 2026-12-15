@@ -223,6 +223,13 @@ func _check_placed() -> void:
 		if not _t.check("(d) %s places as its GLB, not a greybox" % id, node != null and not node.has_meta("seat_refused")
 				and node.get_node_or_null("Greybox") == null, str(node)):
 			continue
+		if element == "half_pipe":
+			var skin := node.get_node_or_null(NodePath(id)) as MeshInstance3D
+			var finish := skin.get_active_material(0) as BaseMaterial3D if skin != null else null
+			_t.check("(d) %s carries the quarry grit across the ride surface" % id, finish != null
+				and finish.uv1_world_triplanar and finish.normal_enabled and finish.albedo_texture == preload("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
+			if id == "dry_wash_1500x4x60":
+				_t.check("(d) silt stays shaded after loading the brighter lava channel", finish != null and finish.albedo_color.r < 1.0)
 		var box := _collider_box(node)
 		var top := SHELF_TOP if id.begins_with("mesa_shelf_edge") else (0.0 if LINERS.has(id) else float(size[1]))
 		var half := float(size[0]) * 0.5

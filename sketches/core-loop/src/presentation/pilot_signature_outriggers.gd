@@ -1,0 +1,197 @@
+extends RefCounted
+
+const Forge := preload("res://src/presentation/pilot_forge.gd")
+const Palette := preload("res://src/core/palette.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+
+var _mounts: Array[Node3D] = []
+var _heads: Array[Node3D] = []
+var _levers: Array[Node3D] = []
+var _wires: Array[Node3D] = []
+var _part: String
+var _rest: Vector3
+var _held := -1
+var _tension := Vector2.ZERO
+var _paid := Vector2.ZERO
+var _drive := 0.0
+var _splice_age := 1.0
+
+
+func _init(pod: Node3D, kit: Dictionary, events: GameEvents, player) -> void:
+	_part = kit.part
+	_rest = kit.at
+	var bank := pod.get_node_or_null("CarrierBank") as Node3D
+	var head := _head(_part)
+	var lever := _lever(_part)
+	var wire := _wire() if _part == "Spool" else null
+	for side in [-1, 1]:
+		var mount := Node3D.new()
+		mount.name = _part + ("_L" if side < 0 else "_R")
+		(bank if bank != null else pod).add_child(mount)
+		mount.scale.x = side
+		_mounts.append(mount)
+		_heads.append(Forge.mount(mount, "Rotor", head))
+		_levers.append(Forge.mount(mount, "Lever", lever))
+		if wire != null:
+			_wires.append(Forge.mount(mount, "Splice", wire))
+	if wire != null:
+		events.grapple_fired.connect(_fire.bind(pod, player))
+		events.grapple_released.connect(_release)
+		if player.has_signal("line_spliced"):
+			player.line_spliced.connect(_splice)
+		var line = player.get("kit")
+		if line != null and line.hooked:
+			_fire(line.anchor, pod, player)
+
+
+func _fire(anchor: Vector3, pod: Node3D, player) -> void:
+	_held = 1 if (anchor - player.shown_position()).dot(pod.global_basis.x) >= 0.0 else 0
+
+
+func _release() -> void:
+	_held = -1
+	_splice_age = 1.0
+
+
+func _splice(_start: Vector3, _end: Vector3) -> void:
+	_splice_age = 0.0
+	_tension = Vector2.ONE
+
+
+func reset() -> void:
+	_release()
+	_tension = Vector2.ZERO
+	_paid = Vector2.ZERO
+	_drive = 0.0
+
+
+func _wind(player, line, delta: float) -> void:
+	if line == null or not line.hooked:
+		_held = -1
+	var load := 0.0
+	if _held >= 0:
+		var slack: float = line.rope - line.anchor.distance_to(player.shown_position())
+		load = 1.0 if line.winching else 1.0 - smoothstep(0.1, 1.6, slack) * 0.78
+	for index in 2:
+		var active := _held == index
+		var length: float = line.rope if active else 0.0
+		_paid[index] = lerpf(_paid[index], length, 1.0 - exp(-delta * (16.0 if active else 9.0)))
+		_tension[index] = lerpf(_tension[index], load if active else 0.0, 1.0 - exp(-delta * (19.0 if active else 5.0)))
+
+
+func step(delta: float, stroke: Vector2, phase: float, kick: float, deployed: bool, reduced: bool, player) -> void:
+	var line = player.get("kit")
+	if _part == "Spool":
+		_wind(player, line, delta)
+	var hauling: bool = line != null and (line.winching or line.reel_left > 0.0)
+	_drive = lerpf(_drive, 1.0 if hauling else 0.0, 1.0 - exp(-delta * 13.0))
+	_splice_age += delta
+	var motion := 0.18 if reduced else 1.0
+	var recoil := maxf(kick, maxf(_drive * 0.82, 0.68 if deployed else 0.0)) * motion
+	for index in 2:
+		var side := index * 2 - 1
+		var offset := _rest
+		offset.y += stroke[index] * 0.72
+		var head := _heads[index]
+		var lever := _levers[index]
+		var cycle := sin(phase + index * 2.6) * motion
+		match _part:
+			"Ratchet":
+				offset += Vector3(0.23, 0.32, -0.16) * recoil
+				head.rotation.z = cycle * 0.31 + recoil * 2.48
+				lever.position.x = 0.28 * recoil
+				lever.rotation.z = -0.69 + recoil * 1.26
+			"Pinion":
+				offset.x += recoil * 0.35
+				head.rotation.z = cycle * 0.22 + recoil * 0.86 - 0.21
+				lever.rotation.z = -0.54 - recoil * 0.88
+			"Semaphore":
+				offset.y += 0.29 * recoil
+				head.rotation.z = cycle * 0.32 - recoil * (1.42 if index == 0 else 0.58)
+				lever.rotation.z = -0.12 - recoil * (0.52 if index == 0 else 1.49)
+			"Mirror":
+				offset += Vector3(0.38, 0.22, 0.31) * recoil
+				head.rotation.z = cycle * 0.09 + recoil * 0.42
+				lever.rotation.z = 0.83 - recoil * 1.37
+			"Spool":
+				var pull := _tension[index] * motion
+				offset += Vector3(0.21, 0.31, -0.09) * pull
+				head.rotation.z = -_paid[index] * 0.68 * motion + cycle * 0.24 + kick * motion
+				lever.rotation.z = -0.81 + pull * 1.63
+				var cross := smoothstep(0.0, 0.1, _splice_age) - smoothstep(0.19, 0.43, _splice_age)
+				var wire := _wires[index]
+				wire.visible = cross > 0.0
+				wire.scale.x = maxf(0.01, 1.0 if reduced else cross)
+				wire.position = Vector3(0, -0.12 - offset.y, 0.04 * side)
+		offset.x *= side
+		_mounts[index].position = offset
+
+
+static func _lever(part: String) -> ArrayMesh:
+	var forge := Forge.new()
+	match part:
+		"Ratchet":
+			forge.ridge([Vector4(-0.19, 0, -0.12, 0.064), Vector4(0.64, 0, -0.12, 0.087)], Forge.BONE, 0.06)
+			forge.ridge([Vector4(0.41, 0, -0.07, 0.15), Vector4(0.59, 0, -0.07, 0.16)], Forge.EMBER, 0.1)
+			forge.boss(Vector3(0.62, 0, 0), Vector3(0.077, 0.2, 0.09), Forge.GOLD, 6)
+		"Pinion":
+			forge.ridge([Vector4(0, 0, -0.1, 0.053), Vector4(0.47, 0.02, -0.07, 0.14),
+				Vector4(0.88, 0.13, -0.12, 0.002)], Forge.EMBER, 0.085)
+			forge.ridge([Vector4(0.22, -0.05, 0, 0.05), Vector4(0.67, -0.032, 0, 0.003)], Forge.BONE, 0.04)
+		"Semaphore":
+			forge.ridge([Vector4(0, 0, -0.07, 0.072), Vector4(0.72, 0, -0.07, 0.039)], Forge.GOLD, 0.048)
+			forge.ridge([Vector4(0.5, 0.03, 0, 0.12), Vector4(0.78, -0.14, 0, 0.015)], Forge.RED, 0.07)
+		"Mirror":
+			forge.ridge([Vector4(0, 0, -0.12, 0.063), Vector4(0.5, 0.04, -0.15, 0.24),
+				Vector4(0.98, 0.02, -0.11, 0.005)], Palette.STEEL, 0.12)
+			forge.boss(Vector3(0.51, 0.04, 0), Vector3(0.31, 0.12, 0.057), Palette.ANCIENT, 4)
+		"Spool":
+			forge.ridge([Vector4(0, 0, -0.1, 0.088), Vector4(0.64, 0, -0.08, 0.06)], Forge.GOLD, 0.06)
+			forge.ridge([Vector4(0, 0.24, -0.04, 0.034), Vector4(0.65, 0, 0, 0.02)], Palette.ARC, 0.024)
+			forge.boss(Vector3(0.65, 0, 0), Vector3(0.14, 0.14, 0.08), Palette.ARC, 8)
+			forge.boss(Vector3(0.65, 0, 0.09), Vector3(0.067, 0.067, 0.02), Forge.INK, 8)
+	return forge.finish()
+
+
+static func _wire() -> ArrayMesh:
+	var forge := Forge.new()
+	forge.ridge([Vector4(0, 0, 0.15, 0.038), Vector4(-0.38, -0.42, 0.43, 0.056),
+		Vector4(-0.82, -0.45, 0.54, 0.047), Vector4(-1.3, -0.24, 0.56, 0.012)], Palette.ARC, 0.036)
+	forge.boss(Vector3(-1.27, -0.25, 0.57), Vector3(0.097, 0.082, 0.04), Forge.GOLD, 4)
+	return forge.finish()
+
+
+static func _head(part: String) -> ArrayMesh:
+	var forge := Forge.new()
+	match part:
+		"Ratchet", "Spool":
+			var spool := part == "Spool"
+			var tint := Palette.ARC if spool else Forge.GOLD
+			forge.boss(Vector3.ZERO, Vector3(0.32, 0.32, 0.14), Forge.INK, 12 if spool else 8)
+			forge.boss(Vector3(0, 0, 0.15), Vector3(0.268, 0.268, 0.04), tint)
+			forge.boss(Vector3(0, 0, 0.2), Vector3(0.187, 0.187, 0.032), Palette.VERDIGRIS, 8)
+			if spool:
+				forge.boss(Vector3(0.27, 0.07, 0.27), Vector3(0.107, 0.081, 0.045), Forge.BONE, 4)
+			for index in (3 if spool else 6):
+				var angle := index * TAU / (3 if spool else 6)
+				var radial := Vector2.from_angle(angle)
+				var tip := radial.rotated(0.28) * (0.3 if spool else 0.39)
+				forge.ridge([Vector4(radial.x * 0.11, radial.y * 0.11, 0.225, 0.035),
+					Vector4(tip.x, tip.y, 0.19, 0.073)], Palette.APRICOT if spool else Forge.EMBER, 0.037)
+		"Pinion":
+			for index in 3:
+				forge.ridge([Vector4(0, 0, 0, 0.05), Vector4(0.33, 0.29 - index * 0.193, 0.11, 0.125),
+					Vector4(0.68 - index * 0.06, 0.59 - index * 0.36, 0.18, 0.003)], [Forge.BONE, Forge.GOLD, Forge.RED][index], 0.088)
+		"Semaphore":
+			forge.ridge([Vector4(0, 0, 0, 0.075), Vector4(0.14, 0.59, 0, 0.042)], Forge.BONE, 0.04)
+			forge.ridge([Vector4(0.11, 0.48, 0, 0.15), Vector4(0.46, 0.57, 0, 0.106),
+				Vector4(0.33, 0.47, 0.04, 0.015)], Palette.ARC, 0.065)
+			forge.boss(Vector3(0.14, 0.63, 0.05), Vector3(0.086, 0.086, 0.05), Forge.RED, 6)
+		"Mirror":
+			forge.ridge([Vector4(-0.1, -0.24, 0, 0.015), Vector4(0.16, 0.14, 0.05, 0.26),
+				Vector4(0.39, 0.71, 0, 0.006)], Palette.STEEL, 0.147)
+			forge.boss(Vector3(0.18, 0.18, 0.19), Vector3(0.2, 0.31, 0.06), Forge.INK, 4)
+			forge.boss(Vector3(0.18, 0.18, 0.26), Vector3(0.11, 0.22, 0.035), Palette.ANCIENT, 4)
+	forge.boss(Vector3(0, 0, 0.238), Vector3(0.116, 0.116, 0.052), Forge.INK, 6)
+	forge.boss(Vector3(0, 0, 0.295), Vector3(0.078, 0.078, 0.025), Forge.BONE, 6)
+	return forge.finish()

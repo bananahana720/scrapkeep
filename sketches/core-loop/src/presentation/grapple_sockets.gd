@@ -15,6 +15,9 @@ const RIM_RADIUS := 2.68
 const FIELD_SCALE := 0.41
 const FIELD_OPEN_TIME := 0.16
 const AIM_GRACE := 0.12
+const SIGNAL_SHOW := 68.0
+const SIGNAL_HIDE := 78.0
+const SCAN_PERIOD := 0.15
 
 var _terrain
 var _rows: Node
@@ -27,6 +30,14 @@ var _lens: ArrayMesh
 var _glow: QuadMesh
 var _lit: StandardMaterial3D
 var _idle: StandardMaterial3D
+var _vane: ArrayMesh
+var _pending: Array[Node3D] = []
+var _batches: Dictionary[MultiMeshInstance3D, AABB] = {}
+var _crowns: Dictionary[Vector3, bool] = {}
+var _signals: MultiMeshInstance3D
+var _scan_left := 0.0
+var _last_scan := Vector3.INF
+var _clock := 0.0
 
 
 class Socket extends Node3D:
@@ -34,6 +45,7 @@ class Socket extends Node3D:
 	var offset: Transform3D
 	var rest: Transform3D
 	var jaws: Array[MeshInstance3D] = []
+	var vanes: Array[MeshInstance3D] = []
 	var lens: MeshInstance3D
 	var glow: MeshInstance3D
 	var ready_to_catch := false
@@ -81,6 +93,14 @@ func _clear(_reason: String) -> void:
 	for face in _faces:
 		face.free()
 	_faces.clear()
+	_pending.clear()
+	_batches.clear()
+	_crowns.clear()
+	if _signals != null:
+		_signals.free()
+		_signals = null
+	_scan_left = 0.0
+	_clock = 0.0
 	_drop_field()
 
 
@@ -97,13 +117,20 @@ func _enter_stage(stage: int, _retry: bool) -> void:
 
 
 func _add_mount(mount: Node) -> void:
+	if not mount is Node3D:
+		return
 	var eye: Dictionary = Harpoon.CABLE_EYES.get(mount.get_meta("park_recipe", ""), {})
-	if eye.is_empty() or not mount is Node3D:
+	if eye.is_empty():
+		_pending.append(mount)
 		return
 	for side in [-1.0, 1.0]:
 		var face := _make_face()
 		var facing := Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 		face.mount = mount
+		for hand: float in [1.0, -1.0]:
+			var vane := face.piece("VaneRight" if hand > 0.0 else "VaneLeft", _vane, _lit)
+			vane.visible = false
+			face.vanes.append(vane)
 		face.offset = Transform3D(facing, eye.centre + Vector3.BACK * side * eye.hub)
 		face.follow_mount()
 		_faces.append(face)
@@ -124,6 +151,12 @@ func _make_face() -> Socket:
 
 
 func _remove_mount(mount: Node) -> void:
+	_pending.erase(mount)
+	if mount.has_meta("anchor_posts"):
+		for view in mount.get_children():
+			if view is MultiMeshInstance3D:
+				_batches.erase(view)
+		_scan_left = 0.0
 	for index in range(_faces.size() - 1, -1, -1):
 		if _faces[index].mount == mount:
 			_faces[index].free()
@@ -134,6 +167,9 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 	if not _in_stage:
 		return
 	var ball: Vector3 = state.shown_position
+	_clock += delta
+	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
+	_step_signals(delta, ball, still)
 	for face in _faces:
 		face.follow_mount()
 		var offset := ball - face.global_position
@@ -141,7 +177,77 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 		var near := offset.length_squared() <= (reach + margin) ** 2 and offset.dot(face.global_basis.z) >= -margin
 		var caught := face.global_position.is_equal_approx(seated_tip)
 		_step_jaws(face, delta, near or caught, caught, OPEN_TIME)
+		var showing := offset.length_squared() <= (SIGNAL_HIDE if face.vanes[0].visible else SIGNAL_SHOW) ** 2
+		var sweep := 0.0 if still else 0.12 * sin(_clock * 2.6)
+		for index in face.vanes.size():
+			var vane := face.vanes[index]
+			var hand := 1.0 if index == 0 else -1.0
+			vane.visible = showing
+			vane.position = face.jaws[index].position + Vector3(hand * 2.1, 0.0, -0.23)
+			var angle := 1.48 * (1.0 - smoothstep(0.0, 1.0, face.travel)) if caught else sweep
+			vane.basis = Basis(Vector3.BACK, angle).scaled(Vector3(hand, 1.0, 1.0))
 	_step_field(delta, state, reach, seated_tip, fixed_eye)
+
+
+func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
+	if not _pending.is_empty():
+		for mount in _pending:
+			if not mount.has_meta("anchor_posts"):
+				continue
+			for child in mount.get_children():
+				var view := child as MultiMeshInstance3D
+				if view != null and (view.name == &"Posts" or view.name.begins_with("Posts_")):
+					_batches[view] = (view.global_transform * view.get_aabb()).grow(SIGNAL_HIDE)
+		_pending.clear()
+		_scan_left = 0.0
+	_scan_left -= delta
+	if _scan_left <= 0.0 or ball.distance_squared_to(_last_scan) > 100.0:
+		_scan_left = SCAN_PERIOD
+		_last_scan = ball
+		_scan_crowns(ball)
+	if _crowns.is_empty():
+		return
+	var index := 0
+	for top in _crowns:
+		var toward := ball - top
+		var tilt := 0.0 if still else 0.11 * sin(_clock * 2.6 + top.x * 0.4)
+		var pose := Basis(Vector3.UP, atan2(toward.x, toward.z)) * Basis(Vector3.BACK, tilt)
+		_signals.multimesh.set_instance_transform(index, Transform3D(pose, top))
+		index += 1
+
+
+func _scan_crowns(ball: Vector3) -> void:
+	var found: Dictionary[Vector3, bool] = {}
+	for view in _batches:
+		if not _batches[view].has_point(ball) or not view.is_visible_in_tree():
+			continue
+		var posts := view.multimesh
+		var bounds := posts.mesh.get_aabb()
+		var peak := bounds.get_center() + Vector3.UP * bounds.size.y * 0.5
+		var placement := view.global_transform
+		for index in posts.instance_count:
+			var top := placement * (posts.get_instance_transform(index) * peak)
+			if ball.distance_squared_to(top) <= (SIGNAL_HIDE if _crowns.has(top) else SIGNAL_SHOW) ** 2:
+				found[top] = true
+	_crowns = found
+	if _signals == null:
+		if found.is_empty():
+			return
+		if _lit == null:
+			_build_hardware()
+		_signals = MultiMeshInstance3D.new()
+		_signals.name = "PerchSignals"
+		_signals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_signals.material_override = _lit
+		_signals.multimesh = MultiMesh.new()
+		_signals.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_signals.multimesh.mesh = _build_signal(true)
+		add_child(_signals)
+		_signals.global_transform = Transform3D.IDENTITY
+	var batch := _signals.multimesh
+	if found.size() > batch.instance_count:
+		batch.instance_count = maxi(16, found.size() * 2)
+	batch.visible_instance_count = found.size()
 
 
 func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening: float) -> void:
@@ -227,8 +333,49 @@ func _build_hardware() -> void:
 	_idle = _lit.duplicate()
 	_idle.albedo_color = Color(0.51, 0.51, 0.51)
 	_jaw = _build_jaw()
+	_vane = _build_signal(false)
 	_lens = _build_lens()
 	_glow = _build_glow()
+
+
+static func _build_signal(crown: bool) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ink := Palette.CHARCOAL.darkened(0.45)
+	var profile := [Vector3(0.0, -0.4, 0.43), Vector3(0.75, -0.39, 0.72), Vector3(1.78, 0.16, 1.44),
+		Vector3(2.12, 0.43, 1.56), Vector3(2.43, 0.7, 1.56)]
+	var bevel := [Vector2(0, -0.2), Vector2(0, 0.16), Vector2(0.15, 0.3), Vector2(0.36, 0.3),
+		Vector2(0.44, 0.26), Vector2(0.78, 0.26), Vector2(0.88, 0.28), Vector2(1, 0.13), Vector2(1, -0.2), Vector2(0, -0.2)]
+	var finish := [ink, Palette.RUST, Palette.BRASS, ink, Palette.SODIUM, ink, Palette.ARC, ink, Palette.VERDIGRIS]
+	for hand: float in ([1.0, -1.0] if crown else [1.0]):
+		var root := Vector3(hand * 0.72, 0.92, 0) if crown else Vector3.ZERO
+		var last := PackedVector3Array()
+		for index in profile.size():
+			var rib: Vector3 = profile[index]
+			var next := PackedVector3Array()
+			for edge: Vector2 in bevel:
+				next.append(root + Vector3(hand * rib.x, lerpf(rib.y, rib.z, edge.x), edge.y))
+			for strip in finish.size():
+				if index > 0:
+					var color: Color = finish[strip]
+					if index == 3:
+						color = ink
+					elif index == 4 and strip == 4:
+						color = Palette.ICE
+					_quad(tool, last[strip], last[strip + 1], next[strip + 1], next[strip], color)
+				if index == 0 or index == profile.size() - 1:
+					_triangle(tool, next[strip], next[strip + 1], next[0].lerp(next[7], 0.5), ink)
+			last = next
+	if crown:
+		var hub := Vector3.UP * 1.04
+		var rim := [Vector2(0.44, 0.12), Vector2(0.6, 0.39), Vector2(0.85, 0.39), Vector2(1.06, 0.17), Vector2(1.06, -0.31)]
+		for index in 8:
+			var last := _rib(Vector3(index * 45, 0, 1), 1.0, rim)
+			var next := _rib(Vector3((index + 1) * 45, 0, 1), 1.0, rim)
+			for strip in rim.size() - 1:
+				_quad(tool, hub + last[strip], hub + next[strip], hub + next[strip + 1], hub + last[strip + 1], [Palette.ARC, Palette.BRASS, ink, Palette.RUST][strip])
+		_quad(tool, Vector3(-0.42, -1.4, 0), Vector3(0.42, -1.4, 0), Vector3(0.62, 0.52, 0), Vector3(-0.62, 0.52, 0), ink)
+	return tool.commit()
 
 
 static func _build_jaw() -> ArrayMesh:

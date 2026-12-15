@@ -86,6 +86,7 @@ func names_boss() -> bool:
 
 
 func _on_phase(phase: int, _name: String) -> void:
+	BrindleFall.seat_admiral(_anchors().get("scooter"))
 	for id in matching("phase", _boss_id()):
 		if phase in FlourishRows.row(id).get("phases", []):
 			_play(id)
@@ -446,13 +447,23 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 			_rise(float(beat.get("at", 0.0)), float(beat.get("seconds", 1.0)))
 		"collapse":
 			if anchors.has("arena"):
+				var motion: Dictionary = FlourishRows.row(id).get("fall", {})
+				var kit: Node3D
+				if not motion.is_empty():
+					kit = ctx.boss.fallen_kit() if ctx.boss.has_method("fallen_kit") else null
+					if kit == null:
+						return
 				var fall := BrindleFall.new()
 				if crash_spray.is_valid():
 					fall.landed.connect(crash_spray)
 				anchors.arena.add_child(fall)
 				_world.append(fall)
 				_playing[id]["fall"] = fall
-				anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
+				if kit != null:
+					anchors["wreck"] = fall.stage_kit(kit, motion, ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
+				else:
+					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
+					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
 		"glance":
 			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
 

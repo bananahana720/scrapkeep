@@ -7,8 +7,10 @@ const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.g
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
+const LOAD_SPARK_TIME := 0.28
 const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
 
@@ -99,6 +101,11 @@ var _cast_contact := Vector3.INF
 var _cast_socket := Vector3.ZERO
 var _cast_body: Node3D
 var _cast_wake: MeshInstance3D
+var _load_sparks: MeshInstance3D
+var _load_age := LOAD_SPARK_TIME
+var _load_at := Vector3.ZERO
+var _load_size := 1.0
+var _body_return := false
 var bite_spark: MeshInstance3D
 var _bite_spark_mat: StandardMaterial3D
 var _bite_spark_age := -1.0
@@ -169,7 +176,9 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	wake.vertex_color_use_as_albedo = true
 	wake.render_priority = 2
 	_cast_wake = _node("HarpoonWake", wake)
+	_load_sparks = _node("LoadSparks", wake)
 	_bracket_material = _material(true)
+	_bracket_material.vertex_color_use_as_albedo = true
 	brackets = _node("LockBrackets", _bracket_material)
 	_ring_material = _material(true)
 	post_ring = _node("PostRing", _ring_material)
@@ -360,7 +369,7 @@ func step(delta: float) -> void:
 	_smash_age = _smash_age + delta if smash else 0.0
 	_draw_cable(kit, ball, smash, delta)
 	_draw_wires()
-	_draw_lock(kit)
+	_draw_lock(kit, ball)
 	_draw_latch(kit, ball, delta, snap)
 	_draw_swing_arc(snap, ball)
 	_draw_pop()
@@ -411,22 +420,30 @@ func _draw_wire(mesh: ImmediateMesh, chord: Dictionary) -> void:
 	var contact := minf(span * 0.18, radius * 4.5)
 	var live: Color = chord.color
 	var ink := EventKinds.role_color("slate").darkened(0.75)
-	var beat := 0.5 if MotionPrefs.reduced_motion else clampf(1.0 - float(chord.tick) / float(chord.period), 0.0, 1.0)
+	var still := HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
+	var beat := 0.5 if still else clampf(1.0 - float(chord.tick) / float(chord.period), 0.0, 1.0)
+	var recoil := 0.0 if still else clampf(1.0 - float(chord.get("left", LET_GO_TIME)) / LET_GO_TIME, 0.0, 1.0)
 	var bow := Vector3.DOWN.slide(along) * minf(span * 0.024, float(chord.width) * 0.12) * sin(PI * beat)
+	var kick := side * minf(1.2, span * 0.08) * sin(PI * recoil)
 	var points: Array[Vector3] = []
 	for index in 9:
 		var part := index / 8.0
-		points.append(start.lerp(finish, part) + bow * (4.0 * part * (1.0 - part)))
+		var flick := kick * sin(TAU * (part - recoil))
+		points.append(start.lerp(finish, part) + (bow + flick) * (4.0 * part * (1.0 - part)))
 	_ribbon_points(_wire_braid.mesh, points, radius, _wire_ink, live.lightened(0.36))
 	for end in [start, finish]:
 		var travel := along if end == start else -along
 		mesh.surface_set_color(ink)
 		_bar(mesh, end, end + travel * contact, side, radius * 5.2)
+		var pulse := beat if end == start else 1.0 - beat
+		var spread := 0.6 + 1.8 * smoothstep(0.68, 1.0, pulse) + recoil * 2.6
 		mesh.surface_set_color(EventKinds.role_color("amber"))
 		for hand in [-1.0, 1.0]:
 			var jaw: Vector3 = side * hand * radius
-			_bar(mesh, end + jaw * 1.8, end + travel * contact * 0.84 + jaw * 0.6, side, radius * 1.25)
-	var spark := start.lerp(finish, beat) + bow * (4.0 * beat * (1.0 - beat))
+			_bar(mesh, end + jaw * 1.8, end + travel * contact * 0.84 + jaw * spread, side, radius * 1.25)
+		if recoil > 0.0:
+			_swarf(mesh, end, contact * 1.8, recoil, lens.global_basis)
+	var spark := start.lerp(finish, beat) + (bow + kick * sin(TAU * (beat - recoil))) * (4.0 * beat * (1.0 - beat))
 	for hand in [-1.0, 1.0]:
 		var crest: Vector3 = spark + side * hand * radius * 2.5
 		mesh.surface_set_color(live.lightened(0.75))
@@ -435,6 +452,7 @@ func _draw_wire(mesh: ImmediateMesh, chord: Dictionary) -> void:
 
 
 func _advance(delta: float) -> void:
+	_load_age = minf(LOAD_SPARK_TIME, _load_age + delta)
 	if _dry_age >= 0.0:
 		_dry_age += delta
 		if _dry_age >= DRY_TIME:
@@ -463,6 +481,7 @@ func _on_grapple_fired(anchor: Vector3) -> void:
 	var redirect: bool = cast_progress < 1.0 and player.kit.on_body
 	cast_progress = 1.0
 	_bite_spark_age = -1.0
+	_load_age = LOAD_SPARK_TIME
 	_cast_body = player.kit.anchor_body
 	_cast_contact = anchor
 	var aim: Dictionary = player.kit.aim
@@ -491,8 +510,14 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 		_lock_age = 0.0
 	if state == "locked":
 		_lock_target = target
+	if state == "smash_lands":
+		_pop_age = 0.0
+		_pop_at = at
+		if not _was_hooked or not cable.visible:
+			return
+		state = "let_go"
 	if state == "let_go" or state == "broke":
-		_gone_anchor = cable_tip if cast_progress < 1.0 or (cable.visible and at == _cast_contact) else at
+		_gone_anchor = cable_tip if cast_progress < 1.0 or (cable.visible and (_body_return or at == _cast_contact)) else at
 		_cast_contact = Vector3.INF
 		_cast_body = null
 		cast_progress = 1.0
@@ -515,9 +540,6 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 			_broke_age = 0.0
 			if cable_solver != null:
 				cable_solver.trigger_broke()
-		"smash_lands":
-			_pop_age = 0.0
-			_pop_at = at
 
 
 func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
@@ -535,6 +557,9 @@ func _on_dunk_spent(_record: Dictionary, enemy: Node3D) -> void:
 		_pop_age = 0.0
 		_pop_at = enemy.global_position
 		cable_solver.trigger_strum(1.0)
+		if _was_hooked and _body_return and cast_progress >= 1.0:
+			_load_at = cable_tip
+			_load_age = 0.0
 
 
 func _trigger_bite_spark(at: Vector3) -> void:
@@ -629,6 +654,24 @@ func _draw_cast_wake() -> void:
 	_cast_wake.visible = true
 
 
+func _swarf(mesh: ImmediateMesh, centre: Vector3, reach: float, age: float, lens: Basis) -> void:
+	var brass := EventKinds.role_color("amber")
+	var hot := Color(brass.lightened(FlashGuard.whiten(0.84)), FlashGuard.alpha(1.0 - age * age))
+	for index in 10:
+		var angle := index * 2.4 + 0.32
+		var out := lens.x * cos(angle) + lens.y * sin(angle)
+		var across := lens.z.cross(out) * reach * 0.052 * (1.0 - age)
+		var speed := 1.35 + 0.36 * (index % 4)
+		var tip := centre + out * reach * (0.82 + speed * age) + Vector3.DOWN * reach * age * age
+		var tail := tip - (out * speed + Vector3.DOWN * 2.0 * age) * reach * 0.32
+		mesh.surface_set_color(Color(brass, 0.0))
+		mesh.surface_add_vertex(tail)
+		mesh.surface_set_color(Color(brass, hot.a))
+		mesh.surface_add_vertex(tip - across)
+		mesh.surface_set_color(hot)
+		mesh.surface_add_vertex(tip + across)
+
+
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var toward: Vector3 = kit.anchor if kit.hooked else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
@@ -654,6 +697,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	var fresh: bool = not cable.visible or (kit.hooked and (not _was_hooked or (not tracking and kit.anchor.distance_to(_last_anchor) > ANCHOR_JUMP)))
 	_was_hooked = kit.hooked
 	if kit.hooked:
+		_body_return = kit.on_body
 		_last_anchor = kit.anchor
 	_fairlead_yaw = fairlead_yaw(_fairlead_yaw, centre, kit.anchor if kit.hooked else toward, INF if fresh else delta)
 	var bank: Basis = player.get_meta("carrier_bank", Basis.IDENTITY)
@@ -677,6 +721,11 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		var gap: float = centre.distance_to(kit.anchor)
 		var hauling: bool = smash or kit.winching or (kit.on_body and kit.reel_left > 0.0 and kit.reel_body == kit.anchor_body)
 		var taut: bool = not casting and (hauling or gap >= kit.rope - TAUT_MARGIN)
+		if not casting and (kit.on_body or on_socket):
+			_load_at = cable_tip
+			_load_size = clampf(COLLAR_MIN + gap * COLLAR_PER_METRE, COLLAR_MIN, COLLAR_MAX) if kit.on_body else GrappleSockets.RIM_RADIUS
+			if bite or (taut and (not cable_taut or (hauling and cable_tension < 1.0)) and _load_age >= LOAD_SPARK_TIME):
+				_load_age = 0.0
 		cable_taut = taut
 		cable_tension = (1.0 if hauling else 0.78) if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45)
 		cable_radius = TAUT_RADIUS if taut else SLACK_RADIUS
@@ -740,11 +789,14 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_ribbon(mesh, far, _gone_anchor, t * DRY_SAG, cable_radius, _cable_ink)
 	elif _let_go_age >= 0.0:
 		var t := _let_go_age / LET_GO_TIME
+		cable_tension = 0.0
 		cable_radius = SLACK_RADIUS
 		cable_taut = false
 		_cable_material.albedo_color = live
 		_cable_material.emission_energy_multiplier = 0.0
 		var tip := _gone_anchor.lerp(ball, t)
+		if _body_return and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+			tip += _line_lens().global_basis.y * 1.35 * sin(PI * t)
 		cable_tip = tip
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
@@ -771,6 +823,13 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		flight_tip = tip
 		flight_dir = _dry_dir
 	cable.visible = mesh.get_surface_count() > 0
+	_load_sparks.visible = _load_age < LOAD_SPARK_TIME and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion)
+	if _load_sparks.visible:
+		var sparks: ImmediateMesh = _load_sparks.mesh
+		sparks.clear_surfaces()
+		sparks.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_swarf(sparks, _load_at, _load_size, _load_age / LOAD_SPARK_TIME, _line_lens().global_basis)
+		sparks.surface_end()
 	if fairlead_spool != null:
 		fairlead_spool.visible = cable.visible and not hardware_delegated
 		if fairlead_spool.visible:
@@ -788,8 +847,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			bite_spark.visible = true
 			bite_spark.global_position = cable_tip if tracking else _bite_spark_at
 			var size := 1.15 if MotionPrefs.reduced_motion else lerpf(1.7, 4.2, 1.0 - (1.0 - u) * (1.0 - u))
-			if on_socket and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
-				size *= 2.35
+			if (on_socket or tracking) and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
+				size *= 2.35 if on_socket else 1.8
 				spark_col = EventKinds.role_color("amber").lightened(0.38)
 			var spokes := Basis(Vector3.RIGHT, -atan2(1.0, 0.45))
 			bite_spark.global_basis = (_line_lens().global_basis * spokes).scaled(Vector3.ONE * size)
@@ -962,7 +1021,7 @@ func _draw_hanger(centre: Vector3, delta: float) -> void:
 	_ribbon(mesh, clamp_at - along + grip, clamp_at + along + grip, 0.0, CLAMP_RADIUS, _hanger_ink, 2)
 
 
-func _draw_lock(kit) -> void:
+func _draw_lock(kit, ball: Vector3) -> void:
 	var mesh: ImmediateMesh = brackets.mesh
 	mesh.clear_surfaces()
 	var casting := cast_progress < 1.0
@@ -981,15 +1040,35 @@ func _draw_lock(kit) -> void:
 	var right := lens.global_basis.x
 	var up := lens.global_basis.y
 	var width := MARK_PX * depth / focal_px(lens)
+	# Project the cage into the socket plane. Close around the true target
+	# before the corners touch the uprights, retaining a legible minimum.
+	var centre := lens.to_local(ball)
+	var socket := lens.to_local(at)
+	var offset := Vector2.ZERO
+	var rim := 0.0
+	if centre.z < -Tuning.RADIUS and socket.z < 0.0:
+		var scale := socket.z / centre.z
+		var gap := socket - centre * scale
+		offset = Vector2(gap.x, gap.y)
+		rim = Tuning.RADIUS * scale
+		var room := maxf(absf(gap.x) - 1.20 * rim, absf(gap.y) - 1.40 * rim)
+		half = minf(half, maxf(9.0 * width, room - width))
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for corner in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
 		var tip: Vector3 = at + (right * corner.x + up * corner.y) * half
 		var reach := half * BRACKET_TICK * 2.0
+		if rim > 0.0:
+			# Fade only the crossing corner. A lock directly over the pilot stays readable.
+			var edge: Vector2 = offset + corner * half
+			var outside := smoothstep(1.05, 1.34, edge.length() / rim)
+			var direct := 1.0 - smoothstep(0.70, 1.12, offset.length() / rim)
+			mesh.surface_set_color(Color(Color.WHITE, maxf(outside, direct)))
 		_bar(mesh, tip, tip - right * corner.x * reach, up, width)
 		_bar(mesh, tip, tip - up * corner.y * reach, right, width)
 	if casting:
 		mesh.surface_end()
 		return
+	mesh.surface_set_color(Color.WHITE)
 	var lock_grip := String(kit.aim.get("grip", ""))
 	if lock_grip == "flail":
 		_hook_mark(mesh, at - up * half * HOOK_DROP, right, up, half * HOOK_SIZE, width)

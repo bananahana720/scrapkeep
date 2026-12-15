@@ -194,7 +194,11 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	_plate(Rect2(Vector2.ZERO, CARD), tint, int(card.get("seed", 1)), alpha, rpop, rarity != "common")
 	var own := Vector2(48.0, 52.0)
 	var pop := 1.0 if rm else 1.0 + 0.22 * maxf(0.0, 1.0 - absf(t - land_s) / FOCUS_SNAP_S)
-	_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
+	if card.get("milestone", "") != "":
+		var lock := 1.0 if rm else smoothstep(land_s, land_s + 0.26, t)
+		_milestone(own, 37.0 * pop, alpha, lock, tint)
+	else:
+		_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha)
 	if String(card.get("element_icon", "")) != "":
 		var e := String(card["element_icon"])
 		draw_texture_rect(Icons.texture(e), Rect2(own + Vector2(12.0, 10.0), Vector2(22.0, 22.0)), false, _faded(Icons.tint(e, Palette.SAND), alpha))
@@ -210,8 +214,35 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 		_text(Vector2(92.0, (70.0 if lines.size() == 1 else 65.0) + 21.0 * i), lines[i], verb["size"], _faded(Palette.LEDGER_CREAM, alpha), text_w)
 	if link != "":
 		_draw_link(own, t, alpha, yours, tint, link == "lit", wire)
-	_stamp(base, Vector2(CARD.x - 8.0, -8.0), String(card.get("stamp", "")), tint, alpha, stamp_scale(t, land_s, rm))
+	var stamp_y := -19.0 if card.get("milestone", "") == "set" else -8.0
+	_stamp(base, Vector2(CARD.x - 8.0, stamp_y), String(card.get("stamp", "")), tint, alpha, stamp_scale(t, land_s, rm))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _milestone(centre: Vector2, radius: float, alpha: float, lock: float, tint: Color) -> void:
+	var half := Vector2.ONE * radius
+	draw_texture_rect(CrestCeremony.PLATE, Rect2(centre - half, half * 2.0), false, Color(Color.WHITE, alpha))
+	var gold := Color(CrestCeremony.GOLD, alpha)
+	var ivory := Color(CrestCeremony.IVORY, alpha)
+	if card.milestone == "set":
+		for index in 3:
+			var axis := Vector2.UP.rotated(index * TAU / 3.0)
+			var point := centre + axis * radius * (0.45 - lock * 0.4)
+			var outer := point + axis * radius * 0.57
+			var flank := axis.orthogonal() * radius * 0.32
+			var shoulder := point + axis * radius * 0.21
+			draw_colored_polygon(PackedVector2Array([point, shoulder - flank, outer, shoulder + flank]), gold)
+			draw_line(shoulder - flank, outer, ivory, 2.0, true)
+			draw_circle(shoulder, radius * 0.09, Color(CrestCeremony.INK, alpha))
+		return
+	var jewel := Color(card.get("heart", tint), alpha)
+	var tip := Vector2.UP * radius * 0.62
+	var side := Vector2.RIGHT * radius * (0.17 + 0.31 * lock)
+	var facets := PackedVector2Array([centre + tip, centre + side, centre - tip, centre - side, centre + tip])
+	for index in 4:
+		var cut := PackedVector2Array([centre - side * 0.28 + tip * 0.27, facets[index], facets[index + 1]])
+		draw_colored_polygon(cut, [jewel, jewel.darkened(0.54), jewel.darkened(0.28), ivory][index])
+	draw_polyline(facets, gold, 2.0, true)
 
 
 static func partner_wire(card_data: Dictionary) -> Dictionary:
@@ -368,16 +399,13 @@ func _plate(rect: Rect2, edge: Color, plate_seed: int, alpha: float, pop := 0.0,
 	draw_rect(Rect2(rect.position + Vector2(6.0, 14.0), Vector2(6.0, rect.size.y - 28.0)), _faded(edge.lerp(Color.WHITE, 0.35 * pop), alpha))
 
 
-func _socket(centre: Vector2, radius: float, icon: String, tint: Color, alpha: float, heart := Color(0, 0, 0, 0)) -> void:
+func _socket(centre: Vector2, radius: float, icon: String, tint: Color, alpha: float) -> void:
 	draw_circle(centre, radius, _faded(Color(Palette.CHARCOAL.darkened(0.38), 0.98), alpha))
 	draw_arc(centre, radius, 0.0, TAU, 32, _faded(tint, alpha), 2.5, true)
 	draw_arc(centre, maxf(radius - 3.5, 4.0), 0.0, TAU, 32, _faded(Color(tint, 0.35), alpha), 1.0, true)
 	var side := radius * 1.3
 	if icon != "":
 		draw_texture_rect(Icons.texture(icon), Rect2(centre - Vector2(side, side) * 0.5, Vector2(side, side)), false, _faded(Icons.tint(icon, tint), alpha))
-	if heart.a > 0.0:
-		var h := radius * 0.5
-		draw_texture_rect(Icons.shape("diamond"), Rect2(centre - Vector2(h, h) * 0.5, Vector2(h, h)), false, heart)
 
 
 func _stamp(base: Transform2D, at: Vector2, text: String, tint: Color, alpha: float, scale_by := 1.0) -> void:

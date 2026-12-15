@@ -104,25 +104,36 @@ func _samples() -> void:
 		and absf(values[2][1] - 42.0) < 0.001 and absf(values[1][1] - 21.0) < 0.001,
 		"travel %.4f m and nose %.3f deg at progress 1; %.4f m and %.3f deg at 0.5" % [values[2][0], values[2][1], values[1][0], values[1][1]])
 	_t.check("pose row", EventKinds.attack_row("E01")["pose"] == "e01_brace_back")
-	var left: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/LeftPaw")
-	var right: MeshInstance3D = enemy.visual_root().get_node("ChaserBody/RightPaw")
-	var steel := left.get_active_material(0) as ShaderMaterial
-	_t.check("spring stance widens on the floor", right.position.x - left.position.x >= 1.2
-		and is_equal_approx(left.position.y, -1.5) and is_equal_approx(right.position.y, -1.5))
-	_t.check("painted paws share metal outside the body flash", left.mesh == right.mesh and steel != null
-		and steel == right.get_active_material(0) and steel.get_shader_parameter("use_vertex_color")
+	var shoes: RatStride.PawPair = enemy.visual_root().get_node("ChaserBody/Paws")
+	var left := shoes.paw_pose(0)
+	var right := shoes.paw_pose(1)
+	var steel := shoes.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	_t.check("spring stance widens on the floor", right.origin.x - left.origin.x >= 1.2
+		and is_equal_approx(left.origin.y, -1.5) and is_equal_approx(right.origin.y, -1.5))
+	_t.check("painted paws share metal outside the body flash", shoes.multimesh.instance_count == 2 and steel != null
+		and steel.get_shader_parameter("use_vertex_color")
 		and steel.get_shader_parameter("mat_metallic") > 0.0
-		and not enemy.shader_instances().has(left) and not enemy.shader_instances().has(right))
+		and not enemy.shader_instances().has(shoes))
+	if DisplayServer.get_name() != "headless":
+		_t.check("both rendered paws follow their stance",
+			shoes.multimesh.get_instance_transform(0).is_equal_approx(left)
+			and shoes.multimesh.get_instance_transform(1).is_equal_approx(right))
 	_t.check("no scale squash", enemy._mesh.scale == Vector3.ONE)
 	enemy.free()
 
 
 func _stride(rate: int) -> void:
+	var enemy = _spawn()
+	var claws := enemy.find_child("ChaserClaws", true, false) as MeshInstance3D
 	var frame := Node3D.new()
 	root.add_child(frame)
-	var boots := RatStride.new(frame, null)
-	var left: Node3D = frame.get_node("LeftPaw")
-	var right: Node3D = frame.get_node("RightPaw")
+	var pair: RatStride.PawPair = enemy.visual_root().get_node("ChaserBody/Paws")
+	var boots := RatStride.new(frame, pair.multimesh.mesh, claws)
+	var arms := claws.mesh.surface_get_blend_shape_arrays(0)
+	var reaches := [false, false]
+	var lagged := 0
+	var since_plant := 0.0
+	var shoes: RatStride.PawPair = frame.get_node("Paws")
 	var delta := 1.0 / rate
 	var support := -1
 	var changes := 0
@@ -132,26 +143,49 @@ func _stride(rate: int) -> void:
 	for tick in rate * 2:
 		frame.position.z -= 4.8 * delta
 		boots.pose(delta, frame.position, true, 0.0, 0.0, 1.0)
-		if tick * delta < 0.25 or absf(left.position.y - right.position.y) < 0.3:
+		var left := shoes.paw_pose(0)
+		var right := shoes.paw_pose(1)
+		if tick * delta > 0.25:
+			var lead := int(right.origin.z > left.origin.z)
+			if claws.get_blend_shape_value(lead) > 0.97:
+				var forward := 1.0 if lead == 1 else -1.0
+				var tips := Vector2.ZERO
+				for point in arms[lead][Mesh.ARRAY_VERTEX]:
+					if point.x * forward > 0.6:
+						tips.x = minf(tips.x, point.z)
+					elif point.x * forward < -0.6:
+						tips.y = maxf(tips.y, point.z)
+				reaches[lead] = tips.x < -0.9 and tips.y > 0.6 and claws.get_blend_shape_value(1 - lead) == 0.0
+				since_plant = 0.0
+			elif since_plant < 0.05 and boots.ears.origin.y < -0.12:
+				lagged += 1
+				since_plant = INF
+			since_plant += delta
+		if tick * delta < 0.25 or absf(left.origin.y - right.origin.y) < 0.3:
 			continue
-		var planted := int(right.position.y < left.position.y)
+		var planted := int(right.origin.y < left.origin.y)
 		var paw := left if planted == 0 else right
 		if support != planted:
 			support = planted
 			changes += 1
-			pin = paw.global_position
-		drift = maxf(drift, pin.distance_to(paw.global_position))
-		loaded = loaded and is_equal_approx(paw.position.y, -1.5) and boots.weight.y > 0.1 \
+			pin = frame.to_global(paw.origin)
+		drift = maxf(drift, pin.distance_to(frame.to_global(paw.origin)))
+		loaded = loaded and is_equal_approx(paw.origin.y, -1.5) and boots.weight.y > 0.1 \
 			and (boots.weight.x < -0.14 if planted == 0 else boots.weight.x > 0.14)
 	_t.check("%d Hz rat steps carry the shell over the planted paw" % rate, changes >= 7 and loaded and drift < 0.005,
 		"supports %d, drift %.4f m" % [changes, drift])
+	_t.check("%d Hz shoulders reach opposite the paws and ears dip after landing" % rate,
+		reaches.all(func(reach): return reach) and lagged >= 6, "arms %s lag %d" % [reaches, lagged])
 	boots.pose(delta, frame.position, false, 0.0, 1.0, 1.0)
-	_t.check("%d Hz paws trail the pounce" % rate, left.position.z > 0.5 and right.position.z > 0.9
-		and right.position.y > left.position.y and left.position.y > -1.4)
+	_t.check("%d Hz pounce clears shoulder swing and ear lag" % rate, boots.ears == Transform3D.IDENTITY
+		and claws.get_blend_shape_value(0) == 0.0 and claws.get_blend_shape_value(1) == 0.0)
+	_t.check("%d Hz paws trail the pounce" % rate, shoes.paw_pose(0).origin.z > 0.5 and shoes.paw_pose(1).origin.z > 0.9
+		and shoes.paw_pose(1).origin.y > shoes.paw_pose(0).origin.y and shoes.paw_pose(0).origin.y > -1.4)
 	boots.reset()
-	_t.check("%d Hz reset clears stride and kick" % rate, left.position == RatStride.SOLES[0]
-		and right.position == RatStride.SOLES[1] and boots.weight == Vector3.ZERO)
+	_t.check("%d Hz reset clears stride and kick" % rate, shoes.paw_pose(0).origin == RatStride.SOLES[0]
+		and shoes.paw_pose(1).origin == RatStride.SOLES[1] and boots.weight == Vector3.ZERO)
 	frame.free()
+	enemy.free()
 
 
 func _cycle() -> void:

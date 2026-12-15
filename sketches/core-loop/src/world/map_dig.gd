@@ -1,5 +1,6 @@
 extends "res://src/world/stage_map.gd"
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Features := preload("res://src/world/features.gd")
 
 
@@ -35,6 +36,7 @@ func _init() -> void:
 	beacon_floor = LOWER_H
 	vault = Vector2(-40.0, -120.0)
 	play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
+	scatter["gallery"] = ParkDefs.COPPER_GALLERY
 	scatter["mix"] = {"long": 8, "scoop": 3, "rubble": 12, "strut": 5, "cart": 2, "shell": 3}
 	scatter["relief"] = {"sub": 2, "amp": 0.12, "period": 2.6, "shade": 0.35, "seed": "relief_dig"}
 	scatter["kit"] = [

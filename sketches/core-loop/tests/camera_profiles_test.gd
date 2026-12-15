@@ -23,6 +23,10 @@ class Tuning:
 class Target:
 	var state := BallState.new()
 	var at := Vector3.ZERO
+	var mass := 1.0
+
+	func heft() -> float:
+		return mass
 
 	func shown_position() -> Vector3:
 		return at
@@ -38,6 +42,7 @@ func _process(_delta: float) -> bool:
 		_roll(hz)
 		_bank(hz)
 		_turn_exit(hz)
+		_carve(hz)
 	_roll_exits()
 	quit(_t.verdict())
 	return true
@@ -169,6 +174,33 @@ func _turn_exit(hz: int) -> void:
 	cam.snap(Vector3.FORWARD)
 	_drive(cam, path, hz, roundi(hz * 0.4))
 	_t.near(label + "a fresh chase forgets the last look input", cam.look_ahead_offset().x, auto, 0.04)
+	cam.free()
+
+
+func _carve(hz: int) -> void:
+	var cam: ChaseCamera = _rig()[0]
+	var label := "%d Hz " % hz
+	var state: BallState = cam.target.state
+	var velocity := Vector3(11.0, 0.0, -17.0)
+	state.grounded = true
+	_drive(cam, velocity, hz, hz)
+	var rest := cam.arm.spring_length
+	var aim := cam.aim_forward()
+	state.carving = true
+	cam.target.mass = 3.2
+	_drive(cam, velocity, hz, hz)
+	_t.check(label + "a loaded drift opens the arm and holds a bank", cam.arm.spring_length > rest + 0.40
+		and cam.roll_angle() < -0.06 and cam.aim_forward().is_equal_approx(aim))
+	_drive(cam, Vector3(-velocity.x, 0.0, velocity.z), hz, hz)
+	_t.check(label + "the bank follows a reversal", cam.roll_angle() > 0.06)
+	for i in hz:
+		cam.look_stick(Vector2(0.0, 0.12), 1.0 / hz)
+		_step(cam, 1, 1.0 / hz)
+	_t.check(label + "stick input takes back both the arm and bank", absf(cam.arm.spring_length - rest) < 0.04
+		and absf(cam.roll_angle()) < 0.001)
+	cam.reduced_motion = true
+	_step(cam, hz, 1.0 / hz)
+	_t.near(label + "reduced motion suppresses a sustained carve", cam.roll_angle(), 0.0, 0.001)
 	cam.free()
 
 

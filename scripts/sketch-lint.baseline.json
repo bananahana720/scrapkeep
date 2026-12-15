@@ -296,7 +296,7 @@
     "sketches/core-loop/tools/work_machines_scan.gd": 1
   },
   "L25": {
-    "sketches/core-loop/tests/ace_arena_release_test.gd": 11,
+    "sketches/core-loop/tests/ace_arena_release_test.gd": 9,
     "sketches/core-loop/tests/ace_fight_floor_test.gd": 5,
     "sketches/core-loop/tests/ace_lead_floor_test.gd": 6,
     "sketches/core-loop/tests/ace_read_ahead_test.gd": 18,
@@ -1089,7 +1089,7 @@
     "sketches/core-loop/tests/tom2_mob_animations_test.gd": 69,
     "sketches/core-loop/tests/tom2_neutral_world_life_test.gd": 15,
     "sketches/core-loop/tests/tom2_status_transforms_test.gd": 9,
-    "sketches/core-loop/tests/tom2_worlds_env_objects_test.gd": 22,
+    "sketches/core-loop/tests/tom2_worlds_env_objects_test.gd": 19,
     "sketches/core-loop/tests/tom3_specials_companions_test.gd": 22,
     "sketches/core-loop/tests/tom4_endrun_meta_polish_test.gd": 20,
     "sketches/core-loop/tests/tom4_player_beacons_test.gd": 14,

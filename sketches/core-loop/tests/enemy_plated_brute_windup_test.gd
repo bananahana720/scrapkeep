@@ -76,6 +76,14 @@ func _near_all(got: Array, want: Array) -> bool:
 
 
 func _rest(enemy) -> bool:
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	for label in [&"Mandible", &"Muzzle", &"CheekLeft", &"CheekRight"]:
+		var bone := rig.find_bone(label)
+		if bone < 0 or not rig.get_bone_pose(bone).is_equal_approx(rig.get_bone_rest(bone)):
+			return false
+	for vent in enemy.get_node("ReactionPivot/BrutePlates").get_children():
+		if vent is GPUParticles3D and (vent.visible or vent.emitting):
+			return false
 	return _pad(enemy, 0) == Vector3.ZERO and _pad(enemy, 1) == Vector3.ZERO and _rear(enemy) == 0.0
 
 
@@ -130,13 +138,15 @@ func _samples() -> void:
 	enemy._end()
 	enemy._pose()
 	_t.check("WB-4 hold into roam", _planted(enemy) and _rear(enemy) > 6.0)
-	enemy._physics_process(0.5)
+	enemy._physics_process(0.7)
 	_t.check("WB-4 cycle rest", _rest(enemy))
 	enemy.free()
 
 
 func _planted(enemy) -> bool:
-	return _near_all([_pad(enemy, 0).y, _pad(enemy, 1).y], [-0.47, -0.47])
+	var left := _pad(enemy, 0)
+	var right := _pad(enemy, 1)
+	return _near_all([left.y, right.y], [-0.47, -0.47]) and left.x < -0.35 and right.x > 0.35 and minf(left.z, right.z) > 0.6
 
 
 func _impact(enemy, rate: int) -> void:
@@ -153,7 +163,7 @@ func _impact(enemy, rate: int) -> void:
 		if node is GPUParticles3D and node.emitting:
 			var point := plates.to_local(node.global_position)
 			var side := signf(point.x)
-			if point.distance_to(Vector3(side * 1.6, -0.78, 0.72)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
+			if point.distance_to(Vector3(side * 2.0, -0.78, 1.36)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
 				fans[side] = true
 		elif node is Threat.Flash and node.has_layer("fill"):
 			var fill := node.get_child(0) as MeshInstance3D
@@ -162,19 +172,60 @@ func _impact(enemy, rate: int) -> void:
 				var offset: Vector3 = point - center
 				rim = minf(rim, Vector2(offset.x, offset.z).length())
 	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
-	_t.check("%d Hz low paint and outer flash" % rate, ring.painter().lift < 0.06 and rim > 5.0 and rim < 5.3, str(rim))
+	_t.check("%d Hz stripes clear the fists at contact, outer flash remains" % rate,
+		not ring.painter().visible and rim > 5.0 and rim < 5.3, str(rim))
+
+
+func _exhaust(plate: MeshInstance3D, rig: Skeleton3D, exhale: bool) -> bool:
+	var arrays := plate.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for side in [-1.0, 1.0]:
+		var steam := plate.get_node_or_null("VentLeft" if side < 0.0 else "VentRight") as GPUParticles3D
+		if steam == null or not steam.visible or not steam.emitting:
+			return false
+		var total := Vector3.ZERO
+		var count := 0
+		for vertex in points.size():
+			if points[vertex].z > 1.58 and points[vertex].x * side > 0.0:
+				total += _skinned_vertex(plate, rig, arrays, vertex)
+				count += 1
+		if count == 0 or steam.position.distance_to(total / count) > 0.01:
+			return false
+		var flow := steam.basis.y
+		if flow.x * side < 0.5 or flow.z < 0.5 or (flow.y < 0.2 if exhale else flow.y > -0.05):
+			return false
+	return true
 
 
 func _contact(rate: int) -> void:
 	var enemy = _spawn()
 	enemy.set_physics_process(false)
 	var mask: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
+	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
+	var jaw := rig.find_bone(&"Mandible")
+	var cheek := rig.find_bone(&"CheekLeft")
+	var loaded := false
+	var clamped := false
+	var delayed := false
+	var exhaled := false
+	var flared := false
 	var alert := false
 	var strain := false
 	var blink := true
 	var rebound := false
 	_warn(enemy)
 	var flash := []
+	var paint = enemy.telegraph().painter()
+	var draped: bool = paint.visible and paint.lift < 0.06
+	var sampled := false
+	for mark in Threat.static_marks(enemy.telegraph().descriptor()):
+		if mark.role == "area":
+			var tris: PackedVector3Array = mark.tris
+			sampled = sampled or not tris.is_empty()
+			for vertex in range(0, tris.size(), 3):
+				for corner in 3:
+					draped = draped and tris[vertex + corner].distance_to(tris[vertex + (corner + 1) % 3]) < 1.7
+	_t.check("%d Hz ground stripes sample across the slope" % rate, sampled and draped)
 	enemy.telegraph().went_live.connect(func(): flash.append(true))
 	var delta := 1.0 / rate
 	var contact := -1
@@ -188,21 +239,34 @@ func _contact(rate: int) -> void:
 		if enemy.slams == 0:
 			alert = alert or mask.get_blend_shape_value(0) > 0.95
 			strain = strain or (alert and mask.get_blend_shape_value(1) > 0.42)
+			loaded = loaded or (rig.get_bone_pose_rotation(jaw).get_angle() > 0.26 and rig.get_bone_pose_rotation(cheek).z > 0.15)
 			continue
 		if contact < 0:
 			contact = tick
 			_impact(enemy, rate)
+			clamped = rig.get_bone_pose_rotation(jaw).is_equal_approx(Quaternion.IDENTITY) and rig.get_bone_pose_rotation(cheek).z > 0.09
+			_t.check("%d Hz pressure jets from both moving nostrils at contact" % rate, _exhaust(mask, rig, false))
 		var elapsed := (tick - contact) * delta
+		if elapsed > 0.045 and elapsed < 0.09:
+			delayed = delayed or rig.get_bone_pose_rotation(cheek).z < -0.065
+		elif elapsed >= 0.32 and elapsed < 0.32 + delta:
+			exhaled = rig.get_bone_pose_rotation(jaw).get_angle() > 0.12 and _exhaust(mask, rig, true)
+		elif elapsed > 0.36 and elapsed < 0.43:
+			flared = flared or rig.get_bone_pose_rotation(cheek).z > 0.08
 		if elapsed <= 0.2:
 			blink = blink and mask.get_blend_shape_value(1) > 0.94
 			held = held and _planted(enemy) and _rear(enemy) > 6.0
-		elif elapsed < 0.4:
+		elif elapsed <= 0.42:
+			held = held and _planted(enemy)
 			rebound = rebound or mask.get_blend_shape_value(0) > 0.95
 			head_leads = head_leads or (_planted(enemy) and _rear(enemy) < 3.0)
+		elif elapsed < 0.62:
 			split = split or absf(_pad(enemy, 0).y - _pad(enemy, 1).y) > 0.09
 	_t.check("%d Hz flash, strike and plant" % rate, synced and held and flash.size() == 1
 		and absf(contact * delta - 1.1) <= delta + 0.00001, "tick %d, flashes %d, held %s" % [contact, flash.size(), held])
 	_t.check("%d Hz staggered release" % rate, head_leads and split and _rest(enemy))
+	_t.check("%d Hz bite closes before cheek recoil; jaw reopens and tusks flare" % rate,
+		loaded and clamped and delayed and exhaled and flared, str([loaded, clamped, delayed, exhaled, flared]))
 	_t.check("%d Hz sight, strain, clench, reopen and rest" % rate, alert and strain and blink and rebound
 		and is_zero_approx(mask.get_blend_shape_value(0)) and is_zero_approx(mask.get_blend_shape_value(1)))
 	enemy.free()
@@ -213,6 +277,8 @@ func _stride(rate: int) -> void:
 	enemy.set_physics_process(false)
 	var rig: Skeleton3D = enemy.get_node("ReactionPivot/Skeleton3D")
 	var boots := BruteStride.new(rig)
+	var contacts = enemy.get_node("TreadContacts")
+	var anchored := true
 	var frame := Transform3D.IDENTITY
 	var delta := 1.0 / rate
 	var step := Vector3.RIGHT * delta * 2.1
@@ -221,6 +287,7 @@ func _stride(rate: int) -> void:
 	var pin := Vector3.ZERO
 	var drift := 0.0
 	var transferred := true
+	var stride_peak := Vector3.ZERO
 	var bones := [rig.find_bone("HoofLeft"), rig.find_bone("HoofRight")]
 	for tick in rate * 2:
 		frame.origin += step
@@ -231,15 +298,25 @@ func _stride(rate: int) -> void:
 			continue
 		var planted := int(right.y < left.y)
 		var foot := left if planted == 0 else right
+		contacts.project(frame, Vector3.UP, boots.sole(0), boots.sole(1))
+		var near: Transform3D = contacts.patch_pose(2 * planted)
+		var far: Transform3D = contacts.patch_pose(2 * planted + 1)
+		var lifted: Transform3D = contacts.patch_pose(2 * (1 - planted))
+		anchored = anchored and (near.origin + far.origin).distance_to(2.0 * (foot + Vector3.BACK * 0.42)) < 0.005 \
+			and lifted.origin.y > near.origin.y + 0.11 and lifted.basis.x.length() > near.basis.x.length()
 		if support != planted:
 			support = planted
 			changes += 1
 			pin = foot
 		drift = maxf(drift, pin.distance_to(foot))
 		var body_shift := boots.weight.x
+		stride_peak = stride_peak.max(Vector3(absf(body_shift), boots.weight.y, absf(left.y - right.y)))
 		transferred = transferred and (body_shift < -0.1 if planted == 0 else body_shift > 0.1)
 	_t.check("%d Hz planted feet and weight transfer" % rate, changes >= 4 and drift < 0.005 and transferred,
 		"supports %d, slip %.4f m" % [changes, drift])
+	_t.check("%d Hz chest clears alternating cloven feet" % rate,
+		stride_peak.x > 0.22 and stride_peak.y > 0.21 and stride_peak.z > 0.38)
+	_t.check("%d Hz contact shadow follows the planted hoof and softens under the lifted one" % rate, anchored and contacts.visible)
 	boots.advance(0.2, Vector3.ZERO, frame, 0.0)
 	_t.check("settled feet", boots.weight == Vector3.ZERO and rig.get_bone_pose_position(bones[0]) == rig.get_bone_rest(bones[0]).origin
 		and rig.get_bone_pose_position(bones[1]) == rig.get_bone_rest(bones[1]).origin)
@@ -289,6 +366,8 @@ func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var snout := false
 	var chin := false
+	var fangs := [false, false]
+	var tusks := [false, false]
 	var fists := [false, false]
 	var follows := true
 	for vertex in points.size():
@@ -297,14 +376,20 @@ func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
 		if point.z > 1.5 and absf(point.x) < 0.44 and point.y > -0.31:
 			snout = true
 			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
-		elif point.z > 1.2 and point.y < -0.55:
+		elif point.z > 1.34 and absf(point.x) < 0.4 and point.y < -0.57:
 			chin = true
-			follows = follows and travel.length() < TOLERANCE
+			follows = follows and (travel.y < -0.19 if raised else travel.length() < TOLERANCE)
+		elif is_equal_approx(point.z, 1.37) and is_equal_approx(point.y, -0.55):
+			fangs[int(point.x > 0.0)] = true
+			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
+		elif point.z > 1.38 and absf(point.x) > 0.78 and is_equal_approx(point.y, 0.29):
+			tusks[int(point.x > 0.0)] = true
+			follows = follows and travel.x * signf(point.x) > (0.22 if raised else 0.12)
 		elif absf(point.x) > 1.3:
 			fists[int(point.x > 0.0)] = true
 			follows = follows and absf(travel.y - (2.5 if raised else -0.47)) < TOLERANCE
-	_t.check("snout opens above fixed jaw; gauntlets track both fists", snout and chin and fists.all(func(found): return found) and follows,
-		"raised=%s, snout=%s, chin=%s, fists=%s, follow=%s" % [raised, snout, chin, fists, follows])
+	_t.check("snout and fangs oppose the jaw; tusks flare; gauntlets track both fists",
+		snout and chin and not (fangs + tusks + fists).has(false) and follows, str([raised, snout, chin, fangs, tusks, fists, follows]))
 
 
 func _cycle() -> void:
@@ -313,7 +398,7 @@ func _cycle() -> void:
 	var first_full := -1
 	var first_attack := -1
 	var pivot_identity := true
-	for frame in 165:
+	for frame in 180:
 		await physics_frame
 		if first_full < 0 and _pad(enemy, 0).y >= 2.5 - TOLERANCE:
 			first_full = frame

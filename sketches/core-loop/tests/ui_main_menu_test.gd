@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Wordmark := preload("res://src/ui/wordmark.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The main menu (decisions.tsv 2026-10-16 alpha-scope): a fresh title reads SCRAPKEEP and offers
@@ -22,8 +23,33 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
+func _yard_and_plate() -> void:
+	for hz in [60, 90, 120]:
+		var play := Button.new()
+		root.add_child(play)
+		play.grab_focus()
+		var plate := Wordmark.play_button(play, Color.WHITE, Color.BLACK)
+		var yard := Wordmark.Sparks.new(true)
+		var origin := yard.carriage_at()
+		for tick in hz * 4:
+			yard.advance(1.0 / hz)
+			plate.breathe(1.0 / hz, false)
+			if tick + 1 == roundi(hz * 0.3) or tick + 1 == roundi(hz * 2.7):
+				_t.near("brass sweeps across Play every 2.4 seconds at %d Hz" % hz, plate.sheen(), 0.407, 0.001)
+		var travel := yard.carriage_at() - origin
+		_t.check("the hauler climbs clear of the wordmark at %d Hz" % hz, origin.y <= 130.0 and travel.x > 220.0 and travel.y < -40.0)
+		plate.breathe(0.0, true)
+		_t.eq("reduced motion parks the sheen at %d Hz" % hz, plate.sheen(), 0.0)
+		play.disabled = true
+		plate.breathe(0.3, false)
+		_t.eq("disabled Play stays still at %d Hz" % hz, plate.sheen(), 0.0)
+		yard.free()
+		play.free()
+
+
 func _run() -> void:
 	root.size = Vector2i(1600, 900)
+	_yard_and_plate()
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -76,13 +102,15 @@ func _run() -> void:
 	screens.unseal_title(0.69)
 	_t.check("the iris admits keyed Play without a second stamp", not logo.visible and start.modulate.a == 1.0 and start.key == "key_space")
 	screens.unseal_title(1.0)
+	var yard := screens.find_child("SpillwayHaul", true, false) as Control
+	_t.check("the cable yard runs behind the compact title", yard.visible)
 	_t.check("the live stamp takes over above both choices", logo.visible and more.modulate.a == 1.0 and start.scale.is_equal_approx(Vector2.ONE))
 	game.flow.show_title()
 	start = screens.button_for("start")
 	await _frames(2)
 	game.remove_meta(&"intro_hold")
 	screens._process(0.17)
-	_t.check("the whole keyed button springs forward", start.modulate.a == 1.0 and start.scale.x > 1.02 and start.key == "key_space")
+	_t.check("the whole keyed button springs forward", start.modulate.a == 1.0 and start.scale.x > 1.07 and start.scale.y < 1.04 and start.key == "key_space")
 	screens._process(0.12)
 	_t.check("Play settles without shifting the menu", start.scale.is_equal_approx(Vector2.ONE) and not screens.button_for("camp").visible)
 	game.set_meta(&"intro_hold", true)
@@ -96,6 +124,7 @@ func _run() -> void:
 	down.keycode = KEY_DOWN
 	down.pressed = true
 	screens._input(down)
+	_t.check("opening the drawer clears the moving yard", not yard.visible)
 	_t.check("navigation shows all choices without pulling away", screens.button_for("quit").visible and not stage.deck_opening()
 		and start.modulate.a == 1.0 and screens.button_for("camp").has_focus() and is_equal_approx(stage.camera.fov, stage.COCKPIT_FOV))
 	game.flow.show_title()
@@ -133,6 +162,7 @@ func _run() -> void:
 	game.flow.show_title()
 	await _frames(2)
 	_t.check("reduced motion shows every choice immediately", screens.button_for("quit").visible and screens.button_for("quit").modulate.a == 1.0)
+	_t.check("reduced motion hides the moving yard", not yard.visible)
 	_t.check("reduced motion shows the name at rest at once", screens._title.scale == Vector2.ONE and screens._title.rotation == 0.0,
 		"rotation %s scale %s" % [screens._title.rotation, screens._title.scale])
 	game.free()

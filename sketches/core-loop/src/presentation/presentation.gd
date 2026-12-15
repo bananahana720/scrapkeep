@@ -134,7 +134,7 @@ func setup(ctx_ref) -> void:
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
-	ceremony.rout_stamp_visible = func() -> bool: return flourish.reading("brindle_rout") or "stamp" in flourish.live_kinds()
+	ceremony.rout_stamp_visible = func() -> bool: return flourish.holding_rout() or "stamp" in flourish.live_kinds()
 	spillway_story = SpillwayStory.new()
 	add_child(spillway_story)
 	spillway_story.setup(ctx, flourish)

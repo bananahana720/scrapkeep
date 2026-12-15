@@ -5,7 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const COOL_SECONDS := 1.45
 const SLICES := 48
-const CHIPS := 72
+const CHIPS := 120
 
 var _stroke := 0
 var _time := 0.0
@@ -67,7 +67,7 @@ func _start(hazard) -> void:
 	var ray := Vector3(cos(a), 0.0, sin(a))
 	# The crane's entire reach lies on the flat steel inside the bowl's bank.
 	global_transform = Transform3D(Basis(ray, Vector3.UP, ray.cross(Vector3.UP)), hazard.centre + Vector3.UP * 0.045)
-	var bounds: float = hazard.r_out + 2.0
-	custom_aabb = AABB(Vector3(-bounds, -0.25, -bounds), Vector3(2.0 * bounds, 3.6, 2.0 * bounds))
+	var bounds: float = hazard.r_out + 3.5
+	custom_aabb = AABB(Vector3(-bounds, -0.65, -bounds), Vector3(2.0 * bounds, 5.5, 2.0 * bounds))
 	set_instance_shader_parameter("sector", Vector4(hazard.r_in, hazard.r_out, hazard.a_to - a, _duration))
 	visible = true

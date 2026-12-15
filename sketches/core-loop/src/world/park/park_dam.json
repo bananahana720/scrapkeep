@@ -157,7 +157,7 @@
   {"id": "window_skirt", "element": "bank", "landform": "slickrock", "society": "none", "at": [-29, 463], "y": null, "size": [18, 3.25, 17], "yaw_deg": -20, "verb": "pump", "ride_fact": "ride_bowl", "home": "culvert_chasers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "race_bank", "element": "bank", "landform": "slickrock", "society": "none", "at": [36, 508], "y": null, "size": [34, 4.1, 31], "yaw_deg": -32, "verb": "pump", "ride_fact": "ride_bowl", "home": "culvert_chasers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "race_shelf", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [50, 540], "y": null, "size": [17, 7.1, 28], "yaw_deg": 14, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "sluice_terrace", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [70, 532], "y": null, "size": [31, 10.4, 43], "yaw_deg": -24, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "sluice_terrace", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [71, 534], "y": null, "size": [33, 10.4, 45], "yaw_deg": -24, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "outfall_foot", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [55, 583], "y": null, "size": [48, 7.4, 57], "yaw_deg": 22, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "outfall_drum", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [52, 580], "y": null, "size": [25, 14.7, 36], "yaw_deg": -6, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "outfall_spur", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [80, 585], "y": null, "size": [68, 15.6, 40], "yaw_deg": -21, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
@@ -237,7 +237,7 @@
   {"id": "dropship_winches", "enemy": "winch_drone", "site": "east_bench_flats", "landform": "slickrock", "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd:13), out of ram reach, and winch a ball crossing to the canal lips toward the crew.", "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd:20); the canal lips' grind carries that speed, and a jump snaps it too.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "elite"}, "break": {"by": "damage", "hp": 70.0, "scrap": 14}, "stops_kind": true, "dormant": true}
  ],
  "contraption_rows": [
-  {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "", "from": [110, 53.2, 300], "to": [60, 4.0, 520], "radius": 4.0, "floor": 18.0},
+  {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0},
   {"id": "crest_trebuchet", "kind": "launcher", "site": "east_abutment", "recipe": "trebuchet", "style": "trebuchet", "at": [192, 548], "radius": 3.5, "target": [60, 123, 655], "floor": 30.0, "min_flight": 3.2, "charge": 4.0},
   {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-30, 32, 584], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
   {"id": "spray_thermal", "kind": "thermal", "site": "toe_apron", "recipe": "", "at": [-40, 520], "radius": 6.0, "height": 60.0},
@@ -295,8 +295,8 @@
   {"id": "dam_slot_yard_barricade", "tier": 2, "at": [120.0, 106.45, 58.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 0},
   {"id": "dam_altar_drums", "tier": 1, "at": [231.0, 96.69, 250.0], "size": [1.2, 1.1, 1.2], "yaw_deg": -90},
   {"id": "dam_altar_barricade", "tier": 2, "at": [232.0, 97.18, 268.0], "size": [3.2, 2.2, 0.9], "yaw_deg": -125},
-  {"id": "dam_apron_jersey", "tier": 3, "at": [31.0, -0.3, 526.0], "size": [3.6, 2.6, 1.1], "yaw_deg": -100},
-  {"id": "dam_apron_housing", "tier": 4, "at": [53.0, 0.81, 543.0], "size": [3.0, 3.0, 3.0], "yaw_deg": -115},
+  {"id": "dam_apron_jersey", "tier": 3, "at": [-186.0, 1.3, 591.0], "size": [3.6, 2.6, 1.1], "yaw_deg": -100},
+  {"id": "dam_apron_housing", "tier": 4, "at": [-167.0, 1.5, 597.0], "size": [3.0, 3.0, 3.0], "yaw_deg": -115},
   {"id": "dam_yard_wall", "tier": 2, "at": [154.0, 107.24, 40.0], "size": [50.0, 2.2, 0.9], "yaw_deg": 0, "shortcut": true}
  ]
 }

@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Fall := preload("res://src/presentation/brindle_fall.gd")
+const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
 const Shower := preload("res://src/presentation/brindle_shower.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
@@ -48,8 +49,36 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var start: Vector3 = boss.scooter.global_position
 	var gate := {"held": false}
 	var wreck := fall.stage(null, start, flight, audio, func() -> bool: return gate.held)
+	var camera := Camera3D.new()
+	boss.arena.add_child(camera)
+	camera.rotation.y = PI - boss.arena.angle_of(start)
+	camera.global_position = start + camera.global_basis.z * 18.0
+	camera.h_offset = 0.32
+	camera.v_offset = -0.14
+	camera.make_current()
+	var aim := camera.global_transform
+	var mark := fall.frame_rout(func() -> Vector3: return start)
+	var cap: Node3D = fall.get_node("Admiral/PeakedCap")
+	var arm: Node3D = fall.get_node("Admiral/Port")
+	var eyes: Node3D = cap.get_node("Eyes")
+	var scrap: MultiMeshInstance3D = fall.get_node("ThrownPlating")
+	var wheel: MeshInstance3D = fall.get_node("FrontWheel")
+	var intact := true
+	var airborne := false
+	var turning := false
+	var previous := Basis.IDENTITY
+	var flinched := false
+	var shared_frame := false
+	var spreading := false
 	var shower := fall.get_node("BrindleShower") as Shower
 	var lights: MultiMesh = fall.get_node("VictoryLights").multimesh
+	var floods: MultiMeshInstance3D = fall.get_node("VictoryLights/Floodlights")
+	var warm := Fall.bank_lights(0.0)
+	var warm_floods: MultiMeshInstance3D = warm.get_node("Floodlights")
+	warm_floods.set_instance_shader_parameter("wave", 0.25)
+	var waking := false
+	var wave := 0.0
+	var ordered := true
 	var peak := start.y
 	var moved := -1.0
 	var landed := -1.0
@@ -57,16 +86,64 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	var tick := 1.0 / hz
 	for frame in 2 * hz:
 		fall.advance(tick)
+		var elapsed := (frame + 1) * tick
+		if elapsed < flight * 0.5:
+			intact = intact and not wheel.visible and wreck.get_child(0).visible
+		elif elapsed < flight and wheel.visible and not wreck.get_child(0).visible:
+			airborne = true
+		if elapsed > flight + 0.24 and elapsed < flight + 0.4:
+			turning = turning or (floods.visible and wheel.global_position.y > boss.arena.ground(wheel.global_position) + 1.0
+				and not wheel.global_basis.is_equal_approx(previous))
+		previous = wheel.global_basis
+		if elapsed < flight:
+			flinched = flinched or (arm.basis.y.y < -0.4 and eyes.scale.y > 1.2 and cap.global_position.y > start.y + 2.0)
+		if elapsed > flight and elapsed < flight + 0.2:
+			shared_frame = shared_frame or (camera.h_offset > 2.0 and camera.global_transform == aim and mark.global_position.y > cap.global_position.y + 0.5)
+			spreading = spreading or (scrap.visible and scrap.multimesh.visible_instance_count > 0 and scrap.multimesh.visible_instance_count < scrap.multimesh.instance_count)
 		if moved < 0.0 and not wreck.global_position.is_equal_approx(start):
 			moved = (frame + 1) * tick
 		peak = maxf(peak, wreck.global_position.y)
 		if audio.hits.is_empty():
-			dry = dry and lights.visible_instance_count == 0
+			dry = dry and lights.visible_instance_count == 0 and not floods.visible and not scrap.visible
 		elif landed < 0.0:
 			landed = (frame + 1) * tick
+		if floods.visible:
+			var phase: float = floods.get_instance_shader_parameter("wave")
+			ordered = ordered and phase >= wave
+			wave = phase
+			waking = waking or (lights.visible_instance_count == 0 and wave > 0.0)
 	var end := wreck.global_position
 	var stamp: Dictionary = Rows.pieces("brindle_rout", short)[0]
 	var tag := "%d Hz %s" % [hz, "short" if short else "full"]
+	_report(tag + " wheels separate in flight and spin through the wave", intact and airborne and turning, str(wheel.global_position))
+	var scattered := true
+	var parked: Array[Vector3] = []
+	for label in ["FrontWheel", "RearWheel", "MotorHousing", "Deck", "Handlebars"]:
+		var part: MeshInstance3D = fall.get_node(label)
+		var point := part.global_position
+		var bottom := point.y + part.get_aabb().position.y
+		scattered = scattered and part.is_visible_in_tree() and absf(bottom - boss.arena.ground(point)) < 0.02
+		for other in parked:
+			scattered = scattered and point.distance_to(other) > 1.4
+		parked.append(point)
+	_report(tag + " five distinct scooter parts rest on the floor", scattered, str(parked))
+	var badge: Marker3D = cap.get_node("AnchorBadge")
+	var origin := camera.unproject_position(badge.global_position)
+	var screen := Vector2(1280, 720)
+	var linked := badge.is_in_group("brindle_anchor_badge")
+	for strand in 3:
+		linked = linked and Ceremony.ember_at(origin, screen, 0.0, strand).is_equal_approx(origin) and Ceremony.ember_at(origin, screen, 1.0, strand).is_equal_approx(screen * 0.5)
+		linked = linked and Ceremony.ember_at(origin, screen, 0.5, strand).y < origin.lerp(screen * 0.5, 0.5).y - 50.0
+	_report(tag + " sparks lift from the badge and meet at the crest", linked, str(origin))
+	_report(tag + " Brindle throws up his paws then goes limp", flinched and eyes.scale.y < 0.1 and absf(cap.global_basis.y.y) < 0.2, str(cap.global_basis.y))
+	_report(tag + " the pair share the shot without changing aim and the lens releases", shared_frame and is_equal_approx(camera.h_offset, 0.32)
+		and is_equal_approx(camera.v_offset, -0.14) and camera.global_transform == aim, str(camera.h_offset))
+	_report(tag + " the landing kicks up plating from near to far", spreading and scrap.multimesh.visible_instance_count == scrap.multimesh.instance_count, str(scrap.multimesh.visible_instance_count))
+	_report(tag + " the banks reuse the warmed material with their own ignition", floods.material_override == warm_floods.material_override
+		and warm_floods.get_instance_shader_parameter("wave") == 0.25, "independent waves")
+	warm.free()
+	_report(tag + " the floodlights lead the wings and stay lit", ordered and waking and wave == 1.0
+		and floods.multimesh.instance_count == lights.instance_count, "wave %.2f" % wave)
 	_report(tag + " the wreck holds at contact for 80 ms", moved >= 0.08 and moved <= 0.08 + tick + 0.0001, "moved %.3f" % moved)
 	_report(tag + " the recoil is low and the crash calls the stamp", dry and peak - start.y > 0.5 and peak - start.y < 2.5
 		and absf(landed - stamp.at) <= tick + 0.0001 and audio.hits.size() == 2 and strikes == [audio.hits[0]], "rise %.2f, hit %.3f" % [peak - start.y, landed])
@@ -87,6 +164,7 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	paused = was_paused
 	_report(tag + " rain pauses with play but burns out during the crest", rains_into_crest and shower.is_queued_for_deletion(), "opens %.3f" % open_at)
 	fall.free()
+	camera.free()
 
 
 func _run() -> void:
@@ -119,6 +197,7 @@ func _run() -> void:
 			_check_fall(boss, hz, short)
 	var seen := {"visible": false}
 	var model: Node = boss.scooter.get_node_or_null("ScooterModel")
+	var admiral: Node = boss.scooter.get_node_or_null("Admiral")
 	_game.events.boss_defeated.connect(func(): seen["visible"] = boss.scooter.visible)
 	var fx = _game.presentation.machine_fx
 	var player_fx = _game.presentation.player_fx
@@ -129,6 +208,8 @@ func _run() -> void:
 	Harness.put_ball(_game, caught_at, Vector3.FORWARD * 55.0)
 	_game.events.enemy_struck.emit(boss.scooter, "ram", 55.0)
 	var wreck = boss.arena.get_node_or_null("RoutScooter")
+	_report("the chase rider keeps his peaked cap through the catch", admiral != null and wreck != null and wreck.get_node_or_null("Admiral") == admiral
+		and admiral.has_node("PeakedCap"), "one admiral")
 	_report("the caught model tumbles without a second build", model != null and wreck != null and wreck.is_ancestor_of(model), "at the catch")
 	player_fx.on_beat_hit(boss.scooter, "ram")
 	_report("a finishing ram leaves the accent to the rout", PlayerFx.rout_owns_hit(boss.scooter)

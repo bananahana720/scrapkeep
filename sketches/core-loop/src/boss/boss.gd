@@ -380,6 +380,7 @@ func _show_preview(next: int) -> void:
 	var beat: float = _phases.transition()
 	if next == 2:
 		_preview = _bone_ring("preview_slag", Arena.RING_A, beat)
+		ship.stoke(_preview, true)
 		return
 	var h = Hazard.new()
 	h.ground = arena.ground
@@ -407,6 +408,7 @@ func _show_reprise_preview(turn: int) -> void:
 	if state != FIGHT or phase != 2 or not is_instance_valid(arena):
 		return
 	_reprise_preview = _bone_ring("preview_reprise_slag", _slag_band(turn), FightPhases.CUE_LEAD, FightPhases.CUE_LEAD)
+	ship.stoke(_reprise_preview, true)
 
 
 func _clear_reprise_preview() -> void:
@@ -1048,6 +1050,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.cue("slag_warn", turn)
+	ship.stoke(h, false)
 	_publish("boss_attack_telegraphed", [id, h.warn_seconds])
 	return h.warn_seconds
 
@@ -2083,6 +2086,12 @@ func ground_height_at(point: Vector3) -> float:
 	if ctx.terrain != null and ctx.terrain.has_method("height"):
 		return ctx.terrain.height(point.x, point.z)
 	return point.y
+
+
+func flat_ground_height(centre: Vector3, reach: float) -> float:
+	if is_instance_valid(arena) and arena.radius_of(centre) + reach <= Arena.FLOOR_R:
+		return arena.global_position.y
+	return INF
 
 
 func tint_for(target, suggested: String) -> String:

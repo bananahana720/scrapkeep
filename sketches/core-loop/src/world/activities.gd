@@ -267,6 +267,7 @@ class Site extends Node3D:
 	var trade := {}
 	var trade_devices: Array = []
 	var trade_sign: Label3D
+	var price_mask := -1
 	var footprint := POCKET_FOG_SIZE
 	var relay
 	var stake_post: Node3D
@@ -944,6 +945,7 @@ func _build_trade(s: Site) -> void:
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
+		s.view.clear_caption_above(device.signal_top())
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
 		s.trade_devices.append(device)
@@ -951,28 +953,35 @@ func _build_trade(s: Site) -> void:
 	var label := Label3D.new()
 	label.name = "TradePrices"
 	label.position = Vector3(door[0], 3.4, door[1] + 1.0)
-	label.text = _trade_sign(s)
 	label.font_size = 36
 	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	s.add_child(label)
 	s.trade_sign = label
+	_update_prices(s)
 
 
-func _trade_sign(s: Site) -> String:
+func _update_prices(s: Site) -> void:
+	# Offers are rolled once. A ward's line disappears while there is nothing to mend.
+	var mask := 0
+	for i in s.trade_devices.size():
+		if s.trade_devices[i].price_visible():
+			mask |= 1 << i
+	if mask == s.price_mask:
+		return
+	s.price_mask = mask
 	var lines := [TradePockets.door_words(s.trade, s.interior.tell.word)]
-	for device in s.trade_devices:
-		if device.sign_words() != "":
-			lines.append(device.sign_words())
+	for i in s.trade_devices.size():
+		if mask & (1 << i):
+			lines.append(s.trade_devices[i].sign_words())
 	lines.append("Hold at a device")
-	return "\n".join(lines)
+	s.trade_sign.text = "\n".join(lines)
 
 
 func _watch_trade(s: Site, ball: Vector3) -> void:
-	var sign := _trade_sign(s)
-	if s.trade_sign != null and s.trade_sign.text != sign:
-		s.trade_sign.text = sign
+	if s.trade_sign != null:
+		_update_prices(s)
 	if not s.started and _planar(ball, s.global_position) <= s.footprint.z * 0.5 + 16.0:
 		s.started = true
 		TradePockets.see(ctx.run.trade_memory, s.trade)
@@ -1042,6 +1051,7 @@ func _activate_interior_collision(s: Site) -> void:
 
 
 func _build_altar(s: Site) -> void:
+	s.view.mount_signal(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
 		return
@@ -1063,6 +1073,7 @@ func _build_cache(s: Site) -> void:
 	s.fired_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	s.fired_glow.albedo_color = Color.BLACK
 	s.fired_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
 
@@ -2422,7 +2433,7 @@ func _finish(s: Site, at: Vector3) -> void:
 		_heal(s)
 		if s.id != "round_arena":
 			_cue(s, "clear")
-	s.view.finish()
+	s.view.finish(true)
 	if s.tier_label != null:
 		s.tier_label.visible = false
 	if s.cap != null:

@@ -7,10 +7,12 @@ import { test } from "node:test";
 
 import {
   barPacks,
+  checkPackSanity,
   checkoutFilmTree,
   claimFreeTree,
   claimTree,
   filmKey,
+  filmPair,
   decide,
   isClaimHolderAlive,
   judgeBrief,
@@ -406,6 +408,99 @@ test("a film tree left locked by a killed checkout still checks out the next fil
     }
     checkoutFilmTree(tree, second, repo);
     assert.equal(inTree("rev-parse", "HEAD"), second);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("filmPair films both uncached clips under a single shared-lock hold and skips cached clips", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-pair-"));
+  try {
+    const key = (_lane, sha) => `key-${sha}`;
+    let lockedCalls = 0;
+    let singleCalls = [];
+    const runLocked = (_cmd, args, _opts, lockOpts) => {
+      lockedCalls += 1;
+      assert.equal(args[1], "_film-pair");
+      assert.equal(lockOpts.yieldOnActiveRead, true);
+      assert.equal(lockOpts.slots, 3);
+      return { status: 0 };
+    };
+    const [n1, o1] = filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: (_sha, fn) => fn("/fake/tree"),
+      runLocked,
+      filmOne: (_lane, sha) => {
+        singleCalls.push(sha);
+        return path.join(root, "films", "roll", `key-${sha}`);
+      },
+    });
+    assert.equal(lockedCalls, 1);
+    assert.deepEqual(singleCalls, []);
+    mkdirSync(o1, { recursive: true });
+    writeFileSync(path.join(o1, "strip.png"), "cached");
+    filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: () => assert.fail("should not use pair path when base is cached"),
+      runLocked,
+      filmOne: (_lane, sha) => {
+        singleCalls.push(sha);
+        return n1;
+      },
+    });
+    assert.equal(lockedCalls, 1);
+    assert.deepEqual(singleCalls, ["newsha"]);
+    mkdirSync(n1, { recursive: true });
+    writeFileSync(path.join(n1, "strip.png"), "cached");
+    const [n3, o3] = filmPair("roll", "newsha", "oldsha", root, root, {
+      filmKey: key,
+      withTree: () => assert.fail("should not lock when both clips are cached"),
+      runLocked,
+      filmOne: () => assert.fail("should not film when both clips are cached"),
+    });
+    assert.deepEqual([n3, o3], [n1, o1]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("checkPackSanity flags missing files, identical pack2 videos, and dark frames, and passes distinct lit clips", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gauntlet-sanity-"));
+  try {
+    assert.equal(checkPackSanity(dir).ok, false);
+    for (const pack of ["pack1", "pack2"]) {
+      for (const side of ["X", "Y"]) mkdirSync(path.join(dir, pack, side), { recursive: true });
+      for (const rel of ["pair.png", "X/clip.mp4", "Y/clip.mp4", "X/strip.png", "Y/strip.png"]) {
+        writeFileSync(path.join(dir, pack, rel), "ok");
+      }
+    }
+    const pass = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM Y:0.97 U:0.98 V:0.98 All:0.9785 (16.6)" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=94.2\nlavfi.signalstats.YAVG=112.0\n" },
+    });
+    assert.equal(pass.ok, true);
+    assert.equal(pass.pack2_ssim, 0.9785);
+    assert.equal(pass.min_luma, 94.2);
+
+    const same = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM Y:1.0 U:1.0 V:1.0 All:1.000000 (inf)" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=100.0\n" },
+    });
+    assert.equal(same.ok, false);
+    assert.ok(same.issues.some((i) => i.startsWith("identical_pack2_video")));
+
+    const dark = checkPackSanity(dir, {
+      exec: (_cmd, args) =>
+        args.includes("-lavfi")
+          ? { status: 0, stderr: "SSIM All:0.94" }
+          : { status: 0, stderr: "lavfi.signalstats.YAVG=2.5\n" },
+    });
+    assert.equal(dark.ok, false);
+    assert.ok(dark.issues.some((i) => i.startsWith("dark_frame:")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

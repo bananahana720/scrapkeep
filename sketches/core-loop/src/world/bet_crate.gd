@@ -4,11 +4,13 @@ extends "res://src/world/device.gd"
 const Altar := preload("res://src/world/ambush_altar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const ODDS := 0.5
 const SPIN := 0.9
 const LAND := 0.35
 const TURNS := 3.0
 
+var _signal: SalvageSignal
 var stake := 0
 var outcome := false
 var rolling := false
@@ -44,6 +46,7 @@ func build() -> void:
 	else:
 		_build_greybox()
 	_build_status_lantern()
+	_signal = SalvageSignal.mount(self, Vector3.UP * 7.05, Interactables.row(family).shape, 0.86)
 	_sync_state_visuals()
 
 
@@ -148,6 +151,7 @@ func _sync_state_visuals() -> void:
 		return
 	var calm := MotionPrefs.reduced_motion
 	var st := visual_state()
+	_signal.available(st == "armed")
 	match st:
 		"active":
 			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(2.0))
@@ -184,6 +188,7 @@ func _resolve() -> void:
 	else:
 		ctx.run.burn_cores()
 	spent = true
+	_signal.finish(outcome)
 	_sync_state_visuals()
 	last = {"won": outcome, "stake": stake, "cores": ctx.run.bonus_cores}
 	ctx.events.bet_resolved.emit(id, outcome, stake, at)

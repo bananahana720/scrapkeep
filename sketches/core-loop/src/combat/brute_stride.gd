@@ -1,7 +1,7 @@
 extends "res://src/combat/planted_stride.gd"
 
 const STEP := 0.84
-const SOLES := [Vector3(-0.52, -1.1, 0.1), Vector3(0.52, -1.1, 0.1)]
+const SOLES := [Vector3(-0.76, -1.1, 0.1), Vector3(0.76, -1.1, 0.1)]
 const JOINTS := [&"HoofLeft", &"HoofRight"]
 const LEFT_BOOT := 4
 const RIGHT_BOOT := 5
@@ -33,12 +33,16 @@ static func split_boots(source: Mesh, rig: Skeleton3D, skin: Skin) -> ArrayMesh:
 
 
 func _init(rig: Skeleton3D) -> void:
-	super(SOLES, STEP, 0.345, Vector2(0.18, 0.115))
+	super(SOLES, STEP, 0.4, Vector2(0.245, 0.23))
 	_rig = rig
 	for joint in JOINTS:
 		_bones.append(rig.find_bone(joint))
 
 
+func sole(index: int) -> Vector3:
+	return _rig.get_bone_pose_position(_bones[index]) + Vector3.BACK * 0.42
+
+
 func _place(index: int, point: Vector3, roll: float) -> void:
 	_rig.set_bone_pose_position(_bones[index], point)
-	_rig.set_bone_pose_rotation(_bones[index], Quaternion(Vector3.RIGHT, 0.19 * roll))
+	_rig.set_bone_pose_rotation(_bones[index], Quaternion(Vector3.RIGHT, 0.24 * roll))

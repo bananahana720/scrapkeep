@@ -2,6 +2,7 @@ extends Control
 
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const STRIKE_S := 0.83
+const OPEN_S := STRIKE_S + 0.5
 const POSTER := """shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D yard : source_color, filter_linear, repeat_disable;
@@ -94,7 +95,7 @@ func ready_to_play(still: bool) -> void:
 
 
 func holding() -> bool:
-	return is_processing() and _pull < STRIKE_S
+	return is_processing() and _pull < OPEN_S
 
 
 func unseal(progress: float) -> void:
@@ -109,10 +110,10 @@ func _pose() -> void:
 	var land := smoothstep(0.0, 0.63, _opening)
 	var punch := smoothstep(STRIKE_S - 0.23, STRIKE_S + 0.035, _pull)
 	var settle := smoothstep(STRIKE_S + 0.035, STRIKE_S + 0.265, _pull)
-	_title.pivot_offset = _title.size * Vector2(lerpf(0.34, 0.5, land), 0.5)
+	_title.pivot_offset = _title.size * Vector2(lerpf(0.39, 0.5, land), 0.5)
 	_title.position.y = -_title.size.y * 0.31 * (1.0 - land)
 	_title.rotation = lerpf(-0.062, Wordmark.HERO_TILT, land)
-	_title.scale = Vector2.ONE * lerpf(0.93 + 0.34 * punch - 0.16 * settle, Wordmark.HERO_SCALE, land)
+	_title.scale = Vector2.ONE * lerpf(0.86 + 0.25 * punch - 0.055 * settle, Wordmark.HERO_SCALE, land)
 	_shine.set_shader_parameter("height", minf(_title.size.y, _title.size.x / Wordmark.ASPECT))
 	_shine.set_shader_parameter("crown", land)
 	if size.x > 0.0 and size.y > 0.0:
@@ -129,7 +130,7 @@ func _process(delta: float) -> void:
 	_sparks.advance(delta)
 	if _pull >= 0.0:
 		_pull += minf(delta, 1.0 / 30.0)
-		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.27, _pull))
+		var impact := smoothstep(STRIKE_S - 0.07, STRIKE_S, _pull) * (1.0 - smoothstep(STRIKE_S, STRIKE_S + 0.37, _pull))
 		_print.set_shader_parameter("draw_back", smoothstep(0.29, STRIKE_S + 0.09, _pull))
 		_print.set_shader_parameter("daylight", smoothstep(STRIKE_S - 0.19, STRIKE_S + 0.12, _pull))
 		_print.set_shader_parameter("heat", impact)

@@ -43,6 +43,10 @@ horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+impact_stripe_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 threat_fill_scale={
 "type": "float",
 "value": 1.0

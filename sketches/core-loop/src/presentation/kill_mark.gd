@@ -5,7 +5,7 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const POOL := 4
-const LIFE := 0.34
+const LIFE := 0.155
 const CARD_LIFE := 0.9
 const FUSION_LIFE := 0.42
 const SHOCKWAVE_LIFE := 0.3
@@ -207,6 +207,7 @@ static func reset_for_tests() -> void:
 
 func _init() -> void:
 	name = "KillMark"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var shader := _shared_shader()
 	for i in POOL + 1:
 		var node := MeshInstance3D.new()

@@ -1,0 +1,279 @@
+{
+ "assets": [
+  {
+   "id": "spillway_cableway",
+   "path": "res://assets/models/park/spillway_cableway.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Turn a grooved bronze sheave around the rim cable at the hanging tangent. Suspend the saddle from two tension drums let into the powerhouse wall and the dam shoulder."
+   }
+  },
+  {
+   "id": "spillway_sluice_race",
+   "path": "res://assets/models/park/spillway_sluice_race.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Follow the bent penstock siphon and sluice race with staggered pressure collars, pouring lips and storm grates."
+   }
+  },
+  {
+   "id": "spillway_trestle_springs",
+   "path": "res://assets/models/park/spillway_trestle_springs.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Divert three failing seals on the trestle into stepped curtains, circular drains and spray."
+   }
+  },
+  {
+   "id": "spillway_weir_reach",
+   "path": "res://assets/models/park/spillway_weir_reach.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Run relief valves off the weir aqueduct and split falling water over flush storm drains on the lower bench."
+   }
+  },
+  {
+   "id": "spillway_exchanger",
+   "path": "res://assets/models/park/spillway_exchanger.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Fit a pair of curved impellers and slatted copper radiator banks beneath the heat exchanger roof."
+   }
+  },
+  {
+   "id": "spillway_pump_house",
+   "path": "res://assets/models/park/spillway_pump_house.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Wrap the four weir gatehouse walls in cast copper flanges, recessed pumps, coils and return galleries."
+   }
+  },
+  {
+   "id": "spillway_eye_shelves",
+   "path": "res://assets/models/park/spillway_eye_shelves.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Stack broken capstone and veins of hanging greenery around both sides of the high Eye passage."
+   }
+  },
+  {
+   "id": "spillway_ancient_intake",
+   "path": "res://assets/models/park/spillway_ancient_intake.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Fit a partly buried impeller, service pipes and banks of reeds to the dome above the rescue clearing."
+   }
+  },
+  {
+   "id": "spillway_penstock",
+   "path": "res://assets/models/park/spillway_penstock.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Turn stepped bronze pressure jackets and arc three relief pipes outward from the tower. Split the high flow through a receiving bowl, with a broken branch over the gorge and spray at each landing."
+   }
+  },
+  {
+   "id": "spillway_weir_cascade",
+   "path": "res://assets/models/park/spillway_weir_cascade.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Mount four bronze scuppers through the face of the weir. Loft the free falls along curved paths and veil their feet with windblown spray."
+   }
+  },
+  {
+   "id": "spillway_weir_cliff",
+   "path": "res://assets/models/park/spillway_weir_cliff.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Fit staggered, fractured tufa shelves to the sloping face at both sides of the weir chute. Set sedge clumps and scree at the foot of the falls."
+   }
+  },
+  {
+   "id": "spillway_weir_marsh",
+   "path": "res://assets/models/park/spillway_weir_marsh.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Plant the high water marks of the weir pond and the gatehouse drains with sedges, trumpet flowers and small gravel islands."
+   }
+  },
+  {
+   "id": "spillway_canal_banks",
+   "path": "res://assets/models/park/spillway_canal_banks.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Drape fans of fractured shale and seep growth on the canal shoulders and around the trestle bents."
+   }
+  },
+  {
+   "id": "spillway_penstock_banks",
+   "path": "res://assets/models/park/spillway_penstock_banks.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Shape storm-washed sediment fans and flowering verges beside the stepped surge lanes and forecourt."
+   }
+  },
+  {
+   "id": "spillway_apron_banks",
+   "path": "res://assets/models/park/spillway_apron_banks.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Bed low claystone shelves and wet crevice gardens along the margins of the plunge pool, pump yard and gallery."
+   }
+  },
+  {
+   "id": "spillway_slot_banks",
+   "path": "res://assets/models/park/spillway_slot_banks.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Scatter short ledges and groups of riparian sedge in the washes and pockets at the feet of the slot canyon walls."
+   }
+  },
+  {
+   "id": "spillway_riverbed.png",
+   "path": "res://assets/park/spillway_riverbed.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "provenance": {
+    "source": "Original Spillway riverbed and reflection masks",
+    "recipe": "Scatter graded pebbles into a tiled gravel bed. Accumulate ray density from twenty-four periodic waves. Rasterize the exposed arch face for a rippled reflection in the wash."
+   }
+  },
+  {
+   "id": "spillway_hanging_gardens",
+   "path": "res://assets/models/park/spillway_hanging_gardens.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Raycast both faces of the eroded arch and the shingle fans. Root folded sedges, hanging willow runners and trumpet flowers in damp crevices and the outfall skirts."
+   }
+  },
+  {
+   "id": "spillway_escarpment",
+   "path": "res://assets/models/park/spillway_escarpment.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Loft an unbroken canyon rim beyond the park boundary. Set staggered buttresses and spires in front of it, with sheared flanks, mineral bands and wind-undercut caps."
+   }
+  },
+  {
+   "id": "spillway_weir_bank",
+   "path": "res://assets/models/park/spillway_weir_bank.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Trace thirteen gravel fans along the pond contour. Embed broken rock and flowering sedge clusters against the baked bowl profile."
+   }
+  },
+  {
+   "id": "spillway_dome_gardens",
+   "path": "res://assets/models/park/spillway_dome_gardens.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Embed half-buried shale and flowering rosettes in small folds around the sandstone domes, leaving the rescue site clear."
+   }
+  },
+  {
+   "id": "spillway_apron_scree",
+   "path": "res://assets/models/park/spillway_apron_scree.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Spread thirteen lobes of water-sorted gravel from the Dam apron banks. Fit fractured shale to the heightfield triangles and graduate the chips toward the runout."
+   }
+  },
+  {
+   "id": "spillway_forecourt_scree",
+   "path": "res://assets/models/park/spillway_forecourt_scree.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway canyon and watercourse relief",
+    "recipe": "Trace twelve fans of sediment from the Flume forecourt outcrops. Set angular talus and half-buried pebbles along the fall line, clear of the launch plate and arena."
+   }
+  }
+ ]
+}

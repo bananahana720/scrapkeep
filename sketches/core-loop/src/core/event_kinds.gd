@@ -378,7 +378,8 @@ static func weigh(fact: String, args: Dictionary = {}) -> Dictionary:
 			var kind := String(args.get("kind", ""))
 			var windup = load("res://src/presentation/windup_rows.gd")
 			var parts := int(windup.ROWS.get(kind, {}).get("death", {}).get("parts", 4))
-			weight = "climax" if kind == "warden" else ("massive" if parts >= 8 else ("heavy" if parts >= 5 else "hit"))
+			var massive := parts >= 8 or bool(args.get("elite", false))
+			weight = "climax" if kind == "warden" else ("massive" if massive else ("heavy" if parts >= 5 else "hit"))
 		"gauge":
 			strength = float(args.get("fraction", 0.0))
 			weight = "heavy" if strength >= 1.0 else "hit"

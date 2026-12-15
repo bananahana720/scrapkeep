@@ -23,9 +23,36 @@ const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "tr
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
 const W1_WATER_ROWS := ["water", "spill_sheet", "tailrace", "weir_pond"]
 const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
-const TAILWATER := preload("res://assets/park/spillway_tailwater.tres")
-# These draped models share the enamel slot with the built works.
+const CHANNEL := preload("res://assets/park/spillway_channel.tres")
+const LINER := preload("res://assets/park/spillway_chute_liner.tres")
+const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
+const GALLERY := preload("res://assets/park/spillway_gallery.tres")
+const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
+const DECK := preload("res://assets/park/spillway_deck.tres")
+const FIELD_MATERIALS := {
+	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
+	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
+	"anchor_timber": preload("res://assets/park/spillway_timber.tres"),
+}
+const WATER_SURFACES := {
+	"dam_tailwater_bar": preload("res://assets/park/spillway_tailwater.tres"),
+	"liner_weir_pond": preload("res://assets/park/spillway_weir.tres"),
+}
+# The general enamel slot covers everything from canyon fins to ceramic flumes.
 const EXPOSED_FACES := {
+	"dam_domes_fin_east": SANDSTONE,
+	"dam_domes_fin_mid": SANDSTONE,
+	"dam_domes_fin_west": SANDSTONE,
+	"dam_wash_fin_west": SANDSTONE,
+	"dam_slot_fin_west": SANDSTONE,
+	"dam_slot_fin_east": SANDSTONE,
+	"dam_slot_fin_far": SANDSTONE,
+	"dam_eye_fin_east": SANDSTONE,
+	"dam_eye_fin_west": SANDSTONE,
+	"dam_eye_mouth": SANDSTONE,
+	"dam_eye_fall_spire_east": SANDSTONE,
+	"dam_eye_fall_spire_west": SANDSTONE,
+	"dam_the_eye": SANDSTONE,
 	"dam_west_lane_fin": SANDSTONE,
 	"dam_east_lane_fin": SANDSTONE,
 	"dam_training_wall_west": SANDSTONE,
@@ -33,20 +60,100 @@ const EXPOSED_FACES := {
 	"dam_plunge_pool": SANDSTONE,
 	"dam_pool_rock": SANDSTONE,
 	"dam_pool_pillar": SANDSTONE,
-	"dam_tailwater_bar": TAILWATER,
-	"dam_apron_kicker": preload("res://assets/park/spillway_deck.tres"),
+	"liner_main_canal": CHANNEL,
+	"liner_lateral_canal": CHANNEL,
+	"liner_bend_return_wash": CHANNEL,
+	"liner_gap_wash": CHANNEL,
+	"liner_trestle_hollow": CHANNEL,
+	"liner_mesa_spill": CHANNEL,
+	"liner_butte_gap": CHANNEL,
+	"liner_bench_run_wash": CHANNEL,
+	"slot_canyon_flow": CHANNEL,
+	"liner_weir_chute": LINER,
+	"liner_wasteway_chute": LINER,
+	"half_pipe_concrete": LINER,
+	"weir_apron": LINER,
+	"flume_intake_16": CONDUIT,
+	"flume_reach_120": CONDUIT,
+	"flume_siphon_span": CONDUIT,
+	"flume_pour_spout": CONDUIT,
+	"flume_bent_50": CONDUIT,
+	"flume_bent_32": CONDUIT,
+	"weir_gatehouse": GALLERY,
+	"annex_hall": GALLERY,
+	"intake_headworks": FOUNDRY,
+	"dam_eye_chute_east": SANDSTONE,
+	"dam_eye_chute_west": SANDSTONE,
+	"dam_domes_kicker": DECK,
+	"dam_wash_kicker": DECK,
+	"dam_shelf_lip": DECK,
+	"dam_upper_slot_step": DECK,
+	"dam_corkscrew_step": DECK,
+	"plate_kicker_10x3x8": DECK,
+	"plate_kicker_30x8x18": DECK,
+	"plate_kicker_28x14x34": DECK,
+	"plate_kicker_24x3x20": DECK,
+	"plate_kicker_24x4x18": DECK,
+	"plate_kicker_18x4x10": DECK,
+	"plate_kicker_16x6x24": DECK,
+	"plate_kicker_8x3x20": DECK,
+	"dam_survey_gate_red": FOUNDRY,
+	"dam_survey_gate_blue": FOUNDRY,
+	"dam_pipeline_bridge": FOUNDRY,
+	"dam_crest_rail": FOUNDRY,
+	"gap_work_deck": CONDUIT,
+	"surge_pylon_28": CONDUIT,
+	"surge_pylon_48": CONDUIT,
+	"crib_pier_28x28x6": CONDUIT,
+	"crib_pier_24x18x6": CONDUIT,
+	"crib_pier_20x28x6": CONDUIT,
+	"crib_pier_12x28x6": CONDUIT,
+	"crib_pier_24x28x20": CONDUIT,
+	"crib_wall_60x24x6": CONDUIT,
+	"anchor_block_16x28x8": CONDUIT,
+	"dam_apron_kicker": DECK,
 	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
 }
-const OUTFALLS := {
+const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
+const RELIEF := {
 	"landmark_dam": [
+		ESCARPMENT,
+		{"path": "res://assets/models/park/spillway_ancient_intake.glb", "range_m": 182.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "range_m": 310.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
+	"landmark_penstock_tower": [
+		ESCARPMENT,
+		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_weir_marsh.glb", "range_m": 294.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_weir_bank.glb", "range_m": 255.0, "shadow": false},
+	],
 }
-const OUTFALL_SURFACES := {
+const RELIEF_SURFACES := {
+	"Escarpment": preload("res://assets/park/spillway_rim.tres"),
+	"Spring": preload("res://assets/park/spillway_spring.tres"),
+	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
-	"Foundry": preload("res://assets/park/spillway_foundry.tres"),
+	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
+	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
@@ -400,7 +507,14 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	if not (row_node is Node3D):
 		return
 	var row_lower := String(row_node.name).to_lower()
-	var face: Material = EXPOSED_FACES.get(row_node.get_meta("park_recipe", ""))
+	var recipe: String = row_node.get_meta("park_recipe", "")
+	if FIELD_MATERIALS.has(recipe):
+		for view in row_node.get_children():
+			if view is MultiMeshInstance3D:
+				view.material_override = FIELD_MATERIALS[recipe]
+		return
+	var face: Material = WATER_SURFACES.get(recipe, EXPOSED_FACES.get(recipe))
+	var pool := row_node.get_node_or_null("../../SurfaceWater")
 	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
 			continue
@@ -414,10 +528,20 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if slot == "slickrock" or (face != null and slot == "enamel"):
-				view.set_surface_override_material(i, SANDSTONE if slot == "slickrock" else face)
-				if face == TAILWATER:
+			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
+				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
+				view.set_surface_override_material(i, finish)
+				if face == SANDSTONE and slot == "enamel":
+					# Leave room for the terrain's finer triangles between baked samples.
+					view.set_instance_shader_parameter(&"skin_lift", 0.065)
+				if pool != null and (finish == DECK or finish == SANDSTONE):
+					pool.reflect_on(view, finish == DECK)
+				if WATER_SURFACES.has(recipe):
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				elif face == DECK:
+					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
+				elif face == CHANNEL or face == LINER:
+					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
 				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue
@@ -766,11 +890,19 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			if root.get_node_or_null("SpillwayScenery") == null:
 				build_park(root, map, ctx.terrain.ground_callable(stage), stage)
 			dress_park_architecture(root)
+			if ctx.get("root") != null and ctx.root.get("world") != null:
+				var runoff := root.get_node_or_null("SpillwayScenery/Runoff")
+				if runoff == null:
+					runoff = preload("res://src/presentation/spillway_runoff.gd").new()
+					runoff.name = "Runoff"
+					root.get_node("SpillwayScenery").add_child(runoff)
+				runoff.bind(ctx, stage)
 		return
 
 
 const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo", "flume", "dam_face"]
 const PARK_TREES_MAX := 24
+const COTTONWOOD_RADIUS := 3.4
 const PARK_MIST_ROWS_MAX := 10
 const PARK_FACE_MIN_M := 20.0
 
@@ -829,27 +961,32 @@ class ParkPass extends RefCounted:
 
 
 static func _plan(scenery: Node3D, sites, map) -> Array:
-	for row in sites.rows(["flow_line"]):
-		if EXPOSED_FACES.get(row["recipe"]) == TAILWATER:
-			var water := preload("res://src/presentation/spillway_wake.gd").new()
+	var water
+	for row in sites.rows(["flow_line", "bowl"]):
+		if WATER_SURFACES.has(row.recipe):
+			water = preload("res://src/presentation/spillway_wake.gd").new()
 			water.name = "SurfaceWater"
 			scenery.get_parent().add_child(water)
-			water.setup(row, sites, TAILWATER)
+			water.setup(row, sites, WATER_SURFACES[row.recipe])
 	# The relief is authored in the same frame as its rideable terrain stamps.
-	for relief in OUTFALLS.get(map.park["landmark"]["recipe"], []):
+	for relief in RELIEF.get(map.park["landmark"]["recipe"], []):
 		var works := (load(relief.path) as PackedScene).instantiate()
 		scenery.add_child(works)
 		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 			part.visibility_range_end = relief.range_m
 			part.visibility_range_end_margin = 24.0
-			part.lod_bias = 0.48
+			# Keep the outlines of the large shadow casters. Fine bank cover
+			# has shaded roots baked into its leaves and can simplify earlier.
+			part.lod_bias = 0.48 if relief.shadow else 0.25
 			part.set_meta(RecipeProps.META_FADE, true)
 			if not relief.shadow:
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			GraphicsPreset.register_scenery(part)
 			for i in part.mesh.get_surface_count():
 				var slot := part.mesh.surface_get_material(i).resource_name
-				part.set_surface_override_material(i, OUTFALL_SURFACES[slot])
+				part.set_surface_override_material(i, RELIEF_SURFACES[slot])
+				if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
+					water.reflect_on(part)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
 	var rows: Array = sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field")
@@ -893,6 +1030,17 @@ static func _plan(scenery: Node3D, sites, map) -> Array:
 			trees = trees.filter(func(tree):
 				var foot: Vector3 = tree["foot"]
 				return not ParkSites.in_clear_view(frame, view, Vector2(foot.x, foot.z)))
+	# Keep the whole crown out of each wash, even while the valve is closed.
+	for works in map.park.get("contraption_rows", []):
+		if works.kind != "sluice_valve":
+			continue
+		var lane: Dictionary = works.lane
+		var a := Vector2(lane.from[0], lane.from[1])
+		var b := Vector2(lane.to[0], lane.to[1])
+		trees = trees.filter(func(tree):
+			var root := Vector2(tree.foot.x, tree.foot.z)
+			var bank := Geometry2D.get_closest_point_to_segment(root, a, b)
+			return root.distance_to(bank) > lane.half_width + COTTONWOOD_RADIUS * tree["size"])
 	return trees
 
 

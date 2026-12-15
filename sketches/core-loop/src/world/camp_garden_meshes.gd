@@ -1,6 +1,8 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
 const SHOULDER := Vector3(0.38, 0.89, 0.12)
+const SPIT := Vector3(-0.1, 0.06, 0.54)
+const SKEWER_YAW := -0.53
 const AXLE := Vector3(0.0, 4.8, 0.65)
 
 
@@ -115,6 +117,10 @@ func tender(floppy: bool, cook := false) -> ArrayMesh:
 			_oval(Vector3(0.31 * cos(angle), 2.56, 0.31 * sin(angle)), Vector3(0.3, 0.29, 0.3), CREAM)
 		_oval(Vector3(0, 2.65, 0), Vector3(0.43, 0.31, 0.43), Color.WHITE)
 		_oval(Vector3(0, 0.64, 0.35), Vector3(0.34, 0.42, 0.13), CREAM, 9)
+		for side: float in [-1.0, 1.0]:
+			_oval(Vector3(0.22 * side, 0.7, -0.66), Vector3(0.29, 0.16, 0.12), Color("ed372c"), 7, side * 0.42)
+			_oval(Vector3(0.19 * side, 0.46, -0.63), Vector3(0.112, 0.37, 0.09), CREAM, 6, side * 0.36)
+		_oval(Vector3(0, 0.67, -0.73), Vector3.ONE * 0.145, BRASS)
 	return _finish()
 
 
@@ -123,19 +129,35 @@ func cook_at(parent: Node3D, fire: Transform3D) -> MeshInstance3D:
 	chef.transform = fire.translated_local(Vector3(-2.38, 0, 0.41)).rotated_local(Vector3.UP, deg_to_rad(119.0))
 	_begin()
 	_oval(Vector3(-0.04, 0, 0.24), Vector3(0.18, 0.16, 0.37), BRASS)
-	var hand := Vector3(-0.1, 0.06, 0.54)
-	_oval(hand, Vector3(0.22, 0.21, 0.23), INK)
-	var rod := Basis(Vector3.UP, -0.53) * Basis(Vector3.RIGHT, PI / 2)
-	_turned(hand, rod, [[-0.42, 0, INK], [-0.39, 0.11, BRASS], [0.24, 0.1, LEATHER],
+	_oval(SPIT, Vector3(0.22, 0.21, 0.23), INK)
+	var rod := Basis(Vector3.UP, SKEWER_YAW) * Basis(Vector3.RIGHT, PI / 2)
+	_turned(SPIT, rod, [[-0.42, 0, INK], [-0.39, 0.11, BRASS], [0.24, 0.1, LEATHER],
 		[0.32, 0.07, BRASS], [1.96, 0.04, INK], [2.04, 0, BRASS]], 7)
 	for index in 5:
-		var food := hand + rod.y * (0.53 + index * 0.28)
+		var food := SPIT + rod.y * (0.53 + index * 0.28)
 		var glazes := [LEAVES[1], Color("ec4934"), BRASS, LEAVES[1], Color("ec4934")]
 		_turned(food, rod, [[-0.13, 0, LEATHER], [-0.11, 0.17, glazes[index]],
 			[0, 0.21, glazes[index]], [0.13, 0.16, glazes[index]], [0.14, 0, LEATHER]], 6)
 	var spit := _mount(chef, "Skewer", _finish(), false)
 	spit.position = SHOULDER
 	return spit
+
+
+func supper() -> ArrayMesh:
+	_begin()
+	var rind := Color("f2612f")
+	_oval(Vector3.ZERO, Vector3(0.88, 0.42, 0.33), rind, 10)
+	_oval(Vector3(0, -0.15, 0), Vector3(0.75, 0.31, 0.32), BRASS, 9)
+	for side: float in [-1.0, 1.0]:
+		var fin := Vector3(-0.91, side * 0.18, 0)
+		_oval(fin, Vector3(0.4, 0.145, 0.17), rind, 6, -side * 0.65)
+		var eye := Vector3(0.5, 0.07, 0.24 * side)
+		_oval(eye, Vector3(0.14, 0.14, 0.066), CREAM)
+		_oval(eye + Vector3.BACK * 0.06 * side, Vector3.ONE * 0.078, INK)
+		for stripe in 3:
+			_oval(Vector3(-0.38 + 0.24 * stripe, 0.07, 0.31 * side), Vector3(0.052, 0.21, 0.049), LEATHER, 5, -0.47)
+	_oval(Vector3(-0.09, 0.36, 0), Vector3(0.29, 0.15, 0.079), BRASS, 7, -0.3)
+	return _finish()
 
 
 func flying_disc(parent: Node3D) -> MeshInstance3D:

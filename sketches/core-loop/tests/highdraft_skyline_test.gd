@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 var t := T.new("highdraft_skyline_test")
@@ -22,6 +23,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_render_slot()
+	var rope := HighdraftFx.HaulRope.new([Vector3.ZERO, Vector3(3, -4, 0), Vector3(3, -4, 0), Vector3(3, -4, 15)])
+	t.near("haul rope includes the sloped span", rope.length, 20.0)
+	t.eq("a bucket reaches the joint at a quarter turn", rope.along(0.25), Vector3(3, -4, 0))
+	t.eq("bucket spacing follows the cable through a repeated point", rope.along(0.5), Vector3(3, -4, 5))
+	t.eq("the last bucket reaches the far tower", rope.along(1.0), Vector3(3, -4, 15))
 	for park in ["park_islands", "park_crown"]:
 		var map := ParkMap.new("res://src/world/park/%s.json" % park)
 		var stage := Node3D.new()
@@ -33,18 +39,36 @@ func _run() -> void:
 		var valley := scenery.get_node("ValleyDress")
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
-		for label in ["HangingMesas", "WindNeedles"]:
+		var batches := 0
+		var silhouettes := 0
+		for label in ["HangingMesas", "WindNeedles", "WindCollectors"]:
 			var view := valley.get_node_or_null(label) as Node3D
 			if not t.check("%s %s stand in the valley, independent of the moving sky" % [park, label],
 					view != null and view.get_child_count() > 0):
 				continue
-			for formation: MeshInstance3D in view.get_children():
-				var bounds: AABB = formation.transform * formation.mesh.get_aabb()
-				obstructions.append_array(_blocked(map, bounds))
+			for formation in view.get_children():
+				if formation is MultiMeshInstance3D:
+					var placements: Array = formation.get_meta("placements")
+					batches += 1
+					silhouettes += formation.multimesh.instance_count
+					t.eq(label + " batches every placement", formation.multimesh.instance_count, placements.size())
+					for pose: Transform3D in placements:
+						obstructions.append_array(_blocked(map, pose * formation.multimesh.mesh.get_aabb()))
+				else:
+					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
+		t.check(park + " groups distant spires without losing the skyline", silhouettes >= 32 and batches * 2 <= silhouettes)
 		t.check("%s keeps the landmark, updrafts, lifts and cables clear" % park, obstructions.is_empty(), str(obstructions))
+		var kites := valley.get_node_or_null("SalvageFlight") as MultiMeshInstance3D
+		t.check("%s carries a fleet beyond both sides of the first crossing" % park, kites != null
+			and kites.multimesh.instance_count >= 6 and kites.multimesh.use_custom_data
+			and kites.material_override.get_shader_parameter("flying"))
 		var banks := valley.get_node_or_null("WindBanks") as MultiMeshInstance3D
 		if t.check("%s uses a cloud atlas" % park, banks != null and banks.material_override.get_shader_parameter("billows") is Texture2D):
-			_wind(scenery.get_node("WindEffects"), banks.material_override)
+			if park == "park_islands":
+				_crossings(Scenery.VALLEY.sky_island.skyline, banks.multimesh)
+			var light: Dictionary = Scenery.VALLEY[Scenery.landmark_kind(map)].skyline
+			_shelves(park, light, banks.multimesh)
+			_wind(scenery.get_node("WindEffects"), banks.material_override, kites.material_override)
 		_flight(scenery.get_node("WindEffects"), rider)
 		stage.free()
 	quit(t.verdict())
@@ -85,7 +109,50 @@ func _blocked(map, bounds: AABB) -> Array:
 	return blocked
 
 
-func _wind(fx: Node, material: ShaderMaterial) -> void:
+func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
+	# Headless MultiMesh returns identity for every transform. Check the source
+	# positions and the populated batch separately.
+	t.check("the crossings share one populated wind batch", batch.use_custom_data
+		and batch.instance_count > sky.banks.size() + sky.wisps.size())
+	for gap: Vector3 in [Vector3(0, 236, -591), Vector3(0, 228, -533), Vector3(0, 214, -478)]:
+		var low := INF
+		var high := -INF
+		var wisp := false
+		for row in sky.banks:
+			var relative: Vector3 = row[0] - gap
+			if absf(relative.z) <= 21.0 and absf(relative.x) <= 48.0:
+				low = minf(low, relative.y)
+				high = maxf(high, relative.y)
+		for row in sky.wisps:
+			var relative: Vector3 = row[0] - gap
+			if absf(relative.z) < 10.0 and absf(relative.y) < 6.0 and absf(relative.x) < 17.0:
+				wisp = wisp or (row[1] > 12.0 and row[2] < 2.5)
+		t.check("broken banks below %s" % gap, low < -18.0 and high - low > 12.0)
+		t.check("wind at flight height over %s" % gap, wisp)
+
+
+func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
+	var coverage := {
+		"park_islands": [
+			Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473),
+			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
+		],
+		"park_crown": [
+			Vector3(8, 189, -520), Vector3(110, 55, -185), Vector3(55, 47, -62), Vector3(-411, 188, 281),
+			Vector3(249, 65, 321), Vector3(98, 118, 363), Vector3(90, 38, 370),
+		],
+	}
+	for point: Vector3 in coverage[park]:
+		var nearby: bool = light.shelves.any(func(row: Array) -> bool:
+			return point.distance_to(row[0]) <= 22.0 and absf(row[1]) >= 30.0 and row[2] >= 10.0)
+		t.check("%s has layered cloud and wind at %s" % [park, point], nearby)
+	t.check("%s batches local shelves and crosswind" % park, batch.instance_count >= light.shelves.size() * 5)
+
+
+func _wind(fx: Node, material: ShaderMaterial, fleet: ShaderMaterial) -> void:
+	var shear := fx.get_node("HighdraftWindShear").material_override as ShaderMaterial
+	var was_guarded := FlashGuard.on
+	FlashGuard.on = false
 	fx.reduced_motion = false
 	var seconds := 0.0
 	for hz in [60, 90, 120]:
@@ -93,6 +160,8 @@ func _wind(fx: Node, material: ShaderMaterial) -> void:
 			fx.step(1.0 / hz, Vector3.INF)
 		seconds += 1.0
 		t.near("wind at %d Hz" % hz, material.get_shader_parameter("wind_seconds"), seconds)
+		t.near("low ribbons at %d Hz" % hz, shear.get_shader_parameter("wind_seconds"), seconds)
+		t.near("gliders at %d Hz" % hz, fleet.get_shader_parameter("wind_seconds"), seconds)
 	fx.frozen = true
 	fx.step(2.0, Vector3.INF)
 	t.near("capture freezes the cloud banks", material.get_shader_parameter("wind_seconds"), seconds)
@@ -100,9 +169,12 @@ func _wind(fx: Node, material: ShaderMaterial) -> void:
 	fx.reduced_motion = true
 	fx.step(2.0, Vector3.INF)
 	t.near("reduced motion holds the cloud banks", material.get_shader_parameter("wind_seconds"), seconds)
+	t.near("freeze and reduced motion hold the fleet", fleet.get_shader_parameter("wind_seconds"), seconds)
 	fx.reduced_motion = false
 	fx.step(0.1, Vector3.INF)
 	t.near("wind resumes without a jump", material.get_shader_parameter("wind_seconds"), seconds + 0.1)
+	t.near("low ribbons resume in step", shear.get_shader_parameter("wind_seconds"), seconds + 0.1)
+	FlashGuard.on = was_guarded
 
 
 func _flight(fx: Node, rider: Rider) -> void:

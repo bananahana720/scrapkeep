@@ -332,21 +332,30 @@ func _check_world_fx_atmosphere() -> void:
 	MotionPrefs.reduced_motion = false
 	dfx.free()
 
-	var hfx := HighdraftFx.new()
-	root.add_child(hfx)
-	hfx._build_shear_streaks()
-	var shear_before := hfx.shear_transforms[0]
+	var sky := Node3D.new()
+	root.add_child(sky)
+	var presence := preload("res://src/presentation/highdraft_scenery.gd").Updater.new()
+	sky.add_child(presence)
+	var hfx = HighdraftFx.install(sky, presence, null)
+	var ribbons := hfx.get_node("HighdraftWindShear") as MultiMeshInstance3D
+	var wind := ribbons.material_override as ShaderMaterial
+	t.check("wind shear covers the full sweep", ribbons.multimesh.use_custom_data
+		and ribbons.multimesh.custom_aabb.has_point(Vector3(-184, 44, -201))
+		and ribbons.multimesh.custom_aabb.has_point(Vector3(184, 8, 201)))
 	hfx.reduced_motion = false
 	FlashGuard.on = false
-	hfx.clock = 0.8
-	hfx._step_shear_streaks()
-	var shear_after := hfx.shear_transforms[0]
-	t.check("highdraft wind shear streaks race across sky", not shear_before.origin.is_equal_approx(shear_after.origin))
+	hfx.step(0.8, Vector3.INF)
+	t.near("wind shear advances with play", wind.get_shader_parameter("wind_seconds"), 0.8)
 	hfx.reduced_motion = true
-	hfx._step_shear_streaks()
-	t.check("highdraft wind shear freezes under reduced_motion",
-		hfx.shear_transforms[0].origin.is_equal_approx(shear_before.origin))
-	hfx.free()
+	hfx.step(1.0, Vector3.INF)
+	t.near("reduced motion freezes wind shear", wind.get_shader_parameter("wind_seconds"), 0.8)
+	hfx.reduced_motion = false
+	FlashGuard.on = true
+	hfx.step(1.0, Vector3.INF)
+	FlashGuard.on = false
+	hfx.step(0.1, Vector3.INF)
+	t.near("wind shear resumes without jumping after a flash guard", wind.get_shader_parameter("wind_seconds"), 0.9)
+	sky.free()
 
 
 func _check_planted_greybox_and_static_traps() -> void:

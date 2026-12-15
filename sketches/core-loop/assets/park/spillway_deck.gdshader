@@ -1,12 +1,19 @@
 shader_type spatial;
+#include "res://assets/park/spillway_reflection.gdshaderinc"
 
 // Steel launch deck. The original mesh carries the painted chevrons and edge caps.
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D whitewater : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap;
+varying vec3 world;
+instance uniform float half_m = 13.0;
+instance uniform float wash_m = 0.0;
 varying vec2 deck_m;
 varying vec3 face;
 
 void vertex() {
 	deck_m = VERTEX.xz;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
@@ -25,8 +32,10 @@ void fragment() {
 	float key = smoothstep(-0.27, 0.86, dot(n, vec3(-0.42, 0.77, -0.47)));
 	float arrow = smoothstep(0.20, 0.39, COLOR.r - COLOR.g) * smoothstep(0.38, 0.66, COLOR.r);
 	float edge = smoothstep(0.49, 0.72, COLOR.g);
-	float track = band(x - 9.66, 0.84);
-	float runner = band(x - 8.73, 0.092) + band(x - 10.62, 0.092);
+	float inset = min(3.34, half_m * 0.27);
+	float rail = x - half_m + inset;
+	float track = band(rail, min(0.84, 0.36 * inset));
+	float runner = band(rail - min(0.96, 0.41 * inset), 0.092) + band(rail + min(0.93, 0.41 * inset), 0.092);
 	float wear = smoothstep(0.33, 0.73, 0.41 * cast.r + 0.34 * salt.r + 0.25 * grain.g);
 	float rust = smoothstep(0.49, 0.75, 0.55 * cast.r + 0.26 * salt.g + 0.19 * grain.r + 0.09 * track);
 	vec3 steel = mix(vec3(0.048, 0.118, 0.139), vec3(0.245, 0.341, 0.36), wear);
@@ -45,9 +54,52 @@ void fragment() {
 	steel = mix(steel, vec3(1.0, 0.43, 0.048), paint * (0.51 + 0.49 * scuff));
 	steel = mix(steel, vec3(0.84, 0.69, 0.43), max(runner, edge) * (0.62 + 0.38 * scuff));
 	steel *= 0.94 + 0.62 * (grain.g - 0.43) + 0.52 * (salt.g - 0.47);
+	// Salt catches in the seams. The far end keeps a polished wheel line.
+	float shoulder = smoothstep(0.70, 0.91, x / half_m);
+	float crust = smoothstep(0.46, 0.72, salt.g + 0.16 * (grain.b - 0.50));
+	steel = mix(steel, vec3(0.35, 0.656, 0.586), 0.31 * shoulder * crust * (1.0 - paint));
+	float skin = 0.015 * grain.b + 0.027 * salt.g + 0.021 * lip - 0.043 * seam;
+	vec3 across = cross(dFdy(VERTEX), NORMAL);
+	float area = dot(dFdx(VERTEX), across);
+	vec3 tilt = (across * dFdx(skin) + cross(NORMAL, dFdx(VERTEX)) * dFdy(skin)) * sign(area) / max(abs(area), 0.0001);
+	NORMAL = normalize(NORMAL - tilt * inversesqrt(1.0 + 4.0 * dot(tilt, tilt)));
 	ALBEDO = steel;
 	METALLIC = 0.38 - 0.25 * rust - 0.11 * paint;
 	ROUGHNESS = clamp(0.29 + 0.28 * salt.g + 0.29 * rust - 0.09 * key, 0.25, 0.88);
 	EMISSION = steel * (vec3(0.16, 0.23, 0.27) + key * vec3(0.12, 0.085, 0.042))
 			+ paint * steel * 0.22 + vec3(0.008, 0.019, 0.024) * (1.0 - key);
+	// A rolling tongue of water climbs the low end of a deck. Its wet stain
+	// extends past the moving foam and lingers in the sunken fastener channels.
+	if (water_bounds.z > 0.0) {
+		float t = TIME * water_flow_scale;
+		vec2 q = world.xz;
+		float reach = reflected_reach(world);
+		float from_toe = p.y + water_plane.w;
+		float height = world.y - water_plane.z;
+		vec2 stream = vec2(q.x - 2.4 * sin(0.144 * q.y), q.y);
+		vec2 warp = texture(erosion, q * 0.05).rg * vec2(0.25, 0.095);
+		vec2 flow = stream * vec2(0.076, 0.055) + warp - t * vec2(0.012, 0.19);
+		vec2 a = texture(waves, flow).xy * 2.0 - 1.0;
+		vec2 back = q.yx * vec2(0.132, 0.195) + a * 0.077 - t * vec2(0.24, 0.031);
+		vec2 b = texture(waves, back).yx * 2.0 - 1.0;
+		vec2 ripple = a * 0.93 + b * 0.53;
+		vec3 curl = texture(whitewater, flow + b * 0.055).rgb;
+		float tide = 0.94 * sin(0.46 * q.x + 2.76 * t + 2.8 * warp.r)
+				+ 0.67 * sin(q.x * 0.72 - t * 1.9) + 2.4 * (cast.r - 0.5) + 1.8 * ripple.y;
+		float line = from_toe - (wash_m + tide + 1.08 * (track + 0.52 * seam)) * reach;
+		float flood = (1.0 - smoothstep(-0.64, 0.48, line)) * reach * (1.0 - smoothstep(-0.41, 0.44, height));
+		float foam = (1.0 - smoothstep(0.02, 0.87, abs(line))) * reach * smoothstep(0.25, 0.72, curl.r + 0.40 * salt.g + ripple.x);
+		float wet = (1.0 - smoothstep(-1.42, 0.35, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
+		float glint = ripple_light(world, ripple, t);
+		float skim = wet * (0.17 + 0.83 * (1.0 - smoothstep(1.0, 10.5, from_toe - tide)));
+		vec3 water = vec3(0.014, 0.148, 0.215) + curl * vec3(0.20, 0.37, 0.40);
+		vec3 sheen = mix(ALBEDO, ALBEDO * vec3(0.30, 0.55, 0.68), wet);
+		ALBEDO = mix(mix(sheen, water, flood * 0.91), vec3(0.71, 0.92, 0.93), foam);
+		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		EMISSION = EMISSION * (1.0 - 0.82 * wet) + vec3(0.12, 0.39, 0.43) * (skim * (0.09 + 0.89 * glint) + grazing * wet);
+		EMISSION += vec3(0.33, 0.56, 0.55) * foam;
+		METALLIC *= 1.0 - 0.94 * wet;
+		ROUGHNESS = mix(ROUGHNESS, 0.13 + 0.11 * salt.g + 0.16 * foam, wet);
+		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(ripple.x, 0.0, ripple.y) * (0.14 * skim + 0.73 * flood));
+	}
 }

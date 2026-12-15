@@ -123,6 +123,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		EnemyModelKit.dress_enamel(kind, _material)
 		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
 		radius = CREW_RADIUS

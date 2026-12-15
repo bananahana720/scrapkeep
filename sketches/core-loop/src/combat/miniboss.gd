@@ -8,6 +8,7 @@ const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.g
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const CoreDischarge := preload("res://src/combat/core_discharge.gd")
 
 const HP := 600.0
 const DEFAULT_PLATING := 38.0
@@ -46,6 +47,7 @@ var phase := 1
 var slam_crouch := SLAM_CROUCH
 var charge_brace := CHARGE_BRACE
 var attacks := 0
+var _discharge: CoreDischarge
 var weak_windows := 0
 var hits_landed := 0
 var landed_attack: String:
@@ -120,6 +122,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 func _build_rank_signifier() -> void:
 	_rank_ornaments = Node3D.new()
 	_rank_ornaments.name = "MinibossRankOrnaments"
+	_discharge = CoreDischarge.new(kind)
+	_discharge.scale = Vector3.ONE * 0.7
+	_visual_parent().add_child(_discharge)
 	_rank_crown = MeshInstance3D.new()
 	_rank_crown.name = "MinibossRankCrown"
 	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp")
@@ -271,6 +276,7 @@ func _physics_process(delta: float) -> void:
 			var lane := telegraph()
 			if lane == null:
 				_open_weak_window()
+				_step_discharge(delta)
 				return
 			var charge_len := float(TelegraphRecord.window_of("E04").get("active", CHARGE_TIME))
 			_move(delta, lane.dir * CHARGE_LENGTH / charge_len)
@@ -293,11 +299,26 @@ func _physics_process(delta: float) -> void:
 			if _clock >= FightPhases.CUE_LEAD:
 				charge_brace = FightPhases.CUED_WARN
 				_begin_attack(to_ball)
+	_step_discharge(delta)
+
+
+func _step_discharge(delta: float) -> void:
+	var warn := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.SLAM_LEAP]
+	var cue := telegraph() if warn else null
+	_discharge.step(delta, cue.timing_progress() if cue != null else 0.0, state == State.WEAK)
+	if _discharge.visible:
+		_discharge.position = _core.position
 
 
 func _enter(next: int) -> void:
 	state = next
 	_clock = 0.0
+	if next == State.WEAK:
+		_discharge.burst(CoreDischarge.Beat.OPEN)
+	elif next == State.CHARGE:
+		_discharge.burst(CoreDischarge.Beat.PULSE)
+	elif next == State.TURN:
+		_discharge.burst(CoreDischarge.Beat.IDLE)
 
 
 func _begin_attack(to_ball: Vector3) -> void:

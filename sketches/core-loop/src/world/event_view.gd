@@ -1,5 +1,6 @@
 extends Node3D
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ArrivalGates := preload("res://src/world/arrival_gates.gd")
@@ -24,6 +25,7 @@ var player
 
 var _vault_pillar: MeshInstance3D
 var _vault_anchor: Node3D
+var _vault_seal: SalvageSignal
 var vault_prompt
 var _arrival_gates: ArrivalGates
 
@@ -50,6 +52,8 @@ func setup(terrain_ref, player_ref = null) -> void:
 	add_child(_vault_pillar)
 	_vault_anchor = Node3D.new()
 	add_child(_vault_anchor)
+	_vault_seal = SalvageSignal.mount(_vault_anchor, Vector3.UP * 2.8, "diamond", 1.2)
+	_vault_seal.hide()
 	vault_prompt = WorldPrompt.new()
 	vault_prompt.add_theme_color_override("font_color", Palette.AMBER)
 	vault_prompt.attach(_vault_anchor, Vector3.ZERO, VAULT_PROMPT_REACH)
@@ -96,6 +100,9 @@ func _build_offer(offer: Dictionary) -> Dictionary:
 	add_child(root)
 	var hazard := EventKinds.color("event_started")
 	var ground := _ground(model.ring)
+	var shape := String(EventKinds.activity_row(offer["id"]).get("shape", "star"))
+	var seal := SalvageSignal.mount(root, ground + Vector3.UP * 4.8, shape, 1.3)
+	root.hide()
 
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
@@ -120,7 +127,7 @@ func _build_offer(offer: Dictionary) -> Dictionary:
 	root.add_child(status)
 
 	var entry := {"offer": offer, "root": root, "ring": ring, "ring_mat": ring_mat, "beam": beam,
-		"sign": sign, "status": status, "parts": []}
+		"sign": sign, "status": status, "seal": seal, "parts": []}
 	match offer["id"]:
 		"surge_run":
 			_build_surge(entry, model)
@@ -305,6 +312,7 @@ func show_arrivals(arrivals: Array) -> void:
 
 func set_vault(at: Vector3, standing: bool, plating := -1.0) -> void:
 	_vault_pillar.visible = standing
+	_vault_seal.visible = standing
 	_vault_pillar.position = at + Vector3.UP * BEAM_HEIGHT * 0.5
 	_vault_anchor.position = at + Vector3.UP * 3.0
 	vault_prompt.text = vault_text(plating) if standing else ""
@@ -364,6 +372,8 @@ func _update_offer(entry: Dictionary, pulse: float) -> void:
 	var armed := phase == EventDirector.ARMED
 	entry["ring_mat"].emission_energy_multiplier = FlashGuard.spike(0.4, 0.4 + (pulse * 2.4 if armed else 0.0))
 	entry["sign"].visible = phase != EventDirector.LIVE
+	entry["seal"].visible = phase != EventDirector.LIVE
+	entry["seal"].available(armed)
 	var status: Label3D = entry["status"]
 	status.visible = phase == EventDirector.LIVE
 	if phase == EventDirector.LIVE:

@@ -1,5 +1,6 @@
 extends Node3D
 
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
@@ -70,6 +71,7 @@ func _ready() -> void:
 		_parts = _make_parts()
 	if not _build_model():
 		_build_plain()
+	SalvageSignal.mount(self, Vector3.UP * 4.3, "radio", 0.72)
 
 
 func _build_model() -> bool:

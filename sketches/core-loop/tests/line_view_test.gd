@@ -64,6 +64,7 @@ func _run() -> void:
 	_carriage()
 	_latch(view, player, camera)
 	_lock(view, player)
+	_lock_at_rim(view, player, camera)
 	_transients(view, player)
 	_reticle(player)
 	_colours()
@@ -394,6 +395,41 @@ func _lock(view, player) -> void:
 	player.events.line_state_changed.emit("searching", null, Vector3.ZERO, "")
 	view.step(FRAME)
 	_t.check("brackets gone with the lock", not view.brackets.visible, "hidden once searching")
+
+
+func _lock_at_rim(view, player, camera: Camera3D) -> void:
+	var at := camera.global_position
+	var previous: Dictionary = player.kit.aim
+	var ball: Vector3 = player.shown_position()
+	camera.global_position = ball + Vector3.BACK * 7.0
+	var socket := ball + Vector3.UP * 1.9 + Vector3.FORWARD * 1.0
+	player.kit.aim = {"state": Augments.AIM_REACH, "point": socket, "socket": socket, "normal": Vector3.UP}
+	player.events.line_state_changed.emit("locked", null, socket, "")
+	view.step(FRAME)
+	var bounds: AABB = view.brackets.mesh.get_aabb()
+	var bottom := camera.unproject_position(bounds.position)
+	var centre := camera.unproject_position(ball)
+	var radius := centre.distance_to(camera.unproject_position(ball + Vector3.UP * Tuning.RADIUS))
+	_t.check("the closing corners clear the rolling rim and stay on the socket",
+		bounds.get_center().is_equal_approx(socket) and centre.y - bottom.y > 1.25 * radius)
+	player.kit.aim.socket = ball + Vector3(-0.85, 1.17, -1.0)
+	view.step(FRAME)
+	var corners: PackedColorArray = view.brackets.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var bright := 0
+	var faded := 0
+	for colour in corners:
+		bright += int(colour.a > 0.92)
+		faded += int(colour.a < 0.08)
+	_t.check("the crossing corner softens and the outer corners still mark the lock", faded >= 12 and bright >= 12)
+	player.kit.aim.socket = ball + Vector3.FORWARD * 2.0
+	view.step(FRAME)
+	var direct: AABB = view.brackets.mesh.get_aabb()
+	corners = view.brackets.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	_t.check("a direct lock retains a visible corner on the true target", direct.get_center().is_equal_approx(player.kit.aim.socket)
+		and direct.size.x > 0.40 and direct.size.y > 0.40 and corners[0].a > 0.99)
+	player.events.line_state_changed.emit("searching", null, Vector3.ZERO, "")
+	player.kit.aim = previous
+	camera.global_position = at
 
 
 func _transients(view, player) -> void:

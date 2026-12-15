@@ -1,5 +1,6 @@
 extends Control
 
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -11,8 +12,6 @@ const ALL_TYPES := ["kinetic", "frost", "arc", "heat"]
 const TEAMS := ["player", "monster", "neutral"]
 
 const PLAYER_COLOURS := {"kinetic": Palette.COPPER, "frost": Palette.ANCIENT, "arc": Palette.ARC, "heat": HEAT_COLOUR}
-
-const KIND_TYPES := {"arc": "arc", "frost": "frost", "heat": "heat", "burn": "heat", "thermal": "heat", "torch": "heat", "cinder": "heat"}
 
 const GROUP := "damage_numbers"
 const MERGE_WINDOW_S := 0.25
@@ -47,7 +46,7 @@ static func all_types() -> Array:
 
 
 static func type_of_kind(kind: String) -> String:
-	return KIND_TYPES.get(kind, "kinetic")
+	return ImpactLook.type_of_kind(kind)
 
 
 static func team_colours() -> Dictionary:
@@ -68,9 +67,7 @@ static func team_of_source(source: String) -> String:
 
 
 static func is_crit(result: Dictionary, body_plating: float) -> bool:
-	var dealt := float(result.get("base_dealt", result.get("dealt", 0.0)))
-	var weak := String(result.get("part", "")) != "" and float(result.get("plating", 0.0)) < body_plating
-	return weak or dealt > float(result.get("punch", dealt)) * 1.01
+	return ImpactLook.is_crit(result, body_plating)
 
 
 static func outline_px(size: int) -> int:

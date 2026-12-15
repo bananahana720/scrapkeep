@@ -62,6 +62,8 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042}
+const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056}
 const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
 const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
 # Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
@@ -74,7 +76,7 @@ const SINKHOLE_CARTWAY := {
 		Vector3(-476, 0.12, -603), Vector3(-462, 0.12, -598),
 	],
 }
-const SKY_GROUND := {"deck_lanes": true, "mesh_size": 16, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
+const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
@@ -85,9 +87,10 @@ const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
-	"park_pit": {"ground": QUARRY_GROUND, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
+	"park_pit": {"ground": QUARRY_GROUND, "gallery": COPPER_GALLERY, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"ground": SINKHOLE_GROUND, "cartway": SINKHOLE_CARTWAY, "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
+	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
+		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
 }
@@ -97,6 +100,7 @@ const PARK_PLACEMENTS := {
 		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-360.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_flume": [
+		{"id": "penstock_salvage", "device": "salvage_lock", "at": Vector2(332.0, 618.0), "face": Vector2(-0.5, -0.8660254)},
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
@@ -205,6 +209,16 @@ const WORLD_FINDS := {
 	},
 }
 
+# A park's opening warning and the time between ordinary threats, in seconds.
+const EVENT_RHYTHMS := {
+	"park_dam": {"opening": "plunge_pool_flood", "alternate": "east_bench_dropship", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
+	"park_flume": {"opening": "hollow_trestle_collapse", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
+	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
+	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
+	"park_crown": {"opening": "needle_strikes", "alternate": "meander_flash_flood", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+}
+
 const PARKS := [
 	{"map": "park_dam"},
 	{"map": "park_flume", "name": "The Flume"},
@@ -230,6 +244,17 @@ static func reset(parks: Array = PARKS) -> void:
 		stages.append(stage)
 	stages.make_read_only()
 	DEFS = stages
+
+
+# Only the crew route and the first warning share this beat. A fresh random
+# run can flip it without disturbing the layout, loot or combat streams.
+static func rotation_seed(run) -> int:
+	return int(run.run_seed) ^ int(bool(run.extra.get("flip_park_beat", false)))
+
+
+static func rotate_opening(run, previous: int) -> void:
+	if run.run_seed_override == null and run.route_seed <= 0 and previous == posmod(run.run_seed, 2):
+		run.extra["flip_park_beat"] = true
 
 
 static func of(stage: int) -> Dictionary:

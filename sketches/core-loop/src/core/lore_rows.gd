@@ -31,6 +31,7 @@ const WORLD_SITE_CREWS := {
 const WORLD_SPEAKER_ALIASES := {
 	"Deck crew": "roost_crew",
 	"Net crew": "roost_crew",
+	"Crown crew": "crown_watch",
 	"Mind": "mind",
 	"Waking": "waking",
 }
@@ -48,6 +49,8 @@ const CALLS := [
 		"text": ["Thank you for choosing alignment. Your feedback has been pre-recorded.", "Synergistic efficiency achieved. Your judgement is freed for higher priorities.", "A frictionless choice. It has been added to your quarterly schedule."]},
 	{"id": "call.spillway.dam_warden", "on": "beacon_unsealed", "arg": [0, 1], "world": 1, "speaker": "pump_crew",
 		"text": ["Gates open on our count now. We count on fingers.", "Warden's down. Gates answer to us again. Mostly.", "That's the Warden off shift. We'll take the gates from here."]},
+	{"id": "call.spillway.flume_warden", "on": "beacon_unsealed", "arg": [0, 2], "world": 1, "speaker": "flume_crew",
+		"text": ["Gate's yours. Brindle's crane just turned our way.", "We're sending Brindle his water back. Mind the steam.", "Flume's clear. That's the Admiral's kettle boiling up ahead."]},
 	{"id": "call.spillway.evolved", "on": "evolution_fired", "world": 1, "speaker": "moss",
 		"text": ["I didn't pack it like that. Keep it like that.", "That's not how it came out of the box. Better.", "Never seen it bolt up that way. I'm writing that down."]},
 	{"id": "call.spillway.heft", "on": "heft_class_changed", "world": 1, "speaker": "moss",
@@ -264,17 +267,17 @@ const ROWS := [
 	{
 		"id": "lore.park_flume.crew.warm", "kind": "exchange", "zone": "1-2",
 		"exchange": "lore.park_flume.exchange", "speaker": "Flume crew", "skippable": true,
-		"text": "Flume's running warm today. Fish came down the trestles cooked.",
+		"text": "Water you let through the dam just delivered three cooked fish.",
 	},
 	{
 		"id": "lore.park_flume.moss.flask", "kind": "exchange", "zone": "1-2",
 		"exchange": "lore.park_flume.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Then don't drink from it. I packed you a flask.",
+		"text": "Brindle's boiling the whole river. Good thing I packed you a flask.",
 	},
 	{
 		"id": "lore.park_flume.crew.weir", "kind": "exchange", "zone": "1-2",
 		"exchange": "lore.park_flume.exchange", "speaker": "Flume crew", "skippable": true,
-		"text": "Flask's warm too. You filled it at the weir.",
+		"text": "You filled it at the weir. We'll call it fish soup.",
 	},
 	{
 		"id": "lore.park_flume.note.weir", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_flume_survey",
@@ -366,7 +369,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_flume.intro.warden", "kind": "intro", "zone": "1-2", "subject": "warden",
-		"text": "Warden in the head house. Flume boiling. Flow still logged as normal.",
+		"text": "Warden guards the head house. Brindle's waiting in the Slag Bowl.",
 	},
 	{
 		"id": "lore.park_flume.intro.brindle", "kind": "intro", "zone": "1-2", "subject": "brindle",
@@ -480,17 +483,17 @@ const ROWS := [
 	{
 		"id": "lore.park_sinkhole.moss.skylights", "kind": "exchange", "zone": "2-2",
 		"exchange": "lore.park_sinkhole.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Long dark ride today. I'll hang a lamp at every skylight.",
+		"text": "I brought six lamps down from the Pit. How many are lit?",
 	},
 	{
 		"id": "lore.park_sinkhole.crew.caisson", "kind": "exchange", "zone": "2-2",
-		"exchange": "lore.park_sinkhole.exchange", "speaker": "Pump crew", "skippable": true,
-		"text": "Pumped the caisson dry at shift change. It's filling from the bottom.",
+		"exchange": "lore.park_sinkhole.exchange", "speaker": "Caisson crew", "skippable": true,
+		"text": "Seven. Knocked on the caisson to check. Got seven knocks back.",
 	},
 	{
 		"id": "lore.park_sinkhole.moss.ring", "kind": "exchange", "zone": "2-2",
 		"exchange": "lore.park_sinkhole.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Then get your boots up on the gallery ring.",
+		"text": "Leave that last one burning. Someone's still down there.",
 	},
 	{
 		"id": "lore.park_sinkhole.note.skylight", "kind": "field_note", "zone": "2-2", "fragment": "ancient_brood_count",
@@ -550,7 +553,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.intro.warden", "kind": "intro", "zone": "2-2", "subject": "warden",
-		"text": "Brood Warden. The pool rises a step each time it breaks.",
+		"text": "Brood Warden at the pool. That's the Waking knocking underneath.",
 	},
 	{
 		"id": "lore.dig_depths.intro.waking", "kind": "intro", "zone": "2-2",
@@ -661,17 +664,17 @@ const ROWS := [
 	{
 		"id": "lore.park_crown.moss.storm", "kind": "exchange", "zone": "3-2",
 		"exchange": "lore.park_crown.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Storm's building over the Crown. Last crossing. I'll wait at the gates.",
+		"text": "Heard your wheels on the west cable all the way from the islands.",
 	},
 	{
 		"id": "lore.park_crown.crew.beat", "kind": "exchange", "zone": "3-2",
-		"exchange": "lore.park_crown.exchange", "speaker": "Signal crew", "skippable": true,
-		"text": "Lightning's keeping time. Struck the masts on the beat all evening.",
+		"exchange": "lore.park_crown.exchange", "speaker": "Crown crew", "skippable": true,
+		"text": "The Foreman's got the lightning keeping time with them now.",
 	},
 	{
 		"id": "lore.park_crown.moss.offbeat", "kind": "exchange", "zone": "3-2",
 		"exchange": "lore.park_crown.exchange", "speaker": "Moss", "skippable": true,
-		"text": "Then roll on the off-beat. Supper's after.",
+		"text": "Then miss a beat. I'll keep supper warm.",
 	},
 	{
 		"id": "lore.park_crown.note.watch", "kind": "field_note", "zone": "3-2", "fragment": "ancient_crown_count",
@@ -767,7 +770,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_crown.intro.warden", "kind": "intro", "zone": "3-2", "subject": "warden",
-		"text": "Crown Warden. One hand, three perches. It keeps the count.",
+		"text": "Crown Warden. Three perches. The Foreman's counting every turn.",
 	},
 	{
 		"id": "lore.highdraft_core.intro.mind", "kind": "intro", "zone": "3-2",
@@ -1008,13 +1011,69 @@ static func patch_quip_text(visit: int) -> String:
 	return String(PATCH_CAMP_QUIPS[posmod(visit, PATCH_CAMP_QUIPS.size())])
 
 
+const YARD_HANDOFFS := [
+	{"id": "call.yard.relay_camp", "after": "hold_the_relay", "next_stop": "enemy_camp", "speaker": "caisson_crew",
+		"text": "Relay held. Clear the camp and we'll open the yard."},
+	{"id": "call.yard.camp_relay", "after": "enemy_camp", "next_stop": "hold_the_relay", "speaker": "caisson_crew",
+		"text": "Camp's clear. Hold the relay and we'll open the yard."},
+	{"id": "call.yard.hauler_camp", "after": "hauler_bounty", "next_stop": "enemy_camp", "speaker": "crown_watch",
+		"text": "Hauler down. Clear the camp and the yard opens."},
+	{"id": "call.yard.camp_hauler", "after": "enemy_camp", "next_stop": "hauler_bounty", "speaker": "crown_watch",
+		"text": "Camp's clear. Stop the hauler and the yard opens."},
+	{"id": "call.yard.relay_hauler", "after": "hold_the_relay", "next_stop": "hauler_bounty", "speaker": "crown_watch",
+		"text": "Relay held. Just the hauler between you and an open yard."},
+	{"id": "call.yard.hauler_relay", "after": "hauler_bounty", "next_stop": "hold_the_relay", "speaker": "crown_watch",
+		"text": "Hauler down. Hold the relay and we'll open the yard."},
+]
+
+
+static func job_handoff(done: String, target: Dictionary) -> Dictionary:
+	if target.get("step", 0) == 2 and target.after == done:
+		for row in YARD_HANDOFFS:
+			if done == row.after and target.kind == row.next_stop:
+				return row
+	return {}
+
+
 const WORLD_CALLS := [
+	{"id": "call.spillway.east_bench", "on": "event_started", "arg": [0, "east_bench_dropship"], "world": 1, "speaker": "pump_crew",
+		"text": ["Fleet landed on the east bench. There goes our lunch spot.", "Dropship on the east bench. Nobody here ordered one."]},
+	{"id": "call.spillway.wasteway", "on": "event_started", "arg": [0, "wasteway_flash_flood"], "world": 1, "speaker": "flume_crew",
+		"text": ["Dam water just hit the chute. Brindle can bill the river.", "Chute's running full. There goes Brindle's nice dry paperwork."]},
+	{"id": "call.dig.barge", "on": "event_started", "arg": [0, "bench3_drill_barge"], "world": 2, "speaker": "dig_crew",
+		"text": ["Drill crew's off the barge. Knocking started before they landed.", "Ore cage came up full. We sent it down empty."]},
+	{"id": "call.dig.west_roof", "on": "event_started", "arg": [0, "west_roof_cave_in"], "world": 2, "speaker": "caisson_crew",
+		"text": ["West roof fell in. That seventh lamp hasn't moved.", "Lost the west roof. Still hear knocking through the floor."]},
+	{"id": "call.draft.mooring", "on": "event_started", "arg": [0, "mooring_dropship"], "world": 3, "speaker": "roost_crew",
+		"text": ["Fleet on the mooring. Heard their boots through the cable.", "Company at the mooring. They brought their own ropes."]},
+	{"id": "call.draft.meander", "on": "event_started", "arg": [0, "meander_flash_flood"], "world": 3, "speaker": "crown_watch",
+		"text": ["Water round the bend. First thing all day running off beat.", "Bend's flooded. The Foreman wants the water back in line."]},
+	{"id": "call.spillway.squall", "on": "event_started", "arg": [0, "dust_squall"], "world": 1, "speaker": "flume_crew",
+		"text": ["Dust in the flume. Brindle's hook is cutting through it.", "Can't see the crane. Can still hear Brindle winding it up."]},
+	{"id": "call.dig.monsoon", "on": "event_started", "arg": [0, "afternoon_monsoon"], "world": 2, "speaker": "caisson_crew",
+		"text": ["Rain put six lamps out. The seventh's burning underwater.", "Water's over the lamps. One light still moving down there."]},
+	{"id": "call.draft.cloudburst", "on": "event_started", "arg": [0, "cloudburst"], "world": 3, "speaker": "crown_watch",
+		"text": ["Rain on every cable. The Foreman's counting drops now.", "Storm broke. The Foreman just ordered the rain to stop."]},
+	{"id": "call.spillway.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 1, "speaker": "flume_crew",
+		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
+	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
+		"text": ["Pool's filling. Someone put a price tag on the river.", "Intake's running backwards. So much for the new arrows."]},
+	{"id": "call.spillway.trestle", "on": "event_started", "arg": [0, "hollow_trestle_collapse"], "world": 1, "speaker": "flume_crew",
+		"text": ["Trestle's down. We've still got the canal.", "Lost the trestle. Take the canal past the siphon."]},
 	{"id": "call.spillway.patch_maker", "on": "maker_set_completed", "world": 1, "speaker": "patch", "requires_chapter": "patch.ch2",
 		"text": ["Three from one maker. Warranty voided in chalk on your behalf.", "Nice rig splice. I added a paperclip so it hums better."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
 		"text": ["Brood quieted. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
+	{"id": "call.dig.tailings", "on": "event_started", "arg": [0, "tailings_slump"], "world": 2, "speaker": "dig_crew",
+		"text": ["Bench slipped. Heard the knock before the stones went.", "That cut just settled. Nobody's digging on this shift."]},
+	{"id": "call.dig.drain", "on": "event_started", "arg": [0, "cenote_drain"], "world": 2, "speaker": "caisson_crew",
+		"text": ["Water's dropping. Somebody chalked our names below the old line.", "Pool's draining. There's a lit lamp on the bottom."]},
+	{"id": "call.dig.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 2, "speaker": "bench_crew",
+		"text": ["That was the last of them. The rest is echo.", "Ambush cleared. We can hear the picks again."]},
+	{"id": "call.dig.hauler", "on": "activity_done", "arg": [0, "hauler_bounty"], "world": 2, "speaker": "moss",
+		"text": ["Found the missing lamps on that hauler. All seven.", "Hauler's stopped. Why's the load still knocking?"]},
 	{"id": "call.dig.breach", "on": "world_fact", "arg": [0, "wall_crumbled"], "world": 2, "speaker": "bench_crew",
 		"text": ["Wall gave way cleanly. Survey pins stayed right where they were.", "Broke straight through the seam. Bench crew owes you a shovel.", "New shortcut logged. The rock looked relieved, honestly."]},
 	{"id": "call.dig.carve", "on": "carved", "at_least": [1, 0.8], "world": 2, "speaker": "dig_crew",
@@ -1057,6 +1116,14 @@ const WORLD_CALLS := [
 		"text": ["Isles Warden down. Cable stopped singing early for once.", "Mooring gates open. Even the wind leaned out of your way.", "Isles clear. Net crew untied the spare banner just in time."]},
 	{"id": "call.highdraft.warden_crown", "on": "beacon_unsealed", "arg": [0, 6], "world": 3, "speaker": "crown_watch",
 		"text": ["Crown Warden broken. Three perches quiet, storm still on time.", "Last gate open. Crown watch marked your arrival in ink.", "Spire gates unlocked. Set your own return time up there."]},
+	{"id": "call.highdraft.rim", "on": "event_started", "arg": [0, "fin_rim_collapse"], "world": 3, "speaker": "roost_crew",
+		"text": ["Rim's gone. West cable's still singing.", "Lost a chunk of the rim. Net caught our lunch."]},
+	{"id": "call.highdraft.strikes", "on": "event_started", "arg": [0, "needle_strikes"], "world": 3, "speaker": "crown_watch",
+		"text": ["Needle took a strike. Foreman wants the sky grounded.", "Strike on the needle. Ink's still smoking on his order."]},
+	{"id": "call.highdraft.hauler", "on": "activity_done", "arg": [0, "hauler_bounty"], "world": 3, "speaker": "mind",
+		"text": ["Freight stopped. The wind will cover the remaining shift.", "Missing freight charged to the nearest cloud."]},
+	{"id": "call.highdraft.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 3, "speaker": "roost_crew",
+		"text": ["Beat the chute. We heard you over the wind.", "Chute's clear. That's your whistle we heard downwind."]},
 	{"id": "call.highdraft.carve", "on": "carved", "at_least": [1, 0.8], "world": 3, "speaker": "roost_crew",
 		"text": ["Clean rim ride over open cloud. Net crew applauds politely.", "Holding the lip in crosswind. Our knots hold under you.", "Fine carving on the sky edge. Kept both wheels above cloud."]},
 	{"id": "call.highdraft.ring_out", "on": "enemy_ringed_out", "world": 3, "speaker": "roost_crew",

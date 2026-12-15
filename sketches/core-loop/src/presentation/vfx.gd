@@ -6,6 +6,7 @@ const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -18,9 +19,16 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const PickupFlight := preload("res://src/presentation/pickup_flight.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const RollContact := preload("res://src/presentation/roll_contact.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const RollResponse := preload("res://src/presentation/roll_response.gd")
+const RollTrack := preload("res://src/presentation/roll_track.gd")
+const RollTrail := preload("res://src/presentation/roll_trail.gd")
 
 
 const POOL := 48
@@ -30,9 +38,8 @@ const GLYPH_SHADER := preload("res://assets/shaders/fx_glyph.gdshader")
 const INK_SHAPES := ["burst", "star", "cross", "arc"]
 const POP_SHAPES := ["flash", "star", "burst"]
 const SPARKLE_POOL := 6
-const TRAIL_SECONDS := [0.0, 0.14, 0.26, 0.40]
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
-const TRAIL_REACH := 4.0
+const TRAIL_LIFT := Vector3.UP * 0.26
 const TRAIL_NEAR := Vector2(0.32, 0.62)
 const LINES_PER_TIER := [0, 0, 4, 6]
 const BURSTS := {
@@ -81,7 +88,7 @@ var _trail: MeshInstance3D
 var _trail_ink := _trail_material(TRAIL_PRIORITY - 2)
 var _trail_fill := _trail_material(TRAIL_PRIORITY - 1)
 var _trail_shine := _trail_material()
-var _trail_points: Array = []
+var _route := RollTrail.new()
 var _lines: MeshInstance3D
 var _streaks: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -96,6 +103,9 @@ var _burst_next := {}
 var _fx := {}
 var _fx_next := {}
 var _roll: RollContact
+var _motion := RollResponse.new()
+var _track: RollTrack
+var _glass: RollGlass
 var _pips: Array = []
 var _pip_mat: Material
 var _chain := 0
@@ -141,7 +151,6 @@ var _shot_glyph_at := -INF
 var _struck_glyph_at := -INF
 var _elem_glyph_at := -INF
 var _last_pip_tint := Color(-1, -1, -1, -1)
-var _trail_had_surfaces := false
 
 
 class PopGate:
@@ -209,6 +218,7 @@ func setup(ctx_ref) -> void:
 	for i in SPARKLE_POOL:
 		_sparkles.append(_make_sparkle())
 	_build_bursts()
+	_motion.setup(ctx)
 	_build_fx()
 	_build_pips()
 	var layer := CanvasLayer.new()
@@ -233,6 +243,7 @@ func setup(ctx_ref) -> void:
 			impact_shockwave(at, speed, Vector3.UP, player.class_color(), "dunk_shockwave"))
 	events.shot_fired.connect(_on_shot)
 	events.enemy_struck.connect(_on_struck)
+	SignalWire.listen(events, "enemy_killed", _on_wreck)
 	events.scrap_collected.connect(_on_scrap)
 	SignalWire.listen(events, "cogs_collected", _on_cogs)
 	events.part_gained.connect(func(_id: String, _source: String): glyph("part_gained", player.shown_position() + Vector3.UP * 2.2, 0.4, 1.1, 0.5))
@@ -510,6 +521,13 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 		return
 	var intensity := clampf((strength - 0.20) / 0.30, 0.25, 1.0)
 	var axis := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
+	var on_ground: bool = player != null and player.state.grounded and axis.dot(player.state.contact_normal) > 0.95
+	var sand: Material = _fx["roll_dust"][0].material_override if on_ground and _roll != null else null
+	_burst("dust", at + axis * (0.06 if on_ground else 0.14), Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))), sand)
+	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
+	# A hard landing already has its own low pressure ring.
+	if on_ground and player.state.planar_speed() > 6.0:
+		return
 	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
 	var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 	base_right = (base_right - axis * base_right.dot(axis)).normalized()
@@ -522,10 +540,6 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 		var radial := (base_right * cos(ang) + base_fwd * sin(ang)).normalized()
 		var tick_dir := (radial * 0.72 + axis * 0.69).normalized()
 		glyph("landed", at + radial * 1.24 + axis * 0.22, 0.46, lerpf(0.82, 1.10, intensity), 0.22, tick_dir, "arc", cyan_tick if k % 2 == 0 else amber_tick)
-	var on_ground: bool = player != null and player.state.grounded and axis.dot(player.state.contact_normal) > 0.95
-	var sand: Material = _fx["roll_dust"][0].material_override if on_ground and _roll != null else null
-	_burst("dust", at + axis * 0.14, Palette.SANDSTONE, int(round(lerpf(8.0, 14.0, intensity))), sand)
-	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
 
 
 const MAX_RINGS := 4
@@ -596,10 +610,15 @@ func clear() -> void:
 		_impact_spray.clear()
 	if _pickup_flight != null:
 		_pickup_flight.clear()
+	_motion.clear()
+	_launch_boost = 0.0
 	if _roll != null:
 		_roll.clear()
-	_trail_points.clear()
-	_streaks.clear()
+	if _track != null:
+		_track.clear()
+	if _glass != null:
+		_glass.show_speed(0.0, false)
+	_reset_trail()
 	pops.clear()
 	Density.live().reset()
 	_density_target = 0.0
@@ -782,6 +801,8 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
 	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
+	if kind in ["landed", "slammed"] and shape == "ring":
+		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.14, 1.0))
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
 	slot["t"] = 0.0
@@ -860,16 +881,37 @@ func _draw_glyph(slot: Dictionary) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	if impact < 10.0:
+	if impact < 7.0 or _motion.slam > 0.0:
 		return
-	var at: Vector3 = player.shown_position() - player.state.contact_normal * 0.95
-	glyph("landed", at, 0.6, 1.2 + impact * 0.06, 0.25, player.state.contact_normal)
+	# Cut off a plunge at the footprint. A glancing rebound keeps its runout.
+	if impact >= 10.0:
+		_reset_trail()
+	_motion.sample_floor(player.shown_position(), player.state)
+	var normal := _motion.normal
+	var behind: Vector3 = player.state.velocity.slide(normal).limit_length(16.0) * 0.018
+	var at := _motion.point + normal * 0.065 - behind
+	var radius := lerpf(2.46, 2.82, smoothstep(7.0, 23.0, impact)) + _motion.weight * 0.16
+	var tone: Color = RollResponse.SPRAY[_motion.kind]
+	glyph("landed", at, 0.95, radius, 0.27, normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.68))
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.05:
 		return
-	glyph("slammed", at + Vector3.UP * 0.15, 1.0, player.slam_radius() if player.has_method("slam_radius") else Augments.SLAM_RADIUS, 0.35, player.state.contact_normal)
+	_reset_trail()
+	var radius: float = player.slam_radius() if player.has_method("slam_radius") else Augments.SLAM_RADIUS
+	if player.state.grounded:
+		# The rigid-body event carries the centre. Keep the full shock radius
+		# tangent to the floor and send the surface outwards under the shell.
+		_motion.sample_floor(at, player.state)
+		var tone: Color = RollResponse.SPRAY[_motion.kind]
+		var foot := _motion.point + _motion.normal * 0.055
+		glyph("slammed", foot, 1.05, radius, 0.32, _motion.normal, "ring", tone.lerp(Palette.LEDGER_CREAM, 0.32))
+		if _roll != null and not (camera != null and camera.get("reduced_motion") == true):
+			_roll.press(_motion, strength)
+		return
+	# A mid-air harpoon smash has no ground plane.
+	glyph("slammed", at + Vector3.UP * 0.15, 1.0, radius, 0.35, player.state.contact_normal)
 	play_fx("slammed", at + Vector3.UP * 0.15)
 	if strength >= 0.65:
 		impact_shockwave(at + Vector3.UP * 0.2, 16.0 + strength * 18.0, player.state.contact_normal, Palette.AMBER, "slam_shockwave")
@@ -932,9 +974,13 @@ func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 			_struck_glyph_at = _clock
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var ball_pos: Vector3 = player.shown_position()
-	var hit_at := ImpactSpray.contact_point(enemy, ball_pos)
+	var look := ImpactLook.current(enemy)
+	var hit_at: Vector3 = look.at if not look.is_empty() else ImpactSpray.contact_point(enemy, ball_pos)
+	var tint := _hot("enemy_struck")
+	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
+		tint = look.finish.color
 	glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
-		Vector3.ZERO, "", _hot("enemy_struck"))
+		Vector3.ZERO, "", tint)
 	if force >= 20.0 and not (camera != null and camera.get("reduced_motion") == true):
 		var toward: Vector3 = hit_at - ball_pos
 		var slash_dir: Vector3 = (toward.normalized() + Vector3.UP * 0.35).normalized() if toward.length_squared() > 0.01 else Vector3.UP
@@ -972,11 +1018,24 @@ func _make_sparkle() -> CPUParticles3D:
 	return p
 
 
+func _on_wreck(kind: String, at: Vector3, value: int) -> void:
+	if value <= 0 or (camera != null and camera.get("reduced_motion") == true):
+		return
+	if at.distance_squared_to(player.shown_position()) > PickupFlight.LAUNCH_REACH * PickupFlight.LAUNCH_REACH:
+		return
+	var tags = ctx.run.get("kill_tags") if ctx != null and ctx.run != null else null
+	var weight: Dictionary = tags.get("wreck", {}) if tags is Dictionary else {}
+	if weight.is_empty():
+		weight = ImpactLook.death(kind, tags is Dictionary and tags.get("elite", false))
+	var split := 0.0 if ctx.root.get_meta("horde_active", false) else EnemyMotion.split_time(kind)
+	_pickup_flight.note_wreck(at, _clock, float(weight.fx_scale), split)
+
+
 func _on_cogs(amount: int, _total: int) -> void:
 	if camera != null and camera.get("reduced_motion") == true:
 		return
 	# Cog receipts have no position. A matching scrap receipt supplies the origin.
-	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)))
+	_pickup_flight.credit(player.shown_position(), 0, amount, bool(ctx.root.get_meta("horde_active", false)), _clock)
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
@@ -985,7 +1044,7 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	var fly: bool = not (camera != null and camera.get("reduced_motion") == true) and at.distance_squared_to(player.shown_position()) <= 36.0
 	if fly:
-		_pickup_flight.credit(at, amount, 0, horde_on)
+		_pickup_flight.credit(at, amount, 0, horde_on, _clock)
 	if horde_on and frame - _scrap_sparkle_frame < 6:
 		return
 	if frame != _scrap_sparkle_frame:
@@ -1026,6 +1085,10 @@ static func _trail_material(priority := TRAIL_PRIORITY) -> StandardMaterial3D:
 
 
 func _build_trail() -> void:
+	var tuning = ctx.get("tuning")
+	if tuning != null and BallLooks.PLATED.has(tuning.option(Tuning.BALL_LOOK_KEY)):
+		_glass = RollGlass.new()
+		player.roll_node().get_parent().add_child(_glass)
 	var juice: Node3D = player.juice_node()
 	_trail = MeshInstance3D.new()
 	_trail.name = "Trail"
@@ -1055,8 +1118,14 @@ func _process(delta: float) -> void:
 			var view: Basis = camera.cam.global_basis if camera != null and camera.cam != null else Basis.IDENTITY
 			_pickup_flight.step(delta, player.shown_position(), view, _govern_fx("scrap_collected"))
 	_clock += delta
-	if _roll != null and _roll.step(delta, player.shown_position(), player.state):
+	var shown: Vector3 = player.shown_position()
+	_motion.step(delta, shown, player.state)
+	if _roll != null and _roll.step(delta, shown, player.state, _motion):
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
+	if _track != null:
+		_track.step(delta, _motion)
+	if _glass != null:
+		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
 	_launch_boost = maxf(0.0, _launch_boost - delta)
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
@@ -1100,111 +1169,100 @@ func _process(delta: float) -> void:
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum
 		_trail_accum = 0.0
-		var tier: int = SpeedTier.BLAZING if _launch_boost > 0.0 else player.speed_tier()
-		_draw_trail(tier, horde_on)
-		_draw_lines(tier, step_dt)
+		var tier: int = player.speed_tier()
+		if _launch_boost > 0.0 or _motion.diving:
+			tier = SpeedTier.BLAZING
+		elif _motion.vault > 0.0:
+			tier = maxi(tier, SpeedTier.FAST)
+		_draw_trail(tier, step_dt, shown, horde_on)
 
 
 static func trail_near(point_m: float, ball_m: float) -> float:
 	return smoothstep(ball_m * TRAIL_NEAR.x, ball_m * TRAIL_NEAR.y, point_m)
 
 
-func _sample_trail_polyline(start_dist: float, samples: int, ball_dist: float) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	if _trail_points.size() < 2:
-		return out
-	var cum: PackedFloat32Array = PackedFloat32Array([0.0])
-	var total := 0.0
-	for i in range(1, _trail_points.size()):
-		total += (_trail_points[i][0] as Vector3).distance_to(_trail_points[i - 1][0] as Vector3)
-		cum.append(total)
-	var end_dist := minf(total, minf(ball_dist * 0.42, TRAIL_REACH))
-	if end_dist <= start_dist + 0.35:
-		return out
-	var span := end_dist - start_dist
-	var seg := 0
-	for k in samples:
-		var d := start_dist + span * (float(k) / float(maxi(samples - 1, 1)))
-		while seg < cum.size() - 2 and cum[seg + 1] < d:
-			seg += 1
-		var d0 := cum[seg]
-		var d1 := cum[seg + 1]
-		var f := clampf((d - d0) / maxf(d1 - d0, 0.0001), 0.0, 1.0)
-		var p: Vector3 = (_trail_points[seg][0] as Vector3).lerp(_trail_points[seg + 1][0] as Vector3, f)
-		out.append(p)
-	return out
+func _reset_trail() -> void:
+	_route.clear()
+	_streaks.clear()
+	_trail_accum = 0.0
+	if _trail != null:
+		_wipe_trail()
 
 
-func _draw_trail(tier: int, horde_on := false) -> void:
+func _wipe_trail() -> void:
+	if _trail.mesh.get_surface_count() > 0:
+		_trail.mesh.clear_surfaces()
+	if _lines.mesh.get_surface_count() > 0:
+		_lines.mesh.clear_surfaces()
+
+
+func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	var mesh: ImmediateMesh = _trail.mesh
-	if _trail_had_surfaces:
-		mesh.clear_surfaces()
-		_trail_had_surfaces = false
-	var at: Vector3 = player.shown_position()
-	_trail_points.push_front([at, _clock])
-	var keep: float = TRAIL_SECONDS[clampi(tier, 0, 3)]
-	while _trail_points.size() > 2 and _clock - _trail_points.back()[1] > keep:
-		_trail_points.pop_back()
-	if keep <= 0.0 or _trail_points.size() < 4 or camera == null or camera.cam == null:
+	_wipe_trail()
+	if camera == null or camera.cam == null:
 		return
 	var eye: Vector3 = camera.cam.global_position
-	var cam_up: Vector3 = camera.cam.global_basis.y
 	var reduced: bool = camera.get("reduced_motion") == true
-	var width: float = TRAIL_WIDTH[tier] * (0.45 if reduced else 1.0)
 	var tier_color: Color = SpeedTier.COLORS[tier]
 	var ball_dist := eye.distance_to(at)
-	var pts := _sample_trail_polyline(1.22, 22, ball_dist)
-	if pts.size() < 4:
+	var flare := 0.0 if reduced else maxf(_motion.boost, _motion.vault)
+	# Gravity takes back the launch pad's lift while the ball still races
+	# through the guide rings at the same horizontal speed.
+	var speed: float = player.state.planar_speed() if _launch_boost > 0.0 else player.state.speed()
+	var pts := _route.sample(delta, at, speed, tier, ball_dist, flare)
+	if pts.is_empty():
+		_streaks.clear()
 		return
-	_trail_had_surfaces = true
+	# The paired ribbons and the glints share precisely the same projected path.
+	var drift := Vector3.ZERO if reduced else _motion.gust * 0.042
+	for i in pts.size():
+		pts[i] += TRAIL_LIFT + drift * (float(i) / float(pts.size() - 1))
+	var sides := _route.flanks(pts, camera.cam.global_transform, at)
+	var width: float = TRAIL_WIDTH[tier] * _route.width()
 	if reduced:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
+		_streaks.clear()
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.45, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
 		return
+	width *= 1.0 + flare * 0.32 + _motion.weight * 0.13
+	_draw_lines(tier, delta, pts, eye, sides, ball_dist)
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
-	var cyan_col := Palette.ARC.lerp(class_col, 0.20)
+	var cyan_col := _motion.enamel().lerp(class_col, 0.18)
 	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
+	if _motion.diving:
+		warm_col = Palette.AMBER
+		cyan_col = Palette.LEDGER_CREAM
+	else:
+		cyan_col = cyan_col.lerp(Palette.LEDGER_CREAM, FlashGuard.info(flare * 0.62))
+		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
 	var ink_border := 0.025
-	var sub_w := width * 0.64
+	var sub_w := width * 0.78
 	# Keep the two highlights on opposite sides of the shell.
-	var off_cyan := -0.72
-	var off_gold := 0.72
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
+	var spread := 1.13 + 0.10 * _motion.weight + 0.09 * _motion.drift + 0.08 * _motion.vault
+	var off_cyan := spread
+	var off_gold := -spread
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, _trail_fill)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, _trail_shine)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, _trail_shine)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, _trail_fill)
 
 
-func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, cam_up: Vector3, ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
+func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
 	var count := pts.size()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, material)
 	for i in count:
 		var p: Vector3 = pts[i]
-		var ahead_p: Vector3 = pts[maxi(i - 1, 0)]
-		var back_p: Vector3 = pts[mini(i + 1, count - 1)]
-		var along := ahead_p - back_p
-		if along.length_squared() < 0.000001:
-			along = Vector3.FORWARD
-		else:
-			along = along.normalized()
 		var to_eye := eye - p
 		var dist := to_eye.length()
 		var eye_dir := to_eye / maxf(dist, 0.001)
 		var u := 1.0 - float(i) / float(maxi(count - 1, 1))
 		var near_k := trail_near(dist, ball_dist)
-		var nose_taper := sin(clampf((1.0 - u) / 0.26, 0.0, 1.0) * (PI * 0.5)) if crisp else 1.0
-		var width_taper := nose_taper * pow(u, 0.72) * (0.20 + 0.80 * near_k)
-		var side_vec := along.cross(eye_dir)
-		if side_vec.length_squared() < 0.000001:
-			side_vec = cam_up
-		var perp := side_vec.normalized()
-		if perp.dot(cam_up) < 0.0:
-			perp = -perp
-		var offset_world := perp * (perp_offset * (0.76 + 0.24 * u)) + Vector3.UP * 0.38
-		var half_w := perp * (width * width_taper)
-		var base := p + offset_world + eye_dir * bias_toward_eye
+		var nose := smoothstep(0.0, 0.17, 1.0 - u) if crisp else 1.0
+		var width_taper := nose * u * (1.7 - 0.7 * u) * (0.20 + 0.80 * near_k)
+		var half_w := sides[i] * (width * width_taper)
+		var base := p + sides[i] * perp_offset + eye_dir * bias_toward_eye
 		var fade := peak_alpha * near_k * (smoothstep(0.0, 0.55, u) if crisp else u * sqrt(u))
 		mesh.surface_set_color(Color(color.r, color.g, color.b, fade))
 		mesh.surface_add_vertex(base + half_w)
@@ -1213,27 +1271,17 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, cam_up
 	mesh.surface_end()
 
 
-func _draw_lines(tier: int, delta: float) -> void:
+func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float) -> void:
 	var mesh: ImmediateMesh = _lines.mesh
-	mesh.clear_surfaces()
-	var reduced: bool = camera != null and camera.get("reduced_motion") == true
-	var wanted: int = 0 if reduced else LINES_PER_TIER[clampi(tier, 0, 3)]
-	var velocity: Vector3 = player.state.velocity
-	var speed := velocity.length()
-	if wanted == 0 or speed < 1.0 or camera == null or camera.cam == null:
+	var wanted: int = LINES_PER_TIER[tier]
+	var speed: float = player.state.velocity.length()
+	if wanted == 0 or speed < 1.0:
 		_streaks.clear()
-		return
-	var at: Vector3 = player.shown_position()
-	var eye: Vector3 = camera.cam.global_position
-	var cam_up: Vector3 = camera.cam.global_basis.y
-	var ball_dist := eye.distance_to(at)
-	var wake_pts := _sample_trail_polyline(1.12, 20, ball_dist)
-	if wake_pts.size() < 6:
 		return
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(0.84, 1.20) if upper else -_rng.randf_range(0.88, 1.24)
+		var perp_dist := _rng.randf_range(1.26, 1.52) * (1.0 if upper else -1.0)
 		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.56 + 0.06, "perp": perp_dist,
 			"span": _rng.randf_range(0.16, 0.24), "width": _rng.randf_range(0.025, 0.04), "accent": upper})
 	while _streaks.size() > wanted:
@@ -1265,18 +1313,12 @@ func _draw_lines(tier: int, delta: float) -> void:
 		if near_k <= 0.15:
 			continue
 		var eye_dir := to_eye / maxf(eye_dist, 0.001)
-		var side_vec := seg_dir.cross(eye_dir)
-		if side_vec.length_squared() < 0.0001:
-			side_vec = cam_up
-		var perp := side_vec.normalized()
-		if perp.dot(cam_up) < 0.0:
-			perp = -perp
 		var u_mid := lerpf(u0, u1, 0.26)
 		var pd := float(streak["perp"])
-		var lift := Vector3.UP * 0.38
-		var h_pt := p_head + perp * (pd * (1.0 - 0.58 * u0)) + lift
-		var m_pt := p_mid + perp * (pd * (1.0 - 0.58 * u_mid)) + lift
-		var t_pt := p_tail + perp * (pd * (1.0 - 0.58 * u1)) + lift
+		var perp := _wake_point(sides, u_mid, max_idx)
+		var h_pt := p_head + _wake_point(sides, u0, max_idx) * pd
+		var m_pt := p_mid + perp * pd
+		var t_pt := p_tail + _wake_point(sides, u1, max_idx) * pd
 		var aligned_seg := h_pt - t_pt
 		var aligned_dir := aligned_seg.normalized() if aligned_seg.length_squared() > 0.001 else seg_dir
 		shards.append({"head": h_pt, "mid": m_pt, "tail": t_pt, "dir": aligned_dir,
@@ -1450,12 +1492,22 @@ func _build_fx() -> void:
 		_fx_next[id] = 0
 	_roll = RollContact.new(_fx["roll_dust"][0])
 	root.add_child(_roll)
+	var terrain = ctx.get("terrain") if ctx != null else null
+	if terrain != null and terrain.has_method("material_at"):
+		_track = RollTrack.new()
+		root.add_child(_track)
 
 
-func impact_spray(at: Vector3, direction: Vector3, power: float) -> void:
+func contact_accent(at: Vector3, power: float, finish: Dictionary) -> void:
 	if _impact_spray == null or not _impact_spray.is_inside_tree() or (camera != null and camera.get("reduced_motion") == true):
 		return
-	_impact_spray.fire(at, direction, power, kill_tint(), _govern_fx("enemy_struck"))
+	_impact_spray.fire(at, Vector3.FORWARD, power, finish.color, _govern_fx("enemy_struck"), finish, true)
+
+
+func impact_spray(at: Vector3, direction: Vector3, power: float, finish := {}) -> void:
+	if _impact_spray == null or not _impact_spray.is_inside_tree() or (camera != null and camera.get("reduced_motion") == true):
+		return
+	_impact_spray.fire(at, direction, power, kill_tint(), _govern_fx("enemy_struck"), finish)
 	spawned["impact_spray"] = spawned.get("impact_spray", 0) + 1
 
 
@@ -1494,6 +1546,8 @@ func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.T
 
 
 func _on_world_fact_fx(kind: String, at: Vector3) -> void:
+	if kind == "call_met":
+		contact_accent(at, 1.35, ImpactLook.FINISH["break"])
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)
 	if kind in ["wall_crumbled", "piece_shattered"]:
@@ -1528,7 +1582,7 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var cap := float(maxi(1, int(row.get("chain_cap", 7))))
 	var punch := clampf(float(_chain_rung) / cap, 0.0, 1.0)
 	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	kill_mark.fire(at + Vector3.UP * 0.8, KILL_MARK_M * scale, tint,
+	kill_mark.fire(at, KILL_MARK_M * scale, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()
@@ -1682,6 +1736,9 @@ static func burst_ceiling() -> int:
 
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
+	var glass := RollGlass.new()
+	glass.show_speed(12.0, false)
+	out.append(glass)
 	for kind in BURSTS:
 		var spec: Dictionary = BURSTS[kind]
 		var look: String = BURST_LOOKS[kind]

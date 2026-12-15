@@ -2,6 +2,7 @@ extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 
@@ -192,6 +193,7 @@ var _is_char_body := false
 var _has_windup_run := false
 var _stride := 2.0
 var _attack_plant := -1
+var _load_joints: Array[WindupPoses.LoadJoint] = []
 var _sampled_render_frame := -1
 var _blend_left := 0.0
 var _idle_clock := 0.0
@@ -202,10 +204,12 @@ var _hit_age := -1.0
 var _dying := false
 var _death_age := 0.0
 var _split_at := INF
+var _wreck := {}
 var _split := false
 var _death_direction := Vector3.ZERO
 var _holder: Node3D
 var _hulk: Dictionary
+var _launch_from: Vector3
 var _launch_basis: Basis
 var _launch_height := 0.0
 
@@ -390,6 +394,7 @@ func _build_procedural(pivot: Node3D) -> void:
 
 func _build(pivot: Node3D, row: Dictionary) -> void:
 	_attack_plant = lib.index.get(row.get("attack_plant", ""), -1)
+	_load_joints = WindupPoses.load_joints(kind, lib.index)
 	var targets := {}
 	for bone_name in row.parts:
 		for part_spec in row.parts[bone_name]:
@@ -469,8 +474,9 @@ func hit() -> void:
 var _land := Callable()
 
 
-func die(direction: Vector3, land := Callable()) -> bool:
+func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	_land = land
+	_wreck = wreck
 	var pivot := get_parent() as Node3D
 	var world := enemy.get_parent() if enemy != null else null
 	var has_death: bool = _procedural or (not lib.is_empty() and lib.anims.has("death"))
@@ -481,10 +487,16 @@ func die(direction: Vector3, land := Callable()) -> bool:
 	_holder.name = "DeathClip"
 	world.add_child(_holder)
 	_holder.global_transform = enemy.global_transform
-	var keep := pivot.global_transform
-	pivot.get_parent().remove_child(pivot)
-	_holder.add_child(pivot)
-	pivot.global_transform = keep
+	pivot.reparent(_holder)
+	# Some rigs bind the collar or equipment beside the reaction pivot.
+	# Carry each complete branch once, before the combat body is freed.
+	for row in _joints:
+		var branch: Node = row.joint
+		if not enemy.is_ancestor_of(branch):
+			continue
+		while branch.get_parent() != enemy:
+			branch = branch.get_parent()
+		branch.reparent(_holder)
 	_dying = true
 	_death_direction = direction
 	_death_age = 0.0
@@ -501,7 +513,17 @@ func follow_hulk(hulk: Dictionary) -> void:
 	var velocity: Vector3 = hulk["vel"]
 	_death_direction = velocity.normalized()
 	_launch_height = clampf(velocity.length() * 0.11, 0.75, 3.2)
+	_launch_from = _holder.global_position
 	_launch_basis = _holder.global_basis
+
+
+# Catch the shell in recoil, then release into the split. Only the
+# detached art samples this curve. Combat advances the hulk every tick.
+func _recoil_time(age: float) -> float:
+	if not is_finite(_split_at) or age >= _split_at:
+		return age
+	var held := _split_at * 0.34
+	return minf(age * 1.9, held) + (_split_at - held) * smoothstep(0.62 * _split_at, _split_at, age)
 
 
 func _roll_hulk(progress: float) -> void:
@@ -509,6 +531,9 @@ func _roll_hulk(progress: float) -> void:
 	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
+	if is_finite(_split_at) and _death_age < _split_at:
+		var lag := (at - _launch_from).limit_length(0.86)
+		at -= lag * (1.0 - smoothstep(0.46 * _split_at, _split_at, _death_age))
 	_holder.global_transform = Transform3D(turn * _launch_basis, at + Vector3.UP * lift + pivot - turn * pivot)
 
 
@@ -534,22 +559,23 @@ var _horde_clip_accum := 0.0
 func _physics_process(delta: float) -> void:
 	if _dying:
 		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural else float(lib.anims.death.length)
+		_death_age += delta
+		var pose := _recoil_time(_death_age)
 		if not _split:
 			if _procedural:
-				_sample_procedural("death", _death_age, 1.0)
+				_sample_procedural("death", pose, 1.0)
 			else:
-				_sample("death", _death_age, 1.0)
-		_death_age += delta
+				_sample("death", pose, 1.0)
 		if not _hulk.is_empty():
-			_roll_hulk(minf(_death_age / death_len, 1.0))
+			_roll_hulk(minf(pose / death_len, 1.0))
 		if not _split and _death_age >= _split_at:
 			_split = true
-			(get_parent() as Node3D).hide()
+			_holder.hide()
 			var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
-			EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed)
+			EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed, _wreck)
 		if _death_age >= death_len or (_split and _hulk.is_empty()):
 			if not _split:
-				EnemyMotion.scatter(_holder, kind, _death_direction, _land)
+				EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck)
 			_holder.queue_free()
 			set_physics_process(false)
 		return
@@ -786,6 +812,8 @@ func _sample(clip_name: String, seconds: float, weight: float) -> void:
 					_loc_rot[tb[k]] = anim.rotation_track_interpolate(ti[k], t)
 				Animation.TYPE_SCALE_3D:
 					_loc_scl[tb[k]] = anim.scale_track_interpolate(ti[k], t)
+		for joint in _load_joints:
+			joint.apply(clip_name, t / float(entry.length), EnemyMotion.motion_scale, _loc_pos, _loc_rot)
 	if _attack_plant >= 0 and clip_name == "attack":
 		_loc_pos[_attack_plant].y = maxf(_loc_pos[_attack_plant].y, rest_origins[_attack_plant].y)
 	var mix := 1.0

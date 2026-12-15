@@ -33,6 +33,8 @@ var _arc_meshes: Array[MeshInstance3D] = []
 var _edge_meshes: Array[MeshInstance3D] = []
 var _backing_meshes: Array[MeshInstance3D] = []
 var _backing_material: StandardMaterial3D
+var _spill: MeshInstance3D
+var _spill_mat: ShaderMaterial
 var _arc_materials: Array[StandardMaterial3D] = []
 var _crack_back: MeshInstance3D
 var _crack_mark: MeshInstance3D
@@ -41,6 +43,7 @@ var _mark_material: StandardMaterial3D
 var _chevron_color := Color.BLACK
 var _chevron_scale := 1.0
 var _built_at := Vector3.INF
+var _level_fit := Vector2.INF
 var _crack_index := -1
 var _points := {}
 var _since_build := 0
@@ -61,6 +64,15 @@ func bind(warden: Node3D) -> void:
 	top_level = true
 	_backing_material = _material()
 	_backing_material.render_priority = PRIORITY - 1
+	if warden is WardenBody and warden.uses_anchor_body():
+		_spill = MeshInstance3D.new()
+		_spill.name = "ChargeSpill"
+		_spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_spill_mat = ShaderMaterial.new()
+		_spill_mat.shader = preload("res://src/presentation/warden_ring.gdshader")
+		_spill_mat.render_priority = PRIORITY - 2
+		_spill.material_override = _spill_mat
+		add_child(_spill)
 	for i in ARCS:
 		var backing := MeshInstance3D.new()
 		backing.name = "Backing%d" % i
@@ -219,7 +231,14 @@ func _sync() -> void:
 	var foot := _centre()
 	_since_build += 1
 	if _built_at.distance_to(foot) > REBUILD_M or (_since_build >= REBUILD_FRAMES and _built_at.distance_to(foot) > 0.05):
-		_build(foot)
+		var fit := _flat_fit(foot)
+		if fit == Vector2.INF or fit != _level_fit:
+			_build(foot)
+		else:
+			_built_at = foot
+			_since_build = 0
+			global_position = foot
+		_level_fit = fit
 	elif global_position != foot:
 		global_position = foot
 	var b_col := _under_sweep(crack_backing())
@@ -256,6 +275,10 @@ func _sync() -> void:
 		_last_mark_col = m_col
 		_mark_material.albedo_color = m_col
 	_sync_phase_chevrons()
+	if _spill != null:
+		var charge: float = _warden.charge_fraction()
+		_spill_mat.set_shader_parameter("ring", Vector4(float(_warden.chunks_left()), charge,
+			float(open_now()), FlashGuard.info(1.0 - _sweep_fade)))
 
 
 func _sync_phase_chevrons() -> void:
@@ -287,6 +310,18 @@ func _centre() -> Vector3:
 
 func _radius() -> float:
 	return _reach() + CLEARANCE + BACKING * 0.5 + BAND * 0.5
+
+
+# Local vertices can travel with the hull only while the entire footprint
+# stays on one plane. Allow a metre for the chevron tip and stroke.
+func _flat_fit(foot: Vector3) -> Vector2:
+	var boss = _warden.get("boss")
+	if boss == null or not boss.has_method("flat_ground_height"):
+		return Vector2.INF
+	var mid := _radius()
+	var reach := mid + (BAND + BACKING) * 0.5 + CHEVRON_OUTER_OFFSET + 1.0
+	var height: float = boss.flat_ground_height(foot, reach)
+	return Vector2(mid, height) if is_finite(height) else Vector2.INF
 
 
 func _reach() -> float:
@@ -335,6 +370,8 @@ func _build(foot: Vector3) -> void:
 	_points.clear()
 	global_position = foot
 	var mid := _radius()
+	if _spill != null:
+		_spill.mesh = _spill_mesh(foot, mid)
 	for i in ARCS:
 		var span := _span(i)
 		var tool := SurfaceTool.new()
@@ -352,6 +389,25 @@ func _build(foot: Vector3) -> void:
 		_backing_meshes[i].mesh = _backing(foot, span, mid)
 		_edge_meshes[i].mesh = _edge(foot, span, mid)
 	_crack_index = -2
+
+
+func _spill_mesh(foot: Vector3, mid: float) -> ArrayMesh:
+	# Fit the glow to the same terrain samples as the pips, including sloped banks.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bands := [-3.2, -BAND * 0.5, BAND * 0.5, 3.2]
+	for i in ARCS:
+		var span := _span(i)
+		st.set_uv2(Vector2(i, 0.0))
+		for s in STEPS:
+			for band in bands.size() - 1:
+				for corner in [0, 1, 3, 0, 3, 2]:
+					var t := float(s + (corner >> 1)) / STEPS
+					var offset: float = bands[band + (corner & 1)]
+					st.set_uv(Vector2(t, offset / 3.2))
+					st.add_vertex(_point(foot, lerpf(span.x, span.y, t), mid + offset))
+	st.index()
+	return st.commit()
 
 
 func _append_chevron(tool: SurfaceTool, foot: Vector3, angle: float, r_base: float) -> void:

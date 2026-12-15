@@ -4,9 +4,9 @@ const BLUE := 11
 const EDGE := 12
 const HULL_GLOW := 0.12
 const PAINT := {
-	BLUE: Color("467edd"), EDGE: Color("8fcdff"), IRON: Color("464564"), RUBBER: Color("171627"),
-	BRASS: Color("ffbe35"), OCHRE: Color("dd6323"), BONE: Color("ffebb2"), STEEL: Color("b7d1ea"),
-	GLASS: Color("ffdb4b"),
+	BLUE: Color("409eff"), EDGE: Color("a8f3ff"), IRON: Color("303357"), RUBBER: Color("100f1e"),
+	BRASS: Color("ffce37"), OCHRE: Color("fc6920"), BONE: Color("fff5cd"), STEEL: Color("c8ebff"),
+	GLASS: Color("ffea54"),
 }
 
 
@@ -31,6 +31,11 @@ func _hull() -> ArrayMesh:
 	_cast([Vector2(-0.34, 0.87), Vector2(0.34, 0.87), Vector2(0.64, 0.56), Vector2(0.69, 0.07),
 		Vector2(0.39, -0.28), Vector2(-0.39, -0.28), Vector2(-0.69, 0.07), Vector2(-0.64, 0.56)],
 		-0.47, 0.66, BLUE, 0.18, EDGE)
+	_mask(true)
+	return _mesh()
+
+
+func _mask(frame: bool) -> void:
 	_cast([Vector2(-0.61, 0.56), Vector2(0.61, 0.56), Vector2(0.56, 0.07), Vector2(0.26, -0.12),
 		Vector2(-0.26, -0.12), Vector2(-0.56, 0.07)], 0.52, 0.73, RUBBER, 0.08, IRON)
 	for side in [-1.0, 1.0]:
@@ -46,23 +51,47 @@ func _hull() -> ArrayMesh:
 			0.69, 0.84, BONE, 0.12, STEEL)
 		_cast([Vector2(0.38, 0.04), Vector2(0.78, 0.22), Vector2(0.73, 0.08), Vector2(0.4, -0.06)],
 			0.46, 0.59, BRASS)
-		_cast([Vector2(0.2, 0.7), Vector2(0.35, 0.7), Vector2(0.33, -0.26), Vector2(0.22, -0.26)],
-			-0.88, -0.38, IRON)
+		if frame:
+			_cast([Vector2(0.2, 0.7), Vector2(0.35, 0.7), Vector2(0.33, -0.26), Vector2(0.22, -0.26)],
+				-0.88, -0.38, IRON)
 	_side = 1.0
 	_cast([Vector2(-0.25, 0.14), Vector2(0.25, 0.14), Vector2(0.22, -0.06), Vector2(0.0, -0.21),
 		Vector2(-0.22, -0.06)], 0.7, 0.96, BLUE, 0.25, EDGE)
 	_cast([Vector2(-0.16, 0.08), Vector2(0.16, 0.08), Vector2(0.12, -0.055), Vector2(0.0, -0.14),
 		Vector2(-0.12, -0.055)], 0.91, 0.98, RUBBER, 0.27, IRON)
-	return _mesh()
 
 
 func _dishes() -> ArrayMesh:
 	for side in [-1.0, 1.0]:
-		_side = side
-		_cast(_ring(0.615, 0.34, 0.363, 0.416, 10), -0.12, 0.27, BLUE, 0.12, EDGE)
-		_cast(_ring(0.615, 0.34, 0.306, 0.348, 10), 0.26, 0.285, IRON, 0.16, BRASS)
-		_cast(_ring(0.615, 0.34, 0.225, 0.255, 8), 0.28, 0.325, RUBBER, 0.29, OCHRE)
-		_cast(_ring(0.576, 0.31, 0.091, 0.107, 6), 0.31, 0.37, BRASS, 0.27, BONE)
+		_dish(side)
+	return _mesh()
+
+
+func _dish(side: float) -> void:
+	_side = side
+	_cast(_ring(0.615, 0.34, 0.363, 0.416, 10), -0.12, 0.27, BLUE, 0.2, EDGE)
+	_cast(_ring(0.615, 0.34, 0.306, 0.348, 10), 0.26, 0.285, IRON, 0.16, BRASS)
+	_cast(_ring(0.615, 0.34, 0.225, 0.255, 8), 0.28, 0.325, RUBBER, 0.29, OCHRE)
+	_cast(_ring(0.576, 0.31, 0.091, 0.107, 6), 0.31, 0.37, BRASS, 0.27, BONE)
+
+
+# Cut the same visor, cheek plates, teeth and antenna dishes free of their
+# mountings. A centred axle lets each piece turn about its own mass.
+static func wreck_piece(piece: String) -> ArrayMesh:
+	return new()._cut(piece)
+
+
+func _cut(piece: String) -> ArrayMesh:
+	if piece == "RatFace":
+		_mask(false)
+	else:
+		_dish(1.0 if piece == "LeftEar" else -1.0)
+	var bounds := AABB(_points[0], Vector3.ZERO)
+	for point: Vector3 in _points:
+		bounds = bounds.expand(point)
+	var offset := bounds.get_center()
+	for i in _points.size():
+		_points[i] -= offset
 	return _mesh()
 
 
@@ -72,6 +101,7 @@ func _claws() -> ArrayMesh:
 	for height in [-0.21, -0.04, 0.13]:
 		_cast(_ring(0.0, height, 0.31, 0.084), -0.56, 0.12, OCHRE, 0.18, BRASS)
 	_cast(_ring(0.0, -0.43, 0.61, 0.31), -0.42, 0.41, RUBBER, 0.22, IRON)
+	var shoulders := _points.size()
 	for side in [-1.0, 1.0]:
 		_side = side
 		_cast([Vector2(0.44, -0.08), Vector2(0.88, -0.19), Vector2(0.8, -0.65),
@@ -79,7 +109,21 @@ func _claws() -> ArrayMesh:
 		_cast(_ring(0.685, -0.46, 0.185, 0.235, 7), -0.15, 0.45, IRON, 0.17, BRASS)
 		_cast([Vector2(0.56, -0.44), Vector2(0.79, -0.5), Vector2(0.62, -0.82),
 			Vector2(0.49, -0.68)], 0.26, 0.54, STEEL, 0.18, BONE)
-	return _mesh()
+	return _mesh(PackedInt32Array(), PackedFloat32Array(), {
+		"ReachLeft": _reach(shoulders, -1.0), "ReachRight": _reach(shoulders, 1.0)})
+
+
+func _reach(shoulders: int, lead: float) -> Array:
+	var points := _points.duplicate()
+	var normals := _normals.duplicate()
+	for index in range(shoulders, points.size()):
+		var side := signf(points[index].x)
+		var direction := side * lead
+		var pivot := Vector3(0.61 * side, -0.12, 0.0)
+		var swing := Basis(Vector3.RIGHT, 0.94 * direction)
+		points[index] = pivot + swing * (points[index] - pivot) + Vector3(0.16 * side, 0.14 * direction, -0.16 * direction)
+		normals[index] = swing * normals[index]
+	return _expression(points, normals)
 
 
 func _boot() -> ArrayMesh:
@@ -104,5 +148,5 @@ func _face(points: PackedVector3Array, paint: int) -> void:
 	for index in range(start, _points.size()):
 		_points[index] *= Vector3(-1.0, 1.0, -1.0)
 		_normals[index] *= Vector3(-1.0, 1.0, -1.0)
-		var value := clampf(0.69 + _uvs[index].x, 0.64, 1.0)
+		var value := 1.0 if paint == GLASS else clampf(0.42 + 2.2 * _uvs[index].x, 0.45, 1.35)
 		_colors[index] = Color(color * value, color.a)

@@ -20,7 +20,7 @@ const LOOK := {
 }
 const PETROL_PROPS := ["prop_crate.glb", "prop_spool.glb", "prop_bench.glb", "prop_pot.glb", "prop_bearing.glb"]
 const DECK_PIECES := [
-	"bridge_skin.glb", "return_ramp_skin.glb", "net_edge.glb", "net_shoe.glb",
+	"bridge_skin.glb", "return_ramp_skin.glb", "net_edge.glb", "net_shoe.glb", "ferry_cradle.glb",
 	"thermal_vent.glb", "anchor_mast.glb", "anchor_eye.glb", "anchor_collar.glb",
 	"w3_tram_tower.glb", "w3_ore_bucket.glb", "w3_lightning_rod.glb", "w3_kite_ring.glb",
 ]
@@ -83,8 +83,8 @@ void fragment() {
 	// Shift warm clay vertex tints toward NB3's cool weathered pale cream-limestone grounded in cerulean shadows.
 	float luma = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
 	vec3 limestone_cap = vec3(0.92, 0.90, 0.84) * mix(0.74, 1.14, smoothstep(0.12, 0.78, luma));
-	vec3 limestone_wall = vec3(0.76, 0.79, 0.80) * mix(0.68, 1.08, smoothstep(0.08, 0.72, luma));
-	vec3 base_stone = mix(limestone_wall, limestone_cap, smoothstep(0.38, 0.78, wn.y));
+	vec3 fluted_wall = vec3(0.77, 0.36, 0.19) * mix(0.48, 1.04, smoothstep(0.08, 0.72, luma));
+	vec3 base_stone = mix(fluted_wall, limestone_cap, smoothstep(0.38, 0.78, wn.y));
 	vec3 albedo = mix(COLOR.rgb, base_stone, 0.64);
 	albedo *= mix(vec3(1.0), clamp(tex_col * 1.16, vec3(0.38), vec3(1.22)), detail_strength * fade);
 
@@ -393,11 +393,19 @@ static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 			and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
 			and not mesh_name.begins_with("landmark_sky_island") and not mesh_name.begins_with("landmark_spire"):
 		return source
-	var key := "park_net" if rope else "park_stone"
+	var cliff := mesh_name.begins_with("landmark_")
+	var key := "park_net" if rope else ("park_cliff" if cliff else "park_stone")
 	if not _pieces.has(key):
 		var mat := source.duplicate() as BaseMaterial3D
 		mat.uv1_world_triplanar = true
-		if rope:
+		if cliff:
+			# Local mapping follows the hanging isle through a tilt. Stretch
+			# the stone grain vertically down the exposed faces of both towers.
+			mat.uv1_world_triplanar = false
+			_apply_pbr(mat, TEX_CLOUD_STONE_ALBEDO, "res://assets/textures/pbr/nb3_sandstone_strata_normal.png", TEX_CLOUD_STONE_ROUGHNESS, 0.06, 1.18)
+			mat.uv1_scale = Vector3(0.114, 0.026, 0.114)
+			mat.albedo_color = Color(1.32, 0.91, 0.75)
+		elif rope:
 			_apply_pbr(mat, TEX_BRAIDED_NET_ALBEDO, TEX_BRAIDED_NET_NORMAL, TEX_BRAIDED_NET_ROUGHNESS, 0.10, 0.86)
 		else:
 			_apply_pbr(mat, TEX_CLOUD_STONE_ALBEDO, TEX_CLOUD_STONE_NORMAL, TEX_CLOUD_STONE_ROUGHNESS, 0.06, 1.0)
