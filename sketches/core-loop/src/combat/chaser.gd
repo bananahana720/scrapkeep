@@ -162,6 +162,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if part.body >= 0:
 			mi.set_surface_override_material(part.body, arch_body)
 			register_shader_instance(mi)
+		elif mi.mesh != null and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) is ShaderMaterial:
+			register_shader_instance(mi)
 
 
 func reset_for_pool() -> void:
