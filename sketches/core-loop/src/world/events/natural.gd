@@ -568,12 +568,18 @@ func _advance_collapse(row: Dictionary, progress: float) -> void:
 	var entry: Dictionary = _overlay_map.swaps[id]
 	if progress <= float(entry.progress):
 		return
-	entry.progress = progress
 	if row.kind == "cave_in":
+		entry.progress = progress
 		var drop_m := float(row.effect.depth_m) * progress
 		EventGround.lower_roof(entry.roof, drop_m)
 		active[row.id].mark.position.y = 0.15 - drop_m
 		return
+	var built: float = float(entry.get("built_progress", 0.0))
+	if progress < 1.0 and built > 0.0 and progress - built < 0.05:
+		entry.progress = progress
+		return
+	entry.progress = progress
+	entry["built_progress"] = progress
 	var geometry: Dictionary = entry.geometry.duplicate()
 	geometry.source_surface = entry.baseline
 	geometry.target_surface = entry.target
