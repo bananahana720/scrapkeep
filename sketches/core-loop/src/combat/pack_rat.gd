@@ -45,7 +45,7 @@ func _mask(frame: bool) -> void:
 			Vector2(0.12, 0.15)], 0.7, 0.76, GLASS, 0.21, BRASS if frame else IRON)
 		if frame:
 			_cast(_ring(0.27, 0.234, 0.057, 0.119, 6), 0.75, 0.78, RUBBER)
-			_cast(_ring(0.32, 0.29, 0.054, 0.046, 6), 0.755, 0.80, BONE)
+		_cast(_ring(0.32, 0.29, 0.054, 0.046, 6), 0.755, 0.80, BONE)
 		_cast([Vector2(0.025, 0.58), Vector2(0.57, 0.74), Vector2(0.62, 0.49), Vector2(0.09, 0.31)],
 			0.43, 0.76, BLUE, 0.19, EDGE)
 		_cast([Vector2(0.04, 0.01), Vector2(0.48, 0.1), Vector2(0.41, -0.16), Vector2(0.18, -0.23)],
