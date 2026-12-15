@@ -9,7 +9,7 @@ const Push := preload("res://tests/workshop/push.gd")
 # hooks: stage 1's Warden gates (world-one builds open the pick at the stage-1 visit), the barge docked, the ball rolled into the cradle.
 #   - The catch opens the next upgrade pick over the throw, paused. Moss's greeting
 #     (world.bay_bark) is set in his bubble but not drawn while the pick is up (PF-30).
-#   - A key takes the pick, the slot confirms it, and the greeting resumes on the ride aboard.
+#   - A key takes the pick, the greeting waits for the kit confirmation, and the throw carries on aboard.
 #   - Rolling up to Moss's hatch slowly opens the counter by itself and parks the ball;
 #     the talk key shows, and T gets a beat.
 #   - Esc leaves; parked in reach again, the counter waits until the ball has rolled away.
@@ -88,18 +88,19 @@ func _process(delta: float) -> bool:
 				Push.key(root, KEY_1)
 				_report("a key takes it", player.tree.path().size() == 2 and not paused and not _ws.pick.is_open(),
 					"path %s, paused %s" % [player.tree.path(), paused])
-				_report("the slot confirms before Moss speaks", _game.hud.kit_confirming() and _ws.bubble.text == _greeting and not _ws.bubble.visible,
-					"bubble \"%s\", drawn %s" % [_ws.bubble.text, _ws.bubble.visible])
-				_next("greeting")
+				_report("the kit confirmation keeps the greeting queued", _game.hud.kit_confirming() and _ws.bubble.text == _greeting and not _ws.bubble.visible,
+					"confirming %s, drawn %s" % [_game.hud.kit_confirming(), _ws.bubble.visible])
+				_next("confirmation")
 			elif _clock > 6.0:
 				return _finish("caught %s, pick open %s" % [_caught, _ws.pick.is_open()])
-		"greeting":
-			if _ws.bubble.showing():
-				_report("Moss delivers the saved greeting", not _game.hud.holding_dialogue() and _ws.bubble.text == _greeting,
-					"bubble \"%s\" after %.2fs" % [_ws.bubble.text, _clock])
+		"confirmation":
+			if _game.hud.holding_dialogue():
+				if _ws.bubble.visible or _clock > 6.0:
+					return _finish("the greeting overlapped the kit confirmation or confirmation never ended")
+			elif _ws.bubble.showing() or _clock > 6.0:
+				_report("the greeting shows after kit confirmation", _ws.bubble.text == _greeting and _ws.bubble.showing(),
+					"bubble \"%s\", drawn %s" % [_ws.bubble.text, _ws.bubble.visible])
 				_next("aboard")
-			elif _clock > 6.0:
-				return _finish("Moss never delivered the greeting")
 		"aboard":
 			if _game.world.ride == null and _bay().on_deck(player.ball_position()) and player.state.grounded:
 				_park_by_moss()

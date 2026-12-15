@@ -1,4 +1,4 @@
-# smoke: fixed-fps=45 (two 90 Hz physics ticks per frame, every contact compared)
+# smoke: fixed-fps=15 (six 90 Hz physics ticks per frame, every contact compared)
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -126,6 +126,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	game.ctx.calm = true
+	game.hud.process_mode = Node.PROCESS_MODE_DISABLED
+	game.presentation.audio.engine.bot_skip_samples = true
 	var source := Intent.Scripted.new()
 	game.player.source = source
 	game.flow.press_start()

@@ -22,13 +22,17 @@ func _initialize() -> void:
 	for field in FIELDS:
 		sample[field] = []
 	t.eq("truncated final JSON record is skipped", _trace_rows(JSON.stringify(sample) + "\n{\"position\":", "parser probe").size(), 1)
+	var jobs := []
 	for arm in 2:
 		var folder := base.path_join(str(arm))
-		var results := ChildRuns.run([{"script": "res://tests/trees/presentation_random_child.gd", "home": folder, "args": [
+		jobs.append({"script": "res://tests/trees/presentation_random_child.gd", "home": folder, "args": [
 			"--out=" + folder, "--policy=skipper", "--seeds=11", "--pilot=remembered_cannon",
 			"--from-stage=4", "--trace-ticks=1", "--ticks=%d" % TICKS,
-			"--presentation-draws=%d" % (17 if arm == 1 else 0)]}], 180.0)
-		var result: Dictionary = results[0]
+			"--presentation-draws=%d" % (17 if arm == 1 else 0)]})
+	var results := ChildRuns.run(jobs, 180.0)
+	for arm in jobs.size():
+		var folder: String = jobs[arm]["home"]
+		var result: Dictionary = results[arm]
 		var errors: Array = ChildRuns.summary(result)["errors"]
 		t.check("arm %d completed" % arm, result["code"] == 0 and not result["timed_out"] and errors.is_empty(),
 			"exit %s, timeout %s, errors %s" % [result["code"], result["timed_out"], errors])
