@@ -60,11 +60,16 @@ func _run() -> void:
 		var stage_root: Node3D = terrain.geometry_root(stage)
 		_check_groundcover(stage_root, terrain, stage)
 		if stage == 1:
+			_crossing(stage_root, "Window", [Vector3(-21, 0, 447), Vector3(-18, -1, 455), Vector3(-18, 1.2, 455),
+					Vector3(-15, 0, 461), Vector3(-26, 2, 464)], [Vector3(-26, 0, 435), Vector3(-8, 0, 476)])
+			_crossing(stage_root, "Eye", [Vector3(0, 103, 120)], [Vector3(0, 103, 151)])
 			_lit_bank(stage_root.get_node("ParkRows/Park_apron_kicker"), Vector4(-20, 460, 30, 35), -0.75, true)
 			_lit_bank(stage_root.get_node("ParkRows/Park_tailwater_window"), Vector4(-20, 460, 30, 35), -0.75)
 			_cross_pool(stage_root, terrain, "tailwater_bar", Vector2(-20, 426), Vector2(-8, 471))
 			_deck_wash(stage_root.get_node("SurfaceWater"), terrain)
 		else:
+			_crossing(stage_root, "Siphon", [Vector3(55, 0, 235), Vector3(80, 0, 265)], [Vector3(55, 0, 268)])
+			_crossing(stage_root, "Penstock", [Vector3(205, 0, 416), Vector3(325, 0, 542)], [Vector3(205, 0, 469)])
 			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
 		await _runoff(game, stage, stage_root)
@@ -117,6 +122,45 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+# Project fixed points on the ride through the actual material. A displaced
+# silhouette can miss the rider or darken the whole ramp even with the right mesh.
+func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> void:
+	var cut := stage_root.get_node_or_null("SpillwayScenery/Shade" + site) as MeshInstance3D
+	if not _t.check(site + " has a visible crossing", cut != null and cut.is_visible_in_tree() and cut.mesh != null):
+		return
+	var mat := cut.get_active_material(0) as ShaderMaterial
+	var sky := mat.get_shader_parameter(&"skylight") as Texture2D if mat else null
+	if not _t.check(site + " has a cast silhouette", sky != null and cut.get_instance_shader_parameter(&"strength") >= 0.4):
+		return
+	var mask := sky.get_image()
+	var ray: Vector4 = cut.get_instance_shader_parameter(&"projection")
+	var span := Vector2(cut.scale.x, cut.scale.z)
+	var faces := cut.mesh.get_faces()
+	for point: Vector3 in shade + sun:
+		var offset := point - cut.position
+		var uv := (Vector2(offset.x, offset.z) + Vector2(ray.x, ray.y) * offset.y) / span + Vector2.ONE * 0.5
+		var at := Vector2i((uv + Vector2(ray.z, ray.w)) * 0.5 * Vector2(mask.get_size()))
+		if not _t.check(site + " covers " + str(point), cut.get_aabb().has_point(cut.to_local(point))
+				and Rect2i(Vector2i.ZERO, mask.get_size()).has_point(at)):
+			continue
+		var sample := mask.get_pixelv(at)
+		var overhead := 128.0 * sample.r - 16.0 - offset.y
+		if point in shade:
+			_t.check(site + " encloses " + str(point), _inside_cut(faces, cut.to_local(point)))
+			_t.check(site + " shades " + str(point), overhead > 4.5 and sample.g > 0.8 and sample.b > 0.55, str(sample))
+		else:
+			_t.check(site + " opens into light at " + str(point), sample.g < 0.1 and sample.b < 0.2, str(sample))
+
+
+# The volume is convex. A reversed face would vanish with the camera inside it.
+func _inside_cut(faces: PackedVector3Array, point: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		var plane := Plane(faces[i], faces[i + 1], faces[i + 2])
+		if plane.is_point_over(point):
+			return false
+	return not faces.is_empty()
 
 
 func _lit_bank(bank: Node, bounds: Vector4, level: float, deck := false) -> void:

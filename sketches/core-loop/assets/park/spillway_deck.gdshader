@@ -98,6 +98,9 @@ void fragment() {
 		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		EMISSION = EMISSION * (1.0 - 0.82 * wet) + vec3(0.12, 0.39, 0.43) * (skim * (0.09 + 0.89 * glint) + grazing * wet);
 		EMISSION += vec3(0.33, 0.56, 0.55) * foam;
+		// Upturned steel catches warm skylight beyond the reach of the wash.
+		float sun = smoothstep(0.12, 0.8, n.y) * smoothstep(0.0, 7.0, line) * (1.0 - wet);
+		EMISSION += steel * vec3(0.32, 0.24, 0.14) * sun * (0.66 + 0.5 * key + 0.4 * lip);
 		METALLIC *= 1.0 - 0.94 * wet;
 		ROUGHNESS = mix(ROUGHNESS, 0.13 + 0.11 * salt.g + 0.16 * foam, wet);
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(ripple.x, 0.0, ripple.y) * (0.14 * skim + 0.73 * flood));

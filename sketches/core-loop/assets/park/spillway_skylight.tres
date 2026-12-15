@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/park/spillway_skylight.gdshader" id="1_light"]
+[ext_resource type="Texture2D" path="res://assets/park/spillway_skylight.png" id="2_mask"]
+
+[resource]
+render_priority = -90
+shader = ExtResource("1_light")
+shader_parameter/skylight = ExtResource("2_mask")
