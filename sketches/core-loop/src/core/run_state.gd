@@ -55,6 +55,7 @@ var pocket_draw_cache := {}
 var part_offers := {}
 var _pocket_draw_entrance_doc := {}
 var trade_memory := TradePockets.memory()
+var trade_contracts: Dictionary = {}
 var curses: Dictionary = {}
 var _parts_ref = null
 var companion_salvage: Dictionary = {}
@@ -194,6 +195,7 @@ func begin(chosen_class: Resource) -> void:
 	part_offers = {}
 	_pocket_draw_entrance_doc = {}
 	trade_memory = TradePockets.memory()
+	trade_contracts = {}
 	curses = {}
 	if run_seed_override != null:
 		run_id = "bot-%d" % int(run_seed_override)
@@ -1054,6 +1056,7 @@ static func _sanitize_curses(raw) -> Dictionary:
 
 func enter_stage(index: int) -> void:
 	if index != stage:
+		trade_contracts = {}
 		for offer in trade_memory.seen:
 			if int(offer.stage) == stage and not trade_memory.decisions.has(str(stage)):
 				TradePockets.decide(trade_memory, offer, false)
@@ -1077,6 +1080,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
+		"trade_contracts": trade_contracts.duplicate(true),
 		"curses": curses.duplicate(true),
 		"pocket_draw_cache": pocket_draw_cache.duplicate(true),
 		"part_offers": part_offers.duplicate(),
@@ -1154,6 +1158,7 @@ func restore() -> void:
 	part_offers = _snapshot.get("part_offers", {}).duplicate()
 	pocket_draw_cache = (_snapshot.get("pocket_draw_cache", pocket_draw_cache) as Dictionary).duplicate(true)
 	trade_memory = (_snapshot.get("trade_memory", TradePockets.memory()) as Dictionary).duplicate(true)
+	trade_contracts = (_snapshot.get("trade_contracts", {}) as Dictionary).duplicate(true)
 	curses = _sanitize_curses(_snapshot.get("curses", {}))
 	stage = _snapshot["stage"]
 	max_hp = _snapshot["max_hp"]
@@ -1242,7 +1247,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1309,6 +1314,9 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		doc["panels"] = Array(panels)
 	if not curses.is_empty():
 		doc["curses"] = curses.duplicate(true)
+	var contracts_doc: Dictionary = TradePockets.contracts_to_doc(trade_contracts)
+	if not contracts_doc.is_empty():
+		doc["trade_contracts"] = contracts_doc
 	if not consumables.is_empty():
 		doc["consumables"] = Array(consumables)
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
@@ -1416,6 +1424,10 @@ static func validate_entrance_doc(doc) -> String:
 		var trade_error := TradePockets.validate_doc(doc.trade_memory, int(doc.stage))
 		if not trade_error.is_empty():
 			return trade_error
+	if doc.has("trade_contracts"):
+		var contracts_error := TradePockets.validate_contracts_doc(doc["trade_contracts"], int(doc["stage"]))
+		if not contracts_error.is_empty():
+			return contracts_error
 	if doc.has("curses"):
 		var raw_curses: Dictionary = doc["curses"]
 		for k in raw_curses:
@@ -1582,6 +1594,7 @@ func from_entrance_doc(doc) -> bool:
 	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
 	trade_memory = TradePockets.from_doc(doc.trade_memory) if doc.has("trade_memory") else TradePockets.memory()
+	trade_contracts = TradePockets.contracts_from_doc(doc["trade_contracts"]) if doc.has("trade_contracts") else {}
 	curses = _sanitize_curses(doc.get("curses", {}))
 	_snapshot = {}
 	snapshot(Vector3(p[0], p[1], p[2]), Vector3(v[0], v[1], v[2]), float(doc["camera_yaw"]))

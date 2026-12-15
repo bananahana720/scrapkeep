@@ -55,6 +55,7 @@ func _initialize() -> void:
 	run.loop_tally["k"] = 2
 	run.pocket_draw_cache["1"] = ["x"]
 	run.trade_memory["seen"].append({"stage": 1})
+	run.trade_contracts = {"stage": 3, "overtime_signed": true, "overtime_settled": false, "auction_spent": true, "auctions_won": 1}
 	run.settled.append("s1")
 	run.retries_spent[1] = 2
 	run.extra["next_run_modifier"] = "overtime"
@@ -112,6 +113,7 @@ func _initialize() -> void:
 	_t.check("loop_tally resets empty", run.loop_tally.is_empty())
 	_t.check("pocket_draw_cache resets empty", run.pocket_draw_cache.is_empty())
 	_t.eq("trade_memory resets fresh", run.trade_memory, TradePockets.memory())
+	_t.check("trade_contracts resets empty", run.trade_contracts.is_empty())
 	_t.check("settled resets empty", run.settled.is_empty())
 	_t.check("retries_spent resets empty", run.retries_spent.is_empty())
 	_t.check("extra resets empty", run.extra.is_empty())

@@ -137,7 +137,7 @@ static func curse_stacks(run) -> int:
 				if not counted_stages.has(st) and bool(off.get("curse", false)) and bool(decisions.get(st, false)):
 					counted_stages[st] = true
 					total += 1
-	var cstate = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var cstate = run.get("trade_contracts") if "trade_contracts" in run else null
 	if cstate is Dictionary and int(cstate.get("contract_curses", 0)) > 0:
 		total += int(cstate.get("contract_curses", 0))
 	return total
@@ -368,14 +368,77 @@ static func door_words_for_contract(id: String) -> String:
 	return door_words({"family": String(row["family"])}, String(row["name"]))
 
 
+static func empty_contracts(stage := 0) -> Dictionary:
+	return {
+		"stage": stage,
+		"overtime_signed": false,
+		"overtime_settled": false,
+		"auction_spent": false,
+		"auctions_won": 0,
+		"contract_curses": 0,
+	}
+
+
+static func contracts_to_doc(raw) -> Dictionary:
+	if not (raw is Dictionary) or raw.is_empty():
+		return {}
+	var doc := {
+		"stage": int(raw.get("stage", 0)),
+		"overtime_signed": bool(raw.get("overtime_signed", false)),
+		"overtime_settled": bool(raw.get("overtime_settled", false)),
+		"auction_spent": bool(raw.get("auction_spent", false)),
+		"auctions_won": int(raw.get("auctions_won", 0)),
+	}
+	var curses_n := int(raw.get("contract_curses", 0))
+	if curses_n > 0:
+		doc["contract_curses"] = curses_n
+	return doc
+
+
+static func contracts_from_doc(doc) -> Dictionary:
+	if not (doc is Dictionary) or doc.is_empty():
+		return {}
+	return {
+		"stage": int(doc.get("stage", 0)),
+		"overtime_signed": bool(doc.get("overtime_signed", false)),
+		"overtime_settled": bool(doc.get("overtime_settled", false)),
+		"auction_spent": bool(doc.get("auction_spent", false)),
+		"auctions_won": int(doc.get("auctions_won", 0)),
+		"contract_curses": int(doc.get("contract_curses", 0)),
+	}
+
+
+static func validate_contracts_doc(doc, entrance: int) -> String:
+	if not doc is Dictionary:
+		return "invalid trade contracts"
+	if doc.is_empty():
+		return ""
+	if not _stage_ok(doc.get("stage"), entrance):
+		return "invalid trade contracts stage"
+	for key in ["overtime_signed", "overtime_settled", "auction_spent"]:
+		if not doc.get(key) is bool:
+			return "invalid trade contracts flag: " + key
+	if bool(doc["overtime_settled"]) and not bool(doc["overtime_signed"]):
+		return "invalid trade contracts: overtime settled without signing"
+	var won = doc.get("auctions_won")
+	if not (typeof(won) == TYPE_INT or typeof(won) == TYPE_FLOAT) or not is_finite(won) or won < 0 or won != floorf(won):
+		return "invalid trade contracts auctions_won"
+	if doc.has("contract_curses"):
+		var cc = doc.get("contract_curses")
+		if not (typeof(cc) == TYPE_INT or typeof(cc) == TYPE_FLOAT) or not is_finite(cc) or cc < 0 or cc != floorf(cc):
+			return "invalid trade contracts contract_curses"
+	return ""
+
+
 static func _contract_state(run) -> Dictionary:
 	if run == null:
-		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
+		return empty_contracts(0)
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.trade_contracts if "trade_contracts" in run else null
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
-		raw = {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
-		run.set_meta(CONTRACT_META, raw)
+		raw = empty_contracts(cur)
+		if "trade_contracts" in run:
+			run.trade_contracts = raw
 	return raw
 
 
@@ -383,7 +446,7 @@ static func contract_status(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.trade_contracts if "trade_contracts" in run else null
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		return {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	return {
