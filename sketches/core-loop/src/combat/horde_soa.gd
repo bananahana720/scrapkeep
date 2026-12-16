@@ -1099,10 +1099,10 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			for i in n:
 				var eb := nodes[i]
 				if is_instance_valid(eb):
+					flush_clocks_to(i, eb)
 					if eb.soa_dirty or cloak_toggled:
 						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
-					else:
-						_push_slot_to_native(native, i, eb)
+					_push_slot_to_native(native, i, eb)
 			_dirty_queue.clear()
 			_dirty_mark.fill(0)
 			_native_synced = true
@@ -1125,6 +1125,13 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 					if is_instance_valid(eb) and eb.soa_dirty:
 						_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
 	else:
+		if _native_active:
+			for i in n:
+				var eb := nodes[i]
+				if is_instance_valid(eb):
+					flush_clocks_to(i, eb)
+			_native_active = false
+		_native_synced = false
 		for i in n:
 			var eb := nodes[i]
 			if not is_instance_valid(eb):
@@ -1305,9 +1312,12 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 						var bp := eb.soa_ball_direct()
 						tbx = bp.x
 						tbz = bp.z
-					var to_b := Vector3(tbx - pos_x[i], 0.0, tbz - pos_z[i])
-					if to_b.length_squared() > 1.0:
-						var desired := to_b.normalized() * FAR_SPEED
+					var rx := tbx - pos_x[i]
+					var rz := tbz - pos_z[i]
+					var d2 := rx * rx + rz * rz
+					if d2 > 1.0:
+						var scale_d := FAR_SPEED / sqrt(d2)
+						var desired := Vector3(rx * scale_d, 0.0, rz * scale_d)
 						dx = desired.x
 						dz = desired.z
 						if horde_on:
@@ -1791,6 +1801,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 			EVT_SYNC_RATE:
 				eb.soa_sync_rate()
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+				if _step_single_batched_after_sync(native, i, eb, tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash):
+					extra_mm_dirty = true
 			EVT_LOD_DUE, EVT_CUSTOM_TARGET:
 				eb.step_lod_due(tick_dt, slot_tick)
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
@@ -1823,8 +1835,9 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				wing_state[i] = sw_st
 				last_tick[i] = slot_tick
 				manual_frame[i] = slot_tick
-				var nx := pos_x[i] + vel_x[i] * move_dt
-				var nz := pos_z[i] + vel_z[i] * move_dt
+				var next_xz := Vector2(pos_x[i] + vel_x[i] * move_dt, pos_z[i] + vel_z[i] * move_dt)
+				var nx := next_xz.x
+				var nz := next_xz.y
 				var gy: float = ground_ref.height(nx, nz)
 				var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
 				var next_y := maxf(lerpf(pos_y[i], gy + hover, minf(1.0, SWARM_CLIMB * move_dt)), gy + SWARM_HOVER)
@@ -1890,8 +1903,9 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				vel_z[i] = dz
 				last_tick[i] = slot_tick
 				manual_frame[i] = slot_tick
-				var nx := pos_x[i] + vel_x[i] * tick_dt
-				var nz := pos_z[i] + vel_z[i] * tick_dt
+				var next_xz := Vector2(pos_x[i] + vel_x[i] * tick_dt, pos_z[i] + vel_z[i] * tick_dt)
+				var nx := next_xz.x
+				var nz := next_xz.y
 				var gy: float = ground_ref.height(nx, nz)
 				var floor_y := gy + half_h[i]
 				var py := pos_y[i]
@@ -1976,3 +1990,220 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				_batches[b_idx].flush()
 				_batch_dirty[b_idx] = 0
 	return true
+
+
+func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick_dt: float,
+		slot_tick: int, horde_on: bool, player_ref: Variant, ball_pos: Vector3,
+		flow_cb: Callable, flow_live: bool, uncloaked: bool, ground_ref: Variant,
+		spatial_hash: RefCounted) -> bool:
+	var f := flags[i]
+	if (f & FLAG_BATCHED) == 0:
+		return false
+	var lt := last_tick[i]
+	if slot_tick == lt or slot_tick == manual_frame[i]:
+		return false
+	var is_far := tier[i] == EnemyBase.LodTier.FAR
+	var due := is_far or ((slot_tick + 2) & 15) == (serial[i] & 15)
+	if lt < 0:
+		due = true
+	var is_hover_far := is_far and (f & FLAG_HOVER_FAR) != 0
+	if not (((f & FLAG_CAN_FAST) != 0 or is_hover_far) and (is_far or not due)):
+		eb.step_lod_due(tick_dt, slot_tick)
+		_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+		return false
+	var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
+	var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
+	var is_sw := (f & FLAG_SWARM) != 0
+	var move_dt := elapsed if is_far else tick_dt
+	var mm_dirty := false
+	if flash[i] > 0.0:
+		_advance_batch_flash(i, eb, elapsed)
+		if batch_id[i] >= 0 and proxy_slot[i] >= 0:
+			mm_dirty = true
+		eb.soa_set_flash_raw(flash[i])
+	var dx := 0.0
+	var dz := 0.0
+	if is_far and not is_sw:
+		var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
+		if playing and eb.target != null:
+			var tbx := ball_pos.x
+			var tbz := ball_pos.z
+			if (f & FLAG_PLAYER_TARGET) == 0:
+				var bp := eb.soa_ball_direct()
+				tbx = bp.x
+				tbz = bp.z
+			var rx := tbx - pos_x[i]
+			var rz := tbz - pos_z[i]
+			var d2 := rx * rx + rz * rz
+			if d2 > 1.0:
+				var scale_d := FAR_SPEED / sqrt(d2)
+				var desired := Vector3(rx * scale_d, 0.0, rz * scale_d)
+				dx = desired.x
+				dz = desired.z
+				if horde_on:
+					if _grid_built_tick != slot_tick:
+						var pos3: PackedFloat32Array = native.call("read_positions", count)
+						if pos3.size() >= count * 3:
+							for pi in count:
+								var o3 := pi * 3
+								pos_x[pi] = pos3[o3]
+								pos_y[pi] = pos3[o3 + 1]
+								pos_z[pi] = pos3[o3 + 2]
+						_build_spatial_grid(count)
+						_grid_built_tick = slot_tick
+					if (f & FLAG_CHASER) != 0:
+						if (f & FLAG_FLANKER) == 0:
+							var stx := steer_x[i]
+							var stz := steer_z[i]
+							if (stx == 0.0 and stz == 0.0) or (slot_tick % CHASER_FAR_RANK_TICKS) == (serial[i] % CHASER_FAR_RANK_TICKS):
+								var adj := _soa_pack_approach(i, dx, dz, FAR_SPEED)
+								steer_x[i] = adj.x
+								steer_z[i] = adj.y
+								dx = adj.x
+								dz = adj.y
+							else:
+								dx = stx
+								dz = stz
+					else:
+						var adj := _soa_spaced_approach(i, desired, slot_tick)
+						dx = adj.x
+						dz = adj.z
+		if (f & FLAG_STEERS_MESH) != 0 and (dx != 0.0 or dz != 0.0):
+			var cur_yaw := yaw[i]
+			if cur_yaw == INF or ((slot_tick + serial[i]) & 3) == 0:
+				var next_yaw := atan2(-dx, -dz)
+				var mesh := eb.soa_steers_mesh()
+				if mesh != null and is_instance_valid(mesh):
+					if (f & FLAG_FLAT_PARENT) == 0 or eb.basis != Basis.IDENTITY:
+						var local_v := (eb.basis.transposed() if (f & FLAG_FLAT_PARENT) != 0 else eb.global_basis.transposed()) * Vector3(dx, 0.0, dz)
+						next_yaw = atan2(-local_v.x, -local_v.z)
+					if cur_yaw == INF:
+						cur_yaw = mesh.rotation.y
+					if absf(angle_difference(cur_yaw, next_yaw)) > 0.025:
+						yaw[i] = next_yaw
+						eb.soa_set_far_yaw(next_yaw)
+						mesh.rotation.y = next_yaw
+						var ybid := batch_id[i]
+						var yslot := proxy_slot[i]
+						if ybid >= 0 and yslot >= 0:
+							if (f & FLAG_FLAT_PARENT) != 0 and eb.basis == Basis.IDENTITY:
+								_batches[ybid].write_slot_yaw_pos(yslot, cos(next_yaw), sin(next_yaw), pos_x[i], pos_y[i], pos_z[i])
+							else:
+								_batches[ybid].write_slot_transform_deferred(yslot, eb.proxy_transform())
+							_batch_dirty[ybid] = 1
+							mm_dirty = true
+					else:
+						yaw[i] = cur_yaw
+						eb.soa_set_far_yaw(cur_yaw)
+	elif is_sw:
+		var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
+		if playing:
+			var sid := swarm_id[i]
+			var sw_st := _swarm_state[sid] if sid >= 0 else -1
+			var sw_stride := 8 if rank[i] >= 8 else 6
+			if horde_on and rank[i] >= 2 and sw_st >= 0 and sw_st != SWARM_STATE_DIVING \
+					and wing_state[i] == sw_st and ((serial[i] + slot_tick) % sw_stride) != 0:
+				dx = steer_x[i]
+				dz = steer_z[i]
+			else:
+				var sv := eb.soa_step_swarm_stride(move_dt, true)
+				dx = sv.x
+				dz = sv.z
+				steer_x[i] = dx
+				steer_z[i] = dz
+				wing_state[i] = sw_st
+	else:
+		var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
+		if playing:
+			var sv := eb.soa_step_mid_stride(move_dt)
+			dx = sv.x
+			dz = sv.z
+			steer_x[i] = dx
+			steer_z[i] = dz
+		else:
+			steer_x[i] = 0.0
+			steer_z[i] = 0.0
+	if not is_sw:
+		if (f & FLAG_CROWD_STEER) != 0:
+			dx += sep_x[i]
+			dz += sep_z[i]
+		else:
+			dx = 0.0
+			dz = 0.0
+	vel_x[i] = dx
+	vel_z[i] = dz
+	last_tick[i] = slot_tick
+	manual_frame[i] = slot_tick
+	var orig_x := pos_x[i]
+	var orig_z := pos_z[i]
+	var next_xz := Vector2(orig_x + vel_x[i] * move_dt, orig_z + vel_z[i] * move_dt)
+	var nx := next_xz.x
+	var nz := next_xz.y
+	var py := pos_y[i]
+	var vy := vel_y[i]
+	var gy: float = ground_ref.height(nx, nz)
+	if is_sw:
+		var sid := swarm_id[i]
+		var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
+		var target_y := lerpf(py, gy + hover, minf(1.0, SWARM_CLIMB * move_dt))
+		var next_y := maxf(target_y, gy + SWARM_HOVER)
+		vel_y[i] = (next_y - py) / maxf(move_dt, 0.000001)
+		vy = vel_y[i]
+		py = py + vy * move_dt
+	elif is_hover_far:
+		var gy0: float = ground_ref.height(orig_x, orig_z)
+		var diff := gy0 + WINCH_HOVER - py
+		vy = diff * WINCH_CLIMB
+		py = py + vy * (1.0 - exp(-WINCH_CLIMB * move_dt)) / WINCH_CLIMB
+	else:
+		var floor_y := gy + half_h[i]
+		if vy > 0.0 or py > floor_y + 0.05:
+			vy -= GRAVITY * move_dt
+			py += vy * move_dt
+			if py <= floor_y:
+				py = floor_y
+				vy = 0.0
+		else:
+			py = floor_y
+			vy = 0.0
+	pos_x[i] = nx
+	pos_y[i] = py
+	pos_z[i] = nz
+	vel_y[i] = vy
+	EnemyBase.soa_syncing = true
+	eb.set_notify_local_transform(false)
+	if (f & FLAG_FLAT_PARENT) != 0:
+		eb.position = Vector3(nx, py, nz)
+	else:
+		eb.global_position = Vector3(nx, py, nz)
+	eb.set_notify_local_transform(true)
+	EnemyBase.soa_syncing = false
+	if is_sw and (f & FLAG_PROXIED) == 0 and vel_x[i] * vel_x[i] + vel_z[i] * vel_z[i] > 0.25:
+		eb.rotation.y = atan2(vel_x[i], vel_z[i])
+	if (f & FLAG_HAS_MOVE_IDX) != 0 and spatial_hash != null:
+		var ncx := floori(nx * INV_CELL)
+		var ncz := floori(nz * INV_CELL)
+		if ncx != spatial_cx[i] or ncz != spatial_cz[i]:
+			spatial_cx[i] = ncx
+			spatial_cz[i] = ncz
+			spatial_hash.relocate(eb)
+	var bid := batch_id[i]
+	var pslot := proxy_slot[i]
+	if bid >= 0 and pslot >= 0:
+		if (f & FLAG_FLAT_PARENT) != 0 and ((f & FLAG_CUSTOM_PROXY_XF) == 0 or (f & FLAG_STEERS_MESH) != 0):
+			_batches[bid].write_slot_pos_only(pslot, nx, py, nz)
+		else:
+			var xf: Transform3D = eb.proxy_transform() if (f & FLAG_CUSTOM_PROXY_XF) != 0 else eb.global_transform
+			_batches[bid].write_slot_transform_deferred(pslot, xf)
+		_batch_dirty[bid] = 1
+		mm_dirty = true
+	eb.velocity = Vector3(vel_x[i], vel_y[i], vel_z[i])
+	if is_sw:
+		eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
+	else:
+		eb.soa_set_steer(Vector3(steer_x[i], 0.0, steer_z[i]))
+	eb.soa_record_step(slot_tick, elapsed, not is_far)
+	if (f & FLAG_CROWD_STEER) != 0 and is_far and horde_on and not is_sw and (f & FLAG_CHASER) == 0:
+		eb.soa_set_shoulder(Vector3(shoulder_x[i], 0.0, shoulder_z[i]), shoulder_tick[i])
+	_push_slot_to_native(native, i, eb)
+	return mm_dirty
