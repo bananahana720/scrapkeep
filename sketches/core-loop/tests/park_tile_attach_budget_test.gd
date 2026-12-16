@@ -66,8 +66,8 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 	var first: CollisionShape3D = ground.tiles[0].get_child(0)
-	t.eq("the collider stores the bounds of the baked triangles", first.shape.get_meta(ShapeBounds.BOUNDS, AABB()), ShapeBounds.vertices(_full_tile(0)))
-	t.check("a prebuilt tile carries its faces as built", (first.shape as ConcavePolygonShape3D).get_faces() == _full_tile(0) and ground._holders.all(func(h): return h == null))
+	t.eq("the collider stores the bounds of the baked heightfield", first.shape.get_meta(ShapeBounds.BOUNDS, AABB()), _tile_bounds(0))
+	t.check("a prebuilt tile carries its heights as built", first.shape is HeightMapShape3D and (first.shape as HeightMapShape3D).map_data == _full_tile(0) and ground._holders.all(func(h): return h == null))
 
 	# The prebuilt tile collides as a cold one: rays down on the wave and across cell diagonals hit the same point and normal.
 	var cold_twin := _ground()
@@ -160,22 +160,31 @@ func _ground() -> Node3D:
 	ground._next_map = ParkTerrain.MAP_TYPES.size()
 	ground.phase = ParkTerrain.Phase.ATTACHING
 	for i in ParkTerrain.TILE_COUNT:
-		var faces := _full_tile(i) if i < 2 else PackedVector3Array([Vector3(i, 0, 0), Vector3(i + 1, 0, 0), Vector3(i, 0, 1)])
-		ground._collision_tiles.append(ParkTerrain.CollisionTile.new(faces))
+		var pos := Vector3((float(i) + 0.5) * ParkTerrain.TILE_M, 0.0, 0.5 * ParkTerrain.TILE_M)
+		var tile := ParkTerrain.CollisionTile.new(ParkTerrain.TILE_SIDE, ParkTerrain.TILE_SIDE, _full_tile(i), pos, _tile_bounds(i)) if i < 2 \
+			else ParkTerrain.CollisionTile.new(2, 2, PackedFloat32Array([0.0, 0.0, 0.0, 0.0]), pos, AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 0.001, 1.0)))
+		ground._collision_tiles.append(tile)
 	return ground
 
 
-# A tile's worth of the grid's triangles (80 by 80 cells, two each), on a gentle wave.
-func _full_tile(index: int) -> PackedVector3Array:
-	var faces := PackedVector3Array()
-	var cells := ParkTerrain.TILE_CELLS
-	var step := ParkTerrain.STEP
-	var x0 := index * cells * step
-	for j in cells:
-		for i in cells:
-			var a := Vector3(x0 + i * step, sin(i * 0.3), j * step)
-			var b := Vector3(x0 + (i + 1) * step, sin((i + 1) * 0.3), j * step)
-			var c := Vector3(x0 + i * step, sin(i * 0.3), (j + 1) * step)
-			var d := Vector3(x0 + (i + 1) * step, sin((i + 1) * 0.3), (j + 1) * step)
-			faces.append_array(PackedVector3Array([a, b, c, b, d, c]))
-	return faces
+# A tile's worth of the grid's heights (81 by 81 vertices), on a gentle wave.
+func _full_tile(_index: int) -> PackedFloat32Array:
+	var side := ParkTerrain.TILE_SIDE
+	var data := PackedFloat32Array()
+	data.resize(side * side)
+	for j in side:
+		var row := j * side
+		for i in side:
+			data[row + i] = sin(i * 0.3)
+	return data
+
+
+func _tile_bounds(index: int) -> AABB:
+	var data := _full_tile(index)
+	var lo := INF
+	var hi := -INF
+	for h in data:
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	var span := float(ParkTerrain.TILE_CELLS)
+	return AABB(Vector3(-span * 0.5, lo, -span * 0.5), Vector3(span, maxf(hi - lo, 0.001), span))
