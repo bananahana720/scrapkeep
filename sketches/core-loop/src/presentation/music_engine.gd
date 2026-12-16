@@ -690,6 +690,8 @@ func _sample_parameters() -> void:
 		_bar_speeds.append(float(parameters.speed))
 		if _bar_speeds.size() > PARAMETER_SAMPLES_PER_BAR:
 			_bar_speeds.pop_front()
+	else:
+		_bar_speeds.clear()
 	set_pressure(float(parameters.get("threat", 0.0)))
 	parameter_sample_count += 1
 	parameter_sample_log.append({"at": clock, "step": _parameter_step, "values": parameters.duplicate()})
@@ -725,6 +727,7 @@ func parameters_run_started() -> void:
 	parameter_committed_danger_floor = 0.0
 	parameter_committed_values.erase("armour")
 	parameters.erase("armour")
+	_bar_speeds.clear()
 
 
 func parameters_arena_entered() -> void:
@@ -2039,7 +2042,7 @@ func _floor() -> float:
 func _commit_parameters() -> void:
 	var previous := _targets.duplicate()
 	parameter_committed_values = parameters.duplicate()
-	if parameter_committed_values.has("speed"):
+	if parameter_committed_values.has("speed") and not _bar_speeds.is_empty():
 		# The band's drums ride the bar's speed, so one collision at a commit cannot drop them for a phrase.
 		var total := 0.0
 		for speed in _bar_speeds:
