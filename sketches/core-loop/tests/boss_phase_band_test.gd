@@ -8,6 +8,7 @@ const T := preload("res://tests/support/t.gd")
 # Brindle's band moves to a heavier anthem at his phase changes: the heavy one at phase 2 on the
 # next downbeat, the heavier one at phase 3 after the hype drop's two-second riser. The pack
 # playing keeps playing until the new one enters and then fades, so the band never falls silent.
+# Phase 4 names the heavier anthem again, and it carries on without starting over.
 #
 # Driven through the real seams (flow.enter_boss, boss.jump_to_phase) and the real mix
 # (audio._pump), one frame's worth of samples at a time at 60, 90 and 120 Hz. The Oggs are
@@ -63,6 +64,20 @@ func _fight(hz: int) -> void:
 		t.check("%d Hz: the band never falls silent through phase %d" % [hz, step[0]], gap <= MAX_GAP_MS, "longest silence %.0f ms" % gap)
 		var still := old.filter(func(v): return v.gain > 0.0)
 		t.check("%d Hz: the old anthem has faded out once the new one plays" % hz, not old.is_empty() and still.is_empty(), "%d of %d old stems still sound" % [still.size(), old.size()])
+	var ace = _audio.ace
+	var drums = _stem(ace, "drums")
+	var from_pos: int = drums.pos if drums != null else -1
+	var from_clock: int = ace.clock
+	game.boss.jump_to_phase(4)
+	_audio._flush_flow()
+	var gap := _hold(frame, HOLD_S)
+	t.check("%d Hz: phase 4 keeps the heavier anthem" % hz, _pack() == "anthem_brindle_heavier", _pack())
+	t.check("%d Hz: the band never falls silent through phase 4" % hz, gap <= MAX_GAP_MS, "longest silence %.0f ms" % gap)
+	var expected: int = from_pos + ace.clock - from_clock
+	if drums != null and drums.loop and expected >= drums.count:
+		expected = drums.loop_offset + expected - drums.count
+	t.check("%d Hz: the heavier anthem carries on from where it was" % hz, drums != null and _audio.ace == ace and _stem(ace, "drums") == drums and drums.pos == expected,
+		"drums at %d, %d if it had carried on" % [drums.pos if drums != null else -1, expected])
 	game.queue_free()
 	await process_frame
 
@@ -81,6 +96,13 @@ func _hold(frame: int, seconds: float) -> float:
 		run = run + frames if peak < SILENT else 0
 		longest = maxi(longest, run)
 	return longest * 1000.0 / 44100.0
+
+
+func _stem(ace, stem: String):
+	for v in ace.voices:
+		if v.stem == stem:
+			return v
+	return null
 
 
 func _pack() -> String:
