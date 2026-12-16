@@ -70,6 +70,14 @@ export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   const problems = uncoveredFiles({ files, include, exclude }).map(
     (file) => `${file} is opened by the game but no include_filter pattern covers it`,
   );
+  // Names built at runtime (baked terrain regions listed in a JSON) never appear as literals.
+  const opened = new Set(files);
+  const shipped = projectFiles.filter(
+    (file) =>
+      file.startsWith("assets/") && path.extname(file).toLowerCase() === ".bin" && !opened.has(file),
+  );
+  for (const file of uncoveredFiles({ files: shipped, include, exclude }))
+    problems.push(`${file} is baked data under assets/ but no include_filter pattern covers it`);
   for (const text of unresolved) problems.push(`${text} names no file in the project`);
   if (files.length === 0) problems.push("no raw data file found: the scan matched nothing");
   return { problems, files };
@@ -79,7 +87,7 @@ if (isMain(import.meta.url)) {
   const sketch = path.join(REPO_ROOT, "sketches/core-loop");
   const presets = process.argv.includes("--preset")
     ? [process.argv[process.argv.indexOf("--preset") + 1]]
-    : ["Linux x64", "Linux x64 proof"];
+    : ["Linux x64", "Linux x64 proof", "macOS"];
   const text = readFileSync(path.join(sketch, "export_presets.cfg"), "utf8");
   let bad = 0;
   for (const presetName of presets) {
