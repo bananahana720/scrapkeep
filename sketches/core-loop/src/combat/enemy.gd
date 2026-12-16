@@ -1909,7 +1909,7 @@ func _notification(what: int) -> void:
 			_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
-		_flat_parent = p != null and (not (p is Node3D) or (p as Node3D).global_transform == Transform3D.IDENTITY)
+		_flat_parent = p != null and (not (p is Node3D) or ((p as Node3D).is_inside_tree() and (p as Node3D).global_transform == Transform3D.IDENTITY))
 		soa_dirty = true
 	elif what == NOTIFICATION_EXIT_TREE:
 		_flat_parent = false
