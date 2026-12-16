@@ -283,14 +283,18 @@ func stop(ramp := STOP_RAMP) -> void:
 	events_log.append(["stop", clock, ""])
 
 
-# The pack playing before this one keeps sounding until this pack's first section begins, then
-# fades out over at least ramp.
+# The pack playing before this one, with any voices it still held, keeps sounding until this
+# pack's first section begins, then fades out over at least ramp.
 func take_over(from, ramp: int) -> void:
+	var held: Array = from._held.duplicate()
+	from._held.clear()
 	var live: Array = from.voices.duplicate()
 	from.voices.clear()
 	from.stop(ramp)
-	fading.append_array(from.fading)
-	for v: Voice in live:
+	for v: Voice in from.fading:
+		if not v in held:
+			fading.append(v)
+	for v: Voice in held + live:
 		if not v in fading:
 			_held.append(v)
 			fading.append(v)
@@ -679,6 +683,9 @@ func advance(n: int) -> void:
 func render(n: int) -> PackedVector2Array:
 	var t0 := Time.get_ticks_usec()
 	out.resize(n)
+	# Held voices wait only on an entry; with none pending they let go.
+	if not _held.is_empty() and pending.is_empty():
+		_release_held(_held_ramp)
 	var done := 0
 	while done < n:
 		while not actions.is_empty() and int(actions[0]["at"]) <= clock:
