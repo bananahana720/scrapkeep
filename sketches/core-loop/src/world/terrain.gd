@@ -218,6 +218,17 @@ func build(parent: Node3D, threaded_first := false) -> void:
 				_build_park_stage(i, true)
 			else:
 				_build_stage(i)
+	_prewarm_next_park()
+
+
+func _prewarm_next_park() -> void:
+	var free_slot := _render_owner.find(-1)
+	if free_slot < 0:
+		return
+	for i in range(stage, maps.size()):
+		if _is_park[i]:
+			ParkTerrain.prewarm_render(_render[free_slot], String(maps[i].title))
+			return
 
 
 func is_built(index: int) -> bool:
