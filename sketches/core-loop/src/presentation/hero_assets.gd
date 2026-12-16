@@ -214,10 +214,11 @@ func setup(ctx_ref) -> void:
 	if ctx != null and ctx.get("profile") != null:
 		profile = ctx.get("profile")
 	name = "HeroAssets"
+	# Pilot events first: _connect_pilot_events skips when any reaction connection exists.
+	_connect_pilot_events()
 	if ctx != null:
 		_disconnect_tree_fallback()
 		_connect_target_hosts()
-	_connect_pilot_events()
 	_connect_shell_events()
 	_prewarm_strokes_in_time()
 	_dress_bay.call_deferred()
