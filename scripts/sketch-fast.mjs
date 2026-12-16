@@ -165,6 +165,12 @@ export const NODE_PATH_RULES = [
       /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/palette_gd\.py|tools\/icons\/)/,
     tests: ["scripts/palette-gd.test.mjs"],
   },
+  {
+    name: "music checks",
+    match:
+      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check))(_test)?\.py$/,
+    tests: ["scripts/music-checks.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {

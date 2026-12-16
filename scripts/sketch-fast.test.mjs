@@ -1174,6 +1174,13 @@ test("splitBatch gives each test its own output and names a cut-off test", () =>
   assert.deepEqual(split.rest, ["tests/c.gd"]);
 });
 
+test("nodeTestsForPaths: a music checker or its test runs the music check tests", () => {
+  assert.deepEqual(nodeTestsForPaths(["tools/ace/key_check.py", "design-v3/score/check_mix_test.py"]), [
+    "scripts/music-checks.test.mjs",
+  ]);
+  assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
+});
+
 test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault check, other sketch paths do not", () => {
   assert.deepEqual(nodeTestsForPaths(["assets/models/park/props/dam/cable_drum_a_lod2.glb"]), [
     "scripts/budget-audit.test.mjs",
