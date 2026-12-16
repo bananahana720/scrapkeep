@@ -3762,7 +3762,7 @@ func phase_music(phase: int) -> Dictionary:
 	_phase_music_done = phase
 	if PhaseMusic.is_final(phase):
 		var plan := PhaseMusic.final_plan(boss, pack_available)
-		if plan["track"] == "":
+		if plan["track"] == "" or _band_plays(plan["track"]):
 			return {}
 		var when := PhaseMusic.drop_plan(engine.clock, _next_bar(), _bar_len(), Harmony.RATE)
 		if plan["hype"]:
@@ -3775,12 +3775,16 @@ func phase_music(phase: int) -> Dictionary:
 			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", int(when["drop"]), Harmony.ratio(float(lift))])
 		return {"track": plan["track"], "hype": plan["hype"], "at": when["drop"], "lift_semitones": lift}
 	var track := PhaseMusic.track_for_phase(boss, phase, pack_available)
-	if track == "" or not pack_available.call(track):
+	if track == "" or not pack_available.call(track) or _band_plays(track):
 		return {}
 	var at := _next_bar()
 	_ace_named(track, at, true)
 	_log_cue(["boss_phase_music", track, "bar", at, 1.0])
 	return {"track": track, "hype": false, "at": at}
+
+
+func _band_plays(id: String) -> bool:
+	return ace_playing() and _ace_from == MusicRows.resolve_manifest(MusicRows.take_manifest(id))
 
 
 func _champion_joined(enemy: Node3D) -> void:
