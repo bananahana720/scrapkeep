@@ -316,6 +316,7 @@ const _BAND_FULL := 2
 
 static var _bake_task := -1
 static var _bake_workers := 0
+static var _bake_prepared := false
 static var _baked := false
 static var _rest_task := -1
 static var _opening_task := -1
@@ -327,6 +328,7 @@ static func reset_for_tests() -> void:
 	_reset_bakes()
 	_baked = false
 	_bake_workers = 0
+	_bake_prepared = false
 	_band_scope = _BAND_NONE
 	_band_want = _BAND_NONE
 	_cannon_streams.clear()
@@ -474,17 +476,19 @@ func _start_bake(force_parallel := false) -> void:
 	if _bake_task >= 0 and _bake_workers < workers:
 		_reset_bank_task(true)
 	if _bake_task < 0 and not _bank_ready():
+		var want_prepare := bakes_ahead and not ace_verified()
 		var jobs: Array[Callable] = []
-		if bakes_ahead and not ace_verified():
+		if want_prepare:
 			jobs = MusicEngine.prepare_jobs()
 		jobs.append_array(SfxBank.bake_jobs(_sound_ids()))
 		_baked = jobs.is_empty()
 		if not _baked:
 			_bake_workers = workers
+			_bake_prepared = want_prepare
 			SfxBank.begin_worker_phase()
 			Synth.begin_worker_phase()
 			_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs, true), jobs.size(), workers, true, "sound bank")
-	if bakes_ahead and not ace_verified():
+	if bakes_ahead and not ace_verified() and (_bake_prepared or MusicEngine.is_prepared()):
 		_start_opening(2)
 
 
@@ -496,6 +500,7 @@ static func _reset_bank_task(cancel := false) -> void:
 		WorkerThreadPool.wait_for_group_task_completion(_bake_task)
 		_bake_task = -1
 		_bake_workers = 0
+		_bake_prepared = false
 		SfxBank.end_worker_phase()
 		Synth.end_worker_phase()
 		_baked = not SfxBank.bake_cancel and not cancel
@@ -715,6 +720,9 @@ func _ensure_full_band_bakes() -> void:
 func bake_now() -> void:
 	_start_bake(true)
 	_reset_bank_task()
+	if not _bank_ready() and not SfxBank.bake_cancel:
+		_start_bake(true)
+		_reset_bank_task()
 	_on_ready()
 
 
