@@ -1231,9 +1231,20 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	if dress.has("skyline"):
 		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
 	if dress.has("keel_banks"):
-		var rig := parent.get_parent().find_child("IsleRig", true, false)
+		var stage_root: Node = parent.get_parent()
+		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
 			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+		else:
+			var rows := stage_root.get_node_or_null("ParkRows")
+			if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
+				var attach_keel := func() -> void:
+					if not is_instance_valid(stage_root) or not is_instance_valid(state):
+						return
+					var deferred_rig := stage_root.find_child("IsleRig", true, false)
+					if deferred_rig != null:
+						deferred_rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_tramways(root, state, map, ground, dress)
