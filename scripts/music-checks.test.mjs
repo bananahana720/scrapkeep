@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const sketch = fileURLToPath(new URL("../sketches/core-loop/", import.meta.url));
-// The music tools run in the ACE-Step venv (scripts/music/mx); system python3 usually lacks NumPy.
+// quirk: system python3 usually lacks NumPy, so the music tools run in the ACE-Step venv as scripts/music/mx does.
 const python = [
   path.join(os.homedir(), ".local/share/ACE-Step-1.5/.venv/bin/python"),
   "python3",
