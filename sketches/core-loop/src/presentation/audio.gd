@@ -2043,11 +2043,18 @@ func ace_playing() -> bool:
 
 
 # Applies the run's queued flow changes, then renders frames of music, in the order a frame does;
-# for callers without live output that drive the transport themselves.
+# for callers without live output that drive the transport themselves. With live output the live
+# pump owns the transport, so this refuses.
 func advance_music(frames: int) -> void:
+	if live_output:
+		push_error("advance_music: live output owns the music transport")
+		return
 	_flush_flow()
-	if frames > 0:
-		_pump(frames)
+	var left := frames
+	while left > 0:
+		var chunk := mini(left, 4096)
+		_pump(chunk)
+		left -= chunk
 
 
 func _answer_release() -> void:
