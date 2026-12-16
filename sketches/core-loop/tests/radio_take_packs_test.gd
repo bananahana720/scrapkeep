@@ -5,9 +5,9 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A radio take sounds as itself: with the recorded music on, a take put on the air plays its own
-# pack, never its parent record's pack and never the synth band, whatever the parent's source.
-# One take under a menu record and one under a boss record, on the real game at the title.
+# A radio take sounds as itself: with the recorded music on, every catalogue take put on the air
+# plays its own pack, never its parent record's pack and never the synth band, whatever the
+# parent's source (zone, lounge, miniboss, Warden, boss or menu), on the real game at the title.
 # Needs the take Oggs (gitignored); without them it is skipped.
 
 var _t := T.new("radio_take_packs_test")
@@ -31,9 +31,19 @@ func _run() -> void:
 		quit(_t.verdict())
 		return
 	_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
-	for id in ["take-lights-on-late-set", "take-brindle-afterburner"]:
-		_t.check("%s goes on the air" % id, audio.radio_play(id, RadioTakes.record_of(id)))
-		_t.eq("%s plays its own pack" % id, _sounding(audio), id)
+	var ids := RadioTakes.take_ids()
+	var off_air := []
+	var wrong := []
+	for id in ids:
+		if not audio.radio_play(id, RadioTakes.record_of(id)):
+			off_air.append(id)
+			continue
+		var heard := _sounding(audio)
+		if heard != id:
+			wrong.append("%s plays %s" % [id, heard])
+	_t.eq("the catalogue holds 81 takes", ids.size(), 81)
+	_t.eq("every take goes on the air", off_air, [])
+	_t.eq("every take plays its own pack", wrong, [])
 	quit(_t.verdict())
 
 
