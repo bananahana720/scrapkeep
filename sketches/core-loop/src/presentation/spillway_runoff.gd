@@ -24,6 +24,8 @@ func bind(ctx, stage: int) -> void:
 		if is_instance_valid(_works) and _works.has_signal("item_built") and not _works.item_built.is_connected(_on_contraption_built):
 			_works.item_built.connect(_on_contraption_built)
 	_dress_glaze()
+	if is_instance_valid(_works) and _works.get_node_or_null("GlazeSheen") == null and not _works.child_entered_tree.is_connected(_on_works_child):
+		_works.child_entered_tree.connect(_on_works_child)
 	var natural = world.event_families.get("natural")
 	if natural != null and not natural.child_entered_tree.is_connected(_flood):
 		natural.child_entered_tree.connect(_flood, CONNECT_DEFERRED)
@@ -33,6 +35,11 @@ func bind(ctx, stage: int) -> void:
 		sheet.hide()
 	_flowing.clear()
 	set_process(false)
+
+
+func _on_works_child(node: Node) -> void:
+	if node.name == "GlazeSheen":
+		_dress_glaze()
 
 
 # The glaze marks the two accelerating strips. Its limits come directly

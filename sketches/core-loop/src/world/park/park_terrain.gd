@@ -6,6 +6,7 @@ signal built
 static var draw_regions := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -442,6 +443,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	if threaded:
 		phase = Phase.LOADING
 		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
+		BuildBudget.mark_priority(1)
 		set_process(true)
 	else:
 		_load_state(_build)
@@ -540,8 +542,16 @@ func _process(_delta: float) -> void:
 		frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)
 	_last_frame_usec = t0
 	var was := phase
+	var active_before := was == Phase.LOADING or was == Phase.BUILDING or was == Phase.ATTACHING
+	if active_before:
+		BuildBudget.mark_priority(1)
 	_pump()
 	var spent := Time.get_ticks_usec() - t0
+	var active_after := phase == Phase.LOADING or phase == Phase.BUILDING or phase == Phase.ATTACHING
+	if active_before or active_after:
+		BuildBudget.record(spent)
+		if active_after:
+			BuildBudget.mark_priority(1)
 	if spent > slowest_usec:
 		slowest_usec = spent
 		slowest_step = "%s region %d map %d tile %d" % [Phase.keys()[was], _next_region, _next_map, _next_tile]

@@ -1596,6 +1596,113 @@ func mount_weapon(pod: Node3D, pilot: String) -> Node3D:
 	return weapon
 
 
+func shell_warm_paths_for(pilot: String = "runner_gunner") -> Array[String]:
+	var paths := _assets()
+	var out: Array[String] = []
+	for path in shell_layers(pilot, "", paths):
+		if path != "" and not out.has(path) and ResourceLoader.exists(path):
+			out.append(path)
+	var weapon := String(WEAPONS.get(pilot, ""))
+	if weapon != "" and not out.has(weapon) and ResourceLoader.exists(weapon):
+		out.append(weapon)
+	for look_path in BallLooks.warm_paths(ball_look()):
+		if not out.has(look_path):
+			out.append(look_path)
+	return out
+
+
+func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_mode := "both") -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var look := ball_look()
+	if step_index == 0 and part_mode == "cockpit":
+		if BallLooks.PLATED.has(look):
+			var croot := Node3D.new()
+			croot.name = "HeroShellWarmRoll_0_cockpit"
+			PilotGearKit.mount_cockpit_rig(croot, Palette.ARC)
+			InkOutline.apply(croot, "pilot")
+			BallLooks.ride(look, croot)
+			out.append(croot)
+		return out
+	var paths := _assets()
+	var layers := shell_layers(pilot, "", paths)
+	if step_index < 0 or step_index >= layers.size() or layers[step_index] == "":
+		return out
+	var scene := _addon(layers[step_index])
+	if scene == null:
+		return out
+	var parts := _split(scene)
+	if parts.is_empty():
+		return out
+	var core: Node3D = parts.core
+	var pod: Node3D = parts.pod
+	var roll := Node3D.new()
+	roll.name = "HeroShellWarmRoll_%d_%s" % [step_index, part_mode]
+	var keep: Array[Node3D] = []
+	if step_index == 0:
+		if part_mode == "core":
+			BallLooks.replate(look, core)
+			paint(core, {})
+			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
+			BallLooks.dress(look, rec)
+			InkOutline.apply(core, "pilot")
+			pod.free()
+			keep = [core]
+		elif part_mode == "pod":
+			BallLooks.furnish(look, pod)
+			mount_weapon(pod, pilot)
+			paint(pod, {})
+			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
+			BallLooks.dress(look, rec)
+			InkOutline.apply(pod, "pilot")
+			core.free()
+			keep = [pod]
+		else:
+			BallLooks.replate(look, core)
+			BallLooks.furnish(look, pod)
+			mount_weapon(pod, pilot)
+			paint(core, {})
+			paint(pod, {})
+			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
+			BallLooks.dress(look, rec)
+			if BallLooks.PLATED.has(look):
+				PilotGearKit.mount_cockpit_rig(pod, Palette.ARC)
+			InkOutline.apply(core, "pilot")
+			InkOutline.apply(pod, "pilot")
+			keep = [core, pod]
+	else:
+		var n: int = HEFT_LAYERS[step_index - 1]
+		BallLooks.replate(look, core, n)
+		BallLooks.strip(look, pod)
+		paint(core, {})
+		paint(pod, {})
+		InkOutline.apply(core, "pilot")
+		InkOutline.apply(pod, "pilot")
+		keep = [core, pod]
+	for part in keep:
+		if part.get_parent() != null:
+			part.get_parent().remove_child(part)
+		for sub in part.find_children("*", "Node3D", true, false):
+			(sub as Node3D).visible = true
+		roll.add_child(part)
+	BallLooks.ride(look, roll)
+	out.append(roll)
+	return out
+
+
+static func shell_warm_paths(pilot: String = "runner_gunner") -> Array[String]:
+	var ha := new()
+	var out := ha.shell_warm_paths_for(pilot)
+	ha.free()
+	return out
+
+
+static func warm_shell_step(pilot: String = "runner_gunner", step_index := 0, part_mode := "both") -> Array[Node3D]:
+	var ha := new()
+	var out := ha.warm_shell_step_for(pilot, step_index, part_mode)
+	ha.free()
+	return out
+
+
 static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var ha := new()
@@ -2669,29 +2776,34 @@ func warm_chunk_batch_view() -> MultiMeshInstance3D:
 	return views[0] if not views.is_empty() else null
 
 
+func warm_chunk_batch_views_for(band_index: int) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	if band_index < 0 or band_index >= CHUNK_BANDS.size():
+		return out
+	var band: Array = CHUNK_BANDS[band_index]
+	for sub in 3:
+		var key := "chunk_%s_%d" % [band[1], sub]
+		var source_mesh := mesh_named(CHUNKS_PATH, key)
+		if source_mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _chunk_batch_template(key, source_mesh)
+		mm.instance_count = 1
+		mm.visible_instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var mm_node := MultiMeshInstance3D.new()
+		mm_node.name = "HeroChunksWarm_" + key
+		mm_node.multimesh = mm
+		mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(mm_node)
+	return out
+
+
 func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
-	var seen := {}
-	for band in CHUNK_BANDS:
-		for sub in 3:
-			var key := "chunk_%s_%d" % [band[1], sub]
-			if seen.has(key):
-				continue
-			seen[key] = true
-			var source_mesh := mesh_named(CHUNKS_PATH, key)
-			if source_mesh == null:
-				continue
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = _chunk_batch_template(key, source_mesh)
-			mm.instance_count = 1
-			mm.visible_instance_count = 1
-			mm.set_instance_transform(0, Transform3D.IDENTITY)
-			var mm_node := MultiMeshInstance3D.new()
-			mm_node.name = "HeroChunksWarm_" + key
-			mm_node.multimesh = mm
-			mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			out.append(mm_node)
+	for band_index in CHUNK_BANDS.size():
+		out.append_array(warm_chunk_batch_views_for(band_index))
 	return out
 
 

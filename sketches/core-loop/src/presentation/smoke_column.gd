@@ -63,7 +63,23 @@ void fragment() {
 }
 """
 
+const COLUMN_SHADER_META := "_smoke_column_shader"
+const CARD_SHADER_META := "_smoke_card_shader"
+
 var home := Vector3.ZERO
+
+
+static func _cached_shader(meta_key: String, source: String) -> Shader:
+	var loop := Engine.get_main_loop()
+	if loop != null and loop.has_meta(meta_key):
+		var cached: Variant = loop.get_meta(meta_key)
+		if cached is Shader:
+			return cached as Shader
+	var shader := Shader.new()
+	shader.code = source
+	if loop != null:
+		loop.set_meta(meta_key, shader)
+	return shader
 var radius := 0.0
 var view: MeshInstance3D
 var card: MeshInstance3D
@@ -96,8 +112,7 @@ func _build() -> void:
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.mesh = column_mesh()
 	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = SHADER
+	material.shader = _cached_shader(COLUMN_SHADER_META, SHADER)
 	material.set_shader_parameter("drift_s", DRIFT_S)
 	material.render_priority = COLUMN_PRIORITY
 	view.material_override = material
@@ -131,8 +146,7 @@ func _build_card(map, height: Callable, edge: float) -> void:
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	card.mesh = far_card_mesh(size)
 	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = CARD_SHADER
+	material.shader = _cached_shader(CARD_SHADER_META, CARD_SHADER)
 	material.render_priority = CARD_PRIORITY
 	card.material_override = material
 	add_child(card)

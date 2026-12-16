@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -914,7 +915,12 @@ class ParkBuild extends Node:
 		skip_frame = -1
 		if not active_stage and (ctx == null or not ctx.calm) and flow != null and not flow.can_prepare_stage():
 			return
-		if not pass_.step(false):
+		if not active_stage and (BuildBudget.priority_active() or not BuildBudget.has_room()):
+			return
+		var t0 := Time.get_ticks_usec()
+		var more: bool = pass_.step(false)
+		BuildBudget.record(Time.get_ticks_usec() - t0)
+		if not more:
 			finish()
 
 	func finish() -> void:
@@ -1456,11 +1462,12 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	material.albedo_color = tint
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
-	var pbr_kind := "sluice_iron" if label in ["CopperValves", "CablesAndGyros", "CableCars"] else "dam_concrete"
-	_apply_w1_pbr(material, pbr_kind, 16.0 if pbr_kind == "dam_concrete" else 6.5, 0.0)
-	if material.albedo_texture == null:
-		material.albedo_texture = Palette.look_texture("sandstone-strata")
-		material.uv1_scale = Vector3.ONE / 6.0
+	if label != "WaterMist":
+		var pbr_kind := "sluice_iron" if label in ["CopperValves", "CablesAndGyros", "CableCars"] else "dam_concrete"
+		_apply_w1_pbr(material, pbr_kind, 16.0 if pbr_kind == "dam_concrete" else 6.5, 0.0)
+		if material.albedo_texture == null:
+			material.albedo_texture = Palette.look_texture("sandstone-strata")
+			material.uv1_scale = Vector3.ONE / 6.0
 	var source := mesh.surface_get_arrays(0)
 	var source_vertices: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
 	var source_normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
@@ -1493,10 +1500,15 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var view := MeshInstance3D.new()
 	view.name = label
-	var importer := ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	importer.generate_lods(60.0, 0.0, [])
-	view.mesh = importer.get_mesh()
+	if label == "WaterMist":
+		var direct := ArrayMesh.new()
+		direct.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		view.mesh = direct
+	else:
+		var importer := ImporterMesh.new()
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		importer.generate_lods(60.0, 0.0, [])
+		view.mesh = importer.get_mesh()
 	view.material_override = material
 	if label == "SandstoneShoulders":
 		view.material_override = Palette.rock_material()

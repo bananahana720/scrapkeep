@@ -591,7 +591,7 @@ func _clear_live_props() -> void:
 	_pools.clear()
 
 
-static func warm_views(holder: Node3D) -> void:
+static func warm_paths() -> Array[String]:
 	var paths: Array[String] = [
 		"res://assets/models/consumables/cons_drop_cradle.glb",
 		"res://assets/models/consumables/cons_anchor_flare.glb",
@@ -608,9 +608,18 @@ static func warm_views(holder: Node3D) -> void:
 	for p in RELIC_VFX_MODELS.values():
 		if not paths.has(String(p)):
 			paths.append(String(p))
-	for path in paths:
-		if not ResourceLoader.exists(path):
-			continue
-		var inst := instantiate_prop(path, "WarmProp", true)
-		if inst != null:
-			holder.add_child(inst)
+	return paths
+
+
+static func warm_one(holder: Node3D, path: String) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var inst := instantiate_prop(path, "WarmProp", true)
+	if inst != null:
+		holder.add_child(inst)
+	return inst
+
+
+static func warm_views(holder: Node3D) -> void:
+	for path in warm_paths():
+		warm_one(holder, path)

@@ -469,9 +469,10 @@ static func _bake_stingers() -> void:
 	for id in SfxBank.STINGER_BEATS:
 		if SfxBank.bake_cancel:
 			return
+		SfxBank.samples_at(id, Harmony.STEP, 0)
 		if SfxBank.file_backed(id):
 			SfxBank.samples_at(id, Harmony.BOSS_STEP, 0)
-	for step in [Harmony.BOSS_STEP, PHASE3_STEP]:
+	for step in [Harmony.STEP, Harmony.BOSS_STEP, PHASE3_STEP]:
 		if SfxBank.bake_cancel:
 			return
 		SfxBank.samples_at("build_riser", step)
