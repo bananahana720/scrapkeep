@@ -2834,7 +2834,10 @@ func wire_optional() -> void:
 			var stage := _ace_arrival_stage
 			_ace_arrival_stage = 0
 			_ace_arrival_at = -1
-			_ace_stage(stage, engine.next_bar(), true))
+			_ace_stage(stage, engine.next_bar(), true)
+		# The band's pack for the fight is settled now: the engine's fight starts where its pivot ends.
+		if ace_playing() and ace.pending.get("section", "") == "pivot":
+			engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot")))
 	_listen_optional(events, "boss_arena_entered", func():
 		_read_ahead_phases(_boss_track())
 		_boss_phase = 1
