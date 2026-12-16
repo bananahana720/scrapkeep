@@ -1680,7 +1680,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		var won := bool(source.get("won", true))
 		engine.schedule_mode(engine.clock, MusicEngine.IDLE)
 		engine.menu_theme(source["pack"], won, engine.clock)
-		_ace_named(source["pack"], engine.clock, false, won)
+		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), engine.clock, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
 		_ensure_full_band_bakes()
@@ -1894,7 +1894,7 @@ func _ace_named(id: String, at: int, boss := false, won := true) -> void:
 	_on_title = false
 	_ace_arrival_stage = 0
 	_ace_arrival_at = -1
-	var manifest: String = MusicRows.resolve(id)["ace_manifest"]
+	var manifest := MusicRows.resolve_manifest(MusicRows.take_manifest(id))
 	var keep := manifest == _ace_from and ace_playing() and ace.mode == "menu"
 	_select_ace_manifest(manifest)
 	if ace_ready():
