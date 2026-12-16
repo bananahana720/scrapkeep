@@ -615,7 +615,7 @@ func _park_step_live(state: Dictionary, delta: float, ball: Vector3, velocity: V
 				return
 		elif _park_collapsing(state) and not _park_clear(state, ball, velocity, ctx):
 			return
-	var step_ctx := ctx.duplicate(true)
+	var step_ctx := ctx.duplicate(false)
 	step_ctx.delta_s = dt
 	step_ctx.rise_s = state.rise_s
 	_park_hook("step", state, step_ctx)
@@ -688,9 +688,13 @@ func _park_hook(action: String, state: Dictionary, context: Dictionary) -> void:
 	var family: String = "weather" if state.weather else state.row.family
 	var handler: Callable = _park_families.get(family, Callable())
 	if handler.is_valid():
-		var ctx := context.duplicate(true)
-		ctx.at = _park_at(state)
-		handler.call(action, state.row.duplicate(true), ctx)
+		if action == "step":
+			context.at = _park_at(state)
+			handler.call(action, state.row, context)
+		else:
+			var ctx := context.duplicate(false)
+			ctx.at = _park_at(state)
+			handler.call(action, state.row.duplicate(true), ctx)
 
 
 func _park_at(state: Dictionary) -> Vector3:

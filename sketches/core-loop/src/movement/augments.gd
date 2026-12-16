@@ -36,8 +36,10 @@ const AIM_REACH := 1
 const AIM_ASSIST := 2
 const AIM_BODY := 3
 const AIM_CAST := 90.0
-const ASSIST_RINGS := [0.34, 0.67, 1.0]
-const ASSIST_SPOKES := 16
+const ASSIST_RINGS := [0.34, 0.85]
+const ASSIST_SPOKES := 8
+const _ASSIST_COS: Array[float] = [1.0, 0.70710678, 0.0, -0.70710678, -1.0, -0.70710678, 0.0, 0.70710678]
+const _ASSIST_SIN: Array[float] = [0.0, 0.70710678, 1.0, 0.70710678, 0.0, -0.70710678, -1.0, -0.70710678]
 const WORLD_MASK := 1
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
@@ -389,21 +391,22 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 		side = forward.cross(Vector3.RIGHT)
 	side = side.normalized()
 	var up := side.cross(forward).normalized()
+	var cast_len := minf(AIM_CAST, from.distance_to(ball) + reach + 1.0)
+	var reach_sq := reach * reach
 	var sweep := PhysicsRayQueryParameters3D.create(from, from, WORLD_MASK)
 	for ring in ASSIST_RINGS:
 		var spread := tan(deg_to_rad(assist_deg * float(ring)))
 		var best := {}
-		var nearest := INF
+		var nearest_sq := reach_sq
 		for i in ASSIST_SPOKES:
-			var spin := TAU * float(i) / float(ASSIST_SPOKES)
-			var dir := (forward + (side * cos(spin) + up * sin(spin)) * spread).normalized()
-			sweep.to = from + dir * AIM_CAST
+			var dir := (forward + (side * _ASSIST_COS[i] + up * _ASSIST_SIN[i]) * spread).normalized()
+			sweep.to = from + dir * cast_len
 			var hit := space.intersect_ray(sweep)
 			if hit.is_empty():
 				continue
-			var gap: float = (hit["position"] as Vector3).distance_to(ball)
-			if gap <= reach and gap < nearest and _can_hook(hit, walkable):
-				nearest = gap
+			var gap_sq: float = (hit["position"] as Vector3).distance_squared_to(ball)
+			if gap_sq <= nearest_sq and _can_hook(hit, walkable):
+				nearest_sq = gap_sq
 				best = hit
 		if not best.is_empty():
 			return _world_aim(AIM_ASSIST, best)

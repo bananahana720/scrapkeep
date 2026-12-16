@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "horde_stepper_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+linux.debug.x86_64 = "res://native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so"
+linux.release.x86_64 = "res://native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so"
+macos.debug = "res://native/horde_stepper/bin/libhorde_stepper.macos.template_release.universal.dylib"
+macos.release = "res://native/horde_stepper/bin/libhorde_stepper.macos.template_release.universal.dylib"
