@@ -172,6 +172,7 @@ var parameter_sample_log: Array[Dictionary] = []
 var parameter_layer_log: Array[Dictionary] = []
 var parameter_layer_reads := {}
 var _parameter_step := 0
+var _bar_speeds: Array[float] = []
 var _parameter_phrase_due := false
 var _parameter_danger := ""
 var _parameter_danger_floor := 0.0
@@ -672,6 +673,7 @@ func set_parameter_source(source: Callable) -> void:
 	_parameter_step = 0
 	parameters.clear()
 	parameter_committed_values.clear()
+	_bar_speeds.clear()
 
 
 func _sample_parameters() -> void:
@@ -684,6 +686,10 @@ func _sample_parameters() -> void:
 		if not is_finite(value) or value < 0.0 or value > 1.0:
 			parameter_clamps += 1
 		parameters[id] = clampf(value, 0.0, 1.0) if is_finite(value) else 0.0
+	if parameters.has("speed"):
+		_bar_speeds.append(float(parameters.speed))
+		if _bar_speeds.size() > PARAMETER_SAMPLES_PER_BAR:
+			_bar_speeds.pop_front()
 	set_pressure(float(parameters.get("threat", 0.0)))
 	parameter_sample_count += 1
 	parameter_sample_log.append({"at": clock, "step": _parameter_step, "values": parameters.duplicate()})
@@ -2022,6 +2028,12 @@ func _floor() -> float:
 func _commit_parameters() -> void:
 	var previous := _targets.duplicate()
 	parameter_committed_values = parameters.duplicate()
+	if parameter_committed_values.has("speed"):
+		# The band's drums ride the bar's speed, so one collision at a commit cannot drop them for a phrase.
+		var total := 0.0
+		for speed in _bar_speeds:
+			total += speed
+		parameter_committed_values["speed"] = total / _bar_speeds.size()
 	parameter_committed_released = _parameter_released
 	parameter_committed_danger_floor = _parameter_danger_floor
 	applied_pressure = float(parameter_committed_values.get("threat", 0.0))
