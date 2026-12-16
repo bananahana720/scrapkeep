@@ -561,13 +561,19 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
+static func _base_map(m):
+	while m != null and "source" in m and m.source != null:
+		m = m.source
+	return m
+
+
 func _seal_cache(d: Dictionary) -> void:
 	if _cache_rules == null:
 		return
 	if is_instance_valid(d.get("cache_site")):
 		d["cache_site"].free()
 	d.erase("cache_site")
-	if _cache_rules.ctx.terrain.map() != map:
+	if _base_map(_cache_rules.ctx.terrain.map()) != _base_map(map):
 		return
 	var cache: Dictionary = d["spec"]["cache"]
 	var room := {}
