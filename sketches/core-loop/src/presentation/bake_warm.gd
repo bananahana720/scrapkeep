@@ -969,10 +969,12 @@ func _process(_delta: float) -> void:
 			_to_stand.erase(kind_of(item))
 			_shown = spawn_holder(self)
 			spawn_into(item, _shown, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
+			_hide_ui_labels(_shown)
 		if live_pacing:
 			BuildBudget.record(Time.get_ticks_usec() - step_t0)
 	elif not _first_queue.is_empty():
 		_shown = first_view(_first_queue.pop_front(), self)
+		_hide_ui_labels(_shown)
 		_firsts_done = _first_queue.is_empty()
 		if live_pacing:
 			BuildBudget.record(Time.get_ticks_usec() - step_t0)
@@ -982,6 +984,7 @@ func _process(_delta: float) -> void:
 			return
 		_extra_queue.pop_front()
 		_extra_shown = _step_extra(next_step)
+		_hide_ui_labels(_extra_shown)
 		if live_pacing:
 			BuildBudget.record(Time.get_ticks_usec() - step_t0)
 		if _extra_shown != null:
@@ -989,6 +992,16 @@ func _process(_delta: float) -> void:
 			_position_extra_holder(_extra_shown)
 	if is_warmed():
 		set_process(false)
+
+
+func _hide_ui_labels(holder: Node3D) -> void:
+	if holder == null or ctx == null or ctx.root == null:
+		return
+	var pres = ctx.root.get("presentation")
+	if pres == null or not bool(pres.get("ui_hidden")):
+		return
+	for node in holder.find_children("*", "Label3D", true, false):
+		(node as Node3D).visible = false
 
 
 func _switched_off() -> bool:
