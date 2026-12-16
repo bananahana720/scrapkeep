@@ -81,9 +81,11 @@ static func release(director, handlers: Dictionary, reap_host: Node = null) -> v
 		handler.release()
 		if handler is Node:
 			if defer_free:
-				dying.append(handler)
-			else:
-				handler.free()
-	handlers.clear()
+				for child in (handler as Node).get_children():
+					dying.append(child)
 	if defer_free and not dying.is_empty():
 		StageReaper.take(reap_host, dying, 1200)
+	for handler in handlers.values():
+		if handler is Node:
+			handler.free()
+	handlers.clear()

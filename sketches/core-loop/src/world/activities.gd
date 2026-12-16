@@ -394,6 +394,8 @@ func setup(ctx_ref) -> void:
 	Palette.look_texture("rusted-salvaged-plate-worn", true)
 	BakeLook.ramp()
 	_prepare_stage(1)
+	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds():
+		_prefetch_activity_glbs()
 
 
 func _exit_tree() -> void:
@@ -510,55 +512,22 @@ func _enter_stage(retry: bool) -> void:
 		_ahead = {}
 	else:
 		_drop_ahead()
-	var is_park: bool = "park" in map and map.park is Dictionary and not map.park.is_empty()
-	var defer_build: bool = is_park and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
-	if defer_build:
-		_pending_stage_id = ctx.run.stage
-		_entry_skip_frame = Engine.get_process_frames()
-		var spawn_pt: Vector3 = ctx.terrain.spawn_point(ctx.run.stage) if ctx.terrain.has_method("spawn_point") else Vector3.ZERO
-		var spawn_xz := Vector2(spawn_pt.x, spawn_pt.z)
-		var deferred_list: Array = []
-		for i in plan.sites.size():
-			var entry: Dictionary = plan.sites[i]
-			var site: Site = _adopt(ahead, i, entry)
-			if site != null:
-				_arm(site)
-				last_entry_adopted += 1
-				_attach_site_runoff(site, entry)
-				sites.append(site)
-			else:
-				var at_v: Vector2 = entry.at
-				var d2 := at_v.distance_squared_to(spawn_xz)
-				if d2 <= NEAR_SITE_M * NEAR_SITE_M:
-					site = _build_entry(entry, stage_modifier)
-					_attach_site_runoff(site, entry)
-					sites.append(site)
-				else:
-					deferred_list.append({"d2": d2, "entry": entry})
-		deferred_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d2"]) < float(b["d2"]))
-		for item in deferred_list:
-			_pending_entries.append(item["entry"])
-		if not ahead.is_empty():
-			_uncover(ahead)
-		if _graph_map != "":
-			_pending_wards = Secrets.ward_sites(map.park).duplicate()
-			_pending_plates = Secrets.plate_sites(map.park).duplicate()
-		_prefetch_activity_glbs()
-	else:
-		for i in plan.sites.size():
-			var entry: Dictionary = plan.sites[i]
-			var site: Site = _adopt(ahead, i, entry)
-			if site == null:
-				site = _build_entry(entry, stage_modifier)
-			else:
-				_arm(site)
-				last_entry_adopted += 1
-			_attach_site_runoff(site, entry)
-			sites.append(site)
-		if not ahead.is_empty():
-			_uncover(ahead)
-		if _graph_map != "":
-			_build_wards_and_plates(map)
+	_settle_glbs()
+	_pending_stage_id = ctx.run.stage
+	for i in plan.sites.size():
+		var entry: Dictionary = plan.sites[i]
+		var site: Site = _adopt(ahead, i, entry)
+		if site == null:
+			site = _build_entry(entry, stage_modifier)
+		else:
+			_arm(site)
+			last_entry_adopted += 1
+		_attach_site_runoff(site, entry)
+		sites.append(site)
+	if not ahead.is_empty():
+		_uncover(ahead)
+	if _graph_map != "":
+		_build_wards_and_plates(map)
 	StageModifier.set_air(stage_modifier)
 	_pending_stage = true
 
@@ -959,8 +928,9 @@ func clear() -> void:
 	_pending_bounties.clear()
 	_pending_guests.clear()
 	_pending_stage_id = -1
-	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
+	var defer_free: bool = _graph_map != "" and ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
+	var free_shells: Array[Node] = []
 	for site in sites:
 		if is_instance_valid(site):
 			for device in site.trade_devices:
@@ -984,17 +954,17 @@ func clear() -> void:
 					site.yard_mast.queue_free()
 				site.yard_mast = null
 			if defer_free:
-				if site.get_parent() == self:
-					dying.append(site)
-			else:
-				site.queue_free()
+				for child in site.get_children():
+					dying.append(child)
+			free_shells.append(site)
 	sites.clear()
 	for holder in _holders:
 		if is_instance_valid(holder):
 			if defer_free:
-				dying.append(holder)
-			else:
-				holder.queue_free()
+				for child in holder.get_children():
+					if not child in free_shells:
+						dying.append(child)
+			free_shells.append(holder)
 	_holders.clear()
 	for node in wards + plates:
 		if is_instance_valid(node):
@@ -1003,14 +973,14 @@ func clear() -> void:
 					if is_instance_valid(enemy):
 						enemy.queue_free()
 				(node as MendWard).guard.clear()
-			if defer_free:
-				dying.append(node)
-			else:
-				node.queue_free()
+			node.queue_free()
 	wards.clear()
 	plates.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1500)
+	for shell in free_shells:
+		if is_instance_valid(shell):
+			shell.queue_free()
 	_pending_stage = false
 
 

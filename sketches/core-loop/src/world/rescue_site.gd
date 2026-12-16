@@ -317,6 +317,11 @@ func setup(ctx_ref, interact_ref) -> void:
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
+		for p in [model_path, scarf_path]:
+			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
+				if ResourceLoader.load_threaded_request(p) == OK:
+					_loading_paths.append(p)
 
 
 func _on_stage_entered(_stage: int, retry: bool) -> void:
@@ -331,27 +336,9 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		specs.append_array(map.rescue_sites)
 	var map_id := String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	specs.append_array(ShiftVariants.extra_cages(map_id, ctx.run))
-	var defer_cages: bool = map_id != "" and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
-	if defer_cages and not specs.is_empty():
-		_pending_stage_id = ctx.run.stage
-		_entry_skip_frame = Engine.get_process_frames() + 3
-		_pending_specs = specs
-		if not AppShell.headless():
-			for p in [model_path, scarf_path]:
-				if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
-					if ResourceLoader.load_threaded_request(p) == OK:
-						_loading_paths.append(p)
-			var pres = ctx.root.get_node_or_null("Presentation") if ctx.root != null else null
-			var hero = pres.hero_assets if pres != null and pres.get("hero_assets") != null else null
-			if hero != null and hero.has_method("request_pilot_scene"):
-				for spec in specs:
-					var q := String(spec.get("quest", ""))
-					var cid := String(spec.get("pilot", PILOT_QUESTS.get(q, "")))
-					if cid != "":
-						hero.request_pilot_scene(cid)
-	else:
-		for spec in specs:
-			_spawn_cage(spec)
+	_settle_loads()
+	for spec in specs:
+		_spawn_cage(spec)
 
 
 func _spawn_cage(spec: Dictionary) -> void:
@@ -421,16 +408,19 @@ func clear() -> void:
 	_pending_stage_id = -1
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
-	for cage in cages:
+	var old_cages: Array = cages.duplicate()
+	for cage in old_cages:
 		if is_instance_valid(cage):
 			system.unregister(cage)
 			if defer_free:
-				dying.append(cage)
-			else:
-				cage.queue_free()
+				for child in cage.get_children():
+					dying.append(child)
 	cages.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1000)
+	for cage in old_cages:
+		if is_instance_valid(cage):
+			cage.queue_free()
 
 
 func is_done(quest: String) -> bool:
