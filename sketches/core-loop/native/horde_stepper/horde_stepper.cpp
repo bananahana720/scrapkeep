@@ -51,18 +51,18 @@ constexpr float CELL_SIZE             = 8.0f;
 constexpr float INV_CELL              = 1.0f / CELL_SIZE;
 constexpr int32_t HASH_BUCKETS        = 256;
 constexpr int32_t HASH_MASK           = HASH_BUCKETS - 1;
-constexpr float CHASER_ROW_DEPTH      = 2.6f;
-constexpr float CHASER_SHOULDER       = 1.05f;
-constexpr float CHASER_SHOULDER_SRCH  = 5.4f;
-constexpr float CHASER_PROXY_SPACING  = 2.65f;
+constexpr double CHASER_ROW_DEPTH     = 2.6;
+constexpr double CHASER_SHOULDER      = 1.05;
+constexpr double CHASER_SHOULDER_SRCH = 5.4;
+constexpr double CHASER_PROXY_SPACING = 2.65;
 constexpr int32_t CHASER_FAR_TICKS    = 16;
-constexpr float SWARM_HOVER           = 0.3f;
-constexpr float SWARM_HOVER_HIGH      = 3.4f;
-constexpr float SWARM_CLIMB           = 6.0f;
+constexpr double SWARM_HOVER          = 0.3;
+constexpr double SWARM_HOVER_HIGH     = 3.4;
+constexpr double SWARM_CLIMB          = 6.0;
 constexpr float SWARM_SLOT_GAIN       = 5.0f;
 constexpr float SWARM_MAX_SPEED       = 26.0f;
-constexpr float SWARM_FOLLOW_GAP      = 4.5f;
-constexpr float SWARM_FOLLOW_CLOSE    = 2.5f;
+constexpr double SWARM_FOLLOW_GAP     = 4.5;
+constexpr double SWARM_FOLLOW_CLOSE   = 2.5;
 constexpr int32_t SWARM_STATE_DIVING  = 2;
 constexpr int32_t SWARM_STATE_SCAT    = 3;
 constexpr float WINCH_HOVER           = 5.5f;
@@ -455,72 +455,77 @@ struct HordeStepperNative {
 		bool follows = (ser & 1) != 0;
 		bool is_mid = tier[i] == TIER_MID;
 		bool avoid = !is_mid;
-		float spacing = CHASER_PROXY_SPACING;
+		double spacing = CHASER_PROXY_SPACING;
 		if ((!follows && !avoid) || (flags[i] & FLAG_FLANKER) != 0) {
 			ox_out = dx;
 			oz_out = dz;
 			return;
 		}
-		float ax = snap_x[i], ay = snap_y[i], az = snap_z[i];
-		float inv_spd = 1.0f / speed;
-		float fwd_x = dx * inv_spd, fwd_z = dz * inv_spd;
-		float side_x = -fwd_z, side_z = fwd_x;
-		float search = CHASER_SHOULDER_SRCH > spacing ? CHASER_SHOULDER_SRCH : spacing;
-		float spacing_sq = spacing * spacing;
-		float best_score = INFINITY;
+		double dx_d = static_cast<double>(dx);
+		double dz_d = static_cast<double>(dz);
+		double speed_d = static_cast<double>(speed);
+		double ax = static_cast<double>(snap_x[i]);
+		double ay = static_cast<double>(snap_y[i]);
+		double az = static_cast<double>(snap_z[i]);
+		double inv_spd = 1.0 / speed_d;
+		double fwd_x = dx_d * inv_spd, fwd_z = dz_d * inv_spd;
+		double side_x = -fwd_z, side_z = fwd_x;
+		double search = CHASER_SHOULDER_SRCH > spacing ? CHASER_SHOULDER_SRCH : spacing;
+		double spacing_sq = spacing * spacing;
+		double best_score = INFINITY;
 		int32_t lead_id = 0;
-		float lead_gap = 0.0f, lead_offset = 0.0f;
-		float spread_x = 0.0f, spread_z = 0.0f;
+		double lead_gap = 0.0, lead_offset = 0.0;
+		double spread_x = 0.0, spread_z = 0.0;
 
-		int32_t min_cx = floori_c((ax - search) * INV_CELL);
-		int32_t max_cx = floori_c((ax + search) * INV_CELL);
-		int32_t min_cz = floori_c((az - search) * INV_CELL);
-		int32_t max_cz = floori_c((az + search) * INV_CELL);
+		int32_t min_cx = static_cast<int32_t>(std::floor((ax - search) * static_cast<double>(INV_CELL)));
+		int32_t max_cx = static_cast<int32_t>(std::floor((ax + search) * static_cast<double>(INV_CELL)));
+		int32_t min_cz = static_cast<int32_t>(std::floor((az - search) * static_cast<double>(INV_CELL)));
+		int32_t max_cz = static_cast<int32_t>(std::floor((az + search) * static_cast<double>(INV_CELL)));
 		for (int32_t cx = min_cx; cx <= max_cx; ++cx) {
 			for (int32_t cz = min_cz; cz <= max_cz; ++cz) {
 				int32_t h = ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK;
 				for (int32_t j = cell_head[h]; j >= 0; j = cell_next[j]) {
 					if (j == i || cell_cx[j] != cx || cell_cz[j] != cz) continue;
 					int32_t fj = flags[j];
-					if ((fj & FLAG_ALIVE) == 0 || std::fabs(snap_y[j] - ay) > 2.0f) continue;
-					float ox = snap_x[j] - ax;
-					float oz = snap_z[j] - az;
+					if ((fj & FLAG_ALIVE) == 0 || std::fabs(static_cast<double>(snap_y[j]) - ay) > 2.0) continue;
+					double ox = static_cast<double>(snap_x[j]) - ax;
+					double oz = static_cast<double>(snap_z[j]) - az;
 					bool is_runner = (fj & FLAG_CHASER) != 0;
 					if (avoid && (!is_runner || (fj & FLAG_CHASER_LUNGE) == 0)) {
-						float d2 = ox * ox + oz * oz;
+						double d2 = ox * ox + oz * oz;
 						if (d2 < spacing_sq) {
-							float d = std::sqrt(d2);
-							float lateral = ox * side_x + oz * side_z;
-							float fwd_dot = ox * fwd_x + oz * fwd_z;
-							float away_x, away_z;
-							if (std::fabs(fwd_dot) < 0.75f) {
-								float sgn;
-								if (std::fabs(lateral) < 0.08f) {
+							double d = std::sqrt(d2);
+							double lateral = ox * side_x + oz * side_z;
+							double fwd_dot = ox * fwd_x + oz * fwd_z;
+							double away_x, away_z;
+							if (std::fabs(fwd_dot) < 0.75) {
+								double sgn;
+								if (std::fabs(lateral) < 0.08) {
 									int32_t diff = serial[j] - ser;
-									sgn = diff > 0 ? 1.0f : (diff < 0 ? -1.0f : 0.0f);
+									sgn = diff > 0 ? 1.0 : (diff < 0 ? -1.0 : 0.0);
 								} else {
-									sgn = lateral > 0.0f ? -1.0f : (lateral < 0.0f ? 1.0f : 0.0f);
+									sgn = lateral > 0.0 ? -1.0 : (lateral < 0.0 ? 1.0 : 0.0);
 								}
 								away_x = side_x * sgn;
 								away_z = side_z * sgn;
 							} else {
-								float inv_d = -1.0f / (d > 0.0001f ? d : 0.0001f);
+								double inv_d = -1.0 / (d > 0.0001 ? d : 0.0001);
 								away_x = ox * inv_d;
 								away_z = oz * inv_d;
 							}
-							float w = (spacing - d) * 3.0f;
+							double w = (spacing - d) * 3.0;
 							spread_x += away_x * w;
 							spread_z += away_z * w;
 						}
 					}
 					if (is_runner && follows && (fj & FLAG_CHASER_CHASE) != 0 &&
 							(serial[j] & 1) == 0 && (fj & FLAG_CAN_RALLY) != 0 && (fj & FLAG_FLANKER) == 0) {
-						float ahead = ox * fwd_x + oz * fwd_z;
-						if (ahead >= -0.35f && ahead <= 4.8f) {
-							float across = ox * side_x + oz * side_z;
-							float ex = ahead - CHASER_ROW_DEPTH;
-							float ey = std::fabs(across) - CHASER_SHOULDER;
-							float score = ex * ex + ey * ey;
+						double ahead = ox * fwd_x + oz * fwd_z;
+						if (ahead >= -0.35 && ahead <= 4.8) {
+							double across = ox * side_x + oz * side_z;
+							double ex = ahead - CHASER_ROW_DEPTH;
+							double ey = std::fabs(across) - CHASER_SHOULDER;
+							double score = ex * ex + ey * ey;
 							int32_t jser = serial[j];
 							if (score < best_score || (score == best_score && jser < lead_id)) {
 								best_score = score;
@@ -534,31 +539,33 @@ struct HordeStepperNative {
 			}
 		}
 
-		float app_x = dx, app_z = dz;
+		double app_x = dx_d, app_z = dz_d;
 		if (lead_id != 0) {
-			float shoulder = (lead_offset > 0.0f || (lead_offset == 0.0f && (ser & 3) == 1))
+			double shoulder = (lead_offset > 0.0 || (lead_offset == 0.0 && (ser & 3) == 1))
 					? CHASER_SHOULDER : -CHASER_SHOULDER;
-			float advance = clampf_c(1.0f + (lead_gap - CHASER_ROW_DEPTH) * 0.5f, 0.16f, 1.0f);
-			float shift = (lead_offset - shoulder) * 2.8f;
-			app_x = dx * advance + side_x * shift;
-			app_z = dz * advance + side_z * shift;
+			double advance = 1.0 + (lead_gap - CHASER_ROW_DEPTH) * 0.5;
+			if (advance < 0.16) advance = 0.16;
+			else if (advance > 1.0) advance = 1.0;
+			double shift = (lead_offset - shoulder) * 2.8;
+			app_x = dx_d * advance + side_x * shift;
+			app_z = dz_d * advance + side_z * shift;
 		}
-		float sp_len2 = spread_x * spread_x + spread_z * spread_z;
-		if (sp_len2 > 12.25f) {
-			float sp_s = 3.5f / std::sqrt(sp_len2);
+		double sp_len2 = spread_x * spread_x + spread_z * spread_z;
+		if (sp_len2 > 12.25) {
+			double sp_s = 3.5 / std::sqrt(sp_len2);
 			spread_x *= sp_s;
 			spread_z *= sp_s;
 		}
-		float out_x = app_x + spread_x;
-		float out_z = app_z + spread_z;
-		float out_len2 = out_x * out_x + out_z * out_z;
-		if (out_len2 > speed * speed) {
-			float out_s = speed / std::sqrt(out_len2);
+		double out_x = app_x + spread_x;
+		double out_z = app_z + spread_z;
+		double out_len2 = out_x * out_x + out_z * out_z;
+		if (out_len2 > speed_d * speed_d) {
+			double out_s = speed_d / std::sqrt(out_len2);
 			out_x *= out_s;
 			out_z *= out_s;
 		}
-		ox_out = out_x;
-		oz_out = out_z;
+		ox_out = static_cast<float>(out_x);
+		oz_out = static_cast<float>(out_z);
 	}
 
 	inline void separation(int32_t i, double span, float side_x, float side_z,
@@ -682,6 +689,7 @@ struct HordeStepperNative {
 			const GDPackedArray &b_strides_arr, GDArray &batch_bufs_arr) {
 		events.clear();
 		if (n <= 0 || !has_hf) return;
+		ensure_capacity(n);
 
 		int64_t n_sw = builtin_size(g_api.pia_size, const_cast<GDPackedArray *>(&sw_states_arr));
 		const int32_t *sw_states = n_sw > 0 ? g_api.pia_index_const(&sw_states_arr, 0) : nullptr;
@@ -846,13 +854,13 @@ struct HordeStepperNative {
 						float tbx = (f & FLAG_PLAYER_TARGET) != 0 ? bx : target_x[i];
 						float tbz = (f & FLAG_PLAYER_TARGET) != 0 ? bz : target_z[i];
 						if (!std::isnan(tbx)) {
-						float rx = tbx - pos_x[i];
-						float rz = tbz - pos_z[i];
-						float d2 = rx * rx + rz * rz;
-						if (d2 > 1.0f) {
-							float d = std::sqrt(d2);
-							dx = (rx / d) * FAR_SPEED;
-							dz = (rz / d) * FAR_SPEED;
+						double rx = static_cast<double>(tbx) - static_cast<double>(pos_x[i]);
+						double rz = static_cast<double>(tbz) - static_cast<double>(pos_z[i]);
+						double d2 = rx * rx + rz * rz;
+						if (d2 > 1.0) {
+							double scale_d = static_cast<double>(FAR_SPEED) / std::sqrt(d2);
+							dx = static_cast<float>(rx * scale_d);
+							dz = static_cast<float>(rz * scale_d);
 							if (horde_on) {
 								if ((f & FLAG_CHASER) != 0) {
 									if ((f & FLAG_FLANKER) == 0) {
@@ -924,10 +932,11 @@ struct HordeStepperNative {
 								float rx = tbx - pos_x[i];
 								float rz = tbz - pos_z[i];
 								float d2 = rx * rx + rz * rz;
-								if (d2 > SWARM_FOLLOW_GAP * SWARM_FOLLOW_GAP) {
+								if (d2 > static_cast<float>(SWARM_FOLLOW_GAP * SWARM_FOLLOW_GAP)) {
 									float d = std::sqrt(d2);
-									float spd = tspd + (d - SWARM_FOLLOW_GAP) * SWARM_FOLLOW_CLOSE;
-									if (spd > SWARM_MAX_SPEED) spd = SWARM_MAX_SPEED;
+									double spd_d = static_cast<double>(tspd) + (static_cast<double>(d) - SWARM_FOLLOW_GAP) * SWARM_FOLLOW_CLOSE;
+									if (spd_d > static_cast<double>(SWARM_MAX_SPEED)) spd_d = static_cast<double>(SWARM_MAX_SPEED);
+									float spd = static_cast<float>(spd_d);
 									dx = (rx / d) * spd;
 									dz = (rz / d) * spd;
 									if (horde_on && spd > 0.0001f) {
@@ -974,8 +983,8 @@ struct HordeStepperNative {
 
 				if (!is_sw) {
 					if ((f & FLAG_CROWD_STEER) != 0) {
-						dx += sep_x[i];
-						dz += sep_z[i];
+						dx = static_cast<float>(static_cast<double>(dx) + static_cast<double>(sep_x[i]));
+						dz = static_cast<float>(static_cast<double>(dz) + static_cast<double>(sep_z[i]));
 					} else {
 						dx = 0.0f;
 						dz = 0.0f;
@@ -991,14 +1000,15 @@ struct HordeStepperNative {
 				double gy = sample_height(nx, nz);
 
 				if (is_sw) {
-					double hover = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 1) != 0) ? static_cast<double>(SWARM_HOVER_HIGH) : static_cast<double>(SWARM_HOVER);
-					double t = static_cast<double>(SWARM_CLIMB) * move_dt;
+					double hover = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 1) != 0) ? SWARM_HOVER_HIGH : SWARM_HOVER;
+					double t = SWARM_CLIMB * move_dt;
 					if (t > 1.0) t = 1.0;
 					double target_y = py_d + (gy + hover - py_d) * t;
-					double min_y = gy + static_cast<double>(SWARM_HOVER);
+					double min_y = gy + SWARM_HOVER;
 					double next_y = target_y > min_y ? target_y : min_y;
 					double denom = move_dt > 0.000001 ? move_dt : 0.000001;
-					vy_d = (next_y - py_d) / denom;
+					float vy_f = static_cast<float>((next_y - py_d) / denom);
+					vy_d = static_cast<double>(vy_f);
 					py_d = py_d + vy_d * move_dt;
 				} else if (is_hover_far) {
 					double gy0 = sample_height(pos_x[i], pos_z[i]);
