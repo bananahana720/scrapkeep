@@ -915,7 +915,7 @@ class ParkBuild extends Node:
 		skip_frame = -1
 		if not active_stage and (ctx == null or not ctx.calm) and flow != null and not flow.can_prepare_stage():
 			return
-		if not active_stage and (BuildBudget.priority_active() or not BuildBudget.has_room()):
+		if not active_stage and ctx != null and (BuildBudget.priority_active() or not BuildBudget.has_room()):
 			return
 		var t0 := Time.get_ticks_usec()
 		var more: bool = pass_.step(false)
@@ -1036,6 +1036,7 @@ class ParkPass extends RefCounted:
 		scenery.name = "SpillwayScenery"
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
+		preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
 		_landmark = String(map.park["landmark"]["recipe"])
 		_relief_list = Scenery.RELIEF.get(_landmark, [])
 		if not AppShell.headless():
@@ -1091,9 +1092,21 @@ class ParkPass extends RefCounted:
 				_step_water_and_crossings()
 				_phase = 1
 			1:
+				_trees = Scenery._plan_trees_and_mist(scenery, _sites, _map)
+				_phase = 2 if not _trees.is_empty() else 4
+			2:
+				_group = Scenery._cottonwood_group(_stage_root, _trees)
+				_phase = 3
+			3:
+				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
+				Scenery._cottonwood_shells(_group, _trees, _next_tree, to)
+				_next_tree = to
+				if _next_tree >= _trees.size():
+					_phase = 4
+			4:
 				_poll_relief_loads()
 				if _relief_index >= _relief_list.size():
-					_phase = 2
+					_phase = 5
 					return true
 				var relief: Dictionary = _relief_list[_relief_index]
 				var path := String(relief.path)
@@ -1111,24 +1124,13 @@ class ParkPass extends RefCounted:
 					Scenery._place_relief(scenery, packed, relief, _water)
 				_relief_index += 1
 				if _relief_index >= _relief_list.size():
-					_phase = 2
-			2:
-				_trees = Scenery._plan_trees_and_mist(scenery, _sites, _map)
-				_phase = 3 if not _trees.is_empty() else 5
-			3:
-				_group = Scenery._cottonwood_group(_stage_root, _trees)
-				_phase = 4
-			4:
-				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
-				Scenery._cottonwood_shells(_group, _trees, _next_tree, to)
-				_next_tree = to
-				if _next_tree >= _trees.size():
 					_phase = 5
 			5:
 				preload("res://src/presentation/spillway_fx.gd").place(scenery, _stage_root, _map, _sites)
 				_phase = 6
 			6:
-				preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
+				if scenery.get_node_or_null("SmokeColumn") == null:
+					preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
 				var rows := _stage_root.get_node_or_null("ParkRows")
 				if rows != null and not rows.get_meta("w1_pbr_hooked", false):
 					_dress_rows = rows.get_children()
