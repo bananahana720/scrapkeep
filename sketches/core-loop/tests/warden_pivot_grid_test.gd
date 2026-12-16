@@ -10,7 +10,10 @@ const T := preload("res://tests/support/t.gd")
 # 172 BPM to the fight's 129 BPM over one bar, then play the fight on the slower grid. The
 # engine's pivot bar must be as long as the band's 129 BPM pivot bar, so the phrase commits that
 # change the band's layers keep landing on the band's bar lines. That holds whether the stage's
-# band or the landmark's tune was playing when the Warden engaged.
+# band, the landmark's tune or a radio record was playing when the Warden engaged.
+#
+# A boss arena's anthem has no pivot, so entering an arena keeps the engine's own one-bar pivot:
+# the length comes from the pack about to play, never the stage pack on its way out.
 #
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves timing, never how it sounds.
@@ -29,13 +32,14 @@ func _run() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 	for hz in [60, 90, 120]:
-		for at_landmark in [false, true]:
-			await _engage(hz, at_landmark)
+		for from in ["stage", "landmark", "radio"]:
+			await _engage(hz, from)
+		await _arena(hz)
 	quit(t.verdict())
 
 
-func _engage(hz: int, at_landmark: bool) -> void:
-	var label := "%d Hz%s" % [hz, ", at the landmark" if at_landmark else ""]
+func _engage(hz: int, from: String) -> void:
+	var label := "%d Hz, from the %s" % [hz, from]
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -56,11 +60,15 @@ func _engage(hz: int, at_landmark: bool) -> void:
 		return
 	var frame := int(44100.0 / hz)
 	_pump(audio, frame, roundi(44100.0 * 3.3))
-	if at_landmark:
+	if from == "landmark":
 		var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % game.flow.stage_def().get("map", ""))
 		game.player.reset_to(graph.position(graph.beacon_node))
 		_pump(audio, frame, engine.step_len * 16 * 8 + 44100)
 		t.check("%s: the landmark's tune plays" % label, audio.ace.flat and String(audio.music_state()["pack"]).contains("landmark"), audio.music_state()["pack"])
+	elif from == "radio":
+		audio.radio_play("event-scrap-stampede", "event-scrap-stampede", false)
+		_pump(audio, frame, roundi(44100.0 * 2.0))
+		t.check("%s: the radio record plays" % label, audio.ace.flat and audio.music_state()["pack"] == "event-scrap-stampede", audio.music_state()["pack"])
 	engine.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String):
 		if reason == "":
 			_commits.append(at))
@@ -80,6 +88,44 @@ func _engage(hz: int, at_landmark: bool) -> void:
 	t.check("%s: phrase commits land on the band's bar lines through the fight" % label, _commits.size() >= 2 and worst <= MAX_OFF_BAR_MS,
 		"%d commits after %.2f s, worst %.1f ms off the band's bar" % [_commits.size(), fight_from / 44100.0, worst])
 	_commits.clear()
+	game.queue_free()
+	await process_frame
+
+
+func _arena(hz: int) -> void:
+	var label := "%d Hz, into Brindle's arena" % hz
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.player.set_frozen(true)
+	var audio = game.presentation.audio
+	audio.bake_now()
+	audio.set_process(false)
+	audio.advance_music(0)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	audio.advance_music(0)
+	var frame := int(44100.0 / hz)
+	_pump(audio, frame, 44100)
+	var engine = audio.engine
+	var bar: int = engine.bar_len()
+	t.check("%s: the stage band has a pivot" % label, audio.ace_playing() and audio.ace.section_frames("pivot") > bar, audio.music_state()["pack"])
+	var mark: int = engine.events_log.size()
+	game.flow.enter_boss(Vector3.ZERO)
+	audio.advance_music(0)
+	_pump(audio, frame, bar * 3)
+	t.check("%s: the arena plays a flat anthem" % label, audio.ace.flat and String(audio.music_state()["pack"]).begins_with("anthem-brindle"), audio.music_state()["pack"])
+	var pulse := -1
+	var fight := -1
+	for entry in engine.events_log.slice(mark):
+		if entry[0] == "pulse" and pulse < 0:
+			pulse = int(entry[1])
+		elif entry[0] == "track" and String(entry[2]).begins_with("brindle") and fight < 0:
+			fight = int(entry[1])
+	t.check("%s: the engine's fight starts one of its own bars after the pivot begins" % label, pulse >= 0 and fight - pulse == bar,
+		"pivot at %d, fight at %d: %d frames, engine bar %d" % [pulse, fight, fight - pulse, bar])
 	game.queue_free()
 	await process_frame
 
