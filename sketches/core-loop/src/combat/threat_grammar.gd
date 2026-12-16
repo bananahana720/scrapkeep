@@ -2442,6 +2442,7 @@ class Painter:
 				"color": Color(rep_color.r * tint_col.r, rep_color.g * tint_col.g, rep_color.b * tint_col.b, eff_alpha),
 				"vertex_count": verts.size(),
 				"vertices": verts,
+				"colors": colors,
 				"mesh_id": mesh.get_instance_id(),
 				"driven": _is_driven(layer),
 				"clip": clip_val if clip_val is Vector4 else Vector4.ZERO,
@@ -2471,6 +2472,7 @@ class Painter:
 			var lval = mat.get_shader_parameter("lens") if mat != null else cfg["lens"]
 			var lens: Vector2 = lval if lval is Vector2 else Vector2.ZERO
 			var verts := PackedVector3Array()
+			var colors := PackedColorArray()
 			var rep_color := Color.WHITE
 			var eff_alpha := 0.0
 			if shape == "rad":
@@ -2497,6 +2499,8 @@ class Painter:
 					verts[w + 4] = p
 					verts[w + 5] = q
 					w += 6
+				colors.resize(verts.size())
+				colors.fill(info["tone"])
 			elif shape == "quad":
 				var xf: Transform3D = info["xf"]
 				var col := _mul_color(info["tone"], tint_col)
@@ -2507,10 +2511,13 @@ class Painter:
 				var p11 := xf * Vector3(1.0, 0.0, 1.0)
 				var p10 := xf * Vector3(1.0, 0.0, -1.0)
 				verts = PackedVector3Array([p00, p01, p11, p00, p11, p10])
+				colors.resize(verts.size())
+				colors.fill(info["tone"])
 			else:
 				if tinted and info.has("raw_verts"):
 					verts = info["raw_verts"]
 					var rcols: PackedColorArray = info["raw_colors"]
+					colors = rcols
 					if not rcols.is_empty():
 						rep_color = _mul_color(rcols[0], tint_col)
 					for c in rcols:
@@ -2520,6 +2527,7 @@ class Painter:
 					var stride := 20 if kind == "fence" else 16
 					var tri_count := packed.size() / stride
 					verts.resize(tri_count * 3)
+					colors.resize(tri_count * 3)
 					for t_idx in tri_count:
 						var off := t_idx * stride
 						var a := Vector3(packed[off + 3], packed[off + 7], packed[off + 11])
@@ -2529,6 +2537,9 @@ class Painter:
 						verts[t_idx * 3 + 1] = a + bx
 						verts[t_idx * 3 + 2] = a + bz
 						var tc := Color(packed[off + 12], packed[off + 13], packed[off + 14], packed[off + 15])
+						colors[t_idx * 3] = tc
+						colors[t_idx * 3 + 1] = tc
+						colors[t_idx * 3 + 2] = tc
 						if t_idx == 0:
 							rep_color = tc
 						eff_alpha = maxf(eff_alpha, tc.a)
@@ -2550,6 +2561,7 @@ class Painter:
 				"color": rep_color,
 				"vertex_count": vcount,
 				"vertices": verts,
+				"colors": colors,
 				"mesh_id": 0,
 				"driven": false,
 				"clip": Vector4.ZERO,
