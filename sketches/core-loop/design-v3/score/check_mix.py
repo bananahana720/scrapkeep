@@ -100,8 +100,12 @@ def seam_row(name, x, loop_offset=0, end=None):
 
 def check_manifest(path):
     """One seam row per looping clip of a packed theme: its stems summed at the theme's level, as the game
-    plays them, from loop_offset to exit."""
+    plays them, from loop_offset to exit. A manifest.json that is not a theme (an ACE-Step run folder's list
+    of takes) is skipped with a notice."""
     m = json.loads(Path(path).read_text())
+    if not isinstance(m, dict):
+        print(f"skipped {path}: a list of takes, not a packed theme")
+        return []
     rows = []
     for cid, clip in m.get("clips", {}).items():
         if not clip.get("loop"):
@@ -182,6 +186,9 @@ def main(argv):
         print(__doc__)
         return 2
     rows = [check(p, with_cues, loops) for p in paths] + [r for m in manifests for r in check_manifest(m)]
+    if not rows:
+        print("nothing to check: no audio files and no looping clips")
+        return 2
     print(f"{'file':44} {'LUFS':>6} {'TP':>5} {'lowM':>5} {'width':>5} {'lead':>5} {'seam':>15}  result")
     for r in rows:
         seam_cell = f"{r['seam_wrap']}/{r['seam_limit']}" if "seam_wrap" in r else "-"
