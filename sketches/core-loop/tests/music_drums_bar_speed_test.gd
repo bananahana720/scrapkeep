@@ -10,6 +10,10 @@ const T := preload("res://tests/support/t.gd")
 # at the commit must not drop the drums for the whole phrase, and a ball that has really stopped
 # still drops them. The ball's speed changes once a physics tick while the engine samples on its
 # own clock, so each case runs at 60, 90 and 120 Hz.
+#
+# The bar's samples belong to one stretch of play. A commit with none yet reads the sample it
+# commits, never a number made of nothing, and leaving play or starting a new run begins the bar
+# again, so a ball that starts a run stopped does not inherit the last run's drums.
 
 const ROLLING := 0.6
 const DIP := 0.15
@@ -17,6 +21,7 @@ const DIP_S := 0.1
 
 var t := T.new("music_drums_bar_speed_test")
 var _speed := ROLLING
+var _playing := true
 var _commits: Array[Dictionary] = []
 var _sampled := {}
 var _engine: Music
@@ -29,7 +34,55 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_drive(hz)
+		_unsampled(hz)
+		for boundary in ["a menu", "a new run"]:
+			_fresh_bar(hz, boundary)
 	quit(t.verdict())
+
+
+func _unsampled(hz: int) -> void:
+	var engine := Music.new()
+	engine.set_parameter_source(func(): return {"threat": 0.0})
+	engine.parameter_commit.connect(func(at: int, values: Dictionary, _released: bool, _lift: bool, _reason: String):
+		_commits.append({"at": at, "values": values.duplicate()}))
+	engine.parameters = {"threat": 0.0, "speed": ROLLING}
+	engine.parameter_danger("drop_flood")
+	var speed := float(_commits.back().values.get("speed", -1.0)) if not _commits.is_empty() else -1.0
+	t.check("%d Hz: a commit before any bar sample reads the committed sample" % hz, is_finite(speed) and is_equal_approx(speed, ROLLING) and is_finite(_drums(_commits.back())),
+		"speed %s, drums %s" % [str(speed), str(_drums(_commits.back()) if not _commits.is_empty() else -1.0)])
+	_commits.clear()
+
+
+# Rolls fast for two bars, crosses the boundary, then starts again with the ball stopped.
+func _fresh_bar(hz: int, boundary: String) -> void:
+	var engine := Music.new()
+	_playing = true
+	engine.set_parameter_source(func(): return {"threat": 0.0, "speed": _speed} if _playing else {})
+	engine.parameter_commit.connect(func(at: int, values: Dictionary, _released: bool, _lift: bool, _reason: String):
+		_commits.append({"at": at, "values": values.duplicate()}))
+	engine.schedule_restart(0, Music.PLAY, 0)
+	engine.render(1)
+	var tick := int(Harmony.RATE / hz)
+	var bar: int = engine.bar_len()
+	_ticks(engine, tick, bar * 2, func(_at: int) -> float: return 0.8)
+	if boundary == "a menu":
+		_playing = false
+		_ticks(engine, tick, bar * 4, func(_at: int) -> float: return 0.8)
+		_playing = true
+	else:
+		engine.parameters_run_started()
+	var start: int = engine.clock + tick
+	engine.schedule_restart(start, Music.PLAY, 0)
+	_ticks(engine, tick, start + bar / 2, func(_at: int) -> float: return 0.0)
+	var first := {}
+	for c in _commits:
+		if int(c.at) >= start:
+			first = c
+			break
+	t.check("%d Hz: after %s a stopped ball's first commit has no drums" % [hz, boundary], not first.is_empty() and _drums(first) == 0.0,
+		"drums %.2f, committed %s" % [_drums(first), str(first.get("values"))])
+	_commits.clear()
+	_speed = ROLLING
 
 
 func _drive(hz: int) -> void:
