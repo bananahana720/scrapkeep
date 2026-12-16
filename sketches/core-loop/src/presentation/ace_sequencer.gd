@@ -102,6 +102,8 @@ var grid_bar := 61536
 var grid_beat := 15384
 var voices: Array = []
 var fading: Array = []
+var _held: Array = []
+var _held_ramp := 0
 var actions: Array = []
 var pending := {}
 var solo: Array = []
@@ -268,6 +270,7 @@ func stop(ramp := STOP_RAMP) -> void:
 	_cancel_pending(ramp)
 	actions.clear()
 	mode = "off"
+	_release_held(ramp)
 	for v: Voice in voices:
 		_ramp_to(v, 0.0, ramp)
 		fading.append(v)
@@ -278,6 +281,26 @@ func stop(ramp := STOP_RAMP) -> void:
 	sweep = 0.0
 	cancel_shots("", ramp)
 	events_log.append(["stop", clock, ""])
+
+
+# The pack playing before this one keeps sounding until this pack's first section begins, then
+# fades out over at least ramp.
+func take_over(from, ramp: int) -> void:
+	var live: Array = from.voices.duplicate()
+	from.voices.clear()
+	from.stop(ramp)
+	fading.append_array(from.fading)
+	for v: Voice in live:
+		if not v in fading:
+			_held.append(v)
+			fading.append(v)
+	_held_ramp = ramp
+
+
+func _release_held(ramp: int) -> void:
+	for v: Voice in _held:
+		_ramp_to(v, 0.0, maxi(ramp, _held_ramp))
+	_held.clear()
 
 
 func start_menu(at: int, won := true) -> void:
@@ -1139,6 +1162,7 @@ func _run(action: Dictionary) -> void:
 			for v: Voice in voices:
 				_ramp_to(v, 0.0, maxi(ramp, 1))
 				fading.append(v)
+			_release_held(ramp)
 			voices = (pending["voices"] as Array).duplicate()
 		"commit":
 			if pending.is_empty() or int(pending["serial"]) != int(action["serial"]):

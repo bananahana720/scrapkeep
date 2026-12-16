@@ -1513,8 +1513,7 @@ func ace_ready() -> bool:
 		return false
 	if ace != null:
 		var swap_ramp: int = clampi(ace.grid_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
-		ace.stop(swap_ramp)
-		loaded.fading.append_array(ace.fading)
+		loaded.take_over(ace, swap_ramp)
 	ace = loaded
 	_ace_from = ace_manifest
 	ace.clock = _render_from if _render_from >= 0 else engine.clock
