@@ -2,11 +2,11 @@
 
     python key_check.py <work>      # <work>/stems/htdemucs/<cue>-current/{bass,other}.wav from split.sh
 
-Scale: the bass and other stems' pitch-class salience is fitted to two phrases of the cue's own notes and chords
-at all 12 transpositions (design-v3/score/check_score.py's key fit), so a modal cue (Dorian, Phrygian, lydian
-minor) is judged in its mode, not forced into major or minor. The cue's own key must fit best, or within KEY_TIE
-of the best, and fit at least MIN_FIT, so a take that fits no key well cannot pass as a near tie. This proves the
-notes in use. It cannot tell the cue's key from a relative mode on the same notes (D Dorian from E Phrygian), and
+Scale: the bass and other stems' pitch-class salience is fitted to the cue's own notes and chords (whole phrases
+of its guide spanning GUIDE_SECONDS) at all 12 transpositions (design-v3/score/check_score.py's key fit), so a
+modal cue (Dorian, Phrygian, lydian minor) is judged in its mode, not forced into major or minor. The cue's own key
+must fit best, or within KEY_TIE of the best, and fit at least MIN_FIT, so a take that fits no key well cannot
+pass as a near tie. This proves the notes in use. It cannot tell the cue's key from a relative mode on the same notes (D Dorian from E Phrygian), and
 a key a fifth away, one note apart, often fits as well.
 
 Tonic: the bass stem's salience from C1 to F#3. The cue's tonic must be at least TONIC_PROVEN of the bass's
@@ -39,6 +39,7 @@ from package_core_packs import PACKS  # noqa: E402
 MIN_FIT = 0.35  # the core packs whose scale fits score 0.41 to 0.86; dig-loop's stems fit D Dorian cues 0.26 to 0.32
 TONIC_PROVEN, TONIC_MIN, BASS_CLEAR = 0.95, 0.7, 1.25  # white noise 1.10 to 1.13; shipped bass from 1.31
 BASS_LOW, BASS_HIGH = 24, 55  # MIDI C1 up to F#3
+GUIDE_SECONDS = 30  # a two-phrase guide, 5.6 s for roam-spillway, moved its own stems off their key
 EXIT = {'match': 0, 'SCALE ONLY': 3, 'MISMATCH': 1}
 
 
@@ -50,9 +51,10 @@ def packs_by_cue():
 
 
 def guide(cue):
-    """The salience of two whole phrases of the cue's guide (themes.render)."""
+    """The salience of the fewest whole phrases of the cue's guide (themes.render) that span GUIDE_SECONDS."""
     _, chords = themes.counter(cue)
-    full, _ = themes.render(cue, 2 * 4 * len(chords) * 60 / themes.CUES[cue]['bpm'])
+    phrase = 4 * len(chords) * 60 / themes.CUES[cue]['bpm']
+    full, _ = themes.render(cue, -(-GUIDE_SECONDS // phrase) * phrase)
     return check_score.salience(check_score.resample(full, themes.SR))
 
 
