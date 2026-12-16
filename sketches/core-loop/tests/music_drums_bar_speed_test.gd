@@ -11,6 +11,10 @@ const T := preload("res://tests/support/t.gd")
 # still drops them. The ball's speed changes once a physics tick while the engine samples on its
 # own clock, so each case runs at 60, 90 and 120 Hz.
 #
+# The drums drop only at a phrase commit, but come back sooner: at the first bar line whose bar
+# the ball rolled at the return speed or faster. The return line sits above the drop line, so a
+# ball crawling between the two does not bring the drums back too quiet to hear.
+#
 # The bar's samples belong to one stretch of play. A commit with none yet reads the sample it
 # commits, never a number made of nothing, and leaving play or starting a new run begins the bar
 # again, so a ball that starts a run stopped does not inherit the last run's drums.
@@ -18,6 +22,7 @@ const T := preload("res://tests/support/t.gd")
 const ROLLING := 0.6
 const DIP := 0.15
 const DIP_S := 0.1
+const RETURN := 0.3
 
 var t := T.new("music_drums_bar_speed_test")
 var _speed := ROLLING
@@ -34,10 +39,49 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_drive(hz)
+		for after in [RETURN + 0.22, RETURN - 0.03, 0.0]:
+			_comeback(hz, after)
 		_unsampled(hz)
 		for boundary in ["a menu", "a new run"]:
 			_fresh_bar(hz, boundary)
 	quit(t.verdict())
+
+
+# The ball slows through the bar before a phrase commit, speeding up only as it lands, then rolls
+# on at after for the whole next phrase.
+func _comeback(hz: int, after: float) -> void:
+	var engine := Music.new()
+	engine.set_parameter_source(func(): return {"threat": 0.0, "speed": _speed})
+	engine.parameter_commit.connect(func(at: int, values: Dictionary, _released: bool, _lift: bool, reason: String):
+		_commits.append({"at": at, "values": values.duplicate(), "reason": reason}))
+	engine.schedule_restart(0, Music.PLAY, 0)
+	engine.render(1)
+	var tick := int(Harmony.RATE / hz)
+	var bar: int = engine.bar_len()
+	var beat: int = engine.beat_len()
+	var phrase: int = bar * Harmony.PHRASE_BARS
+	var slow := [0.216, 0.19, 0.129, 0.33]
+	_ticks(engine, tick, phrase * 2 - tick, func(at: int) -> float:
+		if at < phrase - 3 * beat - tick:
+			return 0.5
+		if at <= phrase + tick:
+			return slow[clampi(3 - (phrase - at + tick) / beat, 0, 3)]
+		return after)
+	var landed := _commit_at(phrase)
+	var back := {}
+	for c in _commits:
+		if int(c.at) > phrase and int(c.at) < phrase * 2 and _drums(c) > 0.0:
+			back = c
+			break
+	var label := "%d Hz, rolling on at %.2f" % [hz, after]
+	t.check("%s: a bar slower than the drop line drops the drums at the commit" % label, not landed.is_empty() and _drums(landed) == 0.0, "drums %.2f" % _drums(landed))
+	if after >= RETURN:
+		t.check("%s: the drums come back at the next bar line" % label, not back.is_empty() and int(back.at) == phrase + bar and _drums(back) >= 0.9,
+			"back at %s, a bar after the commit is %d, drums %.2f" % [str(back.get("at")), phrase + bar, _drums(back)])
+	else:
+		t.check("%s: the drums stay out until the next phrase" % label, back.is_empty(), "back at %s, drums %.2f" % [str(back.get("at")), _drums(back)])
+	_commits.clear()
+	_speed = ROLLING
 
 
 func _unsampled(hz: int) -> void:
