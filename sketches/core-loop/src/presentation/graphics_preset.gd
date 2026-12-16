@@ -73,7 +73,7 @@ static func _unregister_dressing_host(id: int) -> void:
 
 
 static func set_lighting(owner: Node, environment: Environment, values: Dictionary,
-		lights: Array = [], slot: String = "", look: Dictionary = {}) -> Dictionary:
+		lights: Array = [], slot: String = "", look: Dictionary = {}, replace_slot := false) -> Dictionary:
 	var world := _lighting_for(environment)
 	if world.is_empty():
 		world = {"environment": weakref(environment), "defaults": [], "overrides": []}
@@ -83,9 +83,10 @@ static func set_lighting(owner: Node, environment: Environment, values: Dictiona
 		previous[key] = environment.get(key)
 	_capture_lighting_changes(world)
 	var properties := []
-	for row in world.overrides:
-		if not slot.is_empty() and row.slot == slot:
-			properties = row.properties
+	if not replace_slot:
+		for row in world.overrides:
+			if not slot.is_empty() and row.slot == slot:
+				properties = row.properties
 	var id := owner.get_instance_id()
 	world.overrides = world.overrides.filter(func(row):
 		return row.id != id and (slot.is_empty() or row.slot != slot))
@@ -130,11 +131,8 @@ static func enter_world(owner: Node, environment: Environment, look: Dictionary,
 	for world in _worlds:
 		if world.environment == environment and world.sun.get_ref() != null:
 			sun = world.sun.get_ref()
-	var lighting := _lighting_for(environment)
-	if not lighting.is_empty():
-		lighting.overrides = lighting.overrides.filter(func(row): return row.slot != slot)
 	set_lighting(holder, environment, WorldLook.environment(look, PRESETS[current].air),
-		WorldLook.lights(look, sun) + WorldLook.sky_rows(look), slot, look)
+		WorldLook.lights(look, sun) + WorldLook.sky_rows(look), slot, look, true)
 
 
 static func _lighting_for(environment: Environment) -> Dictionary:

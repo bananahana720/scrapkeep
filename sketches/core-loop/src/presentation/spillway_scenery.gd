@@ -865,13 +865,18 @@ static func build(stage_root: Node3D) -> Node3D:
 	return scenery
 
 
-static func hook(ctx) -> void:
+static func hook(ctx, connect_stage_entered := true) -> void:
 	for row in ctx.stages.DEFS:
 		var stage_id := int(row["stage"])
 		if ctx.terrain.map_for(stage_id) is Spillway:
 			build(ctx.terrain.geometry_root(stage_id))
-	ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
+	if connect_stage_entered:
+		ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
 	ctx.terrain.stage_built.connect(_on_stage_built_weak.bind(weakref(ctx)))
+
+
+static func on_stage_entered(stage: int, retry: bool, ctx) -> void:
+	_on_stage_entered(stage, retry, ctx)
 
 
 static func _on_stage_built_weak(stage: int, ctx_ref: WeakRef) -> void:
