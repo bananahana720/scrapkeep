@@ -3,9 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
-const MusicRows := preload("res://src/presentation/music_rows.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
-const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 # A wait for a worker is capped in frames, not time (sketch-lint L1). Headless frames run unpaced, so the cap is
 # set far above any bake seen; the smoke runner's own timeout stops a hang first.
@@ -19,7 +16,6 @@ const WAIT_FRAMES := 600000
 
 var _t := T.new("audio_bakes_ahead_test")
 var _game
-var _saved_stem_dir := ""
 
 
 # A drawn game as setup() would find it, for the one place a headless test cannot be one.
@@ -29,9 +25,6 @@ class DrawnAudio extends Audio:
 
 
 func _initialize() -> void:
-	_saved_stem_dir = MusicRows.stem_dir
-	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name: String) -> bool: return name.ends_with(".ogg")):
-		AceStub.install()
 	_t.check("BA-1 a device bakes ahead", Audio.bakes_ahead_on("CoreAudio", true), "a sound device always bakes ahead")
 	_t.check("BA-1 a drawn game with no device bakes ahead", Audio.bakes_ahead_on("Dummy", false),
 		"the dummy driver of a drawn game must bake on workers, not on the frame its bar asks")
@@ -57,8 +50,7 @@ func _run() -> void:
 	root.remove_child(drawn)
 	_t.check("BA-2 setup warms the stingers of a game that bakes ahead", drawn_ok, "bakes_ahead %s, warm_stingers %s" % [drawn.bakes_ahead, drawn.engine.warm_stingers])
 	drawn.free()
-	# The drawn dummy-driver game: under verified ACE the sound bank finishes without baking the
-	# procedural Synth band; switching music to Synth starts the band bakes on workers.
+	# The drawn dummy-driver game: its bank ready, the band bakes start on workers.
 	audio.bakes_ahead = true
 	audio.sound_ready = false
 	for i in WAIT_FRAMES:
@@ -66,15 +58,8 @@ func _run() -> void:
 			break
 		await process_frame
 	var bank_late: bool = not audio.sound_ready
-	_t.check("BA-3 under verified ACE, baking ahead finishes the bank without starting Synth band bakes",
-		audio.sound_ready and audio.ace_verified() and not Audio.band_bakes()["held"]
-		and int(Audio.band_bakes()["scope"]) == 0 and int(Audio.band_bakes()["want"]) == 0,
-		"%sready %s, verified %s, bakes %s" % ["TIMED OUT: " if bank_late else "", audio.sound_ready, audio.ace_verified(), Audio.band_bakes()])
-	_game.tuning.set_option(Tuning.MUSIC_KEY, "synth")
-	await process_frame
-	_t.check("BA-3 switching to synth starts the band bakes on workers",
-		not audio.ace_verified() and Audio.band_bakes()["held"] and int(Audio.band_bakes()["want"]) == 2,
-		"verified %s, bakes %s" % [audio.ace_verified(), Audio.band_bakes()])
+	_t.check("BA-3 a game that bakes ahead starts the band bakes when its bank is ready", audio.sound_ready and Audio.band_bakes()["held"],
+		"%sready %s, bakes %s" % ["TIMED OUT: " if bank_late else "", audio.sound_ready, Audio.band_bakes()])
 	# Moss's bay line rendered 30 to 45 ms on the frame the ball rolled in: it renders on a worker
 	# and sounds the frame it is done, so the frame that asks for it does no synth work.
 	var line := "Pad's hot. Go on, before the clock notices."
@@ -111,7 +96,6 @@ func _run() -> void:
 	_t.check("BA-3 leaving the tree lets go of them", not Audio.band_bakes()["held"], "bakes %s" % [Audio.band_bakes()])
 	_game.free()
 	_game = null
-	MusicRows.stem_dir = _saved_stem_dir
 	quit(_t.verdict())
 
 
