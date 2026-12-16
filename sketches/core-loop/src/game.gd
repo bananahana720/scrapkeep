@@ -1122,6 +1122,10 @@ func _ensure_world_scenery(world_id: int) -> void:
 		script.call("set_water_calm", true)
 
 
+func hooked_scenery() -> Array:
+	return _hooked_scenery.keys()
+
+
 func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 	if ctx == null or ctx.stages == null:
 		return
