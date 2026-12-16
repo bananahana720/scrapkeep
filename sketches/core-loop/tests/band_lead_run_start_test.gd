@@ -45,7 +45,7 @@ func _fresh_run() -> void:
 	var audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)
-	audio._flush_flow()
+	audio.advance_music(0)
 	var engine = audio.engine
 	if not t.check("fresh: the recorded band plays the level", Rows.pack_on_disk(audio.ace_manifest) and audio.ace_playing()):
 		game.queue_free()

@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # Phase 4 names the heavier anthem again, and it carries on without starting over.
 #
 # Driven through the real seams (flow.enter_boss, boss.jump_to_phase) and the real mix
-# (audio._pump), one frame's worth of samples at a time at 60, 90 and 120 Hz. The Oggs are
+# (audio.advance_music), one frame's worth of samples at a time at 60, 90 and 120 Hz. The Oggs are
 # gitignored, so a cloud checkout plays the stub tone tree: this proves gaps and timing, never
 # how the packs sound.
 
@@ -45,20 +45,20 @@ func _fight(hz: int) -> void:
 	_audio.set_process(false)
 	game.ctx.calm = true
 	Harness.start_run(game)
-	_audio._flush_flow()
+	_audio.advance_music(0)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
-	_audio._flush_flow()
+	_audio.advance_music(0)
 	game.run.mass = 100.0
 	game.flow.enter_boss(Vector3.ZERO)
-	_audio._flush_flow()
+	_audio.advance_music(0)
 	game.boss.set_physics_process(false)
 	var frame := int(44100.0 / hz)
 	_hold(frame, 3.0)
-	t.check("%d Hz: the arena plays Brindle's anthem" % hz, _pack() == "anthem_brindle", _pack())
-	for step in [[2, "anthem_brindle_heavy"], [3, "anthem_brindle_heavier"]]:
+	t.check("%d Hz: the arena plays Brindle's anthem" % hz, _pack() == "anthem-brindle", _pack())
+	for step in [[2, "anthem-brindle-heavy"], [3, "anthem-brindle-heavier"]]:
 		var old: Array = _audio.ace.voices.duplicate()
 		game.boss.jump_to_phase(step[0])
-		_audio._flush_flow()
+		_audio.advance_music(0)
 		var gap := _hold(frame, HOLD_S)
 		t.check("%d Hz: phase %d moves the band to %s" % [hz, step[0], step[1]], _pack() == step[1], _pack())
 		t.check("%d Hz: the band never falls silent through phase %d" % [hz, step[0]], gap <= MAX_GAP_MS, "longest silence %.0f ms" % gap)
@@ -69,9 +69,9 @@ func _fight(hz: int) -> void:
 	var from_pos: int = drums.pos if drums != null else -1
 	var from_clock: int = ace.clock
 	game.boss.jump_to_phase(4)
-	_audio._flush_flow()
+	_audio.advance_music(0)
 	var gap := _hold(frame, HOLD_S)
-	t.check("%d Hz: phase 4 keeps the heavier anthem" % hz, _pack() == "anthem_brindle_heavier", _pack())
+	t.check("%d Hz: phase 4 keeps the heavier anthem" % hz, _pack() == "anthem-brindle-heavier", _pack())
 	t.check("%d Hz: the band never falls silent through phase 4" % hz, gap <= MAX_GAP_MS, "longest silence %.0f ms" % gap)
 	var expected: int = from_pos + ace.clock - from_clock
 	if drums != null and drums.loop and expected >= drums.count:
@@ -89,7 +89,7 @@ func _hold(frame: int, seconds: float) -> float:
 	var longest := 0
 	while _audio.engine.clock < until:
 		var frames := mini(frame, until - _audio.engine.clock)
-		_audio._pump(frames)
+		_audio.advance_music(frames)
 		var peak := 0.0
 		for s in _audio.out_music:
 			peak = maxf(peak, maxf(absf(s.x), absf(s.y)))
@@ -106,4 +106,4 @@ func _stem(ace, stem: String):
 
 
 func _pack() -> String:
-	return String(_audio._ace_from).get_base_dir().get_file() if _audio.ace_playing() else ""
+	return String(_audio.music_state()["pack"])

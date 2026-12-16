@@ -2041,6 +2041,14 @@ func ace_playing() -> bool:
 	return ace != null and ace.mode != "off"
 
 
+# Applies the run's queued flow changes, then renders frames of music, in the order a frame does;
+# for callers without live output that drive the transport themselves.
+func advance_music(frames: int) -> void:
+	_flush_flow()
+	if frames > 0:
+		_pump(frames)
+
+
 func _answer_release() -> void:
 	if _release_answered and not engine.parameters_released():
 		_release_answered = false

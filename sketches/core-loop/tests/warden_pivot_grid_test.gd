@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
+const Activities := preload("res://src/world/activities.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -47,7 +48,7 @@ func _engage(hz: int, at_landmark: bool) -> void:
 	var audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)
-	audio._flush_flow()
+	audio.advance_music(0)
 	var engine = audio.engine
 	if not t.check("%s: the recorded band plays the level" % label, Rows.pack_on_disk(audio.ace_manifest) and audio.ace_playing()):
 		game.queue_free()
@@ -56,15 +57,15 @@ func _engage(hz: int, at_landmark: bool) -> void:
 	var frame := int(44100.0 / hz)
 	_pump(audio, frame, roundi(44100.0 * 3.3))
 	if at_landmark:
-		var graph = audio._parameter_graph
+		var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % game.flow.stage_def().get("map", ""))
 		game.player.reset_to(graph.position(graph.beacon_node))
 		_pump(audio, frame, engine.step_len * 16 * 8 + 44100)
-		t.check("%s: the landmark's tune plays" % label, audio.ace.flat and String(audio._ace_from).contains("landmark"), String(audio._ace_from).get_base_dir().get_file())
+		t.check("%s: the landmark's tune plays" % label, audio.ace.flat and String(audio.music_state()["pack"]).contains("landmark"), audio.music_state()["pack"])
 	engine.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String):
 		if reason == "":
 			_commits.append(at))
 	game.events.warden_engaged.emit(1)
-	audio._flush_flow()
+	audio.advance_music(0)
 	_pump(audio, frame, roundi(44100.0 * 4.0))
 	var ace = audio.ace
 	t.check("%s: the band has pivoted into the fight at 129 BPM" % label, ace.mode == "warden" and ace.section not in ["", "calm", "travel", "pivot"] and absf(60.0 * 44100.0 / ace.grid_beat - 129.0) < 0.5,
@@ -86,4 +87,4 @@ func _engage(hz: int, at_landmark: bool) -> void:
 func _pump(audio, frame: int, frames: int) -> void:
 	var until: int = audio.engine.clock + frames
 	while audio.engine.clock < until:
-		audio._pump(mini(frame, until - audio.engine.clock))
+		audio.advance_music(mini(frame, until - audio.engine.clock))
