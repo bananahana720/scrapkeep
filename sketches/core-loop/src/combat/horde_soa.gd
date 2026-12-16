@@ -922,8 +922,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			eb.set_lod_tier(next_tier)
 		if next_tier != EnemyBase.LodTier.NEAR and not horde_pool.has_dressing(eb.kind):
 			eb.set_proxy_rendered(false)
-		if tier_changed or rank_now != rank[idx]:
-			eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
+		eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
 		if next_tier == EnemyBase.LodTier.NEAR:
 			if tier_changed:
 				eb.set_lod_separation(Vector3.ZERO)

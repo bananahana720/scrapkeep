@@ -71,6 +71,8 @@ func _check_tint() -> void:
 	check(source.get_image().get_data() == original.get_data(), "preparing paint keeps the original ground texture intact")
 	var image := tinted.get_image()
 	check(tinted == Palette.look_texture("packed-sand-floor", true) and image.has_mipmaps() and image.get_size() == original.get_size(), "the tinted image is shared at full size with distant levels")
+	if original.is_compressed():
+		original.decompress()
 	var probe := original.duplicate() as Image
 	probe.convert(Image.FORMAT_RGB8)
 	probe.resize(1, 1, Image.INTERPOLATE_BILINEAR)

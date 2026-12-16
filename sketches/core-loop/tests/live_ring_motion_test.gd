@@ -26,7 +26,7 @@ func _ring() -> Node:
 
 
 func _fill(h: Node) -> Color:
-	return (h.painter()._layer("fill").material_override as StandardMaterial3D).albedo_color
+	return h.painter().drawn_layers().get("fill", {}).get("tint", Color.WHITE)
 
 
 func _step_to(h: Node, age: float) -> void:

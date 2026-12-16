@@ -1,6 +1,6 @@
 extends Node
 
-const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
@@ -853,7 +853,7 @@ func _boss_objective() -> String:
 		var text := String(boss.objective_text())
 		if text != "":
 			return text
-	return String((load(EVENT_KINDS_PATH) as Script).call("objective", "boss_arena_entered", {"punch": int(punch_now()), "plating": int(boss_plating_now())}))
+	return EventKinds.objective("boss_arena_entered", {"punch": int(punch_now()), "plating": int(boss_plating_now())})
 
 
 const ARENA_FALL := 40.0
@@ -1435,24 +1435,23 @@ func objective_text() -> String:
 		"plating": int(warden_plating()),
 		"hint": stage_def()["warden_hint"],
 	}
-	var event_kinds := load(EVENT_KINDS_PATH) as Script
 	match state:
 		STAGE, BEACON:
 			if sealed:
 				var held: String = gate.objective() if gate != null else ""
 				if held != "":
 					return held
-				var chase := String(event_kinds.call("objective", "stage_entered" if state == STAGE else "beacon_charge_changed", fight))
+				var chase := EventKinds.objective("stage_entered" if state == STAGE else "beacon_charge_changed", fight)
 				var job := String(gate.job_words()) if gate != null else ""
 				return chase if job.is_empty() else chase + "  " + job
-			var text := String(event_kinds.call("objective", "beacon_unsealed", fight))
+			var text := EventKinds.objective("beacon_unsealed", fight)
 			if not beacon.in_ring(ball):
 				text += "  The ring is %d m away." % int(maxf(0.0, to_beacon - beacon.radius))
 			return text
 		GATES:
-			return String(event_kinds.call("objective", "reward_offered"))
+			return EventKinds.objective("reward_offered")
 		LAUNCH:
-			return String(event_kinds.call("objective", "launched" if _launched else "reward_chosen"))
+			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
 	return ""

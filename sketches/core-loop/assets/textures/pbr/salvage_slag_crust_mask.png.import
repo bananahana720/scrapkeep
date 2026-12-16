@@ -3,21 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://sxt7wv71aum"
-path.bptc="res://.godot/imported/salvage_slag_crust_mask.png-c8491c913fae304692f25d64b7c45da0.bptc.ctex"
+path="res://.godot/imported/salvage_slag_crust_mask.png-c8491c913fae304692f25d64b7c45da0.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/salvage_slag_crust_mask.png"
-dest_files=["res://.godot/imported/salvage_slag_crust_mask.png-c8491c913fae304692f25d64b7c45da0.bptc.ctex"]
+dest_files=["res://.godot/imported/salvage_slag_crust_mask.png-c8491c913fae304692f25d64b7c45da0.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

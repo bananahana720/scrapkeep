@@ -3,21 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ghcofnhr27wl"
-path.bptc="res://.godot/imported/salvage_pitted_iron_mask.png-82fb913f5a007a1f90e054cb2eca3dad.bptc.ctex"
+path="res://.godot/imported/salvage_pitted_iron_mask.png-82fb913f5a007a1f90e054cb2eca3dad.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/salvage_pitted_iron_mask.png"
-dest_files=["res://.godot/imported/salvage_pitted_iron_mask.png-82fb913f5a007a1f90e054cb2eca3dad.bptc.ctex"]
+dest_files=["res://.godot/imported/salvage_pitted_iron_mask.png-82fb913f5a007a1f90e054cb2eca3dad.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
