@@ -220,6 +220,18 @@ func finish() -> void:
 	state = DONE
 
 
+func invalidate_ground() -> void:
+	_ground_cache.clear()
+	if _painter != null:
+		_painter.invalidate_ground()
+	_built = false
+	_outline_drawn = false
+	_last_paint_state = -1
+	_last_paint_progress = -1.0
+	_last_paint_front = -2.0
+	_last_paint_lane_front = -2.0
+
+
 func ground_at(point: Vector3) -> float:
 	if not ground.is_valid():
 		return centre.y

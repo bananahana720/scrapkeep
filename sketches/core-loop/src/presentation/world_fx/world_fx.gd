@@ -49,6 +49,7 @@ var _relay_quarters := 0
 var wake: Array[GPUParticles3D] = []
 var wet := false
 var _shallows: Node3D
+var _shallows_host: Node3D
 var _ctx
 var _wake_wait := 0.0
 var _last_ball := Vector3.INF
@@ -86,6 +87,10 @@ static func lay_overlay(kind: String) -> void:
 
 static func on_water() -> bool:
 	return is_instance_valid(current) and current.wet
+
+
+func has_shallows() -> bool:
+	return is_instance_valid(_shallows)
 
 
 static func fire(hook: String, at: Vector3, tint := Color.TRANSPARENT) -> void:
@@ -139,10 +144,13 @@ func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	if is_instance_valid(_shallows):
 		_shallows.clear()
 	_shallows = null
+	_shallows_host = null
 	if WAKE_WORLDS.has(next_world) and ctx.get("terrain") != null and ctx.terrain.has_method("geometry_root"):
 		var geometry: Node3D = ctx.terrain.geometry_root(stage)
 		if geometry != null:
 			_shallows = geometry.get_node_or_null("SurfaceWater")
+			if _shallows == null:
+				_shallows_host = geometry
 	_wake_wait = 0.0
 	_splash_cool = 0.0
 	wet = false
@@ -439,6 +447,10 @@ func _rank() -> void:
 
 
 func _step_wake(delta: float) -> void:
+	if not is_instance_valid(_shallows) and is_instance_valid(_shallows_host):
+		_shallows = _shallows_host.get_node_or_null("SurfaceWater")
+		if _shallows != null:
+			_shallows_host = null
 	var shallow_y := NAN
 	if is_instance_valid(_shallows) and not resting and is_instance_valid(_ball):
 		shallow_y = _shallows.track(_ball_place(), delta, reduced_motion)

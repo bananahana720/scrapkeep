@@ -523,6 +523,25 @@ static func dress_park_architecture(stage_root: Node3D) -> void:
 	rows.child_entered_tree.connect(_dress_park_row_node)
 
 
+static func _reflect_park_row(row_node: Node, pool: Node) -> void:
+	if not (row_node is Node3D) or pool == null or not row_node.get_meta("w1_pbr_dressed", false):
+		return
+	var recipe: String = row_node.get_meta("park_recipe", "")
+	if FIELD_MATERIALS.has(recipe):
+		return
+	for view: MeshInstance3D in row_node.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or view.name == "Greybox" or view.name == "Footings":
+			continue
+		if view.get_parent() is CollisionObject3D:
+			continue
+		for i in view.mesh.get_surface_count():
+			var active := view.get_surface_override_material(i)
+			if active == null:
+				active = view.mesh.surface_get_material(i)
+			if active == DECK or active == SANDSTONE:
+				pool.reflect_on(view, active == DECK)
+
+
 static func _dress_park_row_node(row_node: Node) -> void:
 	if not (row_node is Node3D) or row_node.get_meta("w1_pbr_dressed", false):
 		return
@@ -1054,6 +1073,10 @@ class ParkPass extends RefCounted:
 				_water.name = "SurfaceWater"
 				scenery.get_parent().add_child(_water)
 				_water.setup(row, _sites, Scenery.WATER_SURFACES[row.recipe])
+				var rows := _stage_root.get_node_or_null("ParkRows")
+				if rows != null:
+					for child in rows.get_children():
+						Scenery._reflect_park_row(child, _water)
 		Scenery._crossings(scenery, _landmark)
 
 	func step(blocking := false) -> bool:

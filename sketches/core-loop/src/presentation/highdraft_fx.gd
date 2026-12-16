@@ -464,6 +464,14 @@ func _thermal(row: Dictionary, shader: Shader) -> void:
 	thermals.append({"presence": row, "material": material, "views": views, "occupied": false})
 
 
+func attach_thermal(row: Dictionary) -> void:
+	var rise := _shader("thermal_rise.gdshader")
+	if rise == null:
+		return
+	_thermal(row, rise)
+	_density(thermals[thermals.size() - 1])
+
+
 static func _lift_chevron() -> ArrayMesh:
 	# Bold sweeping helical calligraphic wind-ribbon banner (~40 deg helical diagonal pitch, broad camera-readable face!).
 	var st := SurfaceTool.new()

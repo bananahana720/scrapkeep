@@ -588,10 +588,13 @@ func _ready_for_run() -> void:
 		_reset_opening_task()
 
 
-static func _start_opening(tasks := 3) -> void:
+static func _start_opening(tasks := 3, include_prepare := false) -> void:
 	if _opening_task >= 0:
 		return
-	var jobs := MusicEngine.opening_jobs()
+	var jobs: Array[Callable] = []
+	if include_prepare:
+		jobs = MusicEngine.prepare_jobs()
+	jobs.append_array(MusicEngine.opening_jobs())
 	SfxBank.begin_worker_phase()
 	Synth.begin_worker_phase()
 	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, true, "opening music")
@@ -680,7 +683,7 @@ static func _poll_band_bakes() -> void:
 static func _request_band_bakes(scope: int) -> void:
 	_band_want = maxi(_band_want, scope)
 	if _band_scope == _BAND_NONE:
-		_start_opening(2 if _band_want == _BAND_STAGE else 3)
+		_start_opening(2 if _band_want == _BAND_STAGE else 3, true)
 	_poll_band_bakes()
 
 

@@ -95,6 +95,12 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			effects.beat_offset = _beat_offset.bind(ctx)
 			effects.bind_events(ctx.events)
 	var dressed := root.get_node_or_null(NODE_NAME)
+	var world_ref = ctx.root.get("world") if ctx.root != null else null
+	var live_contraptions = world_ref.contraptions.get(stage) if world_ref != null and "contraptions" in world_ref else null
+	if dressed != null and live_contraptions != null:
+		var presence := dressed.get_node_or_null("Presence")
+		if presence != null:
+			_sync_contraptions(dressed, presence, live_contraptions)
 	var live := dressed.get_node_or_null("WindEffects") if dressed != null else null
 	if live != null and park:
 		live.bind_events(ctx.events)
@@ -214,6 +220,8 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 	_relief(scenery, stage_root, map)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
+	if contraptions != null:
+		state.attach_contraptions(contraptions, _on_contraption_built.bind(scenery, state, contraptions))
 	return scenery
 
 
@@ -237,6 +245,8 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
+	if contraptions != null:
+		state.attach_contraptions(contraptions, _on_contraption_built.bind(scenery, state, contraptions))
 	return scenery
 
 
@@ -530,52 +540,105 @@ static func _lookout_lamp(rows: Node, fixture: Dictionary, spawn: Vector2) -> vo
 static func _barges(contraptions: Node) -> void:
 	var hull := _mesh("ferry_cradle.glb", "Cradle")
 	for barge in contraptions.barges:
-		var deck: MeshInstance3D = barge["deck"]
-		if deck.get_node_or_null("HighdraftWeatherSail") != null:
-			continue
-		if hull != null and not deck.has_node("FerryCradle"):
-			var cradle := MeshInstance3D.new()
-			cradle.name = "FerryCradle"
-			cradle.mesh = hull
-			cradle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			deck.add_child(cradle)
-		for marker in [
-			{"name": "HighdraftWeatherSail", "at": Vector3(5.5, 1.0, -5.5), "scale": 1.0},
-			{"name": "HighdraftPennant", "at": Vector3(-5.5, 1.0, 5.5), "scale": 0.5},
-		]:
-			var sail := _scene("prop_sail.glb")
-			if sail != null:
-				sail.name = marker.name
-				sail.position = marker.at
-				sail.scale = Vector3.ONE * marker.scale
-				deck.add_child(sail)
-				_loop(sail, ["wind", "wind_loop"])
+		_dress_barge(barge, hull)
 
 
-static func _thermals(parent: Node3D, state: Node, map, contraptions: Node) -> void:
+static func _dress_barge(barge: Dictionary, hull: Mesh) -> void:
+	var deck: MeshInstance3D = barge["deck"]
+	if deck.get_node_or_null("HighdraftWeatherSail") != null:
+		return
+	if hull != null and not deck.has_node("FerryCradle"):
+		var cradle := MeshInstance3D.new()
+		cradle.name = "FerryCradle"
+		cradle.mesh = hull
+		cradle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		deck.add_child(cradle)
+	for marker in [
+		{"name": "HighdraftWeatherSail", "at": Vector3(5.5, 1.0, -5.5), "scale": 1.0},
+		{"name": "HighdraftPennant", "at": Vector3(-5.5, 1.0, 5.5), "scale": 0.5},
+	]:
+		var sail := _scene("prop_sail.glb")
+		if sail != null:
+			sail.name = marker.name
+			sail.position = marker.at
+			sail.scale = Vector3.ONE * marker.scale
+			deck.add_child(sail)
+			_loop(sail, ["wind", "wind_loop"])
+
+
+static func _thermals(parent: Node3D, state: Node, _map, contraptions: Node) -> void:
 	for thermal in contraptions.thermals:
-		var spec: Dictionary = thermal["spec"]
-		var base: Vector3 = thermal["base"]
-		var vent := _scene("thermal_vent.glb")
-		var air := _scene("thermal_air.glb")
-		if vent == null or air == null:
-			if vent != null:
-				vent.free()
-			if air != null:
-				air.free()
-			continue
-		_hide_thermal_greybox(contraptions, base, float(spec["height"]))
-		vent.name = "Vent_%s" % spec["id"]
-		vent.position = base
-		parent.add_child(vent)
-		air.name = "Air_%s" % spec["id"]
-		air.position = base
-		air.scale = Vector3(1.0, float(spec["height"]) / 40.0, 1.0)
-		parent.add_child(air)
-		_loop(air, ["rise", "rise_loop"])
-		var vent_player := vent.find_children("*", "AnimationPlayer", true, false)
-		state.thermals.append({"base": base, "radius": float(spec["radius"]), "height": float(spec["height"]),
-			"player": vent_player[0] if not vent_player.is_empty() else null, "state": ""})
+		_attach_thermal(parent, state, contraptions, thermal)
+
+
+static func _attach_thermal(parent: Node3D, state: Node, contraptions: Node, thermal: Dictionary) -> Dictionary:
+	var spec: Dictionary = thermal["spec"]
+	if parent.get_node_or_null("Vent_%s" % spec["id"]) != null:
+		return {}
+	var base: Vector3 = thermal["base"]
+	var vent := _scene("thermal_vent.glb")
+	var air := _scene("thermal_air.glb")
+	if vent == null or air == null:
+		if vent != null:
+			vent.free()
+		if air != null:
+			air.free()
+		return {}
+	_hide_thermal_greybox(contraptions, base, float(spec["height"]))
+	vent.name = "Vent_%s" % spec["id"]
+	vent.position = base
+	parent.add_child(vent)
+	air.name = "Air_%s" % spec["id"]
+	air.position = base
+	air.scale = Vector3(1.0, float(spec["height"]) / 40.0, 1.0)
+	parent.add_child(air)
+	_loop(air, ["rise", "rise_loop"])
+	var vent_player := vent.find_children("*", "AnimationPlayer", true, false)
+	var row := {"base": base, "radius": float(spec["radius"]), "height": float(spec["height"]),
+		"player": vent_player[0] if not vent_player.is_empty() else null, "state": ""}
+	state.thermals.append(row)
+	return row
+
+
+static func _on_contraption_built(kind: String, item: Dictionary, scenery: Node3D, state: Node, contraptions: Node) -> void:
+	if not is_instance_valid(scenery) or not is_instance_valid(state) or not is_instance_valid(contraptions):
+		return
+	if kind == "barge":
+		_dress_barge(item, _mesh("ferry_cradle.glb", "Cradle"))
+	elif kind == "thermal":
+		var row := _attach_thermal(scenery, state, contraptions, item)
+		if not row.is_empty():
+			if state.fx != null and state.fx.has_method("attach_thermal"):
+				state.fx.attach_thermal(row)
+				Finishes.bind_fx_textures(state.fx)
+			_rebuild_kite_rings(state)
+
+
+static func _sync_contraptions(scenery: Node3D, state: Node, contraptions: Node) -> void:
+	_barges(contraptions)
+	var added := false
+	for thermal in contraptions.thermals:
+		var row := _attach_thermal(scenery, state, contraptions, thermal)
+		if not row.is_empty():
+			added = true
+			if state.fx != null and state.fx.has_method("attach_thermal"):
+				state.fx.attach_thermal(row)
+	if added:
+		Finishes.bind_fx_textures(state.fx)
+		_rebuild_kite_rings(state)
+	state.attach_contraptions(contraptions, _on_contraption_built.bind(scenery, state, contraptions))
+
+
+static func _rebuild_kite_rings(state: Node) -> void:
+	if not is_instance_valid(state.valley_root):
+		return
+	var valley: Node3D = state.valley_root
+	var old: Node = valley.get_node_or_null("KiteRings")
+	if old != null:
+		valley.remove_child(old)
+		old.free()
+	state.rings.clear()
+	_kite_rings(valley, state)
 
 
 static func _hide_thermal_greybox(contraptions: Node, base: Vector3, height: float) -> void:
@@ -1164,12 +1227,24 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var root := Node3D.new()
 	root.name = "ValleyDress"
 	parent.add_child(root)
+	state.valley_root = root
 	if dress.has("skyline"):
 		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
 	if dress.has("keel_banks"):
-		var rig := parent.get_parent().find_child("IsleRig", true, false)
+		var stage_root: Node = parent.get_parent()
+		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
 			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+		else:
+			var rows := stage_root.get_node_or_null("ParkRows")
+			if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
+				var attach_keel := func() -> void:
+					if not is_instance_valid(stage_root) or not is_instance_valid(state):
+						return
+					var deferred_rig := stage_root.find_child("IsleRig", true, false)
+					if deferred_rig != null:
+						deferred_rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_tramways(root, state, map, ground, dress)
@@ -1489,6 +1564,33 @@ class Updater extends Node3D:
 	var fleet: ShaderMaterial
 	var fx: Node3D
 	var sky: Node3D
+	var valley_root: Node3D
+	var _contraptions: Node
+	var _on_built: Callable
+
+	func attach_contraptions(c: Node, handler: Callable) -> void:
+		if c == _contraptions and is_instance_valid(_contraptions):
+			return
+		_detach_contraptions()
+		if c == null or not is_instance_valid(c):
+			return
+		_contraptions = c
+		_on_built = handler
+		if c.has_signal("item_built") and not c.item_built.is_connected(_handle_built):
+			c.item_built.connect(_handle_built)
+
+	func _handle_built(kind: String, item: Dictionary) -> void:
+		if _on_built.is_valid():
+			_on_built.call(kind, item)
+
+	func _detach_contraptions() -> void:
+		if is_instance_valid(_contraptions) and _contraptions.has_signal("item_built") and _contraptions.item_built.is_connected(_handle_built):
+			_contraptions.item_built.disconnect(_handle_built)
+		_contraptions = null
+		_on_built = Callable()
+
+	func _exit_tree() -> void:
+		_detach_contraptions()
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():

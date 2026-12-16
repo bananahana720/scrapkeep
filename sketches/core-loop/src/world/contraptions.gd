@@ -257,6 +257,8 @@ const CABLE_LAND_CLEAR := 1.05
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
+signal item_built(kind: String, item: Dictionary)
+
 var cables: Array[Dictionary] = []
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
@@ -383,9 +385,12 @@ func build_next() -> void:
 	if _unbuilt.is_empty():
 		return
 	var spec: Dictionary = _unbuilt.pop_front()
+	var kind := String(spec["kind"])
 	var built := _build_spec(spec)
 	if _activated and not built.is_empty():
-		_reset_built_item(String(spec["kind"]), built)
+		_reset_built_item(kind, built)
+	if not built.is_empty():
+		item_built.emit(kind, built)
 
 
 func _build_spec(spec: Dictionary) -> Dictionary:
@@ -556,13 +561,19 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
+static func _base_map(m):
+	while m != null and "source" in m and m.source != null:
+		m = m.source
+	return m
+
+
 func _seal_cache(d: Dictionary) -> void:
 	if _cache_rules == null:
 		return
 	if is_instance_valid(d.get("cache_site")):
 		d["cache_site"].free()
 	d.erase("cache_site")
-	if _cache_rules.ctx.terrain.map() != map:
+	if _base_map(_cache_rules.ctx.terrain.map()) != _base_map(map):
 		return
 	var cache: Dictionary = d["spec"]["cache"]
 	var room := {}

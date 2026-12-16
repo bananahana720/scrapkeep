@@ -1787,6 +1787,12 @@ class Painter:
 		_bound_proxy.aabb = merged
 		_bound_proxy.visible = true
 
+	func invalidate_ground() -> void:
+		_exact_heights.clear()
+		_coarse_heights.clear()
+		_ground_planar = false
+		_plane_fit_done = false
+
 	func _fit_ground_plane() -> void:
 		if _plane_fit_done:
 			return
