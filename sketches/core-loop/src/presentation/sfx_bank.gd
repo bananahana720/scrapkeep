@@ -909,6 +909,11 @@ static func _n(instrument: String, midi: int) -> PackedFloat32Array:
 	return Synth.note(instrument, midi + _ctx_shift())
 
 
+static func _needs_samples(id: String) -> bool:
+	return id.begins_with(GRID_NOTE) or id.begins_with(CAUSE_NOTE) or STINGER_BEATS.has(id) \
+		or id == "chain_crash" or id == "beacon_hum"
+
+
 static func stream(id: String) -> AudioStreamWAV:
 	if id == "line_hum":
 		return hum_stream()
@@ -917,6 +922,10 @@ static func stream(id: String) -> AudioStreamWAV:
 		return hit
 	var wav := _load_wav_file(_baked_path(id))
 	if wav != null:
+		if _needs_samples(id) and wav.format == AudioStreamWAV.FORMAT_16_BITS and not _cache_has(_samples, id):
+			var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and _cache_get(_event_waves, id) == null
+			if not mocked_missing:
+				_cache_put(_samples, id, _pcm16_baked(wav.data, wav.stereo))
 		return _cache_put(_streams, id, wav)
 	return _cache_put(_streams, id, Synth.to_wav(samples(id)))
 
@@ -940,11 +949,20 @@ static func bake_jobs(ids: Array) -> Array[Callable]:
 	var seen := {}
 	for id in ids:
 		var key := String(id)
-		if seen.has(key) or _cache_has(_streams, key):
+		if seen.has(key):
+			continue
+		var need_stream := not _cache_has(_streams, key)
+		var need_samples := _needs_samples(key) and not _cache_has(_samples, key)
+		if not need_stream and not need_samples:
 			continue
 		seen[key] = true
-		jobs.append(stream.bind(key))
+		if need_stream:
+			jobs.append(stream.bind(key))
+		else:
+			jobs.append(samples.bind(key))
 	for id in STINGER_BEATS:
+		if not seen.has(id) and not cached_at(id, Harmony.STEP):
+			jobs.append(samples.bind(id))
 		if not cached_at(id, Harmony.BOSS_STEP):
 			jobs.append(samples_at.bind(id, Harmony.BOSS_STEP))
 	return jobs
