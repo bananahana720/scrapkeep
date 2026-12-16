@@ -2361,6 +2361,199 @@ class Painter:
 			return 0
 		return (_layers[layer].mesh as ArrayMesh).surface_get_array_len(0)
 
+	# Read-only snapshot of every layer this Painter holds (both unbatched/driven _layers and
+	# ThreatBatchPool entries), reporting material, priority, depth/lens config, tint/alpha, and
+	# world-space triangle vertices without exposing internal storage.
+	func drawn_layers() -> Dictionary:
+		if _has_pending_motion:
+			flush_deferred()
+		var out := {}
+		var pool = _current_pool()
+		var tree_shown := visible and (not is_inside_tree() or is_visible_in_tree())
+		for layer: String in _layers:
+			var instance: MeshInstance3D = _layers[layer]
+			if instance == null or instance.mesh == null:
+				continue
+			var mesh := instance.mesh as ArrayMesh
+			var arrays := mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var c1: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1] if arrays.size() > Mesh.ARRAY_CUSTOM1 and arrays[Mesh.ARRAY_CUSTOM1] != null else PackedFloat32Array()
+			var mat: Material = instance.material_override
+			var priority := mat.render_priority if mat != null else 0
+			var depth_tested := false
+			var depth_pull := 0.0
+			var lens := Vector2.ZERO
+			var striped := false
+			var stencil := 0
+			var tint_col := Color.WHITE
+			var alpha_scale := 1.0
+			var max_alpha := 0.0
+			var rep_color := colors[0] if not colors.is_empty() else Color.WHITE
+			for c in colors:
+				max_alpha = maxf(max_alpha, c.a)
+			var eff_alpha := max_alpha
+			if mat is ShaderMaterial:
+				var smat := mat as ShaderMaterial
+				var code := smat.shader.code if smat.shader != null else ""
+				depth_tested = code.contains("DEPTH_AWARE")
+				depth_pull = float(smat.get_shader_parameter("depth_pull")) if depth_tested else 0.0
+				var lval = smat.get_shader_parameter("lens")
+				lens = lval if lval is Vector2 else Vector2.ZERO
+				striped = "#define STRIPES" in code
+				var at := code.find("compare_not_equal, ")
+				stencil = int(code.substr(at + 19)) if at >= 0 else 0
+				var set_scale = instance.get_instance_shader_parameter("alpha_scale")
+				alpha_scale = 1.0 if set_scale == null else float(set_scale)
+				var scaled := (c1[1] > 0.5) if c1.size() > 1 else false
+				eff_alpha = max_alpha * (alpha_scale if scaled else 1.0)
+			elif mat is StandardMaterial3D:
+				var bmat := mat as StandardMaterial3D
+				depth_tested = not bmat.no_depth_test
+				depth_pull = instance.global_position.length() if depth_tested else 0.0
+				lens = Vector2(bmat.distance_fade_min_distance, bmat.distance_fade_max_distance) \
+					if bmat.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA else Vector2.ZERO
+				striped = bmat.albedo_texture != null
+				tint_col = bmat.albedo_color
+				eff_alpha = max_alpha * tint_col.a
+			var clip_val = instance.get_instance_shader_parameter("clip")
+			var centre_val = instance.get_instance_shader_parameter("centre")
+			out[layer] = {
+				"batched": false,
+				"visible": instance.visible and tree_shown,
+				"shape": "mesh",
+				"material": mat,
+				"priority": priority,
+				"sorting_offset": instance.sorting_offset,
+				"depth_tested": depth_tested,
+				"depth_pull": depth_pull,
+				"lens": lens,
+				"striped": striped,
+				"stencil": stencil,
+				"tint": tint_col,
+				"alpha_scale": alpha_scale,
+				"alpha": eff_alpha,
+				"color": Color(rep_color.r * tint_col.r, rep_color.g * tint_col.g, rep_color.b * tint_col.b, eff_alpha),
+				"vertex_count": verts.size(),
+				"vertices": verts,
+				"mesh_id": mesh.get_instance_id(),
+				"driven": _is_driven(layer),
+				"clip": clip_val if clip_val is Vector4 else Vector4.ZERO,
+				"centre": centre_val if centre_val is Vector3 else centre,
+				"custom1": c1,
+				"governed": bool(_governed.get(layer, false)),
+				"global_position": instance.global_position,
+			}
+		for layer: String in _batched:
+			var info: Dictionary = _batched[layer]
+			var vcount := int(info["verts"])
+			if vcount <= 0:
+				continue
+			var shape: String = info["shape"]
+			var kind: String = info["kind"]
+			var stripes: bool = info["stripes"]
+			var priority: int = info["priority"]
+			var soft: bool = info["soft"]
+			var sort_off: float = info["sort"]
+			var tinted: bool = info["tinted"]
+			var tint_col: Color = _layer_tints.get(layer, Color(0.0, 0.0, 0.0, 0.0) if layer == "fill" else Color.WHITE) if tinted else Color.WHITE
+			var cfg := _batch_cfg(layer)
+			var mat: ShaderMaterial = pool.batch_material(shape, kind, stripes, priority, soft, cfg) if pool != null else null
+			var code := mat.shader.code if (mat != null and mat.shader != null) else ""
+			var depth_tested := code.contains("DEPTH_AWARE") if mat != null else soft
+			var depth_pull := (float(mat.get_shader_parameter("depth_pull")) if mat != null else DEPTH_PULL) if depth_tested else 0.0
+			var lval = mat.get_shader_parameter("lens") if mat != null else cfg["lens"]
+			var lens: Vector2 = lval if lval is Vector2 else Vector2.ZERO
+			var verts := PackedVector3Array()
+			var rep_color := Color.WHITE
+			var eff_alpha := 0.0
+			if shape == "rad":
+				var xf: Transform3D = info["xf"]
+				var custom: Color = info["custom"]
+				var col := _mul_color(info["tone"], tint_col)
+				rep_color = col
+				eff_alpha = col.a
+				var segs := BatchPool.SEGMENTS
+				verts.resize(segs * 6)
+				var w := 0
+				for i in segs:
+					var ang0 := custom.g + custom.b * (float(i) / float(segs))
+					var ang1 := custom.g + custom.b * (float(i + 1) / float(segs))
+					var r_in := custom.r
+					var a := xf * Vector3(cos(ang0) * r_in, 0.0, sin(ang0) * r_in)
+					var b := xf * Vector3(cos(ang0), 0.0, sin(ang0))
+					var p := xf * Vector3(cos(ang1), 0.0, sin(ang1))
+					var q := xf * Vector3(cos(ang1) * r_in, 0.0, sin(ang1) * r_in)
+					verts[w] = a
+					verts[w + 1] = b
+					verts[w + 2] = p
+					verts[w + 3] = a
+					verts[w + 4] = p
+					verts[w + 5] = q
+					w += 6
+			elif shape == "quad":
+				var xf: Transform3D = info["xf"]
+				var col := _mul_color(info["tone"], tint_col)
+				rep_color = col
+				eff_alpha = col.a
+				var p00 := xf * Vector3(0.0, 0.0, -1.0)
+				var p01 := xf * Vector3(0.0, 0.0, 1.0)
+				var p11 := xf * Vector3(1.0, 0.0, 1.0)
+				var p10 := xf * Vector3(1.0, 0.0, -1.0)
+				verts = PackedVector3Array([p00, p01, p11, p00, p11, p10])
+			else:
+				if tinted and info.has("raw_verts"):
+					verts = info["raw_verts"]
+					var rcols: PackedColorArray = info["raw_colors"]
+					if not rcols.is_empty():
+						rep_color = _mul_color(rcols[0], tint_col)
+					for c in rcols:
+						eff_alpha = maxf(eff_alpha, c.a * tint_col.a)
+				else:
+					var packed: PackedFloat32Array = info.get("packed", PackedFloat32Array())
+					var stride := 20 if kind == "fence" else 16
+					var tri_count := packed.size() / stride
+					verts.resize(tri_count * 3)
+					for t_idx in tri_count:
+						var off := t_idx * stride
+						var a := Vector3(packed[off + 3], packed[off + 7], packed[off + 11])
+						var bx := Vector3(packed[off], packed[off + 4], packed[off + 8])
+						var bz := Vector3(packed[off + 2], packed[off + 6], packed[off + 10])
+						verts[t_idx * 3] = a
+						verts[t_idx * 3 + 1] = a + bx
+						verts[t_idx * 3 + 2] = a + bz
+						var tc := Color(packed[off + 12], packed[off + 13], packed[off + 14], packed[off + 15])
+						if t_idx == 0:
+							rep_color = tc
+						eff_alpha = maxf(eff_alpha, tc.a)
+			out[layer] = {
+				"batched": true,
+				"visible": bool(info["submitted"]) and tree_shown,
+				"shape": shape,
+				"material": mat,
+				"priority": priority,
+				"sorting_offset": sort_off,
+				"depth_tested": depth_tested,
+				"depth_pull": depth_pull,
+				"lens": lens,
+				"striped": "#define STRIPES" in code if mat != null else stripes,
+				"stencil": 0,
+				"tint": tint_col,
+				"alpha_scale": 1.0,
+				"alpha": eff_alpha,
+				"color": rep_color,
+				"vertex_count": vcount,
+				"vertices": verts,
+				"mesh_id": 0,
+				"driven": false,
+				"clip": Vector4.ZERO,
+				"centre": centre,
+				"custom1": PackedFloat32Array(),
+				"governed": false,
+				"global_position": Vector3.ZERO,
+			}
+		return out
+
 	func _set_layer(layer: String, verts: PackedVector3Array, colors: PackedColorArray,
 			c0 := PackedFloat32Array(), c1 := PackedFloat32Array(), governed := false) -> void:
 		var instance := _layer(layer)
