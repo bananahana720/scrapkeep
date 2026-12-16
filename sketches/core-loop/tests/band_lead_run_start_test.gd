@@ -14,6 +14,9 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 # The Oggs are gitignored, so a cloud checkout plays the stub tone tree: this proves levels and
 # timing, never how the lead sounds.
 
+const STORE_DIR := "user://band_lead_run_start_test/"
+const STORE := STORE_DIR + "run.json"
+
 var t := T.new("band_lead_run_start_test")
 
 
@@ -23,6 +26,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _fresh_run()
+	for how in ["a Stage 1 retry", "a second run on the same seed", "a Continue"]:
+		await _starts_over(how)
+	await _later_retry()
+	await _cold_continue()
 	await _run_start_after("break")
 	await _run_start_after("low_armour")
 	await _run_start_after("danger_floor")
@@ -69,6 +76,136 @@ func _fresh_run() -> void:
 		"armour %s, lead gain %.2f, live lead target %.3f" % [ace.parameters.get("armour"), ace.parameter_gain("other"), _lead(ace)])
 	game.queue_free()
 	await process_frame
+
+
+# A run that starts over is back to the scrap it began with: Stage 1 retried, a second run on the
+# same seed (same run id), or the run continued from the title in the same session. It has
+# nothing to lose yet, so the lead plays again until the armour is built and lost once more.
+func _starts_over(how: String) -> void:
+	_clear_store()
+	var game = _boot(how == "a Continue")
+	if how == "a second run on the same seed":
+		game.run.run_seed_override = 7
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.player.set_frozen(true)
+	var audio = game.presentation.audio
+	audio.bake_now()
+	audio.set_process(false)
+	audio.advance_music(0)
+	var phrase: int = audio.engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS
+	game.run.mass = 100.0
+	_pump(audio, phrase * 2)
+	var first_run: String = game.run.run_id
+	var began := true
+	match how:
+		"a Stage 1 retry":
+			game.flow.retry_stage()
+		"a second run on the same seed":
+			game.flow.new_run()
+		"a Continue":
+			game.flow.show_title()
+			began = game.flow.resume_run()
+	game.player.set_frozen(true)
+	audio.advance_music(0)
+	_pump(audio, phrase * 2)
+	t.check("after %s: the run is back at its start with the same id" % how, began and game.run.stage == 1 and game.run.mass < 30.0 and game.run.run_id == first_run,
+		"started %s, stage %d, mass %.1f, run %s then %s" % [began, game.run.stage, game.run.mass, first_run, game.run.run_id])
+	var ace: Ace = audio.ace
+	t.check("after %s: the lead plays again" % how, ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001 and _lead(ace) > 0.0,
+		"armour %s, lead gain %.2f, live lead target %.3f" % [ace.parameters.get("armour"), ace.parameter_gain("other"), _lead(ace)])
+	game.queue_free()
+	await process_frame
+	_clear_store()
+
+
+# A run that built its armour and entered Stage 2 hurt has lost it; retrying Stage 2 puts it
+# back at that hurt entrance, so the lead stays stripped.
+func _later_retry() -> void:
+	var game = _boot(false)
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.player.set_frozen(true)
+	var audio = game.presentation.audio
+	audio.bake_now()
+	audio.set_process(false)
+	audio.advance_music(0)
+	var phrase: int = audio.engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS
+	game.run.mass = 100.0
+	_pump(audio, phrase * 2)
+	game.run.mass = 10.0
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	game.player.set_frozen(true)
+	audio.advance_music(0)
+	_pump(audio, phrase * 2)
+	game.run.mass = 100.0
+	_pump(audio, phrase)
+	game.flow.retry_stage()
+	game.player.set_frozen(true)
+	audio.advance_music(0)
+	_pump(audio, phrase * 2)
+	var ace: Ace = audio.ace
+	t.check("a hurt Stage 2 retried: the run is back at its hurt entrance", game.run.stage == 2 and game.run.mass < 30.0, "stage %d, mass %.1f" % [game.run.stage, game.run.mass])
+	t.check("a hurt Stage 2 retried: the lead stays stripped", ace.parameter_gain("other") == 0.0 and _lead(ace) == 0.0,
+		"armour %s, lead gain %.2f, live lead target %.3f" % [ace.parameters.get("armour"), ace.parameter_gain("other"), _lead(ace)])
+	game.queue_free()
+	await process_frame
+
+
+# A save made at a hurt Stage 2 entrance and continued on a fresh boot cannot know the armour
+# was built before, so it starts with the lead and strips it once the armour is built and lost.
+func _cold_continue() -> void:
+	_clear_store()
+	var game = _boot(true)
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.player.set_frozen(true)
+	var audio = game.presentation.audio
+	audio.bake_now()
+	audio.set_process(false)
+	audio.advance_music(0)
+	var phrase: int = audio.engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS
+	game.run.mass = 100.0
+	_pump(audio, phrase * 2)
+	game.run.mass = 15.0
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	game.free()
+	game = _boot(true)
+	await process_frame
+	var began: bool = game.flow.resume_run()
+	game.player.set_frozen(true)
+	audio = game.presentation.audio
+	audio.bake_now()
+	audio.set_process(false)
+	audio.advance_music(0)
+	_pump(audio, phrase * 2)
+	var ace: Ace = audio.ace
+	t.check("a hurt Stage 2 continued on a fresh boot: the lead plays", began and game.run.stage == 2 and game.run.mass < 30.0 and ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001 and _lead(ace) > 0.0,
+		"started %s, stage %d, mass %.1f, armour %s, lead gain %.2f" % [began, game.run.stage, game.run.mass, ace.parameters.get("armour"), ace.parameter_gain("other")])
+	game.queue_free()
+	await process_frame
+	_clear_store()
+
+
+func _boot(store: bool) -> Game:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
+	var game := Game.new()
+	game.test_mode = true
+	if store:
+		DirAccess.make_dir_recursive_absolute(STORE_DIR)
+		game.run_store_path = STORE
+	root.add_child(game)
+	game.ctx.calm = true
+	return game
+
+
+func _clear_store() -> void:
+	if not DirAccess.dir_exists_absolute(STORE_DIR):
+		return
+	for name in DirAccess.get_files_at(STORE_DIR):
+		DirAccess.remove_absolute(STORE_DIR + name)
+	DirAccess.remove_absolute(STORE_DIR)
 
 
 func _run_start_after(left_behind: String) -> void:
