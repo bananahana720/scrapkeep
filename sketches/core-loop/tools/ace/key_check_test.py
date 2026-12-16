@@ -1,6 +1,10 @@
-"""key_check.py on synthetic stems in every mode the score uses (themes.py MODES): a vamp in its cue's key and
-mode reads as a match, including a D Dorian vamp a major/minor key finder calls G major; the same vamp a
-semitone up reads as a mismatch, and the run exits 1 (no GPU)."""
+"""key_check.py on short synthetic stems in every mode the score uses (themes.py MODES): a vamp in its cue's key and
+mode reads as a match in scale and tonic, including a D Dorian vamp a major/minor key finder calls G major. Planted:
+the vamp in the relative mode on the same notes, a semitone up, and a chromatic wash that fits no key each read as a
+mismatch, and the run exits 1. The vamp a fifth up or a fourth down shares all but one note with its cue, and its
+bass still visits the cue's tonic, a fifth below its own, so it is never a match but may prove only its scale. A cue
+with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1
+(no GPU)."""
 import subprocess
 import sys
 import tempfile
@@ -10,21 +14,36 @@ import numpy as np
 import soundfile as sf
 
 HERE = Path(__file__).resolve().parent
-RATE = 44100
-# pack: (its cue's tonic as MIDI, bass roots, triads), roots and triad notes in semitones above the tonic.
+RATE = 22050
+# (the cue's tonic as MIDI, bass roots, triads), roots and triad notes in semitones above the tonic.
+DORIAN = (38, [0, 0, 5, 5, 0, 0, -2, -2],  # D Dorian, Dm G Dm C: spillway-loop
+          [[0, 3, 7], [0, 3, 7], [5, 9, 12], [5, 9, 12], [0, 3, 7], [0, 3, 7], [10, 14, 17], [10, 14, 17]])
 VAMPS = {
-    'spillway': (38, [0, 0, 5, 5, 0, 0, -2, -2],  # D Dorian, Dm G Dm C: spillway-loop
-                 [[0, 3, 7], [0, 3, 7], [5, 9, 12], [5, 9, 12], [0, 3, 7], [0, 3, 7], [10, 14, 17], [10, 14, 17]]),
-    'title_b': (38, [0, -4, -2, 0], [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [0, 3, 7]]),  # D Aeolian, Dm Bb C Dm
-    'dig_upper': (40, [0, 1, 0, -2], [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-2, 1, 5]]),  # E Phrygian, Em F Em Dm
-    'highdraft': (43, [0, 2, 0, 7], [[0, 3, 7], [2, 6, 9], [0, 3, 7], [7, 10, 14]]),  # G lydian minor, Gm A Gm Dm
-    'title_c': (38, [0, 5, 0, 7], [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]]),  # D major, D G D A
+    'spillway-loop': DORIAN,
+    'title-b': (38, [0, -4, -2, 0], [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [0, 3, 7]]),  # D Aeolian, Dm Bb C Dm
+    'dig-loop': (40, [0, 1, 0, -2], [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-2, 1, 5]]),  # E Phrygian, Em F Em Dm
+    'highdraft-loop': (43, [0, 2, 0, 7], [[0, 3, 7], [2, 6, 9], [0, 3, 7], [7, 10, 14]]),  # G lydian minor, Gm A Gm Dm
+    'title-c': (38, [0, 5, 0, 7], [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]]),  # D major, D G D A
 }
-CUE = {'spillway': 'spillway-loop', 'title_b': 'title-b', 'dig_upper': 'dig-loop', 'highdraft': 'highdraft-loop',
-       'title_c': 'title-c', 'camp': 'camp'}
 
 
-def stems(tonic, roots, triads, seconds=60, step=0.5):
+def shifted(vamp, semitones):
+    tonic, roots, triads = vamp
+    return tonic + semitones, roots, triads
+
+
+CHROMATIC = (36, list(range(12)), [[i, i + 1, i + 2, i + 6] for i in range(12)])  # every note, no centre
+PLANTED = {  # cue: (stems, what they are)
+    'roam-spillway': (shifted(DORIAN, 7), 'the D Dorian vamp a fifth up'),
+    'camp': (shifted(DORIAN, -5), 'the D Dorian vamp a fourth down'),
+    'dig-loop': (DORIAN, "the D Dorian vamp, on E Phrygian's notes"),
+    'title-b': (shifted(VAMPS['title-b'], 1), 'its vamp a semitone up'),
+    'spillway-loop': (CHROMATIC, 'a chromatic wash that fits no key'),
+}
+NEAR = ('roam-spillway', 'camp')  # a fifth from the cue
+
+
+def stems(tonic, roots, triads, seconds=8, step=0.5):
     """Bass and chord stems, one decaying note or triad every half second."""
     n = int(seconds * RATE)
     bass, other = np.zeros(n), np.zeros(n)
@@ -39,38 +58,68 @@ def stems(tonic, roots, triads, seconds=60, step=0.5):
     return bass, other
 
 
-def key_check(work, vamps):
-    for pack, (tonic, roots, triads) in vamps.items():
-        folder = work / 'stems/htdemucs' / f'{CUE[pack]}-current'
+def write_stems(work, vamps, bass_of=None):
+    """Stems for these cues where key_check.py looks for them. bass_of replaces a cue's bass stem: None leaves it
+    out."""
+    work.mkdir(parents=True)
+    for cue, vamp in vamps.items():
+        folder = work / 'stems/htdemucs' / f'{cue}-current'
         folder.mkdir(parents=True)
-        bass, other = stems(tonic, roots, triads)
-        sf.write(folder / 'bass.wav', bass, RATE)
+        bass, other = stems(*vamp)
+        bass = (bass_of or {}).get(cue, bass)
         sf.write(folder / 'other.wav', other, RATE)
-    out = subprocess.run([sys.executable, '-I', str(HERE / 'key_check.py'), str(work)], capture_output=True, text=True)
-    verdicts = {line.split()[0]: line.rsplit('-> ', 1)[-1].split()[0] for line in out.stdout.splitlines() if '-> ' in line}
-    return out.returncode, verdicts, out.stdout + out.stderr
+        if bass is not None:
+            sf.write(folder / 'bass.wav', bass, RATE)
+    return subprocess.Popen([sys.executable, '-I', str(HERE / 'key_check.py'), str(work)], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+
+
+def key_check(run, vamps):
+    """(exit code, {cue: what follows '-> ' on its line}, full output) of one key_check.py run."""
+    said, _ = run.communicate()
+    verdicts = {}
+    for line in said.splitlines():
+        cue = next((w for w in line.replace('(', ' ').split() if w in vamps), None)
+        if cue and '-> ' in line:
+            verdicts[cue] = line.rsplit('-> ', 1)[-1]
+    return run.returncode, verdicts, said
 
 
 def run():
+    planted_vamps = {cue: vamp for cue, (vamp, _) in PLANTED.items()}
+    bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b')}
+    noise = 0.1 * np.random.RandomState(2).randn(len(stems(*VAMPS['title-b'])[0]))
     with tempfile.TemporaryDirectory(prefix='key-check-') as folder:
-        clean_code, clean, clean_said = key_check(Path(folder) / 'clean', VAMPS)
-        tonic, roots, triads = VAMPS['spillway']
-        planted_code, planted, planted_said = key_check(Path(folder) / 'planted', {'camp': (tonic + 1, roots, triads)})
-    cases = [(f'a {CUE[pack]} vamp in its own key and mode is a match', clean.get(pack) == 'match', clean_said)
-             for pack in VAMPS]
+        runs = [write_stems(Path(folder) / 'clean', VAMPS), write_stems(Path(folder) / 'planted', planted_vamps),
+                write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise}),
+                write_stems(Path(folder) / 'empty', {})]
+        (clean_code, clean, clean_said), (planted_code, planted, planted_said), \
+            (bassless_code, bassless, bassless_said), (empty_code, _, empty_said) = [
+                key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}))]
+    cases = [(f'a {cue} vamp in its own key and mode is a match in scale and tonic',
+              clean.get(cue) == 'match: scale and tonic', clean_said) for cue in VAMPS]
+    cases.append(('a run of in-key stems exits 0', clean_code == 0, clean_said))
+    cases += [(f'planted: {said}, for {cue}, is a mismatch', planted.get(cue, '').startswith('MISMATCH'), planted_said)
+              for cue, (_, said) in PLANTED.items() if cue not in NEAR]
+    cases += [(f'planted: {said}, for {cue}, is not a match',
+               planted.get(cue, '').startswith(('MISMATCH', 'SCALE ONLY')), planted_said)
+              for cue, (_, said) in PLANTED.items() if cue in NEAR]
     cases += [
-        ('a run of in-key stems exits 0', clean_code == 0, clean_said),
-        ('planted: the D Dorian vamp a semitone up, for D Dorian camp, is a mismatch',
-         planted.get('camp') == 'MISMATCH', planted_said),
         ('planted: a run with a mismatch exits 1', planted_code == 1, planted_said),
+        ('a cue with no bass stem proves only its scale', bassless.get('title-c', '').startswith('SCALE ONLY'),
+         bassless_said),
+        ('a bass of white noise proves no tonic', bassless.get('title-b', '').startswith('SCALE ONLY'), bassless_said),
+        ('a run that proves only scales exits 3', bassless_code == 3, bassless_said),
+        ('a run with no stems exits 1', empty_code == 1, empty_said),
     ]
     bad = 0
     for label, ok, said in cases:
         print('[%s] %s' % (label, 'PASS' if ok else 'FAIL'))
         bad += 0 if ok else 1
     if bad:
-        print('clean run:\n    ' + clean_said.strip().replace('\n', '\n    '))
-        print('planted run:\n    ' + planted_said.strip().replace('\n', '\n    '))
+        for name, said in (('clean', clean_said), ('planted', planted_said), ('no bass', bassless_said),
+                           ('no stems', empty_said)):
+            print(f'{name} run:\n    ' + said.strip().replace('\n', '\n    '))
     print('key_check_test: %s (%d checks)' % ('PASS' if bad == 0 else 'FAIL', len(cases)))
     return bad
 
