@@ -1,25 +1,24 @@
 extends Node
 
-const EventKinds := preload("res://src/core/event_kinds.gd")
+const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ClassDef := preload("res://src/core/class_def.gd")
-const Beacon := preload("res://src/core/beacon.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const Secrets := preload("res://src/core/secrets.gd")
-const Companion := preload("res://src/core/companion.gd")
-const RunState := preload("res://src/core/run_state.gd")
+const SECRETS_PATH := "res://src/core/secrets.gd"
+const COMPANION_PATH := "res://src/core/companion.gd"
+const RUN_STATE_PATH := "res://src/core/run_state.gd"
 const RunStore := preload("res://src/core/run_store.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
-const ShiftVariants := preload("res://src/core/shift_variants.gd")
-const DeathCause := preload("res://src/core/death_cause.gd")
+const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
+const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const DeathTips := preload("res://src/core/death_tips.gd")
-const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const StartPickCard := preload("res://src/ui/start_pick_card.gd")
-const VictoryLap := preload("res://src/world/victory_lap.gd")
-const SlagBowl := preload("res://src/boss/arena.gd")
-const EventFamilies := preload("res://src/world/events/families.gd")
+const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
+const UPGRADE_TREE_PATH := "res://src/core/upgrade_tree.gd"
+const START_PICK_CARD_PATH := "res://src/ui/start_pick_card.gd"
+const VICTORY_LAP_PATH := "res://src/world/victory_lap.gd"
+const SLAG_BOWL_PATH := "res://src/boss/arena.gd"
+const EVENT_FAMILIES_PATH := "res://src/world/events/families.gd"
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const ParkMap := preload("res://src/world/park/park_map.gd")
+const PARK_MAP_PATH := "res://src/world/park/park_map.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
 
 
@@ -96,30 +95,45 @@ var _legacy_owner := PackedByteArray()
 var _save_spend_owed: bool:
 	get: return not _owed_entrance.is_empty()
 var _pending_replace := ""
+var _gameplay_events_wired := false
+
+
+func setup_title(ctx_ref) -> void:
+	ctx = ctx_ref
+	classes = ClassDef.all()
+
+
+func bind_gameplay(ctx_ref, beacon_ref) -> void:
+	ctx = ctx_ref
+	beacon = beacon_ref
+	if classes.is_empty():
+		classes = ClassDef.all()
+	if start_card == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 5
+		add_child(layer)
+		start_card = (load(START_PICK_CARD_PATH) as Script).new()
+		layer.add_child(start_card)
+		start_card.pick_requested.connect(take_start_pick)
+		start_card.reroll_requested.connect(reroll_start_pick)
+		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.covered = _start_card_covered
+	if not _gameplay_events_wired:
+		_gameplay_events_wired = true
+		ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
+		ctx.events.player_died.connect(_on_player_died)
+		ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
+		ctx.events.reward_chosen.connect(_on_reward_chosen)
+		ctx.events.launched.connect(_on_launched)
+		ctx.events.enemy_killed.connect(_on_enemy_killed)
+		ctx.events.enemy_struck.connect(_on_enemy_struck)
+		ctx.events.boss_defeated.connect(_on_boss_defeated)
+		ctx.events.activity_done.connect(func(_id: String, _at: Vector3): persist_companion())
 
 
 func setup(ctx_ref, beacon_ref) -> void:
-	ctx = ctx_ref
-	beacon = beacon_ref
-	classes = ClassDef.all()
-	var layer := CanvasLayer.new()
-	layer.layer = 5
-	add_child(layer)
-	start_card = StartPickCard.new()
-	layer.add_child(start_card)
-	start_card.pick_requested.connect(take_start_pick)
-	start_card.reroll_requested.connect(reroll_start_pick)
-	start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
-	start_card.covered = _start_card_covered
-	ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
-	ctx.events.player_died.connect(_on_player_died)
-	ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
-	ctx.events.reward_chosen.connect(_on_reward_chosen)
-	ctx.events.launched.connect(_on_launched)
-	ctx.events.enemy_killed.connect(_on_enemy_killed)
-	ctx.events.enemy_struck.connect(_on_enemy_struck)
-	ctx.events.boss_defeated.connect(_on_boss_defeated)
-	ctx.events.activity_done.connect(func(_id: String, _at: Vector3): persist_companion())
+	setup_title(ctx_ref)
+	bind_gameplay(ctx_ref, beacon_ref)
 
 
 func state_name() -> String:
@@ -188,8 +202,10 @@ func _exit_tree() -> void:
 			script = ResourceLoader.load_threaded_get(path)
 		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
 			script.call("settle_arena")
-	EventFamilies.Natural.settle_plans()
-	SlagBowl.drop_ahead()
+	if ResourceLoader.has_cached(EVENT_FAMILIES_PATH):
+		(load(EVENT_FAMILIES_PATH) as Script).get("Natural").settle_plans()
+	if ResourceLoader.has_cached(SLAG_BOWL_PATH):
+		(load(SLAG_BOWL_PATH) as Script).call("drop_ahead")
 
 
 func _load_module(path: String) -> Node:
@@ -216,7 +232,7 @@ func _read_boss_ahead() -> void:
 		return
 	if path == SCENE_BOSS:
 		if _scene_boss() != null:
-			SlagBowl.warm_ahead()
+			(load(SLAG_BOWL_PATH) as Script).call("warm_ahead")
 		return
 	if not _boss_reads.has(path):
 		_boss_reads[path] = null
@@ -291,7 +307,8 @@ func stage() -> int:
 
 
 func stage_def() -> Dictionary:
-	var def := ShiftVariants.stage_def(ctx.stages.of(ctx.run.stage), ctx.run, ctx.run.stage)
+	var shift_variants := load(SHIFT_VARIANTS_PATH) as Script
+	var def: Dictionary = shift_variants.call("stage_def", ctx.stages.of(ctx.run.stage), ctx.run, ctx.run.stage)
 	if ctx.stages == ParkDefs and not def.is_empty():
 		def = def.duplicate()
 		# The fixed default route ignores the clock-generated run ID.
@@ -300,7 +317,7 @@ func stage_def() -> Dictionary:
 
 
 func stage_look_id() -> String:
-	return ShiftVariants.look_id(ctx.run, ctx.run.stage)
+	return String((load(SHIFT_VARIANTS_PATH) as Script).call("look_id", ctx.run, ctx.run.stage))
 
 
 func _is_bot() -> bool:
@@ -311,14 +328,16 @@ func show_title() -> void:
 	_pending_replace = ""
 	_flush_pending()
 	_drop_lap()
-	ctx.player.set_frozen(true)
+	if ctx.player != null:
+		ctx.player.set_frozen(true)
 	state = TITLE
 	ctx.events.flow_changed.emit(NAMES[TITLE])
 
 
 func open_class_select() -> void:
 	if not in_play():
-		ctx.player.set_frozen(true)
+		if ctx.player != null:
+			ctx.player.set_frozen(true)
 		_set_state(CLASS_SELECT)
 
 
@@ -447,14 +466,15 @@ func _begin_run(chosen: Resource) -> void:
 	run_won = false
 	if ctx.profile != null:
 		ctx.profile.set_last_pilot(chosen.id)
-	Secrets.roll_door(ctx.profile)
-	var variant_debuts := ShiftVariants.consume_debuts(ctx.profile, _is_bot())
+	(load(SECRETS_PATH) as Script).call("roll_door", ctx.profile)
+	var shift_variants := load(SHIFT_VARIANTS_PATH) as Script
+	var variant_debuts: Array = shift_variants.call("consume_debuts", ctx.profile, _is_bot())
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
 	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
 	if ctx.stages == ParkDefs and not _is_bot():
 		ParkDefs.rotate_opening(ctx.run, previous)
-	ShiftVariants.attach_run(ctx.run, ctx.profile, variant_debuts, _is_bot())
+	shift_variants.call("attach_run", ctx.run, ctx.profile, variant_debuts, _is_bot())
 	_save_profile("profile_door_save")
 	_seed_companion()
 	_taken_part = ""
@@ -495,7 +515,7 @@ func saved_run() -> Dictionary:
 	if _save_spend_owed and (doc.get("run_id") != _owed_entrance.get("run_id") \
 			or not _owns_run(String(_owed_entrance.get("run_id", "")))):
 		_owed_entrance = {}
-	var why := RunState.validate_entrance_doc(doc)
+	var why := String((load(RUN_STATE_PATH) as Script).call("validate_entrance_doc", doc))
 	if why == "" and ClassDef.by_id(String(doc["class_id"])) == null:
 		why = "unknown pilot %s" % doc["class_id"]
 	if why == "":
@@ -579,9 +599,10 @@ func _apply_tree_picks() -> void:
 	var tree = _tree()
 	if tree == null:
 		return
+	var upgrade_tree := load(UPGRADE_TREE_PATH) as Script
 	var world: int = ctx.stages.world_of(ctx.run.stage)
 	var final_world_one: bool = ctx.tuning.world_one() and Worlds.uses_world_one_rules(world)
-	tree.max_depth = UpgradeTree.depth_cap(world) if ctx.tuning.world_one() else UpgradeTree.DEPTHS
+	tree.max_depth = int(upgrade_tree.call("depth_cap", world)) if ctx.tuning.world_one() else int(upgrade_tree.get("DEPTHS"))
 	tree.world_one = final_world_one
 	var saved: Array[String] = ctx.run.tree_picks.duplicate()
 	var allowed: int = ctx.run.tree_allowed
@@ -589,7 +610,7 @@ func _apply_tree_picks() -> void:
 	tree.allowed = saved.size()
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
-		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < UpgradeTree.depth_cap(1):
+		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
 			tree.world_one = true
 			picked_ok = tree.pick(id)
 			tree.world_one = final_world_one
@@ -645,7 +666,7 @@ func _seed_companion() -> void:
 
 
 func profile_companion() -> Dictionary:
-	var fixed: Array = Companion.sanitize(ctx.profile.companion())
+	var fixed: Array = (load(COMPANION_PATH) as Script).call("sanitize", ctx.profile.companion())
 	if fixed[1] != "":
 		warn_once("profile_companion", "flow: %s" % fixed[1])
 	return fixed[0]
@@ -654,9 +675,10 @@ func profile_companion() -> Dictionary:
 func _keep_found_pieces() -> void:
 	if ctx.profile == null:
 		return
+	var companion_script := load(COMPANION_PATH) as Script
 	for id in profile_companion().get("owned", []):
 		if not ctx.run.companion.get("owned", []).has(id):
-			ctx.run.companion = Companion.with_piece(ctx.run.companion, String(id))
+			ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
 
 
 func persist_companion() -> void:
@@ -759,7 +781,7 @@ func retry_stage() -> void:
 		return
 	_untake()
 	ctx.run.restore()
-	ShiftVariants.on_stage_retry(ctx.run)
+	(load(SHIFT_VARIANTS_PATH) as Script).call("on_stage_retry", ctx.run)
 	_launched = false
 	_flight = 0.0
 	_last_percent = -1
@@ -831,7 +853,7 @@ func _boss_objective() -> String:
 		var text := String(boss.objective_text())
 		if text != "":
 			return text
-	return EventKinds.objective("boss_arena_entered", {"punch": int(punch_now()), "plating": int(boss_plating_now())})
+	return String((load(EVENT_KINDS_PATH) as Script).call("objective", "boss_arena_entered", {"punch": int(punch_now()), "plating": int(boss_plating_now())}))
 
 
 const ARENA_FALL := 40.0
@@ -921,7 +943,8 @@ func _place_beacon() -> void:
 	var radius: float = def["beacon_radius"]
 	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
-		if map is ParkMap and map.ok:
+		var park_map := load(PARK_MAP_PATH) as Script
+		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius)
 	if is_instance_valid(warden):
@@ -1008,11 +1031,11 @@ func physics_step(delta: float) -> void:
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead()
-				if beacon.phase != Beacon.IDLE or ShiftVariants.wakes_warden(ctx.run, beacon.radius, to_warden, yard_waiting):
+				if beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
 					_engage()
 				else:
 					_read_sighting(ball)
-			if state == STAGE and beacon.phase != Beacon.IDLE:
+			if state == STAGE and beacon.phase != beacon.IDLE:
 				_set_state(BEACON)
 			var percent := int(beacon.fraction() * 100.0)
 			if percent != _last_percent and not done:
@@ -1075,7 +1098,7 @@ func _prewarm_next_stage_events() -> void:
 		return
 	var next_stage: int = ctx.run.stage + 1
 	if next_stage <= int(ctx.stages.COUNT):
-		EventFamilies.prepare(ctx.terrain, next_stage)
+		(load(EVENT_FAMILIES_PATH) as Script).call("prepare", ctx.terrain, next_stage)
 
 
 func _resume_after_boss(velocity: Vector3) -> void:
@@ -1111,7 +1134,7 @@ func _on_boss_defeated() -> void:
 		_victory_left += _victory_hold
 		victory_veil = maxf(0.0, float(plan.get("veil", 0.0)))
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
-	if Secrets.note_rout(ctx.profile, boss, ctx.run.run_time):
+	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
@@ -1151,7 +1174,11 @@ func _begin_ending() -> bool:
 	boss_active = false
 	in_arena = false
 	ctx.events.stage_content_cleared.emit("lap")
-	lap = VictoryLap.new()
+	var lap_script := load(VICTORY_LAP_PATH) as Script
+	if lap_script == null:
+		warn_once("victory_lap", "flow: victory lap script did not load; the run ends without the victory lap")
+		return false
+	lap = lap_script.new()
 	ctx.root.add_child(lap)
 	if not lap.build(ctx):
 		warn_once("victory_lap", "flow: the crater did not place; the run ends without the victory lap")
@@ -1294,7 +1321,7 @@ func _on_enemy_killed(kind: String, at: Vector3, _scrap_value: int) -> void:
 	if not _is_this_warden(at):
 		return
 	if ctx.build == null or not ctx.build.scrapless():
-		var bonus_panel := ShiftVariants.claim_overtime_panel(ctx.run)
+		var bonus_panel := String((load(SHIFT_VARIANTS_PATH) as Script).call("claim_overtime_panel", ctx.run))
 		if bonus_panel != "":
 			ctx.run.add_panel(bonus_panel, _warden_at)
 	_unseal()
@@ -1361,8 +1388,10 @@ func _landed_attack() -> String:
 func _on_player_died() -> void:
 	if not in_play() or state == LAP:
 		return
-	death_cause = DeathCause.line(_last_hit_source, _landed_attack(), DeathCause.phase_note(_boss_module()) if state == BOSS else "")
-	death_tip = DeathTips.line(_last_hit_source, _landed_attack(), _fight_gap())
+	var death_cause_script := load(DEATH_CAUSE_PATH) as Script
+	var death_tips_script := load(DEATH_TIPS_PATH) as Script
+	death_cause = String(death_cause_script.call("line", _last_hit_source, _landed_attack(), String(death_cause_script.call("phase_note", _boss_module())) if state == BOSS else ""))
+	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap()))
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
@@ -1406,23 +1435,24 @@ func objective_text() -> String:
 		"plating": int(warden_plating()),
 		"hint": stage_def()["warden_hint"],
 	}
+	var event_kinds := load(EVENT_KINDS_PATH) as Script
 	match state:
 		STAGE, BEACON:
 			if sealed:
 				var held: String = gate.objective() if gate != null else ""
 				if held != "":
 					return held
-				var chase := EventKinds.objective("stage_entered" if state == STAGE else "beacon_charge_changed", fight)
+				var chase := String(event_kinds.call("objective", "stage_entered" if state == STAGE else "beacon_charge_changed", fight))
 				var job := String(gate.job_words()) if gate != null else ""
 				return chase if job.is_empty() else chase + "  " + job
-			var text := EventKinds.objective("beacon_unsealed", fight)
+			var text := String(event_kinds.call("objective", "beacon_unsealed", fight))
 			if not beacon.in_ring(ball):
 				text += "  The ring is %d m away." % int(maxf(0.0, to_beacon - beacon.radius))
 			return text
 		GATES:
-			return EventKinds.objective("reward_offered")
+			return String(event_kinds.call("objective", "reward_offered"))
 		LAUNCH:
-			return EventKinds.objective("launched" if _launched else "reward_chosen")
+			return String(event_kinds.call("objective", "launched" if _launched else "reward_chosen"))
 		BOSS:
 			return _boss_objective()
 	return ""
