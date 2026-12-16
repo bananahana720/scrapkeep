@@ -176,6 +176,9 @@ func _check_overcharge(engine: MusicEngine) -> void:
 	var skip := engine.bot_skip_samples
 	engine.bot_skip_samples = true
 	_game.run.armor_mode = true
+	# The low-armour mask is for a hull that has been seen above the strip line and then lost it.
+	_game.run.mass = 100.0
+	_advance(engine, engine.clock + engine.bar_len())
 	_game.run.mass = 20.0
 	var phrase := engine.bar_len() * Harmony.PHRASE_BARS
 	var origin := engine.grid_origin + ceili(float(engine.bar_origin - engine.grid_origin) / engine.step_len) * engine.step_len
