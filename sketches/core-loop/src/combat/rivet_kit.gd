@@ -172,8 +172,7 @@ var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
 var _warm_volume: Node3D = null
 var _bodies: Dictionary[PhysicsBody3D, Geometry] = {}
-var _bodies_dirty := true
-var _last_node_count := -1
+var _body_exits: Dictionary[PhysicsBody3D, Callable] = {}
 
 
 class Geometry:
@@ -181,7 +180,7 @@ class Geometry:
 	var bounds := AABB()
 	var shapes: Array = []
 	var moving: bool
-	var owner_count := 0
+	var owners := PackedInt32Array()
 	var dirty := false
 
 	func invalidate() -> void:
@@ -248,12 +247,6 @@ func setup(owner) -> void:
 	ctx.events.stage_content_cleared.connect(func(_reason: String):
 		_stop_watching()
 		_clear())
-	if ctx.events.has_signal("boss_arena_entered"):
-		ctx.events.boss_arena_entered.connect(func(): _bodies_dirty = true)
-	if ctx.events.has_signal("enemy_spawned"):
-		ctx.events.enemy_spawned.connect(func(_enemy, _kind: String): _bodies_dirty = true)
-	if ctx.get("terrain") != null and ctx.terrain.has_signal("stage_built"):
-		ctx.terrain.stage_built.connect(_on_stage_built)
 	ctx.events.player_died.connect(_clear)
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		_clear_piece()
@@ -1131,13 +1124,7 @@ const WARM_EVERY := 135
 const WARM_REACH := 60.0
 
 
-func _on_stage_built(_stage: int) -> void:
-	_bodies_dirty = true
-
-
 func _exit_tree() -> void:
-	if ctx != null and ctx.get("terrain") != null and ctx.terrain.has_signal("stage_built") and ctx.terrain.stage_built.is_connected(_on_stage_built):
-		ctx.terrain.stage_built.disconnect(_on_stage_built)
 	_drop_warm_volume()
 	_drop_late()
 	_drop_cuts()
@@ -1213,35 +1200,44 @@ func _drop_warm_volume_later(holder: Node3D) -> void:
 func _watch_geometry() -> void:
 	if ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
 		return
-	var tree: SceneTree = ctx.root.get_tree()
-	if tree == null:
-		return
-	var node_count: int = tree.get_node_count()
-	if not _bodies_dirty and node_count == _last_node_count:
-		return
-	_bodies_dirty = false
-	_last_node_count = node_count
 	var ground = ctx.get("terrain")
 	var has_parked: bool = ground != null and ground.has_method("is_parked")
 	var fresh: Dictionary[PhysicsBody3D, Geometry] = {}
+	var fresh_exits: Dictionary[PhysicsBody3D, Callable] = {}
 	for node in ctx.root.find_children("*", "PhysicsBody3D", true, false):
 		var body := node as PhysicsBody3D
 		if has_parked and ground.is_parked(body):
 			continue
 		if _bodies.has(body):
 			var existing := _bodies[body]
-			if existing != null and body.get_shape_owners().size() != existing.owner_count:
-				existing.dirty = true
 			fresh[body] = existing
+			fresh_exits[body] = _body_exits[body]
 		else:
 			fresh[body] = null
+			var cb := _on_body_exiting.bind(body)
+			body.tree_exiting.connect(cb, CONNECT_ONE_SHOT)
+			fresh_exits[body] = cb
+	for old: PhysicsBody3D in _body_exits:
+		if not fresh_exits.has(old):
+			var cb: Callable = _body_exits[old]
+			if is_instance_valid(old) and old.tree_exiting.is_connected(cb):
+				old.tree_exiting.disconnect(cb)
 	_bodies = fresh
+	_body_exits = fresh_exits
+
+
+func _on_body_exiting(body: PhysicsBody3D) -> void:
+	_bodies.erase(body)
+	_body_exits.erase(body)
 
 
 func _stop_watching() -> void:
+	for body: PhysicsBody3D in _body_exits:
+		var cb: Callable = _body_exits[body]
+		if is_instance_valid(body) and body.tree_exiting.is_connected(cb):
+			body.tree_exiting.disconnect(cb)
+	_body_exits.clear()
 	_bodies.clear()
-	_bodies_dirty = true
-	_last_node_count = -1
 
 
 func _geometry(body: PhysicsBody3D) -> Geometry:
@@ -1249,7 +1245,7 @@ func _geometry(body: PhysicsBody3D) -> Geometry:
 	record.pose = body.global_transform
 	record.moving = body.get_class() != "StaticBody3D" or _moves(body)
 	var owners := body.get_shape_owners()
-	record.owner_count = owners.size()
+	record.owners = owners
 	var boxes := {}
 	for owner in owners:
 		var placement := record.pose * body.shape_owner_get_transform(owner)
@@ -1266,6 +1262,28 @@ func _geometry(body: PhysicsBody3D) -> Geometry:
 	return record
 
 
+static func _geometry_stale(body: PhysicsBody3D, record: Geometry) -> bool:
+	if record == null or record.dirty or record.moving or body.global_transform != record.pose:
+		return true
+	var owners := body.get_shape_owners()
+	if owners != record.owners:
+		return true
+	var idx := 0
+	for owner in owners:
+		var placement := record.pose * body.shape_owner_get_transform(owner)
+		for i in body.shape_owner_get_shape_count(owner):
+			var shape := body.shape_owner_get_shape(owner, i)
+			if shape == null:
+				continue
+			if idx >= record.shapes.size():
+				return true
+			var part: Array = record.shapes[idx]
+			if part[0] != owner or part[1] != shape or part[2] != placement:
+				return true
+			idx += 1
+	return idx != record.shapes.size()
+
+
 func world_shapes_in(box: AABB, static_only: bool) -> Array:
 	_watch_geometry()
 	var out := []
@@ -1277,7 +1295,7 @@ func world_shapes_in(box: AABB, static_only: bool) -> Array:
 		var record := _bodies[body]
 		if record != null and static_only and record.moving:
 			continue
-		if record == null or record.dirty or record.moving or body.global_transform != record.pose or body.get_shape_owners().size() != record.owner_count:
+		if _geometry_stale(body, record):
 			record = _geometry(body)
 			_bodies[body] = record
 		if (static_only and record.moving) or not box.intersects(record.bounds):
