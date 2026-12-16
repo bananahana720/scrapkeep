@@ -908,6 +908,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		var old_eb := enemy as EnemyBase
 		_lod_candidates.erase(old_eb)
 		_lod_mid_list.erase(old_eb)
+		_horde_soa.remove_node(old_eb)
 	if horde_lod_enabled and enemy is EnemyBase and spatial_hash.size() > HORDE_NEAR_CAP + HORDE_MID_CAP:
 		var eb := enemy as EnemyBase
 		if not eb.is_shadow_caster_kind() and horde_pool.has_dressing(eb.kind) and ctx != null and ctx.player != null:
@@ -915,10 +916,13 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			var near_p := float(preset["near_promote"])
 			var far_p := float(preset["far_promote"])
 			var dist_sq := at.distance_squared_to(ctx.player.ball_position())
+			var flow_ref = ctx.get("flow")
+			var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
 			if dist_sq >= far_p * far_p:
 				eb.set_lod_horde_context(HORDE_NEAR_CAP + HORDE_MID_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.FAR)
 				_lod_candidates.append(eb)
+				_horde_soa.register_spawned(eb, ctx.player, flow_cb, cloak_left <= 0.0)
 			elif dist_sq > 196.0:
 				eb.set_lod_horde_context(HORDE_NEAR_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.MID)
@@ -927,6 +931,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				if not _lod_mid_list.has(eb):
 					_lod_mid_list.append(eb)
 				_lod_candidates.append(eb)
+				_horde_soa.register_spawned(eb, ctx.player, flow_cb, cloak_left <= 0.0)
 	if enemy is CollisionObject3D and (reused_from_pool or not enemy.global_position.is_equal_approx(at)):
 		_reenter_space(enemy)
 	ctx.events.enemy_spawned.emit(enemy, kind)

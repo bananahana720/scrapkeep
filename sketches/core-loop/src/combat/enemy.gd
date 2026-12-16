@@ -787,6 +787,7 @@ func _set_health(value: float) -> void:
 func knock(direction: Vector3, force: float) -> void:
 	if _dead or direction.length_squared() < 0.0001:
 		return
+	_flush_soa_clocks()
 	knocks += 1
 	_apply_knock(direction, force)
 	soa_dirty = true
@@ -803,6 +804,7 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 func flash() -> void:
+	_flush_soa_clocks()
 	_hit_profile = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
 	_flash = 1.0
 	soa_dirty = true
@@ -845,6 +847,7 @@ var _soaked_left := 0.0
 
 
 func soak(seconds: float) -> void:
+	_flush_soa_clocks()
 	_soaked_left = maxf(_soaked_left, seconds)
 	soa_dirty = true
 
@@ -1268,6 +1271,7 @@ func _disconnect_dynamic_signals() -> void:
 
 
 func _clear_telegraph() -> void:
+	_flush_soa_clocks()
 	_facts_end(false)
 	if is_instance_valid(_telegraph):
 		_telegraph.queue_free()
@@ -2284,7 +2288,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_BATCHED
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
-	if not _dead and not _hitstop_frozen and not _is_priority and _lod_mode == LodStepMode.BATCHED \
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
 			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
@@ -2311,7 +2315,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 		f |= SOA_FLAG_HAS_MOVE_IDX
 	if _has_custom_mid_stride:
 		f |= SOA_FLAG_CUSTOM_MID
-	if not _dead and not _hitstop_frozen and not _is_priority and _lod_mode == LodStepMode.BATCHED \
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
 			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and kind == "winch_drone" \
 			and get_script() != null and (get_script() as Script).resource_path == "res://src/combat/winch_drone.gd":
 		f |= SOA_FLAG_HOVER_FAR
@@ -2438,6 +2442,10 @@ func soa_set_shoulder(push: Vector3, tick: int) -> void:
 	_shoulder_tick = tick
 
 
+func soa_set_separation_clean(push: Vector3) -> void:
+	_lod_separation = push
+
+
 func soa_horde_rank() -> int:
 	return _lod_horde_rank
 
@@ -2491,6 +2499,18 @@ func soa_record_step(slot_tick: int, elapsed: float, add_pending: bool) -> void:
 
 func soa_step_swarm_stride(move_dt: float, playing: bool) -> Vector3:
 	return _batch_stride(move_dt, playing)
+
+
+func soa_swarm_state() -> int:
+	return -1
+
+
+func soa_swarm_flight() -> Vector3:
+	return Vector3.ZERO
+
+
+func soa_apply_swarm_flight(_flight_v: Vector3, _ws: int) -> void:
+	pass
 
 
 func soa_step_mid_stride(move_dt: float) -> Vector3:
@@ -2554,12 +2574,13 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	_lod_steer = Vector3.ZERO
 	_lod_base_step(step_dt)
 	if _has_phys_proc:
+		var prev_mode := _lod_mode
 		_lod_mode = LodStepMode.MANUAL_TICK
 		_lod_motion_dt = tick_dt
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
-			_lod_mode = LodStepMode.BATCHED
+			_lod_mode = prev_mode
 		if is_telegraphing():
 			_sync_step_rate()
 
@@ -2741,6 +2762,7 @@ func _facts_begin(tele: Node3D, managed := false) -> void:
 	_attack_serial += 1
 	_atk = {"instance": _attack_serial, "row": row, "phase": PHASE_WINDUP, "managed": managed, "tele": tele,
 		"geometry": tele.descriptor(), "progress": tele.progress}
+	soa_dirty = true
 	_sync_step_rate()
 	attack_phase.emit(_facts_dict(PHASE_WINDUP))
 
@@ -2773,6 +2795,7 @@ func _facts_end(cancel: bool) -> void:
 	_facts_refresh()
 	var facts := _facts_dict(closing)
 	_atk = {}
+	soa_dirty = true
 	attack_phase.emit(facts)
 
 
@@ -2824,6 +2847,7 @@ func _facts_begin_lobber(charge: float) -> void:
 	_attack_serial += 1
 	_atk = {"instance": _attack_serial, "row": row, "phase": PHASE_WINDUP, "managed": true, "tele": null,
 		"geometry": {}, "progress": clampf(charge, 0.0, 1.0)}
+	soa_dirty = true
 	_sync_step_rate()
 	attack_phase.emit(_facts_dict(PHASE_WINDUP))
 
