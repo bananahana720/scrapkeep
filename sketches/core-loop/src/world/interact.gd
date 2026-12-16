@@ -1,6 +1,7 @@
 extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
@@ -274,7 +275,11 @@ func finish_build() -> void:
 
 func _process(_delta: float) -> void:
 	if not _salvage_prep.is_empty() and WorkerThreadPool.is_task_completed(_salvage_prep["task"]):
+		if _pending_extras.is_empty() and (BuildBudget.priority_active() or not BuildBudget.has_room()):
+			return
+		var p0 := Time.get_ticks_usec()
 		_poll_salvage_prep(false)
+		BuildBudget.record(Time.get_ticks_usec() - p0)
 		return
 	if _pending_extras.is_empty():
 		return

@@ -3,6 +3,7 @@ extends Node
 signal rogue_changed
 
 const Terrain := preload("res://src/world/terrain.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -259,19 +260,27 @@ func _process(_delta: float) -> void:
 		if is_active:
 			if skip_active:
 				continue
-		elif not can_prep:
+		elif not can_prep or BuildBudget.priority_active() or not BuildBudget.has_room():
 			continue
+		if not is_active and terrain != null:
+			var stage_rows: Node = terrain.park_rows(int(stage))
+			if stage_rows != null and stage_rows.has_method("is_loaded") and not stage_rows.is_loaded():
+				continue
 		var c = _building[stage]
 		if not is_instance_valid(c):
 			_building.erase(stage)
 		elif c.unbuilt():
 			if not c.next_ready():
 				return
+			var b0 := Time.get_ticks_usec()
 			c.build_next()
+			BuildBudget.record(Time.get_ticks_usec() - b0)
 		else:
+			var f0 := Time.get_ticks_usec()
 			_building.erase(stage)
 			c.finish()
 			contraptions[stage] = c
+			BuildBudget.record(Time.get_ticks_usec() - f0)
 		return
 
 

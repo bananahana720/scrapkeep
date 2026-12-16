@@ -5,6 +5,7 @@ const WaterSurface := EventGround.Surface
 const OverlayMap := EventGround.OverlayMap
 
 const Kinds := preload("res://src/core/event_kinds.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -515,7 +516,12 @@ func _process(_delta: float) -> void:
 	_prepare_next()
 	for key in _plans:
 		if key != _pending_key and _plans[key].has("task") and WorkerThreadPool.is_task_completed(_plans[key].task):
+			if BuildBudget.priority_active() or not BuildBudget.has_room():
+				break
+			var s0 := Time.get_ticks_usec()
 			_settle(key)
+			BuildBudget.record(Time.get_ticks_usec() - s0)
+			break
 	for state in active.values():
 		if state.phase != "telegraph" or not state.mark.has_node("DustCurtain"):
 			continue
