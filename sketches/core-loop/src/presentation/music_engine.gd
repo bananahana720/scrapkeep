@@ -880,6 +880,9 @@ func begin_boss(kind: String) -> int:
 		var root: int = _chord(_bar_step / Harmony.STEPS_PER_BAR)["root"]
 		for k in 3:
 			_add_action(at + k * pulse, {"type": "hit", "drums": ["kick", "open_hat", "crash"] if k == 0 else ["kick", "open_hat"], "bass": root + [0, 7, 12][k]})
+		# With the recorded band playing, the fight's grid starts where the band's pivot ends.
+		if grid != null and grid.section_frames("pivot") > 0:
+			span = grid.section_frames("pivot")
 		_add_action(at, {"type": "pulse", "until": at + span})
 		_add_action(at + span, {"type": "track", "track": kind, "section": first, "step": Harmony.BOSS_STEP})
 	else:

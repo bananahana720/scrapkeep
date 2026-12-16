@@ -642,6 +642,17 @@ func _next(unit: int, from: int) -> int:
 	return grid_origin + int(ceil(float(base - grid_origin) / step)) * step
 
 
+# How long a section plays before its next section takes over, in frames; 0 when it loops on.
+func section_frames(name: String) -> int:
+	if not sections.has(name):
+		return 0
+	var row: Dictionary = sections[name]
+	var clip: Dictionary = clips[row["clip"]]
+	if row.has("bars"):
+		return int(row["bars"]) * int(clip["bar"])
+	return 0 if bool(clip["loop"]) else int(clip["exit"]) - int(clip["entry"])
+
+
 func _landing(name: String, on_beat: bool) -> int:
 	var from := clock + _join_frames(name)
 	return next_beat(from) if on_beat else next_bar(from)
