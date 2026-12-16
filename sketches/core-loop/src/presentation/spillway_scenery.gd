@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -514,16 +515,18 @@ static func dress_park_architecture(stage_root: Node3D) -> void:
 	var rows := stage_root.get_node_or_null("ParkRows")
 	if rows == null:
 		return
+	if rows.get_meta("w1_pbr_hooked", false):
+		return
 	for child in rows.get_children():
 		_dress_park_row_node(child)
-	if not rows.get_meta("w1_pbr_hooked", false):
-		rows.set_meta("w1_pbr_hooked", true)
-		rows.child_entered_tree.connect(_dress_park_row_node)
+	rows.set_meta("w1_pbr_hooked", true)
+	rows.child_entered_tree.connect(_dress_park_row_node)
 
 
 static func _dress_park_row_node(row_node: Node) -> void:
-	if not (row_node is Node3D):
+	if not (row_node is Node3D) or row_node.get_meta("w1_pbr_dressed", false):
 		return
+	row_node.set_meta("w1_pbr_dressed", true)
 	var row_lower := String(row_node.name).to_lower()
 	var recipe: String = row_node.get_meta("park_recipe", "")
 	if FIELD_MATERIALS.has(recipe):
@@ -874,6 +877,7 @@ static func _on_stage_built(stage: int, ctx) -> void:
 		step.name = "ParkBuild"
 		step.pass_ = pass_
 		step.flow = ctx.flow
+		step.ctx = ctx
 		pass_.scenery.add_child(step)
 		return
 
@@ -881,18 +885,43 @@ static func _on_stage_built(stage: int, ctx) -> void:
 class ParkBuild extends Node:
 	var pass_
 	var flow
+	var ctx
+	var active_stage := false
+	var skip_frame := -1
 
 	func _process(_delta: float) -> void:
-		if flow != null and not flow.can_prepare_stage():
+		if skip_frame == Engine.get_process_frames():
 			return
-		if not pass_.step():
+		skip_frame = -1
+		if not active_stage and (ctx == null or not ctx.calm) and flow != null and not flow.can_prepare_stage():
+			return
+		if not pass_.step(false):
 			finish()
 
 	func finish() -> void:
-		while pass_.step():
+		while pass_.step(true):
 			pass
 		queue_free()
 		set_process(false)
+
+	func _exit_tree() -> void:
+		if pass_ != null:
+			pass_.settle_loads()
+
+
+static func is_park_built(stage_root: Node3D) -> bool:
+	if stage_root == null or not is_instance_valid(stage_root):
+		return true
+	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
+	return ahead == null or ahead.is_queued_for_deletion()
+
+
+static func finish_park(stage_root: Node3D) -> void:
+	if stage_root == null or not is_instance_valid(stage_root):
+		return
+	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
+	if ahead != null and not ahead.is_queued_for_deletion():
+		ahead.finish()
 
 
 static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
@@ -902,12 +931,32 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var map = ctx.terrain.map_for(stage)
 		if ParkSites.is_park(map) and int(row.get("world", 0)) == 1:
 			var root: Node3D = ctx.terrain.geometry_root(stage)
-			var ahead := root.get_node_or_null("SpillwayScenery/ParkBuild")
-			if ahead != null and not ahead.is_queued_for_deletion():
-				ahead.finish()
-			if root.get_node_or_null("SpillwayScenery") == null:
-				build_park(root, map, ctx.terrain.ground_callable(stage), stage)
-			dress_park_architecture(root)
+			var threaded: bool = ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
+			var ahead := root.get_node_or_null("SpillwayScenery/ParkBuild") as ParkBuild
+			if threaded:
+				var spawn_pt: Vector3 = ctx.terrain.spawn_point(stage) if ctx.terrain.has_method("spawn_point") else Vector3.ZERO
+				var spawn_xz := Vector2(spawn_pt.x, spawn_pt.z)
+				if ahead == null or ahead.is_queued_for_deletion():
+					if root.get_node_or_null("SpillwayScenery") == null:
+						var pass_ := ParkPass.new(root, map, ctx.terrain.ground_callable(stage), stage)
+						ahead = ParkBuild.new()
+						ahead.name = "ParkBuild"
+						ahead.pass_ = pass_
+						ahead.flow = ctx.flow
+						ahead.ctx = ctx
+						pass_.scenery.add_child(ahead)
+				if ahead != null and not ahead.is_queued_for_deletion():
+					ahead.active_stage = true
+					ahead.skip_frame = Engine.get_process_frames()
+					ahead.pass_.ensure_near(spawn_xz, 180.0)
+				else:
+					dress_park_architecture(root)
+			else:
+				if ahead != null and not ahead.is_queued_for_deletion():
+					ahead.finish()
+				if root.get_node_or_null("SpillwayScenery") == null:
+					build_park(root, map, ctx.terrain.ground_callable(stage), stage)
+				dress_park_architecture(root)
 			if ctx.get("root") != null and ctx.root.get("world") != null:
 				var runoff := root.get_node_or_null("SpillwayScenery/Runoff")
 				if runoff == null:
@@ -923,11 +972,12 @@ const PARK_TREES_MAX := 24
 const COTTONWOOD_RADIUS := 3.4
 const PARK_MIST_ROWS_MAX := 10
 const PARK_FACE_MIN_M := 20.0
+const PARK_DRESS_BUDGET_USEC := 2000
 
 
 static func build_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3D:
 	var pass_ := ParkPass.new(stage_root, map, ground, stage)
-	while pass_.step():
+	while pass_.step(true):
 		pass
 	return pass_.scenery
 
@@ -941,9 +991,17 @@ class ParkPass extends RefCounted:
 	var _stage_root: Node3D
 	var _map
 	var _sites
+	var _water = null
+	var _landmark := ""
+	var _relief_list: Array = []
+	var _relief_index := 0
+	var _relief_loading: Array[String] = []
+	var _relief_scenes := {}
 	var _trees := []
 	var _group: Node3D
 	var _next_tree := 0
+	var _dress_rows: Array = []
+	var _dress_index := 0
 	var _phase := 0
 
 	func _init(stage_root: Node3D, map, ground: Callable, stage: int) -> void:
@@ -953,29 +1011,120 @@ class ParkPass extends RefCounted:
 		scenery.name = "SpillwayScenery"
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
+		_landmark = String(map.park["landmark"]["recipe"])
+		_relief_list = Scenery.RELIEF.get(_landmark, [])
+		if not AppShell.headless():
+			for relief in _relief_list:
+				var path := String(relief.path)
+				if not _relief_loading.has(path) and ResourceLoader.exists(path):
+					if ResourceLoader.load_threaded_request(path) == OK:
+						_relief_loading.append(path)
 
-	func step() -> bool:
+	func settle_loads() -> void:
+		for path: String in _relief_loading:
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				_relief_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_relief_loading.clear()
+
+	func _poll_relief_loads() -> void:
+		for path: String in _relief_loading.duplicate():
+			var status := ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				_relief_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				_relief_loading.erase(path)
+
+	func ensure_near(spawn_xz: Vector2, radius_m := 180.0) -> void:
+		var rows := _stage_root.get_node_or_null("ParkRows")
+		if rows == null or rows.get_meta("w1_pbr_hooked", false):
+			return
+		var r2 := radius_m * radius_m
+		for child in rows.get_children():
+			if child is Node3D:
+				var p: Vector3 = (child as Node3D).position
+				var dx := p.x - spawn_xz.x
+				var dz := p.z - spawn_xz.y
+				if dx * dx + dz * dz <= r2:
+					Scenery._dress_park_row_node(child)
+
+	func _step_water_and_crossings() -> void:
+		for row in _sites.rows(["flow_line", "bowl"]):
+			if Scenery.WATER_SURFACES.has(row.recipe):
+				_water = preload("res://src/presentation/spillway_wake.gd").new()
+				_water.name = "SurfaceWater"
+				scenery.get_parent().add_child(_water)
+				_water.setup(row, _sites, Scenery.WATER_SURFACES[row.recipe])
+		Scenery._crossings(scenery, _landmark)
+
+	func step(blocking := false) -> bool:
 		match _phase:
 			0:
-				_trees = Scenery._plan(scenery, _sites, _map)
-				_phase = 1 if not _trees.is_empty() else 3
+				_step_water_and_crossings()
+				_phase = 1
 			1:
-				_group = Scenery._cottonwood_group(_stage_root, _trees)
-				_phase = 2
+				_poll_relief_loads()
+				if _relief_index >= _relief_list.size():
+					_phase = 2
+					return true
+				var relief: Dictionary = _relief_list[_relief_index]
+				var path := String(relief.path)
+				if not blocking and _relief_loading.has(path):
+					return true
+				var packed := _relief_scenes.get(path) as PackedScene
+				if packed == null:
+					if _relief_loading.has(path):
+						_relief_loading.erase(path)
+						packed = ResourceLoader.load_threaded_get(path) as PackedScene
+					else:
+						packed = load(path) as PackedScene
+					_relief_scenes[path] = packed
+				if packed != null:
+					Scenery._place_relief(scenery, packed, relief, _water)
+				_relief_index += 1
+				if _relief_index >= _relief_list.size():
+					_phase = 2
 			2:
+				_trees = Scenery._plan_trees_and_mist(scenery, _sites, _map)
+				_phase = 3 if not _trees.is_empty() else 5
+			3:
+				_group = Scenery._cottonwood_group(_stage_root, _trees)
+				_phase = 4
+			4:
 				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
 				Scenery._cottonwood_shells(_group, _trees, _next_tree, to)
 				_next_tree = to
 				if _next_tree >= _trees.size():
-					_phase = 3
-			3:
+					_phase = 5
+			5:
 				preload("res://src/presentation/spillway_fx.gd").place(scenery, _stage_root, _map, _sites)
-				_phase = 4
-			4:
+				_phase = 6
+			6:
 				preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
-				Scenery.dress_park_architecture(_stage_root)
-				_phase = 5
-		return _phase < 5
+				var rows := _stage_root.get_node_or_null("ParkRows")
+				if rows != null and not rows.get_meta("w1_pbr_hooked", false):
+					_dress_rows = rows.get_children()
+					_dress_index = 0
+					_phase = 7
+				else:
+					_phase = 8
+			7:
+				var rows := _stage_root.get_node_or_null("ParkRows")
+				if rows == null or rows.get_meta("w1_pbr_hooked", false):
+					_phase = 8
+					return false
+				var deadline := Time.get_ticks_usec() + PARK_DRESS_BUDGET_USEC
+				while _dress_index < _dress_rows.size():
+					var child = _dress_rows[_dress_index]
+					_dress_index += 1
+					if is_instance_valid(child):
+						Scenery._dress_park_row_node(child)
+					if not blocking and Time.get_ticks_usec() >= deadline:
+						return true
+				rows.set_meta("w1_pbr_hooked", true)
+				rows.child_entered_tree.connect(Scenery._dress_park_row_node)
+				_dress_rows.clear()
+				_phase = 8
+		return _phase < 8
 
 
 # Extrude along the light ray so empty corners of a crossing never need
@@ -1014,35 +1163,27 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 		scenery.add_child(cut)
 
 
-static func _plan(scenery: Node3D, sites, map) -> Array:
-	var water
-	for row in sites.rows(["flow_line", "bowl"]):
-		if WATER_SURFACES.has(row.recipe):
-			water = preload("res://src/presentation/spillway_wake.gd").new()
-			water.name = "SurfaceWater"
-			scenery.get_parent().add_child(water)
-			water.setup(row, sites, WATER_SURFACES[row.recipe])
-	# The relief is authored in the same frame as its rideable terrain stamps.
-	var landmark: String = map.park["landmark"]["recipe"]
-	_crossings(scenery, landmark)
-	for relief in RELIEF.get(landmark, []):
-		var works := (load(relief.path) as PackedScene).instantiate()
-		scenery.add_child(works)
-		for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
-			part.visibility_range_end = relief.range_m
-			part.visibility_range_end_margin = 24.0
-			# Keep the outlines of the large shadow casters. Fine bank cover
-			# has shaded roots baked into its leaves and can simplify earlier.
-			part.lod_bias = 0.48 if relief.shadow else 0.25
-			part.set_meta(RecipeProps.META_FADE, true)
-			if not relief.shadow:
-				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			GraphicsPreset.register_scenery(part)
-			for i in part.mesh.get_surface_count():
-				var slot := part.mesh.surface_get_material(i).resource_name
-				part.set_surface_override_material(i, RELIEF_SURFACES[slot])
-				if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
-					water.reflect_on(part)
+static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water) -> void:
+	var works := packed.instantiate()
+	scenery.add_child(works)
+	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+		part.visibility_range_end = relief.range_m
+		part.visibility_range_end_margin = 24.0
+		# Keep the outlines of the large shadow casters. Fine bank cover
+		# has shaded roots baked into its leaves and can simplify earlier.
+		part.lod_bias = 0.48 if relief.shadow else 0.25
+		part.set_meta(RecipeProps.META_FADE, true)
+		if not relief.shadow:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		GraphicsPreset.register_scenery(part)
+		for i in part.mesh.get_surface_count():
+			var slot := part.mesh.surface_get_material(i).resource_name
+			part.set_surface_override_material(i, RELIEF_SURFACES[slot])
+			if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
+				water.reflect_on(part)
+
+
+static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
 	var rows: Array = sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field")

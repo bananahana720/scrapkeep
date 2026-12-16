@@ -1,5 +1,6 @@
 extends RefCounted
 
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const Weather := preload("res://src/world/events/weather.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
@@ -71,11 +72,18 @@ static func build(world, director) -> Dictionary:
 	return handlers
 
 
-static func release(director, handlers: Dictionary) -> void:
+static func release(director, handlers: Dictionary, reap_host: Node = null) -> void:
 	if director != null:
 		director.reset_park_families()
+	var dying: Array = []
+	var defer_free: bool = reap_host != null and is_instance_valid(reap_host) and reap_host.is_inside_tree()
 	for handler in handlers.values():
 		handler.release()
 		if handler is Node:
-			handler.free()
+			if defer_free:
+				dying.append(handler)
+			else:
+				handler.free()
 	handlers.clear()
+	if defer_free and not dying.is_empty():
+		StageReaper.take(reap_host, dying, 1200)

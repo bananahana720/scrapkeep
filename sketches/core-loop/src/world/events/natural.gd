@@ -58,6 +58,11 @@ var _world_sound := Callable()
 var _next_checked := false
 var hits_enemies := false
 var seek := StormSeek.new()
+var _pending_key := 0
+var _pending_rows: Array = []
+var _pending_plan := {}
+var _marks_pending := false
+var _entry_skip_frame := -1
 static var _plans := {}
 static var _marks_job := {}
 
@@ -115,18 +120,25 @@ func setup(world_ref) -> void:
 	_original_flood = world.terrain.flood
 	for site in _original_map.park.park_rows:
 		_sites[site.id] = site
-	var planned := _planned()
-	for row in _original_map.park.event_rows:
-		if row.family != "natural" or not KINDS.has(row.kind):
-			continue
-		var entry: Dictionary = planned[row.id]
-		var record := {"site": entry.site, "at": entry.at, "geometry": entry.geometry.duplicate(), "overlay": null, "marks": entry.get("marks", {})}
-		if entry.has("water"):
-			record.water_surface = entry.water
-		if row.kind == "cave_in" or row.kind in Kinds.HIDING_NATURAL_KINDS:
-			_prepare_overlay(row, record, entry)
-		_prepared[row.id] = record
-	_plan_marks(planned)
+	var defer_setup: bool = world.terrain.has_method("worker_builds") and world.terrain.worker_builds()
+	var key := _root_key(world.terrain, world.terrain.stage)
+	if defer_setup and key != 0 and EventGround.pristine(world.terrain, world.terrain.stage):
+		_entry_skip_frame = Engine.get_process_frames()
+		_pending_key = key
+		_pending_rows = []
+		for row in _original_map.park.event_rows:
+			if row.family == "natural" and KINDS.has(row.kind):
+				_pending_rows.append(row)
+		if not _plans.has(key):
+			prewarm(world.terrain, world.terrain.stage)
+		_marks_pending = true
+	else:
+		var planned := _planned()
+		for row in _original_map.park.event_rows:
+			if row.family != "natural" or not KINDS.has(row.kind):
+				continue
+			_adopt_row(row, planned[row.id])
+		_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
 	world.terrain.flood = _water_field
 	var presentation = world.ctx.root.get("presentation")
@@ -194,12 +206,81 @@ static func plan_marks(world, park: Dictionary, planned: Dictionary) -> Dictiona
 	return out
 
 
+static func _finish_entry(entry: Dictionary) -> void:
+	for key in ["water", "surface", "target", "span"]:
+		if entry.has(key):
+			entry[key].finish()
+	_finish_marks(entry.get("marks", {}))
+
+
 static func _finish(planned: Dictionary) -> void:
 	for entry in planned.values():
-		for key in ["water", "surface", "target", "span"]:
-			if entry.has(key):
-				entry[key].finish()
-		_finish_marks(entry.get("marks", {}))
+		_finish_entry(entry)
+
+
+func _adopt_row(row: Dictionary, entry: Dictionary) -> void:
+	_finish_entry(entry)
+	var record := {"site": entry.site, "at": entry.at, "geometry": entry.geometry.duplicate(), "overlay": null, "marks": entry.get("marks", {})}
+	if entry.has("water"):
+		record.water_surface = entry.water
+	if row.kind == "cave_in" or row.kind in Kinds.HIDING_NATURAL_KINDS:
+		_prepare_overlay(row, record, entry)
+	_prepared[row.id] = record
+
+
+func is_prepared() -> bool:
+	return _pending_key == 0 and _pending_rows.is_empty()
+
+
+func prepared_ids() -> Array:
+	var ids: Array = _prepared.keys()
+	ids.sort()
+	return ids
+
+
+func ensure_prepared() -> void:
+	if _pending_key == 0 and _pending_rows.is_empty():
+		return
+	var planned := _pending_plan if not _pending_plan.is_empty() else _planned()
+	while not _pending_rows.is_empty():
+		var row: Dictionary = _pending_rows.pop_front()
+		if planned.has(row.id):
+			_adopt_row(row, planned[row.id])
+	_pending_key = 0
+	_pending_plan = planned
+	if _marks_pending:
+		_marks_pending = false
+		_plan_marks(planned)
+
+
+func _step_pending() -> void:
+	if _pending_key == 0:
+		if _marks_pending:
+			_marks_pending = false
+			_plan_marks(_pending_plan)
+		return
+	if _pending_plan.is_empty():
+		var rows_h := _rows_hash(_original_map.park)
+		if _plans.has(_pending_key):
+			var p_entry: Dictionary = _plans[_pending_key]
+			if p_entry.has("task"):
+				if not WorkerThreadPool.is_task_completed(p_entry.task):
+					return
+				WorkerThreadPool.wait_for_task_completion(p_entry.task)
+				var raw: Dictionary = p_entry.out
+				_plans[_pending_key] = {"plan": raw, "rows": p_entry.rows, "worker": true, "snapshot": p_entry.get("snapshot")}
+			if _plans[_pending_key].rows == rows_h and EventGround.pristine(world.terrain, world.terrain.stage):
+				_pending_plan = _plans[_pending_key].plan
+			else:
+				_pending_plan = _planned()
+		else:
+			_pending_plan = _planned()
+	if not _pending_rows.is_empty():
+		var row: Dictionary = _pending_rows.pop_front()
+		if _pending_plan.has(row.id):
+			_adopt_row(row, _pending_plan[row.id])
+	if _pending_rows.is_empty():
+		_pending_key = 0
 
 
 static func _finish_marks(marks: Dictionary) -> void:
@@ -235,7 +316,7 @@ func _plan_marks(planned: Dictionary) -> void:
 	_plans[key].erase("snapshot")
 	if snapshot == null:
 		snapshot = EventGround.snapshot(world.terrain, world.terrain.stage)
-	var park: Dictionary = _original_map.park.duplicate(true)
+	var park: Dictionary = {"event_rows": _original_map.park.event_rows.duplicate(true)}
 	var geometry := {}
 	for id in _prepared:
 		geometry[id] = {"geometry": _prepared[id].geometry.duplicate(true)}
@@ -330,7 +411,10 @@ static func prewarm(terrain, next_stage: int) -> Dictionary:
 			_settle(old)
 			_plans.erase(old)
 	var snapshot := EventGround.snapshot(terrain, next_stage, false)
-	var park: Dictionary = map.park.duplicate(true)
+	var park: Dictionary = {
+		"park_rows": map.park.park_rows.duplicate(true),
+		"event_rows": map.park.event_rows.duplicate(true),
+	}
 	var out := {}
 	var work := func() -> void:
 		snapshot.copy_roofs()
@@ -358,6 +442,7 @@ static func release_plans() -> void:
 func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 	if not KINDS.has(row.kind):
 		return
+	ensure_prepared()
 	match action:
 		"telegraph":
 			var state: Dictionary = _prepared[row.id].duplicate()
@@ -423,10 +508,13 @@ func _cruise() -> float:
 
 
 func _process(_delta: float) -> void:
+	if _entry_skip_frame != Engine.get_process_frames():
+		_entry_skip_frame = -1
+		_step_pending()
 	_take_marks()
 	_prepare_next()
 	for key in _plans:
-		if _plans[key].has("task") and WorkerThreadPool.is_task_completed(_plans[key].task):
+		if key != _pending_key and _plans[key].has("task") and WorkerThreadPool.is_task_completed(_plans[key].task):
 			_settle(key)
 	for state in active.values():
 		if state.phase != "telegraph" or not state.mark.has_node("DustCurtain"):
@@ -853,13 +941,20 @@ func release() -> void:
 		_end({"id": id})
 	if world != null:
 		if _world_sound.is_valid():
-			world.ctx.events.world_fact.disconnect(_on_world_sound)
-			world.ctx.events.world_fact.connect(_world_sound)
+			if world.ctx.events.world_fact.is_connected(_on_world_sound):
+				world.ctx.events.world_fact.disconnect(_on_world_sound)
+			if not world.ctx.events.world_fact.is_connected(_world_sound):
+				world.ctx.events.world_fact.connect(_world_sound)
+			_world_sound = Callable()
 		world.terrain.flood = _original_flood
 		if _overlay_map != null:
 			world.terrain.maps[world.terrain.stage - 1] = _original_map
 	_water_field.surfaces.clear()
 	_prepared.clear()
+	_pending_key = 0
+	_pending_rows.clear()
+	_pending_plan = {}
+	_marks_pending = false
 	_overlay_map = null
 	_original_map = null
 	_audio = null

@@ -26,6 +26,8 @@ var active := {}
 var _sites := {}
 var _overlay_map: EventGround.OverlayMap
 var _plan := {}
+var _pending_plan_items: Array = []
+var _plan_wait := 0
 var _hits_enemies := false
 
 
@@ -41,7 +43,23 @@ func setup(world_ref) -> void:
 		var swap := String(row.get("effect", {}).get("swap", ""))
 		if row.family == "industrial" and swap != "" and _sites.has(row.site):
 			items.append({"id": str(row.id), "kind": row.kind, "geometry": _geometry(NaturalFootprint.resolve(row, _sites[row.site]))})
-	_plan = EventGround.plan_overlays(world, items)
+	if world.terrain.has_method("worker_builds") and world.terrain.worker_builds():
+		_pending_plan_items = items
+		_plan_wait = 3
+	else:
+		_plan = EventGround.plan_overlays(world, items)
+
+
+func _process(_delta: float) -> void:
+	if _pending_plan_items.is_empty():
+		return
+	if _plan_wait > 0:
+		_plan_wait -= 1
+		return
+	var items := _pending_plan_items
+	_pending_plan_items = []
+	if world != null and world.terrain != null:
+		_plan = EventGround.plan_overlays(world, items)
 
 
 func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
@@ -211,6 +229,8 @@ func _at(site: Dictionary) -> Vector3:
 
 
 func release() -> void:
+	_pending_plan_items.clear()
+	_plan_wait = 0
 	EventGround.settle_overlays(_plan)
 	_plan = {}
 	for id in active.keys():

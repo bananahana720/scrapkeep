@@ -186,6 +186,13 @@ const SLOTS := {
 var ctx
 var _prewarm_wait := -1
 var _rig_warmed := false
+var _rig_warmed_look := ""
+var _rig_warm_wait := -1
+var _rig_warm_tags: Array[String] = []
+var _warden_stroke_state := {}
+var _warden_loading := false
+var _pilot_loading := {}
+const WARDEN_STROKE_BUDGET_USEC := 2500
 var profile = null
 var _materials := {}
 var _scenes := {}
@@ -220,6 +227,7 @@ func setup(ctx_ref) -> void:
 		_disconnect_tree_fallback()
 		_connect_target_hosts()
 	_connect_shell_events()
+	_prefetch_default_class_glbs()
 	_prewarm_strokes_in_time()
 	_dress_bay.call_deferred()
 	if ctx != null and ctx.player != null:
@@ -252,6 +260,8 @@ func _exit_tree() -> void:
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
 	_unwatch_hosts()
+	_settle_hero_loads()
+	_clear_warden_stroke_state()
 	for rec in _players.values():
 		var pilot = rec.get("pilot")
 		if pilot != null and is_instance_valid(pilot):
@@ -566,7 +576,60 @@ static func hide_placeholder(mi: GeometryInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func has_pilot_scene(pilot_id: String) -> bool:
+	var path := String(PILOTS.get(pilot_id, ""))
+	return path != "" and (_scenes.has(path) or ResourceLoader.has_cached(path))
+
+
+func request_pilot_scene(pilot_id: String) -> void:
+	var path := String(PILOTS.get(pilot_id, ""))
+	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
+		return
+	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		_pilot_loading[path] = true
+
+
+func poll_pilot_scene(pilot_id: String) -> bool:
+	var path := String(PILOTS.get(pilot_id, ""))
+	if path.is_empty() or _scenes.has(path):
+		return true
+	if not _pilot_loading.has(path):
+		return true
+	var status := ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+	_pilot_loading.erase(path)
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+	return true
+
+
+func _settle_hero_loads() -> void:
+	if _warden_loading:
+		_warden_loading = false
+		if ResourceLoader.load_threaded_get_status(WARDEN_BASE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+	for path: String in _pilot_loading.keys():
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+	_pilot_loading.clear()
+
+
+func _clear_warden_stroke_state() -> void:
+	if not _warden_stroke_state.is_empty():
+		var cue = _warden_stroke_state.get("cue_owner")
+		if cue != null and is_instance_valid(cue):
+			cue.free()
+		_warden_stroke_state.clear()
+
+
 func _packed(path: String) -> PackedScene:
+	if _pilot_loading.has(path):
+		_pilot_loading.erase(path)
+		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+	elif path == WARDEN_BASE and _warden_loading:
+		_warden_loading = false
+		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
 	if not _scenes.has(path):
 		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return _scenes[path] as PackedScene
@@ -752,8 +815,14 @@ var _combat_cached = null
 
 
 func _process(delta: float) -> void:
-	if _prewarm_wait >= 0:
+	if _prewarm_wait >= 0 or not _warden_stroke_state.is_empty() or _warden_loading:
 		_step_prewarm()
+	if _rig_warm_wait >= 0:
+		_rig_warm_wait -= 1
+		if _rig_warm_wait < 0:
+			_warm_rig_for_env()
+	elif not _rig_warm_tags.is_empty():
+		_step_rig_warm()
 	_reaction_clock += delta
 	for key in _wardens:
 		_update_warden(_wardens[key])
@@ -1800,8 +1869,8 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
-	_connect_optional(bus, "stage_entered", _warm_rig_for_env)
-	_connect_optional(bus, "boss_arena_entered", _warm_rig_for_env)
+	_connect_optional(bus, "stage_entered", _schedule_rig_warm)
+	_connect_optional(bus, "boss_arena_entered", _schedule_rig_warm)
 
 
 func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3D:
@@ -3426,15 +3495,50 @@ func _prewarm_strokes_in_time() -> void:
 	_prewarm_wait = 1
 
 
+func _schedule_rig_warm(_a = null, _b = null) -> void:
+	if AppShell.headless() or not is_inside_tree():
+		return
+	if _rig_warmed and _rig_warmed_look == ball_look():
+		return
+	_rig_warm_wait = 2
+
+
+func _prefetch_default_class_glbs() -> void:
+	if AppShell.headless() or ctx == null or PILOTS.is_empty():
+		return
+	var terrain = ctx.get("terrain")
+	if terrain == null or not terrain.has_method("worker_builds") or not terrain.worker_builds():
+		return
+	var cid := String(PILOTS.keys()[0])
+	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
+		var path := String(p)
+		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_pilot_loading[path] = true
+
+
 func _warm_rig_for_env() -> void:
 	if AppShell.headless() or not is_inside_tree():
 		return
+	var current_look := ball_look()
+	if _rig_warmed and _rig_warmed_look == current_look:
+		return
 	_rig_warmed = true
-	WeaponRigFx.warm_all(self, func(rig: Node3D) -> void:
+	_rig_warmed_look = current_look
+	_rig_warm_tags = ["kinetic", "arc", "frost", "split", "spiral"]
+
+
+func _step_rig_warm() -> void:
+	if _rig_warm_tags.is_empty() or AppShell.headless() or not is_inside_tree():
+		_rig_warm_tags.clear()
+		return
+	var tag := String(_rig_warm_tags.pop_front())
+	var current_look := _rig_warmed_look
+	WeaponRigFx.warm_tags(self, [tag], func(rig: Node3D) -> void:
 		var ring_mount := rig.get_node_or_null("RingMount")
-		if ring_mount != null and BallLooks.PLATED.has(ball_look()):
+		if ring_mount != null and BallLooks.PLATED.has(current_look):
 			var bare_core := Node.new()
-			BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
+			BallLooks.dress(current_look, {"core": bare_core, "pod": ring_mount})
 			bare_core.free()
 			InkOutline.apply(ring_mount, "pilot"))
 
@@ -3442,11 +3546,81 @@ func _warm_rig_for_env() -> void:
 func _step_prewarm() -> void:
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
-	_prewarm_wait -= 1
-	if _prewarm_wait < 0:
-		_prewarm_warden_strokes()
+	if _prewarm_wait >= 0:
+		_prewarm_wait -= 1
+		if _prewarm_wait >= 0:
+			return
+		if not AppShell.headless() and not _scenes.has(WARDEN_BASE) and ResourceLoader.exists(WARDEN_BASE):
+			if ResourceLoader.load_threaded_request(WARDEN_BASE) == OK:
+				_warden_loading = true
+				return
+		_begin_warden_stroke_prewarm()
+		return
+	if _warden_loading:
+		var status := ResourceLoader.load_threaded_get_status(WARDEN_BASE)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		_warden_loading = false
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+		_begin_warden_stroke_prewarm()
+		return
+	if not _warden_stroke_state.is_empty():
+		var jobs: Array = _warden_stroke_state["jobs"]
+		var deadline := Time.get_ticks_usec() + WARDEN_STROKE_BUDGET_USEC
+		while not jobs.is_empty():
+			var job: Array = jobs.pop_front()
+			_fit_warden_stroke(job[0], job[1], job[2])
+			if Time.get_ticks_usec() >= deadline:
+				return
+		_clear_warden_stroke_state()
 		if not _rig_warmed:
-			_warm_rig_for_env()
+			_schedule_rig_warm()
+
+
+func _begin_warden_stroke_prewarm() -> void:
+	var base := _warden_scene(WARDEN_BASE)
+	if base == null or not base.has_node("JawL") or not base.has_node("JawR"):
+		if base != null:
+			base.free()
+		if not _rig_warmed:
+			_schedule_rig_warm()
+		return
+	var cue_owner := preload("res://src/combat/enemy.gd").new()
+	var look := WardenLook.new()
+	cue_owner.add_child(look)
+	cue_owner.add_child(base)
+	look.build_jaws()
+	var jobs: Array = []
+	for side in [-1.0, 1.0]:
+		var jaw: MeshInstance3D = base.get_node("JawL" if side < 0 else "JawR")
+		var faces := jaw.mesh.get_faces()
+		var angle: float = side * 1.3
+		var normal := Vector3(cos(angle), 0, sin(angle))
+		var panel := Node3D.new()
+		panel.position = normal * 3.77 + Vector3.UP * 3.9 - jaw.position
+		panel.basis = Basis.looking_at(-normal)
+		jaw.add_child(panel)
+		var seam_levels: Array = look.seam_levels()
+		for level in seam_levels.size():
+			var row: Array = seam_levels[level]
+			for i in 3:
+				var old := row[i] as MeshInstance3D
+				var seam := MeshInstance3D.new()
+				seam.mesh = old.mesh
+				seam.material_override = old.material_override
+				seam.transform = old.transform
+				seam.position *= 0.4
+				seam.position.z = 0.04
+				seam.scale *= 0.5
+				seam.set_meta("no_ink", true)
+				panel.add_child(seam)
+				jobs.append([seam, jaw, faces])
+		var crack: Node3D = cue_owner.add_crack(panel, Vector3(0, 0, 0.08), 0.8)
+		for stroke in crack.get_children():
+			stroke.set_meta("no_ink", true)
+			jobs.append([stroke, jaw, faces])
+	_warden_stroke_state = {"cue_owner": cue_owner, "jobs": jobs}
 
 
 func _prewarm_warden_strokes() -> void:

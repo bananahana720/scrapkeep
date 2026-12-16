@@ -1,5 +1,7 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -84,6 +86,10 @@ var map_id := ""
 var machines: Array = []
 var _built_for := -1
 var _cadence_wait := 0.0
+var _pending_rows: Array = []
+var _pending_ground := Callable()
+var _entry_skip_frame := -1
+var _loading: Array[String] = []
 static var _scenes := {}
 
 
@@ -91,6 +97,13 @@ static func reset_for_tests() -> void:
 	_rows.clear()
 	_scenes.clear()
 	_painted.clear()
+
+
+func settle_loads() -> void:
+	for p: String in _loading:
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+	_loading.clear()
 
 
 static func rows_for(map: String) -> Array:
@@ -191,15 +204,43 @@ func _stage_cleared(_reason: String) -> void:
 
 
 func _clear() -> void:
+	_pending_rows.clear()
+	_pending_ground = Callable()
+	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
+	var dying: Array = []
 	for m in machines:
 		if is_instance_valid(m.root):
-			m.root.queue_free()
+			if defer_free:
+				dying.append(m.root)
+			else:
+				m.root.queue_free()
 	machines.clear()
+	if defer_free and not dying.is_empty():
+		StageReaper.take(self, dying, 1000)
 	_built_for = -1
 
 
+func _exit_tree() -> void:
+	settle_loads()
+	StageReaper.flush(self)
+
+
+func is_built() -> bool:
+	return _pending_rows.is_empty()
+
+
+func finish_build() -> void:
+	settle_loads()
+	while not _pending_rows.is_empty():
+		var built := _build(_pending_rows.pop_front(), _pending_ground)
+		if not built.is_empty():
+			machines.append(built)
+	if not machines.is_empty():
+		_tick(0.0)
+
+
 func _build_stage(stage: int) -> void:
-	if stage == _built_for and not machines.is_empty():
+	if stage == _built_for and (not machines.is_empty() or not _pending_rows.is_empty()):
 		return
 	_clear()
 	_built_for = stage
@@ -208,6 +249,23 @@ func _build_stage(stage: int) -> void:
 	if rows.is_empty():
 		return
 	var ground: Callable = ctx.terrain.ground_callable(stage)
+	var defer_build: bool = ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
+	if defer_build:
+		_pending_ground = ground
+		_entry_skip_frame = Engine.get_process_frames() + 2
+		var spawn_pt: Vector3 = ctx.terrain.spawn_point(stage) if ctx.terrain.has_method("spawn_point") else Vector3.ZERO
+		var spawn_xz := Vector2(spawn_pt.x, spawn_pt.z)
+		var ordered := rows.duplicate()
+		ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return (a.at as Vector2).distance_squared_to(spawn_xz) < (b.at as Vector2).distance_squared_to(spawn_xz))
+		_pending_rows = ordered
+		if not AppShell.headless():
+			for row in _pending_rows:
+				var p := String(KINDS[row.kind].model)
+				if not _scenes.has(p) and not _loading.has(p) and ResourceLoader.exists(p):
+					if ResourceLoader.load_threaded_request(p) == OK:
+						_loading.append(p)
+		return
 	for row in rows:
 		var built := _build(row, ground)
 		if not built.is_empty():
@@ -306,6 +364,22 @@ var _wm_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	if not _pending_rows.is_empty() and Engine.get_process_frames() > _entry_skip_frame:
+		_entry_skip_frame = -1
+		for p: String in _loading.duplicate():
+			var status := ResourceLoader.load_threaded_get_status(p)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				_scenes[p] = ResourceLoader.load_threaded_get(p) as PackedScene
+			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				_loading.erase(p)
+		var next_row: Dictionary = _pending_rows[0]
+		var mp := String(KINDS[next_row.kind].model)
+		if not _loading.has(mp):
+			_pending_rows.pop_front()
+			var built := _build(next_row, _pending_ground)
+			if not built.is_empty():
+				machines.append(built)
+				_apply(built, 0.0)
 	if machines.is_empty():
 		return
 	var tree := get_tree() if is_inside_tree() else null

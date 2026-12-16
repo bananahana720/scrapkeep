@@ -34,6 +34,7 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const WARDEN_FIGHT := "warden"
 
@@ -74,6 +75,7 @@ var discoveries: Array = []
 
 var contraptions := {}
 var _building := {}
+var _entry_skip_frame := -1
 var terrain_view
 var bay
 var ride
@@ -88,6 +90,7 @@ var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
+var _neutral_works_cache := {}
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
 var on_baited_kill := Callable()
@@ -232,24 +235,38 @@ func _on_stage_built(stage: int) -> void:
 	if root.visible:
 		if ctx.flow == null or not ctx.flow.can_prepare_stage():
 			return
-		EventFamilies.prepare(terrain, stage)
+	EventFamilies.prepare(terrain, stage)
 	var m = terrain.maps[stage - 1]
 	if not "contraptions" in m or m.contraptions.is_empty():
 		return
 	var c := Contraptions.new()
 	root.add_child(c)
-	c.begin(m, terrain.ground_callable(stage), ctx.tuning.f("cruise"), ctx.tuning.f("gravity"))
+	var sp: Vector3 = terrain.spawn_point(stage) if terrain.has_method("spawn_point") else Vector3.ZERO
+	c.begin(m, terrain.ground_callable(stage), ctx.tuning.f("cruise"), ctx.tuning.f("gravity"), Vector2(sp.x, sp.z))
 	_building[stage] = c
 
 
 func _process(_delta: float) -> void:
-	if ctx == null or (ctx.flow != null and not ctx.flow.can_prepare_stage()):
+	if ctx == null or _building.is_empty():
 		return
-	for stage in _building:
+	var can_prep: bool = ctx.calm or ctx.flow == null or ctx.flow.can_prepare_stage()
+	var active_stage: int = ctx.run.stage if ctx.run != null else -1
+	var skip_active: bool = _entry_skip_frame == Engine.get_process_frames()
+	if not skip_active:
+		_entry_skip_frame = -1
+	for stage in _building.keys():
+		var is_active: bool = int(stage) == active_stage and contraptions.has(stage)
+		if is_active:
+			if skip_active:
+				continue
+		elif not can_prep:
+			continue
 		var c = _building[stage]
 		if not is_instance_valid(c):
 			_building.erase(stage)
 		elif c.unbuilt():
+			if not c.next_ready():
+				return
 			c.build_next()
 		else:
 			_building.erase(stage)
@@ -258,23 +275,48 @@ func _process(_delta: float) -> void:
 		return
 
 
-func _add_contraptions() -> void:
+func _add_contraptions(active_stage := -1) -> bool:
 	var g: float = ctx.tuning.f("gravity")
 	var cruise: float = ctx.tuning.f("cruise")
+	var activated_active := false
 	for i in terrain.maps.size():
+		var stage_num: int = i + 1
 		var m = terrain.maps[i]
-		if _building.has(i + 1):
-			contraptions[i + 1] = _building[i + 1]
-			_building.erase(i + 1)
-			contraptions[i + 1].finish()
-		if contraptions.has(i + 1) or not terrain.is_built(i + 1):
+		var is_park: bool = "park" in m and m.park is Dictionary and not m.park.is_empty()
+		var defer_active: bool = stage_num == active_stage and is_park and Terrain.worker_builds()
+		if defer_active:
+			if contraptions.has(stage_num) and not _building.has(stage_num):
+				continue
+			if not terrain.is_built(stage_num) or not "contraptions" in m or m.contraptions.is_empty():
+				continue
+			var c = _building.get(stage_num)
+			var sp: Vector3 = terrain.spawn_point(stage_num) if terrain.has_method("spawn_point") else Vector3.ZERO
+			var spawn_xz := Vector2(sp.x, sp.z)
+			if c == null or not is_instance_valid(c):
+				c = Contraptions.new()
+				terrain.geometry_root(stage_num).add_child(c)
+				c.begin(m, terrain.ground_callable(stage_num), cruise, g, spawn_xz)
+				_building[stage_num] = c
+			c.activate_near(spawn_xz, 120.0)
+			contraptions[stage_num] = c
+			activated_active = true
+			_entry_skip_frame = Engine.get_process_frames()
+			if not c.unbuilt():
+				_building.erase(stage_num)
+			continue
+		if _building.has(stage_num):
+			contraptions[stage_num] = _building[stage_num]
+			_building.erase(stage_num)
+			contraptions[stage_num].finish()
+		if contraptions.has(stage_num) or not terrain.is_built(stage_num):
 			continue
 		if not "contraptions" in m or m.contraptions.is_empty():
 			continue
 		var c := Contraptions.new()
-		terrain.geometry_root(i + 1).add_child(c)
-		c.setup(m, terrain.ground_callable(i + 1), cruise, g)
-		contraptions[i + 1] = c
+		terrain.geometry_root(stage_num).add_child(c)
+		c.setup(m, terrain.ground_callable(stage_num), cruise, g)
+		contraptions[stage_num] = c
+	return activated_active
 
 
 func _element_field():
@@ -290,7 +332,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	Threat.Painter.warm_up(ctx.root)
 	if events != null:
 		_publish(events.end_all())
-	EventFamilies.release(events, event_families)
+	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	_park_warden_staggered = false
 	_park_warden_chunks = 4
 	_warden_phase = 0
@@ -300,14 +342,14 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	bay.undock()
 	_bay_calm = false
 	terrain.use(stage)
-	_add_contraptions()
+	var just_activated := _add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
-	if contraptions.has(stage):
+	if contraptions.has(stage) and not just_activated:
 		contraptions[stage].reset()
 	layer = ""
 	var drawn: int = ctx.rng.randi()
@@ -367,7 +409,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	HazardHits.clear_baited_kill_handler()
 	if events != null:
 		_publish(events.end_all())
-	EventFamilies.release(events, event_families)
+	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	events = null
 	rogue_plan = {}
 	rogue = null
@@ -398,7 +440,7 @@ func _host_destructibles(map) -> void:
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
 	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
-		"no_visuals": not ParkTerrain.draw_regions})
+		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
 	# A replay must add these visuals before the first pickup, even on a busy frame.
 	if not Terrain.worker_builds() and ctx.dev:
 		pieces.finish_build()
@@ -406,15 +448,20 @@ func _host_destructibles(map) -> void:
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 
 
-func _release_destructibles() -> void:
+func _release_destructibles(immediate := false) -> void:
 	if ctx == null or ctx.destructibles == null:
 		return
 	var pieces: Node = ctx.destructibles
 	ctx.destructibles = null
 	ctx.player.bind_destructibles(null)
 	if is_instance_valid(pieces):
-		pieces.teardown()
-		pieces.queue_free()
+		if not immediate and Terrain.worker_builds():
+			pieces.prepare_reap()
+			StageReaper.take(self, pieces.get_children(), 1200)
+			pieces.queue_free()
+		else:
+			pieces.teardown()
+			pieces.queue_free()
 
 
 func _host_neutral_works(stage: int, map) -> void:
@@ -428,6 +475,8 @@ func _host_neutral_works(stage: int, map) -> void:
 		"cruise": ctx.tuning.f("cruise"),
 		"calm": ctx.calm,
 		"no_visuals": not ParkTerrain.draw_regions,
+		"mesh_cache": _neutral_works_cache,
+		"defer": Terrain.worker_builds(),
 		"on_warn": _on_neutral_warn,
 		"on_discharge": _on_neutral_discharge,
 		"on_harvest": _on_neutral_harvest,
@@ -440,19 +489,27 @@ func _host_neutral_works(stage: int, map) -> void:
 	neutral_works = works
 
 
-func _release_neutral_works() -> void:
+func _release_neutral_works(immediate := false) -> void:
 	if neutral_works == null:
 		return
 	var works: Node = neutral_works
 	neutral_works = null
 	if is_instance_valid(works):
-		works.teardown()
-		works.queue_free()
+		if not immediate and Terrain.worker_builds():
+			works.prepare_reap()
+			StageReaper.take(self, works.get_children(), 1200)
+			works.queue_free()
+		else:
+			works.teardown()
+			works.queue_free()
 
 
 func _exit_tree() -> void:
+	_release_destructibles(true)
+	_release_neutral_works(true)
+	StageReaper.flush(self)
+	_neutral_works_cache.clear()
 	EventFamilies.Natural.release_plans()
-	_release_neutral_works()
 	HazardHits.clear_baited_kill_handler()
 	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
 		if ctx.events.enemy_struck.is_connected(_on_enemy_struck):

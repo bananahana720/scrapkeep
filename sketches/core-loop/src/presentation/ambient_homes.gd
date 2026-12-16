@@ -39,6 +39,7 @@ class Planner extends RefCounted:
 	var _rect: Rect2
 	var _routes: Array
 	var _next := -1
+	var _kind_state := {}
 
 	func _init(park: Dictionary, kind_ids: Array, seed_number: int, veto := Callable()) -> void:
 		_park = park
@@ -46,45 +47,60 @@ class Planner extends RefCounted:
 		_seed_number = seed_number
 		_veto = veto
 
-	func step() -> bool:
+	func step(budget_usec := -1) -> bool:
+		var deadline := Time.get_ticks_usec() + budget_usec if budget_usec > 0 else -1
 		if _next < 0:
 			_keep = Homes._keep_grid(Homes.keepouts(_park))
 			_rows = _park["park_rows"]
 			_rect = Homes._rect(_park)
 			_routes = Homes._route_lines(_park)
-		else:
-			_plan_kind(_kind_ids[_next])
+			_next = 0
+			return _next < _kind_ids.size()
+		if _next >= _kind_ids.size():
+			return false
+		if _step_kind(_kind_ids[_next], deadline):
+			return true
+		_kind_state = {}
 		_next += 1
 		return _next < _kind_ids.size()
 
-	func _plan_kind(kind_id) -> void:
-		var kind: Dictionary = AmbientKinds.row(String(kind_id))
-		if kind.is_empty():
-			return
-		var spec: Dictionary = kind["homes"]
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash([_seed_number, String(kind_id), String(_park["map"])])
-		var rect := _rect
-		var want := rng.randi_range(int(spec["count"][0]), int(spec["count"][1]))
-		var placed: Array[Vector2] = []
-		for found in Homes._spot_homes(rng, String(_park["map"]), spec, _keep, _rect, want, _veto):
-			placed.append(found["at"])
-			found["kind"] = String(kind_id)
-			found["perch"] = String(spec["perch"])
-			found["group"] = homes.size()
-			homes.append(found)
-		var matching := _rows.filter(func(r): return Homes._matches(r, spec) and not Homes._own_keepout(r, rect))
-		if matching.is_empty():
-			return
-		for h in want - placed.size():
-			var found := Homes._find_home(rng, matching, _keep, _rect, _routes, spec, kind, placed, _veto)
-			if found.is_empty():
-				continue
-			placed.append(found["at"])
-			found["kind"] = String(kind_id)
-			found["perch"] = String(spec["perch"])
-			found["group"] = homes.size()
-			homes.append(found)
+	func _step_kind(kind_id, deadline: int) -> bool:
+		if _kind_state.is_empty():
+			var kind: Dictionary = AmbientKinds.row(String(kind_id))
+			if kind.is_empty():
+				return false
+			var spec: Dictionary = kind["homes"]
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([_seed_number, String(kind_id), String(_park["map"])])
+			var want := rng.randi_range(int(spec["count"][0]), int(spec["count"][1]))
+			var placed: Array[Vector2] = []
+			for found in Homes._spot_homes(rng, String(_park["map"]), spec, _keep, _rect, want, _veto):
+				placed.append(found["at"])
+				found["kind"] = String(kind_id)
+				found["perch"] = String(spec["perch"])
+				found["group"] = homes.size()
+				homes.append(found)
+			var matching := _rows.filter(func(r): return Homes._matches(r, spec) and not Homes._own_keepout(r, _rect))
+			if matching.is_empty() or placed.size() >= want:
+				return false
+			_kind_state = {
+				"kind_id": String(kind_id), "kind": kind, "spec": spec, "rng": rng,
+				"want": want, "placed": placed, "matching": matching, "remaining": want - placed.size(),
+			}
+			if deadline >= 0 and Time.get_ticks_usec() >= deadline:
+				return true
+		while int(_kind_state["remaining"]) > 0:
+			_kind_state["remaining"] = int(_kind_state["remaining"]) - 1
+			var found := Homes._find_home(_kind_state["rng"], _kind_state["matching"], _keep, _rect, _routes, _kind_state["spec"], _kind_state["kind"], _kind_state["placed"], _veto)
+			if not found.is_empty():
+				(_kind_state["placed"] as Array[Vector2]).append(found["at"])
+				found["kind"] = _kind_state["kind_id"]
+				found["perch"] = String(_kind_state["spec"]["perch"])
+				found["group"] = homes.size()
+				homes.append(found)
+			if deadline >= 0 and int(_kind_state["remaining"]) > 0 and Time.get_ticks_usec() >= deadline:
+				return true
+		return false
 
 
 static func _spot_homes(rng: RandomNumberGenerator, map_id: String, spec: Dictionary, keep: Dictionary, rect: Rect2,
