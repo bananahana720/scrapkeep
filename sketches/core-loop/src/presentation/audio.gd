@@ -268,6 +268,7 @@ var _parameter_graph
 var _parameter_map := ""
 var _parameter_run := ""
 var _parameter_armour_peak := 100.0
+var _parameter_armour_built := false
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -4975,9 +4976,14 @@ func sample_run_parameters() -> Dictionary:
 	if ctx.run.run_id != _parameter_run:
 		_parameter_run = ctx.run.run_id
 		_parameter_armour_peak = 100.0
+		_parameter_armour_built = false
 	if ctx.run.armor_mode:
 		_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
-		values["armour"] = ctx.run.mass / _parameter_armour_peak
+		var armour: float = ctx.run.mass / _parameter_armour_peak
+		# A run reads as low on armour only once it has built some to lose.
+		_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
+		if _parameter_armour_built:
+			values["armour"] = armour
 	_cached_run_parameters = values
 	return values
 
