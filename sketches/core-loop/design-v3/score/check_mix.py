@@ -15,9 +15,13 @@ Targets (one table, SCORE.md "Mix and master"):
   width         side/mid energy 0.08 to 0.6: a real stereo stage, never collapsing in mono
   balance       each band's share of energy inside the window of the cue's role (BANDS)
   lead space    2 to 5 kHz energy at least LEAD_MIN of the 250 Hz to 2 kHz energy, so the sax reads
-  loop seam     with --loops: the step from the loop's last sample to its first at most SEAM_SLACK times
-                the loop's own 99.9th-percentile sample step (audio-gate.mjs seamStep). A file is
-                looped whole; a manifest clip from loop_offset to exit
+  loop seam     with --loops, two rules, both met. Step: the jump from the loop's last sample to its
+                first at most the loop's own 99.9th-percentile sample step, as audio-gate.mjs seamStep
+                judges it (same mix, same samples, same percentile). Click: the loop whitened by a
+                linear predictor, so a pop or a sharp corner a sample or two from the wrap stands out
+                from loud cymbals; its largest error at the wrap at most its largest anywhere else.
+                A file is looped whole at its own rate; a manifest clip from loop_offset to
+                sample_count (or exit), its stems summed as the game sums them
   clipping      no run of 3+ samples at full scale
 Standard library, NumPy and ffmpeg only.
 """
@@ -34,9 +38,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 SR = 48000
 TARGET_LUFS, LUFS_TOL, MAX_TP = -16.0, 0.5, -1.0
 LEAD_MIN = 0.06
-# A clean loop's wrap is one of its own steps, and on a downbeat where every partial or a kick starts
-# it is among the largest; a pop or a phase break measures 20 to 40 times the loop's own steps.
-SEAM_PERCENTILE, SEAM_SLACK = 0.999, 1.5
+SEAM_PERCENTILE = 0.999  # audio-gate.mjs SEAM_PERCENTILE
+# The click rule's predictor: CLICK_ORDER past samples, with a white-noise floor of CLICK_FLOOR of the loop's
+# power so a near-silent or pure-tone loop cannot be predicted so well that its own attacks look like clicks.
+# The wrap's window runs CLICK_BEFORE samples before it to CLICK_AFTER - 1 after, so the first sample's own
+# attack is judged but the downbeat's ringing is not. On the 211 looping clips of 2026-12 the worst click
+# ratio is 0.82; a 0.2 pop one sample either side of the wrap scores 1.2 to 1.8 on the clips tried.
+CLICK_ORDER, CLICK_FLOOR, CLICK_BEFORE, CLICK_AFTER = 32, 1e-3, 32, 3
 # (name, low Hz, high Hz, min share, max share) of total energy. Set around the 36 library takes
 # of 2026-10-17 (sub median 0.08, low 0.57, low-mid 0.24, presence 0.04, air 0.016), wide on
 # purpose: they catch a track whose sub swamps everything or whose lead register is empty, not taste.
@@ -50,10 +58,11 @@ BANDS = [
 AUDIO = {".wav", ".mp3", ".flac", ".ogg"}
 
 
-def load(path, rate=SR):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(rate),
+def load(path, rate=SR, dtype=float):
+    """Stereo samples resampled to rate, or at the file's own rate when rate is None."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", *(["-ar", str(rate)] if rate else []),
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype="<f4").astype(float).reshape(-1, 2)
+    return np.frombuffer(raw, dtype="<f4").astype(dtype).reshape(-1, 2)
 
 
 def meter(path):
@@ -85,23 +94,48 @@ def width(x):
     return float((side ** 2).sum() / ((mid ** 2).sum() + 1e-12))
 
 
-def seam(x, loop_offset=0, end=None):
-    """The wrap step (last sample of the loop to its first, worst channel) and the limit it must stay under."""
-    loop = x[loop_offset:end]
-    wrap = np.abs(loop[0] - loop[-1]).max()
-    limit = SEAM_SLACK * np.quantile(np.abs(np.diff(loop, axis=0)), SEAM_PERCENTILE, method="lower")
-    return round(float(wrap), 4), round(float(limit), 4)
+def seam_step(loop):
+    """audio-gate.mjs seamStep: the wrap step (worst channel) and the loop's own 99.9th-percentile sample step."""
+    loop = loop.astype(np.float64)
+    steps = np.sort(np.abs(np.diff(loop, axis=0)).ravel())
+    limit = steps[min(len(steps) - 1, int(len(steps) * SEAM_PERCENTILE))] if len(steps) else 0.0
+    return float(np.abs(loop[0] - loop[-1]).max()), float(limit)
 
 
-def seam_row(name, x, loop_offset=0, end=None):
-    wrap, limit = seam(x, loop_offset, end)
-    return dict(file=name, seam_wrap=wrap, seam_limit=limit, seam_ok=wrap <= limit)
+def whitened(x):
+    """One channel's cyclic error from a linear predictor fitted to the whole loop: e[n] = x[n] - sum a_k x[n-k],
+    read as the game repeats it, so e[0] predicts the loop's first sample from its last CLICK_ORDER."""
+    r = np.array([np.dot(x[:len(x) - k], x[k:]) for k in range(CLICK_ORDER + 1)])
+    r[0] = r[0] * (1 + CLICK_FLOOR) + 1e-12
+    a = np.linalg.solve(r[np.abs(np.subtract.outer(np.arange(CLICK_ORDER), np.arange(CLICK_ORDER)))], r[1:])
+    return np.convolve(np.concatenate([x[-CLICK_ORDER:], x]), np.r_[1.0, -a], "valid")
+
+
+def seam_click(loop):
+    """The largest whitened error at the wrap and the largest anywhere else, in the channel where the wrap
+    stands out most."""
+    best = None
+    for c in range(loop.shape[1]):
+        e = np.abs(whitened(loop[:, c].astype(np.float64)))
+        at = float(np.concatenate([e[-CLICK_BEFORE:], e[:CLICK_AFTER]]).max())
+        rest = float(e[CLICK_AFTER:len(e) - CLICK_BEFORE].max())
+        if best is None or at * max(best[1], 1e-12) > best[0] * max(rest, 1e-12):
+            best = (at, rest)
+    return best
+
+
+def seam_row(name, loop):
+    """The seam verdict of a loop, read as the game repeats it from its first sample to its last."""
+    wrap, limit = seam_step(loop)
+    click, click_limit = seam_click(loop)
+    return dict(file=name, seam_wrap=wrap, seam_limit=limit, seam_click=click, seam_click_limit=click_limit,
+                seam_ok=wrap <= limit and click <= click_limit)
 
 
 def check_manifest(path):
     """One seam row per looping clip of a packed theme: its stems summed at the theme's level, as the game
-    plays them, from loop_offset to exit. A manifest.json that is not a theme (an ACE-Step run folder's list
-    of takes) is skipped with a notice."""
+    plays them, from loop_offset to sample_count (or exit). A manifest.json that is not a theme (an ACE-Step
+    run folder's list of takes) is skipped with a notice."""
     m = json.loads(Path(path).read_text())
     if not isinstance(m, dict):
         print(f"skipped {path}: a list of takes, not a packed theme")
@@ -110,12 +144,16 @@ def check_manifest(path):
     for cid, clip in m.get("clips", {}).items():
         if not clip.get("loop"):
             continue
-        stems = [load(Path(path).parent / f, clip.get("rate", m["rate"])) for f in clip["files"].values()]
-        mix = np.zeros((max(len(s) for s in stems), 2))
+        # summed and scaled in float32, as audio-gate.mjs measureTrack and gain do
+        stems = [load(Path(path).parent / f, clip.get("rate", m["rate"]), np.float32) for f in clip["files"].values()]
+        mix = np.zeros((max(len(s) for s in stems), 2), dtype=np.float32)
         for s in stems:
             mix[:len(s)] += s
-        mix *= 10 ** (m.get("level_db", 0.0) / 20)
-        row = seam_row(f"{m['theme']}/{cid}", mix, clip["loop_offset"], min(clip["exit"], len(mix)))
+        if m.get("level_db"):
+            mix = (mix.astype(np.float64) * 10 ** (m["level_db"] / 20)).astype(np.float32)
+        # audio-gate.mjs gameTracks: exit is sample_count ?? exit, the loop starts at loop_offset ?? 0
+        end = next((clip[k] for k in ("sample_count", "exit") if clip.get(k) is not None), len(mix))
+        row = seam_row(f"{m['theme']}/{cid}", mix[clip.get("loop_offset") or 0:min(end, len(mix))])
         rows.append(dict(row, **{"pass": row["seam_ok"], "fails": [] if row["seam_ok"] else ["seam"]}))
     return rows
 
@@ -153,7 +191,7 @@ def check(path, with_cues=False, is_loop=False):
         "clip_runs": clipped(x), "clip_ok": clipped(x) == 0,
     }
     if is_loop:
-        row.update(seam_row(row["file"], x))
+        row.update(seam_row(row["file"], load(path, rate=None, dtype=np.float32)))
     if with_cues and (cue := cue_of(path)):
         import check_score
         import themes
@@ -189,9 +227,12 @@ def main(argv):
     if not rows:
         print("nothing to check: no audio files and no looping clips")
         return 2
-    print(f"{'file':44} {'LUFS':>6} {'TP':>5} {'lowM':>5} {'width':>5} {'lead':>5} {'seam':>15}  result")
+    print(f"{'file':44} {'LUFS':>6} {'TP':>5} {'lowM':>5} {'width':>5} {'lead':>5} {'seam step click':>15}  result")
     for r in rows:
-        seam_cell = f"{r['seam_wrap']}/{r['seam_limit']}" if "seam_wrap" in r else "-"
+        seam_cell = "-"
+        if "seam_wrap" in r:  # each rule's measure over its limit: above 1 fails
+            seam_cell = (f"{r['seam_wrap'] / max(r['seam_limit'], 1e-12):.2f} "
+                         f"{r['seam_click'] / max(r['seam_click_limit'], 1e-12):.2f}")
         cells = " ".join(f"{r.get(k, '-'):{w}}" for k, w in (("lufs", 6), ("true_peak", 5), ("low_mono", 5),
                                                              ("width", 5), ("lead_space", 5)))
         print(f"{r['file'][:44]:44} {cells} {seam_cell:>15}  {'PASS' if r['pass'] else 'FAIL ' + ', '.join(r['fails'])}")
