@@ -108,6 +108,7 @@ struct Api {
 	GDExtensionInterfaceVariantGetType variant_get_type = nullptr;
 	GDExtensionInterfacePackedFloat32ArrayOperatorIndex pfa_index = nullptr;
 	GDExtensionInterfacePackedFloat32ArrayOperatorIndexConst pfa_index_const = nullptr;
+	GDExtensionInterfacePackedFloat64ArrayOperatorIndex pf64_index = nullptr;
 	GDExtensionInterfacePackedFloat64ArrayOperatorIndexConst pf64_index_const = nullptr;
 	GDExtensionInterfacePackedInt32ArrayOperatorIndex pia_index = nullptr;
 	GDExtensionInterfacePackedInt32ArrayOperatorIndexConst pia_index_const = nullptr;
@@ -132,12 +133,14 @@ struct Api {
 	GDExtensionPtrDestructor dtor_pba = nullptr;
 
 	GDExtensionPtrConstructor ctor_pfa_default = nullptr;
+	GDExtensionPtrConstructor ctor_pf64_default = nullptr;
 	GDExtensionPtrConstructor ctor_pia_default = nullptr;
 
 	GDExtensionPtrBuiltInMethod arr_size = nullptr;
 	GDExtensionPtrBuiltInMethod pfa_size = nullptr;
 	GDExtensionPtrBuiltInMethod pfa_resize = nullptr;
 	GDExtensionPtrBuiltInMethod pf64_size = nullptr;
+	GDExtensionPtrBuiltInMethod pf64_resize = nullptr;
 	GDExtensionPtrBuiltInMethod pia_size = nullptr;
 	GDExtensionPtrBuiltInMethod pia_resize = nullptr;
 	GDExtensionPtrBuiltInMethod pba_size = nullptr;
@@ -146,6 +149,7 @@ struct Api {
 	GDExtensionVariantFromTypeConstructorFunc to_var_int = nullptr;
 	GDExtensionVariantFromTypeConstructorFunc to_var_float = nullptr;
 	GDExtensionVariantFromTypeConstructorFunc to_var_pfa = nullptr;
+	GDExtensionVariantFromTypeConstructorFunc to_var_pf64 = nullptr;
 	GDExtensionVariantFromTypeConstructorFunc to_var_pia = nullptr;
 
 	GDExtensionTypeFromVariantConstructorFunc from_var_bool = nullptr;
@@ -231,14 +235,16 @@ struct HordeStepperNative {
 	std::vector<uint64_t> node_id;
 	std::vector<uint64_t> steer_mesh_id;
 	std::vector<float> pos_x, pos_y, pos_z;
+	std::vector<float> snap_x, snap_y, snap_z;
+	std::vector<float> target_x, target_z, target_spd;
 	std::vector<float> vel_x, vel_y, vel_z;
 	std::vector<float> steer_x, steer_z;
 	std::vector<float> sep_x, sep_z;
 	std::vector<float> shoulder_x, shoulder_z;
 	std::vector<float> sw_fwd, sw_side;
-	std::vector<float> half_h, radius, yaw;
+	std::vector<float> half_h, yaw;
 	std::vector<float> flash, flash_dur, flash_mix, flash_peak;
-	std::vector<float> pending_acc, bait_acc, last_elapsed;
+	std::vector<double> radius, pending_acc, bait_acc, last_elapsed;
 	std::vector<int32_t> flags, serial, rank, last_tick, manual_frame, shoulder_tick;
 	std::vector<int32_t> proxy_slot, batch_id, spatial_cx, spatial_cz, swarm_id, wing_state;
 	std::vector<uint8_t> tier, flash_dirty, clock_dirty;
@@ -271,16 +277,18 @@ struct HordeStepperNative {
 		node_id.resize(ncap, 0);
 		steer_mesh_id.resize(ncap, 0);
 		pos_x.resize(ncap, 0.0f); pos_y.resize(ncap, 0.0f); pos_z.resize(ncap, 0.0f);
+		snap_x.resize(ncap, 0.0f); snap_y.resize(ncap, 0.0f); snap_z.resize(ncap, 0.0f);
+		target_x.resize(ncap, NAN); target_z.resize(ncap, NAN); target_spd.resize(ncap, 0.0f);
 		vel_x.resize(ncap, 0.0f); vel_y.resize(ncap, 0.0f); vel_z.resize(ncap, 0.0f);
 		steer_x.resize(ncap, 0.0f); steer_z.resize(ncap, 0.0f);
 		sep_x.resize(ncap, 0.0f); sep_z.resize(ncap, 0.0f);
 		shoulder_x.resize(ncap, 0.0f); shoulder_z.resize(ncap, 0.0f);
 		sw_fwd.resize(ncap, 0.0f); sw_side.resize(ncap, 0.0f);
-		half_h.resize(ncap, 0.5f); radius.resize(ncap, 0.5f); yaw.resize(ncap, INFINITY);
+		half_h.resize(ncap, 0.5f); yaw.resize(ncap, INFINITY);
 		flash.resize(ncap, 0.0f); flash_dur.resize(ncap, 0.1f);
 		flash_mix.resize(ncap, 0.0f); flash_peak.resize(ncap, 0.0f);
-		pending_acc.resize(ncap, 0.0f); bait_acc.resize(ncap, 0.0f);
-		last_elapsed.resize(ncap, 0.0f);
+		radius.resize(ncap, 0.5); pending_acc.resize(ncap, 0.0); bait_acc.resize(ncap, 0.0);
+		last_elapsed.resize(ncap, 0.0);
 		flags.resize(ncap, 0); serial.resize(ncap, 0); rank.resize(ncap, 0);
 		last_tick.resize(ncap, -1); manual_frame.resize(ncap, -1);
 		shoulder_tick.resize(ncap, -1); proxy_slot.resize(ncap, -1);
@@ -333,29 +341,34 @@ struct HordeStepperNative {
 		has_hf = true;
 	}
 
-	inline float sample_height(float x, float z) const {
-		float gx = clampf_c((x + hf_half) * hf_inv_step, 0.0f, hf_max_cell);
-		float gz = clampf_c((z + hf_half) * hf_inv_step, 0.0f, hf_max_cell);
+	inline double sample_height(float x, float z) const {
+		double half_d = static_cast<double>(hf_half);
+		double inv_d = static_cast<double>(hf_inv_step);
+		double max_c = static_cast<double>(hf_cells) - 0.001;
+		double gx = (static_cast<double>(x) + half_d) * inv_d;
+		if (gx < 0.0) gx = 0.0; else if (gx > max_c) gx = max_c;
+		double gz = (static_cast<double>(z) + half_d) * inv_d;
+		if (gz < 0.0) gz = 0.0; else if (gz > max_c) gz = max_c;
 		int32_t gi = static_cast<int32_t>(gx);
 		int32_t gj = static_cast<int32_t>(gz);
 		if (hf_has_holes && hf_holes[gj * hf_cells + gi] == 1) {
-			return hf_under[gj * hf_cells + gi];
+			return static_cast<double>(hf_under[gj * hf_cells + gi]);
 		}
-		float fx = gx - static_cast<float>(gi);
-		float fz = gz - static_cast<float>(gj);
+		double fx = gx - static_cast<double>(gi);
+		double fz = gz - static_cast<double>(gj);
 		int32_t base = gj * hf_side + gi;
-		float a = hf_heights[base];
-		float b = hf_heights[base + 1];
-		float c = hf_heights[base + hf_side];
-		float d = hf_heights[base + hf_side + 1];
-		if (fx + fz <= 1.0f) {
+		double a = static_cast<double>(hf_heights[base]);
+		double b = static_cast<double>(hf_heights[base + 1]);
+		double c = static_cast<double>(hf_heights[base + hf_side]);
+		double d = static_cast<double>(hf_heights[base + hf_side + 1]);
+		if (fx + fz <= 1.0) {
 			return a + (b - a) * fx + (c - a) * fz;
 		}
-		return d + (c - d) * (1.0f - fx) + (b - d) * (1.0f - fz);
+		return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz);
 	}
 
 	void sync_slot(int32_t i, uint64_t nid, uint64_t mid, uint8_t tr,
-			const float *f21, const int32_t *i12) {
+			const float *f21, const int32_t *i12, double rad) {
 		ensure_capacity(i + 1);
 		node_id[i] = nid;
 		steer_mesh_id[i] = mid;
@@ -365,7 +378,7 @@ struct HordeStepperNative {
 		steer_x[i] = f21[6]; steer_z[i] = f21[7];
 		sep_x[i] = f21[8]; sep_z[i] = f21[9];
 		shoulder_x[i] = f21[10]; shoulder_z[i] = f21[11];
-		half_h[i] = f21[12]; radius[i] = f21[13]; yaw[i] = f21[14];
+		half_h[i] = f21[12]; radius[i] = rad; yaw[i] = f21[14];
 		flash[i] = f21[15]; flash_dur[i] = f21[16]; flash_mix[i] = f21[17]; flash_peak[i] = f21[18];
 		sw_fwd[i] = f21[19]; sw_side[i] = f21[20];
 		flags[i] = i12[0]; serial[i] = i12[1]; rank[i] = i12[2];
@@ -373,9 +386,9 @@ struct HordeStepperNative {
 		proxy_slot[i] = i12[6]; batch_id[i] = i12[7];
 		spatial_cx[i] = i12[8]; spatial_cz[i] = i12[9];
 		swarm_id[i] = i12[10]; wing_state[i] = i12[11];
-		pending_acc[i] = 0.0f;
-		bait_acc[i] = 0.0f;
-		last_elapsed[i] = 0.0f;
+		pending_acc[i] = 0.0;
+		bait_acc[i] = 0.0;
+		last_elapsed[i] = 0.0;
 		flash_dirty[i] = 0;
 		clock_dirty[i] = 0;
 	}
@@ -385,6 +398,7 @@ struct HordeStepperNative {
 		node_id[dst] = node_id[src];
 		steer_mesh_id[dst] = steer_mesh_id[src];
 		pos_x[dst] = pos_x[src]; pos_y[dst] = pos_y[src]; pos_z[dst] = pos_z[src];
+		target_x[dst] = target_x[src]; target_z[dst] = target_z[src]; target_spd[dst] = target_spd[src];
 		vel_x[dst] = vel_x[src]; vel_y[dst] = vel_y[src]; vel_z[dst] = vel_z[src];
 		steer_x[dst] = steer_x[src]; steer_z[dst] = steer_z[src];
 		sep_x[dst] = sep_x[src]; sep_z[dst] = sep_z[src];
@@ -423,6 +437,9 @@ struct HordeStepperNative {
 					pos_z[i] = p.z;
 				}
 			}
+			snap_x[i] = pos_x[i];
+			snap_y[i] = pos_y[i];
+			snap_z[i] = pos_z[i];
 			int32_t cx = floori_c(pos_x[i] * INV_CELL);
 			int32_t cz = floori_c(pos_z[i] * INV_CELL);
 			cell_cx[i] = cx;
@@ -444,7 +461,7 @@ struct HordeStepperNative {
 			oz_out = dz;
 			return;
 		}
-		float ax = pos_x[i], ay = pos_y[i], az = pos_z[i];
+		float ax = snap_x[i], ay = snap_y[i], az = snap_z[i];
 		float inv_spd = 1.0f / speed;
 		float fwd_x = dx * inv_spd, fwd_z = dz * inv_spd;
 		float side_x = -fwd_z, side_z = fwd_x;
@@ -465,9 +482,9 @@ struct HordeStepperNative {
 				for (int32_t j = cell_head[h]; j >= 0; j = cell_next[j]) {
 					if (j == i || cell_cx[j] != cx || cell_cz[j] != cz) continue;
 					int32_t fj = flags[j];
-					if ((fj & FLAG_ALIVE) == 0 || std::fabs(pos_y[j] - ay) > 2.0f) continue;
-					float ox = pos_x[j] - ax;
-					float oz = pos_z[j] - az;
+					if ((fj & FLAG_ALIVE) == 0 || std::fabs(snap_y[j] - ay) > 2.0f) continue;
+					float ox = snap_x[j] - ax;
+					float oz = snap_z[j] - az;
 					bool is_runner = (fj & FLAG_CHASER) != 0;
 					if (avoid && (!is_runner || (fj & FLAG_CHASER_LUNGE) == 0)) {
 						float d2 = ox * ox + oz * oz;
@@ -544,79 +561,72 @@ struct HordeStepperNative {
 		oz_out = out_z;
 	}
 
-	inline void separation(int32_t i, float span, float tie_x, float tie_z, bool has_tie,
+	inline void separation(int32_t i, double span, float side_x, float side_z,
 			float &px_out, float &pz_out) const {
-		float ax = pos_x[i], az = pos_z[i];
+		float ax = snap_x[i], ay = snap_y[i], az = snap_z[i];
 		int32_t ser_i = serial[i];
-		int32_t min_cx = floori_c((ax - span) * INV_CELL);
-		int32_t max_cx = floori_c((ax + span) * INV_CELL);
-		int32_t min_cz = floori_c((az - span) * INV_CELL);
-		int32_t max_cz = floori_c((az + span) * INV_CELL);
-		float span_sq = span * span;
+		int32_t min_cx = static_cast<int32_t>(std::floor((static_cast<double>(ax) - span) * static_cast<double>(INV_CELL)));
+		int32_t max_cx = static_cast<int32_t>(std::floor((static_cast<double>(ax) + span) * static_cast<double>(INV_CELL)));
+		int32_t min_cz = static_cast<int32_t>(std::floor((static_cast<double>(az) - span) * static_cast<double>(INV_CELL)));
+		int32_t max_cz = static_cast<int32_t>(std::floor((static_cast<double>(az) + span) * static_cast<double>(INV_CELL)));
+		double r_sq = span * span;
 		float push_x = 0.0f, push_z = 0.0f;
-		int32_t hits = 0;
-		for (int32_t cx = min_cx; cx <= max_cx && hits < 8; ++cx) {
-			for (int32_t cz = min_cz; cz <= max_cz && hits < 8; ++cz) {
+		for (int32_t cx = min_cx; cx <= max_cx; ++cx) {
+			for (int32_t cz = min_cz; cz <= max_cz; ++cz) {
 				int32_t h = ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK;
 				for (int32_t j = cell_head[h]; j >= 0; j = cell_next[j]) {
 					if (j == i || cell_cx[j] != cx || cell_cz[j] != cz) continue;
 					int32_t fj = flags[j];
 					if ((fj & FLAG_ALIVE) == 0 || (fj & FLAG_FROZEN) != 0) continue;
-					float rx = ax - pos_x[j];
-					float rz = az - pos_z[j];
+					if (std::fabs(static_cast<double>(ay - snap_y[j])) > 2.0) continue;
+					float rx = ax - snap_x[j];
+					float rz = az - snap_z[j];
 					float d2 = rx * rx + rz * rz;
-					if (d2 < span_sq) {
-						if (d2 > 0.0001f) {
-							float d = std::sqrt(d2);
-							float inv_d = (1.0f - d / span) / d;
-							push_x += rx * inv_d;
-							push_z += rz * inv_d;
-						} else {
-							float sgn = ser_i < serial[j] ? -1.0f : 1.0f;
-							if (has_tie) {
-								push_x += tie_x * sgn;
-								push_z += tie_z * sgn;
-							} else {
-								float ang = static_cast<float>(ser_i) * 2.3999632f;
-								push_x += std::cos(ang);
-								push_z += std::sin(ang);
-							}
+					double len_sq = static_cast<double>(d2);
+					if (len_sq < r_sq && std::fabs(static_cast<double>(rx * side_x + rz * side_z)) < 0.08) {
+						int32_t diff = ser_i - serial[j];
+						float bias = diff > 0 ? 1.0f : (diff < 0 ? -1.0f : 0.0f);
+						float sc = static_cast<float>(span - std::sqrt(len_sq));
+						push_x += ((side_x * bias) * sc) * 1.5f;
+						push_z += ((side_z * bias) * sc) * 1.5f;
+					}
+					if (len_sq > 0.0001 && len_sq < r_sq) {
+						double dist = std::sqrt(len_sq);
+						float fdist = static_cast<float>(dist);
+						float nx = rx / fdist;
+						float nz = rz / fdist;
+						if (std::fabs(static_cast<double>(rz * side_x - rx * side_z)) < 0.75) {
+							float nds = nx * side_x + nz * side_z;
+							nx = side_x * nds;
+							nz = side_z * nds;
 						}
-						if (++hits >= 8) break;
+						float sc = static_cast<float>(span - dist);
+						push_x += (nx * sc) * 3.8f;
+						push_z += (nz * sc) * 3.8f;
 					}
 				}
 			}
 		}
-		if (hits == 0) {
-			px_out = 0.0f; pz_out = 0.0f;
-			return;
-		}
-		float plen2 = push_x * push_x + push_z * push_z;
-		if (plen2 > 1.0f) {
-			float inv_p = 1.0f / std::sqrt(plen2);
-			push_x *= inv_p;
-			push_z *= inv_p;
-		}
-		float mult = has_tie ? 4.0f : 0.4f;
-		px_out = push_x * mult;
-		pz_out = push_z * mult;
+		px_out = push_x;
+		pz_out = push_z;
 	}
 
-	inline void spaced_approach(int32_t i, float dx, float dz, float speed, int32_t tick,
+	inline void spaced_approach(int32_t i, float dx, float dz, int32_t tick,
 			float &ox_out, float &oz_out) {
-		if ((flags[i] & FLAG_CROWD_STEER) == 0 || (flags[i] & FLAG_HAS_MOVE_IDX) == 0) {
+		if ((dx == 0.0f && dz == 0.0f) || (flags[i] & FLAG_CROWD_STEER) == 0 || (flags[i] & FLAG_HAS_MOVE_IDX) == 0) {
 			ox_out = dx; oz_out = dz;
 			return;
 		}
-		float inv_spd = 1.0f / speed;
-		float fwd_x = dx * inv_spd, fwd_z = dz * inv_spd;
-		float side_x = -fwd_z, side_z = fwd_x;
+		float speed = std::sqrt(dx * dx + dz * dz);
+		float side_x = -dz / speed, side_z = dx / speed;
 		int32_t st = shoulder_tick[i];
 		int32_t ser = serial[i];
 		if (st < 0 || tick - st >= 8 || ((tick + ser) & 7) == 0) {
-			float span = clampf_c(radius[i] * 2.0f + 1.0f, 2.1f, 3.6f);
+			double span = radius[i] * 2.0 + 1.0;
+			if (span < 2.1) span = 2.1;
+			else if (span > 3.6) span = 3.6;
 			float sx = 0.0f, sz = 0.0f;
-			separation(i, span, side_x, side_z, true, sx, sz);
+			separation(i, span, side_x, side_z, sx, sz);
 			shoulder_x[i] = sx;
 			shoulder_z[i] = sz;
 			shoulder_tick[i] = tick;
@@ -626,15 +636,24 @@ struct HordeStepperNative {
 			ox_out = dx; oz_out = dz;
 			return;
 		}
-		float across = clampf_c(px * side_x + pz * side_z, -speed * 0.64f, speed * 0.64f);
-		float yield_front = clampf_c(-(px * fwd_x + pz * fwd_z), 0.0f, speed * 0.9f);
-		float ox = dx - fwd_x * yield_front + side_x * across;
-		float oz = dz - fwd_z * yield_front + side_z * across;
-		float ol2 = ox * ox + oz * oz;
-		if (ol2 > speed * speed) {
-			float os = speed / std::sqrt(ol2);
-			ox *= os;
-			oz *= os;
+		float fwd_x = dx / speed, fwd_z = dz / speed;
+		double spd_d = static_cast<double>(speed);
+		double ac_d = static_cast<double>(px * side_x + pz * side_z);
+		double ac_lim = spd_d * 0.64;
+		if (ac_d < -ac_lim) ac_d = -ac_lim;
+		else if (ac_d > ac_lim) ac_d = ac_lim;
+		double yd_d = -static_cast<double>(px * fwd_x + pz * fwd_z);
+		double yd_lim = spd_d * 0.9;
+		if (yd_d < 0.0) yd_d = 0.0;
+		else if (yd_d > yd_lim) yd_d = yd_lim;
+		float across = static_cast<float>(ac_d);
+		float yield_front = static_cast<float>(yd_d);
+		float ox = (dx - fwd_x * yield_front) + side_x * across;
+		float oz = (dz - fwd_z * yield_front) + side_z * across;
+		float ol = std::sqrt(ox * ox + oz * oz);
+		if (ol > 0.0f && speed < ol) {
+			ox = (ox / ol) * speed;
+			oz = (oz / ol) * speed;
 		}
 		ox_out = ox;
 		oz_out = oz;
@@ -656,7 +675,7 @@ struct HordeStepperNative {
 		g_api.ptrcall(g_api.mb_set_notify_local, obj, a_true, nullptr);
 	}
 
-	void step_tick(int32_t n, float tick_dt, int32_t slot_tick, bool horde_on, bool flow_live,
+	void step_tick(int32_t n, double tick_dt, int32_t slot_tick, bool horde_on, bool flow_live,
 			float bx, float bz, float ball_spd, float flash_scale,
 			const GDPackedArray &sw_states_arr, const GDPackedArray &sw_highs_arr,
 			const GDPackedArray &sw_data_arr,
@@ -726,80 +745,8 @@ struct HordeStepperNative {
 			}
 			uint8_t tr = tier[i];
 
-			// --- NEAR tier ---
+			// --- NEAR tier (already stepped by GDScript in SceneTree order before MID/FAR) ---
 			if (tr == TIER_NEAR) {
-				if (!horde_on) continue;
-				int32_t ser = serial[i];
-				int32_t rk = rank[i];
-				bool due = (rk >= 8) ? (((slot_tick + 1) % 10) == (ser % 10)) : ((slot_tick % 5) == (ser % 5));
-				GDExtensionBool phys_on = 0;
-				g_api.ptrcall(g_api.mb_is_phys_proc, obj, nullptr, &phys_on);
-				if ((f & FLAG_BATCHED) == 0) {
-					if (due || !phys_on) {
-						push_evt(i, EVT_NEAR_NATIVE_DUE);
-					}
-					continue;
-				}
-				if (!due && (f & FLAG_CAN_FAST) != 0 && (f & FLAG_SWARM) == 0 &&
-						(f & FLAG_HAS_TERRAIN) != 0 && (f & FLAG_ON_FLOOR) != 0 && !phys_on &&
-						(f & FLAG_FLOW_LIVE) != 0) {
-					GDExtensionBool on_floor = 0;
-					g_api.ptrcall(g_api.mb_is_on_floor, obj, nullptr, &on_floor);
-					int32_t lt = last_tick[i];
-					if (on_floor && lt >= 0 && slot_tick != lt && slot_tick != manual_frame[i]) {
-						int32_t ticks = slot_tick - lt;
-						if (ticks < 1) ticks = 1;
-						float elapsed = static_cast<float>(ticks) * tick_dt;
-						if (elapsed > 0.30f) elapsed = 0.30f;
-						last_tick[i] = slot_tick;
-						manual_frame[i] = slot_tick;
-						pending_acc[i] += elapsed;
-						bait_acc[i] += elapsed;
-						last_elapsed[i] = elapsed;
-						clock_dirty[i] = 1;
-						if ((f & FLAG_SOAKED) != 0) push_evt(i, EVT_SOAKED);
-						if (flash[i] > 0.0f) {
-							float nfl = flash[i] - elapsed / flash_dur[i];
-							flash[i] = nfl > 0.0f ? nfl : 0.0f;
-							flash_dirty[i] = 1;
-							push_evt(i, EVT_FLASH_PAINT);
-						}
-						float dx = 0.0f, dz = 0.0f;
-						if (flow_live && (f & FLAG_CROWD_STEER) != 0) {
-							dx = steer_x[i] + sep_x[i];
-							dz = steer_z[i] + sep_z[i];
-						}
-						vel_x[i] = dx;
-						vel_z[i] = dz;
-						float nx = pos_x[i] + dx * tick_dt;
-						float nz = pos_z[i] + dz * tick_dt;
-						float gy = sample_height(nx, nz);
-						float hh = half_h[i];
-						float step_dist = std::sqrt((nx - pos_x[i]) * (nx - pos_x[i]) + (nz - pos_z[i]) * (nz - pos_z[i]));
-						float cur_foot = pos_y[i] - hh;
-						float max_rise = step_dist * NEAR_MAX_SLOPE + 0.08f;
-						if (max_rise < 0.18f) max_rise = 0.18f;
-						if (std::fabs(gy - cur_foot) > max_rise) {
-							push_evt(i, EVT_NEAR_SLOPE_FB);
-							continue;
-						}
-						float py = gy + hh;
-						pos_x[i] = nx; pos_y[i] = py; pos_z[i] = nz;
-						vel_y[i] = 0.0f;
-						write_node_pos(obj, (f & FLAG_FLAT_PARENT) != 0, nx, py, nz);
-						if ((f & FLAG_HAS_MOVE_IDX) != 0) {
-							int32_t ncx = floori_c(nx * INV_CELL);
-							int32_t ncz = floori_c(nz * INV_CELL);
-							if (ncx != spatial_cx[i] || ncz != spatial_cz[i]) {
-								spatial_cx[i] = ncx;
-								spatial_cz[i] = ncz;
-								push_evt(i, EVT_RELOCATE);
-							}
-						}
-						continue;
-					}
-				}
-				push_evt(i, EVT_NEAR_DUE);
 				continue;
 			}
 
@@ -820,8 +767,8 @@ struct HordeStepperNative {
 
 			bool is_hover_far = is_far && (f & FLAG_HOVER_FAR) != 0;
 			if (((f & FLAG_CAN_FAST) != 0 || is_hover_far) && (is_far || !due)) {
-				// Non-standard play/target check -> hand off to GDScript
-				if ((f & FLAG_FLOW_LIVE) == 0 || (is_far && (f & FLAG_SWARM) == 0 && (f & FLAG_PLAYER_TARGET) == 0)) {
+				// Non-standard play check -> hand off to GDScript
+				if ((f & FLAG_FLOW_LIVE) == 0) {
 					push_evt(i, EVT_CUSTOM_TARGET);
 					continue;
 				}
@@ -853,12 +800,12 @@ struct HordeStepperNative {
 
 				int32_t ticks = lt >= 0 ? (slot_tick - lt) : 1;
 				if (ticks < 1) ticks = 1;
-				float max_el = is_far ? 0.70f : 0.30f;
-				float elapsed = static_cast<float>(ticks) * tick_dt;
+				double max_el = is_far ? 0.70 : 0.30;
+				double elapsed = static_cast<double>(ticks) * tick_dt;
 				if (elapsed > max_el) elapsed = max_el;
 				last_tick[i] = slot_tick;
 				manual_frame[i] = slot_tick;
-				float move_dt = elapsed;
+				double move_dt = elapsed;
 				if (!is_far) {
 					pending_acc[i] += elapsed;
 					move_dt = tick_dt;
@@ -874,7 +821,7 @@ struct HordeStepperNative {
 				int32_t bid = batch_id[i];
 				int32_t pslot = proxy_slot[i];
 				if (flash[i] > 0.0f) {
-					float nfl = flash[i] - elapsed / flash_dur[i];
+					float nfl = static_cast<float>(static_cast<double>(flash[i]) - elapsed / static_cast<double>(flash_dur[i]));
 					if (nfl < 0.0f) nfl = 0.0f;
 					flash[i] = nfl;
 					flash_dirty[i] = 1;
@@ -896,13 +843,16 @@ struct HordeStepperNative {
 				float dx = 0.0f, dz = 0.0f;
 				if (is_far && !is_sw) {
 					if (flow_live) {
-						float rx = bx - pos_x[i];
-						float rz = bz - pos_z[i];
+						float tbx = (f & FLAG_PLAYER_TARGET) != 0 ? bx : target_x[i];
+						float tbz = (f & FLAG_PLAYER_TARGET) != 0 ? bz : target_z[i];
+						if (!std::isnan(tbx)) {
+						float rx = tbx - pos_x[i];
+						float rz = tbz - pos_z[i];
 						float d2 = rx * rx + rz * rz;
 						if (d2 > 1.0f) {
-							float inv_d = FAR_SPEED / std::sqrt(d2);
-							dx = rx * inv_d;
-							dz = rz * inv_d;
+							float d = std::sqrt(d2);
+							dx = (rx / d) * FAR_SPEED;
+							dz = (rz / d) * FAR_SPEED;
 							if (horde_on) {
 								if ((f & FLAG_CHASER) != 0) {
 									if ((f & FLAG_FLANKER) == 0) {
@@ -918,10 +868,11 @@ struct HordeStepperNative {
 									}
 								} else {
 									float ax = dx, az = dz;
-									spaced_approach(i, dx, dz, FAR_SPEED, slot_tick, ax, az);
+									spaced_approach(i, dx, dz, slot_tick, ax, az);
 									dx = ax; dz = az;
 								}
 							}
+						}
 						}
 					}
 					if ((f & FLAG_STEERS_MESH) != 0 && (dx != 0.0f || dz != 0.0f)) {
@@ -966,20 +917,25 @@ struct HordeStepperNative {
 						if (sw_recompute) {
 							wing_state[i] = sw_st;
 							if (sw_st == SWARM_STATE_SCAT) {
-								float rx = bx - pos_x[i];
-								float rz = bz - pos_z[i];
+								float tbx = (f & FLAG_PLAYER_TARGET) != 0 ? bx : target_x[i];
+								float tbz = (f & FLAG_PLAYER_TARGET) != 0 ? bz : target_z[i];
+								float tspd = (f & FLAG_PLAYER_TARGET) != 0 ? ball_spd : target_spd[i];
+								if (!std::isnan(tbx)) {
+								float rx = tbx - pos_x[i];
+								float rz = tbz - pos_z[i];
 								float d2 = rx * rx + rz * rz;
 								if (d2 > SWARM_FOLLOW_GAP * SWARM_FOLLOW_GAP) {
 									float d = std::sqrt(d2);
-									float spd = ball_spd + (d - SWARM_FOLLOW_GAP) * SWARM_FOLLOW_CLOSE;
+									float spd = tspd + (d - SWARM_FOLLOW_GAP) * SWARM_FOLLOW_CLOSE;
 									if (spd > SWARM_MAX_SPEED) spd = SWARM_MAX_SPEED;
-									dx = rx * (spd / d);
-									dz = rz * (spd / d);
+									dx = (rx / d) * spd;
+									dz = (rz / d) * spd;
 									if (horde_on && spd > 0.0001f) {
 										float ax = dx, az = dz;
-										spaced_approach(i, dx, dz, spd, slot_tick, ax, az);
+										spaced_approach(i, dx, dz, slot_tick, ax, az);
 										dx = ax; dz = az;
 									}
+								}
 								}
 							} else {
 								bool recov = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 2) != 0);
@@ -991,8 +947,9 @@ struct HordeStepperNative {
 									float tz = (sz - pos_z[i]) * SWARM_SLOT_GAIN;
 									float tl2 = tx * tx + tz * tz;
 									if (tl2 > SWARM_MAX_SPEED * SWARM_MAX_SPEED) {
-										float s = SWARM_MAX_SPEED / std::sqrt(tl2);
-										tx *= s; tz *= s;
+										float tl = std::sqrt(tl2);
+										tx = (tx / tl) * SWARM_MAX_SPEED;
+										tz = (tz / tl) * SWARM_MAX_SPEED;
 									}
 									dx = tx; dz = tz;
 								}
@@ -1027,40 +984,43 @@ struct HordeStepperNative {
 
 				vel_x[i] = dx;
 				vel_z[i] = dz;
-				float nx = pos_x[i] + dx * move_dt;
-				float nz = pos_z[i] + dz * move_dt;
-				float py = pos_y[i];
-				float vy = vel_y[i];
-				float gy = sample_height(nx, nz);
+				float nx = static_cast<float>(static_cast<double>(pos_x[i]) + static_cast<double>(dx) * move_dt);
+				float nz = static_cast<float>(static_cast<double>(pos_z[i]) + static_cast<double>(dz) * move_dt);
+				double py_d = static_cast<double>(pos_y[i]);
+				double vy_d = static_cast<double>(vel_y[i]);
+				double gy = sample_height(nx, nz);
 
 				if (is_sw) {
-					float hover = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 1) != 0) ? SWARM_HOVER_HIGH : SWARM_HOVER;
-					float t = SWARM_CLIMB * move_dt;
-					if (t > 1.0f) t = 1.0f;
-					float target_y = lerpf_c(py, gy + hover, t);
-					float min_y = gy + SWARM_HOVER;
-					float next_y = target_y > min_y ? target_y : min_y;
-					vy = (next_y - py) / (move_dt > 0.000001f ? move_dt : 0.000001f);
-					py = next_y;
+					double hover = (sid >= 0 && sid < n_swh && (sw_highs[sid] & 1) != 0) ? static_cast<double>(SWARM_HOVER_HIGH) : static_cast<double>(SWARM_HOVER);
+					double t = static_cast<double>(SWARM_CLIMB) * move_dt;
+					if (t > 1.0) t = 1.0;
+					double target_y = py_d + (gy + hover - py_d) * t;
+					double min_y = gy + static_cast<double>(SWARM_HOVER);
+					double next_y = target_y > min_y ? target_y : min_y;
+					double denom = move_dt > 0.000001 ? move_dt : 0.000001;
+					vy_d = (next_y - py_d) / denom;
+					py_d = py_d + vy_d * move_dt;
 				} else if (is_hover_far) {
-					float gy0 = sample_height(pos_x[i], pos_z[i]);
-					float diff = gy0 + WINCH_HOVER - py;
-					vy = diff * WINCH_CLIMB;
-					py = py + diff * (1.0f - std::exp(-WINCH_CLIMB * move_dt));
+					double gy0 = sample_height(pos_x[i], pos_z[i]);
+					double diff = gy0 + static_cast<double>(WINCH_HOVER) - py_d;
+					vy_d = diff * static_cast<double>(WINCH_CLIMB);
+					py_d = py_d + vy_d * (1.0 - std::exp(-static_cast<double>(WINCH_CLIMB) * move_dt)) / static_cast<double>(WINCH_CLIMB);
 				} else {
-					float floor_y = gy + half_h[i];
-					if (vy > 0.0f || py > floor_y + 0.05f) {
-						vy -= GRAVITY * move_dt;
-						py += vy * move_dt;
-						if (py <= floor_y) {
-							py = floor_y;
-							vy = 0.0f;
+					double floor_y = gy + static_cast<double>(half_h[i]);
+					if (vy_d > 0.0 || py_d > floor_y + 0.05) {
+						vy_d -= static_cast<double>(GRAVITY) * move_dt;
+						py_d += vy_d * move_dt;
+						if (py_d <= floor_y) {
+							py_d = floor_y;
+							vy_d = 0.0;
 						}
 					} else {
-						py = floor_y;
-						vy = 0.0f;
+						py_d = floor_y;
+						vy_d = 0.0;
 					}
 				}
+				float py = static_cast<float>(py_d);
+				float vy = static_cast<float>(vy_d);
 
 				pos_x[i] = nx; pos_y[i] = py; pos_z[i] = nz;
 				vel_y[i] = vy;
@@ -1153,13 +1113,14 @@ static void call_set_heightfield(void *, GDExtensionClassInstancePtr p_inst,
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-// Method 2: sync_slot(idx, node_id, mesh_id, tier, f19, i12)
+// Method 2: sync_slot(idx, node_id, mesh_id, tier, f21, i12, radius_d)
 static void call_sync_slot(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
 		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
-	if (argc != 6) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	if (argc != 7) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
 	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
 	int64_t idx = 0, nid = 0, mid = 0, tr = 0;
+	double rad = 0.5;
 	GDPackedArray f19, i12;
 	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
 	g_api.from_var_int(&nid, const_cast<GDExtensionVariantPtr>(p_args[1]));
@@ -1167,10 +1128,11 @@ static void call_sync_slot(void *, GDExtensionClassInstancePtr p_inst,
 	g_api.from_var_int(&tr, const_cast<GDExtensionVariantPtr>(p_args[3]));
 	g_api.from_var_pfa(&f19, const_cast<GDExtensionVariantPtr>(p_args[4]));
 	g_api.from_var_pia(&i12, const_cast<GDExtensionVariantPtr>(p_args[5]));
+	g_api.from_var_float(&rad, const_cast<GDExtensionVariantPtr>(p_args[6]));
 	if (idx >= 0 && builtin_size(g_api.pfa_size, &f19) >= 21 && builtin_size(g_api.pia_size, &i12) >= 12) {
 		self->sync_slot(static_cast<int32_t>(idx), static_cast<uint64_t>(nid),
 			static_cast<uint64_t>(mid), static_cast<uint8_t>(tr),
-			g_api.pfa_index_const(&f19, 0), g_api.pia_index_const(&i12, 0));
+			g_api.pfa_index_const(&f19, 0), g_api.pia_index_const(&i12, 0), rad);
 	}
 	g_api.dtor_pfa(&f19);
 	g_api.dtor_pia(&i12);
@@ -1222,7 +1184,47 @@ static void call_set_slot_sep(void *, GDExtensionClassInstancePtr p_inst,
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-// Method 5: read_slot_flush(idx) -> PackedFloat32Array (15 floats, empty if clean)
+// Method 4b: set_slot_shoulder(idx, shx, shz, sh_tick)
+static void call_set_slot_shoulder(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 4) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0, sh_t = -1;
+	double shx = 0.0, shz = 0.0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&shx, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_float(&shz, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	g_api.from_var_int(&sh_t, const_cast<GDExtensionVariantPtr>(p_args[3]));
+	if (idx >= 0 && idx < self->cap) {
+		self->shoulder_x[idx] = static_cast<float>(shx);
+		self->shoulder_z[idx] = static_cast<float>(shz);
+		self->shoulder_tick[idx] = static_cast<int32_t>(sh_t);
+	}
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 4c: set_slot_target(idx, tx, tz, tspd)
+static void call_set_slot_target(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 4) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0;
+	double tx = 0.0, tz = 0.0, tspd = 0.0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_float(&tx, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	g_api.from_var_float(&tz, const_cast<GDExtensionVariantPtr>(p_args[2]));
+	g_api.from_var_float(&tspd, const_cast<GDExtensionVariantPtr>(p_args[3]));
+	if (idx >= 0 && idx < self->cap) {
+		self->target_x[idx] = static_cast<float>(tx);
+		self->target_z[idx] = static_cast<float>(tz);
+		self->target_spd[idx] = static_cast<float>(tspd);
+	}
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 5: read_slot_flush(idx) -> PackedFloat64Array (18 doubles, empty if clean)
 static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
 		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
@@ -1231,38 +1233,39 @@ static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
 	int64_t idx = 0;
 	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
 	GDPackedArray out;
-	g_api.ctor_pfa_default(&out, nullptr);
+	g_api.ctor_pf64_default(&out, nullptr);
 	if (idx >= 0 && idx < self->cap && (self->clock_dirty[idx] || self->flash_dirty[idx])) {
-		builtin_resize(g_api.pfa_resize, &out, 17);
-		float *p = g_api.pfa_index(&out, 0);
-		p[0]  = static_cast<float>(self->last_tick[idx]);
+		builtin_resize(g_api.pf64_resize, &out, 18);
+		double *p = g_api.pf64_index(&out, 0);
+		p[0]  = static_cast<double>(self->last_tick[idx]);
 		p[1]  = self->pending_acc[idx];
 		p[2]  = self->bait_acc[idx];
-		p[3]  = self->flash[idx];
-		p[4]  = static_cast<float>(self->flash_dirty[idx]);
-		p[5]  = self->vel_x[idx];
-		p[6]  = self->vel_y[idx];
-		p[7]  = self->vel_z[idx];
-		p[8]  = self->steer_x[idx];
-		p[9]  = self->steer_z[idx];
-		p[10] = self->shoulder_x[idx];
-		p[11] = self->shoulder_z[idx];
-		p[12] = static_cast<float>(self->shoulder_tick[idx]);
-		p[13] = self->pos_x[idx];
-		p[14] = self->pos_y[idx];
-		p[15] = self->pos_z[idx];
+		p[3]  = static_cast<double>(self->flash[idx]);
+		p[4]  = static_cast<double>(self->flash_dirty[idx]);
+		p[5]  = static_cast<double>(self->vel_x[idx]);
+		p[6]  = static_cast<double>(self->vel_y[idx]);
+		p[7]  = static_cast<double>(self->vel_z[idx]);
+		p[8]  = static_cast<double>(self->steer_x[idx]);
+		p[9]  = static_cast<double>(self->steer_z[idx]);
+		p[10] = static_cast<double>(self->shoulder_x[idx]);
+		p[11] = static_cast<double>(self->shoulder_z[idx]);
+		p[12] = static_cast<double>(self->shoulder_tick[idx]);
+		p[13] = static_cast<double>(self->pos_x[idx]);
+		p[14] = static_cast<double>(self->pos_y[idx]);
+		p[15] = static_cast<double>(self->pos_z[idx]);
 		p[16] = self->last_elapsed[idx];
-		self->pending_acc[idx] = 0.0f;
-		self->bait_acc[idx] = 0.0f;
+		p[17] = static_cast<double>(self->wing_state[idx]);
+		self->pending_acc[idx] = 0.0;
+		self->bait_acc[idx] = 0.0;
 		self->clock_dirty[idx] = 0;
 		self->flash_dirty[idx] = 0;
 	}
-	g_api.to_var_pfa(r_ret, &out);
-	g_api.dtor_pfa(&out);
+	g_api.to_var_pf64(r_ret, &out);
+	g_api.dtor_pf64(&out);
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-// Method 6: read_slot_state(idx) -> PackedFloat32Array (9 floats: pos, vel, steer, last_elapsed)
+// Method 6: read_slot_state(idx) -> PackedFloat64Array (11 doubles: pos, vel, steer, last_elapsed, flash, last_tick)
 static void call_read_slot_state(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
 		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
@@ -1271,18 +1274,24 @@ static void call_read_slot_state(void *, GDExtensionClassInstancePtr p_inst,
 	int64_t idx = 0;
 	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
 	GDPackedArray out;
-	g_api.ctor_pfa_default(&out, nullptr);
+	g_api.ctor_pf64_default(&out, nullptr);
 	if (idx >= 0 && idx < self->cap) {
-		builtin_resize(g_api.pfa_resize, &out, 10);
-		float *p = g_api.pfa_index(&out, 0);
-		p[0] = self->pos_x[idx]; p[1] = self->pos_y[idx]; p[2] = self->pos_z[idx];
-		p[3] = self->vel_x[idx]; p[4] = self->vel_y[idx]; p[5] = self->vel_z[idx];
-		p[6] = self->steer_x[idx]; p[7] = self->steer_z[idx];
+		builtin_resize(g_api.pf64_resize, &out, 11);
+		double *p = g_api.pf64_index(&out, 0);
+		p[0] = static_cast<double>(self->pos_x[idx]);
+		p[1] = static_cast<double>(self->pos_y[idx]);
+		p[2] = static_cast<double>(self->pos_z[idx]);
+		p[3] = static_cast<double>(self->vel_x[idx]);
+		p[4] = static_cast<double>(self->vel_y[idx]);
+		p[5] = static_cast<double>(self->vel_z[idx]);
+		p[6] = static_cast<double>(self->steer_x[idx]);
+		p[7] = static_cast<double>(self->steer_z[idx]);
 		p[8] = self->last_elapsed[idx];
-		p[9] = self->flash[idx];
+		p[9] = static_cast<double>(self->flash[idx]);
+		p[10] = static_cast<double>(self->last_tick[idx]);
 	}
-	g_api.to_var_pfa(r_ret, &out);
-	g_api.dtor_pfa(&out);
+	g_api.to_var_pf64(r_ret, &out);
+	g_api.dtor_pf64(&out);
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
@@ -1340,7 +1349,7 @@ static void call_step_tick(void *, GDExtensionClassInstancePtr p_inst,
 	g_api.from_var_pia(&b_strides, const_cast<GDExtensionVariantPtr>(p_args[12]));
 	g_api.from_var_arr(&batch_bufs, const_cast<GDExtensionVariantPtr>(p_args[13]));
 
-	self->step_tick(static_cast<int32_t>(count), static_cast<float>(tick_dt),
+	self->step_tick(static_cast<int32_t>(count), tick_dt,
 		static_cast<int32_t>(slot_tick), horde_on != 0, flow_live != 0,
 		static_cast<float>(bx), static_cast<float>(bz), static_cast<float>(ball_spd), static_cast<float>(flash_scale),
 		sw_states, sw_highs, sw_data, b_strides, batch_bufs);
@@ -1455,6 +1464,7 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_INT,
 		GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY,
 		GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
 	reg_method("move_slot", call_move_slot, {
@@ -1473,13 +1483,27 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
+	reg_method("set_slot_shoulder", call_set_slot_shoulder, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
+	reg_method("set_slot_target", call_set_slot_target, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+		GDEXTENSION_VARIANT_TYPE_FLOAT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
 	reg_method("read_slot_flush", call_read_slot_flush, {
 		GDEXTENSION_VARIANT_TYPE_INT,
-	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 
 	reg_method("read_slot_state", call_read_slot_state, {
 		GDEXTENSION_VARIANT_TYPE_INT,
-	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 
 	reg_method("read_positions", call_read_positions, {
 		GDEXTENSION_VARIANT_TYPE_INT,
@@ -1539,6 +1563,7 @@ HORDE_EXPORT GDExtensionBool horde_stepper_init(
 	load(g_api.variant_get_type, "variant_get_type");
 	load(g_api.pfa_index, "packed_float32_array_operator_index");
 	load(g_api.pfa_index_const, "packed_float32_array_operator_index_const");
+	load(g_api.pf64_index, "packed_float64_array_operator_index");
 	load(g_api.pf64_index_const, "packed_float64_array_operator_index_const");
 	load(g_api.pia_index, "packed_int32_array_operator_index");
 	load(g_api.pia_index_const, "packed_int32_array_operator_index_const");
@@ -1561,18 +1586,20 @@ HORDE_EXPORT GDExtensionBool horde_stepper_init(
 	g_api.dtor_pia  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
 	g_api.dtor_pba  = g_api.get_destructor(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
 
-	g_api.ctor_pfa_default = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, 0);
-	g_api.ctor_pia_default = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, 0);
+	g_api.ctor_pfa_default  = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, 0);
+	g_api.ctor_pf64_default = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY, 0);
+	g_api.ctor_pia_default  = g_api.get_constructor(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, 0);
 
 	GDStringName sn_size = make_sn("size");
 	GDStringName sn_resize = make_sn("resize");
-	g_api.arr_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_ARRAY, &sn_size, 3173160232);
-	g_api.pfa_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_size, 3173160232);
-	g_api.pfa_resize = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_resize, 848867239);
-	g_api.pf64_size  = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY, &sn_size, 3173160232);
-	g_api.pia_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_size, 3173160232);
-	g_api.pia_resize = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_resize, 848867239);
-	g_api.pba_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, &sn_size, 3173160232);
+	g_api.arr_size    = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_ARRAY, &sn_size, 3173160232);
+	g_api.pfa_size    = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_size, 3173160232);
+	g_api.pfa_resize  = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY, &sn_resize, 848867239);
+	g_api.pf64_size   = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY, &sn_size, 3173160232);
+	g_api.pf64_resize = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY, &sn_resize, 848867239);
+	g_api.pia_size    = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_size, 3173160232);
+	g_api.pia_resize  = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY, &sn_resize, 848867239);
+	g_api.pba_size    = g_api.get_builtin_method(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, &sn_size, 3173160232);
 	g_api.dtor_sn(&sn_size);
 	g_api.dtor_sn(&sn_resize);
 
@@ -1580,6 +1607,7 @@ HORDE_EXPORT GDExtensionBool horde_stepper_init(
 	g_api.to_var_int   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_INT);
 	g_api.to_var_float = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_FLOAT);
 	g_api.to_var_pfa   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+	g_api.to_var_pf64  = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 	g_api.to_var_pia   = g_api.get_to_variant(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
 
 	g_api.from_var_bool  = g_api.get_from_variant(GDEXTENSION_VARIANT_TYPE_BOOL);

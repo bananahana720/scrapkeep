@@ -69,6 +69,10 @@ const SWARM_HOVER_HIGH := 3.4
 const SWARM_CLIMB := 6.0
 const SWARM_STATE_DIVING := 2
 
+# Winch drone hover constants (matched to winch_drone.gd)
+const WINCH_HOVER := 5.5
+const WINCH_CLIMB := 4.0
+
 # Analytic NEAR slope limit: tan(60 deg)
 const NEAR_MAX_SLOPE := 1.7320508
 
@@ -102,14 +106,14 @@ var sep_z := PackedFloat32Array()
 var shoulder_x := PackedFloat32Array()
 var shoulder_z := PackedFloat32Array()
 var half_h := PackedFloat32Array()
-var radius := PackedFloat32Array()
+var radius := PackedFloat64Array()
 var yaw := PackedFloat32Array()
 var flash := PackedFloat32Array()
 var flash_dur := PackedFloat32Array()
 var flash_mix := PackedFloat32Array()
 var flash_peak := PackedFloat32Array()
-var pending_acc := PackedFloat32Array()
-var bait_acc := PackedFloat32Array()
+var pending_acc := PackedFloat64Array()
+var bait_acc := PackedFloat64Array()
 var dist_sq := PackedFloat32Array()
 var tier := PackedByteArray()
 var flags := PackedInt32Array()
@@ -153,10 +157,12 @@ var _last_ball_spd := 0.0
 
 # Per-tick staging buffers for bulk terrain.heights() and MultiMesh packing
 var _fast_idx := PackedInt32Array()
-var _fast_dt := PackedFloat32Array()
-var _fast_mode := PackedByteArray() # 0=FAR/MID grounded, 1=NEAR analytic, 2=SWARM hover
+var _fast_dt := PackedFloat64Array()
+var _fast_mode := PackedByteArray() # 0=FAR/MID grounded, 2=SWARM hover, 3=WINCH hover far
 var _fast_xz := PackedVector2Array()
 var _fast_base_y := PackedFloat32Array()
+var _fast_orig_x := PackedFloat32Array()
+var _fast_orig_z := PackedFloat32Array()
 var _mm_idx := PackedInt32Array()
 var _rank_keys := PackedInt64Array()
 
@@ -165,6 +171,8 @@ var _node_to_idx: Dictionary = {}
 var _last_enemy_count := -1
 var _last_rank_tick := -100
 var _last_rank_ball := Vector3.INF
+var _last_uncloaked := true
+var _near_indices := PackedInt32Array()
 var _mid_indices := PackedInt32Array()
 
 
@@ -192,6 +200,10 @@ func native_stepper() -> Object:
 	return _native_stepper
 
 
+func is_native_active() -> bool:
+	return _native_active
+
+
 func clear() -> void:
 	for i in count:
 		var eb := nodes[i]
@@ -211,10 +223,12 @@ func clear() -> void:
 	_swarm_state.clear()
 	_swarm_high.clear()
 	_swarm_data.clear()
+	_near_indices.clear()
 	_mid_indices.clear()
 	_last_enemy_count = -1
 	_last_rank_tick = -100
 	_last_rank_ball = Vector3.INF
+	_last_uncloaked = true
 	_grid_built_tick = -1
 	_native_synced = false
 	_native_active = false
@@ -223,6 +237,65 @@ func clear() -> void:
 	_hf_ready = false
 	_dirty_queue.clear()
 	_dirty_mark.fill(0)
+
+
+func remove_node(eb: EnemyBase) -> void:
+	var idx_var: Variant = _node_to_idx.get(eb)
+	if idx_var == null:
+		return
+	var i := int(idx_var)
+	_node_to_idx.erase(eb)
+	if i < 0 or i >= count or nodes[i] != eb:
+		return
+	if is_instance_valid(eb):
+		flush_clocks_to(i, eb)
+		eb.soa_unbind()
+	var last := count - 1
+	if i != last:
+		_move_slot(i, last)
+	count = last
+	if nodes.size() > count:
+		nodes.resize(count)
+	_remap_index_list(_near_indices, i, last)
+	_remap_index_list(_mid_indices, i, last)
+
+
+static func _remap_index_list(arr: PackedInt32Array, removed: int, moved_from: int) -> void:
+	var w := 0
+	for k in arr.size():
+		var v := arr[k]
+		if v == removed:
+			continue
+		if v == moved_from:
+			v = removed
+		arr[w] = v
+		w += 1
+	if w != arr.size():
+		arr.resize(w)
+
+
+func register_spawned(eb: EnemyBase, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> void:
+	if count == 0 or not is_instance_valid(eb) or eb.is_dead():
+		return
+	var existing: Variant = _node_to_idx.get(eb)
+	if existing != null:
+		var ei := int(existing)
+		if ei >= 0 and ei < count and nodes[ei] == eb:
+			_pull_node(ei, eb, player_ref, flow_cb, uncloaked)
+			return
+	var w := count
+	count += 1
+	_ensure_capacity(count)
+	if w >= nodes.size():
+		nodes.append(eb)
+	else:
+		nodes[w] = eb
+	_node_to_idx[eb] = w
+	_pull_node(w, eb, player_ref, flow_cb, uncloaked)
+	if tier[w] == EnemyBase.LodTier.MID:
+		_mid_indices.append(w)
+	elif tier[w] == EnemyBase.LodTier.NEAR:
+		_near_indices.append(w)
 
 
 func _ensure_capacity(need: int) -> void:
@@ -310,24 +383,29 @@ func flush_clocks_to(i: int, eb: EnemyBase) -> void:
 	if i < 0 or i >= count or nodes[i] != eb:
 		return
 	if _native_active and _native_stepper != null:
-		var fl: PackedFloat32Array = _native_stepper.call("read_slot_flush", i)
+		var fl: PackedFloat64Array = _native_stepper.call("read_slot_flush", i)
 		if not fl.is_empty():
-			pos_x[i] = fl[13]
-			pos_y[i] = fl[14]
-			pos_z[i] = fl[15]
-			vel_x[i] = fl[5]
-			vel_y[i] = fl[6]
-			vel_z[i] = fl[7]
-			steer_x[i] = fl[8]
-			steer_z[i] = fl[9]
-			shoulder_x[i] = fl[10]
-			shoulder_z[i] = fl[11]
+			pos_x[i] = float(fl[13])
+			pos_y[i] = float(fl[14])
+			pos_z[i] = float(fl[15])
+			vel_x[i] = float(fl[5])
+			vel_y[i] = float(fl[6])
+			vel_z[i] = float(fl[7])
+			steer_x[i] = float(fl[8])
+			steer_z[i] = float(fl[9])
+			shoulder_x[i] = float(fl[10])
+			shoulder_z[i] = float(fl[11])
 			shoulder_tick[i] = int(fl[12])
 			last_tick[i] = int(fl[0])
 			manual_frame[i] = int(fl[0])
-			flash[i] = fl[3]
-			eb.soa_apply_clocks(int(fl[0]), fl[1], fl[2], fl[3], fl[4] != 0.0,
-				fl[5], fl[6], fl[7], fl[8], fl[9], fl[10], fl[11], int(fl[12]))
+			flash[i] = float(fl[3])
+			if fl.size() >= 18:
+				wing_state[i] = int(fl[17])
+			eb.soa_apply_clocks(int(fl[0]), fl[1], fl[2], float(fl[3]), fl[4] != 0.0,
+				float(fl[5]), float(fl[6]), float(fl[7]), float(fl[8]), float(fl[9]),
+				float(fl[10]), float(fl[11]), int(fl[12]))
+			if (flags[i] & FLAG_SWARM) != 0:
+				eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
 		return
 	if clock_dirty[i] == 0 and flash_dirty[i] == 0:
 		return
@@ -341,6 +419,8 @@ func flush_clocks_to(i: int, eb: EnemyBase) -> void:
 	eb.soa_apply_clocks(last_tick[i], pend, bait_d, flash[i], has_fl,
 		vel_x[i], vel_y[i], vel_z[i], steer_x[i], steer_z[i],
 		shoulder_x[i], shoulder_z[i], shoulder_tick[i])
+	if (flags[i] & FLAG_SWARM) != 0:
+		eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
 
 
 func _push_slot_to_native(native: Object, i: int, eb: EnemyBase) -> void:
@@ -379,7 +459,7 @@ func _push_slot_to_native(native: Object, i: int, eb: EnemyBase) -> void:
 	_sync_i[11] = wing_state[i]
 	var mesh := eb.soa_steers_mesh()
 	var mid := mesh.get_instance_id() if (mesh != null and is_instance_valid(mesh)) else 0
-	native.call("sync_slot", i, eb.get_instance_id(), mid, int(tier[i]), _sync_f, _sync_i)
+	native.call("sync_slot", i, eb.get_instance_id(), mid, int(tier[i]), _sync_f, _sync_i, radius[i])
 
 
 func _pull_node(i: int, eb: EnemyBase, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> void:
@@ -395,7 +475,10 @@ func _pull_node(i: int, eb: EnemyBase, player_ref: Variant, flow_cb: Callable, u
 	if (f & FLAG_SWARM) != 0:
 		var sw: Variant = eb.get("swarm")
 		swarm_id[i] = _swarm_index(sw)
-		wing_state[i] = -1
+		wing_state[i] = eb.soa_swarm_state()
+		var fl_v := eb.soa_swarm_flight()
+		steer_x[i] = fl_v.x
+		steer_z[i] = fl_v.z
 		if sw != null:
 			var rows_arr: Array = sw.rows
 			var idx_in: int = int(eb.get("index"))
@@ -538,50 +621,37 @@ func _soa_pack_approach(i: int, dx: float, dz: float, speed: float) -> Vector2:
 	return Vector2(out_x, out_z)
 
 
-func _soa_spaced_approach(i: int, dx: float, dz: float, speed: float, tick: int) -> Vector2:
-	if (flags[i] & FLAG_CROWD_STEER) == 0 or (flags[i] & FLAG_HAS_MOVE_IDX) == 0:
-		return Vector2(dx, dz)
-	var inv_spd := 1.0 / speed
-	var fwd_x := dx * inv_spd
-	var fwd_z := dz * inv_spd
-	var side_x := -fwd_z
-	var side_z := fwd_x
+func _soa_spaced_approach(i: int, desired: Vector3, tick: int) -> Vector3:
+	if desired == Vector3.ZERO or (flags[i] & FLAG_CROWD_STEER) == 0 or (flags[i] & FLAG_HAS_MOVE_IDX) == 0:
+		return desired
+	var side := Vector3(-desired.z, 0.0, desired.x).normalized()
 	var st := shoulder_tick[i]
 	var ser := serial[i]
 	if st < 0 or tick - st >= 8 or ((tick + ser) & 7) == 0:
 		var span := clampf(radius[i] * 2.0 + 1.0, 2.1, 3.6)
-		var push := _soa_separation(i, span, side_x, side_z, true)
+		var push := _soa_separation(i, span, side)
 		shoulder_x[i] = push.x
-		shoulder_z[i] = push.y
+		shoulder_z[i] = push.z
 		shoulder_tick[i] = tick
-	var px := shoulder_x[i]
-	var pz := shoulder_z[i]
-	if px == 0.0 and pz == 0.0:
-		return Vector2(dx, dz)
-	var across := clampf(px * side_x + pz * side_z, -speed * 0.64, speed * 0.64)
-	var yield_front := clampf(-(px * fwd_x + pz * fwd_z), 0.0, speed * 0.9)
-	var ox := dx - fwd_x * yield_front + side_x * across
-	var oz := dz - fwd_z * yield_front + side_z * across
-	var ol2 := ox * ox + oz * oz
-	if ol2 > speed * speed:
-		var os := speed / sqrt(ol2)
-		ox *= os
-		oz *= os
-	return Vector2(ox, oz)
+	var sh := Vector3(shoulder_x[i], 0.0, shoulder_z[i])
+	if sh == Vector3.ZERO:
+		return desired
+	var speed := desired.length()
+	var forward := desired / speed
+	var across := clampf(sh.dot(side), -speed * 0.64, speed * 0.64)
+	var yield_front := clampf(-sh.dot(forward), 0.0, speed * 0.9)
+	return (desired - forward * yield_front + side * across).limit_length(speed)
 
 
-func _soa_separation(i: int, span: float, tie_x: float, tie_z: float, has_tie: bool) -> Vector2:
-	var ax := pos_x[i]
-	var az := pos_z[i]
+func _soa_separation(i: int, span: float, side: Vector3) -> Vector3:
+	var pos := Vector3(pos_x[i], pos_y[i], pos_z[i])
 	var ser_i := serial[i]
-	var min_cx := floori((ax - span) * INV_CELL)
-	var max_cx := floori((ax + span) * INV_CELL)
-	var min_cz := floori((az - span) * INV_CELL)
-	var max_cz := floori((az + span) * INV_CELL)
-	var span_sq := span * span
-	var push_x := 0.0
-	var push_z := 0.0
-	var hits := 0
+	var min_cx := floori((pos.x - span) * INV_CELL)
+	var max_cx := floori((pos.x + span) * INV_CELL)
+	var min_cz := floori((pos.z - span) * INV_CELL)
+	var max_cz := floori((pos.z + span) * INV_CELL)
+	var r_sq := span * span
+	var push := Vector3.ZERO
 	for cx in range(min_cx, max_cx + 1):
 		for cz in range(min_cz, max_cz + 1):
 			var h := ((cx * 73856093) ^ (cz * 19349663)) & HASH_MASK
@@ -590,41 +660,21 @@ func _soa_separation(i: int, span: float, tie_x: float, tie_z: float, has_tie: b
 				if j != i and _cell_cx[j] == cx and _cell_cz[j] == cz:
 					var fj := flags[j]
 					if (fj & FLAG_ALIVE) != 0 and (fj & FLAG_FROZEN) == 0:
-						var rx := ax - pos_x[j]
-						var rz := az - pos_z[j]
-						var d2 := rx * rx + rz * rz
-						if d2 < span_sq:
-							if d2 > 0.0001:
-								var d := sqrt(d2)
-								var inv_d := (1.0 - d / span) / d
-								push_x += rx * inv_d
-								push_z += rz * inv_d
-							else:
-								var sgn := -1.0 if ser_i < serial[j] else 1.0
-								if has_tie:
-									push_x += tie_x * sgn
-									push_z += tie_z * sgn
-								else:
-									var ang := float(ser_i) * 2.3999632
-									push_x += cos(ang)
-									push_z += sin(ang)
-							hits += 1
-							if hits >= 8:
-								break
+						var away := pos - Vector3(pos_x[j], pos_y[j], pos_z[j])
+						if absf(away.y) <= 2.0:
+							away.y = 0.0
+							var len_sq := away.length_squared()
+							if len_sq < r_sq and absf(away.dot(side)) < 0.08:
+								var bias := signi(ser_i - serial[j])
+								push += side * bias * (span - sqrt(len_sq)) * 1.5
+							if len_sq > 0.0001 and len_sq < r_sq:
+								var dist := sqrt(len_sq)
+								var normal := away / dist
+								if absf(away.cross(side).y) < 0.75:
+									normal = side * normal.dot(side)
+								push += normal * (span - dist) * 3.8
 				j = _cell_next[j]
-			if hits >= 8:
-				break
-		if hits >= 8:
-			break
-	if hits == 0:
-		return Vector2.ZERO
-	var plen2 := push_x * push_x + push_z * push_z
-	if plen2 > 1.0:
-		var inv_p := 1.0 / sqrt(plen2)
-		push_x *= inv_p
-		push_z *= inv_p
-	var mult := 4.0 if has_tie else 0.4
-	return Vector2(push_x * mult, push_z * mult)
+	return push
 
 
 static func _fade_hit_light(fl: float, dur: float, mix: float, peak: float) -> float:
@@ -644,14 +694,14 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 		horde_pool: RefCounted, spatial_hash: RefCounted,
 		out_candidates: Array[EnemyBase], out_mid_list: Array, out_plated: Array) -> void:
 	var tick := Engine.get_physics_frames()
-	var n_enemies := enemies.size()
-	var horde_on := n_enemies > near_cap
+	var horde_on := enemies.size() > near_cap
 
 	# 1. Step existing SoA roster first (matching Combat order: step before re-rank)
 	if count > 0:
 		_step_current_roster(delta, tick, horde_on, player_ref, ball, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash, false)
 
-	# 2. Decide whether to re-rank or refresh proxies
+	# 2. Decide whether to re-rank or refresh proxies (post-step count matches base combat.gd)
+	var n_enemies := enemies.size()
 	var count_changed := n_enemies != _last_enemy_count
 	var elapsed := tick - _last_rank_tick
 	var do_rank := count == 0 or elapsed >= 10 or _last_rank_ball.distance_squared_to(ball) > 25.0 \
@@ -681,9 +731,7 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 	# 4. Update MID rank spacing & proxy visibility directly in SoA
 	var n_mid := _mid_indices.size()
 	if n_mid > 0:
-		if _grid_built_tick != tick:
-			_build_spatial_grid(count)
-			_grid_built_tick = tick
+		var grid_ready := false
 		var half_step := int(tick / 4)
 		for k in n_mid:
 			var idx := _mid_indices[k]
@@ -695,27 +743,56 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 			if ((half_step + serial[idx]) & 1) == 0:
 				var f := flags[idx]
 				if horde_on:
+					if not grid_ready:
+						if _native_active and _native_stepper != null and not do_rank and count > 0:
+							var pos3: PackedFloat32Array = _native_stepper.call("read_positions", count)
+							if pos3.size() >= count * 3:
+								for pi in count:
+									var o3 := pi * 3
+									pos_x[pi] = pos3[o3]
+									pos_y[pi] = pos3[o3 + 1]
+									pos_z[pi] = pos3[o3 + 2]
+						_build_spatial_grid(count)
+						_grid_built_tick = tick
+						grid_ready = true
 					var sx := steer_x[idx]
 					var sz := steer_z[idx]
+					if (f & FLAG_SWARM) != 0:
+						sx = 0.0
+						sz = 0.0
+					elif _native_active and _native_stepper != null:
+						var st_mid: PackedFloat64Array = _native_stepper.call("read_slot_state", idx)
+						if st_mid.size() >= 8:
+							sx = float(st_mid[6])
+							sz = float(st_mid[7])
+							steer_x[idx] = sx
+							steer_z[idx] = sz
 					var spd2 := sx * sx + sz * sz
 					if spd2 <= 0.0 or eb.is_telegraphing() or (f & FLAG_FROZEN) != 0:
 						sep_x[idx] = 0.0
 						sep_z[idx] = 0.0
-						eb.clear_lod_separation()
+						eb.soa_set_separation_clean(Vector3.ZERO)
+					elif eb.is_rallying():
+						sep_x[idx] = 0.0
+						sep_z[idx] = 0.0
+						eb.soa_set_separation_clean(Vector3.ZERO)
 					else:
-						var adj := _soa_spaced_approach(idx, sx, sz, sqrt(spd2), tick)
-						sep_x[idx] = adj.x - sx
-						sep_z[idx] = adj.y - sz
-						eb.set_lod_separation(Vector3(sep_x[idx], 0.0, sep_z[idx]))
+						var steer_v := Vector3(sx, 0.0, sz)
+						var adj := _soa_spaced_approach(idx, steer_v, tick)
+						var sep_v := adj - steer_v
+						sep_x[idx] = sep_v.x
+						sep_z[idx] = sep_v.z
+						eb.soa_set_separation_clean(sep_v)
 						eb.soa_set_shoulder(Vector3(shoulder_x[idx], 0.0, shoulder_z[idx]), shoulder_tick[idx])
 				else:
 					var sep_v: Vector3 = spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb) if spatial_hash != null else Vector3.ZERO
 					sep_x[idx] = sep_v.x
 					sep_z[idx] = sep_v.z
-					eb.set_lod_separation(sep_v)
-				eb.soa_dirty = false
+					eb.soa_set_separation_clean(sep_v)
 				if _native_synced and _native_stepper != null:
 					_native_stepper.call("set_slot_sep", idx, sep_x[idx], sep_z[idx])
+					if horde_on:
+						_native_stepper.call("set_slot_shoulder", idx, shoulder_x[idx], shoulder_z[idx], shoulder_tick[idx])
 			var want_proxy: bool = horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing())
 			if want_proxy != eb.is_proxy_rendered():
 				eb.set_proxy_rendered(want_proxy)
@@ -790,6 +867,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var bz := ball.z
 
 	out_mid_list.clear()
+	_near_indices.clear()
 	_mid_indices.clear()
 	_rank_keys.clear()
 
@@ -849,6 +927,8 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 	var has_pos3 := pos3.size() >= count * 3
 
 	# 3. Append any newly spawned mobs in O(added)
+	if count == 0:
+		_last_uncloaked = uncloaked
 	var n_cand := out_candidates.size()
 	if n_cand > count:
 		_ensure_capacity(n_cand)
@@ -887,8 +967,9 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 		var d2 := dx * dx + dy * dy + dz * dz
 		dist_sq[idx] = d2
 		var sticky_bias := 0.85 if tier[idx] == EnemyBase.LodTier.NEAR else 1.0
-		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFFFFFF)
-		_rank_keys.append((order << 16) | (idx & 0xFFFF))
+		var order := -1 if (f & FLAG_PRIORITY) != 0 else mini(int(d2 * sticky_bias * 64.0), 0x7FFFFFFF)
+		var tree_ord := mini(eb.get_index() if eb.is_inside_tree() else serial[idx], 0xFFFF)
+		_rank_keys.append((order << 32) | (tree_ord << 16) | (idx & 0xFFFF))
 
 	_rank_keys.sort()
 	var near_used := 0
@@ -924,6 +1005,7 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 			eb.set_proxy_rendered(false)
 		eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
 		if next_tier == EnemyBase.LodTier.NEAR:
+			_near_indices.append(idx)
 			if tier_changed:
 				eb.set_lod_separation(Vector3.ZERO)
 		elif next_tier == EnemyBase.LodTier.MID:
@@ -938,6 +1020,20 @@ func _rerank_roster(enemies: Array, preset: Dictionary, near_cap: int, mid_cap: 
 				rank[idx] = rank_now
 				if _native_synced and _native_stepper != null:
 					_native_stepper.call("set_slot_rank", idx, rank_now)
+
+	# Keep NEAR step order aligned with SceneTree order (matching base _lod_candidates order)
+	var n_near := _near_indices.size()
+	if n_near > 1:
+		var near_keys := PackedInt64Array()
+		near_keys.resize(n_near)
+		for nk in n_near:
+			var nidx := _near_indices[nk]
+			var neb := nodes[nidx]
+			var tree_ord := neb.get_index() if (is_instance_valid(neb) and neb.is_inside_tree()) else serial[nidx]
+			near_keys[nk] = (int(tree_ord) << 16) | (nidx & 0xFFFF)
+		near_keys.sort()
+		for nk in n_near:
+			_near_indices[nk] = int(near_keys[nk] & 0xFFFF)
 
 
 func step_batch_direct(candidates: Array, tick_dt: float, slot_tick: int,
@@ -973,6 +1069,7 @@ func step_batch_direct(candidates: Array, tick_dt: float, slot_tick: int,
 		_pull_node(w, eb, player_ref, flow_cb, uncloaked)
 		w += 1
 	count = w
+	_last_uncloaked = uncloaked
 	if nodes.size() > w:
 		nodes.resize(w)
 	if w == 0:
@@ -992,17 +1089,117 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	var n := count
 	if n == 0:
 		return
-	# 1. Step unique Swarm racks ONCE per rack per tick (shared by Option A and Option B)
+	# 0. Sync dirty nodes BEFORE stepping swarms so hitstop/death/batch/cloak flags are exact
+	var cloak_toggled := uncloaked != _last_uncloaked
+	_last_uncloaked = uncloaked
+	var native := native_stepper()
+	var try_native := native != null and not direct_mode and _ensure_native_heightfield(native, ground_ref)
+	if try_native:
+		if not _native_synced:
+			for i in n:
+				var eb := nodes[i]
+				if is_instance_valid(eb):
+					if eb.soa_dirty or cloak_toggled:
+						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+					else:
+						_push_slot_to_native(native, i, eb)
+			_dirty_queue.clear()
+			_dirty_mark.fill(0)
+			_native_synced = true
+		elif cloak_toggled:
+			for i in n:
+				var eb := nodes[i]
+				if is_instance_valid(eb):
+					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			_dirty_queue.clear()
+			_dirty_mark.fill(0)
+		elif not _dirty_queue.is_empty():
+			var dq := _dirty_queue
+			_dirty_queue = PackedInt32Array()
+			for k in dq.size():
+				var idx := dq[k]
+				if idx >= 0 and idx < _dirty_mark.size():
+					_dirty_mark[idx] = 0
+				if idx >= 0 and idx < n:
+					var eb := nodes[idx]
+					if is_instance_valid(eb) and eb.soa_dirty:
+						_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
+	else:
+		for i in n:
+			var eb := nodes[i]
+			if not is_instance_valid(eb):
+				flags[i] = 0
+				continue
+			if eb.soa_dirty or cloak_toggled:
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+
+	# 1. Step unique Swarm racks ONCE per rack per tick only when a live, unfrozen batched drone steps
 	var n_swarms := _swarms.size()
 	_last_ball_spd = 0.0
 	if n_swarms > 0:
 		if player_ref != null and player_ref.has_method("planar_velocity"):
 			_last_ball_spd = (player_ref.planar_velocity() as Vector3).length()
+		var sw_stepped := PackedByteArray()
+		sw_stepped.resize(n_swarms)
+		for i in n:
+			var sid := swarm_id[i]
+			if sid < 0 or sid >= n_swarms or sw_stepped[sid] != 0:
+				continue
+			var f := flags[i]
+			if (f & FLAG_ALIVE) == 0 or (f & FLAG_FROZEN) != 0 or (f & FLAG_BATCHED) == 0:
+				continue
+			var tr := tier[i]
+			if tr == EnemyBase.LodTier.NEAR and not horde_on:
+				continue
+			var eb := nodes[i]
+			if not is_instance_valid(eb) or eb.target == null:
+				continue
+			if tr != EnemyBase.LodTier.NEAR and ((f & FLAG_PRIORITY) != 0 or eb.is_physics_processing()):
+				continue
+			var lt := last_tick[i]
+			var mf := manual_frame[i]
+			if _native_active and _native_stepper != null:
+				var st: PackedFloat64Array = _native_stepper.call("read_slot_state", i)
+				if st.size() >= 11:
+					lt = int(st[10])
+					mf = lt
+			if slot_tick == lt or slot_tick == mf:
+				continue
+			var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
+			if not playing:
+				continue
+			var sw: Variant = _swarms[sid]
+			if sw != null and sw.step_due(slot_tick):
+				var is_far := tr == EnemyBase.LodTier.FAR
+				var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
+				var sw_dt := minf(float(ticks) * tick_dt, 0.70) if is_far else tick_dt
+				var sw_ball := ball_pos if (f & FLAG_PLAYER_TARGET) != 0 else eb.soa_ball_direct()
+				var sw_spd := _last_ball_spd if (f & FLAG_PLAYER_TARGET) != 0 else (eb.target.planar_velocity() as Vector3).length()
+				var state_before := int(sw.state)
+				var scatters_before := int(sw.scatters)
+				sw.step(sw_dt, sw_ball, sw_spd)
+				var scattered_now := int(sw.scatters) != scatters_before
+				var state_changed := int(sw.state) != state_before
+				if scattered_now:
+					var due := is_far or ((slot_tick + 2) & 15) == (serial[i] & 15)
+					if lt < 0:
+						due = true
+					if tr != EnemyBase.LodTier.NEAR and (f & FLAG_CAN_FAST) != 0 and (is_far or not due):
+						var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
+						var move_dt := elapsed if is_far else tick_dt
+						eb.call("soa_finish_swarm_scatter_fast", slot_tick, elapsed, move_dt, is_far)
+						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+					for j in n:
+						if swarm_id[j] == sid and is_instance_valid(nodes[j]) and nodes[j].soa_dirty:
+							_pull_node(j, nodes[j], player_ref, flow_cb, uncloaked)
+				elif state_changed:
+					for j in n:
+						if swarm_id[j] == sid and is_instance_valid(nodes[j]) and nodes[j].soa_dirty:
+							_pull_node(j, nodes[j], player_ref, flow_cb, uncloaked)
+			sw_stepped[sid] = 1
 		for s in n_swarms:
 			var sw: Variant = _swarms[s]
 			if sw != null:
-				if flow_live and sw.step_due(slot_tick):
-					sw.step(tick_dt, ball_pos, _last_ball_spd)
 				_swarm_state[s] = int(sw.state)
 				_swarm_high[s] = (1 if sw.flying_high() else 0) | (2 if sw.recovering() else 0)
 				var ctr: Vector3 = sw.centre
@@ -1016,25 +1213,24 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 				_swarm_data[s6 + 4] = side_v.x
 				_swarm_data[s6 + 5] = side_v.z
 
+	# 1b. Step NEAR tier BEFORE MID/FAR move (SceneTree order, matching base step_lod_batch_fast
+	# and keeping GDScript and native C++ parity for pack_centre() and spatial queries).
+	if horde_on:
+		_step_near_roster(tick_dt, slot_tick, player_ref, flow_cb, uncloaked, direct_mode)
+
 	# 2. Option B fast path: native C++ GDExtension hot-loop stepper (before O(N) GDScript scan!)
-	var native := native_stepper()
-	if native != null and not direct_mode:
+	if try_native:
 		if _step_native(native, tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked, ground_ref, spatial_hash):
 			return
 	_native_active = false
 
-	# 3. Option A pure-GDScript path: refresh dirty entries + build flat spatial grid
+	# 3. Option A pure-GDScript path: build flat spatial grid if needed
 	var need_grid := false
 	for i in n:
-		var eb := nodes[i]
-		if not is_instance_valid(eb):
-			flags[i] = 0
-			continue
-		if eb.soa_dirty:
-			_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 		var f := flags[i]
 		if (f & FLAG_ALIVE) != 0 and (f & FLAG_FROZEN) == 0 and tier[i] == EnemyBase.LodTier.FAR and (f & FLAG_SWARM) == 0 and horde_on:
 			need_grid = true
+			break
 
 	if need_grid:
 		_build_spatial_grid(n)
@@ -1045,6 +1241,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	_fast_mode.clear()
 	_fast_xz.clear()
 	_fast_base_y.clear()
+	_fast_orig_x.clear()
+	_fast_orig_z.clear()
 	_mm_idx.clear()
 	_batch_dirty.fill(0)
 
@@ -1059,53 +1257,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 		var eb := nodes[i]
 		var tr := tier[i]
 
-		# --- NEAR tier ---
+		# --- NEAR tier (already stepped in _step_near_roster above) ---
 		if tr == EnemyBase.LodTier.NEAR:
-			if not horde_on:
-				continue
-			var ser := serial[i]
-			var rk := rank[i]
-			var due := ((slot_tick + 1) % 10 == ser % 10) if rk >= 8 else (slot_tick % 5 == ser % 5)
-			if (f & FLAG_BATCHED) == 0:
-				# Native NEAR mob: already stepped by Godot _physics_process; only check rate on due ticks
-				if due or not eb.is_physics_processing():
-					eb.step_near_due(tick_dt, slot_tick)
-					if eb.soa_dirty:
-						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
-				continue
-			if not due and (f & FLAG_CAN_FAST) != 0 and (f & FLAG_SWARM) == 0 \
-					and (f & FLAG_HAS_TERRAIN) != 0 and (f & FLAG_ON_FLOOR) != 0 and can_heights \
-					and not eb.is_physics_processing() and eb.is_on_floor():
-				var lt := last_tick[i]
-				if lt >= 0 and slot_tick != lt and slot_tick != manual_frame[i]:
-					var ticks := maxi(1, slot_tick - lt)
-					var elapsed := minf(float(ticks) * tick_dt, 0.30)
-					last_tick[i] = slot_tick
-					manual_frame[i] = slot_tick
-					pending_acc[i] += elapsed
-					bait_acc[i] += elapsed
-					clock_dirty[i] = 1
-					if (f & FLAG_SOAKED) != 0 and not eb.soa_tick_soaked(elapsed):
-						flags[i] = f & ~FLAG_SOAKED
-					if flash[i] > 0.0:
-						_advance_batch_flash(i, eb, elapsed)
-					var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
-					var dx := 0.0
-					var dz := 0.0
-					if playing and (f & FLAG_CROWD_STEER) != 0:
-						dx = steer_x[i] + sep_x[i]
-						dz = steer_z[i] + sep_z[i]
-					vel_x[i] = dx
-					vel_z[i] = dz
-					_fast_idx.append(i)
-					_fast_dt.append(tick_dt)
-					_fast_mode.append(1)
-					_fast_xz.append(Vector2(pos_x[i] + dx * tick_dt, pos_z[i] + dz * tick_dt))
-					_fast_base_y.append(pos_y[i])
-					continue
-			# Fallback for due NEAR ticks, airborne, knocked, swarms, terrain==null
-			eb.step_near_due(tick_dt, slot_tick)
-			_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			continue
 
 		# --- MID & FAR tiers ---
@@ -1124,7 +1277,8 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 		var due := is_far or ((slot_tick + 2) & 15) == (serial[i] & 15)
 		if lt < 0:
 			due = true
-		if (f & FLAG_CAN_FAST) != 0 and (is_far or not due):
+		var is_hover_far := is_far and (f & FLAG_HOVER_FAR) != 0
+		if ((f & FLAG_CAN_FAST) != 0 or is_hover_far) and (is_far or not due):
 			var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
 			var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
 			last_tick[i] = slot_tick
@@ -1151,13 +1305,11 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 						var bp := eb.soa_ball_direct()
 						tbx = bp.x
 						tbz = bp.z
-					var rx := tbx - pos_x[i]
-					var rz := tbz - pos_z[i]
-					var d2 := rx * rx + rz * rz
-					if d2 > 1.0:
-						var inv_d := FAR_SPEED / sqrt(d2)
-						dx = rx * inv_d
-						dz = rz * inv_d
+					var to_b := Vector3(tbx - pos_x[i], 0.0, tbz - pos_z[i])
+					if to_b.length_squared() > 1.0:
+						var desired := to_b.normalized() * FAR_SPEED
+						dx = desired.x
+						dz = desired.z
 						if horde_on:
 							if (f & FLAG_CHASER) != 0:
 								if (f & FLAG_FLANKER) == 0:
@@ -1173,9 +1325,9 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 										dx = stx
 										dz = stz
 							else:
-								var adj := _soa_spaced_approach(i, dx, dz, FAR_SPEED, slot_tick)
+								var adj := _soa_spaced_approach(i, desired, slot_tick)
 								dx = adj.x
-								dz = adj.y
+								dz = adj.z
 				if (f & FLAG_STEERS_MESH) != 0 and (dx != 0.0 or dz != 0.0):
 					var cur_yaw := yaw[i]
 					if cur_yaw == INF or ((slot_tick + serial[i]) & 3) == 0:
@@ -1242,9 +1394,11 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			vel_z[i] = dz
 			_fast_idx.append(i)
 			_fast_dt.append(move_dt)
-			_fast_mode.append(2 if is_sw else 0)
-			_fast_xz.append(Vector2(pos_x[i] + dx * move_dt, pos_z[i] + dz * move_dt))
+			_fast_mode.append(2 if is_sw else (3 if is_hover_far else 0))
+			_fast_xz.append(Vector2(pos_x[i] + vel_x[i] * move_dt, pos_z[i] + vel_z[i] * move_dt))
 			_fast_base_y.append(pos_y[i])
+			_fast_orig_x.append(pos_x[i])
+			_fast_orig_z.append(pos_z[i])
 			continue
 
 		# Scheduled due MID or non-standard FAR/MID (hoverers, knocked, rallying)
@@ -1275,27 +1429,21 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 				gy = eb.terrain.height(nx, nz)
 			else:
 				gy = py - (SWARM_HOVER if mode == 2 else hh)
-			if mode == 1:
-				# Analytic NEAR grounded walker: guard against steep cliffs or elevated props
-				var step_dist := sqrt((nx - pos_x[i]) * (nx - pos_x[i]) + (nz - pos_z[i]) * (nz - pos_z[i]))
-				var cur_foot := py - hh
-				var max_rise := maxf(0.18, step_dist * NEAR_MAX_SLOPE + 0.08)
-				if absf(gy - cur_foot) > max_rise:
-					EnemyBase.soa_syncing = false
-					flush_clocks_to(i, eb)
-					eb.soa_fallback_near_slide(move_dt, Vector3(vel_x[i], 0.0, vel_z[i]))
-					EnemyBase.soa_syncing = true
-					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
-					continue
-				py = gy + hh
-				vy = 0.0
-			elif mode == 2:
+			if mode == 2:
 				# Exact swarm_remnant hover integration (matched to swarm_remnant.gd:_apply_hover)
 				var sid := swarm_id[i]
 				var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
 				var target_y := lerpf(py, gy + hover, minf(1.0, SWARM_CLIMB * move_dt))
-				py = maxf(target_y, gy + SWARM_HOVER)
-				vy = (py - _fast_base_y[k]) / maxf(move_dt, 0.000001)
+				var next_y := maxf(target_y, gy + SWARM_HOVER)
+				vel_y[i] = (next_y - py) / maxf(move_dt, 0.000001)
+				vy = vel_y[i]
+				py = py + vy * move_dt
+			elif mode == 3:
+				# Exact winch_drone hover integration (matched to winch_drone.gd:_move_body)
+				var gy0: float = ground_ref.height(_fast_orig_x[k], _fast_orig_z[k]) if ground_ref != null else (eb.terrain.height(_fast_orig_x[k], _fast_orig_z[k]) if eb.terrain != null else 0.0)
+				var diff := gy0 + WINCH_HOVER - py
+				vy = diff * WINCH_CLIMB
+				py = py + vy * (1.0 - exp(-WINCH_CLIMB * move_dt)) / WINCH_CLIMB
 			else:
 				var floor_y := gy + hh
 				if vy > 0.0 or py > floor_y + 0.05:
@@ -1387,6 +1535,115 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 			_batch_dirty[b_idx] = 0
 
 
+func _step_near_roster(tick_dt: float, slot_tick: int, player_ref: Variant, flow_cb: Callable,
+		uncloaked: bool, direct_mode: bool) -> void:
+	if direct_mode:
+		for i in count:
+			if tier[i] != EnemyBase.LodTier.NEAR:
+				continue
+			var f := flags[i]
+			if (f & FLAG_ALIVE) == 0 or (f & FLAG_FROZEN) != 0:
+				continue
+			var eb := nodes[i]
+			if not is_instance_valid(eb):
+				continue
+			if (f & FLAG_BATCHED) == 0:
+				var ser := serial[i]
+				var rk := rank[i]
+				var due := ((slot_tick + 1) % 10 == ser % 10) if rk >= 8 else (slot_tick % 5 == ser % 5)
+				if due or not eb.is_physics_processing():
+					eb.step_near_due(tick_dt, slot_tick)
+					if eb.soa_dirty:
+						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			else:
+				eb.step_near_due(tick_dt, slot_tick)
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+		return
+	# Collect any due/scheduled MID mobs (<= HORDE_MID_CAP, typically 0-2 per tick) so they
+	# interleave in SceneTree order with NEAR mobs before Pass 1 moves fast-path MID/FAR mobs.
+	var mid_sched_keys := PackedInt64Array()
+	for mk in _mid_indices.size():
+		var mi := _mid_indices[mk]
+		if mi < 0 or mi >= count or tier[mi] != EnemyBase.LodTier.MID:
+			continue
+		var mf := flags[mi]
+		if (mf & FLAG_ALIVE) == 0 or (mf & FLAG_FROZEN) != 0 or (mf & FLAG_PRIORITY) != 0:
+			continue
+		var meb := nodes[mi]
+		if not is_instance_valid(meb):
+			continue
+		var m_phys := meb.is_physics_processing()
+		if not m_phys and (mf & FLAG_BATCHED) == 0:
+			continue
+		var m_lt := last_tick[mi]
+		if m_lt < 0 and _native_active and _native_stepper != null:
+			var st_m: PackedFloat64Array = _native_stepper.call("read_slot_state", mi)
+			if st_m.size() >= 11:
+				m_lt = int(st_m[10])
+				last_tick[mi] = m_lt
+		var m_due := m_lt < 0 or ((slot_tick + 2) & 15) == (serial[mi] & 15)
+		if m_phys or m_due or (mf & FLAG_CAN_FAST) == 0:
+			var m_ord := mini(meb.get_index() if meb.is_inside_tree() else serial[mi], 0xFFFF)
+			mid_sched_keys.append((m_ord << 16) | (mi & 0xFFFF))
+	if mid_sched_keys.size() > 1:
+		mid_sched_keys.sort()
+	var n_near := _near_indices.size()
+	var n_mid_s := mid_sched_keys.size()
+	var nk := 0
+	var mk := 0
+	while nk < n_near or mk < n_mid_s:
+		var take_mid := false
+		if mk < n_mid_s:
+			if nk >= n_near:
+				take_mid = true
+			else:
+				var ni_peek := _near_indices[nk]
+				var neb_peek := nodes[ni_peek] if (ni_peek >= 0 and ni_peek < count) else null
+				var n_ord := mini(neb_peek.get_index() if (is_instance_valid(neb_peek) and neb_peek.is_inside_tree()) else (serial[ni_peek] if ni_peek >= 0 and ni_peek < count else 0xFFFF), 0xFFFF)
+				if (mid_sched_keys[mk] >> 16) < n_ord:
+					take_mid = true
+		if take_mid:
+			var mi := int(mid_sched_keys[mk] & 0xFFFF)
+			mk += 1
+			var meb := nodes[mi]
+			if not is_instance_valid(meb):
+				continue
+			if meb.is_physics_processing():
+				meb.soa_sync_rate()
+				_pull_node(mi, meb, player_ref, flow_cb, uncloaked)
+			if (flags[mi] & FLAG_BATCHED) == 0:
+				continue
+			var m_lt := last_tick[mi]
+			if slot_tick == m_lt or slot_tick == manual_frame[mi]:
+				continue
+			var m_due := m_lt < 0 or ((slot_tick + 2) & 15) == (serial[mi] & 15)
+			if m_due or (flags[mi] & FLAG_CAN_FAST) == 0:
+				meb.step_lod_due(tick_dt, slot_tick)
+				_pull_node(mi, meb, player_ref, flow_cb, uncloaked)
+		else:
+			var i := _near_indices[nk]
+			nk += 1
+			if i < 0 or i >= count or tier[i] != EnemyBase.LodTier.NEAR:
+				continue
+			var f := flags[i]
+			if (f & FLAG_ALIVE) == 0 or (f & FLAG_FROZEN) != 0:
+				continue
+			var eb := nodes[i]
+			if not is_instance_valid(eb):
+				continue
+			if (f & FLAG_BATCHED) == 0:
+				var ser := serial[i]
+				var rk := rank[i]
+				var due := ((slot_tick + 1) % 10 == ser % 10) if rk >= 8 else (slot_tick % 5 == ser % 5)
+				if due or not eb.is_physics_processing():
+					eb.step_near_due(tick_dt, slot_tick)
+					if eb.soa_dirty:
+						_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+			else:
+				eb.step_near_due(tick_dt, slot_tick)
+				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
+
+
 func _advance_batch_flash(i: int, eb: EnemyBase, elapsed: float) -> void:
 	var fl := flash[i]
 	if fl <= 0.0:
@@ -1464,33 +1721,19 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool,
 		player_ref: Variant, ball_pos: Vector3, flow_cb: Callable, flow_live: bool,
 		uncloaked: bool, ground_ref: Variant, spatial_hash: RefCounted) -> bool:
-	if not _ensure_native_heightfield(native, ground_ref):
-		return false
 	var n := count
-	if not _native_synced:
-		for i in n:
-			var eb := nodes[i]
-			if is_instance_valid(eb):
-				if eb.soa_dirty:
-					_pull_node(i, eb, player_ref, flow_cb, uncloaked)
-				else:
-					_push_slot_to_native(native, i, eb)
-		_dirty_queue.clear()
-		_dirty_mark.fill(0)
-		_native_synced = true
-	elif not _dirty_queue.is_empty():
-		var dq := _dirty_queue
-		_dirty_queue = PackedInt32Array()
-		for k in dq.size():
-			var idx := dq[k]
-			if idx >= 0 and idx < _dirty_mark.size():
-				_dirty_mark[idx] = 0
-			if idx >= 0 and idx < n:
-				var eb := nodes[idx]
-				if is_instance_valid(eb) and eb.soa_dirty:
-					_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
-
 	_native_active = true
+	for i in n:
+		var f := flags[i]
+		if (f & FLAG_ALIVE) != 0 and (f & FLAG_FROZEN) == 0 and (f & FLAG_PLAYER_TARGET) == 0 \
+				and tier[i] != EnemyBase.LodTier.NEAR and ((f & FLAG_CAN_FAST) != 0 or (f & FLAG_HOVER_FAR) != 0):
+			var eb := nodes[i]
+			if is_instance_valid(eb) and eb.target != null:
+				var bp := eb.soa_ball_direct()
+				var tspd: float = (eb.target.planar_velocity() as Vector3).length() if (f & FLAG_SWARM) != 0 else 0.0
+				native.call("set_slot_target", i, bp.x, bp.z, tspd)
+			else:
+				native.call("set_slot_target", i, NAN, NAN, 0.0)
 	var n_batches := _batches.size()
 	for b_idx in n_batches:
 		_batch_bufs[b_idx] = _batches[b_idx].take_raw_buffer() if is_instance_valid(_batches[b_idx]) else PackedFloat32Array()
@@ -1540,10 +1783,10 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				eb.step_near_due(tick_dt, slot_tick)
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			EVT_NEAR_SLOPE_FB:
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				flush_clocks_to(i, eb)
 				if st.size() >= 6:
-					eb.soa_fallback_near_slide(tick_dt, Vector3(st[3], 0.0, st[5]))
+					eb.soa_fallback_near_slide(tick_dt, Vector3(float(st[3]), 0.0, float(st[5])))
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			EVT_SYNC_RATE:
 				eb.soa_sync_rate()
@@ -1552,16 +1795,24 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				eb.step_lod_due(tick_dt, slot_tick)
 				_pull_node(i, eb, player_ref, flow_cb, uncloaked)
 			EVT_SWARM_DUE:
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
-				if st.size() >= 3:
-					pos_x[i] = st[0]
-					pos_y[i] = st[1]
-					pos_z[i] = st[2]
+				flush_clocks_to(i, eb)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
+				if st.size() >= 11:
+					pos_x[i] = float(st[0])
+					pos_y[i] = float(st[1])
+					pos_z[i] = float(st[2])
+					flash[i] = float(st[9])
+					last_tick[i] = int(st[10])
 				var is_far := tier[i] == EnemyBase.LodTier.FAR
 				var lt := last_tick[i]
 				var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
 				var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
 				var move_dt := elapsed if is_far else tick_dt
+				if flash[i] > 0.0:
+					_advance_batch_flash(i, eb, elapsed)
+					if batch_id[i] >= 0 and proxy_slot[i] >= 0:
+						extra_mm_dirty = true
+					eb.soa_set_flash_raw(flash[i])
 				var sv := eb.soa_step_swarm_stride(move_dt, flow_live)
 				var sid := swarm_id[i]
 				var sw_st := _swarm_state[sid] if sid >= 0 else -1
@@ -1572,12 +1823,14 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				wing_state[i] = sw_st
 				last_tick[i] = slot_tick
 				manual_frame[i] = slot_tick
-				var nx := pos_x[i] + sv.x * move_dt
-				var nz := pos_z[i] + sv.z * move_dt
+				var nx := pos_x[i] + vel_x[i] * move_dt
+				var nz := pos_z[i] + vel_z[i] * move_dt
 				var gy: float = ground_ref.height(nx, nz)
 				var hover := SWARM_HOVER_HIGH if (sid >= 0 and (_swarm_high[sid] & 1) != 0) else SWARM_HOVER
-				var py := maxf(lerpf(pos_y[i], gy + hover, minf(1.0, SWARM_CLIMB * move_dt)), gy + SWARM_HOVER)
-				vel_y[i] = (py - pos_y[i]) / maxf(move_dt, 0.000001)
+				var next_y := maxf(lerpf(pos_y[i], gy + hover, minf(1.0, SWARM_CLIMB * move_dt)), gy + SWARM_HOVER)
+				var vy := (next_y - pos_y[i]) / maxf(move_dt, 0.000001)
+				vel_y[i] = vy
+				var py := pos_y[i] + vel_y[i] * move_dt
 				pos_x[i] = nx
 				pos_y[i] = py
 				pos_z[i] = nz
@@ -1605,19 +1858,29 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 					_batches[bid].write_slot_pos_only(pslot, nx, py, nz)
 					_batch_dirty[bid] = 1
 					extra_mm_dirty = true
+				eb.velocity = Vector3(vel_x[i], vel_y[i], vel_z[i])
+				eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
 				eb.soa_record_step(slot_tick, elapsed, not is_far)
 				_push_slot_to_native(native, i, eb)
 			EVT_MID_CUSTOM:
-				var sv := eb.soa_step_mid_stride(tick_dt)
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
-				if st.size() >= 6:
-					pos_x[i] = st[0]
-					pos_y[i] = st[1]
-					pos_z[i] = st[2]
-					vel_y[i] = st[4]
+				flush_clocks_to(i, eb)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
+				if st.size() >= 11:
+					pos_x[i] = float(st[0])
+					pos_y[i] = float(st[1])
+					pos_z[i] = float(st[2])
+					vel_y[i] = float(st[4])
+					flash[i] = float(st[9])
+					last_tick[i] = int(st[10])
 				var lt := last_tick[i]
 				var ticks := maxi(1, slot_tick - lt) if lt >= 0 else 1
 				var elapsed := minf(float(ticks) * tick_dt, 0.30)
+				if flash[i] > 0.0:
+					_advance_batch_flash(i, eb, elapsed)
+					if batch_id[i] >= 0 and proxy_slot[i] >= 0:
+						extra_mm_dirty = true
+					eb.soa_set_flash_raw(flash[i])
+				var sv := eb.soa_step_mid_stride(tick_dt) if flow_live else Vector3.ZERO
 				var f := flags[i]
 				var dx := (sv.x + sep_x[i]) if (f & FLAG_CROWD_STEER) != 0 else 0.0
 				var dz := (sv.z + sep_z[i]) if (f & FLAG_CROWD_STEER) != 0 else 0.0
@@ -1627,8 +1890,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				vel_z[i] = dz
 				last_tick[i] = slot_tick
 				manual_frame[i] = slot_tick
-				var nx := pos_x[i] + dx * tick_dt
-				var nz := pos_z[i] + dz * tick_dt
+				var nx := pos_x[i] + vel_x[i] * tick_dt
+				var nz := pos_z[i] + vel_z[i] * tick_dt
 				var gy: float = ground_ref.height(nx, nz)
 				var floor_y := gy + half_h[i]
 				var py := pos_y[i]
@@ -1667,22 +1930,24 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 					_batches[bid].write_slot_pos_only(pslot, nx, py, nz)
 					_batch_dirty[bid] = 1
 					extra_mm_dirty = true
+				eb.velocity = Vector3(vel_x[i], vel_y[i], vel_z[i])
+				eb.soa_set_steer(Vector3(steer_x[i], 0.0, steer_z[i]))
 				eb.soa_record_step(slot_tick, elapsed, true)
 				_push_slot_to_native(native, i, eb)
 			EVT_SOAKED:
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				if st.size() >= 9 and not eb.soa_tick_soaked(st[8]):
 					flags[i] = flags[i] & ~FLAG_SOAKED
 					_push_slot_to_native(native, i, eb)
 			EVT_FLASH_PAINT:
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				if st.size() >= 10:
-					eb.soa_set_flash_and_paint(st[9])
+					eb.soa_set_flash_and_paint(float(st[9]))
 			EVT_YAW_CUSTOM:
-				var st: PackedFloat32Array = native.call("read_slot_state", i)
+				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				var mesh := eb.soa_steers_mesh()
 				if st.size() >= 6 and mesh != null and is_instance_valid(mesh):
-					var local_v := eb.global_basis.transposed() * Vector3(st[3], 0.0, st[5])
+					var local_v := eb.global_basis.transposed() * Vector3(float(st[3]), 0.0, float(st[5]))
 					var next_yaw := atan2(-local_v.x, -local_v.z)
 					if absf(angle_difference(mesh.rotation.y, next_yaw)) > 0.025:
 						mesh.rotation.y = next_yaw
