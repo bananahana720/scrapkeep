@@ -679,7 +679,6 @@ static func set_overlay(world, row: Dictionary, record: Dictionary, changed: boo
 			return
 		overlay_map.apply_swap(id, false)
 		entry.progress = 0.0
-		entry["built_progress"] = 0.0
 		if entry.get("collapse", false):
 			install_surface(overlay_map, id, entry.baseline)
 		if not entry.had_after:
