@@ -97,6 +97,7 @@ var _worlds: Array[int] = []
 var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
+var _stage_rev := 0
 var _arena := false
 var _is_park: Array[bool] = []
 var _grounds: Array = []
@@ -376,6 +377,7 @@ func use(index: int) -> void:
 			_free_stage(i)
 	stage = _ensure(target + 1) + 1
 	_arena = false
+	_stage_rev += 1
 	var m = map()
 	overlays.clear()
 	if "start_overlays" in m:
@@ -422,7 +424,16 @@ func _free_stage(i: int) -> void:
 	_heights[i] = PackedFloat32Array()
 	_holes[i] = PackedByteArray()
 	_under[i] = PackedFloat32Array()
+	_stage_rev += 1
 	stage_freed.emit(i + 1)
+
+
+func stage_revision() -> int:
+	return _stage_rev
+
+
+func is_parked_root(node: Node) -> bool:
+	return node is StageRoot and (_arena or node != _roots[stage - 1])
 
 
 func is_parked(node: Node) -> bool:
@@ -435,6 +446,7 @@ func is_parked(node: Node) -> bool:
 
 func park_all() -> void:
 	_arena = true
+	_stage_rev += 1
 	for root in _roots:
 		if root == null:
 			continue

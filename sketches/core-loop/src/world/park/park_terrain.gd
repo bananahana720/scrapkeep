@@ -1326,6 +1326,7 @@ func _add_tile(t: int) -> void:
 	ShapeBounds.remember(group[0].shape, tile.bounds)
 	if group.size() > 1:
 		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
+	ShapeBounds.seal_static(body)
 	tiles.append(body)
 
 
