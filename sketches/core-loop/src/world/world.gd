@@ -284,35 +284,12 @@ func _process(_delta: float) -> void:
 		return
 
 
-func _add_contraptions(active_stage := -1) -> bool:
+func _add_contraptions(_active_stage := -1) -> void:
 	var g: float = ctx.tuning.f("gravity")
 	var cruise: float = ctx.tuning.f("cruise")
-	var activated_active := false
 	for i in terrain.maps.size():
 		var stage_num: int = i + 1
 		var m = terrain.maps[i]
-		var is_park: bool = "park" in m and m.park is Dictionary and not m.park.is_empty()
-		var defer_active: bool = stage_num == active_stage and is_park and Terrain.worker_builds()
-		if defer_active:
-			if contraptions.has(stage_num) and not _building.has(stage_num):
-				continue
-			if not terrain.is_built(stage_num) or not "contraptions" in m or m.contraptions.is_empty():
-				continue
-			var c = _building.get(stage_num)
-			var sp: Vector3 = terrain.spawn_point(stage_num) if terrain.has_method("spawn_point") else Vector3.ZERO
-			var spawn_xz := Vector2(sp.x, sp.z)
-			if c == null or not is_instance_valid(c):
-				c = Contraptions.new()
-				terrain.geometry_root(stage_num).add_child(c)
-				c.begin(m, terrain.ground_callable(stage_num), cruise, g, spawn_xz)
-				_building[stage_num] = c
-			c.activate_near(spawn_xz, 120.0)
-			contraptions[stage_num] = c
-			activated_active = true
-			_entry_skip_frame = Engine.get_process_frames()
-			if not c.unbuilt():
-				_building.erase(stage_num)
-			continue
 		if _building.has(stage_num):
 			contraptions[stage_num] = _building[stage_num]
 			_building.erase(stage_num)
@@ -325,7 +302,6 @@ func _add_contraptions(active_stage := -1) -> bool:
 		terrain.geometry_root(stage_num).add_child(c)
 		c.setup(m, terrain.ground_callable(stage_num), cruise, g)
 		contraptions[stage_num] = c
-	return activated_active
 
 
 func _element_field():
@@ -351,14 +327,14 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	bay.undock()
 	_bay_calm = false
 	terrain.use(stage)
-	var just_activated := _add_contraptions(stage)
+	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
-	if contraptions.has(stage) and not just_activated:
+	if contraptions.has(stage):
 		contraptions[stage].reset()
 	layer = ""
 	var drawn: int = ctx.rng.randi()
@@ -458,9 +434,9 @@ func _host_destructibles(map) -> void:
 
 
 func _release_destructibles(immediate := false) -> void:
-	if ctx == null or ctx.destructibles == null:
+	if ctx == null or ctx.get("destructibles") == null:
 		return
-	var pieces: Node = ctx.destructibles
+	var pieces: Node = ctx.get("destructibles")
 	ctx.destructibles = null
 	ctx.player.bind_destructibles(null)
 	if is_instance_valid(pieces):
@@ -640,8 +616,9 @@ func _physics_process(delta: float) -> void:
 		_hold_ride(delta)
 	var ball: Vector3 = player.ball_position()
 	var velocity: Vector3 = player.state.velocity
-	if is_instance_valid(ctx.destructibles):
-		ctx.destructibles.on_ball(ball, velocity, ctx.run.heft_class(), delta)
+	var dest: Variant = ctx.get("destructibles")
+	if is_instance_valid(dest):
+		dest.on_ball(ball, velocity, ctx.run.heft_class(), delta)
 	var riding: bool = ride != null or launch.flying()
 	for fact in bay.step(delta, ball, velocity, riding):
 		_bay_fact(fact)

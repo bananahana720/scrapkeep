@@ -121,25 +121,12 @@ func setup(world_ref) -> void:
 	_original_flood = world.terrain.flood
 	for site in _original_map.park.park_rows:
 		_sites[site.id] = site
-	var defer_setup: bool = world.terrain.has_method("worker_builds") and world.terrain.worker_builds()
-	var key := _root_key(world.terrain, world.terrain.stage)
-	if defer_setup and key != 0 and EventGround.pristine(world.terrain, world.terrain.stage):
-		_entry_skip_frame = Engine.get_process_frames()
-		_pending_key = key
-		_pending_rows = []
-		for row in _original_map.park.event_rows:
-			if row.family == "natural" and KINDS.has(row.kind):
-				_pending_rows.append(row)
-		if not _plans.has(key):
-			prewarm(world.terrain, world.terrain.stage)
-		_marks_pending = true
-	else:
-		var planned := _planned()
-		for row in _original_map.park.event_rows:
-			if row.family != "natural" or not KINDS.has(row.kind):
-				continue
-			_adopt_row(row, planned[row.id])
-		_plan_marks(planned)
+	var planned := _planned()
+	for row in _original_map.park.event_rows:
+		if row.family != "natural" or not KINDS.has(row.kind):
+			continue
+		_adopt_row(row, planned[row.id])
+	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
 	world.terrain.flood = _water_field
 	var presentation = world.ctx.root.get("presentation")

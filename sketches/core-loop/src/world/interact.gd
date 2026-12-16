@@ -70,11 +70,25 @@ func setup(ctx_ref) -> void:
 	var terrain = ctx.get("terrain") if ctx != null else null
 	if terrain != null and terrain.has_signal("stage_built"):
 		terrain.stage_built.connect(_on_stage_built)
+	if terrain != null and terrain.has_method("worker_builds") and terrain.worker_builds():
+		_start_salvage_prep()
+		for p in [
+			"res://assets/models/world_one/cracked_cache.glb",
+			"res://assets/models/world_one/keeper_flag.glb",
+			"res://assets/models/world_one/ambush_altar.glb",
+			"res://assets/models/world_one/bet_crate.glb",
+			"res://assets/models/props/foreman_kindness_pillar.glb",
+		]:
+			_request_glb(p)
 
 
 func _on_stage_built(stage: int) -> void:
 	if ctx == null or ctx.terrain == null or not ctx.terrain.has_method("worker_builds") or not ctx.terrain.worker_builds():
 		return
+	if ctx.stages != null:
+		var tool := FieldTools.for_world(ctx.stages.world_of(stage))
+		if tool != "":
+			_request_glb("res://assets/models/field_tools/%s.glb" % tool)
 	var m = ctx.terrain.map_for(stage)
 	if m != null and "park" in m and m.park is Dictionary and not m.park.is_empty():
 		_start_salvage_prep()
@@ -163,18 +177,26 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		for spec in Interactables.PLACEMENTS[map_id]:
 			_spawn_device_on_ground(stage, spec)
 	var m = ctx.terrain.map_for(stage)
-	var is_park: bool = m != null and "park" in m and m.park is Dictionary and not m.park.is_empty()
-	var defer_extras: bool = is_park and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
-	if defer_extras:
+	var has_relic: bool = (m != null and "relic_spot" in m) or Interactables.relic_spot_for(map_id) != Vector2.INF
+	var has_park: bool = Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m)
+	if has_relic or has_park:
 		_pending_stage_id = stage
-		_entry_skip_frame = Engine.get_process_frames()
 		_queue_extras_pending = true
-		_queue_extras.call_deferred(stage, map_id, m)
-	else:
-		if "relic_spot" in m or Interactables.relic_spot_for(map_id) != Vector2.INF:
-			_place_relic_cache.call_deferred(stage)
-		if Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m):
-			_place_park_extras.call_deferred(stage)
+		_place_stage_extras.call_deferred(stage, has_relic, has_park)
+
+
+func _place_stage_extras(stage: int, has_relic: bool, has_park: bool) -> void:
+	if stage != _pending_stage_id:
+		return
+	_queue_extras_pending = false
+	if not is_inside_tree() or ctx == null or ctx.terrain.stage != stage or ctx.run.stage != stage:
+		return
+	_poll_salvage_prep(true)
+	_poll_glbs(true)
+	if has_relic:
+		_place_relic_cache(stage)
+	if has_park:
+		_place_park_extras(stage)
 
 
 func _queue_extras(stage: int, map_id: String, m) -> void:
@@ -266,6 +288,12 @@ func is_built() -> bool:
 func finish_build() -> void:
 	_poll_salvage_prep(true)
 	_poll_glbs(true)
+	if _queue_extras_pending and _pending_stage_id > 0:
+		var map_id := String(ctx.stages.of(_pending_stage_id).get("map", ""))
+		var m = ctx.terrain.map_for(_pending_stage_id)
+		var has_relic: bool = (m != null and "relic_spot" in m) or Interactables.relic_spot_for(map_id) != Vector2.INF
+		var has_park: bool = Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m)
+		_place_stage_extras(_pending_stage_id, has_relic, has_park)
 	if _pending_extras.is_empty() or ctx == null or ctx.terrain.stage != _pending_stage_id or ctx.run.stage != _pending_stage_id:
 		_pending_extras.clear()
 		return
@@ -439,21 +467,25 @@ func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
 # Frees this system's own devices. A registered device stays registered: it is live
 # only while it is visible in the tree, so one under a parked stage root sleeps.
 func clear() -> void:
+	_queue_extras_pending = false
 	_pending_extras.clear()
 	_pending_stage_id = -1
 	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
 	var dying: Array = []
-	for device in _owned:
+	var old_owned: Array = _owned.duplicate()
+	for device in old_owned:
 		if is_instance_valid(device):
 			device.stand_down()
 			if defer_free:
-				dying.append(device)
-			else:
-				device.queue_free()
-	devices = devices.filter(func(d): return is_instance_valid(d) and not d in _owned)
+				for child in device.get_children():
+					dying.append(child)
+	devices = devices.filter(func(d): return is_instance_valid(d) and not d in old_owned)
 	_owned.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1200)
+	for device in old_owned:
+		if is_instance_valid(device):
+			device.queue_free()
 	target = null
 	lock = null
 	_hold = {}

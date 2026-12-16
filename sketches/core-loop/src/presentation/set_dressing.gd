@@ -113,8 +113,10 @@ func _build_stage(defer := false) -> void:
 	var from_worker: bool = not _prep.is_empty() and _prep.key == key
 	var planned := _take_plan(key)
 	built_from_worker = from_worker
+	var from_kept := false
 	if not from_worker:
 		planned = _kept.get(key, {})
+		from_kept = not planned.is_empty()
 	_clear_children()
 	if planned.is_empty() and defer and not from_worker:
 		_built_for = []
@@ -129,7 +131,7 @@ func _build_stage(defer := false) -> void:
 		var map = ctx.terrain.map_for(stage)
 		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags())
 	_keep(key, planned)
-	if defer and Terrain.worker_builds():
+	if defer and Terrain.worker_builds() and not from_kept:
 		_queue_batches(planned)
 		sync_camera(_active_camera())
 		return
