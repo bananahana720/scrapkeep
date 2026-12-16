@@ -299,6 +299,7 @@ func take_over(from, ramp: int) -> void:
 			_held.append(v)
 			fading.append(v)
 	_held_ramp = ramp
+	_add({"at": clock, "type": "held"})
 
 
 func _release_held(ramp: int) -> void:
@@ -683,9 +684,6 @@ func advance(n: int) -> void:
 func render(n: int) -> PackedVector2Array:
 	var t0 := Time.get_ticks_usec()
 	out.resize(n)
-	# Held voices wait only on an entry; with none pending they let go.
-	if not _held.is_empty() and pending.is_empty():
-		_release_held(_held_ramp)
 	var done := 0
 	while done < n:
 		while not actions.is_empty() and int(actions[0]["at"]) <= clock:
@@ -1225,6 +1223,10 @@ func _run(action: Dictionary) -> void:
 				_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
 		"stop":
 			stop(int(action["ramp"]))
+		"held":
+			# Starting this pack clears its actions; still here, it never started, so the held let go.
+			if pending.is_empty():
+				_release_held(_held_ramp)
 
 
 func _commit() -> void:
