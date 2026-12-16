@@ -709,10 +709,10 @@ func step_combat(combat: Node, delta: float, enemies: Array, preset: Dictionary,
 						eb.set_lod_separation(Vector3(sep_x[idx], 0.0, sep_z[idx]))
 						eb.soa_set_shoulder(Vector3(shoulder_x[idx], 0.0, shoulder_z[idx]), shoulder_tick[idx])
 				else:
-					var sep_v := _soa_separation(idx, 2.0, 0.0, 0.0, false) if (f & FLAG_HAS_MOVE_IDX) != 0 else Vector2.ZERO
+					var sep_v: Vector3 = spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb) if spatial_hash != null else Vector3.ZERO
 					sep_x[idx] = sep_v.x
-					sep_z[idx] = sep_v.y
-					eb.set_lod_separation(Vector3(sep_v.x, 0.0, sep_v.y))
+					sep_z[idx] = sep_v.z
+					eb.set_lod_separation(sep_v)
 				eb.soa_dirty = false
 				if _native_synced and _native_stepper != null:
 					_native_stepper.call("set_slot_sep", idx, sep_x[idx], sep_z[idx])
