@@ -67,6 +67,10 @@ static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 static func reset_for_tests() -> void:
 	draw_regions = true
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
+	_generated_shader_code = ""
+	_override_shaders.clear()
+	_warm_textures.clear()
+	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
 
 enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
@@ -345,6 +349,19 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 static var _patch_noise: Texture2D
+static var _generated_shader_code := ""
+static var _override_shaders: Dictionary = {}
+static var _warm_textures: Dictionary = {}
+static var _shared_shader_binds := 0
+
+
+static func prewarm_stats() -> Dictionary:
+	return {
+		"override_shaders": _override_shaders.size(),
+		"warm_textures": _warm_textures.size(),
+		"has_generated_code": not _generated_shader_code.is_empty(),
+		"shared_shader_binds": _shared_shader_binds,
+	}
 
 
 static func patch_noise() -> Texture2D:
@@ -383,23 +400,74 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
-	if material.shader_override_enabled != (banks != null):
-		material.shader_override_enabled = banks != null
 	if banks != null:
-		# Terrain3D keeps its override when a render slot changes parks. Start each
-		# finish from this slot's original generated shader so the two never stack.
-		var shader: Shader = material.shader_override
-		if not shader.has_meta(&"generated"):
-			shader.set_meta(&"generated", shader.code)
-		if not shader.has_meta(&"banks") or shader.get_meta(&"banks") != banks:
-			var code: String = shader.get_meta(&"generated")
-			if slickrock:
-				var vertex := code.find("void vertex()")
-				code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-				code = code.insert(vertex, "varying float v_scarp;\n")
-			shader.code = code.insert(code.rfind("}"), banks.code)
-			shader.set_meta(&"banks", banks)
+		var shader := _override_shader(material, slickrock, banks, true)
+		if material.shader_override != shader:
+			material.shader_override = shader
+		if not material.shader_override_enabled:
+			material.shader_override_enabled = true
+		var mat_rid: RID = material.get_material_rid()
+		var sh_rid: RID = shader.get_rid()
+		if mat_rid.is_valid() and sh_rid.is_valid():
+			RenderingServer.material_set_shader(mat_rid, sh_rid)
+			_shared_shader_binds += 1
+	elif material.shader_override_enabled:
+		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+
+
+static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
+	var key := [slickrock, banks]
+	if _override_shaders.has(key):
+		return _override_shaders[key]
+	var shader: Shader
+	if _generated_shader_code.is_empty():
+		var was_enabled: bool = material.shader_override_enabled
+		if not was_enabled:
+			material.shader_override_enabled = true
+		var generated: Shader = material.shader_override
+		if generated != null:
+			_generated_shader_code = generated.get_meta(&"generated", generated.code)
+			shader = generated
+		if not was_enabled and not keep_enabled:
+			material.shader_override_enabled = false
+	if shader == null:
+		shader = Shader.new()
+	var code := _generated_shader_code
+	if slickrock:
+		var vertex := code.find("void vertex()")
+		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
+		code = code.insert(vertex, "varying float v_scarp;\n")
+	shader.code = code.insert(code.rfind("}"), banks.code)
+	shader.set_meta(&"generated", _generated_shader_code)
+	shader.set_meta(&"banks", banks)
+	_override_shaders[key] = shader
+	return shader
+
+
+static func prewarm_render(render: Node3D, id: String) -> void:
+	if render == null or id.is_empty():
+		return
+	var row: Dictionary = FLOOR_PATCHES.get(id, {})
+	var ground: Dictionary = row.get("ground", {})
+	var base: Dictionary = MaterialSlots.row("ground")
+	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
+	for tex_id in ids:
+		var key := String(tex_id)
+		if _warm_textures.has(key):
+			continue
+		var albedo: Texture2D = Palette.look_texture(key) if ground.is_empty() else load("res://assets/textures/pbr/nb3_%s_albedo.png" % key)
+		var normal: Texture2D = Palette.look_normal(key)
+		_warm_textures[key] = [albedo, normal]
+	var material: Object = render.material
+	if material == null or material.shader_override_enabled:
+		return
+	var slickrock := bool(row.get("slickrock", false))
+	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	if banks != null:
+		var shader := _override_shader(material, slickrock, banks, false)
+		if material.shader_override != shader:
+			material.shader_override = shader
 
 
 static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:
@@ -1326,6 +1394,7 @@ func _add_tile(t: int) -> void:
 	ShapeBounds.remember(group[0].shape, tile.bounds)
 	if group.size() > 1:
 		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
+	ShapeBounds.seal_static(body)
 	tiles.append(body)
 
 

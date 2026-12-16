@@ -172,7 +172,12 @@ var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
 var _warm_volume: Node3D = null
 var _bodies: Dictionary[PhysicsBody3D, Geometry] = {}
-var _body_exits: Dictionary[PhysicsBody3D, Callable] = {}
+var _watching := false
+var _watched_root: Node = null
+var _watched_rev := -1
+var _watched_nodes: Dictionary[Node, bool] = {}
+var _watch_scans := 0
+var _stale_owner_walks := 0
 
 
 class Geometry:
@@ -180,7 +185,11 @@ class Geometry:
 	var bounds := AABB()
 	var shapes: Array = []
 	var moving: bool
-	var owners := PackedInt32Array()
+	var sealed: bool
+	var rid: RID
+	var shape_count := 0
+	var shape_rids: Array[RID] = []
+	var shape_xfs: Array[Transform3D] = []
 	var dirty := false
 
 	func invalidate() -> void:
@@ -1201,42 +1210,121 @@ func _watch_geometry() -> void:
 	if ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
 		return
 	var ground = ctx.get("terrain")
-	var has_parked: bool = ground != null and ground.has_method("is_parked")
-	var fresh: Dictionary[PhysicsBody3D, Geometry] = {}
-	var fresh_exits: Dictionary[PhysicsBody3D, Callable] = {}
-	for node in ctx.root.find_children("*", "PhysicsBody3D", true, false):
-		var body := node as PhysicsBody3D
-		if has_parked and ground.is_parked(body):
+	var rev: int = ground.stage_revision() if ground != null and ground.has_method("stage_revision") else 0
+	if _watching and _watched_root == ctx.root and _watched_rev == rev:
+		return
+	_stop_watching()
+	_watching = true
+	_watched_root = ctx.root
+	_watched_rev = rev
+	_watch_scans += 1
+	_watch_subtree(ctx.root)
+
+
+func geometry_watch_stats() -> Dictionary:
+	return {
+		"watching": _watching,
+		"watched_nodes": _watched_nodes.size(),
+		"bodies": _bodies.size(),
+		"full_scans": _watch_scans,
+		"owner_walks": _stale_owner_walks,
+	}
+
+
+func _is_parked_root(node: Node) -> bool:
+	var ground = ctx.get("terrain") if ctx != null else null
+	if ground == null:
+		return false
+	if ground.has_method("is_parked_root"):
+		return ground.is_parked_root(node)
+	if ground.has_method("is_parked"):
+		return ground.is_parked(node)
+	return false
+
+
+func _skip_watch(node: Node) -> bool:
+	return node == self or node is CanvasLayer or node is CanvasItem or node is CollisionShape3D \
+			or node is CollisionPolygon3D or node is AudioStreamPlayer or node is AudioStreamPlayer3D \
+			or node is Timer or node is GPUParticles3D or node is CPUParticles3D \
+			or node is MultiMeshInstance3D or node is AnimationPlayer \
+			or node is Label3D or node is Sprite3D or node is Decal or node is WorldEnvironment
+
+
+func _watch_subtree(root_node: Node) -> void:
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node == null or _watched_nodes.has(node) or _skip_watch(node):
 			continue
-		if _bodies.has(body):
-			var existing := _bodies[body]
-			fresh[body] = existing
-			fresh_exits[body] = _body_exits[body]
-		else:
-			fresh[body] = null
-			var cb := _on_body_exiting.bind(body)
-			body.tree_exiting.connect(cb, CONNECT_ONE_SHOT)
-			fresh_exits[body] = cb
-	for old: PhysicsBody3D in _body_exits:
-		if not fresh_exits.has(old):
-			var cb: Callable = _body_exits[old]
-			if is_instance_valid(old) and old.tree_exiting.is_connected(cb):
-				old.tree_exiting.disconnect(cb)
-	_bodies = fresh
-	_body_exits = fresh_exits
+		if _is_parked_root(node):
+			continue
+		if node is PhysicsBody3D and not _bodies.has(node as PhysicsBody3D):
+			_bodies[node as PhysicsBody3D] = null
+		_watched_nodes[node] = true
+		node.child_entered_tree.connect(_on_child_entered)
+		node.child_exiting_tree.connect(_on_child_exiting)
+		for child in node.get_children():
+			stack.append(child)
 
 
-func _on_body_exiting(body: PhysicsBody3D) -> void:
-	_bodies.erase(body)
-	_body_exits.erase(body)
+func _unwatch_subtree(root_node: Node) -> void:
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node == null:
+			continue
+		if node is PhysicsBody3D:
+			_bodies.erase(node as PhysicsBody3D)
+		if _watched_nodes.erase(node) and is_instance_valid(node):
+			if node.child_entered_tree.is_connected(_on_child_entered):
+				node.child_entered_tree.disconnect(_on_child_entered)
+			if node.child_exiting_tree.is_connected(_on_child_exiting):
+				node.child_exiting_tree.disconnect(_on_child_exiting)
+		if is_instance_valid(node):
+			for child in node.get_children():
+				stack.append(child)
+
+
+func _on_child_entered(child: Node) -> void:
+	if not _watching or child == null:
+		return
+	if child is CollisionShape3D or child is CollisionPolygon3D:
+		var parent := child.get_parent()
+		if parent is PhysicsBody3D:
+			_invalidate_body(parent as PhysicsBody3D)
+		return
+	_watch_subtree(child)
+
+
+func _on_child_exiting(child: Node) -> void:
+	if not _watching or child == null:
+		return
+	if child is CollisionShape3D or child is CollisionPolygon3D:
+		var parent := child.get_parent()
+		if parent is PhysicsBody3D:
+			_invalidate_body(parent as PhysicsBody3D)
+		return
+	_unwatch_subtree(child)
+
+
+func _invalidate_body(body: PhysicsBody3D) -> void:
+	if _bodies.has(body):
+		var record := _bodies[body]
+		if record != null:
+			record.dirty = true
 
 
 func _stop_watching() -> void:
-	for body: PhysicsBody3D in _body_exits:
-		var cb: Callable = _body_exits[body]
-		if is_instance_valid(body) and body.tree_exiting.is_connected(cb):
-			body.tree_exiting.disconnect(cb)
-	_body_exits.clear()
+	_watching = false
+	_watched_root = null
+	_watched_rev = -1
+	for node: Node in _watched_nodes:
+		if is_instance_valid(node):
+			if node.child_entered_tree.is_connected(_on_child_entered):
+				node.child_entered_tree.disconnect(_on_child_entered)
+			if node.child_exiting_tree.is_connected(_on_child_exiting):
+				node.child_exiting_tree.disconnect(_on_child_exiting)
+	_watched_nodes.clear()
 	_bodies.clear()
 
 
@@ -1244,10 +1332,17 @@ func _geometry(body: PhysicsBody3D) -> Geometry:
 	var record := Geometry.new()
 	record.pose = body.global_transform
 	record.moving = body.get_class() != "StaticBody3D" or _moves(body)
-	var owners := body.get_shape_owners()
-	record.owners = owners
+	record.sealed = not record.moving and ShapeBounds.is_sealed(body)
+	record.rid = body.get_rid()
+	record.shape_count = PhysicsServer3D.body_get_shape_count(record.rid) if record.rid.is_valid() else 0
+	if not record.moving and not record.sealed and record.rid.is_valid():
+		record.shape_rids.resize(record.shape_count)
+		record.shape_xfs.resize(record.shape_count)
+		for k in record.shape_count:
+			record.shape_rids[k] = PhysicsServer3D.body_get_shape(record.rid, k)
+			record.shape_xfs[k] = PhysicsServer3D.body_get_shape_transform(record.rid, k)
 	var boxes := {}
-	for owner in owners:
+	for owner in body.get_shape_owners():
 		var placement := record.pose * body.shape_owner_get_transform(owner)
 		for i in body.shape_owner_get_shape_count(owner):
 			var shape := body.shape_owner_get_shape(owner, i)
@@ -1255,33 +1350,29 @@ func _geometry(body: PhysicsBody3D) -> Geometry:
 				continue
 			if not boxes.has(shape):
 				boxes[shape] = ShapeBounds.of(shape)
-				shape.changed.connect(record.invalidate)
+				shape.changed.connect(record.invalidate, CONNECT_ONE_SHOT)
 			var box: AABB = placement * (boxes[shape] as AABB)
 			record.bounds = box if record.shapes.is_empty() else record.bounds.merge(box)
 			record.shapes.append([owner, shape, placement, box])
 	return record
 
 
-static func _geometry_stale(body: PhysicsBody3D, record: Geometry) -> bool:
+func _geometry_stale(body: PhysicsBody3D, record: Geometry) -> bool:
 	if record == null or record.dirty or record.moving or body.global_transform != record.pose:
 		return true
-	var owners := body.get_shape_owners()
-	if owners != record.owners:
+	if not record.rid.is_valid():
 		return true
-	var idx := 0
-	for owner in owners:
-		var placement := record.pose * body.shape_owner_get_transform(owner)
-		for i in body.shape_owner_get_shape_count(owner):
-			var shape := body.shape_owner_get_shape(owner, i)
-			if shape == null:
-				continue
-			if idx >= record.shapes.size():
-				return true
-			var part: Array = record.shapes[idx]
-			if part[0] != owner or part[1] != shape or part[2] != placement:
-				return true
-			idx += 1
-	return idx != record.shapes.size()
+	var count := PhysicsServer3D.body_get_shape_count(record.rid)
+	if count != record.shape_count:
+		return true
+	if record.sealed:
+		return false
+	for k in count:
+		_stale_owner_walks += 1
+		if PhysicsServer3D.body_get_shape(record.rid, k) != record.shape_rids[k] \
+				or PhysicsServer3D.body_get_shape_transform(record.rid, k) != record.shape_xfs[k]:
+			return true
+	return false
 
 
 func world_shapes_in(box: AABB, static_only: bool) -> Array:

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BOUNDS := &"local_collision_bounds"
+const STATIC_SEALED := &"static_shapes_sealed"
 
 
 static func of(shape: Shape3D) -> AABB:
@@ -33,3 +34,11 @@ static func vertices(points: PackedVector3Array) -> AABB:
 static func remember(shape: Shape3D, box: AABB) -> void:
 	shape.set_meta(BOUNDS, box)
 	shape.changed.connect(shape.remove_meta.bind(BOUNDS), CONNECT_ONE_SHOT)
+
+
+static func seal_static(body: PhysicsBody3D) -> void:
+	body.set_meta(STATIC_SEALED, true)
+
+
+static func is_sealed(body: PhysicsBody3D) -> bool:
+	return body.has_meta(STATIC_SEALED)

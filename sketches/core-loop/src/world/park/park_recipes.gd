@@ -1333,6 +1333,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 					(float(b["h"][0]) + float(b["h"][1])) * 0.5, (float(b["z"][0]) + float(b["z"][1])) * 0.5)))
 			continue
 		_add_shape(body, box, Transform3D(Basis.IDENTITY, inv * Vector3(p.x, base - ANCHOR_SINK_M + tall * 0.5, p.y)))
+	ShapeBounds.seal_static(body)
 	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
 	var post_mesh: Mesh = null
 	var post_material: Material = null
