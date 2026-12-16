@@ -25,6 +25,7 @@ const SCENES := {
 	"s3": {"packs": 6, "per_type": 8, "warden": true, "view": "fight"},
 	"s4_horde60": {"packs": 15, "per_type": 4, "warden": false, "view": "fight", "horde": true},
 	"s5_horde100": {"packs": 25, "per_type": 6, "warden": true, "view": "fight", "horde": true},
+	"s5_horde250": {"packs": 63, "per_type": 6, "warden": true, "view": "fight", "horde": true},
 	"s6_cannon_boss": {"packs": 15, "per_type": 4, "warden": true, "view": "fight", "horde": true, "cannon": true},
 	"p1": {"packs": 0, "per_type": 0, "warden": false, "view": "stand", "table": "park"},
 	"p2": {"packs": 0, "per_type": 0, "warden": false, "view": "swap", "table": "park"},
@@ -173,7 +174,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if not SCENES.has(_scene_id) or not _out.is_absolute_path() or not _out.ends_with(".json"):
-		printerr("perf_bench: needs -- --scene=s1|s2|s3|s4_horde60|s5_horde100|s6_cannon_boss|p1|p2|p3|level-sites --out=<absolute .json path>")
+		printerr("perf_bench: needs -- --scene=s1|s2|s3|s4_horde60|s5_horde100|s5_horde250|s6_cannon_boss|p1|p2|p3|level-sites --out=<absolute .json path>")
 		quit(2)
 		return
 	_view = String(SCENES[_scene_id]["view"])
@@ -812,9 +813,10 @@ func _build_scene() -> void:
 		var row: Dictionary = Director.PACKS[PACK_ORDER[i % PACK_ORDER.size()]]
 		var centre := Vector3.ZERO
 		if horde:
-			var ring := i / 12
-			var count_in_ring := mini(12, total_packs - ring * 12)
-			var angle := TAU * float(i % 12) / float(maxi(count_in_ring, 1)) + float(ring) * 0.25
+			var per_ring := maxi(12, ceili(float(total_packs) / 3.0))
+			var ring := i / per_ring
+			var count_in_ring := mini(per_ring, total_packs - ring * per_ring)
+			var angle := TAU * float(i % per_ring) / float(maxi(count_in_ring, 1)) + float(ring) * 0.25
 			var radius := 15.0 + 7.0 * float(ring)
 			centre = ball + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		else:
