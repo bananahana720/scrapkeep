@@ -32,19 +32,27 @@ def cyclic_loop(rate, seconds=4.0, kicks_per_loop=8):
     return stereo(pad), stereo(kick)
 
 
-def seam_rows(*argv):
+def seam_run(*argv):
+    """check_mix.py --loops on argv: (exit code, JSON rows, printed table)."""
     with tempfile.TemporaryDirectory(prefix='check-mix-') as folder:
         out = Path(folder) / 'rows.json'
-        with contextlib.redirect_stdout(io.StringIO()):
-            check_mix.main(['--loops', *map(str, argv), '--json', str(out)])
-        return [json.loads(line) for line in out.read_text().splitlines()]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = check_mix.main(['--loops', *map(str, argv), '--json', str(out)])
+        rows = [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else []
+        return code, rows, said.getvalue()
 
 
 def file_seam_ok(x):
+    """The seam verdict of a loop written as a file, after checking that a failed seam fails the run (a file is
+    also judged for loudness and width, which these synthetic loops miss, so a passing seam can still exit 1)."""
     with tempfile.TemporaryDirectory(prefix='check-mix-') as folder:
         path = Path(folder) / 'take.wav'
         sf.write(path, x, check_mix.SR, subtype='FLOAT')
-        return seam_rows(path)[0]['seam_ok']
+        code, rows, _ = seam_run(path)
+        ok = rows[0]['seam_ok']
+        assert ok or code == 1, f'exit {code} with a failed seam'
+        return ok
 
 
 def packed_theme(folder, loop_offset_error=0):
@@ -77,9 +85,23 @@ def packed_theme(folder, loop_offset_error=0):
     return theme / 'manifest.json'
 
 
-def packed_rows(loop_offset_error=0):
+def packed_run(loop_offset_error=0):
+    """(exit code, [(clip, seam_ok)]) of check_mix.py --loops on a packed theme."""
     with tempfile.TemporaryDirectory(prefix='check-mix-pack-') as folder:
-        return seam_rows(packed_theme(Path(folder), loop_offset_error))
+        code, rows, _ = seam_run(packed_theme(Path(folder), loop_offset_error))
+        return code, [(r['file'], r['seam_ok']) for r in rows]
+
+
+def run_folder_manifest():
+    """check_mix.py --loops on a folder holding a packed theme and an ACE-Step run folder, whose manifest.json
+    is a list of takes, not a theme: (exit code, [(clip, seam_ok)], printed table)."""
+    with tempfile.TemporaryDirectory(prefix='check-mix-run-') as folder:
+        packed_theme(Path(folder))
+        run = Path(folder) / 'ace_run'
+        run.mkdir()
+        (run / 'manifest.json').write_text(json.dumps([dict(take='take_1.wav', seed=7)]))
+        code, rows, said = seam_run(folder)
+        return code, [(r['file'], r['seam_ok']) for r in rows], said
 
 
 def run():
@@ -93,10 +115,13 @@ def run():
         ('a clean cyclic loop with one kick, on the first beat, passes', lambda: file_seam_ok(0.3 * sparse_pad + sparse_kick)),
         ('planted: a +0.9 step over the chord loop\'s last 40 samples fails', lambda: not file_seam_ok(pop)),
         ('planted: a phase break (the chord loop\'s first 123 samples cut) fails', lambda: not file_seam_ok(pad[123:])),
-        ('a packed theme is judged on its loop region, so a clean loop behind a count-in passes',
-         lambda: [(r['file'], r['seam_ok']) for r in packed_rows()] == [('synthetic_theme/main', True)]),
-        ('planted: a loop offset 300 samples late fails',
-         lambda: [(r['file'], r['seam_ok']) for r in packed_rows(300)] == [('synthetic_theme/main', False)]),
+        ('a packed theme is judged on its loop region, so a clean loop behind a count-in passes and exits 0',
+         lambda: packed_run() == (0, [('synthetic_theme/main', True)])),
+        ('planted: a loop offset 300 samples late fails and exits 1',
+         lambda: packed_run(300) == (1, [('synthetic_theme/main', False)])),
+        ('an ACE-Step run folder\'s list manifest is skipped with a notice, and the theme beside it is still judged',
+         lambda: (lambda code, rows, said: code == 0 and rows == [('synthetic_theme/main', True)]
+                  and 'skipped' in said and 'ace_run/manifest.json' in said)(*run_folder_manifest())),
     ]
     bad = 0
     for label, case in cases:
