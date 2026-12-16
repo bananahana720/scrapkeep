@@ -4,7 +4,8 @@ frequency and stereo slot, and loops without a click.
     python check_mix.py [--cues] [--loops] <file|folder> ...   table to stdout, JSON lines to --json <path>
 
 With --cues, a file whose name starts with a cue id from themes.py (title-a, roam-dig, ...) is
-also checked for key against that cue (check_score.py's scale fit). With --loops, a packed theme's
+also checked for key against that cue (check_score.py's scale fit, which proves the scale and not
+the tonic; its row says "key_proves": "scale"). With --loops, a packed theme's
 manifest.json (or a folder holding manifests) is judged for its loop seams only: each looping
 clip's stems summed, over the region the game loops, loop_offset to exit.
 
@@ -198,7 +199,8 @@ def check(path, with_cues=False, is_loop=False):
         full, _ = themes.render(cue, len(x) / SR + 30)
         offset, best, home = check_score.key_offset(check_score.salience(check_score.resample(x.mean(axis=1), SR)),
                                                     check_score.salience(check_score.resample(full, themes.SR)))
-        row.update(cue=cue, key_offset=offset, key_ok=offset == 0 or best - home < check_score.KEY_TIE)
+        row.update(cue=cue, key_offset=offset, key_ok=offset == 0 or best - home < check_score.KEY_TIE,
+                   key_proves="scale")
     row = {k: (bool(v) if isinstance(v, np.bool_) else v) for k, v in row.items()}
     row["pass"] = all(v for k, v in row.items() if k.endswith("_ok"))
     row["fails"] = [k[:-3] for k, v in row.items() if k.endswith("_ok") and not v]

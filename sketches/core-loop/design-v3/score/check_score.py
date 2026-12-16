@@ -7,7 +7,11 @@ did it keep the cue's written melody?
 sits there without the drums. The take must already sit on the cue's tempo grid (grid_stretch.py).
 
 Key: the take's pitch-class profile against the guide's (the cue's own notes and chords) at all
-12 transpositions; passes when the guide's own key fits best or within KEY_TIE of the best.
+12 transpositions; passes when the guide's own key fits best or within KEY_TIE of the best. This
+proves the scale only, and the JSON says so ("key_proves": "scale"): one mix has no bass stem to
+show the tonic, so a relative mode on the same notes (D Dorian, E Phrygian) passes, a key a fifth
+away often passes, and so can a poor fit that ties. tools/ace/key_check.py proves the tonic from
+the stems.
 Melody: the take's lead-register pitch classes over time against the cue's written lead line
 (the guide), at the best lag within one phrase, against a control: the lead line of a cue from a
 different theme in the same key. Passes when the parent beats the control by 0.1, the same
@@ -131,6 +135,7 @@ def check(path, cue):
     result = {
         "take": Path(path).name, "cue": cue,
         "key_offset": offset, "key_fit": home_fit, "key_best_fit": best_fit, "key_ok": offset == 0 or best_fit - home_fit < KEY_TIE,
+        "key_proves": "scale",
         "melody_parent": round(parent, 3), "melody_control": round(other, 3), "control_cue": control,
         "melody_ok": parent - other >= MARGIN,
     }
