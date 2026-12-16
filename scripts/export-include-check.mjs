@@ -74,7 +74,9 @@ export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   const opened = new Set(files);
   const shipped = projectFiles.filter(
     (file) =>
-      file.startsWith("assets/") && path.extname(file).toLowerCase() === ".bin" && !opened.has(file),
+      file.startsWith("assets/") &&
+      path.extname(file).toLowerCase() === ".bin" &&
+      !opened.has(file),
   );
   for (const file of uncoveredFiles({ files: shipped, include, exclude }))
     problems.push(`${file} is baked data under assets/ but no include_filter pattern covers it`);
