@@ -623,6 +623,7 @@ func _setup_gameplay_world() -> void:
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
 	_ensure_world_scenery(initial_world)
+	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -850,6 +851,7 @@ func _prepare_world() -> void:
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
 	_ensure_world_scenery(initial_world)
+	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
@@ -1115,9 +1117,19 @@ func _ensure_world_scenery(world_id: int) -> void:
 	if script == null:
 		return
 	_hooked_scenery[key] = script
-	script.call("hook", ctx)
+	script.call("hook", ctx, false)
 	if key == "spillway_scenery" and camera != null and camera.reduced_motion:
 		script.call("set_water_calm", true)
+
+
+func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
+	if ctx == null or ctx.stages == null:
+		return
+	_ensure_world_scenery(ctx.stages.world_of(stage))
+	for key in _hooked_scenery:
+		var script: Script = _hooked_scenery[key]
+		if script != null:
+			script.call("on_stage_entered", stage, retry, ctx)
 
 
 func _ensure_next_world_scenery(stage: int) -> void:
