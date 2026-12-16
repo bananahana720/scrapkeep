@@ -219,14 +219,19 @@ func _test_pack_swap_smooth_crossfade() -> void:
 		audio._pump(mini(4096, until - audio.engine.clock))
 	var old_beat: int = audio.ace.grid_beat
 	var old_voices: int = audio.ace.voices.size()
-	audio._ace_named("champion-hype", audio.engine.next_bar(), true)
+	var swap_at: int = audio.engine.next_bar()
+	audio._ace_named("champion-hype", swap_at, true)
 	var expected_ramp: int = clampi(old_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
 	_t.check("pack swap carries fading tails with beat-scaled crossfade (> 10 ms STOP_RAMP)",
 		old_voices > 0 and expected_ramp > AceSequencer.STOP_RAMP and not audio.ace.fading.is_empty(),
 		"old_voices=%d expected_ramp=%d fading=%d" % [old_voices, expected_ramp, audio.ace.fading.size()])
 	if not audio.ace.fading.is_empty():
 		var v: AceSequencer.Voice = audio.ace.fading[0]
+		# The old pack sounds until the new pack enters on the swap bar, then fades out.
+		var faded_by: int = swap_at + audio.engine.bar_len()
+		while audio.engine.clock < faded_by:
+			audio.advance_music(mini(4096, faded_by - audio.engine.clock))
 		_t.check("fading tail ramp step is smoother than hard 10 ms cut",
-			v.step < 1.0 / float(AceSequencer.STOP_RAMP),
-			"step=%f stop_step=%f" % [v.step, 1.0 / float(AceSequencer.STOP_RAMP)])
+			v.target == 0.0 and v.step < 1.0 / float(AceSequencer.STOP_RAMP),
+			"target=%.2f step=%f stop_step=%f" % [v.target, v.step, 1.0 / float(AceSequencer.STOP_RAMP)])
 	_free_audio(rig)
