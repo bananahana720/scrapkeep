@@ -588,13 +588,16 @@ func _ready_for_run() -> void:
 		_reset_opening_task()
 
 
-static func _start_opening(tasks := 3) -> void:
+static func _start_opening(tasks := 3, high_priority := true, include_prepare := false) -> void:
 	if _opening_task >= 0:
 		return
-	var jobs := MusicEngine.opening_jobs()
+	var jobs: Array[Callable] = []
+	if include_prepare:
+		jobs.append_array(MusicEngine.prepare_jobs())
+	jobs.append_array(MusicEngine.opening_jobs())
 	SfxBank.begin_worker_phase()
 	Synth.begin_worker_phase()
-	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, true, "opening music")
+	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, high_priority, "opening music")
 
 
 static func _reset_opening_task() -> void:
@@ -656,7 +659,7 @@ static func _bake_rest_and_gaps() -> void:
 	warm_band_gaps()
 
 
-static func _poll_band_bakes() -> void:
+static func _poll_band_bakes(high_priority := true) -> void:
 	if _band_want <= _band_scope:
 		return
 	if _rest_task >= 0:
@@ -674,18 +677,18 @@ static func _poll_band_bakes() -> void:
 	if _band_scope == _BAND_STAGE:
 		_rest_task = WorkerThreadPool.add_task(_bake_stage_and_gaps, false, "presentation stage band bake")
 	else:
-		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, true, "presentation band bake")
+		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, high_priority, "presentation band bake")
 
 
-static func _request_band_bakes(scope: int) -> void:
+static func _request_band_bakes(scope: int, high_priority := true) -> void:
 	_band_want = maxi(_band_want, scope)
 	if _band_scope == _BAND_NONE:
-		_start_opening(2 if _band_want == _BAND_STAGE else 3)
-	_poll_band_bakes()
+		_start_opening(2 if _band_want == _BAND_STAGE else 3, high_priority, _bake_task < 0 and not MusicEngine.is_prepared())
+	_poll_band_bakes(high_priority)
 
 
-static func _start_band_bakes() -> void:
-	_request_band_bakes(_BAND_FULL)
+static func _start_band_bakes(high_priority := true) -> void:
+	_request_band_bakes(_BAND_FULL, high_priority)
 
 
 func _needs_full_band_for_stage(stage: int) -> bool:
@@ -698,14 +701,15 @@ func _needs_full_band_for_stage(stage: int) -> bool:
 
 
 func _start_initial_band_bakes() -> void:
-	if ace_verified():
-		return
-	_start_band_bakes()
+	if ace_verified() and not _needs_full_band_for_stage(1):
+		_request_band_bakes(_BAND_STAGE, false)
+	else:
+		_start_band_bakes(not ace_verified())
 
 
 func _ensure_full_band_bakes() -> void:
 	if bakes_ahead and _band_want < _BAND_FULL:
-		_request_band_bakes(_BAND_FULL)
+		_request_band_bakes(_BAND_FULL, not ace_verified())
 
 
 func bake_now() -> void:
@@ -1058,6 +1062,8 @@ var _au_horde_accum := 0.0
 var _au_poll_accum := 0.0
 var _au_last_paused := false
 const STALL_LEAD_FRAMES := 16384
+const PUMP_SLICE_CAP := 2048
+const WARM_PUMP_FRAME_CAP := 4096
 const STAGE_WARM_PUMP_FRAMES := 8
 const KEEPALIVE_SLEEP_MS := 20
 const KEEPALIVE_STALL_USEC := 36000
@@ -1069,6 +1075,7 @@ var _keepalive_stop := false
 var _draw_window_open := false
 var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
+var _last_pumped_frames := 0
 var _node_add_ticks := 0
 var _cached_run_parameters := {}
 var _deferred_landmark_approach := -1.0
@@ -1092,7 +1099,7 @@ func _process(delta: float) -> void:
 		_on_ready()
 	if _band_want < _BAND_FULL and bakes_ahead and not ace_wanted():
 		_request_band_bakes(_BAND_FULL)
-	_poll_band_bakes()
+	_poll_band_bakes(not ace_verified())
 	# A confirm or cancel can close the last menu before this frame is drawn.
 	var pframe_poll := Engine.get_physics_frames()
 	var phys_ticks := pframe_poll - _au_poll_pframe
@@ -1532,6 +1539,8 @@ func _pump(virtual_frames := -1) -> void:
 				else:
 					_ace_landmark_primed = false
 		_sync_ace_native()
+		_stage_warm_pumps = 0
+		_last_pumped_frames = 0
 		_last_pump_usec = now_usec
 		if _music_pb != null:
 			_skips_seen = _music_pb.get_skips()
@@ -1571,11 +1580,16 @@ func _pump(virtual_frames := -1) -> void:
 		target = maxi(1920, queue_target - 1024)
 	var wanted := 0
 	var frames := 0
+	var pumped_total := 0
 	for _slice in max_slices:
 		wanted = mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
+		var frame_cap := PUMP_SLICE_CAP if max_slices == 1 else maxi(0, WARM_PUMP_FRAME_CAP - pumped_total)
+		if wanted > frame_cap:
+			wanted = frame_cap
 		frames = _park_render_limit(wanted)
 		if frames <= 0:
 			break
+		pumped_total += frames
 		_render_music(frames, gen_ace_live)
 		if _ace_native_active():
 			if ace_live:
@@ -1584,14 +1598,23 @@ func _pump(virtual_frames := -1) -> void:
 				ace.advance(frames)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
-		if frames < wanted:
+		if frames < wanted or (max_slices > 1 and pumped_total >= WARM_PUMP_FRAME_CAP):
 			break
+	_last_pumped_frames = pumped_total
 	if _ace_native_active() or not _ace_players.is_empty():
 		_sync_ace_native()
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	_last_pump_usec = Time.get_ticks_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
+
+
+func pump_telemetry() -> Dictionary:
+	return {
+		"warm_pumps": _stage_warm_pumps,
+		"last_pumped_frames": _last_pumped_frames,
+		"native_ace": _ace_native_active(),
+	}
 
 
 func _transport_usec() -> int:
@@ -1951,15 +1974,14 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ace_named(source["pack"], engine.clock, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
-		if not ace_verified():
-			_ensure_full_band_bakes()
+		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
 		_ace_named(String(source.get("pack", boss)), engine.clock, true)
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
-	if kind == "miniboss" or (not ace_verified() and zone_theme == 2):
+	if kind == "miniboss" or zone_theme == 2:
 		_ensure_full_band_bakes()
 	engine.force_track({"warden": "warden", "miniboss": "miniboss"}.get(kind, "level"), zone_theme)
 	if kind == "miniboss":
@@ -3734,7 +3756,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_stage_warm_pumps = STAGE_WARM_PUMP_FRAMES
 		if sound_ready and _last_pump_usec > 0 and (Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
 			_pump_stall_cushion()
-	if not ace_verified() and _needs_full_band_for_stage(stage):
+	if _needs_full_band_for_stage(stage):
 		_ensure_full_band_bakes()
 	_warm_park_risers.call_deferred(stage)
 
@@ -3936,8 +3958,7 @@ func _begin_boss(kind: String, music: String) -> void:
 		_synth_form_state = "closed"
 	if music in MusicEngine.BOSS_TRACKS:
 		_boss_arena_track = music
-		if not ace_verified():
-			_ensure_full_band_bakes()
+		_ensure_full_band_bakes()
 	if radio_hold != "":
 		if radio_pinned:
 			on_beat(kind, 0.0, true)
@@ -4247,8 +4268,7 @@ static func _argc(events: Object, signal_name: String) -> int:
 
 
 func _on_boss_defeated() -> void:
-	if not ace_verified():
-		_ensure_full_band_bakes()
+	_ensure_full_band_bakes()
 	_radio_drop("victory")
 	radio_finale = false
 	_boss_arena_track = ""
