@@ -415,6 +415,10 @@ func _build_stand() -> void:
 		slab.global_position = _flat_at - Vector3.UP * (1.0 + FLAT_THICK * 0.5)
 	if _scene_id == "p3":
 		_slope_sites = _slope_candidates(_ground(drop_in))
+	if _scene_id in ["p1", "p3"]:
+		var kit = _kit()
+		if kit != null and _game.run.class_id() == "runner_gunner":
+			kit.warm_cycle()
 	_swap["landmark"] = [mark.x, mark.y, mark.z] if mark != Vector3.INF else []
 	_swap["drop_in"] = [drop_in.x, drop_in.y, drop_in.z]
 
@@ -620,7 +624,7 @@ func _open_counts() -> void:
 	var kit = _kit()
 	if kit == null:
 		return
-	if _scene_id == "p3" and kit._rivet():
+	if _scene_id in ["p1", "p3"] and kit._rivet():
 		kit.warm_cycle()
 	_carve_open = kit.carve_stats.duplicate()
 	_terrain_open = {"builds": kit.terrain.builds, "hits": kit.terrain.hits, "warm_cycles": kit.warm_cycles}

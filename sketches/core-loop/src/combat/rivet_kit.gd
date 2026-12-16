@@ -649,6 +649,11 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 			if not mlocal.is_empty():
 				merged.append_array(TerrainFaces.merge(mlocal))
 			continue
+		if shape is HeightMapShape3D:
+			var hm_faces := SectorCarver.heightmap_faces_in(shape as HeightMapShape3D, xf, query)
+			faces.append_array(hm_faces)
+			merged.append_array(hm_faces)
+			continue
 		var entry := _terrain_entry(shape, xf)
 		if entry.is_empty() or not terrain.readable(entry):
 			return {"faces": faces, "merged": merged, "unreadable": true}
@@ -1292,7 +1297,10 @@ func warm_cycle() -> void:
 	var center: Vector3 = ctx.player.ball_position()
 	var warm_box := AABB(center - Vector3.ONE * WARM_REACH, Vector3.ONE * (WARM_REACH * 2.0))
 	for item in world_shapes_in(warm_box, true):
-		_terrain_entry(item[0] as Shape3D, item[1] as Transform3D)
+		var shape := item[0] as Shape3D
+		if shape is HeightMapShape3D:
+			continue
+		_terrain_entry(shape, item[1] as Transform3D)
 
 
 func _clear_piece() -> void:
