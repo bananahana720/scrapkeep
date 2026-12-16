@@ -978,6 +978,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 				if ahead != null and not ahead.is_queued_for_deletion():
 					ahead.active_stage = true
 					ahead.skip_frame = Engine.get_process_frames()
+					ahead.pass_.place_smoke_column()
 					ahead.pass_.ensure_near(spawn_xz, 180.0)
 				else:
 					dress_park_architecture(root)
@@ -1041,7 +1042,6 @@ class ParkPass extends RefCounted:
 		scenery.name = "SpillwayScenery"
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
-		preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
 		_landmark = String(map.park["landmark"]["recipe"])
 		_relief_list = Scenery.RELIEF.get(_landmark, [])
 		if not AppShell.headless():
@@ -1091,9 +1091,14 @@ class ParkPass extends RefCounted:
 						Scenery._reflect_park_row(child, _water)
 		Scenery._crossings(scenery, _landmark)
 
+	func place_smoke_column() -> void:
+		if scenery.get_node_or_null("SmokeColumn") == null:
+			preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
+
 	func step(blocking := false) -> bool:
 		match _phase:
 			0:
+				place_smoke_column()
 				_step_water_and_crossings()
 				_phase = 1
 			1:
@@ -1134,8 +1139,6 @@ class ParkPass extends RefCounted:
 				preload("res://src/presentation/spillway_fx.gd").place(scenery, _stage_root, _map, _sites)
 				_phase = 6
 			6:
-				if scenery.get_node_or_null("SmokeColumn") == null:
-					preload("res://src/presentation/smoke_column.gd").place(scenery, _map, _sites.height)
 				var rows := _stage_root.get_node_or_null("ParkRows")
 				if rows != null and not rows.get_meta("w1_pbr_hooked", false):
 					_dress_rows = rows.get_children()
