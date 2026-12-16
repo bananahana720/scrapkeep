@@ -4,7 +4,9 @@ frequency and stereo slot, and loops without a click.
     python check_mix.py [--cues] [--loops] <file|folder> ...   table to stdout, JSON lines to --json <path>
 
 With --cues, a file whose name starts with a cue id from themes.py (title-a, roam-dig, ...) is
-also checked for key against that cue (check_score.py's scale fit).
+also checked for key against that cue (check_score.py's scale fit). With --loops, a packed theme's
+manifest.json (or a folder holding manifests) is judged for its loop seams only: each looping
+clip's stems summed, over the region the game loops, loop_offset to exit.
 
 Targets (one table, SCORE.md "Mix and master"):
   loudness      integrated -16 LUFS +/- 0.5 (ffmpeg's EBU R128 meter)
@@ -13,7 +15,9 @@ Targets (one table, SCORE.md "Mix and master"):
   width         side/mid energy 0.08 to 0.6: a real stereo stage, never collapsing in mono
   balance       each band's share of energy inside the window of the cue's role (BANDS)
   lead space    2 to 5 kHz energy at least LEAD_MIN of the 250 Hz to 2 kHz energy, so the sax reads
-  loop seam     with --loops (files cut as loops): last and first 50 ms within 3 dB and spectrally close
+  loop seam     with --loops: the step from the loop's last sample to its first at most SEAM_SLACK times
+                the loop's own 99.9th-percentile sample step (audio-gate.mjs seamStep). A file is
+                looped whole; a manifest clip from loop_offset to exit
   clipping      no run of 3+ samples at full scale
 Standard library, NumPy and ffmpeg only.
 """
@@ -30,6 +34,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 SR = 48000
 TARGET_LUFS, LUFS_TOL, MAX_TP = -16.0, 0.5, -1.0
 LEAD_MIN = 0.06
+# A clean loop's wrap is one of its own steps, and on a downbeat where every partial or a kick starts
+# it is among the largest; a pop or a phase break measures 20 to 40 times the loop's own steps.
+SEAM_PERCENTILE, SEAM_SLACK = 0.999, 1.5
 # (name, low Hz, high Hz, min share, max share) of total energy. Set around the 36 library takes
 # of 2026-10-17 (sub median 0.08, low 0.57, low-mid 0.24, presence 0.04, air 0.016), wide on
 # purpose: they catch a track whose sub swamps everything or whose lead register is empty, not taste.
@@ -43,8 +50,8 @@ BANDS = [
 AUDIO = {".wav", ".mp3", ".flac", ".ogg"}
 
 
-def load(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(SR),
+def load(path, rate=SR):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(rate),
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype="<f4").astype(float).reshape(-1, 2)
 
@@ -78,14 +85,35 @@ def width(x):
     return float((side ** 2).sum() / ((mid ** 2).sum() + 1e-12))
 
 
-def seam(x):
-    n = int(0.05 * SR)
-    head, tail = x[:n].mean(axis=1), x[-n:].mean(axis=1)
-    db = lambda s: 10 * np.log10((s ** 2).mean() + 1e-12)  # noqa: E731
-    jump = abs(db(head) - db(tail))
-    sh, st = np.abs(np.fft.rfft(head)), np.abs(np.fft.rfft(tail))
-    sim = float((sh * st).sum() / (np.linalg.norm(sh) * np.linalg.norm(st) + 1e-12))
-    return round(jump, 1), round(sim, 2)
+def seam(x, loop_offset=0, end=None):
+    """The wrap step (last sample of the loop to its first, worst channel) and the limit it must stay under."""
+    loop = x[loop_offset:end]
+    wrap = np.abs(loop[0] - loop[-1]).max()
+    limit = SEAM_SLACK * np.quantile(np.abs(np.diff(loop, axis=0)), SEAM_PERCENTILE, method="lower")
+    return round(float(wrap), 4), round(float(limit), 4)
+
+
+def seam_row(name, x, loop_offset=0, end=None):
+    wrap, limit = seam(x, loop_offset, end)
+    return dict(file=name, seam_wrap=wrap, seam_limit=limit, seam_ok=wrap <= limit)
+
+
+def check_manifest(path):
+    """One seam row per looping clip of a packed theme: its stems summed at the theme's level, as the game
+    plays them, from loop_offset to exit."""
+    m = json.loads(Path(path).read_text())
+    rows = []
+    for cid, clip in m.get("clips", {}).items():
+        if not clip.get("loop"):
+            continue
+        stems = [load(Path(path).parent / f, clip.get("rate", m["rate"])) for f in clip["files"].values()]
+        mix = np.zeros((max(len(s) for s in stems), 2))
+        for s in stems:
+            mix[:len(s)] += s
+        mix *= 10 ** (m.get("level_db", 0.0) / 20)
+        row = seam_row(f"{m['theme']}/{cid}", mix, clip["loop_offset"], min(clip["exit"], len(mix)))
+        rows.append(dict(row, **{"pass": row["seam_ok"], "fails": [] if row["seam_ok"] else ["seam"]}))
+    return rows
 
 
 def clipped(x):
@@ -109,8 +137,6 @@ def check(path, with_cues=False, is_loop=False):
         e, total = band_energy(mono, lo, hi)
         shares[name] = e / (total + 1e-12)
     lead_space = shares["presence"] / (shares["low-mid"] + 1e-12)
-    jump, sim = seam(x)
-    loop = bool(is_loop)
     row = {
         "file": Path(path).name,
         "lufs": round(loud, 1), "lufs_ok": abs(loud - TARGET_LUFS) <= LUFS_TOL,
@@ -122,8 +148,8 @@ def check(path, with_cues=False, is_loop=False):
         "lead_space": round(lead_space, 2), "lead_ok": lead_space >= LEAD_MIN,
         "clip_runs": clipped(x), "clip_ok": clipped(x) == 0,
     }
-    if loop:
-        row.update(seam_db=jump, seam_sim=sim, seam_ok=jump <= 3 and sim >= 0.5)
+    if is_loop:
+        row.update(seam_row(row["file"], x))
     if with_cues and (cue := cue_of(path)):
         import check_score
         import themes
@@ -140,20 +166,28 @@ def check(path, with_cues=False, is_loop=False):
 def main(argv):
     with_cues = "--cues" in argv
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
-    paths = []
+    loops = "--loops" in argv
+    paths, manifests = [], []
     for a in argv:
         if a.startswith("--") or a == out:
             continue
         p = Path(a)
-        paths += sorted(q for q in p.rglob("*") if q.suffix in AUDIO) if p.is_dir() else [p]
-    if not paths:
+        if loops and p.name == "manifest.json":
+            manifests.append(p)
+        elif loops and p.is_dir() and any(p.rglob("manifest.json")):
+            manifests += sorted(p.rglob("manifest.json"))
+        else:
+            paths += sorted(q for q in p.rglob("*") if q.suffix in AUDIO) if p.is_dir() else [p]
+    if not paths and not manifests:
         print(__doc__)
         return 2
-    rows = [check(p, with_cues, "--loops" in argv) for p in paths]
-    print(f"{'file':44} {'LUFS':>6} {'TP':>5} {'lowM':>5} {'width':>5} {'lead':>5}  result")
+    rows = [check(p, with_cues, loops) for p in paths] + [r for m in manifests for r in check_manifest(m)]
+    print(f"{'file':44} {'LUFS':>6} {'TP':>5} {'lowM':>5} {'width':>5} {'lead':>5} {'seam':>15}  result")
     for r in rows:
-        print(f"{r['file'][:44]:44} {r['lufs']:6} {r['true_peak']:5} {r['low_mono']:5} {r['width']:5} "
-              f"{r['lead_space']:5}  {'PASS' if r['pass'] else 'FAIL ' + ', '.join(r['fails'])}")
+        seam_cell = f"{r['seam_wrap']}/{r['seam_limit']}" if "seam_wrap" in r else "-"
+        cells = " ".join(f"{r.get(k, '-'):{w}}" for k, w in (("lufs", 6), ("true_peak", 5), ("low_mono", 5),
+                                                             ("width", 5), ("lead_space", 5)))
+        print(f"{r['file'][:44]:44} {cells} {seam_cell:>15}  {'PASS' if r['pass'] else 'FAIL ' + ', '.join(r['fails'])}")
     if out:
         Path(out).write_text("".join(json.dumps(r) + "\n" for r in rows))
     return 0 if all(r["pass"] for r in rows) else 1
