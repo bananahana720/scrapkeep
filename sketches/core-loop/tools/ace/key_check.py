@@ -1,14 +1,33 @@
 """Check each core pack's key from its stems against its cue in the score.
 
-    python key_check.py <work>      # <work>/stems/htdemucs/<mix>/{bass,other,vocals}.wav from split.sh
+    python key_check.py <work>      # <work>/stems/htdemucs/<cue>-current/{bass,other}.wav from split.sh
 
-The bass and other stems' pitch-class salience is fitted to the cue's own notes and chords at all 12
-transpositions (design-v3/score/check_score.py's key fit), so a modal cue (Dorian, Phrygian, lydian
-minor) is judged in its mode, not forced into major or minor. It reports; it never edits a manifest.
-Exit 1 if any pack is out of key.
+Scale: the bass and other stems' pitch-class salience is fitted to two phrases of the cue's own notes and chords
+at all 12 transpositions (design-v3/score/check_score.py's key fit), so a modal cue (Dorian, Phrygian, lydian
+minor) is judged in its mode, not forced into major or minor. The cue's own key must fit best, or within KEY_TIE
+of the best, and fit at least MIN_FIT, so a take that fits no key well cannot pass as a near tie. This proves the
+notes in use. It cannot tell the cue's key from a relative mode on the same notes (D Dorian from E Phrygian), and
+a key a fifth away, one note apart, often fits as well.
+
+Tonic: the bass stem's salience from C1 to F#3. The cue's tonic must be at least TONIC_PROVEN of the bass's
+strongest pitch class, in a bass whose strongest pitch class stands BASS_CLEAR times over its median one. Below
+TONIC_MIN of it the bass centres on another note: the take is in another key or a relative mode, a mismatch. In
+between, with no clear centre, or with no bass stem, only the scale is proven. On the core packs' shipped stems
+the tonic holds 1.00 of the bass in 8 of the 10 whose scale fits, 0.88 and 0.73 in the other two. Shifted a fifth
+up or a fourth down, 27 of 34 fall under TONIC_MIN and 7 sit between: a bass that walks between tonic and fifth
+leaves the fifth below its centre half its weight. The range gives C to F# one more octave of candidates than G to
+B; whole octaves (C1 to B3) caught 21 of the 34 shifts and put roam_spillway, whose bass sits on A in 53% of its
+loud frames, under TONIC_MIN.
+
+Packs that share a cue share its stems and one line, which ends with what was proven: "match: scale and tonic",
+"SCALE ONLY: ..." or "MISMATCH: ...". It reports; it never edits a manifest. Exit 0 when every cue with stems is
+proven in scale and tonic, 1 on any mismatch or when no cue has stems, 3 when none mismatches but some cue's
+tonic is not proven.
 """
 import sys
 from pathlib import Path
+
+import numpy as np
 
 SKETCH = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,27 +36,72 @@ import check_score  # noqa: E402
 import themes  # noqa: E402
 from package_core_packs import PACKS  # noqa: E402
 
-CUE_OF = {pack: row[2] for pack, row in PACKS.items()}
+MIN_FIT = 0.35  # the core packs whose scale fits score 0.41 to 0.86; dig-loop's stems fit D Dorian cues 0.26 to 0.32
+TONIC_PROVEN, TONIC_MIN, BASS_CLEAR = 0.95, 0.7, 1.25  # white noise 1.10 to 1.13; shipped bass from 1.31
+BASS_LOW, BASS_HIGH = 24, 55  # MIDI C1 up to F#3
+EXIT = {'match': 0, 'SCALE ONLY': 3, 'MISMATCH': 1}
+
+
+def packs_by_cue():
+    cues = {}
+    for pack, row in PACKS.items():
+        cues.setdefault(row[2], []).append(pack)
+    return cues
+
+
+def guide(cue):
+    """The salience of two whole phrases of the cue's guide (themes.render)."""
+    _, chords = themes.counter(cue)
+    full, _ = themes.render(cue, 2 * 4 * len(chords) * 60 / themes.CUES[cue]['bpm'])
+    return check_score.salience(check_score.resample(full, themes.SR))
+
+
+def judge(cue, folder):
+    """(verdict, what was measured and proven) for one cue's stems."""
+    other = check_score.load(folder / 'other.wav')
+    bass = check_score.load(folder / 'bass.wav') if (folder / 'bass.wav').exists() else None
+    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None else 0)
+    offset, best, home = check_score.key_offset(take, guide(cue))
+    said = f'scale fit {home:.2f}, best {best:.2f} at {offset:+d}'
+    if home < MIN_FIT:
+        return 'MISMATCH', f'{said} -> MISMATCH: the cue\'s key fits under {MIN_FIT}'
+    if offset != 0 and best - home >= check_score.KEY_TIE:
+        return 'MISMATCH', f'{said} -> MISMATCH: the scale sits {offset:+d} semitones from the cue\'s'
+    if bass is None:
+        return 'SCALE ONLY', f'{said}; no bass stem -> SCALE ONLY: the tonic is not checked'
+    profile = check_score.salience(bass, BASS_LOW, BASS_HIGH)
+    tonic, centre = themes.TONIC[themes.CUES[cue]['tonic']] % 12, int(np.argmax(profile))
+    share, clear = profile[tonic] / profile.max(), profile.max() / np.median(profile)
+    said += f'; bass on {themes.NAMES[tonic]} {share:.2f} of its strongest note, {themes.NAMES[centre]}'
+    if share < TONIC_MIN:
+        return 'MISMATCH', f'{said} -> MISMATCH: the bass centres on {themes.NAMES[centre]}, not the tonic'
+    if clear < BASS_CLEAR:
+        return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass has no clear centre ({clear:.2f} of its median)'
+    if share < TONIC_PROVEN:
+        return 'SCALE ONLY', f'{said} -> SCALE ONLY: the tonic is not proven'
+    return 'match', f'{said} -> match: scale and tonic'
 
 
 def main():
-    work = Path(sys.argv[1])
-    ok = True
-    for pack, cue in CUE_OF.items():
-        folder = work / 'stems/htdemucs' / f'{cue}-current'
-        if not (folder / 'other.wav').exists():
-            print(f'{pack:16s} no stems yet')
-            continue
-        other, bass = check_score.load(folder / 'other.wav'), check_score.load(folder / 'bass.wav')
-        take = check_score.salience(other) + check_score.salience(bass)
-        guide, _ = themes.render(cue, len(other) / check_score.SR + 30)
-        offset, best, home = check_score.key_offset(take, check_score.salience(check_score.resample(guide, themes.SR)))
-        match = offset == 0 or best - home < check_score.KEY_TIE
-        ok &= match
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    stems = Path(sys.argv[1]) / 'stems/htdemucs'
+    verdicts = []
+    for cue, packs in packs_by_cue().items():
+        folder = stems / f'{cue}-current'
         row = themes.CUES[cue]
-        verdict = 'match' if match else f'MISMATCH ({offset:+d} semitones)'
-        print(f'{pack:16s} {cue} in {row["tonic"]} {row["mode"]}  fit {home:.2f}, best {best:.2f}  -> {verdict}')
-    return 0 if ok else 1
+        head = f'{cue} ({", ".join(packs)}) in {row["tonic"]} {row["mode"]}:'
+        if not (folder / 'other.wav').exists():
+            print(f'{head} no stems yet')
+            continue
+        verdict, said = judge(cue, folder)
+        verdicts.append(verdict)
+        print(f'{head} {said}')
+    if not verdicts:
+        print(f'no stems found: no {stems}/<cue>-current/other.wav for any core cue')
+        return 1
+    return max((EXIT[v] for v in verdicts), key=lambda code: (code == 1, code == 3))
 
 
 if __name__ == '__main__':
