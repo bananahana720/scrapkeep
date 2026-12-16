@@ -1175,9 +1175,10 @@ test("splitBatch gives each test its own output and names a cut-off test", () =>
 });
 
 test("nodeTestsForPaths: a music checker or its test runs the music check tests", () => {
-  assert.deepEqual(nodeTestsForPaths(["tools/ace/key_check.py", "design-v3/score/check_mix_test.py"]), [
-    "scripts/music-checks.test.mjs",
-  ]);
+  assert.deepEqual(
+    nodeTestsForPaths(["tools/ace/key_check.py", "design-v3/score/check_mix_test.py"]),
+    ["scripts/music-checks.test.mjs"],
+  );
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
 });
 
