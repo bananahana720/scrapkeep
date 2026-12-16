@@ -3,8 +3,9 @@ mode reads as a match in scale and tonic, including a D Dorian vamp a major/mino
 the vamp in the relative mode on the same notes, a semitone up, and a chromatic wash that fits no key each read as a
 mismatch, and the run exits 1. The vamp a fifth up or a fourth down shares all but one note with its cue, and its
 bass still visits the cue's tonic, a fifth below its own, so it is never a match but may prove only its scale. A cue
-with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1
-(no GPU)."""
+with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1.
+check_score.py, given one stem with no bass, says its key fit proves the scale only (no GPU)."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import numpy as np
 import soundfile as sf
 
 HERE = Path(__file__).resolve().parent
+SCORE = HERE.parents[1] / 'design-v3/score'
 RATE = 22050
 # (the cue's tonic as MIDI, bass roots, triads), roots and triad notes in semitones above the tonic.
 DORIAN = (38, [0, 0, 5, 5, 0, 0, -2, -2],  # D Dorian, Dm G Dm C: spillway-loop
@@ -93,6 +95,9 @@ def run():
         runs = [write_stems(Path(folder) / 'clean', VAMPS), write_stems(Path(folder) / 'planted', planted_vamps),
                 write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise}),
                 write_stems(Path(folder) / 'empty', {})]
+        sf.write(Path(folder) / 'take.wav', stems(*VAMPS['title-c'])[1], RATE)
+        score = subprocess.run([sys.executable, '-I', str(SCORE / 'check_score.py'), str(Path(folder) / 'take.wav'),
+                                'title-c'], capture_output=True, text=True)
         (clean_code, clean, clean_said), (planted_code, planted, planted_said), \
             (bassless_code, bassless, bassless_said), (empty_code, _, empty_said) = [
                 key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}))]
@@ -111,6 +116,8 @@ def run():
         ('a bass of white noise proves no tonic', bassless.get('title-b', '').startswith('SCALE ONLY'), bassless_said),
         ('a run that proves only scales exits 3', bassless_code == 3, bassless_said),
         ('a run with no stems exits 1', empty_code == 1, empty_said),
+        ("check_score.py's JSON says its key fit proves the scale only",
+         json.loads(score.stdout or '{}').get('key_proves') == 'scale', score.stdout + score.stderr),
     ]
     bad = 0
     for label, ok, said in cases:
@@ -118,7 +125,7 @@ def run():
         bad += 0 if ok else 1
     if bad:
         for name, said in (('clean', clean_said), ('planted', planted_said), ('no bass', bassless_said),
-                           ('no stems', empty_said)):
+                           ('no stems', empty_said), ('check_score', score.stdout + score.stderr)):
             print(f'{name} run:\n    ' + said.strip().replace('\n', '\n    '))
     print('key_check_test: %s (%d checks)' % ('PASS' if bad == 0 else 'FAIL', len(cases)))
     return bad
