@@ -1144,7 +1144,7 @@ func _run(action: Dictionary) -> void:
 				lead_returned = false
 			ultimate_lift = action.lift
 			pressure = float(parameters.get("threat", 0.0))
-			if action.reason != "ultimate":
+			if not action.reason in ["ultimate", "speed"]:
 				_parameter_danger_floor = 1.0 if MusicRows.danger(action.reason) else 0.0
 			_follow_parameters()
 			if section != "":
@@ -1163,7 +1163,7 @@ func _run(action: Dictionary) -> void:
 				for voice: Voice in performing:
 					targets[voice.stem] = voice.target
 				parameter_layer_log.append({"at": clock, "values": parameters.duplicate(), "released": parameter_released,
-					"danger": action.reason if action.reason != "ultimate" else "", "ultimate": action.reason == "ultimate",
+					"danger": action.reason if not action.reason in ["ultimate", "speed"] else "", "ultimate": action.reason == "ultimate", "speed": action.reason == "speed",
 					"other_gain": parameter_gain("other"), "targets": targets, "timing": action.timing})
 		"begin":
 			if pending.is_empty() or int(pending["serial"]) != int(action["serial"]):

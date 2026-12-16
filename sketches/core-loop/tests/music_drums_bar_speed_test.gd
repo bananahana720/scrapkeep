@@ -42,6 +42,7 @@ func _run() -> void:
 		for after in [RETURN + 0.22, RETURN - 0.03, 0.0]:
 			_comeback(hz, after)
 		_unsampled(hz)
+		_danger_holds(hz)
 		for boundary in ["a menu", "a new run"]:
 			_fresh_bar(hz, boundary)
 	quit(t.verdict())
@@ -82,6 +83,19 @@ func _comeback(hz: int, after: float) -> void:
 		t.check("%s: the drums stay out until the next phrase" % label, back.is_empty(), "back at %s, drums %.2f" % [str(back.get("at")), _drums(back)])
 	_commits.clear()
 	_speed = ROLLING
+
+
+# A drum return re-commits only the speed: a lead a danger opened stays open through it.
+func _danger_holds(hz: int) -> void:
+	var seq := Ace.new("res://assets/music_ace/title/manifest.json")
+	seq.mode = "level"
+	seq.commit_parameters(seq.clock, {"threat": 0.0, "speed": 0.1}, false, false, "drop_flood")
+	seq.render(int(Harmony.RATE / hz))
+	var opened := seq.parameter_gain("other")
+	seq.commit_parameters(seq.clock, {"threat": 0.0, "speed": 0.5}, false, false, "speed")
+	seq.render(int(Harmony.RATE / hz))
+	t.check("%d Hz: a drum return keeps the lead a danger opened" % hz, opened == 1.0 and seq.parameter_gain("other") == opened and seq.parameter_gain("drums") == 1.0,
+		"lead %.2f then %.2f, drums %.2f" % [opened, seq.parameter_gain("other"), seq.parameter_gain("drums")])
 
 
 func _unsampled(hz: int) -> void:

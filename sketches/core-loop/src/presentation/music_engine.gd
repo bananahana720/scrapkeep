@@ -163,6 +163,9 @@ var mode := IDLE
 var pressure := 0.0
 var applied_pressure := 0.0
 const PARAMETER_SAMPLES_PER_BAR := 4
+# Drums dropped at a phrase commit come back at the first bar line whose bar averages this speed;
+# above the band's 0.25 drop line, so they come back loud enough to hear.
+const DRUMS_RETURN_SPEED := 0.3
 const ARMOUR_STRIP_AT := 0.3
 var parameter_source := Callable()
 var parameters := {}
@@ -1649,6 +1652,8 @@ func _on_step() -> void:
 				events_log.append(["fleet", clock, fleet_ticks])
 			_parameter_danger_floor = 0.0
 			_commit_parameters()
+		elif _bar_step % Harmony.STEPS_PER_BAR == 0:
+			_return_drums()
 		_parameter_phrase_due = false
 	var s := _bar_step % Harmony.STEPS_PER_BAR
 	var bar := _bar_step / Harmony.STEPS_PER_BAR
@@ -2044,10 +2049,7 @@ func _commit_parameters() -> void:
 	parameter_committed_values = parameters.duplicate()
 	if parameter_committed_values.has("speed") and not _bar_speeds.is_empty():
 		# The band's drums ride the bar's speed, so one collision at a commit cannot drop them for a phrase.
-		var total := 0.0
-		for speed in _bar_speeds:
-			total += speed
-		parameter_committed_values["speed"] = total / _bar_speeds.size()
+		parameter_committed_values["speed"] = _bar_speed()
 	parameter_committed_released = _parameter_released
 	parameter_committed_danger_floor = _parameter_danger_floor
 	applied_pressure = float(parameter_committed_values.get("threat", 0.0))
@@ -2059,6 +2061,24 @@ func _commit_parameters() -> void:
 		if parameter_layer_log.size() > 4096:
 			parameter_layer_log.pop_front()
 	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, _parameter_danger)
+
+
+func _bar_speed() -> float:
+	var total := 0.0
+	for speed in _bar_speeds:
+		total += speed
+	return total / _bar_speeds.size()
+
+
+func _return_drums() -> void:
+	if not parameter_committed_values.has("speed") or _bar_speeds.size() < PARAMETER_SAMPLES_PER_BAR:
+		return
+	var speed := _bar_speed()
+	if float(parameter_committed_values.speed) >= DRUMS_RETURN_SPEED or speed < DRUMS_RETURN_SPEED:
+		return
+	parameter_committed_values = parameter_committed_values.duplicate()
+	parameter_committed_values["speed"] = speed
+	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, "speed")
 
 
 func _retarget() -> void:
