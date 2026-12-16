@@ -269,6 +269,7 @@ var _parameter_map := ""
 var _parameter_run := ""
 var _parameter_armour_peak := 100.0
 var _parameter_armour_built := false
+var _parameter_armour_entered := false
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -2623,6 +2624,8 @@ func _connect_all(events) -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_hull_seen = 0.0
+		_parameter_armour_peak = 100.0
+		_parameter_armour_built = false
 		_fired_this_run.clear()
 		_notes.clear()
 		_posture_seen.clear()
@@ -3417,6 +3420,11 @@ func mix_state() -> String:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# A retry puts the run back at this stage's entrance, with the armour it had built by then.
+	if retry:
+		_parameter_armour_built = _parameter_armour_entered
+	else:
+		_parameter_armour_entered = _parameter_armour_built
 	_drop_babble()
 	_stage_now = stage
 	_boss_arena_track = ""
