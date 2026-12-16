@@ -9,6 +9,7 @@ extends SceneTree
 # Fixture: a three-stage table of park_test (park_swap_test's), a World node wired to the
 # terrain and a real event bus without the rest of the game. No check here is timed.
 
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const RivetKit := preload("res://src/combat/rivet_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const T := preload("res://tests/support/t.gd")
@@ -113,8 +114,17 @@ func _run() -> void:
 	t.check("the next park loads during combat without placing its scenery in the fight", rows != null
 		and rows.phase == rows.Phase.BUILDING and rows.get_child_count() == 0)
 	flow.state = Flow.GATES
+	await process_frame
+	BuildBudget.record(BuildBudget.FRAME_BUDGET_USEC)
+	var builders_before: int = int(BuildBudget.stats()["active_builders"])
+	world._process(0.0)
+	t.check("stage 2's contraptions yield when the shared frame budget is spent",
+		not world.contraptions.has(2) and ahead.unbuilt()
+		and int(BuildBudget.stats()["active_builders"]) == builders_before
+		and ahead.get_child_count() == 0)
 	var calls := 0
 	while world._building.has(2) and calls < 100:
+		await process_frame
 		world._process(0.0)
 		calls += 1
 	t.check("stage 2's contraptions add a device a frame, then join the cache",

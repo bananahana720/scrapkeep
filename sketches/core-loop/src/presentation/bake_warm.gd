@@ -148,6 +148,7 @@ const WORLD_RIGS := {
 const WORLD_FIRST_SHADERS := {
 	3: "mind_shaders",
 }
+const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
 
 const WORLD_EXTRA_GLBS := {
 	1: [
@@ -309,13 +310,14 @@ func _queue_stage_extras(world: int) -> void:
 		var clip_keys := EnemyClips.ROWS.keys()
 		for i in range(0, clip_keys.size(), EXTRA_CLIPS_PER_FRAME):
 			_extra_queue.append({"kind": "clips_cpu", "keys": clip_keys.slice(i, i + EXTRA_CLIPS_PER_FRAME)})
-	for glb_path in WORLD_EXTRA_GLBS.get(world, []):
+	var extra_glbs: Array = WORLD_EXTRA_GLBS.get(world, [])
+	for glb_path in extra_glbs:
 		if not _warm.has(glb_path) and not _extra_has_path(glb_path):
 			_extra_queue.append({"kind": "glb", "path": glb_path})
 	if not _warm.has("threat_env"):
 		_warm["threat_env"] = true
 		_extra_queue.append({"kind": "threat_env"})
-	if world >= 2 and not _warm.has("extra_vent"):
+	if extra_glbs.has(VENT_GLB) and not _warm.has("extra_vent"):
 		_warm["extra_vent"] = true
 		_extra_queue.append({"kind": "vent"})
 	for lid in WORLD_LANDMARKS.get(world, []):

@@ -282,6 +282,7 @@ func _check_park_live_carve_and_momentum() -> void:
 	var builds_before: int = kit.terrain.builds
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		await process_frame
 		await physics_frame
 		await physics_frame
 		var settle_ticks := maxi(8, roundi(0.25 * hz))
@@ -331,6 +332,8 @@ func _check_park_live_carve_and_momentum() -> void:
 
 	# 3) Live ParkTerrain.carve_heights() ahead of rolling ball at 90 Hz: ball preserves momentum AND heightmap_faces_in immediately sees crater.
 	Engine.physics_ticks_per_second = 90
+	await process_frame
+	await physics_frame
 	var hf_carve_tick := roundi(0.45 * 90)
 	var hf_total_ticks := roundi(0.95 * 90)
 	var crater_at := ctrl_positions_90[mini(hf_carve_tick + roundi(0.35 * 90), hf_total_ticks - 1)]

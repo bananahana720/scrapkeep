@@ -33,10 +33,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Terrain3D follows the active camera; without one it prints an ERROR line.
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
 	await _check_build_budget_arbitration()
 	await _check_park_terrain_priority()
 	await _check_bake_warm_decomposition()
 	await _check_glaze_and_mist_paths()
+	camera.free()
 	BuildBudget.reset_for_tests()
 	SimClock.ticks = false
 	quit(_t.verdict())
