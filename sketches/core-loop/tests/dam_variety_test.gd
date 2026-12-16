@@ -61,6 +61,10 @@ func _run() -> void:
 		game.run.run_seed = s
 		game.run.pocket_draw_cache = {}
 		game.flow.enter_stage(1, Vector3.ZERO, false)
+		var waited := 0
+		while waited < 600 and not acts.is_built():
+			await process_frame
+			waited += 1
 		await physics_frame
 		var expected := Modifier.pick(s, 1, authored)
 		t.eq("seed %d: the dam applies the modifier its card shows" % s, acts.stage_modifier, expected)
@@ -78,6 +82,10 @@ func _run() -> void:
 	print("dam pockets over %d seeds: %s, %d with a modifier" % [RUN_SEEDS.size(), str(kinds.keys()), modified])
 	_camp(game, acts, "dam", "hot_rivets")
 	game.flow.enter_stage(2, Vector3.ZERO, false)
+	var waited2 := 0
+	while waited2 < 600 and not acts.is_built():
+		await process_frame
+		waited2 += 1
 	await physics_frame
 	_camp(game, acts, "flume", "loose_trigger")
 	for later in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:

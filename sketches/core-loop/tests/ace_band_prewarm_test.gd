@@ -161,33 +161,31 @@ func _check_ace_prewarm_lifecycle() -> void:
 	game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
 	var audio = game.audio()
 
-	# Start clean with bakes_ahead enabled so the full verified-ACE title prewarm runs.
+	# Start clean with bakes_ahead enabled so the verified-ACE title boot runs under the new contract:
+	# pre-baked SFX/stingers load without starting procedural Synth band bakes.
 	Audio.reset_for_tests()
 	Synth.clear_note_cache()
 	audio.bakes_ahead = true
 	audio.sound_ready = false
 	var ready := await _wait_ready(audio)
 	var title_bakes := Audio.band_bakes()
-	_t.check("ABP-2 verified ACE title prewarm holds stage-scoped bake",
+	_t.check("ABP-2 verified ACE title prewarm skips Synth band bake",
 		ready and audio.ace_verified()
-		and bool(title_bakes["held"])
-		and int(title_bakes["scope"]) == 1
-		and int(title_bakes["want"]) == 1,
+		and not bool(title_bakes["held"])
+		and int(title_bakes["scope"]) == 0
+		and int(title_bakes["want"]) == 0,
 		"ready=%s verified=%s bakes=%s" % [ready, audio.ace_verified(), title_bakes])
 
-	Audio.reset_band_tasks()
-	var stage_keys := Synth.cached_note_keys()
-	var organ_count := stage_keys.filter(func(k: String) -> bool: return k.begins_with("organ:")).size()
-	var wob_count := stage_keys.filter(func(k: String) -> bool: return k.begins_with("wob:")).size()
-	var stingers_warm := SfxBank.cached_at("synergy_fanfare", Harmony.STEP, 2, 1) \
-		and SfxBank.cached_at("class_up", Harmony.STEP, 2) \
-		and SfxBank.cached_at("boss_phase", Harmony.BOSS_STEP, 2) \
+	var ace_keys := Synth.cached_note_keys()
+	var stingers_warm := SfxBank.cached_at("synergy_fanfare", Harmony.BOSS_STEP) \
+		and SfxBank.cached_at("class_up", Harmony.BOSS_STEP) \
+		and SfxBank.cached_at("boss_phase", Harmony.BOSS_STEP) \
 		and SfxBank.cached_at("build_riser", Harmony.BOSS_STEP)
-	_t.check("ABP-2 stage-scoped bake skips organs and wobbles while keeping stingers warm",
-		stage_keys.size() > 200 and organ_count == 0 and wob_count == 0 and stingers_warm,
-		"keys=%d organs=%d wobs=%d stingers_warm=%s" % [stage_keys.size(), organ_count, wob_count, stingers_warm])
+	_t.check("ABP-2 verified ACE skips procedural Synth keys while keeping boss-step stingers warm",
+		ace_keys.is_empty() and stingers_warm,
+		"keys=%d stingers_warm=%s" % [ace_keys.size(), stingers_warm])
 
-	# ABP-3: Forced skip into Stage 1 + Stage 1 Warden keeps ACE active, stage scope, mute/SFX, and Stage 1/2 accents warm.
+	# ABP-3: Forced skip into Stage 1 + Stage 1 Warden keeps ACE active, skips Synth band bakes, and preserves mute/SFX.
 	game.events.run_started.emit("sable")
 	game.events.stage_entered.emit(1, false)
 	for _i in 6:
@@ -195,7 +193,7 @@ func _check_ace_prewarm_lifecycle() -> void:
 	game.events.warden_engaged.emit(1)
 	await process_frame
 	var warden_bakes := Audio.band_bakes()
-	var warden_stays_stage: bool = int(warden_bakes["scope"]) == 1 and int(warden_bakes["want"]) == 1 and not bool(warden_bakes["running"])
+	var warden_skips_band: bool = not bool(warden_bakes["held"]) and int(warden_bakes["scope"]) == 0 and int(warden_bakes["want"]) == 0 and not bool(warden_bakes["running"])
 	var sfx_before: int = audio.cue_log_total
 	audio.play("ui_click")
 	var sfx_ok: bool = int(audio.cue_log_total) > sfx_before and SfxBank.stream("ui_click") != null
@@ -207,35 +205,27 @@ func _check_ace_prewarm_lifecycle() -> void:
 	audio.muted = false
 	audio.set_volume("Music", audio.volumes["Music"])
 	var unmuted_ok := not AudioServer.is_bus_mute(music_bus) and not AudioServer.is_bus_mute(sfx_bus)
-	var before_stage_accents := _key_set(Synth.cached_note_keys())
-	_drive_stage_accents()
-	var cold_stage_chords := _new_chord_keys(before_stage_accents, Synth.cached_note_keys())
-	_t.check("ABP-3 forced skip + Stage 1 Warden keep ACE, stage scope, mute/SFX, and zero cold Stage 1/2 accents",
-		bool(audio.ace_playing()) and warden_stays_stage and sfx_ok and muted_ok and unmuted_ok and cold_stage_chords.is_empty(),
-		"ace=%s warden_bakes=%s sfx=%s mute=%s/%s cold=%s" % [audio.ace_playing(), warden_bakes, sfx_ok, muted_ok, unmuted_ok, cold_stage_chords.slice(0, 6)])
+	_t.check("ABP-3 forced skip + Stage 1 Warden keep ACE, skip Synth band, and preserve mute/SFX",
+		bool(audio.ace_playing()) and warden_skips_band and sfx_ok and muted_ok and unmuted_ok and Synth.cached_note_keys().is_empty(),
+		"ace=%s warden_bakes=%s sfx=%s mute=%s/%s keys=%d" % [audio.ace_playing(), warden_bakes, sfx_ok, muted_ok, unmuted_ok, Synth.cached_note_keys().size()])
 
-	# ABP-4: Entering a world-last stage (data-driven via stages.is_world_last + BOSS) upgrades to full band.
+	# ABP-4: Entering a world-last stage under verified ACE still skips Synth band bakes while keeping ACE active.
 	game.events.stage_entered.emit(2, false)
 	await process_frame
-	var upgraded_want := int(Audio.band_bakes()["want"])
-	Audio.reset_band_tasks()
-	var full_bakes := Audio.band_bakes()
-	_t.check("Highdraft reward and Mind phase cues are ready before the fight",
-		SfxBank.cached_at("class_up", Harmony.STEP, 5, 2)
-		and SfxBank.cached_at("synergy_fanfare", Harmony.BOSS_STEP, 5, 2)
-		and SfxBank.cached_at("boss_phase", MusicEngine.PHASE3_STEP, 5, 2))
-	var before_late := _key_set(Synth.cached_note_keys())
-	_drive_weir_and_brindle()
-	var cold_late := _new_late_keys(before_late, Synth.cached_note_keys())
-	_t.check("ABP-4 world-last stage upgrades to full band with zero cold Weir/Brindle organs, pads, or wobbles",
-		upgraded_want == 2 and int(full_bakes["scope"]) == 2 and cold_late.is_empty(),
-		"want=%d scope=%s cold=%s" % [upgraded_want, full_bakes["scope"], cold_late.slice(0, 6)])
+	var stage2_bakes := Audio.band_bakes()
+	_t.check("ABP-4 world-last stage under verified ACE keeps Synth band unbaked",
+		bool(audio.ace_playing()) and not bool(stage2_bakes["held"]) and int(stage2_bakes["scope"]) == 0
+		and int(stage2_bakes["want"]) == 0 and Synth.cached_note_keys().is_empty(),
+		"ace=%s bakes=%s keys=%d" % [audio.ace_playing(), stage2_bakes, Synth.cached_note_keys().size()])
 
-	# ABP-5a: Runtime ace -> synth switch from stage scope requests full band and switches cached roam spin to synth.
+	# ABP-5a: Runtime ace -> synth switch triggers the full Synth band bake, switches cached roam spin,
+	# and completes with warm Highdraft/Mind cues, Stage 1/2 accents, and Weir/Brindle organs/pads/wobbles.
 	Audio.reset_for_tests()
+	Synth.clear_note_cache()
 	audio.sound_ready = false
 	await _wait_ready(audio)
-	var scope_before_switch := int(Audio.band_bakes()["scope"])
+	var bakes_before_switch := Audio.band_bakes()
+	var keys_before_switch := Synth.cached_note_keys().size()
 	var spun_ace: bool = audio.spin("roam-1-1")
 	await process_frame
 	var ace_before_switch: bool = bool(audio.ace_playing())
@@ -249,10 +239,25 @@ func _check_ace_prewarm_lifecycle() -> void:
 	var switch_spin_ok: bool = spun_ace and ace_before_switch and spun_synth \
 		and not bool(audio.ace_playing()) and not bool(audio.engine.band_muted) and switch_peak > 0.01
 	_t.check("ABP-5 runtime ace-to-synth switch requests full band immediately and switches cached roam spin",
-		scope_before_switch == 1 and not bool(audio.ace_verified()) and int(switch_bakes["want"]) == 2 and switch_spin_ok,
-		"before=%d verified=%s after=%s spin_ok=%s peak=%.4f" % [scope_before_switch, audio.ace_verified(), switch_bakes, switch_spin_ok, switch_peak])
+		not bool(bakes_before_switch["held"]) and int(bakes_before_switch["scope"]) == 0 and keys_before_switch == 0
+		and not bool(audio.ace_verified()) and bool(switch_bakes["held"]) and int(switch_bakes["want"]) == 2 and switch_spin_ok,
+		"before=%s keys=%d verified=%s after=%s spin_ok=%s peak=%.4f" % [bakes_before_switch, keys_before_switch, audio.ace_verified(), switch_bakes, switch_spin_ok, switch_peak])
 	audio.stop_spin()
 	Audio.reset_band_tasks()
+	var after_bakes := Audio.band_bakes()
+	_t.check("Highdraft reward and Mind phase cues are ready after switching to synth",
+		SfxBank.cached_at("class_up", Harmony.STEP, 5, 2)
+		and SfxBank.cached_at("synergy_fanfare", Harmony.BOSS_STEP, 5, 2)
+		and SfxBank.cached_at("boss_phase", MusicEngine.PHASE3_STEP, 5, 2))
+	var before_synth_drive := _key_set(Synth.cached_note_keys())
+	_drive_stage_accents()
+	_drive_weir_and_brindle()
+	var after_synth_keys := Synth.cached_note_keys()
+	var cold_stage_chords := _new_chord_keys(before_synth_drive, after_synth_keys)
+	var cold_late := _new_late_keys(before_synth_drive, after_synth_keys)
+	_t.check("ABP-5 runtime ace-to-synth bake completes full band with zero cold accents, organs, pads, or wobbles",
+		int(after_bakes["scope"]) == 2 and not bool(after_bakes["running"]) and cold_stage_chords.is_empty() and cold_late.is_empty(),
+		"after=%s cold_stage=%s cold_late=%s" % [after_bakes, cold_stage_chords.slice(0, 6), cold_late.slice(0, 6)])
 
 	# ABP-5b: Missing ACE stems bypass stage-only scope, start full band immediately, and cover Stage 1/2 accents cold.
 	game.tuning.set_option(Tuning.MUSIC_KEY, "ace")

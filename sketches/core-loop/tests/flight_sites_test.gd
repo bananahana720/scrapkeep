@@ -62,6 +62,10 @@ func _run() -> void:
 	_t.check("the flight starts stage 2's sites", is_instance_valid(holder) and activities._ahead.built.size() > 0,
 		"%s" % [activities._ahead.get("built", []).size()])
 	_game.flow.retry_stage()
+	var retry1_wait := 0
+	while retry1_wait < 600 and not activities.is_built():
+		await process_frame
+		retry1_wait += 1
 	await _ticks(2)
 	_t.check("a retry in the flight drops the flight's sites", not is_instance_valid(holder) or holder.is_queued_for_deletion(), "")
 	_t.check("the retry built stage 1 itself", _game.flow.stage() == 1 and activities.last_entry_adopted == 0 and not activities.sites.is_empty(),
@@ -69,24 +73,28 @@ func _run() -> void:
 
 	# The launch: stage 2's sites are built in the flight and taken whole at the entry.
 	_launch()
-	_t.check("the launch's own tick plans nothing (the kick's frame)", not activities._ahead.is_empty() and activities._ahead.plan.is_empty(), "")
-	await _ticks(activities.AHEAD_PLAN_TICKS + 1)
+	var ahead: Dictionary = activities._ahead
+	_t.check("the launch's own tick plans nothing (the kick's frame)", not ahead.is_empty() and ahead.plan.is_empty(), "")
+	var plan_wait := 0
+	while plan_wait < 60 and not ahead.is_empty() and ahead.plan.is_empty():
+		await process_frame
+		plan_wait += 1
 	print("flight_sites_test: the flight's plan took %.1f ms" % (activities.last_ahead_plan_usec / 1000.0))
-	var plan_size: int = activities._ahead.plan.sites.size() if not activities._ahead.is_empty() else 0
+	var plan_size: int = ahead.plan.sites.size() if not ahead.is_empty() and not ahead.plan.is_empty() else 0
 	var ticks := 0
-	while activities._ahead.get("built", []).size() < plan_size and _game.flow.state_name() == "launch" and ticks < 200:
+	while ahead.get("built", []).size() < plan_size and _game.flow.state_name() == "launch" and ticks < 200:
 		await physics_frame
 		ticks += 1
-	holder = activities._ahead.get("holder")
+	holder = ahead.get("holder")
 	print("flight_sites_test: the flight's builds [%s]" % ", ".join(activities.last_ahead_steps))
-	_t.check("the flight built every planned site before the entry", plan_size > 0 and activities._ahead.built.size() == plan_size
-		and _game.flow.state_name() == "launch", "%d of %d, %s after %d ticks" % [activities._ahead.get("built", []).size(), plan_size, _game.flow.state_name(), ticks])
+	_t.check("the flight built every planned site before the entry", plan_size > 0 and ahead.built.size() == plan_size
+		and _game.flow.state_name() == "launch", "%d of %d, %s after %d ticks" % [ahead.get("built", []).size(), plan_size, _game.flow.state_name(), ticks])
 	_t.check("the flight's sites are hidden and out of the physics space", is_instance_valid(holder) and not holder.visible
 		and holder.process_mode == Node.PROCESS_MODE_DISABLED and _bodies_in_space(holder) == 0, "%d bodies in space" % _bodies_in_space(holder))
 	# A run change in the flight (a part, a health step) moves prices and rewards: no site is taken then.
 	var max_hp: float = _game.run.max_hp
 	_game.run.max_hp += 10
-	var stale = activities._adopt(activities._ahead, 0, activities._ahead.plan.sites[0])
+	var stale = activities._adopt(ahead, 0, ahead.plan.sites[0])
 	_game.run.max_hp = max_hp
 	_t.check("a run change in the flight leaves the flight's sites untaken", stale == null, "%s" % [stale])
 	while _game.flow.state_name() == "launch" and ticks < WAIT_TICKS_MAX:
@@ -114,6 +122,10 @@ func _run() -> void:
 
 	# A retry builds stage 2 at the entry, from the same plan: the same nodes in the same places.
 	_game.flow.retry_stage()
+	var retry2_wait := 0
+	while retry2_wait < 600 and not activities.is_built():
+		await process_frame
+		retry2_wait += 1
 	await _ticks(2)
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
 	var built := _signature(activities.sites)
@@ -148,12 +160,22 @@ func _bodies_in_space(node: Node) -> int:
 	return n
 
 
-# Every node under the sites, in order: class, name without Godot's @ suffix, and place to the centimetre.
+# Every node under the sites, sorted per site (staggered retry builds near-first, flight builds in plan order):
+# class, name without Godot's @ suffix, and place to the centimetre.
 func _signature(sites: Array) -> PackedStringArray:
-	var out := PackedStringArray()
+	var blocks: Array[String] = []
 	for s in sites:
-		out.append("graph %s" % [s.graph.get_instance_id() if s.graph != null else 0])
-		_walk(s, out)
+		var lines := PackedStringArray()
+		lines.append("graph %s" % [s.graph.get_instance_id() if s.graph != null else 0])
+		var root_name: String = "Activity_" + String(s.id) if String(s.name).begins_with("@") else String(s.name)
+		lines.append("%s %s %s" % [s.get_class(), root_name, s.global_position.snapped(Vector3.ONE * 0.01)])
+		for child in s.get_children():
+			_walk(child, lines)
+		blocks.append("\n".join(lines))
+	blocks.sort()
+	var out := PackedStringArray()
+	for block in blocks:
+		out.append_array(block.split("\n"))
 	return out
 
 
