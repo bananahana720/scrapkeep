@@ -257,6 +257,8 @@ const CABLE_LAND_CLEAR := 1.05
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
+signal item_built(kind: String, item: Dictionary)
+
 var cables: Array[Dictionary] = []
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
@@ -383,9 +385,12 @@ func build_next() -> void:
 	if _unbuilt.is_empty():
 		return
 	var spec: Dictionary = _unbuilt.pop_front()
+	var kind := String(spec["kind"])
 	var built := _build_spec(spec)
 	if _activated and not built.is_empty():
-		_reset_built_item(String(spec["kind"]), built)
+		_reset_built_item(kind, built)
+	if not built.is_empty():
+		item_built.emit(kind, built)
 
 
 func _build_spec(spec: Dictionary) -> Dictionary:
