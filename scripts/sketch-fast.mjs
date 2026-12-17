@@ -595,6 +595,30 @@ export function nodeSkipLines(tap) {
   return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
 }
 
+// The node tests' stage: its verdict through stage(), then through log() the failing lines of a failed run and
+// each skipped test with its reason. True when the run passed.
+export function reportNodeStage(node, nodeTests, { stage, log }) {
+  const skipped = nodeSkipLines(node.stdout);
+  if (
+    !stage("node tests", node.status === 0, {
+      note: nodeTests.join(" "),
+      tests: nodeTests,
+      skipped: skipped.slice(1).map((line) => line.trim()),
+    })
+  ) {
+    log(
+      (node.stdout || "")
+        .split("\n")
+        .filter((line) => /^not ok|error:|location:/.test(line.trim()))
+        .slice(0, 40)
+        .join("\n"),
+    );
+    return false;
+  }
+  for (const line of skipped) log(line);
+  return true;
+}
+
 export function checkLabels(source) {
   const labels = new Set();
   for (const raw of source.split("\n")) {
@@ -1822,26 +1846,7 @@ async function main() {
       finish();
     }
   }
-  if (node) {
-    const skipped = nodeSkipLines(node.stdout);
-    if (
-      !stage("node tests", node.status === 0, {
-        note: nodeTests.join(" "),
-        tests: nodeTests,
-        skipped: skipped.slice(1).map((line) => line.trim()),
-      })
-    ) {
-      log(
-        (node.stdout || "")
-          .split("\n")
-          .filter((line) => /^not ok|error:|location:/.test(line.trim()))
-          .slice(0, 40)
-          .join("\n"),
-      );
-      finish();
-    }
-    for (const line of skipped) log(line);
-  }
+  if (node && !reportNodeStage(node, nodeTests, { stage, log })) finish();
   if (
     !namedMode &&
     lanePlan.parallel.length + lanePlan.solo.length === 0 &&
