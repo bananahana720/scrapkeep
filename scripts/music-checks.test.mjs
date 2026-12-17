@@ -39,6 +39,7 @@ describe("music checks", { concurrency: true }, () => {
   for (const [name, file, needs] of [
     ["loop seam", "design-v3/score/check_mix_test.py", ["python", "ffmpeg"]],
     ["tempo grid", "tools/ace/grid_check_test.py", ["python"]],
+    ["pack tempo grid", "tools/ace/pack_grid_test.py", ["python"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
   ]) {
     const skip =
