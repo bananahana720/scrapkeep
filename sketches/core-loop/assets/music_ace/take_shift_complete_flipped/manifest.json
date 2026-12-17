@@ -57,7 +57,7 @@
    "beats_per_bar": 4,
    "bars": 32,
    "entry": 4096,
-   "downbeat": 36477,
+   "downbeat": 93877,
    "exit": 3685504,
    "loop": true,
    "loop_offset": 4096,
