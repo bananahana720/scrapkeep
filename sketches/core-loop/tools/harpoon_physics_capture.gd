@@ -9,7 +9,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 const SIZE := Vector2i(1280, 720)

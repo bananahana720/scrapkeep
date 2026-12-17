@@ -966,15 +966,15 @@ async function retimeWith({
   const sleep = async () => {
     sleeps++;
   };
-  const runSolo = async (test, run) => {
-    ran.push(`${test}#${run}`);
+  const runSolo = async (caseName, run) => {
+    ran.push(`${caseName}#${run}`);
     return {
       exit: 0,
       seconds: 100,
       ok: true,
       timedOut: false,
       failLines: 0,
-      ...outcome?.(test, run),
+      ...outcome?.(caseName, run),
     };
   };
   const logged = [];
@@ -1019,21 +1019,21 @@ test("retime: every run passing alone is PASS and exit 0, with one table row per
 
 test("retime: a failing check alone is RED and exit 1", async () => {
   const result = await retimeWith({
-    outcome: (test, run) =>
-      test === "b_test" && run === 2 ? { ok: false, exit: 1, failLines: 1 } : {},
+    outcome: (caseName, run) =>
+      caseName === "b_test" && run === 2 ? { ok: false, exit: 1, failLines: 1 } : {},
   });
   assert.equal(result.code, 1);
   assert.match(result.receipt, /Verdict: RED: b_test failed a check alone\./);
   const crash = await retimeWith({
-    outcome: (test) => (test === "a_test" ? { ok: false, exit: 134 } : {}),
+    outcome: (caseName) => (caseName === "a_test" ? { ok: false, exit: 134 } : {}),
   });
   assert.equal(crash.code, 1, "a failure that is not a time-out is red");
 });
 
 test("retime: time-outs only are INCONCLUSIVE and exit 2", async () => {
   const result = await retimeWith({
-    outcome: (test, run) =>
-      test === "a_test" && run === 1 ? { ok: false, exit: "null", timedOut: true } : {},
+    outcome: (caseName, run) =>
+      caseName === "a_test" && run === 1 ? { ok: false, exit: "null", timedOut: true } : {},
   });
   assert.equal(result.code, 2);
   assert.match(

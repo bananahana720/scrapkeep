@@ -3,7 +3,6 @@ dist/
 .private/
 .env
 .env.*
-!.env.example
 artifacts/local/
 npm-debug.log*
 .DS_Store

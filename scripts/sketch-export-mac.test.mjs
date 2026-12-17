@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -157,26 +157,43 @@ test("stampFailures wants the app to report this commit from its own BUILD.txt",
   ]);
 });
 
-const swapFile = () => {
-  const file = path.join(mkdtempSync(path.join(os.tmpdir(), "swap-")), "project.godot");
+function withSwapFile(fn) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "swap-"));
+  const file = path.join(dir, "project.godot");
   writeFileSync(file, "original\n");
-  return file;
-};
+  try {
+    return fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function withSwapFileAsync(fn) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "swap-"));
+  const file = path.join(dir, "project.godot");
+  writeFileSync(file, "original\n");
+  try {
+    return await fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 test("withSwappedFiles restores the file after the body returns and after it throws", async () => {
-  const file = swapFile();
-  const seen = await withSwappedFiles([{ path: file, text: "swapped\n" }], () =>
-    readFileSync(file, "utf8"),
-  );
-  assert.equal(seen, "swapped\n");
-  assert.equal(readFileSync(file, "utf8"), "original\n");
-  await assert.rejects(
-    withSwappedFiles([{ path: file, text: "swapped\n" }], () => {
-      throw new Error("export failed");
-    }),
-    /export failed/,
-  );
-  assert.equal(readFileSync(file, "utf8"), "original\n");
+  await withSwapFileAsync(async (file) => {
+    const seen = await withSwappedFiles([{ path: file, text: "swapped\n" }], () =>
+      readFileSync(file, "utf8"),
+    );
+    assert.equal(seen, "swapped\n");
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+    await assert.rejects(
+      withSwappedFiles([{ path: file, text: "swapped\n" }], () => {
+        throw new Error("export failed");
+      }),
+      /export failed/,
+    );
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+  });
 });
 
 const moduleUrl = pathToFileURL(path.join(root, "scripts/sketch-export-mac.mjs")).href;
@@ -185,44 +202,53 @@ const childScript = (file, body) =>
   `await withSwappedFiles([{ path: ${JSON.stringify(file)}, text: "swapped\\n" }], ${body});`;
 
 test("withSwappedFiles restores the file when the body exits the process", () => {
-  const file = swapFile();
-  const child = spawnSync(process.execPath, [
-    "--input-type=module",
-    "-e",
-    childScript(file, "() => process.exit(1)"),
-  ]);
-  assert.equal(child.status, 1);
-  assert.equal(readFileSync(file, "utf8"), "original\n");
+  withSwapFile((file) => {
+    const child = spawnSync(process.execPath, [
+      "--input-type=module",
+      "-e",
+      childScript(file, "() => process.exit(1)"),
+    ]);
+    assert.equal(child.status, 1);
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+  });
 });
 
 test("withSwappedFiles restores the file when the process gets SIGTERM", async () => {
-  const file = swapFile();
-  const body =
-    'async () => { console.log("swapped"); await new Promise((r) => setTimeout(r, 30000)); }';
-  const child = spawn(process.execPath, ["--input-type=module", "-e", childScript(file, body)], {
-    stdio: ["ignore", "pipe", "inherit"],
+  await withSwapFileAsync(async (file) => {
+    const body =
+      'async () => { console.log("swapped"); await new Promise((r) => setTimeout(r, 30000)); }';
+    const child = spawn(process.execPath, ["--input-type=module", "-e", childScript(file, body)], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    await new Promise((resolve) => child.stdout.once("data", resolve));
+    assert.equal(readFileSync(file, "utf8"), "swapped\n");
+    child.kill("SIGTERM");
+    const code = await new Promise((resolve) => child.once("exit", resolve));
+    assert.equal(code, 143);
+    assert.equal(readFileSync(file, "utf8"), "original\n");
   });
-  await new Promise((resolve) => child.stdout.once("data", resolve));
-  assert.equal(readFileSync(file, "utf8"), "swapped\n");
-  child.kill("SIGTERM");
-  const code = await new Promise((resolve) => child.once("exit", resolve));
-  assert.equal(code, 143);
-  assert.equal(readFileSync(file, "utf8"), "original\n");
 });
 
 test("swapFilesProblem refuses to start when a swapped file differs from git", () => {
   const repo = mkdtempSync(path.join(os.tmpdir(), "swap-repo-"));
-  const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
-  git("init", "-q");
-  for (const rel of SWAPPED_FILES) {
-    mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
-    writeFileSync(path.join(repo, rel), "[rendering]\n");
+  try {
+    const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+    git("init", "-q");
+    for (const rel of SWAPPED_FILES) {
+      mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+      writeFileSync(path.join(repo, rel), "[rendering]\n");
+    }
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+    assert.equal(
+      swapFilesProblem(git("status", "--porcelain", "--", ...SWAPPED_FILES).stdout),
+      null,
+    );
+    writeFileSync(path.join(repo, SWAPPED_FILES[0]), astcProjectText("[rendering]\n"));
+    const problem = swapFilesProblem(git("status", "--porcelain", "--", ...SWAPPED_FILES).stdout);
+    assert.match(problem, /sketches\/core-loop\/project\.godot differ from git/);
+    assert.doesNotMatch(problem, /export_presets/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
   }
-  git("add", ".");
-  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
-  assert.equal(swapFilesProblem(git("status", "--porcelain", "--", ...SWAPPED_FILES).stdout), null);
-  writeFileSync(path.join(repo, SWAPPED_FILES[0]), astcProjectText("[rendering]\n"));
-  const problem = swapFilesProblem(git("status", "--porcelain", "--", ...SWAPPED_FILES).stdout);
-  assert.match(problem, /sketches\/core-loop\/project\.godot differ from git/);
-  assert.doesNotMatch(problem, /export_presets/);
 });

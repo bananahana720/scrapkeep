@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 

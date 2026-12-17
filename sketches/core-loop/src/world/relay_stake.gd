@@ -224,4 +224,4 @@ func tick(delta: float) -> void:
 			_beacon_mat.albedo_color = Palette.ARC
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.ARC
-			_beacon_mat.emission_energy_multiplier = 0.85 + 0.35 * float(relay.stakes)
+			_beacon_mat.emission_energy_multiplier = FlashGuard.emit(0.85 + 0.35 * float(relay.stakes))

@@ -271,8 +271,8 @@ func _physics_process(_delta: float) -> void:
 	_windup_states = active
 
 
-func _ring_warden(warden: Node) -> void:
-	if not is_instance_valid(warden) or not warden.is_inside_tree():
+func _ring_warden(warden) -> void:
+	if not is_instance_valid(warden) or not (warden is Node) or not warden.is_inside_tree():
 		return
 	if warden.get_script() != WardenScript and not (warden.get("role") == "hull" and warden.get("boss") != null):
 		return

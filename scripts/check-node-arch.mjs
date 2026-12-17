@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { discoverRepoTestFiles, resolveTestFiles } from "./ci/node-tests.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
-import { ALL_ENV_KEYS, SERVER_ENV_KEYS, parseDotEnvKeys } from "./lib/env-registry.mjs";
+import { ALL_ENV_KEYS } from "./lib/env-registry.mjs";
 import { walkFiles } from "./lib/fs-walk.mjs";
 import { lexJsLike } from "./token-diff.mjs";
 
@@ -15,36 +15,9 @@ export const GODOT_RUNTIME_OWNERS = new Set([
 
 export const GODOT_ENV_KEYS = new Set(["GODOT_BIN", "XDG_DATA_HOME"]);
 
-export const ORCHARD_LAYER_ORDER = Object.freeze({
-  "src/orchard/simulation.js": 0,
-  "src/orchard/models.js": 1,
-  "src/orchard/scene.js": 2,
-  "src/orchard/main.js": 3,
-});
-
 const ARCH_CHECKER_SELF = "scripts/check-node-arch.mjs";
 const ENV_REGISTRY_PATH = "scripts/lib/env-registry.mjs";
-const ALL_RULES = ["N1", "N2", "N3", "N4", "N5", "N6", "N7"];
-
-export const N6_TEMP_CLEANUP_BASELINE = new Set([
-  "scripts/crash-harvest.test.mjs",
-  "scripts/far-faults.test.mjs",
-  "scripts/first-timer.test.mjs",
-  "scripts/fold-registry.test.mjs",
-  "scripts/gate/display-run.test.mjs",
-  "scripts/gate/feel-receipts.test.mjs",
-  "scripts/gate/look-receipts.test.mjs",
-  "scripts/model-audit.test.mjs",
-  "scripts/pacing-check.test.mjs",
-  "scripts/palette-gd.test.mjs",
-  "scripts/play.args.test.mjs",
-  "scripts/play.resolve.test.mjs",
-  "scripts/run-summary.test.mjs",
-  "scripts/sketch-appimage.test.mjs",
-  "scripts/sketch-export-mac.test.mjs",
-  "tests/asset-inspect.test.js",
-  "tests/sprint-close.test.js",
-]);
+const ALL_RULES = ["N1", "N2", "N3", "N5", "N6", "N7"];
 
 const N7_PKILL_EXCLUDED = new Set(["scripts/check-node-arch.mjs", ".agents/hooks/safety-gate.mjs"]);
 const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".sh", ".py"]);
@@ -53,22 +26,17 @@ const N7_BLENDER_CPU_RE = /\bcycles\.device\s*=\s*["']CPU["']/;
 
 const NON_TEST_SCAN_DIRS = [
   "scripts",
-  "server",
-  "src",
   "tools",
   "project-guide/handoff/sitting-kit",
   ".agents/hooks",
 ];
 
 const ALL_JS_SCAN_DIRS = [
-  "src",
-  "server",
   "scripts",
   "tests",
   "tools",
   "project-guide/handoff/sitting-kit",
   ".agents/hooks",
-  ".agents/skills",
 ];
 
 const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
@@ -191,113 +159,6 @@ export function scanRuleN3Source(source, relPath) {
   return findings;
 }
 
-function extractImportSpecifiers(source) {
-  const tokens = lexJsLike(source);
-  const specifiers = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (tok.kind === "IDENT" && (tok.value === "import" || tok.value === "export")) {
-      if (tok.value === "import" && tokens[i + 1]?.kind === "STRING") {
-        const spec = unquoteLiteral(tokens[i + 1].value);
-        if (spec) specifiers.push({ line: tok.line, spec });
-        continue;
-      }
-      if (
-        tok.value === "import" &&
-        tokens[i + 1]?.kind === "OP" &&
-        tokens[i + 1].value === "(" &&
-        tokens[i + 2]?.kind === "STRING"
-      ) {
-        const spec = unquoteLiteral(tokens[i + 2].value);
-        if (spec) specifiers.push({ line: tok.line, spec });
-        continue;
-      }
-      for (let j = i + 1; j < tokens.length; j++) {
-        if (tokens[j].kind === "OP" && tokens[j].value === ";") break;
-        if (tokens[j].kind === "IDENT" && tokens[j].value === "from") {
-          if (tokens[j + 1]?.kind === "STRING") {
-            const spec = unquoteLiteral(tokens[j + 1].value);
-            if (spec) specifiers.push({ line: tokens[j + 1].line, spec });
-          }
-          break;
-        }
-        if (
-          j > i + 1 &&
-          tokens[j].kind === "IDENT" &&
-          (tokens[j].value === "import" || tokens[j].value === "export")
-        ) {
-          break;
-        }
-      }
-    }
-  }
-  return specifiers;
-}
-
-function classifyWebBoundary(relPath) {
-  if (relPath.startsWith("src/orchard/")) return "orchard";
-  if (relPath.startsWith("src/")) return "yard";
-  if (relPath.startsWith("server/")) return "server";
-  if (relPath.startsWith("sketches/")) return "sketches";
-  return "other";
-}
-
-export function scanRuleN4Source(source, relPath) {
-  const normalized = relPath.split(path.sep).join("/");
-  const sourceZone = classifyWebBoundary(normalized);
-  if (sourceZone !== "yard" && sourceZone !== "orchard" && sourceZone !== "server") return [];
-  const findings = [];
-  for (const { line, spec } of extractImportSpecifiers(source)) {
-    if (!spec.startsWith(".") && !spec.startsWith("/")) {
-      if (spec.startsWith("sketches/")) {
-        findings.push({
-          rule: "N4",
-          file: normalized,
-          line,
-          token: spec,
-          detail: `${sourceZone} must not import from sketches/* (${spec})`,
-        });
-      }
-      continue;
-    }
-    const target = spec.startsWith("/")
-      ? spec.slice(1)
-      : path.posix.normalize(path.posix.join(path.posix.dirname(normalized), spec));
-    const targetZone = classifyWebBoundary(target);
-    const isDevBrowserHarness =
-      (normalized === "src/main.js" && target === "tests/browser-runner.js") ||
-      (normalized === "src/orchard/main.js" && target === "tests/orchard-browser-runner.js");
-    if (targetZone !== sourceZone && !isDevBrowserHarness) {
-      findings.push({
-        rule: "N4",
-        file: normalized,
-        line,
-        token: spec,
-        detail: `cross-boundary import from ${sourceZone} to ${targetZone} (${target})`,
-      });
-      continue;
-    }
-    if (
-      sourceZone === "orchard" &&
-      Object.hasOwn(ORCHARD_LAYER_ORDER, normalized) &&
-      Object.hasOwn(ORCHARD_LAYER_ORDER, target)
-    ) {
-      const sourceRank = ORCHARD_LAYER_ORDER[normalized];
-      const targetRank = ORCHARD_LAYER_ORDER[target];
-      if (targetRank >= sourceRank) {
-        findings.push({
-          rule: "N4",
-          file: normalized,
-          line,
-          token: spec,
-          detail: `Orchard DAG violation: ${normalized} (layer ${sourceRank}) cannot import ${target} (layer ${targetRank})`,
-        });
-      }
-    }
-  }
-  return findings;
-}
-
 export function extractProcessEnvReads(source) {
   const tokens = lexJsLike(source);
   const reads = [];
@@ -325,52 +186,10 @@ export function extractProcessEnvReads(source) {
 
 export function scanRuleN5(root = REPO_ROOT, files = collectAllJsFiles(root)) {
   const findings = [];
-  const serverKeySet = new Set(SERVER_ENV_KEYS);
-  const dotEnvPath = path.join(root, ".env.example");
-  if (existsSync(dotEnvPath)) {
-    const dotEnvKeys = parseDotEnvKeys(readFileSync(dotEnvPath, "utf8"));
-    const dotEnvSet = new Set(dotEnvKeys);
-    for (const key of dotEnvKeys) {
-      if (!serverKeySet.has(key)) {
-        findings.push({
-          rule: "N5",
-          file: ".env.example",
-          line: 1,
-          token: key,
-          detail: `.env.example declares ${key}, which is missing from SERVER_ENV_KEYS in scripts/lib/env-registry.mjs`,
-        });
-      }
-    }
-    for (const key of SERVER_ENV_KEYS) {
-      if (!dotEnvSet.has(key)) {
-        findings.push({
-          rule: "N5",
-          file: ".env.example",
-          line: 1,
-          token: key,
-          detail: `SERVER_ENV_KEYS declares ${key}, which is missing from .env.example`,
-        });
-      }
-    }
-  }
-
-  const seenServerReads = new Set();
   for (const relPath of files) {
     const source = readFileSync(path.join(root, relPath), "utf8");
-    const isServer = relPath.startsWith("server/");
     for (const { line, key } of extractProcessEnvReads(source)) {
-      if (isServer) {
-        seenServerReads.add(key);
-        if (!serverKeySet.has(key)) {
-          findings.push({
-            rule: "N5",
-            file: relPath,
-            line,
-            token: key,
-            detail: `server/ reads undeclared process.env.${key} (add to .env.example and SERVER_ENV_KEYS)`,
-          });
-        }
-      } else if (!ALL_ENV_KEYS.has(key)) {
+      if (!ALL_ENV_KEYS.has(key)) {
         findings.push({
           rule: "N5",
           file: relPath,
@@ -381,31 +200,15 @@ export function scanRuleN5(root = REPO_ROOT, files = collectAllJsFiles(root)) {
       }
     }
   }
-
-  const hasServerFiles = files.some((rel) => rel.startsWith("server/"));
-  if (hasServerFiles) {
-    for (const key of SERVER_ENV_KEYS) {
-      if (!seenServerReads.has(key)) {
-        findings.push({
-          rule: "N5",
-          file: ".env.example",
-          line: 1,
-          token: key,
-          detail: `.env.example / SERVER_ENV_KEYS declares ${key}, which is never read in server/`,
-        });
-      }
-    }
-  }
-
   return findings;
 }
 
-export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BASELINE) {
+export function scanRuleN6Source(source, relPath) {
   const normalized = relPath.split(path.sep).join("/");
-  if (!isTestFileName(normalized) || baseline.has(normalized)) return [];
+  if (!isTestFileName(normalized)) return [];
   const mkdtempMatch = /\bmkdtemp(?:Sync)?\s*\(/.exec(source);
-  if (!mkdtempMatch) return [];
-  if (/\bfinally\s*\{/.test(source)) return [];
+  const offends = Boolean(mkdtempMatch) && !/\bfinally\s*\{/.test(source);
+  if (!offends) return [];
   const line = source.slice(0, mkdtempMatch.index).split("\n").length;
   return [
     {
@@ -416,6 +219,16 @@ export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BAS
       detail: "Node test calls mkdtemp/mkdtempSync without a finally block to clean up temp dirs",
     },
   ];
+}
+
+export function scanRuleN6(root = REPO_ROOT, files = collectAllJsFiles(root)) {
+  const findings = [];
+  for (const relPath of files) {
+    if (!isTestFileName(relPath)) continue;
+    const source = readFileSync(path.join(root, relPath), "utf8");
+    findings.push(...scanRuleN6Source(source, relPath));
+  }
+  return findings;
 }
 
 export function scanRuleN7Source(source, relPath) {
@@ -534,24 +347,12 @@ export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
     }
   }
 
-  if (ruleSet.has("N4")) {
-    for (const relPath of nonTestJsFiles) {
-      if (!relPath.startsWith("src/") && !relPath.startsWith("server/")) continue;
-      const source = readFileSync(path.join(root, relPath), "utf8");
-      findings.push(...scanRuleN4Source(source, relPath));
-    }
-  }
-
   if (ruleSet.has("N5")) {
     findings.push(...scanRuleN5(root, allJsFiles));
   }
 
   if (ruleSet.has("N6")) {
-    for (const relPath of allJsFiles) {
-      if (!isTestFileName(relPath)) continue;
-      const source = readFileSync(path.join(root, relPath), "utf8");
-      findings.push(...scanRuleN6Source(source, relPath));
-    }
+    findings.push(...scanRuleN6(root, allJsFiles));
   }
 
   if (ruleSet.has("N7")) {
@@ -575,7 +376,7 @@ if (isMain(import.meta.url)) {
     process.exitCode = 1;
   } else {
     console.log(
-      `Node architecture checks passed: ${checkedFiles} JS/MJS files (N1, N2, N3, N4, N5, N6, N7).`,
+      `Node architecture checks passed: ${checkedFiles} JS/MJS files (N1, N2, N3, N5, N6, N7).`,
     );
   }
 }

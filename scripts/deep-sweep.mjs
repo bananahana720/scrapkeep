@@ -24,7 +24,7 @@ export function parseFuncs(text) {
     const indent = head[1].length;
     let sig = lines[i];
     let j = i;
-    while (!/\)\s*(->\s*[\w\[\], .]+)?\s*:\s*(#.*)?$/.test(strip(sig)) && j + 1 < lines.length)
+    while (!/\)\s*(->\s*[\w[\], .]+)?\s*:\s*(#.*)?$/.test(strip(sig)) && j + 1 < lines.length)
       sig += " " + lines[++j].trim();
     const inside = sig.slice(sig.indexOf("(") + 1, sig.lastIndexOf(")"));
     const params = splitTop(inside)
@@ -157,7 +157,7 @@ function defaultBase(head) {
   return parents[1];
 }
 
-export function sweep({ base, head, read, diff, listSrc, linesAt }) {
+export function sweep({ base, read, diff, listSrc, linesAt }) {
   const added = addedLines(diff);
   const findings = [];
   const add = (rule, file, item) => findings.push({ rule, path: file, ...item });

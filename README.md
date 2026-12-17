@@ -1,25 +1,19 @@
 # Scrapkeep
 
-Scrapkeep is a 3D physics-rolling roguelite built in Godot 4.7.2 + Jolt at `sketches/core-loop`, spanning three worlds (the Spillway, the Dig, and the Highdraft).
+3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`).
 
-See [AGENTS.md](AGENTS.md) for domain guidelines and verification rules.
+See [AGENTS.md](AGENTS.md) for domain judgment rules and verification guidelines.
 
-## Quick commands
-
-```bash
-npm run worktree:deps                         # link node_modules in a fresh worktree
-npm run sketch:lint                           # GDScript lint, layer & word-budget checks
-npm run sketch:fast -- --base main --shuffle  # diff-scoped Godot tests + lint + docs
-npm run check:docs                            # markdown links, rules, and hooks
-npm run check:project                         # repo metadata, links, and Node arch checks
-npm test                                      # Node toolchain tests
-```
-
-## Preserved browser proofs
-
-Earlier browser proofs (`/` and `/orchard.html`, under `src/` and `public/`) remain preserved as separate reference proofs and do not qualify the native Godot game:
+## Commands
 
 ```bash
-npm run dev     # local Vite dev server
-npm run verify  # browser proof build and test suite
+npm run worktree:deps                                  # link node_modules in a fresh worktree
+npm run sketch:lint                                    # GDScript lint, layer & word checks
+npm run sketch:fast -- --base main --shuffle           # diff-scoped Godot tests + lint + docs
+npm run dev:console -- recipe combat-visual-check      # drawn combat/HUD/FlashGuard visual check
+npm run gauntlet:eyes                                  # rendered visual gauntlet
+npm run sketch:ui-audit                                # UI/playtest findings ledger check
+npm run check:docs                                     # markdown links, agents, and handoff checks
+npm run check:project                                  # metadata, links & Node arch checks
+npm test                                               # Node toolchain tests
 ```

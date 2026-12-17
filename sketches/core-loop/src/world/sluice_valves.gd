@@ -4,6 +4,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -377,18 +378,18 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 				mat.albedo_color = Palette.ARC
 				mat.emission_enabled = true
 				mat.emission = Palette.ARC
-				mat.emission_energy_multiplier = 1.3
+				mat.emission_energy_multiplier = FlashGuard.emit(1.3)
 			"warning":
 				var wave := 1.0 if calm else 0.5 + 0.5 * sin(clock * TAU * 2.0)
 				mat.albedo_color = Palette.HAZARD
 				mat.emission_enabled = true
 				mat.emission = Palette.HAZARD
-				mat.emission_energy_multiplier = 1.6
+				mat.emission_energy_multiplier = FlashGuard.emit(1.6)
 			"surging":
 				mat.albedo_color = Palette.HAZARD
 				mat.emission_enabled = true
 				mat.emission = Palette.HAZARD
-				mat.emission_energy_multiplier = 2.4
+				mat.emission_energy_multiplier = FlashGuard.emit(2.4)
 			"draining":
 				mat.albedo_color = Palette.AMBER
 				mat.emission_enabled = true
@@ -398,7 +399,7 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 				mat.albedo_color = Palette.AMBER.darkened(0.4)
 				mat.emission_enabled = true
 				mat.emission = Palette.AMBER
-				mat.emission_energy_multiplier = 0.25 + 0.55 * clampf(1.0 - float(v["charge_left"]) / maxf(0.1, float(v["charge"])), 0.0, 1.0)
+				mat.emission_energy_multiplier = FlashGuard.emit(0.25 + 0.55 * clampf(1.0 - float(v["charge_left"]) / maxf(0.1, float(v["charge"])), 0.0, 1.0))
 
 
 func _build_water_sheet(lane_from: Vector3, dir: Vector3, length: float, half_width: float) -> MeshInstance3D:

@@ -3,7 +3,7 @@ extends Node3D
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -126,8 +126,28 @@ static func _make_parts() -> Dictionary:
 		"copper": _metal(Palette.COPPER),
 		"brass": _metal(Palette.BRASS),
 		"lamp": _glow(Palette.ARC),
-		"ring": _glow(Color(Palette.ARC, 0.5)),
+		"ring": _ring_material(Color(Palette.ARC, 0.5)),
 	}
+
+
+static func _ring_material(color: Color) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float energy = 1.0;
+instance uniform float fade_alpha = 1.0;
+void fragment() {
+	ALBEDO = tint.rgb * energy;
+	ALPHA = clamp(tint.a * fade_alpha, 0.0, 1.0);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("tint", color)
+	m.set_shader_parameter("energy", FlashGuard.emit(2.5))
+	return m
 
 
 static func _metal(color: Color) -> StandardMaterial3D:
@@ -139,7 +159,7 @@ static func _glow(color: Color) -> StandardMaterial3D:
 	m.albedo_color = color
 	m.emission_enabled = true
 	m.emission = Color(color, 1.0)
-	m.emission_energy_multiplier = 2.5
+	m.emission_energy_multiplier = FlashGuard.emit(2.5)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if color.a < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
@@ -161,11 +181,11 @@ func _process(delta: float) -> void:
 			_ring.visible = false
 		elif calm:
 			_ring.scale = Vector3.ONE * 1.15
-			_ring.transparency = 0.45
+			_ring.set_instance_shader_parameter("fade_alpha", 0.55)
 		else:
 			var pulse := fmod(_age, period * 2.0) / (period * 2.0)
 			_ring.scale = Vector3.ONE * lerpf(0.4, 2.2, pulse)
-			_ring.transparency = FlashGuard.alpha(pulse)
+			_ring.set_instance_shader_parameter("fade_alpha", 1.0 - FlashGuard.alpha(pulse))
 
 
 func _physics_process(_delta: float) -> void:

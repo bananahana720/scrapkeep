@@ -9,7 +9,7 @@ const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const FRAME := 1.0 / 60.0

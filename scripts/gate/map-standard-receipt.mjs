@@ -321,7 +321,7 @@ function readSnagReceipt(file) {
   try {
     return JSON.parse(readFileSync(file, "utf8"));
   } catch (e) {
-    throw new Error(`cannot parse --snag-receipt JSON (${file}): ${e?.message ?? e}`);
+    throw new Error(`cannot parse --snag-receipt JSON (${file}): ${e?.message ?? e}`, { cause: e });
   }
 }
 

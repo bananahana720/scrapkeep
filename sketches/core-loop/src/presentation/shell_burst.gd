@@ -1,7 +1,7 @@
 extends MeshInstance3D
 
 const Metal := preload("res://src/core/craft_prop_meshes.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Density := preload("res://src/presentation/density.gd")
 const SHADER := preload("res://assets/shaders/shell_burst.gdshader")
 const CARDS := 26

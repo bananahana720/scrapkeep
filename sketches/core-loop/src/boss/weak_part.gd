@@ -115,7 +115,7 @@ static func _mat(color: Color, energy := 0.0, roughness := 0.58, metallic := 0.2
 	if energy > 0.0:
 		material.emission_enabled = true
 		material.emission = color
-		material.emission_energy_multiplier = energy
+		material.emission_energy_multiplier = FlashGuard.emit(energy)
 	return material
 
 
@@ -294,9 +294,9 @@ func set_state(value: int) -> void:
 	_cavity_material.albedo_color = CAVITY.darkened(0.55) if is_broken else CAVITY
 	for fmat in _frame_materials:
 		fmat.albedo_color = BORDER.darkened(0.45) if is_broken else BORDER
-	_notch_material.emission_energy_multiplier = NOTCH_ENERGY if is_open else 0.0
+	_notch_material.emission_energy_multiplier = FlashGuard.emit(NOTCH_ENERGY if is_open else 0.0)
 	if _core_material != null:
-		_core_material.emission_energy_multiplier = (NOTCH_ENERGY * 1.25) if is_open else 0.0
+		_core_material.emission_energy_multiplier = FlashGuard.emit((NOTCH_ENERGY * 1.25) if is_open else 0.0)
 	if is_open:
 		_pose_shutters(SHUTTER_OPEN_RAD)
 	elif is_broken:

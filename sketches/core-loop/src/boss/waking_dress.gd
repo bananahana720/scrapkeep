@@ -1,6 +1,7 @@
 extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const WakingBurrow := preload("res://src/boss/waking_burrow.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -167,7 +168,7 @@ static func _enforce_guard1_materials(root: Node) -> void:
 				updated.albedo_color = Palette.ANCIENT
 				updated.emission_enabled = true
 				updated.emission = Palette.ANCIENT
-				updated.emission_energy_multiplier = maxf(mat.emission_energy_multiplier, 2.4)
+				updated.emission_energy_multiplier = FlashGuard.emit(maxf(mat.emission_energy_multiplier, 2.4))
 				view.set_surface_override_material(s, updated)
 			elif brass_like or mat_name == "ancient_enamel" or String(view.name).begins_with("BellHousing"):
 				var updated := EnemyBossCraft.waking_enamel_material(mat, brass_like)

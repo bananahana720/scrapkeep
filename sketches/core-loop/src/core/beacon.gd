@@ -80,7 +80,7 @@ func setup() -> void:
 		mast.mesh = _mast_mesh()
 		mast.material_override = _mast_material()
 		mast.position = Vector3.UP * MAST_HEIGHT * 0.5
-		mast.transparency = 1.0
+		mast.visible = false
 		mast.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mast)
 		_mast_proxy = mast

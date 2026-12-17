@@ -30,12 +30,7 @@ const contentCases = [
   {
     name: "tooling-no-build for scripts, tests, package.json scripts and docs",
     baseFiles: { "package.json": packageJson() },
-    paths: [
-      "scripts/check-scope.mjs",
-      "tests/check-scope.test.js",
-      "package.json",
-      "CONTRIBUTING.md",
-    ],
+    paths: ["scripts/check-scope.mjs", "tests/check-scope.test.js", "package.json", "README.md"],
     contents: {
       "package.json": packageJson({
         scripts: {
@@ -86,6 +81,14 @@ const contentCases = [
     status: 0,
   },
   {
+    name: "native Godot files under sketches/core-loop/ are refused under --no-build",
+    paths: ["sketches/core-loop/src/combat/chaser.gd", "sketches/core-loop/project.godot"],
+    scope: "native",
+    commands: ["npm run sketch:fast"],
+    noBuild: true,
+    status: 1,
+  },
+  {
     name: "tooling-no-build alongside configuration and docs",
     paths: [
       "GEMINI.md",
@@ -101,7 +104,7 @@ const contentCases = [
       "npm test",
       "npm run check:docs",
       "npm run check:project",
-      "scenario review of the changed instructions or configuration against ORCHESTRATOR.md and AGENTS.md",
+      "scenario review of the changed instructions or configuration against AGENTS.md",
     ],
     noBuild: true,
     status: 0,

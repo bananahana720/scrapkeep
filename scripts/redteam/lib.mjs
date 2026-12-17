@@ -103,13 +103,13 @@ export function planWave({
   }
   for (let i = 0; i < (persona ? 0 : count); i++) {
     const k = (wave * count + i) % (PERSONAS.length * PILOTS.length);
-    const persona = PERSONAS[k % PERSONAS.length];
-    jobs.push(botJob(persona, PILOTS[k % PILOTS.length], seed(wave, i), quick));
+    const chosen = PERSONAS[k % PERSONAS.length];
+    jobs.push(botJob(chosen, PILOTS[k % PILOTS.length], seed(wave, i), quick));
   }
   for (const [i, c] of carry.entries()) {
-    const persona = PERSONAS.find((p) => p.id === c.persona);
-    if (!persona || !PILOTS.includes(c.pilot)) continue;
-    const job = botJob(persona, c.pilot, c.seed, quick);
+    const chosen = PERSONAS.find((p) => p.id === c.persona);
+    if (!chosen || !PILOTS.includes(c.pilot)) continue;
+    const job = botJob(chosen, c.pilot, c.seed, quick);
     job.id = "carry-" + i + "-" + job.id;
     job.carry = c.title;
     jobs.push(job);
@@ -342,7 +342,7 @@ export function grade(results, extras = {}) {
         r,
         `exit ${r.exit}, ${row ? "row written" : "no bots.ndjson row"}`,
       );
-    for (const e of r.errors.filter((e) => e.script)) {
+    for (const e of r.errors.filter((err) => err.script)) {
       add(
         finding(
           "major",
@@ -355,7 +355,7 @@ export function grade(results, extras = {}) {
         `${e.count}x`,
       );
     }
-    for (const e of r.errors.filter((e) => !e.script)) {
+    for (const e of r.errors.filter((err) => !err.script)) {
       add(
         finding(
           "minor",

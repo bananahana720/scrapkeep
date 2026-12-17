@@ -161,9 +161,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 			_boots = RatStride.new(_mesh, part.boot, mi)
 		if part.body >= 0:
 			mi.set_surface_override_material(part.body, arch_body)
-			register_shader_instance(mi)
-		elif mi.mesh != null and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) is ShaderMaterial:
-			register_shader_instance(mi)
+	sync_shader_instances(true)
 
 
 func reset_for_pool() -> void:
@@ -858,7 +856,7 @@ func _paint_cue() -> void:
 	var swing := 1.0
 	if String(EventKinds.state_row(row).get("motion", "none")) == "pulse":
 		swing += PULSE_DEPTH * sin(TAU * PULSE_HZ * _cue_clock)
-	var energy := PLATE_GLOW_LIVE * swing
+	var energy := FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, emit_c, energy)
 	if _material != null:
 		if not _material.emission_enabled:

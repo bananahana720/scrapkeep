@@ -24,14 +24,18 @@ func _run() -> void:
 	node.free()
 	var row := {"resource": packed}
 	var card := view._take_card(row, "test_trail")
-	for stale in [1.0, 0.6]:
+	for stale in [0.0, 0.4]:
 		for mesh in card.meshes:
-			mesh.transparency = stale
+			mesh.visible = false
+		for entry in card.mats:
+			(entry["mat"] as StandardMaterial3D).albedo_color.a = stale
 		view._retire(card)
 		var reused := view._take_card(row, "test_trail")
 		t.check("trail reuses the same card", reused.node == card.node)
 		for mesh in reused.meshes:
-			t.near("reused card clears transparency before next frame", mesh.transparency, 0.0)
+			t.check("reused card restores visibility without GeometryInstance3D.transparency", mesh.visible and mesh.transparency == 0.0)
+		for entry in reused.mats:
+			t.near("reused card restores material alpha before next frame", (entry["mat"] as StandardMaterial3D).albedo_color.a, float(entry["base_alpha"]))
 		card = reused
 	view.free()
 	quit(t.verdict())

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -14,12 +15,15 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  MANIFEST_REL,
   ROWS,
   brokeRule,
   buildReceipt,
   cfgRules,
+  checkDrift,
   coveredFiles,
   findJar,
+  formatDriftReport,
   parseTlc,
   readModelSync,
   syncCommit,
@@ -203,7 +207,7 @@ test("the covered files are every source file the coverage page cites", () => {
     ),
     ["sketches/core-loop/src/build/build.gd", "sketches/core-loop/src/core/flow.gd"],
   );
-  const page = (row) => readModelSync(REPO_ROOT, row, ROWS[row]).files;
+  const page = (id) => readModelSync(REPO_ROOT, id).files;
   for (const f of [
     "core/flow.gd",
     "core/run_state.gd",
@@ -289,8 +293,9 @@ test("the rewards receipt checks the old-key route and two games, fails on a bre
 });
 
 test("a code config with fewer distinct states than its pin is a miss, and every code config carries a pin", () => {
-  for (const row of Object.values(ROWS))
-    for (const r of row.real) assert.ok(Number.isInteger(r.minStates) && r.minStates > 0, r.cfg);
+  for (const specRow of Object.values(ROWS))
+    for (const r of specRow.real)
+      assert.ok(Number.isInteger(r.minStates) && r.minStates > 0, r.cfg);
   const rw = ROWS["rewards-banked-once"];
   const plants = rw.plants.map((p) => ({
     ...p,
@@ -391,41 +396,41 @@ test("the flood row checks the step past the live time and no longer names PF-2 
 });
 
 function checkRow(id, { rules, files }) {
-  const row = ROWS[id];
-  for (const r of row.real) {
+  const specRow = ROWS[id];
+  for (const r of specRow.real) {
     const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
     assert.equal(parsed.outcome, "clean", r.cfg);
     assert.equal(parsed.distinct, r.minStates, r.cfg);
   }
-  assert.deepEqual([...new Set(row.plants.map((p) => p.rule))].sort(), rules);
-  const plants = row.plants.map((p) => ({
+  assert.deepEqual([...new Set(specRow.plants.map((p) => p.rule))].sort(), rules);
+  const plants = specRow.plants.map((p) => ({
     ...p,
     rules: cfg(p.cfg),
     parsed: parseTlc(fixture(p.cfg.replace(".cfg", ""))),
   }));
   for (const p of plants)
     assert.equal(brokeRule(p.parsed, p.rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
-  const real = row.real.map((r) => ({
+  const real = specRow.real.map((r) => ({
     ...r,
     parsed: parseTlc(fixture(r.cfg.replace(".cfg", ""))),
   }));
-  const held = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: row.gaps });
+  const held = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: specRow.gaps });
   assert.equal(held.pass, true);
   const broken = buildReceipt({
     head: HEAD,
     real: [{ ...real[0], parsed: plants[0].parsed }, ...real.slice(1)],
     plants,
     drift: synced,
-    gaps: row.gaps,
+    gaps: specRow.gaps,
   });
   assert.equal(broken.pass, false);
-  const covered = readModelSync(REPO_ROOT, id, row).files;
+  const covered = readModelSync(REPO_ROOT, id).files;
   for (const f of files) assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
-  return { row, held };
+  return { row: specRow, held };
 }
 
 test("the yard lock row runs the full played game and the storeless flow now that P7 closed YL-1 and YL-2", () => {
-  const { row, held } = checkRow("yard-lock-safe", {
+  const { row: ylRow, held } = checkRow("yard-lock-safe", {
     rules: [
       "LockAlwaysOpens",
       "NoLockInWardenFight",
@@ -448,15 +453,15 @@ test("the yard lock row runs the full played game and the storeless flow now tha
     ],
   });
   assert.deepEqual(
-    row.real.map((r) => r.cfg),
+    ylRow.real.map((r) => r.cfg),
     ["yardlock-today.cfg", "yardlock-today-nostore.cfg"],
   );
-  for (const r of row.real)
+  for (const r of ylRow.real)
     assert.ok(cfg(r.cfg).properties.includes("LockAlwaysOpens"), `${r.cfg} checks LockAlwaysOpens`);
   assert.ok(cfg("yardlock-today-nostore.cfg").invariants.includes("NoLockInWardenFight"));
-  assert.ok(row.plants.some((p) => p.cfg === "yardlock-broken-lockedyields.cfg"));
-  assert.ok(row.plants.some((p) => p.cfg === "yardlock-broken-deadspends.cfg"));
-  assert.ok(row.gaps.every((g) => !/YL-1|YL-2/.test(g)));
+  assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-lockedyields.cfg"));
+  assert.ok(ylRow.plants.some((p) => p.cfg === "yardlock-broken-deadspends.cfg"));
+  assert.ok(ylRow.gaps.every((g) => !/YL-1|YL-2/.test(g)));
   assert.equal(parseTlc(fixture("yardlock-today-ranged")).outcome, "clean");
   assert.match(held.measured, /yardlock-today: no break in 146,341 distinct states/);
   assert.match(held.measured, /yardlock-broken-lockedyields broke NoLockInWardenFight/);
@@ -464,12 +469,12 @@ test("the yard lock row runs the full played game and the storeless flow now tha
 });
 
 test("the earned save row runs the two-refusal and sustained-refusal tables now that P9 closed ES-2 and ES-3", () => {
-  const { row, held } = checkRow("earned-save-safe", {
+  const { row: esRow, held } = checkRow("earned-save-safe", {
     rules: ["SaveOnce"],
     files: ["core/flow.gd", "core/run_state.gd", "core/run_store.gd", "core/safe_store.gd"],
   });
   assert.deepEqual(
-    row.real.map((r) => r.cfg),
+    esRow.real.map((r) => r.cfg),
     [
       "earnedsave-today.cfg",
       "earnedsave-today-inprocess.cfg",
@@ -477,11 +482,11 @@ test("the earned save row runs the two-refusal and sustained-refusal tables now 
       "earnedsave-today-sustained.cfg",
     ],
   );
-  assert.ok(row.plants.some((p) => p.cfg === "earnedsave-broken-spendowed.cfg"));
-  assert.ok(row.plants.some((p) => p.cfg === "earnedsave-broken-clearflush.cfg"));
-  assert.ok(row.plants.some((p) => p.cfg === "earnedsave-broken-newrunflush.cfg"));
-  assert.ok(row.gaps.every((g) => !/ES-2|ES-3/.test(g)));
-  assert.ok(row.gaps.some((g) => /crash/.test(g)) && row.gaps.some((g) => /allfail/.test(g)));
+  assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-spendowed.cfg"));
+  assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-clearflush.cfg"));
+  assert.ok(esRow.plants.some((p) => p.cfg === "earnedsave-broken-newrunflush.cfg"));
+  assert.ok(esRow.gaps.every((g) => !/ES-2|ES-3/.test(g)));
+  assert.ok(esRow.gaps.some((g) => /crash/.test(g)) && esRow.gaps.some((g) => /allfail/.test(g)));
   assert.match(
     fixture("earnedsave-broken-clearflush"),
     /last = "ClearRefused"[\s\S]*last = "Quit"/,
@@ -497,7 +502,7 @@ test("the earned save row runs the two-refusal and sustained-refusal tables now 
 });
 
 test("the deferred effects row holds on the code and every plant breaks its rule", () => {
-  const { row, held } = checkRow("deferred-effects-safe", {
+  const { row: defRow, held } = checkRow("deferred-effects-safe", {
     rules: ["NoEchoAcrossAttempt", "ProcDepthOne", "ShotBitsCap"],
     files: [
       "combat/combat.gd",
@@ -507,10 +512,28 @@ test("the deferred effects row holds on the code and every plant breaks its rule
       "build/shot_bits.gd",
     ],
   });
-  assert.equal(row.plants.length, 24);
+  assert.equal(defRow.plants.length, 24);
   assert.match(held.measured, /deferred-today: no break in 9,955,877 distinct states/);
   assert.match(held.measured, /deferred-broken-ungated broke NoEchoAcrossAttempt/);
   assert.match(held.measured, /deferred-broken-nestproc broke ProcDepthOne/);
+});
+
+test("the economy transaction row holds on live TLC and every planted mutant breaks its rule", () => {
+  const { row: econRow, held } = checkRow("economy-transaction-safe", {
+    rules: [
+      "ContractAtMostOnce",
+      "EntranceDocRoundTrip",
+      "NoInfiniteArbitrage",
+      "NonNegativeBalances",
+      "RewindRestoresContracts",
+      "RewindRestoresRng",
+    ],
+    files: ["build/fabricators.gd", "build/shop.gd", "core/run_state.gd", "world/trade_pockets.gd"],
+  });
+  assert.equal(econRow.plants.length, 6);
+  assert.match(held.measured, /economy-today: no break in 2,154,670 distinct states/);
+  assert.match(held.measured, /economy-broken-contract-rewind broke RewindRestoresContracts/);
+  assert.match(held.measured, /economy-broken-rng-rewind broke RewindRestoresRng/);
 });
 
 test("the sound arbiter row's pin and plants match captured TLC output, and its page covers the code it models", () => {
@@ -687,39 +710,134 @@ test("all rewards fixtures (including rewards-today-two-lost 19,042,013 pin and 
   for (const p of plants) {
     assert.equal(brokeRule(p.parsed, p.rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
   }
-  const receipt = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: rw.gaps });
-  assert.equal(receipt.pass, true);
-  assert.equal(receipt.plant_caught, true);
-  assert.match(receipt.measured, /19,042,013 distinct states/);
+  const built = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: rw.gaps });
+  assert.equal(built.pass, true);
+  assert.equal(built.plant_caught, true);
+  assert.match(built.measured, /19,042,013 distinct states/);
 });
 
-test("syncMovesWithoutFixtures fails when a coverage sync line moves without a fixture change", () => {
-  const cov = ".agents/skills/scrapkeep-verify-formal/references/rewards-coverage.md";
-  const baseText = "Notes\n\nSync commit: 1111111\n";
-  const movedText = "Notes\n\nSync commit: 2222222\n";
-  const proseText = "Updated prose\n\nSync commit: 1111111\n";
+test("syncMovesWithoutFixtures reads sync-manifest.json and fails when a sync SHA moves without a fixture", () => {
+  const baseManifest = JSON.stringify({
+    "rewards-banked-once": {
+      spec: "Rewards.tla",
+      sync: "1111111111111111111111111111111111111111",
+      files: ["sketches/core-loop/src/core/progress.gd"],
+    },
+  });
+  const movedManifest = JSON.stringify({
+    "rewards-banked-once": {
+      spec: "Rewards.tla",
+      sync: "2222222222222222222222222222222222222222",
+      files: ["sketches/core-loop/src/core/progress.gd"],
+    },
+  });
+  const filesOnlyManifest = JSON.stringify({
+    "rewards-banked-once": {
+      spec: "Rewards.tla",
+      sync: "1111111111111111111111111111111111111111",
+      files: ["sketches/core-loop/src/core/progress.gd", "sketches/core-loop/src/core/profile.gd"],
+    },
+  });
 
   const syncOnly = syncMovesWithoutFixtures({
-    changedPaths: [cov],
-    readBase: () => baseText,
-    readHead: () => movedText,
+    changedPaths: [MANIFEST_REL],
+    readBase: () => baseManifest,
+    readHead: () => movedManifest,
   });
-  assert.equal(syncOnly.ok, false, "sync-only edit fails");
-  assert.deepEqual(syncOnly.unbacked, [cov]);
+  assert.equal(syncOnly.ok, false, "sync-only manifest edit fails");
+  assert.deepEqual(syncOnly.unbacked, [`${MANIFEST_REL}#rewards-banked-once`]);
 
-  const proseOnly = syncMovesWithoutFixtures({
-    changedPaths: [cov],
-    readBase: () => baseText,
-    readHead: () => proseText,
+  const filesOnly = syncMovesWithoutFixtures({
+    changedPaths: [MANIFEST_REL],
+    readBase: () => baseManifest,
+    readHead: () => filesOnlyManifest,
   });
-  assert.equal(proseOnly.ok, true, "prose-only edit passes");
+  assert.equal(filesOnly.ok, true, "non-sync manifest edit passes");
 
   const withFixture = syncMovesWithoutFixtures({
-    changedPaths: [cov, "scripts/gate/fixtures/tlc/rewards-today-two-lost.out"],
-    readBase: () => baseText,
-    readHead: () => movedText,
+    changedPaths: [MANIFEST_REL, "scripts/gate/fixtures/tlc/rewards-today-two-lost.out"],
+    readBase: () => baseManifest,
+    readHead: () => movedManifest,
   });
   assert.equal(withFixture.ok, true, "sync move backed by a fixture passes");
+});
+
+test("checkDrift and --check-drift CLI catch a drifted file (exit 1) and pass when synced (exit 0)", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-drift-cli-"));
+  try {
+    const manifestDir = path.join(tmp, "sketches", "core-loop", "formal");
+    const srcDir = path.join(tmp, "sketches", "core-loop", "src", "core");
+    mkdirSync(manifestDir, { recursive: true });
+    mkdirSync(srcDir, { recursive: true });
+    const trackedFile = "sketches/core-loop/src/core/run_state.gd";
+    writeFileSync(path.join(tmp, trackedFile), "var cogs := 0\n");
+
+    const runGit = (args) => {
+      const r = spawnSync("git", args, { cwd: tmp, encoding: "utf8" });
+      assert.equal(r.status, 0, `git ${args.join(" ")} failed: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    runGit(["init", "-q"]);
+    runGit(["config", "user.email", "test@example.com"]);
+    runGit(["config", "user.name", "Test"]);
+    runGit(["add", "."]);
+    runGit(["commit", "-q", "-m", "init"]);
+    const baseSha = runGit(["rev-parse", "HEAD"]);
+
+    writeFileSync(
+      path.join(manifestDir, "sync-manifest.json"),
+      JSON.stringify(
+        {
+          "economy-transaction-safe": {
+            spec: "EconomyTransaction.tla",
+            sync: baseSha,
+            files: [trackedFile],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    runGit(["add", "."]);
+    runGit(["commit", "-q", "-m", "add manifest"]);
+
+    const syncedReport = checkDrift({
+      root: tmp,
+      rows: { "economy-transaction-safe": ROWS["economy-transaction-safe"] },
+    });
+    assert.equal(syncedReport.ok, true);
+    assert.equal(syncedReport.synced, 1);
+    assert.equal(syncedReport.drifted_count, 0);
+    assert.match(formatDriftReport(syncedReport), /^model-drift CLEAN: 1\/1 synced/);
+
+    const cliScript = path.join(REPO_ROOT, "scripts", "gate", "model-receipts.mjs");
+    const cliSynced = spawnSync(
+      process.execPath,
+      [cliScript, "--check-drift", "--row", "economy-transaction-safe", "--json"],
+      { cwd: tmp, encoding: "utf8" },
+    );
+    assert.equal(cliSynced.status, 0, cliSynced.stderr);
+    const syncedJson = JSON.parse(cliSynced.stdout);
+    assert.equal(syncedJson.ok, true);
+    assert.equal(syncedJson.drifted_count, 0);
+
+    writeFileSync(path.join(tmp, trackedFile), "var cogs := 10\n");
+    runGit(["add", "."]);
+    runGit(["commit", "-q", "-m", "drift run_state"]);
+
+    const cliDrifted = spawnSync(
+      process.execPath,
+      [cliScript, "--check-drift", "--row", "economy-transaction-safe", "--json"],
+      { cwd: tmp, encoding: "utf8" },
+    );
+    assert.equal(cliDrifted.status, 1, "drifted file returns exit 1");
+    const driftedJson = JSON.parse(cliDrifted.stdout);
+    assert.equal(driftedJson.ok, false);
+    assert.equal(driftedJson.drifted_count, 1);
+    assert.deepEqual(driftedJson.drifted[0].changed_files, [trackedFile]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("live repo check: working tree and tip commit never move a coverage sync line without a fixture", () => {

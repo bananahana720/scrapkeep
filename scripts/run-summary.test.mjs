@@ -3,14 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { defaultLog, readRuns, summarize } from "./run-summary.mjs";
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
-const scratch = mkdtempSync(path.join(tmpdir(), "run-summary-"));
-after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const oldRecord = {
   run_id: "1790530056-723432",
@@ -71,21 +69,26 @@ test("wave 13 pack rows print the faction with its kinds", () => {
 });
 
 test("the last line of a run is the run, and the CLI reads both kinds", () => {
-  const early = { ...newRecord, outcome: "running" };
-  const text = [oldRecord, early, newRecord].map((one) => JSON.stringify(one)).join("\n");
-  assert.equal(readRuns(text).length, 2);
-  const file = path.join(scratch, "runs.ndjson");
-  writeFileSync(file, text + "\n");
-  const result = spawnSync(
-    process.execPath,
-    [path.join(scripts, "run-summary.mjs"), "--file", file, "--last", "1"],
-    { encoding: "utf8" },
-  );
-  assert.equal(result.status, 0, result.stderr);
-  const lines = result.stdout.trim().split("\n");
-  assert.equal(lines[0], `# ${file}`);
-  assert.equal(lines.length, 2);
-  assert.match(lines[1], /\| won \|/);
+  const scratch = mkdtempSync(path.join(tmpdir(), "run-summary-"));
+  try {
+    const early = { ...newRecord, outcome: "running" };
+    const text = [oldRecord, early, newRecord].map((one) => JSON.stringify(one)).join("\n");
+    assert.equal(readRuns(text).length, 2);
+    const file = path.join(scratch, "runs.ndjson");
+    writeFileSync(file, text + "\n");
+    const result = spawnSync(
+      process.execPath,
+      [path.join(scripts, "run-summary.mjs"), "--file", file, "--last", "1"],
+      { encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split("\n");
+    assert.equal(lines[0], `# ${file}`);
+    assert.equal(lines.length, 2);
+    assert.match(lines[1], /\| won \|/);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });
 
 test("defaultLog follows the custom user dir, so the Scrapkeep rename still finds the saves", () => {

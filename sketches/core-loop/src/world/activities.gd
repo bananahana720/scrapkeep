@@ -4,6 +4,7 @@ const ActivityView := preload("res://src/world/activity_view.gd")
 const MonsoonRunoff := preload("res://src/world/monsoon_runoff.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
 const RelayStake := preload("res://src/world/relay_stake.gd")
@@ -435,8 +436,12 @@ func _prepare_map(map) -> void:
 	var rows := {"park": map.park.duplicate(true), "activity_sites": map.activity_sites.duplicate(true), "play_rect": map.play_rect}
 	var out := {}
 	var path := graph_path(id)
-	_prep[id] = {"task": WorkerThreadPool.add_task(func(): out.merge(prepare_data(path, rows, true)), false, "activities prep " + id), "out": out}
+	_prep[id] = {"task": WorkerThreadPool.add_task(_prepare_data_task.bind(path, rows, true, out), false, "activities prep " + id), "out": out}
 	load("res://src/world/director.gd").prepare_park(id)
+
+
+static func _prepare_data_task(path: String, rows: Dictionary, layout: bool, out: Dictionary) -> void:
+	out.merge(prepare_data(path, rows, layout))
 
 
 static func prepare_data(path: String, map, layout: bool) -> Dictionary:
@@ -2335,7 +2340,7 @@ func _break_wall(s: Site) -> void:
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
-		s.fired_glow.emission_energy_multiplier = CACHE_FIRED_GLOW.energy
+		s.fired_glow.emission_energy_multiplier = FlashGuard.emit(CACHE_FIRED_GLOW.energy)
 	ctx.events.world_fact.emit("wall_crumbled", s.global_position)
 	if s.has_meta("find"):
 		_found(s)

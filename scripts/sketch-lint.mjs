@@ -393,9 +393,96 @@ export function lintL8(file, rel, text, allowed = SIM_READS) {
 const ownPlace =
   /(?<![\w.])(?:\w+\s*\.\s*)*_?player\s*\.\s*(?:global_position|global_transform|position)\b/;
 const placeGuard = /has_method\(\s*["'](?:ball_position|shown_position)["']\s*\)/;
+const playerArgExpr =
+  /^(?:\(\s*)?(?:[A-Za-z_]\w*\s*\.\s*)*_?player(?:\s+as\s+[A-Za-z_]\w*)?(?:\s*\))?$/;
 
-export function lintL9(file, text) {
-  return codeLines(text)
+function splitTopLevelCommas(raw) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+    else if (ch === "," && depth === 0) {
+      parts.push(raw.slice(start, i));
+      start = i + 1;
+    }
+  }
+  const tail = raw.slice(start);
+  if (tail.trim() || parts.length > 0) parts.push(tail);
+  return parts;
+}
+
+function parseCallArgsAt(text, openParenIdx) {
+  let depth = 1;
+  let argStart = openParenIdx + 1;
+  const args = [];
+  for (let i = openParenIdx + 1; i < text.length && depth > 0; i++) {
+    const ch = text[i];
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (depth === 0) {
+        const piece = text.slice(argStart, i);
+        if (piece.trim() || args.length > 0) args.push(piece);
+      }
+    } else if (ch === "," && depth === 1) {
+      args.push(text.slice(argStart, i));
+      argStart = i + 1;
+    }
+  }
+  return args;
+}
+
+function findUnsafePlaceHelpers(maskedLines) {
+  const helpers = new Map();
+  const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
+  for (let i = 0; i < maskedLines.length; i++) {
+    const match = maskedLines[i].match(fnHeader);
+    if (!match) continue;
+    const indent = match[1].length;
+    const fnName = match[2];
+    const params = splitTopLevelCommas(match[3]).map((part) => {
+      const m = part.trim().match(/^([A-Za-z_]\w*)/);
+      return m ? m[1] : "";
+    });
+    if (params.every((p) => !p)) continue;
+    const bodyLines = [];
+    const colonIdx = match[4].indexOf(":");
+    if (colonIdx !== -1 && match[4].slice(colonIdx + 1).trim()) {
+      bodyLines.push(match[4].slice(colonIdx + 1));
+    }
+    for (let j = i + 1; j < maskedLines.length; j++) {
+      const raw = maskedLines[j];
+      if (!raw.trim()) continue;
+      const lineIndent = raw.match(/^[ \t]*/)[0].length;
+      if (lineIndent <= indent) break;
+      bodyLines.push(raw);
+    }
+    const body = bodyLines.join("\n");
+    const unsafeIndices = [];
+    for (let idx = 0; idx < params.length; idx++) {
+      const param = params[idx];
+      if (!param) continue;
+      const readRe = new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:global_position|global_transform|position)\\b`,
+      );
+      if (!readRe.test(body)) continue;
+      const safeRe = new RegExp(
+        `(?<![\\w.])${param}\\s*\\.\\s*(?:shown_position|ball_position)\\s*\\(|(?<![\\w.])${param}\\s*\\.\\s*has_method\\s*\\(\\s*["'](?:shown_position|ball_position)["']\\s*\\)`,
+      );
+      if (safeRe.test(body)) continue;
+      unsafeIndices.push({ idx, param });
+    }
+    if (unsafeIndices.length > 0) helpers.set(fnName, unsafeIndices);
+  }
+  return helpers;
+}
+
+export function lintL9(file, text, rel = "") {
+  const results = codeLines(text)
     .filter((line) => ownPlace.test(line.raw) && !placeGuard.test(line.raw))
     .map((line) =>
       finding(
@@ -405,6 +492,47 @@ export function lintL9(file, text) {
         "the player node never leaves the origin: ask ball_position() for a rule or shown_position() for a picture, not the node's own place",
       ),
     );
+  const checkHelpers =
+    /^src\/(?:ui|presentation)\//.test(rel) ||
+    (!rel && /(?:^|\/)src\/(?:ui|presentation)\//.test(file));
+  if (!checkHelpers) return results;
+
+  const masked = maskGdStringsAndComments(text);
+  const maskedLines = masked.split("\n");
+  const helpers = findUnsafePlaceHelpers(maskedLines);
+  if (helpers.size === 0) return results;
+
+  const flaggedLines = new Set(results.map((r) => r.line));
+  for (const [fnName, unsafeParams] of helpers) {
+    const callRe = new RegExp(`(?:(?<![\\w.])|\\bself\\s*\\.\\s*)${fnName}\\s*\\(`, "g");
+    const defRe = new RegExp(`(?:static\\s+)?func\\s+${fnName}\\s*\\(`);
+    for (let i = 0; i < maskedLines.length; i++) {
+      const line = maskedLines[i];
+      if (!line.includes(fnName) || defRe.test(line)) continue;
+      callRe.lastIndex = 0;
+      let match;
+      while ((match = callRe.exec(line)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(line, openIdx);
+        for (const { idx, param } of unsafeParams) {
+          const arg = (args[idx] ?? "").trim();
+          if (!arg || !playerArgExpr.test(arg)) continue;
+          const lineNum = i + 1;
+          if (flaggedLines.has(lineNum)) continue;
+          flaggedLines.add(lineNum);
+          results.push(
+            finding(
+              "L9",
+              file,
+              lineNum,
+              `helper ${fnName}() reads ${param}.position/global_position on a player argument: the player node never leaves the origin; read shown_position() or ball_position() instead`,
+            ),
+          );
+        }
+      }
+    }
+  }
+  return results;
 }
 
 export const HAND_MOVED = {
@@ -415,7 +543,7 @@ export const HAND_MOVED = {
 };
 
 const handMove =
-  /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*\/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
+  /\b(?:(?:active_|_ball_)?body\(\)|_rigid)\s*\.\s*(?:(?:global_)?(?:position|transform)\b(?:\s*\.\s*\w+)*\s*[-+*/]?=(?!=)|(?:set_(?:global_)?(?:position|transform)|global_translate|translate)\s*\()/g;
 
 export function lintL10(file, rel, text, allowed = HAND_MOVED) {
   const writes = codeLines(text).flatMap((line) =>
@@ -497,15 +625,83 @@ export const ID_COMPARE_LEGACY = {
 
 export const ID_FAMILY_PREFIXES = ["park_"];
 
-const idAlternation = CANONICAL_IDS.join("|");
-const idLiteral = `(?:&|StringName\\(\\s*)?["'](?:${idAlternation})["']`;
-const rawIdCompare = new RegExp(
-  `(?:==|!=)\\s*${idLiteral}|${idLiteral}\\s*\\)?\\s*(?:==|!=)|\\bin\\s*\\[[^\\]]*${idLiteral}`,
-);
-const rawIdPrefix = new RegExp(
-  `\\.begins_with\\(\\s*&?["'](?:${[...CANONICAL_IDS, ...ID_FAMILY_PREFIXES].join("|")})["']\\s*\\)`,
-);
-const rawIdPattern = new RegExp(idLiteral);
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function extractBalancedBlock(text, headerRe) {
+  const match = text.match(headerRe);
+  if (!match) return "";
+  const start = match.index + match[0].length - 1;
+  const open = text[start];
+  const close = open === "[" ? "]" : "}";
+  let depth = 0;
+  let quote = null;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "#") {
+      while (i < text.length && text[i] !== "\n") i++;
+    } else if (ch === open) {
+      depth++;
+    } else if (ch === close) {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return "";
+}
+
+export function parseCanonicalIds({ parkDefs = "", alphaDefs = "", classDef = "" }) {
+  const ids = [];
+  const parkBlock = extractBalancedBlock(parkDefs, /^const\s+PARKS\b[^=\n]*=\s*\[/m);
+  for (const match of parkBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g)) ids.push(match[1]);
+  const alphaBlock = extractBalancedBlock(alphaDefs, /^const\s+DEFS\b[^=\n]*=\s*\[/m);
+  for (const match of alphaBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g)) ids.push(match[1]);
+  for (const match of classDef.matchAll(/\bmake\s*\(\s*\{[^}]*"id"\s*:\s*"([^"]+)"/g))
+    ids.push(match[1]);
+  return [...new Set(ids)];
+}
+
+export function loadCanonicalIds(sketchDir) {
+  const parkPath = path.join(sketchDir, "src", "core", "park_defs.gd");
+  const alphaPath = path.join(sketchDir, "src", "core", "alpha_defs.gd");
+  const classPath = path.join(sketchDir, "src", "core", "class_def.gd");
+  const parsed = parseCanonicalIds({
+    parkDefs: existsSync(parkPath) ? readFileSync(parkPath, "utf8") : "",
+    alphaDefs: existsSync(alphaPath) ? readFileSync(alphaPath, "utf8") : "",
+    classDef: existsSync(classPath) ? readFileSync(classPath, "utf8") : "",
+  });
+  if (parsed.length === 0) {
+    throw new Error(
+      "sketch-lint: parsed 0 canonical IDs from park_defs.gd / alpha_defs.gd / class_def.gd; L11 cannot check ID branches",
+    );
+  }
+  return parsed;
+}
+
+const l11MatcherCache = new Map();
+
+function l11Matchers(canonicalIds = CANONICAL_IDS) {
+  const key = canonicalIds.join("\u0000");
+  let cached = l11MatcherCache.get(key);
+  if (cached) return cached;
+  const idAlternation = canonicalIds.map(escapeRe).join("|");
+  const idLiteral = `(?:&|StringName\\(\\s*)?["'](?:${idAlternation})["']`;
+  const prefixAlternation = [...canonicalIds, ...ID_FAMILY_PREFIXES].map(escapeRe).join("|");
+  cached = {
+    rawIdCompare: new RegExp(
+      `(?:==|!=)\\s*${idLiteral}|${idLiteral}\\s*\\)?\\s*(?:==|!=)|\\bin\\s*\\[[^\\]]*${idLiteral}`,
+    ),
+    rawIdPrefix: new RegExp(`\\.begins_with\\(\\s*&?["'](?:${prefixAlternation})["']\\s*\\)`),
+    rawIdPattern: new RegExp(idLiteral),
+  };
+  l11MatcherCache.set(key, cached);
+  return cached;
+}
+
 const matchOpen = /^match\s.+:\s*(?:#.*)?$/;
 
 function armPatterns(code) {
@@ -525,7 +721,7 @@ function armPatterns(code) {
   return null;
 }
 
-export function idMatchArms(text) {
+export function idMatchArms(text, rawIdPattern = l11Matchers().rawIdPattern) {
   const arms = new Set();
   const open = [];
   for (const line of codeLines(text)) {
@@ -543,9 +739,17 @@ export function idMatchArms(text) {
   return arms;
 }
 
-export function lintL11(file, rel, text, allowed = ID_COMPARE_LEGACY, owners = ID_COMPARE_OWNERS) {
+export function lintL11(
+  file,
+  rel,
+  text,
+  allowed = ID_COMPARE_LEGACY,
+  owners = ID_COMPARE_OWNERS,
+  canonicalIds = CANONICAL_IDS,
+) {
   if (owners.has(rel) || rel.startsWith("src/dev/")) return [];
-  const arms = idMatchArms(text);
+  const { rawIdCompare, rawIdPrefix, rawIdPattern } = l11Matchers(canonicalIds);
+  const arms = idMatchArms(text, rawIdPattern);
   const sites = codeLines(text).filter(
     (line) => rawIdCompare.test(line.raw) || rawIdPrefix.test(line.raw) || arms.has(line.number),
   );
@@ -822,7 +1026,7 @@ function faultWrite(name) {
   return re;
 }
 
-export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
+export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   const out = [];
   const names = Object.keys(switches);
   const activeNames = names.filter((name) => text.includes(name));
@@ -836,7 +1040,7 @@ export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
         if (resetting && switches[name].home === rel) continue;
         out.push(
           finding(
-            "L12",
+            "L12f",
             file,
             line.number,
             `game code writes the fault switch ${name}; only a test or a tool may set it, and ${switches[name].home} clears it in reset_for_tests()`,
@@ -852,7 +1056,7 @@ export function lintL12(file, rel, text, switches = FAULT_SWITCHES) {
     if (!declared.test(text))
       out.push(
         finding(
-          "L12",
+          "L12f",
           file,
           1,
           `FAULT_SWITCHES lists ${name}, which this file no longer declares: remove the entry`,
@@ -887,97 +1091,31 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/boss/requisition.gd:_ahead",
   "src/boss/requisition.gd:_ahead_reads",
   "src/boss/requisition.gd:_dressing",
-  "src/build/accretion.gd:_layout",
-  "src/build/accretion.gd:_part_meshes",
-  "src/build/panel_shell.gd:_meshes",
-  "src/build/panel_shell.gd:_sockets",
-  "src/build/parts.gd:_all_rows",
-  "src/build/parts.gd:_answering_by_class",
-  "src/build/parts.gd:_defs",
-  "src/build/parts.gd:_maker_of",
-  "src/build/parts.gd:_rows",
-  "src/combat/anchor_crew.gd:_shared",
-  "src/combat/anchor_crew.gd:_warned_asset",
+  "src/build/crafted_ball_gear.gd:_mesh_cache",
   "src/combat/ballast_heavy.gd:_shared",
-  "src/combat/bola_thrower.gd:_shared",
-  "src/combat/bola_thrower.gd:_warned_asset",
   "src/combat/bolts.gd:_outline_shader",
-  "src/combat/boom_tender.gd:_shared",
-  "src/combat/burrower.gd:_shared",
-  "src/combat/catch_trap.gd:_shared",
-  "src/combat/chaser.gd:_shared",
-  "src/combat/chaser.gd:_warned_asset",
   "src/combat/combat.gd:_arc_mark_mesh",
   "src/combat/combat.gd:_exposure_material",
   "src/combat/combat.gd:_exposure_mesh",
-  "src/combat/combat.gd:_ink_mesh",
-  "src/combat/deflector.gd:_shared",
-  "src/combat/deflector.gd:_warned_asset",
-  "src/combat/dispatcher.gd:_asset_warned",
-  "src/combat/dispatcher.gd:_body_shape",
-  "src/combat/dispatcher.gd:_column_shapes",
-  "src/combat/dispatcher.gd:_deck_shape",
-  "src/combat/dispatcher.gd:_model_checked",
-  "src/combat/dispatcher.gd:_packed_model",
-  "src/combat/dispatcher.gd:_shared",
-  "src/combat/dispatcher.gd:_sockets",
-  "src/combat/dispatcher.gd:_special_cues",
-  "src/combat/dispatcher.gd:_special_cues_checked",
-  "src/combat/dispatcher.gd:_warmed",
-  "src/combat/drill_crew.gd:_shared",
-  "src/combat/drill_crew.gd:_warned_asset",
-  "src/combat/enemy.gd:_attack_serial",
-  "src/combat/enemy.gd:_frame_mask",
-  "src/combat/enemy.gd:_plate_shaders",
   "src/combat/enemy.gd:_ring_out_kept",
-  "src/combat/enemy.gd:_variables_by_script",
-  "src/combat/enemy_casting.gd:_warned",
-  "src/combat/foreman.gd:_asset_warned",
-  "src/combat/foreman.gd:_shared",
-  "src/combat/foreman.gd:_sockets",
-  "src/combat/foreman.gd:_sync_ring_material",
-  "src/combat/foreman.gd:_sync_ring_mesh",
   "src/combat/gap_net.gd:_shared",
-  "src/combat/gyro_jammer.gd:_shared",
   "src/combat/hooker.gd:_shared",
   "src/combat/hooker.gd:_warned_asset",
   "src/combat/jolt_layer.gd:_shared",
-  "src/combat/kite_drone.gd:_shared",
-  "src/combat/kite_drone.gd:_warned_asset",
   "src/combat/lamp_swarm.gd:_painted",
   "src/combat/lamp_swarm.gd:_shared",
   "src/combat/lamp_swarm.gd:_warned_asset",
-  "src/combat/line_cutter.gd:_shared",
   "src/combat/lobber.gd:_shared",
-  "src/combat/lobber.gd:_warned_asset",
-  "src/combat/mag_trapper.gd:_shared",
-  "src/combat/mag_trapper.gd:_warned_asset",
-  "src/combat/mind_hand.gd:_rim_masks",
-  "src/combat/mind_hand.gd:_warned_models",
   "src/combat/miniboss.gd:_asset_warned",
   "src/combat/miniboss.gd:_hazard_stripe",
   "src/combat/miniboss.gd:_shared",
   "src/combat/monster_heft.gd:_doc",
   "src/combat/netcaster.gd:_net_shader",
-  "src/combat/netcaster.gd:_shared",
-  "src/combat/netcaster.gd:_warned_asset",
-  "src/combat/pit_jaw.gd:_shared",
   "src/combat/plated_brute.gd:_mask",
   "src/combat/plated_brute.gd:_shared",
   "src/combat/plated_brute.gd:_warned_asset",
-  "src/combat/projectile.gd:_rim_quad",
-  "src/combat/projectile.gd:_shell_material",
-  "src/combat/projectile.gd:_shell_mesh",
-  "src/combat/prop_crew.gd:_shared",
-  "src/combat/ramp_flipper.gd:_shared",
-  "src/combat/ramp_flipper.gd:_warned_asset",
   "src/combat/rivet_kit.gd:_cap_unit",
-  "src/combat/rivet_kit.gd:_convex_cache",
-  "src/combat/rivet_kit.gd:_convex_lock",
-  "src/combat/rivet_kit.gd:_convex_searching",
   "src/combat/rivet_kit.gd:_strip_unit",
-  "src/combat/rivet_kit.gd:convex_searches",
-  "src/combat/rivet_kit.gd:convex_searches_on_main",
   "src/combat/rogue.gd:_model_warned",
   "src/combat/roster.gd:ROWS",
   "src/combat/roster.gd:SPECIALS",
@@ -986,40 +1124,15 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/combat/swarm_remnant.gd:_asset_warned",
   "src/combat/swarm_remnant.gd:_hazard_stripe",
   "src/combat/swarm_remnant.gd:_shared",
-  "src/combat/swatter.gd:_shared",
-  "src/combat/swatter.gd:_warned_asset",
   "src/combat/threat_grammar.gd:_stripes",
   "src/combat/vault.gd:_asset_warned",
   "src/combat/vault.gd:_shared",
-  "src/combat/warden.gd:_drivers_requested",
-  "src/combat/warden.gd:warned_variants",
   "src/combat/warden_look.gd:_seam_shader",
-  "src/combat/warden_reactor.gd:_line_reference",
   "src/combat/warden_reactor.gd:_sheet_shader",
-  "src/combat/winch_drone.gd:_shared",
-  "src/combat/winch_drone.gd:_warned_asset",
   "src/core/ability_state.gd:KEYS",
-  "src/core/beacon.gd:_packed_models",
-  "src/core/beacon.gd:_roster_dig",
-  "src/core/beacon.gd:_shared_lantern_bulb",
-  "src/core/beacon.gd:_shared_mast_bulb",
-  "src/core/beacon.gd:_shared_mast_cyl",
-  "src/core/beacon.gd:_shared_mast_mat",
-  "src/core/beacon.gd:_shared_torus",
-  "src/core/beacon.gd:_slot_materials",
   "src/core/build_stamp.gd:_stamp",
   "src/core/content_registry.gd:_pass",
   "src/core/content_registry.gd:_pass_depth",
-  "src/core/palette.gd:_checkers",
-  "src/core/palette.gd:_grain_normal",
-  "src/core/palette.gd:_grain_rough",
-  "src/core/palette.gd:_grime",
-  "src/core/palette.gd:_look_textures",
-  "src/core/palette.gd:_oxide",
-  "src/core/palette.gd:_painted_textures",
-  "src/core/palette.gd:_slot_materials",
-  "src/core/palette.gd:_wear",
-  "src/core/radio_takes.gd:_doc",
   "src/core/shift_variants.gd:_forced",
   "src/core/thread_guard.gd:_lock",
   "src/core/trees/cannon.gd:NODES_WORLD_ONE",
@@ -1038,17 +1151,9 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/arena_mind_dress.gd:_kit_ahead",
   "src/presentation/arena_mind_dress.gd:_panorama_out",
   "src/presentation/arena_mind_dress.gd:_panorama_task",
-  "src/presentation/audio.gd:_cannon_streams",
   "src/presentation/bake_look.gd:_lift",
   "src/presentation/bake_look.gd:_ramp",
   "src/presentation/bake_look.gd:_twins",
-  "src/presentation/bake_warm.gd:_firsts_done",
-  "src/presentation/bake_warm.gd:_glows",
-  "src/presentation/bake_warm.gd:_held",
-  "src/presentation/bake_warm.gd:_kept",
-  "src/presentation/bake_warm.gd:_loading",
-  "src/presentation/bake_warm.gd:_stood",
-  "src/presentation/bake_warm.gd:_warm",
   "src/presentation/ball_looks.gd:CUTAWAY_SHADER",
   "src/presentation/ball_looks.gd:_canopy_material",
   "src/presentation/ball_looks.gd:_enamels",
@@ -1060,7 +1165,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/companion_body.gd:_warned_empty_mesh",
   "src/presentation/craft/craft_lookdev.gd:_cache",
   "src/presentation/craft/craft_lookdev.gd:_unmasked_cache",
-  "src/build/crafted_ball_gear.gd:_mesh_cache",
   "src/presentation/crew_lamp_field.gd:_lens",
   "src/presentation/deck_fx.gd:_cache",
   "src/presentation/deck_fx.gd:_notch_sos",
@@ -1068,13 +1172,8 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/deck_fx.gd:_viking_click_hp_sos",
   "src/presentation/density.gd:_live",
   "src/presentation/density.gd:last_published",
-  "src/presentation/enemy_clips.gd:_libraries",
   "src/presentation/enemy_motion.gd:_enemy_script",
-  "src/presentation/enemy_motion.gd:_live_tags",
-  "src/presentation/enemy_motion.gd:_tag_material",
-  "src/presentation/enemy_motion.gd:_tag_mesh",
   "src/presentation/enemy_motion.gd:motion_scale",
-  "src/presentation/flourish_player.gd:reduced_motion",
   "src/presentation/foley_audio.gd:_streams",
   "src/presentation/fx_library.gd:_meshes",
   "src/presentation/fx_library.gd:_shaders",
@@ -1104,7 +1203,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/park_props.gd:_far_sources",
   "src/presentation/park_props.gd:_material",
   "src/presentation/park_props.gd:_meshes",
-  "src/presentation/park_props.gd:_requested",
   "src/presentation/park_props.gd:_stand_ins_lock",
   "src/presentation/phase_music.gd:_on_disk",
   "src/presentation/pilot_antics.gd:reduced_motion",
@@ -1112,20 +1210,9 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/set_dressing.gd:_broken_rock",
   "src/presentation/set_dressing.gd:_route_warned",
   "src/presentation/sfx_bank.gd:_cache_lock",
-  "src/presentation/sfx_bank.gd:_file_present",
   "src/presentation/sfx_bank.gd:_lock",
-  "src/presentation/sfx_bank.gd:_rendered",
-  "src/presentation/sfx_bank.gd:_samples",
-  "src/presentation/sfx_bank.gd:_shift",
-  "src/presentation/sfx_bank.gd:_streams",
-  "src/presentation/sfx_bank.gd:_theme",
-  "src/presentation/sfx_bank.gd:_voice_clips",
-  "src/presentation/sfx_bank.gd:_voice_tts",
-  "src/presentation/sfx_bank.gd:bake_cancel",
-  "src/presentation/sfx_bank.gd:unknown_callers",
   "src/presentation/site_markers.gd:_materials",
   "src/presentation/site_markers.gd:_meshes",
-  "src/presentation/spillway_scenery.gd:_prop_materials",
   "src/presentation/spillway_scenery.gd:_prop_shaders",
   "src/presentation/spillway_scenery.gd:_prop_warnings",
   "src/presentation/spillway_scenery.gd:flow_scale",
@@ -1140,9 +1227,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/work_machines.gd:_scenes",
   "src/presentation/world_fx/world_fx.gd:preferred",
   "src/presentation/world_fx/world_fx_cable.gd:_shader",
-  "src/presentation/world_fx/world_fx_kit.gd:_materials",
-  "src/presentation/world_fx/world_fx_kit.gd:reduced_motion",
-  "src/presentation/world_fx/world_fx_sound.gd:_streams",
   "src/presentation/world_fx/world_fx_word.gd:_hushed",
   "src/presentation/world_fx/world_fx_word.gd:_live",
   "src/ui/ability_bar.gd:reduced_motion",
@@ -1150,7 +1234,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/ui/boss_plate.gd:reduced_motion",
   "src/ui/caller_tile.gd:reduced_motion",
   "src/ui/class_card.gd:reduced_motion",
-  "src/ui/class_preview.gd:reduced_motion",
   "src/ui/ending_sequence.gd:_highdraft_skies",
   "src/ui/field_notes.gd:CONTROLS",
   "src/ui/icons.gd:_cache",
@@ -1158,7 +1241,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/ui/moss_bubble.gd:reduced_motion",
   "src/ui/radio_dial.gd:_fits",
   "src/ui/reward_view.gd:reduced_motion",
-  "src/ui/ui_tokens.gd:reduced_motion",
   "src/ui/wordmark.gd:_texture",
   "src/world/activities.gd:_find_wet",
   "src/world/activities.gd:_interior_block",
@@ -1166,24 +1248,15 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/activities.gd:_shared_graphs",
   "src/world/activities.gd:_wall",
   "src/world/activity_view.gd:_shared",
-  "src/world/ambush_altar.gd:_loaded",
-  "src/world/ambush_altar.gd:_shared",
-  "src/world/bet_crate.gd:_loaded",
-  "src/world/bet_crate.gd:_shared",
-  "src/world/cracked_cache.gd:_loaded",
-  "src/world/cracked_cache.gd:_shared",
   "src/world/director.gd:_parks",
   "src/world/events/natural.gd:_marks_job",
   "src/world/events/natural.gd:_plans",
-  "src/world/model_kit.gd:_flat",
-  "src/world/model_kit.gd:_kits",
   "src/world/park/park_recipes.gd:_anchor_fit",
   "src/world/park/park_recipes.gd:_anchor_fit_lock",
   "src/world/park/park_recipes.gd:_anchor_fit_read",
   "src/world/park/park_recipes.gd:_anchor_hull_lock",
   "src/world/park/park_recipes.gd:_anchor_hulls",
   "src/world/park/park_recipes.gd:_anchor_meshes",
-  "src/world/park/park_recipes.gd:_beam_roots",
   "src/world/park/park_recipes.gd:_budgets",
   "src/world/park/park_recipes.gd:_ends",
   "src/world/park/park_recipes.gd:_origins",
@@ -1196,8 +1269,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_terrain.gd:_patch_noise",
   "src/world/park/regions.gd:_maps",
   "src/world/radio_cache.gd:_parts",
-  "src/world/rescue_site.gd:_shared",
-  "src/world/rescue_site.gd:_warned",
 ]);
 
 const staticVarDecl = /^static\s+var\s+([A-Za-z_]\w*)\b/;
@@ -1248,29 +1319,69 @@ export function lintL14(
   baseline = L14_STATIC_VAR_BASELINE,
   driverVars = new Set(),
 ) {
-  if (!text.includes("static") || !/\bstatic\s+var\b/.test(text)) return [];
+  const prefix = `${rel}:`;
+  const listedForFile = [];
+  for (const key of baseline) {
+    if (key.startsWith(prefix)) listedForFile.push(key);
+  }
+  const hasStaticVar = text.includes("static") && /\bstatic\s+var\b/.test(text);
+  if (!hasStaticVar && listedForFile.length === 0) return [];
   const registered = driverRefs.has(rel);
   const resetBody = registered ? resetMethodText(text) : "";
+  const unresetInFile = new Set();
   const out = [];
-  for (const line of codeLines(text)) {
-    const match = line.code.match(staticVarDecl);
-    if (!match) continue;
-    const varName = match[1];
-    const key = `${rel}:${varName}`;
-    if (baseline.has(key)) continue;
-    const clearedInReset =
-      registered &&
-      (driverVars.has(key) ||
-        new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(resetBody));
-    if (clearedInReset) continue;
-    out.push(
-      finding(
-        "L14",
-        file,
-        line.number,
-        `mutable static var ${varName} is not reset per-variable: register ${rel} in sketches/core-loop/tools/test_batch_driver.gd _reset() and clear ${varName} in the script's reset method`,
-      ),
-    );
+  if (hasStaticVar) {
+    for (const line of codeLines(text)) {
+      const match = line.code.match(staticVarDecl);
+      if (!match) continue;
+      const varName = match[1];
+      const key = `${rel}:${varName}`;
+      const clearedInReset =
+        registered &&
+        (driverVars.has(key) ||
+          new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(resetBody));
+      if (clearedInReset) continue;
+      unresetInFile.add(key);
+      if (baseline.has(key)) continue;
+      out.push(
+        finding(
+          "L14",
+          file,
+          line.number,
+          `mutable static var ${varName} is not reset per-variable: register ${rel} in sketches/core-loop/tools/test_batch_driver.gd _reset() and clear ${varName} in the script's reset method`,
+        ),
+      );
+    }
+  }
+  for (const key of listedForFile) {
+    if (!unresetInFile.has(key)) {
+      out.push(
+        finding(
+          "L14",
+          file,
+          1,
+          `L14_STATIC_VAR_BASELINE lists ${key} which is no longer an unreset static var: remove the entry`,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+export function lintL14Baseline(seenSrcRels, relative, baseline = L14_STATIC_VAR_BASELINE) {
+  const out = [];
+  for (const key of baseline) {
+    const rel = key.split(":")[0];
+    if (!seenSrcRels.has(rel)) {
+      out.push(
+        finding(
+          "L14",
+          `${relative}/${rel}`,
+          1,
+          `L14_STATIC_VAR_BASELINE lists ${key} whose file is gone: remove the entry`,
+        ),
+      );
+    }
   }
   return out;
 }
@@ -1278,75 +1389,158 @@ export function lintL14(
 export const L15_HZ_BASELINE = {
   "tests/active_torch_test.gd": 2,
   "tests/activities_camp_test.gd": 1,
+  "tests/activity_signpost_test.gd": 1,
   "tests/audio_momentum_test.gd": 1,
   "tests/body_run_warning_test.gd": 5,
-  "tests/bot_hands_flag_test.gd": 1,
+  "tests/boss_brindle_read_test.gd": 1,
+  "tests/boss_bughunt_test.gd": 1,
+  "tests/boss_charge_tear_test.gd": 1,
+  "tests/boss_codex_detectors_test.gd": 1,
+  "tests/boss_fixwave_test.gd": 1,
+  "tests/boss_flow_test.gd": 1,
+  "tests/boss_lead_line_test.gd": 1,
+  "tests/boss_posture_test.gd": 1,
+  "tests/boss_scaling_test.gd": 1,
+  "tests/boss_spill_cogs_test.gd": 1,
+  "tests/boss_telegraph_test.gd": 1,
+  "tests/bot_brindle_rings_test.gd": 1,
+  "tests/bot_cadence_band_test.gd": 1,
+  "tests/bot_chain_hand_test.gd": 10,
+  "tests/bot_hands_flag_test.gd": 2,
   "tests/bot_relay_stake_test.gd": 4,
+  "tests/bot_run_end_test.gd": 3,
+  "tests/bot_skill_bar_test.gd": 1,
+  "tests/brindle_beats_test.gd": 1,
+  "tests/brindle_death_test.gd": 1,
+  "tests/brindle_fall_place_test.gd": 1,
+  "tests/brindle_held_bank_test.gd": 1,
+  "tests/brindle_phase_preview_test.gd": 1,
+  "tests/brindle_reel_test.gd": 1,
+  "tests/build_behaviour_test.gd": 1,
   "tests/camera_aim_rest_test.gd": 1,
   "tests/camera_glance_test.gd": 1,
   "tests/camera_tight_test.gd": 1,
   "tests/camp_ring_test.gd": 1,
+  "tests/camp_skee_test.gd": 1,
+  "tests/camp_trial_test.gd": 1,
   "tests/cannon_ultimate_test.gd": 1,
   "tests/cast_motion_test.gd": 1,
-  "tests/combat_codex_test.gd": 1,
+  "tests/challenge_dials_brindle_test.gd": 2,
+  "tests/challenge_dials_stage_test.gd": 1,
+  "tests/challenge_dials_test.gd": 2,
+  "tests/challenge_dials_warden_test.gd": 1,
+  "tests/chaser_lobber_plated_brute_hooker_secondary_test.gd": 1,
+  "tests/combat_bolt_test.gd": 3,
+  "tests/combat_codex_test.gd": 2,
+  "tests/combat_seams_test.gd": 1,
   "tests/companion_drivers_test.gd": 1,
   "tests/dam_gates_test.gd": 1,
   "tests/damage_numbers_test.gd": 1,
+  "tests/danger_read_grammar_test.gd": 1,
   "tests/destructibles_hooks_test.gd": 2,
   "tests/destructibles_test.gd": 1,
   "tests/device_caps_test.gd": 1,
   "tests/dig_combat_test.gd": 1,
   "tests/dig_fx_test.gd": 1,
+  "tests/director_stage_packs_test.gd": 1,
   "tests/discovery_skill_bar_test.gd": 1,
   "tests/dress_arb_yard_test.gd": 3,
+  "tests/dress_bosses_wiring_test.gd": 1,
   "tests/durability_test.gd": 6,
-  "tests/elite_affix_test.gd": 1,
+  "tests/eject_mark_test.gd": 1,
+  "tests/elite_affix_test.gd": 2,
   "tests/enemies_bughunt_test.gd": 2,
   "tests/enemy_axis_errors_test.gd": 1,
   "tests/enemy_clips_test.gd": 7,
   "tests/enemy_counters_test.gd": 1,
   "tests/enemy_gait_test.gd": 2,
   "tests/enemy_linker_test.gd": 1,
+  "tests/enemy_mag_trapper_repulse_test.gd": 5,
   "tests/enemy_pit_jaw_test.gd": 1,
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
+  "tests/exp04_grapple_sling_test.gd": 1,
+  "tests/experimental_live_game_test.gd": 1,
   "tests/field_tips_test.gd": 3,
+  "tests/fight_phases_test.gd": 1,
+  "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,
+  "tests/hazard_land_test.gd": 1,
+  "tests/hero_assets_missing_glb_test.gd": 5,
+  "tests/highdraft_combat_test.gd": 1,
   "tests/highdraft_fx_test.gd": 5,
+  "tests/horde_correctness_regression_test.gd": 6,
+  "tests/impact_families_test.gd": 3,
   "tests/int_arena_standdown_test.gd": 2,
   "tests/jolt_layer_test.gd": 1,
+  "tests/jukebox_tunes_test.gd": 1,
   "tests/kest_kit_test.gd": 2,
   "tests/kest_set_piece_test.gd": 1,
+  "tests/landing_owner_test.gd": 3,
+  "tests/lenticular_items_test.gd": 1,
   "tests/line_skill_hook_test.gd": 1,
   "tests/look_frames_test.gd": 2,
+  "tests/matchup_lab_driver_test.gd": 1,
+  "tests/moment_voices_test.gd": 1,
   "tests/music_params_trace_game_test.gd": 2,
+  "tests/pack_pressure_test.gd": 11,
+  "tests/pack_stagger_test.gd": 1,
+  "tests/pack_telegraph_record_test.gd": 1,
   "tests/park_recipes_tunnels_test.gd": 1,
+  "tests/patch_relics_test.gd": 1,
   "tests/pilot_antics_test.gd": 1,
+  "tests/pocket_entry_test.gd": 1,
   "tests/pocket_kinds_test.gd": 1,
   "tests/reach_secret_test.gd": 1,
   "tests/regen_rolling_test.gd": 1,
   "tests/rivet_kit_test.gd": 1,
+  "tests/sable_bot_hands_test.gd": 1,
   "tests/sable_kit_test.gd": 1,
-  "tests/shot_bits_live_test.gd": 1,
+  "tests/shot_bits_live_test.gd": 2,
   "tests/sim_elements_chains_test.gd": 1,
+  "tests/sitting_world_end_test.gd": 1,
   "tests/skill_bar_select_test.gd": 1,
+  "tests/spillway_fx_test.gd": 1,
   "tests/spillway_roster_test.gd": 1,
+  "tests/spine_warden_gate_test.gd": 1,
+  "tests/stage_bay_test.gd": 3,
+  "tests/stage_terrain_events_test.gd": 1,
+  "tests/stage_transitions_test.gd": 1,
   "tests/stand_crew_test.gd": 4,
   "tests/step5_enemy_boss_craft_test.gd": 6,
   "tests/tally_set_piece_test.gd": 1,
   "tests/tarn_claw_drag_test.gd": 1,
+  "tests/telegraph_timing_mind_test.gd": 1,
+  "tests/telegraph_timing_pack_test.gd": 1,
   "tests/telegraph_timing_swarm_test.gd": 1,
+  "tests/threat_grammar_test.gd": 1,
+  "tests/threat_sites_test.gd": 1,
+  "tests/tree_bot_test.gd": 2,
+  "tests/ui_edge_marker_pocket_test.gd": 1,
   "tests/ui_objective_board_test.gd": 1,
+  "tests/ui_objective_detour_hold_test.gd": 1,
   "tests/ultimate_set_piece_test.gd": 1,
+  "tests/w1_stall_replay_test.gd": 1,
+  "tests/w2_w3_kishotenketsu_test.gd": 2,
+  "tests/w45_combat_formal_fixes_test.gd": 3,
+  "tests/w45_evolutions_test.gd": 1,
   "tests/w45_exploration_test.gd": 3,
   "tests/w45_neon_hardening_test.gd": 1,
   "tests/w45_plate_seat_test.gd": 1,
   "tests/w45_tarn_relics_test.gd": 1,
+  "tests/w45_visual_flair_test.gd": 1,
   "tests/w47_h1_heroes_test.gd": 1,
   "tests/w47_h2_heroes_test.gd": 1,
   "tests/w50_isaac_relics_test.gd": 1,
+  "tests/waking_attack_fight_test.gd": 1,
+  "tests/waking_fight_test.gd": 2,
+  "tests/waking_mind_phase_preview_test.gd": 1,
   "tests/wall_grip_test.gd": 4,
-  "tests/weapon_cadence_test.gd": 1,
+  "tests/warden_counter_pulse_test.gd": 1,
+  "tests/warden_meltdown_slag_test.gd": 1,
+  "tests/warden_mind_test.gd": 1,
+  "tests/warden_variants_test.gd": 1,
+  "tests/weapon_cadence_test.gd": 2,
   "tests/weapon_driver_test.gd": 1,
   "tests/works_surge_test.gd": 1,
   "tests/world_one_mass_s_test.gd": 2,
@@ -1354,22 +1548,48 @@ export const L15_HZ_BASELINE = {
 };
 
 const physicsTestSignal = /\b(?:physics_frame|_physics_process)\b/;
-const hardcoded60Hz = /\b1\.0\s*\/\s*60(?:\.0)?\b|\*\s*60\.0\b/g;
+const hardcodedHz = /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/g;
+
+function hasHzLiteralHint(text) {
+  return text.includes("60") || text.includes("90") || text.includes("120");
+}
 
 export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
-  if (!text.includes("60") || !physicsTestSignal.test(text)) return [];
-  const lines = codeLines(text);
-  if (!lines.some((line) => physicsTestSignal.test(line.raw))) return [];
-  const sites = lines.flatMap((line) =>
-    (stripGdLineComment(line.raw).match(hardcoded60Hz) ?? []).map(() => line),
-  );
   const listed = baseline[rel] ?? 0;
-  if (sites.length <= listed) return [];
+  if ((!hasHzLiteralHint(text) || !physicsTestSignal.test(text)) && listed === 0) return [];
+  const lines = codeLines(text);
+  const isPhysics = lines.some((line) => physicsTestSignal.test(line.raw));
+  const sites = isPhysics
+    ? lines.flatMap((line) =>
+        (stripGdLineComment(line.raw).match(hardcodedHz) ?? []).map(() => line),
+      )
+    : [];
+  if (sites.length === listed) return [];
+  if (sites.length < listed) {
+    const message =
+      sites.length === 0
+        ? "L15_HZ_BASELINE lists a file with no hardcoded 60/90/120 Hz physics frame literal left: remove the entry"
+        : `hardcoded 60/90/120 Hz physics frame literals fell to ${sites.length} from ${listed}: lower L15_HZ_BASELINE to ${sites.length}`;
+    return [finding("L15", file, 1, message)];
+  }
   const message =
     listed === 0
-      ? "hardcoded 60 Hz physics frame literal in a 90 Hz physics test; derive ticks from Engine.physics_ticks_per_second instead"
-      : `${sites.length} hardcoded 60 Hz physics frame literals, L15_HZ_BASELINE allows ${listed}; derive ticks from Engine.physics_ticks_per_second instead`;
+      ? "hardcoded 60/90/120 Hz physics frame literal in a physics test; derive ticks from Engine.physics_ticks_per_second instead"
+      : `${sites.length} hardcoded 60/90/120 Hz physics frame literals, L15_HZ_BASELINE allows ${listed}; derive ticks from Engine.physics_ticks_per_second instead`;
   return sites.map((line) => finding("L15", file, line.number, message));
+}
+
+export function lintL15Baseline(seenTestRels, relative, baseline = L15_HZ_BASELINE) {
+  return Object.keys(baseline)
+    .filter((rel) => !seenTestRels.has(rel))
+    .map((rel) =>
+      finding(
+        "L15",
+        `${relative}/${rel}`,
+        1,
+        "L15_HZ_BASELINE lists a test file that is gone: remove the entry",
+      ),
+    );
 }
 
 const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
@@ -1480,7 +1700,7 @@ export function lintL18(file, text) {
 
 const nodeSubclassExtends =
   /^extends\s+(?:Node(?:2D|3D)?|Control|CanvasItem|CharacterBody3D|RigidBody3D|StaticBody3D|Area3D|MeshInstance3D|Camera3D|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|ColorRect|Label|Button)\b/m;
-const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,\)]+)/;
+const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,)]+)/;
 
 export function lintL19(file, text) {
   if (!text.includes("WorkerThreadPool.") || !nodeSubclassExtends.test(text)) return [];
@@ -1577,12 +1797,79 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   return results;
 }
 
+function maskGdStringsAndComments(text) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    const code = stripGdLineComment(line);
+    let buf = "";
+    let quote = null;
+    for (let i = 0; i < code.length; i++) {
+      const ch = code[i];
+      if (quote) {
+        if (ch === "\\" && i + 1 < code.length) {
+          buf += "__";
+          i++;
+        } else if (ch === quote) {
+          buf += ch;
+          quote = null;
+        } else {
+          buf += "_";
+        }
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+        buf += ch;
+      } else {
+        buf += ch;
+      }
+    }
+    out.push(buf);
+  }
+  return out.join("\n");
+}
+
 export const L22_CAPTION_MIN_PX = 15;
 const uiFontSizeLiteral =
   /add_theme_font_size_override\s*\([^,]+,\s*(\d+)\s*\)|(?:font_size|FONT(?:_SIZE)?)\s*:?=\s*(\d+)\b/;
+const drawStringCall = /\bdraw_string(?:_outline)?\s*\(/g;
+
+function findDrawStringFontSizeSites(text) {
+  const masked = maskGdStringsAndComments(text);
+  const hits = [];
+  let match;
+  drawStringCall.lastIndex = 0;
+  while ((match = drawStringCall.exec(masked)) !== null) {
+    const startIdx = match.index + match[0].length;
+    let depth = 1;
+    let argStart = startIdx;
+    const args = [];
+    for (let i = startIdx; i < masked.length && depth > 0; i++) {
+      const ch = masked[i];
+      if (ch === "(" || ch === "[" || ch === "{") {
+        depth++;
+      } else if (ch === ")" || ch === "]" || ch === "}") {
+        depth--;
+        if (depth === 0) args.push({ raw: masked.slice(argStart, i), start: argStart });
+      } else if (ch === "," && depth === 1) {
+        args.push({ raw: masked.slice(argStart, i), start: argStart });
+        argStart = i + 1;
+      }
+    }
+    if (args.length < 6) continue;
+    const fontArg = args[5];
+    const trimmed = fontArg.raw.trim();
+    if (!/^\d+$/.test(trimmed)) continue;
+    const px = Number(trimmed);
+    if (px > 0 && px < L22_CAPTION_MIN_PX) {
+      const leadingWs = fontArg.raw.length - fontArg.raw.trimStart().length;
+      const line = masked.slice(0, fontArg.start + leadingWs).split("\n").length;
+      hits.push({ line, px });
+    }
+  }
+  return hits;
+}
 
 export function lintL22(file, rel, text) {
-  if (!rel.startsWith("src/ui/")) return [];
+  if (!rel.startsWith("src/ui/") && !rel.startsWith("src/presentation/")) return [];
   const results = [];
   for (const line of codeLines(text)) {
     const code = stripGdLineComment(line.raw);
@@ -1596,6 +1883,18 @@ export function lintL22(file, rel, text) {
           file,
           line.number,
           `hardcoded UI font size ${px}px is below WordBudget.CAPTION_MIN_PX (${L22_CAPTION_MIN_PX}px); use UiTokens or >= ${L22_CAPTION_MIN_PX}px`,
+        ),
+      );
+    }
+  }
+  if (text.includes("draw_string")) {
+    for (const site of findDrawStringFontSizeSites(text)) {
+      results.push(
+        finding(
+          "L22",
+          file,
+          site.line,
+          `draw_string font size ${site.px}px is below WordBudget.CAPTION_MIN_PX (${L22_CAPTION_MIN_PX}px); use UiTokens or >= ${L22_CAPTION_MIN_PX}px`,
         ),
       );
     }
@@ -1677,6 +1976,267 @@ export function lintL26(file, text) {
   ];
 }
 
+export const CONTACT_OWNERS = {
+  "src/combat/warden_reactor.gd": {
+    sites: 1,
+    why: "order-independent membership check (.get_colliding_bodies().has(warden))",
+  },
+  "src/experimental/dynamic_setpieces.gd": {
+    sites: 1,
+    why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
+  },
+  "src/movement/ball_rules.gd": {
+    sites: 1,
+    why: "contacts reduced with deterministic _faced_first tie-break",
+  },
+  "src/movement/player_ball.gd": {
+    sites: 1,
+    why: "overlapping bodies sorted deterministically with sort_custom before iteration",
+  },
+  "src/movement/rigid_ball.gd": {
+    sites: 3,
+    why: "contacts sorted deterministically via Contact.meets_first",
+  },
+};
+
+const contactQuery =
+  /\b(?:get_contact_count|get_colliding_bodies|get_overlapping_bodies|get_overlapping_areas)\s*\(/g;
+const hasContactQuery =
+  /\b(?:get_contact_count|get_colliding_bodies|get_overlapping_bodies|get_overlapping_areas)\s*\(/;
+
+function hasContactHint(text) {
+  return (
+    text.includes("get_contact_count") ||
+    text.includes("get_colliding_bodies") ||
+    text.includes("get_overlapping_bodies") ||
+    text.includes("get_overlapping_areas")
+  );
+}
+
+export function lintL27(file, rel, text, owners = CONTACT_OWNERS) {
+  if (!hasContactHint(text)) return [];
+  const sites = [];
+  const lines = maskGdStringsAndComments(text).split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const matches = lines[i].match(contactQuery);
+    if (!matches) continue;
+    for (let j = 0; j < matches.length; j++) sites.push(i + 1);
+  }
+  if (sites.length === 0) return [];
+  const listed = owners[rel];
+  if (listed === undefined) {
+    return sites.map((line) =>
+      finding(
+        "L27",
+        file,
+        line,
+        "Jolt contact/overlap query in a file CONTACT_OWNERS does not list; sort contacts deterministically (or verify order-independence) and register the site count in CONTACT_OWNERS",
+      ),
+    );
+  }
+  if (sites.length !== listed.sites) {
+    return sites.map((line) =>
+      finding(
+        "L27",
+        file,
+        line,
+        `${sites.length} Jolt contact/overlap query sites, CONTACT_OWNERS lists ${listed.sites}; verify deterministic sorting and update CONTACT_OWNERS`,
+      ),
+    );
+  }
+  return [];
+}
+
+export function lintL27Owners(contactFiles, relative, owners = CONTACT_OWNERS) {
+  return Object.keys(owners)
+    .filter((rel) => !contactFiles.has(rel))
+    .map((rel) =>
+      finding(
+        "L27",
+        `${relative}/${rel}`,
+        1,
+        "CONTACT_OWNERS lists a file with no Jolt contact/overlap query: remove the entry",
+      ),
+    );
+}
+
+export const L28_SHOWN_POS_MOCK_BASELINE = {
+  "tests/cableway_hanger_test.gd": 1,
+  "tests/harpoon_prop_physics_test.gd": 1,
+  "tests/line_view_test.gd": 1,
+  "tests/tom2_neutral_world_life_test.gd": 1,
+};
+
+const shownPosFuncHeader = /^([ \t]*)func\s+shown_position\s*\(\s*\)\s*(?:->\s*[^:\n]+)?\s*:(.*)$/;
+const aliasedPosReturn = /\breturn\s+(?:\(\s*)?(?:self\s*\.\s*)?(?:global_)?position(?:\s*\))?\s*$/;
+
+export function lintL28(file, rel, text, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
+  const listed = baseline[rel] ?? 0;
+  if (!text.includes("shown_position") && listed === 0) return [];
+  const rawLines = text.split("\n");
+  const sites = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const code = stripGdLineComment(rawLines[i]);
+    const match = code.match(shownPosFuncHeader);
+    if (!match) continue;
+    const indent = match[1].length;
+    const inlineBody = match[2].trim();
+    if (inlineBody) {
+      if (aliasedPosReturn.test(inlineBody)) sites.push(i + 1);
+      continue;
+    }
+    for (let j = i + 1; j < rawLines.length; j++) {
+      const bodyCode = stripGdLineComment(rawLines[j]);
+      if (!bodyCode.trim()) continue;
+      const bodyIndent = bodyCode.match(/^[ \t]*/)[0].length;
+      if (bodyIndent <= indent) break;
+      if (aliasedPosReturn.test(bodyCode.trim())) {
+        sites.push(j + 1);
+      }
+    }
+  }
+  if (sites.length === listed) return [];
+  if (sites.length < listed) {
+    const message =
+      sites.length === 0
+        ? "L28_SHOWN_POS_MOCK_BASELINE lists a test file with no aliased shown_position() mock left: remove the entry"
+        : `aliased shown_position() mocks fell to ${sites.length} from ${listed}: lower L28_SHOWN_POS_MOCK_BASELINE to ${sites.length}`;
+    return [finding("L28", file, 1, message)];
+  }
+  const message =
+    listed === 0
+      ? "test mock shown_position() returns node position/global_position, hiding PlayerBall.shown_position() bugs; return an independent field instead"
+      : `${sites.length} aliased shown_position() mocks, L28_SHOWN_POS_MOCK_BASELINE allows ${listed}; return an independent field instead`;
+  return sites.map((line) => finding("L28", file, line, message));
+}
+
+export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
+  return Object.keys(baseline)
+    .filter((rel) => !seenTestRels.has(rel))
+    .map((rel) =>
+      finding(
+        "L28",
+        `${relative}/${rel}`,
+        1,
+        "L28_SHOWN_POS_MOCK_BASELINE lists a test file that is gone: remove the entry",
+      ),
+    );
+}
+
+const flashGuardCallRe = /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
+const lowEmissionLiteralRe = /^\s*(?:\(\s*)?(\d+(?:\.\d+)?)(?:\s*\))?\s*$/;
+const bareIdentRe = /^[A-Za-z_]\w*$/;
+const emissionAssignRe = /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
+const emissionTweenRe = /\btween_property\s*\(/g;
+const emissionReflectSetRe = /\.set(?:_deferred|_indexed)?\s*\(/g;
+const emissionPropLiteralRe = /^&?["']emission_energy_multiplier["']$/;
+const localVarAssignRe = /^[ \t]*var\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*(.+)$/;
+const localIdentAssignRe = /^[ \t]*([A-Za-z_]\w*)\s*([-+*/]?=)(?!=)\s*(.+)$/;
+
+function isGuardedEmissionValue(rhs, localGuarded) {
+  const trimmed = rhs.trim();
+  if (!trimmed) return false;
+  const numMatch = trimmed.match(lowEmissionLiteralRe);
+  if (numMatch) return Number(numMatch[1]) <= 1.0;
+  if (flashGuardCallRe.test(trimmed)) return true;
+  if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true) return true;
+  return false;
+}
+
+export function lintL29(file, rel, text) {
+  if (rel === "src/core/flash_guard.gd" || !text.includes("emission_energy_multiplier")) return [];
+  const results = [];
+  const rawLines = text.split("\n");
+  const localGuarded = new Map();
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const code = stripGdLineComment(rawLines[i]);
+    if (!code.trim()) continue;
+    if (/^[ \t]*(?:static\s+)?func\s+/.test(code)) {
+      localGuarded.clear();
+      continue;
+    }
+    const lineNum = i + 1;
+
+    const varMatch = code.match(localVarAssignRe);
+    if (varMatch) {
+      localGuarded.set(varMatch[1], isGuardedEmissionValue(varMatch[2], localGuarded));
+    } else {
+      const assignVar = code.match(localIdentAssignRe);
+      if (assignVar && localGuarded.has(assignVar[1])) {
+        const isPlain = assignVar[2] === "=";
+        const ok = isPlain
+          ? localGuarded.get(assignVar[1]) && isGuardedEmissionValue(assignVar[3], localGuarded)
+          : flashGuardCallRe.test(assignVar[3]);
+        localGuarded.set(assignVar[1], ok);
+      }
+    }
+
+    if (!code.includes("emission_energy_multiplier")) continue;
+
+    const direct = code.match(emissionAssignRe);
+    if (direct) {
+      const isPlain = direct[1] === "=";
+      if (!isPlain || !isGuardedEmissionValue(direct[2], localGuarded)) {
+        results.push(
+          finding(
+            "L29",
+            file,
+            lineNum,
+            "unguarded emission_energy_multiplier write outside FlashGuard; route through FlashGuard.set_emission()/spike()/emit()/info() or use a rest literal <= 1.0",
+            { unconditional: true },
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (code.includes("tween_property")) {
+      emissionTweenRe.lastIndex = 0;
+      let match;
+      while ((match = emissionTweenRe.exec(code)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(code, openIdx);
+        if (args.length >= 3 && emissionPropLiteralRe.test(args[1].trim())) {
+          if (!isGuardedEmissionValue(args[2], localGuarded)) {
+            results.push(
+              finding(
+                "L29",
+                file,
+                lineNum,
+                "unguarded tween_property on emission_energy_multiplier; wrap the target energy in FlashGuard.spike()/emit()/info() or use <= 1.0",
+                { unconditional: true },
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    if (code.includes(".set")) {
+      emissionReflectSetRe.lastIndex = 0;
+      let match;
+      while ((match = emissionReflectSetRe.exec(code)) !== null) {
+        const openIdx = match.index + match[0].length - 1;
+        const args = parseCallArgsAt(code, openIdx);
+        if (args.length >= 2 && emissionPropLiteralRe.test(args[0].trim())) {
+          if (!isGuardedEmissionValue(args[1], localGuarded)) {
+            results.push(
+              finding(
+                "L29",
+                file,
+                lineNum,
+                "unguarded reflective set on emission_energy_multiplier; route through FlashGuard.set_emission()/spike()/emit()/info() or use <= 1.0",
+                { unconditional: true },
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+  return results;
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -1694,19 +2254,30 @@ export function lintSketch(sketch) {
   );
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
+  const seenTestRels = new Set();
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
-      findings.push(...lintL15(file.path, file.path.slice(relative.length + 1), file.text));
+      const rel = file.path.slice(relative.length + 1);
+      seenTestRels.add(rel);
+      findings.push(...lintL15(file.path, rel, file.text));
       findings.push(...lintL16(file.path, file.text));
       findings.push(...lintL17(file.path, file.text));
       findings.push(...lintL23(file.path, file.text));
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
+      findings.push(...lintL28(file.path, rel, file.text));
     }
   }
+  if (sketch === "core-loop") {
+    findings.push(...lintL15Baseline(seenTestRels, relative));
+    findings.push(...lintL28Baseline(seenTestRels, relative));
+  }
   const lit = new Set();
+  const contacted = new Set();
+  const seenSrcRels = new Set();
   const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
+  const canonicalIds = sketch === "core-loop" ? loadCanonicalIds(directory) : CANONICAL_IDS;
   const batchDriverPath = path.join(directory, "tools", "test_batch_driver.gd");
   const driverText =
     sketch === "core-loop" && existsSync(batchDriverPath)
@@ -1720,13 +2291,18 @@ export function lintSketch(sketch) {
     findings.push(...lintL7(file.path, file.text));
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
+    seenSrcRels.add(rel);
     if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
+    if (hasContactHint(file.text) && hasContactQuery.test(maskGdStringsAndComments(file.text)))
+      contacted.add(rel);
     findings.push(...lintL6(file.path, rel, file.text));
     findings.push(...lintL8(file.path, rel, file.text));
-    findings.push(...lintL9(file.path, file.text));
+    findings.push(...lintL9(file.path, file.text, rel));
     findings.push(...lintL10(file.path, rel, file.text));
-    findings.push(...lintL11(file.path, rel, file.text));
-    findings.push(...lintL12(file.path, rel, file.text));
+    findings.push(
+      ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
+    );
+    findings.push(...lintL12f(file.path, rel, file.text));
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(
       ...lintL14(file.path, rel, file.text, driverRefs, L14_STATIC_VAR_BASELINE, driverVars),
@@ -1736,11 +2312,18 @@ export function lintSketch(sketch) {
     findings.push(...lintL19(file.path, file.text));
     findings.push(...lintL20(file.path, rel, file.text));
     findings.push(...lintL22(file.path, rel, file.text));
+    findings.push(...lintL23(file.path, file.text));
     findings.push(...lintL24(file.path, file.text));
+    findings.push(...lintL27(file.path, rel, file.text));
+    findings.push(...lintL29(file.path, rel, file.text));
   }
-  if (sketch === "core-loop") findings.push(...lintL21(directory, relative));
+  if (sketch === "core-loop") {
+    findings.push(...lintL14Baseline(seenSrcRels, relative));
+    findings.push(...lintL21(directory, relative));
+    findings.push(...lintL6Owners(lit, relative));
+    findings.push(...lintL27Owners(contacted, relative));
+  }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
-  if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
     const preloadedFiles = [
       ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
@@ -1846,7 +2429,7 @@ function main() {
   );
   for (const item of findings) console.log(formatFinding(item));
   if (options.sketch === "core-loop") {
-    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, entry]) => entry.open)) {
+    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, info]) => info.open)) {
       console.log(`L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`);
     }
   }

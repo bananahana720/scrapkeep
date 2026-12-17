@@ -1,20 +1,12 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const STATE_FILE = "project-guide/handoff/STATE.md";
 export const FACTS_HEADING = "## Wave facts";
-export const POINTER_FILES = [
-  "AGENTS.md",
-  "CLAUDE.md",
-  "ORCHESTRATOR.md",
-  "project-guide/handoff/START-HERE.md",
-  "project-guide/handoff/README.md",
-  "project-guide/handoff/ROADMAP.md",
-  "project-guide/handoff/THREADS.md",
-];
+export const POINTER_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md"];
 export const RED_TEAM_ROTATION = ["greedy", "line-rider", "speedrunner", "first-timer", "cautious"];
 
 const PROMOTION_SUBJECT =
@@ -361,6 +353,11 @@ function parseArguments(argv) {
 
 async function write(options) {
   const file = path.join(options.root, STATE_FILE);
+  if (!existsSync(file)) {
+    throw new Error(
+      `${STATE_FILE} is absent (pruned in docs ablation); restore it before running --write`,
+    );
+  }
   const text = await readFile(file, "utf8");
   const parsed = parseWaveFacts(text);
   if (!parsed.found) throw new Error(STATE_FILE + " has no Wave facts table");
@@ -420,7 +417,13 @@ async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.mode === "write") return write(options);
   if (options.mode === "print") {
-    const text = await readFile(path.join(options.root, STATE_FILE), "utf8");
+    const file = path.join(options.root, STATE_FILE);
+    if (!existsSync(file)) {
+      throw new Error(
+        `${STATE_FILE} is absent (pruned in docs ablation); restore it before running --print`,
+      );
+    }
+    const text = await readFile(file, "utf8");
     const parsed = parseWaveFacts(text);
     if (!parsed.found || parsed.problems.length)
       throw new Error(["the Wave facts table does not parse", ...parsed.problems].join("; "));

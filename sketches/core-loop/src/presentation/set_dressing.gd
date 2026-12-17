@@ -197,7 +197,11 @@ func _prepare_next() -> void:
 	var out := {}
 	var stop := [false]
 	_prep = {"key": key, "out": out, "stop": stop,
-		"task": WorkerThreadPool.add_task(func(): out.merge(plan(rows, keep, ground, seed_next, flags, stop)), false, "set dressing plan")}
+		"task": WorkerThreadPool.add_task(_plan_task.bind(rows, keep, ground, seed_next, flags, stop, out), false, "set dressing plan")}
+
+
+static func _plan_task(rows: Dictionary, keep: Array, ground: Callable, seed_next: int, flags: Dictionary, stop: Array, out: Dictionary) -> void:
+	out.merge(plan(rows, keep, ground, seed_next, flags, stop))
 
 func _exit_tree() -> void:
 	if not _prep.is_empty():

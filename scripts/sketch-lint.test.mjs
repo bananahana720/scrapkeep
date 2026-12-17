@@ -5,10 +5,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  CANONICAL_IDS,
+  CONTACT_OWNERS,
   FAULT_SWITCHES,
   ID_COMPARE_LEGACY,
   L14_STATIC_VAR_BASELINE,
   L15_HZ_BASELINE,
+  L28_SHOWN_POS_MOCK_BASELINE,
   applyBaseline,
   baselineFrom,
   formatFinding,
@@ -25,10 +28,12 @@ import {
   lintL10,
   parseLintArgs,
   lintL11,
-  lintL12,
+  lintL12f,
   lintL13,
   lintL14,
+  lintL14Baseline,
   lintL15,
+  lintL15Baseline,
   lintL16,
   lintL17,
   lintL18,
@@ -39,9 +44,16 @@ import {
   lintL23,
   lintL24,
   lintL26,
+  lintL27,
+  lintL27Owners,
+  lintL28,
+  lintL28Baseline,
+  lintL29,
   lintSketch,
+  loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
+  parseCanonicalIds,
   parseTuning,
   stripGdLineComment,
   syncBaseline,
@@ -56,6 +68,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 import {
   SOURCES,
+  checkW9,
   lintFile,
   lintS8,
   lintS8Text,
@@ -360,7 +373,7 @@ test("L11's frozen allow table matches the game source, and a planted branch in 
   }
 });
 
-test("L12 flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
+test("L12f flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
   const switches = {
     lead_plant: { home: "src/combat/pack_pressure.gd", why: "a planted lead" },
     _test_pending: { home: "src/core/cosmetics.gd", why: "planted pending art" },
@@ -382,10 +395,10 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   ];
   for (const text of fails) {
     assert.deepEqual(
-      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches).map(
+      lintL12f("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches).map(
         (item) => `${item.rule} ${item.line}`,
       ),
-      ["L12 2"],
+      ["L12f 2"],
       text,
     );
   }
@@ -403,7 +416,7 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   ];
   for (const text of passes) {
     assert.deepEqual(
-      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches),
+      lintL12f("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches),
       [],
       text,
     );
@@ -411,48 +424,66 @@ test("L12 flags a write to a fault switch from game code, and passes reads, the 
   const home =
     'static var lead_plant := ""\n\n\nstatic func reset_for_tests() -> void:\n\tlead_plant = ""\n\n\nstatic func lead() -> String:\n\treturn lead_plant\n';
   assert.deepEqual(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", home, switches),
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", home, switches),
     [],
   );
   const armed = `${home}\n\nstatic func arm() -> void:\n\tlead_plant = "full"\n`;
   assert.deepEqual(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", armed, switches).map(
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", armed, switches).map(
       (item) => item.line,
     ),
     [13],
   );
   const borrowed = 'func reset_for_tests() -> void:\n\tPackPressure.lead_plant = ""\n';
-  assert.equal(lintL12("x/world.gd", "src/world/world.gd", borrowed, switches).length, 1);
+  assert.equal(lintL12f("x/world.gd", "src/world/world.gd", borrowed, switches).length, 1);
   assert.match(
-    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", "var other := 1\n", switches)[0]
+    lintL12f("x/pack_pressure.gd", "src/combat/pack_pressure.gd", "var other := 1\n", switches)[0]
       .message,
     /no longer declares: remove the entry/,
   );
+  const faultHit = lintL12f(
+    "x/world.gd",
+    "src/world/world.gd",
+    'func _go():\n\tlead_plant = "x"\n',
+    switches,
+  );
+  const reachHit = lintL12File("x/world.gd", "func _go(other):\n\tother._secret = 1\n");
+  assert.equal(faultHit[0].rule, "L12f");
+  assert.equal(reachHit[0].rule, "L12");
+  const afterBase = applyBaseline(
+    [...faultHit, ...reachHit],
+    { L12: { "x/world.gd": 1 } },
+    () => true,
+  );
+  assert.deepEqual(
+    afterBase.map((item) => `${item.rule} ${item.path}`),
+    ["L12f x/world.gd"],
+  );
 });
 
-test("L12's switch table matches the game source, and a planted write from src/ fails", () => {
+test("L12f's switch table matches the game source, and a planted write from src/ fails", () => {
   const homes = new Set(Object.values(FAULT_SWITCHES).map((row) => row.home));
   for (const rel of homes) {
     const text = readFileSync(path.join(sketchDir, rel), "utf8");
-    assert.deepEqual(lintL12(rel, rel, text), [], rel);
+    assert.deepEqual(lintL12f(rel, rel, text), [], rel);
   }
   const other = "src/world/world.gd";
   const world = readFileSync(path.join(sketchDir, other), "utf8");
-  assert.deepEqual(lintL12(other, other, world), []);
+  assert.deepEqual(lintL12f(other, other, world), []);
   for (const [name, row] of Object.entries(FAULT_SWITCHES)) {
     const home = readFileSync(path.join(sketchDir, row.home), "utf8");
     assert.match(home, new RegExp(`^(?:static\\s+)?var\\s+${name}\\b`, "m"), name);
     const plant = `\nfunc _planted(holder) -> void:\n\tholder.${name} = null\n`;
-    assert.equal(lintL12(row.home, row.home, home + plant).length, 1, `${row.home} ${name}`);
-    assert.equal(lintL12(other, other, world + plant).length, 1, `${other} ${name}`);
-    assert.match(lintL12(other, other, world + plant)[0].message, new RegExp(name));
+    assert.equal(lintL12f(row.home, row.home, home + plant).length, 1, `${row.home} ${name}`);
+    assert.equal(lintL12f(other, other, world + plant).length, 1, `${other} ${name}`);
+    assert.match(lintL12f(other, other, world + plant)[0].message, new RegExp(name));
     for (const write of [
       `holder.${name}[0] = null`,
       `holder.${name}.append(null)`,
       `holder.${name}.push_back(null)`,
     ]) {
       const indexed = `\nfunc _planted(holder) -> void:\n\t${write}\n`;
-      assert.equal(lintL12(other, other, world + indexed).length, 1, `${other} ${write}`);
+      assert.equal(lintL12f(other, other, world + indexed).length, 1, `${other} ${write}`);
     }
   }
 });
@@ -671,6 +702,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     W6: {},
     W7: {},
     W8: {},
+    W9: {},
     S8: {},
     L11b: {},
     L12: {},
@@ -783,6 +815,11 @@ test("words: a planted bad string for every rule is reported with its code", () 
     ["W6", "Press “go”"],
     ["W6", "Cast time: a knock drops it"],
     ["W6", "KEPT IN YOUR TOTALS"],
+    ["W9", "Run --heat=on for this shift"],
+    ["W9", "Check boss.gd for details"],
+    ["W9", "Glows in Palette.HAZARD"],
+    ["W9", "Read WorldLook.ROWS next"],
+    ["W9", "Enter park_dam now"],
     ["S8", "Esc to close"],
   ];
   for (const [code, value] of planted) {
@@ -946,7 +983,7 @@ test("words: a bad line planted in a real UI file is found by the same reader an
 });
 
 test("words: the count baseline holds a file at its count, fails it above, and asks to lower or drop it below", () => {
-  const hit = (path) => ({ rule: "W6", path, line: 1, message: "m" });
+  const hit = (filePath) => ({ rule: "W6", path: filePath, line: 1, message: "m" });
   const baseline = { W6: { "a.gd": 2, "b.gd": 2, "c.gd": 1 } };
   const out = applyBaseline(
     [hit("a.gd"), hit("a.gd"), hit("b.gd"), hit("b.gd"), hit("b.gd"), hit("d.gd")],
@@ -1308,7 +1345,9 @@ test("L15 blocks hardcoded 60 Hz physics frame math and passes Engine.physics_ti
   assert.deepEqual(lintL15(file, rel, nonPhysics, {}), []);
 
   assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 3 }), []);
-  assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 4 }), []);
+  const shrunk = lintL15(file, rel, badSrc, { [rel]: 4 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 3 from 4: lower L15_HZ_BASELINE to 3/);
   const ratcheted = lintL15(file, rel, badSrc, { [rel]: 2 });
   assert.equal(ratcheted.length, 3);
   assert.match(ratcheted[0].message, /Engine\.physics_ticks_per_second/);
@@ -1600,7 +1639,7 @@ test("L22: enforces WordBudget.CAPTION_MIN_PX (>= 15px) floor in src/ui/", () =>
   );
 });
 
-test("L23: guards tests against call_deferred targeting typed Node callbacks", () => {
+test("L23: guards tests and src against call_deferred targeting typed Node callbacks", () => {
   const bad = [
     "extends SceneTree",
     "func _check(target: Node3D) -> void:",
@@ -1613,6 +1652,15 @@ test("L23: guards tests against call_deferred targeting typed Node callbacks", (
   assert.equal(hits.length, 2);
   assert.ok(hits.every((h) => h.rule === "L23"));
 
+  const srcHits = lintL23(
+    "sketches/core-loop/src/ui/planted_l23.gd",
+    "extends Control\nfunc _focus(card: Control) -> void:\n\tpass\nfunc _open(card) -> void:\n\t_focus.call_deferred(card)\n",
+  );
+  assert.deepEqual(
+    srcHits.map((h) => `${h.rule} ${h.line}`),
+    ["L23 5"],
+  );
+
   const clean = [
     "extends SceneTree",
     "func _run() -> void:",
@@ -1624,6 +1672,10 @@ test("L23: guards tests against call_deferred targeting typed Node callbacks", (
     '\tcall_deferred("_check", null)',
   ].join("\n");
   assert.deepEqual(lintL23("sketches/core-loop/tests/planted_l23_ok_test.gd", clean), []);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L23"),
+    [],
+  );
 });
 
 test("L24: bans networking classes in sketches/core-loop/src/", () => {
@@ -1719,4 +1771,452 @@ test("L26: flags *_test.gd files with no real assertion or verdict call", () => 
   ].join("\n");
   assert.deepEqual(lintL26("sketches/core-loop/tests/planted_l26_sub_test.gd", subclassTest), []);
   assert.deepEqual(lintL26("sketches/core-loop/tests/support/helper.gd", emptyTest), []);
+});
+
+test("L22: enforces >= 15px floor in src/presentation/ and on draw_string 6th arg", () => {
+  const planted = [
+    "extends Node2D",
+    "const TINY_FONT := 12",
+    "func _draw() -> void:",
+    '\tcanvas.draw_string(font, Vector2(1.0, 2.0), "hi, there", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)',
+    '\tdraw_string_outline(font, pos, "ok", HORIZONTAL_ALIGNMENT_LEFT, -1,',
+    "\t\t14, 4, color)",
+  ].join("\n");
+  const hits = lintL22(
+    "sketches/core-loop/src/presentation/planted_l22.gd",
+    "src/presentation/planted_l22.gd",
+    planted,
+  );
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L22 2", "L22 4", "L22 6"],
+  );
+
+  const clean = [
+    "extends Node2D",
+    "const GOOD_FONT := 15",
+    "func _draw() -> void:",
+    '\tvar note := "draw_string(f, p, t, 0, -1, 10, c)"',
+    "\t# draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)",
+    '\tdraw_string(font, Vector2(1.0, 2.0), "hi, there", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)',
+    '\tdraw_string(font, pos, "ok", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, color)',
+  ].join("\n");
+  assert.deepEqual(
+    lintL22(
+      "sketches/core-loop/src/presentation/planted_l22_ok.gd",
+      "src/presentation/planted_l22_ok.gd",
+      clean,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    lintL22("sketches/core-loop/src/combat/other.gd", "src/combat/other.gd", planted),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L22"),
+    [],
+  );
+});
+
+test("W9: flags leaked CLI flags, .gd filenames, and internal symbol/ID prefixes in player copy", () => {
+  const planted = [
+    "Pass --self-play=1 to launch",
+    "Open src/boss/boss.gd for stats",
+    "Tint with Palette.AMBER",
+    "Look up WorldLook.ROWS",
+    "Drop into park_flume",
+  ];
+  for (const value of planted) {
+    assert.ok(checkW9(value).length > 0, `checkW9 missed "${value}"`);
+    assert.ok(codesOf(value).includes("W9"), `lintString missed W9 for "${value}"`);
+    assert.ok(codesOf(value, true).includes("W9"), `voice string missed W9 for "${value}"`);
+  }
+  const clean = [
+    "Back at the park before sundown.",
+    "Two-piece hull holds steady.",
+    "Check the spillway gauge.",
+    "World look holds steady at dusk.",
+  ];
+  for (const value of clean) {
+    assert.deepEqual(checkW9(value), [], `checkW9 false positive on "${value}"`);
+  }
+  const rel = "src/ui/camp_menu.gd";
+  const text = readFileSync(path.join(sketchDir, rel), "utf8");
+  const source = SOURCES.find((entry) => entry.read === "ui");
+  const lines = text.split("\n");
+  const at = lines.findIndex((line) => line.startsWith("func "));
+  lines.splice(at + 1, 0, '\tgame.hud.toast("Enter park_dam with --heat=on via boss.gd")');
+  const after = lintFile(rel, lines.join("\n"), source, wordCtx);
+  const w9OnLine = after.findings.filter((item) => item.line === at + 2 && item.rule === "W9");
+  assert.equal(w9OnLine.length, 3);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "W9"),
+    [],
+  );
+});
+
+test("L11: dynamically parses canonical stage/world/pilot IDs and catches newly added IDs", () => {
+  const liveIds = loadCanonicalIds(sketchDir);
+  assert.deepEqual(liveIds, CANONICAL_IDS);
+
+  const syntheticIds = parseCanonicalIds({
+    parkDefs: 'const PARKS := [\n\t{"map": "park_sluice", "name": "Sluice"},\n]\n',
+    alphaDefs: 'const DEFS := [\n\t{"map": "basin", "name": "Basin"},\n]\n',
+    classDef:
+      'static func all() -> Array:\n\treturn [make({"id": "spark_rigger", "role": "Zip"})]\n',
+  });
+  assert.deepEqual(syntheticIds, ["park_sluice", "basin", "spark_rigger"]);
+
+  const planted = [
+    'if map_id == "park_sluice":\n\tpass\n',
+    'if world_id != &"basin":\n\tpass\n',
+    'match pilot_id:\n\t"spark_rigger":\n\t\treturn 1\n',
+    'if pilot_id.begins_with("spark_rigger"):\n\tpass\n',
+  ];
+  for (const src of planted) {
+    assert.equal(
+      lintL11("x/foo.gd", "src/combat/foo.gd", src, {}, undefined, syntheticIds).length,
+      1,
+      src,
+    );
+  }
+  assert.deepEqual(
+    lintL11(
+      "x/foo.gd",
+      "src/combat/foo.gd",
+      'var row := {"map": "park_sluice", "pilot": "spark_rigger"}\n',
+      {},
+      undefined,
+      syntheticIds,
+    ),
+    [],
+  );
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-l11-"));
+  try {
+    assert.throws(() => loadCanonicalIds(tmp), /parsed 0 canonical IDs/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("L14: fails on stale or newly-reset baseline entries and deleted files", () => {
+  const file = "sketches/core-loop/src/presentation/planted_stale.gd";
+  const rel = "src/presentation/planted_stale.gd";
+  const driverText = 'const Planted := preload("res://src/presentation/planted_stale.gd")\n';
+  const wiredRefs = parseBatchDriverRefs(driverText);
+  const wiredVars = parseBatchDriverVars(driverText);
+  const baseline = new Set([`${rel}:_cache`]);
+
+  const nowReset = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    "\t_cache.clear()",
+  ].join("\n");
+  const resetStale = lintL14(file, rel, nowReset, wiredRefs, baseline, wiredVars);
+  assert.equal(resetStale.length, 1);
+  assert.equal(resetStale[0].rule, "L14");
+  assert.match(resetStale[0].message, /no longer an unreset static var: remove the entry/);
+
+  const removedVar = "extends RefCounted\nvar inst := 1\n";
+  const removedStale = lintL14(file, rel, removedVar, wiredRefs, baseline, wiredVars);
+  assert.equal(removedStale.length, 1);
+  assert.match(removedStale[0].message, /no longer an unreset static var: remove the entry/);
+
+  const missingFile = lintL14Baseline(new Set(), "sketches/core-loop", baseline);
+  assert.equal(missingFile.length, 1);
+  assert.equal(missingFile[0].rule, "L14");
+  assert.match(missingFile[0].message, /whose file is gone: remove the entry/);
+});
+
+test("L15: flags hardcoded 90/120 Hz literals and fails on shrunk, empty, or deleted baseline entries", () => {
+  const file = "sketches/core-loop/tests/planted_hz_test.gd";
+  const rel = "tests/planted_hz_test.gd";
+  const planted = [
+    "extends SceneTree",
+    "const DT90 := 1.0 / 90.0",
+    "const DT90_INT := 1.0 / 90",
+    "const DT120 := 1.0 / 120.0",
+    "const DT120_INT := 1.0 / 120",
+    "const F90 := int(2.0 * 90.0)",
+    "const F120 := int(2.0 * 120.0)",
+    "func _wait() -> void:",
+    "\tawait physics_frame",
+  ].join("\n");
+  const bad = lintL15(file, rel, planted, {});
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line}`),
+    ["L15 2", "L15 3", "L15 4", "L15 5", "L15 6", "L15 7"],
+  );
+  assert.match(bad[0].message, /Engine\.physics_ticks_per_second/);
+
+  assert.deepEqual(lintL15(file, rel, planted, { [rel]: 6 }), []);
+  const shrunk = lintL15(file, rel, planted, { [rel]: 8 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 6 from 8: lower L15_HZ_BASELINE to 6/);
+
+  const clean = [
+    "extends SceneTree",
+    "func _wait() -> void:",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second)",
+    "\tawait physics_frame",
+  ].join("\n");
+  const zeroLeft = lintL15(file, rel, clean, { [rel]: 2 });
+  assert.equal(zeroLeft.length, 1);
+  assert.match(zeroLeft[0].message, /remove the entry/);
+
+  const deleted = lintL15Baseline(new Set(), "sketches/core-loop", { [rel]: 1 });
+  assert.equal(deleted.length, 1);
+  assert.equal(deleted[0].rule, "L15");
+  assert.match(deleted[0].message, /test file that is gone: remove the entry/);
+});
+
+test("L27: enforces CONTACT_OWNERS for Jolt contact/overlap queries and catches drift and stale entries", () => {
+  const contactOwners = {
+    "src/movement/ball_rules.gd": { sites: 1, why: "sorted contacts" },
+  };
+  const plantedMethods = [
+    "for i in body_state.get_contact_count():\n\tpass\n",
+    "var hit := body.get_colliding_bodies()\n",
+    "var bodies := area.get_overlapping_bodies()\n",
+    "var areas := area.get_overlapping_areas()\n",
+  ];
+  for (const src of plantedMethods) {
+    const hits = lintL27("x/foo.gd", "src/combat/foo.gd", src, contactOwners);
+    assert.deepEqual(
+      hits.map((h) => `${h.rule} ${h.line}`),
+      ["L27 1"],
+      src,
+    );
+    assert.match(hits[0].message, /CONTACT_OWNERS does not list/);
+  }
+  const cleanCommentsAndStrings = [
+    "# body_state.get_contact_count()",
+    'var note := "area.get_overlapping_bodies()"',
+    "var ok := true",
+  ].join("\n");
+  assert.deepEqual(
+    lintL27("x/foo.gd", "src/combat/foo.gd", cleanCommentsAndStrings, contactOwners),
+    [],
+  );
+
+  const one = "for i in body_state.get_contact_count():\n\tpass\n";
+  assert.deepEqual(
+    lintL27("x/ball_rules.gd", "src/movement/ball_rules.gd", one, contactOwners),
+    [],
+  );
+  const drifted = lintL27(
+    "x/ball_rules.gd",
+    "src/movement/ball_rules.gd",
+    one + one,
+    contactOwners,
+  );
+  assert.equal(drifted.length, 2);
+  assert.match(drifted[0].message, /2 Jolt contact\/overlap query sites, CONTACT_OWNERS lists 1/);
+
+  assert.deepEqual(lintL27Owners(new Set(["src/movement/ball_rules.gd"]), "s", contactOwners), []);
+  const stale = lintL27Owners(new Set(), "s", contactOwners);
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0].rule, "L27");
+  assert.match(stale[0].message, /remove the entry/);
+
+  for (const [rel, ownerRow] of Object.entries(CONTACT_OWNERS)) {
+    const text = readFileSync(path.join(sketchDir, rel), "utf8");
+    assert.deepEqual(lintL27(rel, rel, text), [], rel);
+    assert.equal(lintL27(rel, rel, text, {}).length, ownerRow.sites, rel);
+    assert.equal(
+      lintL27(rel, rel, `${text}\nvar extra := area.get_overlapping_bodies()\n`).length,
+      ownerRow.sites + 1,
+      rel,
+    );
+  }
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L27"),
+    [],
+  );
+});
+
+test("L9: catches single-file helper aliasing player into .position/.global_position in src/ui/ and src/presentation/", () => {
+  const aliased = [
+    "extends Control",
+    "func update_cue(player, beacon) -> void:",
+    "\tvar a := _ground(player)",
+    "\tvar b := self._ground(game.player)",
+    "\tvar c := _ground(beacon)",
+    "\tvar d := _ground(player.shown_position())",
+    "static func _ground(thing) -> Vector2:",
+    "\tif thing is Vector3:",
+    "\t\treturn Vector2(thing.x, thing.z)",
+    "\tvar at: Vector3 = thing.global_position if thing is Node3D else thing.position",
+    "\treturn Vector2(at.x, at.z)",
+  ].join("\n");
+  const hitsUi = lintL9(
+    "sketches/core-loop/src/ui/planted_alias.gd",
+    aliased,
+    "src/ui/planted_alias.gd",
+  );
+  assert.deepEqual(
+    hitsUi.map((h) => `${h.rule} ${h.line}`),
+    ["L9 3", "L9 4"],
+  );
+  const hitsPres = lintL9(
+    "sketches/core-loop/src/presentation/planted_alias.gd",
+    aliased,
+    "src/presentation/planted_alias.gd",
+  );
+  assert.deepEqual(
+    hitsPres.map((h) => `${h.rule} ${h.line}`),
+    ["L9 3", "L9 4"],
+  );
+  assert.deepEqual(
+    lintL9(
+      "sketches/core-loop/src/combat/planted_alias.gd",
+      aliased,
+      "src/combat/planted_alias.gd",
+    ),
+    [],
+  );
+
+  const guarded = [
+    "extends Control",
+    "func update_cue(player, beacon) -> void:",
+    "\tvar a := _world_pos(player)",
+    "\tvar b := _world_pos(beacon)",
+    "static func _world_pos(thing) -> Vector3:",
+    '\tif thing.has_method("shown_position"):',
+    "\t\treturn thing.shown_position()",
+    "\treturn thing.global_position",
+  ].join("\n");
+  assert.deepEqual(
+    lintL9("sketches/core-loop/src/ui/planted_ok.gd", guarded, "src/ui/planted_ok.gd"),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L9"),
+    [],
+  );
+});
+
+test("L28: flags test mocks where shown_position() returns position or global_position and ratchets baseline downward", () => {
+  const file = "sketches/core-loop/tests/planted_l28_test.gd";
+  const rel = "tests/planted_l28_test.gd";
+  const planted = [
+    "extends SceneTree",
+    "class BadPos extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn position",
+    "class BadGlobal extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn global_position",
+    "class BadSelfPos extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn self.position",
+    "class BadSelfGlobal extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn self.global_position",
+    "class BadInline extends Node3D:",
+    "\tfunc shown_position() -> Vector3: return position",
+  ].join("\n");
+  const hits = lintL28(file, rel, planted, {});
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L28 4", "L28 7", "L28 10", "L28 13", "L28 15"],
+  );
+  assert.match(hits[0].message, /independent field/);
+
+  const clean = [
+    "extends SceneTree",
+    "class GoodField extends Node3D:",
+    "\tvar _shown := Vector3.ZERO",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn _shown",
+    "class GoodChild extends Node3D:",
+    "\tvar body: Node3D",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\treturn body.global_position",
+    "class GoodConst extends Node3D:",
+    "\tfunc shown_position() -> Vector3:",
+    "\t\t# return position",
+    "\t\treturn Vector3.ZERO",
+  ].join("\n");
+  assert.deepEqual(lintL28(file, rel, clean, {}), []);
+
+  assert.deepEqual(lintL28(file, rel, planted, { [rel]: 5 }), []);
+  const shrunk = lintL28(file, rel, planted, { [rel]: 6 });
+  assert.equal(shrunk.length, 1);
+  assert.match(shrunk[0].message, /fell to 5 from 6: lower L28_SHOWN_POS_MOCK_BASELINE to 5/);
+  const zeroLeft = lintL28(file, rel, clean, { [rel]: 1 });
+  assert.equal(zeroLeft.length, 1);
+  assert.match(zeroLeft[0].message, /remove the entry/);
+  const gone = lintL28Baseline(new Set(), "sketches/core-loop", { [rel]: 1 });
+  assert.equal(gone.length, 1);
+  assert.equal(gone[0].rule, "L28");
+  assert.match(gone[0].message, /test file that is gone: remove the entry/);
+
+  assert.ok(Object.keys(L28_SHOWN_POS_MOCK_BASELINE).length > 0);
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L28"),
+    [],
+  );
+});
+
+test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard and passes core-loop at zero baseline", () => {
+  const file = "sketches/core-loop/src/combat/planted_l29.gd";
+  const rel = "src/combat/planted_l29.gd";
+  const planted = [
+    "extends Node3D",
+    "func _bad(mat: StandardMaterial3D, tween: Tween, pulse: float) -> void:",
+    "\tmat.emission_energy_multiplier = 2.4",
+    "\tmat.emission_energy_multiplier = 0.5 + 1.5 * pulse",
+    "\tvar raw := 3.0",
+    "\tmat.emission_energy_multiplier = raw",
+    "\tvar half_guarded := FlashGuard.spike(0.5, 2.0)",
+    "\tif pulse > 0.5:",
+    "\t\thalf_guarded = 4.0",
+    "\tmat.emission_energy_multiplier = half_guarded",
+    '\ttween.tween_property(mat, "emission_energy_multiplier", 2.6, 0.2)',
+    '\tmat.set("emission_energy_multiplier", 3.5)',
+    "\tmat.emission_energy_multiplier += 0.2",
+  ].join("\n");
+  const hits = lintL29(file, rel, planted);
+  assert.deepEqual(
+    hits.map((h) => `${h.rule} ${h.line}`),
+    ["L29 3", "L29 4", "L29 6", "L29 10", "L29 11", "L29 12", "L29 13"],
+  );
+  assert.ok(hits.every((h) => h.unconditional === true));
+
+  const clean = [
+    "extends Node3D",
+    "func _good(mat: StandardMaterial3D, tween: Tween, pulse: float) -> void:",
+    "\tmat.emission_energy_multiplier = 0.0",
+    "\tmat.emission_energy_multiplier = 0.65",
+    "\tmat.emission_energy_multiplier = 1.0",
+    "\tmat.emission_energy_multiplier = FlashGuard.spike(0.5, 2.4 * pulse)",
+    "\tmat.emission_energy_multiplier = FlashGuard.emit(2.2)",
+    "\tmat.emission_energy_multiplier = FlashGuard.info(1.8)",
+    "\tvar safe := FlashGuard.spike(0.2, 3.0 * pulse)",
+    "\tmat.emission_energy_multiplier = safe",
+    "\tvar rest_ok := 0.5",
+    "\tif pulse > 0.2:",
+    "\t\trest_ok = FlashGuard.spike(0.5, 2.5)",
+    "\tmat.emission_energy_multiplier = rest_ok",
+    '\ttween.tween_property(mat, "emission_energy_multiplier", FlashGuard.spike(1.0, 2.6), 0.2)',
+    '\ttween.tween_property(mat, "emission_energy_multiplier", 0.4, 0.2)',
+    '\tmat.set("emission_energy_multiplier", FlashGuard.emit(2.0))',
+    "\tFlashGuard.set_emission(mat, 0.4, 2.8)",
+    "\tif mat.emission_energy_multiplier == 2.0:",
+    "\t\tpass",
+    "\t# mat.emission_energy_multiplier = 9.0",
+  ].join("\n");
+  assert.deepEqual(lintL29(file, rel, clean), []);
+  assert.deepEqual(
+    lintL29("sketches/core-loop/src/core/flash_guard.gd", "src/core/flash_guard.gd", planted),
+    [],
+  );
+  assert.deepEqual(
+    coreLoopFindings().filter((item) => item.rule === "L29"),
+    [],
+  );
 });

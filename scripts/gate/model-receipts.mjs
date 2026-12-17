@@ -8,7 +8,7 @@ import { gitExec } from "../lib/git.mjs";
 import { xdgDataHome } from "../lib/godot-runtime.mjs";
 
 export const FORMAL_DIR = "sketches/core-loop/formal";
-const SKILL = ".agents/skills/scrapkeep-verify-formal";
+export const MANIFEST_REL = `${FORMAL_DIR}/sync-manifest.json`;
 const SRC = "sketches/core-loop/src";
 export const TLC_PIN = "1.7.4";
 export const TIMEOUT_MIN = 30;
@@ -338,6 +338,29 @@ export const ROWS = {
       "seconds, DPS ceilings, Overdrive Sprint fan, speed-tier charge multipliers, multi-charge Cluster scatter, Beat 3 speed scaling, Compound Interest streak cap and lane geometry are left to weapon_driver_test.gd, weapon_cadence_test.gd and weapon_envelope_test.gd",
     ],
   },
+  "economy-transaction-safe": {
+    spec: "EconomyTransaction.tla",
+    real: [
+      {
+        cfg: "economy-today.cfg",
+        minStates: 2154670,
+        label:
+          "bounded multi-currency economy, workshop RNG streams, trade contracts, retry-rewind and entrance-doc round-trip",
+      },
+    ],
+    plants: [
+      { cfg: "economy-broken-contract-rewind.cfg", rule: "RewindRestoresContracts" },
+      { cfg: "economy-broken-rng-rewind.cfg", rule: "RewindRestoresRng" },
+      { cfg: "economy-broken-negative-cogs.cfg", rule: "NonNegativeBalances" },
+      { cfg: "economy-broken-arbitrage.cfg", rule: "NoInfiniteArbitrage" },
+      { cfg: "economy-broken-double-settle.cfg", rule: "ContractAtMostOnce" },
+      { cfg: "economy-broken-entrance-doc.cfg", rule: "EntranceDocRoundTrip" },
+    ],
+    coverage: MANIFEST_REL,
+    gaps: [
+      "bounded wallet/scrap/parts/cores caps and abstract RNG step counters; exact pricing curves, 120-seed stateful command sequences and full entrance-doc schema validation are left to tests/economy_transaction_property_test.gd",
+    ],
+  },
 };
 
 const num = (s) => Number(s.replaceAll(",", ""));
@@ -423,18 +446,37 @@ export function syncCommit(text) {
   return line.match(/\b[0-9a-f]{7,40}\b/)?.[0] ?? null;
 }
 
+function parseManifest(text) {
+  if (!text || !text.trim()) return {};
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function syncMovesWithoutFixtures({ changedPaths, readBase, readHead, rows = ROWS }) {
   const hasFixtureChange = changedPaths.some(
     (file) => file.startsWith("scripts/gate/fixtures/tlc/") && file.endsWith(".out"),
   );
   const unbacked = [];
-  for (const row of Object.values(rows)) {
-    const rel = `${SKILL}/${row.coverage}`;
-    if (!changedPaths.includes(rel)) continue;
-    const baseSync = syncCommit(readBase(rel) ?? "");
-    const headSync = syncCommit(readHead(rel) ?? "");
-    if (headSync !== null && headSync !== baseSync && !hasFixtureChange) {
-      unbacked.push(rel);
+  if (changedPaths.includes(MANIFEST_REL)) {
+    const baseManifest = parseManifest(readBase(MANIFEST_REL) ?? "");
+    const headManifest = parseManifest(readHead(MANIFEST_REL) ?? "");
+    const ids = new Set([...Object.keys(rows), ...Object.keys(headManifest)]);
+    for (const id of ids) {
+      const baseSync =
+        typeof baseManifest?.[id]?.sync === "string" && baseManifest[id].sync.length > 0
+          ? baseManifest[id].sync
+          : null;
+      const headSync =
+        typeof headManifest?.[id]?.sync === "string" && headManifest[id].sync.length > 0
+          ? headManifest[id].sync
+          : null;
+      if (headSync !== null && headSync !== baseSync && !hasFixtureChange) {
+        unbacked.push(`${MANIFEST_REL}#${id}`);
+      }
     }
   }
   return { ok: unbacked.length === 0, unbacked, hasFixtureChange };
@@ -530,33 +572,110 @@ function runTlc({ java, jar, workers, minutes, models, spec, cfg }) {
   }
 }
 
-export function readModelSync(root, id, row = ROWS[id]) {
-  const manifestPath = join(root, FORMAL_DIR, "sync-manifest.json");
-  if (existsSync(manifestPath)) {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const entry = manifest?.[id];
-    if (entry) {
-      return {
-        found: true,
-        sync: typeof entry.sync === "string" && entry.sync.length > 0 ? entry.sync : null,
-        files: Array.isArray(entry.files) ? entry.files : [],
-      };
-    }
+export function readModelSync(root, id) {
+  const manifestPath = join(root, MANIFEST_REL);
+  if (!existsSync(manifestPath)) {
+    return { found: false, sync: null, files: [] };
   }
-  if (row?.coverage) {
-    const legacyPath = join(root, SKILL, row.coverage);
-    if (existsSync(legacyPath)) {
-      const text = readFileSync(legacyPath, "utf8");
-      return { found: true, sync: syncCommit(text), files: coveredFiles(text) };
-    }
+  const manifest = parseManifest(readFileSync(manifestPath, "utf8"));
+  const entry = manifest?.[id];
+  if (!entry || typeof entry !== "object") {
+    return { found: false, sync: null, files: [] };
   }
-  return { found: false, sync: null, files: [] };
+  return {
+    found: true,
+    sync: typeof entry.sync === "string" && entry.sync.length > 0 ? entry.sync : null,
+    files: Array.isArray(entry.files) ? entry.files : [],
+  };
 }
 
 export function resolveModelsDir(root) {
-  const relocated = join(root, FORMAL_DIR, "models");
-  if (existsSync(relocated)) return relocated;
-  return join(root, SKILL, "models");
+  return join(root, FORMAL_DIR, "models");
+}
+
+export function checkDrift({ root, rows = ROWS, row = null, gitRunner = git, head = null }) {
+  const ids = row ? [row] : Object.keys(rows);
+  const resolvedHead = head ?? gitRunner(root, ["rev-parse", "HEAD"]).trim();
+  const models = [];
+  for (const id of ids) {
+    const specRow = rows[id];
+    const { found, sync, files } = readModelSync(root, id);
+    if (!found || !sync) {
+      models.push({
+        id,
+        spec: specRow?.spec ?? null,
+        sync: null,
+        covered_count: files.length,
+        changed_files: [],
+        status: found ? "missing_sync" : "missing_manifest",
+      });
+      continue;
+    }
+    let changed = [];
+    if (files.length > 0) {
+      try {
+        changed = gitRunner(root, ["diff", "--name-only", sync, "HEAD", "--", ...files])
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
+      } catch (error) {
+        models.push({
+          id,
+          spec: specRow?.spec ?? null,
+          sync,
+          covered_count: files.length,
+          changed_files: [],
+          status: "git_error",
+          error: error?.message ?? String(error),
+        });
+        continue;
+      }
+    }
+    models.push({
+      id,
+      spec: specRow?.spec ?? null,
+      sync,
+      covered_count: files.length,
+      changed_files: changed,
+      status: changed.length > 0 ? "drifted" : "synced",
+    });
+  }
+  const drifted = models.filter((m) => m.status === "drifted" || m.status === "git_error");
+  const missing = models.filter(
+    (m) => m.status === "missing_sync" || m.status === "missing_manifest",
+  );
+  const synced = models.filter((m) => m.status === "synced").length;
+  return {
+    ok: drifted.length === 0 && missing.length === 0,
+    head: resolvedHead,
+    manifest: MANIFEST_REL,
+    total: models.length,
+    synced,
+    drifted_count: drifted.length,
+    missing_sync_count: missing.length,
+    drifted,
+    missing_sync: missing,
+    models,
+  };
+}
+
+export function formatDriftReport(report) {
+  const lines = [
+    `model-drift ${report.ok ? "CLEAN" : "DRIFTED"}: ${report.synced}/${report.total} synced, ${report.drifted_count} drifted, ${report.missing_sync_count} missing (${report.head.slice(0, 12)})`,
+  ];
+  for (const entry of report.drifted) {
+    if (entry.status === "git_error") {
+      lines.push(`  git_error ${entry.id} (${entry.spec}) sync=${entry.sync}: ${entry.error}`);
+    } else {
+      lines.push(
+        `  drifted ${entry.id} (${entry.spec}) since ${entry.sync.slice(0, 12)}: ${entry.changed_files.join(", ")}`,
+      );
+    }
+  }
+  for (const entry of report.missing_sync) {
+    lines.push(`  ${entry.status} ${entry.id} (${entry.spec ?? "?"})`);
+  }
+  return lines.join("\n");
 }
 
 export function produce(id, { root, head, java, jar, workers, minutes, log = () => {} }) {
@@ -614,14 +733,27 @@ export function summarizeAllModels(receiptsById, head) {
 function main(argv) {
   let args;
   try {
-    args = parseKeyValueFlags(argv, { booleanFlags: ["all"] });
+    args = parseKeyValueFlags(argv, { booleanFlags: ["all", "check-drift", "json"] });
   } catch (error) {
     console.error(`model-receipts: ${error.message}`);
     return 2;
   }
-  if (!args.out || (args.row && !ROWS[args.row])) {
+  if (args.row && !ROWS[args.row]) {
     console.error(
-      `usage: model-receipts.mjs --out <dir> [--all] [--row ${Object.keys(ROWS).join("|")}] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
+      `usage: model-receipts.mjs --check-drift [--json] [--row ${Object.keys(ROWS).join("|")}] | --out <dir> [--all] [--row <id>] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
+    );
+    return 2;
+  }
+  if (args["check-drift"]) {
+    const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
+    const report = checkDrift({ root, row: args.row ?? null });
+    if (args.json) console.log(JSON.stringify(report, null, 2));
+    else console.log(formatDriftReport(report));
+    return report.ok ? 0 : 1;
+  }
+  if (!args.out) {
+    console.error(
+      `usage: model-receipts.mjs --check-drift [--json] [--row ${Object.keys(ROWS).join("|")}] | --out <dir> [--all] [--row <id>] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
     );
     return 2;
   }
@@ -651,7 +783,7 @@ function main(argv) {
       );
     if (!jar)
       console.error(
-        `model-receipts: no TLC jar; pass --jar, set TLA2TOOLS, or place tla2tools-${TLC_PIN}.jar in ~/.local/share/tlc/ (see .agents/skills/scrapkeep-verify-formal/SKILL.md)`,
+        `model-receipts: no TLC jar; pass --jar, set TLA2TOOLS, or place tla2tools-${TLC_PIN}.jar in ~/.local/share/tlc/ (models live under ${FORMAL_DIR}/models/)`,
       );
     return 2;
   }

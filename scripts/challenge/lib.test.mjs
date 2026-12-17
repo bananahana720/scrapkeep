@@ -1332,9 +1332,9 @@ test("defaultChallengeJobs scales with host cores within maxJobs", () => {
 
 test("early stop settles a column only when the seeds left cannot change its mark (ruling dg)", () => {
   const g = (wins, losses, errors = 0) => [
-    ...Array(wins).fill({ result: "win" }),
-    ...Array(losses).fill({ result: "loss" }),
-    ...Array(errors).fill({ result: "error" }),
+    ...Array.from({ length: wins }, () => ({ result: "win" })),
+    ...Array.from({ length: losses }, () => ({ result: "loss" })),
+    ...Array.from({ length: errors }, () => ({ result: "error" })),
   ];
   const expert = { min: 0.85 };
   assert.equal(settledMark({ grades: g(1, 5), left: 18, target: expert }), false);

@@ -4,6 +4,7 @@ const Altar := preload("res://src/world/ambush_altar.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -426,8 +427,8 @@ func _swell() -> void:
 	var own := glow_material().duplicate() as StandardMaterial3D
 	view.material_override = own
 	_pulse = create_tween()
-	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_PULSE, PULSE_S * 0.25).set_ease(Tween.EASE_OUT)
-	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_GLOW, PULSE_S * 0.75).set_ease(Tween.EASE_IN)
+	_pulse.tween_property(own, "emission_energy_multiplier", FlashGuard.spike(KINDNESS_GLOW, KINDNESS_PULSE), PULSE_S * 0.25).set_ease(Tween.EASE_OUT)
+	_pulse.tween_property(own, "emission_energy_multiplier", FlashGuard.emit(KINDNESS_GLOW), PULSE_S * 0.75).set_ease(Tween.EASE_IN)
 	_pulse.finished.connect(func(): view.material_override = glow_material())
 
 
@@ -603,7 +604,7 @@ static func glow_material() -> StandardMaterial3D:
 		_glow.roughness = 0.5
 		_glow.emission_enabled = true
 		_glow.emission = Palette.KINDNESS
-		_glow.emission_energy_multiplier = KINDNESS_GLOW
+		_glow.emission_energy_multiplier = FlashGuard.emit(KINDNESS_GLOW)
 	return _glow
 
 

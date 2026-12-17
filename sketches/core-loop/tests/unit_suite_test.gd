@@ -1,4 +1,5 @@
 # smoke: timeout=360s (pure unit cases; no wall-clock checks)
+# PLANT --plant-legacy-save -> [legacy save compat: RunState accepts sparse legacy entrance doc]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -6,7 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const CASE_DIR := "res://tests/unit/"
 const MIN_CASES := 3
-const REQUIRED_CASES: Array[String] = ["weight_table_case.gd"]
+const REQUIRED_CASES: Array[String] = ["weight_table_case.gd", "save_legacy_compat_case.gd"]
 
 
 func _check_full_alpha_sitting(t: T) -> void:

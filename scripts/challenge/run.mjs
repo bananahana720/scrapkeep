@@ -82,9 +82,10 @@ const opts = {
 };
 for (const arg of process.argv.slice(2)) {
   const [k, v] = arg.replace(/^--/, "").split("=");
-  if (k === "library")
-    v === undefined ? (opts.buildLibrary = true) : (opts.library = path.resolve(v));
-  else if (k === "lib-seeds") opts.libSeeds = Number(v);
+  if (k === "library") {
+    if (v === undefined) opts.buildLibrary = true;
+    else opts.library = path.resolve(v);
+  } else if (k === "lib-seeds") opts.libSeeds = Number(v);
   else if (k === "lib-pilots") opts.libPilots = v.split(",");
   else if (k === "cells") opts.cells = v.split(",");
   else if (k === "only") opts.only = v.split(",");
@@ -178,11 +179,11 @@ function mergeRuns() {
 function needGodot() {
   if (!godot || !existsSync(godot))
     die("set GODOT_BIN to the Godot 4.7.2 editor (the cloud SessionStart hook does)");
-  const stamp = checkImportStamp(root);
-  if (!stamp.ok && !opts.staleImportOk)
-    die(`refusing to run on a stale import: ${stamp.reason}; ${REIMPORT_HINT}`);
-  if (!stamp.ok)
-    console.warn(`challenge: running on a stale import (--stale-import-ok): ${stamp.reason}`);
+  const importStamp = checkImportStamp(root);
+  if (!importStamp.ok && !opts.staleImportOk)
+    die(`refusing to run on a stale import: ${importStamp.reason}; ${REIMPORT_HINT}`);
+  if (!importStamp.ok)
+    console.warn(`challenge: running on a stale import (--stale-import-ok): ${importStamp.reason}`);
 }
 
 async function buildLibrary() {
@@ -284,7 +285,11 @@ function mergeLibraries() {
   writeFileSync(
     path.join(dir, "index.json"),
     JSON.stringify(
-      merged.map(({ from, ...d }) => d),
+      merged.map((entry) => {
+        const doc = { ...entry };
+        delete doc.from;
+        return doc;
+      }),
       null,
       1,
     ) + "\n",

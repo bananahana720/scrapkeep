@@ -1,5 +1,7 @@
 extends RefCounted
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+
 const SAND := Color("d2c5a5")
 const SANDSTONE := Color("c6a274")
 const RUST := Color("9b513a")
@@ -262,7 +264,7 @@ static func solid(color: Color, emit := 0.0, grain := true) -> StandardMaterial3
 	if emit > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = emit
+		mat.emission_energy_multiplier = FlashGuard.emit(emit)
 	return mat
 
 

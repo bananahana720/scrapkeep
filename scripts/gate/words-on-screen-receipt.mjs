@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { REPO_ROOT, isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
+import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { applyBaseline } from "../sketch-lint.mjs";
 import { SOURCES, lintFile, parseBoundKeys, parseNames } from "../sketch-lint-words.mjs";
 import { withoutTeardownNoise } from "../sketch-smoke.mjs";

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 export const SEVERITIES = ["blocker", "major", "minor", "watch"];
 const LOG_FILE = /(^log$|\.(txt|log|out|err)$)/i;
 const MAX_BYTES = 256 * 1024 * 1024;
-const ANSI = /\x1b\[[0-9;]*m/g;
+const ANSI = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, "g");
 const HEADER = /^\s*(SCRIPT ERROR|USER SCRIPT ERROR|ERROR|USER ERROR|WARNING|USER WARNING): (.*)$/;
 const AT = /^\s*at: (.*?) \((.+?:\d+)\)\s*$/;
 const FRAME = /^\s*\[\d+\] (.*?) \((res:\/\/.+?:\d+)\)\s*$/;

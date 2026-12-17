@@ -328,14 +328,17 @@ test("gate 2 with voided pairs is VOID unless A has already won", () => {
   assert.equal(r.voidPairs, 1);
   assert.equal(r.verdict, "PASS");
   const flat = gate2(
-    arm("T", (st, sd, r) => ({ ...hull(100), void: st === 1 && sd === 1 && r < 2 ? "x" : null })),
+    arm("T", (st, sd, rep) => ({
+      ...hull(100),
+      void: st === 1 && sd === 1 && rep < 2 ? "x" : null,
+    })),
     o,
   );
   assert.equal(flat.verdict, "FAIL");
   const short = gate2(
-    arm("T", (st, sd, r) => ({
+    arm("T", (st, sd, rep) => ({
       ...hull(idx(st, sd) < 15 ? 10 : 130),
-      void: idx(st, sd) >= 20 && r < 2 ? "x" : null,
+      void: idx(st, sd) >= 20 && rep < 2 ? "x" : null,
     })),
     o,
   );
@@ -371,7 +374,7 @@ test("gate 4 control expectations: today's stage reads PASS, hidden pack telegra
 });
 
 test("gate 4 is incomplete (VOID) over 10% void runs, and VOID when the driver reads audio", () => {
-  const holes = arm("deaf", (st, sd, r) =>
+  const holes = arm("deaf", (st, sd) =>
     st === 2 && sd <= 2 ? { cleared: true, void: "no record" } : { cleared: true },
   );
   assert.equal(gate4(holes).verdict, "VOID");

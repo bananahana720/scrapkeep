@@ -3,7 +3,7 @@ extends Node3D
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
 const Crest := preload("res://src/core/crest_mark.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -396,7 +396,7 @@ func _glow(color: Color, energy: float, alpha: float) -> StandardMaterial3D:
 	material.albedo_color = Color(color, alpha)
 	material.emission_enabled = true
 	material.emission = color
-	material.emission_energy_multiplier = energy
+	material.emission_energy_multiplier = FlashGuard.emit(energy)
 	if alpha < 1.0:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED

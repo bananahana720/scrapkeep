@@ -379,9 +379,10 @@ test("band comparison reads each band against the base, and reads null with no b
     ["bands-A", "", bands.A],
     ["bands-C", "smoke-", bands.C_smoke],
   ])
-    for (const { test: name } of tests)
-      (put(`${dir}/${prefix}${name}.lines`, "a -> PASS\n"),
-        put(`${dir}/${prefix}${name}.exit`, "0\n"));
+    for (const { test: name } of tests) {
+      put(`${dir}/${prefix}${name}.lines`, "a -> PASS\n");
+      put(`${dir}/${prefix}${name}.exit`, "0\n");
+    }
   put("bands-B/runs.ndjson", runLine({}));
   for (const { tier } of bands.C_rungs.tiers) put(`bands-C/t${tier}-runs.ndjson`, runLine({}));
   const read = (side, rel) => files[side][rel] ?? null;
@@ -628,24 +629,24 @@ test("bands.json is rejected for an unknown test, a weekly test, or a bot flag t
     bots: ["bot_test"],
     weekly: { tests: ["w_test"], bots: ["wb_test"] },
   };
-  const with_ = (A) => ({ A, C_smoke: [], B: {}, C_rungs: {} });
+  const withA = (A) => ({ A, C_smoke: [], B: {}, C_rungs: {} });
   assert.deepEqual(
-    checkBands(with_([{ test: "a_test" }, { test: "bot_test", bots: true }]), full),
+    checkBands(withA([{ test: "a_test" }, { test: "bot_test", bots: true }]), full),
     [],
   );
   assert.match(
-    checkBands(with_([{ test: "gone_test" }]), full)[0],
+    checkBands(withA([{ test: "gone_test" }]), full)[0],
     /gone_test is not a non-bot test/,
   );
-  assert.match(checkBands(with_([{ test: "w_test" }]), full)[0], /w_test is on the weekly list/);
+  assert.match(checkBands(withA([{ test: "w_test" }]), full)[0], /w_test is on the weekly list/);
   assert.match(
-    checkBands(with_([{ test: "bot_test" }]), full)[0],
+    checkBands(withA([{ test: "bot_test" }]), full)[0],
     /bot_test is not a non-bot test/,
   );
   const dir = mkdtempSync(path.join(os.tmpdir(), "pc-bands-"));
   try {
     mkdirSync(path.join(dir, "tests"));
-    writeFileSync(path.join(dir, "bands.json"), JSON.stringify(with_([{ test: "gone_test" }])));
+    writeFileSync(path.join(dir, "bands.json"), JSON.stringify(withA([{ test: "gone_test" }])));
     assert.throws(() => loadBands(full, path.join(dir, "bands.json")), /gone_test/);
     writeFileSync(path.join(dir, "bands.json"), JSON.stringify({ A: [] }));
     assert.throws(() => loadBands(full, path.join(dir, "bands.json")), /no "C_smoke"/);
@@ -905,12 +906,12 @@ test("seedGodotCache copies gitignored .import sidecars and strips stamp if any 
     git(repo, "init", "-q");
     git(repo, "add", ".");
     git(repo, "commit", "-qm", "v1");
-    const head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], {
+    const repoHead = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], {
       encoding: "utf8",
     }).trim();
     const tree = sketchState(repo, "sketches/core-loop").tree;
-    git(repo, "worktree", "add", "--detach", wtOk, head);
-    git(repo, "worktree", "add", "--detach", wtMissing, head);
+    git(repo, "worktree", "add", "--detach", wtOk, repoHead);
+    git(repo, "worktree", "add", "--detach", wtMissing, repoHead);
     mkdirSync(path.join(repo, "sketches/core-loop/.godot"), { recursive: true });
     writeFileSync(path.join(repo, "sketches/core-loop/assets/mesh.glb.import"), "[remap]\n");
     writeFileSync(path.join(repo, "sketches/core-loop/assets/sky/sky.hdr.import"), "[remap]\n");

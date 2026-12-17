@@ -273,13 +273,17 @@ func saved_path() -> String:
 	return last_page_path
 
 
+static func _save_task_run(copy: Dictionary, store, out: Dictionary) -> void:
+	out["path"] = _save_page(copy, store)
+
+
 func _save_later(page: Dictionary) -> void:
 	saved_path()
 	var store := ScrapbookStore.new(storage_dir)
 	var copy := page.duplicate(true)
 	var out := {}
 	_save_out = out
-	_save_task = WorkerThreadPool.add_task(func(): out["path"] = save(copy, store), false, "run_moments save")
+	_save_task = WorkerThreadPool.add_task(_save_task_run.bind(copy, store, out), false, "run_moments save")
 
 
 func _exit_tree() -> void:
@@ -389,12 +393,16 @@ static func _crop_and_resize(image: Image) -> Image:
 	return cropped
 
 
-func save(page: Dictionary, store = null) -> String:
-	var writer = store if store != null else ScrapbookStore.new(storage_dir)
+static func _save_page(page: Dictionary, writer) -> String:
 	var saved := String(writer.save(page))
 	if saved == "":
 		push_warning("run_moments: scrapbook refused the page: %s" % writer.last_error)
 	return saved
+
+
+func save(page: Dictionary, store = null) -> String:
+	var writer = store if store != null else ScrapbookStore.new(storage_dir)
+	return _save_page(page, writer)
 
 
 func _offer(kind: String, score: float, facts: Dictionary, rare := false) -> void:

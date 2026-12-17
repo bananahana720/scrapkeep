@@ -198,9 +198,11 @@ func _stock_stage(here: Array) -> void:
 		"consumables": consumable_stock.duplicate(true),
 		"tri_terminal": tri_terminal.duplicate(true),
 		"tri_terminal_closed": tri_terminal_closed,
-		"ingots": Fabricators.ingots_to_doc(ctx.run),
 		"top": top.duplicate(true),
 		"rng": _rng.state,
+		"cons_rng": _cons_rng.state,
+		"tri_rng": _tri_rng.state,
+		"press_rng": _press_rng.state,
 	}
 
 
@@ -233,10 +235,14 @@ func rewind_stage() -> void:
 	consumable_stock = (kept.get("consumables", []) as Array).duplicate(true)
 	tri_terminal = (kept.get("tri_terminal", []) as Array).duplicate(true)
 	tri_terminal_closed = bool(kept.get("tri_terminal_closed", false))
-	if kept.has("ingots"):
-		Fabricators.ingots_from_doc(ctx.run, kept["ingots"])
 	top = kept["top"].duplicate(true)
 	_rng.state = kept["rng"]
+	if kept.has("cons_rng"):
+		_cons_rng.state = kept["cons_rng"]
+	if kept.has("tri_rng"):
+		_tri_rng.state = kept["tri_rng"]
+	if kept.has("press_rng"):
+		_press_rng.state = kept["press_rng"]
 
 
 func leave() -> Dictionary:

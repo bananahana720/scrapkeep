@@ -2,7 +2,7 @@ extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const ChurnGround := preload("res://src/combat/churn_ground.gd")

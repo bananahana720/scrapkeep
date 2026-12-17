@@ -2,6 +2,7 @@ extends RefCounted
 
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SHAPES := {"common": "bar", "rare": "diamond", "relic": "star", "evolved": "crown"}
@@ -115,7 +116,7 @@ static func _sculpted(mat: Material) -> Material:
 		sculpted.rim = 0.5
 		sculpted.rim_tint = 0.35
 		if sculpted.emission_enabled:
-			sculpted.emission_energy_multiplier = minf(sculpted.emission_energy_multiplier, 0.65)
+			sculpted.emission_energy_multiplier = FlashGuard.emit(minf(sculpted.emission_energy_multiplier, 0.65))
 		return sculpted)
 
 
@@ -167,7 +168,7 @@ static func _crown(root: Node3D, radius: float, tall: float, band: float, mat: M
 		proxy.height = tall
 		proxy.radial_segments = 6
 		var anchor := _add(root, proxy, mat, at)
-		anchor.transparency = 1.0
+		anchor.visible = false
 		anchor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

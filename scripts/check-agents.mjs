@@ -1,21 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { REPO_ROOT } from "./lib/cli.mjs";
-import { parseYamlFrontmatter } from "./lib/markdown.mjs";
 
 const scriptRoot = REPO_ROOT;
 
-const VALID_MODELS = new Set(["flash_lite", "flash", "pro", "inherit"]);
-const VALID_NATIVE_TOOLS = new Set([
-  "read_file",
-  "edit_file",
-  "write_file",
-  "run_command",
-  "manage_task",
-  "search_web",
-]);
-const VALID_TRIGGERS = new Set(["always_on", "model_decision", "glob", "manual"]);
 const VALID_HOOK_EVENTS = new Set([
   "enabled",
   "SessionStart",
@@ -34,16 +22,14 @@ const RETIRED_SCRIPT_TOKENS = [
   },
   {
     pattern: /\bgpt-6-astra\b/,
-    message: "retired 'gpt-6-astra' model pin; use gpt-6.2-astra (AGENTS.md Rule 11)",
+    message: "retired 'gpt-6-astra' model pin; update to a current supported model",
   },
   {
     pattern: /\bclaude-opus-4-6\b/,
-    message: "retired 'claude-opus-4-6' model pin; use AGENTS.md Rule 11 models",
+    message: "retired 'claude-opus-4-6' model pin; update to a current supported model",
   },
 ];
-const HARDCODED_PY_MODEL_PIN = /\bmodel\s*=\s*["'](?:flash|flash_lite|pro)["']/;
 const SCRIPT_EXTS = new Set([".mjs", ".js", ".sh", ".py"]);
-const MAX_RULE_BYTES = 24_000;
 const ENTRYPOINT_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
 const MAX_ENTRYPOINT_BYTES = 4_096;
 const MAX_ENTRYPOINT_LINES = 60;
@@ -88,167 +74,6 @@ class Findings {
   }
   warn(check, file, line, message) {
     this.list.push({ check, level: "warning", file, line, message });
-  }
-}
-
-async function checkAgentsDir(findings, root) {
-  const agentsDir = path.join(root, ".agents/agents");
-  const claudeDir = path.join(root, ".claude/agents");
-  const agyNames = new Set();
-
-  if (await exists(agentsDir)) {
-    const entries = await readdir(agentsDir, { withFileTypes: true });
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const stem = entry.name.slice(0, -3);
-      agyNames.add(stem);
-      const rel = `.agents/agents/${entry.name}`;
-      const content = await readNormalized(path.join(agentsDir, entry.name));
-      const fm = parseYamlFrontmatter(content);
-      if (!fm) {
-        findings.fail("agents", rel, 1, "missing YAML frontmatter");
-        continue;
-      }
-      const { fields } = fm;
-      if (fields.name !== stem) {
-        findings.fail(
-          "agents",
-          rel,
-          1,
-          `frontmatter name ${JSON.stringify(fields.name ?? null)} does not match ${JSON.stringify(stem)}`,
-        );
-      }
-      if (!fields.description || typeof fields.description !== "string") {
-        findings.fail("agents", rel, 1, "missing description");
-      }
-      if (fields.subagent !== "true") {
-        findings.fail("agents", rel, 1, "subagent must be true");
-      }
-      if (fields.mainAgent !== "false") {
-        findings.fail("agents", rel, 1, "mainAgent must be false");
-      }
-      if (!VALID_MODELS.has(fields.model)) {
-        findings.fail(
-          "agents",
-          rel,
-          1,
-          `model ${JSON.stringify(fields.model ?? null)} must be one of flash_lite, flash, pro, inherit`,
-        );
-      }
-      const tools = Array.isArray(fields.tools) ? fields.tools : [];
-      if (tools.length === 0) {
-        findings.fail("agents", rel, 1, "tools list must be non-empty");
-      } else {
-        for (const t of tools) {
-          if (!VALID_NATIVE_TOOLS.has(t)) {
-            findings.fail("agents", rel, 1, `unknown native tool ${JSON.stringify(t)}`);
-          }
-        }
-        if (/(explorer|reviewer)/.test(stem)) {
-          for (const forbidden of ["edit_file", "write_file", "run_command"]) {
-            if (tools.includes(forbidden)) {
-              findings.fail(
-                "agents",
-                rel,
-                1,
-                `read-only agent ${stem} must not grant ${forbidden}`,
-              );
-            }
-          }
-        }
-        if (/verifier/.test(stem)) {
-          for (const forbidden of ["edit_file", "write_file"]) {
-            if (tools.includes(forbidden)) {
-              findings.fail("agents", rel, 1, `verifier ${stem} must not grant ${forbidden}`);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  if (await exists(claudeDir)) {
-    const claudeNames = new Set();
-    const entries = await readdir(claudeDir, { withFileTypes: true });
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const stem = entry.name.slice(0, -3);
-      claudeNames.add(stem);
-      if (!agyNames.has(stem)) {
-        findings.fail(
-          "agents",
-          `.claude/agents/${entry.name}`,
-          0,
-          `missing matching Antigravity subagent .agents/agents/${entry.name}`,
-        );
-      }
-    }
-    for (const stem of [...agyNames].sort()) {
-      if (!claudeNames.has(stem)) {
-        findings.fail(
-          "agents",
-          `.agents/agents/${stem}.md`,
-          0,
-          `missing matching Claude subagent .claude/agents/${stem}.md`,
-        );
-      }
-    }
-  }
-}
-
-async function checkRulesDir(findings, root) {
-  const rulesDir = path.join(root, ".agents/rules");
-  if (!(await exists(rulesDir))) return;
-  const entries = await readdir(rulesDir, { withFileTypes: true });
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    const rel = `.agents/rules/${entry.name}`;
-    if (entry.isDirectory()) {
-      findings.fail(
-        "rules",
-        rel,
-        0,
-        "nested subdirectory inside .agents/rules/ is silently ignored",
-      );
-      continue;
-    }
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const raw = await readFile(path.join(rulesDir, entry.name));
-    if (raw.byteLength > MAX_RULE_BYTES) {
-      findings.fail(
-        "rules",
-        rel,
-        0,
-        `rule file exceeds ${MAX_RULE_BYTES} bytes (${raw.byteLength})`,
-      );
-    }
-    const content = raw.toString("utf8").replace(/\r\n/g, "\n");
-    const fm = parseYamlFrontmatter(content);
-    if (!fm) {
-      findings.fail("rules", rel, 1, "missing YAML frontmatter");
-      continue;
-    }
-    const { fields, rawLines } = fm;
-    if (!VALID_TRIGGERS.has(fields.trigger)) {
-      findings.fail(
-        "rules",
-        rel,
-        1,
-        `trigger ${JSON.stringify(fields.trigger ?? null)} must be one of always_on, model_decision, glob, manual`,
-      );
-      continue;
-    }
-    if (fields.trigger === "glob") {
-      const globVal = fields.globs ?? fields.glob ?? "";
-      const rawGlob = rawLines.globs ?? rawLines.glob ?? "";
-      if (!globVal) {
-        findings.fail("rules", rel, 1, "trigger: glob requires non-empty globs");
-      } else if (rawGlob.startsWith("*")) {
-        findings.fail("rules", rel, 1, "glob pattern starting with * must be quoted in YAML");
-      }
-    }
-    if (fields.trigger === "model_decision" && !fields.description) {
-      findings.fail("rules", rel, 1, "trigger: model_decision requires non-empty description");
-    }
   }
 }
 
@@ -337,6 +162,21 @@ async function checkHooksFile(findings, root) {
   }
 }
 
+async function walkAgentMarkdownFiles(root, dir, out = []) {
+  const absDir = path.join(root, dir);
+  if (!(await exists(absDir))) return out;
+  for (const e of await readdir(absDir, { withFileTypes: true })) {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) {
+      await walkAgentMarkdownFiles(root, rel, out);
+    } else if (e.isFile() && e.name.endsWith(".md")) {
+      if (rel.endsWith("/references/lessons.md")) continue;
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
 async function checkEntrypointsAndAstack(findings, root) {
   for (const entry of ENTRYPOINT_FILES) {
     const abs = path.join(root, entry);
@@ -363,37 +203,10 @@ async function checkEntrypointsAndAstack(findings, root) {
     }
   }
 
-  const liveFiles = [
-    ...ENTRYPOINT_FILES,
-    ".agents/skills/README.md",
-    "docs/project/AI-WORKFLOW.md",
-    "project-guide/handoff/START-HERE.md",
-  ];
-  for (const dir of [".agents/rules", ".agents/agents"]) {
-    const absDir = path.join(root, dir);
-    if (await exists(absDir)) {
-      for (const e of await readdir(absDir, { withFileTypes: true })) {
-        if (e.isFile() && e.name.endsWith(".md")) liveFiles.push(`${dir}/${e.name}`);
-      }
-    }
-  }
-  const skillsDir = path.join(root, ".agents/skills");
-  if (await exists(skillsDir)) {
-    for (const e of await readdir(skillsDir, { withFileTypes: true })) {
-      if (!e.isDirectory()) continue;
-      liveFiles.push(`.agents/skills/${e.name}/SKILL.md`);
-      const refDir = path.join(skillsDir, e.name, "references");
-      if (await exists(refDir)) {
-        for (const r of await readdir(refDir, { withFileTypes: true })) {
-          if (r.isFile() && r.name.endsWith(".md") && r.name !== "lessons.md") {
-            liveFiles.push(`.agents/skills/${e.name}/references/${r.name}`);
-          }
-        }
-      }
-    }
-  }
+  const liveFiles = [...ENTRYPOINT_FILES, "README.md"];
+  await walkAgentMarkdownFiles(root, ".agents", liveFiles);
 
-  for (const rel of liveFiles.sort()) {
+  for (const rel of [...new Set(liveFiles)].sort()) {
     const abs = path.join(root, rel);
     if (!(await exists(abs))) continue;
     const lines = (await readNormalized(abs)).split("\n");
@@ -435,7 +248,9 @@ async function walkScriptFiles(root, dir, out = []) {
 
 async function checkScriptTokens(findings, root) {
   const files = [];
-  for (const dir of ["scripts", "tools"]) await walkScriptFiles(root, dir, files);
+  for (const dir of ["scripts", "tools", "sketches/core-loop/tools"]) {
+    await walkScriptFiles(root, dir, files);
+  }
   for (const rel of files.sort()) {
     const lines = (await readNormalized(path.join(root, rel))).split("\n");
     for (let i = 0; i < lines.length; i += 1) {
@@ -457,76 +272,26 @@ async function checkClaudeSettings(findings, root) {
     findings.fail("settings", rel, 0, `invalid JSON: ${err.message}`);
     return;
   }
-  if (parsed?.enabledPlugins?.["pstack@cursor-plugins"] !== true) {
-    findings.fail(
-      "settings",
-      rel,
-      0,
-      'missing enabledPlugins["pstack@cursor-plugins"]: true (ruling er)',
-    );
-  }
-  if (!parsed?.extraKnownMarketplaces?.["cursor-plugins"]) {
-    findings.fail(
-      "settings",
-      rel,
-      0,
-      'missing extraKnownMarketplaces["cursor-plugins"] marketplace registration (ruling er)',
-    );
-  }
-}
-
-async function checkPythonWorkflows(findings, root) {
-  const skillsDir = path.join(root, ".agents/skills");
-  if (!(await exists(skillsDir))) return;
-  const pyFiles = [];
-  for (const e of await readdir(skillsDir, { withFileTypes: true })) {
-    if (!e.isDirectory()) continue;
-    const sDir = path.join(skillsDir, e.name, "scripts");
-    if (!(await exists(sDir))) continue;
-    for (const f of await readdir(sDir, { withFileTypes: true })) {
-      if (f.isFile() && f.name.endsWith(".py")) {
-        pyFiles.push(`.agents/skills/${e.name}/scripts/${f.name}`);
-      }
-    }
-  }
-  if (pyFiles.length === 0) return;
-  for (const rel of pyFiles.sort()) {
-    const lines = (await readNormalized(path.join(root, rel))).split("\n");
-    for (let i = 0; i < lines.length; i += 1) {
-      if (/^\s*#/.test(lines[i])) continue;
-      if (HARDCODED_PY_MODEL_PIN.test(lines[i])) {
-        findings.fail(
-          "workflows",
-          rel,
-          i + 1,
-          'hardcoded model tier pin violates AGENTS.md Rule 11; use model=args.get(...) or "inherit"',
-        );
-      }
-    }
-  }
-  const checkScript =
-    "import ast, sys\nfor p in sys.argv[1:]:\n  src = open(p, encoding='utf8').read()\n  compile(src, p, 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)\n  tree = compile(src, p, 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT | ast.PyCF_ONLY_AST)\n  defined = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}\n  if 'call_tool' not in defined:\n    for node in ast.walk(tree):\n      if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'call_tool':\n        sys.stderr.write(f'{p}:{node.lineno}: undefined call_tool() is not provided by Antigravity run_workflow; use subprocess.run\\n')\n        sys.exit(1)\n";
-  const res = spawnSync(
-    "python3",
-    ["-c", checkScript, ...pyFiles.sort().map((rel) => path.join(root, rel))],
-    { encoding: "utf8" },
-  );
-  if (res.error) {
-    findings.warn(
-      "workflows",
-      ".agents/skills",
-      0,
-      `python3 unavailable; skipped workflow syntax check (${res.error.message})`,
-    );
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    findings.fail("settings", rel, 0, "top-level .claude/settings.json must be a JSON object");
     return;
   }
-  if (res.status !== 0) {
-    findings.fail(
-      "workflows",
-      ".agents/skills",
-      0,
-      `workflow Python syntax failure: ${(res.stderr || res.stdout).trim()}`,
-    );
+  if (parsed.hooks && typeof parsed.hooks === "object" && !Array.isArray(parsed.hooks)) {
+    for (const [eventName, groups] of Object.entries(parsed.hooks)) {
+      if (!Array.isArray(groups)) continue;
+      for (const group of groups) {
+        const handlers = Array.isArray(group?.hooks) ? group.hooks : [];
+        for (const handler of handlers) {
+          if (typeof handler?.command !== "string") continue;
+          for (const m of handler.command.matchAll(/"?\$CLAUDE_PROJECT_DIR"?\/([^\s"'`]+)/g)) {
+            const target = path.join(root, m[1]);
+            if (!(await exists(target))) {
+              findings.fail("settings", rel, 0, `hook ${eventName} script does not exist: ${m[1]}`);
+            }
+          }
+        }
+      }
+    }
   }
 }
 
@@ -546,13 +311,10 @@ async function main() {
   }
 
   const findings = new Findings();
-  await checkAgentsDir(findings, options.root);
-  await checkRulesDir(findings, options.root);
   await checkHooksFile(findings, options.root);
   await checkEntrypointsAndAstack(findings, options.root);
   await checkScriptTokens(findings, options.root);
   await checkClaudeSettings(findings, options.root);
-  await checkPythonWorkflows(findings, options.root);
 
   const failures = findings.list.filter((f) => f.level === "failure");
   if (options.json) {

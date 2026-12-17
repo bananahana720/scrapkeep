@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 
-export const WORD_RULES = ["W1", "W2", "W4", "W6", "W7", "W8", "S8"];
+export const WORD_RULES = ["W1", "W2", "W4", "W6", "W7", "W8", "W9", "S8"];
 
 export const SOURCES = [
   {
@@ -201,7 +201,7 @@ export function tokenize(text) {
 const isKey = (masked, token) => /^\s*:(?!=)/.test(masked.slice(token.end, token.end + 40));
 const idLike = /^[a-z0-9_.\-:]*$/;
 const pathLike =
-  /:\/\/|^[%^$]?[A-Za-z0-9_]+(?:\/[A-Za-z0-9_.%]+)+$|^%[A-Z][A-Za-z0-9]*$|\.(?:gd|tscn|tres|png|ogg|wav|json|res)$|^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+$|^[A-Z_][A-Z0-9]*_[A-Z0-9_]+$/;
+  /:\/\/|^[%^$]?[A-Za-z0-9_]+(?:\/[A-Za-z0-9_.%]+)+$|^%[A-Z][A-Za-z0-9]*$|^\S+\.(?:gd|tscn|tres|png|ogg|wav|json|res)$|^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+$|^[A-Z_][A-Z0-9]*_[A-Z0-9_]+$/;
 const hasLetters = /[A-Za-z]{2}/;
 
 export function isPlayerText(value) {
@@ -363,6 +363,21 @@ export function checkW6(value, { voice = false } = {}) {
   return hits;
 }
 
+const W9_CLI_FLAG = /--[a-z][a-z0-9-]*=\S+/;
+const W9_GD_FILE = /\b[A-Za-z0-9_/-]+\.gd\b/;
+const W9_INTERNAL_SYM = /\b(?:Palette|WorldLook)\.[A-Za-z_][A-Za-z0-9_]*\b|\bpark_[a-z0-9_]+\b/;
+
+export function checkW9(value) {
+  const hits = [];
+  const flag = value.match(W9_CLI_FLAG);
+  if (flag) hits.push(`CLI flag "${flag[0]}" reaches the player; use plain player copy`);
+  const gd = value.match(W9_GD_FILE);
+  if (gd) hits.push(`internal script "${gd[0]}" reaches the player; use plain player copy`);
+  const sym = value.match(W9_INTERNAL_SYM);
+  if (sym) hits.push(`internal symbol/ID "${sym[0]}" reaches the player; use plain player copy`);
+  return hits;
+}
+
 const typedKey = (letters) =>
   new RegExp(
     `(?:^|(?<=\\b(?:hold|press|tap|use|hit)\\s)|(?<=[\\s(]))([${[...letters].join("")}])(?=:|\\s+(?:to|fires|leaves|empties|becomes|opens|closes|turns)\\b|\\s*$|\\s*[,.)])`,
@@ -400,6 +415,7 @@ export function lintString(file, line, value, { bans, keys, voice = false }) {
   if (sentence && /\[[^\]\sA-Za-z]{1,2}\]|\[(?:Esc|Tab|Space|Enter)\]|\bEsc\b/.test(text))
     out.push(finding("W4", file, line, value, "a key typed as text; draw its keycap"));
   for (const hit of checkW6(value, { voice })) out.push(finding("W6", file, line, value, hit));
+  for (const hit of checkW9(value)) out.push(finding("W9", file, line, value, hit));
   for (const { ban, use } of bans)
     if (wordRe(ban).test(text))
       out.push(

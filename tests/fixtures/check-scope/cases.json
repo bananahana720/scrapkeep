@@ -1,9 +1,21 @@
 [
   {
-    "name": "sketch claims Godot files and Markdown under sketches/",
+    "name": "native claims Godot scripts, scenes, shaders, and project.godot under sketches/core-loop/",
     "paths": [
       "sketches/core-loop/project.godot",
       "sketches/core-loop/src/game.gd",
+      "sketches/core-loop/main.tscn",
+      "sketches/core-loop/assets/cutaway.gdshader"
+    ],
+    "scope": "native",
+    "commands": ["npm run sketch:fast"],
+    "noBuild": false,
+    "status": 0
+  },
+  {
+    "name": "sketch claims non-code assets and docs under sketches/",
+    "paths": [
+      "sketches/core-loop/assets/prop.glb",
       "sketches/core-loop/README.md"
     ],
     "scope": "sketch",
@@ -25,7 +37,7 @@
     "scope": "browser-proof",
     "commands": [
       "npm run verify",
-      "CONTRIBUTING.md Verification browser checks"
+      "browser proof checks for the changed UI paths"
     ],
     "noBuild": false,
     "status": 0
@@ -46,7 +58,7 @@
     "name": "native",
     "paths": ["game/project.godot", "game/main.tscn", "game/player.gd"],
     "scope": "native",
-    "commands": ["npm run check:godot"],
+    "commands": ["npm run sketch:fast"],
     "noBuild": false,
     "status": 0
   },

@@ -247,10 +247,15 @@ test("a pointer page that names the live board fails the check", async () => {
   }
 });
 
-test("a root with no handoff folder has nothing to check", async () => {
+test("a root with no handoff folder has nothing to check and --print fails cleanly", async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "wave-state-"));
   try {
     assert.deepEqual(await checkWaveState(root), []);
+    const printed = spawnSync(process.execPath, [script, "--print", "--root", root], {
+      encoding: "utf8",
+    });
+    assert.equal(printed.status, 2);
+    assert.match(printed.stderr, /STATE\.md is absent/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

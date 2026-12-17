@@ -24,6 +24,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/safety-gate.mjs",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -43,7 +55,6 @@
       "Bash(npm run check:docs)",
       "Bash(npm run check:project)",
       "Bash(npm run check:scope)",
-      "Bash(npm run check:skills)",
       "Bash(npm run sketch:lint)",
       "Bash(nvidia-smi *)",
       "Bash(nvidia-smi)",

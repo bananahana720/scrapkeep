@@ -15,7 +15,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -269,6 +269,8 @@ var _far_yaw_cached := INF
 static var _batch_eb: Array = []
 static var _batch_xz := PackedVector2Array()
 var _shader_instances: Array[GeometryInstance3D] = []
+var _shader_rest_emit: Dictionary = {}
+var _shader_sync_dirty := true
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
@@ -295,6 +297,7 @@ func _visual_parent() -> Node3D:
 		reaction_pivot = Node3D.new()
 		reaction_pivot.name = "ReactionPivot"
 		add_child(reaction_pivot)
+		_watch_shader_subtree(reaction_pivot)
 	return reaction_pivot
 
 
@@ -1148,6 +1151,8 @@ func reset_for_pool() -> void:
 	_flash = 0.0
 	_hit_profile = SOLO_HIT
 	_strike_frames = 0
+	_shader_sync_dirty = true
+	_last_inst_energy = -1.0
 	_soaked_left = 0.0
 	_spec_armour = ""
 	_bait_clock = 0.0
@@ -1466,17 +1471,79 @@ func _rescue() -> void:
 		velocity = Vector3.ZERO
 
 
+static func _is_archetype_shader_material(mat: Material) -> bool:
+	return mat is ShaderMaterial and _EnemyModelKit.uses_sightline((mat as ShaderMaterial).shader)
+
+
+static func _mesh_uses_archetype_shader(mi: MeshInstance3D) -> bool:
+	if _is_archetype_shader_material(mi.material_override):
+		return true
+	if mi.mesh == null:
+		return false
+	for s in mi.mesh.get_surface_count():
+		var override_mat := mi.get_surface_override_material(s)
+		if _is_archetype_shader_material(override_mat):
+			return true
+		if override_mat == null and _is_archetype_shader_material(mi.mesh.surface_get_material(s)):
+			return true
+	return false
+
+
+func _on_visual_children_changed() -> void:
+	_shader_sync_dirty = true
+	_lod_geo_cached = false
+
+
+func _watch_shader_subtree(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if not node.child_order_changed.is_connected(_on_visual_children_changed):
+		node.child_order_changed.connect(_on_visual_children_changed)
+
+
+func sync_shader_instances(force := false) -> void:
+	if not force and not _shader_sync_dirty:
+		return
+	_shader_sync_dirty = false
+	var write := 0
+	for i in _shader_instances.size():
+		var existing := _shader_instances[i]
+		if is_instance_valid(existing):
+			if write != i:
+				_shader_instances[write] = existing
+			write += 1
+	_shader_instances.resize(write)
+	_watch_shader_subtree(self)
+	if reaction_pivot != null and is_instance_valid(reaction_pivot):
+		_watch_shader_subtree(reaction_pivot)
+	for node in find_children("*", "Node3D", true, false):
+		_watch_shader_subtree(node)
+		if node is MeshInstance3D and _mesh_uses_archetype_shader(node as MeshInstance3D):
+			register_shader_instance(node as MeshInstance3D)
+
+
 func register_shader_instance(gi: GeometryInstance3D) -> void:
 	if gi != null and not _shader_instances.has(gi):
 		_shader_instances.append(gi)
+		var rest_e = gi.get_instance_shader_parameter(&"inst_emit_energy")
+		if rest_e is float and float(rest_e) > 0.0:
+			var rest_c = gi.get_instance_shader_parameter(&"inst_emit_color")
+			_shader_rest_emit[gi.get_instance_id()] = {
+				"color": rest_c if rest_c is Color else Color.BLACK,
+				"energy": float(rest_e),
+			}
 		_last_inst_energy = -1.0
 
 
 func shader_instances() -> Array[GeometryInstance3D]:
+	if _shader_sync_dirty:
+		sync_shader_instances()
 	return _shader_instances.duplicate()
 
 
 func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
+	if _shader_sync_dirty:
+		sync_shader_instances()
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
@@ -1488,8 +1555,14 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 	for gi in _shader_instances:
 		if is_instance_valid(gi) and gi.is_inside_tree():
 			gi.set_instance_shader_parameter("inst_flash_albedo", fv)
-			gi.set_instance_shader_parameter("inst_emit_color", emit_col)
-			gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
+			var gid := gi.get_instance_id()
+			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
+				var rest: Dictionary = _shader_rest_emit[gid]
+				gi.set_instance_shader_parameter("inst_emit_color", rest["color"])
+				gi.set_instance_shader_parameter("inst_emit_energy", rest["energy"])
+			else:
+				gi.set_instance_shader_parameter("inst_emit_color", emit_col)
+				gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
 
 
 func _fade_hit(delta: float) -> void:
@@ -1519,6 +1592,8 @@ func _paint_flash() -> void:
 func _update_flash(delta: float) -> void:
 	if _flash > 0.0 and not _lod_manual_tick:
 		_fade_hit(delta)
+	if _shader_sync_dirty:
+		sync_shader_instances()
 	if _material == null and _shader_instances.is_empty():
 		return
 	if _strike_frames > 0:
@@ -1632,10 +1707,10 @@ static func _paint_plate(mat: StandardMaterial3D, state: String) -> void:
 	mat.emission_enabled = state == "amber" or state == "slate"
 	if state == "amber":
 		mat.emission = EventKinds.state_color("will_break")
-		mat.emission_energy_multiplier = PLATE_GLOW_LIVE
+		mat.emission_energy_multiplier = FlashGuard.emit(PLATE_GLOW_LIVE)
 	elif state == "slate":
 		mat.emission = EventKinds.state_color("glancing")
-		mat.emission_energy_multiplier = PLATE_GLOW_SLATE
+		mat.emission_energy_multiplier = FlashGuard.emit(PLATE_GLOW_SLATE)
 	else:
 		mat.emission = PLATE_CLOSED
 		mat.emission_energy_multiplier = 0.0
@@ -1649,7 +1724,7 @@ func _pulse_rim(delta: float) -> void:
 	_rim_clock += delta
 	var swing := 1.0 + PULSE_DEPTH * sin(TAU * PULSE_HZ * _rim_clock)
 	for mat in _tint_materials:
-		(mat as StandardMaterial3D).emission_energy_multiplier = PLATE_GLOW_LIVE * swing
+		(mat as StandardMaterial3D).emission_energy_multiplier = FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)
 
 
 func flare_glance() -> void:
@@ -1757,10 +1832,12 @@ func _notification(what: int) -> void:
 					_proxy.follow_slot(proxy_slot, xf)
 				else:
 					_proxy.follow(self)
-	elif what == NOTIFICATION_CHILD_ORDER_CHANGED and _is_priority:
-		# Bosses can replace their provisional hull with an articulated rig
-		# after the first LOD pass. Include the new parts in the next cutaway.
-		_lod_geo_cached = false
+	elif what == NOTIFICATION_CHILD_ORDER_CHANGED:
+		_shader_sync_dirty = true
+		if _is_priority:
+			# Bosses can replace their provisional hull with an articulated rig
+			# after the first LOD pass. Include the new parts in the next cutaway.
+			_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
 		_flat_parent = p != null and not (p is Node3D)
@@ -1829,6 +1906,7 @@ func _affix_progress() -> float:
 func _dress_bake() -> void:
 	if is_inside_tree() and not _dressed:
 		_dressed = true
+		sync_shader_instances(true)
 		var owned := owned_materials()
 		BakeLook.dress(self, owned)
 		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
@@ -1867,6 +1945,7 @@ func cache_lod_nodes() -> void:
 func _cache_lod_nodes() -> void:
 	if _lod_geo_cached:
 		return
+	sync_shader_instances(true)
 	_lod_geo_cached = true
 	_lod_geos.clear()
 	_hull_parts.clear()
@@ -2608,13 +2687,13 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		if frost_on:
 			var fmat := frost_collar.material_override as StandardMaterial3D
 			if fmat != null:
-				fmat.emission_energy_multiplier = 0.75 * energy_scale
+				fmat.emission_energy_multiplier = FlashGuard.info(0.75)
 	if frost_glaze != null:
 		frost_glaze.visible = frost_on and not dense
 		if frost_glaze.visible:
 			var gmat := frost_glaze.material_override as StandardMaterial3D
 			if gmat != null:
-				gmat.emission_energy_multiplier = 0.65 * energy_scale
+				gmat.emission_energy_multiplier = FlashGuard.info(0.65)
 
 	var arc_horns: MeshInstance3D = _status_parts.get("arc_horns")
 	var arc_lines: MeshInstance3D = _status_parts.get("arc_lines")
@@ -2623,7 +2702,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		if arc_on:
 			var amat := arc_horns.material_override as StandardMaterial3D
 			if amat != null:
-				amat.emission_energy_multiplier = 1.8 * energy_scale
+				amat.emission_energy_multiplier = FlashGuard.info(1.8)
 	var arc_lines_on := arc_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 3)
 	if arc_lines != null:
 		arc_lines.visible = arc_lines_on
@@ -2717,7 +2796,7 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 			mat.roughness = 0.25
 			mat.emission_enabled = true
 			mat.emission = Palette.ARC.lerp(Palette.ANCIENT, 0.45)
-			mat.emission_energy_multiplier = 1.8
+			mat.emission_energy_multiplier = FlashGuard.emit(1.8)
 		"arc_lines":
 			mat = StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -2731,7 +2810,7 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 			mat.roughness = 0.28
 			mat.emission_enabled = true
 			mat.emission = Palette.HAZARD.lerp(Palette.AMBER, 0.45)
-			mat.emission_energy_multiplier = 2.0
+			mat.emission_energy_multiplier = FlashGuard.emit(2.0)
 		"target_chevron":
 			mat = Palette.unshaded(Palette.SODIUM.lerp(Palette.AMBER, 0.35))
 		"heat_wisp":

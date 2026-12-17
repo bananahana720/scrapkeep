@@ -41,7 +41,6 @@ jobs:
       lint: ${{ steps.select.outputs.lint }}
       docs: ${{ steps.select.outputs.docs }}
       node: ${{ steps.select.outputs.node }}
-      web: ${{ steps.select.outputs.web }}
       godot: ${{ steps.select.outputs.godot }}
       godot_shards: ${{ steps.select.outputs.godot_shards }}
       godot_matrix: ${{ steps.select.outputs.godot_matrix }}
@@ -114,7 +113,7 @@ jobs:
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --prefer-offline
 
-      - name: Run JS lint, format, sketch-lint, project, skills, agents and briefs checks
+      - name: Run JS lint, format, sketch-lint, project, agents and briefs checks
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -135,7 +134,6 @@ jobs:
           fi
           node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint
           node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
-          node scripts/ci/check-budget.mjs --label check:skills --budget 5 -- npm run check:skills
           node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
           node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
 
@@ -238,9 +236,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/apt-ffmpeg-debs
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v2
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v3
 
-      - name: Ensure ffprobe/ffmpeg for audio and brief tests
+      # The music checks (scripts/music-checks.test.mjs) also need NumPy and soundfile: Ubuntu's own packages,
+      # 4.6 MB of debs on 24.04, about 2.5 s to install from this cache.
+      - name: Ensure ffprobe/ffmpeg and the music checks' Python packages for audio and brief tests
         if: matrix.shard == 1
         shell: bash
         env:
@@ -248,23 +248,29 @@ jobs:
           CACHE_HIT: ${{ steps.ffmpeg-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          if ! command -v ffprobe >/dev/null 2>&1; then
+          missing() {
+            command -v ffprobe >/dev/null 2>&1 || echo ffmpeg
+            python3 -I -c 'import numpy, soundfile' >/dev/null 2>&1 || echo python3-numpy python3-soundfile
+          }
+          if [[ -n "$(missing)" ]]; then
             sudo rm -f /var/lib/man-db/auto-update
             if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-              if ! (sudo dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
-                sudo apt-get update -qq
-                sudo apt-get install -y --no-install-recommends -f
+              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
+                sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+                sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -f
               fi
             fi
-            if ! command -v ffprobe >/dev/null 2>&1; then
-              sudo apt-get update -qq
+            read -r -a need <<< "$(missing | tr '\n' ' ')"
+            if (( ${#need[@]} )); then
+              sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
               mkdir -p "$DEB_DIR"
-              sudo apt-get install -y --no-install-recommends -o dir::cache::archives="$DEB_DIR" ffmpeg >/dev/null
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o dir::cache::archives="$DEB_DIR" "${need[@]}" >/dev/null
               sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
               sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
             fi
-            command -v ffprobe >/dev/null 2>&1
           fi
+          command -v ffprobe >/dev/null 2>&1
+          python3 -I -c 'import numpy, soundfile'
 
       - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
@@ -273,56 +279,6 @@ jobs:
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
             node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
-
-  web-build:
-    name: Browser proof build
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
-    steps:
-      - name: Checkout (shallow, blobless, sparse)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 1
-          fetch-tags: false
-          sparse-checkout: |
-            /index.html
-            /orchard.html
-            /vite.config.js
-            /package.json
-            /package-lock.json
-            /src/
-            /public/
-            /tests/
-            /scripts/check-build.mjs
-            /scripts/ci/
-            /scripts/lib/cli.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
-
-      - name: Build and verify static output (budget 30s)
-        run: |
-          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label vite-build --budget 20 -- npm run build
-          node scripts/ci/check-budget.mjs --label check:build --budget 10 -- npm run check:build
 
   godot-affected:
     name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
@@ -485,7 +441,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, web-build, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -496,7 +452,6 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           NODE_RESULT: ${{ needs.node-tests.result }}
-          WEB_RESULT: ${{ needs.web-build.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
         run: |
@@ -509,7 +464,6 @@ jobs:
             "lint:$LINT_RESULT" \
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
-            "web-build:$WEB_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
             "godot-full:$GODOT_FULL_RESULT"; do
             name="${pair%%:*}"

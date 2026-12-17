@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
+import { validateLocalMarkdownLinks } from "../scripts/lib/markdown.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = path.join(root, "tests/fixtures/check-docs");
@@ -51,25 +52,32 @@ test("a heading with inline code slugs like GitHub", async () => {
   assert.equal(report.failures, 0);
 });
 
-test("two rulings that take the same letter fail on the later row", async () => {
-  const { status, stdout, report } = await runFixture("ruling-letter-twice");
-  assert.equal(status, 1, stdout);
-  const failures = report.findings.filter((entry) => entry.level === "failure");
-
-  assert.equal(failures.length, 2, stdout);
-  for (const failure of failures) {
-    assert.equal(failure.check, "rulings");
-    assert.equal(failure.file, "project-guide/handoff/DECISIONS.md");
+test("shared validateLocalMarkdownLinks reports the exact same link failures used by check-docs and check-project", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-md-links-"));
+  try {
+    await writeFile(
+      path.join(tmp, "README.md"),
+      "# Title\n\nSee [ok](AGENTS.md#section), [bad](missing.md), [abs](/etc/hosts), [esc](../up.md), [anchor](AGENTS.md#nope), [pct](a%2.md), [lines](AGENTS.md#L1-L3).\n",
+    );
+    await writeFile(path.join(tmp, "AGENTS.md"), "# Agents\n\n## Section\n");
+    const result = await validateLocalMarkdownLinks({
+      root: tmp,
+      files: ["README.md", "AGENTS.md"],
+    });
+    assert.equal(result.checkedLinks, 7);
+    assert.equal(result.failures.length, 5);
+    assert.ok(result.failures.some((f) => /missing link target: missing\.md/.test(f.message)));
+    assert.ok(
+      result.failures.some((f) => /non-portable absolute link: \/etc\/hosts/.test(f.message)),
+    );
+    assert.ok(result.failures.some((f) => /link escapes repository: \.\.\/up\.md/.test(f.message)));
+    assert.ok(result.failures.some((f) => /broken anchor: AGENTS\.md#nope/.test(f.message)));
+    assert.ok(
+      result.failures.some((f) => /malformed percent-encoding in link: a%2\.md/.test(f.message)),
+    );
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
   }
-  assert.deepEqual(
-    failures.map((failure) => failure.line),
-    [7, 17],
-  );
-  assert.match(
-    failures[0].message,
-    /^ruling cb already names the row on line 6; give this ruling the next free letter$/,
-  );
-  assert.match(failures[1].message, /^ruling ca already names the row on line 5;/);
 });
 
 const failing = [
@@ -121,6 +129,19 @@ test("artifacts/local is pruned before traversal", async () => {
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+});
+
+test("nested artifacts/local directories (e.g. sketches/core-loop/artifacts/local) are pruned before traversal", async () => {
+  const { status, stdout, report } = await runCustomRepo({
+    "sketches/core-loop/artifacts/local/report.md": "[broken](./does-not-exist.md)\n",
+    "sketches/core-loop/artifacts/local/nested/summary.md": "[broken](/home/alice/missing.md)\n",
+  });
+  assert.equal(status, 0, stdout);
+  assert.equal(report.failures, 0);
+  assert.ok(!Object.hasOwn(report.manifest, "sketches/core-loop/artifacts/local/report.md"));
+  assert.ok(
+    !Object.hasOwn(report.manifest, "sketches/core-loop/artifacts/local/nested/summary.md"),
+  );
 });
 
 test("unknown npm run scripts in root or handoff Markdown files fail check:docs", async () => {

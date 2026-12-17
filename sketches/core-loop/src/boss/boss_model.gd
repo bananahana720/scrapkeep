@@ -3,6 +3,7 @@ extends RefCounted
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 static var _scenes := {}
@@ -248,7 +249,7 @@ static func signal_glow(mesh: MeshInstance3D, color: Color, energy: float) -> vo
 	var own := mesh.get_surface_override_material(surface) as StandardMaterial3D
 	own.emission_enabled = true
 	own.emission = color
-	own.emission_energy_multiplier = energy
+	own.emission_energy_multiplier = FlashGuard.emit(energy)
 
 
 # Turn a stepped profile about the axle. Each row specifies height, radius and the finish of the incoming band.

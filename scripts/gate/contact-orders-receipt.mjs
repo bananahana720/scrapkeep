@@ -37,11 +37,11 @@ const sameRows = (text) =>
     }));
 
 export function buildReceipt(run, plant, head) {
-  const main = run.log;
-  const lines = main.split("\n");
+  const mainLog = run.log;
+  const lines = mainLog.split("\n");
   const failed = lines.filter((l) => l.endsWith("-> FAIL"));
-  const rows = sameRows(main).filter((r) => r.mode === MODE);
-  const summary = jsonLine(main, "SUMMARY");
+  const rows = sameRows(mainLog).filter((r) => r.mode === MODE);
+  const summary = jsonLine(mainLog, "SUMMARY");
   const known =
     lines.find((l) => l.startsWith("[known dependence seen: pickup then hazard]")) ?? "";
   const counted =
@@ -63,7 +63,7 @@ export function buildReceipt(run, plant, head) {
     failed.length === 0 &&
     counted &&
     known.endsWith("-> ok") &&
-    verdictLine(main).endsWith("PASS") &&
+    verdictLine(mainLog).endsWith("PASS") &&
     caught;
   let measured;
   if (!summary || rows.length === 0)
@@ -84,9 +84,9 @@ export function buildReceipt(run, plant, head) {
 
 export function produce({ cwd = root, run = runAlone } = {}) {
   const head = cleanHead(cwd);
-  const main = run(cwd, TEST);
+  const mainRun = run(cwd, TEST);
   const plant = run(cwd, TEST, PLANT_ENV);
-  return buildReceipt(main, plant, head);
+  return buildReceipt(mainRun, plant, head);
 }
 
 function main(argv) {

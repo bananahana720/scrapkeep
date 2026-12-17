@@ -99,28 +99,30 @@ export function gradeWorld1Log(logText, { platform = process.platform } = {}) {
 }
 
 export function buildReceipt(logText, head, { runnerOk = true, platform = process.platform } = {}) {
-  const main = gradeWorld1Log(logText, { platform });
+  const graded = gradeWorld1Log(logText, { platform });
   const planted = gradeWorld1Log(injectPlantedScriptError(logText), { platform });
   const plantCaught = !planted.ok && planted.errorLines.some((line) => line.includes(PLANT_LINE));
-  const pass = Boolean(runnerOk) && main.ok && plantCaught;
+  const pass = Boolean(runnerOk) && graded.ok && plantCaught;
   const issues = [];
   if (!runnerOk) issues.push("runner exited non-zero");
-  if (!main.verdictPass) issues.push("no world1_run_test PASS verdict line");
-  if (main.skipped > 0) issues.push(`${main.skipped} skipped check(s)`);
-  if (main.failedPilots.length) issues.push(`failed pilot(s): ${main.failedPilots.join(", ")}`);
-  if (main.missingPilots.length)
-    issues.push(`incomplete pilot(s): ${main.missingPilots.join(", ")}`);
-  if (main.failedLines.length)
-    issues.push(`${main.failedLines.length} FAIL line(s): ${main.failedLines[0].slice(0, 120)}`);
-  if (main.errorLines.length)
-    issues.push(`${main.errorLines.length} error line(s): ${main.errorLines[0].slice(0, 120)}`);
+  if (!graded.verdictPass) issues.push("no world1_run_test PASS verdict line");
+  if (graded.skipped > 0) issues.push(`${graded.skipped} skipped check(s)`);
+  if (graded.failedPilots.length) issues.push(`failed pilot(s): ${graded.failedPilots.join(", ")}`);
+  if (graded.missingPilots.length)
+    issues.push(`incomplete pilot(s): ${graded.missingPilots.join(", ")}`);
+  if (graded.failedLines.length)
+    issues.push(
+      `${graded.failedLines.length} FAIL line(s): ${graded.failedLines[0].slice(0, 120)}`,
+    );
+  if (graded.errorLines.length)
+    issues.push(`${graded.errorLines.length} error line(s): ${graded.errorLines[0].slice(0, 120)}`);
   const plantNote = plantCaught
     ? "plant: injected SCRIPT ERROR rejected"
     : "plant: injected SCRIPT ERROR was not rejected";
   const measured =
     issues.length === 0
-      ? `all ${PILOTS.length} of ${PILOTS.length} pilots (${PILOTS.join(", ")}) cleared world1_run_test (${main.checks} checks, 0 errors); ${plantNote}`
-      : `${main.cleanPilots.length} of ${PILOTS.length} pilots clean; ${issues.join("; ")}; ${plantNote}`;
+      ? `all ${PILOTS.length} of ${PILOTS.length} pilots (${PILOTS.join(", ")}) cleared world1_run_test (${graded.checks} checks, 0 errors); ${plantNote}`
+      : `${graded.cleanPilots.length} of ${PILOTS.length} pilots clean; ${issues.join("; ")}; ${plantNote}`;
   return { head, pass, measured, plant_caught: plantCaught };
 }
 

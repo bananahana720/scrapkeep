@@ -134,7 +134,7 @@ func _paint_rim() -> void:
 	if _pulses():
 		swing += PULSE_DEPTH * sin(TAU * PULSE_HZ * _rim_clock)
 	_rim_material.emission = EventKinds.state_color("will_break")
-	_rim_material.emission_energy_multiplier = PLATE_GLOW_LIVE * swing
+	_rim_material.emission_energy_multiplier = FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)
 
 
 func _commit(to_ball: Vector3) -> Node3D:

@@ -5,7 +5,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const JAW_COUNT := 4
@@ -367,7 +367,7 @@ func _update_core(calm: bool) -> void:
 		if warden.staggered():
 			energy = FlashGuard.spike(1.2, OPEN_CORE_GLOW)
 		else:
-			energy = (1.2 + phase_boost) * (1.0 + pulse_amp * 0.6 * pulse)
+			energy = FlashGuard.spike(1.2, (1.2 + phase_boost) * (1.0 + pulse_amp * 0.6 * pulse))
 	_core_material.emission_energy_multiplier = energy
 	if _vent_material != null:
 		var rest_vent := _rest_core_color() if posture_fight() else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
@@ -449,7 +449,7 @@ func _update_guard_seams() -> void:
 			for seam in _seams[level]:
 				(seam as MeshInstance3D).visible = lit
 	var phase_boost := 0.25 * float(_phase - 1)
-	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX, clampf(guard / BossPosture.FULL, 0.0, 1.0)) + phase_boost
+	_seam_material.emission_energy_multiplier = FlashGuard.emit(lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX, clampf(guard / BossPosture.FULL, 0.0, 1.0)) + phase_boost)
 
 
 func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:

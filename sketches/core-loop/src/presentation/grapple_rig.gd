@@ -8,7 +8,7 @@ const Parts := preload("res://src/build/parts.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
@@ -775,7 +775,7 @@ static func _make_slot_material(slot_name: String) -> StandardMaterial3D:
 			mat.roughness = 0.35
 			mat.emission_enabled = true
 			mat.emission = Palette.AMBER.lightened(0.20)
-			mat.emission_energy_multiplier = 1.65
+			mat.emission_energy_multiplier = FlashGuard.emit(1.65)
 		"hydraulic":
 			mat.albedo_color = Color.WHITE
 			mat.vertex_color_use_as_albedo = true
@@ -811,7 +811,7 @@ func _hardware_material(key: String, color: Color, metallic: float, roughness: f
 	if emit > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = emit
+		mat.emission_energy_multiplier = FlashGuard.emit(emit)
 	_materials[key] = mat
 	return mat
 

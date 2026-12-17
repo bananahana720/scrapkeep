@@ -117,9 +117,9 @@ if (winProof) {
     await copyFile(path.join(project, rel), path.join(proofDir, rel));
   }
   for (const proof of WIN_PROOFS) {
-    const root = path.join(proofDir, proof.dir);
+    const proofRoot = path.join(proofDir, proof.dir);
     const result = await playProofTries(proof, (attempt) =>
-      playOnce((proof.tries ?? 1) > 1 ? path.join(root, "try-" + attempt) : root, proof),
+      playOnce((proof.tries ?? 1) > 1 ? path.join(proofRoot, "try-" + attempt) : proofRoot, proof),
     );
     if (!result.ok) fail(proof.label + "\n" + result.failure);
     console.log("PASS " + result.line);

@@ -1,6 +1,6 @@
 extends Node3D
 
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const SHADER := preload("res://assets/shaders/impact_spray.gdshader")
 

@@ -410,7 +410,7 @@ func _light_cable(on: bool) -> void:
 		return
 	_cable_material.emission_enabled = on
 	_cable_material.emission = EventKinds.role_color("live")
-	_cable_material.emission_energy_multiplier = PLATE_GLOW_LIVE if on else 0.0
+	_cable_material.emission_energy_multiplier = FlashGuard.emit(PLATE_GLOW_LIVE if on else 0.0)
 
 
 func _ease_clips() -> void:

@@ -62,7 +62,7 @@ function statusText(event) {
     const votes = event.votes ? ` (${event.votes})` : "";
     return `round ${event.round}: bar win ${event.held ? "confirmed" : "not confirmed"}${votes}`;
   }
-  const main =
+  const mainDelta =
     event.delta_pick === "new"
       ? `beat main${conf(event.delta_conf)}`
       : `lost to main${conf(event.delta_conf)}`;
@@ -70,7 +70,7 @@ function statusText(event) {
     event.bar_pick === "ours"
       ? `beat the bar${conf(event.bar_conf)}`
       : `bar still ahead${conf(event.bar_conf)}`;
-  return `round ${event.round}: ${main} · ${bar}`;
+  return `round ${event.round}: ${mainDelta} · ${bar}`;
 }
 
 const STATUS_KINDS = ["status", "round", "ship", "bar-check"];
@@ -179,7 +179,7 @@ function boardClient() {
     }
     const y = /^#y=(\d+)$/.exec(location.hash)?.[1];
     if (y) scrollTo(0, Number(y));
-    const media = JSON.parse(document.getElementById("media").textContent);
+    const mediaMap = JSON.parse(document.getElementById("media").textContent);
     const shown = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
@@ -187,7 +187,7 @@ function boardClient() {
             target.pause();
             continue;
           }
-          if (!target.src) target.src = media[target.dataset.media];
+          if (!target.src) target.src = mediaMap[target.dataset.media];
           target.play().catch(() => {});
         }
       },
@@ -195,7 +195,7 @@ function boardClient() {
     );
     for (const el of document.querySelectorAll("[data-media]")) {
       if (el.tagName === "VIDEO") shown.observe(el);
-      else el.src = media[el.dataset.media];
+      else el.src = mediaMap[el.dataset.media];
     }
   });
   if (location.protocol === "file:") {

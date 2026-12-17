@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 740" width="1360" height="740" role="img" aria-label="Scrapkeep Stage Economy, Workshop, Contracts &amp; Rewind">
+  <defs>
+    <style>
+      .bg { fill: #0f131a; }
+      .title { font: 700 22px "IBM Plex Sans", system-ui, sans-serif; fill: #f3f6fc; }
+      .sub { font: 400 12.5px "IBM Plex Sans", system-ui, sans-serif; fill: #9ba7b8; }
+      .node-title { font: 700 13.5px "IBM Plex Sans", system-ui, sans-serif; fill: #f4f7fb; }
+      .node-line { font: 400 11.5px "IBM Plex Mono", ui-monospace, monospace; fill: #cdd6e4; }
+      .edge-label { font: 600 11px "IBM Plex Mono", ui-monospace, monospace; fill: #eef2f8; }
+      .legend { font: 600 11.5px "IBM Plex Sans", system-ui, sans-serif; fill: #d7e0ed; }
+      .footer { font: 500 11.5px "IBM Plex Mono", ui-monospace, monospace; fill: #a9b6c8; }
+    </style>
+    <marker id="arrow-normal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7ad68a" />
+    </marker>
+    <marker id="arrow-workshop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f0a848" />
+    </marker>
+    <marker id="arrow-trade" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d973c6" />
+    </marker>
+    <marker id="arrow-rewind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f26b6b" />
+    </marker>
+    <marker id="arrow-persist" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9aa5f5" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1360" height="740" rx="12" />
+  <text class="title" x="40" y="38">Scrapkeep Stage Economy, Workshop, Contracts &amp; Rewind</text>
+  <text class="sub" x="40" y="59">Player-perspective statechart generated from structured transition table (verified by EconomyTransaction.tla &amp; economy_transaction_property_test.gd)</text>
+  <line x1="790" y1="34" x2="810" y2="34" stroke="#7ad68a" stroke-width="2.5" />
+  <text class="legend" x="816" y="38">Stage Flow</text>
+  <line x1="900" y1="34" x2="920" y2="34" stroke="#f0a848" stroke-width="2.5" />
+  <text class="legend" x="926" y="38">Workshop / Fabricator</text>
+  <line x1="1084.8" y1="34" x2="1104.8" y2="34" stroke="#d973c6" stroke-width="2.5" />
+  <text class="legend" x="1110.8" y="38">Trade Contracts</text>
+  <line x1="1228.8" y1="34" x2="1248.8" y2="34" stroke="#f26b6b" stroke-width="2.5" />
+  <text class="legend" x="1254.8" y="38">Retry Rewind</text>
+  <line x1="1352.3999999999999" y1="34" x2="1372.3999999999999" y2="34" stroke="#9aa5f5" stroke-width="2.5" />
+  <text class="legend" x="1378.3999999999999" y="38">Entrance Doc</text>
+  <g id="edge-T1">
+    <path d="M 310 155 L 372 155" fill="none" stroke="#7ad68a" stroke-width="2.2" marker-end="url(#arrow-normal)" />
+    <rect x="317.5" y="131" width="47" height="17" rx="4" fill="#141923" stroke="#7ad68a" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="341" y="143" text-anchor="middle">Enter</text>
+  </g>
+  <g id="edge-T2">
+    <path d="M 650 135 L 712 135" fill="none" stroke="#f0a848" stroke-width="2.2" marker-end="url(#arrow-workshop)" />
+    <rect x="650.5" y="111" width="61" height="17" rx="4" fill="#141923" stroke="#f0a848" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="681" y="123" text-anchor="middle">enter()</text>
+  </g>
+  <g id="edge-T3">
+    <path d="M 720 178 L 658 178" fill="none" stroke="#f0a848" stroke-width="2.2" marker-end="url(#arrow-workshop)" />
+    <rect x="658.5" y="184" width="61" height="17" rx="4" fill="#141923" stroke="#f0a848" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="689" y="196" text-anchor="middle">leave()</text>
+  </g>
+  <g id="edge-T4">
+    <path d="M 1000 155 L 1047 155" fill="none" stroke="#f0a848" stroke-width="2.2" marker-end="url(#arrow-workshop)" />
+    <rect x="990" y="131" width="68" height="17" rx="4" fill="#141923" stroke="#f0a848" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="1024" y="143" text-anchor="middle">Buy/Sell</text>
+  </g>
+  <g id="edge-T5">
+    <path d="M 1000 195 C 1028 215, 1028 310, 1047 325" fill="none" stroke="#f0a848" stroke-width="2.2" marker-end="url(#arrow-workshop)" />
+    <rect x="983.5" y="254" width="89" height="17" rx="4" fill="#141923" stroke="#f0a848" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="1028" y="266" text-anchor="middle">Ingot/Press</text>
+  </g>
+  <g id="edge-T6">
+    <path d="M 615 215 C 660 250, 690 290, 712 325" fill="none" stroke="#d973c6" stroke-width="2.2" marker-end="url(#arrow-trade)" />
+    <rect x="641" y="244" width="68" height="17" rx="4" fill="#141923" stroke="#d973c6" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="675" y="256" text-anchor="middle">Sign/Bid</text>
+  </g>
+  <g id="edge-T7">
+    <path d="M 720 355 C 675 340, 645 280, 610 223" fill="none" stroke="#d973c6" stroke-width="2.2" marker-end="url(#arrow-trade)" />
+    <rect x="666" y="306" width="40" height="17" rx="4" fill="#141923" stroke="#d973c6" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="686" y="318" text-anchor="middle">Park</text>
+  </g>
+  <g id="edge-T8">
+    <path d="M 515 215 L 515 277" fill="none" stroke="#7ad68a" stroke-width="2.2" marker-end="url(#arrow-normal)" />
+    <rect x="528.5" y="238" width="47" height="17" rx="4" fill="#141923" stroke="#7ad68a" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="552" y="250" text-anchor="middle">Clear</text>
+  </g>
+  <g id="edge-T9">
+    <path d="M 420 285 C 365 255, 325 235, 295 223" fill="none" stroke="#7ad68a" stroke-width="2.2" marker-end="url(#arrow-normal)" />
+    <rect x="325.5" y="233" width="61" height="17" rx="4" fill="#141923" stroke="#7ad68a" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="356" y="245" text-anchor="middle">stage+1</text>
+  </g>
+  <g id="edge-T10">
+    <path d="M 380 190 C 335 235, 295 265, 255 279" fill="none" stroke="#f26b6b" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-rewind)" />
+    <rect x="294.5" y="210" width="47" height="17" rx="4" fill="#141923" stroke="#f26b6b" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="318" y="222" text-anchor="middle">Retry</text>
+  </g>
+  <g id="edge-T11">
+    <path d="M 175 285 L 175 223" fill="none" stroke="#f26b6b" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-rewind)" />
+    <rect x="66.5" y="242" width="103" height="17" rx="4" fill="#141923" stroke="#f26b6b" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="118" y="254" text-anchor="middle">Rewind 4 RNGs</text>
+  </g>
+  <g id="edge-T12">
+    <path d="M 470 215 C 350 310, 345 450, 405 479" fill="none" stroke="#9aa5f5" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-persist)" />
+    <rect x="279.5" y="434" width="131" height="17" rx="4" fill="#141923" stroke="#9aa5f5" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="345" y="446" text-anchor="middle">to_entrance_doc()</text>
+  </g>
+  <g id="edge-T13">
+    <path d="M 380 545 C 145 545, 90 480, 90 223" fill="none" stroke="#9aa5f5" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-persist)" />
+    <rect x="122.5" y="521" width="145" height="17" rx="4" fill="#141923" stroke="#9aa5f5" stroke-width="1" opacity="0.95" />
+    <text class="edge-label" x="195" y="533" text-anchor="middle">from_entrance_doc()</text>
+  </g>
+  <g id="state-StageEntry">
+    <rect x="40" y="95" width="270" height="120" rx="10" fill="#1d2a3a" stroke="#5da9e9" stroke-width="2" />
+    <rect x="40" y="95" width="270" height="28" rx="10" fill="#5da9e9" opacity="0.18" />
+    <text class="node-title" x="52" y="114">Stage Entry &amp; Snapshot</text>
+    <text class="node-line" x="52" y="145">RunState.snapshot() captures cogs,</text>
+    <text class="node-line" x="52" y="166">scrap, parts, ingots, trade_contracts</text>
+    <text class="node-line" x="52" y="187">Entrance doc saved for Continue</text>
+  </g>
+  <g id="state-StagePlay">
+    <rect x="380" y="95" width="270" height="120" rx="10" fill="#1f2e24" stroke="#69c779" stroke-width="2" />
+    <rect x="380" y="95" width="270" height="28" rx="10" fill="#69c779" opacity="0.18" />
+    <text class="node-title" x="392" y="114">Active Stage Run</text>
+    <text class="node-line" x="392" y="145">Roll park: earn scrap, cogs, cores</text>
+    <text class="node-line" x="392" y="166">World scrapper &amp; part press stations</text>
+    <text class="node-line" x="392" y="187">Approach Workshop, Trade, or Beacon</text>
+  </g>
+  <g id="state-WorkshopBay">
+    <rect x="720" y="95" width="280" height="120" rx="10" fill="#2e2519" stroke="#f0a848" stroke-width="2" />
+    <rect x="720" y="95" width="280" height="28" rx="10" fill="#f0a848" opacity="0.18" />
+    <text class="node-title" x="732" y="114">Moss&apos;s Workshop Bay</text>
+    <text class="node-line" x="732" y="145">Shop.enter() pauses difficulty clock</text>
+    <text class="node-line" x="732" y="166">First visit stocks shelf &amp; snapshots</text>
+    <text class="node-line" x="732" y="187">all 4 RNGs: _rng, _cons, _tri, _press</text>
+  </g>
+  <g id="state-ShelfActions">
+    <rect x="1055" y="95" width="265" height="120" rx="10" fill="#2e2519" stroke="#f0a848" stroke-width="2" />
+    <rect x="1055" y="95" width="265" height="28" rx="10" fill="#f0a848" opacity="0.18" />
+    <text class="node-title" x="1067" y="114">Shelf, Reroll, Weigh &amp; Core</text>
+    <text class="node-line" x="1067" y="145">Buy shelf / top hook / belt / items</text>
+    <text class="node-line" x="1067" y="166">1 paid reroll; sell pays 0.5x (&lt; buy)</text>
+    <text class="node-line" x="1067" y="187">Weigh mass -&gt; cogs; stow 1 core</text>
+  </g>
+  <g id="state-FabricatorBench">
+    <rect x="1055" y="285" width="265" height="125" rx="10" fill="#2e2519" stroke="#f0a848" stroke-width="2" />
+    <rect x="1055" y="285" width="265" height="28" rx="10" fill="#f0a848" opacity="0.18" />
+    <text class="node-title" x="1067" y="304">Ingots, Press &amp; Tri-Terminal</text>
+    <text class="node-line" x="1067" y="335">scrap_to_ingot / press_duplicate:</text>
+    <text class="node-line" x="1067" y="356">strictly conserves parts + ingots</text>
+    <text class="node-line" x="1067" y="377">Tri-terminal 1-shot; audit_reroll</text>
+  </g>
+  <g id="state-TradePocket">
+    <rect x="720" y="285" width="280" height="125" rx="10" fill="#2e1e2b" stroke="#d973c6" stroke-width="2" />
+    <rect x="720" y="285" width="280" height="28" rx="10" fill="#d973c6" opacity="0.18" />
+    <text class="node-title" x="732" y="304">Trade Pocket &amp; Contracts</text>
+    <text class="node-line" x="732" y="335">Risk / Safe counter &amp; curse tracking</text>
+    <text class="node-line" x="732" y="356">Double Shift: sign once per stage</text>
+    <text class="node-line" x="732" y="377">Scrap Auction: bid &gt;= 40 once/stage</text>
+  </g>
+  <g id="state-StageClear">
+    <rect x="380" y="285" width="270" height="125" rx="10" fill="#1b2e2e" stroke="#4fd1c5" stroke-width="2" />
+    <rect x="380" y="285" width="270" height="28" rx="10" fill="#4fd1c5" opacity="0.18" />
+    <text class="node-title" x="392" y="304">Beacon &amp; Stage Clear</text>
+    <text class="node-line" x="392" y="335">Auto-settle Double Shift (&lt;=45s win)</text>
+    <text class="node-line" x="392" y="356">UpgradeTree checkpoint pick</text>
+    <text class="node-line" x="392" y="377">enter_stage(n+1) resets contracts</text>
+  </g>
+  <g id="state-RetryRewind">
+    <rect x="40" y="285" width="270" height="125" rx="10" fill="#361e1e" stroke="#f26b6b" stroke-width="2" />
+    <rect x="40" y="285" width="270" height="28" rx="10" fill="#f26b6b" opacity="0.18" />
+    <text class="node-title" x="52" y="304">Retry Rewind Boundary</text>
+    <text class="node-line" x="52" y="335">RunState.restore() reverts currencies,</text>
+    <text class="node-line" x="52" y="356">parts, scrap_ingots, trade_contracts</text>
+    <text class="node-line" x="52" y="377">Shop.rewind_stage() restores all 4 RNGs</text>
+  </g>
+  <g id="state-QuitContinue">
+    <rect x="380" y="485" width="340" height="115" rx="10" fill="#222436" stroke="#9aa5f5" stroke-width="2" />
+    <rect x="380" y="485" width="340" height="28" rx="10" fill="#9aa5f5" opacity="0.18" />
+    <text class="node-title" x="392" y="504">Quit &amp; Entrance-Doc Continue</text>
+    <text class="node-line" x="392" y="535">to_entrance_doc() -&gt; JSON -&gt; validate_entrance_doc()</text>
+    <text class="node-line" x="392" y="556">from_entrance_doc() preserves trade_contracts,</text>
+    <text class="node-line" x="392" y="577">scrap_ingots, currencies &amp; re-snapshots</text>
+  </g>
+  <rect x="40" y="632" width="1280" height="84" rx="10" fill="#151b26" stroke="#334155" stroke-width="1.5" />
+  <text class="node-title" x="58" y="655">Verified Safety Invariants (TLC: 2,154,670 distinct states, 6/6 broken mutants caught; Godot: 120 seeds x 30 steps)</text>
+  <text class="footer" x="58" y="680">1. NonNegativeBalances   2. NoInfiniteArbitrage   3. ContractAtMostOnce</text>
+  <text class="footer" x="58" y="702">4. RewindRestoresContracts   5. RewindRestoresRng   6. EntranceDocRoundTrip</text>
+</svg>

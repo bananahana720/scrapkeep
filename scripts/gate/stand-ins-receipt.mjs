@@ -128,13 +128,13 @@ export function buildReceipt(run, plant, head, { waiting = [] } = {}) {
 
 export function produce({ cwd = root, run = runAlone } = {}) {
   const head = cleanHead(cwd);
-  const main = run(cwd, TEST);
+  const mainRun = run(cwd, TEST);
   const plant = run(cwd, TEST, PLANT_ENV);
   let pin = "";
   try {
     pin = readFileSync(path.join(cwd, PIN), "utf8");
   } catch {}
-  return buildReceipt(main, plant, head, { waiting: waitingFromPin(pin) });
+  return buildReceipt(mainRun, plant, head, { waiting: waitingFromPin(pin) });
 }
 
 function produceAll() {

@@ -5,8 +5,7 @@ import { changedFilesSince, filterFormatTargets, parseFormatArgs } from "./forma
 test("filterFormatTargets keeps only existing JS/MJS files in supported roots", () => {
   const existing = new Set([
     "scripts/ci/check-budget.mjs",
-    "src/game.js",
-    "vite.config.js",
+    "tests/play.test.js",
     "project-guide/handoff/sitting-kit/serve.mjs",
     ".agents/hooks/safety-gate.mjs",
     "README.md",
@@ -17,8 +16,7 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     [
       "scripts/ci/check-budget.mjs",
       "scripts/ci/check-budget.mjs",
-      "src/game.js",
-      "vite.config.js",
+      "tests/play.test.js",
       "project-guide/handoff/sitting-kit/serve.mjs",
       ".agents/hooks/safety-gate.mjs",
       "README.md",
@@ -32,8 +30,7 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     ".agents/hooks/safety-gate.mjs",
     "project-guide/handoff/sitting-kit/serve.mjs",
     "scripts/ci/check-budget.mjs",
-    "src/game.js",
-    "vite.config.js",
+    "tests/play.test.js",
   ]);
 });
 

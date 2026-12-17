@@ -6,16 +6,24 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { defaultInspectProjectGodot, evaluateHook } from "../.agents/hooks/safety-gate.mjs";
+import {
+  defaultInspectProjectGodot,
+  evaluateHook,
+  formatHookOutput,
+} from "../.agents/hooks/safety-gate.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hookScript = path.join(root, ".agents/hooks/safety-gate.mjs");
 
-function runHookCli(payloadOrRaw) {
+function runHookCliRaw(payloadOrRaw) {
   const input = typeof payloadOrRaw === "string" ? payloadOrRaw : JSON.stringify(payloadOrRaw);
   const child = spawnSync(process.execPath, [hookScript], { input, encoding: "utf8" });
   assert.equal(child.status, 0, child.stderr);
-  return JSON.parse(child.stdout);
+  return child.stdout;
+}
+
+function runHookCli(payloadOrRaw) {
+  return JSON.parse(runHookCliRaw(payloadOrRaw));
 }
 
 test("denies force pushes (including with git -C / global flags), npm publish, gh repo delete, and live Godot save access", () => {
@@ -196,17 +204,6 @@ test("prompts (ask) on pushes to main, global-flag reset/branch, package mutatio
       cwd: root,
     });
     assert.equal(res.decision, "ask", `Expected ask for: ${cmd}`);
-  }
-
-  for (const [toolName, key] of [
-    ["edit_file", "Path"],
-    ["replace_file_content", "TargetFile"],
-  ]) {
-    const pkgEdit = evaluateHook({
-      toolCall: { name: toolName, args: { [key]: "/repo/sketches/core-loop/package.json" } },
-      cwd: root,
-    });
-    assert.equal(pkgEdit.decision, "ask");
   }
 
   const badJson = runHookCli("{not valid json");
@@ -526,5 +523,436 @@ test("denies pkill -f and hooks.json matcher includes read/search tools", () => 
     "Glob",
   ]) {
     assert.ok(matcher.split("|").includes(tool), `Expected hooks.json matcher to include ${tool}`);
+  }
+});
+
+test("denies copying, moving, or linking .godot across worktrees while allowing project.godot and clean rm", () => {
+  for (const cmd of [
+    "cp -r ../main/sketches/core-loop/.godot sketches/core-loop/.godot",
+    "rsync -a ../wt/sketches/core-loop/.godot/ sketches/core-loop/.godot/",
+    "mv sketches/core-loop/.godot /tmp/godot-cache",
+    "ln -s ../other/sketches/core-loop/.godot sketches/core-loop/.godot",
+  ]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "deny", `Expected deny for .godot transfer: ${cmd}`);
+  }
+
+  for (const cmd of [
+    "cp sketches/core-loop/project.godot /tmp/project.godot.bak",
+    "rsync -a --exclude .godot src/ /tmp/dst/",
+    "rsync -a --exclude=.godot --filter '- .godot/' src/ /tmp/dst/",
+    "rsync -a -f '- .godot' --exclude-from .godot/ignore src/ /tmp/dst/",
+    "rm -rf sketches/core-loop/.godot",
+    "ls sketches/core-loop/.godot",
+    "node scripts/import-stamp.mjs import",
+  ]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
+  }
+});
+
+test("prompts (ask) on external shared targets while allowing repo, artifacts/local, /tmp, and Antigravity brain dirs", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-ext-hook-"));
+  try {
+    const repoA = path.join(tmp, "repo-a");
+    const repoB = path.join(tmp, "repo-b");
+    mkdirSync(path.join(repoA, ".git"), { recursive: true });
+    mkdirSync(path.join(repoA, ".claude"), { recursive: true });
+    mkdirSync(path.join(repoB, ".git"), { recursive: true });
+    mkdirSync(path.join(repoB, "src"), { recursive: true });
+    writeFileSync(path.join(repoB, "src/app.js"), "export const x = 1;\n");
+
+    for (const [toolName, key, targetPath] of [
+      ["edit_file", "Path", "~/.config/hypr/hyprland.conf"],
+      ["write_file", "Path", "/home/alice/.config/nvim/init.lua"],
+      ["edit_file", "Path", "~/.claude/settings.json"],
+      ["write_file", "Path", "/Users/alice/.claude/CLAUDE.md"],
+      ["edit_file", "Path", "/etc/hosts"],
+      ["edit_file", "Path", path.join(repoB, "src/app.js")],
+      ["write_file", "Path", "../repo-b/src/new.js"],
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: toolName, args: { [key]: targetPath } },
+        cwd: repoA,
+      });
+      assert.equal(res.decision, "ask", `Expected ask for ${toolName} on ${targetPath}`);
+    }
+
+    for (const cmd of [
+      "echo x > ~/.config/hypr/hyprland.conf",
+      "echo x>~/.claude/settings.json",
+      "tee -a /etc/hosts",
+      "rm -f ~/.config/test.conf",
+      "sed -i 's/a/b/' /etc/hosts",
+      `cp local.txt ${path.join(repoB, "src/app.js")}`,
+      `mv ${path.join(repoB, "src/app.js")} ./app.js`,
+      `git -C ${repoB} commit -m "outside"`,
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "run_command", args: { CommandLine: cmd } },
+        cwd: repoA,
+      });
+      assert.equal(res.decision, "ask", `Expected ask for external shell mutation: ${cmd}`);
+    }
+
+    for (const allowedPath of [
+      path.join(repoA, ".claude/settings.json"),
+      path.join(repoA, "src/index.js"),
+      path.join(repoA, "artifacts/local/notes.txt"),
+      path.join(repoB, "artifacts/local/ablation/prompt.md"),
+      path.join(os.tmpdir(), "scrapkeep-scratch-note.txt"),
+      "/tmp/scrapkeep-temp-file.txt",
+      "/home/andrew/.gemini/antigravity/brain/conv-1/task.md",
+      "/home/andrew/.t3/userdata/providers/antigravity/abc/antigravity-acp/brain/conv-1/scratch/run.py",
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "write_file", args: { Path: allowedPath } },
+        cwd: repoA,
+      });
+      assert.equal(res.decision, "allow", `Expected allow for write_file on ${allowedPath}`);
+    }
+
+    for (const allowedCmd of [
+      "cat ~/.config/hypr/hyprland.conf",
+      "ls /etc",
+      `git -C ${repoB} status -sb`,
+      "echo ok > /tmp/scrapkeep-out.txt",
+      "echo ok > artifacts/local/out.txt",
+      "cp ~/.config/sample.conf ./sample.conf",
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "run_command", args: { CommandLine: allowedCmd } },
+        cwd: repoA,
+      });
+      assert.equal(res.decision, "allow", `Expected allow for shell command: ${allowedCmd}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("prompts (ask) on engine-version edits and history-rewriting git commands while allowing non-engine project.godot edits", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-engine-hook-"));
+  try {
+    mkdirSync(path.join(tmp, ".git"), { recursive: true });
+    mkdirSync(path.join(tmp, "sketches/core-loop"), { recursive: true });
+    const projPath = path.join(tmp, "sketches/core-loop/project.godot");
+    writeFileSync(
+      projPath,
+      [
+        "config_version=5",
+        "",
+        "[application]",
+        'config/name="Scrapkeep"',
+        'config/features=PackedStringArray("4.7")',
+        "",
+        "[display]",
+        "window/size/viewport_width=1600",
+        "",
+        "[physics]",
+        '3d/physics_engine="Jolt Physics"',
+        "",
+      ].join("\n"),
+    );
+
+    const setupAction = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: ".github/actions/setup-godot/action.yml",
+          Target: "4.7.2",
+          Replacement: "4.8",
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(setupAction.decision, "ask");
+
+    const featuresEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: projPath,
+          Target: 'config/features=PackedStringArray("4.7")',
+          Replacement: 'config/features=PackedStringArray("4.8")',
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(featuresEdit.decision, "ask");
+
+    const configVerEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: projPath,
+          Edits: [{ Target: "config_version=5", Replacement: "config_version=6" }],
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(configVerEdit.decision, "ask");
+
+    const physicsEngineEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: projPath,
+          Target: '3d/physics_engine="Jolt Physics"',
+          Replacement: '3d/physics_engine="GodotPhysics3D"',
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(physicsEngineEdit.decision, "ask");
+
+    const displayOnlyEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: projPath,
+          Target: "window/size/viewport_width=1600",
+          Replacement: "window/size/viewport_width=1920",
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(displayOnlyEdit.decision, "allow");
+
+    for (const cmd of [
+      "git rebase main",
+      "git rebase -i HEAD~3",
+      "git -C sub rebase origin/main",
+      'git commit --amend -m "rewrite"',
+      "git commit --amend --no-edit",
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "run_command", args: { CommandLine: cmd } },
+        cwd: tmp,
+      });
+      assert.equal(res.decision, "ask", `Expected ask for history rewrite: ${cmd}`);
+    }
+
+    const normalCommit = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: 'git commit -m "feat: add rule"' } },
+      cwd: tmp,
+    });
+    assert.equal(normalCommit.decision, "allow");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("prompts (ask) on bare godot invocations without save isolation while allowing version/help, isolated runs, and npm/node wrappers", () => {
+  for (const cmd of [
+    "godot --headless --path sketches/core-loop --quit",
+    "/usr/local/bin/godot4 --headless --script test.gd",
+    "/opt/Godot_v4.7.2-stable_linux.x86_64 --headless --path sketches/core-loop",
+    '"$GODOT_BIN" --headless --path sketches/core-loop --quit',
+    '"${GODOT_BIN:-godot}" --headless --path sketches/core-loop --quit',
+    "export XDG_DATA_HOME && godot --headless --path sketches/core-loop --quit",
+  ]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "ask", `Expected ask for bare godot: ${cmd}`);
+  }
+
+  for (const cmd of [
+    "godot --version",
+    "godot --help",
+    '"$GODOT_BIN" --version',
+    '"${GODOT_BIN:-godot}" --version',
+    "XDG_DATA_HOME=artifacts/local/xdg godot --headless --path sketches/core-loop --quit",
+    "HOME=artifacts/local/home XDG_DATA_HOME=artifacts/local/xdg godot --headless --quit",
+    "export XDG_DATA_HOME=artifacts/local/xdg && godot --headless --path sketches/core-loop",
+    "XDG_DATA_HOME=/tmp/x && export XDG_DATA_HOME && godot --headless --path sketches/core-loop",
+    'HOME=/tmp/h; export HOME; "${GODOT_BIN:-godot}" --headless --quit',
+    "env HOME=artifacts/local/home godot --headless --quit",
+    "npm run sketch:fast -- --base main",
+    "node scripts/import-stamp.mjs import",
+    "command -v godot",
+    "which godot",
+  ]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
+  }
+});
+
+test("allows /tmp git worktrees from repo root and quoted multi-line git commit / echo text mentioning restricted commands", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-tmp-wt-"));
+  try {
+    const tmpWt = path.join(tmp, "ablation-wt");
+    mkdirSync(path.join(tmpWt, ".git"), { recursive: true });
+    mkdirSync(path.join(tmpWt, "src"), { recursive: true });
+
+    const wtWrite = evaluateHook({
+      toolCall: { name: "write_file", args: { Path: path.join(tmpWt, "src/probe.gd") } },
+      cwd: root,
+    });
+    assert.equal(wtWrite.decision, "allow");
+
+    for (const cmd of [
+      `rm -rf ${tmpWt}`,
+      `git -C ${tmpWt} commit -m "temp worktree commit"`,
+      'git commit -m "feat: safety checks\n\n- ask on git rebase\n- deny cp .godot\n- guard > ~/.config/foo"',
+      "git commit -m 'notes; git rebase; cp .godot dst'",
+      "echo git rebase is blocked",
+      'echo "git push --force && cp .godot /tmp/x"',
+      'grep -n "git rebase" AGENTS.md',
+    ]) {
+      const res = evaluateHook({
+        toolCall: { name: "run_command", args: { CommandLine: cmd } },
+        cwd: root,
+      });
+      assert.equal(res.decision, "allow", `Expected allow for: ${cmd}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("supports Claude Code PreToolUse payloads, wires .claude/settings.json, and avoids stale AGENTS.md messages", () => {
+  const hookSource = readFileSync(hookScript, "utf8");
+  assert.doesNotMatch(hookSource, /AGENTS\.md/);
+  assert.doesNotMatch(hookSource, /sketches\/core-loop\/package\.json/);
+
+  const claudeSettings = JSON.parse(readFileSync(path.join(root, ".claude/settings.json"), "utf8"));
+  assert.ok(Array.isArray(claudeSettings.hooks?.PreToolUse));
+  const preEntry = claudeSettings.hooks.PreToolUse[0];
+  for (const tool of [
+    "Bash",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "Read",
+    "Grep",
+    "Glob",
+  ]) {
+    assert.ok(
+      preEntry.matcher.split("|").includes(tool),
+      `Expected .claude/settings.json PreToolUse matcher to include ${tool}`,
+    );
+  }
+  assert.ok(
+    preEntry.hooks.some((h) => String(h.command).includes(".agents/hooks/safety-gate.mjs")),
+    "Expected .claude/settings.json PreToolUse to invoke .agents/hooks/safety-gate.mjs",
+  );
+  assert.ok(
+    !claudeSettings.permissions?.allow?.includes("Bash(npm run check:skills)"),
+    "Dead check:skills allow entry should be removed from .claude/settings.json",
+  );
+
+  const deniedBash = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "git push --force origin feat" },
+    cwd: root,
+  });
+  assert.equal(deniedBash.hookSpecificOutput?.hookEventName, "PreToolUse");
+  assert.equal(deniedBash.hookSpecificOutput?.permissionDecision, "deny");
+  assert.doesNotMatch(deniedBash.hookSpecificOutput?.permissionDecisionReason ?? "", /AGENTS\.md/);
+
+  const deniedRead = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Read",
+    tool_input: {
+      file_path: "/home/andrew/.local/share/godot/app_userdata/core-loop/settings.cfg",
+    },
+    cwd: root,
+  });
+  assert.equal(deniedRead.hookSpecificOutput?.permissionDecision, "deny");
+
+  const deniedDotGodot = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "cp -r ../main/sketches/core-loop/.godot sketches/core-loop/.godot" },
+    cwd: root,
+  });
+  assert.equal(deniedDotGodot.hookSpecificOutput?.permissionDecision, "deny");
+
+  const askedRebase = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "git rebase main" },
+    cwd: root,
+  });
+  assert.equal(askedRebase.hookSpecificOutput?.permissionDecision, "ask");
+
+  const askedExternalWrite = runHookCli({
+    hook_event_name: "PreToolUse",
+    tool_name: "Write",
+    tool_input: { file_path: "~/.config/hypr/hyprland.conf", content: "x=1\n" },
+    cwd: root,
+  });
+  assert.equal(askedExternalWrite.hookSpecificOutput?.permissionDecision, "ask");
+
+  const allowedBashStdout = runHookCliRaw({
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: "npm run check:docs" },
+    cwd: root,
+  });
+  assert.equal(allowedBashStdout, "");
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-claude-hook-"));
+  try {
+    mkdirSync(path.join(tmp, ".git"), { recursive: true });
+    const pkgPath = path.join(tmp, "package.json");
+    writeFileSync(
+      pkgPath,
+      JSON.stringify(
+        {
+          name: "demo",
+          scripts: { test: "node --test" },
+          dependencies: { three: "^0.180.0" },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+
+    const multiEditDeps = runHookCli({
+      hook_event_name: "PreToolUse",
+      tool_name: "MultiEdit",
+      tool_input: {
+        file_path: pkgPath,
+        edits: [{ old_string: '"three": "^0.180.0"', new_string: '"three": "^0.181.0"' }],
+      },
+      cwd: tmp,
+    });
+    assert.equal(multiEditDeps.hookSpecificOutput?.permissionDecision, "ask");
+
+    const editScriptsOnlyStdout = runHookCliRaw({
+      hook_event_name: "PreToolUse",
+      tool_name: "Edit",
+      tool_input: {
+        file_path: pkgPath,
+        old_string: '"test": "node --test"',
+        new_string: '"test": "node --test tests/*.test.js"',
+      },
+      cwd: tmp,
+    });
+    assert.equal(editScriptsOnlyStdout, "");
+    assert.equal(
+      formatHookOutput(
+        { hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: pkgPath } },
+        { decision: "allow", reason: "ok" },
+      ),
+      null,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

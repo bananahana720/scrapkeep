@@ -327,8 +327,9 @@ func _pose() -> void:
 	_fuse_idle = not spent and burn == 0.0
 	_wind_up(burn)
 	if spent:
-		if not is_equal_approx(_glow.emission_energy_multiplier, GLOW_SPENT):
-			_glow.emission_energy_multiplier = GLOW_SPENT
+		var spent_energy := FlashGuard.emit(GLOW_SPENT)
+		if not is_equal_approx(_glow.emission_energy_multiplier, spent_energy):
+			_glow.emission_energy_multiplier = spent_energy
 		return
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var blink := 1.0 if calm else (0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(lerpf(3.0, 10.0, burn))))

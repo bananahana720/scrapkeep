@@ -8,8 +8,7 @@ import { REPO_ROOT } from "./lib/cli.mjs";
 import { sha256Hex } from "./lib/fs-walk.mjs";
 import {
   collectMarkdownAnchors,
-  extractLocalLinks,
-  isValidLineAnchor,
+  validateLocalMarkdownLinks,
   visibleMarkdownLines,
 } from "./lib/markdown.mjs";
 import { lexJsLike } from "./token-diff.mjs";
@@ -74,7 +73,12 @@ const PRUNE_DIR_NAMES = new Set([
 ]);
 
 function shouldSkipDir(dir) {
-  return PRUNE_EXACT_DIRS.has(dir) || PRUNE_DIR_NAMES.has(path.posix.basename(dir));
+  return (
+    PRUNE_EXACT_DIRS.has(dir) ||
+    dir === "artifacts/local" ||
+    dir.endsWith("/artifacts/local") ||
+    PRUNE_DIR_NAMES.has(path.posix.basename(dir))
+  );
 }
 
 async function markdownFiles(root) {
@@ -121,60 +125,17 @@ class Documents {
   }
 }
 
-async function checkLinks(docs, file) {
-  const { lines } = await docs.load(file);
-  let checked = 0;
-  for (const { line: number, target } of extractLocalLinks(lines)) {
-    checked++;
-    if (target.startsWith("/")) {
-      docs.fail(
-        "links",
-        file,
-        number,
-        "non-portable absolute link: " +
-          target +
-          "; replace with a repo-relative path from this file",
-      );
-      continue;
-    }
-    const [rawPath, rawAnchor] = target.split("#");
-    let anchor = "";
-    let decodedPath = "";
-    try {
-      anchor = rawAnchor ? decodeURIComponent(rawAnchor) : "";
-      decodedPath = rawPath ? decodeURIComponent(rawPath) : "";
-    } catch {
-      docs.fail("links", file, number, "malformed percent-encoding in link: " + target);
-      continue;
-    }
-    let targetFile = file;
-    if (decodedPath) {
-      targetFile = path.posix.normalize(path.posix.join(path.posix.dirname(file), decodedPath));
-      if (targetFile === ".." || targetFile.startsWith("../")) {
-        docs.fail("links", file, number, "link escapes repository: " + target);
-        continue;
-      }
-      if (!(await docs.hasFile(targetFile))) {
-        docs.fail(
-          "links",
-          file,
-          number,
-          "missing link target: " + target + "; update to an existing repo-relative path",
-        );
-        continue;
-      }
-    }
-    if (!anchor || !targetFile.endsWith(".md")) continue;
-    const { anchors, lineCount } = await docs.load(targetFile);
-    if (!anchors.has(anchor) && !isValidLineAnchor(anchor, lineCount))
-      docs.fail(
-        "links",
-        file,
-        number,
-        "broken anchor: " + target + " (no heading or <a id> for #" + anchor + ")",
-      );
+async function checkLinks(docs, files) {
+  const { checkedLinks, failures } = await validateLocalMarkdownLinks({
+    root: docs.root,
+    files,
+    hasFile: (relativePath) => docs.hasFile(relativePath),
+    loadDoc: (file) => docs.load(file),
+  });
+  for (const failure of failures) {
+    docs.fail("links", failure.file, failure.line, failure.message);
   }
-  return checked;
+  return checkedLinks;
 }
 
 async function checkDocNpmScripts(docs, files) {
@@ -208,56 +169,6 @@ async function checkDocNpmScripts(docs, files) {
     }
   }
   return checked;
-}
-
-async function checkSkillsStage(docs) {
-  const script = path.join(scriptRoot, "scripts/check-skills.mjs");
-  if (!(await exists(script))) return 0;
-  if (!(await exists(path.join(docs.root, ".agents/skills")))) return 0;
-  const timeoutMs = 30_000;
-  const result = spawnSync(process.execPath, [script, "--root", docs.root, "--json"], {
-    encoding: "utf8",
-    timeout: timeoutMs,
-  });
-  if (result.error?.code === "ETIMEDOUT") {
-    docs.fail(
-      "skills",
-      "scripts/check-skills.mjs",
-      0,
-      "did not finish within " + timeoutMs / 1000 + "s and was killed",
-    );
-    return 0;
-  }
-  if (result.status === null) {
-    docs.fail(
-      "skills",
-      "scripts/check-skills.mjs",
-      0,
-      "did not finish: " + (result.error?.message ?? result.signal),
-    );
-    return 0;
-  }
-  let findings;
-  try {
-    findings = JSON.parse(result.stdout);
-  } catch {
-    docs.fail(
-      "skills",
-      "scripts/check-skills.mjs",
-      0,
-      "did not print a JSON findings array (exit " +
-        result.status +
-        "): " +
-        (result.stderr || result.stdout).slice(0, 200),
-    );
-    return 0;
-  }
-  for (const finding of findings) {
-    const message = "[" + finding.check + "] " + finding.message;
-    if (finding.level === "failure") docs.fail("skills", finding.file, finding.line, message);
-    else docs.info("skills", finding.file, finding.line, message);
-  }
-  return findings.length;
 }
 
 async function checkAgentsStage(docs) {
@@ -309,33 +220,6 @@ async function checkWaveStateStage(docs) {
     else docs.info("wave-state", finding.file, finding.line, finding.message);
   }
   return findings.filter((finding) => finding.level === "failure").length;
-}
-
-const RULINGS_FILE = "project-guide/handoff/DECISIONS.md";
-async function checkRulingLetters(docs) {
-  try {
-    await access(path.join(docs.root, RULINGS_FILE));
-  } catch {
-    return;
-  }
-  const { lines } = await docs.load(RULINGS_FILE);
-  const seen = new Map();
-  let replaced = false;
-  for (const [index, line] of lines.entries()) {
-    if (line.startsWith("## ")) replaced = /^## Replaced rulings\b/.test(line);
-    if (replaced) continue;
-    const match = /^\| Ruling ([a-z]{1,2})[,:]/.exec(line);
-    if (!match) continue;
-    const [, letter] = match;
-    if (seen.has(letter))
-      docs.fail(
-        "rulings",
-        RULINGS_FILE,
-        index + 1,
-        `ruling ${letter} already names the row on line ${seen.get(letter)}; give this ruling the next free letter`,
-      );
-    else seen.set(letter, index + 1);
-  }
 }
 
 const SITTING_KIT_AREAS = "project-guide/handoff/sitting-kit/areas.js";
@@ -437,15 +321,12 @@ async function main() {
   const options = parseArguments(process.argv.slice(2));
   const docs = new Documents(options.root);
   const files = await markdownFiles(options.root);
-  let links = 0;
-  for (const file of files) links += await checkLinks(docs, file);
+  const links = await checkLinks(docs, files);
   await checkDocNpmScripts(docs, files);
-  const skillFindings = await checkSkillsStage(docs);
   const agentFindings = await checkAgentsStage(docs);
   const waveFindings = await checkWaveStateStage(docs);
   const sittingKitFindings = await checkSittingKitStage(docs);
   const ledgerFindings = await checkLedgerStage(docs);
-  await checkRulingLetters(docs);
   const manifest = {};
   for (const file of [...docs.cache.keys()].sort()) manifest[file] = docs.cache.get(file).sha256;
   const failures = docs.findings.filter((finding) => finding.level === "failure");
@@ -455,7 +336,6 @@ async function main() {
     checked: {
       files: files.length,
       links,
-      skillFindings,
       agentFindings,
       waveFindings,
       sittingKitFindings,
@@ -488,8 +368,6 @@ async function main() {
       " Markdown files, " +
       links +
       " local links, " +
-      skillFindings +
-      " skill findings, " +
       agentFindings +
       " agent findings, " +
       waveFindings +

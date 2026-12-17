@@ -5,7 +5,7 @@ extends Node3D
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const CHUNK_MESH_SPECS := {
 	"Tier0_Basin/BasinFloor/Mesh": "basin_floor",

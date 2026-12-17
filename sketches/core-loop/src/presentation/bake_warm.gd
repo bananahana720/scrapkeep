@@ -778,7 +778,6 @@ static func glow_warm(holder: Node3D) -> int:
 		copy.mesh = view.mesh
 		copy.skin = view.skin
 		copy.cast_shadow = view.cast_shadow
-		copy.transparency = view.transparency
 		copy.material_overlay = view.material_overlay
 		copy.layers = view.layers
 		copy.transform = view.transform

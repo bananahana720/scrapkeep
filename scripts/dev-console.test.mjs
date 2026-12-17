@@ -23,6 +23,7 @@ import {
   decodePngBuffer,
   DEV_FLAGS,
   diffPngBuffers,
+  evaluateCombatVisualVerdict,
   formatCensusSummaryLine,
   formatPerfSummaryLine,
   hardenGamescopeLaunch,
@@ -594,7 +595,7 @@ describe("mailbox round-trip and stale ready cleanup", () => {
 });
 
 describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
-  it("defines all 11 built-in recipes with proper headless/drawn defaults and pick 1", () => {
+  it("defines all 12 built-in recipes with proper headless/drawn defaults and pick 1", () => {
     const expected = {
       smoke: "headless",
       "combat-probe": "headless",
@@ -607,6 +608,7 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       "world1-prim-census": "headless",
       "full-alpha-prim-census": "headless",
       "visual-qa-pack": "drawn",
+      "combat-visual-check": "drawn",
     };
     assert.deepEqual(Object.keys(RECIPES).sort(), Object.keys(expected).sort());
     for (const [name, expectedMode] of Object.entries(expected)) {
@@ -616,6 +618,16 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       assert.match(recipe.script, /\bpick 1\b/, `recipe ${name} picks start card`);
       assert.match(recipe.script, /\bquit\b/, `recipe ${name} quits cleanly`);
     }
+    assert.equal(RECIPES["combat-visual-check"].defaultSize, "1280x720");
+    assert.equal(RECIPES["combat-visual-check"].verdict, "combat-visual-check");
+    assert.match(RECIPES["combat-visual-check"].script, /inspect shaders/);
+    assert.match(RECIPES["combat-visual-check"].script, /inspect hud-bounds/);
+    assert.match(RECIPES["combat-visual-check"].script, /access reduce_flashes off/);
+    assert.match(RECIPES["combat-visual-check"].script, /access reduce_flashes on/);
+    assert.match(RECIPES["combat-visual-check"].script, /inspect flash-guard/);
+    assert.match(RECIPES["combat-visual-check"].script, /qa_pack/);
+    assert.match(RECIPES["combat-visual-check"].script, /\bboss\b/);
+    assert.match(RECIPES["combat-visual-check"].script, /inspect perf/);
     assert.match(RECIPES["world1-prim-census"].script, /inspect prims greybox/);
     assert.match(RECIPES["world1-prim-census"].script, /stage flume/);
     assert.match(RECIPES["world1-prim-census"].script, /\bboss\b/);
@@ -648,12 +660,16 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       "dev-idle",
       "route-seed",
       "table",
+      "ball-look",
+      "models",
       "no-intro",
     ]) {
       assert.ok(DEV_FLAGS.includes(flag), `DEV_FLAGS missing ${flag}`);
     }
     const args = buildUserArgs({
       table: "park",
+      ballLook: "cutaway",
+      models: "tripo-all",
       seed: 42,
       devOut: "/tmp/out",
       devFile: "/tmp/script.dev",
@@ -664,11 +680,15 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       "--dev-replay",
       "--smoothing=1",
       "--table=park",
+      "--ball-look=cutaway",
+      "--models=tripo-all",
       "--route-seed=42",
       "--dev-out=/tmp/out",
       "--dev-file=/tmp/script.dev",
     ]);
     assert.throws(() => buildUserArgs({ table: "bogus" }), /Invalid --table/);
+    assert.throws(() => buildUserArgs({ ballLook: "bogus" }), /Invalid --ball-look/);
+    assert.throws(() => buildUserArgs({ models: "bogus" }), /Invalid --models/);
   });
 
   it("parses subcommands, leading --ref flags, recipe shorthand, and rejects conflicting mode flags", () => {
@@ -710,6 +730,22 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
     assert.equal(audit.command, "ledger-audit");
     assert.equal(audit.flags.strict, true);
     assert.equal(audit.flags.json, true);
+
+    const combatCheck = parseArgs([
+      "recipe",
+      "combat-visual-check",
+      "--size",
+      "1280x720",
+      "--ball-look",
+      "cutaway",
+      "--models=tripo",
+    ]);
+    assert.equal(combatCheck.command, "recipe");
+    assert.deepEqual(combatCheck.positionals, ["combat-visual-check"]);
+    assert.equal(combatCheck.flags.size, "1280x720");
+    assert.equal(combatCheck.flags.sizeExplicit, true);
+    assert.equal(combatCheck.flags.ballLook, "cutaway");
+    assert.equal(combatCheck.flags.models, "tripo");
 
     assert.throws(() => parseArgs(["run", "quit", "--headless", "--drawn"]), /Conflicting mode/);
     assert.throws(() => parseArgs(["bogus"]), /Unknown command/);
@@ -827,5 +863,210 @@ describe("formatCensusSummaryLine and summarizeOwnerHotspots", () => {
     assert.match(line, /census\[park_pit\]: prims=12 flat_mats=9 skeletons=1/);
     assert.match(line, /top_prim=\[src\/world\/a\.gd\(7\), src\/world\/b\.gd\(5\)\]/);
     assert.match(line, /top_flat=\[src\/world\/a\.gd\(9\)\]/);
+  });
+});
+
+function makePassingCombatReceipt() {
+  return {
+    ok: true,
+    headless: false,
+    renderer: "forward_plus",
+    shots: [
+      {
+        kind: "shot",
+        name: "combat_flash_off",
+        ok: true,
+        path: "/out/combat_flash_off.png",
+        dead_frame: false,
+      },
+      {
+        kind: "shot",
+        name: "combat_flash_on",
+        ok: true,
+        path: "/out/combat_flash_on.png",
+        dead_frame: false,
+      },
+      {
+        kind: "qa_pack",
+        name: "combat_qa_pack",
+        ok: true,
+        path: "/out/combat_qa_pack_1080p_rgb.png",
+        dead_frame: false,
+      },
+      {
+        kind: "shot",
+        name: "boss_phase1",
+        ok: true,
+        path: "/out/boss_phase1.png",
+        dead_frame: false,
+      },
+    ],
+    steps: [
+      {
+        cmd: "inspect shaders",
+        ok: true,
+        data: {
+          ok: true,
+          shader_meshes: 6,
+          registered_count: 6,
+          unregistered_count: 0,
+          unregistered: [],
+          invalid_shaders: [],
+        },
+      },
+      {
+        cmd: "inspect hud-bounds",
+        ok: true,
+        data: {
+          ok: true,
+          skipped: false,
+          checked_count: 6,
+          clipped: [],
+          overlaps: [],
+          sightline_intrusions: [],
+        },
+      },
+      {
+        cmd: "inspect flash-guard",
+        ok: true,
+        data: {
+          ok: true,
+          reduce_flashes: false,
+          emissive_count: 10,
+          peak_emission_energy: 2.4,
+          peak_instance_emit_energy: 0.0,
+          violations: [],
+          craft_shader_mismatches: [],
+        },
+      },
+      {
+        cmd: "inspect flash-guard",
+        ok: true,
+        data: {
+          ok: true,
+          reduce_flashes: true,
+          emissive_count: 10,
+          peak_emission_energy: 1.5,
+          peak_instance_emit_energy: 0.0,
+          violations: [],
+          craft_shader_mismatches: [],
+        },
+      },
+      {
+        cmd: "qa_pack combat_qa_pack",
+        ok: true,
+        data: {
+          oracles: {
+            rgb_1080p: { path: "/out/combat_qa_pack_1080p_rgb.png" },
+            downscale_720p: { path: "/out/combat_qa_pack_720p.png" },
+            greyscale_rec709: { path: "/out/combat_qa_pack_greyscale.png" },
+            cvd_deuteranopia_machado: { path: "/out/combat_qa_pack_deuteranopia.png" },
+          },
+        },
+      },
+      {
+        cmd: "inspect perf 15",
+        ok: true,
+        data: {
+          draws: 142,
+          primitives: 88000,
+          fps: 60,
+          headless: false,
+          rendering_driver: "vulkan",
+        },
+      },
+    ],
+  };
+}
+
+describe("evaluateCombatVisualVerdict", () => {
+  it("passes when shaders, HUD bounds, FlashGuard toggle, drawn perf, and 4-oracle captures are clean", () => {
+    const verdict = evaluateCombatVisualVerdict({
+      receipt: makePassingCombatReceipt(),
+      analysis: { ok: true, issues: [] },
+      outDir: "/out",
+      existsFn: () => true,
+    });
+    assert.equal(verdict.ok, true);
+    assert.deepEqual(verdict.issues, []);
+    assert.equal(verdict.shaders.ok, true);
+    assert.equal(verdict.hud_bounds.ok, true);
+    assert.equal(verdict.flash_guard.ok, true);
+    assert.equal(verdict.flash_guard.toggled, true);
+    assert.equal(verdict.perf.ok, true);
+    assert.equal(verdict.perf.draw_calls, 142);
+    assert.equal(verdict.captures.ok, true);
+  });
+
+  it("fails verdict when any probe fails or draw_calls/primitives are zero", () => {
+    const badShader = makePassingCombatReceipt();
+    badShader.steps[0].ok = false;
+    badShader.steps[0].data = {
+      ok: false,
+      shader_meshes: 6,
+      registered_count: 5,
+      unregistered_count: 1,
+      unregistered: [{ path: "World/Chaser/ChaserBody/ChaserClaws" }],
+      invalid_shaders: [],
+    };
+    const vShader = evaluateCombatVisualVerdict({
+      receipt: badShader,
+      analysis: { ok: true, issues: [] },
+      outDir: "/out",
+      existsFn: () => true,
+    });
+    assert.equal(vShader.ok, false);
+    assert.equal(vShader.shaders.ok, false);
+    assert.ok(vShader.issues.some((line) => line.includes("ChaserClaws")));
+
+    const badHud = makePassingCombatReceipt();
+    badHud.steps[1].ok = false;
+    badHud.steps[1].data = {
+      ok: false,
+      skipped: false,
+      checked_count: 6,
+      clipped: [],
+      overlaps: [],
+      sightline_intrusions: [{ name: "objective", objective_id: "shoot_magnets" }],
+    };
+    const vHud = evaluateCombatVisualVerdict({
+      receipt: badHud,
+      analysis: { ok: true, issues: [] },
+      outDir: "/out",
+      existsFn: () => true,
+    });
+    assert.equal(vHud.ok, false);
+    assert.equal(vHud.hud_bounds.ok, false);
+    assert.equal(vHud.hud_bounds.sightline_intrusion_count, 1);
+
+    const badFlash = makePassingCombatReceipt();
+    badFlash.steps[3].ok = false;
+    badFlash.steps[3].data.ok = false;
+    badFlash.steps[3].data.violations = [{ path: "World/Lamp", energy: 12.0 }];
+    const vFlash = evaluateCombatVisualVerdict({
+      receipt: badFlash,
+      analysis: { ok: true, issues: [] },
+      outDir: "/out",
+      existsFn: () => true,
+    });
+    assert.equal(vFlash.ok, false);
+    assert.equal(vFlash.flash_guard.ok, false);
+
+    const zeroDraws = makePassingCombatReceipt();
+    zeroDraws.steps[5].data = {
+      draws: 0,
+      primitives: 0,
+      fps: 60,
+      headless: true,
+      rendering_driver: "headless-dummy",
+    };
+    const vPerf = evaluateCombatVisualVerdict({
+      receipt: zeroDraws,
+      analysis: { ok: true, issues: [] },
+      outDir: "/out",
+      existsFn: () => true,
+    });
+    assert.equal(vPerf.ok, false);
+    assert.equal(vPerf.perf.ok, false);
   });
 });

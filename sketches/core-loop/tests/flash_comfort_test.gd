@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
@@ -105,6 +105,18 @@ const SITES := [
 	["world/ambush_altar.gd", "FlashGuard.spike(1.3, 1.3 + 0.9 * wave)"],
 	["world/rescue_site.gd", "FlashGuard.spike(0.6, 1.2 + fill * 2.0)"],
 	["presentation/arena_bowl_dress.gd", "FlashGuard.spike(energy, energy * (1.0 + amp * wave))"],
+	["combat/chaser.gd", "FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)"],
+	["combat/deflector.gd", "FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)"],
+	["combat/enemy.gd", "FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)"],
+	["combat/warden_look.gd", "FlashGuard.emit(lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX"],
+	["world/sluice_valves.gd", "FlashGuard.emit(0.25 + 0.55 * clampf("],
+	["presentation/companion_body.gd", "FlashGuard.spike(base_halo, base_halo * (1.6 if blink else 1.0))"],
+	["combat/linker.gd", "FlashGuard.emit(PLATE_GLOW_LIVE if on else 0.0)"],
+	["boss/requisition.gd", "FlashGuard.emit(maxf(0.0, 2.5 * glow))"],
+	["boss/boss_model.gd", "FlashGuard.emit(energy)"],
+	["presentation/hero_assets.gd", "FlashGuard.emit(lit * 2.0)"],
+	["combat/crew_fitter.gd", "FlashGuard.emit(energy)"],
+	["combat/elite_affixes.gd", "FlashGuard.spike(energy * 0.65, peak)"],
 ]
 
 # Scripts whose static `reduced_motion` Game.set_reduced_motion must reach (check 12b).
@@ -113,36 +125,12 @@ const MOTION_STATICS := ["ui/reward_view.gd", "ui/moss_bubble.gd", "ui/class_car
 # "file:symbol" -> [line that must still exist, file holding the guard it leans on ("" if none),
 # guard snippet that must still exist there, reason]. A changed line or a lost guard fails.
 const EXEMPT := {
-	"chaser.gd:_material.emission_energy_multiplier": ["PLATE_GLOW_LIVE * swing", "combat/enemy.gd", "const PULSE_HZ := 2.0",
-		"plate pulse: 2 Hz at 14% depth, under the 3 Hz cap (check 03 pins both)"],
-	"deflector.gd:_rim_material.emission_energy_multiplier": ["PLATE_GLOW_LIVE * swing", "combat/enemy.gd", "const PULSE_HZ := 2.0",
-		"same plate pulse as the chaser's"],
-	"enemy.gd:(mat as StandardMaterial3D).emission_energy_multiplier": ["PLATE_GLOW_LIVE * swing", "combat/enemy.gd", "const PULSE_DEPTH := 0.14",
-		"same plate pulse, the will_break rim"],
-	"warden_look.gd:_seam_material.emission_energy_multiplier": ["lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX", "",
-		"", "a slow meter of the guard (1.0 to 2.6), no clock term, so it cannot strobe"],
-	"sluice_valves.gd:mat.emission_energy_multiplier": ["0.25 + 0.55 * clampf(", "",
-		"", "a slow meter of valve refill (0.25 to 0.80), no clock term, so it cannot strobe"],
-	"companion_body.gd:mat.emission_energy_multiplier": ["* (1.6 if blink else 1.0)", "presentation/companion_body.gd", "not FlashGuard.on and fill >= 1.0",
-		"the halo's 2 Hz blink is switched off in the line above when the toggle is on"],
-	"linker.gd:_cable_material.emission_energy_multiplier": ["PLATE_GLOW_LIVE if on else 0.0", "",
-		"", "a steady cable glow; it changes only when the cable goes live or dark"],
-	"requisition.gd:mat.emission_energy_multiplier": ["2.5 * glow", "boss/boss.gd", "glow *= FlashGuard.spike(0.5, 1.0)",
-		"the crane warning ramps up once and boss.gd damps its peak before passing it to the magnet"],
-	"boss_model.gd:own.emission_energy_multiplier": ["emission_energy_multiplier = energy", "boss/boss.gd", "glow *= FlashGuard.spike(0.5, 1.0)",
-		"the model receives the same damped magnet energy through signal_glow"],
 	"combat.gd:exposure tint": ["set_shader_parameter(\"tint\", Palette.ANCIENT)", "",
 		"", "the exposure mark's tint is set once; its alpha is a fade-out, not a flash"],
 	"cutting_torch.gd:glow": ["ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot))", "combat/actives/active_fx.gd", "FlashGuard.info",
 		"drawn through ActiveFx.peak, which scales by FlashGuard.info (active_flashes_test covers it)"],
 	"warden_look.gd:_glow()": ["static func _glow(color: Color, energy: float) -> StandardMaterial3D:", "",
-		"", "a material constructor; the seam, core and body glows it builds are guarded or exempt above"],
-	"hero_assets.gd:tool.emission_energy_multiplier": ["lit * 2.0", "", "",
-		"a slow meter of warden charge (0.0 to 2.0), no clock term, so it cannot strobe"],
-	"crew_fitter.gd:_seam_material.emission_energy_multiplier": ["_seam_material.emission_energy_multiplier = energy", "combat/crew_fitter.gd",
-		"lerpf(SEAM_LIT, SEAM_SEALING", "a slow meter of fitting progress, no clock term, so it cannot strobe"],
-	"elite_affixes.gd:paint.emission_energy_multiplier": ["_spike(energy * 0.65, energy + rank_energy(tier)", "combat/elite_affixes.gd",
-		"static func _spike(", "delegates to _spike(), which applies FLASH_SPIKE_SHARE when flash_guarded is passed from Enemy"],
+		"", "a material constructor; the seam, core and body glows it builds are guarded above"],
 }
 
 var _t := T.new("flash_comfort_test")
@@ -192,7 +180,7 @@ static func _resolve_local(rhs: String, local_defs: Dictionary) -> String:
 
 
 # "file:lvalue" of every time-varying brightness assignment that skips FlashGuard.
-static func _unguarded(dirs: Array) -> Array:
+static func _unguarded_text(file_name: String, text: String) -> Array:
 	var out := []
 	var assign := RegEx.create_from_string(ASSIGN)
 	var varying := RegEx.create_from_string(TIME_VARYING)
@@ -200,34 +188,40 @@ static func _unguarded(dirs: Array) -> Array:
 	var var_re := RegEx.create_from_string("^\\s*var\\s+([A-Za-z_]\\w*)\\s*(?::[^=]*)?=\\s*(.+)$")
 	var set_re := RegEx.create_from_string("^\\s*([A-Za-z_]\\w*)\\s*(?:\\+|-|\\*|\\/)?=\\s*(.+)$")
 	var pure_cmp := RegEx.create_from_string("^\\s*[\\w.]+\\s*(?:==|!=)\\s*[\\w.]+\\s*$")
+	var local_defs := {}
+	for line in text.split("\n"):
+		if func_re.search(line) != null:
+			local_defs.clear()
+			continue
+		var vm := var_re.search(line)
+		if vm != null:
+			var vname := vm.get_string(1)
+			var vrhs := vm.get_string(2)
+			if pure_cmp.search(vrhs) == null:
+				local_defs[vname] = vrhs
+		else:
+			var sm := set_re.search(line)
+			if sm != null and local_defs.has(sm.get_string(1)):
+				var sname := sm.get_string(1)
+				var srhs := sm.get_string(2)
+				if pure_cmp.search(srhs) == null:
+					local_defs[sname] = String(local_defs[sname]) + " " + srhs
+		var m := assign.search(line)
+		if m == null:
+			continue
+		var resolved := _resolve_local(line.substr(line.find("=") + 1), local_defs)
+		if line.contains("FlashGuard.") or resolved.contains("FlashGuard."):
+			continue
+		if varying.search(resolved) != null:
+			out.append("%s:%s" % [file_name, m.get_string(1).strip_edges()])
+	return out
+
+
+static func _unguarded(dirs: Array) -> Array:
+	var out := []
 	for dir in dirs:
 		for path in _scripts(dir):
-			var local_defs := {}
-			for line in _text(path).split("\n"):
-				if func_re.search(line) != null:
-					local_defs.clear()
-					continue
-				var vm := var_re.search(line)
-				if vm != null:
-					var vname := vm.get_string(1)
-					var vrhs := vm.get_string(2)
-					if pure_cmp.search(vrhs) == null:
-						local_defs[vname] = vrhs
-				else:
-					var sm := set_re.search(line)
-					if sm != null and local_defs.has(sm.get_string(1)):
-						var sname := sm.get_string(1)
-						var srhs := sm.get_string(2)
-						if pure_cmp.search(srhs) == null:
-							local_defs[sname] = String(local_defs[sname]) + " " + srhs
-				var m := assign.search(line)
-				if m == null:
-					continue
-				var resolved := _resolve_local(line.substr(line.find("=") + 1), local_defs)
-				if line.contains("FlashGuard.") or resolved.contains("FlashGuard."):
-					continue
-				if varying.search(resolved) != null:
-					out.append("%s:%s" % [path.get_file(), m.get_string(1).strip_edges()])
+			out.append_array(_unguarded_text(path.get_file(), _text(path)))
 	return out
 
 
@@ -260,8 +254,10 @@ func _run() -> void:
 	var flagged := _unguarded(SCAN_DIRS)
 	var unlisted := flagged.filter(func(key): return not EXEMPT.has(key))
 	_t.eq("02 no time-varying brightness skips FlashGuard unless EXEMPT says why", unlisted, [])
-	_t.check("02b the scan sees the plate pulses and the posture seam", flagged.has("chaser.gd:_material.emission_energy_multiplier")
-		and flagged.has("warden_look.gd:_seam_material.emission_energy_multiplier"), str(flagged))
+	var probe_flagged := _unguarded_text("probe.gd", "func _step() -> void:\n\tvar swing := sin(_clock)\n\tmat.emission_energy_multiplier = 2.0 * swing\n\tseam.emission_energy_multiplier = lerpf(1.0, 2.6, progress)\n")
+	_t.check("02b the scan still catches unguarded pulses and meters, while src/ has none",
+		flagged.is_empty() and probe_flagged.has("probe.gd:mat.emission_energy_multiplier") and probe_flagged.has("probe.gd:seam.emission_energy_multiplier"),
+		"src=%s probe=%s" % [str(flagged), str(probe_flagged)])
 	var stale := []
 	for key in EXEMPT:
 		var row: Array = EXEMPT[key]

@@ -8,7 +8,7 @@ const Effects := preload("res://src/combat/effects.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 # W45 polish unit P4: each shot bit's own shape where it acts, and the verb evolutions' payoffs, in
 # the running game. Real bolts fly through Bolts.step into combat's hit and glance seams, real

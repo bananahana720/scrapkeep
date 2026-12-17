@@ -125,14 +125,15 @@ export async function runPlantsAsync({ jobs } = {}) {
   const pool = [];
   const idle = [];
   const pending = [];
+  const currentTask = new WeakMap();
   let fatalError = null;
 
   const failAll = (err) => {
     const error = err instanceof Error ? err : new Error(String(err));
     if (!fatalError) fatalError = error;
     for (const w of pool) {
-      const cur = w._current;
-      w._current = null;
+      const cur = currentTask.get(w);
+      currentTask.delete(w);
       if (cur) cur.reject(error);
     }
     while (pending.length) pending.shift().reject(error);
@@ -145,7 +146,7 @@ export async function runPlantsAsync({ jobs } = {}) {
         return;
       }
       const assign = (worker) => {
-        worker._current = { resolve, reject };
+        currentTask.set(worker, { resolve, reject });
         send(worker, { task });
       };
       const free = idle.pop();
@@ -159,10 +160,9 @@ export async function runPlantsAsync({ jobs } = {}) {
         workerData: { [PLANT_WORKER_FLAG]: true },
         execArgv: [],
       });
-      worker._current = null;
       worker.on("message", (msg) => {
-        const cur = worker._current;
-        worker._current = null;
+        const cur = currentTask.get(worker);
+        currentTask.delete(worker);
         if (cur) {
           if (msg.ok) cur.resolve(msg.result);
           else cur.reject(new Error(msg.error));

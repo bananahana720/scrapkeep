@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, describe, test } from "node:test";
+import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import * as render from "./model-render-receipt.mjs";
@@ -15,14 +15,9 @@ const KINDS = render.KINDS;
 const PILOT_KINDS = render.PILOT_KINDS;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CONCURRENCY = Math.max(2, Math.min(os.availableParallelism(), 8));
-const tempDirs = [];
-after(() => {
-  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-});
 
-function repo() {
+function makeRepo() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "look-receipts-git-"));
-  tempDirs.push(dir);
   const git = (...args) =>
     spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
       cwd: dir,
@@ -33,6 +28,24 @@ function repo() {
   git("add", "a.txt");
   git("commit", "-q", "-m", "one");
   return { dir, head: git("rev-parse", "HEAD").stdout.trim() };
+}
+
+function withRepoSync(fn) {
+  const ctx = makeRepo();
+  try {
+    return fn(ctx);
+  } finally {
+    rmSync(ctx.dir, { recursive: true, force: true });
+  }
+}
+
+async function withRepo(fn) {
+  const ctx = makeRepo();
+  try {
+    return await fn(ctx);
+  } finally {
+    rmSync(ctx.dir, { recursive: true, force: true });
+  }
 }
 
 function compareLog({
@@ -139,86 +152,89 @@ test("models-render: a plant switch that reached the real shoot fails the receip
 });
 
 test("models-render: the producer takes the head from git and refuses a dirty checkout", async () => {
-  const { dir, head } = repo();
-  let ran = 0;
-  const ok = await render.produce({
-    cwd: dir,
-    run: async () => {
-      ran += 1;
-      return { real: compareLog(), plant: plantedLog() };
-    },
-  });
-  assert.equal(ok.head, head);
-  assert.equal(ok.pass, true);
-  writeFileSync(path.join(dir, "a.txt"), "two");
-  await assert.rejects(
-    render.produce({
+  await withRepo(async ({ dir, head }) => {
+    let ran = 0;
+    const ok = await render.produce({
       cwd: dir,
       run: async () => {
         ran += 1;
-        return {};
+        return { real: compareLog(), plant: plantedLog() };
       },
-    }),
-    /refusing: uncommitted changes/,
-  );
-  assert.equal(ran, 1, "a dirty checkout never runs the shoot");
+    });
+    assert.equal(ok.head, head);
+    assert.equal(ok.pass, true);
+    writeFileSync(path.join(dir, "a.txt"), "two");
+    await assert.rejects(
+      render.produce({
+        cwd: dir,
+        run: async () => {
+          ran += 1;
+          return {};
+        },
+      }),
+      /refusing: uncommitted changes/,
+    );
+    assert.equal(ran, 1, "a dirty checkout never runs the shoot");
+  });
 });
 
 test("models-render: runShoots shoots authored, tripo-all, compares, then shoots and compares the plant", async () => {
-  const { dir } = repo();
-  const calls = [];
-  const window = async ({ args, extraEnv, engineArgs, script }) => {
-    calls.push({ args, extraEnv });
-    assert.equal(script, "res://tools/model_render_check.gd");
-    assert.ok(!engineArgs.includes("--headless"));
-    const compare = args.find((a) => a.startsWith("--compare="));
-    if (!compare) return { exit: 0, output: "shot", supported: true };
-    return {
-      exit: 0,
-      output: (compare.includes("tripo-planted") ? plantedLog() : compareLog()).log,
-      supported: true,
+  await withRepo(async ({ dir }) => {
+    const calls = [];
+    const window = async ({ args, extraEnv, engineArgs, script }) => {
+      calls.push({ args, extraEnv });
+      assert.equal(script, "res://tools/model_render_check.gd");
+      assert.ok(!engineArgs.includes("--headless"));
+      const compare = args.find((a) => a.startsWith("--compare="));
+      if (!compare) return { exit: 0, output: "shot", supported: true };
+      return {
+        exit: 0,
+        output: (compare.includes("tripo-planted") ? plantedLog() : compareLog()).log,
+        supported: true,
+      };
     };
-  };
-  const r = await render.runShoots(dir, { window });
-  assert.equal(calls.length, 5);
-  assert.deepEqual(
-    calls.map((c) => c.extraEnv),
-    [{}, {}, {}, { RENDER_PLANT: "dark_models" }, {}],
-  );
-  assert.ok(
-    calls[1].args.includes("--models=tripo-all") && calls[3].args.includes("--models=tripo-all"),
-  );
-  assert.ok(!calls[0].args.includes("--models=tripo-all"));
-  assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/model-render-")));
-  assert.equal(render.buildReceipt(r.real, r.plant, HEAD).pass, true);
+    const r = await render.runShoots(dir, { window });
+    assert.equal(calls.length, 5);
+    assert.deepEqual(
+      calls.map((c) => c.extraEnv),
+      [{}, {}, {}, { RENDER_PLANT: "dark_models" }, {}],
+    );
+    assert.ok(
+      calls[1].args.includes("--models=tripo-all") && calls[3].args.includes("--models=tripo-all"),
+    );
+    assert.ok(!calls[0].args.includes("--models=tripo-all"));
+    assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/model-render-")));
+    assert.equal(render.buildReceipt(r.real, r.plant, HEAD).pass, true);
+  });
 });
 
 test("models-render: no display, or a failed shoot, is a miss that says why", async () => {
-  const { dir } = repo();
-  const none = await render.runShoots(dir, {
-    window: async () => ({
-      exit: null,
-      output: "not supported here: no DISPLAY",
-      supported: false,
-    }),
+  await withRepo(async ({ dir }) => {
+    const none = await render.runShoots(dir, {
+      window: async () => ({
+        exit: null,
+        output: "not supported here: no DISPLAY",
+        supported: false,
+      }),
+    });
+    const r = render.buildReceipt(none.real, none.plant, HEAD);
+    assert.equal(r.pass, false);
+    assert.match(
+      r.measured,
+      /^no SUMMARY line, so no model was judged: not run: the shoot needs a graphics display and display-run\.mjs found none: not supported here/,
+    );
+    const crash = await render.runShoots(dir, {
+      window: async () => ({
+        exit: 2,
+        output: "x\nmodel_render_check: a kind drew under 2000 pixels",
+        supported: true,
+      }),
+    });
+    assert.match(
+      render.buildReceipt(crash.real, crash.plant, HEAD).measured,
+      /authored shoot exit 2: x \| model_render_check: a kind drew under 2000 pixels/,
+    );
   });
-  const r = render.buildReceipt(none.real, none.plant, HEAD);
-  assert.equal(r.pass, false);
-  assert.match(
-    r.measured,
-    /^no SUMMARY line, so no model was judged: not run: the shoot needs a graphics display and display-run\.mjs found none: not supported here/,
-  );
-  const crash = await render.runShoots(dir, {
-    window: async () => ({
-      exit: 2,
-      output: "x\nmodel_render_check: a kind drew under 2000 pixels",
-      supported: true,
-    }),
-  });
-  assert.match(
-    render.buildReceipt(crash.real, crash.plant, HEAD).measured,
-    /authored shoot exit 2: x \| model_render_check: a kind drew under 2000 pixels/,
-  );
 });
 
 const noSlot =
@@ -229,200 +245,206 @@ const noSlot =
   };
 
 test("display-run: takes a slot, sets a scratch home, never passes --headless, removes the home after", async () => {
-  const { dir } = repo();
-  const events = [];
-  let seen;
-  const start = async (command, argv, { env }) => {
-    events.push("start");
-    seen = { command, argv, env };
-    return { exit: 0, signal: null, output: "ok", timedOut: false };
-  };
-  const r = await display.runWindowed({
-    platform: "linux",
-    cwd: dir,
-    script: "res://tools/x.gd",
-    args: ["--out=/a"],
-    binary: "/bin/godot",
-    env: { DISPLAY: ":0", HOME: "/Users/real" },
-    acquire: noSlot(events),
-    start,
+  await withRepo(async ({ dir }) => {
+    const events = [];
+    let seen;
+    const start = async (command, argv, { env }) => {
+      events.push("start");
+      seen = { command, argv, env };
+      return { exit: 0, signal: null, output: "ok", timedOut: false };
+    };
+    const r = await display.runWindowed({
+      platform: "linux",
+      cwd: dir,
+      script: "res://tools/x.gd",
+      args: ["--out=/a"],
+      binary: "/bin/godot",
+      env: { DISPLAY: ":0", HOME: "/Users/real" },
+      acquire: noSlot(events),
+      start,
+    });
+    assert.deepEqual(events, ["acquire", "start", "release"]);
+    assert.equal(r.exit, 0);
+    assert.ok(r.home.startsWith(path.join(dir, "artifacts/local/display-run/home-")));
+    assert.deepEqual(seen.argv, [
+      "--path",
+      path.join(dir, "sketches/core-loop"),
+      "--script",
+      "res://tools/x.gd",
+      "--",
+      "--out=/a",
+    ]);
+    assert.equal(seen.env.HOME, r.home);
+    assert.ok(!existsSync(r.home), "the scratch home is removed after the run");
+    const kept = await display.runWindowed({
+      platform: "linux",
+      cwd: dir,
+      script: "res://x.gd",
+      binary: "/bin/godot",
+      env: { DISPLAY: ":0", KEEP_DISPLAY_HOME: "1" },
+      acquire: noSlot(),
+      start,
+    });
+    assert.ok(existsSync(kept.home), "KEEP_DISPLAY_HOME=1 keeps it");
   });
-  assert.deepEqual(events, ["acquire", "start", "release"]);
-  assert.equal(r.exit, 0);
-  assert.ok(r.home.startsWith(path.join(dir, "artifacts/local/display-run/home-")));
-  assert.deepEqual(seen.argv, [
-    "--path",
-    path.join(dir, "sketches/core-loop"),
-    "--script",
-    "res://tools/x.gd",
-    "--",
-    "--out=/a",
-  ]);
-  assert.equal(seen.env.HOME, r.home);
-  assert.ok(!existsSync(r.home), "the scratch home is removed after the run");
-  const kept = await display.runWindowed({
-    platform: "linux",
-    cwd: dir,
-    script: "res://x.gd",
-    binary: "/bin/godot",
-    env: { DISPLAY: ":0", KEEP_DISPLAY_HOME: "1" },
-    acquire: noSlot(),
-    start,
-  });
-  assert.ok(existsSync(kept.home), "KEEP_DISPLAY_HOME=1 keeps it");
 });
 
 test("display-run: the scratch home wins over a caller's HOME and platform, on every platform", async () => {
-  const { dir } = repo();
-  let env;
-  const start = async (command, argv, opts) => {
-    env = opts.env;
-    return { exit: 0, output: "", timedOut: false };
-  };
-  const r = await display.runWindowed({
-    platform: "linux",
-    cwd: dir,
-    script: "res://x.gd",
-    binary: "/bin/godot",
-    env: { DISPLAY: ":0", HOME: "/Users/real" },
-    extraEnv: { HOME: "/Users/real", XDG_DATA_HOME: "/x" },
-    acquire: noSlot(),
-    start,
+  await withRepo(async ({ dir }) => {
+    let env;
+    const start = async (command, argv, opts) => {
+      env = opts.env;
+      return { exit: 0, output: "", timedOut: false };
+    };
+    const r = await display.runWindowed({
+      platform: "linux",
+      cwd: dir,
+      script: "res://x.gd",
+      binary: "/bin/godot",
+      env: { DISPLAY: ":0", HOME: "/Users/real" },
+      extraEnv: { HOME: "/Users/real", XDG_DATA_HOME: "/x" },
+      acquire: noSlot(),
+      start,
+    });
+    assert.equal(env.HOME, r.home);
+    assert.equal(env.XDG_DATA_HOME, path.join(r.home, "data"));
+    assert.ok(env.XDG_CONFIG_HOME.startsWith(r.home) && env.XDG_CACHE_HOME.startsWith(r.home));
+    const scratch = display.scratchEnv(dir);
+    assert.ok(scratch.home.startsWith(path.resolve(dir, "artifacts/local") + path.sep));
   });
-  assert.equal(env.HOME, r.home);
-  assert.equal(env.XDG_DATA_HOME, path.join(r.home, "data"));
-  assert.ok(env.XDG_CONFIG_HOME.startsWith(r.home) && env.XDG_CACHE_HOME.startsWith(r.home));
-  const scratch = display.scratchEnv(dir);
-  assert.ok(scratch.home.startsWith(path.resolve(dir, "artifacts/local") + path.sep));
 });
 
 test("display-run: refuses window-defeating engine flags and a script that is not res://", async () => {
-  const { dir } = repo();
-  const start = async () => assert.fail("must not start");
-  for (const flag of [
-    "--headless",
-    "--display-driver",
-    "--display-driver=headless",
-    "--rendering-driver",
-    "--path",
-  ]) {
+  await withRepo(async ({ dir }) => {
+    const start = async () => assert.fail("must not start");
+    for (const flag of [
+      "--headless",
+      "--display-driver",
+      "--display-driver=headless",
+      "--rendering-driver",
+      "--path",
+    ]) {
+      const events = [];
+      await assert.rejects(
+        display.runWindowed({
+          platform: "linux",
+          cwd: dir,
+          script: "res://x.gd",
+          engineArgs: [flag, "x"],
+          binary: "/bin/godot",
+          acquire: noSlot(events),
+          start,
+        }),
+        /refusing engine flag/,
+      );
+      assert.deepEqual(events, [], `${flag}: no slot taken`);
+    }
+    await assert.rejects(
+      display.runWindowed({
+        platform: "linux",
+        cwd: dir,
+        script: "/abs/x.gd",
+        binary: "/bin/godot",
+        acquire: noSlot(),
+        start,
+      }),
+      /res:\/\//,
+    );
+  });
+});
+
+test("display-run: releases the slot when the launch throws", async () => {
+  await withRepo(async ({ dir }) => {
     const events = [];
     await assert.rejects(
       display.runWindowed({
         platform: "linux",
         cwd: dir,
         script: "res://x.gd",
-        engineArgs: [flag, "x"],
         binary: "/bin/godot",
+        env: { DISPLAY: ":0" },
         acquire: noSlot(events),
-        start,
+        start: async () => {
+          throw new Error("boom");
+        },
       }),
-      /refusing engine flag/,
+      /boom/,
     );
-    assert.deepEqual(events, [], `${flag}: no slot taken`);
-  }
-  await assert.rejects(
-    display.runWindowed({
-      platform: "linux",
-      cwd: dir,
-      script: "/abs/x.gd",
-      binary: "/bin/godot",
-      acquire: noSlot(),
-      start,
-    }),
-    /res:\/\//,
-  );
-});
-
-test("display-run: releases the slot when the launch throws", async () => {
-  const { dir } = repo();
-  const events = [];
-  await assert.rejects(
-    display.runWindowed({
-      platform: "linux",
-      cwd: dir,
-      script: "res://x.gd",
-      binary: "/bin/godot",
-      env: { DISPLAY: ":0" },
-      acquire: noSlot(events),
-      start: async () => {
-        throw new Error("boom");
-      },
-    }),
-    /boom/,
-  );
-  assert.deepEqual(events, ["acquire", "release"]);
+    assert.deepEqual(events, ["acquire", "release"]);
+  });
 });
 
 describe("display-run timeouts and signals", { concurrency: CONCURRENCY }, () => {
   test("display-run: the timeout kills the whole run, a forked child or an exec, in under 2 s", async () => {
-    const { dir } = repo();
-    await Promise.all(
-      ["sleep 30 &\nwait\n", "exec sleep 30\n"].map(async (body) => {
-        const fake = path.join(dir, `fake-${body.length}.sh`);
-        writeFileSync(fake, `#!/bin/sh\necho started "$@"\n${body}`, { mode: 0o755 });
-        const events = [];
-        const t0 = Date.now();
-        const r = await display.runWindowed({
-          platform: "linux",
-          cwd: dir,
-          script: "res://x.gd",
-          binary: fake,
-          env: { DISPLAY: ":0" },
-          timeoutMs: 300,
-          acquire: noSlot(events),
-        });
-        assert.ok(Date.now() - t0 < 2000, `${body.trim()}: returned in ${Date.now() - t0} ms`);
-        assert.equal(r.timedOut, true);
-        assert.equal(r.exit, null);
-        assert.match(r.output, /^started --path .* --script res:\/\/x\.gd --/);
-        assert.deepEqual(events, ["acquire", "release"]);
-      }),
-    );
+    await withRepo(async ({ dir }) => {
+      await Promise.all(
+        ["sleep 30 &\nwait\n", "exec sleep 30\n"].map(async (body) => {
+          const fake = path.join(dir, `fake-${body.length}.sh`);
+          writeFileSync(fake, `#!/bin/sh\necho started "$@"\n${body}`, { mode: 0o755 });
+          const events = [];
+          const t0 = Date.now();
+          const r = await display.runWindowed({
+            platform: "linux",
+            cwd: dir,
+            script: "res://x.gd",
+            binary: fake,
+            env: { DISPLAY: ":0" },
+            timeoutMs: 300,
+            acquire: noSlot(events),
+          });
+          assert.ok(Date.now() - t0 < 2000, `${body.trim()}: returned in ${Date.now() - t0} ms`);
+          assert.equal(r.timedOut, true);
+          assert.equal(r.exit, null);
+          assert.match(r.output, /^started --path .* --script res:\/\/x\.gd --/);
+          assert.deepEqual(events, ["acquire", "release"]);
+        }),
+      );
+    });
   });
 
   test("display-run: SIGTERM to the node process kills the run's group", async () => {
-    const { dir } = repo();
-    const pids = path.join(dir, "pids");
-    const fake = path.join(dir, "fake-group.sh");
-    writeFileSync(fake, `#!/bin/sh\nsleep 30 &\necho $$ $! > "${pids}"\nwait\n`, { mode: 0o755 });
-    const runner = path.join(dir, "runner.mjs");
-    writeFileSync(
-      runner,
-      `import { runWindowed } from ${JSON.stringify(path.join(here, "display-run.mjs"))};
+    await withRepo(async ({ dir }) => {
+      const pids = path.join(dir, "pids");
+      const fake = path.join(dir, "fake-group.sh");
+      writeFileSync(fake, `#!/bin/sh\nsleep 30 &\necho $$ $! > "${pids}"\nwait\n`, { mode: 0o755 });
+      const runner = path.join(dir, "runner.mjs");
+      writeFileSync(
+        runner,
+        `import { runWindowed } from ${JSON.stringify(path.join(here, "display-run.mjs"))};
 await runWindowed({ platform: "linux", env: { DISPLAY: ":0" }, cwd: ${JSON.stringify(dir)}, script: "res://x.gd", binary: ${JSON.stringify(fake)}, timeoutMs: 20000, acquire: async () => ({ release() { console.error("released"); } }) });
 process.exit(1); // An interrupted receipt producer must never reach its next step.
 `,
-    );
-    const node = spawn(process.execPath, [runner], { stdio: "ignore" });
-    const until = async (ok, ms) => {
-      const end = Date.now() + ms;
-      while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
-      return ok();
-    };
-    assert.ok(
-      await until(
-        () => existsSync(pids) && readFileSync(pids, "utf8").trim().split(" ").length === 2,
-        5000,
-      ),
-      "the fake started",
-    );
-    const [shell, sleeper] = readFileSync(pids, "utf8").trim().split(" ").map(Number);
-    const exited = new Promise((r) => node.on("exit", (code) => r(code)));
-    node.kill("SIGTERM");
-    assert.equal(await exited, 143);
-    const alive = (pid) => {
-      try {
-        process.kill(pid, 0);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    assert.ok(
-      await until(() => !alive(shell) && !alive(sleeper), 2000),
-      "the shell and its child are gone",
-    );
+      );
+      const node = spawn(process.execPath, [runner], { stdio: "ignore" });
+      const until = async (ok, ms) => {
+        const end = Date.now() + ms;
+        while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+        return ok();
+      };
+      assert.ok(
+        await until(
+          () => existsSync(pids) && readFileSync(pids, "utf8").trim().split(" ").length === 2,
+          5000,
+        ),
+        "the fake started",
+      );
+      const [shell, sleeper] = readFileSync(pids, "utf8").trim().split(" ").map(Number);
+      const exited = new Promise((r) => node.on("exit", (code) => r(code)));
+      node.kill("SIGTERM");
+      assert.equal(await exited, 143);
+      const alive = (pid) => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      assert.ok(
+        await until(() => !alive(shell) && !alive(sleeper), 2000),
+        "the shell and its child are gone",
+      );
+    });
   });
 });
 
@@ -634,31 +656,32 @@ test("no-code-stand-ins: a plant switch that reached the counting run fails the 
 });
 
 test("no-code-stand-ins: the producer runs the test then the plant, reads the pin, takes the head from git, refuses a dirty checkout", () => {
-  const { dir, head } = repo();
-  const calls = [];
-  const run = (cwd, name, env = {}) => {
-    calls.push([name, env]);
-    return env.PRIM_PLANT ? censusPlant() : censusRun({ standIns: [STAKE] });
-  };
-  const noPin = census.produce({ cwd: dir, run });
-  assert.equal(noPin.pass, false, "with no pin file nothing waits");
-  const pinDir = path.join(dir, path.dirname(census.PIN));
-  spawnSync("mkdir", ["-p", pinDir]);
-  writeFileSync(path.join(dir, census.PIN), PIN_TEXT);
-  spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "add", "."], { cwd: dir });
-  spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "pin"], {
-    cwd: dir,
+  withRepoSync(({ dir, head }) => {
+    const calls = [];
+    const run = (cwd, name, env = {}) => {
+      calls.push([name, env]);
+      return env.PRIM_PLANT ? censusPlant() : censusRun({ standIns: [STAKE] });
+    };
+    const noPin = census.produce({ cwd: dir, run });
+    assert.equal(noPin.pass, false, "with no pin file nothing waits");
+    const pinDir = path.join(dir, path.dirname(census.PIN));
+    spawnSync("mkdir", ["-p", pinDir]);
+    writeFileSync(path.join(dir, census.PIN), PIN_TEXT);
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "add", "."], { cwd: dir });
+    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "pin"], {
+      cwd: dir,
+    });
+    const r = census.produce({ cwd: dir, run });
+    assert.notEqual(r.head, head);
+    assert.equal(r.pass, true);
+    assert.deepEqual(calls.slice(0, 2), [
+      ["prim_census_test", {}],
+      ["prim_census_test", { PRIM_PLANT: "dam_box" }],
+    ]);
+    writeFileSync(path.join(dir, "a.txt"), "two");
+    assert.throws(() => census.produce({ cwd: dir, run }), /refusing: uncommitted changes/);
+    assert.equal(calls.length, 4, "a dirty checkout never runs the test");
   });
-  const r = census.produce({ cwd: dir, run });
-  assert.notEqual(r.head, head);
-  assert.equal(r.pass, true);
-  assert.deepEqual(calls.slice(0, 2), [
-    ["prim_census_test", {}],
-    ["prim_census_test", { PRIM_PLANT: "dam_box" }],
-  ]);
-  writeFileSync(path.join(dir, "a.txt"), "two");
-  assert.throws(() => census.produce({ cwd: dir, run }), /refusing: uncommitted changes/);
-  assert.equal(calls.length, 4, "a dirty checkout never runs the test");
 });
 
 test("models-render --pilots: all 7 pilots (including line_splicer) judged in 7.5 m chase and 2.6 m close-up", async () => {
@@ -685,31 +708,32 @@ test("models-render --pilots: all 7 pilots (including line_splicer) judged in 7.
   assert.equal(dark.pass, false);
   assert.match(dark.measured, /1 of 7 generated pilot models render darker.*line_splicer/);
 
-  const { dir } = repo();
-  const calls = [];
-  const window = async ({ args, extraEnv, engineArgs, script }) => {
-    calls.push({ args, extraEnv });
-    assert.equal(script, "res://tools/model_render_check.gd");
-    assert.ok(!engineArgs.includes("--headless"));
-    assert.ok(args.includes("--pilots"));
-    const compare = args.find((a) => a.startsWith("--compare="));
-    if (!compare) return { exit: 0, output: "shot", supported: true };
-    return {
-      exit: 0,
-      output: (compare.includes("tripo-planted")
-        ? pilotLog({ failed: PILOT_KINDS, plant: "dark_models" })
-        : pilotLog()
-      ).log,
-      supported: true,
+  await withRepo(async ({ dir }) => {
+    const calls = [];
+    const window = async ({ args, extraEnv, engineArgs, script }) => {
+      calls.push({ args, extraEnv });
+      assert.equal(script, "res://tools/model_render_check.gd");
+      assert.ok(!engineArgs.includes("--headless"));
+      assert.ok(args.includes("--pilots"));
+      const compare = args.find((a) => a.startsWith("--compare="));
+      if (!compare) return { exit: 0, output: "shot", supported: true };
+      return {
+        exit: 0,
+        output: (compare.includes("tripo-planted")
+          ? pilotLog({ failed: PILOT_KINDS, plant: "dark_models" })
+          : pilotLog()
+        ).log,
+        supported: true,
+      };
     };
-  };
-  const r = await render.runPilotShoots(dir, { window });
-  assert.equal(calls.length, 5);
-  assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/pilot-render-")));
-  const receipt = await render.produce({
-    cwd: dir,
-    run: (c) => render.runPilotShoots(c, { window }),
-    pilots: true,
+    const r = await render.runPilotShoots(dir, { window });
+    assert.equal(calls.length, 5);
+    assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/pilot-render-")));
+    const receipt = await render.produce({
+      cwd: dir,
+      run: (c) => render.runPilotShoots(c, { window }),
+      pilots: true,
+    });
+    assert.equal(receipt.pass, true);
   });
-  assert.equal(receipt.pass, true);
 });

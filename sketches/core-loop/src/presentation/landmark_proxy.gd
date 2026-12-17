@@ -2,7 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const CONCRETE := Color("bdb6a6")
 const IRON := Color("2b2724")

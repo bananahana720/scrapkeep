@@ -315,8 +315,10 @@ function worstSide(pairs, clean, records = false) {
   for (const { note, row } of pairs) {
     if (typeof note.worst_60s_hull === "number")
       vals.push(note.worst_60s_hull / fightMaxHp(note, row).maxHp);
-    else if (clean === "hits" ? note.hits === 0 : records === true) (vals.push(0), noHit++);
-    else unread++;
+    else if (clean === "hits" ? note.hits === 0 : records === true) {
+      vals.push(0);
+      noHit++;
+    } else unread++;
   }
   return { n: pairs.length, unread, noHit, median: unread ? null : med(vals) };
 }
@@ -387,7 +389,11 @@ export function plantWorstMinute(read) {
     ...clone(read),
     runs: clone(read.runs).map((r) => {
       if (r.cell !== "w1clear" || !r.row?.boss) return r;
-      const { hit_sources, worst_60s_hull, worst_60s_hp, worst_60s_max_hp, ...boss } = r.row.boss;
+      const boss = { ...r.row.boss };
+      delete boss.hit_sources;
+      delete boss.worst_60s_hull;
+      delete boss.worst_60s_hp;
+      delete boss.worst_60s_max_hp;
       return { ...r, row: { ...r.row, boss: { ...boss, hits: 0 } } };
     }),
   };

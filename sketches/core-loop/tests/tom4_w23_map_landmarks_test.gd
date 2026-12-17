@@ -7,7 +7,7 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const MapGorge := preload("res://src/world/map_gorge.gd")
 const MapReach := preload("res://src/world/map_reach.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const PROXY_KINDS := ["dam", "penstock_tower", "headframe", "sinkhole", "sky_island", "spire"]
 

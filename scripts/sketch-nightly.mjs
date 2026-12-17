@@ -550,8 +550,8 @@ async function acquireMachine(deadline) {
       let alive = true;
       try {
         process.kill(Number(readFileSync(path.join(lock, "pid"), "utf8")), 0);
-      } catch (error) {
-        alive = error.code !== "ESRCH";
+      } catch (killErr) {
+        alive = killErr.code !== "ESRCH";
       }
       if (!alive) rmSync(lock, { recursive: true, force: true });
       await new Promise((resolve) =>

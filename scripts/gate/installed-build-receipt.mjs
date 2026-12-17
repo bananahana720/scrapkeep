@@ -135,11 +135,11 @@ export function buildReceipt(text, head, { source = "BUILD.txt", readError = nul
       plant_caught: plantCaught,
     };
   }
-  const main = gradeBuildTxt(text, head);
-  const pass = Boolean(main.ok && plantCaught);
-  const measured = main.ok
-    ? `installed build (${source}) matches ${head.slice(0, 12)} (commit ${main.commit.slice(0, 12)}, clean); ${plantNote}`
-    : `${main.reason} (${source}); ${plantNote}`;
+  const graded = gradeBuildTxt(text, head);
+  const pass = Boolean(graded.ok && plantCaught);
+  const measured = graded.ok
+    ? `installed build (${source}) matches ${head.slice(0, 12)} (commit ${graded.commit.slice(0, 12)}, clean); ${plantNote}`
+    : `${graded.reason} (${source}); ${plantNote}`;
   return { head, pass, measured, plant_caught: plantCaught };
 }
 

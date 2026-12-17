@@ -1,6 +1,7 @@
 extends SubViewportContainer
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
@@ -1016,7 +1017,7 @@ func _mat(color: Color, emit: float, alpha := 1.0, fade := true) -> StandardMate
 	if emit > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = emit
+		mat.emission_energy_multiplier = FlashGuard.emit(emit)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return mat
 

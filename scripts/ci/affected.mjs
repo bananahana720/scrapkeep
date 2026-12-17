@@ -5,8 +5,6 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
 
-const WEB_PATTERN =
-  /^(index\.html|orchard\.html|vite\.config\.js|package\.json|package-lock\.json|public\/|src\/|server\/|scripts\/check-build\.mjs|scripts\/verify\.mjs)/;
 const GODOT_PATTERN = /^sketches\/core-loop\//;
 const GODOT_MEDIUM_THRESHOLD = 4;
 const GODOT_SHARD_THRESHOLD = 8;
@@ -14,9 +12,9 @@ const GODOT_PARK_PATTERN = /^sketches\/core-loop\/(?:.*\/)?(?:parks?\/|park_[^/]
 const GODOT_HUB_PATTERN =
   /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/(?:parts|part_offers)\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
 const NODE_PATTERN =
-  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/(?:workflows|actions)\/)/;
+  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/(?:workflows|actions)\/)/;
 const DOCS_PATTERN =
-  /(\.md$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv)|^\.agents\/(?:skills|agents|rules|hooks\.json|hooks\/)|^\.claude\/(?:skills|agents)\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-skills|check-agents|brief-check|wave-state|known-failing|gate\/weekly))/;
+  /(\.md$|^project-guide\/handoff\/(?:KNOWN-FAILING\.tsv|WEEKLY\.tsv|UI-FINDINGS\.tsv|PLAY-FINDINGS\.tsv)|^\.agents\/(?:agents|rules|hooks\.json|hooks\/)|^\.claude\/agents\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-agents|brief-check|known-failing|ui-audit|ledger-audit|ingest-sitting|gate\/weekly))/;
 const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
@@ -27,7 +25,6 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
       lint: true,
       docs: true,
       node: true,
-      web: true,
       godot: true,
       godot_shards: 1,
       godot_matrix: "[1]",
@@ -35,7 +32,6 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     };
   }
   const workflowTouched = files.some((f) => WORKFLOW_PATTERN.test(f));
-  const web = workflowTouched || files.some((f) => WEB_PATTERN.test(f));
   const godotFiles = files.filter((f) => GODOT_PATTERN.test(f));
   const godot = godotFiles.length > 0;
   const godotWide =
@@ -45,14 +41,13 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
   const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
   const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
-  const node = workflowTouched || godot || web || files.some((f) => NODE_PATTERN.test(f));
+  const node = workflowTouched || godot || files.some((f) => NODE_PATTERN.test(f));
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));
   return {
     full: false,
     lint: true,
     docs,
     node,
-    web,
     godot,
     godot_shards,
     godot_matrix,
@@ -64,7 +59,7 @@ export function diffFiles(baseRef, { cwd = process.cwd(), spawn = spawnSync } = 
   try {
     return gitLines(["diff", "--name-only", `${baseRef}...HEAD`], { cwd, spawn });
   } catch (error) {
-    throw new Error(`git diff against ${baseRef} failed: ${error.message}`);
+    throw new Error(`git diff against ${baseRef} failed: ${error.message}`, { cause: error });
   }
 }
 

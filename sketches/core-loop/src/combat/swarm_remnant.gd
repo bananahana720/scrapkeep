@@ -75,7 +75,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
 		if _seam_material != null:
-			_seam_material.emission_energy_multiplier = SEAM_LIT
+			_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_LIT)
 			_seam_material.albedo_color = Roster.ANCIENT_LIGHT
 	else:
 		_build_body()
@@ -108,7 +108,7 @@ func reset_for_pool() -> void:
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
 	if _seam_material != null:
-		_seam_material.emission_energy_multiplier = SEAM_LIT
+		_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_LIT)
 		_seam_material.albedo_color = Roster.ANCIENT_LIGHT
 	_apply_rest_look()
 
@@ -128,7 +128,7 @@ func knock(direction: Vector3, force: float) -> void:
 func set_seamless(on: bool) -> void:
 	_seamless = on
 	if _seam_material != null:
-		_seam_material.emission_energy_multiplier = SEAM_DIM if on else SEAM_LIT
+		_seam_material.emission_energy_multiplier = FlashGuard.emit(SEAM_DIM if on else SEAM_LIT)
 		_seam_material.albedo_color = Roster.ANCIENT_LIGHT.darkened(0.6) if on else Roster.ANCIENT_LIGHT
 	if _slab != null:
 		var heading := Vector3.RIGHT.rotated(Vector3.UP, float(index) * 2.4)

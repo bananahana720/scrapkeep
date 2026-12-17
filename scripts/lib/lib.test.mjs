@@ -29,7 +29,7 @@ import {
   walkEntries,
   walkFiles,
 } from "./fs-walk.mjs";
-import { ALL_ENV_KEYS, SERVER_ENV_KEYS, parseDotEnvKeys } from "./env-registry.mjs";
+import { ALL_ENV_KEYS, TOOLING_ENV_KEYS } from "./env-registry.mjs";
 import {
   collectMarkdownAnchors,
   extractLocalLinks,
@@ -303,11 +303,8 @@ test("markdown helper strips fences, parses YAML frontmatter, collects anchors, 
   assert.equal(visibleMarkdownLines("`[x](y)` [z](w)")[0].includes("y"), false);
 });
 
-test("env-registry parses .env.example keys and exposes server/tooling sets", () => {
-  assert.deepEqual(parseDotEnvKeys("# comment\nPORT=8787\nHOST=127.0.0.1\nPORT=8787\n"), [
-    "HOST",
-    "PORT",
-  ]);
-  assert.equal(SERVER_ENV_KEYS.includes("APP_ORIGIN"), true);
+test("env-registry exposes registered tooling env keys", () => {
+  assert.equal(TOOLING_ENV_KEYS.includes("GODOT_BIN"), true);
   assert.equal(ALL_ENV_KEYS.has("GODOT_BIN"), true);
+  assert.equal(ALL_ENV_KEYS.size, TOOLING_ENV_KEYS.length);
 });

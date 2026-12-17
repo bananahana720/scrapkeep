@@ -505,7 +505,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	strip_mat.albedo_color = tint
 	strip_mat.emission_enabled = true
 	strip_mat.emission = tint
-	strip_mat.emission_energy_multiplier = 1.65
+	strip_mat.emission_energy_multiplier = FlashGuard.emit(1.65)
 	strip_mat.roughness = 0.3
 
 	for x in [-WIDTH * 0.5, WIDTH * 0.5]:
@@ -542,7 +542,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	topper_mat.albedo_color = tint
 	topper_mat.emission_enabled = true
 	topper_mat.emission = tint
-	topper_mat.emission_energy_multiplier = 2.2
+	topper_mat.emission_energy_multiplier = FlashGuard.emit(2.2)
 	topper_mat.metallic = 0.35
 	topper_mat.roughness = 0.32
 	var topper := _topper(offer["rarity"], topper_mat)
@@ -643,11 +643,11 @@ func _apply_gate_state_look(gate: Node3D) -> void:
 			if strip_mat != null:
 				strip_mat.albedo_color = tint
 				strip_mat.emission = tint
-				strip_mat.emission_energy_multiplier = 1.65
+				strip_mat.emission_energy_multiplier = FlashGuard.emit(1.65)
 			if topper_mat != null:
 				topper_mat.albedo_color = tint
 				topper_mat.emission = tint
-				topper_mat.emission_energy_multiplier = 2.2
+				topper_mat.emission_energy_multiplier = FlashGuard.emit(2.2)
 			if topper != null:
 				topper.position.y = HEIGHT + 1.35
 				topper.scale = Vector3.ONE

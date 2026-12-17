@@ -3,6 +3,7 @@ extends RefCounted
 
 
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 static var _mesh_cache: Dictionary = {}
 static var _painted: Dictionary[Mesh, Dictionary] = {}
@@ -72,7 +73,7 @@ static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24
 	if emission_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = Color(color.r, color.g, color.b, 1.0)
-		mat.emission_energy_multiplier = emission_energy
+		mat.emission_energy_multiplier = FlashGuard.emit(emission_energy)
 		if roughness >= 0.9:
 			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_mat_cache[key] = mat

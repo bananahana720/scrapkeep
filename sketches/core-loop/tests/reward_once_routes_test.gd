@@ -9,7 +9,7 @@ const SafeStore := preload("res://src/core/safe_store.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
 # W1-117 and MG-13: an earned reward is paid once and never lost (ruling ea), on the routes the
-# rewards model (.agents/skills/scrapkeep-verify-formal/models/Rewards.tla) names:
+# rewards model (sketches/core-loop/formal/models/Rewards.tla) names:
 #   - two games on one profile, each earning the same row (finding R-2): the second takes in the
 #     first's save and neither announces nor pays it again;
 #   - a run file an older build left with only the legacy key, beside a profile whose saves of the

@@ -7,6 +7,9 @@ const DevLook := preload("res://src/dev/dev_look.gd")
 const DevLens := preload("res://src/dev/dev_lens.gd")
 const DevInspect := preload("res://src/dev/dev_inspect.gd")
 const DevSession := preload("res://src/dev/dev_session.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("dev_console_test")
@@ -198,6 +201,7 @@ func _run() -> void:
 
 	await _test_structured_and_fight(game, console)
 	await _test_inspect_and_assertions(game, console)
+	await _test_visual_probes_and_camp(game, console)
 	await _test_agent(console)
 
 	Engine.time_scale = 1.0
@@ -322,6 +326,148 @@ func _test_inspect_and_assertions(game, console) -> void:
 	_t.check("assert enemies 99 fails as negative control", not fail_enemies.ok, str(fail_enemies))
 	insp.reset_assertions()
 	console.commands.run_one("events off")
+
+
+func _test_visual_probes_and_camp(game, console) -> void:
+	# 1. inspect shaders: Chaser (body override + ChaserClaws mesh surface) passes; unregistered ShaderMaterial fails.
+	console.commands.run_one("clear hard")
+	await process_frame
+	console.commands.run_one("spawn chaser 1")
+	await process_frame
+	var living: Array = console.fight.living()
+	var sh_ok: Dictionary = console.commands.run_one_detailed("inspect shaders")
+	_t.check("inspect shaders passes on live chaser with ChaserClaws",
+		sh_ok.ok and sh_ok.data is Dictionary and bool(sh_ok.data.ok) and int(sh_ok.data.shader_meshes) > 0 and int(sh_ok.data.unregistered_count) == 0,
+		str(sh_ok))
+	if not living.is_empty():
+		# Enemy auto-registers child archetype ShaderMaterials; use a bare "enemy"-group rig to plant unregistered meshes.
+		var rogue_enemy := Node3D.new()
+		rogue_enemy.name = "UnregisteredShaderActor"
+		rogue_enemy.add_to_group("enemy")
+		game.add_child(rogue_enemy)
+		var arch_mat := EnemyModelKit.shared_archetype_material("chaser_steel", {"use_vertex_color": true})
+		var bad_surface := MeshInstance3D.new()
+		bad_surface.name = "UnregisteredSurfaceClaw"
+		var box_a := BoxMesh.new()
+		box_a.surface_set_material(0, arch_mat)
+		bad_surface.mesh = box_a
+		rogue_enemy.add_child(bad_surface)
+		var bad_override := MeshInstance3D.new()
+		bad_override.name = "UnregisteredOverridePart"
+		bad_override.mesh = BoxMesh.new()
+		bad_override.set_surface_override_material(0, arch_mat)
+		rogue_enemy.add_child(bad_override)
+		var sh_fail: Dictionary = console.commands.run_one_detailed("inspect shaders")
+		var paths: Array = (sh_fail.data.unregistered as Array).map(func(r): return String(r.path)) if sh_fail.data is Dictionary else []
+		_t.check("inspect shaders catches unregistered mesh-surface and override ShaderMaterials",
+			not sh_fail.ok and sh_fail.data is Dictionary and not bool(sh_fail.data.ok)
+			and int(sh_fail.data.unregistered_count) == 2
+			and paths.any(func(p: String): return p.ends_with("UnregisteredSurfaceClaw"))
+			and paths.any(func(p: String): return p.ends_with("UnregisteredOverridePart")),
+			str(sh_fail))
+		rogue_enemy.free()
+		var sh_recovered: Dictionary = console.commands.run_one_detailed("inspect shaders")
+		_t.check("inspect shaders passes again once unregistered meshes are removed", sh_recovered.ok and bool(sh_recovered.data.ok), str(sh_recovered))
+	console.commands.run_one("clear hard")
+	await process_frame
+
+	# 2. access reduce_flashes / reduced_motion + inspect flash-guard.
+	var acc_rf_on: Dictionary = console.commands.run_one_detailed("access reduce_flashes on")
+	_t.check("access reduce_flashes on toggles FlashGuard.on", acc_rf_on.ok and FlashGuard.on, str(acc_rf_on))
+	var acc_rm_on: Dictionary = console.commands.run_one_detailed("access reduced_motion on")
+	_t.check("access reduced_motion on toggles MotionPrefs.reduced_motion", acc_rm_on.ok and MotionPrefs.reduced_motion, str(acc_rm_on))
+	var acc_rm_off: Dictionary = console.commands.run_one_detailed("access reduced_motion off")
+	_t.check("access reduced_motion off restores MotionPrefs.reduced_motion", acc_rm_off.ok and not MotionPrefs.reduced_motion, str(acc_rm_off))
+	var fg_ok: Dictionary = console.commands.run_one_detailed("inspect flash-guard")
+	_t.check("inspect flash-guard passes cleanly under FlashGuard.on",
+		fg_ok.ok and fg_ok.data is Dictionary and bool(fg_ok.data.ok) and bool(fg_ok.data.reduce_flashes) and bool(fg_ok.data.guard_checks_ok),
+		str(fg_ok))
+	var hot_mesh := MeshInstance3D.new()
+	hot_mesh.name = "RunawayFlashEmitter"
+	hot_mesh.mesh = BoxMesh.new()
+	var hot_mat := StandardMaterial3D.new()
+	hot_mat.emission_enabled = true
+	hot_mat.emission = Color.WHITE
+	hot_mat.emission_energy_multiplier = 99.0
+	hot_mesh.material_override = hot_mat
+	game.add_child(hot_mesh)
+	var fg_fail: Dictionary = console.commands.run_one_detailed("inspect flash-guard")
+	_t.check("inspect flash-guard flags over-bound emission under FlashGuard.on",
+		not fg_fail.ok and fg_fail.data is Dictionary and not bool(fg_fail.data.ok)
+		and float(fg_fail.data.peak_emission_energy) >= 99.0
+		and not (fg_fail.data.violations as Array).is_empty(),
+		str(fg_fail))
+	hot_mesh.free()
+	var acc_rf_off: Dictionary = console.commands.run_one_detailed("access reduce_flashes off")
+	_t.check("access reduce_flashes off restores FlashGuard.on", acc_rf_off.ok and not FlashGuard.on, str(acc_rf_off))
+
+	# 3. inspect hud-bounds at 1280x720 and 1600x900, plus off-screen clip and boss sightline negative controls.
+	game.hud.visible = true
+	game.hud.layout(Vector2(1280.0, 720.0))
+	var hb_1280: Dictionary = console.commands.run_one_detailed("inspect hud-bounds 1280x720")
+	_t.check("inspect hud-bounds passes at 1280x720 in stage play",
+		hb_1280.ok and hb_1280.data is Dictionary and bool(hb_1280.data.ok) and not bool(hb_1280.data.skipped) and int(hb_1280.data.checked_count) > 0,
+		str(hb_1280))
+	var hb_1600: Dictionary = console.commands.run_one_detailed("inspect hud-bounds 1600x900")
+	_t.check("inspect hud-bounds passes at 1600x900 in stage play",
+		hb_1600.ok and hb_1600.data is Dictionary and bool(hb_1600.data.ok) and not bool(hb_1600.data.skipped),
+		str(hb_1600))
+	var saved_bar_pos: Vector2 = game.hud.ability_bar.position
+	game.hud.ability_bar.position = Vector2(-500.0, saved_bar_pos.y)
+	var hb_clip: Dictionary = console.commands.run_one_detailed("inspect hud-bounds")
+	_t.check("inspect hud-bounds catches off-screen clipped control",
+		not hb_clip.ok and hb_clip.data is Dictionary and not (hb_clip.data.clipped as Array).is_empty(),
+		str(hb_clip))
+	game.hud.ability_bar.position = saved_bar_pos
+	game.hud.layout(Vector2(1280.0, 720.0))
+
+	# Boss sightline check (750685b48): enter boss, settle launch card and toasts, verify safe-zone pass and regression failure.
+	console.commands.run_one("boss")
+	await process_frame
+	await process_frame
+	game.hud.clear_toasts()
+	if game.hud.launch_card != null:
+		game.hud.launch_card.visible = true
+		game.hud.launch_card.visible = false
+	for i in 4:
+		await process_frame
+	game.hud._process(0.016)
+	game.hud.layout(Vector2(1280.0, 720.0))
+	var hb_boss: Dictionary = console.commands.run_one_detailed("inspect hud-bounds 1280x720")
+	_t.check("inspect hud-bounds passes in boss arena at 1280x720 with objective clear of sightline",
+		hb_boss.ok and hb_boss.data is Dictionary and bool(hb_boss.data.ok)
+		and game.hud.objective_rect().has_area()
+		and hb_boss.data.sightline_safe_zone != null
+		and (hb_boss.data.sightline_intrusions as Array).is_empty(),
+		str(hb_boss))
+	if game.hud.boss_plate != null and game.hud.launch_card != null and game.hud.launch_card.get_parent() is Control:
+		var heading_box := game.hud.launch_card.get_parent() as Control
+		var orig_x := heading_box.position.x
+		heading_box.position.x = game.hud.boss_plate.position.x + 24.0
+		var hb_intrude: Dictionary = console.commands.run_one_detailed("inspect hud-bounds")
+		_t.check("inspect hud-bounds catches objective intrusion into boss/cockpit sightline",
+			not hb_intrude.ok and hb_intrude.data is Dictionary and not (hb_intrude.data.sightline_intrusions as Array).is_empty(),
+			str(hb_intrude))
+		heading_box.position.x = orig_x
+
+	# 4. camp jump command from run -> camp hub -> leave camp -> re-enter from title -> back to run.
+	var camp_in: Dictionary = console.commands.run_one_detailed("camp")
+	await process_frame
+	_t.check("camp command jumps straight into Camp Hub from a run",
+		camp_in.ok and game.screens.walking() and game.screens.camp_open(),
+		str(camp_in))
+	var camp_out: Dictionary = console.commands.run_one_detailed("camp off")
+	await process_frame
+	_t.check("camp off leaves Camp Hub cleanly", camp_out.ok and not game.screens.walking(), str(camp_out))
+	var camp_again: Dictionary = console.commands.run_one_detailed("camp")
+	await process_frame
+	_t.check("camp command enters Camp Hub directly from title", camp_again.ok and game.screens.walking(), str(camp_again))
+	console.commands.run_one("camp off")
+	await process_frame
+	console.commands.run_one("run 1")
+	await process_frame
+	console.commands.run_one("pick 1")
+	await process_frame
 
 
 func _test_agent(console) -> void:

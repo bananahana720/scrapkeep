@@ -53,7 +53,7 @@ const MANTLE_MOUNTS := {
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
@@ -360,7 +360,7 @@ void fragment() {
 	if spec.get("emit", 0.0) > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = spec["emit"]
+		mat.emission_energy_multiplier = FlashGuard.emit(spec["emit"])
 	_materials[key] = mat
 	if slot.begins_with("ancient_light") or slot == "ancient_enamel":
 		mat.get_rid()
@@ -1569,7 +1569,7 @@ func ready_material(tint: Color) -> Material:
 	var base := material("class_accent", tint) as StandardMaterial3D
 	var mat := base.duplicate() as StandardMaterial3D
 	mat.resource_name = "class_accent_ready"
-	mat.emission_energy_multiplier = READY_EMIT
+	mat.emission_energy_multiplier = FlashGuard.emit(READY_EMIT)
 	_materials[key] = mat
 	return mat
 
@@ -2525,10 +2525,11 @@ func _tuck_chunks() -> void:
 			batch.refresh()
 
 
-func _dress_gate(gate: Node3D) -> void:
-	if not is_instance_valid(gate) or not gate.is_inside_tree() or gate.has_node("HeroArch"):
+func _dress_gate(gate) -> void:
+	if not is_instance_valid(gate) or not (gate is Node3D) or not gate.is_inside_tree() or gate.has_node("HeroArch"):
 		return
-	var gates := gate.get_parent()
+	var gate_node := gate as Node3D
+	var gates := gate_node.get_parent()
 	var rarity := ""
 	for offer in gates.offers:
 		if (offer["at"] as Vector3).distance_to(gate.global_position) < 0.01:
@@ -2940,13 +2941,13 @@ func _update_warden_body(rec: Dictionary) -> void:
 		rec["last_core_e"] = core_e
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
-			base_light.emission_energy_multiplier = core_e
+			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
 	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:
 			if String(key).begins_with("ancient_light"):
-				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else seam
+				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
 		var flash: float = float(warden.flash_amount())
@@ -3212,7 +3213,7 @@ func _update_mantle(rec: Dictionary) -> void:
 	if absf(lit - float(rec.get("last_mantle_lit", -1.0))) <= 0.002:
 		return
 	rec["last_mantle_lit"] = lit
-	tool.emission_energy_multiplier = lit * 2.0
+	tool.emission_energy_multiplier = FlashGuard.emit(lit * 2.0)
 	if tool.albedo_texture != null:
 		tool.emission = Color.WHITE
 		var brightness := lerpf(0.03, 1.0, lit)
@@ -3467,7 +3468,7 @@ func _update_warden(rec: Dictionary) -> void:
 	if absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
 		rec["last_seam"] = seam_e
 		var light: StandardMaterial3D = rec.materials.ancient_light
-		light.emission_energy_multiplier = seam_e
+		light.emission_energy_multiplier = FlashGuard.emit(seam_e)
 	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
 	var body_mat: StandardMaterial3D = look_node.body_material
 	var body_em: Color = body_mat.emission
@@ -3478,7 +3479,7 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_body_em_e"] = body_em_e
 		enamel.albedo_color = Color.WHITE.lerp(body_mat.albedo_color, flash)
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
-		enamel.emission_energy_multiplier = body_em_e if flash > 0.0 else 0.0
+		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
 	var plate: StandardMaterial3D = look_node.plate_material
 	var cued: bool = warden.tint_state != ""
@@ -3486,7 +3487,7 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_cued"] = cued
 		rim.emission = plate.emission if cued else Palette.ANCIENT
 		rim.albedo_color = rim.emission
-		rim.emission_energy_multiplier = plate.emission_energy_multiplier if cued else 0.8
+		rim.emission_energy_multiplier = FlashGuard.emit(plate.emission_energy_multiplier) if cued else 0.8
 	var levels: int = look_node.lit_levels()
 	if levels != rec.get("lit_levels", -1):
 		rec["lit_levels"] = levels

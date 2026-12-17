@@ -1715,13 +1715,13 @@ test("readings that start together never hold the machine at the same time", asy
 test("a long import leaves the event loop free, so a held slot keeps its heartbeat", async () => {
   let ticks = 0;
   const timer = setInterval(() => ticks++, 20);
-  const result = await smoke.spawnCollect(process.execPath, [
+  const collected = await smoke.spawnCollect(process.execPath, [
     "-e",
     "setTimeout(() => { console.log('done'); process.exit(3); }, 300)",
   ]);
   clearInterval(timer);
-  assert.equal(result.status, 3);
-  assert.match(result.output, /done/);
+  assert.equal(collected.status, 3);
+  assert.match(collected.output, /done/);
   assert.ok(ticks >= 5, `the loop ran ${ticks} timer ticks while the child ran`);
   const slow = await smoke.spawnCollect(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], {
     timeoutMs: 100,

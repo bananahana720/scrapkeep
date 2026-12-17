@@ -1,6 +1,7 @@
 extends Node3D
 
 const Tuning := preload("res://src/movement/tuning.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
@@ -1500,7 +1501,7 @@ func _build_augment_visuals() -> void:
 	var tip_material := Palette.unshaded(Color(tip_color, 0.92))
 	tip_material.emission_enabled = true
 	tip_material.emission = tip_color
-	tip_material.emission_energy_multiplier = 1.6
+	tip_material.emission_energy_multiplier = FlashGuard.emit(1.6)
 
 	for side in [-1.0, 1.0]:
 		var wing_root := Node3D.new()

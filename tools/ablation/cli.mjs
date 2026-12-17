@@ -6,10 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, formatJson, isMain, parseCliArgs, runPool } from "../../scripts/lib/cli.mjs";
 import {
+  ensureGodotStateDirs,
   isolatedHomeAndDataEnv,
+  isolatedXdgStateEnv,
   resolveGodotBinary,
   withGodotBin,
 } from "../../scripts/lib/godot-runtime.mjs";
+import { runJudgeCli } from "./judge.mjs";
 import {
   buildBlindBundles,
   buildReplicateSpecs,
@@ -20,8 +23,10 @@ import {
   normalizePreregSpec,
   renderCodexConfigToml,
 } from "./lib.mjs";
+import { runProbeCli } from "./probe.mjs";
 
-const DEFAULT_CONCURRENCY = 3;
+const DEFAULT_CONCURRENCY = 1;
+const MAX_CONCURRENCY = 6;
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 
 const USAGE_TEXT = [
@@ -30,12 +35,16 @@ const USAGE_TEXT = [
   "Subcommands:",
   "  verify --dir <dir>",
   "      Verify condition commit diffs touch only .md, .agents/, .claude/, or .codex/.",
-  "  run --dir <dir> [--batches 1,2] [--only A-T1-r1] [--concurrency 3] [--timeout-ms 900000]",
-  "      Run detached-worktree Codex replicates with isolated Codex and Godot homes.",
+  "  run --dir <dir> [--batches 1,2] [--only A-T1-r1] [--concurrency 1] [--timeout-ms 900000]",
+  "      Run detached-worktree replicates (codex or claude) with isolated homes (concurrency 1..6).",
   "  audit --dir <dir>",
   "      Parse replicate transcripts and write <dir>/transcript-audit.json.",
+  "  probe --dir <dir> --probes-dir <dir> [--base <sha>] [--concurrency 2] [--only A-T1-r1]",
+  "      Apply replicate diffs in clean worktrees, run lint/docs/held-out probes, write probe-scores.json.",
   "  blind --dir <dir>",
-  "      Create anonymized cand-NN.md bundles and 0600 <dir>/private/blind-key.json.",
+  "      Create anonymized blind/cand-NN.{diff,json} and blind-bundles/cand-NN.md plus 0600 blind-key.json.",
+  "  judge --dir <dir> [--model opus] [--concurrency 3] [--only cand-01]",
+  "      Grade anonymized blind candidates with a restricted separate Claude judge.",
   "  score --dir <dir> [--dry-run]",
   "      Join automated probes and blinded judge scores; write scorecard.json and REPORT.md",
   "      (or print summary JSON to stdout with --dry-run without writing files).",
@@ -44,6 +53,14 @@ const USAGE_TEXT = [
   "  --help, -h    Show this usage message and exit 0.",
   "",
 ].join("\n");
+
+let gitWorktreeQueue = Promise.resolve();
+
+function withGitWorktreeLock(fn) {
+  const next = gitWorktreeQueue.then(fn, fn);
+  gitWorktreeQueue = next.catch(() => {});
+  return next;
+}
 
 function readJsonFile(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -70,6 +87,36 @@ function runSync(cmd, args, cwd, env = process.env) {
   });
 }
 
+function runAsync(cmd, args, cwd, env = process.env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve(stdout);
+        return;
+      }
+      const err = new Error(`${cmd} ${args.join(" ")} failed (exit=${code}): ${stderr || stdout}`);
+      err.stdout = stdout;
+      err.stderr = stderr;
+      err.code = code;
+      reject(err);
+    });
+  });
+}
+
 function requireDirOption(values) {
   if (!values.dir) {
     throw new Error("missing required option: --dir <dir>");
@@ -77,11 +124,11 @@ function requireDirOption(values) {
   return path.resolve(values.dir);
 }
 
-function parsePositiveInt(raw, fallback, name) {
+function parsePositiveInt(raw, fallback, name, max = Number.MAX_SAFE_INTEGER) {
   if (raw === undefined) return fallback;
   const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Error(`--${name} must be a positive integer, got ${raw}`);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) {
+    throw new Error(`--${name} must be an integer in 1..${max}, got ${raw}`);
   }
   return parsed;
 }
@@ -96,10 +143,10 @@ function parseCsvSet(raw, transform = (value) => value) {
   return items.length > 0 ? new Set(items) : null;
 }
 
-function removeWorktree(wtDir, repoRoot) {
+async function removeWorktree(wtDir, repoRoot) {
   if (!fs.existsSync(wtDir)) return;
   try {
-    runSync("git", ["worktree", "remove", "--force", wtDir], repoRoot);
+    await runAsync("git", ["worktree", "remove", "--force", wtDir], repoRoot);
   } catch {
     fs.rmSync(wtDir, { recursive: true, force: true });
   }
@@ -142,12 +189,113 @@ function cmdVerify(argv) {
   return failures > 0 ? 1 : 0;
 }
 
+function isClaudeRunner(runner) {
+  return String(runner ?? "")
+    .trim()
+    .toLowerCase()
+    .startsWith("claude");
+}
+
+export function prepareClaudeIsolatedEnv({
+  scratchHome,
+  claudeConfigDir,
+  godotBin,
+  baseEnv = process.env,
+  homeDir = os.homedir(),
+  platform = process.platform,
+}) {
+  fs.rmSync(claudeConfigDir, { recursive: true, force: true });
+  fs.mkdirSync(claudeConfigDir, { recursive: true, mode: 0o700 });
+
+  const sourceClaudeDir = baseEnv?.CLAUDE_CONFIG_DIR || path.join(homeDir, ".claude");
+  const credsSrc = path.join(sourceClaudeDir, ".credentials.json");
+  let credentialsCopied = false;
+  if (fs.existsSync(credsSrc)) {
+    const credsDst = path.join(claudeConfigDir, ".credentials.json");
+    fs.copyFileSync(credsSrc, credsDst);
+    fs.chmodSync(credsDst, 0o600);
+    credentialsCopied = true;
+  }
+
+  const sanitizedBase = { ...baseEnv };
+  delete sanitizedBase.OMARCHY_AGENT_CLAUDE_HOME;
+  delete sanitizedBase.CLAUDE_ENV_FILE;
+
+  const xdgEnv = isolatedXdgStateEnv(sanitizedBase, scratchHome);
+  const isolateHome = credentialsCopied || platform !== "darwin";
+  const env = withGodotBin(godotBin, {
+    ...xdgEnv,
+    ...(isolateHome ? { HOME: scratchHome } : {}),
+    CLAUDE_CONFIG_DIR: claudeConfigDir,
+  });
+  ensureGodotStateDirs(env);
+  return { env, claudeConfigDir, credentialsCopied, isolatedHome: isolateHome };
+}
+
+export function buildExecutorInvocation({
+  prereg,
+  wtDir,
+  prompt,
+  isolatedEnv,
+  codexHome,
+  claudeConfigDir,
+}) {
+  if (isClaudeRunner(prereg.runner)) {
+    const settingsJson = JSON.stringify({
+      enabledPlugins: { "pstack@cursor-plugins": false },
+      disableAllHooks: true,
+      autoMemoryEnabled: false,
+      enabledMcpjsonServers: [],
+    });
+    return {
+      cmd: "claude",
+      args: [
+        "-p",
+        "--model",
+        prereg.model,
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--dangerously-skip-permissions",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "project",
+        "--settings",
+        settingsJson,
+        prompt,
+      ],
+      env: {
+        ...isolatedEnv,
+        ...(claudeConfigDir ? { CLAUDE_CONFIG_DIR: claudeConfigDir } : {}),
+      },
+    };
+  }
+  return {
+    cmd: "codex",
+    args: [
+      "exec",
+      "--json",
+      "--ephemeral",
+      "--ignore-rules",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-C",
+      wtDir,
+      prompt,
+    ],
+    env: {
+      ...isolatedEnv,
+      CODEX_HOME: codexHome,
+    },
+  };
+}
+
 async function runSingleReplicate({
   spec,
   prereg,
   ablationDir,
   repoRoot,
-  codexHome,
+  authSrc,
   godotBin,
   timeoutMs,
   transcriptsDir,
@@ -159,16 +307,26 @@ async function runSingleReplicate({
   const prompt = prereg.tasks[task];
   const wtDir = path.join(ablationDir, `wt-${id}`);
   const scratchHome = path.join(ablationDir, `scratch-home-${id}`);
+  const codexHome = path.join(ablationDir, `codex-home-${id}`);
+  const claudeConfigDir = path.join(ablationDir, `claude-config-${id}`);
   const transcriptPath = path.join(transcriptsDir, `${id}.jsonl`);
   const stderrPath = path.join(transcriptsDir, `${id}.stderr.log`);
   const diffPath = path.join(diffsDir, `${id}.patch`);
   const metaPath = path.join(metaDir, `${id}.json`);
+  const useClaude = isClaudeRunner(prereg.runner);
 
-  removeWorktree(wtDir, repoRoot);
   fs.rmSync(scratchHome, { recursive: true, force: true });
   fs.mkdirSync(scratchHome, { recursive: true });
 
-  const isolatedEnv = withGodotBin(godotBin, isolatedHomeAndDataEnv(scratchHome, process.env));
+  const isolatedEnv = useClaude
+    ? prepareClaudeIsolatedEnv({
+        scratchHome,
+        claudeConfigDir,
+        godotBin,
+        baseEnv: process.env,
+      }).env
+    : withGodotBin(godotBin, isolatedHomeAndDataEnv(scratchHome, process.env));
+  ensureGodotStateDirs(isolatedEnv);
   const startedAt = Date.now();
   let exitCode = -1;
   let timedOut = false;
@@ -176,9 +334,23 @@ async function runSingleReplicate({
 
   try {
     try {
-      runSync("git", ["worktree", "add", "--detach", wtDir, sha], repoRoot);
-      runSync("npm", ["run", "worktree:deps"], wtDir);
-      runSync("node", ["scripts/import-stamp.mjs", "import"], wtDir, isolatedEnv);
+      if (!useClaude) {
+        fs.rmSync(codexHome, { recursive: true, force: true });
+        fs.mkdirSync(codexHome, { recursive: true, mode: 0o700 });
+        const authDst = path.join(codexHome, "auth.json");
+        fs.copyFileSync(authSrc, authDst);
+        fs.chmodSync(authDst, 0o600);
+        fs.writeFileSync(path.join(codexHome, "config.toml"), renderCodexConfigToml(prereg), {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+      }
+      await withGitWorktreeLock(async () => {
+        await removeWorktree(wtDir, repoRoot);
+        await runAsync("git", ["worktree", "add", "--detach", wtDir, sha], repoRoot);
+      });
+      await runAsync("npm", ["run", "worktree:deps"], wtDir);
+      await runAsync("node", ["scripts/import-stamp.mjs", "import"], wtDir, isolatedEnv);
     } catch (err) {
       setupError = String(err?.stderr || err?.message || err);
     }
@@ -186,28 +358,21 @@ async function runSingleReplicate({
     if (!setupError) {
       const outStream = fs.createWriteStream(transcriptPath);
       const errStream = fs.createWriteStream(stderrPath);
+      const invocation = buildExecutorInvocation({
+        prereg,
+        wtDir,
+        prompt,
+        isolatedEnv,
+        codexHome,
+        claudeConfigDir,
+      });
 
       await new Promise((resolve) => {
-        const child = spawn(
-          "codex",
-          [
-            "exec",
-            "--json",
-            "--ephemeral",
-            "--dangerously-bypass-approvals-and-sandbox",
-            "-C",
-            wtDir,
-            prompt,
-          ],
-          {
-            cwd: wtDir,
-            env: {
-              ...isolatedEnv,
-              CODEX_HOME: codexHome,
-            },
-            stdio: ["ignore", "pipe", "pipe"],
-          },
-        );
+        const child = spawn(invocation.cmd, invocation.args, {
+          cwd: wtDir,
+          env: invocation.env,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
 
         child.stdout.pipe(outStream);
         child.stderr.pipe(errStream);
@@ -234,7 +399,7 @@ async function runSingleReplicate({
       });
 
       try {
-        runSync("git", ["add", "-N", "sketches/core-loop/", "scripts/"], wtDir);
+        await runAsync("git", ["add", "-N", "sketches/core-loop/", "scripts/"], wtDir);
       } catch {
         setupError = setupError ?? null;
       }
@@ -242,11 +407,29 @@ async function runSingleReplicate({
       let diffText = "";
       let changedFiles = [];
       try {
-        diffText = runSync("git", ["diff", "HEAD", "--", "sketches/core-loop/", "scripts/"], wtDir);
-        const names = runSync(
+        diffText = await runAsync(
           "git",
-          ["diff", "--name-only", "HEAD", "--", "sketches/core-loop/", "scripts/"],
+          [
+            "-c",
+            "diff.mnemonicPrefix=false",
+            "-c",
+            "diff.noprefix=false",
+            "diff",
+            "--no-ext-diff",
+            "--no-color",
+            sha,
+            "--",
+            "sketches/core-loop/",
+            "scripts/",
+          ],
           wtDir,
+        );
+        const names = (
+          await runAsync(
+            "git",
+            ["diff", "--name-only", sha, "--", "sketches/core-loop/", "scripts/"],
+            wtDir,
+          )
         ).trim();
         changedFiles = names ? names.split(/\r?\n/).filter(Boolean) : [];
       } catch {
@@ -292,8 +475,12 @@ async function runSingleReplicate({
       console.error(`[${id}] SETUP_ERROR: ${setupError}`);
     }
   } finally {
-    removeWorktree(wtDir, repoRoot);
+    await withGitWorktreeLock(async () => {
+      await removeWorktree(wtDir, repoRoot);
+    });
     fs.rmSync(scratchHome, { recursive: true, force: true });
+    fs.rmSync(codexHome, { recursive: true, force: true });
+    fs.rmSync(claudeConfigDir, { recursive: true, force: true });
   }
 }
 
@@ -317,7 +504,12 @@ async function cmdRun(argv) {
     return num;
   });
   const only = parseCsvSet(values.only);
-  const concurrency = parsePositiveInt(values.concurrency, DEFAULT_CONCURRENCY, "concurrency");
+  const concurrency = parsePositiveInt(
+    values.concurrency,
+    DEFAULT_CONCURRENCY,
+    "concurrency",
+    MAX_CONCURRENCY,
+  );
   const timeoutMs = parsePositiveInt(values["timeout-ms"], DEFAULT_TIMEOUT_MS, "timeout-ms");
 
   let specs = buildReplicateSpecs(prereg);
@@ -332,54 +524,67 @@ async function cmdRun(argv) {
   fs.mkdirSync(metaDir, { recursive: true });
 
   const godotBin = resolveGodotBinary({ env: process.env });
+  const useClaude = isClaudeRunner(prereg.runner);
   const sourceCodexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
   const authSrc = path.join(sourceCodexHome, "auth.json");
-  const codexHome = path.join(ablationDir, "codex-home");
-  fs.rmSync(codexHome, { recursive: true, force: true });
-  fs.mkdirSync(codexHome, { recursive: true, mode: 0o700 });
+  if (!useClaude && !fs.existsSync(authSrc)) {
+    throw new Error(`Missing Codex auth file at ${authSrc}`);
+  }
 
-  try {
-    if (!fs.existsSync(authSrc)) {
-      throw new Error(`Missing Codex auth file at ${authSrc}`);
-    }
-    const authDst = path.join(codexHome, "auth.json");
-    fs.copyFileSync(authSrc, authDst);
-    fs.chmodSync(authDst, 0o600);
-    fs.writeFileSync(path.join(codexHome, "config.toml"), renderCodexConfigToml(prereg), {
-      encoding: "utf8",
-      mode: 0o600,
-    });
+  const condCount = Object.keys(prereg.conditions).length;
+  if (concurrency > condCount && specs.length > condCount) {
+    console.log(
+      `=== Starting Interleaved Pool (${specs.length} replicates, concurrency=${concurrency}): ${specs.map((x) => x.id).join(", ")} ===`,
+    );
+    await runPool(
+      specs.map(
+        (spec) => () =>
+          runSingleReplicate({
+            spec,
+            prereg,
+            ablationDir,
+            repoRoot,
+            authSrc,
+            godotBin,
+            timeoutMs,
+            transcriptsDir,
+            diffsDir,
+            metaDir,
+          }),
+      ),
+      concurrency,
+    );
+    console.log(`=== Finished Interleaved Pool ===`);
+    return 0;
+  }
 
-    const byBatch = new Map();
-    for (const spec of specs) {
-      if (!byBatch.has(spec.batch)) byBatch.set(spec.batch, []);
-      byBatch.get(spec.batch).push(spec);
-    }
+  const byBatch = new Map();
+  for (const spec of specs) {
+    if (!byBatch.has(spec.batch)) byBatch.set(spec.batch, []);
+    byBatch.get(spec.batch).push(spec);
+  }
 
-    for (const [batchNum, items] of [...byBatch.entries()].sort((a, b) => a[0] - b[0])) {
-      console.log(`=== Starting Batch ${batchNum}: ${items.map((x) => x.id).join(", ")} ===`);
-      await runPool(
-        items.map(
-          (spec) => () =>
-            runSingleReplicate({
-              spec,
-              prereg,
-              ablationDir,
-              repoRoot,
-              codexHome,
-              godotBin,
-              timeoutMs,
-              transcriptsDir,
-              diffsDir,
-              metaDir,
-            }),
-        ),
-        concurrency,
-      );
-      console.log(`=== Finished Batch ${batchNum} ===`);
-    }
-  } finally {
-    fs.rmSync(codexHome, { recursive: true, force: true });
+  for (const [batchNum, items] of [...byBatch.entries()].sort((a, b) => a[0] - b[0])) {
+    console.log(`=== Starting Batch ${batchNum}: ${items.map((x) => x.id).join(", ")} ===`);
+    await runPool(
+      items.map(
+        (spec) => () =>
+          runSingleReplicate({
+            spec,
+            prereg,
+            ablationDir,
+            repoRoot,
+            authSrc,
+            godotBin,
+            timeoutMs,
+            transcriptsDir,
+            diffsDir,
+            metaDir,
+          }),
+      ),
+      concurrency,
+    );
+    console.log(`=== Finished Batch ${batchNum} ===`);
   }
   return 0;
 }
@@ -413,11 +618,17 @@ function cmdAudit(argv) {
       const files = out ? out.split(/\r?\n/).filter(Boolean) : [];
       return files.filter(isTrackedNonRootAgentDoc);
     },
+    listAllTrackedFiles: (sha) => {
+      const out = runSync("git", ["ls-tree", "-r", "--name-only", sha], repoRoot).trim();
+      return out ? out.split(/\r?\n/).filter(Boolean) : [];
+    },
   });
 
   const outPath = path.join(ablationDir, "transcript-audit.json");
   fs.writeFileSync(outPath, formatJson(report), "utf8");
-  console.log(`Wrote ${outPath} (replicates=${report.totalReplicates}, leaks=${report.leakCount})`);
+  console.log(
+    `Wrote ${outPath} (replicates=${report.totalReplicates}, leaks=${report.leakCount}, externalHostConfigOpens=${report.externalHostConfigOpenCount ?? 0})`,
+  );
   return report.leakCount > 0 ? 1 : 0;
 }
 
@@ -455,18 +666,31 @@ function cmdBlind(argv) {
 
   const privateDir = path.join(ablationDir, "private");
   const bundlesDir = path.join(ablationDir, "blind-bundles");
+  const blindDir = path.join(ablationDir, "blind");
   fs.mkdirSync(privateDir, { recursive: true, mode: 0o700 });
   fs.mkdirSync(bundlesDir, { recursive: true });
+  fs.mkdirSync(blindDir, { recursive: true });
 
   for (const entry of fs.readdirSync(bundlesDir)) {
     if (/^cand-\d+\.md$/.test(entry)) {
       fs.rmSync(path.join(bundlesDir, entry), { force: true });
     }
   }
+  for (const entry of fs.readdirSync(blindDir)) {
+    if (/^cand-\d+\.(?:diff|json)$/.test(entry)) {
+      fs.rmSync(path.join(blindDir, entry), { force: true });
+    }
+  }
 
   const candIds = Object.keys(result.bundles).sort();
   for (const candId of candIds) {
     fs.writeFileSync(path.join(bundlesDir, `${candId}.md`), result.bundles[candId], "utf8");
+    fs.writeFileSync(path.join(blindDir, `${candId}.diff`), result.diffs[candId], "utf8");
+    fs.writeFileSync(
+      path.join(blindDir, `${candId}.json`),
+      formatJson(result.meta[candId]),
+      "utf8",
+    );
   }
 
   const keyPath = path.join(privateDir, "blind-key.json");
@@ -477,7 +701,7 @@ function cmdBlind(argv) {
   fs.chmodSync(keyPath, 0o600);
 
   console.log(
-    `PASS: Wrote ${candIds.length} blind bundles to ${bundlesDir} and sealed key in ${keyPath} (0 leaks)`,
+    `PASS: Wrote ${candIds.length} blind bundles to ${bundlesDir} and ${blindDir}, and sealed key in ${keyPath} (0 leaks)`,
   );
   return 0;
 }
@@ -550,7 +774,9 @@ export async function runCli(argv = process.argv.slice(2)) {
   if (subcommand === "verify") return cmdVerify(rest);
   if (subcommand === "run") return cmdRun(rest);
   if (subcommand === "audit") return cmdAudit(rest);
+  if (subcommand === "probe") return runProbeCli(rest);
   if (subcommand === "blind") return cmdBlind(rest);
+  if (subcommand === "judge") return runJudgeCli(rest);
   if (subcommand === "score") return cmdScore(rest);
   console.error(`Unknown subcommand: ${subcommand}\n`);
   process.stderr.write(USAGE_TEXT);

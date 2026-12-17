@@ -3,7 +3,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 static var _mesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
@@ -418,7 +418,7 @@ static func lantern_bulb_material(tint: Color, energy: float, key := "") -> Stan
 	mat.metallic = 0.08
 	mat.emission_enabled = true
 	mat.emission = tint
-	mat.emission_energy_multiplier = energy
+	mat.emission_energy_multiplier = FlashGuard.emit(energy)
 	if key != "":
 		_mat_cache[key] = mat
 	return mat

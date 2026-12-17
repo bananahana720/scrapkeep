@@ -4,7 +4,7 @@ const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
@@ -407,7 +407,7 @@ func _add_eye_glow(host: Node3D) -> void:
 	mat.uv1_triplanar = true
 	mat.emission_enabled = true
 	mat.emission = Palette.ARC
-	mat.emission_energy_multiplier = 1.65
+	mat.emission_energy_multiplier = FlashGuard.emit(1.65)
 	lens.material_override = mat
 	lens.position = Vector3(0.0, 0.015, 0.0)
 	lens.scale = Vector3(1.15, 0.45, 1.15)
@@ -538,7 +538,8 @@ func _grow() -> void:
 		var fill: float = combat.assist_fill() if combat != null and combat.has_method("assist_fill") else 0.0
 		var mat := _halo.material_override as StandardMaterial3D
 		var blink := not FlashGuard.on and fill >= 1.0 and fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
-		mat.emission_energy_multiplier = lerpf(HALO_ENERGY["empty"], HALO_ENERGY["full"], fill) * (1.6 if blink else 1.0)
+		var base_halo := lerpf(HALO_ENERGY["empty"], HALO_ENERGY["full"], fill)
+		mat.emission_energy_multiplier = FlashGuard.spike(base_halo, base_halo * (1.6 if blink else 1.0))
 
 
 func mark() -> int:
@@ -580,7 +581,7 @@ func _build_kit(adds: Array) -> void:
 	glow.albedo_texture = Palette.painted_texture(128)
 	glow.uv1_triplanar = true
 	glow.emission = glow.albedo_color
-	glow.emission_energy_multiplier = 2.0
+	glow.emission_energy_multiplier = FlashGuard.emit(2.0)
 	for add in adds:
 		match add:
 			"fins":

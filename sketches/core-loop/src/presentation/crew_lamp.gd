@@ -1,6 +1,6 @@
 extends Node3D
 
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const CrewLampField := preload("res://src/presentation/crew_lamp_field.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 
