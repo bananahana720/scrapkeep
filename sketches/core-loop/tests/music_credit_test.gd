@@ -154,6 +154,9 @@ func _run() -> void:
 	await _chip()
 	await _cards()
 	MusicCredit.reset_for_tests()
+	for file in DirAccess.get_files_at(STORE):
+		DirAccess.remove_absolute(STORE.path_join(file))
+	DirAccess.remove_absolute(STORE)
 	quit(_t.verdict())
 
 
