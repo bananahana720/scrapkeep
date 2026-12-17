@@ -83,7 +83,7 @@ func _plays() -> void:
 	audio.set_process(false)
 	audio.bake_now()
 	_t.check("10 the audio director is ready", audio.sound_ready, "")
-	var booted := Audio._sound_ids()
+	var booted := Audio.sound_ids()
 	for beat in _beats():
 		player.stop_all()
 		audio.cue_log.clear()
