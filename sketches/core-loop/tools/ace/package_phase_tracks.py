@@ -289,7 +289,7 @@ def main():
     p.add_argument('--ceiling', type=float, default=-1.5,
                    help='limiter ceiling in dBFS; the tunes use -2.2 so the Ogg encode stays under -1 dBTP')
     p.add_argument('--made-with', metavar='TOOL',
-                   help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none")
+                   help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none; an empty TOOL clears the mark")
     args = ap.parse_args()
     return stretch(args) if args.cmd == 'stretch' else pack(args)
 
