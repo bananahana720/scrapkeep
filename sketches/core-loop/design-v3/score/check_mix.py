@@ -22,7 +22,15 @@ Targets (one table, SCORE.md "Mix and master"):
                 linear predictor, so a pop or a sharp corner a sample or two from the wrap stands out
                 from loud cymbals; its largest error at the wrap at most its largest anywhere else.
                 A file is looped whole at its own rate; a manifest clip from loop_offset to
-                sample_count (or exit), its stems summed as the game sums them
+                sample_count (or exit), its stems summed as the game sums them.
+                Limits, measured on four shipped loops from the quietest to the loudest: a pop at the
+                wrap is caught from 0.1 to 0.4 by the loop's loudness (on the loudest a 0.3 pop passes),
+                one at loop[2] from 0.2 to 0.5. A pop three or more samples after the wrap sits in the
+                downbeat's own attack and is not seen up to 2.0. A transient up to CLICK_ORDER samples
+                before the window rings into it and fails as a pop there would (0.15 to 0.4 at
+                loop[-33]). A drop of up to 0.9 spread over 8 samples (about 0.2 ms) or more, 4 on the
+                loudest, and a fade to zero and back across the wrap of 0.2 to 4 ms, are seen by neither
+                rule
   clipping      no run of 3+ samples at full scale
 Standard library, NumPy and ffmpeg only.
 """
