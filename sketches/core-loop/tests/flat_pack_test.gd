@@ -25,6 +25,8 @@ func _initialize() -> void:
 		_t.check("%s is flat with one looping clip" % id, bool(m.get("flat", false)) and m["clips"].keys() == ["main"] and bool(m["clips"]["main"]["loop"]) and m["sections"].keys() == ["main"])
 		var c: Dictionary = m["clips"]["main"]
 		_t.check("%s is whole bars on its grid and loops from a whole bar" % id, _whole_bars(c), "loop_offset %s, loop_to_bar %s" % [c["loop_offset"], c.get("loop_to_bar")])
+		_t.check("%s starts a written build on its bar 1, with no pickup before it" % id, _build_on_bar_one(c),
+			"entry %s, bar 1 at %s, loop_offset %s: move bar 1 to the entry or drop the build" % [c["entry"], Ace.downbeat(c), c["loop_offset"]])
 		_t.check("%s keeps the profiles and breath the sequencer reads" % id, m["profiles"].has("full") and m["breath"].has("hard"))
 		var ogg: String = path.get_base_dir().path_join("main.drums.ogg")
 		if not FileAccess.file_exists(ogg):
@@ -64,6 +66,12 @@ func _rule() -> void:
 	misnamed["loop_to_bar"] = 1
 	_t.check("a pack that loops from its first bar, or after a 4-bar build, keeps the loop rule", _whole_bars(plain) and _whole_bars(built))
 	_t.check("a loop point off the bar, or a loop_to_bar naming another bar, breaks it", not _whole_bars(off_bar) and not _whole_bars(misnamed))
+	var pickup := built.duplicate()
+	pickup["downbeat"] = LeadIn.ENTRY + LeadIn.BEAT
+	_t.check("a written build with a pickup before its bar 1 is refused, and the band plays no build for it",
+		_build_on_bar_one(plain) and _build_on_bar_one(built) and not _build_on_bar_one(pickup)
+		and Ace._build_frames({"flat": true, "sections": {"main": {"clip": "main"}}, "clips": {"main": pickup}}) == 0
+		and Ace._build_frames({"flat": true, "sections": {"main": {"clip": "main"}}, "clips": {"main": built}}) == 4 * LeadIn.BAR)
 
 
 # Whole bars on the clip's grid, looping from bar loop_to_bar (1 when absent): a whole number of bars
@@ -74,3 +82,8 @@ func _whole_bars(c: Dictionary) -> bool:
 	var named: int = 1 if c.get("loop_to_bar") == null else int(c["loop_to_bar"])
 	return bar == 4 * int(c["beat"]) and int(c["exit"]) - int(c["entry"]) == int(c["bars"]) * bar \
 		and into >= 0 and into % bar == 0 and int(c["loop_offset"]) < int(c["exit"]) and named == into / bar + 1
+
+
+# A written build (a loop point past the entry) starts on bar 1: the clip's entry is its downbeat.
+func _build_on_bar_one(c: Dictionary) -> bool:
+	return int(c["loop_offset"]) == int(c["entry"]) or Ace.downbeat(c) == int(c["entry"])
