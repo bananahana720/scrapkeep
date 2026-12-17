@@ -270,7 +270,7 @@ var _parameter_run := ""
 var _parameter_armour_peak := 100.0
 var _parameter_armour_built := false
 var _parameter_armour_entered := false
-var _parameter_armour_arena := [100.0, false]
+var _parameter_armour_arena_entered := false
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -2638,6 +2638,7 @@ func _connect_all(events) -> void:
 		_hull_seen = 0.0
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
+		_parameter_armour_arena_entered = false
 		_fired_this_run.clear()
 		_notes.clear()
 		_posture_seen.clear()
@@ -2887,12 +2888,14 @@ func wire_optional() -> void:
 		_visited_sites_seen.clear()
 		_cable_flips = 0
 		_sync_rail_ids()
-		# An arena retry puts back the armour measure the arena was entered with.
+		# An arena starts its own armour measure, as a stage does, and a retry puts back the
+		# latch the arena was entered with.
 		if reason == "arena":
-			_parameter_armour_arena = [_parameter_armour_peak, _parameter_armour_built]
+			_parameter_armour_peak = 100.0
+			_parameter_armour_arena_entered = _parameter_armour_built
 		elif reason == "arena_retry":
-			_parameter_armour_peak = _parameter_armour_arena[0]
-			_parameter_armour_built = _parameter_armour_arena[1]
+			_parameter_armour_peak = 100.0
+			_parameter_armour_built = _parameter_armour_arena_entered
 		if reason in ["arena", "arena_retry"]:
 			_boss_phase = 1
 			_phase_music_done = 1 if reason == "arena_retry" else 0
@@ -3449,6 +3452,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	# Each stage attempt measures the armour against its own peak. A retry puts the run back at this
 	# stage's entrance, with the armour it had built by then.
 	_parameter_armour_peak = 100.0
+	_parameter_armour_arena_entered = false
 	if retry:
 		_parameter_armour_built = _parameter_armour_entered
 	else:
