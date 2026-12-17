@@ -20,7 +20,8 @@ B; whole octaves (C1 to B3) caught 21 of the 34 shifts and put roam_spillway, wh
 loud frames, under TONIC_MIN.
 
 A stem shorter than one analysis window or quieter than check_score.QUIET_DB is not read: with such an other stem
-the cue is "NOT READ", with such a bass stem only the scale is proven.
+the cue is "NOT READ", with such a bass stem only the scale is proven (a quiet bass still adds to the scale fit, as
+the salience weighs every frame by its own loudest bin).
 
 Packs that share a cue share its stems and one line, which ends with what was proven: "match: scale and tonic",
 "SCALE ONLY: ...", "MISMATCH: ..." or "NOT READ: ...". It reports; it never edits a manifest. Exit 0 when every cue
@@ -69,7 +70,7 @@ def judge(cue, folder):
         return 'NOT READ', f'-> NOT READ: the other stem is {why}'
     bass = check_score.load(folder / 'bass.wav') if (folder / 'bass.wav').exists() else None
     quiet = check_score.unreadable(bass) if bass is not None else None
-    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None and not quiet else 0)
+    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None else 0)
     offset, best, home = check_score.key_offset(take, guide(cue))
     said = f'scale fit {home:.2f}, best {best:.2f} at {offset:+d}'
     # every guard asks whether a measure passes, so a measure that is not a number fails it

@@ -76,7 +76,9 @@ def chroma(x, lo, hi):
 def salience(x, low=36, high=96):
     """Pitch-class salience by harmonic summation: each candidate pitch from C2 to B6 collects its
     first four harmonics at weights 1, 1/2, 1/3, 1/4. A bright lead's third harmonic would
-    otherwise pull the profile a fifth up."""
+    otherwise pull the profile a fifth up. Audio shorter than one window has nothing to read: all zeros."""
+    if len(x) < N:
+        return np.zeros(12)
     frames = np.lib.stride_tricks.sliding_window_view(x, N)[::HOP] * np.hanning(N)
     mag = np.abs(np.fft.rfft(frames, axis=1))
     mag = mag / (mag.max(axis=1, keepdims=True) + 1e-9)
