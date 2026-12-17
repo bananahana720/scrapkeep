@@ -47,7 +47,7 @@ static func made_with(manifest_path: String) -> String:
 	if manifest_path == "":
 		return ""
 	if not _made_with.has(manifest_path):
-		_made_with[manifest_path] = _read_made_with(_resolve(manifest_path))
+		_made_with[manifest_path] = _read_made_with(manifest_path)
 	return _made_with[manifest_path]
 
 
@@ -134,11 +134,28 @@ static func _resolve(manifest_path: String) -> String:
 	return file if manifest_path.begins_with(PACKS) and FileAccess.file_exists(file) else ""
 
 
-static func _read_made_with(file: String) -> String:
-	if file == "":
+# A mark the credits cannot read: "made_with" is present but is not a tool TOOLS knows by name.
+# Returns the mark as written, or "" when the pack has no mark or a sound one.
+static func mark_fault(manifest_path: String) -> String:
+	var manifest := _marked_manifest(manifest_path)
+	if not manifest.has("made_with"):
 		return ""
+	var mark = manifest["made_with"]
+	return "" if mark is String and TOOLS.has(mark) else JSON.stringify(mark)
+
+
+static func _read_made_with(manifest_path: String) -> String:
+	var mark = _marked_manifest(manifest_path).get("made_with", "")
+	return mark if mark is String else ""
+
+
+# The pack's manifest, read only when it holds a "made_with" key at all.
+static func _marked_manifest(manifest_path: String) -> Dictionary:
+	var file := _resolve(manifest_path)
+	if file == "":
+		return {}
 	var text := FileAccess.get_file_as_string(file)
 	if not text.contains("\"made_with\""):
-		return ""
+		return {}
 	var parsed = JSON.parse_string(text)
-	return String(parsed.get("made_with", "")) if parsed is Dictionary else ""
+	return parsed if parsed is Dictionary else {}

@@ -22,7 +22,9 @@ const T := preload("res://tests/support/t.gd")
 # with "made_with" in its own manifest. Fixture packs stand in for assets/music_ace/: Furnace and
 # one radio take are marked, Flood Gates is not, Round Arena names a tool the credits do not know.
 #   - the credit follows the mark: a marked record or take credits ACE Music; unmarked, unknown
-#     and synth-only ones carry none; every real pack's mark names a known tool;
+#     and synth-only ones carry none; a mark that is not a known tool's name (null, a number, an
+#     empty string) reads as no mark without a script error, and the mark check flags it; every
+#     real pack's mark names a known tool;
 #   - NOTICE carries the agreement's own notice sentence, and the credit names and links what
 #     the agreement asks;
 #   - the closing credits name ACE Music under Music only when a pack on disk is marked;
@@ -36,6 +38,8 @@ const T := preload("res://tests/support/t.gd")
 
 const MARKED := "res://tests/fixtures/music_credit/marked"
 const PLAIN := "res://tests/fixtures/music_credit/plain"
+const ODD := "res://tests/fixtures/music_credit/odd"
+const ODD_PACKS := ["null_mark", "number_mark", "empty_mark"]
 const CREDITED := "brindle-p2-furnace"
 const TAKE := "take-admirals-ballroom"
 const UNMARKED := "event-flood"
@@ -44,6 +48,7 @@ const ACE := "ace-music-v1-flash"
 const STORE := "user://music_credit_test/"
 
 var _t := T.new("music_credit_test")
+var _errors := ErrorLog.new()
 var _game
 var _line := ""
 var _name_line := ""
@@ -81,14 +86,29 @@ func _data() -> void:
 	_t.check("a pack marked with a tool the credits do not know carries no credit", MusicCredit.of_track(STRANGER).is_empty())
 	_t.check("a synth-only record carries no credit", MusicCredit.of_track("miniboss").is_empty())
 	var keep := MusicCredit.pack_root
+	_use(ODD)
+	OS.add_logger(_errors)
+	var odd_read := ODD_PACKS.map(func(pack): return MusicCredit.made_with(MusicCredit.PACKS + pack + "/manifest.json"))
+	OS.remove_logger(_errors)
+	_t.check("a made_with that is null, a number or empty reads as no mark, with no script error",
+		odd_read.all(func(tool): return tool == "") and _errors.count == 0, "%s, %d errors: %s" % [odd_read, _errors.count, _errors.first])
+	_t.eq("and the mark check flags each of them", _faults().size(), ODD_PACKS.size())
+	_use(MARKED)
+	_t.eq("the mark check flags a tool the credits do not know, and passes a known one", _faults(), ["event_arena says \"a-tool-the-credits-do-not-know\""])
 	_use("")
-	var unknown: Array = []
-	for pack in MusicCredit.pack_folders():
-		var tool := MusicCredit.made_with(MusicCredit.PACKS + pack + "/manifest.json")
-		if tool != "" and not MusicCredit.TOOLS.has(tool):
-			unknown.append("%s says %s" % [pack, tool])
+	var unknown := _faults()
 	_t.check("every real pack's made_with names a tool the credits know", unknown.is_empty(), "%d packs, first %s" % [unknown.size(), unknown.slice(0, 3)])
 	_use(keep)
+
+
+func _faults() -> Array:
+	var out := []
+	for pack in MusicCredit.pack_folders():
+		var fault := MusicCredit.mark_fault(MusicCredit.PACKS + pack + "/manifest.json")
+		if fault != "":
+			out.append("%s says %s" % [pack, fault])
+	out.sort()
+	return out
 
 
 func _notice() -> void:
@@ -273,3 +293,16 @@ class StubDeck:
 
 	func music_engine():
 		return null
+
+
+class ErrorLog:
+	extends Logger
+	var count := 0
+	var first := ""
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String,
+			rationale: String, _editor_notify: bool, _error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1
+		if first == "":
+			first = rationale
