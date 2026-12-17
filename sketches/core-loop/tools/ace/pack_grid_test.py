@@ -1,13 +1,14 @@
-"""pack_grid.py on synthetic looping packs cut from one take (a kick on every beat and a snare on every other, at
-177.52 BPM). Cut to whole bars of its real tempo it passes; each planted fault fails, one pack per fault: the take
-labelled 172; labelled half and twice its tempo, and a loop one beat short, as a relabel or a trim that left bars at
-16; beat and bar at 172 under a 177.52 label; the audio half a beat late against bar 1; a stem missing; and a loop
-whose exit is not its file's end, where the game wraps it. A loop a third of a beat short fails its manifest, but not as it comes round: the
-game starts its grid over at each wrap. A whole song (a pack marked whole) a third of a beat short of 16 bars passes,
-since its bars is the nearest whole count, and fails when its bars is not. Bar 1 is found where the game finds it: a take whose first beat comes after entry passes when the clip names that frame as its
-downbeat and fails when it does not. A half-time label (88.76 over the 177.52 take) fails unless the clip names the
-music's pulse_bpm. A pack without its audio has its manifest checked and its audio skipped, and a --clip no pack holds
-is refused."""
+"""pack_grid.py on synthetic looping packs cut from one take (a kick on every beat and a snare on every other, at 177.52
+BPM). Cut to whole bars of its real tempo it passes; each planted fault fails, one pack per fault: the take labelled
+172; labelled half and twice its tempo, and a loop one beat short, as a relabel or a trim that left bars at 16; beat
+and bar at 172 under a 177.52 label; the audio half a beat late against bar 1; a stem missing; and a loop whose exit
+is not its file's end, where the game wraps it. A loop a third of a beat short fails its manifest, but not as it
+comes round: the game starts its grid over at each wrap. A whole song (a pack marked whole) a third of a beat short
+of 16 bars passes, since its bars is the nearest whole count, and fails when its bars is not. Bar 1 is found where
+the game finds it: a take whose first beat comes after entry passes when the clip names that frame as its downbeat
+and fails when it does not. A half-time label (88.76 over the 177.52 take) fails unless the clip names the music's
+pulse_bpm. A pack without its audio has its manifest checked and its audio skipped, and a --clip no pack holds is
+refused."""
 import json
 import subprocess
 import sys

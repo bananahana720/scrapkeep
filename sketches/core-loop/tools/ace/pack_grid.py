@@ -15,9 +15,9 @@ its bpm), and must be half or twice bpm.
 Then the audio, when the pack's Oggs are here. Each clip's stems summed from bar 1 to exit are judged by grid_check.py
 at bpm, and a loop's loop_offset to exit played three times on the game's grid. The game starts its grid over at each
 wrap (AceSequencer._advance_voices), so a loop that is not whole bars reads the same grid on every pass: each pass is
-judged up to its last whole bar, and the part bar after it is judged with the clip. grid_check.py reads the pulse's slope, not
-where it sits, so bar 1 is placed here: the pulse grid_check.py judged must sit within MAX_DRIFT_MS of the grid from
-bar 1, and so must the beat (the music's beat at pulse_bpm, when the clip names it) when its pulse is at least
+judged up to its last whole bar, and the part bar after it is judged with the clip. grid_check.py reads the pulse's
+slope, not where it sits, so bar 1 is placed here: the pulse grid_check.py judged must sit within MAX_DRIFT_MS of the
+grid from bar 1, and so must the beat (the music's beat at pulse_bpm, when the clip names it) when its pulse is at least
 BEAT_SHARE of the judged one. A label at half or twice the music's tempo passes grid_check.py (it reads them as feels);
 one relabelled without being re-cut fails the manifest check, and a half-time label whose backbeat outweighs its
 downbeat reads its beat half a beat off bar 1 unless the clip names pulse_bpm. A clip with only some of its stems
