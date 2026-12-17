@@ -3,8 +3,8 @@ score's tempos and reads that tempo, a long take that wanders but ends on the gr
 double-time feels pass with a note, a take is judged on its sixteenth notes when they are its steadiest pulse,
 and a 16-bar take 0.5 or 1 percent off drifts past the limit and fails.
 A take at 2:3, 3:4, 4:5, 3:2, 4:3 or 5:4 of the stated tempo fails, though some of its lines fall on the stated
-grid, while a triplet feel stated at double its beat passes. A 2-bar take 3 percent fast never passes, noise
-fails for want of a pulse, and a 1-bar clip is too short to judge (no GPU)."""
+grid, while a triplet feel stated at double its beat passes. A 2-bar take 3 percent fast never passes; noise,
+silence and a constant level fail for want of a pulse, and a 1-bar clip is too short to judge (no GPU)."""
 import re
 import subprocess
 import sys
@@ -116,6 +116,10 @@ def run():
     case('planted: 16 bars of white noise fail for want of a steady pulse',
          0.3 * np.random.RandomState(5).randn(int(16 * 4 * 60 / 129 * RATE)), 129,
          lambda c, v, t, s: c == 1 and v == 'FAIL' and 'pulse' in s.splitlines()[-1])
+    for what, level in (('silence', 0.0), ('a constant level', 0.25)):
+        case(f'planted: 16 bars of {what} fail for want of a steady pulse', np.full(int(16 * 4 * 60 / 129 * RATE), level),
+             129, lambda c, v, t, s: c == 1 and s.splitlines()[-1].startswith('FAIL: no steady pulse')
+             and 'illegal value' not in s)
     case('a 1-bar clip is too short to judge (exit 3)', clicks(129, 1), 129,
          lambda c, v, t, s: c == 3 and v == 'TOO SHORT TO JUDGE')
     bad = 0
