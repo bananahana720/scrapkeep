@@ -20,6 +20,8 @@ const BLURB_LINES := 2
 const NAME_Y := 60.0
 const BLURB_Y := 80.0
 const MARGIN := 18.0
+const CREDIT_H := 22.0
+const CREDIT_PAD := 12.0
 const SWELL := 2.6
 const STAMP := 0.5
 const WORD := "KSSHT!"
@@ -80,7 +82,12 @@ func drawn_marks() -> bool:
 
 func contrast_words() -> PackedStringArray:
 	var out := PackedStringArray()
-	if not visible or not says() or _read.is_empty():
+	if not visible or _read.is_empty():
+		return out
+	var credit := credit_shown()
+	if credit != "":
+		out.append(credit)
+	if not says():
 		return out
 	var line_w := size.x - 46.0 - 28.0 - 18.0
 	if line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
@@ -114,12 +121,16 @@ func contrast_words() -> PackedStringArray:
 
 func word_colors() -> Array[Color]:
 	var out: Array[Color] = []
-	if not visible or not says() or _read.is_empty():
+	if not visible or _read.is_empty():
 		return out
 	var append_unique := func(c: Color) -> void:
 		var solid := Color(c, 1.0)
 		if not out.any(func(x: Color): return x.is_equal_approx(solid)):
 			out.append(solid)
+	if credit_shown() != "":
+		append_unique.call(Palette.SAND)
+	if not says():
+		return out
 	var color := tint(String(_read.get("color", "")))
 	var off: bool = _read.get("off", false)
 	var edge := Palette.SLATE if off else color
@@ -145,9 +156,19 @@ func word_colors() -> Array[Color]:
 
 
 func target_size() -> Vector2:
-	if swollen():
-		return SWOLLEN
-	return CHIP if says() else FOLDED
+	var base := SWOLLEN if swollen() else (CHIP if says() else FOLDED)
+	var credit := String(_read.get("credit", ""))
+	if credit == "":
+		return base
+	return Vector2(maxf(base.x, UiFonts.width(credit, UiTokens.CAPTION) + CREDIT_PAD * 2.0), base.y + CREDIT_H)
+
+
+# A credited track on the air keeps its credit in a row along the chip's foot, inside the chip,
+# whether the chip is folded, speaking or swollen.
+func credit_shown() -> String:
+	if not visible or size.y < CREDIT_H:
+		return ""
+	return fit(String(_read.get("credit", "")), size.x - CREDIT_PAD * 2.0, UiTokens.CAPTION)
 
 
 static func fit(text: String, width: float, font_size: int) -> String:
@@ -230,7 +251,7 @@ func _process(delta: float) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var top := ScreenRegions.rect("top", screen)
 	position = Vector2(screen.x - size.x - MARGIN, top.position.y + 12.0)
-	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")),
+	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")), String(_read.get("credit", "")),
 		bool(_read.get("off", false)), bool(_read.get("pinned", false)),
 		says(), _swell > 0.0, _stamp > 0.0, _teach > 0.0, size.round(), position.round(),
 		roundi(_bars[0] * 32.0), roundi(_bars[1] * 32.0), roundi(_bars[2] * 32.0), roundi(_bars[3] * 32.0)]
@@ -274,6 +295,9 @@ func _draw() -> void:
 		var h := 4.0 + _bars[i] * 26.0
 		var bx := size.x - meter_w - 10.0 + i * 7.0
 		draw_rect(Rect2(bx, 40.0 - h, 5.0, h), Color(color, 0.35 + 0.65 * _bars[i]) if not off else Color(Palette.SLATE, 0.4))
+	var credit := credit_shown()
+	if credit != "":
+		draw_string(font, Vector2(CREDIT_PAD, size.y - 7.0), credit, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, Palette.SAND)
 	if swollen() and size.y > 70.0:
 		var a := clampf(_swell / 0.4, 0.0, 1.0)
 		draw_string(font, Vector2(12.0, NAME_Y), fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, Color(color, a))

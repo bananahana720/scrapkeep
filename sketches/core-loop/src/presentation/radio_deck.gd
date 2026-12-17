@@ -4,6 +4,7 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
 
 const PLAN_EVERY := 0.25
@@ -123,7 +124,8 @@ func find(id: String) -> bool:
 	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
 	if game.hud != null and game.hud.has_method("take_found"):
-		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]))
+		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
+			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
 		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
 	var before := radio.station
@@ -340,4 +342,5 @@ func reading() -> Dictionary:
 			line = String(row.get("name", ""))
 	return {"station": station, "call": Radio.call_sign(station), "name": Radio.station_name(station),
 		"dial": String(st.get("dial", "")), "color": String(st.get("color", "SLATE")), "line": line,
-		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF}
+		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF,
+		"credit": MusicCredit.name_line(MusicCredit.of_track(on_air))}

@@ -8,6 +8,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 
 const SHELF_COLORS := [Palette.AMBER, Palette.COPPER, Palette.SANDSTONE, Palette.LEDGER]
@@ -22,6 +24,7 @@ signal sleeve_chosen(id: String)
 var back: Button
 var play_button: Button
 var deck: Turntable
+var credit_line: MusicCreditLine
 var audio = null
 var last_audio_cue := ""
 
@@ -81,6 +84,8 @@ func _init() -> void:
 	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
 	_note.custom_minimum_size = Vector2(0.0, 30.0)
 	add_child(_note)
+	credit_line = MusicCreditLine.new()
+	add_child(credit_line)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
@@ -210,6 +215,10 @@ func note_text() -> String:
 	return _note.text
 
 
+func credit_text() -> String:
+	return credit_line.shown()
+
+
 func is_found(id: String) -> bool:
 	return _found.has(id)
 
@@ -226,6 +235,7 @@ func _on_sleeve_focus(id: String) -> void:
 
 
 func _show_note(id: String) -> void:
+	_show_credit(id)
 	var row := TuneRows.row(id)
 	if row.is_empty():
 		_note.text = ""
@@ -236,6 +246,15 @@ func _show_note(id: String) -> void:
 	else:
 		_note.text = "Not heard yet. %s" % row["where"]
 		_note.add_theme_color_override("font_color", UiTokens.quiet())
+
+
+# A found record from a credited pack shows its credit while focused; a credited record on the
+# deck keeps it up whatever the focus.
+func _show_credit(id: String) -> void:
+	var credit := MusicCredit.of_track(id) if _found.has(id) else {}
+	if credit.is_empty():
+		credit = MusicCredit.of_track(_playing)
+	credit_line.show_credit(credit)
 
 
 class Sleeve extends Button:

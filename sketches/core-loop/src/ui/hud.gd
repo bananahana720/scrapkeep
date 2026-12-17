@@ -880,8 +880,8 @@ func _on_story_chapter_punched(cast_id: String, num: int, ch_id: String) -> void
 	_raise_card("%s\nChapter %d punched" % [title, num], false)
 
 
-func tune_found(tune_name: String) -> void:
-	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name, true)
+func tune_found(tune_name: String, credit := "") -> void:
+	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name + _credit_tail(credit), true)
 
 
 func tune_waiting() -> Array[String]:
@@ -914,10 +914,14 @@ func _free_slot(key: String) -> void:
 	_busy.done(key)
 
 
-func take_found(take_name: String, station_name: String, tier := "take") -> void:
-	var text := "%s\nOn the radio at %s" % [take_name, station_name]
+func take_found(take_name: String, station_name: String, tier := "take", credit := "") -> void:
+	var text := "%s\nOn the radio at %s" % [take_name, station_name] + _credit_tail(credit)
 	_take_tiers[text] = tier
 	_raise_card(text, true)
+
+
+static func _credit_tail(credit: String) -> String:
+	return "" if credit == "" else "\n" + credit
 
 
 static func card_mark(tune: bool, tier := "") -> Dictionary:
