@@ -1,5 +1,9 @@
 extends Node
 
+const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
+const MusicRows := preload("res://src/presentation/music_rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const StageDefs := preload("res://src/core/stage_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 const WORLD := 1
@@ -189,9 +193,34 @@ func _drop_clear() -> void:
 func _on_started(id: String) -> void:
 	var host = get_parent()
 	var audio = host.get("audio") if host != null else null
-	var sting := String(STINGS.get(id, WORLD_STINGS.get(id, "")))
-	if sting != "" and audio != null and audio.has_method("story_sting"):
-		audio.story_sting(sting)
+	var sound := sting_id(id)
+	if sound != "" and audio != null and audio.has_method("story_sting"):
+		audio.story_sting(sound)
+
+
+# A beat plays its gesture from the first stinger folder of the world its flourish row names.
+static func sting_id(beat: String) -> String:
+	var sting := String(STINGS.get(beat, WORLD_STINGS.get(beat, "")))
+	if sting == "":
+		return ""
+	return world_sting(int(FlourishRows.row(beat).get("world_id", WORLD)), sting)
+
+
+# A world with no file for the gesture plays World 1's.
+static func world_sting(world: int, sting: String) -> String:
+	var own := SfxBank.stinger_id(MusicRows.zone_id(StageDefs.first_of(world)), sting)
+	if SfxBank.file_exists(own):
+		return own
+	return SfxBank.stinger_id(MusicRows.zone_id(StageDefs.first_of(WORLD)), sting)
+
+
+static func sting_ids() -> Array:
+	var ids := []
+	for beat in STINGS.keys() + WORLD_STINGS.keys():
+		var id := sting_id(beat)
+		if not id in ids:
+			ids.append(id)
+	return ids
 
 
 func _on_finished(id: String, _skipped: bool) -> void:

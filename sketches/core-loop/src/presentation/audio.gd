@@ -436,8 +436,9 @@ static func _sound_ids() -> Array:
 	for id in SfxBank.EVENT_CUES:
 		if not id in ids:
 			ids.append(id)
-	for sting in SpillwayStory.STINGS.values():
-		ids.append(SfxBank.stinger_id("1_1", sting))
+	for id in SpillwayStory.sting_ids():
+		if not id in ids:
+			ids.append(id)
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
 		ids.append(SfxBank.cause_note_id(midi))
 	for cause in EventKinds.CAUSE_ROWS:
@@ -2654,9 +2655,9 @@ const STORY_HOLD_MS := 2500
 var _story_until_ms := 0
 
 
-func story_sting(name: String) -> bool:
+func story_sting(sound: String) -> bool:
 	_story_until_ms = Time.get_ticks_msec() + STORY_HOLD_MS
-	return play(STORY_KIND, 0.0, 1.0, "SFX", SfxBank.stinger_id("1_1", name))
+	return play(STORY_KIND, 0.0, 1.0, "SFX", sound)
 
 
 func story_duck_db(kind: String) -> float:
