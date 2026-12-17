@@ -317,10 +317,12 @@ var radio_finale := false
 var _radio_boss := []
 
 # What starts a pack, for its written build: any other start, a fight's opening arriving (a boss
-# arena entered, a miniboss's tune at its spawn, a Champion joining), a harder phase arriving.
+# arena entered, a miniboss's tune at its spawn, a Champion joining), a harder phase arriving, a
+# jukebox record put on.
 const _START_OTHER := 0
 const _START_OPENING := 1
 const _START_PHASE := 2
+const _START_RECORD := 3
 
 const _BAND_NONE := 0
 const _BAND_STAGE := 1
@@ -1946,11 +1948,12 @@ func _band_bar() -> int:
 
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
 # plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
-# playing band's next bar (band_bar) when it leads. Returns {at, loop_at}: the bar the build starts
-# on and the frame the loop body starts on; {} when no build plays.
+# playing band's next bar (band_bar) when it leads; a jukebox record plays it every time it is put
+# on. Returns {at, loop_at}: the bar the build starts on and the frame the loop body starts on; {}
+# when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
-	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or _builds_played.has(_ace_from):
+	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or (start != _START_RECORD and _builds_played.has(_ace_from)):
 		build = 0
 	if build <= 0:
 		begin.call(at, false)
@@ -2028,7 +2031,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), engine.clock, true)
+		_ace_named(String(source.get("pack", boss)), engine.clock, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
