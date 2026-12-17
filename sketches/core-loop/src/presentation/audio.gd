@@ -3506,11 +3506,8 @@ func park_transport(stage_s: float) -> Dictionary:
 	_sync_park_deadlines()
 	if sound_ready:
 		_flush_flow()
-	var bar: int = engine.bar_len()
 	var origin: int = engine.next_bar()
-	if engine.grid != null:
-		origin = engine.grid.next_bar(engine.clock)
-		bar = engine.grid.next_bar(origin + 1) - origin
+	var bar: int = engine.next_bar(origin + 1) - origin
 	_park_transport_snapshot = {"bar_s": float(bar) / Harmony.RATE,
 		"bar_origin_s": stage_s + float(origin - engine.clock) / Harmony.RATE,
 		"origin": origin}
@@ -3578,7 +3575,7 @@ func _restore_park_drop(event_id: String, cue: Dictionary) -> void:
 		var director = _park_director()
 		if state.is_empty() or director == null or state.phase != director.LIVE:
 			return
-		cue.due = engine.next_bar() if engine.grid == null else engine.grid.next_bar(engine.clock)
+		cue.due = engine.next_bar()
 		cue.after_land = false
 	if int(cue.due) < engine.clock:
 		if park_cue_late.size() >= LOG_CAP:
@@ -4160,7 +4157,7 @@ func phase_music(phase: int, arriving := false) -> Dictionary:
 			return {}
 		var built := _brings_build(final_track)
 		var hype: bool = plan["hype"] and not built
-		var drop_at := _next_bar()
+		var drop_at := engine.next_bar()
 		if not built:
 			var when := PhaseMusic.drop_plan(engine.clock, drop_at, _bar_len(), Harmony.RATE)
 			drop_at = int(when["drop"])
@@ -4175,7 +4172,7 @@ func phase_music(phase: int, arriving := false) -> Dictionary:
 	var track := PhaseMusic.track_for_phase(boss, phase, pack_available)
 	if track == "" or not pack_available.call(track):
 		return {}
-	var at := _next_bar()
+	var at := engine.next_bar()
 	return {"track": track, "hype": false, "at": at, "loop_at": _start_phase_pack(track, at, _START_PHASE if arriving else _START_OTHER)}
 
 
@@ -4378,7 +4375,7 @@ func _tend_champions() -> void:
 			_champion_euro[id] = true
 			var at := engine.next_bar()
 			if not _brings_build(final_track):
-				var when := PhaseMusic.drop_plan(engine.clock, at, engine.bar_len(), Harmony.RATE)
+				var when := PhaseMusic.drop_plan(engine.clock, at, _bar_len(), Harmony.RATE)
 				engine.schedule_stinger_at("hype_drop", int(when["start"]))
 				at = int(when["drop"])
 			var build := _ace_named(final_track, at, true, true, _START_PHASE)
@@ -4514,10 +4511,6 @@ func next_grid(per_beat: int, from := -1) -> int:
 	return at - phase + division * beat / per_beat
 
 
-func _next_bar() -> int:
-	return ace.next_bar() if _on_ace_grid() else engine.next_bar()
-
-
 func _bar_len() -> int:
 	return ace.grid_bar if _on_ace_grid() else engine.bar_len()
 
@@ -4600,7 +4593,7 @@ func _tend_kill_streak() -> void:
 func land_streak(rung: int) -> int:
 	var last: int = SfxBank.KILL_POP_MIDI + Harmony.pentatonic_step(rung)
 	var long := rung >= STREAK_BAR_RUNG
-	var at := _next_bar() if long else engine.next_beat()
+	var at := engine.next_bar() if long else engine.next_beat()
 	if long:
 		var hold := next_grid(4)
 		if at - hold >= grid_unit(2):
@@ -4987,7 +4980,7 @@ func _heard_grid_offset() -> int:
 	if _on_ace_grid():
 		var heard := _heard_sample(ace.clock)
 		return heard - ace.origin_at(heard)
-	return _heard_sample(engine.clock) - engine.next_bar()
+	return _heard_sample(engine.clock) - engine.synth_next_bar()
 
 
 func bar_since_s() -> float:
