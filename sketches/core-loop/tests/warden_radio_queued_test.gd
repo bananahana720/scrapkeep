@@ -13,10 +13,17 @@ const T := preload("res://tests/support/t.gd")
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves state and timing, never how it sounds.
 
-var t := T.new("warden_radio_queued_test")
+var t: T
+
+
+# Each case boots a game per rate, so turning the radio off runs as its own slice,
+# radio_release_queued_test.gd.
+func _cases() -> Array:
+	return [_title_then_engage, _lounge_then_engage]
 
 
 func _initialize() -> void:
+	t = T.new(get_script().resource_path.get_file().get_basename())
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")
@@ -25,9 +32,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for hz in [60, 90, 120]:
-		await _title_then_engage(hz)
-		await _lounge_then_engage(hz)
-		await _release_keeps_play(hz)
+		for case: Callable in _cases():
+			await case.call(hz)
 	quit(t.verdict())
 
 

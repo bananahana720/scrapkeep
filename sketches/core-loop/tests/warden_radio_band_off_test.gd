@@ -15,14 +15,20 @@ const T := preload("res://tests/support/t.gd")
 # checkout plays the stub tone tree: this proves timing, never how it sounds.
 
 const MAX_OFF_BAR_MS := 5.0
-# Each case: the record, and whether an ultimate fires just before the engage and lands after it.
-const CASES := [["miniboss", false], ["title", true], ["roam-1-2", true]]
 
-var t := T.new("warden_radio_band_off_test")
+var t: T
 var _commits: Array[int] = []
 
 
+# Each case: the record, and whether an ultimate fires just before the engage and lands after it.
+# Each boots a game per rate, so the roam record runs as its own slice,
+# warden_radio_band_off_ultimate_test.gd.
+func _cases() -> Array:
+	return [["miniboss", false], ["title", true]]
+
+
 func _initialize() -> void:
+	t = T.new(get_script().resource_path.get_file().get_basename())
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")
@@ -31,7 +37,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for hz in [60, 90, 120]:
-		for case in CASES:
+		for case in _cases():
 			await _engage(hz, case[0], case[1])
 	quit(t.verdict())
 
