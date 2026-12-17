@@ -186,6 +186,11 @@ def pack(args):
     import cut_loops
     base = json.loads((SKETCH / 'assets/music_ace/brindle/manifest.json').read_text())
     drum_trim = json.loads(args.drum_db.read_text()) if args.drum_db else {}
+    for track_id in report:
+        held = OUT / theme_of(track_id) / 'manifest.json'
+        if not args.refit and held.exists() and any('downbeat' in c for c in json.loads(held.read_text())['clips'].values()):
+            raise SystemExit(f'{track_id}: {held} holds a tempo and downbeat measured on its cut audio, which a repack '
+                             're-cuts; pass --refit to repack, then measure the take again')
     for track_id, row in report.items():
         bpm, key, key_offset = row['bpm_target'], row.get('key'), row.get('key_offset')
         if key is None:
@@ -274,6 +279,7 @@ def main():
     p = sub.add_parser('pack')
     p.add_argument('work', type=Path)
     p.add_argument('--whole', action='store_true', help='one clip spanning the whole take (radio songs), not a 16-bar loop')
+    p.add_argument('--refit', action='store_true', help='repack takes whose manifests hold a measured downbeat (their tempo must then be measured again)')
     p.add_argument('--drum-db', type=Path, help='JSON {track id: dB} trimming the drum stem before the level is set (percussion serves the song)')
     p.add_argument('--ceiling', type=float, default=-1.5,
                    help='limiter ceiling in dBFS; the tunes use -2.2 so the Ogg encode stays under -1 dBTP')

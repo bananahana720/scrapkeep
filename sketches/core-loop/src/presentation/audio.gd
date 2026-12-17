@@ -4985,7 +4985,8 @@ func _heard_sample(rendered: int) -> int:
 
 func _heard_grid_offset() -> int:
 	if _on_ace_grid():
-		return _heard_sample(ace.clock) - ace.origin
+		var heard := _heard_sample(ace.clock)
+		return heard - ace.origin_at(heard)
 	return _heard_sample(engine.clock) - engine.next_bar()
 
 

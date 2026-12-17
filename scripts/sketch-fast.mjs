@@ -138,6 +138,11 @@ export const PATH_RULES = [
     tests: ["tests/test_batch_reset_test.gd"],
   },
   {
+    name: "radio take manifests",
+    match: /^assets\/music_ace\/take_[^/]+\/manifest\.json$/,
+    tests: ["tests/radio_take_grid_test.gd"],
+  },
+  {
     name: "momentum and contact",
     match: /^src\/(?:movement|combat)\//,
     tests: [
