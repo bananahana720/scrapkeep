@@ -7,6 +7,7 @@ const RadioPage := preload("res://src/ui/radio_page.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const HelpPage := preload("res://src/ui/help_page.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Radio := preload("res://src/core/radio.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
@@ -25,6 +26,7 @@ const T := preload("res://tests/support/t.gd")
 #   - NOTICE carries the agreement's own notice sentence, and the credit names and links what
 #     the agreement asks;
 #   - the closing credits name ACE Music under Music only when a pack on disk is marked;
+#   - so does Help, in a clickable line that stays on every help page and never scrolls away;
 #   - the jukebox and the radio page show a clickable credit, no smaller than their notes, for a
 #     marked track on the deck or in focus, and none for an unmarked one, in a row that holds
 #     its height;
@@ -45,12 +47,14 @@ var _t := T.new("music_credit_test")
 var _game
 var _line := ""
 var _name_line := ""
+var _about := ""
 
 
 func _initialize() -> void:
 	_use(PLAIN if T.plant_active("--plant-plain-packs") else MARKED)
 	_line = MusicCredit.line(MusicCredit.TOOLS[ACE])
 	_name_line = MusicCredit.name_line(MusicCredit.TOOLS[ACE])
+	_about = MusicCredit.about_line(MusicCredit.TOOLS[ACE])
 	_data()
 	_notice()
 	_roll()
@@ -122,6 +126,7 @@ func _run() -> void:
 		profile.hear_tune(id)
 	await _jukebox(profile)
 	await _radio_page(profile)
+	await _help()
 	await _chip()
 	await _cards()
 	MusicCredit.reset_for_tests()
@@ -179,6 +184,32 @@ func _radio_page(profile) -> void:
 	await _frames(1)
 	_t.eq("focusing a marked track shows its credit", page.credit_text(), _line)
 	page.queue_free()
+
+
+func _help() -> void:
+	var help := HelpPage.new()
+	help.visible = false
+	root.add_child(help)
+	help.visible = true
+	await _frames(1)
+	_t.eq("Help credits ACE Music while a pack on disk is marked", help.credit_text(), _about)
+	_t.check("its credit links to the address and reads no smaller than its captions",
+		help.credits.get_child_count() == 1 and _legible(help.credits.get_child(0), UiTokens.BODY))
+	var stays := true
+	for index in help._rows.size() + 2:
+		help.show_page(index)
+		stays = stays and help.credits.is_visible_in_tree()
+	_t.check("the credit stays on every help page", stays)
+	_t.check("and Help never scrolls it away", help.find_children("*", "ScrollContainer", true, false).is_empty())
+	help.visible = false
+	var keep := MusicCredit.pack_root
+	_use(PLAIN)
+	help.visible = true
+	await _frames(1)
+	_t.check("with no marked pack on disk Help shows no credit and keeps no row for it",
+		help.credit_text() == "" and not help.credits.visible)
+	_use(keep)
+	help.queue_free()
 
 
 func _chip() -> void:
