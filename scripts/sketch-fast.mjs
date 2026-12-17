@@ -173,7 +173,7 @@ export const NODE_PATH_RULES = [
   {
     name: "music checks",
     match:
-      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check|pack_grid|recut_real_bars|cut_layers|package_phase_tracks))(_test)?\.py$|^tools\/ace\/package_core_packs\.py$/,
+      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check|pack_grid|recut_real_bars|cut_layers|package_phase_tracks|cut_stingers|spillway_stingers))(_test)?\.py$|^tools\/ace\/package_core_packs\.py$|^assets\/audio\/stingers\//,
     tests: ["scripts/music-checks.test.mjs"],
   },
 ];

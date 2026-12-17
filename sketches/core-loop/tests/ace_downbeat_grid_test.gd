@@ -1,8 +1,9 @@
 extends SceneTree
 
 # A clip row can name the file frame of its first downbeat. Bar 1 of the grid lands on that frame
-# when the clip commits, and the grid read ahead of the commit (the pending clip) agrees. A clip
-# without the field puts bar 1 at its entry, as before the field existed. Mixed and native paths.
+# when the clip commits, and the grid read ahead of the commit (the pending clip) agrees: its beats
+# run on the clip's grid, and it has no bars before the frame it starts on. A clip without the
+# field puts bar 1 at its entry, as before the field existed. Mixed and native paths.
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const LoopPack := preload("res://tests/support/loop_pack.gd")
@@ -87,7 +88,7 @@ func _pending(path: String, downbeat: int, way: String, hz: int) -> void:
 	var blocks := 0
 	while seq.section == "":
 		blocks += 1
-		if seq.next_bar() != _line(seq.clock, PENDING_AT, downbeat, LoopPack.BAR) \
+		if seq.next_bar() != _line(maxi(seq.clock, PENDING_AT), PENDING_AT, downbeat, LoopPack.BAR) \
 				or seq.next_beat() != _line(seq.clock, PENDING_AT, downbeat, LoopPack.BEAT):
 			misses += 1
 		_step(seq, block)

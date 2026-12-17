@@ -13,9 +13,11 @@ const python = [
 ].find((py) => spawnSync(py, ["-I", "-c", "import numpy, soundfile"]).status === 0);
 const missing = {
   python: !python && "no python with numpy and soundfile",
-  ffmpeg: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg not found",
   scipy:
-    python && spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 && "python has no scipy",
+    python &&
+    spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 &&
+    "no scipy in that python",
+  ffmpeg: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg not found",
 };
 
 function run(file) {
@@ -46,6 +48,7 @@ describe("music checks", { concurrency: true }, () => {
     ["layer cuts", "tools/ace/cut_layers_test.py", ["python", "scipy"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
     ["whole-take repack", "tools/ace/package_phase_tracks_test.py", ["python"]],
+    ["story stings", "tools/ace/spillway_stingers_test.py", ["python", "scipy"]],
   ]) {
     const skip =
       needs
