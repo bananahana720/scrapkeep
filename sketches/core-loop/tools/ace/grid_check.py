@@ -90,7 +90,8 @@ def fit(env, t, centers, f):
     z, coarse = phasors(env, t, centers, f, SEARCH)
     aligned = z * np.exp(2j * np.pi * f * coarse * centers)
     offset = -np.angle(aligned * np.conj(aligned.sum())) / (2 * np.pi * f)
-    w = np.abs(z) ** 2 / (np.abs(z) ** 2).mean()
+    power = np.abs(z) ** 2
+    w = power / power.mean() if power.any() else np.ones_like(power)  # silence weighs every bar alike
     a = np.stack([np.ones_like(centers), centers - centers.mean()], axis=1)
     coef = np.linalg.lstsq(a * np.sqrt(w)[:, None], offset * np.sqrt(w), rcond=None)[0]
     resid = offset - a @ coef
