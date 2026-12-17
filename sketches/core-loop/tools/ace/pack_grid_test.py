@@ -7,8 +7,10 @@ comes round: the game starts its grid over at each wrap. A whole song (a pack ma
 of 16 bars passes, since its bars is the nearest whole count, and fails when its bars is not. Bar 1 is found where
 the game finds it: a take whose first beat comes after entry passes when the clip names that frame as its downbeat
 and fails when it does not. A half-time label (88.76 over the 177.52 take) fails unless the clip names the music's
-pulse_bpm. A pack without its audio has its manifest checked and its audio skipped, and a --clip no pack holds is
-refused."""
+pulse_bpm. Stems that hold more or fewer frames than sample_count fail, and so does one stem shorter than the others
+and a one-shot whose exit is past its file's end. A pack without its audio has its manifest checked and its audio
+skipped; a clip whose stems are gone from a pack that has its other audio fails, under --clip too. A --clip no pack
+holds is refused."""
 import json
 import subprocess
 import sys
@@ -39,10 +41,11 @@ def take(bars, late=0.0):
     return y
 
 
-def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=None, whole=False, **clip_fields):
+def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=None, whole=False, file_bars=None,
+         short=None, **clip_fields):
     """A one-clip looping pack labelled bpm (beat and bar from it unless beat is given) whose manifest says `bars`
     bars and whose audio runs real_bars bars of the take (bars of the label when None) from entry; whole marks it a
-    whole song."""
+    whole song. Its files hold file_bars bars of the take (up to exit when None), the `short` stem 100 frames fewer."""
     folder = root / name
     folder.mkdir()
     beat = beat or int(round(60 / bpm * RATE))
@@ -51,10 +54,11 @@ def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=N
     files = {s: f'calm.{s}.wav' for s in ('drums', 'bass', 'other')}
     late = clip_fields.pop('late', 0.0)
     if write:
-        y = take(bars * 2 + 4, late)[:exit]
+        y = take(bars * 2 + 4, late)[:exit if file_bars is None else PRE + int(round(file_bars * 4 * 60 / REAL * RATE))]
         for s, f in files.items():
             if s != drop:
-                sf.write(folder / f, np.stack([y, y], axis=1) * (1.0 if s == 'drums' else 0.0), RATE)
+                held = y[:-100] if s == short else y
+                sf.write(folder / f, np.stack([held, held], axis=1) * (1.0 if s == 'drums' else 0.0), RATE)
     clip = dict(bpm=bpm, beat=beat, bar=bar, beats_per_bar=4, bars=bars, entry=PRE, exit=exit, loop=True,
                 loop_offset=PRE, loop_to_bar=1, sample_count=exit, files=files)
     clip.update(clip_fields)
@@ -129,6 +133,20 @@ def main():
         check('a half-time label that names its pulse_bpm passes', r.returncode == 0, r)
         r = run(pack(root, 'halftime_unsaid', REAL / 2, bars=8))
         check('the same half-time label without pulse_bpm fails', fails_on(r, 'bar 1'), r)
+        for label, name, bars in (('half a bar more', 'file_long', 16.5), ('a beat fewer', 'file_short', 15.75)):
+            r = run(pack(root, name, REAL, file_bars=bars))
+            check(f'files that hold {label} than sample_count fail', fails_on(r, 'audio') and 'Traceback' not in r.stderr, r)
+        r = run(pack(root, 'stem_short', REAL, short='bass'))
+        check('one stem shorter than the others fails', fails_on(r, 'audio') and 'Traceback' not in r.stderr, r)
+        beat = int(round(60 / REAL * RATE))
+        r = run(pack(root, 'shot_past', REAL, loop=False, sample_count=PRE + 15 * 4 * beat))
+        check('a one-shot whose exit is past its file\'s end fails', fails_on(r, 'manifest'), r)
+        two = pack(root, 'two', REAL)
+        m = json.loads((two / 'manifest.json').read_text())
+        m['clips']['travel'] = dict(m['clips']['calm'], files={s: f'travel.{s}.wav' for s in ('drums', 'bass', 'other')})
+        (two / 'manifest.json').write_text(json.dumps(m))
+        r = run('--clip', 'travel', two)
+        check('--clip on a clip whose stems are gone from a pack that has its other audio fails', fails_on(r, 'audio'), r)
         r = run(pack(root, 'absent', REAL, write=False))
         check('a pack without its audio has its manifest checked and its audio skipped',
               r.returncode == 0 and row(r.stdout, 'manifest') == 'PASS' and row(r.stdout, 'audio') == 'SKIP', r)

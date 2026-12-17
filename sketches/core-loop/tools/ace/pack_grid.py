@@ -6,7 +6,7 @@ from, and does every loop come round on it?
 The manifest first, since the game reads its grid from it: a clip's beat (whole frames) must be its bpm (the bpm
 beat reads to two places, or beat rounded from bpm), its bar beats_per_bar beats, entry to exit its bars whole bars,
 a loop's exit its file's end (sample_count, where the game wraps it) and its loop_offset the start of its loop_to_bar,
-and its downbeat inside its first bar. A whole song (a pack the manifest marks whole: the radio's takes) is rarely
+a clip that does not loop's exit inside its file, and its downbeat inside its first bar. A whole song (a pack the manifest marks whole: the radio's takes) is rarely
 whole bars at its true tempo, so there bars is the nearest whole count from entry to exit. downbeat is the file frame
 of bar 1, as AceSequencer.downbeat() reads it: entry when the clip names none. pulse_bpm, when a clip names it, is
 the tempo its music's beat plays at when the label counts half or twice that (a half-time label over music at twice
@@ -21,7 +21,8 @@ grid from bar 1, and so must the beat (the music's beat at pulse_bpm, when the c
 BEAT_SHARE of the judged one. A label at half or twice the music's tempo passes grid_check.py (it reads them as feels);
 one relabelled without being re-cut fails the manifest check, and a half-time label whose backbeat outweighs its
 downbeat reads its beat half a beat off bar 1 unless the clip names pulse_bpm. A clip with only some of its stems
-fails; a pack with none of its Oggs here (they are gitignored) has its audio skipped.
+fails, and so does one whose stems do not each hold sample_count frames (the game wraps a loop at its file's end, not
+at the manifest's); a pack with none of its Oggs here (they are gitignored) has its audio skipped.
 
 Blind spots: a beat whose pulse is too weak (a drum and bass two-step, whose off-beat snares cancel its beat) places
 nothing, so a half-beat offset there is not seen; a jump of a whole judged pulse mid-clip (a beat dropped at a
@@ -78,6 +79,8 @@ def manifest_faults(c, rate, whole=False):
         start = entry + (int(c.get('loop_to_bar') or 1) - 1) * bar
         if int(c['loop_offset']) != start:
             out.append(f'loop_offset {c["loop_offset"]} is not the start of bar {c.get("loop_to_bar") or 1} ({start})')
+    elif exit > int(c['sample_count']):
+        out.append(f'exit {exit} is past the file\'s end {c["sample_count"]}')
     if not entry <= downbeat(c) < entry + bar:
         out.append(f'downbeat {downbeat(c)} is not in the first bar from entry {entry}')
     if 'pulse_bpm' in c and not any(abs(pulse_ratio(c) - r) < 1e-3 for r in FEELS):
@@ -129,10 +132,11 @@ def judge_pack(folder, only=None):
     m = json.loads((folder / 'manifest.json').read_text())
     rate = float(m.get('rate', 44100))
     rows = []
-    clips = {cid: c for cid, c in m['clips'].items() if not only or cid in only}
-    files = {cid: [folder / f for f in c['files'].values()] for cid, c in clips.items()}
+    files = {cid: [folder / f for f in c['files'].values()] for cid, c in m['clips'].items()}
     here = any(f.exists() for fs in files.values() for f in fs)
-    for cid, c in clips.items():
+    for cid, c in m['clips'].items():
+        if only and cid not in only:
+            continue
         name, bpm = f'{m["theme"]}/{cid}', float(c['bpm'])
         faults = manifest_faults(c, rate, bool(m.get('whole')))
         rows.append(dict(clip=name, what='manifest', bpm=bpm, verdict='FAIL' if faults else 'PASS',
@@ -150,6 +154,12 @@ def judge_pack(folder, only=None):
         if rates != [int(rate)]:
             rows.append(dict(clip=name, what='audio', bpm=bpm, verdict='FAIL',
                              reason=f'stems at {rates} Hz, the manifest at {rate:g}'))
+            continue
+        frames = sorted({len(s[0]) for s in stems})
+        if frames != [int(c['sample_count'])]:
+            rows.append(dict(clip=name, what='audio', bpm=bpm, verdict='FAIL',
+                             reason=f'stems hold {", ".join(map(str, frames))} frames, the manifest says '
+                                    f'{c["sample_count"]}'))
             continue
         mix = sum(s[0] for s in stems).mean(axis=1)
         parts = [('clip', mix[downbeat(c):int(c['exit'])])]
