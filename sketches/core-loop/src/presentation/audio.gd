@@ -2847,7 +2847,7 @@ func wire_optional() -> void:
 			engine.force_track("level", _stage_theme(_stage_now))
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
-		if ace_playing() and (ace.flat or radio_gives_back) and radio_hold == "" and _stage_now > 0 \
+		if ((ace_playing() and ace.flat) or radio_gives_back) and radio_hold == "" and _stage_now > 0 \
 				and MusicArbiter.resolve(_arbiter_state())["owner"] == MusicArbiter.OWNER_WARDEN:
 			_champion_hyped = false
 			_moment_playing = ""
