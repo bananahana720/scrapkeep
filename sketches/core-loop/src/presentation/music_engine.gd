@@ -797,13 +797,31 @@ func _next_multiple(steps_per: int, from := -1) -> int:
 
 
 func next_beat(from := -1) -> int:
-	if grid != null:
+	if _band_keeps_time():
 		return grid.next_beat(from)
 	return _next_multiple(Harmony.STEPS_PER_BEAT, from)
 
 
-func next_bar() -> int:
+func next_bar(from := -1) -> int:
+	if _band_keeps_time():
+		return grid.next_bar(from)
+	return _next_multiple(Harmony.STEPS_PER_BAR, from)
+
+
+# While a recorded band plays, its grid is the one bar and beat clock; a band that has stopped
+# keeps none, and the synth's own count answers.
+func _band_keeps_time() -> bool:
+	return grid != null and grid.keeps_time()
+
+
+# The synth's own next bar, whichever band leads.
+func synth_next_bar() -> int:
 	return _next_multiple(Harmony.STEPS_PER_BAR)
+
+
+# Where a decision made on the synth's bar line lands: the band's next bar while one leads.
+func _on_the_bar() -> int:
+	return grid.next_bar(clock) if _band_keeps_time() else clock
 
 
 func schedule_stinger(id: String, db := 0.0, lane := false, repeats := 1) -> int:
@@ -2144,7 +2162,7 @@ func _commit_parameters() -> void:
 			"danger": _parameter_danger, "fleet_ticks": fleet_ticks, "targets": Array(_targets), "reads": parameter_layer_reads.duplicate()})
 		if parameter_layer_log.size() > 4096:
 			parameter_layer_log.pop_front()
-	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, _parameter_danger)
+	parameter_commit.emit(_on_the_bar() if _parameter_phrase_due else clock, parameter_committed_values, parameter_committed_released, ultimate_lift, _parameter_danger)
 
 
 func _bar_speed() -> float:
@@ -2162,7 +2180,7 @@ func _return_drums() -> void:
 		return
 	parameter_committed_values = parameter_committed_values.duplicate()
 	parameter_committed_values["speed"] = speed
-	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, "speed")
+	parameter_commit.emit(_on_the_bar(), parameter_committed_values, parameter_committed_released, ultimate_lift, "speed")
 
 
 func _retarget() -> void:

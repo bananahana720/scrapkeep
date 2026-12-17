@@ -23,6 +23,8 @@ const T := preload("res://tests/support/t.gd")
 # the band in phase 3). A miniboss's harder pack is read ahead when the miniboss arrives, so its
 # phase change loads nothing.
 #
+# The stage's band is stood in on the stand-ins' 400 bpm grid, far from the synth's 172, and leads
+# before any fight arrives, so a build that starts on the synth's bar instead of the band's shows.
 # The packs are stood in by chirp packs with a build (tests/support/lead_in_packs.gd), driven
 # through the real seams and the real mix (audio.advance_music) one frame's worth of samples at a
 # time at 60, 90 and 120 Hz.
@@ -92,6 +94,9 @@ func _plans() -> void:
 	var p2: Dictionary = a.phase_music(2, true)
 	t.check("phase 2 arriving starts its pack from the top and names its loop two bars past its real start",
 		_starts_from(a) == LeadIn.ENTRY and p2.get("loop_at") == _starts_at(a) + 2 * LeadIn.BAR, "%s, from %d at %d" % [str(p2), _starts_from(a), _starts_at(a)])
+	var logged := a.cue_log.filter(func(c): return c[0] == "boss_phase_music" and c[1] == HEAVY and c[2] == "bar")
+	t.check("phase 2 arriving, asked to start nearer the clock than the band's join, names and logs the frame it really starts on",
+		p2.get("at") == _starts_at(a) and logged.size() == 1 and int(logged[0][3]) == _starts_at(a), "%s, logged %s, starts at %d" % [str(p2), str(logged), _starts_at(a)])
 	var next := _next_bar(a)
 	var p3: Dictionary = a.phase_music(3, true)
 	var riser := a.cue_log.filter(func(c): return c[1] == "hype_drop")
@@ -116,15 +121,16 @@ func _starts_at(audio) -> int:
 func _brindle(hz: int) -> void:
 	var game := await _game()
 	var frame := int(44100.0 / hz)
+	var next := _next_bar()
 	var mark: int = _audio.cue_log_total
 	game.flow.enter_boss(Vector3.ZERO)
 	_audio.advance_music(0)
 	game.boss.set_physics_process(false)
 	var cues: Array = _audio.cues_since(mark)
 	var heard := _listen(frame, _arrival_s(OPENING))
-	_arrives("%d Hz: the first arena entrance" % hz, OPENING, cues, -1, heard, "boss_arena_entered")
+	_arrives("%d Hz: the first arena entrance" % hz, OPENING, cues, next, heard, "boss_arena_entered")
 
-	var next := _next_bar()
+	next = _next_bar()
 	mark = _audio.cue_log_total
 	game.boss.jump_to_phase(2)
 	_audio.advance_music(0)
@@ -277,12 +283,25 @@ func _champion(hz: int) -> void:
 	_audio.advance_music(0)
 	heard = _listen(frame, _pass_s(CHAMPION))
 	_on_loop_body("%d Hz: a retried stage's Champion comes in on its loop body" % hz, CHAMPION, heard)
+
+	again.free()
+	_audio.advance_music(0)
+	_listen(frame, 1.0)
+	game.events.run_started.emit("striker")
+	var fresh := Elite.new()
+	game.add_child(fresh)
+	mark = _audio.cue_log_total
+	game.events.enemy_spawned.emit(fresh, "plated_brute")
+	_audio.advance_music(0)
+	var loops: Array = _audio.cues_since(mark).filter(func(c): return c[0] == "champion_joined" and c[2] == "loop")
+	t.check("%d Hz: a new run starts a fresh fight attempt, so a Champion joining plays its build again" % hz, loops.size() == 1, str(_audio.cues_since(mark)))
 	game.queue_free()
 	await process_frame
 
 
 # The game, with its audio node driven by the test alone from the start, holding no pack read
-# ahead by an earlier fight. Which tunes are on disk is asked of this run's tree.
+# ahead by an earlier fight, in a stage whose stood-in band has taken its first section. Which
+# tunes are on disk is asked of this run's tree.
 func _game() -> Node:
 	Ace.reset_for_tests()
 	var game := Game.new()
@@ -296,9 +315,15 @@ func _game() -> Node:
 	game.ctx.calm = true
 	Harness.start_run(game)
 	_audio.advance_music(0)
+	LeadIn.stand_in_stage(LeadIn.stage_manifest(game, 2), LeadIn.BAR)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	_audio.advance_music(0)
 	game.run.mass = 100.0
+	var until: int = _audio.engine.clock + 3 * 44100
+	while (_audio.ace == null or _audio.ace.section == "" or _audio.ace.grid_bar != LeadIn.BAR) and _audio.engine.clock < until:
+		_audio.advance_music(735)
+	t.check("the stage's stood-in band leads before the fight", _audio.ace != null and _audio.ace.section != "" and _audio.ace.grid_bar == LeadIn.BAR
+		and _audio.engine.grid == _audio.ace, str(_audio.music_state()))
 	return game
 
 

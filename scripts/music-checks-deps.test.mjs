@@ -13,11 +13,13 @@ const NO_PYTHON = "no python with numpy and soundfile";
 const NO_FFMPEG = "ffmpeg not found";
 
 // quirk: an empty HOME hides the ACE-Step venv; a stand-in python3 that exits 0 "imports" numpy and passes each check.
-function musicChecksWithOnly(tools, { alongsideAFailure = false } = {}) {
+function musicChecksWithOnly(tools, { alongsideAFailure = false, withoutScipy = false } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "music-deps-"));
   try {
     for (const tool of tools) {
-      writeFileSync(path.join(dir, tool), "#!/bin/sh\nexit 0\n");
+      const refuses =
+        withoutScipy && tool === "python3" ? 'case "$*" in *scipy*) exit 1;; esac\n' : "";
+      writeFileSync(path.join(dir, tool), `#!/bin/sh\n${refuses}exit 0\n`);
       chmodSync(path.join(dir, tool), 0o755);
     }
     const failing = path.join(dir, "failing.test.mjs");
@@ -51,6 +53,7 @@ test("music checks: with no python and no ffmpeg each check skips and names ever
     "tempo grid": `SKIP ${NO_PYTHON}`,
     "key and mode": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
     "whole-take repack": `SKIP ${NO_PYTHON}`,
+    "story stings": `SKIP ${NO_PYTHON}`,
   });
 });
 
@@ -62,6 +65,19 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
     "tempo grid": "ok",
     "key and mode": `SKIP ${NO_FFMPEG}`,
     "whole-take repack": "ok",
+    "story stings": "ok",
+  });
+});
+
+test("music checks: with python but no scipy only the story stings check skips, and says why", () => {
+  const run = musicChecksWithOnly(["python3", "ffmpeg"], { withoutScipy: true });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.deepEqual(verdicts(run.stdout), {
+    "loop seam": "ok",
+    "tempo grid": "ok",
+    "key and mode": "ok",
+    "whole-take repack": "ok",
+    "story stings": "SKIP no scipy in that python",
   });
 });
 
@@ -76,11 +92,12 @@ test("sketch-fast prints each skipped node test with its reason, also when anoth
     };
   };
   const skips = [
-    "  notes for node tests: 4 skipped",
+    "  notes for node tests: 5 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: whole-take repack passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: story stings passes clean takes and fails planted faults (${NO_PYTHON})`,
   ];
   assert.deepEqual(printed(musicChecksWithOnly(["ffmpeg"])), {
     ok: true,
