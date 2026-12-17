@@ -209,7 +209,8 @@ var _ace_lpf_state := {}
 var _ace_shots_player: AudioStreamPlayer
 var _ace_shots_pb: AudioStreamPlaybackPolyphonic
 var _ace_shot_voices := {}
-var _ace_native_usec := 0
+# The device time the live path has rendered the music up to; -1 until the live path anchors it.
+var _ace_native_usec := -1
 # A test's stand-in for the audio device's clock, in microseconds; -1 when a real device plays.
 var _stand_in_usec := -1
 var _ace_stinger_primed := false
@@ -1379,6 +1380,7 @@ func _device_usec() -> int:
 func stand_in_device() -> void:
 	live_output = true
 	_stand_in_usec = 0
+	_ace_native_usec = _stand_in_usec
 	if ace != null:
 		ace.native_mode = true
 	if sound_ready and _music_pb == null:
@@ -1464,7 +1466,7 @@ func _stop_ace_native() -> void:
 		if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
 			AudioServer.set_bus_effect_enabled(idx, 0, false)
 	_ace_lpf_state.clear()
-	_ace_native_usec = 0
+	_ace_native_usec = -1
 	_ace_stinger_primed = false
 	_ace_landmark_primed = false
 
@@ -1590,7 +1592,7 @@ func _pump(virtual_frames := -1) -> void:
 		if _keepalive_thread != null:
 			_stop_keepalive()
 		var now_usec := _device_usec()
-		if _ace_native_usec <= 0:
+		if _ace_native_usec < 0:
 			_ace_native_usec = now_usec
 		var elapsed_usec := now_usec - _ace_native_usec
 		var frames := clampi(int(elapsed_usec * Harmony.RATE / 1000000), 0, 16384)
@@ -1626,7 +1628,7 @@ func _pump(virtual_frames := -1) -> void:
 		if _music_pb != null:
 			_skips_seen = _music_pb.get_skips()
 		return
-	_ace_native_usec = 0
+	_ace_native_usec = -1
 	if not engine.band_muted and _keepalive_thread == null and not (ace_verified() and ace == null and not _flow_queue.is_empty()):
 		_start_keepalive()
 	if _music_pb == null or _stinger_pb == null:
@@ -1717,13 +1719,15 @@ func _render_music(frames: int, ace_live: bool) -> void:
 	var from := engine.clock
 	var music := _render_step(frames, ace_live)
 	_fade_in_band(from, frames, engine.out_landmark)
-	if not ace_live:
+	# The band is in this ring only when it rendered into it. On its own players, or silent, it
+	# renders nothing, whatever the caller asked for, and the ring takes the engine's music.
+	if music.is_empty():
 		out_music = engine.out_music
 	elif engine.band_muted:
 		out_music = music
 	else:
 		out_music = _with_band(music, from)
-	if ace_live and engine.landmark_live():
+	if not music.is_empty() and engine.landmark_live():
 		for i in frames:
 			out_music[i] += engine.out_landmark[i]
 
