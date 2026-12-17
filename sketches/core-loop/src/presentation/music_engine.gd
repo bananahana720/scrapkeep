@@ -944,8 +944,11 @@ func fit_pivot(until: int) -> void:
 		pulse["until"] = until
 
 
+# Restarts a boss's fight on the next beat. A drop still playing from before ends here, so the fight
+# starts afresh and can build at once.
 func restart_boss(kind: String) -> int:
 	var at := next_beat()
+	_drop = {}
 	_warden_lifted = false
 	_warden_broken = false
 	_add_action(at, {"type": "track", "track": kind, "section": "build" if kind == "warden" else "1", "key": 0,
