@@ -72,8 +72,7 @@ func _rule() -> void:
 	pickup["downbeat"] = LeadIn.ENTRY + LeadIn.BEAT
 	_t.check("a written build with a pickup before its bar 1 is refused, and the band plays no build for it",
 		_build_on_bar_one(plain) and _build_on_bar_one(built) and not _build_on_bar_one(pickup)
-		and Ace._build_frames({"flat": true, "sections": {"main": {"clip": "main"}}, "clips": {"main": pickup}}) == 0
-		and Ace._build_frames({"flat": true, "sections": {"main": {"clip": "main"}}, "clips": {"main": built}}) == 4 * LeadIn.BAR)
+		and Ace.build_frames_of(_one_clip_pack("pickup", pickup)) == 0 and Ace.build_frames_of(_one_clip_pack("built", built)) == 4 * LeadIn.BAR)
 
 
 # Whole bars on the clip's grid, looping from bar loop_to_bar (1 when absent): a whole number of bars
@@ -84,6 +83,16 @@ func _whole_bars(c: Dictionary) -> bool:
 	var named: int = 1 if c.get("loop_to_bar") == null else int(c["loop_to_bar"])
 	return bar == 4 * int(c["beat"]) and int(c["exit"]) - int(c["entry"]) == int(c["bars"]) * bar \
 		and into >= 0 and into % bar == 0 and int(c["loop_offset"]) < int(c["exit"]) and named == into / bar + 1
+
+
+# Writes a flat pack of the one clip under user:// and returns its manifest path.
+func _one_clip_pack(name: String, clip: Dictionary) -> String:
+	var dir := "user://%s_build_rule/%s" % [_t.suite, name]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var out := FileAccess.open(dir.path_join("manifest.json"), FileAccess.WRITE)
+	out.store_string(JSON.stringify({"flat": true, "sections": {"main": {"clip": "main"}}, "clips": {"main": clip}}))
+	out.close()
+	return dir.path_join("manifest.json")
 
 
 # A written build (a loop point past the entry) starts on bar 1: the clip's entry is its downbeat.

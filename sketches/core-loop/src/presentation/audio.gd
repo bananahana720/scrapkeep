@@ -5913,7 +5913,8 @@ func _wire_tally(events) -> void:
 			_tally_cue("tally_settle", i, 0, i + 1))
 
 
-func _tally_sixteenth() -> float:
+# Seconds in a tally sixteenth: a quarter of the beat of the music play is timed against.
+func tally_sixteenth() -> float:
 	var beat := _playing_beat() if engine != null else 0
 	return (float(beat) / Harmony.RATE if beat > 0 else 60.0 / TALLY_HOME_BPM) / TALLY_SIXTEENTHS
 
@@ -5924,7 +5925,7 @@ func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
 	var semis: int = int(steps[step % steps.size()])
 	if lift != 0:
 		semis = Harmony.scale_shift(Harmony.HOME + semis, lift, Harmony.DORIAN) - Harmony.HOME
-	var note := [clock + slot * _tally_sixteenth(), row["kind"], row["sound"], 62 + semis, cue == "tally_total"]
+	var note := [clock + slot * tally_sixteenth(), row["kind"], row["sound"], 62 + semis, cue == "tally_total"]
 	if slot == 0:
 		_tally_play(note)
 	else:

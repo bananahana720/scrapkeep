@@ -120,8 +120,8 @@ func _beats(label: String, game: Node) -> void:
 	var ultimate = game.ctx.get("spawner").get("ultimate") if game.ctx.get("spawner") != null else null
 	var ult_beat: float = ultimate.beat_seconds.call() if ultimate != null else -1.0
 	t.check("%s: the ultimate's beat is the band's" % label, is_equal_approx(ult_beat, beat_s), "%.4f s, band %.4f s" % [ult_beat, beat_s])
-	t.check("%s: the tally's sixteenth is a quarter of the band's beat" % label, is_equal_approx(_audio._tally_sixteenth(), beat_s / 4.0),
-		"%.4f s, band beat %.4f s" % [_audio._tally_sixteenth(), beat_s])
+	t.check("%s: the tally's sixteenth is a quarter of the band's beat" % label, is_equal_approx(_audio.tally_sixteenth(), beat_s / 4.0),
+		"%.4f s, band beat %.4f s" % [_audio.tally_sixteenth(), beat_s])
 	t.check("%s: the on-beat reading is the band's" % label, _reads_band_beat(), _reading())
 
 
