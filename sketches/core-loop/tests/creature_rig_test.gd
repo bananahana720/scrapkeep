@@ -355,12 +355,11 @@ func _ink(ring: Node3D) -> void:
 		painter.paint([], ["base"])
 	var inside: Array[float] = []
 	var edge := 0.0
-	for layer in painter.get_children():
-		if not layer is MeshInstance3D or layer.mesh == null:
+	for info in painter.drawn_layers().values():
+		if not painter.visible or (not info["visible"] and info["tint"].a > 0.001):
 			continue
-		var arrays: Array = layer.mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var vertices: PackedVector3Array = info["vertices"]
+		var colors: PackedColorArray = info["colors"]
 		for index in vertices.size():
 			var point: Vector3 = vertices[index] - ring.center
 			var radius := Vector2(point.x, point.z).length()

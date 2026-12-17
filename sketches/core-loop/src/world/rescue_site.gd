@@ -1,6 +1,8 @@
 class_name RescueSite
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
@@ -32,6 +34,10 @@ var ctx
 var system
 var cages: Array = []
 var _done := {}
+var _pending_specs: Array = []
+var _pending_stage_id := -1
+var _entry_skip_frame := -1
+var _loading_paths: Array[String] = []
 
 
 class Cage extends "res://src/world/device.gd":
@@ -145,10 +151,13 @@ class Cage extends "res://src/world/device.gd":
 			_pilot.position = Vector3(0.0, 1.25, -0.25)
 			_pilot.scale = Vector3.ONE * 1.6
 			add_child(_pilot)
-			var assets := HeroAssets.new()
-			var fitted := assets.fit_pilot_into(_pilot, class_id, Interactables.color(family))
+			var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+			var shared_assets = pres.hero_assets if pres != null and pres.get("hero_assets") != null else null
+			var assets = shared_assets if shared_assets != null else HeroAssets.new()
+			var fitted: Dictionary = assets.fit_pilot_into(_pilot, class_id, Interactables.color(family))
 			_animator = fitted.get("animator")
-			assets.free()
+			if shared_assets == null:
+				assets.free()
 			if _animator != null:
 				_animator.animation_finished.connect(_on_pilot_clip_done)
 
@@ -308,6 +317,11 @@ func setup(ctx_ref, interact_ref) -> void:
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
+		for p in [model_path, scarf_path]:
+			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
+				if ResourceLoader.load_threaded_request(p) == OK:
+					_loading_paths.append(p)
 
 
 func _on_stage_entered(_stage: int, retry: bool) -> void:
@@ -322,25 +336,91 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		specs.append_array(map.rescue_sites)
 	var map_id := String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	specs.append_array(ShiftVariants.extra_cages(map_id, ctx.run))
+	_settle_loads()
 	for spec in specs:
-		var cage := Cage.new()
-		cage.owner_site = self
-		add_child(cage)
-		var at: Vector2 = spec["at"]
-		cage.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
-		var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
-		cage.rotation.y = atan2(face.x, face.y)
-		cage.setup(ctx, system, spec)
-		system.register(cage)
-		cages.append(cage)
+		_spawn_cage(spec)
+
+
+func _spawn_cage(spec: Dictionary) -> void:
+	var cage := Cage.new()
+	cage.owner_site = self
+	add_child(cage)
+	var at: Vector2 = spec["at"]
+	cage.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
+	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
+	cage.rotation.y = atan2(face.x, face.y)
+	cage.setup(ctx, system, spec)
+	system.register(cage)
+	cages.append(cage)
+
+
+func is_built() -> bool:
+	return _pending_specs.is_empty()
+
+
+func finish_build() -> void:
+	_settle_loads()
+	while not _pending_specs.is_empty():
+		_spawn_cage(_pending_specs.pop_front())
+
+
+func _settle_loads() -> void:
+	for p: String in _loading_paths:
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(p)
+	_loading_paths.clear()
+
+
+func _process(_delta: float) -> void:
+	if _pending_specs.is_empty():
+		return
+	if Engine.get_process_frames() <= _entry_skip_frame:
+		return
+	_entry_skip_frame = -1
+	if ctx == null or ctx.run.stage != _pending_stage_id:
+		_pending_specs.clear()
+		return
+	for p: String in _loading_paths.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(p)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(p)
+		_loading_paths.erase(p)
+	var next_spec: Dictionary = _pending_specs[0]
+	var q := String(next_spec.get("quest", ""))
+	var cid := String(next_spec.get("pilot", PILOT_QUESTS.get(q, "")))
+	if cid != "":
+		var pres = ctx.root.get_node_or_null("Presentation") if ctx.root != null else null
+		var hero = pres.hero_assets if pres != null and pres.get("hero_assets") != null else null
+		if hero != null and hero.has_method("poll_pilot_scene") and not hero.poll_pilot_scene(cid):
+			return
+	_spawn_cage(_pending_specs.pop_front())
+
+
+func _exit_tree() -> void:
+	_settle_loads()
+	StageReaper.flush(self)
 
 
 func clear() -> void:
-	for cage in cages:
+	_pending_specs.clear()
+	_pending_stage_id = -1
+	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
+	var dying: Array = []
+	var old_cages: Array = cages.duplicate()
+	for cage in old_cages:
 		if is_instance_valid(cage):
 			system.unregister(cage)
-			cage.queue_free()
+			if defer_free:
+				for child in cage.get_children():
+					dying.append(child)
 	cages.clear()
+	if defer_free and not dying.is_empty():
+		StageReaper.take(self, dying, 1000)
+	for cage in old_cages:
+		if is_instance_valid(cage):
+			cage.queue_free()
 
 
 func is_done(quest: String) -> bool:

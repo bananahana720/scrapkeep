@@ -1,0 +1,131 @@
+extends SceneTree
+
+# Guards Stage 2 ground render prewarming against Regression 2 (8e7373692):
+# 1. During Stage 1, unowned ParkRender2 stays hidden with shader_override_enabled == false,
+#    while prewarm_render() warms the next park's textures and pre-assigns the cached
+#    immutable override Shader.
+# 2. When Stage 2 claims ParkRender2, dress_floor() reuses Stage 1's cached override Shader
+#    resource and binds the shared Shader RID to ParkRender2's material without compiling
+#    a fresh override Shader.
+# 3. Switching across World 2 (Pit/Sinkhole), World 3 (Islands, no override), and back to
+#    World 1 (Flume) keeps each cached override Shader immutable and reuses it cleanly.
+# 4. ParkTerrain.reset_for_tests() clears all static prewarm caches for --shuffle runs.
+
+const T := preload("res://tests/support/t.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
+const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
+
+var _t := T.new("park_prewarm_render_guard_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	ParkTerrain.reset_for_tests()
+	SimClock.ticks = true
+
+	var w := Node3D.new()
+	root.add_child(w)
+	var cam := Camera3D.new()
+	w.add_child(cam)
+	cam.current = true
+
+	var terrain := Terrain.new(ParkDefs)
+	terrain.build(w)
+	await process_frame
+
+	var r1: Node3D = w.get_node_or_null("ParkRender1")
+	var r2: Node3D = w.get_node_or_null("ParkRender2")
+	_t.check("terrain.build creates ParkRender1 and ParkRender2", r1 != null and r2 != null)
+	if r1 == null or r2 == null:
+		quit(_t.verdict())
+		return
+
+	terrain.use(1)
+	await process_frame
+
+	# 1. Unowned ParkRender2 is prewarmed without activating shader_override_enabled or visibility.
+	var stats1: Dictionary = ParkTerrain.prewarm_stats()
+	_t.check("Stage 1 ParkRender1 activates slickrock override",
+		r1.visible and r1.material.shader_override_enabled and r1.material.shader_override != null
+		and r1.material.shader_override.code.count(SLICKROCK.code) == 1)
+	_t.check("Stage 1 unowned ParkRender2 stays hidden with shader_override_enabled false",
+		not r2.visible and not r2.material.shader_override_enabled)
+	_t.check("Stage 1 prewarm assigns cached slickrock Shader to unowned ParkRender2",
+		r2.material.shader_override != null and is_same(r2.material.shader_override, r1.material.shader_override),
+		"r2=%s r1=%s" % [r2.material.shader_override, r1.material.shader_override])
+	_t.eq("Stage 1 prewarm compiles exactly 1 cached override shader", int(stats1["override_shaders"]), 1)
+	_t.check("Stage 1 prewarm caches floor textures and binds shared shader RID",
+		int(stats1["warm_textures"]) >= 2 and int(stats1["shared_shader_binds"]) >= 1, str(stats1))
+	_t.check("ParkRender1 and ParkRender2 keep independent Terrain3DAssets",
+		r1.assets != null and r2.assets != null and r1.assets != r2.assets)
+
+	# 2. Claiming Stage 2 reuses Stage 1's cached override Shader and binds its shared RID.
+	var s1_shader: Shader = r1.material.shader_override
+	var binds_before_s2 := int(stats1["shared_shader_binds"])
+	terrain.prepare(2)
+	terrain.use(2)
+	await process_frame
+	var stats2: Dictionary = ParkTerrain.prewarm_stats()
+	_t.check("Stage 2 ParkRender2 activates slickrock using the exact prewarmed Shader resource",
+		r2.visible and r2.material.shader_override_enabled and is_same(r2.material.shader_override, s1_shader))
+	_t.eq("Stage 2 adds 0 new override shaders to cache", int(stats2["override_shaders"]), 1)
+	_t.check("Stage 2 binds the shared compiled Shader RID on ParkRender2",
+		int(stats2["shared_shader_binds"]) > binds_before_s2, "%d -> %d" % [binds_before_s2, int(stats2["shared_shader_binds"])])
+	_t.eq("Stage 2 shader carries slickrock exactly once", r2.material.shader_override.code.count(SLICKROCK.code), 1)
+	_t.check("Stage 2 shader compiles with uniforms", not r2.material.shader_override.get_shader_uniform_list().is_empty())
+
+	# 3. World transitions (Pit -> Sinkhole -> Islands -> Flume) keep cached shaders immutable and reusable.
+	terrain.prepare(3)
+	terrain.use(3)
+	await process_frame
+	var r_pit: Node3D = terrain.park_ground(3).terrain3d
+	var pit_shader: Shader = r_pit.material.shader_override
+	_t.check("Stage 3 Pit gets its own immutable STRATA shader without mutating SLICKROCK shader",
+		r_pit.material.shader_override_enabled and not is_same(pit_shader, s1_shader)
+		and pit_shader.code.count(STRATA.code) == 1
+		and s1_shader.code.count(SLICKROCK.code) == 1 and s1_shader.code.count(STRATA.code) == 0)
+
+	terrain.prepare(4)
+	terrain.use(4)
+	await process_frame
+	var r_sink: Node3D = terrain.park_ground(4).terrain3d
+	var sink_shader: Shader = r_sink.material.shader_override
+	_t.check("Stage 4 Sinkhole gets its own immutable BASALT shader",
+		r_sink.material.shader_override_enabled and sink_shader.code.count(BASALT.code) == 1
+		and not is_same(sink_shader, s1_shader) and not is_same(sink_shader, pit_shader))
+
+	terrain.prepare(5)
+	terrain.use(5)
+	await process_frame
+	var r_sky: Node3D = terrain.park_ground(5).terrain3d
+	_t.check("Stage 5 Islands disables shader_override_enabled cleanly", not r_sky.material.shader_override_enabled)
+
+	var count_before_return := int(ParkTerrain.prewarm_stats()["override_shaders"])
+	terrain.prepare(2)
+	terrain.use(2)
+	await process_frame
+	var r_back: Node3D = terrain.park_ground(2).terrain3d
+	_t.check("Returning to Stage 2 reuses cached SLICKROCK shader with 0 new cache entries",
+		r_back.material.shader_override_enabled and is_same(r_back.material.shader_override, s1_shader)
+		and int(ParkTerrain.prewarm_stats()["override_shaders"]) == count_before_return)
+
+	# 4. reset_for_tests clears static caches for --shuffle determinism.
+	w.free()
+	SimClock.ticks = false
+	ParkTerrain.reset_for_tests()
+	var after_reset: Dictionary = ParkTerrain.prewarm_stats()
+	_t.check("ParkTerrain.reset_for_tests clears override_shaders, warm_textures, and generated code",
+		int(after_reset["override_shaders"]) == 0 and int(after_reset["warm_textures"]) == 0
+		and not bool(after_reset["has_generated_code"]) and int(after_reset["shared_shader_binds"]) == 0,
+		str(after_reset))
+
+	await process_frame
+	quit(_t.verdict())

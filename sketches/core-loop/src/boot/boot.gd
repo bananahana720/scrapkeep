@@ -157,7 +157,9 @@ func _add_game(scene: PackedScene) -> void:
 		_bar.value = _bar.max_value
 		_bar.hide()
 		_status.hide()
-		_reveal.ready_to_play(game.camera.reduced_motion or game.flow.continue_ready or game.flow.saved_run_cause != "")
+		var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+		var staged: bool = game.has_method("gameplay_ready") and not game.gameplay_ready()
+		_reveal.ready_to_play(reduced or game.flow.continue_ready or game.flow.saved_run_cause != "" or staged)
 		game.process_mode = mode
 	_game = game
 	tree.current_scene = _game
@@ -215,13 +217,15 @@ func _ignore_mouse(node: Node) -> void:
 func _step_fade(delta: float) -> void:
 	if _card == null:
 		return
-	_play_plate.breathe(delta, _game.camera.reduced_motion)
+	var reduced: bool = _game.reduced_motion_on() if _game.has_method("reduced_motion_on") else (_game.camera != null and _game.camera.reduced_motion)
+	_play_plate.breathe(delta, reduced)
 	if _fade_started:
 		return
 	# A hitch must not shorten the wait: no frame counts for more than 1/30 s.
 	_ground_wait += minf(delta, 1.0 / 30.0)
-	var stage = _game.presentation.title_stage
-	var opening: bool = stage.deck_opening() and not _game.camera.reduced_motion \
+	var presentation = _game.get("presentation")
+	var stage = presentation.get("title_stage") if presentation != null else null
+	var opening: bool = stage != null and stage.deck_opening() and not reduced \
 		and not _game.flow.continue_ready and _game.flow.saved_run_cause == "" and not _game.screens.overlay_open()
 	if opening and _reveal.holding():
 		return
@@ -239,7 +243,10 @@ func _step_fade(delta: float) -> void:
 
 
 func _open_deck(progress: float) -> void:
-	var stage = _game.presentation.title_stage
+	var presentation = _game.get("presentation")
+	var stage = presentation.get("title_stage") if presentation != null else null
+	if stage == null:
+		return
 	if not stage.deck_opening():
 		progress = 1.0
 	stage.unseal_deck(progress)
@@ -313,7 +320,10 @@ func _on_play() -> void:
 		# Play was offered before we knew whether there was a run to resume.
 		var flow = _game.flow
 		if flow != null and flow.state_name() == "title" and not flow.continue_ready and flow.saved_run_cause == "":
-			flow.press_start()
+			if _game.has_method("request_play"):
+				_game.request_play("start")
+			else:
+				flow.press_start()
 		return
 	if _start_wanted:
 		return

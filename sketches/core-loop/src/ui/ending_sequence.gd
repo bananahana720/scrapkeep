@@ -9,10 +9,11 @@ const Palette := preload("res://src/core/palette.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
-const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
-const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const SPILLWAY_SCENERY_PATH := "res://src/presentation/spillway_scenery.gd"
+const DIG_SCENERY_PATH := "res://src/presentation/dig_scenery.gd"
+const HIGHDRAFT_SCENERY_PATH := "res://src/presentation/highdraft_scenery.gd"
+const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -491,11 +492,17 @@ func _dress_world(holder: Node3D, stage: int, world: int) -> void:
 	var map = game.ctx.terrain.map_for(stage)
 	var map_id := String(game.ctx.stages.of(stage).map)
 	if world == 1 and not map_id.begins_with("park_"):
-		SpillwayScenery.build(holder)
+		var spillway := load(SPILLWAY_SCENERY_PATH) as Script
+		if spillway != null:
+			spillway.call("build", holder)
 	elif world == 2 and map_id in ["dig", "dig_deep"]:
-		DigScenery.build(holder, map, map_id)
-	elif world == 3 and HighdraftScenery.is_highdraft(map):
-		HighdraftScenery.build(holder, map)
+		var dig := load(DIG_SCENERY_PATH) as Script
+		if dig != null:
+			dig.call("build", holder, map, map_id)
+	elif world == 3:
+		var highdraft := load(HIGHDRAFT_SCENERY_PATH) as Script
+		if highdraft != null and bool(highdraft.call("is_highdraft", map)):
+			highdraft.call("build", holder, map)
 
 
 const PARK_GROUND_TINTS := {
@@ -598,10 +605,12 @@ func _place_park_landmark(holder: Node3D, stage: int, map, map_id: String) -> vo
 
 func _build_crew() -> void:
 	if game.run.class_def == null or game.run.class_def.id != "remembered_cannon":
-		quiet_gun = preload("res://src/presentation/quiet_gun.gd").make("")
-		_scene.add_child(quiet_gun)
-		quiet_gun.ending_ready()
-		quiet_gun.visible = false
+		var quiet_gun_script := load(QUIET_GUN_PATH) as Script
+		if quiet_gun_script != null:
+			quiet_gun = quiet_gun_script.call("make", "")
+			_scene.add_child(quiet_gun)
+			quiet_gun.ending_ready()
+			quiet_gun.visible = false
 	shell = Node3D.new()
 	shell.name = "PilotShell"
 	_scene.add_child(shell)
@@ -809,14 +818,18 @@ func _highdraft_light(stage: int) -> void:
 	var look := WorldLook.stage_look(stage, 3) if stage > 0 else WorldLook.row(3).merged(WorldLook.TIME_ROWS.dusk, true)
 	var time: String = look.get("time", "dusk")
 	if not _highdraft_skies.has(time):
-		var material := Palette.time_sky_material(HighdraftScenery.sky_material().panorama)
-		var graded := WorldLook.grade(look)
-		for key in graded:
-			material.set(key, graded[key])
-		_highdraft_skies[time] = material
+		var highdraft := load(HIGHDRAFT_SCENERY_PATH) as Script
+		var sky_mat: PanoramaSkyMaterial = highdraft.call("sky_material") if highdraft != null else null
+		if sky_mat != null:
+			var material := Palette.time_sky_material(sky_mat.panorama)
+			var graded := WorldLook.grade(look)
+			for key in graded:
+				material.set(key, graded[key])
+			_highdraft_skies[time] = material
 	_environment.ambient_light_color = look.ambient
 	_environment.fog_light_color = WorldLook.environment(look, false).fog_light_color
-	_environment.sky.sky_material = _highdraft_skies[time]
+	if _highdraft_skies.has(time):
+		_environment.sky.sky_material = _highdraft_skies[time]
 	_sun.light_color = look.sun_color
 	_sun.rotation_degrees = look.sun_rotation
 

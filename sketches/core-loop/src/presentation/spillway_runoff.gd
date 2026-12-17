@@ -16,8 +16,16 @@ var _flowing := {}
 func bind(ctx, stage: int) -> void:
 	var world = ctx.root.get("world")
 	_player = ctx.player
-	_works = world.contraptions.get(stage)
+	var next_works = world.contraptions.get(stage)
+	if _works != next_works:
+		if is_instance_valid(_works) and _works.has_signal("item_built") and _works.item_built.is_connected(_on_contraption_built):
+			_works.item_built.disconnect(_on_contraption_built)
+		_works = next_works
+		if is_instance_valid(_works) and _works.has_signal("item_built") and not _works.item_built.is_connected(_on_contraption_built):
+			_works.item_built.connect(_on_contraption_built)
 	_dress_glaze()
+	if is_instance_valid(_works) and _works.get_node_or_null("GlazeSheen") == null and not _works.child_entered_tree.is_connected(_on_works_child):
+		_works.child_entered_tree.connect(_on_works_child)
 	var natural = world.event_families.get("natural")
 	if natural != null and not natural.child_entered_tree.is_connected(_flood):
 		natural.child_entered_tree.connect(_flood, CONNECT_DEFERRED)
@@ -27,6 +35,11 @@ func bind(ctx, stage: int) -> void:
 		sheet.hide()
 	_flowing.clear()
 	set_process(false)
+
+
+func _on_works_child(node: Node) -> void:
+	if node.name == "GlazeSheen":
+		_dress_glaze()
 
 
 # The glaze marks the two accelerating strips. Its limits come directly
@@ -158,3 +171,13 @@ func _process(_delta: float) -> void:
 			sheet.set_instance_shader_parameter(&"velocity", Vector2(v.x, v.z))
 	if _flowing.is_empty():
 		set_process(false)
+
+
+func _on_contraption_built(kind: String, _item: Dictionary) -> void:
+	if kind == "glaze":
+		_dress_glaze()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_works) and _works.has_signal("item_built") and _works.item_built.is_connected(_on_contraption_built):
+		_works.item_built.disconnect(_on_contraption_built)

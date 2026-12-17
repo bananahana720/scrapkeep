@@ -1333,6 +1333,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 					(float(b["h"][0]) + float(b["h"][1])) * 0.5, (float(b["z"][0]) + float(b["z"][1])) * 0.5)))
 			continue
 		_add_shape(body, box, Transform3D(Basis.IDENTITY, inv * Vector3(p.x, base - ANCHOR_SINK_M + tall * 0.5, p.y)))
+	ShapeBounds.seal_static(body)
 	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
 	var post_mesh: Mesh = null
 	var post_material: Material = null
@@ -1763,8 +1764,9 @@ class Placer extends Node3D:
 	signal built
 
 	const Self := preload("res://src/world/park/park_recipes.gd")
+	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
-	const BUILD_BUDGET_USEC := 4000
+	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
 	var can_place: Callable
@@ -1802,6 +1804,9 @@ class Placer extends Node3D:
 
 	func is_ready() -> bool:
 		return phase == Phase.READY
+
+	func is_loaded() -> bool:
+		return phase >= Phase.BUILDING
 
 	func start(park: Dictionary, ground: Callable, publish: Callable, threaded: bool, ridden := Callable()) -> void:
 		var t0 := Time.get_ticks_usec()
@@ -1890,7 +1895,13 @@ class Placer extends Node3D:
 				_poll_loading(false)
 			Phase.BUILDING:
 				if is_visible_in_tree() or not can_place.is_valid() or can_place.call():
-					_build_step(t0 + BUILD_BUDGET_USEC)
+					var visible_now := is_visible_in_tree()
+					if visible_now or (not BuildBudget.priority_active() and BuildBudget.has_room(2500)):
+						var step_budget: int = BUILD_BUDGET_USEC if visible_now else BuildBudget.remaining_usec(BUILD_BUDGET_USEC)
+						if visible_now or step_budget > 0:
+							var b0 := Time.get_ticks_usec()
+							_build_step(b0 + step_budget)
+							BuildBudget.record(Time.get_ticks_usec() - b0)
 		if main_load:
 			main_load_usec_max = maxi(main_load_usec_max, Time.get_ticks_usec() - t0)
 		else:
@@ -1932,7 +1943,7 @@ class Placer extends Node3D:
 		var added := 0
 		var last := 0
 		while _next < _rows.size():
-			if deadline >= 0 and added > 0 and Time.get_ticks_usec() + last > deadline:
+			if deadline >= 0 and added > 0 and (Time.get_ticks_usec() >= deadline or Time.get_ticks_usec() + last > deadline):
 				return
 			var r0 := Time.get_ticks_usec()
 			var holder := Node3D.new()
@@ -1956,6 +1967,8 @@ class Placer extends Node3D:
 				add_child(landmark)
 			holder.free()
 			row_usec_max = maxi(row_usec_max, Time.get_ticks_usec() - r0)
+		if deadline >= 0 and added > 0 and Time.get_ticks_usec() >= deadline:
+			return
 		for row: Dictionary in _layers:
 			Self.place_layer(row, self, _ground, _publish)
 		_held.clear()

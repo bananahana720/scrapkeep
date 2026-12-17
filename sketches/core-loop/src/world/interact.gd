@@ -1,10 +1,16 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
+const FlumeLock := preload("res://src/world/flume_lock.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const RollThrough := preload("res://src/world/roll_through.gd")
+const SalvageHardware := preload("res://src/world/salvage_hardware.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const TravelDevice := preload("res://src/world/travel_device.gd")
@@ -45,6 +51,13 @@ var lock = null
 var _hold := {}
 var _last_ball := Vector3.INF
 var _owned: Array = []
+var _pending_extras: Array = []
+var _queue_extras_pending := false
+var _pending_stage_id := -1
+var _entry_skip_frame := -1
+var _loading_glbs: Array[String] = []
+var _salvage_prep := {}
+const EXTRA_SLICE_USEC := 1500
 
 
 func setup(ctx_ref) -> void:
@@ -54,6 +67,107 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	if ctx.events.has_signal("interact_fired"):
 		ctx.events.interact_fired.connect(_on_interact_fired_hook)
+	var terrain = ctx.get("terrain") if ctx != null else null
+	if terrain != null and terrain.has_signal("stage_built"):
+		terrain.stage_built.connect(_on_stage_built)
+	if terrain != null and terrain.has_method("worker_builds") and terrain.worker_builds():
+		_start_salvage_prep()
+		for p in [
+			"res://assets/models/world_one/cracked_cache.glb",
+			"res://assets/models/world_one/keeper_flag.glb",
+			"res://assets/models/world_one/ambush_altar.glb",
+			"res://assets/models/world_one/bet_crate.glb",
+			"res://assets/models/props/foreman_kindness_pillar.glb",
+		]:
+			_request_glb(p)
+
+
+func _on_stage_built(stage: int) -> void:
+	if ctx == null or ctx.terrain == null or not ctx.terrain.has_method("worker_builds") or not ctx.terrain.worker_builds():
+		return
+	if ctx.stages != null:
+		var tool := FieldTools.for_world(ctx.stages.world_of(stage))
+		if tool != "":
+			_request_glb("res://assets/models/field_tools/%s.glb" % tool)
+	var m = ctx.terrain.map_for(stage)
+	if m != null and "park" in m and m.park is Dictionary and not m.park.is_empty():
+		_start_salvage_prep()
+		return
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	for spec in Interactables.PARK_PLACEMENTS.get(map_id, []):
+		if String(spec.get("device", "")) == "salvage_lock":
+			_start_salvage_prep()
+			return
+
+
+func _start_salvage_prep() -> void:
+	if not _salvage_prep.is_empty():
+		return
+	if CraftPropMeshes.has_cached_mesh("salvage_PenstockArch") and CraftPropMeshes.has_cached_mesh("salvage_PumpTools"):
+		return
+	var out := {}
+	_salvage_prep = {
+		"out": out,
+		"task": WorkerThreadPool.add_task(_salvage_prep_task.bind(out), false, "salvage lock meshes"),
+	}
+
+
+static func _salvage_prep_task(out: Dictionary) -> void:
+	out.merge(SalvageHardware.build_all_arrays())
+	out.merge(FlumeLock.build_all_arrays())
+
+
+func _poll_salvage_prep(blocking: bool) -> bool:
+	if _salvage_prep.is_empty():
+		return true
+	var tid: int = _salvage_prep["task"]
+	if not blocking and not WorkerThreadPool.is_task_completed(tid):
+		return false
+	WorkerThreadPool.wait_for_task_completion(tid)
+	var arrays_map: Dictionary = _salvage_prep["out"]
+	_salvage_prep = {}
+	SalvageHardware.commit_arrays(arrays_map)
+	return true
+
+
+func _request_glb(path: String) -> void:
+	if AppShell.headless() or path.is_empty() or _loading_glbs.has(path) or ResourceLoader.has_cached(path):
+		return
+	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		_loading_glbs.append(path)
+
+
+func _poll_glbs(blocking: bool) -> void:
+	for p: String in _loading_glbs.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(p)
+		if blocking and status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			ResourceLoader.load_threaded_get(p)
+			_loading_glbs.erase(p)
+			continue
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(p)
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loading_glbs.erase(p)
+
+
+func _extra_glbs(item: Dictionary) -> Array[String]:
+	var spec: Dictionary = item["spec"]
+	var paths: Array[String] = []
+	match String(spec.get("device", "")):
+		"cracked_cache":
+			paths.append("res://assets/models/world_one/cracked_cache.glb")
+			paths.append("res://assets/models/world_one/keeper_flag.glb")
+		"ambush_altar":
+			paths.append("res://assets/models/world_one/ambush_altar.glb")
+		"bet_crate":
+			paths.append("res://assets/models/world_one/bet_crate.glb")
+		"trade_chest", "blood_shrine", "healing_ward":
+			paths.append("res://assets/models/props/foreman_kindness_pillar.glb")
+	if spec.has("risk") and ctx != null and ctx.stages != null:
+		var tool := FieldTools.for_world(ctx.stages.world_of(_pending_stage_id))
+		if tool != "" and not FieldTools.fitted(ctx.run, tool):
+			paths.append("res://assets/models/field_tools/%s.glb" % tool)
+	return paths
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -63,10 +177,161 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		for spec in Interactables.PLACEMENTS[map_id]:
 			_spawn_device_on_ground(stage, spec)
 	var m = ctx.terrain.map_for(stage)
-	if "relic_spot" in m or Interactables.relic_spot_for(map_id) != Vector2.INF:
-		_place_relic_cache.call_deferred(stage)
-	if Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m):
-		_place_park_extras.call_deferred(stage)
+	var has_relic: bool = (m != null and "relic_spot" in m) or Interactables.relic_spot_for(map_id) != Vector2.INF
+	var has_park: bool = Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m)
+	if has_relic or has_park:
+		_pending_stage_id = stage
+		_queue_extras_pending = true
+		_place_stage_extras.call_deferred(stage, has_relic, has_park)
+
+
+func _place_stage_extras(stage: int, has_relic: bool, has_park: bool) -> void:
+	if stage != _pending_stage_id:
+		return
+	_queue_extras_pending = false
+	if not is_inside_tree() or ctx == null or ctx.terrain.stage != stage or ctx.run.stage != stage:
+		return
+	_poll_salvage_prep(true)
+	_poll_glbs(true)
+	if has_relic:
+		_place_relic_cache(stage)
+	if has_park:
+		_place_park_extras(stage)
+
+
+func _queue_extras(stage: int, map_id: String, m) -> void:
+	_queue_extras_pending = false
+	if not is_inside_tree() or ctx == null or ctx.terrain.stage != stage or ctx.run.stage != stage:
+		return
+	_pending_extras.clear()
+	_pending_stage_id = stage
+	_entry_skip_frame = Engine.get_process_frames() + 1
+	var spawn_at: Vector2 = m.spawn if m != null and "spawn" in m else Vector2.ZERO
+	var queued: Array = []
+	var spot := Vector2.INF
+	if m != null and "relic_spot" in m:
+		spot = m.relic_spot
+	else:
+		spot = Interactables.relic_spot_for(map_id)
+	if spot != Vector2.INF:
+		var rface: Vector2 = (spawn_at - spot).normalized()
+		if rface.length_squared() < 0.01:
+			rface = Vector2(0.0, -1.0)
+		queued.append({"d2": spot.distance_squared_to(spawn_at), "spec": {"id": "relic_cache", "device": "cracked_cache", "at": spot, "face": rface}, "relic_only": true})
+	for spec in Interactables.PARK_PLACEMENTS.get(map_id, []):
+		var pat: Vector2 = spec["at"]
+		queued.append({"d2": pat.distance_squared_to(spawn_at), "spec": spec, "relic_only": false})
+	if m != null and "park" in m and not m.park.is_empty():
+		for payload in RiskSites.risk_payloads(map_id, m.park):
+			var pid := "risk_" + String(payload["id"])
+			var pat: Vector2 = payload["at"]
+			var face := (spawn_at - pat).normalized()
+			if face.length_squared() < 0.01:
+				face = Vector2(0.0, -1.0)
+			var offer := {"id": pid, "at": pat, "face": face, "risk": payload, "device": "cracked_cache"}
+			if payload.kind == "cursed_altar":
+				offer.merge({"device": "blood_shrine", "tier": payload.tier, "pay": "health", "owner": "gamble"}, true)
+			queued.append({"d2": pat.distance_squared_to(spawn_at), "spec": offer, "relic_only": payload.kind == "relic_vault"})
+		for vc in PocketDraw.stage_vertical_caches(ctx.run, stage):
+			var vid := "vertical_line_perch_%d" % vc.node
+			var vat: Vector2 = vc["at"]
+			queued.append({"d2": vat.distance_squared_to(spawn_at), "spec": vc.merged({"id": vid, "device": "cracked_cache"}), "relic_only": false})
+		for w in Secrets.ward_sites(m.park):
+			if int(w.get("world", 1)) <= 1:
+				continue
+			var wid := "ward_" + String(w["id"])
+			var wat: Vector2 = w["at"]
+			queued.append({"d2": wat.distance_squared_to(spawn_at), "spec": {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)}, "relic_only": false})
+		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			var fid := "find_" + String(fspec["find"])
+			var fat: Vector2 = fspec["at"]
+			var fdata := Secrets.find_entry(String(fspec["find"]))
+			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
+				ctx.codex.declare(fdata["codex"])
+			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}, "relic_only": false, "world_find": fspec})
+		var contract_anchor := Interactables.relic_spot_for(map_id)
+		if contract_anchor != Vector2.INF:
+			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
+			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
+				contract_at = contract_anchor + Vector2(48.0, 0.0)
+			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
+				var cid := "contract_" + String(cspec["id"])
+				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
+				var cat: Vector2 = cdict["at"]
+				queued.append({"d2": cat.distance_squared_to(spawn_at), "spec": cdict, "relic_only": false, "trade_contract": String(cspec["contract"])})
+	queued.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d2"]) < float(b["d2"]))
+	_pending_extras = queued
+	for item in _pending_extras:
+		if String(item["spec"].get("device", "")) == "salvage_lock":
+			_start_salvage_prep()
+		for gp in _extra_glbs(item):
+			_request_glb(gp)
+
+
+func _spawn_queued_extra(item: Dictionary) -> void:
+	var spec: Dictionary = item["spec"]
+	var sid := String(spec["id"])
+	if _owned.any(func(d): return is_instance_valid(d) and d.id == sid):
+		return
+	var dev := _spawn_device_on_ground(_pending_stage_id, spec, bool(item["relic_only"]))
+	if item.has("world_find"):
+		dev.set_meta("world_find", item["world_find"])
+	if item.has("trade_contract"):
+		dev.set_meta("trade_contract", item["trade_contract"])
+
+
+func is_built() -> bool:
+	return not _queue_extras_pending and _pending_extras.is_empty()
+
+
+func finish_build() -> void:
+	_poll_salvage_prep(true)
+	_poll_glbs(true)
+	if _queue_extras_pending and _pending_stage_id > 0:
+		var map_id := String(ctx.stages.of(_pending_stage_id).get("map", ""))
+		var m = ctx.terrain.map_for(_pending_stage_id)
+		var has_relic: bool = (m != null and "relic_spot" in m) or Interactables.relic_spot_for(map_id) != Vector2.INF
+		var has_park: bool = Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m)
+		_place_stage_extras(_pending_stage_id, has_relic, has_park)
+	if _pending_extras.is_empty() or ctx == null or ctx.terrain.stage != _pending_stage_id or ctx.run.stage != _pending_stage_id:
+		_pending_extras.clear()
+		return
+	while not _pending_extras.is_empty():
+		_spawn_queued_extra(_pending_extras.pop_front())
+
+
+func _process(_delta: float) -> void:
+	if not _salvage_prep.is_empty() and WorkerThreadPool.is_task_completed(_salvage_prep["task"]):
+		if _pending_extras.is_empty() and (BuildBudget.priority_active() or not BuildBudget.has_room()):
+			return
+		var p0 := Time.get_ticks_usec()
+		_poll_salvage_prep(false)
+		BuildBudget.record(Time.get_ticks_usec() - p0)
+		return
+	if _pending_extras.is_empty():
+		return
+	if Engine.get_process_frames() <= _entry_skip_frame:
+		return
+	_entry_skip_frame = -1
+	if not is_inside_tree() or ctx == null or ctx.terrain.stage != _pending_stage_id or ctx.run.stage != _pending_stage_id:
+		_pending_extras.clear()
+		return
+	_poll_glbs(false)
+	var next_item: Dictionary = _pending_extras[0]
+	if String(next_item["spec"].get("device", "")) == "salvage_lock":
+		if not _poll_salvage_prep(false):
+			return
+	for gp in _extra_glbs(next_item):
+		if _loading_glbs.has(gp):
+			return
+	_spawn_queued_extra(_pending_extras.pop_front())
+
+
+func _exit_tree() -> void:
+	_poll_salvage_prep(true)
+	_poll_glbs(true)
+	StageReaper.flush(self)
 
 
 func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) -> Node3D:
@@ -202,12 +467,25 @@ func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
 # Frees this system's own devices. A registered device stays registered: it is live
 # only while it is visible in the tree, so one under a parked stage root sleeps.
 func clear() -> void:
-	for device in _owned:
+	_queue_extras_pending = false
+	_pending_extras.clear()
+	_pending_stage_id = -1
+	var defer_free: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and is_inside_tree()
+	var dying: Array = []
+	var old_owned: Array = _owned.duplicate()
+	for device in old_owned:
 		if is_instance_valid(device):
 			device.stand_down()
-			device.queue_free()
-	devices = devices.filter(func(d): return is_instance_valid(d) and not d in _owned)
+			if defer_free:
+				for child in device.get_children():
+					dying.append(child)
+	devices = devices.filter(func(d): return is_instance_valid(d) and not d in old_owned)
 	_owned.clear()
+	if defer_free and not dying.is_empty():
+		StageReaper.take(self, dying, 1200)
+	for device in old_owned:
+		if is_instance_valid(device):
+			device.queue_free()
 	target = null
 	lock = null
 	_hold = {}

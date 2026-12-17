@@ -9,6 +9,7 @@ extends SceneTree
 # Fixture: a three-stage table of park_test (park_swap_test's), a World node wired to the
 # terrain and a real event bus without the rest of the game. No check here is timed.
 
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const RivetKit := preload("res://src/combat/rivet_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const T := preload("res://tests/support/t.gd")
@@ -113,8 +114,17 @@ func _run() -> void:
 	t.check("the next park loads during combat without placing its scenery in the fight", rows != null
 		and rows.phase == rows.Phase.BUILDING and rows.get_child_count() == 0)
 	flow.state = Flow.GATES
+	await process_frame
+	BuildBudget.record(BuildBudget.FRAME_BUDGET_USEC)
+	var builders_before: int = int(BuildBudget.stats()["active_builders"])
+	world._process(0.0)
+	t.check("stage 2's contraptions yield when the shared frame budget is spent",
+		not world.contraptions.has(2) and ahead.unbuilt()
+		and int(BuildBudget.stats()["active_builders"]) == builders_before
+		and ahead.get_child_count() == 0)
 	var calls := 0
 	while world._building.has(2) and calls < 100:
+		await process_frame
 		world._process(0.0)
 		calls += 1
 	t.check("stage 2's contraptions add a device a frame, then join the cache",
@@ -141,10 +151,27 @@ func _run() -> void:
 	holder.add_child(probe)
 	probe.set_physics_process(false)
 	var after: Array = probe.world_shapes_in(around, true)
-	var next_shape: ConcavePolygonShape3D = second_ground.tiles[0].get_child(0).shape
+	var next_holder: CollisionShape3D = second_ground.tiles[0].get_child(0)
+	var next_shape: Shape3D = next_holder.shape
 	t.check("Rivet can see the new ground", after.any(func(item): return item[0] == next_shape))
 	t.check("Rivet ignores the old ground while it unloads", not after.any(func(item): return item[0] == first_shape))
-	t.eq("tile bounds match the collision faces", ShapeBounds.of(next_shape), ShapeBounds.vertices(next_shape.get_faces()))
+	var expected_bounds: AABB
+	if next_shape is HeightMapShape3D:
+		var hm := next_shape as HeightMapShape3D
+		var lo := INF
+		var hi := -INF
+		for v in hm.map_data:
+			if not is_nan(v):
+				lo = minf(lo, v)
+				hi = maxf(hi, v)
+		var sx := float(hm.map_width - 1)
+		var sz := float(hm.map_depth - 1)
+		expected_bounds = AABB(Vector3(-sx * 0.5, lo, -sz * 0.5), Vector3(sx, maxf(hi - lo, 0.001), sz))
+	else:
+		expected_bounds = ShapeBounds.vertices((next_shape as ConcavePolygonShape3D).get_faces())
+	t.eq("tile bounds match the collision heightfield", ShapeBounds.of(next_shape), expected_bounds)
+	var world_box: AABB = next_holder.transform * ShapeBounds.of(next_shape)
+	t.check("tile spans 160 m in world space", absf(world_box.size.x - 160.0) < 0.01 and absf(world_box.size.z - 160.0) < 0.01, str(world_box.size))
 	probe.free()
 	t.check("landing on stage 2 uses the ground built at the engage", terrain.park_ground(2) == second_ground)
 	t.check("landing on stage 2 starts no build of stage 3", terrain.park_ground(3) == null)

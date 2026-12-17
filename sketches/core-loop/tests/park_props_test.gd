@@ -171,14 +171,21 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 			names_unique = names_unique and not seen.has(view.name)
 			seen[view.name] = true
 	_t.check("each (mesh, LOD) has one view per vignette", names_unique)
-	# The far LOD of a vignette's props is one merged mesh (one draw), carrying every non-hero member.
+	# The far LOD of a spatial chunk's props is one merged mesh (one draw), carrying every non-hero member.
 	var far_ok := true
 	var far_tris_ok := true
 	var far_views := 0
+	var covered_non_hero := 0
+	var total_non_hero := list.filter(func(i: Dictionary) -> bool: return not i["litter"] and i["class"] != ParkProps.HERO).size()
 	for holder in built.get_children():
 		if holder.name == "Litter":
 			continue
-		var members := list.filter(func(i: Dictionary) -> bool: return not i["litter"] and "Vignette_" + String(i["vignette"]) == String(holder.name) and i["class"] != ParkProps.HERO)
+		var members := list.filter(func(i: Dictionary) -> bool:
+			if i["litter"] or i["class"] == ParkProps.HERO:
+				return false
+			var cell: Vector2i = ParkProps.prop_chunk(i["pos"] as Vector3)
+			return "Chunk_%d_%d" % [cell.x, cell.y] == String(holder.name))
+		covered_non_hero += members.size()
 		var far := holder.find_children("*", "GeometryInstance3D", false, false).filter(func(v: Node) -> bool: return v.get_meta("dress_lod", -1) == 2 and v.get_meta("dress_class", "") != ParkProps.HERO)
 		far_views += far.size()
 		far_ok = far_ok and far.size() == (1 if not members.is_empty() else 0) and not (far[0] is MultiMeshInstance3D if not far.is_empty() else false) \
@@ -189,7 +196,9 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 		if not far.is_empty():
 			var arrays: Array = ((far[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)
 			far_tris_ok = far_tris_ok and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 == want_tris
-	_t.check("each vignette's props share one merged LOD2 view carrying every member and its LOD2 triangles", far_ok and far_tris_ok and far_views > 0, "%d far views" % far_views)
+	_t.check("each chunk's props share one merged LOD2 view carrying every member and its LOD2 triangles",
+		far_ok and far_tris_ok and far_views > 0 and covered_non_hero == total_non_hero,
+		"%d far views, %d/%d non-hero members" % [far_views, covered_non_hero, total_non_hero])
 	built.free()
 	var low := ParkProps.build_nodes(list, kit, true)
 	var low_litter := low.get_node_or_null("Litter")
@@ -1260,7 +1269,27 @@ func _check_synthetic(file: Dictionary, kit: Dictionary, world: Dictionary) -> v
 	var c := ParkProps.context(world["map"], world["ground"], world["stage"])
 	var list := ParkProps.expand(big, kit, world["map"], world["ground"], c)
 	var built := ParkProps.build_nodes(list, kit)
-	_t.check("a %d-vignette file expands and builds" % SYNTHETIC_VIGNETTES, list.size() > SYNTHETIC_VIGNETTES and built.get_child_count() >= SYNTHETIC_VIGNETTES)
+	var want_chunks := {}
+	var want_non_litter := 0
+	var has_litter := false
+	for inst: Dictionary in list:
+		if inst["litter"]:
+			has_litter = true
+		else:
+			want_non_litter += 1
+			var cell: Vector2i = ParkProps.prop_chunk(inst["pos"] as Vector3)
+			want_chunks["Chunk_%d_%d" % [cell.x, cell.y]] = true
+	var want_holders := want_chunks.size() + (1 if has_litter else 0)
+	var built_props := 0
+	for holder in built.get_children():
+		if holder.name == "Litter":
+			continue
+		for view: Node in holder.get_children():
+			if int(view.get_meta("dress_lod", -1)) == 0:
+				built_props += int(view.get_meta("dress_count", 1))
+	_t.check("a %d-vignette file expands and builds" % SYNTHETIC_VIGNETTES,
+		list.size() > SYNTHETIC_VIGNETTES and built.get_child_count() == want_holders and built_props == want_non_litter,
+		"list=%d holders=%d/%d props=%d/%d" % [list.size(), built.get_child_count(), want_holders, built_props, want_non_litter])
 	built.free()
 
 

@@ -109,12 +109,12 @@ func _live() -> void:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
 		var waited := 0
-		while waited < 3000 and not (terrain.rows_ready(stage) and terrain.is_ready(stage) and game.flow.state_name() == "stage"):
+		var acts = game.world.activities
+		while waited < 3000 and not (terrain.rows_ready(stage) and terrain.is_ready(stage) and game.flow.state_name() == "stage" and acts.is_built()):
 			await process_frame
 			waited += 1
 		for i in 10:
 			await physics_frame
-		var acts = game.world.activities
 		# Seated by now through the game's own ticks; one more watch from far off seats any that waited.
 		for p in acts.plates:
 			acts._watch_plate(p, FAR)

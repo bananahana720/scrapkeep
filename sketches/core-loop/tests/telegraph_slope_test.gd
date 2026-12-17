@@ -23,11 +23,9 @@ func _initialize() -> void:
 
 func _drawn_gap(painter, lane, z: float) -> float:
 	var gap := -INF
-	for layer in painter._layers:
-		var mi: MeshInstance3D = painter._layers[layer]
-		if mi.mesh == null:
-			continue
-		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var layers: Dictionary = painter.drawn_layers()
+	for layer in layers:
+		var verts: PackedVector3Array = layers[layer]["vertices"]
 		for v in verts:
 			if absf(v.z - z) <= 1.0:
 				var top := _contained_top(lane, v.z)

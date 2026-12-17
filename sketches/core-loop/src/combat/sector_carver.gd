@@ -140,59 +140,92 @@ static func closest_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> 
 static func _clip_faces(faces: Array, at: Vector3, normal: Vector3) -> Array:
 	var clipped: Array = []
 	var rim: Array = []
-	for face in faces:
+	for face: Array in faces:
+		var n := face.size()
 		var polygon: Array = []
-		for i in face.size():
-			var a: Vector3 = face[i]
-			var b: Vector3 = face[(i + 1) % face.size()]
-			var da := (a - at).dot(normal)
+		var a: Vector3 = face[0]
+		var da := (a - at).dot(normal)
+		if absf(da) <= 0.0001:
+			da = 0.0
+		for i in n:
+			var b: Vector3 = face[i + 1 if i + 1 < n else 0]
 			var db := (b - at).dot(normal)
-			da = 0.0 if absf(da) <= 0.0001 else da
-			db = 0.0 if absf(db) <= 0.0001 else db
+			if absf(db) <= 0.0001:
+				db = 0.0
 			if da <= 0.0:
 				polygon.append(a)
 			if (da <= 0.0) != (db <= 0.0):
 				var cross := a.lerp(b, da / (da - db))
 				polygon.append(cross)
-				if not rim.any(func(v): return v.is_equal_approx(cross)):
+				var seen := false
+				for rv: Vector3 in rim:
+					if rv.is_equal_approx(cross):
+						seen = true
+						break
+				if not seen:
 					rim.append(cross)
+			a = b
+			da = db
 		var boundary: Array = []
-		for vertex in polygon:
+		for vertex: Vector3 in polygon:
 			if boundary.is_empty() or not (boundary.back() as Vector3).is_equal_approx(vertex):
 				boundary.append(vertex)
 		if boundary.size() > 1 and (boundary[0] as Vector3).is_equal_approx(boundary.back()):
 			boundary.pop_back()
 		if boundary.size() >= 3:
 			clipped.append(boundary)
-	if rim.size() >= 3:
+	var rn := rim.size()
+	if rn >= 3:
 		var centre := Vector3.ZERO
-		for v in rim:
-			centre += v
-		centre /= rim.size()
-		var u: Vector3 = (rim[0] - centre).normalized()
+		for rv: Vector3 in rim:
+			centre += rv
+		centre /= rn
+		var u: Vector3 = ((rim[0] as Vector3) - centre).normalized()
 		var v := normal.cross(u)
-		rim.sort_custom(func(a, b): return atan2((a - centre).dot(v), (a - centre).dot(u)) < atan2((b - centre).dot(v), (b - centre).dot(u)))
+		var angs := PackedFloat64Array()
+		angs.resize(rn)
+		for i in rn:
+			var rel: Vector3 = (rim[i] as Vector3) - centre
+			angs[i] = atan2(rel.dot(v), rel.dot(u))
+		for i in range(1, rn):
+			var kv: Vector3 = rim[i]
+			var ka := angs[i]
+			var j := i - 1
+			while j >= 0 and ka < angs[j]:
+				rim[j + 1] = rim[j]
+				angs[j + 1] = angs[j]
+				j -= 1
+			rim[j + 1] = kv
+			angs[j + 1] = ka
 		clipped.append(rim)
 	return clipped
 
 
 static func commit_cell(polygon: Array, up: Vector3, half_height: float) -> Dictionary:
-	var top: Array = polygon.map(func(v): return v + up * half_height)
-	var bottom: Array = polygon.map(func(v): return v - up * half_height)
+	var n := polygon.size()
+	var shift := up * half_height
+	var top: Array = []
+	var bottom: Array = []
+	top.resize(n)
+	bottom.resize(n)
 	var centre := Vector3.ZERO
-	for v in polygon:
+	for i in n:
+		var v: Vector3 = polygon[i]
+		top[i] = v + shift
+		bottom[i] = v - shift
 		centre += v
-	centre /= polygon.size()
+	centre /= n
 	var faces: Array = [top, bottom]
-	for i in polygon.size():
-		var j: int = (i + 1) % polygon.size()
+	for i in n:
+		var j: int = i + 1 if i + 1 < n else 0
 		faces.append([top[i], top[j], bottom[j], bottom[i]])
 	var planes: Array = []
-	for face in faces:
-		var normal: Vector3 = ((face[1] as Vector3) - face[0]).cross((face[2] as Vector3) - face[0]).normalized()
-		if normal.dot(centre - (face[0] as Vector3)) > 0.0:
+	for face: Array in faces:
+		var f0: Vector3 = face[0]
+		var normal: Vector3 = ((face[1] as Vector3) - f0).cross((face[2] as Vector3) - f0).normalized()
+		if normal.dot(centre - f0) > 0.0:
 			normal = -normal
-		planes.append({"at": face[0], "normal": normal, "terrain": false})
+		planes.append({"at": f0, "normal": normal, "terrain": false})
 	return _pack_cell(faces, planes)
 
 
@@ -228,16 +261,15 @@ static func sector_cells(spec: Dictionary) -> Dictionary:
 
 static func _pack_cell(faces: Array, planes: Array) -> Dictionary:
 	var unique := {}
-	for face in faces:
-		for vertex in face:
-			unique[vertex] = true
-	var vertices: Array = unique.keys()
 	var bounds := AABB()
-	if not vertices.is_empty():
-		bounds = AABB(vertices[0], Vector3.ZERO)
-		for vertex in vertices:
-			bounds = bounds.expand(vertex)
-	return {"faces": faces, "planes": planes, "vertices": vertices, "bounds": bounds}
+	var first := true
+	for face: Array in faces:
+		for vertex: Vector3 in face:
+			if not unique.has(vertex):
+				unique[vertex] = true
+				bounds = AABB(vertex, Vector3.ZERO) if first else bounds.expand(vertex)
+				first = false
+	return {"faces": faces, "planes": planes, "vertices": unique.keys(), "bounds": bounds}
 
 
 static func _bounds_distance(bounds: AABB, plane: Dictionary) -> Vector2:
@@ -254,10 +286,14 @@ static func _extent(cell: Dictionary, plane: Dictionary) -> Vector2:
 		return interval
 	var low := INF
 	var high := -INF
-	for vertex in cell["vertices"]:
-		var distance: float = (vertex - plane["at"]).dot(plane["normal"])
-		low = minf(low, distance)
-		high = maxf(high, distance)
+	var at: Vector3 = plane["at"]
+	var normal: Vector3 = plane["normal"]
+	for vertex: Vector3 in cell["vertices"]:
+		var distance := (vertex - at).dot(normal)
+		if distance < low:
+			low = distance
+		if distance > high:
+			high = distance
 	return Vector2(low, high)
 
 
@@ -278,12 +314,13 @@ static func _clip_cell(cell: Dictionary, plane: Dictionary) -> Dictionary:
 
 static func subtract_shadow(cell: Dictionary, shadow: Array, hull_boundary := false) -> Array:
 	var planes: Array = shadow if hull_boundary else [shadow.back()] + shadow.slice(0, shadow.size() - 1)
-	for plane in planes:
+	for plane: Dictionary in planes:
 		if (not hull_boundary or not plane.get("solid", false)) and (_bounds_distance(cell["bounds"], plane).x >= -0.0001 or _all_outside(cell["vertices"], plane)):
 			return [cell]
 	var lit: Array = []
 	var remaining := cell
-	for index in planes.size():
+	var pcount := planes.size()
+	for index in pcount:
 		var plane: Dictionary = planes[index]
 		var solid: bool = hull_boundary and bool(plane.get("solid", false))
 		if not solid:
@@ -295,7 +332,7 @@ static func subtract_shadow(cell: Dictionary, shadow: Array, hull_boundary := fa
 		var outside := _clip_cell(remaining, {"at": plane["at"], "normal": -plane["normal"], "terrain": true, "solid": solid})
 		if not (outside["faces"] as Array).is_empty():
 			lit.append(outside)
-		if not hull_boundary and _rest_inside(remaining, plane, planes.slice(index + 1)):
+		if not hull_boundary and _rest_inside(remaining, plane, planes, index + 1):
 			return lit
 		remaining = _clip_cell(remaining, {"at": plane["at"], "normal": plane["normal"], "terrain": true, "solid": solid})
 		if (remaining["faces"] as Array).is_empty():
@@ -314,29 +351,34 @@ static func _all_outside(vertices: Array, plane: Dictionary) -> bool:
 	return true
 
 
-static func _rest_inside(cell: Dictionary, plane: Dictionary, later: Array) -> bool:
+static func _rest_inside(cell: Dictionary, plane: Dictionary, later: Array, start_idx := 0) -> bool:
 	var at: Vector3 = plane["at"]
 	var normal: Vector3 = plane["normal"]
 	var corners: Array = []
 	var deep: Array = []
-	for face in cell["faces"]:
+	for face: Array in cell["faces"]:
 		var count: int = face.size()
+		var a: Vector3 = face[0]
+		var da := (a - at).dot(normal)
+		if absf(da) <= 0.0001:
+			da = 0.0
 		for i in count:
-			var a: Vector3 = face[i]
-			var b: Vector3 = face[(i + 1) % count]
-			var da := (a - at).dot(normal)
+			var b: Vector3 = face[i + 1 if i + 1 < count else 0]
 			var db := (b - at).dot(normal)
-			da = 0.0 if absf(da) <= 0.0001 else da
-			db = 0.0 if absf(db) <= 0.0001 else db
+			if absf(db) <= 0.0001:
+				db = 0.0
 			if da <= 0.0:
 				corners.append(a)
 				if da < -REST_DEPTH:
 					deep.append(a)
 			if (da <= 0.0) != (db <= 0.0):
 				corners.append(a.lerp(b, da / (da - db)))
+			a = b
+			da = db
 	if deep.is_empty():
 		return false
-	for next: Dictionary in later:
+	for idx in range(start_idx, later.size()):
+		var next: Dictionary = later[idx]
 		var next_at: Vector3 = next["at"]
 		var next_normal: Vector3 = next["normal"]
 		for v: Vector3 in corners:
@@ -504,6 +546,8 @@ static func collider_faces(shape: Shape3D) -> Array:
 			out.append([rim_b[0], rim_b[i + 1], rim_b[i]])
 		_cyl_faces[key] = out
 		return out
+	if shape is HeightMapShape3D:
+		return _heightmap_local_faces(shape as HeightMapShape3D)
 	var triangles := PackedVector3Array()
 	if shape is ConcavePolygonShape3D:
 		triangles = shape.get_faces()
@@ -512,6 +556,116 @@ static func collider_faces(shape: Shape3D) -> Array:
 	var faces: Array = []
 	for i in range(0, triangles.size(), 3):
 		faces.append([triangles[i], triangles[i + 1], triangles[i + 2]])
+	return faces
+
+
+static func _heightmap_local_faces(shape: HeightMapShape3D) -> Array:
+	var w: int = shape.map_width
+	var d: int = shape.map_depth
+	if w < 2 or d < 2:
+		return []
+	var data: PackedFloat32Array = shape.map_data
+	if data.size() < w * d:
+		return []
+	var ox := -0.5 * float(w - 1)
+	var oz := -0.5 * float(d - 1)
+	var faces: Array = []
+	for j in d - 1:
+		var z0 := oz + float(j)
+		var z1 := z0 + 1.0
+		var row0 := j * w
+		var row1 := row0 + w
+		for i in w - 1:
+			var ha := data[row0 + i]
+			var hb := data[row0 + i + 1]
+			var hc := data[row1 + i]
+			var hd := data[row1 + i + 1]
+			if is_nan(ha) or is_nan(hb) or is_nan(hc) or is_nan(hd):
+				continue
+			var x0 := ox + float(i)
+			var x1 := x0 + 1.0
+			var va := Vector3(x0, ha, z0)
+			var vb := Vector3(x1, hb, z0)
+			var vc := Vector3(x0, hc, z1)
+			var vd := Vector3(x1, hd, z1)
+			faces.append([va, vb, vc])
+			faces.append([vb, vd, vc])
+	return faces
+
+
+static func heightmap_faces_in(shape: HeightMapShape3D, xf: Transform3D, query: AABB) -> Array:
+	var w: int = shape.map_width
+	var d: int = shape.map_depth
+	if w < 2 or d < 2 or absf(xf.basis.determinant()) < 1e-12:
+		return []
+	var data: PackedFloat32Array = shape.map_data
+	if data.size() < w * d:
+		return []
+	var local_box: AABB = xf.affine_inverse() * query
+	var ox := -0.5 * float(w - 1)
+	var oz := -0.5 * float(d - 1)
+	var i0 := maxi(0, floori(local_box.position.x - ox))
+	var i1 := mini(w - 2, floori(local_box.end.x - ox))
+	var j0 := maxi(0, floori(local_box.position.z - oz))
+	var j1 := mini(d - 2, floori(local_box.end.z - oz))
+	if i0 > i1 or j0 > j1:
+		return []
+	var ly0 := local_box.position.y
+	var ly1 := local_box.end.y
+	var qx0 := query.position.x
+	var qy0 := query.position.y
+	var qz0 := query.position.z
+	var qx1 := query.end.x
+	var qy1 := query.end.y
+	var qz1 := query.end.z
+	var cols := i1 - i0 + 2
+	var rows := j1 - j0 + 2
+	var verts := PackedVector3Array()
+	verts.resize(cols * rows)
+	var ok := PackedByteArray()
+	ok.resize(cols * rows)
+	var lo_h := INF
+	var hi_h := -INF
+	for r in rows:
+		var gj := j0 + r
+		var lz := oz + float(gj)
+		var src := gj * w + i0
+		var dst := r * cols
+		for c in cols:
+			var h := data[src + c]
+			if is_nan(h):
+				continue
+			ok[dst + c] = 1
+			if h < lo_h:
+				lo_h = h
+			if h > hi_h:
+				hi_h = h
+			verts[dst + c] = xf * Vector3(ox + float(i0 + c), h, lz)
+	if lo_h > ly1 or hi_h < ly0:
+		return []
+	var faces: Array = []
+	for r in rows - 1:
+		var row0 := r * cols
+		var row1 := row0 + cols
+		for c in cols - 1:
+			var a := row0 + c
+			var b := a + 1
+			var cc := row1 + c
+			var dd := cc + 1
+			if ok[a] == 0 or ok[b] == 0 or ok[cc] == 0 or ok[dd] == 0:
+				continue
+			var va := verts[a]
+			var vb := verts[b]
+			var vc := verts[cc]
+			var vd := verts[dd]
+			if maxf(maxf(va.x, vb.x), vc.x) > qx0 and minf(minf(va.x, vb.x), vc.x) < qx1 \
+					and maxf(maxf(va.y, vb.y), vc.y) > qy0 and minf(minf(va.y, vb.y), vc.y) < qy1 \
+					and maxf(maxf(va.z, vb.z), vc.z) > qz0 and minf(minf(va.z, vb.z), vc.z) < qz1:
+				faces.append([va, vb, vc])
+			if maxf(maxf(vb.x, vd.x), vc.x) > qx0 and minf(minf(vb.x, vd.x), vc.x) < qx1 \
+					and maxf(maxf(vb.y, vd.y), vc.y) > qy0 and minf(minf(vb.y, vd.y), vc.y) < qy1 \
+					and maxf(maxf(vb.z, vd.z), vc.z) > qz0 and minf(minf(vb.z, vd.z), vc.z) < qz1:
+				faces.append([vb, vd, vc])
 	return faces
 
 
@@ -565,7 +719,11 @@ static func cuts(origin: Vector3, faces: Array, cells: Array, shadows: Array, hu
 
 static func cell_cuts(cut_list: Array, cell: Dictionary) -> Array:
 	var bounds: AABB = cell["bounds"]
-	return cut_list.filter(func(cut): return (cut[5] as AABB).intersects(bounds))
+	var out: Array = []
+	for cut: Array in cut_list:
+		if (cut[5] as AABB).intersects(bounds):
+			out.append(cut)
+	return out
 
 
 func shade_cell(origin: Vector3, cut_list: Array, parts: Array) -> Array:

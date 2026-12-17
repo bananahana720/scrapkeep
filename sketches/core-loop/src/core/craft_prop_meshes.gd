@@ -88,6 +88,15 @@ static func cached_mesh(key: String, builder: Callable) -> ArrayMesh:
 	return mesh
 
 
+static func has_cached_mesh(key: String) -> bool:
+	return _mesh_cache.has(key)
+
+
+static func put_cached_mesh(key: String, mesh: ArrayMesh) -> void:
+	if mesh != null and not _mesh_cache.has(key):
+		_mesh_cache[key] = mesh
+
+
 static func cached_material(key: String, builder: Callable) -> Material:
 	if _mat_cache.has(key):
 		return _mat_cache[key]

@@ -2026,26 +2026,45 @@ func warm_canvas() -> void:
 		_frame.warm_now()
 
 
+static func warm_views_part(part: int) -> Array[Node3D]:
+	match part:
+		0:
+			return [
+				_make_warm_emitter(_flecks_material(), _box(Vector3(0.12, 0.12, 0.55)), FLECKS, 0.35, "add", false),
+				_make_warm_emitter(_embers_material(), _ball(0.16), EMBERS, 0.9, "add", false),
+				_make_warm_emitter(_carve_material(), _box(Vector3(0.05, 0.05, 0.4)), CARVE, 0.28, "add", false),
+			]
+		1:
+			var rim_mesh := SphereMesh.new()
+			rim_mesh.radius = 1.08
+			rim_mesh.height = 2.16
+			rim_mesh.radial_segments = 24
+			rim_mesh.rings = 12
+			var rim_view := MeshInstance3D.new()
+			rim_view.mesh = rim_mesh
+			rim_view.material_override = _rim_material()
+			rim_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			return [
+				_make_warm_emitter(_column_material(), _box(Vector3(0.07, 0.6, 0.07)), COLUMN, 0.8, "add", true),
+				_make_warm_emitter(_boon_material(), _box(Vector3.ONE * 0.16), BOON, 0.3, "add", true),
+				rim_view,
+			]
+		2:
+			return [
+				Vanes.warm_view(),
+			]
+		3:
+			return [
+				Relay.warm_view(),
+			]
+	return []
+
+
 static func warm_views() -> Array[Node3D]:
-	var rim_mesh := SphereMesh.new()
-	rim_mesh.radius = 1.08
-	rim_mesh.height = 2.16
-	rim_mesh.radial_segments = 24
-	rim_mesh.rings = 12
-	var rim_view := MeshInstance3D.new()
-	rim_view.mesh = rim_mesh
-	rim_view.material_override = _rim_material()
-	rim_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return [
-		_make_warm_emitter(_flecks_material(), _box(Vector3(0.12, 0.12, 0.55)), FLECKS, 0.35, "add", false),
-		_make_warm_emitter(_embers_material(), _ball(0.16), EMBERS, 0.9, "add", false),
-		_make_warm_emitter(_carve_material(), _box(Vector3(0.05, 0.05, 0.4)), CARVE, 0.28, "add", false),
-		_make_warm_emitter(_column_material(), _box(Vector3(0.07, 0.6, 0.07)), COLUMN, 0.8, "add", true),
-		_make_warm_emitter(_boon_material(), _box(Vector3.ONE * 0.16), BOON, 0.3, "add", true),
-		rim_view,
-		Vanes.warm_view(),
-		Relay.warm_view(),
-	]
+	var out: Array[Node3D] = []
+	for part in 4:
+		out.append_array(warm_views_part(part))
+	return out
 
 
 static func _boon_material() -> ParticleProcessMaterial:
