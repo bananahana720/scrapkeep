@@ -209,8 +209,10 @@ var _ace_lpf_state := {}
 var _ace_shots_player: AudioStreamPlayer
 var _ace_shots_pb: AudioStreamPlaybackPolyphonic
 var _ace_shot_voices := {}
-# The device time the live path has rendered the music up to; -1 until the live path anchors it.
+# The device time the live path counts its frames from, and the frames it has rendered since; the
+# time is -1 until the live path anchors it.
 var _ace_native_usec := -1
+var _ace_native_frames := 0
 # A test's stand-in for the audio device's clock, in microseconds; -1 when a real device plays.
 var _stand_in_usec := -1
 var _ace_stinger_primed := false
@@ -1094,6 +1096,13 @@ const KEEPALIVE_SLEEP_MS := 20
 const KEEPALIVE_STALL_USEC := 36000
 const PRE_DRAW_STALL_USEC := 36000
 const NODE_ADD_STALL_USEC := 36000
+# The live path catches the music up with the device in chunks, as far as LIVE_REACH_FRAMES behind;
+# past that it drops the rest and puts the band's players back at the band's place.
+const LIVE_CHUNK_FRAMES := 16384
+const LIVE_REACH_FRAMES := Harmony.RATE * 4
+# The stinger and landmark rings take only a live pump's newest frames: the older frames of a longer
+# pump were due while the frame stalled.
+const LIVE_RING_FRAMES := 4096
 var _pump_mutex := Mutex.new()
 var _keepalive_thread: Thread
 var _keepalive_stop := false
@@ -1382,6 +1391,7 @@ func stand_in_device() -> void:
 	live_output = true
 	_stand_in_usec = 0
 	_ace_native_usec = _stand_in_usec
+	_ace_native_frames = 0
 	if ace != null:
 		ace.native_mode = true
 	if sound_ready and _music_pb == null:
@@ -1470,6 +1480,19 @@ func _stop_ace_native() -> void:
 	_ace_native_usec = -1
 	_ace_stinger_primed = false
 	_ace_landmark_primed = false
+
+
+# Puts every band player back at its voice's place, after a stall the music could not catch up with.
+func _seek_ace_native() -> void:
+	var seeks: Array = []
+	for v: AceSequencer.Voice in ace.voices + ace.fading:
+		var p: AudioStreamPlayer = _ace_players.get(v.get_instance_id())
+		if p != null and p.playing:
+			seeks.append([p, _ace_stream_seconds(v)])
+	AudioServer.lock()
+	for item in seeks:
+		(item[0] as AudioStreamPlayer).seek(float(item[1]))
+	AudioServer.unlock()
 
 
 # A band voice's place in its own stream, wrapped as its looping Ogg wraps: from its loop offset, or
@@ -1608,13 +1631,22 @@ func _pump(virtual_frames := -1) -> void:
 		var now_usec := _device_usec()
 		if _ace_native_usec < 0:
 			_ace_native_usec = now_usec
-		var elapsed_usec := now_usec - _ace_native_usec
-		var frames := clampi(int(elapsed_usec * Harmony.RATE / 1000000), 0, 16384)
+			_ace_native_frames = 0
+		var due := int((now_usec - _ace_native_usec) * Harmony.RATE / 1000000) - _ace_native_frames
+		var frames := mini(due, LIVE_REACH_FRAMES)
+		var beyond := frames < due
+		if beyond:
+			_ace_native_usec = now_usec
+			_ace_native_frames = 0
+		else:
+			_ace_native_frames += maxi(frames, 0)
 		if frames > 0:
-			_ace_native_usec += int(frames * 1000000 / Harmony.RATE)
-			if now_usec - _ace_native_usec > 250000:
-				_ace_native_usec = now_usec
-			_render_step(frames, true)
+			var heard := mini(frames, LIVE_RING_FRAMES)
+			var quiet := frames - heard
+			while quiet > 0:
+				_render_step(mini(quiet, LIVE_CHUNK_FRAMES), true)
+				quiet -= LIVE_CHUNK_FRAMES
+			_render_step(heard, true)
 			if _stinger_pb != null:
 				if engine.stingers_live():
 					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < 512:
@@ -1636,6 +1668,8 @@ func _pump(virtual_frames := -1) -> void:
 				else:
 					_ace_landmark_primed = false
 		_sync_ace_native()
+		if beyond:
+			_seek_ace_native()
 		_stage_warm_pumps = 0
 		_last_pumped_frames = 0
 		_last_pump_usec = now_usec
