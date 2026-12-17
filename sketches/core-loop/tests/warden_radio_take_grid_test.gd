@@ -57,9 +57,8 @@ func _engage(hz: int, record: String) -> void:
 	var stage_pack: String = audio.music_state()["pack"]
 	var frame := int(44100.0 / hz)
 	_pump(audio, frame, roundi(44100.0 * 3.3))
-	var ace = audio.ace
-	t.check("%s: the record plays with sections of its own" % label, audio.radio_play(record, record, false) and not ace.flat and audio.music_state()["pack"] != stage_pack,
-		"pack %s, flat %s" % [audio.music_state()["pack"], ace.flat])
+	t.check("%s: the record plays with sections of its own" % label, audio.radio_play(record, record, false) and not audio.ace.flat and audio.music_state()["pack"] != stage_pack,
+		"pack %s, flat %s" % [audio.music_state()["pack"], audio.ace.flat])
 	_pump(audio, frame, roundi(44100.0 * 2.0))
 	engine.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String):
 		if reason == "":
@@ -67,6 +66,7 @@ func _engage(hz: int, record: String) -> void:
 	game.events.warden_engaged.emit(1)
 	audio.advance_music(0)
 	_pump(audio, frame, roundi(44100.0 * 4.0))
+	var ace = audio.ace
 	t.check("%s: the stage's band has pivoted into the fight at 129 BPM" % label,
 		audio.radio_hold == "" and audio.music_state()["pack"] == stage_pack and ace.mode == "warden"
 			and ace.section not in ["", "calm", "travel", "pivot"] and absf(60.0 * 44100.0 / ace.grid_beat - 129.0) < 0.5,
