@@ -54,7 +54,7 @@ func _flat_run(label: String, loop: String) -> void:
 		game.build.sync_curses()
 		stage = 2
 	elif loop == "secret-dig-dub":
-		game.presentation.audio._remixes = {"2-2": loop}
+		game.presentation.audio.set_remixes({"2-2": loop})
 		stage = _stage_in(game, "2-2")
 	var heard := await _journey(game, stage)
 	print("JOURNEY %s: %s" % [label, heard.text])

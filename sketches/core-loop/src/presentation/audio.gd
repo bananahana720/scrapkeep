@@ -3882,6 +3882,11 @@ func new_run_tunes() -> void:
 		_log_cue(["tune_remixes", ",".join(_remixes.values()), "run", engine.clock, 1.0])
 
 
+# The run's rolled remixes, keyed by the slot each one replaces.
+func set_remixes(rolled: Dictionary) -> void:
+	_remixes = rolled.duplicate()
+
+
 func level_tune(stage: int, fight := false) -> String:
 	var top := "" if fight else TuneMoments.top(_moments, tune_available)
 	if top != "":
