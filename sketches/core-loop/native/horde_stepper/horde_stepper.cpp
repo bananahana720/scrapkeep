@@ -252,6 +252,7 @@ struct HordeStepperNative {
 	// Flat 256-bucket spatial hash
 	int32_t cell_head[HASH_BUCKETS];
 	std::vector<int32_t> cell_next, cell_cx, cell_cz;
+	bool snap_valid = false;
 
 	// Cached analytic terrain heightfield (exact match to terrain.gd:532-550)
 	bool has_hf = false;
@@ -422,7 +423,12 @@ struct HordeStepperNative {
 		std::memset(cell_head, -1, sizeof(cell_head));
 		for (int32_t i = 0; i < n; ++i) {
 			int32_t f = flags[i];
-			if ((f & FLAG_ALIVE) == 0 || (f & FLAG_FROZEN) != 0) continue;
+			if ((f & FLAG_ALIVE) == 0 || (f & FLAG_FROZEN) != 0) {
+				snap_x[i] = pos_x[i];
+				snap_y[i] = pos_y[i];
+				snap_z[i] = pos_z[i];
+				continue;
+			}
 			if ((f & FLAG_BATCHED) == 0) {
 				GDExtensionObjectPtr obj = g_api.object_from_id(node_id[i]);
 				if (obj) {
@@ -448,6 +454,7 @@ struct HordeStepperNative {
 			cell_next[i] = cell_head[h];
 			cell_head[h] = i;
 		}
+		snap_valid = true;
 	}
 
 	inline void pack_approach(int32_t i, float dx, float dz, float speed, float &ox_out, float &oz_out) const {
@@ -688,6 +695,7 @@ struct HordeStepperNative {
 			const GDPackedArray &sw_data_arr,
 			const GDPackedArray &b_strides_arr, GDArray &batch_bufs_arr) {
 		events.clear();
+		snap_valid = false;
 		if (n <= 0 || !has_hf) return;
 		ensure_capacity(n);
 
@@ -1234,7 +1242,22 @@ static void call_set_slot_target(void *, GDExtensionClassInstancePtr p_inst,
 	r_err->error = GDEXTENSION_CALL_OK;
 }
 
-// Method 5: read_slot_flush(idx) -> PackedFloat64Array (18 doubles, empty if clean)
+// Method 4d: set_slot_flags(idx, flags)
+static void call_set_slot_flags(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr /*r_ret*/, GDExtensionCallError *r_err) {
+	if (argc != 2) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t idx = 0, fl = 0;
+	g_api.from_var_int(&idx, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	g_api.from_var_int(&fl, const_cast<GDExtensionVariantPtr>(p_args[1]));
+	if (idx >= 0 && idx < self->cap) {
+		self->flags[idx] = static_cast<int32_t>(fl);
+	}
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 5: read_slot_flush(idx) -> PackedFloat64Array (19 doubles, empty if clean)
 static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
 		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
 		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
@@ -1245,7 +1268,7 @@ static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
 	GDPackedArray out;
 	g_api.ctor_pf64_default(&out, nullptr);
 	if (idx >= 0 && idx < self->cap && (self->clock_dirty[idx] || self->flash_dirty[idx])) {
-		builtin_resize(g_api.pf64_resize, &out, 18);
+		builtin_resize(g_api.pf64_resize, &out, 19);
 		double *p = g_api.pf64_index(&out, 0);
 		p[0]  = static_cast<double>(self->last_tick[idx]);
 		p[1]  = self->pending_acc[idx];
@@ -1265,6 +1288,7 @@ static void call_read_slot_flush(void *, GDExtensionClassInstancePtr p_inst,
 		p[15] = static_cast<double>(self->pos_z[idx]);
 		p[16] = self->last_elapsed[idx];
 		p[17] = static_cast<double>(self->wing_state[idx]);
+		p[18] = static_cast<double>(self->yaw[idx]);
 		self->pending_acc[idx] = 0.0;
 		self->bait_acc[idx] = 0.0;
 		self->clock_dirty[idx] = 0;
@@ -1324,6 +1348,35 @@ static void call_read_positions(void *, GDExtensionClassInstancePtr p_inst,
 			p[i * 3]     = self->pos_x[i];
 			p[i * 3 + 1] = self->pos_y[i];
 			p[i * 3 + 2] = self->pos_z[i];
+		}
+	}
+	g_api.to_var_pfa(r_ret, &out);
+	g_api.dtor_pfa(&out);
+	r_err->error = GDEXTENSION_CALL_OK;
+}
+
+// Method 7b: read_snap_positions(count) -> PackedFloat32Array (3 * count: pre-step snap x,y,z)
+static void call_read_snap_positions(void *, GDExtensionClassInstancePtr p_inst,
+		const GDExtensionConstVariantPtr *p_args, GDExtensionInt argc,
+		GDExtensionVariantPtr r_ret, GDExtensionCallError *r_err) {
+	if (argc != 1) { r_err->error = GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS; return; }
+	auto *self = reinterpret_cast<HordeStepperNative *>(p_inst);
+	int64_t count = 0;
+	g_api.from_var_int(&count, const_cast<GDExtensionVariantPtr>(p_args[0]));
+	if (count > self->cap) count = self->cap;
+	if (count < 0) count = 0;
+	GDPackedArray out;
+	g_api.ctor_pfa_default(&out, nullptr);
+	if (count > 0) {
+		builtin_resize(g_api.pfa_resize, &out, count * 3);
+		float *p = g_api.pfa_index(&out, 0);
+		const auto &sx = self->snap_valid ? self->snap_x : self->pos_x;
+		const auto &sy = self->snap_valid ? self->snap_y : self->pos_y;
+		const auto &sz = self->snap_valid ? self->snap_z : self->pos_z;
+		for (int64_t i = 0; i < count; ++i) {
+			p[i * 3]     = sx[i];
+			p[i * 3 + 1] = sy[i];
+			p[i * 3 + 2] = sz[i];
 		}
 	}
 	g_api.to_var_pfa(r_ret, &out);
@@ -1507,6 +1560,11 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 		GDEXTENSION_VARIANT_TYPE_FLOAT,
 	}, GDEXTENSION_VARIANT_TYPE_NIL);
 
+	reg_method("set_slot_flags", call_set_slot_flags, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_NIL);
+
 	reg_method("read_slot_flush", call_read_slot_flush, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
@@ -1516,6 +1574,10 @@ static void initialize_level(void * /*userdata*/, GDExtensionInitializationLevel
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
 
 	reg_method("read_positions", call_read_positions, {
+		GDEXTENSION_VARIANT_TYPE_INT,
+	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
+
+	reg_method("read_snap_positions", call_read_snap_positions, {
 		GDEXTENSION_VARIANT_TYPE_INT,
 	}, GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY);
 
