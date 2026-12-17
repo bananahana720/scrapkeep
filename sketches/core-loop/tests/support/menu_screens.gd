@@ -254,6 +254,7 @@ func push(action: String) -> void:
 # One arrow key, pressed then released, through the same path with the game reading keys as it does
 # in play (test_mode off for the press), so a page that swallows the key keeps focus where it was.
 func press_arrow(action: String) -> void:
+	var was: bool = game.test_mode
 	game.test_mode = false
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
@@ -262,7 +263,7 @@ func press_arrow(action: String) -> void:
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
-	game.test_mode = true
+	game.test_mode = was
 
 
 # Controls in `all` that the stick never takes focus to when `start` has focus and every control

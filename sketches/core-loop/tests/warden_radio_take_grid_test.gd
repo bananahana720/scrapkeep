@@ -6,13 +6,14 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A radio record that is not pinned gives the music back when the Warden engages. The stage's
-# band then takes the fight on its own bar grid, whichever record was on: a flat loop or one
-# with sections of its own (the title theme, a Warden take, a boss anthem). The engine's phrase
-# commits, which change the band's layers, land on the band's bar lines through the fight.
+# band then takes the fight on its own bar grid, whichever record was on: one with sections of
+# its own (the title theme, a Warden take) or one flat loop (a boss's fight music). The engine's
+# phrase commits, which change the band's layers, land on the band's bar lines through the fight.
 #
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves timing, never how it sounds. Each record boots a
-# game per rate, so the boss anthem runs as its own slice, warden_radio_boss_take_grid_test.gd.
+# game per rate, so the boss's fight music runs as its own slice,
+# warden_radio_boss_take_grid_test.gd.
 
 const MAX_OFF_BAR_MS := 5.0
 
@@ -20,8 +21,9 @@ var t: T
 var _commits: Array[int] = []
 
 
-func _records() -> Array:
-	return ["title", "warden-1-2"]
+# Each record, with whether its pack is one flat loop (true) or has sections of its own (false).
+func _records() -> Dictionary:
+	return {"title": false, "warden-1-2": false}
 
 
 func _suite() -> String:
@@ -66,7 +68,9 @@ func _engage(hz: int, record: String) -> void:
 	var stage_pack: String = audio.music_state()["pack"]
 	var frame := int(44100.0 / hz)
 	_pump(audio, frame, roundi(44100.0 * 3.3))
-	t.check("%s: the record plays with sections of its own" % label, audio.radio_play(record, record, false) and not audio.ace.flat and audio.music_state()["pack"] != stage_pack,
+	var flat: bool = _records()[record]
+	t.check("%s: the record plays %s" % [label, "as a flat loop of its own" if flat else "with sections of its own"],
+		audio.radio_play(record, record, false) and audio.ace.flat == flat and audio.music_state()["pack"] != stage_pack,
 		"pack %s, flat %s" % [audio.music_state()["pack"], audio.ace.flat])
 	_pump(audio, frame, roundi(44100.0 * 2.0))
 	engine.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String):
