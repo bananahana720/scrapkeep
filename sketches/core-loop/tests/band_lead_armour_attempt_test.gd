@@ -32,8 +32,8 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Stage 1 peaks at 600 and ends at 150. Stage 2 starts whole at 150, and losing most of that
-# 150 strips the lead.
+# Stage 1 peaks at 600 and ends at 150, which strips its lead. Stage 2 starts whole at 150, and
+# losing most of that 150 strips the lead.
 func _new_stage() -> void:
 	var game := _boot()
 	var audio = game.presentation.audio
@@ -41,8 +41,10 @@ func _new_stage() -> void:
 	game.run.mass = 600.0
 	_pump(audio, phrase * 2)
 	game.run.mass = 150.0
+	_pump(audio, phrase * 2)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	_settle(game)
+	_whole_from_first_frame("a new stage entered at 150 after a 600 peak", game)
 	_pump(audio, phrase * 2)
 	_lead_plays("a new stage entered at 150 after a 600 peak", game)
 	game.run.mass = 40.0
@@ -71,6 +73,7 @@ func _stage_retry() -> void:
 	_lead_stripped("a stage attempt that lost most of its 600", game)
 	game.flow.retry_stage()
 	_settle(game)
+	_whole_from_first_frame("a stage retried after a 600 peak", game)
 	_pump(audio, phrase * 2)
 	t.check("a stage retry puts the run back at its 150 entrance", game.run.stage == 2 and is_equal_approx(game.run.mass, 150.0), "stage %d, mass %.1f" % [game.run.stage, game.run.mass])
 	_lead_plays("a stage retried after a 600 peak", game)
@@ -139,6 +142,14 @@ func _lead_stripped(label: String, game: Game) -> void:
 		"mass %.1f, armour %s, lead gain %.2f, live lead target %.3f" % [game.run.mass, ace.parameters.get("armour"), ace.parameter_gain("other"), _lead(ace)])
 
 
+# The band's first frame of a new attempt reads that attempt's own measure, before its first commit.
+func _whole_from_first_frame(label: String, game: Game) -> void:
+	var ace: Ace = game.presentation.audio.ace
+	t.check("%s: the band's first frame reads whole armour" % label,
+		float(ace.parameters.get("armour", 1.0)) >= 0.3 and ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001,
+		"mass %.1f, band armour %s, lead gain %.2f" % [game.run.mass, ace.parameters.get("armour"), ace.parameter_gain("other")])
+
+
 func _armour(audio) -> float:
 	return float(audio.engine.parameter_committed_values.get("armour", 1.0))
 
@@ -178,10 +189,12 @@ func _arena_after_stage_peak() -> void:
 	t.check("a stage that fell from 600 to 150 reads low armour", _armour(audio) < 0.3, "committed armour %s" % _armour(audio))
 	game.flow.enter_boss(Vector3.ZERO)
 	_settle(game)
+	_whole_from_first_frame("an arena entered at 150 after a 600 stage peak", game)
 	_pump(audio, phrase * 2)
 	t.check("an arena entered at 150 after a 600 stage peak does not strip the lead", _armour(audio) >= 0.3, "committed armour %s" % _armour(audio))
 	game.flow.retry_stage()
 	_settle(game)
+	_whole_from_first_frame("that arena retried at 150", game)
 	_pump(audio, phrase * 2)
 	t.check("that arena retried at 150 does not strip the lead", game.flow.in_arena and is_equal_approx(game.run.mass, 150.0) and _armour(audio) >= 0.3,
 		"in arena %s, mass %.1f, committed armour %s" % [game.flow.in_arena, game.run.mass, _armour(audio)])
