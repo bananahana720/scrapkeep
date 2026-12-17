@@ -1183,6 +1183,12 @@ test("nodeTestsForPaths: a music checker, its test or the pack table it reads ru
     "scripts/music-checks.test.mjs",
   ]);
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
+  for (const file of [
+    "tools/ace/package_phase_tracks.py",
+    "tools/ace/maker_mark.py",
+    "tools/ace/package_mark_test.py",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/music-checks.test.mjs"], file);
 });
 
 test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault check, other sketch paths do not", () => {

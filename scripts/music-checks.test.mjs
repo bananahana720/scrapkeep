@@ -41,6 +41,7 @@ describe("music checks", { concurrency: true }, () => {
     ["tempo grid", "tools/ace/grid_check_test.py", ["python"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
     ["whole-take repack", "tools/ace/package_phase_tracks_test.py", ["python"]],
+    ["maker mark", "tools/ace/package_mark_test.py", ["python", "ffmpeg"]],
   ]) {
     const skip =
       needs
