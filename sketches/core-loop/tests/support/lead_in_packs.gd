@@ -15,6 +15,7 @@ extends RefCounted
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 
 const CHIRP := "res://tests/fixtures/ace_stub/lead_in.ogg"
 const TREE := "ace_lead_in_stub"
@@ -32,6 +33,7 @@ static func install() -> void:
 	AceStub.install(TREE)
 	_clear(STAND_INS)
 	MusicRows.stand_in_dir = STAND_INS
+	PhaseMusic.reset_for_tests()
 	Ace.reset_for_tests()
 
 
@@ -40,6 +42,7 @@ static func uninstall() -> void:
 	_clear(STAND_INS)
 	MusicRows.stand_in_dir = ""
 	MusicRows.stem_dir = ""
+	PhaseMusic.reset_for_tests()
 	Ace.reset_for_tests()
 
 

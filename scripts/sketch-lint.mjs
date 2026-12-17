@@ -1202,7 +1202,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/park_props.gd:_material",
   "src/presentation/park_props.gd:_meshes",
   "src/presentation/park_props.gd:_stand_ins_lock",
-  "src/presentation/phase_music.gd:_on_disk",
   "src/presentation/pilot_antics.gd:reduced_motion",
   "src/presentation/recipe_props.gd:_pieces",
   "src/presentation/set_dressing.gd:_broken_rock",

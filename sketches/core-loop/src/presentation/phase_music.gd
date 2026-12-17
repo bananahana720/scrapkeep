@@ -44,6 +44,10 @@ static func available(id: String) -> bool:
 	return _on_disk[key]
 
 
+static func reset_for_tests() -> void:
+	_on_disk.clear()
+
+
 static func is_final(phase: int) -> bool:
 	return phase >= LAST_PHASE
 
