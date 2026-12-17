@@ -595,17 +595,17 @@ export function nodeSkipLines(tap) {
   return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
 }
 
-// The node tests' stage: its verdict through stage(), then through log() the failing lines of a failed run and
-// each skipped test with its reason. True when the run passed.
+// The node tests' stage: its verdict through stage(), then through log() each skipped test with its reason, pass
+// or fail, and the failing lines of a failed run. True when the run passed.
 export function reportNodeStage(node, nodeTests, { stage, log }) {
   const skipped = nodeSkipLines(node.stdout);
-  if (
-    !stage("node tests", node.status === 0, {
-      note: nodeTests.join(" "),
-      tests: nodeTests,
-      skipped: skipped.slice(1).map((line) => line.trim()),
-    })
-  ) {
+  const ok = stage("node tests", node.status === 0, {
+    note: nodeTests.join(" "),
+    tests: nodeTests,
+    skipped: skipped.slice(1).map((line) => line.trim()),
+  });
+  for (const line of skipped) log(line);
+  if (!ok)
     log(
       (node.stdout || "")
         .split("\n")
@@ -613,10 +613,7 @@ export function reportNodeStage(node, nodeTests, { stage, log }) {
         .slice(0, 40)
         .join("\n"),
     );
-    return false;
-  }
-  for (const line of skipped) log(line);
-  return true;
+  return ok;
 }
 
 export function checkLabels(source) {
