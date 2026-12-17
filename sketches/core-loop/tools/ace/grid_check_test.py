@@ -5,10 +5,12 @@ and a 16-bar take 0.5 or 1 percent off drifts past the limit and fails.
 A take at 2:3, 3:4, 4:5, 3:2, 4:3 or 5:4 of the stated tempo fails, though some of its lines fall on the stated
 grid, while a triplet feel stated at double its beat passes. A 2-bar take 3 percent fast never passes; noise,
 silence and a constant level fail for want of a pulse, and a 1-bar clip is too short to judge (no GPU)."""
+import os
 import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -80,10 +82,10 @@ def grid_check(y, stated_bpm):
 
 def run():
     cases = []
+    pool = ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1))  # each case is its own process
 
     def case(label, y, stated, ok):
-        code, verdict, tempo, said = grid_check(y, stated)
-        cases.append((label, ok(code, verdict, tempo, said), said))
+        cases.append((label, ok, pool.submit(grid_check, y, stated)))
 
     for bpm in (129, 145, 150):
         case(f'an 8-bar take at {bpm} BPM stated at {bpm} passes and reads {bpm}', clicks(bpm, 8), bpm,
@@ -123,7 +125,9 @@ def run():
     case('a 1-bar clip is too short to judge (exit 3)', clicks(129, 1), 129,
          lambda c, v, t, s: c == 3 and v == 'TOO SHORT TO JUDGE')
     bad = 0
-    for label, ok, said in cases:
+    for label, ok, ran in cases:
+        code, verdict, tempo, said = ran.result()
+        ok = ok(code, verdict, tempo, said)
         print('[%s] %s' % (label, 'PASS' if ok else 'FAIL'))
         if not ok:
             print('    ' + said.strip().replace('\n', '\n    '))
