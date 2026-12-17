@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # synth engine alone, and an ultimate cut into a record ends the band until it lands. When such
 # a record is not pinned, it still gives the music back at the Warden's engage: the stage's band
 # takes the fight and pivots into it on the engine's grid, as it does from any other record.
+# What play had already queued, like a stinger due on the next beat, still plays through it.
 #
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves timing, never how it sounds.
@@ -67,9 +68,13 @@ func _engage(hz: int, record: String, ultimate: bool) -> void:
 	engine.parameter_commit.connect(func(at: int, _values: Dictionary, _released: bool, _lift: bool, reason: String):
 		if reason == "":
 			_commits.append(at))
+	var stinger_due: int = engine.schedule_stinger("stage_entered")
 	game.events.warden_engaged.emit(1)
 	audio.advance_music(0)
 	_pump(audio, frame, roundi(44100.0 * 4.0))
+	t.check("%s: a stinger play queued just before the engage still plays" % label,
+		engine.stinger_starts.any(func(s): return s[0] == "stage_entered" and int(s[1]) >= stinger_due),
+		"due at %d; stingers since: %s" % [stinger_due, engine.stinger_starts.filter(func(s): return int(s[1]) >= stinger_due)])
 	var ace = audio.ace
 	t.check("%s: the stage's band has pivoted into the fight at 129 BPM" % label,
 		audio.radio_hold == "" and audio.ace_playing() and audio.music_state()["pack"] == stage_pack and ace.mode == "warden"
