@@ -216,7 +216,8 @@ static func build_frames_of(manifest_path: String, sidecar_dir := "") -> int:
 
 
 # A loop point that is not a whole number of bars past the entry, or that lies outside the clip,
-# is no build: the band's bar grid would sit off the music's bars once it loops.
+# is no build: the band's bar grid would sit off the music's bars once it loops. Nor is one past a
+# pickup: a build starts on bar 1.
 static func _build_frames(pack: Dictionary) -> int:
 	if not bool(pack.get("flat", false)):
 		return 0
@@ -224,8 +225,9 @@ static func _build_frames(pack: Dictionary) -> int:
 	var clip: Dictionary = pack.get("clips", {}).get(String(opening.get("clip", "")), {})
 	var bar := int(clip.get("bar", 0))
 	var loop_at := int(clip.get("loop_offset", 0))
-	var lead := loop_at - int(clip.get("entry", 0))
-	var whole := bar > 0 and lead >= bar and lead % bar == 0
+	var entry := int(clip.get("entry", 0))
+	var lead := loop_at - entry
+	var whole := bar > 0 and lead >= bar and lead % bar == 0 and int(clip.get("downbeat", entry)) == entry
 	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
 
 
@@ -685,24 +687,33 @@ static func downbeat(clip: Dictionary) -> int:
 	return int(clip.get("downbeat", clip["entry"]))
 
 
+# Whether the band has a grid to answer bars and beats from: a section playing or one on its way.
+func keeps_time() -> bool:
+	return mode != "off" and (section != "" or not pending.is_empty())
+
+
 func next_beat(from := -1) -> int:
-	return _next(grid_beat, from)
+	return _next(false, from)
 
 
 func next_bar(from := -1) -> int:
-	return _next(grid_bar, from)
+	return _next(true, from)
 
 
-func _next(unit: int, from: int) -> int:
+# Before its first section begins, a band reads its grid from that section's start; it has no
+# bars before that start.
+func _next(bar: bool, from: int) -> int:
 	var base := maxi(clock, from)
 	var grid_origin := origin
-	var step := unit
+	var step := grid_bar if bar else grid_beat
 	if section == "":
 		if pending.is_empty():
 			return base
 		var clip: Dictionary = clips[sections[String(pending["section"])]["clip"]]
 		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - downbeat(clip), int(clip["bar"]))
-		step = int(clip["beat"]) if unit == grid_beat else int(clip["bar"])
+		step = int(clip["bar"]) if bar else int(clip["beat"])
+		if bar:
+			base = maxi(base, int(pending["at"]))
 	return grid_origin + int(ceil(float(base - grid_origin) / step)) * step
 
 
@@ -1196,10 +1207,10 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	if past_build and flat and name == FLAT_SECTION:
 		entry += build_frames
 	if name == "build" and built:
-		entry += (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
+		entry = downbeat(clip) + (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
 	if row["phase"] == "keep" and section != "" and int(clip["beat"]) == grid_beat:
 		var beat_in_bar := posmod(int(round(float(at - origin) / grid_beat)), int(clip["beats_per_bar"]))
-		entry += beat_in_bar * int(clip["beat"])
+		entry += posmod(downbeat(clip) + beat_in_bar * int(clip["beat"]) - entry, int(clip["bar"]))
 	var join := _join_frames(name)
 	var begin := at if join_from_edge else maxi(clock, at - join)
 	var ramp := join if join_from_edge else at - begin

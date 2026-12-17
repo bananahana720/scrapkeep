@@ -38,10 +38,14 @@ static var _on_disk := {}
 
 
 static func available(id: String) -> bool:
-	var key := MusicRows.stem_dir + "|" + id
+	var key := MusicRows.stem_dir + "|" + MusicRows.stand_in_dir + "|" + id
 	if not _on_disk.has(key):
 		_on_disk[key] = MusicRows.pack_on_disk(manifest_of(id))
 	return _on_disk[key]
+
+
+static func reset_for_tests() -> void:
+	_on_disk.clear()
 
 
 static func is_final(phase: int) -> bool:
