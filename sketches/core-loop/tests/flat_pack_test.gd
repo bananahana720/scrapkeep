@@ -3,6 +3,7 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
+const MusicRows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ten single-loop packs (phase_music.gd): each has a committed flat manifest with one
@@ -15,6 +16,7 @@ var _t := T.new("flat_pack_test")
 
 func _initialize() -> void:
 	_rule()
+	_kept_per_stand_ins()
 	var loaded := 0
 	for id in PhaseMusic.TRACKS:
 		var path: String = PhaseMusic.manifest_of(id)
@@ -87,3 +89,23 @@ func _whole_bars(c: Dictionary) -> bool:
 # A written build (a loop point past the entry) starts on bar 1: the clip's entry is its downbeat.
 func _build_on_bar_one(c: Dictionary) -> bool:
 	return int(c["loop_offset"]) == int(c["entry"]) or Ace.downbeat(c) == int(c["entry"])
+
+
+# Which phase packs are on disk is kept per stem tree and per stand-in folder: a stand-in whose
+# stems are missing is no pack on disk, though the shipped pack read before it was.
+func _kept_per_stand_ins() -> void:
+	LeadIn.install()
+	MusicRows.stand_in_dir = ""
+	var shipped := PhaseMusic.available("anthem-brindle")
+	var pack := LeadIn.manifest("anthem-brindle", 0)
+	pack["clips"]["main"]["files"] = {"drums": "missing.ogg", "bass": "missing.ogg", "other": "missing.ogg"}
+	var folder := LeadIn.STAND_INS.path_join(MusicRows.take_manifest("anthem-brindle").get_base_dir().get_file())
+	DirAccess.make_dir_recursive_absolute(folder)
+	var out := FileAccess.open(folder.path_join("manifest.json"), FileAccess.WRITE)
+	out.store_string(JSON.stringify(pack))
+	out.close()
+	MusicRows.stand_in_dir = LeadIn.STAND_INS
+	var stood := PhaseMusic.available("anthem-brindle")
+	LeadIn.uninstall()
+	_t.check("a phase pack's availability is asked again under another stand-in folder", shipped and not stood,
+		"shipped on disk: %s; stand-in with missing stems on disk: %s" % [shipped, stood])

@@ -283,6 +283,21 @@ func _champion(hz: int) -> void:
 	_audio.advance_music(0)
 	heard = _listen(frame, _pass_s(CHAMPION))
 	_on_loop_body("%d Hz: a retried stage's Champion comes in on its loop body" % hz, CHAMPION, heard)
+
+	game.events.run_started.emit("striker")
+	_audio.advance_music(0)
+	t.check("%d Hz: a new run starts a fresh fight attempt" % hz, _audio._builds_played.is_empty() and not _audio._retry_attempt,
+		"builds played %s, retry %s" % [str(_audio._builds_played.keys()), _audio._retry_attempt])
+	game.flow.retry_stage()
+	_audio.advance_music(0)
+	var played := Elite.new()
+	game.add_child(played)
+	game.events.enemy_spawned.emit(played, "plated_brute")
+	_audio.advance_music(0)
+	game.events.flow_changed.emit("title")
+	_audio.advance_music(0)
+	t.check("%d Hz: the title starts a fresh fight attempt" % hz, _audio._builds_played.is_empty() and not _audio._retry_attempt,
+		"builds played %s, retry %s" % [str(_audio._builds_played.keys()), _audio._retry_attempt])
 	game.queue_free()
 	await process_frame
 
