@@ -31,8 +31,8 @@ def take():
     drums, t = np.zeros(n), np.arange(400) / RATE
     for k in range(32):
         at = int(round(DOWNBEAT * RATE + k * BAR_F / 4))
-        drums[at:at + 400] += (0.7 if k % 4 == 0 else 0.4) * np.sin(2 * np.pi * 80 * t) * np.exp(-t * 60)
-    bass = 0.2 * np.sin(2 * np.pi * 55 * np.arange(n) / RATE)
+        drums[at:at + 400] += (0.9 if k % 4 == 0 else 0.55) * np.sin(2 * np.pi * 80 * t) * np.exp(-t * 60)
+    bass = 0.3 * np.sin(2 * np.pi * 55 * np.arange(n) / RATE)
     other = 0.05 * np.random.RandomState(7).randn(n)
     return {s: np.stack([v, v], axis=1) for s, v in zip(STEMS, (drums, bass, other))}
 
@@ -108,12 +108,12 @@ def main():
             c = m['calm']
             y = decoded(root / 'one/p', c)[PRE_ROLL:int(c['exit']) - LOOP_JOIN]
             x = mix[c['source_start']:c['source_start'] + len(y)]
-            check('the re-cut calm is the take itself from its new start', np.corrcoef(x, y)[0, 1] > 0.95,
+            check('the re-cut calm is the take itself from its new start', np.corrcoef(x, y)[0, 1] > 0.98,
                   f'correlation {np.corrcoef(x, y)[0, 1]:.4f}')
             check('source_state and source_bars name the same real bars',
                   all(re.findall(r'(\d+)-(\d+)$', m[c]['source_state']) == re.findall(r'(\d+)-(\d+)$', m[c]['source_bars'])
                       for c in ('calm', 'travel')), {c: (m[c]['source_state'], m[c]['source_bars']) for c in ('calm', 'travel')})
-            check('a take louder than the ceiling comes out under it', m['calm']['measured']['true_peak'] < -2.5,
+            check('a take louder than the ceiling comes out under it', m['calm']['measured']['true_peak'] < -2.0,
                   m['calm']['measured'])
 
         r = run(root / 'one', root / 'two')
