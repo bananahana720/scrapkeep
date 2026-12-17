@@ -21,8 +21,8 @@
    "take": "roam-highdraft-current",
    "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
    "render_sha256": "e1ce90f18436504c0b137ceb1ca45965c0afdd2ae6a59d93d8db7d1fd714f2ba",
-   "tempo_read": 170.95,
-   "timing": "measured beat phase of the drums stem; downbeat identity unverified",
+   "tempo_read": 177.52,
+   "timing": "real downbeat of the take (0.0451 s + whole bars at 177.52 BPM), read from its phrase map and the drums of the whole take",
    "split": {
     "tool": "htdemucs, vocals folded into other",
     "stems": {
@@ -43,14 +43,32 @@
       "sha256": "11abae8213d5cd093749c285ddf68c1b778c39349c421b432c2d551edb930ab2"
      }
     }
+   },
+   "recut": {
+    "tool": "tools/ace/recut_real_bars.py",
+    "moved_ms": 962.8,
+    "shipped": {
+     "calm.drums.ogg": "c2c2372fdb2e12b0cd0ac91e7defe89b0ada75e6b6b54dc4edfc44a1162decd7",
+     "calm.bass.ogg": "35c1e1a87a7541ab3a068f0a54dff8b9e3a11e95a8d348d2be1378264aef6882",
+     "calm.other.ogg": "a37fdf4daadaa734861d30935c1dcd6256aff7d32ae28e6c44defc12cd7e0d91"
+    },
+    "stitched": [
+     {
+      "clip": "highdraft/travel",
+      "take_samples": [
+       1241330,
+       1254016
+      ]
+     }
+    ]
    }
   },
   "travel": {
    "take": "roam-highdraft-current",
    "render": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/spice/roam-highdraft-current.wav",
    "render_sha256": "e1ce90f18436504c0b137ceb1ca45965c0afdd2ae6a59d93d8db7d1fd714f2ba",
-   "tempo_read": 170.95,
-   "timing": "measured beat phase of the drums stem; downbeat identity unverified",
+   "tempo_read": 177.52,
+   "timing": "real downbeat of the take (0.0451 s + whole bars at 177.52 BPM), read from its phrase map and the drums of the whole take",
    "split": {
     "tool": "htdemucs, vocals folded into other",
     "stems": {
@@ -71,6 +89,16 @@
       "sha256": "11abae8213d5cd093749c285ddf68c1b778c39349c421b432c2d551edb930ab2"
      }
     }
+   },
+   "recut": {
+    "tool": "tools/ace/recut_real_bars.py",
+    "moved_ms": 266.6,
+    "shipped": {
+     "travel.drums.ogg": "3d866b1971d675a434ee9dc68eefe035e2b51d358893e635b00f063df68657e8",
+     "travel.bass.ogg": "080da29a10ab898737806453b8df90f7a98b14344df237fc6cc212f4217b1b19",
+     "travel.other.ogg": "3528aff68183f426ba7fde89053fecb81fd28d70e1526ef14584eb34092d7af5"
+    },
+    "stitched": []
    }
   },
   "pivot": {
@@ -246,21 +274,21 @@
   "calm": {
    "parent": "zone",
    "take": "roam-highdraft-current",
-   "source_state": "roam-highdraft-current bars 4-19",
-   "source_bars": "5-20",
-   "source_start": 257636,
-   "take_start": 257636,
-   "bpm": 172.0,
-   "beat": 15384,
-   "bar": 61536,
+   "source_state": "roam-highdraft-current real bars 5-20",
+   "source_bars": "6-21",
+   "source_start": 300096,
+   "take_start": 300096,
+   "bpm": 177.52,
+   "beat": 14905,
+   "bar": 59620,
    "beats_per_bar": 4,
    "bars": 16,
    "entry": 4096,
-   "exit": 988672,
+   "exit": 958016,
    "loop": true,
    "loop_offset": 4096,
    "loop_to_bar": 1,
-   "sample_count": 988672,
+   "sample_count": 958016,
    "key": "G",
    "key_offset": 5,
    "files": {
@@ -269,32 +297,32 @@
     "other": "calm.other.ogg"
    },
    "mix": "cur",
-   "grid_snap_ms": -1.99,
+   "grid_snap_ms": 0.0,
    "gain_db": 0.1,
    "measured": {
-    "lufs": -16.0,
-    "true_peak": -2.4,
+    "lufs": -16.1,
+    "true_peak": -2.3,
     "note": "summed stems before Ogg encode"
    }
   },
   "travel": {
    "parent": "zone",
    "take": "roam-highdraft-current",
-   "source_state": "roam-highdraft-current bars 20-35",
-   "source_bars": "21-36",
-   "source_start": 1242282,
-   "take_start": 1242282,
-   "bpm": 172.0,
-   "beat": 15384,
-   "bar": 61536,
+   "source_state": "roam-highdraft-current real bars 21-36",
+   "source_bars": "22-37",
+   "source_start": 1254039,
+   "take_start": 1254039,
+   "bpm": 177.52,
+   "beat": 14905,
+   "bar": 59620,
    "beats_per_bar": 4,
    "bars": 16,
    "entry": 4096,
-   "exit": 988672,
+   "exit": 958016,
    "loop": true,
    "loop_offset": 4096,
    "loop_to_bar": 1,
-   "sample_count": 988672,
+   "sample_count": 958016,
    "key": "G",
    "key_offset": 5,
    "files": {
@@ -307,7 +335,7 @@
    "gain_db": -0.2,
    "measured": {
     "lufs": -16.0,
-    "true_peak": -2.4,
+    "true_peak": -2.8,
     "note": "summed stems before Ogg encode"
    }
   },
