@@ -19,49 +19,44 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-miniboss-p2-s4402.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-miniboss-p2-s4402.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/miniboss_heavy.wav",
-   "bpm_before": 150.02,
-   "bpm_after": 150.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/miniboss_heavy/drums.wav",
-     "sha256": "c970903d3a992c9e4f27f3888655391a8469f481c189a1bfa4709311c59651dd"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/miniboss_heavy/bass.wav",
-     "sha256": "7303ab05f43b118cecad1a8b05011c3ff5a9c4786fd7b905228ec28fb7e453eb"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/miniboss_heavy/other.wav",
-     "sha256": "aac93d96ac55208e7220ced7522f0d43923205b15d01017e74b850e3caa8a27b"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/miniboss_heavy/vocals.wav",
-     "sha256": "5b4bfe34a1debcc8137bac2f601bc892573b23d9fffabe97dcd9ed0e8ba516f0"
-    }
+   "take": "drop_hammer_p2_r3v2",
+   "seed": 104,
+   "score_sha256": "2176ed2c2216cf6eee3c920b6193b162790b5852bd70727be1c3fbfaa3d236a3",
+   "render_sha256": "59f1136638994891396ccdb238fe285018cdc3aff2dd128fd25ff9f6c9aa0425",
+   "bar1_sample": 0,
+   "tempo_read": 149.9817,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 0.99952381,
+    "pitch_shift_cents": -0.82
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "523fd2d7a1f5d1a9e6ff07e5537e28a10c1f9d637bb4d7d1736644ff92c805ab",
+    "bass": "c57d4a09476d653a01bd60358c7fd050ceec1931622970b4e67f0f472071f64d",
+    "other": "5c37be3d1a40bf5f93d2b900d4eaba49478589e92a8460f1acb32671e0f613b8"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "miniboss-heavy",
-   "source_start": 286912,
-   "take_start": 286912,
+   "take": "drop_hammer_p2_r3v2",
+   "source_start": 0,
+   "take_start": 0,
    "bpm": 150,
    "beat": 17640,
    "bar": 70560,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1133056,
+   "exit": 1415296,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1133056,
+   "loop_offset": 286336,
+   "loop_to_bar": 5,
+   "sample_count": 1415296,
    "key": "D",
    "key_offset": 0,
    "files": {
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 0.1,
+ "timing_verified": true,
+ "gain_db": -0.1,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.6,
+  "true_peak": -3.1,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

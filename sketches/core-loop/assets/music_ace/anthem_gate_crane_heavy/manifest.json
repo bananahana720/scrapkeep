@@ -19,49 +19,44 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-gate-crane-p2-s4402.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-gate-crane-p2-s4402.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/anthem_gate_crane_heavy.wav",
-   "bpm_before": 150.35,
-   "bpm_after": 150.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_gate_crane_heavy/drums.wav",
-     "sha256": "cb072b46710fdb6aa9054b733e73ca5553140c224037bff771cb9918e7cf4772"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_gate_crane_heavy/bass.wav",
-     "sha256": "669814e8cf5f7ac77f4b7cdcaf5354102bdbbc2094c021ec5fa01c41e9669a64"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_gate_crane_heavy/other.wav",
-     "sha256": "e81cac3f03eff37e278875bf597f93dd54f3833e77c3ff1f8afb75a72e54effa"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_gate_crane_heavy/vocals.wav",
-     "sha256": "d8d60d050752b9acd240d5456ace98696075da4bc8208f934e2cdcbb567e33ed"
-    }
+   "take": "crane_p2",
+   "seed": 103,
+   "score_sha256": "fb35e18d836b831dd9e01f8a8cca76a59ac3e76225eabe68db9f1d8f6597dc6d",
+   "render_sha256": "0f4eba1916daa96616950f198687bd37d6b5106a027b697b464092be83d564ef",
+   "bar1_sample": 0,
+   "tempo_read": 149.9904,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 1.00040816,
+    "pitch_shift_cents": 0.71
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "899fbbb2678cd8d1781b7ee7a3c5b2e641fa1a6c2a7980513a98f3a9af2f073c",
+    "bass": "a1a25071e29f21afe83a9cf983765efb835aa24efb62f0effc22e7748cac1155",
+    "other": "3a4657c9bcb7e93ccef69c1fd8ef9effead36b590ccf98266f304db4de39e1b6"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "anthem-gate-crane-heavy",
-   "source_start": 287168,
-   "take_start": 287168,
+   "take": "crane_p2",
+   "source_start": 0,
+   "take_start": 0,
    "bpm": 150,
    "beat": 17640,
    "bar": 70560,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1133056,
+   "exit": 1415296,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1133056,
+   "loop_offset": 286336,
+   "loop_to_bar": 5,
+   "sample_count": 1415296,
    "key": "D",
    "key_offset": 0,
    "files": {
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 2.0,
+ "timing_verified": true,
+ "gain_db": -0.1,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.6,
+  "true_peak": -3.4,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

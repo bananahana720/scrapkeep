@@ -19,49 +19,44 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-cable-tender-p2-s4403.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-cable-tender-p2-s4403.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/anthem_cable_tender_heavy.wav",
-   "bpm_before": 159.92,
-   "bpm_after": 160.01,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_cable_tender_heavy/drums.wav",
-     "sha256": "9432002a0c8251e3d161d9a3ad9c97363c75f3009635ed80342094a902318d87"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_cable_tender_heavy/bass.wav",
-     "sha256": "439c030491fae71028175b1d47c4ac0e94dd2051817568eca69afd1ec9babf91"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_cable_tender_heavy/other.wav",
-     "sha256": "e76df80187f8acdca6c9cf633fffe9d2da16eb9c72225b8ac5a0ef33fb9880ef"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_cable_tender_heavy/vocals.wav",
-     "sha256": "f77246ec9ffa01b0d253b73a19eb227a9a58f53e8f78b66b4190465cdb9bf0ad"
-    }
+   "take": "glass_ct_p2_r2_s127",
+   "seed": 127,
+   "score_sha256": "350f0a9f8b28c98eea671601b6c1f3fa0880b88873ef9fc61d3f0f6622001571",
+   "render_sha256": "e19d87ba088bffaef3d3162842110885c9e3ec6fcf0db2c2b8457b6a5a604221",
+   "bar1_sample": 1786,
+   "tempo_read": 160.0317,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 0.99947846,
+    "pitch_shift_cents": -0.9
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "0be29d7fd21921e03464bfd90ab6835933d64bb75eba91bcd14660adede2f301",
+    "bass": "cd6784e777a540d2441f685eab051327c666d5c7644e03d196333e1207834b60",
+    "other": "17434d019f0950e8f1afeb3260038c5058ca1d051abefc18d3ef00b50efddf0e"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "anthem-cable-tender-heavy",
-   "source_start": 265312,
-   "take_start": 265312,
+   "take": "glass_ct_p2_r2_s127",
+   "source_start": 1881,
+   "take_start": 1881,
    "bpm": 160,
    "beat": 16538,
    "bar": 66152,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1062528,
+   "exit": 1327136,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1062528,
+   "loop_offset": 268704,
+   "loop_to_bar": 5,
+   "sample_count": 1327136,
    "key": "G",
    "key_offset": 5,
    "files": {
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 0.9,
+ "timing_verified": true,
+ "gain_db": -0.2,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.9,
+  "true_peak": -2.4,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

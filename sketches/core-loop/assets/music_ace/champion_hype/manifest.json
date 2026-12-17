@@ -19,49 +19,44 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "fe42aa28-2bea-5f2e-0fea-e2cf03353da4.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/renders/lab-round7-1/champion-hype/fe42aa28-2bea-5f2e-0fea-e2cf03353da4.wav",
-   "stretched": "/home/andrew/scratch/w16/phase/stretched/champion_hype.wav",
-   "bpm_before": 129.01,
-   "bpm_after": 129.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/champion_hype/drums.wav",
-     "sha256": "9a0bf81cc6b3ed0b7939518858a76411d481559f2a13c5a1667ebae697512e00"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/champion_hype/bass.wav",
-     "sha256": "ab6f70fa6a2c0d52d61e4e49b5e82cd7b418d5c36a785424ae6d51bc4dde31d9"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/champion_hype/other.wav",
-     "sha256": "52e3734ea00c9173fb4f44a7e4f2b4cf111d6d51d703f35b0cef716436ae1786"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w16/phase/stems/htdemucs/champion_hype/vocals.wav",
-     "sha256": "e13c64a06ae315ec0f4c7d4df8c04e735304bb95078e7309a36a96bcb37ea163"
-    }
+   "take": "champion_p1_v2_s106",
+   "seed": 106,
+   "score_sha256": "4c8bc5f07042ea1eea98b73b33e8a7ab09c35a3ace52a292241e3f78748ef275",
+   "render_sha256": "4fcba16df548824769077b26088dcee2a61181ffb48774ffa46935d0d5832f8e",
+   "bar1_sample": 243,
+   "tempo_read": 129.0032,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 1.00077098,
+    "pitch_shift_cents": 1.33
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "30b35e876573fab4b74ba18cdad181be5899c60d9ca09a6af3b606760efe3c52",
+    "bass": "4b32c0accc460e4608192f47d988191c1a9e99c92eccd2fe4a1e49945cb96672",
+    "other": "8bc830903a180975fc2f7ef074e73da2db939fc1144db6aaabb9b02bf0ed68c5"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "champion-hype",
-   "source_start": 328192,
-   "take_start": 328192,
+   "take": "champion_p1_v2_s106",
+   "source_start": 243,
+   "take_start": 243,
    "bpm": 129,
    "beat": 20512,
    "bar": 82048,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1316864,
+   "exit": 1645056,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1316864,
+   "loop_offset": 332288,
+   "loop_to_bar": 5,
+   "sample_count": 1645056,
    "key": "D",
    "key_offset": 0,
    "files": {
@@ -181,11 +176,12 @@
  },
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
- "timing_verified": false,
- "gain_db": 0.4,
+ "timing_verified": true,
+ "gain_db": 0.2,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.4,
+  "true_peak": -2.1,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }
