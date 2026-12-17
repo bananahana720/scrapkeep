@@ -43,9 +43,13 @@ SEAM_PERCENTILE = 0.999  # audio-gate.mjs SEAM_PERCENTILE
 # The click rule's predictor: CLICK_ORDER past samples, with a white-noise floor of CLICK_FLOOR of the loop's
 # power so a near-silent or pure-tone loop cannot be predicted so well that its own attacks look like clicks.
 # The wrap's window runs CLICK_BEFORE samples before it to CLICK_AFTER - 1 after, so the first sample's own
-# attack is judged but the downbeat's ringing is not. On the 211 looping clips of 2026-12 the worst click
-# ratio is 0.82; a 0.2 pop one sample either side of the wrap scores 1.2 to 1.8 on the clips tried.
-CLICK_ORDER, CLICK_FLOOR, CLICK_BEFORE, CLICK_AFTER = 32, 1e-3, 32, 3
+# attack is judged but the downbeat's ringing is not. The rest of the loop starts CLICK_GAP samples after the
+# window, past the predictor's strongest ringing, so a pop at the window's end cannot hide behind its own ring:
+# 4 is the least gap that catches a pop at loop[2] on the four real loops tried (from the quietest to the
+# loudest), and a sparse pad with one kick on the first beat still passes at 0.74 (a gap of 8 fails it, 1.32).
+# On the 211 looping clips of 2026-12 the worst click ratio is 0.82 and on the pilot pack's 5 loops 0.31; a 0.2
+# pop one sample either side of the wrap scores 1.2 to 1.8 on the clips tried.
+CLICK_ORDER, CLICK_FLOOR, CLICK_BEFORE, CLICK_AFTER, CLICK_GAP = 32, 1e-3, 32, 3, 4
 # (name, low Hz, high Hz, min share, max share) of total energy. Set around the 36 library takes
 # of 2026-10-17 (sub median 0.08, low 0.57, low-mid 0.24, presence 0.04, air 0.016), wide on
 # purpose: they catch a track whose sub swamps everything or whose lead register is empty, not taste.
@@ -119,7 +123,7 @@ def seam_click(loop):
     for c in range(loop.shape[1]):
         e = np.abs(whitened(loop[:, c].astype(np.float64)))
         at = float(np.concatenate([e[-CLICK_BEFORE:], e[:CLICK_AFTER]]).max())
-        rest = float(e[CLICK_AFTER:len(e) - CLICK_BEFORE].max())
+        rest = float(e[CLICK_AFTER + CLICK_GAP:len(e) - CLICK_BEFORE].max())
         if best is None or at * max(best[1], 1e-12) > best[0] * max(rest, 1e-12):
             best = (at, rest)
     return best
