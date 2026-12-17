@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Runs the frame, draw and audio probes once each behind the GPU lock and keeps their
+# raw output under <out-dir>. Real audio device on a muted sink throughout.
+#
+#   perf_probes.sh <out-dir>
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+project=$(cd "$here/../.." && pwd)
+repo=$(cd "$project/../.." && pwd)
+out=$(realpath -m "$1")
+state=${PERF_MATRIX_STATE:-$out/state}
+mkdir -p "$out" "$state"
+queue() {
+	local name=$1; shift
+	"$here/gpu_queue.sh" --gpu 0 --need 3000 --name "$name" "$@"
+}
+windowed() {
+	local log=$1; shift
+	queue "probe-$(basename "$log" .log)" -- env CLAUDE_OPEN_WAIT=1 claude-open env XDG_DATA_HOME="$state" \
+		godot --path "$project" --resolution 1920x1080 --log-file "$log" "$@" >/dev/null 2>&1
+}
+
+(cd "$repo" && queue frametime --display -- npm run sketch:frametime -- --scene=s5_horde100 --sound) >"$out/frametime.log" 2>&1
+echo "frametime rc=$?" >>"$out/frametime.log"
+last=$(/bin/ls -d "$repo"/artifacts/local/frametime/*/ 2>/dev/null | tail -1)
+[ -n "$last" ] && cp -r "$last" "$out/frametime"
+
+pactl list short sinks | grep -q claude_silent || pactl load-module module-null-sink sink_name=claude_silent >/dev/null
+queue horde-audio -- env XDG_DATA_HOME="$out/audio-state" PULSE_SINK=claude_silent godot --display-driver headless \
+	--path "$project" --script res://tools/horde_audio_probe.gd >"$out/horde_audio_probe.log" 2>&1
+echo "horde_audio_probe rc=$?" >>"$out/horde_audio_probe.log"
+
+windowed "$out/draw_probe.log" --script res://tools/draw_probe.gd
+windowed "$out/self_play.log" -- --self-play --self-play-until=2 --self-play-probe="$out/frame_probe.tsv"

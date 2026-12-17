@@ -15,6 +15,7 @@ class Surface:
 	var normals := PackedVector3Array()
 	var cells := {}
 	var arrays := []
+	var y_offset := 0.0
 	func finish() -> Surface:
 		if mesh == null:
 			mesh = ArrayMesh.new()
@@ -27,6 +28,7 @@ class Surface:
 		out.vertices = vertices.duplicate()
 		out.normals = normals.duplicate()
 		out.cells = cells.duplicate(true)
+		out.y_offset = y_offset
 		return out
 	func height(point: Vector2) -> float:
 		var cell := Vector2i(floori(point.x / ParkTerrain.STEP), floori(point.y / ParkTerrain.STEP))
@@ -45,7 +47,7 @@ class Surface:
 				var u := d.cross(c) / determinant
 				var v := b.cross(d) / determinant
 				if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-					return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y)
+					return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y) + y_offset
 		return -INF
 
 
@@ -415,19 +417,29 @@ static func trimesh(surface: Surface) -> ConcavePolygonShape3D:
 
 
 static func lower_roof(roof: Dictionary, drop: float) -> void:
-	var surface := Surface.new()
-	surface.cells = roof.baseline.cells
-	var normals: PackedVector3Array = roof.baseline.normals
-	for vertex: Vector3 in roof.baseline.vertices:
-		surface.vertices.append(vertex + Vector3.DOWN * drop)
-	roof.surface = mesh_surface(surface, normals)
-	roof.body.get_child(0).mesh = surface.mesh
+	var baseline: Surface = roof.baseline
+	if is_zero_approx(drop):
+		roof.surface = baseline
+	else:
+		var surface: Surface = roof.get("shifted_surface")
+		if surface == null:
+			surface = Surface.new()
+			surface.cells = baseline.cells
+			surface.vertices = baseline.vertices
+			surface.normals = baseline.normals
+			surface.mesh = baseline.mesh
+			roof["shifted_surface"] = surface
+		surface.y_offset = -drop
+		roof.surface = surface
+	var view := roof.body.get_child(0) as Node3D
+	if view != null:
+		view.position = Vector3.DOWN * drop
 	for collider in roof.body.get_children():
 		if collider is CollisionShape3D:
 			if collider.has_meta("home"):
 				collider.position = collider.get_meta("home") + (Vector3.ZERO if collider.has_meta("retained") else Vector3.DOWN * drop)
 			else:
-				collider.shape = trimesh(surface)
+				collider.position = Vector3.DOWN * drop
 	var moved: Callable = roof.get("moved", Callable())
 	if moved.is_valid():
 		moved.call()
@@ -474,9 +486,9 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	if overlay_map == null:
 		overlay_map = OverlayMap.new("")
 		for property in current.get_property_list():
-			if int(property.usage) & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE) and property.name != "script":
-				var value = current.get(property.name)
-				overlay_map.set(property.name, value.duplicate(true) if value is Dictionary or value is Array else value)
+			if int(property.usage) & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE) \
+					and property.name != "script" and property.name != "swaps" and property.name != "profiles":
+				overlay_map.set(property.name, current.get(property.name))
 		overlay_map.source = current
 		if world.terrain.has_method("surface_moved"):
 			overlay_map.surface_moved = world.terrain.surface_moved

@@ -175,7 +175,11 @@ export function proofPresetDrift(presets) {
 
 // quirk: headless pack proof runs on the debug editor binary, which loads Linux debug GDExtension .so files relative to cwd.
 export function proofLibraries(files) {
-  return files.filter((rel) => /^addons\/[^/]+\/.*\.linux\.debug\.x86_64\.so$/.test(rel));
+  return files.filter(
+    (rel) =>
+      /^addons\/[^/]+\/.*\.linux\.debug\.x86_64\.so$/.test(rel) ||
+      /^native\/[^/]+\/bin\/[^/]+\.linux\.[^/]*x86_64\.so$/.test(rel),
+  );
 }
 
 export function winProofFailures(output, status, rowsText) {
@@ -802,13 +806,14 @@ async function playWinProof(base, pack, proof) {
   const state = path.join(base, "state");
   for (const dir of ["data", "config", "cache"])
     await mkdir(path.join(state, dir), { recursive: true });
-  const addons = path.join(project, "addons");
-  const addonFiles = existsSync(addons)
-    ? readdirSync(addons, { recursive: true }).map((rel) =>
-        path.join("addons", String(rel)).split(path.sep).join("/"),
-      )
-    : [];
-  for (const rel of proofLibraries(addonFiles)) {
+  const libraryFiles = ["addons", "native"].flatMap((dir) =>
+    existsSync(path.join(project, dir))
+      ? readdirSync(path.join(project, dir), { recursive: true }).map((rel) =>
+          path.join(dir, String(rel)).split(path.sep).join("/"),
+        )
+      : [],
+  );
+  for (const rel of proofLibraries(libraryFiles)) {
     await mkdir(path.join(path.dirname(pack), path.dirname(rel)), { recursive: true });
     await copyFile(path.join(project, rel), path.join(path.dirname(pack), rel));
   }

@@ -6,6 +6,7 @@ signal built
 static var draw_regions := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -25,11 +26,13 @@ const REGIONS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1
 const APRON_HALF := 1024
 const APRON_SIDE := 2048
 const TILE_CELLS := 80
+const TILE_SIDE := TILE_CELLS + 1
 const TILE_M := TILE_CELLS * STEP
 const TILES_PER_SIDE := CELLS / TILE_CELLS
 const TILE_COUNT := TILES_PER_SIDE * TILES_PER_SIDE
+const COLLISION_PIECES := TILE_COUNT
 const REGION_COUNT := 4
-const PIECES := REGION_COUNT + TILE_COUNT
+const PIECES := REGION_COUNT + COLLISION_PIECES
 const TILES_PER_FRAME := 5
 const ATTACH_BUDGET_USEC := 8000
 const SHAPE_BUDGET_USEC := 2000
@@ -64,6 +67,10 @@ static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 static func reset_for_tests() -> void:
 	draw_regions = true
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
+	_generated_shader_code = ""
+	_override_shaders.clear()
+	_warm_textures.clear()
+	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
 
 enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
@@ -120,6 +127,8 @@ class BuildState extends RefCounted:
 	var map: RefCounted
 	var berm_rows: Dictionary = {}
 	var draw_regions := true
+	var use_region_bake := false
+	var region_meta: Dictionary = {}
 	var cancel: BuildCancel
 	var lock := Mutex.new()
 	var heights := PackedFloat32Array()
@@ -287,11 +296,31 @@ static func has_bake(id: String) -> bool:
 	return FileAccess.file_exists(bake_dir(id) + "/bake.json")
 
 
+static func has_region_bake(id: String) -> bool:
+	return FileAccess.file_exists(bake_dir(id) + "/terrain3d_bake.json")
+
+
+static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
+	var state := BuildState.new()
+	state.map_id = id
+	state.baked = has_bake(id)
+	state.map = map
+	state.berm_rows = PylonBite.BERM_ROWS
+	state.draw_regions = true
+	state.use_region_bake = false
+	state.cancel = BuildCancel.new()
+	_load_state(state)
+	var built: Array = []
+	for loc: Vector2i in REGIONS:
+		built.append(_build_region_state(state, loc))
+	return {"regions": built, "bite_masked": state.bite_masked}
+
+
 func is_ready() -> bool:
 	return phase == Phase.READY
 
 
-static func make_render(parent: Node, label: String) -> Node3D:
+static func make_render(parent: Node, label: String, id := "") -> Node3D:
 	var node: Node3D = ClassDB.instantiate("Terrain3D")
 	node.name = label
 	node.mesh_lods = MESH_LODS
@@ -310,7 +339,7 @@ static func make_render(parent: Node, label: String) -> Node3D:
 	material.set_shader_param("enable_projection", true)
 	material.set_shader_param("projection_threshold", 0.87)
 	material.set_shader_param("blend_sharpness", 0.35)
-	dress_floor(node, "")
+	dress_floor(node, id)
 	return node
 
 
@@ -320,6 +349,19 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 static var _patch_noise: Texture2D
+static var _generated_shader_code := ""
+static var _override_shaders: Dictionary = {}
+static var _warm_textures: Dictionary = {}
+static var _shared_shader_binds := 0
+
+
+static func prewarm_stats() -> Dictionary:
+	return {
+		"override_shaders": _override_shaders.size(),
+		"warm_textures": _warm_textures.size(),
+		"has_generated_code": not _generated_shader_code.is_empty(),
+		"shared_shader_binds": _shared_shader_binds,
+	}
 
 
 static func patch_noise() -> Texture2D:
@@ -358,23 +400,74 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
 	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
-	if material.shader_override_enabled != (banks != null):
-		material.shader_override_enabled = banks != null
 	if banks != null:
-		# Terrain3D keeps its override when a render slot changes parks. Start each
-		# finish from this slot's original generated shader so the two never stack.
-		var shader: Shader = material.shader_override
-		if not shader.has_meta(&"generated"):
-			shader.set_meta(&"generated", shader.code)
-		if not shader.has_meta(&"banks") or shader.get_meta(&"banks") != banks:
-			var code: String = shader.get_meta(&"generated")
-			if slickrock:
-				var vertex := code.find("void vertex()")
-				code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
-				code = code.insert(vertex, "varying float v_scarp;\n")
-			shader.code = code.insert(code.rfind("}"), banks.code)
-			shader.set_meta(&"banks", banks)
+		var shader := _override_shader(material, slickrock, banks, true)
+		if material.shader_override != shader:
+			material.shader_override = shader
+		if not material.shader_override_enabled:
+			material.shader_override_enabled = true
+		var mat_rid: RID = material.get_material_rid()
+		var sh_rid: RID = shader.get_rid()
+		if mat_rid.is_valid() and sh_rid.is_valid():
+			RenderingServer.material_set_shader(mat_rid, sh_rid)
+			_shared_shader_binds += 1
+	elif material.shader_override_enabled:
+		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+
+
+static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
+	var key := [slickrock, banks]
+	if _override_shaders.has(key):
+		return _override_shaders[key]
+	var shader: Shader
+	if _generated_shader_code.is_empty():
+		var was_enabled: bool = material.shader_override_enabled
+		if not was_enabled:
+			material.shader_override_enabled = true
+		var generated: Shader = material.shader_override
+		if generated != null:
+			_generated_shader_code = generated.get_meta(&"generated", generated.code)
+			shader = generated
+		if not was_enabled and not keep_enabled:
+			material.shader_override_enabled = false
+	if shader == null:
+		shader = Shader.new()
+	var code := _generated_shader_code
+	if slickrock:
+		var vertex := code.find("void vertex()")
+		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
+		code = code.insert(vertex, "varying float v_scarp;\n")
+	shader.code = code.insert(code.rfind("}"), banks.code)
+	shader.set_meta(&"generated", _generated_shader_code)
+	shader.set_meta(&"banks", banks)
+	_override_shaders[key] = shader
+	return shader
+
+
+static func prewarm_render(render: Node3D, id: String) -> void:
+	if render == null or id.is_empty():
+		return
+	var row: Dictionary = FLOOR_PATCHES.get(id, {})
+	var ground: Dictionary = row.get("ground", {})
+	var base: Dictionary = MaterialSlots.row("ground")
+	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
+	for tex_id in ids:
+		var key := String(tex_id)
+		if _warm_textures.has(key):
+			continue
+		var albedo: Texture2D = Palette.look_texture(key) if ground.is_empty() else load("res://assets/textures/pbr/nb3_%s_albedo.png" % key)
+		var normal: Texture2D = Palette.look_normal(key)
+		_warm_textures[key] = [albedo, normal]
+	var material: Object = render.material
+	if material == null or material.shader_override_enabled:
+		return
+	var slickrock := bool(row.get("slickrock", false))
+	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	if banks != null:
+		var shader := _override_shader(material, slickrock, banks, false)
+		if material.shader_override != shader:
+			material.shader_override = shader
 
 
 static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:
@@ -413,11 +506,12 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	baked = has_bake(id)
 	name = "Ground"
 	_regions.resize(REGION_COUNT)
-	_collision_tiles.resize(TILE_COUNT)
+	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()
 	if threaded:
 		phase = Phase.LOADING
 		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
+		BuildBudget.mark_priority(1)
 		set_process(true)
 	else:
 		_load_state(_build)
@@ -433,9 +527,11 @@ func _make_build_state() -> BuildState:
 	state.map = _map
 	state.berm_rows = berm_rows
 	state.draw_regions = draw_regions
+	state.use_region_bake = baked and draw_regions and _map != null and "park" in _map \
+			and berm_rows == PylonBite.BERM_ROWS and has_region_bake(map_id)
 	state.cancel = _cancel
 	state.regions.resize(REGION_COUNT)
-	state.collision_tiles.resize(TILE_COUNT)
+	state.collision_tiles.resize(COLLISION_PIECES)
 	return state
 
 
@@ -460,7 +556,8 @@ func _adopt_build(state: BuildState) -> void:
 
 func _start_build(tasks: int) -> void:
 	phase = Phase.BUILDING
-	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, tasks, true, "park_terrain build %s" % map_id)
+	var workers := mini(2, tasks) if tasks > 0 else tasks
+	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
 
 
 func finish() -> void:
@@ -486,9 +583,13 @@ func stop_build() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1
 	_end_shape_build()
-	for holder in _holders:
-		if holder != null:
-			(holder as Node).free()
+	for holder_group in _holders:
+		if holder_group is Array:
+			for h in holder_group:
+				if h != null:
+					(h as Node).free()
+		elif holder_group != null:
+			(holder_group as Node).free()
 	_holders.clear()
 	if phase != Phase.READY:
 		phase = Phase.IDLE
@@ -509,8 +610,16 @@ func _process(_delta: float) -> void:
 		frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)
 	_last_frame_usec = t0
 	var was := phase
+	var active_before := was == Phase.LOADING or was == Phase.BUILDING or was == Phase.ATTACHING
+	if active_before:
+		BuildBudget.mark_priority(1)
 	_pump()
 	var spent := Time.get_ticks_usec() - t0
+	var active_after := phase == Phase.LOADING or phase == Phase.BUILDING or phase == Phase.ATTACHING
+	if active_before or active_after:
+		BuildBudget.record(spent)
+		if active_after:
+			BuildBudget.mark_priority(1)
 	if spent > slowest_usec:
 		slowest_usec = spent
 		slowest_step = "%s region %d map %d tile %d" % [Phase.keys()[was], _next_region, _next_map, _next_tile]
@@ -569,9 +678,6 @@ static func _load_state(state: BuildState) -> void:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
 		if state.cancel.is_stopped():
 			return
-		state.apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
-		if state.cancel.is_stopped():
-			return
 		state.holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 		state.under.resize(CELLS * CELLS)
@@ -581,6 +687,25 @@ static func _load_state(state: BuildState) -> void:
 			state.under[k] = floors[state.hole_cells.size()]
 			state.hole_cells.append(k)
 			k = state.holes.find(1, k + 1)
+		if not state.draw_regions:
+			var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
+			if surface.size() == CELLS * CELLS:
+				state.surface_slots = surface
+			return
+		if state.use_region_bake:
+			var meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "/terrain3d_bake.json"))
+			if meta is Dictionary and meta.get("schema") == "scrapkeep-terrain3d-bake/1" \
+					and (meta.get("regions", []) as Array).size() == REGION_COUNT:
+				state.region_meta = meta
+				state.bite_masked = int(meta.get("bite_masked", 0))
+				var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
+				if surface.size() == CELLS * CELLS:
+					state.surface_slots = surface
+				return
+			state.use_region_bake = false
+		state.apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
+		if state.cancel.is_stopped():
+			return
 		_load_tints_state(state, dir + "/surface.bin")
 		state.apron_rows.resize(APRON_SIDE)
 		var at := 0
@@ -843,12 +968,22 @@ static func _read_zstd(path: String, size: int) -> PackedByteArray:
 
 
 class CollisionTile:
-	var faces: PackedVector3Array
+	var map_width: int
+	var map_depth: int
+	var map_data: PackedFloat32Array
+	var position: Vector3
 	var bounds: AABB
+	var collar: PackedVector3Array
+	var collar_bounds: AABB
 
-	func _init(triangles: PackedVector3Array) -> void:
-		faces = triangles
-		bounds = ShapeBounds.vertices(triangles)
+	func _init(w: int, d: int, data: PackedFloat32Array, pos: Vector3, local_bounds: AABB, rim := PackedVector3Array()) -> void:
+		map_width = w
+		map_depth = d
+		map_data = data
+		position = pos
+		bounds = local_bounds
+		collar = rim
+		collar_bounds = ShapeBounds.vertices(rim) if not rim.is_empty() else AABB()
 
 
 static func _build_piece_state(p: int, state: BuildState) -> void:
@@ -856,10 +991,10 @@ static func _build_piece_state(p: int, state: BuildState) -> void:
 		return
 	if p < REGION_COUNT:
 		if state.draw_regions:
-			state.regions[p] = _build_region_state(state, REGIONS[p])
+			state.regions[p] = _load_region_bake(state, p) if state.use_region_bake else _build_region_state(state, REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
-		state.collision_tiles[index] = CollisionTile.new(_build_tile_state(state, index))
+		state.collision_tiles[index] = _build_heightmap_tile_state(state, index % TILES_PER_SIDE, index / TILES_PER_SIDE)
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		state.lock.lock()
 		state.worker_pieces += 1
@@ -875,6 +1010,42 @@ func _build_region(location: Vector2i) -> Array:
 	state.tints = _tints
 	state.deck = _deck
 	return _build_region_state(state, location)
+
+
+static func _load_region_bake(state: BuildState, p: int) -> Array:
+	var dir := bake_dir(state.map_id)
+	var row: Dictionary = (state.region_meta["regions"] as Array)[p]
+	var loc_arr: Array = row["location"]
+	var loc := Vector2i(int(loc_arr[0]), int(loc_arr[1]))
+	var range_arr: Array = row["height_range"]
+	var map_bytes := REGION_SIZE * REGION_SIZE * 4
+	var h_bytes := _read_zstd(dir + "/" + String(row["height"]), map_bytes)
+	if state.cancel.is_stopped():
+		return []
+	var c_name := String(row.get("control", ""))
+	var c_bytes: PackedByteArray
+	if c_name.is_empty():
+		var control := PackedInt32Array()
+		control.resize(REGION_SIZE * REGION_SIZE)
+		control.fill(AUTO_BIT)
+		c_bytes = control.to_byte_array()
+	else:
+		c_bytes = _read_zstd(dir + "/" + c_name, map_bytes)
+	if state.cancel.is_stopped():
+		return []
+	var color_bytes := int(state.region_meta.get("color_bytes", REGION_SIZE * REGION_SIZE * 4))
+	var col_bytes := _read_zstd(dir + "/" + String(row["color"]), color_bytes)
+	var has_mips := color_bytes > REGION_SIZE * REGION_SIZE * 4
+	var col_img := Image.create_from_data(REGION_SIZE, REGION_SIZE, has_mips, Image.FORMAT_RGBA8, col_bytes)
+	if not has_mips:
+		col_img.generate_mipmaps()
+	return [
+		loc,
+		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, h_bytes),
+		Image.create_from_data(REGION_SIZE, REGION_SIZE, false, Image.FORMAT_RF, c_bytes),
+		col_img,
+		Vector2(float(range_arr[0]), float(range_arr[1])),
+	]
 
 
 static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
@@ -990,34 +1161,89 @@ static func _outside_state(state: BuildState, x: int, z: int) -> float:
 	return state.apron[start + ia] if ia < left else state.apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
 
 
-static func _build_tile_state(state: BuildState, t: int) -> PackedVector3Array:
-	var i0 := (t % TILES_PER_SIDE) * TILE_CELLS
-	var j0 := (t / TILES_PER_SIDE) * TILE_CELLS
+static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> CollisionTile:
+	var i0 := tx * TILE_CELLS
+	var j0 := ty * TILE_CELLS
 	var h := state.heights
-	var faces := PackedVector3Array()
-	faces.resize(TILE_CELLS * TILE_CELLS * 6)
-	var w := 0
-	var has_holes := not state.holes.is_empty()
-	for j in range(j0, j0 + TILE_CELLS):
-		var z := -HALF + j * STEP
-		for i in range(i0, i0 + TILE_CELLS):
-			if has_holes and state.holes[j * CELLS + i] == 1:
-				continue
-			var x := -HALF + i * STEP
-			var a := j * SIDE + i
-			var va := Vector3(x, h[a], z)
-			var vb := Vector3(x + STEP, h[a + 1], z)
-			var vc := Vector3(x, h[a + SIDE], z + STEP)
-			var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
-			faces[w] = va
-			faces[w + 1] = vb
-			faces[w + 2] = vc
-			faces[w + 3] = vb
-			faces[w + 4] = vd
-			faces[w + 5] = vc
-			w += 6
-	faces.resize(w)
-	return faces
+	var data := PackedFloat32Array()
+	data.resize(TILE_SIDE * TILE_SIDE)
+	var lo := INF
+	var hi := -INF
+	for lj in TILE_SIDE:
+		if (lj & 15) == 0 and state.cancel.is_stopped():
+			return null
+		var src := (j0 + lj) * SIDE + i0
+		var dst := lj * TILE_SIDE
+		for li in TILE_SIDE:
+			var v := h[src + li]
+			data[dst + li] = v
+			if v < lo:
+				lo = v
+			if v > hi:
+				hi = v
+	if lo > hi:
+		lo = 0.0
+		hi = 0.0
+	var collar := PackedVector3Array()
+	if not state.hole_cells.is_empty():
+		var tile_holes: Array[int] = []
+		for hc in state.hole_cells:
+			var ci := hc % CELLS
+			var cj := hc / CELLS
+			if ci >= i0 and ci < i0 + TILE_CELLS and cj >= j0 and cj < j0 + TILE_CELLS:
+				tile_holes.append(hc)
+		if not tile_holes.is_empty():
+			var nan_v := PackedByteArray()
+			nan_v.resize(TILE_SIDE * TILE_SIDE)
+			var touched := {}
+			for hc in tile_holes:
+				var ci := hc % CELLS
+				var cj := hc / CELLS
+				var li := ci - i0
+				var lj := cj - j0
+				var v0 := lj * TILE_SIDE + li
+				nan_v[v0] = 1
+				nan_v[v0 + 1] = 1
+				nan_v[v0 + TILE_SIDE] = 1
+				nan_v[v0 + TILE_SIDE + 1] = 1
+				data[v0] = NAN
+				data[v0 + 1] = NAN
+				data[v0 + TILE_SIDE] = NAN
+				data[v0 + TILE_SIDE + 1] = NAN
+				for dj in range(-1, 2):
+					var nj := cj + dj
+					if nj < j0 or nj >= j0 + TILE_CELLS:
+						continue
+					for di in range(-1, 2):
+						var ni := ci + di
+						if ni >= i0 and ni < i0 + TILE_CELLS and state.holes[nj * CELLS + ni] == 0:
+							touched[nj * CELLS + ni] = true
+			for tc: int in touched:
+				var ci := tc % CELLS
+				var cj := tc / CELLS
+				var li := ci - i0
+				var lj := cj - j0
+				var v0 := lj * TILE_SIDE + li
+				if nan_v[v0] == 0 and nan_v[v0 + 1] == 0 and nan_v[v0 + TILE_SIDE] == 0 and nan_v[v0 + TILE_SIDE + 1] == 0:
+					continue
+				var a := cj * SIDE + ci
+				var x := -HALF + ci * STEP
+				var z := -HALF + cj * STEP
+				var va := Vector3(x, h[a], z)
+				var vb := Vector3(x + STEP, h[a + 1], z)
+				var vc := Vector3(x, h[a + SIDE], z + STEP)
+				var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
+				collar.append(va)
+				collar.append(vb)
+				collar.append(vc)
+				collar.append(vb)
+				collar.append(vd)
+				collar.append(vc)
+	var cx := -HALF + (float(tx) + 0.5) * TILE_M
+	var cz := -HALF + (float(ty) + 0.5) * TILE_M
+	var span := float(TILE_CELLS)
+	var local_bounds := AABB(Vector3(-span * 0.5, lo, -span * 0.5), Vector3(span, maxf(hi - lo, 0.001), span))
+	return CollisionTile.new(TILE_SIDE, TILE_SIDE, data, Vector3(cx, 0.0, cz), local_bounds, collar)
 
 
 func _attach_step(deadline: int) -> void:
@@ -1063,7 +1289,7 @@ func _attach_step(deadline: int) -> void:
 		return
 	_end_shape_build()
 	var added := 0
-	while _next_tile < TILE_COUNT:
+	while _next_tile < COLLISION_PIECES:
 		var now := Time.get_ticks_usec()
 		if deadline >= 0 and not tile_fits(added, now, deadline, _tile_usec):
 			return
@@ -1084,27 +1310,29 @@ static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bo
 
 
 func _shapes_ahead(deadline: int) -> bool:
-	if _next_shape < TILE_COUNT:
+	if _next_shape < COLLISION_PIECES:
 		if _holders.is_empty():
-			_holders.resize(TILE_COUNT)
-			_shape_rids.resize(TILE_COUNT)
+			_holders.resize(COLLISION_PIECES)
+			_shape_rids.clear()
 		var made := 0
 		var last := 0
 		var end := mini(deadline, Time.get_ticks_usec() + SHAPE_BUDGET_USEC)
-		while _next_shape < TILE_COUNT:
+		while _next_shape < COLLISION_PIECES:
 			var now := Time.get_ticks_usec()
 			if not tile_fits(made, now, end, last):
 				return false
-			_holders[_next_shape] = _holder(_collision_tiles[_next_shape].faces)
-			# Jolt's _build returns null for empty shapes (all-hole tiles), and intersect_shape errors on invalid RIDs.
-			if not _collision_tiles[_next_shape].faces.is_empty():
-				_shape_rids[_next_shape] = (_holders[_next_shape] as CollisionShape3D).shape.get_rid()
+			var group := _holder(_collision_tiles[_next_shape])
+			_holders[_next_shape] = group
+			for h: CollisionShape3D in group:
+				if h.shape != null:
+					_shape_rids.append(h.shape.get_rid())
 			last = Time.get_ticks_usec() - now
 			_next_shape += 1
 			made += 1
-		_shape_space = PhysicsServer3D.space_create()
-		_shape_state = PhysicsServer3D.space_get_direct_state(_shape_space)
-		_shape_group = WorkerThreadPool.add_group_task(_build_shape.bind(_shape_state, _shape_rids, _cancel), TILE_COUNT, mini(SHAPE_TASKS, build_tasks), true, "park_terrain shapes %s" % map_id)
+		if not _shape_rids.is_empty():
+			_shape_space = PhysicsServer3D.space_create()
+			_shape_state = PhysicsServer3D.space_get_direct_state(_shape_space)
+			_shape_group = WorkerThreadPool.add_group_task(_build_shape.bind(_shape_state, _shape_rids, _cancel), _shape_rids.size(), mini(SHAPE_TASKS, build_tasks), false, "park_terrain shapes %s" % map_id)
 		return false
 	return _shape_group == -1 or WorkerThreadPool.is_group_task_completed(_shape_group)
 
@@ -1128,22 +1356,110 @@ func _end_shape_build() -> void:
 		_shape_space = RID()
 
 
-static func _holder(faces: PackedVector3Array) -> CollisionShape3D:
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
+static func _holder(tile: CollisionTile) -> Array[CollisionShape3D]:
+	var out: Array[CollisionShape3D] = []
+	var shape := HeightMapShape3D.new()
+	shape.map_width = tile.map_width
+	shape.map_depth = tile.map_depth
+	shape.map_data = tile.map_data
 	var holder := CollisionShape3D.new()
 	# Assign shape before Jolt prebuild: Godot debug builds set debug color on CollisionShape3D.set_shape(), invalidating the built shape.
 	holder.shape = shape
-	return holder
+	holder.position = tile.position
+	holder.scale = Vector3(STEP, 1.0, STEP)
+	out.append(holder)
+	if not tile.collar.is_empty():
+		var rim := ConcavePolygonShape3D.new()
+		rim.set_faces(tile.collar)
+		var rim_holder := CollisionShape3D.new()
+		rim_holder.shape = rim
+		out.append(rim_holder)
+	return out
 
 
 func _add_tile(t: int) -> void:
-	var holder: CollisionShape3D = _holders[t] if t < _holders.size() and _holders[t] != null else _holder(_collision_tiles[t].faces)
-	if t < _holders.size():
+	var tile := _collision_tiles[t]
+	var group: Array[CollisionShape3D]
+	if t < _holders.size() and _holders[t] != null:
+		group = _holders[t]
 		_holders[t] = null
+	else:
+		group = _holder(tile)
 	var body := StaticBody3D.new()
-	ShapeBounds.remember(holder.shape, _collision_tiles[t].bounds)
 	body.name = "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
-	body.add_child(holder)
+	for h in group:
+		body.add_child(h)
 	_tiles_root.add_child(body)
+	# Remember bounds after set_shape() and tree entry so debug-color setup cannot fire shape.changed and clear them.
+	ShapeBounds.remember(group[0].shape, tile.bounds)
+	if group.size() > 1:
+		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
+	ShapeBounds.seal_static(body)
 	tiles.append(body)
+
+
+func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
+	var started := Time.get_ticks_usec()
+	if tiles.size() != TILE_COUNT or heights.size() != SIDE * SIDE or radius_m <= 0.0:
+		return {"usec": 0, "vertices": 0, "shapes": 0, "mode": "option_b_100x81"}
+	var i0 := maxi(0, floori((center.x - radius_m + HALF) / STEP))
+	var i1 := mini(CELLS, ceili((center.x + radius_m + HALF) / STEP))
+	var j0 := maxi(0, floori((center.y - radius_m + HALF) / STEP))
+	var j1 := mini(CELLS, ceili((center.y + radius_m + HALF) / STEP))
+	var r2 := radius_m * radius_m
+	var changed := 0
+	for j in range(j0, j1 + 1):
+		var z := -HALF + j * STEP
+		var dz := z - center.y
+		for i in range(i0, i1 + 1):
+			var x := -HALF + i * STEP
+			var dx := x - center.x
+			var d2 := dx * dx + dz * dz
+			if d2 >= r2:
+				continue
+			var k := j * SIDE + i
+			var drop := depth_m * 0.5 * (1.0 + cos(PI * sqrt(d2) / radius_m))
+			heights[k] -= drop
+			changed += 1
+	if changed == 0:
+		return {"usec": Time.get_ticks_usec() - started, "vertices": 0, "shapes": 0, "mode": "option_b_100x81"}
+	var tx0 := clampi(maxi(i0 - 1, 0) / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var tx1 := clampi(i1 / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var ty0 := clampi(maxi(j0 - 1, 0) / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var ty1 := clampi(j1 / TILE_CELLS, 0, TILES_PER_SIDE - 1)
+	var shapes_rebuilt := 0
+	for ty in range(ty0, ty1 + 1):
+		var tj0 := ty * TILE_CELLS
+		var lj_lo := maxi(0, j0 - tj0)
+		var lj_hi := mini(TILE_CELLS, j1 - tj0)
+		for tx in range(tx0, tx1 + 1):
+			var ti0 := tx * TILE_CELLS
+			var li_lo := maxi(0, i0 - ti0)
+			var li_hi := mini(TILE_CELLS, i1 - ti0)
+			var hm := (tiles[ty * TILES_PER_SIDE + tx].get_child(0) as CollisionShape3D).shape as HeightMapShape3D
+			var old_bounds := ShapeBounds.of(hm)
+			var min_y := old_bounds.position.y
+			var max_y := old_bounds.end.y
+			var data := hm.map_data
+			var touched := false
+			for lj in range(lj_lo, lj_hi + 1):
+				var gj := tj0 + lj
+				var dz := (-HALF + gj * STEP) - center.y
+				for li in range(li_lo, li_hi + 1):
+					var gi := ti0 + li
+					var dx := (-HALF + gi * STEP) - center.x
+					if dx * dx + dz * dz >= r2:
+						continue
+					var lk := lj * TILE_SIDE + li
+					if not is_nan(data[lk]):
+						var hv := heights[gj * SIDE + gi]
+						data[lk] = hv
+						min_y = minf(min_y, hv)
+						max_y = maxf(max_y, hv)
+						touched = true
+			if touched:
+				hm.map_data = data
+				ShapeBounds.remember(hm, AABB(Vector3(old_bounds.position.x, min_y, old_bounds.position.z),
+						Vector3(old_bounds.size.x, maxf(max_y - min_y, 0.001), old_bounds.size.z)))
+				shapes_rebuilt += 1
+	return {"usec": Time.get_ticks_usec() - started, "vertices": changed, "shapes": shapes_rebuilt, "mode": "option_b_100x81"}

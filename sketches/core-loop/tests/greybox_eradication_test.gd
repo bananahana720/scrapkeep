@@ -235,13 +235,17 @@ func _check_live_world1_prim_reduction_and_colliders() -> void:
 	game.flow.choose_class(0)
 	var terrain = game.ctx.terrain
 	var waited := 0
-	while waited < 2000 and not (terrain.rows_ready(1) and terrain.is_ready(1) and game.flow.state_name() == "stage"):
+	var acts = game.world.activities
+	while waited < 2000 and not (terrain.rows_ready(1) and terrain.is_ready(1) and game.flow.state_name() == "stage" and acts.is_built()):
+		await process_frame
+		waited += 1
+	var c1 = game.world.contraptions.get(1)
+	while waited < 2000 and c1 != null and not c1.is_built():
 		await process_frame
 		waited += 1
 	for _f in 4:
 		await physics_frame
 
-	var acts = game.world.activities
 	var plate_prims := 0
 	var plate_arrays := 0
 	for p in acts.plates:

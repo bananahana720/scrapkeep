@@ -335,6 +335,7 @@ class Chunked extends Node3D:
 	signal built
 
 	const Self := preload("res://src/world/scatter.gd")
+	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Rows := preload("res://src/world/scatter_rows.gd")
 	const Tiles := preload("res://src/world/park/park_terrain.gd")
 	const Colours := preload("res://src/core/palette.gd")
@@ -482,7 +483,13 @@ class Chunked extends Node3D:
 					_group = -1
 					phase = Phase.ATTACHING
 			Phase.ATTACHING:
-				_attach_step(t0 + ATTACH_BUDGET_USEC)
+				var visible_now := is_visible_in_tree()
+				if visible_now or (not BuildBudget.priority_active() and BuildBudget.has_room()):
+					var step_budget: int = ATTACH_BUDGET_USEC if visible_now else BuildBudget.remaining_usec(ATTACH_BUDGET_USEC)
+					if visible_now or step_budget > 0:
+						var a0 := Time.get_ticks_usec()
+						_attach_step(a0 + step_budget)
+						BuildBudget.record(Time.get_ticks_usec() - a0)
 		_meter(Time.get_ticks_usec() - t0, "%s chunk %d" % [Phase.keys()[was], _next])
 
 	func _meter(spent: int, step: String) -> void:

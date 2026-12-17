@@ -12,7 +12,7 @@ const COUNT := 1
 const PACKS := [{"id": "table_lobbers", "kinds": ["lobber"]}]
 
 const DEFS := [
-	{"stage": 1, "world": 1, "music": {"theme": 0, "ace": ""}, "warden_family": "reactor", "name": "Dig: the upper bench", "map": "dig", "threat": 1.0, "unlock_base": 2, "ancient": "reactor_relic",
+	{"stage": 1, "world": 2, "music": {"theme": 0, "ace": ""}, "warden_family": "reactor", "name": "Dig: the upper bench", "map": "dig", "threat": 1.0, "unlock_base": 2, "ancient": "reactor_relic",
 		"event_mix": {}, "scrap_density": 1.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 45.0, "warden_hp": 800.0, "warden_lesson": "", "warden_hint": "Break its guard, then smash the core."},
 ]

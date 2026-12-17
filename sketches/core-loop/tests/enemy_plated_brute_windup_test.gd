@@ -166,9 +166,9 @@ func _impact(enemy, rate: int) -> void:
 			if point.distance_to(Vector3(side * 2.0, -0.78, 1.36)) < 0.25 and node.global_basis.y.dot(plates.global_basis.x) * side > 0.5:
 				fans[side] = true
 		elif node is Threat.Flash and node.has_layer("fill"):
-			var fill := node.get_child(0) as MeshInstance3D
+			var fill: Dictionary = node.drawn_layers().get("fill", {})
 			rim = INF
-			for point in fill.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			for point in fill.get("vertices", PackedVector3Array()):
 				var offset: Vector3 = point - center
 				rim = minf(rim, Vector2(offset.x, offset.z).length())
 	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
