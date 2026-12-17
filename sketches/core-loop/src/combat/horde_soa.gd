@@ -401,9 +401,13 @@ func flush_clocks_to(i: int, eb: EnemyBase) -> void:
 			flash[i] = float(fl[3])
 			if fl.size() >= 18:
 				wing_state[i] = int(fl[17])
+			if fl.size() >= 19:
+				yaw[i] = float(fl[18])
 			eb.soa_apply_clocks(int(fl[0]), fl[1], fl[2], float(fl[3]), fl[4] != 0.0,
 				float(fl[5]), float(fl[6]), float(fl[7]), float(fl[8]), float(fl[9]),
 				float(fl[10]), float(fl[11]), int(fl[12]))
+			if (flags[i] & FLAG_STEERS_MESH) != 0 and fl.size() >= 19:
+				eb.soa_set_far_yaw(yaw[i])
 			if (flags[i] & FLAG_SWARM) != 0:
 				eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
 		return
@@ -1126,6 +1130,14 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 						_pull_node(idx, eb, player_ref, flow_cb, uncloaked)
 	else:
 		if _native_active:
+			if _native_stepper != null and n > 0:
+				var pos3_fb: PackedFloat32Array = _native_stepper.call("read_positions", n)
+				if pos3_fb.size() >= n * 3:
+					for pi in n:
+						var o3 := pi * 3
+						pos_x[pi] = pos3_fb[o3]
+						pos_y[pi] = pos3_fb[o3 + 1]
+						pos_z[pi] = pos3_fb[o3 + 2]
 			for i in n:
 				var eb := nodes[i]
 				if is_instance_valid(eb):
@@ -1874,6 +1886,8 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				eb.velocity = Vector3(vel_x[i], vel_y[i], vel_z[i])
 				eb.soa_apply_swarm_flight(Vector3(steer_x[i], 0.0, steer_z[i]), wing_state[i])
 				eb.soa_record_step(slot_tick, elapsed, not is_far)
+				if (flags[i] & FLAG_SOAKED) != 0 and not eb.soa_is_soaked():
+					flags[i] = flags[i] & ~FLAG_SOAKED
 				_push_slot_to_native(native, i, eb)
 			EVT_MID_CUSTOM:
 				flush_clocks_to(i, eb)
@@ -1947,12 +1961,14 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 				eb.velocity = Vector3(vel_x[i], vel_y[i], vel_z[i])
 				eb.soa_set_steer(Vector3(steer_x[i], 0.0, steer_z[i]))
 				eb.soa_record_step(slot_tick, elapsed, true)
+				if (flags[i] & FLAG_SOAKED) != 0 and not eb.soa_is_soaked():
+					flags[i] = flags[i] & ~FLAG_SOAKED
 				_push_slot_to_native(native, i, eb)
 			EVT_SOAKED:
 				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				if st.size() >= 9 and not eb.soa_tick_soaked(st[8]):
 					flags[i] = flags[i] & ~FLAG_SOAKED
-					_push_slot_to_native(native, i, eb)
+					native.call("set_slot_flags", i, flags[i])
 			EVT_FLASH_PAINT:
 				var st: PackedFloat64Array = native.call("read_slot_state", i)
 				if st.size() >= 10:
@@ -2041,16 +2057,17 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 				dx = desired.x
 				dz = desired.z
 				if horde_on:
-					if _grid_built_tick != slot_tick:
-						var pos3: PackedFloat32Array = native.call("read_positions", count)
-						if pos3.size() >= count * 3:
-							for pi in count:
-								var o3 := pi * 3
-								pos_x[pi] = pos3[o3]
-								pos_y[pi] = pos3[o3 + 1]
-								pos_z[pi] = pos3[o3 + 2]
-						_build_spatial_grid(count)
-						_grid_built_tick = slot_tick
+					var snap3: PackedFloat32Array = native.call("read_snap_positions", count)
+					if snap3.size() >= count * 3:
+						for pi in count:
+							if pi == i:
+								continue
+							var o3 := pi * 3
+							pos_x[pi] = snap3[o3]
+							pos_y[pi] = snap3[o3 + 1]
+							pos_z[pi] = snap3[o3 + 2]
+					_build_spatial_grid(count)
+					_grid_built_tick = slot_tick
 					if (f & FLAG_CHASER) != 0:
 						if (f & FLAG_FLANKER) == 0:
 							var stx := steer_x[i]
@@ -2203,6 +2220,8 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 	else:
 		eb.soa_set_steer(Vector3(steer_x[i], 0.0, steer_z[i]))
 	eb.soa_record_step(slot_tick, elapsed, not is_far)
+	if (flags[i] & FLAG_SOAKED) != 0 and not eb.soa_is_soaked():
+		flags[i] = flags[i] & ~FLAG_SOAKED
 	if (f & FLAG_CROWD_STEER) != 0 and is_far and horde_on and not is_sw and (f & FLAG_CHASER) == 0:
 		eb.soa_set_shoulder(Vector3(shoulder_x[i], 0.0, shoulder_z[i]), shoulder_tick[i])
 	_push_slot_to_native(native, i, eb)

@@ -2360,6 +2360,10 @@ func soa_tick_soaked(elapsed: float) -> bool:
 	return _soaked_left > 0.0
 
 
+func soa_is_soaked() -> bool:
+	return _soaked_left > 0.0
+
+
 func soa_pull_into(soa: Variant, i: int, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
 	_flush_soa_clocks()
 	var f := soa_pack_flags(player_ref, flow_cb, uncloaked)
