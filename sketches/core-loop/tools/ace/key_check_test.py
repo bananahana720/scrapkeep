@@ -4,7 +4,9 @@ the vamp in the relative mode on the same notes, a semitone up, and a chromatic 
 mismatch, and the run exits 1. The vamp a fifth up or a fourth down shares all but one note with its cue, and its
 bass still visits the cue's tonic, a fifth below its own, so it is never a match but may prove only its scale. A cue
 with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1.
-check_score.py, given one stem with no bass, says its key fit proves the scale only (no GPU)."""
+Planted: a silent bass, or one shorter than an analysis window, proves only the scale; a silent or too-short other
+stem is not read, never a match, and the run exits 1. check_score.py, given one stem with no bass, says its key fit
+proves the scale only, and given a silent or too-short take says its key is not proven (no GPU)."""
 import json
 import subprocess
 import sys
@@ -60,15 +62,15 @@ def stems(tonic, roots, triads, seconds=8, step=0.5):
     return bass, other
 
 
-def write_stems(work, vamps, bass_of=None):
+def write_stems(work, vamps, bass_of=None, other_of=None):
     """Stems for these cues where key_check.py looks for them. bass_of replaces a cue's bass stem: None leaves it
-    out."""
+    out. other_of replaces a cue's other stem."""
     work.mkdir(parents=True)
     for cue, vamp in vamps.items():
         folder = work / 'stems/htdemucs' / f'{cue}-current'
         folder.mkdir(parents=True)
         bass, other = stems(*vamp)
-        bass = (bass_of or {}).get(cue, bass)
+        bass, other = (bass_of or {}).get(cue, bass), (other_of or {}).get(cue, other)
         sf.write(folder / 'other.wav', other, RATE)
         if bass is not None:
             sf.write(folder / 'bass.wav', bass, RATE)
@@ -91,16 +93,34 @@ def run():
     planted_vamps = {cue: vamp for cue, (vamp, _) in PLANTED.items()}
     bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b')}
     noise = 0.1 * np.random.RandomState(2).randn(len(stems(*VAMPS['title-b'])[0]))
+    silence, short = np.zeros_like(noise), int(0.2 * RATE)
+    unread = {  # cue: (bass, other), None keeps the vamp's own stem
+        'spillway-loop': (silence, None), 'title-c': (silence, silence),
+        'title-b': (stems(*VAMPS['title-b'])[0][:short], None),
+        'dig-loop': (None, stems(*VAMPS['dig-loop'])[1][:short]),
+    }
+    unread_vamps = {cue: VAMPS[cue] for cue in unread}
     with tempfile.TemporaryDirectory(prefix='key-check-') as folder:
         runs = [write_stems(Path(folder) / 'clean', VAMPS), write_stems(Path(folder) / 'planted', planted_vamps),
                 write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise}),
-                write_stems(Path(folder) / 'empty', {})]
-        sf.write(Path(folder) / 'take.wav', stems(*VAMPS['title-c'])[1], RATE)
-        score = subprocess.run([sys.executable, '-I', str(SCORE / 'check_score.py'), str(Path(folder) / 'take.wav'),
-                                'title-c'], capture_output=True, text=True)
+                write_stems(Path(folder) / 'empty', {}),
+                write_stems(Path(folder) / 'unread', unread_vamps,
+                            bass_of={c: b for c, (b, _) in unread.items() if b is not None},
+                            other_of={c: o for c, (_, o) in unread.items() if o is not None})]
+        takes = {'take': stems(*VAMPS['title-c'])[1], 'silent': silence, 'short': stems(*VAMPS['title-c'])[1][:short]}
+        score = {}
+        for name, take in takes.items():
+            sf.write(Path(folder) / f'{name}.wav', take, RATE)
+            score[name] = subprocess.run([sys.executable, '-I', str(SCORE / 'check_score.py'),
+                                          str(Path(folder) / f'{name}.wav'), 'title-c'], capture_output=True, text=True)
         (clean_code, clean, clean_said), (planted_code, planted, planted_said), \
-            (bassless_code, bassless, bassless_said), (empty_code, _, empty_said) = [
-                key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}))]
+            (bassless_code, bassless, bassless_said), (empty_code, _, empty_said), \
+            (unread_code, unread_got, unread_said) = [
+                key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}, unread_vamps))]
+
+    def key_of(name):
+        lines = score[name].stdout.strip().splitlines()
+        return json.loads(lines[-1]) if lines and lines[-1].startswith('{') else {}
     cases = [(f'a {cue} vamp in its own key and mode is a match in scale and tonic',
               clean.get(cue) == 'match: scale and tonic', clean_said) for cue in VAMPS]
     cases.append(('a run of in-key stems exits 0', clean_code == 0, clean_said))
@@ -117,15 +137,31 @@ def run():
         ('a run that proves only scales exits 3', bassless_code == 3, bassless_said),
         ('a run with no stems exits 1', empty_code == 1, empty_said),
         ("check_score.py's JSON says its key fit proves the scale only",
-         json.loads(score.stdout or '{}').get('key_proves') == 'scale', score.stdout + score.stderr),
+         key_of('take').get('key_proves') == 'scale', score['take'].stdout + score['take'].stderr),
+        ('planted: a silent bass stem proves only the scale',
+         unread_got.get('spillway-loop', '').startswith('SCALE ONLY') and 'too quiet' in unread_got['spillway-loop'],
+         unread_said),
+        ('planted: a bass stem shorter than an analysis window proves only the scale',
+         unread_got.get('title-b', '').startswith('SCALE ONLY') and 'shorter' in unread_got['title-b'], unread_said),
+        ('planted: silent bass and other stems are not read', unread_got.get('title-c', '').startswith('NOT READ'),
+         unread_said),
+        ('planted: an other stem shorter than an analysis window is not read',
+         unread_got.get('dig-loop', '').startswith('NOT READ') and 'Traceback' not in unread_said, unread_said),
+        ('planted: a run with a stem it cannot read exits 1', unread_code == 1, unread_said),
     ]
+    for name, what in (('silent', 'a silent take'), ('short', 'a take shorter than an analysis window')):
+        said = score[name].stdout + score[name].stderr
+        cases.append((f"planted: check_score.py says {what}'s key is not proven and exits 1",
+                       key_of(name).get('key_ok') is False and score[name].returncode == 1 and 'Traceback' not in said,
+                       said))
     bad = 0
     for label, ok, said in cases:
         print('[%s] %s' % (label, 'PASS' if ok else 'FAIL'))
         bad += 0 if ok else 1
     if bad:
         for name, said in (('clean', clean_said), ('planted', planted_said), ('no bass', bassless_said),
-                           ('no stems', empty_said), ('check_score', score.stdout + score.stderr)):
+                           ('no stems', empty_said), ('unread', unread_said),
+                           *((f'check_score {n}', r.stdout + r.stderr) for n, r in score.items())):
             print(f'{name} run:\n    ' + said.strip().replace('\n', '\n    '))
     print('key_check_test: %s (%d checks)' % ('PASS' if bad == 0 else 'FAIL', len(cases)))
     return bad
