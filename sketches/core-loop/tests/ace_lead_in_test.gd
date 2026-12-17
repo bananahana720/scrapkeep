@@ -5,15 +5,19 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A fight pack can carry a written lead-in: its clip plays bars 1 to N once, then loops bars N+1 to
-# the end. Started for a phase arriving, the band plays the lead-in once and then loops; started
-# any other way, it comes in on the loop body and the lead-in never plays. The first loop lands on
-# the Ogg's own loop point to the sample, heard in the chirp the stand-in packs play. A pack with
-# no lead-in starts where it always has, asked for one or not. The band renders a physics tick's
-# worth of frames at a time, so each case runs at 60, 90 and 120 Hz.
+# A fight pack can carry a written build: its clip plays bars 1 to N once, then loops bars N+1 to
+# the end. Asked for its build, the band plays it once and then loops; started any other way, it
+# comes in on the loop body and the build never plays. The first loop lands on the Ogg's own loop
+# point to the sample, heard in the chirp the stand-in packs play, and the band's bar and beat
+# lines sit on the music's own through the build and after every loop. A pack with no build, or
+# with a loop point that is not a whole number of bars in or lies outside its clip, starts on its
+# first bar asked or not. The band renders a physics tick's worth of frames at a time, so each case
+# runs at 60, 90 and 120 Hz.
 
 const PACKS := {"anthem-brindle-heavier": 4, "anthem-brindle-heavy": 2}
-const SHIPPED := "anthem-gate-crane-heavy"
+const PLAIN := "anthem-gate-crane-heavy"
+# Loop points that are no build: two and a half bars in, and the clip's very end.
+const NOT_BUILDS := {"anthem-gate-crane": LeadIn.ENTRY + 5 * LeadIn.BAR / 2, "anthem-waking-heavy": LeadIn.SAMPLES}
 const PASSES := 3
 const WINDOW := 2048
 
@@ -24,14 +28,18 @@ func _initialize() -> void:
 	LeadIn.install()
 	for id in PACKS:
 		LeadIn.stand_in(id, PACKS[id])
+	LeadIn.stand_in(PLAIN, 0)
+	for id in NOT_BUILDS:
+		LeadIn.stand_in(id, 0, NOT_BUILDS[id])
 	for hz in [60, 90, 120]:
 		for id in PACKS:
 			_arrives(hz, id, PACKS[id])
 			_comes_back(hz, id, PACKS[id])
-		_shipped(hz)
-	for id in PACKS:
-		LeadIn.remove(id)
-	MusicRows.stem_dir = ""
+			_level(hz, id, PACKS[id])
+		_no_build(hz, PLAIN)
+		for id in NOT_BUILDS:
+			_no_build(hz, id)
+	LeadIn.uninstall()
 	quit(t.verdict())
 
 
@@ -45,6 +53,7 @@ func _arrives(hz: int, id: String, lead: int) -> void:
 	var opened := -1
 	var wraps: Array = []
 	var lowest_after := LeadIn.SAMPLES
+	var off := [0, 0]
 	while seq.clock < (LeadIn.SAMPLES - LeadIn.ENTRY) + PASSES * (LeadIn.SAMPLES - loop):
 		var before := _pos(seq)
 		var at: int = seq.clock
@@ -56,7 +65,10 @@ func _arrives(hz: int, id: String, lead: int) -> void:
 			wraps.append(at + LeadIn.SAMPLES - before)
 		elif not wraps.is_empty():
 			lowest_after = mini(lowest_after, after)
+		off[mini(wraps.size(), 1)] += 1 if _off_grid(seq) else 0
 	t.check("%d Hz: %s plays from its first bar" % [hz, id], opened == LeadIn.ENTRY, "opened at %d" % opened)
+	t.check("%d Hz: %s's bar and beat lines sit on the music's own through its build and after it loops" % [hz, id], off == [0, 0],
+		"%d ticks off the music's grid before the first loop, %d after" % off)
 	var gaps: Array = []
 	for i in range(1, wraps.size()):
 		gaps.append(wraps[i] - wraps[i - 1])
@@ -69,9 +81,9 @@ func _arrives(hz: int, id: String, lead: int) -> void:
 	var w: int = wraps[0]
 	var into := _match(heard.slice(w, w + WINDOW), _decode(seq, loop, WINDOW))
 	var out := _match(heard.slice(w - WINDOW, w), _decode(seq, LeadIn.SAMPLES - WINDOW, WINDOW))
-	var off := _match(heard.slice(w + 1, w + 1 + WINDOW), _decode(seq, loop, WINDOW))
+	var slipped := _match(heard.slice(w + 1, w + 1 + WINDOW), _decode(seq, loop, WINDOW))
 	t.check("%d Hz: %s's first loop lands on the Ogg's own loop point to the sample" % [hz, id],
-		into < 0.001 and out < 0.001 and off > 0.05, "residual %.5f after, %.5f before, %.5f a sample off" % [into, out, off])
+		into < 0.001 and out < 0.001 and slipped > 0.05, "residual %.5f after, %.5f before, %.5f a sample off" % [into, out, slipped])
 
 
 # Started any other way, the pack comes in on its loop body and never plays the lead-in.
@@ -82,31 +94,65 @@ func _comes_back(hz: int, id: String, lead: int) -> void:
 	seq.start_boss(0)
 	var opened := -1
 	var lowest := LeadIn.SAMPLES
+	var wrapped := false
+	var off := [0, 0]
 	while seq.clock < 2 * (LeadIn.SAMPLES - loop):
+		var before := _pos(seq)
 		seq.render(tick)
 		if opened < 0:
 			opened = _opened_at(seq)
 		if opened >= 0:
 			lowest = mini(lowest, _pos(seq))
-	t.check("%d Hz: %s comes back in on bar %d and never replays its lead-in" % [hz, id, lead + 1],
+		wrapped = wrapped or (before >= 0 and _pos(seq) < before)
+		off[1 if wrapped else 0] += 1 if _off_grid(seq) else 0
+	t.check("%d Hz: %s comes back in on bar %d and never replays its build" % [hz, id, lead + 1],
 		opened == loop and lowest >= loop, "opened at %d, lowest %d" % [opened, lowest])
+	t.check("%d Hz: %s coming back keeps its bar and beat lines on the music's own, before and after it loops" % [hz, id], off == [0, 0],
+		"%d ticks off the music's grid before the first loop, %d after" % off)
 
 
-# A pack with no lead-in starts on its first bar either way.
-func _shipped(hz: int) -> void:
+# A stage band's start: the build plays when asked for, and not otherwise.
+func _level(hz: int, id: String, lead: int) -> void:
+	var opens: Array = []
+	for with_build in [true, false]:
+		var seq := _band(id)
+		seq.start_level(0, false, with_build)
+		opens.append(_opens(seq, int(44100.0 / hz)))
+	t.check("%d Hz: %s as a stage band plays its build when asked and comes in on bar %d otherwise" % [hz, id, lead + 1],
+		opens == [LeadIn.ENTRY, LeadIn.loop_offset(lead)], str(opens))
+
+
+# A pack with no build starts on its first bar, asked for one or not.
+func _no_build(hz: int, id: String) -> void:
 	var tick := int(44100.0 / hz)
-	var starts: Array = []
-	for with_lead_in in [false, true]:
-		var seq := _band(SHIPPED)
-		seq.start_boss(0, with_lead_in)
-		var opened := -1
-		while opened < 0 and seq.clock < 44100:
-			seq.render(tick)
-			opened = _opened_at(seq)
-		starts.append(opened)
-	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MusicRows.take_manifest(SHIPPED)))
-	var entry := int(shipped["clips"]["main"]["entry"])
-	t.check("%d Hz: a pack with no lead-in starts on its first bar either way" % hz, starts == [entry, entry], str(starts))
+	var opens: Array = []
+	for with_build in [false, true]:
+		var seq := _band(id)
+		seq.start_boss(0, with_build)
+		opens.append(_opens(seq, tick))
+	var loop_at: int = _band(id).clips["main"]["loop_offset"]
+	t.check("%d Hz: %s, looping from frame %d, has no build and starts on its first bar either way" % [hz, id, loop_at],
+		opens == [LeadIn.ENTRY, LeadIn.ENTRY], "opened at %s" % str(opens))
+
+
+# Where a started band's clip opened, read inside its first second.
+func _opens(seq: Ace, tick: int) -> int:
+	var opened := -1
+	while opened < 0 and seq.clock < 44100:
+		seq.render(tick)
+		opened = _opened_at(seq)
+	return opened
+
+
+# Whether the band's grid puts a bar or beat line off the music's own now: its origin, its next bar
+# and its next beat, against where the drums stand in the clip.
+func _off_grid(seq: Ace) -> bool:
+	var pos := _pos(seq)
+	if seq.section == "" or pos < 0:
+		return false
+	var into := pos - LeadIn.ENTRY
+	return posmod(seq.clock - seq.origin, seq.grid_bar) != posmod(into, LeadIn.BAR) \
+		or seq.next_bar() - seq.clock != posmod(-into, LeadIn.BAR) or seq.next_beat() - seq.clock != posmod(-into, LeadIn.BEAT)
 
 
 func _band(id: String) -> Ace:

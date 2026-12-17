@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # The decisions are pure (PhaseMusic); the glue is read from what the director asks the ACE
 # band to start, with the packs stood in by pack_available. A pack that is not on disk must
 # change nothing. The riser and drop belong to a last pack with no written build of its own, so
-# those packs are stood in by chirp packs with no build (tests/support/lead_in_packs.gd).
+# those packs are stood in by chirp packs with no build (tests/support/lead_in_packs.gd); a
+# Champion's last pack with a build plays no riser and starts on the next bar.
 
 class FakeCtx:
 	extends RefCounted
@@ -20,13 +21,17 @@ class FakeCtx:
 class Rig:
 	extends Audio
 	var named: Array = []
+	var starts: Array = []
 	var staged: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true, _with_lead_in := false) -> void:
+	func _ace_named(id: String, at: int, _boss := false, _won := true, start := 0) -> Dictionary:
 		named.append([id, at])
-	func _ace_stage(stage: int, at: int, _fight := false, _with_lead_in := false) -> void:
+		starts.append(start)
+		return {}
+	func _ace_stage(stage: int, at: int, _fight := false, _start := 0) -> Dictionary:
 		staged.append([stage, at])
+		return {}
 
 class FakeElite:
 	extends Node3D
@@ -41,7 +46,7 @@ var _nodes: Array = []
 
 func _initialize() -> void:
 	LeadIn.install()
-	for id in ["anthem-brindle-heavier", "anthem-champion"]:
+	for id in ["anthem-brindle-heavier", "champion-hype"]:
 		LeadIn.stand_in(id, 0)
 	_pure()
 
@@ -140,7 +145,8 @@ func _process(_delta: float) -> bool:
 	a.engine.track = "level"
 	_t.eq("a level track is no boss", a.phase_music(3), {})
 
-	_champion()
+	for build_bars in [0, 4]:
+		_champion(build_bars)
 	for node in _nodes:
 		node.free()
 	LeadIn.uninstall()
@@ -148,7 +154,10 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-func _champion() -> void:
+# A Champion with its last pack stood in with a written build of build_bars (0: none).
+func _champion(build_bars: int) -> void:
+	LeadIn.stand_in("anthem-champion", build_bars)
+	var label := "with a %d-bar build" % build_bars if build_bars > 0 else "with no build"
 	var a := _rig(func(_id): return true)
 	a._stage_now = 4
 	var e1 := FakeElite.new()
@@ -156,13 +165,24 @@ func _champion() -> void:
 	root.add_child(e1)
 	root.add_child(e2)
 	a._on_enemy_spawned(e1, "plated_brute")
-	_t.check("an elite moves the band to champion-hype on a downbeat", a.named == [["champion-hype", a.engine.next_bar()]], str(a.named))
+	_t.check("an elite moves the band to champion-hype on a downbeat, arriving", a.named == [["champion-hype", a.engine.next_bar()]] and a.starts == [1], "%s, starts %s" % [str(a.named), str(a.starts)])
 	a._on_enemy_spawned(e2, "plated_brute")
 	_t.eq("a second elite does not restart it", a.named.size(), 1)
 	e1.hp = 30.0
+	var next: int = a.engine.next_bar()
+	var plan := PhaseMusic.drop_plan(a.engine.clock, next, a.engine.bar_len(), 44100)
+	var booked: int = a.engine.pending_actions()
 	a._tend_champions()
-	_t.check("the final third drops into the champion anthem", a.named.size() == 2 and a.named[1][0] == "anthem-champion", str(a.named))
-	_t.check("with a hype drop before it", not a.cue_log.filter(func(c): return c[1] == "hype_drop" or c[0] == "champion_final").is_empty())
+	var riser: bool = a.engine.pending_actions() > booked
+	var finale := a.cue_log.filter(func(c): return c[0] == "champion_final")
+	if build_bars == 0:
+		_t.check("the final third drops into the champion anthem %s after a riser, as it always has" % label,
+			a.named.size() == 2 and a.named[1] == ["anthem-champion", plan["drop"]] and riser and finale.size() == 1 and int(finale[0][3]) == plan["drop"],
+			"%s, riser %s, cues %s" % [str(a.named), str(riser), str(finale)])
+	else:
+		_t.check("the final third moves to the champion anthem %s on the next bar, arriving, with no riser" % label,
+			a.named.size() == 2 and a.named[1] == ["anthem-champion", next] and a.starts[1] == 2 and not riser and finale.size() == 1 and int(finale[0][3]) == next,
+			"%s, starts %s, riser %s, cues %s" % [str(a.named), str(a.starts), str(riser), str(finale)])
 	a._tend_champions()
 	_t.eq("once per champion", a.named.size(), 2)
 	e1.died.emit(Vector3.ZERO, 0)
