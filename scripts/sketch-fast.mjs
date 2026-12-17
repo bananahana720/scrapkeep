@@ -583,7 +583,7 @@ export function parseSkipsAndXfails(output) {
   return { skips, xfails, xpasses };
 }
 
-// node --test's TAP reporter marks a skipped test "ok N - <name> # SKIP <reason>", indented under its suite.
+// quirk: node --test's TAP marks a skipped test "ok N - <name> # SKIP <reason>", indented under its suite.
 export function nodeSkipLines(tap) {
   const skips = [
     ...String(tap ?? "")

@@ -12,9 +12,8 @@ const MUSIC = "scripts/music-checks.test.mjs";
 const NO_PYTHON = "no python with numpy and soundfile";
 const NO_FFMPEG = "ffmpeg not found";
 
-// TAP from music-checks.test.mjs run with HOME empty (no ACE-Step venv) and PATH holding only stand-ins for `tools`,
-// each a script that exits 0: python3 then imports numpy and soundfile and passes every music test it runs.
-function musicChecks(tools) {
+// quirk: an empty HOME hides the ACE-Step venv; a stand-in python3 that exits 0 "imports" numpy and passes each check.
+function musicChecksWithOnly(tools) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "music-deps-"));
   try {
     for (const tool of tools) {
@@ -31,7 +30,6 @@ function musicChecks(tools) {
   }
 }
 
-// name -> "ok" or "SKIP <reason>" for each music check in the TAP.
 function verdicts(tap) {
   const out = {};
   for (const m of tap.matchAll(/^\s*ok \d+ - music checks: (.+?) passes.*?(?: # (SKIP.*))?$/gm))
@@ -40,7 +38,7 @@ function verdicts(tap) {
 }
 
 test("music checks: with no python and no ffmpeg each check skips and names every missing tool it needs", () => {
-  const run = musicChecks([]);
+  const run = musicChecksWithOnly([]);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(verdicts(run.stdout), {
     "loop seam": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
@@ -50,7 +48,7 @@ test("music checks: with no python and no ffmpeg each check skips and names ever
 });
 
 test("music checks: with python and no ffmpeg the tempo check still runs", () => {
-  const run = musicChecks(["python3"]);
+  const run = musicChecksWithOnly(["python3"]);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(verdicts(run.stdout), {
     "loop seam": `SKIP ${NO_FFMPEG}`,
@@ -61,13 +59,13 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
 
 test("sketch-fast prints each skipped node test with its reason", async () => {
   const { nodeSkipLines } = await import("./sketch-fast.mjs");
-  assert.deepEqual(nodeSkipLines(musicChecks(["ffmpeg"]).stdout), [
+  assert.deepEqual(nodeSkipLines(musicChecksWithOnly(["ffmpeg"]).stdout), [
     "  notes for node tests: 3 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
   ]);
-  assert.deepEqual(nodeSkipLines(musicChecks(["python3", "ffmpeg"]).stdout), []);
+  assert.deepEqual(nodeSkipLines(musicChecksWithOnly(["python3", "ffmpeg"]).stdout), []);
 });
 
 test("CI runs the music checks on the ffmpeg shard, which installs their Python packages", () => {
