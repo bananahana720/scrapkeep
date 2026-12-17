@@ -3,8 +3,11 @@
     python grid_check.py <file> <bpm>
 
 What it proves: that the take's beats stay within MAX_DRIFT_MS of the stated tempo's grid from its start to its
-end, and that its tempo is within MAX_TEMPO_ERR of the stated one, each with its uncertainty (two standard
-errors). It does not prove that the take starts on a downbeat or that its bars are where the score puts them.
+end, and that its tempo is within MAX_TEMPO_ERR of the stated one, each with its uncertainty: two standard errors of
+the line through this clip's own beats. That bar says how well the clip's line is measured, not where a longer take
+whose timing wanders would go next: on click tracks with beats moved at random it held the clip's own line in 89 to
+100 percent of runs, and the tempo they were played to in 55 to 95 percent (fewest when the timing wanders).
+It does not prove that the take starts on a downbeat or that its bars are where the score puts them.
 
 How: the onset strength (spectral flux) is read a bar (four stated beats) at a time, one beat apart. In each bar its
 phase against the stated beat says how far the take's pulse sits from the grid there. One line through those
@@ -33,7 +36,10 @@ At 3:2 none of the take's lines falls on a pulse the stated grid is judged on, s
 want of a pulse, as at other ratios (5:3, 6:5 and their inverses were tried). A jump of one whole period of the
 judged pulse (a dropped sixteenth note, say) mid-take reads the same as a change of accent pattern and is not seen.
 A clip cut from a take up to 1 percent off passes when it is too short to drift MAX_DRIFT_MS; that take's longer
-clips fail.
+clips fail. Only the line's drift by the end is judged: a take that bows off the grid mid-clip and comes back shows
+only as a wider uncertainty, so a 32-bar take 100 ms off at its middle passes and one 150 ms or more off is UNSURE,
+never FAIL. Judging the worst drift along the clip instead would fail 16 of the 190 shipped and pilot clips that
+pass, whose beats stray over 50 ms from their line for a bar or more.
 
 Exit 0 PASS, 1 FAIL (off the grid beyond the uncertainty, or no steady pulse), 3 TOO SHORT TO JUDGE (fewer than
 MIN_BEATS beats) or UNSURE (the uncertainty straddles a limit: judge the whole take), 2 usage.
@@ -168,7 +174,8 @@ def main(argv):
         print(f"pulse {r['pulse']:.0f} on the {LEVELS[r['level']]} grid (white noise scores about 1; at least "
               f"{MIN_PULSE:.0f})")
     if r.get("pulse", 0) >= MIN_PULSE:  # without a pulse the line fitted through it measures nothing
-        print(f"tempo {r['tempo']:.2f} BPM: {r['err']:+.2%} +/- {2 * r['err_se']:.2%} (limit {MAX_TEMPO_ERR:.0%})")
+        print(f"tempo {r['tempo']:.2f} BPM: {r['err']:+.2%} +/- {2 * r['err_se']:.2%} (two standard errors of this "
+              f"clip's own line; limit {MAX_TEMPO_ERR:.0%})")
         print(f"drift by the end {r['drift_ms']:+.1f} +/- {2 * r['drift_se']:.1f} ms against the stated grid "
               f"(limit {MAX_DRIFT_MS:.0f} ms)")
         if r["feel"] != 1.0:
