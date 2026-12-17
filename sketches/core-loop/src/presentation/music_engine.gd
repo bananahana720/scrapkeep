@@ -11,6 +11,8 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 
 enum { KEYS, SUB, HATS, KICK, SNARE, REESE, LEAD, ARP, WARM, WOB, PAD, CHOIR, ECHO, COUNTER, FLEET, LANDMARK_HUM }
 const BOSS_TRACKS := ["brindle", "waking", "mind"]
+# Queued actions that belong to the music's own course, which cancel_track_changes() drops.
+const TRACK_CHANGE_ACTIONS := ["mode", "track", "theme", "restart", "lounge", "cadence", "pulse", "hit", "roll", "echo"]
 const BOSS_LEAD_VOICES := {"brindle": "brass", "waking": "mallet", "mind": "talk"}
 
 const LAYER_NAMES := ["keys", "sub", "hats", "kick", "snare", "bass", "lead", "arp", "warm", "wobble", "pad", "choir", "echo", "counter", "fleet", "landmark_hum"]
@@ -1329,6 +1331,25 @@ func cancel_pending() -> void:
 	for voice in _voices:
 		if voice.layer < 0:
 			voice.end = mini(voice.end, voice.pos + RELEASE)
+
+
+# Drops the changes the music itself has queued ahead, as a record or a track change leaves them:
+# mode, track, theme and lounge changes, a cadence, a pulse and its hits, fills, echoes, bar-queued
+# section changes and a planned or escalation build. Keeps what play queued: park cues and their
+# risers, stingers, call-ins, fleet and door ticks, and an ultimate's or launch's open build and
+# drop, so a payoff already in flight lands.
+func cancel_track_changes() -> void:
+	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS))
+	_dominant_held = false
+	_cadence_bar = -1
+	_pulse_from = -1
+	_pulse_until = -1
+	_bar_queue.clear()
+	_transition = {}
+	_warden_lifted = false
+	_warden_broken = false
+	if _build_owner != "open":
+		cancel_build()
 
 
 func duck(amount: float, hold_seconds: float) -> void:

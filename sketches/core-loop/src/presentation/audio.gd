@@ -2158,7 +2158,7 @@ func radio_release() -> void:
 		return
 	var plan := MusicArbiter.resolve(_arbiter_state())
 	if plan["owner"] in [MusicArbiter.OWNER_BOSS, MusicArbiter.OWNER_BOSS_FINALE] and held_boss in MusicEngine.BOSS_TRACKS:
-		engine.cancel_pending()
+		engine.cancel_track_changes()
 		_begin_boss("boss_arena_entered", held_boss)
 		engine.set_brindle_phase(_boss_phase)
 		if _boss_phase > 1 or bool(plan["is_boss_finale"]):
@@ -2168,7 +2168,7 @@ func radio_release() -> void:
 		return
 	if _stage_now <= 0:
 		return
-	engine.cancel_pending()
+	engine.cancel_track_changes()
 	if plan["owner"] == MusicArbiter.OWNER_WARDEN:
 		engine.force_track("warden", _stage_theme(_stage_now))
 	elif is_instance_valid(_miniboss):
@@ -3208,13 +3208,13 @@ func wire_optional() -> void:
 		play("element_resolved", 0.0, 1.0, "SFX", Rows.element_sound(behaviour)))
 	_listen_optional(events, "warden_engaged", func(engaged: int):
 		_read_ahead_after(engaged)
-		# An unpinned radio record gives the music back here. The engine goes back to the stage's
-		# track first, so the stage's band and the engine pivot into the fight on one grid, as
-		# they do from the stage itself. The record queued nothing past its own start, so what
-		# play has queued since still plays.
+		# An unpinned radio record gives the music back here. The changes it queued go with it, and
+		# the engine goes back to the stage's track, so the stage's band and the engine pivot into
+		# the fight on one grid, as they do from the stage itself. What play queued still plays.
 		var radio_gives_back := radio_hold != "" and not radio_pinned and _stage_now > 0
 		if radio_gives_back:
 			_radio_drop("boss")
+			engine.cancel_track_changes()
 			engine.force_track("level", _stage_theme(_stage_now))
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
