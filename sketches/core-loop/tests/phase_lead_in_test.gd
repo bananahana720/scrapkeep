@@ -176,7 +176,7 @@ func _crane(hz: int) -> void:
 		await process_frame
 		frames += 1
 	t.check("%d Hz: Gate Crane's harder pack is read ahead when it arrives, before its phase changes" % hz, Ace.kept(heavy) and (cold or hz != 60),
-		"%s before it arrived, held after %d frames" % ["not held" if cold else "already held", frames])
+		"%s before it arrived, %s after %d frames" % ["not held" if cold else "already held", "held" if Ace.kept(heavy) else "not held", frames])
 	_listen(frame, 1.0)
 
 	# A moment swaps on the engine's own bar (_refresh_moment), as it always has.
