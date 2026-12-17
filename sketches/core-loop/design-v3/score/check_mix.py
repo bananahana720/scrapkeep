@@ -199,7 +199,7 @@ def check(path, with_cues=False, is_loop=False):
         full, _ = themes.render(cue, len(x) / SR + 30)
         offset, best, home = check_score.key_offset(check_score.salience(check_score.resample(x.mean(axis=1), SR)),
                                                     check_score.salience(check_score.resample(full, themes.SR)))
-        row.update(cue=cue, key_offset=offset, key_ok=offset == 0 or best - home < check_score.KEY_TIE,
+        row.update(cue=cue, key_offset=offset, key_ok=check_score.key_ok(offset, best, home),
                    key_proves="scale")
     row = {k: (bool(v) if isinstance(v, np.bool_) else v) for k, v in row.items()}
     row["pass"] = all(v for k, v in row.items() if k.endswith("_ok"))

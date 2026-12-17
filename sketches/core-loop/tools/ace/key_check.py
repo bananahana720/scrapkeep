@@ -67,7 +67,7 @@ def judge(cue, folder):
     said = f'scale fit {home:.2f}, best {best:.2f} at {offset:+d}'
     if home < MIN_FIT:
         return 'MISMATCH', f'{said} -> MISMATCH: the cue\'s key fits under {MIN_FIT}'
-    if offset != 0 and best - home >= check_score.KEY_TIE:
+    if not check_score.key_ok(offset, best, home):
         return 'MISMATCH', f'{said} -> MISMATCH: the scale sits {offset:+d} semitones from the cue\'s'
     if bass is None:
         return 'SCALE ONLY', f'{said}; no bass stem -> SCALE ONLY: the tonic is not checked'

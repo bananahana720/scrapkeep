@@ -84,6 +84,11 @@ def key_offset(take_profile, guide_profile):
     return (best + 6) % 12 - 6, round(float(fits[best]), 2), round(float(fits[0]), 2)
 
 
+def key_ok(offset, best, home):
+    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best?"""
+    return offset == 0 or best - home < KEY_TIE
+
+
 def lead_chroma(x):
     """Lead register only, each frame normalised, quiet frames zeroed."""
     c = chroma(x, 220, 1600)
@@ -134,7 +139,7 @@ def check(path, cue):
     other = match(take, lead_chroma(guide_lead(control, seconds + 30)), phrase_frames)
     result = {
         "take": Path(path).name, "cue": cue,
-        "key_offset": offset, "key_fit": home_fit, "key_best_fit": best_fit, "key_ok": offset == 0 or best_fit - home_fit < KEY_TIE,
+        "key_offset": offset, "key_fit": home_fit, "key_best_fit": best_fit, "key_ok": key_ok(offset, best_fit, home_fit),
         "key_proves": "scale",
         "melody_parent": round(parent, 3), "melody_control": round(other, 3), "control_cue": control,
         "melody_ok": parent - other >= MARGIN,
