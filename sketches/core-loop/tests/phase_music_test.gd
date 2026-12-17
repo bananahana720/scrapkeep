@@ -21,9 +21,9 @@ class Rig:
 	var staged: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true) -> void:
+	func _ace_named(id: String, at: int, _boss := false, _won := true, _with_lead_in := false) -> void:
 		named.append([id, at])
-	func _ace_stage(stage: int, at: int, _fight := false) -> void:
+	func _ace_stage(stage: int, at: int, _fight := false, _with_lead_in := false) -> void:
 		staged.append([stage, at])
 
 class FakeElite:

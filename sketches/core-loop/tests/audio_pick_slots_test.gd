@@ -28,7 +28,7 @@ class Rig:
 	var named: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, won := true) -> void:
+	func _ace_named(id: String, at: int, _boss := false, won := true, _with_lead_in := false) -> void:
 		_on_title = false
 		named.append([id, at, won])
 
