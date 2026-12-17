@@ -206,6 +206,8 @@ var _ace_shots_player: AudioStreamPlayer
 var _ace_shots_pb: AudioStreamPlaybackPolyphonic
 var _ace_shot_voices := {}
 var _ace_native_usec := 0
+# A test's stand-in for the audio device's clock, in microseconds; -1 when a real device plays.
+var _stand_in_usec := -1
 var _ace_stinger_primed := false
 var _ace_landmark_primed := false
 var _sfx: AudioStreamPlaybackPolyphonic
@@ -1213,7 +1215,7 @@ func _can_defer_horde_pump() -> bool:
 	if (_ring_capacity - _stinger_pb.get_frames_available()) < min_queued:
 		return false
 	var max_gap := 28000 if two_tick else 20000
-	if _last_pump_usec == 0 or (Time.get_ticks_usec() - _last_pump_usec) >= max_gap:
+	if _last_pump_usec == 0 or (_device_usec() - _last_pump_usec) >= max_gap:
 		return false
 	return true
 
@@ -1265,11 +1267,11 @@ func _stop_keepalive() -> void:
 
 
 func begin_render_draw_window() -> void:
-	if _horde_on_cached or not live_output or not sound_ready or SimClock.ticks or _keepalive_stop or (_ace_native_active() and engine.band_muted):
+	if _horde_on_cached or not _device_live() or not sound_ready or _keepalive_stop or (_ace_native_active() and engine.band_muted):
 		return
 	if not _flow_queue.is_empty():
 		_flush_flow()
-	if _last_pump_usec > 0 and ((Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC or _stage_warm_pumps > 0):
+	if _last_pump_usec > 0 and ((_device_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC or _stage_warm_pumps > 0):
 		_pump_stall_cushion()
 	_pump_mutex.lock()
 	if not _keepalive_stop:
@@ -1291,7 +1293,7 @@ func _keepalive_loop() -> void:
 		if _keepalive_stop or _horde_on_cached or not _draw_window_open or not live_output or not sound_ready:
 			continue
 		var last := _last_pump_usec
-		if last <= 0 or (Time.get_ticks_usec() - last) < KEEPALIVE_STALL_USEC:
+		if last <= 0 or (_device_usec() - last) < KEEPALIVE_STALL_USEC:
 			continue
 		if not _pump_mutex.try_lock():
 			continue
@@ -1303,7 +1305,7 @@ func _keepalive_loop() -> void:
 
 
 func _pump_stall_cushion() -> void:
-	if not live_output or not sound_ready or SimClock.ticks or _music_pb == null or _stinger_pb == null or (_ace_native_active() and engine.band_muted):
+	if not _device_live() or not sound_ready or _music_pb == null or _stinger_pb == null or (_ace_native_active() and engine.band_muted):
 		return
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
@@ -1318,7 +1320,7 @@ func _pump_stall_cushion() -> void:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
-		var now := Time.get_ticks_usec()
+		var now := _device_usec()
 		var gap := now - _ace_pumped_usec
 		if _ace_pumped_usec == 0:
 			settle = true
@@ -1343,13 +1345,73 @@ func _pump_stall_cushion() -> void:
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted:
 			break
-	_last_pump_usec = Time.get_ticks_usec()
+	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
 
 
 func _ace_native_active() -> bool:
-	return live_output and not SimClock.ticks and ace != null and ace.native_mode
+	return _device_live() and ace != null and ace.native_mode
+
+
+# The live game's music paths run on a real device timed by the wall clock, or on a test's stand-in.
+func _device_live() -> bool:
+	return live_output and (not SimClock.ticks or _stand_in_usec >= 0)
+
+
+func _device_usec() -> int:
+	return _stand_in_usec if _stand_in_usec >= 0 else Time.get_ticks_usec()
+
+
+# A test stands in for the audio device: the live game's music paths, the band's native players
+# included, then run headless on a clock the test steps with advance_device(). No keepalive thread
+# starts, so the test calls begin_render_draw_window() where the renderer would.
+func stand_in_device() -> void:
+	live_output = true
+	_stand_in_usec = 0
+	if ace != null:
+		ace.native_mode = true
+	if sound_ready and _music_pb == null:
+		_start_rings()
+	_play_stand_in_rings(0)
+
+
+# The stand-in device plays the generator rings by its own clock: each ring restarts holding what
+# the device has not yet played, paused so the engine's own mixer never drains it on the wall clock.
+func _play_stand_in_rings(played: int) -> void:
+	if _music_pb == null or _stinger_pb == null:
+		return
+	var music_left := _ring_capacity - _music_pb.get_frames_available() - played
+	var stinger_left := _ring_capacity - _stinger_pb.get_frames_available() - played
+	AudioServer.lock()
+	_music_player.stop()
+	_stinger_player.stop()
+	_music_player.play()
+	_stinger_player.play()
+	_music_player.stream_paused = true
+	_stinger_player.stream_paused = true
+	AudioServer.unlock()
+	_music_pb = _music_player.get_stream_playback()
+	_stinger_pb = _stinger_player.get_stream_playback()
+	for row in [[_music_pb, music_left], [_stinger_pb, stinger_left]]:
+		if int(row[1]) > 0:
+			var queued := PackedVector2Array()
+			queued.resize(int(row[1]))
+			(row[0] as AudioStreamGeneratorPlayback).push_buffer(queued)
+
+
+# Moves the stand-in device's clock on, plays that much of the generator rings, then runs the
+# frame's music pump unless the frame stalled. The stand-in keeps the rings' timing, not their sound.
+func advance_device(usec: int, pump := true) -> void:
+	if _stand_in_usec < 0:
+		push_error("advance_device: no stand-in device; call stand_in_device() first")
+		return
+	var played := int((_stand_in_usec + usec) * Harmony.RATE / 1000000) - int(_stand_in_usec * Harmony.RATE / 1000000)
+	_stand_in_usec += usec
+	_play_stand_in_rings(played)
+	if pump:
+		_flush_flow()
+		_pump()
 
 
 func _acquire_ace_player(stem: String) -> AudioStreamPlayer:
@@ -1517,7 +1579,7 @@ func _pump(virtual_frames := -1) -> void:
 	if _ace_native_active() and ace_live and engine.band_muted:
 		if _keepalive_thread != null:
 			_stop_keepalive()
-		var now_usec := Time.get_ticks_usec()
+		var now_usec := _device_usec()
 		if _ace_native_usec <= 0:
 			_ace_native_usec = now_usec
 		var elapsed_usec := now_usec - _ace_native_usec
@@ -1570,7 +1632,7 @@ func _pump(virtual_frames := -1) -> void:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
-		var now := Time.get_ticks_usec()
+		var now := _device_usec()
 		var gap := now - _ace_pumped_usec
 		if _ace_pumped_usec == 0:
 			settle = true
@@ -1618,7 +1680,7 @@ func _pump(virtual_frames := -1) -> void:
 	if _ace_native_active() or not _ace_players.is_empty():
 		_sync_ace_native()
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
-	_last_pump_usec = Time.get_ticks_usec()
+	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
 
@@ -1819,7 +1881,7 @@ func ace_ready() -> bool:
 		var swap_ramp: int = clampi(ace.grid_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
 		loaded.take_over(ace, swap_ramp)
 	ace = loaded
-	ace.native_mode = live_output and not SimClock.ticks
+	ace.native_mode = _device_live()
 	_ace_from = ace_manifest
 	ace.clock = _render_from if _render_from >= 0 else engine.clock
 	ace.set_breath(breath())
@@ -2851,7 +2913,7 @@ func _on_node_added(node: Node) -> void:
 	if not (_ace_native_active() and engine.band_muted):
 		_node_add_ticks += 1
 		if not _horde_on_cached and live_output and sound_ready and not SimClock.ticks and (_node_add_ticks & 15) == 0 and _last_pump_usec > 0:
-			if (Time.get_ticks_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
+			if (_device_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
 				_pump_stall_cushion()
 	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
 		return
@@ -3813,7 +3875,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_flow_queue.append(["stage", stage, retry])
 	if live_output and not SimClock.ticks and not (_ace_native_active() and engine.band_muted):
 		_stage_warm_pumps = STAGE_WARM_PUMP_FRAMES
-		if sound_ready and _last_pump_usec > 0 and (Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
+		if sound_ready and _last_pump_usec > 0 and (_device_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
 			_pump_stall_cushion()
 	if _needs_full_band_for_stage(stage):
 		_ensure_full_band_bakes()
