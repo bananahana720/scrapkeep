@@ -1690,6 +1690,8 @@ func pump_telemetry() -> Dictionary:
 		"warm_pumps": _stage_warm_pumps,
 		"last_pumped_frames": _last_pumped_frames,
 		"native_ace": _ace_native_active(),
+		"music_queued": _ring_capacity - _music_pb.get_frames_available() if _music_pb != null else -1,
+		"stinger_queued": _ring_capacity - _stinger_pb.get_frames_available() if _stinger_pb != null else -1,
 	}
 
 
