@@ -21,13 +21,14 @@ func _retry_after_death() -> Game:
 	game.events.player_died.emit()
 	_settle(game)
 	t.check("a stage retry after a death: the flow is out of play", game.flow.state_name() == "dead" and not game.flow.in_play(), game.flow.state_name())
+	_pump(game, _phrase(game))
 	game.flow.retry_stage()
 	_settle(game)
 	return game
 
 
-# World 1's boss beaten at 20, after a 600 peak in Stage 1. The victory runs out and the flow enters
-# the next world's first stage, as play does.
+# World 1's boss beaten at 20, after a 600 peak in Stage 1. The victory runs out with the music
+# playing through it and the flow enters the next world's first stage, as play does.
 func _next_world() -> Game:
 	var game := _boot()
 	_build_armour(game)
@@ -44,6 +45,7 @@ func _next_world() -> Game:
 	var steps := 0
 	while game.flow.state_name() == "victory" and steps < 200:
 		game.flow.physics_step(0.1)
+		_pump(game, 4410)
 		steps += 1
 	_settle(game)
 	t.check("the next world after a boss: the flow enters the next world's first stage", game.run.stage == 3 and game.flow.in_play() and is_equal_approx(game.run.mass, HURT),

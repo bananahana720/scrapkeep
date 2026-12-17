@@ -538,17 +538,24 @@ func clear_release() -> void:
 		_run({"type": "parameters", "values": parameters, "released": false, "lift": ultimate_lift, "reason": "arena", "timing": {}})
 
 
+# An attempt's armour is read before play commits anything else, so thin armour strips the lead
+# also while no threat is known.
 func parameter_gain(stem: String, at := "") -> float:
-	if not parameter_enabled or not parameters.has("threat"):
+	if not parameter_enabled:
 		return 1.0
+	var in_play := parameters.has("threat")
 	if stem == "drums":
-		if mode != "level" or not parameters.has("speed"):
+		if not in_play or mode != "level" or not parameters.has("speed"):
 			return 1.0
 		return clampf(smoothstep(DRUMS_IN_SPEED, DRUMS_FULL_SPEED, float(parameters.speed)), 0.0, 1.0)
 	if stem != "other":
 		return 1.0
 	var name := section if at == "" else at
 	if mode == "warden" and name in LEAD_WHOLE:
+		return 1.0
+	if _armour_thin():
+		return 0.0
+	if not in_play:
 		return 1.0
 	var cadence := mode == "piece" and name in LEAD_RETURN
 	if _lead_stripped(cadence):
@@ -564,9 +571,11 @@ func parameter_gain(stem: String, at := "") -> float:
 
 
 func _lead_stripped(cadence := false) -> bool:
-	if parameters.has("armour") and float(parameters.armour) < 0.3:
-		return true
-	return parameter_released and not lead_returned and not cadence
+	return _armour_thin() or (parameter_released and not lead_returned and not cadence)
+
+
+func _armour_thin() -> bool:
+	return parameters.has("armour") and float(parameters.armour) < 0.3
 
 
 func set_ultimate_lift(on: bool) -> void:
