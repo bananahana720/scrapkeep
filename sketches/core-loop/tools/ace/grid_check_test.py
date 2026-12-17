@@ -2,8 +2,9 @@
 score's tempos and reads that tempo, a long take that wanders but ends on the grid passes, half-time and
 double-time feels pass with a note, a take is judged on its sixteenth notes when they are its steadiest pulse,
 and a 16-bar take 0.5 or 1 percent off drifts past the limit and fails.
-A 2-bar take 3 percent fast never passes, noise fails for want of a pulse, and a 1-bar clip is too short to
-judge (no GPU)."""
+A take at 2:3, 3:4, 4:5, 3:2, 4:3 or 5:4 of the stated tempo fails, though some of its lines fall on the stated
+grid, while a triplet feel stated at double its beat passes. A 2-bar take 3 percent fast never passes, noise
+fails for want of a pulse, and a 1-bar clip is too short to judge (no GPU)."""
 import re
 import subprocess
 import sys
@@ -49,6 +50,21 @@ def figure(bpm, bars, hits_at):
     return y
 
 
+def triplets(bpm, bars):
+    """A kick on every beat at bpm, a noise snare on the backbeat and quiet hats on every triplet eighth note."""
+    third = 60 / bpm / 3
+    y = np.zeros(int(bars * 12 * third * RATE))
+    hit = int(0.05 * RATE)
+    t = np.arange(hit) / RATE
+    noise = np.random.RandomState(6)
+    hat, snare = 0.08 * noise.randn(hit) * np.exp(-t * 200), 0.3 * noise.randn(hit) * np.exp(-t * 60)
+    kick = 0.8 * np.sin(2 * np.pi * 60 * t) * np.exp(-t * 40)
+    for k in range(bars * 12):
+        seg = y[int(round(k * third * RATE)):][:hit]
+        seg += (hat + (kick + (snare if k // 3 % 2 else 0) if k % 3 == 0 else 0))[:len(seg)]
+    return y
+
+
 def grid_check(y, stated_bpm):
     """(exit code, verdict word, tempo read, printed lines)."""
     with tempfile.TemporaryDirectory(prefix='grid-check-') as folder:
@@ -90,6 +106,13 @@ def run():
     case('planted: a take drifting to 131 BPM against a stated 129 fails', clicks(131, 8), 129,
          lambda c, v, t, s: c == 1 and v == 'FAIL')
     case('planted: a 150 BPM take stated at 129 fails', clicks(150, 8), 129, lambda c, v, t, s: c == 1 and v == 'FAIL')
+    case('a triplet feel at 86 BPM stated at 172 (a kick on every other stated beat) passes',
+         triplets(86, 8), 172, lambda c, v, t, s: c == 0 and v == 'PASS')
+    # a take at 172 BPM stated at 129: its triplet eighths fall on 129's sixteenths, three of its beats to four
+    for true, stated, bars in ((172, 129, 16), (86, 129, 8), (103.2, 129, 16), (129, 172, 16), (193.5, 129, 16),
+                               (161.25, 129, 16)):
+        case(f'planted: {bars} bars at {true} BPM stated at {stated} ({true / stated:.3g} of it) fail',
+             clicks(true, bars), stated, lambda c, v, t, s: c == 1 and v == 'FAIL')
     case('planted: 16 bars of white noise fail for want of a steady pulse',
          0.3 * np.random.RandomState(5).randn(int(16 * 4 * 60 / 129 * RATE)), 129,
          lambda c, v, t, s: c == 1 and v == 'FAIL' and 'pulse' in s.splitlines()[-1])
