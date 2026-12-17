@@ -865,7 +865,10 @@ test("the export ships NOTICE and the licences folder beside the executable, as 
     await copyNotices(out);
     for (const rel of ["NOTICE", "licenses/ACE-Music-v1-Flash-Community-License.txt"]) {
       assert.ok(existsSync(path.join(out, rel)), `${rel} is not in what the export ships`);
-      assert.ok(readFileSync(path.join(out, rel)).equals(readFileSync(path.join(sketch, rel))), rel);
+      assert.ok(
+        readFileSync(path.join(out, rel)).equals(readFileSync(path.join(sketch, rel))),
+        rel,
+      );
     }
   } finally {
     rmSync(out, { recursive: true, force: true });
