@@ -28,10 +28,12 @@ const T := preload("res://tests/support/t.gd")
 #   - NOTICE carries the agreement's own notice sentence, and the credit names and links what
 #     the agreement asks;
 #   - the closing credits name ACE Music under Music only when a pack on disk is marked;
-#   - so does Help, in a clickable line that stays on every help page and never scrolls away;
-#   - the jukebox and the radio page show a clickable credit, no smaller than their notes, for a
-#     marked track on the deck or in focus, and none for an unmarked one, in a row that holds
-#     its height;
+#   - so does Help, in a credit that stays on every help page and never scrolls away, and whose
+#     words count on their own under WordBudget.LICENCE_CAP, never toward the page's cap;
+#   - the jukebox and the radio page show a credit, no smaller than their notes, for a marked
+#     track on the deck or in focus, and none for an unmarked one, in a row that holds its height;
+#   - on all three the credit is a link at least 44 px tall that takes focus, wears the focus
+#     ring, and opens its address with a click, Enter or the pad's confirm;
 #   - the radio chip keeps a marked track's credit inside its own rect, folded or not; it credits
 #     a cut-in it names ("New signal: ...", "Live: ...");
 #   - the cards for a found record or take carry its credit, and an unmarked one's do not.
@@ -159,6 +161,35 @@ func _legible(line: MusicCreditLine, note_px: int) -> bool:
 	return px >= WordBudget.CAPTION_MIN_PX and px >= note_px and line.link.uri == String(MusicCredit.TOOLS[ACE]["link"])
 
 
+# The credit as a player meets it: at least 44 px tall on screen, focusable with the focus ring,
+# and opened by Enter and by the pad's confirm (each sent through the viewport, press and release).
+func _pressable(page: String, line: MusicCreditLine) -> void:
+	var link := line.link
+	var rect := link.get_global_rect()
+	var scale := link.get_global_transform_with_canvas().get_scale()
+	_t.check("%s: the credit is a target at least 44 px tall" % page, rect.size.y * scale.y >= 44.0 and rect.size.x * scale.x >= 44.0, str(rect.size * scale))
+	var ring := link.get_theme_stylebox("focus")
+	_t.check("%s: the credit takes focus and wears the focus ring" % page, link.focus_mode == Control.FOCUS_ALL
+		and ring is StyleBoxFlat and (ring as StyleBoxFlat).border_width_top >= UiTokens.FOCUS_EDGE)
+	var opened := []
+	link.opener = func(address: String) -> void: opened.append(address)
+	link.grab_focus()
+	await _frames(1)
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	for event in [enter, confirm]:
+		for down in [true, false]:
+			var sent: InputEvent = event.duplicate()
+			sent.pressed = down
+			root.push_input(sent)
+			await _frames(1)
+	var address := String(MusicCredit.TOOLS[ACE]["link"])
+	_t.eq("%s: Enter and the pad's confirm each open the credit's address" % page, opened, [address, address])
+
+
 func _jukebox(profile) -> void:
 	var page := JukeboxPage.new()
 	root.add_child(page)
@@ -166,6 +197,7 @@ func _jukebox(profile) -> void:
 	await _frames(1)
 	_t.eq("the jukebox credits a marked record on the deck", page.credit_text(), _line)
 	_t.check("its credit links to the address and reads no smaller than the note", _legible(page.credit_line, UiTokens.BODY))
+	await _pressable("jukebox", page.credit_line)
 	var row_h := page.credit_line.get_combined_minimum_size().y
 	page.sleeve(UNMARKED).grab_focus()
 	await _frames(1)
@@ -196,6 +228,10 @@ func _radio_page(profile) -> void:
 	await _frames(1)
 	_t.eq("the radio page credits a marked track on the air", page.credit_text(), _line)
 	_t.check("its credit links to the address and reads no smaller than the note", _legible(page.credit_line, UiTokens.BODY))
+	await _pressable("radio page", page.credit_line)
+	page.credit_line.link.grab_focus()
+	page.refresh(profile, radio)
+	_t.eq("a focused credit holds through a refresh", page.credit_text(), _line)
 	radio.track = UNMARKED
 	page.refresh(profile, radio)
 	page.crate_row(UNMARKED).grab_focus()
@@ -216,6 +252,15 @@ func _help() -> void:
 	_t.eq("Help credits ACE Music while a pack on disk is marked", help.credit_text(), _about)
 	_t.check("its credit links to the address and reads no smaller than its captions",
 		help.credits.get_child_count() == 1 and _legible(help.credits.get_child(0), UiTokens.BODY))
+	await _pressable("help", help.credits.get_child(0))
+	var with_credit := WordBudget.count(help)
+	help.credits.visible = false
+	var without := WordBudget.count(help)
+	help.credits.visible = true
+	_t.check("Help counts the credit as a licence line, under its own cap, apart from the page's words",
+		with_credit.licence == WordBudget.words_in(_about) and with_credit.licence <= WordBudget.LICENCE_CAP
+		and with_credit.hud == without.hud and without.licence == 0,
+		"licence %d of %d, page %d with and %d without" % [with_credit.licence, WordBudget.LICENCE_CAP, with_credit.hud, without.hud])
 	var stays := true
 	var pages := 0
 	while pages == 0 or help.page != 0:

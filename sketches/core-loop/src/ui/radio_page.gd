@@ -246,7 +246,10 @@ func _show_note(id: String) -> void:
 
 
 # A credited track shows its credit while focused; a credited track on the air keeps it up.
+# A credit the player has focused stays put.
 func _show_credit(id: String) -> void:
+	if credit_line.focused():
+		return
 	var credit := MusicCredit.of_track(id)
 	if credit.is_empty():
 		credit = MusicCredit.of_track(_on_air)

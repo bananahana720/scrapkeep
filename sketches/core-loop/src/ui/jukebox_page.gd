@@ -249,8 +249,10 @@ func _show_note(id: String) -> void:
 
 
 # A found record from a credited pack shows its credit while focused; a credited record on the
-# deck keeps it up whatever the focus.
+# deck keeps it up whatever the focus. A credit the player has focused stays put.
 func _show_credit(id: String) -> void:
+	if credit_line.focused():
+		return
 	var credit := MusicCredit.of_track(id) if _found.has(id) else {}
 	if credit.is_empty():
 		credit = MusicCredit.of_track(_playing)

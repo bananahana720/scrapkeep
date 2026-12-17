@@ -1021,7 +1021,7 @@
     "sketches/core-loop/tests/summary_chase_test.gd": 12,
     "sketches/core-loop/tests/summary_rows_test.gd": 2,
     "sketches/core-loop/tests/support/boot_broken_child.gd": 6,
-    "sketches/core-loop/tests/support/menu_screens.gd": 12,
+    "sketches/core-loop/tests/support/menu_screens.gd": 10,
     "sketches/core-loop/tests/support/park_riser.gd": 3,
     "sketches/core-loop/tests/support/word_budget_fight.gd": 2,
     "sketches/core-loop/tests/surge_course_park_test.gd": 1,

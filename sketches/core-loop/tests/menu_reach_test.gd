@@ -34,6 +34,21 @@ func _check(name: String, scope: Node, showing: bool) -> void:
 	_t.check("%s: all %d focusable controls reached by the stick from %s" % [name, all.size(), Screens.label(start)], missed.is_empty(), "not reached: %s" % str(missed))
 
 
+# The music credit link: one of the controls the stick reaches, and on the jukebox and the radio
+# page Enter on it is left to the link instead of playing the record in focus.
+func _check_credit(name: String, scope: Node, showing: bool) -> void:
+	await _check(name, scope, showing)
+	var link := Screens.credit_link(scope)
+	_t.check("%s: the stick reaches the credit link" % name, link != null and Screens.focusables(scope).has(link), Screens.label(link) if link != null else "no link")
+	if link == null or name.begins_with("help"):
+		return
+	link.grab_focus()
+	await process_frame
+	var screens = _kit.screens
+	var took: bool = screens.jukebox_key(KEY_ENTER) if name.begins_with("jukebox") else screens.radio_key(KEY_ENTER)
+	_t.check("%s: Enter on the focused credit link is left to the link" % name, not took and link.has_focus())
+
+
 func _visit_extended() -> int:
 	var count := 0
 	var screens = _kit.screens
@@ -164,6 +179,7 @@ func _run() -> void:
 
 	var count: int = await _kit.visit(_check)
 	count += await _visit_extended()
+	count += await _kit.visit_music_credit(_check_credit)
 	_t.check("covered %d screens and %d focusable controls" % [_screens_seen, _controls_seen], _screens_seen >= 20 and _controls_seen > 0 and count == _screens_seen)
 	print("menu_reach_test: covered %d screens, %d focusable controls" % [_screens_seen, _controls_seen])
 	await _kit.finish()

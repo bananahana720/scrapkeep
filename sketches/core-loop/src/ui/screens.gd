@@ -1249,6 +1249,8 @@ func jukebox_key(key: int) -> bool:
 		KEY_J, KEY_ESCAPE:
 			toggle_jukebox()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			if _jukebox.credit_line.focused():
+				return false
 			var id: String = _jukebox.focused_id()
 			var audio = _audio()
 			if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
@@ -1324,6 +1326,8 @@ func radio_key(key: int) -> bool:
 			toggle_radio()
 			return true
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			if _radio.credit_line.focused():
+				return false
 			if focused != "":
 				_radio_track(focused.substr(2), focused[0] == "t")
 			return true
