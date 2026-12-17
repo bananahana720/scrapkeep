@@ -3,17 +3,27 @@ extends SceneTree
 # A looping clip that is not a whole number of bars (a radio take at its true tempo): when the
 # playing clip's stems wrap back to loop_offset, the grid starts over with them, so it reads the
 # same at loop_offset + t on every pass. Read at the render clock, at a heard clock a queue behind
-# it, and through next_bar. A pack fading out that wraps on its way out moves nothing.
+# it, and through next_bar, on the mixed path and the native one. A pack fading out that wraps on
+# its way out moves nothing.
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const LoopPack := preload("res://tests/support/loop_pack.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := [60, 90, 120]
+# The mixed path renders the stems; the native path (the live game) only steps them.
+const PATHS := {"mixed": false, "native": true}
 const PASSES := 4
 const HEARD_LAG := AceSequencer.QUEUE_TARGET
 
 var _t := T.new("ace_wrap_grid_test")
+
+
+static func _step(seq: AceSequencer, block: int) -> void:
+	if seq.native_mode:
+		seq.step_native(block)
+	else:
+		seq.render(block)
 
 
 func _initialize() -> void:
@@ -21,9 +31,10 @@ func _initialize() -> void:
 	MusicRows.stem_dir = ""
 	var path := LoopPack.write("ace_wrap_grid_pack", -1)
 	_t.check("the stand-in loop is not a whole number of bars", LoopPack.LOOP % LoopPack.BAR != 0, str(LoopPack.LOOP))
-	for hz in HZ:
-		_passes(path, hz)
-		_fading_wrap(path, hz)
+	for way in PATHS:
+		for hz in HZ:
+			_passes(path, hz, way)
+			_fading_wrap(path, hz, way)
 	MusicRows.stem_dir = stem_dir
 	quit(_t.verdict())
 
@@ -47,9 +58,10 @@ static func _miss(seq: AceSequencer, at: int, start: int) -> int:
 	return mini(d, LoopPack.BAR - d)
 
 
-func _passes(path: String, hz: int) -> void:
+func _passes(path: String, hz: int, way: String) -> void:
 	var seq := AceSequencer.new(path)
-	_t.check("%d Hz: the stand-in pack loads" % hz, seq.ready(), seq.missing)
+	seq.native_mode = PATHS[way]
+	_t.check("%s, %d Hz: the stand-in pack loads" % [way, hz], seq.ready(), seq.missing)
 	if not seq.ready():
 		return
 	seq.start_level(0)
@@ -58,7 +70,7 @@ func _passes(path: String, hz: int) -> void:
 	var worst := {}
 	var checked := {}
 	while start < 0 or seq.clock < start + PASSES * LoopPack.LOOP:
-		seq.render(block)
+		_step(seq, block)
 		if start < 0:
 			start = _entered(seq)
 			if start < 0:
@@ -76,24 +88,25 @@ func _passes(path: String, hz: int) -> void:
 		worst[lap] = maxi(int(worst.get(lap, 0)), miss)
 		checked[lap] = int(checked.get(lap, 0)) + 1
 	for lap in range(1, PASSES + 1):
-		_t.check("%d Hz: pass %d reads the grid the first pass read" % [hz, lap],
+		_t.check("%s, %d Hz: pass %d reads the grid the first pass read" % [way, hz, lap],
 			int(checked.get(lap, 0)) > 100 and int(worst.get(lap, -1)) == 0,
 			"%d blocks, worst %d frames off" % [int(checked.get(lap, 0)), int(worst.get(lap, -1))])
 
 
 # The same pack starts over while its old stems fade out over a long ramp and wrap on the way out:
 # only the stems that play move the grid.
-func _fading_wrap(path: String, hz: int) -> void:
+func _fading_wrap(path: String, hz: int, way: String) -> void:
 	var seq := AceSequencer.new(path)
+	seq.native_mode = PATHS[way]
 	if not seq.ready():
 		return
 	seq.start_level(0)
 	var block := _block(hz)
 	while _entered(seq) < 0:
-		seq.render(block)
+		_step(seq, block)
 	var first := _entered(seq)
 	while seq.clock < first + LoopPack.LOOP - 5000:
-		seq.render(block)
+		_step(seq, block)
 	seq.stop(20000)
 	seq.events_log.clear()
 	seq.start_level(seq.clock)
@@ -104,7 +117,7 @@ func _fading_wrap(path: String, hz: int) -> void:
 		var was := {}
 		for v: AceSequencer.Voice in seq.fading:
 			was[v] = v.pos
-		seq.render(block)
+		_step(seq, block)
 		for v: AceSequencer.Voice in seq.fading:
 			if was.has(v) and v.pos < int(was[v]) and v.gain > 0.0:
 				fading_wrapped = true
@@ -113,5 +126,5 @@ func _fading_wrap(path: String, hz: int) -> void:
 			if start < 0:
 				continue
 		worst = maxi(worst, _miss(seq, seq.clock, start))
-	_t.check("%d Hz: the old stems wrapped while still fading out" % hz, fading_wrapped)
-	_t.check("%d Hz: their wrap leaves the playing pack's grid alone" % hz, worst == 0, "worst %d frames off" % worst)
+	_t.check("%s, %d Hz: the old stems wrapped while still fading out" % [way, hz], fading_wrapped)
+	_t.check("%s, %d Hz: their wrap leaves the playing pack's grid alone" % [way, hz], worst == 0, "worst %d frames off" % worst)
