@@ -3216,9 +3216,13 @@ func wire_optional() -> void:
 			_radio_drop("boss")
 			engine.cancel_track_changes()
 			engine.force_track("level", _stage_theme(_stage_now))
+			# An ultimate in flight keeps the music, as it does from the stage: the stage's band
+			# comes back once its drop has played.
+			if _ult_armed:
+				_ult_took_band = true
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
-		if ((ace_playing() and ace.flat) or radio_gives_back) and radio_hold == "" and _stage_now > 0 \
+		if ((ace_playing() and ace.flat) or (radio_gives_back and not _ult_armed)) and radio_hold == "" and _stage_now > 0 \
 				and MusicArbiter.resolve(_arbiter_state())["owner"] == MusicArbiter.OWNER_WARDEN:
 			_champion_hyped = false
 			_moment_playing = ""
