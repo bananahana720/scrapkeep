@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Stills of every surface that shows the ACE Music credit, drawn on the real game: the jukebox,
-# the radio page, the radio chip and a found card in play, and the closing credits. Packs come
+# Stills of every surface that shows the ACE Music credit, drawn on the real game: every Help page,
+# the jukebox, the radio page, the radio chip and a found card in play, and the closing credits. Packs come
 # from a fixture where Furnace and one radio take are marked made with ACE Music, so the credit
 # shows without marking a real pack.
 #   gamescope --backend headless -W 1920 -H 1080 -- godot --audio-driver Dummy --resolution 1920x1080
@@ -72,6 +72,18 @@ func _run() -> void:
 	for id in [CREDITED, UNMARKED, "roam-1-1", "boss-brindle"]:
 		profile.hear_tune(id)
 	var screens = _game.screens
+	_game.screen_key(KEY_H)
+	await _frames(30)
+	var help = _game.find_child("HelpPage", true, false)
+	print("music_credit_capture: help credit '%s'" % help.credit_text())
+	var page_index := 0
+	while page_index == 0 or help.page != 0:
+		await _shot("00-help-page-%d" % page_index)
+		help.page_button.pressed.emit()
+		await _frames(20)
+		page_index += 1
+	_game.screen_key(KEY_H)
+	await _frames(10)
 	_game.screen_key(KEY_K)
 	await _frames(10)
 	await _put_in("jukebox")
