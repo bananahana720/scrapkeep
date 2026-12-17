@@ -28,9 +28,9 @@ Targets (one table, SCORE.md "Mix and master"):
                 one at loop[2] from 0.2 to 0.5. A pop three or more samples after the wrap sits in the
                 downbeat's own attack and is not seen up to 2.0. A transient up to CLICK_ORDER samples
                 before the window rings into it and fails as a pop there would (0.15 to 0.4 at
-                loop[-33]). A drop of up to 0.9 spread over 8 samples (about 0.2 ms) or more, 4 on the
-                loudest, and a fade to zero and back across the wrap of 0.2 to 4 ms, are seen by neither
-                rule
+                loop[-33]). Neither rule sees a drop of up to 0.9 spread over 6 samples (about 0.14 ms) or
+                more on the two quieter loops, over 3 or more on the median one, or across the wrap at any
+                spread on the loudest, nor a fade to zero and back across the wrap of 0.2 to 4 ms
   clipping      no run of 3+ samples at full scale
 Standard library, NumPy and ffmpeg only.
 """
