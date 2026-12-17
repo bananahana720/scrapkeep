@@ -1174,7 +1174,7 @@ test("splitBatch gives each test its own output and names a cut-off test", () =>
   assert.deepEqual(split.rest, ["tests/c.gd"]);
 });
 
-test("nodeTestsForPaths: a music checker, its test or the pack table it reads runs the music check tests", () => {
+test("nodeTestsForPaths: a music checker or sound designer, its test, its files or the pack table it reads runs the music check tests", () => {
   assert.deepEqual(
     nodeTestsForPaths(["tools/ace/key_check.py", "design-v3/score/check_mix_test.py"]),
     ["scripts/music-checks.test.mjs"],
@@ -1182,6 +1182,10 @@ test("nodeTestsForPaths: a music checker, its test or the pack table it reads ru
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_core_packs.py"]), [
     "scripts/music-checks.test.mjs",
   ]);
+  assert.deepEqual(
+    nodeTestsForPaths(["tools/ace/spillway_stingers.py", "assets/audio/stingers/2_1/sting_cold_open.wav"]),
+    ["scripts/music-checks.test.mjs"],
+  );
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
 });
 
