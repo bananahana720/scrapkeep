@@ -18,7 +18,16 @@ const missing = {
 
 function run(file) {
   return new Promise((resolve) => {
-    const child = spawn(python, ["-I", file], { cwd: sketch });
+    // quirk: side by side, each NumPy process starts a BLAS thread per core: 13 s on 32 threads, 3.4 s with one.
+    const child = spawn(python, ["-I", file], {
+      cwd: sketch,
+      env: {
+        ...process.env,
+        OMP_NUM_THREADS: "1",
+        OPENBLAS_NUM_THREADS: "1",
+        MKL_NUM_THREADS: "1",
+      },
+    });
     let said = "";
     child.stdout.on("data", (chunk) => (said += chunk));
     child.stderr.on("data", (chunk) => (said += chunk));
