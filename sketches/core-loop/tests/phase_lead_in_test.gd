@@ -23,6 +23,8 @@ const T := preload("res://tests/support/t.gd")
 # the band in phase 3). A miniboss's harder pack is read ahead when the miniboss arrives, so its
 # phase change loads nothing.
 #
+# The stage's band is stood in on the stand-ins' 400 bpm grid, far from the synth's 172, and leads
+# before any fight arrives, so a build that starts on the synth's bar instead of the band's shows.
 # The packs are stood in by chirp packs with a build (tests/support/lead_in_packs.gd), driven
 # through the real seams and the real mix (audio.advance_music) one frame's worth of samples at a
 # time at 60, 90 and 120 Hz.
@@ -116,15 +118,16 @@ func _starts_at(audio) -> int:
 func _brindle(hz: int) -> void:
 	var game := await _game()
 	var frame := int(44100.0 / hz)
+	var next := _next_bar()
 	var mark: int = _audio.cue_log_total
 	game.flow.enter_boss(Vector3.ZERO)
 	_audio.advance_music(0)
 	game.boss.set_physics_process(false)
 	var cues: Array = _audio.cues_since(mark)
 	var heard := _listen(frame, _arrival_s(OPENING))
-	_arrives("%d Hz: the first arena entrance" % hz, OPENING, cues, -1, heard, "boss_arena_entered")
+	_arrives("%d Hz: the first arena entrance" % hz, OPENING, cues, next, heard, "boss_arena_entered")
 
-	var next := _next_bar()
+	next = _next_bar()
 	mark = _audio.cue_log_total
 	game.boss.jump_to_phase(2)
 	_audio.advance_music(0)
@@ -282,7 +285,8 @@ func _champion(hz: int) -> void:
 
 
 # The game, with its audio node driven by the test alone from the start, holding no pack read
-# ahead by an earlier fight. Which tunes are on disk is asked of this run's tree.
+# ahead by an earlier fight, in a stage whose stood-in band has taken its first section. Which
+# tunes are on disk is asked of this run's tree.
 func _game() -> Node:
 	Ace.reset_for_tests()
 	var game := Game.new()
@@ -296,9 +300,15 @@ func _game() -> Node:
 	game.ctx.calm = true
 	Harness.start_run(game)
 	_audio.advance_music(0)
+	LeadIn.stand_in_stage(LeadIn.stage_manifest(game, 2), LeadIn.BAR)
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	_audio.advance_music(0)
 	game.run.mass = 100.0
+	var until: int = _audio.engine.clock + 3 * 44100
+	while (_audio.ace == null or _audio.ace.section == "" or _audio.ace.grid_bar != LeadIn.BAR) and _audio.engine.clock < until:
+		_audio.advance_music(735)
+	t.check("the stage's stood-in band leads before the fight", _audio.ace != null and _audio.ace.section != "" and _audio.ace.grid_bar == LeadIn.BAR
+		and _audio.engine.grid == _audio.ace, str(_audio.music_state()))
 	return game
 
 

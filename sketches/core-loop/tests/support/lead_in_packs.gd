@@ -80,6 +80,42 @@ static func stand_in(id: String, build_bars: int, loop_at := -1) -> void:
 	Ace.reset_for_tests()
 
 
+# Stands a stage pack in on a grid of bar frames: every section keeps its row, and every clip is the
+# chirp from its entry for as many whole bars as the chirp holds (8 at 400 bpm). Looping clips loop
+# from their first bar; a section re-entering at a later bar re-enters at bar 1.
+static func stand_in_stage(manifest_path: String, bar: int) -> void:
+	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	var bars := mini(BARS, (SAMPLES - ENTRY) / bar)
+	var folder := manifest_path.get_base_dir().get_file()
+	var stems := MusicRows.stem_dir.path_join(folder)
+	DirAccess.make_dir_recursive_absolute(stems)
+	for id in pack["clips"]:
+		var looped := bool(pack["clips"][id]["loop"])
+		var file := "lead_in_stage_%s.ogg" % ("loop" if looped else "once")
+		pack["clips"][id] = {"bpm": 60.0 * 44100.0 * 4 / bar, "beat": bar / 4, "bar": bar, "beats_per_bar": 4, "bars": bars,
+			"entry": ENTRY, "exit": ENTRY + bars * bar, "loop": looped, "loop_offset": ENTRY if looped else 0, "loop_to_bar": 1,
+			"sample_count": ENTRY + bars * bar, "key": pack.get("key", "C"), "key_offset": 0,
+			"files": {"drums": file, "bass": file, "other": file}}
+		var chirp := FileAccess.open(stems.path_join(file), FileAccess.WRITE)
+		chirp.store_buffer(FileAccess.get_file_as_bytes(CHIRP))
+		chirp.close()
+	for name in pack["sections"]:
+		pack["sections"][name].erase("reenter_bar")
+	DirAccess.make_dir_recursive_absolute(STAND_INS.path_join(folder))
+	var out := FileAccess.open(STAND_INS.path_join(folder).path_join("manifest.json"), FileAccess.WRITE)
+	out.store_string(JSON.stringify(pack, " "))
+	out.close()
+	Ace.reset_for_tests()
+
+
+# The manifest the band of a stage plays from in a run of game.
+static func stage_manifest(game: Node, stage: int) -> String:
+	var tune: String = game.presentation.audio.level_tune(stage)
+	if tune != "":
+		return MusicRows.take_manifest(tune)
+	return String(MusicRows.ROWS[MusicRows.zone_id(stage, game.ctx.get("stages"))]["ace_manifest"])
+
+
 # Puts the shipped pack back: its stand-in manifest and the chirps copied for it go.
 static func remove(id: String) -> void:
 	var folder := _folder(id)
