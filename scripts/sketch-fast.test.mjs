@@ -1183,7 +1183,10 @@ test("nodeTestsForPaths: a music checker or sound designer, its test, its files 
     "scripts/music-checks.test.mjs",
   ]);
   assert.deepEqual(
-    nodeTestsForPaths(["tools/ace/spillway_stingers.py", "assets/audio/stingers/2_1/sting_cold_open.wav"]),
+    nodeTestsForPaths([
+      "tools/ace/spillway_stingers.py",
+      "assets/audio/stingers/2_1/sting_cold_open.wav",
+    ]),
     ["scripts/music-checks.test.mjs"],
   );
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);

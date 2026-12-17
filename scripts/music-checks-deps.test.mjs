@@ -17,7 +17,8 @@ function musicChecksWithOnly(tools, { alongsideAFailure = false, withoutScipy = 
   const dir = mkdtempSync(path.join(os.tmpdir(), "music-deps-"));
   try {
     for (const tool of tools) {
-      const refuses = withoutScipy && tool === "python3" ? 'case "$*" in *scipy*) exit 1;; esac\n' : "";
+      const refuses =
+        withoutScipy && tool === "python3" ? 'case "$*" in *scipy*) exit 1;; esac\n' : "";
       writeFileSync(path.join(dir, tool), `#!/bin/sh\n${refuses}exit 0\n`);
       chmodSync(path.join(dir, tool), 0o755);
     }

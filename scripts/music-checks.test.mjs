@@ -13,7 +13,10 @@ const python = [
 ].find((py) => spawnSync(py, ["-I", "-c", "import numpy, soundfile"]).status === 0);
 const missing = {
   python: !python && "no python with numpy and soundfile",
-  scipy: python && spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 && "no scipy in that python",
+  scipy:
+    python &&
+    spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 &&
+    "no scipy in that python",
   ffmpeg: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg not found",
 };
 
