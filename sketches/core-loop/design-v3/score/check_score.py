@@ -99,11 +99,12 @@ def key_offset(take_profile, guide_profile):
 
 
 def key_ok(offset, best, home):
-    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best? A fit that
+    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best? Fits are
+    compared in whole hundredths, as key_offset rounds them, so a gap of exactly KEY_TIE is not a tie. A fit that
     is not a number, from a take with no pitch to read, never is."""
     if not (np.isfinite(best) and np.isfinite(home)):
         return False
-    return offset == 0 or best - home < KEY_TIE
+    return offset == 0 or round(100 * best) - round(100 * home) < round(100 * KEY_TIE)
 
 
 def lead_chroma(x):
