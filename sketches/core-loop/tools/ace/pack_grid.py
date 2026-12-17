@@ -1,6 +1,6 @@
 """Does every clip of a packed theme sit on the tempo grid its manifest states, and does every loop come round on it?
 
-    python -I pack_grid.py [--clips <id> ...] <pack folder> ...     (a folder holding manifest.json and its Oggs)
+    python -I pack_grid.py [--clip <id>] ... <pack folder> ...     (a folder holding manifest.json and its Oggs)
 
 Each clip's stems are summed and judged by grid_check.py at the clip's bpm: from entry to exit, and for a looping clip
 its loop (loop_offset to exit) played three times, as the game repeats it, so a loop whose end is off the stated grid
@@ -45,10 +45,10 @@ def judge_pack(folder, only=None):
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--clips', nargs='*')
+    ap.add_argument('--clip', action='append', help='judge only this clip id (repeatable)')
     ap.add_argument('packs', nargs='+', type=Path)
     args = ap.parse_args(argv)
-    rows = [r for p in args.packs for r in judge_pack(p, args.clips)]
+    rows = [r for p in args.packs for r in judge_pack(p, args.clip)]
     for r in rows:
         if r['verdict'] == 'SKIP':
             print(f"{r['clip']:28} SKIP: {r['what']}")
