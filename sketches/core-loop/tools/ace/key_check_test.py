@@ -3,7 +3,8 @@ mode reads as a match in scale and tonic, including a D Dorian vamp a major/mino
 the vamp in the relative mode on the same notes, a semitone up, and a chromatic wash that fits no key each read as a
 mismatch, and the run exits 1. The vamp a fifth up or a fourth down shares all but one note with its cue, and its
 bass still visits the cue's tonic, a fifth below its own, so it is never a match but may prove only its scale. A cue
-with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1.
+with no bass stem, or a bass of white noise, proves only its scale, on a G tonic as on a D one, and the run exits 3;
+a run with no stems exits 1.
 Planted: a silent bass, or one shorter than an analysis window, proves only the scale; a silent or too-short other
 stem is not read, never a match, and the run exits 1. check_score.py, given one stem with no bass, says its key fit
 proves the scale only, and given a silent or too-short take says its key is not proven. A fit exactly KEY_TIE under
@@ -94,7 +95,7 @@ def key_check(run, vamps):
 
 def run():
     planted_vamps = {cue: vamp for cue, (vamp, _) in PLANTED.items()}
-    bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b')}
+    bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b', 'highdraft-loop')}
     noise = 0.1 * np.random.RandomState(2).randn(len(stems(*VAMPS['title-b'])[0]))
     silence, short = np.zeros_like(noise), int(0.2 * RATE)
     unread = {  # cue: (bass, other), None keeps the vamp's own stem
@@ -105,7 +106,8 @@ def run():
     unread_vamps = {cue: VAMPS[cue] for cue in unread}
     with tempfile.TemporaryDirectory(prefix='key-check-') as folder:
         runs = [write_stems(Path(folder) / 'clean', VAMPS), write_stems(Path(folder) / 'planted', planted_vamps),
-                write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise}),
+                write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise,
+                                                                                'highdraft-loop': noise}),
                 write_stems(Path(folder) / 'empty', {}),
                 write_stems(Path(folder) / 'unread', unread_vamps,
                             bass_of={c: b for c, (b, _) in unread.items() if b is not None},
@@ -137,6 +139,8 @@ def run():
         ('a cue with no bass stem proves only its scale', bassless.get('title-c', '').startswith('SCALE ONLY'),
          bassless_said),
         ('a bass of white noise proves no tonic', bassless.get('title-b', '').startswith('SCALE ONLY'), bassless_said),
+        ('a bass of white noise under a G-tonic cue proves no tonic, as under a D-tonic one',
+         bassless.get('highdraft-loop', '').startswith('SCALE ONLY'), bassless_said),
         ('a run that proves only scales exits 3', bassless_code == 3, bassless_said),
         ('a run with no stems exits 1', empty_code == 1, empty_said),
         ("check_score.py's JSON says its key fit proves the scale only",
