@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   BOSS_SMOKE,
   EXPORT_TEMPLATE_REL,
@@ -12,6 +13,7 @@ import {
   bossSmokeLine,
   bossSmokeFailLine,
   bossSmokeCrash,
+  copyNotices,
   resolveBossSmokeGpu,
   BOSS_SMOKE_CRASH_SCRIPT,
   BOSS_SMOKE_QUEUE_WAIT_S,
@@ -854,4 +856,24 @@ test("resolveBossSmokeGpu picks GPU 1 when present, falls back to GPU 0 on singl
     gpu: "0",
   });
   assert.equal(args[args.indexOf("--gpu") + 1], "0");
+});
+
+test("the export ships NOTICE and the licences folder beside the executable, as the game holds them", async () => {
+  const sketch = fileURLToPath(new URL("../sketches/core-loop/", import.meta.url));
+  const out = mkdtempSync(path.join(os.tmpdir(), "export-notices-"));
+  try {
+    await copyNotices(out);
+    for (const rel of ["NOTICE", "licenses/ACE-Music-v1-Flash-Community-License.txt"]) {
+      assert.ok(existsSync(path.join(out, rel)), `${rel} is not in what the export ships`);
+      assert.ok(readFileSync(path.join(out, rel)).equals(readFileSync(path.join(sketch, rel))), rel);
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the export copies the notices into the folder it packs into the tarball", () => {
+  const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
+  assert.match(source, /await copyNotices\(outDir\);/);
+  assert.ok(source.indexOf("await copyNotices(outDir);") < source.indexOf('run("tar", tarArgs('));
 });
