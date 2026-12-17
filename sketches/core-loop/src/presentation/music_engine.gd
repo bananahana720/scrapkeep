@@ -1623,8 +1623,9 @@ func _late_cell_waits(action: Dictionary) -> bool:
 func _on_step() -> void:
 	_step_clock = clock
 	var follow_play := parameter_source.is_valid() and not _parameters_held
-	if follow_play:
-		if _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
+	if parameter_source.is_valid():
+		# The count runs on under a hold, so sampling resumes on the same steps of the bar.
+		if follow_play and _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
 			_sample_parameters()
 		_parameter_step += 1
 	if _bar_step % Harmony.STEPS_PER_BEAT == 0 and not _ramp.is_empty():
