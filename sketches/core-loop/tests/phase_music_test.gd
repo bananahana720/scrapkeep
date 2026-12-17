@@ -4,12 +4,14 @@ const Audio := preload("res://src/presentation/audio.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Boss phase tracks, the hype rule and the champion (INTEGRATION.md section 6, items 5 to 7).
 # The decisions are pure (PhaseMusic); the glue is read from what the director asks the ACE
 # band to start, with the packs stood in by pack_available. A pack that is not on disk must
-# change nothing.
+# change nothing. The riser and drop belong to a last pack with no written build of its own, so
+# those packs are stood in by chirp packs with no build (tests/support/lead_in_packs.gd).
 
 class FakeCtx:
 	extends RefCounted
@@ -38,6 +40,9 @@ var _nodes: Array = []
 
 
 func _initialize() -> void:
+	LeadIn.install()
+	for id in ["anthem-brindle-heavier", "anthem-champion"]:
+		LeadIn.stand_in(id, 0)
 	_pure()
 
 
@@ -138,6 +143,7 @@ func _process(_delta: float) -> bool:
 	_champion()
 	for node in _nodes:
 		node.free()
+	LeadIn.uninstall()
 	quit(_t.verdict())
 	return true
 

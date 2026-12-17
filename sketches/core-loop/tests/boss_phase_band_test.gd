@@ -6,7 +6,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
-const AceStub := preload("res://tests/support/ace_stub.gd")
+const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Brindle's band moves to a heavier anthem at his phase changes: the heavy one at phase 2 on the
@@ -16,10 +16,11 @@ const T := preload("res://tests/support/t.gd")
 # restart is skipped: the hype riser still rises into the drop, the phase clash lands on it, and
 # the Mind's finale still books its key lift.
 #
-# Driven through the real seams (flow.enter_boss, boss.jump_to_phase) and the real mix
-# (audio.advance_music), one frame's worth of samples at a time at 60, 90 and 120 Hz. The Oggs are
-# gitignored, so a cloud checkout plays the stub tone tree: this proves gaps and timing, never
-# how the packs sound.
+# The riser belongs to a last pack with no written build of its own, so Brindle's and the Mind's
+# packs are stood in by chirp packs with no build (tests/support/lead_in_packs.gd). Driven through
+# the real seams (flow.enter_boss, boss.jump_to_phase) and the real mix (audio.advance_music), one
+# frame's worth of samples at a time at 60, 90 and 120 Hz: this proves gaps and timing, never how
+# the packs sound.
 
 const SILENT := 0.0001
 const MAX_GAP_MS := 30.0
@@ -53,11 +54,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if not Array(DirAccess.get_files_at("res://assets/music_ace/anthem_brindle")).any(func(name): return name.ends_with(".ogg")):
-		AceStub.install()
+	LeadIn.install()
+	for id in ["anthem-brindle", "anthem-brindle-heavy", "anthem-brindle-heavier", "anthem-mind-heavier"]:
+		LeadIn.stand_in(id, 0)
 	for hz in [60, 90, 120]:
 		await _fight(hz)
 	_kept_finale()
+	LeadIn.uninstall()
 	quit(t.verdict())
 
 

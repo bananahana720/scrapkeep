@@ -217,8 +217,8 @@ static func resolve_manifest(manifest_path: String, sidecar_dir := "") -> String
 	if manifest_path == "":
 		return ""
 	var prefix := "res://assets/music_ace/"
-	if stem_dir != "" and manifest_path.begins_with(prefix):
-		var stand_in := ProjectSettings.globalize_path(stem_dir.path_join(manifest_path.trim_prefix(prefix)))
+	if stand_in_dir != "" and manifest_path.begins_with(prefix):
+		var stand_in := ProjectSettings.globalize_path(stand_in_dir.path_join(manifest_path.trim_prefix(prefix)))
 		if FileAccess.file_exists(stand_in):
 			return stand_in
 	var source := ProjectSettings.globalize_path(manifest_path)
@@ -232,9 +232,11 @@ static func resolve_manifest(manifest_path: String, sidecar_dir := "") -> String
 	return ""
 
 
-# A stand-in tree for the packs, for tests and tools: every pack's stems are read from here, and a
-# pack whose folder here holds a manifest plays that manifest in place of its own.
+# A stand-in tree for the packs' stems, for tests and tools: every pack's stems are read from here.
 static var stem_dir := ""
+# Stand-in manifests, for tests only: a pack whose folder here holds a manifest plays it in place
+# of its own.
+static var stand_in_dir := ""
 
 
 static func stem_file(manifest_file: String, file: String) -> String:

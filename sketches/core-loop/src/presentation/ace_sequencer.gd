@@ -230,6 +230,13 @@ static func _keep(path: String, read: Dictionary) -> void:
 	_kept_lock.unlock()
 
 
+# Forgets every pack read ahead, so no test sees the packs an earlier one held.
+static func reset_for_tests() -> void:
+	_kept_lock.lock()
+	_kept.clear()
+	_kept_order.clear()
+	_kept_lock.unlock()
+
 func _report() -> void:
 	if "--ace-check" in OS.get_cmdline_args() or "--ace-check" in OS.get_cmdline_user_args():
 		print("ACE_CHECK ready=%s clips=%d streams=%d missing=%s" % [ready(), clips.size(), streams.size(), missing])

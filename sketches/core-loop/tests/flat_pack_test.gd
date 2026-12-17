@@ -2,16 +2,19 @@ extends SceneTree
 
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
+const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ten single-loop packs (phase_music.gd): each has a committed flat manifest with one
-# looping clip on a whole-bar grid. Where the gitignored Oggs exist, the sequencer loads the
-# pack, starts the boss on "main" and never schedules a Warden section.
+# looping clip on a whole-bar grid that loops from a whole bar inside the clip: its first bar, or
+# the bar after a written build (loop_to_bar names it). Where the gitignored Oggs exist, the
+# sequencer loads the pack, starts the boss on "main" and never schedules a Warden section.
 
 var _t := T.new("flat_pack_test")
 
 
 func _initialize() -> void:
+	_rule()
 	var loaded := 0
 	for id in PhaseMusic.TRACKS:
 		var path: String = PhaseMusic.manifest_of(id)
@@ -21,7 +24,7 @@ func _initialize() -> void:
 		var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		_t.check("%s is flat with one looping clip" % id, bool(m.get("flat", false)) and m["clips"].keys() == ["main"] and bool(m["clips"]["main"]["loop"]) and m["sections"].keys() == ["main"])
 		var c: Dictionary = m["clips"]["main"]
-		_t.check("%s is whole bars on its grid" % id, int(c["bar"]) == 4 * int(c["beat"]) and int(c["exit"]) - int(c["entry"]) == int(c["bars"]) * int(c["bar"]) and int(c["loop_offset"]) == int(c["entry"]))
+		_t.check("%s is whole bars on its grid and loops from a whole bar" % id, _whole_bars(c), "loop_offset %s, loop_to_bar %s" % [c["loop_offset"], c.get("loop_to_bar")])
 		_t.check("%s keeps the profiles and breath the sequencer reads" % id, m["profiles"].has("full") and m["breath"].has("hard"))
 		var ogg: String = path.get_base_dir().path_join("main.drums.ogg")
 		if not FileAccess.file_exists(ogg):
@@ -49,3 +52,25 @@ func _initialize() -> void:
 		_t.eq("%s stays on main" % id, ace.section if ace.section != "" else String(ace.pending.get("section", "")), "main")
 	print("flat_pack_test: %d of %d packs had Oggs and were played" % [loaded, PhaseMusic.TRACKS.size()])
 	quit(_t.verdict())
+
+
+# The loop rule holds for a pack with a written build as for one without, and refuses a loop point
+# off the bar or a loop_to_bar that names another bar.
+func _rule() -> void:
+	var plain: Dictionary = LeadIn.manifest("anthem-brindle", 0)["clips"]["main"]
+	var built: Dictionary = LeadIn.manifest("anthem-brindle", 4)["clips"]["main"]
+	var off_bar: Dictionary = LeadIn.manifest("anthem-brindle", 2, LeadIn.ENTRY + 5 * LeadIn.BAR / 2)["clips"]["main"]
+	var misnamed := built.duplicate()
+	misnamed["loop_to_bar"] = 1
+	_t.check("a pack that loops from its first bar, or after a 4-bar build, keeps the loop rule", _whole_bars(plain) and _whole_bars(built))
+	_t.check("a loop point off the bar, or a loop_to_bar naming another bar, breaks it", not _whole_bars(off_bar) and not _whole_bars(misnamed))
+
+
+# Whole bars on the clip's grid, looping from bar loop_to_bar (1 when absent): a whole number of bars
+# past the entry, inside the clip.
+func _whole_bars(c: Dictionary) -> bool:
+	var bar := int(c["bar"])
+	var into := int(c["loop_offset"]) - int(c["entry"])
+	var named: int = 1 if c.get("loop_to_bar") == null else int(c["loop_to_bar"])
+	return bar == 4 * int(c["beat"]) and int(c["exit"]) - int(c["entry"]) == int(c["bars"]) * bar \
+		and into >= 0 and into % bar == 0 and int(c["loop_offset"]) < int(c["exit"]) and named == into / bar + 1

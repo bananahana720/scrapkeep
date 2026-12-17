@@ -2,29 +2,31 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
-const AceStub := preload("res://tests/support/ace_stub.gd")
+const MusicRows := preload("res://src/presentation/music_rows.gd")
+const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The music cues of Admiral Brindle's phases 1 to 3 and Gate Crane No. 14's phases 1 to 2 on the
-# shipped packs, pinned cue for cue: every pack, riser, drop and phase hit, and the frame it lands
-# on. None of the shipped fight packs has a written lead-in, so these must not move when phase
-# packs learn to carry one. Driven through the real seams (flow.enter_boss, boss.jump_to_phase, the
-# miniboss's spawn and phase events) and the real mix (audio.advance_music), one frame's worth of
-# samples at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud checkout plays the
-# stub tone tree: the cues are the same either way.
+# The music cues of Admiral Brindle's phases 1 to 3 and Gate Crane No. 14's phases 1 to 2 on packs
+# with no written build, pinned cue for cue: every pack, riser, drop and phase hit, and the frame it
+# lands on. A pack with no build plays as it did before packs could carry one, so these must not
+# move. Each fight's packs are stood in by chirp packs with no build (tests/support/lead_in_packs.gd),
+# so the pin holds whatever the shipped packs carry. Driven through the real seams
+# (flow.enter_boss, boss.jump_to_phase, the miniboss's spawn and phase events) and the real mix
+# (audio.advance_music), one frame's worth of samples at a time at 60, 90 and 120 Hz, from a clock
+# the test owns before the audio node runs a frame.
 
 const KINDS := ["boss_arena_entered", "boss_phase_music", "boss_phase_changed", "tune_moment", "fight_phase_changed"]
 const HOLD_S := 5.0
 
-# [packs after each phase, cues as [kind, sound, grid, frames from the fight's start, pitch]]. The
-# arena restarts the band's grid, so Brindle's cues land on the same frames every run.
+# [packs after each phase, cues as [kind, sound, grid, frames from the fight's start, pitch]].
 const BRINDLE := [["anthem-brindle", "anthem-brindle-heavy", "anthem-brindle-heavier"], [
 	["boss_arena_entered", "restart", "beat", 441, 1.0],
-	["boss_phase_music", "anthem-brindle-heavy", "bar", 151641, 1.0],
-	["boss_phase_changed", "boss_phase", "beat", 151641, 1.0],
-	["boss_phase_music", "hype_drop", "beat", 416241, 1.0],
-	["boss_phase_music", "anthem-brindle-heavier", "bar", 504441, 1.0],
-	["boss_phase_changed", "boss_phase", "beat", 504441, 1.0],
+	["boss_phase_music", "anthem-brindle-heavy", "bar", 132741, 1.0],
+	["boss_phase_changed", "boss_phase", "beat", 132741, 1.0],
+	["boss_phase_music", "hype_drop", "beat", 362061, 1.0],
+	["boss_phase_music", "anthem-brindle-heavier", "bar", 450261, 1.0],
+	["boss_phase_changed", "boss_phase", "beat", 450261, 1.0],
 ]]
 # A miniboss arrives mid-stage, on whatever beat the stage's band has reached, so Gate Crane's
 # cues count frames from the engine's next bar at the spawn and at the phase change.
@@ -38,9 +40,9 @@ var _audio
 
 
 func _initialize() -> void:
-	if not Array(DirAccess.get_files_at("res://assets/music_ace/anthem_brindle")).any(func(name): return name.ends_with(".ogg")):
-		AceStub.install()
-		print("ACE stems: stub tone tree (no Oggs in this checkout)")
+	LeadIn.install()
+	for id in BRINDLE[0] + GATE_CRANE[0]:
+		LeadIn.stand_in(id, 0)
 	_run.call_deferred()
 
 
@@ -50,6 +52,7 @@ func _run() -> void:
 		t.check("%d Hz: Brindle's phases 1 to 3 cue as they always have" % hz, brindle == BRINDLE, "got %s" % str(brindle))
 		var crane := await _gate_crane(hz)
 		t.check("%d Hz: Gate Crane No. 14's phases 1 to 2 cue as they always have" % hz, crane == GATE_CRANE, "got %s" % str(crane))
+	LeadIn.uninstall()
 	quit(t.verdict())
 
 
@@ -100,14 +103,18 @@ func _gate_crane(hz: int) -> Array:
 	return [packs, cues]
 
 
+# The game, with its audio node driven by the test alone from the start: no real-time frame runs
+# the mix, so the band's grid starts where the test's clock does every run. Which tunes are on disk
+# is asked of this run's tree, never answered from an earlier test's.
 func _game() -> Node:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	await process_frame
 	_audio = game.presentation.audio
-	_audio.bake_now()
 	_audio.set_process(false)
+	_audio.tune_available = func(id: String) -> bool: return TuneMoments.TUNES.has(id) and MusicRows.pack_on_disk(TuneMoments.manifest_of(id))
+	await process_frame
+	_audio.bake_now()
 	game.ctx.calm = true
 	Harness.start_run(game)
 	_audio.advance_music(0)
