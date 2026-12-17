@@ -13,8 +13,8 @@ const Radio := preload("res://src/core/radio.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
+const Ink := preload("res://tests/support/ink.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Music made with ACE Music v1 Flash ships only with the credit its licence asks for
@@ -34,9 +34,10 @@ const T := preload("res://tests/support/t.gd")
 #     track on the deck or in focus, and none for an unmarked one, in a row that holds its height;
 #   - on all three the credit is a link at least 44 px tall that takes focus, wears the focus
 #     ring, and opens its address with a click, Enter or the pad's confirm;
-#   - the radio chip keeps a marked track's credit inside its own rect, folded or not; it credits
-#     a cut-in it names ("New signal: ...", "Live: ...");
-#   - the cards for a found record or take carry its credit, and an unmarked one's do not.
+#   - the radio chip carries a marked track's credit by its meter, folded, speaking or swollen,
+#     never taller for it; it credits a cut-in it names ("New signal: ...", "Live: ...");
+#   - the cards for a found record or take carry its credit on their second line, two lines in
+#     all, and an unmarked one's do not.
 # PLANT --plant-plain-packs -> [the jukebox credits a marked record on the deck]
 
 const MARKED := "res://tests/fixtures/music_credit/marked"
@@ -305,9 +306,13 @@ func _chip() -> void:
 	stub.read = marked
 	_settle(dial)
 	_t.check("the radio chip keeps a marked track's credit while folded", dial.credit_shown() == _name_line and not dial.says(), dial.credit_shown())
-	_t.check("inside its own rect, where the corner stack reads it", dial.size.y >= RadioDial.FOLDED.y + RadioDial.CREDIT_H - 0.5
-		and UiFonts.width(_name_line, UiTokens.CAPTION) + RadioDial.CREDIT_PAD * 2.0 <= dial.size.x + 0.5, str(dial.size))
+	_t.check("by its meter, no taller than a plain folded chip", dial.size.y <= RadioDial.FOLDED.y + 0.5 and _clear(dial), "%s, words at %s" % [dial.size, Ink.rects(dial.drawn_texts())])
 	_t.check("and counts it among its drawn words", _name_line in dial.contrast_words())
+	dial.swell()
+	_settle(dial, 1.0)
+	_t.check("swollen, the chip keeps the credit, no taller than a plain swollen chip", dial.swollen() and dial.credit_shown() == _name_line
+		and dial.size.y <= RadioDial.SWOLLEN.y + 0.5 and _clear(dial), "swollen %s, %s, words at %s" % [dial.swollen(), dial.size, Ink.rects(dial.drawn_texts())])
+	_settle(dial)
 	stub.read = plain
 	_settle(dial)
 	_t.eq("an unmarked track on the air leaves the chip without a credit", dial.credit_shown(), "")
@@ -315,9 +320,14 @@ func _chip() -> void:
 	dial.queue_free()
 
 
-# Steps the chip a fixed three seconds, past its 0.05 s redraw gate and its resize ease.
-func _settle(dial) -> void:
-	for i in 60:
+# Every word the chip draws sits inside the chip, and no two of them meet.
+func _clear(dial) -> bool:
+	return Ink.clear(Ink.rects(dial.drawn_texts()), Rect2(Vector2.ZERO, dial.size))
+
+
+# Steps the chip, three seconds by default: past its 0.05 s redraw gate, its resize ease and a swell.
+func _settle(dial, seconds := 3.0) -> void:
+	for i in roundi(seconds / 0.05):
 		dial._process(0.05)
 
 
@@ -332,8 +342,8 @@ func _cards() -> void:
 	var furnace := String(TuneRows.row(CREDITED)["name"])
 	var flood := String(TuneRows.row(UNMARKED)["name"])
 	var ballroom := String(RadioTakes.take(TAKE)["name"])
-	_t.check("the found card for a marked record carries its credit", cards.any(func(c): return String(c).begins_with(furnace) and String(c).ends_with("\n" + _line)), str(cards).replace("\\n", " / "))
-	_t.check("the found card for a marked radio take carries its credit", cards.any(func(c): return String(c).begins_with(ballroom) and String(c).ends_with("\n" + _line)), str(cards).replace("\\n", " / "))
+	_t.check("the found card for a marked record carries its credit on its second line", cards.any(func(c): return String(c).begins_with(furnace) and String(c).get_slice_count("\n") == 2 and String(c).ends_with(". " + _line)), str(cards).replace("\\n", " / "))
+	_t.check("the found card for a marked radio take carries its credit on its second line", cards.any(func(c): return String(c).begins_with(ballroom) and String(c).get_slice_count("\n") == 2 and String(c).ends_with(". " + _line)), str(cards).replace("\\n", " / "))
 	_t.check("the found card for an unmarked record does not", cards.any(func(c): return String(c).begins_with(flood) and not String(c).contains(String(MusicCredit.TOOLS[ACE]["name"]))), str(cards).replace("\\n", " / "))
 
 

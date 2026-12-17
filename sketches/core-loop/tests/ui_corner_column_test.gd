@@ -5,6 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const FieldTips := preload("res://src/ui/field_tips.gd")
 
 # The top-right corner holds the radio chip, the unlock plate (achievement, record, radio take)
 # and the field note pill. They were pinned to fixed heights in one corner: a plate drew over
@@ -14,6 +16,10 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 # C4: the plate, two lines tall, still ends inside the top band (screen_regions.gd), so no toast
 # can meet it. C5: the pill, which hangs below that band, is right of the toast column.
 # C6: a chip swollen by a station change is twice its height; a new plate waits for it to settle.
+# C7: a marked track on the air. The chip carries its credit folded, swollen and in between, and
+# the plate under it carries the credit on its second line. On every frame of a dial turn, with a
+# wide toast up, the chip and any plate stay inside the top band, clear of the toast column and
+# of each other: a plate that is up steps aside while the chip grows, then comes back whole.
 
 var _t := T.new("ui_corner_column_test")
 
@@ -33,6 +39,8 @@ func _run() -> void:
 	game.table = "alpha"
 	root.add_child(game)
 	await physics_frame
+	# The corner, not a fight: plates wait out a warden fight (entrance_closeup_test O3).
+	game.ctx.calm = true
 	var hud = game.hud
 	var screen: Vector2 = root.get_visible_rect().size
 
@@ -100,4 +108,78 @@ func _run() -> void:
 	var swollen: Array = hud.corner_rects().map(func(r): return r["name"])
 	_t.check("C6 while the chip is swollen from a station change, a new plate waits", not swollen.has("plate") and hud.tune_waiting().size() == 1,
 		"%s, %d waiting" % [swollen, hud.tune_waiting().size()])
+	await _marked(game, screen)
 	quit(_t.verdict())
+
+
+func _marked(game, screen: Vector2) -> void:
+	var hud = game.hud
+	var dial = game.radio_deck.dial
+	var credit := MusicCredit.name_line(MusicCredit.TOOLS["ace-music-v1-flash"])
+	hud.clear_achievement_toasts()
+	while dial.swollen():
+		await process_frame
+	dial.deck = _Marked.new(game.radio_deck, credit)
+	var band: Rect2 = ScreenRegions.rect("top", screen)
+	hud.take_found("Lights On, Late Set", "Moss's Back Room", "b-side", MusicCredit.line(MusicCredit.TOOLS["ace-music-v1-flash"]))
+	var mine: String = hud.tune_waiting()[-1]
+	# Live radio finds can raise their own plates meanwhile; every plate is held to the band, and
+	# the steps below follow this credited one.
+	var seen := {"folded": "", "swollen_credit": false, "yielded": false, "back": ""}
+	var faults: Array = []
+	var lowest := 0.0
+	var toast_rect := Rect2()
+	var waited := 0.0
+	var bound: float = ScreenBusy.SETTLE * 2.0 + hud.ACH_TOTAL * 4.0 + dial.SWELL + 4.0
+	while waited < bound and seen["back"] == "":
+		if hud.toast_texts().is_empty():
+			hud.toast(FieldTips.TIPS["cast"])
+		await process_frame
+		waited += game.get_process_delta_time()
+		var rects: Array = hud.corner_rects()
+		var up: bool = hud.ach_toasts() == [mine] and rects.any(func(r): return r["name"] == "plate")
+		toast_rect = hud.piece_rects()["toasts"][0]
+		if up and seen["folded"] == "":
+			seen["folded"] = str(rects) if dial.credit_shown() == credit and not dial.swollen() else "no credit: %s" % str(rects)
+			dial.swell()
+		elif up and seen["yielded"] and not dial.swollen():
+			seen["back"] = str(rects)
+		if seen["folded"] != "" and dial.swollen() and not up and hud.tune_waiting().has(mine):
+			seen["yielded"] = true
+		seen["swollen_credit"] = seen["swollen_credit"] or (dial.swollen() and dial.size.y > dial.FOLDED.y + 40.0 and dial.credit_shown() == credit)
+		for i in rects.size():
+			var rect: Rect2 = rects[i]["rect"]
+			lowest = maxf(lowest, rect.end.y)
+			if rect.end.y > band.end.y or rect.intersects(toast_rect):
+				faults.append("%s %s, band ends %.1f, toasts %s" % [rects[i]["name"], rect, band.end.y, toast_rect])
+			for j in range(i + 1, rects.size()):
+				if rect.intersects(rects[j]["rect"]):
+					faults.append("%s meets %s" % [rects[i]["name"], rects[j]["name"]])
+	_t.check("C7 a marked chip, folded, carries its credit while the credited plate is up under it", seen["folded"].begins_with("["), seen["folded"])
+	_t.check("C7 swollen, it still carries the credit", seen["swollen_credit"])
+	_t.check("C7 the plate steps aside while the chip grows and comes back once it settles", seen["yielded"] and seen["back"] != "",
+		"yielded %s, back %s, %.1f s of %.1f" % [seen["yielded"], seen["back"], waited, bound])
+	_t.check("C7 on every frame the chip and any plate end inside the top band, clear of the toasts and of each other", faults.is_empty() and toast_rect.size.x > 0.0,
+		"lowest foot %.1f, band ends %.1f, toasts %s, %d faults, first %s" % [lowest, band.end.y, toast_rect, faults.size(), faults.slice(0, 2)])
+	dial.deck = game.radio_deck
+
+
+# The live deck's reading with a music credit on the air, as a marked track gives it.
+class _Marked:
+	var deck
+	var credit := ""
+
+	func _init(live, said: String) -> void:
+		deck = live
+		credit = said
+
+	func is_live() -> bool:
+		return deck.is_live()
+
+	func music_engine():
+		return deck.music_engine()
+
+	func reading() -> Dictionary:
+		var read: Dictionary = deck.reading().duplicate()
+		read["credit"] = credit
+		return read
