@@ -19,10 +19,13 @@ leaves the fifth below its centre half its weight. The range gives C to F# one m
 B; whole octaves (C1 to B3) caught 21 of the 34 shifts and put roam_spillway, whose bass sits on A in 53% of its
 loud frames, under TONIC_MIN.
 
+A stem shorter than one analysis window or quieter than check_score.QUIET_DB is not read: with such an other stem
+the cue is "NOT READ", with such a bass stem only the scale is proven.
+
 Packs that share a cue share its stems and one line, which ends with what was proven: "match: scale and tonic",
-"SCALE ONLY: ..." or "MISMATCH: ...". It reports; it never edits a manifest. Exit 0 when every cue with stems is
-proven in scale and tonic, 1 on any mismatch or when no cue has stems, 3 when none mismatches but some cue's
-tonic is not proven.
+"SCALE ONLY: ...", "MISMATCH: ..." or "NOT READ: ...". It reports; it never edits a manifest. Exit 0 when every cue
+with stems is proven in scale and tonic, 1 on any mismatch, any cue not read, or when no cue has stems, 3 when none
+of those but some cue's tonic is not proven.
 """
 import sys
 from pathlib import Path
@@ -40,7 +43,7 @@ MIN_FIT = 0.35  # the core packs whose scale fits score 0.41 to 0.86; dig-loop's
 TONIC_PROVEN, TONIC_MIN, BASS_CLEAR = 0.95, 0.7, 1.25  # white noise 1.10 to 1.13; shipped bass from 1.31
 BASS_LOW, BASS_HIGH = 24, 55  # MIDI C1 up to F#3
 GUIDE_SECONDS = 30  # a two-phrase guide, 5.6 s for roam-spillway, moved its own stems off their key
-EXIT = {'match': 0, 'SCALE ONLY': 3, 'MISMATCH': 1}
+EXIT = {'match': 0, 'SCALE ONLY': 3, 'MISMATCH': 1, 'NOT READ': 1}
 
 
 def packs_by_cue():
@@ -61,25 +64,33 @@ def guide(cue):
 def judge(cue, folder):
     """(verdict, what was measured and proven) for one cue's stems."""
     other = check_score.load(folder / 'other.wav')
+    why = check_score.unreadable(other)
+    if why:
+        return 'NOT READ', f'-> NOT READ: the other stem is {why}'
     bass = check_score.load(folder / 'bass.wav') if (folder / 'bass.wav').exists() else None
-    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None else 0)
+    quiet = check_score.unreadable(bass) if bass is not None else None
+    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None and not quiet else 0)
     offset, best, home = check_score.key_offset(take, guide(cue))
     said = f'scale fit {home:.2f}, best {best:.2f} at {offset:+d}'
-    if home < MIN_FIT:
+    # every guard asks whether a measure passes, so a measure that is not a number fails it
+    if not home >= MIN_FIT:
         return 'MISMATCH', f'{said} -> MISMATCH: the cue\'s key fits under {MIN_FIT}'
     if not check_score.key_ok(offset, best, home):
         return 'MISMATCH', f'{said} -> MISMATCH: the scale sits {offset:+d} semitones from the cue\'s'
     if bass is None:
         return 'SCALE ONLY', f'{said}; no bass stem -> SCALE ONLY: the tonic is not checked'
+    if quiet:
+        return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass stem is {quiet}; the tonic is not checked'
     profile = check_score.salience(bass, BASS_LOW, BASS_HIGH)
     tonic, centre = themes.TONIC[themes.CUES[cue]['tonic']] % 12, int(np.argmax(profile))
-    share, clear = profile[tonic] / profile.max(), profile.max() / np.median(profile)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        share, clear = profile[tonic] / profile.max(), profile.max() / np.median(profile)
     said += f'; bass on {themes.NAMES[tonic]} {share:.2f} of its strongest note, {themes.NAMES[centre]}'
-    if share < TONIC_MIN:
+    if not share >= TONIC_MIN:
         return 'MISMATCH', f'{said} -> MISMATCH: the bass centres on {themes.NAMES[centre]}, not the tonic'
-    if clear < BASS_CLEAR:
+    if not clear >= BASS_CLEAR:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass has no clear centre ({clear:.2f} of its median)'
-    if share < TONIC_PROVEN:
+    if not share >= TONIC_PROVEN:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the tonic is not proven'
     return 'match', f'{said} -> match: scale and tonic'
 

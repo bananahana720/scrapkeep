@@ -34,6 +34,20 @@ MARGIN = 0.1
 # each other, so a near tie counts as in key. This proves the scale, not the tonic; the melody
 # check is what tells the Dig's E from the Spillway's D.
 KEY_TIE = 0.05
+# RMS dBFS under which a stem or take holds nothing to read a key from. The shipped bass stems sit at -74 to -13
+# (the near-empty ones, where a cue's bass is all but missing, under -60), their other stems at -53 to -16, and the
+# pilot's stems at -24 to -18.
+QUIET_DB = -60
+
+
+def unreadable(x):
+    """Why audio at SR is too short or too quiet to read a key from, or None."""
+    if len(x) < N:
+        return f"{len(x) / SR:.2f} s long, shorter than one {N / SR:.2f} s analysis window"
+    level = 10 * np.log10(float(np.mean(np.square(x))) + 1e-20)
+    if not level >= QUIET_DB:
+        return f"too quiet to read ({level:.0f} dBFS, under {QUIET_DB})"
+    return None
 
 
 def load(path, seconds=64):
@@ -85,7 +99,10 @@ def key_offset(take_profile, guide_profile):
 
 
 def key_ok(offset, best, home):
-    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best?"""
+    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best? A fit that
+    is not a number, from a take with no pitch to read, never is."""
+    if not (np.isfinite(best) and np.isfinite(home)):
+        return False
     return offset == 0 or best - home < KEY_TIE
 
 
@@ -128,6 +145,10 @@ def guide_lead(cue, seconds):
 def check(path, cue):
     row = themes.CUES[cue]
     x = load(path)
+    why = unreadable(x)
+    if why:
+        return {"take": Path(path).name, "cue": cue, "key_ok": False, "key_proves": "nothing", "melody_ok": False,
+                "pass": False, "reason": f"the take is {why}"}
     seconds = len(x) / SR
     full, lead = themes.render(cue, seconds + 30)
     offset, best_fit, home_fit = key_offset(salience(x), salience(resample(full, themes.SR)))
