@@ -73,7 +73,7 @@ static func _unregister_dressing_host(id: int) -> void:
 
 
 static func set_lighting(owner: Node, environment: Environment, values: Dictionary,
-		lights: Array = [], slot: String = "", look: Dictionary = {}) -> Dictionary:
+		lights: Array = [], slot: String = "", look: Dictionary = {}, replace_slot := false) -> Dictionary:
 	var world := _lighting_for(environment)
 	if world.is_empty():
 		world = {"environment": weakref(environment), "defaults": [], "overrides": []}
@@ -83,10 +83,10 @@ static func set_lighting(owner: Node, environment: Environment, values: Dictiona
 		previous[key] = environment.get(key)
 	_capture_lighting_changes(world)
 	var properties := []
-	for row in world.overrides:
-		if not slot.is_empty() and row.slot == slot:
-			properties = row.properties
-	_restore_lighting(world)
+	if not replace_slot:
+		for row in world.overrides:
+			if not slot.is_empty() and row.slot == slot:
+				properties = row.properties
 	var id := owner.get_instance_id()
 	world.overrides = world.overrides.filter(func(row):
 		return row.id != id and (slot.is_empty() or row.slot != slot))
@@ -100,7 +100,7 @@ static func set_lighting(owner: Node, environment: Environment, values: Dictiona
 	var on_exit := release_lighting.bind(id)
 	if not owner.tree_exiting.is_connected(on_exit):
 		owner.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
-	_apply_lighting(world)
+	_write_net_lighting(world)
 	return previous
 
 
@@ -119,8 +119,8 @@ static func clear_lighting(environment: Environment, slot: String) -> void:
 
 
 static func enter_world(owner: Node, environment: Environment, look: Dictionary, slot := "world") -> void:
-	clear_lighting(environment, slot)
 	if look.is_empty() or environment == null:
+		clear_lighting(environment, slot)
 		return
 	var holder := owner.get_node_or_null(WorldLook.NODE) as Node3D
 	if holder == null:
@@ -132,7 +132,7 @@ static func enter_world(owner: Node, environment: Environment, look: Dictionary,
 		if world.environment == environment and world.sun.get_ref() != null:
 			sun = world.sun.get_ref()
 	set_lighting(holder, environment, WorldLook.environment(look, PRESETS[current].air),
-		WorldLook.lights(look, sun) + WorldLook.sky_rows(look), slot, look)
+		WorldLook.lights(look, sun) + WorldLook.sky_rows(look), slot, look, true)
 
 
 static func _lighting_for(environment: Environment) -> Dictionary:
@@ -160,7 +160,40 @@ static func _write_lighting(properties: Array) -> void:
 		var object = row.object.get_ref()
 		if object != null:
 			for key in row.values:
-				object.set(key, row.values[key])
+				if object.get(key) != row.values[key]:
+					object.set(key, row.values[key])
+
+
+static func _write_net_lighting(world: Dictionary) -> void:
+	var objects := {}
+	var merged := {}
+	for row in world.defaults:
+		var object = row.object.get_ref()
+		if object == null:
+			continue
+		var oid: int = object.get_instance_id()
+		objects[oid] = object
+		if not merged.has(oid):
+			merged[oid] = {}
+		for key in row.values:
+			merged[oid][key] = row.values[key]
+	for ov in world.overrides:
+		for row in ov.properties:
+			var object = row.object.get_ref()
+			if object == null:
+				continue
+			var oid: int = object.get_instance_id()
+			objects[oid] = object
+			if not merged.has(oid):
+				merged[oid] = {}
+			for key in row.values:
+				merged[oid][key] = row.values[key]
+	for oid in merged:
+		var object = objects[oid]
+		var values: Dictionary = merged[oid]
+		for key in values:
+			if object.get(key) != values[key]:
+				object.set(key, values[key])
 
 
 static func _capture_lighting_changes(world: Dictionary) -> void:
@@ -187,8 +220,7 @@ static func _apply_lighting(world: Dictionary) -> void:
 
 
 static func _update_lighting(world: Dictionary) -> void:
-	_restore_lighting(world)
-	_apply_lighting(world)
+	_write_net_lighting(world)
 	if world.overrides.is_empty():
 		_lighting.erase(world)
 

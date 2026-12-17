@@ -1,0 +1,74 @@
+{
+  "bake_json_sha256": "ba92f38e7118b163c08642a771394920cdfb817249ee9578e15f29bf3565e63b",
+  "bite_masked": 0,
+  "color_bytes": 5592404,
+  "files": {
+    "region_col_0.bin": "58c4697bfa89b5b53e28c1bffcb217f725e71bb9bd64f6efc8a5e2ef32ab8bbe",
+    "region_col_1.bin": "64b34cc22f73c6fbbc5d3d8f83d724108696b26fec29a192f20e7cc3f5cf6cc6",
+    "region_col_2.bin": "28edc68565dfd6808e3639aad2de9f3849161ae22ee749fe50f2fe4009743854",
+    "region_col_3.bin": "becda2e535e1151f2515b2706c89e5f5f2ff0f9d5a341c848247bdc9ad22de40",
+    "region_h_0.bin": "768adbda73af33235ae4ae65d7ca68234a121d1d6c902fd46f3466291973b42a",
+    "region_h_1.bin": "82a80da0eacd6a44677cefa21c966cd6b687eb15312fe38a231b6167ce11b750",
+    "region_h_2.bin": "8c2d5188c24dd8a6abee33939a8c6920fe1359ebb0a534e0d1edef68b5a0f5c1",
+    "region_h_3.bin": "27eff2ae749d26e1b98d9976ccb26c7f2592ea16817cefa5cad8a8ca9e50b780"
+  },
+  "map": "park_flume",
+  "park_sha256": "5a04212af0f36e1ddb3c54c4bdaade8dc2d33bb1ebeb5ed4334924b6441c3b29",
+  "region_size": 1024,
+  "regions": [
+    {
+      "color": "region_col_0.bin",
+      "control": "",
+      "height": "region_h_0.bin",
+      "height_range": [
+        15.0,
+        147.715713500977
+      ],
+      "location": [
+        -1,
+        -1
+      ]
+    },
+    {
+      "color": "region_col_1.bin",
+      "control": "",
+      "height": "region_h_1.bin",
+      "height_range": [
+        -86.1820449829102,
+        133.0
+      ],
+      "location": [
+        0,
+        -1
+      ]
+    },
+    {
+      "color": "region_col_2.bin",
+      "control": "",
+      "height": "region_h_2.bin",
+      "height_range": [
+        -4.0,
+        64.0
+      ],
+      "location": [
+        -1,
+        0
+      ]
+    },
+    {
+      "color": "region_col_3.bin",
+      "control": "",
+      "height": "region_h_3.bin",
+      "height_range": [
+        -95.0,
+        64.0
+      ],
+      "location": [
+        0,
+        0
+      ]
+    }
+  ],
+  "schema": "scrapkeep-terrain3d-bake/1",
+  "tool_sha256": "d323d8e5cf9ef4f04e551119a0f2c1b281f739ab6089e99efc01dd0ae5522881"
+}

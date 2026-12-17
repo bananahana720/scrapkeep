@@ -31,6 +31,8 @@ const OVERTIME_SEQ := 910000
 const WAVE_CROSS_HOLD_S := 1.5
 const WATER_ALPHA := 0.45
 const WARN_ALPHA := 0.15
+const ACTIVE_STATES := ["offered"]
+const ACTIVE_SLUICE_STATES := ["warning", "flooding"]
 
 var ctx
 var state := ""
@@ -170,6 +172,10 @@ func water_shown() -> String:
 
 func crew_alive() -> Array:
 	return _crew.filter(_alive)
+
+
+func is_active() -> bool:
+	return state in ACTIVE_STATES or sluice in ACTIVE_SLUICE_STATES or not crew_alive().is_empty()
 
 
 func _physics_process(delta: float) -> void:

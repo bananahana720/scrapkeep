@@ -39,7 +39,8 @@ const ALIGN_MAX_DEG := 12.0
 const LINE_REACH_M := 64.0
 const KICK_MARGIN_M := 8.0
 const KICK_RUNOUT_M := 40.0
-const LITTER_CHUNK_M := 160.0
+const LITTER_CHUNK_M := 96.0
+const PROP_CHUNK_M := 96.0
 const LITTER_SCALE_MIN := 0.9
 const LITTER_SCALE_MAX := 1.15
 const LITTER_GAP_RATIO := 0.5
@@ -1146,18 +1147,28 @@ static func build_nodes(list: Array, kit: Dictionary, low := false) -> Node3D:
 	return root
 
 
+static func prop_chunk(pos: Vector3) -> Vector2i:
+	return Vector2i(floori(pos.x / PROP_CHUNK_M), floori(pos.z / PROP_CHUNK_M))
+
+
 static func jobs(list: Array, low := false) -> Array:
-	var by_vignette := {}
-	var out := []
+	var by_chunk := {}
+	var cells: Array[Vector2i] = []
 	var litter := []
 	for inst: Dictionary in list:
 		if inst["litter"]:
 			litter.append(inst)
 			continue
-		if not by_vignette.has(inst["vignette"]):
-			by_vignette[inst["vignette"]] = {"name": "Vignette_" + String(inst["vignette"]), "members": [], "litter": false}
-			out.append(by_vignette[inst["vignette"]])
-		by_vignette[inst["vignette"]]["members"].append(inst)
+		var cell := prop_chunk(inst["pos"] as Vector3)
+		if not by_chunk.has(cell):
+			by_chunk[cell] = {"name": "Chunk_%d_%d" % [cell.x, cell.y], "members": [], "litter": false}
+			cells.append(cell)
+		by_chunk[cell]["members"].append(inst)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.x < b.x if a.x != b.x else a.y < b.y)
+	var out := []
+	for cell in cells:
+		out.append(by_chunk[cell])
 	if not litter.is_empty() and not low:
 		out.append({"name": "Litter", "members": litter, "litter": true})
 	return out
@@ -1545,11 +1556,17 @@ func _kick(delta: float) -> void:
 
 
 var _kick_accum := 0.0
+var _entry_skip_frame := -1
 
 
 func _process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	last_steps = PackedStringArray()
+	if _entry_skip_frame == Engine.get_process_frames():
+		last_process_usec = Time.get_ticks_usec() - started
+		last_process_frame = Engine.get_process_frames()
+		return
+	_entry_skip_frame = -1
 	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
 	var slice_budget := 800 if horde_on else BUILD_SLICE_USEC
 	var free_budget := 400 if horde_on else FREE_SLICE_USEC
@@ -1562,6 +1579,9 @@ func _process(_delta: float) -> void:
 		finish()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_take()
+		last_process_usec = Time.get_ticks_usec() - started
+		last_process_frame = Engine.get_process_frames()
+		return
 	if not _reads.is_empty():
 		_read_meshes(slice_budget)
 	elif not _jobs.is_empty():
@@ -1606,6 +1626,8 @@ func finish() -> void:
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
 	_build_stage()
+	if Terrain.worker_builds():
+		_entry_skip_frame = Engine.get_process_frames()
 	last_entry_usec = Time.get_ticks_usec() - started
 
 
@@ -1635,7 +1657,8 @@ func _free_views() -> void:
 		if _dying.has(child):
 			continue
 		child.name = "Freed%s" % child.name
-		child.visible = false
+		if child is Node3D:
+			(child as Node3D).visible = false
 		child.process_mode = Node.PROCESS_MODE_DISABLED
 		_dying.append(child)
 	views.clear()

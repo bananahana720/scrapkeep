@@ -48,8 +48,12 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.ctx.calm = true
-	await _frames(30)
 	var acts = _game.world.activities
+	var waited := 0
+	while waited < 600 and not acts.is_built():
+		await process_frame
+		waited += 1
+	await _frames(30)
 	var barred: Array = acts.sites.filter(func(x): return x.rule.has("bar_tier"))
 	var plain: Array = acts.sites.filter(func(x): return x.id == "cracked_cache" and not x.rule.has("bar_tier"))
 	_t.check("the dam stands one blazing cache beside its plain ones", barred.size() == 1 and plain.size() >= 1,

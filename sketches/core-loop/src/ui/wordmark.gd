@@ -382,7 +382,8 @@ static func dress(label: Label) -> TextureRect:
 static func thump(rect: TextureRect, amount: float, compact: bool) -> void:
 	rect.pivot_offset = rect.size * 0.5
 	rect.rotation = HERO_TILT if compact else 0.0
-	rect.scale = Vector2.ONE * ((HERO_SCALE if compact else 1.0) + THUMP * clampf(amount, 0.0, 1.0))
+	var beat := clampf(amount, 0.0, 1.0)
+	rect.scale = Vector2.ONE * ((HERO_SCALE + THUMP * beat) if compact else (1.0 - THUMP * (1.0 - beat)))
 
 
 static func _picture() -> TextureRect:

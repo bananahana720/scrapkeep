@@ -54,6 +54,41 @@ func _finish() -> ArrayMesh:
 	return _st.commit()
 
 
+func _finish_arrays() -> Array:
+	_st.index()
+	return _st.commit_to_arrays()
+
+
+static func build_all_arrays() -> Dictionary:
+	var out := {}
+	var a := new()
+	a._build_arch()
+	out["salvage_PenstockArch"] = a._finish_arrays()
+	var r := new()
+	r._build_race()
+	out["salvage_PressureRace"] = r._finish_arrays()
+	var j := new()
+	j._build_jaw()
+	out["salvage_PressureJaw"] = j._finish_arrays()
+	for shape: String in ["diamond", "chevron", "radio", "cross", "star", "ring"]:
+		var s := new()
+		s._build_seal(shape)
+		out["salvage_Seal_" + shape] = s._finish_arrays()
+	return out
+
+
+static func commit_arrays(arrays_map: Dictionary) -> void:
+	for key: String in arrays_map:
+		if Craft.has_cached_mesh(key):
+			continue
+		var arr: Array = arrays_map[key]
+		if arr.is_empty():
+			continue
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		Craft.put_cached_mesh(key, mesh)
+
+
 func _paint(tint: Color, power := 0.0, phase := 0.0) -> void:
 	_st.set_color(tint.srgb_to_linear())
 	_st.set_uv2(Vector2(power, phase))
@@ -103,6 +138,11 @@ func _arc(at: Vector3, inner: float, outer: float, depth: float, start: float, e
 
 
 func arch() -> ArrayMesh:
+	_build_arch()
+	return _finish()
+
+
+func _build_arch() -> void:
 	var hub := Vector3.UP * 0.45
 	_arc(hub, 8.6, 12.0, 2.75, 0.0, PI, 40, IRON)
 	_arc(hub, 11.8, 12.4, 3.05, 0.0, PI, 40, OXIDE)
@@ -144,10 +184,14 @@ func arch() -> ArrayMesh:
 	_box(Vector3.UP * 11.3, Vector3(3.2, 2.2, 3.65), IRON, 0.16)
 	_box(Vector3.UP * 12.45, Vector3(2.45, 0.85, 3.95), CREAM, 0.14)
 	_box(Vector3.UP * 13.15, Vector3(1.65, 0.8, 3.4), ORANGE, 0.08)
-	return _finish()
 
 
 func jaw() -> ArrayMesh:
+	_build_jaw()
+	return _finish()
+
+
+func _build_jaw() -> void:
 	# One half of the pressure vessel. The other is turned over about its axle.
 	for row in [[0.06, 3.4, 3.8, IRON], [0.18, 3.18, 4.02, BLUE], [2.86, 3.13, 4.18, ORANGE],
 			[1.76, 1.95, 4.25, CREAM], [3.26, 3.42, 3.92, TRIM]]:
@@ -157,10 +201,14 @@ func jaw() -> ArrayMesh:
 		_arc(Vector3.ZERO, 2.04, 2.69, 4.14, r - 0.165, r + 0.165, 3, GOLD, 1.0, 0.1 * i)
 		_drum(Vector3(cos(r), sin(r), 0) * 3.02, 0.106, 4.3, CREAM, 0, 0, 6)
 	_box(Vector3(0.14, 0, 0), Vector3(0.22, 5.9, 4.25), ORANGE)
-	return _finish()
 
 
 func seal(shape: String) -> ArrayMesh:
+	_build_seal(shape)
+	return _finish()
+
+
+func _build_seal(shape: String) -> void:
 	_drum(Vector3.ZERO, 0.91, 0.13, IRON, 0.0, 0.0, 16)
 	_arc(Vector3.ZERO, 0.82, 1.07, 0.24, 0, TAU, 24, IRON)
 	_arc(Vector3.ZERO, 0.9, 1.01, 0.29, 0, TAU, 24, GOLD, 1.3)
@@ -188,10 +236,14 @@ func seal(shape: String) -> ArrayMesh:
 		_:
 			_arc(Vector3.ZERO, 0.37, 0.83, 0.42, 0, TAU, 4, PEARL, 1.35)
 			_drum(Vector3.ZERO, 0.23, 0.37, GLASS, 1.8, 0, 4)
-	return _finish()
 
 
 func race() -> ArrayMesh:
+	_build_race()
+	return _finish()
+
+
+func _build_race() -> void:
 	# Flush channels point back to the pressure tower. The lamp relay runs into the lock.
 	for side: float in [-1.0, 1.0]:
 		var x := CHANNEL_X * side
@@ -222,4 +274,3 @@ func race() -> ArrayMesh:
 			for i in 2:
 				_box(Vector3(side * 5.5, 0.025, z + i * signf(z) * 1.02), Vector3(1.9, 0.042, 0.47),
 					CREAM, 0.0, Basis(Vector3.UP, -0.54 * side * signf(z)), 0.32)
-	return _finish()

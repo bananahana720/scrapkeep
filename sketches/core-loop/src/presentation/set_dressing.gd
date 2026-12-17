@@ -1,5 +1,7 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
@@ -52,6 +54,11 @@ var last_process_usec := 0
 var last_process_frame := -1
 var _kit := {}
 var _kit_materials: Array[ShaderMaterial] = []
+var _kit_loading := false
+var _pending_planned := {}
+var _batch_queue: Array = []
+var _entry_skip_frame := -1
+const BATCH_SLICE_USEC := 1500
 static var _broken_rock: ArrayMesh
 
 class Plan:
@@ -73,6 +80,9 @@ func setup(context) -> void:
 		_build_stage()
 	else:
 		_dress_when_planned = true
+	if Terrain.worker_builds() and not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
+		if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
+			_kit_loading = true
 
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -91,7 +101,7 @@ func _build_stage(defer := false) -> void:
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	_active = root.visible
 	var key := _key(stage, root)
-	if key == _built_for and get_child_count() > 0:
+	if key == _built_for and (get_child_count() > 0 or not _batch_queue.is_empty()):
 		sync_camera(_active_camera())
 		return
 	if not _prep.is_empty() and _prep.key == key and not WorkerThreadPool.is_task_completed(_prep.task):
@@ -103,8 +113,10 @@ func _build_stage(defer := false) -> void:
 	var from_worker: bool = not _prep.is_empty() and _prep.key == key
 	var planned := _take_plan(key)
 	built_from_worker = from_worker
+	var from_kept := false
 	if not from_worker:
 		planned = _kept.get(key, {})
+		from_kept = not planned.is_empty()
 	_clear_children()
 	if planned.is_empty() and defer and not from_worker:
 		_built_for = []
@@ -119,6 +131,10 @@ func _build_stage(defer := false) -> void:
 		var map = ctx.terrain.map_for(stage)
 		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags())
 	_keep(key, planned)
+	if defer and Terrain.worker_builds() and not from_kept:
+		_queue_batches(planned)
+		sync_camera(_active_camera())
+		return
 	if planned.has("rock"):
 		_build_props(planned)
 	if planned.has("dust"):
@@ -132,6 +148,95 @@ func _build_stage(defer := false) -> void:
 		_air_materials.append(streaks.material_override)
 	sync_camera(_active_camera())
 
+
+func _queue_batches(planned: Dictionary) -> void:
+	_pending_planned = planned
+	_batch_queue.clear()
+	_entry_skip_frame = Engine.get_process_frames() + 3
+	if planned.has("rock"):
+		if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
+			if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
+				_kit_loading = true
+		for kit_name in KIT_ORDER:
+			_batch_queue.append({"kind": "clutter", "name": kit_name})
+		_batch_queue.append({"kind": "rock"})
+	if planned.has("dust"):
+		_batch_queue.append({"kind": "dust"})
+	if planned.has("streaks"):
+		_batch_queue.append({"kind": "streaks"})
+
+
+func is_built() -> bool:
+	return not _dress_when_planned and _batch_queue.is_empty()
+
+
+func finish_build() -> void:
+	_settle_kit_load()
+	while not _batch_queue.is_empty():
+		_run_batch_step(_batch_queue.pop_front())
+	_pending_planned = {}
+	sync_camera(_active_camera())
+
+
+func _step_batch_queue() -> void:
+	if _batch_queue.is_empty():
+		return
+	if Engine.get_process_frames() <= _entry_skip_frame:
+		return
+	_entry_skip_frame = -1
+	if _kit_loading:
+		var status := ResourceLoader.load_threaded_get_status(KIT_PATH)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		_settle_kit_load()
+		return
+	var deadline := Time.get_ticks_usec() + BATCH_SLICE_USEC
+	var built := 0
+	while not _batch_queue.is_empty() and built < 2:
+		_run_batch_step(_batch_queue.pop_front())
+		built += 1
+		if Time.get_ticks_usec() >= deadline:
+			break
+	if _batch_queue.is_empty():
+		_pending_planned = {}
+		sync_camera(_active_camera())
+
+
+func _run_batch_step(step: Dictionary) -> void:
+	match String(step["kind"]):
+		"clutter":
+			var meshes := _kit_meshes()
+			var kit_name := String(step["name"])
+			_clutter_batch("Clutter_" + kit_name, meshes.get(kit_name), _pending_planned.clutter[kit_name])
+		"rock":
+			if _broken_rock == null:
+				var pebble := SphereMesh.new()
+				pebble.radius = 0.5
+				pebble.height = 1.0
+				pebble.radial_segments = 7
+				pebble.rings = 3
+				_broken_rock = _broken_mesh(pebble)
+			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
+		"dust":
+			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
+			_dust.material_override.set_shader_parameter("opacity", 0.025)
+			_air_materials.append(_dust.material_override)
+		"streaks":
+			var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), _pending_planned.streaks, Palette.SAND, true)
+			streaks.material_override.set_shader_parameter("ground_streak", true)
+			streaks.material_override.set_shader_parameter("opacity", 0.018)
+			_air_materials.append(streaks.material_override)
+
+
+func _settle_kit_load() -> void:
+	if not _kit_loading:
+		return
+	_kit_loading = false
+	if ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var packed := ResourceLoader.load_threaded_get(KIT_PATH) as PackedScene
+		if packed != null and _kit.is_empty():
+			_extract_kit_meshes(packed)
+
 func _keep(key: Array, planned: Dictionary) -> void:
 	_kept.erase(key)
 	_kept[key] = planned
@@ -139,8 +244,17 @@ func _keep(key: Array, planned: Dictionary) -> void:
 		_kept.erase(_kept.keys()[0])
 
 func _clear_children() -> void:
+	_batch_queue.clear()
+	_pending_planned = {}
+	var dying: Array = []
 	for child in get_children():
-		child.free()
+		if child.name != StageReaper.HOLDER_NAME:
+			dying.append(child)
+	if Terrain.worker_builds() and is_inside_tree():
+		StageReaper.take(self, dying, 1000)
+	else:
+		for child in dying:
+			child.free()
 	batches.clear()
 	_materials.clear()
 	_air_materials.clear()
@@ -204,6 +318,8 @@ static func _plan_task(rows: Dictionary, keep: Array, ground: Callable, seed_nex
 	out.merge(plan(rows, keep, ground, seed_next, flags, stop))
 
 func _exit_tree() -> void:
+	_settle_kit_load()
+	StageReaper.flush(self)
 	if not _prep.is_empty():
 		_prep.stop[0] = true
 		WorkerThreadPool.wait_for_task_completion(_prep.task)
@@ -301,21 +417,29 @@ static func _quad(size: Vector2) -> QuadMesh:
 	return mesh
 
 func _kit_meshes() -> Dictionary:
+	if _kit_loading:
+		_settle_kit_load()
 	if _kit.is_empty():
-		var scene := (load(KIT_PATH) as PackedScene).instantiate()
-		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			var mesh := view.mesh.duplicate() as ArrayMesh
-			for surface in mesh.get_surface_count():
-				var material := Palette.target_clutter_material(view.mesh.surface_get_material(surface))
-				if material not in _kit_materials:
-					_kit_materials.append(material)
-				mesh.surface_set_material(surface, material)
-			_kit[String(view.name)] = mesh
-		scene.free()
+		_extract_kit_meshes(load(KIT_PATH) as PackedScene)
 	for material in _kit_materials:
 		if material not in _materials:
 			_materials.append(material)
 	return _kit
+
+
+func _extract_kit_meshes(packed: PackedScene) -> void:
+	if packed == null:
+		return
+	var scene := packed.instantiate()
+	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh := view.mesh.duplicate() as ArrayMesh
+		for surface in mesh.get_surface_count():
+			var material := Palette.target_clutter_material(view.mesh.surface_get_material(surface))
+			if material not in _kit_materials:
+				_kit_materials.append(material)
+			mesh.surface_set_material(surface, material)
+		_kit[String(view.name)] = mesh
+	scene.free()
 
 static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array) -> Array[Vector2]:
 	var centres: Array[Vector2] = []
@@ -599,7 +723,7 @@ func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	# The next park keeps its plan until entry. Only a pending build here needs every frame.
-	if (_prot_hidden or not visible) and not _dress_when_planned and root != null and bool(root.get_meta("horde_active", false)):
+	if (_prot_hidden or not visible) and not _dress_when_planned and _batch_queue.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
 		_sd_idle_accum += delta
 		if _sd_idle_accum + 1.0e-8 < 0.10:
 			return
@@ -613,9 +737,15 @@ func _process(delta: float) -> void:
 	last_process_frame = Engine.get_process_frames()
 
 func _work(delta: float) -> void:
+	if _kit_loading and ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_settle_kit_load()
+		if not _active:
+			return
 	_prepare_next()
 	if _dress_when_planned and not _prep.is_empty() and WorkerThreadPool.is_task_completed(_prep.task):
 		_build_stage(true)
+	if not _batch_queue.is_empty():
+		_step_batch_queue()
 	if not _active or not ctx.flow.in_play():
 		visible = false
 		return

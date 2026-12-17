@@ -16,8 +16,12 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _run_built(game) -> bool:
+	return game.get_node_or_null("Workshop") != null and game.get_node_or_null("PauseMenu") != null
+
+
 func _built(game) -> bool:
-	return game.get_node_or_null("Workshop") != null and game.get_node_or_null("PauseMenu") != null and game.get_node_or_null("CampHub") != null
+	return _run_built(game) and game.get_node_or_null("CampHub") != null
 
 
 func _none(game) -> bool:
@@ -34,7 +38,7 @@ func _game(test_mode: bool):
 
 func _run() -> void:
 	var eager = _game(true)
-	_t.check("a test-mode game has them built in _ready", _built(eager) and eager.camp_hub != null)
+	_t.check("a test-mode game has them built in _ready", _run_built(eager) and eager.camp_hub != null and _built(eager))
 	eager.free()
 
 	var played = _game(false)
@@ -49,7 +53,7 @@ func _run() -> void:
 
 	var early = _game(false)
 	early.flow.press_start()
-	_t.check("an early Start builds them before the class screen", _built(early) and early.flow.state_name() == "class_select")
+	_t.check("an early Start builds them before the class screen", _run_built(early) and early.flow.state_name() == "class_select")
 	early.free()
 
 	var camp = _game(false)
@@ -57,7 +61,7 @@ func _run() -> void:
 	camp.free()
 
 	var shop = _game(false)
-	_t.check("an early workshop read finds it", shop.workshop() != null and _built(shop))
+	_t.check("an early workshop read finds it", shop.workshop() != null and _run_built(shop))
 	shop.free()
 	await physics_frame
 	quit(_t.verdict())

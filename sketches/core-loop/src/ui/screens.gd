@@ -1,42 +1,44 @@
 extends CanvasLayer
 
-const ResultsOdds := preload("res://src/ui/results_odds.gd")
+const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 const Palette := preload("res://src/core/palette.gd")
-const SummaryRows := preload("res://src/ui/summary_rows.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
-const FieldNotes := preload("res://src/ui/field_notes.gd")
-const Icons := preload("res://src/ui/icons.gd")
+const SUMMARY_ROWS_PATH := "res://src/ui/summary_rows.gd"
+const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
+const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
-const ClassCard := preload("res://src/ui/class_card.gd")
-const HelpPage := preload("res://src/ui/help_page.gd")
-const AchievementsPage := preload("res://src/ui/achievements_page.gd")
-const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
-const LogbookPage := preload("res://src/ui/logbook_page.gd")
-const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
-const SettingsPages := preload("res://src/ui/settings_pages.gd")
-const CampMenu := preload("res://src/ui/camp_menu.gd")
-const CampScrapbook := preload("res://src/ui/camp_scrapbook.gd")
-const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
-const RadioPage := preload("res://src/ui/radio_page.gd")
+const CLASS_CARD_PATH := "res://src/ui/class_card.gd"
+const HELP_PAGE_PATH := "res://src/ui/help_page.gd"
+const ACHIEVEMENTS_PAGE_PATH := "res://src/ui/achievements_page.gd"
+const WORK_ORDERS_PAGE_PATH := "res://src/ui/work_orders_page.gd"
+const LOGBOOK_PAGE_PATH := "res://src/ui/logbook_page.gd"
+const SCRAPBOOK_STORE_PATH := "res://src/core/scrapbook_store.gd"
+const SETTINGS_PAGES_PATH := "res://src/ui/settings_pages.gd"
+const CAMP_MENU_PATH := "res://src/ui/camp_menu.gd"
+const JUKEBOX_PAGE_PATH := "res://src/ui/jukebox_page.gd"
+const RADIO_PAGE_PATH := "res://src/ui/radio_page.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
-const DeathTips := preload("res://src/core/death_tips.gd")
-const DeathCause := preload("res://src/core/death_cause.gd")
+const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
+const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
-const ChasePlate := preload("res://src/ui/chase_plate.gd")
+const CHASE_PLATE_PATH := "res://src/ui/chase_plate.gd"
 const PageShell := preload("res://src/ui/page_shell.gd")
-const VictorySeal := preload("res://src/ui/victory_seal.gd")
-const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
+const VICTORY_SEAL_PATH := "res://src/ui/victory_seal.gd"
+const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
+const KEEP_CLEAR_GROUP := "word_keep_clear"
+const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
+const CAMP_LINE_GROUP := "camp_line"
+const DAWN_YARD_PATH := "res://assets/ui/yard_dawn.svg"
+const DAWN_PILOT_PATH := "res://assets/ui/rivet_dawn.svg"
 
 
 const FADE_IN := 0.3
@@ -77,10 +79,11 @@ const MEMO_SERIAL := 48
 var game
 var _victory_boss := {}
 var _victory_trophy := ""
-var _seal: VictorySeal
+var _seal: Control
 var _veil_wait := 0.0
 var _still_wait := false
 
+var _dawn_backdrop: Control
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -102,22 +105,45 @@ var _choices: Control
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
 var _refusal: Label
+var _play_status_box: VBoxContainer
+var _play_status_label: Label
+var _play_status_bar: ProgressBar
+var _primary_action_text := ""
 var _footer
 var _pilot_controls: HBoxContainer
 var _more: ChoiceButton
 var _breath_row: Button
-var _help
-var _achievements
-var _work_orders
-var _logbook
-var _settings
-var _camp
-var _jukebox
-var _radio
+var _help_node
+var _help:
+	get: return _ensure_help()
+var _achievements_node
+var _achievements:
+	get: return _ensure_achievements()
+var _work_orders_node
+var _work_orders:
+	get: return _ensure_work_orders()
+var _logbook_node
+var _logbook:
+	get: return _ensure_logbook()
+var _settings_node
+var _settings:
+	get: return _ensure_settings()
+var _camp_node
+var _camp:
+	get: return _ensure_camp()
+var _jukebox_node
+var _jukebox:
+	get: return _ensure_jukebox()
+var _radio_node
+var _radio:
+	get: return _ensure_radio()
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
 var _companion_hooked := false
+var _screen_busy_hooked := false
+var _hud_hooked := false
+var _run_moments_hooked := false
 var _ending: VBoxContainer
 var _ending_title: Label
 var _ending_body: Label
@@ -146,7 +172,8 @@ func setup(game_ref) -> void:
 	game = game_ref
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(KEEP_CLEAR_GROUP)
+	_build_dawn_backdrop()
 	_veil = ColorRect.new()
 	_veil.color = Color(Palette.CHARCOAL, 0.84)
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -202,6 +229,7 @@ func setup(game_ref) -> void:
 	_refusal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_refusal.visible = false
 	_content.add_child(_refusal)
+	_build_play_status()
 	_title_more = Wordmark.MoreChoices.new()
 	_title_more.add_theme_font_size_override("font_size", UiTokens.HEADING)
 	_title_more.add_theme_font_override("font", UiFonts.bold())
@@ -219,69 +247,15 @@ func setup(game_ref) -> void:
 	_pilot_controls.add_child(_more)
 	_pilot_controls.custom_minimum_size.y = _more.get_combined_minimum_size().y
 	prologue_enabled = not game.bot_driven
-	if game.ctx.screen_busy != null:
-		game.ctx.screen_busy.add_source(prologue_showing)
-		game.ctx.screen_busy.add_source(_title_more.is_visible_in_tree)
-	_help = HelpPage.new()
-	_help.tuning = game.tuning
-	_help.visible = false
-	_help.back.pressed.connect(_press.bind("key_h"))
-	_content.add_child(_help)
-	_achievements = AchievementsPage.new()
-	_achievements.visible = false
-	_achievements.back.pressed.connect(toggle_achievements)
-	_achievements.work_orders_requested.connect(_open_work_orders_from_achievements)
-	_achievements.logbook_requested.connect(_open_logbook_from_achievements)
-	_content.add_child(_achievements)
-	_work_orders = WorkOrdersPage.new()
-	_work_orders.visible = false
-	_work_orders.back_requested.connect(toggle_work_orders)
-	_content.add_child(_work_orders)
-	_logbook = LogbookPage.new()
-	_logbook.visible = false
-	_logbook.back.pressed.connect(toggle_logbook)
-	_content.add_child(_logbook)
-	_settings = SettingsPages.new()
-	_settings.visible = false
-	_settings.setup(game, "key_esc")
-	_settings.back_requested.connect(toggle_settings)
-	_content.add_child(_settings)
+	bind_screen_busy()
 	_breath_row = ChoiceButton.new("breath", "key_b", "")
 	_breath_row.pressed.connect(_press.bind("key_b"))
 	_breath_row.visible = false
 	_breath_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_breath_row)
-	_camp = CampMenu.new()
-	_camp.visible = false
-	_camp.button_for("launch").pressed.connect(_press.bind("key_space"))
-	_camp.button_for("work_orders").pressed.connect(toggle_work_orders)
-	_camp.button_for("logbook").pressed.connect(toggle_logbook)
-	_camp.button_for("achievements").pressed.connect(_press.bind("key_a"))
-	_camp.button_for("settings").pressed.connect(_press.bind("key_s"))
-	_camp.back.pressed.connect(_press.bind("key_k"))
-	_camp.companion_button().pressed.connect(walk_companion)
-	_camp.button_for("jukebox").pressed.connect(_press.bind("key_j"))
-	_content.add_child(_camp)
-	_camp.customize.back_requested.connect(_sync_walk)
-	game.hud.visibility_changed.connect(_sync_walk_hud)
-	_jukebox = JukeboxPage.new()
-	_jukebox.visible = false
-	_jukebox.sleeve_chosen.connect(_spin_toggle)
-	_jukebox.play_button.pressed.connect(_press.bind("key_space"))
-	for i in 3:
-		_jukebox.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
-	_jukebox.back.pressed.connect(_press.bind("key_j"))
-	_content.add_child(_jukebox)
-	_camp.button_for("radio").pressed.connect(_press.bind("key_r"))
-	_radio = RadioPage.new()
-	_radio.visible = false
-	_radio.track_chosen.connect(_radio_track)
-	_radio.tape_chosen.connect(func(i: int): radio_key(KEY_1 + i))
-	_radio.new_button.pressed.connect(_press.bind("key_n"))
-	_radio.shuffle_button.pressed.connect(_press.bind("key_x"))
-	_radio.tune_button.pressed.connect(_press.bind("key_t"))
-	_radio.back.pressed.connect(_press.bind("key_r"))
-	_content.add_child(_radio)
+	if not game.has_method("use_staged_boot") or not game.use_staged_boot():
+		_ensure_camp()
+	bind_hud()
 	_ending = VBoxContainer.new()
 	_ending.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ending.add_theme_constant_override("separation", 24)
@@ -302,8 +276,226 @@ func setup(game_ref) -> void:
 	game.events.run_started.connect(func(_class_id):
 		_victory_boss = {}
 		_victory_trophy = "")
-	if game.run_moments != null:
-		game.run_moments.page_ready.connect(_show_comic_page)
+	bind_run_moments()
+
+
+func _build_dawn_backdrop() -> void:
+	_dawn_backdrop = Control.new()
+	_dawn_backdrop.name = "DawnBackdrop"
+	_dawn_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dawn_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dawn_backdrop.visible = false
+	add_child(_dawn_backdrop)
+	var base := ColorRect.new()
+	base.color = Palette.CHARCOAL
+	base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dawn_backdrop.add_child(base)
+	if ResourceLoader.exists(DAWN_YARD_PATH):
+		var yard := TextureRect.new()
+		yard.texture = load(DAWN_YARD_PATH)
+		yard.set_anchors_preset(Control.PRESET_FULL_RECT)
+		yard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dawn_backdrop.add_child(yard)
+	if ResourceLoader.exists(DAWN_PILOT_PATH):
+		var pilot := TextureRect.new()
+		pilot.texture = load(DAWN_PILOT_PATH)
+		pilot.anchor_left = 0.375
+		pilot.anchor_right = 1.0
+		pilot.anchor_top = 0.0
+		pilot.anchor_bottom = 1.0
+		pilot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dawn_backdrop.add_child(pilot)
+
+
+func _build_play_status() -> void:
+	_play_status_box = VBoxContainer.new()
+	_play_status_box.name = "PlayStatus"
+	_play_status_box.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	_play_status_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play_status_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_play_status_box.visible = false
+	_play_status_label = _label(UiTokens.BODY)
+	_play_status_label.add_theme_color_override("font_color", Palette.SAND)
+	_play_status_label.text = "Preparing Spillway"
+	_play_status_box.add_child(_play_status_label)
+	_play_status_bar = ProgressBar.new()
+	_play_status_bar.show_percentage = false
+	_play_status_bar.min_value = 0.0
+	_play_status_bar.max_value = 100.0
+	_play_status_bar.value = 0.0
+	_play_status_bar.custom_minimum_size = Vector2(Wordmark.BUTTON.x, 8.0)
+	_play_status_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = Palette.CHARCOAL.darkened(0.45)
+	_play_status_bar.add_theme_stylebox_override("background", rail)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Palette.AMBER
+	_play_status_bar.add_theme_stylebox_override("fill", fill)
+	_play_status_box.add_child(_play_status_bar)
+	_content.add_child(_play_status_box)
+
+
+func bind_screen_busy() -> void:
+	if _screen_busy_hooked or game == null or game.ctx == null or game.ctx.screen_busy == null:
+		return
+	_screen_busy_hooked = true
+	game.ctx.screen_busy.add_source(prologue_showing)
+	game.ctx.screen_busy.add_source(_title_more.is_visible_in_tree)
+
+
+func bind_hud() -> void:
+	if _hud_hooked or game == null or game.hud == null:
+		return
+	_hud_hooked = true
+	game.hud.visibility_changed.connect(_sync_walk_hud)
+
+
+func bind_run_moments() -> void:
+	if _run_moments_hooked or game == null or game.run_moments == null:
+		return
+	_run_moments_hooked = true
+	game.run_moments.page_ready.connect(_show_comic_page)
+
+
+func on_title_stage_ready() -> void:
+	if _dawn_backdrop != null:
+		_dawn_backdrop.visible = false
+
+
+func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
+	if _play_status_box == null:
+		return
+	var show := waiting and _state == "title" and _actions.visible
+	_play_status_box.visible = show
+	if show:
+		_play_status_label.text = label if label != "" else "Preparing Spillway"
+		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
+	var primary := _primary_title_button()
+	if primary != null:
+		if waiting:
+			primary.text = "Preparing"
+			primary.disabled = true
+		elif _primary_action_text != "":
+			primary.text = _primary_action_text
+	if not waiting:
+		_update_enabled()
+
+
+func _primary_title_button() -> Button:
+	if _state != "title":
+		return null
+	var cont := button_for("continue")
+	return cont if cont != null else button_for("start")
+
+
+func _page_visible(node) -> bool:
+	return node != null and is_instance_valid(node) and bool(node.visible)
+
+
+func _hide_page(node) -> void:
+	if node != null and is_instance_valid(node):
+		node.visible = false
+
+
+func _ensure_help():
+	if _help_node == null:
+		_help_node = (load(HELP_PAGE_PATH) as Script).new()
+		_help_node.tuning = game.tuning
+		_help_node.visible = false
+		_help_node.back.pressed.connect(_press.bind("key_h"))
+		_content.add_child(_help_node)
+	return _help_node
+
+
+func _ensure_achievements():
+	if _achievements_node == null:
+		_achievements_node = (load(ACHIEVEMENTS_PAGE_PATH) as Script).new()
+		_achievements_node.visible = false
+		_achievements_node.back.pressed.connect(toggle_achievements)
+		_achievements_node.work_orders_requested.connect(_open_work_orders_from_achievements)
+		_achievements_node.logbook_requested.connect(_open_logbook_from_achievements)
+		_content.add_child(_achievements_node)
+	return _achievements_node
+
+
+func _ensure_work_orders():
+	if _work_orders_node == null:
+		_work_orders_node = (load(WORK_ORDERS_PAGE_PATH) as Script).new()
+		_work_orders_node.visible = false
+		_work_orders_node.back_requested.connect(toggle_work_orders)
+		_content.add_child(_work_orders_node)
+	return _work_orders_node
+
+
+func _ensure_logbook():
+	if _logbook_node == null:
+		_logbook_node = (load(LOGBOOK_PAGE_PATH) as Script).new()
+		_logbook_node.visible = false
+		_logbook_node.back.pressed.connect(toggle_logbook)
+		_content.add_child(_logbook_node)
+	return _logbook_node
+
+
+func _ensure_settings():
+	if _settings_node == null:
+		_settings_node = (load(SETTINGS_PAGES_PATH) as Script).new()
+		_settings_node.visible = false
+		_settings_node.setup(game, "key_esc")
+		_settings_node.back_requested.connect(toggle_settings)
+		_content.add_child(_settings_node)
+		if _breath_row != null and _breath_row.get_parent() == _content:
+			_content.move_child(_settings_node, _breath_row.get_index())
+	return _settings_node
+
+
+func _ensure_camp():
+	if _camp_node == null:
+		_camp_node = (load(CAMP_MENU_PATH) as Script).new()
+		_camp_node.visible = false
+		_camp_node.button_for("launch").pressed.connect(_press.bind("key_space"))
+		_camp_node.button_for("work_orders").pressed.connect(toggle_work_orders)
+		_camp_node.button_for("logbook").pressed.connect(toggle_logbook)
+		_camp_node.button_for("achievements").pressed.connect(_press.bind("key_a"))
+		_camp_node.button_for("settings").pressed.connect(_press.bind("key_s"))
+		_camp_node.back.pressed.connect(_press.bind("key_k"))
+		_camp_node.companion_button().pressed.connect(walk_companion)
+		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
+		_camp_node.button_for("radio").pressed.connect(_press.bind("key_r"))
+		_content.add_child(_camp_node)
+		_camp_node.customize.back_requested.connect(_sync_walk)
+	return _camp_node
+
+
+func _ensure_jukebox():
+	if _jukebox_node == null:
+		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
+		_jukebox_node.visible = false
+		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
+		_jukebox_node.play_button.pressed.connect(_press.bind("key_space"))
+		for i in 3:
+			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
+		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
+		_content.add_child(_jukebox_node)
+	return _jukebox_node
+
+
+func _ensure_radio():
+	if _radio_node == null:
+		_radio_node = (load(RADIO_PAGE_PATH) as Script).new()
+		_radio_node.visible = false
+		_radio_node.track_chosen.connect(_radio_track)
+		_radio_node.tape_chosen.connect(func(i: int): radio_key(KEY_1 + i))
+		_radio_node.new_button.pressed.connect(_press.bind("key_n"))
+		_radio_node.shuffle_button.pressed.connect(_press.bind("key_x"))
+		_radio_node.tune_button.pressed.connect(_press.bind("key_t"))
+		_radio_node.back.pressed.connect(_press.bind("key_r"))
+		_content.add_child(_radio_node)
+	return _radio_node
 
 
 func keep_clear_rects() -> Array[Rect2]:
@@ -413,14 +605,14 @@ func _on_flow_changed(state: String) -> void:
 	_state = state
 	_play_plate = null
 	_title_more.hide()
-	_help.visible = false
-	_achievements.visible = false
-	_work_orders.visible = false
-	_logbook.visible = false
-	_settings.visible = false
-	_camp.visible = false
-	_jukebox.visible = false
-	_radio.visible = false
+	_hide_page(_help_node)
+	_hide_page(_achievements_node)
+	_hide_page(_work_orders_node)
+	_hide_page(_logbook_node)
+	_hide_page(_settings_node)
+	_hide_page(_camp_node)
+	_hide_page(_jukebox_node)
+	_hide_page(_radio_node)
 	_ending.visible = false
 	_ending_left = 0.0
 	_prologue_line = -1
@@ -428,6 +620,9 @@ func _on_flow_changed(state: String) -> void:
 	_more.visible = false
 	_breath_row.visible = false
 	_refusal.text = ""
+	if _play_status_box != null:
+		_play_status_box.visible = false
+	_primary_action_text = ""
 	_tip = null
 	_tip_said = ""
 	_chase = null
@@ -450,7 +645,7 @@ func _on_flow_changed(state: String) -> void:
 	match state:
 		"title":
 			game.flow.saved_run()
-			_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
+			_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
 			for row in [_stats, _comic_row]:
 				row.visible = false
 			if game.flow.continue_ready:
@@ -465,7 +660,9 @@ func _on_flow_changed(state: String) -> void:
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
 				_action("companion", "key_m", "Companion")
 			_action("quit", "key_esc", "Quit")
-			if game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not game.camera.reduced_motion:
+			var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
+			var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+			if stage_live and game.has_meta(&"intro_hold") and not game.flow.continue_ready and game.flow.saved_run_cause == "" and not reduced:
 				_set_compact_title(true)
 			_stamp()
 			_announce_ready()
@@ -500,11 +697,11 @@ func _on_flow_changed(state: String) -> void:
 			var said: String = game.flow.death_cause
 			var memo := ""
 			if said != "" and game.flow.death_tip != "":
-				memo = DeathCause.memo(game.run.run_seed, game.run.stage, said, game.ctx.profile, _journal_pages(), game.run)
-			var tip_line := DeathTips.shown(game.flow.death_tip) if game.flow.death_tip != "" else ""
+				memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, said, game.ctx.profile, _journal_pages(), game.run))
+			var tip_line := String((load(DEATH_TIPS_PATH) as Script).call("shown", game.flow.death_tip)) if game.flow.death_tip != "" else ""
 			if memo == "" and tip_line != "":
 				said += "\n" + tip_line
-			_show("SCRAPPED", EventKinds.color("player_died"), said.strip_edges())
+			_show("SCRAPPED", (load(EVENT_KINDS_PATH) as Script).call("color", "player_died"), said.strip_edges())
 			_show_memo(memo, tip_line)
 			_action("new", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
@@ -519,11 +716,11 @@ func _on_flow_changed(state: String) -> void:
 		"victory":
 			var boss := _beaten_boss()
 			_victory_boss = boss
-			_victory_trophy = RewardCeremony.victory_trophy(game.ctx)
+			_victory_trophy = String((load(REWARD_CEREMONY_PATH) as Script).call("victory_trophy", game.ctx))
 			if _victory_trophy != "":
-				_seal = VictorySeal.new(_victory_trophy)
+				_seal = (load(VICTORY_SEAL_PATH) as Script).new(_victory_trophy)
 				_veil.add_child(_seal)
-			_show(String(boss.get("title", "BOSS ROUTED")), EventKinds.color("boss_defeated"), String(boss.get("victory", "")))
+			_show(String(boss.get("title", "BOSS ROUTED")), (load(EVENT_KINDS_PATH) as Script).call("color", "boss_defeated"), String(boss.get("victory", "")))
 			_mark.text = String(boss.get("stamp", ""))
 			if _mark.text != "" and _seal == null:
 				_mark.visible = true
@@ -531,16 +728,17 @@ func _on_flow_changed(state: String) -> void:
 		"summary":
 			var body := String(game.run.summary()["class"])
 			if game.flow.run_won and _victory_trophy != "":
-				_seal = VictorySeal.new(_victory_trophy)
+				_seal = (load(VICTORY_SEAL_PATH) as Script).new(_victory_trophy)
 				_veil.add_child(_seal)
-				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and game.camera != null and not game.camera.reduced_motion)
+				var reduced_summary: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and not reduced_summary)
 			var memo := ""
 			if not game.flow.run_won and game.flow.death_cause != "":
 				body += "\n" + game.flow.death_cause
 				if game.flow.death_tip != "":
-					memo = DeathCause.memo(game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run)
+					memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run))
 			var after := PackedStringArray()
-			var trade_lines := ResultsOdds.text(game.run.summary().trade_pockets) if game.ctx.dev else ""
+			var trade_lines := String((load(RESULTS_ODDS_PATH) as Script).call("text", game.run.summary().trade_pockets)) if game.ctx.dev else ""
 			if trade_lines != "":
 				after.append(trade_lines)
 			var epitaph := String(_victory_boss.get("epitaph", ""))
@@ -554,7 +752,7 @@ func _on_flow_changed(state: String) -> void:
 				after.append(board)
 			if memo == "" and not after.is_empty():
 				body += "\n" + "\n".join(after)
-			_show("RUN COMPLETE" if game.flow.run_won else "RUN OVER", EventKinds.color("run_ended"), body)
+			_show("RUN COMPLETE" if game.flow.run_won else "RUN OVER", (load(EVENT_KINDS_PATH) as Script).call("color", "run_ended"), body)
 			_show_memo(memo, "\n".join(after))
 			if not game.flow.run_won and game.flow.death_tip != "":
 				_show_tip(game.flow.death_tip)
@@ -679,18 +877,18 @@ func _prologue_input(event: InputEvent) -> bool:
 
 func toggle_help() -> void:
 	_close_camp_silently()
-	if _state != "title" or _achievements.visible or _settings.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
 		return
-	var opening: bool = not _help.visible
+	var opening: bool = not _page_visible(_help_node)
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
 		_help.visible = true
 		_help.page_button.grab_focus()
 	else:
-		_help.visible = false
+		_hide_page(_help_node)
 		_actions.visible = true
-		_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
+		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
 		var help_button = button_for("help")
 		if help_button != null:
 			help_button.grab_focus()
@@ -698,14 +896,14 @@ func toggle_help() -> void:
 
 
 func help_open() -> bool:
-	return _help.visible
+	return _page_visible(_help_node)
 
 
 func toggle_achievements() -> void:
 	_close_camp_silently()
-	if _state != "title" or _help.visible or _settings.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _page_visible(_help_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
 		return
-	var opening: bool = not _achievements.visible
+	var opening: bool = not _page_visible(_achievements_node)
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -714,7 +912,7 @@ func toggle_achievements() -> void:
 		_achievements.back.set_key("key_esc")
 		_sync_walk()
 	else:
-		_achievements.visible = false
+		_hide_page(_achievements_node)
 		_actions.visible = true
 		_back_to_base()
 	_fade(true)
@@ -722,9 +920,9 @@ func toggle_achievements() -> void:
 
 func toggle_work_orders() -> void:
 	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _logbook.visible:
+	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_logbook_node):
 		return
-	var opening: bool = not _work_orders.visible
+	var opening: bool = not _page_visible(_work_orders_node)
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -734,7 +932,7 @@ func toggle_work_orders() -> void:
 		_sync_walk()
 		_work_orders.focus_first()
 	else:
-		_work_orders.visible = false
+		_hide_page(_work_orders_node)
 		_actions.visible = true
 		_back_to_base()
 	_fade(true)
@@ -742,9 +940,12 @@ func toggle_work_orders() -> void:
 
 func toggle_logbook() -> void:
 	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _work_orders.visible:
+	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node):
 		return
-	var opening: bool = not _logbook.visible
+	var opening: bool = not _page_visible(_logbook_node)
+	if opening and game.has_method("gameplay_ready") and not game.gameplay_ready():
+		game.request_play("logbook")
+		return
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -753,21 +954,19 @@ func toggle_logbook() -> void:
 		_sync_walk()
 		_logbook.focus_first()
 	else:
-		_logbook.visible = false
+		_hide_page(_logbook_node)
 		_actions.visible = true
 		_back_to_base()
 	_fade(true)
 
 
 func _open_work_orders_from_achievements() -> void:
-	if _achievements.visible:
-		_achievements.visible = false
+	_hide_page(_achievements_node)
 	toggle_work_orders()
 
 
 func _open_logbook_from_achievements() -> void:
-	if _achievements.visible:
-		_achievements.visible = false
+	_hide_page(_achievements_node)
 	toggle_logbook()
 
 
@@ -775,14 +974,14 @@ func _journal_pages() -> Array:
 	var dir: String = game.storage_dir if game != null and game.get("storage_dir") != null else ""
 	if dir == "":
 		return []
-	return ScrapbookStore.new(dir).summaries()
+	return (load(SCRAPBOOK_STORE_PATH) as Script).new(dir).summaries()
 
 
 func toggle_settings() -> void:
 	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
 		return
-	var opening: bool = not _settings.visible
+	var opening: bool = not _page_visible(_settings_node)
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
@@ -792,7 +991,7 @@ func toggle_settings() -> void:
 		refresh_lab_row()
 		_sync_walk()
 	else:
-		_settings.visible = false
+		_hide_page(_settings_node)
 		_actions.visible = true
 		_breath_row.visible = false
 		_back_to_base()
@@ -800,12 +999,15 @@ func toggle_settings() -> void:
 
 
 func toggle_camp() -> void:
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_settings_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node):
 		return
 	if _walking:
 		if not walk_live():
 			return
 		_end_walk()
+		return
+	if game.has_method("gameplay_ready") and not game.gameplay_ready():
+		game.request_play("camp")
 		return
 	_begin_walk()
 
@@ -828,9 +1030,9 @@ func _begin_walk() -> void:
 
 func _end_walk() -> void:
 	_stop_walk()
-	_camp.visible = false
+	_hide_page(_camp_node)
 	_actions.visible = true
-	_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
+	_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
 	get_viewport().gui_release_focus()
 	_fade(true)
 
@@ -867,9 +1069,9 @@ func walk_live() -> bool:
 
 
 func page_open() -> bool:
-	if _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _settings.visible or _jukebox.visible or _radio.visible:
+	if _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_settings_node) or _page_visible(_jukebox_node) or _page_visible(_radio_node):
 		return true
-	if _camp.customize != null and _camp.customize.visible:
+	if _camp_node != null and _camp_node.customize != null and _camp_node.customize.visible:
 		return true
 	var workshop = game.get_node_or_null("Workshop")
 	if workshop != null and workshop.companion_panel.is_open():
@@ -880,10 +1082,10 @@ func page_open() -> bool:
 func _sync_walk_hud() -> void:
 	if not _walking:
 		return
-	var shown: bool = walk_live() and game.hud.visible
-	var customizing: bool = _camp.customize != null and _camp.customize.visible
+	var shown: bool = walk_live() and game.hud != null and game.hud.visible
+	var customizing: bool = _camp_node != null and _camp_node.customize != null and _camp_node.customize.visible
 	game.camp_hub.set_prompts_visible(shown)
-	for card in get_tree().get_nodes_in_group(CampScrapbook.LINE_GROUP):
+	for card in get_tree().get_nodes_in_group(CAMP_LINE_GROUP):
 		card.visible = shown
 	_camp.visible = shown or customizing
 
@@ -906,7 +1108,7 @@ func _back_to_base() -> void:
 		_show("CAMP", Palette.AMBER, "")
 		_sync_walk()
 	else:
-		_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
+		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
 
 
 func open_walk_page(page: Control, on_close := Callable()) -> void:
@@ -970,7 +1172,7 @@ func walk_companion() -> void:
 	_camp.visible = not opened
 	_sync_walk()
 	if not opened:
-		game.hud.toast(CampMenu.NO_PIECES)
+		game.hud.toast(String((load(CAMP_MENU_PATH) as Script).get("NO_PIECES")))
 
 
 func _hook_companion() -> void:
@@ -984,13 +1186,12 @@ func _close_camp_silently() -> void:
 	var audio = _audio()
 	if audio != null:
 		audio.camp_theme(false)
-	if _jukebox.visible:
+	if _page_visible(_jukebox_node):
 		_close_jukebox()
-	if _radio.visible:
-		_radio.visible = false
-	if _walking or not _camp.visible:
+	_hide_page(_radio_node)
+	if _walking or not _page_visible(_camp_node):
 		return
-	_camp.visible = false
+	_hide_page(_camp_node)
 	_actions.visible = true
 	get_viewport().gui_release_focus()
 
@@ -1001,11 +1202,11 @@ func open_camp_from_summary() -> void:
 
 
 func camp_open() -> bool:
-	return _walking or _camp.visible
+	return _walking or _page_visible(_camp_node)
 
 
 func toggle_jukebox() -> void:
-	if _jukebox.visible:
+	if _page_visible(_jukebox_node):
 		_close_jukebox()
 		if _walking:
 			_back_to_base()
@@ -1017,9 +1218,9 @@ func toggle_jukebox() -> void:
 		_camp.button_for("jukebox").grab_focus()
 		_fade(true)
 		return
-	if not _camp.visible:
+	if not _page_visible(_camp_node):
 		return
-	_camp.visible = false
+	_hide_page(_camp_node)
 	_jukebox.visible = true
 	_refresh_jukebox()
 	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
@@ -1029,14 +1230,14 @@ func toggle_jukebox() -> void:
 
 
 func _close_jukebox() -> void:
-	_jukebox.visible = false
+	_hide_page(_jukebox_node)
 	var audio = _audio()
 	if audio != null:
 		audio.stop_spin()
 
 
 func jukebox_open() -> bool:
-	return _jukebox.visible
+	return _page_visible(_jukebox_node)
 
 
 func jukebox_page():
@@ -1083,8 +1284,8 @@ func _audio():
 
 
 func toggle_radio() -> void:
-	if _radio.visible:
-		_radio.visible = false
+	if _page_visible(_radio_node):
+		_hide_page(_radio_node)
 		_save_radio()
 		if _walking:
 			_back_to_base()
@@ -1096,9 +1297,9 @@ func toggle_radio() -> void:
 		_camp.button_for("radio").grab_focus()
 		_fade(true)
 		return
-	if not _camp.visible or game.get("radio_deck") == null:
+	if not _page_visible(_camp_node) or game.get("radio_deck") == null:
 		return
-	_camp.visible = false
+	_hide_page(_camp_node)
 	_radio.visible = true
 	_radio.refresh(game.ctx.profile, game.radio_deck.radio)
 	_show("", Palette.AMBER, "")
@@ -1108,7 +1309,7 @@ func toggle_radio() -> void:
 
 
 func radio_open() -> bool:
-	return _radio.visible
+	return _page_visible(_radio_node)
 
 
 func radio_page():
@@ -1173,7 +1374,7 @@ func camp_page():
 
 
 func settings_open() -> bool:
-	return _settings.visible
+	return _page_visible(_settings_node)
 
 
 func settings_page():
@@ -1181,7 +1382,7 @@ func settings_page():
 
 
 func achievements_open() -> bool:
-	return _achievements.visible
+	return _page_visible(_achievements_node)
 
 
 func achievements_page():
@@ -1189,7 +1390,7 @@ func achievements_page():
 
 
 func work_orders_open() -> bool:
-	return _work_orders.visible
+	return _page_visible(_work_orders_node)
 
 
 func work_orders_page():
@@ -1197,7 +1398,7 @@ func work_orders_page():
 
 
 func logbook_open() -> bool:
-	return _logbook.visible
+	return _page_visible(_logbook_node)
 
 
 func logbook_page():
@@ -1217,20 +1418,30 @@ func _focus_card(card) -> void:
 
 
 func refresh_lab_row() -> void:
-	_breath_row.visible = _settings.visible and game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
+	_breath_row.visible = _page_visible(_settings_node) and game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
 	_breath_row.text = "Breath %s" % game.tuning.option(Tuning.BREATH_KEY)
 
 
 func overlay_open() -> bool:
-	return _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _camp.visible or _walking or _jukebox.visible or _radio.visible or ending_open()
+	return _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
 
 
 func ending_open() -> bool:
 	return _ending.visible or (is_instance_valid(ending_sequence) and ending_sequence.active)
 
 
+func _ending_sequence_script() -> Script:
+	var script := load(ENDING_SEQUENCE_PATH) as Script
+	if script == null:
+		push_warning("screens: ending sequence script did not load")
+	return script
+
+
 func start_ending_sequence() -> void:
 	if is_instance_valid(ending_sequence):
+		return
+	var script := _ending_sequence_script()
+	if script == null:
 		return
 	_ending.visible = false
 	_content.visible = false
@@ -1238,7 +1449,7 @@ func start_ending_sequence() -> void:
 	if game.hud != null:
 		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = EndingSequence.new()
+	ending_sequence = script.new()
 	add_child(ending_sequence)
 	ending_sequence.finished.connect(_close_ending)
 	ending_sequence.start(game, game.flow.lap_stats)
@@ -1247,12 +1458,16 @@ func start_ending_sequence() -> void:
 func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
+	var script := _ending_sequence_script()
+	if script == null:
+		game.flow.start_lap()
+		return
 	_content.visible = false
 	_veil.visible = false
 	if game.hud != null:
 		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
-	ending_sequence = EndingSequence.new()
+	ending_sequence = script.new()
 	add_child(ending_sequence)
 	ending_sequence.finished.connect(_close_prelude)
 	ending_sequence.start(game, {}, true)
@@ -1267,7 +1482,7 @@ func _close_prelude() -> void:
 
 func _open_ending() -> void:
 	_ending_title.text = String(Worlds.ENDING["title"])
-	_ending_title.add_theme_color_override("font_color", EventKinds.color("run_ended"))
+	_ending_title.add_theme_color_override("font_color", (load(EVENT_KINDS_PATH) as Script).call("color", "run_ended"))
 	var ending_lines := PackedStringArray()
 	for row in Worlds.ROWS:
 		ending_lines.append_array(PackedStringArray(row.get("ending_log", [])))
@@ -1337,39 +1552,39 @@ func _input(event: InputEvent) -> void:
 			close_walk_page()
 			get_viewport().set_input_as_handled()
 		return
-	if _settings.visible:
-		if _settings.handle(event):
+	if _page_visible(_settings_node):
+		if _settings_node.handle(event):
 			get_viewport().set_input_as_handled()
 		return
-	if _work_orders.visible or _logbook.visible:
+	if _page_visible(_work_orders_node) or _page_visible(_logbook_node):
 		if _backs(event):
-			if _work_orders.visible:
+			if _page_visible(_work_orders_node):
 				toggle_work_orders()
 			else:
 				toggle_logbook()
 			get_viewport().set_input_as_handled()
 		return
-	if _radio.visible or _jukebox.visible:
+	if _page_visible(_radio_node) or _page_visible(_jukebox_node):
 		if _backs(event):
-			if _radio.visible:
+			if _page_visible(_radio_node):
 				toggle_radio()
 			else:
 				toggle_jukebox()
 			get_viewport().set_input_as_handled()
 		return
-	if _camp.visible:
+	if _page_visible(_camp_node):
 		var start: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START
 		if start or (_backs(event) and not (_walking and event is InputEventJoypadButton)):
 			toggle_camp()
 			get_viewport().set_input_as_handled()
 		return
 	if overlay_open() and event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_A and _help.visible:
+		if event.button_index == JOY_BUTTON_A and _page_visible(_help_node):
 			var focused := get_viewport().gui_get_focus_owner()
-			if focused != null and _help.is_ancestor_of(focused):
+			if focused != null and _help_node.is_ancestor_of(focused):
 				return
 		if event.button_index == JOY_BUTTON_B:
-			if _help.visible:
+			if _page_visible(_help_node):
 				toggle_help()
 			else:
 				toggle_achievements()
@@ -1386,12 +1601,12 @@ func _input(event: InputEvent) -> void:
 	if code == KEY_C and _state == "summary":
 		if not game.workshop().companion_panel.is_open():
 			_press("key_c")
-	elif code == KEY_O and _state == "title" and not overlay_open() and not _settings.visible:
+	elif code == KEY_O and _state == "title" and not overlay_open() and not _page_visible(_settings_node):
 		toggle_work_orders()
-	elif code == KEY_L and _state == "title" and not overlay_open() and not _settings.visible:
+	elif code == KEY_L and _state == "title" and not overlay_open() and not _page_visible(_settings_node):
 		toggle_logbook()
-	elif code == KEY_ESCAPE and (_help.visible or _achievements.visible):
-		if _help.visible:
+	elif code == KEY_ESCAPE and (_page_visible(_help_node) or _page_visible(_achievements_node)):
+		if _page_visible(_help_node):
 			toggle_help()
 		else:
 			toggle_achievements()
@@ -1472,6 +1687,7 @@ func _action(id: String, key: String, words: String) -> void:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
 	if primary:
+		_primary_action_text = words
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
@@ -1555,8 +1771,9 @@ func _show_tip(tip: String) -> void:
 	column.add_theme_constant_override("separation", 4)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.add_child(column)
+	var death_tips := load(DEATH_TIPS_PATH) as Script
 	var head := _label(TIP_HEAD_FONT)
-	head.text = DeathTips.HEAD.to_upper()
+	head.text = String(death_tips.get("HEAD")).to_upper()
 	head.add_theme_color_override("font_color", Palette.AMBER)
 	column.add_child(head)
 	var words := _label(TIP_FONT)
@@ -1565,7 +1782,7 @@ func _show_tip(tip: String) -> void:
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size.x = TIP_WIDTH
 	column.add_child(words)
-	_tip_said = DeathTips.shown(tip)
+	_tip_said = String(death_tips.call("shown", tip))
 	_comic_row.add_child(_tip)
 
 
@@ -1576,10 +1793,11 @@ func _show_chase() -> void:
 	_chase = null
 	var codex = game.ctx.get("codex")
 	var sitting: bool = game.tuning != null and game.tuning.sitting()
-	var read := ChasePlate.reading(game.ctx.profile, game.ctx.stages.world_of(game.run.stage),
+	var chase_plate := load(CHASE_PLATE_PATH) as Script
+	var read: Dictionary = chase_plate.call("reading", game.ctx.profile, game.ctx.stages.world_of(game.run.stage),
 		func(id): return codex != null and codex.known(id), sitting)
-	if ChasePlate.shows(read):
-		_chase = ChasePlate.new(read)
+	if bool(chase_plate.call("shows", read)):
+		_chase = chase_plate.new(read)
 		var chase_style = _chase.get_theme_stylebox("panel")
 		if chase_style != null and "bg_color" in chase_style:
 			chase_style.bg_color = Color(chase_style.bg_color, 0.0)
@@ -1627,12 +1845,13 @@ func _on_run_ended_board(_won: bool) -> void:
 
 
 static func summary_chips(s: Dictionary, stage_count: int) -> Array:
-	return SummaryRows.rows(s, stage_count)
+	return (load(SUMMARY_ROWS_PATH) as Script).call("rows", s, stage_count)
 
 
 func _summary_stats() -> void:
 	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_XXL + UiTokens.GAP_XS)
-	for block in SummaryRows.grouped(summary_chips(game.run.summary(), game.flow.run_stage_count())):
+	var summary_rows := load(SUMMARY_ROWS_PATH) as Script
+	for block in summary_rows.call("grouped", summary_chips(game.run.summary(), game.flow.run_stage_count())):
 		var group := VBoxContainer.new()
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1660,9 +1879,10 @@ func _stat_cell(chip: Array) -> VBoxContainer:
 	cell.add_theme_constant_override("separation", 0)
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := _row(8)
+	var icons := load(ICONS_PATH) as Script
 	var icon := TextureRect.new()
-	icon.texture = Icons.texture(chip[0])
-	icon.modulate = Icons.tint(chip[0], Palette.SAND)
+	icon.texture = icons.call("texture", chip[0])
+	icon.modulate = icons.call("tint", chip[0], Palette.SAND)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = Vector2(30.0, 30.0)
@@ -1683,7 +1903,8 @@ func _stat_cell(chip: Array) -> VBoxContainer:
 func _stamp(target: Label = null) -> void:
 	if target == null:
 		target = _title
-	if game.camera != null and game.camera.reduced_motion:
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+	if reduced:
 		return
 	_stamp_tween = create_tween()
 	_stamp_tween.tween_callback(func():
@@ -1733,7 +1954,7 @@ func _fade(show: bool) -> void:
 		visible = true
 		_content.modulate.a = 0.0
 		_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		var delay := VictorySeal.REVEAL_DELAY if _seal != null and _seal.is_processing() else 0.0
+		var delay := float((load(VICTORY_SEAL_PATH) as Script).get("REVEAL_DELAY")) if _seal != null and _seal.is_processing() else 0.0
 		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -1745,6 +1966,9 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
+	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
+	if _dawn_backdrop != null:
+		_dawn_backdrop.visible = title and not stage_live
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
@@ -1758,10 +1982,10 @@ func _layout_backdrop() -> void:
 	else:
 		_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		if _seal != null and _state == "victory":
-			_veil.color = Color(VictorySeal.INK, 0.22)
+			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.22)
 			_content.anchor_top = 0.62
 		elif _seal != null:
-			_veil.color = Color(VictorySeal.INK, 0.91)
+			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.91)
 		_content.add_theme_constant_override("separation", 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1833,9 +2057,10 @@ func _step_title(delta: float) -> void:
 	if _state != "title" or _play_plate == null:
 		return
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
-	_play_plate.breathe(delta, game.camera.reduced_motion)
-	if _title_more.visible and game.camera.reduced_motion:
+	_play_plate.breathe(delta, reduced)
+	if _title_more.visible and reduced:
 		_set_compact_title(false)
 		_layout_backdrop()
 	elif _title_more.visible:
@@ -1885,9 +2110,11 @@ func _update_enabled() -> void:
 	var live := _state in MENU_STATES and _state != "victory" and _guard <= 0.0
 	if _state == "summary" and game != null and game.summary_shut():
 		live = false
+	var waiting: bool = _state == "title" and game != null and game.has_method("play_pending") and game.play_pending()
+	var primary := _primary_title_button() if waiting else null
 	for row in [_choices, _actions]:
 		for child in row.get_children():
-			(child as BaseButton).disabled = not live
+			(child as BaseButton).disabled = not live or child == primary
 	_title_more.disabled = not live
 	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
 
@@ -1941,19 +2168,19 @@ func button_for(action: String) -> Button:
 	if action == "prologue_next":
 		return _more if prologue_showing() else null
 	if action == "back":
-		if _settings.visible:
-			return _settings.back
-		if _work_orders.visible:
-			return _work_orders.back
-		if _logbook.visible:
-			return _logbook.back
-		if _camp.visible:
-			return _camp.back
-		if _jukebox.visible:
-			return _jukebox.back
-		if _radio.visible:
-			return _radio.back
-		return _achievements.back if _achievements.visible else _help.back
+		if _page_visible(_settings_node):
+			return _settings_node.back
+		if _page_visible(_work_orders_node):
+			return _work_orders_node.back
+		if _page_visible(_logbook_node):
+			return _logbook_node.back
+		if _page_visible(_camp_node):
+			return _camp_node.back
+		if _page_visible(_jukebox_node):
+			return _jukebox_node.back
+		if _page_visible(_radio_node):
+			return _radio_node.back
+		return _achievements_node.back if _page_visible(_achievements_node) else _help.back
 	if action == "breath":
 		return _breath_row if _breath_row.visible else null
 	for child in _actions.get_children():
@@ -1987,18 +2214,20 @@ func _deal_card() -> bool:
 		_deck_for = wanted
 	if _deck.size() >= classes.size():
 		return false
+	var class_card := load(CLASS_CARD_PATH) as Script
+	var card_height := float(class_card.get("HEIGHT"))
 	var def = classes[_deck.size()]
 	var gap := _card_gap(columns)
 	var compact: bool = waiting.size() > 1 and def in waiting
-	var height := (ClassCard.HEIGHT - CARD_GAP_TIGHT) * 0.5 if compact else ClassCard.HEIGHT
-	var card := ClassCard.new(def, "key_%d" % (_deck.size() + 1), width, height)
+	var height := (card_height - CARD_GAP_TIGHT) * 0.5 if compact else card_height
+	var card = class_card.new(def, "key_%d" % (_deck.size() + 1), width, height)
 	var column := pilots.find(def) if waiting.size() > 1 else _deck.size()
 	var row := 0
 	if column < 0:
 		var seat := waiting.find(def)
 		column = pilots.size() + seat % seats
 		row = int(seat >= seats)
-	_choices.custom_minimum_size = Vector2(columns * (width + gap) - gap, ClassCard.HEIGHT)
+	_choices.custom_minimum_size = Vector2(columns * (width + gap) - gap, card_height)
 	card.size = card.custom_minimum_size
 	card.position = Vector2(column * (width + gap), row * (height + CARD_GAP_TIGHT))
 	card.pressed.connect(_press.bind(card.key))
@@ -2008,7 +2237,8 @@ func _deal_card() -> bool:
 
 
 func _lock_card(card) -> void:
-	var lock := [not game.pilot_unlocked(card.def), ClassCard.unlock_hint(card.def, game.progress)]
+	var class_card := load(CLASS_CARD_PATH) as Script
+	var lock := [not game.pilot_unlocked(card.def), String(class_card.call("unlock_hint", card.def, game.progress))]
 	if _deck_lock.get(card) != lock:
 		_deck_lock[card] = lock
 		card.set_locked(lock[0], lock[1])
@@ -2026,10 +2256,12 @@ func _drop_deck() -> void:
 func _deal_cards(delta: float) -> void:
 	if _state != "title" or game.flow == null:
 		return
+	if game.has_method("gameplay_ready") and not game.gameplay_ready():
+		return
 	_deal_wait = maxf(0.0, _deal_wait - delta)
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
 	if stage != null:
-		if visible and _actions.visible and not _settings.visible and not overlay_open():
+		if visible and _actions.visible and not _page_visible(_settings_node) and not overlay_open():
 			stage.step_intro_idle(delta)
 		else:
 			stage.reset_intro_idle()

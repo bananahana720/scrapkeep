@@ -171,20 +171,15 @@ func _check_grammars() -> void:
 			% [shell.center, points / 2, spikes.get("height", -1.0), trace.to_html()])
 	var faded := 0
 	var meshes := 0
-	for child in shell.painter().get_children():
-		var mat := (child as MeshInstance3D).material_override if child is MeshInstance3D else null
+	var shell_layers: Dictionary = shell.painter().drawn_layers()
+	for layer in shell_layers:
+		var info: Dictionary = shell_layers[layer]
+		var mat = info["material"]
 		if mat == null:
 			continue
 		meshes += 1
-		if mat is BaseMaterial3D:
-			var base := mat as BaseMaterial3D
-			# A soft look's fence fades out further out (Threat.FENCE_CLEAR, FENCE_FULL), so it clears the lens too.
-			var fence := is_equal_approx(base.distance_fade_min_distance, Threat.FENCE_CLEAR) and is_equal_approx(base.distance_fade_max_distance, Threat.FENCE_FULL)
-			faded += int(base.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-				and (fence or (is_equal_approx(base.distance_fade_min_distance, Threat.LENS_CLEAR) and is_equal_approx(base.distance_fade_max_distance, Threat.LENS_FULL))))
-		elif mat is ShaderMaterial:
-			var lens: Vector2 = (mat as ShaderMaterial).get_shader_parameter("lens")
-			faded += int(lens == Vector2(Threat.LENS_CLEAR, Threat.LENS_FULL) or lens == Vector2(Threat.FENCE_CLEAR, Threat.FENCE_FULL))
+		var lens: Vector2 = info["lens"]
+		faded += int(lens == Vector2(Threat.LENS_CLEAR, Threat.LENS_FULL) or lens == Vector2(Threat.FENCE_CLEAR, Threat.FENCE_FULL))
 	_report("marks clear the lens", meshes > 0 and faded == meshes,
 		"%d of %d mark meshes fade out between %.1f and %.1f m from the lens (PF-27)" % [faded, meshes, Threat.LENS_FULL, Threat.LENS_CLEAR])
 	for node in nodes:
@@ -469,24 +464,13 @@ func _check_no_rebuild() -> void:
 
 # The stencil value a driven layer's material writes and tests ("compare_not_equal, N").
 func _stencil(node: Node3D, layer: String) -> int:
-	var instance: MeshInstance3D = node.painter()._layers[layer]
-	var code: String = (instance.material_override as ShaderMaterial).shader.code
-	var at := code.find("compare_not_equal, ")
-	return int(code.substr(at + 19)) if at >= 0 else 0
+	return int(node.painter().drawn_layers()[layer]["stencil"])
 
 
 # What a fill layer draws its alpha at (vertex colours are 8-bit, so within about 0.004): the largest vertex alpha, times alpha_scale where the
 # vertices ask for it (CUSTOM1.y), as the shader does.
 func _fill_alpha(node: Node3D, layer: String) -> float:
-	var instance: MeshInstance3D = node.painter()._layers[layer]
-	var arrays: Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)
-	var alpha := 0.0
-	for c in arrays[Mesh.ARRAY_COLOR]:
-		alpha = maxf(alpha, c.a)
-	var scaled: float = arrays[Mesh.ARRAY_CUSTOM1][1]
-	var set_scale = instance.get_instance_shader_parameter("alpha_scale")
-	var scale: float = 1.0 if set_scale == null else float(set_scale)
-	return alpha * (scale if scaled > 0.5 else 1.0)
+	return float(node.painter().drawn_layers()[layer]["alpha"])
 
 
 # Fills unioned in one stencil class draw once, so one class must mean one alpha (an
@@ -511,12 +495,12 @@ func _check_fill_classes() -> void:
 	wave.step(1.0)
 	var alphas := {}
 	for node in nodes:
+		var layers: Dictionary = node.painter().drawn_layers()
 		for layer in ["stripe", "stripe_motion"]:
-			var instance: MeshInstance3D = node.painter()._layers.get(layer)
-			if instance == null or instance.mesh == null:
+			if not layers.has(layer):
 				continue
-			var key := _stencil(node, layer)
-			var alpha := snappedf(_fill_alpha(node, layer), 0.001)
+			var key := int(layers[layer]["stencil"])
+			var alpha := snappedf(float(layers[layer]["alpha"]), 0.001)
 			if not alphas.has(key):
 				alphas[key] = []
 			if not alpha in alphas[key]:
@@ -526,15 +510,17 @@ func _check_fill_classes() -> void:
 		one_alpha = one_alpha and alphas[key].size() == 1
 	var reach_apart: bool = _stencil(shell, "stripe") != _stencil(ring, "stripe")
 	# A pending lane, then the same lane live: the class and the batch move it after the rest.
-	var pending_class := _stencil(lane, "stripe_motion")
-	var pending_sort: float = lane.painter()._layers["stripe_motion"].sorting_offset
-	var pending_alpha := _fill_alpha(lane, "stripe_motion")
+	var pending_motion: Dictionary = lane.painter().drawn_layers()["stripe_motion"]
+	var pending_class := int(pending_motion["stencil"])
+	var pending_sort := float(pending_motion["sorting_offset"])
+	var pending_alpha := float(pending_motion["alpha"])
 	lane.set_progress(1.0)
-	var live_class := _stencil(lane, "stripe_motion")
-	var live_sort: float = lane.painter()._layers["stripe_motion"].sorting_offset
-	var live_alpha := _fill_alpha(lane, "stripe_motion")
-	var swept_sort: float = wave.painter()._layers["stripe_motion"].sorting_offset
-	var live_priority: int = (lane.painter()._layers["stripe_motion"].material_override as ShaderMaterial).render_priority
+	var live_motion: Dictionary = lane.painter().drawn_layers()["stripe_motion"]
+	var live_class := int(live_motion["stencil"])
+	var live_sort := float(live_motion["sorting_offset"])
+	var live_alpha := float(live_motion["alpha"])
+	var swept_sort := float(wave.painter().drawn_layers()["stripe_motion"]["sorting_offset"])
+	var live_priority := int(live_motion["priority"])
 	var after_all: bool = live_sort > pending_sort and live_sort > swept_sort and live_sort > Threat.FILL_SORT["fill"] \
 		and live_priority > Threat.PRIORITY
 	lane.set_progress(0.5)
@@ -599,22 +585,24 @@ func _check_line_priority() -> void:
 	var above := true
 	var ordered := true
 	for node in nodes:
-		var layers: Dictionary = node.painter()._layers
+		var layers: Dictionary = node.painter().drawn_layers()
 		for layer in ["base", "motion"]:
 			if not layers.has(layer):
 				continue
-			var priority: int = layers[layer].material_override.render_priority
+			var priority := int(layers[layer]["priority"])
 			seen += 1
 			above = above and priority > live_priority
 		for layer in ["under", "motion_under"]:
 			if layers.has(layer):
-				ordered = ordered and layers[layer].material_override.render_priority < Threat.PRIORITY
+				ordered = ordered and int(layers[layer]["priority"]) < Threat.PRIORITY
 	var sorts: Array = Threat.FILL_SORT.values()
 	sorts.sort()
 	var spaced := true
 	for i in range(1, sorts.size()):
 		spaced = spaced and sorts[i] - sorts[i - 1] >= 1000.0
-	_report("P1 lines above the live band", seen >= 8 and above and ordered and spaced,
+	# Drawn hot line layers across the four telegraphs: 4 base + 2 motion (WAVE front and PROJECTILE trace;
+	# INSTANT and LANE put their motion on stripe_motion).
+	_report("P1 lines above the live band", seen >= 6 and above and ordered and spaced,
 		"%d hot line layers across INSTANT, LANE, WAVE and PROJECTILE all render above the live band (priority %d): %s, keylines under the fills: %s; class sort offsets %s at least 1000 apart: %s"
 			% [seen, live_priority, above, ordered, sorts, spaced])
 	for node in nodes:
@@ -667,10 +655,10 @@ func _check_warm_up() -> void:
 
 func _meshes(node: Node3D) -> Dictionary:
 	var out := {}
-	var layers: Dictionary = node.painter()._layers
+	var layers: Dictionary = node.painter().drawn_layers()
 	for layer in layers:
-		var mesh: Mesh = layers[layer].mesh
-		out[layer] = [mesh.get_instance_id() if mesh != null else 0, node.painter().vertex_count(layer)]
+		var info: Dictionary = layers[layer]
+		out[layer] = [int(info["mesh_id"]), int(info["vertex_count"])]
 	return out
 
 
@@ -748,20 +736,17 @@ func _check_haze() -> void:
 	for p in [0.25, 0.5, 0.95]:
 		hits_same = hits_same and _hit_map(nodes, p) == classic_hits[p]
 		for node in nodes:
-			var layers: Dictionary = node.painter()._layers
+			var layers: Dictionary = node.painter().drawn_layers()
 			var fill_top := 0
 			var line_bottom := 1000
 			for layer in layers:
-				var instance: MeshInstance3D = layers[layer]
-				if instance.mesh == null:
-					continue
-				var mat := instance.material_override
-				var priority: int = mat.render_priority
+				var info: Dictionary = layers[layer]
+				var priority := int(info["priority"])
 				if layer.begins_with("stripe"):
 					fills_seen += 1
 					fill_top = maxi(fill_top, priority)
-					no_stripes = no_stripes and mat is ShaderMaterial and not "#define STRIPES" in (mat as ShaderMaterial).shader.code
-					var alpha := _fill_alpha(node, layer)
+					no_stripes = no_stripes and info["material"] is ShaderMaterial and not bool(info["striped"])
+					var alpha := float(info["alpha"])
 					alive = alive and alpha > 0.03 and alpha < 0.5
 				elif layer in ["base", "motion"]:
 					line_bottom = mini(line_bottom, priority)

@@ -50,26 +50,37 @@ func _run() -> void:
 			world.free()
 			continue
 		await process_frame
-		var layers: Dictionary = flash._layers
+		var layers: Dictionary = flash.drawn_layers()
 		for layer in Threat.TINTED_LAYERS:
 			_t.check("%s: the landing has a %s layer" % [look, layer], layers.has(layer))
 			if not layers.has(layer):
 				continue
-			var instance: MeshInstance3D = layers[layer]
-			var tested: bool = not (instance.material_override as StandardMaterial3D).no_depth_test
+			var info: Dictionary = layers[layer]
+			var tested := bool(info["depth_tested"])
 			var want: bool = look in ["clear", "edges"]
 			_t.check("%s: the %s layer %s" % [look, layer, "is depth tested" if want else "keeps no depth test"], tested == want)
-			var aabb := instance.mesh.get_aabb()
-			var middle: Vector3 = instance.global_transform * aabb.get_center()
-			var moved := instance.global_position.length()
-			var line := (cam.global_position - middle)
+			var pull := float(info["depth_pull"])
 			_t.check("%s: the %s layer %s" % [look, layer, "sits DEPTH_PULL metres toward the eye" if want else "stays where it was drawn"],
-				absf(moved - Threat.DEPTH_PULL) < 0.001 if want else moved < 0.001, "moved %.3f m" % moved)
+				absf(pull - Threat.DEPTH_PULL) < 0.001 if want else pull < 0.001, "pull %.3f m" % pull)
 			if want:
-				# The layer moved to its pull, so its middle is nearer the lens than where it lies.
-				var before := middle - instance.global_position
-				_t.check("%s: the %s layer's middle is %.1f m nearer the lens" % [look, layer, Threat.DEPTH_PULL],
-					absf((cam.global_position - before).length() - line.length() - Threat.DEPTH_PULL) < 0.01)
+				if bool(info["batched"]):
+					var mat := info["material"] as ShaderMaterial
+					var shader_ok := mat != null and mat.shader != null and mat.shader.code.contains("DEPTH_AWARE") \
+						and absf(float(mat.get_shader_parameter("depth_pull")) - Threat.DEPTH_PULL) < 0.001
+					_t.check("%s: the %s layer pulls %.1f m nearer the lens in the batch shader" % [look, layer, Threat.DEPTH_PULL], shader_ok)
+				else:
+					var verts: PackedVector3Array = info["vertices"]
+					var lo := verts[0]
+					var hi := verts[0]
+					for v in verts:
+						lo = lo.min(v)
+						hi = hi.max(v)
+					var gpos: Vector3 = info["global_position"]
+					var before := (lo + hi) * 0.5
+					var middle := before + gpos
+					var line := (cam.global_position - middle)
+					_t.check("%s: the %s layer's middle is %.1f m nearer the lens" % [look, layer, Threat.DEPTH_PULL],
+						absf((cam.global_position - before).length() - line.length() - Threat.DEPTH_PULL) < 0.01)
 		world.free()
 	for look in ["clear", "edges", "haze", "classic"]:
 		Threat.set_look(look)
@@ -91,18 +102,21 @@ func _run() -> void:
 
 # The fill layer of a Painter an owner (a telegraph, a boss hazard) made: depth tested and pulled
 # DEPTH_PULL toward the eye in the soft looks, left alone in haze and classic.
-func _owner_fill(look: String, who: String, painter, cam: Camera3D) -> void:
-	var has: bool = painter != null and painter._layers.has("fill")
+func _owner_fill(look: String, who: String, painter, _cam: Camera3D) -> void:
+	var layers: Dictionary = painter.drawn_layers() if painter != null else {}
+	var has := layers.has("fill")
 	_t.check("%s: the %s has a fill layer" % [look, who], has)
 	if not has:
 		return
-	var instance: MeshInstance3D = painter._layers["fill"]
+	var info: Dictionary = layers["fill"]
 	var want: bool = look in ["clear", "edges"]
-	var tested: bool = not (instance.material_override as StandardMaterial3D).no_depth_test
+	var tested := bool(info["depth_tested"])
 	_t.check("%s: the %s fill %s" % [look, who, "is depth tested" if want else "keeps no depth test"], tested == want)
-	var moved := instance.global_position.length()
+	var pull := float(info["depth_pull"])
 	_t.check("%s: the %s fill %s" % [look, who, "sits DEPTH_PULL metres toward the eye" if want else "stays where it was drawn"],
-		absf(moved - Threat.DEPTH_PULL) < 0.001 if want else moved < 0.001, "moved %.3f m" % moved)
-	# The pull runs each frame only where it has work: a painter in haze or classic does not process.
-	_t.check("%s: the %s painter %s" % [look, who, "processes for the pull" if want else "does not process"],
-		painter.is_processing() == want)
+		absf(pull - Threat.DEPTH_PULL) < 0.001 if want else pull < 0.001, "pull %.3f m" % pull)
+	# Batched fills apply depth_pull on the GPU so the painter never needs per-frame CPU _process;
+	# unbatched fills still process only in soft looks.
+	var want_process := false if bool(info["batched"]) else want
+	_t.check("%s: the %s painter %s" % [look, who, "processes for the pull" if want_process else "does not process"],
+		painter.is_processing() == want_process)

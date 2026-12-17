@@ -34,6 +34,7 @@ var length := 0.0
 var half_width := 0.0
 var reach := 3.0
 var ground := Callable()
+var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
@@ -43,11 +44,19 @@ var prev_fraction := 0.0
 
 var _painter
 var _preceding_sweep
+var _driven := false
+var _built := false
 var _outline_drawn := false
 var _open: Array[bool] = []
 var _bound := AABB()
 var _bound_stale := false
 var bound_merges := 0
+var _last_fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
+var _last_paint_state := -1
+var _last_paint_progress := -1.0
+var _last_paint_front := -2.0
+var _last_paint_lane_front := -2.0
+var _ground_cache: Dictionary = {}
 
 
 func commit_sector(id: String, threat_type: int, at: Vector3, band: Vector2, from_angle: float, to_angle: float, height: float,
@@ -109,11 +118,20 @@ func _ready() -> void:
 		return
 	_painter = Threat.Painter.new()
 	_painter.ground = ground_at
+	if ground_many.is_valid():
+		_painter.ground_many = _ground_many_cached
 	_painter.floor_y = centre.y
 	_painter.lift = DRAW_LIFT
-	add_child(_painter)
-	if shape == Shape.ANNULUS:
+	if shape == Shape.ANNULUS and excluded.is_valid():
 		_open = _open_segments()
+	var d0 := descriptor()
+	_driven = Threat.can_drive(d0)
+	_painter.driven = _driven
+	_painter.centre = centre
+	_painter.heading = Vector2(heading.x, heading.z)
+	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
+	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
+	add_child(_painter)
 	_paint(true)
 	_cut_bound()
 
@@ -128,7 +146,7 @@ func step(delta: float) -> void:
 	if state == LIVE and age >= warn_seconds + live_seconds:
 		state = DONE
 	var reshaped := false
-	if shape == Shape.ANNULUS and is_inside_tree():
+	if shape == Shape.ANNULUS and excluded.is_valid() and is_inside_tree():
 		var open := _open_segments()
 		if open != _open:
 			_open = open
@@ -202,31 +220,90 @@ func finish() -> void:
 	state = DONE
 
 
+func invalidate_ground() -> void:
+	_ground_cache.clear()
+	if _painter != null:
+		_painter.invalidate_ground()
+	_built = false
+	_outline_drawn = false
+	_last_paint_state = -1
+	_last_paint_progress = -1.0
+	_last_paint_front = -2.0
+	_last_paint_lane_front = -2.0
+
+
 func ground_at(point: Vector3) -> float:
-	return ground.call(point) if ground.is_valid() else centre.y
+	if not ground.is_valid():
+		return centre.y
+	var key := Vector2i(roundi(point.x * 50.0), roundi(point.z * 50.0))
+	var cached = _ground_cache.get(key)
+	if cached != null:
+		return float(cached)
+	var h := float(ground.call(point))
+	if _ground_cache.size() < 2048:
+		_ground_cache[key] = h
+	return h
+
+
+func _ground_many_cached(points: PackedVector2Array) -> PackedFloat64Array:
+	var n := points.size()
+	var out := PackedFloat64Array()
+	out.resize(n)
+	if n == 0:
+		return out
+	var miss_idx := PackedInt32Array()
+	var miss_pts := PackedVector2Array()
+	for i in n:
+		var p := points[i]
+		var key := Vector2i(roundi(p.x * 50.0), roundi(p.y * 50.0))
+		var cached = _ground_cache.get(key)
+		if cached != null:
+			out[i] = float(cached)
+		else:
+			miss_idx.append(i)
+			miss_pts.append(p)
+	if not miss_pts.is_empty():
+		var ys: PackedFloat64Array = ground_many.call(miss_pts)
+		if ys.size() == miss_pts.size():
+			for k in miss_pts.size():
+				var h := float(ys[k])
+				out[miss_idx[k]] = h
+				if _ground_cache.size() < 2048:
+					var p := miss_pts[k]
+					_ground_cache[Vector2i(roundi(p.x * 50.0), roundi(p.y * 50.0))] = h
+		else:
+			for k in miss_pts.size():
+				var p := miss_pts[k]
+				out[miss_idx[k]] = ground_at(Vector3(p.x, centre.y, p.y))
+	return out
 
 
 func contains(point: Vector3) -> bool:
-	var above := point.y - ground_at(point)
-	if above > reach or above < -2.0:
-		return false
+	var in_shape := false
 	match shape:
 		Shape.SECTOR:
-			var r := _flat(point - centre).length()
-			if r < r_in or r > r_out:
-				return false
-			var u := sweep_offset(point)
-			return u >= -_angle_margin(r) and u <= absf(a_to - a_from) + _angle_margin(r)
+			var dx := point.x - centre.x
+			var dz := point.z - centre.z
+			var r2 := dx * dx + dz * dz
+			if r2 >= r_in * r_in and r2 <= r_out * r_out:
+				var r := sqrt(r2)
+				var u := sweep_offset(point)
+				var margin := _angle_margin(r)
+				in_shape = u >= -margin and u <= absf(a_to - a_from) + margin
 		Shape.ANNULUS:
-			var r := _flat(point - centre).length()
-			if r < r_in or r > r_out:
-				return false
-			return not (excluded.is_valid() and excluded.call(point))
+			var dx := point.x - centre.x
+			var dz := point.z - centre.z
+			var r2 := dx * dx + dz * dz
+			if r2 >= r_in * r_in and r2 <= r_out * r_out:
+				in_shape = not (excluded.is_valid() and excluded.call(point))
 		Shape.LANE:
 			var local := _flat(point - centre)
 			var along := local.dot(heading)
-			return along >= -back and along <= length and absf(local.dot(side())) <= half_width
-	return false
+			in_shape = along >= -back and along <= length and absf(local.dot(side())) <= half_width
+	if not in_shape:
+		return false
+	var above := point.y - ground_at(point)
+	return above <= reach and above >= -2.0
 
 
 func sweep_offset(point: Vector3) -> float:
@@ -323,12 +400,47 @@ func _paint(reshaped: bool) -> void:
 	if _painter == null:
 		return
 	_painter.visible = state != DONE
-	var d := descriptor()
-	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
-	if _outline_drawn and d.has("outline_only") and not reshaped:
+	if state == DONE:
 		return
-	_outline_drawn = d.has("outline_only")
-	if reshaped:
+	var d := descriptor()
+	var outline_only := d.has("outline_only")
+	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
+	if _outline_drawn and outline_only and not reshaped:
+		return
+	var outline_flipped := _outline_drawn != outline_only
+	_outline_drawn = outline_only
+	if _driven:
+		if reshaped or not _built or outline_flipped:
+			_built = true
+			var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
+			if outline_only:
+				_painter.paint(base_marks, Threat.ALL_BUILD_LAYERS)
+			else:
+				_painter.paint(base_marks + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
+		if not outline_only:
+			_painter.drive(Threat.drive(d))
+		var fill := Threat.fill_tint(d)
+		if fill != _last_fill_tint and (type == Threat.Type.INSTANT or _painter.has_layer("fill")):
+			_last_fill_tint = fill
+			_painter.tint("fill", fill)
+		return
+	if reshaped or not _built:
+		_built = true
 		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
-	_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
-	_painter.tint("fill", Threat.fill_tint(d))
+	var prog := float(d["progress"])
+	var fr := float(d.get("front", -1.0))
+	var need_motion := reshaped or outline_flipped or state != _last_paint_state \
+		or absf(prog - _last_paint_progress) >= 0.015 \
+		or (prog >= 1.0 and _last_paint_progress < 1.0) \
+		or absf(fr - _last_paint_front) >= 0.025 \
+		or absf(lane_front - _last_paint_lane_front) >= 0.05
+	if need_motion:
+		_last_paint_state = state
+		_last_paint_progress = prog
+		_last_paint_front = fr
+		_last_paint_lane_front = lane_front
+		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
+	var fill := Threat.fill_tint(d)
+	if fill != _last_fill_tint and (type == Threat.Type.INSTANT or _painter.has_layer("fill")):
+		_last_fill_tint = fill
+		_painter.tint("fill", fill)
