@@ -74,8 +74,8 @@ func _plans() -> void:
 	a.setup(ctx)
 	a.bake_now()
 	a.pack_available = func(_id: String): return true
-	a._phase_music_done = 1
 	a.engine.track = "brindle"
+	a.phase_music(1)
 	var p2: Dictionary = a.phase_music(2)
 	t.check("phase 2 arriving starts its pack from the top and names its drop two bars on",
 		_starts_from(a) == LeadIn.ENTRY and p2.get("loop_at") == int(p2.get("at", -1)) + 2 * LeadIn.BAR, "%s, from %d" % [str(p2), _starts_from(a)])
@@ -171,12 +171,12 @@ func _crane(hz: int) -> void:
 	game.add_child(crane)
 	game.events.enemy_spawned.emit(crane, "rogue_crane")
 	_audio.advance_music(0)
-	var waited := 0
-	while not Ace.kept(heavy) and waited < 5000:
-		OS.delay_msec(10)
-		waited += 10
+	var frames := 0
+	while not Ace.kept(heavy) and frames < 600:
+		await process_frame
+		frames += 1
 	t.check("%d Hz: Gate Crane's harder pack is read ahead when it arrives, before its phase changes" % hz, Ace.kept(heavy) and (cold or hz != 60),
-		"%s before it arrived, %d ms" % ["not held" if cold else "already held", waited])
+		"%s before it arrived, held after %d frames" % ["not held" if cold else "already held", frames])
 	_listen(frame, 1.0)
 
 	# A moment swaps on the engine's own bar (_refresh_moment), as it always has.
