@@ -1205,10 +1205,10 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	if past_build and flat and name == FLAT_SECTION:
 		entry += build_frames
 	if name == "build" and built:
-		entry += (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
+		entry = downbeat(clip) + (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
 	if row["phase"] == "keep" and section != "" and int(clip["beat"]) == grid_beat:
 		var beat_in_bar := posmod(int(round(float(at - origin) / grid_beat)), int(clip["beats_per_bar"]))
-		entry += beat_in_bar * int(clip["beat"])
+		entry += posmod(downbeat(clip) + beat_in_bar * int(clip["beat"]) - entry, int(clip["bar"]))
 	var join := _join_frames(name)
 	var begin := at if join_from_edge else maxi(clock, at - join)
 	var ramp := join if join_from_edge else at - begin
