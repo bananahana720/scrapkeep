@@ -94,6 +94,9 @@ func _plans() -> void:
 	var p2: Dictionary = a.phase_music(2, true)
 	t.check("phase 2 arriving starts its pack from the top and names its loop two bars past its real start",
 		_starts_from(a) == LeadIn.ENTRY and p2.get("loop_at") == _starts_at(a) + 2 * LeadIn.BAR, "%s, from %d at %d" % [str(p2), _starts_from(a), _starts_at(a)])
+	var logged := a.cue_log.filter(func(c): return c[0] == "boss_phase_music" and c[1] == HEAVY and c[2] == "bar")
+	t.check("phase 2 arriving, asked to start nearer the clock than the band's join, names and logs the frame it really starts on",
+		p2.get("at") == _starts_at(a) and logged.size() == 1 and int(logged[0][3]) == _starts_at(a), "%s, logged %s, starts at %d" % [str(p2), str(logged), _starts_at(a)])
 	var next := _next_bar(a)
 	var p3: Dictionary = a.phase_music(3, true)
 	var riser := a.cue_log.filter(func(c): return c[1] == "hype_drop")
