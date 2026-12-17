@@ -2980,6 +2980,7 @@ func _connect_all(events) -> void:
 	_wire_cannon(events)
 	events.run_started.connect(func(class_id: String):
 		_ready_for_run()
+		_new_attempt(false)
 		_set_overtime = false
 		_heft_class = 1
 		_boss_phase = 1
@@ -5552,6 +5553,7 @@ func _flush_flow() -> void:
 			"idle":
 				_radio_drop("flow")
 				_disarm_ultimate()
+				_new_attempt(false)
 				_boss_arena_track = ""
 				var at := engine.next_beat()
 				engine.schedule_mode(at, MusicEngine.IDLE)
