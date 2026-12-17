@@ -50,6 +50,7 @@ test("music checks: with no python and no ffmpeg each check skips and names ever
     "loop seam": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
     "tempo grid": `SKIP ${NO_PYTHON}`,
     "key and mode": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
+    "whole-take repack": `SKIP ${NO_PYTHON}`,
   });
 });
 
@@ -60,6 +61,7 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
     "loop seam": `SKIP ${NO_FFMPEG}`,
     "tempo grid": "ok",
     "key and mode": `SKIP ${NO_FFMPEG}`,
+    "whole-take repack": "ok",
   });
 });
 
@@ -74,10 +76,11 @@ test("sketch-fast prints each skipped node test with its reason, also when anoth
     };
   };
   const skips = [
-    "  notes for node tests: 3 skipped",
+    "  notes for node tests: 4 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: whole-take repack passes clean takes and fails planted faults (${NO_PYTHON})`,
   ];
   assert.deepEqual(printed(musicChecksWithOnly(["ffmpeg"])), {
     ok: true,

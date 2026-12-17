@@ -104,6 +104,9 @@ var open_usec := 0
 
 var section := ""
 var origin := 0
+# The clock of the playing clip's last wrap, and how far it moved origin.
+var _wrap_at := 0
+var _wrap_move := 0
 var grid_bar := 61536
 var grid_beat := 15384
 var voices: Array = []
@@ -634,6 +637,17 @@ func free_duck() -> void:
 	duck_target = 1.0
 
 
+# The grid's origin for a sample heard at `sample`. Rendering runs ahead of the speakers, so a sample
+# from before the playing clip's last wrap still reads the grid that was playing then.
+func origin_at(sample: int) -> int:
+	return origin - _wrap_move if sample < _wrap_at else origin
+
+
+# The file frame of a clip's bar 1: its downbeat field, else its entry.
+static func downbeat(clip: Dictionary) -> int:
+	return int(clip.get("downbeat", clip["entry"]))
+
+
 func next_beat(from := -1) -> int:
 	return _next(grid_beat, from)
 
@@ -650,7 +664,7 @@ func _next(unit: int, from: int) -> int:
 		if pending.is_empty():
 			return base
 		var clip: Dictionary = clips[sections[String(pending["section"])]["clip"]]
-		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - int(clip["entry"]), int(clip["bar"]))
+		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - downbeat(clip), int(clip["bar"]))
 		step = int(clip["beat"]) if unit == grid_beat else int(clip["bar"])
 	return grid_origin + int(ceil(float(base - grid_origin) / step)) * step
 
@@ -846,11 +860,9 @@ func _step_mix_native(span: int) -> void:
 	if pump_on:
 		var k0 := posmod(clock - origin, grid_beat)
 		pump_s1 = DeckMoves.pump_share(k0 + span, grid_beat)
+	_advance_voices(span)
 	for list in [voices, fading]:
 		for v: Voice in list:
-			v.pos += span
-			if v.loop and v.pos >= v.count:
-				v.pos = v.loop_offset + (v.pos - v.count)
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
 				v.gain = v.target
@@ -875,6 +887,28 @@ func _step_mix_native(span: int) -> void:
 		s.effective_gain = s.gain * s.env * l1
 
 
+# Moves every stem on by span. A looping stem that passes its file's end goes on from loop_offset, as
+# its Ogg does. When the playing clip's stems wrap, its grid starts over with them, so a loop that is
+# not a whole number of bars reads the same grid on every pass. A stem fading out moves nothing.
+func _advance_voices(span: int) -> void:
+	var wrapped_at := -1
+	var move := 0
+	for v: Voice in voices:
+		v.pos += span
+		if v.loop and v.pos >= v.count:
+			v.pos = v.loop_offset + (v.pos - v.count)
+			wrapped_at = clock + span - (v.pos - v.loop_offset)
+			move = posmod(v.count - v.loop_offset, grid_bar)
+	for v: Voice in fading:
+		v.pos += span
+		if v.loop and v.pos >= v.count:
+			v.pos = v.loop_offset + (v.pos - v.count)
+	if wrapped_at >= 0:
+		origin += move
+		_wrap_at = wrapped_at
+		_wrap_move = move
+
+
 func _mix(at: int, span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
@@ -895,15 +929,13 @@ func _mix(at: int, span: int) -> void:
 	var starts := PackedFloat64Array()
 	var ends := PackedFloat64Array()
 	var plain := true
+	_advance_voices(span)
 	for list in [voices, fading]:
 		for v: Voice in list:
 			var got: PackedVector2Array = v.pb.mix_audio(rate_scale, span)
 			if got.size() != span:
 				short_reads += 1
 				got.resize(span)
-			v.pos += span
-			if v.loop and v.pos >= v.count:
-				v.pos = v.loop_offset + (v.pos - v.count)
 			var g0 := v.gain
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
@@ -1366,7 +1398,8 @@ func _commit() -> void:
 	trim_epoch += 1
 	grid_bar = int(clip["bar"])
 	grid_beat = int(clip["beat"])
-	origin = clock - posmod(entry - int(clip["entry"]), grid_bar)
+	origin = clock - posmod(entry - downbeat(clip), grid_bar)
+	_wrap_move = 0
 	var key := int(clip.get("key_offset", 0))
 	if key_log.is_empty() or int(key_log[-1][1]) != key:
 		key_log.append([clock, key])
