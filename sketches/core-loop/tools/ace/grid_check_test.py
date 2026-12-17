@@ -120,7 +120,8 @@ def run():
          lambda c, v, t, s: c == 1 and v == 'FAIL' and 'pulse' in s.splitlines()[-1])
     for what, level in (('silence', 0.0), ('a constant level', 0.25)):
         case(f'planted: 16 bars of {what} fail for want of a steady pulse',
-             np.full(int(16 * 4 * 60 / 129 * RATE), level), 129, lambda c, v, t, s: c == 1 and s.splitlines()[-1].startswith('FAIL: no steady pulse')
+             np.full(int(16 * 4 * 60 / 129 * RATE), level), 129,
+             lambda c, v, t, s: c == 1 and s.splitlines()[-1].startswith('FAIL: no steady pulse')
              and 'illegal value' not in s)
     case('a 1-bar clip is too short to judge (exit 3)', clicks(129, 1), 129,
          lambda c, v, t, s: c == 3 and v == 'TOO SHORT TO JUDGE')
