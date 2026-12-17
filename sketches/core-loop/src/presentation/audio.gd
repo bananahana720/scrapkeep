@@ -3322,7 +3322,7 @@ func wire_optional() -> void:
 			_boss_phase = 1
 			_phase_music_done = 1 if reason == "arena_retry" else 0
 			engine.parameters_arena_entered()
-			engine.parameters_measure_armour()
+			engine.parameters_attempt_armour(_armour_reading())
 			if ace != null:
 				ace.clear_release()
 		if reason == "arena_retry" and sound_ready:
@@ -3903,7 +3903,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_warden_engaged = false
 	_warden_fighting = false
 	engine.parameters_stage_entered()
-	engine.parameters_measure_armour()
+	engine.parameters_attempt_armour(_armour_reading())
 	for event_id in _park_cues:
 		engine.cancel_park_cue(event_id)
 	_park_cues.clear()
@@ -5503,19 +5503,28 @@ func sample_run_parameters() -> Dictionary:
 		var remaining: float = _parameter_graph.d_landmark(at)
 		if span > 0.0 and is_finite(remaining):
 			values["approach"] = clampf(1.0 - remaining / span, 0.0, 1.0)
+	values.merge(_armour_reading())
+	_cached_run_parameters = values
+	return values
+
+
+# The run's armour against this attempt's peak, as the parameter source reads it: {"armour": value},
+# or {} while the run has built no armour to lose. It reads the run alone, so a new attempt can
+# measure it before the flow is back in play.
+func _armour_reading() -> Dictionary:
+	if ctx.run == null:
+		return {}
 	if ctx.run.run_id != _parameter_run:
 		_parameter_run = ctx.run.run_id
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
-	if ctx.run.armor_mode:
-		_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
-		var armour: float = ctx.run.mass / _parameter_armour_peak
-		# A run reads as low on armour only once it has built some to lose.
-		_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
-		if _parameter_armour_built:
-			values["armour"] = armour
-	_cached_run_parameters = values
-	return values
+	if not ctx.run.armor_mode:
+		return {}
+	_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
+	var armour: float = ctx.run.mass / _parameter_armour_peak
+	# A run reads as low on armour only once it has built some to lose.
+	_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
+	return {"armour": armour} if _parameter_armour_built else {}
 
 
 static func chain_fader(links: int) -> float:

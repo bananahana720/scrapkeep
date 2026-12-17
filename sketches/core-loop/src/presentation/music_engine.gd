@@ -753,14 +753,14 @@ func parameters_arena_entered() -> void:
 	parameter_committed_released = false
 
 
-# A new attempt measures the armour afresh, so a band opened for it reads that attempt's own armour
-# from its first frame rather than the last commit of the attempt before.
-func parameters_measure_armour() -> void:
+# Sets a new attempt's armour from reading, the attempt's own measure as the parameter source would
+# return it, so a band opened for the attempt reads that armour from its first frame rather than the
+# last commit of the attempt before. A reading with no armour clears it.
+func parameters_attempt_armour(reading: Dictionary) -> void:
 	if not parameter_source.is_valid():
 		return
-	var raw: Dictionary = parameter_source.call()
-	if raw.has("armour") and is_finite(float(raw["armour"])):
-		var armour := clampf(float(raw["armour"]), 0.0, 1.0)
+	if reading.has("armour") and is_finite(float(reading["armour"])):
+		var armour := clampf(float(reading["armour"]), 0.0, 1.0)
 		parameters["armour"] = armour
 		parameter_committed_values["armour"] = armour
 	else:
