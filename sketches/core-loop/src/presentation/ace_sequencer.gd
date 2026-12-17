@@ -13,6 +13,8 @@ const MANIFEST: String = MusicRows.ROWS["1-1"]["ace_manifest"]
 const BREATHS := ["raw", "hard", "gentle"]
 const GAP_RAMP := 96
 const STOP_RAMP := 441
+# A flat pack's one section: its clip carries the pack's written build.
+const FLAT_SECTION := "main"
 const DUCK_DOWN := 400.0
 const PAUSE_RAMP := 2048.0
 const BAY_RAMP := 8820
@@ -66,7 +68,9 @@ class Shot:
 
 var manifest := {}
 var flat := false
-var lead_in := 0
+# A flat pack's written build, in frames: the whole bars its main clip plays once before the loop
+# point. 0 when the clip loops from where it starts. A layered pack's build is a section of its own.
+var build_frames := 0
 var manifest_source := ""
 var clips := {}
 var sections := {}
@@ -161,7 +165,7 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		return
 	manifest = parsed
 	flat = bool(manifest.get("flat", false))
-	lead_in = _lead_in(manifest)
+	build_frames = _build_frames(manifest)
 	clips = manifest["clips"]
 	sections = manifest["sections"]
 	stems = manifest["stems"]
@@ -194,22 +198,33 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 	_report()
 
 
-# The written lead-in a pack plays once before its loop, in frames: its opening clip loops from a
-# bar or more past where it starts. 0 for a pack that loops from where it starts.
-static func lead_in_frames(manifest_path: String, sidecar_dir := "") -> int:
+# The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
+static func build_frames_of(manifest_path: String, sidecar_dir := "") -> int:
 	var path := resolve_manifest(manifest_path, sidecar_dir)
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" else null
-	return _lead_in(parsed) if parsed is Dictionary else 0
+	return _build_frames(parsed) if parsed is Dictionary else 0
 
 
-static func _lead_in(pack: Dictionary) -> int:
+# A loop point that is not a whole number of bars past the entry, or that lies outside the clip,
+# is no build: the band's bar grid would sit off the music's bars once it loops.
+static func _build_frames(pack: Dictionary) -> int:
 	if not bool(pack.get("flat", false)):
 		return 0
-	var opening: Dictionary = pack.get("sections", {}).get("main", {})
+	var opening: Dictionary = pack.get("sections", {}).get(FLAT_SECTION, {})
 	var clip: Dictionary = pack.get("clips", {}).get(String(opening.get("clip", "")), {})
 	var bar := int(clip.get("bar", 0))
-	var lead := int(clip.get("loop_offset", 0)) - int(clip.get("entry", 0))
-	return lead if bool(clip.get("loop", false)) and bar > 0 and lead >= bar else 0
+	var loop_at := int(clip.get("loop_offset", 0))
+	var lead := loop_at - int(clip.get("entry", 0))
+	var whole := bar > 0 and lead >= bar and lead % bar == 0
+	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
+
+
+# Forgets every pack read ahead, so no test sees the packs an earlier one held.
+static func reset_for_tests() -> void:
+	_kept_lock.lock()
+	_kept.clear()
+	_kept_order.clear()
+	_kept_lock.unlock()
 
 
 static func kept(manifest_path: String, sidecar_dir := "") -> bool:
@@ -229,13 +244,6 @@ static func _keep(path: String, read: Dictionary) -> void:
 		_kept.erase(_kept_order.pop_front())
 	_kept_lock.unlock()
 
-
-# Forgets every pack read ahead, so no test sees the packs an earlier one held.
-static func reset_for_tests() -> void:
-	_kept_lock.lock()
-	_kept.clear()
-	_kept_order.clear()
-	_kept_lock.unlock()
 
 func _report() -> void:
 	if "--ace-check" in OS.get_cmdline_args() or "--ace-check" in OS.get_cmdline_user_args():
@@ -260,9 +268,9 @@ func sound_from() -> int:
 	return -1
 
 
-# A pack starts on its loop body, past any written lead-in; with_lead_in plays the lead-in once
-# first, for a fight phase arriving.
-func start_level(at: int, fight := false, with_lead_in := false) -> void:
+# A flat pack starts on its loop body, past its written build; with_build plays the build once
+# first.
+func start_level(at: int, fight := false, with_build := false) -> void:
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -292,7 +300,7 @@ func start_level(at: int, fight := false, with_lead_in := false) -> void:
 		mode = "warden"
 		_schedule("pivot", maxi(at, earliest))
 		return
-	_schedule(_desired(), maxi(at, earliest), false, not with_lead_in)
+	_schedule(_desired(), maxi(at, earliest), false, not with_build)
 
 
 func stop(ramp := STOP_RAMP) -> void:
@@ -350,13 +358,13 @@ func start_menu(at: int, won := true) -> void:
 	_schedule(name, maxi(at, clock + _join_frames(name)), false, true)
 
 
-func start_boss(at: int, with_lead_in := false) -> void:
+func start_boss(at: int, with_build := false) -> void:
 	start_level(at)
 	_cancel_pending()
 	actions.clear()
 	mode = "warden"
 	var first := "main" if flat else "pivot"
-	_schedule(first, maxi(at, clock + _join_frames(first)), false, not with_lead_in)
+	_schedule(first, maxi(at, clock + _join_frames(first)), false, not with_build)
 
 
 func stop_at(at: int, ramp := STOP_RAMP) -> void:
@@ -1029,12 +1037,12 @@ func _join_frames(name: String) -> int:
 	return mini(_ramp_frames(ms), int(manifest.get("pre_roll", 4096)))
 
 
-func _schedule(name: String, at: int, join_from_edge := false, past_lead_in := false) -> void:
+func _schedule(name: String, at: int, join_from_edge := false, past_build := false) -> void:
 	var row: Dictionary = sections[name]
 	var clip: Dictionary = clips[row["clip"]]
 	var entry := int(clip["entry"])
-	if past_lead_in and flat:
-		entry += lead_in
+	if past_build and flat and name == FLAT_SECTION:
+		entry += build_frames
 	if name == "build" and built:
 		entry += (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
 	if row["phase"] == "keep" and section != "" and int(clip["beat"]) == grid_beat:

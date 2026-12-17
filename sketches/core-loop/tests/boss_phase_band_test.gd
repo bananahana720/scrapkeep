@@ -45,8 +45,9 @@ class KeptBand:
 		return true
 	func ace_playing() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true, _with_lead_in := false) -> void:
+	func _ace_named(id: String, at: int, _boss := false, _won := true, _start := 0) -> Dictionary:
 		restarted.append([id, at])
+		return {}
 
 
 func _initialize() -> void:

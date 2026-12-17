@@ -45,6 +45,10 @@ var _specials := {}
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 var pack_available: Callable = PhaseMusic.available
 var _phase_music_done := 0
+# The packs (by manifest) whose written build has played in this fight attempt, and whether the
+# attempt is a retry.
+var _builds_played := {}
+var _retry_attempt := false
 var _stage_now := 0
 var _champions := {}
 var _champion_hyped := false
@@ -297,6 +301,12 @@ var _radio_args := []
 var _radio_respin_due := false
 var radio_finale := false
 var _radio_boss := []
+
+# What starts a pack, for its written build: any other start, a fight's opening arriving (a boss
+# arena entered, a miniboss's tune at its spawn, a Champion joining), a harder phase arriving.
+const _START_OTHER := 0
+const _START_OPENING := 1
+const _START_PHASE := 2
 
 const _BAND_NONE := 0
 const _BAND_STAGE := 1
@@ -1601,9 +1611,10 @@ func _ace_package_for(stage: int) -> String:
 	return ""
 
 
-func _ace_stage(stage: int, at: int, fight := false, with_lead_in := false) -> void:
+# Starts the stage's band at at. Returns the written build the start played, as _start_build does.
+func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> Dictionary:
 	if radio_hold != "":
-		return
+		return {}
 	_moment_playing = "" if fight else TuneMoments.top(_moments, tune_available)
 	var tune := level_tune(stage, fight)
 	var manifest: String = MusicRows.resolve(tune)["ace_manifest"] if tune != "" else _music_row(stage)["ace_manifest"]
@@ -1611,20 +1622,51 @@ func _ace_stage(stage: int, at: int, fight := false, with_lead_in := false) -> v
 	if (at < 0 and _launch_armed) or (_ace_flight and ace_playing()):
 		_ace_arrival_stage = stage
 		_ace_arrival_at = -1
-		return
+		return {}
 	_ace_arrival_stage = 0
 	_ace_arrival_at = -1
+	var band_bar := _band_bar()
 	if (manifest != "" if tune != "" else _ace_package_for(stage) != "") and ace_ready():
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		ace.start_level(at if at >= 0 else engine.clock, fight, with_lead_in)
+		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
 		engine.grid = ace
-		return
+		return build
 	if _ace_flight and ace_playing():
-		return
+		return {}
 	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
+	return {}
+
+
+# The band's next bar while the recorded band leads, read before a new pack replaces it; -1 otherwise.
+func _band_bar() -> int:
+	return ace.next_bar() if _on_ace_grid() else -1
+
+
+# Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
+# plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
+# playing band's next bar (band_bar) when it leads. Returns {at, loop_at}: the bar the build starts
+# on and the frame the loop body starts on; {} when no build plays.
+func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
+	var build := ace.build_frames
+	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or _builds_played.has(_ace_from):
+		build = 0
+	if build <= 0:
+		begin.call(at, false)
+		return {}
+	_builds_played[_ace_from] = true
+	if band_bar >= 0:
+		at = band_bar
+	begin.call(at, true)
+	return {"at": at, "loop_at": int(ace.pending.get("at", at)) + build}
+
+
+# A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
+func _new_attempt(retry: bool) -> void:
+	_builds_played.clear()
+	_retry_attempt = retry
 
 
 func _select_ace_manifest(manifest: String) -> void:
@@ -1794,7 +1836,7 @@ func radio_release() -> void:
 		engine.set_brindle_phase(_boss_phase)
 		if _boss_phase > 1 or bool(plan["is_boss_finale"]):
 			_phase_music_done = 1
-			phase_music(_boss_phase, false)
+			phase_music(_boss_phase)
 		_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
 		return
 	if _stage_now <= 0:
@@ -1890,28 +1932,32 @@ func _menu_home(at: int) -> void:
 	_on_title = true
 
 
-func _ace_named(id: String, at: int, boss := false, won := true, with_lead_in := false) -> void:
+# Starts the pack named id at at. Returns the written build the start played, as _start_build does.
+func _ace_named(id: String, at: int, boss := false, won := true, start := _START_OTHER) -> Dictionary:
 	_summary_due = -1
 	_on_title = false
 	_ace_arrival_stage = 0
 	_ace_arrival_at = -1
 	var manifest := MusicRows.resolve_manifest(MusicRows.take_manifest(id))
 	var keep := manifest == _ace_from and ace_playing() and ace.mode == "menu"
+	var band_bar := _band_bar()
 	_select_ace_manifest(manifest)
 	if ace_ready():
 		if keep and not boss:
-			return
+			return {}
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
+		var build := {}
 		if boss:
-			ace.start_boss(at, with_lead_in)
+			build = _start_build(at, band_bar, start, ace.start_boss)
 		else:
 			ace.start_menu(at, won)
 		engine.grid = ace
-		return
+		return build
 	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
+	return {}
 
 
 func _in_boss_arena() -> bool:
@@ -2853,7 +2899,7 @@ func wire_optional() -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_disarm_launch()
-		_begin_boss("boss_arena_entered", _boss_track()), true)
+		_begin_boss("boss_arena_entered", _boss_track(), _START_OPENING), true)
 	var phase_args := _argc(events, "boss_phase_changed")
 	if phase_args >= 1:
 		_listen_optional(events, "boss_phase_changed", _on_boss_phase_with.unbind(phase_args - 1) if phase_args > 1 else _on_boss_phase_with)
@@ -2875,6 +2921,7 @@ func wire_optional() -> void:
 		_cable_flips = 0
 		_sync_rail_ids()
 		if reason in ["arena", "arena_retry"]:
+			_new_attempt(reason == "arena_retry")
 			_boss_phase = 1
 			_phase_music_done = 1 if reason == "arena_retry" else 0
 			engine.parameters_arena_entered()
@@ -3433,6 +3480,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	else:
 		_parameter_armour_entered = _parameter_armour_built
 	_drop_babble()
+	_new_attempt(retry)
 	_stage_now = stage
 	_boss_arena_track = ""
 	_boss_phase = 1
@@ -3596,8 +3644,8 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 		var key := str(enemy.get_instance_id())
 		enemy.tree_exiting.connect(end_moment.bind("miniboss", key), CONNECT_ONE_SHOT)
 		enemy.tree_exiting.connect(_on_miniboss_gone.bind(enemy), CONNECT_ONE_SHOT)
-		begin_moment("miniboss", key, miniboss_tune(kind))
-		var harder := _harder_tune(miniboss_tune(kind))
+		begin_moment("miniboss", key, miniboss_tune(kind), _START_OPENING)
+		var harder := _harder_tune(miniboss_tune(kind)) if ace_wanted() else ""
 		if harder != "":
 			read_ace_ahead(MusicRows.resolve(harder)["ace_manifest"])
 
@@ -3680,7 +3728,7 @@ func _tend_specials() -> void:
 			p.stop()
 
 
-func _begin_boss(kind: String, music: String) -> void:
+func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 	if not sound_ready:
 		return
 	if kind == "boss_arena_entered":
@@ -3696,24 +3744,31 @@ func _begin_boss(kind: String, music: String) -> void:
 			_radio_boss = [kind, music]
 			return
 		_radio_drop("boss")
+	var pack := _boss_entry(music) if music in MusicEngine.BOSS_TRACKS else ""
 	if engine.track == music or engine.mode != MusicEngine.PLAY:
 		engine.cancel_pending()
 		var again := engine.restart_boss(music)
 		_phase_music_done = 1
-		if music in MusicEngine.BOSS_TRACKS:
-			_ace_named(_boss_entry(music), again, true)
+		var replayed := _ace_named(pack, again, true, true, start) if pack != "" else {}
 		_log_cue([kind, "restart", "beat", again, 1.0])
+		_log_loop(kind, pack, replayed)
 		return
 	var at := engine.begin_boss(music)
 	if at < 0:
 		return
 	_phase_music_done = 1
-	if music in MusicEngine.BOSS_TRACKS:
-		_ace_named(_boss_entry(music), at, true)
+	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
 	var sound := Rows.sound(kind)
 	if sound != "":
 		engine.schedule_stinger_at(sound, at)
 	_log_cue([kind, sound, "bar", at, 1.0])
+	_log_loop(kind, pack, build)
+
+
+# Names, in the cue log, the frame a pack's loop body starts on after the written build it played.
+func _log_loop(kind: String, pack: String, build: Dictionary) -> void:
+	if not build.is_empty():
+		_log_cue([kind, pack, "loop", int(build["loop_at"]), 1.0])
 
 
 func _on_boss_phase() -> void:
@@ -3746,7 +3801,7 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
-	var plan := phase_music(phase)
+	var plan := phase_music(phase, true)
 	if plan.has("at"):
 		_clash_at("boss_phase_changed", int(plan["at"]))
 	else:
@@ -3768,10 +3823,10 @@ func _clash_at(kind: String, at: int) -> int:
 	return at
 
 
-# Starts the boss phase's pack. A phase arriving plays the pack's written lead-in once, in place of
-# the canned riser at the last phase; the plan's loop_at is the bar its loop body starts on. Any
-# other start (arriving false) comes in on the loop body.
-func phase_music(phase: int, arriving := true) -> Dictionary:
+# Starts the boss phase's pack. A phase arriving plays the pack's written build, once a fight
+# attempt; any other start comes in on the loop body. A last phase whose pack brings a build plays
+# no canned riser and starts on the next bar. The plan's loop_at is the frame the loop body starts on.
+func phase_music(phase: int, arriving := false) -> Dictionary:
 	var boss := engine.track
 	if PhaseMusic.is_final(phase) and sound_ready:
 		if radio_hold != "":
@@ -3797,16 +3852,16 @@ func phase_music(phase: int, arriving := true) -> Dictionary:
 		var final_track := String(plan["track"])
 		if final_track == "":
 			return {}
-		var lead := _lead_in(final_track)
-		var hype: bool = plan["hype"] and lead == 0
+		var built := _brings_build(final_track)
+		var hype: bool = plan["hype"] and not built
 		var drop_at := _next_bar()
-		if lead == 0:
+		if not built:
 			var when := PhaseMusic.drop_plan(engine.clock, drop_at, _bar_len(), Harmony.RATE)
 			drop_at = int(when["drop"])
 			if hype:
 				engine.schedule_stinger_at("hype_drop", int(when["start"]))
 				_log_cue(["boss_phase_music", "hype_drop", "beat", int(when["start"]), 1.0])
-		var final_loop := _start_phase_pack(final_track, drop_at, lead if arriving else 0)
+		var final_loop := _start_phase_pack(final_track, drop_at, _START_PHASE if arriving else _START_OTHER)
 		var lift := Worlds.boss_finale_lift(boss)
 		if lift > 0:
 			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", drop_at, Harmony.ratio(float(lift))])
@@ -3815,24 +3870,21 @@ func phase_music(phase: int, arriving := true) -> Dictionary:
 	if track == "" or not pack_available.call(track):
 		return {}
 	var at := _next_bar()
-	return {"track": track, "hype": false, "at": at, "loop_at": _start_phase_pack(track, at, _lead_in(track) if arriving else 0)}
+	return {"track": track, "hype": false, "at": at, "loop_at": _start_phase_pack(track, at, _START_PHASE if arriving else _START_OTHER)}
 
 
-# Starts a boss phase's pack at the bar at, unless the band already plays it, with lead frames of
-# its written lead-in first, and returns the bar its loop body starts on.
-func _start_phase_pack(track: String, at: int, lead: int) -> int:
-	var loop_at := at
-	if not _band_plays(track):
-		loop_at += lead
-		_ace_named(track, at, true, true, lead > 0)
+# Starts a boss phase's pack on the band's bar at, unless the band already plays it, and returns the
+# frame its loop body starts on: at itself unless a written build plays first.
+func _start_phase_pack(track: String, at: int, start: int) -> int:
+	var build := _ace_named(track, at, true, true, start) if not _band_plays(track) else {}
 	_log_cue(["boss_phase_music", track, "bar", at, 1.0])
-	if loop_at != at:
-		_log_cue(["boss_phase_music", track, "loop", loop_at, 1.0])
-	return loop_at
+	_log_loop("boss_phase_music", track, build)
+	return int(build.get("loop_at", at))
 
 
-func _lead_in(track: String) -> int:
-	return AceSequencer.lead_in_frames(MusicRows.take_manifest(track))
+# Whether a last phase's pack brings its own written build in place of the canned riser.
+func _brings_build(track: String) -> bool:
+	return AceSequencer.build_frames_of(MusicRows.take_manifest(track)) > 0
 
 
 func _band_plays(id: String) -> bool:
@@ -3855,8 +3907,10 @@ func _champion_joined(enemy: Node3D) -> void:
 	if champion == "":
 		return
 	_champion_hyped = true
-	_ace_named(champion, engine.next_bar(), true)
-	_log_cue(["champion_joined", champion, "bar", engine.next_bar(), 1.0])
+	var at := engine.next_bar()
+	var build := _ace_named(champion, at, true, true, _START_OPENING)
+	_log_cue(["champion_joined", champion, "bar", int(build.get("at", at)), 1.0])
+	_log_loop("champion_joined", champion, build)
 
 
 func _champion_gone(id: int) -> void:
@@ -3902,7 +3956,7 @@ func _boss_entry(music: String) -> String:
 	return TuneMoments.remixed(music, PhaseMusic.entry_track(music, pack_available), _remixes, tune_available)
 
 
-func begin_moment(kind: String, key: String, id: String) -> void:
+func begin_moment(kind: String, key: String, id: String, start := _START_OTHER) -> void:
 	if id == "" or (_warden_fighting and kind in TuneMoments.NOT_IN_A_FIGHT):
 		return
 	end_moment(kind, key, false)
@@ -3911,7 +3965,7 @@ func begin_moment(kind: String, key: String, id: String) -> void:
 	if kind in TuneMoments.ONE_PASS:
 		until = engine.next_bar() + TuneMoments.pass_frames(id)
 	_moments.append({"id": id, "kind": kind, "key": key, "seq": _moment_seq, "until": until})
-	_refresh_moment()
+	_refresh_moment(false, {id: start})
 
 
 func end_moment(kind: String, key := "", refresh := true) -> void:
@@ -3921,7 +3975,8 @@ func end_moment(kind: String, key := "", refresh := true) -> void:
 		_refresh_moment()
 
 
-func _refresh_moment(fight := false, with_lead_in := false) -> void:
+# Plays the moment on top. arriving names, by pack, the start of a moment that arrives now.
+func _refresh_moment(fight := false, arriving := {}) -> void:
 	if radio_hold != "" or not sound_ready or not ace_wanted() or _champion_hyped or _stage_now <= 0:
 		return
 	if not engine.track in ["level", "miniboss"]:
@@ -3931,11 +3986,9 @@ func _refresh_moment(fight := false, with_lead_in := false) -> void:
 		return
 	_moment_playing = want
 	var at := engine.next_bar()
-	_ace_stage(_stage_now, at, fight, with_lead_in)
-	_log_cue(["tune_moment", want if want != "" else "stage", "bar", at, 1.0])
-	var lead := _lead_in(want) if with_lead_in and want != "" else 0
-	if lead > 0:
-		_log_cue(["tune_moment", want, "loop", at + lead, 1.0])
+	var build := _ace_stage(_stage_now, at, fight, int(arriving.get(want, _START_OTHER)))
+	_log_cue(["tune_moment", want if want != "" else "stage", "bar", int(build.get("at", at)), 1.0])
+	_log_loop("tune_moment", want, build)
 
 
 func _tend_moments() -> void:
@@ -4017,10 +4070,14 @@ func _tend_champions() -> void:
 			if MusicArbiter.resolve(_arbiter_state())["owner"] != MusicArbiter.OWNER_CHAMPION:
 				return
 			_champion_euro[id] = true
-			var when := PhaseMusic.drop_plan(engine.clock, engine.next_bar(), engine.bar_len(), Harmony.RATE)
-			engine.schedule_stinger_at("hype_drop", int(when["start"]))
-			_ace_named(final_track, int(when["drop"]), true)
-			_log_cue(["champion_final", final_track, "bar", int(when["drop"]), 1.0])
+			var at := engine.next_bar()
+			if not _brings_build(final_track):
+				var when := PhaseMusic.drop_plan(engine.clock, at, engine.bar_len(), Harmony.RATE)
+				engine.schedule_stinger_at("hype_drop", int(when["start"]))
+				at = int(when["drop"])
+			var build := _ace_named(final_track, at, true, true, _START_PHASE)
+			_log_cue(["champion_final", final_track, "bar", int(build.get("at", at)), 1.0])
+			_log_loop("champion_final", final_track, build)
 			return
 
 
@@ -4545,7 +4602,7 @@ func _follow_brindle() -> void:
 			if next_phase > _boss_phase and next_phase <= 3:
 				_boss_phase = next_phase
 				engine.set_boss_state("%s:%d" % [String(state.get("id", engine.track)), _boss_phase])
-				phase_music(_boss_phase)
+				phase_music(_boss_phase, true)
 			engine.brindle_hp(float(state["in_phase"]), bool(state["held"]), float(state["phase_seconds"]))
 		return
 
@@ -4957,15 +5014,15 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 		return
 	if phase < 2 or PhaseMusic.BOSS_SYNTH_THEME.has(fight_id):
 		return
-	var moved := false
+	var arriving := {}
 	for m in _moments:
 		if m.kind == "miniboss":
 			var heavy := _harder_tune(String(m.id))
 			if heavy != "":
 				m.id = heavy
-				moved = true
-	if moved:
-		_refresh_moment(false, true)
+				arriving[heavy] = _START_PHASE
+	if not arriving.is_empty():
+		_refresh_moment(false, arriving)
 
 
 func _harder_tune(tune: String) -> String:

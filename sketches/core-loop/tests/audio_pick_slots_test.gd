@@ -28,9 +28,10 @@ class Rig:
 	var named: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, won := true, _with_lead_in := false) -> void:
+	func _ace_named(id: String, at: int, _boss := false, won := true, _start := 0) -> Dictionary:
 		_on_title = false
 		named.append([id, at, won])
+		return {}
 
 var _t := T.new("audio_pick_slots_test")
 var _nodes: Array = []

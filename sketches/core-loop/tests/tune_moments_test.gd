@@ -37,10 +37,12 @@ class Rig:
 	var staged: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true, _with_lead_in := false) -> void:
+	func _ace_named(id: String, at: int, _boss := false, _won := true, _start := 0) -> Dictionary:
 		named.append([id, at])
-	func _ace_stage(stage: int, at: int, fight := false, _with_lead_in := false) -> void:
+		return {}
+	func _ace_stage(stage: int, at: int, fight := false, _start := 0) -> Dictionary:
 		staged.append([stage, at, level_tune(stage, fight)])
+		return {}
 
 class FakeElite:
 	extends Node3D

@@ -35,8 +35,9 @@ class AnthemRig:
 	var named: Array = []
 	func ace_wanted() -> bool:
 		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true, _with_lead_in := false) -> void:
+	func _ace_named(id: String, at: int, _boss := false, _won := true, _start := 0) -> Dictionary:
 		named.append([id, at])
+		return {}
 
 
 var _t := T.new("highdraft_combat_test")
