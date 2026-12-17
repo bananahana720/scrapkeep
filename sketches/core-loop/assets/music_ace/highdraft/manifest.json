@@ -274,7 +274,7 @@
   "calm": {
    "parent": "zone",
    "take": "roam-highdraft-current",
-   "source_state": "roam-highdraft-current real bars 5-20",
+   "source_state": "roam-highdraft-current real bars 6-21",
    "source_bars": "6-21",
    "source_start": 300096,
    "take_start": 300096,
@@ -308,7 +308,7 @@
   "travel": {
    "parent": "zone",
    "take": "roam-highdraft-current",
-   "source_state": "roam-highdraft-current real bars 21-36",
+   "source_state": "roam-highdraft-current real bars 22-37",
    "source_bars": "22-37",
    "source_start": 1254039,
    "take_start": 1254039,
