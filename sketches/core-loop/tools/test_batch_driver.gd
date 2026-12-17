@@ -72,6 +72,7 @@ const ModelVariantPaths := preload("res://src/core/model_variant_paths.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
 const ReactorRelic := preload("res://src/combat/reactor_relic.gd")
 const Audio := preload("res://src/presentation/audio.gd")
+const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
@@ -298,6 +299,7 @@ func _reset() -> void:
 	Harmony.reset_for_tests()
 	ScrapField.reset_for_tests()
 	Audio.reset_for_tests()
+	AceSequencer.reset_for_tests()
 	InkOutline.reset_for_tests()
 	AttackBudget.reset_ally(tree)
 	AttackBudget._reset()
@@ -364,6 +366,7 @@ func _reset() -> void:
 	RescueSite.model_path = RescueSite.MODEL
 	RescueSite.scarf_path = RescueSite.SCARF
 	MusicRows.stem_dir = ""
+	MusicRows.stand_in_dir = ""
 	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
 	HighdraftFx.reset_for_tests()
 	PocketFog.reset_for_tests()

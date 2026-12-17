@@ -64,6 +64,8 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -135,6 +137,10 @@ func _run() -> void:
 	Synth.score_transpose = 3
 	Footings.plant_ignore_lines = true
 	RescueSite.model_path = "res://assets/models/__missing_cage__.glb"
+	AceStub.install()
+	var kept_pack := MusicRows.take_manifest("anthem-brindle-heavy")
+	t.check("a pack the band loads stays kept for its next start", AceSequencer.new(kept_pack).ready() and AceSequencer.kept(kept_pack))
+	MusicRows.stand_in_dir = "user://no_stand_ins"
 	MusicRows.stem_dir = "user://no_stems"
 
 	# Dirty module-owned statics (W46-T2) and root viewport state.
@@ -373,6 +379,8 @@ func _run() -> void:
 	t.check("Footings.plant_ignore_lines resets to false", not Footings.plant_ignore_lines)
 	t.eq("RescueSite.model_path resets to MODEL", RescueSite.model_path, RescueSite.MODEL)
 	t.eq("MusicRows.stem_dir resets to empty", MusicRows.stem_dir, "")
+	t.eq("MusicRows.stand_in_dir resets to empty", MusicRows.stand_in_dir, "")
+	t.check("AceSequencer.reset_for_tests forgets every kept pack", not AceSequencer.kept(kept_pack))
 
 	# Verify _schedule_next() runs only after process_tweens() drains killed tweens and after
 	# NOTIFICATION_PROCESS finishes, so the next test starts with no root children, no dead
