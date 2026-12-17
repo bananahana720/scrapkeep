@@ -165,6 +165,12 @@ export const NODE_PATH_RULES = [
       /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/palette_gd\.py|tools\/icons\/)/,
     tests: ["scripts/palette-gd.test.mjs"],
   },
+  {
+    name: "music checks",
+    match:
+      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check))(_test)?\.py$|^tools\/ace\/package_core_packs\.py$/,
+    tests: ["scripts/music-checks.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {
@@ -575,6 +581,37 @@ export function parseSkipsAndXfails(output) {
     if (xp) xpasses.push(xp[1]);
   }
   return { skips, xfails, xpasses };
+}
+
+// quirk: node --test's TAP marks a skipped test "ok N - <name> # SKIP <reason>", indented under its suite.
+export function nodeSkipLines(tap) {
+  const skips = [
+    ...String(tap ?? "")
+      .replace(/\r/g, "")
+      .matchAll(/^\s*ok \d+ - (.*?) # SKIP ?(.*)$/gm),
+  ].map(
+    ([, name, reason]) => `    SKIP ${name.replace(/\\#/g, "#")} (${reason || "no reason given"})`,
+  );
+  return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
+}
+
+export function reportNodeStage(node, nodeTests, { stage, log }) {
+  const skipped = nodeSkipLines(node.stdout);
+  const ok = stage("node tests", node.status === 0, {
+    note: nodeTests.join(" "),
+    tests: nodeTests,
+    skipped: skipped.slice(1).map((line) => line.trim()),
+  });
+  for (const line of skipped) log(line);
+  if (!ok)
+    log(
+      (node.stdout || "")
+        .split("\n")
+        .filter((line) => /^not ok|error:|location:/.test(line.trim()))
+        .slice(0, 40)
+        .join("\n"),
+    );
+  return ok;
 }
 
 export function checkLabels(source) {
@@ -1804,18 +1841,7 @@ async function main() {
       finish();
     }
   }
-  if (node) {
-    if (!stage("node tests", node.status === 0, { note: nodeTests.join(" "), tests: nodeTests })) {
-      log(
-        (node.stdout || "")
-          .split("\n")
-          .filter((line) => /^not ok|error:|location:/.test(line.trim()))
-          .slice(0, 40)
-          .join("\n"),
-      );
-      finish();
-    }
-  }
+  if (node && !reportNodeStage(node, nodeTests, { stage, log })) finish();
   if (
     !namedMode &&
     lanePlan.parallel.length + lanePlan.solo.length === 0 &&

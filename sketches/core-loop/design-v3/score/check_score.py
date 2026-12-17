@@ -7,7 +7,11 @@ did it keep the cue's written melody?
 sits there without the drums. The take must already sit on the cue's tempo grid (grid_stretch.py).
 
 Key: the take's pitch-class profile against the guide's (the cue's own notes and chords) at all
-12 transpositions; passes when the guide's own key fits best or within KEY_TIE of the best.
+12 transpositions; passes when the guide's own key fits best or within KEY_TIE of the best. This
+proves the scale only, and the JSON says so ("key_proves": "scale"): one mix has no bass stem to
+show the tonic, so a relative mode on the same notes (D Dorian, E Phrygian) passes, a key a fifth
+away often passes, and so can a poor fit that ties. tools/ace/key_check.py proves the tonic from
+the stems.
 Melody: the take's lead-register pitch classes over time against the cue's written lead line
 (the guide), at the best lag within one phrase, against a control: the lead line of a cue from a
 different theme in the same key. Passes when the parent beats the control by 0.1, the same
@@ -30,6 +34,20 @@ MARGIN = 0.1
 # each other, so a near tie counts as in key. This proves the scale, not the tonic; the melody
 # check is what tells the Dig's E from the Spillway's D.
 KEY_TIE = 0.05
+# RMS dBFS under which a stem or take holds nothing to read a key from. The shipped bass stems sit at -74 to -13
+# (the near-empty ones, where a cue's bass is all but missing, under -60), their other stems at -53 to -16, and the
+# pilot's stems at -24 to -18.
+QUIET_DB = -60
+
+
+def unreadable(x):
+    """Why audio at SR is too short or too quiet to read a key from, or None."""
+    if len(x) < N:
+        return f"{len(x) / SR:.2f} s long, shorter than one {N / SR:.2f} s analysis window"
+    level = 10 * np.log10(float(np.mean(np.square(x))) + 1e-20)
+    if not level >= QUIET_DB:
+        return f"too quiet to read ({level:.0f} dBFS, under {QUIET_DB})"
+    return None
 
 
 def load(path, seconds=64):
@@ -58,7 +76,9 @@ def chroma(x, lo, hi):
 def salience(x, low=36, high=96):
     """Pitch-class salience by harmonic summation: each candidate pitch from C2 to B6 collects its
     first four harmonics at weights 1, 1/2, 1/3, 1/4. A bright lead's third harmonic would
-    otherwise pull the profile a fifth up."""
+    otherwise pull the profile a fifth up. Audio shorter than one window has nothing to read: all zeros."""
+    if len(x) < N:
+        return np.zeros(12)
     frames = np.lib.stride_tricks.sliding_window_view(x, N)[::HOP] * np.hanning(N)
     mag = np.abs(np.fft.rfft(frames, axis=1))
     mag = mag / (mag.max(axis=1, keepdims=True) + 1e-9)
@@ -78,6 +98,15 @@ def key_offset(take_profile, guide_profile):
     fits = [np.corrcoef(np.roll(guide_profile, r), take_profile)[0, 1] for r in range(12)]
     best = int(np.argmax(fits))
     return (best + 6) % 12 - 6, round(float(fits[best]), 2), round(float(fits[0]), 2)
+
+
+def key_ok(offset, best, home):
+    """Is the take in the cue's key: does the guide's own key fit best, or within KEY_TIE of the best? Fits are
+    compared in whole hundredths, as key_offset rounds them, so a gap of exactly KEY_TIE is not a tie. A fit that
+    is not a number, from a take with no pitch to read, never is."""
+    if not (np.isfinite(best) and np.isfinite(home)):
+        return False
+    return offset == 0 or round(100 * best) - round(100 * home) < round(100 * KEY_TIE)
 
 
 def lead_chroma(x):
@@ -119,6 +148,10 @@ def guide_lead(cue, seconds):
 def check(path, cue):
     row = themes.CUES[cue]
     x = load(path)
+    why = unreadable(x)
+    if why:
+        return {"take": Path(path).name, "cue": cue, "key_ok": False, "key_proves": "nothing", "melody_ok": False,
+                "pass": False, "reason": f"the take is {why}"}
     seconds = len(x) / SR
     full, lead = themes.render(cue, seconds + 30)
     offset, best_fit, home_fit = key_offset(salience(x), salience(resample(full, themes.SR)))
@@ -130,7 +163,8 @@ def check(path, cue):
     other = match(take, lead_chroma(guide_lead(control, seconds + 30)), phrase_frames)
     result = {
         "take": Path(path).name, "cue": cue,
-        "key_offset": offset, "key_fit": home_fit, "key_best_fit": best_fit, "key_ok": offset == 0 or best_fit - home_fit < KEY_TIE,
+        "key_offset": offset, "key_fit": home_fit, "key_best_fit": best_fit, "key_ok": key_ok(offset, best_fit, home_fit),
+        "key_proves": "scale",
         "melody_parent": round(parent, 3), "melody_control": round(other, 3), "control_cue": control,
         "melody_ok": parent - other >= MARGIN,
     }

@@ -108,6 +108,8 @@ var grid_bar := 61536
 var grid_beat := 15384
 var voices: Array = []
 var fading: Array = []
+var _held: Array = []
+var _held_ramp := 0
 var actions: Array = []
 var pending := {}
 var solo: Array = []
@@ -275,6 +277,7 @@ func stop(ramp := STOP_RAMP) -> void:
 	_cancel_pending(ramp)
 	actions.clear()
 	mode = "off"
+	_release_held(ramp)
 	for v: Voice in voices:
 		_ramp_to(v, 0.0, ramp)
 		fading.append(v)
@@ -285,6 +288,31 @@ func stop(ramp := STOP_RAMP) -> void:
 	sweep = 0.0
 	cancel_shots("", ramp)
 	events_log.append(["stop", clock, ""])
+
+
+# The pack playing before this one, with any voices it still held, keeps sounding until this
+# pack's first section begins, then fades out over at least ramp.
+func take_over(from, ramp: int) -> void:
+	var held: Array = from._held.duplicate()
+	from._held.clear()
+	var live: Array = from.voices.duplicate()
+	from.voices.clear()
+	from.stop(ramp)
+	for v: Voice in from.fading:
+		if not v in held:
+			fading.append(v)
+	for v: Voice in held + live:
+		if not v in fading:
+			_held.append(v)
+			fading.append(v)
+	_held_ramp = ramp
+	_add({"at": clock, "type": "held"})
+
+
+func _release_held(ramp: int) -> void:
+	for v: Voice in _held:
+		_ramp_to(v, 0.0, maxi(ramp, _held_ramp))
+	_held.clear()
 
 
 func start_menu(at: int, won := true) -> void:
@@ -625,6 +653,17 @@ func _next(unit: int, from: int) -> int:
 		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - int(clip["entry"]), int(clip["bar"]))
 		step = int(clip["beat"]) if unit == grid_beat else int(clip["bar"])
 	return grid_origin + int(ceil(float(base - grid_origin) / step)) * step
+
+
+# How long a section plays before its next section takes over, in frames; 0 when it loops on.
+func section_frames(name: String) -> int:
+	if not sections.has(name):
+		return 0
+	var row: Dictionary = sections[name]
+	var clip: Dictionary = clips[row["clip"]]
+	if row.has("bars"):
+		return int(row["bars"]) * int(clip["bar"])
+	return 0 if bool(clip["loop"]) else int(clip["exit"]) - int(clip["entry"])
 
 
 func _landing(name: String, on_beat: bool) -> int:
@@ -1236,7 +1275,7 @@ func _run(action: Dictionary) -> void:
 				lead_returned = false
 			ultimate_lift = action.lift
 			pressure = float(parameters.get("threat", 0.0))
-			if action.reason != "ultimate":
+			if not action.reason in ["ultimate", "speed"]:
 				_parameter_danger_floor = 1.0 if MusicRows.danger(action.reason) else 0.0
 			_follow_parameters()
 			if section != "":
@@ -1255,7 +1294,7 @@ func _run(action: Dictionary) -> void:
 				for voice: Voice in performing:
 					targets[voice.stem] = voice.target
 				parameter_layer_log.append({"at": clock, "values": parameters.duplicate(), "released": parameter_released,
-					"danger": action.reason if action.reason != "ultimate" else "", "ultimate": action.reason == "ultimate",
+					"danger": action.reason if not action.reason in ["ultimate", "speed"] else "", "ultimate": action.reason == "ultimate", "speed": action.reason == "speed",
 					"other_gain": parameter_gain("other"), "targets": targets, "timing": action.timing})
 		"begin":
 			if pending.is_empty() or int(pending["serial"]) != int(action["serial"]):
@@ -1265,6 +1304,7 @@ func _run(action: Dictionary) -> void:
 			for v: Voice in voices:
 				_ramp_to(v, 0.0, maxi(ramp, 1))
 				fading.append(v)
+			_release_held(ramp)
 			voices = (pending["voices"] as Array).duplicate()
 		"commit":
 			if pending.is_empty() or int(pending["serial"]) != int(action["serial"]):
@@ -1309,6 +1349,10 @@ func _run(action: Dictionary) -> void:
 				_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
 		"stop":
 			stop(int(action["ramp"]))
+		"held":
+			# Starting this pack clears its actions; still here, it never started, so the held let go.
+			if pending.is_empty():
+				_release_held(_held_ramp)
 
 
 func _commit() -> void:

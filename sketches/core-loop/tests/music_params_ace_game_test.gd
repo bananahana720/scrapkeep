@@ -152,7 +152,7 @@ func _run() -> void:
 	var file := FileAccess.open("user://ke10-ace-commits.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"schema": "scrapkeep-ace-parameters/1", "commits": ace.parameter_layer_log, "samples": engine.parameter_sample_log, "band_muted": engine.band_muted, "isolated_other_peak": other_peak, "misses": ace.misses, "short_reads": ace.short_reads}))
 	file.close()
-	t.check("ACE recorded parameter commits obey chosen boundaries", ace.parameter_layer_log.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS) == 0) or Rows.danger(c.danger) or (c.ultimate and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)))
+	t.check("ACE recorded parameter commits obey chosen boundaries", ace.parameter_layer_log.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS) == 0) or Rows.danger(c.danger) or ((c.ultimate or c.speed) and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)))
 	print("KE10_ACE_TRACE ", ProjectSettings.globalize_path("user://ke10-ace-commits.json"))
 	enemy.free()
 	game.queue_free()
