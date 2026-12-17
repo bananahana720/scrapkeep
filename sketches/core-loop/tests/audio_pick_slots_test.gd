@@ -115,13 +115,32 @@ func _bosses() -> void:
 func _shelf_rows() -> void:
 	for zone in ZONES:
 		var pack := _manifest(zone)
-		_t.check("%s roams at 172" % zone, int(pack["clips"]["calm"]["bpm"]) == 172 and int(pack["clips"]["travel"]["bpm"]) == 172)
+		var off := _roam_off_take(pack)
+		_t.check("%s roams at the tempo its take was read at" % zone, off == "", off)
 		var inside := true
 		for section in WARDEN_SECTIONS:
 			if pack["sections"].has(section) and String(pack["sections"][section]["clip"]) in ["calm", "travel"]:
 				inside = false
 		_t.check("%s: no Warden section plays the roaming shelf" % zone, inside)
 		_t.check("%s's Warden build is on the 129 grid" % zone, int(pack["clips"]["build"]["bpm"]) == 129)
+	var planted := _manifest("3-1")
+	planted["clips"]["calm"]["bpm"] = 172.0
+	_t.check("a shelf labelled off its take's tempo is caught", _roam_off_take(planted) != "")
+
+
+# The roaming shelf's tempo is owned by the pack: each clip's source row records the tempo its take
+# was read at. calm and travel carry that tempo as their label and as the beat the game counts in.
+# Empty when they agree, else what disagrees.
+func _roam_off_take(pack: Dictionary) -> String:
+	var off := []
+	for cid in ["calm", "travel"]:
+		var clip: Dictionary = pack["clips"][cid]
+		var read := float(pack["sources"][cid]["tempo_read"])
+		if absf(float(clip["bpm"]) - read) > 0.01:
+			off.append("%s labelled %.2f, its take read %.2f" % [cid, float(clip["bpm"]), read])
+		if absi(int(clip["beat"]) - roundi(float(pack["rate"]) * 60.0 / read)) > 1:
+			off.append("%s beat %d frames, %.2f BPM is %d" % [cid, int(clip["beat"]), read, roundi(float(pack["rate"]) * 60.0 / read)])
+	return "; ".join(off)
 
 
 # The pivot from the roaming shelf into the Warden's combat clips crosses on the drums alone:
