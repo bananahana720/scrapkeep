@@ -1588,11 +1588,7 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_native_usec += int(frames * 1000000 / Harmony.RATE)
 			if now_usec - _ace_native_usec > 250000:
 				_ace_native_usec = now_usec
-			var from := engine.clock
-			_unmute_for_handover(frames)
-			_render_from = from
-			engine.render(frames)
-			_render_from = -1
+			_render_step(frames, true)
 			ace.step_native(frames)
 			if _stinger_pb != null:
 				if engine.stingers_live():
@@ -1699,14 +1695,21 @@ func _transport_usec() -> int:
 	return Time.get_ticks_usec()
 
 
-func _render_music(frames: int, ace_live: bool) -> void:
+# One step of the music clock, the same on the live path and the mixed one: whatever must be set
+# before the engine renders is set here and nowhere else.
+func _render_step(frames: int, ace_live: bool) -> PackedVector2Array:
 	var from := engine.clock
 	_unmute_for_handover(frames)
 	_render_from = from
 	engine.hold_parameters(_paused_now())
 	engine.render(frames)
 	_render_from = -1
-	var music := _ace_render(frames, ace_live)
+	return _ace_render(frames, ace_live)
+
+
+func _render_music(frames: int, ace_live: bool) -> void:
+	var from := engine.clock
+	var music := _render_step(frames, ace_live)
 	_fade_in_band(from, frames, engine.out_landmark)
 	if not ace_live:
 		out_music = engine.out_music
