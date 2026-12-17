@@ -83,7 +83,7 @@ func _data() -> void:
 		var tool := MusicCredit.made_with(MusicCredit.PACKS + pack + "/manifest.json")
 		if tool != "" and not MusicCredit.TOOLS.has(tool):
 			unknown.append("%s says %s" % [pack, tool])
-	_t.check("every real pack's made_with names a tool the credits know", unknown.is_empty(), str(unknown))
+	_t.check("every real pack's made_with names a tool the credits know", unknown.is_empty(), "%d packs, first %s" % [unknown.size(), unknown.slice(0, 3)])
 	_use(keep)
 
 
