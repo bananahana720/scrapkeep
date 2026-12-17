@@ -209,7 +209,10 @@ var _ace_lpf_state := {}
 var _ace_shots_player: AudioStreamPlayer
 var _ace_shots_pb: AudioStreamPlaybackPolyphonic
 var _ace_shot_voices := {}
-var _ace_native_usec := 0
+# The device time the live path has rendered the music up to; -1 until the live path anchors it.
+var _ace_native_usec := -1
+# A test's stand-in for the audio device's clock, in microseconds; -1 when a real device plays.
+var _stand_in_usec := -1
 var _ace_stinger_primed := false
 var _ace_landmark_primed := false
 var _sfx: AudioStreamPlaybackPolyphonic
@@ -288,6 +291,7 @@ var _parameter_run := ""
 var _parameter_armour_peak := 100.0
 var _parameter_armour_built := false
 var _parameter_armour_entered := false
+var _parameter_armour_arena_entered := false
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -1225,7 +1229,7 @@ func _can_defer_horde_pump() -> bool:
 	if (_ring_capacity - _stinger_pb.get_frames_available()) < min_queued:
 		return false
 	var max_gap := 28000 if two_tick else 20000
-	if _last_pump_usec == 0 or (Time.get_ticks_usec() - _last_pump_usec) >= max_gap:
+	if _last_pump_usec == 0 or (_device_usec() - _last_pump_usec) >= max_gap:
 		return false
 	return true
 
@@ -1233,10 +1237,13 @@ func _can_defer_horde_pump() -> bool:
 func music_lead_frames() -> int:
 	if _flow_state in ["title", "class_select"]:
 		return Harmony.BAR
-	var paused_now := _au_last_paused if _on_keepalive_thread else (is_inside_tree() and get_tree().paused)
-	if paused_now:
+	if _paused_now():
 		return Harmony.BEAT * 2
 	return PLAY_AHEAD if _launch_armed else queue_target
+
+
+func _paused_now() -> bool:
+	return _au_last_paused if _on_keepalive_thread else (is_inside_tree() and get_tree().paused)
 
 
 func _start_keepalive() -> void:
@@ -1274,11 +1281,11 @@ func _stop_keepalive() -> void:
 
 
 func begin_render_draw_window() -> void:
-	if _horde_on_cached or not live_output or not sound_ready or SimClock.ticks or _keepalive_stop or (_ace_native_active() and engine.band_muted):
+	if _horde_on_cached or not _device_live() or not sound_ready or _keepalive_stop or (_ace_native_active() and engine.band_muted):
 		return
 	if not _flow_queue.is_empty():
 		_flush_flow()
-	if _last_pump_usec > 0 and ((Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC or _stage_warm_pumps > 0):
+	if _last_pump_usec > 0 and ((_device_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC or _stage_warm_pumps > 0):
 		_pump_stall_cushion()
 	_pump_mutex.lock()
 	if not _keepalive_stop:
@@ -1300,7 +1307,7 @@ func _keepalive_loop() -> void:
 		if _keepalive_stop or _horde_on_cached or not _draw_window_open or not live_output or not sound_ready:
 			continue
 		var last := _last_pump_usec
-		if last <= 0 or (Time.get_ticks_usec() - last) < KEEPALIVE_STALL_USEC:
+		if last <= 0 or (_device_usec() - last) < KEEPALIVE_STALL_USEC:
 			continue
 		if not _pump_mutex.try_lock():
 			continue
@@ -1312,7 +1319,7 @@ func _keepalive_loop() -> void:
 
 
 func _pump_stall_cushion() -> void:
-	if not live_output or not sound_ready or SimClock.ticks or _music_pb == null or _stinger_pb == null or (_ace_native_active() and engine.band_muted):
+	if not _device_live() or not sound_ready or _music_pb == null or _stinger_pb == null or (_ace_native_active() and engine.band_muted):
 		return
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
@@ -1327,7 +1334,7 @@ func _pump_stall_cushion() -> void:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
-		var now := Time.get_ticks_usec()
+		var now := _device_usec()
 		var gap := now - _ace_pumped_usec
 		if _ace_pumped_usec == 0:
 			settle = true
@@ -1352,13 +1359,74 @@ func _pump_stall_cushion() -> void:
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted:
 			break
-	_last_pump_usec = Time.get_ticks_usec()
+	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
 
 
 func _ace_native_active() -> bool:
-	return live_output and not SimClock.ticks and ace != null and ace.native_mode
+	return _device_live() and ace != null and ace.native_mode
+
+
+# The live game's music paths run on a real device timed by the wall clock, or on a test's stand-in.
+func _device_live() -> bool:
+	return live_output and (not SimClock.ticks or _stand_in_usec >= 0)
+
+
+func _device_usec() -> int:
+	return _stand_in_usec if _stand_in_usec >= 0 else Time.get_ticks_usec()
+
+
+# A test stands in for the audio device: the live game's music paths, the band's native players
+# included, then run headless on a clock the test steps with advance_device(). No keepalive thread
+# starts, so the test calls begin_render_draw_window() where the renderer would.
+func stand_in_device() -> void:
+	live_output = true
+	_stand_in_usec = 0
+	_ace_native_usec = _stand_in_usec
+	if ace != null:
+		ace.native_mode = true
+	if sound_ready and _music_pb == null:
+		_start_rings()
+	_play_stand_in_rings(0)
+
+
+# The stand-in device plays the generator rings by its own clock: each ring restarts holding what
+# the device has not yet played, paused so the engine's own mixer never drains it on the wall clock.
+func _play_stand_in_rings(played: int) -> void:
+	if _music_pb == null or _stinger_pb == null:
+		return
+	var music_left := _ring_capacity - _music_pb.get_frames_available() - played
+	var stinger_left := _ring_capacity - _stinger_pb.get_frames_available() - played
+	AudioServer.lock()
+	_music_player.stop()
+	_stinger_player.stop()
+	_music_player.play()
+	_stinger_player.play()
+	_music_player.stream_paused = true
+	_stinger_player.stream_paused = true
+	AudioServer.unlock()
+	_music_pb = _music_player.get_stream_playback()
+	_stinger_pb = _stinger_player.get_stream_playback()
+	for row in [[_music_pb, music_left], [_stinger_pb, stinger_left]]:
+		if int(row[1]) > 0:
+			var queued := PackedVector2Array()
+			queued.resize(int(row[1]))
+			(row[0] as AudioStreamGeneratorPlayback).push_buffer(queued)
+
+
+# Moves the stand-in device's clock on, plays that much of the generator rings, then runs the
+# frame's music pump unless the frame stalled. The stand-in keeps the rings' timing, not their sound.
+func advance_device(usec: int, pump := true) -> void:
+	if _stand_in_usec < 0:
+		push_error("advance_device: no stand-in device; call stand_in_device() first")
+		return
+	var played := int((_stand_in_usec + usec) * Harmony.RATE / 1000000) - int(_stand_in_usec * Harmony.RATE / 1000000)
+	_stand_in_usec += usec
+	_play_stand_in_rings(played)
+	if pump:
+		_flush_flow()
+		_pump()
 
 
 func _acquire_ace_player(stem: String) -> AudioStreamPlayer:
@@ -1401,7 +1469,7 @@ func _stop_ace_native() -> void:
 		if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
 			AudioServer.set_bus_effect_enabled(idx, 0, false)
 	_ace_lpf_state.clear()
-	_ace_native_usec = 0
+	_ace_native_usec = -1
 	_ace_stinger_primed = false
 	_ace_landmark_primed = false
 
@@ -1526,8 +1594,8 @@ func _pump(virtual_frames := -1) -> void:
 	if _ace_native_active() and ace_live and engine.band_muted:
 		if _keepalive_thread != null:
 			_stop_keepalive()
-		var now_usec := Time.get_ticks_usec()
-		if _ace_native_usec <= 0:
+		var now_usec := _device_usec()
+		if _ace_native_usec < 0:
 			_ace_native_usec = now_usec
 		var elapsed_usec := now_usec - _ace_native_usec
 		var frames := clampi(int(elapsed_usec * Harmony.RATE / 1000000), 0, 16384)
@@ -1535,12 +1603,7 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_native_usec += int(frames * 1000000 / Harmony.RATE)
 			if now_usec - _ace_native_usec > 250000:
 				_ace_native_usec = now_usec
-			var from := engine.clock
-			_unmute_for_handover(frames)
-			_render_from = from
-			engine.render(frames)
-			_render_from = -1
-			ace.step_native(frames)
+			_render_step(frames, true)
 			if _stinger_pb != null:
 				if engine.stingers_live():
 					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < 512:
@@ -1568,7 +1631,7 @@ func _pump(virtual_frames := -1) -> void:
 		if _music_pb != null:
 			_skips_seen = _music_pb.get_skips()
 		return
-	_ace_native_usec = 0
+	_ace_native_usec = -1
 	if not engine.band_muted and _keepalive_thread == null and not (ace_verified() and ace == null and not _flow_queue.is_empty()):
 		_start_keepalive()
 	if _music_pb == null or _stinger_pb == null:
@@ -1579,7 +1642,7 @@ func _pump(virtual_frames := -1) -> void:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
-		var now := Time.get_ticks_usec()
+		var now := _device_usec()
 		var gap := now - _ace_pumped_usec
 		if _ace_pumped_usec == 0:
 			settle = true
@@ -1614,11 +1677,6 @@ func _pump(virtual_frames := -1) -> void:
 			break
 		pumped_total += frames
 		_render_music(frames, gen_ace_live)
-		if _ace_native_active():
-			if ace_live:
-				ace.step_native(frames)
-			else:
-				ace.advance(frames)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted or (max_slices > 1 and pumped_total >= WARM_PUMP_FRAME_CAP):
@@ -1627,7 +1685,7 @@ func _pump(virtual_frames := -1) -> void:
 	if _ace_native_active() or not _ace_players.is_empty():
 		_sync_ace_native()
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
-	_last_pump_usec = Time.get_ticks_usec()
+	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
 
@@ -1637,6 +1695,8 @@ func pump_telemetry() -> Dictionary:
 		"warm_pumps": _stage_warm_pumps,
 		"last_pumped_frames": _last_pumped_frames,
 		"native_ace": _ace_native_active(),
+		"music_queued": _ring_capacity - _music_pb.get_frames_available() if _music_pb != null else -1,
+		"stinger_queued": _ring_capacity - _stinger_pb.get_frames_available() if _stinger_pb != null else -1,
 	}
 
 
@@ -1646,21 +1706,31 @@ func _transport_usec() -> int:
 	return Time.get_ticks_usec()
 
 
-func _render_music(frames: int, ace_live: bool) -> void:
+# One step of the music clock, the same on the live path and the mixed one: whatever must be set
+# before the engine renders is set here and nowhere else.
+func _render_step(frames: int, ace_live: bool) -> PackedVector2Array:
 	var from := engine.clock
 	_unmute_for_handover(frames)
 	_render_from = from
+	engine.hold_parameters(_paused_now())
 	engine.render(frames)
 	_render_from = -1
-	var music := _ace_render(frames, ace_live)
+	return _ace_render(frames, ace_live)
+
+
+func _render_music(frames: int, ace_live: bool) -> void:
+	var from := engine.clock
+	var music := _render_step(frames, ace_live)
 	_fade_in_band(from, frames, engine.out_landmark)
-	if not ace_live:
+	# The band is in this ring only when it rendered into it. On its own players, or silent, it
+	# renders nothing, whatever the caller asked for, and the ring takes the engine's music.
+	if music.is_empty():
 		out_music = engine.out_music
 	elif engine.band_muted:
 		out_music = music
 	else:
 		out_music = _with_band(music, from)
-	if ace_live and engine.landmark_live():
+	if not music.is_empty() and engine.landmark_live():
 		for i in frames:
 			out_music[i] += engine.out_landmark[i]
 
@@ -1769,10 +1839,16 @@ func _note_park_hold(gap_usec: int) -> void:
 	_skips_seen = skips
 
 
+# The band keeps the engine's clock on every render, a stall's cushion included. Through its own
+# players it steps its voices, or only its clock while it is silent.
 func _ace_render(frames: int, live: bool) -> PackedVector2Array:
 	if ace == null:
 		return PackedVector2Array()
 	if ace.native_mode:
+		if ace.active():
+			ace.step_native(frames)
+		else:
+			ace.advance(frames)
 		return PackedVector2Array()
 	if live:
 		return ace.render(frames).duplicate()
@@ -1827,7 +1903,7 @@ func ace_ready() -> bool:
 		var swap_ramp: int = clampi(ace.grid_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
 		loaded.take_over(ace, swap_ramp)
 	ace = loaded
-	ace.native_mode = live_output and not SimClock.ticks
+	ace.native_mode = _device_live()
 	_ace_from = ace_manifest
 	ace.clock = _render_from if _render_from >= 0 else engine.clock
 	ace.set_breath(breath())
@@ -1934,12 +2010,21 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> D
 		_prime_band_parameters()
 		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
 		engine.grid = ace
+		_fit_engine_pivot()
 		return build
 	if _ace_flight and ace_playing():
 		return {}
 	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
 	return {}
+
+
+# Moves the engine's fight, while it still waits on its pivot, to where the band's pivot ends, so a
+# Warden's band that pivots into the fight late, from the engage or long after it, lands on the
+# engine's bar lines.
+func _fit_engine_pivot() -> void:
+	if ace_playing() and ace.pending.get("section", "") == "pivot":
+		engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot"))
 
 
 # The band's next bar while the recorded band leads, read before a new pack replaces it; -1 otherwise.
@@ -2136,7 +2221,7 @@ func radio_release() -> void:
 		return
 	var plan := MusicArbiter.resolve(_arbiter_state())
 	if plan["owner"] in [MusicArbiter.OWNER_BOSS, MusicArbiter.OWNER_BOSS_FINALE] and held_boss in MusicEngine.BOSS_TRACKS:
-		engine.cancel_pending()
+		engine.cancel_track_changes()
 		_begin_boss("boss_arena_entered", held_boss)
 		engine.set_brindle_phase(_boss_phase)
 		if _boss_phase > 1 or bool(plan["is_boss_finale"]):
@@ -2146,7 +2231,7 @@ func radio_release() -> void:
 		return
 	if _stage_now <= 0:
 		return
-	engine.cancel_pending()
+	engine.cancel_track_changes()
 	if plan["owner"] == MusicArbiter.OWNER_WARDEN:
 		engine.force_track("warden", _stage_theme(_stage_now))
 	elif is_instance_valid(_miniboss):
@@ -2898,7 +2983,7 @@ func _on_node_added(node: Node) -> void:
 	if not (_ace_native_active() and engine.band_muted):
 		_node_add_ticks += 1
 		if not _horde_on_cached and live_output and sound_ready and not SimClock.ticks and (_node_add_ticks & 15) == 0 and _last_pump_usec > 0:
-			if (Time.get_ticks_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
+			if (_device_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
 				_pump_stall_cushion()
 	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
 		return
@@ -2992,6 +3077,7 @@ func _connect_all(events) -> void:
 		_hull_seen = 0.0
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
+		_parameter_armour_arena_entered = false
 		_fired_this_run.clear()
 		_notes.clear()
 		_posture_seen.clear()
@@ -3190,23 +3276,34 @@ func wire_optional() -> void:
 		play("element_resolved", 0.0, 1.0, "SFX", Rows.element_sound(behaviour)))
 	_listen_optional(events, "warden_engaged", func(engaged: int):
 		_read_ahead_after(engaged)
+		# An unpinned radio record gives the music back here. The changes it queued go with it, as
+		# does every drop that would change the track, and the engine goes back to the stage's track,
+		# so the stage's band and the engine pivot into the fight on one grid, as they do from the
+		# stage itself. Play's lifts, stingers and cues, and a drop that keeps the track, still play.
+		var radio_gives_back := radio_hold != "" and not radio_pinned and _stage_now > 0
+		if radio_gives_back:
+			_radio_drop("boss")
+			engine.cancel_track_changes()
+			engine.force_track("level", _stage_theme(_stage_now))
+			# An ultimate in flight keeps the music, as it does from the stage: the stage's band
+			# comes back once its drop has played.
+			if _ult_armed:
+				_ult_took_band = true
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
-		if ace_playing() and ace.flat and radio_hold == "" and _stage_now > 0 \
+		if ((ace_playing() and ace.flat) or (radio_gives_back and not _ult_armed)) and radio_hold == "" and _stage_now > 0 \
 				and MusicArbiter.resolve(_arbiter_state())["owner"] == MusicArbiter.OWNER_WARDEN:
 			_champion_hyped = false
 			_moment_playing = ""
 			_ace_stage(_stage_now, engine.next_bar(), true)
 		elif ace_playing():
 			ace.commit_warden()
+			_fit_engine_pivot()
 		elif _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
 			var stage := _ace_arrival_stage
 			_ace_arrival_stage = 0
 			_ace_arrival_at = -1
-			_ace_stage(stage, engine.next_bar(), true)
-		# The band's pack for the fight is settled now: the engine's fight starts where its pivot ends.
-		if ace_playing() and ace.pending.get("section", "") == "pivot":
-			engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot")))
+			_ace_stage(stage, engine.next_bar(), true))
 	_listen_optional(events, "boss_arena_entered", func():
 		_read_ahead_phases(_boss_track())
 		_boss_phase = 1
@@ -3233,11 +3330,20 @@ func wire_optional() -> void:
 		_visited_sites_seen.clear()
 		_cable_flips = 0
 		_sync_rail_ids()
+		# An arena starts its own armour measure, as a stage does, and a retry puts back the
+		# latch the arena was entered with.
+		if reason == "arena":
+			_parameter_armour_peak = 100.0
+			_parameter_armour_arena_entered = _parameter_armour_built
+		elif reason == "arena_retry":
+			_parameter_armour_peak = 100.0
+			_parameter_armour_built = _parameter_armour_arena_entered
 		if reason in ["arena", "arena_retry"]:
 			_new_attempt(reason == "arena_retry")
 			_boss_phase = 1
 			_phase_music_done = 1 if reason == "arena_retry" else 0
 			engine.parameters_arena_entered()
+			engine.parameters_attempt_armour(_armour_reading())
 			if ace != null:
 				ace.clear_release()
 		if reason == "arena_retry" and sound_ready:
@@ -3784,7 +3890,10 @@ func mix_state() -> String:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
-	# A retry puts the run back at this stage's entrance, with the armour it had built by then.
+	# Each stage attempt measures the armour against its own peak. A retry puts the run back at this
+	# stage's entrance, with the armour it had built by then.
+	_parameter_armour_peak = 100.0
+	_parameter_armour_arena_entered = false
 	if retry:
 		_parameter_armour_built = _parameter_armour_entered
 	else:
@@ -3812,6 +3921,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_warden_engaged = false
 	_warden_fighting = false
 	engine.parameters_stage_entered()
+	engine.parameters_attempt_armour(_armour_reading())
 	for event_id in _park_cues:
 		engine.cancel_park_cue(event_id)
 	_park_cues.clear()
@@ -3840,7 +3950,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_flow_queue.append(["stage", stage, retry])
 	if live_output and not SimClock.ticks and not (_ace_native_active() and engine.band_muted):
 		_stage_warm_pumps = STAGE_WARM_PUMP_FRAMES
-		if sound_ready and _last_pump_usec > 0 and (Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
+		if sound_ready and _last_pump_usec > 0 and (_device_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
 			_pump_stall_cushion()
 	if _needs_full_band_for_stage(stage):
 		_ensure_full_band_bakes()
@@ -4056,7 +4166,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		_radio_drop("boss")
 	var pack := _boss_entry(music) if music in MusicEngine.BOSS_TRACKS else ""
 	if engine.track == music or engine.mode != MusicEngine.PLAY:
-		engine.cancel_pending()
+		engine.cancel_track_changes()
 		var again := engine.restart_boss(music)
 		_phase_music_done = 1
 		var replayed := _ace_named(pack, again, true, true, start) if pack != "" else {}
@@ -4250,6 +4360,11 @@ func new_run_tunes() -> void:
 	_remixes = TuneMoments.roll_remixes(_remix_rng)
 	if not _remixes.is_empty():
 		_log_cue(["tune_remixes", ",".join(_remixes.values()), "run", engine.clock, 1.0])
+
+
+# The run's rolled remixes, keyed by the slot each one replaces.
+func set_remixes(rolled: Dictionary) -> void:
+	_remixes = rolled.duplicate()
 
 
 func level_tune(stage: int, fight := false) -> String:
@@ -4776,8 +4891,15 @@ func _on_ultimate_started(_id: String, _path: String, _from: Vector3, _to: Vecto
 		return
 	if engine.track == _boss_track() and not _id.begins_with("cannon_"):
 		return
+	# An ultimate started while another is in flight, or while the band waits out a landing drop, takes
+	# the stage's band over, to bring back once this one lands.
+	var waiting := _ace_arrival_stage > 0 and _ace_arrival_at >= 0
+	var took := (_ult_armed and _ult_took_band) or waiting
+	if waiting:
+		_ace_arrival_stage = 0
+		_ace_arrival_at = -1
 	_ult_armed = true
-	_ult_took_band = false
+	_ult_took_band = took
 	if ace_playing() and ace.mode == "piece":
 		_ace_flight = true
 		return
@@ -5411,19 +5533,28 @@ func sample_run_parameters() -> Dictionary:
 		var remaining: float = _parameter_graph.d_landmark(at)
 		if span > 0.0 and is_finite(remaining):
 			values["approach"] = clampf(1.0 - remaining / span, 0.0, 1.0)
+	values.merge(_armour_reading())
+	_cached_run_parameters = values
+	return values
+
+
+# The run's armour against this attempt's peak, as the parameter source reads it: {"armour": value},
+# or {} while the run has built no armour to lose or the engine reads no parameters. It reads the run
+# alone, so a new attempt can measure it before the flow is back in play.
+func _armour_reading() -> Dictionary:
+	if ctx.run == null or not engine.parameter_source.is_valid():
+		return {}
 	if ctx.run.run_id != _parameter_run:
 		_parameter_run = ctx.run.run_id
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
-	if ctx.run.armor_mode:
-		_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
-		var armour: float = ctx.run.mass / _parameter_armour_peak
-		# A run reads as low on armour only once it has built some to lose.
-		_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
-		if _parameter_armour_built:
-			values["armour"] = armour
-	_cached_run_parameters = values
-	return values
+	if not ctx.run.armor_mode:
+		return {}
+	_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
+	var armour: float = ctx.run.mass / _parameter_armour_peak
+	# A run reads as low on armour only once it has built some to lose.
+	_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
+	return {"armour": armour} if _parameter_armour_built else {}
 
 
 static func chain_fader(links: int) -> float:

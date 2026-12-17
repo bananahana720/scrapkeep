@@ -11,6 +11,10 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 
 enum { KEYS, SUB, HATS, KICK, SNARE, REESE, LEAD, ARP, WARM, WOB, PAD, CHOIR, ECHO, COUNTER, FLEET, LANDMARK_HUM }
 const BOSS_TRACKS := ["brindle", "waking", "mind"]
+# Queued actions that belong to the music's own course, which cancel_track_changes() drops.
+const TRACK_CHANGE_ACTIONS := ["mode", "track", "theme", "restart", "lounge", "cadence", "pulse", "hit", "roll", "echo"]
+# Bar-queued changes that belong to play, which a track change keeps: the ultimate's lift and the heft lift.
+const PLAY_LIFTS := ["ult", "heft"]
 const BOSS_LEAD_VOICES := {"brindle": "brass", "waking": "mallet", "mind": "talk"}
 
 const LAYER_NAMES := ["keys", "sub", "hats", "kick", "snare", "bass", "lead", "arp", "warm", "wobble", "pad", "choir", "echo", "counter", "fleet", "landmark_hum"]
@@ -183,6 +187,7 @@ var _parameter_danger_floor := 0.0
 var _parameter_released := false
 var _parameter_fleet_pending := 0
 var _parameter_logged_fleet := -1
+var _parameters_held := false
 var landmark_hum_sound := ""
 var master := 0.8
 var pause_gain := 1.0
@@ -713,6 +718,12 @@ func parameter_danger(id: String) -> void:
 	_parameter_danger = ""
 
 
+# A paused game stops the ball while the music plays on. What the paused game shows says nothing
+# new about play, so the band keeps what it last committed until play resumes.
+func hold_parameters(held: bool) -> void:
+	_parameters_held = held
+
+
 func parameters_warden_broken() -> void:
 	_parameter_released = true
 
@@ -742,6 +753,21 @@ func parameters_run_started() -> void:
 func parameters_arena_entered() -> void:
 	parameters_stage_entered()
 	parameter_committed_released = false
+
+
+# Sets a new attempt's armour from reading, the attempt's own measure as the parameter source would
+# return it, so a band opened for the attempt reads that armour from its first frame rather than the
+# last commit of the attempt before. A reading with no armour clears it.
+func parameters_attempt_armour(reading: Dictionary) -> void:
+	if not parameter_source.is_valid():
+		return
+	if reading.has("armour") and is_finite(float(reading["armour"])):
+		var armour := clampf(float(reading["armour"]), 0.0, 1.0)
+		parameters["armour"] = armour
+		parameter_committed_values["armour"] = armour
+	else:
+		parameters.erase("armour")
+		parameter_committed_values.erase("armour")
 
 
 func _riser_into(bar: int) -> void:
@@ -936,8 +962,11 @@ func fit_pivot(until: int) -> void:
 		pulse["until"] = until
 
 
+# Restarts a boss's fight on the next beat. A drop still playing from before ends here, so the fight
+# starts afresh and can build at once.
 func restart_boss(kind: String) -> int:
 	var at := next_beat()
+	_drop = {}
 	_warden_lifted = false
 	_warden_broken = false
 	_add_action(at, {"type": "track", "track": kind, "section": "build" if kind == "warden" else "1", "key": 0,
@@ -1342,6 +1371,43 @@ func cancel_pending() -> void:
 			voice.end = mini(voice.end, voice.pos + RELEASE)
 
 
+# Drops the changes the music itself has queued ahead, as a record or a track change leaves them:
+# mode, track, theme and lounge changes, a cadence, a pulse and its hits, fills, echoes, bar-queued
+# section changes, a planned or escalation build, and every drop, queued or playing, that would change
+# the track, theme or tempo, with its gap. Nothing left can change the mode, track, theme or tempo.
+# Keeps what play queued: park cues and their risers, stingers, call-ins, fleet and door ticks, the
+# ultimate's and heft lifts, an open build, and a drop that changes none of those, so a payoff
+# already in flight lands.
+func cancel_track_changes() -> void:
+	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS or (action["type"] == "drop" and _drop_changes_track(action))))
+	if not _actions.any(func(action): return action["type"] == "drop"):
+		_actions = _actions.filter(func(action): return action["type"] != "gap")
+		_gap = false
+	if _drop_changes_track(_drop):
+		_drop = {}
+	_dominant_held = false
+	_cadence_bar = -1
+	_pulse_from = -1
+	_pulse_until = -1
+	_keep_play_lifts()
+	_transition = {}
+	_warden_lifted = false
+	_warden_broken = false
+	if _build_owner != "open":
+		cancel_build()
+
+
+# A drop, queued or playing, changes the track when it carries a theme, a track or a tempo of its own,
+# or an ending to run when it is done.
+static func _drop_changes_track(drop: Dictionary) -> bool:
+	var change: Dictionary = drop.get("set", {})
+	return int(drop.get("theme", -1)) >= 0 or change.has("track") or change.has("step") or not (drop.get("then", {}) as Dictionary).is_empty()
+
+
+func _keep_play_lifts() -> void:
+	_bar_queue = _bar_queue.filter(func(item): return (item["set"] as Dictionary).keys().all(func(key): return key in PLAY_LIFTS))
+
+
 func duck(amount: float, hold_seconds: float) -> void:
 	var depth := lerpf(2.0 / 3.0, 1.0, clampf((_intensity - 0.3) / 0.7, 0.0, 1.0))
 	_duck_target = minf(_duck_target, 1.0 - (1.0 - clampf(amount, 0.1, 1.0)) * depth)
@@ -1646,8 +1712,10 @@ func _late_cell_waits(action: Dictionary) -> bool:
 
 func _on_step() -> void:
 	_step_clock = clock
+	var follow_play := parameter_source.is_valid() and not _parameters_held
 	if parameter_source.is_valid():
-		if _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
+		# The count runs on under a hold, so sampling resumes on the same steps of the bar.
+		if follow_play and _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
 			_sample_parameters()
 		_parameter_step += 1
 	if _bar_step % Harmony.STEPS_PER_BEAT == 0 and not _ramp.is_empty():
@@ -1678,7 +1746,7 @@ func _on_step() -> void:
 		if not then.is_empty():
 			_run(then.duplicate())
 			_step_clock = clock
-	if parameter_source.is_valid():
+	if follow_play:
 		_parameter_phrase_due = _bar_step % (Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR) == 0
 		if _parameter_phrase_due:
 			if fleet_ticks != _parameter_fleet_pending:
@@ -1859,7 +1927,7 @@ func _run(action: Dictionary) -> void:
 				mode = PLAY
 			_set_key(int(action.get("key", 0)))
 			_lead_octave = 0
-			_bar_queue.clear()
+			_keep_play_lifts()
 			_transition = {}
 			_end_escalation_build()
 			_reset_escalation()
