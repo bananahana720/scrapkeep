@@ -5,14 +5,17 @@ from, and does every loop come round on it?
 
 The manifest first, since the game reads its grid from it: a clip's beat (whole frames) must be its bpm (the bpm
 beat reads to two places, or beat rounded from bpm), its bar beats_per_bar beats, entry to exit its bars whole bars,
-a loop's loop_offset the start of its loop_to_bar, and its downbeat inside its first bar. downbeat is the file frame
+a loop's exit its file's end (sample_count, where the game wraps it) and its loop_offset the start of its loop_to_bar,
+and its downbeat inside its first bar. A whole song (a pack the manifest marks whole: the radio's takes) is rarely
+whole bars at its true tempo, so there bars is the nearest whole count from entry to exit. downbeat is the file frame
 of bar 1, as AceSequencer.downbeat() reads it: entry when the clip names none. pulse_bpm, when a clip names it, is
 the tempo its music's beat plays at when the label counts half or twice that (a half-time label over music at twice
 its bpm), and must be half or twice bpm.
 
 Then the audio, when the pack's Oggs are here. Each clip's stems summed from bar 1 to exit are judged by grid_check.py
-at bpm, and a loop's loop_offset to exit played three times, as the game repeats it, so a loop whose end is off the
-stated grid fails as it comes round even when one pass sits on the grid. grid_check.py reads the pulse's slope, not
+at bpm, and a loop's loop_offset to exit played three times on the game's grid. The game starts its grid over at each
+wrap (AceSequencer._advance_voices), so a loop that is not whole bars reads the same grid on every pass: each pass is
+judged up to its last whole bar, and the part bar after it is judged with the clip. grid_check.py reads the pulse's slope, not
 where it sits, so bar 1 is placed here: the pulse grid_check.py judged must sit within MAX_DRIFT_MS of the grid from
 bar 1, and so must the beat (the music's beat at pulse_bpm, when the clip names it) when its pulse is at least
 BEAT_SHARE of the judged one. A label at half or twice the music's tempo passes grid_check.py (it reads them as feels);
@@ -29,6 +32,7 @@ a --clip names no clip of the packs given.
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -52,8 +56,9 @@ def pulse_ratio(clip):
     return float(clip.get('pulse_bpm', clip['bpm'])) / float(clip['bpm'])
 
 
-def manifest_faults(c, rate):
-    """What disagrees among a clip's grid fields and its loop's length, in plain words; empty when nothing does."""
+def manifest_faults(c, rate, whole=False):
+    """What disagrees among a clip's grid fields and its loop's length, in plain words; empty when nothing does.
+    whole: the pack is a whole song, whose bars is the nearest whole count (Godot's roundi) from entry to exit."""
     bpm, beat, bar, bars = float(c['bpm']), int(c['beat']), int(c['bar']), int(c['bars'])
     entry, exit = int(c['entry']), int(c['exit'])
     per = int(c.get('beats_per_bar', 4))
@@ -62,9 +67,14 @@ def manifest_faults(c, rate):
         out.append(f'beat {beat} frames is {rate * 60 / beat:.2f} BPM, not {bpm:g}')
     if bar != per * beat:
         out.append(f'bar {bar} frames is not {per} beats of {beat}')
-    if exit - entry != bars * bar:
-        out.append(f'entry to exit holds {(exit - entry) / bar:.3f} bars of {bar} frames, not {bars}')
+    span = (exit - entry) / bar
+    if whole and bars != math.floor(span + 0.5):
+        out.append(f'entry to exit holds {span:.3f} bars of {bar} frames, nearest {math.floor(span + 0.5)}, not {bars}')
+    if not whole and exit - entry != bars * bar:
+        out.append(f'entry to exit holds {span:.3f} bars of {bar} frames, not {bars}')
     if c['loop']:
+        if exit != int(c['sample_count']):
+            out.append(f'exit {exit} is not the file\'s end {c["sample_count"]}, where the game wraps the loop')
         start = entry + (int(c.get('loop_to_bar') or 1) - 1) * bar
         if int(c['loop_offset']) != start:
             out.append(f'loop_offset {c["loop_offset"]} is not the start of bar {c.get("loop_to_bar") or 1} ({start})')
@@ -73,6 +83,13 @@ def manifest_faults(c, rate):
     if 'pulse_bpm' in c and not any(abs(pulse_ratio(c) - r) < 1e-3 for r in FEELS):
         out.append(f'pulse_bpm {c["pulse_bpm"]} is neither half nor twice bpm {bpm:g}')
     return out
+
+
+def game_pass(mix, c):
+    """One pass of a loop on the game's grid: loop_offset to exit, up to its last whole bar when it is not whole bars.
+    At each wrap the game moves its grid by the loop's part bar, so no pass's part bar shifts the next pass's grid."""
+    start, end, bar = int(c['loop_offset']), int(c['exit']), int(c['bar'])
+    return mix[start:start + ((end - start) // bar * bar or end - start)]
 
 
 def placed(y, rate, bpm, level):
@@ -117,7 +134,7 @@ def judge_pack(folder, only=None):
     here = any(f.exists() for fs in files.values() for f in fs)
     for cid, c in clips.items():
         name, bpm = f'{m["theme"]}/{cid}', float(c['bpm'])
-        faults = manifest_faults(c, rate)
+        faults = manifest_faults(c, rate, bool(m.get('whole')))
         rows.append(dict(clip=name, what='manifest', bpm=bpm, verdict='FAIL' if faults else 'PASS',
                          reason='; '.join(faults) or 'beat, bar, bars, loop and downbeat agree'))
         if not here:
@@ -137,7 +154,7 @@ def judge_pack(folder, only=None):
         mix = sum(s[0] for s in stems).mean(axis=1)
         parts = [('clip', mix[downbeat(c):int(c['exit'])])]
         if c['loop']:
-            parts.append(('loop x3', np.tile(mix[int(c['loop_offset']):int(c['exit'])], 3)))
+            parts.append(('loop x3', np.tile(game_pass(mix, c), 3)))
         for what, y in parts:
             r = grid_check.judge(y, rate, bpm)
             rows.append(dict(clip=name, what=what, bpm=bpm, verdict=r['verdict'], drift_ms=r.get('drift_ms'),
