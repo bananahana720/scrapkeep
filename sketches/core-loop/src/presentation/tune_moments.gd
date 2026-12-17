@@ -65,10 +65,12 @@ static func manifest_of(id: String) -> String:
 static var _available := {}
 
 
+# Keyed by the stems folder too: a test can swap it for the stub tone tree and back.
 static func available(id: String) -> bool:
-	if not _available.has(id):
-		_available[id] = _pack_on_disk(id)
-	return _available[id]
+	var key := MusicRows.stem_dir + "|" + id
+	if not _available.has(key):
+		_available[key] = _pack_on_disk(id)
+	return _available[key]
 
 
 static func _pack_on_disk(id: String) -> bool:
