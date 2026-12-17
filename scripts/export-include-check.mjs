@@ -70,7 +70,6 @@ export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   const problems = uncoveredFiles({ files, include, exclude }).map(
     (file) => `${file} is opened by the game but no include_filter pattern covers it`,
   );
-  // Names built at runtime (baked terrain regions listed in a JSON) never appear as literals.
   const opened = new Set(files);
   const shipped = projectFiles.filter(
     (file) =>
