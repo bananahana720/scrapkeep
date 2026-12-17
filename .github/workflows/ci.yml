@@ -236,9 +236,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/apt-ffmpeg-debs
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v2
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v3
 
-      - name: Ensure ffprobe/ffmpeg for audio and brief tests
+      # The music checks (scripts/music-checks.test.mjs) also need NumPy and soundfile: Ubuntu's own packages,
+      # 4.6 MB of debs on 24.04, about 2.5 s to install from this cache.
+      - name: Ensure ffprobe/ffmpeg and the music checks' Python packages for audio and brief tests
         if: matrix.shard == 1
         shell: bash
         env:
@@ -246,7 +248,11 @@ jobs:
           CACHE_HIT: ${{ steps.ffmpeg-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          if ! command -v ffprobe >/dev/null 2>&1; then
+          missing() {
+            command -v ffprobe >/dev/null 2>&1 || echo ffmpeg
+            python3 -I -c 'import numpy, soundfile' >/dev/null 2>&1 || echo python3-numpy python3-soundfile
+          }
+          if [[ -n "$(missing)" ]]; then
             sudo rm -f /var/lib/man-db/auto-update
             if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
               if ! (sudo dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
@@ -254,15 +260,17 @@ jobs:
                 sudo apt-get install -y --no-install-recommends -f
               fi
             fi
-            if ! command -v ffprobe >/dev/null 2>&1; then
+            read -r -a need <<< "$(missing | tr '\n' ' ')"
+            if (( ${#need[@]} )); then
               sudo apt-get update -qq
               mkdir -p "$DEB_DIR"
-              sudo apt-get install -y --no-install-recommends -o dir::cache::archives="$DEB_DIR" ffmpeg >/dev/null
+              sudo apt-get install -y --no-install-recommends -o dir::cache::archives="$DEB_DIR" "${need[@]}" >/dev/null
               sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
               sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
             fi
-            command -v ffprobe >/dev/null 2>&1
           fi
+          command -v ffprobe >/dev/null 2>&1
+          python3 -I -c 'import numpy, soundfile'
 
       - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:

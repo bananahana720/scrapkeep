@@ -102,6 +102,7 @@ export const FFMPEG_TESTS = Object.freeze([
   "scripts/audio-gate.test.mjs",
   "scripts/brief-check.test.mjs",
   "scripts/gate/sound-receipts.test.mjs",
+  "scripts/music-checks.test.mjs",
 ]);
 const FFMPEG_TEST_SET = new Set(FFMPEG_TESTS);
 
@@ -111,6 +112,8 @@ export const DURATION_HINTS_MS = {
   "sketch-smoke.test.mjs": 7_300,
   "scripts/hooks/pre-push.test.mjs": 6_900,
   "pre-push.test.mjs": 6_900,
+  "scripts/music-checks.test.mjs": 5_000,
+  "music-checks.test.mjs": 5_000,
   "scripts/sketch-fast.test.mjs": 4_600,
   "sketch-fast.test.mjs": 4_600,
   "scripts/alpha-rc.test.mjs": 4_200,

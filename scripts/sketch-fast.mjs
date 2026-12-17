@@ -583,6 +583,18 @@ export function parseSkipsAndXfails(output) {
   return { skips, xfails, xpasses };
 }
 
+// node --test's TAP reporter marks a skipped test "ok N - <name> # SKIP <reason>", indented under its suite.
+export function nodeSkipLines(tap) {
+  const skips = [
+    ...String(tap ?? "")
+      .replace(/\r/g, "")
+      .matchAll(/^\s*ok \d+ - (.*?) # SKIP ?(.*)$/gm),
+  ].map(
+    ([, name, reason]) => `    SKIP ${name.replace(/\\#/g, "#")} (${reason || "no reason given"})`,
+  );
+  return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
+}
+
 export function checkLabels(source) {
   const labels = new Set();
   for (const raw of source.split("\n")) {
@@ -1811,7 +1823,14 @@ async function main() {
     }
   }
   if (node) {
-    if (!stage("node tests", node.status === 0, { note: nodeTests.join(" "), tests: nodeTests })) {
+    const skipped = nodeSkipLines(node.stdout);
+    if (
+      !stage("node tests", node.status === 0, {
+        note: nodeTests.join(" "),
+        tests: nodeTests,
+        skipped: skipped.slice(1).map((line) => line.trim()),
+      })
+    ) {
       log(
         (node.stdout || "")
           .split("\n")
@@ -1821,6 +1840,7 @@ async function main() {
       );
       finish();
     }
+    for (const line of skipped) log(line);
   }
   if (
     !namedMode &&
