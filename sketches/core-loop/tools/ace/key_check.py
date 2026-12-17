@@ -12,20 +12,22 @@ notes (D Dorian from E Phrygian), and a key a fifth away, one note apart, often 
 Tonic: the bass stem's salience over three whole octaves, C1 to B3, so every pitch class has as many candidates. A
 bass whose strongest pitch class stands under BASS_CLEAR times its median one, as white noise does, has no clear
 centre and proves only the scale, whatever the cue's tonic. Otherwise the cue's tonic must be at least TONIC_PROVEN
-of the bass's strongest pitch class. Below TONIC_MIN of it the bass centres on another note: the take is in another
-key or a relative mode, a mismatch. In between, or with no bass stem, only the scale is proven.
-On the core packs' shipped stems, of the 10 whose scale fits, the bass holds the tonic at 0.97 to 1.00 in 8 and at
-0.73 in title_a; roam_spillway's bass centres on A, the fifth, with D at 0.56 (a pitch tracker also puts it on A),
-a mismatch. Moved by rubberband onto the other 11 tonics, those basses keep their verdict in 95 of 110 cases. Of
-the 15 that change, 13 are moves down that take a bass's lowest notes under C1, and 2 leave the tonic at 0.95, a
-hair under TONIC_PROVEN; none turns a match into a mismatch on a tonic reached upward. Moved a fifth up or a fourth
-down against their own cue, 13 of the 20 are mismatches and 7 prove only the scale. A bass that walks between
-notes of near-equal weight (the pilot takes': A, D and C within 0.84 of each other) sits near TONIC_MIN and
-TONIC_PROVEN, and a small change in the take can move its verdict.
+of the bass's strongest pitch class. Below TONIC_MIN of it the bass centres on another note, which the line names:
+the take is in another key or a relative mode, or its bass line sits on another note of the cue's own key, and the
+stems cannot tell which, so only the scale is proven. In between, or with no bass stem, only the scale is proven.
+On the core packs' shipped stems, of the 12 whose scale fits, the bass holds the tonic at 0.97 to 1.00 in 8 and at
+0.72 in title_a; roam_spillway's bass centres on A, the fifth, with D at 0.55 (a pitch tracker also puts it on A);
+highdraft's and highdraft_crown's are too quiet to read. Moved by rubberband onto the other 11 tonics, the other
+10 basses keep their verdict in 95 of 110 cases. All 15 that change go from a match to scale only: 13 are moves
+down that take a bass's lowest notes under C1, and 2 leave the tonic at 0.95, a hair under TONIC_PROVEN. Moved a
+fifth up or a fourth down against their own cue, 6 of the 20 are mismatches by their scale and 14 prove only the
+scale, 7 of those with the bass centred off the tonic. A bass that walks between notes of near-equal weight (the
+pilot takes': A, D and C within 0.84 of each other) sits near TONIC_MIN and TONIC_PROVEN, and a small change in
+the take can move its verdict.
 
 A stem shorter than one analysis window or quieter than check_score.QUIET_DB is not read: with such an other stem
-the cue is "NOT READ", with such a bass stem only the scale is proven (a quiet bass still adds to the scale fit, as
-the salience weighs every frame by its own loudest bin).
+the cue is "NOT READ", with such a bass stem the scale is fitted to the other stem alone and only the scale is
+proven.
 
 Packs that share a cue share its stems and one line, which ends with what was proven: "match: scale and tonic",
 "SCALE ONLY: ...", "MISMATCH: ..." or "NOT READ: ...". It reports; it never edits a manifest. Exit 0 when every cue
@@ -74,7 +76,7 @@ def judge(cue, folder):
         return 'NOT READ', f'-> NOT READ: the other stem is {why}'
     bass = check_score.load(folder / 'bass.wav') if (folder / 'bass.wav').exists() else None
     quiet = check_score.unreadable(bass) if bass is not None else None
-    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None else 0)
+    take = check_score.salience(other) + (check_score.salience(bass) if bass is not None and not quiet else 0)
     offset, best, home = check_score.key_offset(take, guide(cue))
     said = f'scale fit {home:.2f}, best {best:.2f} at {offset:+d}'
     # every guard asks whether a measure passes, so a measure that is not a number fails it
@@ -94,7 +96,7 @@ def judge(cue, folder):
     if not clear >= BASS_CLEAR:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass has no clear centre ({clear:.2f} of its median)'
     if not share >= TONIC_MIN:
-        return 'MISMATCH', f'{said} -> MISMATCH: the bass centres on {themes.NAMES[centre]}, not the tonic'
+        return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass centres on {themes.NAMES[centre]}, not the tonic'
     if not share >= TONIC_PROVEN:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the tonic is not proven'
     return 'match', f'{said} -> match: scale and tonic'

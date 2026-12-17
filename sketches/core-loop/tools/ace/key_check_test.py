@@ -1,12 +1,15 @@
 """key_check.py on short synthetic stems in every mode the score uses (themes.py MODES): a vamp in its cue's key and
 mode reads as a match in scale and tonic, including a D Dorian vamp a major/minor key finder calls G major. Planted:
-the vamp in the relative mode on the same notes, a semitone up, and a chromatic wash that fits no key each read as a
+the vamp a semitone up and a chromatic wash that fits no key each read as a
 mismatch, and the run exits 1. The vamp a fifth up or a fourth down shares all but one note with its cue, and its
 bass still visits the cue's tonic, a fifth below its own, so it is never a match but may prove only its scale. A cue
 with no bass stem, or a bass of white noise, proves only its scale, on a G tonic as on a D one, and the run exits 3;
-a run with no stems exits 1.
-Planted: a silent bass, or one shorter than an analysis window, proves only the scale; a silent or too-short other
-stem is not read, never a match, and the run exits 1. check_score.py, given one stem with no bass, says its key fit
+a run with no stems exits 1. A bass that follows the changes and sits longest off the tonic, under chords in the
+cue's key, proves only the scale and is named, never called a mismatch: the relative mode on the same notes reads
+the same way, so it too is never a match.
+Planted: a silent bass, or one shorter than an analysis window, proves only the scale, and so does a bass stem of
+off-key bleed too quiet to read, which must not vote on the scale; a silent or too-short other stem is not read,
+never a match, and the run exits 1. check_score.py, given one stem with no bass, says its key fit
 proves the scale only, and given a silent or too-short take says its key is not proven. A fit exactly KEY_TIE under
 the best, in the hundredths key_offset gives, is not a tie (no GPU)."""
 import json
@@ -48,7 +51,7 @@ PLANTED = {  # cue: (stems, what they are)
     'title-b': (shifted(VAMPS['title-b'], 1), 'its vamp a semitone up'),
     'spillway-loop': (CHROMATIC, 'a chromatic wash that fits no key'),
 }
-NEAR = ('roam-spillway', 'camp')  # a fifth from the cue
+NEAR = ('roam-spillway', 'camp', 'dig-loop')  # a fifth from the cue, or its relative mode: the same notes or all but one
 
 
 def stems(tonic, roots, triads, seconds=8, step=0.5):
@@ -95,9 +98,14 @@ def key_check(run, vamps):
 
 def run():
     planted_vamps = {cue: vamp for cue, (vamp, _) in PLANTED.items()}
-    bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b', 'highdraft-loop')}
+    bassless_vamps = {cue: VAMPS[cue] for cue in ('title-c', 'title-b', 'highdraft-loop', 'spillway-loop')}
     noise = 0.1 * np.random.RandomState(2).randn(len(stems(*VAMPS['title-b'])[0]))
     silence, short = np.zeros_like(noise), int(0.2 * RATE)
+    # chords a semitone off the cue's, 10 dB under QUIET_DB: what is left in a bass stem whose part is all but missing
+    bleed = stems(*shifted(DORIAN, 1))[1]
+    bleed *= 10 ** ((check_score.QUIET_DB - 10) / 20) / np.sqrt(np.mean(bleed ** 2))
+    # a bass that follows the changes and sits on the fourth for six notes in eight, under the cue's own chords
+    walking = stems(DORIAN[0], [5, 5, 5, 0, 5, 5, -2, 5], DORIAN[2])[0]
     unread = {  # cue: (bass, other), None keeps the vamp's own stem
         'spillway-loop': (silence, None), 'title-c': (silence, silence),
         'title-b': (stems(*VAMPS['title-b'])[0][:short], None),
@@ -107,8 +115,10 @@ def run():
     with tempfile.TemporaryDirectory(prefix='key-check-') as folder:
         runs = [write_stems(Path(folder) / 'clean', VAMPS), write_stems(Path(folder) / 'planted', planted_vamps),
                 write_stems(Path(folder) / 'bassless', bassless_vamps, bass_of={'title-c': None, 'title-b': noise,
-                                                                                'highdraft-loop': noise}),
+                                                                                'highdraft-loop': noise,
+                                                                                'spillway-loop': bleed}),
                 write_stems(Path(folder) / 'empty', {}),
+                write_stems(Path(folder) / 'walking', {'spillway-loop': DORIAN}, bass_of={'spillway-loop': walking}),
                 write_stems(Path(folder) / 'unread', unread_vamps,
                             bass_of={c: b for c, (b, _) in unread.items() if b is not None},
                             other_of={c: o for c, (_, o) in unread.items() if o is not None})]
@@ -120,8 +130,8 @@ def run():
                                           str(Path(folder) / f'{name}.wav'), 'title-c'], capture_output=True, text=True)
         (clean_code, clean, clean_said), (planted_code, planted, planted_said), \
             (bassless_code, bassless, bassless_said), (empty_code, _, empty_said), \
-            (unread_code, unread_got, unread_said) = [
-                key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}, unread_vamps))]
+            (walking_code, walking_got, walking_said), (unread_code, unread_got, unread_said) = [
+                key_check(r, v) for r, v in zip(runs, (VAMPS, planted_vamps, bassless_vamps, {}, VAMPS, unread_vamps))]
 
     def key_of(name):
         lines = score[name].stdout.strip().splitlines()
@@ -141,8 +151,14 @@ def run():
         ('a bass of white noise proves no tonic', bassless.get('title-b', '').startswith('SCALE ONLY'), bassless_said),
         ('a bass of white noise under a G-tonic cue proves no tonic, as under a D-tonic one',
          bassless.get('highdraft-loop', '').startswith('SCALE ONLY'), bassless_said),
+        ('planted: a bass stem of off-key bleed too quiet to read proves only the scale',
+         bassless.get('spillway-loop', '').startswith('SCALE ONLY') and 'too quiet' in bassless['spillway-loop'],
+         bassless_said),
         ('a run that proves only scales exits 3', bassless_code == 3, bassless_said),
         ('a run with no stems exits 1', empty_code == 1, empty_said),
+        ('a bass that sits longest on the fourth proves only the scale, and the note is named',
+         walking_got.get('spillway-loop', '').startswith('SCALE ONLY') and 'centres on G' in walking_got['spillway-loop']
+         and walking_code == 3, walking_said),
         ("check_score.py's JSON says its key fit proves the scale only",
          key_of('take').get('key_proves') == 'scale', score['take'].stdout + score['take'].stderr),
         ('planted: a silent bass stem proves only the scale',
@@ -171,7 +187,7 @@ def run():
         bad += 0 if ok else 1
     if bad:
         for name, said in (('clean', clean_said), ('planted', planted_said), ('no bass', bassless_said),
-                           ('no stems', empty_said), ('unread', unread_said),
+                           ('no stems', empty_said), ('walking bass', walking_said), ('unread', unread_said),
                            *((f'check_score {n}', r.stdout + r.stderr) for n, r in score.items())):
             print(f'{name} run:\n    ' + said.strip().replace('\n', '\n    '))
     print('key_check_test: %s (%d checks)' % ('PASS' if bad == 0 else 'FAIL', len(cases)))
