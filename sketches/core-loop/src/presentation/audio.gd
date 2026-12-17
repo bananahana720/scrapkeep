@@ -1472,6 +1472,19 @@ func _stop_ace_native() -> void:
 	_ace_landmark_primed = false
 
 
+# A band voice's place in its own stream, wrapped as its looping Ogg wraps: from its loop offset, or
+# from its start when the offset lies past its end.
+func _ace_stream_seconds(v: AceSequencer.Voice) -> float:
+	var at := maxf(0.0, float(v.pos) / AceSequencer.RATE)
+	var length := v.stream.get_length() if v.stream != null else 0.0
+	if not v.loop or length <= 0.0 or at < length:
+		return at
+	var from := float(v.loop_offset) / AceSequencer.RATE
+	if from >= length:
+		from = 0.0
+	return from + fposmod(at - from, length - from)
+
+
 func _sync_ace_native() -> void:
 	if not live_output:
 		return
@@ -1695,7 +1708,21 @@ func pump_telemetry() -> Dictionary:
 		"native_ace": _ace_native_active(),
 		"music_queued": _ring_capacity - _music_pb.get_frames_available() if _music_pb != null else -1,
 		"stinger_queued": _ring_capacity - _stinger_pb.get_frames_available() if _stinger_pb != null else -1,
+		"band_players": _ace_players.size(),
+		"band_players_off_ms": _band_players_off_ms(),
 	}
+
+
+# How far, in milliseconds, the band's player furthest from its voice's place plays from it.
+func _band_players_off_ms() -> float:
+	var worst := 0.0
+	if ace == null:
+		return worst
+	for v: AceSequencer.Voice in ace.voices + ace.fading:
+		var p: AudioStreamPlayer = _ace_players.get(v.get_instance_id())
+		if p != null and p.playing:
+			worst = maxf(worst, absf(p.get_playback_position() - _ace_stream_seconds(v)) * 1000.0)
+	return worst
 
 
 func _transport_usec() -> int:
