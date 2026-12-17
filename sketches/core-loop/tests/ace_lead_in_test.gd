@@ -11,8 +11,11 @@ const T := preload("res://tests/support/t.gd")
 # point to the sample, heard in the chirp the stand-in packs play, and the band's bar and beat
 # lines sit on the music's own through the build and after every loop. A pack with no build, or
 # with a loop point that is not a whole number of bars in or lies outside its clip, starts on its
-# first bar asked or not. The band renders a physics tick's worth of frames at a time, so each case
-# runs at 60, 90 and 120 Hz.
+# first bar asked or not. With live output the game plays the band natively instead, one player a
+# stem started where its voice stands and each Ogg looping on its own; stepped that way the band
+# keeps the same clip position and grid on every tick, and its streams loop back to the loop body.
+# The band renders a physics tick's worth of frames at a time, so each case runs at 60, 90 and
+# 120 Hz.
 
 const PACKS := {"anthem-brindle-heavier": 4, "anthem-brindle-heavy": 2}
 const PLAIN := "anthem-gate-crane-heavy"
@@ -36,6 +39,7 @@ func _initialize() -> void:
 			_arrives(hz, id, PACKS[id])
 			_comes_back(hz, id, PACKS[id])
 			_level(hz, id, PACKS[id])
+			_native(hz, id, PACKS[id])
 		_no_build(hz, PLAIN)
 		for id in NOT_BUILDS:
 			_no_build(hz, id)
@@ -135,6 +139,46 @@ func _no_build(hz: int, id: String) -> void:
 		opens == [LeadIn.ENTRY, LeadIn.ENTRY], "opened at %s" % str(opens))
 
 
+# Played natively, the pack takes the same course as when the band mixes it: with its build, bars 1
+# to N once and then the loop body; without, the loop body from the start. Each voice opens with no
+# playback of its own, where its player will start, on a stream that loops back to the loop body.
+func _native(hz: int, id: String, lead: int) -> void:
+	var tick := int(44100.0 / hz)
+	var loop := LeadIn.loop_offset(lead)
+	for with_build in [true, false]:
+		var mixed := _band(id)
+		var native := _band(id)
+		native.native_mode = true
+		mixed.start_boss(0, with_build)
+		native.start_boss(0, with_build)
+		var apart := 0
+		var wraps := [0, 0]
+		var opened := -1
+		var started := [-1, -1]
+		while mixed.clock < (LeadIn.SAMPLES - LeadIn.ENTRY) + 2 * (LeadIn.SAMPLES - loop):
+			var was := [_pos(mixed), _pos(native)]
+			mixed.render(tick)
+			native.step_native(tick)
+			for i in 2:
+				wraps[i] += 1 if was[i] >= 0 and _pos([mixed, native][i]) < was[i] else 0
+			if opened < 0:
+				opened = _opened_at(native)
+				started = [_drums(mixed).start_pos, _drums(native).start_pos] if opened >= 0 else [-1, -1]
+			if _pos(native) != _pos(mixed) or native.origin != mixed.origin \
+				or native.next_bar() != mixed.next_bar() or native.next_beat() != mixed.next_beat():
+				apart += 1
+		var want := LeadIn.ENTRY if with_build else loop
+		var how := "with its build" if with_build else "coming back"
+		t.check("%d Hz: %s played natively %s keeps the mixed band's clip position and grid on every tick" % [hz, id, how],
+			apart == 0 and wraps[0] == wraps[1] and wraps[1] >= 1 and _enters(native) == _enters(mixed),
+			"%d ticks apart, loops %s, entered %s natively and %s mixed" % [apart, str(wraps), str(_enters(native)), str(_enters(mixed))])
+		var v: Ace.Voice = _drums(native)
+		t.check("%d Hz: %s played natively %s is on frame %d at its first bar line, its player starting where the mixed band's voice opens, with no playback of its own, on a stream that loops to frame %d" % [hz, id, how, want, loop],
+			opened == want and started[1] == started[0] and started[1] >= 0 and v.pb == null and v.stream != null and v.stream.loop \
+				and roundi(v.stream.loop_offset * Ace.RATE) == loop,
+			"on frame %d, starts %s (mixed, native), own playback %s, loops to %.1f" % [opened, str(started), v.pb != null, v.stream.loop_offset * Ace.RATE if v.stream else -1.0])
+
+
 # Where a started band's clip opened, read inside its first second.
 func _opens(seq: Ace, tick: int) -> int:
 	var opened := -1
@@ -162,11 +206,20 @@ func _band(id: String) -> Ace:
 	return seq
 
 
-func _pos(seq: Ace) -> int:
+func _drums(seq: Ace) -> Ace.Voice:
 	for v in seq.voices:
 		if v.stem == "drums":
-			return v.pos
-	return -1
+			return v
+	return null
+
+
+func _pos(seq: Ace) -> int:
+	var v := _drums(seq)
+	return v.pos if v != null else -1
+
+
+func _enters(seq: Ace) -> Array:
+	return seq.events_log.filter(func(e): return e[0] == "enter")
 
 
 func _entered(seq: Ace) -> int:
