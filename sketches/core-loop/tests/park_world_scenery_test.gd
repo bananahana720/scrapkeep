@@ -43,6 +43,7 @@ func _run() -> void:
 	for stage in range(1, 7):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
+		await _wait_stage_build(game, terrain.geometry_root(stage), stage)
 		var map = terrain.map_for(stage)
 		var world: int = game.ctx.stages.world_of(stage)
 		var stage_root: Node3D = terrain.geometry_root(stage)
@@ -168,6 +169,16 @@ func _check_sky_surfaces(stage: int, holder: Node) -> void:
 			missing += 1
 	_t.check("stage %d keeps the marked stone and net weave across every detail level" % stage, deck > 0 and net > 0 and missing == 0,
 		"%d bare of %d stone and %d net surfaces" % [missing, deck, net])
+
+
+func _wait_stage_build(game, stage_root: Node3D, stage: int) -> void:
+	for _i in 240:
+		var scenery_done := Spillway.is_park_built(stage_root)
+		var c = game.world.contraptions.get(stage)
+		var contraptions_done: bool = c == null or c.is_built()
+		if scenery_done and contraptions_done:
+			return
+		await process_frame
 
 
 func _bodies(node: Node) -> int:

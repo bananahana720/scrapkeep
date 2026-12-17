@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const CREW_SMOKE := Color("ece6d8")
@@ -60,6 +61,7 @@ var _last_eye := Vector3.INF
 var _furnace: Array = [0, null]
 var _visited := {}
 var _rogue_key := ""
+var _entry_skip_frame := -1
 var flags: Array[Node3D] = []
 static var _materials := {}
 static var _meshes := {}
@@ -91,6 +93,8 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	_drop_flags()
 	_furnace = [0, null]
 	_clock = 0.0
+	if Terrain.worker_builds():
+		_entry_skip_frame = Engine.get_process_frames()
 
 
 func _on_cleared(_reason: String) -> void:
@@ -362,6 +366,9 @@ func leave(delta: float) -> void:
 func _process(delta: float) -> void:
 	if ctx == null:
 		return
+	if _entry_skip_frame == Engine.get_process_frames():
+		return
+	_entry_skip_frame = -1
 	_clock -= delta
 	if _clock <= 0.0:
 		_clock = READ_EVERY

@@ -46,8 +46,10 @@ import {
   selfPlayPresetText,
 } from "./sketch-export.mjs";
 
-test("proofLibraries picks each add-on's linux debug library and nothing else", () => {
+test("proofLibraries picks each add-on's linux debug library, the game's own native libraries, and nothing else", () => {
   const files = [
+    "native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so",
+    "native/horde_stepper/horde_stepper.cpp",
     "addons/terrain_3d/bin/libterrain.linux.debug.x86_64.so",
     "addons/terrain_3d/bin/libterrain.linux.release.x86_64.so",
     "addons/terrain_3d/bin/libterrain.windows.debug.x86_64.dll",
@@ -55,6 +57,7 @@ test("proofLibraries picks each add-on's linux debug library and nothing else", 
     "src/world/terrain.gd",
   ];
   assert.deepEqual(proofLibraries(files), [
+    "native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so",
     "addons/terrain_3d/bin/libterrain.linux.debug.x86_64.so",
   ]);
 });

@@ -31,6 +31,7 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
 const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
 const MelodyLease := preload("res://src/presentation/melody_lease.gd")
 const SfxBudget := preload("res://src/presentation/sfx_budget.gd")
@@ -194,10 +195,23 @@ var muted := false
 var live_output := true
 var bakes_ahead := true
 
+const ACE_STEM_BUSES := {"drums": "AceDrums", "bass": "AceBass", "other": "AceOther"}
+const MUSIC_LIMITER_CEILING_DB := -0.5
+
 var _music_player: AudioStreamPlayer
 var _stinger_player: AudioStreamPlayer
 var _music_pb: AudioStreamGeneratorPlayback
 var _stinger_pb: AudioStreamGeneratorPlayback
+var _ace_players := {}
+var _ace_player_db := {}
+var _ace_player_pool := {"drums": [], "bass": [], "other": []}
+var _ace_lpf_state := {}
+var _ace_shots_player: AudioStreamPlayer
+var _ace_shots_pb: AudioStreamPlaybackPolyphonic
+var _ace_shot_voices := {}
+var _ace_native_usec := 0
+var _ace_stinger_primed := false
+var _ace_landmark_primed := false
 var _sfx: AudioStreamPlaybackPolyphonic
 var lane_hums := {}
 var _ui: AudioStreamPlaybackPolyphonic
@@ -314,6 +328,7 @@ const _BAND_FULL := 2
 
 static var _bake_task := -1
 static var _bake_workers := 0
+static var _bake_prepared := false
 static var _baked := false
 static var _rest_task := -1
 static var _opening_task := -1
@@ -325,6 +340,7 @@ static func reset_for_tests() -> void:
 	_reset_bakes()
 	_baked = false
 	_bake_workers = 0
+	_bake_prepared = false
 	_band_scope = _BAND_NONE
 	_band_want = _BAND_NONE
 	_cannon_streams.clear()
@@ -381,6 +397,7 @@ func setup(ctx_ref) -> void:
 		engine.parameter_commit.connect(_commit_band_parameters)
 	_music_player = _generator_player("Music", "MusicStream")
 	_stinger_player = _generator_player(MusicDsp.STINGER_BUS, "StingerStream")
+	_ace_shots_player = _poly_player("Music", "AceShots")
 	_sfx_player = _poly_player("SFX", "SfxVoices")
 	_ui_player = _poly_player("UI", "UiVoices")
 	_make_overlay()
@@ -397,6 +414,10 @@ func setup(ctx_ref) -> void:
 	_start_ace_load()
 	read_ace_ahead(_music_row(1)["ace_manifest"])
 	_flow_queue.append(["idle"])
+
+
+static func sound_ids() -> Array:
+	return _sound_ids()
 
 
 static func _sound_ids() -> Array:
@@ -467,15 +488,19 @@ func _start_bake(force_parallel := false) -> void:
 	if _bake_task >= 0 and _bake_workers < workers:
 		_reset_bank_task(true)
 	if _bake_task < 0 and not _bank_ready():
+		var want_prepare := bakes_ahead and not ace_verified()
 		var jobs: Array[Callable] = []
-		if bakes_ahead:
+		if want_prepare:
 			jobs = MusicEngine.prepare_jobs()
 		jobs.append_array(SfxBank.bake_jobs(_sound_ids()))
 		_baked = jobs.is_empty()
 		if not _baked:
 			_bake_workers = workers
+			_bake_prepared = want_prepare
+			SfxBank.begin_worker_phase()
+			Synth.begin_worker_phase()
 			_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs, true), jobs.size(), workers, true, "sound bank")
-	if bakes_ahead and not ace_verified():
+	if bakes_ahead and not ace_verified() and (_bake_prepared or MusicEngine.is_prepared()):
 		_start_opening(2)
 
 
@@ -487,11 +512,14 @@ static func _reset_bank_task(cancel := false) -> void:
 		WorkerThreadPool.wait_for_group_task_completion(_bake_task)
 		_bake_task = -1
 		_bake_workers = 0
+		_bake_prepared = false
+		SfxBank.end_worker_phase()
+		Synth.end_worker_phase()
 		_baked = not SfxBank.bake_cancel and not cancel
 
 
 func _bank_ready() -> bool:
-	return _poll_bake() and (not bakes_ahead or MusicEngine.is_prepared())
+	return _poll_bake() and (not bakes_ahead or ace_verified() or MusicEngine.is_prepared())
 
 
 static func _poll_bake() -> bool:
@@ -577,17 +605,24 @@ func _ready_for_run() -> void:
 		_reset_opening_task()
 
 
-static func _start_opening(tasks := 3) -> void:
+static func _start_opening(tasks := 3, high_priority := true, include_prepare := false) -> void:
 	if _opening_task >= 0:
 		return
-	var jobs := MusicEngine.opening_jobs()
-	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, true, "opening music")
+	var jobs: Array[Callable] = []
+	if include_prepare:
+		jobs.append_array(MusicEngine.prepare_jobs())
+	jobs.append_array(MusicEngine.opening_jobs())
+	SfxBank.begin_worker_phase()
+	Synth.begin_worker_phase()
+	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, high_priority, "opening music")
 
 
 static func _reset_opening_task() -> void:
 	if _opening_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_opening_task)
 		_opening_task = -1
+		SfxBank.end_worker_phase()
+		Synth.end_worker_phase()
 
 
 static func _shift_voicing(voicing: Array, by: int) -> Array:
@@ -641,7 +676,7 @@ static func _bake_rest_and_gaps() -> void:
 	warm_band_gaps()
 
 
-static func _poll_band_bakes() -> void:
+static func _poll_band_bakes(high_priority := true) -> void:
 	if _band_want <= _band_scope:
 		return
 	if _rest_task >= 0:
@@ -649,24 +684,28 @@ static func _poll_band_bakes() -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_rest_task)
 		_rest_task = -1
+		SfxBank.end_worker_phase()
+		Synth.end_worker_phase()
 	if SfxBank.bake_cancel:
 		return
 	_band_scope = _band_want
+	SfxBank.begin_worker_phase()
+	Synth.begin_worker_phase()
 	if _band_scope == _BAND_STAGE:
 		_rest_task = WorkerThreadPool.add_task(_bake_stage_and_gaps, false, "presentation stage band bake")
 	else:
-		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, true, "presentation band bake")
+		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, high_priority, "presentation band bake")
 
 
-static func _request_band_bakes(scope: int) -> void:
+static func _request_band_bakes(scope: int, high_priority := true) -> void:
 	_band_want = maxi(_band_want, scope)
 	if _band_scope == _BAND_NONE:
-		_start_opening(2 if _band_want == _BAND_STAGE else 3)
-	_poll_band_bakes()
+		_start_opening(2 if _band_want == _BAND_STAGE else 3, high_priority, _bake_task < 0 and not MusicEngine.is_prepared())
+	_poll_band_bakes(high_priority)
 
 
-static func _start_band_bakes() -> void:
-	_request_band_bakes(_BAND_FULL)
+static func _start_band_bakes(high_priority := true) -> void:
+	_request_band_bakes(_BAND_FULL, high_priority)
 
 
 func _needs_full_band_for_stage(stage: int) -> bool:
@@ -680,19 +719,22 @@ func _needs_full_band_for_stage(stage: int) -> bool:
 
 func _start_initial_band_bakes() -> void:
 	if ace_verified() and not _needs_full_band_for_stage(1):
-		_request_band_bakes(_BAND_STAGE)
+		_request_band_bakes(_BAND_STAGE, false)
 	else:
-		_start_band_bakes()
+		_start_band_bakes(not ace_verified())
 
 
 func _ensure_full_band_bakes() -> void:
 	if bakes_ahead and _band_want < _BAND_FULL:
-		_request_band_bakes(_BAND_FULL)
+		_request_band_bakes(_BAND_FULL, not ace_verified())
 
 
 func bake_now() -> void:
 	_start_bake(true)
 	_reset_bank_task()
+	if not _bank_ready() and not SfxBank.bake_cancel:
+		_start_bake(true)
+		_reset_bank_task()
 	_on_ready()
 
 
@@ -701,7 +743,7 @@ func _enter_tree() -> void:
 		get_tree().node_added.connect(_on_node_added)
 	if not get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
 		get_viewport().gui_focus_changed.connect(_on_focus_changed)
-	if sound_ready:
+	if sound_ready and not (_ace_native_active() and engine.band_muted):
 		_start_keepalive()
 
 
@@ -711,6 +753,7 @@ func _exit_tree() -> void:
 	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
 		get_viewport().gui_focus_changed.disconnect(_on_focus_changed)
 	_stop_keepalive()
+	_stop_ace_native()
 	_settle_workers()
 	for child in get_children():
 		if child is AudioStreamPlayer:
@@ -723,6 +766,7 @@ func _exit_tree() -> void:
 	_ui = null
 	_music_pb = null
 	_stinger_pb = null
+	_ace_shots_pb = null
 
 
 static func reset_band_tasks() -> void:
@@ -731,6 +775,8 @@ static func reset_band_tasks() -> void:
 		if _rest_task >= 0:
 			WorkerThreadPool.wait_for_task_completion(_rest_task)
 			_rest_task = -1
+			SfxBank.end_worker_phase()
+			Synth.end_worker_phase()
 		if not SfxBank.bake_cancel and _band_scope < _band_want:
 			_poll_band_bakes()
 
@@ -764,17 +810,22 @@ func _on_ready() -> void:
 	if bakes_ahead:
 		_start_initial_band_bakes()
 	_virtual_usec = _transport_usec()
+	if ace_verified() and not SimClock.ticks:
+		engine.band_muted = true
 	if not live_output:
 		return
 	_sfx_player.play()
 	_ui_player.play()
+	_ace_shots_player.play()
 	_sfx = _sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	_ui = _ui_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	_ace_shots_pb = _ace_shots_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	_start_rings()
 	if ace_wanted():
-		print("ACE music: generator ring %d frames, queue target %d" % [_ring_capacity, queue_target])
+		print("ACE music: native bus mixer active (fallback generator ring %d frames)" % [_ring_capacity])
 	_pump()
-	_start_keepalive()
+	if not (ace_verified() and not SimClock.ticks):
+		_start_keepalive()
 
 
 func _start_rings() -> void:
@@ -806,7 +857,31 @@ func _make_buses() -> void:
 		AudioServer.add_bus_effect(master, _compressor(MixRows.MASTER_COMP))
 		AudioServer.add_bus_effect(master, _limiter(MixRows.MASTER_CEILING_DB))
 	music_dsp.setup()
+	var music_bus := AudioServer.get_bus_index("Music")
+	if music_bus >= 0 and not _bus_has_limiter(music_bus):
+		AudioServer.add_bus_effect(music_bus, _limiter(MUSIC_LIMITER_CEILING_DB))
+	for stem in ACE_STEM_BUSES:
+		var bus_name: String = ACE_STEM_BUSES[stem]
+		if AudioServer.get_bus_index(bus_name) >= 0:
+			continue
+		AudioServer.add_bus()
+		var idx := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Music")
+		AudioServer.set_bus_volume_db(idx, 0.0)
+		var lpf := AudioEffectLowPassFilter.new()
+		lpf.cutoff_hz = 20000.0
+		lpf.resonance = 0.707
+		AudioServer.add_bus_effect(idx, lpf)
+		AudioServer.set_bus_effect_enabled(idx, 0, false)
 	_apply_volumes()
+
+
+static func _bus_has_limiter(bus_idx: int) -> bool:
+	for i in AudioServer.get_bus_effect_count(bus_idx):
+		if AudioServer.get_bus_effect(bus_idx, i) is AudioEffectHardLimiter:
+			return true
+	return false
 
 
 static func _compressor(row: Dictionary) -> AudioEffectCompressor:
@@ -1007,6 +1082,8 @@ var _au_horde_accum := 0.0
 var _au_poll_accum := 0.0
 var _au_last_paused := false
 const STALL_LEAD_FRAMES := 16384
+const PUMP_SLICE_CAP := 2048
+const WARM_PUMP_FRAME_CAP := 4096
 const STAGE_WARM_PUMP_FRAMES := 8
 const KEEPALIVE_SLEEP_MS := 20
 const KEEPALIVE_STALL_USEC := 36000
@@ -1018,6 +1095,7 @@ var _keepalive_stop := false
 var _draw_window_open := false
 var _on_keepalive_thread := false
 var _stage_warm_pumps := 0
+var _last_pumped_frames := 0
 var _node_add_ticks := 0
 var _cached_run_parameters := {}
 var _deferred_landmark_approach := -1.0
@@ -1041,7 +1119,7 @@ func _process(delta: float) -> void:
 		_on_ready()
 	if _band_want < _BAND_FULL and bakes_ahead and not ace_wanted():
 		_request_band_bakes(_BAND_FULL)
-	_poll_band_bakes()
+	_poll_band_bakes(not ace_verified())
 	# A confirm or cancel can close the last menu before this frame is drawn.
 	var pframe_poll := Engine.get_physics_frames()
 	var phys_ticks := pframe_poll - _au_poll_pframe
@@ -1129,6 +1207,8 @@ func _process(delta: float) -> void:
 
 
 func _can_defer_horde_pump() -> bool:
+	if _ace_native_active() and engine.band_muted:
+		return false
 	if not live_output or _music_pb == null or _stinger_pb == null or _park_held:
 		return false
 	if _ace_arrival_stage > 0 or _summary_due >= 0 or _handover_at >= 0:
@@ -1166,6 +1246,8 @@ func _start_keepalive() -> void:
 			RenderingServer.frame_post_draw.connect(end_render_draw_window)
 	_keepalive_stop = false
 	_draw_window_open = false
+	SfxBank.begin_worker_phase()
+	Synth.begin_worker_phase()
 	_keepalive_thread = Thread.new()
 	_keepalive_thread.start(_keepalive_loop)
 
@@ -1184,10 +1266,12 @@ func _stop_keepalive() -> void:
 		if _keepalive_thread.is_started():
 			_keepalive_thread.wait_to_finish()
 		_keepalive_thread = null
+		SfxBank.end_worker_phase()
+		Synth.end_worker_phase()
 
 
 func begin_render_draw_window() -> void:
-	if _horde_on_cached or not live_output or not sound_ready or SimClock.ticks or _keepalive_stop:
+	if _horde_on_cached or not live_output or not sound_ready or SimClock.ticks or _keepalive_stop or (_ace_native_active() and engine.band_muted):
 		return
 	if not _flow_queue.is_empty():
 		_flush_flow()
@@ -1225,7 +1309,7 @@ func _keepalive_loop() -> void:
 
 
 func _pump_stall_cushion() -> void:
-	if not live_output or not sound_ready or SimClock.ticks or _music_pb == null or _stinger_pb == null:
+	if not live_output or not sound_ready or SimClock.ticks or _music_pb == null or _stinger_pb == null or (_ace_native_active() and engine.band_muted):
 		return
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
@@ -1234,8 +1318,9 @@ func _pump_stall_cushion() -> void:
 		_answer_release()
 	_hand_over_band()
 	_release_grid()
+	var gen_ace_live := ace_live and not _ace_native_active()
 	var settle := false
-	if not ace_live:
+	if not gen_ace_live:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
@@ -1259,7 +1344,7 @@ func _pump_stall_cushion() -> void:
 		var frames := wanted if _on_keepalive_thread else _park_render_limit(wanted)
 		if frames <= 0:
 			break
-		_render_music(frames, ace_live)
+		_render_music(frames, gen_ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted:
@@ -1267,6 +1352,145 @@ func _pump_stall_cushion() -> void:
 	_last_pump_usec = Time.get_ticks_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
+
+
+func _ace_native_active() -> bool:
+	return live_output and not SimClock.ticks and ace != null and ace.native_mode
+
+
+func _acquire_ace_player(stem: String) -> AudioStreamPlayer:
+	var pool: Array = _ace_player_pool.get(stem, [])
+	if not pool.is_empty():
+		return pool.pop_back() as AudioStreamPlayer
+	var p := AudioStreamPlayer.new()
+	p.bus = String(ACE_STEM_BUSES.get(stem, "Music"))
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(p)
+	return p
+
+
+func _release_ace_player(vid: int) -> void:
+	var p: AudioStreamPlayer = _ace_players.get(vid)
+	if p != null:
+		p.stop()
+		p.stream = null
+		var stem := "other"
+		for k in ACE_STEM_BUSES:
+			if ACE_STEM_BUSES[k] == p.bus:
+				stem = k
+				break
+		_ace_player_pool[stem].append(p)
+	_ace_players.erase(vid)
+	_ace_player_db.erase(vid)
+
+
+func _stop_ace_native() -> void:
+	for vid in _ace_players.keys():
+		_release_ace_player(int(vid))
+	if _ace_shots_pb != null:
+		for sid in _ace_shot_voices:
+			var poly_id: int = _ace_shot_voices[sid][0]
+			if _ace_shots_pb.is_stream_playing(poly_id):
+				_ace_shots_pb.stop_stream(poly_id)
+	_ace_shot_voices.clear()
+	for stem in ACE_STEM_BUSES:
+		var idx := AudioServer.get_bus_index(ACE_STEM_BUSES[stem])
+		if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
+			AudioServer.set_bus_effect_enabled(idx, 0, false)
+	_ace_lpf_state.clear()
+	_ace_native_usec = 0
+	_ace_stinger_primed = false
+	_ace_landmark_primed = false
+
+
+func _sync_ace_native() -> void:
+	if not live_output:
+		return
+	if ace == null or not ace.native_mode:
+		if not _ace_players.is_empty() or not _ace_shot_voices.is_empty():
+			_stop_ace_native()
+		return
+	var live_voices := {}
+	for v: AceSequencer.Voice in ace.voices:
+		live_voices[v.get_instance_id()] = v
+	for v: AceSequencer.Voice in ace.fading:
+		live_voices[v.get_instance_id()] = v
+	for vid in _ace_players.keys():
+		if not live_voices.has(vid):
+			_release_ace_player(int(vid))
+	var to_start: Array = []
+	for vid in live_voices:
+		var v: AceSequencer.Voice = live_voices[vid]
+		if v.stream == null:
+			continue
+		var db := -80.0 if v.effective_gain <= 0.00001 else linear_to_db(v.effective_gain)
+		if not _ace_players.has(vid):
+			var p := _acquire_ace_player(v.stem)
+			p.stream = v.stream
+			p.volume_db = db
+			_ace_players[vid] = p
+			_ace_player_db[vid] = db
+			to_start.append([p, maxf(0.0, float(v.pos) / AceSequencer.RATE)])
+		else:
+			var prev_db: float = _ace_player_db[vid]
+			if absf(db - prev_db) >= 0.05 or ((db <= -79.0) != (prev_db <= -79.0)):
+				(_ace_players[vid] as AudioStreamPlayer).volume_db = db
+				_ace_player_db[vid] = db
+	if not to_start.is_empty():
+		AudioServer.lock()
+		for item in to_start:
+			(item[0] as AudioStreamPlayer).play(float(item[1]))
+		AudioServer.unlock()
+	for stem in ACE_STEM_BUSES:
+		var wet := 0.0
+		var lp_hz := 0.0
+		for v: AceSequencer.Voice in ace.voices:
+			if v.stem == stem and v.wet > 0.005 and v.lp_hz > 0.0:
+				wet = v.wet
+				lp_hz = v.lp_hz
+				break
+		if wet <= 0.005:
+			for v: AceSequencer.Voice in ace.fading:
+				if v.stem == stem and v.wet > 0.005 and v.lp_hz > 0.0:
+					wet = v.wet
+					lp_hz = v.lp_hz
+					break
+		var want_on := wet > 0.005 and lp_hz > 0.0
+		var want_hz := clampf(exp(lerpf(log(18000.0), log(maxf(lp_hz, 80.0)), wet)), 80.0, 20000.0) if want_on else 20000.0
+		var prev: Array = _ace_lpf_state.get(stem, [false, 20000.0])
+		if bool(prev[0]) != want_on or (want_on and absf(want_hz - float(prev[1])) > maxf(10.0, float(prev[1]) * 0.01)):
+			var idx := AudioServer.get_bus_index(ACE_STEM_BUSES[stem])
+			if idx >= 0 and AudioServer.get_bus_effect_count(idx) > 0:
+				var lpf := AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter
+				if lpf != null:
+					lpf.cutoff_hz = want_hz
+				AudioServer.set_bus_effect_enabled(idx, 0, want_on)
+			_ace_lpf_state[stem] = [want_on, want_hz]
+	if _ace_shots_pb != null:
+		var live_shots := {}
+		for s: AceSequencer.Shot in ace.shots:
+			var sid := s.get_instance_id()
+			live_shots[sid] = s
+			if s.at <= ace.clock and not s.triggered:
+				s.triggered = true
+				var sdb := -80.0 if s.effective_gain <= 0.00001 else linear_to_db(s.effective_gain)
+				var poly_id := _ace_shots_pb.play_stream(DeckFx.wav_of(s.pcm), 0.0, sdb, 1.0, AudioServer.PLAYBACK_TYPE_DEFAULT, "Music")
+				if poly_id >= 0:
+					_ace_shot_voices[sid] = [poly_id, sdb]
+			elif _ace_shot_voices.has(sid):
+				var row: Array = _ace_shot_voices[sid]
+				var poly_id: int = row[0]
+				if _ace_shots_pb.is_stream_playing(poly_id):
+					var sdb := -80.0 if s.effective_gain <= 0.00001 else linear_to_db(s.effective_gain)
+					if absf(sdb - float(row[1])) >= 0.1:
+						_ace_shots_pb.set_stream_volume(poly_id, sdb)
+						row[1] = sdb
+		for sid in _ace_shot_voices.keys():
+			if not live_shots.has(sid):
+				var poly_id: int = _ace_shot_voices[sid][0]
+				if _ace_shots_pb.is_stream_playing(poly_id):
+					_ace_shots_pb.stop_stream(poly_id)
+				_ace_shot_voices.erase(sid)
 
 
 func _pump(virtual_frames := -1) -> void:
@@ -1296,10 +1520,59 @@ func _pump(virtual_frames := -1) -> void:
 			if frames > 0:
 				_render_music(frames, ace_live)
 		return
+	if _ace_native_active() and ace_live and engine.band_muted:
+		if _keepalive_thread != null:
+			_stop_keepalive()
+		var now_usec := Time.get_ticks_usec()
+		if _ace_native_usec <= 0:
+			_ace_native_usec = now_usec
+		var elapsed_usec := now_usec - _ace_native_usec
+		var frames := clampi(int(elapsed_usec * Harmony.RATE / 1000000), 0, 16384)
+		if frames > 0:
+			_ace_native_usec += int(frames * 1000000 / Harmony.RATE)
+			if now_usec - _ace_native_usec > 250000:
+				_ace_native_usec = now_usec
+			var from := engine.clock
+			_unmute_for_handover(frames)
+			_render_from = from
+			engine.render(frames)
+			_render_from = -1
+			ace.step_native(frames)
+			if _stinger_pb != null:
+				if engine.stingers_live():
+					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < 512:
+						var pad := PackedVector2Array()
+						pad.resize(512)
+						_stinger_pb.push_buffer(pad)
+					_stinger_pb.push_buffer(engine.out_stinger)
+					_ace_stinger_primed = true
+				else:
+					_ace_stinger_primed = false
+			if _music_pb != null:
+				if engine.landmark_live():
+					if not _ace_landmark_primed and (_ring_capacity - _music_pb.get_frames_available()) < 512:
+						var pad := PackedVector2Array()
+						pad.resize(512)
+						_music_pb.push_buffer(pad)
+					_music_pb.push_buffer(engine.out_landmark)
+					_ace_landmark_primed = true
+				else:
+					_ace_landmark_primed = false
+		_sync_ace_native()
+		_stage_warm_pumps = 0
+		_last_pumped_frames = 0
+		_last_pump_usec = now_usec
+		if _music_pb != null:
+			_skips_seen = _music_pb.get_skips()
+		return
+	_ace_native_usec = 0
+	if not engine.band_muted and _keepalive_thread == null and not (ace_verified() and ace == null and not _flow_queue.is_empty()):
+		_start_keepalive()
 	if _music_pb == null or _stinger_pb == null:
 		return
+	var gen_ace_live := ace_live and not _ace_native_active()
 	var settle := false
-	if not ace_live:
+	if not gen_ace_live:
 		_skips_seen = _music_pb.get_skips()
 		_ace_pumped_usec = 0
 	else:
@@ -1327,20 +1600,41 @@ func _pump(virtual_frames := -1) -> void:
 		target = maxi(1920, queue_target - 1024)
 	var wanted := 0
 	var frames := 0
+	var pumped_total := 0
 	for _slice in max_slices:
 		wanted = mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
+		var frame_cap := PUMP_SLICE_CAP if max_slices == 1 else maxi(0, WARM_PUMP_FRAME_CAP - pumped_total)
+		if wanted > frame_cap:
+			wanted = frame_cap
 		frames = _park_render_limit(wanted)
 		if frames <= 0:
 			break
-		_render_music(frames, ace_live)
+		pumped_total += frames
+		_render_music(frames, gen_ace_live)
+		if _ace_native_active():
+			if ace_live:
+				ace.step_native(frames)
+			else:
+				ace.advance(frames)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
-		if frames < wanted:
+		if frames < wanted or (max_slices > 1 and pumped_total >= WARM_PUMP_FRAME_CAP):
 			break
+	_last_pumped_frames = pumped_total
+	if _ace_native_active() or not _ace_players.is_empty():
+		_sync_ace_native()
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	_last_pump_usec = Time.get_ticks_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
+
+
+func pump_telemetry() -> Dictionary:
+	return {
+		"warm_pumps": _stage_warm_pumps,
+		"last_pumped_frames": _last_pumped_frames,
+		"native_ace": _ace_native_active(),
+	}
 
 
 func _transport_usec() -> int:
@@ -1381,6 +1675,8 @@ func _commit_band_parameters(at: int, values: Dictionary, released: bool, lift: 
 
 func _hand_over_band() -> void:
 	if not ace_playing():
+		if ace == null and ace_verified() and not SimClock.ticks and not _flow_queue.is_empty():
+			return
 		_ace_flight = false
 		_handover_at = -1
 		_unmute_band()
@@ -1473,6 +1769,8 @@ func _note_park_hold(gap_usec: int) -> void:
 func _ace_render(frames: int, live: bool) -> PackedVector2Array:
 	if ace == null:
 		return PackedVector2Array()
+	if ace.native_mode:
+		return PackedVector2Array()
 	if live:
 		return ace.render(frames).duplicate()
 	ace.advance(frames)
@@ -1526,6 +1824,7 @@ func ace_ready() -> bool:
 		var swap_ramp: int = clampi(ace.grid_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
 		loaded.take_over(ace, swap_ramp)
 	ace = loaded
+	ace.native_mode = live_output and not SimClock.ticks
 	_ace_from = ace_manifest
 	ace.clock = _render_from if _render_from >= 0 else engine.clock
 	ace.set_breath(breath())
@@ -2428,6 +2727,8 @@ func _next_babble() -> void:
 		return
 	var ask: Array = _babble_queue.pop_front()
 	var out: Array = []
+	SfxBank.begin_worker_phase()
+	Synth.begin_worker_phase()
 	var task := WorkerThreadPool.add_task(_babble_task.bind(ask[2], ask[3], ask[4], out), true, "babble")
 	_babble_job = {"key": ask[0], "kind": ask[1], "task": task, "out": out}
 
@@ -2436,6 +2737,8 @@ func _tend_babble() -> void:
 	if _babble_job.is_empty() or not WorkerThreadPool.is_task_completed(_babble_job.task):
 		return
 	WorkerThreadPool.wait_for_task_completion(_babble_job.task)
+	SfxBank.end_worker_phase()
+	Synth.end_worker_phase()
 	var key: String = _babble_job.key
 	if not _babble.has(key) and not _babble_job.out.is_empty():
 		_babble[key] = Synth.to_wav(_babble_job.out[0])
@@ -2448,6 +2751,8 @@ func _tend_babble() -> void:
 func _settle_babble() -> void:
 	if not _babble_job.is_empty():
 		WorkerThreadPool.wait_for_task_completion(_babble_job.task)
+		SfxBank.end_worker_phase()
+		Synth.end_worker_phase()
 	_babble_job = {}
 	_babble_queue.clear()
 
@@ -2584,10 +2889,11 @@ func stop(sound: String) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	_node_add_ticks += 1
-	if not _horde_on_cached and live_output and sound_ready and not SimClock.ticks and (_node_add_ticks & 15) == 0 and _last_pump_usec > 0:
-		if (Time.get_ticks_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
-			_pump_stall_cushion()
+	if not (_ace_native_active() and engine.band_muted):
+		_node_add_ticks += 1
+		if not _horde_on_cached and live_output and sound_ready and not SimClock.ticks and (_node_add_ticks & 15) == 0 and _last_pump_usec > 0:
+			if (Time.get_ticks_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
+				_pump_stall_cushion()
 	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
 		return
 	if (node is CharacterBody3D or node.is_in_group("enemy")) and node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
@@ -3528,7 +3834,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	engine.set_reactor_pedal(false)
 	_event_id = ""
 	_flow_queue.append(["stage", stage, retry])
-	if live_output and not SimClock.ticks:
+	if live_output and not SimClock.ticks and not (_ace_native_active() and engine.band_muted):
 		_stage_warm_pumps = STAGE_WARM_PUMP_FRAMES
 		if sound_ready and _last_pump_usec > 0 and (Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
 			_pump_stall_cushion()
@@ -4670,6 +4976,8 @@ func _pay_beat(enemy: Node3D, kind: String) -> void:
 func _heard_sample(rendered: int) -> int:
 	if not live_output or _music_pb == null:
 		return rendered
+	if _ace_native_active() and engine.band_muted:
+		return rendered - roundi(AudioServer.get_output_latency() * Harmony.RATE)
 	var queued := _ring_capacity - _music_pb.get_frames_available()
 	var elapsed := roundi(AudioServer.get_time_since_last_mix() * Harmony.RATE)
 	return rendered - maxi(queued - elapsed, 0) - _output_delay

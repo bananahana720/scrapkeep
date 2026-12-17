@@ -45,12 +45,10 @@ func _height_span(tris: PackedVector3Array) -> float:
 # Per layer: whether its material is depth tested, and its lens fade.
 func _materials(painter) -> Dictionary:
 	var out := {}
-	for layer in painter._layers:
-		var mat = painter._layers[layer].material_override
-		if mat is ShaderMaterial:
-			out[layer] = [mat.shader.code.contains("DEPTH_AWARE"), mat.get_shader_parameter("lens")]
-		else:
-			out[layer] = [not mat.no_depth_test, Vector2(mat.distance_fade_min_distance, mat.distance_fade_max_distance)]
+	var layers: Dictionary = painter.drawn_layers()
+	for layer in layers:
+		var info: Dictionary = layers[layer]
+		out[layer] = [bool(info["depth_tested"]), info["lens"]]
 	return out
 
 
@@ -67,7 +65,7 @@ func _run() -> void:
 		live["progress"] = 1.0
 		looks[name] = {"static": _by_role(Threat.marks(d, false)), "under": Threat.marks(d, false).filter(func(m): return m["role"] == "band_top_under"),
 			"live": Threat.drive(live)[Threat._area_layer(d, true)]["alpha"], "run": Threat._area_tone(d, Threat.RUN_ALPHA).a,
-			"layers": lane.painter()._layers.keys(), "materials": _materials(lane.painter()), "inside": lane.contains(Vector3(0.0, 1.0, -10.0)), "outside": lane.contains(Vector3(3.0, 1.0, -10.0))}
+			"layers": lane.painter().drawn_layers().keys(), "materials": _materials(lane.painter()), "inside": lane.contains(Vector3(0.0, 1.0, -10.0)), "outside": lane.contains(Vector3(3.0, 1.0, -10.0))}
 		var mat: ShaderMaterial = Threat.Painter.mark_material("fill", false, Threat.PRIORITY, true)
 		looks[name]["depth"] = mat.shader.code.contains("DEPTH_AWARE")
 		lane.free()

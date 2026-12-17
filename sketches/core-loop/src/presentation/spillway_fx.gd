@@ -11,6 +11,8 @@ const SEEK_EVERY := 0.25
 const PLACER_READY := 3
 const MIST_COLOR := Color("dbe7e4")
 
+const MIST_SHADER_META := "_spillway_fx_mist_shader"
+
 var _mist_shader: Shader
 
 var stage_root: Node3D
@@ -71,6 +73,11 @@ func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) 
 
 
 func _make_mist_material(phase: float) -> ShaderMaterial:
+	var loop := Engine.get_main_loop()
+	if _mist_shader == null and loop != null and loop.has_meta(MIST_SHADER_META):
+		var cached: Variant = loop.get_meta(MIST_SHADER_META)
+		if cached is Shader:
+			_mist_shader = cached as Shader
 	if _mist_shader == null:
 		_mist_shader = Shader.new()
 		_mist_shader.code = """shader_type spatial;
@@ -107,6 +114,8 @@ void fragment() {
 	ALPHA = clamp(cel_a * smoothstep(0.0, aa * 1.2, band) * near_fade, 0.0, 0.95);
 }
 """
+		if loop != null:
+			loop.set_meta(MIST_SHADER_META, _mist_shader)
 	var mat := ShaderMaterial.new()
 	mat.shader = _mist_shader
 	var wind := FxLibrary.wind_ribbon()

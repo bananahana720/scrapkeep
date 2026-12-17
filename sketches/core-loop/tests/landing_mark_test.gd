@@ -155,15 +155,15 @@ func _check_slope() -> void:
 	var lane: Node3D = Telegraph.lane(_world, slope, Threat.Type.LANE, Vector3(0.0, 0.0, 600.0), Vector3(1.0, 0.0, 0.0), 14.0, 3.0)
 	var flash := _land(lane)
 	var worst := 0.0
-	var mesh: ArrayMesh = flash._layers["crack"].mesh if flash != null else null
-	if mesh != null:
-		for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			worst = maxf(worst, absf(v.y - (v.x * 0.2 + Telegraph.LIFT)))
+	var layers: Dictionary = flash.drawn_layers() if flash != null else {}
+	var verts: PackedVector3Array = layers.get("crack", {}).get("vertices", PackedVector3Array())
+	for v in verts:
+		worst = maxf(worst, absf(v.y - (v.x * 0.2 + Telegraph.LIFT)))
 	var dust: Dictionary = flash._dust.call(0.0) if flash != null else {}
 	var dust_off := 0.0
 	for v in dust.get("tris", PackedVector3Array()):
 		dust_off = maxf(dust_off, absf(v.y - (v.x * 0.2 + Telegraph.LIFT)))
-	t.check("follows the slope", mesh != null and worst < 0.4 and dust_off < 0.4,
+	t.check("follows the slope", not verts.is_empty() and worst < 0.4 and dust_off < 0.4,
 		"crack ink at most %.2f m and dust %.2f m off a 1 in 5 slope" % [worst, dust_off])
 
 

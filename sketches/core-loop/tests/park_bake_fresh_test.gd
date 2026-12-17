@@ -48,7 +48,30 @@ func _run() -> void:
 	_holes(bake, BAKED, 1)
 	_edit(bake)
 	_ellipse(bake)
+	_region_bakes()
 	quit(t.verdict())
+
+
+func _region_bakes() -> void:
+	var region_tool_path := "res://tools/park_region_bake.gd"
+	if not t.check("region bake tool exists", ResourceLoader.exists(region_tool_path)):
+		return
+	var region_bake: GDScript = load(region_tool_path)
+	for map_id: String in region_bake.ALL_MAPS:
+		var stale: Array = region_bake.freshness(map_id)
+		t.check("committed terrain3d region bake is fresh: " + map_id, stale.is_empty(), str(stale))
+	var stale_dir := SCRATCH + "/stale_region"
+	DirAccess.make_dir_recursive_absolute(stale_dir)
+	var bf := FileAccess.open(stale_dir + "/bake.json", FileAccess.WRITE)
+	bf.store_string(FileAccess.get_file_as_string(BAKED + "/bake.json"))
+	bf.close()
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BAKED + "/terrain3d_bake.json"))
+	meta["bake_json_sha256"] = "0000000000000000000000000000000000000000000000000000000000000000"
+	var mf := FileAccess.open(stale_dir + "/terrain3d_bake.json", FileAccess.WRITE)
+	mf.store_string(JSON.stringify(meta, "  ", true) + "\n")
+	mf.close()
+	var caught: Array = region_bake.freshness("park_test", stale_dir)
+	t.check("stale terrain3d_bake.json fails freshness check", not caught.is_empty() and str(caught).contains("bake_json_sha256"), str(caught))
 
 
 # One-row edit: the tube stops cutting a hole. The committed bake goes stale on the park hash;

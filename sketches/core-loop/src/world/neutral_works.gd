@@ -97,11 +97,16 @@ var _player_hits := 0
 var _last_discharge_source := ""
 var _last_warn_seconds := 0.0
 var _slams: Array[Vector3] = []
+var _mesh_cache := {}
+var _pending_visuals: Array[Hauler] = []
+var _entry_skip_frame := -1
 
 
 func build(stage_seed: int, stage: int, map: Variant, config := {}) -> int:
 	teardown()
 	_exiting = false
+	var shared_cache: Variant = config.get("mesh_cache", null)
+	_mesh_cache = shared_cache if shared_cache is Dictionary else {}
 	_terrain = config.get("terrain", null) as Object
 	var h_val: Variant = config.get("height", Callable())
 	_height_fn = h_val if h_val is Callable else Callable()
@@ -127,9 +132,34 @@ func build(stage_seed: int, stage: int, map: Variant, config := {}) -> int:
 			spots.append(explicit_spots[i] as Vector3)
 	else:
 		spots = _pick_park_spots(stage_seed, stage, map)
+	var defer_vis: bool = bool(config.get("defer", false)) and explicit_spots.is_empty() and not _no_visuals
+	if defer_vis:
+		_entry_skip_frame = Engine.get_process_frames() + 2
 	for i in spots.size():
-		_spawn_hauler(i, spots[i])
+		_spawn_hauler(i, spots[i], defer_vis)
 	return _haulers.size()
+
+
+func is_built() -> bool:
+	return _pending_visuals.is_empty()
+
+
+func finish_build() -> void:
+	while not _pending_visuals.is_empty():
+		var h: Hauler = _pending_visuals.pop_front()
+		if h.node != null and is_instance_valid(h.node) and h.core_mat == null and not _no_visuals:
+			h.core_mat = _build_chassis(h.node, h)
+
+
+func _process(_delta: float) -> void:
+	if _pending_visuals.is_empty():
+		return
+	if Engine.get_process_frames() <= _entry_skip_frame:
+		return
+	_entry_skip_frame = -1
+	var h: Hauler = _pending_visuals.pop_front()
+	if h.node != null and is_instance_valid(h.node) and h.core_mat == null and not _no_visuals:
+		h.core_mat = _build_chassis(h.node, h)
 
 
 func set_calm(value: bool) -> void:
@@ -166,6 +196,7 @@ func teardown() -> void:
 		h.visual_bases.clear()
 		h.visual_tilt = Vector3.ZERO
 	_haulers.clear()
+	_pending_visuals.clear()
 	_slams.clear()
 	_cogs_paid = 0
 	_scrap_paid = 0
@@ -175,6 +206,28 @@ func teardown() -> void:
 	_player_hits = 0
 	_last_discharge_source = ""
 	_last_warn_seconds = 0.0
+	_terrain = null
+	_height_fn = Callable()
+	_height_proxy = null
+	_on_harvest = Callable()
+	_on_player_hit = Callable()
+	_on_warn = Callable()
+	_on_discharge = Callable()
+
+
+func prepare_reap() -> void:
+	_pending_visuals.clear()
+	set_process(false)
+	for h in _haulers:
+		if h.sensor != null and is_instance_valid(h.sensor):
+			if h.body_cb.is_valid() and h.sensor.body_entered.is_connected(h.body_cb):
+				h.sensor.body_entered.disconnect(h.body_cb)
+			if h.area_cb.is_valid() and h.sensor.area_entered.is_connected(h.area_cb):
+				h.sensor.area_entered.disconnect(h.area_cb)
+		h.body_cb = Callable()
+		h.area_cb = Callable()
+	_haulers.clear()
+	_slams.clear()
 	_terrain = null
 	_height_fn = Callable()
 	_height_proxy = null
@@ -489,7 +542,7 @@ func _clear_telegraph(h: Hauler) -> void:
 	h.telegraph = null
 
 
-func _spawn_hauler(index: int, at: Vector3) -> void:
+func _spawn_hauler(index: int, at: Vector3, defer_visuals := false) -> void:
 	var h := Hauler.new()
 	h.stencil = STENCILS[index % STENCILS.size()]
 	h.id = "works_hauler_%s" % h.stencil
@@ -505,7 +558,10 @@ func _spawn_hauler(index: int, at: Vector3) -> void:
 	add_child(root_node)
 	root_node.global_position = h.home
 	if not _no_visuals:
-		h.core_mat = _build_chassis(root_node, h)
+		if defer_visuals:
+			_pending_visuals.append(h)
+		else:
+			h.core_mat = _build_chassis(root_node, h)
 	var sensor := Area3D.new()
 	sensor.name = "Sensor"
 	sensor.monitoring = true
@@ -529,21 +585,30 @@ func _spawn_hauler(index: int, at: Vector3) -> void:
 
 
 func _build_chassis(parent: Node3D, h: Hauler) -> StandardMaterial3D:
-	var cast_mat := Palette.solid(Palette.CHARCOAL)
-	cast_mat.metallic = 0.65
-	cast_mat.roughness = 0.45
-	cast_mat.vertex_color_use_as_albedo = true
-	cast_mat.vertex_color_is_srgb = true
-	var steel_mat := Palette.solid(Palette.STEEL)
-	steel_mat.metallic = 0.55
-	steel_mat.roughness = 0.5
-	steel_mat.vertex_color_use_as_albedo = true
-	steel_mat.vertex_color_is_srgb = true
-	var plate_mat := Palette.solid(Palette.LEDGER_CREAM)
-	plate_mat.metallic = 0.08
-	plate_mat.roughness = 0.62
-	plate_mat.vertex_color_use_as_albedo = true
-	plate_mat.vertex_color_is_srgb = true
+	var cast_mat: StandardMaterial3D = _mesh_cache.get("cast_mat", null)
+	if cast_mat == null:
+		cast_mat = Palette.solid(Palette.CHARCOAL)
+		cast_mat.metallic = 0.65
+		cast_mat.roughness = 0.45
+		cast_mat.vertex_color_use_as_albedo = true
+		cast_mat.vertex_color_is_srgb = true
+		_mesh_cache["cast_mat"] = cast_mat
+	var steel_mat: StandardMaterial3D = _mesh_cache.get("steel_mat", null)
+	if steel_mat == null:
+		steel_mat = Palette.solid(Palette.STEEL)
+		steel_mat.metallic = 0.55
+		steel_mat.roughness = 0.5
+		steel_mat.vertex_color_use_as_albedo = true
+		steel_mat.vertex_color_is_srgb = true
+		_mesh_cache["steel_mat"] = steel_mat
+	var plate_mat: StandardMaterial3D = _mesh_cache.get("plate_mat", null)
+	if plate_mat == null:
+		plate_mat = Palette.solid(Palette.LEDGER_CREAM)
+		plate_mat.metallic = 0.08
+		plate_mat.roughness = 0.62
+		plate_mat.vertex_color_use_as_albedo = true
+		plate_mat.vertex_color_is_srgb = true
+		_mesh_cache["plate_mat"] = plate_mat
 	var core_mat := Palette.solid(Palette.ANCIENT, 1.4)
 	core_mat.metallic = 0.15
 	core_mat.roughness = 0.32
@@ -570,7 +635,10 @@ static func _register_visual(parent: Node3D, h: Hauler, label: String, mesh: Arr
 	return part
 
 
-static func _mesh_cast_chassis() -> ArrayMesh:
+func _mesh_cast_chassis() -> ArrayMesh:
+	var cached: ArrayMesh = _mesh_cache.get("cast_chassis", null)
+	if cached != null:
+		return cached
 	var s := _CastSculpt.new()
 	s.chamfered(Vector3(0.0, -0.02, 0.0), Vector3(0.95, 0.44, 1.12), 0.14, Color.WHITE)
 	s.tapered_slab(Vector3(0.0, -0.08, 1.16), Vector2(0.80, 0.16), Vector2(0.64, 0.08), 0.60, Color(0.94, 0.94, 0.94))
@@ -578,10 +646,15 @@ static func _mesh_cast_chassis() -> ArrayMesh:
 	for sx in [-1.0, 1.0]:
 		s.chamfered(Vector3(sx * 0.68, 0.42, -0.22), Vector3(0.22, 0.18, 0.78), 0.07, Color(0.92, 0.92, 0.92))
 	s.chamfered(Vector3(0.0, 0.44, 0.45), Vector3(0.64, 0.08, 0.44), 0.04, Color(0.90, 0.90, 0.90))
-	return s.commit()
+	cached = s.commit()
+	_mesh_cache["cast_chassis"] = cached
+	return cached
 
 
-static func _mesh_bumper() -> ArrayMesh:
+func _mesh_bumper() -> ArrayMesh:
+	var cached: ArrayMesh = _mesh_cache.get("bumper", null)
+	if cached != null:
+		return cached
 	var s := _CastSculpt.new()
 	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(1.06, 0.14, 1.26), 0.06, Color.WHITE)
 	for sz in [-1.0, 1.0]:
@@ -590,10 +663,16 @@ static func _mesh_bumper() -> ArrayMesh:
 		for sz in [-1.0, 1.0]:
 			s.chamfered(Vector3(sx * 0.92, 0.0, sz * 0.78), Vector3(0.22, 0.16, 0.28), 0.06, Color(0.88, 0.88, 0.88))
 			s.oct_prism(Vector3(sx * 0.94, -0.15, sz * 0.78), 0.215, 0.215, 0.30, 0.04, Color(0.66, 0.68, 0.68), 0)
-	return s.commit()
+	cached = s.commit()
+	_mesh_cache["bumper"] = cached
+	return cached
 
 
-static func _mesh_stencil_plate(stencil: String) -> ArrayMesh:
+func _mesh_stencil_plate(stencil: String) -> ArrayMesh:
+	var key := "stencil_" + stencil
+	var cached: ArrayMesh = _mesh_cache.get(key, null)
+	if cached != null:
+		return cached
 	var s := _CastSculpt.new()
 	var ink := Color(0.18, 0.20, 0.19, 1.0)
 	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(0.56, 0.045, 0.36), 0.02, Color.WHITE)
@@ -605,23 +684,35 @@ static func _mesh_stencil_plate(stencil: String) -> ArrayMesh:
 		var x := lerpf(-0.34, 0.34, t)
 		var w := 0.055 if i % 2 == 0 else 0.032
 		s.chamfered(Vector3(x, 0.048, 0.0), Vector3(w, 0.014, 0.11), 0.006, ink)
-	return s.commit()
+	cached = s.commit()
+	_mesh_cache[key] = cached
+	return cached
 
 
-static func _mesh_uranium_core() -> ArrayMesh:
+func _mesh_uranium_core() -> ArrayMesh:
+	var cached: ArrayMesh = _mesh_cache.get("uranium_core", null)
+	if cached != null:
+		return cached
 	var s := _CastSculpt.new()
 	s.oct_prism(Vector3(0.0, -0.20, 0.0), 0.46, 0.42, 0.24, 0.05, Color(0.92, 0.92, 0.92), 1)
 	s.oct_prism(Vector3(0.0, 0.04, 0.0), 0.38, 0.36, 0.30, 0.04, Color.WHITE, 1)
 	s.oct_prism(Vector3(0.0, 0.25, 0.0), 0.40, 0.28, 0.16, 0.04, Color(0.95, 0.95, 0.95), 1)
-	return s.commit()
+	cached = s.commit()
+	_mesh_cache["uranium_core"] = cached
+	return cached
 
 
-static func _mesh_uranium_seam() -> ArrayMesh:
+func _mesh_uranium_seam() -> ArrayMesh:
+	var cached: ArrayMesh = _mesh_cache.get("uranium_seam", null)
+	if cached != null:
+		return cached
 	var s := _CastSculpt.new()
 	for sx in [-1.0, 1.0]:
 		s.chamfered(Vector3(sx * 0.945, 0.06, -0.05), Vector3(0.032, 0.042, 0.84), 0.012, Color.WHITE)
 	s.chamfered(Vector3(0.0, 0.56, -0.78), Vector3(0.46, 0.035, 0.045), 0.012, Color.WHITE)
-	return s.commit()
+	cached = s.commit()
+	_mesh_cache["uranium_seam"] = cached
+	return cached
 
 
 class _CastSculpt extends RefCounted:

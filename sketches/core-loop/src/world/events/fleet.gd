@@ -26,6 +26,8 @@ var cages_dropped := 0
 var lines_cut := 0
 var _sites := {}
 var _plan := {}
+var _pending_plan_items: Array = []
+var _plan_wait := 0
 
 
 static func reset_for_tests() -> void:
@@ -42,7 +44,11 @@ func setup(world_ref) -> void:
 	for row in park.get("event_rows", []):
 		if row.get("family") == "fleet" and _sites.has(row.site):
 			items.append({"id": row.id, "kind": row.kind, "geometry": _footprint(row)})
-	_plan = EventGround.plan_overlays(world, items)
+	if world.terrain.has_method("worker_builds") and world.terrain.worker_builds():
+		_pending_plan_items = items
+		_plan_wait = 1
+	else:
+		_plan = EventGround.plan_overlays(world, items)
 	cave_ins = CaveIns.new()
 	add_child(cave_ins)
 	cave_ins.setup(world)
@@ -389,11 +395,25 @@ func _impact(row: Dictionary, at: Vector3) -> int:
 	return knocked
 
 
+func _process(_delta: float) -> void:
+	if _pending_plan_items.is_empty():
+		return
+	if _plan_wait > 0:
+		_plan_wait -= 1
+		return
+	var items := _pending_plan_items
+	_pending_plan_items = []
+	if world != null and world.terrain != null:
+		_plan = EventGround.plan_overlays(world, items)
+
+
 func _exit_tree() -> void:
 	EventGround.settle_overlays(_plan)
 
 
 func release() -> void:
+	_pending_plan_items.clear()
+	_plan_wait = 0
 	EventGround.settle_overlays(_plan)
 	_plan = {}
 	for id in active.keys():

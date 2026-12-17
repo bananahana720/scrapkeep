@@ -1,6 +1,6 @@
 extends Node3D
 
-const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
 const Crest := preload("res://src/core/crest_mark.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -79,7 +79,10 @@ var _flares: Array = []
 func build(ctx_ref) -> bool:
 	ctx = ctx_ref
 	name = "VictoryLap"
-	crater = ParkRecipes.place(EndingSequence.CRATER_ROW, self)
+	var ending_script := load(ENDING_SEQUENCE_PATH) as Script
+	if ending_script == null:
+		return false
+	crater = ParkRecipes.place(ending_script.get("CRATER_ROW"), self)
 	if crater == null or crater.find_children("Collider", "StaticBody3D", true, false).is_empty():
 		return false
 	captions = _caption_rows()

@@ -208,14 +208,21 @@ func _game() -> void:
 		if index < 0:
 			continue
 		game.flow.enter_stage(index + 1, Vector3.ZERO, false)
+		var waited := 0
+		while waited < 600 and not game.world.activities.is_built():
+			await process_frame
+			waited += 1
 		await physics_frame
 		await physics_frame
 		_run_seed_moves(game, map_id)
 		_every_spot_flat(game, map_id)
 		var want_seed := hash([game.ctx.rng.seed, game.run.run_seed, "field_finds"])
 		var finds: Array = game.world.activities.sites.filter(func(s): return is_instance_valid(s) and s.has_meta("find"))
+		var got := finds.map(func(s): return String(s.get_meta("find")))
 		var want := Secrets.find_sites(map_id, want_seed).map(func(s): return String(s["find"]))
-		_t.eq("fresh: %s builds its two finds" % map_id, finds.map(func(s): return String(s.get_meta("find"))), want)
+		got.sort()
+		want.sort()
+		_t.eq("fresh: %s builds its two finds" % map_id, got, want)
 		for s in finds:
 			var id := String(s.get_meta("find"))
 			var f: Dictionary = Secrets.FINDS[id]
@@ -262,6 +269,10 @@ func _game() -> void:
 	for world in [1, 2, 3]:
 		game.codex.mark_known("patch.rogue.w%d" % world)
 		game.flow.enter_stage(2 * world - 1, Vector3.ZERO, false)
+		var waited_w := 0
+		while waited_w < 600 and not game.world.activities.is_built():
+			await process_frame
+			waited_w += 1
 		await physics_frame
 		var wire := "patch.wire.w%d" % world
 		var sites: Array = game.world.activities.sites.filter(func(s): return s.row_id == wire)

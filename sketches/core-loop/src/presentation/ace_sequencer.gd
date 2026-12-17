@@ -36,7 +36,9 @@ const SHELF_CLIPS := ["calm", "travel"]
 class Voice:
 	var stem := ""
 	var section_name := ""
+	var stream: AudioStreamOggVorbis
 	var pb: AudioStreamPlayback
+	var start_pos := 0
 	var pos := 0
 	var exit := 0
 	var count := 0
@@ -46,6 +48,7 @@ class Voice:
 	var target := 0.0
 	var step := 0.0
 	var lp := PackedFloat64Array()
+	var lp_hz := 0.0
 	var z := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0])
 	var wet := 0.0
 	var wet_target := 0.0
@@ -53,6 +56,7 @@ class Voice:
 	var pump_depth := 0.0
 	var pump_target := 0.0
 	var pump_step := 0.0
+	var effective_gain := 0.0
 	var cleared := false
 
 
@@ -64,6 +68,8 @@ class Shot:
 	var env := 1.0
 	var env_target := 1.0
 	var env_step := 0.0
+	var triggered := false
+	var effective_gain := 0.0
 
 
 var manifest := {}
@@ -137,6 +143,7 @@ var duck_until := 0
 var pause_gain := 1.0
 var pause_level := 1.0
 var _serial := 0
+var native_mode := false
 
 
 static func resolve_manifest(manifest_path: String, sidecar_dir := "") -> String:
@@ -478,6 +485,7 @@ func _sweep_to(depth: float, frames: int) -> void:
 		var want := depth if reach else 0.0
 		if want > 0.0 and v.wet <= 0.0 and v.wet_target <= 0.0:
 			v.lp = lowpass_coeffs(SWEEP_HZ)
+			v.lp_hz = SWEEP_HZ
 			v.z = PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0])
 		v.wet_target = want
 		v.wet_step = maxf(absf(want - v.wet), 0.000001) / maxf(frames, 1)
@@ -792,6 +800,118 @@ func render(n: int) -> PackedVector2Array:
 	return out
 
 
+func step_native(n: int) -> void:
+	var t0 := Time.get_ticks_usec()
+	var done := 0
+	while done < n:
+		while not actions.is_empty() and int(actions[0]["at"]) <= clock:
+			_run(actions.pop_front())
+		var span := n - done
+		if not actions.is_empty():
+			span = mini(span, int(actions[0]["at"]) - clock)
+		var ended: Voice = null
+		var faded: Voice = null
+		var pump_on := false
+		for list in [voices, fading]:
+			for v: Voice in list:
+				if not v.loop:
+					var left := v.exit - v.pos
+					if left <= 0:
+						if list == voices:
+							ended = v
+						else:
+							faded = v
+					span = mini(span, left)
+				if v.gain != v.target:
+					span = mini(span, maxi(1, int(ceil(absf(v.target - v.gain) / v.step - 0.001))))
+				if v.wet != v.wet_target:
+					span = mini(span, maxi(1, int(ceil(absf(v.wet_target - v.wet) / v.wet_step - 0.001))))
+				if v.pump_depth > 0.0 or v.pump_target > 0.0:
+					pump_on = true
+					if v.pump_depth != v.pump_target:
+						span = mini(span, maxi(1, int(ceil(absf(v.pump_target - v.pump_depth) / v.pump_step - 0.001))))
+		if faded != null:
+			fading.erase(faded)
+			continue
+		if ended != null:
+			misses += 1
+			events_log.append(["miss", clock, ended.stem])
+			voices.erase(ended)
+			continue
+		if pump_on and grid_beat > 0:
+			var k0 := posmod(clock - origin, grid_beat)
+			span = mini(span, DeckMoves.next_pump_breakpoint(k0, grid_beat) - k0)
+		if not shots.is_empty():
+			var dead_shot: Shot = null
+			for s: Shot in shots:
+				if s.at > clock:
+					span = mini(span, s.at - clock)
+				else:
+					var sleft := s.at + s.pcm.size() - clock
+					if sleft <= 0 or (s.env <= 0.0 and s.env_target <= 0.0):
+						dead_shot = s
+						break
+					span = mini(span, sleft)
+					if s.env != s.env_target:
+						span = mini(span, maxi(1, int(ceil(absf(s.env_target - s.env) / s.env_step - 0.001))))
+			if dead_shot != null:
+				shots.erase(dead_shot)
+				continue
+		_step_mix_native(span)
+		done += span
+		clock += span
+	for fi in range(fading.size() - 1, -1, -1):
+		var fv: Voice = fading[fi]
+		if fv.gain <= 0.0 and fv.target <= 0.0:
+			fading.remove_at(fi)
+	for si in range(shots.size() - 1, -1, -1):
+		var fs: Shot = shots[si]
+		if clock >= fs.at + fs.pcm.size() or (fs.env <= 0.0 and fs.env_target <= 0.0):
+			shots.remove_at(si)
+	render_usec += Time.get_ticks_usec() - t0
+	rendered += n
+
+
+func _step_mix_native(span: int) -> void:
+	if clock >= duck_until:
+		duck_target = 1.0
+	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
+	pause_level = move_toward(pause_level, pause_gain, span / PAUSE_RAMP)
+	var l1 := level * duck_level * pause_level
+	var pump_on := _has_active_pump() and grid_beat > 0
+	var pump_s1 := 0.0
+	if pump_on:
+		var k0 := posmod(clock - origin, grid_beat)
+		pump_s1 = DeckMoves.pump_share(k0 + span, grid_beat)
+	for list in [voices, fading]:
+		for v: Voice in list:
+			v.pos += span
+			if v.loop and v.pos >= v.count:
+				v.pos = v.loop_offset + (v.pos - v.count)
+			v.gain = move_toward(v.gain, v.target, v.step * span)
+			if absf(v.gain - v.target) < 1e-9:
+				v.gain = v.target
+			v.wet = move_toward(v.wet, v.wet_target, v.wet_step * span)
+			if pump_on and v.pump_depth != v.pump_target:
+				v.pump_depth = move_toward(v.pump_depth, v.pump_target, v.pump_step * span)
+				if absf(v.pump_depth - v.pump_target) < 1e-9:
+					v.pump_depth = v.pump_target
+			if (not solo.is_empty() and not v.stem in solo) or v.gain <= 0.00001:
+				v.effective_gain = 0.0
+			elif pump_on and v.pump_depth > 0.0:
+				v.effective_gain = v.gain * l1 * (1.0 - v.pump_depth * pump_s1)
+			else:
+				v.effective_gain = v.gain * l1
+	for s: Shot in shots:
+		if s.at > clock:
+			continue
+		if s.env != s.env_target:
+			s.env = move_toward(s.env, s.env_target, s.env_step * span)
+			if absf(s.env - s.env_target) < 1e-9:
+				s.env = s.env_target
+		s.effective_gain = s.gain * s.env * l1
+
+
 func _mix(at: int, span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
@@ -1078,11 +1198,14 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 	var pd := pump_depth_for(stem, name)
 	v.pump_depth = pd
 	v.pump_target = pd
-	v.pb = streams[clip["paths"][stem]].instantiate_playback()
-	v.pb.start((from + 0.5) / RATE)
-	var lead := v.pb.mix_audio(rate_scale, LEAD_IN)
-	if lead.size() != LEAD_IN:
-		short_reads += 1
+	v.stream = streams[clip["paths"][stem]]
+	v.start_pos = maxi(from, 0)
+	if not native_mode:
+		v.pb = v.stream.instantiate_playback()
+		v.pb.start((from + 0.5) / RATE)
+		var lead := v.pb.mix_audio(rate_scale, LEAD_IN)
+		if lead.size() != LEAD_IN:
+			short_reads += 1
 	v.pos = from
 	v.exit = int(clip["exit"])
 	v.count = int(clip["sample_count"])
@@ -1092,6 +1215,7 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 	var hz = gains.get("lowpass_hz")
 	if hz != null:
 		v.lp = lowpass_coeffs(float(hz))
+		v.lp_hz = float(hz)
 		v.wet = 1.0
 		v.wet_target = 1.0
 		v.wet_step = 1.0
@@ -1101,6 +1225,7 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 		v.step = 1.0
 	else:
 		_ramp_to(v, g, ramp)
+	v.effective_gain = v.gain * level * duck_level * pause_level
 	opened += 1
 	open_usec += Time.get_ticks_usec() - began
 	return v
@@ -1128,6 +1253,7 @@ func _retarget(frames: int) -> void:
 		if hz != null:
 			if v.lp.is_empty() or v.wet_target == 0.0:
 				v.lp = lowpass_coeffs(float(hz))
+				v.lp_hz = float(hz)
 				v.z = PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0])
 				v.wet = 0.0
 			want = 1.0

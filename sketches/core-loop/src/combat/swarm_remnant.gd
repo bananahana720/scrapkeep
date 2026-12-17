@@ -272,6 +272,40 @@ func _hover(delta: float, desired: Vector3) -> void:
 	_apply_hover(delta, horizontal, ground)
 
 
+func soa_swarm_state() -> int:
+	return _wing_state
+
+
+func soa_swarm_flight() -> Vector3:
+	return _flight
+
+
+func soa_apply_swarm_flight(flight_v: Vector3, ws: int) -> void:
+	_flight = flight_v
+	_wing_state = ws
+
+
+func soa_finish_swarm_scatter_fast(slot_tick: int, elapsed: float, move_dt: float, is_far: bool) -> void:
+	if _dead or _hitstop_frozen:
+		return
+	_flush_soa_clocks()
+	_lod_last_step_tick = slot_tick
+	_lod_manual_frame = slot_tick
+	if not is_far:
+		_lod_pending_dt += elapsed
+	_bait_clock += elapsed
+	if _soaked_left > 0.0:
+		_soaked_left = maxf(0.0, _soaked_left - elapsed)
+	if _flash > 0.0:
+		_fade_hit(elapsed)
+	var desired := _batch_stride(move_dt, _in_play())
+	var pos := position if _flat_parent else global_position
+	var nx := pos.x + desired.x * move_dt
+	var nz := pos.z + desired.z * move_dt
+	var ground: float = terrain.height(nx, nz) if terrain != null else pos.y - HOVER
+	_apply_hover(move_dt, desired, ground)
+
+
 func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
 	var dt := _lod_motion_dt
 	_lod_motion_dt = 0.0

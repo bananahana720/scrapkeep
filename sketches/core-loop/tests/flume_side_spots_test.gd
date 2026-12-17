@@ -92,6 +92,13 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var devices = game.world.contraptions.get(stage)
+	for _i in 240:
+		var dev_done: bool = devices != null and devices.is_built()
+		var act_done: bool = game.world.activities.is_built()
+		if dev_done and act_done:
+			break
+		await process_frame
+		devices = game.world.contraptions.get(stage)
 	if not _t.check("the flume's contraptions are built", devices != null):
 		quit(_t.verdict())
 		return

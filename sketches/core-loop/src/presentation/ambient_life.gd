@@ -1,5 +1,7 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
 const AmbientPool := preload("res://src/presentation/ambient_pool.gd")
@@ -26,6 +28,7 @@ const SLOPE_STEP_M := 1.0
 const COVER_REACH_M := 40.0
 const COVER_DY_M := 0.5
 const PLAN_AFTER_STEPS := 2
+const PLAN_BUDGET_USEC := 1500
 
 var ctx
 var map_id := ""
@@ -35,6 +38,7 @@ var _free := {}
 var _worn := {}
 var _alive := 0
 var _scenes := {}
+var _loading_scenes := {}
 var models := {}
 var _streams := {}
 var _active := true
@@ -48,6 +52,7 @@ var _loop_now := {}
 var _fade_now := {}
 var _plan_stage := -1
 var _plan_wait := 0
+var _last_plan_frame := -1
 var _planner: AmbientHomes.Planner
 var _last_player_speed := 0.0
 var _startle_pulse := {}
@@ -130,11 +135,17 @@ func _stage_entered(stage: int, _retry: bool) -> void:
 	pool = null
 	_plan_stage = stage
 	_plan_wait = PLAN_AFTER_STEPS
+	_last_plan_frame = Engine.get_process_frames() + 2
 
 
 func _physics_process(_delta: float) -> void:
 	if _plan_stage < 0 or not is_inside_tree():
 		return
+	if _threaded_mode():
+		var frame := Engine.get_process_frames()
+		if frame <= _last_plan_frame:
+			return
+		_last_plan_frame = frame
 	if _plan_wait > 0:
 		_plan_wait -= 1
 		if _plan_wait > 0:
@@ -143,11 +154,35 @@ func _physics_process(_delta: float) -> void:
 		if _planner == null:
 			_plan_stage = -1
 			return
-	if _planner != null and not _planner.step():
-		var homes := _planner.homes
-		_planner = null
-		_plan_stage = -1
-		_finish_plan(homes)
+	if _planner != null:
+		var budget := PLAN_BUDGET_USEC if _threaded_mode() else -1
+		if not _planner.step(budget):
+			var homes := _planner.homes
+			_planner = null
+			_plan_stage = -1
+			_finish_plan(homes)
+
+
+func _threaded_mode() -> bool:
+	return ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
+
+
+func _poll_scene_loads() -> void:
+	for kind in _loading_scenes.keys():
+		var path := String(_loading_scenes[kind])
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_scenes[kind] = ResourceLoader.load_threaded_get(path)
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loading_scenes.erase(kind)
+
+
+func _settle_scene_loads() -> void:
+	for kind in _loading_scenes.keys():
+		var path := String(_loading_scenes[kind])
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_scenes[kind] = ResourceLoader.load_threaded_get(path)
+	_loading_scenes.clear()
 
 
 func _cancel_plan() -> void:
@@ -158,6 +193,8 @@ func _cancel_plan() -> void:
 
 func _exit_tree() -> void:
 	_cancel_plan()
+	_settle_scene_loads()
+	StageReaper.flush(self)
 
 
 func _clear_stage(_reason: String) -> void:
@@ -191,8 +228,12 @@ func _begin_plan(stage: int) -> AmbientHomes.Planner:
 		return null
 	var kinds := []
 	for id in AmbientKinds.for_park(map_id):
-		if models.has(id) or ResourceLoader.exists(AmbientKinds.row(id)["model"]):
+		var mpath := String(AmbientKinds.row(id)["model"])
+		if models.has(id) or ResourceLoader.exists(mpath):
 			kinds.append(id)
+			if _threaded_mode() and not AppShell.headless() and not models.has(id) and not _scenes.has(id) and not _loading_scenes.has(id):
+				if ResourceLoader.load_threaded_request(mpath) == OK:
+					_loading_scenes[id] = mpath
 	if kinds.is_empty():
 		return null
 	_ground = ctx.terrain.ground_callable(stage)
@@ -245,6 +286,8 @@ func _roof_above(at: Vector2) -> float:
 
 
 func _process(delta: float) -> void:
+	if not _loading_scenes.is_empty():
+		_poll_scene_loads()
 	var hiding: bool = _latched or ctx.flow.boss_active
 	visible = _active and ctx.flow.in_play() and not (hiding and (pool == null or pool.drawn().is_empty()))
 	if pool == null or not visible:
@@ -438,12 +481,15 @@ func _evict_other(kind: String) -> bool:
 
 func _release_all() -> void:
 	_worn.clear()
-	for kind in _free:
-		for node: Node3D in _free[kind]:
-			node.free()
 	_free.clear()
+	var dying: Array = []
 	for child in get_children():
-		if not child is AudioStreamPlayer3D:
+		if not child is AudioStreamPlayer3D and child.name != StageReaper.HOLDER_NAME:
+			dying.append(child)
+	if _threaded_mode() and is_inside_tree():
+		StageReaper.take(self, dying, 1000)
+	else:
+		for child in dying:
 			child.free()
 	_alive = 0
 	_loop_now.clear()
@@ -455,7 +501,14 @@ func _release_all() -> void:
 func _make(kind: String) -> Node3D:
 	var path: String = AmbientKinds.row(kind)["model"]
 	if not _scenes.has(kind):
-		_scenes[kind] = models.get(kind, load(path) if ResourceLoader.exists(path) else null)
+		if _loading_scenes.has(kind):
+			var status := ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return null
+			_loading_scenes.erase(kind)
+			_scenes[kind] = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+		else:
+			_scenes[kind] = models.get(kind, load(path) if ResourceLoader.exists(path) else null)
 	var scene: PackedScene = _scenes[kind]
 	if scene == null:
 		return null

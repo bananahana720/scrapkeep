@@ -64,7 +64,11 @@ const FLANK_AHEAD_S := 1.6
 const FLANK_SIDE := 5.0
 const FLANK_CALL_S := 1.1
 
-var state := State.CHASE
+var state := State.CHASE:
+	set(v):
+		if state != v:
+			state = v
+			soa_dirty = true
 var lunges := 0
 var vaults := 0
 var air_parries := 0

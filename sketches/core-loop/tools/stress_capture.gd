@@ -536,7 +536,7 @@ func _counts() -> Dictionary:
 		for s in vfx._sparkles:
 			if s.emitting:
 				sparkles += 1
-		trail = vfx._trail_points.size()
+		trail = vfx._route._points.size()
 		lines = vfx._streaks.size()
 		for kind in vfx.spawned:
 			var d: int = int(vfx.spawned[kind]) - int(_spawned_at_start.get(kind, 0))

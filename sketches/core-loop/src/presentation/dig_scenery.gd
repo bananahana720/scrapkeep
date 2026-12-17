@@ -52,9 +52,14 @@ var _fx: DigFx
 var _cart_bodies: Array[Transform3D] = []
 
 
-static func hook(ctx) -> void:
-	ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
+static func hook(ctx, connect_stage_entered := true) -> void:
+	if connect_stage_entered:
+		ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
 	ctx.terrain.stage_built.connect(_on_stage_built_weak.bind(weakref(ctx)))
+
+
+static func on_stage_entered(stage: int, retry: bool, ctx) -> void:
+	_on_stage_entered(stage, retry, ctx)
 
 
 static func _on_stage_built_weak(stage: int, ctx_ref: WeakRef) -> void:

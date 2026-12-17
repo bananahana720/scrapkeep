@@ -1,5 +1,6 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -84,11 +85,81 @@ const LANDMARK_MODELS := {
 
 static var _landmark_scenes := {}
 static var _landmark_mats := {}
+static var _skin_scenes := {}
+static var _loading_glbs: Array[String] = []
 
 
 static func reset_for_tests() -> void:
+	settle_loads()
+	_loading_glbs.clear()
 	_landmark_scenes.clear()
 	_landmark_mats.clear()
+	_skin_scenes.clear()
+
+
+static func settle_loads() -> void:
+	for path: String in _loading_glbs:
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+			if loaded != null:
+				_store_loaded_glb(path, loaded)
+	_loading_glbs.clear()
+
+
+static func _request_glb(path: String) -> void:
+	if AppShell.headless() or path.is_empty() or _skin_scenes.has(path) or _loading_glbs.has(path):
+		return
+	for lid in LANDMARK_MODELS:
+		if LANDMARK_MODELS[lid] == path and _landmark_scenes.has(lid):
+			return
+	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		_loading_glbs.append(path)
+
+
+static func _poll_glbs() -> void:
+	for path: String in _loading_glbs.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+			if loaded != null:
+				_store_loaded_glb(path, loaded)
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loading_glbs.erase(path)
+
+
+static func _store_loaded_glb(path: String, packed: PackedScene) -> void:
+	_skin_scenes[path] = packed
+	for lid in LANDMARK_MODELS:
+		if LANDMARK_MODELS[lid] == path:
+			_landmark_scenes[lid] = packed
+
+
+static func _spec_glb_paths(spec: Dictionary) -> Array[String]:
+	var paths: Array[String] = []
+	match String(spec.get("kind", "")):
+		"sluice_valve":
+			paths.append(LANDMARK_MODELS["sluice_gauge_tower"])
+			paths.append(SKIN_DIR + "gauge.glb")
+			paths.append(SKIN_DIR + "gauge_detail1.glb")
+			paths.append(SKIN_DIR + "gauge_detail2.glb")
+		"cinder":
+			paths.append(LANDMARK_MODELS["dig_bore_thumper"])
+		"thermal":
+			paths.append(LANDMARK_MODELS["highdraft_wind_pylon"])
+		"valve":
+			paths.append(DOOR_MODEL)
+		"barge", "lift", "launcher":
+			var kind := String(spec.get("kind", ""))
+			var recipe := "barge" if kind == "barge" else ("lift_platform" if kind == "lift" else String(STYLE_RECIPE.get(String(spec.get("style", "")), "")))
+			var row: Dictionary = SKINS.get(recipe, {})
+			for group in ["base", "shells", "arm"]:
+				for file: String in row.get(group, []):
+					paths.append(SKIN_DIR + file + ".glb")
+			var g_row: Dictionary = SKINS.get("gauge", {})
+			for group in ["base", "shells"]:
+				for file: String in g_row.get(group, []):
+					paths.append(SKIN_DIR + file + ".glb")
+	return paths
 
 
 static func _styled_solid(color: Color, emit := 0.0) -> StandardMaterial3D:
@@ -110,7 +181,11 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
 	if not _landmark_scenes.has(landmark_id):
-		_landmark_scenes[landmark_id] = ResourceLoader.load(path) as PackedScene
+		if _loading_glbs.has(path):
+			_loading_glbs.erase(path)
+			_landmark_scenes[landmark_id] = ResourceLoader.load_threaded_get(path) as PackedScene
+		else:
+			_landmark_scenes[landmark_id] = ResourceLoader.load(path) as PackedScene
 	var packed: PackedScene = _landmark_scenes.get(landmark_id)
 	if packed == null:
 		return null
@@ -182,6 +257,8 @@ const CABLE_LAND_CLEAR := 1.05
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
+signal item_built(kind: String, item: Dictionary)
+
 var cables: Array[Dictionary] = []
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
@@ -210,6 +287,32 @@ var _steam_mat: Material
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
+var _glaze_job: Dictionary = {}
+var _activated := false
+
+const GLAZE_SLICE_USEC := 2000
+
+
+static func _spec_pos_xz(spec: Dictionary) -> Vector2:
+	if spec.has("at"):
+		var a = spec["at"]
+		if a is Vector2:
+			return a
+		if a is Vector3:
+			return Vector2(a.x, a.z)
+	if spec.has("from"):
+		var f = spec["from"]
+		if f is Vector2:
+			return f
+		if f is Vector3:
+			return Vector2(f.x, f.z)
+	if spec.has("lane") and spec["lane"] is Dictionary:
+		var lf = spec["lane"].get("from", Vector2.ZERO)
+		if lf is Vector2:
+			return lf
+		if lf is Vector3:
+			return Vector2(lf.x, lf.z)
+	return Vector2.ZERO
 
 
 func _init() -> void:
@@ -225,12 +328,13 @@ func setup(map_ref, ground_ref: Callable, cruise_speed: float, g: float) -> void
 	finish()
 
 
-func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float) -> void:
+func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_xz := Vector2.INF) -> void:
 	map = map_ref
 	ground = ground_ref
 	cruise = cruise_speed
 	gravity = g
 	name = "Contraptions"
+	_activated = false
 	_gauge_mat = _styled_solid(Palette.SAND)
 	_needle_mat = _styled_solid(Palette.CHARCOAL)
 	_rust_mat = _styled_solid(Palette.RUST)
@@ -239,44 +343,163 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float) -> void
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.55), 2.0)
 	_unbuilt = map.contraptions.duplicate()
+	if spawn_xz.is_finite():
+		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return _spec_pos_xz(a).distance_squared_to(spawn_xz) < _spec_pos_xz(b).distance_squared_to(spawn_xz))
+	if not AppShell.headless():
+		for spec in _unbuilt:
+			for path in _spec_glb_paths(spec):
+				_request_glb(path)
 
 
 func unbuilt() -> bool:
-	return not _unbuilt.is_empty()
+	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
+
+
+func is_built() -> bool:
+	return _unbuilt.is_empty() and _glaze_job.is_empty()
+
+
+func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
+	var r2 := radius_m * radius_m
+	var remain: Array = []
+	for spec in _unbuilt:
+		if _spec_pos_xz(spec).distance_squared_to(spawn_xz) <= r2:
+			_build_spec(spec, false)
+		else:
+			remain.append(spec)
+	_unbuilt = remain
+	_setup_caches()
+	reset()
+	_activated = true
+
+
+func next_ready() -> bool:
+	if not _glaze_job.is_empty():
+		return true
+	if _unbuilt.is_empty() or _loading_glbs.is_empty():
+		return true
+	_poll_glbs()
+	for path in _spec_glb_paths(_unbuilt[0]):
+		if _loading_glbs.has(path):
+			return false
+	return true
 
 
 func build_next() -> void:
+	if not _glaze_job.is_empty():
+		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC)
+		return
 	if _unbuilt.is_empty():
 		return
 	var spec: Dictionary = _unbuilt.pop_front()
+	var kind := String(spec["kind"])
+	var built := _build_spec(spec, true)
+	if _activated and not built.is_empty():
+		_reset_built_item(kind, built)
+	if not built.is_empty():
+		item_built.emit(kind, built)
+
+
+func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
+	var item := {}
 	match spec["kind"]:
 		"barge":
-			barges.append(_build_barge(spec))
+			item = _build_barge(spec)
+			barges.append(item)
 		"lift":
-			lifts.append(_build_lift(spec))
+			item = _build_lift(spec)
+			lifts.append(item)
 		"launcher":
-			launchers.append(_build_launcher(spec))
+			item = _build_launcher(spec)
+			launchers.append(item)
 		"cable":
-			cables.append(_build_cable(spec))
+			item = _build_cable(spec)
+			cables.append(item)
 		"valve":
-			valves.append(_build_valve(spec))
+			item = _build_valve(spec)
+			valves.append(item)
 		"sluice_valve":
-			sluice_valves.append(_build_sluice_valve(spec))
+			item = _build_sluice_valve(spec)
+			sluice_valves.append(item)
 		"cracked_wall":
-			walls.append(_build_wall(spec))
+			item = _build_wall(spec)
+			walls.append(item)
 		"thermal":
-			thermals.append(_build_thermal(spec))
+			item = _build_thermal(spec)
+			thermals.append(item)
 		"cinder":
-			cinders.append(_build_cinder(spec))
+			item = _build_cinder(spec)
+			cinders.append(item)
 		"glaze":
-			glazes.append(_build_glaze(spec))
+			item = _build_glaze(spec, incremental)
+			glazes.append(item)
+	return item
+
+
+func _reset_built_item(kind: String, d: Dictionary) -> void:
+	match kind:
+		"barge":
+			d["time"] = d["spec"]["offset"]
+			d["last"] = Vector3.INF
+			d["velocity"] = Vector3.ZERO
+			_place_barge(d, Vector3.INF)
+		"lift":
+			d["cycle"] = SteamCycle.new(SteamCycle.PERIODIC, d["spec"]["charge"], d["spec"]["offset"])
+			d["cycle"].rise = d["spec"].get("rise_seconds", 0.85)
+			_place_lift(d)
+		"launcher":
+			d["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, d["spec"]["charge"], 0.0)
+		"cable":
+			d["rest"] = 0.0
+		"valve":
+			d["open"] = false
+			d["sink"] = 0.0
+			d["spin"] = 0.0
+			d["door"].position = d["door_home"]
+			d["wheel"].rotation.z = 0.0
+			var bmat: StandardMaterial3D = d.get("beacon_mat")
+			if bmat != null:
+				bmat.albedo_color = Palette.AMBER
+			if d["plume"] != null:
+				d["plume"].visible = false
+			if d["spec"].has("cache"):
+				if _cache_rules == null:
+					_setup_caches()
+				elif d["spec"].has("codex"):
+					_cache_rules.ctx.codex.declare(d["spec"]["codex"])
+				_seal_cache(d)
+		"sluice_valve":
+			_reset_sluice_valve(d)
+			_register_sluice_device(d)
+		"cracked_wall":
+			d["broken"] = false
+			d["body"].position = d["home"]
+			d["body"].visible = true
+			if sealed_wall(d["spec"]):
+				if _cache_rules == null:
+					_setup_caches()
+				elif d["spec"].has("codex"):
+					_cache_rules.ctx.codex.declare(d["spec"]["codex"])
+				_seal_cache(d)
 
 
 func finish() -> void:
-	while unbuilt():
-		build_next()
-	_setup_caches()
-	reset()
+	settle_loads()
+	if not _glaze_job.is_empty():
+		_step_glaze_job(-1)
+	while not _unbuilt.is_empty():
+		var spec: Dictionary = _unbuilt.pop_front()
+		var built := _build_spec(spec, false)
+		if _activated and not built.is_empty():
+			_reset_built_item(String(spec["kind"]), built)
+	if not _glaze_job.is_empty():
+		_step_glaze_job(-1)
+	if _cache_rules == null:
+		_setup_caches()
+	if not _activated:
+		reset()
+		_activated = true
 
 
 func _sealed() -> Array:
@@ -353,13 +576,19 @@ func reset() -> void:
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
 
+static func _base_map(m):
+	while m != null and "source" in m and m.source != null:
+		m = m.source
+	return m
+
+
 func _seal_cache(d: Dictionary) -> void:
 	if _cache_rules == null:
 		return
 	if is_instance_valid(d.get("cache_site")):
 		d["cache_site"].free()
 	d.erase("cache_site")
-	if _cache_rules.ctx.terrain.map() != map:
+	if _base_map(_cache_rules.ctx.terrain.map()) != _base_map(map):
 		return
 	var cache: Dictionary = d["spec"]["cache"]
 	var room := {}
@@ -600,13 +829,16 @@ func _build_cinder(spec: Dictionary) -> Dictionary:
 	return {"spec": spec, "strips": strips}
 
 
-func _build_glaze(spec: Dictionary) -> Dictionary:
+func _build_glaze(spec: Dictionary, incremental := false) -> Dictionary:
 	var strips := []
 	for s: Array in spec["strips"]:
 		var yaw := deg_to_rad(float(s[2]))
 		strips.append({"centre": Vector2(float(s[0]), float(s[1])), "along": Vector2(sin(yaw), cos(yaw)), "half": float(s[3]) * 0.5, "inner": float(s[4]), "outer": float(s[5])})
-	if bool(spec.get("sheen", false)):
-		_glaze_sheen(strips)
+	if bool(spec.get("sheen", false)) and not strips.is_empty():
+		if not _glaze_job.is_empty():
+			_step_glaze_job(-1)
+		_start_glaze_sheen(strips)
+		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC if incremental else -1)
 	return {"spec": spec, "strips": strips}
 
 
@@ -615,45 +847,121 @@ const SHEEN_ACROSS_M := 2.0
 const SHEEN_LIFT := 0.06
 
 
-func _glaze_sheen(strips: Array) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = Palette.painted_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 3.2
-	mat.roughness = 0.25
-	mat.metallic_specular = 0.6
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(mat)
-	for strip: Dictionary in strips:
+func _start_glaze_sheen(strips: Array) -> void:
+	_glaze_job = {
+		"strips": strips,
+		"strip_idx": 0,
+		"side_idx": 0,
+		"row_idx": 0,
+		"prev_row": PackedVector3Array(),
+		"verts": PackedVector3Array(),
+		"normals": PackedVector3Array(),
+		"colors": PackedColorArray(),
+	}
+
+
+func _sample_glaze_row(strip: Dictionary, along: Vector2, side: Vector2, half: float, rows: int, cols: int, sign_v: float, r: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(cols + 1)
+	var u: float = -half + half * 2.0 * float(r) / float(rows)
+	var inner: float = float(strip["inner"])
+	var outer: float = float(strip["outer"])
+	var centre: Vector2 = strip["centre"]
+	var base_p: Vector2 = centre + along * u
+	for c in cols + 1:
+		var v: float = lerpf(inner, outer, float(c) / float(cols)) * sign_v
+		var p: Vector2 = base_p + side * v
+		out[c] = (ground.call(p.x, p.y, 0.0) as Vector3) + Vector3.UP * SHEEN_LIFT
+	return out
+
+
+func _step_glaze_job(deadline: int) -> void:
+	if _glaze_job.is_empty():
+		return
+	var strips: Array = _glaze_job["strips"]
+	var verts: PackedVector3Array = _glaze_job["verts"]
+	var normals: PackedVector3Array = _glaze_job["normals"]
+	var colors: PackedColorArray = _glaze_job["colors"]
+	var light_col := Palette.VERDIGRIS.lightened(0.35)
+	var dark_col := Palette.VERDIGRIS
+	while int(_glaze_job["strip_idx"]) < strips.size():
+		var strip: Dictionary = strips[int(_glaze_job["strip_idx"])]
 		var along: Vector2 = strip["along"]
 		var side := Vector2(along.y, -along.x)
 		var half: float = strip["half"]
 		var rows := maxi(1, ceili(half * 2.0 / SHEEN_STEP_M))
 		var cols := maxi(1, ceili((float(strip["outer"]) - float(strip["inner"])) / SHEEN_ACROSS_M))
-		for sign_v: float in [-1.0, 1.0]:
-			for r in rows:
+		while int(_glaze_job["side_idx"]) < 2:
+			var sign_v: float = -1.0 if int(_glaze_job["side_idx"]) == 0 else 1.0
+			var prev_row: PackedVector3Array = _glaze_job["prev_row"]
+			var r: int = int(_glaze_job["row_idx"])
+			if prev_row.is_empty():
+				prev_row = _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r)
+				_glaze_job["prev_row"] = prev_row
+			while r < rows:
+				var curr_row := _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r + 1)
+				var col := light_col if r % 2 == 0 else dark_col
 				for c in cols:
-					var quad: Array[Vector3] = []
-					for corner: Vector2 in [Vector2(r, c), Vector2(r + 1, c), Vector2(r + 1, c + 1), Vector2(r, c + 1)]:
-						var u: float = -half + half * 2.0 * corner.x / rows
-						var v: float = lerpf(float(strip["inner"]), float(strip["outer"]), corner.y / cols) * sign_v
-						var p: Vector2 = strip["centre"] + along * u + side * v
-						quad.append((ground.call(p.x, p.y, 0.0) as Vector3) + Vector3.UP * SHEEN_LIFT)
-					st.set_color(Palette.VERDIGRIS.lightened(0.35) if r % 2 == 0 else Palette.VERDIGRIS)
-					for tri: Array in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]:
-						if (tri[1] - tri[0]).cross(tri[2] - tri[0]).y > 0.0:
-							tri = [tri[0], tri[2], tri[1]]
-						for p3: Vector3 in tri:
-							st.add_vertex(p3)
-	st.generate_normals()
+					var q0 := prev_row[c]
+					var q1 := curr_row[c]
+					var q2 := curr_row[c + 1]
+					var q3 := prev_row[c + 1]
+					for tri_idx in 2:
+						var a := q0
+						var b := q1 if tri_idx == 0 else q2
+						var d := q2 if tri_idx == 0 else q3
+						var cross := (b - a).cross(d - a)
+						if cross.y > 0.0:
+							var tmp := b
+							b = d
+							d = tmp
+							cross = -cross
+						var n := (-cross).normalized()
+						verts.append(a)
+						verts.append(b)
+						verts.append(d)
+						normals.append(n)
+						normals.append(n)
+						normals.append(n)
+						colors.append(col)
+						colors.append(col)
+						colors.append(col)
+				prev_row = curr_row
+				r += 1
+				_glaze_job["row_idx"] = r
+				_glaze_job["prev_row"] = prev_row
+				if deadline >= 0 and Time.get_ticks_usec() >= deadline:
+					_glaze_job["verts"] = verts
+					_glaze_job["normals"] = normals
+					_glaze_job["colors"] = colors
+					return
+			_glaze_job["side_idx"] = int(_glaze_job["side_idx"]) + 1
+			_glaze_job["row_idx"] = 0
+			_glaze_job["prev_row"] = PackedVector3Array()
+		_glaze_job["strip_idx"] = int(_glaze_job["strip_idx"]) + 1
+		_glaze_job["side_idx"] = 0
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 3.2
+	mat.roughness = 0.25
+	mat.metallic_specular = 0.6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, mat)
 	var band := MeshInstance3D.new()
 	band.name = "GlazeSheen"
-	band.mesh = st.commit()
+	band.mesh = mesh
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(band)
+	_glaze_job.clear()
 
 
 func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
@@ -767,7 +1075,16 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			return out
 	var ranges := ParkRecipes.ranges(String(row["budget"]))
 	for entry: Array in files:
-		var packed := load(SKIN_DIR + String(entry[0]) + ".glb") as PackedScene
+		var glb_path := SKIN_DIR + String(entry[0]) + ".glb"
+		var packed: PackedScene = _skin_scenes.get(glb_path)
+		if packed == null:
+			if _loading_glbs.has(glb_path):
+				_loading_glbs.erase(glb_path)
+				packed = ResourceLoader.load_threaded_get(glb_path) as PackedScene
+			else:
+				packed = load(glb_path) as PackedScene
+			if packed != null:
+				_skin_scenes[glb_path] = packed
 		if packed == null:
 			continue
 		var scene := packed.instantiate()

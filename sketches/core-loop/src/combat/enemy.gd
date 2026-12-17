@@ -25,6 +25,35 @@ const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
+enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
+
+const SOA_FLAG_ALIVE := 1 << 0
+const SOA_FLAG_PRIORITY := 1 << 1
+const SOA_FLAG_STD_FAR := 1 << 2
+const SOA_FLAG_CHASER := 1 << 3
+const SOA_FLAG_SWARM := 1 << 4
+const SOA_FLAG_CROWD_STEER := 1 << 5
+const SOA_FLAG_STEERS_MESH := 1 << 6
+const SOA_FLAG_FLAT_PARENT := 1 << 7
+const SOA_FLAG_FLANKER := 1 << 8
+const SOA_FLAG_BATCHED := 1 << 9
+const SOA_FLAG_CLIPS_READY := 1 << 10
+const SOA_FLAG_CAN_FAST := 1 << 11
+const SOA_FLAG_PROXIED := 1 << 12
+const SOA_FLAG_BAITED := 1 << 13
+const SOA_FLAG_SOAKED := 1 << 14
+const SOA_FLAG_FROZEN := 1 << 15
+const SOA_FLAG_CHASER_CHASE := 1 << 16
+const SOA_FLAG_CHASER_LUNGE := 1 << 17
+const SOA_FLAG_CAN_RALLY := 1 << 18
+const SOA_FLAG_CUSTOM_PROXY_XF := 1 << 19
+const SOA_FLAG_HAS_TERRAIN := 1 << 20
+const SOA_FLAG_ON_FLOOR := 1 << 21
+const SOA_FLAG_PLAYER_TARGET := 1 << 22
+const SOA_FLAG_FLOW_LIVE := 1 << 23
+const SOA_FLAG_HAS_MOVE_IDX := 1 << 24
+const SOA_FLAG_CUSTOM_MID := 1 << 25
+const SOA_FLAG_HOVER_FAR := 1 << 26
 const ARRIVAL_RAY_INTERVAL_TICKS := 6
 const OUTLINE_CULL_DIST_M := 70.0
 
@@ -241,7 +270,14 @@ var _spatial_cz := SPATIAL_UNSET
 var _spatial_inv_cell := 0.125
 var _standard_far_move := true
 var _steers_far_mesh: Node3D = null
-var _lod_manual_tick := false
+var _lod_mode := LodStepMode.NATIVE
+# Compatibility getters for subclasses (kite_drone.gd).
+var _lod_physics_paused: bool:
+	get:
+		return _lod_mode != LodStepMode.NATIVE
+var _lod_manual_tick: bool:
+	get:
+		return _lod_mode == LodStepMode.MANUAL_TICK
 var _lod_steer := Vector3.ZERO
 var _has_phys_proc := false
 var _lod_geo_cached := false
@@ -258,16 +294,22 @@ var _lod_last_step_tick := -1
 var _lod_manual_frame := -1
 var _lod_pending_dt := 0.0
 var _lod_motion_dt := 0.0
-var _lod_physics_paused := false
 var _hitstop_frozen := false
 var _proxy: InstanceBuffer
 var proxy_slot := -1
 var _has_proxy_transform_method := false
+var _has_custom_mid_stride := false
 var _flat_parent := false
-var _lod_cached_y := 0.0
 var _far_yaw_cached := INF
-static var _batch_eb: Array = []
-static var _batch_xz := PackedVector2Array()
+var soa_dirty := true:
+	set(v):
+		soa_dirty = v
+		if v and _soa_owner != null and _soa_idx >= 0:
+			_soa_owner.call("mark_dirty", _soa_idx)
+var _soa_owner: RefCounted = null
+var _soa_idx := -1
+static var soa_syncing := false
+static var _soa_scratch: RefCounted = null
 var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
 var _shader_sync_dirty := true
@@ -284,8 +326,10 @@ func seated_clips() -> Node:
 
 
 func set_windup_fact_progress(progress: float) -> void:
+	_flush_soa_clocks()
 	_atk = {"instance": 0, "row": "", "owner": kind, "phase": _TelegraphRecord.PHASE_STARTUP,
 		"progress": progress, "tele": null, "geometry": {}, "managed": true}
+	soa_dirty = true
 
 
 func idle_pose_basis() -> Basis:
@@ -576,11 +620,13 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
-	_lod_physics_paused = false
+	_lod_mode = LodStepMode.NATIVE
+	soa_dirty = true
+	_soa_owner = null
+	_soa_idx = -1
 	visible = true
 	set_physics_process(true)
 	lod_tier = LodTier.NEAR
-	_lod_manual_tick = false
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
@@ -588,6 +634,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
 	_has_proxy_transform_method = has_method("proxy_transform")
+	_has_custom_mid_stride = _is_custom_mid_script(get_script())
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
@@ -740,9 +787,11 @@ func _set_health(value: float) -> void:
 func knock(direction: Vector3, force: float) -> void:
 	if _dead or direction.length_squared() < 0.0001:
 		return
+	_flush_soa_clocks()
 	knocks += 1
 	_apply_knock(direction, force)
-	if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+	soa_dirty = true
+	if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
 		_resume_lod_physics()
 
 
@@ -755,8 +804,10 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 func flash() -> void:
+	_flush_soa_clocks()
 	_hit_profile = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
 	_flash = 1.0
+	soa_dirty = true
 	_paint_flash()
 
 
@@ -796,7 +847,9 @@ var _soaked_left := 0.0
 
 
 func soak(seconds: float) -> void:
+	_flush_soa_clocks()
 	_soaked_left = maxf(_soaked_left, seconds)
+	soa_dirty = true
 
 
 func wet() -> bool:
@@ -824,11 +877,14 @@ func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
 
 
 func note_player_bait(cause_tag := "hit") -> void:
+	_flush_soa_clocks()
 	_player_bait_at = _bait_clock
 	_player_bait_cause = cause_tag
+	soa_dirty = true
 
 
 func is_player_baited(window := PLAYER_BAIT_WINDOW) -> bool:
+	_flush_soa_clocks()
 	return _player_bait_at >= 0.0 and (_bait_clock - _player_bait_at) <= window
 
 
@@ -837,6 +893,7 @@ func player_bait_cause() -> String:
 
 
 func player_bait_age() -> float:
+	_flush_soa_clocks()
 	return _bait_clock - _player_bait_at if _player_bait_at >= 0.0 else INF
 
 
@@ -846,6 +903,7 @@ func clear_player_bait() -> void:
 
 
 func advance_bait_clock(delta: float) -> void:
+	_flush_soa_clocks()
 	_bait_clock += maxf(0.0, delta)
 
 
@@ -996,7 +1054,7 @@ func take_damage(amount: float) -> float:
 		_die()
 	else:
 		flash()
-		if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		if _lod_mode == LodStepMode.BATCHED and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
 			_resume_lod_physics()
 	return removed
 
@@ -1007,23 +1065,24 @@ func telegraph() -> Node3D:
 
 func _die() -> void:
 	_dead = true
+	soa_dirty = true
 	set_proxy_rendered(false)
 	_hitstop_frozen = false
-	_lod_physics_paused = false
+	_lod_mode = LodStepMode.NATIVE
 	_rally_left = 0.0
 	_settle_look()
 	_facts_end(true)
 	collision_layer = 0
 	collision_mask = 0
 	_clear_telegraph()
+	remove_from_group("enemy")
+	if kind == "warden" or kind == "swarm_remnant":
+		remove_from_group("windup_subject")
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null:
 		visible = false
 		set_physics_process(false)
-		remove_from_group("enemy")
-		if kind == "warden" or kind == "swarm_remnant":
-			remove_from_group("windup_subject")
 		var dir := _death_direction()
 		var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 		var wreck := _wreck()
@@ -1143,7 +1202,8 @@ func reset_for_pool() -> void:
 						mark.free()
 	set_proxy_rendered(false)
 	clear_spatial_cell()
-	_lod_physics_paused = false
+	_lod_mode = LodStepMode.NATIVE
+	soa_dirty = true
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -1173,14 +1233,17 @@ func reset_for_pool() -> void:
 	_ring_from = INF
 	last_damage_source = ""
 	_impact_look = {}
-	_lod_manual_tick = false
 	_lod_last_step_tick = -1
 	_lod_manual_frame = -1
 	_lod_pending_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
+	_soa_owner = null
+	_soa_idx = -1
+	soa_dirty = true
 	_has_phys_proc = has_method("_physics_process")
 	_has_proxy_transform_method = has_method("proxy_transform")
+	_has_custom_mid_stride = _is_custom_mid_script(get_script())
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
@@ -1208,17 +1271,20 @@ func _disconnect_dynamic_signals() -> void:
 
 
 func _clear_telegraph() -> void:
+	_flush_soa_clocks()
 	_facts_end(false)
 	if is_instance_valid(_telegraph):
 		_telegraph.queue_free()
 	_telegraph = null
 	_lod_steer = Vector3.ZERO
+	soa_dirty = true
 
 
 func _commit_ring(threat_type: int, at: Vector3, ring_radius: float, reach := 3.5, tint := Palette.HAZARD) -> Node3D:
 	_clear_telegraph()
 	_telegraph = Telegraph.ring(world_root, terrain, threat_type, at, ring_radius, reach, tint)
 	_facts_begin(_telegraph)
+	soa_dirty = true
 	return _telegraph
 
 
@@ -1227,6 +1293,7 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 	_clear_telegraph()
 	_telegraph = Telegraph.lane(world_root, terrain, threat_type, from, heading, lane_length, lane_width, reach, rush_warn)
 	_facts_begin(_telegraph)
+	soa_dirty = true
 	return _telegraph
 
 
@@ -1257,6 +1324,7 @@ func rally_to(spot: Vector3, seconds: float) -> bool:
 		return false
 	_rally_target = spot
 	_rally_left = seconds
+	soa_dirty = true
 	return true
 
 
@@ -1266,6 +1334,7 @@ func is_rallying() -> bool:
 
 func cancel_rally() -> void:
 	_rally_left = 0.0
+	soa_dirty = true
 
 
 func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
@@ -1815,11 +1884,15 @@ func track_movement(index: RefCounted) -> void:
 			clear_spatial_cell()
 	else:
 		clear_spatial_cell()
-	set_notify_local_transform(index != null or is_instance_valid(_proxy))
+	set_notify_local_transform(index != null or is_instance_valid(_proxy) or _lod_mode == LodStepMode.BATCHED)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		if soa_syncing:
+			return
+		if _lod_mode == LodStepMode.BATCHED:
+			soa_dirty = true
 		if is_inside_tree():
 			if _movement_index != null and _spatial_cx != SPATIAL_UNSET:
 				var gp := position if _flat_parent else global_position
@@ -1840,9 +1913,11 @@ func _notification(what: int) -> void:
 			_lod_geo_cached = false
 	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
 		var p := get_parent()
-		_flat_parent = p != null and not (p is Node3D)
+		_flat_parent = p != null and (not (p is Node3D) or ((p as Node3D).is_inside_tree() and (p as Node3D).global_transform == Transform3D.IDENTITY))
+		soa_dirty = true
 	elif what == NOTIFICATION_EXIT_TREE:
 		_flat_parent = false
+		soa_dirty = true
 	elif what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
@@ -1874,7 +1949,7 @@ func _lod_base_step(dt: float) -> void:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
 		return
-	if _lod_horde_active and not _lod_physics_paused and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing() and not _needs_active_physics():
+	if _lod_horde_active and _lod_mode == LodStepMode.NATIVE and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing() and not _needs_active_physics():
 		var stride := 6 if _lod_horde_rank >= 6 else 3
 		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
 		if slot == 0:
@@ -2001,6 +2076,8 @@ func apply_outline_lod(near_outline: bool) -> void:
 func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
+	_flush_soa_clocks()
+	soa_dirty = true
 	_far_yaw_cached = INF
 	_shoulder_tick = -1
 	if lod_tier == LodTier.FAR:
@@ -2031,10 +2108,12 @@ func set_lod_tier(next_tier: int) -> void:
 
 
 func set_hitstop_frozen(frozen: bool, restore_physics := true) -> void:
+	_flush_soa_clocks()
 	_hitstop_frozen = frozen
+	soa_dirty = true
 	if frozen or _dead:
 		set_physics_process(false)
-	elif restore_physics or _lod_physics_paused:
+	elif restore_physics or _lod_mode != LodStepMode.NATIVE:
 		var frame := Engine.get_physics_frames()
 		if _lod_last_step_tick != frame:
 			_lod_last_step_tick = frame if lod_tier == LodTier.FAR else -1
@@ -2066,18 +2145,23 @@ func _sync_step_rate(resume := false) -> void:
 	if _hitstop_frozen:
 		return
 	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)))
-	if not resume and not _lod_physics_paused and not is_physics_processing():
+	if not resume and _lod_mode == LodStepMode.NATIVE and not is_physics_processing():
 		return
 	if is_physics_processing() != full_rate or resume:
 		if full_rate:
 			_resume_lod_physics()
 		else:
-			_lod_physics_paused = true
+			_lod_mode = LodStepMode.BATCHED
+			soa_dirty = true
+			set_notify_local_transform(true)
 			set_physics_process(false)
 
 
 func _resume_lod_physics() -> void:
-	_lod_physics_paused = false
+	_flush_soa_clocks()
+	_lod_mode = LodStepMode.NATIVE
+	soa_dirty = true
+	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy))
 	set_physics_process(true)
 	var frame := Engine.get_physics_frames()
 	if Engine.is_in_physics_frame() and _lod_last_step_tick != frame and _lod_manual_frame != frame:
@@ -2095,6 +2179,7 @@ func _finish_lod_wake(frame: int) -> void:
 func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> void:
 	if not force and _lod_horde_rank == rank and _lod_horde_active == horde_active:
 		return
+	soa_dirty = true
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
 	_status_dense = horde_active
@@ -2110,19 +2195,21 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
+	_flush_soa_clocks()
 	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _lod_horde_rank >= 8 else slot_tick % 5 == _unit_serial % 5
 	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
-	if _lod_physics_paused:
+	if _lod_mode == LodStepMode.BATCHED:
 		_step_scheduled(tick_dt, slot_tick, due)
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
 		return
+	_flush_soa_clocks()
 	if is_telegraphing() or is_physics_processing():
 		_sync_step_rate()
-	if _lod_physics_paused:
+	if _lod_mode == LodStepMode.BATCHED:
 		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
 		_step_scheduled(tick_dt, slot_tick, due)
 
@@ -2130,25 +2217,10 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
 		horde_on: bool, player_ref, ball_pos: Vector3, flow_cb: Callable, flow_live: bool,
 		uncloaked: bool, ground_ref) -> void:
-	_batch_eb.clear()
-	_batch_xz.clear()
-	for idx in candidates.size():
-		var eb = candidates[idx]
-		if is_instance_valid(eb):
-			eb._step_lod_fast_prep(tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked)
-	var n_fast := _batch_eb.size()
-	if n_fast == 0:
-		return
-	var ys: PackedFloat64Array = ground_ref.heights(_batch_xz) if ground_ref != null and ground_ref.has_method("heights") else PackedFloat64Array()
-	if ys.size() == n_fast:
-		for k in n_fast:
-			var xz := _batch_xz[k]
-			_batch_eb[k]._step_lod_fast_finish(xz.x, xz.y, float(ys[k]), true)
-	else:
-		for k in n_fast:
-			var xz := _batch_xz[k]
-			_batch_eb[k]._step_lod_fast_finish(xz.x, xz.y, 0.0, false)
-	_batch_eb.clear()
+	if _soa_scratch == null:
+		var soa_script := load("res://src/combat/horde_soa.gd") as Script
+		_soa_scratch = soa_script.new()
+	_soa_scratch.call("step_batch_direct", candidates, tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked, ground_ref)
 
 
 func _continue_stride(_dt: float) -> Vector3:
@@ -2185,98 +2257,292 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
-func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_ref,
-		ball_pos: Vector3, flow_cb: Callable, flow_live: bool, uncloaked: bool) -> void:
-	if lod_tier == LodTier.NEAR:
-		if horde_on:
-			step_near_due(tick_dt, slot_tick)
-		return
-	if _dead or _hitstop_frozen or _is_priority:
-		return
-	if (_telegraph != null and is_instance_valid(_telegraph)) or not _atk.is_empty() or is_physics_processing():
-		_sync_step_rate()
-	if not _lod_physics_paused:
-		return
-	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
-		return
-	var is_far := lod_tier == LodTier.FAR
-	var due := is_far or (slot_tick + 2) % 16 == _unit_serial % 16
-	if _lod_last_step_tick < 0:
-		due = true
-	if (_standard_far_move or is_swarm) and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
-		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
-		_lod_last_step_tick = slot_tick
-		_lod_manual_frame = slot_tick
-		var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
-		if _flash > 0.0:
-			_fade_hit(elapsed)
-		_bait_clock += elapsed
-		if _soaked_left > 0.0:
-			_soaked_left = maxf(0.0, _soaked_left - elapsed)
-		var pos := position if _flat_parent else global_position
-		_lod_cached_y = pos.y
-		var desired := Vector3.ZERO
-		var move_dt := elapsed
-		if is_far and not is_swarm:
-			if target != null:
-				var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
-				if in_play_now:
-					var bpos: Vector3 = ball_pos if (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)) else target.ball_position()
-					var dx := bpos.x - pos.x
-					var dz := bpos.z - pos.z
-					var d2 := dx * dx + dz * dz
-					if d2 > 1.0:
-						var scale_d := 4.5 / sqrt(d2)
-						desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
-						if horde_on:
-							desired = _far_approach(desired, slot_tick)
-			if _steers_far_mesh != null and desired != Vector3.ZERO and (_far_yaw_cached == INF or ((slot_tick + _unit_serial) & 3) == 0) and is_instance_valid(_steers_far_mesh):
-				var local := (basis.transposed() * desired) if _flat_parent else (global_basis.transposed() * desired)
-				var yaw := atan2(-local.x, -local.z)
-				if _far_yaw_cached == INF:
-					_far_yaw_cached = _steers_far_mesh.rotation.y
-				if absf(angle_difference(_far_yaw_cached, yaw)) > 0.025:
-					_far_yaw_cached = yaw
-					_steers_far_mesh.rotation.y = yaw
-		else:
-			# A formation owns its flight heading even in the rear rank.
-			# Share the terrain pass with walkers without steering it at the ball.
-			if not is_far:
-				_lod_pending_dt += elapsed
-				move_dt = tick_dt
-			var playing: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
-			desired = _batch_stride(move_dt, playing)
-		if not is_swarm:
-			desired = desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
-		_lod_motion_dt = move_dt
-		velocity.x = desired.x
-		velocity.z = desired.z
-		_batch_eb.append(self)
-		_batch_xz.append(Vector2(pos.x + desired.x * move_dt, pos.z + desired.z * move_dt))
-		return
-	_step_scheduled(tick_dt, slot_tick, due)
-
-
-func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
-	var move_dt := _lod_motion_dt
-	_lod_motion_dt = 0.0
-	var pos_y := _lod_cached_y
-	var vy := velocity.y
-	var floor_y: float = (ground_y + half_height) if has_ground_y else ((terrain.height(nx, nz) + half_height) if terrain != null else pos_y)
-	if vy > 0.0 or pos_y > floor_y + 0.05:
-		vy -= GRAVITY * move_dt
-		pos_y += vy * move_dt
-		if pos_y <= floor_y:
-			pos_y = floor_y
-			vy = 0.0
-	else:
-		pos_y = floor_y
-		vy = 0.0
-	velocity.y = vy
+func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
+	var f := 0
+	if not _dead:
+		f |= SOA_FLAG_ALIVE
+	if _is_priority:
+		f |= SOA_FLAG_PRIORITY
+	if _standard_far_move:
+		f |= SOA_FLAG_STD_FAR
+	if kind == "chaser":
+		var st_var: Variant = get("state")
+		if st_var is int:
+			f |= SOA_FLAG_CHASER
+			var st: int = st_var
+			if st == 0:
+				f |= SOA_FLAG_CHASER_CHASE
+			elif st == 2:
+				f |= SOA_FLAG_CHASER_LUNGE
+			if bool(spec.get("pressure", {}).get("flanker", false)):
+				f |= SOA_FLAG_FLANKER
+	if is_swarm:
+		f |= SOA_FLAG_SWARM
+	if accepts_crowd_steering:
+		f |= SOA_FLAG_CROWD_STEER
+	if _steers_far_mesh != null and is_instance_valid(_steers_far_mesh):
+		f |= SOA_FLAG_STEERS_MESH
 	if _flat_parent:
-		position = Vector3(nx, pos_y, nz)
+		f |= SOA_FLAG_FLAT_PARENT
+	if _lod_mode == LodStepMode.BATCHED:
+		f |= SOA_FLAG_BATCHED
+	if _clips_tried:
+		f |= SOA_FLAG_CLIPS_READY
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
+			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+		f |= SOA_FLAG_CAN_FAST
+	if is_instance_valid(_proxy) and proxy_slot >= 0:
+		f |= SOA_FLAG_PROXIED
+	if _player_bait_at >= 0.0:
+		f |= SOA_FLAG_BAITED
+	if _soaked_left > 0.0:
+		f |= SOA_FLAG_SOAKED
+	if _hitstop_frozen:
+		f |= SOA_FLAG_FROZEN
+	if can_rally():
+		f |= SOA_FLAG_CAN_RALLY
+	if _has_proxy_transform_method:
+		f |= SOA_FLAG_CUSTOM_PROXY_XF
+	if terrain != null:
+		f |= SOA_FLAG_HAS_TERRAIN
+	if is_on_floor():
+		f |= SOA_FLAG_ON_FLOOR
+	if target != null and (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)):
+		f |= SOA_FLAG_PLAYER_TARGET
+	if live == flow_cb:
+		f |= SOA_FLAG_FLOW_LIVE
+	if _movement_index != null:
+		f |= SOA_FLAG_HAS_MOVE_IDX
+	if _has_custom_mid_stride:
+		f |= SOA_FLAG_CUSTOM_MID
+	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
+			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and kind == "winch_drone" \
+			and get_script() != null and (get_script() as Script).resource_path == "res://src/combat/winch_drone.gd":
+		f |= SOA_FLAG_HOVER_FAR
+	return f
+
+
+func _flush_soa_clocks() -> void:
+	if _soa_owner != null and _soa_idx >= 0:
+		_soa_owner.call("flush_clocks_to", _soa_idx, self)
+
+
+func soa_unbind() -> void:
+	_soa_owner = null
+	_soa_idx = -1
+
+
+func soa_rebind_idx(idx: int) -> void:
+	_soa_idx = idx
+
+
+func soa_apply_clocks(last_t: int, pend: float, bait_d: float, fl: float, has_fl: bool,
+		vx: float, vy: float, vz: float, stx: float, stz: float, shx: float, shz: float, sh_t: int) -> void:
+	if last_t >= 0:
+		_lod_last_step_tick = last_t
+		_lod_manual_frame = last_t
+	if pend > 0.0:
+		_lod_pending_dt += pend
+	if bait_d > 0.0:
+		_bait_clock += bait_d
+	if has_fl:
+		_flash = fl
+	velocity = Vector3(vx, vy, vz)
+	_lod_steer = Vector3(stx, 0.0, stz)
+	if sh_t >= 0:
+		_shoulder_push = Vector3(shx, 0.0, shz)
+		_shoulder_tick = sh_t
+
+
+func soa_tick_soaked(elapsed: float) -> bool:
+	if _soaked_left > 0.0:
+		_soaked_left = maxf(0.0, _soaked_left - elapsed)
+	return _soaked_left > 0.0
+
+
+func soa_is_soaked() -> bool:
+	return _soaked_left > 0.0
+
+
+func soa_pull_into(soa: Variant, i: int, player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
+	_flush_soa_clocks()
+	var f := soa_pack_flags(player_ref, flow_cb, uncloaked)
+	soa.flags[i] = f
+	var p := position if _flat_parent else global_position
+	soa.pos_x[i] = p.x
+	soa.pos_y[i] = p.y
+	soa.pos_z[i] = p.z
+	soa.vel_x[i] = velocity.x
+	soa.vel_y[i] = velocity.y
+	soa.vel_z[i] = velocity.z
+	soa.steer_x[i] = _lod_steer.x
+	soa.steer_z[i] = _lod_steer.z
+	soa.sep_x[i] = _lod_separation.x
+	soa.sep_z[i] = _lod_separation.z
+	soa.shoulder_x[i] = _shoulder_push.x
+	soa.shoulder_z[i] = _shoulder_push.z
+	soa.half_h[i] = half_height
+	soa.radius[i] = radius
+	soa.yaw[i] = _far_yaw_cached
+	soa.flash[i] = _flash
+	soa.flash_dur[i] = _hit_profile.x
+	soa.flash_mix[i] = _hit_profile.y
+	soa.flash_peak[i] = _hit_profile.z
+	soa.tier[i] = lod_tier
+	soa.serial[i] = _unit_serial
+	soa.rank[i] = _lod_horde_rank
+	soa.last_tick[i] = _lod_last_step_tick
+	soa.manual_frame[i] = _lod_manual_frame
+	soa.shoulder_tick[i] = _shoulder_tick
+	soa.proxy_slot[i] = proxy_slot
+	soa.spatial_cx[i] = _spatial_cx
+	soa.spatial_cz[i] = _spatial_cz
+	soa.pending_acc[i] = 0.0
+	soa.bait_acc[i] = 0.0
+	_soa_owner = soa
+	_soa_idx = i
+	soa_dirty = false
+	return f
+
+
+func soa_sync_rate() -> void:
+	_sync_step_rate()
+
+
+func soa_last_step_tick() -> int:
+	return _lod_last_step_tick
+
+
+func soa_manual_frame() -> int:
+	return _lod_manual_frame
+
+
+func soa_pending_dt() -> float:
+	return _lod_pending_dt
+
+
+func soa_steer() -> Vector3:
+	return _lod_steer
+
+
+func soa_set_steer(v: Vector3) -> void:
+	_lod_steer = v
+
+
+func soa_separation() -> Vector3:
+	return _lod_separation
+
+
+func soa_shoulder_tick() -> int:
+	return _shoulder_tick
+
+
+func soa_shoulder_push() -> Vector3:
+	return _shoulder_push
+
+
+func soa_set_shoulder(push: Vector3, tick: int) -> void:
+	_shoulder_push = push
+	_shoulder_tick = tick
+
+
+func soa_set_separation_clean(push: Vector3) -> void:
+	_lod_separation = push
+
+
+func soa_horde_rank() -> int:
+	return _lod_horde_rank
+
+
+func soa_far_yaw() -> float:
+	return _far_yaw_cached
+
+
+func soa_set_far_yaw(yaw_val: float) -> void:
+	_far_yaw_cached = yaw_val
+
+
+func soa_steers_mesh() -> Node3D:
+	return _steers_far_mesh
+
+
+func soa_proxy_buffer() -> InstanceBuffer:
+	return _proxy
+
+
+func soa_flash_state() -> Vector4:
+	return Vector4(_flash, _hit_profile.x, _hit_profile.y, _hit_profile.z)
+
+
+func soa_set_flash_raw(val: float) -> void:
+	_flash = val
+
+
+func soa_set_flash_and_paint(val: float) -> void:
+	_flash = val
+	_paint_flash()
+
+
+func soa_in_play_direct() -> bool:
+	return _in_play()
+
+
+func soa_ball_direct() -> Vector3:
+	return _ball()
+
+
+func soa_record_step(slot_tick: int, elapsed: float, add_pending: bool) -> void:
+	_lod_last_step_tick = slot_tick
+	_lod_manual_frame = slot_tick
+	if add_pending:
+		_lod_pending_dt += elapsed
+	_bait_clock += elapsed
+	if _soaked_left > 0.0:
+		_soaked_left = maxf(0.0, _soaked_left - elapsed)
+
+
+func soa_step_swarm_stride(move_dt: float, playing: bool) -> Vector3:
+	return _batch_stride(move_dt, playing)
+
+
+func soa_swarm_state() -> int:
+	return -1
+
+
+func soa_swarm_flight() -> Vector3:
+	return Vector3.ZERO
+
+
+func soa_apply_swarm_flight(_flight_v: Vector3, _ws: int) -> void:
+	pass
+
+
+func soa_step_mid_stride(move_dt: float) -> Vector3:
+	return _continue_stride(move_dt)
+
+
+func soa_fallback_near_slide(move_dt: float, desired: Vector3) -> void:
+	_lod_motion_dt = 0.0
+	_move(move_dt, desired)
+
+
+func soa_apply_pos(nx: float, ny: float, nz: float, vx: float, vy: float, vz: float, hash_ref: RefCounted) -> void:
+	velocity.x = vx
+	velocity.y = vy
+	velocity.z = vz
+	var had_notif := is_local_transform_notification_enabled()
+	if had_notif:
+		set_notify_local_transform(false)
+	if _flat_parent:
+		position = Vector3(nx, ny, nz)
 	else:
-		global_position = Vector3(nx, pos_y, nz)
+		global_position = Vector3(nx, ny, nz)
+	if had_notif:
+		set_notify_local_transform(true)
+	var idx := _movement_index if _movement_index != null else hash_ref
+	if idx != null and _spatial_cx != SPATIAL_UNSET:
+		if floori(nx * _spatial_inv_cell) != _spatial_cx or floori(nz * _spatial_inv_cell) != _spatial_cz:
+			idx.relocate(self)
 
 
 func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
@@ -2312,11 +2578,13 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	_lod_steer = Vector3.ZERO
 	_lod_base_step(step_dt)
 	if _has_phys_proc:
-		_lod_manual_tick = true
+		var prev_mode := _lod_mode
+		_lod_mode = LodStepMode.MANUAL_TICK
 		_lod_motion_dt = tick_dt
 		call("_physics_process", step_dt)
 		_lod_motion_dt = 0.0
-		_lod_manual_tick = false
+		if _lod_mode == LodStepMode.MANUAL_TICK:
+			_lod_mode = prev_mode
 		if is_telegraphing():
 			_sync_step_rate()
 
@@ -2324,9 +2592,10 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead:
 		return 0.0
-	if _lod_manual_tick:
+	_flush_soa_clocks()
+	if _lod_mode == LodStepMode.MANUAL_TICK:
 		return delta
-	if _lod_physics_paused or _lod_manual_frame == Engine.get_physics_frames():
+	if _lod_mode == LodStepMode.BATCHED or _lod_manual_frame == Engine.get_physics_frames():
 		return 0.0
 	# A wake-up consumes the unfinished stride, but moves the hull just once.
 	_lod_motion_dt = delta if _lod_pending_dt > 0.0 else 0.0
@@ -2340,20 +2609,24 @@ func space_mid_rank(tick: int) -> void:
 		clear_lod_separation()
 	else:
 		_lod_separation = _spaced_approach(_lod_steer, tick) - _lod_steer
+		soa_dirty = true
 
 
 func set_lod_separation(push: Vector3) -> void:
 	_lod_separation = push
+	soa_dirty = true
 
 
 func clear_lod_separation() -> void:
 	if _lod_separation != Vector3.ZERO:
 		_lod_separation = Vector3.ZERO
+		soa_dirty = true
 
 
 func set_proxy_rendered(proxied: bool) -> void:
 	if proxied == is_proxy_rendered():
 		return
+	soa_dirty = true
 	if proxied:
 		var pool := HordePool.for_root(world_root) as HordePool
 		if pool == null or _dead:
@@ -2381,7 +2654,16 @@ func set_proxy_rendered(proxied: bool) -> void:
 		_status_rig.visible = false
 	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
 		_elite_cue.visible = want_vis
-	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy))
+	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy) or _lod_mode == LodStepMode.BATCHED)
+
+
+static func _is_custom_mid_script(script: Script) -> bool:
+	var cur := script
+	while cur != null:
+		if cur.resource_path == "res://src/combat/counter.gd":
+			return true
+		cur = cur.get_base_script()
+	return false
 
 
 static func _is_standard_far_script(script: Script) -> bool:
@@ -2393,7 +2675,7 @@ static func _is_standard_far_script(script: Script) -> bool:
 	var cur := script
 	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
 		var base := cur.get_base_script()
-		if cur.resource_path != "res://src/combat/chaser.gd":
+		if cur.resource_path != "res://src/combat/chaser.gd" and cur.resource_path != "res://src/combat/plated_brute.gd":
 			var cur_methods := cur.get_script_method_list()
 			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
 			for i in range(maxi(0, own_count)):
@@ -2484,6 +2766,7 @@ func _facts_begin(tele: Node3D, managed := false) -> void:
 	_attack_serial += 1
 	_atk = {"instance": _attack_serial, "row": row, "phase": PHASE_WINDUP, "managed": managed, "tele": tele,
 		"geometry": tele.descriptor(), "progress": tele.progress}
+	soa_dirty = true
 	_sync_step_rate()
 	attack_phase.emit(_facts_dict(PHASE_WINDUP))
 
@@ -2516,6 +2799,7 @@ func _facts_end(cancel: bool) -> void:
 	_facts_refresh()
 	var facts := _facts_dict(closing)
 	_atk = {}
+	soa_dirty = true
 	attack_phase.emit(facts)
 
 
@@ -2567,6 +2851,7 @@ func _facts_begin_lobber(charge: float) -> void:
 	_attack_serial += 1
 	_atk = {"instance": _attack_serial, "row": row, "phase": PHASE_WINDUP, "managed": true, "tele": null,
 		"geometry": {}, "progress": clampf(charge, 0.0, 1.0)}
+	soa_dirty = true
 	_sync_step_rate()
 	attack_phase.emit(_facts_dict(PHASE_WINDUP))
 
@@ -3250,8 +3535,8 @@ static func reset_for_tests() -> void:
 	_variables_by_script.clear()
 	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
-	_batch_eb.clear()
-	_batch_xz.clear()
+	soa_syncing = false
+	_soa_scratch = null
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null
