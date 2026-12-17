@@ -18,10 +18,10 @@ var t: T
 var _commits: Array[int] = []
 
 
-# "" is the stage itself, with no record. Each case boots a game per rate, so the miniboss record
-# runs as its own slice, warden_ultimate_engage_miniboss_test.gd.
+# "" is the stage itself, with no record. Each case boots a game per rate, so each record runs as
+# its own slice: warden_ultimate_engage_roam_test.gd and warden_ultimate_engage_miniboss_test.gd.
 func _records() -> Array:
-	return ["", "roam-1-2"]
+	return [""]
 
 
 func _initialize() -> void:
