@@ -129,7 +129,7 @@ func _run() -> void:
 	t.check("trace has no unflagged mid-phrase changes", changes.all(func(c): return (c.phrase and c.phrase_step % (Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR) == 0) or MusicRows.danger(c.danger) or (c.get("ultimate", false) and c.phrase_step % Harmony.STEPS_PER_BAR == 0)), str(changes.size()))
 	t.check("trace bot engages the dam Warden", engaged, "engaged=%s broke=%s" % [engaged, broke])
 	var performing: Array = record.ace_layer_changes
-	t.check("performing ACE changes obey phrase danger or ultimate boundary", performing.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR) == 0) or MusicRows.danger(c.danger) or (c.ultimate and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)), str(performing.size()))
+	t.check("performing ACE changes obey phrase danger or ultimate boundary", performing.all(func(c): return c.timing.is_empty() or (c.timing.phrase and c.timing.phrase_step % (Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR) == 0) or MusicRows.danger(c.danger) or ((c.ultimate or c.get("speed", false)) and c.timing.phrase_step % Harmony.STEPS_PER_BAR == 0)), str(performing.size()))
 	print("KE10_TRACE %s samples=%d changes=%d engaged=%s broke=%s" % [trace_path, samples.size(), changes.size(), engaged, broke])
 	physics.queue_free()
 	game.queue_free()

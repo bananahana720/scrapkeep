@@ -163,6 +163,10 @@ var mode := IDLE
 var pressure := 0.0
 var applied_pressure := 0.0
 const PARAMETER_SAMPLES_PER_BAR := 4
+const PARAMETER_SAMPLE_STEPS := Harmony.STEPS_PER_BAR / PARAMETER_SAMPLES_PER_BAR
+# Drums dropped at a phrase commit come back at the first bar line whose bar averages this speed;
+# above the band's 0.25 drop line, so they come back loud enough to hear.
+const DRUMS_RETURN_SPEED := 0.3
 const ARMOUR_STRIP_AT := 0.3
 var parameter_source := Callable()
 var parameters := {}
@@ -172,6 +176,7 @@ var parameter_sample_log: Array[Dictionary] = []
 var parameter_layer_log: Array[Dictionary] = []
 var parameter_layer_reads := {}
 var _parameter_step := 0
+var _bar_speeds: Array[float] = []
 var _parameter_phrase_due := false
 var _parameter_danger := ""
 var _parameter_danger_floor := 0.0
@@ -672,6 +677,7 @@ func set_parameter_source(source: Callable) -> void:
 	_parameter_step = 0
 	parameters.clear()
 	parameter_committed_values.clear()
+	_bar_speeds.clear()
 
 
 func _sample_parameters() -> void:
@@ -684,6 +690,12 @@ func _sample_parameters() -> void:
 		if not is_finite(value) or value < 0.0 or value > 1.0:
 			parameter_clamps += 1
 		parameters[id] = clampf(value, 0.0, 1.0) if is_finite(value) else 0.0
+	if parameters.has("speed"):
+		_bar_speeds.append(float(parameters.speed))
+		if _bar_speeds.size() > PARAMETER_SAMPLES_PER_BAR:
+			_bar_speeds.pop_front()
+	else:
+		_bar_speeds.clear()
 	set_pressure(float(parameters.get("threat", 0.0)))
 	parameter_sample_count += 1
 	parameter_sample_log.append({"at": clock, "step": _parameter_step, "values": parameters.duplicate()})
@@ -711,6 +723,11 @@ func parameters_released() -> bool:
 func parameters_stage_entered() -> void:
 	_parameter_released = false
 	_parameter_danger_floor = 0.0
+	# The ball's speed before a new stretch of play says nothing about it now, so the next step
+	# samples afresh whichever step of the beat this lands on.
+	_bar_speeds.clear()
+	parameters.erase("speed")
+	_parameter_step += posmod(-_parameter_step, PARAMETER_SAMPLE_STEPS)
 
 
 func parameters_run_started() -> void:
@@ -879,6 +896,17 @@ func begin_boss(kind: String) -> int:
 	else:
 		_add_action(at, {"type": "track", "track": kind, "section": first})
 	return at
+
+
+# Moves the start of a boss fight still waiting on its pivot to until, where the band's pivot ends.
+func fit_pivot(until: int) -> void:
+	for pulse in _actions:
+		if pulse["type"] != "pulse" or until <= int(pulse["at"]):
+			continue
+		for fight in _actions:
+			if fight["type"] == "track" and int(fight["at"]) == int(pulse["until"]):
+				fight["at"] = until
+		pulse["until"] = until
 
 
 func restart_boss(kind: String) -> int:
@@ -1588,9 +1616,7 @@ func _late_cell_waits(action: Dictionary) -> bool:
 func _on_step() -> void:
 	_step_clock = clock
 	if parameter_source.is_valid():
-		var phrase_steps := Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR
-		var sample_steps := phrase_steps / (Harmony.PHRASE_BARS * PARAMETER_SAMPLES_PER_BAR)
-		if _parameter_step % sample_steps == 0:
+		if _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
 			_sample_parameters()
 		_parameter_step += 1
 	if _bar_step % Harmony.STEPS_PER_BEAT == 0 and not _ramp.is_empty():
@@ -1629,6 +1655,8 @@ func _on_step() -> void:
 				events_log.append(["fleet", clock, fleet_ticks])
 			_parameter_danger_floor = 0.0
 			_commit_parameters()
+		elif _bar_step % Harmony.STEPS_PER_BAR == 0:
+			_return_drums()
 		_parameter_phrase_due = false
 	var s := _bar_step % Harmony.STEPS_PER_BAR
 	var bar := _bar_step / Harmony.STEPS_PER_BAR
@@ -2022,6 +2050,9 @@ func _floor() -> float:
 func _commit_parameters() -> void:
 	var previous := _targets.duplicate()
 	parameter_committed_values = parameters.duplicate()
+	if parameter_committed_values.has("speed") and not _bar_speeds.is_empty():
+		# The band's drums ride the bar's speed, so one collision at a commit cannot drop them for a phrase.
+		parameter_committed_values["speed"] = _bar_speed()
 	parameter_committed_released = _parameter_released
 	parameter_committed_danger_floor = _parameter_danger_floor
 	applied_pressure = float(parameter_committed_values.get("threat", 0.0))
@@ -2033,6 +2064,24 @@ func _commit_parameters() -> void:
 		if parameter_layer_log.size() > 4096:
 			parameter_layer_log.pop_front()
 	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, _parameter_danger)
+
+
+func _bar_speed() -> float:
+	var total := 0.0
+	for speed in _bar_speeds:
+		total += speed
+	return total / _bar_speeds.size()
+
+
+func _return_drums() -> void:
+	if not parameter_committed_values.has("speed") or _bar_speeds.size() < PARAMETER_SAMPLES_PER_BAR:
+		return
+	var speed := _bar_speed()
+	if float(parameter_committed_values.speed) >= DRUMS_RETURN_SPEED or speed < DRUMS_RETURN_SPEED:
+		return
+	parameter_committed_values = parameter_committed_values.duplicate()
+	parameter_committed_values["speed"] = speed
+	parameter_commit.emit(clock, parameter_committed_values, parameter_committed_released, ultimate_lift, "speed")
 
 
 func _retarget() -> void:

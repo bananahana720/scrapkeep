@@ -268,6 +268,8 @@ var _parameter_graph
 var _parameter_map := ""
 var _parameter_run := ""
 var _parameter_armour_peak := 100.0
+var _parameter_armour_built := false
+var _parameter_armour_entered := false
 var _miniboss: Node3D
 var _park_cues := {}
 var _park_transport_snapshot := {}
@@ -1512,8 +1514,7 @@ func ace_ready() -> bool:
 		return false
 	if ace != null:
 		var swap_ramp: int = clampi(ace.grid_beat / 2, AceSequencer.STOP_RAMP, int(AceSequencer.RATE * 0.25))
-		ace.stop(swap_ramp)
-		loaded.fading.append_array(ace.fading)
+		loaded.take_over(ace, swap_ramp)
 	ace = loaded
 	_ace_from = ace_manifest
 	ace.clock = _render_from if _render_from >= 0 else engine.clock
@@ -1680,7 +1681,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		var won := bool(source.get("won", true))
 		engine.schedule_mode(engine.clock, MusicEngine.IDLE)
 		engine.menu_theme(source["pack"], won, engine.clock)
-		_ace_named(source["pack"], engine.clock, false, won)
+		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), engine.clock, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
 		_ensure_full_band_bakes()
@@ -1894,7 +1895,7 @@ func _ace_named(id: String, at: int, boss := false, won := true) -> void:
 	_on_title = false
 	_ace_arrival_stage = 0
 	_ace_arrival_at = -1
-	var manifest: String = MusicRows.resolve(id)["ace_manifest"]
+	var manifest := MusicRows.resolve_manifest(MusicRows.take_manifest(id))
 	var keep := manifest == _ace_from and ace_playing() and ace.mode == "menu"
 	_select_ace_manifest(manifest)
 	if ace_ready():
@@ -2039,6 +2040,21 @@ func _ace_end_at(at: int) -> void:
 
 func ace_playing() -> bool:
 	return ace != null and ace.mode != "off"
+
+
+# Applies the run's queued flow changes, then renders frames of music, in the order a frame does;
+# for callers without live output that drive the transport themselves. With live output the live
+# pump owns the transport, so this refuses.
+func advance_music(frames: int) -> void:
+	if live_output:
+		push_error("advance_music: live output owns the music transport")
+		return
+	_flush_flow()
+	var left := frames
+	while left > 0:
+		var chunk := mini(left, 4096)
+		_pump(chunk)
+		left -= chunk
 
 
 func _answer_release() -> void:
@@ -2615,6 +2631,8 @@ func _connect_all(events) -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_hull_seen = 0.0
+		_parameter_armour_peak = 100.0
+		_parameter_armour_built = false
 		_fired_this_run.clear()
 		_notes.clear()
 		_posture_seen.clear()
@@ -2826,7 +2844,10 @@ func wire_optional() -> void:
 			var stage := _ace_arrival_stage
 			_ace_arrival_stage = 0
 			_ace_arrival_at = -1
-			_ace_stage(stage, engine.next_bar(), true))
+			_ace_stage(stage, engine.next_bar(), true)
+		# The band's pack for the fight is settled now: the engine's fight starts where its pivot ends.
+		if ace_playing() and ace.pending.get("section", "") == "pivot":
+			engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot")))
 	_listen_optional(events, "boss_arena_entered", func():
 		_read_ahead_phases(_boss_track())
 		_boss_phase = 1
@@ -3406,6 +3427,11 @@ func mix_state() -> String:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	# A retry puts the run back at this stage's entrance, with the armour it had built by then.
+	if retry:
+		_parameter_armour_built = _parameter_armour_entered
+	else:
+		_parameter_armour_entered = _parameter_armour_built
 	_drop_babble()
 	_stage_now = stage
 	_boss_arena_track = ""
@@ -3768,7 +3794,8 @@ func phase_music(phase: int) -> Dictionary:
 		if plan["hype"]:
 			engine.schedule_stinger_at("hype_drop", int(when["start"]))
 			_log_cue(["boss_phase_music", "hype_drop", "beat", int(when["start"]), 1.0])
-		_ace_named(plan["track"], int(when["drop"]), true)
+		if not _band_plays(plan["track"]):
+			_ace_named(plan["track"], int(when["drop"]), true)
 		_log_cue(["boss_phase_music", plan["track"], "bar", int(when["drop"]), 1.0])
 		var lift := Worlds.boss_finale_lift(boss)
 		if lift > 0:
@@ -3778,9 +3805,14 @@ func phase_music(phase: int) -> Dictionary:
 	if track == "" or not pack_available.call(track):
 		return {}
 	var at := _next_bar()
-	_ace_named(track, at, true)
+	if not _band_plays(track):
+		_ace_named(track, at, true)
 	_log_cue(["boss_phase_music", track, "bar", at, 1.0])
 	return {"track": track, "hype": false, "at": at}
+
+
+func _band_plays(id: String) -> bool:
+	return ace_playing() and _ace_from == MusicRows.resolve_manifest(MusicRows.take_manifest(id))
 
 
 func _champion_joined(enemy: Node3D) -> void:
@@ -4975,9 +5007,14 @@ func sample_run_parameters() -> Dictionary:
 	if ctx.run.run_id != _parameter_run:
 		_parameter_run = ctx.run.run_id
 		_parameter_armour_peak = 100.0
+		_parameter_armour_built = false
 	if ctx.run.armor_mode:
 		_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
-		values["armour"] = ctx.run.mass / _parameter_armour_peak
+		var armour: float = ctx.run.mass / _parameter_armour_peak
+		# A run reads as low on armour only once it has built some to lose.
+		_parameter_armour_built = _parameter_armour_built or armour >= MusicEngine.ARMOUR_STRIP_AT
+		if _parameter_armour_built:
+			values["armour"] = armour
 	_cached_run_parameters = values
 	return values
 
