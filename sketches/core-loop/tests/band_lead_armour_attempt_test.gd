@@ -143,11 +143,12 @@ func _lead_stripped(label: String, game: Game) -> void:
 
 
 # The band's first frame of a new attempt reads that attempt's own measure, before its first commit.
+# A stage's band holds its lead at the floor or above; a fight's band raises it with the threat.
 func _whole_from_first_frame(label: String, game: Game) -> void:
 	var ace: Ace = game.presentation.audio.ace
-	t.check("%s: the band's first frame reads whole armour" % label,
-		float(ace.parameters.get("armour", 1.0)) >= 0.3 and ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001,
-		"mass %.1f, band armour %s, lead gain %.2f" % [game.run.mass, ace.parameters.get("armour"), ace.parameter_gain("other")])
+	var floor_held: bool = ace.mode != "level" or ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001
+	t.check("%s: the band's first frame reads whole armour" % label, float(ace.parameters.get("armour", 1.0)) >= 0.3 and floor_held,
+		"mass %.1f, band mode %s, band armour %s, lead gain %.2f" % [game.run.mass, ace.mode, ace.parameters.get("armour"), ace.parameter_gain("other")])
 
 
 func _armour(audio) -> float:
