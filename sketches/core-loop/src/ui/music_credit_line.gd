@@ -32,8 +32,9 @@ func _init() -> void:
 	add_child(link)
 
 
-func show_credit(credit: Dictionary) -> void:
-	link.text = MusicCredit.line(credit)
+# words replaces the usual "Made with" line where the page credits more than one track.
+func show_credit(credit: Dictionary, words := "") -> void:
+	link.text = "" if credit.is_empty() else (words if words != "" else MusicCredit.line(credit))
 	link.uri = String(credit.get("link", ""))
 	link.accessibility_name = link.text
 	link.visible = link.text != ""

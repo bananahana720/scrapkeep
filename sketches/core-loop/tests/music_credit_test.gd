@@ -196,10 +196,12 @@ func _help() -> void:
 	_t.check("its credit links to the address and reads no smaller than its captions",
 		help.credits.get_child_count() == 1 and _legible(help.credits.get_child(0), UiTokens.BODY))
 	var stays := true
-	for index in help._rows.size() + 2:
-		help.show_page(index)
+	var pages := 0
+	while pages == 0 or help.page != 0:
+		help.toggle_pictures()
 		stays = stays and help.credits.is_visible_in_tree()
-	_t.check("the credit stays on every help page", stays)
+		pages += 1
+	_t.check("the credit stays on every help page", stays and pages > 2, "%d pages" % pages)
 	_t.check("and Help never scrolls it away", help.find_children("*", "ScrollContainer", true, false).is_empty())
 	help.visible = false
 	var keep := MusicCredit.pack_root

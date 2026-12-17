@@ -10,6 +10,7 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 
 const PACKS := "res://assets/music_ace/"
 const LINE := "Made with %s (%s)"
+const ABOUT := "Some music made with %s (%s)"
 const NAME := "%s (%s)"
 const TOOLS := {
 	"ace-music-v1-flash": {
@@ -58,17 +59,29 @@ static func name_line(credit: Dictionary) -> String:
 	return "" if credit.is_empty() else NAME % [credit["name"], credit["address"]]
 
 
-# One name line per tool that made at least one pack on disk, for the closing credits.
-static func roll_lines() -> PackedStringArray:
+static func about_line(credit: Dictionary) -> String:
+	return "" if credit.is_empty() else ABOUT % [credit["name"], credit["address"]]
+
+
+# The credit of each tool that made at least one pack on disk, in TOOLS order.
+static func on_disk() -> Array[Dictionary]:
 	var tools := {}
 	for pack in pack_folders():
 		var tool := made_with(PACKS + pack + "/manifest.json")
 		if TOOLS.has(tool):
 			tools[tool] = true
-	var out := PackedStringArray()
+	var out: Array[Dictionary] = []
 	for tool in TOOLS:
 		if tools.has(tool):
-			out.append(name_line(TOOLS[tool]))
+			out.append(TOOLS[tool])
+	return out
+
+
+# One name line per tool that made at least one pack on disk, for the closing credits.
+static func roll_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	for credit in on_disk():
+		out.append(name_line(credit))
 	return out
 
 
