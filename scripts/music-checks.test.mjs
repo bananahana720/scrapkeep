@@ -43,6 +43,9 @@ describe("music checks", { concurrency: true }, () => {
   for (const [name, file, needs] of [
     ["loop seam", "design-v3/score/check_mix_test.py", ["python", "ffmpeg"]],
     ["tempo grid", "tools/ace/grid_check_test.py", ["python"]],
+    ["pack tempo grid", "tools/ace/pack_grid_test.py", ["python"]],
+    ["re-cut real bars", "tools/ace/recut_real_bars_test.py", ["python", "ffmpeg"]],
+    ["layer cuts", "tools/ace/cut_layers_test.py", ["python", "scipy"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
     ["whole-take repack", "tools/ace/package_phase_tracks_test.py", ["python"]],
     ["story stings", "tools/ace/spillway_stingers_test.py", ["python", "scipy"]],

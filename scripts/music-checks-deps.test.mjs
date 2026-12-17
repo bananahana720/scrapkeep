@@ -51,6 +51,9 @@ test("music checks: with no python and no ffmpeg each check skips and names ever
   assert.deepEqual(verdicts(run.stdout), {
     "loop seam": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
     "tempo grid": `SKIP ${NO_PYTHON}`,
+    "pack tempo grid": `SKIP ${NO_PYTHON}`,
+    "re-cut real bars": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
+    "layer cuts": `SKIP ${NO_PYTHON}`,
     "key and mode": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
     "whole-take repack": `SKIP ${NO_PYTHON}`,
     "story stings": `SKIP ${NO_PYTHON}`,
@@ -63,18 +66,24 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
   assert.deepEqual(verdicts(run.stdout), {
     "loop seam": `SKIP ${NO_FFMPEG}`,
     "tempo grid": "ok",
+    "pack tempo grid": "ok",
+    "re-cut real bars": `SKIP ${NO_FFMPEG}`,
+    "layer cuts": "ok",
     "key and mode": `SKIP ${NO_FFMPEG}`,
     "whole-take repack": "ok",
     "story stings": "ok",
   });
 });
 
-test("music checks: with python but no scipy only the story stings check skips, and says why", () => {
+test("music checks: with python but no scipy only the two checks that need it skip, and say why", () => {
   const run = musicChecksWithOnly(["python3", "ffmpeg"], { withoutScipy: true });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(verdicts(run.stdout), {
     "loop seam": "ok",
     "tempo grid": "ok",
+    "pack tempo grid": "ok",
+    "re-cut real bars": "ok",
+    "layer cuts": "SKIP no scipy in that python",
     "key and mode": "ok",
     "whole-take repack": "ok",
     "story stings": "SKIP no scipy in that python",
@@ -92,9 +101,12 @@ test("sketch-fast prints each skipped node test with its reason, also when anoth
     };
   };
   const skips = [
-    "  notes for node tests: 5 skipped",
+    "  notes for node tests: 8 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: pack tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: re-cut real bars passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: layer cuts passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: whole-take repack passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: story stings passes clean takes and fails planted faults (${NO_PYTHON})`,
