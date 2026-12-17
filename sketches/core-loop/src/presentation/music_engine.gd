@@ -183,6 +183,7 @@ var _parameter_danger_floor := 0.0
 var _parameter_released := false
 var _parameter_fleet_pending := 0
 var _parameter_logged_fleet := -1
+var _parameters_held := false
 var landmark_hum_sound := ""
 var master := 0.8
 var pause_gain := 1.0
@@ -710,6 +711,12 @@ func parameter_danger(id: String) -> void:
 	_parameter_danger_floor = 1.0
 	_commit_parameters()
 	_parameter_danger = ""
+
+
+# A paused game stops the ball while the music plays on. What the paused game shows says nothing
+# new about play, so the band keeps what it last committed until play resumes.
+func hold_parameters(held: bool) -> void:
+	_parameters_held = held
 
 
 func parameters_warden_broken() -> void:
@@ -1615,7 +1622,8 @@ func _late_cell_waits(action: Dictionary) -> bool:
 
 func _on_step() -> void:
 	_step_clock = clock
-	if parameter_source.is_valid():
+	var follow_play := parameter_source.is_valid() and not _parameters_held
+	if follow_play:
 		if _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
 			_sample_parameters()
 		_parameter_step += 1
@@ -1647,7 +1655,7 @@ func _on_step() -> void:
 		if not then.is_empty():
 			_run(then.duplicate())
 			_step_clock = clock
-	if parameter_source.is_valid():
+	if follow_play:
 		_parameter_phrase_due = _bar_step % (Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR) == 0
 		if _parameter_phrase_due:
 			if fleet_ticks != _parameter_fleet_pending:

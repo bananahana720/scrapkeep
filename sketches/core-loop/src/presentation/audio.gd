@@ -1141,10 +1141,13 @@ func _can_defer_horde_pump() -> bool:
 func music_lead_frames() -> int:
 	if _flow_state in ["title", "class_select"]:
 		return Harmony.BAR
-	var paused_now := _au_last_paused if _on_keepalive_thread else (is_inside_tree() and get_tree().paused)
-	if paused_now:
+	if _paused_now():
 		return Harmony.BEAT * 2
 	return PLAY_AHEAD if _launch_armed else queue_target
+
+
+func _paused_now() -> bool:
+	return _au_last_paused if _on_keepalive_thread else (is_inside_tree() and get_tree().paused)
 
 
 func _start_keepalive() -> void:
@@ -1344,6 +1347,7 @@ func _render_music(frames: int, ace_live: bool) -> void:
 	var from := engine.clock
 	_unmute_for_handover(frames)
 	_render_from = from
+	engine.hold_parameters(_paused_now())
 	engine.render(frames)
 	_render_from = -1
 	var music := _ace_render(frames, ace_live)
