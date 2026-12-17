@@ -59,7 +59,7 @@
    "entry": 4096,
    "exit": 3897088,
    "loop": true,
-   "loop_offset": 27248,
+   "loop_offset": 4096,
    "loop_to_bar": 1,
    "sample_count": 3897088,
    "key": "G",
