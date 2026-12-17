@@ -44,6 +44,7 @@ describe("music checks", { concurrency: true }, () => {
     ["re-cut real bars", "tools/ace/recut_real_bars_test.py", ["python", "ffmpeg"]],
     ["layer cuts", "tools/ace/cut_layers_test.py", ["python", "scipy"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
+    ["whole-take repack", "tools/ace/package_phase_tracks_test.py", ["python"]],
   ]) {
     const skip =
       needs
