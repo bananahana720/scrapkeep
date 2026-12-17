@@ -2,6 +2,7 @@ extends SceneTree
 
 const Music := preload("res://src/presentation/music_engine.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -35,6 +36,10 @@ var _engine: Music
 
 
 func _initialize() -> void:
+	# The Oggs are gitignored, so a checkout without them plays the stub tone tree.
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/title")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
+		print("ACE stems: stub tone tree (no Oggs in this checkout)")
 	_run.call_deferred()
 
 
