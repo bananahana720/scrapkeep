@@ -3,9 +3,12 @@ every committed file byte for byte, so a rerun is deterministic and World 1's fi
 committed manifest rows match what that run measured. Each World 2 and World 3 sting is mono 44.1 kHz 16-bit, reads
 -16 LUFS whole clip with a true peak at or under -1 dBTP, runs within 0.3 s of World 1's sting for the same beat (the
 story's duck window, audio.gd STORY_HOLD_MS, is timed from the sting's start), and carries the most pitched energy on
-a pitch class of its world's key: the key and mode of the world's stage music in design-v3/score/themes.py.
+its world's tonic or on the tension step its row names, in the key of the world's stage music in
+design-v3/score/themes.py. Its level above 150 Hz stays within 3.5 dB of World 1's sting for the same beat: a clip
+levelled to a loudness target with most of its energy in the sub reads far quieter on speakers that do not reach it.
 Planted: a noise draw from another seed, one flipped byte, a clip 2 dB quiet, a clip peaking at 0 dBTP, a clip 0.5 s
-long, a clip moved off its key and a 48 kHz stereo file each fail their rule (no GPU)."""
+long, a clip moved off its key, World 1's own sting judged in World 2's key, a clip with its top cut at 100 Hz and a
+48 kHz stereo file each fail their rule (no GPU)."""
 import json
 import sys
 import tempfile
@@ -18,12 +21,14 @@ from scipy import signal
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import spillway_stingers as tool  # noqa: E402
-from cut_stingers import CEILING_DBTP, PROJECT, RATE, TARGET_LUFS, finish, level, lufs, true_peak_db, write_wav  # noqa: E402
+from cut_stingers import CEILING_DBTP, PROJECT, RATE, TARGET_LUFS, finish, level, lufs, true_peak_db  # noqa: E402
 
 SHIPPED = PROJECT / "assets/audio/stingers"
 LUFS_TOL = 0.1
 PEAK_SLACK_DB = 0.01  # 16-bit rounding can lift a float peak set to -1.00 dBTP by a few thousandths of a dB
 MAX_DRIFT = int(0.3 * RATE)
+HEARD_HZ = 150
+HEARD_SLACK_DB = 3.5
 
 
 def same_bytes(made, shipped):
@@ -58,15 +63,31 @@ def top_pitch_class(x):
     return int(np.argmax(energy))
 
 
+def home_classes(world):
+    """The pitch classes a world's sting may be loudest on: its tonic and the tension step its Warden's brass lands on.
+    Two worlds' keys can share every pitch class (D Dorian and E Phrygian do), so the whole key tells no world apart."""
+    return {world["lead"] % 12, (world["lead"] + world["tension"]) % 12}
+
+
 def key_ok(x, world):
-    return top_pitch_class(x) in tool.key_classes(world)
+    return top_pitch_class(x) in home_classes(world)
 
 
 def moved_off_key(x, world):
-    """x pitched up by the fewest semitones that take its loudest pitch class out of the world's key."""
+    """x pitched up by the fewest semitones that take its loudest pitch class off the world's tonic and tension step."""
     top = top_pitch_class(x)
-    step = next(s for s in range(1, 12) if (top + s) % 12 not in tool.key_classes(world))
+    step = next(s for s in range(1, 12) if (top + s) % 12 not in home_classes(world))
     return signal.resample(x, int(round(len(x) / 2 ** (step / 12))))
+
+
+def heard_db(x):
+    """x's level above HEARD_HZ, in dBFS: what is left of it on speakers that do not reach its sub."""
+    top = signal.sosfilt(signal.butter(4, HEARD_HZ, "highpass", fs=RATE, output="sos"), x)
+    return 20 * np.log10(np.sqrt(np.mean(top ** 2)) + 1e-12)
+
+
+def heard_ok(x, reference):
+    return heard_db(x) >= heard_db(reference) - HEARD_SLACK_DB
 
 
 def run():
@@ -104,15 +125,20 @@ def run():
                 case("%s reads %.0f LUFS" % (label, TARGET_LUFS), loud_ok(x), "%.2f" % lufs(x))
                 case("%s peaks at or under %.0f dBTP" % (label, CEILING_DBTP), peak_ok(x), "%.3f" % true_peak_db(x))
                 case("%s runs within 0.3 s of World 1's" % label, length_ok(x, reference), "%.3f s vs %.3f s" % (len(x) / RATE, len(reference) / RATE))
-                case("%s is loudest on a pitch class of %s %s" % (label, w["tonic"], w["mode"]), key_ok(x, w),
-                     "pitch class %d, key %s" % (top_pitch_class(x), sorted(tool.key_classes(w))))
+                case("%s is loudest on the tonic or tension step of %s %s" % (label, w["tonic"], w["mode"]), key_ok(x, w),
+                     "pitch class %d, wanted one of %s" % (top_pitch_class(x), sorted(home_classes(w))))
+                case("%s is within %.1f dB of World 1's above %d Hz" % (label, HEARD_SLACK_DB, HEARD_HZ), heard_ok(x, reference),
+                     "%.2f dBFS vs %.2f" % (heard_db(x), heard_db(reference)))
 
         dig = tool.WORLDS[2]
         cage = SHIPPED / dig["zone"] / "sting_rivet_cage.wav"
-        tool.rng = np.random.default_rng(1802)
-        reseeded = out / "reseeded.wav"
-        write_wav(reseeded, level(finish(tool.GESTURES["sting_rivet_cage"](dig), 0.1)))
-        case("planted: a noise draw from another seed is not the committed file", not same_bytes(reseeded, cage))
+
+        def cage_from(seed):
+            tool.rng = np.random.default_rng(seed)
+            return level(finish(tool.GESTURES["sting_rivet_cage"](dig), 0.1))
+
+        case("the same seed draws the same cage sting", np.array_equal(cage_from(1801), cage_from(1801)))
+        case("planted: a noise draw from another seed changes the cage sting", not np.array_equal(cage_from(1801), cage_from(1802)))
         flipped = out / "flipped.wav"
         data = bytearray((SHIPPED / world1["zone"] / "sting_cold_open.wav").read_bytes())
         data[len(data) // 2] ^= 0x01
@@ -124,6 +150,10 @@ def run():
         case("planted: a clip peaking at 0 dBFS breaks the ceiling", not peak_ok(x / np.max(np.abs(x))))
         case("planted: a clip 0.5 s long runs past World 1's", not length_ok(np.concatenate([x, np.zeros(RATE // 2)]), x))
         case("planted: a clip moved off its key is loudest outside it", not key_ok(moved_off_key(x, dig), dig))
+        spillway_cage, _ = sf.read(SHIPPED / world1["zone"] / "sting_rivet_cage.wav")
+        case("planted: World 1's own cage sting is not in World 2's key", not key_ok(spillway_cage, dig))
+        subby = signal.sosfilt(signal.butter(4, 100, "lowpass", fs=RATE, output="sos"), x)
+        case("planted: a clip with its top cut at 100 Hz is not heard above %d Hz" % HEARD_HZ, not heard_ok(subby, spillway_cage))
         wide = out / "wide.wav"
         sf.write(wide, np.stack([x, x], axis=1), 48000, subtype="PCM_16")
         case("planted: a 48 kHz stereo file fails the format", not format_ok(wide))
