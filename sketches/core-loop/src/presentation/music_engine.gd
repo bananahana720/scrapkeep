@@ -163,6 +163,7 @@ var mode := IDLE
 var pressure := 0.0
 var applied_pressure := 0.0
 const PARAMETER_SAMPLES_PER_BAR := 4
+const PARAMETER_SAMPLE_STEPS := Harmony.STEPS_PER_BAR / PARAMETER_SAMPLES_PER_BAR
 # Drums dropped at a phrase commit come back at the first bar line whose bar averages this speed;
 # above the band's 0.25 drop line, so they come back loud enough to hear.
 const DRUMS_RETURN_SPEED := 0.3
@@ -722,6 +723,11 @@ func parameters_released() -> bool:
 func parameters_stage_entered() -> void:
 	_parameter_released = false
 	_parameter_danger_floor = 0.0
+	# The ball's speed before a new stretch of play says nothing about it now, so the next step
+	# samples afresh whichever step of the beat this lands on.
+	_bar_speeds.clear()
+	parameters.erase("speed")
+	_parameter_step += posmod(-_parameter_step, PARAMETER_SAMPLE_STEPS)
 
 
 func parameters_run_started() -> void:
@@ -730,7 +736,6 @@ func parameters_run_started() -> void:
 	parameter_committed_danger_floor = 0.0
 	parameter_committed_values.erase("armour")
 	parameters.erase("armour")
-	_bar_speeds.clear()
 
 
 func parameters_arena_entered() -> void:
@@ -1611,9 +1616,7 @@ func _late_cell_waits(action: Dictionary) -> bool:
 func _on_step() -> void:
 	_step_clock = clock
 	if parameter_source.is_valid():
-		var phrase_steps := Harmony.PHRASE_BARS * Harmony.STEPS_PER_BAR
-		var sample_steps := phrase_steps / (Harmony.PHRASE_BARS * PARAMETER_SAMPLES_PER_BAR)
-		if _parameter_step % sample_steps == 0:
+		if _parameter_step % PARAMETER_SAMPLE_STEPS == 0:
 			_sample_parameters()
 		_parameter_step += 1
 	if _bar_step % Harmony.STEPS_PER_BEAT == 0 and not _ramp.is_empty():
