@@ -27,8 +27,12 @@ func _cases() -> Array:
 	return [["miniboss", false], ["title", true]]
 
 
+func _suite() -> String:
+	return "warden_radio_band_off_test"
+
+
 func _initialize() -> void:
-	t = T.new(get_script().resource_path.get_file().get_basename())
+	t = T.new(_suite())
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")

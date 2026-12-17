@@ -5,3 +5,7 @@ extends "res://tests/warden_radio_band_off_test.gd"
 
 func _cases() -> Array:
 	return [["roam-1-2", true]]
+
+
+func _suite() -> String:
+	return "warden_radio_band_off_ultimate_test"

@@ -5,3 +5,7 @@ extends "res://tests/warden_radio_queued_test.gd"
 
 func _cases() -> Array:
 	return [_release_keeps_play]
+
+
+func _suite() -> String:
+	return "radio_release_queued_test"
