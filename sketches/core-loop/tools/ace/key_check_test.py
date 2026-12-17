@@ -6,7 +6,8 @@ bass still visits the cue's tonic, a fifth below its own, so it is never a match
 with no bass stem, or a bass of white noise, proves only its scale and the run exits 3; a run with no stems exits 1.
 Planted: a silent bass, or one shorter than an analysis window, proves only the scale; a silent or too-short other
 stem is not read, never a match, and the run exits 1. check_score.py, given one stem with no bass, says its key fit
-proves the scale only, and given a silent or too-short take says its key is not proven (no GPU)."""
+proves the scale only, and given a silent or too-short take says its key is not proven. A fit exactly KEY_TIE under
+the best, in the hundredths key_offset gives, is not a tie (no GPU)."""
 import json
 import subprocess
 import sys
@@ -18,6 +19,8 @@ import soundfile as sf
 
 HERE = Path(__file__).resolve().parent
 SCORE = HERE.parents[1] / 'design-v3/score'
+sys.path.insert(0, str(SCORE))
+import check_score  # noqa: E402
 RATE = 22050
 # (the cue's tonic as MIDI, bass roots, triads), roots and triad notes in semitones above the tonic.
 DORIAN = (38, [0, 0, 5, 5, 0, 0, -2, -2],  # D Dorian, Dm G Dm C: spillway-loop
@@ -149,6 +152,10 @@ def run():
          unread_got.get('dig-loop', '').startswith('NOT READ') and 'Traceback' not in unread_said, unread_said),
         ('planted: a run with a stem it cannot read exits 1', unread_code == 1, unread_said),
     ]
+    fits = [round(k / 100, 2) for k in range(35, 96)]  # every fit key_offset can give from MIN_FIT up
+    cases.append(('a fit KEY_TIE under the best is not a tie, and one a hundredth closer is',
+                  not any(check_score.key_ok(3, round(h + check_score.KEY_TIE, 2), h) for h in fits)
+                  and all(check_score.key_ok(3, round(h + check_score.KEY_TIE - 0.01, 2), h) for h in fits), ''))
     for name, what in (('silent', 'a silent take'), ('short', 'a take shorter than an analysis window')):
         said = score[name].stdout + score[name].stderr
         cases.append((f"planted: check_score.py says {what}'s key is not proven and exits 1",
