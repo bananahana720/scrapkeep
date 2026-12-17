@@ -131,6 +131,14 @@ def run_folder_run(manifest):
     return code, [(r['file'], r['seam_ok']) for r in rows], said
 
 
+def list_only_run():
+    """check_mix.py --loops on a folder whose only manifest.json is an ACE-Step run's list of takes."""
+    with tempfile.TemporaryDirectory(prefix='check-mix-list-') as folder:
+        (Path(folder) / 'ace_run').mkdir()
+        (Path(folder) / 'ace_run' / 'manifest.json').write_text(json.dumps([dict(take='take_1.wav', seed=7)]))
+        return seam_run(folder)
+
+
 def run():
     pad, kick = cyclic_loop(48000)
     sparse_pad, sparse_kick = cyclic_loop(48000, kicks_per_loop=1)
@@ -166,6 +174,8 @@ def run():
         ('an ACE-Step run folder\'s list manifest is skipped with a notice, and the theme beside it is still judged',
          lambda: (lambda code, rows, said: code == 0 and rows == [('synthetic_theme/main', True)]
                   and 'skipped' in said and 'ace_run/manifest.json' in said)(*run_folder_run(manifest))),
+        ('a folder holding only a list manifest has nothing to judge and exits 2, never 0',
+         lambda: (lambda code, rows, said: code == 2 and rows == [] and 'nothing to check' in said)(*list_only_run())),
     ]
     bad = 0
     for label, case in cases:
