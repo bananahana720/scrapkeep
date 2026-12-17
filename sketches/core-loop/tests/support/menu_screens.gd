@@ -14,6 +14,7 @@ const Radio := preload("res://src/core/radio.gd")
 # A fixture with a marked pack (music_credit_test's), and a record from it.
 const CREDIT_PACKS := "res://tests/fixtures/music_credit/marked"
 const CREDITED := "brindle-p2-furnace"
+const ARROWS := {"ui_up": KEY_UP, "ui_down": KEY_DOWN, "ui_left": KEY_LEFT, "ui_right": KEY_RIGHT}
 
 var game
 var screens
@@ -250,9 +251,25 @@ func push(action: String) -> void:
 		Input.flush_buffered_events()
 
 
+# One arrow key, pressed then released, through the same path with the game reading keys as it does
+# in play (test_mode off for the press), so a page that swallows the key keeps focus where it was.
+func press_arrow(action: String) -> void:
+	game.test_mode = false
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = ARROWS[action]
+		event.physical_keycode = ARROWS[action]
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	game.test_mode = true
+
+
 # Controls in `all` that the stick never takes focus to when `start` has focus and every control
-# reached is pushed up, down, left and right in turn. Returns the names.
-func unreached(start: Control, all: Array) -> Array:
+# reached is pushed up, down, left and right in turn. Returns the names. `send` replaces the stick
+# push, as press_arrow does for the arrow keys.
+func unreached(start: Control, all: Array, send := Callable()) -> Array:
+	var move := send if send.is_valid() else push
 	var seen := {start: true}
 	var queue := [start]
 	while not queue.is_empty():
@@ -261,7 +278,7 @@ func unreached(start: Control, all: Array) -> Array:
 			if not is_instance_valid(at) or not at.is_visible_in_tree():
 				break
 			at.grab_focus()
-			push(action)
+			move.call(action)
 			var now = tree.root.gui_get_focus_owner()
 			if now != null and all.has(now) and not seen.has(now):
 				seen[now] = true
