@@ -32,7 +32,8 @@ const T := preload("res://tests/support/t.gd")
 #   - the jukebox and the radio page show a clickable credit, no smaller than their notes, for a
 #     marked track on the deck or in focus, and none for an unmarked one, in a row that holds
 #     its height;
-#   - the radio chip keeps a marked track's credit inside its own rect, folded or not;
+#   - the radio chip keeps a marked track's credit inside its own rect, folded or not; it credits
+#     a cut-in it names ("New signal: ...", "Live: ...");
 #   - the cards for a found record or take carry its credit, and an unmarked one's do not.
 # PLANT --plant-plain-packs -> [the jukebox credits a marked record on the deck]
 
@@ -242,6 +243,15 @@ func _chip() -> void:
 	deck.applied = {"play": "track", "id": UNMARKED}
 	var plain: Dictionary = deck.reading()
 	_t.eq("and no credit for an unmarked one", String(plain.get("credit", "")), "")
+	deck.applied = {"play": "score", "why": "new_signal"}
+	deck.cut_in = CREDITED
+	var cut_in: Dictionary = deck.reading()
+	_t.check("a cut-in that names a marked track while it plays credits it",
+		String(cut_in.get("line", "")).ends_with(String(RadioTakes.track(CREDITED)["name"])) and String(cut_in.get("credit", "")) == _name_line,
+		"line %s, credit %s" % [cut_in.get("line", ""), cut_in.get("credit", "")])
+	deck.cut_in = UNMARKED
+	_t.eq("and a cut-in of an unmarked track carries none", String(deck.reading().get("credit", "")), "")
+	deck.cut_in = ""
 	deck.applied = {}
 	var stub := StubDeck.new()
 	var dial := RadioDial.new()
