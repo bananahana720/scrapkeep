@@ -474,9 +474,10 @@ static func _bake_stingers() -> void:
 	for id in SfxBank.STINGER_BEATS:
 		if SfxBank.bake_cancel:
 			return
+		SfxBank.samples_at(id, Harmony.STEP, 0)
 		if SfxBank.file_backed(id):
 			SfxBank.samples_at(id, Harmony.BOSS_STEP, 0)
-	for step in [Harmony.BOSS_STEP, PHASE3_STEP]:
+	for step in [Harmony.STEP, Harmony.BOSS_STEP, PHASE3_STEP]:
 		if SfxBank.bake_cancel:
 			return
 		SfxBank.samples_at("build_riser", step)
@@ -819,14 +820,14 @@ func _warm_stinger(id: String, at: int, home := false, made_for := 0) -> void:
 	if SfxBank.cached_at(id, step, shift, theme_now):
 		return
 	_stinger_tasks = _stinger_tasks.filter(func(task): return not WorkerThreadPool.is_task_completed(task) or _settle_task(task))
-	_stinger_tasks.append(WorkerThreadPool.add_task(func(): SfxBank.samples_at(id, step, shift, theme_now), true, "stinger warm"))
+	_track_stinger_task(WorkerThreadPool.add_task(func(): SfxBank.samples_at(id, step, shift, theme_now), true, "stinger warm"))
 
 
 func warm_samples(ids: Array[String]) -> void:
 	if not warm_stingers or ids.is_empty():
 		return
 	_stinger_tasks = _stinger_tasks.filter(func(task): return not WorkerThreadPool.is_task_completed(task) or _settle_task(task))
-	_stinger_tasks.append(WorkerThreadPool.add_task(_warm_samples.bind(ids), true, "riser warm"))
+	_track_stinger_task(WorkerThreadPool.add_task(_warm_samples.bind(ids), true, "riser warm"))
 
 
 static func _warm_samples(ids: Array[String]) -> void:
@@ -834,14 +835,22 @@ static func _warm_samples(ids: Array[String]) -> void:
 		SfxBank.samples(id)
 
 
+static func _track_stinger_task(task: int) -> void:
+	SfxBank.begin_worker_phase()
+	Synth.begin_worker_phase()
+	_stinger_tasks.append(task)
+
+
 static func _settle_task(task: int) -> bool:
 	WorkerThreadPool.wait_for_task_completion(task)
+	SfxBank.end_worker_phase()
+	Synth.end_worker_phase()
 	return false
 
 
 static func settle_stingers() -> void:
 	for task in _stinger_tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
+		_settle_task(task)
 	_stinger_tasks.clear()
 
 
@@ -1413,7 +1422,7 @@ func park_cue_samples(action: Dictionary, live_key: int) -> PackedFloat32Array:
 	_park_tasks.erase(signature)
 	if task >= 0 and _stinger_tasks.has(task) and WorkerThreadPool.is_task_completed(task):
 		_stinger_tasks.erase(task)
-		WorkerThreadPool.wait_for_task_completion(task)
+		_settle_task(task)
 	_park_warm_lock.lock()
 	var buf: PackedFloat32Array = _park_warm.get(signature, PackedFloat32Array())
 	_park_warm.erase(signature)
@@ -1478,6 +1487,10 @@ var _hum_dirty := true
 
 func landmark_live() -> bool:
 	return _landmark_live
+
+
+func stingers_live() -> bool:
+	return _stingers_live
 
 
 func render(frames: int) -> void:
@@ -1574,7 +1587,7 @@ func _warm_park(action: Dictionary, at: int) -> void:
 			_park_warm.clear()
 		_park_warm[signature] = buf
 		_park_warm_lock.unlock(), urgent, "park cue warm")
-	_stinger_tasks.append(_park_tasks[signature])
+	_track_stinger_task(_park_tasks[signature])
 
 
 func _to_next_action() -> int:

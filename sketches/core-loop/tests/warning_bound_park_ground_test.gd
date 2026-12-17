@@ -54,8 +54,10 @@ func _run() -> void:
 	_terrain.build(holder)
 	_world = Node3D.new()
 	root.add_child(_world)
-	# Control: with the hazards' read-time merge off, the same real-ground hazards must miss
-	# somewhere, or the pass below proves nothing (the merge reads the meshes it is compared to).
+	# Control: driven hazards (INSTANT/LANE) now build their full geometry up front before
+	# _cut_bound(), so turning off read-time merge leaves 0 misses (the pass below does not
+	# rely on read-time merge reading the meshes it is compared to). Shrinking the box padding
+	# to 0 with read-time merge off proves _contained() still catches real-ground misses.
 	_control = true
 	WarningBound.test_skip_hazard_merge = true
 	for stage in CONTROL_STAGES:
@@ -63,10 +65,21 @@ func _run() -> void:
 		await process_frame
 		for spot in _spots(stage):
 			_place(stage, spot)
+	print("park_ground control (merge off): %d hazard cases, %d missed" % [_cases, _misses])
+	t.check("control: with read-time merge off, initial _cut_bound() encloses real-ground hazards", _misses == 0 and _cases > 0, "%d misses of %d" % [_misses, _cases])
+	_cases = 0
+	_misses = 0
+	WarningBound.test_pad_scale = 0.0
+	for stage in CONTROL_STAGES:
+		_terrain.use(stage)
+		await process_frame
+		for spot in _spots(stage):
+			_place(stage, spot)
+	WarningBound.test_pad_scale = 1.0
 	WarningBound.test_skip_hazard_merge = false
 	_control = false
-	print("park_ground control: %d hazard cases with the merge off, %d missed" % [_cases, _misses])
-	t.check("control: with the read-time merge off at least one real-ground hazard misses", _misses > 0, "%d misses of %d" % [_misses, _cases])
+	print("park_ground control (unpadded, merge off): %d hazard cases, %d missed" % [_cases, _misses])
+	t.check("control: with padding zeroed and merge off at least one real-ground hazard misses", _misses > 0, "%d misses of %d" % [_misses, _cases])
 	_cases = 0
 	_worst = {}
 	for stage in STAGES:

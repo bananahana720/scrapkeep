@@ -212,103 +212,129 @@ func next_owner_key(prefix := "dyn") -> String:
 	return "%s_%d" % [prefix, _owner_seq]
 
 
+static func warm_views_part(part: int) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if part == 0:
+		var slab_row: Dictionary = Elements.SURFACES.get("ice", {"radius": 3.5, "thickness": 0.45})
+		if _rime_base_mat == null:
+			_rime_base_mat = Palette.solid(ICE, 0.6)
+			_rime_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_rime_base_mat.vertex_color_use_as_albedo = true
+			_rime_base_mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
+			_rime_base_mat.roughness = 0.15
+		var slab := MeshInstance3D.new()
+		slab.mesh = build_rime_slab_mesh(float(slab_row.get("radius", 3.5)), float(slab_row.get("thickness", 0.45)))
+		slab.material_override = _rime_base_mat
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(slab)
+		if _arc_zone_mat == null:
+			_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+			_arc_zone_mat.vertex_color_use_as_albedo = true
+		var arc := MeshInstance3D.new()
+		arc.mesh = build_arc_zone_mesh(float(Elements.all_rows().get("arc:water", {}).get("radius", 5.0)))
+		arc.material_override = _arc_zone_mat
+		arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(arc)
+	elif part == 1:
+		var steam := MeshInstance3D.new()
+		steam.mesh = build_steam_vent_mesh(float(Elements.all_rows().get("heat:water", {}).get("radius", 5.5)))
+		steam.material_override = _steam_material()
+		steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(steam)
+	return out
+
+
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	var slab_row: Dictionary = Elements.SURFACES.get("ice", {"radius": 3.5, "thickness": 0.45})
-	if _rime_base_mat == null:
-		_rime_base_mat = Palette.solid(ICE, 0.6)
-		_rime_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_rime_base_mat.vertex_color_use_as_albedo = true
-		_rime_base_mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
-		_rime_base_mat.roughness = 0.15
-	var slab := MeshInstance3D.new()
-	slab.mesh = build_rime_slab_mesh(float(slab_row.get("radius", 3.5)), float(slab_row.get("thickness", 0.45)))
-	slab.material_override = _rime_base_mat
-	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(slab)
-	if _arc_zone_mat == null:
-		_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
-		_arc_zone_mat.vertex_color_use_as_albedo = true
-	var arc := MeshInstance3D.new()
-	arc.mesh = build_arc_zone_mesh(float(Elements.all_rows().get("arc:water", {}).get("radius", 5.0)))
-	arc.material_override = _arc_zone_mat
-	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(arc)
-	var steam := MeshInstance3D.new()
-	steam.mesh = build_steam_vent_mesh(float(Elements.all_rows().get("heat:water", {}).get("radius", 5.5)))
-	steam.material_override = _steam_material()
-	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(steam)
+	out.append_array(warm_views_part(0))
+	out.append_array(warm_views_part(1))
+	return out
+
+
+static func extra_warm_views_part(part: int) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	match part:
+		0:
+			var cone := MeshInstance3D.new()
+			var cst := SurfaceTool.new()
+			cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			cst.add_vertex(Vector3.ZERO)
+			cst.add_vertex(Vector3(1.0, 0.0, -2.0))
+			cst.add_vertex(Vector3(-1.0, 0.0, -2.0))
+			cone.mesh = cst.commit()
+			var cone_mat := Palette.unshaded(Color(ICE.r, ICE.g, ICE.b, 0.55))
+			cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			cone.material_override = cone_mat
+			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(cone)
+			var prev := MeshInstance3D.new()
+			var pst := SurfaceTool.new()
+			pst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			pst.add_vertex(Vector3.ZERO)
+			pst.add_vertex(Vector3(0.5, 0.0, 0.0))
+			pst.add_vertex(Vector3(0.0, 0.0, 0.5))
+			prev.mesh = pst.commit()
+			var prev_mat := Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+			prev_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			prev.material_override = prev_mat
+			prev.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(prev)
+			var shard := MeshInstance3D.new()
+			shard.mesh = build_rime_crystal_mesh()
+			var shard_mat := Palette.solid(ICE, 2.2)
+			shard_mat.vertex_color_use_as_albedo = true
+			shard.material_override = shard_mat
+			shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(shard)
+			var puff_mi := MeshInstance3D.new()
+			puff_mi.mesh = build_frost_cluster_mesh()
+			var puff_mat := Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
+			puff_mat.vertex_color_use_as_albedo = true
+			puff_mi.material_override = puff_mat
+			puff_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(puff_mi)
+			var ring_t := TorusMesh.new()
+			ring_t.inner_radius = 0.9
+			ring_t.outer_radius = 1.0
+			ring_t.rings = 24
+			ring_t.ring_segments = 8
+			var ring_opaque := MeshInstance3D.new()
+			ring_opaque.mesh = ring_t
+			var ring_op_mat := Palette.unshaded(Color.WHITE)
+			ring_op_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			ring_opaque.material_override = ring_op_mat
+			ring_opaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(ring_opaque)
+		1:
+			var zap := MeshInstance3D.new()
+			zap.mesh = _make_bolt_mesh()
+			zap.material_override = _fx_material(BOLT_SHADER)
+			zap.rotation.y = PI * 0.5
+			zap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(zap)
+		2:
+			var ring_mi := MeshInstance3D.new()
+			var ring_t := TorusMesh.new()
+			ring_t.inner_radius = 0.9
+			ring_t.outer_radius = 1.0
+			ring_t.rings = 24
+			ring_t.ring_segments = 8
+			ring_mi.mesh = ring_t
+			ring_mi.material_override = _fx_material(WAVE_SHADER)
+			ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(ring_mi)
+		3:
+			var conductor := MeshInstance3D.new()
+			conductor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Dynamo.new().light(conductor, Vector2(1.0, 3.0), Palette.ARC, HEAT)
+			out.append(conductor)
 	return out
 
 
 static func extra_warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	var cone := MeshInstance3D.new()
-	var cst := SurfaceTool.new()
-	cst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	cst.add_vertex(Vector3.ZERO)
-	cst.add_vertex(Vector3(1.0, 0.0, -2.0))
-	cst.add_vertex(Vector3(-1.0, 0.0, -2.0))
-	cone.mesh = cst.commit()
-	var cone_mat := Palette.unshaded(Color(ICE.r, ICE.g, ICE.b, 0.55))
-	cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cone.material_override = cone_mat
-	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(cone)
-	var zap := MeshInstance3D.new()
-	zap.mesh = _make_bolt_mesh()
-	zap.material_override = _fx_material(BOLT_SHADER)
-	zap.rotation.y = PI * 0.5
-	zap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(zap)
-	var prev := MeshInstance3D.new()
-	var pst := SurfaceTool.new()
-	pst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	pst.add_vertex(Vector3.ZERO)
-	pst.add_vertex(Vector3(0.5, 0.0, 0.0))
-	pst.add_vertex(Vector3(0.0, 0.0, 0.5))
-	prev.mesh = pst.commit()
-	var prev_mat := Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
-	prev_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	prev.material_override = prev_mat
-	prev.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(prev)
-	var shard := MeshInstance3D.new()
-	shard.mesh = build_rime_crystal_mesh()
-	var shard_mat := Palette.solid(ICE, 2.2)
-	shard_mat.vertex_color_use_as_albedo = true
-	shard.material_override = shard_mat
-	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(shard)
-	var puff_mi := MeshInstance3D.new()
-	puff_mi.mesh = build_frost_cluster_mesh()
-	var puff_mat := Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
-	puff_mat.vertex_color_use_as_albedo = true
-	puff_mi.material_override = puff_mat
-	puff_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(puff_mi)
-	var ring_mi := MeshInstance3D.new()
-	var ring_t := TorusMesh.new()
-	ring_t.inner_radius = 0.9
-	ring_t.outer_radius = 1.0
-	ring_t.rings = 24
-	ring_t.ring_segments = 8
-	ring_mi.mesh = ring_t
-	ring_mi.material_override = _fx_material(WAVE_SHADER)
-	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(ring_mi)
-	var ring_opaque := MeshInstance3D.new()
-	ring_opaque.mesh = ring_t
-	var ring_op_mat := Palette.unshaded(Color.WHITE)
-	ring_op_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ring_opaque.material_override = ring_op_mat
-	ring_opaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.append(ring_opaque)
-	var conductor := MeshInstance3D.new()
-	conductor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Dynamo.new().light(conductor, Vector2(1.0, 3.0), Palette.ARC, HEAT)
-	out.append(conductor)
+	for part in 4:
+		out.append_array(extra_warm_views_part(part))
 	return out
 
 

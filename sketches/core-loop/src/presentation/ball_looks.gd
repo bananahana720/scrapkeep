@@ -50,6 +50,21 @@ static func is_look(path: String) -> bool:
 	return path != "" and LOOKS.values().has(path)
 
 
+static func warm_paths(look: String) -> Array[String]:
+	var out: Array[String] = []
+	var base := String(LOOKS.get(look, ""))
+	if base != "" and ResourceLoader.exists(base):
+		out.append(base)
+	if PLATED.has(look):
+		for heft in [2, 3, 4, 5]:
+			var path := base.replace(".glb", "_c%d.glb" % heft)
+			if path != "" and not out.has(path) and ResourceLoader.exists(path):
+				out.append(path)
+		if ResourceLoader.exists(COCKPIT) and not out.has(COCKPIT):
+			out.append(COCKPIT)
+	return out
+
+
 static func asset_paths(look: String, pilots: Array) -> Dictionary:
 	var path := String(LOOKS.get(look, ""))
 	var out := {}

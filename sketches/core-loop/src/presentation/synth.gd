@@ -11,6 +11,7 @@ const STAB_VOICE_LIMIT := 64
 
 static var _notes: Dictionary[String, PackedFloat32Array] = {}
 static var _lock := Mutex.new()
+static var _workers_active := 0
 static var score_step := Harmony.STEP
 static var score_transpose := 0
 static var _score_ctx := {}
@@ -22,6 +23,7 @@ const HOLD := 90000
 
 static func reset_score_ctx() -> void:
 	_lock.lock()
+	_workers_active = 0
 	_score_ctx.clear()
 	_chord_tables.clear()
 	_pad_voices.clear()
@@ -47,7 +49,25 @@ static func cached_note_keys() -> Array:
 	return keys
 
 
+static func begin_worker_phase() -> void:
+	_lock.lock()
+	_workers_active += 1
+	_lock.unlock()
+
+
+static func end_worker_phase() -> void:
+	_lock.lock()
+	_workers_active = maxi(0, _workers_active - 1)
+	_lock.unlock()
+
+
+static func _needs_lock() -> bool:
+	return _workers_active > 0 or OS.get_thread_caller_id() != OS.get_main_thread_id()
+
+
 static func has_note(key: String) -> bool:
+	if not _needs_lock():
+		return _notes.has(key)
 	_lock.lock()
 	var hit := _notes.has(key)
 	_lock.unlock()
@@ -80,15 +100,22 @@ static func pop_score_ctx(prev: Variant) -> void:
 
 
 static func _ctx_score() -> Array:
-	_lock.lock()
-	var hit: Variant = _score_ctx.get(OS.get_thread_caller_id())
-	_lock.unlock()
+	var tid := OS.get_thread_caller_id()
+	var hit: Variant
+	if _workers_active == 0 and tid == OS.get_main_thread_id():
+		hit = _score_ctx.get(tid)
+	else:
+		_lock.lock()
+		hit = _score_ctx.get(tid)
+		_lock.unlock()
 	if hit is Array:
 		return hit as Array
 	return [score_step, score_transpose]
 
 
 static func _cached(key: Variant, bank: Dictionary = _notes) -> Variant:
+	if not _needs_lock():
+		return bank.get(key)
 	_lock.lock()
 	var hit: Variant = bank.get(key)
 	_lock.unlock()
@@ -96,12 +123,19 @@ static func _cached(key: Variant, bank: Dictionary = _notes) -> Variant:
 
 
 static func _store(key: String, buf: PackedFloat32Array) -> void:
+	if not _needs_lock():
+		_notes[key] = buf
+		return
 	_lock.lock()
 	_notes[key] = buf
 	_lock.unlock()
 
 
 static func _remember(bank: Dictionary, key: Variant, wave: PackedFloat64Array, limit: int = 0) -> PackedFloat64Array:
+	if not _needs_lock():
+		if limit == 0 or bank.size() < limit:
+			bank[key] = wave
+		return wave
 	_lock.lock()
 	if limit == 0 or bank.size() < limit:
 		bank[key] = wave

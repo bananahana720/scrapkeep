@@ -1,6 +1,7 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -147,9 +148,49 @@ const WORLD_RIGS := {
 const WORLD_FIRST_SHADERS := {
 	3: "mind_shaders",
 }
+const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
 
+const WORLD_EXTRA_GLBS := {
+	1: [
+		"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
+		"res://assets/models/world_one/enemy_linker.glb",
+		"res://assets/models/world_one/enemy_miniboss.glb",
+		"res://assets/models/world_one/enemy_reactor.glb",
+		"res://assets/models/world_one/enemy_swarm_remnant.glb",
+		"res://assets/models/world_one/enemy_vault.glb",
+	],
+	2: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/world_props/w2_dig_bore_thumper.glb",
+		"res://assets/models/world_two/enemy_burrower.glb",
+		"res://assets/models/world_two/enemy_drill_crew.glb",
+		"res://assets/models/world_two/enemy_lamp_swarm.glb",
+		"res://assets/models/world_two/enemy_pit_jaw.glb",
+		"res://assets/models/world_two/enemy_prop_crew.glb",
+	],
+	3: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
+		"res://assets/models/world_three/enemy_anchor_crew.glb",
+		"res://assets/models/world_three/enemy_ballast_heavy.glb",
+		"res://assets/models/world_three/enemy_gap_net.glb",
+		"res://assets/models/world_three/enemy_gap_net_curtain.glb",
+		"res://assets/models/world_three/enemy_kite_drone.glb",
+		"res://assets/models/world_three/enemy_line_cutter.glb",
+	],
+}
+const WORLD_LANDMARKS := {
+	1: ["sluice_gauge_tower"],
+	2: ["dig_bore_thumper"],
+	3: ["highdraft_wind_pylon"],
+}
 const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
 const GLYPHS_A_FRAME := 4
+const EXTRA_FX_PER_FRAME := 2
+const EXTRA_MATS_PER_FRAME := 4
+const EXTRA_CLIPS_PER_FRAME := 4
+const EXTRA_CPU_ITEMS_PER_FRAME := 8
+const PREFETCH_AHEAD := 4
 const OUT_OF_SIGHT := Vector3(0.0, -10000.0, 0.0)
 
 static var _warm := {}
@@ -167,6 +208,12 @@ var _to_stand: Array = []
 var _standing: Array[String] = []
 var _first_queue: Array = []
 var _shown: Node3D
+var _extra_queue: Array = []
+var _extra_shown: Node3D
+var _extra_shown_frames := 0
+var _entry_skip_frame := -1
+var _entry_cooldown := 0
+var _piece_mat: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
@@ -196,7 +243,17 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
-			_to_stand = _stage_kinds(row).filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
+			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
+			if live_pacing:
+				var world_kinds := []
+				for wrow in ctx.stages.DEFS:
+					if int(wrow.get("world", 0)) == world:
+						for k in _stage_kinds(wrow):
+							if k not in world_kinds:
+								world_kinds.append(k)
+				_to_stand = world_kinds.filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
+			else:
+				_to_stand = _stage_kinds(row).filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
 				if owed and not _queue.has(item):
@@ -214,8 +271,10 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 					var kit = load(sp)
 					if kit is Script and not _queue.has(kit):
 						_queue.append(kit)
-			if not AppShell.headless() and not SimClock.ticks:
-				_warm_stage_extras()
+			if live_pacing:
+				_entry_skip_frame = Engine.get_process_frames()
+				_entry_cooldown = 18
+				_queue_stage_extras(world)
 			if not is_warmed():
 				set_process(true)
 			return
@@ -234,240 +293,549 @@ func _stage_kinds(row: Dictionary) -> Array:
 	return kinds
 
 
-func _warm_stage_extras() -> void:
+func _queue_stage_extras(world: int) -> void:
 	if not is_inside_tree():
 		return
 	if not _warm.has("build_cpu"):
 		_warm["build_cpu"] = true
-		for pid in Panels.ids():
-			ScrapField.ground_plate(String(pid))
-		for kind in ["cross_split", "spiral_wave", "chain_arc", "weapon", "mobility", "class", "milestone", "stat"]:
-			CraftedGear.part_mesh(kind, kind)
-		for id in Parts.ids():
-			Accretion.warm_part_mesh(String(id))
-	if not _warm.has("tom_gpu_warm"):
-		_warm["tom_gpu_warm"] = true
-		for k in EnemyClips.ROWS:
-			EnemyClips.library(String(k))
-		for glb_path in [
-			"res://assets/models/vfx/boss_shutter_vent.glb",
-			"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
-			"res://assets/models/world_props/w2_dig_bore_thumper.glb",
-			"res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
-			"res://assets/models/world_one/enemy_linker.glb",
-			"res://assets/models/world_one/enemy_miniboss.glb",
-			"res://assets/models/world_one/enemy_reactor.glb",
-			"res://assets/models/world_one/enemy_swarm_remnant.glb",
-			"res://assets/models/world_one/enemy_vault.glb",
-			"res://assets/models/world_two/enemy_burrower.glb",
-			"res://assets/models/world_two/enemy_drill_crew.glb",
-			"res://assets/models/world_two/enemy_lamp_swarm.glb",
-			"res://assets/models/world_two/enemy_pit_jaw.glb",
-			"res://assets/models/world_two/enemy_prop_crew.glb",
-			"res://assets/models/world_three/enemy_anchor_crew.glb",
-			"res://assets/models/world_three/enemy_ballast_heavy.glb",
-			"res://assets/models/world_three/enemy_gap_net.glb",
-			"res://assets/models/world_three/enemy_gap_net_curtain.glb",
-			"res://assets/models/world_three/enemy_kite_drone.glb",
-			"res://assets/models/world_three/enemy_line_cutter.glb",
+		var panel_ids := Panels.ids()
+		for i in range(0, panel_ids.size(), EXTRA_CPU_ITEMS_PER_FRAME):
+			_extra_queue.append({"kind": "panels_cpu", "ids": panel_ids.slice(i, i + EXTRA_CPU_ITEMS_PER_FRAME)})
+		_extra_queue.append({"kind": "gears_cpu"})
+		var part_ids := Parts.ids()
+		for i in range(0, part_ids.size(), EXTRA_CPU_ITEMS_PER_FRAME):
+			_extra_queue.append({"kind": "parts_cpu", "ids": part_ids.slice(i, i + EXTRA_CPU_ITEMS_PER_FRAME)})
+	if not _warm.has("enemy_clips_cpu"):
+		_warm["enemy_clips_cpu"] = true
+		var clip_keys := EnemyClips.ROWS.keys()
+		for i in range(0, clip_keys.size(), EXTRA_CLIPS_PER_FRAME):
+			_extra_queue.append({"kind": "clips_cpu", "keys": clip_keys.slice(i, i + EXTRA_CLIPS_PER_FRAME)})
+	var extra_glbs: Array = WORLD_EXTRA_GLBS.get(world, [])
+	for glb_path in extra_glbs:
+		if not _warm.has(glb_path) and not _extra_has_path(glb_path):
+			_extra_queue.append({"kind": "glb", "path": glb_path})
+	if not _warm.has("threat_env"):
+		_warm["threat_env"] = true
+		_extra_queue.append({"kind": "threat_env"})
+	if extra_glbs.has(VENT_GLB) and not _warm.has("extra_vent"):
+		_warm["extra_vent"] = true
+		_extra_queue.append({"kind": "vent"})
+	for lid in WORLD_LANDMARKS.get(world, []):
+		var lm_key := "extra_landmark_" + String(lid)
+		if not _warm.has(lm_key):
+			_warm[lm_key] = true
+			_extra_queue.append({"kind": "landmark", "id": String(lid)})
+	if not _warm.has("stage_extra_props"):
+		_warm["stage_extra_props"] = true
+		_extra_queue.append({"kind": "stage_props"})
+	if not _warm.has("wave_shaders"):
+		_warm["wave_shaders"] = true
+		_extra_queue.append({"kind": "wave_holds"})
+		var wave_mats := _collect_wave_materials()
+		for i in range(0, wave_mats.size(), EXTRA_MATS_PER_FRAME):
+			_extra_queue.append({"kind": "wave_mats", "mats": wave_mats.slice(i, i + EXTRA_MATS_PER_FRAME)})
+		var fx_ids := FxLibrary.SPECS.keys()
+		for i in range(0, fx_ids.size(), EXTRA_FX_PER_FRAME):
+			_extra_queue.append({"kind": "wave_fx", "ids": fx_ids.slice(i, i + EXTRA_FX_PER_FRAME)})
+	if not _warm.has("combat_extras"):
+		_warm["combat_extras"] = true
+		var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
+		for group_id in ["brindle_status", "element_field_0", "element_field_1", "panel_sils", "roll_warm_panels"]:
+			_extra_queue.append({"kind": "combat_group", "id": group_id})
+		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH) and not _held.has(HeroAssets.CHUNKS_PATH) and not _extra_has_path(HeroAssets.CHUNKS_PATH):
+			_extra_queue.append({"kind": "glb_hold", "path": HeroAssets.CHUNKS_PATH})
+		for group_id in ["roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2", "enemy_motion_core"]:
+			_extra_queue.append({"kind": "combat_group", "id": group_id})
+		var w50_paths := W50AssetHooks.warm_paths()
+		for wpath in w50_paths:
+			if ResourceLoader.exists(wpath) and not _held.has(wpath) and not _extra_has_path(wpath):
+				_extra_queue.append({"kind": "glb_hold", "path": wpath})
+		for wpath in w50_paths:
+			if ResourceLoader.exists(wpath):
+				_extra_queue.append({"kind": "w50_prop", "path": wpath})
+		for group_id in [
+			"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3",
+			"fx_effects", "fx_horde", "fx_line",
+			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
+			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 		]:
-			warm(glb_path)
-	Threat.Painter.warm_env(self)
+			_extra_queue.append({"kind": "combat_group", "id": group_id})
+		var live_ha := _live_hero_assets()
+		var shell_paths: Array[String] = live_ha.shell_warm_paths_for(pilot_id) if live_ha != null else HeroAssets.shell_warm_paths(pilot_id)
+		for spath in shell_paths:
+			if not _held.has(spath) and not _extra_has_path(spath):
+				_extra_queue.append({"kind": "glb_hold", "path": spath})
+		for group_id in [
+			"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit", "shell_step_1", "shell_step_2", "shell_step_3", "shell_step_4",
+			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
+			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_reactor_sheet", "misc_swarm_mesh", "misc_swarm_pool", "misc_canvas",
+		]:
+			_extra_queue.append({"kind": "combat_group", "id": group_id})
+
+
+func queue_stage_extras(world: int) -> void:
+	_queue_stage_extras(world)
+
+
+func extra_queue_tags() -> Array[String]:
+	var out: Array[String] = []
+	for step in _extra_queue:
+		if not (step is Dictionary):
+			continue
+		var kind := String(step.get("kind", ""))
+		var detail := String(step.get("id", step.get("path", "")))
+		out.append("%s:%s" % [kind, detail] if not detail.is_empty() else kind)
+	return out
+
+
+func _live_hero_assets() -> Node:
+	var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+	if pres == null:
+		return null
+	var ha: Variant = pres.get("hero_assets")
+	return ha if ha is Node and is_instance_valid(ha) and ha.has_method("warm_shell_step_for") else null
+
+
+func _extra_has_path(path: String) -> bool:
+	for step in _extra_queue:
+		if step is Dictionary and step.get("path", "") == path:
+			return true
+	return false
+
+
+func _extra_piece_material() -> StandardMaterial3D:
+	if _piece_mat == null:
+		_piece_mat = Palette.solid(Palette.COBALT, 1.4)
+		_piece_mat.metallic = 0.36
+		_piece_mat.roughness = 0.60
+		_piece_mat.albedo_texture = Palette.painted_texture(128)
+		_piece_mat.uv1_triplanar = true
+		_piece_mat.uv1_scale = Vector3.ONE * 3.0
+		_piece_mat.vertex_color_use_as_albedo = true
+	return _piece_mat
+
+
+func _make_extra_holder(tag: String) -> Node3D:
 	var holder := Node3D.new()
-	holder.name = "StageExtraWarm"
+	holder.name = "StageExtraWarm_" + tag
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	holder.position = Vector3(0.0, -150.0, 0.0)
 	add_child(holder)
-	var wp := load("res://src/boss/weak_part.gd") as GDScript
-	if wp != null:
-		var vent = wp.instantiate_vent_model()
-		if vent != null:
-			holder.add_child(vent)
-	var ct := load("res://src/world/contraptions.gd") as GDScript
-	if ct != null:
-		for lid in ["sluice_gauge_tower", "dig_bore_thumper", "highdraft_wind_pylon"]:
-			var lm = ct.instantiate_landmark(lid)
-			if lm != null:
-				holder.add_child(lm)
-	var beacon := MeshInstance3D.new()
-	beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
-	beacon.material_override = ScrapField.beacon_material()
-	holder.add_child(beacon)
-	var plate_mesh := PanelShell.plate_mesh("tile")
-	if plate_mesh != null:
-		var plate_mi := MeshInstance3D.new()
-		plate_mi.mesh = ScrapField.ground_plate(String(Panels.ids()[0])) if not Panels.ids().is_empty() else plate_mesh
-		holder.add_child(plate_mi)
-		var mmi := MultiMeshInstance3D.new()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = plate_mesh
-		mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D.IDENTITY)
-		mm.set_instance_color(0, Color.WHITE)
-		mmi.multimesh = mm
-		holder.add_child(mmi)
-	var piece_mat := Palette.solid(Palette.COBALT, 1.4)
-	piece_mat.metallic = 0.36
-	piece_mat.roughness = 0.60
-	piece_mat.albedo_texture = Palette.painted_texture(128)
-	piece_mat.uv1_triplanar = true
-	piece_mat.uv1_scale = Vector3.ONE * 3.0
-	piece_mat.vertex_color_use_as_albedo = true
-	var crafted := MeshInstance3D.new()
-	crafted.mesh = CraftedGear.part_mesh("stat", "stat")
-	crafted.material_override = piece_mat
-	holder.add_child(crafted)
-	InkOutline.apply(crafted, "pilot")
-	for rarity in ["rare", "relic"]:
-		var foot := TierMark.foot(rarity, piece_mat)
-		if foot != null:
-			holder.add_child(foot)
-	if not _warm.has("wave_shaders"):
-		_warm["wave_shaders"] = true
-		warm_wave_shaders(holder)
-	if not _warm.has("combat_extras"):
-		_warm["combat_extras"] = true
-		var lamps := BrindleFall.bank_lights(0.0)
-		holder.add_child(lamps)
-		_stage_kept.append(lamps.material_override)
-		var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
-		holder.add_child(sparks)
-		_stage_kept.append(sparks.material_override)
-		for view in Enemy.warm_status_views():
-			holder.add_child(view)
-		for view in ElementField.warm_views():
-			holder.add_child(view)
-		var shard_view := MeshInstance3D.new()
-		shard_view.mesh = ElementField.build_rime_crystal_mesh()
-		var shard_mat := Palette.solid(ElementField.ICE, 2.2)
-		shard_mat.vertex_color_use_as_albedo = true
-		shard_view.material_override = shard_mat
-		shard_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(shard_view)
-		var puff_view := MeshInstance3D.new()
-		puff_view.mesh = ElementField.build_frost_cluster_mesh()
-		var puff_mat := Palette.unshaded(Color(ElementField.FROST.r, ElementField.FROST.g, ElementField.FROST.b, 0.7))
-		puff_mat.vertex_color_use_as_albedo = true
-		puff_view.material_override = puff_mat
-		puff_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(puff_view)
-		var seen_sil := {}
-		for pid in Panels.ROWS:
-			var prow: Dictionary = Panels.ROWS[pid]
-			var sil := String(prow.get("silhouette", "tile"))
-			if not seen_sil.has(sil):
-				seen_sil[sil] = true
-				PanelShell.plate_mesh(sil)
+	return holder
+
+
+func _position_extra_holder(holder: Node3D) -> bool:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null and cam.is_inside_tree():
+		holder.global_position = cam.global_position - cam.global_basis.z * 8.0
+		holder.scale = Vector3.ONE * 0.001
+		return true
+	return false
+
+
+func _step_extra(step: Dictionary) -> Node3D:
+	match String(step.get("kind", "")):
+		"panels_cpu":
+			for pid in step["ids"]:
 				ScrapField.ground_plate(String(pid))
-		var louvre_mesh := PanelShell.plate_mesh("louvre")
-		if louvre_mesh != null:
-			var pmm := MultiMesh.new()
-			pmm.transform_format = MultiMesh.TRANSFORM_3D
-			pmm.use_colors = true
-			pmm.mesh = louvre_mesh
-			pmm.instance_count = 1
-			pmm.visible_instance_count = 1
-			pmm.set_instance_transform(0, Transform3D.IDENTITY)
-			pmm.set_instance_color(0, Color.WHITE)
-			var pmmi := MultiMeshInstance3D.new()
-			pmmi.multimesh = pmm
-			pmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(pmmi)
-		var roll_warm := Node3D.new()
-		roll_warm.name = "StageRollWarm"
-		holder.add_child(roll_warm)
-		for pview in PanelShell.warm_multimesh_views():
-			roll_warm.add_child(pview)
-		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
-			var ha := HeroAssets.new()
-			for chunk_batch in ha.warm_chunk_batch_views():
-				roll_warm.add_child(chunk_batch)
-			ha.free()
-		BallLooks.ride("cutaway", roll_warm)
-		EnemyMotion.warm_views(holder)
-		var arc_mark := Combat.arc_mark_view()
-		arc_mark.set_instance_shader_parameter("left", 1.0)
-		holder.add_child(arc_mark)
-		W50AssetHooks.warm_views(holder)
-		for view in ElementField.extra_warm_views() + Effects.warm_views() + HordePool.warm_views() + LineView.warm_views() + KillMark.warm_views() + ArmourMarks.warm_views() + Consumables.warm_views() + PlayerFx.warm_views() + Vfx.warm_views() + Accretion.warm_views() + ScrapField.warm_views() + ScrapField.extra_warm_views() + MachineFx.warm_views(MachineFx.WARM_GLYPHS) + WaveCross.warm_views():
-			holder.add_child(view)
-			if view is GPUParticles3D:
-				(view as GPUParticles3D).restart()
-			elif view is CPUParticles3D:
-				(view as CPUParticles3D).restart()
-			if view is GeometryInstance3D and view.material_override != null and not _stage_kept.has(view.material_override):
-				_stage_kept.append(view.material_override)
-		var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
-		for view in HeroAssets.warm_shell_views(pilot_id):
-			holder.add_child(view)
-		var hchunk_mesh := CraftedGear.chunk_mesh(0)
-		if hchunk_mesh != null:
-			var cmm := MultiMesh.new()
-			cmm.transform_format = MultiMesh.TRANSFORM_3D
-			cmm.mesh = hchunk_mesh
-			cmm.instance_count = 1
-			cmm.set_instance_transform(0, Transform3D.IDENTITY)
-			var cmmi := MultiMeshInstance3D.new()
-			cmmi.multimesh = cmm
-			cmmi.material_override = piece_mat
-			cmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(cmmi)
-		for ci in 4:
+			return null
+		"gears_cpu":
+			for kind in ["cross_split", "spiral_wave", "chain_arc", "weapon", "mobility", "class", "milestone", "stat"]:
+				CraftedGear.part_mesh(kind, kind)
+			return null
+		"parts_cpu":
+			for id in step["ids"]:
+				Accretion.warm_part_mesh(String(id))
+			return null
+		"clips_cpu":
+			for k in step["keys"]:
+				EnemyClips.library(String(k))
+			return null
+		"glb":
+			warm(String(step["path"]))
+			return null
+		"glb_hold":
+			var gp := String(step["path"])
+			if not _held.has(gp) and ResourceLoader.exists(gp):
+				_held[gp] = load(gp)
+			return null
+		"threat_env":
+			Threat.Painter.warm_env(self)
+			return null
+		"vent":
+			var wp := load("res://src/boss/weak_part.gd") as GDScript
+			if wp == null:
+				return null
+			var vent = wp.instantiate_vent_model()
+			if vent == null:
+				return null
+			var holder := _make_extra_holder("vent")
+			holder.add_child(vent)
+			_uncull(holder)
+			return holder
+		"landmark":
+			var ct := load("res://src/world/contraptions.gd") as GDScript
+			if ct == null:
+				return null
+			var lm = ct.instantiate_landmark(String(step["id"]))
+			if lm == null:
+				return null
+			var holder := _make_extra_holder("lm")
+			holder.add_child(lm)
+			_uncull(holder)
+			return holder
+		"stage_props":
+			var holder := _make_extra_holder("props")
+			var beacon := MeshInstance3D.new()
+			beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
+			beacon.material_override = ScrapField.beacon_material()
+			holder.add_child(beacon)
+			var plate_mesh := PanelShell.plate_mesh("tile")
+			if plate_mesh != null:
+				var plate_mi := MeshInstance3D.new()
+				plate_mi.mesh = ScrapField.ground_plate(String(Panels.ids()[0])) if not Panels.ids().is_empty() else plate_mesh
+				holder.add_child(plate_mi)
+				var mmi := MultiMeshInstance3D.new()
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = true
+				mm.mesh = plate_mesh
+				mm.instance_count = 1
+				mm.set_instance_transform(0, Transform3D.IDENTITY)
+				mm.set_instance_color(0, Color.WHITE)
+				mmi.multimesh = mm
+				holder.add_child(mmi)
+			var piece_mat := _extra_piece_material()
+			var crafted := MeshInstance3D.new()
+			crafted.mesh = CraftedGear.part_mesh("stat", "stat")
+			crafted.material_override = piece_mat
+			holder.add_child(crafted)
+			InkOutline.apply(crafted, "pilot")
+			for rarity in ["rare", "relic"]:
+				var foot := TierMark.foot(rarity, piece_mat)
+				if foot != null:
+					holder.add_child(foot)
+			_uncull(holder)
+			return holder
+		"wave_holds":
+			var holder := _make_extra_holder("holds")
+			holder.add_child(Holds.warm_view())
+			_uncull(holder)
+			return holder
+		"wave_mats":
+			var holder := _make_extra_holder("wmats")
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.25, 0.25)
+			var box := BoxMesh.new()
+			box.size = Vector3(0.25, 0.25, 0.25)
+			for entry in step["mats"]:
+				var mat: Material = entry["mat"]
+				if mat == null:
+					continue
+				if not _stage_kept.has(mat):
+					_stage_kept.append(mat)
+				var mi := MeshInstance3D.new()
+				mi.mesh = box if bool(entry["box"]) else quad
+				mi.material_override = mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(mi)
+			_uncull(holder)
+			return holder
+		"wave_fx":
+			var holder := _make_extra_holder("wfx")
+			for fx_id in step["ids"]:
+				var gp := FxLibrary.build(String(fx_id))
+				if gp != null:
+					gp.one_shot = false
+					gp.explosiveness = 1.0
+					gp.local_coords = true
+					gp.visible = true
+					gp.amount = mini(gp.amount, 2)
+					gp.amount_ratio = 1.0
+					gp.preprocess = 0.05
+					gp.process_mode = Node.PROCESS_MODE_ALWAYS
+					gp.emitting = true
+					holder.add_child(gp)
+					gp.restart()
+					gp.emit_particle(Transform3D.IDENTITY, Vector3.UP * 0.2, Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR)
+			_uncull(holder)
+			return holder
+		"w50_prop":
+			var wp_path := String(step["path"])
+			var holder := _make_extra_holder("w50")
+			W50AssetHooks.warm_one(holder, wp_path)
+			_uncull(holder)
+			return holder
+		"combat_group":
+			return _step_combat_group(String(step["id"]))
+	return null
+
+
+func _step_combat_group(group_id: String) -> Node3D:
+	var holder := _make_extra_holder(group_id)
+	match group_id:
+		"brindle_status":
+			var lamps := BrindleFall.bank_lights(0.0)
+			holder.add_child(lamps)
+			_stage_kept.append(lamps.material_override)
+			var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
+			holder.add_child(sparks)
+			_stage_kept.append(sparks.material_override)
+			for view in Enemy.warm_status_views():
+				holder.add_child(view)
+		"element_field_0":
+			for view in ElementField.warm_views_part(0):
+				holder.add_child(view)
+		"element_field_1":
+			for view in ElementField.warm_views_part(1):
+				holder.add_child(view)
+			var shard_view := MeshInstance3D.new()
+			shard_view.mesh = ElementField.build_rime_crystal_mesh()
+			var shard_mat := Palette.solid(ElementField.ICE, 2.2)
+			shard_mat.vertex_color_use_as_albedo = true
+			shard_view.material_override = shard_mat
+			shard_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(shard_view)
+			var puff_view := MeshInstance3D.new()
+			puff_view.mesh = ElementField.build_frost_cluster_mesh()
+			var puff_mat := Palette.unshaded(Color(ElementField.FROST.r, ElementField.FROST.g, ElementField.FROST.b, 0.7))
+			puff_mat.vertex_color_use_as_albedo = true
+			puff_view.material_override = puff_mat
+			puff_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(puff_view)
+		"panel_sils":
+			var seen_sil := {}
+			for pid in Panels.ROWS:
+				var prow: Dictionary = Panels.ROWS[pid]
+				var sil := String(prow.get("silhouette", "tile"))
+				if not seen_sil.has(sil):
+					seen_sil[sil] = true
+					PanelShell.plate_mesh(sil)
+					ScrapField.ground_plate(String(pid))
+			var louvre_mesh := PanelShell.plate_mesh("louvre")
+			if louvre_mesh != null:
+				var pmm := MultiMesh.new()
+				pmm.transform_format = MultiMesh.TRANSFORM_3D
+				pmm.use_colors = true
+				pmm.mesh = louvre_mesh
+				pmm.instance_count = 1
+				pmm.visible_instance_count = 1
+				pmm.set_instance_transform(0, Transform3D.IDENTITY)
+				pmm.set_instance_color(0, Color.WHITE)
+				var pmmi := MultiMeshInstance3D.new()
+				pmmi.multimesh = pmm
+				pmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(pmmi)
+		"roll_warm_panels":
+			var roll_warm := Node3D.new()
+			roll_warm.name = "StageRollWarmPanels"
+			holder.add_child(roll_warm)
+			for pview in PanelShell.warm_multimesh_views():
+				roll_warm.add_child(pview)
+			BallLooks.ride("cutaway", roll_warm)
+		"roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2":
+			var band_idx := int(group_id.trim_prefix("roll_warm_chunks_"))
+			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
+				var roll_warm := Node3D.new()
+				roll_warm.name = "StageRollWarmChunks_%d" % band_idx
+				holder.add_child(roll_warm)
+				var live_ha := _live_hero_assets()
+				var ha_ref: Node = live_ha if live_ha != null else HeroAssets.new()
+				for chunk_batch in ha_ref.warm_chunk_batch_views_for(band_idx):
+					roll_warm.add_child(chunk_batch)
+				if live_ha == null:
+					ha_ref.free()
+				BallLooks.ride("cutaway", roll_warm)
+		"enemy_motion_core":
+			EnemyMotion.warm_views(holder)
+			var arc_mark := Combat.arc_mark_view()
+			arc_mark.set_instance_shader_parameter("left", 1.0)
+			holder.add_child(arc_mark)
+		"fx_element_0", "fx_element_1", "fx_element_2", "fx_element_3":
+			var epart := int(group_id.trim_prefix("fx_element_"))
+			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
+		"fx_effects":
+			_add_warm_views(holder, Effects.warm_views())
+		"fx_horde":
+			_add_warm_views(holder, HordePool.warm_views())
+		"fx_line":
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
+		"fx_armour":
+			_add_warm_views(holder, ArmourMarks.warm_views())
+		"fx_consumables":
+			_add_warm_views(holder, Consumables.warm_views())
+		"fx_player_0":
+			_add_warm_views(holder, PlayerFx.warm_views_part(0))
+		"fx_player_1":
+			_add_warm_views(holder, PlayerFx.warm_views_part(1))
+		"fx_player_2":
+			_add_warm_views(holder, PlayerFx.warm_views_part(2))
+		"fx_player_3":
+			_add_warm_views(holder, PlayerFx.warm_views_part(3))
+		"fx_vfx":
+			_add_warm_views(holder, Vfx.warm_views())
+		"fx_accretion":
+			_add_warm_views(holder, Accretion.warm_views())
+		"fx_scrap":
+			_add_warm_views(holder, ScrapField.warm_views() + ScrapField.extra_warm_views())
+		"fx_machine_glyphs_0":
+			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
+			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(0, half_g)))
+		"fx_machine_glyphs_1":
+			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
+			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(half_g)))
+		"fx_machine_wave":
+			_add_warm_views(holder, WaveCross.warm_views())
+		"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit":
+			var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
+			var part_mode := group_id.trim_prefix("shell_step_0_")
+			var live_ha := _live_hero_assets()
+			var views: Array[Node3D] = live_ha.warm_shell_step_for(pilot_id, 0, part_mode) if live_ha != null else HeroAssets.warm_shell_step(pilot_id, 0, part_mode)
+			for view in views:
+				holder.add_child(view)
+		"shell_step_1", "shell_step_2", "shell_step_3", "shell_step_4":
+			var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
+			var step_idx := int(group_id.trim_prefix("shell_step_"))
+			var live_ha := _live_hero_assets()
+			var views: Array[Node3D] = live_ha.warm_shell_step_for(pilot_id, step_idx) if live_ha != null else HeroAssets.warm_shell_step(pilot_id, step_idx)
+			for view in views:
+				holder.add_child(view)
+		"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3":
+			var ci := int(group_id.trim_prefix("crafted_chunks_"))
 			var cmesh := CraftedGear.chunk_mesh(ci)
+			if ci == 0 and cmesh != null:
+				var cmm := MultiMesh.new()
+				cmm.transform_format = MultiMesh.TRANSFORM_3D
+				cmm.mesh = cmesh
+				cmm.instance_count = 1
+				cmm.set_instance_transform(0, Transform3D.IDENTITY)
+				var cmmi := MultiMeshInstance3D.new()
+				cmmi.multimesh = cmm
+				cmmi.material_override = _extra_piece_material()
+				cmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(cmmi)
 			if cmesh != null:
 				InkOutline.hull(cmesh)
-		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
-			var packed := load(HeroAssets.CHUNKS_PATH) as PackedScene
-			if packed != null:
-				_held[HeroAssets.CHUNKS_PATH] = packed
-				var scene := packed.instantiate()
-				for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-					if mi.mesh != null:
-						InkOutline.hull(mi.mesh)
-				scene.free()
-			var ha_chunk := HeroAssets.new()
-			var chunk_mesh := ha_chunk.mesh_named(HeroAssets.CHUNKS_PATH, "chunk_small_0")
-			if chunk_mesh != null:
-				var hero_chunk := MeshInstance3D.new()
-				hero_chunk.name = "HeroChunkStageWarm"
-				hero_chunk.mesh = chunk_mesh
-				ha_chunk.paint(hero_chunk, {})
-				holder.add_child(hero_chunk)
-			ha_chunk.free()
-		var harpoon_head := HarpoonPhysicsRig.make_head()
-		if harpoon_head != null:
-			holder.add_child(harpoon_head)
-		holder.add_child(Vfx.ring_view(0, Color.WHITE))
-		var sound_word := PlayerFx.word_label(PlayerFx.word_font())
-		sound_word.text = "A"
-		holder.add_child(sound_word)
-		var sheet_mi := MeshInstance3D.new()
-		var sheet_quad := QuadMesh.new()
-		sheet_quad.size = Vector2(0.5, 0.5)
-		sheet_mi.mesh = sheet_quad
-		sheet_mi.material_override = WardenReactor.sheet_material(0.72, true)
-		sheet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(sheet_mi)
-		var pool_mi := MeshInstance3D.new()
-		pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(1.0, 0.2)
-		pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
-		pool_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(pool_mi)
-		var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
-		if pres != null:
-			var pfx: Variant = pres.get("player_fx")
-			if pfx != null and pfx.has_method("warm_canvas"):
-				pfx.warm_canvas()
+		"hero_chunks_hull":
+			if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
+				var packed := _held.get(HeroAssets.CHUNKS_PATH) as PackedScene
+				if packed == null:
+					packed = load(HeroAssets.CHUNKS_PATH) as PackedScene
+					if packed != null:
+						_held[HeroAssets.CHUNKS_PATH] = packed
+				if packed != null:
+					var scene := packed.instantiate()
+					for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+						if mi.mesh != null:
+							InkOutline.hull(mi.mesh)
+					scene.free()
+				var live_ha := _live_hero_assets()
+				var ha_chunk: Node = live_ha if live_ha != null else HeroAssets.new()
+				var chunk_mesh: Mesh = ha_chunk.mesh_named(HeroAssets.CHUNKS_PATH, "chunk_small_0")
+				if chunk_mesh != null:
+					var hero_chunk := MeshInstance3D.new()
+					hero_chunk.name = "HeroChunkStageWarm"
+					hero_chunk.mesh = chunk_mesh
+					ha_chunk.paint(hero_chunk, {})
+					holder.add_child(hero_chunk)
+				if live_ha == null:
+					ha_chunk.free()
+		"misc_harpoon":
+			var harpoon_head := HarpoonPhysicsRig.make_head()
+			if harpoon_head != null:
+				holder.add_child(harpoon_head)
+		"misc_word_ring":
+			holder.add_child(Vfx.ring_view(0, Color.WHITE))
+			var sound_word := PlayerFx.word_label(PlayerFx.word_font())
+			sound_word.text = "A"
+			holder.add_child(sound_word)
+		"misc_reactor_sheet":
+			var sheet_mi := MeshInstance3D.new()
+			var sheet_quad := QuadMesh.new()
+			sheet_quad.size = Vector2(0.5, 0.5)
+			sheet_mi.mesh = sheet_quad
+			sheet_mi.material_override = WardenReactor.sheet_material(0.72, true)
+			sheet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(sheet_mi)
+		"misc_swarm_mesh":
+			EnemyBossCraft.swarm_pool_disc(1.0, 0.2)
+		"misc_swarm_pool":
+			var pool_mi := MeshInstance3D.new()
+			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(1.0, 0.2)
+			pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
+			pool_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(pool_mi)
+		"misc_canvas":
+			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+			if pres != null:
+				var pfx: Variant = pres.get("player_fx")
+				if pfx != null and pfx.has_method("warm_canvas"):
+					pfx.warm_canvas()
 	_uncull(holder)
-	var roster := []
+	return holder
+
+
+func _add_warm_views(holder: Node3D, views: Array) -> void:
+	for view in views:
+		holder.add_child(view)
+		if view is GPUParticles3D:
+			(view as GPUParticles3D).restart()
+		elif view is CPUParticles3D:
+			(view as CPUParticles3D).restart()
+		if view is GeometryInstance3D and view.material_override != null and not _stage_kept.has(view.material_override):
+			_stage_kept.append(view.material_override)
+
+
+static func _collect_wave_materials() -> Array:
+	var out := []
+	var lifted := Palette.solid(Palette.SAND, 0.0)
+	lifted.next_pass = BakeLook.edge_lift()
+	out.append({"mat": lifted, "box": true})
+	for mode in [0, 1, 2]:
+		var gm := ShaderMaterial.new()
+		gm.shader = Vfx.GLYPH_SHADER
+		gm.set_shader_parameter("mode", mode)
+		out.append({"mat": gm, "box": false})
+	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
+		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
+		if lm != null:
+			out.append({"mat": lm, "box": false})
+	for sh in [WOG_SIGNAL_SHADER, CINDER_SHADER, CATCH_FLOOR_SHADER]:
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		out.append({"mat": sm, "box": false})
+	for mat in HighdraftFx.warm_materials() + PocketFog.warm_materials() + CaveIns.warm_materials() + Flood.warm_materials():
+		if mat != null:
+			out.append({"mat": mat, "box": false})
+	return out
+
+
+func _prefetch_paths() -> void:
+	if AppShell.headless() or SimClock.ticks or _loading.size() >= PREFETCH_AHEAD:
+		return
+	var requested := 0
 	for item in _queue:
-		if item is Script and kind_of(item) in _to_stand:
-			roster.append(item)
-			_standing.append(kind_of(item))
-	_to_stand.clear()
-	_drop_stage_extra_later(holder, roster)
+		if item is String:
+			if _request_threaded(String(item)):
+				requested += 1
+				if requested >= 1 or _loading.size() >= PREFETCH_AHEAD:
+					return
+	for step in _extra_queue:
+		if step is Dictionary and String(step.get("kind", "")) in ["glb", "glb_hold"]:
+			if _request_threaded(String(step["path"])):
+				requested += 1
+				if requested >= 1 or _loading.size() >= PREFETCH_AHEAD:
+					return
+
+
+static func _request_threaded(path: String) -> bool:
+	if _held.has(path) or _loading.has(path) or not ResourceLoader.exists(path):
+		return false
+	if ResourceLoader.load_threaded_request(path) == OK:
+		_loading.append(path)
+		return true
+	return false
 
 
 static func warm_wave_shaders(holder: Node3D) -> int:
@@ -475,36 +843,16 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 	quad.size = Vector2(0.25, 0.25)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.25, 0.25, 0.25)
-	var mats: Array[Material] = []
-	var lifted := Palette.solid(Palette.SAND, 0.0)
-	lifted.next_pass = BakeLook.edge_lift()
-	mats.append(lifted)
-	for mode in [0, 1, 2]:
-		var gm := ShaderMaterial.new()
-		gm.shader = Vfx.GLYPH_SHADER
-		gm.set_shader_parameter("mode", mode)
-		mats.append(gm)
-	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
-		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
-		if lm != null:
-			mats.append(lm)
-	for sh in [WOG_SIGNAL_SHADER, CINDER_SHADER, CATCH_FLOOR_SHADER]:
-		var sm := ShaderMaterial.new()
-		sm.shader = sh
-		mats.append(sm)
-	mats.append_array(HighdraftFx.warm_materials())
-	mats.append_array(PocketFog.warm_materials())
-	mats.append_array(CaveIns.warm_materials())
-	mats.append_array(Flood.warm_materials())
 	holder.add_child(Holds.warm_view())
 	var count := 1
-	for mat in mats:
+	for entry in _collect_wave_materials():
+		var mat: Material = entry["mat"]
 		if mat == null:
 			continue
 		if not _stage_kept.has(mat):
 			_stage_kept.append(mat)
 		var mi := MeshInstance3D.new()
-		mi.mesh = box if mat == lifted else quad
+		mi.mesh = box if bool(entry["box"]) else quad
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
@@ -526,43 +874,6 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 			gp.emit_particle(Transform3D.IDENTITY, Vector3.UP * 0.2, Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR)
 			count += 1
 	return count
-
-
-func _drop_stage_extra_later(holder: Node3D, roster: Array) -> void:
-	var tree := get_tree()
-	if tree == null:
-		return
-	var drawn := 0
-	var models: Array[Node3D] = []
-	for _i in 12:
-		if not is_instance_valid(holder) or not holder.is_inside_tree():
-			break
-		var vp := get_viewport()
-		var cam := vp.get_camera_3d() if vp != null else null
-		var active := cam != null and cam.is_inside_tree()
-		if active:
-			holder.global_position = cam.global_position - cam.global_basis.z * 8.0
-			holder.scale = Vector3.ONE * 0.001
-		await tree.process_frame
-		if active and Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0:
-			drawn += 1
-			# Submit the stage's enemy materials together, then their hit flashes and debris.
-			if not is_instance_valid(holder) or not holder.is_inside_tree():
-				break
-			if drawn == 1:
-				for kit in roster:
-					models.append(spawn_view(kit, holder, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null))
-			elif drawn == 2:
-				for model in models:
-					glow_warm(model)
-			elif drawn >= 3:
-				for kit in roster:
-					_stood[kind_of(kit)] = true
-				break
-	for kit in roster:
-		_standing.erase(kind_of(kit))
-	if is_instance_valid(holder):
-		holder.queue_free()
 
 
 static func warm_mind_shaders() -> void:
@@ -592,12 +903,41 @@ static func settle() -> void:
 func _process(_delta: float) -> void:
 	if _switched_off():
 		return
-	for path: String in _loading.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_held[path] = ResourceLoader.load_threaded_get(path)
-		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			_loading.erase(path)
+	if _entry_skip_frame == Engine.get_process_frames():
+		return
+	_entry_skip_frame = -1
+	var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
+	var poll_t0 := Time.get_ticks_usec()
+	_prefetch_paths()
+	var can_harvest := not live_pacing or (not BuildBudget.priority_active() and BuildBudget.has_room(2000))
+	if can_harvest:
+		for path: String in _loading.duplicate():
+			var status := ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				_held[path] = ResourceLoader.load_threaded_get(path)
+				_loading.erase(path)
+				if live_pacing:
+					BuildBudget.record(Time.get_ticks_usec() - poll_t0)
+					break
+			elif status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				_loading.erase(path)
+	if _entry_cooldown > 0:
+		_entry_cooldown -= 1
+		return
+	if _extra_shown != null:
+		if not is_instance_valid(_extra_shown) or not _extra_shown.is_inside_tree():
+			_extra_shown = null
+			_extra_shown_frames = 0
+		else:
+			var drawn_now := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0
+			_extra_shown_frames += 1
+			if drawn_now or _extra_shown_frames >= 6:
+				_extra_shown.queue_free()
+				_extra_shown = null
+				_extra_shown_frames = 0
+			else:
+				_position_extra_holder(_extra_shown)
+				return
 	if _shown != null:
 		if _shown.has_meta("spawn_warm") and not _shown.has_meta("debris_warm"):
 			_shown.set_meta("debris_warm", true)
@@ -609,19 +949,59 @@ func _process(_delta: float) -> void:
 			_standing.erase(kind)
 		_shown.queue_free()
 		_shown = null
+	if live_pacing and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
+		return
+	var step_t0 := Time.get_ticks_usec()
 	if not _queue.is_empty():
+		var front = _queue[0]
+		if front is String and _loading.has(String(front)):
+			return
 		var item = _queue.pop_front()
+		var needs_stand: bool = item is Script and kind_of(item) in _to_stand
+		if live_pacing and needs_stand and not _warm.has(item):
+			warm(item)
+			_queue.push_front(item)
+			BuildBudget.record(Time.get_ticks_usec() - step_t0)
+			return
 		warm(item)
-		if item is Script and kind_of(item) in _to_stand:
+		if needs_stand:
 			_standing.append(kind_of(item))
 			_to_stand.erase(kind_of(item))
 			_shown = spawn_holder(self)
 			spawn_into(item, _shown, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
+			_hide_ui_labels(_shown)
+		if live_pacing:
+			BuildBudget.record(Time.get_ticks_usec() - step_t0)
 	elif not _first_queue.is_empty():
 		_shown = first_view(_first_queue.pop_front(), self)
+		_hide_ui_labels(_shown)
 		_firsts_done = _first_queue.is_empty()
+		if live_pacing:
+			BuildBudget.record(Time.get_ticks_usec() - step_t0)
+	elif not _extra_queue.is_empty():
+		var next_step: Dictionary = _extra_queue[0]
+		if String(next_step.get("kind", "")) in ["glb", "glb_hold"] and _loading.has(String(next_step["path"])):
+			return
+		_extra_queue.pop_front()
+		_extra_shown = _step_extra(next_step)
+		_hide_ui_labels(_extra_shown)
+		if live_pacing:
+			BuildBudget.record(Time.get_ticks_usec() - step_t0)
+		if _extra_shown != null:
+			_extra_shown_frames = 0
+			_position_extra_holder(_extra_shown)
 	if is_warmed():
 		set_process(false)
+
+
+func _hide_ui_labels(holder: Node3D) -> void:
+	if holder == null or ctx == null or ctx.root == null:
+		return
+	var pres = ctx.root.get("presentation")
+	if pres == null or not bool(pres.get("ui_hidden")):
+		return
+	for node in holder.find_children("*", "Label3D", true, false):
+		(node as Node3D).visible = false
 
 
 func _switched_off() -> bool:
@@ -811,7 +1191,7 @@ func queue_items() -> Array:
 
 
 func is_warmed() -> bool:
-	return _queue.is_empty() and _first_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown == null
+	return _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown == null and _extra_shown == null
 
 
 static func unready_kit_meshes(kits: Array) -> Array:
@@ -846,8 +1226,12 @@ static func warm(item) -> void:
 			for mesh in _parts_meshes(item):
 				BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
-		var scene := load(item) as PackedScene
-		_held[item] = scene
+		var scene := _held.get(item) as PackedScene
+		if scene == null:
+			scene = load(item) as PackedScene
+			_held[item] = scene
+		if scene == null:
+			return
 		var model := scene.instantiate()
 		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			if view.mesh != null:

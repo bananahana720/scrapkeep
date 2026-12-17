@@ -63,6 +63,10 @@ static func clear_cache() -> void:
 
 
 static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
+	return warm_tags(parent, ["kinetic", "arc", "frost", "split", "spiral"], dress_cb)
+
+
+static func warm_tags(parent: Node, tags: Array, dress_cb := Callable()) -> Node3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
 	var holder := Node3D.new()
@@ -72,7 +76,7 @@ static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
 	parent.add_child(holder)
 	var rig: Node3D = new()
 	holder.add_child(rig)
-	rig.set_build_mods(0, ["kinetic", "arc", "frost", "split", "spiral"])
+	rig.set_build_mods(0, tags)
 	if dress_cb.is_valid():
 		dress_cb.call(rig)
 	for geo in holder.find_children("*", "GeometryInstance3D", true, false):

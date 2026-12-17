@@ -3,6 +3,7 @@ extends SceneTree
 const Terrain := preload("res://src/world/terrain.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const Director := preload("res://src/world/event_director.gd")
+const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const T := preload("res://tests/support/t.gd")
 
 class Table:
@@ -238,20 +239,36 @@ func _prepare_rim(site: Dictionary) -> void:
 	for at in rim_points:
 		low = low.min(at)
 		high = high.max(at)
+	var query := AABB(Vector3(low.x - 1.0, -10000.0, low.y - 1.0), Vector3(high.x - low.x + 2.0, 20000.0, high.y - low.y + 2.0))
 	for tile in w.terrain.park_ground(1).tiles:
-		var collider: CollisionShape3D = tile.get_child(0)
-		var vertices: PackedVector3Array = collider.shape.get_faces()
-		for k in range(0, vertices.size(), 3):
-			var face := PackedVector3Array()
-			var face_low := Vector2.INF
-			var face_high := -Vector2.INF
-			for v in vertices.slice(k, k + 3):
-				var p: Vector3 = collider.global_transform * v
-				face.append(p)
-				face_low = face_low.min(Vector2(p.x, p.z))
-				face_high = face_high.max(Vector2(p.x, p.z))
-			if face_high.x >= low.x and face_low.x <= high.x and face_high.y >= low.y and face_low.y <= high.y:
-				ground_collider_faces.append_array(face)
+		for child in tile.get_children():
+			if not child is CollisionShape3D:
+				continue
+			var collider := child as CollisionShape3D
+			if collider.shape is HeightMapShape3D:
+				for tri: Array in SectorCarver.heightmap_faces_in(collider.shape as HeightMapShape3D, collider.global_transform, query):
+					var face := PackedVector3Array()
+					var face_low := Vector2.INF
+					var face_high := -Vector2.INF
+					for p: Vector3 in tri:
+						face.append(p)
+						face_low = face_low.min(Vector2(p.x, p.z))
+						face_high = face_high.max(Vector2(p.x, p.z))
+					if face_high.x >= low.x and face_low.x <= high.x and face_high.y >= low.y and face_low.y <= high.y:
+						ground_collider_faces.append_array(face)
+			elif collider.shape != null and collider.shape.has_method("get_faces"):
+				var vertices: PackedVector3Array = collider.shape.get_faces()
+				for k in range(0, vertices.size(), 3):
+					var face := PackedVector3Array()
+					var face_low := Vector2.INF
+					var face_high := -Vector2.INF
+					for v in vertices.slice(k, k + 3):
+						var p: Vector3 = collider.global_transform * v
+						face.append(p)
+						face_low = face_low.min(Vector2(p.x, p.z))
+						face_high = face_high.max(Vector2(p.x, p.z))
+					if face_high.x >= low.x and face_low.x <= high.x and face_high.y >= low.y and face_low.y <= high.y:
+						ground_collider_faces.append_array(face)
 	print("RIM COVERAGE %d authored hole cells, %d unique 1 m boundary/corner points, %d retained ground cells" % [roof_cells.size(), rim_points.size(), retained.size()])
 
 func _sample_rim(label: String, expected_drop: float) -> void:

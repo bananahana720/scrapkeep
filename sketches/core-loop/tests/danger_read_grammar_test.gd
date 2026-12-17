@@ -172,16 +172,16 @@ static func _old_share(d: Dictionary, o: Dictionary) -> float:
 # A driven telegraph's fill: the stripe_motion mesh must carry the drive tag the shader clips by
 # (RADIAL or LANE) and the extent is that mesh's own range cut by the clip set on the instance.
 static func _driven_fill(node: Node3D) -> Dictionary:
-	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
-	if instance == null or instance.mesh == null:
+	var info: Dictionary = node.painter().drawn_layers().get("stripe_motion", {})
+	if info.is_empty():
 		return {"tag": false}
 	var d: Dictionary = node.descriptor()
 	var lane: bool = d["form"] == "lane"
-	var arrays: Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)
-	if not _tag_ok(arrays, _want_tag(d)):
+	var tags: PackedFloat32Array = info["custom1"]
+	if not _tag_ok(tags, _want_tag(d)):
 		return {"tag": false}
-	var mesh := _extent(d, arrays[Mesh.ARRAY_VERTEX])
-	var clip: Vector4 = instance.get_instance_shader_parameter("clip")
+	var mesh := _extent(d, info["vertices"])
+	var clip: Vector4 = info["clip"]
 	var out := {"tag": true}
 	if lane:
 		var hi: float = minf(mesh["hi"], clip.w)
@@ -202,8 +202,7 @@ static func _want_tag(d: Dictionary) -> float:
 
 
 # Every vertex of a fill mesh carries the drive the shader clips it by (CUSTOM1.x).
-static func _tag_ok(arrays: Array, want: float) -> bool:
-	var tags: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+static func _tag_ok(tags: PackedFloat32Array, want: float) -> bool:
 	if tags.is_empty():
 		return false
 	for i in range(0, tags.size(), 4):
@@ -215,14 +214,13 @@ static func _tag_ok(arrays: Array, want: float) -> bool:
 # The planted control for the tag: the node's own fill mesh with every tag zeroed (Drive.PASS,
 # which the shader never clips) must fail _tag_ok.
 static func _untagged_fails(node: Node3D) -> bool:
-	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
-	if instance == null or instance.mesh == null:
+	var info: Dictionary = node.painter().drawn_layers().get("stripe_motion", {})
+	if info.is_empty():
 		return false
-	var arrays: Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)
-	var broken := PackedFloat32Array(arrays[Mesh.ARRAY_CUSTOM1])
+	var tags: PackedFloat32Array = info["custom1"]
+	var broken := PackedFloat32Array(tags)
 	broken.fill(0.0)
-	arrays[Mesh.ARRAY_CUSTOM1] = broken
-	return _tag_ok((instance.mesh as ArrayMesh).surface_get_arrays(0), _want_tag(node.descriptor())) and not _tag_ok(arrays, _want_tag(node.descriptor()))
+	return _tag_ok(tags, _want_tag(node.descriptor())) and not _tag_ok(broken, _want_tag(node.descriptor()))
 
 
 # The range of a vertex list along the grow axis, and along a lane.
@@ -243,13 +241,17 @@ static func _extent(d: Dictionary, verts: PackedVector3Array) -> Dictionary:
 	return e
 
 
-# A boss hazard's fill: the painter's stripe_motion mesh as it stands this tick.
+# A boss hazard's fill: driven hazards clip their stripe_motion mesh via the shader clip uniform
+# (same as Telegraph); non-driven hazards read the repainted stripe_motion vertices directly.
 static func _hazard_fill(h: Node3D) -> Dictionary:
-	var instance: MeshInstance3D = h.painter()._layers.get("stripe_motion")
-	if instance == null or instance.mesh == null:
+	var painter = h.painter()
+	if painter != null and painter.driven:
+		return _driven_fill(h)
+	var info: Dictionary = painter.drawn_layers().get("stripe_motion", {}) if painter != null else {}
+	if info.is_empty():
 		return {}
 	var d: Dictionary = h.descriptor()
-	var e := _extent(d, (instance.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	var e := _extent(d, info["vertices"])
 	if d["form"] == "lane" and e["hi"] <= 0.0005:
 		return {}
 	return e
@@ -360,11 +362,11 @@ func _check_lobber() -> void:
 # A driven fill is centred on `landing`: the centre its shader clips about and the middle of its
 # mesh both stand there, within a centimetre.
 static func _centred(node: Node3D, landing: Vector3) -> bool:
-	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
-	if instance == null or instance.mesh == null:
+	var info: Dictionary = node.painter().drawn_layers().get("stripe_motion", {})
+	if info.is_empty():
 		return false
-	var centre: Vector3 = instance.get_instance_shader_parameter("centre")
-	var verts: PackedVector3Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var centre: Vector3 = info["centre"]
+	var verts: PackedVector3Array = info["vertices"]
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for v in verts:
@@ -431,36 +433,26 @@ func _check_charge() -> void:
 
 # --- A live hit draws as before wave 36 ------------------------------------------------
 
-static func _stencil(instance: MeshInstance3D) -> int:
-	var mat := instance.material_override as ShaderMaterial
-	if mat == null:
-		return 0
-	var at := mat.shader.code.find("compare_not_equal, ")
-	return int(mat.shader.code.substr(at + 19)) if at >= 0 else 0
-
-
 # The live look of a mark as its painter holds it: the stripe_motion layer's stencil class,
 # render priority and alpha scale, and the solid fill's tint.
 static func _live_look(node: Node3D) -> Dictionary:
-	var layers: Dictionary = node.painter()._layers
-	var motion: MeshInstance3D = layers.get("stripe_motion")
+	var layers: Dictionary = node.painter().drawn_layers()
 	var look := {"stencil": -1, "priority": -1, "scale": 1.0, "tint": Color(0, 0, 0, 0)}
-	if motion != null:
-		look["stencil"] = _stencil(motion)
-		look["priority"] = motion.material_override.render_priority
-		var scale = motion.get_instance_shader_parameter("alpha_scale") if motion.material_override is ShaderMaterial else null
-		look["scale"] = 1.0 if scale == null else float(scale)
-	var fill: MeshInstance3D = layers.get("fill")
-	if fill != null and fill.material_override is StandardMaterial3D:
-		look["tint"] = (fill.material_override as StandardMaterial3D).albedo_color
+	if layers.has("stripe_motion"):
+		var motion: Dictionary = layers["stripe_motion"]
+		look["stencil"] = int(motion["stencil"])
+		look["priority"] = int(motion["priority"])
+		look["scale"] = float(motion["alpha_scale"])
+	if layers.has("fill"):
+		look["tint"] = layers["fill"]["tint"]
 	return look
 
 
 # The base 501b2821a live look, per kind: a live ring stays in the "fill" class (1) at PRIORITY
 # under the scorch tint, a live lane moves to "live" (16) at LIVE_PRIORITY with the
-# LIVE_ALPHA / RUN_ALPHA scale, and a boss slag repaints at PRIORITY under the scorch. A live
-# shell had no fill on base; its fill (new in wave 36) lives one tick (projectile.gd frees the
-# shell on its landing tick) in the "fill" class at PRIORITY.
+# LIVE_ALPHA / RUN_ALPHA scale, and a boss slag (now driven like ring) sits in the "fill" class (1)
+# at PRIORITY under the scorch tint. A live shell had no fill on base; its fill (new in wave 36)
+# lives one tick (projectile.gd frees the shell on its landing tick) in the "fill" class at PRIORITY.
 static func _live_ok(kind: String, look: Dictionary) -> bool:
 	var scorch := Color(Palette.HAZARD.lerp(Palette.CHARCOAL, 0.4), 0.8)
 	match kind:
@@ -471,7 +463,7 @@ static func _live_ok(kind: String, look: Dictionary) -> bool:
 		"lane":
 			return look["stencil"] == 16 and look["priority"] == 41 and is_equal_approx(look["scale"], 0.8 / 0.35)
 		"slag":
-			return look["stencil"] == 0 and look["priority"] == 40 and look["tint"].is_equal_approx(scorch)
+			return look["stencil"] == 1 and look["priority"] == 40 and look["tint"].is_equal_approx(scorch)
 	return false
 
 

@@ -13,6 +13,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
 const SCREE := preload("res://assets/park/spillway_scree.tres")
@@ -58,6 +59,7 @@ func _run() -> void:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
 		var stage_root: Node3D = terrain.geometry_root(stage)
+		await _wait_stage_build(game, stage_root, stage)
 		_check_groundcover(stage_root, terrain, stage)
 		if stage == 1:
 			_crossing(stage_root, "Window", [Vector3(-21, 0, 447), Vector3(-18, -1, 455), Vector3(-18, 1.2, 455),
@@ -113,7 +115,13 @@ func _run() -> void:
 		game.ctx.run.begin(game.ctx.run.class_def)
 		game.flow.enter_stage(1, Vector3.ZERO, false)
 		await physics_frame
-		var fx: Node3D = terrain.geometry_root(1).get_node("SpillwayScenery/SpillwayFx")
+		var stage1_root: Node3D = terrain.geometry_root(1)
+		await _wait_stage_build(game, stage1_root, 1)
+		var fx: Node3D = stage1_root.get_node("SpillwayScenery/SpillwayFx")
+		for k in LANDMARK_FRAMES:
+			if not fx.is_processing():
+				break
+			await process_frame
 		var same: bool = fx.placed.all(func(a): return a.emitters.all(func(p): return first.get("1/%s" % p.get_meta("world_fx")) == p.seed))
 		if seed == 31:
 			_t.check("the same seed gives the same look", same)
@@ -122,6 +130,18 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _wait_stage_build(game, stage_root: Node3D, stage: int) -> void:
+	for _i in LANDMARK_FRAMES:
+		var scenery_done := SpillwayScenery.is_park_built(stage_root)
+		var works = game.world.contraptions.get(stage)
+		var contraptions_done: bool = works == null or works.is_built()
+		if scenery_done and contraptions_done:
+			break
+		await process_frame
+	await process_frame
+	await process_frame
 
 
 # Project fixed points on the ride through the actual material. A displaced

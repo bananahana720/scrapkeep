@@ -140,10 +140,10 @@ func _route_checks(w: World, row: Dictionary) -> void:
 # Check the actual live fill triangles, independently of Hazard.contains().
 func _painted(hazard, point: Vector3) -> bool:
 	var painter = hazard.painter()
-	var fill = painter._layers.get("fill") if painter != null else null
-	if fill == null or fill.mesh == null or fill.mesh.get_surface_count() == 0:
+	var fill: Dictionary = painter.drawn_layers().get("fill", {}) if painter != null else {}
+	var vertices: PackedVector3Array = fill.get("vertices", PackedVector3Array())
+	if vertices.is_empty():
 		return false
-	var vertices: PackedVector3Array = fill.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var p := Vector2(point.x, point.z)
 	for k in range(0, vertices.size(), 3):
 		var a := Vector2(vertices[k].x, vertices[k].z)
@@ -166,8 +166,8 @@ func _damage(w: World, point: Vector3) -> int:
 
 func _fill_ground_checks(w: World, hazard, row: Dictionary) -> void:
 	var painter = hazard.painter()
-	var fill = painter._layers.get("fill")
-	var vertices: PackedVector3Array = fill.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var fill: Dictionary = painter.drawn_layers().get("fill", {})
+	var vertices: PackedVector3Array = fill.get("vertices", PackedVector3Array())
 	var raised := 0
 	var max_error := 0.0
 	for vertex in vertices:
