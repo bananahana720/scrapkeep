@@ -282,6 +282,30 @@
     "kind": "riser",
     "lufs": -16.0,
     "samples": 82048
+   },
+   "sting_bowl_handoff": {
+    "dbtp": -5.7,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 88200
+   },
+   "sting_cold_open": {
+    "dbtp": -2.72,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 70560
+   },
+   "sting_rivet_cage": {
+    "dbtp": -1.14,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 70560
+   },
+   "sting_warden_reveal": {
+    "dbtp": -4.01,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 88200
    }
   },
   "pack": "dig_upper",
@@ -439,6 +463,30 @@
     "kind": "riser",
     "lufs": -16.0,
     "samples": 82048
+   },
+   "sting_bowl_handoff": {
+    "dbtp": -4.76,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 88200
+   },
+   "sting_cold_open": {
+    "dbtp": -2.09,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 70560
+   },
+   "sting_rivet_cage": {
+    "dbtp": -1.11,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 70560
+   },
+   "sting_warden_reveal": {
+    "dbtp": -3.45,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 99225
    }
   },
   "pack": "highdraft",
