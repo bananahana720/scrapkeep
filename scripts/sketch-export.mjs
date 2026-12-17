@@ -60,8 +60,6 @@ export const BOSS_SMOKE_CRASH_SCRIPT = "res://tools/boss_smoke_crash.gd";
 const BOSS_SMOKE_SCRIPT = "res://tools/look_harness.gd";
 const gpuQueue = path.join(project, "tools/coordinator/gpu_queue.sh");
 
-// Third-party notices the game must carry beside its executable, as the game folder holds them:
-// NOTICE names the work, licenses/ holds each agreement it points to.
 export const NOTICES = ["NOTICE", "licenses"];
 
 export async function copyNotices(destination, from = project) {
