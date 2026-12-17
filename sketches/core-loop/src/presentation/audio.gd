@@ -4148,7 +4148,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		_radio_drop("boss")
 	var pack := _boss_entry(music) if music in MusicEngine.BOSS_TRACKS else ""
 	if engine.track == music or engine.mode != MusicEngine.PLAY:
-		engine.cancel_pending()
+		engine.cancel_track_changes()
 		var again := engine.restart_boss(music)
 		_phase_music_done = 1
 		var replayed := _ace_named(pack, again, true, true, start) if pack != "" else {}

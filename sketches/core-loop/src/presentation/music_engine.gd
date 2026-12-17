@@ -13,6 +13,8 @@ enum { KEYS, SUB, HATS, KICK, SNARE, REESE, LEAD, ARP, WARM, WOB, PAD, CHOIR, EC
 const BOSS_TRACKS := ["brindle", "waking", "mind"]
 # Queued actions that belong to the music's own course, which cancel_track_changes() drops.
 const TRACK_CHANGE_ACTIONS := ["mode", "track", "theme", "restart", "lounge", "cadence", "pulse", "hit", "roll", "echo"]
+# Bar-queued changes that belong to play, which a track change keeps: the ultimate's lift and the heft lift.
+const PLAY_LIFTS := ["ult", "heft"]
 const BOSS_LEAD_VOICES := {"brindle": "brass", "waking": "mallet", "mind": "talk"}
 
 const LAYER_NAMES := ["keys", "sub", "hats", "kick", "snare", "bass", "lead", "arp", "warm", "wobble", "pad", "choir", "echo", "counter", "fleet", "landmark_hum"]
@@ -1350,21 +1352,39 @@ func cancel_pending() -> void:
 
 # Drops the changes the music itself has queued ahead, as a record or a track change leaves them:
 # mode, track, theme and lounge changes, a cadence, a pulse and its hits, fills, echoes, bar-queued
-# section changes and a planned or escalation build. Keeps what play queued: park cues and their
-# risers, stingers, call-ins, fleet and door ticks, and an ultimate's or launch's open build and
-# drop, so a payoff already in flight lands.
+# section changes, a planned or escalation build, and every drop, queued or playing, that would change
+# the track, theme or tempo, with its gap. Nothing left can change the mode, track, theme or tempo.
+# Keeps what play queued: park cues and their risers, stingers, call-ins, fleet and door ticks, the
+# ultimate's and heft lifts, an open build, and a drop that changes none of those, so a payoff
+# already in flight lands.
 func cancel_track_changes() -> void:
-	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS))
+	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS or (action["type"] == "drop" and _drop_changes_track(action))))
+	if not _actions.any(func(action): return action["type"] == "drop"):
+		_actions = _actions.filter(func(action): return action["type"] != "gap")
+		_gap = false
+	if _drop_changes_track(_drop):
+		_drop = {}
 	_dominant_held = false
 	_cadence_bar = -1
 	_pulse_from = -1
 	_pulse_until = -1
-	_bar_queue.clear()
+	_keep_play_lifts()
 	_transition = {}
 	_warden_lifted = false
 	_warden_broken = false
 	if _build_owner != "open":
 		cancel_build()
+
+
+# A drop, queued or playing, changes the track when it carries a theme, a track or a tempo of its own,
+# or an ending to run when it is done.
+static func _drop_changes_track(drop: Dictionary) -> bool:
+	var change: Dictionary = drop.get("set", {})
+	return int(drop.get("theme", -1)) >= 0 or change.has("track") or change.has("step") or not (drop.get("then", {}) as Dictionary).is_empty()
+
+
+func _keep_play_lifts() -> void:
+	_bar_queue = _bar_queue.filter(func(item): return (item["set"] as Dictionary).keys().all(func(key): return key in PLAY_LIFTS))
 
 
 func duck(amount: float, hold_seconds: float) -> void:
@@ -1886,7 +1906,7 @@ func _run(action: Dictionary) -> void:
 				mode = PLAY
 			_set_key(int(action.get("key", 0)))
 			_lead_octave = 0
-			_bar_queue.clear()
+			_keep_play_lifts()
 			_transition = {}
 			_end_escalation_build()
 			_reset_escalation()
