@@ -14,6 +14,7 @@ const python = [
 const missing = {
   python: !python && "no python with numpy and soundfile",
   ffmpeg: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg not found",
+  scipy: python && spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 && "python has no scipy",
 };
 
 function run(file) {
@@ -40,6 +41,8 @@ describe("music checks", { concurrency: true }, () => {
     ["loop seam", "design-v3/score/check_mix_test.py", ["python", "ffmpeg"]],
     ["tempo grid", "tools/ace/grid_check_test.py", ["python"]],
     ["pack tempo grid", "tools/ace/pack_grid_test.py", ["python"]],
+    ["re-cut real bars", "tools/ace/recut_real_bars_test.py", ["python", "ffmpeg"]],
+    ["layer cuts", "tools/ace/cut_layers_test.py", ["python", "scipy"]],
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
   ]) {
     const skip =
