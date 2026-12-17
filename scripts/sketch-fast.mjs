@@ -143,9 +143,9 @@ export const PATH_RULES = [
     tests: ["tests/radio_take_grid_test.gd"],
   },
   {
-    name: "music pack marks",
+    name: "music pack manifests",
     match: /^assets\/music_ace\/[^/]+\/manifest\.json$/,
-    tests: ["tests/ace_pack_mark_test.gd"],
+    tests: ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"],
   },
   {
     name: "momentum and contact",

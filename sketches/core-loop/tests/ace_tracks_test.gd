@@ -117,7 +117,10 @@ func _selected(audio, track: String) -> void:
 	_check(track + " ready through the director", audio.ace != null and audio.ace.ready() and audio.ace.manifest.get("theme") == track and audio.engine.grid == audio.ace)
 	if audio.ace == null or not audio.ace.ready():
 		return
-	_check(track + " cuts are explicitly provisional", audio.ace.manifest.get("cuts") in ["nominal-unverified", "measured-beat-phase"] and not audio.ace.manifest.get("timing_verified", true))
+	# A pack whose bar lines were checked against its take says so; any other says its cuts are provisional.
+	var checked: bool = audio.ace.manifest.get("timing_verified", true) == true
+	var cut_kinds: Array = ["measured-beat-phase", "lyria-3.5-stem-context"] if checked else ["nominal-unverified", "measured-beat-phase"]
+	_check(track + " says how its cuts were made", audio.ace.manifest.get("cuts") in cut_kinds)
 	var at: int = audio.ace.pending.get("at", audio.ace.clock)
 	var frames := maxi(1, at - audio.ace.clock + 2048)
 	var got: PackedVector2Array = audio.ace.render(frames)
