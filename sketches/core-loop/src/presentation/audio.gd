@@ -4497,6 +4497,14 @@ func big_foe(target: Node3D) -> bool:
 			or (ctx != null and ctx.flow != null and ctx.flow.get("warden") == target)
 
 
+# Frames in a beat of the music play is timed against: the band's while it leads, the synth's
+# while it plays; 0 while neither does.
+func _playing_beat() -> int:
+	if _on_ace_grid():
+		return ace.grid_beat
+	return engine.beat_len() if engine.mode == MusicEngine.PLAY else 0
+
+
 func grid_unit(per_beat: int) -> int:
 	return maxi(1, (ace.grid_beat if _on_ace_grid() else engine.beat_len()) / per_beat)
 
@@ -4720,9 +4728,7 @@ func _wire_ultimate_beat() -> void:
 		return
 	spawner.ultimate.stakes.note = sable_note
 	spawner.ultimate.beat_seconds = func() -> float:
-		if not sound_ready or engine.mode != MusicEngine.PLAY:
-			return 0.0
-		return 60.0 / engine.bpm()
+		return float(_playing_beat()) / Harmony.RATE if sound_ready else 0.0
 
 
 func pressure_now() -> float:
@@ -4994,7 +5000,7 @@ func bar_since_s() -> float:
 func beat_offset_s() -> float:
 	if beat_offset_hook.is_valid():
 		return beat_offset_hook.call()
-	if not sound_ready or engine.mode != MusicEngine.PLAY:
+	if not sound_ready or _playing_beat() == 0:
 		return INF
 	var beat := grid_unit(1)
 	var since := posmod(_heard_grid_offset(), beat)
@@ -5901,8 +5907,8 @@ func _wire_tally(events) -> void:
 
 
 func _tally_sixteenth() -> float:
-	var bpm: float = engine.bpm() if engine != null and engine.mode == MusicEngine.PLAY else 0.0
-	return 60.0 / (bpm if bpm > 0.0 else TALLY_HOME_BPM) / TALLY_SIXTEENTHS
+	var beat := _playing_beat() if engine != null else 0
+	return (float(beat) / Harmony.RATE if beat > 0 else 60.0 / TALLY_HOME_BPM) / TALLY_SIXTEENTHS
 
 
 func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
