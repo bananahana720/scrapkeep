@@ -8,8 +8,8 @@ const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
 # The recorded band drops its lead line when the armour falls under 30% of the most this attempt
-# has held. Each attempt measures against its own armour: a new stage, a stage retry and an arena
-# retry each start a fresh measure, so armour built and lost on an earlier attempt never strips
+# has held. Each attempt measures against its own armour: a new stage, a stage retry, an arena
+# and an arena retry each start a fresh measure, so armour built and lost on an earlier attempt never strips
 # the lead from a whole one now. Armour built and lost within the attempt still strips it.
 # The Oggs are gitignored, so a cloud checkout plays the stub tone tree: this proves levels and
 # timing, never how the lead sounds.
@@ -28,6 +28,7 @@ func _run() -> void:
 	await _new_stage()
 	await _stage_retry()
 	await _arena_retry()
+	await _arena_after_stage_peak()
 	quit(t.verdict())
 
 
@@ -158,3 +159,31 @@ func _pump(audio, frames: int) -> void:
 	var until: int = audio.engine.clock + frames
 	while audio.engine.clock < until:
 		audio.advance_music(mini(4096, until - audio.engine.clock))
+
+
+# Stage 2 peaks at 600 and falls to 150 before the Warden's arena. The arena starts its own
+# measure at 150, so the lead is not stripped there, on the first attempt or on a retry.
+func _arena_after_stage_peak() -> void:
+	var game := _boot()
+	var audio = game.presentation.audio
+	var phrase := _phrase(audio)
+	game.run.mass = 100.0
+	_pump(audio, phrase * 2)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	_settle(game)
+	game.run.mass = 600.0
+	_pump(audio, phrase * 2)
+	game.run.mass = 150.0
+	_pump(audio, phrase * 2)
+	t.check("a stage that fell from 600 to 150 reads low armour", _armour(audio) < 0.3, "committed armour %s" % _armour(audio))
+	game.flow.enter_boss(Vector3.ZERO)
+	_settle(game)
+	_pump(audio, phrase * 2)
+	t.check("an arena entered at 150 after a 600 stage peak does not strip the lead", _armour(audio) >= 0.3, "committed armour %s" % _armour(audio))
+	game.flow.retry_stage()
+	_settle(game)
+	_pump(audio, phrase * 2)
+	t.check("that arena retried at 150 does not strip the lead", game.flow.in_arena and is_equal_approx(game.run.mass, 150.0) and _armour(audio) >= 0.3,
+		"in arena %s, mass %.1f, committed armour %s" % [game.flow.in_arena, game.run.mass, _armour(audio)])
+	game.queue_free()
+	await process_frame
