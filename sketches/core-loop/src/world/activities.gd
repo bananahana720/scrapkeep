@@ -212,6 +212,8 @@ var _pending_bounties: Array = []
 var _pending_guests: Array = []
 var _entry_skip_frame := -1
 var _last_ahead_frame := -1
+var _ahead_frame_usec := 0
+const AHEAD_FRAME_BUDGET_USEC := 8000
 var _loading_glbs: Array[String] = []
 var _pending_stage_id := -1
 static var _interior_block: StandardMaterial3D
@@ -1522,14 +1524,18 @@ func _physics_process(delta: float) -> void:
 	if not _ahead.is_empty():
 		var threaded: bool = ctx != null and ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds()
 		var frame := Engine.get_process_frames()
-		if not threaded or _last_ahead_frame != frame:
+		if _last_ahead_frame != frame:
 			_last_ahead_frame = frame
+			_ahead_frame_usec = 0
+		if not threaded or _ahead_frame_usec < AHEAD_FRAME_BUDGET_USEC:
+			var ahead_started := Time.get_ticks_usec()
 			if _ahead.wait > 0:
 				_ahead.wait -= 1
 				if _ahead.wait == 0:
 					_plan_ahead()
 			elif _ahead.built.size() < _ahead.plan.sites.size():
 				_step_ahead()
+			_ahead_frame_usec += maxi(1, Time.get_ticks_usec() - ahead_started)
 	if ctx == null or not ctx.flow.in_stage():
 		return
 	if _pending_stage and ctx.spawner != null and not ctx.calm:
