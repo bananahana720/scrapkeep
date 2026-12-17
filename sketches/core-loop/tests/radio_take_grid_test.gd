@@ -4,11 +4,13 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every radio take's bar grid follows its labelled tempo, and the take loops from its file's end
-# back to entry. The packer baked each file's last 10 ms into the audio just before entry, and the
-# game loops the Ogg natively with no crossfade of its own, so a loop that starts anywhere else is
-# a hard cut. bars is the nearest whole number of bars from entry to the end: a whole song is
-# rarely whole bars at its true tempo. The manifests are committed; no Oggs are read.
+# Every radio take's bar grid follows its labelled tempo: beat in whole frames, bpm read from it to
+# two places (or beat rounded from a whole bpm). The take loops from its file's end back to the bar
+# its packer baked the join before (loop_to_bar, counted from entry); the game loops the Ogg natively
+# with no crossfade of its own, so a loop that starts anywhere else is a hard cut. A downbeat, when
+# the clip names one, is bar 1 of the grid and sits inside the first bar from entry. bars is the
+# nearest whole number of bars from entry to the end: a whole song is rarely whole bars at its true
+# tempo. The manifests are committed; no Oggs are read.
 
 var _t := T.new("radio_take_grid_test")
 
@@ -22,15 +24,19 @@ func _initialize() -> void:
 			continue
 		var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var c: Dictionary = m["clips"]["main"]
-		if T.plant_active("--plant-loop-off-entry") and id == "take-propeller-chop":
-			c["loop_offset"] = int(c["entry"]) + int(c["bar"]) / 3
 		var beat := int(c["beat"])
 		var bar := int(c["bar"])
 		var entry := int(c["entry"])
-		_t.check("%s beat is its labelled tempo" % id, absf(beat - float(m["rate"]) * 60.0 / float(c["bpm"])) <= 0.5, "%s BPM, beat %d" % [c["bpm"], beat])
+		var rate := float(m["rate"])
+		var bpm := float(c["bpm"])
+		_t.check("%s beat is its labelled tempo" % id, absf(rate * 60.0 / beat - bpm) <= 0.005 or absf(beat - rate * 60.0 / bpm) <= 0.5,
+			"%s BPM, beat %d" % [c["bpm"], beat])
 		_t.check("%s bar is %d beats" % [id, int(c["beats_per_bar"])], bar == int(c["beats_per_bar"]) * beat)
 		_t.check("%s loops from its file's end" % id, bool(c["loop"]) and int(c["exit"]) == int(c["sample_count"]))
-		_t.check("%s loops back to entry, where its join is baked" % id, int(c["loop_offset"]) == entry, "loop_offset %d, entry %d" % [int(c["loop_offset"]), entry])
+		var join := entry + (int(c.get("loop_to_bar", 1)) - 1) * bar
+		_t.check("%s loops back to the bar where its join is baked" % id, int(c["loop_offset"]) == join, "loop_offset %d, join %d" % [int(c["loop_offset"]), join])
+		var downbeat := int(c.get("downbeat", entry))
+		_t.check("%s downbeat sits in the first bar from entry" % id, downbeat >= entry and downbeat < entry + bar, "downbeat %d, entry %d, bar %d" % [downbeat, entry, bar])
 		_t.check("%s bars is the nearest whole count" % id, int(c["bars"]) == roundi(float(int(c["exit"]) - entry) / bar), "%d bars of %d over %d frames" % [int(c["bars"]), bar, int(c["exit"]) - entry])
 		checked += 1
 	_t.eq("every catalogue take was checked", checked, RadioTakes.take_ids().size())
