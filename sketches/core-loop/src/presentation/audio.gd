@@ -1589,7 +1589,6 @@ func _pump(virtual_frames := -1) -> void:
 			if now_usec - _ace_native_usec > 250000:
 				_ace_native_usec = now_usec
 			_render_step(frames, true)
-			ace.step_native(frames)
 			if _stinger_pb != null:
 				if engine.stingers_live():
 					if not _ace_stinger_primed and (_ring_capacity - _stinger_pb.get_frames_available()) < 512:
@@ -1663,11 +1662,6 @@ func _pump(virtual_frames := -1) -> void:
 			break
 		pumped_total += frames
 		_render_music(frames, gen_ace_live)
-		if _ace_native_active():
-			if ace_live:
-				ace.step_native(frames)
-			else:
-				ace.advance(frames)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted or (max_slices > 1 and pumped_total >= WARM_PUMP_FRAME_CAP):
@@ -1826,10 +1820,16 @@ func _note_park_hold(gap_usec: int) -> void:
 	_skips_seen = skips
 
 
+# The band keeps the engine's clock on every render, a stall's cushion included. Through its own
+# players it steps its voices, or only its clock while it is silent.
 func _ace_render(frames: int, live: bool) -> PackedVector2Array:
 	if ace == null:
 		return PackedVector2Array()
 	if ace.native_mode:
+		if ace.active():
+			ace.step_native(frames)
+		else:
+			ace.advance(frames)
 		return PackedVector2Array()
 	if live:
 		return ace.render(frames).duplicate()
