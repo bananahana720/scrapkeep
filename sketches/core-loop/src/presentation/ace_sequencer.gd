@@ -216,7 +216,8 @@ static func build_frames_of(manifest_path: String, sidecar_dir := "") -> int:
 
 
 # A loop point that is not a whole number of bars past the entry, or that lies outside the clip,
-# is no build: the band's bar grid would sit off the music's bars once it loops.
+# is no build: the band's bar grid would sit off the music's bars once it loops. Nor is one past a
+# pickup: a build starts on bar 1.
 static func _build_frames(pack: Dictionary) -> int:
 	if not bool(pack.get("flat", false)):
 		return 0
@@ -224,8 +225,9 @@ static func _build_frames(pack: Dictionary) -> int:
 	var clip: Dictionary = pack.get("clips", {}).get(String(opening.get("clip", "")), {})
 	var bar := int(clip.get("bar", 0))
 	var loop_at := int(clip.get("loop_offset", 0))
-	var lead := loop_at - int(clip.get("entry", 0))
-	var whole := bar > 0 and lead >= bar and lead % bar == 0
+	var entry := int(clip.get("entry", 0))
+	var lead := loop_at - entry
+	var whole := bar > 0 and lead >= bar and lead % bar == 0 and int(clip.get("downbeat", entry)) == entry
 	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
 
 
