@@ -1,6 +1,7 @@
 """check_mix.py's loop seam on synthetic loops: clean cyclic loops pass, with and without loud ticks.
 Planted faults fail: a pop or a phase break at the wrap, a pop two samples before it, a cliff over the last two
-samples, and a 60 Hz jump 1.25 times the loop's own 99.9th-percentile step under loud ticks. A packed theme is
+samples, a 60 Hz jump 1.25 times the loop's own 99.9th-percentile step under loud ticks, and a pop two samples after
+the wrap of a dense loop whose predictor rings past the pop. A packed theme is
 judged on the region its manifest loops, not the file's ends, with or without an exit key (needs ffmpeg, no
 GPU)."""
 import contextlib
@@ -46,6 +47,15 @@ def ticks(rate, seconds=2.0, per_loop=32, level=0.4):
         start = b * n // per_loop + 100
         y[start:start + ring] += level * heights[b] * np.cos(2 * np.pi * 7000 * t) * np.exp(-t * 900)
     return np.stack([y, y], axis=1)
+
+
+def dense(rate, seconds=2.0, top=4000, level=0.1):
+    """A loop that repeats exactly: noise with nothing above top Hz, as dense as a full mix (stereo)."""
+    n = int(rate * seconds)
+    spectrum = np.fft.rfft(np.random.RandomState(8).randn(n, 2), axis=0)
+    spectrum[np.fft.rfftfreq(n, 1 / rate) > top] = 0
+    y = np.fft.irfft(spectrum, n, axis=0)
+    return level * y / y.std()
 
 
 def hum_jump(n, jump):
@@ -151,6 +161,8 @@ def run():
     cliff[-2050:-2] += np.linspace(0, 0.5, 2048)[:, None]
     cliff[-2:] += np.array([[0.25], [0.0]])
     ticked = 0.3 * pad + kick + ticks(48000)
+    early_pop = dense(48000)
+    early_pop[2] += 0.1
     folder = tempfile.TemporaryDirectory(prefix='check-mix-pack-')
     manifest = packed_theme(Path(folder.name))
     cases = [
@@ -163,6 +175,9 @@ def run():
          lambda: not file_seam_ok(late_pop)),
         ('planted: a cliff of 0.5 over the loop\'s last two samples fails', lambda: not file_seam_ok(cliff)),
         ('a clean cyclic loop under loud 7 kHz ticks passes', lambda: file_seam_ok(ticked)),
+        ('a clean cyclic loop of noise under 4 kHz passes', lambda: file_seam_ok(dense(48000))),
+        ('planted: a 0.1 pop two samples after the wrap of that loop fails, though the predictor rings past it',
+         lambda: not file_seam_ok(early_pop)),
         ('planted: a 60 Hz jump of 0.26 at the wrap, 1.25 times the 99.9th-percentile step (0.21) the ticks set, fails',
          lambda: not file_seam_ok(ticked + hum_jump(len(ticked), 0.26))),
         ('a packed theme is judged on its loop region, so a clean loop behind a count-in passes and exits 0',
