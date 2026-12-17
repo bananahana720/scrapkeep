@@ -13,6 +13,8 @@ const MANIFEST: String = MusicRows.ROWS["1-1"]["ace_manifest"]
 const BREATHS := ["raw", "hard", "gentle"]
 const GAP_RAMP := 96
 const STOP_RAMP := 441
+# A flat pack's one section: its clip carries the pack's written build.
+const FLAT_SECTION := "main"
 const DUCK_DOWN := 400.0
 const PAUSE_RAMP := 2048.0
 const BAY_RAMP := 8820
@@ -72,6 +74,9 @@ class Shot:
 
 var manifest := {}
 var flat := false
+# A flat pack's written build, in frames: the whole bars its main clip plays once before the loop
+# point. 0 when the clip loops from where it starts. A layered pack's build is a section of its own.
+var build_frames := 0
 var manifest_source := ""
 var clips := {}
 var sections := {}
@@ -104,6 +109,9 @@ var open_usec := 0
 
 var section := ""
 var origin := 0
+# The clock of the playing clip's last wrap, and how far it moved origin.
+var _wrap_at := 0
+var _wrap_move := 0
 var grid_bar := 61536
 var grid_beat := 15384
 var voices: Array = []
@@ -167,6 +175,7 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		return
 	manifest = parsed
 	flat = bool(manifest.get("flat", false))
+	build_frames = _build_frames(manifest)
 	clips = manifest["clips"]
 	sections = manifest["sections"]
 	stems = manifest["stems"]
@@ -197,6 +206,35 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 			clip["paths"][stem] = file
 	_keep(path, streams)
 	_report()
+
+
+# The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
+static func build_frames_of(manifest_path: String, sidecar_dir := "") -> int:
+	var path := resolve_manifest(manifest_path, sidecar_dir)
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" else null
+	return _build_frames(parsed) if parsed is Dictionary else 0
+
+
+# A loop point that is not a whole number of bars past the entry, or that lies outside the clip,
+# is no build: the band's bar grid would sit off the music's bars once it loops.
+static func _build_frames(pack: Dictionary) -> int:
+	if not bool(pack.get("flat", false)):
+		return 0
+	var opening: Dictionary = pack.get("sections", {}).get(FLAT_SECTION, {})
+	var clip: Dictionary = pack.get("clips", {}).get(String(opening.get("clip", "")), {})
+	var bar := int(clip.get("bar", 0))
+	var loop_at := int(clip.get("loop_offset", 0))
+	var lead := loop_at - int(clip.get("entry", 0))
+	var whole := bar > 0 and lead >= bar and lead % bar == 0
+	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
+
+
+# Forgets every pack read ahead, so no test sees the packs an earlier one held.
+static func reset_for_tests() -> void:
+	_kept_lock.lock()
+	_kept.clear()
+	_kept_order.clear()
+	_kept_lock.unlock()
 
 
 static func kept(manifest_path: String, sidecar_dir := "") -> bool:
@@ -240,7 +278,9 @@ func sound_from() -> int:
 	return -1
 
 
-func start_level(at: int, fight := false) -> void:
+# A flat pack starts on its loop body, past its written build; with_build plays the build once
+# first.
+func start_level(at: int, fight := false, with_build := false) -> void:
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -270,7 +310,7 @@ func start_level(at: int, fight := false) -> void:
 		mode = "warden"
 		_schedule("pivot", maxi(at, earliest))
 		return
-	_schedule(_desired(), maxi(at, earliest))
+	_schedule(_desired(), maxi(at, earliest), false, not with_build)
 
 
 func stop(ramp := STOP_RAMP) -> void:
@@ -325,16 +365,16 @@ func start_menu(at: int, won := true) -> void:
 		pass
 	elif manifest.get("theme", "") == "summary":
 		name = "return" if won else "travel"
-	_schedule(name, maxi(at, clock + _join_frames(name)))
+	_schedule(name, maxi(at, clock + _join_frames(name)), false, true)
 
 
-func start_boss(at: int) -> void:
+func start_boss(at: int, with_build := false) -> void:
 	start_level(at)
 	_cancel_pending()
 	actions.clear()
 	mode = "warden"
 	var first := "main" if flat else "pivot"
-	_schedule(first, maxi(at, clock + _join_frames(first)))
+	_schedule(first, maxi(at, clock + _join_frames(first)), false, not with_build)
 
 
 func stop_at(at: int, ramp := STOP_RAMP) -> void:
@@ -634,6 +674,17 @@ func free_duck() -> void:
 	duck_target = 1.0
 
 
+# The grid's origin for a sample heard at `sample`. Rendering runs ahead of the speakers, so a sample
+# from before the playing clip's last wrap still reads the grid that was playing then.
+func origin_at(sample: int) -> int:
+	return origin - _wrap_move if sample < _wrap_at else origin
+
+
+# The file frame of a clip's bar 1: its downbeat field, else its entry.
+static func downbeat(clip: Dictionary) -> int:
+	return int(clip.get("downbeat", clip["entry"]))
+
+
 func next_beat(from := -1) -> int:
 	return _next(grid_beat, from)
 
@@ -650,7 +701,7 @@ func _next(unit: int, from: int) -> int:
 		if pending.is_empty():
 			return base
 		var clip: Dictionary = clips[sections[String(pending["section"])]["clip"]]
-		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - int(clip["entry"]), int(clip["bar"]))
+		grid_origin = int(pending["at"]) - posmod(int(pending["entry"]) - downbeat(clip), int(clip["bar"]))
 		step = int(clip["beat"]) if unit == grid_beat else int(clip["bar"])
 	return grid_origin + int(ceil(float(base - grid_origin) / step)) * step
 
@@ -846,11 +897,9 @@ func _step_mix_native(span: int) -> void:
 	if pump_on:
 		var k0 := posmod(clock - origin, grid_beat)
 		pump_s1 = DeckMoves.pump_share(k0 + span, grid_beat)
+	_advance_voices(span)
 	for list in [voices, fading]:
 		for v: Voice in list:
-			v.pos += span
-			if v.loop and v.pos >= v.count:
-				v.pos = v.loop_offset + (v.pos - v.count)
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
 				v.gain = v.target
@@ -875,6 +924,28 @@ func _step_mix_native(span: int) -> void:
 		s.effective_gain = s.gain * s.env * l1
 
 
+# Moves every stem on by span. A looping stem that passes its file's end goes on from loop_offset, as
+# its Ogg does. When the playing clip's stems wrap, its grid starts over with them, so a loop that is
+# not a whole number of bars reads the same grid on every pass. A stem fading out moves nothing.
+func _advance_voices(span: int) -> void:
+	var wrapped_at := -1
+	var move := 0
+	for v: Voice in voices:
+		v.pos += span
+		if v.loop and v.pos >= v.count:
+			v.pos = v.loop_offset + (v.pos - v.count)
+			wrapped_at = clock + span - (v.pos - v.loop_offset)
+			move = posmod(v.count - v.loop_offset, grid_bar)
+	for v: Voice in fading:
+		v.pos += span
+		if v.loop and v.pos >= v.count:
+			v.pos = v.loop_offset + (v.pos - v.count)
+	if wrapped_at >= 0:
+		origin += move
+		_wrap_at = wrapped_at
+		_wrap_move = move
+
+
 func _mix(at: int, span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
@@ -895,15 +966,13 @@ func _mix(at: int, span: int) -> void:
 	var starts := PackedFloat64Array()
 	var ends := PackedFloat64Array()
 	var plain := true
+	_advance_voices(span)
 	for list in [voices, fading]:
 		for v: Voice in list:
 			var got: PackedVector2Array = v.pb.mix_audio(rate_scale, span)
 			if got.size() != span:
 				short_reads += 1
 				got.resize(span)
-			v.pos += span
-			if v.loop and v.pos >= v.count:
-				v.pos = v.loop_offset + (v.pos - v.count)
 			var g0 := v.gain
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
@@ -1120,10 +1189,12 @@ func _join_frames(name: String) -> int:
 	return mini(_ramp_frames(ms), int(manifest.get("pre_roll", 4096)))
 
 
-func _schedule(name: String, at: int, join_from_edge := false) -> void:
+func _schedule(name: String, at: int, join_from_edge := false, past_build := false) -> void:
 	var row: Dictionary = sections[name]
 	var clip: Dictionary = clips[row["clip"]]
 	var entry := int(clip["entry"])
+	if past_build and flat and name == FLAT_SECTION:
+		entry += build_frames
 	if name == "build" and built:
 		entry += (int(row.get("reenter_bar", 1)) - 1) * int(clip["bar"])
 	if row["phase"] == "keep" and section != "" and int(clip["beat"]) == grid_beat:
@@ -1366,7 +1437,8 @@ func _commit() -> void:
 	trim_epoch += 1
 	grid_bar = int(clip["bar"])
 	grid_beat = int(clip["beat"])
-	origin = clock - posmod(entry - int(clip["entry"]), grid_bar)
+	origin = clock - posmod(entry - downbeat(clip), grid_bar)
+	_wrap_move = 0
 	var key := int(clip.get("key_offset", 0))
 	if key_log.is_empty() or int(key_log[-1][1]) != key:
 		key_log.append([clock, key])

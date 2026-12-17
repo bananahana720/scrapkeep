@@ -7,7 +7,8 @@ sketches/core-loop/assets/icons/<id>.svg and an index README next to them.
 Run: python3 sketches/core-loop/tools/icons/generate_icons.py
 Check, writing nothing: python3 sketches/core-loop/tools/icons/generate_icons.py --check
 (exits 1 and names every icon whose committed file is not what this script draws).
-Every SVG in assets/icons is this script's; none is drawn by hand.
+The script owns only the ids it registers. Other SVGs in assets/icons, such as the
+hand-illustrated pilot portraits (cls_*.svg), are not its own; it never writes or checks them.
 """
 import math
 import os
@@ -28,7 +29,6 @@ HAZARD = _P["HAZARD"]
 BRASS = _P["BRASS"]
 ICE = _P["ICE"]
 ANCIENT = _P["ANCIENT"]
-REDJAW_ASH = _P["REDJAW_ASH"]
 LEDGER_CREAM = _P["LEDGER_CREAM"]
 LEDGER = _P["LEDGER"]
 OLD_VERDIGRIS = _P["OLD_VERDIGRIS"]
@@ -209,91 +209,6 @@ def register(icon_id, meaning, drawing, backplate, glyph_fn):
         "backplate": backplate,
         "glyph": glyph_fn,
     }
-
-
-def g_cls_sable():
-    return [
-        ring(32, 34, 14, stroke=MINT, width=PRIMARY),
-        f'<rect x="10" y="12" width="14" height="8" rx="2" fill="{BONE}" transform="rotate(-30 17 16)"/>',
-        f'<rect x="40" y="12" width="14" height="8" rx="2" fill="{BONE}" transform="rotate(30 47 16)"/>',
-    ]
-
-
-register(
-    "cls_sable", "Sable", "A ring with two bolted pylon plates at 10 and 2 o'clock",
-    plate_circle, g_cls_sable,
-)
-
-
-def g_cls_rivet():
-    return [
-        f'<polyline points="28,16 46,32 28,48" fill="none" stroke="{COPPER}" '
-        f'stroke-width="{PRIMARY}" stroke-linecap="round" stroke-linejoin="round"/>',
-        line(22, 20, 14, 26, stroke=BONE),
-        line(22, 32, 12, 32, stroke=BONE),
-        line(22, 44, 14, 38, stroke=BONE),
-    ]
-
-
-register(
-    "cls_rivet", "Rivet", "A forward chevron with three raked fins behind it",
-    plate_circle, g_cls_rivet,
-)
-
-
-def g_cls_kest():
-    return [
-        star(32, 32, 8, 18, 8, fill=AMBER),
-        path("M44.7 19.3 C 50 14, 54 16, 52 10", stroke=BONE, width=DETAIL),
-    ]
-
-
-register(
-    "cls_kest", "Kest", "An eight-point starburst with a fuse wick curling off one point",
-    plate_circle, g_cls_kest,
-)
-
-
-def g_cls_tarn():
-    return [
-        path("M16 16 L32 32 L48 16 L48 26 L38 36 L46 46 L36 46 L32 42 L28 46 L18 46 L26 36 L16 26 Z",
-             stroke=BONE, width=DETAIL, fill=REDJAW_ASH),
-        path("M26 24 L32 30 L38 24", stroke=IRON_OXIDE, width=PRIMARY),
-    ]
-
-
-register(
-    "cls_tarn", "Tarn", "Crossed Redjaw Ash claw jaws with a rust-red tearing latch",
-    plate_circle, g_cls_tarn,
-)
-
-
-def g_cls_tally():
-    return [
-        rect(16, 17, 32, 32, fill=LEDGER_CREAM, rx=2),
-        rect(25, 12, 14, 10, fill=IRON_OXIDE, rx=2),
-        path("M23 41 L29 41 L29 35 L35 35 L35 29 L41 29", stroke=CHARCOAL, width=DETAIL),
-    ]
-
-
-register(
-    "cls_tally", "Tally", "A clipped Ledger Cream square with a three-step stair stamp",
-    plate_circle, g_cls_tally,
-)
-
-
-def g_cls_cannon():
-    return [
-        rect(12, 25, 30, 14, fill=OLD_VERDIGRIS, rx=2, stroke=ANCIENT, width=DETAIL),
-        path("M42 29 L51 22 M42 35 L51 42", stroke=BONE, width=DETAIL),
-        rect(19, 42, 16, 6, fill=OLD_VERDIGRIS, rx=2),
-    ]
-
-
-register(
-    "cls_cannon", "Remembered cannon", "An ancient-blue barrel in Old Verdigris with a split lane and a mounting plate",
-    plate_circle, g_cls_cannon,
-)
 
 
 def g_ab_sable_weapon():
