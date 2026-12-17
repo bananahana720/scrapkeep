@@ -352,7 +352,7 @@ def main():
     ap.add_argument('--render', action='append', default=[], metavar='CUE=WAV',
                     help="a stand-in take's mastered mix, recorded as the cue's source render")
     ap.add_argument('--made-with', metavar='TOOL',
-                    help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none")
+                    help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none; an empty TOOL clears the mark")
     args = ap.parse_args()
     if args.cmd == 'stretch':
         return stretch(args.work)

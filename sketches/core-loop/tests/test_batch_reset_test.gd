@@ -64,6 +64,7 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -142,6 +143,7 @@ func _run() -> void:
 	t.check("a pack the band loads stays kept for its next start", AceSequencer.new(kept_pack).ready() and AceSequencer.kept(kept_pack))
 	MusicRows.stand_in_dir = "user://no_stand_ins"
 	MusicRows.stem_dir = "user://no_stems"
+	t.check("a phase pack with no stems is not on disk", not PhaseMusic.available("anthem-brindle"))
 
 	# Dirty module-owned statics (W46-T2) and root viewport state.
 	var start_size := root.size
@@ -380,6 +382,7 @@ func _run() -> void:
 	t.eq("RescueSite.model_path resets to MODEL", RescueSite.model_path, RescueSite.MODEL)
 	t.eq("MusicRows.stem_dir resets to empty", MusicRows.stem_dir, "")
 	t.eq("MusicRows.stand_in_dir resets to empty", MusicRows.stand_in_dir, "")
+	t.check("PhaseMusic asks the disk again after the reset", _phase_pack_asked_again())
 	t.check("AceSequencer.reset_for_tests forgets every kept pack", not AceSequencer.kept(kept_pack))
 
 	# Verify _schedule_next() runs only after process_tweens() drains killed tweens and after
@@ -503,6 +506,25 @@ func _run() -> void:
 		AmbientKinds._by_park.is_empty() and WorldFxSpecs._park_fx.is_empty())
 
 	quit(t.verdict())
+
+
+# Stands a pack with no stem files in for anthem-brindle under the folders the dirty step asked
+# with, where the shipped pack had no stems: on disk now, unless the earlier answer was kept.
+func _phase_pack_asked_again() -> bool:
+	MusicRows.stand_in_dir = "user://no_stand_ins"
+	MusicRows.stem_dir = "user://no_stems"
+	var folder := MusicRows.stand_in_dir.path_join(PhaseMusic.manifest_of("anthem-brindle").get_base_dir().get_file())
+	DirAccess.make_dir_recursive_absolute(folder)
+	var out := FileAccess.open(folder.path_join("manifest.json"), FileAccess.WRITE)
+	out.store_string(JSON.stringify({"clips": {"main": {"files": {}}}}))
+	out.close()
+	var asked := PhaseMusic.available("anthem-brindle")
+	DirAccess.remove_absolute(folder.path_join("manifest.json"))
+	DirAccess.remove_absolute(folder)
+	MusicRows.stand_in_dir = ""
+	MusicRows.stem_dir = ""
+	PhaseMusic.reset_for_tests()
+	return asked
 
 
 class _OrderProbe extends Node:

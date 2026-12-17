@@ -53,6 +53,7 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
@@ -367,6 +368,7 @@ func _reset() -> void:
 	RescueSite.scarf_path = RescueSite.SCARF
 	MusicRows.stem_dir = ""
 	MusicRows.stand_in_dir = ""
+	PhaseMusic.reset_for_tests()
 	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
 	HighdraftFx.reset_for_tests()
 	PocketFog.reset_for_tests()

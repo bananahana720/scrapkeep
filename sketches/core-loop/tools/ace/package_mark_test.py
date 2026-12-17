@@ -3,7 +3,8 @@
 The core-pack and phase-track packers run whole on a few seconds of synthetic stems:
   - a new pack never takes the mark of the pack whose manifest it copies as a template;
   - it carries the mark the caller passes;
-  - a repack of a marked pack keeps the pack's own mark.
+  - a repack of a marked pack keeps the pack's own mark;
+  - an empty mark from the caller clears the pack's mark, and it stays clear.
 """
 import argparse
 import json
@@ -87,6 +88,8 @@ def run():
         attempt('a new core pack the caller marks', lambda: core_pack(base, ACE), ACE)
         attempt('a repacked marked core pack', lambda: core_pack(base), ACE)
         attempt('a repacked core pack the caller marks otherwise', lambda: core_pack(base, 'another-tool'), 'another-tool')
+        attempt('a repacked marked core pack the caller clears', lambda: core_pack(base, ''), None)
+        attempt('a cleared core pack repacked untold', lambda: core_pack(base), None)
 
     with tempfile.TemporaryDirectory(prefix='pack-mark-') as folder:
         base = Path(folder)
@@ -94,6 +97,7 @@ def run():
         attempt('a new phase take', lambda: phase_pack(base), None)
         attempt('a new phase take the caller marks', lambda: phase_pack(base, ACE), ACE)
         attempt('a repacked marked phase take', lambda: phase_pack(base), ACE)
+        attempt('a repacked marked phase take the caller clears', lambda: phase_pack(base, ''), None)
 
     for line in failures:
         print('FAIL', line)

@@ -9,6 +9,7 @@ groove: the hoodoos take the travel groove whole, the alcove the calm clip's mel
 lowpass (sheltered), the toppled section the drop clip's drums and bass (rubble, weight) and the
 ramp the build clip's last two bars, landing on the downbeat (the climb). Same finish and level
 as the park stingers (cut_stingers.py): -16 LUFS, true peak at or under -1 dBTP, 44.1 kHz mono.
+Their rows go into the folder's manifest.json beside the rows other tools wrote there (mind_quote.py's).
 """
 
 import argparse
@@ -36,7 +37,8 @@ def main():
     args = ap.parse_args()
     pack_dir = args.packs / PACK
     manifest = json.loads((pack_dir / "manifest.json").read_text())
-    report = {}
+    rows = args.out / "manifest.json"
+    report = json.loads(rows.read_text()) if rows.exists() else {}
     for place, (clip, first, weights, lowpass, highpass) in LAYERS.items():
         meta, stems = read_clip(pack_dir, manifest, clip)
         bar = int(meta["bar"])
@@ -49,7 +51,7 @@ def main():
         report[name] = dict(pack=PACK, clip=clip, bars=[start_bar, start_bar + BARS], seconds=round(len(x) / RATE, 2),
                             lufs=round(lufs(x), 1), true_peak=round(true_peak_db(x), 2))
         print(name, report[name], flush=True)
-    (args.out / "manifest.json").write_text(json.dumps(report, indent=1) + "\n")
+    rows.write_text(json.dumps(report, indent=1) + "\n")
 
 
 if __name__ == "__main__":

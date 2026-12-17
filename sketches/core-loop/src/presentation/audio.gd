@@ -438,8 +438,9 @@ static func _sound_ids() -> Array:
 	for id in SfxBank.EVENT_CUES:
 		if not id in ids:
 			ids.append(id)
-	for sting in SpillwayStory.STINGS.values():
-		ids.append(SfxBank.stinger_id("1_1", sting))
+	for id in SpillwayStory.sting_ids():
+		if not id in ids:
+			ids.append(id)
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
 		ids.append(SfxBank.cause_note_id(midi))
 	for cause in EventKinds.CAUSE_ROWS:
@@ -1949,8 +1950,8 @@ func _band_bar() -> int:
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
 # plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
 # playing band's next bar (band_bar) when it leads. A record put on is no fight attempt: its build
-# plays every time, at at. Returns {at, loop_at}: the bar the build starts on and the frame the
-# loop body starts on; {} when no build plays.
+# plays every time, at at. Returns {at, loop_at}: the frame the build really starts on (later than
+# asked when the band needs its join) and the frame the loop body starts on; {} when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
 	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or (start != _START_RECORD and _builds_played.has(_ace_from)):
@@ -1963,7 +1964,8 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 		if band_bar >= 0:
 			at = band_bar
 	begin.call(at, true)
-	return {"at": at, "loop_at": int(ace.pending.get("at", at)) + build}
+	var took := int(ace.pending.get("at", at))
+	return {"at": took, "loop_at": took + build}
 
 
 # A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
@@ -2656,9 +2658,9 @@ const STORY_HOLD_MS := 2500
 var _story_until_ms := 0
 
 
-func story_sting(name: String) -> bool:
+func story_sting(sound: String) -> bool:
 	_story_until_ms = Time.get_ticks_msec() + STORY_HOLD_MS
-	return play(STORY_KIND, 0.0, 1.0, "SFX", SfxBank.stinger_id("1_1", name))
+	return play(STORY_KIND, 0.0, 1.0, "SFX", sound)
 
 
 func story_duck_db(kind: String) -> float:
@@ -2982,6 +2984,7 @@ func _connect_all(events) -> void:
 	_wire_cannon(events)
 	events.run_started.connect(func(class_id: String):
 		_ready_for_run()
+		_new_attempt(false)
 		_set_overtime = false
 		_heft_class = 1
 		_boss_phase = 1
@@ -3510,11 +3513,8 @@ func park_transport(stage_s: float) -> Dictionary:
 	_sync_park_deadlines()
 	if sound_ready:
 		_flush_flow()
-	var bar: int = engine.bar_len()
 	var origin: int = engine.next_bar()
-	if engine.grid != null:
-		origin = engine.grid.next_bar(engine.clock)
-		bar = engine.grid.next_bar(origin + 1) - origin
+	var bar: int = engine.next_bar(origin + 1) - origin
 	_park_transport_snapshot = {"bar_s": float(bar) / Harmony.RATE,
 		"bar_origin_s": stage_s + float(origin - engine.clock) / Harmony.RATE,
 		"origin": origin}
@@ -3582,7 +3582,7 @@ func _restore_park_drop(event_id: String, cue: Dictionary) -> void:
 		var director = _park_director()
 		if state.is_empty() or director == null or state.phase != director.LIVE:
 			return
-		cue.due = engine.next_bar() if engine.grid == null else engine.grid.next_bar(engine.clock)
+		cue.due = engine.next_bar()
 		cue.after_land = false
 	if int(cue.due) < engine.clock:
 		if park_cue_late.size() >= LOG_CAP:
@@ -4068,6 +4068,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		return
 	_phase_music_done = 1
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
+	at = int(build.get("at", at))
 	var sound := Rows.sound(kind)
 	if sound != "":
 		engine.schedule_stinger_at(sound, at)
@@ -4164,32 +4165,34 @@ func phase_music(phase: int, arriving := false) -> Dictionary:
 			return {}
 		var built := _brings_build(final_track)
 		var hype: bool = plan["hype"] and not built
-		var drop_at := _next_bar()
+		var drop_at := engine.next_bar()
 		if not built:
 			var when := PhaseMusic.drop_plan(engine.clock, drop_at, _bar_len(), Harmony.RATE)
 			drop_at = int(when["drop"])
 			if hype:
 				engine.schedule_stinger_at("hype_drop", int(when["start"]))
 				_log_cue(["boss_phase_music", "hype_drop", "beat", int(when["start"]), 1.0])
-		var final_loop := _start_phase_pack(final_track, drop_at, _START_PHASE if arriving else _START_OTHER)
+		var final_start := _start_phase_pack(final_track, drop_at, _START_PHASE if arriving else _START_OTHER)
 		var lift := Worlds.boss_finale_lift(boss)
 		if lift > 0:
-			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", drop_at, Harmony.ratio(float(lift))])
-		return {"track": final_track, "hype": hype, "at": drop_at, "loop_at": final_loop, "lift_semitones": lift}
+			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", final_start["at"], Harmony.ratio(float(lift))])
+		return {"track": final_track, "hype": hype, "at": final_start["at"], "loop_at": final_start["loop_at"], "lift_semitones": lift}
 	var track := PhaseMusic.track_for_phase(boss, phase, pack_available)
 	if track == "" or not pack_available.call(track):
 		return {}
-	var at := _next_bar()
-	return {"track": track, "hype": false, "at": at, "loop_at": _start_phase_pack(track, at, _START_PHASE if arriving else _START_OTHER)}
+	var started := _start_phase_pack(track, engine.next_bar(), _START_PHASE if arriving else _START_OTHER)
+	return {"track": track, "hype": false, "at": started["at"], "loop_at": started["loop_at"]}
 
 
-# Starts a boss phase's pack on the band's bar at, unless the band already plays it, and returns the
-# frame its loop body starts on: at itself unless a written build plays first.
-func _start_phase_pack(track: String, at: int, start: int) -> int:
+# Starts a boss phase's pack on the band's bar at, unless the band already plays it. Returns {at,
+# loop_at}: the frame a written build really starts on (at, unless the band's join moved it), and
+# the frame the loop body starts on (at, unless a written build plays first).
+func _start_phase_pack(track: String, at: int, start: int) -> Dictionary:
 	var build := _ace_named(track, at, true, true, start) if not _band_plays(track) else {}
+	at = int(build.get("at", at))
 	_log_cue(["boss_phase_music", track, "bar", at, 1.0])
 	_log_loop("boss_phase_music", track, build)
-	return int(build.get("loop_at", at))
+	return {"at": at, "loop_at": int(build.get("loop_at", at))}
 
 
 # Whether a last phase's pack brings its own written build in place of the canned riser.
@@ -4382,7 +4385,7 @@ func _tend_champions() -> void:
 			_champion_euro[id] = true
 			var at := engine.next_bar()
 			if not _brings_build(final_track):
-				var when := PhaseMusic.drop_plan(engine.clock, at, engine.bar_len(), Harmony.RATE)
+				var when := PhaseMusic.drop_plan(engine.clock, at, _bar_len(), Harmony.RATE)
 				engine.schedule_stinger_at("hype_drop", int(when["start"]))
 				at = int(when["drop"])
 			var build := _ace_named(final_track, at, true, true, _START_PHASE)
@@ -4504,6 +4507,14 @@ func big_foe(target: Node3D) -> bool:
 			or (ctx != null and ctx.flow != null and ctx.flow.get("warden") == target)
 
 
+# Frames in a beat of the music play is timed against: the band's while it leads, the synth's
+# while it plays; 0 while neither does.
+func _playing_beat() -> int:
+	if _on_ace_grid():
+		return ace.grid_beat
+	return engine.beat_len() if engine.mode == MusicEngine.PLAY else 0
+
+
 func grid_unit(per_beat: int) -> int:
 	return maxi(1, (ace.grid_beat if _on_ace_grid() else engine.beat_len()) / per_beat)
 
@@ -4516,10 +4527,6 @@ func next_grid(per_beat: int, from := -1) -> int:
 	var phase := posmod(at - origin, beat)
 	var division := ceili(float(phase * per_beat) / beat)
 	return at - phase + division * beat / per_beat
-
-
-func _next_bar() -> int:
-	return ace.next_bar() if _on_ace_grid() else engine.next_bar()
 
 
 func _bar_len() -> int:
@@ -4604,7 +4611,7 @@ func _tend_kill_streak() -> void:
 func land_streak(rung: int) -> int:
 	var last: int = SfxBank.KILL_POP_MIDI + Harmony.pentatonic_step(rung)
 	var long := rung >= STREAK_BAR_RUNG
-	var at := _next_bar() if long else engine.next_beat()
+	var at := engine.next_bar() if long else engine.next_beat()
 	if long:
 		var hold := next_grid(4)
 		if at - hold >= grid_unit(2):
@@ -4731,9 +4738,7 @@ func _wire_ultimate_beat() -> void:
 		return
 	spawner.ultimate.stakes.note = sable_note
 	spawner.ultimate.beat_seconds = func() -> float:
-		if not sound_ready or engine.mode != MusicEngine.PLAY:
-			return 0.0
-		return 60.0 / engine.bpm()
+		return float(_playing_beat()) / Harmony.RATE if sound_ready else 0.0
 
 
 func pressure_now() -> float:
@@ -4991,7 +4996,7 @@ func _heard_grid_offset() -> int:
 	if _on_ace_grid():
 		var heard := _heard_sample(ace.clock)
 		return heard - ace.origin_at(heard)
-	return _heard_sample(engine.clock) - engine.next_bar()
+	return _heard_sample(engine.clock) - engine.synth_next_bar()
 
 
 func bar_since_s() -> float:
@@ -5005,7 +5010,7 @@ func bar_since_s() -> float:
 func beat_offset_s() -> float:
 	if beat_offset_hook.is_valid():
 		return beat_offset_hook.call()
-	if not sound_ready or engine.mode != MusicEngine.PLAY:
+	if not sound_ready or _playing_beat() == 0:
 		return INF
 	var beat := grid_unit(1)
 	var since := posmod(_heard_grid_offset(), beat)
@@ -5552,6 +5557,7 @@ func _flush_flow() -> void:
 			"idle":
 				_radio_drop("flow")
 				_disarm_ultimate()
+				_new_attempt(false)
 				_boss_arena_track = ""
 				var at := engine.next_beat()
 				engine.schedule_mode(at, MusicEngine.IDLE)
@@ -5911,9 +5917,10 @@ func _wire_tally(events) -> void:
 			_tally_cue("tally_settle", i, 0, i + 1))
 
 
-func _tally_sixteenth() -> float:
-	var bpm: float = engine.bpm() if engine != null and engine.mode == MusicEngine.PLAY else 0.0
-	return 60.0 / (bpm if bpm > 0.0 else TALLY_HOME_BPM) / TALLY_SIXTEENTHS
+# Seconds in a tally sixteenth: a quarter of the beat of the music play is timed against.
+func sixteenth_seconds() -> float:
+	var beat := _playing_beat() if engine != null else 0
+	return (float(beat) / Harmony.RATE if beat > 0 else 60.0 / TALLY_HOME_BPM) / TALLY_SIXTEENTHS
 
 
 func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
@@ -5922,7 +5929,7 @@ func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
 	var semis: int = int(steps[step % steps.size()])
 	if lift != 0:
 		semis = Harmony.scale_shift(Harmony.HOME + semis, lift, Harmony.DORIAN) - Harmony.HOME
-	var note := [clock + slot * _tally_sixteenth(), row["kind"], row["sound"], 62 + semis, cue == "tally_total"]
+	var note := [clock + slot * sixteenth_seconds(), row["kind"], row["sound"], 62 + semis, cue == "tally_total"]
 	if slot == 0:
 		_tally_play(note)
 	else:

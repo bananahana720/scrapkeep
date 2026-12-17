@@ -3,10 +3,13 @@ extends RefCounted
 
 const WORLD_REACH := 60.0
 const CAPTION_MIN_PX := 15
+# A licence line (a control with licence_words(), such as the music credit) is not teaching text:
+# its words count under "licence", against this cap of their own, and never toward a page's cap.
+const LICENCE_CAP := 8
 
 
 static func count(root: Node, camera: Camera3D = null) -> Dictionary:
-	var out := {"hud": 0, "world": 0, "items": []}
+	var out := {"hud": 0, "world": 0, "licence": 0, "items": []}
 	_walk(root, camera, out)
 	return out
 
@@ -34,6 +37,9 @@ static func _walk(node: Node, camera: Camera3D, out: Dictionary) -> void:
 	if node is CanvasItem and _shown(node):
 		var item := node as CanvasItem
 		var text := ""
+		if item.has_method("licence_words"):
+			_add(out, "licence", node, item.licence_words())
+			return
 		if item.has_method("drawn_words"):
 			text = " ".join(item.drawn_words())
 		elif item is Label:
