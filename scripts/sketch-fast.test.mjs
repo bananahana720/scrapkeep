@@ -1970,3 +1970,19 @@ test("PATH_RULES run the radio take grid test when a take's manifest changes", (
   const other = selectTests(index, ["assets/music_ace/brindle/manifest.json"]).picked;
   assert.equal(other.has("tests/radio_take_grid_test.gd"), false);
 });
+
+test("PATH_RULES run the ACE pack mark test when any pack's manifest changes", () => {
+  const index = files({
+    "assets/music_ace/anthem_brindle/manifest.json": "",
+    "assets/music_ace/take_propeller_chop/manifest.json": "",
+    "assets/music_ace/STEMS.sha256": "",
+    "tests/ace_pack_mark_test.gd": "",
+  });
+  for (const changed of [
+    "assets/music_ace/anthem_brindle/manifest.json",
+    "assets/music_ace/take_propeller_chop/manifest.json",
+  ])
+    assert.equal(selectTests(index, [changed]).picked.get("tests/ace_pack_mark_test.gd")?.tier, 0);
+  const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
+  assert.equal(other.has("tests/ace_pack_mark_test.gd"), false);
+});
