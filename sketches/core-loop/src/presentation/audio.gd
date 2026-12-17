@@ -2839,11 +2839,11 @@ func wire_optional() -> void:
 		_read_ahead_after(engaged)
 		# An unpinned radio record gives the music back here. The engine goes back to the stage's
 		# track first, so the stage's band and the engine pivot into the fight on one grid, as
-		# they do from the stage itself.
+		# they do from the stage itself. The record queued nothing past its own start, so what
+		# play has queued since still plays.
 		var radio_gives_back := radio_hold != "" and not radio_pinned and _stage_now > 0
 		if radio_gives_back:
 			_radio_drop("boss")
-			engine.cancel_pending()
 			engine.force_track("level", _stage_theme(_stage_now))
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
