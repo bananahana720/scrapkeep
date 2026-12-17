@@ -14,14 +14,15 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
 const CampHub := preload("res://src/world/camp_hub.gd")
 const SoundEdges := preload("res://tests/sound_edges_test.gd")
-const AceStub := preload("res://tests/support/ace_stub.gd")
+const LeadIn := preload("res://tests/support/lead_in_packs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # W46-A1 focused audio suite covering:
 # 1) Camp freed-pilot babble voices through Audio.call_in (quiet on null/unready/busy/telegraph)
 # 2) Foreman's Kindness sterile on-the-grid chime (kindness_offered -> kindness_chime, no telegraph overlap)
 # 3) Own sounds for Wave 46 C2/C3 events (sluice_warning, sluice_open, quick_sync, shift_over) + Foreman emits
-# 4) Brindle phase-turn clash beat & +10/+20 BPM anthem sync
+# 4) Brindle phase-turn clash beat & +10/+20 BPM anthem sync, on packs with no written build (stood in by
+#    tests/support/lead_in_packs.gd), since the riser belongs to a last pack without one
 # 5) Warden form on both the synth band and Brindle (respecting WARDEN_FORM_KEY and radio pin)
 # 6) Audio.reset_for_tests() setting SfxBank.bake_cancel = true before waiting and clearing it after
 
@@ -133,6 +134,7 @@ class FakeCampBall extends RefCounted:
 
 
 var _t := T.new("w46_a1_audio_test")
+const BRINDLE_PACKS := ["anthem-brindle", "anthem-brindle-heavy", "anthem-brindle-heavier"]
 var _prev_stem_dir := ""
 
 
@@ -142,13 +144,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_prev_stem_dir = MusicRows.stem_dir
-	AceStub.install()
+	LeadIn.install()
 	_test_camp_pilot_babble()
 	_test_kindness_chime()
 	_test_w46_own_sounds_and_foreman()
 	_test_brindle_phase_clash_and_anthem()
 	_test_warden_form_synth_and_brindle()
 	_test_reset_for_tests_cancels_bake()
+	LeadIn.uninstall()
 	MusicRows.stem_dir = _prev_stem_dir
 	quit(_t.verdict())
 
@@ -345,6 +348,8 @@ func _test_w46_own_sounds_and_foreman() -> void:
 
 func _test_brindle_phase_clash_and_anthem() -> void:
 	# ACE anthem sync: phase 2 (+10 BPM) and phase 3 (+20 BPM) clash beats land on exact anthem drop samples.
+	for id in BRINDLE_PACKS:
+		LeadIn.stand_in(id, 0)
 	var rig := _make_rig("ace", "form")
 	var events: GameEvents = rig["events"]
 	var flow: FakeFlow = rig["flow"]
@@ -384,6 +389,8 @@ func _test_brindle_phase_clash_and_anthem() -> void:
 		and int(p3_clash[0][3]) == int(p3_music[0][3]),
 		"hype=%s music=%s clash=%s" % [str(p3_hype), str(p3_music), str(p3_clash)])
 	_free_rig(rig)
+	for id in BRINDLE_PACKS:
+		LeadIn.remove(id)
 
 	# Synth-only fallback: clash lands on engine.next_beat() with engine.set_brindle_phase.
 	var srig := _make_rig("synth", "form")
