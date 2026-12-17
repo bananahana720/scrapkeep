@@ -21,7 +21,8 @@ const T := preload("res://tests/support/t.gd")
 # that names the pack already playing, a pause, a miniboss moment coming back after another, and a
 # phase whose pack already played its build this attempt (phase 4 after a cannon ultimate stopped
 # the band in phase 3). A miniboss's harder pack is read ahead when the miniboss arrives, so its
-# phase change loads nothing.
+# phase change loads nothing. A boss record put on at the jukebox is no fight attempt: it starts at
+# once, whatever the band is playing, and plays its build every time.
 #
 # The packs are stood in by chirp packs with a build (tests/support/lead_in_packs.gd), driven
 # through the real seams and the real mix (audio.advance_music) one frame's worth of samples at a
@@ -35,6 +36,7 @@ const CRANE_HEAVY := "anthem-gate-crane-heavy"
 const CHAMPION := "champion-hype"
 const LEADS := {OPENING: 2, HEAVY: 2, FINAL: 4, CRANE: 2, CRANE_HEAVY: 4, CHAMPION: 2}
 const RADIO := "roam-1-1"
+const RECORD := "boss-brindle"
 const CANNON := "cannon_fire_mission"
 
 var t := T.new("phase_lead_in_test")
@@ -74,6 +76,7 @@ func _run() -> void:
 		await _brindle(hz)
 		await _crane(hz)
 		await _champion(hz)
+		await _record(hz)
 	LeadIn.uninstall()
 	quit(t.verdict())
 
@@ -277,6 +280,39 @@ func _champion(hz: int) -> void:
 	_audio.advance_music(0)
 	heard = _listen(frame, _pass_s(CHAMPION))
 	_on_loop_body("%d Hz: a retried stage's Champion comes in on its loop body" % hz, CHAMPION, heard)
+	game.queue_free()
+	await process_frame
+
+
+# A boss record put on at the jukebox a tenth of a second past the camp band's bar line, then put
+# on again a tenth of a second past its own.
+func _record(hz: int) -> void:
+	Ace.reset_for_tests()
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	_audio = game.presentation.audio
+	_audio.set_process(false)
+	await process_frame
+	_audio.bake_now()
+	game.ctx.calm = true
+	_audio.camp_theme(true)
+	_audio.advance_music(0)
+	var frame := int(44100.0 / hz)
+	_listen(frame, 2.0)
+	for put_on in ["put on over the camp's band", "put on again while it plays"]:
+		var leads: bool = _audio.engine.grid == _audio.ace and _audio.ace.section != ""
+		_audio.advance_music(_next_bar() - _audio.engine.clock + 4410)
+		var asked: int = _audio.engine.clock
+		_audio.spin(RECORD)
+		var at := _starts_at(_audio)
+		t.check("%d Hz: a boss record %s starts at once, on its build" % [hz, put_on],
+			leads and at - asked <= Ace.STOP_RAMP and _starts_from(_audio) == LeadIn.ENTRY,
+			"band leads %s, starts in %d frames from %d" % [leads, at - asked, _starts_from(_audio)])
+		var heard := _listen(frame, float(LeadIn.SAMPLES - LeadIn.ENTRY + LeadIn.BAR) / 44100.0)
+		t.check("%d Hz: a boss record %s plays its build once, then loops, on the music's own grid" % [hz, put_on],
+			heard["pack"] == OPENING and heard["opened"] == LeadIn.ENTRY and heard["first_loop"] == at + LeadIn.SAMPLES - LeadIn.ENTRY
+			and heard["lowest_after"] >= LeadIn.loop_offset(LEADS[OPENING]) and heard["off"] == [0, 0], str(heard))
 	game.queue_free()
 	await process_frame
 

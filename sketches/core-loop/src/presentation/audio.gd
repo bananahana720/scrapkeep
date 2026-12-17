@@ -1948,8 +1948,9 @@ func _band_bar() -> int:
 
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
 # plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
-# playing band's next bar (band_bar) when it leads. Returns {at, loop_at}: the bar the build starts
-# on and the frame the loop body starts on; {} when no build plays.
+# playing band's next bar (band_bar) when it leads. A record put on is no fight attempt: its build
+# plays every time, at at. Returns {at, loop_at}: the bar the build starts on and the frame the
+# loop body starts on; {} when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
 	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or (start != _START_RECORD and _builds_played.has(_ace_from)):
@@ -1957,9 +1958,10 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 	if build <= 0:
 		begin.call(at, false)
 		return {}
-	_builds_played[_ace_from] = true
-	if band_bar >= 0:
-		at = band_bar
+	if start != _START_RECORD:
+		_builds_played[_ace_from] = true
+		if band_bar >= 0:
+			at = band_bar
 	begin.call(at, true)
 	return {"at": at, "loop_at": int(ace.pending.get("at", at)) + build}
 
