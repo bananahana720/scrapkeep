@@ -9,6 +9,7 @@ import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
 import {
   bootFailures,
+  copyNotices,
   defaultStemsFrom,
   missingStems,
   parsePresets,
@@ -283,6 +284,7 @@ async function main() {
   const godot = run(binary, ["--version"], { env }).stdout.trim();
   const stampFields = { sha, dirty, stamp, godot, stems: stemResult.line, selfPlay: args.selfPlay };
   await writeFile(path.join(app, "Contents/Resources/BUILD.txt"), macBuildStamp(stampFields));
+  await copyNotices(path.join(app, "Contents/Resources"));
   const signed = run("codesign", [
     "--force",
     "--sign",
