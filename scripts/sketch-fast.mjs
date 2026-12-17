@@ -595,8 +595,6 @@ export function nodeSkipLines(tap) {
   return skips.length ? [`  notes for node tests: ${skips.length} skipped`, ...skips] : [];
 }
 
-// The node tests' stage: its verdict through stage(), then through log() each skipped test with its reason, pass
-// or fail, and the failing lines of a failed run. True when the run passed.
 export function reportNodeStage(node, nodeTests, { stage, log }) {
   const skipped = nodeSkipLines(node.stdout);
   const ok = stage("node tests", node.status === 0, {

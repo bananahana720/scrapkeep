@@ -103,7 +103,7 @@ test("CI runs the music checks on the ffmpeg shard, which installs their Python 
   );
   assert.match(step, /if: matrix\.shard == 1/);
   assert.match(step, /python3-numpy python3-soundfile/);
-  // sudo drops the step's environment, so each apt-get must carry the setting that keeps it from prompting
+  // quirk: sudo resets the environment, so each apt-get carries DEBIAN_FRONTEND on its own command line.
   for (const call of step.match(/sudo [^\n]*apt-get[^\n]*/g))
     assert.match(call, /sudo DEBIAN_FRONTEND=noninteractive apt-get/, call);
 });
