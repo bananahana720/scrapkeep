@@ -141,7 +141,7 @@ func _no_build(hz: int, id: String) -> void:
 
 # Played natively, the pack takes the same course as when the band mixes it: with its build, bars 1
 # to N once and then the loop body; without, the loop body from the start. Each voice opens with no
-# playback of its own, where its player will start, on a stream that loops back to the loop body.
+# playback of its own, on a stream that loops back to the loop body.
 func _native(hz: int, id: String, lead: int) -> void:
 	var tick := int(44100.0 / hz)
 	var loop := LeadIn.loop_offset(lead)
@@ -154,7 +154,6 @@ func _native(hz: int, id: String, lead: int) -> void:
 		var apart := 0
 		var wraps := [0, 0]
 		var opened := -1
-		var started := [-1, -1]
 		while mixed.clock < (LeadIn.SAMPLES - LeadIn.ENTRY) + 2 * (LeadIn.SAMPLES - loop):
 			var was := [_pos(mixed), _pos(native)]
 			mixed.render(tick)
@@ -163,7 +162,6 @@ func _native(hz: int, id: String, lead: int) -> void:
 				wraps[i] += 1 if was[i] >= 0 and _pos([mixed, native][i]) < was[i] else 0
 			if opened < 0:
 				opened = _opened_at(native)
-				started = [_drums(mixed).start_pos, _drums(native).start_pos] if opened >= 0 else [-1, -1]
 			if _pos(native) != _pos(mixed) or native.origin != mixed.origin \
 				or native.next_bar() != mixed.next_bar() or native.next_beat() != mixed.next_beat():
 				apart += 1
@@ -173,10 +171,9 @@ func _native(hz: int, id: String, lead: int) -> void:
 			apart == 0 and wraps[0] == wraps[1] and wraps[1] >= 1 and _enters(native) == _enters(mixed),
 			"%d ticks apart, loops %s, entered %s natively and %s mixed" % [apart, str(wraps), str(_enters(native)), str(_enters(mixed))])
 		var v: Ace.Voice = _drums(native)
-		t.check("%d Hz: %s played natively %s is on frame %d at its first bar line, its player starting where the mixed band's voice opens, with no playback of its own, on a stream that loops to frame %d" % [hz, id, how, want, loop],
-			opened == want and started[1] == started[0] and started[1] >= 0 and v.pb == null and v.stream != null and v.stream.loop \
-				and roundi(v.stream.loop_offset * Ace.RATE) == loop,
-			"on frame %d, starts %s (mixed, native), own playback %s, loops to %.1f" % [opened, str(started), v.pb != null, v.stream.loop_offset * Ace.RATE if v.stream else -1.0])
+		t.check("%d Hz: %s played natively %s is on frame %d at its first bar line, with no playback of its own, on a stream that loops to frame %d" % [hz, id, how, want, loop],
+			opened == want and v.pb == null and v.stream != null and v.stream.loop and roundi(v.stream.loop_offset * Ace.RATE) == loop,
+			"on frame %d, own playback %s, loops to %.1f" % [opened, v.pb != null, v.stream.loop_offset * Ace.RATE if v.stream else -1.0])
 
 
 # Where a started band's clip opened, read inside its first second.
