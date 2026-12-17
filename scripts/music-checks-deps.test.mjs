@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -27,15 +21,11 @@ function musicChecks(tools) {
       writeFileSync(path.join(dir, tool), "#!/bin/sh\nexit 0\n");
       chmodSync(path.join(dir, tool), 0o755);
     }
-    return spawnSync(
-      process.execPath,
-      ["--test", "--test-reporter=tap", MUSIC],
-      {
-        cwd: root,
-        encoding: "utf8",
-        env: { PATH: dir, HOME: dir },
-      },
-    );
+    return spawnSync(process.execPath, ["--test", "--test-reporter=tap", MUSIC], {
+      cwd: root,
+      encoding: "utf8",
+      env: { PATH: dir, HOME: dir },
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -44,9 +34,7 @@ function musicChecks(tools) {
 // name -> "ok" or "SKIP <reason>" for each music check in the TAP.
 function verdicts(tap) {
   const out = {};
-  for (const m of tap.matchAll(
-    /^\s*ok \d+ - music checks: (.+?) passes.*?(?: # (SKIP.*))?$/gm,
-  ))
+  for (const m of tap.matchAll(/^\s*ok \d+ - music checks: (.+?) passes.*?(?: # (SKIP.*))?$/gm))
     out[m[1]] = m[2] ?? "ok";
   return out;
 }
@@ -79,17 +67,11 @@ test("sketch-fast prints each skipped node test with its reason", async () => {
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
   ]);
-  assert.deepEqual(
-    nodeSkipLines(musicChecks(["python3", "ffmpeg"]).stdout),
-    [],
-  );
+  assert.deepEqual(nodeSkipLines(musicChecks(["python3", "ffmpeg"]).stdout), []);
 });
 
 test("CI runs the music checks on the ffmpeg shard, which installs their Python packages", () => {
-  assert.ok(
-    FFMPEG_TESTS.includes(MUSIC),
-    `${MUSIC} must pin to the ffmpeg shard`,
-  );
+  assert.ok(FFMPEG_TESTS.includes(MUSIC), `${MUSIC} must pin to the ffmpeg shard`);
   assert.ok(DURATION_HINTS_MS[MUSIC] > 0, `${MUSIC} needs a duration hint`);
   const ci = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
   const step = ci.slice(
