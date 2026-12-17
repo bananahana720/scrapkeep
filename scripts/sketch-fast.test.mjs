@@ -1183,7 +1183,11 @@ test("nodeTestsForPaths: a music checker, its test or the pack table it reads ru
     "scripts/music-checks.test.mjs",
   ]);
   for (const tool of ["package_phase_tracks.py", "recut_real_bars.py", "cut_layers_test.py"])
-    assert.deepEqual(nodeTestsForPaths([`tools/ace/${tool}`]), ["scripts/music-checks.test.mjs"], tool);
+    assert.deepEqual(
+      nodeTestsForPaths([`tools/ace/${tool}`]),
+      ["scripts/music-checks.test.mjs"],
+      tool,
+    );
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
 });
 

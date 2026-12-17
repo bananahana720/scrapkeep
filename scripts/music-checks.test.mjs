@@ -14,7 +14,8 @@ const python = [
 const missing = {
   python: !python && "no python with numpy and soundfile",
   ffmpeg: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg not found",
-  scipy: python && spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 && "python has no scipy",
+  scipy:
+    python && spawnSync(python, ["-I", "-c", "import scipy"]).status !== 0 && "python has no scipy",
 };
 
 function run(file) {
