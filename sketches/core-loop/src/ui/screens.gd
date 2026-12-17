@@ -75,6 +75,8 @@ const LATCH_DIM := 0.12
 const BODY_WIDTH := 1000.0
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
+# Keys that move focus. The jukebox and the radio page leave them to their own controls.
+const FOCUS_KEYS := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]
 
 var game
 var _victory_boss := {}
@@ -476,7 +478,7 @@ func _ensure_jukebox():
 		_jukebox_node = (load(JUKEBOX_PAGE_PATH) as Script).new()
 		_jukebox_node.visible = false
 		_jukebox_node.sleeve_chosen.connect(_spin_toggle)
-		_jukebox_node.play_button.pressed.connect(_press.bind("key_space"))
+		_jukebox_node.play_button.pressed.connect(_spin_focused)
 		for i in 3:
 			_jukebox_node.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
 		_jukebox_node.back.pressed.connect(_press.bind("key_j"))
@@ -1245,23 +1247,30 @@ func jukebox_page():
 
 
 func jukebox_key(key: int) -> bool:
+	if key in FOCUS_KEYS:
+		return false
 	match key:
 		KEY_J, KEY_ESCAPE:
 			toggle_jukebox()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			if _jukebox.credit_line.focused():
 				return false
-			var id: String = _jukebox.focused_id()
-			var audio = _audio()
-			if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
-				id = audio.spinning
-			_spin_toggle(id)
+			_spin_focused()
 		KEY_1, KEY_2, KEY_3:
 			var audio = _audio()
 			if audio != null:
 				audio.set_spin_detent(key - KEY_1)
 			_refresh_jukebox()
 	return true
+
+
+# Plays or stops the record in focus, or the one spinning while focus is on no found record.
+func _spin_focused() -> void:
+	var id: String = _jukebox.focused_id()
+	var audio = _audio()
+	if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
+		id = audio.spinning
+	_spin_toggle(id)
 
 
 func _spin_toggle(id: String) -> void:
@@ -1319,6 +1328,8 @@ func radio_page():
 
 
 func radio_key(key: int) -> bool:
+	if key in FOCUS_KEYS:
+		return false
 	var radio = game.radio_deck.radio
 	var focused: String = _radio.focused_id()
 	match key:

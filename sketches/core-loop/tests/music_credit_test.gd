@@ -254,9 +254,10 @@ func _help() -> void:
 	help.visible = true
 	await _frames(1)
 	_t.eq("Help credits ACE Music while a pack on disk is marked", help.credit_text(), _about)
-	_t.check("its credit links to the address and reads no smaller than its captions",
-		help.credits.get_child_count() == 1 and _legible(help.credits.get_child(0), UiTokens.BODY))
-	await _pressable("help", help.credits.get_child(0))
+	var line: MusicCreditLine = help.credits.get_child(0) if help.credits.get_child_count() == 1 else null
+	_t.check("its credit links to the address and reads no smaller than its captions", line != null and _legible(line, UiTokens.BODY))
+	if line != null:
+		await _pressable("help", line)
 	var with_credit := WordBudget.count(help)
 	help.credits.visible = false
 	var without := WordBudget.count(help)
