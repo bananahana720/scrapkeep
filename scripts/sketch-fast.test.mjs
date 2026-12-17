@@ -1952,3 +1952,15 @@ test("CLI sketch:fast runs ui-audit and known-failing review dates and fails lou
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("PATH_RULES run the radio take grid test when a take's manifest changes", () => {
+  const index = files({
+    "assets/music_ace/take_propeller_chop/manifest.json": "",
+    "assets/music_ace/brindle/manifest.json": "",
+    "tests/radio_take_grid_test.gd": "",
+  });
+  const { picked } = selectTests(index, ["assets/music_ace/take_propeller_chop/manifest.json"]);
+  assert.equal(picked.get("tests/radio_take_grid_test.gd")?.tier, 0);
+  const other = selectTests(index, ["assets/music_ace/brindle/manifest.json"]).picked;
+  assert.equal(other.has("tests/radio_take_grid_test.gd"), false);
+});
