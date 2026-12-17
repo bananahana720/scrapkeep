@@ -12,7 +12,8 @@ in seconds from its start (read from its phrase map), and --bpm its measured tem
 Each clip keeps its bar count and moves to the take's nearest real downbeat whose bars the shipped audio holds, or
 to the real bars --bars names for it (counted from 1, as source_bars and source_state count them). The audio comes
 from the clip's own Ogg where that Ogg holds it, and from another clip of the same take where it does not, joined to
-it with a 10 ms crossfade inside the stretch both hold (the same stems, so the join is inaudible).
+it with a 10 ms crossfade inside the stretch both hold (the same stems, so the join is inaudible); real bars its own
+Ogg holds none of come whole from the other clip.
 Each Ogg is first divided by its clip's gain_db; the re-cut clip gets its own gain back, the summed-stem limiter
 of package_core_packs.py (it pulls Vorbis decode overshoots back under -3 dBFS, so it changes samples and stays),
 the loop join of package_music.cut_clip and the same Ogg encode. Every other clip's Oggs are copied unchanged, and so
@@ -75,7 +76,13 @@ class Piece:
 
 def compose(own, others, lo, hi):
     """The take's stems over [lo, hi): own's audio where it holds it, one other piece for any head or tail it lacks,
-    crossfaded linearly over XFADE frames inside the stretch both hold. (stems, the stitches made)."""
+    crossfaded linearly over XFADE frames inside the stretch both hold; all of it from one other piece when own holds
+    less than a crossfade of it. (stems, the stitches made)."""
+    if min(hi, own.hi) - max(lo, own.lo) < XFADE:
+        whole = next((p for p in others if p.covers(lo, hi)), None)
+        if whole is None:
+            return None, None
+        return {s: whole.read(s, lo, hi) for s in STEMS}, [dict(clip=whole.name, take_samples=[lo, hi])]
     head = next((p for p in others if p.covers(lo, min(hi, own.lo + XFADE))), None) if lo < own.lo else None
     tail = next((p for p in others if p.covers(max(lo, own.hi - XFADE), hi)), None) if hi > own.hi else None
     if (lo < own.lo and head is None) or (hi > own.hi and tail is None):
@@ -164,12 +171,15 @@ def main():
     for p, m in manifests.items():
         if int(m.get('rate', RATE)) != RATE:
             raise SystemExit(f'{p}: its manifest is at {m["rate"]} Hz, this tool cuts at {RATE} Hz')
-    pieces = {(p, cid): Piece(args.oggs, p, cid, c) for p, m in manifests.items() for cid, c in m['clips'].items()
-              if c.get('take') == args.take}
-    if not pieces:
+    held = [(p, cid) for p, m in manifests.items() for cid, c in m['clips'].items() if c.get('take') == args.take]
+    if not held:
         takes = sorted({c['take'] for m in manifests.values() for c in m['clips'].values() if 'take' in c})
         raise SystemExit(f'no clip of {", ".join(args.packs)} is cut from take {args.take!r}; their takes are '
                          f'{", ".join(takes)}')
+    if not any(manifests[p]['clips'][cid]['loop'] for p, cid in held):
+        raise SystemExit(f'no clip of take {args.take!r} in {", ".join(args.packs)} loops, so this run would re-cut '
+                         'nothing')
+    pieces = {(p, cid): Piece(args.oggs, p, cid, manifests[p]['clips'][cid]) for p, cid in held}
     for (pack, cid), (first, last) in windows.items():
         if (pack, cid) not in pieces or not manifests[pack]['clips'][cid]['loop']:
             raise SystemExit(f'--bars {pack}/{cid}: no looping clip of take {args.take} by that name in '

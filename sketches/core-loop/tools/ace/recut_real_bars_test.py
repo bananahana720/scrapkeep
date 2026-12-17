@@ -1,10 +1,11 @@
 """recut_real_bars.py on a synthetic take whose bar is one second (240 BPM, first downbeat at 0.05 s), shipped as a
 pack cut at 230 BPM: two loops just off its real bars and a one-shot from another take. A run moves each loop onto
 the take's real bars (by --bars, onto the bars named), a rerun on its own output changes nothing, and each planted
-fault stops it with a plain message and no traceback: an unknown --take, a --downbeat or --bars that would move a
-clip already cut at --bpm, --out the --oggs folder, a stem at another sample rate, a window of the wrong length or
-outside the shipped audio. source_state and source_bars name the same real bars, and a take louder than the
-summed-stem ceiling comes out under it."""
+fault stops it with a plain message and no traceback: an unknown --take, a --take none of whose clips loop, a
+--downbeat or --bars that would move a clip already cut at --bpm, --out the --oggs folder, a stem at another sample
+rate, a window of the wrong length or outside the shipped audio. A --bars window the clip's own Ogg holds none of is
+cut whole from the other clip of the take that holds it, before the clip's own audio or after it. source_state and
+source_bars name the same real bars, and a take louder than the summed-stem ceiling comes out under it."""
 import hashlib
 import json
 import re
@@ -37,14 +38,16 @@ def take():
     return {s: np.stack([v, v], axis=1) for s, v in zip(STEMS, (drums, bass, other))}
 
 
-def shipped(root):
-    """The pack as shipped: calm 700 samples before real bar 3, travel straight after it, both 2 bars at LABEL."""
+def shipped(root, name='shipped', travel_bar=None):
+    """The pack as shipped: calm 700 samples before real bar 3, both clips 2 bars at LABEL, and travel straight after
+    calm, or 700 samples before real bar travel_bar when that is given."""
     stems = take()
-    folder = root / 'shipped' / 'p'
+    folder = root / name / 'p'
     folder.mkdir(parents=True)
     calm_at = int(round(DOWNBEAT * RATE + 2 * BAR_F)) - 700
+    travel_at = calm_at + 2 * LABEL_BAR if travel_bar is None else int(round(DOWNBEAT * RATE + (travel_bar - 1) * BAR_F)) - 700
     clips, sources = {}, {}
-    for cid, at, gain in (('calm', calm_at, 0.5), ('travel', calm_at + 2 * LABEL_BAR, 0.0)):
+    for cid, at, gain in (('calm', calm_at, 0.5), ('travel', travel_at, 0.0)):
         files = {s: f'{cid}.{s}.ogg' for s in STEMS}
         cut = {s: cut_clip(v, dict(source_start=at, frames=2 * LABEL_BAR), 0, 1, LABEL_BAR) for s, v in stems.items()}
         for s in STEMS:
@@ -60,7 +63,7 @@ def shipped(root):
     clips['shot'] = dict(take='another', bpm=LABEL, bars=1, entry=PRE_ROLL, loop=False, sample_count=PRE_ROLL + RATE,
                          files=files, gain_db=0.0)
     (folder / 'manifest.json').write_text(json.dumps(dict(theme='p', rate=RATE, clips=clips, sources=sources), indent=1))
-    return root / 'shipped', stems
+    return root / name, stems
 
 
 def run(oggs, out, *extra, manifests=None, downbeat=DOWNBEAT, take=TAKE):
@@ -123,6 +126,9 @@ def main():
         r = run(ship, root / 'take', take='nope')
         check('an unknown --take stops', stopped(r, 'nope'), r.stdout + r.stderr)
 
+        r = run(ship, root / 'oneshots', take='another')
+        check('a --take none of whose clips loop stops', stopped(r, 'another', 'loops'), r.stdout + r.stderr)
+
         r = run(root / 'one', root / 'moved', downbeat=0.3)
         check('a --downbeat that would move a clip already cut at --bpm stops', stopped(r, 'already'), r.stdout + r.stderr)
 
@@ -142,6 +148,22 @@ def main():
                             ('a window on a clip this run does not re-cut', 'p/shot=1-2'), ('a window on no clip', 'p/nope=1-2')):
             r = run(ship, root / 'bad', '--bars', bars)
             check(f'{label} stops', stopped(r, bars.split('=')[0]), r.stdout + r.stderr)
+
+        apart, _ = shipped(root, 'apart', travel_bar=6)
+        for cid, first, donor, where in (('travel', 3, 'p/calm', 'before'), ('calm', 6, 'p/travel', 'after')):
+            out = root / f'apart_{cid}'
+            r = run(apart, out, '--bars', f'p/{cid}={first}-{first + 1}')
+            a = json.loads((out / 'p/manifest.json').read_text()) if r.returncode == 0 else {}
+            ok = bool(a) and a['clips'][cid]['source_bars'] == f'{first}-{first + 1}'
+            if ok:
+                c = a['clips'][cid]
+                y = decoded(out / 'p', c)[PRE_ROLL:int(c['exit']) - LOOP_JOIN]
+                x = mix[c['source_start']:c['source_start'] + len(y)]
+                ok = (c['source_start'] == int(round(DOWNBEAT * RATE + (first - 1) * BAR_F))
+                      and [s['clip'] for s in a['sources'][cid]['recut']['stitched']] == [donor]
+                      and np.corrcoef(x, y)[0, 1] > 0.98)
+            check(f'--bars on real bars {where} all the clip\'s own audio cuts them whole from the other clip', ok,
+                  r.stdout + r.stderr)
 
         rated = root / 'rated'
         subprocess.run(['cp', '-r', str(ship), str(rated)], check=True)
