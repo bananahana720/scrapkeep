@@ -1946,8 +1946,9 @@ func _band_bar() -> int:
 
 # Starts the loaded pack at at through begin(at, with_build). An opening or a harder phase arriving
 # plays the pack's written build once a fight attempt (never a retried attempt's opening), on the
-# playing band's next bar (band_bar) when it leads. Returns {at, loop_at}: the bar the build starts
-# on and the frame the loop body starts on; {} when no build plays.
+# playing band's next bar (band_bar) when it leads. Returns {at, loop_at}: the frame the build
+# really starts on (later than asked when the band needs its join) and the frame the loop body
+# starts on; {} when no build plays.
 func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictionary:
 	var build := ace.build_frames
 	if start == _START_OTHER or (start == _START_OPENING and _retry_attempt) or _builds_played.has(_ace_from):
@@ -1959,7 +1960,8 @@ func _start_build(at: int, band_bar: int, start: int, begin: Callable) -> Dictio
 	if band_bar >= 0:
 		at = band_bar
 	begin.call(at, true)
-	return {"at": at, "loop_at": int(ace.pending.get("at", at)) + build}
+	var took := int(ace.pending.get("at", at))
+	return {"at": took, "loop_at": took + build}
 
 
 # A fight attempt starts: a stage entered or retried, a boss arena entered or retried.
@@ -4061,6 +4063,7 @@ func _begin_boss(kind: String, music: String, start := _START_OTHER) -> void:
 		return
 	_phase_music_done = 1
 	var build := _ace_named(pack, at, true, true, start) if pack != "" else {}
+	at = int(build.get("at", at))
 	var sound := Rows.sound(kind)
 	if sound != "":
 		engine.schedule_stinger_at(sound, at)
@@ -4164,25 +4167,27 @@ func phase_music(phase: int, arriving := false) -> Dictionary:
 			if hype:
 				engine.schedule_stinger_at("hype_drop", int(when["start"]))
 				_log_cue(["boss_phase_music", "hype_drop", "beat", int(when["start"]), 1.0])
-		var final_loop := _start_phase_pack(final_track, drop_at, _START_PHASE if arriving else _START_OTHER)
+		var final_start := _start_phase_pack(final_track, drop_at, _START_PHASE if arriving else _START_OTHER)
 		var lift := Worlds.boss_finale_lift(boss)
 		if lift > 0:
-			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", drop_at, Harmony.ratio(float(lift))])
-		return {"track": final_track, "hype": hype, "at": drop_at, "loop_at": final_loop, "lift_semitones": lift}
+			_log_cue(["boss_phase_music", "mind_finale_lift", "bar", final_start["at"], Harmony.ratio(float(lift))])
+		return {"track": final_track, "hype": hype, "at": final_start["at"], "loop_at": final_start["loop_at"], "lift_semitones": lift}
 	var track := PhaseMusic.track_for_phase(boss, phase, pack_available)
 	if track == "" or not pack_available.call(track):
 		return {}
-	var at := engine.next_bar()
-	return {"track": track, "hype": false, "at": at, "loop_at": _start_phase_pack(track, at, _START_PHASE if arriving else _START_OTHER)}
+	var started := _start_phase_pack(track, engine.next_bar(), _START_PHASE if arriving else _START_OTHER)
+	return {"track": track, "hype": false, "at": started["at"], "loop_at": started["loop_at"]}
 
 
-# Starts a boss phase's pack on the band's bar at, unless the band already plays it, and returns the
-# frame its loop body starts on: at itself unless a written build plays first.
-func _start_phase_pack(track: String, at: int, start: int) -> int:
+# Starts a boss phase's pack on the band's bar at, unless the band already plays it. Returns {at,
+# loop_at}: the frame a written build really starts on (at, unless the band's join moved it), and
+# the frame the loop body starts on (at, unless a written build plays first).
+func _start_phase_pack(track: String, at: int, start: int) -> Dictionary:
 	var build := _ace_named(track, at, true, true, start) if not _band_plays(track) else {}
+	at = int(build.get("at", at))
 	_log_cue(["boss_phase_music", track, "bar", at, 1.0])
 	_log_loop("boss_phase_music", track, build)
-	return int(build.get("loop_at", at))
+	return {"at": at, "loop_at": int(build.get("loop_at", at))}
 
 
 # Whether a last phase's pack brings its own written build in place of the canned riser.
