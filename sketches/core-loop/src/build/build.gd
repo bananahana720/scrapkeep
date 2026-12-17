@@ -1291,7 +1291,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_vaults_paid = 0
 	_overtimes_paid = 0
 	loot_rng.seed = hash([LOOT_SEED, ctx.flow.run_key(), stage, "loot"])
-	panel_rng.seed = hash([ctx.run.run_seed, stage, "panels"])
+	panel_rng.seed = hash([ctx.flow.run_key(), stage, "panels"])
 	scrap_rng.seed = hash([ctx.flow.run_key(), stage, "scrap"])
 	chain_rng.seed = hash([ctx.flow.run_key(), stage, "chain"])
 	scrap.clear_caches()
@@ -1489,7 +1489,7 @@ func _place_rib_caches() -> void:
 		return
 	var stage: int = ctx.flow.stage()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([ctx.run.run_seed, stage, "rib_caches"])
+	rng.seed = hash([ctx.flow.run_key(), stage, "rib_caches"])
 	var spot_seed := rng.randi()
 	if _cache_spots.is_empty():
 		_cache_spots = director.rib_cache_spots(Panels.RIB_CACHES, spot_seed)
