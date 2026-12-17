@@ -2836,9 +2836,17 @@ func wire_optional() -> void:
 		play("element_resolved", 0.0, 1.0, "SFX", Rows.element_sound(behaviour)))
 	_listen_optional(events, "warden_engaged", func(engaged: int):
 		_read_ahead_after(engaged)
+		# An unpinned radio record gives the music back here. The engine goes back to the stage's
+		# track first, so the stage's band and the engine pivot into the fight on one grid, as
+		# they do from the stage itself.
+		var radio_gives_back := radio_hold != "" and not radio_pinned and _stage_now > 0
+		if radio_gives_back:
+			_radio_drop("boss")
+			engine.cancel_pending()
+			engine.force_track("level", _stage_theme(_stage_now))
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
-		if ace_playing() and ace.flat and radio_hold == "" and _stage_now > 0 \
+		if ace_playing() and (ace.flat or radio_gives_back) and radio_hold == "" and _stage_now > 0 \
 				and MusicArbiter.resolve(_arbiter_state())["owner"] == MusicArbiter.OWNER_WARDEN:
 			_champion_hyped = false
 			_moment_playing = ""
