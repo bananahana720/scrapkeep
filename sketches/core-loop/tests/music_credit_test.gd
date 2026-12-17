@@ -1,0 +1,242 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
+const RadioPage := preload("res://src/ui/radio_page.gd")
+const RadioDial := preload("res://src/ui/radio_dial.gd")
+const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
+const EndingSequence := preload("res://src/ui/ending_sequence.gd")
+const Profile := preload("res://src/core/profile.gd")
+const Radio := preload("res://src/core/radio.gd")
+const TuneRows := preload("res://src/core/tune_rows.gd")
+const RadioTakes := preload("res://src/core/radio_takes.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Music made with ACE Music v1 Flash ships only with the credit its licence asks for
+# (licenses/ACE-Music-v1-Flash-Community-License.txt, section 3). A pack says which tool made it
+# with "made_with" in its own manifest. Fixture packs stand in for assets/music_ace/: Furnace and
+# one radio take are marked, Flood Gates is not, Round Arena names a tool the credits do not know.
+#   - the credit follows the mark: a marked record or take credits ACE Music; unmarked, unknown
+#     and synth-only ones carry none; every real pack's mark names a known tool;
+#   - NOTICE carries the agreement's own notice sentence, and the credit names and links what
+#     the agreement asks;
+#   - the closing credits name ACE Music under Music only when a pack on disk is marked;
+#   - the jukebox and the radio page show a clickable credit, no smaller than their notes, for a
+#     marked track on the deck or in focus, and none for an unmarked one, in a row that holds
+#     its height;
+#   - the radio chip keeps a marked track's credit inside its own rect, folded or not;
+#   - the cards for a found record or take carry its credit, and an unmarked one's do not.
+# PLANT --plant-plain-packs -> [the jukebox credits a marked record on the deck]
+
+const MARKED := "res://tests/fixtures/music_credit/marked"
+const PLAIN := "res://tests/fixtures/music_credit/plain"
+const CREDITED := "brindle-p2-furnace"
+const TAKE := "take-admirals-ballroom"
+const UNMARKED := "event-flood"
+const STRANGER := "event-arena"
+const ACE := "ace-music-v1-flash"
+const STORE := "user://music_credit_test/"
+
+var _t := T.new("music_credit_test")
+var _game
+var _line := ""
+var _name_line := ""
+
+
+func _initialize() -> void:
+	_use(PLAIN if T.plant_active("--plant-plain-packs") else MARKED)
+	_line = MusicCredit.line(MusicCredit.TOOLS[ACE])
+	_name_line = MusicCredit.name_line(MusicCredit.TOOLS[ACE])
+	_data()
+	_notice()
+	_roll()
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run.call_deferred()
+
+
+func _use(pack_root: String) -> void:
+	MusicCredit.reset_for_tests()
+	MusicCredit.pack_root = pack_root
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _data() -> void:
+	_t.eq("a marked pack's record credits ACE Music", MusicCredit.line(MusicCredit.of_track(CREDITED)), _line)
+	_t.eq("a marked pack's radio take credits ACE Music", MusicCredit.line(MusicCredit.of_track(TAKE)), _line)
+	_t.check("an unmarked pack's record carries no credit", MusicCredit.of_track(UNMARKED).is_empty())
+	_t.check("a pack marked with a tool the credits do not know carries no credit", MusicCredit.of_track(STRANGER).is_empty())
+	_t.check("a synth-only record carries no credit", MusicCredit.of_track("miniboss").is_empty())
+	var keep := MusicCredit.pack_root
+	_use("")
+	var unknown: Array = []
+	for pack in MusicCredit.pack_folders():
+		var tool := MusicCredit.made_with(MusicCredit.PACKS + pack + "/manifest.json")
+		if tool != "" and not MusicCredit.TOOLS.has(tool):
+			unknown.append("%s says %s" % [pack, tool])
+	_t.check("every real pack's made_with names a tool the credits know", unknown.is_empty(), str(unknown))
+	_use(keep)
+
+
+func _notice() -> void:
+	var notice := String(MusicCredit.TOOLS[ACE]["notice"])
+	var file := FileAccess.get_file_as_string("res://NOTICE")
+	_t.check("NOTICE carries the notice sentence the agreement asks for", file.contains(notice))
+	var agreement := RegEx.create_from_string("\\s+").sub(FileAccess.get_file_as_string("res://licenses/ACE-Music-v1-Flash-Community-License.txt"), " ", true)
+	_t.check("the notice sentence is the agreement's own words", agreement.contains("\"%s\"" % notice))
+	var credit: Dictionary = MusicCredit.TOOLS[ACE]
+	_t.check("the credit shows and links what the agreement asks",
+		agreement.contains("show the text \"%s\" linked to %s" % [credit["name"], credit["link"]])
+		and agreement.contains("show the address \"%s\" in full" % credit["address"]))
+
+
+func _roll() -> void:
+	var text := EndingSequence.credits_text()
+	var music := ""
+	for block in text.split("\n\n"):
+		if block.begins_with("Music\n"):
+			music = block
+	_t.check("the closing credits name ACE Music under Music", _name_line in music.split("\n"), music.replace("\n", " / "))
+	_t.check("and keep the victory lap with it", EndingSequence.credits_text({"top_speed": 12.0}).contains(_name_line)
+		and EndingSequence.credits_text({"top_speed": 12.0}).contains("Victory lap"))
+	var keep := MusicCredit.pack_root
+	_use(PLAIN)
+	_t.eq("with no marked pack on disk the closing credits stay as written", EndingSequence.credits_text(), EndingSequence.CREDITS)
+	_use(keep)
+
+
+func _run() -> void:
+	await _frames(3)
+	DirAccess.make_dir_recursive_absolute(STORE)
+	var profile := Profile.new(STORE.path_join("profile.json"))
+	for id in [CREDITED, UNMARKED, TAKE]:
+		profile.hear_tune(id)
+	await _jukebox(profile)
+	await _radio_page(profile)
+	await _chip()
+	await _cards()
+	MusicCredit.reset_for_tests()
+	quit(_t.verdict())
+
+
+func _legible(line: MusicCreditLine, note_px: int) -> bool:
+	var px := line.link.get_theme_font_size("font_size")
+	return px >= WordBudget.CAPTION_MIN_PX and px >= note_px and line.link.uri == String(MusicCredit.TOOLS[ACE]["link"])
+
+
+func _jukebox(profile) -> void:
+	var page := JukeboxPage.new()
+	root.add_child(page)
+	page.refresh(profile, CREDITED)
+	await _frames(1)
+	_t.eq("the jukebox credits a marked record on the deck", page.credit_text(), _line)
+	_t.check("its credit links to the address and reads no smaller than the note", _legible(page.credit_line, UiTokens.BODY))
+	var row_h := page.credit_line.get_combined_minimum_size().y
+	page.sleeve(UNMARKED).grab_focus()
+	await _frames(1)
+	_t.eq("a marked record on the deck keeps its credit while focus moves", page.credit_text(), _line)
+	page.refresh(profile, UNMARKED)
+	await _frames(1)
+	_t.eq("an unmarked record on the deck, in focus, shows no credit", page.credit_text(), "")
+	_t.eq("the credit row holds its height when empty", page.credit_line.get_combined_minimum_size().y, row_h)
+	page.sleeve(CREDITED).grab_focus()
+	await _frames(1)
+	_t.eq("focusing a found marked record shows its credit", page.credit_text(), _line)
+	page.refresh(Profile.new(STORE.path_join("empty.json")), "")
+	page.sleeve(CREDITED).grab_focus()
+	await _frames(1)
+	_t.eq("a marked record not found yet shows no credit", page.credit_text(), "")
+	page.queue_free()
+
+
+func _radio_page(profile) -> void:
+	var radio := Radio.new()
+	radio.add_to(0, CREDITED)
+	radio.add_to(0, UNMARKED)
+	radio.station = Radio.MIXTAPE
+	radio.track = CREDITED
+	var page := RadioPage.new()
+	root.add_child(page)
+	page.refresh(profile, radio)
+	await _frames(1)
+	_t.eq("the radio page credits a marked track on the air", page.credit_text(), _line)
+	_t.check("its credit links to the address and reads no smaller than the note", _legible(page.credit_line, UiTokens.BODY))
+	radio.track = UNMARKED
+	page.refresh(profile, radio)
+	page.crate_row(UNMARKED).grab_focus()
+	await _frames(1)
+	_t.eq("an unmarked track on the air, in focus, shows no credit", page.credit_text(), "")
+	page.crate_row(CREDITED).grab_focus()
+	await _frames(1)
+	_t.eq("focusing a marked track shows its credit", page.credit_text(), _line)
+	page.queue_free()
+
+
+func _chip() -> void:
+	var deck = _game.radio_deck
+	deck.applied = {"play": "track", "id": CREDITED}
+	var marked: Dictionary = deck.reading()
+	_t.eq("the radio deck reads a marked track's credit", String(marked.get("credit", "")), _name_line)
+	deck.applied = {"play": "track", "id": UNMARKED}
+	var plain: Dictionary = deck.reading()
+	_t.eq("and no credit for an unmarked one", String(plain.get("credit", "")), "")
+	deck.applied = {}
+	var stub := StubDeck.new()
+	var dial := RadioDial.new()
+	dial.deck = stub
+	root.add_child(dial)
+	stub.read = marked
+	_settle(dial)
+	_t.check("the radio chip keeps a marked track's credit while folded", dial.credit_shown() == _name_line and not dial.says(), dial.credit_shown())
+	_t.check("inside its own rect, where the corner stack reads it", dial.size.y >= RadioDial.FOLDED.y + RadioDial.CREDIT_H - 0.5
+		and UiFonts.width(_name_line, UiTokens.CAPTION) + RadioDial.CREDIT_PAD * 2.0 <= dial.size.x + 0.5, str(dial.size))
+	_t.check("and counts it among its drawn words", _name_line in dial.contrast_words())
+	stub.read = plain
+	_settle(dial)
+	_t.eq("an unmarked track on the air leaves the chip without a credit", dial.credit_shown(), "")
+	_t.check("and folded to its plain size", dial.size.distance_to(RadioDial.FOLDED) < 1.0, str(dial.size))
+	dial.queue_free()
+
+
+# Steps the chip a fixed three seconds, past its 0.05 s redraw gate and its resize ease.
+func _settle(dial) -> void:
+	for i in 60:
+		dial._process(0.05)
+
+
+func _cards() -> void:
+	var hud = _game.hud
+	var audio = _game.audio()
+	audio.tune_heard.emit(CREDITED)
+	audio.tune_heard.emit(UNMARKED)
+	_game.radio_deck.find(TAKE)
+	await _frames(1)
+	var cards: Array = hud.tune_waiting() + hud.ach_toasts()
+	var furnace := String(TuneRows.row(CREDITED)["name"])
+	var flood := String(TuneRows.row(UNMARKED)["name"])
+	var ballroom := String(RadioTakes.take(TAKE)["name"])
+	_t.check("the found card for a marked record carries its credit", cards.any(func(c): return String(c).begins_with(furnace) and String(c).ends_with("\n" + _line)), str(cards).replace("\\n", " / "))
+	_t.check("the found card for a marked radio take carries its credit", cards.any(func(c): return String(c).begins_with(ballroom) and String(c).ends_with("\n" + _line)), str(cards).replace("\\n", " / "))
+	_t.check("the found card for an unmarked record does not", cards.any(func(c): return String(c).begins_with(flood) and not String(c).contains(String(MusicCredit.TOOLS[ACE]["name"]))), str(cards).replace("\\n", " / "))
+
+
+class StubDeck:
+	var read := {}
+
+	func is_live() -> bool:
+		return true
+
+	func reading() -> Dictionary:
+		return read
+
+	func music_engine():
+		return null
