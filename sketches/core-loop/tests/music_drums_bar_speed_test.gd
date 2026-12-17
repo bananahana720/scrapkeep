@@ -16,8 +16,10 @@ const T := preload("res://tests/support/t.gd")
 # ball crawling between the two does not bring the drums back too quiet to hear.
 #
 # The bar's samples belong to one stretch of play. A commit with none yet reads the sample it
-# commits, never a number made of nothing, and leaving play or starting a new run begins the bar
-# again, so a ball that starts a run stopped does not inherit the last run's drums.
+# commits, never a number made of nothing. Leaving play, a new run, a new or retried stage and an
+# arena each begin the bar again, so a ball that starts stopped does not inherit the drums it had
+# before, and a ball that starts rolling does not lose them to the bar it stood still in. The
+# engine samples once a beat on its own count, so each of these runs from every step of the beat.
 
 const ROLLING := 0.6
 const DIP := 0.15
@@ -43,8 +45,10 @@ func _run() -> void:
 			_comeback(hz, after)
 		_unsampled(hz)
 		_danger_holds(hz)
-		for boundary in ["a menu", "a new run"]:
-			_fresh_bar(hz, boundary)
+		for steps in Harmony.STEPS_PER_BEAT:
+			for boundary in ["a menu", "a new run", "a stage retry", "a new stage", "an arena"]:
+				_fresh_bar(hz, boundary, steps, 0.8, 0.0)
+			_fresh_bar(hz, "a stage retry", steps, 0.0, ROLLING)
 	quit(t.verdict())
 
 
@@ -111,8 +115,8 @@ func _unsampled(hz: int) -> void:
 	_commits.clear()
 
 
-# Rolls fast for two bars, crosses the boundary, then starts again with the ball stopped.
-func _fresh_bar(hz: int, boundary: String) -> void:
+# Rolls at before for two bars and steps more, crosses the boundary, then rolls on at after.
+func _fresh_bar(hz: int, boundary: String, steps: int, before: float, after: float) -> void:
 	var engine := Music.new()
 	_playing = true
 	engine.set_parameter_source(func(): return {"threat": 0.0, "speed": _speed} if _playing else {})
@@ -122,23 +126,37 @@ func _fresh_bar(hz: int, boundary: String) -> void:
 	engine.render(1)
 	var tick := int(Harmony.RATE / hz)
 	var bar: int = engine.bar_len()
-	_ticks(engine, tick, bar * 2, func(_at: int) -> float: return 0.8)
-	if boundary == "a menu":
-		_playing = false
-		_ticks(engine, tick, bar * 4, func(_at: int) -> float: return 0.8)
-		_playing = true
-	else:
-		engine.parameters_run_started()
+	_ticks(engine, tick, bar * 2 + steps * engine.step_len + 1, func(_at: int) -> float: return before)
+	match boundary:
+		"a menu":
+			_playing = false
+			_ticks(engine, tick, engine.clock + bar * 2, func(_at: int) -> float: return before)
+			_playing = true
+		"a new run":
+			engine.parameters_run_started()
+		"an arena":
+			engine.parameters_arena_entered()
+		_:
+			engine.parameters_stage_entered()
 	var start: int = engine.clock + tick
-	engine.schedule_restart(start, Music.PLAY, 0)
-	_ticks(engine, tick, start + bar / 2, func(_at: int) -> float: return 0.0)
+	if boundary != "an arena":
+		engine.schedule_restart(start, Music.PLAY, 1 if boundary == "a new stage" else 0)
+	_ticks(engine, tick, start + bar / 2, func(_at: int) -> float: return after)
+	if boundary == "an arena":
+		# The music plays on into an arena, so the first commit there is the next danger.
+		engine.parameter_danger("drop_flood")
 	var first := {}
 	for c in _commits:
 		if int(c.at) >= start:
 			first = c
 			break
-	t.check("%d Hz: after %s a stopped ball's first commit has no drums" % [hz, boundary], not first.is_empty() and _drums(first) == 0.0,
-		"drums %.2f, committed %s" % [_drums(first), str(first.get("values"))])
+	var label := "%d Hz, step %d of the beat: after %s" % [hz, steps, boundary]
+	if after == 0.0:
+		t.check("%s a stopped ball's first commit has no drums" % label, not first.is_empty() and _drums(first) == 0.0,
+			"drums %.2f, committed %s" % [_drums(first), str(first.get("values"))])
+	else:
+		t.check("%s a rolling ball's first commit has drums" % label, not first.is_empty() and _drums(first) >= 0.9,
+			"drums %.2f, committed %s" % [_drums(first), str(first.get("values"))])
 	_commits.clear()
 	_speed = ROLLING
 
