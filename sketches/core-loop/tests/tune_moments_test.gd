@@ -35,12 +35,15 @@ class Rig:
 	extends Audio
 	var named: Array = []
 	var staged: Array = []
+	var wanted := true
 	func ace_wanted() -> bool:
-		return true
-	func _ace_named(id: String, at: int, _boss := false, _won := true) -> void:
+		return wanted
+	func _ace_named(id: String, at: int, _boss := false, _won := true, _start := 0) -> Dictionary:
 		named.append([id, at])
-	func _ace_stage(stage: int, at: int, fight := false) -> void:
+		return {}
+	func _ace_stage(stage: int, at: int, fight := false, _start := 0) -> Dictionary:
 		staged.append([stage, at, level_tune(stage, fight)])
+		return {}
 
 class FakeElite:
 	extends Node3D
@@ -310,6 +313,22 @@ func _process(_delta: float) -> bool:
 	p.ctx.build = FakeBuild.new()
 	p.ctx.build.clock.begin_run({"par": true})
 	_t.eq("a par run's stages play Beat the Par", p.level_tune(4), "modifier-par")
+
+	# A miniboss's spawn reads its harder pack ahead only while the recorded band is wanted.
+	var asked := {true: [], false: []}
+	for wanted in [true, false]:
+		var lookups: Array = asked[wanted]
+		var rig := _rig(func(id):
+			lookups.append(id)
+			return true)
+		rig.wanted = wanted
+		var spawned := FakeElite.new()
+		spawned.affix = {}
+		root.add_child(spawned)
+		(rig.ctx.events as GameEvents).enemy_spawned.emit(spawned, "miniboss")
+		spawned.free()
+	_t.check("a miniboss looks up its harder pack while the recorded band is wanted, and never with it off",
+		asked[true].has("miniboss-heavy") and not asked[false].has("miniboss-heavy"), "wanted %s, off %s" % [str(asked[true]), str(asked[false])])
 
 	# No packs on disk: nothing moves.
 	var none := _rig(func(_id): return false)
