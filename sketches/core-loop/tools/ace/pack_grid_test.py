@@ -1,9 +1,10 @@
 """pack_grid.py on synthetic looping packs cut from one take (a kick on every beat and a snare on every other, at
 177.52 BPM). Cut to whole bars of its real tempo it passes; each planted fault fails, one pack per fault: the take
 labelled 172; labelled half and twice its tempo, and a loop one beat short, as a relabel or a trim that left bars at
-16; beat and bar at 172 under a 177.52 label; the audio half a beat late against bar 1; and a stem missing. A loop
-a third of a beat short fails its manifest, and fails as it comes round though one pass sits on the grid. Bar 1 is
-found where the game finds it: a take whose first beat comes after entry passes when the clip names that frame as its
+16; beat and bar at 172 under a 177.52 label; the audio half a beat late against bar 1; a stem missing; and a loop
+whose exit is not its file's end, where the game wraps it. A loop a third of a beat short fails its manifest, but not as it comes round: the
+game starts its grid over at each wrap. A whole song (a pack marked whole) a third of a beat short of 16 bars passes,
+since its bars is the nearest whole count, and fails when its bars is not. Bar 1 is found where the game finds it: a take whose first beat comes after entry passes when the clip names that frame as its
 downbeat and fails when it does not. A half-time label (88.76 over the 177.52 take) fails unless the clip names the
 music's pulse_bpm. A pack without its audio has its manifest checked and its audio skipped, and a --clip no pack holds
 is refused."""
@@ -37,9 +38,10 @@ def take(bars, late=0.0):
     return y
 
 
-def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=None, **clip_fields):
+def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=None, whole=False, **clip_fields):
     """A one-clip looping pack labelled bpm (beat and bar from it unless beat is given) whose manifest says `bars`
-    bars and whose audio runs real_bars bars of the take (bars of the label when None) from entry."""
+    bars and whose audio runs real_bars bars of the take (bars of the label when None) from entry; whole marks it a
+    whole song."""
     folder = root / name
     folder.mkdir()
     beat = beat or int(round(60 / bpm * RATE))
@@ -53,8 +55,12 @@ def pack(root, name, bpm, bars=16, real_bars=None, write=True, beat=None, drop=N
             if s != drop:
                 sf.write(folder / f, np.stack([y, y], axis=1) * (1.0 if s == 'drums' else 0.0), RATE)
     clip = dict(bpm=bpm, beat=beat, bar=bar, beats_per_bar=4, bars=bars, entry=PRE, exit=exit, loop=True,
-                loop_offset=PRE, loop_to_bar=1, sample_count=exit, files=files, **clip_fields)
-    (folder / 'manifest.json').write_text(json.dumps(dict(theme=name, rate=RATE, clips=dict(calm=clip))))
+                loop_offset=PRE, loop_to_bar=1, sample_count=exit, files=files)
+    clip.update(clip_fields)
+    m = dict(theme=name, rate=RATE, clips=dict(calm=clip))
+    if whole:
+        m['whole'] = True
+    (folder / 'manifest.json').write_text(json.dumps(m))
     return folder
 
 
@@ -104,8 +110,15 @@ def main():
         r = run(pack(root, 'stem', REAL, drop='bass'))
         check('a pack with a stem missing fails', fails_on(r, 'audio'), r)
         r = run(pack(root, 'third', REAL, real_bars=16 - 1 / 12))
-        check('a loop a third of a beat short fails its manifest, and as it comes round though one pass passes',
-              fails_on(r, 'manifest') and row(r.stdout, 'clip') == 'PASS' and row(r.stdout, 'loop x3') == 'FAIL', r)
+        check('a loop a third of a beat short fails its manifest, and passes as it comes round on the game\'s grid',
+              fails_on(r, 'manifest') and row(r.stdout, 'clip') == 'PASS' and row(r.stdout, 'loop x3') == 'PASS', r)
+        r = run(pack(root, 'song', REAL, real_bars=16 - 1 / 12, whole=True))
+        check('a whole song a third of a beat short of its 16 bars passes', r.returncode == 0 and all(
+            row(r.stdout, w) == 'PASS' for w in ('manifest', 'clip', 'loop x3', 'bar 1')), r)
+        r = run(pack(root, 'song_bars', REAL, bars=15, real_bars=16 - 1 / 12, whole=True))
+        check('a whole song whose bars is not its nearest whole count fails', fails_on(r, 'manifest'), r)
+        r = run(pack(root, 'wrap_early', REAL, sample_count=PRE + 17 * 4 * int(round(60 / REAL * RATE))))
+        check('a loop that wraps after its exit, at its file\'s end, fails', fails_on(r, 'manifest'), r)
         db = int(round(0.3 * 60 / REAL * RATE))
         r = run(pack(root, 'downbeat', REAL, late=0.3, downbeat=PRE + db))
         check('a first beat after entry passes when the clip names it as its downbeat', r.returncode == 0, r)
