@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # checkout plays the stub tone tree: this proves timing, never how it sounds.
 
 const MAX_OFF_BAR_MS := 5.0
-# Each case: the record, and whether an ultimate fires just before the engage.
+# Each case: the record, and whether an ultimate fires just before the engage and lands after it.
 const CASES := [["miniboss", false], ["title", true], ["roam-1-2", true]]
 
 var t := T.new("warden_radio_band_off_test")
@@ -71,7 +71,13 @@ func _engage(hz: int, record: String, ultimate: bool) -> void:
 	var stinger_due: int = engine.schedule_stinger("stage_entered")
 	game.events.warden_engaged.emit(1)
 	audio.advance_music(0)
-	_pump(audio, frame, roundi(44100.0 * 4.0))
+	if ultimate:
+		# As in play, the ultimate lands after the engage; its drop plays before the band comes back.
+		_pump(audio, frame, roundi(44100.0 * 1.5))
+		game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+		_pump(audio, frame, roundi(44100.0 * 12.0))
+	else:
+		_pump(audio, frame, roundi(44100.0 * 4.0))
 	t.check("%s: a stinger play queued just before the engage still plays" % label,
 		engine.stinger_starts.any(func(s): return s[0] == "stage_entered" and int(s[1]) >= stinger_due),
 		"due at %d; stingers since: %s" % [stinger_due, engine.stinger_starts.filter(func(s): return int(s[1]) >= stinger_due)])
