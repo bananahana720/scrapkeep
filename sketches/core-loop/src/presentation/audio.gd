@@ -2007,12 +2007,21 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> D
 		_prime_band_parameters()
 		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
 		engine.grid = ace
+		_fit_engine_pivot()
 		return build
 	if _ace_flight and ace_playing():
 		return {}
 	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
 	return {}
+
+
+# Moves the engine's fight, while it still waits on its pivot, to where the band's pivot ends, so a
+# Warden's band that pivots into the fight late, from the engage or long after it, lands on the
+# engine's bar lines.
+func _fit_engine_pivot() -> void:
+	if ace_playing() and ace.pending.get("section", "") == "pivot":
+		engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot"))
 
 
 # The band's next bar while the recorded band leads, read before a new pack replaces it; -1 otherwise.
@@ -3281,14 +3290,12 @@ func wire_optional() -> void:
 			_ace_stage(_stage_now, engine.next_bar(), true)
 		elif ace_playing():
 			ace.commit_warden()
+			_fit_engine_pivot()
 		elif _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
 			var stage := _ace_arrival_stage
 			_ace_arrival_stage = 0
 			_ace_arrival_at = -1
-			_ace_stage(stage, engine.next_bar(), true)
-		# The band's pack for the fight is settled now: the engine's fight starts where its pivot ends.
-		if ace_playing() and ace.pending.get("section", "") == "pivot":
-			engine.fit_pivot(int(ace.pending["at"]) + ace.section_frames("pivot")))
+			_ace_stage(stage, engine.next_bar(), true))
 	_listen_optional(events, "boss_arena_entered", func():
 		_read_ahead_phases(_boss_track())
 		_boss_phase = 1
@@ -4874,8 +4881,15 @@ func _on_ultimate_started(_id: String, _path: String, _from: Vector3, _to: Vecto
 		return
 	if engine.track == _boss_track() and not _id.begins_with("cannon_"):
 		return
+	# An ultimate started while another is in flight, or while the band waits out a landing drop, takes
+	# the stage's band over, to bring back once this one lands.
+	var waiting := _ace_arrival_stage > 0 and _ace_arrival_at >= 0
+	var took := (_ult_armed and _ult_took_band) or waiting
+	if waiting:
+		_ace_arrival_stage = 0
+		_ace_arrival_at = -1
 	_ult_armed = true
-	_ult_took_band = false
+	_ult_took_band = took
 	if ace_playing() and ace.mode == "piece":
 		_ace_flight = true
 		return
