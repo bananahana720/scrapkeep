@@ -3275,6 +3275,7 @@ func wire_optional() -> void:
 			_boss_phase = 1
 			_phase_music_done = 1 if reason == "arena_retry" else 0
 			engine.parameters_arena_entered()
+			engine.parameters_measure_armour()
 			if ace != null:
 				ace.clear_release()
 		if reason == "arena_retry" and sound_ready:
@@ -3854,6 +3855,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_warden_engaged = false
 	_warden_fighting = false
 	engine.parameters_stage_entered()
+	engine.parameters_measure_armour()
 	for event_id in _park_cues:
 		engine.cancel_park_cue(event_id)
 	_park_cues.clear()
