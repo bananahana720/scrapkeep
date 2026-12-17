@@ -5530,10 +5530,10 @@ func sample_run_parameters() -> Dictionary:
 
 
 # The run's armour against this attempt's peak, as the parameter source reads it: {"armour": value},
-# or {} while the run has built no armour to lose. It reads the run alone, so a new attempt can
-# measure it before the flow is back in play.
+# or {} while the run has built no armour to lose or the engine reads no parameters. It reads the run
+# alone, so a new attempt can measure it before the flow is back in play.
 func _armour_reading() -> Dictionary:
-	if ctx.run == null:
+	if ctx.run == null or not engine.parameter_source.is_valid():
 		return {}
 	if ctx.run.run_id != _parameter_run:
 		_parameter_run = ctx.run.run_id
