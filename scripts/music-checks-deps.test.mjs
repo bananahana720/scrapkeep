@@ -77,7 +77,7 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
   });
 });
 
-test("music checks: with python but no scipy only the two checks that need it skip, and say why", () => {
+test("music checks: with python but no scipy only the three checks that need it skip, and say why", () => {
   const run = musicChecksWithOnly(["python3", "ffmpeg"], { withoutScipy: true });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(verdicts(run.stdout), {
@@ -89,7 +89,7 @@ test("music checks: with python but no scipy only the two checks that need it sk
     "key and mode": "ok",
     "whole-take repack": "ok",
     "story stings": "SKIP no scipy in that python",
-    "maker mark": "ok",
+    "maker mark": "SKIP no scipy in that python",
   });
 });
 
