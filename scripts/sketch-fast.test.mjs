@@ -1977,13 +1977,13 @@ test("PATH_RULES run the pack mark and pack track tests when any pack's manifest
     "assets/music_ace/anthem_brindle/manifest.json": "",
     "assets/music_ace/take_propeller_chop/manifest.json": "",
     "assets/music_ace/STEMS.sha256": "",
-    ...Object.fromEntries(tests.map((path) => [path, ""])),
+    ...Object.fromEntries(tests.map((file) => [file, ""])),
   });
   for (const changed of [
     "assets/music_ace/anthem_brindle/manifest.json",
     "assets/music_ace/take_propeller_chop/manifest.json",
   ])
-    for (const path of tests) assert.equal(selectTests(index, [changed]).picked.get(path)?.tier, 0);
+    for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
   const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
-  for (const path of tests) assert.equal(other.has(path), false);
+  for (const file of tests) assert.equal(other.has(file), false);
 });
