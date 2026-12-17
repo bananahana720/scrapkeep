@@ -13,14 +13,20 @@ const NO_PYTHON = "no python with numpy and soundfile";
 const NO_FFMPEG = "ffmpeg not found";
 
 // quirk: an empty HOME hides the ACE-Step venv; a stand-in python3 that exits 0 "imports" numpy and passes each check.
-function musicChecksWithOnly(tools) {
+function musicChecksWithOnly(tools, { alongsideAFailure = false } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "music-deps-"));
   try {
     for (const tool of tools) {
       writeFileSync(path.join(dir, tool), "#!/bin/sh\nexit 0\n");
       chmodSync(path.join(dir, tool), 0o755);
     }
-    return spawnSync(process.execPath, ["--test", "--test-reporter=tap", MUSIC], {
+    const failing = path.join(dir, "failing.test.mjs");
+    writeFileSync(
+      failing,
+      'import test from "node:test";\ntest("a failing test", () => { throw new Error("planted"); });\n',
+    );
+    const files = alongsideAFailure ? [MUSIC, failing] : [MUSIC];
+    return spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...files], {
       cwd: root,
       encoding: "utf8",
       env: { PATH: dir, HOME: dir },
@@ -57,15 +63,34 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
   });
 });
 
-test("sketch-fast prints each skipped node test with its reason", async () => {
-  const { nodeSkipLines } = await import("./sketch-fast.mjs");
-  assert.deepEqual(nodeSkipLines(musicChecksWithOnly(["ffmpeg"]).stdout), [
+test("sketch-fast prints each skipped node test with its reason, also when another node test fails", async () => {
+  const { reportNodeStage } = await import("./sketch-fast.mjs");
+  const printed = (node) => {
+    const lines = [];
+    const stage = (name, ok) => (lines.push(`${ok ? "PASS" : "FAIL"} ${name}`), ok);
+    return {
+      ok: reportNodeStage(node, [MUSIC], { stage, log: (line) => lines.push(line) }),
+      lines,
+    };
+  };
+  const skips = [
     "  notes for node tests: 3 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
-  ]);
-  assert.deepEqual(nodeSkipLines(musicChecksWithOnly(["python3", "ffmpeg"]).stdout), []);
+  ];
+  assert.deepEqual(printed(musicChecksWithOnly(["ffmpeg"])), {
+    ok: true,
+    lines: ["PASS node tests", ...skips],
+  });
+  const failed = printed(musicChecksWithOnly(["ffmpeg"], { alongsideAFailure: true }));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.lines[0], "FAIL node tests");
+  for (const line of skips) assert.ok(failed.lines.includes(line), `missing: ${line}`);
+  assert.deepEqual(printed(musicChecksWithOnly(["python3", "ffmpeg"])), {
+    ok: true,
+    lines: ["PASS node tests"],
+  });
 });
 
 test("CI runs the music checks on the ffmpeg shard, which installs their Python packages", () => {
