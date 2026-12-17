@@ -6,18 +6,22 @@ Scale: the bass and other stems' pitch-class salience is fitted to the cue's own
 of its guide spanning GUIDE_SECONDS) at all 12 transpositions (design-v3/score/check_score.py's key fit), so a
 modal cue (Dorian, Phrygian, lydian minor) is judged in its mode, not forced into major or minor. The cue's own key
 must fit best, or within KEY_TIE of the best, and fit at least MIN_FIT, so a take that fits no key well cannot
-pass as a near tie. This proves the notes in use. It cannot tell the cue's key from a relative mode on the same notes (D Dorian from E Phrygian), and
-a key a fifth away, one note apart, often fits as well.
+pass as a near tie. This proves the notes in use. It cannot tell the cue's key from a relative mode on the same
+notes (D Dorian from E Phrygian), and a key a fifth away, one note apart, often fits as well.
 
-Tonic: the bass stem's salience from C1 to F#3. The cue's tonic must be at least TONIC_PROVEN of the bass's
-strongest pitch class, in a bass whose strongest pitch class stands BASS_CLEAR times over its median one. Below
-TONIC_MIN of it the bass centres on another note: the take is in another key or a relative mode, a mismatch. In
-between, with no clear centre, or with no bass stem, only the scale is proven. On the core packs' shipped stems
-the tonic holds 1.00 of the bass in 8 of the 10 whose scale fits, 0.88 and 0.73 in the other two. Shifted a fifth
-up or a fourth down, 27 of 34 fall under TONIC_MIN and 7 sit between: a bass that walks between tonic and fifth
-leaves the fifth below its centre half its weight. The range gives C to F# one more octave of candidates than G to
-B; whole octaves (C1 to B3) caught 21 of the 34 shifts and put roam_spillway, whose bass sits on A in 53% of its
-loud frames, under TONIC_MIN.
+Tonic: the bass stem's salience over three whole octaves, C1 to B3, so every pitch class has as many candidates. A
+bass whose strongest pitch class stands under BASS_CLEAR times its median one, as white noise does, has no clear
+centre and proves only the scale, whatever the cue's tonic. Otherwise the cue's tonic must be at least TONIC_PROVEN
+of the bass's strongest pitch class. Below TONIC_MIN of it the bass centres on another note: the take is in another
+key or a relative mode, a mismatch. In between, or with no bass stem, only the scale is proven.
+On the core packs' shipped stems, of the 10 whose scale fits, the bass holds the tonic at 0.97 to 1.00 in 8 and at
+0.73 in title_a; roam_spillway's bass centres on A, the fifth, with D at 0.56 (a pitch tracker also puts it on A),
+a mismatch. Moved by rubberband onto the other 11 tonics, those basses keep their verdict in 95 of 110 cases. Of
+the 15 that change, 13 are moves down that take a bass's lowest notes under C1, and 2 leave the tonic at 0.95, a
+hair under TONIC_PROVEN; none turns a match into a mismatch on a tonic reached upward. Moved a fifth up or a fourth
+down against their own cue, 13 of the 20 are mismatches and 7 prove only the scale. A bass that walks between
+notes of near-equal weight (the pilot takes': A, D and C within 0.84 of each other) sits near TONIC_MIN and
+TONIC_PROVEN, and a small change in the take can move its verdict.
 
 A stem shorter than one analysis window or quieter than check_score.QUIET_DB is not read: with such an other stem
 the cue is "NOT READ", with such a bass stem only the scale is proven (a quiet bass still adds to the scale fit, as
@@ -41,8 +45,8 @@ import themes  # noqa: E402
 from package_core_packs import PACKS  # noqa: E402
 
 MIN_FIT = 0.35  # the core packs whose scale fits score 0.41 to 0.86; dig-loop's stems fit D Dorian cues 0.26 to 0.32
-TONIC_PROVEN, TONIC_MIN, BASS_CLEAR = 0.95, 0.7, 1.25  # white noise 1.10 to 1.13; shipped bass from 1.31
-BASS_LOW, BASS_HIGH = 24, 55  # MIDI C1 up to F#3
+TONIC_PROVEN, TONIC_MIN, BASS_CLEAR = 0.95, 0.7, 1.25  # white noise 1.04 to 1.08; clean and pilot basses from 1.35
+BASS_LOW, BASS_HIGH = 24, 60  # MIDI C1 up to B3
 GUIDE_SECONDS = 30  # a two-phrase guide, 5.6 s for roam-spillway, moved its own stems off their key
 EXIT = {'match': 0, 'SCALE ONLY': 3, 'MISMATCH': 1, 'NOT READ': 1}
 
@@ -87,10 +91,10 @@ def judge(cue, folder):
     with np.errstate(divide='ignore', invalid='ignore'):
         share, clear = profile[tonic] / profile.max(), profile.max() / np.median(profile)
     said += f'; bass on {themes.NAMES[tonic]} {share:.2f} of its strongest note, {themes.NAMES[centre]}'
-    if not share >= TONIC_MIN:
-        return 'MISMATCH', f'{said} -> MISMATCH: the bass centres on {themes.NAMES[centre]}, not the tonic'
     if not clear >= BASS_CLEAR:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the bass has no clear centre ({clear:.2f} of its median)'
+    if not share >= TONIC_MIN:
+        return 'MISMATCH', f'{said} -> MISMATCH: the bass centres on {themes.NAMES[centre]}, not the tonic'
     if not share >= TONIC_PROVEN:
         return 'SCALE ONLY', f'{said} -> SCALE ONLY: the tonic is not proven'
     return 'match', f'{said} -> match: scale and tonic'
