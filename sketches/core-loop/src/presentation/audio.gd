@@ -3269,9 +3269,10 @@ func wire_optional() -> void:
 		play("element_resolved", 0.0, 1.0, "SFX", Rows.element_sound(behaviour)))
 	_listen_optional(events, "warden_engaged", func(engaged: int):
 		_read_ahead_after(engaged)
-		# An unpinned radio record gives the music back here. The changes it queued go with it, and
-		# the engine goes back to the stage's track, so the stage's band and the engine pivot into
-		# the fight on one grid, as they do from the stage itself. What play queued still plays.
+		# An unpinned radio record gives the music back here. The changes it queued go with it, as
+		# does every drop that would change the track, and the engine goes back to the stage's track,
+		# so the stage's band and the engine pivot into the fight on one grid, as they do from the
+		# stage itself. Play's lifts, stingers and cues, and a drop that keeps the track, still play.
 		var radio_gives_back := radio_hold != "" and not radio_pinned and _stage_now > 0
 		if radio_gives_back:
 			_radio_drop("boss")
