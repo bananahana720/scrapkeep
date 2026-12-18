@@ -56,7 +56,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _marker == null:
 		_build_marker()
 		_marker_y = _marker.position.y
-		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
+		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.ICE)
 		_spoil = Spoil.new(self)
 	_surfaced = false
 	_dived = false
@@ -216,21 +216,21 @@ func _pose() -> void:
 	if _crew != null and not hidden:
 		if _surfaced and _t < 0.28:
 			var u := _t / 0.28
-			_crew.position.y = (-1.55 * (1.0 - smoothstep(0.0, 0.42, u)) + 0.42 * sin(u * PI)) * motion
-			var stretch := 1.0 + (0.22 * sin(u * PI) - 0.10 * sin(u * TAU) * (1.0 - u)) * motion
+			_crew.position.y = (-1.55 * (1.0 - smoothstep(0.0, 0.42, u)) + 0.54 * sin(u * PI)) * motion
+			var stretch := 1.0 + (0.28 * sin(u * PI) - 0.13 * sin(u * TAU) * (1.0 - u)) * motion
 			var inv := 1.0 / sqrt(maxf(stretch, 0.5))
 			_crew.scale = Vector3(inv, stretch, inv)
 		else:
 			var dive := smoothstep(live_seconds - 0.19, live_seconds, _t) * motion if _surfaced else 0.0
-			_crew.position.y = -0.48 * dive
-			_crew.scale = Vector3(1.0 + 0.12 * dive, 1.0 - 0.24 * dive, 1.0 + 0.12 * dive)
+			_crew.position.y = -0.56 * dive
+			_crew.scale = Vector3(1.0 + 0.15 * dive, 1.0 - 0.29 * dive, 1.0 + 0.15 * dive)
 		if airborne_skim:
 			var frac := clampf(_t / maxf(WALL_SKIM_LIVE, 0.05), 0.0, 1.0)
-			_crew.rotation.x = deg_to_rad(lerpf(-28.0, 28.0, frac)) * motion
-			_crew.rotation.z = deg_to_rad(10.0 * sin(_pose_clock * 14.0)) * motion
+			_crew.rotation.x = deg_to_rad(lerpf(-34.0, 34.0, frac)) * motion
+			_crew.rotation.z = deg_to_rad(13.0 * sin(_pose_clock * 14.0)) * motion
 		else:
-			_crew.rotation.x = deg_to_rad(-8.0 * sin(_pose_clock * 6.0)) * motion
-			_crew.rotation.z = 0.0
+			_crew.rotation.x = deg_to_rad(-12.0 * sin(_pose_clock * 6.0)) * motion
+			_crew.rotation.z = deg_to_rad(5.0 * cos(_pose_clock * 4.5)) * motion
 	elif _crew != null:
 		_crew.rotation = Vector3.ZERO
 		_crew.scale = Vector3.ONE

@@ -10,7 +10,7 @@ class Treads extends "res://src/combat/planted_stride.gd":
 	func _init(parent: Node3D, heel: Vector3, scale_factor: float) -> void:
 		super([heel, heel * Vector3(-1, 1, 1)], scale_factor * 0.83, scale_factor * 0.29, Vector2(0.08, 0.07))
 		size = scale_factor
-		shoes = Forge.cluster(parent, "Treads", 2, Paint.SODIUM)
+		shoes = Forge.cluster(parent, "Treads", 2, Paint.ARC)
 
 	func _place(index: int, point: Vector3, roll: float) -> void:
 		var foot := Basis(Vector3.RIGHT, -0.32 * roll).scaled(Vector3.ONE * size)
@@ -43,7 +43,7 @@ func _init(parent: Node3D, fitting: Dictionary, chassis: Node3D, half_height: fl
 		_pair = Forge.cluster(parent, fitting.style, 2, fitting.get("light", Paint.ICE))
 		_bank = fitting.get("bank", 0.0)
 		if _bank > 0.0:
-			var yoke := Forge.cluster(_pair, "FlightYoke", 1, Paint.SODIUM)
+			var yoke := Forge.cluster(_pair, "FlightYoke", 1, Paint.ICE)
 			yoke.place(0, Transform3D(Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, _hinge.y, _hinge.z)))
 	reset()
 
