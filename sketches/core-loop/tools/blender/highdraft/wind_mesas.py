@@ -59,7 +59,34 @@ def stack(part, rng, origin, radii, beds, n):
             pz = z + h * (t + slope + .044 * u - .023 * v)
             row.append(part.bm.verts.new((px, py, pz)))
         rows.append(row)
-    part.paint([part.bm.faces.new(rows[0][::-1])], "paint", "573947")
+    # Replace the flat chopped bottom polygon with a fractured hanging rock keel so distant
+    # floating pillars taper organically into craggy undercut roots instead of clipped slabs.
+    keel_cols = ("513544", "3a2534")
+    prev = rows[0]
+    cx = sum(v.co.x for v in prev) / n
+    cy = sum(v.co.y for v in prev) / n
+    base_z = sum(v.co.z for v in prev) / n
+    ring = []
+    for i in range(n):
+        v0 = prev[i].co
+        jag = rng.uniform(0.72, 1.24)
+        px = cx + (v0.x - cx) * 0.56 * jag
+        py = cy + (v0.y - cy) * 0.56 * jag
+        pz = base_z - h * 0.08 * rng.uniform(0.72, 1.24)
+        ring.append(part.bm.verts.new((px, py, pz)))
+    col = common.srgb(keel_cols[0])
+    for i in range(n):
+        f = part.bm.faces.new((ring[i - 1], ring[i], prev[i], prev[i - 1]))
+        shade = outline[i][2] * rng.uniform(0.84, 1.0)
+        part.paint([f], "paint", tuple(min(1, c * shade) for c in col))
+    tip = part.bm.verts.new((cx + rng.uniform(-0.12, 0.12) * rx,
+                             cy + rng.uniform(-0.12, 0.12) * ry,
+                             base_z - h * 0.16))
+    tip_col = common.srgb(keel_cols[1])
+    for i in range(n):
+        f = part.bm.faces.new((tip, ring[i], ring[i - 1]))
+        shade = rng.uniform(0.78, 0.96)
+        part.paint([f], "paint", tuple(min(1, c * shade) for c in tip_col))
     for j, (lo, hi) in enumerate(zip(rows, rows[1:])):
         for i in range(n):
             f = part.bm.faces.new((lo[i-1], lo[i], hi[i], hi[i-1]))

@@ -1869,11 +1869,49 @@ def build_sky_island():
     colm.poly(list(last), col("sandstone"), inside=(0.0, last[0][1] + 5.0, 0.0))
 
     isle_hoists(st, False)
-    for view, sides, rings in [(mid, 40, 32), (far, 18, 15)]:
-        isle_skin(view, "far" if view is far else "mid", sides, rings)
-        rig = view["elastomer"] if view is far else view["steel"]
-        isle_hoists(rig, view is far)
+    for view, sides, rings in [(mid, 40, 32), (far, 12, 9)]:
+        is_far = view is far
+        isle_skin(view, "far" if is_far else "mid", sides, rings)
+        rig = view["elastomer"] if is_far else view["steel"]
+        isle_hoists(rig, is_far)
         tube(rig, ISLE_TIP, grip, 0.5, 4, col("iron"))
+        # Carry vertical keel ribs, copper waist/rim collars, and cantilevered gantry ledges
+        # onto mid and far views so the Hanging Isle breaks up its cone silhouette as a citadel.
+        seg_n = 2 if is_far else 4
+        for k in range(6):
+            a = TAU * (k + 0.5) / 6
+            pts = []
+            for m in range(seg_n + 1):
+                depth = 165.0 + 140.0 * m / seg_n
+                r = isle_hull_r(depth) * 0.99 + 1.8
+                pts.append((r * math.sin(a), 200.0 - depth, r * math.cos(a)))
+            rib_c = lerp(col("rust"), col("copper"), 0.35 * rnd(k, 7))
+            for p, q in zip(pts, pts[1:]):
+                beam(rig, p, q, 2.8 if is_far else 2.2, 2.0 if is_far else 1.5, rib_c, caps=False)
+        collar_defs = ((120.0, 2.8, col("rust")), (255.0, 2.4, col("copper"))) if is_far else (
+            (110.0, 2.6, col("rust")), (210.0, 2.2, col("copper")), (312.0, 2.0, col("copper")))
+        c_sides = 8 if is_far else 12
+        for c_depth, c_h, c_col in collar_defs:
+            cr = isle_hull_r(c_depth) + 1.5
+            for k in range(c_sides):
+                a0, a1 = TAU * k / c_sides, TAU * (k + 1) / c_sides
+                beam(rig, (cr * math.sin(a0), 200.0 - c_depth, cr * math.cos(a0)),
+                     (cr * math.sin(a1), 200.0 - c_depth, cr * math.cos(a1)),
+                     1.6 if is_far else 1.3, c_h, c_col, caps=False)
+        # Cantilevered buttress decks jutting outward to break the triangular inverted-cone outline.
+        ledge_count = 4 if is_far else 6
+        for k in range(ledge_count):
+            a = TAU * k / ledge_count + 0.38
+            sx, cz = math.sin(a), math.cos(a)
+            depth = 75.0 if k % 2 == 0 else 155.0
+            r_in = isle_hull_r(depth) * 0.88
+            r_out = isle_hull_r(depth) + (20.0 if k % 2 == 0 else 16.0)
+            y_d = 200.0 - depth
+            p_in = (r_in * sx, y_d, r_in * cz)
+            p_out = (r_out * sx, y_d + 2.0, r_out * cz)
+            p_low = (r_in * 0.92 * sx, y_d - 34.0, r_in * 0.92 * cz)
+            beam(rig, p_in, p_out, 10.0 if k % 2 == 0 else 8.0, 5.5, col("rust"), caps=False)
+            beam(rig, p_low, (r_out * 0.96 * sx, y_d - 1.0, r_out * 0.96 * cz), 3.6, 3.6, col("copper"), caps=False)
 
     s1 = isle_shift(sky.build_island_d1(), "landmark_sky_island_detail1")
     s2 = isle_shift(sky.build_island_d2(), "landmark_sky_island_detail2")

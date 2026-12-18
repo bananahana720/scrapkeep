@@ -502,12 +502,30 @@ for side in (-1, 1):
     for y in (-10.7, -19.7):
         rail.box("hydraulic", (2.35, 1.45, 6.4), (side * 2.7, y, 4.7), color="ac5c23")
         rail.box("reactor", (1.1, .38, .4), (side * 2.7, y, 8))
+# Bolted iron-and-concrete footing plinths + rock-wall anchor plates anchoring the static CrankPump frame.
+for y_foot in (-10.7, -19.7):
+    rail.box("hydraulic", (10.4, 3.2, 2.2), (0, y_foot, 0.45), color="584f47")
+    rail.box("hydraulic", (9.6, 2.6, 0.65), (0, y_foot, 1.78), color="323738")
+    for sx in (-4.3, -2.7, 2.7, 4.3):
+        rail.rod("hydraulic", (sx, y_foot - 0.9, 2.05), (sx, y_foot - 0.9, 2.48), 0.24, 6, "d6a459")
+        rail.rod("hydraulic", (sx, y_foot + 0.9, 2.05), (sx, y_foot + 0.9, 2.48), 0.24, 6, "d6a459")
+for side in (-1, 1):
+    # Static rock-wall anchor flange plates & gussets tying the frame into the orange canyon bank.
+    rail.box("hydraulic", (1.6, 4.4, 4.2), (side * 10.2, -10.8, -1.6), color="5a544e")
+    rail.box("hydraulic", (0.55, 3.6, 3.4), (side * 9.5, -10.8, -1.6), color="8c8378")
+    rail.box("hydraulic", (0.95, 2.6, 2.4), (side * 3.1, -15.2, 4.5), color="736c64")
+rail.rod("hydraulic", (0, 0, -0.5), (0, 0, 1.55), 3.95, 12, "4e463f")
 rail.rod("hydraulic", (0, 0, 1.3), (0, 0, 4.55), 2.92, 16, "473f37")
 rail.rod("hydraulic", (0, 0, 3.8), (0, 0, 4.6), 3.42, 16, "db9a50")
 rail.rod("hydraulic", (0, -27, 6.3), (0, -20, 6.3), 2.23, 10, "3e4441")
 rail.rod("reactor", (0, -20.7, 6.3), (0, -20.1, 6.3), 2.31, 10)
 crank.beam("hydraulic", (-5, 0, 5.26), (5, 0, 5.26), 1.61, 2.14, "db7428")
 crank.ring("hydraulic", 4.7, 7.8, 1.7, 9, loc=(0, 0, 5.28), color="ad5a26", arc=(pi - .72, pi + .72))
+crank.ring("hydraulic", 7.45, 7.98, 1.92, 9, loc=(0, 0, 5.28), color="8c8378", arc=(pi - .74, pi + .74))
+for bi in range(5):
+    ba = pi - .56 + bi * .28
+    crank.rod("hydraulic", (cos(ba) * 6.2, sin(ba) * 6.2, 6.08),
+              (cos(ba) * 6.2, sin(ba) * 6.2, 6.46), 0.34, 6, "d6a459")
 crank.ring("reactor", 6.5, 6.93, .19, 9, loc=(0, 0, 6.15), arc=(pi - .64, pi + .64))
 crank.rod("hydraulic", (0, 0, 4.45), (0, 0, 6.55), 1.95, 12, "724c36")
 crank.rod("hydraulic", (0, 0, 6.5), (0, 0, 6.9), 1.45, 8, "d4bc90")
@@ -657,10 +675,18 @@ for i, (p, across) in enumerate(zip(track, normals)):
         hits = [face.ray_cast(shoe, sling, 150)[0] for face in (gallery_face, bvh)]
         pin = min((hit for hit in hits if hit is not None), key=lambda hit: hit.z, default=None)
         assert pin is not None, ("missing roof", i, shoe)
-        tram.rod("hydraulic", shoe, pin + sling, .145, 6, "302729")
-        tram.rod("hydraulic", shoe, shoe + up * 2, .35, 6, "be6530")
-        tram.rod("work_light", shoe + up * 2, shoe + up * 2.79, .32, 6)
-        tram.rod("hydraulic", pin - sling * 1.45, pin + sling, .75, 6, "65452a")
+        # Goldilocks warm-lit brushed-steel cable + copper turnbuckle + diagonal truss bracket.
+        tram.rod("hydraulic", shoe, pin + sling * 1.4, .20, 5, "a69c8f")
+        mid = shoe.lerp(pin, 0.5)
+        tram.rod("hydraulic", mid - sling * 1.15, mid + sling * 1.15, .44, 5, "b77843", r2=.36)
+        tram.beam("hydraulic", seat + across * sign * 2.0, shoe + sling * 2.8, .24, .24, "857c72")
+        # Brushed-steel yoke collar & hooded sodium lamp drum seated on the rail crossbeam.
+        tram.rod("hydraulic", shoe - up * 0.25, shoe + up * 0.65, .58, 4, "736c64")
+        tram.rod("hydraulic", shoe + up * 0.55, shoe + up * 2.05, .36, 4, "be6530")
+        tram.rod("work_light", shoe + up * 2.0, shoe + up * 2.92, .38, 5)
+        tram.rod("hydraulic", shoe + up * 2.86, shoe + up * 3.30, .54, 4, "8c8378")
+        # Weathered steel ceiling rock-anchor bell gripping the mine roof.
+        tram.rod("hydraulic", pin - sling * 1.7, pin + sling * 0.8, .58, 5, "837b72", r2=1.18)
     amber.append(common.empty("HaulLamp_%02d" % i, seat + across * 4.65 + up * 2.3, gallery))
     blue.append(common.empty("HaulFeed_%02d" % i, seat - across * 1.89, gallery))
 
