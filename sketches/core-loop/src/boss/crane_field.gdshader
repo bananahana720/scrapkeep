@@ -49,13 +49,13 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float jitter = noise1(k * 33.0 + floor(t * 24.0 + 0.5)) - 0.5;
 		vec3 p = mix(drum + vec3(1.2 * x, -0.32, 0.0), vec3(x * sweep.x, sweep.y + 0.09, 0.0), t);
 		p += vec3(0.38 * jitter, 0.43 * jitter + 0.12 * ripple, -sweep.z * (0.60 + 0.18 * ripple)) * bow;
-		width = 0.21 + 0.14 * kick + 0.07 * bow;
-		gain = 0.46 + 0.1 * ripple + 0.29 * kick;
+		width = 0.28 + 0.18 * kick + 0.10 * bow;
+		gain = 0.78 + 0.18 * ripple + 0.55 * kick;
 		return p;
 	}
 	if (family < 3.5) {
-		width = 0.88 + 0.38 * kick;
-		gain = 2.35 + kick;
+		width = 1.38 + 0.62 * kick;
+		gain = 3.25 + 1.55 * kick;
 		return vec3((t * 2.0 - 1.0) * sweep.x, sweep.y + 0.12, 0.0);
 	}
 	// Iron filings draw into the magnet, then spit out of the passing contact line.
@@ -85,10 +85,10 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		// A fan of incandescent filings leaves the shoe along the old spoke.
 		r += (seed - 0.5) * 8.2 * flight;
 		float skid = flight * (1.45 + 3.65 * noise1(k + 6.0));
-		width = (0.145 + seed * 0.115) * (1.0 - 0.85 * t);
-		gain = clock > 0.0 && pulse.y >= dt ? 3.35 * (1.0 - age * age) : 0.0;
+		width = (0.19 + seed * 0.145) * (1.0 - 0.80 * t);
+		gain = clock > 0.0 && pulse.y >= dt ? 4.15 * (1.0 - age * age) : 0.0;
 		return vec3(cos(turn) * r - orbit.x + sin(turn) * sweep.z * skid,
-			sweep.y + 0.12 + flight * (1.0 - flight) * (3.6 + 10.4 * noise1(k + 2.0)),
+			sweep.y + 0.14 + flight * (1.0 - flight) * (4.8 + 12.8 * noise1(k + 2.0)),
 			sin(turn) * r - cos(turn) * sweep.z * skid);
 	}
 	// Accelerate the iron filings into the drum as the ring closes.
