@@ -128,12 +128,14 @@ func _draw() -> void:
 	var pop := 1.0 if reduced_motion else minf(1.0, _age / POP_IN)
 	pop = 1.0 + 0.18 * sin(pop * PI) if pop < 1.0 else 1.0
 	var centre := Vector2(SIDE, SIDE) * 0.5
-	draw_set_transform(centre + Vector2(0.0, hop), tilt, Vector2(pop, pop))
+	var tile_xform := Transform2D(tilt, centre + Vector2(0.0, hop)) * Transform2D(0.0, Vector2(pop, pop), 0.0, Vector2.ZERO)
+	draw_set_transform_matrix(tile_xform)
 	var framed := not _framed.is_empty()
 	var plate := PackedVector2Array() if framed else _plate(String(_look["hands"]))
 	if framed:
 		for box in _framed:
-			_put_frame(box)
+			_put_frame(box, tile_xform)
+		draw_set_transform_matrix(tile_xform)
 	else:
 		draw_colored_polygon(plate, Color(Palette.CHARCOAL, 0.96))
 	if _look["hands"] == "hatch":
@@ -160,8 +162,12 @@ func _draw() -> void:
 	_draw_tag(color, live, beat)
 
 
-func _put_frame(box: StyleBox) -> void:
-	draw_style_box(box, Rect2(-Vector2(SIDE, SIDE) * 0.5, Vector2(SIDE, SIDE)))
+func _put_frame(box: StyleBox, xform := Transform2D.IDENTITY) -> void:
+	var rect := Rect2(-Vector2(SIDE, SIDE) * 0.5, Vector2(SIDE, SIDE))
+	if box.has_method("draw_transformed"):
+		box.draw_transformed(get_canvas_item(), rect, xform)
+	else:
+		draw_style_box(box, rect)
 	_drawn.append(box)
 
 

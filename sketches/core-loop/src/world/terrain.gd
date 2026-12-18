@@ -470,8 +470,10 @@ class Reaper extends Node:
 	const BUDGET_USEC := 3000
 
 	static func take(root: Node3D) -> void:
-		if root is StageRoot and root.is_inside_tree():
-			root.watch_additions(false)
+		if root is StageRoot:
+			root.park(true)
+			if root.is_inside_tree():
+				root.watch_additions(false)
 		root.visible = false
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 		var reaper := Reaper.new()

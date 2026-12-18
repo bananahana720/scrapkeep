@@ -86,6 +86,11 @@ func _run() -> void:
 	_bubble._flush_intro()
 	_t.check("B6 a crew's hello line and a boss's intro line get their plate", crew_ok and _bubble.caller() == "brindle" and tile.hands() == "fleet"
 			and label.text == "On schedule." and _bubble.text == "Brindle: On schedule.", "crew %s, caller '%s', label '%s', text '%s'" % [crew_ok, _bubble.caller(), label.text, _bubble.text])
+	var tag_left: float = _bubble.global_position.x + tile.position.x - 4.0 - CallerTile.KEYLINE
+	var plate_left: float = _bubble.global_position.x + tile.position.x
+	_t.check("B10 a caller's plate and tilted tag stay clear of the left viewport edge",
+			_bubble.global_position.x >= MossBubble.EDGE_PAD_X and plate_left >= 8.0 and tag_left >= 4.0,
+			"bubble_x=%.1f plate_left=%.1f tag_left=%.1f" % [_bubble.global_position.x, plate_left, tag_left])
 	_bubble._end_intro()
 
 	_bubble._present("mind", "A sensible choice.", 1.0)
