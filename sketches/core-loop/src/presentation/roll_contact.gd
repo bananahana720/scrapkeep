@@ -111,7 +111,10 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
 		_air = 0.0
 		_shadow(point, normal, 0.0)
-		scour = 1.0 - smoothstep(0.72, 0.93, normal.y)
+		var slope_scour := 1.0 - smoothstep(0.72, 0.93, normal.y)
+		var turn_scour := (0.0 if roll == null else roll.drift) * 0.78
+		var pace_scour := smoothstep(11.0, 22.0, state.velocity.slide(normal).length()) * 0.44
+		scour = maxf(slope_scour, maxf(turn_scour, pace_scour))
 	else:
 		_air += delta
 		_press = 0.0

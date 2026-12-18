@@ -45,9 +45,9 @@ void vertex() {
 		vec4(0.0, 0.0, 1.0, 0.0), VIEW_MATRIX * MODEL_MATRIX[3]);
 	particle_z = MODELVIEW_MATRIX[3].z;
 	drift = vec2(seed, seed * 2.0 + age * 0.12);
-	float fade = (1.0 - smoothstep(0.08, 1.0, age)) * smoothstep(1.5, 4.0, length(MODELVIEW_MATRIX[3].xyz));
-	tint = vec4(sand.rgb * mix(0.52, 1.1, seed), mix(mix(0.40, 0.64, seed), 1.0, grit) * fade * COLOR.a);
-	tint.a *= mix(1.0, mix(0.36, 0.69, billow), bank);
+	float fade = (1.0 - smoothstep(0.06, 1.0, age)) * smoothstep(1.5, 4.0, length(MODELVIEW_MATRIX[3].xyz));
+	tint = vec4(sand.rgb * mix(0.62, 1.08, seed), mix(mix(0.24, 0.42, seed), 0.92, grit) * fade * COLOR.a);
+	tint.a *= mix(1.0, mix(0.32, 0.62, billow), bank);
 	if ((hot || spray) && grit > 0.5) {
 		tint.rgb = mix(sand.rgb, spray ? vec3(0.74, 0.97, 1.0) : vec3(1.0, 0.76, 0.23), 1.0 - age);
 	} else if (finish == CLOUD) {
@@ -62,17 +62,14 @@ void fragment() {
 		ALPHA = (1.0 - smoothstep(0.70, 1.06, p.x + p.y)) * tint.a;
 	} else {
 		float grain = texture(erosion, UV * 0.64 + drift).r;
-		ALBEDO = tint.rgb * mix(0.68, 1.15, grain);
-		float fade = 1.0 - smoothstep(0.12, 0.98, length(p) + (0.5 - grain) * 0.44);
-		fade *= 1.0 - smoothstep(0.74, 1.0, max(p.x, p.y));
-		if (scrape > 0.0) {
-			// Fade the billboard into the slope before their intersection
-			// exposes a straight edge through the middle of a puff.
-			float depth = texture(scene_depth, SCREEN_UV).r;
-			vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-			float gap = particle_z - hit.z / max(0.00001, hit.w);
-			fade *= smoothstep(0.0, 0.23, gap);
-		}
+		ALBEDO = tint.rgb * mix(0.72, 1.12, grain);
+		float radial = length(p) + (0.5 - grain) * 0.48;
+		float fade = (1.0 - smoothstep(0.04, 0.90, radial)) * (1.0 - smoothstep(0.62, 1.0, max(p.x, p.y)));
+		// Always soften the billboard into the ground/slope so puffs drift seamlessly out of the spray veil.
+		float depth = texture(scene_depth, SCREEN_UV).r;
+		vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		float gap = particle_z - hit.z / max(0.00001, hit.w);
+		fade *= smoothstep(0.0, 0.34, gap);
 		ALPHA = fade * tint.a;
 	}
 }

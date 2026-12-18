@@ -28,9 +28,9 @@ const ROLL_LEAD_M := 2.1
 const ROLL_LEAD_RATE := 7.0
 const TURN_LEAD_M := 1.1
 const EXIT_LEAD_M := 2.22
-const EXIT_LOOK_S := 0.85
-const EXIT_APPROACH_S := 0.26
-const EXIT_RELEASE_S := 0.56
+const EXIT_LOOK_S := 0.89
+const EXIT_APPROACH_S := 0.28
+const EXIT_RELEASE_S := 0.58
 const LOOK_HOLD := 0.65
 const ROLL_FOLLOW_GAIN := 11.0
 const FALL_SPEED := -8.0
@@ -491,7 +491,7 @@ func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
 	if not is_inside_tree() or travel.dot(-yaw_basis().z) < 6.0:
 		return 0.0
 	var heading := travel.normalized()
-	var reach := minf(travel.length() * EXIT_LOOK_S, 14.0)
+	var reach := minf(travel.length() * EXIT_LOOK_S, 14.2)
 	_wall_ray.from = ball
 	_wall_ray.to = ball + heading * reach
 	var face := get_world_3d().direct_space_state.intersect_ray(_wall_ray)
@@ -576,13 +576,12 @@ func _process(delta: float) -> void:
 		if target.state.carving and target.state.grounded:
 			carve = signf(turn) * weight
 		var side := _bank_exit(ball, flat_vel, right)
-		# Begin the slide farther out, while the bank is small in the frame.
-		# The turn already raises the follow rate as the ball rounds the face.
-		var rate := 1.0 / (EXIT_APPROACH_S if absf(side) > absf(_exit_side) else EXIT_RELEASE_S)
-		_exit_side = move_toward(_exit_side, side, rate * delta)
+		# Begin the slide farther out and ease progressively into and out of the exit lead.
+		var exit_rate := 1.0 / (EXIT_APPROACH_S if absf(side) > absf(_exit_side) else EXIT_RELEASE_S)
+		_exit_side = move_toward(_exit_side, side, exit_rate * delta)
 		var exit_weight := absf(_exit_side) * rolling * _comfort_scale()
 		lead_target += right * (signf(_exit_side) * EXIT_LEAD_M - lead_target.dot(right)) * exit_weight
-		lead_rate += 2.0 * exit_weight
+		lead_rate += 1.2 * exit_weight
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))

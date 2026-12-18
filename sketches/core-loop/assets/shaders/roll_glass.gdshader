@@ -13,25 +13,25 @@ instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
 varying vec4 shoulder_data;
 instance uniform vec4 fittings;
 varying vec4 panel_data;
+varying vec3 shell_pos;
 varying float light_scale;
 varying flat vec3 hub;
 
 void vertex() {
-	// The shell is smooth. Interpolate its light and enamel across the triangles
-	// and keep only the crisp trim edges and rivet masks in the fragment pass.
+	// Interpolate shell coordinates cleanly so stripes, chevrons and rivets stay
+	// razor-sharp across every triangle as the ball rolls over the crown.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	hub = MODELVIEW_MATRIX[3].xyz;
+	shell_pos = VERTEX;
 	vec3 n = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
 	float sun = dot(n, normalize(vec3(-0.67, 0.86, 0.30)));
-	light_scale = 0.76 + 0.25 * n.y + max(0.0, sun) * 0.15;
-	float angle = atan(VERTEX.z, VERTEX.x + VERTEX.y);
+	light_scale = 0.72 + 0.24 * n.y + max(0.0, sun) * 0.22;
 	float load = -dot(n, mat3(VIEW_MATRIX) * pressure_axis);
 	float flow = n.y - n.z * 0.34 + n.x * 0.18;
-	shoulder_data = vec4(sin(2.0 * angle), load, flow, abs(n.x));
-	float rivets = sin((4.0 + fittings.y) * angle);
-	panel_data = vec4(dot(n, normalize(-view_pos.xyz)), sun, roll_seam(VERTEX), rivets);
-	// Sit just proud of the fasteners at the edge of the opening.
-	view_pos.z += 0.095;
+	shoulder_data = vec4(0.0, load, flow, abs(n.x));
+	panel_data = vec4(dot(n, normalize(-view_pos.xyz)), sun, 0.0, 0.0);
+	// Sit proud of the cutaway rim fasteners so depth never z-fights or flickers.
+	view_pos.z += 0.075;
 	POSITION = PROJECTION_MATRIX * view_pos;
 }
 
@@ -49,67 +49,84 @@ float die_cut(vec2 p) {
 
 void fragment() {
 	float facing = clamp(panel_data.x, 0.0, 1.0);
-	float shoulder = 1.0 - smoothstep(0.40, 0.69, facing);
+	// Wider outer shell band so rolling panels clearly climb from dirt contact over the crown.
+	float shoulder = 1.0 - smoothstep(0.45, 0.74, facing);
 	// Continue the front panel across the exposed lining. Only the far wall
 	// receives it, so the pilot, seat and hardware cut a clean silhouette.
 	float lining = 0.0;
-	if (facing > 0.40) {
+	if (facing > 0.42) {
 		float depth = texture(scene_depth, SCREEN_UV).r;
 		vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 		vec3 offset = hit.xyz / max(0.00001, hit.w) - hub;
 		float r2 = dot(offset, offset);
-		lining = smoothstep(0.18, 0.39, dot(offset, normalize(hub)))
-			* smoothstep(0.51, 0.73, r2) * (1.0 - smoothstep(1.04, 1.30, r2));
+		lining = smoothstep(0.16, 0.38, dot(offset, normalize(hub)))
+			* smoothstep(0.49, 0.71, r2) * (1.0 - smoothstep(1.04, 1.30, r2));
 	}
-	float seam = panel_data.z;
+	vec3 sn = normalize(shell_pos);
+	float seam = roll_seam(sn);
+	// Orthonormal basis tied to the rolling seam so bands & rivets never warp or drift.
+	vec3 axis = normalize(vec3(-0.32, 0.92, -0.22));
+	vec3 tangent_a = normalize(cross(axis, vec3(0.0, 0.0, 1.0)));
+	vec3 tangent_b = cross(axis, tangent_a);
+	float u_ang = atan(dot(sn, tangent_b), dot(sn, tangent_a));
+	float stripe_wave = sin(2.0 * u_ang);
 	float aa = max(fwidth(seam), 0.012);
+	float ang_aa = max(fwidth(stripe_wave), 0.024);
 	float panel = smoothstep(-aa, aa, seam);
-	float band = 0.034 + 0.016 * fittings.x;
+	float band = 0.044 + 0.018 * fittings.x;
 	float lip = 1.0 - smoothstep(band - aa, band + aa, abs(seam));
-	float trim = 1.0 - smoothstep(0.024 - aa, 0.024 + aa, abs(seam + band + 0.024));
-	float cut = 1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(seam - 0.15));
+	float trim = 1.0 - smoothstep(0.026 - aa, 0.026 + aa, abs(seam + band + 0.026));
+	float cut = 1.0 - smoothstep(0.020 - aa, 0.020 + aa, abs(seam - 0.16));
 	float rail = max(lip, trim);
 
-	// The warm half has one broad enamel key. Its two edges traverse the
-	// shoulders together, from the contact patch up and over the crown.
-	vec3 petrol = vec3(0.008, 0.019, 0.029);
-	float key = seam - 0.10 * shoulder_data.x;
-	float toe = smoothstep(0.36 - aa, 0.36 + aa, key);
-	vec3 shell = mix(vec3(0.98, 0.44, 0.055), vec3(1.0, 0.85, 0.55), toe);
-	vec3 paint = mix(petrol, shell, panel);
-	paint = mix(paint, enamel.rgb, 1.0 - smoothstep(0.068 - aa, 0.068 + aa, abs(seam + 0.19)));
-	paint = mix(paint, petrol, trim);
-	vec3 brass = mix(vec3(1.0, 0.77, 0.37), vec3(1.0, 1.0, 0.92), fittings.z);
+	// Bold two-tone industrial shell: deep slate-petrol vs rich oxide orange, broken by
+	// four perpendicular racing meridian panels & a warm cream-brass equatorial band so
+	// forward/lateral spin reads instantaneously from contact patch up over the crown.
+	vec3 petrol = vec3(0.032, 0.075, 0.115);
+	vec3 oxide = vec3(0.95, 0.34, 0.045);
+	vec3 cream = vec3(0.98, 0.86, 0.58);
+	float meridian = 1.0 - smoothstep(0.24 - ang_aa, 0.24 + ang_aa, abs(stripe_wave));
+	float meridian_edge = 1.0 - smoothstep(0.32 - ang_aa, 0.32 + ang_aa, abs(stripe_wave));
+	float crown_belt = 1.0 - smoothstep(0.11 - aa, 0.11 + aa, abs(seam - 0.44));
+	vec3 warm_half = mix(oxide, petrol, meridian * 0.86);
+	warm_half = mix(warm_half, cream, max(0.0, meridian_edge - meridian) * 0.90);
+	warm_half = mix(warm_half, cream, crown_belt * 0.92);
+	vec3 dark_half = mix(petrol, oxide, meridian * 0.82);
+	dark_half = mix(dark_half, cream, max(0.0, meridian_edge - meridian) * 0.68);
+	vec3 paint = mix(dark_half, warm_half, panel);
+	paint = mix(paint, enamel.rgb, 1.0 - smoothstep(0.056 - aa, 0.056 + aa, abs(seam + 0.21)));
+	paint = mix(paint, petrol * 0.45, trim);
+	vec3 brass = mix(vec3(1.0, 0.78, 0.34), vec3(1.0, 1.0, 0.92), fittings.z);
 	paint = mix(paint, mix(brass, vec3(1.0, 0.31, 0.07), fittings.w), lip);
-	paint = mix(paint, petrol, cut * 0.92);
-	// Rivets cross the rotating rim with the fitted hardware, clear of the pilot.
-	if (fittings.y > 0.0 && abs(seam - 0.23) < 0.10) {
-		float rivet = length(vec2((seam - 0.23) * 13.0, panel_data.w * 2.7));
-		paint = mix(paint, petrol, shoulder * (1.0 - smoothstep(0.83, 1.0, rivet)));
+	paint = mix(paint, petrol * 0.45, cut * 0.92);
+	// Crisp rivets along the rotating collar, evenly spaced around the seam normal.
+	if (fittings.y > 0.0 && abs(seam - 0.25) < 0.09) {
+		float rivet = length(vec2((seam - 0.25) * 14.0, sin((6.0 + fittings.y) * u_ang) * 2.5));
+		paint = mix(paint, petrol * 0.4, shoulder * (1.0 - smoothstep(0.83, 1.0, rivet)));
 		paint = mix(paint, brass, shoulder * (1.0 - smoothstep(0.43, 0.63, rivet)));
 	}
 	if (stamp >= 0 && abs(seam + 0.36) < 0.21 && shoulder > 0.0) {
-		vec2 p = vec2(shoulder_data.x * 2.75, (seam + 0.36) * 5.4);
+		vec2 p = vec2(stripe_wave * 2.45, (seam + 0.36) * 5.4);
 		float edge = max(die_cut(p), length(p) - 0.98);
 		float cutout = 1.0 - smoothstep(-0.13, 0.13, edge);
-		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.32), shoulder * cutout);
+		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.28), shoulder * cutout);
 	}
-	// The light rides the outside of the cage. Impact loads the downhill
-	// shoulder as the existing suspension compresses the entire mount.
+	// Slipstream glint & landing-load brass accent ride the shell shoulders.
 	float sweep = shoulder_data.z + 2.75 * airflow.y - 1.28;
 	float wind = (1.0 - smoothstep(0.025, 0.16, abs(sweep))) + 0.56 * (1.0 - smoothstep(0.0, 0.07, abs(sweep - 0.25)));
 	float glint = wind * airflow.x * smoothstep(0.46, 0.80, shoulder_data.w);
 	float pressure = smoothstep(0.36, 0.85, shoulder_data.y) * (airflow.z + 0.40 * airflow.w);
-	paint = mix(paint, brass, shoulder * min(0.82, pressure));
-	paint = mix(paint, vec3(0.94, 1.0, 1.0), shoulder * glint * 0.86);
+	paint = mix(paint, brass, shoulder * min(0.75, pressure));
+	paint = mix(paint, vec3(0.94, 1.0, 1.0), shoulder * glint * 0.72);
 	float sun = max(0.0, panel_data.y);
-	float fresnel = 1.0 - smoothstep(0.0, 0.36, facing);
-	vec3 sky = vec3(0.92, 0.99, 0.95);
+	// Keep the Fresnel sky kiss tight so bold orange/petrol contrast holds all the way to the rim.
+	float fresnel = pow(1.0 - smoothstep(0.0, 0.34, facing), 1.5);
+	vec3 sky = vec3(0.90, 0.97, 0.96);
 	paint *= light_scale;
-	paint = mix(paint, sky, fresnel * (0.39 + 0.55 * sun));
-	ALBEDO = mix(paint, sky, 0.82 * smoothstep(0.98, 1.0, sun));
-	float glaze = mix(0.86, 0.76, panel) + toe * 0.10;
-	float rim = shoulder * min(0.96, glaze + fresnel * 0.16 + rail * 0.20);
-	float pane = lining * (0.64 + rail * 0.25);
+	paint = mix(paint, sky, fresnel * (0.20 + 0.28 * sun));
+	ALBEDO = mix(paint, sky, 0.70 * smoothstep(0.96, 1.0, sun));
+	float glaze = mix(0.92, 0.86, panel) + max(meridian, crown_belt) * 0.06;
+	float rim = shoulder * min(0.98, glaze + fresnel * 0.10 + rail * 0.16);
+	float pane = lining * (0.72 + rail * 0.22);
 	ALPHA = strength * max(rim, pane);
 }
