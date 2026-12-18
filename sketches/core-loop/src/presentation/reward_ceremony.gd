@@ -412,13 +412,32 @@ func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 		title = maker.bonus_name
 		body = maker.text
 		stamp = String(maker.name).to_upper() + " SET"
+	var tally := tally_line(ctx.run if ctx != null else null, _stage_count()) if in_ceremony and _is_crest(find) else ""
 	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp, "rarity": rarity,
-		"crest": in_ceremony and _is_crest(find), "milestone": milestone,
+		"crest": in_ceremony and _is_crest(find), "tally": tally, "milestone": milestone,
 		"icon": icon_of(find["part"]), "element_icon": "el_" + element if element != "" else "",
 		"tint": RewardGates.rarity_color(rarity), "heart": row["heart"] if rarity == "relic" else false,
 		"partner_icon": icon_of(find["partner"]) if String(find["partner"]) != "" else "", "link": find["link"],
 		"class_color": _class_color(), "start_ms": start, "in_s": row["in_s"], "hold_s": row["hold_s"], "out_s": row["out_s"],
 		"snap_s": row["snap_s"], "seed": absi(String(find["part"]).hash()), "ceremony": in_ceremony, "find": find}
+
+
+static func tally_line(run, stage_total := 0) -> String:
+	if run == null:
+		return ""
+	var secs := int(maxf(0.0, float(run.run_time)))
+	var stage_num := int(run.stage)
+	var stage_text := "STAGES %d/%d" % [stage_num, stage_total] if stage_total > 0 else "STAGE %d" % stage_num
+	var parts_n := (run.parts as Array).size()
+	var part_word := "PART" if parts_n == 1 else "PARTS"
+	return "%d:%02d  ·  %s  ·  %d CLOCKED OUT  ·  %d %s  ·  %d SCRAP" % [
+		secs / 60, secs % 60, stage_text, int(run.kills), parts_n, part_word, int(run.scrap)]
+
+
+func _stage_count() -> int:
+	if ctx != null and ctx.get("stages") != null and ctx.stages.has_method("count"):
+		return int(ctx.stages.count())
+	return 0
 
 
 static func snap_cadence_ms() -> int:
