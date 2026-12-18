@@ -16,7 +16,7 @@ const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_WORD := "DRIVE"
-const DRIVE_KEY := 26.0
+const DRIVE_KEY := 30.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
@@ -353,13 +353,13 @@ func _draw() -> void:
 
 
 func _draw_drive(at: Vector2, parts: Array) -> void:
-	var alpha := 0.8 * (1.0 - smoothstep(0.25, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01)))
+	var alpha := 1.0 - smoothstep(0.25, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01))
 	var width: float = parts.back().cluster.x
 	var end := at.x + row_width(parts)
 	var x := at.x + width + 6.0
-	var tab := Rect2(x, at.y - 16.0, end - x, 32.0)
-	UiDraw.pill(self, tab, Color(Palette.CHARCOAL, 0.86), Color(Palette.COPPER, 0.6), alpha)
-	UiDraw.text(self, x + 7.0, at.y, DRIVE_WORD, UiTokens.CAPTION, Color(Palette.LEDGER_CREAM, alpha))
+	var tab := Rect2(x, at.y - 18.0, end - x, 36.0)
+	UiDraw.pill(self, tab, Color(Palette.CHARCOAL, 0.94), Color(Palette.COPPER, 0.85), alpha)
+	UiDraw.text(self, x + 8.0, at.y, DRIVE_WORD, UiTokens.CAPTION, Color(Palette.LEDGER_CREAM, alpha))
 	for i in 2:
 		var tip := Vector2(end - 7.0 - i * 7.0, at.y)
 		draw_polyline(PackedVector2Array([tip + Vector2(-5, -7), tip, tip + Vector2(-5, 7)]), Color(Palette.SODIUM, alpha), 3.0, true)
@@ -369,9 +369,9 @@ func _draw_drive(at: Vector2, parts: Array) -> void:
 		var height := width if parts.size() == 2 else DRIVE_KEY
 		var lit_cap: bool = key.down
 		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
-			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
+			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, 0.95 * alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
 		if lit_cap:
-			draw_line(centre + Vector2(-5, 9), centre + Vector2(5, 9), Color(Palette.CHARCOAL, alpha), 2.0)
+			draw_line(centre + Vector2(-6, 10), centre + Vector2(6, 10), Color(Palette.CHARCOAL, alpha), 2.5)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

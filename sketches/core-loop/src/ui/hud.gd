@@ -533,7 +533,7 @@ func setup(game_ref) -> void:
 	instruments.add_child(_speed)
 	_health = Gauge.new("res_health", HEALTH_BAR, true)
 	instruments.add_child(_health)
-	_armor = Gauge.new("res_mass", ARMOR_BAR, true, "")
+	_armor = Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)
 	instruments.add_child(_armor)
 	_armor.visible = false
 	_cogs = CogChip.new()

@@ -139,8 +139,8 @@ func _draw() -> void:
 	var x := plate.position.x + SIDE
 	var badge := Vector2(x + ICON * 0.5, mid)
 	var ink := UiTokens.lift_contrast(color, UiTokens.INK, 4.5, Palette.LEDGER_CREAM)
-	UiDraw.pill(self, plate.grow(-1.5), Color(0.06, 0.09, 0.11, 0.78), Color(Palette.COPPER, 0.55))
-	draw_line(plate.position + Vector2(14, 2), Vector2(plate.end.x - 14, 2), Color(Palette.SODIUM, 0.45), 1.2)
+	UiDraw.pill(self, plate.grow(-1.5), Color("121e26"), Palette.COPPER)
+	draw_line(plate.position + Vector2(13, 2), Vector2(plate.end.x - 13, 2), Palette.SODIUM, 2.0)
 	UiDraw.badge_circle(self, badge, ICON * 0.5, Color("09141c"), ink)
 	var icon_rect := Rect2(badge - Vector2.ONE * ICON * 0.5, Vector2.ONE * ICON)
 	if done != "":
@@ -185,10 +185,10 @@ func _draw_detour(plate: Rect2) -> void:
 	var badge := Vector2(x + DETOUR_ICON * 0.5, mid)
 	var tab := PackedVector2Array([Vector2(left + 17, plate.position.y), Vector2(plate.end.x - 7, plate.position.y),
 		Vector2(plate.end.x, mid), Vector2(plate.end.x - 7, plate.end.y), Vector2(left + 17, plate.end.y), Vector2(left, mid)])
-	draw_colored_polygon(tab, Color(0.06, 0.09, 0.11, 0.72))
+	draw_colored_polygon(tab, UiTokens.hand_fill(UiTokens.Hand.OLD_WORKS))
 	tab.append(tab[0])
-	draw_polyline(tab, UiDraw.OUTLINE, 2.2, true)
-	draw_polyline(tab, Color(Palette.COPPER, 0.42), 1.2, true)
+	draw_polyline(tab, UiDraw.OUTLINE, 3.0, true)
+	draw_polyline(tab, UiTokens.hand_edge(UiTokens.Hand.OLD_WORKS), 1.5, true)
 	var diamond := PackedVector2Array([badge + Vector2.UP * 16, badge + Vector2.RIGHT * 16,
 		badge + Vector2.DOWN * 16, badge + Vector2.LEFT * 16, badge + Vector2.UP * 16])
 	draw_colored_polygon(diamond, Color("0b151d"))
