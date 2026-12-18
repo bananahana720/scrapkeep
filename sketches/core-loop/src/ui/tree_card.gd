@@ -109,8 +109,13 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		_skip_prompt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_skip_prompt.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 	if not _art.is_empty():
+		var empty := StyleBoxEmpty.new()
+		add_theme_stylebox_override("normal", empty)
+		add_theme_stylebox_override("hover", empty)
+		add_theme_stylebox_override("pressed", empty)
+		add_theme_stylebox_override("focus", empty)
+		add_theme_stylebox_override("disabled", empty)
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
-		_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -255,9 +260,12 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not _art.is_empty():
-		KitArt.draw_face(self, _art, node, _comparisons, key, has_focus() or _taken, _lift)
+		var lit := has_focus() or _taken
+		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift)
 		if _glint > 0.0:
+			draw_set_transform_matrix(KitArt.focus_transform(lit, _lift))
 			KitArt.glint(self, _art, _glint)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
 	var rm := UiTokens.reduced_motion
 	var focused := (is_hovered() or has_focus()) and not disabled

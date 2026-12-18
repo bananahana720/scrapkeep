@@ -28,7 +28,7 @@ const PART_ICON := 26.0
 const TAKEN_TOAST := "%s taken"
 
 var depth := 0
-var _veil: ColorRect
+var _veil: Control
 var _column: VBoxContainer
 var _arrival := KitArrival.new()
 var _dealing: Array = []
@@ -50,12 +50,44 @@ var _generation := 0
 var _transfer := KitTransfer.new()
 
 
+class _Backdrop:
+	extends Control
+
+	var anchor := Vector2.ZERO
+	var glow_tex: Texture2D = null
+
+	func _draw() -> void:
+		# Warm workshop shade letting the sunlit canyon read through around the edges.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.075, 0.085, 0.78))
+		var focus := size * Vector2(0.5, 0.50)
+		var base_at := anchor if anchor != Vector2.ZERO else size * Vector2(0.5, 0.78)
+		if glow_tex != null:
+			var wide := Vector2(size.x * 0.94, size.y * 0.98)
+			draw_texture_rect(glow_tex, Rect2(focus - wide * 0.5, wide), false, Color(Palette.SODIUM, 0.28))
+			var low := Vector2(size.x * 0.54, size.y * 0.6)
+			draw_texture_rect(glow_tex, Rect2(base_at - low * 0.5, low), false, Color(Palette.COPPER, 0.22))
+		# Subtle drafting rings behind the seal and cards anchor the choice inside a composed workshop bench.
+		var r := minf(size.x, size.y) * 0.45
+		draw_arc(focus, r, 0.0, TAU, 72, Color(Palette.SODIUM, 0.16), 2.0, true)
+		draw_arc(focus, r * 0.78, 0.0, TAU, 64, Color(Palette.COPPER, 0.14), 1.5, true)
+		for i in 12:
+			var a := TAU * i / 12.0 + 0.12
+			draw_line(focus + Vector2.from_angle(a) * r * 0.94, focus + Vector2.from_angle(a) * r * 1.06, Color(Palette.SODIUM, 0.18), 1.5, true)
+		# Soft vertical anchor shaft linking the ball spot below to the composed reward stage.
+		var shaft_w := 68.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(base_at.x - shaft_w, base_at.y),
+			Vector2(base_at.x + shaft_w, base_at.y),
+			Vector2(focus.x + shaft_w * 2.2, focus.y),
+			Vector2(focus.x - shaft_w * 2.2, focus.y),
+		]), Color(Palette.SODIUM, 0.12))
+
+
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	_veil = ColorRect.new()
-	_veil.color = Color("10191dde")
+	_veil = _Backdrop.new()
 	_veil.modulate.a = 0.0
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +95,7 @@ func _init() -> void:
 	_column = VBoxContainer.new()
 	_column.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_column.alignment = BoxContainer.ALIGNMENT_CENTER
-	_column.add_theme_constant_override("separation", 24)
+	_column.add_theme_constant_override("separation", UiTokens.GAP_XXL)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
 	_column.add_child(_arrival)
@@ -369,6 +401,10 @@ func _play_in(list: Array) -> void:
 	var host := get_parent()
 	_dealing = list
 	_arrival.launch(host.game.player if host != null and host.get("game") != null else null)
+	if _veil is _Backdrop:
+		_veil.anchor = _arrival.origin
+		_veil.glow_tex = load("res://assets/ui/kit_glow.svg")
+		_veil.queue_redraw()
 	set_process_input(_arrival.opening())
 	_deal(0.0)
 
@@ -386,12 +422,15 @@ func _finish_deal() -> void:
 
 func _deal(delta: float) -> void:
 	_arrival.advance(delta)
-	_veil.modulate.a = lerpf(0.23, 1.0, smoothstep(0.0, KitArrival.SPLIT, _arrival.elapsed))
+	_veil.modulate.a = lerpf(0.28, 1.0, smoothstep(0.0, KitArrival.SPLIT, _arrival.elapsed))
 	var t := _arrival.spread()
 	_foot.modulate.a = smoothstep(0.28, 1.0, t)
 	for i in _dealing.size():
 		var card: Control = _dealing[i]
-		card.modulate.a = smoothstep(0.0, 0.42, t)
+		# Stagger reveal slightly so cards fan out in crisp sequence while staying anchored on the seam.
+		var delay := float(i) * 0.14
+		var local_t := clampf((t - delay) / maxf(0.1, 1.0 - delay), 0.0, 1.0)
+		card.modulate.a = smoothstep(0.0, 0.42, local_t)
 		if t <= 0.0 or t >= 1.0:
 			card.pivot_offset = card.custom_minimum_size * 0.5
 			card.scale = Vector2.ONE
@@ -399,7 +438,7 @@ func _deal(delta: float) -> void:
 			continue
 		var hinge := (0.5 * (_dealing.size() - 1) - i) * (card.size.x + CARD_GAP)
 		card.pivot_offset = card.size * 0.5 + Vector2.RIGHT * hinge
-		var spread := 1.0 - pow(1.0 - t, 3.0) + 0.055 * sin(t * PI)
+		var spread := 1.0 - pow(1.0 - local_t, 3.0) + 0.06 * sin(local_t * PI)
 		card.scale = Vector2(0.12, 0.32).lerp(Vector2.ONE, spread)
 		card.rotation = signf(hinge) * 0.13 * (1.0 - spread)
 	if not _arrival.opening():
@@ -407,12 +446,27 @@ func _deal(delta: float) -> void:
 		set_process_input(false)
 
 
+func _ball_screen() -> Vector2:
+	var host := get_parent()
+	if host != null and host.get("game") != null:
+		var view := get_viewport()
+		var camera := view.get_camera_3d() if view != null else null
+		var player = host.game.player
+		if player != null and camera != null:
+			var ball: Vector3 = player.shown_position()
+			if not camera.is_position_behind(ball):
+				var point := camera.unproject_position(ball)
+				if view.get_visible_rect().has_point(point):
+					return point
+	return _arrival.origin
+
+
 func _send_to_bar(card: Control) -> void:
 	var hud = _hud()
 	var destination := Rect2()
 	if hud != null and hud.ability_bar != null:
 		destination = hud.ability_bar.socket_on_screen(String(card.node.get("key", "")))
-	var duration := _transfer.launch(card, card.emblem(), destination, _arrival.origin)
+	var duration := _transfer.launch(card, card.emblem(), destination, _ball_screen())
 	_tween.tween_method(_transfer.advance, 0.0, 1.0, duration)
 
 

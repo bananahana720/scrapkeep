@@ -32,7 +32,7 @@ static func label(key: String) -> String:
 	return LABELS.get(key, key.trim_prefix("key_").trim_prefix("pad_").to_upper())
 
 
-const LETTER := 0.58
+const LETTER := 0.68
 const ROOM := 5.0
 const MIN_H := UiTokens.CAPTION + ROOM
 

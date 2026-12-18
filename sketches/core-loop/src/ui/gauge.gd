@@ -8,9 +8,10 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const VITALS := preload("res://assets/ui/hud_vitals.svg")
-const ICON := 38.0
-const BAR_H := 24.0
-const FONT := UiTokens.LABEL
+const ICON := 42.0
+const BAR_H := 30.0
+const FONT := UiTokens.HEADING
+const ARMOR_FONT := UiTokens.LABEL
 const GAP := 2.0
 const PULSE_HZ := 1.0
 const TICKS := 4
@@ -171,11 +172,13 @@ func _draw() -> void:
 	var beat := 0.5 + 0.5 * cos(_clock * TAU * PULSE_HZ) if warn and not UiTokens.reduced_motion else 0.0
 	var edge := warn_color.lerp(Palette.LEDGER_CREAM, 0.6 * beat) if warn else RIM
 	var x := PLATE_PAD_X + ICON + GAP
-	var height := BAR_H if heart else BAR_H - 5.0
+	var height := BAR_H if heart else BAR_H - 8.0
 	var bar := Rect2(x, mid - height * 0.5, bar_width, height)
-	var casing := Rect2(ICON * 0.5, bar.position.y - 4.0, size.x - ICON * 0.5 - 1.0, height + 8.0)
-	_plate.border_color = edge
-	draw_style_box(_plate, casing.grow(1.0))
+	var casing := Rect2(ICON * 0.5, bar.position.y - 2.0, size.x - ICON * 0.5 - 1.0, height + 4.0)
+	_plate.border_color = edge if warn else Color(RIM, 0.55)
+	_plate.set_border_width_all(2 if warn else 1)
+	_plate.shadow_size = 1
+	draw_style_box(_plate, casing)
 	if bar_width > 0.0 and fraction >= 0.0:
 		_draw_track(bar, fill)
 		if cap < 1.0:
@@ -187,9 +190,10 @@ func _draw() -> void:
 			var cx := bar.get_center().x - UiDraw.width(caption, CAPTION_FONT) * 0.5 if label == "" else x + GAP
 			UiDraw.text(self, cx, mid, caption, CAPTION_FONT, color)
 	if label != "":
-		var word_w := UiDraw.width(label, FONT, true)
+		var fs := FONT if heart else ARMOR_FONT
+		var word_w := UiDraw.width(label, fs, true)
 		var left := x + maxf(0.0, bar_width * cap - word_w) * (0.5 if caption == "" else 1.0)
-		UiDraw.text(self, left, mid, label, FONT, color, true)
+		UiDraw.text(self, left, mid, label, fs, color, true)
 	var at := Vector2(ICON * 0.5 + 1.0, mid)
 	if heart or icon_id == "res_mass":
 		var tile := float(VITALS.get_height())
