@@ -751,11 +751,12 @@ func _pose() -> void:
 		elif phase == Phase.WARN:
 			rise = smoothstep(0.0, 0.8, _warn_progress())
 			swing = clampf(1.0 - (warn_seconds - _t) / DOWNSWING, 0.0, 1.0)
-			press = swing * swing
-			rock = rise * (1.0 - smoothstep(0.0, 1.0, swing))
-			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * swing
+			var ease_swing := smoothstep(0.0, 0.92, swing)
+			press = ease_swing * ease_swing
+			rock = rise * (1.0 - ease_swing)
+			gaze = smoothstep(0.0, 0.32, rise) - 1.46 * smoothstep(0.52, 1.0, rise) - 0.54 * ease_swing
 			lift = lerpf(PAD_RISE * rise, PAD_PLANT, press)
-			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, smoothstep(0.0, 1.0, swing))
+			pitch = lerpf(REAR_ANGLE * rise, SLAM_PITCH, ease_swing)
 		elif phase == Phase.LIVE:
 			press = 1.0
 			gaze = -1.0
