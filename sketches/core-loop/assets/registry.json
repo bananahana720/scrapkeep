@@ -42020,6 +42020,39 @@
    }
   },
   {
+   "id": "overtime_bell",
+   "path": "res://assets/models/world_one/overtime_bell.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/overtime.gd",
+   "provenance": {
+    "recipe": "tools/blender/overtime_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "overtime_pot",
+   "path": "res://assets/models/world_one/overtime_pot.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/overtime.gd",
+   "provenance": {
+    "recipe": "tools/blender/overtime_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "overtime_sluice_wheel",
+   "path": "res://assets/models/world_one/overtime_sluice_wheel.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/overtime.gd",
+   "provenance": {
+    "recipe": "tools/blender/overtime_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
    "id": "patch_husk_sticker",
    "path": "res://assets/models/world_one/patch_husk_sticker.glb",
    "class": "prop",
@@ -46080,6 +46113,9 @@
   "outfit_rivet_hood",
   "outfit_tally_eyeshade",
   "outfit_tarn_steady_cap",
+  "overtime_bell",
+  "overtime_pot",
+  "overtime_sluice_wheel",
   "oxidized_iron_detail.png",
   "panel_bracket",
   "panel_bumper",

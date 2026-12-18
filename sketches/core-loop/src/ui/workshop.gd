@@ -34,6 +34,8 @@ var pick
 var brief: ColorRect
 var _brief_line: Label
 var counter
+var _counter_scrim: ColorRect
+var _scrim_tween: Tween
 var bubble
 var _bubble_hid := false
 var _pick_quiet := false
@@ -109,6 +111,14 @@ func setup(game_ref) -> void:
 	talk.visible = false
 	talk.pressed.connect(say_next)
 	add_child(talk)
+	_counter_scrim = ColorRect.new()
+	_counter_scrim.name = "CounterScrim"
+	_counter_scrim.color = Color(0.04, 0.06, 0.09, 0.56)
+	_counter_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_counter_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_counter_scrim.modulate.a = 0.0
+	_counter_scrim.visible = false
+	add_child(_counter_scrim)
 	counter = ShopCounter.new()
 	add_child(counter)
 	counter.setup(game)
@@ -290,6 +300,7 @@ func open_counter() -> void:
 	var size := screen_size()
 	counter.position.y = size.y * COUNTER_Y
 	counter.open(s, size.x * COUNTER_X)
+	_fade_scrim(true)
 	if game.flow.in_play() and not game.player.frozen():
 		game.player.set_frozen(true)
 		_ball_parked = true
@@ -302,6 +313,7 @@ func close_counter() -> void:
 	if not counter.is_open():
 		return
 	counter.close()
+	_fade_scrim(false)
 	bubble.sticky = false
 	_release_ball()
 	_apply_hold()
@@ -312,9 +324,30 @@ func close_all() -> void:
 		pick.close()
 	if counter.is_open():
 		counter.close()
+	_fade_scrim(false)
 	bubble.sticky = false
 	_release_ball()
 	_apply_hold()
+
+
+func _fade_scrim(show: bool) -> void:
+	if _counter_scrim == null:
+		return
+	if _scrim_tween != null:
+		_scrim_tween.kill()
+	if UiTokens.reduced_motion:
+		_counter_scrim.modulate.a = 1.0 if show else 0.0
+		_counter_scrim.visible = show
+		return
+	if show:
+		_counter_scrim.visible = true
+	_scrim_tween = create_tween()
+	_scrim_tween.tween_property(_counter_scrim, "modulate:a", 1.0 if show else 0.0,
+		ShopCounter.FADE_IN if show else ShopCounter.FADE_OUT)
+	if not show:
+		_scrim_tween.tween_callback(func():
+			if _counter_scrim != null and not counter.is_open():
+				_counter_scrim.visible = false)
 
 
 func _release_ball() -> void:

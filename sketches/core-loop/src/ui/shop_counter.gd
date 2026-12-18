@@ -22,6 +22,7 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
 
 
 signal acted(fact: String, record: Dictionary)
@@ -271,10 +272,12 @@ func _build_buy() -> void:
 	var shelf := _row()
 	for offer in shop.shelf_offers():
 		var state := "sold" if offer["sold"] else ("ok" if offer["affordable"] else "poor")
-		_tile(shelf, {"kind": "shelf", "name": offer["name"], "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
+		var rec := {"kind": "shelf", "name": offer["name"], "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
 			"rarity": offer["rarity"], "element_icon": offer["element_icon"], "trigger_icon": offer["trigger_icon"],
 			"price": offer["price"], "state": state, "text": offer.get("text", ""),
-			"set_held": offer.get("set_held", 0), "set_pieces": offer.get("set_pieces", 0)}, SHELF_TILE)
+			"set_held": offer.get("set_held", 0), "set_pieces": offer.get("set_pieces", 0)}
+		_attach_set_info(rec, String(offer["part_id"]))
+		_tile(shelf, rec, SHELF_TILE)
 	var cost: int = shop.reroll_price()
 	_tile(shelf, {"kind": "reroll", "name": "New offers", "price": cost,
 		"state": "spent" if shop.rerolls_left <= 0 else ("ok" if game.run.cogs >= cost else "poor")}, ACTION_TILE)
@@ -292,6 +295,7 @@ func _build_buy() -> void:
 		rec["needs_class"] = top["needs_class"]
 		rec["heft_class"] = top["heft_class"]
 		rec["classes"] = RunState.HEFT_CLASS_AT.size()
+		_attach_set_info(rec, String(top["part_id"]))
 		_tile(lower, rec, HOOK_TILE)
 	var slots := {}
 	for s in (game.player.abilities.slots() if game.player != null else []):
@@ -426,6 +430,22 @@ func _row() -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows.add_child(row)
 	return row
+
+
+func _attach_set_info(rec: Dictionary, part_id: String) -> void:
+	if part_id == "" or game == null or game.run == null:
+		return
+	var maker := MakerSets.maker_of(part_id)
+	if maker == "" or not MakerSets.SETS.has(maker):
+		return
+	var counts: Dictionary = game.build.maker_counts() if game.build != null and game.build.has_method("maker_counts") else MakerSets.counts(game.run.parts)
+	var held := int(counts.get(maker, 0))
+	var pieces := int(MakerSets.SETS[maker]["pieces"])
+	if int(rec.get("set_pieces", 0)) <= 0:
+		rec["set_held"] = held
+		rec["set_pieces"] = pieces
+	rec["maker_name"] = String(MakerSets.SETS[maker]["name"])
+	rec["completes_synergy"] = Parts.completed_by(part_id, game.run.parts) != "" or (held + 1 == pieces and not (part_id in game.run.parts))
 
 
 func _tile(row: HBoxContainer, rec: Dictionary, tile_size: Vector2) -> void:
@@ -623,8 +643,24 @@ func _draw() -> void:
 		var dw := maxf(_detail.size.x, WIDTH - PAD * 2.0 - 12.0)
 		var dp := _box.position + _detail.position
 		if _detail.position.y > 0.0 and dh > 4.0:
+			var accent := Palette.COPPER
+			var completes := false
+			var at := _focus_place()
+			if at.x >= 0:
+				var ctrl = _grid()[at.x][at.y]
+				if ctrl is ShopTile:
+					var rk := String(ctrl.rec.get("rarity", ""))
+					if ShopTile.RARITY.has(rk):
+						accent = ShopTile.RARITY[rk]["color"]
+					completes = bool(ctrl.rec.get("completes_synergy", false))
 			var dr := Rect2(dp - Vector2(6.0, 5.0), Vector2(dw + 12.0, dh + 10.0))
-			UiDraw.pill(self, dr, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.28), Color(Palette.COPPER, 0.85))
+			UiDraw.pill(self, dr, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.32), Color(Palette.AMBER if completes else accent, 0.92))
+			draw_rect(Rect2(dr.position + Vector2(3.0, 3.0), Vector2(4.0, dr.size.y - 6.0)), Palette.AMBER if completes else accent)
+	for f in _faces:
+		var btn: Button = _faces[f]
+		if btn != null and btn.is_visible_in_tree() and btn.button_pressed:
+			var br := Rect2(_box.position + _wallet.position + btn.position, btn.size)
+			draw_rect(Rect2(br.position.x + 6.0, br.end.y - 3.0, br.size.x - 12.0, 3.0), Palette.AMBER)
 
 
 static func _face_plate(state: String, serial: int) -> StyleBox:
