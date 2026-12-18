@@ -47,7 +47,6 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 	if world != null:
 		rig._effects = world.get_node_or_null("PresentationFx")
 		rig._vanes = world.get_node_or_null("Presentation/PanelFx/InductionVanes")
-		events.near_miss.connect(rig._clear_ring)
 	var upper := _blade(true)
 	var lower := _blade(false)
 	var rakes := _rake_mesh()
@@ -90,7 +89,7 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 
 
 static func _strut() -> ArrayMesh:
-	return Forge.strut_mesh(Forge.RED, Forge.GOLD, Forge.BONE, 1.05)
+	return Forge.strut_mesh(Forge.EMBER, Forge.GOLD, Forge.BONE, 1.05)
 
 
 func plant(at: Vector3, normal: Vector3, strength: float) -> void:
@@ -113,7 +112,7 @@ static func _blade(upper: bool) -> ArrayMesh:
 			forge.boss(Vector3(0, 0, face * 0.194), Vector3(0.128, 0.128, face * 0.023), Forge.GOLD, 10)
 			forge.boss(Vector3(0, 0, face * 0.219), Vector3(0.081, 0.081, face * 0.024), Forge.INK, 6)
 			forge.boss(Vector3(0, 0, face * 0.244), Vector3(0.05, 0.05, face * 0.015), Forge.BONE, 6)
-	return forge.finish(true, 0.44, 0.40, 0.58)
+	return forge.finish(true, 0.14, 0.44, 0.92)
 
 
 static func _inlay(forge: Forge, sign_y: float, plane: float, face: float) -> void:
@@ -233,22 +232,6 @@ func _land(id: String, _at: Vector3, hits: int, _damage: float) -> void:
 		_strike(Stroke.FINISH)
 		if hits > 0:
 			_flash()
-
-
-func _clear_ring(_kind: String, at: Vector3) -> void:
-	if not is_instance_valid(_effects):
-		return
-	# The near-miss chevron already flies high. Keep its ring above the ears too.
-	for cue in _effects.get_children():
-		if not (cue is MeshInstance3D and cue.visible and cue.mesh is TorusMesh and cue.global_position.is_equal_approx(at)):
-			continue
-		var tint = cue.get_instance_shader_parameter(&"tint")
-		if tint == null:
-			var material := cue.material_override as ShaderMaterial
-			if material != null:
-				tint = material.get_shader_parameter("tint")
-		if tint is Color and (tint as Color).is_equal_approx(Palette.AMBER):
-			cue.global_position += Vector3.UP * 1.85
 
 
 static func _connect_link(link: Node3D, end: Vector3) -> void:

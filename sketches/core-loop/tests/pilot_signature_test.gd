@@ -471,7 +471,7 @@ func _check_contacts() -> void:
 	var ring := effects.glyph("near_miss", at, 1.0, 4.0, 0.3, Vector3.UP, "ring")
 	var unrelated := effects.glyph("slammed", at, 1.0, 2.0, 0.3, Vector3.UP, "ring", Color.BLUE)
 	events.near_miss.emit("test", at)
-	_t.check("only the near miss arches above the pilot", ring.node.global_position.y > at.y + 1.5 and unrelated.node.global_position == at)
+	_t.check("near miss ring stays anchored around ball", absf(ring.node.global_position.y - at.y) < 0.05 and unrelated.node.global_position == at)
 	effects.end_glyph(ring, ring.node.global_position)
 	effects.end_glyph(unrelated, at)
 	var other := at + Vector3.LEFT * 4.0

@@ -84,15 +84,16 @@ func finish(shaded := false, metallic := 0.28, roughness := 0.46, rim := 0.50) -
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if shaded:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		material.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-		material.metallic = metallic
-		material.roughness = roughness
+		material.metallic = minf(metallic, 0.16)
+		material.roughness = maxf(roughness, 0.44)
 		material.rim_enabled = true
-		material.rim = rim
-		material.rim_tint = 0.35
+		material.rim = maxf(rim, 0.88)
+		material.rim_tint = 0.45
 		material.backlight_enabled = true
-		material.backlight = Color(0.55, 0.52, 0.50)
+		material.backlight = Color(1.0, 0.94, 0.86)
+		material.albedo_color = Color(1.18, 1.16, 1.12)
 		_tool.generate_normals()
 	else:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

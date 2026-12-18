@@ -64,7 +64,7 @@ static func _ruff() -> ArrayMesh:
 			Vector4(0.055 * side, 0.011, 0.224, 0.001)], Forge.INK, 0.012)
 	forge.ridge([Vector4(-0.205, -0.153, 0.072, 0.011), Vector4(0, -0.189, 0.184, 0.042),
 		Vector4(0.205, -0.153, 0.072, 0.011)], Forge.RED, 0.029)
-	return forge.finish(true, 0.08, 0.72, 0.42)
+	return forge.finish()
 
 
 static func _part(part: String) -> ArrayMesh:
@@ -103,4 +103,4 @@ static func _part(part: String) -> ArrayMesh:
 			forge.ridge([Vector4(-0.16, -0.117, 0.152, 0.016), Vector4(0.087, -0.043, 0.097, 0.033),
 				Vector4(0.169, 0.107, 0.04, 0.013)], Palette.ARC, 0.021)
 			forge.boss(Vector3(0.169, 0.107, 0.045), Vector3(0.036, 0.047, 0.027), Forge.GOLD, 6)
-	return forge.finish(true, 0.22, 0.50, 0.48)
+	return forge.finish()
