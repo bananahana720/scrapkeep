@@ -3,6 +3,7 @@ extends SceneTree
 
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
+const Habits := preload("res://src/combat/habits.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PlatedBrute := preload("res://src/combat/plated_brute.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
@@ -94,12 +95,17 @@ func _ribbons_and_stall(hz: int) -> void:
 	var to_ball := player.at - at
 	var left := PackPressure.carve_ribbon_desired(at, player, 0, 6.0, to_ball)
 	var right := PackPressure.carve_ribbon_desired(at, player, 1, 6.0, to_ball)
-	_t.check("%dHz: fast roll fans chasers into opposing left/right ribbons" % hz,
-		left.x * right.x < -1.0, "left=%s right=%s" % [left, right])
+	_t.check("%dHz: fast roll fans chasers into tight opposing crescent ribbons" % hz,
+		left.x * right.x < -0.05 and absf(left.x) < 2.2, "left=%s right=%s" % [left, right])
 	_t.near("%dHz: ribbon steering keeps full pace magnitude" % hz, left.length(), 6.0, 0.05)
 
+	# Far pursuers collapse straight inward so distant hordes never peel off-screen.
+	var far_at := Vector3(0.0, 0.0, -40.0)
+	var far_d := PackPressure.carve_ribbon_desired(far_at, player, 0, 6.0, player.at - far_at)
+	_t.near("%dHz: far pursuers surge straight inward" % hz, far_d.x, 0.0, 0.01)
+
 	# Close range collapses back to direct intercept so enemies still commit strikes.
-	var close_at := Vector3(0.0, 0.0, -3.0)
+	var close_at := Vector3(0.0, 0.0, -7.0)
 	var close_d := PackPressure.carve_ribbon_desired(close_at, player, 0, 6.0, player.at - close_at)
 	_t.near("%dHz: close range drops ribbon offset" % hz, close_d.x, 0.0, 0.01)
 
@@ -143,6 +149,8 @@ func _dunk_chain(hz: int) -> void:
 		str(three))
 	var huge := Dunk.dunk_chain_bonus(99)
 	_t.near("%dHz: bowl chain refund caps cleanly at 0.40" % hz, float(huge.refund_share), 0.40, 0.001)
+	_t.near("%dHz: ram habit tightens ribbon bias" % hz, float(Habits.counter_bias_for("ram").ribbon_scale), 0.78, 0.001)
+	_t.near("%dHz: grapple habit rewards brute brace" % hz, float(Habits.counter_bias_for("grapple").brace_bonus), 1.25, 0.001)
 
 
 func _harpoon_helpers(hz: int) -> void:

@@ -75,6 +75,16 @@ func shares() -> Dictionary:
 	return out
 
 
+static func counter_bias_for(habit: String) -> Dictionary:
+	match habit:
+		"ram", "rebound", "boost":
+			return {"ribbon_scale": 0.78, "brace_bonus": 1.0}
+		"grapple":
+			return {"ribbon_scale": 1.0, "brace_bonus": 1.25}
+		_:
+			return {"ribbon_scale": 1.0, "brace_bonus": 1.0}
+
+
 func _on_struck(kind: String) -> void:
 	match kind:
 		"ram":

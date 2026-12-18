@@ -25,11 +25,13 @@ const LEAD_TELL_FULL := 1.0
 const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
 const RIBBON_MIN_SPEED := 6.0
-const RIBBON_CLOSE_R := 5.5
-const RIBBON_AHEAD_S := 0.55
-const RIBBON_HALF_W := 6.0
-const RIBBON_LANE_STEP := 2.8
-const RIBBON_CURVE_GAIN := 3.5
+const RIBBON_CLOSE_R := 8.5
+const RIBBON_FAR_R := 22.0
+const RIBBON_FAR_FADE := 14.0
+const RIBBON_AHEAD_S := 0.22
+const RIBBON_HALF_W := 2.2
+const RIBBON_LANE_STEP := 1.1
+const RIBBON_CURVE_GAIN := 1.4
 const STALL_PRESS_SPEED := 4.5
 const STALL_PRESS_RANGE := 26.0
 const STALL_PRESS_MAX_MULT := 1.16
@@ -270,12 +272,13 @@ static func carve_ribbon_desired(at: Vector3, target, serial: int, pace: float, 
 	var turn_bias := clampf(_turn / MAX_TURN, -1.0, 1.0)
 	var width := RIBBON_HALF_W + tier * RIBBON_LANE_STEP + turn_bias * lane_sign * RIBBON_CURVE_GAIN
 	var ahead := predict(target, RIBBON_AHEAD_S)
-	var goal := ahead + side * (lane_sign * maxf(2.5, width))
+	var goal := ahead + side * (lane_sign * maxf(1.2, width))
 	var offset := Vector3(goal.x - at.x, 0.0, goal.z - at.z)
 	if offset.length_squared() < 0.25:
 		return straight
-	var blend := clampf((dist - RIBBON_CLOSE_R) / 8.0, 0.0, 1.0)
-	return straight.lerp(offset.normalized() * pace, blend)
+	var near_blend := clampf((dist - RIBBON_CLOSE_R) / 6.0, 0.0, 1.0)
+	var far_blend := 1.0 - clampf((dist - RIBBON_FAR_R) / RIBBON_FAR_FADE, 0.0, 1.0)
+	return straight.lerp(offset.normalized() * pace, near_blend * far_blend)
 
 
 static func is_harpooned_by(enemy: Node, player) -> bool:

@@ -7761,6 +7761,13 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 		if hits >= MAX_DUNK_SPLASH_TARGETS:
 			break
 	if hits > 0:
+		var chain := Dunk.dunk_chain_bonus(hits)
+		var extra_refund := float(chain.get("refund_share", 0.0))
+		if extra_refund > 0.0:
+			_refund_boost_cooldown(extra_refund, false)
+		var extra_heat := float(chain.get("heat_gain", 0.0))
+		if extra_heat > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
+			redline.add_heat(extra_heat)
 		effects.ring(at, radius, Palette.AMBER)
 	_note_w52_proc("dunk_kinetic_splash", {"at": at, "hits": hits, "mult": blast_mult, "refund_share": refund_share})
 	_end_w52_proc()
