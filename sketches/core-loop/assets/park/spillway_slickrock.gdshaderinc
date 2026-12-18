@@ -42,15 +42,15 @@ float ledge = smoothstep(0.57, 0.94, cos((layer - 0.09) * TAU));
 float mineral = 0.5 + 0.5 * sin(bed * 0.63 + fold * 5.7 + 0.53 * sin(bed * 1.19));
 float seam = smoothstep(0.64, 0.78, mineral + chip * 0.12) * (1.0 - smoothstep(0.80, 0.92, mineral));
 float stain = smoothstep(0.44, 0.84, 0.7 * bank_tile.r + 0.3 * eddy);
-vec3 oxide = mix(vec3(0.24, 0.068, 0.040), vec3(0.68, 0.235, 0.105), mineral);
+vec3 oxide = mix(vec3(0.20, 0.055, 0.036), vec3(0.62, 0.215, 0.098), mineral);
 vec3 rock = mix(oxide, vec3(0.93, 0.627, 0.384), seam * (0.28 + 0.64 * fold));
-rock = mix(rock, vec3(0.092, 0.065, 0.085), bank * stain * 0.55);
-rock *= max(0.12, 0.86 + 0.23 * ledge - 0.52 * cleft + 1.44 * (chip - 0.47));
+rock = mix(rock, vec3(0.092, 0.065, 0.085), bank * stain * 0.60);
+rock *= max(0.10, 0.85 + 0.23 * ledge - 0.54 * cleft + 1.46 * (chip - 0.47));
 
 // Windblown sand settles in the low bands, leaving broad sweeps of bedrock.
 float sand_depth = 0.14 * fold + 0.23 * eddy + 0.28 * floor_tile.r + 0.16 * gravel.r + 0.19 * (1.0 - mineral);
 float dust = smoothstep(0.34, 0.65, sand_depth);
-vec3 sand = mix(vec3(0.53, 0.254, 0.119), vec3(0.94, 0.666, 0.401), dust);
+vec3 sand = mix(vec3(0.51, 0.242, 0.112), vec3(0.92, 0.648, 0.388), dust);
 float drift = smoothstep(0.29, 0.69, 0.64 * eddy + 0.36 * floor_tile.r);
 vec3 silt = texture(noise_texture, crosswind.yx * vec2(0.18, 0.27) + 0.09 * floor_tile.r).rgb;
 float grain = mix(gravel.b, floor_tile.b, drift);
@@ -58,43 +58,38 @@ float chips = smoothstep(0.47, 0.63, 0.68 * silt.g + 0.32 * gravel.r);
 sand *= max(0.23, 1.0 + (grain - 0.5) * mix(0.53, 1.93, drift) + detail * (silt.b - 0.50) * 1.29);
 // Ragged fans of broken bedrock reach into the sand ahead of each steep wall.
 float fan = smoothstep(0.36, 0.80, v_scarp + 0.63 * (floor_tile.r - 0.5) + 0.32 * (gravel.r - 0.5));
-float bare = max(max(bank, fan * 0.92), 0.92 * (1.0 - smoothstep(0.38, 0.57, sand_depth)));
-// Subtle warm sediment transition at slope breaks without washing out burnt-sienna ridges.
-float slope_break = (1.0 - smoothstep(0.28, 0.72, bank)) * smoothstep(0.08, 0.46, bank);
-float talus_sand = smoothstep(0.28, 0.74, drift * 0.65 + gravel.b * 0.35 + slope_break * 0.30);
-rock *= 1.0 + fan * (0.86 * (floor_tile.g - 0.5) - 0.06);
+float bare = max(max(bank, fan), 0.94 * (1.0 - smoothstep(0.38, 0.57, sand_depth)));
+rock *= 1.0 + fan * (0.86 * (floor_tile.g - 0.5) - 0.08);
 // Hard plate edges cross the softer wind streaks. Sand fills the deepest
 // cracks, leaving a pale crumbly line at the exposed lip of each flake.
-// The top face of a slab breaks across the bedding planes. Offset the long
-// joints by the folds underneath, so the cut does not tile up a bank.
 vec2 joints = vec2(0.056 * shelf.x - 0.036 * shelf.y, 0.033 * shelf.x + 0.042 * shelf.y);
 float plate = texture(noise_texture, joints + vec2(fold, eddy) * 0.34 + floor_tile.r * 0.034).g;
 float flakes = mix(plate, chip, 0.16 + 0.50 * bank) + 0.12 * (gravel.g - 0.46);
 float aa = min(0.13, fwidth(flakes));
 float cuts = (1.0 - smoothstep(0.215, 0.34 + aa, flakes)) * detail;
 float rim = (1.0 - smoothstep(0.014, 0.048 + aa, abs(flakes - 0.357))) * detail;
-// Crisp stepped bedding ledges along canyon walls and steep downhill rock faces.
+// Deep rust-brown trough shadows along stepped bedding ledges on berms and canyon walls.
 float step_edge = (1.0 - smoothstep(0.015, 0.10 + width * 1.1, edge)) * (1.0 - smoothstep(0.04, 0.24, width));
-rock *= max(0.26, 1.0 - 0.72 * cuts - 0.26 * step_edge * bank + 0.24 * rim + (gravel.g - 0.47) * 0.78);
-rock += vec3(0.32, 0.20, 0.11) * rim * smoothstep(0.34, 0.64, eddy + 0.17 * silt.b);
-vec3 stone = mix(sand, rock, bare * (1.0 - slope_break * talus_sand * 0.22));
+rock *= max(0.22, 1.0 - 0.74 * cuts - 0.30 * step_edge * bank + 0.22 * rim + (gravel.g - 0.47) * 0.76);
+rock += vec3(0.30, 0.19, 0.105) * rim * smoothstep(0.34, 0.64, eddy + 0.17 * silt.b);
+vec3 stone = mix(sand, rock, bare);
 stone = mix(stone, rock * (0.37 + 1.24 * silt.r), chips * detail * (0.62 + 0.34 * fan));
 float quartz = smoothstep(0.548, 0.72, 0.46 * silt.b + 0.54 * gravel.g);
 stone += vec3(0.27, 0.159, 0.087) * quartz * detail * (0.45 + chips);
 // Moisture darkens the low, broken banks. Salt dries above the high-water line.
 float mark = p.y + 1.61 * (floor_tile.r - 0.48) + 0.49 * (silt.g - 0.45);
-float seep = (1.0 - smoothstep(-1.7, 1.34, mark)) * v_scarp;
-stone *= mix(vec3(1.0), vec3(0.34, 0.48, 0.58), seep);
+float seep = (1.0 - smoothstep(-1.7, 1.55, mark)) * v_scarp;
+stone *= mix(vec3(1.0), vec3(0.30, 0.43, 0.54), seep);
 stone += vec3(0.24, 0.17, 0.072) * v_scarp * chips * (1.0 - smoothstep(0.08, 0.47, abs(mark - 0.54)));
 vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
 vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
 float sunward = smoothstep(0.0, 0.90, dot(face, vec3(-0.54, 0.66, -0.52)));
 ALBEDO = mix(distant, stone, 0.49 + 0.51 * detail) * tint * mix(vec3(1.0), macrov, 0.60);
-EMISSION = stone * vec3(0.30, 0.19, 0.095) * sunward * (0.55 + 0.45 * bare);
-ROUGHNESS = mix(0.89, 0.68 + 0.17 * chip, bare) - 0.31 * seep;
-SPECULAR = 0.27;
-AO = clamp(1.0 - (0.40 * cleft + 0.28 * cuts + 0.18 * step_edge * bank) * bare, 0.44, 1.0);
-AO_LIGHT_AFFECT = 0.42;
+EMISSION = stone * vec3(0.285, 0.18, 0.092) * sunward * (0.55 + 0.45 * bare);
+ROUGHNESS = mix(0.89, 0.68 + 0.17 * chip, bare) - 0.40 * seep;
+SPECULAR = 0.29;
+AO = clamp(1.0 - (0.46 * cleft + 0.34 * cuts + 0.24 * step_edge * bank) * bare, 0.38, 1.0);
+AO_LIGHT_AFFECT = 0.44;
 
 // Tilt only the lighting normal across each shelf. Leave the profile and
 // the ball's contact points on the same unmodified height field.
