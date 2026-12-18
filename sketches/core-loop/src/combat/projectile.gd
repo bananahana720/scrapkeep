@@ -299,8 +299,11 @@ static func _ensure_visual_assets() -> void:
 			_shell_mesh = _build_mortar_mesh()
 	if _shell_body_mat == null:
 		var body_mat := Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.8, 5.8))
-		body_mat.roughness = 0.28
-		body_mat.metallic = 0.16
+		body_mat.roughness = 0.22
+		body_mat.metallic = 0.28
+		body_mat.rim_enabled = true
+		body_mat.rim = 0.85
+		body_mat.rim_tint = 0.65
 		_shell_body_mat = body_mat
 	if _shell_band_mat == null:
 		_shell_band_mat = Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.7, 1.45))
@@ -313,9 +316,28 @@ static func _ensure_visual_assets() -> void:
 	if _trail_mesh == null:
 		_trail_mesh = _build_trail_mesh()
 	if _trail_mat == null:
-		_trail_mat = Palette.unshaded(Color(Palette.HAZARD, Enemy.FlashGuard.alpha(0.78)))
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.32, 0.75, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1.0, 0.94, 0.72, Enemy.FlashGuard.alpha(0.86)),
+			Color(Palette.HAZARD.r, Palette.HAZARD.g, Palette.HAZARD.b, Enemy.FlashGuard.alpha(0.68)),
+			Color(Palette.HAZARD.r * 0.9, Palette.HAZARD.g * 0.45, 0.08, Enemy.FlashGuard.alpha(0.24)),
+			Color(Palette.HAZARD.r * 0.6, 0.18, 0.04, 0.0),
+		])
+		var trail_tex := GradientTexture2D.new()
+		trail_tex.gradient = grad
+		trail_tex.width = 8
+		trail_tex.height = 64
+		trail_tex.fill_from = Vector2(0.0, 0.0)
+		trail_tex.fill_to = Vector2(0.0, 1.0)
+		_trail_mat = Palette.unshaded(Color.WHITE)
+		_trail_mat.albedo_texture = trail_tex
+		_trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_trail_mat.emission_enabled = true
 		_trail_mat.emission = Palette.HAZARD
+		_trail_mat.emission_texture = trail_tex
 		_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.45, 3.2)
 	if _returned_trail_mat == null:
 		_returned_trail_mat = Palette.unshaded(Color(Palette.AMBER.lerp(Palette.SAND, 0.25), Enemy.FlashGuard.alpha(0.72)))
@@ -386,23 +408,35 @@ static func _build_trail_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y_top := -SHELL_RADIUS * 0.62
-	var y_mid := -SHELL_RADIUS * 1.45
-	var y_tip := -SHELL_RADIUS * 2.55
-	var w_top := SHELL_RADIUS * 0.44
-	var w_mid := SHELL_RADIUS * 0.26
-	var w_tip := 0.04
-	for angle in [0.0, PI * 0.5]:
-		var right := Vector3(cos(angle), 0.0, sin(angle))
-		var normal := Vector3(-sin(angle), 0.0, cos(angle))
-		var p0 := right * -w_top + Vector3(0.0, y_top, 0.0)
-		var p1 := right * w_top + Vector3(0.0, y_top, 0.0)
-		var p2 := right * w_mid + Vector3(0.0, y_mid, 0.0)
-		var p3 := right * -w_mid + Vector3(0.0, y_mid, 0.0)
-		var p4 := right * w_tip + Vector3(0.0, y_tip, 0.0)
-		var p5 := right * -w_tip + Vector3(0.0, y_tip, 0.0)
-		add_quad(st, p0, p1, p2, p3, normal)
-		add_quad(st, p3, p2, p4, p5, normal)
+	# Smooth 8-sided tapered plasma plume so launches read as a soft glowing wake instead of a flat cone.
+	var rings := [
+		[-SHELL_RADIUS * 0.48, SHELL_RADIUS * 0.42, 0.0],
+		[-SHELL_RADIUS * 0.95, SHELL_RADIUS * 0.34, 0.32],
+		[-SHELL_RADIUS * 1.65, SHELL_RADIUS * 0.21, 0.68],
+		[-SHELL_RADIUS * 2.55, 0.03, 1.0],
+	]
+	var segs := 8
+	for r_i in rings.size() - 1:
+		var y0: float = rings[r_i][0]
+		var rad0: float = rings[r_i][1]
+		var v0: float = rings[r_i][2]
+		var y1: float = rings[r_i + 1][0]
+		var rad1: float = rings[r_i + 1][1]
+		var v1: float = rings[r_i + 1][2]
+		for i in segs:
+			var a0 := TAU * float(i) / float(segs)
+			var a1 := TAU * float(i + 1) / float(segs)
+			var p00 := Vector3(cos(a0) * rad0, y0, sin(a0) * rad0)
+			var p10 := Vector3(cos(a1) * rad0, y0, sin(a1) * rad0)
+			var p11 := Vector3(cos(a1) * rad1, y1, sin(a1) * rad1)
+			var p01 := Vector3(cos(a0) * rad1, y1, sin(a0) * rad1)
+			var n := Vector3(cos((a0 + a1) * 0.5), -0.18, sin((a0 + a1) * 0.5)).normalized()
+			var u0 := float(i) / float(segs)
+			var u1 := float(i + 1) / float(segs)
+			for vert in [[p00, u0, v0], [p10, u1, v0], [p11, u1, v1], [p00, u0, v0], [p11, u1, v1], [p01, u0, v1]]:
+				st.set_normal(n)
+				st.set_uv(Vector2(vert[1], vert[2]))
+				st.add_vertex(vert[0])
 	st.commit(mesh)
 	mesh.surface_set_name(0, "velocity_trail")
 	return mesh

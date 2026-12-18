@@ -121,7 +121,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	cart.set_surface_override_material(0, _material)
 	_swivel.add_child(cart)
 	_cart = cart
-	_contacts = OwlSling.Contacts.new(self, parts.patch, -half_height, 0.79, 0.39)
+	_contacts = OwlSling.Contacts.new(self, parts.patch, -half_height, 1.18, 0.52)
 	_cart_rest = _cart.transform
 	_barrel = OwlSling.Rig.new(parts, _material)
 	_cart.add_child(_barrel)
