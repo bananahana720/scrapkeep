@@ -122,8 +122,11 @@ func _draw() -> void:
 			has_current_arc = true
 			UiDraw.icon(self, diamond, rect, current_color)
 		else:
-			UiDraw.icon(self, diamond, rect, Color(current_color, 0.65))
-			UiDraw.icon(self, diamond, rect.grow(-4.0), fleet_fill)
+			# Crisp closed 4-sided diamond outline avoids subpixel aliasing into diagonal bars.
+			var c := rect.get_center()
+			var r := PIP * 0.42
+			var dm := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)])
+			draw_polyline(dm, Color(current_color, 0.82), 2.0, true)
 	if has_boss:
 		var boss_color := UiTokens.lift_contrast(EventKinds.color("boss_arena_entered"), fleet_fill, 4.5)
 		UiDraw.icon(self, Icons.texture("fac_fleet"), Rect2(Vector2(ox + stages * PIP_STEP, oy - 2.0), Vector2(PIP + 4.0, PIP + 4.0)),
