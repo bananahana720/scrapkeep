@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var fleet_fill := UiDraw.TRACK
-	var plate := UiDraw.instrument_plate(UiDraw.TRACK, Color(Palette.COPPER, 0.62))
+	var plate := UiDraw.instrument_plate(UiDraw.TRACK, Color(Palette.COPPER, 0.72))
 	plate.set_border_width_all(1)
 	plate.shadow_size = 1
 	draw_style_box(plate, Rect2(Vector2.ZERO, size))

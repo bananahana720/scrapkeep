@@ -81,7 +81,7 @@ void vertex() {
 			vec3 up = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b));
 			vec3 n = cross(right, up);
 			light = abs(dot(n, normalize(eye + vec3(0.5, 0.85, -0.25))));
-			vec2 plate = vec2(0.36 + 0.26 * seed, 0.22 + 0.18 * fract(seed * 7.9));
+			vec2 plate = vec2(0.44 + 0.30 * seed, 0.28 + 0.22 * fract(seed * 7.9));
 			pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
 		} else {
 			vec3 along = normalize(velocity + gravity * t);
@@ -115,17 +115,17 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	vec3 hot = mix(vec3(1.0, 0.44, 0.06), vec3(3.8, 2.55, 1.17), heat);
+	vec3 hot = mix(vec3(0.45, 1.85, 2.95), vec3(4.8, 5.2, 5.6), heat);
 	vec3 col;
 	float alpha = fade;
 	if (family > 4.5 && !brief) {
 		float r = length(p);
 		if (family < 5.5 || r > 0.90) { discard; }
-		vec3 tint_c = form == 0 ? vec3(3.8, 1.25, 0.22) : accent.rgb * 3.1;
+		vec3 tint_c = form == 0 ? vec3(0.20, 1.85, 3.20) : accent.rgb * 3.1;
 		float edge_zero = smoothstep(0.88, 0.38, r);
 		float fall = pow(1.0 - r, 2.5) * edge_zero;
 		col = mix(tint_c, hot * 1.35, pow(1.0 - r, 3.0));
-		alpha *= fall * 0.44 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
+		alpha *= fall * 0.50 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (form != 0 && (brief || family == 1.0)) {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
@@ -146,7 +146,7 @@ void fragment() {
 		float r = abs(p.x) / max(0.01, w);
 		float inner = 1.0 - smoothstep(0.08, 0.40, r);
 		float tail = smoothstep(-0.98, 0.85, p.y);
-		vec3 rim = family > 2.5 ? vec3(0.035, 0.88, 1.4) : vec3(1.6, 0.33, 0.025);
+		vec3 rim = family > 2.5 ? vec3(0.08, 1.45, 2.65) : vec3(0.35, 1.95, 3.20);
 		if (form != 0) { rim = mix(accent.rgb * 1.1, rim, 0.13); }
 		col = mix(rim, hot, inner * (1.0 - tail * 0.72));
 		col = mix(col, vec3(0.022, 0.018, 0.026), smoothstep(0.49, 0.72, r));

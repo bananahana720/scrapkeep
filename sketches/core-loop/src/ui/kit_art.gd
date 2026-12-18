@@ -85,8 +85,8 @@ static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := 
 
 static func focus_transform(lit: bool, lift: float) -> Transform2D:
 	var rm := UiTokens.reduced_motion
-	var s := 1.0 + 0.036 * lift if lit else lerpf(0.935, 1.0, lift)
-	var dy := (0.0 if rm else -5.0 * lift) if lit else (0.0 if rm else 7.0 * (1.0 - lift))
+	var s := 1.0 + 0.04 * lift if lit else lerpf(0.945, 1.0, lift)
+	var dy := (0.0 if rm else -6.0 * lift) if lit else (0.0 if rm else 6.0 * (1.0 - lift))
 	var pivot := SIZE * 0.5
 	return Transform2D(0.0, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, dy) - pivot * s)
 
@@ -111,7 +111,7 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 		canvas.draw_rect(frame.grow(-6.0), Color(Palette.SODIUM, 0.92), false, 4.0)
 		canvas.draw_rect(frame.grow(-10.0), Color(Palette.LEDGER_CREAM, 0.65), false, 1.5)
 	else:
-		canvas.draw_rect(frame.grow(-11.0), Color(Palette.COPPER.darkened(0.35), 0.55), false, 2.0)
+		canvas.draw_rect(frame.grow(-11.0), Color(Palette.COPPER.darkened(0.2), 0.72), false, 2.0)
 	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.5 if lit else 2.0)
 	# The small tab identifies the original ability. The socket holds what it becomes.
 	var tab := Rect2(24, 24, 52, 52)
@@ -125,13 +125,13 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
 	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size,
-		Palette.LEDGER_CREAM if lit else Palette.SAND.darkened(0.2))
+		Palette.LEDGER_CREAM if lit else Palette.SAND)
 	for i in rows.size():
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0, i, node)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
 	if not lit:
-		# Recede unselected choice with a cool workshop shade so focus reads in 50ms.
-		canvas.draw_rect(frame.grow(-11.0), Color(0.05, 0.07, 0.11, 0.44 * (1.0 - lift)))
+		# Subtle vignette shade keeps unselected card crisp & fully readable while focused card leads.
+		canvas.draw_rect(frame.grow(-11.0), Color(0.04, 0.055, 0.075, 0.14 * (1.0 - lift)))
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

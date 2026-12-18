@@ -46,7 +46,7 @@ varying float stream;
 void vertex() {
     ball_view = (VIEW_MATRIX * vec4(focus_ball, 1.0)).xyz;
     stream = 1.0 - COLOR.a;
-    if (stream > 0.5 && drive.y <= 0.0) {
+    if (stream > 0.5 && drive.y <= 0.08) {
         VERTEX = vec3(0.0);
     } else if (stream > 0.5) {
         float travel = UV.x * (1.0 - 0.32 * COLOR.g);
@@ -64,7 +64,7 @@ void vertex() {
 
 void fragment() {
     vec3 offset = ball_view - VIEW * dot(ball_view, VIEW);
-    float clear = smoothstep(0.85, 1.16, dot(offset, offset)) * smoothstep(0.75, 2.3, -VERTEX.z);
+    float clear = smoothstep(0.96, 1.34, dot(offset, offset)) * smoothstep(0.75, 2.3, -VERTEX.z);
     float front = 1.0 - smoothstep(0.0, 0.29, abs(UV.x - 1.45 * (1.0 - drive.z)));
     float light = drive.w * (0.55 * front + 0.35 * drive.z);
     if (stream > 0.5) {
@@ -78,8 +78,8 @@ void fragment() {
         ALBEDO = mix(enamel.rgb, vec3(1.5), core * 0.84) * (1.15 + light);
         ALPHA = clear * cut * (1.0 - UV.x * UV.x) * (1.0 - edge * edge) * drive.y * drive.w;
     } else {
-        vec3 blade = mix(COLOR.rgb * enamel.rgb * (0.48 + light * 3.0), vec3(1.8), smoothstep(0.68, 0.94, drive.z) * drive.w);
-        vec3 line = mix(enamel.rgb, vec3(1.55), 0.12 + light * 0.83);
+        vec3 blade = mix(COLOR.rgb * enamel.rgb * (0.28 + light * 3.5), vec3(1.8), smoothstep(0.68, 0.94, drive.z) * drive.w);
+        vec3 line = mix(enamel.rgb * 0.62, vec3(1.55), 0.06 + light * 0.92);
         ALBEDO = UV.y < 0.5 ? COLOR.rgb : (UV.y < 1.5 ? blade : line);
         ALPHA = clear;
     }
@@ -370,8 +370,8 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 				vane.visible = true
 			var pull := wind * motion
 			var fire := kick * motion
-			var length := 0.75 - 0.065 * slot - 0.28 * pull + 1.35 * fire
-			var hinge := Vector3(1.13 + spread + 0.33 * fire, 0.0, -0.04 + 0.44 * pull - 0.51 * fire)
+			var length := 0.56 - 0.06 * slot - 0.22 * pull + 1.54 * fire
+			var hinge := Vector3(1.07 + spread + 0.38 * fire, 0.0, -0.04 + 0.38 * pull - 0.55 * fire)
 			var pivot := mount.rotated(Vector3.BACK, hinge_angle * (pull - 0.86 * fire))
 			var mirror := Vector3(1.0 if index == 0 else -1.0, 1.0, 1.0)
 			var scale_vane := Vector3(length, 0.80 + 0.84 * pull + 0.69 * fire, 1.0)

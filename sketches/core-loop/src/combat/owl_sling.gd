@@ -57,14 +57,28 @@ class Rig extends Node3D:
 static func owl_finishes(base: Color) -> Dictionary:
 	var maps := finishes(base)
 	var surface: Image = maps.metal.get_image()
-	surface.set_pixel(0, TEAL, Color(0.46, 0.34, 0.22))
-	surface.set_pixel(0, OXIDE, Color(0.32, 0.42, 0.10))
-	surface.set_pixel(0, BRASS, Color(1.0, 0.12, 0.94))
-	surface.set_pixel(0, BONE, Color(0.55, 0.18, 0.0))
-	surface.set_pixel(0, IRON, Color(0.28, 0.56, 0.44))
+	surface.set_pixel(0, TEAL, Color(0.48, 0.34, 0.24))
+	surface.set_pixel(0, OXIDE, Color(0.34, 0.48, 0.12))
+	surface.set_pixel(0, BRASS, Color(1.0, 0.11, 0.95))
+	surface.set_pixel(0, BONE, Color(0.58, 0.17, 0.0))
+	surface.set_pixel(0, IRON, Color(0.28, 0.58, 0.46))
 	surface.set_pixel(0, STEEL, Color(1.0, 0.12, 0.88))
-	surface.set_pixel(0, LENS, Color(0.72, 0.08, 0.0))
+	surface.set_pixel(0, LENS, Color(0.76, 0.06, 0.0))
 	maps.metal.update(surface)
+	# Deepen owl chest/head shell to cool slate-navy + crisp cerulean-teal so it pops off warm canyon sandstone.
+	var palette: Image = maps.palette
+	var cool_oxide := Color("283e5e").srgb_to_linear() / base.srgb_to_linear()
+	var vivid_teal := Color("12d2dc").srgb_to_linear() / base.srgb_to_linear()
+	for column in palette.get_width():
+		var exposure := minf(column / 31.0, 1.0)
+		var shade := lerpf(0.10, 1.92, exposure)
+		var ox := cool_oxide * (shade + smoothstep(0.68, 1.0, exposure) * 0.34 * 2.8)
+		ox.a = 1.0
+		palette.set_pixel(column, OXIDE, ox)
+		var tl := vivid_teal * (shade + smoothstep(0.68, 1.0, exposure) * 0.48 * 2.8)
+		tl.a = 1.0
+		palette.set_pixel(column, TEAL, tl)
+	maps.color = ImageTexture.create_from_image(palette)
 	return maps
 
 
@@ -172,9 +186,11 @@ func _mask() -> void:
 	_cast(_ring(0.52, 0.69, 0.47, 0.52, 12), 0.81, 0.93, IRON, 0.18, OCHRE)
 	_cast(_ring(0.52, 0.69, 0.38, 0.43, 12), 0.88, 0.97, RUBBER, 0.09, STEEL)
 	var lens_start := _points.size()
-	_cast(_ring(0.46, 0.66, 0.27, 0.33, 10), 0.93, 1.02, LENS, 0.18, TEAL)
-	_cast(_ring(0.43, 0.65, 0.1, 0.19), 1.01, 1.04, RUBBER)
-	_cast(_ring(0.52, 0.78, 0.076, 0.076), 1.03, 1.055, BONE)
+	_cast(_ring(0.46, 0.66, 0.28, 0.34, 12), 0.93, 1.06, LENS, 0.22, TEAL)
+	_cast(_ring(0.44, 0.65, 0.16, 0.22, 10), 1.03, 1.08, IRON, 0.16, TEAL)
+	_cast(_ring(0.43, 0.65, 0.10, 0.17, 8), 1.06, 1.10, RUBBER)
+	_cast(_ring(0.55, 0.80, 0.092, 0.092, 8), 1.08, 1.12, BONE)
+	_cast(_ring(0.37, 0.54, 0.044, 0.044, 6), 1.08, 1.11, BONE)
 	_lenses.append(Vector2i(lens_start, _points.size()))
 	_cast([Vector2(0.0, 1.18), Vector2(0.53, 1.43), Vector2(1.19, 1.79), Vector2(1.03, 1.26),
 		Vector2(0.13, 0.86)], 0.54, 1.05, TEAL, 0.16, BRASS)

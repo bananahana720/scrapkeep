@@ -2115,7 +2115,7 @@ func _process(delta: float) -> void:
 		if absf(armor_share - _hud_last_armor_share) > 0.0005 or armor_flash_on != _hud_last_armor_flash:
 			_hud_last_armor_share = armor_share
 			_hud_last_armor_flash = armor_flash_on
-			_armor.set_reading(armor_share, EventKinds.color("scrap_collected"), "", armor_flash_on, Palette.AMBER)
+			_armor.set_reading(armor_share, EventKinds.color("scrap_collected"), "%d%%" % roundi(armor_share * 100.0), armor_flash_on, Palette.AMBER)
 	var tier_now: int = game.player.state.tier
 	if tier_now != _hud_last_tier:
 		_hud_last_tier = tier_now
