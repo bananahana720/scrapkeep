@@ -89,7 +89,7 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 
 
 static func _strut() -> ArrayMesh:
-	return Forge.strut_mesh(Forge.EMBER, Forge.GOLD, Forge.BONE, 1.05)
+	return Forge.strut_mesh(Forge.EMBER, Forge.GOLD, Forge.BONE, 1.05, false)
 
 
 func plant(at: Vector3, normal: Vector3, strength: float) -> void:
@@ -112,7 +112,7 @@ static func _blade(upper: bool) -> ArrayMesh:
 			forge.boss(Vector3(0, 0, face * 0.194), Vector3(0.128, 0.128, face * 0.023), Forge.GOLD, 10)
 			forge.boss(Vector3(0, 0, face * 0.219), Vector3(0.081, 0.081, face * 0.024), Forge.INK, 6)
 			forge.boss(Vector3(0, 0, face * 0.244), Vector3(0.05, 0.05, face * 0.015), Forge.BONE, 6)
-	return forge.finish(true, 0.12, 0.58, 0.18)
+	return forge.finish()
 
 
 static func _inlay(forge: Forge, sign_y: float, plane: float, face: float) -> void:

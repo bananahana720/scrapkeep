@@ -177,10 +177,11 @@ func _check_weight(context: Dictionary) -> void:
 				_t.check("splice VFX stays unshaded", wire_mat != null and wire_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
 		else:
 			var blade_mat := (left.get_node("Sickle") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+			var strut_mat := (left.get_parent().get_node("Hydraulic_L") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 			var rake_mat := (left.get_node("Rake") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 			var spark_mat := (left.get_node("KnuckleSpark") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
-			_t.check("tarn blades lit while rake and spark stay unshaded", blade_mat != null and blade_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and rake_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and spark_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
-			_t.check("tarn blades stay below HDR bloom threshold", blade_mat != null and not blade_mat.backlight_enabled and blade_mat.rim <= 0.30 and blade_mat.albedo_color.r <= 1.0 and blade_mat.albedo_color.g <= 1.0 and blade_mat.albedo_color.b <= 1.0 and blade_mat.roughness >= 0.50)
+			_t.check("tarn blades struts rake and spark match unshaded comic ink", blade_mat != null and blade_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and strut_mat != null and strut_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and rake_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and spark_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
+			_t.check("tarn blades stay below HDR bloom threshold", blade_mat != null and not blade_mat.backlight_enabled and blade_mat.albedo_color.r <= 1.0 and blade_mat.albedo_color.g <= 1.0 and blade_mat.albedo_color.b <= 1.0)
 		events.player_died.emit()
 		record.reduced_pref = true
 		events.landed.emit(28.0)

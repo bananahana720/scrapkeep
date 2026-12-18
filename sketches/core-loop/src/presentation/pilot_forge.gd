@@ -110,7 +110,7 @@ static func connect_link(link: Node3D, end: Vector3) -> void:
 	link.basis = Basis(reach, up, reach.cross(up).normalized())
 
 
-static func strut_mesh(sleeve_tint: Color, band_tint: Color = GOLD, rod_tint: Color = BONE, thickness := 1.0) -> ArrayMesh:
+static func strut_mesh(sleeve_tint: Color, band_tint: Color = GOLD, rod_tint: Color = BONE, thickness := 1.0, shaded := true) -> ArrayMesh:
 	var forge := new()
 	# Inner telescoping rod spanning full 0..1 unit X length so connect_link scales cleanly.
 	forge.ridge([Vector4(0.0, 0.0, 0.0, 0.088 * thickness), Vector4(1.0, 0.0, 0.0, 0.078 * thickness)], rod_tint, 0.076 * thickness)
@@ -120,7 +120,7 @@ static func strut_mesh(sleeve_tint: Color, band_tint: Color = GOLD, rod_tint: Co
 	forge.ridge([Vector4(0.10, 0.0, 0.0, 0.118 * thickness), Vector4(0.58, 0.0, 0.0, 0.104 * thickness)], sleeve_tint, 0.098 * thickness)
 	# Burnished brass/copper clamp band + collar ring.
 	forge.ridge([Vector4(0.46, 0.0, 0.0, 0.126 * thickness), Vector4(0.62, 0.0, 0.0, 0.126 * thickness)], band_tint, 0.112 * thickness)
-	return forge.finish(true, 0.42, 0.42, 0.55)
+	return forge.finish(shaded, 0.42, 0.42, 0.55)
 
 
 static func joint_cap_mesh(ring_tint: Color = GOLD, radius := 0.105) -> ArrayMesh:
