@@ -49,6 +49,8 @@ const MAX_ARM_PITCH := -1.5
 const WORLD_BIT := 1
 const CAMERA_BODY_BIT := 8
 const PROBE_RADIUS := 0.3
+const CAM_FLOOR_CLEARANCE := 0.35
+const CAM_FLOOR_NORMAL_MIN := 0.35
 const LIFT_GAIN := 0.3
 const CONTACT_RANGE := 40.0
 const CONTACT_FADE_START := 35.0
@@ -145,6 +147,7 @@ var _glance_drift := 0.0
 var _look_ahead := Vector3.ZERO
 var _look_hold := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.new()
+var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _exit_side := 0.0
 
 
@@ -178,6 +181,7 @@ func setup(target_ref, tuning_ref) -> void:
 	_query.shape = probe
 	_query.collision_mask = arm.collision_mask
 	_wall_ray.collision_mask = WORLD_BIT
+	_floor_ray.collision_mask = WORLD_BIT
 	# SpringArm3D rewrites its direct child's transform each physics tick.
 	# Keep the picture's kick, shake and bank one node farther down.
 	cam = ChaseView.new()
@@ -655,8 +659,30 @@ func _process(delta: float) -> void:
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
 	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
+	_keep_above_floor()
 	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP)
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
+
+
+# Lift only the resolved camera position off ground/road slabs after shake & kick.
+# Never modifies player yaw, pitch, or aim direction.
+func _keep_above_floor() -> void:
+	if not is_inside_tree() or cam == null or arm == null:
+		return
+	var pos := cam.global_position
+	var pivot_y := arm.global_position.y
+	_floor_ray.from = Vector3(pos.x, maxf(pivot_y, pos.y) + 1.5, pos.z)
+	_floor_ray.to = Vector3(pos.x, pos.y - 0.5, pos.z)
+	var hit := get_world_3d().direct_space_state.intersect_ray(_floor_ray)
+	if hit.is_empty():
+		return
+	var normal: Vector3 = hit.normal
+	var hit_y: float = hit.position.y
+	if normal.y >= CAM_FLOOR_NORMAL_MIN and hit_y <= pivot_y + 0.5:
+		var floor_min := hit_y + CAM_FLOOR_CLEARANCE
+		if pos.y < floor_min:
+			pos.y = floor_min
+			cam.global_position = pos
 
 
 static func _seeded_shake_rng() -> RandomNumberGenerator:

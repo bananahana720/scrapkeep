@@ -17,10 +17,10 @@
 //   4 chevron: tip at radius clip.z along ray CUSTOM0.xy, offset CUSTOM0.zw in tip frame
 //   5 curtain: on ray CUSTOM0.xy at radius clip.w, height baked
 #ifdef DEPTH_AWARE
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 uniform float depth_pull = 0.3;
 #else
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, depth_test_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, depth_test_disabled;
 #endif
 
 #ifdef STRIPES
@@ -169,5 +169,9 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	ALPHA *= a * smoothstep(lens.x, lens.y, length(VERTEX));
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	if (lens_fade <= 0.002) {
+		discard;
+	}
+	ALPHA *= a * lens_fade;
 }

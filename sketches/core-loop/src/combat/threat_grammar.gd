@@ -123,8 +123,8 @@ const CLEAR_SPIKE_ALPHA := 0.24
 const CLEAR_BAND_TOP_ALPHA := 0.26
 const CLEAR_LIVE_ALPHA := 0.34
 const EDGES_FILL := 0.5
-const FENCE_CLEAR := 3.0
-const FENCE_FULL := 6.0
+const FENCE_CLEAR := 4.5
+const FENCE_FULL := 8.5
 const DEPTH_PULL := 0.3
 
 
