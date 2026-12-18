@@ -21,7 +21,7 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
 		]},
-	"rivet_freed": {"priority": 2, "pilot": "rivet",
+	"rivet_freed": {"priority": 2, "pilot": "rivet", "quests": ["rivet"],
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "KLANG", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,

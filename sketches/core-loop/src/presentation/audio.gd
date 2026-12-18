@@ -2810,7 +2810,6 @@ const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
 const STORY_DUCKED := ["run_started", "world_entered", "stage_entered", "rescue_completed", "beacon_unsealed"]
-const STORY_QUESTS := ["rivet"]
 const STORY_DUCK_DB := -14.0
 const STORY_HOLD_MS := 2500
 var _story_until_ms := 0
@@ -3201,7 +3200,7 @@ func _connect_all(events) -> void:
 	events.cogs_collected.connect(_on_cogs)
 	events.achievement_earned.connect(func(_id: String): play("achievement_earned"))
 	events.rescue_completed.connect(func(quest: String):
-		if quest in STORY_QUESTS:
+		if SpillwayStory.rescue_has_sting(quest):
 			_story_until_ms = Time.get_ticks_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
@@ -3730,7 +3729,7 @@ func _remap_suspended_park_cues() -> void:
 		var bar := roundi(float(cue.transport.bar_s) * Harmony.RATE)
 		cue.due = int(cue.transport.origin) + ceili(float(mapped - int(cue.transport.origin)) / bar) * bar
 		if engine.grid != null:
-			cue.due = engine.grid.next_bar(maxi(mapped, engine.clock))
+			cue.due = engine.next_bar(maxi(mapped, engine.clock))
 		cue.after_land = mapped < engine.clock or int(cue.due) != mapped
 		cue.remap = false
 

@@ -103,7 +103,7 @@ func _on_turned(voice: String) -> void:
 
 
 func _on_rescue_completed(quest: String) -> void:
-	if quest != "rivet":
+	if not quest in FlourishRows.row("rivet_freed").get("quests", []):
 		return
 	var anchors := {}
 	var world = ctx.root.get("world") if ctx.root != null else null
@@ -212,6 +212,14 @@ static func world_sting(world: int, sting: String) -> String:
 	if SfxBank.file_exists(own):
 		return own
 	return SfxBank.stinger_id(MusicRows.zone_id(StageDefs.first_of(WORLD)), sting)
+
+
+# Whether a rescue's completion plays a story sting: a beat with a sting names the quest in its flourish row.
+static func rescue_has_sting(quest: String) -> bool:
+	for beat in STINGS.keys() + WORLD_STINGS.keys():
+		if quest in FlourishRows.row(beat).get("quests", []):
+			return true
+	return false
 
 
 static func sting_ids() -> Array:
