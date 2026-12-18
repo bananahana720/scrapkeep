@@ -147,6 +147,32 @@ func _check_weight(context: Dictionary) -> void:
 			events.shot_fired.emit("test", Vector3.ZERO, Vector3.FORWARD)
 			rig.step(0.0)
 			_t.check(id + " kick reaches the tool", absf(head.rotation.z - idle) > 0.25 and head.mesh == right.get_node("Rotor").mesh)
+			var host := left.get_parent() as Node3D
+			var arm_ok := true
+			for suffix in ["_L", "_R"]:
+				var base := host.get_node_or_null("ArmBase" + suffix) as Node3D
+				var fore := host.get_node_or_null("ArmFore" + suffix) as Node3D
+				var cap := host.get_node_or_null("ElbowCap" + suffix) as Node3D
+				var mount := host.get_node_or_null(parts[id] + suffix) as Node3D
+				if base == null or fore == null or cap == null or mount == null:
+					arm_ok = false
+				else:
+					arm_ok = arm_ok and (base.transform * Vector3.RIGHT).is_equal_approx(fore.position)
+					arm_ok = arm_ok and (fore.transform * Vector3.RIGHT).is_equal_approx(mount.position)
+					arm_ok = arm_ok and cap.position.is_equal_approx(fore.position)
+					arm_ok = arm_ok and base.position.length() >= 0.60 and base.position.length() <= 1.05
+			_t.check(id + " articulated arms bridge chassis to outriggers", arm_ok)
+			var rotor_mat := head.mesh.surface_get_material(0) as StandardMaterial3D
+			var arm_mat := (host.get_node("ArmBase_L") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+			_t.check(id + " hardware is lit with normals", rotor_mat != null and rotor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and arm_mat != null and arm_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and head.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] != null)
+			if id == "line_splicer":
+				var wire_mat := (left.get_node("Splice") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+				_t.check("splice VFX stays unshaded", wire_mat != null and wire_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
+		else:
+			var blade_mat := (left.get_node("Sickle") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+			var rake_mat := (left.get_node("Rake") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+			var spark_mat := (left.get_node("KnuckleSpark") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+			_t.check("tarn blades lit while rake and spark stay unshaded", blade_mat != null and blade_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and rake_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and spark_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
 		events.player_died.emit()
 		record.reduced_pref = true
 		events.landed.emit(28.0)
@@ -252,6 +278,10 @@ func _check_tools(context: Dictionary) -> void:
 			events.line_skill_fired.emit("test", null, Vector3.ZERO, "world")
 			rig.step(0.0)
 			_t.check(id + " splits clear of face", absf(lever.rotation.z - rest) > 0.45 and _outside_face(left, "Lever") and _outside_face(left, "Rotor"))
+			var host := left.get_parent() as Node3D
+			var b_l := host.get_node("ArmBase_L") as Node3D
+			var f_l := host.get_node("ArmFore_L") as Node3D
+			_t.check(id + " arm stays locked during recoil %d Hz" % rate, (b_l.transform * Vector3.RIGHT).is_equal_approx(f_l.position) and (f_l.transform * Vector3.RIGHT).is_equal_approx(left.position))
 			record.player.kit.reel_left = 0.5
 			_advance(rig, rate, 4)
 			_t.check(id + " reel keeps lever extended %d Hz" % rate, absf(lever.rotation.z - rest) > 0.4)
@@ -447,7 +477,7 @@ func _check_contacts() -> void:
 	var sides := 0
 	var untouched := 0
 	for node in effects.root.get_children():
-		if node is MeshInstance3D and node.visible and node.material_override is ShaderMaterial and node.material_override.shader == Vfx.GLYPH_SHADER:
+		if node is MeshInstance3D and node.visible and node.material_override is ShaderMaterial and ((node.material_override as ShaderMaterial).shader == Vfx.GLYPH_SHADER or node.get_instance_shader_parameter(&"tint") != null):
 			if node.global_position == other:
 				untouched += 1
 			elif node.global_position.distance_to(floor_hit) < 0.1:

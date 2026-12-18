@@ -77,15 +77,58 @@ func ridge(spine: Array[Vector4], tint: Color, depth: float) -> void:
 		previous = ring
 
 
-func finish() -> ArrayMesh:
+func finish(shaded := false, metallic := 0.28, roughness := 0.46, rim := 0.50) -> ArrayMesh:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if shaded:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+		material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+		material.metallic = metallic
+		material.roughness = roughness
+		material.rim_enabled = true
+		material.rim = rim
+		material.rim_tint = 0.35
+		material.backlight_enabled = true
+		material.backlight = Color(0.55, 0.52, 0.50)
+		_tool.generate_normals()
+	else:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tool.set_material(material)
 	_tool.index()
 	return _tool.commit()
+
+
+static func connect_link(link: Node3D, end: Vector3) -> void:
+	var reach := end - link.position
+	if reach.length_squared() < 1e-6:
+		return
+	var axis := Vector3.BACK if absf(reach.z) < reach.length() * 0.95 else Vector3.UP
+	var up := axis.cross(reach).normalized()
+	link.basis = Basis(reach, up, reach.cross(up).normalized())
+
+
+static func strut_mesh(sleeve_tint: Color, band_tint: Color = GOLD, rod_tint: Color = BONE, thickness := 1.0) -> ArrayMesh:
+	var forge := new()
+	# Inner telescoping rod spanning full 0..1 unit X length so connect_link scales cleanly.
+	forge.ridge([Vector4(0.0, 0.0, 0.0, 0.088 * thickness), Vector4(1.0, 0.0, 0.0, 0.078 * thickness)], rod_tint, 0.076 * thickness)
+	# Heavy iron flange socket at origin pivot.
+	forge.ridge([Vector4(-0.04, 0.0, 0.0, 0.132 * thickness), Vector4(0.14, 0.0, 0.0, 0.124 * thickness)], INK, 0.112 * thickness)
+	# Painted outer hydraulic cylinder sleeve.
+	forge.ridge([Vector4(0.10, 0.0, 0.0, 0.118 * thickness), Vector4(0.58, 0.0, 0.0, 0.104 * thickness)], sleeve_tint, 0.098 * thickness)
+	# Burnished brass/copper clamp band + collar ring.
+	forge.ridge([Vector4(0.46, 0.0, 0.0, 0.126 * thickness), Vector4(0.62, 0.0, 0.0, 0.126 * thickness)], band_tint, 0.112 * thickness)
+	return forge.finish(true, 0.42, 0.42, 0.55)
+
+
+static func joint_cap_mesh(ring_tint: Color = GOLD, radius := 0.105) -> ArrayMesh:
+	var forge := new()
+	forge.boss(Vector3.ZERO, Vector3(radius, radius, radius * 0.62), INK, 8)
+	forge.boss(Vector3(0.0, 0.0, radius * 0.64), Vector3(radius * 0.78, radius * 0.78, radius * 0.24), ring_tint, 8)
+	forge.boss(Vector3(0.0, 0.0, -radius * 0.64), Vector3(radius * 0.78, radius * 0.78, -radius * 0.24), ring_tint, 8)
+	return forge.finish(true, 0.52, 0.36, 0.55)
 
 
 static func mount(parent: Node3D, part: String, mesh: Mesh) -> MeshInstance3D:

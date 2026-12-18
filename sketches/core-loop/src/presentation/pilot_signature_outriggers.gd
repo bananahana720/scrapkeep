@@ -4,10 +4,28 @@ const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
+const ARM_SPECS := {
+	"Ratchet": {"anchor": Vector3(0.62, 0.34, 0.14), "elbow": Vector3(0.14, 0.08, 0.08),
+		"sleeve": Palette.RUST, "band": Forge.GOLD, "rod": Palette.STEEL, "thick": 0.92},
+	"Pinion": {"anchor": Vector3(0.66, 0.10, 0.18), "elbow": Vector3(0.12, -0.06, 0.08),
+		"sleeve": Forge.RED, "band": Palette.COPPER, "rod": Color("5f6a72"), "thick": 0.80},
+	"Semaphore": {"anchor": Vector3(0.68, 0.08, 0.16), "elbow": Vector3(0.16, -0.08, 0.06),
+		"sleeve": Palette.COPPER, "band": Forge.GOLD, "rod": Palette.VERDIGRIS, "thick": 0.86},
+	"Mirror": {"anchor": Vector3(0.60, -0.22, 0.28), "elbow": Vector3(0.12, -0.06, 0.10),
+		"sleeve": Palette.STEEL, "band": Palette.ANCIENT, "rod": Forge.BONE, "thick": 0.84},
+	"Spool": {"anchor": Vector3(0.64, -0.02, 0.24), "elbow": Vector3(0.14, -0.07, 0.09),
+		"sleeve": Palette.VERDIGRIS, "band": Palette.ARC, "rod": Forge.GOLD, "thick": 0.88},
+}
+
 var _mounts: Array[Node3D] = []
 var _heads: Array[Node3D] = []
 var _levers: Array[Node3D] = []
 var _wires: Array[Node3D] = []
+var _bases: Array[Node3D] = []
+var _fores: Array[Node3D] = []
+var _elbows: Array[Node3D] = []
+var _anchors: Array[Vector3] = []
+var _elbow_bias := Vector3.ZERO
 var _part: String
 var _rest: Vector3
 var _held := -1
@@ -21,19 +39,35 @@ func _init(pod: Node3D, kit: Dictionary, events: GameEvents, player) -> void:
 	_part = kit.part
 	_rest = kit.at
 	var bank := pod.get_node_or_null("CarrierBank") as Node3D
+	var host := bank if bank != null else pod
 	var head := _head(_part)
 	var lever := _lever(_part)
 	var wire := _wire() if _part == "Spool" else null
+	var spec: Dictionary = ARM_SPECS.get(_part, ARM_SPECS["Ratchet"])
+	var anchor_base: Vector3 = spec.anchor
+	_elbow_bias = spec.elbow
+	var strut := Forge.strut_mesh(spec.sleeve, spec.band, spec.rod, float(spec.thick))
+	var joint := Forge.joint_cap_mesh(spec.band, 0.095 * float(spec.thick))
 	for side in [-1, 1]:
+		var suffix := "_L" if side < 0 else "_R"
 		var mount := Node3D.new()
-		mount.name = _part + ("_L" if side < 0 else "_R")
-		(bank if bank != null else pod).add_child(mount)
+		mount.name = _part + suffix
+		host.add_child(mount)
 		mount.scale.x = side
 		_mounts.append(mount)
 		_heads.append(Forge.mount(mount, "Rotor", head))
 		_levers.append(Forge.mount(mount, "Lever", lever))
 		if wire != null:
 			_wires.append(Forge.mount(mount, "Splice", wire))
+		var base := Forge.mount(host, "ArmBase" + suffix, strut)
+		var fore := Forge.mount(host, "ArmFore" + suffix, strut)
+		var cap := Forge.mount(host, "ElbowCap" + suffix, joint)
+		var anchor := Vector3(anchor_base.x * side, anchor_base.y, anchor_base.z)
+		base.position = anchor
+		_bases.append(base)
+		_fores.append(fore)
+		_elbows.append(cap)
+		_anchors.append(anchor)
 	if wire != null:
 		events.grapple_fired.connect(_fire.bind(pod, player))
 		events.grapple_released.connect(_release)
@@ -42,6 +76,7 @@ func _init(pod: Node3D, kit: Dictionary, events: GameEvents, player) -> void:
 		var line = player.get("kit")
 		if line != null and line.hooked:
 			_fire(line.anchor, pod, player)
+	_update_arms(0.0)
 
 
 func _fire(anchor: Vector3, pod: Node3D, player) -> void:
@@ -125,6 +160,24 @@ func step(delta: float, stroke: Vector2, phase: float, kick: float, deployed: bo
 				wire.position = Vector3(0, -0.12 - offset.y, 0.04 * side)
 		offset.x *= side
 		_mounts[index].position = offset
+	_update_arms(recoil)
+
+
+func _update_arms(recoil: float) -> void:
+	for index in _mounts.size():
+		var side := index * 2 - 1
+		var base := _bases[index]
+		var fore := _fores[index]
+		var cap := _elbows[index]
+		var wrist := _mounts[index].position
+		var anchor := _anchors[index]
+		base.position = anchor
+		var bias := Vector3(_elbow_bias.x * side, _elbow_bias.y - recoil * 0.06, _elbow_bias.z)
+		var knee := anchor.lerp(wrist, 0.48) + bias
+		fore.position = knee
+		cap.position = knee
+		Forge.connect_link(base, knee)
+		Forge.connect_link(fore, wrist)
 
 
 static func _lever(part: String) -> ArrayMesh:
@@ -150,7 +203,7 @@ static func _lever(part: String) -> ArrayMesh:
 			forge.ridge([Vector4(0, 0.24, -0.04, 0.034), Vector4(0.65, 0, 0, 0.02)], Palette.ARC, 0.024)
 			forge.boss(Vector3(0.65, 0, 0), Vector3(0.14, 0.14, 0.08), Palette.ARC, 8)
 			forge.boss(Vector3(0.65, 0, 0.09), Vector3(0.067, 0.067, 0.02), Forge.INK, 8)
-	return forge.finish()
+	return forge.finish(true, 0.40, 0.42, 0.55)
 
 
 static func _wire() -> ArrayMesh:
@@ -194,4 +247,4 @@ static func _head(part: String) -> ArrayMesh:
 			forge.boss(Vector3(0.18, 0.18, 0.26), Vector3(0.11, 0.22, 0.035), Palette.ANCIENT, 4)
 	forge.boss(Vector3(0, 0, 0.238), Vector3(0.116, 0.116, 0.052), Forge.INK, 6)
 	forge.boss(Vector3(0, 0, 0.295), Vector3(0.078, 0.078, 0.025), Forge.BONE, 6)
-	return forge.finish()
+	return forge.finish(true, 0.36, 0.44, 0.55)
