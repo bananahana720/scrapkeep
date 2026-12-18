@@ -145,7 +145,13 @@ static func _tape_parts(at: Vector2, angle: float, size: Vector2, alpha: float) 
 
 
 func _draw(item: RID, rect: Rect2) -> void:
-	draw_transformed(item, rect, Transform2D.IDENTITY)
+	if textured and kind == Kind.PLATE and bg_color.a > 0.0 and minf(rect.size.x, rect.size.y) >= 32.0 and UiTokens.nine_patch_texture(hand) != null:
+		var lean := 0.0 if UiTokens.reduced_motion or hand != Hand.KEEPER else tilt
+		var alpha := clampf(fade, 0.0, 1.0)
+		var s := UiDraw.draw_nine_patch_rid(item, rect, hand, alpha, lean, true)
+		_emit_textured_overlays(item, rect, s, alpha, lean)
+		return
+	_emit(item, parts(rect))
 
 
 func draw_transformed(item: RID, rect: Rect2, base_xform: Transform2D) -> void:
