@@ -488,7 +488,7 @@ func _on_bay_left() -> void:
 
 
 func _place_bubble() -> void:
-	bubble.position = Vector2(0.0, screen_size().y * BUBBLE_Y)
+	bubble.position = Vector2(MossBubble.EDGE_PAD_X, screen_size().y * BUBBLE_Y)
 
 
 func _cue(fact: String) -> void:

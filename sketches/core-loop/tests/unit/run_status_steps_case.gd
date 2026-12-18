@@ -36,7 +36,7 @@ func run(t) -> void:
 	var top := RunStatus.step_points(RunStatus.steps() - 1, origin)
 	t.check("the top step is the ramp's full height and the first has a foot", is_equal_approx(origin.y - top[2].y, RunStatus.STEP.y) and first[1].y < first[0].y,
 		"top %.1f of %.1f, first foot %.1f" % [origin.y - top[2].y, RunStatus.STEP.y, first[0].y - first[1].y])
-	t.check("the steps carry their word, inside the plate", Array(plate.drawn_words()) == [RunStatus.THREAT_WORD] and RunStatus.THREAT_WORD == "THREAT"
+	t.check("the steps carry their word, inside the plate", Array(plate.drawn_words()) == [RunStatus.THREAT_WORD] and RunStatus.THREAT_WORD == "Threat"
 			and RunStatus.word_left() > top[3].x and plate.size.x >= RunStatus.PLATE_WIDTH,
 		"words %s, word at %.1f after %.1f, plate %.1f wide" % [plate.drawn_words(), RunStatus.word_left(), top[3].x, plate.size.x])
 	t.check("the word leaves room for its outline before the plate's edge", plate.size.x >= RunStatus.word_left() + RunStatus.WORD_PAD and RunStatus.WORD_PAD >= 4.0,
