@@ -109,8 +109,8 @@ void fragment() {
 	float crest = (1.0 - smoothstep(0.0, 0.14, abs(h - 0.88))) * (0.55 + 0.45 * crown);
 	float body = (1.0 - smoothstep(0.15, 1.0, h)) * streak;
 	vec3 hot_base = vec3(3.6, 2.2, 0.72) * base;
-	vec3 fire_body = mix(vec3(2.8, 0.62, 0.08), vec3(1.8, 0.24, 0.03), h) * body * 0.92;
-	vec3 gold_rim = vec3(3.2, 1.85, 0.55) * crest * 0.85;
+	vec3 fire_body = mix(vec3(2.8, 0.62, 0.08), vec3(1.8, 0.24, 0.03), h) * body * 1.18;
+	vec3 gold_rim = vec3(3.2, 1.85, 0.55) * crest * 1.15;
 	ALBEDO = (hot_base + fire_body + gold_rim) * gain * rise;
 }
 """
@@ -214,7 +214,7 @@ void fragment() {
 			var live_age: float = maxf(0.0, ring.age - ring.warn_seconds)
 			var remain: float = maxf(0.0, ring.live_seconds - live_age)
 			var rise := smoothstep(0.0, 0.14, live_age) * smoothstep(0.0, 0.18, remain)
-			var wall_h := 2.65 * rise
+			var wall_h := 3.15 * rise
 			_wall_mat.set_shader_parameter("clock", ring.age)
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.35, 1.05))
 			_wall_mat.set_shader_parameter("rise", rise)
@@ -226,7 +226,7 @@ void fragment() {
 			# Rising waist-high heat containment curtain gives the striped danger ring unmistakable 3D volume as it charges.
 			var warn: float = ring.warn_fraction()
 			var warn_rise := smoothstep(0.05, 0.55, warn)
-			var wall_h := lerpf(0.85, 1.95, warn) * warn_rise
+			var wall_h := lerpf(1.25, 2.55, warn) * warn_rise
 			_wall_mat.set_shader_parameter("clock", ring.age)
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.22, lerpf(0.48, 0.85, warn)))
 			_wall_mat.set_shader_parameter("rise", warn_rise)
