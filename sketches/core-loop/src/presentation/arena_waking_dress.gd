@@ -72,21 +72,23 @@ void fragment() {
 	cast_wall += bone_color.rgb * rib_bevel * 0.10;
 	cast_wall = mix(cast_wall, seam_color.rgb * 0.42, max(rib_seam * 0.86, horiz_seam * 0.64));
 	cast_wall = mix(cast_wall, seam_color.rgb * 0.65, datum_band * 0.55);
-	vec3 coping_col = mix(seam_color.rgb * 0.85, bone_color.rgb * 0.94, bone_bay);
-	coping_col = mix(coping_col, amber_color.rgb * 1.02, amber_bay);
+	vec3 coping_col = mix(seam_color.rgb * 0.68, mix(seam_color.rgb * 1.18, petrol_color.rgb * 0.56, 0.45), bone_bay);
+	coping_col = mix(coping_col, amber_color.rgb * 0.88, amber_bay);
+	coping_col += bone_color.rgb * rib_bevel * 0.18;
 	vec3 bank_col = mix(cast_wall, coping_col, coping_band);
 	ALBEDO = mix(floor_col, bank_col, bank_mask);
 	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.9, max(rib_seam * 0.55, datum_band * 0.65));
 	vec3 heat_tint = mix(amber_color.rgb, ancient_color.rgb, stagger_open);
 	ALBEDO = mix(ALBEDO, heat_tint * 1.15, clamp(heat_mask * (phase_heat * 0.65 + stagger_open * 0.75), 0.0, 0.85));
-	ROUGHNESS = mix(0.92, 0.64, bank_mask);
-	METALLIC = mix(0.0, 0.28, bank_mask);
+	ROUGHNESS = mix(0.92, 0.58, bank_mask);
+	METALLIC = mix(0.0, 0.36, bank_mask);
 	float vent = (1.0 - smoothstep(0.045, 0.069, abs(rib_edge - 0.20))) * smoothstep(1.9, 2.4, local_at.y);
 	float grate = smoothstep(0.12, 0.30, fract(local_at.y * 1.4));
 	float pilot = max(vent * grate * (1.0 - coping_band), coping_band * amber_bay * 0.46);
+	float bounce = smoothstep(1.2, 5.2, local_at.y) * (1.0 - smoothstep(5.4, 7.0, local_at.y)) * stroke * 0.28;
 	vec3 patina = vec3(0.028, 0.058, 0.072) * (0.51 + tone * 0.44 + grain * 0.34 + rib_bevel * 0.50);
 	patina *= (1.0 - max(rib_seam * 0.85, horiz_seam * 0.67)) * (1.0 - coping_band);
-	EMISSION = patina * bank_mask + heat_tint * (0.17 + phase_heat * 0.42 + stroke * 0.75 + stagger_open) * pilot;
+	EMISSION = patina * bank_mask + heat_tint * ((0.17 + phase_heat * 0.42 + stroke * 0.95 + stagger_open) * pilot + bounce * (0.6 + 0.4 * grain));
 }
 """
 const ENV_PROPERTIES := ["background_mode", "background_color", "ambient_light_source", "ambient_light_color", "ambient_light_energy", "reflected_light_source", "fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter"]
@@ -207,6 +209,14 @@ func _prepare() -> bool:
 			material.emission = Palette.ANCIENT
 			material.emission_energy_multiplier = FlashGuard.emit(3.0)
 		_materials[slot] = material
+	var rim_coping_mat := StandardMaterial3D.new()
+	rim_coping_mat.resource_name = "rim_coping"
+	rim_coping_mat.albedo_color = Color(0.20, 0.25, 0.28)
+	rim_coping_mat.vertex_color_use_as_albedo = false
+	rim_coping_mat.roughness = 0.48
+	rim_coping_mat.metallic = 0.56
+	Palette.surface_grain(rim_coping_mat)
+	_materials["rim_coping"] = rim_coping_mat
 	for file in STONE_FILES:
 		if not _load_parts(stone_dir + file):
 			return false
@@ -234,7 +244,7 @@ func _build_coping_ring_mesh() -> ArrayMesh:
 				st.append_from(mesh, s, xf)
 	var ring := st.commit()
 	if ring != null and ring.get_surface_count() > 0:
-		ring.surface_set_material(0, _materials["steel"])
+		ring.surface_set_material(0, _materials["rim_coping"])
 	return ring
 
 
@@ -387,8 +397,9 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 		var coping := MeshInstance3D.new()
 		coping.name = "RimCopingRing"
 		coping.mesh = _coping_ring_mesh
-		coping.material_override = _materials["steel"]
+		coping.material_override = _materials["rim_coping"]
 		coping.position = Vector3(0.0, 5.95, 0.0)
+		coping.scale = Vector3(1.01, 1.0, 1.01)
 		coping.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skin.add_child(coping)
 	if node_name == "PitDressing":

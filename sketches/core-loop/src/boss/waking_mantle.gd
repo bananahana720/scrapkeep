@@ -33,6 +33,8 @@ var _cutters: MultiMesh
 var _material := ShaderMaterial.new()
 var _leading_tip := Vector3.ZERO
 var _chips := MultiMesh.new()
+var _strike_ring := MeshInstance3D.new()
+var _strike_mat := ShaderMaterial.new()
 var _impact_age := INF
 var _yaw := 0.0
 var _opening := 0.0
@@ -66,6 +68,7 @@ func _init(core_height: float) -> void:
 	debris.material_override = slag
 	debris.multimesh = _chips
 	add_child(debris)
+	_build_strike_ring()
 
 
 func _batch(label: String, builder: Callable) -> MultiMesh:
@@ -120,6 +123,7 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 		if i == 0:
 			_leading_tip = position + lower * Vector3(1.50, -6.12, 0.0)
 	_step_spall(calm or exposed)
+	_step_strike_ring(calm or exposed, stroke.wind)
 	if ball_at != _last_ball:
 		_last_ball = ball_at
 		_material.set_shader_parameter("ball_at", ball_at)
@@ -133,8 +137,61 @@ func leading_tip() -> Vector3:
 	return _leading_tip
 
 
+func _build_strike_ring() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
+uniform float progress = 1.0;
+uniform float energy = 1.0;
+uniform float charge = 0.0;
+void fragment() {
+	vec2 d = UV * 2.0 - 1.0;
+	float r = length(d);
+	float wave_r = mix(0.24, 0.94, progress);
+	float ring = exp(-pow((r - wave_r) / 0.055, 2.0));
+	float inner = exp(-pow((r - wave_r * 0.72) / 0.09, 2.0)) * (1.0 - progress);
+	float rim_arc = exp(-pow((r - 0.34) / 0.045, 2.0)) * charge;
+	float fade = (1.0 - smoothstep(0.15, 1.0, progress)) * energy;
+	vec3 cyan = vec3(0.32, 0.90, 1.0);
+	vec3 gold = vec3(1.0, 0.62, 0.16);
+	vec3 hot = vec3(2.8, 2.5, 1.9);
+	vec3 col = mix(cyan, gold, smoothstep(0.0, 0.45, progress)) * (inner * 1.45)
+		+ mix(hot, cyan, smoothstep(0.18, 0.85, progress)) * (ring * 2.4)
+		+ cyan * rim_arc * 1.65;
+	ALBEDO = col;
+	ALPHA = clamp((ring * 0.92 + inner * 0.52) * fade + rim_arc * 0.65 * energy, 0.0, 0.95)
+		* (1.0 - smoothstep(0.92, 1.0, r));
+}
+"""
+	_strike_mat.shader = sh
+	var q := QuadMesh.new()
+	q.size = Vector2(36.0, 36.0)
+	_strike_ring.name = "StrikePulseRing"
+	_strike_ring.mesh = q
+	_strike_ring.material_override = _strike_mat
+	_strike_ring.rotation.x = -PI * 0.5
+	_strike_ring.position.y = 0.24
+	_strike_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_strike_ring.visible = false
+	add_child(_strike_ring)
+
+
+func _step_strike_ring(quiet: bool, wind: float) -> void:
+	var t := _impact_age / 0.82
+	var charge := 0.0 if quiet else clampf(wind, 0.0, 1.0)
+	if quiet or (t >= 1.0 and charge < 0.15):
+		_strike_ring.visible = false
+		return
+	_strike_ring.visible = true
+	_strike_ring.position.y = 0.24 - position.y
+	_strike_mat.set_shader_parameter("progress", clampf(t, 0.0, 1.0))
+	_strike_mat.set_shader_parameter("charge", charge * (1.0 if t >= 1.0 else 0.0))
+	_strike_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
+
+
 func _step_spall(quiet: bool) -> void:
-	var t := _impact_age / 0.72
+	var t := _impact_age / 0.78
 	if quiet or t >= 1.0:
 		_chips.visible_instance_count = 0
 		return
@@ -142,14 +199,15 @@ func _step_spall(quiet: bool) -> void:
 	for i in _chips.instance_count:
 		var arm := i >> 3
 		var seed := fposmod(i * 0.618034, 1.0)
-		var radius := 6.45 + t * (4.0 + seed * 11.0)
+		var radius := 6.45 + t * (5.5 + seed * 14.0)
 		var side := 1.0 if arm % 2 == 0 else -1.0
-		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (float(i % 8) - 3.5) * 0.105
-		var at := Vector3(sin(bearing) * radius, 0.12 + t * (1.0 - t) * (5.0 + seed * 8.0), cos(bearing) * radius)
-		var size := (0.16 + seed * 0.36) * (1.0 - smoothstep(0.7, 1.0, t))
-		var basis := Basis(Vector3(1, 2, 0).normalized(), seed * 8.0 + t * 9.0).scaled_local(Vector3(1, 0.6, 1.5) * size)
+		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (float(i % 8) - 3.5) * 0.115
+		var at := Vector3(sin(bearing) * radius, 0.14 + t * (1.0 - t) * (6.2 + seed * 9.5), cos(bearing) * radius)
+		var size := (0.18 + seed * 0.42) * (1.0 - smoothstep(0.68, 1.0, t))
+		var basis := Basis(Vector3(1, 2, 0).normalized(), seed * 8.0 + t * 10.5).scaled_local(Vector3(1, 0.55, 1.75) * size)
 		_chips.set_instance_transform(i, Transform3D(basis, at - position))
-		_chips.set_instance_color(i, IRON.lerp(Color(1.0, 0.49, 0.12), FlashGuard.info(1.0 - smoothstep(0.0, 0.6, t))))
+		var hot_col := Color(1.0, 0.86, 0.42).lerp(Color(1.0, 0.42, 0.09), smoothstep(0.0, 0.45, t))
+		_chips.set_instance_color(i, IRON.lerp(hot_col, FlashGuard.info(1.0 - smoothstep(0.0, 0.72, t))))
 
 
 static func _gauge() -> ArrayMesh:
