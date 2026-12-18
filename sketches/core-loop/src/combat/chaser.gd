@@ -287,11 +287,7 @@ static func stage_speed(stage: int) -> float:
 
 
 func _pace() -> float:
-	if _age < ENTRY_GRACE_S:
-		return SPEED
-	if target == null:
-		return run_speed
-	return run_speed * PackPressure.stall_press_mult(target, global_position)
+	return SPEED if _age < ENTRY_GRACE_S else run_speed
 
 
 func state_name() -> String:
@@ -337,7 +333,7 @@ func _physics_process(delta: float) -> void:
 				var reach := radius + 1.4
 				var ball_sq := to_ball.length_squared()
 				if ball_sq > reach * reach:
-					desired = PackPressure.carve_ribbon_desired(global_position, target, _unit_serial, _pace(), to_ball)
+					desired = to_ball.normalized() * _pace()
 				_move(step_dt, _pack_approach(desired))
 				if _rest <= 0.0 and _wants_vault(to_ball):
 					if AttackBudget.ask(self):
@@ -476,10 +472,7 @@ func _pack_approach(desired: Vector3) -> Vector3:
 
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	var base := _toward(_intercept(lead))
-	var ribbon := PackPressure.carve_ribbon_desired(global_position, target, _unit_serial, _pace(), to_ball)
-	var desired := ribbon if PackPressure.ribbon_active(target, to_ball.length()) else base
-	_move(delta, _pack_approach(desired))
+	_move(delta, _pack_approach(_toward(_intercept(lead))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return

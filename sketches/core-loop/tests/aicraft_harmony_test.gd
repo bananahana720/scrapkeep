@@ -87,34 +87,7 @@ func _run() -> void:
 func _ribbons_and_stall(hz: int) -> void:
 	var player := FakePlayer.new()
 	player.at = Vector3.ZERO
-	player.v = Vector3(0.0, 0.0, 14.0)
-	var dt := 1.0 / float(hz)
-	for i in hz:
-		PackPressure.observe_tick(player.planar_velocity(), dt, 14.0, i == 0)
 	var at := Vector3(0.0, 0.0, -18.0)
-	var to_ball := player.at - at
-	var left := PackPressure.carve_ribbon_desired(at, player, 0, 6.0, to_ball)
-	var right := PackPressure.carve_ribbon_desired(at, player, 1, 6.0, to_ball)
-	_t.check("%dHz: fast roll fans chasers into tight opposing crescent ribbons" % hz,
-		left.x * right.x < -0.02 and absf(left.x) < 1.5, "left=%s right=%s" % [left, right])
-	_t.near("%dHz: ribbon steering keeps full pace magnitude" % hz, left.length(), 6.0, 0.05)
-
-	# Far pursuers collapse straight inward so distant hordes never peel off-screen.
-	var far_at := Vector3(0.0, 0.0, -40.0)
-	var far_d := PackPressure.carve_ribbon_desired(far_at, player, 0, 6.0, player.at - far_at)
-	_t.near("%dHz: far pursuers surge straight inward" % hz, far_d.x, 0.0, 0.01)
-
-	# Close range collapses back to direct intercept so enemies still commit strikes.
-	var close_at := Vector3(0.0, 0.0, -9.0)
-	var close_d := PackPressure.carve_ribbon_desired(close_at, player, 0, 6.0, player.at - close_at)
-	_t.near("%dHz: close range drops ribbon offset" % hz, close_d.x, 0.0, 0.01)
-
-	# Planted control: slow ball disables ribbon fanning completely.
-	player.v = Vector3(0.0, 0.0, 2.0)
-	_t.check("%dHz: planted slow ball disables ribbon_active" % hz, not PackPressure.ribbon_active(player, 18.0))
-	var slow_d := PackPressure.carve_ribbon_desired(at, player, 0, 6.0, to_ball)
-	_t.near("%dHz: planted slow ball runs straight chase" % hz, slow_d.x, 0.0, 0.001)
-
 	# Stall surge rewards momentum and presses stopped balls harder.
 	player.v = Vector3.ZERO
 	var stall_m := PackPressure.stall_press_mult(player, at)
@@ -123,21 +96,10 @@ func _ribbons_and_stall(hz: int) -> void:
 	player.v = Vector3(14.0, 0.0, 0.0)
 	_t.near("%dHz: cruising ball gets zero surge penalty" % hz,
 		PackPressure.stall_press_mult(player, at), 1.0, 0.001)
-
-	# Turning curves the ribbon asymmetrically across the drift arc.
-	var turn_player := FakePlayer.new()
-	var w := 1.5
-	for i in hz:
-		var ang := w * float(i) * dt
-		turn_player.v = Vector3(cos(ang), 0.0, sin(ang)) * 14.0
-		PackPressure.observe_tick(turn_player.planar_velocity(), dt, 14.0, i == 0)
-	var turn_left := PackPressure.carve_ribbon_desired(Vector3(0.0, 0.0, -18.0), turn_player, 0, 6.0, Vector3(0.0, 0.0, 18.0))
-	var turn_right := PackPressure.carve_ribbon_desired(Vector3(0.0, 0.0, -18.0), turn_player, 1, 6.0, Vector3(0.0, 0.0, 18.0))
-	_t.check("%dHz: turning drift shifts ribbon balance" % hz,
-		absf(turn_left.x + turn_right.x) > 0.12 and absf(turn_left.length() - 6.0) < 0.05,
-		"tl=%s tr=%s" % [turn_left, turn_right])
+	player.v = Vector3.ZERO
+	_t.near("%dHz: stalled ball outside range gets neutral pressure" % hz,
+		PackPressure.stall_press_mult(player, Vector3(0.0, 0.0, -40.0)), 1.0, 0.001)
 	player.free()
-	turn_player.free()
 
 
 func _dunk_chain(hz: int) -> void:
