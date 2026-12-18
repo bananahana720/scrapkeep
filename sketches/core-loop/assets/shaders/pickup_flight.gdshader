@@ -76,9 +76,9 @@ void vertex() {
 			// Fit the tapered strip through the midpoint of the same curling path.
 			vec3 mid = facing * flight_point((tip + tail) * 0.5, hang, start, arc, end);
 			float bend = dot(mid - (at + past) * 0.5, across);
-			float width = (0.115 + 0.21 * pull) * finish.y * size;
+			float width = (0.145 + 0.26 * pull) * finish.y * size;
 			pos = mix(at, past, UV.y) + across * (1.0 - UV.y) * (VERTEX.x * width + 4.0 * UV.y * bend);
-			float fade = (0.72 + 0.28 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
+			float fade = (0.78 + 0.22 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
 			piece = vec4(kind, cog, 0.0, finish.z * fade * step(0.002, span));
 		} else {
 			float spin = side * 4.7 + rank * 2.4 + age * (4.6 + cog * 2.0);
@@ -108,12 +108,12 @@ void fragment() {
 	float alpha = piece.w;
 	if (token < 1.5) {
 		float level = max(UV2.x, 0.0);
-		col = mix(ink, shade, smoothstep(0.06, 0.24, level));
-		col = mix(col, enamel * 1.18, smoothstep(0.24, 0.62, level));
-		col = mix(col, shine * 1.12, smoothstep(0.74, 1.0, level));
+		col = mix(ink, shade * 1.15, smoothstep(0.05, 0.22, level));
+		col = mix(col, enamel * 1.28, smoothstep(0.22, 0.58, level));
+		col = mix(col, shine * 1.35, smoothstep(0.70, 1.0, level));
 		float sweep = abs(dot(p, vec2(0.80, -0.43)) - piece.y);
-		float gleam = 1.0 - smoothstep(0.03, 0.24, sweep);
-		col += shine * (0.95 * gleam * level * piece.z);
+		float gleam = 1.0 - smoothstep(0.03, 0.26, sweep);
+		col += shine * (1.25 * gleam * level * piece.z);
 		if (cog < 0.5 && UV2.y > 0.13) {
 			float cuts = abs(abs(p.y - p.x * 0.28) - 0.14);
 			float notch = (1.0 - smoothstep(0.055, 0.085, cuts)) * (1.0 - smoothstep(0.40, 0.45, abs(p.x)));
@@ -123,9 +123,9 @@ void fragment() {
 	} else if (token < 2.5) {
 		float head = 1.0 - UV.y;
 		float d = abs(p.x);
-		float core = 1.0 - smoothstep(0.0, 0.48, d);
-		col = mix(enamel * 1.25, shine * 2.25, core * (0.55 + 0.45 * head));
-		alpha *= pow(head, 1.15) * (1.0 - smoothstep(0.42, 1.0, d));
+		float core = 1.0 - smoothstep(0.0, 0.56, d);
+		col = mix(enamel * 1.45, shine * 2.65, core * (0.55 + 0.45 * head));
+		alpha *= pow(head, 1.05) * (1.0 - smoothstep(0.45, 1.0, d));
 	} else {
 		vec2 q = abs(p);
 		float d = min(q.x + 3.4 * q.y, 1.04 * q.y + 3.1 * q.x);
