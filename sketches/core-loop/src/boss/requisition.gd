@@ -1096,6 +1096,12 @@ func _build_phase_assemblies() -> void:
 	dorsal_mi.mesh = core_mesh
 	dorsal_mi.material_override = _exposed_core_mat
 	_exposed_core.add_child(dorsal_mi)
+	var core_collar := MeshInstance3D.new()
+	core_collar.name = "DorsalCoreCollar"
+	core_collar.mesh = _cached_phase_mesh("brindle_core_collar", func(st: SurfaceTool):
+		_append_ring(st, Vector3(0.0, -0.52, 0.0), 1.30, 1.62, 0.28, 14))
+	core_collar.material_override = collar_mat
+	_exposed_core.add_child(core_collar)
 	var petal_mesh := _cached_phase_mesh("brindle_core_petal", func(st: SurfaceTool):
 		_append_box(st, Vector3.ZERO, Vector3(0.24, 1.25, 1.15)))
 	_exposed_petals.clear()
@@ -1103,8 +1109,9 @@ func _build_phase_assemblies() -> void:
 		var angle := TAU * float(k) / 4.0 + PI * 0.25
 		var pivot := Node3D.new()
 		pivot.name = "DorsalPetalPivot%d" % k
-		pivot.rotation.y = angle
-		pivot.position = Vector3(cos(angle) * 1.42, 0.12, sin(angle) * 1.42)
+		# Negate angle to match Godot's right-handed +Y rotation with (cos(angle), 0, sin(angle)) so petals never clip the core.
+		pivot.rotation.y = -angle
+		pivot.position = Vector3(cos(angle) * 1.48, 0.12, sin(angle) * 1.48)
 		_exposed_core.add_child(pivot)
 		var petal := MeshInstance3D.new()
 		petal.name = "DorsalPetal%d" % k
@@ -1239,8 +1246,8 @@ func _apply_phase_visuals(delta: float) -> void:
 		for petal in _exposed_petals:
 			petal.rotation.z = -shutter_rad
 	if _exposed_core_mat != null:
-		var c_col := Palette.VERDIGRIS if venting else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
-		var c_energy := 0.42 if venting else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
+		var c_col := Palette.VERDIGRIS if venting else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER.lerp(Palette.HAZARD, 0.25))
+		var c_energy := 0.42 if venting else (0.25 if _phase == 1 else (1.05 if _phase == 2 else FlashGuard.spike(1.4, 2.8)))
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col
 		_exposed_core_mat.emission_energy_multiplier = FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))
