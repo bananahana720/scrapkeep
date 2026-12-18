@@ -13,6 +13,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
+const SHRINE_MODEL := "res://assets/models/world_one/stake_shrine_pedestal.glb"
 const KINDS := {
 	"trade_chest": {"verb": "Trade", "pays": ["health", "cogs"], "wins": "part", "seal": "diamond", "height": 2.85},
 	"blood_shrine": {"verb": "Bleed", "pays": ["health"], "wins": "scrap", "seal": "cross", "height": 4.7},
@@ -276,10 +277,17 @@ func build() -> void:
 		return
 	match kind:
 		"blood_shrine":
-			_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", true, 2.6), "ShrineBody")
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
-			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
-			basin.position = Vector3.UP * 2.55
+			var shrine_scene := load(SHRINE_MODEL) as PackedScene if ResourceLoader.exists(SHRINE_MODEL) else null
+			if shrine_scene != null:
+				var shrine := shrine_scene.instantiate() as Node3D
+				shrine.name = "ShrinePedestal"
+				_dress_shrine_glb(shrine)
+				add_child(shrine)
+			else:
+				_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", true, 2.6), "ShrineBody")
+				var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
+				basin.position = Vector3.UP * 2.55
 			display_tool(Vector3.UP * 2.71, float(spec.get("risk", {}).get("tool_scale", 1.42)))
 		"healing_ward":
 			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", true, 2.2), "WardPillar")
@@ -293,13 +301,35 @@ func build() -> void:
 			_lid.position = Vector3.UP * 1.45
 	var stud_mat := bolt_material()
 	var stud_mesh := PropMeshes.stake_tier_rivet()
-	var stud_y := 1.62 if kind == "blood_shrine" else 1.0
+	var stud_y := 2.22 if kind == "blood_shrine" else 1.0
 	for i in tier:
 		var stud := _dress(stud_mesh, stud_mat, "TierStud_%d" % i)
-		stud.position = Vector3(-0.35 * (tier - 1) * 0.5 + 0.35 * i, stud_y, 0.85)
+		stud.position = Vector3(-0.35 * (tier - 1) * 0.5 + 0.35 * i, stud_y, 0.92 if kind == "blood_shrine" else 0.85)
 	if spot_owner == "gamble":
 		_dress(gamble_marks_mesh(kind, "bolts"), bolt_material(), "GambleBolts")
 		_dress(gamble_marks_mesh(kind, "chalk"), chalk_material(), "GambleChalk")
+
+
+static func _dress_shrine_glb(model: Node3D) -> void:
+	var copies := {}
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var active := mi.get_active_material(s)
+			if not (active is StandardMaterial3D):
+				continue
+			var std := active as StandardMaterial3D
+			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
+			if not has_vc or std.vertex_color_use_as_albedo:
+				continue
+			var key := std.get_instance_id()
+			if not copies.has(key):
+				var copy := std.duplicate() as StandardMaterial3D
+				copy.vertex_color_use_as_albedo = true
+				copies[key] = copy
+			mi.set_surface_override_material(s, copies[key])
 
 
 func _solid_box(size: Vector3, at: Vector3) -> void:

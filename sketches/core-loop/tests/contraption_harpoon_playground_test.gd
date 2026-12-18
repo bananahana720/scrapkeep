@@ -213,13 +213,17 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var arc: Node = c.find_child("test_cannon_ArcGuide", true, false)
 	var rim_halo: Node = c.find_child("test_cannon_RimHalo", true, false)
 	var landing: Node = c.find_child("LandingBeacon", true, false)
-	_t.check("cable guide beads built along zip span", beads != null and beads.get_child_count() >= 7)
+	var bead_mmi := beads.find_child("CableBeadStream", true, false) as MultiMeshInstance3D if beads != null else null
+	var arc_mmi := arc.find_child("ArcBeadStream", true, false) as MultiMeshInstance3D if arc != null else null
+	_t.check("cable guide beads batched into single MultiMesh draw",
+		bead_mmi != null and bead_mmi.multimesh != null and bead_mmi.multimesh.instance_count >= 7 and beads.get_child_count() == 1)
 	_t.check("grounded steel masts and arrival ring built for zip cable",
 		mast_from != null and mast_to != null and arrival_ring != null)
 	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
 		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
-	_t.check("launcher ballistic arc, rim halo & landing beacon built",
-		arc != null and arc.get_child_count() >= Contraptions.ARC_BEAD_COUNT - 1 and rim_halo != null and landing != null)
+	_t.check("launcher ballistic arc batched into MultiMesh with rim halo & landing beacon",
+		arc_mmi != null and arc_mmi.multimesh != null and arc_mmi.multimesh.instance_count >= Contraptions.ARC_BEAD_COUNT - 1
+		and arc.get_child_count() == 2 and rim_halo != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
 	_t.check("launcher arc uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
@@ -255,20 +259,21 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		sky_c.find_child("sky_drop_zip_MastFrom", true, false) == null
 		and sky_c.find_child("sky_drop_zip_MastTo", true, false) != null)
 
-	# Travelling pulse animation moves beads when reduced_motion=false and freezes when true.
+	# Travelling pulse animation moves MultiMesh beads when reduced_motion=false and freezes when true.
 	var prev_rm: bool = MotionPrefs.reduced_motion
-	var bead0 := beads.get_child(0) as Node3D
 	MotionPrefs.reduced_motion = true
-	var frozen_s := bead0.scale
+	var frozen_s: float = c.sightline_pulse_scale(0, 0)
 	c.step_sightline_motion(0.35)
-	_t.check("sightline pulse animation respects MotionPrefs.reduced_motion", bead0.scale.is_equal_approx(frozen_s))
+	_t.check("sightline pulse animation respects MotionPrefs.reduced_motion",
+		is_equal_approx(c.sightline_pulse_scale(0, 0), frozen_s))
 	MotionPrefs.reduced_motion = false
 	var saw_change := false
 	for _k in 8:
 		c.step_sightline_motion(0.18)
-		if not bead0.scale.is_equal_approx(frozen_s):
+		if not is_equal_approx(c.sightline_pulse_scale(0, 0), frozen_s):
 			saw_change = true
-	_t.check("sightline pulse animation pulses cable chevron wave in motion", saw_change)
+	_t.check("sightline pulse animation pulses cable chevron wave in motion", saw_change,
+		"frozen=%.3f after=%.3f" % [frozen_s, c.sightline_pulse_scale(0, 0)])
 	MotionPrefs.reduced_motion = prev_rm
 
 	holder.free()

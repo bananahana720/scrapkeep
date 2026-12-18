@@ -1141,22 +1141,28 @@ func step_sightline_motion(delta: float) -> void:
 		return
 	_fx_clock += delta
 	for stream in _pulse_streams:
-		var beads: Array = stream["beads"]
+		var mmi = stream["mmi"]
+		if mmi == null or not is_instance_valid(mmi) or not (mmi as Node3D).visible:
+			continue
+		var mm := stream["mm"] as MultiMesh
+		if mm == null:
+			continue
+		var positions: PackedVector3Array = stream["positions"]
+		var bases: Array = stream["bases"]
 		var scales: PackedFloat32Array = stream["scales"]
+		var last_scales: PackedFloat32Array = stream["last_scales"]
 		var speed: float = float(stream["speed"])
 		var phase: float = float(stream["phase"])
-		var count := beads.size()
+		var count := positions.size()
 		for i in count:
-			var b = beads[i]
-			if b == null or not is_instance_valid(b):
-				continue
-			var bn := b as Node3D
-			if not bn.visible:
-				continue
 			var u := float(i) / maxf(1.0, float(count))
 			var wave := 0.5 + 0.5 * sin((u * 2.5 - _fx_clock * speed) * TAU + phase)
 			var pulse := 1.0 + 0.34 * wave * wave
-			bn.scale = Vector3.ONE * (scales[i] * pulse)
+			var final_s := scales[i] * pulse
+			last_scales[i] = final_s
+			var b: Basis = bases[i]
+			mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * final_s), positions[i]))
+		stream["last_scales"] = last_scales
 	for entry in _spin_rings:
 		var ring = entry["node"]
 		if ring == null or not is_instance_valid(ring):
@@ -2468,28 +2474,51 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 	if span < GUIDE_BEAD_SPACING_M:
 		return
 	var dir := (to - from).normalized()
+	var basis := Basis.looking_at(dir, Vector3.UP)
 	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, GUIDE_BEAD_MAX)
+	var positions := PackedVector3Array()
+	var bases: Array[Basis] = []
+	var scales := PackedFloat32Array()
+	for i in range(1, count):
+		positions.append(from.lerp(to, float(i) / float(count)))
+		bases.append(basis)
+		scales.append(GUIDE_BEAD_SCALE)
+	if positions.is_empty():
+		return
 	var holder := Node3D.new()
 	holder.name = "CableGuideBeads"
-	var stream_beads: Array[MeshInstance3D] = []
-	var stream_scales := PackedFloat32Array()
-	for i in range(1, count):
-		var f := float(i) / float(count)
-		var bead := MeshInstance3D.new()
-		bead.mesh = _chevron_mesh
-		bead.material_override = _guide_mat
-		bead.position = from.lerp(to, f)
-		bead.basis = Basis.looking_at(dir, Vector3.UP)
-		bead.scale = Vector3.ONE * GUIDE_BEAD_SCALE
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_range_part(bead, PART_VIEW_END_M)
-		holder.add_child(bead)
-		stream_beads.append(bead)
-		stream_scales.append(GUIDE_BEAD_SCALE)
+	var mmi := _make_pulse_multimesh("CableBeadStream", _guide_mat, positions, bases, scales, 1.65,
+		fmod(from.x * 0.03 + from.z * 0.02, TAU))
+	holder.add_child(mmi)
 	add_child(holder)
-	if not stream_beads.is_empty():
-		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 1.65,
-			"phase": fmod(from.x * 0.03 + from.z * 0.02, TAU)})
+
+
+func sightline_pulse_scale(stream_idx := 0, bead_idx := 0) -> float:
+	if stream_idx < 0 or stream_idx >= _pulse_streams.size():
+		return -1.0
+	var last_scales: PackedFloat32Array = _pulse_streams[stream_idx]["last_scales"]
+	if bead_idx < 0 or bead_idx >= last_scales.size():
+		return -1.0
+	return last_scales[bead_idx]
+
+
+func _make_pulse_multimesh(node_name: String, mat: Material, positions: PackedVector3Array,
+		bases: Array[Basis], scales: PackedFloat32Array, speed: float, phase: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _chevron_mesh
+	mm.instance_count = positions.size()
+	for i in positions.size():
+		mm.set_instance_transform(i, Transform3D(bases[i].scaled(Vector3.ONE * scales[i]), positions[i]))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(mmi, PART_VIEW_END_M)
+	_pulse_streams.append({"mmi": mmi, "mm": mm, "positions": positions, "bases": bases,
+		"scales": scales, "last_scales": scales.duplicate(), "speed": speed, "phase": phase})
+	return mmi
 
 
 func _build_cable_arrival_ring(to: Vector3) -> void:
@@ -2591,26 +2620,21 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	var flight: float = maxf(0.2, float(ride.flight))
 	var holder := Node3D.new()
 	holder.name = String(spec["id"]) + "_ArcGuide"
-	var stream_beads: Array[MeshInstance3D] = []
-	var stream_scales := PackedFloat32Array()
+	var positions := PackedVector3Array()
+	var bases: Array[Basis] = []
+	var scales := PackedFloat32Array()
 	for i in range(1, ARC_BEAD_COUNT):
 		var t := flight * (float(i) / float(ARC_BEAD_COUNT))
 		var p: Vector3 = ride.point_at(t)
 		var vel: Vector3 = ride.velocity_at(t)
 		if vel.length_squared() < 0.01:
 			continue
-		var bead := MeshInstance3D.new()
-		bead.mesh = _chevron_mesh
-		bead.material_override = _arc_mat
-		bead.position = p
-		bead.basis = Basis.looking_at(vel.normalized(), Vector3.UP)
-		var s := lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0)
-		bead.scale = Vector3.ONE * s
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_range_part(bead, PART_VIEW_END_M)
-		holder.add_child(bead)
-		stream_beads.append(bead)
-		stream_scales.append(s)
+		positions.append(p)
+		bases.append(Basis.looking_at(vel.normalized(), Vector3.UP))
+		scales.append(lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0))
+	if not positions.is_empty():
+		holder.add_child(_make_pulse_multimesh("ArcBeadStream", _arc_mat, positions, bases, scales, 2.25,
+			fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)))
 	var landing := MeshInstance3D.new()
 	landing.name = "LandingBeacon"
 	landing.mesh = _ring_beacon_mesh
@@ -2621,9 +2645,6 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	_range_part(landing, PART_VIEW_END_M)
 	holder.add_child(landing)
 	add_child(holder)
-	if not stream_beads.is_empty():
-		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 2.25,
-			"phase": fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)})
 	_spin_rings.append({"node": landing, "base_scale": 1.35, "speed": 1.15, "phase": 0.4})
 
 
