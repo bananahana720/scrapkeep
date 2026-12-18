@@ -413,8 +413,8 @@ func slot_look(entry: Dictionary) -> Dictionary:
 	var state: String = entry["state"]
 	var selected: bool = entry.get("selected", false)
 	var active := state == "active"
-	var ink: Color = tint if active else Color(UiTokens.TEXT, 0.5 if state == "unavailable" else 0.95)
-	return {"cap_fill": UiTokens.TEXT if selected else Color(UiTokens.INK, UiTokens.PLATE_ALPHA),
+	var ink: Color = tint if active else Color(UiTokens.TEXT, 0.82 if state == "unavailable" else 0.98)
+	return {"cap_fill": UiTokens.TEXT if selected else Color(UiTokens.INK, 0.96),
 		"cap_ink": UiTokens.INK if selected else ink, "lift": 3.0 if active else 0.0, "doubled": active,
 		"glyph": selected}
 
@@ -756,7 +756,7 @@ func _draw_pointer() -> void:
 
 
 func _draw_cap(at: Vector2, key: String, look: Dictionary, height: float) -> void:
-	var rim: Color = look["cap_fill"] if look["glyph"] else look["cap_ink"]
+	var rim: Color = look["cap_fill"] if look["glyph"] else Color(Palette.COPPER.lightened(0.18), 0.9)
 	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], rim, _key_face)
 
 

@@ -2379,7 +2379,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, danger_mark, pickup_lines]:
+	for piece in [_instruments, edge_markers, danger_mark, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:

@@ -74,8 +74,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
-	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
+	var fleet_fill := UiDraw.TRACK
+	var plate := UiDraw.instrument_plate(UiDraw.TRACK, Color(Palette.COPPER, 0.62))
+	plate.set_border_width_all(1)
+	plate.shadow_size = 1
+	draw_style_box(plate, Rect2(Vector2.ZERO, size))
 	var ox := PLATE_PAD_X
 	var oy := PLATE_PAD_Y
 	var cleared_color := UiTokens.lift_contrast(EventKinds.color("stage_cleared"), fleet_fill, 4.5)
