@@ -1,32 +1,32 @@
 {
-  "bake_sha256": "dbcf569f56a45531b0ff148714a723089dbb39921566668142392623d7223be6",
+  "bake_sha256": "a029a0b60020469f5210ec922e9ad6480c257a7663fe8a460fc4ec00d996dd9e",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1325714,
-  "edges": 307401,
+  "bytes": 1325503,
+  "edges": 307403,
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 40028,
-    "line": 284,
+    "door_ok": 40029,
+    "line": 283,
     "open": 40401,
-    "sight_ok": 8124,
+    "sight_ok": 8104,
     "under": 0
   },
   "full_visit_m": 2456,
-  "full_visit_ratio": "1.815",
-  "graph_sha256": "4b80ded5b7256fbc1497d5df5921133d48e1ce5f8242fbf646612eefeff12cb9",
+  "full_visit_ratio": "1.829",
+  "graph_sha256": "cc83101e6ad1b8c3f441f61cc65d0bcfbe24fcc9beaeb09e0baf59df74dd1d75",
   "line_errors": [],
-  "line_path_nodes": 159,
+  "line_path_nodes": 145,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "7cb34926655f7792302bc75242a886f4a9841368df23245db28e99816137c2e4",
+  "park_sha256": "fa5171d054667dc8d9fe85aac20977fb25f70b96655f9665f005b1e05b71079a",
   "pockets": [
     {
       "clear_ring": [],
       "d_landmark": 1017,
-      "d_spawn": 344,
+      "d_spawn": 333,
       "detour_m": 0,
       "door_at": [
         -48,
@@ -80,7 +80,7 @@
     {
       "clear_ring": [],
       "d_landmark": 445,
-      "d_spawn": 1137,
+      "d_spawn": 1126,
       "detour_m": 259,
       "door_at": [
         208,
@@ -136,7 +136,7 @@
     {
       "clear_ring": [],
       "d_landmark": 352,
-      "d_spawn": 1013,
+      "d_spawn": 1003,
       "detour_m": 24,
       "door_at": [
         -40,
@@ -163,7 +163,7 @@
     {
       "clear_ring": [],
       "d_landmark": 197,
-      "d_spawn": 1394,
+      "d_spawn": 1384,
       "detour_m": 269,
       "door_at": [
         -168,
@@ -186,8 +186,8 @@
       "site": "service_ledge"
     }
   ],
-  "reward_ratio": "0.858",
-  "ride_edges": 20,
+  "reward_ratio": "0.865",
+  "ride_edges": 22,
   "routes": {
     "bucket_flight": [],
     "canal_run": [],
@@ -210,13 +210,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1353,
-    "farther_share": "0.134",
+    "d_landmark": 1343,
+    "farther_share": "0.140",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1353,
-  "spawn_beacon_share": "0.430",
+  "spawn_beacon_m": 1343,
+  "spawn_beacon_share": "0.427",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -226,14 +226,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.815
+      "value": 1.829
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
   "zones": {
     "anchors": [
       {
-        "cost": 1473.1,
+        "cost": 1462.7,
         "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
@@ -241,7 +241,7 @@
         "viable": false
       },
       {
-        "cost": 1394.3,
+        "cost": 1384.0,
         "d_landmark": 160.6,
         "name": "east_abutment",
         "on_route": false,
@@ -249,7 +249,7 @@
         "viable": true
       },
       {
-        "cost": 1330.3,
+        "cost": 1320.0,
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
@@ -257,7 +257,7 @@
         "viable": true
       },
       {
-        "cost": 1298.5,
+        "cost": 1288.2,
         "d_landmark": 24.1,
         "name": "gate_row_apron",
         "on_route": true,
@@ -265,7 +265,7 @@
         "viable": true
       },
       {
-        "cost": 1296.5,
+        "cost": 1286.2,
         "d_landmark": 142.5,
         "name": "pool_rock",
         "on_route": false,
@@ -281,7 +281,7 @@
         "viable": false
       },
       {
-        "cost": 909.2,
+        "cost": 898.9,
         "d_landmark": 447.8,
         "name": "eye_fin_east",
         "on_route": false,
@@ -289,7 +289,7 @@
         "viable": true
       },
       {
-        "cost": 896.0,
+        "cost": 885.7,
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": true,
@@ -297,7 +297,7 @@
         "viable": false
       },
       {
-        "cost": 889.4,
+        "cost": 879.0,
         "d_landmark": 447.9,
         "name": "eye_fin_west",
         "on_route": false,
@@ -321,17 +321,17 @@
         "viable": false
       },
       {
-        "cost": 698.6,
-        "d_landmark": 841.6,
-        "name": "hoodoo_stack_7",
+        "cost": 695.7,
+        "d_landmark": 905.9,
+        "name": "hoodoo_stack_10",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 695.7,
-        "d_landmark": 905.9,
-        "name": "hoodoo_stack_10",
+        "cost": 688.2,
+        "d_landmark": 841.6,
+        "name": "hoodoo_stack_7",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -361,7 +361,7 @@
         "viable": false
       },
       {
-        "cost": 535.5,
+        "cost": 524.5,
         "d_landmark": 524.6,
         "name": "slot_fin_far",
         "on_route": false,
@@ -409,7 +409,7 @@
         "viable": false
       },
       {
-        "cost": 391.7,
+        "cost": 380.5,
         "d_landmark": 932.0,
         "name": "dome_25",
         "on_route": true,
@@ -425,7 +425,7 @@
         "viable": true
       },
       {
-        "cost": 339.4,
+        "cost": 328.8,
         "d_landmark": 989.9,
         "name": "dome_23",
         "on_route": false,
@@ -468,8 +468,8 @@
         "cost": 204.1,
         "d_landmark": 1120.0,
         "name": "dome_19",
-        "on_route": false,
-        "rank": 12,
+        "on_route": true,
+        "rank": 0,
         "viable": true
       },
       {
@@ -477,7 +477,7 @@
         "d_landmark": 1142.4,
         "name": "dome_18",
         "on_route": false,
-        "rank": 13,
+        "rank": 12,
         "viable": true
       },
       {
@@ -485,7 +485,7 @@
         "d_landmark": 1389.5,
         "name": "dome_12",
         "on_route": false,
-        "rank": 14,
+        "rank": 13,
         "viable": true
       },
       {
@@ -501,20 +501,20 @@
         "d_landmark": 1363.0,
         "name": "dome_1",
         "on_route": false,
-        "rank": 15,
+        "rank": 14,
         "viable": true
       },
       {
         "cost": 63.4,
-        "d_landmark": 1312.3,
+        "d_landmark": 1307.7,
         "name": "dome_2",
         "on_route": false,
-        "rank": 16,
+        "rank": 15,
         "viable": true
       },
       {
         "cost": 0.0,
-        "d_landmark": 1325.2,
+        "d_landmark": 1315.5,
         "name": "top_shelf_deck",
         "on_route": true,
         "rank": 0,
@@ -524,7 +524,7 @@
     "count": 139,
     "crossings": {
       "drop": 53,
-      "ride": 15,
+      "ride": 17,
       "walk": 225
     },
     "hidden": [

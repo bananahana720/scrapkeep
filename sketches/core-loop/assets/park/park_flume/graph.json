@@ -1,9 +1,9 @@
 {
-  "bake_sha256": "ba92f38e7118b163c08642a771394920cdfb817249ee9578e15f29bf3565e63b",
+  "bake_sha256": "3a8ed123197715935e4242bc589bdc44aa730f57015bdf9a9447122483fa2655",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1096295,
-  "edges": 315457,
+  "bytes": 1095643,
+  "edges": 315459,
   "first_failed": "",
   "flags": {
     "deck": 796,
@@ -15,13 +15,13 @@
   },
   "full_visit_m": 2193,
   "full_visit_ratio": "1.578",
-  "graph_sha256": "a858a25d0e347a23418149ce56d1158363e285fe7406c3328aa7cb2e3bf5c885",
+  "graph_sha256": "f833f4cc18ecaf34955685289a4cf1c6eeb770fc0ee3c0a4578440d04df272dd",
   "line_errors": [],
   "line_path_nodes": 66,
   "longest_est_m": 2954,
   "map": "park_flume",
   "nodes": 41197,
-  "park_sha256": "5a04212af0f36e1ddb3c54c4bdaade8dc2d33bb1ebeb5ed4334924b6441c3b29",
+  "park_sha256": "6c3a21c9b2aaff2ed80b717f98c3c5c8742a10481dee242d49abbb6cd13cc90e",
   "pockets": [
     {
       "clear_ring": [],
@@ -216,7 +216,7 @@
     }
   ],
   "reward_ratio": "0.399",
-  "ride_edges": 159,
+  "ride_edges": 161,
   "routes": {
     "annex_ramp_line": [],
     "bench_run": [],
@@ -818,7 +818,7 @@
     "count": 174,
     "crossings": {
       "drop": 81,
-      "ride": 85,
+      "ride": 87,
       "walk": 250
     },
     "hidden": [
