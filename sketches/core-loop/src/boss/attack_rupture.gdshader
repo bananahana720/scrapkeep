@@ -18,8 +18,10 @@ void vertex() {
 	float armed = timing.z;
 	float crest = 1.0 - smoothstep(0.0, 0.24, abs(lane - live));
 	crest_v = crest * armed;
-	float lift = mix(0.025, 0.16, smoothstep(lane - 0.22, lane + 0.08, warn));
-	float extension = 0.36 + 0.92 * crest;
+	float lift = mix(0.025, 0.14, smoothstep(lane - 0.22, lane + 0.08, warn));
+	// Vary spike heights strongly by seed so clusters read as jagged tectonic eruptions, not uniform cones.
+	float size_var = mix(0.38, 1.42, fract(seed * 2.37));
+	float extension = (0.28 + 0.98 * crest) * size_var;
 	float height = VERTEX.y;
 	if (kind == 1) {
 		// Stalactites hang over the actual landing, tip down.
