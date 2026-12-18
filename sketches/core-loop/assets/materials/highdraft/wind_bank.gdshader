@@ -123,22 +123,22 @@ void fragment() {
 		float curl = abs(UV.y - 0.46 - 0.25 * (1.0 - UV.x));
 		float strand = 1.0 - smoothstep(0.035 * taper, 0.035 * taper + aa, spine);
 		float flyaway = 1.0 - smoothstep(0.018 * taper, 0.018 * taper + aa, curl);
-		ALBEDO = mix(vec3(0.54, 0.88, 1.0), sunlight * 1.6, strand);
-		ALPHA = opacity * taper * (max(0.82 * strand, 0.42 * flyaway) + 0.16 * (1.0 - smoothstep(0.0, 0.28, spine)));
+		ALBEDO = mix(vec3(0.62, 0.90, 1.0), sunlight * 1.72, strand);
+		ALPHA = opacity * taper * (max(0.90 * strand, 0.50 * flyaway) + 0.22 * (1.0 - smoothstep(0.0, 0.30, spine)));
 		// Fade the near end even when the centre of a long ribbon is distant.
-		ALPHA *= smoothstep(8.0, 15.0, -VERTEX.z);
+		ALPHA *= smoothstep(7.0, 14.0, -VERTEX.z);
 	} else if (bank < -0.5) {
 		vec2 at = UV * vec2(1.5, 2.9) + vec2(wind_seconds * 0.009, 0.0);
 		float mist = texture(billows, at).b;
 		float detail = texture(billows, at.yx * 2.5 - vec2(0.0, wind_seconds * 0.007)).b;
 		vec2 edge = smoothstep(vec2(0.0), vec2(0.12), min(UV, 1.0 - UV));
-		float deck = smoothstep(0.36, 0.94, mix(mist, detail, 0.28));
-		ALBEDO = mix(shadow * vec3(0.20, 0.39, 0.69), sunlight, deck);
-		ALPHA = opacity * edge.x * edge.y * mix(0.74, 1.0, deck);
+		float deck = smoothstep(0.32, 0.92, mix(mist, detail, 0.30));
+		ALBEDO = mix(shadow * vec3(0.18, 0.44, 0.82), sunlight * 1.12, deck);
+		ALPHA = opacity * edge.x * edge.y * mix(0.76, 1.0, deck);
 	} else {
 		vec4 cloud = texture(billows, UV);
 		float room = min(clearance.z, max(abs(clearance.x) - 8.0, clearance.y));
-		ALBEDO = mix(shadow * 0.9, sunlight * 1.62, smoothstep(0.32, 0.96, cloud.r));
+		ALBEDO = mix(shadow * vec3(0.58, 0.78, 1.08), sunlight * 1.72, smoothstep(0.28, 0.92, cloud.r));
 		ALPHA = opacity * cloud.g * smoothstep(0.0, 4.6, room);
 	}
 	// Dissolve the near billows into the cliff faces and the landing rim.

@@ -1,0 +1,26 @@
+{
+ "assets": [
+  {
+   "id": "dig_lamp_stilt",
+   "path": "res://assets/models/dig_mechanical/dig_lamp_stilt.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/worlds23_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "sky_mooring_beacon",
+   "path": "res://assets/models/highdraft/sky_mooring_beacon.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/worlds23_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}

@@ -2280,6 +2280,17 @@
    }
   },
   {
+   "id": "dig_lamp_stilt",
+   "path": "res://assets/models/dig_mechanical/dig_lamp_stilt.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/worlds23_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
    "id": "impeller_hub",
    "path": "res://assets/models/dig_mechanical/impeller_hub.glb",
    "class": "prop",
@@ -3644,6 +3655,17 @@
    "provenance": {
     "recipe": "tools/blender/highdraft/sky.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D2/out/BUILD-SPEC.md"
+   }
+  },
+  {
+   "id": "sky_mooring_beacon",
+   "path": "res://assets/models/highdraft/sky_mooring_beacon.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/worlds23_props.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
    }
   },
   {
@@ -44687,6 +44709,7 @@
   "deflector_clips",
   "dig_basalt_column_rib",
   "dig_copper_vein_face",
+  "dig_lamp_stilt",
   "dig_moab_arch",
   "dig_timber_rock_strut",
   "dispatcher_clips",
@@ -46370,6 +46393,7 @@
   "sky_cradle",
   "sky_loom",
   "sky_mesa",
+  "sky_mooring_beacon",
   "skylight_lip",
   "skylight_lip_detail1",
   "skylight_lip_detail2",

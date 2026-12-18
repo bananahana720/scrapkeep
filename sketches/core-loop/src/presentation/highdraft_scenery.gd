@@ -1252,11 +1252,48 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
+	_launch_beacons(root, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)
 	_kite_rings(root, state)
 	if dress.has("gypsum"):
 		_gypsum(root, state, dress["gypsum"])
+
+
+static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
+	var beacon := _mesh("sky_mooring_beacon.glb", "SkyMooringBeacon")
+	if beacon == null or not ("park" in map) or not (map.park is Dictionary):
+		return
+	var placed: Array[Transform3D] = []
+	for row: Dictionary in (map.park as Dictionary).get("park_rows", []):
+		var elem := String(row.get("element", ""))
+		var sz: Array = row.get("size", [0.0, 0.0, 0.0])
+		if sz.size() < 3:
+			continue
+		var w := float(sz[0])
+		var h := float(sz[1])
+		var d := float(sz[2])
+		var is_isle := elem == "sky_island" and h >= 10.0 and d <= 60.0 and w >= 18.0
+		var is_lip := elem == "kicker" and h >= 2.0 and d <= 100.0 and w >= 10.0
+		if not is_isle and not is_lip:
+			continue
+		var at := Vector2(float(row["at"][0]), float(row["at"][1]))
+		var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
+		var fwd := Vector2(sin(yaw), cos(yaw))
+		var right := Vector2(cos(yaw), -sin(yaw))
+		var half_w := minf(w * 0.5 + (2.6 if is_lip else -3.5), 18.0)
+		var lead := d * (0.28 if is_isle else 0.15)
+		var deck_y := _height(ground, map, at.x, at.y)
+		for side in [-1.0, 1.0]:
+			var pos: Vector2 = at + fwd * lead + right * (half_w * float(side))
+			var y := _height(ground, map, pos.x, pos.y)
+			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
+			if absf(y - deck_y) > 4.5:
+				continue
+			var scale := 1.35 if is_isle else 1.05
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
+			placed.append(Transform3D(basis, Vector3(pos.x, y - 0.18, pos.y)))
+	_multi(root, "LaunchBeacons", beacon, placed)
 
 
 static func _seated(root: Node3D, label: String, mesh: Mesh, rows: Array, map, ground: Callable) -> MultiMeshInstance3D:
