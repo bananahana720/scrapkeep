@@ -42,19 +42,19 @@ void fragment() {
 	vec2 slit = p.xz * vec2(4.6, 2.8);
 	float gaps = env_noise2(slit) * .69 + env_noise2(slit * 2.6 + 7.2) * .31;
 	float haze = env_noise2(p.xy * 3.0 + TIME * vec2(.085, .025));
-	float dust = min(thickness * .016, .33) * radial * smoothstep(-.98, .17, p.y);
-	float streak = smoothstep(.19, .69, gaps) * (.72 + .48 * haze);
+	float dust = min(thickness * .023, .44) * radial * smoothstep(-.98, .17, p.y);
+	float streak = smoothstep(.17, .67, gaps) * (.76 + .48 * haze);
 	vec3 hit = eye + ray * stop;
 	float pool = max(0.0, 1.0 - dot(hit, hit));
 	if (lamp > .5) {
 		float cone = 1.0 - smoothstep(.29, 1.0, length(p.xz) / max(.18, .6 - p.y * .45));
-		dust *= cone * 1.86;
+		dust *= cone * 1.98;
 		if (clearance > 0.0) {
-			dust *= .55 * smoothstep(.16, .67, gaps);
+			dust *= .58 * smoothstep(.14, .65, gaps);
 		}
-		streak = (.55 + .63 * gaps) * (.7 + .5 * haze);
+		streak = (.58 + .65 * gaps) * (.72 + .5 * haze);
 	}
-	ALBEDO = mix(vec3(1.0, .65, .38), vec3(1.0, .49, .14), lamp);
+	ALBEDO = mix(vec3(1.0, .69, .41), vec3(1.0, .54, .18), lamp);
 	float weight = smoothstep(0.0, max(.02, clearance * 1.5), thickness);
-	ALPHA = weight * fade * (dust + .20 * pool * pool) * (.14 + streak);
+	ALPHA = weight * fade * (dust + .24 * pool * pool) * (.16 + streak);
 }

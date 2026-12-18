@@ -81,7 +81,7 @@ func finish_build() -> void:
 func _build_subterranean_motes() -> void:
 	if is_instance_valid(subterranean_motes):
 		return
-	var count := 28
+	var count := 72
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
