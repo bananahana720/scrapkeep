@@ -153,3 +153,143 @@ static func bank_threshold(kind: String) -> float:
 			return HOLDOUT_MIN_BANK
 		_:
 			return INF
+
+
+# Data-driven spawn ecology: each enemy maps to its natural arrival role so
+# waves compose around choke points, curving bowling lanes, flank wings, and
+# high-ground perches without per-map switches.
+const ROLE_ECOLOGY := {
+	"chaser": "ribbon",
+	"pit_jaw": "ribbon",
+	"splitter": "ribbon",
+	"burrower": "ribbon",
+	"line_cutter": "ribbon",
+	"swarm_remnant": "wing",
+	"lamp_swarm": "wing",
+	"kite_drone": "wing",
+	"plated_brute": "vanguard",
+	"ballast_heavy": "vanguard",
+	"hooker": "vanguard",
+	"deflector": "vanguard",
+	"anchor_crew": "vanguard",
+	"drill_crew": "vanguard",
+	"swatter": "vanguard",
+	"ramp_flipper": "vanguard",
+	"prop_crew": "vanguard",
+	"boom_tender": "vanguard",
+	"lobber": "overlook",
+	"bola_thrower": "overlook",
+	"netcaster": "overlook",
+	"mag_trapper": "overlook",
+	"winch_drone": "overlook",
+	"gyro_jammer": "overlook",
+	"catch_trap": "overlook",
+	"linker": "overlook",
+	"dispatcher": "overlook",
+	"foreman": "overlook",
+	"jolt_layer": "overlook",
+	"gap_net": "overlook",
+	"reactor_relic": "overlook",
+	"mind_hand": "overlook",
+}
+
+const VIGNETTE_ORDER := ["sluice_ribbon", "anchor_ambush", "pincer_arc", "gantry_echelon"]
+const VIGNETTES := {
+	"sluice_ribbon": {"ribbon_arc": 2.45, "ribbon_curve": 0.22, "lane_gap": 0.04, "vanguard_lead": -0.45, "overlook_back": 1.85, "wing_side": 1.25, "wing_angle": 0.72},
+	"anchor_ambush": {"ribbon_arc": 2.65, "ribbon_curve": 0.18, "lane_gap": 0.06, "vanguard_lead": -0.65, "overlook_back": 2.05, "wing_side": 1.35, "wing_angle": 0.86},
+	"pincer_arc": {"ribbon_arc": 2.85, "ribbon_curve": 0.26, "lane_gap": 0.08, "vanguard_lead": -0.35, "overlook_back": 1.95, "wing_side": -1.3, "wing_angle": 0.78},
+	"gantry_echelon": {"ribbon_arc": 2.35, "ribbon_curve": 0.16, "lane_gap": 0.02, "vanguard_lead": -0.5, "overlook_back": 2.15, "wing_side": -1.2, "wing_angle": 0.64},
+}
+
+
+static func role_of(kind_name: String) -> String:
+	return String(ROLE_ECOLOGY.get(kind_name, "ribbon"))
+
+
+static func role_prefers_high_ground(kind_name: String) -> bool:
+	var role := role_of(kind_name)
+	return role == "overlook" or role == "wing"
+
+
+static func pick_vignette(kinds: Array, seq: int) -> String:
+	var has_vanguard := false
+	var has_overlook := false
+	for kind in kinds:
+		var r := role_of(String(kind))
+		if r == "vanguard":
+			has_vanguard = true
+		elif r == "overlook":
+			has_overlook = true
+	if has_vanguard and has_overlook and posmod(seq, 2) == 0:
+		return "anchor_ambush"
+	return VIGNETTE_ORDER[posmod(seq, VIGNETTE_ORDER.size())]
+
+
+static func wave_slot(role: String, index: int, count: int, heading: Vector2, side: Vector2,
+		min_gap: float, spread: float, vignette: String) -> Vector2:
+	var cfg: Dictionary = VIGNETTES.get(vignette, VIGNETTES["sluice_ribbon"])
+	var dir := heading.normalized() if heading.length_squared() > 0.0001 else Vector2.UP
+	var lat := side.normalized() if side.length_squared() > 0.0001 else Vector2(-dir.y, dir.x)
+	var denom := float(maxi(1, count - 1))
+	var t := float(index) / denom if count > 1 else 0.5
+	match role:
+		"vanguard":
+			var arc := lerpf(-0.46, 0.46, t)
+			var row := index % 2
+			var dist := min_gap + spread * (0.25 + float(row) * 1.05)
+			return (dir * cos(arc) + lat * sin(arc)) * dist
+		"overlook":
+			# Elevated artillery rim framing the brawl from canyon benches/ridges
+			# just outside the converging ribbons for vertical harpoon zips.
+			var arc := lerpf(-0.92, 0.92, t)
+			var row := index % 2
+			var dist := min_gap + spread * (3.75 + float(row) * 1.2)
+			return (dir * cos(arc) + lat * sin(arc)) * dist
+		"wing":
+			# Compact flanking chevron right inside the active brawl sightline so
+			# drone/swarm squads read as one cohesive silhouette clump.
+			var wing_sign := 1.0 if float(cfg["wing_side"]) >= 0.0 else -1.0
+			var base_angle := float(cfg["wing_angle"]) * wing_sign
+			var cluster_row := float(index / 3)
+			var cluster_col := float(index % 3) - 1.0
+			var angle := base_angle + cluster_col * 0.18
+			var dist := min_gap + spread * (1.85 + cluster_row * 1.15)
+			return (dir * cos(angle) + lat * sin(angle)) * dist
+		_:
+			# Tight 4-quadrant converging pincer ribbons: dense inner rings keep
+			# close-quarters brawl pressure on every turn (never pushing the crowd
+			# into one distant cliff corner) while curving forward-heavy arms give
+			# directional bowling lines ahead and along both canyon flanks.
+			var ribbon_sign := 1.0 if (index % 2) == 0 else -1.0
+			var arm_index := index / 2
+			var arm_count := maxi(1, int(ceil(float(count) * 0.5)))
+			var row_size := maxi(6, mini(10, int(ceil(float(arm_count) / 2.0))))
+			var row := arm_index / row_size
+			var col := arm_index % row_size
+			var u := float(col) / float(maxi(1, row_size - 1)) if row_size > 1 else 0.0
+			var lane_gap := float(cfg["lane_gap"])
+			var arc_span := float(cfg["ribbon_arc"])
+			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.08)
+			var curve := float(cfg["ribbon_curve"])
+			var dist := min_gap + spread * (0.15 + float(row) * 1.08 + u * curve * 1.1)
+			return (dir * cos(angle) + lat * sin(angle)) * dist
+
+
+static func pack_slot_offset(role: String, index: int, total: int, heading: Vector2, side: Vector2,
+		spread: float, vignette: String) -> Vector2:
+	var cfg: Dictionary = VIGNETTES.get(vignette, VIGNETTES["sluice_ribbon"])
+	var dir := heading.normalized() if heading.length_squared() > 0.0001 else Vector2.RIGHT
+	var lat := side.normalized() if side.length_squared() > 0.0001 else Vector2(-dir.y, dir.x)
+	var centered := float(index) - float(total - 1) * 0.5
+	var norm := centered / maxf(1.0, float(total - 1) * 0.5) if total > 1 else 0.0
+	match role:
+		"vanguard":
+			return dir * (spread * float(cfg["vanguard_lead"])) + lat * (spread * 0.72 * centered)
+		"overlook":
+			return dir * (spread * float(cfg["overlook_back"])) + lat * (spread * 1.1 * centered)
+		"wing":
+			var wing_sign := 1.0 if float(cfg["wing_side"]) >= 0.0 else -1.0
+			return dir * (spread * 0.65) + lat * (spread * (absf(float(cfg["wing_side"])) * wing_sign + 0.55 * centered))
+		_:
+			var curve_depth := absf(norm) * absf(norm) * float(cfg["ribbon_curve"]) * spread
+			return dir * curve_depth + lat * (spread * centered)
