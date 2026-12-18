@@ -23,6 +23,8 @@ const DURING_PIVOT := {"after": 0.2, "reason": "bail", "when": "during the pivot
 const AFTER_PIVOT := {"after": 2.2, "reason": "bail", "when": "after the pivot bar", "pivoted": true, "fighting": true}
 
 var t: T
+# The first bar line of the band's last return, read as it comes back; -1 before it does.
+var _band_back := -1
 
 
 # Each case is called with the rate; a cut takes the record ("" is the stage itself) and the cut. Each
@@ -79,15 +81,20 @@ func _cut_short(hz: int, record: String, cut: Dictionary) -> void:
 
 
 # The stage's band plays the fight, and the engine's bars, which its phrase commits fall on, are the
-# band's bars.
+# band's bars: whichever of the two began later, the engine's bars or the band, began on the other's
+# bar line. Each counts in its own bar, so this holds at any tempo.
 func _band_on_the_fight(label: String, audio) -> void:
 	var engine = audio.engine
 	var ace = audio.ace
-	t.check("%s: the stage's band plays the fight" % label, audio.ace_playing() and ace.mode == "warden" and engine.track == "warden",
+	var playing: bool = audio.ace_playing() and ace.mode == "warden" and engine.track == "warden"
+	t.check("%s: the stage's band plays the fight" % label, playing,
 		"band %s, mode %s, section %s, engine %s/%s" % [audio.ace_playing(), ace.mode, ace.section, engine.track, engine.section])
-	var into := posmod(int(engine.bar_origin) - int(ace.origin), int(ace.grid_bar))
-	var off_ms := minf(into, ace.grid_bar - into) * 1000.0 / 44100.0
-	t.check("%s: the engine's bars are the band's bars" % label, off_ms <= MAX_OFF_BAR_MS, "%.1f ms off the band's bar" % off_ms)
+	var engine_later: bool = int(engine.bar_origin) >= _band_back
+	var bar: int = int(ace.grid_bar) if engine_later else int(engine.bar_len())
+	var into := posmod(int(engine.bar_origin) - int(ace.origin), bar) if engine_later else posmod(_band_back - int(engine.bar_origin), bar)
+	var off_ms := minf(into, bar - into) * 1000.0 / 44100.0
+	t.check("%s: the engine's bars are the band's bars" % label, playing and off_ms <= MAX_OFF_BAR_MS,
+		"%s, %.1f ms off" % ["the engine's bars began on the band's" if engine_later else "the band came back on the engine's bar", off_ms] if playing else "no band plays to measure")
 
 
 func _boot() -> Game:
@@ -100,6 +107,7 @@ func _boot() -> Game:
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)
 	game.run.mass = 100.0
+	_band_back = -1
 	var audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)
@@ -110,4 +118,7 @@ func _boot() -> Game:
 func _pump(audio, frame: int, seconds: float) -> void:
 	var until: int = audio.engine.clock + roundi(44100.0 * seconds)
 	while audio.engine.clock < until:
+		var was: bool = audio.ace_playing()
 		audio.advance_music(mini(frame, until - audio.engine.clock))
+		if not was and audio.ace_playing():
+			_band_back = int(audio.ace.pending.get("at", audio.ace.origin))

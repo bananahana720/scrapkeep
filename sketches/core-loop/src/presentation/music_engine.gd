@@ -755,6 +755,13 @@ func parameters_arena_entered() -> void:
 	parameter_committed_released = false
 
 
+# The title reads no play: a band opened there starts from no reading, as the title's first commit
+# leaves it, and not from the last commit of play.
+func parameters_left_play() -> void:
+	parameters.clear()
+	parameter_committed_values.clear()
+
+
 # Sets a new attempt's armour from reading, the attempt's own measure as the parameter source would
 # return it, so a band opened for the attempt reads that armour from its first frame rather than the
 # last commit of the attempt before. A reading with no armour clears it.
@@ -1377,12 +1384,14 @@ func cancel_pending() -> void:
 # the track, theme or tempo, with its gap. Nothing left can change the mode, track, theme or tempo.
 # Keeps what play queued: park cues and their risers, stingers, call-ins, fleet and door ticks, the
 # ultimate's and heft lifts, an open build, and a drop that changes none of those, so a payoff
-# already in flight lands.
+# already in flight lands. A landed ultimate's build waits on a queued drop: it stays while a drop
+# is left to end it, and goes when none is.
 func cancel_track_changes() -> void:
 	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS or (action["type"] == "drop" and _drop_changes_track(action))))
 	if not _actions.any(func(action): return action["type"] == "drop"):
 		_actions = _actions.filter(func(action): return action["type"] != "gap")
 		_gap = false
+		cancel_build("landed")
 	if _drop_changes_track(_drop):
 		_drop = {}
 	_dominant_held = false
@@ -1393,7 +1402,24 @@ func cancel_track_changes() -> void:
 	_transition = {}
 	_warden_lifted = false
 	_warden_broken = false
+	if not _build_owner in ["open", "landed"]:
+		cancel_build()
+
+
+# A drop that changes the track plays, or waits to play. A payoff that lands now lands inside it.
+func track_drop_ahead() -> bool:
+	return _drop_changes_track(_drop) or _actions.any(func(action): return action["type"] == "drop" and _drop_changes_track(action))
+
+
+# An ultimate that lands with no drop of its own hands its open build on. With no drop queued the
+# build ends here. A drop still queued ends the build as it starts and holds its breath until then,
+# so the build runs on into that drop as a landed one, which goes if the drop is cancelled.
+func end_open_build() -> void:
 	if _build_owner != "open":
+		return
+	if _actions.any(func(action): return action["type"] == "drop"):
+		_build_owner = "landed"
+	else:
 		cancel_build()
 
 

@@ -9,6 +9,7 @@ func _rows() -> Array:
 		{"way": "the next world after a boss", "enter": _next_world, "armour": HURT_ARMOUR},
 		{"way": "an arena entry", "enter": _arena_entry, "armour": HURT_ARMOUR},
 		{"way": "an arena retry", "enter": _arena_retry, "armour": HURT_ARMOUR},
+		{"way": "an arena retry after a death", "enter": _arena_retry_after_death, "armour": HURT_ARMOUR},
 	]
 
 
@@ -69,5 +70,28 @@ func _arena_retry() -> Game:
 	game.flow.retry_stage()
 	_settle(game)
 	t.check("an arena retry: the run is back at its hurt arena entrance", game.flow.in_arena and is_equal_approx(game.run.mass, HURT),
+		"in arena %s, mass %.1f" % [game.flow.in_arena, game.run.mass])
+	return game
+
+
+# The arena's attempt dies after it has gained scrap, and the death screen's music plays a phrase
+# before the retry.
+func _arena_retry_after_death() -> Game:
+	var game := _hurt_stage_two()
+	game.flow.enter_boss(Vector3.ZERO)
+	_settle(game)
+	game.run.mass = 100.0
+	_pump(game, _phrase(game))
+	game.events.player_died.emit()
+	_settle(game)
+	t.check("an arena retry after a death: the flow is out of play", game.flow.state_name() == "dead" and not game.flow.in_play(), game.flow.state_name())
+	var audio = game.presentation.audio
+	var heard_from: int = audio.engine.clock
+	_pump(game, _phrase(game))
+	t.check("an arena retry after a death: music plays on the death screen", audio.engine.clock - heard_from >= _phrase(game) and audio.engine.mode == audio.engine.DEAD,
+		"%d frames, engine mode %d" % [audio.engine.clock - heard_from, audio.engine.mode])
+	game.flow.retry_stage()
+	_settle(game)
+	t.check("an arena retry after a death: the run is back at its hurt arena entrance", game.flow.in_arena and is_equal_approx(game.run.mass, HURT),
 		"in arena %s, mass %.1f" % [game.flow.in_arena, game.run.mass])
 	return game

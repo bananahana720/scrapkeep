@@ -20,17 +20,31 @@ class FakeCtx:
 	var spawner = null
 	var calm = false
 
+# Counts the script errors raised while it is installed.
+class ScriptErrors:
+	extends Logger
+	var lines: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String,
+			rationale: String, _editor_notify: bool, error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == Logger.ERROR_TYPE_SCRIPT:
+			lines.append("%s:%d %s %s" % [file, line, code, rationale])
+
 var t
+var _errors := ScriptErrors.new()
 
 
 func _initialize() -> void:
 	t = T.new("audio_title_summary_test")
+	OS.add_logger(_errors)
 	var first := _title_then_won()
 	_lost_then_stage()
 	_won_without_sound()
 	var second := _title_then_won()
 	t.check("two runs with the same inputs log the same events", first == second,
 		"%d and %d events" % [first.size(), second.size()])
+	OS.remove_logger(_errors)
 	quit(t.verdict())
 
 
@@ -96,8 +110,11 @@ func _lost_then_stage() -> void:
 		and engine.layer_target(MusicEngine.KEYS) > 0.0,
 		"track %s:%s lead %.2f kick %.2f keys %.2f" % [engine.track, engine.section, engine.layer_target(MusicEngine.LEAD),
 			engine.layer_target(MusicEngine.KICK), engine.layer_target(MusicEngine.KEYS)])
+	var errors_before := _errors.lines.size()
 	events.stage_entered.emit(1, false)
 	_step(audio, 2)
+	t.check("a stage start against the stand-in's bare run raises no script error", _errors.lines.size() == errors_before,
+		"%s" % [_errors.lines.slice(errors_before)])
 	t.check("a stage start leaves the menu track", engine.track == "level" and engine.mode == MusicEngine.PLAY,
 		"track %s mode %d" % [engine.track, engine.mode])
 	(audio as Node).free()
