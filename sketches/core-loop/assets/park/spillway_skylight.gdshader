@@ -14,7 +14,7 @@ void vertex() {
 	centre = MODELVIEW_MATRIX[3].xyz;
 	inverse_size = 1.0 / vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	float range_m = length(centre) - 0.5 * length(1.0 / inverse_size.xz);
-	fade = strength * (1.0 - smoothstep(110.0, 178.0, range_m));
+	fade = strength * (1.0 - smoothstep(130.0, 215.0, range_m));
 }
 
 void fragment() {
@@ -36,11 +36,12 @@ void fragment() {
 	// crossing. Green is its silhouette, blue the wider penumbra.
 	vec3 mask = textureLod(skylight, (projection.zw + uv) * 0.5, 0.0).rgb;
 	float drop = 128.0 * mask.r - 16.0 - p.y;
-	if (drop <= 1.1 || mask.g + mask.b <= 0.0) {
+	if (drop <= 0.8 || mask.g + mask.b <= 0.0) {
 		discard;
 	}
-	float below = smoothstep(1.1, 4.5, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
-	float shade = mix(mask.g, mask.b, 0.13 + 0.28 * smoothstep(12.0, 66.0, drop));
-	ALBEDO = vec3(0.004, 0.014, 0.042);
-	ALPHA = fade * below * shade * (1.0 - smoothstep(0.45, 0.497, edge));
+	float below = smoothstep(0.8, 3.6, drop) * (1.0 - smoothstep(0.36, 0.5, box.y));
+	float shade = mix(mask.g, mask.b, 0.14 + 0.24 * smoothstep(12.0, 62.0, drop));
+	// Luminous cool canyon shelter tone so shadows read deep while keeping water and pilot legible.
+	ALBEDO = vec3(0.014, 0.044, 0.086);
+	ALPHA = clamp(fade * below * shade * (1.0 - smoothstep(0.45, 0.497, edge)), 0.0, 0.72);
 }

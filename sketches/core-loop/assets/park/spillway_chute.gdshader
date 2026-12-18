@@ -52,36 +52,54 @@ void fragment() {
 			discard;
 		}
 	} else {
-		// Break the silhouettes at two scales so distant outlets keep uneven
-		// fingers after the fine whitewater has fallen into the mip chain.
+		// Break up rectangular waterfall curtains with rock-notched top lips, varied ribbon widths,
+		// and split channels seeded per sheet via COLOR.g / COLOR.b.
+		float seed = COLOR.g * 17.3 + COLOR.b * 9.1;
 		float flicker = sin(23.0 * UV.y + 11.0 * UV.x + 30.0 * COLOR.g - 4.2 * t);
-		float scallop = 0.23 * flicker + 1.34 * (warp.r - 0.47) + 0.52 * (drops.g - 0.42);
-		split = 0.76 * hem * hem + 0.75 * (1.0 - strand) + (0.38 + 0.52 * UV.y) * scallop * hem;
+		float scallop = 0.26 * flicker + 1.48 * (warp.r - 0.47) + 0.62 * (drops.g - 0.42);
+		float ribbon_shift = 0.14 * sin(seed + UV.y * 2.2);
+		float asymmetric_hem = abs(UV.x - (0.5 + ribbon_shift)) * 2.0 * (1.0 - spray);
+		float width_var = 0.72 + 0.34 * sin(seed * 1.7 + UV.y * 1.4);
+		split = 0.88 * (asymmetric_hem * asymmetric_hem) / max(width_var, 0.35) + 0.72 * (1.0 - strand) + (0.44 + 0.58 * UV.y) * scallop * asymmetric_hem;
 		if (runout < 0.5) {
-			// A fast thread pulls free of the outer sheet between the lip and the toe.
+			// Rock-notched spillway lip at the top edge so falls don't start on a flat horizontal line.
+			float notch = 0.085 * (0.5 + 0.5 * sin(UV.x * 17.0 + seed)) + 0.065 * warp.r + 0.04 * drops.g;
+			if (UV.y < notch * (0.65 + 0.75 * asymmetric_hem)) {
+				discard;
+			}
+			// Split broad curtains into irregular parted ribbon streams and fast outer threads.
+			float lane_mask = sin((UV.x + ribbon_shift * 0.5) * (9.5 + 5.0 * sin(seed)) + seed + warp.g * 2.6);
+			float parting = smoothstep(0.54, 0.94, lane_mask) * (0.36 + 0.44 * UV.y) * smoothstep(0.08, 0.35, UV.y);
 			fan = smoothstep(0.04, 0.66, UV.y);
 			float thread = sin(27.0 * UV.x + 7.0 * warp.g + 13.0 * COLOR.b + 2.0 * flicker);
-			split += fan * (0.31 * thread + 0.41 * (0.59 - streak)) * (0.41 + hem);
+			split += fan * (0.35 * thread + 0.46 * (0.59 - streak)) * (0.46 + asymmetric_hem) + parting;
+			// Irregular billowing break-up where the curtain dissolves into landing spray.
+			float toe_billow = 0.5 + 0.5 * sin(UV.x * 19.0 + seed * 1.3 + t * 1.5) * 0.65 + (0.55 - warp.r);
+			float toe_cut = smoothstep(0.76, 1.0, UV.y) * (0.62 * toe_billow + 0.32 * asymmetric_hem);
+			split += toe_cut;
 		}
-		if (split > 1.04) {
+		if (split > 0.98) {
 			discard;
 		}
 	}
-	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.13 * spray);
+	float foam = smoothstep(0.42, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.46 + 0.21 * hem + 0.14 * spray);
 	vec3 deep = mix(vec3(0.012, 0.118, 0.165), vec3(0.056, 0.51, 0.54), smoothstep(0.16, 0.68, warp.r));
 	float tendrils = smoothstep(0.47, 0.81, streak + 0.12 * COLOR.b);
 	vec3 chute = mix(deep, vec3(0.43, 0.89, 0.87), 0.82 * tendrils);
-	chute = mix(chute, vec3(0.89, 0.99, 0.95), foam);
+	chute = mix(chute, vec3(0.90, 0.99, 0.96), foam);
 	chute *= COLOR.r * (0.37 + 0.63 * smoothstep(0.0, 0.31, UV.y + spray + runout)) * (0.61 + 0.67 * drops.g);
 	float volume = 1.0 - smoothstep(0.02, 0.91, UV.y);
 	float eddies = smoothstep(0.38, 0.84, 0.48 * warp.r + 0.45 * braid.g + 0.56 * drops.r + 0.22 * volume);
 	vec3 channel = mix(vec3(0.023, 0.147, 0.184), vec3(0.36, 0.73, 0.72), eddies * (0.51 + 0.49 * volume));
 	chute = mix(chute, channel * (0.72 + 0.57 * drops.g), runout);
-	ALBEDO = chute;
+	// Soften distant waterfalls into canyon mist so they sit cleanly behind the arch.
+	float air = smoothstep(105.0, 380.0, distance_m) * 0.52;
+	vec3 haze_col = vec3(0.46, 0.60, 0.68);
+	ALBEDO = mix(chute, haze_col, air * 0.72);
 	float light = smoothstep(0.38, 0.78, drops.g + 0.22 * warp.r);
-	EMISSION = chute * vec3(0.38, 0.58, 0.66) * (0.68 + 0.57 * mist + 0.51 * light + 0.46 * spray);
-	EMISSION += vec3(0.25, 0.36, 0.38) * (fan * smoothstep(0.68, 1.02, split) + spray * light);
-	EMISSION += vec3(0.056, 0.108, 0.124) * smoothstep(102.0, 262.0, distance_m);
+	EMISSION = chute * vec3(0.34, 0.52, 0.60) * (0.58 + 0.50 * mist + 0.46 * light + 0.44 * spray) * (1.0 - air * 0.65);
+	EMISSION += vec3(0.24, 0.35, 0.38) * (fan * smoothstep(0.66, 0.98, split) + spray * light) * (1.0 - air * 0.55);
+	EMISSION += haze_col * air * 0.38;
 	ROUGHNESS = 0.22 + 0.32 * foam;
 	SPECULAR = 0.32;
 }

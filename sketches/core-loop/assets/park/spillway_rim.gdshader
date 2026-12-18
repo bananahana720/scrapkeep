@@ -26,13 +26,14 @@ void fragment() {
 	float calcite = smoothstep(0.84, 1.05, layer + 0.15 * (grit.g - 0.45));
 	float undercut = smoothstep(0.23, 0.76, grit.g * 0.68 + chip.r * 0.32);
 	float light = smoothstep(-0.68, 0.56, dot(n, vec3(-0.67, 0.54, -0.51)));
-	vec3 rust = COLOR.rgb * (0.71 + 0.41 * grit.r + 0.44 * (chip.g - 0.38));
-	rust = mix(rust, vec3(0.83, 0.49, 0.25), calcite * undercut * 0.25);
-	rust *= 1.0 - 0.30 * ledge * (1.0 - smoothstep(0.14, 0.5, fwidth(step_m)));
-	vec3 rose = mix(vec3(0.167, 0.131, 0.181), rust * vec3(1.18, 1.00, 0.90), 0.31 + 0.69 * light);
-	float air = smoothstep(160.0, 2300.0, range_m) * 0.46 + 0.34 * (1.0 - smoothstep(18.0, 199.0, p.y + 49.0 * fold.b));
-	vec3 haze = mix(vec3(0.28, 0.39, 0.50), vec3(0.83, 0.61, 0.43), smoothstep(0.15, 0.98, light * (0.43 + fold.r)));
+	vec3 rust = COLOR.rgb * (0.72 + 0.36 * grit.r + 0.36 * (chip.g - 0.38));
+	rust = mix(rust, vec3(0.83, 0.49, 0.25), calcite * undercut * 0.22);
+	rust *= 1.0 - 0.26 * ledge * (1.0 - smoothstep(0.14, 0.5, fwidth(step_m)));
+	vec3 rose = mix(vec3(0.19, 0.18, 0.24), rust * vec3(1.14, 0.99, 0.91), 0.30 + 0.70 * light);
+	// Stronger aerial perspective across 130-680m so distant ridges recede behind the arch.
+	float air = clamp(smoothstep(130.0, 680.0, range_m) * 0.62 + 0.30 * (1.0 - smoothstep(18.0, 185.0, p.y + 49.0 * fold.b)), 0.0, 0.80);
+	vec3 haze = mix(vec3(0.34, 0.45, 0.56), vec3(0.82, 0.64, 0.48), smoothstep(0.15, 0.98, light * (0.43 + fold.r)));
 	ALBEDO = rose * (1.0 - air);
-	EMISSION = rose * vec3(0.23, 0.19, 0.21) + haze * air;
+	EMISSION = rose * vec3(0.09, 0.08, 0.10) * (1.0 - air) + haze * air * 0.82;
 	ROUGHNESS = 0.94;
 }
