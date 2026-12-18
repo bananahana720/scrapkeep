@@ -38,19 +38,20 @@ from mathutils import Vector
 
 common.SLOTS.setdefault("zip_enamel", {"vc": True, "rough": 0.5, "metal": 0.3})
 common.SLOTS.setdefault("zip_metal", {"vc": True, "rough": 0.38, "metal": 0.78})
-common.SLOTS.setdefault("zip_glow", {"color": "9af0de", "emit": 2.6, "rough": 0.35})
+common.SLOTS.setdefault("zip_glow", {"color": "a4f7e4", "emit": 3.4, "rough": 0.25})
 
 CAP = {"tris": 4000, "verts": 8000, "draws": 2}
 
 CONCRETE = common.mix("sandstone", "bone", 0.45)
 CONCRETE_DARK = common.mix("sandstone", "charcoal", 0.30)
-TEAL = common.mix("petrol", "mint", 0.22)
-TEAL_DARK = common.mix("petrol", "charcoal", 0.30)
+TEAL = common.mix("charcoal", "petrol", 0.32)
+TEAL_DARK = common.mix("charcoal", "petrol", 0.18)
 RUBBER = common.mix("charcoal", "petrol", 0.15)
-IRON = common.mix("charcoal", gr.STEEL, 0.30)
-IRON_LIGHT = common.mix("charcoal", gr.STEEL, 0.60)
+IRON = common.mix("charcoal", gr.STEEL, 0.24)
+IRON_LIGHT = common.mix("charcoal", gr.STEEL, 0.58)
 COPPER = "copper"
-BRASS = common.mix("brass", "copper", 0.15)
+BRASS = common.mix("brass", "amber", 0.25)
+AMBER = "amber"
 
 # Mast: Blender Z up; Godot +Z (cable departure) is Blender -Y.
 FRONT = -Y
@@ -112,14 +113,14 @@ def shaft(k):
     with k.using("zip_enamel"):
         for sx in (-1, 1):
             for sy in (-1, 1):
-                k.beam((sx * HB, sy * HB, Z0), (sx * HT, sy * HT, Z1), 0.19, 0.19, TEAL, up=X)
+                k.beam((sx * HB, sy * HB, Z0), (sx * HT, sy * HT, Z1), 0.245, 0.245, TEAL, up=X)
         corners = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
         with k.part.region(bevel=0):
             for z in LEVELS[1:-1]:
                 h = half_width(z)
                 for i in range(4):
                     a, b = corners[i], corners[(i + 1) % 4]
-                    k.beam((a[0] * h, a[1] * h, z), (b[0] * h, b[1] * h, z), 0.11, 0.11, TEAL_DARK)
+                    k.beam((a[0] * h, a[1] * h, z), (b[0] * h, b[1] * h, z), 0.135, 0.135, TEAL_DARK)
             for p in range(len(LEVELS) - 1):
                 za, zb = LEVELS[p], LEVELS[p + 1]
                 ha, hbw = half_width(za), half_width(zb)
@@ -127,7 +128,7 @@ def shaft(k):
                     a, b = corners[i], corners[(i + 1) % 4]
                     if p % 2:
                         a, b = b, a
-                    k.beam((a[0] * ha, a[1] * ha, za), (b[0] * hbw, b[1] * hbw, zb), 0.085, 0.085, TEAL)
+                    k.beam((a[0] * ha, a[1] * ha, za), (b[0] * hbw, b[1] * hbw, zb), 0.105, 0.105, TEAL)
         with k.using("zip_metal"), k.part.region(bevel=0):
             for z in (LEVELS[1], LEVELS[3]):
                 h = half_width(z) + 0.105
@@ -157,11 +158,11 @@ def shaft(k):
             for sy in (-1, 1):
                 bolt(k, c + n * 0.02 + X * sx * 0.31 + up * sy * 0.38, n, r=0.03, h=0.03, color=BRASS)
         for z in (5.0, 8.35):
-            h = half_width(z) + 0.1
+            h = half_width(z) + 0.125
             for a in range(4):
                 d = Vector((math.cos(a * math.pi / 2), math.sin(a * math.pi / 2), 0))
                 t = Z.cross(d)
-                k.obox(d * h + Vector((0, 0, z)), (t, Z, d), (2 * h + 0.1, 0.2, 0.06), COPPER)
+                k.obox(d * h + Vector((0, 0, z)), (t, Z, d), (2 * h + 0.1, 0.22, 0.065), BRASS)
                 for s in (-0.5, 0.5):
                     bolt(k, d * (h + 0.03) + t * s * h + Vector((0, 0, z)), d, r=0.03, h=0.035)
 
@@ -219,18 +220,18 @@ def mast(k):
 
 def ring(k):
     with k.using("zip_metal"):
-        g = 0.14
+        g = 0.20
         loop = [(-RING_HALF_D, RING_IN + 0.08), (-RING_HALF_D, RING_OUT - 0.08), (-RING_HALF_D + 0.08, RING_OUT),
                 (RING_HALF_D - 0.08, RING_OUT), (RING_HALF_D, RING_OUT - 0.08), (RING_HALF_D, RING_IN + 0.08),
                 (RING_HALF_D - 0.08, RING_IN), (g + 0.04, RING_IN), (g, RING_IN + 0.12), (-g, RING_IN + 0.12),
                 (-g - 0.04, RING_IN), (-RING_HALF_D + 0.08, RING_IN)]
-        cols = [IRON, IRON, BRASS, IRON, IRON, IRON, IRON_LIGHT, IRON, IRON, IRON_LIGHT, IRON, IRON]
+        cols = [AMBER, BRASS, IRON, BRASS, AMBER, IRON_LIGHT, IRON, IRON, IRON, IRON_LIGHT, IRON, BRASS]
         with k.part.region(bevel=0):
             k.ring_lathe(frame((0, 0, 0), Y), loop, 48, cols)
     with k.using("zip_glow"):
         with k.part.region(bevel=0):
-            k.ring_lathe(frame((0, 0, 0), Y), [(-0.11, RING_IN + 0.05), (0.11, RING_IN + 0.05), (0.11, RING_IN + 0.11),
-                                              (-0.11, RING_IN + 0.11)], 48, "mint")
+            k.ring_lathe(frame((0, 0, 0), Y), [(-0.17, RING_IN - 0.04), (0.17, RING_IN - 0.04), (0.17, RING_IN + 0.11),
+                                              (-0.17, RING_IN + 0.11)], 48, "mint")
     with k.using("zip_metal"):
         for q in range(4):
             a = math.pi / 4 + q * math.pi / 2

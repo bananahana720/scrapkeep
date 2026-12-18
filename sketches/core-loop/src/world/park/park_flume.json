@@ -314,7 +314,9 @@
   {"id": "trestle_skyway_geyser", "kind": "launcher", "site": "trestle_hollow", "recipe": "geyser_vent", "style": "geyser", "at": [-172, -16], "radius": 3.5, "target": [-115, 42.0, 5.5], "floor": 22.0, "min_flight": 2.0, "charge": 3.0},
   {"id": "siphon_overlook_cannon", "kind": "launcher", "site": "the_siphon", "recipe": "cannon", "style": "cannon", "at": [-58, 128], "radius": 4.0, "target": [10, 42.0, 206], "floor": 30.0, "min_flight": 2.4, "charge": 2.5},
   {"id": "salvage_sky_geyser", "kind": "launcher", "site": "headhouse_overlook", "recipe": "geyser_vent", "style": "geyser", "at": [346, 650], "radius": 3.5, "target": [262, 18.0, 520], "floor": 26.0, "min_flight": 2.4, "charge": 2.5},
-  {"id": "salvage_overlook_zip", "kind": "cable", "site": "headhouse_overlook", "recipe": "", "from": [318, 9.0, 628], "to": [236, 4.0, 488], "radius": 4.5, "floor": 22.0}
+  {"id": "salvage_overlook_zip", "kind": "cable", "site": "headhouse_overlook", "recipe": "", "from": [318, 9.0, 628], "to": [236, 4.0, 488], "radius": 4.5, "floor": 22.0},
+  {"id": "salvage_rim_cannon", "kind": "launcher", "site": "headhouse_overlook", "recipe": "cannon", "style": "cannon", "at": [368, 666], "radius": 4.0, "target": [286, 22.0, 560], "floor": 32.0, "min_flight": 2.3, "charge": 2.5},
+  {"id": "penstock_sky_zip", "kind": "cable", "site": "headhouse_overlook", "recipe": "", "from": [388, 10.5, 672], "to": [326, 20.0, 690], "radius": 4.5, "floor": 24.0}
  ],
  "weather_rows": [
   {"id": "morning_clear", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#b4c6d2"}, "sky": "clear", "sound": "bench_morning_bed", "music_layer": "", "event_odds": {}, "handling": "none"},

@@ -325,6 +325,7 @@ var _ring_mat: Material
 var _hook_mat: Material
 var _steam_mat: Material
 var _guide_mat: StandardMaterial3D
+var _chevron_mat: StandardMaterial3D
 var _arc_mat: StandardMaterial3D
 var _bite_ring_mat: StandardMaterial3D
 var _mast_mat: StandardMaterial3D
@@ -398,11 +399,14 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
 	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.96)
+	_chevron_mat = _make_guide_mat(Color(0.95, 0.76, 0.42), 0.0, 0.98)
+	_chevron_mat.vertex_color_use_as_albedo = true
+	_chevron_mat.emission_enabled = false
 	_arc_mat = _make_guide_mat(Palette.ARC, 1.15, 0.88)
 	_bite_ring_mat = _make_guide_mat(Palette.ARC, 1.35, 0.96)
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
-	_chevron_mesh = _make_chevron_bead_mesh(0.62, 1.30)
+	_chevron_mesh = _make_chevron_bead_mesh(0.56, 1.32)
 	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.35, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
@@ -2487,7 +2491,7 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 		return
 	var holder := Node3D.new()
 	holder.name = "CableGuideBeads"
-	var mmi := _make_pulse_multimesh("CableBeadStream", _guide_mat, positions, bases, scales, 1.65,
+	var mmi := _make_pulse_multimesh("CableBeadStream", _chevron_mat if _chevron_mat != null else _guide_mat, positions, bases, scales, 1.65,
 		fmod(from.x * 0.03 + from.z * 0.02, TAU))
 	holder.add_child(mmi)
 	add_child(holder)
@@ -2547,13 +2551,24 @@ func _dress_grapple_glb(model: Node3D) -> void:
 			if not (active is StandardMaterial3D):
 				continue
 			var std := active as StandardMaterial3D
+			var mat_name := String(std.resource_name)
 			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
-			if not has_vc or std.vertex_color_use_as_albedo:
+			var wants_boost := mat_name.contains("zip_glow") or mat_name.contains("zip_metal") or mat_name.contains("zip_enamel")
+			if (not has_vc or std.vertex_color_use_as_albedo) and not wants_boost:
 				continue
 			var key := std.get_instance_id()
 			if not _grapple_mats.has(key) or not is_instance_valid(_grapple_mats[key]):
 				var copy := std.duplicate() as StandardMaterial3D
-				copy.vertex_color_use_as_albedo = true
+				if has_vc:
+					copy.vertex_color_use_as_albedo = true
+				if mat_name.contains("zip_glow"):
+					copy.emission_enabled = true
+					copy.emission = Palette.ARC.lerp(Color.WHITE, 0.25)
+					copy.emission_energy_multiplier = FlashGuard.info(2.1) if FlashGuard.on else 2.1
+				elif mat_name.contains("zip_metal") or mat_name.contains("zip_enamel"):
+					copy.rim_enabled = true
+					copy.rim = 0.65 if mat_name.contains("zip_metal") else 0.55
+					copy.rim_tint = 0.65
 				_grapple_mats[key] = copy
 			mi.set_surface_override_material(s, _grapple_mats[key])
 
@@ -2576,7 +2591,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
-		var sxz := clampf(sy, 0.72, 1.85)
+		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
 		if flat_dir.length_squared() > 0.01:
 			mast_node.basis = Basis.looking_at(-flat_dir.normalized(), Vector3.UP)
@@ -2724,25 +2739,55 @@ static func _make_guide_mat(color: Color, emit: float, alpha: float) -> Standard
 
 
 static func _make_chevron_bead_mesh(half_w: float, length: float) -> ArrayMesh:
+	# Sculpted open-throat directional chevron sleeve wrapping cleanly around the wire
+	# (dark-iron rear collar + bright forward cone rim so chevrons read with bevel depth, not flat yellow diamonds).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tip := Vector3(0.0, 0.0, -length * 0.65)
-	var tail := Vector3(0.0, 0.0, length * 0.35)
-	var ring := [
-		Vector3(half_w, 0.0, length * 0.15),
-		Vector3(0.0, half_w * 0.72, length * 0.15),
-		Vector3(-half_w, 0.0, length * 0.15),
-		Vector3(0.0, -half_w * 0.72, length * 0.15),
+	var sides := 8
+	var nose_z := -length * 0.62
+	var mid_z := length * 0.12
+	var tail_z := length * 0.38
+	var inner_r := half_w * 0.34
+	var outer_r := half_w * 0.92
+	var tail_r := half_w * 0.72
+	var tip_col := Palette.AMBER
+	var rim_col := Palette.COPPER.darkened(0.14)
+	var collar_col := Palette.CHARCOAL
+	var rings := [
+		[nose_z, inner_r, tip_col],
+		[mid_z, outer_r, rim_col],
+		[mid_z + 0.08, outer_r * 0.88, collar_col],
+		[tail_z, tail_r, collar_col],
+		[tail_z, inner_r, collar_col],
 	]
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		for p in [a, b, tip]:
-			st.set_normal((b - a).cross(tip - a).normalized())
-			st.add_vertex(p)
-		for p in [b, a, tail]:
-			st.set_normal((a - b).cross(tail - b).normalized())
-			st.add_vertex(p)
+	for ri in range(rings.size() - 1):
+		var z0 := float(rings[ri][0])
+		var r0 := float(rings[ri][1])
+		var c0: Color = rings[ri][2]
+		var z1 := float(rings[ri + 1][0])
+		var r1 := float(rings[ri + 1][1])
+		var c1: Color = rings[ri + 1][2]
+		for i in sides:
+			var a0 := TAU * float(i) / float(sides)
+			var a1 := TAU * float(i + 1) / float(sides)
+			var p00 := Vector3(cos(a0) * r0, sin(a0) * r0, z0)
+			var p01 := Vector3(cos(a1) * r0, sin(a1) * r0, z0)
+			var p10 := Vector3(cos(a0) * r1, sin(a0) * r1, z1)
+			var p11 := Vector3(cos(a1) * r1, sin(a1) * r1, z1)
+			var n := (p01 - p00).cross(p10 - p00).normalized()
+			st.set_normal(n)
+			st.set_color(c0)
+			st.add_vertex(p00)
+			st.set_color(c0)
+			st.add_vertex(p01)
+			st.set_color(c1)
+			st.add_vertex(p11)
+			st.set_color(c0)
+			st.add_vertex(p00)
+			st.set_color(c1)
+			st.add_vertex(p11)
+			st.set_color(c1)
+			st.add_vertex(p10)
 	return st.commit()
 
 

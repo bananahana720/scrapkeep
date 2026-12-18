@@ -5,9 +5,9 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Spray := preload("res://src/world/salvage_shower.gdshader")
 
-const DURATION := 1.65
-const JETS := 10
-const CHIPS := 68
+const DURATION := 1.75
+const JETS := 14
+const CHIPS := 108
 
 var _age := 0.0
 
@@ -47,7 +47,7 @@ static func _ribbons() -> ArrayMesh:
 		var steps := 16 if i < JETS else 1
 		var n := float(i) / JETS
 		var seed := fposmod(n * 7.713 + 0.296, 1.0)
-		var tint := Color(0.21, 0.99, 0.88) if seed < 0.23 else Color(1.0, 0.26, 0.03).lerp(Color(1.0, 0.84, 0.26), seed)
+		var tint := Color(0.18, 0.96, 0.92) if seed < 0.28 else Color(1.0, 0.32, 0.04).lerp(Color(1.0, 0.72, 0.12), seed)
 		st.set_color(tint)
 		st.set_uv2(Vector2(n, seed))
 		for j in steps:
