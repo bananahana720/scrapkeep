@@ -29,9 +29,9 @@ static func cluster(parent: Node3D, design: String, count: int, light: Color) ->
 	batch.instance_count = count
 	var part := Assembly.new(batch)
 	part.name = design
-	part.material_override = Kit.shared_archetype_material("cut_enamel", {
-		"use_vertex_color": true, "mask_reaction": true, "metallic": 0.16, "roughness": 0.48,
-		"albedo": Color(1.65, 1.65, 1.65),
+	part.material_override = Kit.shared_archetype_material("creature_carapace", {
+		"use_vertex_color": true, "mask_reaction": true, "metallic": 0.32, "roughness": 0.34,
+		"specular": 0.72, "albedo": Color(1.75, 1.75, 1.78),
 	})
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
@@ -135,8 +135,8 @@ func _vane(design: String) -> void:
 			_block(Vector3(0.45, 0.6, 0.0), Vector3(0.44, 0.105, 0.44), Paint.BRASS, -0.64, 0.74)
 			_blade(Vector3(0.0, -0.09, 0.0), Vector3(0.91, 0.11, 0.0), 0.15, 0.13, Paint.COPPER, false)
 		"BorerEars":
-			_blade(Vector3.ZERO, Vector3(0.72, 0.88, 0.0), 0.26, 0.18, Paint.AMBER)
-			_blade(Vector3(0.0, -0.11, 0.0), Vector3(0.83, 0.13, 0.0), 0.16, 0.12, Paint.RUST)
+			_blade(Vector3.ZERO, Vector3(0.72, 0.88, 0.0), 0.26, 0.18, Color("8ea2b5"))
+			_blade(Vector3(0.0, -0.11, 0.0), Vector3(0.83, 0.13, 0.0), 0.16, 0.12, Color("e89b32"))
 	_pin(Vector3.ZERO, 0.32, 0.48, Paint.CHARCOAL)
 	_pin(Vector3.ZERO, 0.245, 0.52, enamel, 0.14)
 	_pin(Vector3.ZERO, 0.155, 0.57, Paint.ICE, 1.0)
@@ -206,24 +206,24 @@ func forge(design: String) -> ArrayMesh:
 			_fuse_plunger()
 		"Treads":
 			_block(Vector3(0.0, 0.115, 0.0), Vector3(0.53, 0.23, 0.83), Paint.CHARCOAL)
-			_block(Vector3(0.0, 0.32, -0.09), Vector3(0.43, 0.44, 0.52), Paint.RUST)
-			_block(Vector3(0.0, 0.26, 0.23), Vector3(0.57, 0.23, 0.43), Paint.AMBER, 0.0, 0.13)
+			_block(Vector3(0.0, 0.32, -0.09), Vector3(0.43, 0.44, 0.52), Color("7b8ea0"))
+			_block(Vector3(0.0, 0.26, 0.23), Vector3(0.57, 0.23, 0.43), Color("e89b32"), 0.0, 0.13)
 			_pin(Vector3(0.0, 0.52, -0.12), 0.23, 0.48, Paint.STEEL)
-			_block(Vector3(0.0, 0.23, 0.45), Vector3(0.31, 0.075, 0.045), Paint.LEDGER, 0.0, 0.86)
+			_block(Vector3(0.0, 0.23, 0.45), Vector3(0.31, 0.085, 0.05), Color("ff9e24"), 0.0, 0.90)
 		"Cutters":
-			_blade(Vector3.ZERO, Vector3(0.32, 0.4, 0.0), 0.17, 0.12, Paint.BRASS)
-			_block(Vector3(0.29, 0.35, 0.0), Vector3(0.21, 0.14, 0.28), Paint.LEDGER, -0.5, 0.9)
+			_blade(Vector3.ZERO, Vector3(0.32, 0.4, 0.0), 0.17, 0.12, Color("8ea2b5"))
+			_block(Vector3(0.29, 0.35, 0.0), Vector3(0.21, 0.14, 0.28), Color("ff9e24"), -0.5, 0.90)
 		"BreachClaws":
-			_blade(Vector3.ZERO, Vector3(0.31, 0.76, 0.0), 0.25, 0.18, Paint.COPPER)
-			_blade(Vector3(0.24, 0.55, 0.0), Vector3(-0.12, 0.95, 0.0), 0.15, 0.11, Paint.LEDGER)
-			_block(Vector3(0.17, 0.33, 0.0), Vector3(0.48, 0.11, 0.41), Paint.SODIUM, -0.32, 0.86)
+			_blade(Vector3.ZERO, Vector3(0.31, 0.76, 0.0), 0.25, 0.18, Color("7b8ea0"))
+			_blade(Vector3(0.24, 0.55, 0.0), Vector3(-0.12, 0.95, 0.0), 0.15, 0.11, Color("c4d0da"))
+			_block(Vector3(0.17, 0.33, 0.0), Vector3(0.48, 0.115, 0.41), Color("ff8c1a"), -0.32, 0.92)
 		"HatchScutes":
-			_block(Vector3.ZERO, Vector3(0.93, 0.43, 0.59), Paint.CHARCOAL)
+			_block(Vector3.ZERO, Vector3(0.93, 0.43, 0.59), Color("7b8ea0"))
 			for side in [-1.0, 1.0]:
 				var at := Vector3(0.21 * side, 0.0, 0.0)
-				_block(at, Vector3(0.32, 0.12, 0.67), Paint.ICE, 0.28 * side, 0.95)
-				_blade(at, Vector3(0.54 * side, 0.72, 0.0), 0.21, 0.18, Paint.AMBER)
-			_block(Vector3(0.0, 0.24, 0.0), Vector3(0.95, 0.22, 0.72), Paint.RUST)
+				_block(at, Vector3(0.32, 0.12, 0.67), Color("ff9e24"), 0.28 * side, 0.88)
+				_blade(at, Vector3(0.54 * side, 0.72, 0.0), 0.21, 0.18, Color("e89b32"))
+			_block(Vector3(0.0, 0.24, 0.0), Vector3(0.95, 0.22, 0.72), Paint.CHARCOAL)
 		_:
 			_vane(design)
 	_surface.index()

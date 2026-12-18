@@ -28,10 +28,10 @@ const CLEAN_KINDS := ["stomp", "slam"]
 const POP_DELAY := 0.4
 const SPLIT_PODS := 3
 const POD_SPREAD := 2.1
-const SEAM_IDLE := 0.4
+const SEAM_IDLE := 0.55
 const SEAM_FLARE := 4.0
-const SEAM_WHITE := Color("f4efe2")
-const SEAM_BRASS := Palette.BRASS
+const SEAM_WHITE := Color("fff0d4")
+const SEAM_BRASS := Color("ff9d2e")
 const PENDING := "enemy_pending"
 
 var split := false
@@ -285,9 +285,9 @@ class Pop extends Node3D:
 		_shell = MeshInstance3D.new()
 		_shell.name = "SplitSporeShell"
 		_shell.mesh = _build_pop_mesh()
-		var hull_mat := Palette.solid(Palette.RUST)
-		hull_mat.roughness = 0.64
-		hull_mat.metallic = 0.32
+		var hull_mat := Palette.solid(Color("687a8c"))
+		hull_mat.roughness = 0.34
+		hull_mat.metallic = 0.48
 		_shell.set_surface_override_material(0, hull_mat)
 		_seam_mat = Palette.solid(SEAM_BRASS, FlashGuard.spike(SEAM_IDLE, SEAM_FLARE))
 		_shell.set_surface_override_material(1, _seam_mat)
