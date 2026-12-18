@@ -104,6 +104,25 @@ func _flat_wall_wave(kind_count: int, ball: Vector2, heading: Vector2, depth_m: 
 	return out
 
 
+static func _quadrant_coverage(points: Array[Vector2], ball: Vector2, heading: Vector2) -> int:
+	var side := Vector2(-heading.y, heading.x)
+	var seen := {}
+	for p in points:
+		var rel := p - ball
+		var q := (1 if rel.dot(heading) >= 0.0 else 0) * 2 + (1 if rel.dot(side) >= 0.0 else 0)
+		seen[q] = true
+	return seen.size()
+
+
+static func _mean_dist(points: Array[Vector2], ball: Vector2) -> float:
+	if points.is_empty():
+		return 0.0
+	var sum := 0.0
+	for p in points:
+		sum += p.distance_to(ball)
+	return sum / float(points.size())
+
+
 func _compare_approaches() -> void:
 	var ball := Vector2.ZERO
 	var heading := Vector2.UP
@@ -121,7 +140,7 @@ func _compare_approaches() -> void:
 	var lobbers_b := _flat_wall_wave(7, ball, heading, Director.MIN_GAP + 4.0, taken_b)
 	var wings_b := _flat_wall_wave(5, ball, heading, Director.MIN_GAP + 4.0, taken_b)
 
-	# Approach C: Live Director role-ecological terrain-aware vignettes.
+	# Approach C2: Close-quarters 4-quadrant converging pincer ribbons + elevated overlook + tight wing.
 	var d := Director.new(7)
 	d.terrain = terrain
 	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
@@ -143,31 +162,33 @@ func _compare_approaches() -> void:
 	var sep_a := _mean_depth(lobbers_a, ball, heading) - _mean_depth(chasers_a, ball, heading)
 	var sep_b := _mean_depth(lobbers_b, ball, heading) - _mean_depth(chasers_b, ball, heading)
 	var sep_c := _mean_depth(lobbers_c, ball, heading) - _mean_depth(chasers_c, ball, heading)
+	var quads_c := _quadrant_coverage(chasers_c, ball, heading)
+	var chaser_d_a := _mean_dist(chasers_a, ball)
+	var chaser_d_c := _mean_dist(chasers_c, ball)
 
 	print("SPAWNCRAFT EXPERIMENT (36 chaser / 7 lobber / 5 swarm_remnant):")
-	print("  A baseline  | fwd=%.2f | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
-		_forward_share(chasers_a, ball, heading), sep_a, _spread_radius(wings_a), _mean_height(lobbers_a, terrain)])
-	print("  B flat_wall | fwd=%.2f | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
-		_forward_share(chasers_b, ball, heading), sep_b, _spread_radius(wings_b), _mean_height(lobbers_b, terrain)])
-	print("  C vignette  | fwd=%.2f | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
-		_forward_share(chasers_c, ball, heading), sep_c, _spread_radius(wings_c), _mean_height(lobbers_c, terrain)])
+	print("  A baseline  | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_a, ball, heading), _quadrant_coverage(chasers_a, ball, heading), chaser_d_a, sep_a, _spread_radius(wings_a), _mean_height(lobbers_a, terrain)])
+	print("  B flat_wall | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_b, ball, heading), _quadrant_coverage(chasers_b, ball, heading), _mean_dist(chasers_b, ball), sep_b, _spread_radius(wings_b), _mean_height(lobbers_b, terrain)])
+	print("  C2 pincer   | fwd=%.2f | quads=%d/4 | chaser_d=%.1fm | role_depth_sep=%+.1fm | wing_spread=%.1fm | lobber_h=%.1fm" % [
+		_forward_share(chasers_c, ball, heading), quads_c, chaser_d_c, sep_c, _spread_radius(wings_c), _mean_height(lobbers_c, terrain)])
 
-	_t.check("Approach C places full 36+7+5 horde cleanly",
+	_t.check("Approach C2 places full 36+7+5 horde cleanly",
 		q_chaser == 36 and q_lobber == 7 and q_wing == 5,
 		"queued=%d/%d/%d" % [q_chaser, q_lobber, q_wing])
-	_t.check("Approach C beats baseline on forward sightline readability",
-		_forward_share(chasers_c, ball, heading) >= 0.85
-		and _forward_share(chasers_c, ball, heading) > _forward_share(chasers_a, ball, heading) + 0.25,
-		"C=%.2f A=%.2f" % [_forward_share(chasers_c, ball, heading), _forward_share(chasers_a, ball, heading)])
-	_t.check("Approach C beats both baseline and flat wall on lobber-behind-ribbon depth",
-		sep_c >= 10.0 and sep_c > sep_a + 5.0 and sep_c > sep_b + 5.0,
-		"C=%.1f A=%.1f B=%.1f" % [sep_c, sep_a, sep_b])
-	_t.check("Approach C clusters swarm_remnant wing tighter than baseline scatter",
-		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.55,
-		"C=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
-	_t.check("Approach C claims higher terrain elevation for lobbers than baseline",
-		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 2.0,
-		"C=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
+	_t.check("Approach C2 keeps tight 4-quadrant close-quarters encirclement",
+		quads_c == 4 and chaser_d_c <= 32.0 and _forward_share(chasers_c, ball, heading) >= 0.55,
+		"quads=%d dist=%.1f fwd=%.2f" % [quads_c, chaser_d_c, _forward_share(chasers_c, ball, heading)])
+	_t.check("Approach C2 beats both baseline and flat wall on lobber-behind-ribbon depth",
+		sep_c >= 12.0 and sep_c > sep_a + 10.0 and sep_c > sep_b + 10.0,
+		"C2=%.1f A=%.1f B=%.1f" % [sep_c, sep_a, sep_b])
+	_t.check("Approach C2 clusters swarm_remnant wing tighter than baseline scatter",
+		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
+		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
+	_t.check("Approach C2 claims higher terrain elevation for lobbers than baseline",
+		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 4.0,
+		"C2=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
 
 
 func _check_multi_role_packs() -> void:

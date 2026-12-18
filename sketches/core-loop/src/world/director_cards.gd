@@ -195,10 +195,10 @@ const ROLE_ECOLOGY := {
 
 const VIGNETTE_ORDER := ["sluice_ribbon", "anchor_ambush", "pincer_arc", "gantry_echelon"]
 const VIGNETTES := {
-	"sluice_ribbon": {"ribbon_arc": 0.92, "ribbon_curve": 0.45, "lane_gap": 0.16, "vanguard_lead": -0.45, "overlook_back": 2.35, "wing_side": 1.35, "wing_angle": 1.18},
-	"anchor_ambush": {"ribbon_arc": 1.02, "ribbon_curve": 0.35, "lane_gap": 0.22, "vanguard_lead": -0.65, "overlook_back": 2.55, "wing_side": 1.5, "wing_angle": 1.24},
-	"pincer_arc": {"ribbon_arc": 1.08, "ribbon_curve": 0.55, "lane_gap": 0.28, "vanguard_lead": -0.35, "overlook_back": 2.4, "wing_side": -1.4, "wing_angle": 1.2},
-	"gantry_echelon": {"ribbon_arc": 0.88, "ribbon_curve": 0.28, "lane_gap": 0.14, "vanguard_lead": -0.5, "overlook_back": 2.7, "wing_side": -1.25, "wing_angle": 1.14},
+	"sluice_ribbon": {"ribbon_arc": 2.45, "ribbon_curve": 0.22, "lane_gap": 0.04, "vanguard_lead": -0.45, "overlook_back": 1.85, "wing_side": 1.25, "wing_angle": 0.72},
+	"anchor_ambush": {"ribbon_arc": 2.65, "ribbon_curve": 0.18, "lane_gap": 0.06, "vanguard_lead": -0.65, "overlook_back": 2.05, "wing_side": 1.35, "wing_angle": 0.86},
+	"pincer_arc": {"ribbon_arc": 2.85, "ribbon_curve": 0.26, "lane_gap": 0.08, "vanguard_lead": -0.35, "overlook_back": 1.95, "wing_side": -1.3, "wing_angle": 0.78},
+	"gantry_echelon": {"ribbon_arc": 2.35, "ribbon_curve": 0.16, "lane_gap": 0.02, "vanguard_lead": -0.5, "overlook_back": 2.15, "wing_side": -1.2, "wing_angle": 0.64},
 }
 
 
@@ -236,40 +236,42 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 		"vanguard":
 			var arc := lerpf(-0.46, 0.46, t)
 			var row := index % 2
-			var dist := min_gap + spread * (1.1 + float(row) * 1.15)
+			var dist := min_gap + spread * (0.25 + float(row) * 1.05)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"overlook":
-			# Dedicated high-ground artillery rim behind the front ribbons so lobbers
-			# frame the sightline and invite vertical harpoon zips.
-			var arc := lerpf(-0.84, 0.84, t)
+			# Elevated artillery rim framing the brawl from canyon benches/ridges
+			# just outside the converging ribbons for vertical harpoon zips.
+			var arc := lerpf(-0.92, 0.92, t)
 			var row := index % 2
-			var dist := min_gap + spread * (7.4 + float(row) * 1.5)
+			var dist := min_gap + spread * (3.75 + float(row) * 1.2)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"wing":
-			# Compact flanking chevron clear of the chaser ribbon so drone/swarm
-			# squads read as one cohesive silhouette clump.
+			# Compact flanking chevron right inside the active brawl sightline so
+			# drone/swarm squads read as one cohesive silhouette clump.
 			var wing_sign := 1.0 if float(cfg["wing_side"]) >= 0.0 else -1.0
 			var base_angle := float(cfg["wing_angle"]) * wing_sign
 			var cluster_row := float(index / 3)
 			var cluster_col := float(index % 3) - 1.0
-			var angle := base_angle + cluster_col * 0.13
-			var dist := min_gap + spread * (4.35 + cluster_row * 1.25)
+			var angle := base_angle + cluster_col * 0.18
+			var dist := min_gap + spread * (1.85 + cluster_row * 1.15)
 			return (dir * cos(angle) + lat * sin(angle)) * dist
 		_:
-			# Twin curving Sluice Stampede ribbons fanning forward-left and
-			# forward-right with a carved center lane for boost-drift bowling.
+			# Tight 4-quadrant converging pincer ribbons: dense inner rings keep
+			# close-quarters brawl pressure on every turn (never pushing the crowd
+			# into one distant cliff corner) while curving forward-heavy arms give
+			# directional bowling lines ahead and along both canyon flanks.
 			var ribbon_sign := 1.0 if (index % 2) == 0 else -1.0
 			var arm_index := index / 2
 			var arm_count := maxi(1, int(ceil(float(count) * 0.5)))
-			var row_size := maxi(4, mini(7, int(ceil(float(arm_count) / 3.0))))
+			var row_size := maxi(6, mini(10, int(ceil(float(arm_count) / 2.0))))
 			var row := arm_index / row_size
 			var col := arm_index % row_size
 			var u := float(col) / float(maxi(1, row_size - 1)) if row_size > 1 else 0.0
 			var lane_gap := float(cfg["lane_gap"])
 			var arc_span := float(cfg["ribbon_arc"])
-			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.06)
+			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.08)
 			var curve := float(cfg["ribbon_curve"])
-			var dist := min_gap + spread * (0.95 + float(row) * 1.15 + u * u * curve * 1.2)
+			var dist := min_gap + spread * (0.15 + float(row) * 1.08 + u * curve * 1.1)
 			return (dir * cos(angle) + lat * sin(angle)) * dist
 
 
