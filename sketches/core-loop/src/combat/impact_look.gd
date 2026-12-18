@@ -8,10 +8,10 @@ const Palette := preload("res://src/core/palette.gd")
 # seconds of sampled artwork, independent of the combat stop timer.
 const CONTACT := {
 	"none": {"hold": 0.0, "diameter": 1.35},
-	"hit": {"hold": 0.068, "diameter": 2.65},
-	"heavy": {"hold": 0.090, "diameter": 3.72},
+	"hit": {"hold": 0.036, "diameter": 2.48},
+	"heavy": {"hold": 0.052, "diameter": 3.45},
 }
-const COOL := 0.046
+const COOL := 0.024
 
 const KIND_TYPES := {
 	"arc": "arc", "electric": "arc", "electrify": "arc", "spark": "arc",

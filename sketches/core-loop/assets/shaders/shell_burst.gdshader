@@ -113,25 +113,26 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	vec3 ink = vec3(0.022, 0.028, 0.056);
-	vec3 hot = mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat);
+	vec3 ink = vec3(0.055, 0.014, 0.052);
+	vec3 hot = mix(vec3(2.75, 0.35, 1.85), vec3(5.4, 4.2, 5.2), heat);
 	vec3 color;
 	float alpha = fade;
 	if (family > 5.5) {
-		// Zero-edge circular radial flash behind the burst (pure 0 alpha well before quad border).
+		// Zero-edge circular radial flash behind the kill burst (magenta-white fatal pop
+		// separates kills instantly from cyan glancing hits, blue bots, and orange lanes).
 		float r = length(p);
 		if (r > 0.92) { discard; }
 		float a = atan(p.y, p.x + 0.00001);
 		float rays = 0.66 + 0.34 * pow(abs(cos(a * 8.0 + age * 1.6)), 2.2);
 		float edge_zero = smoothstep(0.90, 0.36, r);
 		float glow = pow(1.0 - r, 2.15) * rays * edge_zero;
-		vec3 tint_c = form == 0 ? vec3(0.24, 2.05, 3.55) : accent.rgb * 3.2;
+		vec3 tint_c = form == 0 ? vec3(2.85, 0.24, 1.95) : accent.rgb * 3.2;
 		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.7));
-		alpha *= glow * 0.58 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
+		alpha *= glow * 0.64 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (family > 4.5) {
 		discard;
 	} else if (family > 3.5) {
-		// Expanding luminous shockwave ring + crisp serrated force-crown (replaces flat sticker fill).
+		// Expanding magenta-white inked kill shockwave ring + serrated force-crown.
 		float radius = length(p);
 		if (radius > 1.0) { discard; }
 		float a = atan(p.y, p.x + 0.00001);
@@ -141,8 +142,8 @@ void fragment() {
 		float hole = mix(0.18, 0.92, smoothstep(0.08, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.020, 0.030, 0.068);
-		vec3 rim_c = form == 0 ? vec3(0.18, 1.85, 3.30) : accent.rgb * 1.92;
+		vec3 soot = vec3(0.075, 0.014, 0.068);
+		vec3 rim_c = form == 0 ? vec3(2.80, 0.22, 1.85) : accent.rgb * 1.92;
 		// Thin glowing shockwave shell opening briskly from a luminous white-cyan core.
 		color = mix(soot, rim_c, smoothstep(0.08, 0.24, k));
 		color = mix(color, hot * 1.25, smoothstep(0.38, 0.62, k));
@@ -179,14 +180,14 @@ void fragment() {
 		float width = min(1.0 - p.y, (p.y + 1.0) * 2.7);
 		float edge = abs(p.x) / max(width, 0.001);
 		if (edge > 0.68) { discard; }
-		color = mix(hot, vec3(0.16, 1.65, 2.95), smoothstep(0.13, 0.36, edge));
+		color = mix(hot, vec3(2.65, 0.22, 1.80), smoothstep(0.13, 0.36, edge));
 		color = mix(color, ink, smoothstep(0.44, 0.60, edge));
 	} else {
-		// Crisp inked multi-scale metal splinters that pop off sandstone.
+		// Crisp inked multi-scale metal splinters with hot magenta-white fatal tips.
 		float d = max(max(abs(p.x), abs(p.y)), abs(p.x + p.y) * 0.71);
 		if (d > 0.98) { discard; }
-		color = mix(vec3(0.22, 0.30, 0.42), ink, step(0.14, p.y));
-		vec3 tip = dust ? vec3(0.68, 0.42, 0.22) : hot;
+		color = mix(vec3(0.24, 0.26, 0.40), ink, step(0.14, p.y));
+		vec3 tip = dust ? vec3(0.68, 0.42, 0.22) : mix(vec3(2.8, 0.30, 1.90), hot, 0.55);
 		if (form != 0) {
 			tip = mix(tip, accent.rgb * 1.36, 1.0 - age);
 		}
