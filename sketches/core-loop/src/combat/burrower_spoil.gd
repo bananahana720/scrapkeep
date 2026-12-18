@@ -18,7 +18,7 @@ func _init(parent: Node3D) -> void:
 	_stones.material_override = Kit.shared_archetype_material("burrow_basalt", {
 		"use_vertex_color": true, "mask_reaction": true, "use_painted_tex": false, "roughness": 0.93,
 	})
-	_stones.set_instance_shader_parameter(&"inst_emit_color", Color("ff9e38").srgb_to_linear())
+	_stones.set_instance_shader_parameter(&"inst_emit_color", Color("ff9220").srgb_to_linear())
 	_haze = _batch(parent, "BurrowContact", PLUMES + 1, _falloff)
 
 
@@ -41,11 +41,11 @@ func _batch(parent: Node3D, label: String, count: int, build: Callable) -> Forge
 func _clod() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_color(Color(0.055, 0.048, 0.044, 0.0))
+	surface.set_color(Color(0.068, 0.060, 0.056, 0.0))
 	Geo.add_bevel_cyl(surface, Vector3.DOWN * 0.14, 0.42, 0.51, 0.45, 5, 0.06)
-	surface.set_color(Color(0.98, 0.42, 0.08, 1.0))
+	surface.set_color(Color(1.0, 0.44, 0.06, 1.0))
 	Geo.add_bevel_cyl(surface, Vector3.UP * 0.095, 0.48, 0.44, 0.07, 5, 0.0)
-	surface.set_color(Color(0.115, 0.098, 0.088, 0.0))
+	surface.set_color(Color(0.145, 0.128, 0.118, 0.0))
 	Geo.add_bevel_cyl(surface, Vector3(0.035, 0.24, 0.0), 0.46, 0.31, 0.24, 5, 0.045)
 	return surface.commit()
 
