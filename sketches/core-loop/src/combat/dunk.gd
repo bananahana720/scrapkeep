@@ -69,6 +69,18 @@ static func is_reel_impact(kind: String, smash: bool, hooked: bool, winching: bo
 	return kind in ["stomp", "ram", "slam"] and (smash or (hooked and winching))
 
 
+static func dunk_chain_bonus(knocked_peers: int) -> Dictionary:
+	var count := maxi(0, knocked_peers)
+	if count <= 0:
+		return {"blast_mult": 1.0, "heat_gain": 0.0, "refund_share": 0.0}
+	var capped := mini(count, 5)
+	return {
+		"blast_mult": 1.0 + 0.12 * float(capped),
+		"heat_gain": 4.0 * float(capped),
+		"refund_share": minf(0.40, 0.08 * float(capped)),
+	}
+
+
 func peek() -> float:
 	_expire_if_due()
 	return float(charge["damage"]) if held() else 0.0

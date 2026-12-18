@@ -2,6 +2,7 @@ extends "res://src/combat/enemy.gd"
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const OwlSling := preload("res://src/combat/owl_sling.gd")
@@ -29,6 +30,8 @@ const CLUSTER_MAX_DIST := 14.0
 const CHAIN_BLAST_RADIUS := 7.0
 const CHAIN_BLAST_DAMAGE := 40.0
 const CHAIN_BAT_MIN_SPEED := 14.0
+const BOWL_RADIUS := 5.5
+const BOWL_KNOCK := 14.0
 const COVER_MASK := 1
 
 signal fired(origin: Vector3, landing: Vector3, flight: float)
@@ -37,6 +40,9 @@ signal released(ring: Dictionary)
 var shots := 0
 var cluster_shots := 0
 var chain_detonations := 0
+var reel_interrupts := 0
+var bowl_scatters := 0
+var _was_harpooned := false
 var charge := 0.0
 var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
@@ -83,6 +89,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shots = 0
 	cluster_shots = 0
 	chain_detonations = 0
+	reel_interrupts = 0
+	bowl_scatters = 0
+	_was_harpooned = false
 	charge = 0.0
 	recover_left = 0.0
 	_clock = 0.0
@@ -218,12 +227,30 @@ func _physics_process(delta: float) -> void:
 
 func _step_attack(step_dt: float) -> void:
 	if not _in_play() or target == null or not is_on_floor():
+		_was_harpooned = false
 		if _cluster_active:
 			_cancel_cluster()
 		else:
 			AttackBudget.withdraw(self)
 		_pose(0.0)
 		return
+	var player = target.get("player") if "player" in target else target
+	var hooked_now := PackPressure.is_harpooned_by(self, player)
+	if hooked_now:
+		if not _was_harpooned:
+			reel_interrupts += 1
+			if world_root != null and is_inside_tree():
+				FxLibrary.burst(world_root, "brass_spark", global_position + Vector3.UP * 1.2, 8)
+		_was_harpooned = true
+		if _cluster_active:
+			_cancel_cluster()
+		else:
+			AttackBudget.withdraw(self)
+		_clock = minf(_clock, CYCLE - TELEGRAPH)
+		_show_charge(0.0)
+		_pose(0.0)
+		return
+	_was_harpooned = false
 	var to_ball: Vector3 = _ball() - global_position
 	if to_ball.length_squared() > SHOT_RANGE * SHOT_RANGE:
 		if _cluster_active:
@@ -569,6 +596,35 @@ func _show_charge(value: float) -> void:
 		_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8 + value * 5.0)
 		_muzzle.scale = Vector3.ONE * (1.0 + value * 0.9)
 	_pose()
+
+
+func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
+	note_player_bait(hit_kind)
+	if hit_kind in ["ram", "stomp", "slam"] and (_was_harpooned or _knocked_speed() >= 4.0):
+		_bowl_nearby_enemies()
+
+
+func _bowl_nearby_enemies() -> void:
+	if not is_inside_tree():
+		return
+	var peers := AttackBudget.nearby_units(global_position, BOWL_RADIUS, get_tree())
+	peers.sort_custom(func(a, b): return a.get_instance_id() < b.get_instance_id())
+	var hits := 0
+	for peer in peers:
+		if peer == self or not is_instance_valid(peer) or not (peer is Node3D):
+			continue
+		if peer.has_method("is_dead") and peer.is_dead():
+			continue
+		var away: Vector3 = peer.global_position - global_position
+		away.y = 0.0
+		var dir := away.normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
+		if peer.has_method("knock"):
+			peer.knock(dir, BOWL_KNOCK)
+			hits += 1
+	if hits > 0:
+		bowl_scatters += 1
+		if world_root != null:
+			FxLibrary.burst(world_root, "steam_puff", global_position + Vector3.UP * 0.8, 8)
 
 
 func _reset_parts() -> void:

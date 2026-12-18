@@ -24,6 +24,15 @@ const BOSS_MAX_LEAD_S := 4.0
 const LEAD_TELL_FULL := 1.0
 const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
+const RIBBON_MIN_SPEED := 6.0
+const RIBBON_CLOSE_R := 5.5
+const RIBBON_AHEAD_S := 0.55
+const RIBBON_HALF_W := 6.0
+const RIBBON_LANE_STEP := 2.8
+const RIBBON_CURVE_GAIN := 3.5
+const STALL_PRESS_SPEED := 4.5
+const STALL_PRESS_RANGE := 26.0
+const STALL_PRESS_MAX_MULT := 1.16
 
 static var lead_plant := ""
 
@@ -217,3 +226,66 @@ static func observe_tick(v: Vector3, dt: float, cruise := 0.0, fresh := false) -
 		_turn = lerpf(_turn, raw, 1.0 - exp(-dt / TURN_SMOOTH_S))
 	_heading = heading
 	_have_heading = true
+
+
+static func ribbon_active(target, dist: float) -> bool:
+	if target == null or dist <= RIBBON_CLOSE_R or not target.has_method("planar_velocity"):
+		return false
+	var pv: Vector3 = target.planar_velocity()
+	return Vector2(pv.x, pv.z).length() >= RIBBON_MIN_SPEED
+
+
+static func stall_press_mult(target, from: Vector3) -> float:
+	if target == null or not target.has_method("planar_velocity") or not target.has_method("ball_position"):
+		return 1.0
+	var pv: Vector3 = target.planar_velocity()
+	var speed := Vector2(pv.x, pv.z).length()
+	if speed >= STALL_PRESS_SPEED:
+		return 1.0
+	var at: Vector3 = target.ball_position()
+	var dx := at.x - from.x
+	var dz := at.z - from.z
+	if dx * dx + dz * dz > STALL_PRESS_RANGE * STALL_PRESS_RANGE:
+		return 1.0
+	var stall_t := 1.0 - clampf(speed / STALL_PRESS_SPEED, 0.0, 1.0)
+	return lerpf(1.0, STALL_PRESS_MAX_MULT, stall_t)
+
+
+static func carve_ribbon_desired(at: Vector3, target, serial: int, pace: float, to_ball: Vector3) -> Vector3:
+	if to_ball.length_squared() < 0.0001:
+		return Vector3.ZERO
+	var straight := to_ball.normalized() * pace
+	var dist := to_ball.length()
+	if not ribbon_active(target, dist):
+		return straight
+	var pv: Vector3 = target.planar_velocity()
+	var flat_v := Vector3(pv.x, 0.0, pv.z)
+	var speed := flat_v.length()
+	if speed < RIBBON_MIN_SPEED:
+		return straight
+	var fwd := flat_v / speed
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var lane_sign := -1.0 if (serial & 1) == 0 else 1.0
+	var tier := float((serial >> 1) % 3)
+	var turn_bias := clampf(_turn / MAX_TURN, -1.0, 1.0)
+	var width := RIBBON_HALF_W + tier * RIBBON_LANE_STEP + turn_bias * lane_sign * RIBBON_CURVE_GAIN
+	var ahead := predict(target, RIBBON_AHEAD_S)
+	var goal := ahead + side * (lane_sign * maxf(2.5, width))
+	var offset := Vector3(goal.x - at.x, 0.0, goal.z - at.z)
+	if offset.length_squared() < 0.25:
+		return straight
+	var blend := clampf((dist - RIBBON_CLOSE_R) / 8.0, 0.0, 1.0)
+	return straight.lerp(offset.normalized() * pace, blend)
+
+
+static func is_harpooned_by(enemy: Node, player) -> bool:
+	if enemy == null or player == null or not is_instance_valid(player):
+		return false
+	var kit = player.get("kit")
+	if kit == null:
+		return false
+	return bool(kit.hooked) and bool(kit.on_body) and kit.anchor_body == enemy
+
+
+static func is_winching_enemy(enemy: Node, player) -> bool:
+	return is_harpooned_by(enemy, player) and bool(player.get("kit").winching)

@@ -5,6 +5,7 @@ const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
 const LATE := 12
 const MIN_GAP := 0.2
+const MAX_VOLLEY_JOIN := 2
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
 const OFF_META := "attack_budget_off"
@@ -30,6 +31,7 @@ static var _hives_frame := -1
 static var _hives_root_id := 0
 static var _hives_cache: Array = []
 static var _head_cache := {}
+static var _volley_count := 0
 
 
 static func _reset() -> void:
@@ -38,6 +40,7 @@ static func _reset() -> void:
 	_hives_root_id = 0
 	_hives_cache = []
 	_head_cache.clear()
+	_volley_count = 0
 
 
 static func reset_tree(tree: SceneTree) -> void:
@@ -45,6 +48,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_hives_root_id = 0
 	_hives_cache = []
 	_head_cache.clear()
+	_volley_count = 0
 	if tree == null:
 		return
 	for node in tree.get_nodes_in_group(ATTACKING):
@@ -131,8 +135,13 @@ static func ask(unit: Node) -> bool:
 	unit.remove_from_group(WAITING)
 	_invalidate_head(tree, HEAD_META, unit)
 	unit.add_to_group(ATTACKING)
+	var volley := volley_of(unit)
+	if joins:
+		_volley_count += 1
+	else:
+		_volley_count = 1
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
-	tree.root.set_meta(VOLLEY_META, volley_of(unit))
+	tree.root.set_meta(VOLLEY_META, volley)
 	return true
 
 
@@ -227,7 +236,7 @@ static func volley_of(unit: Node) -> Array:
 
 
 static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
-	return not _gap_open(tree) and int(unit.get_meta(PACK_META, -1)) >= 0 \
+	return not _gap_open(tree) and _volley_count < MAX_VOLLEY_JOIN and int(unit.get_meta(PACK_META, -1)) >= 0 \
 		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit)
 
 
@@ -271,6 +280,7 @@ static func mark_warn(unit: Node) -> void:
 		return
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley_of(unit))
+	_volley_count = 1
 
 
 static func gap_frames() -> int:

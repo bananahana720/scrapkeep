@@ -34,6 +34,7 @@ const CHARGE_DAMAGE := 18.0
 const CHARGE_SHOVE := 11.0
 const CHARGE_HIT_REACH := 2.4
 const CHARGE_BREAK_RADIUS := 3.2
+const YANK_CANCEL_SPEED := 11.0
 const CHARGE_PAD_DROP := -0.35
 const CHARGE_LEAN_ANGLE := 18.0
 const SLAM_WARN := 1.1
@@ -44,6 +45,9 @@ var plates_popped := 0
 var slams := 0
 var charges := 0
 var charge_crashes := 0
+var yank_cancels := 0
+var anchor_braced := false
+var braced_ticks := 0
 var last_crash_cause := ""
 var landed_attack := ""
 var slam_shove := SLAM_SHOVE
@@ -108,6 +112,9 @@ func _configure(threat: float) -> void:
 	_slam_recovery = false
 	charges = 0
 	charge_crashes = 0
+	yank_cancels = 0
+	anchor_braced = false
+	braced_ticks = 0
 	last_crash_cause = ""
 	landed_attack = ""
 	affix_attacks = 0
@@ -342,9 +349,30 @@ func _homeward(to_ball: Vector3) -> bool:
 	return out > bounty_leash
 
 
+func _hook_player():
+	var p = _player()
+	if p != null:
+		return p
+	if target == null:
+		return null
+	return target.get("player") if "player" in target else target
+
+
 func _roam(to_ball: Vector3) -> Vector3:
+	if is_bounty() and (not bounty_woken or _homeward(to_ball)):
+		anchor_braced = false
+		return _bounty_roam(to_ball)
+	if PackPressure.is_harpooned_by(self, _hook_player()):
+		anchor_braced = true
+		braced_ticks += 1
+		return Vector3.ZERO
+	anchor_braced = false
 	if not is_bounty():
 		return super(to_ball)
+	return _bounty_roam(to_ball)
+
+
+func _bounty_roam(to_ball: Vector3) -> Vector3:
 	if not bounty_woken and to_ball.length() <= bounty_wake:
 		bounty_woken = true
 		bounty_met = true
@@ -357,7 +385,27 @@ func _roam(to_ball: Vector3) -> Vector3:
 			bounty_woken = false
 			return Vector3.ZERO
 		return back.normalized() * bounty_return_speed
-	return super(to_ball)
+	return super._roam(to_ball)
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super._step_counter(delta, tick_dt)
+	if _dead or phase != Phase.WARN:
+		return
+	if _affix_attack and String(affix.get("behaviour", "")) == "verb_brace":
+		return
+	var player = _hook_player()
+	if not PackPressure.is_harpooned_by(self, player):
+		return
+	var pv: Vector3 = player.planar_velocity() if player.has_method("planar_velocity") else Vector3.ZERO
+	var winching := PackPressure.is_winching_enemy(self, player)
+	if winching or Vector2(pv.x, pv.z).length() >= YANK_CANCEL_SPEED:
+		yank_cancels += 1
+		anchor_braced = false
+		if world_root != null and is_inside_tree():
+			FxLibrary.burst(world_root, "brass_spark", global_position + Vector3.UP * 1.4, 14)
+			FxLibrary.burst(world_root, "steam_puff", global_position + Vector3.UP * 1.2, 8)
+		_stagger()
 
 
 func _commit(to_ball: Vector3) -> Node3D:
