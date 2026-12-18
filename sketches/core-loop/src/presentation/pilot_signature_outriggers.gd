@@ -2,7 +2,13 @@ extends RefCounted
 
 const Forge := preload("res://src/presentation/pilot_forge.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+
+const HEAD_GLBS := {
+	"Ratchet": "res://assets/models/world_one/pilot_ratchet_wheel.glb",
+	"Spool": "res://assets/models/world_one/pilot_spool_drum.glb",
+}
 
 const ARM_SPECS := {
 	"Ratchet": {"anchor": Vector3(0.62, 0.34, 0.14), "elbow": Vector3(0.14, 0.08, 0.08),
@@ -180,6 +186,40 @@ func _update_arms(recoil: float) -> void:
 		Forge.connect_link(fore, wrist)
 
 
+static func _load_head_glb(part: String) -> Mesh:
+	var path := String(HEAD_GLBS.get(part, ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	var found := inst.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = null
+	if not found.is_empty() and (found[0] as MeshInstance3D).mesh != null:
+		var src := (found[0] as MeshInstance3D).mesh as ArrayMesh
+		if src != null:
+			var dressed := src.duplicate() as ArrayMesh
+			for s in dressed.get_surface_count():
+				var orig := dressed.surface_get_material(s)
+				if orig is StandardMaterial3D:
+					var mat := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if (dressed.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+						mat.vertex_color_use_as_albedo = true
+					if mat.resource_name == "outrigger_glow":
+						mat.emission_enabled = true
+						mat.emission = Palette.ARC
+						mat.emission_energy_multiplier = FlashGuard.emit(1.65)
+					else:
+						mat.rim_enabled = true
+						mat.rim = 0.45
+						mat.rim_tint = 0.35
+					dressed.surface_set_material(s, mat)
+			mesh = dressed
+	inst.free()
+	return mesh
+
+
 static func _lever(part: String) -> ArrayMesh:
 	var forge := Forge.new()
 	match part:
@@ -214,7 +254,10 @@ static func _wire() -> ArrayMesh:
 	return forge.finish()
 
 
-static func _head(part: String) -> ArrayMesh:
+static func _head(part: String) -> Mesh:
+	var glb := _load_head_glb(part)
+	if glb != null:
+		return glb
 	var forge := Forge.new()
 	match part:
 		"Ratchet", "Spool":

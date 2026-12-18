@@ -1,0 +1,24 @@
+{
+ "assets": [
+  {
+   "id": "pilot_ratchet_wheel",
+   "path": "res://assets/models/world_one/pilot_ratchet_wheel.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads.py"
+   }
+  },
+  {
+   "id": "pilot_spool_drum",
+   "path": "res://assets/models/world_one/pilot_spool_drum.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/presentation/pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads.py"
+   }
+  }
+ ]
+}

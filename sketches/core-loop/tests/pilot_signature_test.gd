@@ -165,6 +165,13 @@ func _check_weight(context: Dictionary) -> void:
 			var rotor_mat := head.mesh.surface_get_material(0) as StandardMaterial3D
 			var arm_mat := (host.get_node("ArmBase_L") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 			_t.check(id + " hardware is lit with normals", rotor_mat != null and rotor_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and arm_mat != null and arm_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and head.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] != null)
+			if id in ["runner_gunner", "line_splicer"]:
+				var vc_ok := head.mesh.get_surface_count() >= 2
+				for s in head.mesh.get_surface_count():
+					var sm := head.mesh.surface_get_material(s) as StandardMaterial3D
+					if (head.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+						vc_ok = vc_ok and sm != null and sm.vertex_color_use_as_albedo
+				_t.check(id + " uses sculpted 2-surface GLB with vertex colors", vc_ok)
 			if id == "line_splicer":
 				var wire_mat := (left.get_node("Splice") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 				_t.check("splice VFX stays unshaded", wire_mat != null and wire_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
