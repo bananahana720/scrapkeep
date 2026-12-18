@@ -261,7 +261,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not _art.is_empty():
 		var lit := has_focus() or _taken
-		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift)
+		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
+		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath)
 		if _glint > 0.0:
 			draw_set_transform_matrix(KitArt.focus_transform(lit, _lift))
 			KitArt.glint(self, _art, _glint)
