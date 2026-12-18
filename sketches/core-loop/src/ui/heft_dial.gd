@@ -21,6 +21,7 @@ var classes := 5
 var heft_class := 1
 var progress := 0.0
 var numeral := "I"
+var prefix := ""
 var color := Palette.AMBER
 var needle := 0.0
 var _flash := 0.0
@@ -29,7 +30,20 @@ var _flash_color := Color.WHITE
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(PLATE_PAD_X * 2.0 + ICON + GAP + RADIUS * 2.0 + GAP + UiDraw.width("VV", FONT), PLATE_PAD_Y * 2.0 + RADIUS * 2.0)
+	_resize_to_fit()
+
+
+func set_prefix(next: String) -> void:
+	if next == prefix:
+		return
+	prefix = next
+	_resize_to_fit()
+	queue_redraw()
+
+
+func _resize_to_fit() -> void:
+	var label_w := UiDraw.width((prefix + " " if prefix != "" else "") + "VV", FONT)
+	custom_minimum_size = Vector2(PLATE_PAD_X * 2.0 + ICON + GAP + RADIUS * 2.0 + GAP + label_w, PLATE_PAD_Y * 2.0 + RADIUS * 2.0)
 	size = custom_minimum_size
 
 
@@ -56,6 +70,8 @@ func flash(tint: Color) -> void:
 
 
 func drawn_words() -> PackedStringArray:
+	if prefix != "":
+		return PackedStringArray([prefix, numeral])
 	return PackedStringArray([numeral])
 
 
@@ -102,4 +118,4 @@ func _draw() -> void:
 	draw_circle(hub, 4.2, UiDraw.OUTLINE)
 	draw_circle(hub, 3.0, brass)
 	draw_circle(hub, 1.4, Palette.LEDGER_CREAM)
-	UiDraw.text(self, hub.x + RADIUS + GAP, mid, numeral, FONT, tint)
+	UiDraw.text(self, hub.x + RADIUS + GAP, mid, (prefix + " " + numeral) if prefix != "" else numeral, FONT, tint)

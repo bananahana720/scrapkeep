@@ -23,6 +23,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
+const IconShapes := preload("res://src/core/icon_shapes.gd")
 
 
 signal acted(fact: String, record: Dictionary)
@@ -122,6 +123,7 @@ class BuyHintChip extends Control:
 
 class ScrapChip extends Control:
 	var amount := 0
+	var _gear := IconShapes.raster(Icons.glyph_of("res_scrap"))
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -133,7 +135,7 @@ class ScrapChip extends Control:
 	func _draw() -> void:
 		UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.KEEPER)
 		var mid := size.y * 0.5
-		UiDraw.icon(self, Icons.texture("res_scrap"), Rect2(Vector2(12.0, mid - 11.0), Vector2(22.0, 22.0)), Icons.tint("res_scrap", Palette.STEEL))
+		UiDraw.icon(self, _gear, Rect2(Vector2(10.0, mid - 13.0), Vector2(26.0, 26.0)), Palette.STEEL)
 		UiDraw.text(self, 40.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
 
 
@@ -153,6 +155,7 @@ func _init() -> void:
 	_scrap = ScrapChip.new()
 	_wallet.add_child(_scrap)
 	_heft = HeftDial.new()
+	_heft.set_prefix("Heft")
 	_wallet.add_child(_heft)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -533,6 +536,7 @@ func _attach_set_info(rec: Dictionary, part_id: String) -> void:
 			rec["set_held"] = held
 			rec["set_pieces"] = pieces
 		rec["maker_name"] = String(MakerSets.SETS[maker]["name"])
+		rec["maker_bonus"] = String(MakerSets.SETS[maker].get("bonus_name", ""))
 		if held + 1 == pieces and not (part_id in game.run.parts):
 			completes = true
 	rec["completes_synergy"] = completes
@@ -691,6 +695,9 @@ func _action_state(rec: Dictionary) -> Dictionary:
 	match st:
 		"locked":
 			var needs := int(rec.get("needs_class", 0))
+			var now := int(rec.get("heft_class", game.run.heft_class() if game != null and game.run != null else 0))
+			if needs > 0 and now > 0:
+				return {"text": "Heft %s to %s" % [RunState.roman(now), RunState.roman(needs)], "mode": "locked"}
 			return {"text": ("Need Heft %s" % RunState.roman(needs)) if needs > 0 else "Locked", "mode": "locked"}
 		"poor":
 			var price := int(rec.get("price", -1))
@@ -821,6 +828,7 @@ func _draw() -> void:
 func _draw_set_badge(rec: Dictionary) -> void:
 	var syn_name := String(rec.get("synergy_name", ""))
 	var maker := String(rec.get("maker_name", ""))
+	var bonus := String(rec.get("maker_bonus", ""))
 	var held := int(rec.get("set_held", 0))
 	var pieces := int(rec.get("set_pieces", 0))
 	var completes := bool(rec.get("completes_synergy", false))
@@ -832,11 +840,11 @@ func _draw_set_badge(rec: Dictionary) -> void:
 		border = Palette.SODIUM
 		ink = Palette.SODIUM
 	elif completes and maker != "" and pieces > 0:
-		tag = "%s %d/%d · Set" % [maker, held + 1, pieces]
+		tag = ("%s %d/%d: %s" % [maker, held + 1, pieces, bonus]) if bonus != "" else ("%s %d/%d (Set)" % [maker, held + 1, pieces])
 		border = Palette.AMBER
 		ink = Palette.AMBER
 	elif maker != "" and pieces > 0:
-		tag = "%s %d/%d" % [maker, held, pieces]
+		tag = ("%s %d/%d: %s" % [maker, held, pieces, bonus]) if bonus != "" else ("%s %d/%d" % [maker, held, pieces])
 		border = Color(Palette.BRASS, 0.72)
 	if tag == "":
 		return
@@ -845,6 +853,9 @@ func _draw_set_badge(rec: Dictionary) -> void:
 	var max_right := (_box.position.x + _action_row.position.x + (_buy_chip.position.x if _buy_chip != null and _buy_chip.visible else _leave.position.x)) - 14.0
 	var w := UiDraw.width(tag, UiTokens.BODY) + 34.0
 	var bx := PAD - 6.0
+	if bx + w > max_right and maker != "" and pieces > 0 and bonus != "":
+		tag = "%s %d/%d" % [maker, (held + 1) if completes else held, pieces]
+		w = UiDraw.width(tag, UiTokens.BODY) + 34.0
 	if bx + w > max_right:
 		return
 	var rect := Rect2(Vector2(bx, row_y + (38.0 - badge_h) * 0.5), Vector2(w, badge_h))

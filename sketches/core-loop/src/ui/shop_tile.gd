@@ -13,7 +13,7 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
 const ICON := 44.0
-const OFFER_ICON := 70.0
+const OFFER_ICON := 64.0
 const GLYPH := 18.0
 const PRICE_FONT := UiTokens.BODY
 const COG := 15.0
@@ -174,14 +174,15 @@ func _draw() -> void:
 		_ring.border_color = ring_tint.lerp(Color.WHITE, 0.28 * rpop)
 		_ring.border_width = (3.5 if has_focus() else 2.5) + (1.0 * _stamp_t)
 		draw_style_box(_ring, rect.grow(2.0))
-	var dim := 0.45 if s in ["poor", "capped", "welded"] else 1.0
+	var dim := 0.45 if s in ["poor", "capped", "welded"] else (0.70 if s == "locked" else 1.0)
 	var lift_px := 0.0 if rm else 3.0 * snap_curve(_lift, false)
 	var has_key := rec.has("key") and String(rec["key"]) != ""
 	var offer: bool = rec.get("kind") in ["shelf", "tri"] and size.y >= 172.0
 	var top_offer: bool = rec.get("kind") == "top"
+	var is_cell: bool = String(rec.get("kind", "")) == "cell"
 	var has_set := int(rec.get("set_pieces", 0)) > 0
-	var side := OFFER_ICON if offer else ((30.0 if has_set else 36.0) if top_offer else ICON)
-	var top_pad := 42.0 if has_key else ((24.0 if has_set else 19.0) if top_offer else (30.0 if offer and has_set else 26.0))
+	var side := OFFER_ICON if offer else ((30.0 if has_set else 36.0) if top_offer else (32.0 if is_cell else ICON))
+	var top_pad := (32.0 if is_cell else 42.0) if has_key else ((24.0 if has_set else 19.0) if top_offer else (28.0 if offer and has_set else 24.0))
 	if rec.get("kind") in ["reroll", "pick"]:
 		top_pad = size.y * 0.44 - side * 0.5
 	var centre := Vector2(size.x * 0.5, top_pad + side * 0.5 - lift_px)
@@ -217,7 +218,9 @@ func _draw() -> void:
 				draw_line(at.position + Vector2(0.0, seat_side), at.position + Vector2(seat_side, 0.0), Color(Palette.HAZARD, dim), 3.0, true)
 		"cell", "brew", "belt", "companion":
 			_draw_mark(icon_rect.grow(-4.0), Color(rec.get("color", Palette.SAND), dim))
-			_pips(Vector2(centre.x, icon_rect.end.y + 2.0), int(rec.get("cells", 0)), int(rec.get("cap", 2)), dim)
+			_pips(Vector2(centre.x, icon_rect.end.y + (4.0 if is_cell else 2.0)), int(rec.get("cells", 0)), int(rec.get("cap", 2)), dim)
+			if is_cell and rec.has("effect") and not rec.effect.is_empty():
+				_cell_tag(String(rec.effect.back()), focused)
 		"consumable":
 			var accent: Color = rec.get("color", Palette.SAND)
 			draw_rect(Rect2(6.0, 6.0, size.x - 12.0, 5.0), Color(accent, dim))
@@ -244,11 +247,12 @@ func _draw() -> void:
 	if (offer or top_offer) and rec.get("revealed", true) and rec.has("effect") and not rec.effect.is_empty():
 		_comparison(rec.effect, focused)
 	if has_key:
-		Keycap.draw(self, Vector2(size.x * 0.5, 25.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
+		Keycap.draw(self, Vector2(size.x * 0.5, 18.0 if is_cell else 25.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
 	if s == "locked":
 		_lock_dial(Vector2(size.x - 33.0, centre.y + 6.0))
+		_lock_badge(Vector2(18.0, 26.0))
 	if price_shown():
-		_price(Vector2(size.x * 0.5, size.y - 28.0), int(rec["price"]), s == "poor")
+		_price(Vector2(size.x * 0.5, size.y - (21.0 if is_cell else 28.0)), int(rec["price"]), s == "poor")
 	elif s == "welded":
 		draw_texture_rect(Icons.shape("cross"), Rect2(Vector2(size.x * 0.5 - 9.0, size.y - 34.0), Vector2(18.0, 18.0)), false, Color(Palette.SAND, 0.6))
 
@@ -261,8 +265,25 @@ func _draw_mark(rect: Rect2, tint: Color) -> void:
 		UiDraw.icon(self, Icons.texture(icon_id), rect.grow(-5.0), Icons.tint(icon_id, tint))
 
 
+func _cell_tag(words: String, focused: bool) -> void:
+	var rect := Rect2(7.0, size.y - 55.0, size.x - 14.0, 21.0)
+	draw_colored_polygon(UiDraw.chamfer_poly(rect, 4.0), Color("0c1421"))
+	var size_px := KitArt.fit(UiFonts.bold(), words, rect.size.x - 10.0, UiTokens.CAPTION)
+	var accent := Palette.SODIUM if focused else Color("97f4ee")
+	var w := UiDraw.width(words, size_px)
+	UiDraw.text(self, rect.get_center().x - w * 0.5, rect.get_center().y, words, size_px, accent)
+
+
+func _lock_badge(at: Vector2) -> void:
+	draw_circle(at, 11.0, Color("0c1421"))
+	draw_arc(at, 11.0, 0.0, TAU, 16, Color(Palette.AMBER, 0.85), 1.6, true)
+	draw_arc(at + Vector2(0.0, -2.5), 3.6, PI, TAU, 10, Palette.AMBER, 1.8, true)
+	draw_rect(Rect2(at - Vector2(5.0, 2.5), Vector2(10.0, 8.0)), Palette.AMBER, true)
+	draw_circle(at + Vector2(0.0, 1.5), 1.2, Color("0c1421"))
+
+
 func _comparison(effect: Array, focused: bool) -> void:
-	var rect := Rect2(9.0, size.y - 74.0, size.x - 18.0, 30.0)
+	var rect := Rect2(9.0, size.y - 72.0, size.x - 18.0, 28.0)
 	draw_colored_polygon(UiDraw.chamfer_poly(rect, 5.0), Color("0c1421"))
 	var accent := Palette.SODIUM if focused else Color("97f4ee")
 	var value := String(effect[0]) if effect.size() == 2 else ""
