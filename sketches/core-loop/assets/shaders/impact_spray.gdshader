@@ -50,22 +50,17 @@ void vertex() {
 	}
 	vec3 pos;
 	if (!brief && INSTANCE_ID >= 62) {
-		// Reuse two existing pool cards for zero-extra-draw bounce light:
-		// 63 lies flat on the sandstone floor; 62 blooms radially at contact.
+		// Reuse card 62 as a fast, zero-edge radial flash behind the ball rim;
+		// retire card 63 (no unsloped floor quad that clips straight into dirt).
 		family = INSTANCE_ID == 63 ? 5.0 : 6.0;
-		float dur = INSTANCE_ID == 63 ? 0.38 : 0.28;
+		float dur = 0.19;
 		progress = clamp(age / dur, 0.0, 1.0);
 		float spread = progress * (2.0 - progress);
-		float rad = (INSTANCE_ID == 63 ? (4.8 + spread * 4.4) : (3.8 + spread * 3.4)) * size;
-		vec3 base_pos = MODEL_MATRIX[3].xyz;
-		vec3 right_v = INSTANCE_ID == 63 ? vec3(1.0, 0.0, 0.0) : INV_VIEW_MATRIX[0].xyz;
-		vec3 up_v = INSTANCE_ID == 63 ? vec3(0.0, 0.0, 1.0) : INV_VIEW_MATRIX[1].xyz;
-		if (INSTANCE_ID == 63) {
-			base_pos.y -= 0.72;
-		}
-		pos = base_pos + (right_v * VERTEX.x + up_v * VERTEX.y) * rad;
+		float rad = (2.6 + spread * 2.2) * size;
+		vec3 base_pos = MODEL_MATRIX[3].xyz - INV_VIEW_MATRIX[2].xyz * 1.25;
+		pos = base_pos + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * rad;
 		float d_glow = length(CAMERA_POSITION_WORLD - pos);
-		fade = opacity * smoothstep(1.3, 3.6, d_glow) * (1.0 - smoothstep(0.18, 1.0, progress));
+		fade = INSTANCE_ID == 63 ? 0.0 : opacity * smoothstep(1.3, 3.6, d_glow) * (1.0 - smoothstep(0.15, 1.0, progress));
 		light = 1.0;
 	} else {
 		pos = MODEL_MATRIX[3].xyz + (velocity + gravity * (t * 0.5)) * t;
@@ -125,11 +120,12 @@ void fragment() {
 	float alpha = fade;
 	if (family > 4.5 && !brief) {
 		float r = length(p);
-		if (r > 1.0) { discard; }
-		vec3 tint_c = form == 0 ? vec3(4.6, 1.50, 0.24) : accent.rgb * 3.6;
-		float fall = pow(1.0 - r, family > 5.5 ? 1.45 : 1.35);
-		col = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.3));
-		alpha *= fall * (family > 5.5 ? 0.88 : 0.76);
+		if (family < 5.5 || r > 0.90) { discard; }
+		vec3 tint_c = form == 0 ? vec3(3.8, 1.25, 0.22) : accent.rgb * 3.1;
+		float edge_zero = smoothstep(0.88, 0.38, r);
+		float fall = pow(1.0 - r, 2.5) * edge_zero;
+		col = mix(tint_c, hot * 1.35, pow(1.0 - r, 3.0));
+		alpha *= fall * 0.44 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (form != 0 && (brief || family == 1.0)) {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
