@@ -3133,6 +3133,28 @@
    }
   },
   {
+   "id": "zip_anchor_mast",
+   "path": "res://assets/models/grapple/zip_anchor_mast.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/contraptions.gd",
+   "provenance": {
+    "recipe": "tools/blender/grapple_zip_mast.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "zip_shackle_ring",
+   "path": "res://assets/models/grapple/zip_shackle_ring.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/contraptions.gd",
+   "provenance": {
+    "recipe": "tools/blender/grapple_zip_mast.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
    "id": "grapple_mut_det_cord_line",
    "path": "res://assets/models/grapple_muts/grapple_mut_det_cord_line.glb",
    "class": "detail",
@@ -43068,6 +43090,17 @@
    "exception_why": "Three separately placed parts (mast, boom, vent nozzle), one draw each; four masts and four vents per bowl. Limits asserted by the recipe."
   },
   {
+   "id": "stake_shrine_pedestal",
+   "path": "res://assets/models/world_one/stake_shrine_pedestal.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/stake_devices.gd",
+   "provenance": {
+    "recipe": "tools/blender/stake_shrine_pedestal.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
    "id": "valve_door",
    "path": "res://assets/models/world_one/valve_door.glb",
    "class": "prop",
@@ -46423,6 +46456,7 @@
   "spillway_weir_marsh",
   "spillway_weir_reach",
   "splitter_clips",
+  "stake_shrine_pedestal",
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
@@ -46518,6 +46552,8 @@
   "works_conveyor",
   "works_derrick",
   "works_sluice",
-  "workshop-enamel-painted.webp"
+  "workshop-enamel-painted.webp",
+  "zip_anchor_mast",
+  "zip_shackle_ring"
  ]
 }

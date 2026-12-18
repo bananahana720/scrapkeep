@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "stake_shrine_pedestal",
+   "path": "res://assets/models/world_one/stake_shrine_pedestal.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/stake_devices.gd",
+   "provenance": {
+    "recipe": "tools/blender/stake_shrine_pedestal.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}

@@ -88,6 +88,10 @@ const DOOR_SINK := 6.5
 const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
+const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
+const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
+const ZIP_MAST_SOCKET_Y := 10.0
+const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
 	"sluice_gauge_tower": "res://assets/models/world_props/w1_sluice_gauge_tower.glb",
 	"dig_bore_thumper": "res://assets/models/world_props/w2_dig_bore_thumper.glb",
@@ -98,6 +102,9 @@ static var _landmark_scenes := {}
 static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
+static var _grapple_mats := {}
+static var _zip_mast_scene: PackedScene
+static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
@@ -106,6 +113,9 @@ static func reset_for_tests() -> void:
 	_landmark_scenes.clear()
 	_landmark_mats.clear()
 	_skin_scenes.clear()
+	_grapple_mats.clear()
+	_zip_mast_scene = null
+	_zip_ring_scene = null
 
 
 static func settle_loads() -> void:
@@ -1131,22 +1141,28 @@ func step_sightline_motion(delta: float) -> void:
 		return
 	_fx_clock += delta
 	for stream in _pulse_streams:
-		var beads: Array = stream["beads"]
+		var mmi = stream["mmi"]
+		if mmi == null or not is_instance_valid(mmi) or not (mmi as Node3D).visible:
+			continue
+		var mm := stream["mm"] as MultiMesh
+		if mm == null:
+			continue
+		var positions: PackedVector3Array = stream["positions"]
+		var bases: Array = stream["bases"]
 		var scales: PackedFloat32Array = stream["scales"]
+		var last_scales: PackedFloat32Array = stream["last_scales"]
 		var speed: float = float(stream["speed"])
 		var phase: float = float(stream["phase"])
-		var count := beads.size()
+		var count := positions.size()
 		for i in count:
-			var b = beads[i]
-			if b == null or not is_instance_valid(b):
-				continue
-			var bn := b as Node3D
-			if not bn.visible:
-				continue
 			var u := float(i) / maxf(1.0, float(count))
 			var wave := 0.5 + 0.5 * sin((u * 2.5 - _fx_clock * speed) * TAU + phase)
 			var pulse := 1.0 + 0.34 * wave * wave
-			bn.scale = Vector3.ONE * (scales[i] * pulse)
+			var final_s := scales[i] * pulse
+			last_scales[i] = final_s
+			var b: Basis = bases[i]
+			mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * final_s), positions[i]))
+		stream["last_scales"] = last_scales
 	for entry in _spin_rings:
 		var ring = entry["node"]
 		if ring == null or not is_instance_valid(ring):
@@ -1595,26 +1611,41 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	cable.position = (from + to) * 0.5
 	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
 	add_child(cable)
-	var hook := MeshInstance3D.new()
-	hook.mesh = PropMeshes.grapple_target_ring(float(spec["radius"]))
-	hook.material_override = _hook_mat
-	hook.position = from
-	hook.basis = Basis.looking_at(Vector3(to.x - from.x, 0.0, to.z - from.z).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-	_range_part(hook)
-	add_child(hook)
-	var shackle := MeshInstance3D.new()
-	shackle.name = "GrappleShackle"
-	shackle.mesh = PropMeshes.grapple_hook_anchor()
-	shackle.material_override = PropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.08), 0.56, 0.52, 0.0, "grapple_shackle")
-	shackle.basis = Basis(Vector3.RIGHT, -PI * 0.5)
-	shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
-	_range_part(shackle)
-	hook.add_child(shackle)
+	var from_dir := to - from
+	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
+	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
+		_zip_ring_scene = load(ZIP_RING_MODEL) as PackedScene
+	if _zip_ring_scene != null:
+		var ring_node := _zip_ring_scene.instantiate() as Node3D
+		ring_node.name = String(spec["id"]) + "_ShackleRing"
+		_dress_grapple_glb(ring_node)
+		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
+		ring_node.position = from
+		if flat_from_dir.length_squared() > 0.001:
+			ring_node.basis = Basis.looking_at(-flat_from_dir.normalized(), Vector3.UP)
+		ring_node.scale = Vector3.ONE * ring_scale
+		add_child(ring_node)
+	else:
+		var hook := MeshInstance3D.new()
+		hook.mesh = PropMeshes.grapple_target_ring(float(spec["radius"]))
+		hook.material_override = _hook_mat
+		hook.position = from
+		hook.basis = Basis.looking_at(flat_from_dir.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+		_range_part(hook)
+		add_child(hook)
+		var shackle := MeshInstance3D.new()
+		shackle.name = "GrappleShackle"
+		shackle.mesh = PropMeshes.grapple_hook_anchor()
+		shackle.material_override = PropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.08), 0.56, 0.52, 0.0, "grapple_shackle")
+		shackle.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+		shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
+		_range_part(shackle)
+		hook.add_child(shackle)
 	var bite_r := maxf(CABLE_BITE_MIN_R, float(spec["radius"]) * 0.55)
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
-	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from)
-	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to)
+	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
+	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
 	_build_cable_arrival_ring(to)
 	_build_cable_guide_beads(from, to)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
@@ -2443,28 +2474,51 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 	if span < GUIDE_BEAD_SPACING_M:
 		return
 	var dir := (to - from).normalized()
+	var basis := Basis.looking_at(dir, Vector3.UP)
 	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, GUIDE_BEAD_MAX)
+	var positions := PackedVector3Array()
+	var bases: Array[Basis] = []
+	var scales := PackedFloat32Array()
+	for i in range(1, count):
+		positions.append(from.lerp(to, float(i) / float(count)))
+		bases.append(basis)
+		scales.append(GUIDE_BEAD_SCALE)
+	if positions.is_empty():
+		return
 	var holder := Node3D.new()
 	holder.name = "CableGuideBeads"
-	var stream_beads: Array[MeshInstance3D] = []
-	var stream_scales := PackedFloat32Array()
-	for i in range(1, count):
-		var f := float(i) / float(count)
-		var bead := MeshInstance3D.new()
-		bead.mesh = _chevron_mesh
-		bead.material_override = _guide_mat
-		bead.position = from.lerp(to, f)
-		bead.basis = Basis.looking_at(dir, Vector3.UP)
-		bead.scale = Vector3.ONE * GUIDE_BEAD_SCALE
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_range_part(bead, PART_VIEW_END_M)
-		holder.add_child(bead)
-		stream_beads.append(bead)
-		stream_scales.append(GUIDE_BEAD_SCALE)
+	var mmi := _make_pulse_multimesh("CableBeadStream", _guide_mat, positions, bases, scales, 1.65,
+		fmod(from.x * 0.03 + from.z * 0.02, TAU))
+	holder.add_child(mmi)
 	add_child(holder)
-	if not stream_beads.is_empty():
-		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 1.65,
-			"phase": fmod(from.x * 0.03 + from.z * 0.02, TAU)})
+
+
+func sightline_pulse_scale(stream_idx := 0, bead_idx := 0) -> float:
+	if stream_idx < 0 or stream_idx >= _pulse_streams.size():
+		return -1.0
+	var last_scales: PackedFloat32Array = _pulse_streams[stream_idx]["last_scales"]
+	if bead_idx < 0 or bead_idx >= last_scales.size():
+		return -1.0
+	return last_scales[bead_idx]
+
+
+func _make_pulse_multimesh(node_name: String, mat: Material, positions: PackedVector3Array,
+		bases: Array[Basis], scales: PackedFloat32Array, speed: float, phase: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _chevron_mesh
+	mm.instance_count = positions.size()
+	for i in positions.size():
+		mm.set_instance_transform(i, Transform3D(bases[i].scaled(Vector3.ONE * scales[i]), positions[i]))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(mmi, PART_VIEW_END_M)
+	_pulse_streams.append({"mmi": mmi, "mm": mm, "positions": positions, "bases": bases,
+		"scales": scales, "last_scales": scales.duplicate(), "speed": speed, "phase": phase})
+	return mmi
 
 
 func _build_cable_arrival_ring(to: Vector3) -> void:
@@ -2482,23 +2536,61 @@ func _build_cable_arrival_ring(to: Vector3) -> void:
 	_spin_rings.append({"node": ring, "base_scale": 0.72, "speed": 0.95, "phase": 0.0})
 
 
-func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3) -> void:
-	if _mast_mat == null or not ground.is_valid():
+func _dress_grapple_glb(model: Node3D) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		_range_part(mi, PART_VIEW_END_M)
+		for s in mi.mesh.get_surface_count():
+			var active := mi.get_active_material(s)
+			if not (active is StandardMaterial3D):
+				continue
+			var std := active as StandardMaterial3D
+			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
+			if not has_vc or std.vertex_color_use_as_albedo:
+				continue
+			var key := std.get_instance_id()
+			if not _grapple_mats.has(key) or not is_instance_valid(_grapple_mats[key]):
+				var copy := std.duplicate() as StandardMaterial3D
+				copy.vertex_color_use_as_albedo = true
+				_grapple_mats[key] = copy
+			mi.set_surface_override_material(s, _grapple_mats[key])
+
+
+func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:
+	if not ground.is_valid():
 		return
 	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
-	var top_y := anchor.y - ring_r * 0.85
+	var top_y := anchor.y - (0.18 if cradle_cable else ring_r * 0.90)
 	var raw_h := top_y - foot_y
 	if raw_h < MAST_MIN_H or raw_h > MAST_MAX_H:
 		return
-	var height := raw_h
-	var base_y := top_y - height - 1.2
-	var mesh := _make_anchor_mast_mesh(top_y - base_y, ring_r)
+	var base_y := foot_y - 1.0
+	var total_h := top_y - base_y
+	var flat_dir := Vector3(face_dir.x, 0.0, face_dir.z)
+	if _zip_mast_scene == null and ResourceLoader.exists(ZIP_MAST_MODEL):
+		_zip_mast_scene = load(ZIP_MAST_MODEL) as PackedScene
+	if _zip_mast_scene != null:
+		var mast_node := _zip_mast_scene.instantiate() as Node3D
+		mast_node.name = mast_name
+		_dress_grapple_glb(mast_node)
+		var sy := total_h / ZIP_MAST_SOCKET_Y
+		var sxz := clampf(sy, 0.72, 1.85)
+		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
+		if flat_dir.length_squared() > 0.01:
+			mast_node.basis = Basis.looking_at(-flat_dir.normalized(), Vector3.UP)
+		mast_node.scale = Vector3(sxz, sy, sxz)
+		add_child(mast_node)
+		return
+	if _mast_mat == null:
+		return
+	var mesh := _make_anchor_mast_mesh(total_h, ring_r)
 	var mast := MeshInstance3D.new()
 	mast.name = mast_name
 	mast.mesh = mesh
 	mast.material_override = _mast_mat
 	mast.position = Vector3(anchor.x, base_y, anchor.z)
-	var flat_dir := Vector3(face_dir.x, 0.0, face_dir.z)
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
@@ -2528,26 +2620,21 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	var flight: float = maxf(0.2, float(ride.flight))
 	var holder := Node3D.new()
 	holder.name = String(spec["id"]) + "_ArcGuide"
-	var stream_beads: Array[MeshInstance3D] = []
-	var stream_scales := PackedFloat32Array()
+	var positions := PackedVector3Array()
+	var bases: Array[Basis] = []
+	var scales := PackedFloat32Array()
 	for i in range(1, ARC_BEAD_COUNT):
 		var t := flight * (float(i) / float(ARC_BEAD_COUNT))
 		var p: Vector3 = ride.point_at(t)
 		var vel: Vector3 = ride.velocity_at(t)
 		if vel.length_squared() < 0.01:
 			continue
-		var bead := MeshInstance3D.new()
-		bead.mesh = _chevron_mesh
-		bead.material_override = _arc_mat
-		bead.position = p
-		bead.basis = Basis.looking_at(vel.normalized(), Vector3.UP)
-		var s := lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0)
-		bead.scale = Vector3.ONE * s
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_range_part(bead, PART_VIEW_END_M)
-		holder.add_child(bead)
-		stream_beads.append(bead)
-		stream_scales.append(s)
+		positions.append(p)
+		bases.append(Basis.looking_at(vel.normalized(), Vector3.UP))
+		scales.append(lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0))
+	if not positions.is_empty():
+		holder.add_child(_make_pulse_multimesh("ArcBeadStream", _arc_mat, positions, bases, scales, 2.25,
+			fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)))
 	var landing := MeshInstance3D.new()
 	landing.name = "LandingBeacon"
 	landing.mesh = _ring_beacon_mesh
@@ -2558,9 +2645,6 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	_range_part(landing, PART_VIEW_END_M)
 	holder.add_child(landing)
 	add_child(holder)
-	if not stream_beads.is_empty():
-		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 2.25,
-			"phase": fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)})
 	_spin_rings.append({"node": landing, "base_scale": 1.35, "speed": 1.15, "phase": 0.4})
 
 

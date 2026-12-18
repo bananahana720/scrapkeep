@@ -1,0 +1,26 @@
+{
+ "assets": [
+  {
+   "id": "zip_anchor_mast",
+   "path": "res://assets/models/grapple/zip_anchor_mast.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/contraptions.gd",
+   "provenance": {
+    "recipe": "tools/blender/grapple_zip_mast.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "zip_shackle_ring",
+   "path": "res://assets/models/grapple/zip_shackle_ring.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/world/contraptions.gd",
+   "provenance": {
+    "recipe": "tools/blender/grapple_zip_mast.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}
