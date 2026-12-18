@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "stake_shrine_pedestal",
+   "path": "res://assets/models/world_one/stake_shrine_pedestal.glb",
+   "class": "landmark",
+   "ships": false,
+   "loader": "none (delivered model; runtime integration pending: stake_devices.gd blood_shrine pedestal, socket_basin at y 2.40, socket_tool at y 2.71)",
+   "provenance": {
+    "recipe": "tools/blender/stake_shrine_pedestal.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}
