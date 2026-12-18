@@ -11,6 +11,7 @@ const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 
 const DIR := "res://assets/models/highdraft/"
@@ -1260,11 +1261,34 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 		_gypsum(root, state, dress["gypsum"])
 
 
+static func _island_col_y(recipe: String, lx: float, lz: float, cache: Dictionary) -> float:
+	if not cache.has(recipe):
+		var tm: TriangleMesh = null
+		var path := "res://assets/models/park/%s.glb" % recipe
+		if ResourceLoader.exists(path):
+			var sc := (load(path) as PackedScene).instantiate()
+			# Raycast the visible deck mesh (not the wider -col box) so plinths never overhang tapered cliffs.
+			var deck := sc.find_child(recipe, true, false) as MeshInstance3D
+			if deck == null:
+				deck = sc.find_child(recipe + "-col", true, false) as MeshInstance3D
+			if deck != null and deck.mesh != null:
+				tm = TriangleMesh.new()
+				tm.create_from_faces(deck.mesh.get_faces())
+			sc.free()
+		cache[recipe] = tm
+	var mesh: TriangleMesh = cache[recipe]
+	if mesh == null:
+		return NAN
+	var hit := mesh.intersect_ray(Vector3(lx, 20.0, lz), Vector3.DOWN)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else NAN
+
+
 static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 	var beacon := _mesh("sky_mooring_beacon.glb", "SkyMooringBeacon")
 	if beacon == null or not ("park" in map) or not (map.park is Dictionary):
 		return
 	var placed: Array[Transform3D] = []
+	var col_cache := {}
 	for row: Dictionary in (map.park as Dictionary).get("park_rows", []):
 		var elem := String(row.get("element", ""))
 		var sz: Array = row.get("size", [0.0, 0.0, 0.0])
@@ -1281,6 +1305,37 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 		var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
 		var fwd := Vector2(sin(yaw), cos(yaw))
 		var right := Vector2(cos(yaw), -sin(yaw))
+		if is_isle and row.get("y") != null and String(row.get("recipe", "")) != "":
+			var recipe := String(row["recipe"])
+			var base_y := float(row["y"])
+			var origin_z := float((ParkRecipes.ride_frame(row)["origin"] as Vector3).z)
+			var stations := [w - 10.0]
+			var flank_x := clampf(d * 0.28, 6.0, 8.2)
+			for lz: float in stations:
+				for side in [-1.0, 1.0]:
+					var lx := 0.0
+					var dy := NAN
+					for k: float in [1.0, 0.88, 0.76, 0.64]:
+						lx = flank_x * k * float(side)
+						var c := _island_col_y(recipe, lx, lz, col_cache)
+						if is_nan(c):
+							continue
+						# Every corner of the 1.25m flared stone plinth must sit solidly on visible rock.
+						var ok := true
+						for off: Vector2 in [Vector2(1.25, 0), Vector2(-1.25, 0), Vector2(0, 1.25), Vector2(0, -1.25)]:
+							var rim := _island_col_y(recipe, lx + off.x, lz + off.y, col_cache)
+							if is_nan(rim) or c - rim > 0.65:
+								ok = false
+								break
+						if ok:
+							dy = c
+							break
+					if is_nan(dy):
+						continue
+					var wp := at + fwd * (origin_z + lz) + right * lx
+					var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 1.15)
+					placed.append(Transform3D(basis, Vector3(wp.x, base_y + dy - 0.35, wp.y)))
+			continue
 		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
 		var lead := d * (0.28 if is_isle else 0.15)
 		var deck_y := _height(ground, map, at.x, at.y)
@@ -1290,7 +1345,7 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
 			if absf(y - deck_y) > 7.5:
 				continue
-			var scale := 1.35 if is_isle else 1.05
+			var scale := 1.25 if is_isle else 1.05
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 			placed.append(Transform3D(basis, Vector3(pos.x, y - 0.18, pos.y)))
 	_multi(root, "LaunchBeacons", beacon, placed)
