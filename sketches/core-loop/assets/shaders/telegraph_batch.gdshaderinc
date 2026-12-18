@@ -2,10 +2,10 @@
 // Used by Threat.Painter.BatchPool to draw pooled non-driven & tinted layers
 // with exact visual parity to telegraph_mark.gdshaderinc.
 #ifdef DEPTH_AWARE
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 uniform float depth_pull = 0.3;
 #else
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, depth_test_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, depth_test_disabled;
 #endif
 
 #ifdef STRIPES
@@ -73,5 +73,9 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	ALPHA = albedo_tex.a * smoothstep(lens.x, lens.y, length(VERTEX));
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	if (lens_fade <= 0.002) {
+		discard;
+	}
+	ALPHA = albedo_tex.a * lens_fade;
 }

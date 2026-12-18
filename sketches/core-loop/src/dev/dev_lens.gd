@@ -23,6 +23,10 @@ const DRAG_SCALE := 0.25
 const WHEEL_STEP := 1.12
 const FOLLOW_RATE := 10.0
 const CUTAWAY := 14.0
+const MIN_GROUND_CLEARANCE := 0.55
+const CLEARANCE_MARGIN := 0.25
+const WORLD_BIT := 1
+const FLOOR_NORMAL_MIN := 0.35
 const LENS_KNOBS := ["fov", "distance", "pitch", "yaw", "size", "lift", "spin", "tilt", "cut"]
 
 var game
@@ -43,6 +47,7 @@ var _held: Camera3D
 var _focus := Vector3.ZERO
 var _attributes: CameraAttributesPractical
 var _dragging := false
+var _floor_ray := PhysicsRayQueryParameters3D.new()
 
 
 func setup(game_ref) -> void:
@@ -55,6 +60,7 @@ func setup(game_ref) -> void:
 	_cam.far = 2000.0
 	add_child(_cam)
 	_attributes = CameraAttributesPractical.new()
+	_floor_ray.collision_mask = WORLD_BIT
 
 
 func use(id: String) -> String:
@@ -224,7 +230,15 @@ func _process(delta: float) -> void:
 	var heading := _heading()
 	var turn := Basis.from_euler(Vector3(deg_to_rad(pitch), heading + deg_to_rad(yaw), 0.0))
 	var anchor := _focus + Vector3.UP * lift
-	_cam.global_transform = Transform3D(turn, anchor + turn.z * distance)
+	var pos := anchor + turn.z * distance
+	if not ortho:
+		var cleared := _apply_surface_clearance(pos, _focus)
+		if not cleared.is_equal_approx(pos):
+			pos = cleared
+			var look_dir := _focus - pos
+			if look_dir.length_squared() > 0.01 and absf(look_dir.normalized().dot(Vector3.UP)) < 0.99:
+				turn = Basis.looking_at(look_dir.normalized(), Vector3.UP)
+	_cam.global_transform = Transform3D(turn, pos)
 	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL if ortho else Camera3D.PROJECTION_PERSPECTIVE
 	_cam.size = ortho_size
 	_cam.near = maxf(0.05, distance - cutaway) if ortho and cutaway > 0.0 else 0.05
@@ -246,6 +260,65 @@ func _heading() -> float:
 	if game != null and game.camera != null:
 		return float(game.camera.yaw)
 	return 0.0
+
+
+func _apply_surface_clearance(desired: Vector3, pivot: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return desired
+	var out := desired
+	var space := get_world_3d().direct_space_state
+	# Pull inward only for vertical walls/obstructions; let ground slopes lift vertically first.
+	_floor_ray.from = pivot
+	_floor_ray.to = out
+	var wall_hit := space.intersect_ray(_floor_ray)
+	if not wall_hit.is_empty() and (wall_hit.normal as Vector3).y < FLOOR_NORMAL_MIN:
+		var hp: Vector3 = wall_hit.position
+		var back := (pivot - out).normalized() if pivot.distance_squared_to(out) > 0.0001 else Vector3.UP
+		out = hp + back * CLEARANCE_MARGIN
+		var max_dist := pivot.distance_to(desired)
+		var min_dist := minf(max_dist, 4.5)
+		if pivot.distance_to(out) < min_dist:
+			out = pivot - back * min_dist
+	# Lift off continuous terrain and road slabs so low-angle presets never dip beneath the floor.
+	var floor_y := _floor_height(space, out, pivot.y)
+	if floor_y > -INF:
+		out.y = maxf(out.y, floor_y + MIN_GROUND_CLEARANCE)
+	# Keep a clear line of sight over hill crests without zooming inside the pod.
+	for _i in 3:
+		_floor_ray.from = pivot
+		_floor_ray.to = out
+		var los_hit := space.intersect_ray(_floor_ray)
+		if los_hit.is_empty():
+			break
+		var back := (pivot - out).normalized() if pivot.distance_squared_to(out) > 0.0001 else Vector3.UP
+		var hit_pos: Vector3 = los_hit.position
+		var hit_dist := pivot.distance_to(hit_pos)
+		var min_dist := minf(pivot.distance_to(desired), 4.8)
+		if (los_hit.normal as Vector3).y >= FLOOR_NORMAL_MIN or hit_dist < min_dist:
+			out.y += 1.25
+		else:
+			out = hit_pos + back * CLEARANCE_MARGIN
+		var lifted_floor := _floor_height(space, out, pivot.y)
+		if lifted_floor > -INF:
+			out.y = maxf(out.y, lifted_floor + MIN_GROUND_CLEARANCE)
+	return out
+
+
+func _floor_height(space: PhysicsDirectSpaceState3D, at: Vector3, pivot_y: float) -> float:
+	var floor_y := -INF
+	if game != null and "ctx" in game and game.ctx != null and game.ctx.terrain != null and game.ctx.terrain.has_method("height"):
+		var terrain_h: float = game.ctx.terrain.height(at.x, at.z)
+		if is_finite(terrain_h):
+			floor_y = maxf(floor_y, terrain_h)
+	_floor_ray.from = Vector3(at.x, maxf(pivot_y + 4.0, at.y + 2.0), at.z)
+	_floor_ray.to = Vector3(at.x, at.y - 4.0, at.z)
+	var floor_hit := space.intersect_ray(_floor_ray)
+	if not floor_hit.is_empty():
+		var normal: Vector3 = floor_hit.normal
+		var hit_y: float = floor_hit.position.y
+		if normal.y >= FLOOR_NORMAL_MIN and hit_y <= maxf(pivot_y + 4.0, floor_y + 1.0):
+			floor_y = maxf(floor_y, hit_y)
+	return floor_y
 
 
 func _take() -> void:
