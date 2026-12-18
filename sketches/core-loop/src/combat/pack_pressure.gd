@@ -24,6 +24,9 @@ const BOSS_MAX_LEAD_S := 4.0
 const LEAD_TELL_FULL := 1.0
 const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
+const STALL_PRESS_SPEED := 4.5
+const STALL_PRESS_RANGE := 26.0
+const STALL_PRESS_MAX_MULT := 1.16
 
 static var lead_plant := ""
 
@@ -217,3 +220,32 @@ static func observe_tick(v: Vector3, dt: float, cruise := 0.0, fresh := false) -
 		_turn = lerpf(_turn, raw, 1.0 - exp(-dt / TURN_SMOOTH_S))
 	_heading = heading
 	_have_heading = true
+
+
+static func stall_press_mult(target, from: Vector3) -> float:
+	if target == null or not target.has_method("planar_velocity") or not target.has_method("ball_position"):
+		return 1.0
+	var pv: Vector3 = target.planar_velocity()
+	var speed := Vector2(pv.x, pv.z).length()
+	if speed >= STALL_PRESS_SPEED:
+		return 1.0
+	var at: Vector3 = target.ball_position()
+	var dx := at.x - from.x
+	var dz := at.z - from.z
+	if dx * dx + dz * dz > STALL_PRESS_RANGE * STALL_PRESS_RANGE:
+		return 1.0
+	var stall_t := 1.0 - clampf(speed / STALL_PRESS_SPEED, 0.0, 1.0)
+	return lerpf(1.0, STALL_PRESS_MAX_MULT, stall_t)
+
+
+static func is_harpooned_by(enemy: Node, player) -> bool:
+	if enemy == null or player == null or not is_instance_valid(player):
+		return false
+	var kit = player.get("kit")
+	if kit == null:
+		return false
+	return bool(kit.hooked) and bool(kit.on_body) and kit.anchor_body == enemy
+
+
+static func is_winching_enemy(enemy: Node, player) -> bool:
+	return is_harpooned_by(enemy, player) and bool(player.get("kit").winching)
