@@ -10,7 +10,7 @@ import package_phase_tracks as packer
 
 
 def attempt(work, refit):
-    args = argparse.Namespace(work=work, whole=True, drum_db=None, ceiling=-1.5, refit=refit)
+    args = argparse.Namespace(work=work, whole=True, drum_db=None, ceiling=-1.5, refit=refit, made_with=None)
     try:
         packer.pack(args)
     except SystemExit as stop:

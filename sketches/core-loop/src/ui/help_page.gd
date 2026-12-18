@@ -12,6 +12,8 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 
 const GOAL := [
@@ -28,6 +30,8 @@ var page_button: Button
 var page := 0
 var rules := {}
 var tuning
+# One clickable credit per tool that made music on disk, on every help page; hidden when none did.
+var credits: VBoxContainer
 var _mechanics: HBoxContainer
 var _rows: Array[HBoxContainer] = []
 var _rules: VBoxContainer
@@ -73,6 +77,11 @@ func _init() -> void:
 	_rules.visible = false
 	_rules_plate.add_child(_rules)
 	add_child(_rules_plate)
+	credits = VBoxContainer.new()
+	credits.name = "MusicCredits"
+	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credits.visible = false
+	add_child(credits)
 	var actions := _hbox(18)
 	page_button = ChoiceButton.new("pictures", "", "Pictures")
 	page_button.pressed.connect(toggle_pictures)
@@ -144,6 +153,26 @@ func _reset_page() -> void:
 	else:
 		_glyph_device = Glyphs.device
 		refresh_keys()
+		refresh_credits()
+
+
+func refresh_credits() -> void:
+	for line in credits.get_children():
+		credits.remove_child(line)
+		line.free()
+	for credit in MusicCredit.on_disk():
+		var line := MusicCreditLine.new()
+		line.show_credit(credit, MusicCredit.about_line(credit))
+		credits.add_child(line)
+	credits.visible = credits.get_child_count() > 0
+
+
+func credit_text() -> String:
+	var said := PackedStringArray()
+	for line in credits.get_children():
+		if line.shown() != "":
+			said.append(line.shown())
+	return " / ".join(said)
 
 
 func refresh_keys() -> void:

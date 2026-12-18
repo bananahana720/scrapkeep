@@ -125,6 +125,12 @@ export const SOURCES = [
     voice: true,
   },
   { path: "src/world/trade_pockets.gd", read: "rows", fields: ["name", "line"] },
+  {
+    path: "src/presentation/music_credit.gd",
+    read: "rows",
+    fields: ["name"],
+    consts: ["LINE", "ABOUT"],
+  },
 ];
 
 export const COVERAGE_FLOOR = 2650;

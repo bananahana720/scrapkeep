@@ -49,6 +49,7 @@ describe("music checks", { concurrency: true }, () => {
     ["key and mode", "tools/ace/key_check_test.py", ["python", "ffmpeg"]],
     ["whole-take repack", "tools/ace/package_phase_tracks_test.py", ["python"]],
     ["story stings", "tools/ace/spillway_stingers_test.py", ["python", "scipy"]],
+    ["maker mark", "tools/ace/package_mark_test.py", ["python", "ffmpeg", "scipy"]],
   ]) {
     const skip =
       needs

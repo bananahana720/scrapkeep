@@ -229,6 +229,13 @@ test("withSwappedFiles restores the file when the process gets SIGTERM", async (
   });
 });
 
+test("the macOS export puts NOTICE and the licences in the app's Resources before it seals the app", () => {
+  const source = readFileSync(new URL("./sketch-export-mac.mjs", import.meta.url), "utf8");
+  const copy = 'await copyNotices(path.join(app, "Contents/Resources"));';
+  assert.ok(source.includes(copy), "the macOS export never copies NOTICE and the licences");
+  assert.ok(source.indexOf(copy) < source.indexOf('run("codesign", ['));
+});
+
 test("swapFilesProblem refuses to start when a swapped file differs from git", () => {
   const repo = mkdtempSync(path.join(os.tmpdir(), "swap-repo-"));
   try {

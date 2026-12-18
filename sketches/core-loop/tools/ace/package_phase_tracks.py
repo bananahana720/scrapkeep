@@ -14,6 +14,9 @@ through the last full bar, looping back to the top.
     python package_phase_tracks.py stretch --radio ../../design-v3/sound/radio_renders.json <radio_dir> <work_dir>
     python package_phase_tracks.py pack --whole <work_dir>
 
+Takes made with ACE Music v1 Flash pack with --made-with ace-music-v1-flash, which the game credits
+to the player; a repack keeps a pack's own mark (maker_mark.py).
+
 Each pack is assets/music_ace/<id with underscores>/manifest.json plus main.{drums,bass,other}.ogg:
 one 16-bar looping clip "main", flat (ace_sequencer.gd never schedules Warden sections for it),
 cut on the measured beat grid, the loop tail blended into its head like package_music.py's
@@ -33,6 +36,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_music import RATE, PRE_ROLL, POST_ROLL, LOOP_JOIN, STEMS, SILENT_DB, PROFILES, cut_clip, encode, sha
+import maker_mark
 
 SKETCH = Path(__file__).resolve().parents[2]
 OUT = SKETCH / 'assets/music_ace'
@@ -264,6 +268,7 @@ def pack(args):
             measured=dict(lufs=i, true_peak=p, note='summed stems before Ogg encode'))
         if drum_db:
             manifest['drum_trim_db'] = drum_db
+        maker_mark.mark(manifest, folder / 'manifest.json', args.made_with)
         (folder / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
         print(f'{track_id}: {bars} bars from bar {start_bar} at {bpm}, gain {gain_db:+.2f} dB, {i:.2f} LUFS, {p:.2f} dBFS', flush=True)
 
@@ -283,6 +288,8 @@ def main():
     p.add_argument('--drum-db', type=Path, help='JSON {track id: dB} trimming the drum stem before the level is set (percussion serves the song)')
     p.add_argument('--ceiling', type=float, default=-1.5,
                    help='limiter ceiling in dBFS; the tunes use -2.2 so the Ogg encode stays under -1 dBTP')
+    p.add_argument('--made-with', metavar='TOOL',
+                   help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none; an empty TOOL clears the mark")
     args = ap.parse_args()
     return stretch(args) if args.cmd == 'stretch' else pack(args)
 

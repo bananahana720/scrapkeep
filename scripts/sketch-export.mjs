@@ -60,6 +60,13 @@ export const BOSS_SMOKE_CRASH_SCRIPT = "res://tools/boss_smoke_crash.gd";
 const BOSS_SMOKE_SCRIPT = "res://tools/look_harness.gd";
 const gpuQueue = path.join(project, "tools/coordinator/gpu_queue.sh");
 
+export const NOTICES = ["NOTICE", "licenses"];
+
+export async function copyNotices(destination, from = project) {
+  for (const rel of NOTICES)
+    await cp(path.join(from, rel), path.join(destination, rel), { recursive: true });
+}
+
 export function missingStems(manifest, directory, exists = existsSync) {
   const missing = [];
   for (const clip of Object.values(manifest.clips ?? {})) {
@@ -741,6 +748,7 @@ async function main() {
       selfPlay: args.selfPlay,
     }),
   );
+  await copyNotices(outDir);
   await writeFile(path.join(outDir, "HOW-TO-RUN.txt"), howToRun({ sha7: version }));
   const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
   if (tar.status !== 0) fail("tar failed\n" + tar.stderr);

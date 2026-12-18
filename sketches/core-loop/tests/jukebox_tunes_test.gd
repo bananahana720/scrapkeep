@@ -6,6 +6,7 @@ const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const Profile := preload("res://src/core/profile.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
@@ -26,6 +27,8 @@ const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 #   - every source kind plays its own track: menu, level, warden, boss, lounge and miniboss;
 #     a recorded-only pack wins over the synth track under it, and its boss stands in on
 #     the synth when the pack is not on disk;
+#   - each boss record plays the pack its fight opens on: put on at the jukebox it starts at
+#     bar 1 and plays its build before it loops, every time; on the radio it comes in on the loop;
 #   - the 23 place-and-moment tunes the music thread wired (tunes.json ids and names) are
 #     records, found while their pack plays; the camp course, still unwired, is not; each hidden one is rare and its hint says where to listen;
 #     on the deck a place tune with no pack on disk plays its zone's roam on the synth;
@@ -91,6 +94,10 @@ func _rows() -> void:
 	_t.eq("the death break's keys are no record", TuneRows.key_of({"mode": "dead", "track": "level", "zone": "1-1"}), "")
 	_t.eq("a zone's own recorded pack leaves the roam record", TuneRows.key_of({"mode": "play", "track": "level", "zone": "1-1", "pack": "spillway"}), "roam-1-1")
 	_t.eq("a recorded-only pack wins over the boss under it", TuneRows.key_of({"mode": "play", "track": "brindle", "zone": "1-2", "pack": "euro-brindle-p3"}), "euro-brindle-p3")
+	for boss in TuneRows.BOSSES:
+		var source: Dictionary = TuneRows.row("boss-" + boss)["source"]
+		_t.eq("boss-%s plays the pack its fight opens on" % boss, [source.get("pack", ""), source.get("boss", "")],
+			[PhaseMusic.entry_track(boss, func(_id): return true), boss])
 	var place := {
 		"landmark-spillway-dam": "Over the Dam", "landmark-penstock": "Penstock Pressure",
 		"landmark-headframe": "Down the Headframe", "landmark-sinkhole": "Sinkhole Echo",
@@ -260,6 +267,23 @@ func _ace(audio) -> void:
 			_t.check("ACE: %s spins" % id, audio.spin(id))
 			_render(audio, 44100)
 			_t.eq("ACE: %s is what the ear hears" % id, TuneRows.key_of(audio.music_state()), id)
+	for boss in TuneRows.BOSSES:
+		var record := "boss-" + String(boss)
+		var opening := PhaseMusic.entry_track(boss, PhaseMusic.available)
+		var clip: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PhaseMusic.manifest_of(opening)))["clips"]["main"]
+		_t.check("ACE: %s spins" % record, audio.spin(record))
+		_t.check("ACE: %s starts at bar 1 and plays its build before it loops" % record,
+			int(audio.ace.pending.get("entry", -1)) == int(clip["entry"]) and int(clip["loop_offset"]) > int(clip["entry"]),
+			"%s from %s, loop at %d" % [opening, str(audio.ace.pending.get("entry")), int(clip["loop_offset"])])
+		_render(audio, 44100)
+		_t.eq("ACE: %s plays the pack its fight opens on" % record, audio.music_state()["pack"], opening)
+		_t.eq("ACE: %s is what the ear hears" % record, TuneRows.key_of(audio.music_state()), record)
+		_t.check("ACE: %s spins on the radio" % record, audio.spin(record, true))
+		_t.eq("ACE: on the radio %s comes in on its loop" % record, int(audio.ace.pending.get("entry", -1)), int(clip["loop_offset"]))
+		_render(audio, 44100)
+		audio.spin(record)
+		_t.eq("ACE: %s put on again plays its build again" % record, int(audio.ace.pending.get("entry", -1)), int(clip["entry"]))
+		_render(audio, 44100)
 	audio.stop_spin()
 	_render(audio, 44100 * 2)
 	_t.check("ACE: the title take comes back", audio.ace_playing() and audio.ace.mode == "menu")

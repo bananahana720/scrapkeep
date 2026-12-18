@@ -9,6 +9,8 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 
 const CRATE := Vector2(470.0, 380.0)
@@ -23,6 +25,7 @@ var tune_button: Button
 var shuffle_button: Button
 var new_button: Button
 var on_air: OnAirMeter
+var credit_line: MusicCreditLine
 var audio = null
 var last_audio_cue := ""
 
@@ -35,6 +38,7 @@ var _tape_name: Label
 var _rows := {}
 var _tape_rows := {}
 var _tape_buttons: Array[Button] = []
+var _on_air := ""
 var _menu_sounds := MenuSounds.new()
 var _open_tween: Tween
 var _suppress_focus_audio := false
@@ -74,6 +78,8 @@ func _init() -> void:
 	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
 	_note.custom_minimum_size = Vector2(0.0, 28.0)
 	add_child(_note)
+	credit_line = MusicCreditLine.new()
+	add_child(credit_line)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
@@ -204,7 +210,9 @@ func refresh(profile, radio) -> void:
 	var tape_live: bool = radio.station == Radio.MIXTAPE
 	var active_track: String = String(radio.track) if tape_live else ""
 	on_air.set_live(tape_live, active_track)
+	_on_air = active_track
 	var focused := focused_id()
+	_show_credit(focused.substr(2) if focused != "" else "")
 	_suppress_focus_audio = true
 	_fill(_crate, _rows, read["found"], false, read["ids"], active_track)
 	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
@@ -234,6 +242,18 @@ func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, tap
 func _show_note(id: String) -> void:
 	var t := RadioTakes.track(id)
 	_note.text = "" if t.is_empty() else "%s. %s" % [t["name"], t.get("sleeve", "")]
+	_show_credit(id)
+
+
+# A credited track shows its credit while focused; a credited track on the air keeps it up.
+# A credit the player has focused stays put.
+func _show_credit(id: String) -> void:
+	if credit_line.focused():
+		return
+	var credit := MusicCredit.of_track(id)
+	if credit.is_empty():
+		credit = MusicCredit.of_track(_on_air)
+	credit_line.show_credit(credit)
 
 
 func focused_id() -> String:
@@ -272,6 +292,10 @@ func tape_row(id: String) -> Button:
 
 func note_text() -> String:
 	return _note.text
+
+
+func credit_text() -> String:
+	return credit_line.shown()
 
 
 class OnAirMeter extends Control:

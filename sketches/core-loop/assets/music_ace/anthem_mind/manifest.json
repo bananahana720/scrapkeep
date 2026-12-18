@@ -4,8 +4,8 @@
  "bank": "single",
  "flat": true,
  "rate": 44100,
- "key": "E",
- "key_offset": 2,
+ "key": "G",
+ "key_offset": 5,
  "stems": [
   "drums",
   "bass",
@@ -19,51 +19,46 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-mind-s4304.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-mind-s4304.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack5/stretched/anthem_mind.wav",
-   "bpm_before": 150.02,
-   "bpm_after": 149.99,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack5/stems/htdemucs/anthem_mind/drums.wav",
-     "sha256": "6987ee3f01ce7c9bad11a781cac4f12e6bc82218016eb6a8e7feb6affbecee45"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack5/stems/htdemucs/anthem_mind/bass.wav",
-     "sha256": "4cd76365db4f33d2f945f72bce6f457f45bfc6462fa87f2615e3f20b87750640"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack5/stems/htdemucs/anthem_mind/other.wav",
-     "sha256": "d500dbe3641ba62145eea58c680864dfe1bb2070d85d1347f79613125caf7d33"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack5/stems/htdemucs/anthem_mind/vocals.wav",
-     "sha256": "09e579b46bec1121570209a030f807a7f462f60a5c4bf4754d6e8e1b79f1397b"
-    }
+   "take": "glass_mind_p1_r3",
+   "seed": 108,
+   "score_sha256": "b08d1ad955b4b39764a5947ac9a24bf427bc533678615b493ab20f6ef0bdf94e",
+   "render_sha256": "8554a75e95cd59c61c7a22337985308cab8a1066fa59b32b352a449d4a8ea833",
+   "bar1_sample": 2183,
+   "tempo_read": 150.0142,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 0.99782313,
+    "pitch_shift_cents": -3.77
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "82a9c76c9ca78333e1cdab6e6f2ec0239affd6a5fc9351476745244571e8a2f5",
+    "bass": "1bf0d11bfcc8915e10bf519a22b2c52f25cba2d539d76364a40f63151a81fefa",
+    "other": "b904d3c5757976a2888976d0e2d6e90a9c75151a5e5b41db73de77c3a28e82c7"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "anthem-mind",
-   "source_start": 294592,
-   "take_start": 294592,
+   "take": "glass_mind_p1_r3",
+   "source_start": 2183,
+   "take_start": 2183,
    "bpm": 150,
    "beat": 17640,
    "bar": 70560,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1133056,
+   "exit": 1415296,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1133056,
-   "key": "E",
-   "key_offset": 2,
+   "loop_offset": 286336,
+   "loop_to_bar": 5,
+   "sample_count": 1415296,
+   "key": "G",
+   "key_offset": 5,
    "files": {
     "drums": "main.drums.ogg",
     "bass": "main.bass.ogg",
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 1.4,
+ "timing_verified": true,
+ "gain_db": -0.2,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.8,
+  "true_peak": -4.8,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

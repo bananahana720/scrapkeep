@@ -58,6 +58,7 @@ const CLASS_PREVIEW_PATH := "res://src/ui/class_preview.gd"
 const WORLD_FX_PATH := "res://src/presentation/world_fx/world_fx.gd"
 const RunStore := preload("res://src/core/run_store.gd")
 const TUNE_ROWS_PATH := "res://src/core/tune_rows.gd"
+const MUSIC_CREDIT_PATH := "res://src/presentation/music_credit.gd"
 const RADIO_DECK_PATH := "res://src/presentation/radio_deck.gd"
 const LAUNCH_TAKE_PATH := "res://src/presentation/launch_take.gd"
 const OPENING_PATH := "res://src/presentation/opening.gd"
@@ -1338,7 +1339,8 @@ func _on_tune_heard(id: String) -> void:
 		return
 	if ctx.profile.can_save and not ctx.profile.save():
 		push_warning("game: tune %s heard but not saved: %s" % [id, ctx.profile.last_error])
-	hud.tune_found(String((load(TUNE_ROWS_PATH) as Script).call("row", id).get("name", id)))
+	var credit: Script = load(MUSIC_CREDIT_PATH)
+	hud.tune_found(String((load(TUNE_ROWS_PATH) as Script).call("row", id).get("name", id)), String(credit.call("line", credit.call("of_track", id))))
 
 
 func _chosen_table():

@@ -4,6 +4,7 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const RadioCache := preload("res://src/world/radio_cache.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
 
 const PLAN_EVERY := 0.25
@@ -15,7 +16,8 @@ var dial
 var applied := {}
 var _audio
 var _counts := {}
-var _cut_in := ""
+# The unheard score tune the radio yields to and names on the chip ("New signal: ...").
+var cut_in := ""
 var _plan_left := 0.0
 var _dirty := false
 var _tick_accum := 0.0
@@ -123,7 +125,8 @@ func find(id: String) -> bool:
 	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
 	if game.hud != null and game.hud.has_method("take_found"):
-		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]))
+		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]),
+			MusicCredit.line(MusicCredit.of_track(id)))
 	if _audio != null:
 		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
 	var before := radio.station
@@ -167,7 +170,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func turn(direction: int) -> void:
 	radio.turn(direction)
-	_cut_in = ""
+	cut_in = ""
 	_blip(Radio.dial().find(radio.station))
 	_changed()
 
@@ -177,7 +180,7 @@ func skip() -> void:
 		turn(1)
 		return
 	radio.skip(context())
-	_cut_in = ""
+	cut_in = ""
 	_blip(3)
 	_changed()
 
@@ -233,10 +236,10 @@ func context() -> Dictionary:
 		world = int(zone.get_slice("-", 0)) if zone != "" else 0
 		var wanted: String = _audio.score_tune_wanted()
 		if _audio.tune_unheard(wanted):
-			_cut_in = wanted
-		fresh = _cut_in != "" and _cut_in == wanted
+			cut_in = wanted
+		fresh = cut_in != "" and cut_in == wanted
 		if not fresh:
-			_cut_in = ""
+			cut_in = ""
 	var flow = game.flow
 	var boss: bool = flow.state_name() == "boss" or (flow.has_method("engaged") and flow.engaged() and bool(flow.get("sealed")))
 	var moment: bool = _audio != null and _audio.has_method("moment_live") and _audio.moment_live()
@@ -315,19 +318,23 @@ func reading() -> Dictionary:
 	var on_air := String(applied.get("id", "")) if applied.get("play", "") == "track" else ""
 	var row := RadioTakes.track(on_air)
 	var line := ""
+	# The track the line names while it plays, for its credit.
+	var named := on_air
 	match String(applied.get("why", radio.why)):
 		"off":
 			line = "Radio off"
 		"live", "":
 			line = "Live from the run"
 		"new_signal":
-			var fresh := String(RadioTakes.track(_cut_in).get("name", ""))
+			var fresh := String(RadioTakes.track(cut_in).get("name", ""))
 			if fresh == "":
 				line = "New signal. Listen in."
-			elif _audio != null and _audio.tune_unheard(_cut_in):
+			elif _audio != null and _audio.tune_unheard(cut_in):
 				line = "New signal: %s" % fresh
+				named = cut_in
 			else:
 				line = "Live: %s" % fresh
+				named = cut_in
 		"boss":
 			line = "The fight has the air"
 		"finale":
@@ -340,4 +347,5 @@ func reading() -> Dictionary:
 			line = String(row.get("name", ""))
 	return {"station": station, "call": Radio.call_sign(station), "name": Radio.station_name(station),
 		"dial": String(st.get("dial", "")), "color": String(st.get("color", "SLATE")), "line": line,
-		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF}
+		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF,
+		"credit": MusicCredit.name_line(MusicCredit.of_track(named))}

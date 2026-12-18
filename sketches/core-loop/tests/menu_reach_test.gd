@@ -34,6 +34,43 @@ func _check(name: String, scope: Node, showing: bool) -> void:
 	_t.check("%s: all %d focusable controls reached by the stick from %s" % [name, all.size(), Screens.label(start)], missed.is_empty(), "not reached: %s" % str(missed))
 
 
+# The music credit link: one of the controls the stick and the arrow keys reach and leave. On the
+# jukebox and the radio page Enter on it is left to the link instead of playing the record in focus,
+# and the jukebox's own Play button still works while the link holds focus.
+func _check_credit(name: String, scope: Node, showing: bool) -> void:
+	var start: Control = _kit.first_focus()["start"]
+	await _check(name, scope, showing)
+	var link := Screens.credit_link(scope)
+	var all := Screens.focusables(scope)
+	_t.check("%s: the stick reaches the credit link" % name, link != null and all.has(link), Screens.label(link) if link != null else "no link")
+	if link == null or start == null:
+		return
+	var missed: Array = _kit.unreached(start, all, _kit.press_arrow)
+	_t.check("%s: the arrow keys reach the credit link from %s" % [name, Screens.label(start)], start != link and not missed.has(link), "%d of %d controls not reached" % [missed.size(), all.size()])
+	var left := false
+	for action in Screens.ARROWS:
+		link.grab_focus()
+		_kit.press_arrow(action)
+		left = left or root.gui_get_focus_owner() != link
+	_t.check("%s: an arrow key leaves the credit link" % name, left)
+	if name.begins_with("help"):
+		return
+	link.grab_focus()
+	await process_frame
+	var screens = _kit.screens
+	var took: bool = screens.jukebox_key(KEY_ENTER) if name.begins_with("jukebox") else screens.radio_key(KEY_ENTER)
+	_t.check("%s: Enter on the focused credit link is left to the link" % name, not took and link.has_focus())
+	if not name.begins_with("jukebox"):
+		return
+	var audio = _kit.game.audio()
+	audio.spin(Screens.CREDITED)
+	link.grab_focus()
+	var held: bool = audio.spinning == Screens.CREDITED and link.has_focus()
+	screens.jukebox_page().play_button.pressed.emit()
+	_t.check("%s: the Play button stops the record while the credit link holds focus" % name, held and audio.spinning == "", "spinning '%s', link in focus before the press %s" % [audio.spinning, held])
+	audio.stop_spin()
+
+
 func _visit_extended() -> int:
 	var count := 0
 	var screens = _kit.screens
@@ -164,6 +201,7 @@ func _run() -> void:
 
 	var count: int = await _kit.visit(_check)
 	count += await _visit_extended()
+	count += await _kit.visit_music_credit(_check_credit)
 	_t.check("covered %d screens and %d focusable controls" % [_screens_seen, _controls_seen], _screens_seen >= 20 and _controls_seen > 0 and count == _screens_seen)
 	print("menu_reach_test: covered %d screens, %d focusable controls" % [_screens_seen, _controls_seen])
 	await _kit.finish()

@@ -3,6 +3,7 @@
     bash <work>/split.sh                       # resample the mastered mixes to 44.1 kHz and split them with htdemucs
     python package_core_packs.py plan <work>   # print each pack's cut plan (CPU only)
     python package_core_packs.py pack <work>   # cut, gain, encode and write the manifests
+    python package_core_packs.py pack <work> --made-with ace-music-v1-flash   # takes made with ACE Music v1 Flash
 
 The picks are the mastered mixes in the sound bible's spice/ folder (design-v3/sound/spice.py): a
 -current mix (the plain master) and a -spiced mix (a -light mix for the quieter tracks) of the same
@@ -30,6 +31,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_music import RATE, PRE_ROLL, POST_ROLL, STEMS, cut_clip, encode, sha
+import maker_mark
 
 SKETCH = Path(__file__).resolve().parents[2]
 OUT = SKETCH / 'assets/music_ace'
@@ -299,7 +301,7 @@ def cut_pack(work, pack, tracks, only=None):
     return kind, key, rows
 
 
-def write_pack(work, pack, kind, key, rows, only=None, renders=None):
+def write_pack(work, pack, kind, key, rows, only=None, renders=None, made_with=None):
     own = OUT / pack / 'manifest.json'
     beside = OUT / TEMPLATES.get(pack, 'title') / 'manifest.json'
     template = json.loads((own if own.exists() and (kind == 'zone' or only) else beside).read_text())
@@ -337,6 +339,7 @@ def write_pack(work, pack, kind, key, rows, only=None, renders=None):
     manifest.update(theme=pack, key=key, key_offset=KEYS[key], level_db=0.0, sources=sources, clips=clips,
                     cuts='measured-beat-phase', timing_verified=False, pick='sound-bible-2026-10-16/spice')
     manifest.pop('timeline', None)
+    maker_mark.mark(manifest, own, made_with)
     (folder / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
 
 
@@ -348,6 +351,8 @@ def main():
     ap.add_argument('--clips', nargs='*', help='recut only these clip ids; the rest keep their Oggs and manifest rows')
     ap.add_argument('--render', action='append', default=[], metavar='CUE=WAV',
                     help="a stand-in take's mastered mix, recorded as the cue's source render")
+    ap.add_argument('--made-with', metavar='TOOL',
+                    help="the tool that made these takes' audio, such as ace-music-v1-flash, which the game credits (src/presentation/music_credit.gd); without it a repack keeps the pack's own mark and a new pack has none; an empty TOOL clears the mark")
     args = ap.parse_args()
     if args.cmd == 'stretch':
         return stretch(args.work)
@@ -366,7 +371,7 @@ def main():
                 print('   ', cid, t.cue, which, first, bars, loop, f'snap {t.snap(which, first)[1]:.1f} ms')
         else:
             kind, key, rows = cut_pack(args.work, pack, tracks, args.clips)
-            write_pack(args.work, pack, kind, key, rows, args.clips, renders)
+            write_pack(args.work, pack, kind, key, rows, args.clips, renders, args.made_with)
 
 
 if __name__ == '__main__':

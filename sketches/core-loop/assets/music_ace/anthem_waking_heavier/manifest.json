@@ -4,8 +4,8 @@
  "bank": "single",
  "flat": true,
  "rate": 44100,
- "key": "D",
- "key_offset": 0,
+ "key": "E",
+ "key_offset": 2,
  "stems": [
   "drums",
   "bass",
@@ -19,51 +19,46 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-waking-p3-s4403.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-waking-p3-s4403.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/anthem_waking_heavier.wav",
-   "bpm_before": 165.03,
-   "bpm_after": 165.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_waking_heavier/drums.wav",
-     "sha256": "060f84de9a300ab1978df8d1fe00f147e07dd4830a66a57503ce991f13b2f83d"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_waking_heavier/bass.wav",
-     "sha256": "b54abd418712ce5a1d6ac8e1d9e0c9169b3a1bcc748e3c139d54c81fd8319b6c"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_waking_heavier/other.wav",
-     "sha256": "4f33ecbb95ce26f34124a9675d74de6ae23bdf758f40e965eb66ef6ec31d98fb"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_waking_heavier/vocals.wav",
-     "sha256": "6bef327d0ffff36f1052c90a356078bd546ee98c8618dd21ec2ed27cbdeef2ae"
-    }
+   "take": "waking_afterhours_p3_r2v3",
+   "seed": 109,
+   "score_sha256": "0a4a76489914f58dc4c8689fec0c502a94f864d3161ecdf6a5a55929d77e6bd1",
+   "render_sha256": "015b27715465f821da36d85645b52cab29f16ca7f91747272d6febfb94d60eeb",
+   "bar1_sample": 1168,
+   "tempo_read": 165.0267,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 0.99746032,
+    "pitch_shift_cents": -4.4
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "4c63607c3fe7c3d2e90c96fb7384eec78e78671b92b5c6394cd327383fa739ef",
+    "bass": "5956890f39f313315fc37418569c2852a0b6305d24c3dcaba5f53ce5398912a2",
+    "other": "643ffe74cc70f7244afcd39b692419b5a866f07ae1d8ac49956895cff8e76093"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "anthem-waking-heavier",
-   "source_start": 256576,
-   "take_start": 256576,
+   "take": "waking_afterhours_p3_r2v3",
+   "source_start": 1168,
+   "take_start": 1168,
    "bpm": 165,
    "beat": 16036,
    "bar": 64144,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1030400,
+   "exit": 1286976,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1030400,
-   "key": "D",
-   "key_offset": 0,
+   "loop_offset": 260672,
+   "loop_to_bar": 5,
+   "sample_count": 1286976,
+   "key": "E",
+   "key_offset": 2,
    "files": {
     "drums": "main.drums.ogg",
     "bass": "main.bass.ogg",
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 0.4,
+ "timing_verified": true,
+ "gain_db": 0.1,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.9,
+  "true_peak": -3.4,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }
