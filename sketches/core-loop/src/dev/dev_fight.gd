@@ -24,6 +24,10 @@ const TIME_MIN := 0.0
 const TIME_MAX := 4.0
 const TIME_FLOOR := 0.05
 const STAGE_ALIASES := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4, "islands": 5, "crown": 6}
+const YARD_APPROACH_M := 20.0
+const YARD_LOOK_BACK_M := 18.0
+const YARD_STRIKE := 1000000.0
+const SHOP_FACES := ["buy", "stock", "fab", "sell"]
 
 var game
 var god := false
@@ -34,6 +38,7 @@ var _phys_steps := 0
 var _held_hook := Callable()
 var _spawned := 0
 var _held_actions := {}
+var yard_auto := false
 
 
 func setup(game_ref) -> void:
@@ -284,6 +289,8 @@ func _physics_process(_delta: float) -> void:
 		ctx().run.heal(ctx().run.max_hp)
 	if not _frozen and not is_equal_approx(_time_scale, 1.0) and not is_equal_approx(Engine.time_scale, _time_scale):
 		Engine.time_scale = _time_scale
+	if yard_auto:
+		_step_yard_auto()
 
 
 func register_extra(commands) -> void:
@@ -309,6 +316,8 @@ func register_extra(commands) -> void:
 	commands.add("press", "<action> [strength]", "hold a player action down through the real input path (forward, jump, boost, harpoon...)", _cmd_press)
 	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
+	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage yard lock and its Overtime bell, pot and sluice", _cmd_yard)
+	commands.add("shop", "[state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | talk]", "open Moss's counter and drive it like a player", _cmd_shop)
 
 
 func held_actions() -> Array:
@@ -633,6 +642,142 @@ func _cmd_relic(args: Array[String]):
 	game.build.sync_relics()
 	return {"ok": true, "text": "added relic %s" % id,
 		"data": {"relic": id, "slot": Relics.slot_of(id)}}
+
+
+func _yard_gate():
+	var gate = game.flow.get("gate") if game.flow != null else null
+	return gate if gate != null and not gate.lock_row().is_empty() else null
+
+
+func _yard_state(gate) -> Dictionary:
+	var ot = gate.overtime
+	return {"lock": gate.lock_state, "won": gate.lock_won, "crew": gate.crew_alive().size(), "auto": yard_auto,
+		"overtime": ot.state if ot != null else "", "rings": ot.rings if ot != null else 0,
+		"sluice": ot.sluice if ot != null else ""}
+
+
+func _yard_go(gate) -> void:
+	var c = ctx()
+	var beacon: Vector3 = game.flow.beacon.global_position
+	var spawn: Vector3 = c.terrain.spawn_point(c.run.stage)
+	var back := Vector3(spawn.x - beacon.x, 0.0, spawn.z - beacon.z)
+	back = back.normalized() if back.length() > 0.1 else Vector3.BACK
+	var spot := beacon + back * maxf(float(gate.lock_row().get("within_m", 0.0)) - YARD_APPROACH_M, 0.0)
+	c.player.reset_to(c.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+
+
+func _yard_look(ot) -> bool:
+	var bell: Vector3 = ot.prop_at("bell")
+	var pot: Vector3 = ot.prop_at("pot")
+	if not bell.is_finite() or not pot.is_finite():
+		return false
+	var c = ctx()
+	var centre := (bell + pot) * 0.5
+	var across := Vector3(bell.x - pot.x, 0.0, bell.z - pot.z).normalized()
+	var back := across.cross(Vector3.UP)
+	var ball: Vector3 = c.player.ball_position()
+	if back.dot(Vector3(ball.x - centre.x, 0.0, ball.z - centre.z)) < 0.0:
+		back = -back
+	var spot := centre + back * YARD_LOOK_BACK_M
+	c.player.reset_to(c.terrain.drop_point(spot.x, spot.z, 1.0), -back * 0.5)
+	return true
+
+
+func _step_yard_auto() -> void:
+	var c = ctx()
+	var gate = _yard_gate() if c != null and game.flow.in_play() else null
+	if gate == null or gate.lock_state in ["spent", ""]:
+		yard_auto = false
+		return
+	for enemy in gate.crew_alive():
+		c.spawner.strike(enemy, "ram", YARD_STRIKE)
+
+
+func _cmd_yard(args: Array[String]):
+	var c = ctx()
+	if c == null or game.flow == null or not game.flow.in_play():
+		return "!start a run first"
+	var gate = _yard_gate()
+	if gate == null:
+		return "!this stage has no yard lock"
+	var ot = gate.overtime
+	var sub := DevCommands.word(args, 0, "state").to_lower()
+	var ok := true
+	match sub:
+		"state":
+			pass
+		"go":
+			_yard_go(gate)
+		"win":
+			if gate.lock_state == "armed":
+				_yard_go(gate)
+			yard_auto = gate.lock_state != "spent"
+		"look":
+			ok = ot != null and _yard_look(ot)
+		"ring":
+			ok = ot != null and ot.ring()
+		"cash":
+			ok = ot != null and ot.cash()
+		"sluice":
+			ok = ot != null and ot.open_sluice()
+		_:
+			return "!yard [state | go | win | look | ring | cash | sluice]"
+	var data := _yard_state(gate)
+	var text := "yard %s: lock %s, crew %d, overtime %s (rings %d)" % [sub, data["lock"], data["crew"], data["overtime"], data["rings"]]
+	return {"ok": ok, "text": text if ok else "!" + text, "data": data}
+
+
+func _workshop():
+	return game.get_node_or_null("Workshop")
+
+
+func _shop_state(ws, shop) -> Dictionary:
+	var open: bool = ws.counter.is_open()
+	return {"inside": shop.inside, "open": open, "face": ws.counter.face, "tiles": ws.counter.tiles().size() if open else 0,
+		"cogs": ctx().run.cogs, "detail": ws.counter.detail_text() if open else ""}
+
+
+func _cmd_shop(args: Array[String]):
+	var c = ctx()
+	if c == null or game.flow == null or not game.flow.in_play():
+		return "!start a run first"
+	var ws = _workshop()
+	var shop = game.build.get("shop") if game.build != null else null
+	if ws == null or shop == null:
+		return "!no workshop or shop in this run"
+	var sub := DevCommands.word(args, 0, "state").to_lower()
+	match sub:
+		"state":
+			pass
+		"open":
+			if not ws.armed:
+				return "!the workshop is not armed (test mode)"
+			if not shop.inside:
+				shop.enter()
+			ws.open_counter()
+		"close":
+			ws.close_counter()
+			if shop.inside:
+				shop.leave()
+		"face":
+			var face := DevCommands.word(args, 1, "buy").to_lower()
+			if not face in SHOP_FACES or not ws.counter.is_open():
+				return "!shop face <%s> with the counter open" % "|".join(SHOP_FACES)
+			ws.counter.set_face(face)
+		"focus":
+			var tile = ws.counter.tile_for(DevCommands.word(args, 1, "shelf"), DevCommands.whole(args, 2, 1) - 1) \
+				if ws.counter.is_open() else null
+			if tile == null:
+				return "!no such tile on the open counter"
+			tile.grab_focus()
+		"talk":
+			if ws.say_next().is_empty():
+				return "!Moss has nothing to say with the counter shut"
+		_:
+			return "!shop [state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | talk]"
+	var data := _shop_state(ws, shop)
+	return {"ok": true, "text": "shop %s: counter %s on %s, %d cogs" % [sub, "open" if data["open"] else "shut", data["face"], data["cogs"]],
+		"data": data}
 
 
 func _cmd_tune(args: Array[String]):
