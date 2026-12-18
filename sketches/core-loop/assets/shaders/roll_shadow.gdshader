@@ -49,7 +49,7 @@ void fragment() {
 	float height_mask = 1.0 - smoothstep(0.08, 0.30, abs(height));
 	// Crisp dark grounded shadow core anchors weight directly under the shell, like a
 	// physical marble pressing into the track, with a tight soft penumbra around it.
-	float core = opacity * (1.0 - smoothstep(0.28, 0.68, r2)) * height_mask;
+	float core = opacity * (1.0 - smoothstep(0.30, 0.68, r2)) * height_mask;
 	float penumbra = opacity * 0.72 * (1.0 - smoothstep(0.55, 1.04, r2)) * height_mask;
 	float contact = max(core, penumbra);
 	if (spray.w > 0.0) {
@@ -66,7 +66,7 @@ void fragment() {
 		float fade = smoothstep(0.08, 0.44, s) * (1.0 - smoothstep(0.32, 1.0, age));
 		fade *= 1.0 - smoothstep(0.14, 0.48, abs(height));
 		float dust = (veil + curl * 0.48) * mix(0.72, grain, age) * fade * spray.w;
-		// Keep the dark contact shadow crisp underneath; sand erupts out from behind it.
+		// Keep the dark contact shadow crisp underneath without cutting a gap in the plume.
 		dust *= 1.0 - 0.94 * core;
 		float alpha = dust + contact * (1.0 - dust);
 		shade = mix(shade, bounce.rgb * (0.62 + grain * 0.50), dust / max(0.001, alpha));

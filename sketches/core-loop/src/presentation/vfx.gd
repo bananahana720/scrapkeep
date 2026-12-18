@@ -42,7 +42,7 @@ const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
 const TRAIL_LIFT := Vector3.UP * 0.26
 const TRAIL_NEAR := Vector2(0.32, 0.62)
-const LINES_PER_TIER := [0, 0, 2, 3]
+const LINES_PER_TIER := [0, 0, 2, 2]
 const BURSTS := {
 	"debris": {"pool": 6, "max": 12, "life": 0.7, "speed": [4.0, 9.0], "spread": 55.0, "gravity": -26.0, "size": Vector3.ONE * 0.24},
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
@@ -1239,18 +1239,25 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
 	var ink_border := 0.026
 	var sub_w := width * 0.86
-	# Frame the rolling ball cleanly with twin slipstream ribbons hugging the contact arc.
-	var spread := 1.02 + 0.08 * _motion.weight + 0.08 * _motion.drift + 0.07 * _motion.vault
+	# Frame the rolling ball with bold parallel ribbons on straights; tuck flanks tightly
+	# when turning/banking across screen so neither ribbon spears upward into canyon walls.
+	var cam_right: Vector3 = camera.cam.global_basis.x
+	var side_dir: Vector3 = sides[0].normalized() if not sides.is_empty() and sides[0].length_squared() > 0.0001 else cam_right
+	var horiz_align: float = absf(side_dir.dot(cam_right))
+	var flank_damp := lerpf(0.28, 1.0, smoothstep(0.35, 0.85, horiz_align))
+	var bank_tuck := 1.0 - smoothstep(0.84, 0.96, _motion.normal.y) if _motion.contact else 0.0
+	var spread := (1.02 + 0.08 * _motion.weight + 0.08 * _motion.drift + 0.07 * _motion.vault) * flank_damp * lerpf(1.0, 0.45, bank_tuck)
 	var off_cyan := spread
 	var off_gold := -spread
+	var rib_alpha := lerpf(1.0, 0.58, bank_tuck)
 	width *= 1.18
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.84), -0.014, off_cyan, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.84 * rib_alpha), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.94, Palette.CHARCOAL, FlashGuard.alpha(0.82), -0.014, off_gold, true, _trail_ink)
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.98), 0.012, off_cyan, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.94, Palette.CHARCOAL, FlashGuard.alpha(0.82 * rib_alpha), -0.014, off_gold, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.98 * rib_alpha), 0.012, off_cyan, true, _trail_fill)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.36, Palette.LEDGER_CREAM, FlashGuard.alpha(0.96), 0.022, off_cyan, true, _trail_shine)
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.98), 0.012, off_gold, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.36, Palette.LEDGER_CREAM, FlashGuard.alpha(0.96 * rib_alpha), 0.022, off_cyan, true, _trail_shine)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.98 * rib_alpha), 0.012, off_gold, true, _trail_fill)
 
 
 func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
@@ -1269,7 +1276,7 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides:
 		var n1 := trail_near(d1, ball_dist)
 		var nose0 := smoothstep(0.0, 0.16, 1.0 - u0) if crisp else 1.0
 		var nose1 := smoothstep(0.0, 0.16, 1.0 - u1) if crisp else 1.0
-		# Bold aerodynamic slipstream profile with a clean continuous taper.
+		# Bold unbroken parallel slipstream ribbon extending cleanly into the wake.
 		var tw0 := nose0 * pow(u0, 0.92) * (1.85 - 0.85 * u0) * (0.20 + 0.80 * n0)
 		var tw1 := nose1 * pow(u1, 0.92) * (1.85 - 0.85 * u1) * (0.20 + 0.80 * n1)
 		var h0 := sides[i] * (width * tw0)
@@ -1299,15 +1306,23 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	var mesh: ImmediateMesh = _lines.mesh
 	var wanted: int = LINES_PER_TIER[tier]
 	var speed: float = player.state.velocity.length()
-	if wanted == 0 or speed < 1.0:
+	var steep_bank: bool = _motion.contact and _motion.normal.y < 0.96
+	var aligned := true
+	if camera != null and camera.cam != null and not sides.is_empty() and sides[0].length_squared() > 0.0001:
+		aligned = absf(sides[0].normalized().dot(camera.cam.global_basis.x)) >= 0.78
+	var launching := _launch_boost > 0.0
+	if not launching and (wanted == 0 or speed < 18.0 or _motion.drift > 0.18 or steep_bank or not _motion.contact or not aligned):
+		_streaks.clear()
+		return
+	if wanted == 0:
 		_streaks.clear()
 		return
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(0.98, 1.18) * (1.0 if upper else -1.0)
+		var perp_dist := _rng.randf_range(0.98, 1.16) * (1.0 if upper else -1.0)
 		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.52 + 0.08, "perp": perp_dist,
-			"span": _rng.randf_range(0.10, 0.16), "width": _rng.randf_range(0.020, 0.032), "accent": upper})
+			"span": _rng.randf_range(0.11, 0.17), "width": _rng.randf_range(0.020, 0.032), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
 	var tier_color: Color = SpeedTier.COLORS[tier]
@@ -1317,12 +1332,13 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	var fill_alpha := FlashGuard.alpha(0.95)
 	var max_idx := wake_pts.size() - 1
 	var shards: Array = []
+	var surge_k := smoothstep(14.0, 30.0, speed)
 	for streak in _streaks:
-		streak["u"] = float(streak["u"]) + delta * (1.1 + speed * 0.022)
-		if float(streak["u"]) > 0.68:
-			streak["u"] = _rng.randf_range(0.03, 0.16)
-		var u0 := clampf(float(streak["u"]), 0.02, 0.66)
-		var u1 := clampf(u0 + float(streak["span"]), u0 + 0.09, 0.94)
+		streak["u"] = float(streak["u"]) + delta * (1.2 + speed * 0.026)
+		if float(streak["u"]) > 0.62:
+			streak["u"] = _rng.randf_range(0.02, 0.12)
+		var u0 := clampf(float(streak["u"]), 0.02, 0.60)
+		var u1 := clampf(u0 + float(streak["span"]) * (0.82 + 0.48 * surge_k), u0 + 0.08, 0.94)
 		var p_head := _wake_point(wake_pts, u0, max_idx)
 		var p_tail := _wake_point(wake_pts, u1, max_idx)
 		var seg := p_head - p_tail
@@ -1330,6 +1346,8 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 		if seg_len < 0.25:
 			continue
 		var seg_dir := seg / seg_len
+		if not launching and absf(seg_dir.y) > 0.16:
+			continue
 		var p_mid := p_head.lerp(p_tail, 0.26)
 		var to_eye := eye - p_mid
 		var eye_dist := to_eye.length()
