@@ -627,13 +627,13 @@ func _process(delta: float) -> void:
 	var surge_target := clampf(forward_accel * 0.08, -1.2, 3.0) * rolling * _comfort_scale()
 	_surge_fov = lerpf(_surge_fov, surge_target, 1.0 - exp(-5.5 * delta))
 	var roll_cap := float(feel["roll_cap"])
-	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.68
-	var bank_rate := 8.5
-	# Ignore shallow ripples and lean smoothly into carves and canyon banks.
+	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.88
+	var bank_rate := 11.5
+	# Ignore shallow ripples and lean strongly into carves and canyon banks.
 	var bank_weight := rolling * _comfort_scale()
 	if target.state.grounded:
 		var slope: float = target.state.contact_normal.dot(right)
-		bank -= signf(slope) * pow(absf(slope), 0.72) * roll_cap * 0.94 * bank_weight
+		bank -= signf(slope) * pow(absf(slope), 0.62) * roll_cap * 0.99 * bank_weight
 	else:
 		bank_rate = lerpf(bank_rate, 3.0, bank_weight)
 	_roll = lerpf(_roll, clampf(bank, -roll_cap, roll_cap), 1.0 - exp(-bank_rate * delta))

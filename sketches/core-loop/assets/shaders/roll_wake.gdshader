@@ -45,12 +45,10 @@ void vertex() {
 		vec4(0.0, 0.0, 1.0, 0.0), VIEW_MATRIX * MODEL_MATRIX[3]);
 	particle_z = MODELVIEW_MATRIX[3].z;
 	drift = vec2(seed, seed * 2.0 + age * 0.12);
-	// Bloom slightly behind the birth point so the dark grounded shadow stays crisp.
-	float born = smoothstep(0.05, 0.19, age);
-	float fade = mix(1.0, born, 1.0 - grit) * (1.0 - smoothstep(0.14, 1.0, age)) * smoothstep(1.5, 4.0, length(MODELVIEW_MATRIX[3].xyz));
+	float fade = (1.0 - smoothstep(0.14, 1.0, age)) * smoothstep(1.5, 4.0, length(MODELVIEW_MATRIX[3].xyz));
 	vec3 grain_col = mix(sand.rgb, vec3(1.0, 0.90, 0.66), 0.45 * grit);
-	tint = vec4(grain_col * mix(0.62, 1.22, seed), mix(mix(0.50, 0.74, seed), 1.0, grit) * fade * COLOR.a);
-	tint.a *= mix(1.0, mix(0.50, 0.82, billow), bank);
+	tint = vec4(grain_col * mix(0.60, 1.18, seed), mix(mix(0.54, 0.78, seed), 1.0, grit) * fade * COLOR.a);
+	tint.a *= mix(1.0, mix(0.52, 0.86, billow), bank);
 	if ((hot || spray) && grit > 0.5) {
 		tint.rgb = mix(sand.rgb, spray ? vec3(0.74, 0.97, 1.0) : vec3(1.0, 0.76, 0.23), 1.0 - age);
 	} else if (finish == CLOUD) {
