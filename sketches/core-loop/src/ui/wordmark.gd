@@ -132,13 +132,16 @@ class Sparks extends Control:
 		var iron := Color("071921")
 		var rig := unit * 1.34
 		var pulley := carriage_at()
-		var swing := sin(_clock * 2.4) * 0.072 + sin(_clock * 0.32 + 0.55) * 0.048
+		var swing := sin(_clock * 2.2) * 0.13 + sin(_clock * 0.45 + 0.55) * 0.065
 		draw_set_transform(Vector2.ZERO, 0.0, unit)
 		draw_line(ANCHOR, ANCHOR + CABLE, iron, 5.0, true)
 		draw_line(ANCHOR + Vector2.DOWN * 11.0, ANCHOR + CABLE, iron, 2.0, true)
 		draw_line(pulley - CABLE * 0.08 + Vector2.UP, pulley + CABLE * 0.22 + Vector2.UP, Color("d58c49"), 1.5, true)
 		draw_set_transform((pulley + Vector2(3, 17)) * unit, swing, rig)
 		draw_texture_rect_region(_hoist, Rect2(-80, 0, 160, 112), Rect2(0, 112, 320, 224))
+		var lantern := 0.68 + 0.32 * sin(_clock * 3.1)
+		draw_circle(Vector2(-2, 68), 26.0, Color(1.0, 0.72, 0.26, 0.16 * lantern))
+		draw_circle(Vector2(-2, 68), 11.0, Color(1.0, 0.90, 0.56, 0.38 * lantern))
 		draw_polyline(PackedVector2Array([Vector2(13, 40), Vector2(33, 58), Vector2(38, 78), Vector2(29, 92)]), Color("ffb751"), 2.6, true)
 		draw_arc(Vector2(-4, 72), 22.0, -1.45, 0.15, 14, Color("ffd381"), 2.6, true)
 		draw_set_transform(pulley * unit, CABLE.angle(), rig)
@@ -149,15 +152,15 @@ class Sparks extends Control:
 	func _draw_sunshafts() -> void:
 		var source := Vector2(size.x * 1.02, -size.y * 0.08)
 		for idx in 4:
-			var sway := sin(_clock * (0.28 + idx * 0.09) + idx * 1.7)
-			var spread_deg := 148.0 + idx * 11.5 + sway * 1.4
-			var half_w := deg_to_rad(3.2 + idx * 1.6)
+			var sway := sin(_clock * (0.58 + idx * 0.16) + idx * 1.7)
+			var spread_deg := 148.0 + idx * 11.5 + sway * 2.4
+			var half_w := deg_to_rad(3.4 + idx * 1.7)
 			var ang := deg_to_rad(spread_deg)
 			var reach := size.x * (0.95 + 0.14 * idx)
 			var p1 := source + Vector2.from_angle(ang - half_w) * reach
 			var p2 := source + Vector2.from_angle(ang + half_w) * reach
-			var breathe := 0.72 + 0.28 * sin(_clock * (0.52 + idx * 0.17) + idx * 2.1)
-			var col := Color(1.0, 0.74 - idx * 0.05, 0.36 - idx * 0.04, 0.052 * breathe)
+			var breathe := 0.65 + 0.35 * sin(_clock * (0.85 + idx * 0.25) + idx * 2.1)
+			var col := Color(1.0, 0.74 - idx * 0.05, 0.36 - idx * 0.04, 0.068 * breathe)
 			draw_polygon(PackedVector2Array([source, p1, p2]), PackedColorArray([col, Color(col, 0.0), Color(col, 0.0)]))
 
 	func _draw() -> void:
@@ -168,7 +171,7 @@ class Sparks extends Control:
 			_draw_haul()
 		var streaks := PackedVector2Array()
 		var colors := PackedColorArray()
-		var wind := _clock * 0.24 if _calm else _clock
+		var wind := _clock * 0.46 if _calm else _clock
 		var count := 58 if _calm else 84
 		var glows := PackedColorArray()
 		for index in count:

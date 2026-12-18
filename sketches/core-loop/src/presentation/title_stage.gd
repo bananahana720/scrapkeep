@@ -60,6 +60,10 @@ var _crane: Node3D
 var _crane_yaw := 0.0
 var _motes: MultiMeshInstance3D
 var _mote_data: Array[Dictionary] = []
+var _steam: MultiMeshInstance3D
+var _steam_data: Array[Dictionary] = []
+var _beacons: MultiMeshInstance3D
+var _beacon_data: Array[Dictionary] = []
 var _environment: Environment
 var _clock := 0.0
 var _portrait: Node3D
@@ -335,12 +339,14 @@ func _process(delta: float) -> void:
 		_disc_ink.set_shader_parameter("swell", thump())
 	var live_ambience := not _reduced_motion()
 	if _lamp != null:
-		_lamp.light_energy = WorldLook.TITLE.lamp_energy * (1.0 + (0.14 * sin(_clock * 1.15) if live_ambience else 0.0))
+		_lamp.light_energy = WorldLook.TITLE.lamp_energy * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0))
 	if _crane != null:
-		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.22) * 0.032 if live_ambience else 0.0)
+		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.48) * 0.14 if live_ambience else 0.0)
 	_step_motes(live_ambience)
-	companion.position = COMPANION_AT + Vector3(0.0, sin(_clock * 1.25) * 0.09, 0.0)
-	companion.rotation.y = -0.3 + sin(_clock * 0.35) * 0.08
+	_step_steam(live_ambience)
+	_step_beacons(live_ambience)
+	companion.position = COMPANION_AT + (Vector3(sin(_clock * 0.65) * 0.85, sin(_clock * 1.3) * 0.22, cos(_clock * 0.65) * 0.28) if live_ambience else Vector3.ZERO)
+	companion.rotation.y = -0.3 + (sin(_clock * 0.65) * 0.22 if live_ambience else 0.0)
 
 
 func stage_environment() -> Environment:
@@ -348,7 +354,7 @@ func stage_environment() -> Environment:
 
 
 func frame() -> void:
-	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
+	var drift := Vector3(sin(_clock * 0.42) * 0.18, sin(_clock * 0.56) * 0.08, cos(_clock * 0.42) * 0.12)
 	var rush := push * push
 	var centre := smoothstep(0.0, 0.41, push)
 	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
@@ -365,7 +371,7 @@ func frame() -> void:
 	if shade != null:
 		shade.set_shader_parameter("strength", hero * (1.0 - close_up))
 		shade.set_shader_parameter("focus", Vector2(0.36 * (1.0 - centre), -0.063))
-	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.28, hero)
+	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.85, hero)
 	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
 	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * Vector3(centre, rush, rush))
 	camera.fov = lerpf(39.0, lerpf(COCKPIT_FOV, MATCH_FOV, close_up), hero) + PUSH_FOV * rush
@@ -704,15 +710,9 @@ func _build_deck() -> void:
 		freeze_visual(model)
 
 
-func _build_motes() -> void:
-	var count := 38
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.instance_count = count
+func _soft_disc_mesh(segs := 12) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 12
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
@@ -725,7 +725,17 @@ func _build_motes() -> void:
 		st.set_normal(Vector3.BACK)
 		st.set_color(Color(1.0, 1.0, 1.0, 0.0))
 		st.add_vertex(Vector3(cos(a1) * 0.5, sin(a1) * 0.5, 0.0))
-	multi.mesh = st.commit()
+	return st.commit()
+
+
+func _build_motes() -> void:
+	var disc := _soft_disc_mesh(12)
+	var count := 42
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.instance_count = count
+	multi.mesh = disc
 	_motes = MultiMeshInstance3D.new()
 	_motes.name = "WorkshopMotes"
 	_motes.multimesh = multi
@@ -745,16 +755,92 @@ func _build_motes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4073
 	for i in count:
-		var base := HERO_AT + Vector3(rng.randf_range(-3.6, 2.2), rng.randf_range(-0.6, 2.4), rng.randf_range(-4.5, 1.8))
+		var base := HERO_AT + Vector3(rng.randf_range(-3.6, 2.4), rng.randf_range(-0.6, 2.6), rng.randf_range(-4.5, 1.8))
 		_mote_data.append({
 			"base": base,
-			"speed": rng.randf_range(0.08, 0.24),
-			"sway": rng.randf_range(0.14, 0.42),
+			"speed": rng.randf_range(0.24, 0.54),
+			"sway": rng.randf_range(0.20, 0.52),
 			"phase": rng.randf_range(0.0, TAU),
-			"scale": rng.randf_range(0.028, 0.062),
+			"scale": rng.randf_range(0.036, 0.078),
 			"span": rng.randf_range(1.6, 3.2),
 		})
 	_step_motes(false)
+	_build_steam(disc, rng)
+	_build_beacons(disc, rng)
+
+
+func _build_steam(disc: ArrayMesh, rng: RandomNumberGenerator) -> void:
+	var count := 28
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.instance_count = count
+	multi.mesh = disc
+	_steam = MultiMeshInstance3D.new()
+	_steam.name = "WorkshopSteam"
+	_steam.multimesh = multi
+	_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_steam.material_override = mat
+	stage.add_child(_steam)
+	_steam_data.clear()
+	for i in count:
+		var vent := 0 if i < 10 else (1 if i < 20 else 2)
+		var origin := Vector3(-1.8, -0.3, -2.5) if vent == 0 else (Vector3(2.9, -0.2, -3.2) if vent == 1 else Vector3(-5.8, -0.5, -14.0))
+		origin += Vector3(rng.randf_range(-1.6, 1.6), 0.0, rng.randf_range(-1.4, 1.4))
+		_steam_data.append({
+			"origin": origin,
+			"speed": rng.randf_range(0.85, 1.65),
+			"drift_x": rng.randf_range(-0.35, 0.55),
+			"phase": rng.randf_range(0.0, 1.0),
+			"span": rng.randf_range(3.6, 6.2) if vent < 2 else rng.randf_range(6.5, 10.5),
+			"scale0": rng.randf_range(1.1, 1.7) if vent < 2 else rng.randf_range(2.6, 4.2),
+			"warm": vent != 1,
+		})
+	_step_steam(false)
+
+
+func _build_beacons(disc: ArrayMesh, rng: RandomNumberGenerator) -> void:
+	var count := 7
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.instance_count = count
+	multi.mesh = disc
+	_beacons = MultiMeshInstance3D.new()
+	_beacons.name = "WorkshopBeacons"
+	_beacons.multimesh = multi
+	_beacons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beacons.material_override = mat
+	stage.add_child(_beacons)
+	_beacon_data.clear()
+	for i in count:
+		var dir := 1.0 if i % 2 == 0 else -1.0
+		_beacon_data.append({
+			"y": rng.randf_range(1.8, 8.8),
+			"z": rng.randf_range(-34.0, -16.0),
+			"dir": dir,
+			"speed": rng.randf_range(2.8, 5.8),
+			"phase": rng.randf_range(0.0, 26.0),
+			"scale": rng.randf_range(0.55, 1.05),
+			"amber": i % 3 != 0,
+		})
+	_step_beacons(false)
 
 
 func _step_motes(live: bool) -> void:
@@ -768,12 +854,48 @@ func _step_motes(live: bool) -> void:
 		var span: float = d.span
 		var lift := fmod(float(d.phase) * 0.4 + t * float(d.speed), span)
 		var life := sin((lift / span) * PI)
-		var sway_x := sin(t * 0.55 + float(d.phase)) * float(d.sway)
-		var sway_z := cos(t * 0.41 + float(d.phase) * 1.3) * float(d.sway) * 0.6
+		var sway_x := sin(t * 0.85 + float(d.phase)) * float(d.sway)
+		var sway_z := cos(t * 0.62 + float(d.phase) * 1.3) * float(d.sway) * 0.6
 		var pos := Vector3(d.base) + Vector3(sway_x, lift - span * 0.4, sway_z)
 		var s := float(d.scale) * (0.45 + 0.55 * life)
 		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
-		multi.set_instance_color(i, Color(1.0, 0.80, 0.44, 0.62 * life * open_w))
+		multi.set_instance_color(i, Color(1.0, 0.82, 0.46, 0.78 * life * open_w))
+
+
+func _step_steam(live: bool) -> void:
+	if _steam == null or _steam.multimesh == null:
+		return
+	var multi := _steam.multimesh
+	var t := _clock if live else 0.0
+	var open_w := smoothstep(0.45, 0.98, _pullback / PULLBACK_S)
+	for i in _steam_data.size():
+		var d: Dictionary = _steam_data[i]
+		var age := fmod(float(d.phase) + t * float(d.speed) / float(d.span), 1.0)
+		var env := sin(age * PI)
+		var lift := age * float(d.span)
+		var pos := Vector3(d.origin) + Vector3(float(d.drift_x) * lift + sin(t * 0.7 + float(d.phase) * TAU) * 0.35, lift, 0.0)
+		var s := float(d.scale0) * (0.7 + 0.95 * age)
+		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
+		var tint := Color(0.98, 0.84, 0.66) if bool(d.warm) else Color(0.72, 0.88, 0.89)
+		multi.set_instance_color(i, Color(tint, 0.23 * env * open_w))
+
+
+func _step_beacons(live: bool) -> void:
+	if _beacons == null or _beacons.multimesh == null:
+		return
+	var multi := _beacons.multimesh
+	var t := _clock if live else 0.0
+	var open_w := smoothstep(0.45, 0.98, _pullback / PULLBACK_S)
+	for i in _beacon_data.size():
+		var d: Dictionary = _beacon_data[i]
+		var span := 26.0
+		var x := fmod(float(d.phase) + t * float(d.speed), span) - span * 0.5
+		x *= float(d.dir)
+		var pos := Vector3(x, float(d.y) + sin(t * 1.1 + float(d.phase)) * 0.35, float(d.z))
+		var edge := 1.0 - smoothstep(9.0, 13.0, absf(x))
+		var tint := Color(1.0, 0.72, 0.32) if bool(d.amber) else Color(0.54, 0.94, 0.86)
+		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(d.scale)), pos))
+		multi.set_instance_color(i, Color(tint, 0.55 * edge * open_w))
 
 
 func _build_heroes() -> void:
