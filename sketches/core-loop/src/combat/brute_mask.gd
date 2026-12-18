@@ -233,21 +233,21 @@ func _hoof() -> void:
 
 func _gauntlet() -> void:
 	_piston = true
-	_cast([Vector2(0.92, 0.46), Vector2(1.48, 0.46), Vector2(0.79, -0.38),
-		Vector2(0.43, -0.38)], 0.02, 0.48, STEEL, 0.23, IRON)
+	_cast([Vector2(0.84, 0.46), Vector2(1.38, 0.46), Vector2(0.79, -0.38),
+		Vector2(0.43, -0.38)], -0.02, 0.52, STEEL, 0.23, IRON)
 	_piston = false
-	_cast(_ring(1.16, 0.03, 0.61, 0.47), -0.45, 0.72, IRON, 0.12, STEEL)
-	_cast([Vector2(1.14, 0.58), Vector2(1.45, 0.78), Vector2(1.78, 0.65), Vector2(1.89, 0.17),
-		Vector2(1.77, -0.33), Vector2(1.15, -0.33)], -0.52, 0.97, OXIDE, 0.15, BRASS)
-	_cast([Vector2(1.19, 0.56), Vector2(1.47, 0.79), Vector2(1.81, 0.65),
-		Vector2(1.90, 0.13), Vector2(1.75, -0.08), Vector2(1.18, 0.05)], -0.14, 0.07, IRON)
-	_cast([Vector2(1.12, -0.04), Vector2(1.80, -0.04), Vector2(1.77, -0.5), Vector2(1.63, -0.6),
-		Vector2(1.22, -0.6), Vector2(1.10, -0.51)], -0.43, 1.06, RUBBER, 0.18, STEEL)
-	_cast(_ring(1.50, 0.22, 0.267, 0.27, 6), 0.91, 1.08, IRON, 0.15, RIM)
-	_cast(_ring(1.50, 0.22, 0.15, 0.15, 6), 1.04, 1.14, BRASS, 0.28, OCHRE)
-	for offset in [1.31, 1.53]:
+	_cast(_ring(1.02, 0.03, 0.64, 0.48), -0.49, 0.72, IRON, 0.12, STEEL)
+	_cast([Vector2(0.96, 0.58), Vector2(1.27, 0.78), Vector2(1.60, 0.65), Vector2(1.71, 0.17),
+		Vector2(1.59, -0.33), Vector2(0.97, -0.33)], -0.62, 0.87, OXIDE, 0.15, BRASS)
+	_cast([Vector2(1.01, 0.56), Vector2(1.29, 0.79), Vector2(1.63, 0.65),
+		Vector2(1.72, 0.13), Vector2(1.57, -0.08), Vector2(1.00, 0.05)], -0.24, -0.03, IRON)
+	_cast([Vector2(0.94, -0.04), Vector2(1.62, -0.04), Vector2(1.59, -0.5), Vector2(1.45, -0.6),
+		Vector2(1.04, -0.6), Vector2(0.92, -0.51)], -0.53, 0.96, RUBBER, 0.18, STEEL)
+	_cast(_ring(1.32, 0.22, 0.267, 0.27, 6), 0.81, 0.98, IRON, 0.15, RIM)
+	_cast(_ring(1.32, 0.22, 0.15, 0.15, 6), 0.94, 1.04, BRASS, 0.28, OCHRE)
+	for offset in [1.13, 1.35]:
 		_cast([Vector2(offset, -0.1), Vector2(offset + 0.14, -0.1), Vector2(offset + 0.02, -0.5),
-			Vector2(offset - 0.12, -0.5)], 1.04, 1.08, BONE)
+			Vector2(offset - 0.12, -0.5)], 0.94, 0.98, BONE)
 
 
 func _bind(joint: int, weight := 1.0) -> void:

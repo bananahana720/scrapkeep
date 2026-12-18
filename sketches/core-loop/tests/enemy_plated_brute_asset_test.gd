@@ -17,7 +17,7 @@ const LIVE_CEILING_D := 3
 # Plate group share of the 1,200 T ceiling: 416 T with the six trim strips (12 T each) that carry the amber cue.
 const PLATE_T := 1300  # polished plates (bevelled, unsmoothed); was 450
 const CREW_R := 0.8
-const PLATE_REACH := 2.2
+const PLATE_REACH := 1.95
 const Y_BOTTOM := -1.1
 const BASE_CONSTS := {
 	"PLATING_SCALE": 0.6, "SLAM_RADIUS": 6.0, "SLAM_RANGE": 6.5, "SLAM_DAMAGE": 12.0, "SLAM_SHOVE": 9.0, "HP": 110.0,
