@@ -19,49 +19,44 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-brindle-p3-s4402.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-brindle-p3-s4402.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack3/stretched/anthem_brindle_heavier.wav",
-   "bpm_before": 160.05,
-   "bpm_after": 160.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_brindle_heavier/drums.wav",
-     "sha256": "c764fc53459302e7912418e7a43e63e3e4b912b943aea31bd0ae5f21b01ee653"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_brindle_heavier/bass.wav",
-     "sha256": "68348614b5a9117cb97d3c1aa18c565299290f0993d43e8883d737c100035a91"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_brindle_heavier/other.wav",
-     "sha256": "0e43a5807f464956c62e08cb95c087dd1064d106c877b66c55404dedec27bead"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack3/stems/htdemucs/anthem_brindle_heavier/vocals.wav",
-     "sha256": "b7b4d3237f62b9a1b04fc3b52b95091d18782b4b30f4ef6ef31fbb394f09a16a"
-    }
+   "take": "brindle_p3",
+   "seed": 105,
+   "score_sha256": "de6b06d3d887f736f519b3a517af8bcec455c1da489bfd7481f87b0002c86937",
+   "render_sha256": "9b2a65ba1f12e717f67193c37692c9eb104562e947c05ba0d6bd3ae8e01ebedc",
+   "bar1_sample": 0,
+   "tempo_read": 160.0574,
+   "tempo_fit": {
+    "method": "resample",
+    "ratio": 0.99993197,
+    "pitch_shift_cents": -0.12
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "3d2cc9a0a573a0be7f5ed9f7ab65c28b044b5f3d73d47092ef4de84552622470",
+    "bass": "3c42af754d2545bb2a750eecf440ce34b52e564646ed9fef1b4492749baf4d5a",
+    "other": "469a44c5c85af0c9f1dc79b41b60d87f9efa7e1f600bf1c0b288da0ce68b5865"
+   },
+   "note": "bars 1 to 4 are a written build played once; the clip loops bars 5 to 20"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "anthem-brindle-heavier",
-   "source_start": 264608,
-   "take_start": 264608,
+   "take": "brindle_p3",
+   "source_start": 17,
+   "take_start": 17,
    "bpm": 160,
    "beat": 16538,
    "bar": 66152,
    "beats_per_bar": 4,
-   "bars": 16,
+   "bars": 20,
    "entry": 4096,
-   "exit": 1062528,
+   "exit": 1327136,
    "loop": true,
-   "loop_offset": 4096,
-   "loop_to_bar": 1,
-   "sample_count": 1062528,
+   "loop_offset": 268704,
+   "loop_to_bar": 5,
+   "sample_count": 1327136,
    "key": "D",
    "key_offset": 0,
    "files": {
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 1.2,
+ "timing_verified": true,
+ "gain_db": -0.2,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.7,
+  "true_peak": -4.3,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

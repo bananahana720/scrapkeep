@@ -1196,6 +1196,12 @@ test("nodeTestsForPaths: a music checker or sound designer, its test, its files 
     ["scripts/music-checks.test.mjs"],
   );
   assert.deepEqual(nodeTestsForPaths(["tools/ace/package_music.py"]), []);
+  for (const file of [
+    "tools/ace/package_phase_tracks.py",
+    "tools/ace/maker_mark.py",
+    "tools/ace/package_mark_test.py",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/music-checks.test.mjs"], file);
 });
 
 test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault check, other sketch paths do not", () => {
@@ -1976,4 +1982,21 @@ test("PATH_RULES run the radio take grid test when a take's manifest changes", (
   assert.equal(picked.get("tests/radio_take_grid_test.gd")?.tier, 0);
   const other = selectTests(index, ["assets/music_ace/brindle/manifest.json"]).picked;
   assert.equal(other.has("tests/radio_take_grid_test.gd"), false);
+});
+
+test("PATH_RULES run the pack mark and pack track tests when any pack's manifest changes", () => {
+  const tests = ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"];
+  const index = files({
+    "assets/music_ace/anthem_brindle/manifest.json": "",
+    "assets/music_ace/take_propeller_chop/manifest.json": "",
+    "assets/music_ace/STEMS.sha256": "",
+    ...Object.fromEntries(tests.map((file) => [file, ""])),
+  });
+  for (const changed of [
+    "assets/music_ace/anthem_brindle/manifest.json",
+    "assets/music_ace/take_propeller_chop/manifest.json",
+  ])
+    for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
+  const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
+  for (const file of tests) assert.equal(other.has(file), false);
 });

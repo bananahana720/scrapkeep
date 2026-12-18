@@ -8,6 +8,13 @@ extends RefCounted
 
 const Game := preload("res://src/game.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const Radio := preload("res://src/core/radio.gd")
+
+# A fixture with a marked pack (music_credit_test's), and a record from it.
+const CREDIT_PACKS := "res://tests/fixtures/music_credit/marked"
+const CREDITED := "brindle-p2-furnace"
+const ARROWS := {"ui_up": KEY_UP, "ui_down": KEY_DOWN, "ui_left": KEY_LEFT, "ui_right": KEY_RIGHT}
 
 var game
 var screens
@@ -111,24 +118,7 @@ func visit(check: Callable) -> int:
 		await _settle()
 		count += await _emit(check, state, screens, screens._state == state)
 
-	# Moss's jukebox and the radio, opened from the camp page as J and the radio button do.
-	screens._on_flow_changed("title")
-	await _frames(2)
-	screens._camp.visible = true
-	screens._camp.refresh(game)
-	screens.toggle_jukebox()
-	await _frames(3)
-	count += await _emit(check, "jukebox", screens, screens._jukebox.visible)
-	screens.toggle_jukebox()
-	if game.get("radio_deck") != null:
-		screens.toggle_radio()
-		await _frames(3)
-		count += await _emit(check, "radio", screens, screens._radio.visible)
-		screens.toggle_radio()
-	else:
-		uncovered.append("radio (no radio deck on this Game)")
-	screens._on_flow_changed("title")
-	await _frames(2)
+	count += await _music_pages(check, false)
 
 	# The pause menu and its settings pages (the same pages as the title's, in the pause host).
 	game.flow.show_title()
@@ -148,6 +138,75 @@ func visit(check: Callable) -> int:
 	menu.close()
 	await _frames(1)
 	return count
+
+
+# Help, the jukebox and the radio page with a marked pack on disk, so each shows its music credit:
+# the marked record is found, on the jukebox's deck and on the air on the radio, so the credit stays
+# up wherever focus goes. check.call(name, scope, showing) as visit() does; `showing` also needs the
+# credit up. Leaves the record found and the marks off.
+func visit_music_credit(check: Callable) -> int:
+	MusicCredit.reset_for_tests()
+	MusicCredit.pack_root = CREDIT_PACKS
+	game.ctx.profile.hear_tune(CREDITED)
+	game.flow.show_title()
+	await _frames(2)
+	screens.toggle_help()
+	await _frames(2)
+	var count: int = await _emit(check, "help with the music credit", screens, screens.help_open() and credit_link(screens) != null)
+	screens.toggle_help()
+	await _frames(1)
+	count += await _music_pages(check, true)
+	MusicCredit.reset_for_tests()
+	return count
+
+
+# Moss's jukebox and the radio, opened from the camp page as J and the radio button do. With
+# `credited`, the marked record is on the deck, on the air and in focus, and each page must show
+# its credit link.
+func _music_pages(check: Callable, credited: bool) -> int:
+	var count := 0
+	var suffix := " with the music credit" if credited else ""
+	screens._on_flow_changed("title")
+	await _frames(2)
+	screens._camp.visible = true
+	screens._camp.refresh(game)
+	screens.toggle_jukebox()
+	await _frames(3)
+	var jukebox = screens.jukebox_page()
+	if credited:
+		jukebox.refresh(game.ctx.profile, CREDITED)
+		jukebox.sleeve(CREDITED).grab_focus()
+		await _frames(1)
+	count += await _emit(check, "jukebox" + suffix, screens, jukebox.visible and (not credited or credit_link(jukebox) != null))
+	screens.toggle_jukebox()
+	if game.get("radio_deck") != null:
+		if credited:
+			var radio = game.radio_deck.radio
+			radio.add_to(0, CREDITED)
+			radio.mixtape = 0
+			radio.station = Radio.MIXTAPE
+			radio.track = CREDITED
+		screens.toggle_radio()
+		await _frames(3)
+		var page = screens.radio_page()
+		if credited:
+			page.crate_row(CREDITED).grab_focus()
+			await _frames(1)
+		count += await _emit(check, "radio" + suffix, screens, page.visible and (not credited or credit_link(page) != null))
+		screens.toggle_radio()
+	elif not credited:
+		uncovered.append("radio (no radio deck on this Game)")
+	screens._on_flow_changed("title")
+	await _frames(2)
+	return count
+
+
+# The music credit link showing under `scope`, or null.
+static func credit_link(scope: Node) -> Control:
+	for link in scope.find_children("CreditLink", "", true, false):
+		if (link as Control).is_visible_in_tree():
+			return link
+	return null
 
 
 func open_enemy_picker() -> Control:
@@ -192,9 +251,26 @@ func push(action: String) -> void:
 		Input.flush_buffered_events()
 
 
+# One arrow key, pressed then released, through the same path with the game reading keys as it does
+# in play (test_mode off for the press), so a page that swallows the key keeps focus where it was.
+func press_arrow(action: String) -> void:
+	var was: bool = game.test_mode
+	game.test_mode = false
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = ARROWS[action]
+		event.physical_keycode = ARROWS[action]
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	game.test_mode = was
+
+
 # Controls in `all` that the stick never takes focus to when `start` has focus and every control
-# reached is pushed up, down, left and right in turn. Returns the names.
-func unreached(start: Control, all: Array) -> Array:
+# reached is pushed up, down, left and right in turn. Returns the names. `send` replaces the stick
+# push, as press_arrow does for the arrow keys.
+func unreached(start: Control, all: Array, send := Callable()) -> Array:
+	var move := send if send.is_valid() else push
 	var seen := {start: true}
 	var queue := [start]
 	while not queue.is_empty():
@@ -203,7 +279,7 @@ func unreached(start: Control, all: Array) -> Array:
 			if not is_instance_valid(at) or not at.is_visible_in_tree():
 				break
 			at.grab_focus()
-			push(action)
+			move.call(action)
 			var now = tree.root.gui_get_focus_owner()
 			if now != null and all.has(now) and not seen.has(now):
 				seen[now] = true

@@ -143,6 +143,11 @@ export const PATH_RULES = [
     tests: ["tests/radio_take_grid_test.gd"],
   },
   {
+    name: "music pack manifests",
+    match: /^assets\/music_ace\/[^/]+\/manifest\.json$/,
+    tests: ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"],
+  },
+  {
     name: "momentum and contact",
     match: /^src\/(?:movement|combat)\//,
     tests: [
@@ -173,7 +178,7 @@ export const NODE_PATH_RULES = [
   {
     name: "music checks",
     match:
-      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check|pack_grid|recut_real_bars|cut_layers|package_phase_tracks|cut_stingers|spillway_stingers))(_test)?\.py$|^tools\/ace\/package_core_packs\.py$|^assets\/audio\/stingers\//,
+      /^(design-v3\/score\/(check_mix|check_score|themes)|tools\/ace\/(grid_check|key_check|pack_grid|recut_real_bars|cut_layers|package_phase_tracks|package_mark|maker_mark|cut_stingers|spillway_stingers))(_test)?\.py$|^tools\/ace\/package_core_packs\.py$|^assets\/audio\/stingers\//,
     tests: ["scripts/music-checks.test.mjs"],
   },
 ];

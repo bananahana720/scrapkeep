@@ -4,6 +4,8 @@
 
 See [AGENTS.md](AGENTS.md) for domain judgment rules and verification guidelines.
 
+Some of the game's music is made with [ACE Music](https://acemusic.ai) (acemusic.ai). Its notice is in [sketches/core-loop/NOTICE](sketches/core-loop/NOTICE).
+
 ## Commands
 
 ```bash

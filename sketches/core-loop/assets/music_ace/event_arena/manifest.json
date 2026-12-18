@@ -19,38 +19,33 @@
  "silent_db": -80.0,
  "sources": {
   "main": {
-   "take": "anthem-arena-s4203.wav",
-   "source": "/home/andrew/Music/Scrapkeep-sound-direction/sound-bible-2026-10-16/gapfill/anthem-arena-s4203.wav",
-   "stretched": "/home/andrew/scratch/w18/anthem-pack2/stretched/event_arena.wav",
-   "bpm_before": 145.01,
-   "bpm_after": 145.0,
-   "stems": {
-    "drums": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_arena/drums.wav",
-     "sha256": "618d286c91de180898855d04330987a86ac29a3fd22a26065c24578722efcc88"
-    },
-    "bass": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_arena/bass.wav",
-     "sha256": "c0c27e1e53f19a721b5eaf9e9df2bb29901484d01105496b745ae95f3d8e7ef0"
-    },
-    "other": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_arena/other.wav",
-     "sha256": "4a1bd810ac00c4d1712a3ba1f5954d3b0407ceb1e0181ff9016dcf74776013ac"
-    },
-    "vocals": {
-     "path": "/home/andrew/scratch/w18/anthem-pack2/stems/htdemucs/event_arena/vocals.wav",
-     "sha256": "5e6f2a0f1d99cac5505f7d932521897df88856f0e9b526a34fc804261fa1379d"
-    }
+   "take": "arena_v1",
+   "seed": 105,
+   "score_sha256": "62cdbdf664d1fb2edb5febf0f25b82c5007fd04f646c517b66837903be05980b",
+   "render_sha256": "dc0927abeff1e32583100194397d1945fc405d497e3b5fce76bc5d8596699197",
+   "bar1_sample": 12628,
+   "tempo_read": 145.002,
+   "tempo_fit": {
+    "method": "none",
+    "ratio": 1.0,
+    "pitch_shift_cents": 0.0
    },
-   "note": "htdemucs; vocals summed into other"
+   "timing": "bar1 aligned on stretched take (guide-chroma + onset phase)",
+   "split": "htdemucs, vocals folded into other",
+   "stems": {
+    "drums": "0257960445583fd78a3e4254ca7646b3d0ddde5c63d921f6ff8674b6a8a68324",
+    "bass": "16ad7458f7528a305f62b01adf0e8c3063b474131f8f27d63c129bdccd25959e",
+    "other": "8e0e777a8d69b3e9cf2b1db896edf25ae7114f1172000b62a0c612f8b9e6b1a2"
+   },
+   "note": "no build; the clip loops all 16 bars"
   }
  },
  "clips": {
   "main": {
    "parent": "single",
-   "take": "event-arena",
-   "source_start": 310144,
-   "take_start": 310144,
+   "take": "arena_v1",
+   "source_start": 304600,
+   "take_start": 304600,
    "bpm": 145,
    "beat": 18248,
    "bar": 72992,
@@ -182,11 +177,12 @@
  "breath_default": "hard",
  "cuts": "measured-beat-phase",
  "whole": false,
- "timing_verified": false,
- "gain_db": 0.2,
+ "timing_verified": true,
+ "gain_db": -1.1,
  "measured": {
   "lufs": -16.0,
-  "true_peak": -1.2,
+  "true_peak": -2.6,
   "note": "summed stems before Ogg encode"
- }
+ },
+ "made_with": "ace-music-v1-flash"
 }

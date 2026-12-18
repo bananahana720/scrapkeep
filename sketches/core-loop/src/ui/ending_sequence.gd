@@ -18,6 +18,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
 
 const WORLD_SECONDS := 12.0
 const ESTABLISH_SECONDS := 2.0
@@ -35,6 +36,7 @@ const CRATER_ROW := {"id": "row_crater_ending", "element": "crater_bowl", "recip
 const CRATER_CAM_FROM := Vector3(-160.0, 240.0, -300.0)
 const CRATER_CAM_TO := Vector3(-40.0, 95.0, -215.0)
 const CRATER_LOOK := Vector3(0.0, -20.0, 0.0)
+const MUSIC_HEAD := "\n\nMusic\n"
 const CREDITS := "SCRAPKEEP\n\nCreator and director\nAndrew\n\nMade with\nGodot and Blender\n\nMusic\nACE-Step\n\nAI collaborators\nClaude and Codex\n\nThank you for bringing the crew home."
 
 var active := false
@@ -110,7 +112,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 		skip_hint.setup(PRELUDE_HINT)
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
-	_credits_source = credits_text(lap) if not lap.is_empty() else CREDITS
+	_credits_source = credits_text(lap)
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
 	if not lap.is_empty():
@@ -236,11 +238,23 @@ func _build_view() -> void:
 	_cut = _backing(0.0, 1.0, Color(Palette.CHARCOAL, 0.0))
 
 
-static func credits_text(stats: Dictionary) -> String:
+static func credits_text(stats := {}) -> String:
+	return compose_credits(stats, MusicCredit.roll_lines())
+
+
+# The credits with one line per music tool whose credit a shipped pack asks for, set under the
+# Music heading, and the victory-lap block when the lap ran.
+static func compose_credits(stats: Dictionary, music: PackedStringArray) -> String:
+	var text := CREDITS
+	if not music.is_empty():
+		var at := text.find("\n\n", text.find(MUSIC_HEAD) + MUSIC_HEAD.length())
+		text = text.substr(0, at) + "\n" + "\n".join(music) + text.substr(at)
+	if stats.is_empty():
+		return text
 	var block := "Victory lap\nTop speed %d m/s · Best air %.1f s · Rim laps %d" % [int(stats.get("top_speed", 0.0)),
 		float(stats.get("best_air", 0.0)), int(stats.get("rim_laps", 0))]
-	var thanks := CREDITS.rfind("\n\n")
-	return CREDITS.substr(0, thanks) + "\n\n" + block + CREDITS.substr(thanks)
+	var thanks := text.rfind("\n\n")
+	return text.substr(0, thanks) + "\n\n" + block + text.substr(thanks)
 
 
 func letterbox_bars() -> Array:

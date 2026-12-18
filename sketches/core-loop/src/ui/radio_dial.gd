@@ -20,6 +20,7 @@ const BLURB_LINES := 2
 const NAME_Y := 60.0
 const BLURB_Y := 80.0
 const MARGIN := 18.0
+const CREDIT_GAP := 12.0
 const SWELL := 2.6
 const STAMP := 0.5
 const WORD := "KSSHT!"
@@ -80,30 +81,10 @@ func drawn_marks() -> bool:
 
 func contrast_words() -> PackedStringArray:
 	var out := PackedStringArray()
-	if not visible or not says() or _read.is_empty():
+	if not visible:
 		return out
-	var line_w := size.x - 46.0 - 28.0 - 18.0
-	if line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
-		var pin_w := UiFonts.width("PIN", UiTokens.CAPTION) + 8.0 if _read.get("pinned", false) else 0.0
-		var call := fit(String(_read.get("call", "")), line_w - pin_w, UiTokens.BODY)
-		if call != "":
-			out.append(call)
-		var dial_x := 46.0 + UiFonts.width(call, UiTokens.BODY) + 8.0
-		var dial_words := fit(String(_read.get("dial", "")), 46.0 + line_w - pin_w - dial_x, UiTokens.CAPTION)
-		if dial_words != "":
-			out.append(dial_words)
-		var line := fit(String(_read.get("line", "")), line_w, UiTokens.CAPTION)
-		if line != "":
-			out.append(line)
-		if pin_w > 0.0:
-			out.append("PIN")
-	if swollen() and size.y > 70.0:
-		var name_text := fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY)
-		if name_text != "":
-			out.append(name_text)
-		var blurb := String(RadioTakes.station(String(_read.get("station", ""))).get("blurb", ""))
-		if blurb != "":
-			out.append(blurb)
+	for text in drawn_texts():
+		out.append(text["text"])
 	if teaching():
 		for row in TEACH_KEYS:
 			out.append_array(Keycap.words(Glyphs.of_action(String(row[0]), String(row[1]))))
@@ -114,27 +95,15 @@ func contrast_words() -> PackedStringArray:
 
 func word_colors() -> Array[Color]:
 	var out: Array[Color] = []
-	if not visible or not says() or _read.is_empty():
+	if not visible:
 		return out
 	var append_unique := func(c: Color) -> void:
 		var solid := Color(c, 1.0)
 		if not out.any(func(x: Color): return x.is_equal_approx(solid)):
 			out.append(solid)
-	var color := tint(String(_read.get("color", "")))
-	var off: bool = _read.get("off", false)
-	var edge := Palette.SLATE if off else color
-	var line_w := size.x - 46.0 - 28.0 - 18.0
-	if line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
-		append_unique.call(edge)
-		append_unique.call(Palette.CHARCOAL.lerp(Palette.SAND, UiTokens.QUIET_ALPHA))
-		if not off:
-			append_unique.call(Palette.SAND)
-		if _read.get("pinned", false):
-			append_unique.call(Palette.BRASS)
-	if swollen() and size.y > 70.0:
-		var a := clampf(_swell / 0.4, 0.0, 1.0)
-		append_unique.call(Palette.CHARCOAL.lerp(color, a))
-		append_unique.call(Palette.CHARCOAL.lerp(Palette.SAND, 0.75 * a))
+	for text in drawn_texts():
+		var c: Color = text["color"]
+		append_unique.call(Palette.CHARCOAL.lerp(Color(c, 1.0), c.a))
 	if teaching():
 		var a := clampf(_teach / 0.5, 0.0, 1.0)
 		append_unique.call(UiTokens.INK.lerp(Palette.SAND, a))
@@ -144,10 +113,70 @@ func word_colors() -> Array[Color]:
 	return out
 
 
-func target_size() -> Vector2:
+# Every word the chip draws: its baseline start ("at"), size ("px"), colour and, for the blurb,
+# its wrap width and line cap ("wrap", "lines"). _draw(), contrast_words() and word_colors()
+# all read this one list. A credit sits on the second row, by the meter, so the chip never grows
+# taller for it; a swollen row draws only once the plate has grown to hold it.
+func drawn_texts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _read.is_empty():
+		return out
+	var color := tint(String(_read.get("color", "")))
+	var off: bool = _read.get("off", false)
+	var credit := credit_shown()
+	var credit_w := UiFonts.width(credit, UiTokens.CAPTION) if credit != "" else 0.0
+	var line_w := size.x - 46.0 - 28.0 - 18.0
+	if says() and line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
+		var pin_w := UiFonts.width("PIN", UiTokens.CAPTION) + 8.0 if _read.get("pinned", false) else 0.0
+		var call := fit(String(_read.get("call", "")), line_w - pin_w, UiTokens.BODY)
+		_text(out, call, Vector2(46.0, 21.0), UiTokens.BODY, Palette.SLATE if off else color)
+		var dial_x := 46.0 + UiFonts.width(call, UiTokens.BODY) + 8.0
+		_text(out, fit(String(_read.get("dial", "")), 46.0 + line_w - pin_w - dial_x, UiTokens.CAPTION), Vector2(dial_x, 21.0), UiTokens.CAPTION, UiTokens.quiet())
+		var room := line_w - (credit_w + CREDIT_GAP if credit != "" else 0.0)
+		_text(out, fit(String(_read.get("line", "")), room, UiTokens.CAPTION), Vector2(46.0, 39.0), UiTokens.CAPTION, UiTokens.quiet() if off else Palette.SAND)
+		if pin_w > 0.0:
+			_text(out, "PIN", Vector2(46.0 + line_w - pin_w + 8.0, 21.0), UiTokens.CAPTION, Palette.BRASS)
+	_text(out, credit, Vector2(size.x - 28.0 - 18.0 - credit_w, 39.0), UiTokens.CAPTION, Palette.SAND)
 	if swollen():
-		return SWOLLEN
-	return CHIP if says() else FOLDED
+		var font := UiFonts.bold()
+		var a := clampf(_swell / 0.4, 0.0, 1.0)
+		if size.y >= NAME_Y + font.get_descent(UiTokens.BODY):
+			_text(out, fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY), Vector2(12.0, NAME_Y), UiTokens.BODY, Color(color, a))
+		var blurb := String(RadioTakes.station(String(_read.get("station", ""))).get("blurb", ""))
+		var wrap := size.x - 24.0
+		var foot := BLURB_Y - font.get_ascent(UiTokens.CAPTION) + font.get_multiline_string_size(blurb, HORIZONTAL_ALIGNMENT_LEFT, wrap, UiTokens.CAPTION, BLURB_LINES).y
+		if blurb != "" and size.y >= foot:
+			out.append({"text": blurb, "at": Vector2(12.0, BLURB_Y), "px": UiTokens.CAPTION, "color": Color(Palette.SAND, 0.75 * a), "wrap": wrap, "lines": BLURB_LINES})
+	return out
+
+
+static func _text(out: Array[Dictionary], text: String, at: Vector2, px: int, color: Color) -> void:
+	if text != "":
+		out.append({"text": text, "at": at, "px": px, "color": color})
+
+
+func target_size() -> Vector2:
+	var base := SWOLLEN if swollen() else (CHIP if says() else FOLDED)
+	var credit := String(_read.get("credit", ""))
+	if credit == "":
+		return base
+	var words := UiFonts.width(String(_read.get("line", "")), UiTokens.CAPTION) + CREDIT_GAP if says() else 0.0
+	return Vector2(maxf(base.x, words + credit_width(credit)), base.y)
+
+
+# The chip width that holds a credit whole between the knob and the meter.
+static func credit_width(credit: String) -> float:
+	return 46.0 + UiFonts.width(credit, UiTokens.CAPTION) + 28.0 + 18.0
+
+
+# A credited track on the air keeps its credit on the chip's second row, between the knob and
+# the meter, whether the chip is folded, speaking or swollen. It shows once the chip is wide
+# enough to hold it whole.
+func credit_shown() -> String:
+	var credit := String(_read.get("credit", ""))
+	if not visible or credit == "" or size.x + 0.5 < credit_width(credit):
+		return ""
+	return credit
 
 
 static func fit(text: String, width: float, font_size: int) -> String:
@@ -210,6 +239,8 @@ func _process(delta: float) -> void:
 	_dial_accum += delta
 	if _dial_accum < 0.05 and not _last_draw_sig.is_empty():
 		return
+	# The chip eases by the time since its last step, so it settles at the same pace at any clock.
+	var step := _dial_accum
 	_dial_accum = 0.0
 	_read = deck.reading()
 	var said := "%s|%s|%s" % [_read.get("call", ""), _read.get("dial", ""), _read.get("line", "")]
@@ -226,11 +257,14 @@ func _process(delta: float) -> void:
 			var beat: int = maxi(1, engine.beat_len())
 			want *= 0.75 + 0.25 * (1.0 - float(engine.clock % beat) / beat)
 		_bars[i] = move_toward(_bars[i], want, delta * 6.0)
-	size = size.lerp(target_size(), clampf(delta * 12.0, 0.0, 1.0))
+	var want := target_size()
+	size = size.lerp(want, clampf(step * 4.0, 0.0, 1.0))
+	if size.distance_to(want) < 0.5:
+		size = want
 	var screen := get_viewport().get_visible_rect().size
 	var top := ScreenRegions.rect("top", screen)
 	position = Vector2(screen.x - size.x - MARGIN, top.position.y + 12.0)
-	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")),
+	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")), String(_read.get("credit", "")),
 		bool(_read.get("off", false)), bool(_read.get("pinned", false)),
 		says(), _swell > 0.0, _stamp > 0.0, _teach > 0.0, size.round(), position.round(),
 		roundi(_bars[0] * 32.0), roundi(_bars[1] * 32.0), roundi(_bars[2] * 32.0), roundi(_bars[3] * 32.0)]
@@ -255,30 +289,17 @@ func _draw() -> void:
 	var at := float(maxi(0, stops.find(_read.get("station", ""))))
 	var angle := lerpf(deg_to_rad(140.0), deg_to_rad(400.0), at / maxf(1.0, stops.size() - 1.0))
 	draw_line(knob, knob + Vector2(cos(angle), sin(angle)) * 11.0, Palette.SAND if not off else Palette.SLATE, 2.5)
-	var font := UiFonts.bold()
-	var x := 46.0
 	var meter_w := 4.0 * 7.0
-	var line_w := size.x - x - meter_w - 18.0
-	if says() and line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
-		var pin_w := UiFonts.width("PIN", UiTokens.CAPTION) + 8.0 if _read.get("pinned", false) else 0.0
-		var call := fit(String(_read.get("call", "")), line_w - pin_w, UiTokens.BODY)
-		draw_string(font, Vector2(x, 21.0), call, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, edge)
-		var dial_x := x + UiFonts.width(call, UiTokens.BODY) + 8.0
-		var dial_words := fit(String(_read.get("dial", "")), x + line_w - pin_w - dial_x, UiTokens.CAPTION)
-		if dial_words != "":
-			draw_string(font, Vector2(dial_x, 21.0), dial_words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, UiTokens.quiet())
-		draw_string(font, Vector2(x, 39.0), fit(String(_read.get("line", "")), line_w, UiTokens.CAPTION), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, UiTokens.quiet() if off else Palette.SAND)
-		if pin_w > 0.0:
-			draw_string(font, Vector2(x + line_w - pin_w + 8.0, 21.0), "PIN", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, Palette.BRASS)
 	for i in LAYERS:
 		var h := 4.0 + _bars[i] * 26.0
 		var bx := size.x - meter_w - 10.0 + i * 7.0
 		draw_rect(Rect2(bx, 40.0 - h, 5.0, h), Color(color, 0.35 + 0.65 * _bars[i]) if not off else Color(Palette.SLATE, 0.4))
-	if swollen() and size.y > 70.0:
-		var a := clampf(_swell / 0.4, 0.0, 1.0)
-		draw_string(font, Vector2(12.0, NAME_Y), fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY), HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, Color(color, a))
-		var blurb := String(RadioTakes.station(String(_read.get("station", ""))).get("blurb", ""))
-		draw_multiline_string(font, Vector2(12.0, BLURB_Y), blurb, HORIZONTAL_ALIGNMENT_LEFT, size.x - 24.0, UiTokens.CAPTION, BLURB_LINES, Color(Palette.SAND, 0.75 * a))
+	var font := UiFonts.bold()
+	for text in drawn_texts():
+		if text.has("wrap"):
+			draw_multiline_string(font, text["at"], text["text"], HORIZONTAL_ALIGNMENT_LEFT, text["wrap"], text["px"], text["lines"], text["color"])
+		else:
+			draw_string(font, text["at"], text["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, text["px"], text["color"])
 	if teaching():
 		_draw_keys(color)
 	if _stamp > 0.0:

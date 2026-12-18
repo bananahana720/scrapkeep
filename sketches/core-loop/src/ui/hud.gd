@@ -831,6 +831,20 @@ func _corner_swollen() -> bool:
 	return _corner_chip != null and _corner_chip.visible and _corner_chip.has_method("swollen") and _corner_chip.swollen()
 
 
+# The chip is at rest: not swollen, and not still easing toward its size.
+func _corner_settled() -> bool:
+	if _corner_swollen():
+		return false
+	if _corner_chip == null or not _corner_chip.visible or not _corner_chip.has_method("target_size"):
+		return true
+	return _corner_chip.size.is_equal_approx(_corner_chip.target_size())
+
+
+# Whether a card of this height fits under the chip and still ends inside the top band.
+func _card_room(height: float) -> bool:
+	return _corner_under(_corner_chip, ACH_TOP) + height <= ScreenRegions.rect("top", _screen_size()).end.y
+
+
 func _corner_under(above: Control, top: float) -> float:
 	if above == null or not above.visible:
 		return top
@@ -880,8 +894,8 @@ func _on_story_chapter_punched(cast_id: String, num: int, ch_id: String) -> void
 	_raise_card("%s\nChapter %d punched" % [title, num], false)
 
 
-func tune_found(tune_name: String) -> void:
-	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name, true)
+func tune_found(tune_name: String, credit := "") -> void:
+	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name + _credit_tail(credit), true)
 
 
 func tune_waiting() -> Array[String]:
@@ -914,10 +928,15 @@ func _free_slot(key: String) -> void:
 	_busy.done(key)
 
 
-func take_found(take_name: String, station_name: String, tier := "take") -> void:
-	var text := "%s\nOn the radio at %s" % [take_name, station_name]
+func take_found(take_name: String, station_name: String, tier := "take", credit := "") -> void:
+	var text := "%s\nOn the radio at %s" % [take_name, station_name] + _credit_tail(credit)
 	_take_tiers[text] = tier
 	_raise_card(text, true)
+
+
+# A card stays two lines: its credit rides on the second, so the card fits under the chip.
+static func _credit_tail(credit: String) -> String:
+	return "" if credit == "" else ". " + credit
 
 
 static func card_mark(tune: bool, tier := "") -> Dictionary:
@@ -964,12 +983,12 @@ func _step_ach(delta: float) -> void:
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
 		_busy.ready(head)
-	if _ach_entry.is_empty() and head != "" and not _corner_swollen() and not game.opening.waits("plate") and not _reading() \
+	if _ach_entry.is_empty() and head != "" and _corner_settled() and not game.opening.waits("plate") and not _reading() \
 			and _busy.may_show(head):
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
-		_ach_entry = {"text": card["text"], "key": head, "left": ACH_TOTAL, "age": 0.0}
+		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "left": ACH_TOTAL, "age": 0.0}
 		var lines := String(_ach_entry["text"]).split("\n", true, 1)
 		_ach_name.text = lines[0]
 		_ach_detail.text = lines[1] if lines.size() > 1 else ""
@@ -983,6 +1002,9 @@ func _step_ach(delta: float) -> void:
 		_ach_panel.visible = true
 	if _ach_entry.is_empty():
 		return
+	if not _corner_settled() and not _card_room(_ach_panel.size.y):
+		_yield_card()
+		return
 	_ach_entry["left"] -= delta
 	_ach_entry["age"] += delta
 	_ach_panel.modulate.a = clampf(minf(_ach_entry["age"] / TOAST_IN, _ach_entry["left"] / TOAST_OUT), 0.0, 1.0)
@@ -991,6 +1013,16 @@ func _step_ach(delta: float) -> void:
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
+
+
+# The chip grew under a card that is up (a dial turn swells it): the card steps aside and waits at
+# the head of the line, whole, until the chip settles again.
+func _yield_card() -> void:
+	var key: String = _ach_entry["key"]
+	_cards[key] = {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}
+	_busy.give_back(key)
+	_ach_entry = {}
+	_ach_panel.visible = false
 
 
 static func toast_kinds() -> Array[String]:

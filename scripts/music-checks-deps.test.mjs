@@ -57,6 +57,7 @@ test("music checks: with no python and no ffmpeg each check skips and names ever
     "key and mode": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
     "whole-take repack": `SKIP ${NO_PYTHON}`,
     "story stings": `SKIP ${NO_PYTHON}`,
+    "maker mark": `SKIP ${NO_PYTHON}; ${NO_FFMPEG}`,
   });
 });
 
@@ -72,10 +73,11 @@ test("music checks: with python and no ffmpeg the tempo check still runs", () =>
     "key and mode": `SKIP ${NO_FFMPEG}`,
     "whole-take repack": "ok",
     "story stings": "ok",
+    "maker mark": `SKIP ${NO_FFMPEG}`,
   });
 });
 
-test("music checks: with python but no scipy only the two checks that need it skip, and say why", () => {
+test("music checks: with python but no scipy only the three checks that need it skip, and say why", () => {
   const run = musicChecksWithOnly(["python3", "ffmpeg"], { withoutScipy: true });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.deepEqual(verdicts(run.stdout), {
@@ -87,6 +89,7 @@ test("music checks: with python but no scipy only the two checks that need it sk
     "key and mode": "ok",
     "whole-take repack": "ok",
     "story stings": "SKIP no scipy in that python",
+    "maker mark": "SKIP no scipy in that python",
   });
 });
 
@@ -101,7 +104,7 @@ test("sketch-fast prints each skipped node test with its reason, also when anoth
     };
   };
   const skips = [
-    "  notes for node tests: 8 skipped",
+    "  notes for node tests: 9 skipped",
     `    SKIP music checks: loop seam passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: pack tempo grid passes clean takes and fails planted faults (${NO_PYTHON})`,
@@ -110,6 +113,7 @@ test("sketch-fast prints each skipped node test with its reason, also when anoth
     `    SKIP music checks: key and mode passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: whole-take repack passes clean takes and fails planted faults (${NO_PYTHON})`,
     `    SKIP music checks: story stings passes clean takes and fails planted faults (${NO_PYTHON})`,
+    `    SKIP music checks: maker mark passes clean takes and fails planted faults (${NO_PYTHON})`,
   ];
   assert.deepEqual(printed(musicChecksWithOnly(["ffmpeg"])), {
     ok: true,
