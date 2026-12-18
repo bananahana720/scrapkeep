@@ -153,3 +153,141 @@ static func bank_threshold(kind: String) -> float:
 			return HOLDOUT_MIN_BANK
 		_:
 			return INF
+
+
+# Data-driven spawn ecology: each enemy maps to its natural arrival role so
+# waves compose around choke points, curving bowling lanes, flank wings, and
+# high-ground perches without per-map switches.
+const ROLE_ECOLOGY := {
+	"chaser": "ribbon",
+	"pit_jaw": "ribbon",
+	"splitter": "ribbon",
+	"burrower": "ribbon",
+	"line_cutter": "ribbon",
+	"swarm_remnant": "wing",
+	"lamp_swarm": "wing",
+	"kite_drone": "wing",
+	"plated_brute": "vanguard",
+	"ballast_heavy": "vanguard",
+	"hooker": "vanguard",
+	"deflector": "vanguard",
+	"anchor_crew": "vanguard",
+	"drill_crew": "vanguard",
+	"swatter": "vanguard",
+	"ramp_flipper": "vanguard",
+	"prop_crew": "vanguard",
+	"boom_tender": "vanguard",
+	"lobber": "overlook",
+	"bola_thrower": "overlook",
+	"netcaster": "overlook",
+	"mag_trapper": "overlook",
+	"winch_drone": "overlook",
+	"gyro_jammer": "overlook",
+	"catch_trap": "overlook",
+	"linker": "overlook",
+	"dispatcher": "overlook",
+	"foreman": "overlook",
+	"jolt_layer": "overlook",
+	"gap_net": "overlook",
+	"reactor_relic": "overlook",
+	"mind_hand": "overlook",
+}
+
+const VIGNETTE_ORDER := ["sluice_ribbon", "anchor_ambush", "pincer_arc", "gantry_echelon"]
+const VIGNETTES := {
+	"sluice_ribbon": {"ribbon_arc": 0.92, "ribbon_curve": 0.45, "lane_gap": 0.16, "vanguard_lead": -0.45, "overlook_back": 2.35, "wing_side": 1.35, "wing_angle": 1.18},
+	"anchor_ambush": {"ribbon_arc": 1.02, "ribbon_curve": 0.35, "lane_gap": 0.22, "vanguard_lead": -0.65, "overlook_back": 2.55, "wing_side": 1.5, "wing_angle": 1.24},
+	"pincer_arc": {"ribbon_arc": 1.08, "ribbon_curve": 0.55, "lane_gap": 0.28, "vanguard_lead": -0.35, "overlook_back": 2.4, "wing_side": -1.4, "wing_angle": 1.2},
+	"gantry_echelon": {"ribbon_arc": 0.88, "ribbon_curve": 0.28, "lane_gap": 0.14, "vanguard_lead": -0.5, "overlook_back": 2.7, "wing_side": -1.25, "wing_angle": 1.14},
+}
+
+
+static func role_of(kind_name: String) -> String:
+	return String(ROLE_ECOLOGY.get(kind_name, "ribbon"))
+
+
+static func role_prefers_high_ground(kind_name: String) -> bool:
+	var role := role_of(kind_name)
+	return role == "overlook" or role == "wing"
+
+
+static func pick_vignette(kinds: Array, seq: int) -> String:
+	var has_vanguard := false
+	var has_overlook := false
+	for kind in kinds:
+		var r := role_of(String(kind))
+		if r == "vanguard":
+			has_vanguard = true
+		elif r == "overlook":
+			has_overlook = true
+	if has_vanguard and has_overlook and posmod(seq, 2) == 0:
+		return "anchor_ambush"
+	return VIGNETTE_ORDER[posmod(seq, VIGNETTE_ORDER.size())]
+
+
+static func wave_slot(role: String, index: int, count: int, heading: Vector2, side: Vector2,
+		min_gap: float, spread: float, vignette: String) -> Vector2:
+	var cfg: Dictionary = VIGNETTES.get(vignette, VIGNETTES["sluice_ribbon"])
+	var dir := heading.normalized() if heading.length_squared() > 0.0001 else Vector2.UP
+	var lat := side.normalized() if side.length_squared() > 0.0001 else Vector2(-dir.y, dir.x)
+	var denom := float(maxi(1, count - 1))
+	var t := float(index) / denom if count > 1 else 0.5
+	match role:
+		"vanguard":
+			var arc := lerpf(-0.46, 0.46, t)
+			var row := index % 2
+			var dist := min_gap + spread * (1.1 + float(row) * 1.15)
+			return (dir * cos(arc) + lat * sin(arc)) * dist
+		"overlook":
+			# Dedicated high-ground artillery rim behind the front ribbons so lobbers
+			# frame the sightline and invite vertical harpoon zips.
+			var arc := lerpf(-0.84, 0.84, t)
+			var row := index % 2
+			var dist := min_gap + spread * (7.4 + float(row) * 1.5)
+			return (dir * cos(arc) + lat * sin(arc)) * dist
+		"wing":
+			# Compact flanking chevron clear of the chaser ribbon so drone/swarm
+			# squads read as one cohesive silhouette clump.
+			var wing_sign := 1.0 if float(cfg["wing_side"]) >= 0.0 else -1.0
+			var base_angle := float(cfg["wing_angle"]) * wing_sign
+			var cluster_row := float(index / 3)
+			var cluster_col := float(index % 3) - 1.0
+			var angle := base_angle + cluster_col * 0.13
+			var dist := min_gap + spread * (4.35 + cluster_row * 1.25)
+			return (dir * cos(angle) + lat * sin(angle)) * dist
+		_:
+			# Twin curving Sluice Stampede ribbons fanning forward-left and
+			# forward-right with a carved center lane for boost-drift bowling.
+			var ribbon_sign := 1.0 if (index % 2) == 0 else -1.0
+			var arm_index := index / 2
+			var arm_count := maxi(1, int(ceil(float(count) * 0.5)))
+			var row_size := maxi(4, mini(7, int(ceil(float(arm_count) / 3.0))))
+			var row := arm_index / row_size
+			var col := arm_index % row_size
+			var u := float(col) / float(maxi(1, row_size - 1)) if row_size > 1 else 0.0
+			var lane_gap := float(cfg["lane_gap"])
+			var arc_span := float(cfg["ribbon_arc"])
+			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.06)
+			var curve := float(cfg["ribbon_curve"])
+			var dist := min_gap + spread * (0.95 + float(row) * 1.15 + u * u * curve * 1.2)
+			return (dir * cos(angle) + lat * sin(angle)) * dist
+
+
+static func pack_slot_offset(role: String, index: int, total: int, heading: Vector2, side: Vector2,
+		spread: float, vignette: String) -> Vector2:
+	var cfg: Dictionary = VIGNETTES.get(vignette, VIGNETTES["sluice_ribbon"])
+	var dir := heading.normalized() if heading.length_squared() > 0.0001 else Vector2.RIGHT
+	var lat := side.normalized() if side.length_squared() > 0.0001 else Vector2(-dir.y, dir.x)
+	var centered := float(index) - float(total - 1) * 0.5
+	var norm := centered / maxf(1.0, float(total - 1) * 0.5) if total > 1 else 0.0
+	match role:
+		"vanguard":
+			return dir * (spread * float(cfg["vanguard_lead"])) + lat * (spread * 0.72 * centered)
+		"overlook":
+			return dir * (spread * float(cfg["overlook_back"])) + lat * (spread * 1.1 * centered)
+		"wing":
+			var wing_sign := 1.0 if float(cfg["wing_side"]) >= 0.0 else -1.0
+			return dir * (spread * 0.65) + lat * (spread * (absf(float(cfg["wing_side"])) * wing_sign + 0.55 * centered))
+		_:
+			var curve_depth := absf(norm) * absf(norm) * float(cfg["ribbon_curve"]) * spread
+			return dir * curve_depth + lat * (spread * centered)

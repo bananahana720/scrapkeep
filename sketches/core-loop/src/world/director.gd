@@ -281,25 +281,65 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
 		return 0
+	var dir := forward.normalized() if forward.length_squared() > 0.0001 else Vector2.UP
+	var side := Vector2(-dir.y, dir.x)
+	var role := Cards.role_of(kind_name)
+	var vignette := Cards.pick_vignette([kind_name], _pack_seq)
+	var prefers_high := Cards.role_prefers_high_ground(kind_name) and terrain != null
 	var taken: Array[Vector2] = []
 	for pending in arrivals:
 		taken.append(pending.at)
 	var queued := 0
 	for i in count:
-		var angle := forward.angle() + TAU * i / count
-		for attempt in TRIES * 2:
-			var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
-			var ring := 1 + floori(attempt / 4.0)
-			var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
-			if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
-				continue
-			var arrival := {"kind": kind, "at": at, "left": ARRIVAL, "pack": _pack_seq, "requested": true}
-			if affix != "":
-				arrival["affix"] = affix
-			arrivals.append(arrival)
-			taken.append(at)
-			queued += 1
-			break
+		var chosen := Vector2.INF
+		var ideal_rel := Cards.wave_slot(role, i, count, dir, side, MIN_GAP, PACK_SPREAD, vignette)
+		if prefers_high:
+			# Score safe contextual overlook arcs by terrain height so lobbers and
+			# controllers naturally claim canyon rims and benches above the lane.
+			var best_h := -INF
+			var shifts := [0.0, 0.2, -0.2, 0.38, -0.38] if role == "overlook" else [0.0, 0.08, -0.08]
+			for shift: float in shifts:
+				var candidate: Vector2 = ball + ideal_rel.rotated(shift)
+				if not play_rect.has_point(candidate) or candidate.distance_to(ball) < MIN_GAP \
+						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate)):
+					continue
+				var h := float(terrain.height(candidate.x, candidate.y))
+				if h > best_h:
+					best_h = h
+					chosen = candidate
+		else:
+			var candidate := ball + ideal_rel
+			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)):
+				chosen = candidate
+		if chosen == Vector2.INF:
+			# Step outward along the same contextual ray before falling back to a full ring.
+			var ray_dir := ideal_rel.normalized() if ideal_rel.length_squared() > 0.0001 else dir
+			for bump in range(1, 4):
+				var stepped := ball + ideal_rel + ray_dir * (PACK_SPREAD * 1.25 * float(bump))
+				if play_rect.has_point(stepped) and stepped.distance_to(ball) >= MIN_GAP \
+						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped)):
+					chosen = stepped
+					break
+		if chosen == Vector2.INF:
+			var angle := ideal_rel.angle() if ideal_rel.length_squared() > 0.0001 else dir.angle() + TAU * i / maxi(1, count)
+			for attempt in TRIES * 2:
+				var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
+				var ring := 1 + floori(attempt / 4.0)
+				var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
+				if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
+					continue
+				chosen = at
+				break
+		if chosen == Vector2.INF:
+			continue
+		var arrival := {"kind": kind, "at": chosen, "left": ARRIVAL, "pack": _pack_seq,
+			"requested": true, "role": role, "vignette": vignette}
+		if affix != "":
+			arrival["affix"] = affix
+		arrivals.append(arrival)
+		taken.append(chosen)
+		queued += 1
 	if queued > 0:
 		_pack_seq += 1
 	return queued
@@ -563,8 +603,9 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	var affixed := all_packs_elite or (is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()))
 	var heading := (at - ball).normalized() if at.distance_to(ball) > 0.1 else Vector2.RIGHT
 	var side := Vector2(-heading.y, heading.x)
+	var vignette := Cards.pick_vignette(kinds, _pack_seq)
 	var riders := {}
-	var home_spots := _home_pack_spots(kinds, ball, side, riders) if _park_map != null and not _forward_homes.is_empty() else {}
+	var home_spots := _home_pack_spots(kinds, ball, heading, side, vignette, riders) if _park_map != null and not _forward_homes.is_empty() else {}
 	var assigned: Array[Vector2] = []
 	for i in kinds.size():
 		var kind := KIND_NAMES.find(kinds[i])
@@ -578,9 +619,9 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				unknown_kinds[kinds[i]] = true
 				push_warning("director: pack kind %s is not built yet; skipped" % kinds[i])
 			continue
-		var spot: Vector2 = at + side * PACK_SPREAD * (i - (kinds.size() - 1) * 0.5)
-		spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
-		spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
+		var role := Cards.role_of(String(kinds[i]))
+		var offset := Cards.pack_slot_offset(role, i, kinds.size(), heading, side, PACK_SPREAD, vignette)
+		var spot := _contextual_pack_spot(at, offset, kinds[i], ball, side, assigned)
 		if kinds[i] == "ballast_heavy":
 			spot = rim_spot(spot, ball)
 		if _park_map != null:
@@ -590,7 +631,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 				spot = home_spots.get(i, Vector2.INF)
 			if spot == Vector2.INF or not _park_safe(spot) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
-		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq}
+		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq,
+			"role": role, "vignette": vignette}
 		if elite_pack:
 			arrival["elite"] = true
 		if riders.has(i):
@@ -956,7 +998,31 @@ func _line_spot(ball: Vector2, heading: Vector2) -> Vector2:
 	return Vector2.INF
 
 
-func _home_pack_spots(kinds: Array, ball: Vector2, side: Vector2, riders := {}) -> Dictionary:
+func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball: Vector2,
+		side: Vector2, assigned: Array[Vector2]) -> Vector2:
+	var spot := at + offset
+	spot.x = clampf(spot.x, play_rect.position.x, play_rect.end.x)
+	spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
+	if terrain == null or not Cards.role_prefers_high_ground(kind_name):
+		return spot
+	# Overlook and wing roles probe short lateral shifts and take the highest safe perch.
+	var best := spot
+	var best_h := float(terrain.height(spot.x, spot.y))
+	for shift: float in [-PACK_SPREAD * 1.15, PACK_SPREAD * 1.15]:
+		var probe: Vector2 = at + offset + side * shift
+		probe.x = clampf(probe.x, play_rect.position.x, play_rect.end.x)
+		probe.y = clampf(probe.y, play_rect.position.y, play_rect.end.y)
+		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe)):
+			continue
+		var h := float(terrain.height(probe.x, probe.y))
+		if h > best_h:
+			best_h = h
+			best = probe
+	return best
+
+
+func _home_pack_spots(kinds: Array, ball: Vector2, heading: Vector2, side: Vector2,
+		vignette := "anchor_ambush", riders := {}) -> Dictionary:
 	var spots := {}
 	var assigned: Array[Vector2] = []
 	var crew_home := {}
@@ -990,8 +1056,11 @@ func _home_pack_spots(kinds: Array, ball: Vector2, side: Vector2, riders := {}) 
 				assigned.append(group[i])
 		else:
 			for i in indices:
-				var offset := side * PACK_SPREAD * (i - (kinds.size() - 1) * 0.5)
+				var offset := Cards.pack_slot_offset(Cards.role_of(String(kinds[i])), i, kinds.size(), heading, side, PACK_SPREAD, vignette)
 				var spot := _home_spot(home, ball, offset, assigned)
+				if spot == Vector2.INF:
+					var flat := side * PACK_SPREAD * (i - (kinds.size() - 1) * 0.5)
+					spot = _home_spot(home, ball, flat, assigned)
 				if spot != Vector2.INF:
 					spots[i] = spot
 					assigned.append(spot)
@@ -1007,8 +1076,11 @@ func _home_pack_spots(kinds: Array, ball: Vector2, side: Vector2, riders := {}) 
 		var kind := KIND_NAMES.find(kinds[i])
 		if spots.has(i) or housed.has(kinds[i]) or kind < 0 or not Roster.built(kinds[i]) or _kind_stopped(kind):
 			continue
-		var offset := side * PACK_SPREAD * (i - (kinds.size() - 1) * 0.5)
+		var offset := Cards.pack_slot_offset(Cards.role_of(String(kinds[i])), i, kinds.size(), heading, side, PACK_SPREAD, vignette)
 		var spot := _home_spot(crew_home, ball, offset, assigned)
+		if spot == Vector2.INF:
+			var flat := side * PACK_SPREAD * (i - (kinds.size() - 1) * 0.5)
+			spot = _home_spot(crew_home, ball, flat, assigned)
 		if spot != Vector2.INF:
 			spots[i] = spot
 			assigned.append(spot)
@@ -1173,7 +1245,8 @@ func compose() -> Array:
 			break
 	var row: Dictionary = PACKS[chosen]
 	var kinds := [row["controller"], row["punisher"]]
-	packs.append({"id": chosen, "kinds": kinds, "tests": row["tests"]})
+	packs.append({"id": chosen, "kinds": kinds, "tests": row["tests"],
+		"vignette": Cards.pick_vignette(kinds, _pack_seq)})
 	return kinds
 
 
