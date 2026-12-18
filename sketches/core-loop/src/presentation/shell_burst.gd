@@ -4,7 +4,7 @@ const Metal := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Density := preload("res://src/presentation/density.gd")
 const SHADER := preload("res://assets/shaders/shell_burst.gdshader")
-const CARDS := 26
+const CARDS := 42
 const LIFE := 0.29
 
 var _phase := 1.0

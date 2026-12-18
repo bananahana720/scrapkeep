@@ -463,8 +463,12 @@ func _draw_word(slot: Dictionary) -> void:
 	var size: float = slot["scale"]
 	var at: Vector3 = slot["at"]
 	size = _fit(slot, at, size)
+	var squash := Vector3.ONE
 	if not reduced_motion and t < WORD_SLAM:
-		size *= lerpf(CROWD_WORD_POP if slot["crowd_hit"] else 1.6, 1.0, t / WORD_SLAM)
+		var u := clampf(t / WORD_SLAM, 0.0, 1.0)
+		size *= lerpf(CROWD_WORD_POP if slot["crowd_hit"] else 1.6, 1.0, u)
+		var bounce := sin(u * PI)
+		squash = Vector3(1.0 - 0.08 * bounce, 1.0 + 0.14 * bounce, 1.0)
 	at = _below_top(slot, at, size)
 	var fade := minf(0.25, life * 0.5)
 	var leave := clampf((t - (life - fade)) / maxf(0.0001, fade), 0.0, 1.0)
@@ -484,7 +488,7 @@ func _draw_word(slot: Dictionary) -> void:
 				slot["t"] = life
 				return
 	label.global_position = at
-	label.scale = Vector3.ONE * size
+	label.scale = squash * size
 	label.modulate.a = FlashGuard.info(1.0 - leave)
 	label.outline_modulate.a = 1.0 - leave
 
