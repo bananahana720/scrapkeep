@@ -92,6 +92,8 @@ func _lands_in_the_breath(hz: int) -> void:
 	_pump(audio, frame, 0.3)
 	game.events.warden_engaged.emit(1)
 	_pump(audio, frame, 2.0)
+	var before := _peak(audio, frame, LISTEN_FRAMES)
+	t.check("%s: the fight sounds before the break" % label, before > 0.1 and not engine.band_muted, "peak %.4f, band muted %s" % [before, engine.band_muted])
 	while engine.next_beat() - engine.clock < BREATH_FRAMES:
 		audio.advance_music(frame)
 	game.events.beacon_unsealed.emit(1)
@@ -101,12 +103,7 @@ func _lands_in_the_breath(hz: int) -> void:
 	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
 	audio.advance_music(frame)
 	t.check("%s: the build runs on into the drop" % label, engine.building() and not engine.in_drop(), "building %s, in a drop %s" % [engine.building(), engine.in_drop()])
-	var peak := 0.0
-	var until: int = engine.clock + LISTEN_FRAMES
-	while engine.clock < until:
-		audio.advance_music(mini(frame, until - engine.clock))
-		for sample: Vector2 in engine.out_music:
-			peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
+	var peak := _peak(audio, frame, LISTEN_FRAMES)
 	t.check("%s: the breath holds until the drop" % label, peak < 0.001 and not engine.in_drop(), "peak %.4f over %d frames, in a drop %s" % [peak, LISTEN_FRAMES, engine.in_drop()])
 	_pump(audio, frame, AFTER_BREAK)
 	_plays_on(label, engine, stage_step)
@@ -202,6 +199,17 @@ func _inside_miniboss_kill(hz: int) -> void:
 	_plays_on(label, engine, stage_step)
 	game.queue_free()
 	await process_frame
+
+
+# The loudest sample the engine renders over the next frames.
+func _peak(audio, frame: int, frames: int) -> float:
+	var peak := 0.0
+	var until: int = audio.engine.clock + frames
+	while audio.engine.clock < until:
+		audio.advance_music(mini(frame, until - audio.engine.clock))
+		for sample: Vector2 in audio.engine.out_music:
+			peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
+	return peak
 
 
 func _plays_on(label: String, engine, stage_step: int) -> void:

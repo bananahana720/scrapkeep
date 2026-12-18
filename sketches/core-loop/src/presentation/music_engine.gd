@@ -1384,12 +1384,14 @@ func cancel_pending() -> void:
 # the track, theme or tempo, with its gap. Nothing left can change the mode, track, theme or tempo.
 # Keeps what play queued: park cues and their risers, stingers, call-ins, fleet and door ticks, the
 # ultimate's and heft lifts, an open build, and a drop that changes none of those, so a payoff
-# already in flight lands.
+# already in flight lands. A landed ultimate's build waits on a queued drop: it stays while a drop
+# is left to end it, and goes when none is.
 func cancel_track_changes() -> void:
 	_actions = _actions.filter(func(action): return not (action["type"] in TRACK_CHANGE_ACTIONS or (action["type"] == "drop" and _drop_changes_track(action))))
 	if not _actions.any(func(action): return action["type"] == "drop"):
 		_actions = _actions.filter(func(action): return action["type"] != "gap")
 		_gap = false
+		cancel_build("landed")
 	if _drop_changes_track(_drop):
 		_drop = {}
 	_dominant_held = false
@@ -1400,7 +1402,7 @@ func cancel_track_changes() -> void:
 	_transition = {}
 	_warden_lifted = false
 	_warden_broken = false
-	if _build_owner != "open":
+	if not _build_owner in ["open", "landed"]:
 		cancel_build()
 
 
@@ -1409,11 +1411,16 @@ func track_drop_ahead() -> bool:
 	return _drop_changes_track(_drop) or _actions.any(func(action): return action["type"] == "drop" and _drop_changes_track(action))
 
 
-# Ends an ultimate's open build that no drop will end. A drop still queued ends the build as it
-# starts and holds its breath until then, so the build is left to run into it.
+# An ultimate that lands with no drop of its own hands its open build on. With no drop queued the
+# build ends here. A drop still queued ends the build as it starts and holds its breath until then,
+# so the build runs on into that drop as a landed one, which goes if the drop is cancelled.
 func end_open_build() -> void:
-	if not _actions.any(func(action): return action["type"] == "drop"):
-		cancel_build("open")
+	if _build_owner != "open":
+		return
+	if _actions.any(func(action): return action["type"] == "drop"):
+		_build_owner = "landed"
+	else:
+		cancel_build()
 
 
 # A drop, queued or playing, changes the track when it carries a theme, a track or a tempo of its own,
