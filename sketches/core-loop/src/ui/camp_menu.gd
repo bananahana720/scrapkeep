@@ -1,6 +1,7 @@
 extends VBoxContainer
 
 const Secrets := preload("res://src/core/secrets.gd")
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -188,8 +189,11 @@ static func reading(game) -> Dictionary:
 		var count := Secrets.world_count(world, func(id): return codex != null and codex.known(id))
 		secrets.append(count)
 		lines.append("%d / %d %s secrets found" % [count["found"], count["total"], count["name"]])
+	var dir: String = game.storage_dir if game != null and game.get("storage_dir") != null else "user://"
+	var page_count := ScrapbookStore.new(dir).summaries().size()
+	lines.append("No scrapbook comic pages yet" if page_count == 0 else ("1 scrapbook comic page" if page_count == 1 else "%d scrapbook comic pages" % page_count))
 	return {"pilots": pilots, "pieces": pieces, "piece_total": Companion.PIECES.size(),
-		"seated": seated, "earned": earned, "achievement_total": ids.size(), "secrets": secrets, "lines": lines}
+		"seated": seated, "earned": earned, "achievement_total": ids.size(), "secrets": secrets, "scrapbook_pages": page_count, "lines": lines}
 
 
 func refresh(game) -> void:
