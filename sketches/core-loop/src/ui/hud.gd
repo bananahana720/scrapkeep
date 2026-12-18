@@ -151,7 +151,7 @@ const MARGIN := 18.0
 const BOTTOM_GAP := float(UiTokens.GAP_L)
 const WALLET_GAP := float(UiTokens.GAP_XS)
 const HEALTH_BAR := 360.0
-const ARMOR_WORD := "ARMOUR"
+const ARMOR_WORD := "Armour"
 const LOW_HEALTH := Gauge.LOW_HEALTH
 const FIELD_ARGS := {
 	"stage_cleared": "stage",

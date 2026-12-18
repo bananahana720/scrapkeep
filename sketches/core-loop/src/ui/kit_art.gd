@@ -197,22 +197,22 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 	var payload_x := 212.0
 	var payload_px := fit(UiFonts.bold(), String(row[2]), strip.end.x - payload_x - 14.0, UiTokens.LABEL)
 	UiDraw.text(canvas, payload_x, y, row[2], payload_px, Palette.LEDGER_CREAM)
-	# Draw tiny visual quantity pips on the right edge reflecting actual node data (no extra text).
+	# Draw bold visual quantity pips on the right edge reflecting actual node data (no extra text).
 	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
 	if idx == 0 and stats.has("spark_count"):
 		var count := clampi(int(stats.get("spark_count", 1)), 1, 6)
 		for p in count:
-			var px := strip.end.x - 14.0 - p * 8.0
-			canvas.draw_circle(Vector2(px, y), 2.8, Color(ink, 0.82))
+			var px := strip.end.x - 16.0 - p * 10.0
+			canvas.draw_circle(Vector2(px, y), 3.6, Color(ink, 0.94))
 	elif idx == 1 and int(stats.get("charge_pierce", 0)) > 0:
-		var arrow_tip := Vector2(strip.end.x - 14.0, y)
-		canvas.draw_line(arrow_tip + Vector2(-22.0, 0.0), arrow_tip, Color(ink, 0.9), 2.2, true)
-		canvas.draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip + Vector2(-7, -4.5), arrow_tip + Vector2(-7, 4.5)]), Color(ink, 0.95))
+		var arrow_tip := Vector2(strip.end.x - 15.0, y)
+		canvas.draw_line(arrow_tip + Vector2(-28.0, 0.0), arrow_tip, Color(ink, 0.95), 2.8, true)
+		canvas.draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip + Vector2(-9, -5.5), arrow_tip + Vector2(-9, 5.5)]), Color(ink, 0.98))
 	elif idx == 1 and int(stats.get("charge_pulses", 0)) > 1:
 		var pulses := clampi(int(stats.get("charge_pulses", 1)), 1, 6)
 		for p in pulses:
-			var rx := strip.end.x - 14.0 - p * 6.5
-			canvas.draw_rect(Rect2(rx - 2.0, y - 5.5, 3.8, 11.0), Color(ink, 0.82))
+			var rx := strip.end.x - 15.0 - p * 8.0
+			canvas.draw_rect(Rect2(rx - 2.4, y - 7.0, 4.8, 14.0), Color(ink, 0.92))
 
 
 static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:

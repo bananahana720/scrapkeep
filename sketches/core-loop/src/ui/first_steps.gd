@@ -61,6 +61,8 @@ func setup(game_ref, profile_ref) -> void:
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
+	if game.events.has_signal("tree_picked"):
+		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = true)
 
 
 func new_run() -> void:
