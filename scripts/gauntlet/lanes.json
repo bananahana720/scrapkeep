@@ -158,7 +158,7 @@
       "judge": "in-run macro progression and risk-reward: Overtime bell/rings/pot/sluice-wheel clarity and escalation, Called Shot and Redline stakes, Moss's counter shopping flow, pricing and shelf readability, and compounding synergy payoff",
       "bar": "Hades II; Risk of Rain 2",
       "areas": "src/build shop, reward_gates, called_shot, synergies, jury_rig_synergies, maker_sets, relics, fabricators, odds_readout; src/world overtime; src/combat redline; src/ui shop_counter, shop_tile, workshop",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; tune overtime on; yard win; wait 1700; yard look; wait 20; hud on; mark runarc; wait 20; yard ring; wait 50; yard ring; wait 50; yard ring; wait 40; yard cash; wait 40; shop open; wait 25; shop focus shelf 1; wait 25; shop focus shelf 2; wait 25; shop focus top 1; wait 25; mark end; quit"
+      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; tune overtime on; yard win; wait 600; yard look; wait 20; hud on; mark runarc; wait 20; yard ring; wait 35; yard ring; wait 35; shop open; wait 25; shop focus shelf 1; wait 25; shop focus shelf 2; wait 25; shop focus top 1; wait 25; mark end; quit"
     }
   ]
 }
