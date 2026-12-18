@@ -663,7 +663,8 @@ func _draw_slot_bodies_batched(items: Array) -> void:
 			badge_centres.append(badge.get_center())
 			tex_calls.append([Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint), Rect2()])
 		if not key_hidden(entry):
-			cap_calls.append([key_centre, entry["key"], look, KEY_H * scale])
+			# Keep secondary chip keycaps (Shift, Z, F) readable over bright terrain instead of shrinking to 75%.
+			cap_calls.append([key_centre, entry["key"], look, KEY_H * lerpf(scale, 1.0, 0.45)])
 		var sections := charge_sections(entry)
 		if not sections.is_empty():
 			_draw_reserve(key_centre.x, SLOT * scale, sections, state)
