@@ -42,7 +42,7 @@ void fragment() {
 	ink += vec3(0.95, 0.72, 0.34) * (1.0 - smoothstep(0.0, 0.004, abs(edge))) * 0.75;
 	ink += vec3(0.42, 0.68, 0.62) * (1.0 - smoothstep(0.0, 0.008, abs(edge - 0.003))) * 0.45;
 	ink += vec3(0.28, 0.19, 0.08) * (1.0 - smoothstep(0.0, 0.042, abs(edge)));
-	COLOR *= vec4(ink, smoothstep(-0.008, 0.002, edge));
+	COLOR *= vec4(ink, smoothstep(-0.018, 0.004, edge));
 }
 """
 

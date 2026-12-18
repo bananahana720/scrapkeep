@@ -200,10 +200,10 @@ class MoreChoices extends Button:
 		name = "MoreChoices"
 		text = "More"
 		accessibility_name = "More choices"
-		add_theme_color_override("font_color", Color("fff1cf"))
-		add_theme_color_override("font_hover_color", Color("ffcb70"))
+		add_theme_color_override("font_color", Color("fff7df"))
+		add_theme_color_override("font_hover_color", Color("ffd47e"))
 		add_theme_color_override("font_outline_color", Color("09202b"))
-		add_theme_constant_override("outline_size", 5)
+		add_theme_constant_override("outline_size", 4)
 		custom_minimum_size = Vector2(192.0, 56.0)
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -213,13 +213,14 @@ class MoreChoices extends Button:
 
 	func _draw() -> void:
 		var lit := has_focus() or is_hovered()
-		var gold := Color("ffcb70")
+		var gold := Color("ffd47e", 0.9 if lit else 0.55)
 		for side in [-1.0, 1.0]:
-			var point := size * 0.5 + Vector2(side * 60.0, 0.0)
-			draw_line(point, point + Vector2(side * 32.0, 0.0), gold, 2.0)
-			draw_line(point + Vector2(-3, 6), point + Vector2(3, -6), gold, 5.0, true)
+			var inner := size * 0.5 + Vector2(side * 54.0, 0.0)
+			var outer := inner + Vector2(side * 34.0, 0.0)
+			draw_line(inner, outer, gold, 1.5, true)
+			draw_circle(inner, 2.0, gold)
 		if lit:
-			draw_line(Vector2(52, 49), Vector2(size.x - 52, 49), gold, 3.0)
+			draw_line(Vector2(56, 48), Vector2(size.x - 56, 48), Color("ffd47e", 0.85), 2.0, true)
 
 
 class PlayPlate extends Node2D:
@@ -286,8 +287,9 @@ class PlayPlate extends Node2D:
 					Vector2(width - 25 + pad * 0.4, height + pad), Vector2(-pad, height + pad)])
 				draw_colored_polygon(halo, Color(1.0, 0.74, 0.28, halo_a * (1.0 - float(ring) * 0.28)))
 		draw_polyline(points, ink, 9.0, true)
-		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.26))
-		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 68, 10), Vector2(0, height * 0.64)]), Color(edge, 0.46))
+		draw_colored_polygon(points.slice(0, 6), fill.lerp(Color("f2b24e"), 0.24).lerp(edge, pulse * 0.22))
+		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 84, 0),
+			Vector2(width - 84, height * 0.28), Vector2(0, height * 0.28)]), Color(edge, 0.22))
 		_burnish(width, height)
 		draw_colored_polygon(PackedVector2Array([Vector2(width - 84, 0), points[2], points[3], points[4],
 			Vector2(width - 84, height), Vector2(width - 60, height * 0.5)]), ink)
@@ -336,6 +338,8 @@ void fragment() {
 	float cut = UV.x + 0.076 * UV.y;
 	if (compact) {
 		vec3 paint = texture(yard, UV * vec2(poster_width, 1.0)).rgb;
+		float calm_floor = smoothstep(0.58, 0.90, UV.y) * (1.0 - smoothstep(0.45, 0.92, UV.x));
+		paint = mix(paint, vec3(0.035, 0.105, 0.135), calm_floor * 0.88);
 		COLOR.rgb = mix(COLOR.rgb, paint, 0.84 - 0.53 * smoothstep(0.48, 1.0, UV.x));
 		float shaft = UV.y + UV.x * 0.17;
 		float haze = (1.0 - smoothstep(0.025, 0.15, abs(shaft - 0.25))) * smoothstep(-0.1, 0.56, UV.x);
@@ -374,7 +378,7 @@ static func fit_menu(column: VBoxContainer, title: Control, compact := true) -> 
 	title.custom_minimum_size = Vector2(height * ASPECT, height)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.anchor_right = 0.5 if compact else COLUMN
-	var stack := height + BUTTON.y + 76.0 if compact else 690.0
+	var stack := height + BUTTON.y + 88.0 if compact else 690.0
 	column.offset_top = maxf(10.0, (pixels.y - stack) * 0.5)
 	column.alignment = BoxContainer.ALIGNMENT_BEGIN
 	column.add_theme_constant_override("separation", 8)
