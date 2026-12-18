@@ -18,20 +18,20 @@ void fragment() {
 	if (COLOR.a < .5) {
 		// Light travels out along the growth axis and catches the thin edges.
 		float tip = 1.0 - smoothstep(.0, .43, COLOR.a);
-		float glint = pow(edge, 3.0) + .38 * max(n.x, .0);
-		lit = COLOR.rgb * (.027 + tip * tip * (1.16 + glint * 3.6));
-		lit += vec3(.13, .71, .94) * glint * (1.0 - smoothstep(.0, .14, COLOR.a));
+		float glint = pow(edge, 2.6) + .45 * max(n.x, .0);
+		lit = COLOR.rgb * (.048 + tip * tip * (1.42 + glint * 4.1));
+		lit += vec3(.16, .78, .98) * glint * (1.0 - smoothstep(.0, .18, COLOR.a));
 	} else {
 		vec2 seam = bed.xz + bed.y * vec2(.42, -.69);
 		float grain = texture(stone, seam / 18.0).r;
 		float layer = bed.y + dot(bed.xz, vec2(.16, -.07)) + 1.7 * grain;
 		float bands = texture(stone, vec2((seam.x + seam.y) / 38.0, layer / 12.0)).r;
-		vec3 crust = COLOR.rgb * (.54 + grain + .78 * bands);
-		float rim = .32 + .68 * max(dot(n, vec3(-.66, -.59, .42)), 0.0);
-		vec3 cool = vec3(.035, .154, .28) * (.19 + .81 * rim);
-		vec3 pools = vec3(1.18, .56, .21) * UV.x + vec3(.03, 1.38, 2.22) * UV.y;
-		lit = crust * (cool + pools) + vec3(.0015, .0045, .008) * rim;
+		vec3 crust = COLOR.rgb * (.62 + grain + .84 * bands);
+		float rim = .36 + .64 * max(dot(n, vec3(-.66, -.59, .42)), 0.0);
+		vec3 cool = vec3(.062, .165, .285) * (.26 + .74 * rim) + vec3(.048, .026, .016) * max(-n.y, 0.0);
+		vec3 pools = vec3(1.36, .66, .24) * UV.x + vec3(.06, 1.52, 2.38) * UV.y;
+		lit = crust * (cool + pools) + vec3(.004, .006, .010) * rim;
 	}
 	float haze = smoothstep(42.0, 443.0, dist);
-	ALBEDO = mix(lit, vec3(.009, .023, .058), haze * .66);
+	ALBEDO = mix(lit, vec3(.036, .038, .060), haze * .62);
 }
