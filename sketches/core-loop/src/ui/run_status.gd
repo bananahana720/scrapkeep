@@ -23,9 +23,9 @@ const RISE_BLINK := 1.5
 const RISE_HZ := 3.0
 const PLATE_WIDTH := 156.0
 const PLATE_PAD_X := 18.0
-const PLATE_PAD_Y := 13.0
-const PILL_PAD_X := 6.0
-const PILL_PAD_Y := 2.0
+const PLATE_PAD_Y := 14.0
+const PILL_PAD_X := 10.0
+const PILL_PAD_Y := 5.0
 
 var stage := 1
 var stages := 3
@@ -90,7 +90,7 @@ func _draw() -> void:
 	var hot := threat >= 1 or rising()
 	var bright := Palette.LEDGER_CREAM if rising() and (UiTokens.reduced_motion or fmod(_rise_left * RISE_HZ, 1.0) >= 0.5) else threat_color
 	var word_w := UiDraw.width(THREAT_WORD, WORD_FONT)
-	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y - PILL_PAD_Y),
+	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y * 0.5 - (STEP.y + PILL_PAD_Y * 2.0) * 0.5),
 		Vector2(word_w + PILL_PAD_X, STEP.y + PILL_PAD_Y * 2.0))
 	var pill_fill := Color("2b110d") if hot else Color("23130d")
 	var pill_border := threat_color if hot else UiTokens.hand_edge(UiTokens.Hand.FLEET)

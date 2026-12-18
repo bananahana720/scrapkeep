@@ -19,7 +19,7 @@ const PIP := 3.0
 const PIP_GAP := float(UiTokens.GAP_XS)
 const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
-const FIT_SECONDS := 0.42
+const FIT_SECONDS := 0.48
 const SWEEP_STEP := TAU / 64.0
 const NUMBERED := 3
 const CHIP_SCALE := 0.75
@@ -539,14 +539,18 @@ func _draw() -> void:
 func _draw_fit(rect: Rect2) -> void:
 	var still := reduced_motion or UiTokens.reduced_motion
 	var t := 1.0 - _fit_left / FIT_SECONDS
-	var fade := 1.0 if still else 1.0 - smoothstep(0.4, 1.0, t)
-	var pad := 3.0 if still else 2.5 + 5.5 * sin(t * PI)
-	var ink := Color(_fit_ink.lerp(Palette.LEDGER_CREAM, FlashGuard.whiten(0.45)), fade)
+	var fade := 1.0 if still else 1.0 - smoothstep(0.32, 1.0, t)
+	var pad := 3.0 if still else 2.5 + 8.0 * sin(t * PI)
+	var ink := Color(_fit_ink.lerp(Palette.LEDGER_CREAM, FlashGuard.whiten(0.55)), fade)
+	# Bright glowing halo pulse around the newly fitted socket so players spot the upgrade instantly.
+	var glow_rect := rect.grow(10.0 + (0.0 if still else 12.0 * sin(t * PI)))
+	draw_rect(glow_rect, Color(_fit_ink, FlashGuard.alpha(0.34 * fade)))
+	draw_rect(rect.grow(2.0), Color(Palette.SODIUM, FlashGuard.info(0.92 * fade)), false, 3.0)
 	for dir in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var tip: Vector2 = rect.get_center() + dir * (rect.size * 0.5 + Vector2.ONE * pad)
-		var cut := PackedVector2Array([tip - Vector2(dir.x * 13, 0), tip, tip - Vector2(0, dir.y * 13)])
+		var cut := PackedVector2Array([tip - Vector2(dir.x * 15, 0), tip, tip - Vector2(0, dir.y * 15)])
 		draw_polyline(cut, Color(UiDraw.OUTLINE, fade), 7.0, true)
-		draw_polyline(cut, ink, 3.5, true)
+		draw_polyline(cut, ink, 3.8, true)
 
 
 func _draw_socket(rect: Rect2, entry: Dictionary) -> void:

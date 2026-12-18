@@ -91,17 +91,18 @@ static func focus_transform(lit: bool, lift: float) -> Transform2D:
 	return Transform2D(0.0, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, dy) - pivot * s)
 
 
-static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float) -> void:
+static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float, breath := 0.5) -> void:
 	var frame := Rect2(Vector2.ZERO, SIZE)
 	var edge := Palette.SODIUM if lit else Palette.COPPER.darkened(0.28)
 	var xform := focus_transform(lit, lift)
 	canvas.draw_set_transform_matrix(xform)
 	if lit:
-		# Soft warm drop shadow and luminous backing glow separate the focused card forward.
+		# Soft warm drop shadow and gently breathing luminous halo separate the focused card forward.
+		var pulse := 0.5 + 0.5 * breath
 		canvas.draw_rect(Rect2(frame.position + Vector2(-4.0, 10.0), frame.size + Vector2(8.0, 4.0)), Color(0.02, 0.02, 0.03, 0.5))
-		canvas.draw_texture_rect(GLOW, frame.grow(56.0 + 18.0 * lift), false, Color(Palette.SODIUM, 0.34 + 0.14 * lift))
-		canvas.draw_texture_rect(GLOW, frame.grow(26.0), false, Color(art.ink, 0.24 + 0.12 * lift))
-		draw_corners(canvas, frame.grow(6.0 + 3.0 * lift))
+		canvas.draw_texture_rect(GLOW, frame.grow(58.0 + 20.0 * lift + 10.0 * pulse), false, Color(Palette.SODIUM, 0.36 + 0.14 * lift + 0.10 * pulse))
+		canvas.draw_texture_rect(GLOW, frame.grow(28.0 + 8.0 * pulse), false, Color(art.ink, 0.26 + 0.12 * lift + 0.08 * pulse))
+		draw_corners(canvas, frame.grow(6.0 + 3.0 * lift + 2.0 * pulse))
 	canvas.draw_rect(frame.grow(-13.0), art.shadow)
 	canvas.draw_texture_rect(art.picture, PICTURE, false)
 	canvas.draw_rect(PICTURE, Color(0.05, 0.06, 0.10, 0.76), false, 3.0)
