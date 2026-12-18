@@ -22,10 +22,12 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
 
 
 signal acted(fact: String, record: Dictionary)
 signal pick_wanted
+signal companion_wanted
 signal leave_wanted
 
 const WIDTH := 756.0
@@ -38,6 +40,7 @@ const CELL_TILE := Vector2(106.0, 134.0)
 const SELL_TILE := Vector2(104.0, 122.0)
 const SELL_COLUMNS := 6
 const DETAIL_FONT := UiTokens.BODY
+const TOP_CLEAR_Y := 166.0
 const FADE_IN := 0.22
 const FADE_OUT := 0.18
 const SLIDE := 40.0
@@ -52,12 +55,40 @@ var _heft
 var _faces := {}
 var _rows: VBoxContainer
 var _detail: Label
+var _action_row: HBoxContainer
+var _buy_chip: Control
 var _leave: Button
 var _open := false
 var _tween: Tween
 var _generation := 0
 var _rest_x := 0.0
 var _frame = _counter_frame()
+
+
+class BuyHintChip extends Control:
+	var verb := "Buy"
+	var key := "key_enter"
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(126.0, 38.0)
+
+	func set_verb(next: String) -> void:
+		verb = next
+		var cap_w := Keycap.size_of(key, 20.0).x
+		var want_w := maxf(104.0, cap_w + UiDraw.width(verb, UiTokens.BODY) + 32.0)
+		custom_minimum_size = Vector2(want_w, 38.0)
+		queue_redraw()
+
+	func drawn_words() -> PackedStringArray:
+		return PackedStringArray()
+
+	func _draw() -> void:
+		UiDraw.pill(self, Rect2(Vector2.ZERO, size), UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.18), Color(Palette.BRASS, 0.9))
+		var mid := size.y * 0.5
+		var cap_sz := Keycap.size_of(key, 20.0)
+		Keycap.draw(self, Vector2(12.0 + cap_sz.x * 0.5, mid), key, Palette.SODIUM, 20.0)
+		UiDraw.text(self, 20.0 + cap_sz.x, mid, verb, UiTokens.BODY, Palette.LEDGER_CREAM)
 
 
 class ScrapChip extends Control:
@@ -107,6 +138,7 @@ func _init() -> void:
 		b.focus_mode = Control.FOCUS_ALL
 		b.toggle_mode = true
 		b.accessibility_name = String(f[2])
+		b.tooltip_text = String(f[2])
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.add_theme_color_override("icon_normal_color", Color(EventKinds.LOOT_ROWS[f[1]]["color"], 0.6))
 		b.add_theme_color_override("icon_pressed_color", EventKinds.LOOT_ROWS[f[1]]["color"])
@@ -131,6 +163,14 @@ func _init() -> void:
 	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail.resized.connect(queue_redraw)
 	_box.add_child(_detail)
+	_action_row = HBoxContainer.new()
+	_action_row.alignment = BoxContainer.ALIGNMENT_END
+	_action_row.add_theme_constant_override("separation", 12)
+	_action_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(_action_row)
+	_buy_chip = BuyHintChip.new()
+	_buy_chip.visible = false
+	_action_row.add_child(_buy_chip)
 	_leave = ChoiceButton.new("leave", "key_esc", "Leave")
 	var leave_left := ChoiceButton.PAD + Keycap.size_of("key_esc", ChoiceButton.KEY_H).x + ChoiceButton.PAD
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -138,10 +178,9 @@ func _init() -> void:
 	_leave.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_leave.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 	_leave.add_theme_color_override("font_focus_color", UiTokens.TEXT)
-	_leave.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_leave.pressed.connect(func(): leave_wanted.emit())
 	_leave.mouse_entered.connect(func(): _leave.grab_focus())
-	_box.add_child(_leave)
+	_action_row.add_child(_leave)
 
 
 func setup(game_ref) -> void:
@@ -264,6 +303,8 @@ func refresh() -> void:
 		var bottom_limit := ScreenRegions.rect("bottom", screen).position.y - float(UiTokens.GAP_XXL)
 		if position.y + size.y > bottom_limit:
 			position.y = maxf(float(UiTokens.GAP_XL), bottom_limit - size.y)
+		if position.y < TOP_CLEAR_Y and TOP_CLEAR_Y + size.y <= bottom_limit:
+			position.y = TOP_CLEAR_Y
 	queue_redraw()
 
 
@@ -271,10 +312,12 @@ func _build_buy() -> void:
 	var shelf := _row()
 	for offer in shop.shelf_offers():
 		var state := "sold" if offer["sold"] else ("ok" if offer["affordable"] else "poor")
-		_tile(shelf, {"kind": "shelf", "name": offer["name"], "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
+		var rec := {"kind": "shelf", "name": offer["name"], "index": offer["index"], "part_id": offer["part_id"], "icon": offer["icon"],
 			"rarity": offer["rarity"], "element_icon": offer["element_icon"], "trigger_icon": offer["trigger_icon"],
 			"price": offer["price"], "state": state, "text": offer.get("text", ""),
-			"set_held": offer.get("set_held", 0), "set_pieces": offer.get("set_pieces", 0)}, SHELF_TILE)
+			"set_held": offer.get("set_held", 0), "set_pieces": offer.get("set_pieces", 0)}
+		_attach_set_info(rec, String(offer["part_id"]))
+		_tile(shelf, rec, SHELF_TILE)
 	var cost: int = shop.reroll_price()
 	_tile(shelf, {"kind": "reroll", "name": "New offers", "price": cost,
 		"state": "spent" if shop.rerolls_left <= 0 else ("ok" if game.run.cogs >= cost else "poor")}, ACTION_TILE)
@@ -292,6 +335,7 @@ func _build_buy() -> void:
 		rec["needs_class"] = top["needs_class"]
 		rec["heft_class"] = top["heft_class"]
 		rec["classes"] = RunState.HEFT_CLASS_AT.size()
+		_attach_set_info(rec, String(top["part_id"]))
 		_tile(lower, rec, HOOK_TILE)
 	var slots := {}
 	for s in (game.player.abilities.slots() if game.player != null else []):
@@ -302,6 +346,12 @@ func _build_buy() -> void:
 		var seat := "" if unseats == "" else String(CompanionPanel.PIECE_ICONS.get(unseats, "disc"))
 		_tile(lower, {"kind": "stow", "name": "Stow a core in SPIL-9", "price": -1, "seat_icon": seat,
 			"color": EventKinds.color("core_gained"), "state": "spent" if riding else ("ok" if game.run.can_stow_core() else "poor")}, CELL_TILE)
+	if not game.run.companion.is_empty():
+		var sockets: Array = game.run.companion.get("sockets", [])
+		var cap: int = maxi(1, int(game.run.companion_seats()))
+		_tile(lower, {"kind": "companion", "name": "SPIL-9 modules", "key": "key_m",
+			"icon": "cmp_ram_prow", "cells": sockets.size(), "cap": cap,
+			"color": Palette.ARC, "price": -1, "state": "ok"}, CELL_TILE)
 	var brew: Dictionary = shop.brew_offer()
 	if not brew.is_empty():
 		var ult := "ab_%s_ult" % AbilitySlots.pilot_of(game.run.class_def)
@@ -313,6 +363,7 @@ func _build_buy() -> void:
 		var state := "capped" if not offer["can"] else ("ok" if game.run.cogs >= offer["price"] else "poor")
 		_tile(lower, {"kind": "cell", "slot": offer["slot"], "part_id": offer["part_id"], "icon": slot.get("icon", offer["icon"]),
 			"key": slot.get("key", ""), "color": _class_color(), "cells": offer["cells"], "cap": offer["cap"],
+			"effect": ["+1 charge"],
 			"price": offer["price"], "state": state}, CELL_TILE)
 
 
@@ -428,6 +479,22 @@ func _row() -> HBoxContainer:
 	return row
 
 
+func _attach_set_info(rec: Dictionary, part_id: String) -> void:
+	if part_id == "" or game == null or game.run == null:
+		return
+	var maker := MakerSets.maker_of(part_id)
+	if maker == "" or not MakerSets.SETS.has(maker):
+		return
+	var counts: Dictionary = game.build.maker_counts() if game.build != null and game.build.has_method("maker_counts") else MakerSets.counts(game.run.parts)
+	var held := int(counts.get(maker, 0))
+	var pieces := int(MakerSets.SETS[maker]["pieces"])
+	if int(rec.get("set_pieces", 0)) <= 0:
+		rec["set_held"] = held
+		rec["set_pieces"] = pieces
+	rec["maker_name"] = String(MakerSets.SETS[maker]["name"])
+	rec["completes_synergy"] = Parts.completed_by(part_id, game.run.parts) != "" or (held + 1 == pieces and not (part_id in game.run.parts))
+
+
 func _tile(row: HBoxContainer, rec: Dictionary, tile_size: Vector2) -> void:
 	if rec.kind in ["shelf", "tri", "top"] and rec.get("revealed", true) and rec.state != "sold":
 		rec["effect"] = OfferEffect.compare(rec.part_id, game.run.parts)
@@ -487,6 +554,9 @@ func press(tile) -> void:
 			return
 		"pick":
 			pick_wanted.emit()
+			return
+		"companion":
+			companion_wanted.emit()
 			return
 	if result.is_empty():
 		return
@@ -558,12 +628,38 @@ func _restore_focus(place: Vector2i) -> void:
 func _update_detail() -> void:
 	var at := _focus_place()
 	var text := ""
+	var buy_verb := ""
 	if at.x >= 0:
 		var control = _grid()[at.x][at.y]
 		if control is ShopTile:
 			text = _tile_detail(control.rec)
+			buy_verb = _action_verb(control.rec)
 	_detail.text = text
+	if _buy_chip != null:
+		_buy_chip.visible = buy_verb != ""
+		if buy_verb != "":
+			_buy_chip.set_verb(buy_verb)
 	queue_redraw()
+
+
+static func _action_verb(rec: Dictionary) -> String:
+	if String(rec.get("state", "")) != "ok":
+		return ""
+	match String(rec.get("kind", "")):
+		"shelf", "top", "tri", "consumable", "belt", "cell", "brew":
+			return "Buy"
+		"reroll":
+			return "Reroll"
+		"sell":
+			return "Sell"
+		"scrap":
+			return "Scrap"
+		"press":
+			return "Press"
+		"companion", "pick", "stow":
+			return "Open"
+		_:
+			return ""
 
 
 func _tile_detail(rec: Dictionary) -> String:
@@ -574,6 +670,10 @@ func _tile_detail(rec: Dictionary) -> String:
 			return "%s. %s" % [String(rec.get("name", "")), hl]
 		"belt":
 			return "Pocket Belt. Hold two cartridges at once."
+		"companion":
+			var seated := int(rec.get("cells", 0))
+			var cap := int(rec.get("cap", 2))
+			return "SPIL-9. %d of %d modules seated. Press to swap." % [seated, cap]
 		"tri":
 			if not bool(rec.get("revealed", true)):
 				return "Sealed crate. Pick one of three and the other two shut."
@@ -623,8 +723,24 @@ func _draw() -> void:
 		var dw := maxf(_detail.size.x, WIDTH - PAD * 2.0 - 12.0)
 		var dp := _box.position + _detail.position
 		if _detail.position.y > 0.0 and dh > 4.0:
+			var accent := Palette.COPPER
+			var completes := false
+			var at := _focus_place()
+			if at.x >= 0:
+				var ctrl = _grid()[at.x][at.y]
+				if ctrl is ShopTile:
+					var rk := String(ctrl.rec.get("rarity", ""))
+					if ShopTile.RARITY.has(rk):
+						accent = ShopTile.RARITY[rk]["color"]
+					completes = bool(ctrl.rec.get("completes_synergy", false))
 			var dr := Rect2(dp - Vector2(6.0, 5.0), Vector2(dw + 12.0, dh + 10.0))
-			UiDraw.pill(self, dr, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.28), Color(Palette.COPPER, 0.85))
+			UiDraw.pill(self, dr, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.32), Color(Palette.AMBER if completes else accent, 0.92))
+			draw_rect(Rect2(dr.position + Vector2(3.0, 3.0), Vector2(4.0, dr.size.y - 6.0)), Palette.AMBER if completes else accent)
+	for f in _faces:
+		var btn: Button = _faces[f]
+		if btn != null and btn.is_visible_in_tree() and btn.button_pressed:
+			var br := Rect2(_box.position + _wallet.position + btn.position, btn.size)
+			draw_rect(Rect2(br.position.x + 6.0, br.end.y - 3.0, br.size.x - 12.0, 3.0), Palette.AMBER)
 
 
 static func _face_plate(state: String, serial: int) -> StyleBox:

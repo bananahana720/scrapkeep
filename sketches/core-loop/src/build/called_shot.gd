@@ -14,6 +14,8 @@ const AIM_DOT := 0.8
 const CHAIN_COMBO := 4
 const CAUSE_S := 0.4
 const STAMP_UP_M := 7.0
+const SUB_DROP_M := 1.45
+const URGENT_WINDOW_S := 1.2
 const STAMP_INK := Color(0.97, 0.95, 0.9)
 
 var ctx
@@ -25,6 +27,7 @@ var held_s := 0.0
 var _clock := 0.0
 var _causes := {}
 var _stamp: Label3D
+var _sub: Label3D
 var _warden: Node3D
 
 signal changed(state: String, call: String)
@@ -59,6 +62,9 @@ func clear() -> void:
 	if _stamp != null:
 		_stamp.queue_free()
 	_stamp = null
+	if _sub != null:
+		_sub.queue_free()
+	_sub = null
 
 
 static func showing(seconds: float) -> String:
@@ -179,6 +185,22 @@ func stamp_text() -> String:
 	return _stamp.text if _stamp != null and _stamp.visible else ""
 
 
+func sub_text() -> String:
+	return _sub.text if _sub != null and _sub.visible else ""
+
+
+func sub_color() -> Color:
+	return _sub.modulate if _sub != null and _sub.visible else Color.TRANSPARENT
+
+
+func preview_call(verb: String, inked: bool) -> void:
+	_show(verb, inked)
+
+
+func stamp_met() -> void:
+	_slam_stamp()
+
+
 func _on_line_state(id: String, target: Node3D, _at: Vector3, cause: String) -> void:
 	if state == "called" and id == "chain_end" and cause == "paid" and ctx.player.chain.last_paid_combo() >= CHAIN_COMBO:
 		_note(target, "CHAIN")
@@ -189,10 +211,18 @@ func _note(enemy: Node3D, verb: String) -> void:
 		_causes[verb] = _clock
 
 
+func _stake_words() -> String:
+	var stage: int = int(ctx.run.stage) if ctx != null and ctx.run != null else 1
+	var bonus: int = ctx.run.gate_tier_bonus() if ctx != null and ctx.run != null else 0
+	return "RARE+RELIC" if (bonus >= 1 or stage >= Parts.WORLD_ESCALATION_STAGE_W2) else "RARE+"
+
+
 func _show(verb: String, inked: bool) -> void:
 	if verb == "":
 		if _stamp != null:
 			_stamp.visible = false
+		if _sub != null:
+			_sub.visible = false
 		return
 	if _stamp == null:
 		_stamp = Label3D.new()
@@ -206,24 +236,52 @@ func _show(verb: String, inked: bool) -> void:
 		_stamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_stamp)
 		_follow()
+	if _sub == null:
+		_sub = Label3D.new()
+		_sub.name = "CalledSub"
+		_sub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_sub.shaded = false
+		_sub.no_depth_test = true
+		_sub.font_size = 44
+		_sub.outline_size = 14
+		_sub.pixel_size = 0.0085
+		_sub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_sub)
+		_follow()
 	_stamp.visible = true
 	_stamp.text = verb
-	_stamp.modulate = STAMP_INK if inked else Color(1.0, 1.0, 1.0, 0.0)
+	_stamp.modulate = Palette.BRASS if inked else Color(1.0, 1.0, 1.0, 0.0)
 	_stamp.outline_modulate = Color(0.08, 0.08, 0.08, 1.0) if inked else Color(1.0, 1.0, 1.0, 0.9)
+	_sub.visible = true
+	var stake := _stake_words()
+	if inked:
+		_sub.text = "LOCKED · %s" % stake
+		_sub.modulate = Palette.BRASS
+	else:
+		var urgent := window_left <= URGENT_WINDOW_S
+		_sub.text = "%s · %.1fs" % [stake, maxf(window_left, 0.0)]
+		_sub.modulate = Palette.HAZARD if urgent else STAMP_INK
+	_sub.outline_modulate = Color(0.06, 0.05, 0.05, 0.96)
 
 
 func _follow() -> void:
 	if _stamp != null and is_instance_valid(_warden):
 		_stamp.global_position = _warden.global_position + Vector3.UP * STAMP_UP_M
+	if _sub != null and is_instance_valid(_warden):
+		_sub.global_position = _warden.global_position + Vector3.UP * (STAMP_UP_M - SUB_DROP_M)
 
 
 func _slam_stamp() -> void:
 	if _stamp == null:
 		return
 	_stamp.text = "CALLED"
-	_stamp.modulate = Palette.BRASS
-	_stamp.scale = Vector3.ONE * 1.6
-	create_tween().tween_property(_stamp, "scale", Vector3.ONE, 0.18)
+	_stamp.modulate = Palette.SODIUM
+	_stamp.scale = Vector3.ONE * 1.75
+	create_tween().tween_property(_stamp, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _sub != null:
+		_sub.visible = true
+		_sub.text = "CALL MET · %s" % _stake_words()
+		_sub.modulate = Palette.SODIUM
 
 
 func _crack_stamp() -> void:
@@ -233,3 +291,10 @@ func _crack_stamp() -> void:
 	tween.tween_property(_stamp, "rotation:z", 0.5, 0.25)
 	tween.parallel().tween_property(_stamp, "global_position:y", _stamp.global_position.y - 6.0, 0.6)
 	tween.tween_callback(func(): if _stamp != null: _stamp.visible = false)
+	if _sub != null:
+		_sub.visible = true
+		_sub.text = "MISSED"
+		_sub.modulate = Palette.HAZARD
+		var st := create_tween()
+		st.tween_property(_sub, "global_position:y", _sub.global_position.y - 6.0, 0.6)
+		st.tween_callback(func(): if _sub != null: _sub.visible = false)

@@ -229,6 +229,31 @@ func summary() -> Dictionary:
 		"skims": skims, "detonations": detonations, "cook_offs": cook_offs, "hits_hot": hits_hot}
 
 
+func payoff_tier() -> String:
+	match band():
+		3:
+			return "REDLINE"
+		2:
+			return "HOT"
+		1:
+			return "WARM"
+		_:
+			return "COOL"
+
+
+func risk_reward_snapshot() -> Dictionary:
+	return {
+		"band": band(),
+		"tier": payoff_tier(),
+		"heat_ratio": heat_ratio(),
+		"spend_mult": spend_bonus_mult(),
+		"taken_scale": taken_scale(),
+		"fuse_left": fuse_left(),
+		"kettle_live": kettle_live(),
+		"boost_refund_s": skim_boost_refund(),
+	}
+
+
 func _set_value(next: float) -> void:
 	var before := band()
 	var was := value

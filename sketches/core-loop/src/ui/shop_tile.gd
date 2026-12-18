@@ -162,7 +162,12 @@ func _draw() -> void:
 	if rarity_key != "" and RARITY.has(rarity_key):
 		var rc: Color = RARITY[rarity_key]["color"]
 		if focused or rarity_key != "common":
-			draw_rect(Rect2(28.0, 17.0, size.x - 56.0, 3.0), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.95 if focused else 0.78))
+			draw_rect(Rect2(20.0, 14.0, size.x - 40.0, 4.0), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.98 if focused else 0.85))
+	if bool(rec.get("completes_synergy", false)) and s != "sold" and s != "spent":
+		var syn_col := Palette.AMBER
+		draw_rect(Rect2(6.0, 6.0, size.x - 12.0, size.y - 12.0), Color(syn_col, 0.65 if focused else 0.38), false, 2.0)
+		for corner in [Vector2(8.0, 8.0), Vector2(size.x - 8.0, 8.0), Vector2(8.0, size.y - 8.0), Vector2(size.x - 8.0, size.y - 8.0)]:
+			draw_circle(corner, 3.2, syn_col)
 	if focused or _stamp_t > 0.0:
 		var ring_tint := Palette.AMBER if _stamp_t > 0.0 else (UiTokens.TEXT if has_focus() else Palette.SAND)
 		_ring.border_color = ring_tint.lerp(Color.WHITE, 0.28 * rpop)
@@ -208,7 +213,7 @@ func _draw() -> void:
 				var at := Rect2(Vector2(centre.x - seat_side * 0.5, icon_rect.end.y + 6.0), Vector2(seat_side, seat_side))
 				draw_texture_rect(Icons.texture(seat), at, false, Icons.tint(seat, Color(Palette.SAND, dim)))
 				draw_line(at.position + Vector2(0.0, seat_side), at.position + Vector2(seat_side, 0.0), Color(Palette.HAZARD, dim), 3.0, true)
-		"cell", "brew", "belt":
+		"cell", "brew", "belt", "companion":
 			_draw_mark(icon_rect.grow(-4.0), Color(rec.get("color", Palette.SAND), dim))
 			_pips(Vector2(centre.x, icon_rect.end.y + 2.0), int(rec.get("cells", 0)), int(rec.get("cap", 2)), dim)
 		"consumable":
@@ -337,27 +342,32 @@ func _price(at: Vector2, amount: int, poor: bool) -> void:
 
 
 func _lock_dial(hub: Vector2) -> void:
-	var radius := 15.0
+	var radius := 17.0
 	var classes := maxi(2, int(rec.get("classes", 5)))
 	var needs := int(rec.get("needs_class", 2))
 	var now := int(rec.get("heft_class", 1))
-	draw_circle(hub + Vector2(0.0, -radius * 0.4), radius + 5.0, Palette.CHARCOAL)
-	draw_arc(hub, radius, PI, TAU, 20, Color(Palette.AMBER, 0.6), 2.5)
+	draw_circle(hub + Vector2(0.0, -radius * 0.35), radius + 6.0, Color("0c1421"))
+	draw_arc(hub + Vector2(0.0, -radius * 0.35), radius + 6.0, 0.0, TAU, 24, Color(Palette.AMBER, 0.55), 1.6, true)
+	draw_arc(hub, radius, PI, TAU, 24, Color(Palette.AMBER, 0.78), 2.8, true)
 	for i in classes:
 		var a := PI + PI * i / float(classes - 1)
 		var dir := Vector2(cos(a), sin(a))
 		var mark := i + 1 == needs
-		draw_line(hub + dir * (radius - (7.0 if mark else 4.0)), hub + dir * (radius + (4.0 if mark else 1.0)), Palette.AMBER if mark else Palette.SAND, 3.0 if mark else 1.5)
+		draw_line(hub + dir * (radius - (8.0 if mark else 4.0)), hub + dir * (radius + (5.0 if mark else 1.0)), Palette.SODIUM if mark else Palette.SAND, 3.6 if mark else 1.6, true)
 	var angle := PI + PI * clampf((now - 1) / float(classes - 1), 0.0, 1.0)
-	draw_line(hub, hub + Vector2(cos(angle), sin(angle)) * (radius - 2.0), Palette.SAND, 2.0)
-	draw_circle(hub, 2.5, Palette.SAND)
+	draw_line(hub, hub + Vector2(cos(angle), sin(angle)) * (radius - 2.0), Palette.LEDGER_CREAM, 2.4, true)
+	draw_circle(hub, 3.0, Palette.AMBER)
+	draw_circle(hub, 1.4, Palette.LEDGER_CREAM)
 
 
 func _set_pips(at: Vector2, held: int, pieces: int, dim: float) -> void:
+	var span := float(maxi(pieces, 1)) * 14.0 + 12.0
+	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 8.0), Vector2(span, 16.0)), Color("0c1421"), Color(Palette.BRASS, 0.55 * dim))
 	_pips(at, held, pieces, dim)
 	if held < pieces:
 		var x := at.x + (float(held) - (pieces - 1) * 0.5) * 14.0
-		draw_arc(Vector2(x, at.y), 8.0, 0.0, TAU, 16, Color(Palette.AMBER, dim), 2.0)
+		var col := Palette.SODIUM if bool(rec.get("completes_synergy", false)) else Palette.AMBER
+		draw_arc(Vector2(x, at.y), 7.5, 0.0, TAU, 16, Color(col, dim), 2.2 if bool(rec.get("completes_synergy", false)) else 1.8, true)
 
 
 func _pips(at: Vector2, filled: int, cap: int, dim: float) -> void:
