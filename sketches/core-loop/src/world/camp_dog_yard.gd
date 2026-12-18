@@ -77,14 +77,29 @@ func _rim(angle: float, band: int) -> Vector3:
 
 
 func _threshold() -> void:
+	var bed_dark := Color("3b291f")
+	var bed_mid := Color("664530")
+	_panel(Vector3(-4.62, 0.08, 6.26), Vector3(-4.62, 0.08, 9.28),
+		Vector3(4.52, 0.08, 9.28), Vector3(4.52, 0.08, 6.26), bed_dark, bed_mid)
 	for plank in 11:
 		var left := Vector3((plank - 5.5) * 0.76, 0.17, 6.53 + 0.13 * cos(plank * 1.38))
 		var end := left + Vector3.BACK * (2.28 + 0.22 * sin(plank * 4.2))
 		var width := Vector3.RIGHT * 0.74
 		var oak := Color("aa6133").lightened(0.071 * (plank % 4))
+		var rim := oak.darkened(0.38)
 		_panel(left, end, end + width, left + width, oak, oak.darkened(0.27))
+		_panel(end, end + Vector3.DOWN * 0.1, end + width + Vector3.DOWN * 0.1, end + width, rim, bed_dark)
+		_panel(left + width, end + width, end + width + Vector3.DOWN * 0.1, left + width + Vector3.DOWN * 0.1, rim, bed_dark)
+		_panel(left, left + Vector3.DOWN * 0.1, end + Vector3.DOWN * 0.1, end, rim, bed_dark)
 		for corner: Vector3 in [left + Vector3.BACK * 0.19, end + Vector3.FORWARD * 0.19]:
 			_turned(corner + width * 0.5, Basis.IDENTITY, [[0.003, 0.067, INK], [0.024, 0, BRASS]], 6)
+	for side: float in [-1.0, 1.0]:
+		for i in 4:
+			var edge := Vector3(side * (4.42 + 0.18 * (i % 2)), 0.1, 6.6 + i * 0.78)
+			_oval(edge, Vector3(0.36, 0.09, 0.28), Color("6e5a49").lightened(0.1 * float(i % 2)), 6)
+			for stem in 2:
+				var reach := Vector3.BACK.rotated(Vector3.UP, side * 1.2 + stem * 1.6)
+				_leaf(edge, reach * 0.38, 0.34 + 0.08 * stem, 0.12, LEAVES[stem])
 	for step in 8:
 		var foot := Vector3(0.5 * cos(step * 2.8) - step * 0.23, 0.18, 10.7 - step * 1.42)
 		_paw(foot, Basis(Vector3.UP, 0.25 + 0.2 * sin(step * 2.4)).scaled(Vector3.ONE * 0.83))

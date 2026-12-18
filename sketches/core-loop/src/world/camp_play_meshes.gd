@@ -170,6 +170,17 @@ func blanket() -> ArrayMesh:
 
 func bath(parent: Node3D, at: Vector3) -> void:
 	_begin()
+	var wet_soil := Color("423124")
+	var wet_shadow := Color("261e18")
+	var damp_slate := Color("1f424a")
+	_turned(at + Vector3.UP * 0.068, Basis.IDENTITY, [[0.0, 2.98, wet_soil], [0.025, 2.66, damp_slate],
+		[0.055, 2.28, wet_shadow], [0.088, 1.84, INK]], 24)
+	for stone in 10:
+		var ang := TAU * stone / 10.0 + 0.22 * sin(stone * 3.1)
+		var dist := 2.18 + 0.24 * sin(stone * 2.3)
+		var pos := at + Vector3(cos(ang) * dist, 0.115, sin(ang) * dist)
+		var stone_ink := Color("6e6258").lightened(0.12 * float(stone % 3))
+		_oval(pos, Vector3(0.25 + 0.07 * float(stone % 2), 0.12, 0.2), stone_ink, 6, ang)
 	_turned(at, Basis.IDENTITY, [[0, 1.72, LEATHER], [0.22, 1.96, INK], [0.25, 1.97, ENAMEL],
 		[0.68, 2, GLAZE], [0.73, 2.06, BRASS], [0.89, 2.04, CREAM], [0.94, 1.87, CREAM],
 		[0.81, 1.8, GLAZE], [WATER, 1.74, SKY], [WATER, 1.68, GLAZE], [WATER, 0, ENAMEL]], 24)
