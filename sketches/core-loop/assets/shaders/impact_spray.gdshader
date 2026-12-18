@@ -48,49 +48,70 @@ void vertex() {
 		gravity.y = -18.0;
 		velocity.y += 1.8;
 	}
-	vec3 pos = MODEL_MATRIX[3].xyz + (velocity + gravity * (t * 0.5)) * t;
-	vec3 eye = CAMERA_POSITION_WORLD - pos;
-	float d = length(eye);
-	eye /= max(d, 0.001);
-	float end = 1.0 - smoothstep(0.64, 1.0, progress);
-	fade = opacity * smoothstep(1.3, 3.6, d) * end;
-	vec2 q = VERTEX.xy;
-	if (brief && INSTANCE_ID >= (form == FRACTURE ? 8 : 11)) {
-		end = 0.0;
-		fade = 0.0;
-	}
-	if (chip > 0.5 && !brief) {
-		float a = seed * 26.0 + t * (13.0 + seed * 9.0);
-		float b = seed * 8.0 - t * (7.0 + seed * 6.0);
-		vec3 right = vec3(cos(a), 0.0, sin(a));
-		vec3 up = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b));
-		vec3 n = cross(right, up);
-		light = abs(dot(n, normalize(eye + vec3(0.5, 0.85, -0.25))));
-		vec2 plate = vec2(0.36 + 0.26 * seed, 0.22 + 0.18 * fract(seed * 7.9));
-		pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
-	} else {
-		vec3 along = normalize(velocity + gravity * t);
-		vec3 side = cross(along, eye);
-		side /= max(0.001, length(side));
-		float width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare);
-		float span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare);
-		if (form != 0) {
-			// Only the leading rays carry the large signature cut. Leave air for the casing.
-			if (flare > 0.5) {
-				width *= form == SPARK ? 2.80 : (form == ICE ? 2.12 : 1.64);
-				span *= form == SLAM ? 0.52 : 0.81;
-			} else {
-				width *= 0.78;
-				span *= 0.82;
-			}
-			if (brief) {
-				width = (0.54 + seed * 0.24) * (form == SPARK ? 1.44 : 1.0);
-				span = (1.50 + seed * 1.22) * (form == FRACTURE ? 1.28 : 1.0);
-			}
+	vec3 pos;
+	if (!brief && INSTANCE_ID >= 62) {
+		// Reuse two existing pool cards for zero-extra-draw bounce light:
+		// 63 lies flat on the sandstone floor; 62 blooms radially at contact.
+		family = INSTANCE_ID == 63 ? 5.0 : 6.0;
+		float dur = INSTANCE_ID == 63 ? 0.38 : 0.28;
+		progress = clamp(age / dur, 0.0, 1.0);
+		float spread = progress * (2.0 - progress);
+		float rad = (INSTANCE_ID == 63 ? (4.8 + spread * 4.4) : (3.8 + spread * 3.4)) * size;
+		vec3 base_pos = MODEL_MATRIX[3].xyz;
+		vec3 right_v = INSTANCE_ID == 63 ? vec3(1.0, 0.0, 0.0) : INV_VIEW_MATRIX[0].xyz;
+		vec3 up_v = INSTANCE_ID == 63 ? vec3(0.0, 0.0, 1.0) : INV_VIEW_MATRIX[1].xyz;
+		if (INSTANCE_ID == 63) {
+			base_pos.y -= 0.72;
 		}
-		span *= 1.0 - 0.72 * progress;
-		pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
+		pos = base_pos + (right_v * VERTEX.x + up_v * VERTEX.y) * rad;
+		float d_glow = length(CAMERA_POSITION_WORLD - pos);
+		fade = opacity * smoothstep(1.3, 3.6, d_glow) * (1.0 - smoothstep(0.18, 1.0, progress));
 		light = 1.0;
+	} else {
+		pos = MODEL_MATRIX[3].xyz + (velocity + gravity * (t * 0.5)) * t;
+		vec3 eye = CAMERA_POSITION_WORLD - pos;
+		float d = length(eye);
+		eye /= max(d, 0.001);
+		float end = 1.0 - smoothstep(0.64, 1.0, progress);
+		fade = opacity * smoothstep(1.3, 3.6, d) * end;
+		vec2 q = VERTEX.xy;
+		if (brief && INSTANCE_ID >= (form == FRACTURE ? 8 : 11)) {
+			end = 0.0;
+			fade = 0.0;
+		}
+		if (chip > 0.5 && !brief) {
+			float a = seed * 26.0 + t * (13.0 + seed * 9.0);
+			float b = seed * 8.0 - t * (7.0 + seed * 6.0);
+			vec3 right = vec3(cos(a), 0.0, sin(a));
+			vec3 up = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b));
+			vec3 n = cross(right, up);
+			light = abs(dot(n, normalize(eye + vec3(0.5, 0.85, -0.25))));
+			vec2 plate = vec2(0.36 + 0.26 * seed, 0.22 + 0.18 * fract(seed * 7.9));
+			pos += (right * q.x * plate.x + up * q.y * plate.y) * size * end;
+		} else {
+			vec3 along = normalize(velocity + gravity * t);
+			vec3 side = cross(along, eye);
+			side /= max(0.001, length(side));
+			float width = mix(0.12 + seed * 0.10, 0.22 + seed * 0.21, flare);
+			float span = mix(0.56 + seed * 1.02, 1.4 + seed * 1.65, flare);
+			if (form != 0) {
+				// Only the leading rays carry the large signature cut. Leave air for the casing.
+				if (flare > 0.5) {
+					width *= form == SPARK ? 2.80 : (form == ICE ? 2.12 : 1.64);
+					span *= form == SLAM ? 0.52 : 0.81;
+				} else {
+					width *= 0.78;
+					span *= 0.82;
+				}
+				if (brief) {
+					width = (0.54 + seed * 0.24) * (form == SPARK ? 1.44 : 1.0);
+					span = (1.50 + seed * 1.22) * (form == FRACTURE ? 1.28 : 1.0);
+				}
+			}
+			span *= 1.0 - 0.72 * progress;
+			pos += (side * q.x * width + along * (q.y - 0.30) * span) * size * end;
+			light = 1.0;
+		}
 	}
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	particle_view = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
@@ -102,7 +123,14 @@ void fragment() {
 	vec3 hot = mix(vec3(1.0, 0.44, 0.06), vec3(3.8, 2.55, 1.17), heat);
 	vec3 col;
 	float alpha = fade;
-	if (form != 0 && (brief || family == 1.0)) {
+	if (family > 4.5 && !brief) {
+		float r = length(p);
+		if (r > 1.0) { discard; }
+		vec3 tint_c = form == 0 ? vec3(4.6, 1.50, 0.24) : accent.rgb * 3.6;
+		float fall = pow(1.0 - r, family > 5.5 ? 1.45 : 1.35);
+		col = mix(tint_c, hot * 1.45, pow(1.0 - r, 2.3));
+		alpha *= fall * (family > 5.5 ? 0.88 : 0.76);
+	} else if (form != 0 && (brief || family == 1.0)) {
 		vec4 cut = cut_fragment(p, progress, seed, heat);
 		col = cut.rgb;
 		alpha *= cut.a;

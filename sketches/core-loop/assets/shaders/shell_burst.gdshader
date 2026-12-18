@@ -45,6 +45,25 @@ void vertex() {
 		centre += (right * card.x + up * card.y * 0.92) * diameter;
 		card = vec2(0.0);
 		end = 1.0 - smoothstep(0.58, 1.0, age);
+	} else if (!dust && i < 1.5) {
+		// L6-safe ground bounce glow pool directly beneath the kill burst.
+		family = 5.0;
+		age = clamp(phase / 0.92, 0.0, 1.0);
+		float open = age * (2.0 - age);
+		float radius = (5.4 + open * 6.0) * pow(power, 0.55);
+		centre += vec3(card.x * radius, -0.68, card.y * radius);
+		card = vec2(0.0);
+		end = 1.0 - smoothstep(0.32, 1.0, age);
+	} else if (!dust && i < 2.5) {
+		// Luminous radial firework halo framing the flying chunks with warm bloom.
+		family = 6.0;
+		age = clamp(phase / 0.68, 0.0, 1.0);
+		float open = age * (2.0 - age);
+		float radius = (5.2 + open * 5.6) * pow(power, 0.55);
+		centre -= INV_VIEW_MATRIX[2].xyz * 0.95;
+		centre += (right * card.x + up * card.y) * radius;
+		card = vec2(0.0);
+		end = 1.0 - smoothstep(0.28, 1.0, age);
 	} else if (dust && i < 0.5) {
 		family = 3.0;
 		vec2 along = length(skid.xy) > 0.01 ? normalize(skid.xy) : vec2(1.0, 0.0);
@@ -98,7 +117,25 @@ void fragment() {
 	vec3 hot = mix(vec3(0.94, 0.36, 0.08), vec3(3.2, 2.1, 0.92), heat);
 	vec3 color;
 	float alpha = fade;
-	if (family > 3.5) {
+	if (family > 5.5) {
+		// Soft radial firework halo: HDR core blooms smoothly across nearby chunks and dust.
+		float r = length(p);
+		if (r > 1.0) { discard; }
+		float a = atan(p.y, p.x + 0.00001);
+		float rays = 0.68 + 0.32 * pow(abs(cos(a * 7.0 + age * 1.4)), 2.0);
+		float glow = pow(1.0 - r, 1.45) * rays;
+		vec3 tint_c = form == 0 ? vec3(4.4, 1.45, 0.25) : accent.rgb * 3.8;
+		color = mix(tint_c, hot * 1.65, pow(1.0 - r, 2.2));
+		alpha *= glow * 0.90;
+	} else if (family > 4.5) {
+		// Ground bounce light pool: warms the sandy canyon floor beneath the wreck (no Light3D).
+		float r = length(p);
+		if (r > 1.0) { discard; }
+		float pool = pow(1.0 - r, 1.35);
+		vec3 warm = form == 0 ? vec3(4.8, 1.50, 0.22) : accent.rgb * 3.6;
+		color = mix(warm, hot * 1.55, pow(1.0 - r, 2.4));
+		alpha *= pool * 0.82;
+	} else if (family > 3.5) {
 		float radius = length(p);
 		if (radius > 1.0) { discard; }
 		float a = atan(p.y, p.x + 0.00001);

@@ -619,7 +619,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	fire(MOMENTS[family]["heavy" if heavy or crack else "hit"], at)
 	if heavy and not PlayerFx.rout_owns_hit(enemy):
 		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
-		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
+		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.56)
 
 
 var _death_fx_frame := -1
