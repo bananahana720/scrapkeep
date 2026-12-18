@@ -1288,6 +1288,7 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 	if beacon == null or not ("park" in map) or not (map.park is Dictionary):
 		return
 	var placed: Array[Transform3D] = []
+	var pads: Array[Transform3D] = []
 	var col_cache := {}
 	for row: Dictionary in (map.park as Dictionary).get("park_rows", []):
 		var elem := String(row.get("element", ""))
@@ -1335,6 +1336,24 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 					var wp := at + fwd * (origin_z + lz) + right * lx
 					var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 1.15)
 					placed.append(Transform3D(basis, Vector3(wp.x, base_y + dy - 0.35, wp.y)))
+			# Frame both landing entry and launch crest with contrasting metal-rimmed pads aligned to the deck slope.
+			for pad_lz: float in [clampf(w * 0.30, 11.0, 15.0), w - 10.0]:
+				var pc := _island_col_y(recipe, 0.0, pad_lz, col_cache)
+				var px1 := _island_col_y(recipe, 1.6, pad_lz, col_cache)
+				var px0 := _island_col_y(recipe, -1.6, pad_lz, col_cache)
+				var pz1 := _island_col_y(recipe, 0.0, pad_lz + 1.6, col_cache)
+				var pz0 := _island_col_y(recipe, 0.0, pad_lz - 1.6, col_cache)
+				if is_nan(pc) or is_nan(px1) or is_nan(px0) or is_nan(pz1) or is_nan(pz0):
+					continue
+				var tx := Vector3(3.2, px1 - px0, 0.0).normalized()
+				var tz := Vector3(0.0, pz1 - pz0, 3.2).normalized()
+				var up := tz.cross(tx).normalized()
+				# Build orthonormal slope basis cleanly in local space then rotate by island yaw.
+				var rx := up.cross(Vector3.BACK).normalized()
+				var rz := rx.cross(up).normalized()
+				var pbasis := Basis(Vector3.UP, yaw) * Basis(rx, up, rz)
+				var pwp := at + fwd * (origin_z + pad_lz)
+				pads.append(Transform3D(pbasis, Vector3(pwp.x, base_y + pc + 0.12, pwp.y)))
 			continue
 		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
 		var lead := d * (0.28 if is_isle else 0.15)
@@ -1349,6 +1368,46 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 			placed.append(Transform3D(basis, Vector3(pos.x, y - 0.18, pos.y)))
 	_multi(root, "LaunchBeacons", beacon, placed)
+	_landing_pads(root, pads)
+
+
+static func _landing_pads(root: Node3D, pads: Array[Transform3D]) -> void:
+	if pads.is_empty():
+		return
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(8.6, 8.6)
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, blend_mix, depth_draw_never, diffuse_burley, specular_schlick_ggx;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float aa = max(fwidth(r), 0.015);
+	float outer = 1.0 - smoothstep(0.94 - aa, 0.96 + aa, r);
+	float bezel = smoothstep(0.76 - aa, 0.78 + aa, r) * (1.0 - smoothstep(0.92 - aa, 0.94 + aa, r));
+	float cyan_ring = smoothstep(0.66 - aa, 0.69 + aa, r) * (1.0 - smoothstep(0.73 - aa, 0.76 + aa, r));
+	float inner_ring = smoothstep(0.36 - aa, 0.39 + aa, r) * (1.0 - smoothstep(0.42 - aa, 0.45 + aa, r));
+	float plate = 1.0 - smoothstep(0.74 - aa, 0.78 + aa, r);
+	// Forward chevron notches pointing toward the next island (+Z -> UV.y < 0.5).
+	float chev = smoothstep(0.08, 0.0, abs(abs(p.x) * 0.78 - (p.y + 0.16))) * step(0.18, r) * (1.0 - step(0.56, r)) * step(-0.22, p.y);
+	vec3 gunmetal = vec3(0.11, 0.16, 0.21);
+	vec3 brass = vec3(0.76, 0.54, 0.20);
+	vec3 cyan = vec3(0.18, 0.86, 0.94);
+	vec3 col = mix(vec3(0.09, 0.18, 0.24), gunmetal, bezel);
+	col = mix(col, brass, max(inner_ring * 0.85, chev * 0.90));
+	col = mix(col, cyan, cyan_ring);
+	ALBEDO = col;
+	EMISSION = cyan * cyan_ring * 0.85 + brass * max(inner_ring * 0.20, chev * 0.30);
+	ROUGHNESS = mix(0.62, 0.32, max(bezel, cyan_ring));
+	METALLIC = mix(0.25, 0.65, max(bezel, inner_ring));
+	ALPHA = clamp(outer * max(max(plate * 0.62, bezel * 0.94), max(cyan_ring * 0.98, max(inner_ring * 0.88, chev * 0.90))), 0.0, 1.0);
+}
+"""
+	mat.shader = sh
+	mesh.material = mat
+	_multi(root, "LandingPads", mesh, pads)
 
 
 static func _seated(root: Node3D, label: String, mesh: Mesh, rows: Array, map, ground: Callable) -> MultiMeshInstance3D:
