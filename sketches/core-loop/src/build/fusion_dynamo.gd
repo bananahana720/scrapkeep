@@ -75,9 +75,10 @@ void fragment() {
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float clearance = focus_ball.w > 0.0 ? smoothstep(1.85, 4.1, dot(across, across) / (focus_ball.w * focus_ball.w)) : 1.0;
     float edge = abs(UV.y);
-    float glint = 1.0 - smoothstep(0.08, 0.34, edge);
-    vec3 enamel = mix(pigment * 1.55, vec3(1.80, 1.85, 1.70), glint);
-    ALBEDO = mix(enamel, vec3(0.025, 0.016, 0.055), smoothstep(0.78, 0.94, edge));
+    float glint = 1.0 - smoothstep(0.08, 0.36, edge);
+    float crackle = 0.85 + 0.15 * sin(UV.x * 28.0 + cycle.x * 6.0);
+    vec3 enamel = mix(pigment * 1.72 * crackle, vec3(2.05, 2.15, 2.00), glint);
+    ALBEDO = mix(enamel, vec3(0.022, 0.022, 0.068), smoothstep(0.76, 0.93, edge));
     ALPHA = strength * clearance * smoothstep(1.3, 3.9, -VERTEX.z);
 }
 """

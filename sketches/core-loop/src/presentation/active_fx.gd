@@ -78,8 +78,8 @@ void fragment() {
         ALBEDO = mix(enamel.rgb, vec3(1.5), core * 0.84) * (1.15 + light);
         ALPHA = clear * cut * (1.0 - UV.x * UV.x) * (1.0 - edge * edge) * drive.y * drive.w;
     } else {
-        vec3 blade = mix(COLOR.rgb * enamel.rgb * (0.28 + light * 3.5), vec3(1.8), smoothstep(0.68, 0.94, drive.z) * drive.w);
-        vec3 line = mix(enamel.rgb * 0.62, vec3(1.55), 0.06 + light * 0.92);
+        vec3 blade = mix(COLOR.rgb * enamel.rgb * (0.28 + light * 4.2), vec3(1.95), smoothstep(0.60, 0.90, drive.z) * drive.w);
+        vec3 line = mix(enamel.rgb * 0.62, vec3(1.85), 0.06 + light * 0.94);
         ALBEDO = UV.y < 0.5 ? COLOR.rgb : (UV.y < 1.5 ? blade : line);
         ALPHA = clear;
     }

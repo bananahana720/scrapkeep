@@ -47,9 +47,9 @@ void vertex() {
         if (part < 0.5) {
             float wake = flight - travel + hit * 0.92;
             fade *= step(0.001, dot(span, span));
-            float kink = sin(travel * TAU * 3.0) * sin(travel * PI) * 0.13;
-            VERTEX.xy += side * (profile.y * 0.16 + kink);
-            fade *= (1.0 - smoothstep(0.04, 0.56, wake)) * step(0.0, wake);
+            float kink = sin(travel * TAU * 3.0) * sin(travel * PI) * 0.15;
+            VERTEX.xy += side * (profile.y * 0.21 + kink);
+            fade *= (1.0 - smoothstep(0.06, 0.72, wake)) * step(0.0, wake);
             band = profile.y;
         } else {
             VERTEX.xy += mat2(axis, side) * (profile - vec2(0.58, 0.03)) * 1.45;
@@ -85,9 +85,10 @@ void fragment() {
     vec3 offset = ball_view - VIEW * dot(ball_view, VIEW);
     float clear = smoothstep(1.36, 2.25, dot(offset, offset) / (focus_ball.w * focus_ball.w));
     float edge = abs(band);
-    float white = shine * (1.0 - smoothstep(0.08, 0.34, edge));
-    vec3 metal = mix(enamel.rgb * 1.55, vec3(1.95, 1.98, 1.80), white);
-    ALBEDO = mix(metal, vec3(0.012, 0.022, 0.068), smoothstep(0.63, 0.80, edge));
+    float white = shine * (1.0 - smoothstep(0.08, 0.30, edge));
+    float pulse = 0.78 + 0.22 * smoothstep(0.0, 0.25, shine);
+    vec3 metal = mix(enamel.rgb * 1.72 * pulse, vec3(2.15, 2.25, 2.10), white);
+    ALBEDO = mix(metal, vec3(0.015, 0.028, 0.082), smoothstep(0.66, 0.84, edge));
     ALPHA = clear * fade * smoothstep(1.2, 3.4, -VERTEX.z) * (1.0 - smoothstep(0.86, 1.0, edge));
 }
 """
