@@ -17,7 +17,7 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh = Metal.cached_mesh("shell_burst", _cards)
-	custom_aabb = AABB(Vector3.ONE * -5.0, Vector3.ONE * 10.0)
+	custom_aabb = AABB(Vector3.ONE * -12.0, Vector3.ONE * 24.0)
 	set_meta("no_ink", true)
 	hide()
 	set_physics_process(false)

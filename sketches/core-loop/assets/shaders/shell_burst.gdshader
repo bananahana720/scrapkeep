@@ -35,8 +35,8 @@ void vertex() {
 	float spread = age * (2.0 - age);
 	float end = 1.0 - smoothstep(0.52, 1.0, age);
 	if (!dust && i < 0.5) {
-		// The first card sits behind the departing metal: hold a dark soot core
-		// framed by a bright rim long enough to silhouette the flying chunks.
+		// The first card sits behind the departing metal: hold a crisp dark soot core
+		// framed by a razor bright rim and bold dark ink stroke to silhouette flying chunks.
 		family = 4.0;
 		age = clamp(phase / 0.64, 0.0, 1.0);
 		float open = age * (2.0 - age);
@@ -45,6 +45,22 @@ void vertex() {
 		centre += (right * card.x + up * card.y * 0.92) * diameter;
 		card = vec2(0.0);
 		end = 1.0 - smoothstep(0.58, 1.0, age);
+	} else if (!dust && i < 1.5) {
+		// Tight, fast-clearing luminous rim glow behind the burst (zero ground-plane clipping).
+		family = 6.0;
+		age = clamp(phase / 0.34, 0.0, 1.0);
+		float open = age * (2.0 - age);
+		float radius = (3.4 + open * 3.0) * pow(power, 0.55);
+		centre -= INV_VIEW_MATRIX[2].xyz * 1.45;
+		centre += (right * card.x + up * card.y) * radius;
+		card = vec2(0.0);
+		end = 1.0 - smoothstep(0.18, 1.0, age);
+	} else if (!dust && i < 2.5) {
+		// Retire spare slot cleanly so no secondary haze card muddies the burst.
+		family = 6.0;
+		age = 1.0;
+		end = 0.0;
+		card = vec2(0.0);
 	} else if (dust && i < 0.5) {
 		family = 3.0;
 		vec2 along = length(skid.xy) > 0.01 ? normalize(skid.xy) : vec2(1.0, 0.0);
@@ -98,7 +114,20 @@ void fragment() {
 	vec3 hot = mix(vec3(0.94, 0.36, 0.08), vec3(3.2, 2.1, 0.92), heat);
 	vec3 color;
 	float alpha = fade;
-	if (family > 3.5) {
+	if (family > 5.5) {
+		// Zero-edge circular radial flash behind the burst (pure 0 alpha well before quad border).
+		float r = length(p);
+		if (r > 0.92) { discard; }
+		float a = atan(p.y, p.x + 0.00001);
+		float rays = 0.72 + 0.28 * pow(abs(cos(a * 7.0 + age * 1.4)), 2.0);
+		float edge_zero = smoothstep(0.90, 0.40, r);
+		float glow = pow(1.0 - r, 2.4) * rays * edge_zero;
+		vec3 tint_c = form == 0 ? vec3(3.8, 1.25, 0.20) : accent.rgb * 3.2;
+		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 3.0));
+		alpha *= glow * 0.48 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
+	} else if (family > 4.5) {
+		discard;
+	} else if (family > 3.5) {
 		float radius = length(p);
 		if (radius > 1.0) { discard; }
 		float a = atan(p.y, p.x + 0.00001);
@@ -108,15 +137,14 @@ void fragment() {
 		float hole = mix(-0.34, 0.90, smoothstep(0.32, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.024, 0.016, 0.030);
-		vec3 copper = form == 0 ? vec3(1.95, 0.32, 0.03) : accent.rgb * 1.85;
-		// Wide dark inner core so light-painted enemy chunks pop crisply against it,
-		// stepping out to a saturated copper/elemental ring and incandescent outer rim.
+		vec3 soot = vec3(0.022, 0.015, 0.028);
+		vec3 copper = form == 0 ? vec3(1.98, 0.34, 0.03) : accent.rgb * 1.88;
+		// Crisp bold dark-core / bright-rim starburst with a sharp outer dark ink stroke.
 		color = mix(soot, copper, smoothstep(0.42, 0.56, k));
 		color = mix(color, hot, smoothstep(0.64, 0.76, k));
-		color = mix(color, copper, smoothstep(0.82, 0.87, k));
-		color = mix(color, ink, smoothstep(0.90, 0.97, k));
-		alpha *= 0.95;
+		color = mix(color, copper, smoothstep(0.80, 0.85, k));
+		color = mix(color, ink, smoothstep(0.86, 0.94, k));
+		alpha *= 0.96;
 	} else if (family > 2.5) {
 		float d = length(p);
 		color = ink;
