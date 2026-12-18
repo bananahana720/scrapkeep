@@ -36,7 +36,7 @@ void fragment() {
 	vec3 mid = eye + ray * ((start + stop) * .5);
 	float density = max(0.0, 1.0 - dot(mid, mid));
 	float depth = stop - max(start, 46.0);
-	ALBEDO = mix(vec3(.042, .026, .024), vec3(.064, .062, .088), smoothstep(-.45, .54, mid.y));
+	ALBEDO = mix(vec3(.024, .016, .018), vec3(.036, .038, .058), smoothstep(-.45, .54, mid.y));
 	// Looking back across the pit, a distant pocket of dust dissolves into the room.
 	float near_bank = 1.0 - smoothstep(76.0, 325.0, start);
 	ALPHA = near_bank * min(opacity_limit, 1.0 - exp(-extinction * depth * density));

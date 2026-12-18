@@ -13,6 +13,6 @@ void fragment() {
 	float sun = max(0.0, dot(n, vec3(-.30, .88, .36)));
 	float veil = .31 + .29 * smoothstep(400.0, 2250.0, length(VERTEX));
 	veil += .20 * (1.0 - smoothstep(-80.0, 230.0, altitude));
-	vec3 ridge = COLOR.rgb * (.11 + .50 * sun) + vec3(.032, .028, .036);
-	ALBEDO = mix(ridge, vec3(.048, .050, .078), veil);
+	vec3 ridge = COLOR.rgb * (.07 + .44 * sun) + vec3(.018, .016, .024);
+	ALBEDO = mix(ridge, vec3(.024, .026, .046), veil);
 }

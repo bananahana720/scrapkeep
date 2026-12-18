@@ -27,11 +27,11 @@ void fragment() {
 		float layer = bed.y + dot(bed.xz, vec2(.16, -.07)) + 1.7 * grain;
 		float bands = texture(stone, vec2((seam.x + seam.y) / 38.0, layer / 12.0)).r;
 		vec3 crust = COLOR.rgb * (.62 + grain + .84 * bands);
-		float rim = .36 + .64 * max(dot(n, vec3(-.66, -.59, .42)), 0.0);
-		vec3 cool = vec3(.062, .165, .285) * (.26 + .74 * rim) + vec3(.048, .026, .016) * max(-n.y, 0.0);
-		vec3 pools = vec3(1.36, .66, .24) * UV.x + vec3(.06, 1.52, 2.38) * UV.y;
-		lit = crust * (cool + pools) + vec3(.004, .006, .010) * rim;
+		float rim = .28 + .72 * max(dot(n, vec3(-.66, -.59, .42)), 0.0);
+		vec3 cool = vec3(.030, .082, .152) * (.22 + .78 * rim) + vec3(.022, .013, .009) * max(-n.y, 0.0);
+		vec3 pools = vec3(1.72, .80, .28) * UV.x + vec3(.08, 1.75, 2.65) * UV.y;
+		lit = crust * (cool + pools) + vec3(.002, .004, .007) * rim;
 	}
 	float haze = smoothstep(42.0, 443.0, dist);
-	ALBEDO = mix(lit, vec3(.036, .038, .060), haze * .62);
+	ALBEDO = mix(lit, vec3(.018, .020, .036), haze * .68);
 }
