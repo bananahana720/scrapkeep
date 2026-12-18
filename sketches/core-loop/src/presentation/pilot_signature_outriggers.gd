@@ -222,9 +222,10 @@ static func _load_head_glb(part: String) -> Mesh:
 						mat.emission_energy_multiplier = FlashGuard.emit(1.85 if part == "Mirror" else 1.65)
 					else:
 						mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+						mat.roughness = maxf(mat.roughness, 0.48)
 						mat.rim_enabled = true
-						mat.rim = 0.72
-						mat.rim_tint = 0.40
+						mat.rim = 0.22
+						mat.rim_tint = 0.15
 					dressed.surface_set_material(s, mat)
 			mesh = dressed
 	inst.free()
