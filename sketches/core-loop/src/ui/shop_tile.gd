@@ -163,7 +163,8 @@ func _draw() -> void:
 		var rc: Color = RARITY[rarity_key]["color"]
 		if focused or rarity_key != "common":
 			var bar_y := 5.0 if int(rec.get("set_pieces", 0)) > 0 else 12.0
-			draw_rect(Rect2(20.0, bar_y, size.x - 40.0, 3.5), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.98 if focused else 0.85))
+			var bar_a := (0.48 if (s == "locked" and not focused) else (0.98 if focused else 0.85))
+			draw_rect(Rect2(20.0, bar_y, size.x - 40.0, 3.5), Color(rc.lerp(Color.WHITE, 0.35 * rpop), bar_a))
 	if bool(rec.get("completes_synergy", false)) and s != "sold" and s != "spent":
 		var syn_col := Palette.AMBER
 		draw_rect(Rect2(6.0, 6.0, size.x - 12.0, size.y - 12.0), Color(syn_col, 0.65 if focused else 0.38), false, 2.0)
@@ -174,7 +175,7 @@ func _draw() -> void:
 		_ring.border_color = ring_tint.lerp(Color.WHITE, 0.28 * rpop)
 		_ring.border_width = (3.5 if has_focus() else 2.5) + (1.0 * _stamp_t)
 		draw_style_box(_ring, rect.grow(2.0))
-	var dim := 0.45 if s in ["poor", "capped", "welded"] else (0.70 if s == "locked" else 1.0)
+	var dim := 0.45 if s in ["poor", "capped", "welded"] else (0.58 if (s == "locked" and not focused) else (0.72 if s == "locked" else 1.0))
 	var lift_px := 0.0 if rm else 3.0 * snap_curve(_lift, false)
 	var has_key := rec.has("key") and String(rec["key"]) != ""
 	var offer: bool = rec.get("kind") in ["shelf", "tri"] and size.y >= 172.0
