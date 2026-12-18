@@ -1366,6 +1366,10 @@ func _pump_stall_cushion() -> void:
 		_stinger_pb.push_buffer(engine.out_stinger)
 		if frames < wanted:
 			break
+	# The band's players follow the cushion's frames as they follow a pump's; the keepalive thread
+	# leaves them to the next pump.
+	if not _on_keepalive_thread and (_ace_native_active() or not _ace_players.is_empty()):
+		_sync_ace_native()
 	_last_pump_usec = _device_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
@@ -1646,6 +1650,7 @@ func _pump(virtual_frames := -1) -> void:
 			while quiet > 0:
 				_render_step(mini(quiet, LIVE_CHUNK_FRAMES), true)
 				quiet -= LIVE_CHUNK_FRAMES
+			var from := engine.clock
 			_render_step(heard, true)
 			if _stinger_pb != null:
 				if engine.stingers_live():
@@ -1658,7 +1663,13 @@ func _pump(virtual_frames := -1) -> void:
 				else:
 					_ace_stinger_primed = false
 			if _music_pb != null:
-				if engine.landmark_live():
+				# A hand-over to the synth inside this pump: the synth's first frames, faded in, go to the
+				# ring, and the next pump plays on from them.
+				if not engine.band_muted:
+					_fade_in_band(from, heard, engine.out_landmark)
+					out_music = engine.out_music
+					_music_pb.push_buffer(out_music)
+				elif engine.landmark_live():
 					if not _ace_landmark_primed and (_ring_capacity - _music_pb.get_frames_available()) < 512:
 						var pad := PackedVector2Array()
 						pad.resize(512)
@@ -1782,9 +1793,10 @@ func _render_music(frames: int, ace_live: bool) -> void:
 	var music := _render_step(frames, ace_live)
 	_fade_in_band(from, frames, engine.out_landmark)
 	# The band is in this ring only when it rendered into it. On its own players, or silent, it
-	# renders nothing, whatever the caller asked for, and the ring takes the engine's music.
+	# renders nothing, whatever the caller asked for, and the ring takes the engine's music; as the band
+	# comes in on its players, the synth fades out over the hum as it does under the band here.
 	if music.is_empty():
-		out_music = engine.out_music
+		out_music = engine.out_music if _band_fade_start < 0 else _with_band(engine.out_landmark.duplicate(), from)
 	elif engine.band_muted:
 		out_music = music
 	else:
