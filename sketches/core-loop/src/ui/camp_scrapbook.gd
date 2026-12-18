@@ -16,8 +16,11 @@ const STATION_LABEL := "Scrapbook"
 const STATION_RADIUS := 4.0
 const FIRE_PIT := "camp_fire_pit"
 const LECTERN_PATH := "res://assets/models/camp/camp_scrapbook_lectern.glb"
-const LECTERN_OFFSET := Vector3(-5.5, 0.0, 5.5)
+const LECTERN_OFFSET := Vector3(6.8, 0.0, 13.0)
 const LECTERN_SCALE := 1.42
+const LECTERN_COL_RADIUS := 0.72
+const LECTERN_COL_HEIGHT := 2.0
+const LECTERN_AO_RADIUS := 0.92
 const LECTERN_GLOW_COLOR := Color("ffd48a")
 const EMPTY_LINE := "Nothing pasted in yet. The paste pot is full and has been waiting."
 const LINE_SECONDS := 5.0
@@ -130,6 +133,7 @@ static func dress_lectern_materials(model: Node3D) -> void:
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.mesh.get_surface_count():
 			var active := mi.get_active_material(s)
 			if not (active is StandardMaterial3D):
@@ -168,9 +172,38 @@ static func mount_lectern(hub) -> Node3D:
 	var to_cam := holder.global_position - origin
 	to_cam.y = 0.0
 	if to_cam.length_squared() > 0.01:
-		var yaw := atan2(to_cam.x, to_cam.z) - 0.35
+		var yaw := atan2(-to_cam.x, to_cam.z) + 0.45
 		holder.global_rotation = Vector3(0.0, yaw, 0.0)
 	holder.add_child(model)
+	var col_body := StaticBody3D.new()
+	col_body.name = "LecternCollider"
+	col_body.collision_layer = 0
+	col_body.collision_mask = 0
+	col_body.set_collision_layer_value(1, true)
+	var col_shape := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = LECTERN_COL_RADIUS
+	cyl.height = LECTERN_COL_HEIGHT
+	col_shape.shape = cyl
+	col_shape.position.y = LECTERN_COL_HEIGHT * 0.5
+	col_body.add_child(col_shape)
+	holder.add_child(col_body)
+	var ao := MeshInstance3D.new()
+	ao.name = "LecternAO"
+	var disc := CylinderMesh.new()
+	disc.top_radius = LECTERN_AO_RADIUS
+	disc.bottom_radius = LECTERN_AO_RADIUS
+	disc.height = 0.01
+	disc.radial_segments = 24
+	ao.mesh = disc
+	var ao_mat := StandardMaterial3D.new()
+	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.albedo_color = Color(0.08, 0.06, 0.05, 0.44)
+	ao.material_override = ao_mat
+	ao.position.y = 0.018
+	ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ao)
 	if hub.has_method("plaza_top") and hub.get("root") != null:
 		var top: float = hub.plaza_top(Vector2(holder.global_position.x - origin.x, holder.global_position.z - origin.z))
 		if top > -INF:
