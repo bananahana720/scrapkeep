@@ -16,7 +16,7 @@ const MAX_PUNCH := 20.0
 const FOV_CAP := 88.0
 const FOV_REST := 65.0
 const FOV_FAST := 85.0
-const FOV_BREATHE_MAX := 2.0
+const FOV_BREATHE_MAX := 3.0
 const LOOK_AHEAD_MAX_M := 1.65
 const LOOK_AHEAD_SPEED_START := 6.0
 const LOOK_AHEAD_SPEED_FULL := 36.0
@@ -126,6 +126,7 @@ var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
 var _base_fov := FOV_REST
 var _sight_fov := FOV_REST
+var _surge_fov := 0.0
 var _locked := false
 var _boss_reach := false
 var _pitch_bias: float:
@@ -257,6 +258,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	_look_ahead = Vector3.ZERO
 	_look_hold = 0.0
 	_exit_side = 0.0
+	_surge_fov = 0.0
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
@@ -608,7 +610,9 @@ func _process(delta: float) -> void:
 	# Apply chase framing to the picture after resolving the sight line.
 	rotation = Vector3(0.0, yaw, 0.0)
 	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
-	speed_arm += 0.48 * load_gain
+	# Pull back gently during sprint/boost surges so acceleration hits with real momentum.
+	var surge_pull := smoothstep(0.68, 1.0, fraction) * 1.10 * rolling * _comfort_scale()
+	speed_arm += 0.48 * load_gain + surge_pull
 	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
@@ -620,6 +624,9 @@ func _process(delta: float) -> void:
 
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
+	var forward_accel := accel.dot(-yaw_basis().z)
+	var surge_target := clampf(forward_accel * 0.08, -1.2, 3.0) * rolling * _comfort_scale()
+	_surge_fov = lerpf(_surge_fov, surge_target, 1.0 - exp(-5.5 * delta))
 	var roll_cap := float(feel["roll_cap"])
 	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.68
 	var bank_rate := 8.5
@@ -649,7 +656,7 @@ func _process(delta: float) -> void:
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
 	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
-	cam.fov = minf(_base_fov + _fov_add + _punch, FOV_CAP)
+	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP)
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
 

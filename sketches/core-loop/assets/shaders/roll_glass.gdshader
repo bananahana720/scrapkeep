@@ -114,9 +114,10 @@ void fragment() {
 	float sweep = shoulder_data.z + 2.75 * airflow.y - 1.28;
 	float wind = (1.0 - smoothstep(0.025, 0.16, abs(sweep))) + 0.56 * (1.0 - smoothstep(0.0, 0.07, abs(sweep - 0.25)));
 	float glint = wind * airflow.x * smoothstep(0.46, 0.80, shoulder_data.w);
+	float speed_glow = smoothstep(0.25, 1.0, fittings.z) * max(lip, crown_belt * 0.6);
 	float pressure = smoothstep(0.36, 0.85, shoulder_data.y) * (airflow.z + 0.40 * airflow.w);
-	paint = mix(paint, brass, shoulder * min(0.75, pressure));
-	paint = mix(paint, vec3(0.94, 1.0, 1.0), shoulder * glint * 0.72);
+	paint = mix(paint, brass, shoulder * min(0.80, pressure + speed_glow * 0.45));
+	paint = mix(paint, vec3(0.94, 1.0, 1.0), shoulder * min(0.92, glint * 0.78 + speed_glow * 0.32));
 	float sun = max(0.0, panel_data.y);
 	// Keep the Fresnel sky kiss tight so bold orange/petrol contrast holds all the way to the rim.
 	float fresnel = pow(1.0 - smoothstep(0.0, 0.34, facing), 1.5);

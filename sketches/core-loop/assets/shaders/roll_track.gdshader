@@ -90,13 +90,13 @@ void fragment() {
 			float cut = (1.0 - smoothstep(0.042, 0.115, abs(tooth - 0.44))) * tread;
 			float lip = (1.0 - smoothstep(0.015, 0.067, abs(tooth - 0.56))) * tread;
 			float raised = max(ridge, lip);
-			ink = shoulder * 0.23 + groove * 0.30 + cut * 0.41 + raised * 0.19;
-			mark = mix(vec3(0.028, 0.011, 0.007), vec3(0.62, 0.32, 0.14), raised);
+			ink = shoulder * 0.30 + groove * 0.48 + cut * 0.56 + raised * 0.30;
+			mark = mix(vec3(0.020, 0.008, 0.005), vec3(0.76, 0.42, 0.18), raised);
 			if (kind == SLICK) {
-				ink *= mix(0.65 + 0.30 * chatter, 1.0, cut);
+				ink *= mix(0.72 + 0.28 * chatter, 1.0, cut);
 			} else if (kind == TAILINGS) {
-				mark = mix(vec3(0.044, 0.010, 0.006), vec3(0.72, 0.24, 0.06), raised);
-				ink += groove * 0.12 + cut * 0.06;
+				mark = mix(vec3(0.036, 0.008, 0.005), vec3(0.84, 0.30, 0.08), raised);
+				ink += groove * 0.16 + cut * 0.08;
 			}
 		}
 	}

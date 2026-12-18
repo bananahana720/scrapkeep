@@ -1305,8 +1305,8 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(0.98, 1.18) * (1.0 if upper else -1.0)
-		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.52 + 0.08, "perp": perp_dist,
+		var perp_dist := _rng.randf_range(0.94, 1.18) * (1.0 if upper else -1.0)
+		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.44 + 0.08, "perp": perp_dist,
 			"span": _rng.randf_range(0.10, 0.16), "width": _rng.randf_range(0.020, 0.032), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
@@ -1317,12 +1317,13 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	var fill_alpha := FlashGuard.alpha(0.95)
 	var max_idx := wake_pts.size() - 1
 	var shards: Array = []
+	var surge_k := smoothstep(14.0, 30.0, speed)
 	for streak in _streaks:
-		streak["u"] = float(streak["u"]) + delta * (1.1 + speed * 0.022)
-		if float(streak["u"]) > 0.68:
-			streak["u"] = _rng.randf_range(0.03, 0.16)
-		var u0 := clampf(float(streak["u"]), 0.02, 0.66)
-		var u1 := clampf(u0 + float(streak["span"]), u0 + 0.09, 0.94)
+		streak["u"] = float(streak["u"]) + delta * (1.2 + speed * 0.026)
+		if float(streak["u"]) > 0.62:
+			streak["u"] = _rng.randf_range(0.02, 0.12)
+		var u0 := clampf(float(streak["u"]), 0.02, 0.60)
+		var u1 := clampf(u0 + float(streak["span"]) * (0.82 + 0.48 * surge_k), u0 + 0.08, 0.94)
 		var p_head := _wake_point(wake_pts, u0, max_idx)
 		var p_tail := _wake_point(wake_pts, u1, max_idx)
 		var seg := p_head - p_tail
@@ -1338,15 +1339,15 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 			continue
 		var eye_dir := to_eye / maxf(eye_dist, 0.001)
 		var u_mid := lerpf(u0, u1, 0.26)
-		var pd := float(streak["perp"])
+		var pd := float(streak["perp"]) * (0.94 + 0.12 * surge_k)
 		var perp := _wake_point(sides, u_mid, max_idx)
-		var h_pt := p_head + _wake_point(sides, u0, max_idx) * pd
+		var h_pt := p_head + _wake_point(sides, u0, max_idx) * (pd * 0.92)
 		var m_pt := p_mid + perp * pd
-		var t_pt := p_tail + _wake_point(sides, u1, max_idx) * pd
+		var t_pt := p_tail + _wake_point(sides, u1, max_idx) * (pd * 1.12)
 		var aligned_seg := h_pt - t_pt
 		var aligned_dir := aligned_seg.normalized() if aligned_seg.length_squared() > 0.001 else seg_dir
 		shards.append({"head": h_pt, "mid": m_pt, "tail": t_pt, "dir": aligned_dir,
-			"side": perp, "eye_dir": eye_dir, "w": float(streak["width"]),
+			"side": perp, "eye_dir": eye_dir, "w": float(streak["width"]) * (0.88 + 0.36 * surge_k),
 			"near_a": smoothstep(0.0, 0.26, near_k), "col": cyan_col if bool(streak["accent"]) else cream_col})
 	if shards.is_empty():
 		return
