@@ -162,20 +162,26 @@ uniform float charge = 0.0;
 void fragment() {
 	vec2 d = UV * 2.0 - 1.0;
 	float r = length(d);
-	float wave_r = mix(0.24, 0.94, progress);
-	float ring = exp(-pow((r - wave_r) / 0.055, 2.0));
-	float inner = exp(-pow((r - wave_r * 0.72) / 0.09, 2.0)) * (1.0 - progress);
-	float rim_arc = exp(-pow((r - 0.34) / 0.045, 2.0)) * charge;
-	float fade = (1.0 - smoothstep(0.15, 1.0, progress)) * energy;
-	vec3 cyan = vec3(0.32, 0.90, 1.0);
-	vec3 gold = vec3(1.0, 0.62, 0.16);
-	vec3 hot = vec3(2.8, 2.5, 1.9);
-	vec3 col = mix(cyan, gold, smoothstep(0.0, 0.45, progress)) * (inner * 1.45)
-		+ mix(hot, cyan, smoothstep(0.18, 0.85, progress)) * (ring * 2.4)
-		+ cyan * rim_arc * 1.65;
+	float ang = atan(d.y, d.x);
+	// Break up the flat donut with Balteus-style radial electric filaments and turbulent edge modulation.
+	float wobble = 0.024 * sin(ang * 7.0 + progress * 11.0) + 0.014 * sin(ang * 15.0 - progress * 19.0);
+	float wave_r = mix(0.24, 0.94, progress) + wobble;
+	float arc_break = 0.58 + 0.42 * sin(ang * 6.0 - progress * 6.5) * cos(ang * 11.0 + progress * 4.0);
+	float streak = pow(max(0.0, abs(sin(ang * 12.0 + r * 8.0))), 6.0) * smoothstep(wave_r - 0.14, wave_r, r) * (1.0 - smoothstep(wave_r, wave_r + 0.12, r));
+	float ring = exp(-pow((r - wave_r) / 0.042, 2.0)) * arc_break;
+	float halo = exp(-pow((r - wave_r) / 0.11, 2.0)) * 0.45;
+	float inner = exp(-pow((r - wave_r * 0.68) / 0.08, 2.0)) * (1.0 - progress);
+	float rim_arc = exp(-pow((r - (0.34 + 0.015 * sin(ang * 9.0))) / 0.036, 2.0)) * charge * (0.68 + 0.32 * sin(ang * 12.0));
+	float fade = (1.0 - smoothstep(0.18, 1.0, progress)) * energy;
+	vec3 cyan = vec3(0.28, 0.88, 1.0);
+	vec3 electric = vec3(0.55, 0.95, 1.0);
+	vec3 gold = vec3(1.0, 0.58, 0.14);
+	vec3 col = mix(cyan, gold, smoothstep(0.0, 0.42, progress)) * (inner * 1.15 + halo * 0.95)
+		+ mix(vec3(1.65, 1.35, 0.88), electric, smoothstep(0.16, 0.78, progress)) * (ring * 1.85 + streak * 1.45)
+		+ electric * rim_arc * 1.45;
 	ALBEDO = col;
-	ALPHA = clamp((ring * 0.92 + inner * 0.52) * fade + rim_arc * 0.65 * energy, 0.0, 0.95)
-		* (1.0 - smoothstep(0.92, 1.0, r));
+	ALPHA = clamp((ring * 0.78 + halo * 0.42 + streak * 0.62 + inner * 0.38) * fade + rim_arc * 0.58 * energy, 0.0, 0.88)
+		* (1.0 - smoothstep(0.90, 1.0, r));
 }
 """
 	_strike_mat.shader = sh

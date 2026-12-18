@@ -410,15 +410,17 @@ func _process(delta: float) -> void:
 	var local_ball := cam.to_local(ball)
 	if local_ball.z > -6.0 or local_ball.z < -32.0 or MotionPrefs.reduced_motion:
 		return
-	var hub := cam.to_local(kit.global_position + Vector3.UP * 8.0)
+	var lift := _mantle.position.y if _mantle != null else 0.0
+	var hub := cam.to_local(kit.global_position + Vector3.UP * (8.0 + lift * 0.35))
 	var view := get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(view.y, 1.0)
-	var half := tan(deg_to_rad(maxf(cam.fov, 62.0)) * 0.5)
-	# Reserve the lower HUD band for the feet and the full span of a raised cutter.
-	var vertical := maxf(hub.y + 9.5, (10.0 - hub.y) / 0.76)
-	var depth := maxf((absf(hub.x) + 12.0) / aspect, vertical) / half
-	var wanted := clampf(depth + hub.z, 0.0, 40.0)
-	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 5.0))
+	var fov := maxf(cam.fov, 64.0)
+	var half := tan(deg_to_rad(fov) * 0.5)
+	# Reserve the lower HUD band for the feet and extra headroom so raised cutters never clip the top/left edge.
+	var vertical := maxf(hub.y + 11.8 + lift * 0.65, (10.5 - hub.y) / 0.74)
+	var depth := maxf((absf(hub.x) + 15.0) / aspect, vertical) / half
+	var wanted := clampf(depth + hub.z, 0.0, 44.0)
+	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 6.0))
 	var back := cam.global_basis.z
 	var offset := cam.global_position - kit.global_position
 	# Stay inside the hanging hoists even when the ball rolls up the bank.
@@ -430,12 +432,12 @@ func _process(delta: float) -> void:
 	_framed = cam
 	_original = cam.transform
 	_original_fov = cam.fov
-	cam.fov = maxf(cam.fov, 62.0)
+	cam.fov = fov
 	var distance := minf(room, _retreat)
-	# Spend spare headroom lowering the eye on steep passes. Preserve the aim basis.
-	var headroom := (distance - hub.z) * half * 0.88 - hub.y - 10.0
-	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 10.0))
-	cam.global_position += back * distance - Vector3.UP * (0.68 * descent)
+	# Spend spare headroom lowering the eye toward the horizon for monumental boss scale. Preserve the aim basis.
+	var headroom := (distance - hub.z) * half * 0.90 - hub.y - 10.5
+	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 9.0))
+	cam.global_position += back * distance - Vector3.UP * (0.78 * descent)
 
 
 func _input(event: InputEvent) -> void:

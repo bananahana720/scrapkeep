@@ -92,13 +92,17 @@ void fragment() {
 			ALPHA = 0.0;
 		}
 		if (beat.y >= 0.0) {
-			// Lingering branching molten fissures and soft fading scorch glow across the floor plates.
+			// Lingering branching molten fissures with a soft dark scorch trench & ember halo hugging the deck.
 			float age = beat.y - beat.z * along / max(extent.y, 0.01);
 			float cool = smoothstep(-0.035, 0.0, age) * (1.0 - smoothstep(beat.z, beat.z + 1.45, beat.y));
-			float spill_cool = (1.0 - smoothstep(0.0, extent.x + 2.8, across)) * (1.0 - smoothstep(0.08, 0.85, age));
-			vec3 cool_col = mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.62, 0.14), vein_main * (1.0 - smoothstep(0.0, 0.9, age)));
-			ALBEDO += cool_col * light * cool * (2.6 * vein + 0.82 * spill_cool);
-			ALPHA = max(ALPHA, cool * max(0.90 * vein, 0.62 * spill_cool));
+			float scorch = (1.0 - smoothstep(0.0, extent.x + 1.4, across)) * (1.0 - smoothstep(0.0, 1.1, age));
+			float spill_cool = (1.0 - smoothstep(0.0, extent.x + 3.2, across)) * (1.0 - smoothstep(0.06, 0.95, age));
+			float hot_core = 1.0 - smoothstep(0.0, 0.09 + aa, spine);
+			vec3 cool_col = mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.68, 0.18), vein_main * (1.0 - smoothstep(0.0, 0.85, age)));
+			vec3 core_col = vec3(2.8, 2.2, 1.35) * hot_core * (1.0 - smoothstep(0.0, 0.55, age));
+			vec3 soot = vec3(0.05, 0.035, 0.03) * scorch * 0.55;
+			ALBEDO += soot + (cool_col * (2.0 * vein + 0.58 * spill_cool) + core_col) * light * cool;
+			ALPHA = max(ALPHA, cool * max(0.86 * vein, max(0.45 * scorch, 0.52 * spill_cool)));
 		}
 	}
 }
