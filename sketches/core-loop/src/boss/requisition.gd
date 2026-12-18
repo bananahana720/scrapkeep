@@ -253,6 +253,22 @@ func build(boss) -> void:
 	plate.attach(self, Vector3.UP * PLATE_LIFT, PLATE_REACH)
 	add_child(plate)
 	_build_camera_bodies()
+	_trim_small_shadows()
+
+
+func _trim_small_shadows() -> void:
+	var keep := {"Admiral": true, "Hull": true, "DeckDressing": true, "WindingHouse": true, "Winch0": true, "Winch1": true, "BowRam": true, "CockpitShield": true, "CraneMasts": true}
+	var stack: Array[Node] = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and not keep.has(String(n.name)):
+			var mi := n as MeshInstance3D
+			if mi.mesh != null and mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				var sz := mi.get_aabb().size
+				if maxf(sz.x, maxf(sz.y, sz.z)) < 1.8:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for c in n.get_children():
+			stack.append(c)
 	_apply_phase_visuals(0.0)
 	_warm_cutaway_views()
 
