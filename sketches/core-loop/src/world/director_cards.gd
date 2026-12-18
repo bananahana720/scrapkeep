@@ -225,6 +225,11 @@ static func pick_vignette(kinds: Array, seq: int) -> String:
 	return VIGNETTE_ORDER[posmod(seq, VIGNETTE_ORDER.size())]
 
 
+static func _organic_jitter(index: int, salt: int) -> float:
+	var raw := posmod((index + 1) * 37 + salt * 17, 29)
+	return (float(raw) / 14.0) - 1.0
+
+
 static func wave_slot(role: String, index: int, count: int, heading: Vector2, side: Vector2,
 		min_gap: float, spread: float, vignette: String) -> Vector2:
 	var cfg: Dictionary = VIGNETTES.get(vignette, VIGNETTES["sluice_ribbon"])
@@ -239,11 +244,11 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 			var dist := min_gap + spread * (0.25 + float(row) * 1.05)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"overlook":
-			# Elevated artillery rim framing the brawl from canyon benches/ridges
-			# just outside the converging ribbons for vertical harpoon zips.
-			var arc := lerpf(-0.92, 0.92, t)
+			# Elevated artillery & elite owls framed inside the active midground
+			# on flat benches/floor so their towering silhouettes read clearly at 1.8s-4.2s.
+			var arc := lerpf(-0.68, 0.68, t)
 			var row := index % 2
-			var dist := min_gap + spread * (3.75 + float(row) * 1.2)
+			var dist := min_gap + spread * (1.85 + float(row) * 1.05)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"wing":
 			# Compact flanking chevron right inside the active brawl sightline so
@@ -252,14 +257,12 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 			var base_angle := float(cfg["wing_angle"]) * wing_sign
 			var cluster_row := float(index / 3)
 			var cluster_col := float(index % 3) - 1.0
-			var angle := base_angle + cluster_col * 0.18
-			var dist := min_gap + spread * (1.85 + cluster_row * 1.15)
+			var angle := base_angle + cluster_col * 0.18 + _organic_jitter(index, 11) * 0.03
+			var dist := min_gap + spread * (1.85 + cluster_row * 1.15 + _organic_jitter(index, 13) * 0.1)
 			return (dir * cos(angle) + lat * sin(angle)) * dist
 		_:
-			# Tight 4-quadrant converging pincer ribbons: dense inner rings keep
-			# close-quarters brawl pressure on every turn (never pushing the crowd
-			# into one distant cliff corner) while curving forward-heavy arms give
-			# directional bowling lines ahead and along both canyon flanks.
+			# Tight 4-quadrant converging pincer ribbons keeping dense 40-50+
+			# close-quarters crowd pressure across every turn.
 			var ribbon_sign := 1.0 if (index % 2) == 0 else -1.0
 			var arm_index := index / 2
 			var arm_count := maxi(1, int(ceil(float(count) * 0.5)))

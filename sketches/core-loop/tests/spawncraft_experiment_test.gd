@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_check_role_coverage_and_vignettes()
 	_check_clock_determinism()
 	_check_zero_overlap_and_bounds()
+	_check_steep_cliff_rejection()
 	quit(_t.verdict())
 
 
@@ -187,7 +188,7 @@ func _compare_approaches() -> void:
 		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
 		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
 	_t.check("Approach C2 claims higher terrain elevation for lobbers than baseline",
-		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 4.0,
+		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 1.0,
 		"C2=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
 
 
@@ -277,3 +278,36 @@ func _check_zero_overlap_and_bounds() -> void:
 	_t.check("stacked multi-wave horde keeps zero overlaps and stays in bounds",
 		overlaps == 0 and out_of_bounds == 0,
 		"total=%d overlaps=%d oob=%d" % [d.arrivals.size(), overlaps, out_of_bounds])
+
+
+class MesaCliffTerrain:
+	# Flat floor with a sheer vertical mesa wall ring at radius 38..48m and flat top beyond 48m.
+	func height(x: float, z: float) -> float:
+		var r := Vector2(x, z).length()
+		if r < 38.0:
+			return 0.0
+		if r < 48.0:
+			return (r - 38.0) * 3.0
+		return 30.0
+
+
+func _check_steep_cliff_rejection() -> void:
+	var cliff := MesaCliffTerrain.new()
+	var d := Director.new(91)
+	d.terrain = cliff
+	d.play_rect = Rect2(-150.0, -150.0, 300.0, 300.0)
+	var q_lob := d.request_arrivals("lobber", 7, Vector2.ZERO, Vector2.UP)
+	var floating := 0
+	for a in d.arrivals:
+		var p: Vector2 = a["at"]
+		var lo := float(cliff.height(p.x, p.y))
+		var hi := lo
+		for off: Vector2 in [Vector2(Director.SLOPE_SAMPLE_M, 0.0), Vector2(-Director.SLOPE_SAMPLE_M, 0.0),
+				Vector2(0.0, Director.SLOPE_SAMPLE_M), Vector2(0.0, -Director.SLOPE_SAMPLE_M)]:
+			var h := float(cliff.height(p.x + off.x, p.y + off.y))
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+		if (hi - lo) > Director.MAX_OVERLOOK_SLOPE_M:
+			floating += 1
+	_t.check("overlook lobbers reject sheer mesa cliffs and perch on flat ground",
+		q_lob == 7 and floating == 0, "queued=%d floating=%d" % [q_lob, floating])

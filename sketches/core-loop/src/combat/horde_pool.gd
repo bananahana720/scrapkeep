@@ -482,10 +482,10 @@ static func _st_box(st: SurfaceTool, center: Vector3, size: Vector3, color: Colo
 static func _build_shard_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st_box(st, Vector3.ZERO, Vector3(0.9, 0.14, 0.68), Color.WHITE)
-	_st_box(st, Vector3(0, -0.1, 0), Vector3(0.65, 0.08, 0.48), Palette.CHARCOAL)
-	for z in [-0.13, 0.13]:
-		_st_box(st, Vector3(0, 0.105, z), Vector3(0.56, 0.07, 0.11), Palette.CHARCOAL)
+	_st_box(st, Vector3.ZERO, Vector3(0.58, 0.10, 0.44), Color.WHITE)
+	_st_box(st, Vector3(0, -0.07, 0), Vector3(0.42, 0.06, 0.30), Palette.CHARCOAL)
+	for z in [-0.09, 0.09]:
+		_st_box(st, Vector3(0, 0.075, z), Vector3(0.36, 0.05, 0.08), Palette.CHARCOAL)
 	return st.commit()
 
 

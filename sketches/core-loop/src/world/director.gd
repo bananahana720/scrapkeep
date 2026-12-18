@@ -70,6 +70,9 @@ const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
 const MIN_GAP := 25.0
 const RIM_SEEK := 24.0
+const SLOPE_SAMPLE_M := 1.8
+const MAX_OVERLOOK_SLOPE_M := 2.0
+const MAX_GROUND_SLOPE_M := 2.8
 const SLOW := 3.0
 const TRIES := 8
 const HOME_WINDOW := Vector2(60.0, 250.0)
@@ -277,6 +280,23 @@ func take_threat_rises() -> Array[int]:
 
 # Explicit waves share the normal warning clock and last-moment safety checks.
 # Try another sector before moving further out if a pilot route blocks a ray.
+func _support_slope(spot: Vector2) -> float:
+	if terrain == null:
+		return 0.0
+	var lo := float(terrain.height(spot.x, spot.y))
+	var hi := lo
+	for off: Vector2 in [Vector2(SLOPE_SAMPLE_M, 0.0), Vector2(-SLOPE_SAMPLE_M, 0.0),
+			Vector2(0.0, SLOPE_SAMPLE_M), Vector2(0.0, -SLOPE_SAMPLE_M)]:
+		var h := float(terrain.height(spot.x + off.x, spot.y + off.y))
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return hi - lo
+
+
+func _spot_supported(spot: Vector2, max_slope: float) -> bool:
+	return terrain == null or _support_slope(spot) <= max_slope
+
+
 func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
@@ -286,6 +306,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 	var role := Cards.role_of(kind_name)
 	var vignette := Cards.pick_vignette([kind_name], _pack_seq)
 	var prefers_high := Cards.role_prefers_high_ground(kind_name) and terrain != null
+	var max_slope := MAX_OVERLOOK_SLOPE_M
 	var taken: Array[Vector2] = []
 	for pending in arrivals:
 		taken.append(pending.at)
@@ -294,14 +315,15 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		var chosen := Vector2.INF
 		var ideal_rel := Cards.wave_slot(role, i, count, dir, side, MIN_GAP, PACK_SPREAD, vignette)
 		if prefers_high:
-			# Score safe contextual overlook arcs by terrain height so lobbers and
-			# controllers naturally claim canyon rims and benches above the lane.
+			# Score only flat-topped benches/ridges (slope-checked) so overlook
+			# enemies never float on vertical mesa cliff faces.
 			var best_h := -INF
-			var shifts := [0.0, 0.2, -0.2, 0.38, -0.38] if role == "overlook" else [0.0, 0.08, -0.08]
+			var shifts := [0.0, 0.2, -0.2, 0.38, -0.38, 0.56, -0.56] if role == "overlook" else [0.0, 0.1, -0.1, 0.22, -0.22]
 			for shift: float in shifts:
 				var candidate: Vector2 = ball + ideal_rel.rotated(shift)
 				if not play_rect.has_point(candidate) or candidate.distance_to(ball) < MIN_GAP \
-						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate)):
+						or not _pack_gap(candidate, taken) or (_park_map != null and not _park_safe(candidate)) \
+						or not _spot_supported(candidate, max_slope):
 					continue
 				var h := float(terrain.height(candidate.x, candidate.y))
 				if h > best_h:
@@ -310,27 +332,34 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		else:
 			var candidate := ball + ideal_rel
 			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
-					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)):
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)) \
+					and _spot_supported(candidate, MAX_GROUND_SLOPE_M):
 				chosen = candidate
 		if chosen == Vector2.INF:
-			# Step outward along the same contextual ray before falling back to a full ring.
+			# Step outward (and inward for rim units) along the contextual ray onto flat ground.
 			var ray_dir := ideal_rel.normalized() if ideal_rel.length_squared() > 0.0001 else dir
-			for bump in range(1, 4):
-				var stepped := ball + ideal_rel + ray_dir * (PACK_SPREAD * 1.25 * float(bump))
+			for bump: float in [1.25, -1.35, 2.5, -2.5]:
+				var stepped := ball + ideal_rel + ray_dir * (PACK_SPREAD * bump)
 				if play_rect.has_point(stepped) and stepped.distance_to(ball) >= MIN_GAP \
-						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped)):
+						and _pack_gap(stepped, taken) and (_park_map == null or _park_safe(stepped)) \
+						and _spot_supported(stepped, max_slope):
 					chosen = stepped
 					break
 		if chosen == Vector2.INF:
 			var angle := ideal_rel.angle() if ideal_rel.length_squared() > 0.0001 else dir.angle() + TAU * i / maxi(1, count)
-			for attempt in TRIES * 2:
-				var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
-				var ring := 1 + floori(attempt / 4.0)
-				var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
-				if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
-					continue
-				chosen = at
-				break
+			for pass_idx in 2:
+				for attempt in TRIES * 2:
+					var ray := Vector2.from_angle(angle + attempt * GOLDEN_ANGLE)
+					var ring := 1 + floori(attempt / 4.0)
+					var at := ball + ray * (MIN_GAP + PACK_SPREAD * ring)
+					if not play_rect.has_point(at) or not _pack_gap(at, taken) or (_park_map != null and not _park_safe(at)):
+						continue
+					if pass_idx == 0 and not _spot_supported(at, max_slope):
+						continue
+					chosen = at
+					break
+				if chosen != Vector2.INF:
+					break
 		if chosen == Vector2.INF:
 			continue
 		var arrival := {"kind": kind, "at": chosen, "left": ARRIVAL, "pack": _pack_seq,
@@ -1005,14 +1034,16 @@ func _contextual_pack_spot(at: Vector2, offset: Vector2, kind_name: String, ball
 	spot.y = clampf(spot.y, play_rect.position.y, play_rect.end.y)
 	if terrain == null or not Cards.role_prefers_high_ground(kind_name):
 		return spot
-	# Overlook and wing roles probe short lateral shifts and take the highest safe perch.
+	# Overlook and wing roles probe short lateral shifts and take the highest flat-topped perch.
 	var best := spot
-	var best_h := float(terrain.height(spot.x, spot.y))
-	for shift: float in [-PACK_SPREAD * 1.15, PACK_SPREAD * 1.15]:
+	var best_h := float(terrain.height(spot.x, spot.y)) if _spot_supported(spot, MAX_OVERLOOK_SLOPE_M) else -INF
+	for shift: float in [-PACK_SPREAD * 1.15, PACK_SPREAD * 1.15, -PACK_SPREAD * 2.2, PACK_SPREAD * 2.2]:
 		var probe: Vector2 = at + offset + side * shift
 		probe.x = clampf(probe.x, play_rect.position.x, play_rect.end.x)
 		probe.y = clampf(probe.y, play_rect.position.y, play_rect.end.y)
 		if probe.distance_to(ball) < MIN_GAP or not _pack_gap(probe, assigned) or (_park_map != null and not _park_safe(probe)):
+			continue
+		if not _spot_supported(probe, MAX_OVERLOOK_SLOPE_M):
 			continue
 		var h := float(terrain.height(probe.x, probe.y))
 		if h > best_h:
