@@ -140,10 +140,10 @@ void fragment() {
 			float softness = max(fwidth(seam) * 0.75, 0.012);
 			float panel = smoothstep(-softness, softness, seam);
 			vec3 coat = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
-			vec3 striped = mix(vec3(0.97, 0.87, 0.61), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
-			base = mix(mix(base, coat, 0.64), striped, panel);
-			emit += base * mix(0.22, 0.55, panel);
-			rough_out = mix(rough_out, 0.43, panel);
+			vec3 striped = mix(vec3(0.74, 0.70, 0.63), roll_panel.rgb, smoothstep(0.08 - softness, 0.08 + softness, seam));
+			base = mix(mix(base, coat, 0.56), striped, panel * 0.40);
+			emit += base * mix(0.06, 0.14, panel);
+			rough_out = mix(rough_out, 0.54, panel);
 		}
 		bool on_ink = false;
 		if (facing > edge) {
