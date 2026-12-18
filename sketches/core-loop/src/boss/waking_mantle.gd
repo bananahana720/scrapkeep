@@ -33,6 +33,11 @@ var _cutters: MultiMesh
 var _material := ShaderMaterial.new()
 var _leading_tip := Vector3.ZERO
 var _chips := MultiMesh.new()
+var _dust := MultiMesh.new()
+var _dust_view := MultiMeshInstance3D.new()
+var _dust_mat := ShaderMaterial.new()
+var _shadow_ring := MeshInstance3D.new()
+var _shadow_mat := ShaderMaterial.new()
 var _strike_ring := MeshInstance3D.new()
 var _strike_mat := ShaderMaterial.new()
 var _impact_age := INF
@@ -59,15 +64,18 @@ func _init(core_height: float) -> void:
 	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_chips.transform_format = MultiMesh.TRANSFORM_3D
 	_chips.use_colors = true
-	_chips.mesh = BoxMesh.new()
-	_chips.instance_count = 48
+	_chips.mesh = PropMeshes.cached_mesh("waking_slag_chunk", _slag_chunk)
+	_chips.instance_count = 72
 	_chips.visible_instance_count = 0
 	var slag := StandardMaterial3D.new()
-	slag.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	slag.roughness = 0.72
+	slag.metallic = 0.28
 	slag.vertex_color_use_as_albedo = true
 	debris.material_override = slag
 	debris.multimesh = _chips
 	add_child(debris)
+	_build_slam_dust()
+	_build_shadow_ring()
 	_build_strike_ring()
 
 
@@ -103,26 +111,32 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 	var tell: Vector4 = TELLS.get(stroke.family, TELLS[""])
 	var tension := smoothstep(0.0, 0.78, stroke.wind) * (0.32 if calm else 1.0)
 	var kick := 0.0 if calm else stroke.recoil
-	# Raise the carriage under tension, seat it with the teeth, then rebound on the springs.
-	var rebound := smoothstep(0.14, 0.34, _impact_age) * (1.0 - smoothstep(0.34, 0.82, _impact_age))
-	position.y = 0.0 if calm or exposed else 3.6 * tension * (1.0 - drive) + 1.55 * rebound
+	# Raise the carriage under tension, seat it with the teeth, then rebound heavily on the springs.
+	var rebound := smoothstep(0.14, 0.34, _impact_age) * (1.0 - smoothstep(0.34, 0.86, _impact_age))
+	position.y = 0.0 if calm or exposed else 3.7 * tension * (1.0 - drive) + 1.85 * rebound
 	_opening = move_toward(_opening, 1.0 if exposed else 0.0, delta * 3.5)
-	var raise := tell.x * tension - 0.14 * kick + 0.18 * _opening
+	var raise := tell.x * tension - 0.16 * kick + 0.18 * _opening
+	var hull_lean := 0.0 if calm or exposed else (0.045 * tension * (1.0 - drive) - 0.065 * kick)
 	for i in 2 * PAIRS.size():
 		var pair := i >> 1
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var swing := (pair - 1) * (0.07 + 0.035 * float(phase - 1))
-		var spread := (tell.z * tension + 0.06 * kick + 0.30 * _opening) * (1.0 - pair * 0.5) * (1.0 - drive)
+		var swing := (pair - 1) * (0.08 + 0.04 * float(phase - 1))
+		# Stagger arm lift/spread subtly so limbs sweep asymmetrically instead of a flat vertical piston.
+		var asym := 0.0 if (calm or i == 0) else (sin(float(pair) * 1.45 + side * 0.95) * 0.12 * (tension + kick * 0.55) * (1.0 - drive))
+		var arm_lean := 0.0 if i == 0 else cos(side * PAIRS[pair]) * hull_lean
+		var spread := (tell.z * tension + 0.07 * kick + 0.30 * _opening) * (1.0 - pair * 0.5) * (1.0 - drive) + asym * 0.45
 		var radial := Basis(Vector3.UP, _yaw + tell.w * tension * (1.0 - drive) - PI * 0.5 + side * (PAIRS[pair] + spread))
-		var lift := lerpf(raise + swing, -0.98, drive)
+		var lift := lerpf(raise + swing + asym + arm_lean, -0.98, drive)
 		var upper := Transform3D(radial * Basis(Vector3.BACK, lift), radial * ROOT)
-		var angle := tell.y * tension + 0.06 * kick + 0.54 * _opening - swing
+		var angle := tell.y * tension + 0.07 * kick + 0.54 * _opening - swing - asym * 0.6
 		var lower := Transform3D(upper.basis * Basis(Vector3.BACK, lerpf(angle, 0.74, drive)), upper * HINGE)
 		_shoulders.set_instance_transform(i, upper)
 		_cutters.set_instance_transform(i, lower)
 		if i == 0:
 			_leading_tip = position + lower * Vector3(1.50, -6.12, 0.0)
 	_step_spall(calm or exposed)
+	_step_slam_dust(calm or exposed)
+	_step_shadow_ring(calm or exposed, tension, drive)
 	_step_strike_ring(calm or exposed, stroke.wind)
 	if ball_at != _last_ball:
 		_last_ball = ball_at
@@ -190,24 +204,151 @@ func _step_strike_ring(quiet: bool, wind: float) -> void:
 	_strike_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
 
 
+static func _slag_chunk() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [
+		Vector3(-0.62, -0.35, -0.45), Vector3(0.58, -0.42, -0.52),
+		Vector3(0.72, 0.28, -0.22), Vector3(-0.48, 0.45, -0.38),
+		Vector3(-0.55, -0.25, 0.58), Vector3(0.64, -0.30, 0.48),
+		Vector3(0.32, 0.52, 0.55), Vector3(-0.35, 0.38, 0.62),
+	]
+	var tris := [
+		0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
+		0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6,
+		1, 2, 6, 1, 6, 5, 3, 0, 4, 3, 4, 7,
+	]
+	for idx in tris:
+		st.add_vertex(pts[idx])
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_slam_dust() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float progress = 1.0;
+uniform float energy = 1.0;
+void vertex() {
+	vec3 center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec4 eye = VIEW_MATRIX * vec4(center, 1.0);
+	float scale = length(MODEL_MATRIX[0].xyz);
+	eye.xy += (UV * 2.0 - 1.0) * scale;
+	POSITION = PROJECTION_MATRIX * eye;
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float fluff = 1.0 - smoothstep(0.18, 0.96, r + 0.14 * sin(atan(p.y, p.x) * 5.0));
+	float fade = (1.0 - smoothstep(0.32, 1.0, progress)) * smoothstep(0.0, 0.045, progress);
+	vec3 backlit = vec3(0.76, 0.44, 0.24) * energy;
+	vec3 dust_col = vec3(0.22, 0.19, 0.18);
+	float warm = smoothstep(-0.35, 0.55, -p.y) * (1.0 - smoothstep(0.0, 0.65, progress));
+	ALBEDO = mix(dust_col, backlit, warm * 0.85);
+	ALPHA = fluff * fade * 0.62;
+}
+"""
+	_dust_mat.shader = sh
+	var q := QuadMesh.new()
+	q.size = Vector2(2.0, 2.0)
+	_dust.transform_format = MultiMesh.TRANSFORM_3D
+	_dust.mesh = q
+	_dust.instance_count = 24
+	_dust.visible_instance_count = 0
+	_dust.custom_aabb = AABB(Vector3(-24, -1, -24), Vector3(48, 12, 48))
+	_dust_view.name = "SlamDustPlumes"
+	_dust_view.multimesh = _dust
+	_dust_view.material_override = _dust_mat
+	_dust_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_dust_view)
+
+
+func _step_slam_dust(quiet: bool) -> void:
+	var t := _impact_age / 1.15
+	if quiet or t >= 1.0:
+		_dust.visible_instance_count = 0
+		return
+	_dust.visible_instance_count = _dust.instance_count
+	_dust_mat.set_shader_parameter("progress", clampf(t, 0.0, 1.0))
+	_dust_mat.set_shader_parameter("energy", FlashGuard.info(1.0))
+	for i in _dust.instance_count:
+		var seed := fposmod(float(i) * 0.618034, 1.0)
+		var bearing := TAU * float(i) / float(_dust.instance_count) + (seed - 0.5) * 0.18
+		var ease_t := 1.0 - pow(1.0 - clampf(t, 0.0, 1.0), 2.4)
+		var radius := 5.8 + ease_t * (6.2 + seed * 8.2)
+		var height := 0.8 + ease_t * (2.6 + seed * 3.8)
+		var puff_r := (1.8 + ease_t * 3.4) * (0.72 + seed * 0.56)
+		var at := Vector3(sin(bearing) * radius, height, cos(bearing) * radius)
+		_dust.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * puff_r), at - position))
+
+
+func _build_shadow_ring() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float density = 0.0;
+void fragment() {
+	vec2 d = UV * 2.0 - 1.0;
+	float r = length(d);
+	float core = smoothstep(0.62, 0.22, r);
+	float feet = exp(-pow((r - 0.52) / 0.16, 2.0));
+	float mask = clamp(core * 0.45 + feet * 0.72, 0.0, 0.88);
+	ALBEDO = vec3(0.02, 0.025, 0.032);
+	ALPHA = mask * density * (1.0 - smoothstep(0.85, 1.0, r));
+}
+"""
+	_shadow_mat.shader = sh
+	var q := QuadMesh.new()
+	q.size = Vector2(22.0, 22.0)
+	_shadow_ring.name = "ContactShadowAO"
+	_shadow_ring.mesh = q
+	_shadow_ring.material_override = _shadow_mat
+	_shadow_ring.rotation.x = -PI * 0.5
+	_shadow_ring.position.y = 0.11
+	_shadow_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shadow_ring)
+
+
+func _step_shadow_ring(quiet: bool, tension: float, drive: float) -> void:
+	var t := clampf(_impact_age / 0.85, 0.0, 1.0)
+	var slam_ao := (1.0 - smoothstep(0.0, 0.9, t)) if not quiet else 0.0
+	var lift_ao := 0.28 + 0.32 * (1.0 - tension * (1.0 - drive))
+	_shadow_ring.position.y = 0.11 - position.y
+	_shadow_mat.set_shader_parameter("density", clampf(maxf(lift_ao, 0.42 + 0.52 * slam_ao), 0.22, 0.86))
+
+
 func _step_spall(quiet: bool) -> void:
-	var t := _impact_age / 0.78
+	var t := _impact_age / 1.05
 	if quiet or t >= 1.0:
 		_chips.visible_instance_count = 0
 		return
 	_chips.visible_instance_count = _chips.instance_count
 	for i in _chips.instance_count:
-		var arm := i >> 3
+		var heavy := i >= 48
+		var arm := i % 6
 		var seed := fposmod(i * 0.618034, 1.0)
-		var radius := 6.45 + t * (5.5 + seed * 14.0)
+		var speed := (4.2 + seed * 8.5) if heavy else (7.0 + seed * 16.5)
+		var arc_h := (4.8 + seed * 6.4) if heavy else (6.5 + seed * 10.5)
+		var radius := 6.15 + t * speed
 		var side := 1.0 if arm % 2 == 0 else -1.0
-		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (float(i % 8) - 3.5) * 0.115
-		var at := Vector3(sin(bearing) * radius, 0.14 + t * (1.0 - t) * (6.2 + seed * 9.5), cos(bearing) * radius)
-		var size := (0.18 + seed * 0.42) * (1.0 - smoothstep(0.68, 1.0, t))
-		var basis := Basis(Vector3(1, 2, 0).normalized(), seed * 8.0 + t * 10.5).scaled_local(Vector3(1, 0.55, 1.75) * size)
+		var bearing: float = _yaw + side * PAIRS[arm >> 1] + t * (fposmod(float(i) * 0.31, 1.0) - 0.5) * 1.15
+		var y := maxf(0.12, 0.18 + t * (1.0 - t) * arc_h)
+		var at := Vector3(sin(bearing) * radius, y, cos(bearing) * radius)
+		var base_size := (0.48 + seed * 0.72) if heavy else (0.18 + seed * 0.38)
+		var size := base_size * (1.0 - smoothstep(0.72, 1.0, t))
+		var spin_rate := 5.5 if heavy else 11.5
+		var basis := Basis(Vector3(1, 2, seed).normalized(), seed * 8.0 + t * spin_rate).scaled_local(
+			Vector3(1.1, 0.72, 1.35) * size if heavy else Vector3(0.85, 0.45, 1.95) * size)
 		_chips.set_instance_transform(i, Transform3D(basis, at - position))
-		var hot_col := Color(1.0, 0.86, 0.42).lerp(Color(1.0, 0.42, 0.09), smoothstep(0.0, 0.45, t))
-		_chips.set_instance_color(i, IRON.lerp(hot_col, FlashGuard.info(1.0 - smoothstep(0.0, 0.72, t))))
+		if heavy:
+			var basalt := Color(0.12, 0.11, 0.12).lerp(Color(0.68, 0.28, 0.08), FlashGuard.info(0.45 * (1.0 - smoothstep(0.0, 0.65, t))))
+			_chips.set_instance_color(i, basalt)
+		else:
+			var hot_col := Color(1.0, 0.88, 0.46).lerp(Color(1.0, 0.38, 0.08), smoothstep(0.0, 0.48, t))
+			_chips.set_instance_color(i, IRON.lerp(hot_col, FlashGuard.info(1.0 - smoothstep(0.0, 0.72, t))))
 
 
 static func _gauge() -> ArrayMesh:
