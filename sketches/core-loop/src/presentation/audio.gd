@@ -3381,6 +3381,10 @@ func wire_optional() -> void:
 	_listen_optional(events, "boss_reeled", func(_at: Vector3, _scrap: int): play("boss_reeled"))
 	_listen_optional(events, "event_progress", _on_event_progress)
 	_listen_optional(events, "stage_content_cleared", func(reason: String):
+		# A Continue into an arena starts its run in the same frame. The run's start, still queued, goes
+		# first, so the arena's own armour measure and music come after it.
+		if reason == "arena" and _flow_queue.any(func(item: Array): return item[0] == "run"):
+			_flush_flow()
 		_disarm_launch()
 		_event_id = ""
 		_chase_lead0 = -1.0
