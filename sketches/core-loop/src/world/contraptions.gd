@@ -18,6 +18,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -325,6 +326,10 @@ var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
 var _glaze_job: Dictionary = {}
 var _activated := false
+var _pulse_streams: Array[Dictionary] = []
+var _spin_rings: Array[Dictionary] = []
+var _bite_collars: Array[Dictionary] = []
+var _fx_clock := 0.0
 
 const GLAZE_SLICE_USEC := 2000
 
@@ -371,6 +376,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	gravity = g
 	name = "Contraptions"
 	_activated = false
+	_pulse_streams.clear()
+	_spin_rings.clear()
+	_bite_collars.clear()
+	_fx_clock = 0.0
 	_gauge_mat = _styled_solid(Palette.SAND)
 	_needle_mat = _styled_solid(Palette.CHARCOAL)
 	_rust_mat = _styled_solid(Palette.RUST)
@@ -1114,6 +1123,51 @@ func _process(delta: float) -> void:
 		var wheel = s.get("wheel")
 		if (s["state"] == "warning" or s["state"] == "surging") and wheel != null and is_instance_valid(wheel):
 			(wheel as Node3D).rotation.z += delta * 4.0
+	step_sightline_motion(delta)
+
+
+func step_sightline_motion(delta: float) -> void:
+	if MotionPrefs.reduced_motion or delta <= 0.0:
+		return
+	_fx_clock += delta
+	for stream in _pulse_streams:
+		var beads: Array = stream["beads"]
+		var scales: PackedFloat32Array = stream["scales"]
+		var speed: float = float(stream["speed"])
+		var phase: float = float(stream["phase"])
+		var count := beads.size()
+		for i in count:
+			var b = beads[i]
+			if b == null or not is_instance_valid(b):
+				continue
+			var bn := b as Node3D
+			if not bn.visible:
+				continue
+			var u := float(i) / maxf(1.0, float(count))
+			var wave := 0.5 + 0.5 * sin((u * 2.5 - _fx_clock * speed) * TAU + phase)
+			var pulse := 1.0 + 0.34 * wave * wave
+			bn.scale = Vector3.ONE * (scales[i] * pulse)
+	for entry in _spin_rings:
+		var ring = entry["node"]
+		if ring == null or not is_instance_valid(ring):
+			continue
+		var rnode := ring as Node3D
+		if not rnode.visible:
+			continue
+		rnode.rotate_y(delta * float(entry["speed"]))
+		var breathe := 1.0 + 0.06 * sin(_fx_clock * 2.2 + float(entry["phase"]))
+		rnode.scale = Vector3.ONE * (float(entry["base_scale"]) * breathe)
+	for entry in _bite_collars:
+		var collar = entry["node"]
+		if collar == null or not is_instance_valid(collar):
+			continue
+		var cnode := collar as Node3D
+		if not cnode.visible:
+			continue
+		cnode.rotate_y(delta * 1.45)
+		cnode.rotate_x(delta * 0.65)
+		var cbreathe := 1.0 + 0.08 * sin(_fx_clock * 2.6 + float(entry["phase"]))
+		cnode.scale = Vector3.ONE * (float(entry["base_scale"]) * cbreathe)
 
 
 func _notification(what: int) -> void:
@@ -2377,6 +2431,8 @@ func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
 	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(collar, DIAL_VIEW_END_M)
 	body.add_child(collar)
+	_bite_collars.append({"node": collar, "base_scale": collar_scale,
+		"phase": fmod(body.position.x * 0.07 + body.position.z * 0.05, TAU)})
 	return collar
 
 
@@ -2390,6 +2446,8 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, GUIDE_BEAD_MAX)
 	var holder := Node3D.new()
 	holder.name = "CableGuideBeads"
+	var stream_beads: Array[MeshInstance3D] = []
+	var stream_scales := PackedFloat32Array()
 	for i in range(1, count):
 		var f := float(i) / float(count)
 		var bead := MeshInstance3D.new()
@@ -2401,7 +2459,12 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_range_part(bead, PART_VIEW_END_M)
 		holder.add_child(bead)
+		stream_beads.append(bead)
+		stream_scales.append(GUIDE_BEAD_SCALE)
 	add_child(holder)
+	if not stream_beads.is_empty():
+		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 1.65,
+			"phase": fmod(from.x * 0.03 + from.z * 0.02, TAU)})
 
 
 func _build_cable_arrival_ring(to: Vector3) -> void:
@@ -2416,6 +2479,7 @@ func _build_cable_arrival_ring(to: Vector3) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(ring, PART_VIEW_END_M)
 	add_child(ring)
+	_spin_rings.append({"node": ring, "base_scale": 0.72, "speed": 0.95, "phase": 0.0})
 
 
 func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3) -> void:
@@ -2424,9 +2488,9 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
 	var top_y := anchor.y - ring_r * 0.85
 	var raw_h := top_y - foot_y
-	if raw_h < MAST_MIN_H:
+	if raw_h < MAST_MIN_H or raw_h > MAST_MAX_H:
 		return
-	var height := minf(raw_h, MAST_MAX_H)
+	var height := raw_h
 	var base_y := top_y - height - 1.2
 	var mesh := _make_anchor_mast_mesh(top_y - base_y, ring_r)
 	var mast := MeshInstance3D.new()
@@ -2449,10 +2513,12 @@ func _build_launcher_rim_halo(id: String, mouth: Vector3, radius: float) -> void
 	halo.mesh = _ring_beacon_mesh
 	halo.material_override = _arc_mat
 	halo.position = mouth + Vector3.UP * 0.25
-	halo.scale = Vector3.ONE * ((radius * 1.08) / 2.85)
+	var base_s := (radius * 1.08) / 2.85
+	halo.scale = Vector3.ONE * base_s
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(halo, PART_VIEW_END_M)
 	add_child(halo)
+	_spin_rings.append({"node": halo, "base_scale": base_s, "speed": -0.85, "phase": 1.1})
 
 
 func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> void:
@@ -2462,6 +2528,8 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	var flight: float = maxf(0.2, float(ride.flight))
 	var holder := Node3D.new()
 	holder.name = String(spec["id"]) + "_ArcGuide"
+	var stream_beads: Array[MeshInstance3D] = []
+	var stream_scales := PackedFloat32Array()
 	for i in range(1, ARC_BEAD_COUNT):
 		var t := flight * (float(i) / float(ARC_BEAD_COUNT))
 		var p: Vector3 = ride.point_at(t)
@@ -2478,6 +2546,8 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_range_part(bead, PART_VIEW_END_M)
 		holder.add_child(bead)
+		stream_beads.append(bead)
+		stream_scales.append(s)
 	var landing := MeshInstance3D.new()
 	landing.name = "LandingBeacon"
 	landing.mesh = _ring_beacon_mesh
@@ -2488,6 +2558,10 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	_range_part(landing, PART_VIEW_END_M)
 	holder.add_child(landing)
 	add_child(holder)
+	if not stream_beads.is_empty():
+		_pulse_streams.append({"beads": stream_beads, "scales": stream_scales, "speed": 2.25,
+			"phase": fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)})
+	_spin_rings.append({"node": landing, "base_scale": 1.35, "speed": 1.15, "phase": 0.4})
 
 
 static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:

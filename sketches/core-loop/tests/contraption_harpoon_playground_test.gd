@@ -6,6 +6,7 @@ const Contraptions := preload("res://src/world/contraptions.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 # Round 1: Harpoon-reactive contraptions & live sightline arcs.
 # Verifies across 60 / 90 / 120 Hz:
@@ -221,5 +222,34 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var hint := Harpoon.chain_snap_hint(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, targets, 6.5)
 	_t.check("chain_snap_hint detects zip cable along swing arc",
 		String(hint.get("id", "")) == "test_zip" and String(hint.get("kind", "")) == "cable", str(hint))
+
+	# High-drop cable ends (> MAST_MAX_H) skip the ground mast instead of floating a 55m stick tower.
+	var sky_map = Gorge.new()
+	sky_map.contraptions = [
+		{"kind": "cable", "id": "sky_drop_zip", "from": Vector3(0.0, Contraptions.MAST_MAX_H + 52.0, 0.0),
+			"to": Vector3(0.0, 10.0, 80.0), "radius": 4.0, "floor": 18.0},
+	]
+	var sky_c = Contraptions.new()
+	holder.add_child(sky_c)
+	sky_c.setup(sky_map, Callable(self, "_flat_ground"), 14.0, 26.0)
+	_t.check("high-drop zip (> MAST_MAX_H) skips floating from-mast while grounding to-mast",
+		sky_c.find_child("sky_drop_zip_MastFrom", true, false) == null
+		and sky_c.find_child("sky_drop_zip_MastTo", true, false) != null)
+
+	# Travelling pulse animation moves beads when reduced_motion=false and freezes when true.
+	var prev_rm: bool = MotionPrefs.reduced_motion
+	var bead0 := beads.get_child(0) as Node3D
+	MotionPrefs.reduced_motion = true
+	var frozen_s := bead0.scale
+	c.step_sightline_motion(0.35)
+	_t.check("sightline pulse animation respects MotionPrefs.reduced_motion", bead0.scale.is_equal_approx(frozen_s))
+	MotionPrefs.reduced_motion = false
+	var saw_change := false
+	for _k in 8:
+		c.step_sightline_motion(0.18)
+		if not bead0.scale.is_equal_approx(frozen_s):
+			saw_change = true
+	_t.check("sightline pulse animation pulses cable chevron wave in motion", saw_change)
+	MotionPrefs.reduced_motion = prev_rm
 
 	holder.free()
