@@ -66,14 +66,31 @@ class OverlayMap:
 		var entry: Dictionary = swaps[id]
 		entry.body.position = entry.home if changed else entry.home + Vector3.DOWN * Gorge.SWAP_PARK
 		entry.body.visible = changed
+		_set_swap_collision(entry.body, changed)
 		if is_instance_valid(entry.before):
 			entry.before.position = entry.before_home + Vector3.DOWN * Gorge.SWAP_PARK if changed else entry.before_home
 			entry.before.visible = false if changed else entry.before_visible
+			_set_swap_collision(entry.before, not changed)
 		for hidden in entry.get("hidden", []):
 			if is_instance_valid(hidden.node):
 				hidden.node.position = hidden.home + Vector3.DOWN * Gorge.SWAP_PARK if changed else hidden.home
 				hidden.node.visible = false if changed else hidden.visible
+				_set_swap_collision(hidden.node, not changed)
 		moved()
+	static func _set_swap_collision(node: Node, active: bool) -> void:
+		if node is CollisionObject3D:
+			if not active:
+				if not node.has_meta("_swap_col"):
+					node.set_meta("_swap_col", [node.collision_layer, node.collision_mask])
+				node.collision_layer = 0
+				node.collision_mask = 0
+			elif node.has_meta("_swap_col"):
+				var saved: Array = node.get_meta("_swap_col")
+				node.collision_layer = int(saved[0])
+				node.collision_mask = int(saved[1])
+				node.remove_meta("_swap_col")
+		for child in node.get_children():
+			_set_swap_collision(child, active)
 	func cave_height(x: float, z: float) -> float:
 		for entry in swaps.values():
 			if entry.get("cave", false):
@@ -548,6 +565,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	overlay_map.profiles[id + "_after"] = {"site": site, "surface": surface}
 	body.position += Vector3.DOWN * Gorge.SWAP_PARK
 	body.visible = false
+	OverlayMap._set_swap_collision(body, false)
 	record.overlay = body
 	record.swap = id
 	record.overlay_map = overlay_map
