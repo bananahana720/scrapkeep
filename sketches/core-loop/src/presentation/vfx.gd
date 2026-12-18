@@ -1881,17 +1881,41 @@ static func _build_chain_pip_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+const _PIP_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.72, 0.24, 1.0);
+uniform float charge = 0.0;
+varying float v_role;
+varying vec3 v_nrm;
+void vertex() {
+	v_role = COLOR.r;
+	v_nrm = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	float fres = 1.0 - max(dot(normalize(v_nrm), VIEW), 0.0);
+	float rim = smoothstep(0.45, 0.88, fres);
+	vec3 bezel = vec3(0.08, 0.11, 0.16);
+	vec3 core = mix(tint.rgb * 1.18, vec3(1.55, 1.72, 1.85), (0.28 + 0.42 * charge) * (1.0 - fres));
+	if (v_role < 0.45) {
+		ALBEDO = mix(bezel, tint.rgb * 0.45, fres * 0.4);
+	} else if (v_role < 0.90) {
+		ALBEDO = mix(bezel * 1.35, core * 0.92, 0.55 - rim * 0.35);
+	} else {
+		ALBEDO = mix(core, bezel, smoothstep(0.72, 0.96, fres));
+	}
+}
+"""
+
+
 func _build_pips() -> void:
 	var mesh := _build_chain_pip_mesh()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.metallic = 0.72
-	mat.roughness = 0.22
-	mat.emission_enabled = true
-	mat.emission = Palette.AMBER
-	mat.emission_energy_multiplier = 0.36
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = _PIP_SHADER
+	mat.shader = sh
+	mat.set_shader_parameter("tint", Palette.AMBER)
+	mat.set_shader_parameter("charge", 0.0)
 	mat.render_priority = GLYPH_PRIORITY
 	_pip_mat = mat
 	mesh.surface_set_material(0, _pip_mat)
@@ -1933,7 +1957,9 @@ func _draw_pips(delta: float) -> void:
 	if pip_tint != _last_pip_tint:
 		_last_pip_tint = pip_tint
 		if _pip_mat is ShaderMaterial:
-			(_pip_mat as ShaderMaterial).set_shader_parameter("tint", pip_tint)
+			var sm := _pip_mat as ShaderMaterial
+			sm.set_shader_parameter("tint", pip_tint)
+			sm.set_shader_parameter("charge", charge)
 		elif _pip_mat is StandardMaterial3D:
 			var sm := _pip_mat as StandardMaterial3D
 			sm.albedo_color = pip_tint

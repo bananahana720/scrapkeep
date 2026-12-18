@@ -68,7 +68,7 @@ void vertex() {
 void fragment() {
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float radius_sq = focus_ball.w * focus_ball.w;
-    float clearance = radius_sq > 0.0 ? smoothstep(2.56 * radius_sq, 6.25 * radius_sq, dot(across, across)) : 1.0;
+    float clearance = radius_sq > 0.0 ? smoothstep(3.40 * radius_sq, 7.60 * radius_sq, dot(across, across)) : 1.0;
     float phase = (atan(spoke.y, spoke.x) / TAU + 0.5) * 8.0;
     float alternate = mod(floor(phase), 2.0);
     float form = mix(forms.x, forms.y, alternate);
@@ -89,12 +89,12 @@ void fragment() {
     }
     float gap = smoothstep(0.03, 0.10, tooth);
     float inset = edge - rim;
-    float face = smoothstep(-0.02, 0.014, inset) * (1.0 - smoothstep(width * 0.84, width * 0.84 + 0.02, inset));
-    float bevel = 1.0 - smoothstep(0.016, 0.056, abs(inset));
-    float keyline = (1.0 - smoothstep(0.008, 0.026, abs(inset + 0.022))) * step(0.05, tooth);
-    float track = (1.0 - smoothstep(0.010, 0.028, abs(rim - 0.16))) * step(0.28, along);
+    float face = smoothstep(-0.02, 0.014, inset) * (1.0 - smoothstep(width * 0.70, width * 0.70 + 0.018, inset));
+    float bevel = 1.0 - smoothstep(0.016, 0.050, abs(inset));
+    float keyline = (1.0 - smoothstep(0.008, 0.024, abs(inset + 0.020))) * step(0.05, tooth);
+    float track = (1.0 - smoothstep(0.010, 0.026, abs(rim - 0.16))) * step(0.28, along);
     float glint = max(bevel, track);
-    float bloom = 0.14 * max(0.0, 1.0 - abs(inset) * 5.2);
+    float bloom = 0.08 * max(0.0, 1.0 - abs(inset) * 6.0);
     vec3 rim_col = mix(tint.rgb * 1.48, vec3(1.75, 1.72, 1.60), glint * 0.84);
     ALBEDO = mix(rim_col, vec3(0.022, 0.032, 0.075), keyline * 0.82);
     ALPHA = max(max(max(face * 0.88, glint), keyline * 0.78), bloom) * gap * clearance * tint.a * life;
@@ -131,7 +131,7 @@ void fragment() {
     ALBEDO = mix(arc_hue, vec3(0.02, 0.04, 0.10), keyline * 0.72);
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float radius_sq = focus_ball.w * focus_ball.w;
-    float clearance = radius_sq > 0.0 ? smoothstep(1.36 * radius_sq, 3.05 * radius_sq, dot(across, across)) : 1.0;
+    float clearance = radius_sq > 0.0 ? smoothstep(1.95 * radius_sq, 4.10 * radius_sq, dot(across, across)) : 1.0;
     ALPHA = life * clearance * (1.0 - smoothstep(0.72, 0.98, edge));
 }
 """
@@ -1679,7 +1679,7 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 		color.a *= 0.64
 	# Leave the first contact clear when several reactions share a frame.
 	if not _puffs.is_empty() and first == second and not MotionPrefs.reduced_motion:
-		color.a *= 0.52
+		color.a *= 0.42
 	var tint := Color(color, FlashGuard.info(color.a))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
 	node.set_instance_shader_parameter(&"wave", tint)

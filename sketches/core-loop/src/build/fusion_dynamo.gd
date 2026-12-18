@@ -73,7 +73,7 @@ void vertex() {
 
 void fragment() {
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
-    float clearance = focus_ball.w > 0.0 ? smoothstep(1.85, 4.1, dot(across, across) / (focus_ball.w * focus_ball.w)) : 1.0;
+    float clearance = focus_ball.w > 0.0 ? smoothstep(2.60, 5.40, dot(across, across) / (focus_ball.w * focus_ball.w)) : 1.0;
     float edge = abs(UV.y);
     float glint = 1.0 - smoothstep(0.08, 0.36, edge);
     float crackle = 0.85 + 0.15 * sin(UV.x * 28.0 + cycle.x * 6.0);
