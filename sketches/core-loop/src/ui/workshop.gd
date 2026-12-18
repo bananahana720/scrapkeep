@@ -113,7 +113,7 @@ func setup(game_ref) -> void:
 	add_child(talk)
 	_counter_scrim = ColorRect.new()
 	_counter_scrim.name = "CounterScrim"
-	_counter_scrim.color = Color(0.04, 0.06, 0.09, 0.56)
+	_counter_scrim.color = Color(0.03, 0.04, 0.07, 0.78)
 	_counter_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_counter_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_counter_scrim.modulate.a = 0.0

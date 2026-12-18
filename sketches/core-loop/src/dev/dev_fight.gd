@@ -770,11 +770,18 @@ func _cmd_shop(args: Array[String]):
 			if tile == null:
 				return "!no such tile on the open counter"
 			tile.grab_focus()
+		"buy":
+			if not ws.counter.is_open():
+				return "!open the counter first"
+			var target = ws.counter.tile_for(DevCommands.word(args, 1, "shelf"), DevCommands.whole(args, 2, 1) - 1) if args.size() > 1 else get_viewport().gui_get_focus_owner()
+			if target == null or not target.has_method("state"):
+				return "!focus a tile or pass shop buy <kind> [n]"
+			ws.counter.press(target)
 		"talk":
 			if ws.say_next().is_empty():
 				return "!Moss has nothing to say with the counter shut"
 		_:
-			return "!shop [state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | talk]"
+			return "!shop [state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | buy [kind] [n] | talk]"
 	var data := _shop_state(ws, shop)
 	return {"ok": true, "text": "shop %s: counter %s on %s, %d cogs" % [sub, "open" if data["open"] else "shut", data["face"], data["cogs"]],
 		"data": data}

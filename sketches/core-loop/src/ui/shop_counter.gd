@@ -31,6 +31,16 @@ signal pick_wanted
 signal companion_wanted
 signal leave_wanted
 
+const SHORT_SET_EFFECT := {
+	"spillway_works": "steam ring shoves back",
+	"fleet_surplus": "hits round up to 5",
+	"redjaw": "line leaves teeth",
+	"highdraft_roosts": "air actives fire twice",
+	"waking": "landings send ripple",
+	"mind_glass": "crits drop splinters",
+	"moss": "next item doubles",
+}
+
 const WIDTH := 756.0
 const PAD := 26.0
 const GAP := 12
@@ -368,6 +378,7 @@ func _build_buy() -> void:
 		_tile(shelf, {"kind": "pick", "name": "Upgrade", "icons": pair.map(func(n): return n["icon"]),
 			"marks": pair.map(func(n): return KitArt.for_node(n.id).get("mark")), "color": _class_color()}, ACTION_TILE)
 	var lower := _row()
+	lower.alignment = BoxContainer.ALIGNMENT_CENTER
 	var top: Dictionary = shop.top_shelf()
 	if not top.is_empty():
 		var state := "sold" if top["sold"] else ("locked" if top["locked"] else ("ok" if game.run.cogs >= top["price"] else "poor"))
@@ -536,7 +547,7 @@ func _attach_set_info(rec: Dictionary, part_id: String) -> void:
 			rec["set_held"] = held
 			rec["set_pieces"] = pieces
 		rec["maker_name"] = String(MakerSets.SETS[maker]["name"])
-		rec["maker_bonus"] = String(MakerSets.SETS[maker].get("bonus_name", ""))
+		rec["maker_bonus"] = String(SHORT_SET_EFFECT.get(maker, MakerSets.SETS[maker].get("bonus_name", "")))
 		if held + 1 == pieces and not (part_id in game.run.parts):
 			completes = true
 	rec["completes_synergy"] = completes
@@ -695,9 +706,6 @@ func _action_state(rec: Dictionary) -> Dictionary:
 	match st:
 		"locked":
 			var needs := int(rec.get("needs_class", 0))
-			var now := int(rec.get("heft_class", game.run.heft_class() if game != null and game.run != null else 0))
-			if needs > 0 and now > 0:
-				return {"text": "Heft %s to %s" % [RunState.roman(now), RunState.roman(needs)], "mode": "locked"}
 			return {"text": ("Need Heft %s" % RunState.roman(needs)) if needs > 0 else "Locked", "mode": "locked"}
 		"poor":
 			var price := int(rec.get("price", -1))
