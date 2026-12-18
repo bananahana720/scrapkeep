@@ -16,13 +16,13 @@ const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_WORD := "DRIVE"
-const DRIVE_KEY := 30.0
+const DRIVE_KEY := 26.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 16.0, -10.0)
+const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
 const WORD_SIZE := UiTokens.BODY
@@ -61,6 +61,8 @@ func setup(game_ref, profile_ref) -> void:
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
+	if game.events.has_signal("tree_picked"):
+		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = true)
 
 
 func new_run() -> void:
@@ -371,7 +373,7 @@ func _draw_drive(at: Vector2, parts: Array) -> void:
 		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
 			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, 0.95 * alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
 		if lit_cap:
-			draw_line(centre + Vector2(-6, 10), centre + Vector2(6, 10), Color(Palette.CHARCOAL, alpha), 2.5)
+			draw_line(centre + Vector2(-5, 9), centre + Vector2(5, 9), Color(Palette.CHARCOAL, alpha), 2.0)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

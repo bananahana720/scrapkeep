@@ -111,27 +111,35 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 		canvas.draw_rect(frame.grow(-6.0), Color(Palette.SODIUM, 0.92), false, 4.0)
 		canvas.draw_rect(frame.grow(-10.0), Color(Palette.LEDGER_CREAM, 0.65), false, 1.5)
 	else:
-		canvas.draw_rect(frame.grow(-11.0), Color(Palette.COPPER.darkened(0.2), 0.72), false, 2.0)
-	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.5 if lit else 2.0)
+		canvas.draw_rect(Rect2(frame.position + Vector2(-2.0, 6.0), frame.size + Vector2(4.0, 2.0)), Color(0.02, 0.02, 0.03, 0.35))
+		canvas.draw_rect(frame.grow(-11.0), Color(Palette.COPPER, 0.65), false, 2.0)
+		canvas.draw_rect(frame.grow(-14.0), Color(Palette.SODIUM, 0.22), false, 1.0)
+	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.5 if lit else 2.2)
+	# Engraved diamond finial on the right edge of the artwork divider gives both cards collector-artifact polish.
+	for fx in [426.0]:
+		var dm := Vector2(fx, 288.0)
+		canvas.draw_colored_polygon(PackedVector2Array([dm + Vector2(0, -5), dm + Vector2(5, 0), dm + Vector2(0, 5), dm + Vector2(-5, 0)]), edge)
+	# Engraved corner ticks inside the art window.
+	for sx in [18.0, 430.0]:
+		for sy in [18.0, 282.0]:
+			var dx := 10.0 if sx < 200.0 else -10.0
+			var dy := 10.0 if sy < 150.0 else -10.0
+			canvas.draw_line(Vector2(sx, sy), Vector2(sx + dx, sy), Color(Palette.SODIUM, 0.7 if lit else 0.38), 1.5)
+			canvas.draw_line(Vector2(sx, sy), Vector2(sx, sy + dy), Color(Palette.SODIUM, 0.7 if lit else 0.38), 1.5)
 	# The small tab identifies the original ability. The socket holds what it becomes.
 	var tab := Rect2(24, 24, 52, 52)
 	UiDraw.pill(canvas, tab, Palette.CHARCOAL, Palette.COPPER)
 	var id := String(node.get("icon", ""))
 	canvas.draw_texture_rect(Icons.texture(id), tab.grow(-2.0), false, Icons.tint(id, Palette.SAND))
-	if lit:
-		canvas.draw_texture_rect(GLOW, SOCKET.grow(20.0), false, Color(art.ink, 0.55))
+	canvas.draw_texture_rect(GLOW, SOCKET.grow(20.0 if lit else 12.0), false, Color(art.ink, 0.55 if lit else 0.28))
 	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, Palette.LEDGER_CREAM if lit else edge)
 	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
-	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size,
-		Palette.LEDGER_CREAM if lit else Palette.SAND)
+	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.LEDGER_CREAM)
 	for i in rows.size():
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0, i, node)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
-	if not lit:
-		# Subtle vignette shade keeps unselected card crisp & fully readable while focused card leads.
-		canvas.draw_rect(frame.grow(-11.0), Color(0.04, 0.055, 0.075, 0.14 * (1.0 - lift)))
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -189,22 +197,22 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 	var payload_x := 212.0
 	var payload_px := fit(UiFonts.bold(), String(row[2]), strip.end.x - payload_x - 14.0, UiTokens.LABEL)
 	UiDraw.text(canvas, payload_x, y, row[2], payload_px, Palette.LEDGER_CREAM)
-	# Draw tiny visual quantity pips on the right edge reflecting actual node data (no extra text).
+	# Draw bold visual quantity pips on the right edge reflecting actual node data (no extra text).
 	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
 	if idx == 0 and stats.has("spark_count"):
 		var count := clampi(int(stats.get("spark_count", 1)), 1, 6)
 		for p in count:
-			var px := strip.end.x - 14.0 - p * 8.0
-			canvas.draw_circle(Vector2(px, y), 2.8, Color(ink, 0.82))
+			var px := strip.end.x - 16.0 - p * 10.0
+			canvas.draw_circle(Vector2(px, y), 3.6, Color(ink, 0.94))
 	elif idx == 1 and int(stats.get("charge_pierce", 0)) > 0:
-		var arrow_tip := Vector2(strip.end.x - 14.0, y)
-		canvas.draw_line(arrow_tip + Vector2(-22.0, 0.0), arrow_tip, Color(ink, 0.9), 2.2, true)
-		canvas.draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip + Vector2(-7, -4.5), arrow_tip + Vector2(-7, 4.5)]), Color(ink, 0.95))
+		var arrow_tip := Vector2(strip.end.x - 15.0, y)
+		canvas.draw_line(arrow_tip + Vector2(-28.0, 0.0), arrow_tip, Color(ink, 0.95), 2.8, true)
+		canvas.draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip + Vector2(-9, -5.5), arrow_tip + Vector2(-9, 5.5)]), Color(ink, 0.98))
 	elif idx == 1 and int(stats.get("charge_pulses", 0)) > 1:
 		var pulses := clampi(int(stats.get("charge_pulses", 1)), 1, 6)
 		for p in pulses:
-			var rx := strip.end.x - 14.0 - p * 6.5
-			canvas.draw_rect(Rect2(rx - 2.0, y - 5.5, 3.8, 11.0), Color(ink, 0.82))
+			var rx := strip.end.x - 15.0 - p * 8.0
+			canvas.draw_rect(Rect2(rx - 2.4, y - 7.0, 4.8, 14.0), Color(ink, 0.92))
 
 
 static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:

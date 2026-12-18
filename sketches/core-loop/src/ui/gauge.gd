@@ -187,8 +187,12 @@ func _draw() -> void:
 			var tip := Vector2(bar.end.x - 9.0, mid)
 			draw_polyline(PackedVector2Array([tip + Vector2(5, -6), tip + Vector2(-1, 0), tip + Vector2(5, 6)]), edge, 3.0, true)
 		if caption != "":
-			var cx := bar.get_center().x - UiDraw.width(caption, CAPTION_FONT) * 0.5 if label == "" else x + GAP
-			UiDraw.text(self, cx, mid, caption, CAPTION_FONT, color)
+			# Place caption cleanly beside the right-aligned readout so thin low-% fill slivers stay unobstructed.
+			var fs_lbl := FONT if heart else ARMOR_FONT
+			var num_w := UiDraw.width(label, fs_lbl, true) if label != "" else 0.0
+			var cap_w := UiDraw.width(caption, CAPTION_FONT)
+			var cx := bar.get_center().x - cap_w * 0.5 if label == "" else (x + maxf(GAP, bar_width * cap - num_w - cap_w - 10.0))
+			UiDraw.text(self, cx, mid, caption, CAPTION_FONT, Color(color, 0.88))
 	if label != "":
 		var fs := FONT if heart else ARMOR_FONT
 		var word_w := UiDraw.width(label, fs, true)

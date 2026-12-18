@@ -37,11 +37,12 @@ void fragment() {
 	vec2 flare = (UV - hub) * vec2(1.1, 1.7);
 	ink += heat * vec3(1.0, 0.56, 0.14) * max(0.0, 1.0 - length(flare) * 3.0);
 	float edge = length((UV - vec2(0.59, 0.46)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
-	float rim = 1.0 - smoothstep(0.0, 0.012, abs(edge - 0.008));
-	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim);
-	ink += vec3(0.48, 0.72, 0.64) * (1.0 - smoothstep(0.0, 0.003, abs(edge)));
-	ink += vec3(0.24, 0.16, 0.07) * (1.0 - smoothstep(0.0, 0.034, abs(edge)));
-	COLOR *= vec4(ink, smoothstep(-0.002, 0.0, edge));
+	float rim = 1.0 - smoothstep(0.0, 0.014, abs(edge - 0.008));
+	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim * 0.88);
+	ink += vec3(0.95, 0.72, 0.34) * (1.0 - smoothstep(0.0, 0.004, abs(edge))) * 0.75;
+	ink += vec3(0.42, 0.68, 0.62) * (1.0 - smoothstep(0.0, 0.008, abs(edge - 0.003))) * 0.45;
+	ink += vec3(0.28, 0.19, 0.08) * (1.0 - smoothstep(0.0, 0.042, abs(edge)));
+	COLOR *= vec4(ink, smoothstep(-0.008, 0.002, edge));
 }
 """
 
@@ -172,25 +173,35 @@ func _strike() -> void:
 	var spread := sqrt(burst)
 	var flash := 1.0 - smoothstep(0.06, 0.79, burst)
 	if flash > 0.0:
+		var glow_r := _title.size.y * (0.65 + 0.85 * spread)
+		for ring in 5:
+			var frac := float(ring) / 4.0
+			draw_circle(hub, glow_r * (1.15 - frac * 0.72), Color(1.0, 0.74 + frac * 0.22, 0.28 + frac * 0.48, flash * (0.045 + frac * 0.045)), true, -1.0, true)
+		var wave_a := (1.0 - smoothstep(0.02, 0.62, burst)) * 0.85
+		draw_circle(hub, _title.size.y * (0.48 + 1.55 * spread), Color(1.0, 0.91, 0.62, wave_a), false, 3.5 * (1.0 - burst * 0.7), true)
 		for index in 24:
 			var angle := TAU * (index + 0.35 * sin(index * 11.0)) / 24.0
 			var axis := Vector2.from_angle(angle)
-			var length := _title.size.x * (0.26 + 0.20 * spread + 0.09 * cos(index * 17.0))
-			var span := axis.orthogonal() * (0.04 + 0.13 * fmod(index * 0.618, 1.0))
+			var length := _title.size.x * (0.28 + 0.22 * spread + 0.10 * cos(index * 17.0))
+			var span := axis.orthogonal() * (0.035 + 0.12 * fmod(index * 0.618, 1.0))
 			var scale_to := Vector2(1.55, 0.86) * length
 			var beam := PackedVector2Array([hub, hub + (axis + span) * scale_to, hub + (axis - span) * scale_to])
-			var light := Color("fff5af", flash) if index % 3 else Color("ff862c", flash)
+			var light := Color("fff7c2", flash * 0.78) if index % 3 else Color("ff9234", flash * 0.72)
 			draw_polygon(beam, PackedColorArray([light, Color(light, 0.0), Color(light, 0.0)]))
 	var rays := PackedVector2Array()
 	var colors := PackedColorArray()
+	var halo_colors := PackedColorArray()
 	for index in 96:
 		var reach := fmod(index * 0.437, 1.0)
 		var direction := Vector2.from_angle(index * 2.4) * Vector2(1.0, 0.52)
 		var tip := _title.size.x * spread * (0.38 + reach * 1.07)
-		rays.append(hub + direction * tip * lerpf(reach * 0.6, 1.0, spread))
+		rays.append(hub + direction * tip * lerpf(reach * 0.62, 1.0, spread))
 		rays.append(hub + direction * tip)
-		colors.append(Color(1.0, 0.52 + 0.45 * reach, 0.22 + 0.52 * reach, 1.0 - burst))
-	draw_multiline_colors(rays, colors, 3.0, true)
+		var alpha := (1.0 - burst) * (0.55 + 0.45 * reach)
+		colors.append(Color(1.0, 0.62 + 0.36 * reach, 0.28 + 0.58 * reach, alpha))
+		halo_colors.append(Color(1.0, 0.48, 0.14, alpha * 0.28))
+	draw_multiline_colors(rays, halo_colors, 5.5, true)
+	draw_multiline_colors(rays, colors, 2.0, true)
 
 
 func _gather(hub: Vector2, turn: float, radius: float, charge: float) -> void:

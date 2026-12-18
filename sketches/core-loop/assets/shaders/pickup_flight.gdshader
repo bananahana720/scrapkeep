@@ -21,10 +21,9 @@ vec3 flight_point(float t, float hang, vec3 start, vec3 arc, vec3 end) {
 	float rise = min(t / hang, 1.0);
 	float pull = clamp((t - hang) / timing.y, 0.0, 1.0);
 	vec3 crest = start + arc * (rise * (2.0 - rise));
-	// Bend out over each shoulder, then turn smartly toward the rim.
-	// Metal, glint and both ends of the ribbon share this camera-space path.
+	// Lush sweeping parabolic arc out over each shoulder (no straight clothesline tether).
 	float bow = 4.0 * pull * (1.0 - pull);
-	crest.xy += vec2(arc.x * 0.14, 0.52 - 0.22 * abs(arc.x)) * bow;
+	crest.xy += vec2(arc.x * 0.34, 0.85 - 0.18 * abs(arc.x)) * bow;
 	return mix(crest, end, pull * (0.32 + 0.68 * pull));
 }
 
@@ -109,11 +108,11 @@ void fragment() {
 	if (token < 1.5) {
 		float level = max(UV2.x, 0.0);
 		col = mix(ink, shade * 1.15, smoothstep(0.05, 0.22, level));
-		col = mix(col, enamel * 1.28, smoothstep(0.22, 0.58, level));
-		col = mix(col, shine * 1.35, smoothstep(0.70, 1.0, level));
+		col = mix(col, enamel * 1.32, smoothstep(0.22, 0.58, level));
+		col = mix(col, shine * 1.48, smoothstep(0.68, 1.0, level));
 		float sweep = abs(dot(p, vec2(0.80, -0.43)) - piece.y);
-		float gleam = 1.0 - smoothstep(0.03, 0.26, sweep);
-		col += shine * (1.25 * gleam * level * piece.z);
+		float gleam = 1.0 - smoothstep(0.03, 0.28, sweep);
+		col += shine * (1.45 * gleam * level * piece.z);
 		if (cog < 0.5 && UV2.y > 0.13) {
 			float cuts = abs(abs(p.y - p.x * 0.28) - 0.14);
 			float notch = (1.0 - smoothstep(0.055, 0.085, cuts)) * (1.0 - smoothstep(0.40, 0.45, abs(p.x)));

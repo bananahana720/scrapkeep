@@ -36,8 +36,11 @@ vec4 enamel(vec4 metal, vec2 paper, float heat) {
 	gold += crown * vec3(0.05, 0.075, 0.055);
 	gold = mix(gold, vec3(1.0, 0.98, 0.77), max(bevel, heat));
 	float sweep = cut * 0.15 + paper.x - (beat - 1.43) * 1.64;
-	gold += (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.36, 0.44, 0.35);
-	vec3 rim = mix(vec3(0.035, 0.095, 0.12), vec3(0.81, 0.32, 0.14), smoothstep(0.18, 0.53, metal.r));
+	gold += (1.0 - smoothstep(0.0, 0.13, abs(sweep))) * vec3(0.40, 0.48, 0.36);
+	float idle_glint = step(2.2, beat) * (cut * 0.18 + paper.x - mod(beat - 2.2, 4.6) * 0.62 + 0.35);
+	gold += (1.0 - smoothstep(0.0, 0.085, abs(idle_glint))) * vec3(0.24, 0.28, 0.20) * crown;
+	gold += bevel * crown * vec3(0.08, 0.07, 0.03);
+	vec3 rim = mix(vec3(0.035, 0.095, 0.12), vec3(0.84, 0.34, 0.14), smoothstep(0.18, 0.53, metal.r));
 	return vec4(mix(rim, gold, face), metal.a);
 }
 
@@ -81,7 +84,8 @@ void fragment() {
 						stamp = enamel(metal, paper, max(drop, impact));
 					} else {
 						float light = 1.0 - smoothstep(-16.0, -9.0, slice.y - 0.23 * slice.x + 54.0 * abs(turn) - 29.0);
-						vec3 copper = mix(vec3(0.66, 0.21, 0.06), vec3(0.99, 0.64, 0.21), light);
+						vec3 copper = mix(vec3(0.68, 0.22, 0.06), vec3(1.0, 0.72, 0.28), light);
+						copper += vec3(0.32, 0.24, 0.10) * smoothstep(0.08, 0.42, abs(turn)) * (1.0 - depth);
 						stamp = vec4(mix(copper, vec3(0.035, 0.095, 0.12), depth * depth), metal.a);
 					}
 				}
@@ -142,10 +146,25 @@ class Sparks extends Control:
 		draw_line(Vector2(-25, -4), Vector2(55, -4), Color("ffce72"), 2.8, true)
 		draw_set_transform(Vector2.ZERO)
 
+	func _draw_sunshafts() -> void:
+		var source := Vector2(size.x * 1.02, -size.y * 0.08)
+		for idx in 4:
+			var sway := sin(_clock * (0.28 + idx * 0.09) + idx * 1.7)
+			var spread_deg := 148.0 + idx * 11.5 + sway * 1.4
+			var half_w := deg_to_rad(3.2 + idx * 1.6)
+			var ang := deg_to_rad(spread_deg)
+			var reach := size.x * (0.95 + 0.14 * idx)
+			var p1 := source + Vector2.from_angle(ang - half_w) * reach
+			var p2 := source + Vector2.from_angle(ang + half_w) * reach
+			var breathe := 0.72 + 0.28 * sin(_clock * (0.52 + idx * 0.17) + idx * 2.1)
+			var col := Color(1.0, 0.74 - idx * 0.05, 0.36 - idx * 0.04, 0.052 * breathe)
+			draw_polygon(PackedVector2Array([source, p1, p2]), PackedColorArray([col, Color(col, 0.0), Color(col, 0.0)]))
+
 	func _draw() -> void:
 		if size.y <= 0.0:
 			return
 		if _calm:
+			_draw_sunshafts()
 			_draw_haul()
 		var streaks := PackedVector2Array()
 		var colors := PackedColorArray()
@@ -160,19 +179,20 @@ class Sparks extends Control:
 			var trail := Vector2(1.0, -0.28) * (3.0 + 20.0 * depth * depth)
 			var alpha := sin(phase * PI) * (0.3 + depth * 0.7)
 			if _calm:
-				var curl := sin(_clock * (0.83 + depth) + index * 1.7)
-				point.y += (curl * 0.035 - 0.07 * phase) * size.y
-				trail = Vector2(1.0, -0.45 + 0.4 * curl) * (3.0 + 9.0 * depth * depth) * size.y / 900.0
-				var away := smoothstep(0.055, 0.21, absf(point.y / size.y - 0.45))
-				var shaft := 1.0 - smoothstep(0.02, 0.14, absf(point.y / size.y + phase * 0.32 - 0.25))
-				alpha = minf(1.0, alpha * (0.75 + 0.25 * curl) * away * (1.0 + 3.0 * shaft))
-				glows.append(Color(1.0, 0.38, 0.055, alpha * 0.22))
+				var curl := sin(_clock * (0.72 + depth * 0.85) + index * 1.7)
+				point.y += (curl * 0.038 - 0.08 * phase) * size.y
+				var away := smoothstep(0.06, 0.22, absf(point.y / size.y - 0.45))
+				var shaft := 1.0 - smoothstep(0.02, 0.16, absf(point.y / size.y + phase * 0.32 - 0.25))
+				var mote_a := minf(0.85, alpha * (0.72 + 0.28 * curl) * away * (0.85 + 2.4 * shaft))
+				var r := (1.5 + 3.6 * depth * depth) * (size.y / 900.0)
+				draw_circle(point, r * 2.4, Color(1.0, 0.68, 0.26, mote_a * 0.18))
+				draw_circle(point, r, Color(1.0, 0.88, 0.56, mote_a * 0.72))
+				continue
 			streaks.append(point - trail)
 			streaks.append(point)
 			colors.append(Color(1.0, 0.48 + depth * 0.38, 0.2, alpha))
-		if _calm:
-			draw_multiline_colors(streaks, glows, 7.0, true)
-		draw_multiline_colors(streaks, colors, 2.5, true)
+		if not _calm:
+			draw_multiline_colors(streaks, colors, 2.5, true)
 
 
 class MoreChoices extends Button:
@@ -257,18 +277,28 @@ class PlayPlate extends Node2D:
 			fill = fill.darkened(0.12)
 		var points := PackedVector2Array([Vector2(0, 13), Vector2(13, 0), Vector2(width - 25, 0),
 			Vector2(width, height * 0.5), Vector2(width - 25, height), Vector2(0, height), Vector2(0, 13)])
+		if lit and not host.disabled:
+			var halo_a := 0.13 + 0.13 * pulse
+			for ring in 3:
+				var pad := float(ring + 1) * 5.5
+				var halo := PackedVector2Array([Vector2(-pad, 13 - pad * 0.4), Vector2(13 - pad * 0.4, -pad),
+					Vector2(width - 25 + pad * 0.4, -pad), Vector2(width + pad * 1.15, height * 0.5),
+					Vector2(width - 25 + pad * 0.4, height + pad), Vector2(-pad, height + pad)])
+				draw_colored_polygon(halo, Color(1.0, 0.74, 0.28, halo_a * (1.0 - float(ring) * 0.28)))
 		draw_polyline(points, ink, 9.0, true)
-		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.22))
-		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 68, 10), Vector2(0, height * 0.64)]), Color(edge, 0.42))
+		draw_colored_polygon(points.slice(0, 6), fill.lerp(edge, pulse * 0.26))
+		draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2], Vector2(width - 68, 10), Vector2(0, height * 0.64)]), Color(edge, 0.46))
 		_burnish(width, height)
 		draw_colored_polygon(PackedVector2Array([Vector2(width - 84, 0), points[2], points[3], points[4],
 			Vector2(width - 84, height), Vector2(width - 60, height * 0.5)]), ink)
-		draw_polyline(points, edge, 3.0 if lit else 1.5, true)
+		draw_polyline(points, edge, 3.2 if lit else 1.5, true)
 		draw_line(Vector2(3, height - 4), Vector2(width - 82, height - 4), Color(ink, 0.27), 5.0)
 		for index in 2:
 			var flash := 1.0 - smoothstep(0.0, 0.23, absf(_clock - 0.80 + index * 0.16))
 			var tip := Vector2(width - 21.0 - index * 19.0 + 6.0 * pulse + 3.0 * flash, height * 0.5)
 			var glass := Color("6cdcc9") if lit else Color("4c988f")
+			draw_polyline(PackedVector2Array([tip + Vector2(-12, -15), tip, tip + Vector2(-12, 15)]),
+				Color(glass, 0.28 * (0.4 + 0.6 * pulse)), 13.0, true)
 			draw_polyline(PackedVector2Array([tip + Vector2(-12, -15), tip, tip + Vector2(-12, 15)]),
 				glass.lerp(edge, flash), 7.0 + 2.0 * flash, true)
 
@@ -311,8 +341,9 @@ void fragment() {
 		float haze = (1.0 - smoothstep(0.025, 0.15, abs(shaft - 0.25))) * smoothstep(-0.1, 0.56, UV.x);
 		float rays = smoothstep(0.18, 0.184, shaft) - smoothstep(0.185, 0.23, shaft)
 			+ smoothstep(0.263, 0.265, shaft) - smoothstep(0.27, 0.29, shaft);
-		COLOR.rgb += vec3(0.36, 0.22, 0.095) * haze * (0.73 + 0.35 * rays);
-		COLOR.a *= 1.0 - smoothstep(0.835, 1.0, cut);
+		COLOR.rgb += vec3(0.42, 0.26, 0.11) * haze * (0.76 + 0.38 * rays);
+		COLOR.rgb += vec3(0.18, 0.10, 0.04) * smoothstep(0.35, 0.92, UV.x) * (1.0 - smoothstep(0.0, 0.65, UV.y));
+		COLOR.a *= 1.0 - smoothstep(0.71, 0.90, cut);
 	} else {
 		float grain = fract((UV.x + 1.7 * UV.y) * 2.0);
 		COLOR.rgb += vec3(0.018, 0.066, 0.072) * grain * UV.x;
