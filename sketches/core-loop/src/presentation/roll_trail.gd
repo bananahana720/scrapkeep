@@ -1,7 +1,7 @@
 extends RefCounted
 
 const KEEP := [0.0, 0.34, 0.34, 0.40]
-const SAMPLES := 18
+const SAMPLES := 26
 const START := 0.45
 
 var _points: Array[Vector3] = []
@@ -103,9 +103,10 @@ func flanks(points: Array[Vector3], view: Transform3D, at: Vector3) -> Array[Vec
 		across = previous.slide(back)
 	if across.is_zero_approx():
 		across = view.basis.x
-	_side = across.normalized()
-	if _side.dot(previous) < 0.0:
-		_side = -_side
+	var candidate := across.normalized()
+	if candidate.dot(previous) < 0.0:
+		candidate = -candidate
+	_side = candidate if _side.is_zero_approx() else previous.lerp(candidate, 0.28).normalized()
 	var offsets: Array[Vector3] = []
 	for point in points:
 		offsets.append(_side * (back.dot(view.origin - point) / depth))

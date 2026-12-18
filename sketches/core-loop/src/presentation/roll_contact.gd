@@ -157,10 +157,10 @@ func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
 	if not settled or not _settled:
 		_settled = settled
 		var weight := smoothstep(0.0, SETTLE, _press)
-		_radius = 1.34 - 0.23 * weight + 0.54 * smoothstep(0.05, 1.60, gap)
-		var strength := (0.90 + 0.10 * weight) * (1.0 - 0.52 * smoothstep(0.05, 1.30, gap))
+		_radius = 1.44 - 0.23 * weight + 0.56 * smoothstep(0.05, 1.60, gap)
+		var strength := (0.96 + 0.04 * weight) * (1.0 - 0.48 * smoothstep(0.05, 1.35, gap))
 		_radius *= 1.0 + _weight * 0.15
-		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.11 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
+		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.08 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
 	var plane := Basis(Quaternion(Vector3.UP, normal))
 	global_transform = Transform3D(plane.scaled_local(Vector3(_radius, 1.0, _radius)), point)
 	visible = true

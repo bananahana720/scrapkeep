@@ -15,7 +15,7 @@ const KICK_RETURN := 14.0
 const MAX_PUNCH := 20.0
 const FOV_CAP := 88.0
 const FOV_REST := 65.0
-const FOV_FAST := 83.0
+const FOV_FAST := 85.0
 const FOV_BREATHE_MAX := 2.0
 const LOOK_AHEAD_MAX_M := 1.65
 const LOOK_AHEAD_SPEED_START := 6.0
@@ -23,7 +23,7 @@ const LOOK_AHEAD_SPEED_FULL := 36.0
 const LOOK_AHEAD_RATE := 4.5
 const REST_ARM := 7.5
 const ROLL_ARM := 8.1
-const ROLL_LIFT := 0.15
+const ROLL_LIFT := 0.09
 const ROLL_LEAD_M := 2.1
 const ROLL_LEAD_RATE := 7.0
 const TURN_LEAD_M := 0.96
@@ -621,13 +621,13 @@ func _process(delta: float) -> void:
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
 	var roll_cap := float(feel["roll_cap"])
-	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.48
-	var bank_rate := 8.0
-	# Ignore shallow ripples and carry the bank across short skips off a wall.
+	var bank := -accel.dot(right) * float(feel["roll_gain"]) - carve * roll_cap * 0.68
+	var bank_rate := 8.5
+	# Ignore shallow ripples and lean smoothly into carves and canyon banks.
 	var bank_weight := rolling * _comfort_scale()
 	if target.state.grounded:
 		var slope: float = target.state.contact_normal.dot(right)
-		bank -= slope * absf(slope) * roll_cap * bank_weight
+		bank -= signf(slope) * pow(absf(slope), 0.72) * roll_cap * 0.94 * bank_weight
 	else:
 		bank_rate = lerpf(bank_rate, 3.0, bank_weight)
 	_roll = lerpf(_roll, clampf(bank, -roll_cap, roll_cap), 1.0 - exp(-bank_rate * delta))

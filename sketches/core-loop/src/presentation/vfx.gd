@@ -42,7 +42,7 @@ const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
 const TRAIL_LIFT := Vector3.UP * 0.26
 const TRAIL_NEAR := Vector2(0.32, 0.62)
-const LINES_PER_TIER := [0, 0, 4, 6]
+const LINES_PER_TIER := [0, 0, 2, 3]
 const BURSTS := {
 	"debris": {"pool": 6, "max": 12, "life": 0.7, "speed": [4.0, 9.0], "spread": 55.0, "gravity": -26.0, "size": Vector3.ONE * 0.24},
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
@@ -1239,8 +1239,8 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
 	var ink_border := 0.026
 	var sub_w := width * 0.86
-	# Frame the rolling ball boldly with twin slipstream ribbons.
-	var spread := 1.12 + 0.09 * _motion.weight + 0.09 * _motion.drift + 0.08 * _motion.vault
+	# Frame the rolling ball cleanly with twin slipstream ribbons hugging the contact arc.
+	var spread := 1.02 + 0.08 * _motion.weight + 0.08 * _motion.drift + 0.07 * _motion.vault
 	var off_cyan := spread
 	var off_gold := -spread
 	width *= 1.18
@@ -1305,9 +1305,9 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(1.22, 1.46) * (1.0 if upper else -1.0)
-		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.56 + 0.06, "perp": perp_dist,
-			"span": _rng.randf_range(0.14, 0.22), "width": _rng.randf_range(0.024, 0.040), "accent": upper})
+		var perp_dist := _rng.randf_range(0.98, 1.18) * (1.0 if upper else -1.0)
+		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.52 + 0.08, "perp": perp_dist,
+			"span": _rng.randf_range(0.10, 0.16), "width": _rng.randf_range(0.020, 0.032), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
 	var tier_color: Color = SpeedTier.COLORS[tier]
