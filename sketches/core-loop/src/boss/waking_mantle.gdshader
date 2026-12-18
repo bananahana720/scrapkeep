@@ -30,17 +30,20 @@ void fragment() {
 		discard;
 	}
 	float patina = texture(wear, UV).r;
-	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
+	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.2);
 	vec3 metal = COLOR.rgb * (0.50 + 0.78 * patina);
-	vec3 furnace = mix(vec3(1.0, 0.33, 0.045), vec3(1.0, 0.038, 0.012), stroke.x);
+	vec3 furnace = mix(vec3(1.0, 0.36, 0.06), vec3(0.28, 0.88, 1.0), stroke.x * 0.72);
+	furnace = mix(furnace, vec3(1.0, 0.56, 0.12), stroke.y);
 	furnace = mix(furnace, vec3(0.23, 1.0, 0.58), stroke.z);
 	float window = 0.12 + 0.15 * stroke.x + 0.59 * stroke.z;
 	float aperture = 1.0 - smoothstep(window, window + 0.045, abs(shutter));
 	metal = mix(metal, vec3(0.02, 0.035, 0.04), glass);
 	ALBEDO = metal;
-	METALLIC = 0.35;
-	ROUGHNESS = 0.44 + 0.21 * patina;
-	EMISSION = mix(vec3(1.0, 0.66, 0.15), vec3(0.58, 1.0, 0.22), stroke.z)
-		* glass * aperture * (3.2 + 3.0 * stroke.x + 3.5 * stroke.y) + metal * 0.12 + vec3(0.08, 0.14, 0.15) * rim
-		+ furnace * (vent * (1.6 + stroke.x * 2.2 + stroke.y * 3.0 + 0.3 * stroke.w) + rim * stroke.y * 0.24);
+	METALLIC = 0.38;
+	ROUGHNESS = 0.42 + 0.21 * patina;
+	vec3 rim_tint = mix(vec3(0.11, 0.20, 0.24), vec3(0.32, 0.86, 1.0), stroke.x * 0.65);
+	rim_tint = mix(rim_tint, vec3(1.0, 0.58, 0.18), stroke.y * 0.9);
+	EMISSION = mix(vec3(1.0, 0.72, 0.22), vec3(0.58, 1.0, 0.22), stroke.z)
+		* glass * aperture * (3.4 + 3.4 * stroke.x + 4.2 * stroke.y) + metal * 0.12 + rim_tint * rim * (0.95 + stroke.x * 1.15 + stroke.y * 1.6)
+		+ furnace * (vent * (1.8 + stroke.x * 2.8 + stroke.y * 3.8 + 0.3 * stroke.w));
 }

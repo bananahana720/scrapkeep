@@ -42,18 +42,31 @@ void fragment() {
 	ROUGHNESS = mix(0.54 + grain * 0.25, 0.88, seam);
 	METALLIC = 0.25 + 0.25 * max(bevel, bolt);
 
-	float intake = smoothstep(1.0 - pressure.x - 0.14, 1.0 - pressure.x + 0.10, radius / 36.0);
-	float kick = pressure.y * (1.0 - smoothstep(0.0, 5.0, abs(radius - 35.0 * (1.0 - pressure.y))));
+	// Wind-up draws a focused electric-cyan wave inward along conduits; slam blasts incandescent amber outward.
+	float intake_r = 1.0 - pressure.x;
+	float intake = smoothstep(intake_r - 0.14, intake_r + 0.04, radius / 36.0)
+		* (1.0 - smoothstep(intake_r + 0.04, intake_r + 0.28, radius / 36.0));
+	float intake_ring = 1.0 - smoothstep(0.0, 1.9, abs(radius - 34.0 * intake_r));
+	float kick_r = 6.2 + 29.0 * (1.0 - pressure.y);
+	float kick = pressure.y * (1.0 - smoothstep(0.0, 5.8, abs(radius - kick_r)));
 	vec3 circuit = mix(vec3(1.0, 0.38, 0.075), vec3(0.18, 1.0, 0.74), pressure.w);
-	EMISSION = circuit * (bar + key * 0.65) * (0.16 + energy * (intake * pressure.x * 1.1 + kick * 2.6 + pressure.w));
+	vec3 charge_col = vec3(0.24, 0.88, 1.0) * energy * pressure.x * (1.0 - pressure.w);
+	EMISSION = circuit * (bar + key * 0.65) * (0.16 + energy * (kick * 3.2 + pressure.w));
+	EMISSION += charge_col * ((bar * 1.15 + seam * 0.42) * intake * 1.10 + intake_ring * 0.56 * (0.35 + bevel * 1.5));
 	EMISSION += vec3(0.16, 0.22, 0.28) * plate;
 	if (pressure.y > 0.0) {
-		float lag = 6.45 + 27.0 * (1.0 - pressure.y) - radius;
-		float shock = abs(lag + (tone - 0.5) * 1.6);
-		float bloom = 1.0 - smoothstep(0.0, 1.8, shock);
-		EMISSION += vec3(1.0, 0.43, 0.085) * energy * smoothstep(0.0, 0.25, pressure.y) * bloom * (0.52 + 3.0 * seam);
-		float dust = smoothstep(0.0, 2.0, lag) * (1.0 - smoothstep(2.0, 9.0, lag));
-		EMISSION += vec3(0.58, 0.30, 0.12) * energy * dust * grain * tone * pressure.y;
+		float lag = kick_r - radius;
+		float shock = abs(lag + (tone - 0.5) * 1.5);
+		float core_ring = 1.0 - smoothstep(0.0, 0.95, shock);
+		float bloom = 1.0 - smoothstep(0.0, 2.6, shock);
+		float strength = smoothstep(0.0, 0.22, pressure.y);
+		EMISSION += vec3(1.0, 0.45, 0.09) * energy * strength * bloom * (0.88 + 3.4 * max(seam, bevel * 0.7));
+		EMISSION += vec3(2.8, 2.2, 1.15) * energy * strength * core_ring * (0.55 + 1.8 * seam);
+		float dust = smoothstep(0.0, 2.2, lag) * (1.0 - smoothstep(2.2, 11.5, lag));
+		EMISSION += vec3(0.72, 0.34, 0.14) * energy * dust * (0.45 + 0.85 * grain * tone) * pressure.y;
+		// Radial ground-bounce fill near the slamming cutters.
+		float slam_fill = (1.0 - smoothstep(5.5, 19.0, radius)) * smoothstep(0.45, 1.0, pressure.y);
+		EMISSION += vec3(1.0, 0.48, 0.12) * energy * slam_fill * (0.28 + 0.65 * bevel);
 	}
 	if (pressure.z > 0.0) {
 		float fault = abs(sin(9.0 * angle + 0.34 * radius + tone * 2.0 + grain * 0.45)) * radius / 9.0;
