@@ -63,7 +63,7 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	canvas.draw_set_transform(Vector2.ZERO)
 	if burst_s > 0.0:
 		var caption := screen * 0.5 + Vector2(0, 160 + 35 * (1.0 - float(state.lift))) * scale
-		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2))
+		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2), burst_s, reduced)
 
 
 static func _pool_texture(canvas: Control) -> GradientTexture2D:
@@ -119,16 +119,17 @@ static func _sparks(canvas: Control, build: float, burst_s: float, alpha: float)
 	if burst_s < 0.0 or burst_s > 1.4:
 		return
 	var wave := land(burst_s, 0.0, 0.54)
-	canvas.draw_arc(Vector2.ZERO, 183 + 308 * wave, 0, TAU, 96, Color(IVORY, (1.0 - wave) * strength), 6.0, true)
+	canvas.draw_arc(Vector2.ZERO, 146 + 195 * wave, 0, TAU, 96, Color(IVORY, (1.0 - wave) * strength), 5.0, true)
 	for index in 48:
 		var travel := land(burst_s, 0.0, 0.85 + 0.08 * (index % 7))
-		var ray := Vector2.from_angle(index * 2.4) * Vector2(1.5, 1.0)
-		var at := ray * (152 + travel * (148 + index % 9 * 32)) + Vector2.DOWN * 95 * burst_s * burst_s
-		var tail := ray * (4.0 + (1.0 - travel) * 55.0) - Vector2.DOWN * 12 * burst_s
-		canvas.draw_line(at, at - tail, Color(IVORY if index % 2 else GOLD, strength * (1.0 - travel * travel)), 3 + index % 4, true)
+		var ray := Vector2.from_angle(index * 2.4) * Vector2(1.4, 0.92)
+		var at := ray * (128 + travel * (110 + index % 7 * 24)) + Vector2.DOWN * 58 * burst_s * burst_s
+		var tail := ray * (4.0 + (1.0 - travel) * 42.0) - Vector2.DOWN * 8 * burst_s
+		canvas.draw_line(at, at - tail, Color(IVORY if index % 2 else GOLD, strength * (1.0 - travel * travel)), 3 + index % 3, true)
 
 
-static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: float, alpha: float) -> void:
+static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: float, alpha: float,
+		burst_s := 0.5, reduced := false) -> void:
 	var gold := Color(GOLD, alpha)
 	var ink := Color(INK, alpha)
 	var title := UiFonts.face(UiTokens.Hand.KEEPER)
@@ -149,3 +150,19 @@ static func _caption(canvas: Control, card: Dictionary, origin: Vector2, scale: 
 	canvas.draw_string(title, name_at, name, HORIZONTAL_ALIGNMENT_CENTER, width, name_size, Color(IVORY, alpha))
 	canvas.draw_string(words, left + Vector2.DOWN * 139 * scale, card.verb, HORIZONTAL_ALIGNMENT_CENTER, width,
 		maxi(UiTokens.CAPTION, roundi(34 * scale)), Color(Palette.LEDGER_CREAM, alpha))
+	var tally_text := String(card.get("tally", ""))
+	if tally_text != "":
+		var tally_a := alpha * (1.0 if reduced else clampf((burst_s - 0.25) / 0.28, 0.0, 1.0))
+		if tally_a > 0.01:
+			var t_font := UiFonts.mono()
+			var t_size := maxi(UiTokens.CAPTION, roundi(20 * scale))
+			var t_w := t_font.get_string_size(tally_text, HORIZONTAL_ALIGNMENT_LEFT, -1, t_size).x + 42.0 * scale
+			var t_h := 36.0 * scale
+			var pill := Rect2(Vector2(origin.x - t_w * 0.5, origin.y + 168.0 * scale), Vector2(t_w, t_h))
+			canvas.draw_rect(pill, Color(INK, 0.72 * tally_a))
+			canvas.draw_rect(pill, Color(GOLD, 0.55 * tally_a), false, 1.5)
+			canvas.draw_string(t_font, Vector2(pill.position.x, pill.position.y + t_h * 0.68), tally_text,
+				HORIZONTAL_ALIGNMENT_CENTER, t_w, t_size, Color(IVORY, tally_a))
+			var next_a := tally_a * 0.78
+			canvas.draw_string(words, left + Vector2.DOWN * 234.0 * scale, "Any key continues",
+				HORIZONTAL_ALIGNMENT_CENTER, width, maxi(UiTokens.CAPTION, roundi(19 * scale)), Color(GOLD, next_a))

@@ -107,6 +107,13 @@ func _check_crest() -> void:
 		headroom_ok = headroom_ok and low.centre.y - half_h >= 20.0 * float(low.scale) and high.centre.y - half_h >= 20.0 * float(high.scale)
 		headroom_ok = headroom_ok and is_equal_approx(low.crown_size, CrestCeremony.CROWN_SCALE) and low.centre.y < low.top.y
 	_report("crown framing preserves headroom above victor", headroom_ok, "1280x720, 1600x900, and 1920x1080 keep crest inside top edge and above victor")
+	var sample_run := {"run_time": 65.4, "stage": 2, "kills": 9, "parts": ["hot_rivets"], "scrap": 42}
+	var sample_run_2 := {"run_time": 11.2, "stage": 2, "kills": 1, "parts": ["a", "b"], "scrap": 4}
+	_report("crest tally formats run stats cleanly",
+		Ceremony.tally_line(null) == ""
+		and Ceremony.tally_line(sample_run, 2) == "1:05  ·  STAGES 2/2  ·  9 CLOCKED OUT  ·  1 PART  ·  42 SCRAP"
+		and Ceremony.tally_line(sample_run_2, 0) == "0:11  ·  STAGE 2  ·  1 CLOCKED OUT  ·  2 PARTS  ·  4 SCRAP",
+		"handles null run, pluralization, and stage totals")
 
 
 func _check_pin(hz: int) -> void:
