@@ -1237,19 +1237,20 @@ func _draw_trail(tier: int, delta: float, at: Vector3, horde_on: bool) -> void:
 	else:
 		cyan_col = cyan_col.lerp(Palette.LEDGER_CREAM, FlashGuard.info(flare * 0.62))
 		warm_col = warm_col.lerp(RollResponse.SPRAY[_motion.kind], _motion.drift * 0.60)
-	var ink_border := 0.018
-	var sub_w := width * 0.72
-	# Hug the ball's slipstream shoulders instead of swinging wide across banked walls.
-	var spread := 0.98 + 0.07 * _motion.weight + 0.08 * _motion.drift + 0.07 * _motion.vault
+	var ink_border := 0.026
+	var sub_w := width * 0.86
+	# Frame the rolling ball boldly with twin slipstream ribbons.
+	var spread := 1.12 + 0.09 * _motion.weight + 0.09 * _motion.drift + 0.08 * _motion.vault
 	var off_cyan := spread
 	var off_gold := -spread
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.56), -0.014, off_cyan, true, _trail_ink)
+	width *= 1.18
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.84), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.54), -0.014, off_gold, true, _trail_ink)
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.88), 0.012, off_cyan, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w + ink_border * 0.94, Palette.CHARCOAL, FlashGuard.alpha(0.82), -0.014, off_gold, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, width, cyan_col, FlashGuard.alpha(0.98), 0.012, off_cyan, true, _trail_fill)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.90), 0.022, off_cyan, true, _trail_shine)
-	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.88), 0.012, off_gold, true, _trail_fill)
+		_emit_ribbon(mesh, pts, eye, sides, ball_dist, width * 0.36, Palette.LEDGER_CREAM, FlashGuard.alpha(0.96), 0.022, off_cyan, true, _trail_shine)
+	_emit_ribbon(mesh, pts, eye, sides, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.98), 0.012, off_gold, true, _trail_fill)
 
 
 func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides: Array[Vector3], ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
@@ -1266,17 +1267,17 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides:
 		var e1 := (eye - p1) / maxf(d1, 0.001)
 		var n0 := trail_near(d0, ball_dist)
 		var n1 := trail_near(d1, ball_dist)
-		var nose0 := smoothstep(0.0, 0.22, 1.0 - u0) if crisp else 1.0
-		var nose1 := smoothstep(0.0, 0.22, 1.0 - u1) if crisp else 1.0
-		# Smooth aerodynamic taper: widest near the shoulder, needle-fine at the tail.
-		var tw0 := nose0 * pow(u0, 1.25) * (1.35 - 0.35 * u0) * (0.20 + 0.80 * n0)
-		var tw1 := nose1 * pow(u1, 1.25) * (1.35 - 0.35 * u1) * (0.20 + 0.80 * n1)
+		var nose0 := smoothstep(0.0, 0.16, 1.0 - u0) if crisp else 1.0
+		var nose1 := smoothstep(0.0, 0.16, 1.0 - u1) if crisp else 1.0
+		# Bold aerodynamic slipstream profile with a clean continuous taper.
+		var tw0 := nose0 * pow(u0, 0.92) * (1.85 - 0.85 * u0) * (0.20 + 0.80 * n0)
+		var tw1 := nose1 * pow(u1, 0.92) * (1.85 - 0.85 * u1) * (0.20 + 0.80 * n1)
 		var h0 := sides[i] * (width * tw0)
 		var h1 := sides[i + 1] * (width * tw1)
 		var b0 := p0 + sides[i] * perp_offset + e0 * bias_toward_eye
 		var b1 := p1 + sides[i + 1] * perp_offset + e1 * bias_toward_eye
-		var f0 := peak_alpha * n0 * (smoothstep(0.0, 0.65, u0) if crisp else u0 * sqrt(u0))
-		var f1 := peak_alpha * n1 * (smoothstep(0.0, 0.65, u1) if crisp else u1 * sqrt(u1))
+		var f0 := peak_alpha * n0 * (smoothstep(0.0, 0.50, u0) if crisp else u0 * sqrt(u0))
+		var f1 := peak_alpha * n1 * (smoothstep(0.0, 0.50, u1) if crisp else u1 * sqrt(u1))
 		var c0 := Color(color.r, color.g, color.b, f0)
 		var c1 := Color(color.r, color.g, color.b, f1)
 		mesh.surface_set_color(c0)
@@ -1304,16 +1305,16 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(1.06, 1.28) * (1.0 if upper else -1.0)
+		var perp_dist := _rng.randf_range(1.22, 1.46) * (1.0 if upper else -1.0)
 		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.56 + 0.06, "perp": perp_dist,
-			"span": _rng.randf_range(0.18, 0.28), "width": _rng.randf_range(0.016, 0.026), "accent": upper})
+			"span": _rng.randf_range(0.14, 0.22), "width": _rng.randf_range(0.024, 0.040), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
 	var tier_color: Color = SpeedTier.COLORS[tier]
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
 	var cyan_col := Palette.ARC.lerp(class_col, 0.22)
 	var cream_col := Palette.LEDGER_CREAM.lerp(tier_color, 0.30)
-	var fill_alpha := FlashGuard.alpha(0.72)
+	var fill_alpha := FlashGuard.alpha(0.95)
 	var max_idx := wake_pts.size() - 1
 	var shards: Array = []
 	for streak in _streaks:

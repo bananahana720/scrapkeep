@@ -235,8 +235,8 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, rol
 	var skid := 0.0 if roll == null else roll.drift
 	var spray := _finish == RollResponse.WATER
 	var wisp := _finish == RollResponse.CLOUD
-	var rate := drive * (1.0 + 0.22 * _weight + 0.48 * skid + 0.50 * thrust)
-	var count := _rate * minf(delta, 0.1) * lerpf(rate, 1.16, scour)
+	var rate := drive * (1.42 + 0.24 * _weight + 0.72 * skid + 0.58 * thrust)
+	var count := _rate * minf(delta, 0.1) * lerpf(rate, 1.56, scour)
 	if spray:
 		count *= 1.35
 	# Space sub-frame births along the contact path, even on a slow frame.
@@ -246,10 +246,10 @@ func _wake(delta: float, point: Vector3, normal: Vector3, velocity: Vector3, rol
 	for i in births:
 		var t := clampf((1.0 + i - _carry + _rng.randf_range(-0.32, 0.32)) / count, 0.0, 1.0)
 		var out := across * _side
-		var from := previous.lerp(point, t) + out * _rng.randf_range(0.14, 0.48) * (1.0 - 0.46 * scour) + normal * 0.07
-		var fan := _rng.randf_range(2.0, 6.0) * drive * (1.0 + 0.52 * skid + 0.30 * _weight - 0.32 * scour)
-		var lift := _rng.randf_range(0.5, 1.65) * (1.0 + 0.48 * thrust)
-		var kick := out * fan + normal * lift * (1.72 if spray else 1.0) - velocity * (0.15 * scour)
+		var from := previous.lerp(point, t) + out * _rng.randf_range(0.14, 0.52) * (1.0 - 0.32 * scour) + normal * 0.07
+		var fan := _rng.randf_range(2.2, 6.4) * drive * (1.0 + 0.56 * skid + 0.30 * _weight - 0.18 * scour)
+		var lift := _rng.randf_range(0.6, 1.95) * (1.0 + 0.48 * thrust + 0.25 * scour)
+		var kick := out * fan + normal * lift * (1.72 if spray else 1.0) - velocity * (0.18 * scour)
 		if roll != null:
 			kick += roll.gust * (1.0 if wisp else 0.35) - velocity * (0.06 * thrust)
 		_dust.emit_particle(Transform3D(Basis.IDENTITY, from), kick, Color.WHITE, Color.WHITE, EMIT)

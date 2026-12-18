@@ -79,20 +79,19 @@ void fragment() {
 	float cut = 1.0 - smoothstep(0.020 - aa, 0.020 + aa, abs(seam - 0.16));
 	float rail = max(lip, trim);
 
-	// Bold two-tone industrial shell: deep slate-petrol vs rich oxide orange, broken by
-	// four perpendicular racing meridian panels & a warm cream-brass equatorial band so
-	// forward/lateral spin reads instantaneously from contact patch up over the crown.
-	vec3 petrol = vec3(0.032, 0.075, 0.115);
-	vec3 oxide = vec3(0.95, 0.34, 0.045);
-	vec3 cream = vec3(0.98, 0.86, 0.58);
-	float meridian = 1.0 - smoothstep(0.24 - ang_aa, 0.24 + ang_aa, abs(stripe_wave));
-	float meridian_edge = 1.0 - smoothstep(0.32 - ang_aa, 0.32 + ang_aa, abs(stripe_wave));
+	// Heavy high-contrast industrial shell: obsidian-petrol gores directly opposite
+	// saturated cream-brass and burnt-oxide panels so spin cadence & weight hit hard.
+	vec3 petrol = vec3(0.006, 0.014, 0.024);
+	vec3 oxide = vec3(0.98, 0.36, 0.04);
+	vec3 cream = vec3(1.0, 0.88, 0.56);
+	float meridian = 1.0 - smoothstep(0.22 - ang_aa, 0.22 + ang_aa, abs(stripe_wave));
+	float meridian_edge = 1.0 - smoothstep(0.30 - ang_aa, 0.30 + ang_aa, abs(stripe_wave));
 	float crown_belt = 1.0 - smoothstep(0.11 - aa, 0.11 + aa, abs(seam - 0.44));
-	vec3 warm_half = mix(oxide, petrol, meridian * 0.86);
-	warm_half = mix(warm_half, cream, max(0.0, meridian_edge - meridian) * 0.90);
-	warm_half = mix(warm_half, cream, crown_belt * 0.92);
-	vec3 dark_half = mix(petrol, oxide, meridian * 0.82);
-	dark_half = mix(dark_half, cream, max(0.0, meridian_edge - meridian) * 0.68);
+	vec3 warm_half = mix(oxide, petrol, meridian * 0.96);
+	warm_half = mix(warm_half, cream, max(0.0, meridian_edge - meridian) * 0.96);
+	warm_half = mix(warm_half, cream, crown_belt * 0.96);
+	vec3 dark_half = mix(petrol, oxide, meridian * 0.92);
+	dark_half = mix(dark_half, cream, max(0.0, meridian_edge - meridian) * 0.88);
 	vec3 paint = mix(dark_half, warm_half, panel);
 	paint = mix(paint, enamel.rgb, 1.0 - smoothstep(0.056 - aa, 0.056 + aa, abs(seam + 0.21)));
 	paint = mix(paint, petrol * 0.45, trim);
@@ -125,8 +124,8 @@ void fragment() {
 	paint *= light_scale;
 	paint = mix(paint, sky, fresnel * (0.20 + 0.28 * sun));
 	ALBEDO = mix(paint, sky, 0.70 * smoothstep(0.96, 1.0, sun));
-	float glaze = mix(0.92, 0.86, panel) + max(meridian, crown_belt) * 0.06;
-	float rim = shoulder * min(0.98, glaze + fresnel * 0.10 + rail * 0.16);
-	float pane = lining * (0.72 + rail * 0.22);
+	float glaze = mix(0.96, 0.94, panel) + max(meridian, crown_belt) * 0.04;
+	float rim = shoulder * min(0.99, glaze + fresnel * 0.08 + rail * 0.12);
+	float pane = lining * (0.82 + rail * 0.16);
 	ALPHA = strength * max(rim, pane);
 }

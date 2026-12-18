@@ -84,12 +84,11 @@ static func _bow(path: Array[Vector3], span: float, flight: float) -> void:
 	var side := Vector3.UP.cross(chord).normalized()
 	var dive := smoothstep(0.28, 0.72, chord.y / span)
 	var lift := flight * smoothstep(0.5, 2.6, span) * lerpf(-0.48, 1.05, dive)
-	var curve_cap := lerpf(0.32, 0.64, smoothstep(1.2, 4.2, span))
+	var curve_cap := lerpf(0.28, 0.44, smoothstep(1.2, 4.2, span))
 	for i in range(1, SAMPLES):
 		var u := float(i) / float(SAMPLES - 1)
 		var turn := (path[i] - head - chord * u).dot(side)
-		var whip := sin(u * PI)
-		path[i] += side * clampf(turn * 1.12, -curve_cap, curve_cap) * (0.55 + 0.45 * whip) + Vector3.UP * (lift * u * u)
+		path[i] += side * clampf(turn * 1.02, -curve_cap, curve_cap) + Vector3.UP * (lift * u * u)
 
 
 # Project the path's transverse axis into the view plane once. At half the
