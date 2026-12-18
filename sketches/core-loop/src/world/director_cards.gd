@@ -261,9 +261,8 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 			var dist := min_gap + spread * (1.85 + cluster_row * 1.15 + _organic_jitter(index, 13) * 0.1)
 			return (dir * cos(angle) + lat * sin(angle)) * dist
 		_:
-			# Tight 4-quadrant converging pincer ribbons with subtle organic
-			# stagger so mobs stay densely packed (40-50+ visible through f6)
-			# without ruler-straight parade edges.
+			# Tight 4-quadrant converging pincer ribbons keeping dense 40-50+
+			# close-quarters crowd pressure across every turn.
 			var ribbon_sign := 1.0 if (index % 2) == 0 else -1.0
 			var arm_index := index / 2
 			var arm_count := maxi(1, int(ceil(float(count) * 0.5)))
@@ -273,9 +272,9 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 			var u := float(col) / float(maxi(1, row_size - 1)) if row_size > 1 else 0.0
 			var lane_gap := float(cfg["lane_gap"])
 			var arc_span := float(cfg["ribbon_arc"])
-			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.08) + _organic_jitter(index, 3) * 0.03
+			var angle := ribbon_sign * (lane_gap + u * arc_span + float(row) * 0.08)
 			var curve := float(cfg["ribbon_curve"])
-			var dist := maxf(min_gap, min_gap + spread * (0.15 + float(row) * 1.08 + u * curve * 1.1 + _organic_jitter(index, 7) * 0.12))
+			var dist := min_gap + spread * (0.15 + float(row) * 1.08 + u * curve * 1.1)
 			return (dir * cos(angle) + lat * sin(angle)) * dist
 
 

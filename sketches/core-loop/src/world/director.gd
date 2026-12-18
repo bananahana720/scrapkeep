@@ -306,7 +306,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 	var role := Cards.role_of(kind_name)
 	var vignette := Cards.pick_vignette([kind_name], _pack_seq)
 	var prefers_high := Cards.role_prefers_high_ground(kind_name) and terrain != null
-	var max_slope := MAX_OVERLOOK_SLOPE_M if prefers_high else MAX_GROUND_SLOPE_M
+	var max_slope := MAX_OVERLOOK_SLOPE_M
 	var taken: Array[Vector2] = []
 	for pending in arrivals:
 		taken.append(pending.at)
@@ -332,8 +332,7 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		else:
 			var candidate := ball + ideal_rel
 			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
-					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)) \
-					and _spot_supported(candidate, max_slope):
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)):
 				chosen = candidate
 		if chosen == Vector2.INF:
 			# Step outward (and inward for rim units) along the contextual ray onto flat ground.
