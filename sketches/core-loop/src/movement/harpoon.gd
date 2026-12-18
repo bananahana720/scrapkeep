@@ -7,6 +7,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const STICKY := 1.5
 const PARALLAX_MIN_CONE_DEG := 32.0
 const CHAIN_GRACE_S := 0.8
+const DEFAULT_SWING_GRAVITY := 26.0
+const CHAIN_SNAP_RADIUS_M := 6.5
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -183,7 +185,8 @@ static func chain_grace_fraction(snap: Dictionary) -> float:
 	return clampf(float(chain.get("grace_left", 0.0)) / CHAIN_GRACE_S, 0.0, 1.0)
 
 
-static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3, rope: float, steps := 10) -> Array[Vector3]:
+static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3, rope: float, steps := 10,
+		gravity := DEFAULT_SWING_GRAVITY) -> Array[Vector3]:
 	var pts: Array[Vector3] = []
 	var pos := origin
 	var vel := velocity
@@ -192,7 +195,7 @@ static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3
 	var dt := 0.045
 	pts.append(pos)
 	for _i in steps:
-		vel += Vector3.DOWN * 18.0 * dt
+		vel += Vector3.DOWN * gravity * dt
 		var to_a := anchor - pos
 		var d := to_a.length()
 		if d >= tether and d > 0.01:
@@ -207,6 +210,31 @@ static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3
 			pos = anchor - (next_to_a / nd) * tether
 		pts.append(pos)
 	return pts
+
+
+static func chain_snap_hint(origin: Vector3, velocity: Vector3, anchor: Vector3, rope: float,
+		targets: Array, radius := CHAIN_SNAP_RADIUS_M, gravity := DEFAULT_SWING_GRAVITY) -> Dictionary:
+	var arc := swing_arc_points(origin, velocity, anchor, rope, 12, gravity)
+	var best := {}
+	var best_d := radius
+	for target_row in targets:
+		if not (target_row is Dictionary):
+			continue
+		var pt: Vector3 = target_row.get("point", Vector3.INF)
+		if not pt.is_finite():
+			continue
+		for i in range(1, arc.size()):
+			var d := arc[i].distance_to(pt)
+			if d < best_d:
+				best_d = d
+				best = {
+					"id": String(target_row.get("id", "")),
+					"kind": String(target_row.get("kind", "")),
+					"point": pt,
+					"arc_index": i,
+					"dist": d,
+				}
+	return best
 
 
 static func burst_wait(kit) -> float:

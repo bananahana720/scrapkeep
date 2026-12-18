@@ -1,0 +1,211 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
+const Gorge := preload("res://src/world/map_gorge.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
+
+# Round 1: Harpoon-reactive contraptions & live sightline arcs.
+# Verifies across 60 / 90 / 120 Hz:
+#   1. Cables, launchers, valves, and cracked walls expose WORLD_ANCHOR_GROUP + ANCHOR_GROUP
+#      bite bodies on WORLD_MASK so every pilot's harpoon can latch them natively.
+#   2. Cable grapple-chaining fires a boosted RideRail.line zip ride (both on auto-approach
+#      and on release-snap) and emits cable_grapple_chained.
+#   3. Launcher ballistic preview arc & landing beacon are drawn as ArrayMesh nodes
+#      (zero CylinderMesh/BoxMesh clash) and grapple-drop chains cleanly into launcher fire.
+#   4. Harpoon-yanking a pressure valve spins it open, drops the line, disables the bite body,
+#      and emits valve_yanked + valve_smashed + route_opened.
+#   5. Harpoon-yanking a cracked shortcut wall breaks it cleanly, disables the bite body, and
+#      emits wall_yanked + wall_crumbled + route_opened.
+#   6. Reset restores all bite bodies, collars, valves, and walls deterministically.
+#   7. Harpoon.swing_arc_points uses 26.0 default gravity and Harpoon.chain_snap_hint finds
+#      a reachable cable/launcher target along the swing arc.
+
+var _t := T.new("contraption_harpoon_playground_test")
+
+
+class FakeKit extends RefCounted:
+	var hooked := false
+	var winching := false
+	var sprinting := false
+	var gliding := false
+	var anchor_body: Node3D = null
+	var drop_reasons: Array[String] = []
+
+	func drop_line(reason := "") -> void:
+		hooked = false
+		winching = false
+		anchor_body = null
+		drop_reasons.append(reason)
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _flat_ground(x: float, z: float, _lift := 0.0) -> Vector3:
+	return Vector3(x, 0.0, z)
+
+
+func _make_contraptions() -> Dictionary:
+	var map = Gorge.new()
+	map.contraptions = [
+		{"kind": "cable", "id": "test_zip", "from": Vector3(0.0, 12.0, 0.0), "to": Vector3(0.0, 10.0, 80.0), "radius": 4.0, "floor": 18.0},
+		{"kind": "launcher", "id": "test_cannon", "style": "cannon", "at": Vector2(40.0, 0.0), "radius": 4.0,
+			"target": Vector3(40.0, 18.0, 90.0), "floor": 26.0, "min_flight": 2.4, "charge": 2.0},
+		{"kind": "valve", "id": "test_valve", "at": Vector2(80.0, 0.0),
+			"door": {"at": Vector2(80.0, 14.0), "size": Vector3(12.0, 6.0, 1.0), "turn": 0.0}},
+		{"kind": "cracked_wall", "id": "test_wall", "at": Vector2(120.0, 0.0),
+			"size": Vector3(10.0, 6.0, 1.2), "turn": 0.0, "break_at_cruise": true},
+	]
+	var c = Contraptions.new()
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.add_child(c)
+	c.setup(map, Callable(self, "_flat_ground"), 14.0, 26.0)
+	return {"node": c, "holder": holder}
+
+
+func _fact_names(facts: Array) -> Array[String]:
+	var out: Array[String] = []
+	for f in facts:
+		if f is Dictionary and f.has("fact"):
+			out.append(String(f["fact"]))
+	return out
+
+
+func _run() -> void:
+	await process_frame
+	for hz in [60, 90, 120]:
+		_check_hz(hz)
+	_check_sightlines_and_harpoon_helpers()
+	quit(_t.verdict())
+
+
+func _check_hz(hz: int) -> void:
+	var dt := 1.0 / float(hz)
+	var tag := "[%dHz]" % hz
+	var made := _make_contraptions()
+	var c = made["node"]
+	var holder: Node3D = made["holder"]
+
+	var bodies: Array = c.bite_bodies()
+	_t.eq(tag + " four interactive bite bodies built", bodies.size(), 4)
+	for b: Node3D in bodies:
+		var co := b as CollisionObject3D
+		_t.check(tag + " bite body %s is world anchor on WORLD_MASK" % b.name,
+			co != null and co.collision_layer == Augments.WORLD_MASK
+			and b.is_in_group(Augments.WORLD_ANCHOR_GROUP)
+			and b.is_in_group(Augments.ANCHOR_GROUP))
+
+	# 1. Cable grapple-chain auto-latch with speed boost
+	var kit := FakeKit.new()
+	var cable: Dictionary = c.cables[0]
+	kit.hooked = true
+	kit.anchor_body = cable["bite_body"]
+	var far_ball := Vector3(0.0, 12.0, -7.0)
+	var facts: Array = c.step(dt, far_ball, Vector3(0.0, 0.0, 20.0), kit, false)
+	var names := _fact_names(facts)
+	_t.check(tag + " cable grapple-chain fires boosted ride",
+		names.has("ride_grapple_line") and names.has("cable_grapple_chained")
+		and not kit.hooked and kit.drop_reasons.has("ride"),
+		str(names))
+	var ride = null
+	for f in facts:
+		if f is Dictionary and f.get("kind") == "ride":
+			ride = f["ride"]
+	_t.check(tag + " cable grapple ride keeps >= 1.15x planar speed boost",
+		ride != null and float(ride.release_speed) >= 20.0 * Contraptions.CABLE_GRAPPLE_BOOST - 0.01,
+		"release=%.2f" % (float(ride.release_speed) if ride != null else -1.0))
+
+	# 2. Cable release-snap (hook released right outside touch radius)
+	c.reset()
+	var kit_rel := FakeKit.new()
+	kit_rel.hooked = true
+	kit_rel.anchor_body = cable["bite_body"]
+	c.step(dt, Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 16.0), kit_rel, false)
+	kit_rel.hooked = false
+	kit_rel.anchor_body = null
+	var rel_facts: Array = c.step(dt, Vector3(0.0, 12.0, -9.5), Vector3(0.0, 0.0, 18.0), kit_rel, false)
+	_t.check(tag + " cable release-snap catches player on swing release",
+		_fact_names(rel_facts).has("cable_grapple_chained"), str(_fact_names(rel_facts)))
+
+	# 3. Launcher grapple-drop triggers cannon arc fire cleanly once charged
+	var far_away := Vector3(500.0, 20.0, 500.0)
+	for _i in ceili(2.1 / dt):
+		c.step(dt, far_away, Vector3.ZERO, null, false)
+	var kit_l := FakeKit.new()
+	var launcher: Dictionary = c.launchers[0]
+	kit_l.hooked = true
+	kit_l.anchor_body = launcher["bite_body"]
+	var l_facts: Array = c.step(dt, Vector3(40.0, 4.5, -5.0), Vector3(0.0, -8.0, 15.0), kit_l, false)
+	_t.check(tag + " launcher grapple-drop chains straight into cannon fire",
+		_fact_names(l_facts).has("cannon_fired") and _fact_names(l_facts).has("launcher_grapple_chained")
+		and not kit_l.hooked, str(_fact_names(l_facts)))
+
+	# 4. Pressure valve harpoon yank opens valve from distance
+	var kit_v := FakeKit.new()
+	var valve: Dictionary = c.valves[0]
+	kit_v.hooked = true
+	kit_v.winching = true
+	kit_v.anchor_body = valve["bite_body"]
+	var v_facts: Array = c.step(dt, Vector3(80.0, 4.0, -18.0), Vector3(0.0, 0.0, 4.0), kit_v, false)
+	_t.check(tag + " valve harpoon yank opens valve & disables bite",
+		bool(valve["open"]) and _fact_names(v_facts).has("valve_yanked")
+		and _fact_names(v_facts).has("valve_smashed") and _fact_names(v_facts).has("route_opened")
+		and (valve["bite_body"] as CollisionObject3D).collision_layer == 0,
+		str(_fact_names(v_facts)))
+
+	# 5. Cracked wall harpoon yank shatters barrier from distance
+	var kit_w := FakeKit.new()
+	var wall: Dictionary = c.walls[0]
+	kit_w.hooked = true
+	kit_w.winching = true
+	kit_w.anchor_body = wall["bite_body"]
+	var w_facts: Array = c.step(dt, Vector3(120.0, 5.0, -20.0), Vector3(0.0, 0.0, 5.0), kit_w, false)
+	_t.check(tag + " cracked wall harpoon yank shatters barrier & disables bite",
+		bool(wall["broken"]) and _fact_names(w_facts).has("wall_yanked")
+		and _fact_names(w_facts).has("wall_crumbled") and _fact_names(w_facts).has("route_opened")
+		and (wall["bite_body"] as CollisionObject3D).collision_layer == 0,
+		str(_fact_names(w_facts)))
+
+	# 6. Reset restores all bite bodies & collars cleanly
+	c.reset()
+	_t.check(tag + " reset restores valve & wall open/broken + bite layers",
+		not bool(valve["open"]) and not bool(wall["broken"])
+		and (valve["bite_body"] as CollisionObject3D).collision_layer == Augments.WORLD_MASK
+		and (wall["bite_body"] as CollisionObject3D).collision_layer == Augments.WORLD_MASK
+		and (valve["bite_collar"] as Node3D).visible
+		and (wall["bite_collar"] as Node3D).visible)
+
+	holder.free()
+
+
+func _check_sightlines_and_harpoon_helpers() -> void:
+	var made := _make_contraptions()
+	var c = made["node"]
+	var holder: Node3D = made["holder"]
+
+	var beads: Node = c.find_child("CableGuideBeads", true, false)
+	var arc: Node = c.find_child("test_cannon_ArcGuide", true, false)
+	var landing: Node = c.find_child("LandingBeacon", true, false)
+	_t.check("cable guide beads built along zip span", beads != null and beads.get_child_count() >= 3)
+	_t.check("launcher ballistic arc & landing beacon built",
+		arc != null and arc.get_child_count() >= Contraptions.ARC_BEAD_COUNT - 1 and landing != null)
+	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
+	_t.check("launcher arc uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
+
+	var targets: Array = c.grapple_targets()
+	_t.eq("grapple_targets exposes all 4 active contraptions", targets.size(), 4)
+	var arc_26 := Harpoon.swing_arc_points(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, 10)
+	var arc_18 := Harpoon.swing_arc_points(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, 10, 18.0)
+	_t.check("swing_arc_points defaults to real 26.0 gravity", arc_26[-1] != arc_18[-1],
+		"y26=%.2f y18=%.2f" % [arc_26[-1].y, arc_18[-1].y])
+	var hint := Harpoon.chain_snap_hint(Vector3(0.0, 12.0, -10.0), Vector3(0.0, 0.0, 22.0), Vector3(0.0, 22.0, 0.0), 14.5, targets, 6.5)
+	_t.check("chain_snap_hint detects zip cable along swing arc",
+		String(hint.get("id", "")) == "test_zip" and String(hint.get("kind", "")) == "cable", str(hint))
+
+	holder.free()

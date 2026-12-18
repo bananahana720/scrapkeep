@@ -15,7 +15,17 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+
+
+class ContraptionBiteBody extends StaticBody3D:
+	func anchor_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func anchor_point(_point: Vector3, _from = null) -> Vector3:
+		return global_position
 
 
 class SluicePayDevice extends "res://src/world/device.gd":
@@ -253,6 +263,19 @@ var gravity := 26.0
 
 const CABLE_HANG := 1.3
 const CABLE_LAND_CLEAR := 1.05
+const CABLE_GRAPPLE_BOOST := 1.15
+const CABLE_SNAP_SCALE := 1.65
+const CABLE_RELEASE_SNAP_SCALE := 2.6
+const CABLE_BITE_MIN_R := 2.2
+const LAUNCHER_BITE_R := 1.5
+const LAUNCHER_BITE_LIFT := 2.4
+const LAUNCHER_SNAP_SCALE := 2.0
+const VALVE_BITE_R := 1.35
+const VALVE_YANK_MIN_SPEED := 7.0
+const WALL_BITE_R := 1.4
+const GUIDE_BEAD_SPACING_M := 14.0
+const ARC_BEAD_COUNT := 14
+const GRAPPLE_POP_SPEED := 6.0
 
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
@@ -284,6 +307,12 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _steam_mat: Material
+var _guide_mat: StandardMaterial3D
+var _arc_mat: StandardMaterial3D
+var _bite_ring_mat: StandardMaterial3D
+var _chevron_mesh: ArrayMesh
+var _ring_beacon_mesh: ArrayMesh
+var _bite_collar_mesh: ArrayMesh
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
@@ -341,7 +370,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = _styled_solid(Palette.COPPER)
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.55), 2.0)
+	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.92)
+	_arc_mat = _make_guide_mat(Palette.ARC, 1.05, 0.72)
+	_bite_ring_mat = _make_guide_mat(Palette.ARC, 1.35, 0.95)
+	_chevron_mesh = _make_chevron_bead_mesh(0.55, 1.15)
+	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.2, 18)
+	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -452,6 +487,8 @@ func _reset_built_item(kind: String, d: Dictionary) -> void:
 			d["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, d["spec"]["charge"], 0.0)
 		"cable":
 			d["rest"] = 0.0
+			d["bite_was_hooked"] = false
+			_set_bite_enabled(d.get("bite_body"), true)
 		"valve":
 			d["open"] = false
 			d["sink"] = 0.0
@@ -461,6 +498,9 @@ func _reset_built_item(kind: String, d: Dictionary) -> void:
 			var bmat: StandardMaterial3D = d.get("beacon_mat")
 			if bmat != null:
 				bmat.albedo_color = Palette.AMBER
+			_set_bite_enabled(d.get("bite_body"), true)
+			if d.get("bite_collar") != null:
+				(d["bite_collar"] as Node3D).visible = true
 			if d["plume"] != null:
 				d["plume"].visible = false
 			if d["spec"].has("cache"):
@@ -476,6 +516,9 @@ func _reset_built_item(kind: String, d: Dictionary) -> void:
 			d["broken"] = false
 			d["body"].position = d["home"]
 			d["body"].visible = true
+			_set_bite_enabled(d.get("bite_body"), true)
+			if d.get("bite_collar") != null:
+				(d["bite_collar"] as Node3D).visible = true
 			if sealed_wall(d["spec"]):
 				if _cache_rules == null:
 					_setup_caches()
@@ -539,8 +582,11 @@ func reset() -> void:
 		_place_lift(l)
 	for l in launchers:
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
+		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
 		c["rest"] = 0.0
+		c["bite_was_hooked"] = false
+		_set_bite_enabled(c.get("bite_body"), true)
 	for v in valves:
 		v["open"] = false
 		v["sink"] = 0.0
@@ -550,6 +596,9 @@ func reset() -> void:
 		var bmat: StandardMaterial3D = v.get("beacon_mat")
 		if bmat != null:
 			bmat.albedo_color = Palette.AMBER
+		_set_bite_enabled(v.get("bite_body"), true)
+		if v.get("bite_collar") != null:
+			(v["bite_collar"] as Node3D).visible = true
 		if v["plume"] != null:
 			v["plume"].visible = false
 	for s in sluice_valves:
@@ -559,6 +608,9 @@ func reset() -> void:
 		w["broken"] = false
 		w["body"].position = w["home"]
 		w["body"].visible = true
+		_set_bite_enabled(w.get("bite_body"), true)
+		if w.get("bite_collar") != null:
+			(w["bite_collar"] as Node3D).visible = true
 	for d in _sealed():
 		_seal_cache(d)
 	_slams.clear()
@@ -714,30 +766,53 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
 		_needle(l["needle"], l["cycle"].gauge())
 		_launcher_pose(l)
-		if riding or not _at_mouth(ball, l["mouth"], l["spec"]["radius"]):
+		var l_bite: Node3D = l.get("bite_body")
+		var hooked_launcher: bool = kit != null and l_bite != null and bool(kit.hooked) and kit.anchor_body == l_bite
+		var l_reach: float = float(l["spec"]["radius"]) * (LAUNCHER_SNAP_SCALE if hooked_launcher else 1.0)
+		var l_height := 6.0 if hooked_launcher else 3.0
+		if riding or not _at_mouth(ball, l["mouth"], l_reach, l_height):
 			continue
 		if l["cycle"].trigger():
+			if hooked_launcher and kit.has_method("drop_line"):
+				kit.drop_line("ride")
 			var spec: Dictionary = l["spec"]
 			var ride = RideRail.arc(spec["style"], ball, spec["target"], planar, spec["floor"], spec["min_flight"], gravity)
 			facts.append({"kind": "ride", "ride": ride})
 			facts.append({"kind": "fact", "fact": String(spec["style"]) + "_fired", "at": l["mouth"]})
+			if hooked_launcher:
+				facts.append({"kind": "fact", "fact": "launcher_grapple_chained", "at": l["mouth"]})
 			_puff(l["mouth"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
-		if riding or c["rest"] > 0.0 or ball.distance_to(c["from"]) > c["spec"]["radius"]:
+		var c_bite: Node3D = c.get("bite_body")
+		var hooked_cable: bool = kit != null and c_bite != null and bool(kit.hooked) and kit.anchor_body == c_bite
+		var was_hooked: bool = bool(c.get("bite_was_hooked", false))
+		c["bite_was_hooked"] = hooked_cable
+		var dist_from := ball.distance_to(c["from"])
+		var base_r: float = float(c["spec"]["radius"])
+		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
+		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
+		var touch_ride := dist_from <= base_r
+		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
+		if hooked_cable and kit.has_method("drop_line"):
+			kit.drop_line("ride")
 		c["rest"] = CABLE_REST
+		c["bite_was_hooked"] = false
 		var end: Vector3 = c["to"]
 		var hang := cable_hang(end.y, (ground.call(end.x, end.z, 0.0) as Vector3).y)
-		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, planar, c["spec"]["floor"])
+		var zip_in := planar * (CABLE_GRAPPLE_BOOST if (grapple_auto or grapple_release) else 1.0)
+		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, c["spec"]["floor"])
 		ride.cable_from = c["from"]
 		ride.cable_to = c["to"]
 		facts.append({"kind": "ride", "ride": ride})
 		facts.append({"kind": "fact", "fact": "ride_grapple_line", "at": c["from"]})
+		if grapple_auto or grapple_release:
+			facts.append({"kind": "fact", "fact": "cable_grapple_chained", "at": c["from"]})
 		riding = true
 	for v in valves:
-		_step_valve(v, delta, ball, planar, facts)
+		_step_valve(v, delta, ball, planar, kit, facts)
 	if not sluice_valves.is_empty():
 		var motion := {"pos": ball, "vel": velocity, "planar": planar, "riding": riding}
 		for s in sluice_valves:
@@ -1050,8 +1125,8 @@ func _exit_tree() -> void:
 		s["device"] = null
 
 
-static func _at_mouth(ball: Vector3, mouth: Vector3, radius: float) -> bool:
-	return Vector2(ball.x - mouth.x, ball.z - mouth.z).length() <= radius and absf(ball.y - mouth.y) < 3.0
+static func _at_mouth(ball: Vector3, mouth: Vector3, radius: float, height := 3.0) -> bool:
+	return Vector2(ball.x - mouth.x, ball.z - mouth.z).length() <= radius and absf(ball.y - mouth.y) < height
 
 
 static func _recipe_of(spec: Dictionary) -> String:
@@ -1425,7 +1500,11 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 			arm = column
 	_range_tree(root)
 	var needle := _dial(mouth + aim.cross(Vector3.UP) * (float(spec["radius"]) + 2.0) + Vector3.DOWN * 1.0, spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null}
+	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
+	var collar := _attach_bite_collar(bite_body, 1.35)
+	_build_launcher_arc(spec, mouth, target)
+	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null,
+		"bite_body": bite_body, "bite_collar": collar}
 
 
 func _launcher_pose(l: Dictionary) -> void:
@@ -1467,7 +1546,12 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
 	_range_part(shackle)
 	hook.add_child(shackle)
-	return {"spec": spec, "from": from, "to": to, "rest": 0.0}
+	var bite_r := maxf(CABLE_BITE_MIN_R, float(spec["radius"]) * 0.55)
+	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
+	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
+	_build_cable_guide_beads(from, to)
+	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+		"bite_was_hooked": false}
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:
@@ -1527,11 +1611,14 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 	lamp.position = foot + Vector3.UP * 2.55
 	_range_part(lamp, DIAL_VIEW_END_M)
 	add_child(lamp)
+	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", foot + Vector3.UP * 1.8, VALVE_BITE_R, self)
+	var collar := _attach_bite_collar(bite_body, 1.15)
 	return {"spec": spec, "wheel": wheel, "door": door, "door_home": door.position, "plume": plume, "open": false,
-		"sink": 0.0, "spin": 0.0, "at": wheel.position, "beacon_mat": beacon_mat}
+		"sink": 0.0, "spin": 0.0, "at": wheel.position, "beacon_mat": beacon_mat, "bite_body": bite_body,
+		"bite_collar": collar}
 
 
-func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, facts: Array) -> void:
+func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit, facts: Array) -> void:
 	if v["open"]:
 		if float(v["spin"]) < 1.0:
 			v["spin"] = minf(1.0, float(v["spin"]) + delta / 0.45)
@@ -1548,11 +1635,20 @@ func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, fact
 	for s in _slams:
 		if s.distance_to(at) <= SLAM_REACH:
 			smashed = true
-	if not smashed:
+	var bite_body: Node3D = v.get("bite_body")
+	var yanked: bool = kit != null and bite_body != null and bool(kit.hooked) and kit.anchor_body == bite_body \
+		and (bool(kit.winching) or planar >= VALVE_YANK_MIN_SPEED)
+	if not smashed and not yanked:
 		return
 	v["open"] = true
 	v["spin"] = 0.08
 	v["wheel"].rotation.z = 0.5
+	_set_bite_enabled(bite_body, false)
+	if v.get("bite_collar") != null:
+		(v["bite_collar"] as Node3D).visible = false
+	if yanked and kit.has_method("drop_line"):
+		kit.drop_line("yank")
+		facts.append({"kind": "fact", "fact": "valve_yanked", "at": at})
 	var bmat: StandardMaterial3D = v.get("beacon_mat")
 	if bmat != null:
 		bmat.albedo_color = Palette.CHARCOAL
@@ -2028,7 +2124,9 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 		body.rotation.y = spec["turn"]
 		_range_tree(body)
 		add_child(body)
-		return {"spec": spec, "body": body, "home": body.position, "broken": false}
+		var wb := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
+		var wc := _attach_bite_collar(wb, 1.25)
+		return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": wb, "bite_collar": wc}
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = PropMeshes.cracked_wall_slab(size)
 	mesh.material_override = PropMeshes.weathered_material(Palette.SANDSTONE, 0.84, 0.08, 0.0, "cracked_wall")
@@ -2044,7 +2142,9 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	body.rotation.y = spec["turn"]
 	_range_tree(body)
 	add_child(body)
-	return {"spec": spec, "body": body, "home": body.position, "broken": false}
+	var wb_fb := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
+	var wc_fb := _attach_bite_collar(wb_fb, 1.25)
+	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": wb_fb, "bite_collar": wc_fb}
 
 
 func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Array) -> void:
@@ -2055,19 +2155,29 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 	if kit == null:
 		return
 	var flat := Vector2(velocity.x, velocity.z).length()
-	if not kit.sprinting and not (w["spec"].get("break_at_cruise", false) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
-		return
 	var body: StaticBody3D = w["body"]
 	var centre: Vector3 = body.global_position
-	var along: Vector3 = body.global_basis.z
-	var rel := ball - centre
-	var ahead := absf(rel.dot(along)) - float(w["spec"]["size"].z) * 0.5
-	var side := absf(rel.dot(body.global_basis.x))
-	if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
-		return
+	var bite_body: Node3D = w.get("bite_body")
+	var yanked: bool = bite_body != null and bool(kit.hooked) and kit.anchor_body == bite_body \
+		and (bool(kit.winching) or flat >= WALL_SPEED * 0.75)
+	if not yanked:
+		if not kit.sprinting and not (w["spec"].get("break_at_cruise", false) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
+			return
+		var along: Vector3 = body.global_basis.z
+		var rel := ball - centre
+		var ahead := absf(rel.dot(along)) - float(w["spec"]["size"].z) * 0.5
+		var side := absf(rel.dot(body.global_basis.x))
+		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
+			return
 	w["broken"] = true
 	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
 	body.visible = false
+	_set_bite_enabled(bite_body, false)
+	if w.get("bite_collar") != null:
+		(w["bite_collar"] as Node3D).visible = false
+	if yanked and kit.has_method("drop_line"):
+		kit.drop_line("yank")
+		facts.append({"kind": "fact", "fact": "wall_yanked", "at": centre})
 	facts.append({"kind": "fact", "fact": "wall_crumbled", "at": centre})
 	facts.append({"kind": "fact", "fact": "route_opened", "at": centre})
 	if sealed_wall(w["spec"]):
@@ -2189,3 +2299,198 @@ func _dashed_ring(at: Vector3, radius: float) -> void:
 		dash.rotation.y = -a
 		_range_part(dash)
 		add_child(dash)
+
+
+func bite_bodies() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for list in [cables, launchers, valves, walls]:
+		for item: Dictionary in list:
+			var b: Node3D = item.get("bite_body")
+			if b != null and is_instance_valid(b):
+				out.append(b)
+	return out
+
+
+func grapple_targets() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for c in cables:
+		out.append({"id": String(c["spec"]["id"]), "kind": "cable", "point": c["from"], "to": c["to"]})
+	for l in launchers:
+		out.append({"id": String(l["spec"]["id"]), "kind": "launcher", "point": l["mouth"], "to": l["spec"]["target"]})
+	for v in valves:
+		if not bool(v["open"]):
+			out.append({"id": String(v["spec"]["id"]), "kind": "valve", "point": v["at"], "to": v["door_home"]})
+	for w in walls:
+		if not bool(w["broken"]):
+			out.append({"id": String(w["spec"]["id"]), "kind": "cracked_wall", "point": w["home"], "to": w["home"]})
+	return out
+
+
+func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node3D) -> ContraptionBiteBody:
+	var body := ContraptionBiteBody.new()
+	body.name = body_name
+	body.collision_layer = Augments.WORLD_MASK
+	body.collision_mask = 0
+	body.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	body.add_to_group(Augments.ANCHOR_GROUP)
+	body.position = at
+	var col := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = radius
+	col.shape = sphere
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
+
+static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
+	if body == null or not is_instance_valid(body) or not (body is CollisionObject3D):
+		return
+	var co := body as CollisionObject3D
+	co.collision_layer = Augments.WORLD_MASK if enabled else 0
+	for child in co.get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).disabled = not enabled
+
+
+func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
+	if _bite_collar_mesh == null:
+		return null
+	var collar := MeshInstance3D.new()
+	collar.name = "GrappleBiteCollar"
+	collar.mesh = _bite_collar_mesh
+	collar.material_override = _bite_ring_mat
+	collar.scale = Vector3.ONE * collar_scale
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(collar, DIAL_VIEW_END_M)
+	body.add_child(collar)
+	return collar
+
+
+func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
+	if _chevron_mesh == null or _guide_mat == null:
+		return
+	var span := from.distance_to(to)
+	if span < GUIDE_BEAD_SPACING_M:
+		return
+	var dir := (to - from).normalized()
+	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, 16)
+	var holder := Node3D.new()
+	holder.name = "CableGuideBeads"
+	for i in range(1, count):
+		var f := float(i) / float(count)
+		var bead := MeshInstance3D.new()
+		bead.mesh = _chevron_mesh
+		bead.material_override = _guide_mat
+		bead.position = from.lerp(to, f)
+		bead.basis = Basis.looking_at(dir, Vector3.UP)
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_range_part(bead, PART_VIEW_END_M)
+		holder.add_child(bead)
+	add_child(holder)
+
+
+func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> void:
+	if _chevron_mesh == null or _arc_mat == null or _ring_beacon_mesh == null:
+		return
+	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
+	var flight: float = maxf(0.2, float(ride.flight))
+	var holder := Node3D.new()
+	holder.name = String(spec["id"]) + "_ArcGuide"
+	for i in range(1, ARC_BEAD_COUNT):
+		var t := flight * (float(i) / float(ARC_BEAD_COUNT))
+		var p: Vector3 = ride.point_at(t)
+		var vel: Vector3 = ride.velocity_at(t)
+		if vel.length_squared() < 0.01:
+			continue
+		var bead := MeshInstance3D.new()
+		bead.mesh = _chevron_mesh
+		bead.material_override = _arc_mat
+		bead.position = p
+		bead.basis = Basis.looking_at(vel.normalized(), Vector3.UP)
+		var s := lerpf(1.35, 0.85, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0)
+		bead.scale = Vector3.ONE * s
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_range_part(bead, PART_VIEW_END_M)
+		holder.add_child(bead)
+	var landing := MeshInstance3D.new()
+	landing.name = "LandingBeacon"
+	landing.mesh = _ring_beacon_mesh
+	landing.material_override = _arc_mat
+	landing.position = target + Vector3.UP * 0.35
+	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(landing, PART_VIEW_END_M)
+	holder.add_child(landing)
+	add_child(holder)
+
+
+static func _make_guide_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	mat.albedo_color = Color(color.r, color.g, color.b, alpha)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = FlashGuard.info(emit) if FlashGuard.on else emit
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+static func _make_chevron_bead_mesh(half_w: float, length: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip := Vector3(0.0, 0.0, -length * 0.65)
+	var tail := Vector3(0.0, 0.0, length * 0.35)
+	var ring := [
+		Vector3(half_w, 0.0, length * 0.15),
+		Vector3(0.0, half_w * 0.72, length * 0.15),
+		Vector3(-half_w, 0.0, length * 0.15),
+		Vector3(0.0, -half_w * 0.72, length * 0.15),
+	]
+	for i in 4:
+		var a: Vector3 = ring[i]
+		var b: Vector3 = ring[(i + 1) % 4]
+		for p in [a, b, tip]:
+			st.set_normal((b - a).cross(tip - a).normalized())
+			st.add_vertex(p)
+		for p in [b, a, tail]:
+			st.set_normal((a - b).cross(tail - b).normalized())
+			st.add_vertex(p)
+	return st.commit()
+
+
+static func _make_flat_ring_mesh(inner_r: float, outer_r: float, sides: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var p0 := Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
+		var p1 := Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
+		var p2 := Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
+		var p3 := Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
+		for v in [p0, p1, p2, p0, p2, p3]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
+
+
+static func _make_collar_ring_mesh(radius: float, tube: float, sides: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in [Vector3.UP, Vector3.RIGHT]:
+		var basis := Basis.IDENTITY if axis == Vector3.UP else Basis(Vector3.FORWARD, PI * 0.5)
+		for i in sides:
+			var a0 := TAU * float(i) / float(sides)
+			var a1 := TAU * float(i + 1) / float(sides)
+			var inner_r := radius - tube
+			var outer_r := radius + tube
+			var p0: Vector3 = basis * Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
+			var p1: Vector3 = basis * Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
+			var p2: Vector3 = basis * Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
+			var p3: Vector3 = basis * Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
+			var n: Vector3 = (basis * Vector3.UP).normalized()
+			for v in [p0, p1, p2, p0, p2, p3]:
+				st.set_normal(n)
+				st.add_vertex(v)
+	return st.commit()

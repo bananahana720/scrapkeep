@@ -252,7 +252,9 @@
   {"id": "pump_yard_sluice", "kind": "sluice_valve", "site": "east_bench_flats", "recipe": "", "at": [176, 492], "lane": {"from": [172, 478], "to": [138, 478], "half_width": 7.0, "reach": 7.0}, "charge": 14.0, "price": 20},
   {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [120, 22.0, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0},
   {"id": "east_basin_cannon", "kind": "launcher", "site": "east_tailwater_basin", "recipe": "cannon", "style": "cannon", "at": [310, 520], "radius": 4.0, "target": [215, 102.0, 320], "floor": 34.0, "min_flight": 2.6, "charge": 2.5},
-  {"id": "west_basin_cannon", "kind": "launcher", "site": "west_tailwater_basin", "recipe": "cannon", "style": "cannon", "at": [-310, 520], "radius": 4.0, "target": [-235, 99.0, 340], "floor": 34.0, "min_flight": 2.6, "charge": 2.5}
+  {"id": "west_basin_cannon", "kind": "launcher", "site": "west_tailwater_basin", "recipe": "cannon", "style": "cannon", "at": [-310, 520], "radius": 4.0, "target": [-235, 99.0, 340], "floor": 34.0, "min_flight": 2.6, "charge": 2.5},
+  {"id": "intake_domes_zip", "kind": "cable", "site": "slickrock_domes", "recipe": "", "from": [-108, 152.5, -618], "to": [-62, 136.0, -495], "radius": 4.5, "floor": 22.0},
+  {"id": "headworks_sky_geyser", "kind": "launcher", "site": "slickrock_domes", "recipe": "geyser_vent", "style": "geyser", "at": [-92, -622], "radius": 3.5, "target": [-58, 135.0, -378], "floor": 30.0, "min_flight": 2.6, "charge": 2.5}
  ],
  "weather_rows": [
   {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "music_layer": "", "event_odds": {}, "handling": "none"},
