@@ -83,28 +83,56 @@ static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := 
 	return drawn
 
 
+static func focus_transform(lit: bool, lift: float) -> Transform2D:
+	var rm := UiTokens.reduced_motion
+	var s := 1.0 + 0.036 * lift if lit else lerpf(0.935, 1.0, lift)
+	var dy := (0.0 if rm else -5.0 * lift) if lit else (0.0 if rm else 7.0 * (1.0 - lift))
+	var pivot := SIZE * 0.5
+	return Transform2D(0.0, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, dy) - pivot * s)
+
+
 static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: Array, key: String, lit: bool, lift: float) -> void:
-	var edge := Palette.SODIUM if lit else Palette.COPPER
 	var frame := Rect2(Vector2.ZERO, SIZE)
+	var edge := Palette.SODIUM if lit else Palette.COPPER.darkened(0.28)
+	var xform := focus_transform(lit, lift)
+	canvas.draw_set_transform_matrix(xform)
 	if lit:
-		draw_corners(canvas, frame.grow(7.0 + 3.0 * lift))
+		# Soft warm drop shadow and luminous backing glow separate the focused card forward.
+		canvas.draw_rect(Rect2(frame.position + Vector2(-4.0, 10.0), frame.size + Vector2(8.0, 4.0)), Color(0.02, 0.02, 0.03, 0.5))
+		canvas.draw_texture_rect(GLOW, frame.grow(56.0 + 18.0 * lift), false, Color(Palette.SODIUM, 0.34 + 0.14 * lift))
+		canvas.draw_texture_rect(GLOW, frame.grow(26.0), false, Color(art.ink, 0.24 + 0.12 * lift))
+		draw_corners(canvas, frame.grow(6.0 + 3.0 * lift))
 	canvas.draw_rect(frame.grow(-13.0), art.shadow)
 	canvas.draw_texture_rect(art.picture, PICTURE, false)
 	canvas.draw_rect(PICTURE, Color(0.05, 0.06, 0.10, 0.76), false, 3.0)
-	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.0)
+	if lit:
+		# Crisp lit top banner and warm outer/inner bevel on the focused card.
+		canvas.draw_rect(Rect2(14.0, 8.0, SIZE.x - 28.0, 6.0), Palette.SODIUM)
+		canvas.draw_rect(frame.grow(-6.0), Color(Palette.SODIUM, 0.92), false, 4.0)
+		canvas.draw_rect(frame.grow(-10.0), Color(Palette.LEDGER_CREAM, 0.65), false, 1.5)
+	else:
+		canvas.draw_rect(frame.grow(-11.0), Color(Palette.COPPER.darkened(0.35), 0.55), false, 2.0)
+	canvas.draw_line(Vector2(14, 288), Vector2(434, 288), edge, 3.5 if lit else 2.0)
 	# The small tab identifies the original ability. The socket holds what it becomes.
 	var tab := Rect2(24, 24, 52, 52)
 	UiDraw.pill(canvas, tab, Palette.CHARCOAL, Palette.COPPER)
 	var id := String(node.get("icon", ""))
 	canvas.draw_texture_rect(Icons.texture(id), tab.grow(-2.0), false, Icons.tint(id, Palette.SAND))
-	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, edge)
+	if lit:
+		canvas.draw_texture_rect(GLOW, SOCKET.grow(20.0), false, Color(art.ink, 0.55))
+	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, Palette.LEDGER_CREAM if lit else edge)
 	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
-	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.LEDGER_CREAM)
+	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size,
+		Palette.LEDGER_CREAM if lit else Palette.SAND.darkened(0.2))
 	for i in rows.size():
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
+	if not lit:
+		# Recede unselected choice with a cool workshop shade so focus reads in 50ms.
+		canvas.draw_rect(frame.grow(-11.0), Color(0.05, 0.07, 0.11, 0.44 * (1.0 - lift)))
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 static func fit(font: Font, text: String, width: float, preferred: int) -> int:

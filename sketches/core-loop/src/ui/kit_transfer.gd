@@ -20,6 +20,7 @@ const CUTS := [
 var _source := Rect2()
 var _socket := Rect2()
 var _target := Rect2()
+var _ball := Vector2.INF
 var _rail := 0.0
 var _picture: Texture2D
 var _mark: Texture2D
@@ -39,8 +40,9 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vecto
 	_source = from * Rect2(Vector2.ZERO, card.size)
 	_socket = from * emblem.rect
 	_target = local * destination if destination.has_area() else Rect2()
+	_ball = local * ball if ball.is_finite() else Vector2.INF
 	# Bank around the shell and enter the socket from the side closest to it.
-	var centre := (local * ball).x if ball.is_finite() else size.x * 0.5
+	var centre := _ball.x if _ball.is_finite() else size.x * 0.5
 	var side := -1.0 if _target.get_center().x < centre else 1.0
 	_rail = clampf(centre + side * size.y * 0.4, _socket.size.x, maxf(_socket.size.x, size.x - _socket.size.x))
 	_picture = emblem.get("picture")
@@ -75,6 +77,8 @@ func _draw() -> void:
 		if _picture != null:
 			_shatter(break_t)
 		_burst(centre, break_t, _source.size.x * 0.85)
+	if _ball.is_finite():
+		_return_to_ball(centre)
 	if not _target.has_area():
 		return
 	var end := _target.get_center()
@@ -83,6 +87,48 @@ func _draw() -> void:
 	else:
 		draw_texture_rect(_mark, _target.grow(-1.5), false)
 		_burst(end, (_t - LAND) / (1.0 - LAND), _target.size.x * 1.38)
+
+
+func _return_to_ball(from: Vector2) -> void:
+	const ARRIVE := 0.42
+	if _t < ARRIVE:
+		var u := clampf((_t - BREAK_AT) / (ARRIVE - BREAK_AT), 0.0, 1.0)
+		var e := u * u * (3.0 - 2.0 * u)
+		var ctrl := from.lerp(_ball, 0.5) + Vector2.UP * 80.0
+		var at := from.bezier_interpolate(ctrl, _ball + Vector2.UP * 55.0, _ball, e)
+		var prev := at
+		for i in range(1, 10):
+			var back := maxf(0.0, e - 0.055 * i)
+			var trail := from.bezier_interpolate(ctrl, _ball + Vector2.UP * 55.0, _ball, back)
+			var taper := (10.0 - i) / 10.0
+			draw_line(prev, trail, Color(Palette.SODIUM, FlashGuard.alpha(0.75 * taper)), 30.0 * taper, true)
+			draw_line(prev, trail, Color(_ink, FlashGuard.alpha(0.85 * taper)), 14.0 * taper, true)
+			draw_line(prev, trail, Color(Palette.LEDGER_CREAM, FlashGuard.info(taper)), 5.0 * taper, true)
+			prev = trail
+		var orb := 26.0 + 36.0 * sin(u * PI)
+		draw_texture_rect(KitArt.GLOW, Rect2(at - Vector2.ONE * orb * 1.8, Vector2.ONE * orb * 3.6), false,
+			Color(Palette.SODIUM, FlashGuard.alpha(0.88)))
+		draw_circle(at, orb * 0.42, Color(Palette.LEDGER_CREAM, FlashGuard.info(0.95)))
+	else:
+		# Luminous burst settling directly onto the pilot's ball as control returns.
+		var bt := clampf((_t - ARRIVE) / (1.0 - ARRIVE), 0.0, 1.0)
+		var fade := 1.0 - bt * bt
+		var bloom := 72.0 + 160.0 * (1.0 - pow(1.0 - bt, 3.0))
+		draw_texture_rect(KitArt.GLOW, Rect2(_ball - Vector2.ONE * bloom, Vector2.ONE * bloom * 2.0), false,
+			Color(Palette.SODIUM, FlashGuard.alpha(0.78 * fade)))
+		draw_texture_rect(KitArt.GLOW, Rect2(_ball - Vector2.ONE * bloom * 0.65, Vector2.ONE * bloom * 1.3), false,
+			Color(_ink, FlashGuard.alpha(0.72 * fade)))
+		draw_arc(_ball, 28.0 + 150.0 * bt, 0.0, TAU, 56, Color(Palette.LEDGER_CREAM, FlashGuard.info(fade)), 6.0 * fade + 1.0, true)
+		draw_arc(_ball, 18.0 + 106.0 * bt, 0.0, TAU, 48, Color(Palette.SODIUM, FlashGuard.info(0.85 * fade)), 4.0 * fade + 1.0, true)
+		for i in 16:
+			var aim := Vector2.from_angle(TAU * i / 16.0 + 0.1 * (i % 3))
+			var dist := 34.0 + 148.0 * bt * (0.72 + 0.28 * ((i * 5 % 7) / 6.0))
+			var tip := _ball + aim * dist
+			var tail := tip - aim * (36.0 + 28.0 * fade)
+			var wing := aim.orthogonal() * (3.5 * fade + 1.0)
+			var spark_col := Palette.LEDGER_CREAM if i % 3 == 0 else Palette.SODIUM if i % 3 == 1 else _ink
+			draw_colored_polygon(PackedVector2Array([tail, tip - wing, tip + aim * 10.0, tip + wing]),
+				Color(spark_col, FlashGuard.info(fade)))
 
 
 func _shatter(t: float) -> void:

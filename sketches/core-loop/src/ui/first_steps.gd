@@ -11,7 +11,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
-const DRIVE_LEARNED := 1.5
+const DRIVE_LEARNED := 0.5
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
@@ -353,23 +353,24 @@ func _draw() -> void:
 
 
 func _draw_drive(at: Vector2, parts: Array) -> void:
+	var alpha := 1.0 - smoothstep(0.3, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01))
 	var width: float = parts.back().cluster.x
 	var end := at.x + row_width(parts)
 	var x := at.x + width + 8.0
 	var tab := Rect2(x, at.y - 21.0, end - x, 42.0)
-	UiDraw.pill(self, tab, Palette.CHARCOAL, Palette.COPPER)
-	UiDraw.text(self, x + 9.0, at.y, DRIVE_WORD, UiTokens.LABEL, Palette.LEDGER_CREAM)
+	UiDraw.pill(self, tab, Palette.CHARCOAL, Palette.COPPER, alpha)
+	UiDraw.text(self, x + 9.0, at.y, DRIVE_WORD, UiTokens.LABEL, Color(Palette.LEDGER_CREAM, alpha))
 	for i in 2:
 		var tip := Vector2(end - 7.0 - i * 8.0, at.y)
-		draw_polyline(PackedVector2Array([tip + Vector2(-6, -9), tip, tip + Vector2(-6, 9)]), Palette.SODIUM, 4.0, true)
+		draw_polyline(PackedVector2Array([tip + Vector2(-6, -9), tip, tip + Vector2(-6, 9)]), Color(Palette.SODIUM, alpha), 4.0, true)
 	for i in parts.size() - 1:
 		var key: Dictionary = parts[i]
 		var centre: Vector2 = at + key.at
 		var height := width if parts.size() == 2 else DRIVE_KEY
-		Keycap.draw(self, centre, key.key, Palette.CHARCOAL, height,
-			Palette.SODIUM if key.down else Palette.LEDGER_CREAM, Palette.COPPER)
+		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL, alpha), height,
+			Color(Palette.SODIUM if key.down else Palette.LEDGER_CREAM, alpha), Color(Palette.COPPER, alpha))
 		if key.down:
-			draw_line(centre + Vector2(-7, 13), centre + Vector2(7, 13), Palette.CHARCOAL, 3.0)
+			draw_line(centre + Vector2(-7, 13), centre + Vector2(7, 13), Color(Palette.CHARCOAL, alpha), 3.0)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

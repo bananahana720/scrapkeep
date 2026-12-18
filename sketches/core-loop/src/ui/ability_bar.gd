@@ -552,8 +552,10 @@ func _draw_fit(rect: Rect2) -> void:
 func _draw_socket(rect: Rect2, entry: Dictionary) -> void:
 	var selected: bool = entry.get("selected", false)
 	var dim: bool = entry["state"] == "unavailable" or slot_reason(entry) == "empty"
-	var edge := Palette.SODIUM if selected else Palette.COPPER.darkened(0.42 if dim else 0.06)
+	var edge := Palette.SODIUM if selected else Palette.COPPER.darkened(0.5 if dim else 0.25)
 	_socket.border_color = edge
+	_socket.set_border_width_all(2 if selected else 1)
+	_socket.shadow_size = 1
 	draw_style_box(_socket, rect.grow(1.0))
 	if entry["state"] == "active":
 		var top := rect.position + Vector2(UiDraw.CHAMFER, 1.0)
