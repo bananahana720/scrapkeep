@@ -6,11 +6,11 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 
 
-const DURATION := 0.72
+const DURATION := 0.46
 const POP := 1.12
-const LAND := 0.78
+const LAND := 0.72
 const BREAK_AT := 0.1
-const BREAK_END := 0.58
+const BREAK_END := 0.55
 const CUTS := [
 	Vector2(0, 0), Vector2(0.24, 0), Vector2(0.36, 0), Vector2(0.67, 0), Vector2(0.91, 0),
 	Vector2(1, 0), Vector2(1, 0.43), Vector2(1, 0.63), Vector2(1, 1), Vector2(0.78, 1),
@@ -90,7 +90,7 @@ func _draw() -> void:
 
 
 func _return_to_ball(from: Vector2) -> void:
-	const ARRIVE := 0.42
+	const ARRIVE := 0.38
 	if _t < ARRIVE:
 		var u := clampf((_t - BREAK_AT) / (ARRIVE - BREAK_AT), 0.0, 1.0)
 		var e := u * u * (3.0 - 2.0 * u)

@@ -20,7 +20,7 @@ signal chosen(index: int)
 signal later
 signal swap_requested
 
-const FADE_OUT := 0.22
+const FADE_OUT := 0.16
 const POP := KitTransfer.POP
 const CARD_GAP := 36.0
 const PART_ICONS := 6

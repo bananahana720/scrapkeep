@@ -85,8 +85,8 @@ static func glint(canvas: CanvasItem, art: Dictionary, clock: float, picture := 
 
 static func focus_transform(lit: bool, lift: float) -> Transform2D:
 	var rm := UiTokens.reduced_motion
-	var s := 1.0 + 0.04 * lift if lit else lerpf(0.945, 1.0, lift)
-	var dy := (0.0 if rm else -6.0 * lift) if lit else (0.0 if rm else 6.0 * (1.0 - lift))
+	var s := 1.0 + 0.04 * lift if lit else lerpf(0.955, 1.0, lift)
+	var dy := (0.0 if rm else -3.0 * lift) if lit else (0.0 if rm else 2.0 * (1.0 - lift))
 	var pivot := SIZE * 0.5
 	return Transform2D(0.0, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, dy) - pivot * s)
 
@@ -186,16 +186,16 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 		]), Color(ink, 0.9))
 	else:
 		canvas.draw_rect(Rect2(mark_at + Vector2(-5, -3), Vector2(10, 6)), Color(ink, 0.9))
-	var label_px := fit(UiFonts.bold(), String(row[0]), 94.0, UiTokens.CAPTION)
-	UiDraw.text(canvas, 52.0, y, row[0], label_px, Palette.SAND)
-	# Crisp numeric payoff badge so the quantity reads instantaneously without crowding neighbor text.
-	var badge := Rect2(154.0, y - 16.0, 46.0, 32.0)
-	UiDraw.pill(canvas, badge, Color("141d24"), Color(ink, 0.72))
+	var label_px := fit(UiFonts.bold(), String(row[0]), 108.0, UiTokens.CAPTION)
+	UiDraw.text(canvas, 50.0, y, row[0], label_px, Palette.SAND)
+	# Crisp numeric payoff badge with clean air after "Hold longer".
+	var badge := Rect2(166.0, y - 16.0, 42.0, 32.0)
+	UiDraw.pill(canvas, badge, Color("141d24"), Color(ink, 0.78))
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
-	var num_px := fit(font, String(row[1]), 38.0, UiTokens.LABEL)
+	var num_px := fit(font, String(row[1]), 34.0, UiTokens.LABEL)
 	var base := y + (font.get_ascent(num_px) - font.get_descent(num_px)) * 0.5
 	canvas.draw_string(font, Vector2(badge.position.x, base), row[1], HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, num_px, ink)
-	var payload_x := 212.0
+	var payload_x := 220.0
 	var payload_px := fit(UiFonts.bold(), String(row[2]), strip.end.x - payload_x - 14.0, UiTokens.LABEL)
 	UiDraw.text(canvas, payload_x, y, row[2], payload_px, Palette.LEDGER_CREAM)
 	# Draw bold visual quantity pips on the right edge reflecting actual node data (no extra text).
