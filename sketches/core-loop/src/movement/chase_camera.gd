@@ -664,25 +664,34 @@ func _process(delta: float) -> void:
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
 
-# Lift only the resolved camera position off ground/road slabs after shake & kick.
-# Never modifies player yaw, pitch, or aim direction.
+# Lift only the resolved camera position off ground/road slabs and occluding crests
+# after shake & kick. Never modifies player yaw, pitch, or aim direction.
 func _keep_above_floor() -> void:
 	if not is_inside_tree() or cam == null or arm == null:
 		return
 	var pos := cam.global_position
-	var pivot_y := arm.global_position.y
-	_floor_ray.from = Vector3(pos.x, maxf(pivot_y, pos.y) + 1.5, pos.z)
+	var pivot := arm.global_position
+	var space := get_world_3d().direct_space_state
+	_floor_ray.from = Vector3(pos.x, maxf(pivot.y, pos.y) + 1.5, pos.z)
 	_floor_ray.to = Vector3(pos.x, pos.y - 0.5, pos.z)
-	var hit := get_world_3d().direct_space_state.intersect_ray(_floor_ray)
-	if hit.is_empty():
-		return
-	var normal: Vector3 = hit.normal
-	var hit_y: float = hit.position.y
-	if normal.y >= CAM_FLOOR_NORMAL_MIN and hit_y <= pivot_y + 0.5:
-		var floor_min := hit_y + CAM_FLOOR_CLEARANCE
-		if pos.y < floor_min:
-			pos.y = floor_min
-			cam.global_position = pos
+	var hit := space.intersect_ray(_floor_ray)
+	if not hit.is_empty():
+		var normal: Vector3 = hit.normal
+		var hit_y: float = hit.position.y
+		if normal.y >= CAM_FLOOR_NORMAL_MIN and hit_y <= pivot.y + 0.5:
+			pos.y = maxf(pos.y, hit_y + CAM_FLOOR_CLEARANCE)
+	# Lift cleanly over foreground terrain crests that clip the lower pod silhouette.
+	var low_pivot := pivot - Vector3.UP * 0.65
+	_floor_ray.from = low_pivot
+	_floor_ray.to = pos
+	var crest := space.intersect_ray(_floor_ray)
+	if not crest.is_empty() and (crest.normal as Vector3).y >= CAM_FLOOR_NORMAL_MIN:
+		var hit_pos: Vector3 = crest.position
+		var t := clampf(low_pivot.distance_to(hit_pos) / maxf(low_pivot.distance_to(pos), 0.01), 0.2, 1.0)
+		var need_y := low_pivot.y + (hit_pos.y + CAM_FLOOR_CLEARANCE - low_pivot.y) / t
+		pos.y = maxf(pos.y, minf(need_y, pos.y + 2.5))
+	if pos.y != cam.global_position.y:
+		cam.global_position = pos
 
 
 static func _seeded_shake_rng() -> RandomNumberGenerator:

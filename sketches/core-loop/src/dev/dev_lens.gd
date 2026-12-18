@@ -283,19 +283,51 @@ func _apply_surface_clearance(desired: Vector3, pivot: Vector3) -> Vector3:
 	var floor_y := _floor_height(space, out, pivot.y)
 	if floor_y > -INF:
 		out.y = maxf(out.y, floor_y + MIN_GROUND_CLEARANCE)
-	# Keep a clear line of sight over hill crests without zooming inside the pod.
+	# Keep a clear line of sight from the bottom of the pod over hill crests/rock ridges
+	# using the exact slope tangent, pulling onto convex drop-off lips if needed so the
+	# entire pod silhouette (including its ground contact) stays visible.
+	var low_pivot := pivot - Vector3.UP * 0.72
+	var max_lift_y := desired.y + 11.0
+	var terrain = game.ctx.terrain if (game != null and "ctx" in game and game.ctx != null and game.ctx.terrain != null and game.ctx.terrain.has_method("height")) else null
+	var horiz := Vector2(out.x - pivot.x, out.z - pivot.z)
+	if horiz.length() > 4.2 and terrain != null:
+		# If a convex ramp lip rises right behind the pod, step forward over the lip
+		# rather than parking far back on the upper flat looking down across dirt.
+		var lip_frac := 1.0
+		for s: float in [0.12, 0.24, 0.36, 0.48, 0.60, 0.72]:
+			var pt := low_pivot.lerp(out, s)
+			var h: float = terrain.height(pt.x, pt.z)
+			if is_finite(h) and h > pivot.y + 0.35:
+				lip_frac = minf(lip_frac, maxf(s, 4.2 / horiz.length()))
+				break
+		if lip_frac < 1.0:
+			out.x = lerpf(pivot.x, out.x, lip_frac)
+			out.z = lerpf(pivot.z, out.z, lip_frac)
+			var lip_floor := _floor_height(space, out, pivot.y)
+			if lip_floor > -INF:
+				out.y = maxf(out.y, lip_floor + MIN_GROUND_CLEARANCE)
+	if terrain != null:
+		for s: float in [0.10, 0.22, 0.35, 0.50, 0.65, 0.80]:
+			var sample := low_pivot.lerp(out, s)
+			var h: float = terrain.height(sample.x, sample.z)
+			if is_finite(h):
+				var need_y: float = low_pivot.y + (h + 0.75 - low_pivot.y) / s
+				out.y = maxf(out.y, minf(need_y, max_lift_y))
 	for _i in 3:
-		_floor_ray.from = pivot
+		_floor_ray.from = low_pivot
 		_floor_ray.to = out
 		var los_hit := space.intersect_ray(_floor_ray)
 		if los_hit.is_empty():
 			break
-		var back := (pivot - out).normalized() if pivot.distance_squared_to(out) > 0.0001 else Vector3.UP
 		var hit_pos: Vector3 = los_hit.position
+		var back := (pivot - out).normalized() if pivot.distance_squared_to(out) > 0.0001 else Vector3.UP
+		var seg_len := low_pivot.distance_to(out)
+		var t := clampf(low_pivot.distance_to(hit_pos) / maxf(seg_len, 0.01), 0.12, 1.0)
 		var hit_dist := pivot.distance_to(hit_pos)
-		var min_dist := minf(pivot.distance_to(desired), 4.8)
+		var min_dist := minf(pivot.distance_to(desired), 4.2)
 		if (los_hit.normal as Vector3).y >= FLOOR_NORMAL_MIN or hit_dist < min_dist:
-			out.y += 1.25
+			var need_y := low_pivot.y + (hit_pos.y + 0.85 - low_pivot.y) / t
+			out.y = maxf(out.y + 0.75, minf(need_y, max_lift_y))
 		else:
 			out = hit_pos + back * CLEARANCE_MARGIN
 		var lifted_floor := _floor_height(space, out, pivot.y)
