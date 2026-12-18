@@ -83,6 +83,7 @@ func _make_mist_material(phase: float) -> ShaderMaterial:
 		_mist_shader.code = """shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 foam_hi : source_color = vec3(0.89, 0.91, 0.83);
 uniform vec3 foam_mid : source_color = vec3(0.36, 0.63, 0.61);
 uniform vec3 foam_ink : source_color = vec3(0.16, 0.21, 0.23);
@@ -93,25 +94,23 @@ uniform float motion = 1.0;
 void fragment() {
 	float t = TIME * 0.26 * motion + phase;
 	vec2 p = UV * 2.0 - 1.0;
-	float rad = (1.0 - smoothstep(0.14, 0.86, length(p))) * (1.0 - smoothstep(0.58, 0.94, UV.y));
-	vec2 uv_a = UV * vec2(2.0, 1.5) + vec2(t * 0.38, -t * 0.22);
-	vec2 uv_b = UV * vec2(3.0, 2.1) + vec2(-t * 0.20, -t * 0.32);
-	float foam = texture(foam_map, uv_a).g * 0.68 + texture(foam_map, uv_b).g * 0.32;
-	float field = foam * rad;
-	float aa = clamp(fwidth(field), 0.015, 0.055);
-	float cut = 0.32;
-	if (field < cut) {
-		discard;
-	}
-	float band = field - cut;
-	float hi_t = smoothstep(0.14 - aa, 0.26 + aa, band);
-	float rim_t = 1.0 - smoothstep(0.05, max(0.11, aa * 1.6), band);
-	vec3 col = mix(foam_mid, foam_hi, hi_t);
-	col = mix(col, foam_ink, rim_t * 0.94);
+	float rad = (1.0 - smoothstep(0.10, 0.94, length(p))) * (1.0 - smoothstep(0.62, 0.98, UV.y));
+	vec2 uv_a = UV * vec2(1.8, 1.4) + vec2(t * 0.34, -t * 0.22);
+	vec2 uv_b = UV * vec2(2.8, 2.0) + vec2(-t * 0.18, -t * 0.30);
+	float foam = texture(foam_map, uv_a).g * 0.64 + texture(foam_map, uv_b).g * 0.36;
+	float field = smoothstep(0.10, 0.62, foam) * rad;
 	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
-	float cel_a = clamp(0.78 + alpha_scale * 0.65, 0.0, 0.95);
+	float raw_z = texture(scene_depth, SCREEN_UV).r;
+	float soft_depth = 1.0;
+	if (raw_z > 0.00001) {
+		vec4 view_p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_z, 1.0);
+		float scene_dist = -view_p.z / max(view_p.w, 0.00001);
+		soft_depth = smoothstep(0.0, 3.2, scene_dist + VERTEX.z);
+	}
+	float hi_t = smoothstep(0.18, 0.74, field + (1.0 - UV.y) * 0.18);
+	vec3 col = mix(foam_mid, foam_hi * vec3(1.05, 1.04, 1.0), hi_t);
 	ALBEDO = col;
-	ALPHA = clamp(cel_a * smoothstep(0.0, aa * 1.2, band) * near_fade, 0.0, 0.95);
+	ALPHA = clamp(field * (0.44 + alpha_scale * 0.72) * near_fade * soft_depth, 0.0, 0.62);
 }
 """
 		if loop != null:

@@ -82,7 +82,13 @@ float seep = (1.0 - smoothstep(-1.7, 1.34, mark)) * v_scarp;
 stone *= mix(vec3(1.0), vec3(0.39, 0.53, 0.61), seep);
 stone += vec3(0.24, 0.17, 0.072) * v_scarp * chips * (1.0 - smoothstep(0.08, 0.47, abs(mark - 0.54)));
 vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
-vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
+// Turn smeared baked VERDIGRIS climb-face paint into carved mineral patina veining inside warm sandstone.
+float teal_bite = clamp((max(color_map.g, color_map.b) - color_map.r) * 2.6, 0.0, 1.0) * bank;
+float vein = smoothstep(0.54, 0.76, chip * 0.62 + plate * 0.38 + (edge - 0.15) * 0.42) * (1.0 - cuts * 0.7);
+vec3 base_tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
+vec3 warm_cliff = mix(vec3(0.96, 0.85, 0.74), color_map.rgb, 0.22);
+vec3 mineral_vein = mix(warm_cliff, vec3(0.28, 0.68, 0.66), vein * 0.66);
+vec3 tint = mix(base_tint, mineral_vein, teal_bite * 0.88);
 ALBEDO = mix(distant, stone, 0.49 + 0.51 * detail) * tint * mix(vec3(1.0), macrov, 0.60);
 float sunward = smoothstep(0.0, 0.91, dot(face, vec3(-0.54, 0.66, -0.52)));
 EMISSION = stone * vec3(0.285, 0.185, 0.095) * sunward * (0.55 + 0.45 * bare);

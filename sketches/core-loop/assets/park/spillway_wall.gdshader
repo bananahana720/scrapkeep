@@ -37,10 +37,13 @@ void fragment() {
 	vec2 offset = vec2(eddy, fold) * 0.10;
 	float side = smoothstep(0.25, 0.85, abs(face.x));
 	float roof = smoothstep(0.58, 0.91, abs(face.y));
-	vec3 detail = rock_face(vec2(p.x, bed) * vec2(0.067, 0.123) + offset, (1.0 - side) * (1.0 - roof))
-			+ rock_face(vec2(p.z, bed) * vec2(0.067, 0.123) + offset, side * (1.0 - roof))
-			+ rock_face(shelf * 0.073 + offset, roof);
-	float grit = texture(erosion, (shelf + p.y * vec2(0.46, 0.25)) * 0.43).g;
+	// Balanced wall UV aspect eliminates vertical strata stretching on steep cliff walls.
+	vec3 detail = rock_face(vec2(p.x, bed) * vec2(0.088, 0.118) + offset, (1.0 - side) * (1.0 - roof))
+			+ rock_face(vec2(p.z, bed) * vec2(0.088, 0.118) + offset, side * (1.0 - roof))
+			+ rock_face(shelf * 0.082 + offset, roof);
+	// Fine secondary fracture grain breaks smooth sandstone at close chase distance.
+	float fine_chip = texture(erosion, (p.xz + vec2(p.y * 0.48, -p.y * 0.31)) * 0.29).g;
+	float grit = mix(texture(erosion, (shelf + p.y * vec2(0.46, 0.25)) * 0.43).g, fine_chip, 0.38);
 	float ledge = bed * 0.325 + 0.15 * sin(bed * 0.83 + fold * 3.0) + 0.21 * detail.r;
 	vec2 weather = texture(erosion, (p.xz + p.y * vec2(0.052, 0.037)) * 0.085 + fold * 0.19).rg;
 	float flake = smoothstep(0.25, 0.72, weather.g * 0.54 + detail.g * 0.46);
@@ -69,20 +72,20 @@ void fragment() {
 	}
 	float key = smoothstep(0.11, 0.86, dot(face, vec3(-0.54, 0.66, -0.52)));
 	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y - wet_level_m)) * (1.0 - sunward);
-	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
-	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.27 * key);
+	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.25, 1.19, 1.09), sunward);
+	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.30 * key);
 	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.53), wet);
 	// Warm light scattered up from the wash reaches the undercut even in shadow.
 	EMISSION = stone * (vec3(0.105, 0.075, 0.051) * (1.0 - sunward * 0.72)
-			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet) + vec3(0.008, 0.046, 0.058) * bounce;
+			+ vec3(0.30, 0.19, 0.098) * key) * (1.0 - wet) + vec3(0.008, 0.046, 0.058) * bounce;
 	SPECULAR = 0.28;
-	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.41, wet);
-	AO = 1.0 - 0.33 * fissure;
-	AO_LIGHT_AFFECT = 0.32;
+	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.32, wet);
+	AO = 1.0 - 0.39 * fissure;
+	AO_LIGHT_AFFECT = 0.36;
 	vec3 rise = dip - face * dot(dip, face);
-	float bevel = sin((ledge - 0.035) * TAU) * (0.11 + 0.24 * lip);
+	float bevel = sin((ledge - 0.035) * TAU) * (0.14 + 0.30 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
-	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.57));
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.66));
 	if (water_bounds.z > 0.0 && p.y < water_plane.z + 8.0) {
 		float t = TIME * water_flow_scale;
 		float lift = p.y - water_plane.z;

@@ -30,9 +30,10 @@ void fragment() {
 	rust = mix(rust, vec3(0.83, 0.49, 0.25), calcite * undercut * 0.25);
 	rust *= 1.0 - 0.30 * ledge * (1.0 - smoothstep(0.14, 0.5, fwidth(step_m)));
 	vec3 rose = mix(vec3(0.167, 0.131, 0.181), rust * vec3(1.18, 1.00, 0.90), 0.31 + 0.69 * light);
-	float air = smoothstep(160.0, 2300.0, range_m) * 0.46 + 0.34 * (1.0 - smoothstep(18.0, 199.0, p.y + 49.0 * fold.b));
-	vec3 haze = mix(vec3(0.28, 0.39, 0.50), vec3(0.83, 0.61, 0.43), smoothstep(0.15, 0.98, light * (0.43 + fold.r)));
+	// Warm golden backlit aerial perspective strictly on distant mesas (185-900m) so foreground pops in 3D.
+	float air = clamp(smoothstep(185.0, 900.0, range_m) * 0.62 + 0.28 * (1.0 - smoothstep(22.0, 210.0, p.y + 49.0 * fold.b)), 0.0, 0.78);
+	vec3 haze = mix(vec3(0.42, 0.56, 0.68), vec3(0.95, 0.74, 0.50), smoothstep(0.08, 0.92, light * (0.50 + fold.r)));
 	ALBEDO = rose * (1.0 - air);
-	EMISSION = rose * vec3(0.23, 0.19, 0.21) + haze * air;
+	EMISSION = rose * vec3(0.14, 0.12, 0.14) * (1.0 - air * 0.7) + haze * air * 0.98;
 	ROUGHNESS = 0.94;
 }
