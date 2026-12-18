@@ -1621,9 +1621,29 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 	_last_inst_flash = fv
 	_last_inst_emit = emit_col
 	_last_inst_energy = emit_energy
+	var has_masked := false
+	if _shader_instances.size() > 1:
+		for probe in _shader_instances:
+			if is_instance_valid(probe) and probe is MeshInstance3D and probe.mesh != null and probe.mesh.get_surface_count() > 0:
+				var pm := (probe as MeshInstance3D).get_active_material(0) as ShaderMaterial
+				if pm != null and bool(pm.get_shader_parameter("mask_reaction")):
+					has_masked = true
+					break
 	for gi in _shader_instances:
 		if is_instance_valid(gi) and gi.is_inside_tree():
-			gi.set_instance_shader_parameter("inst_flash_albedo", fv)
+			var part_fv := fv
+			var part_energy := emit_energy
+			if has_masked and gi is MeshInstance3D and emit_energy > 0.0 and gi.mesh != null and gi.mesh.get_surface_count() > 0:
+				var gm := (gi as MeshInstance3D).get_active_material(0) as ShaderMaterial
+				# Keep unmasked ears/claws from blowing out into flat opaque cyan-white blobs
+				# when a sibling hull mesh uses mask_reaction to stay dark except its visor.
+				if gm == null or not bool(gm.get_shader_parameter("mask_reaction")):
+					if flash_mix <= 0.0:
+						part_energy = 0.0
+					else:
+						part_fv.w *= 0.65
+						part_energy *= 0.22
+			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
 				var rest: Dictionary = _shader_rest_emit[gid]
@@ -1631,7 +1651,7 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 				gi.set_instance_shader_parameter("inst_emit_energy", rest["energy"])
 			else:
 				gi.set_instance_shader_parameter("inst_emit_color", emit_col)
-				gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
+				gi.set_instance_shader_parameter("inst_emit_energy", part_energy)
 
 
 func _fade_hit(delta: float) -> void:

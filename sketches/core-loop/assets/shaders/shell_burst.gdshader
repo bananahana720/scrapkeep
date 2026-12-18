@@ -122,23 +122,23 @@ void fragment() {
 		color = ink;
 		alpha *= (1.0 - smoothstep(0.25, 0.99, d)) * 0.48;
 	} else if (family < 0.5) {
-		// Three overlapping lobes with a hard lower shadow and a sunlit crest.
+		// Three overlapping sunlit plumes with a soft shadow rim (no heavy sticker outline).
 		float d = min(length(p + vec2(0.42, 0.13)) - 0.51, length(p - vec2(0.41, -0.04)) - 0.55);
 		d = min(d, length(p - vec2(0.05, 0.22)) - 0.64);
-		if (d > 0.0) { discard; }
-		vec3 shade = dust ? vec3(0.30, 0.17, 0.105) : vec3(0.086, 0.054, 0.075);
-		vec3 light = dust ? vec3(0.82, 0.58, 0.34) : vec3(0.42, 0.31, 0.28);
+		if (d > 0.06) { discard; }
+		vec3 shade = dust ? vec3(0.32, 0.19, 0.12) : vec3(0.11, 0.072, 0.088);
+		vec3 light = dust ? vec3(0.84, 0.62, 0.39) : vec3(0.46, 0.35, 0.30);
 		if (dust && form == ICE) {
 			shade = vec3(0.096, 0.24, 0.34);
 			light = vec3(0.52, 0.84, 0.88);
 		}
-		color = mix(shade, light, smoothstep(-0.10, 0.0, p.y + 0.31 * p.x));
-		color = mix(color, ink, smoothstep(-0.16, -0.06, d) * 0.86);
+		color = mix(shade, light, smoothstep(-0.22, 0.22, p.y + 0.31 * p.x));
+		color = mix(color, ink, smoothstep(-0.18, 0.02, d) * 0.14);
 		if (!dust) {
 			vec3 glow = form == 0 ? hot : mix(accent.rgb * 1.6, hot, form == SLAG ? 0.70 : 0.16);
 			color = mix(color, glow, (1.0 - smoothstep(0.0, form == SLAG ? 0.80 : 0.47, age)) * 0.82);
 		}
-		alpha *= (dust ? 0.84 : 0.72) * (1.0 - age * 0.52);
+		alpha *= smoothstep(0.06, -0.22, d) * (dust ? 0.72 : 0.66) * (1.0 - age * 0.78);
 	} else if (family < 1.5 && form != 0) {
 		vec4 cut = cut_fragment(p, age, seed, heat);
 		color = cut.rgb;
