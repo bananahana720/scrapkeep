@@ -5690,10 +5690,15 @@ func _flush_flow() -> void:
 				_boss_arena_track = ""
 				engine.cancel_pending()
 				engine.parameters_run_started()
+				# A Continue starts its run on the stage it resumes, entered in the same burst.
+				var first := 1
+				for other in burst:
+					if other[0] == "stage" and not other[2]:
+						first = other[1]
 				var start := on_beat("run_started", 0.0, true)
 				if start >= 0:
-					engine.schedule_restart(start, MusicEngine.PLAY, _stage_theme(1))
-				_ace_stage(1, start)
+					engine.schedule_restart(start, MusicEngine.PLAY, _stage_theme(first))
+				_ace_stage(first, start)
 			"world":
 				on_beat("world_entered", 0.0, true, 1, SfxBank.world_stinger(item[1]))
 			"stage":
