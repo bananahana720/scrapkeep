@@ -275,11 +275,14 @@ void fragment() {
 		a = 1.0 - smoothstep(0.88 - aa, 0.96 + aa, shape_d);
 		col = mix(col, vec3(1.0), 1.0 - smoothstep(0.32, 0.55, shape_d));
 	} else {
-		// A rainbow: the upper half of a band, hue running red outside to violet inside.
-		float band = (r - 0.62) / 0.3;
-		a = step(0.0, band) * step(band, 1.0) * step(p.y, 0.0) * sin(clamp(band, 0.0, 1.0) * 3.14159);
-		vec3 hue = clamp(abs(fract(vec3(band * 0.8) + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-		col = mix(col, hue, 0.85);
+		// Sunlit mist-scattered rainbow: soft pastel prism fading delicately into aerated spray.
+		float band = (r - 0.60) / 0.34;
+		float arch = pow(max(sin(clamp(band, 0.0, 1.0) * 3.14159), 0.0), 1.65);
+		float rise = smoothstep(0.0, -0.22, p.y);
+		a = step(0.0, band) * step(band, 1.0) * arch * rise * 0.44;
+		vec3 hue = clamp(abs(fract(vec3(band * 0.78) + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+		vec3 mist_prism = mix(vec3(0.90, 0.95, 0.96), hue, 0.42);
+		col = mix(col, mist_prism, 0.58);
 	}
 	col = mix(col, contour_ink, rim * edge_weight);
 	float cam_d = distance(centre, CAMERA_POSITION_WORLD);

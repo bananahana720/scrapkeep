@@ -120,10 +120,18 @@ void fragment() {
 	vec3 wave = normalize(vec3(slope.x * 0.88, 1.0, slope.y * 0.91));
 	NORMAL = mat3(VIEW_MATRIX) * wave;
 	vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	float gleam = smoothstep(0.983, 1.0, dot(reflected, vec3(0.406, 0.40, 0.821))) * smoothstep(0.18, 0.76, sky + curl.g);
-	pool += vec3(0.21, 0.32, 0.35) * sky;
-	bank += vec3(0.14, 0.29, 0.33) * sky * film * (0.4 + grit.r);
+	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
+	// Match DirectionalLight3D in terrain.gd (-38, 118, 0) plus a backlit canyon horizon glitter lobe.
+	vec3 sun_ray = normalize(vec3(0.696, 0.616, -0.369));
+	vec3 back_sun = normalize(vec3(-0.28, 0.34, -0.898));
+	float crest_mask = 1.0 - smoothstep(0.45, 0.90, foam);
+	float sparkle = smoothstep(0.88, 0.992, dot(reflected, sun_ray)) * smoothstep(0.28, 0.78, curl.r + 0.35 * grit.g);
+	float horizon_glint = smoothstep(0.82, 0.985, dot(reflected, back_sun)) * smoothstep(0.38, 0.84, curl.g + 0.35 * a.x + 0.25 * b.y);
+	float gleam = max(sparkle * 1.15, horizon_glint * 0.78) * crest_mask;
+	float horizon_warm = smoothstep(-0.1, 0.45, reflected.y) * smoothstep(0.05, 0.85, -reflected.z * 0.5 + 0.5);
+	vec3 sky_tint = mix(vec3(0.18, 0.32, 0.36), vec3(0.38, 0.35, 0.27), horizon_warm * 0.68);
+	pool += sky_tint * sky * crest_mask;
+	bank += vec3(0.16, 0.30, 0.34) * sky * film * (0.4 + grit.r);
 	pool *= 1.0 - 0.48 * trough;
 	float shade = 0.0;
 	if (under_span) {
@@ -146,8 +154,8 @@ void fragment() {
 	pool = mix(pool, vec3(0.087, 0.052, 0.051), 0.61 * boil * (0.73 + 0.27 * ripple.x));
 	vec3 water = mix(pool, vec3(0.79, 0.91, 0.88), clamp(foam + 0.96 * surf, 0.0, 1.0));
 	ALBEDO = mix(bank, water, surface);
-	ROUGHNESS = mix(0.77 - 0.51 * film - 0.29 * gravel, 0.24 + 0.29 * min(foam, 1.0), surface);
-	SPECULAR = 0.31 - 0.20 * shade;
-	EMISSION = vec3(0.24, 0.174, 0.096) * gleam * (1.0 - shade) * film;
+	ROUGHNESS = mix(0.77 - 0.51 * film - 0.29 * gravel, 0.16 + 0.34 * min(foam, 1.0), surface);
+	SPECULAR = 0.44 - 0.28 * shade;
+	EMISSION = vec3(0.78, 0.60, 0.32) * gleam * (1.0 - shade) * film;
 	EMISSION += vec3(0.30, 0.55, 0.56) * surface * (boil * foam + 0.54 * crest);
 }
