@@ -42,7 +42,7 @@ const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
 const TRAIL_LIFT := Vector3.UP * 0.26
 const TRAIL_NEAR := Vector2(0.32, 0.62)
-const LINES_PER_TIER := [0, 0, 2, 3]
+const LINES_PER_TIER := [0, 0, 3, 4]
 const BURSTS := {
 	"debris": {"pool": 6, "max": 12, "life": 0.7, "speed": [4.0, 9.0], "spread": 55.0, "gravity": -26.0, "size": Vector3.ONE * 0.24},
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
@@ -1269,15 +1269,17 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, sides:
 		var n1 := trail_near(d1, ball_dist)
 		var nose0 := smoothstep(0.0, 0.16, 1.0 - u0) if crisp else 1.0
 		var nose1 := smoothstep(0.0, 0.16, 1.0 - u1) if crisp else 1.0
-		# Bold aerodynamic slipstream profile with a clean continuous taper.
-		var tw0 := nose0 * pow(u0, 0.92) * (1.85 - 0.85 * u0) * (0.20 + 0.80 * n0)
-		var tw1 := nose1 * pow(u1, 0.92) * (1.85 - 0.85 * u1) * (0.20 + 0.80 * n1)
+		# Sleek whip-tapered slipstream ribbon curving cleanly inward into the wake.
+		var tw0 := nose0 * pow(u0, 1.28) * (1.75 - 0.75 * u0) * (0.20 + 0.80 * n0)
+		var tw1 := nose1 * pow(u1, 1.28) * (1.75 - 0.75 * u1) * (0.20 + 0.80 * n1)
+		var p_off0 := perp_offset * (0.30 + 0.70 * pow(u0, 0.72))
+		var p_off1 := perp_offset * (0.30 + 0.70 * pow(u1, 0.72))
 		var h0 := sides[i] * (width * tw0)
 		var h1 := sides[i + 1] * (width * tw1)
-		var b0 := p0 + sides[i] * perp_offset + e0 * bias_toward_eye
-		var b1 := p1 + sides[i + 1] * perp_offset + e1 * bias_toward_eye
-		var f0 := peak_alpha * n0 * (smoothstep(0.0, 0.50, u0) if crisp else u0 * sqrt(u0))
-		var f1 := peak_alpha * n1 * (smoothstep(0.0, 0.50, u1) if crisp else u1 * sqrt(u1))
+		var b0 := p0 + sides[i] * p_off0 + e0 * bias_toward_eye
+		var b1 := p1 + sides[i + 1] * p_off1 + e1 * bias_toward_eye
+		var f0 := peak_alpha * n0 * (smoothstep(0.0, 0.60, u0) * pow(u0, 0.65) if crisp else u0 * sqrt(u0))
+		var f1 := peak_alpha * n1 * (smoothstep(0.0, 0.60, u1) * pow(u1, 0.65) if crisp else u1 * sqrt(u1))
 		var c0 := Color(color.r, color.g, color.b, f0)
 		var c1 := Color(color.r, color.g, color.b, f1)
 		mesh.surface_set_color(c0)
@@ -1299,15 +1301,16 @@ func _draw_lines(tier: int, delta: float, wake_pts: Array[Vector3], eye: Vector3
 	var mesh: ImmediateMesh = _lines.mesh
 	var wanted: int = LINES_PER_TIER[tier]
 	var speed: float = player.state.velocity.length()
-	if wanted == 0 or speed < 1.0:
+	var steep_bank: bool = _motion.contact and _motion.normal.y < 0.88
+	if wanted == 0 or speed < 1.0 or _motion.drift > 0.35 or steep_bank:
 		_streaks.clear()
 		return
 	while _streaks.size() < wanted:
 		var slot_idx := _streaks.size()
 		var upper := slot_idx % 2 == 0
-		var perp_dist := _rng.randf_range(0.94, 1.18) * (1.0 if upper else -1.0)
+		var perp_dist := _rng.randf_range(0.96, 1.32) * (1.0 if upper else -1.0)
 		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.44 + 0.08, "perp": perp_dist,
-			"span": _rng.randf_range(0.10, 0.16), "width": _rng.randf_range(0.020, 0.032), "accent": upper})
+			"span": _rng.randf_range(0.12, 0.20), "width": _rng.randf_range(0.015, 0.025), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
 	var tier_color: Color = SpeedTier.COLORS[tier]

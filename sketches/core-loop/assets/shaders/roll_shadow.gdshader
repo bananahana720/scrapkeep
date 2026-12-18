@@ -49,8 +49,8 @@ void fragment() {
 	float height_mask = 1.0 - smoothstep(0.08, 0.30, abs(height));
 	// Crisp dark grounded shadow core anchors weight directly under the shell, like a
 	// physical marble pressing into the track, with a tight soft penumbra around it.
-	float core = opacity * (1.0 - smoothstep(0.28, 0.68, r2)) * height_mask;
-	float penumbra = opacity * 0.72 * (1.0 - smoothstep(0.55, 1.04, r2)) * height_mask;
+	float core = opacity * (1.0 - smoothstep(0.34, 0.72, r2)) * height_mask;
+	float penumbra = opacity * 0.72 * (1.0 - smoothstep(0.58, 1.06, r2)) * height_mask;
 	float contact = max(core, penumbra);
 	if (spray.w > 0.0) {
 		float s = dot(gap, behind);
@@ -59,15 +59,15 @@ void fragment() {
 		// Carry the grain with the ground. The core leaves the foot in one
 		// piece, opens into two curls and dissolves into the airborne grains.
 		float grain = texture(erosion, vec2(across * 0.71, swath.y - s * 0.25)).r;
-		float width = 0.18 + age * (0.62 + 0.34 * grain);
-		float side = abs(across + age * (grain - 0.5) * 0.34) / width;
+		float width = 0.18 + age * (0.58 + 0.30 * grain);
+		float side = abs(across + age * (grain - 0.5) * 0.30) / width;
 		float veil = 1.0 - smoothstep(0.10, 1.0, side);
 		float curl = 1.0 - smoothstep(0.04, 0.42, abs(side - 0.68));
-		float fade = smoothstep(0.08, 0.44, s) * (1.0 - smoothstep(0.32, 1.0, age));
+		// Begin the sand spray cleanly behind the crisp contact shadow core.
+		float fade = smoothstep(0.28, 0.68, s) * (1.0 - smoothstep(0.32, 1.0, age));
 		fade *= 1.0 - smoothstep(0.14, 0.48, abs(height));
 		float dust = (veil + curl * 0.48) * mix(0.72, grain, age) * fade * spray.w;
-		// Keep the dark contact shadow crisp underneath; sand erupts out from behind it.
-		dust *= 1.0 - 0.94 * core;
+		dust *= 1.0 - core;
 		float alpha = dust + contact * (1.0 - dust);
 		shade = mix(shade, bounce.rgb * (0.62 + grain * 0.50), dust / max(0.001, alpha));
 		contact = alpha;

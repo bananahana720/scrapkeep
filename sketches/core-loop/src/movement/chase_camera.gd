@@ -32,7 +32,7 @@ const EXIT_LOOK_S := 0.89
 const EXIT_APPROACH_S := 0.28
 const EXIT_RELEASE_S := 0.58
 const LOOK_HOLD := 0.65
-const ROLL_FOLLOW_GAIN := 11.0
+const ROLL_FOLLOW_GAIN := 13.5
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
 const PROFILE_EASE := 5.0
@@ -610,9 +610,8 @@ func _process(delta: float) -> void:
 	# Apply chase framing to the picture after resolving the sight line.
 	rotation = Vector3(0.0, yaw, 0.0)
 	speed_arm = lerpf(speed_arm, lerpf(REST_ARM, ROLL_ARM, fraction), rolling)
-	# Pull back gently during sprint/boost surges so acceleration hits with real momentum.
-	var surge_pull := smoothstep(0.68, 1.0, fraction) * 1.10 * rolling * _comfort_scale()
-	speed_arm += 0.48 * load_gain + surge_pull
+	# Keep launch clearance snappy through the opening gate instead of lagging back.
+	speed_arm += 0.48 * load_gain
 	bias_target = lerpf(bias_target, -ROLL_LIFT, rolling)
 	_place_arm(arm, speed_arm, bias_target, ease, profile_ease, delta)
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
