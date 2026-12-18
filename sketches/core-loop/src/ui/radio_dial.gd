@@ -3,6 +3,7 @@ extends Control
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Radio := preload("res://src/core/radio.gd")
@@ -278,10 +279,9 @@ func _draw() -> void:
 		return
 	var color := tint(String(_read.get("color", "")))
 	var off: bool = _read.get("off", false)
-	var edge := Palette.SLATE if off else color
 	var plate := Rect2(Vector2.ZERO, size)
-	draw_rect(plate, Color(Palette.CHARCOAL, 0.86))
-	draw_rect(plate, edge, false, 2.0)
+	var rim := Palette.SLATE if off else color
+	UiDraw.pill(self, plate, Color(Palette.CHARCOAL, 0.9), rim.darkened(0.18))
 	var knob := Vector2(23.0, 23.0)
 	draw_circle(knob, 15.0, Palette.CABLE)
 	draw_circle(knob, 12.0, Color(0.08, 0.09, 0.09) if off else color.darkened(0.45))

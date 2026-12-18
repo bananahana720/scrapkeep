@@ -16,8 +16,8 @@ const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_WORD := "DRIVE"
-const DRIVE_KEY := 36.0
-const DRIVE_GAP := 4.0
+const DRIVE_KEY := 32.0
+const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
@@ -367,10 +367,11 @@ func _draw_drive(at: Vector2, parts: Array) -> void:
 		var key: Dictionary = parts[i]
 		var centre: Vector2 = at + key.at
 		var height := width if parts.size() == 2 else DRIVE_KEY
-		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL, alpha), height,
-			Color(Palette.SODIUM if key.down else Palette.LEDGER_CREAM, alpha), Color(Palette.COPPER, alpha))
-		if key.down:
-			draw_line(centre + Vector2(-7, 13), centre + Vector2(7, 13), Color(Palette.CHARCOAL, alpha), 3.0)
+		var lit_cap: bool = key.down
+		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
+			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
+		if lit_cap:
+			draw_line(centre + Vector2(-6, 11), centre + Vector2(6, 11), Color(Palette.CHARCOAL, alpha), 2.5)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

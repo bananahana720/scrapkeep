@@ -127,7 +127,7 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size,
 		Palette.LEDGER_CREAM if lit else Palette.SAND.darkened(0.2))
 	for i in rows.size():
-		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0)
+		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0, i, node)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
 	if not lit:
 		# Recede unselected choice with a cool workshop shade so focus reads in 50ms.
@@ -160,17 +160,51 @@ static func draw_pick_key(canvas: Control, at: Vector2, reach: float, key: Strin
 			Palette.LEDGER_CREAM, 4.0, true)
 
 
-static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float) -> void:
-	var strip := Rect2(28.0, y - 25.0, SIZE.x - 56.0, 50.0)
-	canvas.draw_colored_polygon(UiDraw.chamfer_poly(strip, 6.0), Color("0b111880"))
+static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, idx := 0, node := {}) -> void:
+	var strip := Rect2(26.0, y - 24.0, SIZE.x - 52.0, 48.0)
+	canvas.draw_colored_polygon(UiDraw.chamfer_poly(strip, 6.0), Color("0a1016b8"))
+	var poly := UiDraw.chamfer_poly(strip, 6.0)
+	poly.append(poly[0])
+	canvas.draw_polyline(poly, Color(ink, 0.28), 1.2, true)
 	if row.size() <= 2:
 		draw_effect(canvas, strip, row, ink)
 		return
-	UiDraw.text(canvas, 44.0, y, row[0], UiTokens.BODY, Palette.SAND)
+	# Subtle shape-coded input mark: diamond for Tap burst, solid chevron bar for Hold charge.
+	var mark_at := Vector2(40.0, y)
+	if idx == 0:
+		canvas.draw_colored_polygon(PackedVector2Array([
+			mark_at + Vector2(0, -5), mark_at + Vector2(5, 0), mark_at + Vector2(0, 5), mark_at + Vector2(-5, 0)
+		]), Color(ink, 0.9))
+	else:
+		canvas.draw_rect(Rect2(mark_at + Vector2(-5, -3), Vector2(10, 6)), Color(ink, 0.9))
+	var label_px := fit(UiFonts.bold(), String(row[0]), 94.0, UiTokens.CAPTION)
+	UiDraw.text(canvas, 52.0, y, row[0], label_px, Palette.SAND)
+	# Crisp numeric payoff badge so the quantity reads instantaneously without crowding neighbor text.
+	var badge := Rect2(154.0, y - 16.0, 46.0, 32.0)
+	UiDraw.pill(canvas, badge, Color("141d24"), Color(ink, 0.72))
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
-	var base := y + (font.get_ascent(UiTokens.HEADING) - font.get_descent(UiTokens.HEADING)) * 0.5
-	canvas.draw_string(font, Vector2(168, base), row[1], HORIZONTAL_ALIGNMENT_CENTER, 44, UiTokens.HEADING, ink)
-	UiDraw.text(canvas, 220.0, y, row[2], UiTokens.LABEL, Palette.LEDGER_CREAM)
+	var num_px := fit(font, String(row[1]), 38.0, UiTokens.LABEL)
+	var base := y + (font.get_ascent(num_px) - font.get_descent(num_px)) * 0.5
+	canvas.draw_string(font, Vector2(badge.position.x, base), row[1], HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, num_px, ink)
+	var payload_x := 212.0
+	var payload_px := fit(UiFonts.bold(), String(row[2]), strip.end.x - payload_x - 14.0, UiTokens.LABEL)
+	UiDraw.text(canvas, payload_x, y, row[2], payload_px, Palette.LEDGER_CREAM)
+	# Draw tiny visual quantity pips on the right edge reflecting actual node data (no extra text).
+	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
+	if idx == 0 and stats.has("spark_count"):
+		var count := clampi(int(stats.get("spark_count", 1)), 1, 6)
+		for p in count:
+			var px := strip.end.x - 14.0 - p * 8.0
+			canvas.draw_circle(Vector2(px, y), 2.8, Color(ink, 0.82))
+	elif idx == 1 and int(stats.get("charge_pierce", 0)) > 0:
+		var arrow_tip := Vector2(strip.end.x - 14.0, y)
+		canvas.draw_line(arrow_tip + Vector2(-22.0, 0.0), arrow_tip, Color(ink, 0.9), 2.2, true)
+		canvas.draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip + Vector2(-7, -4.5), arrow_tip + Vector2(-7, 4.5)]), Color(ink, 0.95))
+	elif idx == 1 and int(stats.get("charge_pulses", 0)) > 1:
+		var pulses := clampi(int(stats.get("charge_pulses", 1)), 1, 6)
+		for p in pulses:
+			var rx := strip.end.x - 14.0 - p * 6.5
+			canvas.draw_rect(Rect2(rx - 2.0, y - 5.5, 3.8, 11.0), Color(ink, 0.82))
 
 
 static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:
