@@ -85,8 +85,8 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		// A fan of incandescent filings leaves the shoe along the old spoke.
 		r += (seed - 0.5) * 8.2 * flight;
 		float skid = flight * (1.45 + 3.65 * noise1(k + 6.0));
-		width = (0.12 + seed * 0.095) * (1.0 - 0.88 * t);
-		gain = clock > 0.0 && pulse.y >= dt ? 2.75 * (1.0 - age * age) : 0.0;
+		width = (0.145 + seed * 0.115) * (1.0 - 0.85 * t);
+		gain = clock > 0.0 && pulse.y >= dt ? 3.35 * (1.0 - age * age) : 0.0;
 		return vec3(cos(turn) * r - orbit.x + sin(turn) * sweep.z * skid,
 			sweep.y + 0.12 + flight * (1.0 - flight) * (3.6 + 10.4 * noise1(k + 2.0)),
 			sin(turn) * r - cos(turn) * sweep.z * skid);
@@ -140,7 +140,7 @@ void vertex() {
 		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
 		pos.xy += strip * (2.25 + focus * 1.15);
 		pos.z += 0.45;
-		energy = pulse.w * (pulse.y >= 0.0 ? 0.22 : 3.8 * focus);
+		energy = pulse.w * (pulse.y >= 0.0 ? 0.22 : 4.25 * focus);
 	} else {
 		float width, gain, other_width, other_gain;
 		vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
@@ -156,7 +156,7 @@ void vertex() {
 
 void fragment() {
 	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
-	float edge_fade = UV.x > 5.5 ? smoothstep(0.96, 0.72, d) : 1.0;
+	float edge_fade = UV.x > 5.5 ? (1.0 - smoothstep(0.62, 0.92, d)) : 1.0;
 	float halo = pow(max(1.0 - d, 0.0), 3.0) * edge_fade;
 	float core = (1.0 - smoothstep(0.025, 0.22, d)) * edge_fade;
 	if (UV.x > 7.5) {

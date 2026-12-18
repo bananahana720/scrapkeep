@@ -1988,6 +1988,8 @@ func _apply_posture(result: Dictionary) -> void:
 		var at: Vector3 = ship.cockpit_point()
 		ship.shatter_cockpit()
 		FxLibrary.burst(arena, "brass_spark", at, 16)
+		var base_at: Vector3 = ship.global_position
+		FxLibrary.burst(arena, "slam_dust", Vector3(base_at.x, arena.ground(base_at) + 0.35, base_at.z), 20)
 	if was_staggered or _posture.staggered:
 		_present_opening(0.0)
 	_publish_posture(before)
