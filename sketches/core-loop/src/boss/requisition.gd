@@ -135,6 +135,16 @@ var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
+const IGNITION_LIFE := 1.45
+
+var _ignition_root: Node3D
+var _ignition_col: MeshInstance3D
+var _ignition_col_mat: ShaderMaterial
+var _ignition_ring: MeshInstance3D
+var _ignition_ring_mat: ShaderMaterial
+var _ignition_sparks: MeshInstance3D
+var _ignition_sparks_mat: ShaderMaterial
+var _ignition_t := -1.0
 var _cutaway_warmed := false
 
 
@@ -328,6 +338,10 @@ func _physics_process(delta: float) -> void:
 		if _boss.get("phase") != null:
 			var bp := clampi(int(_boss.phase), 1, 3)
 			if bp != _phase:
+				if bp == 2 and _phase == 1:
+					_ignition_t = 0.0
+				elif bp == 1:
+					_ignition_t = -1.0
 				_phase = bp
 		if _boss.has_method("staggered"):
 			_staggered = bool(_boss.staggered())
@@ -930,7 +944,12 @@ func _resume_idle(clip: StringName) -> void:
 
 
 func cue_phase(phase: int) -> void:
+	var prev := _phase
 	_phase = clampi(phase, 1, 3)
+	if _phase == 2 and prev == 1:
+		_ignition_t = 0.0
+	elif _phase == 1:
+		_ignition_t = -1.0
 	_pressure.follow(null, false)
 	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
 	_apply_phase_visuals(0.0)
@@ -1120,6 +1139,209 @@ func _build_phase_assemblies() -> void:
 		petal.position = Vector3(0.12, 0.28, 0.0)
 		pivot.add_child(petal)
 		_exposed_petals.append(petal)
+	_build_ignition_fx()
+
+
+func _build_ignition_fx() -> void:
+	# Pure shader+mesh Phase-2 ignition column, radial shock ring, and ember burst (no runtime Light3D).
+	_ignition_root = Node3D.new()
+	_ignition_root.name = "FurnaceIgnitionFx"
+	_ignition_root.visible = false
+	add_child(_ignition_root)
+
+	_ignition_col_mat = ShaderMaterial.new()
+	var col_shader := Shader.new()
+	col_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float clock = 0.0;
+uniform float gain = 0.0;
+void fragment() {
+	float h = UV.y;
+	float ang = UV.x * 6.2831853;
+	float rim = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.25);
+	float streak = 0.58 + 0.42 * sin(ang * 14.0 + clock * 11.0 - h * 9.0) * cos(ang * 5.0 - clock * 4.5 + h * 3.0);
+	float band = 0.72 + 0.28 * sin(h * 18.0 - clock * 16.0);
+	float base = 1.0 - smoothstep(0.0, 0.22, h);
+	float top_fade = 1.0 - smoothstep(0.45, 1.0, h);
+	float core_fade = smoothstep(0.0, 0.04, h) * top_fade;
+	vec3 hot_white = vec3(3.8, 3.0, 1.75) * base;
+	vec3 furnace = mix(vec3(3.2, 1.15, 0.22), vec3(2.1, 0.42, 0.06), h) * streak * band;
+	ALBEDO = (hot_white + furnace * 0.92) * rim * core_fade * gain;
+}
+"""
+	_ignition_col_mat.shader = col_shader
+	_ignition_col = MeshInstance3D.new()
+	_ignition_col.name = "IgnitionColumn"
+	_ignition_col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ignition_col.position = Vector3(0.0, DECK - 0.6, -1.2)
+	_ignition_col.mesh = _build_ignition_column_mesh()
+	_ignition_col.material_override = _ignition_col_mat
+	_ignition_root.add_child(_ignition_col)
+
+	_ignition_ring_mat = ShaderMaterial.new()
+	var ring_shader := Shader.new()
+	ring_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float clock = 0.0;
+uniform float gain = 0.0;
+void fragment() {
+	float r = UV.y;
+	float ang = UV.x * 6.2831853;
+	float crest = smoothstep(0.55, 0.94, r) * (1.0 - smoothstep(0.95, 1.0, r));
+	float trail = smoothstep(0.0, 0.85, r) * (1.0 - smoothstep(0.88, 1.0, r)) * 0.45;
+	float ripple = 0.72 + 0.28 * sin(ang * 22.0 + clock * 9.0);
+	vec3 hot = vec3(3.8, 2.8, 1.35) * crest;
+	vec3 ember = vec3(2.8, 0.82, 0.14) * trail * ripple;
+	ALBEDO = (hot + ember) * gain;
+}
+"""
+	_ignition_ring_mat.shader = ring_shader
+	_ignition_ring = MeshInstance3D.new()
+	_ignition_ring.name = "IgnitionShockRing"
+	_ignition_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ignition_ring.position = Vector3(0.0, 0.24, -0.6)
+	_ignition_ring.mesh = _build_ignition_ring_mesh()
+	_ignition_ring.material_override = _ignition_ring_mat
+	_ignition_root.add_child(_ignition_ring)
+
+	_ignition_sparks_mat = ShaderMaterial.new()
+	var spark_shader := Shader.new()
+	spark_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float gain = 0.0;
+void fragment() {
+	float along = UV.y;
+	float across = abs(UV.x * 2.0 - 1.0);
+	float core = 1.0 - smoothstep(0.0, 0.85, across);
+	float tip = 1.0 - smoothstep(0.15, 1.0, along);
+	vec3 col = mix(vec3(4.0, 3.2, 1.9), vec3(2.8, 0.72, 0.10), along);
+	ALBEDO = col * core * tip * gain;
+}
+"""
+	_ignition_sparks_mat.shader = spark_shader
+	_ignition_sparks = MeshInstance3D.new()
+	_ignition_sparks.name = "IgnitionEmberBurst"
+	_ignition_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ignition_sparks.position = Vector3(0.0, DECK + 0.4, -1.2)
+	_ignition_sparks.mesh = _build_ignition_sparks_mesh()
+	_ignition_sparks.material_override = _ignition_sparks_mat
+	_ignition_root.add_child(_ignition_sparks)
+
+
+static func _build_ignition_column_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 36
+	var height := 28.0
+	var r_bot := 3.1
+	var r_top := 1.45
+	for i in segs:
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var a0 := TAU * u0
+		var a1 := TAU * u1
+		var p00 := Vector3(cos(a0) * r_bot, 0.0, sin(a0) * r_bot)
+		var p10 := Vector3(cos(a1) * r_bot, 0.0, sin(a1) * r_bot)
+		var p11 := Vector3(cos(a1) * r_top, height, sin(a1) * r_top)
+		var p01 := Vector3(cos(a0) * r_top, height, sin(a0) * r_top)
+		st.set_uv(Vector2(u0, 0.0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(u1, 0.0))
+		st.add_vertex(p10)
+		st.set_uv(Vector2(u1, 1.0))
+		st.add_vertex(p11)
+		st.set_uv(Vector2(u0, 0.0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(u1, 1.0))
+		st.add_vertex(p11)
+		st.set_uv(Vector2(u0, 1.0))
+		st.add_vertex(p01)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _build_ignition_ring_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 64
+	var r_in := 0.62
+	var r_out := 1.0
+	for i in segs:
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var a0 := TAU * u0
+		var a1 := TAU * u1
+		var p00 := Vector3(cos(a0) * r_in, 0.02, sin(a0) * r_in)
+		var p10 := Vector3(cos(a1) * r_in, 0.02, sin(a1) * r_in)
+		var p11 := Vector3(cos(a1) * r_out, 0.62, sin(a1) * r_out)
+		var p01 := Vector3(cos(a0) * r_out, 0.62, sin(a0) * r_out)
+		st.set_uv(Vector2(u0, 0.0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(u1, 0.0))
+		st.add_vertex(p10)
+		st.set_uv(Vector2(u1, 1.0))
+		st.add_vertex(p11)
+		st.set_uv(Vector2(u0, 0.0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(u1, 1.0))
+		st.add_vertex(p11)
+		st.set_uv(Vector2(u0, 1.0))
+		st.add_vertex(p01)
+	return st.commit()
+
+
+static func _build_ignition_sparks_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 24
+	for i in count:
+		var a := TAU * float(i) / float(count) + float(i % 3) * 0.09
+		var elev := deg_to_rad(28.0 + float((i * 17) % 42))
+		var dir := Vector3(cos(a) * cos(elev), sin(elev), sin(a) * cos(elev))
+		var side := Vector3(-sin(a), 0.0, cos(a)) * (0.20 + float(i % 2) * 0.10)
+		var length := 4.4 + float((i * 13) % 5) * 1.15
+		var base := Vector3(cos(a), 0.0, sin(a)) * 1.4
+		var tip := base + dir * length
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(base - side)
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(base + side)
+		st.set_uv(Vector2(0.5, 1.0))
+		st.add_vertex(tip)
+	return st.commit()
+
+
+func _step_ignition(delta: float, calm: bool) -> void:
+	if _ignition_root == null:
+		return
+	if calm or _ignition_t < 0.0 or _ignition_t >= IGNITION_LIFE:
+		_ignition_root.visible = false
+		return
+	_ignition_root.visible = true
+	var t := _ignition_t / IGNITION_LIFE
+	var appear := clampf(0.45 + smoothstep(0.0, 0.10, t) * 0.55, 0.0, 1.0)
+	var col_fade := appear * (1.0 - smoothstep(0.46, 1.0, t))
+	var ring_t := clampf(_ignition_t / 1.08, 0.0, 1.0)
+	var ring_eased := 1.0 - pow(1.0 - ring_t, 2.3)
+	var ring_r := lerpf(4.4, 21.0, ring_eased)
+	var ring_fade := appear * (1.0 - smoothstep(0.52, 1.0, ring_t))
+	var spark_t := clampf(_ignition_t / 1.15, 0.0, 1.0)
+	var spark_scale := lerpf(0.65, 2.65, 1.0 - pow(1.0 - spark_t, 2.0))
+	var spark_fade := appear * (1.0 - smoothstep(0.35, 1.0, spark_t))
+	var peak := FlashGuard.spike(0.34, 1.0)
+	_ignition_col.scale = Vector3(lerpf(0.85, 1.38, t), lerpf(0.55, 1.12, smoothstep(0.0, 0.25, t)), lerpf(0.85, 1.38, t))
+	_ignition_col_mat.set_shader_parameter("clock", _ignition_t)
+	_ignition_col_mat.set_shader_parameter("gain", col_fade * peak)
+	_ignition_ring.scale = Vector3(ring_r, lerpf(1.9, 0.75, ring_eased), ring_r)
+	_ignition_ring_mat.set_shader_parameter("clock", _ignition_t)
+	_ignition_ring_mat.set_shader_parameter("gain", ring_fade * peak)
+	_ignition_sparks.scale = Vector3(spark_scale, spark_scale * 0.85, spark_scale)
+	_ignition_sparks.rotation.y = _ignition_t * 0.35
+	_ignition_sparks_mat.set_shader_parameter("gain", spark_fade * peak)
+	_ignition_t += delta
 
 
 static func _chimneys(st: SurfaceTool) -> void:
@@ -1251,6 +1473,7 @@ func _apply_phase_visuals(delta: float) -> void:
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col
 		_exposed_core_mat.emission_energy_multiplier = FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))
+	_step_ignition(delta, calm)
 	if model != null and not _bracing:
 		if _staggered and _phase != 1:
 			model.position.y = -0.52
