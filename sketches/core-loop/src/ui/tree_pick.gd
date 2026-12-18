@@ -66,21 +66,31 @@ class _Backdrop:
 			draw_texture_rect(glow_tex, Rect2(focus - wide * 0.5, wide), false, Color(Palette.SODIUM, 0.28))
 			var low := Vector2(size.x * 0.54, size.y * 0.6)
 			draw_texture_rect(glow_tex, Rect2(base_at - low * 0.5, low), false, Color(Palette.COPPER, 0.22))
-		# Subtle drafting rings behind the seal and cards anchor the choice inside a composed workshop bench.
+		# Subtle drafting rings & sweeping workshop light arcs compose the reward as an authored ceremony.
 		var r := minf(size.x, size.y) * 0.45
-		draw_arc(focus, r, 0.0, TAU, 72, Color(Palette.SODIUM, 0.16), 2.0, true)
-		draw_arc(focus, r * 0.78, 0.0, TAU, 64, Color(Palette.COPPER, 0.14), 1.5, true)
+		draw_arc(focus, r, 0.0, TAU, 72, Color(Palette.SODIUM, 0.24), 2.2, true)
+		draw_arc(focus, r * 0.80, 0.0, TAU, 64, Color(Palette.COPPER, 0.20), 1.6, true)
+		draw_arc(focus, r * 0.62, -PI * 0.75, -PI * 0.25, 32, Color(Palette.SODIUM, 0.26), 2.4, true)
+		draw_arc(focus, r * 0.62, PI * 0.25, PI * 0.75, 32, Color(Palette.SODIUM, 0.22), 2.0, true)
 		for i in 12:
 			var a := TAU * i / 12.0 + 0.12
-			draw_line(focus + Vector2.from_angle(a) * r * 0.94, focus + Vector2.from_angle(a) * r * 1.06, Color(Palette.SODIUM, 0.18), 1.5, true)
-		# Soft vertical anchor shaft linking the ball spot below to the composed reward stage.
-		var shaft_w := 68.0
+			draw_line(focus + Vector2.from_angle(a) * r * 0.94, focus + Vector2.from_angle(a) * r * 1.07, Color(Palette.SODIUM, 0.26), 1.8, true)
+		for side in [-1.0, 1.0]:
+			var fan := Vector2(size.x * 0.5 + side * r * 1.18, focus.y)
+			draw_colored_polygon(PackedVector2Array([
+				focus + Vector2(side * 40.0, -24.0),
+				fan + Vector2(0.0, -140.0),
+				fan + Vector2(0.0, 140.0),
+				focus + Vector2(side * 40.0, 24.0),
+			]), Color(Palette.SODIUM, 0.06))
+		# Warm vertical anchor shaft linking the ball spot below to the composed reward stage.
+		var shaft_w := 76.0
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(base_at.x - shaft_w, base_at.y),
 			Vector2(base_at.x + shaft_w, base_at.y),
-			Vector2(focus.x + shaft_w * 2.2, focus.y),
-			Vector2(focus.x - shaft_w * 2.2, focus.y),
-		]), Color(Palette.SODIUM, 0.12))
+			Vector2(focus.x + shaft_w * 2.4, focus.y),
+			Vector2(focus.x - shaft_w * 2.4, focus.y),
+		]), Color(Palette.SODIUM, 0.16))
 
 
 func _init() -> void:
