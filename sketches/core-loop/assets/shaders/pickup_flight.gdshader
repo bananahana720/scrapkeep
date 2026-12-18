@@ -42,18 +42,15 @@ void vertex() {
 	mat3 facing = mat3(MODEL_MATRIX);
 	// The batch follows the shown centre even when there are no enemies.
 	horde_ball_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
-	// Catch metal and ribbon on the upper shoulders. Leave the pilot's
+	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
 	// eyes and the hook sight clear even as the camera pitches.
 	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 1.0 - 0.45 * abs(side));
-	vec2 rim_dir = normalize(shoulder);
-	vec3 end = vec3(rim_dir * 1.32, 0.08) * catch_fx.z;
+	vec3 end = vec3(normalize(shoulder) * 1.54, 0.08) * catch_fx.z;
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
-		// Ball-centered quad spanning [-2R..+2R] carries both the expanding absorption ring
-		// hugging the outer rim and the crisp shoulder catch flare right where metal lands.
-		float span = 4.15 * catch_fx.z * finish.y;
-		pos = facing * vec3(VERTEX.xy * span, 0.14);
+		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.18 + 0.68 * u) * finish.y;
+		pos = facing * (end + vec3(glint, 0.14));
 		piece = vec4(kind, cog, u, finish.z);
 	} else {
 		vec3 start = transpose(facing) * flight.xyz;
@@ -125,33 +122,18 @@ void fragment() {
 	} else if (token < 2.5) {
 		float head = 1.0 - UV.y;
 		float d = abs(p.x);
-		float core = 1.0 - smoothstep(0.0, 0.50, d);
-		col = mix(enamel * 1.40, shine * 2.50, core * (0.52 + 0.48 * head));
-		alpha *= pow(head, 1.45) * (1.0 - smoothstep(0.42, 1.0, d));
+		float core = 1.0 - smoothstep(0.0, 0.56, d);
+		col = mix(enamel * 1.45, shine * 2.65, core * (0.55 + 0.45 * head));
+		alpha *= pow(head, 1.05) * (1.0 - smoothstep(0.45, 1.0, d));
 	} else {
-		float u = piece.z;
-		float r = length(p);
-		// Ball rim sits at r ~= 0.48 in this [-2.075R..+2.075R] ball-centered quad.
-		// Hollow absorption shock ring sweeps outward cleanly from 1.12R -> 1.72R (pilot stays crystal clear).
-		float ring_r = 0.54 + 0.30 * u;
-		float ring_w = mix(0.115, 0.055, u);
-		float band = abs(r - ring_r);
-		float ring = (1.0 - smoothstep(0.0, ring_w, band)) * (1.0 - smoothstep(0.84, 0.99, r));
-		float crest = 1.0 - smoothstep(0.0, ring_w * 0.42, band);
-		// Soft outer rim glow hugging the absorption ring.
-		float halo = exp(-band * band * 26.0) * 0.52 * smoothstep(0.46, 0.56, r) * (1.0 - smoothstep(0.84, 0.99, r));
-		// Crisp rim-hugging shoulder star glint on left (scrap) or right (cog) upper rim.
-		vec2 g_dir = normalize(vec2(cog < 0.5 ? -1.0 : 1.0, 0.78));
-		vec2 g_at = g_dir * (0.56 + 0.08 * u);
-		vec2 q = abs(turn(p - g_at, (cog < 0.5 ? -0.32 : 0.32)));
-		float gr = length(q);
-		float star = (1.0 - smoothstep(0.12, 0.28, min(q.x + 3.4 * q.y, 1.04 * q.y + 3.1 * q.x)));
-		float core = 1.0 - smoothstep(0.04, 0.16, gr);
-		float pop = 1.0 - smoothstep(0.28, 1.0, u);
-		col = mix(enamel * 1.35, shine * 2.55, max(crest, max(core, star)) * finish.w);
-		float ring_a = max(ring * 0.92, halo) * pop;
-		float star_a = max(core, star) * (1.0 - smoothstep(0.18, 0.88, u));
-		alpha *= max(ring_a, star_a);
+		vec2 q = abs(p);
+		float d = min(q.x + 3.4 * q.y, 1.04 * q.y + 3.1 * q.x);
+		float r = length(q);
+		float star = 1.0 - smoothstep(0.68, 0.96, d);
+		float catch_ring = 1.0 - smoothstep(0.03, 0.11, abs(r - 0.30 - piece.z * 0.48));
+		float core = 1.0 - smoothstep(0.20, 0.46, r);
+		col = mix(enamel * 1.15, shine * 2.1, max(core, star) * finish.w);
+		alpha *= max(max(core, star), catch_ring * 0.95) * (1.0 - smoothstep(0.38, 1.0, piece.z));
 	}
 	ALBEDO = col;
 	float lens = smoothstep(1.35, 4.2, -particle_view.z);

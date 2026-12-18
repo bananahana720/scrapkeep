@@ -83,13 +83,13 @@ const WINK_DELAY := 60.0 / 129.0
 
 const WORD_POOL := 4
 const WORD_LIFE := 0.9
-const HIT_WORD_LIFE := 0.17
+const HIT_WORD_LIFE := 0.21
 const WORD_SLAM := 0.06
 const WORD_GAP := 0.4
 const WORD_HEIGHT := 3.2
 const WORD_FIT := 0.9
-const CROWD_WORD_FIT := 0.14
-const CROWD_WORD_POP := 1.12
+const CROWD_WORD_FIT := 0.19
+const CROWD_WORD_POP := 1.22
 const CROWD_BALL_MARGIN := 1.4
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8

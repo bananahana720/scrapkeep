@@ -64,21 +64,21 @@ void fragment() {
 		float r = length(p);
 		// Concentrated white-hot starburst core with chunky cardinal & diagonal
 		// lobes (reads clearly at rolling speed instead of thin pale needles).
-		float cardinal = min(q.x * 1.18 + 2.35 * q.y, q.y * 1.15 + 2.15 * q.x);
-		float diagonal = min(bevel.x * 1.25 + 2.85 * bevel.y, bevel.y * 1.25 + 2.85 * bevel.x);
-		float disc = 1.48 * r;
+		float cardinal = min(q.x * 1.16 + 2.30 * q.y, q.y * 1.12 + 2.10 * q.x);
+		float diagonal = min(bevel.x * 1.22 + 2.75 * bevel.y, bevel.y * 1.22 + 2.75 * bevel.x);
+		float disc = 1.42 * r;
 		float d = min(disc, min(cardinal, diagonal));
 		if (d > 1.0) { discard; }
-		float inner = 1.0 - smoothstep(0.38, 0.64, d);
-		float flare = 1.0 - smoothstep(0.60, 0.86, d);
-		// Electric cyan-ice corona + incandescent white core separates instantly
+		float inner = 1.0 - smoothstep(0.42, 0.70, d);
+		float flare = 1.0 - smoothstep(0.64, 0.88, d);
+		// Electric cyan-ice corona + incandescent white-blue weld core separates instantly
 		// from warm orange-red sandstone and orange hatched ground attack strips.
-		vec3 corona = mix(vec3(0.14, 1.55, 2.75), tint.rgb * 1.4, 0.22);
-		vec3 rim_hot = mix(corona, vec3(2.2, 4.2, 5.2), heat * 0.78);
-		vec3 weld = mix(vec3(1.1, 2.2, 3.0), vec3(5.8, 6.0, 6.4), heat);
+		vec3 corona = mix(vec3(0.14, 1.65, 2.95), tint.rgb * 1.4, 0.18);
+		vec3 rim_hot = mix(corona, vec3(2.4, 4.5, 5.6), heat * 0.82);
+		vec3 weld = mix(vec3(1.5, 2.8, 3.8), vec3(7.4, 7.6, 8.2), heat);
 		body = mix(corona, rim_hot, flare);
 		body = mix(body, weld, inner);
-		ink = smoothstep(0.85, 0.96, d);
+		ink = smoothstep(0.84, 0.95, d);
 	} else if (mode == 0) {
 		float across = abs(UV.x * 2.0 - 1.0);
 		float along = abs(UV.y * 2.0 - 1.0);

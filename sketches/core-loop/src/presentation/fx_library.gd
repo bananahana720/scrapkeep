@@ -188,13 +188,13 @@ void fragment() {
 	// sit inside the sunlit 3D canyon instead of reading as pasted 2D stickers.
 	float ink_w = max(rim_w * 0.90, aa * 2.6);
 	float e_ink = 1.0 - smoothstep(ink_w * 0.35, ink_w, band);
-	col = mix(col, edge_ink, e_ink * 0.06);
+	col = mix(col, edge_ink, e_ink * 0.14);
 	ALBEDO = col;
-	float soft_edge = smoothstep(0.0, max(rim_w * 2.15, aa * 3.5), band);
-	float life_fade = smoothstep(1.0, 0.20, v_life);
+	float soft_edge = smoothstep(0.0, max(rim_w * 1.45, aa * 3.0), band);
+	float life_fade = smoothstep(1.0, 0.22, v_life);
 	float solid_a = soft_edge * smoothstep(0.0, 0.16, COLOR.a) * life_fade;
-	float base_a = clamp(tint.a, 0.34, 0.54);
-	ALPHA = clamp(base_a * solid_a, 0.0, 0.58) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	float base_a = clamp(tint.a, 0.48, 0.72);
+	ALPHA = clamp(base_a * solid_a, 0.0, 0.76) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
