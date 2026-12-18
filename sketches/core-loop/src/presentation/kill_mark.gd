@@ -135,34 +135,35 @@ vec4 fusion(vec2 p) {
 		edge = mix(0.55, 0.98, pow(lobe, 1.2));
 		inner = 0.5;
 	}
-	if (r > edge) {
+	if (r > edge || r < edge * inner) {
 		return vec4(0.0);
 	}
-	vec3 body = mix(tint.rgb, accent.rgb, step(r, edge * inner));
-	body = mix(body, LEDGER, step(r, edge * 0.22));
-	float dots = halftone(p, 8.0) * step(edge * inner, r) * step(r, edge - 0.12);
-	body = mix(body, accent.rgb, dots * 0.4);
-	float seam = step(abs(r - edge * inner), 0.045);
-	body = mix(body, INK, seam);
-	body = mix(body, vec3(1.0), clamp(heat, 0.0, 1.0));
-	return vec4(mix(body, INK, step(edge - 0.11, r)), 1.0);
+	float band = (r - edge * inner) / max(0.001, edge * (1.0 - inner));
+	vec3 body = mix(accent.rgb * 1.12, tint.rgb * 1.18, smoothstep(0.18, 0.62, band));
+	float dots = halftone(p, 8.0) * smoothstep(0.28, 0.46, band) * step(band, 0.82);
+	body = mix(body, LEDGER, dots * 0.34);
+	float inner_rim = 1.0 - smoothstep(0.0, 0.14, band);
+	float outer_ink = smoothstep(0.82, 0.96, band);
+	body = mix(body, vec3(1.0), clamp(heat * 0.85 + inner_rim * 0.55, 0.0, 1.0));
+	float seal_alpha = max(max(inner_rim * 0.92, outer_ink * 0.96), smoothstep(0.08, 0.24, band) * 0.72);
+	return vec4(mix(body, INK, outer_ink), seal_alpha);
 }
 
 vec4 shockwave(vec2 p) {
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float front = mix(0.35, 0.94, progress);
-	float band = mix(0.22, 0.09, progress);
+	float front = mix(0.38, 0.95, progress);
+	float band = mix(0.13, 0.055, progress);
 	float rays = 0.5 + 0.5 * cos(16.0 * a);
-	float outer = front + band * (0.55 + 0.45 * pow(rays, 2.0));
-	float inner = max(0.05, front - band * 0.75);
+	float outer = front + band * (0.52 + 0.48 * pow(rays, 2.2));
+	float inner = max(0.08, front - band * 0.68);
 	if (r > outer || r < inner) {
 		return vec4(0.0);
 	}
-	vec3 body = mix(tint.rgb, accent.rgb, step(r, front));
-	body = mix(body, vec3(1.0), clamp(heat, 0.0, 1.0));
-	float keyline = step(outer - 0.06, r) + step(r, inner + 0.05);
-	return vec4(mix(body, INK, clamp(keyline, 0.0, 1.0)), 1.0);
+	vec3 body = mix(accent.rgb, tint.rgb * 1.24, smoothstep(inner, outer, r));
+	body = mix(body, vec3(1.0), clamp(heat * 0.85, 0.0, 1.0));
+	float keyline = step(outer - 0.045, r) + step(r, inner + 0.032);
+	return vec4(mix(body, INK, clamp(keyline, 0.0, 1.0)), 0.92);
 }
 
 void fragment() {
@@ -179,7 +180,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = c.rgb;
-	ALPHA = mode == 1 ? alpha : alpha * horde_coverage(stamp_view, horde_ball_view);
+	ALPHA = (mode == 1 ? alpha : alpha * horde_coverage(stamp_view, horde_ball_view)) * c.a;
 }
 """
 
