@@ -86,21 +86,21 @@ float mark = p.y + 1.61 * (floor_tile.r - 0.48) + 0.49 * (silt.g - 0.45);
 float seep = (1.0 - smoothstep(-1.7, 1.34, mark)) * v_scarp;
 stone *= mix(vec3(1.0), vec3(0.34, 0.48, 0.58), seep);
 stone += vec3(0.24, 0.17, 0.072) * v_scarp * chips * (1.0 - smoothstep(0.08, 0.47, abs(mark - 0.54)));
-vec3 distant = mix(vec3(0.545, 0.31, 0.21), vec3(0.35, 0.18, 0.16), bank);
+vec3 distant = mix(vec3(0.545, 0.283, 0.159), vec3(0.347, 0.125, 0.086), bank);
 vec3 tint = mix(color_map.rgb, sqrt(color_map.rgb), bank * 0.57);
-float sunward = smoothstep(0.04, 0.88, dot(face, vec3(-0.54, 0.66, -0.52)));
-// Soften distant atmospheric contrast so foreground slopes stay crisp against far banks.
-float air_fade = smoothstep(105.0, 340.0, v_vertex_xz_dist) * 0.38;
-vec3 air_tint = mix(vec3(0.42, 0.50, 0.58), vec3(0.76, 0.58, 0.44), sunward * 0.55);
+float sunward = smoothstep(0.0, 0.90, dot(face, vec3(-0.54, 0.66, -0.52)));
+// Keep rich desert ochre/terracotta contrast; apply only gentle warm-haze distance softening.
+float air_fade = smoothstep(190.0, 500.0, v_vertex_xz_dist) * 0.12;
+vec3 air_tint = mix(vec3(0.58, 0.48, 0.44), vec3(0.82, 0.60, 0.42), sunward * 0.65);
 vec3 base_alb = mix(distant, stone, 0.49 + 0.51 * detail) * tint * mix(vec3(1.0), macrov, 0.60);
-base_alb *= mix(vec3(0.74, 0.78, 0.88), vec3(1.10, 1.04, 0.96), sunward);
+base_alb *= mix(vec3(0.92, 0.88, 0.86), vec3(1.12, 1.05, 0.97), sunward);
 ALBEDO = mix(base_alb, air_tint, air_fade);
-EMISSION = stone * vec3(0.28, 0.175, 0.088) * sunward * (0.55 + 0.45 * bare) * (1.0 - air_fade * 0.7)
-		+ air_tint * air_fade * 0.22;
-ROUGHNESS = mix(0.90, 0.68 + 0.17 * chip, bare) - 0.31 * seep;
+EMISSION = stone * vec3(0.30, 0.19, 0.095) * sunward * (0.55 + 0.45 * bare)
+		+ air_tint * air_fade * 0.12;
+ROUGHNESS = mix(0.89, 0.68 + 0.17 * chip, bare) - 0.31 * seep;
 SPECULAR = 0.27;
-AO = clamp(1.0 - (0.44 * cleft + 0.32 * cuts + 0.26 * step_edge * bank) * bare, 0.40, 1.0);
-AO_LIGHT_AFFECT = 0.46;
+AO = clamp(1.0 - (0.42 * cleft + 0.30 * cuts + 0.22 * step_edge * bank) * bare, 0.42, 1.0);
+AO_LIGHT_AFFECT = 0.42;
 
 // Tilt only the lighting normal across each shelf. Leave the profile and
 // the ball's contact points on the same unmodified height field.

@@ -78,25 +78,25 @@ void fragment() {
 		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
 	}
 	float key = smoothstep(0.08, 0.82, dot(face, vec3(-0.54, 0.66, -0.52)));
-	float bounce = (1.0 - smoothstep(0.0, 9.5, p.y - wet_level_m)) * (1.0 - sunward);
-	// Strong cool shelter under arches/overhangs while preserving carved strata legibility.
-	vec3 shade_tint = mix(vec3(0.38, 0.44, 0.54), vec3(0.26, 0.33, 0.44), overhang);
-	stone *= mix(shade_tint, vec3(1.24, 1.14, 0.99), sunward);
-	stone *= (0.48 + 0.60 * COLOR.r) * (0.86 + 0.40 * key);
+	float bounce = (1.0 - smoothstep(0.0, 9.0, p.y - wet_level_m)) * (1.0 - sunward);
+	// Preserve warm terracotta bounce inside shadow so carved strata and cracks stay sharp.
+	vec3 shade_tint = mix(vec3(0.58, 0.51, 0.48), vec3(0.46, 0.42, 0.42), overhang);
+	stone *= mix(shade_tint, vec3(1.24, 1.15, 1.02), sunward);
+	stone *= (0.52 + 0.58 * COLOR.r) * (0.94 + 0.32 * key);
 	float range_m = length(CAMERA_POSITION_WORLD - p);
-	float dist_soft = smoothstep(125.0, 420.0, range_m) * 0.36;
-	vec3 far_mist = mix(vec3(0.38, 0.47, 0.56), vec3(0.76, 0.58, 0.44), key * 0.55);
+	float dist_soft = smoothstep(200.0, 560.0, range_m) * 0.12;
+	vec3 far_mist = mix(vec3(0.52, 0.50, 0.49), vec3(0.82, 0.60, 0.42), key * 0.65);
 	stone = mix(stone, far_mist, dist_soft);
-	ALBEDO = mix(stone, stone * vec3(0.24, 0.38, 0.50), wet);
-	// Subtle cool sky-fill in shadow instead of warm self-glow so the arch underside feels sheltered.
-	EMISSION = stone * (vec3(0.018, 0.036, 0.056) * (1.0 - sunward)
-			+ vec3(0.26, 0.16, 0.082) * key * sunward) * (1.0 - wet) * (1.0 - dist_soft * 0.65)
-			+ vec3(0.010, 0.044, 0.058) * bounce
-			+ far_mist * dist_soft * 0.20;
+	ALBEDO = mix(stone, stone * vec3(0.26, 0.39, 0.50), wet);
+	// Warm bounced sandstone light reaches overhangs so shadows stay sculpted, never murky blue-grey.
+	EMISSION = stone * (vec3(0.095, 0.068, 0.044) * (1.0 - sunward * 0.65)
+			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet)
+			+ vec3(0.008, 0.046, 0.058) * bounce
+			+ far_mist * dist_soft * 0.14;
 	SPECULAR = 0.28;
-	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.38, wet);
-	AO = clamp(1.0 - 0.42 * fracture - 0.22 * overhang, 0.38, 1.0);
-	AO_LIGHT_AFFECT = 0.48;
+	ROUGHNESS = mix(0.80 + 0.12 * detail.g, 0.39, wet);
+	AO = clamp(1.0 - 0.38 * fracture, 0.45, 1.0);
+	AO_LIGHT_AFFECT = 0.38;
 	vec3 rise = dip - face * dot(dip, face);
 	float bevel = sin((ledge - 0.035) * TAU) * (0.16 + 0.34 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
