@@ -49,7 +49,7 @@ void vertex() {
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
-		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.18 + 0.68 * u) * finish.y;
+		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.36 + 0.78 * u) * finish.y;
 		pos = facing * (end + vec3(glint, 0.14));
 		piece = vec4(kind, cog, u, finish.z);
 	} else {
@@ -129,11 +129,11 @@ void fragment() {
 		vec2 q = abs(p);
 		float d = min(q.x + 3.4 * q.y, 1.04 * q.y + 3.1 * q.x);
 		float r = length(q);
-		float star = 1.0 - smoothstep(0.68, 0.96, d);
-		float catch_ring = 1.0 - smoothstep(0.03, 0.11, abs(r - 0.30 - piece.z * 0.48));
-		float core = 1.0 - smoothstep(0.20, 0.46, r);
-		col = mix(enamel * 1.15, shine * 2.1, max(core, star) * finish.w);
-		alpha *= max(max(core, star), catch_ring * 0.95) * (1.0 - smoothstep(0.38, 1.0, piece.z));
+		float star = 1.0 - smoothstep(0.62, 0.96, d);
+		float catch_ring = 1.0 - smoothstep(0.035, 0.13, abs(r - 0.28 - piece.z * 0.52));
+		float core = 1.0 - smoothstep(0.22, 0.50, r);
+		col = mix(enamel * 1.40, shine * 2.85, max(core, star) * finish.w);
+		alpha *= max(max(core, star), catch_ring) * (1.0 - smoothstep(0.32, 1.0, piece.z));
 	}
 	ALBEDO = col;
 	float lens = smoothstep(1.35, 4.2, -particle_view.z);

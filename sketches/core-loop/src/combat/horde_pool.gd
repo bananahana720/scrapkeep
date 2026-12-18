@@ -191,7 +191,7 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 		rec.ground = land
 		rec.has_ground = has_ground
 		rec.landed = false
-		rec.color = tint.lerp(Color(0.14, 0.15, 0.19), 0.45)
+		rec.color = tint
 		rec.slot = -1
 		_scatter_shards.append(rec)
 

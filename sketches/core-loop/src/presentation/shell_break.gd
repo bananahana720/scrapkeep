@@ -59,9 +59,8 @@ static func mount(view: MeshInstance3D, index: int, shell: Dictionary, forward: 
 		view.mesh = Metal.cached_mesh("wreck/%s/%s" % [part, paint.to_html()], _build.bind(part, paint))
 	view.name = part
 	# The same sightline cutaway as the living shell protects the rolling ball.
-	# Charred matte gunmetal-slate finish separates dead wreckage instantly from vivid live bots.
 	view.material_override = EnemyModelKit.shared_archetype_material("wreck_shell", {
-		"use_vertex_color": true, "albedo": Color(0.46, 0.44, 0.48), "metallic": 0.08, "roughness": 0.88, "tex_scale": 0.7,
+		"use_vertex_color": true, "metallic": 0.14, "roughness": 0.5, "tex_scale": 0.7,
 	})
 	var side := Vector3.UP.cross(forward)
 	var peel := float(row.side) * float(kit.peel)

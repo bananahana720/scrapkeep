@@ -135,8 +135,8 @@ void fragment() {
 		if (edge > 0.98) { discard; }
 		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
 		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
-		float sheen = pow(light, 6.0);
-		col = enamel * (0.42 + light * 1.55) + vec3(0.75, 0.94, 1.15) * sheen * 1.35;
+		float sheen = pow(light, 5.5);
+		col = enamel * (0.46 + light * 1.65) + vec3(0.85, 0.98, 1.25) * sheen * 1.60;
 		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
 		float cut = step(0.60 + 0.16 * p.x, p.y);
 		col = mix(col, mix(hot, vec3(0.28, 1.75, 2.95), progress), cut);
