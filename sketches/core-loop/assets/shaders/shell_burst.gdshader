@@ -40,7 +40,7 @@ void vertex() {
 		family = 4.0;
 		age = clamp(phase / 0.64, 0.0, 1.0);
 		float open = age * (2.0 - age);
-		float diameter = (2.85 + open * 4.20) * pow(power, 0.55);
+		float diameter = (2.45 + open * 3.55) * pow(power, 0.55);
 		centre -= INV_VIEW_MATRIX[2].xyz * 0.85;
 		centre += (right * card.x + up * card.y * 0.92) * diameter;
 		card = vec2(0.0);
@@ -110,8 +110,8 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	vec3 ink = vec3(0.032, 0.022, 0.029);
-	vec3 hot = mix(vec3(0.94, 0.36, 0.08), vec3(3.2, 2.1, 0.92), heat);
+	vec3 ink = vec3(0.022, 0.028, 0.056);
+	vec3 hot = mix(vec3(0.55, 1.95, 2.85), vec3(4.6, 5.0, 5.4), heat);
 	vec3 color;
 	float alpha = fade;
 	if (family > 5.5) {
@@ -122,8 +122,8 @@ void fragment() {
 		float rays = 0.72 + 0.28 * pow(abs(cos(a * 7.0 + age * 1.4)), 2.0);
 		float edge_zero = smoothstep(0.90, 0.40, r);
 		float glow = pow(1.0 - r, 2.4) * rays * edge_zero;
-		vec3 tint_c = form == 0 ? vec3(3.8, 1.25, 0.20) : accent.rgb * 3.2;
-		color = mix(tint_c, hot * 1.45, pow(1.0 - r, 3.0));
+		vec3 tint_c = form == 0 ? vec3(0.22, 1.95, 3.35) : accent.rgb * 3.2;
+		color = mix(tint_c, hot * 1.35, pow(1.0 - r, 3.0));
 		alpha *= glow * 0.48 * rim_coverage(particle_view, horde_ball_view, max(horde_sight_ball.w, 1.15));
 	} else if (family > 4.5) {
 		discard;
@@ -137,9 +137,10 @@ void fragment() {
 		float hole = mix(-0.34, 0.90, smoothstep(0.32, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.022, 0.015, 0.028);
-		vec3 copper = form == 0 ? vec3(1.98, 0.34, 0.03) : accent.rgb * 1.88;
-		// Crisp bold dark-core / bright-rim starburst with a sharp outer dark ink stroke.
+		vec3 soot = vec3(0.018, 0.024, 0.050);
+		vec3 copper = form == 0 ? vec3(0.18, 1.75, 3.15) : accent.rgb * 1.88;
+		// Crisp dark-indigo core / electric cyan-white rim separates instantaneously
+		// from orange hazard strips and warm sandstone cliffs.
 		color = mix(soot, copper, smoothstep(0.42, 0.56, k));
 		color = mix(color, hot, smoothstep(0.64, 0.76, k));
 		color = mix(color, copper, smoothstep(0.80, 0.85, k));
@@ -175,7 +176,7 @@ void fragment() {
 		float width = min(1.0 - p.y, (p.y + 1.0) * 2.7);
 		float edge = abs(p.x) / max(width, 0.001);
 		if (edge > 0.68) { discard; }
-		color = mix(hot, vec3(1.45, 0.32, 0.04), smoothstep(0.13, 0.36, edge));
+		color = mix(hot, vec3(0.16, 1.65, 2.95), smoothstep(0.13, 0.36, edge));
 		color = mix(color, ink, smoothstep(0.44, 0.60, edge));
 	} else {
 		float d = max(max(abs(p.x), abs(p.y)), abs(p.x + p.y) * 0.71);

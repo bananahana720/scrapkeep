@@ -69,14 +69,16 @@ void fragment() {
 		float disc = 1.48 * r;
 		float d = min(disc, min(cardinal, diagonal));
 		if (d > 1.0) { discard; }
-		float inner = 1.0 - smoothstep(0.32, 0.62, d);
-		float flare = 1.0 - smoothstep(0.58, 0.85, d);
-		vec3 corona = mix(vec3(1.85, 0.38, 0.04), tint.rgb * 1.9, 0.42);
-		vec3 rim_hot = mix(corona, vec3(3.1, 1.85, 0.55), heat * 0.78);
-		vec3 weld = mix(tint.rgb * 1.35, vec3(6.2, 5.5, 4.2), heat);
+		float inner = 1.0 - smoothstep(0.38, 0.64, d);
+		float flare = 1.0 - smoothstep(0.60, 0.86, d);
+		// Electric cyan-ice corona + incandescent white core separates instantly
+		// from warm orange-red sandstone and orange hatched ground attack strips.
+		vec3 corona = mix(vec3(0.14, 1.55, 2.75), tint.rgb * 1.4, 0.22);
+		vec3 rim_hot = mix(corona, vec3(2.2, 4.2, 5.2), heat * 0.78);
+		vec3 weld = mix(vec3(1.1, 2.2, 3.0), vec3(5.8, 6.0, 6.4), heat);
 		body = mix(corona, rim_hot, flare);
 		body = mix(body, weld, inner);
-		ink = smoothstep(0.84, 0.96, d);
+		ink = smoothstep(0.85, 0.96, d);
 	} else if (mode == 0) {
 		float across = abs(UV.x * 2.0 - 1.0);
 		float along = abs(UV.y * 2.0 - 1.0);
