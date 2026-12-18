@@ -134,7 +134,7 @@ static func is_fodder_word(id: String) -> bool:
 	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
 const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "beat": 0.39, "fused": 0.22}
-const HULL_CLEARANCE := 2.45
+const HULL_CLEARANCE := 3.15
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
 const SMASH_WORD_MPS := [22.0, 12.0]
@@ -1719,9 +1719,9 @@ uniform vec4 rim : source_color = vec4(1.0, 0.62, 0.24, 1.0);
 uniform vec4 pilot : source_color = vec4(1.0);
 uniform float heat = 0.0;
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
-	vec3 hot = mix(rim.rgb, vec3(1.0, 0.97, 0.9), f * f);
-	ALBEDO = mix(hot, pilot.rgb, 0.25 * (1.0 - f)) * (f * 2.2 + 0.08) * heat;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.65);
+	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f);
+	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * 2.45 + 0.06) * heat;
 }
 """
 
