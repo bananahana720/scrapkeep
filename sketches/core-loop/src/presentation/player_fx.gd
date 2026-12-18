@@ -34,29 +34,29 @@ const RENDER_PRIORITY := -4
 const MIGHT_TIERS := ["small", "rising", "grown", "mighty"]
 
 const WORDS := {
-	"smash": {"text": "KLANG", "size": 0.9},
-	"slam": {"text": "WHUMP", "size": 0.9},
-	"landing": {"text": "KRUNCH", "size": 0.7},
-	"launch": {"text": "FWOOSH", "size": 0.8},
-	"rocket": {"text": "KA-BOOM", "size": 1.0},
-	"vault": {"text": "BOING", "size": 0.7},
-	"ignite": {"text": "VRAAAM", "size": 0.85},
-	"heft_up": {"text": "KACHUNK", "size": 1.0},
-	"fused": {"text": "FUSED", "size": 1.0},
-	"ultimate": {"text": "KRA-KOOM", "size": 1.3},
-	"paid": {"text": "SHORT", "size": 0.9},
-	"wham": {"text": "WHAM", "size": 1.0},
-	"strike": {"text": "STRIKE", "size": 1.1},
-	"beat": {"text": "BWAP", "size": 0.64},
-	"redline": {"text": "KA-BLAM", "size": 1.2},
+	"smash": {"text": "KLANG", "size": 0.68},
+	"slam": {"text": "WHUMP", "size": 0.56},
+	"landing": {"text": "KRUNCH", "size": 0.52},
+	"launch": {"text": "FWOOSH", "size": 0.56},
+	"rocket": {"text": "KA-BOOM", "size": 0.72},
+	"vault": {"text": "BOING", "size": 0.52},
+	"ignite": {"text": "VRAAAM", "size": 0.60},
+	"heft_up": {"text": "KACHUNK", "size": 0.72},
+	"fused": {"text": "FUSED", "size": 0.60},
+	"ultimate": {"text": "KRA-KOOM", "size": 0.92},
+	"paid": {"text": "SHORT", "size": 0.62},
+	"wham": {"text": "WHAM", "size": 0.72},
+	"strike": {"text": "STRIKE", "size": 0.78},
+	"beat": {"text": "BWAP", "size": 0.44},
+	"redline": {"text": "KA-BLAM", "size": 0.85},
 }
 const ONBEAT_GROW := 1.4
-const READ_SIZE := 0.8
+const READ_SIZE := 0.46
 const STACK_LOW := 1.8
 const STACK_TOP := 3.8
 const STACK_HALF := 1.8
 const WORD_FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
-const WORD_SCREEN := 0.075
+const WORD_SCREEN := 0.042
 const WORD_SAFE := Vector2(0.78, 0.7)
 const LAUNCH_KINDS := ["ram", "slam"]
 const CONTACT_KINDS := ["ram", "slam", "stomp"]
@@ -134,7 +134,7 @@ static func is_fodder_word(id: String) -> bool:
 	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
 const HULL_WORDS := {"slam": 0.39, "strike": 0.39, "beat": 0.39, "fused": 0.22}
-const HULL_CLEARANCE := 1.65
+const HULL_CLEARANCE := 2.45
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
 const SMASH_WORD_MPS := [22.0, 12.0]
@@ -660,7 +660,7 @@ static func word_label(font: Font = null) -> Label3D:
 	label.double_sided = true
 	label.shaded = false
 	label.font_size = 96
-	label.outline_size = 30
+	label.outline_size = 22
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.outline_modulate = INK
 	label.pixel_size = 0.01
@@ -1176,9 +1176,9 @@ func _draw_word(slot: Dictionary) -> void:
 	var alpha := 1.0
 	var hull_word := HULL_WORDS.has(slot["id"])
 	if hull_word:
-		alpha = 1.0 - smoothstep(0.48, 1.0, slot["t"])
+		alpha = 0.92 * (1.0 - smoothstep(0.42, 1.0, slot["t"]))
 		if not reduced_motion:
-			scale = 1.0 - 0.45 * smoothstep(0.12, 1.0, slot["t"])
+			scale = 1.0 - 0.38 * smoothstep(0.12, 1.0, slot["t"])
 	elif not reduced_motion:
 		if t < WORD_STAMP_S * 0.5:
 			scale = lerpf(1.7, 0.9, t / (WORD_STAMP_S * 0.5))
