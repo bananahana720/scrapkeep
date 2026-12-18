@@ -4,17 +4,17 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 
 enum { IRON, RUBBER, OXIDE, OCHRE, BRASS, BONE, STEEL, GLASS, RIM, TEAL, LENS }
 const FINISHES := [
-	{ "dye": Color("445781"), "rough": 0.28, "metal": 0.58, "rim": 0.52 },
-	{ "dye": Color("100e1c"), "rough": 0.91, "metal": 0.0 },
-	{ "dye": Color("fb4d23"), "rough": 0.24, "metal": 0.11, "rim": 0.34 },
-	{ "dye": Color("ffa320"), "rough": 0.27, "metal": 0.16, "rim": 0.38 },
-	{ "dye": Color("ffc457"), "rough": 0.18, "metal": 0.78, "rim": 0.94, "gain": 3.2 },
-	{ "dye": Color("fff2c8"), "rough": 0.61, "metal": 0.0, "gain": 1.7 },
-	{ "dye": Color("bce6ff"), "rough": 0.2, "metal": 0.71, "rim": 1.0, "gain": 2.4 },
-	{ "dye": Color("ff5614"), "rough": 0.2, "metal": 0.0, "gain": 5.0 },
-	{ "dye": Color("ecd7a3"), "rough": 0.29, "metal": 0.36 },
-	{ "dye": Color("19dfd7"), "rough": 0.24, "metal": 0.13, "rim": 0.46 },
-	{ "dye": Color("59ffff"), "rough": 0.19, "metal": 0.0, "gain": 4.5 },
+	{ "dye": Color("3a4a6e"), "rough": 0.62, "metal": 0.42, "rim": 0.28 },
+	{ "dye": Color("100e1c"), "rough": 0.94, "metal": 0.0 },
+	{ "dye": Color("fb4d23"), "rough": 0.52, "metal": 0.06, "rim": 0.24 },
+	{ "dye": Color("ffa320"), "rough": 0.46, "metal": 0.10, "rim": 0.28 },
+	{ "dye": Color("ffc457"), "rough": 0.14, "metal": 0.90, "rim": 1.0, "gain": 3.2 },
+	{ "dye": Color("fff2c8"), "rough": 0.20, "metal": 0.0, "rim": 0.44, "gain": 1.7 },
+	{ "dye": Color("bce6ff"), "rough": 0.22, "metal": 0.84, "rim": 1.0, "gain": 2.4 },
+	{ "dye": Color("ff5614"), "rough": 0.14, "metal": 0.0, "gain": 5.0 },
+	{ "dye": Color("ecd7a3"), "rough": 0.30, "metal": 0.48 },
+	{ "dye": Color("19dfd7"), "rough": 0.48, "metal": 0.08, "rim": 0.28 },
+	{ "dye": Color("59ffff"), "rough": 0.14, "metal": 0.0, "gain": 4.5 },
 ]
 
 var _points := PackedVector3Array()

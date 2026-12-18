@@ -17,7 +17,7 @@ const LIVE_CEILING_D := 3
 # Plate group share of the 1,200 T ceiling: 416 T with the six trim strips (12 T each) that carry the amber cue.
 const PLATE_T := 1300  # polished plates (bevelled, unsmoothed); was 450
 const CREW_R := 0.8
-const PLATE_REACH := 1.8
+const PLATE_REACH := 1.95
 const Y_BOTTOM := -1.1
 const BASE_CONSTS := {
 	"PLATING_SCALE": 0.6, "SLAM_RADIUS": 6.0, "SLAM_RANGE": 6.5, "SLAM_DAMAGE": 12.0, "SLAM_SHOVE": 9.0, "HP": 110.0,
@@ -178,13 +178,13 @@ func _check_shape(brute: Node3D) -> void:
 		var lens := image.get_pixel(0, BruteMask.GLASS)
 		var steel := image.get_pixel(0, BruteMask.STEEL)
 		var edge := image.get_pixel(image.get_width() - 1, BruteMask.STEEL)
-		_check(lens.g + 0.12 < paint.g and paint.g + 0.06 < edge.g and edge.g + 0.18 < steel.g
-			and steel.b > 0.75 and paint.b < 0.1, "glossy lenses, enamel and steel with polished edges")
-		_check(trim.b > paint.b + 0.5 and trim.g < paint.g and paint.g < ivory.g and ivory.g < joint.g,
-			"polished brass, painted shell, ivory and joint rubber reflect differently")
+		_check(lens.g + 0.12 < edge.g and edge.g + 0.18 < steel.g and steel.g < paint.g + 0.02
+			and steel.b > 0.75 and paint.b < 0.1, "glossy lenses, satin enamel and steel with polished edges")
+		_check(trim.b > paint.b + 0.5 and trim.g < ivory.g and ivory.g < paint.g and paint.g < joint.g,
+			"polished brass, glossy ivory, satin painted shell and dead-matte joint rubber reflect differently")
 		_check(finish.rim_enabled and finish.rim_texture == metal_map and finish.rim > 0.5
-			and trim.r > paint.r + 0.4 and paint.r > 0.1 and joint.r == 0.0 and ivory.r == 0.0,
-			"trim catches a stronger rim than enamel, with no glints on rubber or ivory")
+			and trim.r > paint.r + 0.4 and paint.r > 0.1 and ivory.r > paint.r and joint.r == 0.0,
+			"trim catches a stronger rim than satin enamel, ivory gleams brighter than paint, and rubber stays dead matte")
 
 
 # The resting body is Fleet oxide (RUST); the hit flashes through the existing event

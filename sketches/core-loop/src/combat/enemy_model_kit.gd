@@ -63,6 +63,7 @@ uniform bool mask_reaction = false;
 %s
 uniform bool use_painted_tex = true;
 uniform bool use_uv_atlas = false;
+uniform bool use_finish_rows = false;
 uniform sampler2D finish_rows : hint_default_white, filter_nearest;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform float tex_scale = 0.5;
@@ -100,14 +101,19 @@ void fragment() {
 		ivec2 at = clamp(ivec2(UV * vec2(size)), ivec2(0), size - ivec2(1));
 		col *= texelFetch(painted_tex, at, 0).rgb;
 		finish = texture(finish_rows, UV).gb;
-	} else if (use_painted_tex) {
-		vec3 w = abs(normalize(v_local_nrm));
-		w = w / max(w.x + w.y + w.z, 0.0001);
-		vec3 p = v_local_pos * tex_scale;
-		float sx = texture(painted_tex, p.yz).r;
-		float sy = texture(painted_tex, p.xz).r;
-		float sz = texture(painted_tex, p.xy).r;
-		col *= (sx * w.x + sy * w.y + sz * w.z);
+	} else {
+		if (use_finish_rows) {
+			finish = texture(finish_rows, UV).gb;
+		}
+		if (use_painted_tex) {
+			vec3 w = abs(normalize(v_local_nrm));
+			w = w / max(w.x + w.y + w.z, 0.0001);
+			vec3 p = v_local_pos * tex_scale;
+			float sx = texture(painted_tex, p.yz).r;
+			float sy = texture(painted_tex, p.xz).r;
+			float sz = texture(painted_tex, p.xy).r;
+			col *= (sx * w.x + sy * w.y + sz * w.z);
+		}
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
@@ -242,6 +248,10 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	mat.set_shader_parameter("mask_reaction", bool(opts.get("mask_reaction", false)))
 	mat.set_shader_parameter("loose_scrap", bool(opts.get("loose_scrap", false)))
 	mat.set_shader_parameter("use_painted_tex", bool(opts.get("use_painted_tex", true)))
+	var has_finish_rows := bool(opts.get("use_finish_rows", false))
+	mat.set_shader_parameter("use_finish_rows", has_finish_rows)
+	if has_finish_rows and opts.has("finish_rows"):
+		mat.set_shader_parameter("finish_rows", opts["finish_rows"])
 	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
 	mat.set_shader_parameter("mat_roughness", float(opts.get("roughness", 0.8)))

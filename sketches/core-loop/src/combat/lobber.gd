@@ -127,7 +127,13 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_cart.add_child(_barrel)
 	_barrel_rest = _barrel.transform
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
-	_muzzle_material = Palette.solid(Palette.HAZARD, 0.2)
+	_muzzle_material = Palette.solid(Color("ffe6a8"), 0.2)
+	_muzzle_material.emission = Palette.HAZARD
+	_muzzle_material.roughness = 0.14
+	_muzzle_material.metallic_specular = 0.85
+	_muzzle_material.rim_enabled = true
+	_muzzle_material.rim = 1.0
+	_muzzle_material.rim_tint = 0.85
 	EnemyModelKit.fade_at_lens(_muzzle_material, LENS_CLEARANCE)
 	_muzzle = MeshInstance3D.new()
 	_muzzle.name = "LobberBulb"
@@ -160,13 +166,12 @@ static func _parts() -> Dictionary:
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
 	var bulb := scene.find_child("LobberBulb*", true, false) as MeshInstance3D
-	var arrays := bulb.mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for index in vertices.size():
-		vertices[index] *= 0.61
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	var shot := ArrayMesh.new()
-	shot.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var bulb_radius := maxf(0.32, bulb.mesh.get_aabb().size.x * 0.5 * 0.61)
+	var shot := SphereMesh.new()
+	shot.radius = bulb_radius
+	shot.height = bulb_radius * 2.0
+	shot.radial_segments = 24
+	shot.rings = 12
 	var gradient := []
 	for index in 32:
 		gradient.append(Color.WHITE * (index / 31.0))

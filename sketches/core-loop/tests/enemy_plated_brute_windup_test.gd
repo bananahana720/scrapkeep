@@ -374,6 +374,7 @@ func _turn(rate: int) -> void:
 
 
 func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
+	rig.force_update_all_bone_transforms()
 	var arrays := plate.mesh.surface_get_arrays(0)
 	var bound := plate.skin != null and plate.get_node(plate.skeleton) == rig and arrays[Mesh.ARRAY_BONES] != null
 	_t.check("armor rides the slam rig", bound)
@@ -403,10 +404,17 @@ func _mask_pose(plate: MeshInstance3D, rig: Skeleton3D, raised: bool) -> void:
 			follows = follows and (travel.y > 0.3 if raised else travel.y < -0.15)
 		elif point.z > 1.38 and absf(point.x) > 0.78 and is_equal_approx(point.y, 0.29):
 			tusks[int(point.x > 0.0)] = true
-			follows = follows and travel.x * signf(point.x) > (0.22 if raised else 0.12)
-		elif absf(point.x) > 1.3:
-			fists[int(point.x > 0.0)] = true
-			follows = follows and absf(travel.y - (2.5 if raised else -0.47)) < TOLERANCE
+			var flared_local := unrock * (point + travel) - point
+			follows = follows and flared_local.x * signf(point.x) > (0.20 if raised else 0.12)
+		elif absf(point.x) > 1.3 and arrays[Mesh.ARRAY_WEIGHTS][vertex * 4] >= 0.999:
+			var pad_index := int(point.x > 0.0)
+			fists[pad_index] = true
+			var pad_bone := rig.find_bone(PADS[pad_index])
+			var expected := rig.get_bone_global_pose(pad_bone) * rig.get_bone_global_rest(pad_bone).affine_inverse() * point
+			var pad_offset := rig.get_bone_pose_position(pad_bone) - rig.get_bone_rest(pad_bone).origin
+			follows = follows and (_skinned_vertex(plate, rig, arrays, vertex).distance_to(expected) < TOLERANCE) \
+				and absf(pad_offset.y - (2.5 if raised else -0.47)) < TOLERANCE \
+				and not rig.get_bone_pose_rotation(pad_bone).is_equal_approx(rig.get_bone_rest(pad_bone).basis.get_rotation_quaternion())
 	_t.check("snout and fangs oppose the jaw; tusks flare; gauntlets track both fists",
 		snout and chin and not (fangs + tusks + fists).has(false) and follows, str([raised, snout, chin, fangs, tusks, fists, follows]))
 

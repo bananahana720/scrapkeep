@@ -11,6 +11,25 @@ const PAINT := {
 }
 
 
+static func finish_rows() -> ImageTexture:
+	var count := EDGE + 1
+	var image := Image.create_empty(1, count, false, Image.FORMAT_RGBA8)
+	for index in count:
+		var rough := 0.48
+		var metal := 0.08
+		if index < FINISHES.size():
+			rough = float(FINISHES[index].rough)
+			metal = float(FINISHES[index].metal)
+		elif index == BLUE:
+			rough = 0.46
+			metal = 0.10
+		elif index == EDGE:
+			rough = 0.34
+			metal = 0.24
+		image.set_pixel(0, index, Color(0.0, rough, metal, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
 static func parts(steel: ShaderMaterial) -> Array:
 	var ears: ArrayMesh = new()._dishes()
 	var claws: ArrayMesh = new()._claws()
