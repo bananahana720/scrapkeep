@@ -34,10 +34,13 @@ func _init(pivot: Node3D, lips: Array[Node3D]) -> void:
 		_rows.append(teeth)
 		for index in 7:
 			var arc := (index - 3) * PI / 7.0
+			var dist_from_mid := absi(index - 3)
+			var h_scale := 1.58 if dist_from_mid == 0 else (1.26 if dist_from_mid == 1 else (0.98 if dist_from_mid == 2 else 0.78))
+			var w_scale := 1.28 if dist_from_mid == 0 else (1.08 if dist_from_mid == 1 else (0.96 if dist_from_mid == 2 else 0.86))
+			var inward := 0.20 if dist_from_mid == 0 else (0.14 if dist_from_mid == 1 else 0.08)
 			var point := Vector3(1.215 * sin(arc), 0.09, side * 1.965 * cos(arc))
-			var aim := Basis(Vector3.UP, atan2(sin(arc) * 1.965, side * cos(arc) * 1.215))
-			var size := Vector3(1.0, 1.18 if index % 2 == 0 else 0.9, 1.0)
-			teeth.multimesh.set_instance_transform(index, Transform3D(aim.scaled_local(size), point))
+			var aim := Basis(Vector3.UP, atan2(sin(arc) * 1.965, side * cos(arc) * 1.215)) * Basis(Vector3.RIGHT, -inward)
+			teeth.multimesh.set_instance_transform(index, Transform3D(aim.scaled_local(Vector3(w_scale, h_scale, w_scale)), point))
 	set_load(0.0)
 
 
@@ -63,6 +66,10 @@ static func _anvil() -> ArrayMesh:
 		var hub := Vector3(1.47 * side, 0.22, 0.0)
 		surface.set_color(Color(Paint.CHARCOAL.srgb_to_linear(), 0.0))
 		Geo.add_bevel_box(surface, hub - Vector3.UP * 0.18, Vector3(0.78, 0.24, 1.48), 0.08)
+		Geo.add_bevel_box(surface, Vector3(0.78 * side, 0.04, 1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03,
+			Transform3D(Basis(Vector3.UP, -0.58), Vector3.ZERO))
+		Geo.add_bevel_box(surface, Vector3(0.78 * side, 0.04, -1.18 * side), Vector3(0.68, 0.11, 1.02), 0.03,
+			Transform3D(Basis(Vector3.UP, 0.58), Vector3.ZERO))
 		surface.set_color(Color(Color("687c8e").srgb_to_linear(), 0.0))
 		Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.36, 0.36, 0.62, 12, 0.05, Transform3D(axle, hub))
 		surface.set_color(Color(Color("8ea2b5").srgb_to_linear(), 0.0))
@@ -82,11 +89,11 @@ static func _tooth() -> ArrayMesh:
 	surface.set_color(Color(Color("ff7a18").srgb_to_linear(), 0.62))
 	Geo.add_bevel_box(surface, Vector3.UP * 0.12, Vector3(0.40, 0.08, 0.32), 0.012)
 	surface.set_color(Color(Color("9cb0c2").srgb_to_linear(), 0.0))
-	Geo.add_bevel_cyl(surface, Vector3.UP * 0.34, 0.21, 0.08, 0.39, 4, 0.025)
+	Geo.add_bevel_cyl(surface, Vector3.UP * 0.34, 0.21, 0.09, 0.39, 4, 0.025)
 	surface.set_color(Color(Paint.CHARCOAL.srgb_to_linear(), 0.0))
-	Geo.add_bevel_box(surface, Vector3.UP * 0.36, Vector3(0.28, 0.045, 0.22), 0.008)
-	surface.set_color(Color(Color("f2b24c").srgb_to_linear(), 0.22))
-	Geo.add_bevel_box(surface, Vector3.UP * 0.54, Vector3(0.21, 0.09, 0.13), 0.014)
+	Geo.add_bevel_box(surface, Vector3.UP * 0.36, Vector3(0.30, 0.065, 0.23), 0.01)
+	surface.set_color(Color(Color("ff941e").srgb_to_linear(), 0.45))
+	Geo.add_bevel_cyl(surface, Vector3.UP * 0.57, 0.105, 0.028, 0.18, 4, 0.01)
 	return surface.commit()
 
 
