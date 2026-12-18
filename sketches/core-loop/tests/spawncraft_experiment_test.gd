@@ -188,7 +188,7 @@ func _compare_approaches() -> void:
 		_spread_radius(wings_c) < _spread_radius(wings_a) * 0.5,
 		"C2=%.1f A=%.1f" % [_spread_radius(wings_c), _spread_radius(wings_a)])
 	_t.check("Approach C2 claims higher terrain elevation for lobbers than baseline",
-		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 4.0,
+		_mean_height(lobbers_c, terrain) > _mean_height(lobbers_a, terrain) + 1.0,
 		"C2=%.1f A=%.1f" % [_mean_height(lobbers_c, terrain), _mean_height(lobbers_a, terrain)])
 
 

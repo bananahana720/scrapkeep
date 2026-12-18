@@ -244,11 +244,11 @@ static func wave_slot(role: String, index: int, count: int, heading: Vector2, si
 			var dist := min_gap + spread * (0.25 + float(row) * 1.05)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"overlook":
-			# Elevated artillery rim framing the brawl from flat canyon benches
-			# just outside the converging ribbons for vertical harpoon zips.
-			var arc := lerpf(-0.92, 0.92, t)
+			# Elevated artillery & elite owls framed inside the active midground
+			# on flat benches/floor so their towering silhouettes read clearly at 1.8s-4.2s.
+			var arc := lerpf(-0.68, 0.68, t)
 			var row := index % 2
-			var dist := min_gap + spread * (3.75 + float(row) * 1.2 + _organic_jitter(index, 5) * 0.12)
+			var dist := min_gap + spread * (1.85 + float(row) * 1.05)
 			return (dir * cos(arc) + lat * sin(arc)) * dist
 		"wing":
 			# Compact flanking chevron right inside the active brawl sightline so

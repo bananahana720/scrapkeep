@@ -332,7 +332,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		else:
 			var candidate := ball + ideal_rel
 			if play_rect.has_point(candidate) and candidate.distance_to(ball) >= MIN_GAP \
-					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)):
+					and _pack_gap(candidate, taken) and (_park_map == null or _park_safe(candidate)) \
+					and _spot_supported(candidate, MAX_GROUND_SLOPE_M):
 				chosen = candidate
 		if chosen == Vector2.INF:
 			# Step outward (and inward for rim units) along the contextual ray onto flat ground.
