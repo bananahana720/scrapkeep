@@ -62,11 +62,11 @@ func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) 
 	var veil := MeshInstance3D.new()
 	veil.name = "SpillwayMistVeil_%d" % mist_veils.size()
 	veil.mesh = PropMeshes.spillway_mist_veil()
-	veil.scale = Vector3(6.4, 2.4, 3.2)
+	veil.scale = Vector3(4.2, 1.35, 2.2)
 	var mat := _make_mist_material(float(mist_veils.size()) * 1.3)
 	veil.material_override = mat
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	veil.position = origin + Vector3.UP * 2.1
+	veil.position = origin + Vector3.UP * 1.6
 	parent_node.add_child(veil)
 	var dir := flow_dir.normalized() if flow_dir.length_squared() > 0.001 else Vector3.FORWARD
 	mist_veils.append({"node": veil, "base": veil.position, "dir": dir, "mat": mat, "phase": float(mist_veils.size()) * 1.3})
@@ -83,6 +83,7 @@ func _make_mist_material(phase: float) -> ShaderMaterial:
 		_mist_shader.code = """shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 foam_hi : source_color = vec3(0.89, 0.91, 0.83);
 uniform vec3 foam_mid : source_color = vec3(0.36, 0.63, 0.61);
 uniform vec3 foam_ink : source_color = vec3(0.16, 0.21, 0.23);
@@ -97,12 +98,19 @@ void fragment() {
 	vec2 uv_a = UV * vec2(1.8, 1.4) + vec2(t * 0.34, -t * 0.22);
 	vec2 uv_b = UV * vec2(2.8, 2.0) + vec2(-t * 0.18, -t * 0.30);
 	float foam = texture(foam_map, uv_a).g * 0.64 + texture(foam_map, uv_b).g * 0.36;
-	float field = smoothstep(0.08, 0.64, foam) * rad;
+	float field = smoothstep(0.14, 0.72, foam) * rad;
 	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
-	float hi_t = smoothstep(0.18, 0.72, field + (1.0 - UV.y) * 0.20);
-	vec3 col = mix(foam_mid, foam_hi * vec3(1.06, 1.05, 1.0), hi_t);
+	float raw_z = texture(scene_depth, SCREEN_UV).r;
+	float soft_depth = 1.0;
+	if (raw_z > 0.00001) {
+		vec4 view_p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_z, 1.0);
+		float scene_dist = -view_p.z / max(view_p.w, 0.00001);
+		soft_depth = smoothstep(0.0, 2.8, scene_dist + VERTEX.z);
+	}
+	float hi_t = smoothstep(0.20, 0.76, field + (1.0 - UV.y) * 0.18);
+	vec3 col = mix(foam_mid, foam_hi * vec3(1.04, 1.03, 1.0), hi_t);
 	ALBEDO = col;
-	ALPHA = clamp(field * (0.58 + alpha_scale * 0.95) * near_fade, 0.0, 0.84);
+	ALPHA = clamp(field * (0.30 + alpha_scale * 0.55) * near_fade * soft_depth, 0.0, 0.44);
 }
 """
 		if loop != null:
