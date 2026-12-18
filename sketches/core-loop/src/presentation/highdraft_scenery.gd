@@ -1281,14 +1281,14 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 		var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
 		var fwd := Vector2(sin(yaw), cos(yaw))
 		var right := Vector2(cos(yaw), -sin(yaw))
-		var half_w := minf(w * 0.5 + (2.6 if is_lip else -3.5), 18.0)
+		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
 		var lead := d * (0.28 if is_isle else 0.15)
 		var deck_y := _height(ground, map, at.x, at.y)
 		for side in [-1.0, 1.0]:
 			var pos: Vector2 = at + fwd * lead + right * (half_w * float(side))
 			var y := _height(ground, map, pos.x, pos.y)
 			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
-			if absf(y - deck_y) > 4.5:
+			if absf(y - deck_y) > 7.5:
 				continue
 			var scale := 1.35 if is_isle else 1.05
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
