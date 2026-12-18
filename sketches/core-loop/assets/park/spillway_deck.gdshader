@@ -87,22 +87,24 @@ void fragment() {
 		float tide = 0.94 * sin(0.46 * q.x + 2.76 * t + 2.8 * warp.r)
 				+ 0.67 * sin(q.x * 0.72 - t * 1.9) + 2.4 * (cast.r - 0.5) + 1.8 * ripple.y;
 		float line = from_toe - (wash_m + tide + 1.08 * (track + 0.52 * seam)) * reach;
-		float flood = (1.0 - smoothstep(-0.64, 0.48, line)) * reach * (1.0 - smoothstep(-0.41, 0.44, height));
-		float foam = (1.0 - smoothstep(0.02, 0.87, abs(line))) * reach * smoothstep(0.25, 0.72, curl.r + 0.40 * salt.g + ripple.x);
-		float wet = (1.0 - smoothstep(-1.42, 0.35, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
+		float flood = (1.0 - smoothstep(-1.35, 0.85, line)) * reach * (1.0 - smoothstep(-0.85, 0.55, height));
+		float foam = (1.0 - smoothstep(0.02, 1.05, abs(line))) * reach * smoothstep(0.20, 0.68, curl.r + 0.42 * salt.g + ripple.x);
+		// Deeper glistening wet-steel rim just above the waterline for grounded water contact.
+		float wet = (1.0 - smoothstep(-1.65, 0.95, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
+		float damp_lip = smoothstep(0.0, 2.2, line) * (1.0 - smoothstep(1.2, 5.2, line)) * wet;
 		float glint = ripple_light(world, ripple, t);
-		float skim = wet * (0.17 + 0.83 * (1.0 - smoothstep(1.0, 10.5, from_toe - tide)));
-		vec3 water = vec3(0.014, 0.148, 0.215) + curl * vec3(0.20, 0.37, 0.40);
-		vec3 sheen = mix(ALBEDO, ALBEDO * vec3(0.30, 0.55, 0.68), wet);
-		ALBEDO = mix(mix(sheen, water, flood * 0.91), vec3(0.71, 0.92, 0.93), foam);
-		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-		EMISSION = EMISSION * (1.0 - 0.82 * wet) + vec3(0.12, 0.39, 0.43) * (skim * (0.09 + 0.89 * glint) + grazing * wet);
-		EMISSION += vec3(0.33, 0.56, 0.55) * foam;
+		float skim = wet * (0.20 + 0.80 * (1.0 - smoothstep(1.0, 10.5, from_toe - tide)));
+		vec3 water = vec3(0.024, 0.25, 0.28) + curl * vec3(0.24, 0.48, 0.46);
+		vec3 sheen = mix(ALBEDO, ALBEDO * vec3(0.22, 0.44, 0.56), wet * (0.72 + 0.28 * damp_lip));
+		ALBEDO = mix(mix(sheen, water, flood * 0.88), vec3(0.80, 0.96, 0.95), clamp(foam * 1.18, 0.0, 1.0));
+		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
+		EMISSION = EMISSION * (1.0 - 0.78 * wet) + vec3(0.14, 0.44, 0.48) * (skim * (0.10 + 0.95 * glint) + grazing * wet * 1.15);
+		EMISSION += vec3(0.40, 0.64, 0.62) * foam;
 		// Upturned steel catches warm skylight beyond the reach of the wash.
 		float sun = smoothstep(0.12, 0.8, n.y) * smoothstep(0.0, 7.0, line) * (1.0 - wet);
 		EMISSION += steel * vec3(0.32, 0.24, 0.14) * sun * (0.66 + 0.5 * key + 0.4 * lip);
 		METALLIC *= 1.0 - 0.94 * wet;
-		ROUGHNESS = mix(ROUGHNESS, 0.13 + 0.11 * salt.g + 0.16 * foam, wet);
+		ROUGHNESS = mix(ROUGHNESS, 0.08 + 0.10 * salt.g + 0.18 * foam, wet);
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(ripple.x, 0.0, ripple.y) * (0.14 * skim + 0.73 * flood));
 	}
 }

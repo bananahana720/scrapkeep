@@ -26,7 +26,7 @@ void fragment() {
 	vec3 colour = mix(clay, plate * (0.56 + plates.r), slab);
 	float chips = (gravel - 0.40) * (1.0 - 0.81 * slab) * (0.64 + deposit);
 	colour *= max(0.33, 1.0 + 1.05 * (plates.g - 0.47) + 0.58 * (sand - 0.46) + 1.34 * chips - 0.43 * seam);
-	float height = 0.072 * chips + 0.12 * plates.g + 0.025 * sand + 0.065 * (slab - seam);
+	float height = 0.088 * chips + 0.14 * plates.g + 0.032 * sand + 0.075 * (slab - seam);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 across = cross(dy, NORMAL);
@@ -37,10 +37,12 @@ void fragment() {
 	}
 	float taper = 1.0 - smoothstep(35.0, 124.0, length(VERTEX));
 	NORMAL = normalize(NORMAL - relief * taper * inversesqrt(1.0 + 2.7 * dot(relief, relief)));
-	ALBEDO = colour;
-	EMISSION = colour * vec3(0.165, 0.096, 0.057);
-	ROUGHNESS = 0.87 - 0.22 * slab - 0.14 * chips;
-	SPECULAR = 0.26;
-	AO = 1.0 - 0.54 * seam;
-	AO_LIGHT_AFFECT = 0.54;
+	// Grounded gravel/scree wear pad darkening at margins so rocks & plants seat into dirt.
+	float margin_ao = mix(0.76, 1.0, smoothstep(0.22, 0.56, shore));
+	ALBEDO = colour * margin_ao;
+	EMISSION = colour * vec3(0.165, 0.096, 0.057) * margin_ao;
+	ROUGHNESS = clamp(0.87 - 0.26 * slab - 0.18 * chips, 0.42, 0.96);
+	SPECULAR = 0.30;
+	AO = clamp((1.0 - 0.62 * seam) * margin_ao, 0.34, 1.0);
+	AO_LIGHT_AFFECT = 0.60;
 }
