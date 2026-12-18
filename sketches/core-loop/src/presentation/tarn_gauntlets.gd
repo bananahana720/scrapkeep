@@ -47,7 +47,6 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 	if world != null:
 		rig._effects = world.get_node_or_null("PresentationFx")
 		rig._vanes = world.get_node_or_null("Presentation/PanelFx/InductionVanes")
-		events.near_miss.connect(rig._clear_ring)
 	var upper := _blade(true)
 	var lower := _blade(false)
 	var rakes := _rake_mesh()
@@ -90,11 +89,7 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 
 
 static func _strut() -> ArrayMesh:
-	var forge := Forge.new()
-	forge.ridge([Vector4(0, 0, 0, 0.102), Vector4(1, 0, 0, 0.089)], Forge.BONE, 0.088)
-	forge.ridge([Vector4(0, 0, 0, 0.125), Vector4(0.53, 0, 0, 0.11)], Forge.RED, 0.104)
-	forge.ridge([Vector4(0.4, 0, 0, 0.13), Vector4(0.55, 0, 0, 0.13)], Forge.GOLD, 0.115)
-	return forge.finish()
+	return Forge.strut_mesh(Forge.EMBER, Forge.GOLD, Forge.BONE, 1.05, false)
 
 
 func plant(at: Vector3, normal: Vector3, strength: float) -> void:
@@ -239,23 +234,8 @@ func _land(id: String, _at: Vector3, hits: int, _damage: float) -> void:
 			_flash()
 
 
-func _clear_ring(_kind: String, at: Vector3) -> void:
-	if not is_instance_valid(_effects):
-		return
-	# The near-miss chevron already flies high. Keep its ring above the ears too.
-	for cue in _effects.get_children():
-		if not (cue is MeshInstance3D and cue.visible and cue.mesh is TorusMesh and cue.global_position.is_equal_approx(at)):
-			continue
-		var material := cue.material_override as ShaderMaterial
-		if material != null and material.get_shader_parameter("tint") == Palette.AMBER:
-			cue.global_position += Vector3.UP * 1.85
-
-
 static func _connect_link(link: Node3D, end: Vector3) -> void:
-	var reach := end - link.position
-	var axis := Vector3.BACK if absf(reach.z) < reach.length() * 0.95 else Vector3.UP
-	var up := axis.cross(reach).normalized()
-	link.basis = Basis(reach, up, reach.cross(up).normalized())
+	Forge.connect_link(link, end)
 
 
 func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: float, center: Vector3) -> void:

@@ -1,0 +1,37 @@
+{
+ "assets": [
+  {
+   "id": "pilot_pinion_wing",
+   "path": "res://assets/models/world_one/pilot_pinion_wing.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "pilot_semaphore_flag",
+   "path": "res://assets/models/world_one/pilot_semaphore_flag.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "pilot_mirror_fin",
+   "path": "res://assets/models/world_one/pilot_mirror_fin.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}

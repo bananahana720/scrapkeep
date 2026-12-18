@@ -48,7 +48,7 @@ func plant(at: Vector3, normal: Vector3, strength: float) -> void:
 				node.global_position = floor_hit - reach
 			elif node.name.begins_with("Burst_debris_") and origin.is_equal_approx(center + axis * 0.35):
 				node.global_position = floor_hit + reach
-		elif node is MeshInstance3D and node.material_override is ShaderMaterial and node.material_override.shader == Glyph:
+		elif node is MeshInstance3D and node.material_override is ShaderMaterial and ((node.material_override as ShaderMaterial).shader == Glyph or node.get_instance_shader_parameter(&"tint") != null):
 			if origin.is_equal_approx(ring):
 				node.global_position = floor_hit
 			elif strength >= 0.65:

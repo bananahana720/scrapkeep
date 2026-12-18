@@ -7,8 +7,10 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const PilotCrests := preload("res://src/presentation/pilot_crests.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
+const PilotOutriggers := preload("res://src/presentation/pilot_signature_outriggers.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
@@ -83,6 +85,8 @@ var ui_profile = null
 var antic
 var _glance: SkeletonModifier3D
 var _liveliness: SkeletonModifier3D
+var _crests: Array[Node3D] = []
+var _outriggers: PilotOutriggers
 var look_weight := 0.0
 var _look := {"yaw": 0.0, "pitch": 0.2, "dist": LOOK_DIST}
 var _look_idle := LOOK_HOLD
@@ -258,6 +262,8 @@ func _refit_shell() -> void:
 	_glance = null
 	_liveliness = null
 	_pilot = null
+	_crests.clear()
+	_outriggers = null
 	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
@@ -320,11 +326,17 @@ func _fit_pilot() -> void:
 	var morph_drv = PilotReactions.driver_for(_pilot, _shell_id(def.id))
 	if morph_drv != null:
 		morph_drv.set_reduced_motion(_is_reduced_motion())
+	var shell_id := _shell_id(def.id)
+	if PilotCrests.FITTINGS.has(shell_id):
+		_crests = PilotCrests.mount(_pilot, shell_id)
 	if ball == null:
 		seat_pilot()
 		return
+	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit"):
+		_outriggers = PilotOutriggers.new(_pod, PilotCrests.FITTINGS[shell_id].kit, null, null, true)
+		_outriggers.step(0.0, Vector2.ZERO, 0.0, 0.0, false, _is_reduced_motion(), null)
 	HeroAssets.bind_cockpit(_liveliness, _pod)
-	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
+	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, shell_id)
 	seat_pilot()
 
 
@@ -532,6 +544,13 @@ func _process(delta: float) -> void:
 	if not playing() and not still:
 		ball.position.y += BOB * sin(_time * 2.2)
 		_core.rotate(Vector3.UP.cross(Vector3(sin(_heading), 0.0, cos(_heading))).normalized(), -REST_SPIN * delta)
+	if _outriggers != null:
+		var pulse := 0.0 if still else (0.55 * maxf(0.0, sin((clock / LOOP) * TAU)) if playing() else 0.0)
+		var sway := Vector2.ZERO if still else Vector2(sin(_time * 1.9), -sin(_time * 1.9)) * (0.06 if not playing() else 0.14)
+		_outriggers.step(delta, sway, 0.0 if still else _time * 1.8, pulse, playing() and not still, still, null)
+		for crest in _crests:
+			if is_instance_valid(crest):
+				crest.rotation.z = -signf(crest.position.x) * pulse * 0.18
 	_follow = _follow.lerp(ball.position, 1.0 - exp(-FOLLOW_RATE * delta))
 	_follow = ball.position + (_follow - ball.position).limit_length(0.72)
 	_frame(smoothstep(SHOW_FACE, SHOW_FACE + PULL_BACK, _watch))
