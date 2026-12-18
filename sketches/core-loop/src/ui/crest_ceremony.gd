@@ -3,21 +3,50 @@ extends "res://src/core/crest_mark.gd"
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
+const VEIL := 0.72
+const CROWN_SCALE := 0.56
+const CROWN_GAP := 22.0
+const CROWN_TOP_MARGIN := 28.0
+const POOL_R := 190.0
 
-static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: float, burst_s: float, fade: float, reduced: bool) -> void:
+
+static func crown_layout(screen: Vector2, stage: Dictionary, lift: float) -> Dictionary:
+	var scale := minf(screen.x / 1600.0, screen.y / 900.0)
+	var rest := screen * 0.5 - Vector2(0, 106) * scale * lift
+	var victor: Vector2 = stage.victor
+	var top: Vector2 = stage.get("victor_top", victor)
+	var crown_size := lerpf(1.0, CROWN_SCALE, lift)
+	var raised := top.y - (CROWN_GAP + 220.0 * CROWN_SCALE) * scale
+	var min_y := (220.0 * CROWN_SCALE + CROWN_TOP_MARGIN) * scale
+	return {"scale": scale, "crown_size": crown_size,
+		"centre": rest.lerp(Vector2(victor.x, maxf(raised, min_y)), lift),
+		"victor": victor, "top": top}
+
+
+static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: float, burst_s: float, fade: float, reduced: bool,
+		stage := {}) -> void:
 	var state := pose(build, burst_s, reduced)
 	var scale := minf(screen.x / 1600.0, screen.y / 900.0)
 	var centre := screen * 0.5 - Vector2(0, 106) * scale * float(state.lift)
 	var alpha := fade * float(state.plate)
 	var strike := float(state.strike)
 	var light := FlashGuard.alpha(maxf(float(state.charge) * (1.0 - float(state.lift)), strike))
-	canvas.draw_rect(Rect2(Vector2.ZERO, screen), Color(INK, 0.8 * alpha))
-	canvas.draw_set_transform(centre, 0.0, Vector2.ONE * scale)
+	var crown: bool = stage.has("victor") and not card.get("dock", false)
+	var crown_size := 1.0
+	if crown:
+		var layout := crown_layout(screen, stage, float(state.lift))
+		crown_size = float(layout.crown_size)
+		centre = layout.centre
+		_spotlight(canvas, screen, layout.victor, scale, VEIL * alpha)
+		_shaft(canvas, centre + Vector2.DOWN * 150.0 * CROWN_SCALE * scale, layout.top, scale, alpha * float(state.lift))
+	else:
+		canvas.draw_rect(Rect2(Vector2.ZERO, screen), Color(INK, VEIL * alpha))
+	canvas.draw_set_transform(centre, 0.0, Vector2.ONE * scale * crown_size)
 	glow(canvas, Vector2.ZERO, Vector2(760, 510), Color(Palette.ARC, 0.28 * alpha))
 	glow(canvas, Vector2.ZERO, Vector2(445, 375) * (1.0 + 0.5 * strike), Color(GOLD, (0.48 + 0.44 * light) * alpha))
 	if not reduced:
 		_sparks(canvas, build, burst_s, alpha)
-	var size := scale * (1.0 + 0.16 * strike - 0.06 * float(state.charge) * (1.0 - float(state.lift)))
+	var size := scale * crown_size * (1.0 + 0.16 * strike - 0.06 * float(state.charge) * (1.0 - float(state.lift)))
 	if card.get("dock", false) and not reduced:
 		var destination := dock(screen)
 		var travel := smoothstep(0.0, 1.0, 1.0 - fade)
@@ -35,6 +64,47 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 	if burst_s > 0.0:
 		var caption := screen * 0.5 + Vector2(0, 160 + 35 * (1.0 - float(state.lift))) * scale
 		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2))
+
+
+static func _pool_texture(canvas: Control) -> GradientTexture2D:
+	if canvas.has_meta("_crest_pool"):
+		return canvas.get_meta("_crest_pool") as GradientTexture2D
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(INK, 0.0))
+	ramp.set_color(1, INK)
+	ramp.add_point(0.55, Color(INK, 0.18))
+	var tex := GradientTexture2D.new()
+	tex.gradient = ramp
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 128
+	tex.height = 128
+	canvas.set_meta("_crest_pool", tex)
+	return tex
+
+
+static func _spotlight(canvas: Control, screen: Vector2, at: Vector2, scale: float, alpha: float) -> void:
+	var pool_tex := _pool_texture(canvas)
+	var pool := Rect2(at - Vector2.ONE * POOL_R * scale, Vector2.ONE * POOL_R * 2.0 * scale)
+	var veil := Color(INK, alpha)
+	canvas.draw_texture_rect(pool_tex, pool, false, Color(Color.WHITE, alpha))
+	canvas.draw_rect(Rect2(0, 0, screen.x, maxf(pool.position.y, 0.0)), veil)
+	canvas.draw_rect(Rect2(0, pool.end.y, screen.x, maxf(screen.y - pool.end.y, 0.0)), veil)
+	canvas.draw_rect(Rect2(0, pool.position.y, maxf(pool.position.x, 0.0), pool.size.y), veil)
+	canvas.draw_rect(Rect2(pool.end.x, pool.position.y, maxf(screen.x - pool.end.x, 0.0), pool.size.y), veil)
+	glow(canvas, at + Vector2.DOWN * 40.0 * scale, Vector2(150, 60) * scale, Color(GOLD, 0.3 * alpha))
+
+
+static func _shaft(canvas: Control, from: Vector2, to: Vector2, scale: float, alpha: float) -> void:
+	if alpha <= 0.0 or to.y <= from.y:
+		return
+	var narrow := 36.0 * scale
+	var wide := 92.0 * scale
+	var lit := Color(GOLD, FlashGuard.alpha(0.34 * alpha))
+	var gone := Color(GOLD, 0.0)
+	canvas.draw_polygon(PackedVector2Array([from + Vector2.LEFT * narrow, from + Vector2.RIGHT * narrow,
+		to + Vector2.RIGHT * wide, to + Vector2.LEFT * wide]), PackedColorArray([lit, lit, gone, gone]))
 
 
 static func _sparks(canvas: Control, build: float, burst_s: float, alpha: float) -> void:
