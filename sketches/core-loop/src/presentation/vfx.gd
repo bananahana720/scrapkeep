@@ -1887,11 +1887,11 @@ func _build_pips() -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	mat.metallic = 0.62
-	mat.roughness = 0.28
+	mat.metallic = 0.72
+	mat.roughness = 0.22
 	mat.emission_enabled = true
 	mat.emission = Palette.AMBER
-	mat.emission_energy_multiplier = 0.42
+	mat.emission_energy_multiplier = 0.36
 	mat.render_priority = GLYPH_PRIORITY
 	_pip_mat = mat
 	mesh.surface_set_material(0, _pip_mat)
@@ -1929,7 +1929,7 @@ func _draw_pips(delta: float) -> void:
 	_pip_pop = maxf(0.0, _pip_pop - delta * 5.0)
 	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
 	var charge := clampf(_chain_rung / top, 0.0, 1.0)
-	var pip_tint := Palette.COPPER.lerp(Palette.AMBER, minf(charge * 1.4, 1.0)).lerp(Palette.ARC, maxf(0.0, charge - 0.55) * 1.65)
+	var pip_tint := Palette.COPPER.lerp(Palette.AMBER, minf(charge * 1.4, 1.0)).lerp(Palette.COBALT.lerp(Palette.ARC, 0.65), maxf(0.0, charge - 0.52) * 1.75)
 	if pip_tint != _last_pip_tint:
 		_last_pip_tint = pip_tint
 		if _pip_mat is ShaderMaterial:

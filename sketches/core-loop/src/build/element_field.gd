@@ -90,12 +90,14 @@ void fragment() {
     float gap = smoothstep(0.03, 0.10, tooth);
     float inset = edge - rim;
     float face = smoothstep(-0.02, 0.014, inset) * (1.0 - smoothstep(width * 0.84, width * 0.84 + 0.02, inset));
-    float bevel = 1.0 - smoothstep(0.018, 0.062, abs(inset));
+    float bevel = 1.0 - smoothstep(0.016, 0.056, abs(inset));
+    float keyline = (1.0 - smoothstep(0.008, 0.026, abs(inset + 0.022))) * step(0.05, tooth);
     float track = (1.0 - smoothstep(0.010, 0.028, abs(rim - 0.16))) * step(0.28, along);
     float glint = max(bevel, track);
-    float bloom = 0.16 * max(0.0, 1.0 - abs(inset) * 5.0);
-    ALBEDO = mix(tint.rgb * 1.38, vec3(1.65, 1.56, 1.40), glint * 0.82);
-    ALPHA = max(max(face * 0.86, glint), bloom) * gap * clearance * tint.a * life;
+    float bloom = 0.14 * max(0.0, 1.0 - abs(inset) * 5.2);
+    vec3 rim_col = mix(tint.rgb * 1.48, vec3(1.75, 1.72, 1.60), glint * 0.84);
+    ALBEDO = mix(rim_col, vec3(0.022, 0.032, 0.075), keyline * 0.82);
+    ALPHA = max(max(max(face * 0.88, glint), keyline * 0.78), bloom) * gap * clearance * tint.a * life;
 }
 """
 const FORKS := [
@@ -121,12 +123,16 @@ void vertex() {
 
 void fragment() {
     float edge = abs(UV.y);
-    float core = 1.0 - smoothstep(0.09, 0.27, edge);
-    ALBEDO = mix(vec3(0.01, 0.94, 0.80), vec3(1.9, 2.0, 1.8), core);
+    float core = 1.0 - smoothstep(0.08, 0.28, edge);
+    float corona = 1.0 - smoothstep(0.24, 0.62, edge);
+    float keyline = smoothstep(0.62, 0.80, edge) * (1.0 - smoothstep(0.84, 0.98, edge));
+    vec3 arc_hue = mix(vec3(0.06, 0.78, 1.25), vec3(0.18, 1.35, 1.55), corona);
+    arc_hue = mix(arc_hue, vec3(2.1, 2.35, 2.45), core);
+    ALBEDO = mix(arc_hue, vec3(0.02, 0.04, 0.10), keyline * 0.72);
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float radius_sq = focus_ball.w * focus_ball.w;
     float clearance = radius_sq > 0.0 ? smoothstep(1.36 * radius_sq, 3.05 * radius_sq, dot(across, across)) : 1.0;
-    ALPHA = life * clearance * (1.0 - smoothstep(0.28, 0.96, edge));
+    ALPHA = life * clearance * (1.0 - smoothstep(0.72, 0.98, edge));
 }
 """
 
@@ -355,20 +361,20 @@ static func _st_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 static func build_rime_crystal_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tip_col := FROST
-	var mid_col := ICE
-	var base_col := ICE.lerp(Palette.ARC, 0.35)
+	var tip_col := Color("e6fbff")
+	var mid_col := Palette.ARC
+	var base_col := Palette.COBALT.lerp(Palette.ARC, 0.35)
 	var sides := 6
-	var r := 0.22
-	var front := Vector3(0.0, 0.0, -0.58)
-	var back := Vector3(0.0, 0.0, 0.36)
+	var r := 0.145
+	var front := Vector3(0.0, 0.0, -0.62)
+	var back := Vector3(0.0, 0.0, 0.38)
 	for i in sides:
 		var a0 := TAU * float(i) / float(sides)
 		var a1 := TAU * float(i + 1) / float(sides)
-		var scale0 := 1.0 if i % 2 == 0 else 0.78
-		var scale1 := 1.0 if (i + 1) % 2 == 0 else 0.78
-		var p0 := Vector3(cos(a0) * r * scale0, sin(a0) * r * scale0, -0.06)
-		var p1 := Vector3(cos(a1) * r * scale1, sin(a1) * r * scale1, -0.06)
+		var scale0 := 1.0 if i % 2 == 0 else 0.72
+		var scale1 := 1.0 if (i + 1) % 2 == 0 else 0.72
+		var p0 := Vector3(cos(a0) * r * scale0, sin(a0) * r * scale0, -0.05)
+		var p1 := Vector3(cos(a1) * r * scale1, sin(a1) * r * scale1, -0.05)
 		_st_tri(st, front, p1, p0, tip_col if i % 2 == 0 else mid_col)
 		_st_tri(st, back, p0, p1, base_col)
 	st.generate_normals()
@@ -522,8 +528,11 @@ static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	_shard_mesh = build_rime_crystal_mesh()
-	_shard_material = Palette.solid(ICE, 2.2)
+	_shard_material = Palette.solid(ICE, 0.58)
 	_shard_material.vertex_color_use_as_albedo = true
+	_shard_material.vertex_color_is_srgb = true
+	_shard_material.metallic = 0.28
+	_shard_material.roughness = 0.16
 	_puff_mesh = build_frost_cluster_mesh()
 	_puff_material = Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
 	_puff_material.vertex_color_use_as_albedo = true
@@ -1382,6 +1391,28 @@ func _unshaded_material(color: Color, double_sided := false) -> StandardMaterial
 	return mat
 
 
+const CONE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.45, 0.92, 1.0, 1.0);
+varying float v_dist;
+varying float v_side;
+void vertex() {
+    v_dist = clamp(-VERTEX.z / 7.0, 0.0, 1.0);
+    v_side = abs(UV.x * 2.0 - 1.0);
+}
+void fragment() {
+    float edge = 1.0 - smoothstep(0.72, 0.99, v_side);
+    float leading = smoothstep(0.76, 0.94, v_dist) * (1.0 - smoothstep(0.95, 1.0, v_dist));
+    float wash = smoothstep(0.08, 0.42, v_dist) * (1.0 - smoothstep(0.86, 1.0, v_dist)) * 0.28;
+    float rim_ink = smoothstep(0.90, 0.97, v_dist) * (1.0 - smoothstep(0.97, 1.0, v_dist));
+    vec3 col = mix(tint.rgb * 1.25, vec3(1.8, 2.1, 2.2), leading * 0.78);
+    ALBEDO = mix(col, vec3(0.04, 0.08, 0.16), rim_ink * 0.55);
+    ALPHA = edge * max(wash, leading * 0.78) * tint.a;
+}
+"""
+
+
 func _cone_mesh(length: float, half: float) -> ArrayMesh:
 	var key := "%.3f:%.4f" % [length, half]
 	var cached: ArrayMesh = _cone_meshes.get(key)
@@ -1389,12 +1420,18 @@ func _cone_mesh(length: float, half: float) -> ArrayMesh:
 		return cached
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := 12
+	var steps := 14
 	for n in steps:
-		var a := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, float(n) / steps)) * length
-		var b := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, float(n + 1) / steps)) * length
-		for v in [Vector3.ZERO, a, b]:
-			surface.add_vertex(v)
+		var u0 := float(n) / steps
+		var u1 := float(n + 1) / steps
+		var a := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, u0)) * length
+		var b := Vector3.FORWARD.rotated(Vector3.UP, lerpf(-half, half, u1)) * length
+		surface.set_uv(Vector2(lerpf(u0, u1, 0.5), 0.0))
+		surface.add_vertex(Vector3.ZERO)
+		surface.set_uv(Vector2(u0, 1.0))
+		surface.add_vertex(a)
+		surface.set_uv(Vector2(u1, 1.0))
+		surface.add_vertex(b)
 	var mesh := surface.commit()
 	_cone_meshes[key] = mesh
 	return mesh
@@ -1447,6 +1484,9 @@ func _evict_puffs() -> void:
 				old_node.queue_free()
 
 
+var _cone_material: ShaderMaterial
+
+
 func _draw_cone(cone: Dictionary) -> MeshInstance3D:
 	var apex: Vector3 = cone["at"]
 	var dir: Vector3 = cone["dir"]
@@ -1457,7 +1497,9 @@ func _draw_cone(cone: Dictionary) -> MeshInstance3D:
 	node.name = "ShardCone"
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.mesh = _cone_mesh(length, half)
-	node.material_override = _unshaded_material(Color(ICE.r, ICE.g, ICE.b, 0.55), true)
+	if _cone_material == null:
+		_cone_material = _fx_material(CONE_SHADER)
+	node.material_override = _cone_material
 	add_child(node)
 	node.global_position = apex + Vector3.UP * 0.1
 	node.rotation.y = atan2(-dir.x, -dir.z)
