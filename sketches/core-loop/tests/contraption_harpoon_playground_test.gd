@@ -77,6 +77,22 @@ func _fact_names(facts: Array) -> Array[String]:
 	return out
 
 
+func _all_vc_enabled(root_node: Node) -> bool:
+	var saw_vc := false
+	for node in root_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null or not (mi.mesh is ArrayMesh):
+			continue
+		var am := mi.mesh as ArrayMesh
+		for s in am.get_surface_count():
+			if (am.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+				saw_vc = true
+				var mat := mi.get_active_material(s) as StandardMaterial3D
+				if mat == null or not mat.vertex_color_use_as_albedo:
+					return false
+	return saw_vc
+
+
 func _run() -> void:
 	await process_frame
 	for hz in [60, 90, 120]:
@@ -192,6 +208,7 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var beads: Node = c.find_child("CableGuideBeads", true, false)
 	var mast_from: Node = c.find_child("test_zip_MastFrom", true, false)
 	var mast_to: Node = c.find_child("test_zip_MastTo", true, false)
+	var shackle_ring: Node = c.find_child("test_zip_ShackleRing", true, false)
 	var arrival_ring: Node = c.find_child("CableArrivalRing", true, false)
 	var arc: Node = c.find_child("test_cannon_ArcGuide", true, false)
 	var rim_halo: Node = c.find_child("test_cannon_RimHalo", true, false)
@@ -199,6 +216,8 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	_t.check("cable guide beads built along zip span", beads != null and beads.get_child_count() >= 7)
 	_t.check("grounded steel masts and arrival ring built for zip cable",
 		mast_from != null and mast_to != null and arrival_ring != null)
+	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
+		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
 	_t.check("launcher ballistic arc, rim halo & landing beacon built",
 		arc != null and arc.get_child_count() >= Contraptions.ARC_BEAD_COUNT - 1 and rim_halo != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:

@@ -44,9 +44,9 @@ func _run() -> void:
 	var groups := {}
 	_collect(a, groups)
 	_check(attributes_ok, "all solid surfaces retain authored attributes")
-	# 2026-10-09 swap-wave 12-F barge: the gorge barges wear the recipe, so their amber 0.6 edge bands (the only
-	# AMBER 0.6 solid) are gone; six of the seven VARIANTS remain in use.
-	_check(groups.size() == 6, "six exact solid color/emission variants")
+	# Swap-wave 12-F retired AMBER 0.6 when barges moved to GLB recipes, and zip_shackle_ring.glb retired
+	# AMBER 1.2 (_hook_mat) on cable rings; five of the seven VARIANTS remain in use.
+	_check(groups.size() == 5, "five exact solid color/emission variants")
 	var shared := true
 	for ids in groups.values():
 		shared = shared and ids.size() == 1
