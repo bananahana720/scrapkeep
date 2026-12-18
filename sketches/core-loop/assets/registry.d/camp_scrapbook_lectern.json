@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "camp_scrapbook_lectern",
+   "path": "res://assets/models/camp/camp_scrapbook_lectern.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "camp_scrapbook.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp_scrapbook_lectern.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  }
+ ]
+}
