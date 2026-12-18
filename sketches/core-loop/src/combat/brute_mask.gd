@@ -106,19 +106,34 @@ static func boar_finishes(base: Color) -> Dictionary:
 			var finish := source.get_pixel(0, row)
 			match row:
 				OXIDE:
-					finish = Color(0.36, 0.48, 0.08)
+					finish = Color(0.36, 0.48, 0.10)
 				BRASS:
-					finish = Color(1.0, 0.12, 0.94)
+					finish = Color(1.0, 0.11, 0.95)
 				BONE:
-					finish = Color(0.55, 0.18, 0.0)
+					finish = Color(0.58, 0.17, 0.0)
 				IRON:
-					finish = Color(0.26, 0.58, 0.42)
+					finish = Color(0.28, 0.60, 0.44)
 				STEEL:
 					finish = Color(1.0, lerpf(0.49, 0.21, smoothstep(5.0, 30.0, column)), 0.90)
 				GLASS:
-					finish = Color(0.62, 0.06, 0.0)
+					finish = Color(0.66, 0.06, 0.0)
 			packed.set_pixel(column, row, finish)
 	maps.metal = ImageTexture.create_from_image(packed)
+	# Pull the boar's main armor plates away from the orange-red sandstone floor:
+	# deep cool forged-slate / gunmetal-crimson armor lets gold trim, ivory tusks, and fiery optics pop.
+	var palette: Image = maps.palette
+	var cool_oxide := Color("2b3c58").srgb_to_linear() / base.srgb_to_linear()
+	var cool_ochre := Color("d48418").srgb_to_linear() / base.srgb_to_linear()
+	for column in palette.get_width():
+		var exposure := minf(column / 31.0, 1.0)
+		var shade := lerpf(0.10, 1.92, exposure)
+		var oxide_px := cool_oxide * (shade + smoothstep(0.68, 1.0, exposure) * 0.36 * 2.8)
+		oxide_px.a = 1.0
+		palette.set_pixel(column, OXIDE, oxide_px)
+		var ochre_px := cool_ochre * (shade + smoothstep(0.68, 1.0, exposure) * 0.30 * 2.6)
+		ochre_px.a = 1.0
+		palette.set_pixel(column, OCHRE, ochre_px)
+	maps.color = ImageTexture.create_from_image(palette)
 	return maps
 
 
@@ -149,8 +164,8 @@ func _gaze(alert: bool) -> Array:
 	for span in _eyes:
 		var side := signf(points[span.x].x)
 		var pin := Vector3(side * 0.72, 0.91, 1.31)
-		var hinge := Basis(Vector3.BACK, side * (-0.42 if alert else 0.17))
-		var travel := Vector3(side * 0.09, 0.095, 0.0) if alert else Vector3(0.0, -0.125, 0.0)
+		var hinge := Basis(Vector3.BACK, side * (-0.50 if alert else 0.24))
+		var travel := Vector3(side * 0.09, 0.105, 0.0) if alert else Vector3(0.0, -0.135, 0.0)
 		for index in range(span.x, span.y):
 			var slit := 0.26 + 0.22 * absf(points[index].x)
 			points[index].y = 0.54 + (points[index].y - 0.5) * 1.34 if alert else lerpf(points[index].y, slit, 0.35)
@@ -201,8 +216,8 @@ func _brow() -> void:
 	_bind(REAR)
 	var lens := _points.size()
 	_cast([Vector2(0.12, 0.65), Vector2(0.83, 0.89), Vector2(0.8, 0.51),
-		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.25, GLASS, 0.18, OXIDE)
-	_cast(_ring(0.42, 0.53, 0.105, 0.155, 6), 1.24, 1.27, BONE)
+		Vector2(0.52, 0.3), Vector2(0.23, 0.34)], 1.18, 1.26, GLASS, 0.18, OXIDE)
+	_cast(_ring(0.44, 0.56, 0.115, 0.16, 6), 1.25, 1.30, BONE)
 	var brow := _points.size()
 	_cast([Vector2(0.04, 0.86), Vector2(0.51, 1.09), Vector2(0.93, 0.97), Vector2(0.98, 0.81),
 		Vector2(0.15, 0.5)], 0.79, 1.31, OCHRE, 0.15, BRASS)
