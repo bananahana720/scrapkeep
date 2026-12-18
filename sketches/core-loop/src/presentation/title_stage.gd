@@ -23,8 +23,8 @@ const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
 const PULLBACK_S := 1.92
-const COCKPIT_FOV := 28.5
-const COCKPIT_LOOK := Vector3(-0.92, 1.34, 3.5)
+const COCKPIT_FOV := 32.0
+const COCKPIT_LOOK := Vector3(-0.92, 1.58, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
