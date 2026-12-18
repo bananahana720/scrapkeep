@@ -5765,6 +5765,7 @@ func _flush_flow() -> void:
 				_radio_drop("flow")
 				_disarm_ultimate()
 				_new_attempt(false)
+				engine.parameters_left_play()
 				_boss_arena_track = ""
 				var at := engine.next_beat()
 				engine.schedule_mode(at, MusicEngine.IDLE)

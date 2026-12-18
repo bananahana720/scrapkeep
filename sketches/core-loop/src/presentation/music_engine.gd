@@ -755,6 +755,13 @@ func parameters_arena_entered() -> void:
 	parameter_committed_released = false
 
 
+# The title reads no play: a band opened there starts from no reading, as the title's first commit
+# leaves it, and not from the last commit of play.
+func parameters_left_play() -> void:
+	parameters.clear()
+	parameter_committed_values.clear()
+
+
 # Sets a new attempt's armour from reading, the attempt's own measure as the parameter source would
 # return it, so a band opened for the attempt reads that armour from its first frame rather than the
 # last commit of the attempt before. A reading with no armour clears it.
