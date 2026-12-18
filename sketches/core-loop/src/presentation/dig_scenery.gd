@@ -361,10 +361,13 @@ func _lamp_support(batches: Dictionary, sites: ParkSites, top: Vector3, basis: B
 	var y := sites.height(Vector2(top.x, top.z)) - 0.4
 	if y >= top.y:
 		return
+	var rise := top.y - y
+	var stilt := _mech("dig_lamp_stilt.glb")
+	if _put(batches, stilt, Transform3D(basis.scaled_local(Vector3(1.0, rise, 1.0)), top)):
+		return
 	if not batches.has("lamp_posts"):
 		batches["lamp_posts"] = {"name": "lamp_posts", "mesh": BoxMesh.new(), "material": _slot_material("quarry_iron"), "xf": []}
 	var posts: Array = batches["lamp_posts"]["xf"]
-	var rise := top.y - y
 	posts.append(Transform3D(basis.scaled_local(Vector3(0.18, rise, 0.18)), top - Vector3.UP * rise * 0.5))
 	posts.append(Transform3D(basis.scaled_local(Vector3(0.28, 0.3, 0.28)), top))
 
@@ -497,6 +500,17 @@ func _parts(path: String) -> Array:
 			var scene := packed.instantiate()
 			for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 				if view.mesh == null or view.mesh.get_surface_count() == 0:
+					continue
+				if path.ends_with("dig_lamp_stilt.glb"):
+					var stilt_mesh := view.mesh.duplicate() as Mesh
+					for s_i in stilt_mesh.get_surface_count():
+						var mat := stilt_mesh.surface_get_material(s_i)
+						if mat is BaseMaterial3D:
+							var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+							copy.vertex_color_use_as_albedo = true
+							stilt_mesh.surface_set_material(s_i, copy)
+					parts.append({"name": String(view.name), "mesh": stilt_mesh,
+						"local": RecipeProps.relative_transform(view, scene), "slot": "", "material": null})
 					continue
 				var slot := ""
 				var source := view.mesh.surface_get_material(0)
