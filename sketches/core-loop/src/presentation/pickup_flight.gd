@@ -17,8 +17,8 @@ const STAGGER := 0.070
 const REVEAL_GAP := 0.115
 const LAUNCH_WINDOW := 0.65
 const LAUNCH_REACH := 10.0
-const GLINT := 0.102
-const TRAIL := 0.135
+const GLINT := 0.128
+const TRAIL := 0.105
 
 
 class Packet:

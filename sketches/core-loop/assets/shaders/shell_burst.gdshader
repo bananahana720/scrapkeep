@@ -92,14 +92,17 @@ void vertex() {
 		if (form == SLAG) { centre.y += spread * (family == 0.0 ? 1.33 : 0.65) * power; }
 	}
 	if (family == 0.0) {
-		card *= vec2(1.0, dust ? 0.67 : 1.0) * (0.52 + 0.32 * seed + spread * 0.65);
+		card *= vec2(1.0, dust ? 0.62 : 1.0) * (0.60 + 0.38 * seed + spread * 0.78);
 	} else if (family == 1.0) {
-		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : (form == 0 ? 0.38 : 0.58));
-		card = across * card.x * (width + 0.21 * seed) + ray * card.y * (1.78 - 0.96 * age);
+		float width = form == SPARK ? 1.05 : (form == ICE ? 0.76 : (form == 0 ? 0.30 : 0.50));
+		card = across * card.x * (width + 0.18 * seed) + ray * card.y * (1.58 - 0.92 * age);
 	} else {
-		float turn = angle + age * 7.0;
+		// Multi-scale tumbling metallic splinters, rivets, and sheared bolt shards.
+		float turn = angle + age * (7.5 + 8.0 * seed);
 		vec2 axis = vec2(cos(turn), sin(turn));
-		card = (axis * card.x + vec2(-axis.y, axis.x) * card.y * 0.68) * (0.10 + seed * 0.26);
+		float scale_k = seed > 0.72 ? (0.28 + 0.14 * fract(seed * 5.3)) : (0.09 + 0.16 * seed);
+		float aspect = seed > 0.5 ? 0.42 : 0.72;
+		card = (axis * card.x + vec2(-axis.y, axis.x) * card.y * aspect) * scale_k;
 	}
 	centre += (right * card.x + up * card.y) * power * end;
 	fade = end * opacity * smoothstep(2.5, 5.25, distance(CAMERA_POSITION_WORLD, origin));
@@ -128,66 +131,66 @@ void fragment() {
 	} else if (family > 4.5) {
 		discard;
 	} else if (family > 3.5) {
-		// Expanding luminous shockwave ring + crisp serrated force-crown (replaces flat sticker fill).
+		// Layered luminous kinetic shockwave ring with feathered electric halo (replaces flat sticker outline).
 		float radius = length(p);
 		if (radius > 1.0) { discard; }
 		float a = atan(p.y, p.x + 0.00001);
 		float tooth = abs(fract(a * 2.22817 + 0.12) - 0.5) * 2.0;
-		float seam = 0.80 + 0.14 * tooth * tooth + 0.045 * sin(a * 6.0);
+		float seam = 0.78 + 0.11 * tooth * tooth + 0.038 * sin(a * 6.0);
 		float d = radius / seam;
-		float hole = mix(0.18, 0.92, smoothstep(0.08, 1.0, age));
+		float hole = mix(0.24, 0.93, smoothstep(0.06, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.020, 0.030, 0.068);
-		vec3 rim_c = form == 0 ? vec3(0.18, 1.85, 3.30) : accent.rgb * 1.92;
-		// Thin glowing shockwave shell opening briskly from a luminous white-cyan core.
-		color = mix(soot, rim_c, smoothstep(0.08, 0.24, k));
-		color = mix(color, hot * 1.25, smoothstep(0.38, 0.62, k));
-		color = mix(color, rim_c, smoothstep(0.76, 0.84, k));
-		color = mix(color, ink, smoothstep(0.88, 0.96, k));
-		alpha *= mix(0.92, 0.72, age);
+		vec3 rim_c = form == 0 ? vec3(0.22, 1.92, 3.35) : accent.rgb * 1.92;
+		float outer_fade = 1.0 - smoothstep(0.76, 1.0, k);
+		float inner_fade = smoothstep(0.0, 0.26, k);
+		float crest = smoothstep(0.28, 0.56, k) * (1.0 - smoothstep(0.60, 0.86, k));
+		color = mix(rim_c * 0.85, hot * 1.32, crest);
+		alpha *= inner_fade * outer_fade * mix(0.84, 0.0, pow(age, 1.35));
 	} else if (family > 2.5) {
 		float d = length(p);
 		color = ink;
-		alpha *= (1.0 - smoothstep(0.25, 0.99, d)) * 0.48;
+		alpha *= (1.0 - smoothstep(0.20, 0.96, d)) * 0.36;
 	} else if (family < 0.5) {
-		// Three overlapping sunlit plumes with a soft shadow rim (no heavy sticker outline).
+		// Soft, billowing sunlit sandstone dust plumes (zero hard sticker cutouts).
 		float d = min(length(p + vec2(0.42, 0.13)) - 0.51, length(p - vec2(0.41, -0.04)) - 0.55);
 		d = min(d, length(p - vec2(0.05, 0.22)) - 0.64);
-		if (d > 0.06) { discard; }
-		vec3 shade = dust ? vec3(0.32, 0.19, 0.12) : vec3(0.11, 0.072, 0.088);
-		vec3 light = dust ? vec3(0.84, 0.62, 0.39) : vec3(0.46, 0.35, 0.30);
+		if (d > 0.16) { discard; }
+		vec3 shade = dust ? vec3(0.36, 0.22, 0.14) : vec3(0.16, 0.11, 0.12);
+		vec3 light = dust ? vec3(0.88, 0.66, 0.44) : vec3(0.56, 0.44, 0.38);
 		if (dust && form == ICE) {
-			shade = vec3(0.096, 0.24, 0.34);
-			light = vec3(0.52, 0.84, 0.88);
+			shade = vec3(0.11, 0.26, 0.36);
+			light = vec3(0.58, 0.86, 0.92);
 		}
-		color = mix(shade, light, smoothstep(-0.22, 0.22, p.y + 0.31 * p.x));
-		color = mix(color, ink, smoothstep(-0.18, 0.02, d) * 0.14);
+		color = mix(shade, light, smoothstep(-0.30, 0.34, p.y + 0.31 * p.x));
 		if (!dust) {
-			vec3 glow = form == 0 ? hot : mix(accent.rgb * 1.6, hot, form == SLAG ? 0.70 : 0.16);
-			color = mix(color, glow, (1.0 - smoothstep(0.0, form == SLAG ? 0.80 : 0.47, age)) * 0.82);
+			vec3 glow = form == 0 ? hot : mix(accent.rgb * 1.45, hot, form == SLAG ? 0.65 : 0.16);
+			color = mix(color, glow, (1.0 - smoothstep(0.0, form == SLAG ? 0.72 : 0.40, age)) * 0.68);
 		}
-		alpha *= smoothstep(0.06, -0.22, d) * (dust ? 0.72 : 0.66) * (1.0 - age * 0.78);
+		alpha *= smoothstep(0.16, -0.44, d) * (dust ? 0.54 : 0.44) * (1.0 - smoothstep(0.18, 1.0, age));
 	} else if (family < 1.5 && form != 0) {
 		vec4 cut = cut_fragment(p, age, seed, heat);
 		color = cut.rgb;
 		alpha *= cut.a;
 	} else if (family < 1.5) {
-		float width = min(1.0 - p.y, (p.y + 1.0) * 2.7);
+		float width = min(1.0 - p.y, (p.y + 1.0) * 2.9);
 		float edge = abs(p.x) / max(width, 0.001);
-		if (edge > 0.68) { discard; }
-		color = mix(hot, vec3(0.16, 1.65, 2.95), smoothstep(0.13, 0.36, edge));
-		color = mix(color, ink, smoothstep(0.44, 0.60, edge));
+		if (edge > 0.72) { discard; }
+		color = mix(hot, vec3(0.22, 1.75, 3.05), smoothstep(0.10, 0.42, edge));
+		alpha *= (1.0 - smoothstep(0.42, 0.72, edge)) * (1.0 - age * 0.35);
 	} else {
+		// Multi-scale tumbling metallic splinters with warm sunlit bevel and dark sheared underside.
 		float d = max(max(abs(p.x), abs(p.y)), abs(p.x + p.y) * 0.71);
 		if (d > 0.98) { discard; }
-		color = mix(vec3(0.27, 0.32, 0.39), ink, step(0.10, p.y));
-		vec3 tip = dust ? vec3(0.64, 0.39, 0.20) : hot;
+		vec3 base_m = mix(vec3(0.18, 0.28, 0.42), vec3(0.46, 0.34, 0.24), step(0.55, seed));
+		float bevel = smoothstep(-0.35, 0.45, p.y - 0.3 * p.x);
+		color = mix(base_m * 0.48, base_m * 1.45, bevel);
+		vec3 tip = dust ? vec3(0.76, 0.50, 0.28) : hot;
 		if (form != 0) {
 			tip = mix(tip, accent.rgb * 1.36, 1.0 - age);
 		}
-		color = mix(color, tip, step(0.38, p.y));
-		color = mix(color, ink, step(0.81, d));
+		color = mix(color, tip, step(0.44, p.y) * (dust ? 0.65 : 1.0));
+		color = mix(color, ink, smoothstep(0.76, 0.95, d) * 0.55);
 	}
 	ALBEDO = color;
 	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);

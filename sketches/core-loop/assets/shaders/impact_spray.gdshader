@@ -133,11 +133,12 @@ void fragment() {
 	} else if (family < 0.5) {
 		float edge = max(max(abs(p.x), abs(p.y)), max(0.65 * p.x - 0.64 * p.y, dot(p, vec2(-0.79, 0.68))));
 		if (edge > 0.98) { discard; }
-		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
+		// Curved glossy armor shard with warm canyon bounce wrap, specular bevel, and glowing sheared edge.
 		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
+		vec3 bounce = vec3(0.26, 0.15, 0.09) * (1.0 - light) * 0.55;
 		float sheen = pow(light, 6.0);
-		col = enamel * (0.42 + light * 1.55) + vec3(0.75, 0.94, 1.15) * sheen * 1.35;
-		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
+		col = enamel * (0.40 + light * 1.55) + bounce + vec3(0.78, 0.95, 1.18) * sheen * 1.40;
+		col = mix(col, vec3(0.018, 0.022, 0.042), smoothstep(0.82, 0.96, edge) * 0.65);
 		float cut = step(0.60 + 0.16 * p.x, p.y);
 		col = mix(col, mix(hot, vec3(0.28, 1.75, 2.95), progress), cut);
 		float rivet = distance(p, vec2(-0.47, -0.41));
@@ -146,13 +147,12 @@ void fragment() {
 	} else {
 		float w = max(0.0, min(1.0 - p.y, 3.2 * (p.y + 1.0)));
 		float r = abs(p.x) / max(0.01, w);
-		float inner = 1.0 - smoothstep(0.08, 0.40, r);
+		float inner = 1.0 - smoothstep(0.06, 0.38, r);
 		float tail = smoothstep(-0.98, 0.85, p.y);
 		vec3 rim = family > 2.5 ? vec3(0.08, 1.45, 2.65) : vec3(0.35, 1.95, 3.20);
 		if (form != 0) { rim = mix(accent.rgb * 1.1, rim, 0.13); }
 		col = mix(rim, hot, inner * (1.0 - tail * 0.72));
-		col = mix(col, vec3(0.022, 0.018, 0.026), smoothstep(0.49, 0.72, r));
-		alpha *= (1.0 - smoothstep(0.65, 0.99, r)) * (1.0 - tail * 0.45);
+		alpha *= (1.0 - smoothstep(0.48, 0.98, r)) * (1.0 - tail * 0.50);
 	}
 	ALBEDO = col;
 	ALPHA = alpha * horde_coverage(particle_view, horde_ball_view);
