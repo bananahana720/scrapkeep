@@ -612,8 +612,18 @@ func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
 func _bowl_nearby_enemies() -> void:
 	if not is_inside_tree():
 		return
-	var peers := AttackBudget.nearby_units(global_position, BOWL_RADIUS, get_tree())
-	peers.sort_custom(func(a, b): return a.get_instance_id() < b.get_instance_id())
+	var origin := global_position
+	var peers := AttackBudget.nearby_units(origin, BOWL_RADIUS, get_tree())
+	peers.sort_custom(func(a, b):
+		var pa: Vector3 = (a as Node3D).global_position
+		var pb: Vector3 = (b as Node3D).global_position
+		var da := pa.distance_squared_to(origin)
+		var db := pb.distance_squared_to(origin)
+		if not is_equal_approx(da, db):
+			return da < db
+		if not is_equal_approx(pa.x, pb.x):
+			return pa.x < pb.x
+		return pa.z < pb.z)
 	var hits := 0
 	for peer in peers:
 		if peer == self or not is_instance_valid(peer) or not (peer is Node3D):
