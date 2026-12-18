@@ -1397,6 +1397,11 @@ func cancel_track_changes() -> void:
 		cancel_build()
 
 
+# A drop that changes the track plays, or waits to play. A payoff that lands now lands inside it.
+func track_drop_ahead() -> bool:
+	return _drop_changes_track(_drop) or _actions.any(func(action): return action["type"] == "drop" and _drop_changes_track(action))
+
+
 # A drop, queued or playing, changes the track when it carries a theme, a track or a tempo of its own,
 # or an ending to run when it is done.
 static func _drop_changes_track(drop: Dictionary) -> bool:

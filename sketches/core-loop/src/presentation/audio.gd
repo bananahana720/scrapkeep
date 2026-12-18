@@ -5007,13 +5007,16 @@ func _on_ultimate_landed(_id: String, _at: Vector3, _hits: int, _damage: float) 
 		kest_cue("ultimate_landed", "raid_kest_boom")
 	if _ult_armed:
 		var touchdown := engine.clock
-		var at: int
-		if _id.begins_with("cannon_"):
-			at = touchdown
-			engine._add_action(at, {"type": "drop", "bars": 4, "weight": 0.85, "then": {}, "theme": -1, "set": {"ult": false}})
-		else:
-			at = engine.drop_now(4, 0.85, {}, -1, {"ult": false})
-		_log_drop([touchdown, at])
+		var at := touchdown
+		# Inside a drop that changes the track, a Warden's break or a kill's, the landing plays no drop of
+		# its own: that drop is its payoff, and the drop's ending still runs.
+		if not engine.track_drop_ahead():
+			if _id.begins_with("cannon_"):
+				engine._add_action(at, {"type": "drop", "bars": 4, "weight": 0.85, "then": {}, "theme": -1, "set": {"ult": false}})
+			else:
+				at = engine.drop_now(4, 0.85, {}, -1, {"ult": false})
+			_log_drop([touchdown, at])
+			_log_cue(["ultimate_landed", "drop", "beat", at, 1.0])
 		if _ace_flight:
 			_ace_flight = false
 			if ace_playing():
@@ -5023,7 +5026,6 @@ func _on_ultimate_landed(_id: String, _at: Vector3, _hits: int, _damage: float) 
 			_ace_arrival_stage = _stage_now
 			_ace_arrival_at = at
 		_ult_took_band = false
-		_log_cue(["ultimate_landed", "drop", "beat", at, 1.0])
 		_ult_armed = false
 	_set_ult_lift(false)
 
