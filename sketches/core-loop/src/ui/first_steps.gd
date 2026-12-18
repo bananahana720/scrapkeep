@@ -11,18 +11,18 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
-const DRIVE_LEARNED := 0.5
+const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
 const DRIVE_WORD := "DRIVE"
-const DRIVE_KEY := 32.0
+const DRIVE_KEY := 26.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const BALL_OFFSET := Vector2(-UiTokens.GAP_L - 16.0, -34.0)
+const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 16.0, -10.0)
 const KEY_H := 28.0
 const GAP := 6.0
 const WORD_SIZE := UiTokens.BODY
@@ -226,7 +226,7 @@ func _add(id: String, world: Vector3, offset: Vector2, align: String, parts: Arr
 
 static func row_width(parts: Array) -> float:
 	if not parts.is_empty() and parts.back().has("cluster"):
-		return parts.back().cluster.x + UiFonts.width(DRIVE_WORD, UiTokens.LABEL) + 46.0
+		return parts.back().cluster.x + UiFonts.width(DRIVE_WORD, UiTokens.CAPTION) + 44.0
 	var w := 0.0
 	for part in parts:
 		w += Keycap.size_of(part["key"], KEY_H).x + GAP if part.has("key") else UiFonts.width(part["word"], WORD_SIZE) + GAP * 2.0
@@ -353,16 +353,16 @@ func _draw() -> void:
 
 
 func _draw_drive(at: Vector2, parts: Array) -> void:
-	var alpha := 1.0 - smoothstep(0.3, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01))
+	var alpha := 0.8 * (1.0 - smoothstep(0.25, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01)))
 	var width: float = parts.back().cluster.x
 	var end := at.x + row_width(parts)
-	var x := at.x + width + 8.0
-	var tab := Rect2(x, at.y - 21.0, end - x, 42.0)
-	UiDraw.pill(self, tab, Palette.CHARCOAL, Palette.COPPER, alpha)
-	UiDraw.text(self, x + 9.0, at.y, DRIVE_WORD, UiTokens.LABEL, Color(Palette.LEDGER_CREAM, alpha))
+	var x := at.x + width + 6.0
+	var tab := Rect2(x, at.y - 16.0, end - x, 32.0)
+	UiDraw.pill(self, tab, Color(Palette.CHARCOAL, 0.86), Color(Palette.COPPER, 0.6), alpha)
+	UiDraw.text(self, x + 7.0, at.y, DRIVE_WORD, UiTokens.CAPTION, Color(Palette.LEDGER_CREAM, alpha))
 	for i in 2:
-		var tip := Vector2(end - 7.0 - i * 8.0, at.y)
-		draw_polyline(PackedVector2Array([tip + Vector2(-6, -9), tip, tip + Vector2(-6, 9)]), Color(Palette.SODIUM, alpha), 4.0, true)
+		var tip := Vector2(end - 7.0 - i * 7.0, at.y)
+		draw_polyline(PackedVector2Array([tip + Vector2(-5, -7), tip, tip + Vector2(-5, 7)]), Color(Palette.SODIUM, alpha), 3.0, true)
 	for i in parts.size() - 1:
 		var key: Dictionary = parts[i]
 		var centre: Vector2 = at + key.at
@@ -371,7 +371,7 @@ func _draw_drive(at: Vector2, parts: Array) -> void:
 		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
 			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
 		if lit_cap:
-			draw_line(centre + Vector2(-6, 11), centre + Vector2(6, 11), Color(Palette.CHARCOAL, alpha), 2.5)
+			draw_line(centre + Vector2(-5, 9), centre + Vector2(5, 9), Color(Palette.CHARCOAL, alpha), 2.0)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

@@ -16,15 +16,15 @@ const STEP := Vector2(22.0, 17.0)
 const STEP_GAP := 5.0
 const STEP_FOOT := 0.35
 const THREAT_WORD := "THREAT"
-const WORD_FONT := UiTokens.BODY
-const WORD_GAP := 5.0
-const WORD_PAD := 6.0
+const WORD_FONT := UiTokens.CAPTION
+const WORD_GAP := 4.0
+const WORD_PAD := 4.0
 const RISE_BLINK := 1.5
 const RISE_HZ := 3.0
-const PLATE_WIDTH := 156.0
-const PLATE_PAD_X := 18.0
-const PLATE_PAD_Y := 13.0
-const PILL_PAD_X := 6.0
+const PLATE_WIDTH := 128.0
+const PLATE_PAD_X := 12.0
+const PLATE_PAD_Y := 9.0
+const PILL_PAD_X := 4.0
 const PILL_PAD_Y := 2.0
 
 var stage := 1
@@ -75,9 +75,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var fleet_fill := UiDraw.TRACK
-	var plate := UiDraw.instrument_plate(UiDraw.TRACK, Color(Palette.COPPER, 0.62))
+	var plate := UiDraw.instrument_plate(Color(UiDraw.TRACK, 0.8), Color(Palette.COPPER, 0.45))
 	plate.set_border_width_all(1)
-	plate.shadow_size = 1
+	plate.shadow_size = 0
 	draw_style_box(plate, Rect2(Vector2.ZERO, size))
 	var ox := PLATE_PAD_X
 	var oy := PLATE_PAD_Y
