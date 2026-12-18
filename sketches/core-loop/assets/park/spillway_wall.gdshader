@@ -53,20 +53,20 @@ void fragment() {
 	float varnish = smoothstep(0.50, 0.80, weather.r * 0.72 + eddy * 0.28);
 	vec3 stone = mix(vec3(0.36, 0.105, 0.051), vec3(0.81, 0.321, 0.136), ochre);
 	stone = mix(stone, vec3(0.17, 0.071, 0.067), varnish * 0.80);
-	// Sharpen fractured strata ledges and vertical joint breaks so cliff walls read carved.
+	// Crisp strata ledges and vertical joint breaks without crushing seam shadows.
 	float strata_step = abs(fract(ledge * 1.15 + 0.5) - 0.5);
-	float step_shadow = (1.0 - smoothstep(0.01, 0.095 + delta * 1.2, strata_step)) * (1.0 - smoothstep(0.08, 0.36, delta));
+	float step_shadow = (1.0 - smoothstep(0.01, 0.085 + delta * 1.2, strata_step)) * (1.0 - smoothstep(0.08, 0.36, delta));
 	float vert_joint = 1.0 - smoothstep(0.0, 0.08, abs(fract((p.x + p.z * 0.6) * 0.09 + fold * 1.4) - 0.5));
-	float fracture = clamp(fissure + step_shadow * 0.58 + vert_joint * 0.26 * (1.0 - roof), 0.0, 1.0);
+	float fracture = clamp(fissure + step_shadow * 0.28 + vert_joint * 0.16 * (1.0 - roof), 0.0, 1.0);
 	float caliche = smoothstep(0.67, 0.81, iron + detail.g * 0.15)
 			* (1.0 - smoothstep(0.79, 0.93, iron)) * smoothstep(0.24, 0.68, fold);
 	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.22 * lip * flake);
-	stone *= max(0.10, 0.86 + 1.56 * (detail.g - 0.455) + 0.78 * (grit - 0.49) - 0.56 * fracture + 0.45 * (flake - 0.42));
+	stone *= max(0.16, 0.88 + 1.54 * (detail.g - 0.455) + 0.74 * (grit - 0.49) - 0.38 * fracture + 0.44 * (flake - 0.42));
 	// Blend loose warm ochre sediment onto flatter ledges and slope breaks.
 	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y - wet_level_m + 1.6 * (detail.r - 0.38));
 	float ledge_dust = smoothstep(0.50, 0.88, face.y + 0.18 * (flake - 0.5)) * (1.0 - wet);
 	vec3 dust_col = mix(vec3(0.68, 0.36, 0.18), vec3(0.90, 0.60, 0.34), grit);
-	stone = mix(stone, dust_col, ledge_dust * (0.28 + 0.24 * flake));
+	stone = mix(stone, dust_col, ledge_dust * (0.24 + 0.20 * flake));
 	float sunward = smoothstep(-0.38, 0.78, face.y);
 	float overhang = 1.0 - smoothstep(-0.32, 0.16, face.y);
 	if (travertine) {
@@ -79,24 +79,19 @@ void fragment() {
 	}
 	float key = smoothstep(0.08, 0.82, dot(face, vec3(-0.54, 0.66, -0.52)));
 	float bounce = (1.0 - smoothstep(0.0, 9.0, p.y - wet_level_m)) * (1.0 - sunward);
-	// Preserve warm terracotta bounce inside shadow so carved strata and cracks stay sharp.
-	vec3 shade_tint = mix(vec3(0.58, 0.51, 0.48), vec3(0.46, 0.42, 0.42), overhang);
+	// Warm terracotta bounce inside shadow so carved strata and cliff seams stay warm and cohesive.
+	vec3 shade_tint = mix(vec3(0.60, 0.54, 0.52), vec3(0.48, 0.45, 0.46), overhang);
 	stone *= mix(shade_tint, vec3(1.24, 1.15, 1.02), sunward);
-	stone *= (0.52 + 0.58 * COLOR.r) * (0.94 + 0.32 * key);
-	float range_m = length(CAMERA_POSITION_WORLD - p);
-	float dist_soft = smoothstep(200.0, 560.0, range_m) * 0.12;
-	vec3 far_mist = mix(vec3(0.52, 0.50, 0.49), vec3(0.82, 0.60, 0.42), key * 0.65);
-	stone = mix(stone, far_mist, dist_soft);
-	ALBEDO = mix(stone, stone * vec3(0.26, 0.39, 0.50), wet);
-	// Warm bounced sandstone light reaches overhangs so shadows stay sculpted, never murky blue-grey.
-	EMISSION = stone * (vec3(0.095, 0.068, 0.044) * (1.0 - sunward * 0.65)
+	stone *= (0.53 + 0.57 * COLOR.r) * (0.96 + 0.30 * key);
+	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.52), wet);
+	// Warm bounced sandstone light reaches overhangs so shadows stay sculpted, never crushed.
+	EMISSION = stone * (vec3(0.105, 0.075, 0.050) * (1.0 - sunward * 0.68)
 			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet)
-			+ vec3(0.008, 0.046, 0.058) * bounce
-			+ far_mist * dist_soft * 0.14;
+			+ vec3(0.008, 0.046, 0.058) * bounce;
 	SPECULAR = 0.28;
 	ROUGHNESS = mix(0.80 + 0.12 * detail.g, 0.39, wet);
-	AO = clamp(1.0 - 0.38 * fracture, 0.45, 1.0);
-	AO_LIGHT_AFFECT = 0.38;
+	AO = clamp(1.0 - 0.26 * fracture, 0.60, 1.0);
+	AO_LIGHT_AFFECT = 0.34;
 	vec3 rise = dip - face * dot(dip, face);
 	float bevel = sin((ledge - 0.035) * TAU) * (0.16 + 0.34 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);

@@ -39,9 +39,9 @@ void fragment() {
 	if (drop <= 1.0 || mask.g + mask.b <= 0.0) {
 		discard;
 	}
-	float below = smoothstep(1.0, 4.8, drop) * (1.0 - smoothstep(0.30, 0.5, box.y));
-	// Soft penumbra gradient so the cast arch shadow blends smoothly over moving water.
-	float shade = mix(mask.g, mask.b, 0.28 + 0.34 * smoothstep(8.0, 56.0, drop));
-	ALBEDO = vec3(0.012, 0.018, 0.034);
-	ALPHA = clamp(fade * below * shade * (1.0 - smoothstep(0.42, 0.497, edge)), 0.0, 0.56);
+	float below = smoothstep(1.0, 4.6, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
+	// Soft penumbra gradient so the cast arch shadow blends smoothly over moving teal water.
+	float shade = mix(mask.g, mask.b, 0.22 + 0.30 * smoothstep(10.0, 60.0, drop));
+	ALBEDO = vec3(0.008, 0.018, 0.040);
+	ALPHA = clamp(fade * below * shade * (1.0 - smoothstep(0.42, 0.497, edge)), 0.0, 0.62);
 }

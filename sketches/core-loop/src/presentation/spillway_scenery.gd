@@ -123,7 +123,7 @@ const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Outlines enclose the penumbra in metres on the projection plane.
 const CROSSINGS := {
 	"landmark_dam": [
-		{"site": "Window", "at": Vector3(-4, 0, 459), "size": Vector3(106, 24, 94), "projection": Vector4(0.42, -1, 0, 0), "strength": 0.60,
+		{"site": "Window", "at": Vector3(-4, 0, 459), "size": Vector3(106, 24, 94), "projection": Vector4(0.42, -1, 0, 0), "strength": 0.66,
 			"outline": [Vector2(-23, -24), Vector2(23, -36), Vector2(40, -26), Vector2(40, -3), Vector2(15, 23), Vector2(-39, 53), Vector2(-39, 3)]},
 		{"site": "Eye", "at": Vector3(9, 100, 139), "size": Vector3(154, 42, 101), "projection": Vector4(0.42, -1, 1, 0), "strength": 0.53,
 			"outline": [Vector2(-71, -8), Vector2(-57, -33), Vector2(1, -49), Vector2(63, -32), Vector2(63, 9), Vector2(50, 32), Vector2(-71, 32)]},
