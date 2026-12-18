@@ -106,11 +106,17 @@ static func boar_finishes(base: Color) -> Dictionary:
 			var finish := source.get_pixel(0, row)
 			match row:
 				OXIDE:
-					finish = Color(0.24, 0.52, 0.06)
+					finish = Color(0.36, 0.48, 0.08)
+				BRASS:
+					finish = Color(1.0, 0.12, 0.94)
+				BONE:
+					finish = Color(0.55, 0.18, 0.0)
+				IRON:
+					finish = Color(0.26, 0.58, 0.42)
 				STEEL:
-					finish = Color(1.0, lerpf(0.50, 0.22, smoothstep(5.0, 30.0, column)), 0.88)
+					finish = Color(1.0, lerpf(0.49, 0.21, smoothstep(5.0, 30.0, column)), 0.90)
 				GLASS:
-					finish = Color(0.54, 0.06, 0.0)
+					finish = Color(0.62, 0.06, 0.0)
 			packed.set_pixel(column, row, finish)
 	maps.metal = ImageTexture.create_from_image(packed)
 	return maps

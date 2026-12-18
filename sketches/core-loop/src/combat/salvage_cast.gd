@@ -38,7 +38,7 @@ class TreadBatch extends MultiMeshInstance3D:
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = box
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		set_instance_shader_parameter(&"opacity", 0.86)
+		set_instance_shader_parameter(&"opacity", 0.98)
 		add_to_group(GROUP)
 
 	func acquire(handle: Contacts) -> void:
@@ -180,9 +180,9 @@ static func finishes(base: Color) -> Dictionary:
 		metals.set_pixel(0, index, Color(row.get("rim", 0.0), row.rough, row.metal))
 		for column in colors.get_width():
 			var exposure := minf(column / 31.0, 1.0)
-			var shade := lerpf(0.13, 1.87, exposure)
+			var shade := lerpf(0.08, 1.94, exposure)
 			if row.has("rim"):
-				shade += smoothstep(0.72, 1.0, exposure) * row.rim * 2.6
+				shade += smoothstep(0.68, 1.0, exposure) * row.rim * 3.0
 			var sample := dye * (1.0 if index in [GLASS, RIM, LENS] else shade)
 			sample.a = 1.0
 			colors.set_pixel(column, index, sample)

@@ -57,10 +57,13 @@ class Rig extends Node3D:
 static func owl_finishes(base: Color) -> Dictionary:
 	var maps := finishes(base)
 	var surface: Image = maps.metal.get_image()
-	for panel in [TEAL, OXIDE]:
-		surface.set_pixel(0, panel, Color(0.36, 0.46, 0.12))
-	surface.set_pixel(0, STEEL, Color(1.0, 0.12, 0.82))
-	surface.set_pixel(0, LENS, Color(0.62, 0.08, 0.0))
+	surface.set_pixel(0, TEAL, Color(0.46, 0.34, 0.22))
+	surface.set_pixel(0, OXIDE, Color(0.32, 0.42, 0.10))
+	surface.set_pixel(0, BRASS, Color(1.0, 0.12, 0.94))
+	surface.set_pixel(0, BONE, Color(0.55, 0.18, 0.0))
+	surface.set_pixel(0, IRON, Color(0.28, 0.56, 0.44))
+	surface.set_pixel(0, STEEL, Color(1.0, 0.12, 0.88))
+	surface.set_pixel(0, LENS, Color(0.72, 0.08, 0.0))
 	maps.metal.update(surface)
 	return maps
 

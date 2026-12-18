@@ -196,7 +196,7 @@ func _build_tool() -> void:
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	_boots = BruteStride.new(_windup_rig)
-	_contacts = BruteMask.Contacts.new(self, parts.patch, -half_height, 0.94, 0.54)
+	_contacts = BruteMask.Contacts.new(self, parts.patch, -half_height, 1.28, 0.68)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
 		var pad := _windup_rig.find_bone(bone_name)
 		_pad_bones.append(pad)
