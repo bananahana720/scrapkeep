@@ -98,19 +98,19 @@ void fragment() {
 	vec2 uv_a = UV * vec2(1.8, 1.4) + vec2(t * 0.34, -t * 0.22);
 	vec2 uv_b = UV * vec2(2.8, 2.0) + vec2(-t * 0.18, -t * 0.30);
 	float foam = texture(foam_map, uv_a).g * 0.64 + texture(foam_map, uv_b).g * 0.36;
-	float field = smoothstep(0.14, 0.72, foam) * rad;
+	float field = smoothstep(0.10, 0.62, foam) * rad;
 	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
 	float raw_z = texture(scene_depth, SCREEN_UV).r;
 	float soft_depth = 1.0;
 	if (raw_z > 0.00001) {
 		vec4 view_p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_z, 1.0);
 		float scene_dist = -view_p.z / max(view_p.w, 0.00001);
-		soft_depth = smoothstep(0.0, 2.8, scene_dist + VERTEX.z);
+		soft_depth = smoothstep(0.0, 3.2, scene_dist + VERTEX.z);
 	}
-	float hi_t = smoothstep(0.20, 0.76, field + (1.0 - UV.y) * 0.18);
-	vec3 col = mix(foam_mid, foam_hi * vec3(1.04, 1.03, 1.0), hi_t);
+	float hi_t = smoothstep(0.18, 0.74, field + (1.0 - UV.y) * 0.18);
+	vec3 col = mix(foam_mid, foam_hi * vec3(1.05, 1.04, 1.0), hi_t);
 	ALBEDO = col;
-	ALPHA = clamp(field * (0.30 + alpha_scale * 0.55) * near_fade * soft_depth, 0.0, 0.44);
+	ALPHA = clamp(field * (0.44 + alpha_scale * 0.72) * near_fade * soft_depth, 0.0, 0.62);
 }
 """
 		if loop != null:

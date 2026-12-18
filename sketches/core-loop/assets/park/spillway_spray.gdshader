@@ -26,19 +26,19 @@ void fragment() {
 	if (raw_z > 0.00001) {
 		vec4 view_p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_z, 1.0);
 		float scene_dist = -view_p.z / max(view_p.w, 0.00001);
-		soft_depth = smoothstep(0.0, 3.6, scene_dist + VERTEX.z);
+		soft_depth = smoothstep(0.0, 4.2, scene_dist + VERTEX.z);
 	}
-	// Airy, translucent sunlit mist so falling water streams and wet rock show cleanly through.
+	// Lush, airy sunlit billowing mist with soft depth-intersection fade so zero rock seams clip.
 	float billow = 0.48 * curls.g + 0.52 * air.r;
-	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.76 * (0.52 - billow));
-	float core = 1.0 - smoothstep(0.02, 0.68, length(puff * vec2(1.18, 0.96) + vec2(0.0, 0.20)));
-	float shape = (1.0 - smoothstep(0.76, 0.98, edge)) * (fringe + core * 0.42);
+	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.72 * (0.51 - billow));
+	float core = 1.0 - smoothstep(0.02, 0.72, length(puff * vec2(1.12, 0.94) + vec2(0.0, 0.18)));
+	float shape = (1.0 - smoothstep(0.76, 0.98, edge)) * (fringe + core * 0.52);
 	// Several veils can pass between the chase camera and the rider at once.
 	float near_fade = smoothstep(6.0, 19.0, distance_m);
-	float lift = smoothstep(0.0, 1.55, clearance + 0.72 * (density - 0.54));
+	float lift = smoothstep(0.0, 1.25, clearance + 0.82 * (density - 0.50));
 	float sun_top = clamp(1.0 - UV.y * 0.85, 0.0, 1.0);
 	vec3 shadow_mist = vec3(0.28, 0.55, 0.64);
-	vec3 sunlit_crest = mix(vec3(1.14, 1.28, 1.32), vec3(1.26, 1.22, 1.12), sun_top * 0.35);
-	ALBEDO = mix(shadow_mist, sunlit_crest, min(1.0, density + 0.32 * core + sun_top * 0.16));
-	ALPHA = min(0.58, shape * smoothstep(0.18, 0.74, density + 0.10 * core) * COLOR.g * 0.60) * near_fade * lift * soft_depth;
+	vec3 sunlit_crest = mix(vec3(1.16, 1.30, 1.34), vec3(1.28, 1.24, 1.14), sun_top * 0.35);
+	ALBEDO = mix(shadow_mist, sunlit_crest, min(1.0, density + 0.36 * core + sun_top * 0.18));
+	ALPHA = min(0.80, shape * smoothstep(0.10, 0.56, density + 0.18 * core) * COLOR.g * 1.12) * near_fade * lift * soft_depth;
 }
