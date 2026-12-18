@@ -275,13 +275,14 @@ func _pose() -> void:
 	var motion := _creature_motion()
 	_pose_clock += dt
 	if not _jaw.top_level:
-		_close_lips(0.035 * (1.0 + sin(_pose_clock * 3.8)) * motion)
+		var breath := 0.5 + 0.5 * sin(_pose_clock * 4.4)
+		_close_lips((0.032 + 0.045 * breath) * motion)
 		if _jaw_rig != null:
 			_jaw_rig.reduced_motion = MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 			_jaw_rig.step(dt, Vector3.ZERO)
 		if motion > 0.0:
-			var chatter := 0.04 * absf(sin(_pose_clock * 3.8)) * motion
-			_jaw.scale = Vector3(1.0 + chatter * 0.5, 1.0 + chatter, 1.0 + chatter * 0.5)
+			var chatter := 0.065 * absf(sin(_pose_clock * 4.4)) * motion
+			_jaw.scale = Vector3(1.0 + chatter * 0.45, 1.0 + chatter, 1.0 + chatter * 0.45)
 		else:
 			_jaw.scale = Vector3.ONE
 		return

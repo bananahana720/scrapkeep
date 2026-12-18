@@ -41,12 +41,12 @@ func _batch(parent: Node3D, label: String, count: int, build: Callable) -> Forge
 func _clod() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_color(Color(0.068, 0.060, 0.056, 0.0))
-	Geo.add_bevel_cyl(surface, Vector3.DOWN * 0.14, 0.42, 0.51, 0.45, 5, 0.06)
+	surface.set_color(Color(0.085, 0.105, 0.130, 0.0))
+	Geo.add_bevel_cyl(surface, Vector3.DOWN * 0.14, 0.44, 0.49, 0.46, 5, 0.06)
 	surface.set_color(Color(1.0, 0.44, 0.06, 1.0))
-	Geo.add_bevel_cyl(surface, Vector3.UP * 0.095, 0.48, 0.44, 0.07, 5, 0.0)
-	surface.set_color(Color(0.145, 0.128, 0.118, 0.0))
-	Geo.add_bevel_cyl(surface, Vector3(0.035, 0.24, 0.0), 0.46, 0.31, 0.24, 5, 0.045)
+	Geo.add_bevel_cyl(surface, Vector3.UP * 0.095, 0.47, 0.41, 0.075, 5, 0.0)
+	surface.set_color(Color(0.145, 0.175, 0.210, 0.0))
+	Geo.add_bevel_cyl(surface, Vector3(0.04, 0.28, -0.02), 0.42, 0.18, 0.34, 5, 0.05)
 	return surface.commit()
 
 
@@ -107,8 +107,9 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 		var beat := sin(clock * 9.0 + seed_angle) * motion
 		var radius := 0.37 if inner else 0.94
 		var height := (0.19 if inner else 0.02) + 0.075 * beat + charge * (0.28 if inner else 0.12)
-		var size := 0.83 + 0.16 * cos(seed_angle)
-		var roll := 0.48 * sin(seed_angle) + 0.26 * beat
+		var size := 0.85 + 0.18 * cos(seed_angle)
+		var tall := (1.32 + 0.16 * sin(seed_angle)) if inner else (0.76 + 0.16 * absf(sin(seed_angle)))
+		var roll := (0.34 if inner else 0.54) * sin(seed_angle) + 0.24 * beat - (0.28 if inner else 0.12)
 		if eject:
 			var arc := 4.0 * age * (1.0 - age)
 			radius += age * 1.5
@@ -116,7 +117,7 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 			size *= 1.0 - smoothstep(0.0, 0.95, age) * 0.94
 			roll += age * 5.0
 		var radial := Basis(Vector3.UP, turn + 0.62 * clock * motion)
-		var stone := radial * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3(1.0, 0.88, 0.84) * size)
+		var stone := radial * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3(1.0, tall, 0.86) * size)
 		_stones.place(index, Transform3D(stone, radial * Vector3(radius, height, 0.0)))
 
 
