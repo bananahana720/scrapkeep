@@ -491,6 +491,8 @@ func _rest_time() -> float:
 
 func _brake_cranes() -> void:
 	_braked_until = clock + Requisition.BrindleBreach.RECOVER
+	if is_instance_valid(ship):
+		ship.quench_cranes()
 	for i in 2:
 		var c: Dictionary = _cranes[i]
 		var h = c.get("hazard")
@@ -586,7 +588,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			var raised: Vector3 = c["raised"]
 			if not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
 				# Draw the drum up and outboard, clear of the lifted cockpit.
-				raised += Vector3(signf(raised.x) * 4.6, 1.25, -signf(raised.z) * 1.6)
+				raised += Vector3(signf(raised.x) * 5.2, 2.05, -signf(raised.z) * 2.2)
 			at = at.lerp(ship.to_global(raised), smoothstep(0.04, 0.52, wind))
 			if c.get("handover", 0.0) > 0.0 and wind < 0.60:
 				at = ship.slack_magnet(i, at, wind, c.handover)
@@ -1718,6 +1720,8 @@ func _cancel_hazards() -> void:
 	if mark != null:
 		mark.queue_free()
 		_eject.erase("mark")
+	if is_instance_valid(_wave):
+		_wave.hide_pulse()
 	for h in hazards:
 		if is_instance_valid(h):
 			h.queue_free()
@@ -1741,10 +1745,15 @@ func active_hazards() -> Array:
 
 func _step_hazards(delta: float, ball: Vector3) -> void:
 	var kept: Array = []
+	var pulsed := false
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	for h in hazards:
 		if not is_instance_valid(h):
 			continue
 		h.step(delta)
+		if h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
+			_wave.pulse_at(h, ship.global_position, calm)
+			pulsed = true
 		if h.is_live() and h.is_hostile() and h.type != Hazard.Threat.Type.WAVE and not h.has_meta("fx27_flashed"):
 			h.set_meta("fx27_flashed", true)
 			if is_instance_valid(ship) and ship.has_method("trigger_strike_flash"):
@@ -1761,6 +1770,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 			h.queue_free()
 			continue
 		kept.append(h)
+	if not pulsed and is_instance_valid(_wave):
+		_wave.hide_pulse()
 	hazards = kept
 
 
@@ -2071,11 +2082,14 @@ func plate_targets() -> Array[Dictionary]:
 			for i in ship.magnets.size():
 				var c: Dictionary = _cranes[i]
 				var sweep = c.get("hazard")
-				if c.get("held", 0) > 0 or (clock >= _braked_until and (not is_instance_valid(sweep) or sweep.is_done())):
-					out.append({"at": ship.magnets[i].global_position, "what": "magnet", "show_tag": not attacking or c.get("held", 0) > 0})
+				if c.get("held", 0) > 0:
+					out.append({"at": ship.magnets[i].global_position, "what": "magnet", "show_tag": not attacking})
+				elif not attacking and clock >= _braked_until and (not is_instance_valid(sweep) or sweep.is_done()):
+					out.append({"at": ship.magnets[i].global_position, "what": "magnet", "show_tag": true})
 		elif phase == 2:
-			for cap in ship.caps:
-				out.append({"at": cap.global_position, "what": "cap", "show_tag": not attacking})
+			if not attacking:
+				for cap in ship.caps:
+					out.append({"at": cap.global_position, "what": "cap", "show_tag": true})
 	return out
 
 

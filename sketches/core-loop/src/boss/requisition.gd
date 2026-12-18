@@ -585,7 +585,7 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	var landing := 0.0 if reduced else CraneBoom.touchdown(starboard) - port_load
 	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
-	var lean := Basis.from_euler(Vector3(0.195, -0.115, -0.092) * tilt)
+	var lean := Basis.from_euler(Vector3(0.28, -0.165, -0.145) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
 	var support := Vector3(3.8 * signf(tilt), 0.8, 4.8 * signf(tilt))
 	_guide_frame = Transform3D(lean, support - lean * support - Vector3.UP * 0.48 * compression)
@@ -607,8 +607,8 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		sprung.origin.y += 0.54 * maxf(0.0, -side * landing)
 	if _buckle > 0.0:
 		var heel := Vector3(3.65, 0.8, 4.7)
-		var kick := Basis.from_euler(Vector3(0.30, 0.075, -0.104))
-		sprung = sprung.interpolate_with(Transform3D(kick, heel - kick * heel), _buckle)
+		var kick := Basis.from_euler(Vector3(0.42, 0.11, -0.17))
+		sprung = sprung.interpolate_with(Transform3D(kick, heel - kick * heel - Vector3.UP * 0.28), _buckle)
 	_deck.transform = sprung
 	_follow_suspension()
 
@@ -707,6 +707,11 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 	cable.visible = true
 	cable.global_transform = Transform3D(Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
 		.scaled_local(Vector3(1.0, 1.0, span.length())), from + span * 0.5)
+
+
+func quench_cranes() -> void:
+	for scorch in _scorches:
+		scorch.quench()
 
 
 func show_cranes(on: bool) -> void:

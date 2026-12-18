@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform vec4 danger : source_color;
 instance uniform vec3 mast;
@@ -28,8 +28,8 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float a = 12.0 * t - spin * 5.0 + k * TAU / 3.0;
 		float turn = 0.08 + 0.65 * bow;
 		float flow = fract(1.8 * t - clock * 1.8 + k / 3.0);
-		width = (k < 0.5 ? 0.55 : 0.28) * (0.5 + charge * 0.5);
-		gain = (0.48 + 0.9 * pow(flow, 4.0)) * (live ? 0.30 : 0.09 + 0.28 * charge);
+		width = (k < 0.5 ? 0.68 : 0.36) * (0.55 + charge * 0.65);
+		gain = (0.58 + 1.15 * pow(flow, 3.0)) * (live ? 0.28 : 0.14 + 0.72 * smoothstep(0.18, 0.85, charge));
 		vec3 p = mix(mast, drum + vec3(0.0, 0.45, 0.0), t);
 		float raised = smoothstep(6.0, 9.5, -sweep.y);
 		p.y += (live ? 2.0 : mix(1.9 + charge * 1.75, 2.1, raised)) * bow;
@@ -67,7 +67,7 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 		float a = k * 2.4 + spin * 1.8 + trail * 0.7;
 		float radius = live ? 0.15 + age * 1.5 + (1.0 - t) * kick : 0.24 + (1.0 - trail) * (1.4 + seed * 1.8);
 		width = (0.075 + 0.12 * seed) * (1.0 - 0.65 * t);
-		gain = live ? (1.0 - age) * (0.4 + 1.6 * kick) : 0.35 * age * (1.0 - charge);
+		gain = live ? (1.0 - age) * (0.4 + 1.6 * kick) : 0.28 * age * smoothstep(0.12, 0.55, charge) * (1.0 - smoothstep(0.75, 0.98, charge));
 		return mast + vec3(cos(a), seed * 1.35 - 0.55, sin(a)) * radius;
 	}
 	if (live) {
@@ -92,13 +92,14 @@ vec3 strand(float family, float k, float t, out float width, out float gain) {
 			sin(turn) * r - cos(turn) * sweep.z * skid);
 	}
 	// Accelerate the iron filings into the drum as the ring closes.
-	age = fract(clock * (0.6 + 0.45 * seed + 0.85 * charge * charge) + noise1(k + 1.0));
-	trail = age - t * (0.18 + 0.14 * seed);
-	float a = k * 2.40 + trail * sweep.z * 0.48;
-	float r = mix(charge_radius + 1.25 + seed, 1.18, trail);
-	width = (0.11 + seed * 0.105) * (1.0 - t * 0.85);
-	gain = smoothstep(0.28, 0.64, charge) * (0.5 + charge * 1.6) * smoothstep(0.0, 0.55, age) * (1.0 - t * 0.5);
-	return drum + vec3(cos(a), 1.75 * (seed - 0.5), sin(a)) * r;
+	float pull = smoothstep(0.22, 0.88, charge);
+	age = fract(clock * (0.65 + 0.55 * seed + 1.15 * pull * pull) + noise1(k + 1.0));
+	trail = age - t * (0.28 + 0.20 * seed);
+	float a = k * 2.40 + trail * sweep.z * 0.58;
+	float r = mix(charge_radius + 1.85 + seed * 1.4, 0.72, clamp(trail, 0.0, 1.0));
+	width = (0.14 + seed * 0.14) * (1.0 + 0.45 * pull) * (1.0 - t * 0.82);
+	gain = pull * (0.85 + pull * 2.35) * smoothstep(0.0, 0.35, age) * (1.0 - t * 0.42);
+	return drum + vec3(cos(a), 1.95 * (seed - 0.5), sin(a)) * r;
 }
 
 void vertex() {
@@ -114,11 +115,11 @@ void vertex() {
 		float a = turn + sweep.z * pulse.z * 0.85;
 		float tooth = pow(max(0.0, cos(6.0 * turn)), 6.0);
 		float draw = smoothstep(0.24, 0.57, pulse.x) * (1.0 - smoothstep(0.58, 0.81, pulse.x));
-		float width = 0.14 + 0.21 * pulse.x + (0.24 + 1.45 * draw) * tooth;
+		float width = 0.26 + 0.36 * pulse.x + (0.30 + 1.55 * draw) * tooth;
 		float r = charge_radius + (1.45 * draw - 0.24) * tooth + strip.y * width;
 		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
 		pos.xyz += vec3(cos(a), 0.86 * sin(a), 0.51 * sin(a)) * r;
-		energy = pulse.w * (0.63 + 0.95 * pulse.x + 0.6 * tooth) * smoothstep(0.15, 0.54, pulse.x);
+		energy = pulse.w * (0.95 + 1.65 * pulse.x + 0.85 * tooth) * smoothstep(0.12, 0.50, pulse.x);
 	} else if (UV.x > 7.5) {
 		// The light grazes the floor in front of the weld, bounded by the end of the committed sector.
 		float r = orbit.x + strip.x * sweep.x;
@@ -135,10 +136,11 @@ void vertex() {
 		energy = pulse.w * (1.82 + surge);
 	} else if (UV.x > 5.5) {
 		// The last turn pulls the light off the bearing and into the drum.
+		float focus = smoothstep(0.28, 0.78, pulse.x);
 		pos = MODELVIEW_MATRIX * vec4(drum, 1.0);
-		pos.xy += strip * (2.1 + pulse.x * 0.85);
-		pos.z += 0.35;
-		energy = pulse.w * (pulse.y >= 0.0 ? 0.25 : 2.9 * smoothstep(0.40, 0.78, pulse.x));
+		pos.xy += strip * (2.25 + focus * 1.15);
+		pos.z += 0.45;
+		energy = pulse.w * (pulse.y >= 0.0 ? 0.22 : 3.8 * focus);
 	} else {
 		float width, gain, other_width, other_gain;
 		vec3 p = strand(UV.x, VERTEX.y, VERTEX.x, width, gain);
@@ -154,19 +156,27 @@ void vertex() {
 
 void fragment() {
 	float d = UV.x > 5.5 ? length(strip) : abs(strip.y);
-	float halo = pow(max(1.0 - d, 0.0), 2.5);
-	float core = 1.0 - smoothstep(0.025, 0.19, d);
+	float edge_fade = UV.x > 5.5 ? smoothstep(0.96, 0.72, d) : 1.0;
+	float halo = pow(max(1.0 - d, 0.0), 3.0) * edge_fade;
+	float core = (1.0 - smoothstep(0.025, 0.22, d)) * edge_fade;
 	if (UV.x > 7.5) {
 		float fade = 0.5 - 0.5 * strip.y;
 		float ends = 1.0 - smoothstep(0.78, 1.0, abs(strip.x));
 		ALBEDO = vec3(0.86, 0.20, 0.035) * (energy * fade * fade * ends);
 	} else if (UV.x > 6.5) {
 		ALBEDO = energy * (vec3(2.8, 0.89, 0.13) * halo + vec3(3.6, 2.8, 1.4) * core);
+	} else if (UV.x > 5.5) {
+		float focus = pulse.y >= 0.0 ? 0.0 : smoothstep(0.32, 0.82, pulse.x);
+		ALBEDO = energy * (mix(vec3(2.8, 0.68, 0.08), vec3(3.2, 1.55, 0.38), focus) * halo + vec3(4.0, 3.6, 2.5) * core);
 	} else if (UV.x == 4.0 && pulse.y >= 0.0) {
 		ALBEDO = energy * (vec3(2.9, 0.59, 0.055) * halo + vec3(2.1, 1.45, 0.38) * core);
+	} else if (UV.x == 4.0) {
+		float focus = smoothstep(0.32, 0.82, pulse.x);
+		ALBEDO = energy * (vec3(2.9, 0.86, 0.14) * halo + mix(vec3(2.2, 1.35, 0.42), vec3(3.8, 3.2, 2.1), focus) * core);
 	} else if (UV.x > 0.5 && UV.x < 1.5 && charge_radius > 0.0) {
-		ALBEDO = energy * (vec3(2.5, 0.83, 0.05) * halo + vec3(1.7, 1.1, 0.38) * core);
+		float focus = smoothstep(0.36, 0.80, pulse.x);
+		ALBEDO = energy * (vec3(2.8, 0.92, 0.08) * halo + mix(vec3(2.0, 1.35, 0.45), vec3(3.8, 3.3, 2.3), focus) * core);
 	} else {
-		ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.6, 0.86, 0.44) * core);
+		ALBEDO = energy * (danger.rgb * halo * 2.6 + vec3(1.85, 1.15, 0.58) * core);
 	}
 }

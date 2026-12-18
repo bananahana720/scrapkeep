@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 instance uniform vec4 sector; // inner and outer radius, signed turn, seconds to cross
 instance uniform vec4 passage; // elapsed seconds, last struck fraction, cooling time, flash limit
+instance uniform float quench = 1.0; // 1.0 normal cooling, 0.0 immediately snuffed on break
 instance uniform bool debris;
 varying vec2 track;
 varying float since;
@@ -76,26 +77,26 @@ vec4 score() {
 	float lip = groove * (0.17 + chip);
 	// Draw one broad white-hot pool. Scale closes over its centre first, leaving
 	// two raised orange ridges that break up and blacken along the actual arc.
-	float weld = (1.0 - smoothstep(0.02, 0.24, since)) * (0.52 + grit);
-	float molten = (1.0 - smoothstep(0.09, 0.51 + 0.29 * flake, since)) * (1.0 - smoothstep(0.45, 1.47, d));
-	float ember = (1.0 - smoothstep(0.17, 0.92 + 0.32 * flake, since)) * lip;
+	float weld = (1.0 - smoothstep(0.02, 0.16, since)) * (0.52 + grit);
+	float molten = (1.0 - smoothstep(0.06, 0.32 + 0.12 * flake, since)) * (1.0 - smoothstep(0.45, 1.47, d));
+	float ember = (1.0 - smoothstep(0.10, 0.48 + 0.14 * flake, since)) * lip;
 	// Break up the ends as the weld cools, inside the exact bounds of the sweep.
 	float arc = abs(sector.z) * (track.x + (sector.x + sector.y) * 0.5);
 	float end = min(track.y, arc - track.y) + (grit - 0.5) * 0.78;
 	float taper = smoothstep(0.0, taper_length, end);
-	float cool = 1.0 - smoothstep(0.51, 1.0, since / passage.z);
+	float cool = 1.0 - smoothstep(0.28, 1.0, since / passage.z);
 	vec3 iron = vec3(0.016, 0.009, 0.012) + vec3(0.054, 0.035, 0.023) * grit;
-	vec3 hot = vec3(3.6, 1.28, 0.15) * weld + vec3(2.22, 0.52, 0.048) * molten + vec3(3.2, 0.51, 0.035) * ember;
-	float alpha = cool * soot * mix(0.48 + 0.38 * chip, 0.93, weight) * max(taper, min(1.0, weld));
+	vec3 hot = (vec3(3.6, 1.28, 0.15) * weld + vec3(2.22, 0.52, 0.048) * molten + vec3(3.2, 0.51, 0.035) * ember) * quench;
+	float alpha = cool * soot * mix(0.48 + 0.38 * chip, 0.93, weight) * max(taper, min(1.0, weld * quench)) * mix(0.45, 1.0, quench);
 	return vec4(iron + hot * passage.w, alpha);
 }
 
 void fragment() {
 	if (weight < 0.0) {
-		float heat = (1.0 - smoothstep(0.11, 0.59, since)) * passage.w;
+		float heat = (1.0 - smoothstep(0.11, 0.59, since)) * passage.w * quench;
 		float edge = smoothstep(0.08, 0.20, track.x + 0.45 * track.y);
 		ALBEDO = vec3(0.045, 0.021, 0.012) + heat * mix(vec3(1.5, 0.23, 0.02), vec3(4.2, 1.9, 0.39), edge);
-		ALPHA = 1.0 - smoothstep(0.45, 0.79, since);
+		ALPHA = (1.0 - smoothstep(0.45, 0.79, since)) * mix(0.25, 1.0, quench);
 	} else {
 		vec4 streak = score();
 		ALBEDO = streak.rgb;
