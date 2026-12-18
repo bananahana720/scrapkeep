@@ -83,6 +83,15 @@ class _Backdrop:
 				fan + Vector2(0.0, 140.0),
 				focus + Vector2(side * 40.0, 24.0),
 			]), Color(Palette.SODIUM, 0.06))
+		# Delicate lower ceremony rules flanking the footer button for unified collector framing.
+		var rule_y := size.y * 0.91
+		for side in [-1.0, 1.0]:
+			var inner := Vector2(size.x * 0.5 + side * 96.0, rule_y)
+			var outer := Vector2(size.x * 0.5 + side * 340.0, rule_y)
+			draw_line(inner, outer, Color(Palette.COPPER, 0.42), 1.5, true)
+			draw_colored_polygon(PackedVector2Array([
+				inner + Vector2(0, -4), inner + Vector2(4, 0), inner + Vector2(0, 4), inner + Vector2(-4, 0)
+			]), Color(Palette.SODIUM, 0.55))
 		# Warm vertical anchor shaft linking the ball spot below to the composed reward stage.
 		var shaft_w := 76.0
 		draw_colored_polygon(PackedVector2Array([
