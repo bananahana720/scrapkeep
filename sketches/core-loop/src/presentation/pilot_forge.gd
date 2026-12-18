@@ -123,12 +123,12 @@ static func strut_mesh(sleeve_tint: Color, band_tint: Color = GOLD, rod_tint: Co
 	return forge.finish(shaded, 0.42, 0.42, 0.55)
 
 
-static func joint_cap_mesh(ring_tint: Color = GOLD, radius := 0.105) -> ArrayMesh:
+static func joint_cap_mesh(ring_tint: Color = GOLD, radius := 0.105, shaded := true) -> ArrayMesh:
 	var forge := new()
 	forge.boss(Vector3.ZERO, Vector3(radius, radius, radius * 0.62), INK, 8)
 	forge.boss(Vector3(0.0, 0.0, radius * 0.64), Vector3(radius * 0.78, radius * 0.78, radius * 0.24), ring_tint, 8)
 	forge.boss(Vector3(0.0, 0.0, -radius * 0.64), Vector3(radius * 0.78, radius * 0.78, -radius * 0.24), ring_tint, 8)
-	return forge.finish(true, 0.52, 0.36, 0.55)
+	return forge.finish(shaded, 0.52, 0.36, 0.55)
 
 
 static func mount(parent: Node3D, part: String, mesh: Mesh) -> MeshInstance3D:

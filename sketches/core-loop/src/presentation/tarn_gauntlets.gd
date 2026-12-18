@@ -12,6 +12,8 @@ var _arms: Array[Node3D] = []
 var _anchors: Array[Vector3] = []
 var _forearms: Array[Node3D] = []
 var _struts: Array[Node3D] = []
+var _shoulders: Array[Node3D] = []
+var _elbows: Array[Node3D] = []
 var _contacts: Contacts
 var _effects: Node
 var _vanes: Node3D
@@ -52,6 +54,8 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 	var rakes := _rake_mesh()
 	var spark := _spark_mesh()
 	var strut := _strut()
+	var shoulder_cap := Forge.joint_cap_mesh(Forge.GOLD, 0.145, false)
+	var elbow_cap := Forge.joint_cap_mesh(Forge.EMBER, 0.125, false)
 	for suffix in ["_L", "_R"]:
 		var arm := Node3D.new()
 		arm.name = "Redjaw" + suffix
@@ -62,6 +66,8 @@ static func fit(pod: Node3D, events: GameEvents, combat: Node, world: Node):
 		var link := Forge.mount(bank, "Hydraulic" + suffix, strut)
 		rig._struts.append(link)
 		rig._forearms.append(Forge.mount(bank, "Forearm" + suffix, strut))
+		rig._shoulders.append(Forge.mount(bank, "ShoulderCap" + suffix, shoulder_cap))
+		rig._elbows.append(Forge.mount(bank, "ElbowCap" + suffix, elbow_cap))
 		if rig._vanes != null:
 			rig._hinges.append(rig._vanes.get_node_or_null("Vane1" if suffix == "_L" else "Vane0"))
 			var brace := Forge.mount(bank, "VaneBrace" + suffix, strut)
@@ -296,9 +302,12 @@ func step(delta: float, speed: float, reduced: bool, stroke: Vector2, phase: flo
 		_arms[index].position = carriage * wrist
 		var link := _struts[index]
 		var forearm := _forearms[index]
-		var base := _anchors[index] - Vector3(side * 0.47, 0.29, -0.13)
+		var base := Vector3(side * 0.90, _anchors[index].y - 0.16, 0.08)
 		link.position = carriage * base
-		forearm.position = carriage * (base.lerp(wrist, 0.46) + Vector3(side * 0.06, 0.13, 0.12))
+		forearm.position = carriage * (base.lerp(wrist, 0.48) + Vector3(side * 0.12, 0.08, 0.14))
+		if not _shoulders.is_empty():
+			_shoulders[index].position = link.position
+			_elbows[index].position = forearm.position
 		_connect_link(link, forearm.position)
 		_connect_link(forearm, _arms[index].position)
 		if not _braces.is_empty():
