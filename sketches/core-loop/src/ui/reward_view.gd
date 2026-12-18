@@ -513,7 +513,7 @@ func _draw_ceremony(screen: Vector2) -> void:
 	var fade := 1.0 - _ceremony_out()
 	if card.get("crest", false):
 		var build := clampf(t / (in_s + float(ceremony["build_s"])), 0.0, 1.0)
-		CrestCeremony.draw(self, screen, card, build, _burst_seconds(), fade, rm)
+		CrestCeremony.draw(self, screen, card, build, _burst_seconds(), fade, rm, ceremony)
 		return
 	draw_rect(Rect2(Vector2.ZERO, screen), Color(Palette.CHARCOAL, 0.55 * (1.0 if rm else clampf(t / in_s, 0.0, 1.0)) * fade))
 	var centre := Vector2(screen.x * 0.5, screen.y * 0.46)

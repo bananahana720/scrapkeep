@@ -27,6 +27,7 @@ const PAYOFF_FACTS := ["enemy_struck", "shot_fired", "dashed", "slammed", "eleme
 const PAYOFF_BY_MOD := {"weapon_rate": "shot_fired", "weapon_range": "shot_fired", "dash_impulse": "dashed",
 	"rope_range": "grapple_fired", "cruise": "boosted"}
 const MAX_HELD := 3
+const VICTOR_TOP_M := 1.7
 const FIND_CARD := "part:"
 const CLOSE_SCREENS := ["title", "class_select", "summary", "dead"]
 
@@ -481,6 +482,7 @@ func advance(delta: float) -> void:
 	var now := int(now_ms.call())
 	view.now = now
 	if not _active.is_empty():
+		_frame_victor()
 		_step_ceremony(now)
 	elif not _queue.is_empty():
 		_step_queue(now)
@@ -576,6 +578,19 @@ func _begin(find: Dictionary) -> void:
 		"class_color": _class_color(), "seed": absi(String(find["part"]).hash()), "hull": hull})
 	audio.play("reward_ceremony")
 	started.emit(find["part"])
+
+
+func _frame_victor() -> void:
+	if view.ceremony.is_empty() or not view.card.get("crest", false):
+		return
+	var camera: Camera3D = view.get_viewport().get_camera_3d() if view.is_inside_tree() else null
+	var ball: Vector3 = ctx.player.shown_position() if ctx.player != null else Vector3.ZERO
+	if camera == null or ctx.player == null or camera.is_position_behind(ball):
+		view.ceremony.erase("victor")
+		view.ceremony.erase("victor_top")
+		return
+	view.ceremony["victor"] = camera.unproject_position(ball)
+	view.ceremony["victor_top"] = camera.unproject_position(ball + Vector3.UP * VICTOR_TOP_M)
 
 
 static func ember_at(origin: Vector2, screen: Vector2, phase: float, strand: int) -> Vector2:

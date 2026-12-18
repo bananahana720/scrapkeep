@@ -99,6 +99,14 @@ func _check_crest() -> void:
 	var still := CrestCeremony.pose(0.0, -1.0, true)
 	_report("reduced motion", still == CrestCeremony.pose(1.0, 0.1, true) and still.starboard == 1.0 and still.strike == 0.0,
 		"the complete crest stays still through reveal")
+	var headroom_ok := true
+	for screen in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
+		var low := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.55), "victor_top": screen * Vector2(0.5, 0.37)}, 1.0)
+		var high := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.25), "victor_top": screen * Vector2(0.5, 0.08)}, 1.0)
+		var half_h: float = 220.0 * float(low.crown_size) * float(low.scale)
+		headroom_ok = headroom_ok and low.centre.y - half_h >= 20.0 * float(low.scale) and high.centre.y - half_h >= 20.0 * float(high.scale)
+		headroom_ok = headroom_ok and is_equal_approx(low.crown_size, CrestCeremony.CROWN_SCALE) and low.centre.y < low.top.y
+	_report("crown framing preserves headroom above victor", headroom_ok, "1280x720, 1600x900, and 1920x1080 keep crest inside top edge and above victor")
 
 
 func _check_pin(hz: int) -> void:
