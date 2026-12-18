@@ -3729,7 +3729,7 @@ func _remap_suspended_park_cues() -> void:
 		var bar := roundi(float(cue.transport.bar_s) * Harmony.RATE)
 		cue.due = int(cue.transport.origin) + ceili(float(mapped - int(cue.transport.origin)) / bar) * bar
 		if engine.grid != null:
-			cue.due = engine.grid.next_bar(maxi(mapped, engine.clock))
+			cue.due = engine.next_bar(maxi(mapped, engine.clock))
 		cue.after_land = mapped < engine.clock or int(cue.due) != mapped
 		cue.remap = false
 
