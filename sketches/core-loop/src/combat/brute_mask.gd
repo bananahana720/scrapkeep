@@ -126,11 +126,11 @@ static func boar_finishes(base: Color) -> Dictionary:
 	var cool_ochre := Color("d48418").srgb_to_linear() / base.srgb_to_linear()
 	for column in palette.get_width():
 		var exposure := minf(column / 31.0, 1.0)
-		var shade := lerpf(0.10, 1.92, exposure)
-		var oxide_px := cool_oxide * (shade + smoothstep(0.68, 1.0, exposure) * 0.36 * 2.8)
+		var shade := lerpf(0.10, 1.94, exposure)
+		var oxide_px := cool_oxide * (shade + smoothstep(0.64, 1.0, exposure) * 0.56 * 2.9)
 		oxide_px.a = 1.0
 		palette.set_pixel(column, OXIDE, oxide_px)
-		var ochre_px := cool_ochre * (shade + smoothstep(0.68, 1.0, exposure) * 0.30 * 2.6)
+		var ochre_px := cool_ochre * (shade + smoothstep(0.64, 1.0, exposure) * 0.50 * 2.7)
 		ochre_px.a = 1.0
 		palette.set_pixel(column, OCHRE, ochre_px)
 	maps.color = ImageTexture.create_from_image(palette)

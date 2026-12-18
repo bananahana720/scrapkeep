@@ -491,10 +491,13 @@ func _shed_grit() -> void:
 		var edge := Vector3(1.6, PAD_PLANT - 0.31, 0.72) + PAD_REACH
 		var at := _crew.to_global(edge * Vector3(side, 1.0, 1.0))
 		var outward: Vector3 = _crew.global_basis.x.normalized() * side
-		var fan := Basis(Quaternion(Vector3.UP, (outward + Vector3.UP).normalized()))
-		for spray in [FxLibrary.burst(world_root, "crack_debris", at, 12, Palette.SANDSTONE.darkened(0.3)),
-				FxLibrary.burst(world_root, "brass_spark", at, 10), FxLibrary.burst(world_root, "steam_jet", at, 4, Palette.SANDSTONE)]:
+		var fan := Basis(Quaternion(Vector3.UP, (outward + Vector3.UP * 0.85).normalized()))
+		for spray in [FxLibrary.burst(world_root, "crack_debris", at, 22, Palette.SANDSTONE.darkened(0.28)),
+				FxLibrary.burst(world_root, "brass_spark", at, 16), FxLibrary.burst(world_root, "steam_jet", at, 8, Palette.SANDSTONE),
+				FxLibrary.burst(world_root, "steam_puff", at + Vector3.UP * 0.25, 10, Palette.SAND.darkened(0.12))]:
 			spray.global_basis = fan
+	var center := _crew.to_global(Vector3(0.0, PAD_PLANT - 0.24, 1.35))
+	FxLibrary.burst(world_root, "steam_puff", center, 12, Palette.SANDSTONE.lightened(0.10))
 
 
 func _live_motion(_to_ball: Vector3) -> Vector3:

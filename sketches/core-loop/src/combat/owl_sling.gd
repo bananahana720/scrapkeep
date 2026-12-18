@@ -38,7 +38,11 @@ class Rig extends Node3D:
 		return part
 
 	func spread(angle: float, pouch: Vector3, swell := 1.0, opened := 0.0, squat := 0.0) -> void:
-		_right.transform = Transform3D(Basis(Vector3.BACK, -angle), HINGE + basis.inverse() * Vector3.DOWN * (0.78 * squat))
+		var sweep := clampf(angle / DRAW, -0.2, 1.2)
+		var wing_turn := Basis(Vector3.UP, -0.10 * sweep) \
+			* Basis(Vector3.RIGHT, 0.22 * sweep) \
+			* Basis(Vector3.BACK, -angle * (1.0 + 0.05 * maxf(0.0, sweep)))
+		_right.transform = Transform3D(wing_turn, HINGE + basis.inverse() * Vector3.DOWN * (0.78 * squat))
 		_left.transform = _right.transform.scaled(Vector3(-1.0, 1.0, 1.0))
 		_cup.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * swell), pouch)
 		_cup.set_blend_shape_value(0, opened)
@@ -57,8 +61,8 @@ class Rig extends Node3D:
 static func owl_finishes(base: Color) -> Dictionary:
 	var maps := finishes(base)
 	var surface: Image = maps.metal.get_image()
-	surface.set_pixel(0, TEAL, Color(0.48, 0.34, 0.24))
-	surface.set_pixel(0, OXIDE, Color(0.34, 0.48, 0.12))
+	surface.set_pixel(0, TEAL, Color(0.64, 0.30, 0.28))
+	surface.set_pixel(0, OXIDE, Color(0.54, 0.44, 0.14))
 	surface.set_pixel(0, BRASS, Color(1.0, 0.11, 0.95))
 	surface.set_pixel(0, BONE, Color(0.58, 0.17, 0.0))
 	surface.set_pixel(0, IRON, Color(0.28, 0.58, 0.46))

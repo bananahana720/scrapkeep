@@ -127,13 +127,13 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_cart.add_child(_barrel)
 	_barrel_rest = _barrel.transform
 	_barrel.spread(0.0, _barrel_rest.affine_inverse() * POUCH)
-	_muzzle_material = Palette.solid(Color("ffe6a8"), 0.2)
+	_muzzle_material = Palette.solid(Color("fff2d0"), 0.2)
 	_muzzle_material.emission = Palette.HAZARD
-	_muzzle_material.roughness = 0.14
-	_muzzle_material.metallic_specular = 0.85
+	_muzzle_material.roughness = 0.12
+	_muzzle_material.metallic_specular = 0.90
 	_muzzle_material.rim_enabled = true
 	_muzzle_material.rim = 1.0
-	_muzzle_material.rim_tint = 0.85
+	_muzzle_material.rim_tint = 0.80
 	EnemyModelKit.fade_at_lens(_muzzle_material, LENS_CLEARANCE)
 	_muzzle = MeshInstance3D.new()
 	_muzzle.name = "LobberBulb"
