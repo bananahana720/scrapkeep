@@ -19,6 +19,11 @@ class Wave extends MeshInstance3D:
 
 	var _pulse_ring: MeshInstance3D
 	var _pulse_mat: StandardMaterial3D
+	var _wall_in: MeshInstance3D
+	var _wall_out: MeshInstance3D
+	var _wall_mat: ShaderMaterial
+
+	var _mounted := false
 
 	func _init() -> void:
 		name = "PressureWave"
@@ -48,7 +53,101 @@ class Wave extends MeshInstance3D:
 		_pulse_mat.disable_fog = true
 		_pulse_mat.vertex_color_use_as_albedo = true
 		_pulse_ring.material_override = _pulse_mat
-		add_child(_pulse_ring)
+		_wall_mat = _build_wall_material()
+		var wall_mesh := _build_wall_mesh()
+		_wall_in = _make_wall("SlagWallInner", wall_mesh)
+		_wall_out = _make_wall("SlagWallOuter", wall_mesh)
+
+	func _make_wall(label: String, wall_mesh: ArrayMesh) -> MeshInstance3D:
+		var wall := MeshInstance3D.new()
+		wall.name = label
+		wall.visible = false
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wall.mesh = wall_mesh
+		wall.material_override = _wall_mat
+		return wall
+
+	func _ensure_mounted() -> void:
+		if _mounted:
+			return
+		var host := get_parent()
+		if host == null:
+			return
+		# Mount as siblings on the arena so PressureWave hiding after preview never hides the live ring FX.
+		_mounted = true
+		host.add_child(_pulse_ring)
+		host.add_child(_wall_in)
+		host.add_child(_wall_out)
+
+	func _exit_tree() -> void:
+		if not _mounted:
+			for node in [_pulse_ring, _wall_in, _wall_out]:
+				if is_instance_valid(node) and node.get_parent() == null:
+					node.free()
+
+	static func _build_wall_material() -> ShaderMaterial:
+		var shader := Shader.new()
+		shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float clock = 0.0;
+uniform float gain = 1.0;
+uniform float rise = 1.0;
+void vertex() {
+	float h = UV.y;
+	float ang = UV.x * 6.2831853;
+	float wave = 0.65 + 0.35 * sin(ang * 18.0 + clock * 9.5) * cos(ang * 7.0 - clock * 5.2);
+	float tongue = pow(max(0.0, sin(ang * 24.0 - clock * 7.0)), 4.0);
+	VERTEX.y *= rise * (0.72 + 0.36 * wave + 0.48 * tongue * h);
+}
+void fragment() {
+	float h = UV.y;
+	float ang = UV.x * 6.2831853;
+	float streak = 0.55 + 0.45 * sin(ang * 32.0 + clock * 12.0 - h * 5.0);
+	float crown = pow(max(0.0, sin(ang * 16.0 - clock * 6.5)), 2.0);
+	float base = 1.0 - smoothstep(0.0, 0.24, h);
+	float crest = (1.0 - smoothstep(0.0, 0.14, abs(h - 0.88))) * (0.55 + 0.45 * crown);
+	float body = (1.0 - smoothstep(0.15, 1.0, h)) * streak;
+	vec3 hot_base = vec3(3.6, 2.2, 0.72) * base;
+	vec3 fire_body = mix(vec3(2.8, 0.62, 0.08), vec3(1.8, 0.24, 0.03), h) * body * 0.92;
+	vec3 gold_rim = vec3(3.2, 1.85, 0.55) * crest * 0.85;
+	ALBEDO = (hot_base + fire_body + gold_rim) * gain * rise;
+}
+"""
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		return mat
+
+	static func _build_wall_mesh() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var segs := 96
+		var rows := 4
+		for r_i in rows:
+			var v0 := float(r_i) / float(rows)
+			var v1 := float(r_i + 1) / float(rows)
+			for i in segs:
+				var u0 := float(i) / float(segs)
+				var u1 := float(i + 1) / float(segs)
+				var a0 := TAU * u0
+				var a1 := TAU * u1
+				var p00 := Vector3(cos(a0), v0, sin(a0))
+				var p10 := Vector3(cos(a1), v0, sin(a1))
+				var p11 := Vector3(cos(a1), v1, sin(a1))
+				var p01 := Vector3(cos(a0), v1, sin(a0))
+				st.set_uv(Vector2(u0, v0))
+				st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v0))
+				st.add_vertex(p10)
+				st.set_uv(Vector2(u1, v1))
+				st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v0))
+				st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v1))
+				st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v1))
+				st.add_vertex(p01)
+		return st.commit()
 
 	static func _build_pulse_mesh() -> ArrayMesh:
 		var st := SurfaceTool.new()
@@ -104,20 +203,49 @@ class Wave extends MeshInstance3D:
 
 	func pulse_at(ring, base: Vector3, calm: bool) -> void:
 		if calm or not is_instance_valid(ring) or ring.is_done():
-			_pulse_ring.visible = false
+			hide_pulse()
 			return
-		var elapsed: float = ring.age - ring.warn_seconds if ring.is_live() else ring.age
-		var strength := 1.0 if ring.is_live() else 0.72
+		_ensure_mounted()
+		if not _mounted:
+			return
+		var live: bool = ring.is_live()
+		var floor_y: float = ring.centre.y + 0.08
+		if live:
+			var live_age: float = maxf(0.0, ring.age - ring.warn_seconds)
+			var remain: float = maxf(0.0, ring.live_seconds - live_age)
+			var rise := smoothstep(0.0, 0.14, live_age) * smoothstep(0.0, 0.18, remain)
+			var wall_h := 2.65 * rise
+			_wall_mat.set_shader_parameter("clock", ring.age)
+			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.35, 1.05))
+			_wall_mat.set_shader_parameter("rise", rise)
+			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.18), ring.r_out)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_in.visible = rise > 0.02
+			_wall_out.visible = rise > 0.02
+		else:
+			# Rising waist-high heat containment curtain gives the striped danger ring unmistakable 3D volume as it charges.
+			var warn: float = ring.warn_fraction()
+			var warn_rise := smoothstep(0.05, 0.55, warn)
+			var wall_h := lerpf(0.85, 1.95, warn) * warn_rise
+			_wall_mat.set_shader_parameter("clock", ring.age)
+			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.22, lerpf(0.48, 0.85, warn)))
+			_wall_mat.set_shader_parameter("rise", warn_rise)
+			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.15), ring.r_out)), Vector3(ring.centre.x, floor_y, ring.centre.z))
+			_wall_in.visible = warn_rise > 0.02
+			_wall_out.visible = warn_rise > 0.02
+		var elapsed: float = ring.age - ring.warn_seconds if live else ring.age
+		var strength := 1.0 if live else 0.72
 		if elapsed < 0.0 or elapsed >= PULSE_LIFE:
 			_pulse_ring.visible = false
 			return
 		var move_t := clampf(elapsed / PULSE_TRAVEL, 0.0, 1.0)
 		var eased := 1.0 - pow(1.0 - move_t, 2.2)
-		var target_r: float = ring.r_out if ring.is_live() else ring.r_in
+		var target_r: float = ring.r_out if live else ring.r_in
 		var radius := lerpf(4.2, maxf(4.6, target_r), eased)
 		var at: Vector3 = base.lerp(ring.centre, eased)
 		at.y = ring.centre.y + 0.16
-		var crest_h := lerpf(2.8, 1.25, eased) * (1.0 if ring.is_live() else 0.65)
+		var crest_h := lerpf(2.8, 1.25, eased) * (1.0 if live else 0.65)
 		_pulse_ring.top_level = true
 		_pulse_ring.global_transform = Transform3D(Basis.from_scale(Vector3(radius, crest_h, radius)), at)
 		var alpha := smoothstep(0.0, 0.08, elapsed) * (1.0 - smoothstep(PULSE_TRAVEL * 0.75, PULSE_LIFE, elapsed))
@@ -127,6 +255,10 @@ class Wave extends MeshInstance3D:
 	func hide_pulse() -> void:
 		if is_instance_valid(_pulse_ring):
 			_pulse_ring.visible = false
+		if is_instance_valid(_wall_in):
+			_wall_in.visible = false
+		if is_instance_valid(_wall_out):
+			_wall_out.visible = false
 
 
 func fit(stack: MeshInstance3D, cached: Callable) -> void:
