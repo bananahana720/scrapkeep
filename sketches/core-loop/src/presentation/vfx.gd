@@ -78,6 +78,9 @@ var spawned := {}
 
 var _glyphs: Array = []
 var _meshes := {}
+var _ring_mat: ShaderMaterial
+var _flash_mat: ShaderMaterial
+var _chevron_mat: ShaderMaterial
 var _mark := QuadMesh.new()
 var _armed_at := -INF
 var _sparkles: Array = []
@@ -253,7 +256,7 @@ func setup(ctx_ref) -> void:
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2
-		glyph("launched", player.shown_position(), 1.0, 4.0, 0.35, v))
+		glyph("launched", player.shown_position(), 0.55, 1.45, 0.22, v))
 	events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
 	if events.has_signal("stage_content_cleared"):
 		events.stage_content_cleared.connect(func(_reason: String): clear())
@@ -639,6 +642,9 @@ func clear() -> void:
 
 func _build_glyphs() -> void:
 	_build_meshes()
+	_ring_mat = _make_glyph_fx_mat(_GLYPH_RING_SHADER)
+	_flash_mat = _make_glyph_fx_mat(_GLYPH_FLASH_SHADER)
+	_chevron_mat = _make_glyph_fx_mat(_GLYPH_CHEVRON_SHADER)
 	for i in POOL:
 		var glyph := MeshInstance3D.new()
 		var mat := ShaderMaterial.new()
@@ -653,16 +659,129 @@ func _build_glyphs() -> void:
 		glyph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glyph.visible = false
 		root.add_child(glyph)
-		_glyphs.append({"node": glyph, "mat": mat, "t": 1.0, "life": 1.0, "from": 1.0, "to": 1.0, "color": Color.WHITE})
+		_glyphs.append({"node": glyph, "mat": mat, "fx_mode": "std", "t": 1.0, "life": 1.0, "from": 1.0, "to": 1.0, "color": Color.WHITE})
 	kill_mark = KillMark.new()
 	root.add_child(kill_mark)
 
 
+const _GLYPH_RING_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
+instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform float alpha = 1.0;
+instance uniform float heat = 0.0;
+instance uniform float progress = 0.0;
+varying vec3 glyph_view;
+varying float v_rad;
+varying float v_ang;
+
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	v_rad = length(VERTEX.xz);
+	v_ang = atan(VERTEX.z, VERTEX.x);
+	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// Etched dual-rim hollow shockwave ring: razor bright outer lip, dark ink
+	// framing line, delicate inner harmonic arc, and clean open center.
+	float r = clamp((v_rad - 0.88) / 0.12, 0.0, 1.0);
+	float seg = 0.84 + 0.16 * smoothstep(0.0, 0.35, abs(sin(v_ang * 4.0)));
+	float outer_lip = smoothstep(0.70, 0.90, r) * (1.0 - smoothstep(0.95, 1.0, r));
+	float inner_arc = smoothstep(0.14, 0.24, r) * (1.0 - smoothstep(0.28, 0.38, r)) * 0.62;
+	float body_band = smoothstep(0.38, 0.56, r) * (1.0 - smoothstep(0.82, 0.94, r)) * 0.34;
+	float ink_edge = (1.0 - smoothstep(0.0, 0.16, r)) * 0.72 + smoothstep(0.88, 0.97, r) * 0.65;
+	float edge_fade = 1.0 - smoothstep(0.30, 1.0, progress);
+	float rim_lum = max(outer_lip, inner_arc);
+	vec3 col = mix(tint.rgb * 1.18, vec3(1.55, 1.50, 1.38), outer_lip * 0.78 + heat * 0.35);
+	col = mix(col, ink_colour, clamp(ink_edge * 0.72, 0.0, 0.80));
+	float a = max(max(rim_lum * 0.90, body_band * 0.75), ink_edge * 0.55) * seg * edge_fade;
+	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
+	ALBEDO = col;
+	ALPHA = clamp(alpha * a * lens_fade * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.88);
+}
+"""
+
+const _GLYPH_FLASH_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, blend_mix, depth_draw_never, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
+instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform float alpha = 1.0;
+instance uniform float heat = 0.0;
+instance uniform float progress = 0.0;
+varying vec3 glyph_view;
+
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// Soft Fresnel-rimmed energy halo instead of a flat opaque circle over the ball.
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float fres = 1.0 - facing;
+	float rim = smoothstep(0.56, 0.86, fres) * (1.0 - smoothstep(0.92, 1.0, fres));
+	float ink = smoothstep(0.84, 0.96, fres);
+	float core_wisp = pow(facing, 2.2) * (1.0 - smoothstep(0.0, 0.55, progress)) * 0.32;
+	float wash = smoothstep(0.28, 0.65, fres) * 0.18;
+	vec3 col = mix(tint.rgb * 1.24, vec3(1.52, 1.50, 1.42), rim * 0.72 + heat * 0.35);
+	col = mix(col, ink_colour, ink * 0.65);
+	float a = max(max(rim * 0.86, core_wisp), max(wash, ink * 0.48)) * (1.0 - progress * progress);
+	float lens_fade = smoothstep(2.2, 5.2, -glyph_view.z);
+	ALBEDO = col;
+	ALPHA = clamp(alpha * a * lens_fade * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.78);
+}
+"""
+
+const _GLYPH_CHEVRON_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+uniform vec3 ink_colour : source_color = vec3(0.08, 0.09, 0.11);
+instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform float alpha = 1.0;
+instance uniform float heat = 0.0;
+instance uniform float progress = 0.0;
+varying vec3 glyph_view;
+
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	float edge = smoothstep(0.0, 0.22, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
+	float tip = smoothstep(0.45, 0.96, UV.y);
+	float ink = 1.0 - edge;
+	float lens_fade = smoothstep(3.4, 7.2, -glyph_view.z);
+	vec3 col = mix(tint.rgb * 1.15, vec3(1.52, 1.48, 1.36), tip * 0.65 + heat * 0.35);
+	col = mix(col, ink_colour, ink * 0.72);
+	float fade = 1.0 - smoothstep(0.35, 1.0, progress);
+	ALBEDO = col;
+	ALPHA = clamp(alpha * fade * lens_fade * 0.85 * horde_coverage(glyph_view, horde_ball_view), 0.0, 0.85);
+}
+"""
+
+
+static func _make_glyph_fx_mat(code: String) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = code
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.render_priority = GLYPH_PRIORITY
+	mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+	return mat
+
+
 func _build_meshes() -> void:
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.9
+	ring.inner_radius = 0.88
 	ring.outer_radius = 1.0
-	ring.rings = 48
+	ring.rings = 56
 	ring.ring_segments = 6
 	_meshes["ring"] = ring
 	_meshes["wave"] = ring
@@ -682,8 +801,7 @@ func _build_meshes() -> void:
 	_meshes["burst"] = _star_mesh(6, 0.08, 1.0)
 	_meshes["star"] = _star_mesh(4, 0.12, 1.0)
 	_meshes["cross"] = _star_mesh(2, 0.1, 1.0)
-	var arrow := PrismMesh.new()
-	arrow.size = Vector3(0.8, 1.0, 0.1)
+	var arrow := _build_chevron_mesh()
 	_meshes["arrow"] = arrow
 	_meshes["chevron"] = arrow
 	var dot := SphereMesh.new()
@@ -717,6 +835,37 @@ static func _arc_mesh() -> ArrayMesh:
 			for k in 6:
 				st.set_uv(uvs[k])
 				st.add_vertex(verts[k])
+	return st.commit()
+
+
+static func _build_chevron_mesh() -> ArrayMesh:
+	# Hollow tapered chevron wings so launch/direction cues read cleanly without
+	# planting a solid flat triangle slab across the ball or gate.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const THICK := 0.036
+	var tip := Vector3(0.0, 0.38, 0.0)
+	var notch := Vector3(0.0, 0.11, 0.0)
+	for side in [-1.0, 1.0]:
+		var outer_tail := Vector3(side * 0.34, -0.26, 0.0)
+		var inner_tail := Vector3(side * 0.19, -0.26, 0.0)
+		var v_quad := [tip, outer_tail, inner_tail, tip, inner_tail, notch]
+		var u_quad := [Vector2(0.5, 1.0), Vector2(0.0, 0.0), Vector2(0.35, 0.0), Vector2(0.5, 1.0), Vector2(0.35, 0.0), Vector2(0.5, 0.65)]
+		for face in [-1.0, 1.0]:
+			var off := Vector3(0.0, 0.0, face * THICK * 0.5)
+			for idx in 6:
+				var k := idx if face > 0.0 else (5 - idx)
+				st.set_uv(u_quad[k])
+				st.add_vertex(v_quad[k] + off)
+		for edge in [[tip, outer_tail], [outer_tail, inner_tail], [inner_tail, notch]]:
+			var a: Vector3 = edge[0]
+			var b: Vector3 = edge[1]
+			var zf := Vector3(0.0, 0.0, THICK * 0.5)
+			var zb := Vector3(0.0, 0.0, -THICK * 0.5)
+			for p in [a + zf, b + zf, b + zb, a + zf, b + zb, a + zb]:
+				st.set_uv(Vector2(0.05, 0.5))
+				st.add_vertex(p)
+	st.generate_normals()
 	return st.commit()
 
 
@@ -806,6 +955,8 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
 	if kind in ["landed", "slammed"] and shape == "ring":
 		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.14, 1.0))
+	elif silhouette in ["ring", "wave"]:
+		slot["basis"] = slot["basis"].scaled_local(Vector3(1.0, 0.18, 1.0))
 	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
 	slot["color"] = color
 	slot["t"] = 0.0
@@ -825,14 +976,36 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		slot["cool_from"] = held / float(slot.life)
 	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
-	var mat = slot["mat"]
-	if mat is ShaderMaterial:
-		mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
-		mat.set_shader_parameter("mode", ink_mode)
-		if mark:
-			mat.set_shader_parameter("erosion_mask", IconShapes.shape(silhouette))
-			mat.set_shader_parameter("erosion_channel", 3)
-		mat.set_shader_parameter("erosion_cutoff", 0.38 if mark else 0.0)
+	var fx_mode := "std"
+	if not mark and silhouette in ["ring", "wave"] and _ring_mat != null:
+		fx_mode = "ring"
+	elif not mark and silhouette in ["flash", "disc", "none"] and _flash_mat != null:
+		fx_mode = "flash"
+	elif not mark and silhouette in ["arrow", "chevron"] and _chevron_mat != null:
+		fx_mode = "chevron"
+	slot["fx_mode"] = fx_mode
+	if fx_mode == "ring":
+		node.material_override = _ring_mat
+		node.set_instance_shader_parameter(&"tint", Color(color.r, color.g, color.b, 1.0))
+		node.set_instance_shader_parameter(&"progress", 0.0)
+	elif fx_mode == "flash":
+		node.material_override = _flash_mat
+		node.set_instance_shader_parameter(&"tint", Color(color.r, color.g, color.b, 1.0))
+		node.set_instance_shader_parameter(&"progress", 0.0)
+	elif fx_mode == "chevron":
+		node.material_override = _chevron_mat
+		node.set_instance_shader_parameter(&"tint", Color(color.r, color.g, color.b, 1.0))
+		node.set_instance_shader_parameter(&"progress", 0.0)
+	else:
+		var mat = slot["mat"]
+		node.material_override = mat
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
+			mat.set_shader_parameter("mode", ink_mode)
+			if mark:
+				mat.set_shader_parameter("erosion_mask", IconShapes.shape(silhouette))
+				mat.set_shader_parameter("erosion_channel", 3)
+			mat.set_shader_parameter("erosion_cutoff", 0.38 if mark else 0.0)
 	node.visible = true
 	spawned[kind] = spawned.get(kind, 0) + 1
 	_draw_glyph(slot)
@@ -881,9 +1054,15 @@ func _draw_glyph(slot: Dictionary) -> void:
 	node.basis = base.scaled(Vector3.ONE * size)
 	var color: Color = slot["color"]
 	var alpha: float = (1.0 - t) * float(slot.get("alpha", 0.9))
+	var fx_mode := String(slot.get("fx_mode", "std"))
+	var hot: float = FlashGuard.whiten(0.88) * maxf(0.0, 1.0 - t / 0.65) if slot.get("pop", false) else 0.0
+	if fx_mode == "ring" or fx_mode == "flash" or fx_mode == "chevron":
+		node.set_instance_shader_parameter(&"alpha", alpha)
+		node.set_instance_shader_parameter(&"heat", hot)
+		node.set_instance_shader_parameter(&"progress", t)
+		return
 	var mat = slot["mat"]
 	if mat is ShaderMaterial:
-		var hot: float = FlashGuard.whiten(0.88) * maxf(0.0, 1.0 - t / 0.65) if slot.get("pop", false) else 0.0
 		if slot.ink_mode == 3:
 			# Show the hot weld even when three physics steps share one film frame.
 			var cool := smoothstep(slot.cool_from, 1.0, t)
