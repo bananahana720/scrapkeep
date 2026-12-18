@@ -184,15 +184,17 @@ void fragment() {
 	}
 	vec3 col = mix(col_mid, col_hi, hi_band);
 	col = mix(col, col_sh, sh_band * 0.86);
-	// Solid-plateau comic charcoal keyline framing BOTH outer silhouette and interior cutouts on sunlit sand & dark basalt!
-	float ink_w = max(rim_w * 0.72, aa * 2.2);
-	float e_ink = 1.0 - smoothstep(ink_w * 0.50, ink_w, band);
-	col = mix(col, edge_ink, e_ink * 0.98);
+	// Soft warm shadow rim instead of a heavy black cartoon outline so dust and smoke
+	// sit inside the sunlit 3D canyon instead of reading as pasted 2D stickers.
+	float ink_w = max(rim_w * 0.90, aa * 2.6);
+	float e_ink = 1.0 - smoothstep(ink_w * 0.35, ink_w, band);
+	col = mix(col, edge_ink, e_ink * 0.14);
 	ALBEDO = col;
-	// Keep surviving eroded cel islands opaque & crisp inside their ink contour right up to dissolve (no ghostly fade!).
-	float solid_a = smoothstep(0.0, aa * 1.1, band) * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(1.0, 0.92, v_life);
-	float base_a = max(tint.a, 0.92);
-	ALPHA = clamp(base_a * solid_a, 0.0, 0.98) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	float soft_edge = smoothstep(0.0, max(rim_w * 1.45, aa * 3.0), band);
+	float life_fade = smoothstep(1.0, 0.22, v_life);
+	float solid_a = soft_edge * smoothstep(0.0, 0.16, COLOR.a) * life_fade;
+	float base_a = clamp(tint.a, 0.48, 0.72);
+	ALPHA = clamp(base_a * solid_a, 0.0, 0.76) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
