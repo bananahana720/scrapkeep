@@ -52,6 +52,7 @@ void fragment() {
 	ALBEDO = iron;
 	ROUGHNESS = .94;
 	// UV carries amber cage light and the colder spill from the excavated drive.
-	vec3 pools = UV.x * vec3(1.14, .60, .20) + UV.y * vec3(.075, .48, 1.05);
-	EMISSION = iron * (pools + vec3(.086, .062, .054) * (.55 + .45 * n.y));
+	// Keep unlit rock deep in mine shadow so practical lamps and shafts carve real depth.
+	vec3 pools = UV.x * vec3(1.52, .76, .24) + UV.y * vec3(.08, .58, 1.28);
+	EMISSION = iron * (pools + vec3(.026, .022, .030) * (.45 + .55 * n.y));
 }
