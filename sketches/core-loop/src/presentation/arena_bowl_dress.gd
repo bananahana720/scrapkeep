@@ -12,6 +12,7 @@ const SPILLWAY_DIR := "res://assets/models/world_one"
 const FOUNDRY_PARTS := ["RimRepairs", "CraneRails", "PourSpouts", "CooledSlagPools", "CastFloorSeams", "MastCollars", "BankCopperCourses"]
 const SPILLWAY_PARTS := ["rock_a", "rock_c", "slab_a", "slab_b"]
 const ON_BOWL_PARTS := ["RimRepairs", "CooledSlagPools", "CastFloorSeams", "BankCopperCourses"]
+const FLAT_FOUNDRY_PARTS := ["RimRepairs", "CraneRails", "CooledSlagPools", "CastFloorSeams", "BankCopperCourses"]
 const SURFACE_STANDOFF_M := 0.02
 const YARD_PARTS := ["YardDeck", "FleetStands", "CupolaFurnaces", "LadleCars", "LedgerBoard", "IngotStock", "CrewYard"]
 const GLOW_PARTS := ["LadleMelt", "FurnaceGlow"]
@@ -137,10 +138,13 @@ static func build(arena: Node3D) -> Node3D:
 	var standoff := Transform3D(Basis.from_scale(Vector3(inward, 1.0, inward)), Vector3(0.0, SURFACE_STANDOFF_M, 0.0))
 	for part in FOUNDRY_PARTS:
 		var local: Transform3D = foundry[part].local
-		builder._view(dressing, part, foundry[part].mesh, standoff * local if ON_BOWL_PARTS.has(part) else local)
+		builder._view(dressing, part, foundry[part].mesh, standoff * local if ON_BOWL_PARTS.has(part) else local, not FLAT_FOUNDRY_PARTS.has(part))
 	var rubble := Node3D.new()
 	rubble.name = "SpillwayRimStone"
 	dressing.add_child(rubble)
+	var stone_xfs := {}
+	for part in SPILLWAY_PARTS:
+		stone_xfs[part] = []
 	for i in 16:
 		var angle := float(i) * TAU / 16.0 + 0.09 * sin(float(i) * 2.7)
 		var size := 4.5 + 1.5 * sin(float(i) * 1.9)
@@ -148,7 +152,22 @@ static func build(arena: Node3D) -> Node3D:
 		at.y = 9.0 + 0.4 * sin(float(i))
 		var part: String = SPILLWAY_PARTS[i % SPILLWAY_PARTS.size()]
 		var placement := Transform3D(Basis(Vector3.UP, angle).scaled(Vector3(size, size * 0.7, size)), at)
-		builder._view(rubble, "RimStone_%d" % i, stone[part].mesh, placement * stone[part].local)
+		stone_xfs[part].append(placement * stone[part].local)
+	for part in SPILLWAY_PARTS:
+		var xfs: Array = stone_xfs[part]
+		if xfs.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = stone[part].mesh
+		mm.instance_count = xfs.size()
+		for k in xfs.size():
+			mm.set_instance_transform(k, xfs[k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "RimStone_%s" % part
+		mmi.multimesh = mm
+		mmi.set_meta("rim_xfs", xfs)
+		rubble.add_child(mmi)
 	if yard.is_empty():
 		push_warning("arena_bowl_dress: missing or malformed arena_bowl_yard.glb; Slag Bowl dresses without its Fleet yard")
 	else:
@@ -316,11 +335,13 @@ func _slot_material(slot: String) -> StandardMaterial3D:
 	return material
 
 
-func _view(parent: Node3D, label: String, mesh: Mesh, transform: Transform3D) -> void:
+func _view(parent: Node3D, label: String, mesh: Mesh, transform: Transform3D, shadows := true) -> void:
 	var view := MeshInstance3D.new()
 	view.name = label
 	view.mesh = mesh
 	view.transform = transform
+	if not shadows:
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(view)
 
 

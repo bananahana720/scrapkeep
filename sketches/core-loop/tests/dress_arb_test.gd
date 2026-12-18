@@ -67,14 +67,32 @@ func _run() -> void:
 func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 	for part in Dress.FOUNDRY_PARTS + ["SpillwayRimStone"]:
 		t.check("foundry part exists: " + part, dressing.get_node_or_null(part) != null)
-	t.eq("reuses Spillway rim stone", dressing.get_node("SpillwayRimStone").get_child_count(), 16)
+	var stone_count := 0
 	var nearest_stone := INF
-	for view: MeshInstance3D in dressing.get_node("SpillwayRimStone").get_children():
-		var local := dressing.global_transform.affine_inverse() * view.global_transform
-		for surface in view.mesh.get_surface_count():
-			for vertex: Vector3 in view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-				var point: Vector3 = local * vertex
-				nearest_stone = minf(nearest_stone, Vector2(point.x, point.z).length())
+	var dress_inv := dressing.global_transform.affine_inverse()
+	for child in dressing.get_node("SpillwayRimStone").get_children():
+		if child is MultiMeshInstance3D and child.multimesh != null and child.multimesh.mesh != null:
+			var mmi := child as MultiMeshInstance3D
+			var mm: MultiMesh = mmi.multimesh
+			stone_count += mm.instance_count
+			var base: Transform3D = dress_inv * mmi.global_transform
+			var stored: Array = mmi.get_meta("rim_xfs", [])
+			for k in mm.instance_count:
+				var xf: Transform3D = stored[k] if k < stored.size() else mm.get_instance_transform(k)
+				var local: Transform3D = base * xf
+				for surface in mm.mesh.get_surface_count():
+					for vertex: Vector3 in mm.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						var point: Vector3 = local * vertex
+						nearest_stone = minf(nearest_stone, Vector2(point.x, point.z).length())
+		elif child is MeshInstance3D:
+			var view := child as MeshInstance3D
+			stone_count += 1
+			var local: Transform3D = dress_inv * view.global_transform
+			for surface in view.mesh.get_surface_count():
+				for vertex: Vector3 in view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var point: Vector3 = local * vertex
+					nearest_stone = minf(nearest_stone, Vector2(point.x, point.z).length())
+	t.eq("reuses Spillway rim stone", stone_count, 16)
 	t.check("rim rubble stays behind the wall and out of the riding lane", nearest_stone >= 60.5, "nearest stone %.3f m" % nearest_stone)
 	var pools := dressing.get_node("CooledSlagPools") as MeshInstance3D
 	var pan_centers: Array[Vector2] = []

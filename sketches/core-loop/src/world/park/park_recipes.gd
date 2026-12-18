@@ -88,7 +88,7 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"near": 320.0, "sides": 5}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"near": 160.0, "sides": 5}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
@@ -124,7 +124,7 @@ const WEDGES := {"kicker": 1.0, "drop": -1.0}
 
 const ANCHOR_PITCH_M := 20.0
 const ANCHOR_POST_M := 8.0
-const ANCHOR_NEAR_END_M := 420.0
+const ANCHOR_NEAR_END_M := 180.0
 const ANCHOR_LOD_MARGIN_M := 24.0
 const ANCHOR_BATCH_RADIUS_M := 96.0
 const SURFACE_LAYER_M := 0.015
