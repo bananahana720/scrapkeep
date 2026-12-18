@@ -35,16 +35,16 @@ void vertex() {
 	float spread = age * (2.0 - age);
 	float end = 1.0 - smoothstep(0.52, 1.0, age);
 	if (!dust && i < 0.5) {
-		// The first card sits behind the departing metal. Open the centre
-		// before the pickups launch, leaving only the torn copper rim.
+		// The first card sits behind the departing metal: hold a dark soot core
+		// framed by a bright rim long enough to silhouette the flying chunks.
 		family = 4.0;
-		age = clamp(phase / 0.52, 0.0, 1.0);
+		age = clamp(phase / 0.64, 0.0, 1.0);
 		float open = age * (2.0 - age);
-		float diameter = (2.35 + open * 3.56) * pow(power, 0.55);
+		float diameter = (2.85 + open * 4.20) * pow(power, 0.55);
 		centre -= INV_VIEW_MATRIX[2].xyz * 0.85;
-		centre += (right * card.x + up * card.y * 0.91) * diameter;
+		centre += (right * card.x + up * card.y * 0.92) * diameter;
 		card = vec2(0.0);
-		end = 1.0 - smoothstep(0.46, 1.0, age);
+		end = 1.0 - smoothstep(0.58, 1.0, age);
 	} else if (dust && i < 0.5) {
 		family = 3.0;
 		vec2 along = length(skid.xy) > 0.01 ? normalize(skid.xy) : vec2(1.0, 0.0);
@@ -78,8 +78,8 @@ void vertex() {
 	if (family == 0.0) {
 		card *= vec2(1.0, dust ? 0.67 : 1.0) * (0.52 + 0.32 * seed + spread * 0.65);
 	} else if (family == 1.0) {
-		float width = form == SPARK ? 1.15 : (form == ICE ? 0.79 : (form == 0 ? 0.22 : 0.51));
-		card = across * card.x * (width + 0.19 * seed) + ray * card.y * (1.65 - 0.96 * age);
+		float width = form == SPARK ? 1.18 : (form == ICE ? 0.84 : (form == 0 ? 0.38 : 0.58));
+		card = across * card.x * (width + 0.21 * seed) + ray * card.y * (1.78 - 0.96 * age);
 	} else {
 		float turn = angle + age * 7.0;
 		vec2 axis = vec2(cos(turn), sin(turn));
@@ -105,16 +105,18 @@ void fragment() {
 		float tooth = abs(fract(a * 1.90986 + 0.12) - 0.5) * 2.0;
 		float seam = 0.76 + 0.17 * tooth * tooth + 0.062 * sin(a * 5.0);
 		float d = radius / seam;
-		float hole = mix(-0.18, 0.94, smoothstep(0.0, 1.0, age));
+		float hole = mix(-0.34, 0.90, smoothstep(0.32, 1.0, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
-		vec3 soot = vec3(0.054, 0.027, 0.056);
-		vec3 copper = form == 0 ? vec3(1.82, 0.26, 0.025) : accent.rgb * 1.68;
-		color = mix(soot, copper, smoothstep(0.06, 0.18, k));
-		color = mix(color, hot, smoothstep(0.32, 0.47, k));
-		color = mix(color, copper, smoothstep(0.72, 0.78, k));
-		color = mix(color, ink, smoothstep(0.87, 0.96, k));
-		alpha *= 0.93;
+		vec3 soot = vec3(0.024, 0.016, 0.030);
+		vec3 copper = form == 0 ? vec3(1.95, 0.32, 0.03) : accent.rgb * 1.85;
+		// Wide dark inner core so light-painted enemy chunks pop crisply against it,
+		// stepping out to a saturated copper/elemental ring and incandescent outer rim.
+		color = mix(soot, copper, smoothstep(0.42, 0.56, k));
+		color = mix(color, hot, smoothstep(0.64, 0.76, k));
+		color = mix(color, copper, smoothstep(0.82, 0.87, k));
+		color = mix(color, ink, smoothstep(0.90, 0.97, k));
+		alpha *= 0.95;
 	} else if (family > 2.5) {
 		float d = length(p);
 		color = ink;

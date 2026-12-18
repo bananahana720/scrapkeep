@@ -7,11 +7,11 @@ const Palette := preload("res://src/core/palette.gd")
 # Hold the struck pose through the hot centre of the flash. These are
 # seconds of sampled artwork, independent of the combat stop timer.
 const CONTACT := {
-	"none": {"hold": 0.0, "diameter": 1.12},
-	"hit": {"hold": 0.052, "diameter": 1.92},
-	"heavy": {"hold": 0.073, "diameter": 2.82},
+	"none": {"hold": 0.0, "diameter": 1.35},
+	"hit": {"hold": 0.062, "diameter": 2.38},
+	"heavy": {"hold": 0.082, "diameter": 3.38},
 }
-const COOL := 0.036
+const COOL := 0.042
 
 const KIND_TYPES := {
 	"arc": "arc", "electric": "arc", "electrify": "arc", "spark": "arc",

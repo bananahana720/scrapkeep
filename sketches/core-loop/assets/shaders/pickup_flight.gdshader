@@ -46,12 +46,12 @@ void vertex() {
 	// Catch metal, ribbon and glint on the upper shoulders. Leave the pilot's
 	// eyes and the hook sight clear even as the camera pitches.
 	vec2 shoulder = vec2(side < 0.0 ? -1.0 : 1.0, 1.0 - 0.45 * abs(side));
-	vec3 end = vec3(normalize(shoulder) * 1.44, 0.08) * catch_fx.z;
+	vec3 end = vec3(normalize(shoulder) * 1.54, 0.08) * catch_fx.z;
 	vec3 pos;
 	if (kind == 3.0) {
 		float u = clamp(landed / catch_fx.x, 0.0, 1.0);
-		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.04 + 0.62 * u) * finish.y;
-		pos = facing * (end + vec3(glint, 0.13));
+		vec2 glint = turn(VERTEX.xy, side * 0.4) * (1.18 + 0.68 * u) * finish.y;
+		pos = facing * (end + vec3(glint, 0.14));
 		piece = vec4(kind, cog, u, finish.z);
 	} else {
 		vec3 start = transpose(facing) * flight.xyz;
@@ -59,8 +59,8 @@ void vertex() {
 		float spread = abs(side);
 		// Alternate high and low crests. The spread varies by wreck so
 		// successive handfuls don't stack at the top.
-		float outboard = sign(side) * (1.25 + 4.08 * spread) * fan.x;
-		float lift = 2.55 + 0.38 * cog + 1.05 * sin(11.0 * spread + 0.25 * rank + 0.65);
+		float outboard = sign(side) * (1.85 + 4.95 * spread) * fan.x;
+		float lift = 2.65 + 0.55 * cog + 1.35 * sin(11.0 * spread + 0.25 * rank + 0.65);
 		vec3 arc = vec3(outboard - start.x * 0.65, lift * fan.y, (spread - 0.5) * 2.2);
 		float pull = clamp((age - hang) / timing.y, 0.0, 1.0);
 		float tip = min(age, hang + timing.y);
@@ -76,9 +76,9 @@ void vertex() {
 			// Fit the tapered strip through the midpoint of the same curling path.
 			vec3 mid = facing * flight_point((tip + tail) * 0.5, hang, start, arc, end);
 			float bend = dot(mid - (at + past) * 0.5, across);
-			float width = (0.095 + 0.17 * pull) * finish.y * size;
+			float width = (0.145 + 0.23 * pull) * finish.y * size;
 			pos = mix(at, past, UV.y) + across * (1.0 - UV.y) * (VERTEX.x * width + 4.0 * UV.y * bend);
-			float fade = (0.52 + 0.48 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
+			float fade = (0.62 + 0.38 * pull) * (1.0 - smoothstep(0.0, catch_fx.x, landed));
 			piece = vec4(kind, cog, 0.0, finish.z * fade * step(0.002, span));
 		} else {
 			float spin = side * 4.7 + rank * 2.4 + age * (4.6 + cog * 2.0);
@@ -127,13 +127,13 @@ void fragment() {
 		alpha *= head * (1.0 - smoothstep(0.5, 1.0, d));
 	} else {
 		vec2 q = abs(p);
-		float d = min(q.x + 4.4 * q.y, 1.09 * q.y + 4.0 * q.x);
+		float d = min(q.x + 3.4 * q.y, 1.04 * q.y + 3.1 * q.x);
 		float r = length(q);
-		float star = 1.0 - smoothstep(0.77, 1.0, d);
-		float catch_ring = 1.0 - smoothstep(0.025, 0.09, abs(r - 0.31 - piece.z * 0.41));
-		float core = 1.0 - smoothstep(0.15, 0.38, r);
-		col = mix(enamel, shine * 1.68, max(core, star) * finish.w);
-		alpha *= max(max(core, star), catch_ring * 0.85) * (1.0 - smoothstep(0.30, 1.0, piece.z));
+		float star = 1.0 - smoothstep(0.68, 0.96, d);
+		float catch_ring = 1.0 - smoothstep(0.03, 0.11, abs(r - 0.30 - piece.z * 0.48));
+		float core = 1.0 - smoothstep(0.20, 0.46, r);
+		col = mix(enamel * 1.15, shine * 2.1, max(core, star) * finish.w);
+		alpha *= max(max(core, star), catch_ring * 0.95) * (1.0 - smoothstep(0.38, 1.0, piece.z));
 	}
 	ALBEDO = col;
 	float lens = smoothstep(1.35, 4.2, -particle_view.z);

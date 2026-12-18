@@ -39,6 +39,7 @@ float sample_erosion(vec2 uv) {
 }
 
 #include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 glyph_view;
 
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
@@ -50,6 +51,7 @@ void vertex() {
 		MODELVIEW_MATRIX[1].xyz *= scale;
 		MODELVIEW_MATRIX[3].xyz *= scale;
 	}
+	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -57,17 +59,24 @@ void fragment() {
 	float ink = 0.0;
 	if (mode == 3) {
 		vec2 p = UV * 2.0 - 1.0;
-		vec2 q = abs(vec2(p.x + 0.24 * p.y, p.y - 0.24 * p.x));
+		vec2 q = abs(vec2(p.x + 0.18 * p.y, p.y - 0.18 * p.x));
 		vec2 bevel = abs(vec2(q.x + q.y, q.x - q.y)) * 0.7071;
 		float r = length(p);
-		float blade = min(q.x + 4.25 * q.y, q.y * 1.13 + 3.45 * q.x);
-		float d = min(1.99 * r, min(blade, 1.34 * bevel.x + 4.5 * bevel.y));
+		// Concentrated white-hot starburst core with chunky cardinal & diagonal
+		// lobes (reads clearly at rolling speed instead of thin pale needles).
+		float cardinal = min(q.x * 1.18 + 2.35 * q.y, q.y * 1.15 + 2.15 * q.x);
+		float diagonal = min(bevel.x * 1.25 + 2.85 * bevel.y, bevel.y * 1.25 + 2.85 * bevel.x);
+		float disc = 1.48 * r;
+		float d = min(disc, min(cardinal, diagonal));
 		if (d > 1.0) { discard; }
-		float core = 1.0 - smoothstep(0.50, 0.78, d);
-		vec3 edge = mix(vec3(1.9, 0.47, 0.052), tint.rgb * 1.74, 0.60);
-		vec3 weld = mix(tint.rgb, vec3(5.7, 5.1, 4.0), heat);
-		body = mix(edge, weld, core);
-		ink = smoothstep(0.82, 0.945, d);
+		float inner = 1.0 - smoothstep(0.32, 0.62, d);
+		float flare = 1.0 - smoothstep(0.58, 0.85, d);
+		vec3 corona = mix(vec3(1.85, 0.38, 0.04), tint.rgb * 1.9, 0.42);
+		vec3 rim_hot = mix(corona, vec3(3.1, 1.85, 0.55), heat * 0.78);
+		vec3 weld = mix(tint.rgb * 1.35, vec3(6.2, 5.5, 4.2), heat);
+		body = mix(corona, rim_hot, flare);
+		body = mix(body, weld, inner);
+		ink = smoothstep(0.84, 0.96, d);
 	} else if (mode == 0) {
 		float across = abs(UV.x * 2.0 - 1.0);
 		float along = abs(UV.y * 2.0 - 1.0);
@@ -135,6 +144,6 @@ void fragment() {
 	ALBEDO = mix(body, ink_colour, ink * 0.96);
 	ALPHA = clamp(alpha * (mode == 0 ? 1.22 : 1.0), 0.0, 0.96);
 	if (mode != 2) {
-		ALPHA *= horde_coverage(VERTEX, horde_ball_view);
+		ALPHA *= horde_coverage(glyph_view, horde_ball_view);
 	}
 }
