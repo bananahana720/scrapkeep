@@ -48,11 +48,11 @@ void vertex() {
             float wake = flight - travel + hit * 0.92;
             fade *= step(0.001, dot(span, span));
             float kink = sin(travel * TAU * 3.0) * sin(travel * PI) * 0.13;
-            VERTEX.xy += side * (profile.y * 0.25 + kink);
-            fade *= (1.0 - smoothstep(0.04, 0.63, wake)) * step(0.0, wake);
+            VERTEX.xy += side * (profile.y * 0.16 + kink);
+            fade *= (1.0 - smoothstep(0.04, 0.56, wake)) * step(0.0, wake);
             band = profile.y;
         } else {
-            VERTEX.xy += mat2(axis, side) * (profile - vec2(0.58, 0.03)) * 1.85;
+            VERTEX.xy += mat2(axis, side) * (profile - vec2(0.58, 0.03)) * 1.45;
             fade *= 1.0 - step(1.0, flight);
         }
     } else if (part < 5.5) {
@@ -62,7 +62,7 @@ void vertex() {
         VERTEX = origin + path;
         VERTEX -= normalize(VERTEX) * 0.85;
         float release = smoothstep(0.08, 0.62, hit);
-        VERTEX.xy += axis * (0.36 + release * 1.32 + profile.x * (1.65 - release)) + side * profile.y * 1.35;
+        VERTEX.xy += axis * (0.36 + release * 1.15 + profile.x * (1.35 - release)) + side * profile.y * 1.0;
         fade *= step(1.0, flight) * smoothstep(0.06, 0.25, hit) * (1.0 - smoothstep(0.54, 1.0, hit));
     } else {
         VERTEX = origin + path;
@@ -83,7 +83,7 @@ void vertex() {
 
 void fragment() {
     vec3 offset = ball_view - VIEW * dot(ball_view, VIEW);
-    float clear = smoothstep(1.12, 1.76, dot(offset, offset) / (focus_ball.w * focus_ball.w));
+    float clear = smoothstep(1.36, 2.25, dot(offset, offset) / (focus_ball.w * focus_ball.w));
     float edge = abs(band);
     float white = shine * (1.0 - smoothstep(0.08, 0.34, edge));
     vec3 metal = mix(enamel.rgb * 1.55, vec3(1.95, 1.98, 1.80), white);

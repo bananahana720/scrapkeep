@@ -33,7 +33,7 @@ const SHARD_SECONDS := 0.45
 const PUFF_SECONDS := 0.4
 const MAX_ZAPS := 12
 const ZAP_SECONDS := 0.12
-const ZAP_SPACING := 0.085
+const ZAP_SPACING := 0.105
 const MAX_FUSIONS := 24
 const ZONE_MAX_TARGETS := 6
 const FUSION_MAX_TARGETS := 8
@@ -89,13 +89,13 @@ void fragment() {
     }
     float gap = smoothstep(0.03, 0.10, tooth);
     float inset = edge - rim;
-    float face = smoothstep(-0.024, 0.015, inset) * (1.0 - smoothstep(width, width + 0.025, inset));
-    float bevel = 1.0 - smoothstep(0.025, 0.082, abs(inset));
-    float track = (1.0 - smoothstep(0.012, 0.037, abs(rim - 0.17))) * step(0.26, along);
+    float face = smoothstep(-0.02, 0.014, inset) * (1.0 - smoothstep(width * 0.84, width * 0.84 + 0.02, inset));
+    float bevel = 1.0 - smoothstep(0.018, 0.062, abs(inset));
+    float track = (1.0 - smoothstep(0.010, 0.028, abs(rim - 0.16))) * step(0.28, along);
     float glint = max(bevel, track);
-    float bloom = 0.44 * max(0.0, 1.0 - abs(inset) * 2.9);
-    ALBEDO = mix(tint.rgb * 1.35, vec3(1.65, 1.52, 1.35), glint * 0.86);
-    ALPHA = max(max(face, glint), bloom) * gap * clearance * tint.a * life;
+    float bloom = 0.16 * max(0.0, 1.0 - abs(inset) * 5.0);
+    ALBEDO = mix(tint.rgb * 1.38, vec3(1.65, 1.56, 1.40), glint * 0.82);
+    ALPHA = max(max(face * 0.86, glint), bloom) * gap * clearance * tint.a * life;
 }
 """
 const FORKS := [
@@ -125,8 +125,8 @@ void fragment() {
     ALBEDO = mix(vec3(0.01, 0.94, 0.80), vec3(1.9, 2.0, 1.8), core);
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
     float radius_sq = focus_ball.w * focus_ball.w;
-    float clearance = radius_sq > 0.0 ? smoothstep(1.12 * radius_sq, 2.56 * radius_sq, dot(across, across)) : 1.0;
-    ALPHA = life * clearance * (1.0 - smoothstep(0.30, 1.0, edge));
+    float clearance = radius_sq > 0.0 ? smoothstep(1.36 * radius_sq, 3.05 * radius_sq, dot(across, across)) : 1.0;
+    ALPHA = life * clearance * (1.0 - smoothstep(0.28, 0.96, edge));
 }
 """
 
@@ -1416,7 +1416,7 @@ static func _make_bolt_mesh() -> ArrayMesh:
 			for corner in [0, 1, 2, 2, 1, 3]:
 				var index: int = segment + (corner >> 1)
 				var point: Vector2 = path[index]
-				var width := 0.145 if branch == 0 else 0.083 * (1.0 - float(index) / (path.size() - 1))
+				var width := 0.105 if branch == 0 else 0.060 * (1.0 - float(index) / (path.size() - 1))
 				surface.set_uv(Vector2(point.x, float(corner % 2) * 2.0 - 1.0))
 				surface.set_uv2(Vector2(point.y, width))
 				surface.add_vertex(Vector3.FORWARD * point.x)
@@ -1625,7 +1625,7 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 		color.a *= 0.64
 	# Leave the first contact clear when several reactions share a frame.
 	if not _puffs.is_empty() and first == second and not MotionPrefs.reduced_motion:
-		color.a *= 0.68
+		color.a *= 0.52
 	var tint := Color(color, FlashGuard.info(color.a))
 	var partner: Color = ELEMENT_COLOURS.get(second, color) if second != first else color
 	node.set_instance_shader_parameter(&"wave", tint)

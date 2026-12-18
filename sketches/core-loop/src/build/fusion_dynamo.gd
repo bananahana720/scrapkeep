@@ -30,10 +30,10 @@ void vertex() {
     pigment = mix(primary.rgb, secondary.rgb, mate);
     strength = cycle.w;
     if (part >= 10.0) {
-        // Fixed, ink-edged conductor at the actual damage radius.
+        // Fixed, crisp ink-edged conductor at the actual damage radius.
         float angle = (part - 10.0 + along) * TAU / 8.0;
-        float radius = 0.972 + 0.028 * side;
-        VERTEX = (MODELVIEW_MATRIX * vec4(cos(angle) * radius, 0.14, sin(angle) * radius, 1.0)).xyz;
+        float radius = 0.978 + 0.022 * side;
+        VERTEX = (MODELVIEW_MATRIX * vec4(cos(angle) * radius, 0.12, sin(angle) * radius, 1.0)).xyz;
         strength *= 1.0 - smoothstep(0.0, 0.14, expiry - abs(2.0 * along - 1.0));
     } else if (part < 8.0) {
         float angle = (part + 0.86 * along) * TAU / 8.0 + cycle.x;
@@ -47,11 +47,11 @@ void vertex() {
         } else if (form > 0.5) {
             crest = along * 1.35 - step(0.49, along) * 0.56;
         }
-        float rise = crest * (0.38 + 0.68 * beat + 0.28 * charge) * (1.0 - expiry);
-        float radius = 0.86 + 0.045 * side + 0.04 * crest - 0.32 * expiry;
-        float height = 0.08 + (side + 1.0) * rise * 0.5;
+        float rise = crest * (0.26 + 0.52 * beat + 0.22 * charge) * (1.0 - expiry);
+        float radius = 0.90 + 0.032 * side + 0.03 * crest - 0.24 * expiry;
+        float height = 0.07 + (side + 1.0) * rise * 0.5;
         VERTEX = (MODELVIEW_MATRIX * vec4(axis.x * radius, height, axis.y * radius, 1.0)).xyz;
-        strength *= (0.50 + 0.32 * beat + 0.18 * charge) * smoothstep(0.0, 0.25, tooth);
+        strength *= (0.44 + 0.30 * beat + 0.16 * charge) * smoothstep(0.0, 0.25, tooth) * (1.0 - expiry * 0.85);
     } else if (beat <= 0.0 || dot(strike, strike) < 0.001) {
         VERTEX = MODELVIEW_MATRIX[3].xyz;
     } else {
@@ -73,11 +73,11 @@ void vertex() {
 
 void fragment() {
     vec3 across = ball_view - VIEW * dot(ball_view, VIEW);
-    float clearance = focus_ball.w > 0.0 ? smoothstep(1.35, 3.5, dot(across, across) / (focus_ball.w * focus_ball.w)) : 1.0;
+    float clearance = focus_ball.w > 0.0 ? smoothstep(1.85, 4.1, dot(across, across) / (focus_ball.w * focus_ball.w)) : 1.0;
     float edge = abs(UV.y);
-    float glint = 1.0 - smoothstep(0.07, 0.32, edge);
-    vec3 enamel = mix(pigment * 1.65, vec3(1.85, 1.90, 1.75), glint);
-    ALBEDO = mix(enamel, vec3(0.025, 0.016, 0.055), smoothstep(0.68, 0.89, edge));
+    float glint = 1.0 - smoothstep(0.08, 0.34, edge);
+    vec3 enamel = mix(pigment * 1.55, vec3(1.80, 1.85, 1.70), glint);
+    ALBEDO = mix(enamel, vec3(0.025, 0.016, 0.055), smoothstep(0.78, 0.94, edge));
     ALPHA = strength * clearance * smoothstep(1.3, 3.9, -VERTEX.z);
 }
 """

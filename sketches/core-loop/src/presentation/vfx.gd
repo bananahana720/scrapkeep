@@ -1830,19 +1830,71 @@ static func warm_views() -> Array[Node3D]:
 	return out
 
 
+static func _build_chain_pip_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 6
+	const R_MID := 0.145
+	const R_BEVEL := 0.105
+	const H_TOP := 0.175
+	const H_BAND := 0.032
+	const H_BOT := -0.155
+	var top := Vector3(0.0, H_TOP, 0.0)
+	var bot := Vector3(0.0, H_BOT, 0.0)
+	var col_core := Color(1.0, 1.0, 1.0)
+	var col_bevel := Color(0.82, 0.78, 0.72)
+	var col_rim := Color(0.28, 0.26, 0.25)
+	for i in SIDES:
+		var a0 := TAU * float(i) / float(SIDES)
+		var a1 := TAU * float(i + 1) / float(SIDES)
+		var c0 := Vector3(cos(a0), 0.0, sin(a0))
+		var c1 := Vector3(cos(a1), 0.0, sin(a1))
+		var t0 := c0 * R_BEVEL + Vector3(0.0, H_BAND, 0.0)
+		var t1 := c1 * R_BEVEL + Vector3(0.0, H_BAND, 0.0)
+		var m0u := c0 * R_MID + Vector3(0.0, H_BAND, 0.0)
+		var m1u := c1 * R_MID + Vector3(0.0, H_BAND, 0.0)
+		var m0d := c0 * R_MID + Vector3(0.0, -H_BAND, 0.0)
+		var m1d := c1 * R_MID + Vector3(0.0, -H_BAND, 0.0)
+		var b0 := c0 * R_BEVEL + Vector3(0.0, -H_BAND, 0.0)
+		var b1 := c1 * R_BEVEL + Vector3(0.0, -H_BAND, 0.0)
+		# Upper crystal crown
+		for v in [top, t1, t0]:
+			st.set_color(col_core)
+			st.add_vertex(v)
+		# Upper metallic bezel shoulder
+		for v in [t0, t1, m1u, t0, m1u, m0u]:
+			st.set_color(col_bevel)
+			st.add_vertex(v)
+		# Dark bronze collar band
+		for v in [m0u, m1u, m1d, m0u, m1d, m0d]:
+			st.set_color(col_rim)
+			st.add_vertex(v)
+		# Lower metallic bezel shoulder
+		for v in [m0d, m1d, b1, m0d, b1, b0]:
+			st.set_color(col_bevel)
+			st.add_vertex(v)
+		# Lower crystal tip
+		for v in [bot, b0, b1]:
+			st.set_color(col_core)
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
 func _build_pips() -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.22, 0.22, 0.22)
-	var mat := ShaderMaterial.new()
-	mat.shader = GLYPH_SHADER
+	var mesh := _build_chain_pip_mesh()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.metallic = 0.62
+	mat.roughness = 0.28
+	mat.emission_enabled = true
+	mat.emission = Palette.AMBER
+	mat.emission_energy_multiplier = 0.42
 	mat.render_priority = GLYPH_PRIORITY
-	mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
-	mat.set_shader_parameter("tint", EventKinds.color("enemy_killed"))
-	mat.set_shader_parameter("alpha", 0.96)
-	mat.set_shader_parameter("heat", 0.0)
-	mat.set_shader_parameter("mode", 1)
 	_pip_mat = mat
-	mesh.material = _pip_mat
+	mesh.surface_set_material(0, _pip_mat)
 	for i in PIPS:
 		var pip := MeshInstance3D.new()
 		pip.mesh = mesh
@@ -1877,26 +1929,30 @@ func _draw_pips(delta: float) -> void:
 	_pip_pop = maxf(0.0, _pip_pop - delta * 5.0)
 	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
 	var charge := clampf(_chain_rung / top, 0.0, 1.0)
-	var pip_tint := EventKinds.color("enemy_killed").lerp(EventKinds.color("part_gained"), minf(charge * 1.6, 1.0)).lerp(Palette.LEDGER_CREAM, maxf(0.0, charge - 0.7) * 2.0)
+	var pip_tint := Palette.COPPER.lerp(Palette.AMBER, minf(charge * 1.4, 1.0)).lerp(Palette.ARC, maxf(0.0, charge - 0.55) * 1.65)
 	if pip_tint != _last_pip_tint:
 		_last_pip_tint = pip_tint
 		if _pip_mat is ShaderMaterial:
 			(_pip_mat as ShaderMaterial).set_shader_parameter("tint", pip_tint)
 		elif _pip_mat is StandardMaterial3D:
-			(_pip_mat as StandardMaterial3D).albedo_color = pip_tint
+			var sm := _pip_mat as StandardMaterial3D
+			sm.albedo_color = pip_tint
+			sm.emission = pip_tint
+			sm.emission_energy_multiplier = FlashGuard.emit(0.36 + 0.38 * charge)
 	var centre: Vector3 = player.shown_position() + Vector3.UP * PIP_HEIGHT
-	var spin_rate := 2.2 + 1.4 * charge
-	var orbit_r := PIP_RADIUS + 0.14 * _pip_pop + 0.08 * charge
-	var beat := 0.08 * charge * sin(_clock * (6.0 + 4.0 * charge)) if _chain_rung >= 3 else 0.0
+	var spin_rate := 2.0 + 1.2 * charge
+	var orbit_r := PIP_RADIUS + 0.10 * _pip_pop + 0.06 * charge
+	var beat := 0.06 * charge * sin(_clock * (6.0 + 4.0 * charge)) if _chain_rung >= 3 else 0.0
 	for i in PIPS:
 		var pip: MeshInstance3D = _pips[i]
 		pip.visible = i < _chain
 		if not pip.visible:
 			continue
 		var angle := _clock * spin_rate + TAU * float(i) / maxf(1.0, _chain)
-		var size := 1.0 + (0.8 * _pip_pop if i == _chain - 1 else 0.0) + 0.25 * charge + beat
-		pip.global_transform = Transform3D(Basis(Vector3.UP, angle * 2.0).scaled(Vector3.ONE * size),
-			centre + Vector3(cos(angle), 0.0, sin(angle)) * orbit_r)
+		var bob := 0.06 * sin(_clock * 3.8 + float(i) * 1.3)
+		var size := 0.92 + (0.48 * _pip_pop if i == _chain - 1 else 0.0) + 0.16 * charge + beat
+		pip.global_transform = Transform3D(Basis(Vector3.UP, angle * 2.4).rotated(Vector3.RIGHT, 0.18).scaled(Vector3.ONE * size),
+			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
 func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float) -> void:
