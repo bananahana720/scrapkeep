@@ -23,10 +23,10 @@ func _init(actor: Node3D, body: Node3D, cutters: Forge.Assembly, height: float) 
 	_shoulders = _pair(body, "DrillYokes", _armor)
 	_shoulders.transform = _rest.affine_inverse()
 	_shoulders.material_override = Kit.shared_archetype_material("drill_carapace", {
-		"use_vertex_color": true, "mask_reaction": true, "metallic": 0.42, "roughness": 0.34,
-		"specular": 0.74, "albedo": Color(0.92, 0.98, 1.06),
+		"use_vertex_color": true, "mask_reaction": true, "metallic": 0.34, "roughness": 0.38,
+		"specular": 0.68, "albedo": Color(1.38, 1.36, 1.34),
 	})
-	_shoulders.set_instance_shader_parameter(&"inst_emit_color", Paint.ARC.srgb_to_linear())
+	_shoulders.set_instance_shader_parameter(&"inst_emit_color", Paint.SODIUM.srgb_to_linear())
 	var shade := _pair(actor, "DrillContacts", _contact)
 	var ink := StandardMaterial3D.new()
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -53,18 +53,18 @@ static func _pair(parent: Node3D, label: String, builder: Callable) -> Forge.Ass
 static func _armor() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_color(Color(Color("141b24").srgb_to_linear(), 0.0))
+	surface.set_color(Color(Color("222730").srgb_to_linear(), 0.0))
 	Geo.add_bevel_box(surface, Vector3(0, -0.12, 0), Vector3(0.51, 0.55, 1.32), 0.09)
 	var axle := Basis(Vector3.BACK, PI * 0.5)
 	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.37, 0.37, 0.8, 10, 0.045, Transform3D(axle, Vector3.ZERO))
-	surface.set_color(Color(Color("1d3042").srgb_to_linear(), 0.05))
+	surface.set_color(Color(Color("d98a3c").srgb_to_linear(), 0.05))
 	Geo.add_bevel_box(surface, Vector3.ZERO, Vector3(0.7, 0.45, 1.54), 0.12,
 		Transform3D(Basis(Vector3.BACK, -0.22), Vector3(0.02, 0.3, 0)))
-	surface.set_color(Color(Color("24364a").srgb_to_linear(), 0.0))
+	surface.set_color(Color(Color("7e3f2b").srgb_to_linear(), 0.0))
 	Geo.add_bevel_box(surface, Vector3(0, -0.31, 0), Vector3(0.59, 0.2, 1.05), 0.06)
-	surface.set_color(Color(Paint.COBALT.srgb_to_linear(), 0.14))
+	surface.set_color(Color(Paint.BRASS.srgb_to_linear(), 0.12))
 	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.24, 0.24, 0.09, 8, 0.025, Transform3D(axle, Vector3(0.4, 0, 0)))
-	surface.set_color(Color(Paint.ICE.srgb_to_linear(), 1.0))
+	surface.set_color(Color(Color("ffaa38").srgb_to_linear(), 1.0))
 	Geo.add_bevel_cyl(surface, Vector3.ZERO, 0.14, 0.14, 0.075, 6, 0.015, Transform3D(axle, Vector3(0.46, 0, 0)))
 	for side in [-1.0, 1.0]:
 		Geo.add_bevel_box(surface, Vector3(0, 0.28, side * 0.77), Vector3(0.44, 0.11, 0.05), 0.014)
@@ -100,7 +100,7 @@ func pose(brace: float, drive: float, kick: float, heat: float) -> Transform3D:
 		_brace = brace
 		_kick = kick
 	if heat != _heat:
-		_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.95 + 3.8 * heat)
-		_cutters.set_instance_shader_parameter(&"inst_emit_energy", 1.15 + 4.4 * heat)
+		_shoulders.set_instance_shader_parameter(&"inst_emit_energy", 0.65 + 3.2 * heat)
+		_cutters.set_instance_shader_parameter(&"inst_emit_energy", 0.78 + 3.8 * heat)
 		_heat = heat
 	return _chassis

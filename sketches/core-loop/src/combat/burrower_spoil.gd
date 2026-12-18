@@ -18,7 +18,7 @@ func _init(parent: Node3D) -> void:
 	_stones.material_override = Kit.shared_archetype_material("burrow_basalt", {
 		"use_vertex_color": true, "mask_reaction": true, "use_painted_tex": false, "roughness": 0.93,
 	})
-	_stones.set_instance_shader_parameter(&"inst_emit_color", Color("4ef2e0").srgb_to_linear())
+	_stones.set_instance_shader_parameter(&"inst_emit_color", Color("ff9e38").srgb_to_linear())
 	_haze = _batch(parent, "BurrowContact", PLUMES + 1, _falloff)
 
 
@@ -41,11 +41,11 @@ func _batch(parent: Node3D, label: String, count: int, build: Callable) -> Forge
 func _clod() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_color(Color(0.022, 0.028, 0.038, 0.0))
+	surface.set_color(Color(0.055, 0.048, 0.044, 0.0))
 	Geo.add_bevel_cyl(surface, Vector3.DOWN * 0.14, 0.42, 0.51, 0.45, 5, 0.06)
-	surface.set_color(Color(0.24, 0.94, 0.88, 1.0))
+	surface.set_color(Color(0.98, 0.42, 0.08, 1.0))
 	Geo.add_bevel_cyl(surface, Vector3.UP * 0.095, 0.48, 0.44, 0.07, 5, 0.0)
-	surface.set_color(Color(0.048, 0.058, 0.076, 0.0))
+	surface.set_color(Color(0.115, 0.098, 0.088, 0.0))
 	Geo.add_bevel_cyl(surface, Vector3(0.035, 0.24, 0.0), 0.46, 0.31, 0.24, 5, 0.045)
 	return surface.commit()
 
@@ -96,7 +96,7 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 		return
 	_stones.global_position = _breach if eject else point
 	_stones.multimesh.visible_instance_count = STONES + PLUMES if trailing else STONES
-	_stones.set_instance_shader_parameter(&"inst_emit_energy", 0.65 + 2.8 * charge * charge)
+	_stones.set_instance_shader_parameter(&"inst_emit_energy", 0.38 + 2.4 * charge * charge)
 	var age := clampf((live if eject else wake) / SETTLE, 0.0, 1.0)
 	if eject or trailing:
 		_scatter((_breach if eject else _wake) - point, age, trailing)
@@ -126,7 +126,7 @@ func _scatter(offset: Vector3, age: float, trailing: bool) -> void:
 		var center := offset + drift * (0.46 + age * 1.3) + Vector3.UP * (0.13 + 0.38 * age)
 		var puff := Basis(drift, 0.72) * Basis.from_scale(Vector3.ONE * (0.62 + age * 0.72))
 		_haze.place(index + 1, Transform3D(puff, center))
-		_haze.multimesh.set_instance_color(index + 1, Color(0.42, 0.46, 0.50, 0.52 * (1.0 - age)))
+		_haze.multimesh.set_instance_color(index + 1, Color(0.62, 0.41, 0.25, 0.60 * (1.0 - age)))
 		if trailing:
 			var chip := Basis(drift, age * 7.0).scaled(Vector3.ONE * (0.32 - 0.28 * age))
 			var hop := age * (1.0 - age) * (1.4 + 0.5 * sin(index * 2.4))

@@ -56,7 +56,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _marker == null:
 		_build_marker()
 		_marker_y = _marker.position.y
-		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.ICE)
+		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
 		_spoil = Spoil.new(self)
 	_surfaced = false
 	_dived = false

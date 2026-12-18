@@ -106,14 +106,14 @@ func _build_tool() -> void:
 
 
 func _fit_screw(body: Node3D) -> void:
-	var thread := Forge.cluster(_bit, "Cutters", 12, Palette.ARC)
+	var thread := Forge.cluster(_bit, "Cutters", 12, Palette.SODIUM)
 	_rig = DrillRig.new(self, body, thread, half_height)
 	for index in 12:
 		var turn := Basis(Vector3.BACK, index * 1.15)
 		var mount := turn * Vector3(0.0, 0.41 - 0.023 * index, -1.0 + 0.18 * index)
 		var tooth := turn * Basis(Vector3.RIGHT, 0.39)
 		thread.place(index, Transform3D(tooth.scaled(Vector3.ONE * (0.94 - index * 0.035)), mount))
-	_bore_teeth = Forge.cluster(_visual_parent(), "Cutters", 10, Palette.ARC)
+	_bore_teeth = Forge.cluster(_visual_parent(), "Cutters", 10, Palette.SODIUM)
 	_bore_teeth.top_level = true
 	_bore_teeth.visible = false
 	for index in 10:
