@@ -534,10 +534,24 @@ func _boon(at: Vector3) -> void:
 	spawned["boon"] = spawned.get("boon", 0) + 1
 
 
+func _has_enemy_near(at: Vector3, radius: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var r2 := radius * radius
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and is_instance_valid(node) and node.is_inside_tree():
+			if node.has_method("is_dead") and node.is_dead():
+				continue
+			if (node as Node3D).global_position.distance_squared_to(at) <= r2:
+				return true
+	return false
+
+
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.5:
 		return
-	word("slam", at + Vector3.UP * 1.6)
+	if _has_enemy_near(at, 7.5):
+		word("slam", at + Vector3.UP * 1.6)
 	if might >= 0.25 and not _mote_colors.is_empty():
 		_boon(at + Vector3.UP * 0.4)
 	if might_tier(might) >= 2:
@@ -596,7 +610,12 @@ func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
 			return
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
-	if word("beat", _beside_ball(), Color.TRANSPARENT, enemy):
+	var foe_pos: Vector3 = (enemy as Node3D).global_position
+	if camera != null and camera.cam != null:
+		if camera.cam.is_position_behind(foe_pos) or foe_pos.distance_squared_to(player.shown_position()) > 324.0:
+			return
+	var anchor := foe_pos + Vector3.UP * 1.4 if (camera != null and camera.cam != null) else _beside_ball()
+	if word("beat", anchor, Color.TRANSPARENT, enemy):
 		_receive(enemy, Palette.ARC)
 		_words_by_id("beat")["size"] *= ONBEAT_GROW
 
@@ -1593,17 +1612,54 @@ void fragment() {
 			out.append({"poly": PackedVector2Array([o[k], o[n], i[n], i[k]]), "colors": colors})
 
 
+const _AURA_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+varying vec4 v_col;
+varying float v_len;
+void vertex() {
+	v_col = COLOR;
+	v_len = clamp(abs(VERTEX.z) / 0.16, 0.0, 1.0);
+}
+void fragment() {
+	float fres = pow(max(dot(normalize(NORMAL), VIEW), 0.0), 1.45);
+	float tail = 1.0 - smoothstep(0.45, 1.0, v_len);
+	ALBEDO = mix(v_col.rgb * 1.15, vec3(1.55, 1.65, 1.75), fres * 0.52) * (0.35 + 0.65 * fres) * (0.45 + 0.55 * tail);
+	ALPHA = v_col.a * fres * tail * 0.78;
+}
+"""
+
+
+static func _build_aura_spark_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 6
+	const R := 0.058
+	var nose := Vector3(0.0, 0.0, -0.15)
+	var tail := Vector3(0.0, 0.0, 0.17)
+	for i in SIDES:
+		var a0 := TAU * float(i) / float(SIDES)
+		var a1 := TAU * float(i + 1) / float(SIDES)
+		var p0 := Vector3(cos(a0) * R, sin(a0) * R, -0.02)
+		var p1 := Vector3(cos(a1) * R, sin(a1) * R, -0.02)
+		st.add_vertex(nose)
+		st.add_vertex(p1)
+		st.add_vertex(p0)
+		st.add_vertex(tail)
+		st.add_vertex(p0)
+		st.add_vertex(p1)
+	st.generate_normals()
+	return st.commit()
+
+
 func _build_aura() -> void:
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.11
-	mesh.height = 0.22
-	mesh.radial_segments = 4
-	mesh.rings = 2
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mesh.material = mat
+	var mesh := _build_aura_spark_mesh()
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = _AURA_SHADER
+	mat.shader = sh
+	mat.render_priority = RENDER_PRIORITY
+	mesh.surface_set_material(0, mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -1637,7 +1693,7 @@ func _draw_aura(delta: float) -> void:
 	var stretch := 1.0 + (clampf(speed / 30.0, 0.0, 1.0) * 3.0 if might_tier(might) >= 2 else 0.0)
 	var along := v / speed if speed > 0.5 else Vector3.FORWARD
 	var tilt := Basis(Vector3.RIGHT, 0.45)
-	var size := (0.8 + 0.5 * might) * (1.0 + 0.9 * _mote_flare)
+	var size := (0.72 + 0.36 * might) * (1.0 + 0.55 * _mote_flare)
 	var basis := Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT)
 	basis = basis.scaled(Vector3(size, size, size * stretch))
 	var whiten := FlashGuard.whiten(0.6 * _mote_flare)

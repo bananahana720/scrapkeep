@@ -168,7 +168,7 @@ var _slab_pool: Array[Dictionary] = []
 var _shard_mesh: ArrayMesh
 var _puff_mesh: ArrayMesh
 var _shard_material: StandardMaterial3D
-var _puff_material: StandardMaterial3D
+var _puff_material: ShaderMaterial
 var _cone_meshes: Dictionary = {}
 var _ring_mesh: TorusMesh
 var _wave_material: ShaderMaterial
@@ -525,6 +525,19 @@ static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
 	return built
 
 
+const PUFF_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.62, 0.93, 1.0, 0.55);
+void fragment() {
+    float fres = pow(max(dot(normalize(NORMAL), VIEW), 0.0), 1.65);
+    vec3 core = mix(vec3(0.18, 0.72, 1.05), tint.rgb * 1.35, fres);
+    ALBEDO = core * COLOR.rgb;
+    ALPHA = fres * tint.a * 0.65;
+}
+"""
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	_shard_mesh = build_rime_crystal_mesh()
@@ -534,8 +547,7 @@ func setup(ctx_ref) -> void:
 	_shard_material.metallic = 0.28
 	_shard_material.roughness = 0.16
 	_puff_mesh = build_frost_cluster_mesh()
-	_puff_material = Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
-	_puff_material.vertex_color_use_as_albedo = true
+	_puff_material = _fx_material(PUFF_SHADER)
 	if ctx != null and ctx.events != null:
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
 
@@ -1837,7 +1849,7 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 	var preview := _acquire_preview()
 	var colour := fusion_colour(key)
 	preview.mesh = _preview_ring()
-	preview.material_override = _unshaded_material(Color(colour, FlashGuard.info(0.58)))
+	preview.material_override = _unshaded_material(Color(colour, FlashGuard.info(0.72)))
 	preview.global_position = at + Vector3.UP * 0.1
 	preview.scale = Vector3(row["radius"], 1.0, row["radius"])
 	var result := {
