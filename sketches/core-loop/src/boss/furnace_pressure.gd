@@ -14,13 +14,18 @@ var _banks: Array[MeshInstance3D] = []
 # starts under its wheels and meets the stationary annulus on the cue tick.
 class Wave extends MeshInstance3D:
 	const TRAVEL := 0.54
+	const PULSE_TRAVEL := 0.48
+	const PULSE_LIFE := 0.96
+
+	var _pulse_ring: MeshInstance3D
+	var _pulse_mat: StandardMaterial3D
 
 	func _init() -> void:
 		name = "PressureWave"
 		visible = false
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var rim := TorusMesh.new()
-		rim.inner_radius = 0.935
+		rim.inner_radius = 0.88
 		rim.outer_radius = 1.0
 		rim.rings = 80
 		rim.ring_segments = 6
@@ -30,6 +35,60 @@ class Wave extends MeshInstance3D:
 		brass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		brass.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		material_override = brass
+		_pulse_ring = MeshInstance3D.new()
+		_pulse_ring.name = "DischargePulse"
+		_pulse_ring.visible = false
+		_pulse_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pulse_ring.mesh = _build_pulse_mesh()
+		_pulse_mat = StandardMaterial3D.new()
+		_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pulse_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_pulse_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_pulse_mat.disable_fog = true
+		_pulse_mat.vertex_color_use_as_albedo = true
+		_pulse_ring.material_override = _pulse_mat
+		add_child(_pulse_ring)
+
+	static func _build_pulse_mesh() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var segs := 64
+		# Wide soft trailing wake + bright raised crest near outer edge (r=1.0).
+		var rings := [
+			[0.72, 0.0, Color(0.95, 0.25, 0.03, 0.0)],
+			[0.86, 0.06, Color(1.0, 0.45, 0.08, 0.52)],
+			[0.95, 0.22, Color(1.0, 0.84, 0.36, 0.96)],
+			[0.985, 0.38, Color(1.0, 0.96, 0.78, 1.0)],
+			[1.0, 0.04, Color(1.0, 0.55, 0.14, 0.0)],
+		]
+		for r_i in rings.size() - 1:
+			var a_r: float = rings[r_i][0]
+			var a_y: float = rings[r_i][1]
+			var a_c: Color = rings[r_i][2]
+			var b_r: float = rings[r_i + 1][0]
+			var b_y: float = rings[r_i + 1][1]
+			var b_c: Color = rings[r_i + 1][2]
+			for i in segs:
+				var th0 := TAU * float(i) / float(segs)
+				var th1 := TAU * float(i + 1) / float(segs)
+				var p00 := Vector3(cos(th0) * a_r, a_y, sin(th0) * a_r)
+				var p10 := Vector3(cos(th1) * a_r, a_y, sin(th1) * a_r)
+				var p11 := Vector3(cos(th1) * b_r, b_y, sin(th1) * b_r)
+				var p01 := Vector3(cos(th0) * b_r, b_y, sin(th0) * b_r)
+				st.set_color(a_c)
+				st.add_vertex(p00)
+				st.set_color(a_c)
+				st.add_vertex(p10)
+				st.set_color(b_c)
+				st.add_vertex(p11)
+				st.set_color(a_c)
+				st.add_vertex(p00)
+				st.set_color(b_c)
+				st.add_vertex(p11)
+				st.set_color(b_c)
+				st.add_vertex(p01)
+		return st.commit()
 
 	func travel(ring, base: Vector3, calm: bool) -> void:
 		var t: float = 1.0 - ring.seconds_until_live() / TRAVEL
@@ -38,10 +97,36 @@ class Wave extends MeshInstance3D:
 			return
 		var radius: float = lerpf(4.2, ring.r_in, t)
 		var at: Vector3 = base.lerp(ring.centre, t)
-		at.y = ring.centre.y + 0.20
-		global_transform = Transform3D(Basis.from_scale(Vector3(radius, 5.0, radius)), at)
+		at.y = ring.centre.y + 0.22
+		global_transform = Transform3D(Basis.from_scale(Vector3(radius, 3.2, radius)), at)
 		var fade := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.88, 1.0, t))
-		material_override.albedo_color = Color(1.0, 0.78, 0.38, fade * FlashGuard.spike(0.32, 0.94))
+		material_override.albedo_color = Color(1.0, 0.82, 0.42, fade * FlashGuard.spike(0.36, 0.98))
+
+	func pulse_at(ring, base: Vector3, calm: bool) -> void:
+		if calm or not is_instance_valid(ring) or ring.is_done():
+			_pulse_ring.visible = false
+			return
+		var elapsed: float = ring.age - ring.warn_seconds if ring.is_live() else ring.age
+		var strength := 1.0 if ring.is_live() else 0.72
+		if elapsed < 0.0 or elapsed >= PULSE_LIFE:
+			_pulse_ring.visible = false
+			return
+		var move_t := clampf(elapsed / PULSE_TRAVEL, 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - move_t, 2.2)
+		var target_r: float = ring.r_out if ring.is_live() else ring.r_in
+		var radius := lerpf(4.2, maxf(4.6, target_r), eased)
+		var at: Vector3 = base.lerp(ring.centre, eased)
+		at.y = ring.centre.y + 0.16
+		var crest_h := lerpf(2.8, 1.25, eased) * (1.0 if ring.is_live() else 0.65)
+		_pulse_ring.top_level = true
+		_pulse_ring.global_transform = Transform3D(Basis.from_scale(Vector3(radius, crest_h, radius)), at)
+		var alpha := smoothstep(0.0, 0.08, elapsed) * (1.0 - smoothstep(PULSE_TRAVEL * 0.75, PULSE_LIFE, elapsed))
+		_pulse_mat.albedo_color = Color(1.0, 0.92, 0.72, alpha * strength * FlashGuard.spike(0.40, 1.0))
+		_pulse_ring.visible = true
+
+	func hide_pulse() -> void:
+		if is_instance_valid(_pulse_ring):
+			_pulse_ring.visible = false
 
 
 func fit(stack: MeshInstance3D, cached: Callable) -> void:

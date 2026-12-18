@@ -12,6 +12,7 @@ var _time := 0.0
 var _duration := 0.0
 var _front := 0.0
 var _debris := false
+var _quench := 1.0
 
 
 func _init() -> void:
@@ -60,9 +61,16 @@ func trace(hazard, delta: float, calm := false) -> void:
 		set_instance_shader_parameter("passage", Vector4(_time, _front, COOL_SECONDS, FlashGuard.spike(0.5, 1.0)))
 
 
+func quench() -> void:
+	_quench = 0.0
+	if visible:
+		set_instance_shader_parameter("quench", _quench)
+
+
 func _start(hazard) -> void:
 	_stroke = hazard.get_instance_id()
 	_duration = hazard.live_seconds
+	_quench = 1.0
 	var a: float = hazard.a_from
 	var ray := Vector3(cos(a), 0.0, sin(a))
 	# The crane's entire reach lies on the flat steel inside the bowl's bank.
@@ -70,4 +78,5 @@ func _start(hazard) -> void:
 	var bounds: float = hazard.r_out + 3.5
 	custom_aabb = AABB(Vector3(-bounds, -0.65, -bounds), Vector3(2.0 * bounds, 5.5, 2.0 * bounds))
 	set_instance_shader_parameter("sector", Vector4(hazard.r_in, hazard.r_out, hazard.a_to - a, _duration))
+	set_instance_shader_parameter("quench", _quench)
 	visible = true
