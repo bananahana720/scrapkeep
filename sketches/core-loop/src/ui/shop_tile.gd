@@ -213,7 +213,7 @@ func _draw() -> void:
 				var at := Rect2(Vector2(centre.x - seat_side * 0.5, icon_rect.end.y + 6.0), Vector2(seat_side, seat_side))
 				draw_texture_rect(Icons.texture(seat), at, false, Icons.tint(seat, Color(Palette.SAND, dim)))
 				draw_line(at.position + Vector2(0.0, seat_side), at.position + Vector2(seat_side, 0.0), Color(Palette.HAZARD, dim), 3.0, true)
-		"cell", "brew", "belt":
+		"cell", "brew", "belt", "companion":
 			_draw_mark(icon_rect.grow(-4.0), Color(rec.get("color", Palette.SAND), dim))
 			_pips(Vector2(centre.x, icon_rect.end.y + 2.0), int(rec.get("cells", 0)), int(rec.get("cap", 2)), dim)
 		"consumable":
@@ -361,11 +361,13 @@ func _lock_dial(hub: Vector2) -> void:
 
 
 func _set_pips(at: Vector2, held: int, pieces: int, dim: float) -> void:
+	var span := float(maxi(pieces, 1)) * 14.0 + 12.0
+	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 8.0), Vector2(span, 16.0)), Color("0c1421"), Color(Palette.BRASS, 0.55 * dim))
 	_pips(at, held, pieces, dim)
 	if held < pieces:
 		var x := at.x + (float(held) - (pieces - 1) * 0.5) * 14.0
 		var col := Palette.SODIUM if bool(rec.get("completes_synergy", false)) else Palette.AMBER
-		draw_arc(Vector2(x, at.y), 8.5, 0.0, TAU, 16, Color(col, dim), 2.4 if bool(rec.get("completes_synergy", false)) else 2.0, true)
+		draw_arc(Vector2(x, at.y), 7.5, 0.0, TAU, 16, Color(col, dim), 2.2 if bool(rec.get("completes_synergy", false)) else 1.8, true)
 
 
 func _pips(at: Vector2, filled: int, cap: int, dim: float) -> void:

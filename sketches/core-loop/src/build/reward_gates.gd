@@ -395,6 +395,8 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 		var caption := (("%ds refill   " % refill if refill > 0.0 else "") + maker).strip_edges()
 		if not caption.is_empty():
 			lines.append(caption)
+	elif offer.get("synergy", "") != "":
+		lines.append("Completes %s" % String(offer["synergy"]))
 	elif offer.get("mark", "") != "":
 		lines.append(offer["mark"])
 	return {"title": title, "detail": "\n".join(lines), "icon": "obj_gate"}

@@ -124,6 +124,7 @@ func setup(game_ref) -> void:
 	counter.setup(game)
 	counter.acted.connect(_on_acted)
 	counter.pick_wanted.connect(open_pick)
+	counter.companion_wanted.connect(open_companion)
 	counter.leave_wanted.connect(close_counter)
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
