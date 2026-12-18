@@ -1409,6 +1409,13 @@ func track_drop_ahead() -> bool:
 	return _drop_changes_track(_drop) or _actions.any(func(action): return action["type"] == "drop" and _drop_changes_track(action))
 
 
+# Ends an ultimate's open build that no drop will end. A drop still queued ends the build as it
+# starts and holds its breath until then, so the build is left to run into it.
+func end_open_build() -> void:
+	if not _actions.any(func(action): return action["type"] == "drop"):
+		cancel_build("open")
+
+
 # A drop, queued or playing, changes the track when it carries a theme, a track or a tempo of its own,
 # or an ending to run when it is done.
 static func _drop_changes_track(drop: Dictionary) -> bool:

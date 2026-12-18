@@ -12,12 +12,17 @@ const T := preload("res://tests/support/t.gd")
 #
 # An ultimate that starts and lands inside such a drop, a Warden's break or a miniboss's kill, opens
 # its build inside the drop. The landing ends that build, so the stage's music plays on without it.
+# A landing in the held breath before the break's drop leaves the breath and the build alone: the
+# drop ends both as it starts.
 #
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves the music's state, never how it sounds.
 
 const AFTER_BREAK := 24.0
 const AFTER_KILL := 20.0
+# The held breath this long before the drop, in frames, leaves room to land in it and listen.
+const BREATH_FRAMES := 14000
+const LISTEN_FRAMES := 9000
 
 var t := T.new("warden_break_ultimate_flight_test")
 
@@ -34,6 +39,7 @@ func _run() -> void:
 		await _break_in_flight(hz, "", 0.3)
 		await _break_in_flight(hz, "", 4.0)
 		await _break_in_flight(hz, "roam-1-2", 0.3)
+		await _lands_in_the_breath(hz)
 		await _second_inside_break(hz)
 		await _inside_miniboss_kill(hz)
 	quit(t.verdict())
@@ -66,6 +72,41 @@ func _break_in_flight(hz: int, record: String, land_after: float) -> void:
 	t.check("%s: the music is back on the stage's track at the stage's tempo" % label, engine.track == "level" and engine.step_len == stage_step,
 		"engine %s/%s, step %d (the stage's %d)" % [engine.track, engine.section, engine.step_len, stage_step])
 	t.check("%s: the ultimate's lift is over" % label, not engine.ultimate_lift, "lift %s" % engine.ultimate_lift)
+	game.queue_free()
+	await process_frame
+
+
+# The ultimate lands in the held breath between the break and its drop.
+func _lands_in_the_breath(hz: int) -> void:
+	var label := "%d Hz, landing in the held breath before the break's drop" % hz
+	var game := _boot()
+	var audio = game.presentation.audio
+	var engine = audio.engine
+	var frame := int(44100.0 / hz)
+	var stage_step: int = engine.step_len
+	_pump(audio, frame, 3.3)
+	game.events.ultimate_started.emit("test_ultimate", "", Vector3.ZERO, Vector3.ZERO, 2.5)
+	_pump(audio, frame, 0.3)
+	game.events.warden_engaged.emit(1)
+	_pump(audio, frame, 2.0)
+	while engine.next_beat() - engine.clock < BREATH_FRAMES:
+		audio.advance_music(frame)
+	game.events.beacon_unsealed.emit(1)
+	audio.advance_music(frame)
+	t.check("%s: the break holds its breath with the ultimate's build still open" % label, engine.building() and not engine.in_drop() and engine.track_drop_ahead(),
+		"building %s, in a drop %s, a track-changing drop ahead %s" % [engine.building(), engine.in_drop(), engine.track_drop_ahead()])
+	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+	audio.advance_music(frame)
+	t.check("%s: the build runs on into the drop" % label, engine.building() and not engine.in_drop(), "building %s, in a drop %s" % [engine.building(), engine.in_drop()])
+	var peak := 0.0
+	var until: int = engine.clock + LISTEN_FRAMES
+	while engine.clock < until:
+		audio.advance_music(mini(frame, until - engine.clock))
+		for sample: Vector2 in engine.out_music:
+			peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
+	t.check("%s: the breath holds until the drop" % label, peak < 0.001 and not engine.in_drop(), "peak %.4f over %d frames, in a drop %s" % [peak, LISTEN_FRAMES, engine.in_drop()])
+	_pump(audio, frame, AFTER_BREAK)
+	_plays_on(label, engine, stage_step)
 	game.queue_free()
 	await process_frame
 

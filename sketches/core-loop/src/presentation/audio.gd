@@ -5028,7 +5028,8 @@ func _on_ultimate_landed(_id: String, _at: Vector3, _hits: int, _damage: float) 
 		var touchdown := engine.clock
 		var at := touchdown
 		# Inside a drop that changes the track, a Warden's break or a kill's, the landing plays no drop of
-		# its own: that drop is its payoff, and the drop's ending still runs.
+		# its own: that drop is its payoff, and the drop's ending still runs. The ultimate's build ends
+		# here when that drop already plays.
 		if not engine.track_drop_ahead():
 			if _id.begins_with("cannon_"):
 				engine._add_action(at, {"type": "drop", "bars": 4, "weight": 0.85, "then": {}, "theme": -1, "set": {"ult": false}})
@@ -5036,6 +5037,8 @@ func _on_ultimate_landed(_id: String, _at: Vector3, _hits: int, _damage: float) 
 				at = engine.drop_now(4, 0.85, {}, -1, {"ult": false})
 			_log_drop([touchdown, at])
 			_log_cue(["ultimate_landed", "drop", "beat", at, 1.0])
+		else:
+			engine.end_open_build()
 		if _ace_flight:
 			_ace_flight = false
 			if ace_playing():
