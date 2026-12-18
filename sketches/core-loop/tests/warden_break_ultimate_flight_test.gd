@@ -10,10 +10,14 @@ const T := preload("res://tests/support/t.gd")
 # inside that drop and takes nothing away from it, whether it lands as the drop begins or well inside
 # it, from the stage and from a radio record that gave the music back at the engage.
 #
+# An ultimate that starts and lands inside such a drop, a Warden's break or a miniboss's kill, opens
+# its build inside the drop. The landing ends that build, so the stage's music plays on without it.
+#
 # Pumped one frame's worth at a time at 60, 90 and 120 Hz. The Oggs are gitignored, so a cloud
 # checkout plays the stub tone tree: this proves the music's state, never how it sounds.
 
 const AFTER_BREAK := 24.0
+const AFTER_KILL := 20.0
 
 var t := T.new("warden_break_ultimate_flight_test")
 
@@ -30,6 +34,8 @@ func _run() -> void:
 		await _break_in_flight(hz, "", 0.3)
 		await _break_in_flight(hz, "", 4.0)
 		await _break_in_flight(hz, "roam-1-2", 0.3)
+		await _second_inside_break(hz)
+		await _inside_miniboss_kill(hz)
 	quit(t.verdict())
 
 
@@ -62,6 +68,68 @@ func _break_in_flight(hz: int, record: String, land_after: float) -> void:
 	t.check("%s: the ultimate's lift is over" % label, not engine.ultimate_lift, "lift %s" % engine.ultimate_lift)
 	game.queue_free()
 	await process_frame
+
+
+# A second ultimate that starts and lands inside the break's drop.
+func _second_inside_break(hz: int) -> void:
+	var label := "%d Hz, a second ultimate inside the break's drop" % hz
+	var game := _boot()
+	var audio = game.presentation.audio
+	var engine = audio.engine
+	var frame := int(44100.0 / hz)
+	var stage_step: int = engine.step_len
+	_pump(audio, frame, 3.3)
+	game.events.ultimate_started.emit("test_ultimate", "", Vector3.ZERO, Vector3.ZERO, 2.5)
+	_pump(audio, frame, 0.3)
+	game.events.warden_engaged.emit(1)
+	_pump(audio, frame, 2.0)
+	game.events.beacon_unsealed.emit(1)
+	_pump(audio, frame, 0.3)
+	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+	_pump(audio, frame, 1.0)
+	game.events.ultimate_started.emit("test_ultimate", "", Vector3.ZERO, Vector3.ZERO, 2.5)
+	_pump(audio, frame, 2.5)
+	t.check("%s: it builds inside the drop" % label, engine.building() and engine.in_drop() and engine.track == "warden",
+		"engine %s/%s, in a drop %s, building %s" % [engine.track, engine.section, engine.in_drop(), engine.building()])
+	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+	_pump(audio, frame, AFTER_BREAK)
+	_plays_on(label, engine, stage_step)
+	game.queue_free()
+	await process_frame
+
+
+# An ultimate that starts and lands inside a miniboss's kill drop.
+func _inside_miniboss_kill(hz: int) -> void:
+	var label := "%d Hz, an ultimate inside a miniboss's kill drop" % hz
+	var game := _boot()
+	var audio = game.presentation.audio
+	var engine = audio.engine
+	var frame := int(44100.0 / hz)
+	var stage_step: int = engine.step_len
+	_pump(audio, frame, 3.3)
+	var miniboss := Node3D.new()
+	game.add_child(miniboss)
+	game.events.enemy_spawned.emit(miniboss, "miniboss")
+	_pump(audio, frame, 3.0)
+	t.check("%s: the miniboss's music plays" % label, engine.track == "miniboss", "engine %s/%s" % [engine.track, engine.section])
+	game.events.enemy_killed.emit("miniboss", Vector3.ZERO, 0)
+	_pump(audio, frame, 0.8)
+	game.events.ultimate_started.emit("test_ultimate", "", Vector3.ZERO, Vector3.ZERO, 2.0)
+	_pump(audio, frame, 2.0)
+	t.check("%s: it builds inside the drop" % label, engine.building() and engine.in_drop(),
+		"engine %s/%s, in a drop %s, building %s" % [engine.track, engine.section, engine.in_drop(), engine.building()])
+	game.events.ultimate_landed.emit("test_ultimate", Vector3.ZERO, 1, 100.0)
+	_pump(audio, frame, AFTER_KILL)
+	_plays_on(label, engine, stage_step)
+	game.queue_free()
+	await process_frame
+
+
+func _plays_on(label: String, engine, stage_step: int) -> void:
+	t.check("%s: the landing ends the ultimate's build" % label, not engine.building(), "building %s, level %.2f" % [engine.building(), engine.build_level()])
+	t.check("%s: the music is back on the stage's track at the stage's tempo" % label, engine.track == "level" and engine.step_len == stage_step and not engine.in_drop(),
+		"engine %s/%s, step %d (the stage's %d), in a drop %s" % [engine.track, engine.section, engine.step_len, stage_step, engine.in_drop()])
+	t.check("%s: the ultimate's lift is over" % label, not engine.ultimate_lift, "lift %s" % engine.ultimate_lift)
 
 
 func _boot() -> Game:
