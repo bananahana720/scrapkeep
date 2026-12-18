@@ -19,6 +19,7 @@ const BODY_PAINT := Palette.RUST
 const POUCH := Vector3.UP * 2.6
 const LENS_CLEARANCE := 2.5
 const CLUSTER_RANGE := 10.0
+const CLUSTER_MIN_RANGE := 4.5
 const CLUSTER_COVER_RANGE := 28.0
 const CLUSTER_COVER_SPEED := 9.0
 const CLUSTER_TELEGRAPH := 0.85
@@ -304,19 +305,23 @@ func _step_attack(step_dt: float) -> void:
 	released.emit(_shell_ring())
 
 
-func _wants_cluster(to_ball: Vector3) -> bool:
-	var flat_dist := Vector2(to_ball.x, to_ball.z).length()
+static func should_cluster(flat_dist: float, speed: float, behind_cover: bool) -> bool:
+	if flat_dist < CLUSTER_MIN_RANGE or flat_dist > CLUSTER_COVER_RANGE:
+		return false
+	if speed >= CLUSTER_COVER_SPEED:
+		return false
 	if flat_dist < CLUSTER_RANGE:
 		return true
-	if flat_dist > CLUSTER_COVER_RANGE:
-		return false
+	return behind_cover
+
+
+func _wants_cluster(to_ball: Vector3) -> bool:
+	var flat_dist := Vector2(to_ball.x, to_ball.z).length()
 	var speed := 0.0
 	if target != null and target.has_method("planar_velocity"):
 		var pv: Vector3 = target.planar_velocity()
 		speed = Vector2(pv.x, pv.z).length()
-	if speed >= CLUSTER_COVER_SPEED:
-		return false
-	return _behind_cover()
+	return should_cluster(flat_dist, speed, false if flat_dist < CLUSTER_RANGE or flat_dist > CLUSTER_COVER_RANGE or speed >= CLUSTER_COVER_SPEED else _behind_cover())
 
 
 func _behind_cover() -> bool:

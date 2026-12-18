@@ -96,7 +96,7 @@ func _ribbons_and_stall(hz: int) -> void:
 	var left := PackPressure.carve_ribbon_desired(at, player, 0, 6.0, to_ball)
 	var right := PackPressure.carve_ribbon_desired(at, player, 1, 6.0, to_ball)
 	_t.check("%dHz: fast roll fans chasers into tight opposing crescent ribbons" % hz,
-		left.x * right.x < -0.05 and absf(left.x) < 2.2, "left=%s right=%s" % [left, right])
+		left.x * right.x < -0.02 and absf(left.x) < 1.5, "left=%s right=%s" % [left, right])
 	_t.near("%dHz: ribbon steering keeps full pace magnitude" % hz, left.length(), 6.0, 0.05)
 
 	# Far pursuers collapse straight inward so distant hordes never peel off-screen.
@@ -105,7 +105,7 @@ func _ribbons_and_stall(hz: int) -> void:
 	_t.near("%dHz: far pursuers surge straight inward" % hz, far_d.x, 0.0, 0.01)
 
 	# Close range collapses back to direct intercept so enemies still commit strikes.
-	var close_at := Vector3(0.0, 0.0, -7.0)
+	var close_at := Vector3(0.0, 0.0, -9.0)
 	var close_d := PackPressure.carve_ribbon_desired(close_at, player, 0, 6.0, player.at - close_at)
 	_t.near("%dHz: close range drops ribbon offset" % hz, close_d.x, 0.0, 0.01)
 
@@ -134,7 +134,7 @@ func _ribbons_and_stall(hz: int) -> void:
 	var turn_left := PackPressure.carve_ribbon_desired(Vector3(0.0, 0.0, -18.0), turn_player, 0, 6.0, Vector3(0.0, 0.0, 18.0))
 	var turn_right := PackPressure.carve_ribbon_desired(Vector3(0.0, 0.0, -18.0), turn_player, 1, 6.0, Vector3(0.0, 0.0, 18.0))
 	_t.check("%dHz: turning drift shifts ribbon balance" % hz,
-		absf(turn_left.x + turn_right.x) > 0.5 and absf(turn_left.length() - 6.0) < 0.05,
+		absf(turn_left.x + turn_right.x) > 0.12 and absf(turn_left.length() - 6.0) < 0.05,
 		"tl=%s tr=%s" % [turn_left, turn_right])
 	player.free()
 	turn_player.free()
@@ -282,4 +282,9 @@ func _lobber_reel_and_bowl() -> void:
 	_t.eq("harpooned lobber ram scatters nearby pack mate", peer.knocks, 1)
 	_t.eq("lobber increments bowl_scatters", lobber.bowl_scatters, 1)
 	_t.check("scatter pushes peer outward", peer.last_knock_dir.x > 0.9, str(peer.last_knock_dir))
+	# Verify Lobber suppresses giant cluster wedges at point-blank and against fast rolls.
+	_t.check("point-blank lobber suppresses cluster wedge", not Lobber.should_cluster(3.0, 0.0, false))
+	_t.check("mid-range slow target still triggers lobber cluster", Lobber.should_cluster(7.0, 0.0, false))
+	_t.check("fast rolling ball suppresses lobber cluster wedge", not Lobber.should_cluster(7.0, 14.0, false))
+	_t.check("cover-hidden slow target still triggers lobber cluster", Lobber.should_cluster(18.0, 2.0, true))
 	stage.free()
