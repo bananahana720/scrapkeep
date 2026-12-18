@@ -54,21 +54,21 @@ void fragment() {
 		for (int offset = -1; offset <= 1; offset++) {
 			float plate = cell + float(offset);
 			if (plate < 0.0 || plate > 8.0) continue;
-			float order = 2.0 * min(plate, 8.0 - plate) + step(4.5, plate);
-			float age = beat - order * 0.078 - step(7.5, order) * 0.065;
+			float order = plate;
+			float age = beat - order * 0.068;
 			if (age <= 0.0) continue;
 			float side = mod(plate, 2.0) * 2.0 - 1.0;
-			float drop = 1.0 - smoothstep(0.0, 0.46, age);
+			float drop = 1.0 - smoothstep(0.0, 0.44, age);
 			float recoil = 1.0 - smoothstep(0.0, 0.114, abs(age - 0.51));
-			float angle = side * (drop * 0.64 - recoil * 0.085);
+			float angle = side * (drop * 0.42 - recoil * 0.075);
 			vec2 pivot = vec2(121.0 + plate * 80.0, 119.0);
-			vec2 local = point - pivot - vec2((plate - 4.0) * 7.0, side * 165.0) * drop;
-			local.y += side * recoil * 7.0;
+			vec2 local = point - pivot - vec2((plate - 4.0) * 14.0, side * 68.0) * drop;
+			local.y += side * recoil * 6.0;
 			local = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * local;
 			if (abs(local.y) > 86.0 || abs(local.x) > 75.0) continue;
-			float turn = side * (0.95 * (1.0 - smoothstep(0.12, 0.51, age)) - 0.25 * recoil);
+			float turn = side * (0.90 * (1.0 - smoothstep(0.10, 0.49, age)) - 0.22 * recoil);
 			vec2 thickness = vec2(41.0 * turn, 12.0 * abs(turn));
-			float width = sqrt(1.0 - turn * turn);
+			float width = max(0.28, sqrt(1.0 - turn * turn));
 			for (int layer = 0; layer <= 5; layer++) {
 				if (layer > 0 && abs(turn) < 0.03) break;
 				float depth = float(layer) * 0.2;
@@ -78,15 +78,15 @@ void fragment() {
 				vec2 paper = (slice + pivot) / vec2(900.0, 240.0);
 				vec4 metal = textureLod(TEXTURE, paper, 0.0);
 				if (metal.a < 0.05) continue;
-				metal.a *= smoothstep(0.0, 0.1, age);
+				metal.a *= smoothstep(0.0, 0.07, age);
 				if (metal.a > stamp.a) {
 					if (layer == 0) {
-						stamp = enamel(metal, paper, max(drop, impact));
+						stamp = enamel(metal, paper, max(drop * 0.72, impact));
 					} else {
 						float light = 1.0 - smoothstep(-16.0, -9.0, slice.y - 0.23 * slice.x + 54.0 * abs(turn) - 29.0);
-						vec3 copper = mix(vec3(0.68, 0.22, 0.06), vec3(1.0, 0.72, 0.28), light);
-						copper += vec3(0.32, 0.24, 0.10) * smoothstep(0.08, 0.42, abs(turn)) * (1.0 - depth);
-						stamp = vec4(mix(copper, vec3(0.035, 0.095, 0.12), depth * depth), metal.a);
+						vec3 copper = mix(vec3(0.86, 0.36, 0.11), vec3(1.0, 0.88, 0.50), light);
+						copper += vec3(0.42, 0.30, 0.12) * smoothstep(0.06, 0.40, abs(turn)) * (1.0 - depth * 0.85);
+						stamp = vec4(mix(copper, vec3(0.08, 0.18, 0.22), depth * depth * 0.75), metal.a);
 					}
 				}
 				break;

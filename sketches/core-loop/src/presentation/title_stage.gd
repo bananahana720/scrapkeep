@@ -24,7 +24,7 @@ const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
 const PULLBACK_S := 1.92
 const COCKPIT_FOV := 32.0
-const COCKPIT_LOOK := Vector3(-0.92, 1.58, 3.5)
+const COCKPIT_LOOK := Vector3(-0.92, 1.60, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -354,7 +354,7 @@ func stage_environment() -> Environment:
 
 
 func frame() -> void:
-	var drift := Vector3(sin(_clock * 0.42) * 0.18, sin(_clock * 0.56) * 0.08, cos(_clock * 0.42) * 0.12)
+	var drift := Vector3(sin(_clock * 0.42) * 0.16, sin(_clock * 0.56) * 0.06, cos(_clock * 0.42) * 0.12)
 	var rush := push * push
 	var centre := smoothstep(0.0, 0.41, push)
 	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
@@ -877,7 +877,7 @@ func _step_steam(live: bool) -> void:
 		var s := float(d.scale0) * (0.7 + 0.95 * age)
 		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
 		var tint := Color(0.98, 0.84, 0.66) if bool(d.warm) else Color(0.72, 0.88, 0.89)
-		multi.set_instance_color(i, Color(tint, 0.23 * env * open_w))
+		multi.set_instance_color(i, Color(tint, 0.30 * env * open_w))
 
 
 func _step_beacons(live: bool) -> void:

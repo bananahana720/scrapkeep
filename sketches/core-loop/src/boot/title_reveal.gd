@@ -37,12 +37,13 @@ void fragment() {
 	vec2 flare = (UV - hub) * vec2(1.1, 1.7);
 	ink += heat * vec3(1.0, 0.56, 0.14) * max(0.0, 1.0 - length(flare) * 3.0);
 	float edge = length((UV - vec2(0.59, 0.46)) * vec2(1.77778, 1.0)) - mix(-0.09, 1.33, aperture);
-	float rim = 1.0 - smoothstep(0.0, 0.014, abs(edge - 0.008));
-	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim * 0.88);
-	ink += vec3(0.95, 0.72, 0.34) * (1.0 - smoothstep(0.0, 0.004, abs(edge))) * 0.75;
-	ink += vec3(0.42, 0.68, 0.62) * (1.0 - smoothstep(0.0, 0.008, abs(edge - 0.003))) * 0.45;
-	ink += vec3(0.28, 0.19, 0.08) * (1.0 - smoothstep(0.0, 0.042, abs(edge)));
-	COLOR *= vec4(ink, smoothstep(-0.018, 0.004, edge));
+	float rim = 1.0 - smoothstep(0.0, 0.022, abs(edge - 0.010));
+	float bloom = smoothstep(0.01, 0.18, aperture) * (1.0 - smoothstep(0.75, 1.0, aperture));
+	ink = mix(ink, vec3(0.08, 0.25, 0.26), rim * 0.78);
+	ink += vec3(1.0, 0.76, 0.36) * (1.0 - smoothstep(0.0, 0.012, abs(edge))) * (0.65 + 0.55 * bloom);
+	ink += vec3(0.42, 0.76, 0.68) * (1.0 - smoothstep(0.0, 0.030, abs(edge - 0.008))) * (0.45 + 0.40 * bloom);
+	ink += vec3(0.32, 0.21, 0.09) * (1.0 - smoothstep(0.0, 0.075, abs(edge))) * (0.75 + 0.45 * bloom);
+	COLOR *= vec4(ink, smoothstep(-0.024, 0.006, edge));
 }
 """
 

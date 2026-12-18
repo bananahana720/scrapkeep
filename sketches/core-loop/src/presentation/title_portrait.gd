@@ -57,12 +57,12 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.78;
 	SPECULAR = 0.5 * (1.0 - coverage);
-	vec3 trim = vec3(0.005, 0.012, 0.019);
+	vec3 trim = vec3(0.015, 0.032, 0.048);
 	if (inked < 0.5) {
 		float light = dot(NORMAL, vec3(-0.63, 0.71, 0.31));
 		float rim = smoothstep(0.83, 0.87, light);
 		float facing = abs(dot(NORMAL, VIEW));
-		float edge = control ? smoothstep(0.16, 0.23, facing) : smoothstep(0.24, 0.3, facing);
+		float edge = control ? smoothstep(0.16, 0.23, facing) : smoothstep(0.14, 0.21, facing);
 		vec3 paint;
 		if (control) {
 			float key = smoothstep(-0.04, 0.01, light);
