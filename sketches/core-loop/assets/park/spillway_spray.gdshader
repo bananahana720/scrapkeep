@@ -19,14 +19,17 @@ void fragment() {
 	vec3 curls = texture(erosion, UV * vec2(0.82, 0.53) - drift * 0.51 + COLOR.r).rgb;
 	vec3 air = texture(erosion, UV * vec2(1.7, 0.86) - drift + 0.29 * curls.r).rgb;
 	float density = 0.65 * curls.r + 0.35 * air.g;
-	// White impact core and detached wisps stretched sideways by the updraft.
+	// Fuller sunlit billowing mist plumes that soften hard waterfall landing lines.
 	float billow = 0.48 * curls.g + 0.52 * air.r;
-	float fringe = 1.0 - smoothstep(0.14, 0.98, edge + 0.76 * (0.52 - billow));
-	float core = 1.0 - smoothstep(0.02, 0.67, length(puff * vec2(1.2, 0.96) + vec2(0.0, 0.21)));
-	float shape = (1.0 - smoothstep(0.81, 0.98, edge)) * (fringe + core * 0.45);
+	float fringe = 1.0 - smoothstep(0.18, 0.98, edge + 0.62 * (0.50 - billow));
+	float core = 1.0 - smoothstep(0.02, 0.76, length(puff * vec2(1.05, 0.92) + vec2(0.0, 0.16)));
+	float shape = (1.0 - smoothstep(0.76, 0.98, edge)) * (fringe + core * 0.68);
 	// Several veils can pass between the chase camera and the rider at once.
 	float near_fade = smoothstep(6.0, 19.0, distance_m);
-	float lift = smoothstep(0.0, 1.26, clearance + 0.78 * (density - 0.52));
-	ALBEDO = mix(vec3(0.24, 0.49, 0.56), vec3(1.14, 1.28, 1.31), min(1.0, density + 0.31 * core));
-	ALPHA = min(1.0, shape * smoothstep(0.12, 0.63, density + 0.13 * core) * COLOR.g) * near_fade * lift;
+	float lift = smoothstep(0.0, 0.95, clearance + 0.90 * (density - 0.44));
+	float sun_top = clamp(1.0 - UV.y * 0.85, 0.0, 1.0);
+	vec3 shadow_mist = vec3(0.28, 0.54, 0.62);
+	vec3 sunlit_crest = mix(vec3(1.16, 1.30, 1.34), vec3(1.30, 1.24, 1.14), sun_top * 0.35);
+	ALBEDO = mix(shadow_mist, sunlit_crest, min(1.0, density + 0.42 * core + sun_top * 0.22));
+	ALPHA = min(1.0, shape * smoothstep(0.06, 0.48, density + 0.24 * core) * min(1.0, COLOR.g * 1.65)) * near_fade * lift;
 }

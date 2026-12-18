@@ -53,22 +53,12 @@ void fragment() {
 	float varnish = smoothstep(0.50, 0.80, weather.r * 0.72 + eddy * 0.28);
 	vec3 stone = mix(vec3(0.36, 0.105, 0.051), vec3(0.81, 0.321, 0.136), ochre);
 	stone = mix(stone, vec3(0.17, 0.071, 0.067), varnish * 0.80);
-	// Deepen rust-brown strata troughs and carved ledges for rich tonal modeling.
-	float strata_step = abs(fract(ledge * 1.15 + 0.5) - 0.5);
-	float step_shadow = (1.0 - smoothstep(0.01, 0.085 + delta * 1.2, strata_step)) * (1.0 - smoothstep(0.08, 0.36, delta));
-	float vert_joint = 1.0 - smoothstep(0.0, 0.08, abs(fract((p.x + p.z * 0.6) * 0.09 + fold * 1.4) - 0.5));
-	float fracture = clamp(fissure + step_shadow * 0.42 + vert_joint * 0.18 * (1.0 - roof), 0.0, 1.0);
 	float caliche = smoothstep(0.67, 0.81, iron + detail.g * 0.15)
 			* (1.0 - smoothstep(0.79, 0.93, iron)) * smoothstep(0.24, 0.68, fold);
-	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.20 * lip * flake);
-	stone *= max(0.11, 0.87 + 1.54 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.50 * fracture + 0.42 * (flake - 0.42));
-	// Light warm sediment dust on flat tops without washing out deep rust-brown ledges.
-	float wet = 1.0 - smoothstep(-1.5, 1.85, p.y - wet_level_m + 1.6 * (detail.r - 0.38));
-	float ledge_dust = smoothstep(0.62, 0.92, face.y + 0.12 * (flake - 0.5)) * (1.0 - wet);
-	vec3 dust_col = mix(vec3(0.62, 0.30, 0.14), vec3(0.84, 0.52, 0.28), grit);
-	stone = mix(stone, dust_col, ledge_dust * 0.12);
-	float sunward = smoothstep(-0.46, 0.82, face.y);
-	float overhang = 1.0 - smoothstep(-0.34, 0.14, face.y);
+	stone = mix(stone, vec3(0.97, 0.613, 0.339), 0.38 * caliche + 0.19 * lip * flake);
+	stone *= max(0.12, 0.88 + 1.52 * (detail.g - 0.455) + 0.72 * (grit - 0.49) - 0.48 * fissure + 0.43 * (flake - 0.42));
+	float sunward = smoothstep(-0.52, 0.86, face.y);
+	float wet = 1.0 - smoothstep(-1.5, 1.65, p.y - wet_level_m + 1.6 * (detail.r - 0.38));
 	if (travertine) {
 		vec2 trickle = texture(erosion, p.zy * vec2(0.17, 0.019) + detail.rr * 0.098).rg;
 		float streak = smoothstep(0.34, 0.71, trickle.r + 0.11 * (grit - 0.5));
@@ -77,25 +67,22 @@ void fragment() {
 		stone = mix(stone, vec3(0.096, 0.171, 0.063) * (0.56 + grit), moss * (0.91 - 0.51 * streak));
 		wet = max(wet, max(0.68 * moss, 0.48 * (1.0 - streak)));
 	}
-	float key = smoothstep(0.10, 0.84, dot(face, vec3(-0.54, 0.66, -0.52)));
-	float bounce = (1.0 - smoothstep(0.0, 8.5, p.y - wet_level_m)) * (1.0 - sunward);
-	// Deeper rust-brown contact troughs in shadow with warm terracotta bounce on faces.
-	vec3 shade_tint = mix(vec3(0.54, 0.49, 0.49), vec3(0.42, 0.39, 0.42), overhang);
-	stone *= mix(shade_tint, vec3(1.22, 1.15, 1.04), sunward);
-	stone *= (0.51 + 0.59 * COLOR.r) * (0.98 + 0.29 * key);
-	ALBEDO = mix(stone, stone * vec3(0.22, 0.34, 0.46), wet);
-	// Warm bounced sandstone light reaches overhangs so shadows stay sculpted, never washed out.
-	EMISSION = stone * (vec3(0.098, 0.070, 0.047) * (1.0 - sunward * 0.72)
-			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet)
-			+ vec3(0.008, 0.046, 0.058) * bounce;
-	SPECULAR = 0.30;
-	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.32, wet);
-	AO = clamp(1.0 - 0.36 * fracture, 0.48, 1.0);
-	AO_LIGHT_AFFECT = 0.36;
+	float key = smoothstep(0.11, 0.86, dot(face, vec3(-0.54, 0.66, -0.52)));
+	float bounce = (1.0 - smoothstep(0.0, 8.0, p.y - wet_level_m)) * (1.0 - sunward);
+	stone *= mix(vec3(0.59, 0.56, 0.58), vec3(1.21, 1.16, 1.07), sunward);
+	stone *= (0.53 + 0.57 * COLOR.r) * (1.0 + 0.27 * key);
+	ALBEDO = mix(stone, stone * vec3(0.27, 0.40, 0.53), wet);
+	// Warm light scattered up from the wash reaches the undercut even in shadow.
+	EMISSION = stone * (vec3(0.105, 0.075, 0.051) * (1.0 - sunward * 0.72)
+			+ vec3(0.29, 0.18, 0.095) * key) * (1.0 - wet) + vec3(0.008, 0.046, 0.058) * bounce;
+	SPECULAR = 0.28;
+	ROUGHNESS = mix(0.81 + 0.12 * detail.g, 0.41, wet);
+	AO = 1.0 - 0.33 * fissure;
+	AO_LIGHT_AFFECT = 0.32;
 	vec3 rise = dip - face * dot(dip, face);
-	float bevel = sin((ledge - 0.035) * TAU) * (0.16 + 0.34 * lip);
+	float bevel = sin((ledge - 0.035) * TAU) * (0.11 + 0.24 * lip);
 	vec3 crease = cross(face, vec3(0.0, 1.0, 0.0)) * (detail.r - 0.5);
-	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.72));
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (rise * bevel + crease * 0.57));
 	if (water_bounds.z > 0.0 && p.y < water_plane.z + 8.0) {
 		float t = TIME * water_flow_scale;
 		float lift = p.y - water_plane.z;

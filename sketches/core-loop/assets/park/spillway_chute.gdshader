@@ -52,47 +52,36 @@ void fragment() {
 			discard;
 		}
 	} else {
-		// Crisp whitewater ribbons separating cleanly against dark wet spillway stone gaps.
-		float seed = COLOR.g * 17.3 + COLOR.b * 9.1;
+		// Break the silhouettes at two scales so distant outlets keep uneven
+		// fingers after the fine whitewater has fallen into the mip chain.
 		float flicker = sin(23.0 * UV.y + 11.0 * UV.x + 30.0 * COLOR.g - 4.2 * t);
 		float scallop = 0.23 * flicker + 1.34 * (warp.r - 0.47) + 0.52 * (drops.g - 0.42);
-		float ribbon_shift = 0.05 * sin(seed + UV.y * 2.0);
-		float asymmetric_hem = abs(UV.x - (0.5 + ribbon_shift)) * 2.0 * (1.0 - spray);
-		float width_var = 0.90 + 0.16 * sin(seed * 1.7 + UV.y * 1.2);
-		split = 0.74 * (asymmetric_hem * asymmetric_hem) / max(width_var, 0.55) + 0.72 * (1.0 - strand) + (0.38 + 0.50 * UV.y) * scallop * asymmetric_hem;
+		split = 0.76 * hem * hem + 0.75 * (1.0 - strand) + (0.38 + 0.52 * UV.y) * scallop * hem;
 		if (runout < 0.5) {
-			// Subtle rock-notched top lip for natural breakup.
-			float notch = 0.028 * (0.5 + 0.5 * sin(UV.x * 15.0 + seed)) + 0.020 * warp.r;
-			if (UV.y < notch * (0.55 + 0.65 * asymmetric_hem)) {
-				discard;
-			}
+			// A fast thread pulls free of the outer sheet between the lip and the toe.
 			fan = smoothstep(0.04, 0.66, UV.y);
 			float thread = sin(27.0 * UV.x + 7.0 * warp.g + 13.0 * COLOR.b + 2.0 * flicker);
-			split += fan * (0.30 * thread + 0.39 * (0.59 - streak)) * (0.40 + asymmetric_hem);
-			// Irregular misty break-up at the landing toe.
-			float toe_billow = 0.5 + 0.5 * sin(UV.x * 17.0 + seed * 1.3 + t * 1.5) * 0.6 + (0.52 - warp.r);
-			split += smoothstep(0.84, 1.0, UV.y) * (0.34 * toe_billow + 0.20 * asymmetric_hem);
+			split += fan * (0.31 * thread + 0.41 * (0.59 - streak)) * (0.41 + hem);
 		}
-		if (split > 1.02) {
+		if (split > 1.04) {
 			discard;
 		}
 	}
-	float foam = smoothstep(0.49, 0.80, 0.47 * warp.g + 0.67 * strand + mist * 0.36 + 0.18 * hem + 0.13 * spray);
-	// Deepen wet dark slate-teal behind bright foam ribbons so distant falls stay crisp, never milky.
-	vec3 deep = mix(vec3(0.006, 0.068, 0.105), vec3(0.032, 0.36, 0.40), smoothstep(0.18, 0.70, warp.r));
-	float tendrils = smoothstep(0.50, 0.82, streak + 0.12 * COLOR.b);
-	vec3 chute = mix(deep, vec3(0.38, 0.86, 0.85), 0.80 * tendrils);
-	chute = mix(chute, vec3(0.91, 0.99, 0.96), foam);
-	chute *= COLOR.r * (0.34 + 0.66 * smoothstep(0.0, 0.30, UV.y + spray + runout)) * (0.56 + 0.70 * drops.g);
+	float foam = smoothstep(0.44, 0.78, 0.47 * warp.g + 0.67 * strand + mist * 0.39 + 0.19 * hem + 0.13 * spray);
+	vec3 deep = mix(vec3(0.012, 0.118, 0.165), vec3(0.056, 0.51, 0.54), smoothstep(0.16, 0.68, warp.r));
+	float tendrils = smoothstep(0.47, 0.81, streak + 0.12 * COLOR.b);
+	vec3 chute = mix(deep, vec3(0.43, 0.89, 0.87), 0.82 * tendrils);
+	chute = mix(chute, vec3(0.89, 0.99, 0.95), foam);
+	chute *= COLOR.r * (0.37 + 0.63 * smoothstep(0.0, 0.31, UV.y + spray + runout)) * (0.61 + 0.67 * drops.g);
 	float volume = 1.0 - smoothstep(0.02, 0.91, UV.y);
-	float eddies = smoothstep(0.42, 0.85, 0.48 * warp.r + 0.45 * braid.g + 0.56 * drops.r + 0.20 * volume);
-	vec3 channel = mix(vec3(0.015, 0.115, 0.155), vec3(0.32, 0.70, 0.68), eddies * (0.51 + 0.49 * volume));
-	chute = mix(chute, channel * (0.68 + 0.58 * drops.g), runout);
+	float eddies = smoothstep(0.38, 0.84, 0.48 * warp.r + 0.45 * braid.g + 0.56 * drops.r + 0.22 * volume);
+	vec3 channel = mix(vec3(0.023, 0.147, 0.184), vec3(0.36, 0.73, 0.72), eddies * (0.51 + 0.49 * volume));
+	chute = mix(chute, channel * (0.72 + 0.57 * drops.g), runout);
 	ALBEDO = chute;
-	float light = smoothstep(0.40, 0.79, drops.g + 0.22 * warp.r);
-	EMISSION = chute * vec3(0.34, 0.54, 0.62) * (0.54 + 0.54 * mist + 0.50 * light + 0.46 * spray) * (0.45 + 0.55 * foam);
-	EMISSION += vec3(0.24, 0.35, 0.38) * (fan * smoothstep(0.68, 1.02, split) + spray * light);
-	EMISSION += vec3(0.044, 0.092, 0.110) * smoothstep(125.0, 300.0, distance_m);
-	ROUGHNESS = 0.18 + 0.34 * foam;
-	SPECULAR = 0.38;
+	float light = smoothstep(0.38, 0.78, drops.g + 0.22 * warp.r);
+	EMISSION = chute * vec3(0.38, 0.58, 0.66) * (0.68 + 0.57 * mist + 0.51 * light + 0.46 * spray);
+	EMISSION += vec3(0.25, 0.36, 0.38) * (fan * smoothstep(0.68, 1.02, split) + spray * light);
+	EMISSION += vec3(0.056, 0.108, 0.124) * smoothstep(102.0, 262.0, distance_m);
+	ROUGHNESS = 0.22 + 0.32 * foam;
+	SPECULAR = 0.32;
 }

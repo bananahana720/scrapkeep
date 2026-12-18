@@ -87,15 +87,14 @@ void fragment() {
 		float tide = 0.94 * sin(0.46 * q.x + 2.76 * t + 2.8 * warp.r)
 				+ 0.67 * sin(q.x * 0.72 - t * 1.9) + 2.4 * (cast.r - 0.5) + 1.8 * ripple.y;
 		float line = from_toe - (wash_m + tide + 1.08 * (track + 0.52 * seam)) * reach;
-		float flood = (1.0 - smoothstep(-1.15, 0.95, line)) * reach * (1.0 - smoothstep(-0.78, 0.65, height));
-		float foam = (1.0 - smoothstep(0.03, 1.15, abs(line))) * reach * smoothstep(0.24, 0.72, curl.r + 0.40 * salt.g + ripple.x);
-		float wet = (1.0 - smoothstep(-1.60, 0.55, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
+		float flood = (1.0 - smoothstep(-0.64, 0.48, line)) * reach * (1.0 - smoothstep(-0.41, 0.44, height));
+		float foam = (1.0 - smoothstep(0.02, 0.87, abs(line))) * reach * smoothstep(0.25, 0.72, curl.r + 0.40 * salt.g + ripple.x);
+		float wet = (1.0 - smoothstep(-1.42, 0.35, height + 0.47 * (cast.r - 0.48) - 0.16 * track)) * reach;
 		float glint = ripple_light(world, ripple, t);
 		float skim = wet * (0.17 + 0.83 * (1.0 - smoothstep(1.0, 10.5, from_toe - tide)));
-		// Match the warmer turquoise-cyan pool gradient so the submerged ramp lip dissolves seamlessly.
-		vec3 water = vec3(0.036, 0.34, 0.32) + curl * vec3(0.24, 0.49, 0.46);
-		vec3 sheen = mix(ALBEDO, ALBEDO * vec3(0.32, 0.60, 0.68), wet);
-		ALBEDO = mix(mix(sheen, water, flood * 0.86), vec3(0.75, 0.94, 0.92), foam * 0.90);
+		vec3 water = vec3(0.014, 0.148, 0.215) + curl * vec3(0.20, 0.37, 0.40);
+		vec3 sheen = mix(ALBEDO, ALBEDO * vec3(0.30, 0.55, 0.68), wet);
+		ALBEDO = mix(mix(sheen, water, flood * 0.91), vec3(0.71, 0.92, 0.93), foam);
 		float grazing = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		EMISSION = EMISSION * (1.0 - 0.82 * wet) + vec3(0.12, 0.39, 0.43) * (skim * (0.09 + 0.89 * glint) + grazing * wet);
 		EMISSION += vec3(0.33, 0.56, 0.55) * foam;

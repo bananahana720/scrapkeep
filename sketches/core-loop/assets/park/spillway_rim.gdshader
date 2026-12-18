@@ -26,14 +26,13 @@ void fragment() {
 	float calcite = smoothstep(0.84, 1.05, layer + 0.15 * (grit.g - 0.45));
 	float undercut = smoothstep(0.23, 0.76, grit.g * 0.68 + chip.r * 0.32);
 	float light = smoothstep(-0.68, 0.56, dot(n, vec3(-0.67, 0.54, -0.51)));
-	vec3 rust = COLOR.rgb * (0.74 + 0.42 * grit.r + 0.42 * (chip.g - 0.38));
-	rust = mix(rust, vec3(0.86, 0.50, 0.24), calcite * undercut * 0.28);
-	rust *= 1.0 - 0.32 * ledge * (1.0 - smoothstep(0.14, 0.5, fwidth(step_m)));
-	vec3 rose = mix(vec3(0.19, 0.135, 0.175), rust * vec3(1.22, 1.02, 0.89), 0.32 + 0.68 * light);
-	// Preserve warm ochre/terracotta desert canyon richness while receding softly at far horizon.
-	float air = clamp(smoothstep(220.0, 1400.0, range_m) * 0.44 + 0.26 * (1.0 - smoothstep(18.0, 195.0, p.y + 49.0 * fold.b)), 0.0, 0.68);
-	vec3 haze = mix(vec3(0.32, 0.40, 0.50), vec3(0.86, 0.62, 0.42), smoothstep(0.14, 0.96, light * (0.45 + fold.r)));
+	vec3 rust = COLOR.rgb * (0.71 + 0.41 * grit.r + 0.44 * (chip.g - 0.38));
+	rust = mix(rust, vec3(0.83, 0.49, 0.25), calcite * undercut * 0.25);
+	rust *= 1.0 - 0.30 * ledge * (1.0 - smoothstep(0.14, 0.5, fwidth(step_m)));
+	vec3 rose = mix(vec3(0.167, 0.131, 0.181), rust * vec3(1.18, 1.00, 0.90), 0.31 + 0.69 * light);
+	float air = smoothstep(160.0, 2300.0, range_m) * 0.46 + 0.34 * (1.0 - smoothstep(18.0, 199.0, p.y + 49.0 * fold.b));
+	vec3 haze = mix(vec3(0.28, 0.39, 0.50), vec3(0.83, 0.61, 0.43), smoothstep(0.15, 0.98, light * (0.43 + fold.r)));
 	ALBEDO = rose * (1.0 - air);
-	EMISSION = rose * vec3(0.21, 0.17, 0.18) * (1.0 - air * 0.6) + haze * air * 0.92;
+	EMISSION = rose * vec3(0.23, 0.19, 0.21) + haze * air;
 	ROUGHNESS = 0.94;
 }

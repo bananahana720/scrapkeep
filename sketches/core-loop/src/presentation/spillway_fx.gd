@@ -62,11 +62,11 @@ func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) 
 	var veil := MeshInstance3D.new()
 	veil.name = "SpillwayMistVeil_%d" % mist_veils.size()
 	veil.mesh = PropMeshes.spillway_mist_veil()
-	veil.scale = Vector3(4.2, 1.35, 2.2)
+	veil.scale = Vector3(6.4, 2.4, 3.2)
 	var mat := _make_mist_material(float(mist_veils.size()) * 1.3)
 	veil.material_override = mat
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	veil.position = origin + Vector3.UP * 1.6
+	veil.position = origin + Vector3.UP * 2.1
 	parent_node.add_child(veil)
 	var dir := flow_dir.normalized() if flow_dir.length_squared() > 0.001 else Vector3.FORWARD
 	mist_veils.append({"node": veil, "base": veil.position, "dir": dir, "mat": mat, "phase": float(mist_veils.size()) * 1.3})
@@ -93,25 +93,16 @@ uniform float motion = 1.0;
 void fragment() {
 	float t = TIME * 0.26 * motion + phase;
 	vec2 p = UV * 2.0 - 1.0;
-	float rad = (1.0 - smoothstep(0.14, 0.86, length(p))) * (1.0 - smoothstep(0.58, 0.94, UV.y));
-	vec2 uv_a = UV * vec2(2.0, 1.5) + vec2(t * 0.38, -t * 0.22);
-	vec2 uv_b = UV * vec2(3.0, 2.1) + vec2(-t * 0.20, -t * 0.32);
-	float foam = texture(foam_map, uv_a).g * 0.68 + texture(foam_map, uv_b).g * 0.32;
-	float field = foam * rad;
-	float aa = clamp(fwidth(field), 0.015, 0.055);
-	float cut = 0.32;
-	if (field < cut) {
-		discard;
-	}
-	float band = field - cut;
-	float hi_t = smoothstep(0.14 - aa, 0.26 + aa, band);
-	float rim_t = 1.0 - smoothstep(0.05, max(0.11, aa * 1.6), band);
-	vec3 col = mix(foam_mid, foam_hi, hi_t);
-	col = mix(col, foam_ink, rim_t * 0.94);
+	float rad = (1.0 - smoothstep(0.10, 0.94, length(p))) * (1.0 - smoothstep(0.62, 0.98, UV.y));
+	vec2 uv_a = UV * vec2(1.8, 1.4) + vec2(t * 0.34, -t * 0.22);
+	vec2 uv_b = UV * vec2(2.8, 2.0) + vec2(-t * 0.18, -t * 0.30);
+	float foam = texture(foam_map, uv_a).g * 0.64 + texture(foam_map, uv_b).g * 0.36;
+	float field = smoothstep(0.08, 0.64, foam) * rad;
 	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
-	float cel_a = clamp(0.78 + alpha_scale * 0.65, 0.0, 0.95);
+	float hi_t = smoothstep(0.18, 0.72, field + (1.0 - UV.y) * 0.20);
+	vec3 col = mix(foam_mid, foam_hi * vec3(1.06, 1.05, 1.0), hi_t);
 	ALBEDO = col;
-	ALPHA = clamp(cel_a * smoothstep(0.0, aa * 1.2, band) * near_fade, 0.0, 0.95);
+	ALPHA = clamp(field * (0.58 + alpha_scale * 0.95) * near_fade, 0.0, 0.84);
 }
 """
 		if loop != null:

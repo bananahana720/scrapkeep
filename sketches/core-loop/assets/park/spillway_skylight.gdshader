@@ -14,7 +14,7 @@ void vertex() {
 	centre = MODELVIEW_MATRIX[3].xyz;
 	inverse_size = 1.0 / vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	float range_m = length(centre) - 0.5 * length(1.0 / inverse_size.xz);
-	fade = strength * (1.0 - smoothstep(115.0, 190.0, range_m));
+	fade = strength * (1.0 - smoothstep(110.0, 178.0, range_m));
 }
 
 void fragment() {
@@ -36,12 +36,11 @@ void fragment() {
 	// crossing. Green is its silhouette, blue the wider penumbra.
 	vec3 mask = textureLod(skylight, (projection.zw + uv) * 0.5, 0.0).rgb;
 	float drop = 128.0 * mask.r - 16.0 - p.y;
-	if (drop <= 1.0 || mask.g + mask.b <= 0.0) {
+	if (drop <= 1.1 || mask.g + mask.b <= 0.0) {
 		discard;
 	}
-	float below = smoothstep(1.0, 4.6, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
-	// Soft penumbra gradient so the cast arch shadow blends smoothly over moving teal water.
-	float shade = mix(mask.g, mask.b, 0.22 + 0.30 * smoothstep(10.0, 60.0, drop));
-	ALBEDO = vec3(0.008, 0.018, 0.040);
-	ALPHA = clamp(fade * below * shade * (1.0 - smoothstep(0.42, 0.497, edge)), 0.0, 0.62);
+	float below = smoothstep(1.1, 4.5, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
+	float shade = mix(mask.g, mask.b, 0.13 + 0.28 * smoothstep(12.0, 66.0, drop));
+	ALBEDO = vec3(0.004, 0.014, 0.042);
+	ALPHA = fade * below * shade * (1.0 - smoothstep(0.45, 0.497, edge));
 }

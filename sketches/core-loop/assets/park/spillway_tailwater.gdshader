@@ -94,62 +94,60 @@ void fragment() {
 		ripple += normalize(away + vec2(0.001)) * ring;
 	}
 	float surface = smoothstep(-0.63, 0.23, depth + 0.47 * ripple.y);
-	float near_shore = 1.0 - smoothstep(0.35, 3.6, depth);
 	float breaker = depth + 0.36 * sin(0.8 * stream.x + 2.2 * time + 2.0 * shelf.r) + 0.35 * ripple.x;
 	float surf = (1.0 - smoothstep(0.015, 0.42, abs(breaker - 0.39))) * smoothstep(0.22, 0.56, grit.g);
-	// Warm emerald-turquoise shallow to deep indigo-teal gradient with lively current ribbons.
-	float open_foam = smoothstep(0.49, 0.81, 0.70 * curl.r + 0.44 * eddy.g + 0.27 * ripple.y);
-	float foam = open_foam * (0.28 + 0.72 * near_shore);
+	float foam = smoothstep(0.48, 0.81, 0.70 * curl.r + 0.44 * eddy.g + 0.27 * ripple.y);
+	foam *= 0.34 + 0.66 * (1.0 - smoothstep(0.48, 4.16, depth));
 	float lace = 0.52 * curl.r + 0.64 * eddy.r + 0.48 * grit.g + 0.067 * runup + 0.11 * ripple.x;
-	foam += boil * smoothstep(0.51, 0.92, lace + 0.14 * boil);
-	foam += crest * (0.22 + 1.05 * smoothstep(0.35, 0.85, lace)) + trough * smoothstep(0.35, 0.72, eddy.g + ripple.x * 0.25);
-	float channel = smoothstep(0.21, 6.2, depth - 3.7 * (shelf.r - 0.5));
-	vec3 pool = mix(vec3(0.078, 0.63, 0.41), vec3(0.006, 0.142, 0.206), channel);
-	pool *= 0.97 + 0.66 * (shelf.r - 0.5);
-	pool = pool * 0.82 + (curl * 0.40 + eddy * 0.22) * vec3(0.39, 0.67, 0.62);
+	foam += boil * smoothstep(0.53, 0.94, lace + 0.14 * boil);
+	foam += crest * (0.19 + 1.05 * smoothstep(0.37, 0.87, lace)) + trough * smoothstep(0.36, 0.73, eddy.g + ripple.x * 0.25);
+	float channel = smoothstep(0.21, 6.3, depth - 3.8 * (shelf.r - 0.5));
+	vec3 pool = mix(vec3(0.074, 0.603, 0.411), vec3(0.007, 0.146, 0.199), channel);
+	pool *= 0.97 + 0.68 * (shelf.r - 0.5);
+	pool = pool * 0.82 + (curl * 0.42 + eddy * 0.23) * vec3(0.41, 0.66, 0.63);
 	vec2 bed = texture(riverbed, p * 0.093 + (a + b) * 0.026 * surface).rg;
 	float gravel = bed.r - 0.40;
-	float sun = texture(riverbed, p.yx * 0.054 + 0.056 * ripple + time * vec2(0.021, -0.027)).g;
-	float light = smoothstep(0.46, 0.86, sun + 0.48 * bed.g);
+	float sun = texture(riverbed, p.yx * 0.054 + 0.057 * ripple + time * vec2(0.021, -0.027)).g;
+	float light = smoothstep(0.47, 0.87, sun + 0.48 * bed.g);
 	pool *= 1.0 + gravel * mix(1.9, 0.37, channel);
-	pool += vec3(0.15, 0.40, 0.25) * light * (1.0 - 0.54 * channel);
-	// Wet darkened shoreline rim for grounded rock-to-water contrast.
-	vec3 bank = mix(vec3(0.42, 0.195, 0.115), vec3(0.078, 0.048, 0.036), film);
-	bank *= max(0.12, 0.38 + 1.24 * grit.g + 0.55 * (shelf.r - 0.47) + 2.56 * gravel);
+	pool += vec3(0.14, 0.36, 0.23) * light * (1.0 - 0.56 * channel);
+	vec3 bank = mix(vec3(0.45, 0.219, 0.132), vec3(0.106, 0.065, 0.044), film);
+	bank *= max(0.14, 0.38 + 1.24 * grit.g + 0.55 * (shelf.r - 0.47) + 2.56 * gravel);
 	bank += vec3(0.14, 0.13, 0.075) * smoothstep(0.35, 0.63, bed.r) * (1.0 - film);
-	// Full animated wave normals with glossy Fresnel golden-sky & cool-zenith reflection.
+	// The film of water flows across the terrain triangles. Their face normals
+	// would break a sun reflection into a line at every change of grade.
 	vec2 slope = mix((grit.rg - 0.46) * 0.50, ripple, surface);
 	vec3 wave = normalize(vec3(slope.x * 0.88, 1.0, slope.y * 0.91));
 	NORMAL = mat3(VIEW_MATRIX) * wave;
 	vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.7);
-	float horizon_warm = 1.0 - smoothstep(0.02, 0.38, max(reflected.y, 0.0));
-	vec3 sky_env = mix(vec3(0.19, 0.35, 0.44), vec3(0.56, 0.46, 0.34), horizon_warm * 0.48);
-	float gleam = smoothstep(0.982, 1.0, dot(reflected, vec3(0.406, 0.40, 0.821))) * smoothstep(0.18, 0.76, sky + curl.g);
-	pool = mix(pool, sky_env, clamp(sky * 0.54, 0.0, 0.50));
+	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float gleam = smoothstep(0.983, 1.0, dot(reflected, vec3(0.406, 0.40, 0.821))) * smoothstep(0.18, 0.76, sky + curl.g);
+	pool += vec3(0.21, 0.32, 0.35) * sky;
 	bank += vec3(0.14, 0.29, 0.33) * sky * film * (0.4 + grit.r);
 	pool *= 1.0 - 0.48 * trough;
 	float shade = 0.0;
 	if (under_span) {
-		// Soft grounded contact at the arch foot while keeping open-water ripples rich.
-		shade = 1.0 - smoothstep(0.5, 6.4, foot);
-		pool *= mix(vec3(1.04, 1.19, 1.11), vec3(0.26, 0.45, 0.56), shade);
-		// Reflect the warm sandstone arch across the quieter sheen of the pool.
-		vec3 ray = reflect(mat3(INV_VIEW_MATRIX) * (-VIEW), normalize(vec3(a.x * 0.24, 1.0, b.y * 0.28)));
+		// The shade volume covers the water and dry banks together. Keep
+		// the contact at the submerged foot and let the open sky glint.
+		shade = 1.0 - smoothstep(0.5, 6.2, foot);
+		pool *= mix(vec3(1.04, 1.19, 1.11), vec3(0.26, 0.46, 0.58), shade);
+		// Reflect into the vertical plane of the span. A low-frequency normal
+		// holds the sandstone together across the finer whitecaps.
+		vec3 ray = reflect(mat3(INV_VIEW_MATRIX) * (-VIEW), normalize(vec3(a.x * 0.31, 1.0, b.y * 0.35)));
 		vec2 axis = vec2(0.535, 1.0);
 		float side = 464.1 - dot(p, axis);
 		float reach_m = abs(side) / max(0.001, sign(side) * dot(ray.xz, axis));
 		vec2 face = (world_point.xy + ray.xy * reach_m + vec2(40.0, 6.0)) / vec2(76.0, 38.0);
 		float red = texture(riverbed, clamp(face, vec2(0.002), vec2(0.998))).b;
-		float mirror = red * (1.0 - smoothstep(56.0, 78.0, reach_m)) * (0.44 + 0.46 * sky);
-		pool = mix(pool, vec3(0.19, 0.092, 0.064) * (0.50 + red * curl.r * 0.65), mirror);
+		float mirror = red * (1.0 - smoothstep(54.0, 74.0, reach_m)) * (0.36 + 0.51 * sky);
+		pool = mix(pool, vec3(0.138, 0.065, 0.054) * (0.42 + red * curl.r), mirror);
 		gleam *= 1.0 - mirror;
 	}
-	pool = mix(pool, vec3(0.087, 0.052, 0.051), 0.59 * boil * (0.73 + 0.27 * ripple.x));
-	vec3 water = mix(pool, vec3(0.83, 0.94, 0.91), clamp(foam + 0.94 * surf, 0.0, 1.0));
+	pool = mix(pool, vec3(0.087, 0.052, 0.051), 0.61 * boil * (0.73 + 0.27 * ripple.x));
+	vec3 water = mix(pool, vec3(0.79, 0.91, 0.88), clamp(foam + 0.96 * surf, 0.0, 1.0));
 	ALBEDO = mix(bank, water, surface);
-	ROUGHNESS = mix(0.68 - 0.52 * film - 0.28 * gravel, 0.16 + 0.28 * min(foam, 1.0), surface);
-	SPECULAR = 0.44 - 0.20 * shade;
-	EMISSION = vec3(0.26, 0.20, 0.12) * gleam * (1.0 - shade) * film;
-	EMISSION += vec3(0.30, 0.55, 0.56) * surface * (boil * foam + 0.58 * crest);
+	ROUGHNESS = mix(0.77 - 0.51 * film - 0.29 * gravel, 0.24 + 0.29 * min(foam, 1.0), surface);
+	SPECULAR = 0.31 - 0.20 * shade;
+	EMISSION = vec3(0.24, 0.174, 0.096) * gleam * (1.0 - shade) * film;
+	EMISSION += vec3(0.30, 0.55, 0.56) * surface * (boil * foam + 0.54 * crest);
 }
