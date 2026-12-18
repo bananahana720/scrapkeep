@@ -42032,6 +42032,28 @@
    }
   },
   {
+   "id": "pilot_mirror_fin",
+   "path": "res://assets/models/world_one/pilot_mirror_fin.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "pilot_pinion_wing",
+   "path": "res://assets/models/world_one/pilot_pinion_wing.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
    "id": "pilot_ratchet_wheel",
    "path": "res://assets/models/world_one/pilot_ratchet_wheel.glb",
    "class": "detail",
@@ -42039,6 +42061,17 @@
    "loader": "src/presentation/pilot_signature_outriggers.gd",
    "provenance": {
     "recipe": "tools/blender/pilot_outrigger_heads.py"
+   }
+  },
+  {
+   "id": "pilot_semaphore_flag",
+   "path": "res://assets/models/world_one/pilot_semaphore_flag.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "pilot_signature_outriggers.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilot_outrigger_heads_s2.py",
+    "concept": "assets/concepts/salvage_heroes_sheet.jpg"
    }
   },
   {
@@ -46186,11 +46219,14 @@
   "pilot_cannon_anim",
   "pilot_cannon_anim_tripo",
   "pilot_kest_anim_tripo",
+  "pilot_mirror_fin",
   "pilot_patch_anim",
   "pilot_patch_anim_tripo",
+  "pilot_pinion_wing",
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
+  "pilot_semaphore_flag",
   "pilot_spool_drum",
   "pilot_tally_anim",
   "pilot_tally_anim_tripo",
