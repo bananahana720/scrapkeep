@@ -3354,7 +3354,7 @@ func wire_optional() -> void:
 			_champion_hyped = false
 			_moment_playing = ""
 			_ace_stage(_stage_now, engine.next_bar(), true)
-		elif ace_playing():
+		elif ace_playing() and radio_hold == "":
 			ace.commit_warden()
 			_fit_engine_pivot()
 		elif _ace_arrival_stage > 0 and _ace_arrival_at >= 0:
