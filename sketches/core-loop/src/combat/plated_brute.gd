@@ -76,7 +76,9 @@ var _vents: Array[GPUParticles3D] = []
 var _breath := Breath.NONE
 var _pad_bones: Array[int] = []
 var _pad_rest: Array[Vector3] = []
+var _pad_rest_rot: Array[Quaternion] = []
 var _pad_positions: Array[Vector3] = []
+var _pad_rotations: Array[Quaternion] = []
 var _rear_bone := -1
 var _rear_rest: Transform3D
 var _rear_position := Vector3.ZERO
@@ -84,15 +86,16 @@ var _resting := false
 var _last_weight := Vector3.ZERO
 var _last_gaze := 0.0
 var _last_pitch := 0.0
+var _last_twist := 0.0
 var _slam_recovery := false
 const PAD_RISE := 2.5
 const REAR_ANGLE := -30.0
 const PAD_DROP_SECONDS := 0.08
 const PAD_PLANT := -0.47
-const PAD_STAGGER := 0.08
+const PAD_STAGGER := 0.10
 const PAD_SETTLE := 0.56
 const PAD_REACH := Vector3(0.4, 0.0, 0.64)
-const SLAM_PITCH := 10.0
+const SLAM_PITCH := 26.0
 const DOWNSWING := 0.14
 
 
@@ -197,9 +200,12 @@ func _build_tool() -> void:
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
 		var pad := _windup_rig.find_bone(bone_name)
 		_pad_bones.append(pad)
-		var origin := _windup_rig.get_bone_rest(pad).origin
-		_pad_rest.append(origin)
-		_pad_positions.append(origin)
+		var pad_rest := _windup_rig.get_bone_rest(pad)
+		_pad_rest.append(pad_rest.origin)
+		_pad_positions.append(pad_rest.origin)
+		var pad_rot := pad_rest.basis.get_rotation_quaternion()
+		_pad_rest_rot.append(pad_rot)
+		_pad_rotations.append(pad_rot)
 	_rear_bone = _windup_rig.find_bone("BruteRear")
 	_rear_rest = _windup_rig.get_bone_rest(_rear_bone)
 	_rear_position = _rear_rest.origin
@@ -754,13 +760,13 @@ func _pose() -> void:
 			press = 1.0
 			gaze = -1.0
 			lift = PAD_PLANT
-			pitch = SLAM_PITCH + 3.0 * sin(PI * _t / SLAM_LIVE)
+			pitch = SLAM_PITCH + 5.0 * sin(PI * _t / SLAM_LIVE)
 		elif _slam_recovery:
 			releasing = true
-			press = 1.0 - smoothstep(0.055, 0.21, _t)
+			press = 1.0 - smoothstep(0.055, 0.19, _t)
 			gaze = -1.0 + 2.0 * smoothstep(0.045, 0.18, _t) - smoothstep(0.21, 0.45, _t)
-			rebound = smoothstep(0.055, 0.18, _t) - smoothstep(0.18, 0.41, _t)
-			pitch = SLAM_PITCH * press - 9.0 * rebound
+			rebound = smoothstep(0.055, 0.16, _t) - smoothstep(0.16, 0.28, _t)
+			pitch = SLAM_PITCH * press - 14.0 * rebound
 			_slam_recovery = _t < PAD_SETTLE + PAD_STAGGER
 	gaze *= EnemyMotion.motion_scale
 	if not is_equal_approx(gaze, _last_gaze):
@@ -773,30 +779,46 @@ func _pose() -> void:
 	for index in _pad_bones.size():
 		var bone := _pad_bones[index]
 		var extension := reach
+		var bounce := 0.0
 		if releasing:
 			var age := _t - index * PAD_STAGGER
-			lift = lerpf(PAD_PLANT, 0.14, smoothstep(0.29, 0.46, age)) - 0.14 * smoothstep(0.46, PAD_SETTLE, age)
-			extension = 1.0 - smoothstep(0.31, 0.51, age)
+			bounce = smoothstep(0.29, 0.45, age) - smoothstep(0.45, PAD_SETTLE, age)
+			lift = lerpf(PAD_PLANT, 0.22, smoothstep(0.29, 0.45, age)) - 0.22 * smoothstep(0.45, PAD_SETTLE, age)
+			extension = 1.0 - smoothstep(0.30, 0.50, age)
 		var side := -1.0 if index == 0 else 1.0
 		var sway := weight.x * side
 		var follow := weight + Vector3(0.0, sway * 0.47 + weight.y * 0.42, sway * 1.42)
-		follow += Vector3(0.21 * side, 0.0, -0.48) * rock
+		follow += Vector3(0.56 * side, 0.0, -0.78) * rock
 		follow += PAD_REACH * Vector3(side, 1.0, 1.0) * extension
 		var point := _pad_rest[index] + Vector3.UP * lift + follow
 		if not point.is_equal_approx(_pad_positions[index]):
 			_windup_rig.set_bone_pose_position(bone, point)
 			_pad_positions[index] = point
-	# Load over the heels, then let the head spring back while both pads hold.
-	var shift := Vector3(0.0, 0.46, -0.15) * rock + Vector3(0.0, -0.08, 0.32) * press
-	shift += Vector3(0.0, 0.15, -0.08) * rebound
+		var pad_pitch := (-30.0 * rock + 20.0 * press - 18.0 * bounce) * EnemyMotion.motion_scale
+		var pad_roll := (22.0 * rock - 8.0 * press + 14.0 * bounce) * side * EnemyMotion.motion_scale
+		var pad_yaw := (-14.0 * rock + 8.0 * press) * side * EnemyMotion.motion_scale
+		var pad_tilt := Basis(Vector3.UP, deg_to_rad(pad_yaw)) \
+			* Basis(Vector3.BACK, deg_to_rad(pad_roll)) \
+			* Basis(Vector3.RIGHT, deg_to_rad(pad_pitch))
+		var pad_rot := (pad_tilt * Basis(_pad_rest_rot[index])).get_rotation_quaternion()
+		if not pad_rot.is_equal_approx(_pad_rotations[index]):
+			_windup_rig.set_bone_pose_rotation(bone, pad_rot)
+			_pad_rotations[index] = pad_rot
+	# Load over the heels, then drive the entire chassis aggressively forward into the slam.
+	var shift := Vector3(0.0, 0.56, -0.44) * rock + Vector3(0.0, -0.22, 0.60) * press
+	shift += Vector3(0.0, 0.22, -0.18) * rebound
 	var rear := _rear_rest.origin + weight + shift
 	if not rear.is_equal_approx(_rear_position):
 		_windup_rig.set_bone_pose_position(_rear_bone, rear)
 		_rear_position = rear
-	if not is_equal_approx(pitch, _last_pitch):
-		var tilt := Basis(Vector3.RIGHT, deg_to_rad(pitch))
+	var twist := (4.5 * sin(PI * swing) - 5.0 * rebound + 3.5 * press) * EnemyMotion.motion_scale
+	if not is_equal_approx(pitch, _last_pitch) or not is_equal_approx(twist, _last_twist):
+		var tilt := Basis(Vector3.UP, deg_to_rad(twist)) \
+			* Basis(Vector3.BACK, deg_to_rad(twist * 0.55)) \
+			* Basis(Vector3.RIGHT, deg_to_rad(pitch))
 		_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * _rear_rest.basis).get_rotation_quaternion())
 		_last_pitch = pitch
+		_last_twist = twist
 	var show_snarl := posing and not (_charging or _hurl or _affix_attack) and _plate.visible
 	if not show_snarl or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		_rest_mask()

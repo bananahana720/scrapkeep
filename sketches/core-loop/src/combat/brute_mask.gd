@@ -63,11 +63,11 @@ class Snarl:
 		_drive(0.0, -0.85 * strength, flare * strength, ears * strength)
 
 	func release(age: float, strength: float) -> void:
-		var breath := smoothstep(0.07, 0.19, age) - smoothstep(0.19, 0.37, age)
-		var nose := -0.85 + 1.65 * smoothstep(0.08, 0.245, age) - 0.8 * smoothstep(0.245, 0.42, age)
-		var ears := 0.8 - 1.5 * smoothstep(0.0, 0.15, age) + 1.1 * smoothstep(0.15, 0.31, age) - 0.4 * smoothstep(0.31, 0.49, age)
-		var flare := 0.2 - 0.36 * smoothstep(0.0, 0.09, age) + 0.67 * smoothstep(0.11, 0.24, age) - 0.51 * smoothstep(0.25, 0.46, age)
-		_drive(0.62 * breath * strength, nose * strength, flare * strength, ears * strength)
+		var breath := smoothstep(0.06, 0.21, age) - smoothstep(0.21, 0.44, age)
+		var nose := -0.85 + 1.77 * smoothstep(0.11, 0.275, age) - 1.06 * smoothstep(0.275, 0.46, age) + 0.14 * smoothstep(0.46, 0.56, age)
+		var ears := 0.88 - 1.70 * smoothstep(0.0, 0.15, age) + 1.34 * smoothstep(0.17, 0.35, age) - 0.52 * smoothstep(0.35, 0.55, age)
+		var flare := 0.22 - 0.40 * smoothstep(0.0, 0.09, age) + 0.78 * smoothstep(0.11, 0.25, age) - 0.60 * smoothstep(0.26, 0.50, age)
+		_drive(0.76 * breath * strength, nose * strength, flare * strength, ears * strength)
 
 	func rest() -> void:
 		if _last_bite != 0.0 or _last_nose != 0.0 or _last_flare != 0.0 or _last_ears != 0.0:
@@ -80,18 +80,18 @@ class Snarl:
 
 	func _drive(bite: float, nose: float, flare: float, ears: float) -> void:
 		if not is_equal_approx(ears, _last_ears):
-			_rig.set_bone_pose_rotation(_ears, Quaternion(Vector3.RIGHT, ears * 0.54))
+			_rig.set_bone_pose_rotation(_ears, Quaternion(Vector3.RIGHT, ears * 0.62))
 			_last_ears = ears
 		if not is_equal_approx(bite, _last_bite):
-			_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.29))
+			_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, bite * 0.34))
 			_last_bite = bite
 		if not is_equal_approx(nose, _last_nose):
-			_rig.set_bone_pose_position(_nose, _nose_rest + Vector3(0.0, 0.045, 0.21) * nose)
-			_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.14))
+			_rig.set_bone_pose_position(_nose, _nose_rest + Vector3(0.0, 0.045, 0.22) * nose)
+			_rig.set_bone_pose_rotation(_nose, Quaternion(Vector3.RIGHT, nose * -0.17))
 			_last_nose = nose
 		if not is_equal_approx(flare, _last_flare):
-			_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.36))
-			_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.36))
+			_rig.set_bone_pose_rotation(_left, Quaternion(Vector3.BACK, flare * 0.42))
+			_rig.set_bone_pose_rotation(_right, Quaternion(Vector3.BACK, flare * -0.42))
 			_last_flare = flare
 
 
@@ -106,11 +106,11 @@ static func boar_finishes(base: Color) -> Dictionary:
 			var finish := source.get_pixel(0, row)
 			match row:
 				OXIDE:
-					finish = Color(0.34, 0.23, 0.04)
+					finish = Color(0.24, 0.52, 0.06)
 				STEEL:
-					finish = Color(1.0, lerpf(0.56, 0.31, smoothstep(5.0, 30.0, column)), 0.82)
+					finish = Color(1.0, lerpf(0.50, 0.22, smoothstep(5.0, 30.0, column)), 0.88)
 				GLASS:
-					finish = Color(0.48, 0.07, 0.0)
+					finish = Color(0.54, 0.06, 0.0)
 			packed.set_pixel(column, row, finish)
 	maps.metal = ImageTexture.create_from_image(packed)
 	return maps
@@ -233,21 +233,21 @@ func _hoof() -> void:
 
 func _gauntlet() -> void:
 	_piston = true
-	_cast([Vector2(0.92, 0.46), Vector2(1.28, 0.46), Vector2(0.79, -0.38),
+	_cast([Vector2(0.92, 0.46), Vector2(1.48, 0.46), Vector2(0.79, -0.38),
 		Vector2(0.43, -0.38)], 0.02, 0.48, STEEL, 0.23, IRON)
 	_piston = false
-	_cast(_ring(0.96, 0.03, 0.55, 0.47), -0.47, 0.62, IRON, 0.12, STEEL)
-	_cast([Vector2(0.86, 0.58), Vector2(1.17, 0.78), Vector2(1.5, 0.65), Vector2(1.61, 0.17),
-		Vector2(1.49, -0.33), Vector2(0.87, -0.33)], -0.72, 0.77, OXIDE, 0.15, BRASS)
-	_cast([Vector2(0.91, 0.56), Vector2(1.19, 0.79), Vector2(1.53, 0.65),
-		Vector2(1.62, 0.13), Vector2(1.47, -0.08), Vector2(0.9, 0.05)], -0.34, -0.13, IRON)
-	_cast([Vector2(0.84, -0.04), Vector2(1.52, -0.04), Vector2(1.49, -0.5), Vector2(1.35, -0.6),
-		Vector2(0.94, -0.6), Vector2(0.82, -0.51)], -0.63, 0.86, RUBBER, 0.18, STEEL)
-	_cast(_ring(1.22, 0.22, 0.267, 0.27, 6), 0.71, 0.88, IRON, 0.15, RIM)
-	_cast(_ring(1.22, 0.22, 0.15, 0.15, 6), 0.84, 0.94, BRASS, 0.28, OCHRE)
-	for offset in [1.03, 1.25]:
+	_cast(_ring(1.16, 0.03, 0.61, 0.47), -0.45, 0.72, IRON, 0.12, STEEL)
+	_cast([Vector2(1.14, 0.58), Vector2(1.45, 0.78), Vector2(1.78, 0.65), Vector2(1.89, 0.17),
+		Vector2(1.77, -0.33), Vector2(1.15, -0.33)], -0.52, 0.97, OXIDE, 0.15, BRASS)
+	_cast([Vector2(1.19, 0.56), Vector2(1.47, 0.79), Vector2(1.81, 0.65),
+		Vector2(1.90, 0.13), Vector2(1.75, -0.08), Vector2(1.18, 0.05)], -0.14, 0.07, IRON)
+	_cast([Vector2(1.12, -0.04), Vector2(1.80, -0.04), Vector2(1.77, -0.5), Vector2(1.63, -0.6),
+		Vector2(1.22, -0.6), Vector2(1.10, -0.51)], -0.43, 1.06, RUBBER, 0.18, STEEL)
+	_cast(_ring(1.50, 0.22, 0.267, 0.27, 6), 0.91, 1.08, IRON, 0.15, RIM)
+	_cast(_ring(1.50, 0.22, 0.15, 0.15, 6), 1.04, 1.14, BRASS, 0.28, OCHRE)
+	for offset in [1.31, 1.53]:
 		_cast([Vector2(offset, -0.1), Vector2(offset + 0.14, -0.1), Vector2(offset + 0.02, -0.5),
-			Vector2(offset - 0.12, -0.5)], 0.84, 0.88, BONE)
+			Vector2(offset - 0.12, -0.5)], 1.04, 1.08, BONE)
 
 
 func _bind(joint: int, weight := 1.0) -> void:

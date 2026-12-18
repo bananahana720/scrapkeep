@@ -5,6 +5,7 @@ const SOLES := [Vector3(-0.46, -1.5, 0.04), Vector3(0.46, -1.5, 0.04)]
 var ears := Transform3D.IDENTITY
 var bank := 0.0
 var shoulders := Transform3D.IDENTITY
+var hips := Transform3D.IDENTITY
 var _swing := 0.0
 var _root: Node3D
 var _claws: MeshInstance3D
@@ -14,7 +15,7 @@ var _loaded := false
 
 
 func _init(root: Node3D, boot: Mesh, claws: MeshInstance3D) -> void:
-	super(SOLES, 1.08, 0.44, Vector2(0.32, -0.12))
+	super(SOLES, 1.08, 0.50, Vector2(0.46, -0.26))
 	_root = root
 	_claws = claws
 	_pair = PawPair.new(boot)
@@ -28,6 +29,7 @@ func reset() -> void:
 	_reach(0.0)
 	bank = 0.0
 	shoulders = Transform3D.IDENTITY
+	hips = Transform3D.IDENTITY
 	ears = Transform3D.IDENTITY
 	super()
 
@@ -53,12 +55,13 @@ func pose(delta: float, at: Vector3, running: bool, brace: float, trail: float, 
 	if _mix > 0.0:
 		var swing := -cos(PI * _phase) * _mix
 		_reach(swing)
-		# The waist follows the plant. The shoulder yoke turns later, sweeping the tail behind it.
+		# The pelvis drops and counter-twists over each planted paw while the shoulder yoke swings ahead.
 		var twist := cos(PI * (_phase - 0.14)) * _mix
-		shoulders = Transform3D(Basis(Vector3.BACK, bank) * Basis(Vector3.UP, 0.31 * twist), weight)
 		var dip := cos(TAU * (_phase - 0.16)) * _mix
 		var roll := cos(PI * (_phase - 0.16)) * _mix
-		ears = Transform3D(Basis(Vector3.BACK, 0.26 * roll) * Basis(Vector3.RIGHT, -0.42 * dip), Vector3.DOWN * 0.13 * dip)
+		shoulders = Transform3D(Basis(Vector3.BACK, bank * 1.15) * Basis(Vector3.UP, 0.56 * twist), weight)
+		hips = Transform3D(Basis(Vector3.UP, -0.22 * twist) * Basis(Vector3.RIGHT, -0.12 * dip), Vector3.ZERO)
+		ears = Transform3D(Basis(Vector3.BACK, 0.30 * roll) * Basis(Vector3.RIGHT, -0.46 * dip), Vector3.DOWN * 0.16 * dip)
 
 
 func _reach(swing: float) -> void:

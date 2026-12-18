@@ -233,9 +233,11 @@ static func _parts() -> Array:
 		var steel := EnemyModelKit.shared_archetype_material("chaser_steel", {
 			"use_vertex_color": true,
 			"use_painted_tex": false,
-			"metallic": 0.52,
-			"roughness": 0.21,
-			"specular": 0.82,
+			"use_finish_rows": true,
+			"finish_rows": PackRat.finish_rows(),
+			"metallic": 1.0,
+			"roughness": 1.0,
+			"specular": 0.85,
 		})
 		_shared = PackRat.parts(steel)
 		return _shared
@@ -790,6 +792,7 @@ func _pose() -> void:
 			flare = deg_to_rad(32.0) * (1.0 - snap)
 	var bank := 0.0
 	var ears := Transform3D.IDENTITY
+	var hips := Transform3D.IDENTITY
 	if _boots != null:
 		var run := windup_pose_enabled and not _dead and (state == State.CHASE or state == State.CALL)
 		var pull := flare / deg_to_rad(32.0)
@@ -798,14 +801,15 @@ func _pose() -> void:
 		shift += _boots.weight
 		bank = _boots.bank
 		ears = _boots.ears
-	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0 and ears == Transform3D.IDENTITY:
+		hips = _boots.hips
+	if pitch == 0.0 and shift == Vector3.ZERO and flare == 0.0 and ears == Transform3D.IDENTITY and hips == Transform3D.IDENTITY:
 		if _parts_off_rest:
 			_parts_off_rest = false
 			for part in _pose_parts.values():
 				part.node.transform = part.rest
 		return
 	_parts_off_rest = true
-	var body_pose := Transform3D(Basis(Vector3.BACK, bank) * Basis(Vector3.RIGHT, pitch), shift)
+	var body_pose := Transform3D(Basis(Vector3.BACK, bank) * Basis(Vector3.RIGHT, pitch) * hips.basis, shift + hips.origin)
 	for part_name in _pose_parts:
 		var part: Dictionary = _pose_parts[part_name]
 		var node: Node3D = part.node
