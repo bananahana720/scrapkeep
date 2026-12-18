@@ -24,14 +24,14 @@ void vertex() {
 void fragment() {
 	if (dust >= 0.0) {
 		float r2 = dot(UV2, UV2);
-		float falloff = pow(max(0.0, 1.0 - smoothstep(0.0, 1.0, r2)), 1.45);
+		float falloff = pow(max(0.0, 1.0 - smoothstep(0.0, 1.0, r2)), 1.35);
 		vec3 core_col = vec3(3.4, 1.65, 0.42);
 		vec3 ember_col = vec3(1.55, 0.46, 0.09);
-		vec3 smoke_col = vec3(0.24, 0.19, 0.16);
-		vec3 plume_col = mix(core_col, ember_col, smoothstep(0.0, 0.28, dust));
-		plume_col = mix(plume_col, smoke_col, smoothstep(0.26, 0.72, dust));
+		vec3 smoke_col = vec3(0.18, 0.14, 0.13);
+		vec3 plume_col = mix(core_col, ember_col, smoothstep(0.0, 0.25, dust));
+		plume_col = mix(plume_col, smoke_col, smoothstep(0.22, 0.62, dust));
 		ALBEDO = plume_col;
-		ALPHA = falloff * (1.0 - smoothstep(0.55, 1.0, dust)) * beat.w * 0.76;
+		ALPHA = falloff * (1.0 - smoothstep(0.58, 1.0, dust)) * beat.w * 0.88;
 	} else {
 		float across = abs(UV.x);
 		float along = UV.y;

@@ -55,40 +55,46 @@ void fragment() {
 	float angle = atan(p.y, p.x);
 	float tone = texture(tex_tone, p * 0.035).r;
 	float grain = texture(tex_grain, p * 0.4).r;
-	// Quarter-pipe vertical rib plates (24 orthogonal sectors around the 36 m shaft rim, y = 1.0..7.0).
+	// Quarter-pipe subterranean masonry & buttress bays (24 sectors around the 36 m shaft rim, y = 1.0..7.0).
 	float sector = mod(angle + 3.14159265, 6.28318530 / 24.0) / (6.28318530 / 24.0);
 	float rib_edge = min(sector, 1.0 - sector);
-	float rib_seam = 1.0 - smoothstep(0.035, 0.075, rib_edge);
-	float rib_bevel = smoothstep(0.07, 0.14, rib_edge) * (1.0 - smoothstep(0.14, 0.24, rib_edge));
-	float horiz_seam = 1.0 - smoothstep(0.045, 0.10, abs(fract(local_at.y * 0.5) - 0.5));
+	float rib_seam = 1.0 - smoothstep(0.04, 0.085, rib_edge);
+	float rib_bevel = smoothstep(0.08, 0.16, rib_edge) * (1.0 - smoothstep(0.16, 0.28, rib_edge));
+	float buttress = 1.0 - smoothstep(0.0, 0.14, rib_edge);
+	float horiz_seam = 1.0 - smoothstep(0.04, 0.095, abs(fract(local_at.y * 0.5) - 0.5));
 	float bank_mask = smoothstep(1.15, 2.05, local_at.y);
+	float base_soot = 1.0 - smoothstep(1.15, 3.25, local_at.y);
 	float datum_band = smoothstep(1.25, 1.55, local_at.y) * (1.0 - smoothstep(1.75, 2.15, local_at.y));
 	float coping_band = smoothstep(5.80, 6.22, local_at.y);
-	// Orthogonal coping bays: charcoal plate, bone lip, central amber marker — never 45-deg hazard stripes.
-	float amber_bay = step(0.30, sector) * step(sector, 0.70);
-	float bone_bay = step(0.12, sector) * step(sector, 0.88) * (1.0 - amber_bay);
+	float amber_bay = step(0.32, sector) * step(sector, 0.68);
+	float bone_bay = step(0.14, sector) * step(sector, 0.86) * (1.0 - amber_bay);
+	float masonry = smoothstep(0.15, 0.85, texture(tex_tone, vec2(angle * 8.0, local_at.y * 0.45)).r);
 	vec3 floor_col = base_color.rgb * (0.78 + tone * 0.18 + grain * 0.08);
-	vec3 cast_wall = mix(seam_color.rgb * 1.12, petrol_color.rgb * 0.94, 0.48) * (0.78 + tone * 0.18 + grain * 0.08);
-	cast_wall += bone_color.rgb * rib_bevel * 0.10;
-	cast_wall = mix(cast_wall, seam_color.rgb * 0.42, max(rib_seam * 0.86, horiz_seam * 0.64));
-	cast_wall = mix(cast_wall, seam_color.rgb * 0.65, datum_band * 0.55);
-	vec3 coping_col = mix(seam_color.rgb * 0.68, mix(seam_color.rgb * 1.18, petrol_color.rgb * 0.56, 0.45), bone_bay);
-	coping_col = mix(coping_col, amber_color.rgb * 0.88, amber_bay);
-	coping_col += bone_color.rgb * rib_bevel * 0.18;
+	vec3 cast_wall = mix(seam_color.rgb * 0.82, petrol_color.rgb * 0.62, 0.34 + masonry * 0.22) * (0.76 + tone * 0.22 + grain * 0.14);
+	cast_wall = mix(cast_wall, seam_color.rgb * 0.52, max(buttress * 0.42, base_soot * 0.46));
+	cast_wall += bone_color.rgb * rib_bevel * 0.09;
+	cast_wall = mix(cast_wall, seam_color.rgb * 0.32, max(rib_seam * 0.90, horiz_seam * 0.72));
+	cast_wall = mix(cast_wall, seam_color.rgb * 0.56, datum_band * 0.58);
+	vec3 coping_col = mix(seam_color.rgb * 0.52, mix(seam_color.rgb * 0.92, petrol_color.rgb * 0.44, 0.42), bone_bay);
+	coping_col = mix(coping_col, amber_color.rgb * 0.68, amber_bay);
+	coping_col += bone_color.rgb * rib_bevel * 0.14;
 	vec3 bank_col = mix(cast_wall, coping_col, coping_band);
 	ALBEDO = mix(floor_col, bank_col, bank_mask);
-	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.9, max(rib_seam * 0.55, datum_band * 0.65));
+	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.65, max(rib_seam * 0.50, datum_band * 0.58));
 	vec3 heat_tint = mix(amber_color.rgb, ancient_color.rgb, stagger_open);
-	ALBEDO = mix(ALBEDO, heat_tint * 1.15, clamp(heat_mask * (phase_heat * 0.65 + stagger_open * 0.75), 0.0, 0.85));
-	ROUGHNESS = mix(0.92, 0.58, bank_mask);
-	METALLIC = mix(0.0, 0.36, bank_mask);
-	float vent = (1.0 - smoothstep(0.045, 0.069, abs(rib_edge - 0.20))) * smoothstep(1.9, 2.4, local_at.y);
-	float grate = smoothstep(0.12, 0.30, fract(local_at.y * 1.4));
-	float pilot = max(vent * grate * (1.0 - coping_band), coping_band * amber_bay * 0.46);
-	float bounce = smoothstep(1.2, 5.2, local_at.y) * (1.0 - smoothstep(5.4, 7.0, local_at.y)) * stroke * 0.28;
-	vec3 patina = vec3(0.028, 0.058, 0.072) * (0.51 + tone * 0.44 + grain * 0.34 + rib_bevel * 0.50);
-	patina *= (1.0 - max(rib_seam * 0.85, horiz_seam * 0.67)) * (1.0 - coping_band);
-	EMISSION = patina * bank_mask + heat_tint * ((0.17 + phase_heat * 0.42 + stroke * 0.95 + stagger_open) * pilot + bounce * (0.6 + 0.4 * grain));
+	ALBEDO = mix(ALBEDO, heat_tint * 1.05, clamp(heat_mask * (phase_heat * 0.55 + stagger_open * 0.65), 0.0, 0.80));
+	ROUGHNESS = mix(0.92, 0.68 - 0.12 * buttress, bank_mask);
+	METALLIC = mix(0.0, 0.32 + 0.16 * buttress, bank_mask);
+	// Deep recessed furnace alcove slits replace uniform bright flat slats.
+	float alcove = (1.0 - smoothstep(0.025, 0.055, abs(sector - 0.5))) * smoothstep(2.15, 2.75, local_at.y) * (1.0 - smoothstep(4.85, 5.45, local_at.y));
+	float louver = smoothstep(0.28, 0.52, fract(local_at.y * 1.15));
+	float depth_falloff = smoothstep(2.0, 4.9, local_at.y) * (0.45 + 0.55 * masonry);
+	float pilot = max(alcove * louver * depth_falloff * (1.0 - coping_band) * 0.92, coping_band * amber_bay * 0.18);
+	float bounce = smoothstep(1.2, 5.2, local_at.y) * (1.0 - smoothstep(5.4, 7.0, local_at.y)) * stroke * 0.36;
+	vec3 patina = vec3(0.025, 0.054, 0.068) * (0.46 + tone * 0.42 + grain * 0.32 + rib_bevel * 0.45);
+	patina *= (1.0 - max(rib_seam * 0.88, horiz_seam * 0.72)) * (1.0 - coping_band);
+	vec3 furnace_col = mix(vec3(0.88, 0.28, 0.07), heat_tint, 0.45);
+	EMISSION = patina * bank_mask + furnace_col * ((0.22 + phase_heat * 0.48 + stroke * 1.05 + stagger_open) * pilot + bounce * (0.55 + 0.45 * grain));
 }
 """
 const ENV_PROPERTIES := ["background_mode", "background_color", "ambient_light_source", "ambient_light_color", "ambient_light_energy", "reflected_light_source", "fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter"]
@@ -230,18 +236,35 @@ func _prepare() -> bool:
 
 
 func _build_coping_ring_mesh() -> ArrayMesh:
-	var parts: Array = _parts.get(RIM_COPING_FILE, [])
-	if parts.is_empty():
-		return null
+	# Build a continuous 48-segment beveled dark-iron retaining lip flush with RimBankMesh (zero bone end-cap triangles).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sector in 24:
-		var rot := Transform3D(Basis(Vector3.UP, sector * TAU / 24.0), Vector3.ZERO)
-		for part in parts:
-			var mesh: Mesh = part["mesh"]
-			var xf: Transform3D = rot * (part["local"] as Transform3D)
-			for s in mesh.get_surface_count():
-				st.append_from(mesh, s, xf)
+	var profile := [
+		Vector2(35.85, 0.0), Vector2(36.75, 0.0),
+		Vector2(36.85, 0.58), Vector2(36.32, 0.94), Vector2(35.72, 0.58),
+	]
+	var segs := 48
+	var n := profile.size()
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		for j in n:
+			var k := (j + 1) % n
+			var p0: Vector2 = profile[j]
+			var p1: Vector2 = profile[k]
+			var v00 := Vector3(c0 * p0.x, p0.y, s0 * p0.x)
+			var v10 := Vector3(c1 * p0.x, p0.y, s1 * p0.x)
+			var v11 := Vector3(c1 * p1.x, p1.y, s1 * p1.x)
+			var v01 := Vector3(c0 * p1.x, p1.y, s0 * p1.x)
+			for v in [v00, v10, v11, v00, v11, v01]:
+				st.set_uv(Vector2(float(i) / float(segs) * 16.0, v.y))
+				st.add_vertex(v)
+	st.generate_normals()
+	st.generate_tangents()
 	var ring := st.commit()
 	if ring != null and ring.get_surface_count() > 0:
 		ring.surface_set_material(0, _materials["rim_coping"])
@@ -399,7 +422,6 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 		coping.mesh = _coping_ring_mesh
 		coping.material_override = _materials["rim_coping"]
 		coping.position = Vector3(0.0, 5.95, 0.0)
-		coping.scale = Vector3(1.01, 1.0, 1.01)
 		coping.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skin.add_child(coping)
 	if node_name == "PitDressing":
