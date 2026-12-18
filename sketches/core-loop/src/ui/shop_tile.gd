@@ -162,7 +162,8 @@ func _draw() -> void:
 	if rarity_key != "" and RARITY.has(rarity_key):
 		var rc: Color = RARITY[rarity_key]["color"]
 		if focused or rarity_key != "common":
-			draw_rect(Rect2(20.0, 14.0, size.x - 40.0, 4.0), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.98 if focused else 0.85))
+			var bar_y := 5.0 if int(rec.get("set_pieces", 0)) > 0 else 12.0
+			draw_rect(Rect2(20.0, bar_y, size.x - 40.0, 3.5), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.98 if focused else 0.85))
 	if bool(rec.get("completes_synergy", false)) and s != "sold" and s != "spent":
 		var syn_col := Palette.AMBER
 		draw_rect(Rect2(6.0, 6.0, size.x - 12.0, size.y - 12.0), Color(syn_col, 0.65 if focused else 0.38), false, 2.0)
@@ -178,8 +179,9 @@ func _draw() -> void:
 	var has_key := rec.has("key") and String(rec["key"]) != ""
 	var offer: bool = rec.get("kind") in ["shelf", "tri"] and size.y >= 172.0
 	var top_offer: bool = rec.get("kind") == "top"
-	var side := OFFER_ICON if offer else (36.0 if top_offer else ICON)
-	var top_pad := 42.0 if has_key else (19.0 if top_offer else 26.0)
+	var has_set := int(rec.get("set_pieces", 0)) > 0
+	var side := OFFER_ICON if offer else ((30.0 if has_set else 36.0) if top_offer else ICON)
+	var top_pad := 42.0 if has_key else ((24.0 if has_set else 19.0) if top_offer else (30.0 if offer and has_set else 26.0))
 	if rec.get("kind") in ["reroll", "pick"]:
 		top_pad = size.y * 0.44 - side * 0.5
 	var centre := Vector2(size.x * 0.5, top_pad + side * 0.5 - lift_px)
@@ -238,7 +240,7 @@ func _draw() -> void:
 		_:
 			_framed(icon_rect, dim)
 			if int(rec.get("set_pieces", 0)) > 0:
-				_set_pips(Vector2(centre.x, 16.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
+				_set_pips(Vector2(centre.x, 12.0 if top_offer else 16.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
 	if (offer or top_offer) and rec.get("revealed", true) and rec.has("effect") and not rec.effect.is_empty():
 		_comparison(rec.effect, focused)
 	if has_key:
@@ -362,12 +364,12 @@ func _lock_dial(hub: Vector2) -> void:
 
 func _set_pips(at: Vector2, held: int, pieces: int, dim: float) -> void:
 	var span := float(maxi(pieces, 1)) * 14.0 + 12.0
-	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 8.0), Vector2(span, 16.0)), Color("0c1421"), Color(Palette.BRASS, 0.55 * dim))
+	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 7.0), Vector2(span, 14.0)), Color("0c1421"), Color(Palette.BRASS, 0.55 * dim))
 	_pips(at, held, pieces, dim)
 	if held < pieces:
 		var x := at.x + (float(held) - (pieces - 1) * 0.5) * 14.0
 		var col := Palette.SODIUM if bool(rec.get("completes_synergy", false)) else Palette.AMBER
-		draw_arc(Vector2(x, at.y), 7.5, 0.0, TAU, 16, Color(col, dim), 2.2 if bool(rec.get("completes_synergy", false)) else 1.8, true)
+		draw_arc(Vector2(x, at.y), 6.5, 0.0, TAU, 16, Color(col, dim), 2.0 if bool(rec.get("completes_synergy", false)) else 1.6, true)
 
 
 func _pips(at: Vector2, filled: int, cap: int, dim: float) -> void:
