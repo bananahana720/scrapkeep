@@ -273,8 +273,14 @@ const LAUNCHER_SNAP_SCALE := 2.0
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
-const GUIDE_BEAD_SPACING_M := 14.0
-const ARC_BEAD_COUNT := 14
+const GUIDE_BEAD_SPACING_M := 8.5
+const GUIDE_BEAD_SCALE := 1.45
+const GUIDE_BEAD_MAX := 24
+const ARC_BEAD_COUNT := 22
+const ARC_BEAD_MAX_SCALE := 2.15
+const ARC_BEAD_MIN_SCALE := 1.35
+const MAST_MIN_H := 1.2
+const MAST_MAX_H := 55.0
 const GRAPPLE_POP_SPEED := 6.0
 
 var barges: Array[Dictionary] = []
@@ -310,6 +316,7 @@ var _steam_mat: Material
 var _guide_mat: StandardMaterial3D
 var _arc_mat: StandardMaterial3D
 var _bite_ring_mat: StandardMaterial3D
+var _mast_mat: StandardMaterial3D
 var _chevron_mesh: ArrayMesh
 var _ring_beacon_mesh: ArrayMesh
 var _bite_collar_mesh: ArrayMesh
@@ -371,11 +378,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.92)
-	_arc_mat = _make_guide_mat(Palette.ARC, 1.05, 0.72)
-	_bite_ring_mat = _make_guide_mat(Palette.ARC, 1.35, 0.95)
-	_chevron_mesh = _make_chevron_bead_mesh(0.55, 1.15)
-	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.2, 18)
+	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.96)
+	_arc_mat = _make_guide_mat(Palette.ARC, 1.15, 0.88)
+	_bite_ring_mat = _make_guide_mat(Palette.ARC, 1.35, 0.96)
+	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
+	_mast_mat.vertex_color_use_as_albedo = true
+	_chevron_mesh = _make_chevron_bead_mesh(0.62, 1.30)
+	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.35, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
@@ -1503,6 +1512,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.35)
 	_build_launcher_arc(spec, mouth, target)
+	_build_launcher_rim_halo(String(spec["id"]), mouth, float(spec["radius"]))
 	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
 
@@ -1549,6 +1559,9 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, float(spec["radius"]) * 0.55)
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
+	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from)
+	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to)
+	_build_cable_arrival_ring(to)
 	_build_cable_guide_beads(from, to)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false}
@@ -2374,7 +2387,7 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 	if span < GUIDE_BEAD_SPACING_M:
 		return
 	var dir := (to - from).normalized()
-	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, 16)
+	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, GUIDE_BEAD_MAX)
 	var holder := Node3D.new()
 	holder.name = "CableGuideBeads"
 	for i in range(1, count):
@@ -2384,10 +2397,62 @@ func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
 		bead.material_override = _guide_mat
 		bead.position = from.lerp(to, f)
 		bead.basis = Basis.looking_at(dir, Vector3.UP)
+		bead.scale = Vector3.ONE * GUIDE_BEAD_SCALE
 		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_range_part(bead, PART_VIEW_END_M)
 		holder.add_child(bead)
 	add_child(holder)
+
+
+func _build_cable_arrival_ring(to: Vector3) -> void:
+	if _ring_beacon_mesh == null or _guide_mat == null:
+		return
+	var ring := MeshInstance3D.new()
+	ring.name = "CableArrivalRing"
+	ring.mesh = _ring_beacon_mesh
+	ring.material_override = _guide_mat
+	ring.position = to
+	ring.scale = Vector3.ONE * 0.72
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(ring, PART_VIEW_END_M)
+	add_child(ring)
+
+
+func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3) -> void:
+	if _mast_mat == null or not ground.is_valid():
+		return
+	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
+	var top_y := anchor.y - ring_r * 0.85
+	var raw_h := top_y - foot_y
+	if raw_h < MAST_MIN_H:
+		return
+	var height := minf(raw_h, MAST_MAX_H)
+	var base_y := top_y - height - 1.2
+	var mesh := _make_anchor_mast_mesh(top_y - base_y, ring_r)
+	var mast := MeshInstance3D.new()
+	mast.name = mast_name
+	mast.mesh = mesh
+	mast.material_override = _mast_mat
+	mast.position = Vector3(anchor.x, base_y, anchor.z)
+	var flat_dir := Vector3(face_dir.x, 0.0, face_dir.z)
+	if flat_dir.length_squared() > 0.01:
+		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
+	_range_part(mast, PART_VIEW_END_M)
+	add_child(mast)
+
+
+func _build_launcher_rim_halo(id: String, mouth: Vector3, radius: float) -> void:
+	if _arc_mat == null or _ring_beacon_mesh == null:
+		return
+	var halo := MeshInstance3D.new()
+	halo.name = id + "_RimHalo"
+	halo.mesh = _ring_beacon_mesh
+	halo.material_override = _arc_mat
+	halo.position = mouth + Vector3.UP * 0.25
+	halo.scale = Vector3.ONE * ((radius * 1.08) / 2.85)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_range_part(halo, PART_VIEW_END_M)
+	add_child(halo)
 
 
 func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> void:
@@ -2408,7 +2473,7 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 		bead.material_override = _arc_mat
 		bead.position = p
 		bead.basis = Basis.looking_at(vel.normalized(), Vector3.UP)
-		var s := lerpf(1.35, 0.85, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0)
+		var s := lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0)
 		bead.scale = Vector3.ONE * s
 		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_range_part(bead, PART_VIEW_END_M)
@@ -2416,12 +2481,76 @@ func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> v
 	var landing := MeshInstance3D.new()
 	landing.name = "LandingBeacon"
 	landing.mesh = _ring_beacon_mesh
-	landing.material_override = _arc_mat
+	landing.material_override = _guide_mat if _guide_mat != null else _arc_mat
 	landing.position = target + Vector3.UP * 0.35
+	landing.scale = Vector3.ONE * 1.35
 	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_range_part(landing, PART_VIEW_END_M)
 	holder.add_child(landing)
 	add_child(holder)
+
+
+static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Palette.CHARCOAL.lerp(Palette.STEEL, 0.32)
+	var teal := Palette.VERDIGRIS.lerp(Palette.STEEL, 0.25)
+	var copper := Palette.COPPER.lightened(0.10)
+	var dark := Palette.CHARCOAL.darkened(0.22)
+	var top_r := clampf(ring_r * 0.22, 0.36, 0.68)
+	var base_r := top_r * 1.95
+	var sides := 8
+	var levels := [
+		[0.0, base_r * 1.45, dark],
+		[1.4, base_r * 1.25, dark],
+		[1.7, base_r, steel],
+		[height * 0.45, lerpf(base_r, top_r, 0.45), steel],
+		[height * 0.48, lerpf(base_r, top_r, 0.45) * 1.28, copper],
+		[height * 0.56, lerpf(base_r, top_r, 0.55) * 1.28, copper],
+		[height * 0.59, lerpf(base_r, top_r, 0.58), teal],
+		[height - 0.85, top_r, teal],
+		[height - 0.72, top_r * 1.42, copper],
+		[height, top_r * 1.32, dark],
+	]
+	for li in range(levels.size() - 1):
+		var y0 := float(levels[li][0])
+		var r0 := float(levels[li][1])
+		var c0: Color = levels[li][2]
+		var y1 := float(levels[li + 1][0])
+		var r1 := float(levels[li + 1][1])
+		var c1: Color = levels[li + 1][2]
+		for i in sides:
+			var a0 := TAU * float(i) / float(sides)
+			var a1 := TAU * float(i + 1) / float(sides)
+			var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+			var p01 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p10 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var n := (p01 - p00).cross(p10 - p00).normalized()
+			st.set_normal(n)
+			st.set_color(c0)
+			st.add_vertex(p00)
+			st.set_color(c0)
+			st.add_vertex(p01)
+			st.set_color(c1)
+			st.add_vertex(p11)
+			st.set_color(c0)
+			st.add_vertex(p00)
+			st.set_color(c1)
+			st.add_vertex(p11)
+			st.set_color(c1)
+			st.add_vertex(p10)
+	var cap_c := Vector3(0.0, height, 0.0)
+	var cap_r := float(levels[-1][1])
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		st.set_normal(Vector3.UP)
+		st.set_color(copper)
+		st.add_vertex(cap_c)
+		st.add_vertex(Vector3(cos(a1) * cap_r, height, sin(a1) * cap_r))
+		st.add_vertex(Vector3(cos(a0) * cap_r, height, sin(a0) * cap_r))
+	return st.commit()
 
 
 static func _make_guide_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:

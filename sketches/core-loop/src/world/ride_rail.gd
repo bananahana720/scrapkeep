@@ -273,6 +273,22 @@ static func rivet_grind(rail_hit: Dictionary, ball: Vector3, planar_in: float, t
 	return ride
 
 
+static func chain_onto_rail(rails: Array, ball: Vector3, velocity: Vector3, top_speed_base: float,
+		max_dist := RAIL_SNAP_RADIUS) -> Dictionary:
+	var heading := Vector3(velocity.x, 0.0, velocity.z)
+	var hit := find_nearest_rail(rails, ball, heading, max_dist)
+	if hit.is_empty():
+		return {}
+	var planar := heading.length()
+	var ride = rivet_grind(hit, ball, planar, top_speed_base)
+	return {
+		"ride": ride,
+		"id": String(hit.get("id", "rail")),
+		"kind": String(hit.get("kind", "rail")),
+		"speed": float(ride.release_speed),
+	}
+
+
 func visual_state() -> String:
 	return "active" if active else "spent"
 

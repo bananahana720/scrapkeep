@@ -189,14 +189,28 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var holder: Node3D = made["holder"]
 
 	var beads: Node = c.find_child("CableGuideBeads", true, false)
+	var mast_from: Node = c.find_child("test_zip_MastFrom", true, false)
+	var mast_to: Node = c.find_child("test_zip_MastTo", true, false)
+	var arrival_ring: Node = c.find_child("CableArrivalRing", true, false)
 	var arc: Node = c.find_child("test_cannon_ArcGuide", true, false)
+	var rim_halo: Node = c.find_child("test_cannon_RimHalo", true, false)
 	var landing: Node = c.find_child("LandingBeacon", true, false)
-	_t.check("cable guide beads built along zip span", beads != null and beads.get_child_count() >= 3)
-	_t.check("launcher ballistic arc & landing beacon built",
-		arc != null and arc.get_child_count() >= Contraptions.ARC_BEAD_COUNT - 1 and landing != null)
+	_t.check("cable guide beads built along zip span", beads != null and beads.get_child_count() >= 7)
+	_t.check("grounded steel masts and arrival ring built for zip cable",
+		mast_from != null and mast_to != null and arrival_ring != null)
+	_t.check("launcher ballistic arc, rim halo & landing beacon built",
+		arc != null and arc.get_child_count() >= Contraptions.ARC_BEAD_COUNT - 1 and rim_halo != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
 	_t.check("launcher arc uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
+	var rails := [{"id": "trestle_1", "kind": "trestle", "from": Vector3(0.0, 12.0, 0.0), "to": Vector3(0.0, 12.0, 40.0), "floor": 18.0, "width": 3.0}]
+	var chained: Dictionary = RideRail.chain_onto_rail(rails, Vector3(1.5, 12.2, 6.0), Vector3(0.0, 0.0, 22.0), 14.0)
+	_t.check("chain_onto_rail gives any pilot >= 1.20x zero-brake grind",
+		chained.has("ride") and String(chained.get("id", "")) == "trestle_1"
+		and float(chained.get("speed", 0.0)) >= 22.0 * RideRail.RIVET_GRIND_SPEED_MULT - 0.01,
+		str(chained))
+	var miss: Dictionary = RideRail.chain_onto_rail(rails, Vector3(40.0, 12.0, 6.0), Vector3(0.0, 0.0, 22.0), 14.0)
+	_t.check("chain_onto_rail returns empty outside snap range", miss.is_empty())
 
 	var targets: Array = c.grapple_targets()
 	_t.eq("grapple_targets exposes all 4 active contraptions", targets.size(), 4)
