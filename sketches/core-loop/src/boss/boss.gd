@@ -1754,6 +1754,12 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 		if h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
 			_wave.pulse_at(h, ship.global_position, calm)
 			pulsed = true
+			if h.is_live() and not calm and not h.has_meta("slag_wall_sparks"):
+				h.set_meta("slag_wall_sparks", true)
+				for k in 8:
+					var ang := TAU * float(k) / 8.0
+					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out
+					FxLibrary.burst(arena, "brass_spark", Vector3(rim_pt.x, arena.ground(rim_pt) + 0.5, rim_pt.z), 5)
 		if h.is_live() and h.is_hostile() and h.type != Hazard.Threat.Type.WAVE and not h.has_meta("fx27_flashed"):
 			h.set_meta("fx27_flashed", true)
 			if is_instance_valid(ship) and ship.has_method("trigger_strike_flash"):
@@ -1988,6 +1994,8 @@ func _apply_posture(result: Dictionary) -> void:
 		var at: Vector3 = ship.cockpit_point()
 		ship.shatter_cockpit()
 		FxLibrary.burst(arena, "brass_spark", at, 16)
+		var base_at: Vector3 = ship.global_position
+		FxLibrary.burst(arena, "slam_dust", Vector3(base_at.x, arena.ground(base_at) + 0.35, base_at.z), 20)
 	if was_staggered or _posture.staggered:
 		_present_opening(0.0)
 	_publish_posture(before)

@@ -1008,6 +1008,13 @@ func _build_phase_assemblies() -> void:
 		_append_box(st, Vector3.ZERO, Vector3(0.18, 0.56, 0.72)))
 	var cap_core_mesh := _cached_phase_mesh("cap_core_emitter", func(st: SurfaceTool):
 		_append_cyl(st, Vector3.ZERO, 0.58, 0.48, 0.46, 10))
+	var collar_mesh := _cached_phase_mesh("cap_forged_collar", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 1.04, 1.32, 0.28, 14))
+	var throat_mesh := _cached_phase_mesh("cap_hot_throat", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 0.56, 0.76, 0.14, 12))
+	var collar_mat := Palette.solid(Palette.CHARCOAL)
+	collar_mat.metallic = 0.68
+	collar_mat.roughness = 0.42
 	_cap_vent_shutters.clear()
 	_cap_core_mats.clear()
 	for i in caps.size():
@@ -1015,8 +1022,20 @@ func _build_phase_assemblies() -> void:
 		holder.name = "CapVentAssembly%d" % i
 		holder.position = CAP_SPOTS[i] + Vector3.UP * 0.46
 		_deck.add_child(holder)
+		var collar := MeshInstance3D.new()
+		collar.name = "CapCollar%d" % i
+		collar.mesh = collar_mesh
+		collar.material_override = collar_mat
+		collar.position = Vector3.DOWN * 0.26
+		holder.add_child(collar)
 		var cmat := Palette.solid(Palette.AMBER, 0.35)
 		_cap_core_mats.append(cmat)
+		var throat := MeshInstance3D.new()
+		throat.name = "CapThroat%d" % i
+		throat.mesh = throat_mesh
+		throat.material_override = cmat
+		throat.position = Vector3.UP * 0.18
+		holder.add_child(throat)
 		var core_mi := MeshInstance3D.new()
 		core_mi.name = "CapVentCore%d" % i
 		core_mi.mesh = cap_core_mesh
