@@ -133,14 +133,16 @@ void fragment() {
 	} else if (family < 0.5) {
 		float edge = max(max(abs(p.x), abs(p.y)), max(0.65 * p.x - 0.64 * p.y, dot(p, vec2(-0.79, 0.68))));
 		if (edge > 0.98) { discard; }
-		vec3 enamel = mix(vec3(0.054, 0.064, 0.083), paint.rgb, 0.22 + 0.48 * seed);
-		col = enamel * (0.33 + light * 1.4) + vec3(0.8, 0.9, 1.0) * pow(light, 14.0);
-		col = mix(col, vec3(0.014, 0.012, 0.017), step(0.78, edge));
-		float cut = step(0.63 + 0.17 * p.x, p.y);
-		col = mix(col, mix(hot, vec3(1.8, 0.52, 0.045), progress), cut);
+		// Curved glossy armor shard with crisp specular bevel and glowing sheared edge.
+		vec3 enamel = mix(vec3(0.055, 0.088, 0.165), paint.rgb, 0.18 + 0.34 * seed);
+		float sheen = pow(light, 6.0);
+		col = enamel * (0.42 + light * 1.55) + vec3(0.75, 0.94, 1.15) * sheen * 1.35;
+		col = mix(col, vec3(0.014, 0.018, 0.036), step(0.82, edge));
+		float cut = step(0.60 + 0.16 * p.x, p.y);
+		col = mix(col, mix(hot, vec3(0.28, 1.75, 2.95), progress), cut);
 		float rivet = distance(p, vec2(-0.47, -0.41));
-		col = mix(col, vec3(0.013, 0.015, 0.025), 1.0 - step(0.25, rivet));
-		col = mix(col, vec3(0.6, 0.7, 0.78), 1.0 - step(0.13, rivet));
+		col = mix(col, vec3(0.013, 0.018, 0.035), 1.0 - step(0.25, rivet));
+		col = mix(col, vec3(0.72, 0.88, 0.98), 1.0 - step(0.13, rivet));
 	} else {
 		float w = max(0.0, min(1.0 - p.y, 3.2 * (p.y + 1.0)));
 		float r = abs(p.x) / max(0.01, w);
