@@ -39,6 +39,7 @@ var _play: Button
 var _play_plate: Wordmark.PlayPlate
 var _status: Label
 var _bar: ProgressBar
+var _stamp: Label
 var _loading := false
 var _game: Node
 var _start_wanted := false
@@ -184,6 +185,8 @@ func _broken(why: String) -> void:
 		return
 	_status.text = "This build did not load. Quit, then install it again."
 	_bar.hide()
+	if _stamp != null:
+		_stamp.visible = true
 	_play.text = "Quit"
 	_play.modulate.a = 1.0
 	_play.disabled = false
@@ -386,16 +389,17 @@ func _build_card() -> void:
 	fill.bg_color = AMBER
 	_bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(_bar)
-	var stamp := Label.new()
-	stamp.name = "BuildStamp"
-	stamp.text = BuildStamp.label()
-	stamp.add_theme_font_size_override("font_size", 15)
-	stamp.add_theme_color_override("font_color", Color("fff2d1"))
-	stamp.add_theme_constant_override("outline_size", 5)
-	stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
-	stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.add_child(stamp)
+	_stamp = Label.new()
+	_stamp.name = "BuildStamp"
+	_stamp.text = BuildStamp.label()
+	_stamp.visible = false
+	_stamp.add_theme_font_size_override("font_size", 15)
+	_stamp.add_theme_color_override("font_color", Color("fff2d1"))
+	_stamp.add_theme_constant_override("outline_size", 5)
+	_stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_card.add_child(_stamp)
 	_play.pressed.connect(_on_play)
 
 

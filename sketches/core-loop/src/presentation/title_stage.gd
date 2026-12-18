@@ -55,6 +55,11 @@ var _picture: TextureRect
 var _backlight := TitlePortrait.backlight()
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
+var _lamp: OmniLight3D
+var _crane: Node3D
+var _crane_yaw := 0.0
+var _motes: MultiMeshInstance3D
+var _mote_data: Array[Dictionary] = []
 var _environment: Environment
 var _clock := 0.0
 var _portrait: Node3D
@@ -127,6 +132,7 @@ func setup(ctx) -> void:
 	viewport.add_child(stage)
 	_build_lights()
 	_build_deck()
+	_build_motes()
 	_build_heroes()
 	_build_companion()
 	camera = Camera3D.new()
@@ -327,6 +333,12 @@ func _process(delta: float) -> void:
 	frame()
 	if _disc_ink != null:
 		_disc_ink.set_shader_parameter("swell", thump())
+	var live_ambience := not _reduced_motion()
+	if _lamp != null:
+		_lamp.light_energy = WorldLook.TITLE.lamp_energy * (1.0 + (0.14 * sin(_clock * 1.15) if live_ambience else 0.0))
+	if _crane != null:
+		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.22) * 0.032 if live_ambience else 0.0)
+	_step_motes(live_ambience)
 	companion.position = COMPANION_AT + Vector3(0.0, sin(_clock * 1.25) * 0.09, 0.0)
 	companion.rotation.y = -0.3 + sin(_clock * 0.35) * 0.08
 
@@ -647,13 +659,13 @@ func _build_lights() -> void:
 	_fill.light_color = WorldLook.TITLE.fill_color
 	_fill.shadow_enabled = false
 	stage.add_child(_fill)
-	var lamp := OmniLight3D.new()
-	lamp.name = "CockpitLamp"
-	lamp.position = HERO_AT + Vector3(-0.72, 0.8, 1.55)
-	lamp.light_color = WorldLook.TITLE.lamp_color
-	lamp.light_energy = WorldLook.TITLE.lamp_energy
-	lamp.omni_range = 2.65
-	stage.add_child(lamp)
+	_lamp = OmniLight3D.new()
+	_lamp.name = "CockpitLamp"
+	_lamp.position = HERO_AT + Vector3(-0.72, 0.8, 1.55)
+	_lamp.light_color = WorldLook.TITLE.lamp_color
+	_lamp.light_energy = WorldLook.TITLE.lamp_energy
+	_lamp.omni_range = 2.65
+	stage.add_child(_lamp)
 
 
 const DECK := [
@@ -685,8 +697,83 @@ func _build_deck() -> void:
 			var paint := hull.get_active_material(0).duplicate() as StandardMaterial3D
 			Palette.apply_look_pbr(paint, "rusted-salvaged-plate-worn", 3.8, 0.65)
 			hull.set_surface_override_material(0, paint)
+		if model.name == "Crane":
+			_crane = model
+			_crane_yaw = model.rotation.y
 		stage.add_child(model)
 		freeze_visual(model)
+
+
+func _build_motes() -> void:
+	var count := 38
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.instance_count = count
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 12
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		st.set_normal(Vector3.BACK)
+		st.set_color(Color.WHITE)
+		st.add_vertex(Vector3.ZERO)
+		st.set_normal(Vector3.BACK)
+		st.set_color(Color(1.0, 1.0, 1.0, 0.0))
+		st.add_vertex(Vector3(cos(a0) * 0.5, sin(a0) * 0.5, 0.0))
+		st.set_normal(Vector3.BACK)
+		st.set_color(Color(1.0, 1.0, 1.0, 0.0))
+		st.add_vertex(Vector3(cos(a1) * 0.5, sin(a1) * 0.5, 0.0))
+	multi.mesh = st.commit()
+	_motes = MultiMeshInstance3D.new()
+	_motes.name = "WorkshopMotes"
+	_motes.multimesh = multi
+	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.no_depth_test = false
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_motes.material_override = mat
+	stage.add_child(_motes)
+	_mote_data.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4073
+	for i in count:
+		var base := HERO_AT + Vector3(rng.randf_range(-3.6, 2.2), rng.randf_range(-0.6, 2.4), rng.randf_range(-4.5, 1.8))
+		_mote_data.append({
+			"base": base,
+			"speed": rng.randf_range(0.08, 0.24),
+			"sway": rng.randf_range(0.14, 0.42),
+			"phase": rng.randf_range(0.0, TAU),
+			"scale": rng.randf_range(0.028, 0.062),
+			"span": rng.randf_range(1.6, 3.2),
+		})
+	_step_motes(false)
+
+
+func _step_motes(live: bool) -> void:
+	if _motes == null or _motes.multimesh == null:
+		return
+	var multi := _motes.multimesh
+	var t := _clock if live else 0.0
+	var open_w := smoothstep(0.35, 0.95, _pullback / PULLBACK_S)
+	for i in _mote_data.size():
+		var d: Dictionary = _mote_data[i]
+		var span: float = d.span
+		var lift := fmod(float(d.phase) * 0.4 + t * float(d.speed), span)
+		var life := sin((lift / span) * PI)
+		var sway_x := sin(t * 0.55 + float(d.phase)) * float(d.sway)
+		var sway_z := cos(t * 0.41 + float(d.phase) * 1.3) * float(d.sway) * 0.6
+		var pos := Vector3(d.base) + Vector3(sway_x, lift - span * 0.4, sway_z)
+		var s := float(d.scale) * (0.45 + 0.55 * life)
+		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
+		multi.set_instance_color(i, Color(1.0, 0.80, 0.44, 0.62 * life * open_w))
 
 
 func _build_heroes() -> void:
