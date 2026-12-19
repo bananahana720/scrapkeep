@@ -1,0 +1,281 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { createInterface } from "node:readline";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { configuredXdgDataHome } from "./lib/godot-runtime.mjs";
+import {
+  guardLoad,
+  launch,
+  writeBaseline,
+  measure,
+  options,
+  summarizeSample,
+  withInterrupts,
+  withLock,
+  withWallpaperPaused,
+} from "./gpu-baseline-4080.mjs";
+
+async function temporary(job) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gpu-test-"));
+  try {
+    return await job(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+for (const [prior, interrupt] of [
+  [false, null],
+  [true, null],
+  [false, "SIGTERM"],
+  [false, "SIGINT"],
+]) {
+  test(`mpv restores pause=${prior} after ${interrupt ?? "a failed job"}`, () =>
+    temporary(async (dir) => {
+      const socket = path.join(dir, "omarchy-live-bg.sock");
+      const calls = [];
+      const server = createServer((conn) => {
+        createInterface({ input: conn }).on("line", (line) => {
+          const { request_id, command } = JSON.parse(line);
+          calls.push([request_id, ...command]);
+          conn.write('{"event":"idle"}\n');
+          conn.end(JSON.stringify({ request_id, data: prior, error: "success" }) + "\n");
+        });
+      });
+      server.listen(socket);
+      await once(server, "listening");
+      try {
+        await assert.rejects(
+          withInterrupts((signal) =>
+            withWallpaperPaused(socket, (paused) => {
+              assert.equal(paused, true);
+              assert.equal(calls.length, 2);
+              if (interrupt) {
+                process.emit(interrupt);
+                signal.throwIfAborted();
+                assert.fail("interrupt ignored");
+              }
+              throw new Error("sample failed");
+            }),
+          ),
+          interrupt ? /Benchmark interrupted/ : /sample failed/,
+        );
+        assert.deepEqual(calls, [
+          [1, "get_property", "pause"],
+          [2, "set_property", "pause", true],
+          [3, "set_property", "pause", prior],
+        ]);
+      } finally {
+        server.close();
+      }
+    }));
+}
+
+test("absent wallpaper and load guard", async () => {
+  assert.equal(await withWallpaperPaused("/missing/omarchy-live-bg.sock", (s) => s), "not_running");
+  assert.throws(() => guardLoad(40, [40]), /Load/);
+  assert.throws(() => guardLoad(40, [45]), /Load/);
+  assert.equal(guardLoad(40, [39.99]).loadavg[0], 39.99);
+});
+
+test(
+  "exclusive lock survives a rejected job and releases on exit",
+  { skip: process.platform !== "linux" },
+  () =>
+    temporary(async (dir) => {
+      const file = path.join(dir, "lock");
+      const signal = new AbortController().signal;
+      const order = [];
+      let next;
+      await assert.rejects(
+        withLock(
+          signal,
+          async () => {
+            order.push(1);
+            next = withLock(signal, () => order.push(3), file);
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            order.push(2);
+            throw new Error("failed");
+          },
+          file,
+        ),
+        /failed/,
+      );
+      await next;
+      assert.deepEqual(order, [1, 2, 3]);
+    }),
+);
+
+test("isolated, uncapped gamescope with only a probe input after --", () => {
+  const dir = "/tmp/example";
+  const { env, command, args } = launch(dir);
+  assert.equal(command, "gamescope");
+  assert.deepEqual(args.slice(0, 6), ["--backend", "headless", "-W", "1920", "-H", "1080"]);
+  assert.ok(args.includes("--disable-vsync"));
+  assert.ok(!args.some((a) => a.startsWith("--fixed-fps")));
+  assert.equal(args[args.indexOf("--resolution") + 1], "1920x1080");
+  assert.equal(args[args.indexOf("--audio-driver") + 1], "Dummy");
+  assert.deepEqual(args.slice(args.lastIndexOf("--") + 1), [dir + "/target.json"]);
+  assert.deepEqual(
+    [
+      env.HOME,
+      configuredXdgDataHome(env),
+      env.XDG_CONFIG_HOME,
+      env.XDG_STATE_HOME,
+      env.XDG_CACHE_HOME,
+    ],
+    ["home", "data", "config", "state", "cache"].map((s) => dir + "/" + s),
+  );
+});
+
+function sample(spec, ms = 10) {
+  return {
+    id: spec.id,
+    scene: spec.boss ? "boss" : ({ camp: "title", meteor_crater: "lap" }[spec.id] ?? "stage"),
+    adapter: "NVIDIA GeForce RTX 4080",
+    profile: "default",
+    preset: "high",
+    size: [1920, 1080],
+    vsync: 0,
+    max_fps: 0,
+    mobs: spec.mobs ?? 0,
+    combat_s: 1,
+    drawn_frames: 100,
+    frames: Array.from({ length: 100 }, (_, i) => ({
+      frametime_ms: i === 99 ? 45 : i === 98 ? ms + 5 : ms,
+      primitives: 200000 + i,
+      draw_calls: 700 + i,
+      physics_ms: i / 10,
+    })),
+  };
+}
+
+test("default interleaved passes preserve per-pass tails and ranges", async () => {
+  const config = options(["--sample-s", "0.5"]);
+  const ids = [
+    "park_dam",
+    "park_flume",
+    "park_pit",
+    "park_sinkhole",
+    "park_islands",
+    "park_crown",
+    "park_slag_bowl",
+    "waking_arena",
+    "mind_arena",
+    "camp",
+    "meteor_crater",
+    "s4_horde60",
+    "s5_horde100",
+  ];
+  const order = [];
+  const result = await measure(
+    config,
+    (spec, pass) => {
+      order.push(spec.id);
+      return sample(spec, [10, 14, 9][pass - 1]);
+    },
+    () => ({ loadavg: [1, 2, 3], nproc: 32 }),
+  );
+  assert.deepEqual(order, [...ids, ...ids, ...ids]);
+  const row = result.passes[0].results.park_dam;
+  assert.deepEqual(
+    [row.frames, row.p50_ms, row.p95_ms, row.p99_ms, row.max_ms, row.over_16_7_ms, row.over_33_ms],
+    [100, 10, 10, 15, 45, 1, 1],
+  );
+  assert.deepEqual(
+    [
+      row.draw_calls,
+      row.p99_draw_calls,
+      row.primitives,
+      row.max_primitives,
+      row.physics_ms,
+      row.p99_physics_ms,
+    ],
+    [749.5, 798, 200049.5, 200099, 4.95, 9.8],
+  );
+  assert.equal(result.passes[0].results.s4_horde60.mobs, 60);
+  assert.equal(result.passes[0].results.s5_horde100.mobs, 100);
+  const stats = result.summary.park_dam;
+  assert.deepEqual(stats.p99_ms, { median: 15, min: 14, max: 19 });
+  assert.deepEqual(stats.p50_ms, { median: 10, min: 9, max: 14 });
+  assert.equal(stats.limiter, "draw_call_submission");
+  assert.equal(stats.ceiling_ok, true);
+  assert.equal(stats.geometry_ok, false);
+  await temporary((dir) => {
+    writeBaseline(dir, { ...result, wallpaper_paused: true });
+    const json = JSON.parse(readFileSync(path.join(dir, "baseline.json"), "utf8"));
+    assert.deepEqual(json.summary.park_dam, stats);
+    assert.equal(json.passes[2].after.nproc, 32);
+    assert.match(
+      readFileSync(path.join(dir, "baseline.md"), "utf8"),
+      /park_dam .*15 \[14–19\].*pass .*over/,
+    );
+  });
+});
+
+test("CLI filters and numeric bounds", () => {
+  const config = options([
+    "--only",
+    "camp,mind_arena",
+    "--passes",
+    "1",
+    "--warmup-s",
+    "0",
+    "--max-load",
+    "8",
+    "--out",
+    "/tmp/x",
+    "--dry-run",
+  ]);
+  assert.deepEqual(
+    config.targets.map((t) => t.id),
+    ["camp", "mind_arena"],
+  );
+  assert.deepEqual(
+    [config.passes, config.warmup_s, config.sample_s, config.maxLoad, config.out, config.dryRun],
+    [1, 0, 5, 8, "/tmp/x", true],
+  );
+  for (const args of [
+    ["--only", "camp,camp"],
+    ["--only", "oops"],
+    ["--passes", "1.5"],
+    ["--sample-s", "0"],
+    ["--max-load", "NaN"],
+    ["--fixed-fps", "30"],
+  ])
+    assert.throws(() => options(args));
+});
+
+test("missing work, wrong launch conditions and invalid counters fail closed", () => {
+  const spec = { id: "park_dam", sample_s: 1 };
+  for (const fault of [
+    { frames: [] },
+    { drawn_frames: 0 },
+    { id: "park_pit" },
+    { scene: "title" },
+    { adapter: "llvmpipe" },
+    { max_fps: 30 },
+    { vsync: 1 },
+    { profile: "sitting" },
+    { preset: "low" },
+    { size: [1280, 720] },
+    { mobs: 1 },
+  ]) {
+    assert.throws(() => summarizeSample({ ...sample(spec), ...fault }, spec));
+  }
+  for (const fault of [
+    { draw_calls: 0 },
+    { frametime_ms: 0 },
+    { primitives: 0 },
+    { physics_ms: NaN },
+  ]) {
+    const data = sample(spec);
+    Object.assign(data.frames[3], fault);
+    assert.throws(() => summarizeSample(data, spec));
+  }
+  assert.throws(() => summarizeSample(sample(spec), { ...spec, sample_s: 5 }), /Short/);
+});
