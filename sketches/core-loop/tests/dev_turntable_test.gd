@@ -71,6 +71,12 @@ func _run() -> void:
 	_t.check("studio on enemy succeeds", bool(st_on.get("ok", false)), String(st_on.get("text", "")))
 	var st_data: Dictionary = st_on.get("data", {})
 	_t.check("studio reports positive distance", float(st_data.get("distance", 0.0)) > 0.0, "")
+	var st_sub_off: Dictionary = cmds.run_one_detailed("studio subject off")
+	_t.check("studio subject off succeeds", bool(st_sub_off.get("ok", false)), String(st_sub_off.get("text", "")))
+	_t.check("studio subject off hides enemy", not enemies[0].visible, "")
+	var st_sub_on: Dictionary = cmds.run_one_detailed("studio subject on")
+	_t.check("studio subject on succeeds", bool(st_sub_on.get("ok", false)), String(st_sub_on.get("text", "")))
+	_t.check("studio subject on restores enemy", enemies[0].visible, "")
 	var st_yaw: Dictionary = cmds.run_one_detailed("studio yaw 90")
 	_t.check("studio yaw succeeds", bool(st_yaw.get("ok", false)), "")
 	cmds.run_one("studio off")
@@ -102,16 +108,28 @@ func _run() -> void:
 	_t.check("crater off removes VictoryLap cleanly", game.get_node_or_null("VictoryLap") == null, "")
 
 	var ui_rows: Array = cat.get("ui_screens", [])
+	var ui_ids: Array = ui_rows.map(func(r): return String(r["id"]))
+	_t.check("ui catalog includes companion", ui_ids.has("companion"), str(ui_ids))
+	_t.check("ui catalog includes scrapbook", ui_ids.has("scrapbook"), str(ui_ids))
+	_t.check("ui catalog excludes bare hud and field_notes", not ui_ids.has("hud") and not ui_ids.has("field_notes"), str(ui_ids))
 	for row in ui_rows:
 		var sid := String(row["id"])
 		var ui_res: Dictionary = cmds.run_one_detailed("ui %s" % sid)
 		_t.check("ui %s opens cleanly" % sid, bool(ui_res.get("ok", false)), String(ui_res.get("text", "")))
+		if sid == "companion":
+			var ws_c = game.get_node_or_null("Workshop")
+			_t.check("ui companion opens visible CompanionPanel", ws_c != null and ws_c.companion_panel.is_open() and ws_c.companion_panel.visible, "")
+		elif sid == "scrapbook":
+			var book = game.screens.walk_page()
+			_t.check("ui scrapbook opens visible CampScrapbook", book != null and book.name == "CampScrapbook" and book.visible, "")
+		elif sid == "summary":
+			_t.check("ui summary ends run into SUMMARY", game.run.over and game.flow.state == game.flow.SUMMARY, "")
 	cmds.run_one("ui off")
 	var pause_menu = game.get_node_or_null("PauseMenu")
 	_t.check("ui off closes pause menu", pause_menu == null or not pause_menu.is_open(), "")
-	_t.check("ui off closes field notes", not game.notes_held(), "")
+	_t.check("ui off closes scrapbook walk page", game.screens.walk_page() == null, "")
 	var ws = game.get_node_or_null("Workshop")
-	_t.check("ui off closes workshop counter and pick", ws == null or (not ws.counter.is_open() and not ws.pick.is_open()), "")
+	_t.check("ui off closes workshop counter, pick, and companion", ws == null or (not ws.counter.is_open() and not ws.pick.is_open() and not ws.companion_panel.is_open()), "")
 	_t.check("ui off closes ending sequence", not game.screens.ending_open(), "")
 
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")

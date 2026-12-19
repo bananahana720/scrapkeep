@@ -299,7 +299,8 @@ func run_script(script: String, scripted := false) -> void:
 			await sheet_detailed(DevCommands.word(words, 1, "presets"), DevCommands.word(words, 2), scripted)
 		elif head == "shot":
 			_echo(text)
-			await shot(DevCommands.word(words, 1), scripted)
+			var raw := words.size() >= 2 and words[1].to_lower() == "--raw"
+			await shot_detailed(DevCommands.word(words, 2 if raw else 1), scripted, raw)
 		elif head == "quit":
 			get_tree().quit()
 			return
@@ -585,7 +586,7 @@ func shot(id := "", close_menu := false) -> String:
 	return String(result.text)
 
 
-func shot_detailed(id := "", close_menu := false) -> Dictionary:
+func shot_detailed(id := "", close_menu := false, raw := false) -> Dictionary:
 	if _busy:
 		return _answer(false, "!a still or sheet is already running")
 	_busy = true
@@ -612,11 +613,12 @@ func shot_detailed(id := "", close_menu := false) -> Dictionary:
 	var err := image.save_png(path)
 	if err != OK:
 		return _answer(false, "!could not save %s (%d)" % [path, err])
+	var is_dead_frame := false if raw else FrameRead.is_dead(read)
 	var data := {"path": ProjectSettings.globalize_path(path), "width": image.get_width(), "height": image.get_height(),
-		"metrics": read, "dead_frame": FrameRead.is_dead(read), "cam": lens.mode, "look": look.preset_name,
+		"metrics": read, "dead_frame": is_dead_frame, "raw": raw, "cam": lens.mode, "look": look.preset_name,
 		"quality": GraphicsPreset.current, "stage": _stage_name()}
 	SafeStore.write_atomic(shot_dir.path_join(stem + ".json"), JSON.stringify(data, "\t"))
-	var dead := FrameRead.note(read)
+	var dead := "" if raw else FrameRead.note(read)
 	return _answer(true, "still -> %s%s" % [data.path, ("  dead frame: " + dead) if dead != "" else ""], data)
 
 

@@ -105,12 +105,25 @@ func _frame_reads() -> void:
 	_t.check("smooth blank sky gradient stays dead for sky", FrameRead.is_dead(m) and m.reason == "sky", str(m))
 
 	var tiny_dot := Image.create(160, 90, false, Image.FORMAT_RGB8)
-	tiny_dot.fill(Color(0.737, 0.737, 0.737))
+	tiny_dot.fill(Color(0.50, 0.50, 0.50))
 	for y in range(44, 46):
 		for x in range(79, 81):
 			tiny_dot.set_pixel(x, y, Color(0.1, 0.2, 0.9))
 	m = FrameRead.metrics(tiny_dot)
 	_t.check("near-blank studio frame with tiny speck stays dead for sky", FrameRead.is_dead(m) and m.reason == "sky", str(m))
+
+	var sky_hud := Image.create(160, 90, false, Image.FORMAT_RGB8)
+	sky_hud.fill(Color(0.55, 0.72, 0.95))
+	for y in range(0, 12):
+		for x in range(0, 160):
+			sky_hud.set_pixel(x, y, Color(float(x) / 160.0, float(y) / 12.0, 0.2 + 0.6 * float((x + y) % 7) / 6.0))
+	for y in range(82, 90):
+		for x in range(10, 150):
+			sky_hud.set_pixel(x, y, Color(0.9 - float(x) / 180.0, 0.25 + float(y - 82) / 12.0, 0.15 + 0.5 * float((x * 3) % 5) / 4.0))
+	m = FrameRead.metrics(sky_hud)
+	_t.check("85% flat sky with perimeter HUD panels stays dead for sky",
+		float(m.top_share) >= 0.78 and float(m.contrast_share) >= 0.12 and int(m.unique_colours) >= 100 and FrameRead.is_dead(m) and m.reason == "sky",
+		str(m))
 
 
 func _sheet_grids() -> void:

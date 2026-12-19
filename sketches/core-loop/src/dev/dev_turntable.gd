@@ -16,18 +16,26 @@ const Arena := preload("res://src/boss/arena.gd")
 const CampHub := preload("res://src/world/camp_hub.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const CampScrapbook := preload("res://src/ui/camp_scrapbook.gd")
+const Companion := preload("res://src/core/companion.gd")
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 
-const STUDIO_BG_LINEAR := Color(0.50, 0.50, 0.50)
-const STUDIO_FLOOR_LINEAR := Color(0.41, 0.41, 0.41)
-const STUDIO_HIDE_NAMES := ["Badge", "WardenRing"]
+const STUDIO_BG_SRGB := Color(0.50, 0.50, 0.50)
+const STUDIO_FLOOR_SRGB := Color(0.41, 0.41, 0.41)
+const STUDIO_HIDE_NAMES := ["Badge", "WardenRing", "Trail", "SpeedLines", "Indicator", "VelocityTrail", "BallTrail", "SynergyRing"]
 const CRATER_MOUNT_POS := Vector3(0.0, 2000.0, 0.0)
 const CRATER_LOOK_OFFSET := Vector3(0.0, -18.0, 0.0)
 const CRATER_EYE_OFFSET := Vector3(0.0, 6.0, -14.0)
 const STUDIO_PITCH_DEG := -18.0
 const STUDIO_FOV := 36.0
-const STUDIO_MIN_DIST := 4.5
+const STUDIO_MIN_FOV := 14.0
+const STUDIO_MIN_DIST := 5.2
+const STUDIO_LENS_CLEARANCE := 4.6
 const STUDIO_PAD := 0.90
+const STUDIO_ACTOR_MESH_MAX_EXTENT := 12.0
+const STUDIO_ENEMY_MESH_MAX_EXTENT := 48.0
+const STUDIO_BOSS_MESH_MAX_EXTENT := 140.0
 
 const BOSS_ARENA_ROWS := {
 	"brindle": {"map": "park_slag_bowl", "radius": Arena.FLOOR_R, "phase_labels": ["Requisition", "Furnace", "Scuttle", "Chase"]},
@@ -39,9 +47,9 @@ const EXCLUDED_UI_PAGES := ["meta_page", "comic_page"]
 const EXTRA_UI_SCREENS := [
 	{"id": "settings", "source": "res://src/ui/settings_pages.gd"},
 	{"id": "camp_menu", "source": "res://src/ui/camp_menu.gd"},
-	{"id": "hud", "source": "res://src/ui/hud.gd"},
+	{"id": "scrapbook", "source": "res://src/ui/camp_scrapbook.gd"},
+	{"id": "companion", "source": "res://src/ui/companion_panel.gd"},
 	{"id": "pause", "source": "res://src/ui/pause_menu.gd"},
-	{"id": "field_notes", "source": "res://src/ui/field_notes.gd"},
 	{"id": "start_pick", "source": "res://src/ui/start_pick_card.gd"},
 	{"id": "tree_pick", "source": "res://src/ui/tree_pick.gd"},
 	{"id": "shop_counter", "source": "res://src/ui/shop_counter.gd"},
@@ -58,7 +66,7 @@ const PAGE_TO_SCREEN_ID := {
 	"work_orders_page": "work_orders",
 }
 
-const SCREEN_NOTES := "21 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excl. unmounted meta_page and embedded comic_page) + 9 runtime overlays/HUD (settings, camp_menu, hud, pause, field_notes, start_pick, tree_pick, shop_counter, ending)"
+const SCREEN_NOTES := "21 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excl. unmounted meta_page and embedded comic_page) + 9 runtime modals/camp stations (settings, camp_menu, scrapbook, companion, pause, start_pick, tree_pick, shop_counter, ending)"
 
 var game
 var console
@@ -72,6 +80,9 @@ var _studio_floor: MeshInstance3D
 var _studio_prop: Node3D
 var _crater_node: Node3D
 var _crater_saved_player := {}
+var _scrapbook_page: Control
+var _studio_keeps: Array[Node] = []
+var _studio_subject_hidden: Array = []
 var _hidden_nodes: Array = []
 var _hidden_lights: Array = []
 var _hidden_layers: Array = []
@@ -100,11 +111,16 @@ func _exit_tree() -> void:
 	studio_off()
 	vantage_off()
 	crater_off()
+	if is_instance_valid(_scrapbook_page):
+		if _scrapbook_page.get_parent() != null:
+			_scrapbook_page.get_parent().remove_child(_scrapbook_page)
+		_scrapbook_page.queue_free()
+		_scrapbook_page = null
 
 
 func register(commands) -> void:
 	commands.add("catalog", "[kind]", "dump JSON catalog of enumerable dailies subjects from game data", _cmd_catalog)
-	commands.add("studio", "<on [target] [arg]|yaw <deg>|pitch <deg>|dist <m>|off|state>", "stage an actor in a neutral mid-grey studio turntable rig", _cmd_studio)
+	commands.add("studio", "<on [target] [arg]|yaw <deg>|pitch <deg>|dist <m>|subject <on|off>|off|state>", "stage an actor in a neutral mid-grey studio turntable rig", _cmd_studio)
 	commands.add("vantage", "<target [yaw] [pitch] [dist] [fov]|at <cx> <cy> <cz> <yaw> <pitch> <dist> [fov]|off>", "place a fixed world-space vantage camera under default lighting", _cmd_vantage)
 	commands.add("active", "<rack|fire|drop|clear> [id]", "equip, trigger, drop, or clear an active slot module", _cmd_active)
 	commands.add("crater", "<on|off>", "mount or remove the VictoryLap Meteor Crater space for vantage stills", _cmd_crater)
@@ -114,7 +130,7 @@ func register(commands) -> void:
 func _build_studio_rig() -> void:
 	_studio_env = Environment.new()
 	_studio_env.background_mode = Environment.BG_COLOR
-	_studio_env.background_color = STUDIO_BG_LINEAR
+	_studio_env.background_color = STUDIO_BG_SRGB
 	_studio_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_studio_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_studio_env.ambient_light_color = Color.WHITE
@@ -160,11 +176,11 @@ func _build_studio_rig() -> void:
 	disc.top_radius = 12.0
 	disc.bottom_radius = 12.0
 	disc.height = 0.04
-	disc.radial_segments = 48
+	disc.radial_segments = 64
 	_studio_floor.mesh = disc
 	var floor_mat := StandardMaterial3D.new()
 	floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	floor_mat.albedo_color = STUDIO_FLOOR_LINEAR
+	floor_mat.albedo_color = STUDIO_FLOOR_SRGB
 	floor_mat.roughness = 1.0
 	floor_mat.metallic = 0.0
 	_studio_floor.material_override = floor_mat
@@ -392,11 +408,19 @@ func _cmd_studio(args: Array[String]):
 				return "!studio dist <m>"
 			_studio_dist = clampf(args[1].to_float(), 1.5, 250.0)
 			return {"ok": true, "text": "studio dist %.2f" % _studio_dist, "data": _studio_state()}
+		"subject":
+			if not _studio_active:
+				return "!studio is not active"
+			if args.size() < 2 or not (args[1].to_lower() in ["on", "off"]):
+				return "!studio subject <on|off>"
+			var show := args[1].to_lower() == "on"
+			_set_studio_subject_visible(show)
+			return {"ok": true, "text": "studio subject %s" % ("on" if show else "off"), "data": {"subject_visible": show}}
 		"on":
 			var target_kind := args[1].to_lower() if args.size() >= 2 else "player"
 			var extra := args[2] if args.size() >= 3 else ""
 			return _studio_on(target_kind, extra)
-	return "!studio <on [target] [arg]|yaw <deg>|pitch <deg>|dist <m>|off|state>"
+	return "!studio <on [target] [arg]|yaw <deg>|pitch <deg>|dist <m>|subject <on|off>|off|state>"
 
 
 func _studio_state() -> Dictionary:
@@ -455,6 +479,8 @@ func _studio_on(target_kind: String, extra: String) -> Dictionary:
 		_:
 			return {"ok": false, "text": "!unknown studio target '%s'" % target_kind, "data": {}}
 
+	_studio_keeps = keeps.duplicate()
+	_studio_subject_hidden.clear()
 	_isolate_nodes(keeps)
 	for k in keeps:
 		if not is_instance_valid(k):
@@ -464,17 +490,19 @@ func _studio_on(target_kind: String, extra: String) -> Dictionary:
 				if (sub as Node3D).visible:
 					_hidden_nodes.append([sub, true])
 					(sub as Node3D).visible = false
-	var aabb := _merged_aabb(keeps)
+	var max_extent := STUDIO_BOSS_MESH_MAX_EXTENT if target_kind == "boss" else (STUDIO_ENEMY_MESH_MAX_EXTENT if target_kind == "enemy" else STUDIO_ACTOR_MESH_MAX_EXTENT)
+	var aabb := _merged_aabb(keeps, max_extent)
 	var has_bounds := aabb.size.length() > 0.001
 	if not has_bounds:
 		var origin: Vector3 = (keeps[0] as Node3D).global_position if keeps[0] is Node3D else Vector3.ZERO
 		aabb = AABB(origin - Vector3.ONE, Vector3.ONE * 2.0)
 	_studio_aabb_size = aabb.size
 	_studio_center = aabb.get_center()
-	var radius := maxf(aabb.size.length() * 0.5, 0.65)
-	_studio_fov = STUDIO_FOV
+	var radius := maxf(aabb.size.length() * 0.5, 0.50)
 	_studio_pitch = STUDIO_PITCH_DEG
-	_studio_dist = maxf(STUDIO_MIN_DIST, (radius * STUDIO_PAD) / sin(deg_to_rad(_studio_fov * 0.5)))
+	var ideal_dist := (radius * STUDIO_PAD) / sin(deg_to_rad(STUDIO_FOV * 0.5))
+	_studio_dist = maxf(STUDIO_MIN_DIST, maxf(STUDIO_LENS_CLEARANCE + radius, ideal_dist))
+	_studio_fov = clampf(rad_to_deg(2.0 * asin(clampf((radius * STUDIO_PAD) / _studio_dist, 0.05, 0.95))), STUDIO_MIN_FOV, STUDIO_FOV)
 
 	_studio_rig.visible = true
 	var floor_r := clampf(radius * 2.0, 2.5, 40.0)
@@ -498,7 +526,25 @@ func _studio_on(target_kind: String, extra: String) -> Dictionary:
 	return {"ok": true, "text": "studio on %s (dist=%.1f)" % [label, _studio_dist], "data": _studio_state()}
 
 
+func _set_studio_subject_visible(show: bool) -> void:
+	if not show:
+		if not _studio_subject_hidden.is_empty():
+			return
+		for k in _studio_keeps:
+			if is_instance_valid(k) and k is Node3D and (k as Node3D).visible:
+				_studio_subject_hidden.append([k, true])
+				(k as Node3D).visible = false
+		return
+	for pair in _studio_subject_hidden:
+		var node = pair[0]
+		if is_instance_valid(node):
+			node.visible = bool(pair[1])
+	_studio_subject_hidden.clear()
+
+
 func studio_off() -> void:
+	_set_studio_subject_visible(true)
+	_studio_keeps.clear()
 	if is_instance_valid(_studio_prop):
 		_studio_prop.queue_free()
 	_studio_prop = null
@@ -566,7 +612,7 @@ func _hide_siblings_walk(node: Node, keep_set: Dictionary, ancestor_set: Diction
 		_hide_siblings_walk(child, keep_set, ancestor_set)
 
 
-func _merged_aabb(roots: Array[Node]) -> AABB:
+func _merged_aabb(roots: Array[Node], max_mesh_extent := STUDIO_BOSS_MESH_MAX_EXTENT) -> AABB:
 	var found := false
 	var acc := AABB()
 	for r in roots:
@@ -580,13 +626,15 @@ func _merged_aabb(roots: Array[Node]) -> AABB:
 			var mi := n as MeshInstance3D
 			if mi == null or not mi.is_visible_in_tree() or mi.mesh == null:
 				continue
+			if mi.mesh is ImmediateMesh:
+				continue
 			if _under_studio_hidden(mi, r):
 				continue
 			var local := mi.get_aabb()
 			if not local.size.is_finite() or local.size.length() < 0.001:
 				continue
 			var world_box := mi.global_transform * local
-			if not world_box.size.is_finite() or world_box.size.length() > 140.0:
+			if not world_box.size.is_finite() or world_box.size.length() > max_mesh_extent:
 				continue
 			if not found:
 				acc = world_box
@@ -1005,6 +1053,11 @@ func _close_ui() -> void:
 			game.screens.ending_sequence = null
 		if game.screens.walk_page() != null:
 			game.screens.close_walk_page()
+		if is_instance_valid(_scrapbook_page):
+			if _scrapbook_page.get_parent() != null:
+				_scrapbook_page.get_parent().remove_child(_scrapbook_page)
+			_scrapbook_page.queue_free()
+			_scrapbook_page = null
 		if game.screens.camp_open():
 			var camp = game.screens.camp_page()
 			if camp != null and camp.customize != null and camp.customize.visible:
@@ -1092,10 +1145,20 @@ func _open_ui(id: String) -> Dictionary:
 		"summary":
 			if not _ensure_clean_play_for_ui():
 				return {"ok": false, "text": "!could not enter play for summary screen", "data": {}}
-			game.flow.run_won = false
-			game.flow.death_cause = "Slag press"
-			game.flow.state = game.flow.SUMMARY
-			game.events.flow_changed.emit("summary")
+			var was_god: bool = console != null and console.fight != null and console.fight.god
+			if was_god:
+				console.fight.set_god(false)
+			for _hit in 2:
+				if not game.run.alive():
+					break
+				game.run.damage(99999.0, "Slag press")
+			if game.flow.state != game.flow.SUMMARY:
+				game.flow.death_cause = "Slag press"
+				game.flow.end_run_summary(false)
+			if was_god:
+				console.fight.set_god(true)
+			if game.flow.state != game.flow.SUMMARY:
+				return {"ok": false, "text": "!summary screen failed to open", "data": {}}
 		"help":
 			game.flow.show_title()
 			if not game.screens.help_open():
@@ -1164,12 +1227,45 @@ func _open_ui(id: String) -> Dictionary:
 				game.screens.toggle_radio()
 			if not game.screens.radio_open():
 				return {"ok": false, "text": "!radio page failed to open", "data": {}}
-		"hud":
-			if not _ensure_clean_play_for_ui():
-				return {"ok": false, "text": "!could not enter play for hud screen", "data": {}}
-			if game.hud == null:
-				return {"ok": false, "text": "!no HUD mounted", "data": {}}
-			game.hud.visible = true
+		"scrapbook":
+			game.flow.show_title()
+			if game.hud != null:
+				game.hud.visible = true
+			if not game.screens.walking():
+				game.screens.toggle_camp()
+			if not game.screens.walk_live():
+				return {"ok": false, "text": "!could not enter camp walk for scrapbook", "data": {}}
+			if game.run_moments != null and game.run_moments.has_method("saved_path"):
+				game.run_moments.saved_path()
+			var dir: String = game.storage_dir if game.get("storage_dir") != null else "user://"
+			var store := ScrapbookStore.new(dir)
+			var pages: Array = store.summaries()
+			if pages.is_empty():
+				pages = [_sample_scrapbook_page()]
+			var book := CampScrapbook.new()
+			book.name = "CampScrapbook"
+			book.store = store
+			book.show_pages(pages)
+			_scrapbook_page = book
+			game.screens.open_walk_page(book)
+			if game.screens.walk_page() != book or not book.visible:
+				return {"ok": false, "text": "!scrapbook page failed to open", "data": {}}
+		"companion":
+			game.flow.show_title()
+			if game.hud != null:
+				game.hud.visible = true
+			if not game.screens.walking():
+				game.screens.toggle_camp()
+			if game.ctx != null and game.ctx.profile != null and game.flow.profile_companion().is_empty():
+				var comp := Companion.new()
+				for piece_id in ["primer_coil", "ram_prow", "escape_vent"]:
+					comp.acquire(piece_id)
+				comp.assemble(["primer_coil", "ram_prow"])
+				game.ctx.profile.set_companion(comp.to_dict())
+			game.screens.walk_companion()
+			var ws_comp = game.get_node_or_null("Workshop")
+			if ws_comp == null or ws_comp.companion_panel == null or not ws_comp.companion_panel.is_open():
+				return {"ok": false, "text": "!companion panel failed to open", "data": {}}
 		"pause":
 			if not _ensure_clean_play_for_ui():
 				return {"ok": false, "text": "!could not enter play for pause screen", "data": {}}
@@ -1179,15 +1275,6 @@ func _open_ui(id: String) -> Dictionary:
 			menu.open()
 			if not menu.is_open():
 				return {"ok": false, "text": "!PauseMenu refused to open", "data": {}}
-		"field_notes":
-			if not _ensure_clean_play_for_ui():
-				return {"ok": false, "text": "!could not enter play for field_notes screen", "data": {}}
-			if game.get("notes") == null:
-				return {"ok": false, "text": "!no FieldNotes mounted", "data": {}}
-			game.hold_notes(true)
-			game.notes.show_page(0)
-			if not game.notes_held():
-				return {"ok": false, "text": "!FieldNotes failed to open", "data": {}}
 		"start_pick":
 			if not _ensure_clean_play_for_ui(false, true):
 				return {"ok": false, "text": "!could not enter play for start_pick screen", "data": {}}
@@ -1247,3 +1334,23 @@ func _open_ui(id: String) -> Dictionary:
 		_:
 			return {"ok": false, "text": "!unknown ui screen '%s'" % id, "data": {}}
 	return {"ok": true, "text": "ui %s" % id, "data": {"screen": id}}
+
+
+func _sample_scrapbook_page() -> Dictionary:
+	return {
+		"schema": 1,
+		"run_id": "dailies-sample-shift",
+		"pilot_name": "Sable",
+		"world": 1,
+		"world_name": "The Spillway",
+		"title": "THE SPILLWAY SHIFT",
+		"won": false,
+		"outcome": "lost",
+		"stage_reached": 1,
+		"panels": [
+			{"kind": "opening", "caption": "Meanwhile, at The Spillway.", "sfx": "", "size": "wide", "world": 1},
+			{"kind": "biggest_hit", "caption": "Impact 48. Paperwork to follow.", "sfx": "KLANG!", "size": "square", "world": 1},
+			{"kind": "top_speed", "caption": "28.4 m/s. Over the posted limit.", "sfx": "FWOOSH", "size": "square", "world": 1},
+			{"kind": "finale", "caption": "To be continued. Unfortunately.", "sfx": "fzzt", "size": "wide", "world": 1},
+		],
+	}

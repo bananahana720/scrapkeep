@@ -1222,6 +1222,10 @@ func _drop_lap() -> void:
 	lap = null
 
 
+func end_run_summary(won: bool) -> void:
+	_end_run(won)
+
+
 func _end_run(won: bool) -> void:
 	_untake()
 	_record_end(won)

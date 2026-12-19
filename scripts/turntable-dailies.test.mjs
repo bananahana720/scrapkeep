@@ -8,6 +8,8 @@ import {
   BLOWN_LUMA_THRESHOLD,
   CRUSHED_LUMA_THRESHOLD,
   LOW_SEPARATION_FLAG,
+  MIN_STUDIO_ACTOR_SHARE,
+  TURNTABLE_YAWS,
   assertHeadlessGamescope,
   buildIndexHtml,
   collectRangeStepErrors,
@@ -20,6 +22,7 @@ import {
   rec709LinearY,
   resolveSelectedSubjects,
   srgbByteToLinear,
+  validateStudioFrames,
   waitForQueuedReadingsAsync,
   writeGreyscaleCompanion,
 } from "./turntable-dailies.mjs";
@@ -53,8 +56,8 @@ function twoToneRgb(width, height, leftRgb, rightRgb) {
 function drawStudioFrame({
   width = 100,
   height = 100,
-  wallRgb = [188, 188, 188],
-  floorRgb = null,
+  wallRgb = [127, 127, 127],
+  floorRgb = [104, 104, 104],
   floorRect = [4, 52, 96, 98],
   actorRgb = [48, 48, 48],
   actorRect = [38, 32, 62, 68],
@@ -83,6 +86,17 @@ function drawStudioFrame({
     }
   }
   return rgb;
+}
+
+function paintRect(rgb, width, [x0, y0, x1, y1], color) {
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const p = (y * width + x) * 3;
+      rgb[p] = color[0];
+      rgb[p + 1] = color[1];
+      rgb[p + 2] = color[2];
+    }
+  }
 }
 
 test("all-black image flags crushed and flat", () => {
@@ -145,32 +159,26 @@ test("Rec.709 weights green higher than red and blue on linearized sRGB", () => 
   assert.ok(rec709DisplayLuma(5, 5, 5) < CRUSHED_LUMA_THRESHOLD);
 });
 
-test("studio separation detects low separation below 0.12 threshold", () => {
+test("studio separation detects low separation below 0.12 threshold using clean plate", () => {
   assert.equal(LOW_SEPARATION_FLAG, 0.12);
   const w = 40;
   const h = 40;
-  const rgb = solidRgb(w, h, 128, 128, 128);
-  for (let y = 12; y < 28; y++) {
-    for (let x = 12; x < 28; x++) {
-      const p = (y * w + x) * 3;
-      rgb[p] = 152;
-      rgb[p + 1] = 152;
-      rgb[p + 2] = 152;
-    }
-  }
-  const low = computeFramesLuma([{ width: w, height: h, rgb }], { studioFrameCount: 1 });
+  const plate = { width: w, height: h, rgb: solidRgb(w, h, 127, 127, 127) };
+  const lowRgb = new Uint8Array(plate.rgb);
+  paintRect(lowRgb, w, [12, 12, 28, 28], [148, 148, 148]);
+  const low = computeFramesLuma([{ width: w, height: h, rgb: lowRgb }], {
+    studioFrameCount: 1,
+    cleanPlate: plate,
+  });
   assert.ok(low.separation !== null && low.separation < 0.12, `got separation=${low.separation}`);
   assert.ok(low.flags.includes("low_separation"));
 
-  for (let y = 12; y < 28; y++) {
-    for (let x = 12; x < 28; x++) {
-      const p = (y * w + x) * 3;
-      rgb[p] = 240;
-      rgb[p + 1] = 240;
-      rgb[p + 2] = 240;
-    }
-  }
-  const high = computeFramesLuma([{ width: w, height: h, rgb }], { studioFrameCount: 1 });
+  const highRgb = new Uint8Array(plate.rgb);
+  paintRect(highRgb, w, [12, 12, 28, 28], [240, 240, 240]);
+  const high = computeFramesLuma([{ width: w, height: h, rgb: highRgb }], {
+    studioFrameCount: 1,
+    cleanPlate: plate,
+  });
   assert.ok(
     high.separation !== null && high.separation > 0.35,
     `got separation=${high.separation}`,
@@ -178,90 +186,129 @@ test("studio separation detects low separation below 0.12 threshold", () => {
   assert.ok(!high.flags.includes("low_separation"));
 });
 
-test("studio floor disk is masked so separation equals true actor-vs-backdrop luma", () => {
-  const wall = [188, 188, 188];
-  const floor = [171, 171, 171];
-  const darkActor = [48, 48, 48];
-  const brightActor = [244, 244, 244];
+test("clean-plate mask retains grey-metal actor pixels and flags low_separation", () => {
+  const wall = [127, 127, 127];
+  const floor = [104, 104, 104];
+  const plate = {
+    width: 100,
+    height: 100,
+    rgb: drawStudioFrame({
+      wallRgb: wall,
+      floorRgb: floor,
+      floorRect: [4, 52, 96, 98],
+      actorRgb: null,
+    }),
+  };
+  const frameRgb = new Uint8Array(plate.rgb);
+  paintRect(frameRgb, 100, [30, 30, 70, 70], [112, 112, 112]);
+  paintRect(frameRgb, 100, [30, 60, 70, 70], [20, 20, 20]);
 
-  const expectedDarkSep = Math.abs(rec709DisplayLuma(...darkActor) - rec709DisplayLuma(...wall));
-  const darkNoFloor = computeFramesLuma(
-    [
-      {
-        width: 100,
-        height: 100,
-        rgb: drawStudioFrame({ wallRgb: wall, floorRgb: null, actorRgb: darkActor }),
-      },
-    ],
-    { studioFrameCount: 1 },
-  );
-  const darkSmallFloor = computeFramesLuma(
-    [
-      {
-        width: 100,
-        height: 100,
-        rgb: drawStudioFrame({
-          wallRgb: wall,
-          floorRgb: floor,
-          floorRect: [18, 64, 82, 92],
-          actorRgb: darkActor,
-        }),
-      },
-    ],
-    { studioFrameCount: 1 },
-  );
-  const darkHugeFloor = computeFramesLuma(
-    [
-      {
-        width: 100,
-        height: 100,
-        rgb: drawStudioFrame({
-          wallRgb: wall,
-          floorRgb: floor,
-          floorRect: [0, 44, 100, 100],
-          actorRgb: darkActor,
-        }),
-      },
-    ],
-    { studioFrameCount: 1 },
+  const res = computeFramesLuma([{ width: 100, height: 100, rgb: frameRgb }], {
+    studioFrameCount: 1,
+    cleanPlate: plate,
+  });
+  assert.ok(
+    Math.abs(res.min_fg_share - 0.16) < 0.001,
+    `expected full actor share ~0.16, got ${res.min_fg_share}`,
   );
   assert.ok(
-    Math.abs(darkNoFloor.separation - expectedDarkSep) < 0.005,
-    `no-floor sep=${darkNoFloor.separation} expected=${expectedDarkSep}`,
+    res.separation < LOW_SEPARATION_FLAG,
+    `expected grey-metal actor separation < 0.12, got ${res.separation}`,
   );
-  assert.ok(
-    Math.abs(darkSmallFloor.separation - darkNoFloor.separation) < 0.003,
-    `small-floor sep=${darkSmallFloor.separation} vs no-floor=${darkNoFloor.separation}`,
-  );
-  assert.ok(
-    Math.abs(darkHugeFloor.separation - darkNoFloor.separation) < 0.003,
-    `huge-floor sep=${darkHugeFloor.separation} vs no-floor=${darkNoFloor.separation}`,
-  );
-  assert.ok(!darkHugeFloor.flags.includes("low_separation"));
+  assert.ok(res.flags.includes("low_separation"));
+  assert.match(res.flag_reasons.low_separation, /Median actor-pixel luma separation/);
+});
 
-  const expectedBrightSep = Math.abs(
-    rec709DisplayLuma(...brightActor) - rec709DisplayLuma(...wall),
-  );
-  const brightWithFloor = computeFramesLuma(
-    [
-      {
-        width: 100,
-        height: 100,
-        rgb: drawStudioFrame({
-          wallRgb: wall,
-          floorRgb: floor,
-          floorRect: [0, 48, 100, 100],
-          actorRgb: brightActor,
-        }),
-      },
-    ],
-    { studioFrameCount: 1 },
-  );
+test("per-pixel local contrast passes two-tone actor straddling mid-grey backdrop", () => {
+  const wall = [127, 127, 127];
+  const floor = [104, 104, 104];
+  const plate = {
+    width: 100,
+    height: 100,
+    rgb: drawStudioFrame({
+      wallRgb: wall,
+      floorRgb: floor,
+      floorRect: [4, 52, 96, 98],
+      actorRgb: null,
+    }),
+  };
+  const twoTone = new Uint8Array(plate.rgb);
+  paintRect(twoTone, 100, [30, 30, 50, 70], [24, 24, 24]);
+  paintRect(twoTone, 100, [50, 30, 70, 70], [234, 234, 234]);
+
+  const passRes = computeFramesLuma([{ width: 100, height: 100, rgb: twoTone }], {
+    studioFrameCount: 1,
+    cleanPlate: plate,
+  });
+  assert.ok(passRes.separation > 0.35, `expected high local contrast, got ${passRes.separation}`);
+  assert.ok(!passRes.flags.includes("low_separation"));
+
+  const lowGrey = new Uint8Array(plate.rgb);
+  paintRect(lowGrey, 100, [30, 30, 50, 70], [112, 112, 112]);
+  paintRect(lowGrey, 100, [50, 30, 70, 70], [140, 140, 140]);
+  const failRes = computeFramesLuma([{ width: 100, height: 100, rgb: lowGrey }], {
+    studioFrameCount: 1,
+    cleanPlate: plate,
+  });
   assert.ok(
-    Math.abs(brightWithFloor.separation - expectedBrightSep) < 0.005,
-    `bright-floor sep=${brightWithFloor.separation} expected=${expectedBrightSep}`,
+    failRes.separation < LOW_SEPARATION_FLAG,
+    `expected low-contrast grey actor to fail separation, got ${failRes.separation}`,
   );
-  assert.ok(!brightWithFloor.flags.includes("low_separation"));
+  assert.ok(failRes.flags.includes("low_separation"));
+});
+
+test("empty-studio planted fault fails blank-studio validation even with rich in_world frame", () => {
+  const wall = [127, 127, 127];
+  const floor = [104, 104, 104];
+  const plate = {
+    width: 100,
+    height: 100,
+    rgb: drawStudioFrame({
+      wallRgb: wall,
+      floorRgb: floor,
+      floorRect: [0, 48, 100, 100],
+      actorRgb: null,
+    }),
+  };
+  const studioLabels = TURNTABLE_YAWS.map((y) => `${y}deg`);
+  const blankStudioFrames = TURNTABLE_YAWS.map(() => ({
+    width: 100,
+    height: 100,
+    rgb: new Uint8Array(plate.rgb),
+  }));
+  const richInWorld = {
+    width: 100,
+    height: 100,
+    rgb: twoToneRgb(100, 100, [20, 45, 70], [235, 210, 175]),
+  };
+
+  const allBlank = validateStudioFrames([...blankStudioFrames, richInWorld], {
+    studioFrameCount: 8,
+    cleanPlate: plate,
+    studioLabels,
+  });
+  assert.equal(allBlank.ok, false);
+  assert.equal(allBlank.blankFrames.length, 8);
+  assert.match(allBlank.error, /0deg/);
+  assert.match(allBlank.error, /315deg/);
+  assert.ok(allBlank.luma.spread > 0.25, "rich in_world frame must not mask blank studio frames");
+
+  const oneBlankFrames = TURNTABLE_YAWS.map((yaw) => {
+    const rgb = new Uint8Array(plate.rgb);
+    if (yaw !== 135) {
+      paintRect(rgb, 100, [35, 35, 65, 65], [30, 30, 30]);
+    }
+    return { width: 100, height: 100, rgb };
+  });
+  const oneBlank = validateStudioFrames([...oneBlankFrames, richInWorld], {
+    studioFrameCount: 8,
+    cleanPlate: plate,
+    studioLabels,
+    minActorShare: MIN_STUDIO_ACTOR_SHARE,
+  });
+  assert.equal(oneBlank.ok, false);
+  assert.equal(oneBlank.blankFrames.length, 1);
+  assert.match(oneBlank.error, /135deg/);
 });
 
 test("assertHeadlessGamescope fails fast on Linux when gamescope is missing", () => {

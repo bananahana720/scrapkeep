@@ -315,7 +315,7 @@ func _exec_step(step: String, scripted: bool, shots: Array) -> Dictionary:
 		"hold":
 			return await _exec_hold(step, words)
 		"shot":
-			return await _exec_shot(step, DevCommands.word(words, 1, ""), scripted, shots)
+			return await _exec_shot(step, words, scripted, shots)
 		"qa_pack":
 			return await _exec_qa_pack(step, DevCommands.word(words, 1, ""), scripted, shots)
 		"sheet":
@@ -414,12 +414,14 @@ func _exec_until(step: String, words: Array[String]) -> Dictionary:
 	return {"cmd": step, "ok": false, "text": "!unknown until target '%s' (state|play|enemies|event)" % kind, "tone": "warn", "data": null}
 
 
-func _exec_shot(step: String, shot_name: String, scripted: bool, shots: Array) -> Dictionary:
+func _exec_shot(step: String, words: Array[String], scripted: bool, shots: Array) -> Dictionary:
 	if not is_instance_valid(console):
 		return {"cmd": step, "ok": false, "text": "!no console", "tone": "warn", "data": null}
+	var raw := words.size() >= 2 and words[1].to_lower() == "--raw"
+	var shot_name := DevCommands.word(words, 2 if raw else 1, "")
 	var reply: Variant = "!console cannot capture shots"
 	if console.has_method("shot_detailed"):
-		reply = await console.shot_detailed(shot_name, scripted)
+		reply = await console.shot_detailed(shot_name, scripted, raw)
 	elif console.has_method("shot"):
 		reply = await console.shot(shot_name, scripted)
 	return _normalize_capture(step, "shot", shot_name, reply, shots)

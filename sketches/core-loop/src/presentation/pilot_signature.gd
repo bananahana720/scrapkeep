@@ -135,6 +135,8 @@ func step(delta: float) -> void:
 			crest.rotation.z = -signf(crest.position.x) * fold * (0.18 if reduced else 1.0)
 	if _gauntlets == null and _outriggers == null:
 		return
+	if not is_inside_tree():
+		return
 	var player = _record.player
 	var velocity: Vector3 = player.planar_velocity()
 	var speed := velocity.length()

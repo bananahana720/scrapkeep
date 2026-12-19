@@ -26,17 +26,8 @@ export const CRUSHED_SHARE_FLAG = 0.05;
 export const BLOWN_SHARE_FLAG = 0.05;
 export const FLAT_SPREAD_FLAG = 0.25;
 export const LOW_SEPARATION_FLAG = 0.12;
-export const SUBJECT_BG_DIST = 12;
-export const STUDIO_BORDER_FRAC = 0.06;
-export const FLOOR_CHROMA_MAX = 10;
-export const FLOOR_MASK_DIST = 8;
-export const FLOOR_MIN_LUMA_GAP = 0.015;
-export const FLOOR_MAX_LUMA_GAP = 0.24;
-export const FLOOR_HORIZON_FRAC = 0.33;
-export const FLOOR_UPPER_CHECK_FRAC = 0.25;
-export const FLOOR_FLAT_NEIGHBOR_DIFF = 4;
-export const FLOOR_MIN_WIDTH_SPAN_FRAC = 0.55;
-export const FLOOR_MAX_UPPER_SHARE = 0.01;
+export const PLATE_DIFF_BYTES = 3;
+export const MIN_STUDIO_ACTOR_SHARE = 0.001;
 export const DEFAULT_JOBS = 3;
 export const MAX_JOBS = 6;
 export const TURNTABLE_YAWS = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -51,7 +42,7 @@ export const FLAG_REASONS = {
   flat: `Value spread (p98 - p2) is narrower than ${FLAT_SPREAD_FLAG.toFixed(2)}`,
   crushed: `More than ${(CRUSHED_SHARE_FLAG * 100).toFixed(0)}% of pixels sit below ${CRUSHED_LUMA_THRESHOLD.toFixed(2)} luma`,
   blown: `More than ${(BLOWN_SHARE_FLAG * 100).toFixed(0)}% of pixels sit above ${BLOWN_LUMA_THRESHOLD.toFixed(2)} luma`,
-  low_separation: `Subject median luma separates from backdrop median by less than ${LOW_SEPARATION_FLAG.toFixed(2)}`,
+  low_separation: `Median actor-pixel luma separation from local studio backdrop is less than ${LOW_SEPARATION_FLAG.toFixed(2)}`,
 };
 
 const KIND_ORDER = [
@@ -166,179 +157,91 @@ export function evaluateLumaFlags({ spread, crushed, blown, separation }) {
   return { flags, flag_reasons };
 }
 
-function estimateStudioWallRgb(width, height, rgb) {
-  const rHist = new Uint32Array(256);
-  const gHist = new Uint32Array(256);
-  const bHist = new Uint32Array(256);
-  const bw = Math.max(1, Math.floor(width * STUDIO_BORDER_FRAC));
-  const bh = Math.max(1, Math.floor(height * STUDIO_BORDER_FRAC));
-  const upperBandH = Math.max(bh, Math.floor(height * FLOOR_UPPER_CHECK_FRAC));
-  let count = 0;
-  for (let y = 0; y < upperBandH; y++) {
-    const inTop = y < bh;
-    for (let x = 0; x < width; x++) {
-      if (!inTop && x >= bw && x < width - bw) continue;
-      const p = (y * width + x) * 3;
-      rHist[rgb[p]]++;
-      gHist[rgb[p + 1]]++;
-      bHist[rgb[p + 2]]++;
-      count++;
+export function findBlankStudioFrames(
+  studioFgShares,
+  frameLabels = [],
+  minShare = MIN_STUDIO_ACTOR_SHARE,
+) {
+  const blanks = [];
+  for (let i = 0; i < studioFgShares.length; i++) {
+    const share = studioFgShares[i];
+    if (!(share >= minShare)) {
+      const label = frameLabels[i] ?? `frame_${i}`;
+      blanks.push(
+        `${label} (actor share ${(share * 100).toFixed(3)}% < ${(minShare * 100).toFixed(2)}%)`,
+      );
     }
   }
-  return [
-    Math.round(quantileFromHist(rHist, count, 0.5) * 255),
-    Math.round(quantileFromHist(gHist, count, 0.5) * 255),
-    Math.round(quantileFromHist(bHist, count, 0.5) * 255),
-  ];
+  return blanks;
 }
 
-export function estimateStudioFloorMask(width, height, rgb, wallBg) {
-  const wallChroma =
-    Math.max(wallBg[0], wallBg[1], wallBg[2]) - Math.min(wallBg[0], wallBg[1], wallBg[2]);
-  if (wallChroma > FLOOR_CHROMA_MAX) return null;
-
-  const wallLuma = rec709DisplayLuma(wallBg[0], wallBg[1], wallBg[2]);
-  const lowerStartY = Math.floor(height * FLOOR_HORIZON_FRAC);
-  const upperEndY = Math.max(1, Math.floor(height * FLOOR_UPPER_CHECK_FRAC));
-  const binCount = new Uint32Array(64);
-  const sumR = new Float64Array(64);
-  const sumG = new Float64Array(64);
-  const sumB = new Float64Array(64);
-  const minX = new Int32Array(64).fill(width);
-  const maxX = new Int32Array(64).fill(-1);
-  const minY = new Int32Array(64).fill(height);
-
-  for (let y = lowerStartY; y < height - 1; y++) {
-    for (let x = 0; x < width - 1; x++) {
-      const p = (y * width + x) * 3;
-      const r = rgb[p];
-      const g = rgb[p + 1];
-      const b = rgb[p + 2];
-      if (Math.max(r, g, b) - Math.min(r, g, b) > FLOOR_CHROMA_MAX) continue;
-      if (Math.hypot(r - wallBg[0], g - wallBg[1], b - wallBg[2]) <= SUBJECT_BG_DIST) continue;
-      const gap = wallLuma - rec709DisplayLuma(r, g, b);
-      if (gap < FLOOR_MIN_LUMA_GAP || gap > FLOOR_MAX_LUMA_GAP) continue;
-
-      const pr = p + 3;
-      const pd = p + width * 3;
-      if (
-        Math.abs(r - rgb[pr]) > FLOOR_FLAT_NEIGHBOR_DIFF ||
-        Math.abs(g - rgb[pr + 1]) > FLOOR_FLAT_NEIGHBOR_DIFF ||
-        Math.abs(b - rgb[pr + 2]) > FLOOR_FLAT_NEIGHBOR_DIFF ||
-        Math.abs(r - rgb[pd]) > FLOOR_FLAT_NEIGHBOR_DIFF ||
-        Math.abs(g - rgb[pd + 1]) > FLOOR_FLAT_NEIGHBOR_DIFF ||
-        Math.abs(b - rgb[pd + 2]) > FLOOR_FLAT_NEIGHBOR_DIFF
-      ) {
-        continue;
-      }
-
-      const bin = Math.min(63, Math.floor((r + g + b) / 12));
-      binCount[bin]++;
-      sumR[bin] += r;
-      sumG[bin] += g;
-      sumB[bin] += b;
-      if (x < minX[bin]) minX[bin] = x;
-      if (x > maxX[bin]) maxX[bin] = x;
-      if (y < minY[bin]) minY[bin] = y;
-    }
-  }
-
-  let bestBin = -1;
-  let bestCount = 0;
-  for (let i = 0; i < 64; i++) {
-    if (binCount[i] > bestCount) {
-      bestCount = binCount[i];
-      bestBin = i;
-    }
-  }
-  const minPixels = Math.max(16, Math.floor(width * height * 0.02));
-  if (bestBin < 0 || bestCount < minPixels) return null;
-  const spanFrac = (maxX[bestBin] - minX[bestBin] + 1) / Math.max(1, width);
-  if (spanFrac < FLOOR_MIN_WIDTH_SPAN_FRAC) return null;
-
-  const floorRgb = [
-    Math.round(sumR[bestBin] / bestCount),
-    Math.round(sumG[bestBin] / bestCount),
-    Math.round(sumB[bestBin] / bestCount),
-  ];
-
-  let upperMatches = 0;
-  for (let y = 0; y < upperEndY; y++) {
-    for (let x = 0; x < width; x++) {
-      const p = (y * width + x) * 3;
-      const r = rgb[p];
-      const g = rgb[p + 1];
-      const b = rgb[p + 2];
-      if (Math.max(r, g, b) - Math.min(r, g, b) > FLOOR_CHROMA_MAX) continue;
-      if (Math.hypot(r - floorRgb[0], g - floorRgb[1], b - floorRgb[2]) <= FLOOR_MASK_DIST) {
-        upperMatches++;
-      }
-    }
-  }
-  if (upperMatches / (width * upperEndY) > FLOOR_MAX_UPPER_SHARE) return null;
-
-  return {
-    rgb: floorRgb,
-    minY: Math.max(lowerStartY, minY[bestBin] - 2),
-  };
-}
-
-function isStudioFloorPixel(r, g, b, y, wallBg, floorMask) {
-  if (!floorMask || y < floorMask.minY) return false;
-  if (Math.max(r, g, b) - Math.min(r, g, b) > FLOOR_CHROMA_MAX) return false;
-  const fr = floorMask.rgb;
-  if (Math.hypot(r - fr[0], g - fr[1], b - fr[2]) <= FLOOR_MASK_DIST) return true;
-  const tol = 6;
-  return (
-    r >= fr[0] - tol &&
-    r <= wallBg[0] + tol &&
-    g >= fr[1] - tol &&
-    g <= wallBg[1] + tol &&
-    b >= fr[2] - tol &&
-    b <= wallBg[2] + tol
-  );
-}
-
-export function computeFramesLuma(decodedFrames, { studioFrameCount = 0 } = {}) {
+export function computeFramesLuma(decodedFrames, { studioFrameCount = 0, cleanPlate = null } = {}) {
   const bins = 1024;
   const hist = new Uint32Array(bins);
-  const bgHist = new Uint32Array(bins);
-  const fgHist = new Uint32Array(bins);
+  const diffHist = new Uint32Array(bins);
   let total = 0;
   let crushedCount = 0;
   let blownCount = 0;
-  let bgCount = 0;
   let fgCount = 0;
+  const studioFgShares = [];
+
+  let plateRgb = null;
+  let plateWidth = 0;
+  let plateHeight = 0;
+  let plateLuma = null;
+  if (studioFrameCount > 0) {
+    if (!cleanPlate || !cleanPlate.rgb) {
+      throw new Error("computeFramesLuma requires cleanPlate when studioFrameCount > 0");
+    }
+    plateWidth = cleanPlate.width;
+    plateHeight = cleanPlate.height;
+    plateRgb = cleanPlate.rgb;
+    plateLuma = new Float64Array(plateWidth * plateHeight);
+    for (let idx = 0; idx < plateLuma.length; idx++) {
+      const p = idx * 3;
+      plateLuma[idx] = rec709DisplayLuma(plateRgb[p], plateRgb[p + 1], plateRgb[p + 2]);
+    }
+  }
 
   for (let f = 0; f < decodedFrames.length; f++) {
     const frame = decodedFrames[f];
     const { width, height, rgb } = frame;
     const isStudio = f < studioFrameCount;
-    const bg = isStudio ? estimateStudioWallRgb(width, height, rgb) : null;
-    const floorMask = isStudio && bg ? estimateStudioFloorMask(width, height, rgb, bg) : null;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 3;
-        const r = rgb[i];
-        const g = rgb[i + 1];
-        const b = rgb[i + 2];
-        const luma = rec709DisplayLuma(r, g, b);
-        const bin = Math.max(0, Math.min(bins - 1, Math.round(luma * (bins - 1))));
-        hist[bin]++;
-        total++;
-        if (luma < CRUSHED_LUMA_THRESHOLD) crushedCount++;
-        if (luma > BLOWN_LUMA_THRESHOLD) blownCount++;
-        if (isStudio && bg) {
-          const dist = Math.hypot(r - bg[0], g - bg[1], b - bg[2]);
-          if (dist <= SUBJECT_BG_DIST) {
-            bgHist[bin]++;
-            bgCount++;
-          } else if (!isStudioFloorPixel(r, g, b, y, bg, floorMask)) {
-            fgHist[bin]++;
-            fgCount++;
-          }
+    if (isStudio && (width !== plateWidth || height !== plateHeight)) {
+      throw new Error(
+        `Studio frame ${f} dimensions (${width}x${height}) do not match clean plate (${plateWidth}x${plateHeight})`,
+      );
+    }
+    const pixelCount = width * height;
+    let frameFgCount = 0;
+    for (let idx = 0; idx < pixelCount; idx++) {
+      const i = idx * 3;
+      const r = rgb[i];
+      const g = rgb[i + 1];
+      const b = rgb[i + 2];
+      const luma = rec709DisplayLuma(r, g, b);
+      const bin = Math.max(0, Math.min(bins - 1, Math.round(luma * (bins - 1))));
+      hist[bin]++;
+      total++;
+      if (luma < CRUSHED_LUMA_THRESHOLD) crushedCount++;
+      if (luma > BLOWN_LUMA_THRESHOLD) blownCount++;
+      if (isStudio) {
+        const diff = Math.max(
+          Math.abs(r - plateRgb[i]),
+          Math.abs(g - plateRgb[i + 1]),
+          Math.abs(b - plateRgb[i + 2]),
+        );
+        if (diff > PLATE_DIFF_BYTES) {
+          frameFgCount++;
+          fgCount++;
+          const delta = Math.abs(luma - plateLuma[idx]);
+          const dbin = Math.max(0, Math.min(bins - 1, Math.round(delta * (bins - 1))));
+          diffHist[dbin]++;
         }
       }
+    }
+    if (isStudio) {
+      studioFgShares.push(pixelCount > 0 ? Number((frameFgCount / pixelCount).toFixed(6)) : 0);
     }
   }
 
@@ -350,22 +253,56 @@ export function computeFramesLuma(decodedFrames, { studioFrameCount = 0 } = {}) 
   const blown = total > 0 ? round4(blownCount / total) : 0;
 
   let separation = null;
-  if (studioFrameCount > 0 && bgCount > 0) {
-    if (fgCount === 0) {
-      separation = 0;
-    } else {
-      const bgMed = quantileFromHist(bgHist, bgCount, 0.5);
-      const fgMed = quantileFromHist(fgHist, fgCount, 0.5);
-      separation = round4(Math.abs(fgMed - bgMed));
-    }
+  if (studioFrameCount > 0) {
+    separation = fgCount === 0 ? 0 : round4(quantileFromHist(diffHist, fgCount, 0.5));
   }
+  const min_fg_share = studioFgShares.length > 0 ? Math.min(...studioFgShares) : null;
 
   const { flags, flag_reasons } = evaluateLumaFlags({ spread, crushed, blown, separation });
-  return { p2, p50, p98, spread, crushed, blown, separation, flags, flag_reasons };
+  return {
+    p2,
+    p50,
+    p98,
+    spread,
+    crushed,
+    blown,
+    separation,
+    min_fg_share,
+    studio_fg_shares: studioFgShares,
+    flags,
+    flag_reasons,
+  };
 }
 
-export function computeBufferLuma(width, height, rgb, { isStudio = false } = {}) {
-  return computeFramesLuma([{ width, height, rgb }], { studioFrameCount: isStudio ? 1 : 0 });
+export function validateStudioFrames(
+  decodedFrames,
+  {
+    studioFrameCount = 0,
+    cleanPlate = null,
+    studioLabels = [],
+    minActorShare = MIN_STUDIO_ACTOR_SHARE,
+  } = {},
+) {
+  const luma = computeFramesLuma(decodedFrames, { studioFrameCount, cleanPlate });
+  const blankFrames =
+    studioFrameCount > 0
+      ? findBlankStudioFrames(luma.studio_fg_shares, studioLabels, minActorShare)
+      : [];
+  const ok = blankFrames.length === 0;
+  const error = ok ? null : `Blank studio frame(s) vs clean plate: ${blankFrames.join(", ")}`;
+  return { luma, blankFrames, ok, error };
+}
+
+export function computeBufferLuma(
+  width,
+  height,
+  rgb,
+  { isStudio = false, cleanPlate = null } = {},
+) {
+  return computeFramesLuma([{ width, height, rgb }], {
+    studioFrameCount: isStudio ? 1 : 0,
+    cleanPlate,
+  });
 }
 
 export function writeGreyscaleCompanion(srcPngPath, outGreyPath) {
@@ -603,8 +540,8 @@ ${sections}
 `;
 }
 
-function currentGitSha(root = REPO_ROOT) {
-  const res = spawnSync("git", ["rev-parse", "--short=9", "HEAD"], {
+export function currentGitSha(root = REPO_ROOT) {
+  const res = spawnSync("git", ["describe", "--always", "--dirty"], {
     cwd: root,
     encoding: "utf8",
   });
@@ -753,6 +690,23 @@ function composeContactSheet({ title, tilePaths, tileLabels, outPath, cols, tile
   }
 }
 
+function appendStudioTurntable(subject, cmds, shots) {
+  const plateStem = shotStem(subject, "plate");
+  cmds.push(
+    "studio subject off",
+    "wait 1",
+    `shot --raw ${plateStem}`,
+    "studio subject on",
+    "wait 1",
+  );
+  for (const yaw of TURNTABLE_YAWS) {
+    const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
+    cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
+    shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
+  }
+  return plateStem;
+}
+
 export function subjectCommands(subject) {
   const shots = [];
   const cmds = [];
@@ -823,14 +777,14 @@ export function subjectCommands(subject) {
     if (subject.space_type === "crater") cmds.push("crater off");
     if (subject.space_type === "camp") cmds.push("camp off");
     shots.push({ tag: "ball_eye", stem: eyeStem, isStudio: false });
-    return { cmds, shots, isActor: false, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem: null, isActor: false, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "ui_screens") {
     const stem = shotStem(subject, "screen");
     cmds.push(`ui ${subject.id}`, "wait 14", `shot ${stem}`);
     shots.push({ tag: subject.id, stem, isStudio: false });
-    return { cmds, shots, isActor: false, size: UI_SIZE };
+    return { cmds, shots, plateStem: null, isActor: false, size: UI_SIZE };
   }
 
   if (subject.kind === "pilots") {
@@ -854,14 +808,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage player 25 -14 6.5 48", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", "studio on player", "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "time 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "enemies") {
@@ -880,14 +830,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage enemy 35 -16 14 48", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", `studio on enemy ${subject.id}`, "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "time 1", "clear hard", "wait 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "affixes") {
@@ -907,14 +853,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage enemy 35 -16 14 48", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", `studio on enemy ${host}`, "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "time 1", "clear hard", "wait 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "wardens") {
@@ -935,14 +877,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage enemy 35 -16 22 48", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", "studio on enemy warden", "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "time 1", "clear hard", "wait 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "bosses") {
@@ -959,14 +897,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage boss 25 -22 36 52", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", "studio on boss", "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "time 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   if (subject.kind === "actives") {
@@ -983,14 +917,10 @@ export function subjectCommands(subject) {
     const worldStem = shotStem(subject, "world");
     cmds.push("vantage player 25 -18 14 52", "wait 2", `shot ${worldStem}`);
     cmds.push("vantage off", `studio on active ${subject.id}`, "wait 2");
-    for (const yaw of TURNTABLE_YAWS) {
-      const stem = shotStem(subject, `y${String(yaw).padStart(3, "0")}`);
-      cmds.push(`studio yaw ${yaw}`, "wait 1", `shot ${stem}`);
-      shots.push({ tag: `${yaw}deg`, stem, isStudio: true });
-    }
+    const plateStem = appendStudioTurntable(subject, cmds, shots);
     cmds.push("studio off", "active clear", "wait 1");
     shots.push({ tag: "in_world", stem: worldStem, isStudio: false });
-    return { cmds, shots, isActor: true, size: ACTOR_SIZE };
+    return { cmds, shots, plateStem, isActor: true, size: ACTOR_SIZE };
   }
 
   throw new Error(`Unsupported subject kind "${subject.kind}"`);
@@ -1198,13 +1128,22 @@ async function runBatch(batch, outDir, workRoot, homeRoot, { lock = false } = {}
 
   const results = [];
   for (const plan of plans) {
-    const { subject, shots, isActor, startIdx, endIdx } = plan;
+    const { subject, shots, plateStem, isActor, startIdx, endIdx } = plan;
     const framePaths = [];
     const frameLabels = [];
     const decodedFrames = [];
+    let cleanPlate = null;
     const errors = collectRangeStepErrors(receipt, startIdx, endIdx, preludeEndIdx);
 
     if (errors.length === 0) {
+      if (isActor) {
+        const platePath = plateStem ? path.join(batchWork, `${plateStem}.png`) : null;
+        if (!platePath || !existsSync(platePath)) {
+          errors.push(`clean_plate: missing capture ${plateStem ?? "none"}.png`);
+        } else {
+          cleanPlate = decodePng(readFileSync(platePath));
+        }
+      }
       for (const s of shots) {
         const pngPath = path.join(batchWork, `${s.stem}.png`);
         if (!existsSync(pngPath)) {
@@ -1214,7 +1153,7 @@ async function runBatch(batch, outDir, workRoot, homeRoot, { lock = false } = {}
         const decoded = decodePng(readFileSync(pngPath));
         framePaths.push(pngPath);
         frameLabels.push(s.tag);
-        decodedFrames.push({ ...decoded, isStudio: s.isStudio });
+        decodedFrames.push({ ...decoded, tag: s.tag, isStudio: s.isStudio });
       }
     }
 
@@ -1244,12 +1183,19 @@ async function runBatch(batch, outDir, workRoot, homeRoot, { lock = false } = {}
     const absGrey = path.join(outDir, relGrey);
     mkdirSync(path.dirname(absSheet), { recursive: true });
 
+    const studioFrames = isActor ? decodedFrames.filter((f) => f.isStudio) : [];
     const orderedFrames = isActor
-      ? decodedFrames.filter((f) => f.isStudio).concat(decodedFrames.filter((f) => !f.isStudio))
+      ? studioFrames.concat(decodedFrames.filter((f) => !f.isStudio))
       : decodedFrames;
-    const studioCount = isActor ? orderedFrames.filter((f) => f.isStudio).length : 0;
-    const luma = computeFramesLuma(orderedFrames, { studioFrameCount: studioCount });
-    if (luma.spread < 0.01 && luma.separation === 0) {
+    const studioCount = studioFrames.length;
+    const studioLabels = studioFrames.map((f) => f.tag);
+    const studioCheck = validateStudioFrames(orderedFrames, {
+      studioFrameCount: studioCount,
+      cleanPlate,
+      studioLabels,
+    });
+    const { luma } = studioCheck;
+    if (!studioCheck.ok) {
       results.push({
         kind: subject.kind,
         id: subject.id,
@@ -1258,7 +1204,7 @@ async function runBatch(batch, outDir, workRoot, homeRoot, { lock = false } = {}
         frames: frameLabels,
         luma,
         ok: false,
-        error: "Blank studio frame (no subject separated from backdrop)",
+        error: studioCheck.error,
       });
       continue;
     }
