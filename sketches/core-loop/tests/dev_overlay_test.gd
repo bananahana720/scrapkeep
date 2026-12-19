@@ -79,6 +79,38 @@ func _frame_reads() -> void:
 	_t.check("a varied frame is alive", not FrameRead.is_dead(m) and m.reason == "", str(m))
 	_t.check("a varied frame has many colours", int(m.unique_colours) > 100, str(m.unique_colours))
 	_t.check("is_dead reads a bare share row", FrameRead.is_dead({"width": 4, "black_share": 0.9}), "")
+	_t.check("is_dead rejects a bare sky row", FrameRead.is_dead({"width": 4, "top_share": 0.9}), "")
+
+	var scrim := Image.create(160, 90, false, Image.FORMAT_RGB8)
+	scrim.fill(Palette.CHARCOAL)
+	for y in range(25, 65):
+		for x in range(55, 105):
+			scrim.set_pixel(x, y, Color(float(x - 55) / 50.0, float(y - 25) / 40.0, 0.35 + 0.5 * float((x + y) % 5) / 4.0))
+	m = FrameRead.metrics(scrim)
+	_t.check("dark UI scrim with rich panel is alive", float(m.top_share) >= FrameRead.DEAD_TOP_SHARE and not FrameRead.is_dead(m), str(m))
+
+	var studio := Image.create(160, 90, false, Image.FORMAT_RGB8)
+	studio.fill(Color(0.737, 0.737, 0.737))
+	for y in range(28, 62):
+		for x in range(66, 94):
+			studio.set_pixel(x, y, Color(0.15 + 0.65 * float(x - 66) / 28.0, 0.12 + 0.45 * float(y - 28) / 34.0, 0.18 + 0.3 * float((x * 3 + y) % 7) / 6.0))
+	m = FrameRead.metrics(studio)
+	_t.check("studio backdrop with visible actor is alive", float(m.top_share) >= FrameRead.DEAD_TOP_SHARE and not FrameRead.is_dead(m), str(m))
+
+	var wash := Image.create(160, 90, false, Image.FORMAT_RGB8)
+	for y in wash.get_height():
+		var t := float(y) / 90.0
+		wash.fill_rect(Rect2i(0, y, 160, 1), Color(0.54 + 0.04 * t, 0.70 + 0.04 * t, 0.92 + 0.04 * t))
+	m = FrameRead.metrics(wash)
+	_t.check("smooth blank sky gradient stays dead for sky", FrameRead.is_dead(m) and m.reason == "sky", str(m))
+
+	var tiny_dot := Image.create(160, 90, false, Image.FORMAT_RGB8)
+	tiny_dot.fill(Color(0.737, 0.737, 0.737))
+	for y in range(44, 46):
+		for x in range(79, 81):
+			tiny_dot.set_pixel(x, y, Color(0.1, 0.2, 0.9))
+	m = FrameRead.metrics(tiny_dot)
+	_t.check("near-blank studio frame with tiny speck stays dead for sky", FrameRead.is_dead(m) and m.reason == "sky", str(m))
 
 
 func _sheet_grids() -> void:

@@ -1976,8 +1976,21 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
+	_connect_optional(bus, "run_started", sync_players)
 	_connect_optional(bus, "stage_entered", _schedule_rig_warm)
 	_connect_optional(bus, "boss_arena_entered", _schedule_rig_warm)
+
+
+func sync_players() -> void:
+	var look := ball_look()
+	for rec in _players.values():
+		var player = rec.get("player")
+		if not is_instance_valid(player):
+			continue
+		_fit(rec)
+		if BallLooks.PLATED.has(look):
+			BallLooks.ride(look, player.roll_node(), player.shown_position())
+		_steer_pod(rec, player, 0.0)
 
 
 func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3D:

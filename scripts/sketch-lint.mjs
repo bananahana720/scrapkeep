@@ -279,6 +279,10 @@ export const LIGHT_OWNERS = {
     sites: 1,
     owner: "ending screen, directional, after the last stage",
   },
+  "src/dev/dev_turntable.gd": {
+    sites: 3,
+    owner: "dev console studio rig, directional key/fill/rim, session-lived under DevConsole",
+  },
   "src/world/flood.gd": {
     sites: 1,
     owner: "world.gd Flood, session-lived and reconfigured per stage",

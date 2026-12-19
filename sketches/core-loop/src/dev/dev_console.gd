@@ -35,6 +35,7 @@ const SHEET_DEAD_EDGE := 4
 const SAME_LUMA := 0.002
 const INSPECT_PATH := "res://src/dev/dev_inspect.gd"
 const AGENT_PATH := "res://src/dev/dev_agent.gd"
+const TURNTABLE_PATH := "res://src/dev/dev_turntable.gd"
 const TAB_PAD := 6
 const DOT_PX := 6.0
 const RESET_PX := 20.0
@@ -60,6 +61,7 @@ var fight: DevFight
 var overlay: DevOverlay
 var inspect
 var agent
+var turntable
 var shot_dir := SHOT_DIR
 var open := false
 var _drawer: PanelContainer
@@ -120,6 +122,11 @@ func setup(game_ref) -> void:
 		inspect.setup(game, self)
 		inspect.register(commands)
 	overlay.register(commands)
+	if ResourceLoader.exists(TURNTABLE_PATH):
+		turntable = load(TURNTABLE_PATH).new()
+		add_child(turntable)
+		turntable.setup(game, self)
+		turntable.register(commands)
 	if ResourceLoader.exists(AGENT_PATH):
 		agent = load(AGENT_PATH).new()
 		add_child(agent)

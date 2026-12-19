@@ -1,0 +1,122 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const DevConsole := preload("res://src/dev/dev_console.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("dev_turntable_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var game := Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	await process_frame
+	game.player.source = Intent.Scripted.new()
+	var console := DevConsole.new()
+	game.add_child(console)
+	console.setup(game)
+	var cmds = console.commands
+
+	var cat_res: Dictionary = cmds.run_one_detailed("catalog")
+	_t.check("catalog succeeds", bool(cat_res.get("ok", false)), String(cat_res.get("text", "")))
+	var cat: Dictionary = cat_res.get("data", {})
+	var counts: Dictionary = cat.get("counts", {})
+	_t.eq("catalog spaces = 11", int(counts.get("spaces", 0)), 11)
+	_t.eq("catalog pilots = 7", int(counts.get("pilots", 0)), 7)
+	_t.eq("catalog enemies = 39", int(counts.get("enemies", 0)), 39)
+	_t.eq("catalog affixes = 12", int(counts.get("affixes", 0)), 12)
+	_t.eq("catalog wardens = 6", int(counts.get("wardens", 0)), 6)
+	_t.eq("catalog bosses = 12", int(counts.get("bosses", 0)), 12)
+	_t.eq("catalog actives = 8", int(counts.get("actives", 0)), 8)
+	_t.eq("catalog ui_screens = 21", int(counts.get("ui_screens", 0)), 21)
+
+	var bad_cat: Dictionary = cmds.run_one_detailed("catalog nonsense")
+	_t.check("unknown catalog kind fails", not bool(bad_cat.get("ok", true)), "")
+
+	_t.check("studio fails before enemy exists", not bool(cmds.run_one_detailed("studio on enemy chaser").get("ok", true)), "")
+
+	for p in cat.get("pilots", []):
+		var pid := String(p["id"])
+		cmds.run_one("ui title")
+		var p_res: Dictionary = cmds.run_one_detailed("pilot %s" % pid)
+		_t.check("pilot %s launches cleanly" % pid, bool(p_res.get("ok", false)), String(p_res.get("text", "")))
+		_t.eq("player class_def switches to %s" % pid, String(game.player.class_def.id) if game.player.class_def != null else "", pid)
+		var st_p: Dictionary = cmds.run_one_detailed("studio on player")
+		_t.check("studio on player %s succeeds" % pid, bool(st_p.get("ok", false)), String(st_p.get("text", "")))
+		_t.eq("studio reports active pilot %s" % pid, String(st_p.get("data", {}).get("pilot", "")), pid)
+		cmds.run_one("studio off")
+
+	game.ctx.calm = true
+	for i in 4:
+		await physics_frame
+
+	cmds.run_one("clear hard")
+	await process_frame
+	var sp_biome: Dictionary = cmds.run_one_detailed("spawn chaser 1 slag_wake")
+	_t.check("spawn accepts biome affix slag_wake", bool(sp_biome.get("ok", false)), String(sp_biome.get("text", "")))
+	var enemies: Array = console.fight.living()
+	_t.check("biome affix stamped on spawned enemy", enemies.any(func(e): return String(e.get_meta("elite_affix", "")) == "slag_wake"), "")
+
+	var sp_bad: Dictionary = cmds.run_one_detailed("spawn chaser 1 fake_affix")
+	_t.check("spawn rejects invalid affix", not bool(sp_bad.get("ok", true)), "")
+
+	var st_on: Dictionary = cmds.run_one_detailed("studio on enemy chaser")
+	_t.check("studio on enemy succeeds", bool(st_on.get("ok", false)), String(st_on.get("text", "")))
+	var st_data: Dictionary = st_on.get("data", {})
+	_t.check("studio reports positive distance", float(st_data.get("distance", 0.0)) > 0.0, "")
+	var st_yaw: Dictionary = cmds.run_one_detailed("studio yaw 90")
+	_t.check("studio yaw succeeds", bool(st_yaw.get("ok", false)), "")
+	cmds.run_one("studio off")
+	var st_state: Dictionary = cmds.run_one_detailed("studio state").get("data", {})
+	_t.check("studio off clears active flag", not bool(st_state.get("active", true)), "")
+
+	var act_res: Dictionary = cmds.run_one_detailed("studio on active scrap_rocket")
+	_t.check("studio on active prop succeeds", bool(act_res.get("ok", false)), String(act_res.get("text", "")))
+	cmds.run_one("studio off")
+
+	var v_res: Dictionary = cmds.run_one_detailed("vantage spawn 0 -28 60 55")
+	_t.check("vantage spawn succeeds", bool(v_res.get("ok", false)), String(v_res.get("text", "")))
+	var be_res: Dictionary = cmds.run_one_detailed("vantage ball_eye 58")
+	_t.check("vantage ball_eye succeeds", bool(be_res.get("ok", false)), String(be_res.get("text", "")))
+	cmds.run_one("vantage off")
+
+	var crater_on: Dictionary = cmds.run_one_detailed("crater on")
+	_t.check("crater on mounts VictoryLap", bool(crater_on.get("ok", false)), String(crater_on.get("text", "")))
+	_t.check("crater builds central vent", bool(crater_on.get("data", {}).get("has_vent", false)), str(crater_on.get("data", {})))
+	var lap_node := game.get_node_or_null("VictoryLap")
+	_t.check("VictoryLap node mounted on game", lap_node != null, "")
+	if lap_node != null:
+		_t.check("VictoryLap has static collider", not lap_node.find_children("Collider", "StaticBody3D", true, false).is_empty(), "")
+	var eye_res: Dictionary = cmds.run_one_detailed("vantage crater_eye 58")
+	_t.check("vantage crater_eye succeeds", bool(eye_res.get("ok", false)), String(eye_res.get("text", "")))
+	cmds.run_one("vantage off")
+	cmds.run_one("crater off")
+	await process_frame
+	_t.check("crater off removes VictoryLap cleanly", game.get_node_or_null("VictoryLap") == null, "")
+
+	var ui_rows: Array = cat.get("ui_screens", [])
+	for row in ui_rows:
+		var sid := String(row["id"])
+		var ui_res: Dictionary = cmds.run_one_detailed("ui %s" % sid)
+		_t.check("ui %s opens cleanly" % sid, bool(ui_res.get("ok", false)), String(ui_res.get("text", "")))
+	cmds.run_one("ui off")
+	var pause_menu = game.get_node_or_null("PauseMenu")
+	_t.check("ui off closes pause menu", pause_menu == null or not pause_menu.is_open(), "")
+	_t.check("ui off closes field notes", not game.notes_held(), "")
+	var ws = game.get_node_or_null("Workshop")
+	_t.check("ui off closes workshop counter and pick", ws == null or (not ws.counter.is_open() and not ws.pick.is_open()), "")
+	_t.check("ui off closes ending sequence", not game.screens.ending_open(), "")
+
+	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")
+	_t.check("ui unknown rejects", not bool(ui_bad.get("ok", true)), "")
+
+	game.queue_free()
+	await process_frame
+	quit(_t.verdict())

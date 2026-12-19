@@ -250,14 +250,17 @@ export function scratchEnv(
   const { resolved: home } = assertUnderArtifactsLocal(requested, repoRoot);
   const data = path.join(home, "data");
   const config = path.join(home, "config");
+  const state = path.join(home, "state");
   const cache = path.join(home, "cache");
   if (create) {
     mkdirSync(data, { recursive: true });
     mkdirSync(config, { recursive: true });
+    mkdirSync(state, { recursive: true });
     mkdirSync(cache, { recursive: true });
   }
   const env = {
     ...isolatedXdgStateEnv(baseEnv, home),
+    XDG_STATE_HOME: state,
     HOME: home,
   };
   if (platform === "linux") {
@@ -1297,6 +1300,7 @@ export function parseArgs(argv) {
   const flags = {
     mode: null,
     out: null,
+    home: null,
     table: null,
     ballLook: null,
     models: null,
@@ -1340,6 +1344,9 @@ export function parseArgs(argv) {
     else if (arg === "--out") {
       if (i + 1 >= argv.length) throw new Error("--out requires a directory");
       flags.out = argv[++i];
+    } else if (arg === "--home") {
+      if (i + 1 >= argv.length) throw new Error("--home requires a directory");
+      flags.home = argv[++i];
     } else if (arg === "--table") {
       if (i + 1 >= argv.length) throw new Error("--table requires a value");
       flags.table = argv[++i];
@@ -1511,14 +1518,9 @@ async function cmdRun({ scriptInput, flags, prefix = "run", verdictKind = null }
   }
 
   const godotBin = resolveGodotBinary();
-  const scratchPath = path.join(
-    REPO_ROOT,
-    "artifacts",
-    "local",
-    "dev-console",
-    makeRunId(`${prefix}-home`),
-    "home",
-  );
+  const scratchPath =
+    flags.home ??
+    path.join(REPO_ROOT, "artifacts", "local", "dev-console", makeRunId(`${prefix}-home`), "home");
   const { home, env } = scratchEnv(scratchPath);
 
   let sandbox = null;
@@ -2153,6 +2155,7 @@ Options:
                      uses this by default). Incompatible with --movie and --fps.
   --strict           Exit non-zero from ledger-audit when red/overdue/drift/placeholder findings exist
   --out <dir>        Output directory for receipts and shots
+  --home <dir>       Isolated HOME/XDG scratch directory (must be under artifacts/local/)
   --table <name>     Stage table: park | alpha | slice | default
   --ball-look <name> Ball look variant: today | gyro | bell | cutaway
   --models <name>    Model variant set: authored | tripo | tripo-all

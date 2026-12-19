@@ -414,10 +414,12 @@ describe("scratchEnv", () => {
       assert.equal(env.HOME, targetHome);
       assert.equal(env.XDG_DATA_HOME, path.join(targetHome, "data"));
       assert.equal(env.XDG_CONFIG_HOME, path.join(targetHome, "config"));
+      assert.equal(env.XDG_STATE_HOME, path.join(targetHome, "state"));
       assert.equal(env.XDG_CACHE_HOME, path.join(targetHome, "cache"));
       assert.equal(env.SDL_AUDIODRIVER, "dummy");
       assert.ok(existsSync(env.XDG_DATA_HOME));
       assert.ok(existsSync(env.XDG_CONFIG_HOME));
+      assert.ok(existsSync(env.XDG_STATE_HOME));
       assert.ok(existsSync(env.XDG_CACHE_HOME));
     } finally {
       rmSync(runDir, { recursive: true, force: true });
@@ -703,6 +705,8 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
       "1280x720",
       "--timeout",
       "15000",
+      "--home",
+      "artifacts/local/custom-home",
       "--json",
     ]);
     assert.equal(parsed.command, "run");
@@ -712,6 +716,7 @@ describe("RECIPES, DEV_FLAGS, buildUserArgs, and parseArgs", () => {
     assert.equal(parsed.flags.seed, 7);
     assert.equal(parsed.flags.size, "1280x720");
     assert.equal(parsed.flags.timeout, 15000);
+    assert.equal(parsed.flags.home, "artifacts/local/custom-home");
     assert.equal(parsed.flags.json, true);
 
     const shorthand = parseArgs(["--ref", "60f1c1474", "--slot", "qa1", "smoke", "--json"]);

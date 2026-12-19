@@ -1,6 +1,7 @@
 extends Node
 
 const Combat := preload("res://src/combat/combat.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -99,8 +100,10 @@ func spawn(kind: String, count := 1, affix := "", arrive := false) -> String:
 		if near.size() != 1:
 			return "!no enemy '%s'%s" % [kind, (" (did you mean %s?)" % ", ".join(near.slice(0, 5))) if not near.is_empty() else ""]
 		kind = near[0]
-	if affix != "" and not affix in EliteAffixes.IDS and affix != EliteAffixes.PLATED:
-		return "!no affix '%s' (%s, %s)" % [affix, ", ".join(EliteAffixes.IDS), EliteAffixes.PLATED]
+	if affix != "" and not EliteAffixes.ROWS.has(affix) and affix != EliteAffixes.PLATED:
+		var valid: Array = EliteAffixes.ROWS.keys()
+		valid.append(EliteAffixes.PLATED)
+		return "!no affix '%s' (%s)" % [affix, ", ".join(valid)]
 	count = clampi(count, 1, MAX_COUNT)
 	var ball: Vector3 = c.player.ball_position()
 	var forward: Vector3 = -game.camera.yaw_basis().z
@@ -118,7 +121,9 @@ func spawn(kind: String, count := 1, affix := "", arrive := false) -> String:
 			var radius := RING_MIN * 0.5 + RING_STEP * sqrt(float(count))
 			at += Vector3(cos(angle), 0.0, sin(angle)) * radius
 		var dropped: Vector3 = c.terrain.drop_point(at.x, at.z, clearance)
-		c.spawner.spawn_enemy(kind, dropped, affix)
+		var spawned: Node3D = c.spawner.spawn_enemy(kind, dropped, affix)
+		if spawned != null and affix != "" and affix != EliteAffixes.PLATED and not spawned.has_meta("elite_affix"):
+			EliteAffixes.apply_to_enemy(spawned, affix, int(EliteAffixes.row(affix).get("biome", 1)))
 		_spawned += 1
 	return "spawned %d %s%s ahead of the ball" % [count, label(kind), (" [%s]" % affix) if affix != "" else ""]
 
@@ -433,28 +438,44 @@ func _cmd_seed(args: Array[String]):
 	return {"ok": true, "text": "seed %d" % n, "data": {"seed": n}}
 
 
+func _pilot_pool() -> Array[Resource]:
+	var out: Array[Resource] = []
+	var seen := {}
+	if game != null and game.flow != null:
+		for def in game.flow.classes:
+			if def != null and not seen.has(String(def.id)):
+				seen[String(def.id)] = true
+				out.append(def)
+	for def in ClassDef.all():
+		if def != null and not seen.has(String(def.id)):
+			seen[String(def.id)] = true
+			out.append(def)
+	return out
+
+
 func _cmd_pilot(args: Array[String]):
 	if game.flow == null:
 		return "!no flow yet"
 	if game.flow.state_name() != "title":
 		return "!pilot starts a run from the title screen (currently %s)" % game.flow.state_name()
+	var pool := _pilot_pool()
 	if args.is_empty():
 		var ids: Array[String] = []
-		for def in game.flow.classes:
+		for def in pool:
 			ids.append(String(def.id))
-		return "!pilot <1..%d|id> (%s)" % [game.flow.classes.size(), ", ".join(ids)]
+		return "!pilot <1..%d|id> (%s)" % [pool.size(), ", ".join(ids)]
 	var raw := args[0]
 	var chosen: Resource = null
 	if raw.is_valid_int():
 		var idx := raw.to_int() - 1
-		if idx < 0 or idx >= game.flow.classes.size():
-			return "!no pilot %d (1..%d)" % [idx + 1, game.flow.classes.size()]
-		chosen = game.flow.classes[idx]
+		if idx < 0 or idx >= pool.size():
+			return "!no pilot %d (1..%d)" % [idx + 1, pool.size()]
+		chosen = pool[idx]
 	else:
 		var needle := raw.to_lower()
 		var exact: Array[Resource] = []
 		var prefix: Array[Resource] = []
-		for def in game.flow.classes:
+		for def in pool:
 			var cid := String(def.id).to_lower()
 			var dname := String(def.display_name).to_lower()
 			if cid == needle or dname == needle:
@@ -467,11 +488,13 @@ func _cmd_pilot(args: Array[String]):
 			chosen = prefix[0]
 		else:
 			var ids: Array[String] = []
-			for def in game.flow.classes:
+			for def in pool:
 				ids.append(String(def.id))
 			return "!unknown pilot '%s' (%s)" % [raw, ", ".join(ids)]
 	if not game.flow.launch_from_title(chosen):
 		return "!failed to launch pilot %s" % String(chosen.id)
+	if game.presentation != null and game.presentation.get("hero_assets") != null and game.presentation.hero_assets.has_method("sync_players"):
+		game.presentation.hero_assets.sync_players()
 	return {"ok": true, "text": "launched pilot %s" % String(chosen.id),
 		"data": {"pilot": String(chosen.id), "name": String(chosen.display_name)}}
 

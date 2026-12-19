@@ -4,14 +4,19 @@ const METRIC_SIZE := Vector2i(480, 270)
 const BLACK_LEVEL := 24
 const DEAD_BLACK_SHARE := 0.80
 const DEAD_TOP_SHARE := 0.70
+const SKY_WASH_TOP_SHARE := 0.40
+const SKY_ABSOLUTE_TOP_SHARE := 0.985
+const SKY_ALIVE_UNIQUE := 24
+const SKY_ALIVE_CONTRAST_SHARE := 0.015
+const SKY_CONTRAST_BIN_DIST := 3
 const DEAD_LUMA_FLOOR := 6.0
 const BINS := 16
 
 
 static func metrics(img: Image) -> Dictionary:
 	if img == null or img.is_empty() or img.get_width() <= 0 or img.get_height() <= 0:
-		return {"width": 0, "height": 0, "mean_luma": 0.0, "black_share": 1.0, "top_share": 1.0, "unique_colours": 0,
-			"dead": true, "reason": "empty"}
+		return {"width": 0, "height": 0, "mean_luma": 0.0, "black_share": 1.0, "top_share": 1.0,
+			"unique_colours": 0, "contrast_share": 0.0, "dead": true, "reason": "empty"}
 	var width := img.get_width()
 	var height := img.get_height()
 	var probe := img.duplicate() as Image
@@ -37,13 +42,31 @@ static func metrics(img: Image) -> Dictionary:
 			black += 1
 		bins[(r / step) * BINS * BINS + (g / step) * BINS + b / step] += 1
 	var top := 0
+	var top_idx := 0
 	var unique := 0
-	for n in bins:
+	for idx in bins.size():
+		var n := bins[idx]
 		if n > 0:
 			unique += 1
-			top = maxi(top, n)
+			if n > top:
+				top = n
+				top_idx = idx
+	var tr := top_idx / (BINS * BINS)
+	var tg := (top_idx / BINS) % BINS
+	var tb := top_idx % BINS
+	var contrast := 0
+	for idx in bins.size():
+		var n := bins[idx]
+		if n == 0:
+			continue
+		var br := idx / (BINS * BINS)
+		var bg := (idx / BINS) % BINS
+		var bb := idx % BINS
+		if absi(br - tr) + absi(bg - tg) + absi(bb - tb) >= SKY_CONTRAST_BIN_DIST:
+			contrast += n
 	var m := {"width": width, "height": height, "mean_luma": luma_sum / maxf(count, 1.0),
-		"black_share": float(black) / maxf(count, 1.0), "top_share": float(top) / maxf(count, 1.0), "unique_colours": unique}
+		"black_share": float(black) / maxf(count, 1.0), "top_share": float(top) / maxf(count, 1.0),
+		"unique_colours": unique, "contrast_share": float(contrast) / maxf(count, 1.0)}
 	m["reason"] = _reason(m)
 	m["dead"] = m.reason != ""
 	return m
@@ -75,7 +98,13 @@ static func _reason(m: Dictionary) -> String:
 		return "black"
 	if float(m.get("mean_luma", 255.0)) < DEAD_LUMA_FLOOR:
 		return "dark"
-	if float(m.get("top_share", 0.0)) >= DEAD_TOP_SHARE:
+	var top_share := float(m.get("top_share", 0.0))
+	var unique := int(m.get("unique_colours", 0))
+	var contrast := float(m.get("contrast_share", 0.0))
+	if top_share >= DEAD_TOP_SHARE:
+		if top_share >= SKY_ABSOLUTE_TOP_SHARE or unique < SKY_ALIVE_UNIQUE or contrast < SKY_ALIVE_CONTRAST_SHARE:
+			return "sky"
+	if m.has("contrast_share") and top_share >= SKY_WASH_TOP_SHARE and unique < SKY_ALIVE_UNIQUE and contrast < SKY_ALIVE_CONTRAST_SHARE:
 		return "sky"
 	return ""
 
