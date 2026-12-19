@@ -1,0 +1,297 @@
+extends RefCounted
+
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
+const Profile := preload("res://src/core/profile.gd")
+const RunStore := preload("res://src/core/run_store.gd")
+const Companion := preload("res://src/core/companion.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+
+
+static func run(tree: SceneTree, plant := "") -> Dictionary:
+	var game := await Util.boot_default_game(tree)
+	await Util.enter_play(tree, game, 0)
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await Util.wait_stage_ready(tree, game, 1)
+
+	var workshop_res := await _probe_workshop(tree, game, plant)
+	var bubble_res := await _probe_moss_bubble(tree, game, plant)
+	var save_res := _probe_legacy_saves(plant)
+
+	game.free()
+	await tree.process_frame
+
+	return {
+		"preservation_checks": {
+			"workshop_treepick_and_companion": workshop_res,
+			"moss_bubble_radio": bubble_res,
+			"legacy_save_deserialization": save_res,
+		},
+		"all_preserved": bool(workshop_res["ok"]) and bool(bubble_res["ok"]) and bool(save_res["ok"]),
+		"plant": plant,
+	}
+
+
+static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dictionary:
+	var checks := {}
+	var failures: Array = []
+	var ws = game.workshop() if game.has_method("workshop") else game.get("workshop")
+	if ws == null or not is_instance_valid(ws):
+		return {"ok": false, "checks": {}, "failures": ["game.workshop missing"]}
+
+	var prev_armed := bool(ws.armed)
+	ws.armed = true
+
+	var t = ws.tree()
+	if t == null:
+		failures.append("player upgrade tree missing")
+	else:
+		var depth_before := (t.path() as Array).size()
+		t.open_checkpoint()
+		await Util.step_frames(tree, 2, 2)
+		var pending := bool(t.pending())
+		checks["tree_pending"] = pending
+		if not pending:
+			failures.append("open_checkpoint did not mark tree pending")
+		ws.open_pick()
+		await Util.step_frames(tree, 2, 2)
+		var pick_opened := ws.pick != null and bool(ws.pick.is_open())
+		checks["treepick_opened"] = pick_opened
+		if not pick_opened:
+			failures.append("TreePick failed to open for pending offer")
+		if Util.plant_has(plant, "moss_treepick_broken"):
+			ws.close_pick()
+			failures.append("planted: TreePick choice refused")
+		else:
+			ws.choose(0)
+			await Util.step_frames(tree, 12, 4)
+			var depth_after := (t.path() as Array).size()
+			var picked_ok := depth_after == depth_before + 1
+			checks["treepick_picked"] = picked_ok
+			checks["treepick_closed_after"] = ws.pick != null and not bool(ws.pick.is_open())
+			if not picked_ok:
+				failures.append("TreePick choose(0) did not advance tree path (%d -> %d)" % [depth_before, depth_after])
+		if ws.pick != null and ws.pick.is_open():
+			ws.close_pick()
+		if game.flow != null and game.flow.get("start_card") != null and game.flow.start_card.has_method("close"):
+			game.flow.start_card.close()
+
+	var panel = ws.companion_panel
+	if panel == null or not is_instance_valid(panel):
+		failures.append("Workshop CompanionPanel missing")
+	else:
+		var comp := Companion.new()
+		comp.owned = ["primer_coil", "ram_prow", "escape_vent", "cog_scoop"]
+		comp.unassemble()
+		game.run.companion = comp.to_dict()
+		var opened := bool(panel.open())
+		await Util.step_frames(tree, 2, 1)
+		checks["companion_panel_opened"] = opened and bool(panel.is_open())
+		if not opened or not panel.is_open():
+			failures.append("CompanionPanel failed to open")
+		else:
+			panel.pick(0)
+			panel.pick(1)
+			await Util.step_frames(tree, 2, 1)
+			var seated: Array = game.run.companion.get("sockets", [])
+			checks["companion_sockets_seated"] = seated.duplicate()
+			if seated.size() != 2 or not seated.has("primer_coil") or not seated.has("ram_prow"):
+				failures.append("CompanionPanel failed to seat SPIL-9 pieces (got %s)" % str(seated))
+			panel.close()
+			await Util.step_frames(tree, 2, 1)
+			checks["companion_panel_closed"] = not bool(panel.is_open())
+
+	ws.armed = prev_armed
+	return {
+		"ok": failures.is_empty(),
+		"checks": checks,
+		"failures": failures,
+	}
+
+
+static func _probe_moss_bubble(tree: SceneTree, game: Node, plant: String) -> Dictionary:
+	var checks := {}
+	var failures: Array = []
+	var ws = game.workshop() if game.has_method("workshop") else game.get("workshop")
+	var bubble = ws.bubble if ws != null else null
+	if bubble == null or not is_instance_valid(bubble):
+		return {"ok": false, "checks": {}, "failures": ["Workshop MossBubble missing"]}
+	if ws != null and ws.has_method("close_all"):
+		ws.close_all()
+	if game.flow != null and game.flow.get("start_card") != null and game.flow.start_card.has_method("close"):
+		game.flow.start_card.close()
+	await Util.step_frames(tree, 2, 2)
+
+	bubble.beat({"text": "Spillway valve holds steady.", "exasperation": 1})
+	var beat_immediate := bool(bubble.visible) and String(bubble.text) == "Spillway valve holds steady."
+	await Util.step_frames(tree, 1, 1)
+	var beat_ok := beat_immediate and String(bubble.text) == "Spillway valve holds steady."
+	checks["beat_rendered"] = beat_ok
+	if not beat_ok:
+		failures.append("MossBubble.beat did not render text cleanly (visible=%s text=%s)" % [str(bubble.visible), String(bubble.text)])
+
+	bubble.bark({"text": "Line clear at the gate."}, "radio_line")
+	if Util.plant_has(plant, "moss_bubble_broken"):
+		bubble.visible = false
+		bubble.text = ""
+	var bark_immediate := bool(bubble.visible) and String(bubble.text) == "Line clear at the gate."
+	await Util.step_frames(tree, 1, 1)
+	var bark_ok := bark_immediate and String(bubble.text) == "Line clear at the gate."
+	checks["bark_rendered"] = bark_ok
+	if not bark_ok:
+		failures.append("MossBubble.bark did not render radio line cleanly (visible=%s text=%s)" % [str(bubble.visible), String(bubble.text)])
+
+	var call_row: Dictionary = bubble.call_caused("stage_entered", [1, false]) if bubble.has_method("call_caused") else {}
+	checks["call_queue_checked"] = true
+	checks["call_row_keys"] = call_row.keys().size()
+
+	bubble.hush()
+	await Util.step_frames(tree, 2, 1)
+	checks["hush_ok"] = true
+	return {
+		"ok": failures.is_empty(),
+		"checks": checks,
+		"failures": failures,
+	}
+
+
+static func _probe_legacy_saves(plant: String) -> Dictionary:
+	var checks := {}
+	var failures: Array = []
+	var stamp := "%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var base_dir := "user://alpha_gate_save_probe_%s" % stamp
+	var abs_dir := ProjectSettings.globalize_path(base_dir)
+	DirAccess.make_dir_recursive_absolute(abs_dir)
+
+	var profile_path := base_dir + "/profile.json"
+	var run_path := base_dir + "/run.json"
+
+	var legacy_profile := {
+		"schema": 3,
+		"generation": 4,
+		"pilots": ["pylon_engineer", "runner_gunner", "demolitions_caster"],
+		"worlds": ["world_one"],
+		"cosmetics": ["paint_sable_default"],
+		"achievements": {"ach_first_clear": 120.0},
+		"equipped": {"pylon_engineer": "paint_sable_default"},
+		"stats": {"runs": 3, "kills": 42, "moss_visits": 5, "shop_buys": 7},
+		"settled": ["order:wo_sable_1", "moss_intro", "bay_tutorial"],
+		"companion": {
+			"owned": ["primer_coil", "ram_prow", "escape_vent"],
+			"sockets": ["primer_coil", "ram_prow"],
+		},
+		"seen": ["bay_first_visit", "shop_counter"],
+		"options": ["spare_reroll"],
+		"tunes": ["spillway_jukebox_01"],
+		"radio": {"heard": ["moss_hello_1"], "moss_scale": 1.25},
+		"camp": {
+			"moss_scale": 1.25,
+			"bay_unlocked": true,
+			"shop_visits": 4,
+			"meta_overrides": [],
+		},
+	}
+
+	var legacy_run := {
+		"schema": 1,
+		"generation": 2,
+		"run": {
+			"run_id": "legacy_run_001",
+			"class_id": "pylon_engineer",
+			"stage": 2,
+			"hp": 85.0,
+			"max_hp": 100.0,
+			"scrap": 240,
+			"cogs": 2,
+			"parts": ["hot_rivets", "slag_rounds"],
+			"panels": ["punch_rivet"],
+			"companion": {
+				"owned": ["primer_coil", "ram_prow"],
+				"sockets": ["primer_coil", "ram_prow"],
+			},
+			"moss_scale": 1.5,
+			"shop": {"visited": true, "rerolls": 2, "stock": ["long_spool"]},
+			"bay": {"opened": true, "talked": 3},
+			"work_orders": ["wo_sable_1"],
+		},
+	}
+
+	var pf := FileAccess.open(profile_path, FileAccess.WRITE)
+	if pf != null:
+		if Util.plant_has(plant, "moss_save_corrupt"):
+			pf.store_string("{corrupt_legacy_profile_json!!!")
+		else:
+			pf.store_string(JSON.stringify(legacy_profile, "  "))
+		pf.close()
+
+	var rf := FileAccess.open(run_path, FileAccess.WRITE)
+	if rf != null:
+		if Util.plant_has(plant, "moss_save_corrupt"):
+			rf.store_string("{corrupt_legacy_run_json!!!")
+		else:
+			rf.store_string(JSON.stringify(legacy_run, "  "))
+		rf.close()
+
+	var prof := Profile.new(profile_path)
+	var prof_ok := prof.load_profile()
+	checks["profile_loaded"] = prof_ok
+	checks["profile_error"] = prof.last_error
+	checks["profile_can_save"] = prof.can_save
+	if not prof_ok or prof.last_error != "":
+		failures.append("legacy profile load failed: %s" % prof.last_error)
+	else:
+		var pilots_ok := prof.has_pilot("pylon_engineer") and prof.has_pilot("runner_gunner")
+		var comp_doc: Dictionary = prof.companion()
+		var comp_sockets: Array = comp_doc.get("sockets", [])
+		var comp_ok := comp_sockets.has("primer_coil") and comp_sockets.has("ram_prow")
+		var order_ok := prof.is_settled("order:wo_sable_1")
+		checks["profile_pilots_intact"] = pilots_ok
+		checks["profile_companion_intact"] = comp_ok
+		checks["profile_work_orders_intact"] = order_ok
+		if not pilots_ok:
+			failures.append("legacy profile lost unlocked pilots")
+		if not comp_ok:
+			failures.append("legacy profile lost companion sockets: %s" % str(comp_doc))
+		if not order_ok:
+			failures.append("legacy profile lost settled work order order:wo_sable_1")
+
+	var store := RunStore.new(run_path)
+	var loaded_run: Dictionary = store.load()
+	checks["run_loaded"] = not loaded_run.is_empty()
+	checks["run_error"] = store.last_error
+	checks["run_refusal"] = store.refusal
+	if loaded_run.is_empty() or store.last_error != "" or store.refusal != "":
+		failures.append("legacy run load failed: err=%s refusal=%s" % [store.last_error, store.refusal])
+	else:
+		var run_pilot_ok := String(loaded_run.get("class_id", "")) == "pylon_engineer"
+		var run_parts: Array = loaded_run.get("parts", [])
+		var run_comp: Dictionary = loaded_run.get("companion", {})
+		checks["run_pilot_intact"] = run_pilot_ok
+		checks["run_parts_intact"] = run_parts.has("hot_rivets") and run_parts.has("slag_rounds")
+		checks["run_companion_intact"] = (run_comp.get("sockets", []) as Array).has("primer_coil")
+		if not run_pilot_ok or not bool(checks["run_parts_intact"]) or not bool(checks["run_companion_intact"]):
+			failures.append("legacy run payload corrupted fields after load")
+
+	_rm_dir_recursive(abs_dir)
+	return {
+		"ok": failures.is_empty(),
+		"checks": checks,
+		"failures": failures,
+	}
+
+
+static func _rm_dir_recursive(abs_dir: String) -> void:
+	var d := DirAccess.open(abs_dir)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var fn := d.get_next()
+	while fn != "":
+		if fn != "." and fn != "..":
+			var full := abs_dir.path_join(fn)
+			if d.current_is_dir():
+				_rm_dir_recursive(full)
+			else:
+				DirAccess.remove_absolute(full)
+		fn = d.get_next()
+	d.list_dir_end()
+	DirAccess.remove_absolute(abs_dir)

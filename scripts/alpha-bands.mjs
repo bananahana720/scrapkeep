@@ -298,7 +298,14 @@ export function evaluate(spec, inputs) {
   });
 }
 
-export const passed = (rows) => rows.every((r) => !r.blocks);
+export const passed = (rows) =>
+  rows.every((r) => !r.blocks && !(r.status === "gate" && r.verdict === "not run"));
+
+export function overallStatus(rows) {
+  if (rows.some((r) => r.blocks)) return "PENDING";
+  if (rows.some((r) => r.status === "gate" && r.verdict === "not run")) return "INCOMPLETE";
+  return "READY";
+}
 
 export function renderTable(rows, meta = {}) {
   const lines = [
@@ -323,11 +330,15 @@ export function renderTable(rows, meta = {}) {
     );
   }
   const blocking = rows.filter((r) => r.blocks);
-  const notRun = rows.filter((r) => r.verdict === "not run");
+  const notRunGates = rows.filter((r) => r.status === "gate" && r.verdict === "not run");
   const statusLine = blocking.length
-    ? `alpha bands: PENDING (${blocking.length} gate row(s): ${blocking.map((r) => r.id).join(", ")})`
-    : notRun.length
-      ? `alpha bands: READY (every active gate row passes; ${notRun.length} sitting-cadence row(s) not run)`
+    ? `alpha bands: PENDING (${blocking.length} gate row(s): ${blocking.map((r) => r.id).join(", ")}${
+        notRunGates.length
+          ? `; ${notRunGates.length} sitting-cadence gate row(s) not run; pass --sitting for READY`
+          : ""
+      })`
+    : notRunGates.length
+      ? `alpha bands: INCOMPLETE (${notRunGates.length} sitting-cadence gate row(s) not run; pass --sitting for READY)`
       : "alpha bands: READY (every gate row passes)";
   lines.push("", statusLine);
   const his = rows.filter((r) => r.status === "sitting");
@@ -413,7 +424,7 @@ function main() {
   };
   const rows = evaluate(spec, inputs);
   const ready = passed(rows);
-  const status = ready ? "READY" : "PENDING";
+  const status = overallStatus(rows);
   const out = args.json
     ? formatJson({ status, ready, sitting: args.sitting, head, rows }).trimEnd()
     : renderTable(rows, { commit: head ? head.slice(0, 12) : null });

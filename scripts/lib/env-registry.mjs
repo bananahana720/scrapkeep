@@ -1,4 +1,5 @@
 export const TOOLING_ENV_KEYS = Object.freeze([
+  "ALPHA_GATE_PLANT",
   "ARTIFACT_DIR",
   "BRIEF_CHECK_MUSIC_DIR",
   "CI",
