@@ -64,6 +64,12 @@ func build() -> void:
 	pass
 
 
+func stage_world() -> int:
+	if ctx == null or ctx.get("stages") == null or ctx.get("run") == null:
+		return 1
+	return ctx.stages.world_of(ctx.run.stage)
+
+
 # The point E measures reach and facing from, and the prompt hangs over.
 func reach_point() -> Vector3:
 	return global_position + Vector3.UP
@@ -136,7 +142,7 @@ func near(ball: Vector3) -> bool:
 func display_tool(socket: Vector3, size: float) -> void:
 	if not spec.has("risk"):
 		return
-	var tool := Gear.for_world(ctx.stages.world_of(ctx.run.stage))
+	var tool := Gear.for_world(stage_world())
 	if tool == "" or Gear.fitted(ctx.run, tool):
 		return
 	_tool_id = tool

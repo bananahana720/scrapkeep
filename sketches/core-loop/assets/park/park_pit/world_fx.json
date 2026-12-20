@@ -10,6 +10,7 @@
   },
   "places": [
     {
+      "mount": "recipe",
       "set": "landmark_headframe",
       "landmark": "headframe",
       "local": [
@@ -19,6 +20,7 @@
       ]
     },
     {
+      "mount": "recipe",
       "set": "dig_vent",
       "contraption": "dust_devil_east"
     }

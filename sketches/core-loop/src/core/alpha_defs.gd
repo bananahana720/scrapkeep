@@ -114,14 +114,14 @@ const PACKS_DRAFT_BASE := [
 	{"id": "draft_anchor", "kinds": ["ballast_heavy", "line_cutter"]},
 	{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
 	{"id": "draft_plate", "kinds": ["gap_net", "plated_brute", "catch_trap"]},
-	{"id": "draft_dispatch", "kinds": ["kite_drone", "gap_net", "ballast_heavy"]},
+	{"id": "draft_dispatch", "kinds": ["swarm_remnant", "gap_net", "ballast_heavy"]},
 	{"id": "plate_press_draft", "kinds": ["plated_brute", "swatter"]},
 ]
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["ballast_heavy", "ballast_heavy", "line_cutter"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
-	{"id": "crown_guard", "kinds": ["kite_drone", "deflector", "gap_net"]},
+	{"id": "crown_guard", "kinds": ["swarm_remnant", "deflector", "gap_net"]},
 	{"id": "crown_trap", "kinds": ["gap_net", "mag_trapper", "mag_trapper", "ballast_heavy"]},
 	{"id": "plate_press_crown", "kinds": ["plated_brute", "swatter"]},
 ]

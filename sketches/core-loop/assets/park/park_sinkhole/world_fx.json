@@ -10,6 +10,7 @@
   },
   "places": [
     {
+      "mount": "recipe",
       "set": "landmark_sinkhole",
       "landmark": "sinkhole",
       "local": [
@@ -19,6 +20,7 @@
       ]
     },
     {
+      "mount": "recipe",
       "set": "dig_vent",
       "contraption": "cone_thermal"
     }

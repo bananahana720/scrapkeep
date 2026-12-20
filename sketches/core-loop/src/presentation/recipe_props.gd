@@ -220,8 +220,8 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 
 
 static func place_effect(parent: Node3D, map_id: String, key: String, id: String, at := Vector3.ZERO) -> void:
-	for spot in Specs.places_for_park(map_id):
-		if spot.get(key) != id or spot.has("nodes"):
+	for spot in Specs.places_for_park(map_id, "recipe"):
+		if spot.get(key) != id:
 			continue
 		var anchor := Anchor.make(spot["set"])
 		anchor.position = at + spot.get("local", Vector3.ZERO)

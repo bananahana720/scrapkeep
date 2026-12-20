@@ -11,6 +11,7 @@
   },
   "places": [
     {
+      "mount": "recipe",
       "set": "landmark_sky_island",
       "landmark": "sky_island",
       "local": [
@@ -20,6 +21,7 @@
       ]
     },
     {
+      "mount": "recipe",
       "set": "hd_cable",
       "contraption": "tramway"
     }

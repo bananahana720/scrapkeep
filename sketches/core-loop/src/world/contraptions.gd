@@ -2269,7 +2269,7 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
-	var panel := CrackedCache.model_part("CacheWall", body)
+	var panel := CrackedCache.model_part("CacheWall", body) if spec.get("finish", "sluice") == "sluice" else null
 	if panel != null:
 		var aabb := panel.mesh.get_aabb()
 		var fit := size / aabb.size * Vector3(1.0, 1.0, 0.5)

@@ -427,8 +427,9 @@ static func air_set_for_park(map_id: String) -> String:
 	return String(for_park(map_id).get("air_set", ""))
 
 
-static func places_for_park(map_id: String) -> Array:
-	return for_park(map_id).get("places", [])
+static func places_for_park(map_id: String, mount := "scenery") -> Array:
+	var places: Array = for_park(map_id).get("places", [])
+	return places.filter(func(spot): return spot.get("mount", "scenery") == mount)
 
 
 static func world_sets() -> Dictionary:

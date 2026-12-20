@@ -64,7 +64,7 @@ func _init() -> void:
 
 func build() -> void:
 	_ring_mats.clear()
-	var world: int = ctx.stages.world_of(ctx.run.stage) if ctx != null and ctx.stages != null else 1
+	var world := stage_world()
 	if world == 1 and ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []

@@ -11,6 +11,7 @@
   },
   "places": [
     {
+      "mount": "recipe",
       "set": "landmark_spire",
       "landmark": "spire",
       "local": [
@@ -20,6 +21,7 @@
       ]
     },
     {
+      "mount": "recipe",
       "set": "hd_cable",
       "contraption": "turnstone_wire"
     }
