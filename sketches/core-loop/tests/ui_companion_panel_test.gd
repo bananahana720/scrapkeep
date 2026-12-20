@@ -27,6 +27,7 @@ var _ws
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = Game.LAUNCH_TABLE
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
@@ -262,12 +263,17 @@ func _run() -> void:
 	_t.check("M under the summary latch opens nothing", not panel.is_open(), "")
 	_hold(KEY_SPACE, false)
 	_game.summary_latched = false
+	_game.ctx.calm = false
+	_ws.armed = false
 	flow.new_run()
+	flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(20)
 	_game.run.companion = _doc(stub, [])
 	_game.world.activities.finish_build()
 	var station: Vector3 = _game.world.activities.sites[0].global_position
 	_game.player.reset_to(station + Vector3.UP)
+	_game.build.economy.step()
+	_ws.armed = true
 	await _frames(2)
 	Push.key(root, KEY_M)
 	await _frames(2)
@@ -283,6 +289,7 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("pad LB reopens it at the station", panel.is_open(), "")
 	_game.player.reset_to(station + Vector3.UP * 30.0)
+	_game.build.economy.step()
 	await _frames(2)
 	_t.check("leaving the station closes the panel", not panel.is_open() and not _ws.at_station(), "")
 	Push.key(root, KEY_M)

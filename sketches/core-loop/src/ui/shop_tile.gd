@@ -386,7 +386,7 @@ func _lock_dial(hub: Vector2) -> void:
 
 func _set_pips(at: Vector2, held: int, pieces: int, dim: float) -> void:
 	var span := float(maxi(pieces, 1)) * 14.0 + 12.0
-	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 7.0), Vector2(span, 14.0)), Color("0c1421"), Color(Palette.BRASS, 0.55 * dim))
+	UiDraw.pill(self, Rect2(Vector2(at.x - span * 0.5, at.y - 7.0), Vector2(span, 14.0)), Color("0c1421"), Color(Palette.SODIUM, 0.55 * dim))
 	_pips(at, held, pieces, dim)
 	if held < pieces:
 		var x := at.x + (float(held) - (pieces - 1) * 0.5) * 14.0

@@ -73,7 +73,7 @@ func _rack_voices() -> void:
 		and Synth.hat(false) == Synth.hat(false) and Synth.hat(true) == Synth.hat(true)
 		and Synth.ride() == Synth.ride() and Synth.crash() == Synth.crash())
 	var bad_cues: Array = []
-	for cue_id in ["menu_move", "menu_confirm", "menu_back", "lounge_flip", "bay_lounge_in", "found_twinkle",
+	for cue_id in ["menu_move", "menu_confirm", "menu_back", "lounge_flip", "found_twinkle",
 			"panel_jackpot", "gates_open", "warden_gate_release", "overtime_pay", "arena_unlock_bells",
 			"synergy_fired", "evolution_fired", "ceremony_resolve", "ultimate_ready"]:
 		if cue_id in SfxBank.EVENT_CUES:

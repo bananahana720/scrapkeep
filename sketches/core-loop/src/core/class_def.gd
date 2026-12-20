@@ -122,7 +122,7 @@ static func all() -> Array[Resource]:
 			"base_hp": 90.0, "hp_growth": 8.0,
 			"color": TALLY_COLOR, "shape": "square", "motif": "tally", "sound": "cog_tick",
 			"bible_home": "Tally, dispatch wire-tapper",
-			"unlock": {"by": "leaves:3", "or": "rescue:isles", "label": "Open the Fleet's cage, or return three ledger leaves at scrap stations."},
+			"unlock": {"by": "leaves:3", "or": "rescue:isles", "label": "Open the Fleet's cage or return three ledger leaves."},
 			"synergy_hooks": PackedStringArray(["on_card_run", "on_link_arc", "on_stamp_contact"])}),
 		make({"id": "remembered_cannon", "display_name": "Cannon", "role": "Boss-mirror cannon", "species": "rebuilt ancient",
 			"pitch": "The Mind's own guns, remembered. Call a lane, cut a split behind you, plate what you hit, ring the ground when you land.",

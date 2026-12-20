@@ -32,6 +32,7 @@ var _run_doc
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = Game.LAUNCH_TABLE
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()
@@ -167,10 +168,11 @@ func _l5() -> void:
 
 
 func _l6() -> void:
-	_game.ctx.calm = true
+	_game.ctx.calm = false
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	for i in 10:
 		await physics_frame
 	var profile = _game.ctx.profile

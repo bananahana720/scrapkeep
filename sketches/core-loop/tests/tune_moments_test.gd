@@ -92,6 +92,7 @@ func _pure() -> void:
 		"anthem-haul-skip": ["miniboss", "rogue_skip"], "anthem-cable-tender": ["miniboss", "rogue_tender"], "anthem-gate-crane-heavy": ["miniboss", "rogue_crane_heavy"],
 		"anthem-haul-skip-heavy": ["miniboss", "rogue_skip_heavy"], "anthem-cable-tender-heavy": ["miniboss", "rogue_tender_heavy"], "miniboss-heavy": ["miniboss", "miniboss_heavy"], "modifier-par": ["modifier", "par"], "modifier-curse": ["modifier", "curse"],
 		"fabricator": ["fabricator", "fabricator_used"],
+		"moss-shop": ["jukebox", "camp"],
 		"secret-lost-tape": ["find", "flume_weir_cache"], "secret-after-hours": ["jukebox", "bay_jukebox"],
 		"secret-brindle-swing": ["remix", "brindle"], "secret-chip-keepers": ["remix", "champion"],
 		"secret-highdraft-rain": ["remix", "3-1"], "secret-dig-dub": ["remix", "2-2"],

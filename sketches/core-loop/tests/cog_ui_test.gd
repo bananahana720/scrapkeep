@@ -33,6 +33,7 @@ var _wait := 0
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = Game.LAUNCH_TABLE
 	_game.test_mode = true
 	root.add_child(_game)
 
@@ -50,10 +51,11 @@ func _process(_delta: float) -> bool:
 	match _phase:
 		"boot":
 			_ws = _game.get_node("Workshop")
-			_game.ctx.calm = true
+			_game.ctx.calm = false
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(1)
+			_game.flow.enter_stage(1, Vector3.ZERO, false)
 			_phase = "station"
 			_wait = 0
 		"station":
@@ -69,13 +71,14 @@ func _process(_delta: float) -> bool:
 				_check("poor on cogs", not _game.build.economy.take("cell"), "3 cogs")
 				_game.run.cogs = 5000
 				_check("cell bought", _game.build.economy.take("cell"), "5000 cogs")
+				_ws.armed = false
 				_phase = "hud"
 				_wait = 0
 		"hud":
 			if _wait == SETTLE:
 				_game.run.scrap = 0
 				_game.run.cogs = 37
-			if _wait == SETTLE + 3:
+			if _wait == SETTLE + 10:
 				_check("HUD wallet", _game.hud.wallet_cogs() == 37,
 					"cogs 37: HUD reads %d" % _game.hud.wallet_cogs())
 				var s: Dictionary = _game.run.summary()

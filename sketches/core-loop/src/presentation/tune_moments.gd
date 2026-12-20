@@ -36,6 +36,7 @@ const TUNES := {
 	"anthem-cable-tender-heavy": {"hook": "miniboss", "key": "rogue_tender_heavy", "bpm": 160},
 	"miniboss-heavy": {"hook": "miniboss", "key": "miniboss_heavy", "bpm": 150},
 	"fabricator": {"hook": "fabricator", "key": "fabricator_used", "bpm": 120},
+	"moss-shop": {"hook": "jukebox", "key": "camp", "bpm": 112},
 	"camp-course": {"hook": "", "bpm": 172},
 	"modifier-curse": {"hook": "modifier", "key": "curse", "bpm": 100},
 	"modifier-par": {"hook": "modifier", "key": "par", "bpm": 176},

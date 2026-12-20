@@ -278,6 +278,7 @@ const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
 const CABLE_RELEASE_SNAP_SCALE := 2.6
 const CABLE_BITE_MIN_R := 2.2
+const BALL_CLEARANCE := 2.0 * preload("res://src/movement/tuning.gd").RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
@@ -1645,7 +1646,9 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
 		_range_part(shackle)
 		hook.add_child(shackle)
-	var bite_r := maxf(CABLE_BITE_MIN_R, float(spec["radius"]) * 0.55)
+	var floor_at: Vector3 = ground.call(from.x, from.z, 0.0)
+	var clearance := from.y - floor_at.y - BALL_CLEARANCE
+	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
