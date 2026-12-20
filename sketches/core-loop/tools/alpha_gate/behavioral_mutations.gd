@@ -9,8 +9,12 @@ const Attachments := preload("res://src/build/attachments.gd")
 const Relics := preload("res://src/build/relics.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Triggers := preload("res://src/build/triggers.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
+
+const REACTION_TICKS := 24
 
 
 static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
@@ -83,29 +87,27 @@ static func _sorted_keys(dict: Dictionary) -> Array:
 	return keys
 
 
-static func _reset_fast(tree: SceneTree, game: Node, origin: Vector3, pilot: Resource) -> void:
-	if game.run.class_def == null or String(game.run.class_def.id) != String(pilot.id):
-		game.player.fit_class(pilot)
-	game.run.parts.clear()
-	game.run.panels.clear()
-	if "attachments" in game.run and game.run.attachments is Dictionary:
-		game.run.attachments.clear()
-	game.run.scrap = 0
-	game.run.cogs = 0
-	game.run.hp = game.run.max_hp
-	game.build.recompute(true)
-	if game.build != null and game.build.field != null and game.build.field.has_method("clear"):
-		game.build.field.clear()
-	if game.ctx.buffs != null and game.ctx.buffs.has_method("clear"):
-		game.ctx.buffs.clear()
-	if game.player.abilities != null:
-		game.player.abilities.refill()
-	game.player.state.boost_cooldown = 0.0
-	game.player.state.carving = false
-	if game.player.kit.hooked:
-		game.player.release_grapple()
-	game.player.reset_to(origin, Vector3.ZERO)
-	await Util.step_physics(tree, 1)
+static func _diff_numeric_metrics(ctrl_m: Dictionary, trt_m: Dictionary, eps := 0.05) -> Dictionary:
+	var out := {}
+	var keys := {}
+	for k in ctrl_m:
+		keys[k] = true
+	for k in trt_m:
+		keys[k] = true
+	for k in keys:
+		var cv = ctrl_m.get(k, 0.0)
+		var tv = trt_m.get(k, 0.0)
+		if typeof(cv) == TYPE_BOOL or typeof(tv) == TYPE_BOOL:
+			if bool(cv) != bool(tv):
+				out[String(k)] = {"ctrl": bool(cv), "trt": bool(tv)}
+		elif typeof(cv) == TYPE_INT and typeof(tv) == TYPE_INT:
+			if int(cv) != int(tv):
+				out[String(k)] = int(tv) - int(cv)
+		else:
+			var diff := absf(float(tv) - float(cv))
+			if diff > eps:
+				out[String(k)] = Util.round_f(float(tv) - float(cv))
+	return out
 
 
 static func _probe_parts_micro(
@@ -124,7 +126,7 @@ static func _probe_parts_micro(
 	game.player.source = scripted
 
 	for mode in ["ctrl", "trt"]:
-		await _reset_fast(tree, game, origin, pilot)
+		await Probe.reset_trial_arena(tree, game, origin, pilot)
 		if mode == "trt":
 			game.run.parts.append(part_id)
 			game.build.recompute(true)
@@ -135,68 +137,84 @@ static func _probe_parts_micro(
 		var dummies := [dummy] if is_instance_valid(dummy) else []
 		await Util.step_physics(tree, 1)
 
+		var micro_before: int = int(game.combat.micro_mutation_count(part_id)) if game.combat.has_method("micro_mutation_count") else 0
 		var metric := {}
+		var spawned_shell: Node3D = null
 		match part_id:
 			"tread_plating":
 				game.player.state.carving = true
 				game.player.state.boost_cooldown = 2.0
-				await Util.step_physics(tree, 12)
-				metric["boost_cd"] = float(game.player.state.boost_cooldown)
+				await Util.step_physics(tree, 24)
+				metric["boost_cd_s"] = float(game.player.state.boost_cooldown)
 			"long_spool":
 				game.player.reset_to(origin + Vector3(0.0, 5.0, 0.0), Vector3(0.0, 2.0, -8.0))
 				game.player.state.grounded = false
 				game.events.grapple_released.emit()
 				scripted.hold["move"] = Vector2(1.0, 0.0)
-				await Util.step_physics(tree, 12)
+				await Util.step_physics(tree, 16)
 				scripted.hold.clear()
+				metric["air_steer_surge_s"] = float(game.combat.air_steer_surge_left()) if game.combat.has_method("air_steer_surge_left") else 0.0
 			"dash_vane":
-				game.player.reset_to(origin + Vector3(0.0, 4.0, 0.0), Vector3(0.0, 0.0, -8.0))
+				var air_origin := origin + Vector3(0.0, 4.5, 0.0)
+				game.player.reset_to(air_origin, Vector3(0.0, 0.0, -4.0))
 				game.player.state.grounded = false
+				spawned_shell = Projectile.new()
+				game.ctx.root.add_child(spawned_shell)
+				spawned_shell.setup(
+					game.player,
+					game.ctx.terrain,
+					game.ctx.root,
+					Callable(game.flow, "in_play"),
+					air_origin + Vector3(0.0, 0.0, -1.2),
+					air_origin + Vector3(0.0, -4.0, 0.5),
+					1.6
+				)
 				game.events.dashed.emit(Vector3.FORWARD)
-				if game.combat.has_method("spawn_shell"):
-					game.combat.spawn_shell(origin + Vector3(0.0, 4.0, -1.0), Vector3(0.0, 0.0, 10.0), 10.0)
-				await Util.step_physics(tree, 8)
-				var micro_notes = game.combat.get("last_micro") if "last_micro" in game.combat else {}
-				if micro_notes is Dictionary and String(micro_notes.get("part_id", "")) == "dash_vane":
-					metric["micro_note"] = 1
+				await Util.step_physics(tree, 6)
+				metric["shell_batted"] = bool(spawned_shell.returned)
 			"loose_trigger":
-				var before_win := Vector2.ZERO
-				if "weapon_driver" in game.combat and game.combat.weapon_driver != null:
-					var wsnap: Dictionary = game.combat.weapon_driver.state_snapshot()
-					before_win = Vector2(float(wsnap.get("window_start", 0.0)), float(wsnap.get("window_end", 0.0)))
-				for t in 12:
+				var win_before: Vector2 = game.combat.active_window_range() if game.combat.has_method("active_window_range") else Vector2.ZERO
+				for t in 18:
 					scripted.press["fire_pressed"] = (t % 3 == 0)
 					scripted.hold["fire_held"] = true
 					await Util.step_physics(tree, 1)
 				scripted.hold.clear()
-				if "weapon_driver" in game.combat and game.combat.weapon_driver != null:
-					var after_snap: Dictionary = game.combat.weapon_driver.state_snapshot()
-					metric["window_end"] = float(after_snap.get("window_end", before_win.y))
+				var win_after: Vector2 = game.combat.active_window_range() if game.combat.has_method("active_window_range") else win_before
+				metric["window_extended"] = bool(game.combat.cadence_window_extended()) if game.combat.has_method("cadence_window_extended") else false
+				metric["window_width"] = float(win_after.y - win_after.x)
 			"long_barrel":
 				if game.ctx.camera != null and game.ctx.camera.has_method("snap"):
 					game.ctx.camera.snap(Vector3.FORWARD)
-				for t in 18:
-					if t == 0:
+				var lb_ticks := maxi(60, int(ceil(1.25 * float(Engine.physics_ticks_per_second))))
+				for t in lb_ticks:
+					if t == 0 or t == 12:
 						scripted.press["fire_pressed"] = true
-					scripted.hold["fire_held"] = (t < 6)
+					else:
+						scripted.press.clear()
+					scripted.hold["fire_held"] = (t < 16)
 					await Util.step_physics(tree, 1)
 				scripted.hold.clear()
+				scripted.press.clear()
 			"boost_coil":
 				game.player.state.boost_cooldown = 3.0
 				game.events.boosted.emit(Vector3.FORWARD)
 				game.events.world_fact.emit("piece_shattered", origin)
-				await Util.step_physics(tree, 4)
-				metric["boost_cd"] = float(game.player.state.boost_cooldown)
+				await Util.step_physics(tree, 8)
+				metric["boost_cd_s"] = float(game.player.state.boost_cooldown)
+
+		var micro_after: int = int(game.combat.micro_mutation_count(part_id)) if game.combat.has_method("micro_mutation_count") else 0
+		if micro_after > micro_before:
+			metric["micro_proc_count"] = micro_after - micro_before
 
 		snaps[mode] = Probe.capture_state(game, dummies)
 		extra_metrics[mode] = metric
+		if is_instance_valid(spawned_shell):
+			spawned_shell.queue_free()
 		Probe.clear_dummies(dummies)
 		await Util.step_physics(tree, 1)
 
 	game.player.source = prev_src
-	var extra_phys := {}
-	if extra_metrics["ctrl"] != extra_metrics["trt"]:
-		extra_phys["metric_delta"] = {"ctrl": extra_metrics["ctrl"], "trt": extra_metrics["trt"]}
+	var extra_phys := _diff_numeric_metrics(extra_metrics["ctrl"], extra_metrics["trt"], 0.05)
 	var allow_cd := part_id in ["tread_plating", "boost_coil"]
 	var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], extra_phys, {}, allow_cd)
 	return {
@@ -222,12 +240,13 @@ static func _probe_flat_micro(
 ) -> Dictionary:
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
 	var snaps := {}
+	var orbital_procs := {"ctrl": 0, "trt": 0}
 	var prev_src = game.player.source
 	var scripted := Intent.Scripted.new()
 	game.player.source = scripted
 
 	for mode in ["ctrl", "trt"]:
-		await _reset_fast(tree, game, origin, pilot)
+		await Probe.reset_trial_arena(tree, game, origin, pilot)
 		if mode == "trt":
 			game.run.parts.append(part_id)
 			game.build.recompute(true)
@@ -238,61 +257,79 @@ static func _probe_flat_micro(
 		var dummies := [dummy] if is_instance_valid(dummy) else []
 		await Util.step_physics(tree, 1)
 
+		var struck := {"count": 0}
+		var cb_strike := func(_e, _k, _f): struck["count"] = int(struck["count"]) + 1
+		game.events.enemy_struck.connect(cb_strike)
+
 		match part_id:
 			"rivet_plating":
 				game.events.player_hit.emit(10.0, "chaser")
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"magnet_spool":
 				for i in 6:
 					game.events.scrap_collected.emit(1, origin, i + 1)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"grip_tread":
 				game.events.carved.emit(origin, 0.6, 20.0)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"live_line":
 				if is_instance_valid(dummy):
 					game.events.harpoon_bit.emit(dummy, dpos)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"vent_baffle":
 				game.events.boosted.emit(Vector3.FORWARD)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"winch_pawl":
 				if is_instance_valid(dummy):
 					game.events.harpoon_smashed.emit(dummy, dpos, 26.0)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"spring_shims":
 				game.events.jumped.emit(false)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 			"gatling_heart":
 				if game.ctx.camera != null and game.ctx.camera.has_method("snap"):
 					game.ctx.camera.snap(Vector3.FORWARD)
-				for t in 36:
+				for t in 42:
 					scripted.press["fire_pressed"] = true
 					scripted.hold["fire_held"] = true
 					await Util.step_physics(tree, 1)
 				scripted.hold.clear()
+				scripted.press.clear()
 			"horizon_optic":
 				if game.ctx.camera != null and game.ctx.camera.has_method("snap"):
 					game.ctx.camera.snap(Vector3.FORWARD)
-				for t in 20:
-					if t == 0:
+				var ho_ticks := maxi(60, int(ceil(1.25 * float(Engine.physics_ticks_per_second))))
+				for t in ho_ticks:
+					if t == 0 or t == 12:
 						scripted.press["fire_pressed"] = true
-					scripted.hold["fire_held"] = (t < 8)
+					else:
+						scripted.press.clear()
+					scripted.hold["fire_held"] = (t < 16)
 					await Util.step_physics(tree, 1)
 				scripted.hold.clear()
+				scripted.press.clear()
 			"ram_plow":
 				game.player.reset_to(origin, Vector3(0.0, 0.0, -34.0))
 				await Util.step_physics(tree, 1)
 				if is_instance_valid(dummy):
 					game.events.enemy_struck.emit(dummy, "ram", 45.0)
-				await Util.step_physics(tree, 6)
+				await Util.step_physics(tree, 18)
 
+		game.events.enemy_struck.disconnect(cb_strike)
+		var orb_total := 0
+		if game.combat != null and game.combat.orbitals != null and "proc_counts" in game.combat.orbitals:
+			for v in (game.combat.orbitals.proc_counts as Dictionary).values():
+				orb_total += int(v)
+		orbital_procs[mode] = orb_total + int(struck["count"])
 		snaps[mode] = Probe.capture_state(game, dummies)
 		Probe.clear_dummies(dummies)
 		await Util.step_physics(tree, 1)
 
 	game.player.source = prev_src
-	var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], {}, {}, false)
+	var extra_phys := {}
+	if int(orbital_procs["trt"]) > int(orbital_procs["ctrl"]):
+		extra_phys["orbital_or_strike_delta"] = int(orbital_procs["trt"]) - int(orbital_procs["ctrl"])
+	var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], extra_phys, {}, false)
 	return {
 		"source": "parts_flat_micro",
 		"part_id": part_id,
@@ -322,10 +359,9 @@ static func _probe_reaction_micro(
 	var trigger_kind := Triggers.kind_of(trigger_name)
 	var every := maxi(1, int(row.get("every", 1)))
 	var deltas := {}
-	var field_hits := {"ctrl": 0, "trt": 0}
 
 	for mode in ["ctrl", "trt"]:
-		await _reset_fast(tree, game, origin, pilot)
+		await Probe.reset_trial_arena(tree, game, origin, pilot)
 		game.run.hp = maxf(10.0, game.run.max_hp - 20.0)
 		if mode == "trt":
 			if slot_kind == "panel":
@@ -345,10 +381,12 @@ static func _probe_reaction_micro(
 			game.ctx.buffs.clear()
 		var before: Dictionary = Probe.capture_state(game, dummies)
 
-		var box := {"resolved": 0}
+		var box := {"resolved": 0, "struck": 0}
 		var cb_res := func(_r): box["resolved"] = int(box["resolved"]) + 1
+		var cb_strike := func(_e, _k, _f): box["struck"] = int(box["struck"]) + 1
 		if game.build != null and game.build.field != null:
 			game.build.field.resolved.connect(cb_res)
+		game.events.enemy_struck.connect(cb_strike)
 
 		if trigger_kind >= 0:
 			var reps := clampi(every, 1, 6)
@@ -362,14 +400,21 @@ static func _probe_reaction_micro(
 			for tk in [Triggers.Kind.ON_HIT, Triggers.Kind.ON_SMASH, Triggers.Kind.ON_CHARGE_RELEASE, Triggers.Kind.ON_SPEED_TIER_UP]:
 				game.build.post_trigger(tk, "weapon", 1.0, dpos, dummy, 20.0)
 
-		await Util.step_physics(tree, 1)
+		var peak_bolts := 0
+		var peak_sticky := 0
+		var peak_slag := 0
+		for _t in REACTION_TICKS:
+			await Util.step_physics(tree, 1)
+			peak_bolts = maxi(peak_bolts, int(Probe.count_active_bolts(game.combat)))
+			peak_sticky = maxi(peak_sticky, int(Probe.count_active_sticky(game.combat)))
+			peak_slag = maxi(peak_slag, int(Probe.count_active_slag_zones(game.combat)))
 
+		game.events.enemy_struck.disconnect(cb_strike)
 		if game.build != null and game.build.field != null and game.build.field.resolved.is_connected(cb_res):
 			game.build.field.resolved.disconnect(cb_res)
 
 		var after: Dictionary = Probe.capture_state(game, dummies)
-		deltas[mode] = _triggered_delta(before, after, int(box["resolved"]))
-		field_hits[mode] = int(box["resolved"])
+		deltas[mode] = _triggered_delta(before, after, int(box["resolved"]), int(box["struck"]), peak_bolts, peak_sticky, peak_slag)
 		Probe.clear_dummies(dummies)
 
 	var verdict := _classify_did(deltas["ctrl"], deltas["trt"])
@@ -386,7 +431,15 @@ static func _probe_reaction_micro(
 	}
 
 
-static func _triggered_delta(before: Dictionary, after: Dictionary, field_resolved: int) -> Dictionary:
+static func _triggered_delta(
+	before: Dictionary,
+	after: Dictionary,
+	field_resolved: int,
+	enemy_struck := 0,
+	peak_bolts := 0,
+	peak_sticky := 0,
+	peak_slag := 0
+) -> Dictionary:
 	var enemy_hp_drop := 0.0
 	var enemy_kills := 0
 	var enemy_posture_gain := 0.0
@@ -408,31 +461,40 @@ static func _triggered_delta(before: Dictionary, after: Dictionary, field_resolv
 		"enemy_hp_drop": enemy_hp_drop,
 		"enemy_kills": enemy_kills,
 		"enemy_posture_gain": enemy_posture_gain,
+		"enemy_struck": enemy_struck,
 		"player_hp_delta": float(after["player_hp"]) - float(before["player_hp"]),
 		"player_shield_delta": float(after["player_shield"]) - float(before["player_shield"]),
 		"player_scrap_delta": int(after["player_scrap"]) - int(before["player_scrap"]),
+		"player_cogs_delta": int(after["player_cogs"]) - int(before["player_cogs"]),
 		"field_resolved": field_resolved,
 		"field_slabs": int(after["field_slabs"]) - int(before["field_slabs"]),
 		"field_zones": int(after["field_zones"]) - int(before["field_zones"]),
 		"field_steam": int(after["field_steam"]) - int(before["field_steam"]),
+		"peak_bolts": peak_bolts,
+		"peak_sticky": peak_sticky,
+		"peak_slag": peak_slag,
 		"new_flashes": new_flashes,
 	}
 
 
 static func _classify_did(ctrl: Dictionary, trt: Dictionary) -> Dictionary:
 	var phys := {}
-	if float(trt["enemy_hp_drop"]) - float(ctrl["enemy_hp_drop"]) > 0.05:
+	if float(trt["enemy_hp_drop"]) - float(ctrl["enemy_hp_drop"]) > 0.1:
 		phys["enemy_hp_delta"] = Util.round_f(float(trt["enemy_hp_drop"]) - float(ctrl["enemy_hp_drop"]))
 	if int(trt["enemy_kills"]) > int(ctrl["enemy_kills"]):
 		phys["enemy_kill_delta"] = int(trt["enemy_kills"]) - int(ctrl["enemy_kills"])
-	if float(trt["enemy_posture_gain"]) - float(ctrl["enemy_posture_gain"]) > 0.05:
+	if float(trt["enemy_posture_gain"]) - float(ctrl["enemy_posture_gain"]) > 0.1:
 		phys["enemy_posture_delta"] = Util.round_f(float(trt["enemy_posture_gain"]) - float(ctrl["enemy_posture_gain"]))
-	if absf(float(trt["player_hp_delta"]) - float(ctrl["player_hp_delta"])) > 0.05:
+	if int(trt["enemy_struck"]) > int(ctrl["enemy_struck"]):
+		phys["enemy_struck_delta"] = int(trt["enemy_struck"]) - int(ctrl["enemy_struck"])
+	if absf(float(trt["player_hp_delta"]) - float(ctrl["player_hp_delta"])) > 0.1:
 		phys["player_hp_delta"] = Util.round_f(float(trt["player_hp_delta"]) - float(ctrl["player_hp_delta"]))
-	if absf(float(trt["player_shield_delta"]) - float(ctrl["player_shield_delta"])) > 0.05:
+	if absf(float(trt["player_shield_delta"]) - float(ctrl["player_shield_delta"])) > 0.1:
 		phys["player_shield_delta"] = Util.round_f(float(trt["player_shield_delta"]) - float(ctrl["player_shield_delta"]))
 	if int(trt["player_scrap_delta"]) != int(ctrl["player_scrap_delta"]):
 		phys["player_scrap_delta"] = int(trt["player_scrap_delta"]) - int(ctrl["player_scrap_delta"])
+	if int(trt["player_cogs_delta"]) != int(ctrl["player_cogs_delta"]):
+		phys["player_cogs_delta"] = int(trt["player_cogs_delta"]) - int(ctrl["player_cogs_delta"])
 	if int(trt["field_resolved"]) > int(ctrl["field_resolved"]):
 		phys["field_resolved_delta"] = int(trt["field_resolved"]) - int(ctrl["field_resolved"])
 	if int(trt["field_slabs"]) > int(ctrl["field_slabs"]):
@@ -441,6 +503,12 @@ static func _classify_did(ctrl: Dictionary, trt: Dictionary) -> Dictionary:
 		phys["field_zones_delta"] = int(trt["field_zones"]) - int(ctrl["field_zones"])
 	if int(trt["field_steam"]) > int(ctrl["field_steam"]):
 		phys["field_steam_delta"] = int(trt["field_steam"]) - int(ctrl["field_steam"])
+	if int(trt["peak_bolts"]) > int(ctrl["peak_bolts"]):
+		phys["peak_bolts_delta"] = int(trt["peak_bolts"]) - int(ctrl["peak_bolts"])
+	if int(trt["peak_sticky"]) > int(ctrl["peak_sticky"]):
+		phys["peak_sticky_delta"] = int(trt["peak_sticky"]) - int(ctrl["peak_sticky"])
+	if int(trt["peak_slag"]) > int(ctrl["peak_slag"]):
+		phys["peak_slag_delta"] = int(trt["peak_slag"]) - int(ctrl["peak_slag"])
 	var ui_flashes: Array = []
 	var c_flashes: Array = ctrl["new_flashes"]
 	for fid in trt["new_flashes"]:
@@ -478,7 +546,7 @@ static func _probe_planted_reaction(
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
 	var deltas := {}
 	for mode in ["ctrl", "trt"]:
-		await _reset_fast(tree, game, origin, pilot)
+		await Probe.reset_trial_arena(tree, game, origin, pilot)
 		var dpos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 4.0)) + 1.0, origin.z - 4.0)
 		var dummy: Node3D = game.combat.spawn_enemy("chaser", dpos)
 		var dummies := [dummy] if is_instance_valid(dummy) else []
@@ -488,7 +556,7 @@ static func _probe_planted_reaction(
 		var before: Dictionary = Probe.capture_state(game, dummies)
 		if mode == "trt" and post_flash and game.ctx.buffs != null:
 			game.ctx.buffs.post_short_flash(mut_id, "cat_offense", Palette.AMBER, 1.5, "", label, true)
-		await Util.step_physics(tree, 1)
+		await Util.step_physics(tree, REACTION_TICKS)
 		var after: Dictionary = Probe.capture_state(game, dummies)
 		deltas[mode] = _triggered_delta(before, after, 0)
 		Probe.clear_dummies(dummies)
@@ -511,6 +579,9 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
 	var results: Array = []
 	var maker_keys := _sorted_keys(MakerSets.GRAPPLE_MUTATIONS)
+	var prev_src = game.player.source
+	var scripted := Intent.Scripted.new()
+	game.player.source = scripted
 
 	for maker in maker_keys:
 		var mut_id := String(MakerSets.GRAPPLE_MUTATIONS[maker])
@@ -527,9 +598,10 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 						break
 
 		var snaps := {}
-		var mut_fired := {"ctrl": false, "trt": false}
+		var mut_counts := {"ctrl": 0, "trt": 0}
+		var struck_counts := {"ctrl": 0, "trt": 0}
 		for mode in ["ctrl", "trt"]:
-			await _reset_fast(tree, game, origin, pilot)
+			await Probe.reset_trial_arena(tree, game, origin, pilot)
 			if mode == "trt":
 				for ep in equip_parts:
 					game.run.parts.append(ep)
@@ -543,30 +615,44 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 			if is_instance_valid(dummy):
 				dummies.append(dummy)
 			if is_instance_valid(anchor_enemy):
+				if mut_id == "live_bus":
+					anchor_enemy.set_meta("powered", true)
 				dummies.append(anchor_enemy)
 			await Util.step_physics(tree, 1)
 
-			game.player.kit.hooked = true
-			game.player.kit.anchor = anchor_pos
-			game.player.kit.rope = 10.0
+			var count_before: int = int(game.combat.grapple_mut_count(mut_id)) if game.combat.has_method("grapple_mut_count") else 0
+			var box := {"struck": 0}
+			var cb_strike := func(_e, _k, _f): box["struck"] = int(box["struck"]) + 1
+			game.events.enemy_struck.connect(cb_strike)
+
+			scripted.hold.clear()
+			scripted.press.clear()
+			scripted.hold["harpoon_held"] = true
 			game.player.reset_to(origin, Vector3(0.0, 0.0, 12.0))
-			await Util.step_physics(tree, 8)
+			Augments.attach(game.player.kit, origin, anchor_pos, Vector3.UP, anchor_enemy)
+			game.player.kit.rope = 10.0
+			game.events.grapple_fired.emit(anchor_pos)
+			assert(bool(game.player.kit.hooked), "grapple mutation trial requires kit.hooked == true")
+			await Util.step_physics(tree, 16)
 			if is_instance_valid(dummy):
 				game.events.harpoon_smashed.emit(dummy, mid_pos, 24.0)
+			scripted.hold.clear()
 			game.player.release_grapple()
-			await Util.step_physics(tree, 4)
+			await Util.step_physics(tree, 12)
 
-			if game.combat.has_method("has_grapple_mutation") and game.combat.has_grapple_mutation(mut_id):
-				var last_g = game.combat.get("last_grapple_mut") if "last_grapple_mut" in game.combat else {}
-				if last_g is Dictionary and String(last_g.get("id", "")) == mut_id:
-					mut_fired[mode] = true
+			game.events.enemy_struck.disconnect(cb_strike)
+			var count_after: int = int(game.combat.grapple_mut_count(mut_id)) if game.combat.has_method("grapple_mut_count") else 0
+			mut_counts[mode] = count_after - count_before
+			struck_counts[mode] = int(box["struck"])
 			snaps[mode] = Probe.capture_state(game, dummies)
 			Probe.clear_dummies(dummies)
 			await Util.step_physics(tree, 1)
 
 		var extra_phys := {}
-		if bool(mut_fired["trt"]) and not bool(mut_fired["ctrl"]):
-			extra_phys["grapple_mut_active"] = mut_id
+		if int(mut_counts["trt"]) > int(mut_counts["ctrl"]):
+			extra_phys["grapple_mut_count_delta"] = int(mut_counts["trt"]) - int(mut_counts["ctrl"])
+		if int(struck_counts["trt"]) > int(struck_counts["ctrl"]):
+			extra_phys["event_enemy_struck_delta"] = int(struck_counts["trt"]) - int(struck_counts["ctrl"])
 		var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], extra_phys, {}, false)
 		results.append({
 			"maker": maker,
@@ -576,6 +662,7 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 			"physical_deltas": verdict["physical_deltas"],
 			"ui_only_deltas": verdict["ui_only_deltas"],
 		})
+	game.player.source = prev_src
 	return results
 
 
@@ -596,7 +683,7 @@ static func _probe_pair_bonds(tree: SceneTree, game: Node, pilot: Resource, orig
 			"trt": pair.duplicate(),
 		}
 		for mode in ["ctrl_a", "ctrl_b", "trt"]:
-			await _reset_fast(tree, game, origin, pilot)
+			await Probe.reset_trial_arena(tree, game, origin, pilot)
 			game.run.hp = maxf(10.0, game.run.max_hp - 20.0)
 			for pid in configs[mode]:
 				game.run.parts.append(String(pid))
@@ -610,24 +697,34 @@ static func _probe_pair_bonds(tree: SceneTree, game: Node, pilot: Resource, orig
 				game.ctx.buffs.clear()
 			var before: Dictionary = Probe.capture_state(game, dummies)
 
-			var box := {"bond_field": 0, "resolved": 0}
+			var box := {"bond_field": 0, "resolved": 0, "struck": 0}
 			var cb_res := func(res: Dictionary):
 				box["resolved"] = int(box["resolved"]) + 1
 				if String(res.get("source", "")) == "lenticular_bond":
 					box["bond_field"] = int(box["bond_field"]) + 1
+			var cb_strike := func(_e, _k, _f): box["struck"] = int(box["struck"]) + 1
 			if game.build != null and game.build.field != null:
 				game.build.field.resolved.connect(cb_res)
+			game.events.enemy_struck.connect(cb_strike)
 
 			if trigger_kind >= 0:
 				for _k in 5:
 					game.build.post_trigger(trigger_kind, "weapon", 1.0, dpos, dummy, 20.0)
-			await Util.step_physics(tree, 1)
+			var peak_bolts := 0
+			var peak_sticky := 0
+			var peak_slag := 0
+			for _t in REACTION_TICKS:
+				await Util.step_physics(tree, 1)
+				peak_bolts = maxi(peak_bolts, int(Probe.count_active_bolts(game.combat)))
+				peak_sticky = maxi(peak_sticky, int(Probe.count_active_sticky(game.combat)))
+				peak_slag = maxi(peak_slag, int(Probe.count_active_slag_zones(game.combat)))
 
+			game.events.enemy_struck.disconnect(cb_strike)
 			if game.build != null and game.build.field != null and game.build.field.resolved.is_connected(cb_res):
 				game.build.field.resolved.disconnect(cb_res)
 
 			var after: Dictionary = Probe.capture_state(game, dummies)
-			deltas[mode] = _triggered_delta(before, after, int(box["resolved"]))
+			deltas[mode] = _triggered_delta(before, after, int(box["resolved"]), int(box["struck"]), peak_bolts, peak_sticky, peak_slag)
 			bond_field_sources[mode] = int(box["bond_field"])
 			Probe.clear_dummies(dummies)
 
@@ -641,6 +738,9 @@ static func _probe_pair_bonds(tree: SceneTree, game: Node, pilot: Resource, orig
 		var solo_field := int(deltas["ctrl_a"]["field_resolved"]) + int(deltas["ctrl_b"]["field_resolved"])
 		if int(deltas["trt"]["field_resolved"]) > solo_field:
 			extra_phys["bond_extra_field"] = int(deltas["trt"]["field_resolved"]) - solo_field
+		var solo_struck := int(deltas["ctrl_a"]["enemy_struck"]) + int(deltas["ctrl_b"]["enemy_struck"])
+		if int(deltas["trt"]["enemy_struck"]) > solo_struck:
+			extra_phys["bond_extra_strikes"] = int(deltas["trt"]["enemy_struck"]) - solo_struck
 
 		var bond_flash_id := "lenticular_" + String(bond_id)
 		var extra_ui := {}

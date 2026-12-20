@@ -4,17 +4,16 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Companion := preload("res://src/core/companion.gd")
-const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
 
 static func run(tree: SceneTree, plant := "") -> Dictionary:
 	var game := await Util.boot_default_game(tree)
 	await Util.enter_play(tree, game, 0)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
-	await Util.wait_stage_ready(tree, game, 1)
+	await Util.wait_stage_ready(tree, game, 1, 120, false)
 
-	var workshop_res := await _probe_workshop(tree, game, plant)
 	var bubble_res := await _probe_moss_bubble(tree, game, plant)
+	var workshop_res := await _probe_workshop(tree, game, plant)
 	var save_res := _probe_legacy_saves(plant)
 
 	game.free()
@@ -46,8 +45,9 @@ static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dicti
 		failures.append("player upgrade tree missing")
 	else:
 		var depth_before := (t.path() as Array).size()
-		t.open_checkpoint()
-		await Util.step_frames(tree, 2, 2)
+		if not bool(t.pending()):
+			t.open_checkpoint()
+			await Util.step_frames(tree, 2, 2)
 		var pending := bool(t.pending())
 		checks["tree_pending"] = pending
 		if not pending:
@@ -58,22 +58,25 @@ static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dicti
 		checks["treepick_opened"] = pick_opened
 		if not pick_opened:
 			failures.append("TreePick failed to open for pending offer")
-		if Util.plant_has(plant, "moss_treepick_broken"):
-			ws.close_pick()
-			failures.append("planted: TreePick choice refused")
-		else:
-			ws.choose(0)
-			await Util.step_frames(tree, 12, 4)
-			var depth_after := (t.path() as Array).size()
-			var picked_ok := depth_after == depth_before + 1
-			checks["treepick_picked"] = picked_ok
-			checks["treepick_closed_after"] = ws.pick != null and not bool(ws.pick.is_open())
-			if not picked_ok:
-				failures.append("TreePick choose(0) did not advance tree path (%d -> %d)" % [depth_before, depth_after])
+		var disconnected := false
+		if Util.plant_has(plant, "moss_treepick_broken") and ws.pick != null and ws.pick.chosen.is_connected(ws.choose):
+			ws.pick.chosen.disconnect(ws.choose)
+			disconnected = true
+		if ws.pick != null:
+			ws.pick.chosen.emit(0)
+		await Util.step_frames(tree, 12, 4)
+		var depth_after := (t.path() as Array).size()
+		var picked_ok := depth_after == depth_before + 1
+		checks["treepick_picked"] = picked_ok
+		checks["treepick_closed_after"] = ws.pick != null and not bool(ws.pick.is_open())
+		if not picked_ok:
+			failures.append("TreePick chosen signal did not advance tree path (%d -> %d)" % [depth_before, depth_after])
+		if disconnected and ws.pick != null and not ws.pick.chosen.is_connected(ws.choose):
+			ws.pick.chosen.connect(ws.choose)
 		if ws.pick != null and ws.pick.is_open():
 			ws.close_pick()
-		if game.flow != null and game.flow.get("start_card") != null and game.flow.start_card.has_method("close"):
-			game.flow.start_card.close()
+		if game.flow != null and game.flow.get("start_card") != null:
+			game.flow.start_card.visible = false
 
 	var panel = ws.companion_panel
 	if panel == null or not is_instance_valid(panel):
@@ -117,36 +120,59 @@ static func _probe_moss_bubble(tree: SceneTree, game: Node, plant: String) -> Di
 		return {"ok": false, "checks": {}, "failures": ["Workshop MossBubble missing"]}
 	if ws != null and ws.has_method("close_all"):
 		ws.close_all()
-	if game.flow != null and game.flow.get("start_card") != null and game.flow.start_card.has_method("close"):
-		game.flow.start_card.close()
+	if game.flow != null and game.flow.get("start_card") != null:
+		game.flow.start_card.visible = false
+	if ws != null and ws.has_method("sync_briefing"):
+		ws.sync_briefing()
+	for _w in 120:
+		if game.hud == null or not game.hud.has_method("holding_dialogue") or not bool(game.hud.holding_dialogue()):
+			break
+		await tree.process_frame
 	await Util.step_frames(tree, 2, 2)
 
 	bubble.beat({"text": "Spillway valve holds steady.", "exasperation": 1})
-	var beat_immediate := bool(bubble.visible) and String(bubble.text) == "Spillway valve holds steady."
-	await Util.step_frames(tree, 1, 1)
-	var beat_ok := beat_immediate and String(bubble.text) == "Spillway valve holds steady."
+	var beat_immediate: bool = bool(bubble.visible) and String(bubble.text) == "Spillway valve holds steady."
+	await Util.step_frames(tree, 2, 10)
+	var beat_showing: bool = true
+	if bubble.has_method("showing"):
+		beat_showing = bool(bubble.showing())
+	var beat_ok: bool = beat_immediate and bool(bubble.visible) and String(bubble.text) == "Spillway valve holds steady." and beat_showing
 	checks["beat_rendered"] = beat_ok
 	if not beat_ok:
-		failures.append("MossBubble.beat did not render text cleanly (visible=%s text=%s)" % [str(bubble.visible), String(bubble.text)])
+		failures.append("MossBubble.beat did not render text cleanly (visible=%s text=%s alpha=%.2f)" % [str(bubble.visible), String(bubble.text), float(bubble.modulate.a)])
 
 	bubble.bark({"text": "Line clear at the gate."}, "radio_line")
 	if Util.plant_has(plant, "moss_bubble_broken"):
 		bubble.visible = false
 		bubble.text = ""
-	var bark_immediate := bool(bubble.visible) and String(bubble.text) == "Line clear at the gate."
-	await Util.step_frames(tree, 1, 1)
-	var bark_ok := bark_immediate and String(bubble.text) == "Line clear at the gate."
+	var bark_immediate: bool = bool(bubble.visible) and String(bubble.text) == "Line clear at the gate."
+	await Util.step_frames(tree, 2, 10)
+	var bark_showing: bool = true
+	if bubble.has_method("showing"):
+		bark_showing = bool(bubble.showing())
+	var bark_ok: bool = bark_immediate and bool(bubble.visible) and String(bubble.text) == "Line clear at the gate." and bark_showing
 	checks["bark_rendered"] = bark_ok
 	if not bark_ok:
-		failures.append("MossBubble.bark did not render radio line cleanly (visible=%s text=%s)" % [str(bubble.visible), String(bubble.text)])
+		failures.append("MossBubble.bark did not render radio line cleanly (visible=%s text=%s alpha=%.2f)" % [str(bubble.visible), String(bubble.text), float(bubble.modulate.a)])
 
-	var call_row: Dictionary = bubble.call_caused("stage_entered", [1, false]) if bubble.has_method("call_caused") else {}
-	checks["call_queue_checked"] = true
+	var has_call_api: bool = bool(bubble.has_method("call_caused"))
+	var call_row: Dictionary = bubble.call_caused("stage_entered", [1, false]) if has_call_api else {}
+	var call_ok: bool = has_call_api and call_row is Dictionary
+	checks["call_queue_checked"] = call_ok
 	checks["call_row_keys"] = call_row.keys().size()
+	if not call_ok:
+		failures.append("MossBubble.call_caused API missing or returned non-Dictionary")
 
 	bubble.hush()
-	await Util.step_frames(tree, 2, 1)
-	checks["hush_ok"] = true
+	await Util.step_frames(tree, 4, 24)
+	var still_showing: bool = false
+	if bubble.has_method("showing"):
+		still_showing = bool(bubble.showing())
+	var hush_ok: bool = not bool(bubble.visible) and not still_showing
+	checks["hush_ok"] = hush_ok
+	if not hush_ok:
+		failures.append("MossBubble.hush did not hide bubble after fade (visible=%s alpha=%.2f)" % [str(bubble.visible), float(bubble.modulate.a)])
+
 	return {
 		"ok": failures.is_empty(),
 		"checks": checks,

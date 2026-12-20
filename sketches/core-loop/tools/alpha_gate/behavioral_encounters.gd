@@ -5,8 +5,12 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
+const Parts := preload("res://src/build/parts.gd")
+const TradePockets := preload("res://src/world/trade_pockets.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const Director := preload("res://src/world/director.gd")
 
 const WARDEN_SPECS := [
 	{"id": "warden_s1_reactor", "stage": 1, "family": Roster.REACTOR, "variant": ""},
@@ -24,18 +28,23 @@ const BOSS_TRIALS := [
 ]
 
 const STUB_BOSS_PATH := "res://src/boss/stub_boss.gd"
+const AFFIX_SIM_TICKS := 360
 
 
 static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
+	game.ctx.calm = false
 	var contracts := await _probe_contracts(tree, game)
 	var meta_rows := _probe_meta_option_rows(game)
-	var affixes := await _probe_elite_affixes(tree, game)
+	game.ctx.calm = true
+	var affixes_pack := await _probe_elite_affixes(tree, game)
 	var wardens := await _probe_wardens(tree, game)
+	game.ctx.calm = false
 	var bosses := await _probe_bosses(tree, game, plant)
 	return {
 		"contracts": contracts,
 		"meta_options": meta_rows,
-		"elite_affixes": affixes,
+		"elite_affixes": affixes_pack["affixes"],
+		"elite_affixes_director_default_tier": affixes_pack["director_default_tier"],
 		"wardens": wardens,
 		"bosses": bosses,
 	}
@@ -45,6 +54,8 @@ static func _probe_contracts(tree: SceneTree, game: Node) -> Array:
 	var results: Array = []
 	var prev_bot := bool(game.bot_driven)
 	game.bot_driven = false
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await Util.wait_stage_ready(tree, game, 1, 120, false)
 	var base: Vector3 = game.ctx.terrain.spawn_point(1)
 	var gy := float(game.ctx.terrain.height(base.x, base.z))
 	var origin := Vector3(base.x, gy + 1.0, base.z)
@@ -78,7 +89,7 @@ static func _probe_contracts(tree: SceneTree, game: Node) -> Array:
 		})
 
 	if game.ctx.profile != null:
-		game.ctx.profile.camp_set(MetaOptions.CAMP_OVERRIDES_KEY, [])
+		game.ctx.profile.camp_set(MetaOptions.CAMP_OVERRIDES_KEY, {"active": []})
 	game.run.extra["overrides"] = []
 	game.bot_driven = prev_bot
 	return results
@@ -92,23 +103,22 @@ static func _measure_contract_state(
 	cid: String,
 	enabled: bool
 ) -> Dictionary:
+	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
+	assert(game.build != null and game.build.shop != null, "contract probe requires game.build.shop")
+	assert(game.build.gates != null, "contract probe requires game.build.gates")
+	assert(game.world != null and game.world.director != null, "contract probe requires game.world.director")
+	assert(game.world.bay != null, "contract probe requires game.world.bay")
+
 	if game.ctx.profile != null:
 		var unlock: Dictionary = MetaOptions.OVERRIDE_CODES[cid].get("unlock", {})
 		if unlock.has("order"):
 			game.ctx.profile.settle(MetaOptions.ORDER_SETTLE_PREFIX + String(unlock["order"]))
-		game.ctx.profile.camp_set(MetaOptions.CAMP_OVERRIDES_KEY, [cid] if enabled else [])
+		game.ctx.profile.camp_set(MetaOptions.CAMP_OVERRIDES_KEY, {"active": [cid]} if enabled else {"active": []})
 	game.run.extra["overrides"] = [cid] if enabled else []
-	if game.run.class_def == null or String(game.run.class_def.id) != String(pilot.id):
-		game.player.fit_class(pilot)
-	game.run.parts.clear()
-	game.run.panels.clear()
-	game.run.scrap = 0
-	game.run.cogs = 0
-	game.run.hp = game.run.max_hp
-	if cid == "code_cut_governor":
-		game.flow.enter_stage(1, Vector3.ZERO, false)
-		await Util.wait_stage_ready(tree, game, 1)
-		game.run.extra["overrides"] = [cid] if enabled else []
+	await Probe.reset_trial_arena(tree, game, origin, pilot)
+	game.world.bay.inside = false
+	if game.flow.get("start_card") != null:
+		game.flow.start_card.visible = false
 	game.build.recompute(true)
 	await Util.step_physics(tree, 2)
 
@@ -116,83 +126,180 @@ static func _measure_contract_state(
 	var downside := {}
 	match cid:
 		"code_glass_rail":
-			downside["max_hp"] = Util.round_f(float(game.run.max_hp))
+			downside["base_max_hp"] = Util.round_f(float(game.run.base_max_hp()))
 			var dpos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 4.0)) + 1.0, origin.z - 4.0)
-			var dummy: Node3D = game.combat.spawn_enemy("plated_brute", dpos)
+			var dummy: Node3D = game.combat.spawn_enemy("chaser", dpos)
 			await Util.step_physics(tree, 1)
 			var hp_before := float(dummy.get("hp")) if is_instance_valid(dummy) and "hp" in dummy else 0.0
-			if is_instance_valid(dummy) and game.combat.has_method("strike"):
-				game.combat.strike(dummy, "slam", 40.0)
+			assert(is_instance_valid(dummy) and game.combat.has_method("strike"), "combat.strike missing")
+			game.combat.strike(dummy, "slam", 20.0)
 			await Util.step_physics(tree, 1)
 			var hp_after := float(dummy.get("hp")) if is_instance_valid(dummy) and "hp" in dummy else 0.0
 			upside["slam_damage"] = Util.round_f(hp_before - hp_after)
 			if is_instance_valid(dummy):
 				dummy.queue_free()
 		"code_single_docket":
+			var seed_part := ""
+			var target_maker := ""
+			for pid in Parts.CATALOGUE:
+				var mk := String(MakerSets.maker_of(pid))
+				if mk != "":
+					seed_part = String(pid)
+					target_maker = mk
+					break
+			if seed_part != "":
+				game.run.parts.append(seed_part)
+				game.build.recompute(true)
+			var sh = game.build.shop
+			sh.stocked_for = []
+			sh.enter()
 			var makers_seen: Array = []
-			if game.build != null and "shop" in game.build and game.build.shop != null:
-				var sh = game.build.shop
-				if sh.has_method("stock_shelf"):
-					sh.stock_shelf()
-				var shelf = sh.get("shelf") if "shelf" in sh else []
-				if shelf is Array:
-					for item in shelf:
-						if item is Dictionary:
-							makers_seen.append(String(item.get("maker", "")))
+			var focused_hits := 0
+			for item in sh.shelf:
+				if item is Dictionary:
+					var mk := String(MakerSets.maker_of(String(item.get("part_id", ""))))
+					makers_seen.append(mk)
+					if mk == target_maker and target_maker != "":
+						focused_hits += 1
+			upside["focused_maker_hits"] = focused_hits
 			upside["shelf_makers"] = makers_seen
-			var kindness_open := true
-			if game.world != null and game.world.activities != null and game.world.activities.has_method("kindness_allowed"):
-				kindness_open = bool(game.world.activities.kindness_allowed())
-			elif game.run.has_method("has_override"):
-				kindness_open = not bool(game.run.has_override("code_single_docket"))
-			downside["kindness_open"] = kindness_open
+
+			var map = game.ctx.terrain.map_for(1)
+			var graph = ParkGraph.read("res://assets/park/park_dam/graph.bin")
+			assert(map != null and graph != null, "park_dam map/graph required for TradePockets.stage_site")
+			var pool := TradePockets.candidates(graph, map)
+			assert(not pool.is_empty(), "TradePockets.candidates returned empty pool")
+			var prev_mem: Dictionary = game.run.trade_memory.duplicate(true)
+			var safe_count := 0
+			for s in 30:
+				game.run.trade_memory = TradePockets.memory()
+				var spec := TradePockets.stage_site(graph, map, game.run, 700 + s, pool)
+				if not spec.is_empty() and String(spec.get("trade", {}).get("family", "")) == "safe":
+					safe_count += 1
+			game.run.trade_memory = prev_mem
+			downside["safe_kindness_draws"] = safe_count
 		"code_full_roster":
-			var warden_rewards: Array = []
-			if game.build != null and game.build.has_method("warden_cobalt_bonus"):
-				warden_rewards.append(int(game.build.warden_cobalt_bonus()))
-			upside["warden_cobalt_bonus"] = warden_rewards
-			var affix_count := 0
-			for i in 3:
-				var e: Node3D = game.combat.spawn_enemy("plated_brute", origin + Vector3(float(i) * 3.0, 0.0, -8.0), "stamp")
-				if is_instance_valid(e):
-					var raw_af = e.get("affix") if "affix" in e else ""
-					if raw_af != null and str(raw_af) != "":
-						affix_count += 1
-					e.queue_free()
-			downside["elite_affixes_spawned"] = affix_count
+			if game.build.gates.is_open():
+				game.build.gates.close()
+			var offer_box := {"count": 0}
+			var cb_offer := func(offers: Array): offer_box["count"] = offers.size()
+			game.events.reward_offered.connect(cb_offer)
+			game.events.flow_changed.emit("gates")
+			await Util.step_physics(tree, 1)
+			game.events.reward_offered.disconnect(cb_offer)
+			upside["warden_gate_offers"] = int(offer_box["count"])
+			if game.build.gates.is_open():
+				game.build.gates.close()
+			game.events.flow_changed.emit("play")
+			await Util.step_physics(tree, 1)
+
+			var dir = game.world.director
+			dir.arrivals.clear()
+			await Util.step_physics(tree, 1)
+			var ball_v2 := Vector2(origin.x, origin.z)
+			var elite_arrivals := 0
+			var total_arrivals := 0
+			var affixed_arrivals := 0
+			for _step in 24:
+				dir.advance(1.5, 0, ball_v2, Vector2.ZERO, Vector2(0.0, -1.0))
+				if not dir.arrivals.is_empty():
+					for arr in dir.arrivals:
+						total_arrivals += 1
+						if bool(arr.get("elite", false)):
+							elite_arrivals += 1
+						if String(arr.get("affix", "")) != "":
+							affixed_arrivals += 1
+					break
+			dir.arrivals.clear()
+			downside["elite_arrivals"] = elite_arrivals
+			downside["affixed_arrivals"] = affixed_arrivals
+			downside["all_packs_elite_flag"] = bool(dir.all_packs_elite)
 		"code_cut_governor":
-			var spawn_speed := float(game.player.state.velocity.length())
-			upside["launch_speed"] = Util.round_f(spawn_speed)
-			game.player.reset_to(origin, Vector3.ZERO)
+			var cruise: float = float(game.tuning.f("cruise"))
+			game.world.bay.inside = false
+			var gy0 := float(game.ctx.terrain.height(origin.x, origin.z))
+			var settled_origin := Vector3(origin.x, gy0 + 0.56, origin.z)
+			game.player.reset_to(settled_origin, Vector3.ZERO)
+			for _s in 30:
+				await Util.step_physics(tree, 1)
+				if bool(game.player.state.grounded):
+					break
+			var air_pos := settled_origin + Vector3(0.0, 6.0, 0.0)
+			game.player.reset_to(air_pos, Vector3(0.0, 1.0, -(cruise + 6.0)))
+			game.player.state.grounded = false
+			game.player.state.air_actions = 0
+			await Util.step_physics(tree, 3)
+			upside["air_actions_refilled"] = int(game.player.state.air_actions)
+
+			var prev_src = game.player.source
+			var brake_script := preload("res://src/movement/intent.gd").Scripted.new()
+			brake_script.hold["brake_held"] = true
+			game.player.source = brake_script
+			game.player.reset_to(settled_origin, Vector3.ZERO)
+			for _s in 40:
+				await Util.step_physics(tree, 1)
+				if bool(game.player.state.grounded) and Vector2(game.player.state.velocity.x, game.player.state.velocity.z).length() < cruise * 0.2:
+					break
 			var hp_before := float(game.run.hp)
-			await Util.step_physics(tree, 70)
+			for _t in 60:
+				await Util.step_physics(tree, 1)
 			downside["stall_hp_lost"] = Util.round_f(hp_before - float(game.run.hp))
+			game.player.source = prev_src
 		"code_open_manifest":
+			game.build.loot_rng.seed = 40317
 			var parts_before := int(game.run.parts.size())
-			var dpos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 5.0)) + 1.0, origin.z - 5.0)
-			for _i in 4:
-				var e: Node3D = game.combat.spawn_enemy("chaser", dpos)
-				if is_instance_valid(e):
-					game.events.enemy_killed.emit("chaser", dpos, 10)
-					e.queue_free()
+			for _i in 25:
+				game.events.enemy_killed.emit("chaser", origin, 10)
+			for _j in 20:
+				game.events.world_fact.emit("wall_crumbled", origin)
 			await Util.step_physics(tree, 2)
 			upside["wreck_parts_gained"] = int(game.run.parts.size()) - parts_before
-			var shop_open := true
-			if game.build != null and "shop" in game.build and game.build.shop != null and game.build.shop.has_method("is_shut"):
-				shop_open = not bool(game.build.shop.is_shut())
-			elif game.run.has_method("shops_shut"):
-				shop_open = not bool(game.run.shops_shut())
-			downside["shops_open"] = shop_open
+
+			var sh = game.build.shop
+			sh.stocked_for = []
+			sh.enter()
+			downside["shop_shelf_count"] = (sh.shelf as Array).size()
+			downside["tri_terminal_closed"] = bool(sh.tri_terminal_closed)
 		"code_double_shift":
-			var scrap_before := int(game.run.scrap)
+			game.build.scrap_rng.seed = 40317
+			game.build.scrap.clear()
+			var scrap_before := int(game.build.scrap.count())
+			var cogs_before := int(game.build.scrap.cog_value())
 			game.events.enemy_killed.emit("chaser", origin, 20)
 			await Util.step_physics(tree, 1)
-			upside["scrap_after_kill"] = int(game.run.scrap) - scrap_before
-			var e: Node3D = game.combat.spawn_enemy("plated_brute", origin + Vector3(0.0, 0.0, -6.0))
-			var plating := float(e.get("plating")) if is_instance_valid(e) and "plating" in e else 0.0
-			if is_instance_valid(e):
-				e.queue_free()
-			downside["enemy_plating"] = Util.round_f(plating)
+			upside["per_kill_scrap_pieces"] = int(game.build.scrap.count()) - scrap_before
+			upside["per_kill_cog_value"] = int(game.build.scrap.cog_value()) - cogs_before
+			game.build.scrap.clear()
+
+			var dir = game.world.director
+			var test_pack := 98765
+			var before_enemies := tree.get_nodes_in_group("enemy")
+			var before_ids := {}
+			for e in before_enemies:
+				if is_instance_valid(e):
+					before_ids[e.get_instance_id()] = true
+			var target_v2 := Vector2(origin.x, origin.z - 28.0)
+			dir.arrivals.append({
+				"kind": Director.KIND_NAMES.find("chaser"),
+				"at": target_v2,
+				"left": 0.001,
+				"pack": test_pack,
+				"requested": true,
+			})
+			await Util.step_physics(tree, 3)
+			var spawned_count := 0
+			var avg_hp := 0.0
+			for e in tree.get_nodes_in_group("enemy"):
+				if is_instance_valid(e) and not before_ids.has(e.get_instance_id()) and int(e.get_meta("pack_seq", -1)) == test_pack:
+					spawned_count += 1
+					avg_hp += float(e.get("hp")) if "hp" in e else 0.0
+					e.queue_free()
+			if spawned_count > 0:
+				avg_hp /= float(spawned_count)
+			await Util.step_physics(tree, 1)
+			downside["wave_spawned_count"] = spawned_count
+			downside["spawned_enemy_hp"] = Util.round_f(avg_hp)
+
 	return {"upside": upside, "downside": downside}
 
 
@@ -216,99 +323,296 @@ static func _probe_meta_option_rows(game: Node) -> Array:
 	return out
 
 
-static func _probe_elite_affixes(tree: SceneTree, game: Node) -> Array:
+static func _probe_director_default_tier_affixes(game: Node) -> Dictionary:
+	var tier_zero := func() -> int: return 0
+	var out := {}
+	for entry in [["stage1_t0", 1, 1], ["world2_stage3", 3, 2]]:
+		var label := String(entry[0])
+		var stg := int(entry[1])
+		var dir := Director.new()
+		dir.set_run_tier_reader(tier_zero)
+		dir.author(game.ctx.stages.of(stg), game.ctx.stages)
+		dir.world = int(game.ctx.stages.world_of(stg))
+		dir.dial_stage = stg
+		var found_affixed := false
+		var found_elite := false
+		for _step in 60:
+			dir.advance(1.0, 0, Vector2.ZERO, Vector2.ZERO, Vector2(0.0, -1.0))
+			for arr in dir.arrivals:
+				if bool(arr.get("elite", false)):
+					found_elite = true
+				if String(arr.get("affix", "")) != "":
+					found_affixed = true
+			if found_affixed:
+				break
+		out[label + "_affixed"] = found_affixed
+		out[label + "_elite_seen"] = found_elite
+	out["normal_eligible_stage1_t0"] = EliteAffixes.normal_eligible(1, 0.0)
+	out["normal_eligible_stage2_t0"] = EliteAffixes.normal_eligible(2, 0.0)
+	return out
+
+
+static func _affix_is_attached(enemy: Node3D, aid: String) -> bool:
+	if not is_instance_valid(enemy):
+		return false
+	if enemy.has_meta("elite_affix") and String(enemy.get_meta("elite_affix")) == aid:
+		return true
+	if "affix" in enemy and enemy.affix is Dictionary:
+		var af: Dictionary = enemy.affix
+		if not af.is_empty():
+			var row: Dictionary = EliteAffixes.row(aid)
+			return String(af.get("behaviour", "")) == String(row.get("behaviour", ""))
+	return false
+
+
+static func _simulate_enemy_affix_group(
+	tree: SceneTree,
+	game: Node,
+	specs: Array,
+	origin: Vector3,
+	aid: String,
+	biome: int
+) -> Dictionary:
+	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
+	var pilot: Resource = ClassDef.all()[0]
+	await Probe.reset_trial_arena(tree, game, origin, pilot)
+	game.world.bay.inside = false
+
+	var actors := {}
+	var per_class := {}
+	var connections: Array = []
+	for spec in specs:
+		var ekind := String(spec["kind"])
+		var off: Vector3 = spec["offset"]
+		var pos := Vector3(origin.x + off.x, float(game.ctx.terrain.height(origin.x + off.x, origin.z + off.z)) + 1.0, origin.z + off.z)
+		var e: Node3D = game.combat.spawn_enemy(ekind, pos, "")
+		if not is_instance_valid(e):
+			per_class[ekind] = {"attached": false, "error": "spawn_failed"}
+			continue
+		var applied := EliteAffixes.apply_to_enemy(e, aid, biome) if aid != "" else false
+		actors[ekind] = e
+		var rec := {
+			"applied": applied,
+			"attached": false,
+			"has_cue_rig": false,
+			"hit_count": 0,
+			"hit_dmg": 0.0,
+			"landed_seen": {},
+			"tele_tags": {},
+			"affix_attacks": 0,
+			"peak_shots": 0,
+			"peak_zones": 0,
+			"reactive_delta": 0,
+			"death_delta": 0,
+		}
+		var cb_hit := func(amt: float, _shove: Vector3):
+			rec["hit_count"] = int(rec["hit_count"]) + 1
+			rec["hit_dmg"] = float(rec["hit_dmg"]) + amt
+		if e.has_signal("hit_player"):
+			e.hit_player.connect(cb_hit)
+			connections.append([e, cb_hit])
+		per_class[ekind] = rec
+
+	await Util.step_physics(tree, 1)
+	for ekind in actors:
+		var raw_e = actors[ekind]
+		if is_instance_valid(raw_e):
+			var e := raw_e as Node3D
+			per_class[ekind]["attached"] = _affix_is_attached(e, aid) if aid != "" else false
+			per_class[ekind]["has_cue_rig"] = e.get_node_or_null("EliteAffixRig") != null
+
+	var field = game.build.field if game.build != null else null
+	var peak_shots := 0
+	var peak_zones := 0
+
+	for tick in AFFIX_SIM_TICKS:
+		game.run.hp = game.run.max_hp
+		if tick % 45 == 0:
+			var anchor_pt := origin
+			if actors.size() == 1:
+				var raw_sole = actors.values()[0]
+				if is_instance_valid(raw_sole):
+					anchor_pt = (raw_sole as Node3D).global_position + Vector3(0.0, 0.0, 4.2)
+			var p_at := Vector3(anchor_pt.x, float(game.ctx.terrain.height(anchor_pt.x, anchor_pt.z)) + 1.0, anchor_pt.z)
+			game.player.reset_to(p_at, Vector3.ZERO)
+		await Util.step_physics(tree, 1)
+		for ekind in actors:
+			var raw_e = actors[ekind]
+			if not is_instance_valid(raw_e):
+				continue
+			var e := raw_e as Node3D
+			var rec: Dictionary = per_class[ekind]
+			if "landed_attack" in e and String(e.landed_attack) != "":
+				(rec["landed_seen"] as Dictionary)[String(e.landed_attack)] = true
+			if e.has_method("telegraph"):
+				var tele = e.telegraph()
+				if is_instance_valid(tele) and "mechanic_tag" in tele and String(tele.mechanic_tag) != "":
+					(rec["tele_tags"] as Dictionary)[String(tele.mechanic_tag)] = true
+		peak_shots = maxi(peak_shots, tree.get_nodes_in_group("enemy_shot").size())
+		if field != null and field.has_method("zone_count"):
+			peak_zones = maxi(peak_zones, int(field.zone_count()))
+
+	for ekind in actors:
+		var raw_e = actors[ekind]
+		var rec: Dictionary = per_class[ekind]
+		rec["peak_shots"] = peak_shots
+		rec["peak_zones"] = peak_zones
+		if is_instance_valid(raw_e):
+			var e := raw_e as Node3D
+			var hits_r := int(rec["hit_count"])
+			var shots_r := tree.get_nodes_in_group("enemy_shot").size()
+			var zones_r := int(field.zone_count()) if field != null and field.has_method("zone_count") else 0
+			if game.combat.has_method("strike"):
+				game.combat.strike(e, "weapon", 10.0)
+			await Util.step_physics(tree, 4)
+			rec["reactive_delta"] = (
+				(int(rec["hit_count"]) - hits_r)
+				+ maxi(0, tree.get_nodes_in_group("enemy_shot").size() - shots_r)
+				+ maxi(0, (int(field.zone_count()) if field != null and field.has_method("zone_count") else 0) - zones_r)
+			)
+			var hits_d := int(rec["hit_count"])
+			var shots_d := tree.get_nodes_in_group("enemy_shot").size()
+			var zones_d := int(field.zone_count()) if field != null and field.has_method("zone_count") else 0
+			if is_instance_valid(raw_e) and game.combat.has_method("strike"):
+				game.combat.strike(raw_e as Node3D, "slam", 9999.0)
+			await Util.step_physics(tree, 4)
+			rec["death_delta"] = (
+				(int(rec["hit_count"]) - hits_d)
+				+ maxi(0, tree.get_nodes_in_group("enemy_shot").size() - shots_d)
+				+ maxi(0, (int(field.zone_count()) if field != null and field.has_method("zone_count") else 0) - zones_d)
+			)
+			if is_instance_valid(raw_e) and "affix_attacks" in (raw_e as Node3D):
+				rec["affix_attacks"] = int((raw_e as Node3D).get("affix_attacks"))
+
+	for pair in connections:
+		var raw_ce = pair[0]
+		var cb: Callable = pair[1]
+		if is_instance_valid(raw_ce) and (raw_ce as Node).has_signal("hit_player") and (raw_ce as Node).hit_player.is_connected(cb):
+			(raw_ce as Node).hit_player.disconnect(cb)
+	for ekind in actors:
+		var raw_fe = actors[ekind]
+		if is_instance_valid(raw_fe):
+			(raw_fe as Node).queue_free()
+	for shot in tree.get_nodes_in_group("enemy_shot"):
+		if is_instance_valid(shot):
+			shot.queue_free()
+	await Util.step_physics(tree, 1)
+
+	var out := {}
+	for ekind in per_class:
+		var rec: Dictionary = per_class[ekind]
+		out[ekind] = {
+			"applied": bool(rec.get("applied", false)),
+			"attached": bool(rec.get("attached", false)),
+			"has_cue_rig": bool(rec.get("has_cue_rig", false)),
+			"affix_attacks": int(rec.get("affix_attacks", 0)),
+			"landed_attacks": (rec.get("landed_seen", {}) as Dictionary).keys(),
+			"telegraph_tags": (rec.get("tele_tags", {}) as Dictionary).keys(),
+			"hit_count": int(rec.get("hit_count", 0)),
+			"hit_dmg": Util.round_f(float(rec.get("hit_dmg", 0.0))),
+			"peak_shots": int(rec.get("peak_shots", 0)),
+			"peak_zones": int(rec.get("peak_zones", 0)),
+			"reactive_delta": int(rec.get("reactive_delta", 0)),
+			"death_delta": int(rec.get("death_delta", 0)),
+		}
+	return out
+
+
+static func _probe_elite_affixes(tree: SceneTree, game: Node) -> Dictionary:
 	var results: Array = []
 	game.flow.enter_stage(1, Vector3.ZERO, false)
-	await Util.wait_stage_ready(tree, game, 1)
+	await Util.wait_stage_ready(tree, game, 1, 120, false)
+	var director_summary := _probe_director_default_tier_affixes(game)
 	var base: Vector3 = game.ctx.terrain.spawn_point(1)
 	var gy := float(game.ctx.terrain.height(base.x, base.z))
 	var origin := Vector3(base.x, gy + 1.0, base.z)
-	var target_pos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 5.0)) + 1.0, origin.z - 5.0)
-	var test_classes := ["plated_brute", "chaser", "drill_crew"]
+	var brute_specs := [{"kind": "plated_brute", "offset": Vector3(0.0, 0.0, -4.5)}]
+	var non_brute_specs := [
+		{"kind": "chaser", "offset": Vector3(0.0, 0.0, -4.5)},
+		{"kind": "drill_crew", "offset": Vector3(4.5, 0.0, 0.0)},
+		{"kind": "lobber", "offset": Vector3(-8.0, 0.0, -4.5)},
+	]
+	var test_classes := ["plated_brute", "chaser", "drill_crew", "lobber"]
+
 	var ctrl_by_class := {}
-	for ekind in test_classes:
-		game.run.hp = game.run.max_hp
-		var ctrl_e: Node3D = game.combat.spawn_enemy(ekind, target_pos, "")
-		await Util.step_physics(tree, 1)
-		var ctrl_hp := float(ctrl_e.get("hp")) if is_instance_valid(ctrl_e) and "hp" in ctrl_e else 0.0
-		var ctrl_pos0: Vector3 = ctrl_e.global_position if is_instance_valid(ctrl_e) else Vector3.ZERO
-		var ctrl_p_hp0 := float(game.run.hp)
-		game.player.reset_to(origin, Vector3.ZERO)
-		await Util.step_physics(tree, 10)
-		var ctrl_pos1: Vector3 = ctrl_e.global_position if is_instance_valid(ctrl_e) else Vector3.ZERO
-		var ctrl_p_dmg := ctrl_p_hp0 - float(game.run.hp)
-		var ctrl_raw_af = ctrl_e.get("affix") if is_instance_valid(ctrl_e) and "affix" in ctrl_e else ""
-		var ctrl_affix := str(ctrl_raw_af) if ctrl_raw_af != null else ""
-		if is_instance_valid(ctrl_e):
-			ctrl_e.queue_free()
-		ctrl_by_class[ekind] = {
-			"hp": ctrl_hp,
-			"move": ctrl_pos1.distance_to(ctrl_pos0),
-			"p_dmg": ctrl_p_dmg,
-			"affix": ctrl_affix,
-		}
+	ctrl_by_class.merge(await _simulate_enemy_affix_group(tree, game, brute_specs, origin, "", 1), true)
+	ctrl_by_class.merge(await _simulate_enemy_affix_group(tree, game, non_brute_specs, origin, "", 1), true)
 
 	var ids := EliteAffixes.ROWS.keys()
 	ids.sort()
 	for aid in ids:
+		var row: Dictionary = EliteAffixes.ROWS[aid]
+		var biome := int(row.get("biome", 1))
+		var expected_behav := String(row.get("behaviour", ""))
+		var expected_tag := String(row.get("mechanic_tag", ""))
+		var trt_by_class := {}
+		trt_by_class.merge(await _simulate_enemy_affix_group(tree, game, brute_specs, origin, String(aid), biome), true)
+		trt_by_class.merge(await _simulate_enemy_affix_group(tree, game, non_brute_specs, origin, String(aid), biome), true)
+
 		var class_outcomes := {}
-		var brute_applied := false
-		var non_brute_applied := false
-		var any_behavioral_delta := false
+		var brute_attached := false
+		var brute_behavior := false
+		var non_brute_attached := false
+		var non_brute_behavior := false
 
 		for ekind in test_classes:
 			var ctrl_c: Dictionary = ctrl_by_class[ekind]
-			game.run.hp = game.run.max_hp
-			var trt_e: Node3D = game.combat.spawn_enemy(ekind, target_pos, String(aid))
-			await Util.step_physics(tree, 1)
-			var trt_hp := float(trt_e.get("hp")) if is_instance_valid(trt_e) and "hp" in trt_e else 0.0
-			var trt_pos0: Vector3 = trt_e.global_position if is_instance_valid(trt_e) else Vector3.ZERO
-			var trt_p_hp0 := float(game.run.hp)
-			var trt_raw_af = trt_e.get("affix") if is_instance_valid(trt_e) and "affix" in trt_e else ""
-			var trt_affix := str(trt_raw_af) if trt_raw_af != null else ""
-			game.player.reset_to(origin, Vector3.ZERO)
-			await Util.step_physics(tree, 10)
-			var trt_pos1: Vector3 = trt_e.global_position if is_instance_valid(trt_e) else Vector3.ZERO
-			var trt_p_dmg := trt_p_hp0 - float(game.run.hp)
-			if is_instance_valid(trt_e):
-				trt_e.queue_free()
-
-			var applied := trt_affix == String(aid) and String(ctrl_c["affix"]) != String(aid)
-			var move_d := absf(trt_pos1.distance_to(trt_pos0) - float(ctrl_c["move"]))
-			var dmg_d := absf(trt_p_dmg - float(ctrl_c["p_dmg"]))
-			var hp_d := absf(trt_hp - float(ctrl_c["hp"]))
-			var behav_delta := move_d > 0.15 or dmg_d > 0.1
-			if applied and ekind == "plated_brute":
-				brute_applied = true
-			if applied and ekind != "plated_brute":
-				non_brute_applied = true
-			if applied and behav_delta:
-				any_behavioral_delta = true
+			var trt_c: Dictionary = trt_by_class[ekind]
+			var attached := bool(trt_c.get("attached", false))
+			var trt_landed: Array = trt_c.get("landed_attacks", [])
+			var ctrl_landed: Array = ctrl_c.get("landed_attacks", [])
+			var trt_tags: Array = trt_c.get("telegraph_tags", [])
+			var ctrl_tags: Array = ctrl_c.get("telegraph_tags", [])
+			var new_attack_pattern := (
+				int(trt_c.get("affix_attacks", 0)) > int(ctrl_c.get("affix_attacks", 0))
+				or (expected_behav != "" and trt_landed.has(expected_behav) and not ctrl_landed.has(expected_behav))
+				or (expected_tag != "" and trt_tags.has(expected_tag) and not ctrl_tags.has(expected_tag))
+				or int(trt_c.get("peak_zones", 0)) > int(ctrl_c.get("peak_zones", 0))
+				or int(trt_c.get("reactive_delta", 0)) > int(ctrl_c.get("reactive_delta", 0))
+				or int(trt_c.get("death_delta", 0)) > int(ctrl_c.get("death_delta", 0))
+			)
+			if ekind == "plated_brute":
+				brute_attached = attached
+				brute_behavior = attached and new_attack_pattern
+			else:
+				if attached:
+					non_brute_attached = true
+				if attached and new_attack_pattern:
+					non_brute_behavior = true
 			class_outcomes[ekind] = {
-				"affix_applied": applied,
-				"hp_delta": Util.round_f(hp_d),
-				"move_delta": Util.round_f(move_d),
-				"player_dmg_delta": Util.round_f(dmg_d),
+				"affix_attached": attached,
+				"has_cue_rig": bool(trt_c.get("has_cue_rig", false)),
+				"affix_attacks": int(trt_c.get("affix_attacks", 0)),
+				"landed_attacks": trt_landed,
+				"telegraph_tags": trt_tags,
+				"behavioral_delta": new_attack_pattern,
 			}
 
 		var verdict := "pass"
-		if not brute_applied and not non_brute_applied:
-			verdict = "dead_default_tier_gated"
-		elif not non_brute_applied:
-			verdict = "brute_only_rejected_non_brute"
-		elif not any_behavioral_delta:
+		if not brute_attached and not non_brute_attached:
+			verdict = "fail_not_applied"
+		elif brute_behavior and not non_brute_behavior:
+			verdict = "fail_brute_only_no_non_brute_behavior"
+		elif not brute_behavior and not non_brute_behavior:
 			verdict = "stat_only_no_behavior"
+		elif not brute_behavior:
+			verdict = "fail_missing_brute_behavior"
 
 		results.append({
 			"affix_id": String(aid),
-			"name": String(EliteAffixes.ROWS[aid].get("name", aid)),
-			"biome": int(EliteAffixes.ROWS[aid].get("biome", 1)),
-			"brute_applied": brute_applied,
-			"non_brute_applied": non_brute_applied,
+			"name": String(row.get("name", aid)),
+			"biome": biome,
+			"brute_attached": brute_attached,
+			"brute_behavior": brute_behavior,
+			"non_brute_attached": non_brute_attached,
+			"non_brute_behavior": non_brute_behavior,
 			"verdict": verdict,
 			"class_outcomes": class_outcomes,
 		})
-	return results
+	return {
+		"affixes": results,
+		"director_default_tier": director_summary,
+	}
 
 
 static func _probe_wardens(tree: SceneTree, game: Node) -> Array:
@@ -414,6 +718,36 @@ static func _inspect_warden_diamond(warden: Node3D) -> Dictionary:
 	return {"has_objective_diamond": false, "node_path": ""}
 
 
+static func _grade_boss_record(
+	bid: String,
+	stage: int,
+	script_path: String,
+	base_chain: Array,
+	clamp_result: Dictionary,
+	phase_diffs: Array
+) -> Dictionary:
+	var inherits_stub := base_chain.has(STUB_BOSS_PATH)
+	var issues: Array = []
+	if inherits_stub:
+		issues.append("inherits_stub_boss")
+	if bool(clamp_result.get("clamped_under_3s", false)):
+		issues.append("phase_min_seconds_clamp")
+	for pd in phase_diffs:
+		if not bool(pd["active_delta"]):
+			issues.append("phase_%d_inert" % int(pd["phase"]))
+	return {
+		"id": bid,
+		"stage": stage,
+		"script_path": script_path,
+		"base_script_chain": base_chain,
+		"inherits_stub_boss": inherits_stub,
+		"early_phase_clamp": clamp_result,
+		"phase_diffs": phase_diffs,
+		"issues": issues,
+		"verdict": "pass" if issues.is_empty() else "fail",
+	}
+
+
 static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 	var results: Array = []
 	for bt in BOSS_TRIALS:
@@ -421,7 +755,7 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 		var stage := int(bt["stage"])
 		var phases: Array = bt["phases"]
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
-		await Util.wait_stage_ready(tree, game, stage)
+		await Util.wait_stage_ready(tree, game, stage, 120, false)
 		game.flow.enter_boss(Vector3.ZERO)
 		await Util.step_frames(tree, 4, 3)
 
@@ -431,72 +765,48 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 			continue
 
 		var base_chain := _script_inheritance_chain(boss.get_script())
-		var inherits_stub := base_chain.has(STUB_BOSS_PATH)
-
 		var clamp_result := await _probe_early_phase_clamp(tree, game, boss, bid)
 		var phase_diffs := await _probe_boss_phase_diffs(tree, game, boss, bid, phases)
-
-		var issues: Array = []
-		if inherits_stub:
-			issues.append("inherits_stub_boss")
-		if bool(clamp_result["clamped_under_3s"]):
-			issues.append("phase_min_seconds_clamp")
-		for pd in phase_diffs:
-			if not bool(pd["active_delta"]):
-				issues.append("phase_%d_inert" % int(pd["phase"]))
-
-		var verdict := "pass" if issues.is_empty() else "fail"
-		results.append({
-			"id": bid,
-			"stage": stage,
-			"script_path": String(boss.get_script().resource_path) if boss.get_script() != null else "",
-			"base_script_chain": base_chain,
-			"inherits_stub_boss": inherits_stub,
-			"early_phase_clamp": clamp_result,
-			"phase_diffs": phase_diffs,
-			"issues": issues,
-			"verdict": verdict,
-		})
+		var script_path := String(boss.get_script().resource_path) if boss.get_script() != null else ""
+		results.append(_grade_boss_record(bid, stage, script_path, base_chain, clamp_result, phase_diffs))
 
 		if boss.has_method("exit_arena"):
 			boss.exit_arena()
 		await Util.step_frames(tree, 2, 2)
 
 	if Util.plant_has(plant, "behav_boss_stub"):
-		var stub_script := load(STUB_BOSS_PATH) as Script
-		var chain := _script_inheritance_chain(stub_script)
-		results.append({
-			"id": "planted_stub_boss",
-			"stage": 2,
-			"script_path": STUB_BOSS_PATH,
-			"base_script_chain": chain,
-			"inherits_stub_boss": chain.has(STUB_BOSS_PATH),
-			"early_phase_clamp": {"clamped_under_3s": false},
-			"phase_diffs": [],
-			"issues": ["inherits_stub_boss"],
-			"planted": true,
-			"verdict": "fail",
-		})
+		var dyn := GDScript.new()
+		dyn.source_code = "extends \"%s\"\n" % STUB_BOSS_PATH
+		var err := dyn.reload()
+		assert(err == OK, "planted stub boss GDScript failed to compile: %d" % err)
+		var chain := _script_inheritance_chain(dyn)
+		results.append(_grade_boss_record("planted_stub_boss", 2, "<dynamic>", chain, {"clamped_under_3s": false}, []))
+
 	if Util.plant_has(plant, "behav_boss_phase_clamp"):
-		results.append({
-			"id": "planted_clamp_boss",
-			"stage": 2,
-			"script_path": "res://src/boss/boss.gd",
-			"base_script_chain": ["res://src/boss/boss.gd"],
-			"inherits_stub_boss": false,
-			"early_phase_clamp": {
-				"clamped_under_3s": true,
-				"elapsed_s": 1.5,
-				"phase_before": 1,
-				"phase_after": 1,
-				"hold_left_s": 26.5,
-				"planted": true,
-			},
-			"phase_diffs": [],
-			"issues": ["phase_min_seconds_clamp"],
-			"planted": true,
-			"verdict": "fail",
-		})
+		game.flow.enter_stage(2, Vector3.ZERO, false)
+		await Util.wait_stage_ready(tree, game, 2, 120, false)
+		game.flow.enter_boss(Vector3.ZERO)
+		await Util.step_frames(tree, 4, 3)
+		var clamped_run := await _probe_early_phase_clamp(tree, game, game.ctx.boss, "brindle")
+		if is_instance_valid(game.ctx.boss) and game.ctx.boss.has_method("exit_arena"):
+			game.ctx.boss.exit_arena()
+		await Util.step_frames(tree, 2, 2)
+
+		game.flow.enter_stage(2, Vector3.ZERO, false)
+		await Util.wait_stage_ready(tree, game, 2, 120, false)
+		game.flow.enter_boss(Vector3.ZERO)
+		await Util.step_frames(tree, 4, 3)
+		if is_instance_valid(game.ctx.boss) and "phase_clock" in game.ctx.boss:
+			game.ctx.boss.phase_clock = 99.0
+		var bypassed_run := await _probe_early_phase_clamp(tree, game, game.ctx.boss, "brindle")
+		if is_instance_valid(game.ctx.boss) and game.ctx.boss.has_method("exit_arena"):
+			game.ctx.boss.exit_arena()
+		await Util.step_frames(tree, 2, 2)
+
+		var combined_clamp := clamped_run.duplicate(true)
+		combined_clamp["bypassed_clamped_under_3s"] = bool(bypassed_run.get("clamped_under_3s", true))
+		combined_clamp["bypassed_phase_after"] = int(bypassed_run.get("phase_after", 1))
+		results.append(_grade_boss_record("planted_clamp_boss", 2, "res://src/boss/boss.gd", ["res://src/boss/boss.gd"], combined_clamp, []))
 	return results
 
 
@@ -519,7 +829,7 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 		chunks_before = int(boss.chunks_left()) if boss.has_method("chunks_left") else 4
 		var prev_smash = game.player.smash_landing
 		for _i in 45:
-			if boss.has_method("reeling") and boss.reeling():
+			if (boss.has_method("reeling") and boss.reeling()) or (int(boss.phase) if "phase" in boss else 1) > phase_before:
 				break
 			if is_instance_valid(hull) and game.combat.has_method("strike"):
 				game.player.smash_landing = hull
@@ -576,10 +886,7 @@ static func _probe_boss_phase_diffs(tree: SceneTree, _game: Node, boss: Node, bi
 	var out: Array = []
 	for p in phases:
 		var p_int := int(p)
-		if bid != "brindle" and p_int > 1 and boss.has_method("jump_to_phase"):
-			boss.jump_to_phase(p_int)
-			await Util.step_physics(tree, 2)
-		elif bid == "brindle" and p_int > 1 and boss.has_method("jump_to_phase"):
+		if p_int > 1 and boss.has_method("jump_to_phase"):
 			boss.jump_to_phase(p_int)
 			await Util.step_physics(tree, 2)
 		var attacks_before := int(boss.attack_count) if "attack_count" in boss else 0

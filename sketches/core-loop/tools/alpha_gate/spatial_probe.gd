@@ -5,10 +5,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
-const Companion := preload("res://src/core/companion.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Activities := preload("res://src/world/activities.gd")
 
@@ -37,16 +37,61 @@ const WARDEN_SPECS := [
 ]
 
 const FLOAT_TOLERANCE_M := 0.35
+const CEILING_ATTACH_TOL_M := 0.45
 const RAY_DROP_M := 40.0
 const RIG_GAP_SMALL_M := 0.16
 const RIG_GAP_LARGE_M := 0.28
-const EMPTY_RECIPE_ALLOWLIST := {}
-const AIRBORNE_NAME_TOKENS := [
-	"sky_island", "floating_island", "landmark_sky_island", "airmail", "skyline",
-	"bird", "cloud", "windsock", "pennant", "laundry", "washline", "wire", "cable",
-	"beam", "lantern", "ambient", "kite", "balloon", "seagull", "midge", "speck",
-	"sun", "backdrop", "horizon", "dust", "mist", "foam", "plume", "steam",
-	"water", "river", "channel", "surface", "liner_", "grapple", "zip",
+
+const SKIP_TERRAIN_ROOTS := {
+	"Ground": true,
+	"CampGround": true,
+	"Scatter": true,
+	"CaveRoof": true,
+	"Skirt": true,
+	"Backdrop": true,
+	"Water": true,
+	"SurfaceWater": true,
+	"Runoff": true,
+	"Sky": true,
+	"Skyline": true,
+	"Terrain": true,
+	"Evening": true,
+	"Lights": true,
+	"DigFx": true,
+	"SpillwayFx": true,
+	"HighdraftFx": true,
+	"SiteMarkers": true,
+	"CampFireFx": true,
+	"Sockets": true,
+	"Berm": true,
+	"Requisition": true,
+}
+
+const CONTAINER_GROUP_NAMES := {
+	"ParkRows": true,
+	"ParkProps": true,
+	"DigScenery": true,
+	"SpillwayScenery": true,
+	"HighdraftScenery": true,
+	"Cottonwoods": true,
+	"DamDetail": true,
+	"Activities": true,
+	"Fair": true,
+	"Gardens": true,
+	"WindGardens": true,
+	"Wreck": true,
+	"Landmarks": true,
+	"Delivery": true,
+	"Banks": true,
+	"RimCut": true,
+}
+
+const AIRBORNE_SELF_PREFIXES := [
+	"sky_island", "floating_island", "landmark_sky_island", "sky_isle",
+	"airmail", "cloud", "bird", "seagull", "midge", "speck", "kite", "balloon",
+	"sun", "skydome", "horizon", "backdrop", "dust", "mist", "foam", "plume", "steam",
+	"smoke", "cablepulse", "windsock", "pennant", "laundry", "washline",
+	"surfacewater", "waterplane", "runoff",
 ]
 
 
@@ -54,12 +99,14 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 	var primitives: Array = []
 	var greybox_rows: Array = []
 	var empty_recipes: Array = []
+	var anchor_field_markers: Array = []
 	var floating_props: Array = []
 	var detached_pieces: Array = []
 	var cross_world_leaks: Array = []
 	var sites_issues: Array = []
 	var world_fx_issues: Array = []
 	var spaces_checked: Array = []
+	var park_props_checked := {}
 	var actors_checked := {
 		"pilots": 0,
 		"enemies": 0,
@@ -69,7 +116,10 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 		"companion_configs": 0,
 	}
 
-	_audit_park_data(greybox_rows, empty_recipes, cross_world_leaks, sites_issues, world_fx_issues, plant)
+	_audit_park_data(
+		greybox_rows, empty_recipes, anchor_field_markers,
+		cross_world_leaks, sites_issues, world_fx_issues, plant
+	)
 
 	var game := await Util.boot_default_game(tree)
 	await _probe_camp(tree, game, plant, primitives, floating_props, spaces_checked)
@@ -77,7 +127,7 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 	await _probe_park_and_boss_spaces(
 		tree, game, plant,
 		primitives, greybox_rows, floating_props, detached_pieces, cross_world_leaks,
-		spaces_checked, actors_checked
+		spaces_checked, park_props_checked, actors_checked
 	)
 	await _probe_victory_lap(tree, game, primitives, floating_props, spaces_checked)
 	await _probe_actor_rigs(
@@ -90,10 +140,12 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 
 	return {
 		"spaces_checked": spaces_checked,
+		"park_props_checked": park_props_checked,
 		"actors_checked": actors_checked,
 		"primitive_fallbacks": primitives,
 		"greybox_rows": greybox_rows,
 		"empty_recipes": empty_recipes,
+		"anchor_field_markers": anchor_field_markers,
 		"floating_props": floating_props,
 		"detached_rig_pieces": detached_pieces,
 		"cross_world_leaks": cross_world_leaks,
@@ -106,6 +158,7 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 static func _audit_park_data(
 	greybox_rows: Array,
 	empty_recipes: Array,
+	anchor_field_markers: Array,
 	cross_world_leaks: Array,
 	sites_issues: Array,
 	world_fx_issues: Array,
@@ -119,12 +172,22 @@ static func _audit_park_data(
 		if ResourceLoader.exists(park_path) or FileAccess.file_exists(park_path):
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(park_path))
 			if parsed is Dictionary:
-				_scan_recipe_doc(map_id, parsed, greybox_rows, empty_recipes)
+				if Util.plant_has(plant, "spatial_greybox_row") and map_id == "park_dam":
+					var rows_arr: Array = parsed.get("park_rows", [])
+					rows_arr.append({
+						"id": "planted_greybox_row",
+						"element": "bowl",
+						"recipe": "greybox:bowl",
+						"stamp": "",
+						"y": 0.0,
+					})
+					parsed["park_rows"] = rows_arr
+				_scan_recipe_doc(map_id, parsed, greybox_rows, empty_recipes, anchor_field_markers)
 		var props_path := "res://src/world/park/props/%s.json" % map_id
 		if FileAccess.file_exists(props_path):
 			var parsed_props = JSON.parse_string(FileAccess.get_file_as_string(props_path))
 			if parsed_props is Dictionary:
-				_scan_recipe_doc(map_id + "/props", parsed_props, greybox_rows, empty_recipes)
+				_scan_recipe_doc(map_id + "/props", parsed_props, greybox_rows, empty_recipes, anchor_field_markers)
 		var stage_def := ParkDefs.of(stage_num)
 		if world_num >= 2:
 			for pack in stage_def.get("packs", []):
@@ -141,31 +204,19 @@ static func _audit_park_data(
 							"enemy": k,
 						})
 		_audit_sites_and_fx(map_id, world_num, sites_issues, world_fx_issues)
-	if Util.plant_has(plant, "spatial_greybox_row"):
-		greybox_rows.append({
-			"map": "park_dam",
-			"group": "planted",
-			"row_id": "planted_greybox_row",
-			"element": "bowl",
-			"recipe": "greybox:bowl",
-			"plain_slope": false,
-			"planted": true,
-		})
-	if Util.plant_has(plant, "spatial_w1_leak"):
-		cross_world_leaks.append({
-			"space": "park_pit",
-			"world": 2,
-			"leak_kind": "w1_enemy_in_pack_def",
-			"detail": "planted W1 enemy hooker in W2 park_pit",
-			"enemy": "hooker",
-			"planted": true,
-		})
 
 
-static func _scan_recipe_doc(map_id: String, doc: Variant, greybox_rows: Array, empty_recipes: Array, group := "") -> void:
+static func _scan_recipe_doc(
+	map_id: String,
+	doc: Variant,
+	greybox_rows: Array,
+	empty_recipes: Array,
+	anchor_field_markers: Array,
+	group := ""
+) -> void:
 	if doc is Array:
 		for item in doc:
-			_scan_recipe_doc(map_id, item, greybox_rows, empty_recipes, group)
+			_scan_recipe_doc(map_id, item, greybox_rows, empty_recipes, anchor_field_markers, group)
 		return
 	if not (doc is Dictionary):
 		return
@@ -185,20 +236,28 @@ static func _scan_recipe_doc(map_id: String, doc: Variant, greybox_rows: Array, 
 				"plain_slope": plain_slope,
 			})
 		elif recipe == "":
-			var allowlisted := element == "ground" or ParkMap.plain_slope(d) or EMPTY_RECIPE_ALLOWLIST.has(row_id)
-			if not allowlisted:
-				empty_recipes.append({
+			if element == "anchor_field":
+				anchor_field_markers.append({
 					"map": map_id,
 					"group": group,
 					"row_id": row_id,
 					"element": element,
-					"recipe": "",
 				})
+			else:
+				var allowlisted := element == "ground" or ParkMap.plain_slope(d)
+				if not allowlisted:
+					empty_recipes.append({
+						"map": map_id,
+						"group": group,
+						"row_id": row_id,
+						"element": element,
+						"recipe": "",
+					})
 	for key in d:
 		var val = d[key]
 		if val is Dictionary or val is Array:
 			var next_group := String(key) if String(key).ends_with("_rows") else group
-			_scan_recipe_doc(map_id, val, greybox_rows, empty_recipes, next_group)
+			_scan_recipe_doc(map_id, val, greybox_rows, empty_recipes, anchor_field_markers, next_group)
 
 
 static func _audit_sites_and_fx(map_id: String, world_num: int, sites_issues: Array, world_fx_issues: Array) -> void:
@@ -315,6 +374,7 @@ static func _probe_park_and_boss_spaces(
 	detached_pieces: Array,
 	cross_world_leaks: Array,
 	spaces_checked: Array,
+	park_props_checked: Dictionary,
 	actors_checked: Dictionary
 ) -> void:
 	var boss_by_stage := {}
@@ -330,12 +390,27 @@ static func _probe_park_and_boss_spaces(
 		var stage_root: Node3D = game.ctx.terrain.geometry_root(stage)
 		var space_state := tree.root.get_world_3d().direct_space_state
 		var ground_cb := Callable(game.ctx.terrain, "height")
+
+		var planted_leak: Node = null
+		if Util.plant_has(plant, "spatial_w1_leak") and map_id == "park_pit" and is_instance_valid(stage_root):
+			var packed := load(Activities.POCKET_KIT) as PackedScene
+			assert(packed != null, "failed to load %s for planted W1 leak" % Activities.POCKET_KIT)
+			planted_leak = packed.instantiate()
+			planted_leak.name = "PlantedW1Leak"
+			stage_root.add_child(planted_leak)
+			await Util.step_frames(tree, 1, 1)
+
 		if is_instance_valid(stage_root):
 			_scan_primitives("space", map_id, stage_root, primitives)
 			_scan_runtime_greybox_nodes(map_id, stage_root, greybox_rows)
 			_scan_floating_props(map_id, stage_root, space_state, ground_cb, floating_props)
 			if world_num >= 2:
 				_scan_cross_world_assets(map_id, world_num, stage_root, cross_world_leaks)
+
+		if is_instance_valid(planted_leak):
+			planted_leak.queue_free()
+			await Util.step_frames(tree, 1, 1)
+
 		var acts = game.world.activities if game.world != null else null
 		if is_instance_valid(acts):
 			if acts.has_method("finish_build"):
@@ -343,24 +418,23 @@ static func _probe_park_and_boss_spaces(
 				await Util.step_frames(tree, 2, 2)
 			_scan_primitives("space", map_id + "/activities", acts, primitives)
 			if world_num >= 2:
-				_scan_cross_world_assets(map_id + "/activities", world_num, acts, cross_world_leaks)
 				_scan_activities_w1_leaks(map_id, world_num, acts, cross_world_leaks)
+
 		var pres = game.get("presentation")
 		var park_props = pres.get("park_props") if pres != null else null
-		if is_instance_valid(park_props):
-			_scan_primitives("space", map_id + "/park_props", park_props, primitives)
-			_scan_floating_props(map_id + "/park_props", park_props, space_state, ground_cb, floating_props)
-			if world_num >= 2:
-				_scan_cross_world_assets(map_id + "/park_props", world_num, park_props, cross_world_leaks)
-		if Util.plant_has(plant, "spatial_w1_leak") and map_id == "park_pit":
-			cross_world_leaks.append({
-				"space": map_id,
-				"world": world_num,
-				"leak_kind": "w1_asset_mounted",
-				"detail": "planted res://assets/models/world_one/pocket_kit.glb in W2",
-				"path": Activities.POCKET_KIT,
-				"planted": true,
-			})
+		assert(is_instance_valid(park_props), "presentation.park_props missing on %s" % map_id)
+		if park_props.has_method("finish") and (not park_props.has_method("is_built") or not bool(park_props.is_built())):
+			park_props.finish()
+		await Util.step_frames(tree, 2, 1)
+		assert(bool(park_props.is_built()), "park_props not built after finish() on %s" % map_id)
+		assert(park_props.get_child_count() > 0, "park_props has 0 children on %s" % map_id)
+		_scan_primitives("space", map_id + "/park_props", park_props, primitives)
+		var scanned_prop_count := _scan_park_props_floating(map_id + "/park_props", park_props, space_state, ground_cb, floating_props)
+		assert(scanned_prop_count > 0, "park_props scanned 0 prop instances on %s" % map_id)
+		park_props_checked[map_id] = scanned_prop_count
+		if world_num >= 2:
+			_scan_cross_world_assets(map_id + "/park_props", world_num, park_props, cross_world_leaks)
+
 		spaces_checked.append(map_id)
 
 		if boss_by_stage.has(stage):
@@ -394,15 +468,27 @@ static func _probe_boss_space_and_rig(
 			_scan_primitives("space", space_id, boss.arena, primitives)
 			_scan_floating_props(space_id, boss.arena, space_state, Callable(), floating_props)
 		if is_instance_valid(boss.ship):
+			if boss.ship.has_method("show_cranes"):
+				boss.ship.show_cranes(true)
+			if boss.ship.has_method("open_caps"):
+				boss.ship.open_caps(false)
+			await Util.step_frames(tree, 2, 2)
 			_scan_primitives("boss", "brindle_p1", boss.ship, primitives)
 			_scan_detached_rig("boss", "brindle_p1", boss.ship, RIG_GAP_LARGE_M, detached_pieces)
-			for p in [2, 3]:
-				if boss.ship.has_method("show_cranes"):
-					boss.ship.show_cranes(p == 1)
-				if boss.ship.has_method("open_caps"):
-					boss.ship.open_caps(p == 2)
-				await Util.step_frames(tree, 2, 2)
-				_scan_detached_rig("boss", "brindle_p%d" % p, boss.ship, RIG_GAP_LARGE_M, detached_pieces)
+
+			if boss.ship.has_method("show_cranes"):
+				boss.ship.show_cranes(false)
+			if boss.ship.has_method("open_caps"):
+				boss.ship.open_caps(true)
+			await Util.step_frames(tree, 2, 2)
+			_scan_detached_rig("boss", "brindle_p2", boss.ship, RIG_GAP_LARGE_M, detached_pieces)
+
+			if boss.ship.has_method("open_caps"):
+				boss.ship.open_caps(false)
+			if boss.ship.has_method("shed_armour"):
+				boss.ship.shed_armour()
+			await Util.step_frames(tree, 2, 2)
+			_scan_detached_rig("boss", "brindle_p3", boss.ship, RIG_GAP_LARGE_M, detached_pieces)
 		actors_checked["bosses"] = int(actors_checked["bosses"]) + 1
 	else:
 		var pad = boss.get("pad")
@@ -459,6 +545,7 @@ static func _probe_actor_rigs(
 	var base_pt: Vector3 = game.ctx.terrain.spawn_point(1)
 
 	for pilot in ClassDef.all():
+		game.run.class_def = pilot
 		game.player.fit_class(pilot)
 		await Util.step_frames(tree, 2, 3)
 		var planted_piece: MeshInstance3D = null
@@ -481,6 +568,7 @@ static func _probe_actor_rigs(
 			planted_piece.queue_free()
 		actors_checked["pilots"] = int(actors_checked["pilots"]) + 1
 
+	game.run.class_def = ClassDef.all()[0]
 	game.player.fit_class(ClassDef.all()[0])
 	await Util.step_frames(tree, 1, 2)
 
@@ -559,9 +647,29 @@ static func _scan_primitives(scope: String, subject_id: String, root_node: Node,
 	var stack: Array[Node] = [root_node]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur is Node3D and not (cur as Node3D).visible:
-			continue
 		if Util.is_particle_or_fx(cur):
+			continue
+		if cur is MultiMeshInstance3D:
+			var mmi := cur as MultiMeshInstance3D
+			if mmi.multimesh != null and mmi.multimesh.mesh != null:
+				var parent_vis := mmi.get_parent() == null or not (mmi.get_parent() is Node3D) or (mmi.get_parent() as Node3D).is_visible_in_tree()
+				if parent_vis and (mmi.is_visible_in_tree() or mmi.multimesh.instance_count > 0):
+					var prim := Util.mesh_primitive_class(mmi.multimesh.mesh)
+					if prim != "":
+						var box := mmi.multimesh.mesh.get_aabb()
+						if box.size.length_squared() > 1e-6:
+							var rel := Util.relative_path_str(mmi, root_node)
+							var key := "%s|%s|%s|MMI:%s" % [scope, subject_id, rel, prim]
+							if not seen.has(key):
+								seen[key] = true
+								out.append({
+									"scope": scope,
+									"id": subject_id,
+									"node_path": rel,
+									"mesh_class": "MultiMesh:" + prim,
+									"dimensions": Util.vec3_arr(box.size),
+								})
+		if cur is Node3D and not (cur as Node3D).visible:
 			continue
 		if cur is CSGShape3D and (cur as Node3D).is_visible_in_tree():
 			var rel := Util.relative_path_str(cur, root_node)
@@ -617,50 +725,158 @@ static func _scan_runtime_greybox_nodes(space_id: String, root_node: Node, greyb
 			stack.append(child)
 
 
-static func _is_intentional_airborne(node: Node) -> bool:
-	var cur: Node = node
-	while cur != null:
-		var lower := String(cur.name).to_lower()
-		for tok in AIRBORNE_NAME_TOKENS:
-			if lower.contains(tok):
-				return true
-		if cur.is_in_group(ParkRecipes.MOVING_GROUP):
+static func _is_skip_terrain_node(node: Node) -> bool:
+	var n := String(node.name)
+	if SKIP_TERRAIN_ROOTS.has(n):
+		return true
+	return (
+		n.begins_with("Scatter")
+		or n.begins_with("Ground")
+		or n.begins_with("Roof")
+		or n.begins_with("Water")
+		or n.begins_with("Zone_")
+	)
+
+
+static func _is_intentional_airborne_self(node: Node, label_override := "") -> bool:
+	if node != null and node.is_in_group(ParkRecipes.MOVING_GROUP):
+		return true
+	var lower := (label_override if label_override != "" else String(node.name)).to_lower()
+	for pref in AIRBORNE_SELF_PREFIXES:
+		if lower == pref or lower.begins_with(pref + "_") or lower.begins_with(pref):
 			return true
-		cur = cur.get_parent()
 	return false
 
 
-static func _collect_prop_candidates(space_id: String, root_node: Node) -> Array[Node3D]:
-	var candidates: Array[Node3D] = []
-	if space_id == "camp":
-		for child in root_node.get_children():
-			if not (child is Node3D) or not (child as Node3D).visible:
-				continue
-			var n := String(child.name)
-			if n in ["Ground", "CampGround", "Berm", "Skyline", "Airmail", "Evening", "Lights", "Lanterns"]:
-				continue
-			if child.get_child_count() > 0 and n in ["Fair", "Gardens", "Wreck", "Landmarks", "Delivery", "Banks"]:
-				for sub in child.get_children():
-					if sub is Node3D and (sub as Node3D).visible:
-						candidates.append(sub as Node3D)
-			else:
-				candidates.append(child as Node3D)
-		return candidates
-	var park_rows := root_node.get_node_or_null("ParkRows")
-	if park_rows != null:
-		for child in park_rows.get_children():
-			if child is Node3D and (child as Node3D).visible:
-				candidates.append(child as Node3D)
+static func _is_composite_container(node: Node3D) -> bool:
+	if node is MeshInstance3D or node is MultiMeshInstance3D or node is StaticBody3D:
+		return false
+	if node.scene_file_path != "":
+		return false
+	var n := String(node.name)
+	if n.begins_with("Prop_") or n.begins_with("Crew_"):
+		return false
+	if CONTAINER_GROUP_NAMES.has(n) or n.begins_with("Interior_"):
+		return true
+	var has_direct_mesh := false
+	var distinct_prop_children := 0
+	for child in node.get_children():
+		if child is MeshInstance3D and (child as Node3D).visible:
+			has_direct_mesh = true
+		elif child is Node3D and (child as Node3D).visible:
+			if child.scene_file_path != "" or child is MultiMeshInstance3D or child is StaticBody3D:
+				distinct_prop_children += 1
+	if has_direct_mesh:
+		return false
+	return distinct_prop_children >= 2
+
+
+static func _collect_individual_props(root_node: Node) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var stack: Array[Node] = []
 	for child in root_node.get_children():
-		if not (child is Node3D) or not (child as Node3D).visible:
+		stack.append(child)
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if not (cur is Node3D) or not (cur as Node3D).visible:
 			continue
-		var n := String(child.name)
-		if n in ["Ground", "Scatter", "CaveRoof", "Skirt", "Backdrop", "Water", "Sky", "ParkRows", "CampGround", "Terrain"]:
+		if _is_skip_terrain_node(cur) or Util.is_particle_or_fx(cur):
 			continue
-		if n.begins_with("Scatter") or n.begins_with("Ground") or n.begins_with("Roof") or n.begins_with("Water"):
-			continue
-		candidates.append(child as Node3D)
-	return candidates
+		var n3 := cur as Node3D
+		if n3 is MeshInstance3D:
+			if String(n3.get_meta("dress_tier", "")) == "merged" or int(n3.get_meta("dress_lod", 0)) > 0:
+				continue
+			out.append(n3)
+		elif n3 is MultiMeshInstance3D:
+			out.append(n3)
+		elif _is_composite_container(n3):
+			for sub in n3.get_children():
+				stack.append(sub)
+		else:
+			out.append(n3)
+	return out
+
+
+static func _check_aabb_grounding(
+	space_id: String,
+	prop_name: String,
+	node_path: String,
+	box: AABB,
+	exclude: Array[RID],
+	space_state: PhysicsDirectSpaceState3D,
+	ground_cb: Callable,
+	out: Array
+) -> void:
+	if box.size.y < 0.25 or maxf(box.size.x, box.size.z) < 0.25:
+		return
+	if box.size.x > 180.0 and box.size.z > 180.0:
+		return
+	var inset_x := box.size.x * 0.1
+	var inset_z := box.size.z * 0.1
+	var x0 := box.position.x + inset_x
+	var x1 := box.end.x - inset_x
+	var z0 := box.position.z + inset_z
+	var z1 := box.end.z - inset_z
+	var cx := box.position.x + box.size.x * 0.5
+	var cz := box.position.z + box.size.z * 0.5
+	var sample_pts := [
+		Vector2(x0, z0),
+		Vector2(x1, z0),
+		Vector2(x0, z1),
+		Vector2(x1, z1),
+		Vector2(cx, cz),
+	]
+	var bottom_y := box.position.y
+	var top_y := box.end.y
+	var ray_start_y := minf(top_y, bottom_y + 2.0)
+	if ray_start_y < bottom_y + 0.35:
+		ray_start_y = bottom_y + 0.5
+	var best_gap := INF
+	var hits := 0
+	for pt in sample_pts:
+		var from := Vector3(pt.x, ray_start_y, pt.y)
+		var to := Vector3(pt.x, bottom_y - RAY_DROP_M, pt.y)
+		var query := PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
+		query.hit_from_inside = false
+		var res := space_state.intersect_ray(query)
+		if not res.is_empty():
+			hits += 1
+			var hit_y: float = (res["position"] as Vector3).y
+			best_gap = minf(best_gap, bottom_y - hit_y)
+		if ground_cb.is_valid():
+			var gh := float(ground_cb.call(pt.x, pt.y))
+			if is_finite(gh) and gh > -1000.0:
+				best_gap = minf(best_gap, bottom_y - gh)
+
+	var grounded := (hits > 0 or ground_cb.is_valid()) and best_gap <= FLOAT_TOLERANCE_M
+	if grounded:
+		return
+
+	var up_start_y := maxf(bottom_y, top_y - 0.35)
+	var up_end_y := top_y + CEILING_ATTACH_TOL_M + 0.15
+	for pt in sample_pts:
+		var up_q := PhysicsRayQueryParameters3D.create(
+			Vector3(pt.x, up_start_y, pt.y),
+			Vector3(pt.x, up_end_y, pt.y),
+			1,
+			exclude
+		)
+		up_q.hit_from_inside = false
+		var up_res := space_state.intersect_ray(up_q)
+		if not up_res.is_empty():
+			var ceil_y: float = (up_res["position"] as Vector3).y
+			if ceil_y - top_y <= CEILING_ATTACH_TOL_M:
+				return
+
+	out.append({
+		"space": space_id,
+		"prop": prop_name,
+		"node_path": node_path,
+		"bottom_y": Util.round_f(bottom_y),
+		"gap_m": Util.round_f(best_gap) if is_finite(best_gap) else -1.0,
+		"ray_hits": hits,
+		"aabb_size": Util.vec3_arr(box.size),
+	})
 
 
 static func _scan_floating_props(
@@ -672,67 +888,113 @@ static func _scan_floating_props(
 ) -> void:
 	if space_state == null or not is_instance_valid(root_node):
 		return
-	var candidates := _collect_prop_candidates(space_id, root_node)
+	var candidates := _collect_individual_props(root_node)
 	for prop in candidates:
 		if not is_instance_valid(prop) or not prop.is_visible_in_tree():
 			continue
-		if _is_intentional_airborne(prop) or Util.is_particle_or_fx(prop):
+		if _is_intentional_airborne_self(prop) or Util.is_particle_or_fx(prop):
+			continue
+		if prop is MultiMeshInstance3D:
+			var mmi := prop as MultiMeshInstance3D
+			if mmi.multimesh == null or mmi.multimesh.mesh == null:
+				continue
+			if mmi.has_meta("dress_members"):
+				if int(mmi.get_meta("dress_lod", 0)) > 0:
+					continue
+				var local_box := mmi.multimesh.mesh.get_aabb()
+				var members: Array = mmi.get_meta("dress_members")
+				var base_path := Util.relative_path_str(mmi, root_node)
+				for idx in members.size():
+					var member = members[idx]
+					if not (member is Dictionary):
+						continue
+					var mkind := String(member.get("kind", mmi.name))
+					if _is_intentional_airborne_self(null, mkind):
+						continue
+					var xf: Transform3D = mmi.global_transform * PropKicks.place_of(member)
+					var wbox := Util.world_aabb_of_xform(xf, local_box)
+					_check_aabb_grounding(space_id, mkind, "%s[%d]" % [base_path, idx], wbox, [], space_state, ground_cb, out)
 			continue
 		var info := Util.combined_world_aabb(prop)
 		if not bool(info["valid"]):
 			continue
 		var box: AABB = info["aabb"]
-		if box.size.y < 0.25 or maxf(box.size.x, box.size.z) < 0.25:
-			continue
-		if box.size.x > 180.0 and box.size.z > 180.0:
-			continue
 		var exclude := Util.collect_collision_rids(prop)
-		var inset_x := box.size.x * 0.1
-		var inset_z := box.size.z * 0.1
-		var x0 := box.position.x + inset_x
-		var x1 := box.end.x - inset_x
-		var z0 := box.position.z + inset_z
-		var z1 := box.end.z - inset_z
-		var cx := box.position.x + box.size.x * 0.5
-		var cz := box.position.z + box.size.z * 0.5
-		var sample_pts := [
-			Vector2(x0, z0),
-			Vector2(x1, z0),
-			Vector2(x0, z1),
-			Vector2(x1, z1),
-			Vector2(cx, cz),
-		]
-		var bottom_y := box.position.y
-		var ray_start_y := minf(box.end.y, bottom_y + 2.0)
-		if ray_start_y < bottom_y + 0.35:
-			ray_start_y = bottom_y + 0.5
-		var best_gap := INF
-		var hits := 0
-		for pt in sample_pts:
-			var from := Vector3(pt.x, ray_start_y, pt.y)
-			var to := Vector3(pt.x, bottom_y - RAY_DROP_M, pt.y)
-			var query := PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
-			query.hit_from_inside = false
-			var res := space_state.intersect_ray(query)
-			if not res.is_empty():
-				hits += 1
-				var hit_y: float = (res["position"] as Vector3).y
-				best_gap = minf(best_gap, bottom_y - hit_y)
-			if ground_cb.is_valid():
-				var gh := float(ground_cb.call(pt.x, pt.y))
-				if is_finite(gh) and gh > -1000.0:
-					best_gap = minf(best_gap, bottom_y - gh)
-		var floating := (hits == 0 and not ground_cb.is_valid()) or best_gap > FLOAT_TOLERANCE_M
-		if floating:
-			out.append({
-				"space": space_id,
-				"prop": String(prop.name),
-				"node_path": Util.relative_path_str(prop, root_node),
-				"bottom_y": Util.round_f(bottom_y),
-				"gap_m": Util.round_f(best_gap) if is_finite(best_gap) else -1.0,
-				"ray_hits": hits,
-				"aabb_size": Util.vec3_arr(box.size),
-			})
+		_check_aabb_grounding(
+			space_id,
+			String(prop.name),
+			Util.relative_path_str(prop, root_node),
+			box,
+			exclude,
+			space_state,
+			ground_cb,
+			out
+		)
+
+
+static func _scan_park_props_floating(
+	space_id: String,
+	park_props: Node,
+	space_state: PhysicsDirectSpaceState3D,
+	ground_cb: Callable,
+	out: Array
+) -> int:
+	if space_state == null or not is_instance_valid(park_props):
+		return 0
+	var scanned := 0
+	var stack: Array[Node] = [park_props]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as Node3D).is_visible_in_tree():
+			var mi := cur as MeshInstance3D
+			if String(mi.get_meta("dress_tier", "")) == "merged" or int(mi.get_meta("dress_lod", 0)) > 0:
+				continue
+			var kind_name := String(mi.get_meta("dress_kind", mi.name))
+			if not _is_intentional_airborne_self(mi, kind_name):
+				var box := Util.world_aabb_of_mesh(mi)
+				if box.size.length_squared() > 1e-6:
+					scanned += 1
+					_check_aabb_grounding(
+						space_id,
+						kind_name,
+						Util.relative_path_str(mi, park_props),
+						box,
+						[],
+						space_state,
+						ground_cb,
+						out
+					)
+		elif cur is MultiMeshInstance3D and (cur as Node3D).is_visible_in_tree():
+			var mmi := cur as MultiMeshInstance3D
+			if int(mmi.get_meta("dress_lod", 0)) > 0 or mmi.multimesh == null or mmi.multimesh.mesh == null:
+				continue
+			if mmi.has_meta("dress_members"):
+				var local_box := mmi.multimesh.mesh.get_aabb()
+				var members: Array = mmi.get_meta("dress_members")
+				var base_path := Util.relative_path_str(mmi, park_props)
+				for idx in members.size():
+					var member = members[idx]
+					if not (member is Dictionary):
+						continue
+					var mkind := String(member.get("kind", mmi.name))
+					scanned += 1
+					if _is_intentional_airborne_self(null, mkind):
+						continue
+					var xf: Transform3D = mmi.global_transform * PropKicks.place_of(member)
+					var wbox := Util.world_aabb_of_xform(xf, local_box)
+					_check_aabb_grounding(
+						space_id,
+						mkind,
+						"%s[%d]" % [base_path, idx],
+						wbox,
+						[],
+						space_state,
+						ground_cb,
+						out
+					)
+		for child in cur.get_children():
+			stack.append(child)
+	return scanned
 
 
 static func _is_rig_nonstructural(node: Node, root_node: Node) -> bool:
@@ -840,6 +1102,10 @@ static func _scan_cross_world_assets(space_id: String, world_num: int, root_node
 			var rp := (cur as MeshInstance3D).mesh.resource_path
 			if rp != "":
 				paths_to_check.append(rp)
+		elif cur is MultiMeshInstance3D and (cur as MultiMeshInstance3D).multimesh != null and (cur as MultiMeshInstance3D).multimesh.mesh != null:
+			var mrp := (cur as MultiMeshInstance3D).multimesh.mesh.resource_path
+			if mrp != "":
+				paths_to_check.append(mrp)
 		var lower_name := String(cur.name).to_lower()
 		if lower_name.contains("pocketblock") or lower_name.contains("pocketpost") or lower_name.contains("pocket_kit"):
 			paths_to_check.append(Activities.POCKET_KIT)
@@ -869,30 +1135,29 @@ static func _scan_activities_w1_leaks(space_id: String, world_num: int, acts: No
 		for s in site_list:
 			if is_instance_valid(s) and not roots.has(s):
 				roots.append(s)
-	var seen := {}
-	var found_pocket := false
+	var seen_nodes := {}
 	for r in roots:
-		var pocket_nodes := (r as Node).find_children("*", "Node3D", true, false)
-		for pn in pocket_nodes:
+		var nodes := (r as Node).find_children("*", "Node3D", true, false)
+		for pn in nodes:
+			var iid := pn.get_instance_id()
+			if seen_nodes.has(iid):
+				continue
 			var nm := String(pn.name)
-			if nm == "PocketBlock" or nm == "PocketPost" or nm.begins_with("Interior_"):
-				found_pocket = true
-				var rel := Util.relative_path_str(pn, r)
-				var key := "%s|%s|%s" % [space_id, String((r as Node).name), rel]
-				if not seen.has(key):
-					seen[key] = true
-					out.append({
-						"space": space_id,
-						"world": world_num,
-						"leak_kind": "w1_pocket_kit_in_activity",
-						"node_path": "%s/%s" % [String((r as Node).name), rel],
-						"path": Activities.POCKET_KIT,
-					})
-	if not found_pocket and String(Activities.POCKET_KIT).contains("world_one/"):
-		out.append({
-			"space": space_id,
-			"world": world_num,
-			"leak_kind": "w1_pocket_kit_hardcoded_world",
-			"node_path": "Activities.POCKET_KIT",
-			"path": Activities.POCKET_KIT,
-		})
+			var leak_path := ""
+			if nm == "PocketBlock" or nm == "PocketPost":
+				leak_path = Activities.POCKET_KIT
+			elif pn.scene_file_path != "" and (pn.scene_file_path.to_lower().contains("world_one/") or pn.scene_file_path.to_lower().contains("pocket_kit.glb")):
+				leak_path = pn.scene_file_path
+			elif pn is MeshInstance3D and (pn as MeshInstance3D).mesh != null:
+				var rp := (pn as MeshInstance3D).mesh.resource_path
+				if rp != "" and (rp.to_lower().contains("world_one/") or rp.to_lower().contains("pocket_kit.glb")):
+					leak_path = rp
+			if leak_path != "":
+				seen_nodes[iid] = true
+				out.append({
+					"space": space_id + "/activities",
+					"world": world_num,
+					"leak_kind": "w1_pocket_kit_in_activity" if leak_path == Activities.POCKET_KIT else "w1_asset_mounted",
+					"node_path": Util.relative_path_str(pn, acts if acts.is_ancestor_of(pn) else r),
+					"path": leak_path,
+				})

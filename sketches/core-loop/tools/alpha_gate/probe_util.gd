@@ -55,6 +55,7 @@ static func boot_default_game(tree: SceneTree, seed_val := 40317) -> Node:
 	var game_script := load("res://src/game.gd") as Script
 	var game = game_script.new()
 	game.test_mode = true
+	game.table = game.LAUNCH_TABLE
 	game.bot_driven = false
 	tree.root.add_child(game)
 	await step_frames(tree, 2, 3)
@@ -72,18 +73,30 @@ static func enter_play(tree: SceneTree, game: Node, class_index := 0) -> void:
 	await step_frames(tree, 3, 2)
 
 
-static func wait_stage_ready(tree: SceneTree, game: Node, stage: int, max_frames := 120) -> void:
+static func finish_scenery_builds(stage_root: Node) -> void:
+	if not is_instance_valid(stage_root):
+		return
+	for scenery_name in ["SpillwayScenery", "DigScenery", "HighdraftScenery"]:
+		var step_node := stage_root.get_node_or_null("%s/ParkBuild" % scenery_name)
+		if is_instance_valid(step_node) and step_node.has_method("finish"):
+			step_node.finish()
+
+
+static func wait_stage_ready(tree: SceneTree, game: Node, stage: int, max_frames := 120, finish_props := true) -> void:
 	var terrain = game.ctx.terrain
 	for _i in max_frames:
 		var rows_ok: bool = terrain.rows_ready(stage) if terrain.has_method("rows_ready") else true
-		var props_ok := true
-		var pres = game.get("presentation")
-		var park_props = pres.get("park_props") if pres != null else null
-		if park_props != null and park_props.has_method("is_ready"):
-			props_ok = bool(park_props.is_ready())
-		if rows_ok and props_ok:
+		if rows_ok:
 			break
 		await tree.process_frame
+	if finish_props:
+		var stage_root: Node = terrain.geometry_root(stage) if terrain.has_method("geometry_root") else null
+		finish_scenery_builds(stage_root)
+		var pres = game.get("presentation")
+		var park_props = pres.get("park_props") if pres != null else null
+		if is_instance_valid(park_props):
+			if park_props.has_method("finish") and (not park_props.has_method("is_built") or not bool(park_props.is_built())):
+				park_props.finish()
 	await step_frames(tree, 3, 2)
 
 
@@ -110,13 +123,9 @@ static func is_particle_or_fx(node: Node) -> bool:
 	return false
 
 
-static func world_aabb_of_mesh(mi: MeshInstance3D) -> AABB:
-	if mi == null or not is_instance_valid(mi) or mi.mesh == null:
-		return AABB()
-	var local := mi.mesh.get_aabb()
+static func world_aabb_of_xform(xf: Transform3D, local: AABB) -> AABB:
 	if local.size.length_squared() <= 1e-8:
 		return AABB()
-	var xf := mi.global_transform
 	var lo := Vector3(INF, INF, INF)
 	var hi := Vector3(-INF, -INF, -INF)
 	for i in 8:
@@ -124,6 +133,12 @@ static func world_aabb_of_mesh(mi: MeshInstance3D) -> AABB:
 		lo = Vector3(minf(lo.x, pt.x), minf(lo.y, pt.y), minf(lo.z, pt.z))
 		hi = Vector3(maxf(hi.x, pt.x), maxf(hi.y, pt.y), maxf(hi.z, pt.z))
 	return AABB(lo, hi - lo)
+
+
+static func world_aabb_of_mesh(mi: MeshInstance3D) -> AABB:
+	if mi == null or not is_instance_valid(mi) or mi.mesh == null:
+		return AABB()
+	return world_aabb_of_xform(mi.global_transform, mi.mesh.get_aabb())
 
 
 static func combined_world_aabb(root_node: Node) -> Dictionary:

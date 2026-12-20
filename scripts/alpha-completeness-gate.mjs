@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -17,6 +18,38 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
 export const DEFAULT_PROJECT = path.join(REPO_ROOT, "sketches/core-loop");
 export const SECTIONS = ["spatial", "behavioral", "moss"];
+
+export const MINIMUM_DOMAIN_COUNTS = {
+  spatial: {
+    spaces_checked: 11,
+    actors_checked: {
+      pilots: 7,
+      enemies: 39,
+      wardens: 6,
+      bosses: 3,
+      actives: 8,
+    },
+  },
+  behavioral: {
+    pilot_abilities: 42,
+    actives: 8,
+    micro_mutations: 101,
+    grapple_mutations: 7,
+    pair_bonds: 9,
+    contracts: 6,
+    meta_options: 4,
+    elite_affixes: 12,
+    wardens: 6,
+    bosses: 3,
+  },
+  moss: {
+    preservation_checks: 3,
+    files_scanned: 1,
+  },
+};
+
+const GODOT_FATAL_ERROR_RE =
+  /SCRIPT ERROR:|Parse Error:|Failed to load script|Could not parse script|Compile Error:/i;
 
 const MOSS_PATTERNS = [
   { key: "bay_gd", regex: /\bbay\.gd\b/ },
@@ -40,7 +73,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
     allowFailures: false,
     plant: process.env.ALPHA_GATE_PLANT || "",
     project: DEFAULT_PROJECT,
-    timeoutSec: 240,
+    timeoutSec: 480,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -74,6 +107,91 @@ export function parseArgs(argv = process.argv.slice(2)) {
     throw new Error(`invalid --only value "${opts.only}" (expected one of ${SECTIONS.join(", ")})`);
   }
   return opts;
+}
+
+export function ensureProjectImported(projectDir = DEFAULT_PROJECT) {
+  const dotGodot = path.join(projectDir, ".godot");
+  const uidCache = path.join(dotGodot, "uid_cache.bin");
+  if (!existsSync(dotGodot) || !existsSync(uidCache)) {
+    throw new Error(
+      `Godot project at ${projectDir} is not imported (missing .godot/uid_cache.bin). Run 'node scripts/import-stamp.mjs import' first.`,
+    );
+  }
+  const st = statSync(uidCache);
+  if (!st.isFile() || st.size <= 0) {
+    throw new Error(
+      `Godot import cache at ${uidCache} is empty or invalid. Run 'node scripts/import-stamp.mjs import' first.`,
+    );
+  }
+}
+
+export function assertCleanGodotOutput(section, stdout = "", stderr = "") {
+  const combined = `${stderr}\n${stdout}`;
+  const fatalLines = combined
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && GODOT_FATAL_ERROR_RE.test(l));
+  if (fatalLines.length > 0) {
+    throw new Error(
+      `Godot ${section} probe emitted ${fatalLines.length} script/parse error(s):\n${fatalLines.slice(0, 12).join("\n")}`,
+    );
+  }
+}
+
+export function validateProbeSections(sections, requestedSections = SECTIONS) {
+  const errors = [];
+  if (!sections || typeof sections !== "object" || Array.isArray(sections)) {
+    throw new Error("Probe output sections payload is missing or invalid");
+  }
+  for (const name of requestedSections) {
+    const sec = sections[name];
+    if (!sec || typeof sec !== "object" || Array.isArray(sec)) {
+      errors.push(`section '${name}' is missing or empty`);
+      continue;
+    }
+    if (name === "spatial") {
+      const min = MINIMUM_DOMAIN_COUNTS.spatial;
+      const spaces = Array.isArray(sec.spaces_checked) ? sec.spaces_checked.length : 0;
+      if (spaces < min.spaces_checked) {
+        errors.push(`spatial.spaces_checked=${spaces} < required ${min.spaces_checked}`);
+      }
+      const actors = sec.actors_checked || {};
+      for (const [k, req] of Object.entries(min.actors_checked)) {
+        const got = Number(actors[k] ?? 0);
+        if (got < req) {
+          errors.push(`spatial.actors_checked.${k}=${got} < required ${req}`);
+        }
+      }
+    } else if (name === "behavioral") {
+      const min = MINIMUM_DOMAIN_COUNTS.behavioral;
+      for (const [k, req] of Object.entries(min)) {
+        const got = Array.isArray(sec[k]) ? sec[k].length : 0;
+        if (got < req) {
+          errors.push(`behavioral.${k}=${got} < required ${req}`);
+        }
+      }
+    } else if (name === "moss") {
+      const min = MINIMUM_DOMAIN_COUNTS.moss;
+      const checks =
+        sec.preservation_checks && typeof sec.preservation_checks === "object"
+          ? Object.keys(sec.preservation_checks).length
+          : 0;
+      if (checks < min.preservation_checks) {
+        errors.push(`moss.preservation_checks=${checks} < required ${min.preservation_checks}`);
+      }
+      const scanned = Number(sec.reference_census?.files_scanned ?? 0);
+      if (scanned < min.files_scanned) {
+        errors.push(
+          `moss.reference_census.files_scanned=${scanned} < required ${min.files_scanned}`,
+        );
+      }
+    }
+  }
+  if (errors.length > 0) {
+    throw new Error(
+      `Alpha completeness probe failed domain minimum checks:\n- ${errors.join("\n- ")}`,
+    );
+  }
 }
 
 function classifyMossCategory(relPath, matchedKeys, lineText) {
@@ -142,8 +260,9 @@ function walkFiles(dirPath, exts, out = []) {
   let entries;
   try {
     entries = readdirSync(dirPath);
-  } catch {
-    return out;
+  } catch (err) {
+    if (err?.code === "ENOENT") return out;
+    throw err;
   }
   entries.sort();
   for (const name of entries) {
@@ -152,8 +271,9 @@ function walkFiles(dirPath, exts, out = []) {
     let st;
     try {
       st = statSync(full);
-    } catch {
-      continue;
+    } catch (err) {
+      if (err?.code === "ENOENT") continue;
+      throw err;
     }
     if (st.isDirectory()) {
       walkFiles(full, exts, out);
@@ -179,14 +299,17 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
   }
   const filesTouched = new Set();
   const byToken = {};
+  let filesScanned = 0;
   for (const file of files) {
     const rel = path.relative(projectDir, file).replaceAll("\\", "/");
     let text;
     try {
       text = readFileSync(file, "utf8");
-    } catch {
-      continue;
+    } catch (err) {
+      if (err?.code === "ENOENT") continue;
+      throw err;
     }
+    filesScanned += 1;
     const lines = text.split("\n");
     for (let idx = 0; idx < lines.length; idx += 1) {
       const line = lines[idx];
@@ -219,6 +342,7 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
   return {
     total_references: total,
     files_count: filesTouched.size,
+    files_scanned: filesScanned,
     counts,
     by_token: byToken,
     categories,
@@ -277,17 +401,33 @@ function runGodotSection({ godot, projectDir, section, plant, timeoutSec }) {
           reject(new Error(`Godot ${section} probe timed out after ${timeoutSec}s`));
           return;
         }
+        assertCleanGodotOutput(section, stdout, stderr);
         if (code !== 0) {
           reject(
             new Error(`Godot ${section} probe exited with code ${code}\n${stderr.slice(-1500)}`),
           );
           return;
         }
+        if (!existsSync(outFile)) {
+          reject(
+            new Error(
+              `Godot ${section} probe exited 0 but produced no output file\n${stderr.slice(-1000)}`,
+            ),
+          );
+          return;
+        }
         const parsed = JSON.parse(readFileSync(outFile, "utf8"));
+        const secData = parsed?.sections?.[section];
+        if (!secData || typeof secData !== "object" || Array.isArray(secData)) {
+          reject(
+            new Error(`Godot ${section} probe output is missing valid sections.${section} payload`),
+          );
+          return;
+        }
         resolve({
           section,
           elapsed_ms: parsed.elapsed_ms ?? 0,
-          data: parsed.sections?.[section] ?? {},
+          data: secData,
           stderr_lines: stderr
             .split("\n")
             .filter((l) => l.includes("SCRIPT ERROR") || l.includes("ERROR:"))
@@ -316,21 +456,53 @@ function tallyVerdicts(rows) {
   return counts;
 }
 
-export function summarizeReport(sections) {
+export function summarizeReport(sections, { requestedSections } = {}) {
   const summary = {
     passing: true,
     failure_count: 0,
     failures_by_section: {},
+    schema_errors: [],
   };
+
+  if (!sections || typeof sections !== "object" || Object.keys(sections).length === 0) {
+    summary.schema_errors.push("report sections object is empty");
+    summary.failure_count = 1;
+    summary.passing = false;
+    return summary;
+  }
+
+  if (Array.isArray(requestedSections)) {
+    for (const req of requestedSections) {
+      if (!sections[req] || typeof sections[req] !== "object") {
+        summary.schema_errors.push(`requested section '${req}' is missing`);
+        summary.failures_by_section[req] = 1;
+        summary.failure_count += 1;
+      }
+    }
+  }
 
   if (sections.spatial) {
     const s = sections.spatial;
+    const spacesChecked = Array.isArray(s.spaces_checked) ? s.spaces_checked.length : 0;
+    const actorsChecked =
+      s.actors_checked && typeof s.actors_checked === "object" ? s.actors_checked : {};
+    let schemaFails = 0;
+    if (spacesChecked === 0) {
+      summary.schema_errors.push("spatial.spaces_checked is empty");
+      schemaFails += 1;
+    }
+    if (Object.keys(actorsChecked).length === 0) {
+      summary.schema_errors.push("spatial.actors_checked is empty");
+      schemaFails += 1;
+    }
     const counts = {
-      spaces_checked: (s.spaces_checked || []).length,
-      actors_checked: s.actors_checked || {},
+      spaces_checked: spacesChecked,
+      actors_checked: actorsChecked,
+      park_props_checked: s.park_props_checked || {},
       primitive_fallbacks: (s.primitive_fallbacks || []).length,
       greybox_rows: (s.greybox_rows || []).length,
       empty_recipes: (s.empty_recipes || []).length,
+      anchor_field_markers: (s.anchor_field_markers || []).length,
       floating_props: (s.floating_props || []).length,
       detached_rig_pieces: (s.detached_rig_pieces || []).length,
       cross_world_leaks: (s.cross_world_leaks || []).length,
@@ -338,6 +510,7 @@ export function summarizeReport(sections) {
       world_fx_issues: (s.world_fx_issues || []).length,
     };
     const fails =
+      schemaFails +
       counts.primitive_fallbacks +
       counts.greybox_rows +
       counts.empty_recipes +
@@ -354,13 +527,34 @@ export function summarizeReport(sections) {
   if (sections.behavioral) {
     const b = sections.behavioral;
     const countFails = (rows) => (rows || []).filter((r) => r.verdict !== "pass").length;
+    const domainTotals =
+      (b.pilot_abilities || []).length +
+      (b.actives || []).length +
+      (b.micro_mutations || []).length +
+      (b.grapple_mutations || []).length +
+      (b.pair_bonds || []).length +
+      (b.contracts || []).length +
+      (b.meta_options || []).length +
+      (b.elite_affixes || []).length +
+      (b.wardens || []).length +
+      (b.bosses || []).length;
+    let schemaFails = 0;
+    if (domainTotals === 0) {
+      summary.schema_errors.push("behavioral section contains zero trials");
+      schemaFails += 1;
+    }
     const microBySource = {};
     for (const r of b.micro_mutations || []) {
       const src = r.source || "unknown";
       if (!microBySource[src]) microBySource[src] = {};
       microBySource[src][r.verdict] = (microBySource[src][r.verdict] || 0) + 1;
     }
+    const metaTotal = (b.meta_options || []).length;
+    const metaPassed = (b.meta_options || []).filter((r) => r.profile_toggle_ok).length;
+    const metaFails = metaTotal - metaPassed;
+    const noInputFalsePasses = Number(b.no_input_baseline?.false_passes ?? 0);
     const counts = {
+      no_input_baseline: b.no_input_baseline || null,
       pilot_abilities: {
         total: (b.pilot_abilities || []).length,
         verdicts: tallyVerdicts(b.pilot_abilities),
@@ -378,12 +572,13 @@ export function summarizeReport(sections) {
       pair_bonds: { total: (b.pair_bonds || []).length, verdicts: tallyVerdicts(b.pair_bonds) },
       contracts: { total: (b.contracts || []).length, verdicts: tallyVerdicts(b.contracts) },
       meta_options: {
-        total: (b.meta_options || []).length,
-        passed: (b.meta_options || []).filter((r) => r.profile_toggle_ok).length,
+        total: metaTotal,
+        passed: metaPassed,
       },
       elite_affixes: {
         total: (b.elite_affixes || []).length,
         verdicts: tallyVerdicts(b.elite_affixes),
+        director_default_tier: b.elite_affixes_director_default_tier || null,
       },
       wardens: {
         total: (b.wardens || []).length,
@@ -399,6 +594,9 @@ export function summarizeReport(sections) {
       },
     };
     const fails =
+      schemaFails +
+      noInputFalsePasses +
+      metaFails +
       countFails(b.pilot_abilities) +
       countFails(b.actives) +
       countFails(b.micro_mutations) +
@@ -415,23 +613,33 @@ export function summarizeReport(sections) {
 
   if (sections.moss) {
     const m = sections.moss;
-    const pres = m.preservation_checks || {};
+    const pres =
+      m.preservation_checks && typeof m.preservation_checks === "object"
+        ? m.preservation_checks
+        : {};
     const presList = Object.entries(pres);
     const presFails = presList.filter(([, v]) => !v?.ok).length;
+    const allPreservedFlag = m.all_preserved === true;
+    const missingChecks = presList.length === 0 ? 1 : 0;
+    if (missingChecks > 0) {
+      summary.schema_errors.push("moss.preservation_checks is empty");
+    }
+    const mossFails = Math.max(presFails, missingChecks, allPreservedFlag ? 0 : 1);
     const refTotal = m.reference_census?.total_references ?? 0;
     summary.moss = {
-      all_preserved: Boolean(m.all_preserved) && presFails === 0,
+      all_preserved: allPreservedFlag && presFails === 0 && presList.length > 0,
       preservation_passed: presList.length - presFails,
-      preservation_failed: presFails,
+      preservation_failed: mossFails,
       reference_total: refTotal,
       reference_counts: m.reference_census?.counts || {},
       reference_files: m.reference_census?.files_count ?? 0,
+      files_scanned: m.reference_census?.files_scanned ?? 0,
     };
-    summary.failures_by_section.moss = presFails;
-    summary.failure_count += presFails;
+    summary.failures_by_section.moss = mossFails;
+    summary.failure_count += mossFails;
   }
 
-  summary.passing = summary.failure_count === 0;
+  summary.passing = summary.failure_count === 0 && summary.schema_errors.length === 0;
   return summary;
 }
 
@@ -449,6 +657,15 @@ export function renderMarkdown(report) {
   lines.push(`- Elapsed: ${report.elapsed_ms} ms`);
   lines.push("");
 
+  if (s.schema_errors?.length) {
+    lines.push("## Schema & Integrity Errors");
+    lines.push("");
+    for (const err of s.schema_errors) {
+      lines.push(`- ${err}`);
+    }
+    lines.push("");
+  }
+
   if (s.spatial) {
     const sp = s.spatial;
     lines.push("## 1. Spatial & Blockout Probes");
@@ -456,14 +673,23 @@ export function renderMarkdown(report) {
     lines.push(
       `Checked **${sp.spaces_checked}** spaces and actors: pilots=${sp.actors_checked.pilots ?? 0}, enemies=${sp.actors_checked.enemies ?? 0}, wardens=${sp.actors_checked.wardens ?? 0}, bosses=${sp.actors_checked.bosses ?? 0}, actives=${sp.actors_checked.actives ?? 0}, companion_configs=${sp.actors_checked.companion_configs ?? 0}.`,
     );
+    const propsTotal = Object.values(sp.park_props_checked || {}).reduce(
+      (acc, v) => acc + Number(v || 0),
+      0,
+    );
+    if (propsTotal > 0) {
+      lines.push(
+        `Scanned **${propsTotal}** placed park prop instances across ${Object.keys(sp.park_props_checked || {}).length} parks (separate from **${sp.anchor_field_markers ?? 0}** structural anchor_field markers).`,
+      );
+    }
     lines.push("");
     lines.push("| Category | Findings |");
     lines.push("| :--- | ---: |");
     lines.push(
-      `| Primitive fallbacks (Box/Cyl/Sphere/Prism/Capsule/CSG) | ${sp.primitive_fallbacks} |`,
+      `| Primitive fallbacks (Box/Cyl/Sphere/Prism/Capsule/CSG + MultiMesh) | ${sp.primitive_fallbacks} |`,
     );
     lines.push(`| Greybox rows & runtime fallbacks | ${sp.greybox_rows} |`);
-    lines.push(`| Unallowlisted empty recipes | ${sp.empty_recipes} |`);
+    lines.push(`| Unallowlisted empty recipes (excluding anchor_field) | ${sp.empty_recipes} |`);
     lines.push(`| Ungrounded / floating props (Jolt downward raycast) | ${sp.floating_props} |`);
     lines.push(`| Detached actor rig pieces | ${sp.detached_rig_pieces} |`);
     lines.push(`| Cross-world W1 asset & enemy leaks in W2/W3 | ${sp.cross_world_leaks} |`);
@@ -480,6 +706,12 @@ export function renderMarkdown(report) {
         .join(", ");
     lines.push("## 2. Behavioral Differential Probes");
     lines.push("");
+    if (b.no_input_baseline) {
+      lines.push(
+        `- No-input baseline control: **${b.no_input_baseline.false_passes} false passes** across ${b.no_input_baseline.slots_tested} slots`,
+      );
+      lines.push("");
+    }
     lines.push("| Domain | Total | Verdicts |");
     lines.push("| :--- | ---: | :--- |");
     lines.push(
@@ -495,7 +727,7 @@ export function renderMarkdown(report) {
     lines.push(`| Pair bonds | ${b.pair_bonds.total} | ${fmt(b.pair_bonds.verdicts)} |`);
     lines.push(`| Override contracts | ${b.contracts.total} | ${fmt(b.contracts.verdicts)} |`);
     lines.push(
-      `| Elite affixes (Brute + non-Brute, default tier) | ${b.elite_affixes.total} | ${fmt(b.elite_affixes.verdicts)} |`,
+      `| Elite affixes (Brute + non-Brute) | ${b.elite_affixes.total} | ${fmt(b.elite_affixes.verdicts)} |`,
     );
     lines.push(
       `| Wardens (counterattacks + ${b.wardens.with_objective_diamond} concrete diamond meshes) | ${b.wardens.total} | ${fmt(b.wardens.verdicts)} |`,
@@ -504,6 +736,13 @@ export function renderMarkdown(report) {
       `| Bosses (${b.bosses.inherits_stub_boss} stub_boss, ${b.bosses.phase_min_clamped} PHASE_MIN_SECONDS clamped) | ${b.bosses.total} | ${fmt(b.bosses.verdicts)} |`,
     );
     lines.push("");
+    if (b.elite_affixes.director_default_tier) {
+      const dt = b.elite_affixes.director_default_tier;
+      lines.push(
+        `- Director default-tier elite affix spawning: Stage 1 (t=0) affixed=${dt.stage1_t0_affixed ? "yes" : "no"}, World 2 (Stage 3) affixed=${dt.world2_stage3_affixed ? "yes" : "no"}`,
+      );
+      lines.push("");
+    }
     lines.push("### Micro-Mutations Breakdown by Source");
     lines.push("");
     lines.push("| Source | Verdicts |");
@@ -534,7 +773,7 @@ export function renderMarkdown(report) {
       `- Preservation checks: **${m.all_preserved ? "ALL PASS" : "FAIL"}** (${m.preservation_passed} passed, ${m.preservation_failed} failed)`,
     );
     lines.push(
-      `- Live Moss references remaining: **${m.reference_total}** across **${m.reference_files}** files`,
+      `- Live Moss references remaining: **${m.reference_total}** across **${m.reference_files}** files (${m.files_scanned} files scanned)`,
     );
     lines.push("");
     lines.push("| Reference Category | Count |");
@@ -550,6 +789,7 @@ export function renderMarkdown(report) {
 
 export async function runGate(opts) {
   const started = Date.now();
+  ensureProjectImported(opts.project);
   const godot = requireGodotBinary();
   const targetSections = opts.only ? [opts.only] : SECTIONS;
 
@@ -579,6 +819,8 @@ export async function runGate(opts) {
     sections.moss.reference_census = scanMossReferences(opts.project);
   }
 
+  validateProbeSections(sections, targetSections);
+
   const report = {
     schema: 1,
     profile: "default",
@@ -587,7 +829,7 @@ export async function runGate(opts) {
     plant: opts.plant || "",
     elapsed_ms: Date.now() - started,
     probe_meta: probeMeta,
-    summary: summarizeReport(sections),
+    summary: summarizeReport(sections, { requestedSections: targetSections }),
     sections,
   };
 
