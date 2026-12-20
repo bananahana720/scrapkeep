@@ -1190,13 +1190,13 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 			var brace := MeshInstance3D.new()
 			brace.name = "FairleadYoke"
 			brace.mesh = PropMeshes.bevel_prop_box(Vector3(0.07, 0.095, 0.39))
-			brace.set_surface_override_material(0, Palette.solid(Palette.COPPER))
+			Palette.override_surface(brace, 0, Palette.solid(Palette.COPPER))
 			brace.position = collar_at + Vector3(side * 0.095, 0.0, 0.16)
 			carriage.add_child(brace)
 		var collar := MeshInstance3D.new()
 		collar.name = "FairleadCollar"
 		collar.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(0.145, 0.07)
-		collar.set_surface_override_material(0, Palette.solid(Palette.BRASS))
+		Palette.override_surface(collar, 0, Palette.solid(Palette.BRASS))
 		collar.rotation.x = PI * 0.5
 		collar.position = collar_at
 		carriage.add_child(collar)
@@ -1592,7 +1592,7 @@ static func _tool_head(pilot: String) -> Node3D:
 	var metal := Palette.solid(Palette.CHARCOAL)
 	var base := MeshInstance3D.new()
 	base.mesh = PropMeshes.bevel_prop_box(Vector3(0.48, 0.19, 0.34))
-	base.set_surface_override_material(0, metal)
+	Palette.override_surface(base, 0, metal)
 	base.position = Vector3(0.0, 0.24, -0.92)
 	head.add_child(base)
 	for side in [-1.0, 1.0]:
@@ -1620,8 +1620,8 @@ static func _tool_head(pilot: String) -> Node3D:
 				tine.rotation.x = PI * 0.5
 				tip.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(bore * 1.2, 0.09)
 				tip.position.y = -0.2
-		tine.set_surface_override_material(0, metal)
-		tip.set_surface_override_material(0, ink)
+		Palette.override_surface(tine, 0, metal)
+		Palette.override_surface(tip, 0, ink)
 		tine.add_child(tip)
 		head.add_child(tine)
 	return head
