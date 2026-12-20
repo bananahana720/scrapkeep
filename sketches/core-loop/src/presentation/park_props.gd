@@ -1539,8 +1539,17 @@ static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
 	return _material[key]
 
 
-static func warm_finishes(holder: Node3D, mesh: Mesh) -> void:
-	# Merged distance meshes and instanced props compile different draw pipelines.
+static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
+	# Imported COLOR_0 and the merged distance meshes use different vertex layouts.
+	var file := load_json(file_path(map_id)) if not map_id.is_empty() else {}
+	var kit := load_json(String(file.get("kit", "")))
+	var painted := mesh
+	for probe in probe_variants_of(kit):
+		var sample := _mesh(_lod_paths(kit, probe)[0])
+		if sample != null and sample.get_surface_count() > 0:
+			painted = sample
+			_finish(sample.surface_get_material(0) as BaseMaterial3D)
+			break
 	_finish(null)
 	for mat: ShaderMaterial in _material.values():
 		var single := MeshInstance3D.new()
@@ -1549,7 +1558,7 @@ static func warm_finishes(holder: Node3D, mesh: Mesh) -> void:
 		holder.add_child(single)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = mesh
+		batch.mesh = painted
 		batch.instance_count = 1
 		batch.set_instance_transform(0, Transform3D.IDENTITY)
 		var view := MultiMeshInstance3D.new()

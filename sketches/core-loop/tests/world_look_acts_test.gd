@@ -69,7 +69,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 89
+const EXPECTED_CHECKS := 90
 
 var _t := T.new("world_look_acts_test")
 
@@ -355,6 +355,9 @@ class AuraFixture extends "res://src/presentation/player_fx.gd":
 
 func _marks() -> void:
 	var rows := Probe.mark_sites().filter(func(row): return row.mark != "aura motes")
+	var motes := Probe.MARK_SITES.filter(func(site): return site.mark == "aura motes")
+	_t.check("the aura writes instance colours", motes.size() == 1
+		and FileAccess.get_file_as_string(motes[0].file).contains(motes[0].colour[1]))
 	var lost := rows.filter(func(row: Dictionary) -> bool: return row.has("error"))
 	_t.check("the six standard player marks' colour sites resolve", rows.size() == 6 and lost.is_empty(), str(lost))
 	var aura := AuraFixture.new()

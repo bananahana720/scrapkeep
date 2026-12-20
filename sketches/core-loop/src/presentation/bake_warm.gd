@@ -152,6 +152,15 @@ const WORLD_RIGS := {
 const WORLD_FIRST_SHADERS := {
 	3: "mind_shaders",
 }
+const BOSS_DRAWS := {
+	"brindle": ["brindle_status"],
+	"waking": ["vent"],
+	"mind": ["vent", "mind_shaders"],
+}
+const WORLD_EFFECTS := {
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "chunks": true},
+}
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
 
 const WORLD_EXTRA_GLBS := {
@@ -270,11 +279,12 @@ func _queue_stage(stage: int) -> void:
 				var boss_row: Dictionary = ctx.flow.boss_row(world)
 				if boss_row.get("built", false):
 					boss = String(boss_row.kind)
+			var draws: Array = BOSS_DRAWS.get(boss, [])
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				if live_pacing and item is String:
-					if item == VENT_GLB and boss not in ["waking", "mind"]:
+					if item == VENT_GLB and "vent" not in draws:
 						continue
-					if item in MIND_RIGS and boss != "mind":
+					if item in MIND_RIGS and "mind_shaders" not in draws:
 						continue
 				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
 				if owed and not _queue.has(item):
@@ -282,7 +292,7 @@ func _queue_stage(stage: int) -> void:
 			if not _firsts_done and _first_queue.is_empty():
 				_first_queue = firsts()
 			var world_shader: String = String(WORLD_FIRST_SHADERS.get(world, ""))
-			if not world_shader.is_empty() and (not live_pacing or boss == "mind"):
+			if not world_shader.is_empty() and (not live_pacing or world_shader in draws):
 				warm_mind_shaders()
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
@@ -293,7 +303,7 @@ func _queue_stage(stage: int) -> void:
 					if kit is Script and not _queue.has(kit):
 						_queue.append(kit)
 			if live_pacing:
-				_queue_stage_extras(world, String(row.get("warden_family", "")), boss)
+				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
 			if not is_warmed():
 				set_process(true)
 			return
@@ -312,7 +322,7 @@ func _stage_kinds(row: Dictionary) -> Array:
 	return kinds
 
 
-func _queue_stage_extras(world: int, family: String = "", boss: String = "") -> void:
+func _queue_stage_extras(world: int, family: String = "", boss: String = "", map_id: String = "") -> void:
 	if not is_inside_tree():
 		return
 	if not _scheduled.has("build_cpu"):
@@ -340,7 +350,8 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "") -> 
 		return
 
 	var extra_glbs: Array = WORLD_EXTRA_GLBS.get(world, [])
-	var needs_vent := boss in ["waking", "mind"]
+	var draws: Array = BOSS_DRAWS.get(boss, [])
+	var needs_vent := "vent" in draws
 	for glb_path in extra_glbs:
 		if glb_path == VENT_GLB and not needs_vent:
 			continue
@@ -359,7 +370,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "") -> 
 			_extra_queue.append({"kind": "landmark", "id": String(lid)})
 	if not _scheduled.has("stage_extra_props"):
 		_scheduled["stage_extra_props"] = true
-		_extra_queue.append({"kind": "stage_props"})
+		_extra_queue.append({"kind": "stage_props", "map": map_id})
 	var world_key := "wave_world_%d" % world
 	if not _scheduled.has(world_key):
 		_scheduled[world_key] = true
@@ -381,7 +392,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "") -> 
 	if family == "reactor" and not _scheduled.has("misc_reactor_sheet"):
 		_scheduled["misc_reactor_sheet"] = true
 		_extra_queue.append({"kind": "combat_group", "id": "misc_reactor_sheet"})
-	if boss == "brindle" and not _scheduled.has("brindle_status"):
+	if "brindle_status" in draws and not _scheduled.has("brindle_status"):
 		_scheduled["brindle_status"] = true
 		_extra_queue.append({"kind": "combat_group", "id": "brindle_status"})
 	if not _scheduled.has("combat_extras"):
@@ -554,7 +565,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 			crafted.mesh = CraftedGear.part_mesh("stat", "stat")
 			crafted.material_override = piece_mat
 			holder.add_child(crafted)
-			ParkProps.warm_finishes(holder, crafted.mesh)
+			ParkProps.warm_finishes(holder, crafted.mesh, step.get("map", ""))
 			InkOutline.apply(crafted, "pilot")
 			for rarity in ["rare", "relic"]:
 				var foot := TierMark.foot(rarity, piece_mat)
@@ -856,17 +867,16 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 
 static func _world_materials(world: int) -> Array:
 	var out := []
-	var mats := []
-	match world:
-		2:
-			var cinder := ShaderMaterial.new()
-			cinder.shader = CINDER_SHADER
-			mats = [cinder] + PocketFog.warm_materials() + CaveIns.warm_materials()
-		3:
-			World23ChunkCraft.warm_shaders()
-			var floor_mat := ShaderMaterial.new()
-			floor_mat.shader = CATCH_FLOOR_SHADER
-			mats = [floor_mat] + HighdraftFx.warm_materials()
+	var effects: Dictionary = WORLD_EFFECTS.get(world, {})
+	if effects.is_empty():
+		return out
+	if effects.get("chunks", false):
+		World23ChunkCraft.warm_shaders()
+	var surface := ShaderMaterial.new()
+	surface.shader = effects.shader
+	var mats := [surface]
+	for source in effects.sources:
+		mats.append_array(source.warm_materials())
 	for mat in mats:
 		if mat != null:
 			out.append({"mat": mat, "box": false})

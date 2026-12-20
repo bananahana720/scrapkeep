@@ -32,7 +32,7 @@ var t := T.new("bake_warm_test")
 
 class LiveWarmer extends BakeWarm:
 	func mount(kind: String, frame: int) -> Node3D:
-		var view := _step_extra({"kind": kind})
+		var view := _step_extra({"kind": kind, "map": "park_dam"})
 		if view != null:
 			_show_holder(view, true, frame)
 		return view
@@ -246,7 +246,9 @@ func _check_covered_draw() -> void:
 	for child in props.get_children():
 		if child is GeometryInstance3D and child.material_override is ShaderMaterial and child.material_override.shader == ParkProps.WEATHERING:
 			single = single or child is MeshInstance3D
-			batch = batch or child is MultiMeshInstance3D
+			if child is MultiMeshInstance3D:
+				var mesh: Mesh = child.multimesh.mesh
+				batch = batch or (mesh.resource_path.contains(".glb") and ParkProps.colour_errors(mesh, "warm prop", child).is_empty())
 	t.check("stage entry submits weathering for both single and instanced props", single and batch)
 	for i in 10:
 		await process_frame
