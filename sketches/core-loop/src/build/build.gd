@@ -1280,6 +1280,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	sync_relics()
 	_hotwire_restore(retry)
 	if retry:
+		shop.rewind_stage()
 		_fired.clear()
 	gates.close()
 	field.clear()

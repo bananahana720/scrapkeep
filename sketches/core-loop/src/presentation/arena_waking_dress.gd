@@ -145,6 +145,7 @@ static func attach(owner_module):
 		return null
 	dress.name = "ArenaWakingDress"
 	dress.module = owner_module
+	dress.process_physics_priority = 1  # Follow the core after the Warden moves.
 	owner_module.add_child(dress)
 	dress.global_position = owner_module.arena_center()
 	dress._build()

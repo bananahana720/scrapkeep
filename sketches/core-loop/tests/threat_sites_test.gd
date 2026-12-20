@@ -20,7 +20,7 @@ const DT := 1.0 / 90.0
 const CREATION := "(Telegraph\\.(ring|lane|wedge|wave)|_commit_ring|_commit_lane|\\.commit_(sector|annulus|lane))\\("
 # The audit: file -> the type each creation site in it passes, in source order.
 const AUDIT := {
-	"res://src/combat/enemy.gd": ["threat_type", "threat_type"],
+	"res://src/combat/enemy.gd": ["threat_type", "threat_type", "affix lane", "affix ring"],
 	"res://src/combat/chaser.gd": ["LANE"],
 	"res://src/combat/miniboss.gd": ["INSTANT", "LANE"],
 	# 2026-10-04 (wave 9): the scanner now finds a third (LANE) site. 2026-10-19 (Challenge): the
@@ -165,6 +165,9 @@ func _check_sources() -> void:
 					continue
 				if line.contains("d[\"type\"]"):
 					(found.get_or_add(path, []) as Array).append("descriptor")
+					continue
+				if line.substr(hit.get_end()).begins_with("world_root, terrain, row.telegraph,"):
+					(found.get_or_add(path, []) as Array).append("affix " + hit.get_string(2))
 					continue
 				var tag := named.search(line.substr(hit.get_end()))
 				(found.get_or_add(path, []) as Array).append(tag.get_string(1) if tag != null and tag.get_string(1) != "" else ("threat_type" if tag != null else "none (%s:%d)" % [file, i + 1]))

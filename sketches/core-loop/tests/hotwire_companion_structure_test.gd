@@ -72,7 +72,6 @@ func _run() -> void:
 	while _game.flow == null:
 		await process_frame
 	await _frames(5)
-	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_scanner_control()
 	await _hotwire()
@@ -109,9 +108,13 @@ func _companion() -> void:
 	var all: Array = []
 	for p in Companion.PIECES:
 		all.append(p["id"])
+	_game.world.activities.finish_build()
+	var station: Vector3 = _game.world.activities.sites[0].global_position
+	_game.player.reset_to(station + Vector3.UP)
+	_game.build.economy.step()
 	ws.armed = true
 	_game.run.companion = _doc(all, [])
-	_t.check("the panel opens", panel.open(), "")
+	_t.check("the panel opens", ws.open_companion() and ws.at_station(), "")
 	await _frames(3)
 	var texts := _texts(panel)
 	_t.check("panel draws none of the old labels", _hits(texts, PANEL_BANNED).is_empty(), " | ".join(texts))

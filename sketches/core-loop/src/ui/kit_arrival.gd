@@ -162,6 +162,8 @@ func _burst(start: Vector2, at: Vector2, side: float, deal: float) -> void:
 
 
 func _rails(at: Vector2, t: float) -> void:
+	if t <= 0.0:
+		return
 	var edge := Color(Palette.SODIUM, 0.92 * t)
 	var sub := Color(Palette.COPPER, 0.72 * t)
 	for side in [-1.0, 1.0]:

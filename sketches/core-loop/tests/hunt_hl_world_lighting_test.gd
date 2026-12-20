@@ -22,7 +22,10 @@ func _run() -> void:
 		return
 	var before := Probe.lighting(game)
 	Harness.enter_world(game, 2)
-	_t.eq("HL02 real Waking applies pit ambient", Probe.lighting(game).ambient, WorldLook.ARENAS["waking"]["ambient"])
+	var pit := Probe.lighting(game)
+	var bounce: Color = pit.ambient.srgb_to_linear() * pit.energy
+	var expected: Color = WorldLook.ARENAS.waking.ambient.srgb_to_linear() * 0.68
+	_t.check("HL02 real Waking applies pit ambient", Color(bounce, 1.0).is_equal_approx(Color(expected, 1.0)), str(bounce))
 	var fight := await Harness.fight(game, Harness.module(game, 2), 5400)
 	if _t.check("HL02 real Waking fight reaches victory", fight.defeated and fight.victory_state == "victory"):
 		game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.1)

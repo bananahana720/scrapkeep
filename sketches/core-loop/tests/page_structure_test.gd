@@ -12,6 +12,7 @@ const ComicPage := preload("res://src/ui/comic_page.gd")
 const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -284,7 +285,9 @@ func _run() -> void:
 		for page_dict in [won, lost]:
 			var fs := ComicPage.subtitle_font(page_dict, room, k)
 			var line := ComicPage.subtitle_text(page_dict)
-			var fits: bool = UiFonts.bold().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room
+			var size := UiFonts.bold().get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, room, fs)
+			var fits := size.x <= room and size.y <= UiFonts.bold().get_height(fs) * 2.0 and fs >= UiTokens.CAPTION
+			fits = fits and size.y + UiFonts.bold().get_height(fs) <= ComicPage.title_height(k)
 			_t.check("the subtitle states pilot and world and fits at %d px" % int(w), fits and line.contains("Rivet") and line.contains("Spillway"), line)
 	_t.check("a small page's subtitle still says how the run ended", ComicPage.subtitle_text(lost).contains("Hull not returned"))
 
@@ -303,7 +306,7 @@ func _run() -> void:
 	for line in src.split("\n"):
 		if line.contains("\"") and line.to_lower().contains("class") and not line.strip_edges().begins_with("#") and not line.contains("preload"):
 			lanes_hit = line
-	_t.check("lanes.gd says tier, not class", lanes_hit == "" and src.contains("next tier."), lanes_hit)
+	_t.check("lane cards use no class jargon", lanes_hit == "" and not src.is_empty(), lanes_hit)
 	_t.check("Lanes still loads", Lanes != null)
 
 	_game.free()

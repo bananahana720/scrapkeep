@@ -138,12 +138,6 @@ func _build_body(parts: Dictionary) -> void:
 		if part.flash >= 0:
 			mi.set_surface_override_material(part.flash, _material)
 		if part.name == "PropCanopy":
-			for surface in mi.mesh.get_surface_count():
-				var finish := mi.get_active_material(surface) as StandardMaterial3D
-				if finish != null:
-					var enamel := finish.duplicate() as StandardMaterial3D
-					enamel.albedo_color = Color("66513e")
-					mi.set_surface_override_material(surface, enamel)
 			mi.transform.origin -= _roof.position
 			_roof.add_child(mi)
 			continue
@@ -159,9 +153,12 @@ static func warm_model() -> void:
 
 
 static func _finish(slot: String) -> StandardMaterial3D:
-	return EnemyModelKit.painted_material(
+	var paint := EnemyModelKit.painted_material(
 		0.45 if slot == "working_tool" else 0.0,
 		0.5 if slot == "working_tool" else (0.9 if slot == "part_state" else 0.82))
+	if slot == "part_state":
+		paint.albedo_color = Color("66513e")
+	return paint
 
 
 static func _parts() -> Dictionary:
