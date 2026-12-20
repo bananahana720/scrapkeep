@@ -180,6 +180,10 @@ func _check_tiers(id: String, map: RefCounted) -> void:
 func _surfaces(id: String, room: Node3D) -> TriangleMesh:
 	var triangles := PackedVector3Array()
 	for view: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		var material := view.material_override as ShaderMaterial
+		if material != null and material.shader == preload("res://src/presentation/rim_haze.gdshader"):
+			t.check("ColdAir uses a fitted haze volume", view.name == &"ColdAir" and view.mesh is ArrayMesh)
+			continue
 		if view.mesh is ArrayMesh:
 			triangles.append_array(view.global_transform * view.mesh.get_faces())
 	var cliff := TriangleMesh.new()
