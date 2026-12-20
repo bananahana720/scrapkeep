@@ -5831,7 +5831,7 @@ func _on_threat_rose(tier: int) -> void:
 	if tier > reserves.size():
 		return
 	var director = _director()
-	if director == null:
+	if director == null or director.paused:
 		return
 	_reinforcement_tier = tier
 	var ball: Vector3 = ctx.player.shown_position()
