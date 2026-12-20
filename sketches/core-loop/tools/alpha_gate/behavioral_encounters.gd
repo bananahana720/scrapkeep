@@ -419,7 +419,7 @@ static func _simulate_enemy_affix_group(
 		if is_instance_valid(raw_e):
 			var e := raw_e as Node3D
 			per_class[ekind]["attached"] = _affix_is_attached(e, aid) if aid != "" else false
-			per_class[ekind]["has_cue_rig"] = e.get_node_or_null("EliteAffixRig") != null
+			per_class[ekind]["has_cue_rig"] = e.find_child("EliteAffixRig", true, false) != null
 
 	var field = game.build.field if game.build != null else null
 	var peak_shots := 0

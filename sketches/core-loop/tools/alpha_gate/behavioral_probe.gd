@@ -91,6 +91,9 @@ static func reset_trial_arena(
 	game.run.panels.clear()
 	if "attachments" in game.run and game.run.attachments is Dictionary:
 		game.run.attachments.clear()
+	if game.build != null and game.build.scrap != null and game.build.scrap.has_method("clear"):
+		game.build.scrap.clear()
+		assert(game.build.scrap.count() == 0 and game.build.scrap.cog_count() == 0, "Ground pickups survived trial reset")
 	game.run.scrap = 0
 	game.run.cogs = 0
 	if game.build != null and game.build.has_method("recompute"):
@@ -485,6 +488,9 @@ static func _run_ability_trial(
 			var gy := float(game.ctx.terrain.height(p.x, p.z))
 			positions.append(Vector3(p.x, gy + 1.0, p.z))
 		var dummies := await spawn_dummies(tree, game, positions, "chaser")
+		# Disable autonomous pursuit and lunges, keeping damage and knockback live.
+		for dummy in dummies:
+			dummy.target = null
 
 		if slot_name == "line" and not dummies.is_empty() and is_instance_valid(dummies[0]):
 			var hooked_target: Node3D = dummies[0]
@@ -536,20 +542,19 @@ static func _run_ability_trial(
 		var peak_slag := 0
 		var ticks := 16
 		var hz := float(Engine.physics_ticks_per_second)
-		if inject_input:
-			match slot_name:
-				"weapon":
-					ticks = maxi(48, int(ceil(0.75 * hz)))
-				"line":
-					ticks = maxi(36, int(ceil(0.50 * hz)))
-				"smash":
-					ticks = maxi(36, int(ceil(0.50 * hz)))
-				"ultimate":
-					ticks = maxi(32, int(ceil(0.45 * hz)))
-				"special":
-					ticks = maxi(24, int(ceil(0.35 * hz)))
-				"movement":
-					ticks = maxi(18, int(ceil(0.25 * hz)))
+		match slot_name:
+			"weapon":
+				ticks = maxi(48, int(ceil(0.75 * hz)))
+			"line":
+				ticks = maxi(36, int(ceil(0.50 * hz)))
+			"smash":
+				ticks = maxi(36, int(ceil(0.50 * hz)))
+			"ultimate":
+				ticks = maxi(32, int(ceil(0.45 * hz)))
+			"special":
+				ticks = maxi(24, int(ceil(0.35 * hz)))
+			"movement":
+				ticks = maxi(18, int(ceil(0.25 * hz)))
 
 		for tick in ticks:
 			scripted.hold.clear()

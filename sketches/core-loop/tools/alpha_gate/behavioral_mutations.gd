@@ -110,6 +110,22 @@ static func _diff_numeric_metrics(ctrl_m: Dictionary, trt_m: Dictionary, eps := 
 	return out
 
 
+# Compare changes within each arm so equipment bonuses never count as stimulus effects.
+static func _trial_change(before: Dictionary, after: Dictionary) -> Dictionary:
+	for key in after:
+		if typeof(after[key]) in [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]:
+			after[key] -= before[key]
+	for key in ["ability_cds", "ability_charges"]:
+		for slot in after[key]:
+			after[key][slot] -= before[key][slot]
+	for i in after["enemies"].size():
+		for key in ["hp", "pos", "vel", "posture"]:
+			after["enemies"][i][key] -= before["enemies"][i][key]
+	for fid in before["flash_ids"]:
+		after["flash_ids"].erase(fid)
+	return after
+
+
 static func _probe_parts_micro(
 	tree: SceneTree,
 	game: Node,
@@ -136,6 +152,7 @@ static func _probe_parts_micro(
 		var dummy: Node3D = game.combat.spawn_enemy("chaser", dpos)
 		var dummies := [dummy] if is_instance_valid(dummy) else []
 		await Util.step_physics(tree, 1)
+		var before: Dictionary = Probe.capture_state(game, dummies)
 
 		var micro_before: int = int(game.combat.micro_mutation_count(part_id)) if game.combat.has_method("micro_mutation_count") else 0
 		var metric := {}
@@ -173,15 +190,18 @@ static func _probe_parts_micro(
 				await Util.step_physics(tree, 6)
 				metric["shell_batted"] = bool(spawned_shell.returned)
 			"loose_trigger":
-				var win_before: Vector2 = game.combat.active_window_range() if game.combat.has_method("active_window_range") else Vector2.ZERO
-				for t in 18:
-					scripted.press["fire_pressed"] = (t % 3 == 0)
+				var driver = game.combat.weapon_driver
+				driver.reset()
+				for tick in 3 * Engine.physics_ticks_per_second:
+					var state: Dictionary = driver.state_snapshot()
+					scripted.press["fire_pressed"] = state["ready"] or state["window_open"]
 					scripted.hold["fire_held"] = true
 					await Util.step_physics(tree, 1)
+					if state["window_open"]:
+						break
 				scripted.hold.clear()
-				var win_after: Vector2 = game.combat.active_window_range() if game.combat.has_method("active_window_range") else win_before
-				metric["window_extended"] = bool(game.combat.cadence_window_extended()) if game.combat.has_method("cadence_window_extended") else false
-				metric["window_width"] = float(win_after.y - win_after.x)
+				scripted.press.clear()
+				metric["window_extended"] = game.combat.cadence_window_extended()
 			"long_barrel":
 				if game.ctx.camera != null and game.ctx.camera.has_method("snap"):
 					game.ctx.camera.snap(Vector3.FORWARD)
@@ -206,7 +226,7 @@ static func _probe_parts_micro(
 		if micro_after > micro_before:
 			metric["micro_proc_count"] = micro_after - micro_before
 
-		snaps[mode] = Probe.capture_state(game, dummies)
+		snaps[mode] = _trial_change(before, Probe.capture_state(game, dummies))
 		extra_metrics[mode] = metric
 		if is_instance_valid(spawned_shell):
 			spawned_shell.queue_free()
@@ -217,6 +237,8 @@ static func _probe_parts_micro(
 	var extra_phys := _diff_numeric_metrics(extra_metrics["ctrl"], extra_metrics["trt"], 0.05)
 	var allow_cd := part_id in ["tread_plating", "boost_coil"]
 	var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], extra_phys, {}, allow_cd)
+	if part_id == "loose_trigger" and extra_phys.get("micro_proc_count", 0) <= 0:
+		verdict["verdict"] = "no_micro_proc"
 	return {
 		"source": "parts_micro",
 		"part_id": part_id,
@@ -256,6 +278,7 @@ static func _probe_flat_micro(
 		var dummy: Node3D = game.combat.spawn_enemy("chaser", dpos)
 		var dummies := [dummy] if is_instance_valid(dummy) else []
 		await Util.step_physics(tree, 1)
+		var before: Dictionary = Probe.capture_state(game, dummies)
 
 		var struck := {"count": 0}
 		var cb_strike := func(_e, _k, _f): struck["count"] = int(struck["count"]) + 1
@@ -321,7 +344,7 @@ static func _probe_flat_micro(
 			for v in (game.combat.orbitals.proc_counts as Dictionary).values():
 				orb_total += int(v)
 		orbital_procs[mode] = orb_total + int(struck["count"])
-		snaps[mode] = Probe.capture_state(game, dummies)
+		snaps[mode] = _trial_change(before, Probe.capture_state(game, dummies))
 		Probe.clear_dummies(dummies)
 		await Util.step_physics(tree, 1)
 
@@ -607,9 +630,10 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 					game.run.parts.append(ep)
 				game.build.recompute(true)
 
-			var mid_pos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 6.0)) + 1.0, origin.z - 6.0)
+			var dist := 3.0 if mut_id == "wrecking_flail" else 6.0
+			var mid_pos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - dist)) + 1.0, origin.z - dist)
 			var anchor_pos := Vector3(origin.x, float(game.ctx.terrain.height(origin.x, origin.z - 12.0)) + 1.5, origin.z - 12.0)
-			var dummy: Node3D = game.combat.spawn_enemy("chaser", mid_pos)
+			var dummy: Node3D = game.combat.spawn_enemy("plated_brute" if mut_id == "wrecking_flail" else "chaser", mid_pos)
 			var anchor_enemy: Node3D = game.combat.spawn_enemy("chaser", anchor_pos)
 			var dummies: Array = []
 			if is_instance_valid(dummy):
@@ -619,6 +643,7 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 					anchor_enemy.set_meta("powered", true)
 				dummies.append(anchor_enemy)
 			await Util.step_physics(tree, 1)
+			var before: Dictionary = Probe.capture_state(game, dummies)
 
 			var count_before: int = int(game.combat.grapple_mut_count(mut_id)) if game.combat.has_method("grapple_mut_count") else 0
 			var box := {"struck": 0}
@@ -644,7 +669,7 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 			var count_after: int = int(game.combat.grapple_mut_count(mut_id)) if game.combat.has_method("grapple_mut_count") else 0
 			mut_counts[mode] = count_after - count_before
 			struck_counts[mode] = int(box["struck"])
-			snaps[mode] = Probe.capture_state(game, dummies)
+			snaps[mode] = _trial_change(before, Probe.capture_state(game, dummies))
 			Probe.clear_dummies(dummies)
 			await Util.step_physics(tree, 1)
 
@@ -654,6 +679,8 @@ static func _probe_grapple_mutations(tree: SceneTree, game: Node, pilot: Resourc
 		if int(struck_counts["trt"]) > int(struck_counts["ctrl"]):
 			extra_phys["event_enemy_struck_delta"] = int(struck_counts["trt"]) - int(struck_counts["ctrl"])
 		var verdict: Dictionary = Probe.classify_diff(snaps["ctrl"], snaps["trt"], extra_phys, {}, false)
+		if not extra_phys.has("grapple_mut_count_delta"):
+			verdict["verdict"] = "no_grapple_proc"
 		results.append({
 			"maker": maker,
 			"mutation_id": mut_id,
