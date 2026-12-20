@@ -396,7 +396,7 @@ func setup(ctx_ref) -> void:
 	name = "Audio"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
-	live_output = AudioServer.get_driver_name() != "Dummy"
+	live_output = AudioServer.get_driver_name() != "Dummy" or not Engine.get_write_movie_path().is_empty()
 	bakes_ahead = _drawn_with_workers()
 	engine = MusicEngine.new()
 	engine.warm_stingers = bakes_ahead

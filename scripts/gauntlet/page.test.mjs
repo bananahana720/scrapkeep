@@ -172,7 +172,12 @@ function boardFixture(dir) {
   for (const r of ["r1", "r2"]) film(path.join("refs", "roll", r));
   writeFileSync(
     path.join(refs, "roll", "bar.json"),
-    JSON.stringify({ clips: [{ game: "Game A" }, { game: "Game B" }] }),
+    JSON.stringify({
+      clips: [
+        { pack_dir: "r2", game: "Game B" },
+        { pack_dir: "r1", game: "Game A" },
+      ],
+    }),
   );
   const rounds = path.join(dir, "rounds");
   mkdirSync(path.join(rounds, "roll", "2"), { recursive: true });

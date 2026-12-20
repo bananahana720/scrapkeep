@@ -245,8 +245,10 @@ function panels(lane, s, { refsRoot, baseRoot, roundsRoot }) {
       ? readJson(path.join(roundsRoot, lane.key, String(s.last.round), "round.json"))
       : null;
   const bar = round?.bar ?? path.join(refsRoot, lane.key, "r1");
-  const pack = Number(/^r(\d+)$/.exec(path.basename(bar))?.[1]);
-  const game = readJson(path.join(refsRoot, lane.key, "bar.json"))?.clips?.[pack - 1]?.game;
+  const pack = path.basename(bar);
+  const game = readJson(path.join(refsRoot, lane.key, "bar.json"))?.clips?.find(
+    (row) => row.pack_dir === pack,
+  )?.game;
   const n = s.last?.round;
   return [
     [bar, game ? `bar · ${game}` : "bar"],

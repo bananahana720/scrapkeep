@@ -24,6 +24,7 @@ import {
   isTicketHead,
   loadLanes,
   markWindow,
+  measureAudio,
   parseArgs,
   PERF_LOCK_WAIT_S,
   lockTableKey,
@@ -35,6 +36,7 @@ import {
   waitForQueuedReadings,
   waitForWriterTurn,
 } from "./eyes.mjs";
+import { digest, selectHighlight } from "./gate.mjs";
 
 const markStep = (label, process) => ({ cmd: `mark ${label}`, ok: true, data: { label, process } });
 
@@ -417,36 +419,130 @@ test("a held film reports its command's exit status, even after a signal", () =>
   }
 });
 
-test("every lane script marks its window and quits", () => {
-  const lanes = loadLanes();
-  assert.ok(lanes.length >= 6);
-  assert.equal(new Set(lanes.map((l) => l.key)).size, lanes.length, "lane keys are unique");
+test("frozen lane and manifest edits fail independently, even if the other hash is correct", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-lanes-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "lanes.json");
+  const { manifest_sha256, ...doc } = JSON.parse(
+    readFileSync(new URL("./lanes.json", import.meta.url)),
+  );
+  const write = () => writeFileSync(file, JSON.stringify({ ...doc, manifest_sha256: digest(doc) }));
+  assert.equal(doc.lanes.length, 20);
+  assert.equal(manifest_sha256, digest(doc));
+  write();
+  assert.equal(loadLanes(file).length, 20);
+  writeFileSync(file, JSON.stringify({ ...doc, manifest_sha256: "wrong" }));
+  assert.throws(() => loadLanes(file), /manifest_sha256/);
+  const { frozen_sha256: _hash, ...roll } = doc.lanes[0];
+  doc.lanes[0].judge += " tampered";
+  write();
+  assert.throws(() => loadLanes(file), /frozen_sha256/);
+  for (const cmd of [
+    "hud off",
+    "god on",
+    "calm on",
+    "time 0.6",
+    "freeze",
+    "vel 1 0 0",
+    "tune profile sitting",
+    "cam spin 5",
+    "shop open",
+    "press left",
+  ]) {
+    const modified = { ...roll, script: roll.script.replace("hud on", cmd) };
+    doc.lanes[0] = { ...modified, frozen_sha256: digest(modified) };
+    write();
+    assert.throws(() => loadLanes(file), /unsafe script/);
+  }
+  const duplicate = { ...roll, seeds: [7, 7, 19] };
+  doc.lanes[0] = { ...duplicate, frozen_sha256: digest(duplicate) };
+  write();
+  assert.throws(() => loadLanes(file), /seeds/);
 });
 
-test("a lane script without an end mark is refused", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-lanes-"));
-  try {
-    const file = path.join(dir, "lanes.json");
-    writeFileSync(file, JSON.stringify({ lanes: [{ key: "x", script: "mark go; wait 5; quit" }] }));
-    assert.throws(() => loadLanes(file), /mark a start and an end/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+test("all seeds must run honestly and the best contiguous window wins", () => {
+  const lane = loadLanes().find((l) => l.key === "roll");
+  const flags = { profile: "default", hud_visible: true, god: false, calm: false };
+  const runs = lane.seeds.map((seed, i) => ({
+    lane: "roll",
+    seed,
+    flags,
+    start: 50,
+    samples: (i === 1 ? [0, 3, 4, 5, 0] : [6, 0, 0, 0, 5]).map((speed) => ({ speed })),
+  }));
+  const result = selectHighlight(lane, runs, 3);
+  assert.equal(result.best_seed, 19);
+  assert.equal(result.window_start_frame, 51);
+  assert.equal(result.window_end_frame, 54);
+  assert.equal(result.highlight_score, 12);
+  assert.deepEqual(
+    result.seed_scores.map((s) => s.highlight_score),
+    [6, 12, 6],
+  );
+  assert.throws(() => selectHighlight(lane, runs.slice(1), 3), /missing/);
+  for (const fault of [
+    { profile: "sitting" },
+    { god: true },
+    { calm: true },
+    { hud_visible: false },
+    { hud_visible: undefined },
+  ]) {
+    runs[0].flags = { ...flags, ...fault };
+    assert.throws(() => selectHighlight(lane, runs, 3), /runtime flags/);
   }
 });
 
-test("a lane script that changes game speed is refused, since every bar plays at real speed", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-lanes-"));
-  try {
-    const file = path.join(dir, "lanes.json");
-    const lane = (script) => writeFileSync(file, JSON.stringify({ lanes: [{ key: "x", script }] }));
-    lane("mark go; time 0.6; wait 5; time 1; mark end; quit");
-    assert.throws(() => loadLanes(file), /real speed/);
-    lane("time 0.5; mark go; wait 5; mark end; quit");
-    assert.throws(() => loadLanes(file), /real speed/);
-    lane("mark go; spawn timer_drone 1; wait 5; mark end; quit");
-    assert.equal(loadLanes(file).length, 1, "a word that merely starts with time is fine");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+test("a crowd below 25 never wins the horde lane, and Sable cannot stand in for the cast", () => {
+  const lanes = loadLanes();
+  const horde = lanes.find((l) => l.key === "horde");
+  const flags = { profile: "default", hud_visible: true, god: false, calm: false };
+  const runs = horde.seeds.map((seed) => ({
+    lane: "horde",
+    seed,
+    flags,
+    start: 5,
+    samples: [{ crowd: 24 }],
+  }));
+  assert.throws(() => selectHighlight(horde, runs, 1), /no crowd_25/);
+  runs[2].samples[0].crowd = 25;
+  assert.equal(selectHighlight(horde, runs, 1).best_seed, 31);
+  const cast = lanes.find((l) => l.key === "pilots_cast");
+  const pilots = runs.map((r) => ({
+    ...r,
+    lane: cast.key,
+    pilot: "tarn",
+    samples: [{ enemy_struck: 1 }],
+  }));
+  assert.equal(selectHighlight(cast, pilots, 1).best_seed, 7);
+  pilots[2].pilot = "pylon_engineer";
+  assert.throws(() => selectHighlight(cast, pilots, 1), /invalid sample/);
+});
+
+test("an audio stream containing only digital zero fails the decoded clip check", (t) => {
+  if (
+    spawnSync("ffmpeg", ["-version"]).status !== 0 ||
+    spawnSync("ffprobe", ["-version"]).status !== 0
+  )
+    return t.skip("ffmpeg tools unavailable");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-audio-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "clip.mp4");
+  for (const input of ["sine=frequency=440", "anullsrc"]) {
+    const res = spawnSync("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      input,
+      "-t",
+      "1",
+      "-c:a",
+      "aac",
+      file,
+    ]);
+    assert.equal(res.status, 0);
+    if (input === "anullsrc") assert.throws(() => measureAudio(file), /silent/);
+    else assert.equal(measureAudio(file).non_silent, true);
   }
 });
 

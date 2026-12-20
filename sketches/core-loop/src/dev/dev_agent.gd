@@ -1,5 +1,6 @@
 extends Node
 
+const DevHighlight := preload("res://src/dev/dev_highlight.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const DevInspect := preload("res://src/dev/dev_inspect.gd")
@@ -307,6 +308,8 @@ func _exec_step(step: String, scripted: bool, shots: Array) -> Dictionary:
 			return {"cmd": step, "ok": ok, "text": String(res.get("text", "")), "tone": "ok" if ok else "warn", "data": res.get("data", null)}
 		"until":
 			return await _exec_until(step, words)
+		"highlight":
+			return await DevHighlight.new().sample(game, console, DevCommands.word(words, 1), clampi(DevCommands.whole(words, 2, 270), 1, MAX_WAIT_FRAMES))
 		"mark":
 			var label := DevCommands.word(words, 1, "mark")
 			return {"cmd": step, "ok": true, "text": "mark %s at frame %d" % [label, Engine.get_process_frames()], "tone": "ok",

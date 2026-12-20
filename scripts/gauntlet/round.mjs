@@ -12,7 +12,6 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,15 +22,18 @@ import {
   COORD_FILM_QUEUE_DIR,
   coordSlotLock,
   findLane,
+  measureAudio,
+  verifyBarProvenance,
   PERF_LOCK,
   REPO_ROOT,
   runFilm,
   sealPair,
   unseal,
 } from "./eyes.mjs";
+import { ROOT } from "./gate.mjs";
 import { appendEvent } from "./page.mjs";
 
-export const ROOT = path.join(os.homedir(), "scratch", "gauntlet");
+export { ROOT };
 
 const TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
 
@@ -68,12 +70,50 @@ function shipMessage({ laneKey, round, summary, body }) {
 }
 
 export function barPacks(lane, root = ROOT) {
-  const dir = path.join(root, "refs", lane);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((d) => /^r\d+$/.test(d) && existsSync(path.join(dir, d, "strip.png")))
-    .sort()
-    .map((d) => path.join(dir, d));
+  return verifyBarProvenance(lane, root);
+}
+
+function checkStamp(record, lane) {
+  if (
+    record.lane !== lane.key ||
+    record.lane_sha256 !== lane.frozen_sha256 ||
+    record.manifest_sha256 !== lane.manifest_sha256 ||
+    JSON.stringify(record.seeds) !== JSON.stringify(lane.seeds)
+  )
+    throw new Error(`stale or invalid gauntlet manifest for ${lane.key}`);
+}
+
+function readRound(dir, key) {
+  const record = JSON.parse(readFileSync(path.join(dir, "round.json"), "utf8"));
+  checkStamp(record, findLane(key));
+  if (record.git_sha !== record.new_sha || record.sanity?.ok !== true)
+    throw new Error("invalid round receipt");
+  return record;
+}
+
+function checkCapture(dir, lane) {
+  const record = JSON.parse(readFileSync(path.join(dir, "capture.json"), "utf8"));
+  checkStamp(record, lane);
+  const audio = JSON.parse(readFileSync(path.join(dir, "audio.json"), "utf8"));
+  const flags = record.honest_flags;
+  if (
+    record.ok !== true ||
+    record.git_dirty !== false ||
+    !/^[a-f0-9]{40}$/.test(record.git_sha) ||
+    record.clip_sha256 !==
+      createHash("sha256")
+        .update(readFileSync(path.join(dir, "clip.mp4")))
+        .digest("hex") ||
+    !lane.seeds.every((seed, i) => record.seed_scores?.[i]?.seed === seed) ||
+    flags?.profile !== "default" ||
+    flags.hud !== true ||
+    flags.god !== false ||
+    flags.calm !== false ||
+    audio.has_audio_stream !== true ||
+    audio.non_silent !== true ||
+    JSON.stringify(record.audio) !== JSON.stringify(audio)
+  )
+    throw new Error(`invalid capture receipt in ${dir}`);
 }
 
 export function pickBar(packs, round) {
@@ -105,10 +145,13 @@ function blobAt(sha, file, repo) {
 
 export function filmKey(laneKey, sha, repo = REPO_ROOT, eyes = readFileSync(EYES)) {
   const tree = git(["rev-parse", `${sha}:${GAME_DIR}`], repo);
-  const script = createHash("sha256").update(findLane(laneKey).script).digest("hex");
-  const tools = createHash("sha256").update(eyes);
+  const lane = findLane(laneKey);
+  const tools = createHash("sha256")
+    .update(eyes)
+    .update(lane.manifest_sha256)
+    .update(readFileSync(new URL("./gate.mjs", import.meta.url)));
   for (const file of CAPTURE_TOOLS) tools.update(`\0${file}\0${blobAt(sha, file, repo)}`);
-  return `${tree.slice(0, 12)}-${script.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
+  return `${tree.slice(0, 12)}-${lane.frozen_sha256.slice(0, 8)}-${tools.digest("hex").slice(0, 8)}`;
 }
 
 export const FILM_TREES = 3;
@@ -229,16 +272,18 @@ export function withFilmTree(sha, fn, { repo = REPO_ROOT, trees = FILM_TREES } =
 
 export function filmAt(laneKey, sha, root = ROOT, repo = REPO_ROOT) {
   const out = path.join(root, "films", laneKey, filmKey(laneKey, sha, repo));
-  if (existsSync(path.join(out, "strip.png"))) return out;
   const lane = findLane(laneKey);
+  if (existsSync(path.join(out, "capture.json"))) {
+    checkCapture(out, lane);
+    return out;
+  }
   withFilmTree(
     sha,
     (tree) =>
       capture({
-        script: lane.script,
+        lane: lane.key,
         out,
         root: tree,
-        seed: 7,
         timeoutMs: 900_000,
         perfLock: PERF_LOCK,
         ahead: new Set(),
@@ -257,8 +302,8 @@ export function filmPair(laneKey, newSha, oldSha, root = ROOT, repo = REPO_ROOT,
   const keyOf = deps.filmKey ?? filmKey;
   const newOut = path.join(root, "films", laneKey, keyOf(laneKey, newSha, repo));
   const oldOut = path.join(root, "films", laneKey, keyOf(laneKey, oldSha, repo));
-  const newDone = existsSync(path.join(newOut, "strip.png"));
-  const oldDone = existsSync(path.join(oldOut, "strip.png"));
+  const newDone = existsSync(path.join(newOut, "capture.json"));
+  const oldDone = existsSync(path.join(oldOut, "capture.json"));
   if (newDone && oldDone) return [newOut, oldOut];
   const filmOne = deps.filmOne ?? filmAt;
   if (newDone) return [newOut, filmOne(laneKey, oldSha, root, repo)];
@@ -325,7 +370,7 @@ End your turn with only this JSON:
 {"pack1":{"pick":"X","confidence":0.8,"gap":"...","more":["..."]},"pack2":{"pick":"Y","confidence":0.6,"gap":"...","more":["..."]}}`;
 }
 
-export function checkPackSanity(judgeDir, { exec = spawnSync } = {}) {
+export function checkPackSanity(judgeDir, { exec = spawnSync, probeAudio = measureAudio } = {}) {
   const issues = [];
   for (const pack of ["pack1", "pack2"]) {
     const dir = path.join(judgeDir, pack);
@@ -379,6 +424,13 @@ export function checkPackSanity(judgeDir, { exec = spawnSync } = {}) {
       ["X", xClip],
       ["Y", yClip],
     ]) {
+      try {
+        const audio = probeAudio(clip);
+        if (audio.has_audio_stream !== true || audio.non_silent !== true)
+          issues.push(`invalid_audio:${label}`);
+      } catch (err) {
+        issues.push(`invalid_audio:${label}:${err.message}`);
+      }
       const lumRes = exec(
         "ffmpeg",
         [
@@ -440,6 +492,7 @@ export function prepareRound({
   const newSha = probe.probe_sha;
   const baseSha = probe.base_sha;
   const [newDir, oldDir] = filmPair(laneKey, newSha, baseSha, root, repo);
+  for (const dir of [newDir, oldDir]) checkCapture(dir, lane);
   const keys = path.join(root, "keys", laneKey, String(round));
   const judgeDir = path.join(root, "blind", randomBytes(6).toString("hex"));
   sealPair({
@@ -455,8 +508,13 @@ export function prepareRound({
     key: path.join(keys, "pack2.json"),
   });
   const sanity = checkPackSanity(judgeDir);
+  if (!sanity.ok) throw new Error(`invalid pack: ${sanity.issues.join(", ")}`);
   const meta = {
     lane: laneKey,
+    lane_sha256: lane.frozen_sha256,
+    manifest_sha256: lane.manifest_sha256,
+    git_sha: newSha,
+    seeds: lane.seeds,
     round,
     branch,
     base,
@@ -511,7 +569,7 @@ export function decide({ meta, verdict }) {
 
 export function shipRound({ lane: laneKey, round, root = ROOT, repo = REPO_ROOT }) {
   const roundDir = path.join(root, "rounds", laneKey, String(round));
-  const meta = JSON.parse(readFileSync(path.join(roundDir, "round.json"), "utf8"));
+  const meta = readRound(roundDir, laneKey);
   const { result } = JSON.parse(readFileSync(path.join(roundDir, "verdict.json"), "utf8"));
   if (!result?.ship) throw new Error(`${laneKey} round ${round} lost to the old build`);
   const base = meta.base ?? "main";
@@ -594,7 +652,7 @@ function main(argv = process.argv.slice(2)) {
   }
   if (command === "verdict") {
     const roundDir = path.join(ROOT, "rounds", flags.lane, String(flags.round));
-    const meta = JSON.parse(readFileSync(path.join(roundDir, "round.json"), "utf8"));
+    const meta = readRound(roundDir, flags.lane);
     const verdict = parseVerdict(flags.json ?? readFileSync(flags.file, "utf8"));
     const result = decide({ meta, verdict });
     writeFileSync(
@@ -615,10 +673,9 @@ function main(argv = process.argv.slice(2)) {
   if (command === "_film-pair") {
     const lane = findLane(flags.lane);
     capture({
-      script: lane.script,
+      lane: lane.key,
       out: flags["new-out"],
       root: flags.tree,
-      seed: 7,
       timeoutMs: 900_000,
       perfLock: null,
     });
@@ -631,10 +688,9 @@ function main(argv = process.argv.slice(2)) {
       homeDir: `${flags.tree}-home`,
     });
     capture({
-      script: lane.script,
+      lane: lane.key,
       out: flags["old-out"],
       root: flags.tree,
-      seed: 7,
       timeoutMs: 900_000,
       perfLock: null,
     });

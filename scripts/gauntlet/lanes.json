@@ -1,4 +1,5 @@
 {
+  "schema_version": 2,
   "lanes": [
     {
       "key": "roll",
@@ -6,7 +7,14 @@
       "judge": "the ball at speed: sense of speed, momentum, weight, ground contact, camera follow, trails and dust",
       "bar": "Super Monkey Ball Banana Rumble; Marble It Up: Mayhem!",
       "areas": "src/movement, camera, ball shell and its trail, dust and speed VFX",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 45; kit auto on; mark roll; press forward; press boost; wait 75; release boost; press right 0.55; wait 40; release right; press left 0.55; wait 40; release all; press forward; wait 25; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark roll; highlight roll 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "speed_carve",
+      "frozen_sha256": "2400ab4be4231c0be40f47b14b4a6382612f96d1639f7510151126b670d87255"
     },
     {
       "key": "impact",
@@ -14,7 +22,14 @@
       "judge": "impact VFX, hit-stop, knockback, enemy reactions and death pops, debris, scrap and cogs bursting out and being vacuumed",
       "bar": "Astro Bot (2024); Ratchet & Clank: Rift Apart",
       "areas": "src/combat hit and death reactions, src/presentation impact, debris and pickup bursts",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 65; kit auto on; god on; cam orbit; cam distance 13; cam pitch -22; cam yaw 23; wait 15; events on; spawn chaser 5; wait 5; mark impact; press forward 0.65; wait 35; spawn chaser 4; wait 25; spawn plated_brute 2; wait 25; spawn chaser 5; press left 0.45; wait 35; release left; spawn chaser 4; press fire; wait 18; release all; mark end; events tail 256; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark impact; highlight impact 360; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "smash_scrap",
+      "frozen_sha256": "193ec74ef6422db94d189f6a86f4fb7766096f67606df2fd7d3948fc545fdcfe"
     },
     {
       "key": "world1",
@@ -22,7 +37,14 @@
       "judge": "environment art while moving through it: landforms, terrain materials, water, lighting, sky, landmarks, sense of place",
       "bar": "Ratchet & Clank: Rift Apart outdoor planets; Astro Bot",
       "areas": "src/world World 1 parks (dam, flume, slag bowl), terrain and water materials, sky and lighting, assets/park",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 45; kit auto on; wait 160; warp -50 396; cam cinema; cam pitch -17; cam lift 2.2; cam fov 56; cam distance 11; cam yaw -14; cam spin 0; wait 10; mark world; press forward 0.65; wait 145; release all; wait 35; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark world1; highlight world1 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "terrain_travel",
+      "frozen_sha256": "534b7a0891d4ed8b9a9f46c9bf1bd91157a9f2f6c74abb1d7c2ebad11dde79bd"
     },
     {
       "key": "warden",
@@ -30,7 +52,14 @@
       "judge": "boss presence and scale, wind-up and telegraph readability, attacks on the floor, stagger and break moments",
       "bar": "Returnal boss fights; Ratchet & Clank: Rift Apart bosses",
       "areas": "src/boss, Warden and boss arenas, telegraph rendering",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; god on; boss; kit auto on; panel ram_bumper 10; vel 7 0 15; wait 125; vel -1.3 0 -0.3; cam high; cam pitch -29; cam distance 22; cam lift 5; cam yaw -21; cam spin -14; wait 30; press fire; wait 32; vel -26 0 35; wait 22; vel -32 0 29; wait 37; vel -44 0 7; wait 37; vel -0.8 0 -1; cam spin -7; wait 43; vel -34 0 2; wait 31; vel -1.3 0 -0.3; wait 37; release all; vel 1.0 0 0.6; cam spin 0; wait 291; cam yaw 56; cam spin -8; wait 39; vel 39 0 21; wait 24; vel 35 0 28; wait 12; mark boss; wait 22; vel 23 0 38; wait 57; vel -1 0 0; cam spin 15; wait 23; vel -9 0 34; wait 28; vel -1.2 0 -2; wait 90; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; boss; wait 40; hud on; mark warden; highlight warden 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "boss_telegraph",
+      "frozen_sha256": "412765dbea1951f9b048664b610417f0f8eaf791a1349feb2965d2e8a2c2531e"
     },
     {
       "key": "horde",
@@ -38,7 +67,14 @@
       "judge": "a crowd of 50+ enemies: density, threat readability, the player stays readable, crowd VFX and performance",
       "bar": "Deep Rock Galactic: Survivor",
       "areas": "src/combat horde, enemy LOD and crowd visuals",
-      "script": "calm on; seed 7; run 1; wait 90; pick 1; wait 110; kit auto on; god on; warp ahead 116; wait 15; hud off; spawn chaser 36 arrive; spawn lobber 7 arrive; spawn swarm_remnant 5 arrive; wait 38; spawn chaser 24 arrive; wait 47; spawn chaser 16 arrive; spawn swarm_remnant 3 arrive; wait 44; spawn chaser 10 arrive; wait 8; press haul; wait 5; mark horde; inspect enemies; press fire; press look_down 0.69; press back 0.85; wait 15; release back; release look_down; press left 0.85; wait 15; release left; inspect enemies; spawn chaser 9 arrive; press forward 0.85; wait 15; release forward; press left 0.85; wait 15; release left; inspect enemies; spawn chaser 11 arrive; press back 0.85; wait 15; release back; spawn swarm_remnant 2 arrive; press left 0.85; wait 15; release left; inspect enemies; press forward 0.85; wait 15; release forward; spawn chaser 9 arrive; press right 0.85; wait 15; release right; inspect enemies; press back 0.85; wait 15; release back; spawn lobber 3 arrive; press left 0.85; wait 15; release left; inspect enemies; press forward 0.85; wait 15; release forward; press right 0.85; wait 15; release right; inspect enemies; release all; mark end; assert finite; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage crown; wait 60; hud on; mark horde; highlight horde 1200; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "crowd_25",
+      "frozen_sha256": "1b5ae6d91f8853aad3d081f819e07423af0f40f114a19ad9dc31d142ab61cb09"
     },
     {
       "key": "ui",
@@ -46,7 +82,14 @@
       "judge": "title screen, run start, the upgrade card pick, HUD in play: clarity, juice, transitions, typography, icons over words",
       "bar": "Hades II; Astro Bot",
       "areas": "src/ui, HUD, kit and part cards, title and menus",
-      "script": "seed 7; run 1; wait 75; mark ui; wait 60; pick 1; wait 45; kit open; wait 75; pick 1; wait 60; press forward; wait 60; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 35; hud on; mark ui; highlight ui 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "card_choice",
+      "frozen_sha256": "fac21008b28912f99e93e4d19e3feed406e3fa2661f02293f9a7e0944c35bc77"
     },
     {
       "key": "dig",
@@ -54,7 +97,14 @@
       "judge": "an underground mine and sinkhole: rock strata, light in darkness, machinery, depth and verticality while moving",
       "bar": "Deep Rock Galactic; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 2 parks (pit, sinkhole), cave lighting and materials",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage pit; wait 150; kit auto on; mark dig; press forward 0.8; wait 30; press right 0.63; wait 22; press look_right 0.70; press look_down 0.65; wait 18; release right; release look_right; release look_down; wait 32; press look_left 0.64; wait 12; release look_left; wait 20; press boost; wait 14; press look_right 0.75; wait 25; release look_right; release boost; wait 39; press look_left 0.63; press look_up 0.57; wait 16; release look_left; release look_up; wait 42; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage pit; wait 60; hud on; mark dig; highlight dig 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "terrain_travel",
+      "frozen_sha256": "93115d6256160d6f80a21c7ecae2239bca8d0b41a2dceaf02df4bb16917ef586"
     },
     {
       "key": "highdraft",
@@ -62,7 +112,14 @@
       "judge": "sky and floating islands: distance, clouds, wind, verticality, launches between islands",
       "bar": "Astro Bot sky levels; Ratchet & Clank: Rift Apart",
       "areas": "src/world World 3 parks (islands, crown), sky, clouds and wind",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; stage islands; wait 150; kit auto on; press forward 0.8; wait 90; press look_right 0.35; wait 45; mark sky; wait 45; release look_right; wait 195; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage islands; wait 60; hud on; mark highdraft; highlight highdraft 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "terrain_travel",
+      "frozen_sha256": "04564c74660ae6c65fdf24af1b2a2e2097030abb0dc6fac4ceb979838f561452"
     },
     {
       "key": "pilot",
@@ -70,7 +127,14 @@
       "judge": "the character inside the rolling ball: appeal, poses and expressions that read at chase distance, idle and reaction animation",
       "bar": "Super Monkey Ball Banana Rumble; Astro Bot",
       "areas": "pilot models, rigs and reaction clips, ball shell around the pilot",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; cam cinema; cam distance 5; cam pitch -23; cam fov 46; cam lift -0.95; wait 10; kit auto on; mark pilot; wait 90; cam hero; press forward 0.6; wait 60; press jump; wait 8; release jump; wait 52; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark pilot; highlight pilot 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "pilot_motion",
+      "frozen_sha256": "2d6d976b541282591b6f3ba5fd566ab817fdac9f1d404d859a60eb2abbb55051"
     },
     {
       "key": "harpoon",
@@ -78,7 +142,14 @@
       "judge": "the harpoon line in play: the throw, the latch on an anchor or an enemy, the line tension and physicality, the reel-in pull or swing, readable anchor points",
       "bar": "Ratchet & Clank: Rift Apart; Marvel's Spider-Man 2",
       "areas": "src/movement/harpoon.gd, presentation harpoon and grapple rigs, winch and haul feedback, line VFX and sound cues",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; kit auto on; god on; wait 210; press fire; wait 4; release fire; press forward; wait 156; release forward; wait 311; warp -146 -684; cam orbit; cam yaw -42; cam pitch 13; cam distance 16.5; cam fov 62; cam lift 4.2; cam spin 5; mouse 0 -190; wait 3; hud off; mark harpoon; wait 26; press harpoon; press left; wait 12; release left; wait 17; press jump; wait 6; release jump; press winch; wait 15; cam lift 4.3; cam distance 16.6; wait 3; cam lift 4.5; cam distance 16.8; cam pitch 13.5; wait 3; cam lift 4.8; cam distance 17; cam pitch 14; wait 3; cam lift 5.2; cam distance 17.3; cam pitch 14.5; wait 3; cam lift 5.6; cam distance 17.7; cam pitch 15; wait 2; release winch; cam spin -6; cam lift 6; cam distance 18.1; cam pitch 15.5; wait 3; cam lift 6.4; cam distance 18.5; cam pitch 16; wait 3; cam lift 6.8; cam distance 18.9; cam pitch 16.5; wait 3; cam lift 7.2; cam distance 19.3; cam pitch 17; wait 3; cam lift 7.6; cam distance 19.6; cam pitch 17.5; wait 3; cam lift 8; cam distance 19.9; cam pitch 18; wait 3; press forward; cam lift 8.4; cam distance 20; wait 3; cam lift 8.7; wait 2; cam lift 8.85; wait 2; release harpoon; cam spin -13; wait 5; cam lift 8.6; wait 2; cam lift 8.3; wait 2; cam lift 7.9; wait 2; cam lift 7.4; wait 2; cam lift 6.9; wait 2; cam lift 6.4; wait 2; cam lift 5.9; wait 2; cam lift 5.5; wait 2; cam lift 5.2; wait 2; cam lift 5; wait 8; release all; wait 12; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark harpoon; highlight harpoon 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "latch_swing",
+      "frozen_sha256": "3d75d8378358ab8fcc11396476e2e6f75779e81b1764db689b704f0ba9f1eb56"
     },
     {
       "key": "enemies",
@@ -86,7 +157,14 @@
       "judge": "the enemy cast up close in play: silhouettes, materials, idle and walk cycles, attack anticipation and follow-through, personality, readable at gameplay distance",
       "bar": "Ratchet & Clank: Rift Apart; Astro Bot",
       "areas": "src/combat enemy models and kits, presentation enemy_gait, enemy_motion, enemy_clips, mecha_motion",
-      "script": "calm on; seed 7; run 1; wait 60; pick 1; wait 15; kit auto on; god on; hud off; warp -96 580; wait 414; hold fire 15; wait 360; warp -112 571; spawn plated_brute; warp -114 564.5; spawn lobber; warp -155 573.5; spawn chaser; warp -96 580; cam orbit; cam pitch -10; cam distance 10.2; cam fov 32; cam lift 1.2; cam yaw -135; cam spin 1.6; wait 9; hud off; mark enemies; wait 180; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark enemies; highlight enemies 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "enemy_pressure",
+      "frozen_sha256": "f7f6dcc371e86ca833e7c5b2c6318bbbb4d5bb0852e243393f799dd85e387419"
     },
     {
       "key": "camp",
@@ -94,7 +172,14 @@
       "judge": "the hub between runs while moving through it: layout, landmarks, characters and ambient life, activities and interactables, a sense of home",
       "bar": "Hades II; Astro Bot",
       "areas": "src/world camp_* scripts, camp props and characters, ambient life, camp menu hooks",
-      "script": "seed 7; wait 60; camp; wait 150; hud off; press back 0.55; press right 0.42; wait 46; release all; press forward 0.6; press left 0.3; wait 10; mark camp; wait 19; release all; press forward 0.33; press look_right 0.68; wait 24; press right 0.57; wait 36; release all; press forward 0.36; press right 0.13; wait 25; release all; press back 0.40; press right 0.10; wait 14; release all; press look_left 0.53; wait 36; release all; wait 26; mark end; inspect player; quit"
+      "script": "seed {seed}; wait 45; camp; wait 90; hud on; mark camp; highlight camp 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "camp_walk",
+      "frozen_sha256": "662853299fd61de8d6cf0f8caeb151d0ebda3e90fb8ee4ed7b3c361787148828"
     },
     {
       "key": "title",
@@ -102,7 +187,14 @@
       "judge": "the first seconds of the game: title screen, logo reveal, opening shot, menu composition and motion, the invitation to start",
       "bar": "Astro Bot; Hades II; Ratchet & Clank: Rift Apart",
       "areas": "presentation title_intros, title_stage, title_intro_player, opening, ui wordmark and title menus",
-      "script": "seed 7; mark title; wait 180; mark end; quit"
+      "script": "seed {seed}; wait 25; mark title; highlight title 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "title_focus",
+      "frozen_sha256": "f7e79978d7c752a4977e4c4b5383ed9df5ea15a58cb78c9c452a9688406e4d98"
     },
     {
       "key": "reward",
@@ -110,7 +202,14 @@
       "judge": "end-of-run and victory moments: the boss defeat payoff, the reward ceremony, the run summary, a sense of earned payoff",
       "bar": "Hades II; Astro Bot; Returnal",
       "areas": "presentation reward_ceremony, victory_lap, ui reward_view, results and summary screens, the victory flow",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; stage 2; wait 30; tune final_world 1; hud off; boss; vel 0 0 0; wait 125; boss 4; vel 16.45 35.8 35.33; cam high; cam yaw 60; cam pitch -16; cam distance 12.5; cam lift -0.75; cam spin -9; wait 54; mark reward; wait 180; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark reward; highlight reward 1350; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "reward_choice",
+      "frozen_sha256": "2f971d5087e7a46a264594e64ae6f626322375407e8fa83c57cc3a008769200e"
     },
     {
       "key": "builds",
@@ -118,7 +217,14 @@
       "judge": "build and skill interactions in play: elemental procs, synergy triggers, active gadgets, weapon/item VFX clarity, chain reactions, crafted hull gear and unmistakable power fantasy without obscuring the ball",
       "bar": "Hades II; Risk of Rain 2",
       "areas": "src/build item_effects, synergies, elements, element_field, crafted_ball_gear, accretion, maker_sets, relics; src/combat/actives/*, orbital_satellites, area_field, chain, flail, sticky, weapons, ultimate; src/presentation active_fx, weapon_rig_fx, panel_fx, special_rig, status_marks, charge_halo",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; give cross_split 2; give hairline_fracture 2; give spiral_wave 2; give echo_locator 2; give slag_rounds 2; give rivet_plating 2; give loose_trigger 2; give long_barrel 2; panel vent_louvre 2; panel splash_skirt 2; relic crater_heart; spawn chaser 6; spawn plated_brute 2; spawn lobber 2; mark builds; press forward 0.6; press fire; wait 30; press boost; wait 20; release boost; press jump; wait 8; release jump; press haul; wait 25; release haul; spawn chaser 5 arrive; spawn plated_brute 2 arrive; press ultimate; wait 35; release ultimate; press left 0.4; wait 62; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage crown; wait 60; hud on; mark builds; highlight builds 900; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "synergy_proc",
+      "frozen_sha256": "e47c8ce2e27275d67cc9bad16b123a37e5f4559cf32388d5373d4ca6668755bf"
     },
     {
       "key": "pilots_cast",
@@ -126,7 +232,14 @@
       "judge": "playable pilots beyond Sable (Tarn, Rivet, Kest, Tally, Cannon, Patch) in action: distinct species silhouettes and cockpit rigs, signature weapon/movement/line/ultimate visuals and physicality, unmistakable identity at chase distance",
       "bar": "Ratchet & Clank: Rift Apart; Astro Bot; Super Monkey Ball Banana Rumble",
       "areas": "src/combat rivet_kit, kest_kit, tarn_claw, tally_kit; src/presentation pilot_gear_kit, cosmetic_presentation, companion_body, ally_husk_look; non-Sable pilot models, rigs and ability VFX",
-      "script": "calm on; hud off; seed 7; pilot tarn; wait 90; pick 1; wait 30; kit auto on; god on; relic gutter_heart; relic rake_heart; spawn chaser 5; spawn plated_brute 2; cam hero; wait 10; mark pilots_cast; press forward 0.7; press fire; wait 40; press harpoon; wait 20; release harpoon; press jump; wait 10; release jump; press haul; wait 25; release haul; spawn chaser 5 arrive; spawn plated_brute 1 arrive; press ultimate; wait 35; release ultimate; press left 0.4; wait 50; release all; mark end; quit"
+      "script": "seed {seed}; pilot tarn; wait 75; pick 1; wait 25; hud on; mark pilots_cast; highlight pilots_cast 360; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "pilot_combat",
+      "frozen_sha256": "6cb9c24457b0844f03e187087974b4793e73b659ea468d2b75cb3af14aae23fe"
     },
     {
       "key": "creatures",
@@ -134,7 +247,14 @@
       "judge": "Dig, Highdraft and specialist enemies up close in play: silhouettes, materials, distinct movement and gait, readable attack tells and follow-through, personality and elite affixes at gameplay distance",
       "bar": "Deep Rock Galactic; Ratchet & Clank: Rift Apart; Astro Bot",
       "areas": "src/combat burrower, drill_crew, prop_crew, pit_jaw, splitter, splitter_pod, linker, deflector, winch_drone, lamp_swarm, line_cutter, kite_drone, anchor_crew, ballast_heavy, gap_net, mag_trapper, jolt_layer, hooker, ramp_flipper, boom_tender, foreman, dispatcher, elite_affixes, roster_dig, roster_highdraft, roster_specials",
-      "script": "calm on; seed 7; run 1; wait 60; pick 1; wait 15; kit auto on; god on; stage pit; wait 150; hud off; spawn drill_crew; spawn pit_jaw; spawn burrower 2; spawn splitter; cam orbit; cam pitch -15; cam distance 12; cam fov 38; cam lift 1.2; cam yaw -125; cam spin 2.5; wait 10; mark creatures; wait 180; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage pit; wait 60; hud on; mark creatures; highlight creatures 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "enemy_pressure",
+      "frozen_sha256": "a1d14abc88628c340a5be9ce6d0903dbfa9086b092ac8a1373f91c381a527be1"
     },
     {
       "key": "bosses",
@@ -142,7 +262,14 @@
       "judge": "colossal bosses (The Waking, The Mind) and stage Wardens in action: silhouette and monumental scale, readable multi-phase telegraphs and arena hazards, floor feedback, stagger/break drama and arena atmosphere",
       "bar": "Returnal; Armored Core VI; Ratchet & Clank: Rift Apart",
       "areas": "src/boss waking, waking_attacks, waking_dress, waking_floors, mind, mind_attacks, mind_dress; src/presentation arena_waking_dress, arena_mind_dress, warden_ring; src/combat warden, warden_kit, warden_look, warden_mind, warden_reactor, warden_swarm, miniboss, nemesis",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; stage sinkhole; wait 120; boss; wait 120; cam high; cam pitch -24; cam distance 20; cam lift 4.5; cam yaw -30; cam spin -10; wait 10; mark bosses; press forward 0.5; press fire; wait 60; release forward; press right 0.6; wait 60; release right; press left 0.6; wait 60; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage sinkhole; wait 60; boss; wait 40; hud on; mark bosses; highlight bosses 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "boss_telegraph",
+      "frozen_sha256": "7422d033f3754a096beb122f0ba0558c9956838480f5e617fb4dd67c9ad24762"
     },
     {
       "key": "pois",
@@ -150,15 +277,30 @@
       "judge": "points of interest, second parks (Flume, Sinkhole, Crown), vaults, shrines, trade pockets, destructibles and dynamic world events while rolling through them: landmark readability, interactive appeal, environmental storytelling and discovery payoff",
       "bar": "Risk of Rain 2; Ratchet & Clank: Rift Apart; Astro Bot",
       "areas": "src/world activities, activity_view, ambush_altar, bet_crate, cracked_cache, radio_cache, rescue_site, trade_pockets, sluice_valves, hold_relay, surge_course, surge_run, stake_devices, relay_stake, contraptions, destructibles, perch_points, ride_rail, event_director, event_view, terrain_event, events/*; src/presentation destructible_kit, site_markers, landmark_beam, work_machines, world_fx/*",
-      "script": "calm on; hud off; seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; stage flume; wait 150; warp landmark; cam cinema; cam pitch -16; cam lift 2.4; cam fov 58; cam distance 12; cam yaw -18; cam spin 3; wait 10; mark pois; press forward 0.6; wait 65; press right 0.35; wait 45; release right; press interact; wait 10; release interact; press left 0.35; wait 60; release all; mark end; quit"
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; stage flume; wait 60; hud on; mark pois; highlight pois 270; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "site_approach",
+      "frozen_sha256": "e4c0480df6d4fa3772def88c436b6754f0e411ea9028478a10fdee6d7e5ccd42"
     },
     {
       "key": "runarc",
-      "name": "In-run economy, shop, Overtime & synergies",
-      "judge": "in-run macro progression and risk-reward: Overtime bell/rings/pot/sluice-wheel clarity and escalation, Called Shot and Redline stakes, Moss's counter shopping flow, pricing and shelf readability, and compounding synergy payoff",
+      "name": "Hybrid economy, Overtime and salvage",
+      "judge": "How clearly a moving player can spot a station, weigh a salvage purchase or enter a reward gate, and see the payoff.",
       "bar": "Hades II; Risk of Rain 2",
-      "areas": "src/build shop, reward_gates, called_shot, synergies, jury_rig_synergies, maker_sets, relics, fabricators, odds_readout; src/world overtime; src/combat redline; src/ui shop_counter, shop_tile, workshop",
-      "script": "seed 7; run 1; wait 90; pick 1; wait 30; kit auto on; god on; tune overtime on; yard win; wait 600; yard look; wait 20; hud on; mark runarc; wait 20; yard ring; wait 35; yard ring; wait 35; shop open; wait 25; shop focus shelf 1; wait 15; shop buy; wait 25; shop focus shelf 2; wait 20; shop focus top 1; wait 20; mark end; quit"
+      "areas": "src/build/stations, reward_gates, src/world/overtime, activities and trade_pockets",
+      "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark runarc; highlight runarc 540; mark end; quit",
+      "seeds": [
+        7,
+        19,
+        31
+      ],
+      "highlight_metric": "station_trade",
+      "frozen_sha256": "acab6b85509a1bacf663440f87abb67ec2be620305d2499ad861fefdce57c34a"
     }
-  ]
+  ],
+  "manifest_sha256": "cb00f695ab33cd6f9668b40bb6b29a3af2ecd5d68937d126fad262fb0f4b15eb"
 }

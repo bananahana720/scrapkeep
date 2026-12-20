@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { findLane } from "./eyes.mjs";
 import {
   barPacks,
   checkPackSanity,
@@ -78,8 +80,14 @@ test("ship moves main to the judged commit and refuses a round that lost", () =>
     g("switch", "-q", "main");
     const roundDir = path.join(root, "rounds", "roll", "1");
     mkdirSync(roundDir, { recursive: true });
+    const lane = findLane("roll");
     const meta = {
       lane: "roll",
+      lane_sha256: lane.frozen_sha256,
+      manifest_sha256: lane.manifest_sha256,
+      seeds: lane.seeds,
+      git_sha: laneSha,
+      sanity: { ok: true },
       round: 1,
       branch: "lane",
       base: "main",
@@ -96,6 +104,15 @@ test("ship moves main to the judged commit and refuses a round that lost", () =>
     verdict(false);
     assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /lost/);
     verdict(true);
+    for (const field of ["lane_sha256", "manifest_sha256", "seeds", "git_sha"]) {
+      writeFileSync(
+        path.join(roundDir, "round.json"),
+        JSON.stringify({ ...meta, [field]: "changed" }),
+      );
+      assert.throws(() => shipRound({ lane: "roll", round: 1, root, repo: dir }), /invalid/);
+      assert.equal(g("rev-parse", "HEAD"), baseSha);
+    }
+    writeFileSync(path.join(roundDir, "round.json"), JSON.stringify(meta));
     const shipped = shipRound({ lane: "roll", round: 1, root, repo: dir });
     assert.deepEqual(shipped, { sha_main: laneSha, mode: "fast-forward" });
     const ledger = JSON.parse(readFileSync(path.join(root, "ledger.json"), "utf8"));
@@ -120,8 +137,14 @@ test("a ship that git refuses names git's reason and leaves main untouched", () 
     const mainSha = commit("b.txt", "main\n", "main moved");
     const roundDir = path.join(root, "rounds", "roll", "1");
     mkdirSync(roundDir, { recursive: true });
+    const lane = findLane("roll");
     const meta = {
       lane: "roll",
+      lane_sha256: lane.frozen_sha256,
+      manifest_sha256: lane.manifest_sha256,
+      seeds: lane.seeds,
+      git_sha: laneSha,
+      sanity: { ok: true },
       round: 1,
       branch: "lane",
       base: "main",
@@ -150,13 +173,46 @@ test("bar clips rotate by round so one shot cannot be tuned to", () => {
   assert.throws(() => pickBar([], 1), /no bar packs/);
 });
 
-test("only finished bar packs count, rounds number upward, and an unprepared round is reused", () => {
+test("bar packs require matching provenance and unmodified strips", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-bar-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, "refs", "roll");
+  const pack = path.join(dir, "r1");
+  mkdirSync(pack, { recursive: true });
+  writeFileSync(path.join(pack, "strip.png"), "original");
+  const row = {
+    game: "Ball",
+    source_url: "https://example.org/ball",
+    what_it_shows: "Banking",
+    why_bar: "Camera lead",
+    pack_dir: "r1",
+    verified_by_eye: true,
+    strip_sha256: createHash("sha256").update("original").digest("hex"),
+  };
+  const save = (entry) =>
+    writeFileSync(path.join(dir, "bar.json"), JSON.stringify({ lane: "roll", clips: [entry] }));
+  save(row);
+  assert.throws(() => barPacks("roll", root), /clip.mp4/);
+  writeFileSync(path.join(pack, "clip.mp4"), "clip");
+  assert.deepEqual(barPacks("roll", root), [pack]);
+  for (const field of Object.keys(row)) {
+    save({ ...row, [field]: " " });
+    assert.throws(() => barPacks("roll", root));
+  }
+  save(row);
+  writeFileSync(path.join(pack, "strip.png"), "changed");
+  assert.throws(() => barPacks("roll", root), /strip.png/);
+  mkdirSync(path.join(dir, "r2"));
+  assert.throws(() => barPacks("roll", root), /incomplete/);
+});
+
+test("unfinished bars fail, rounds number upward, and an unprepared round is reused", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-round-"));
   try {
     for (const d of ["r1", "r2", "_work"])
       mkdirSync(path.join(root, "refs", "roll", d), { recursive: true });
     writeFileSync(path.join(root, "refs", "roll", "r1", "strip.png"), "x");
-    assert.deepEqual(barPacks("roll", root), [path.join(root, "refs", "roll", "r1")]);
+    assert.throws(() => barPacks("roll", root), /bar.json/);
     assert.equal(nextRound("roll", root), 1);
     const prepared = (n) => {
       mkdirSync(path.join(root, "rounds", "roll", n), { recursive: true });
@@ -438,7 +494,7 @@ test("filmPair films both uncached clips under a single shared-lock hold and ski
     assert.equal(lockedCalls, 1);
     assert.deepEqual(singleCalls, []);
     mkdirSync(o1, { recursive: true });
-    writeFileSync(path.join(o1, "strip.png"), "cached");
+    writeFileSync(path.join(o1, "capture.json"), "cached");
     filmPair("roll", "newsha", "oldsha", root, root, {
       filmKey: key,
       withTree: () => assert.fail("should not use pair path when base is cached"),
@@ -451,7 +507,7 @@ test("filmPair films both uncached clips under a single shared-lock hold and ski
     assert.equal(lockedCalls, 1);
     assert.deepEqual(singleCalls, ["newsha"]);
     mkdirSync(n1, { recursive: true });
-    writeFileSync(path.join(n1, "strip.png"), "cached");
+    writeFileSync(path.join(n1, "capture.json"), "cached");
     const [n3, o3] = filmPair("roll", "newsha", "oldsha", root, root, {
       filmKey: key,
       withTree: () => assert.fail("should not lock when both clips are cached"),
@@ -474,11 +530,23 @@ test("checkPackSanity flags missing files, identical pack2 videos, and dark fram
         writeFileSync(path.join(dir, pack, rel), "ok");
       }
     }
-    const pass = checkPackSanity(dir, {
+    const lit = {
       exec: (_cmd, args) =>
         args.includes("-lavfi")
           ? { status: 0, stderr: "SSIM Y:0.97 U:0.98 V:0.98 All:0.9785 (16.6)" }
           : { status: 0, stderr: "lavfi.signalstats.YAVG=94.2\nlavfi.signalstats.YAVG=112.0\n" },
+    };
+    for (const fault of ["has_audio_stream", "non_silent"]) {
+      const bad = checkPackSanity(dir, {
+        ...lit,
+        probeAudio: () => ({ has_audio_stream: true, non_silent: true, [fault]: false }),
+      });
+      assert.equal(bad.ok, false);
+      assert.ok(bad.issues.includes("invalid_audio:X"));
+    }
+    const pass = checkPackSanity(dir, {
+      ...lit,
+      probeAudio: () => ({ has_audio_stream: true, non_silent: true }),
     });
     assert.equal(pass.ok, true);
     assert.equal(pass.pack2_ssim, 0.9785);

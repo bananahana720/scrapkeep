@@ -13,7 +13,8 @@ npm run worktree:deps                                  # link node_modules in a 
 npm run sketch:lint                                    # GDScript lint, layer & word checks
 npm run sketch:fast -- --base main --shuffle           # diff-scoped Godot tests + lint + docs
 npm run dev:console -- recipe combat-visual-check      # drawn combat/HUD/FlashGuard visual check
-npm run gauntlet:eyes                                  # rendered visual gauntlet
+npm run gauntlet:eyes                                  # verify lane hashes, reference packs and three headless runs
+npm run gauntlet:eyes -- lane roll --out artifacts/local/roll  # film the best six seconds with audio
 npm run sketch:ui-audit                                # UI/playtest findings ledger check
 npm run check:docs                                     # markdown links, agents, and handoff checks
 npm run check:project                                  # metadata, links & Node arch checks

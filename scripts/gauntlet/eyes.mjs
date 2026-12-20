@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
@@ -17,6 +17,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { honestFlags, loadLanes, selectHighlight, verifyBarProvenance } from "./gate.mjs";
+export { loadLanes, verifyBarProvenance };
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FRAME = { width: 1280, height: 720, fps: 30 };
@@ -475,14 +478,134 @@ export function captureArgs({
   return args;
 }
 
+export function measureAudio(file) {
+  const info = JSON.parse(
+    run("ffprobe", [
+      "-v",
+      "error",
+      "-select_streams",
+      "a:0",
+      "-show_entries",
+      "stream=sample_rate,channels,duration",
+      "-of",
+      "json",
+      file,
+    ]),
+  );
+  const stream = info.streams[0];
+  if (!stream) throw new Error(`missing audio stream: ${file}`);
+  const result = spawnSync(
+    "ffmpeg",
+    ["-nostats", "-i", file, "-vn", "-af", "volumedetect", "-f", "null", "-"],
+    { encoding: "utf8" },
+  );
+  const mean_volume_db = Number(result.stderr?.match(/mean_volume: ([-.\d]+) dB/)?.[1]);
+  const max_volume_db = Number(result.stderr?.match(/max_volume: ([-.\d]+) dB/)?.[1]);
+  const duration_s = Number(stream.duration);
+  // quirk: volumedetect reports digital zero at the signed 16-bit floor (-91 dB).
+  if (
+    result.status !== 0 ||
+    !Number.isFinite(mean_volume_db) ||
+    !(max_volume_db > -90) ||
+    !(duration_s > 0) ||
+    !(stream.sample_rate > 0) ||
+    !(stream.channels > 0)
+  )
+    throw new Error(`silent or unreadable audio: ${file}`);
+  return {
+    has_audio_stream: true,
+    sample_rate: Number(stream.sample_rate),
+    channels: stream.channels,
+    duration_s,
+    mean_volume_db,
+    max_volume_db,
+    non_silent: true,
+  };
+}
+
+function sampleOf(payload, lane, seed) {
+  const window = markWindow(payload.receipt);
+  const steps = payload.receipt?.steps ?? [];
+  const sample = steps.find((step) => step.data?.samples)?.data;
+  if (
+    payload.ok !== true ||
+    payload.receipt?.ok !== true ||
+    steps.some((step) => step.ok !== true) ||
+    !sample ||
+    sample.seed !== seed ||
+    window.label !== lane.key ||
+    sample.start !== window.start ||
+    sample.start + sample.samples.length !== window.end ||
+    steps.map((step) => step.cmd).join("; ") !== lane.script.replace("{seed}", seed) ||
+    steps.at(-3).cmd !== `highlight ${lane.key} ${sample.samples.length}`
+  )
+    throw new Error(`invalid ${lane.key} seed ${seed} receipt: ${JSON.stringify(payload.issues)}`);
+  honestFlags(sample.flags);
+  return sample;
+}
+
+export function finishCapture(lane, out, payloads, { git_sha, git_dirty, keepRaw }) {
+  if (
+    payloads.some(
+      (p) =>
+        p.mode !== "drawn" ||
+        p.receipt?.headless !== false ||
+        !p.receipt.steps.some((step) => step.data?.movie === true),
+    )
+  )
+    throw new Error("drawn movie receipt required");
+  const runs = payloads.map((payload, i) => sampleOf(payload, lane, lane.seeds[i]));
+  const selection = selectHighlight(lane, runs);
+  const { best_seed, window_start_frame: start, window_end_frame: end } = selection;
+  const winner = runs.find((r) => r.seed === best_seed);
+  const selected = winner.samples.slice(start - winner.start, end - winner.start);
+  const clip = path.join(out, "clip.mp4");
+  const raw = (seed) => path.join(out, `seed-${seed}`, "raw.avi");
+  normalizeClip(raw(best_seed), clip, { start, end, fps: FRAME.fps });
+  const audio = {
+    ...measureAudio(clip),
+    cues_played: selected.reduce((total, r) => total + r.cues, 0),
+    active_bus_frames: selected.reduce((total, r) => total + r.audible, 0),
+  };
+  if (
+    !Number.isInteger(audio.cues_played) ||
+    !Number.isInteger(audio.active_bus_frames) ||
+    audio.cues_played + audio.active_bus_frames <= 0 ||
+    Math.abs(audio.duration_s - (end - start) / FRAME.fps) > 0.05
+  )
+    throw new Error("invalid runtime audio telemetry or truncated stream");
+  const meta = buildSheets(clip, out);
+  if (meta.duration !== (end - start) / FRAME.fps) throw new Error("truncated movie");
+  const record = {
+    ok: true,
+    lane: lane.key,
+    lane_sha256: lane.frozen_sha256,
+    manifest_sha256: lane.manifest_sha256,
+    git_sha,
+    git_dirty,
+    clip_sha256: createHash("sha256").update(readFileSync(clip)).digest("hex"),
+    seeds: lane.seeds,
+    highlight_metric: lane.highlight_metric,
+    ...selection,
+    pilot: winner.pilot,
+    run_seed: winner.run_seed,
+    honest_flags: honestFlags(winner.flags),
+    duration: meta.duration,
+    audio,
+  };
+  for (const [name, data] of [
+    ["audio", audio],
+    ["capture", record],
+  ])
+    writeFileSync(path.join(out, name + ".json"), JSON.stringify(data, null, 2) + "\n");
+  if (!keepRaw) for (const seed of lane.seeds) rmSync(raw(seed));
+  return record;
+}
+
 export function capture({
-  script,
+  lane: key,
   out,
   ref = null,
-  seed = null,
-  table = null,
-  size = null,
-  fps = FRAME.fps,
   timeoutMs = null,
   keepRaw = false,
   root = REPO_ROOT,
@@ -493,47 +616,71 @@ export function capture({
   queueDir = undefined,
   yieldOnActiveRead = false,
 }) {
-  if (!script) throw new Error("capture needs --script <file|commands>");
+  const lane = findLane(key);
   if (!out) throw new Error("capture needs --out <dir>");
-  const absOut = path.resolve(out);
-  mkdirSync(absOut, { recursive: true });
-  const scriptArg = existsSync(script) ? `@${path.resolve(script)}` : script;
-  const started = Date.now();
-  const res = runFilm(
-    process.execPath,
-    captureArgs({ script: scriptArg, out: absOut, ref, seed, table, size, fps, timeoutMs, root }),
-    { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
-    { lock: perfLock, ahead, slots, slotLock, queueDir, yieldOnActiveRead },
-  );
-  let payload = null;
-  try {
-    payload = JSON.parse(res.stdout);
-  } catch {
-    payload = null;
-  }
-  const raw = path.join(absOut, "raw.avi");
-  if (!payload || !existsSync(raw)) {
-    const why = `${res.stderr ?? ""}${res.stdout ?? ""}`.trim().split("\n").slice(-12).join("\n");
-    throw new Error(`capture failed before any video was written:\n${why}`);
-  }
-  const window = markWindow(payload.receipt);
-  normalizeClip(raw, path.join(absOut, "clip.mp4"), { start: window.start, end: window.end, fps });
-  const meta = buildSheets(path.join(absOut, "clip.mp4"), absOut);
-  if (!keepRaw) rmSync(raw, { force: true });
-  const record = {
-    ok: Boolean(payload.ok),
-    ref: payload.ref ?? ref ?? "working tree",
-    sha: payload.sha ?? null,
-    window,
-    duration: meta.duration,
-    steps_failed: (payload.receipt?.steps ?? [])
-      .filter((s) => s && s.ok === false)
-      .map((s) => s.cmd),
-    issues: payload.issues ?? [],
-    ms: Date.now() - started,
+  const dir = path.resolve(out);
+  rmSync(path.join(dir, "capture.json"), { force: true });
+  const sha = run("git", ["-C", root, "rev-parse", `${ref ?? "HEAD"}^{commit}`]).trim();
+  const git_dirty =
+    !ref &&
+    Boolean(
+      run("git", [
+        "-C",
+        root,
+        "status",
+        "--porcelain",
+        "--",
+        "sketches/core-loop",
+        "scripts/gauntlet",
+        "scripts/dev-console.mjs",
+      ]).trim(),
+    );
+  const payloads = lane.seeds.map((seed) => {
+    const dest = path.join(dir, `seed-${seed}`);
+    mkdirSync(dest, { recursive: true });
+    const args = captureArgs({
+      script: lane.script.replace("{seed}", seed),
+      out: dest,
+      ref: ref ? sha : null,
+      seed,
+      timeoutMs,
+      root,
+    });
+    const res = runFilm(
+      process.execPath,
+      args,
+      { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 },
+      { lock: perfLock, ahead, slots, slotLock, queueDir, yieldOnActiveRead },
+    );
+    if (res.error) throw res.error;
+    if (res.status !== 0)
+      throw new Error(`seed ${seed} failed: ${res.stderr || res.stdout.slice(0, 1000)}`);
+    return JSON.parse(res.stdout);
+  });
+  return finishCapture(lane, dir, payloads, { git_sha: sha, git_dirty, keepRaw });
+}
+
+function verify() {
+  const lanes = loadLanes();
+  const packs = lanes.flatMap((l) => verifyBarProvenance(l.key));
+  const lane = findLane("roll", lanes);
+  const runs = lane.seeds.map((seed) => {
+    const args = [
+      path.join(REPO_ROOT, "scripts", "dev-console.mjs"),
+      "run",
+      lane.script.replace("{seed}", seed),
+      "--seed",
+      String(seed),
+      "--json",
+    ];
+    return sampleOf(JSON.parse(run(process.execPath, args)), lane, seed);
+  });
+  return {
+    lanes: lanes.length,
+    verified_bars: lanes.length,
+    packs: packs.length,
+    headless_smoke: selectHighlight(lane, runs),
   };
-  writeFileSync(path.join(absOut, "capture.json"), JSON.stringify(record, null, 2) + "\n");
-  return record;
 }
 
 function copyPack(src, dest) {
@@ -610,22 +757,6 @@ export function unseal({ key, pick }) {
   return { pick: want, winner, winner_dir: sealed[winner], loser: winner === "a" ? "b" : "a" };
 }
 
-export function loadLanes(file = path.join(REPO_ROOT, "scripts", "gauntlet", "lanes.json")) {
-  const lanes = JSON.parse(readFileSync(file, "utf8")).lanes ?? [];
-  for (const lane of lanes) {
-    if (!/\bmark (?!end\b)\w+/.test(lane.script) || !/\bmark end\b/.test(lane.script)) {
-      throw new Error(`lane ${lane.key} must mark a start and an end`);
-    }
-    if (!/;\s*quit\s*$/.test(lane.script)) throw new Error(`lane ${lane.key} must end with quit`);
-    if (/(^|;)\s*time\b/.test(lane.script)) {
-      throw new Error(
-        `lane ${lane.key} must film at real speed, like its bar: drop its time command`,
-      );
-    }
-  }
-  return lanes;
-}
-
 export function findLane(key, lanes = loadLanes()) {
   const lane = lanes.find((l) => l.key === key);
   if (!lane) throw new Error(`unknown lane "${key}"; lanes: ${lanes.map((l) => l.key).join(", ")}`);
@@ -645,18 +776,19 @@ export function parseArgs(argv) {
       flags[arg.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = rest[++i];
     } else positionals.push(arg);
   }
-  return { command: command ?? "help", flags, positionals };
+  return { command: command ?? "verify", flags, positionals };
 }
 
 const HELP = `Usage: node scripts/gauntlet/eyes.mjs <command> [options]
 
+  verify (default)
+      Verify all frozen lanes and reference packs, then run a headless multi-seed roll.
   lane <key> --out <dir> [--ref <git-ref>]
-      Film one gauntlet lane with its fixed script from scripts/gauntlet/lanes.json.
+      Sample all seeds and cut the highest scoring six seconds with measured audio.
   lanes
       List the lanes, what each is judged on, and its bar.
-  capture --script <file|"cmds"> --out <dir> [--ref <git-ref>] [--seed n] [--table t] [--keep-raw]
-      Film the game offscreen. The clip runs from the first "mark <label>" to "mark end".
-      Writes clip.mp4, strip.png, sheet.png, frames/f1..f6.png, meta.json, capture.json.
+  capture <key> --out <dir> [--ref <git-ref>] [--keep-raw]
+      Alias for lane. Only frozen lanes can produce gauntlet captures.
   cut <video> --out <dir> [--start s] [--end s]
       Normalize any footage (reference clips) to the same 1280x720 30 fps frame and sheets.
   sheets <clip.mp4> --out <dir>
@@ -683,37 +815,21 @@ export function main(argv = process.argv.slice(2)) {
   const { command, flags, positionals } = parseArgs(argv);
   const num = (v) => (v === undefined ? null : Number(v));
   let result;
-  if (command === "lane") {
-    const lane = findLane(positionals[0]);
-    if (!flags.out) throw new Error("lane <key> --out <dir>");
+  if (command === "verify") {
+    result = verify();
+  } else if (command === "lane" || command === "capture") {
+    if (flags.script || flags.seed || flags.table)
+      throw new Error("capture requires a frozen lane");
     result = capture({
-      script: lane.script,
+      lane: positionals[0],
       out: flags.out,
-      ref: flags.ref ?? null,
-      seed: 7,
+      ref: flags.ref,
       timeoutMs: num(flags.timeout),
       keepRaw: Boolean(flags.keepRaw),
       perfLock: flags.noPerfLock ? null : PERF_LOCK,
     });
-    result.lane = lane.key;
-    writeFileSync(
-      path.join(path.resolve(flags.out), "capture.json"),
-      JSON.stringify(result, null, 2) + "\n",
-    );
   } else if (command === "lanes") {
-    result = loadLanes().map((l) => ({ key: l.key, name: l.name, judge: l.judge, bar: l.bar }));
-  } else if (command === "capture") {
-    result = capture({
-      script: flags.script,
-      out: flags.out,
-      ref: flags.ref ?? null,
-      seed: flags.seed ?? null,
-      table: flags.table ?? null,
-      size: flags.size ?? null,
-      timeoutMs: num(flags.timeout),
-      keepRaw: Boolean(flags.keepRaw),
-      perfLock: flags.noPerfLock ? null : PERF_LOCK,
-    });
+    result = loadLanes();
   } else if (command === "cut") {
     if (!positionals[0] || !flags.out) throw new Error("cut <video> --out <dir>");
     mkdirSync(path.resolve(flags.out), { recursive: true });
@@ -732,7 +848,7 @@ export function main(argv = process.argv.slice(2)) {
     result = unseal({ key: flags.key, pick: flags.pick });
   } else {
     console.log(HELP);
-    return command === "help" ? 0 : 2;
+    return ["help", "--help"].includes(command) ? 0 : 2;
   }
   console.log(JSON.stringify(result, null, 2));
   return 0;
