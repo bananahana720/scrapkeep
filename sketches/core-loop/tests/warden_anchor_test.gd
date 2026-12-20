@@ -19,7 +19,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 # chunk. The moving mounting is a test driver through the per-kind hook (KF2 to KF4 supply
 # the real ones). The mind under the island drops the line 1.2 s after the pulse
 # (wardens/mind.md section 10, call 1). Wardens opt in as anchors (spec "harpoon_anchor": true; the
-# test sets it), so the authored boss arenas field none, and a park spec's mount_driver and
+# test sets it), while the colossal bosses use their own weak parts. A park spec's mount_driver and
 # hardpoint_offsets arrive as JSON without erroring.
 
 # Stage, kind, and how high the mounting hangs the body (the headframe's hive and the
@@ -265,20 +265,21 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# The authored boss arenas (stub_boss.gd and its Mind) spawn warden.gd without opting in, so
-# their fights field no anchor (wardens/mind.md:5: the Mind boss stays authored).
+# Park anchors can remain in the scene tree while the boss fight is live.
 func _boss_arenas() -> void:
 	for world in [2, 3]:
 		await _new_game()
 		Harness.boot(_game)
-		Harness.enter_world(_game, world)
+		_game.flow.enter_stage(_game.ctx.stages.last_of(world), Vector3.ZERO, false)
+		var park_anchors := get_nodes_in_group(ANCHOR_GROUP)
+		_game.flow.enter_boss(Vector3.ZERO)
 		await _frames(2)
 		var mod = Harness.module(_game, world)
 		var fielded: bool = mod != null and "warden" in mod and is_instance_valid(mod.warden)
-		var anchors := get_nodes_in_group(ANCHOR_GROUP).size()
-		_report("world %d's boss arena fields no harpoon anchor" % world, fielded and anchors == 0
-				and mod.warden.get("harpoon_anchor") != true,
-			"arena Warden %s, %d nodes in %s" % [fielded, anchors, ANCHOR_GROUP])
+		var added := get_nodes_in_group(ANCHOR_GROUP).filter(func(node): return node not in park_anchors)
+		_report("world %d's boss arena fields no harpoon anchor" % world, fielded and added.is_empty()
+				and not mod.warden.is_in_group(ANCHOR_GROUP) and not mod.warden.harpoon_anchor,
+			"arena Warden %s, existing anchors %d, added %s" % [fielded, park_anchors.size(), added])
 		_game.free()
 		_game = null
 		await _frames(2)
