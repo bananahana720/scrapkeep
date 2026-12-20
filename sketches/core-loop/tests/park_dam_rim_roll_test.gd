@@ -102,13 +102,13 @@ func _run() -> void:
 				(bank.end - shelf).dot(downhill) > 14.0 and bank.snaps == 0, str(bank))
 	for corner: Array in CORNERS:
 		await _corner(corner)
-	_check_dock()
+	_check_gate_slots()
 	game.free()
 	quit(t.verdict())
 
 
-# Bonus gates and the workshop cradle widen the landing beyond the beacon line.
-func _check_dock() -> void:
+# Bonus gates widen the landing beyond the beacon line.
+func _check_gate_slots() -> void:
 	var terrain = game.ctx.terrain
 	var map = terrain.map()
 	var centre: Vector2 = map.gate_slots[1].at
@@ -117,9 +117,6 @@ func _check_dock() -> void:
 		var offers: Array = game.build.gates.open(parts.slice(0, count), Vector3(0, 0, 500), Vector3.BACK)
 		t.check("%d gates fit the dam row" % count, offers.size() == count and offers.all(
 				func(offer): return is_equal_approx(offer.at.z, centre.y)))
-		t.check("the workshop can dock beside %d gates" % count, game.world.bay.dock(
-				offers, terrain.height, game.get_world_3d().direct_space_state, map))
-		game.world.bay.undock()
 		game.build.gates.close()
 
 

@@ -25,7 +25,7 @@ const T := preload("res://tests/support/t.gd")
 
 const STATIONS := [
 	{"id": "lockers", "key": KEY_C, "label": "Customize"},
-	{"id": "moss", "key": KEY_M, "label": "Companion"},
+	{"id": "spil9", "key": KEY_M, "label": "SPIL-9 bench"},
 	{"id": "jukebox", "key": KEY_J, "label": "Jukebox"},
 	{"id": "settings", "key": KEY_S, "label": "Settings"},
 	{"id": "radio", "key": KEY_R, "label": "Radio"},
@@ -71,7 +71,7 @@ func _open(id: String) -> bool:
 	match id:
 		"lockers":
 			return _screens.camp_page().customize.visible
-		"moss":
+		"spil9":
 			return _game.get_node("Workshop").companion_panel.is_open()
 		"jukebox":
 			return _screens.jukebox_open()
@@ -88,7 +88,7 @@ func _close(id: String) -> void:
 	match id:
 		"lockers":
 			_screens.camp_page().customize.close()
-		"moss":
+		"spil9":
 			_game.get_node("Workshop").companion_panel.close()
 		"jukebox":
 			_game.screen_key(KEY_J)
@@ -158,7 +158,7 @@ func _run() -> void:
 	_t.eq("the hub adds no WorldEnvironment", _count_environments(_game), environments)
 	var pieces := ["camp_plaza", "camp_launch_gate", "camp_lockers", "camp_moss_stall", "camp_trophy_wall", "camp_settings_console",
 		"camp_skee_lane", "camp_pet_pen", "camp_pet", "camp_trial_track", "camp_trial_arch", "camp_sandbox_yard", "camp_call_box",
-		"camp_shortcut", "camp_lamp_post", "camp_fence", "moss_jukebox", "moss_hover_barge", "cottonwood"]
+		"camp_shortcut", "camp_lamp_post", "camp_fence", "moss_jukebox", "spil9", "cottonwood"]
 	var missing := []
 	for id in pieces:
 		if _hub.piece(id) == null:
@@ -342,7 +342,7 @@ func _run() -> void:
 
 	# No title hotkey leaks through a page opened over the walk, and pad B boosts instead of leaving.
 	var leak_pages := [
-		{"id": "lockers", "key": KEY_C}, {"id": "moss", "key": KEY_M}, {"id": "jukebox", "key": KEY_J},
+		{"id": "lockers", "key": KEY_C}, {"id": "spil9", "key": KEY_M}, {"id": "jukebox", "key": KEY_J},
 		{"id": "settings", "key": KEY_S}, {"id": "radio", "key": KEY_R}, {"id": "achieve", "key": KEY_A},
 		{"id": "sandbox_call_box", "key": KEY_E}, {"id": "scrapbook", "key": KEY_B},
 	]

@@ -173,29 +173,20 @@ func _l6() -> void:
 	_game.flow.choose_class(1)
 	for i in 10:
 		await physics_frame
-	var shop = _game.ctx.build.shop
 	var profile = _game.ctx.profile
 	_t.check("L6 the Game's profile is under test storage", profile.path.begins_with(_game.storage_dir), profile.path)
-	var plain: Dictionary = shop.enter()
-	_t.eq("L6 no leaves: the greeting is unchanged", plain["line_id"], "moss.remember.first_visit")
-	_t.eq("L6 no leaves: nothing returned", shop.leaves_this_visit, [])
-	shop.leave()
+	_game.world.activities.finish_build()
+	var site: Vector3 = _game.world.activities.sites[0].global_position
 	profile.settle("ledger.found.1")
-	var first: Dictionary = shop.enter()
-	_t.eq("L6 Moss takes leaf one", first["line_id"], "moss.ledger.1")
-	_t.eq("L6 leaf one this visit", shop.leaves_this_visit, [1])
-	_t.check("L6 the ledger line has text", first["text"] != "", first["text"])
-	shop.leave()
-	var again: Dictionary = shop.enter()
-	_t.check("L6 the next visit has no ledger line", not String(again["line_id"]).begins_with("moss.ledger."), again["line_id"])
-	shop.leave()
+	_game.player.reset_to(site + Vector3.UP)
+	_game.build.economy.step()
+	_t.eq("L6 contact returns a held leaf", _game.progress.leaves_returned(), 1)
 	profile.settle("ledger.found.2")
 	profile.settle("ledger.found.3")
-	var last: Dictionary = shop.enter()
-	_t.eq("L6 Moss takes the last two", last["line_id"], "moss.ledger.3")
-	_t.eq("L6 leaves two and three this visit", shop.leaves_this_visit, [2, 3])
-	_t.check("L6 tally unlocked through the shop", profile.has_pilot("tally"), "ctx.profile")
-	shop.leave()
+	_game.events.boss_defeated.emit()
+	await process_frame
+	_t.eq("L6 connected terminal returns boss leaves", _game.progress.leaves_returned(), 3)
+	_t.check("L6 tally unlocked", profile.has_pilot("tally"), "ctx.profile")
 
 
 func _l7() -> void:
@@ -203,4 +194,3 @@ func _l7() -> void:
 	var problems: Array = Achievements.validate(Achievements.ROWS, Achievements.bus_signals(), pilots, Cosmetics.ids())
 	_t.eq("L7 the table validates", problems, [])
 	_t.eq("L7 ledger_balanced rewards tally", Achievements.row("ledger_balanced").get("reward"), {"pilot": "tally"})
-

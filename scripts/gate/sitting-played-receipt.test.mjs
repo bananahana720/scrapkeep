@@ -31,18 +31,18 @@ test("six loops fired and the control caught: a passing receipt that the done ta
   const r = buildReceipt(log(), HEAD);
   assert.equal(r.pass, true);
   assert.equal(r.plant_caught, true);
-  assert.match(r.measured, /^6 of 6 loops fired/);
+  assert.match(r.measured, /^5 of 5 loops fired/);
   assert.deepEqual(receiptRow(row, r, HEAD), { measured: r.measured, pass: true });
 });
 
 test("a loop that never fired fails the receipt and names it", () => {
-  const base = { ...allOn, carry_core: false, moss_scale: false };
+  const base = { ...allOn, carry_core: false };
   const r = buildReceipt(
     log({ fired: base, controls: [off("heat", base), off("called_shot", base)] }),
     HEAD,
   );
   assert.equal(r.pass, false);
-  assert.match(r.measured, /4 of 6 loops fired; not fired: moss_scale, carry_core/);
+  assert.match(r.measured, /4 of 5 loops fired; not fired: carry_core/);
   assert.equal(receiptRow(row, r, HEAD).pass, false);
 });
 

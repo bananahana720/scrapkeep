@@ -101,6 +101,8 @@ var run_seed_override = null
 var route_seed := 0
 var world := 0
 var cogs := 0
+var earned_cogs := 0
+var spent_cogs := 0
 var companion := {}
 var start_pick := {}
 var run_tier := 0:
@@ -204,6 +206,8 @@ func begin(chosen_class: Resource) -> void:
 	run_seed = hash(["route", route_seed]) if route_seed > 0 and run_seed_override == null else hash(run_id)
 	world = 0
 	cogs = 0
+	earned_cogs = 0
+	spent_cogs = 0
 	start_pick = {}
 	run_tier = 0
 	event_core_grants = 0
@@ -502,12 +506,20 @@ func add_cogs(amount: int) -> void:
 	if amount <= 0 or not alive():
 		return
 	cogs += amount
+	earned_cogs += amount
+
+
+func _restore_cogs(record: Dictionary) -> void:
+	cogs = int(record.get("cogs", 0))
+	spent_cogs = int(record.get("spent_cogs", 0))
+	earned_cogs = int(record.get("earned_cogs", cogs + spent_cogs))
 
 
 func spend_cogs(amount: int) -> bool:
 	if amount < 0 or cogs < amount:
 		return false
 	cogs -= amount
+	spent_cogs += amount
 	return true
 
 
@@ -1087,6 +1099,8 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"max_hp": max_hp,
 		"hp": hp,
 		"scrap": scrap,
+		"earned_cogs": earned_cogs,
+		"spent_cogs": spent_cogs,
 		"cogs": cogs,
 		"mass": mass,
 		"heft_class": _heft_class,
@@ -1164,7 +1178,7 @@ func restore() -> void:
 	max_hp = _snapshot["max_hp"]
 	hp = _snapshot["hp"]
 	scrap = _snapshot["scrap"]
-	cogs = int(_snapshot.get("cogs", 0))
+	_restore_cogs(_snapshot)
 	mass = _snapshot["mass"]
 	bonus_cores = _snapshot["bonus_cores"]
 	if carried_core > int(_snapshot.get("carried_core", 0)):
@@ -1247,7 +1261,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1297,6 +1311,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"tree_late_skipped": tree_late_skipped,
 		"death_save_spent": death_save_spent,
 		"retries_spent": spent,
+		"earned_cogs": earned_cogs,
+		"spent_cogs": spent_cogs,
 		"cogs": cogs,
 		"companion": companion.duplicate(true),
 		"settled": Array(settled),
@@ -1565,7 +1581,7 @@ func from_entrance_doc(doc) -> bool:
 	retries_spent = {}
 	for w in doc["retries_spent"]:
 		retries_spent[int(str(w))] = int(doc["retries_spent"][w])
-	cogs = int(doc.get("cogs", 0))
+	_restore_cogs(doc)
 	companion = Companion.sanitize(doc["companion"])[0] if doc.has("companion") else {}
 	carried_core = int(doc.get("carried_core", 0))
 	core_seat = String(doc.get("core_seat", ""))

@@ -5,7 +5,6 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
-const Workshop := preload("res://src/ui/workshop.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const PauseMenu := preload("res://src/ui/pause_menu.gd")
@@ -121,10 +120,6 @@ func _run() -> void:
 	_t.eq("Oct 18 radio veto kept: pad_dd stays on racked active, radio next stays key_period",
 		[Glyphs.of("active"), MechanicsDiagram.radio_key("cl_radio_next")], ["pad_dd", "key_period"])
 
-	var talk := Workshop.TalkButton.new()
-	_t.check("Workshop TalkButton draws Y on pad", Array(talk.drawn_words()).has("Y"), str(talk.drawn_words()))
-	_t.check("planted KBM TalkButton trap is false on pad", not Array(talk.drawn_words()).has("T"), str(talk.drawn_words()))
-	talk.free()
 	_t.check("FieldNotes TabStrip hides keyboard Q/E on pad", not Array(_game.notes.get("_tabs").drawn_words()).has("Q") and not Array(_game.notes.get("_tabs").drawn_words()).has("E"), str(_game.notes.get("_tabs").drawn_words()))
 
 	_restore_actions()

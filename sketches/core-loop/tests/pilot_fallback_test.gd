@@ -139,14 +139,6 @@ func _run() -> void:
 	_t.check("reward taken", _chosen != "" and _game.run.parts.has(_chosen) and flow.state_name() == "launch",
 		"took %s, parts %s, state %s" % [_chosen, _game.run.parts, flow.state_name()])
 
-	# The workshop: the barge's counter opens for the probe.
-	var shop = _game.build.shop
-	shop.enter()
-	_game.run.scrap = 400
-	_ws.open_counter()
-	await _frames(SETTLE)
-	_t.check("workshop opens", _ws.counter.is_open() and shop.inside, "counter open %s, inside %s" % [_ws.counter.is_open(), shop.inside])
-	_ws.close_counter()
 	_t.check("tree still warned once", UpgradeTree.unknown_warned.keys() == [PROBE_ID],
 		"warned for %s" % [UpgradeTree.unknown_warned.keys()])
 	_finish()

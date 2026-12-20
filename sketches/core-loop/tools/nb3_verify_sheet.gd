@@ -471,12 +471,10 @@ func _capture_ui_baseline() -> void:
 	ws.close_all()
 	await _wait_frames(10)
 	_game.run.cogs = 300
-	_game.build.shop.enter()
-	ws.open_counter()
-	await _wait_frames(25)
-	ws.counter.focus_first()
-	await _wait_frames(12)
-	await _save_current_viewport("ui_before_shop", 1)
+	_game.world.activities.finish_build()
+	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP)
+	await _wait_frames(8)
+	await _save_current_viewport("ui_station", 1)
 	ws.close_all()
 
 

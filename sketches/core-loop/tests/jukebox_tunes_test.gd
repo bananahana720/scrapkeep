@@ -105,7 +105,7 @@ func _rows() -> void:
 		"event-scrap-stampede": "Scrap Stampede", "event-surge-run": "Surge Run",
 		"event-hold-relay": "Hold the Relay", "event-flood": "Flood Gates",
 		"event-dust-squall": "Dust Squall", "event-arena": "Round Arena",
-		"moss-shop": "Moss's Counter", "modifier-par": "Beat the Par",
+		"moss-shop": "Moss at Camp", "modifier-par": "Beat the Par",
 		"secret-lost-tape": "The Lost Tape", "secret-after-hours": "Moss After Hours",
 		"secret-brindle-swing": "Brindle Swings", "secret-chip-keepers": "Chiptune Keepers",
 		"secret-highdraft-rain": "Rain over the Highdraft", "secret-dig-dub": "Deep Works Dub",

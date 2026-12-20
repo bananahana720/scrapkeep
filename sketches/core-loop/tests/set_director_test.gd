@@ -14,7 +14,7 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 # row, never over a warning, another melody or a fight section that owns the lead, and never on
 # a threat note. The bass steps out the bar before a peak or an announced set piece. The same
 # rooms give the same set. The recorded band applies trims only to undirected sections and
-# clears them when it stops. The switch is off by default.
+# clears them when it stops. The switch is on by default.
 
 var t := T.new("set_director_test")
 
@@ -33,7 +33,7 @@ func _run_all() -> void:
 	_deterministic()
 	_book()
 	_band_trims()
-	t.eq("the switch is off by default", Tuning.new().option(Tuning.SET_DIRECTOR_KEY), "off")
+	t.eq("the switch is on by default", Tuning.new().option(Tuning.SET_DIRECTOR_KEY), "on")
 	await _in_game()
 	_trims_on_joins()
 	quit(t.verdict())
@@ -292,6 +292,7 @@ func _in_game() -> void:
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
+	game.ctx.tuning.set_option(Tuning.SET_DIRECTOR_KEY, "off")
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)

@@ -4,7 +4,7 @@ import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
-export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull", "moss_scale", "carry_core"];
+export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull", "carry_core"];
 export const MIN_CHECKS = 20;
 export const ELEVATION_TEST = "archetype_synergies_elevation_test";
 export const ELEVATION_PLANTS = [

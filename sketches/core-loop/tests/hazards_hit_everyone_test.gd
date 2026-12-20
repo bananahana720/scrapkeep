@@ -82,10 +82,6 @@ class Flow:
 	func engaged() -> bool:
 		return is_engaged
 
-class Bay:
-	extends RefCounted
-	var inside := false
-
 class Bus:
 	extends RefCounted
 	signal enemy_killed(kind: String, at: Vector3, scrap: int)
@@ -122,7 +118,6 @@ class World:
 	extends Node3D
 	var ctx := Context.new()
 	var terrain := Terrain.new()
-	var bay = null
 	var events
 	var flood = null
 	var terrain_view = null
@@ -331,7 +326,6 @@ func _parked(label: String, shape: Callable, sought := false) -> void:
 	var w = fx[0]
 	var handler = fx[1]
 	w.ctx.flow = Flow.new()
-	w.bay = Bay.new()
 	w.ctx.player.at = Vector3(30, 1.2, 0)
 	shape.call(w)
 	var read := _storm(w, handler)
@@ -349,7 +343,6 @@ func _exempt() -> void:
 	_parked("exempt, stage (control: the same fixture is sought)", func(_w) -> void: pass, true)
 	_parked("exempt, reward gates", func(w) -> void: w.ctx.flow.name = "gates")
 	_parked("exempt, launch", func(w) -> void: w.ctx.flow.name = "launch")
-	_parked("exempt, calm bay", func(w) -> void: w.bay.inside = true)
 	_parked("exempt, engaged Warden's ring", func(w) -> void:
 		var ring := Ring.new()
 		w.add_child(ring)

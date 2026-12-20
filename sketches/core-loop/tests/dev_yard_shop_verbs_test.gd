@@ -1,8 +1,5 @@
 extends SceneTree
 
-# The `yard` and `shop` console verbs put a film or a playtest straight into the in-run economy:
-# `yard win` wins the stage yard for real (the lock, its waves, then the Overtime offer), `yard ring`
-# and `yard cash` drive the bell and the pot, and `shop` opens Moss's counter and walks its faces.
 
 const Game := preload("res://src/game.gd")
 const DevConsole := preload("res://src/dev/dev_console.gd")
@@ -30,7 +27,6 @@ func _run() -> void:
 	console.setup(game)
 	var cmds = console.commands
 	_t.check("yard before a run is refused, not crashed", cmds.run_one("yard win").begins_with("!"), "")
-	_t.check("shop before a run is refused, not crashed", cmds.run_one("shop open").begins_with("!"), "")
 
 	game.flow.press_start()
 	game.flow.choose_class(0)
@@ -56,21 +52,6 @@ func _run() -> void:
 	_t.check("yard cash pays the pot and ends the offer", not cmds.run_one("yard cash").begins_with("!") and gate.overtime.state == "spent", "")
 	_t.check("a spent pot refuses a second cash", cmds.run_one("yard cash").begins_with("!"), "")
 
-	var ws = game.get_node("Workshop")
-	_t.check("an unarmed workshop refuses to open", cmds.run_one("shop open").begins_with("!") and not ws.counter.is_open(), "")
-	ws.armed = true
-	reply = cmds.run_one("shop open")
-	_t.check("shop open opens Moss's counter", not reply.begins_with("!") and ws.counter.is_open() and game.build.shop.inside, reply)
-	_t.check("face needs a known face", cmds.run_one("shop face attic").begins_with("!"), "")
-	cmds.run_one("shop face stock")
-	_t.eq("shop face turns the counter", ws.counter.face, "stock")
-	cmds.run_one("shop face buy")
-	reply = cmds.run_one("shop focus shelf 1")
-	_t.check("shop focus reads a shelf plate", not reply.begins_with("!") and ws.counter.detail_text() != "", reply)
-	_t.check("shop focus refuses a missing tile", cmds.run_one("shop focus shelf 9").begins_with("!"), "")
-	cmds.run_one("shop close")
-	_t.check("shop close shuts the counter and leaves the bay", not ws.counter.is_open() and not game.build.shop.inside, "")
-	_t.check("talk with the counter shut is refused", cmds.run_one("shop talk").begins_with("!"), "")
 
 	game.queue_free()
 	await process_frame

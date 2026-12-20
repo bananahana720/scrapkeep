@@ -5,7 +5,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 
-# v2 W5b: threat_rose, vent_charging/vent_erupted, run_started and bay_entered/bay_left
+# v2 W5b: threat_rose, vent_charging/vent_erupted, run_started
 # each move one music layer (DESIGN-V2 section 11 audio rulings; SOUND-STORY section 8).
 # Engine state after the bus fires, not ears.
 
@@ -25,7 +25,6 @@ func _initialize() -> void:
 	_fleet_ticks()
 	_reactor_pedal()
 	_class_motif()
-	_lounge()
 	_pedal_off_at_run_end()
 	print("audio_music_layers_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
@@ -80,21 +79,6 @@ func _class_motif() -> void:
 	var engine: MusicEngine = rig["engine"]
 	events.run_started.emit("rivet")
 	_check("class motif follows run_started", engine.class_motif == "rivet", "run_started(rivet) set class_motif to '%s'" % engine.class_motif)
-	(rig["audio"] as Node).free()
-	(rig["events"] as Node).free()
-
-
-func _lounge() -> void:
-	var rig := _rig()
-	var events = rig["events"]
-	var engine: MusicEngine = rig["engine"]
-	events.bay_entered.emit(6.0)
-	engine.render(Harmony.BAR * 2)
-	var entered := engine.lounge
-	events.bay_left.emit(Vector3.FORWARD * 5.0)
-	engine.render(Harmony.BAR * 2)
-	var left := engine.lounge
-	_check("lounge follows the bay", entered and not left, "bay_entered set lounge to %s; bay_left cleared it to %s" % [entered, left])
 	(rig["audio"] as Node).free()
 	(rig["events"] as Node).free()
 

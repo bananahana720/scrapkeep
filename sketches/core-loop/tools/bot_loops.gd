@@ -4,10 +4,7 @@ extends RefCounted
 const Augments := preload("res://src/movement/augments.gd")
 
 const HOLD_S := 0.6
-const CRADLE_S := 40.0
-const DECK_S := 50.0
 const BRAKE_ABOVE := 3.0
-const PLATE_GAP_S := 0.4
 const TRADE_REACH := 12.0
 const TRADE_S := 120.0
 const ROUTE_REACHED := 15.0
@@ -17,15 +14,10 @@ const PIECE_S := 150.0
 const CARRY_RINGS := 3
 const LINE_HOME_TICKS := 4
 
-var hands := {"called_shot": true, "bay": true, "trade": true, "overtime": true, "carry": true}
+var hands := {"called_shot": true, "trade": true, "overtime": true, "carry": true}
 
 var _driver
 var _game
-var _stage_bay := -1
-var _bay_done := {}
-var _bay_clock := 0.0
-var _plate_clock := 0.0
-var _plate_step := 0
 var _shot_state := ""
 var _trade_stage := -1
 var _trade_clock := 0.0
@@ -52,6 +44,8 @@ func _init(driver, game) -> void:
 
 func step(delta: float) -> void:
 	_called_shot(delta)
+	if hands["carry"] and _game.run.can_stow_core():
+		_game.build.economy.take("carry")
 
 
 func _called_shot(delta: float) -> void:
@@ -233,90 +227,8 @@ func _trade(delta: float) -> bool:
 	return false
 
 
-func gates(delta: float) -> bool:
-	if not hands["bay"]:
-		return false
-	var bay = _game.world.bay if _game.world != null else null
-	var workshop: Node = _game.get_node_or_null("Workshop")
-	if bay == null or workshop == null:
-		return false
-	var stage: int = _game.run.stage
-	if _bay_done.has(stage):
-		return false
-	if _stage_bay != stage:
-		_stage_bay = stage
-		_bay_clock = 0.0
-		_plate_clock = 0.0
-		_plate_step = 0
-	var ball: Vector3 = _game.player.ball_position()
-	if not bay.docked and not bay.inside:
-		var rgates = _game.ctx.build.gates if _game.ctx != null and _game.ctx.build != null else null
-		if stage == 1 and rgates != null and not rgates.offers.is_empty() and _bay_clock < 25.0:
-			_bay_clock += delta
-			var f0: Vector3 = rgates.offers[0]["facing"]
-			var s0 := f0.cross(Vector3.UP).normalized()
-			_driver.set_goal("bay redock")
-			_driver.act_toward(rgates.offers[0]["at"] + f0 * 30.0 + s0 * 28.0, null, delta)
-			return true
-		return false
-	_bay_clock += delta
-	if not bay.inside:
-		if _plate_step >= 3:
-			_bay_done[stage] = true
-			return false
-		if _bay_clock > CRADLE_S:
-			_end_bay(stage, "cradle not reached")
-			return false
-		_driver.set_goal("bay cradle")
-		_driver.act_toward(_cradle_waypoint(bay.cradle_at, ball), null, delta)
-		return true
-	if _bay_clock > CRADLE_S + DECK_S:
-		_end_bay(stage, "deck run out of time")
-		return false
-	if workshop.counter.is_open():
-		_counter(workshop, delta)
-		return true
-	if _plate_step >= 3:
-		_driver.set_goal("bay pad")
-		_driver.act_toward(bay.pad_point(), null, delta)
-		return true
-	if _game.player.frozen():
-		return true
-	_driver.set_goal("bay moss")
-	_creep(bay.moss_point(), ball, delta)
-	return true
-
-
 func _say(line: String) -> void:
 	print("self-play: hand %s (stage %d, %.0f s)" % [line, _game.run.stage, _game.run.stage_time])
-
-
-func _end_bay(stage: int, why: String) -> void:
-	_bay_done[stage] = true
-	_say("stage %d bay: %s" % [stage, why])
-
-
-func _cradle_waypoint(cradle: Vector3, ball: Vector3) -> Vector3:
-	var rgates = _game.ctx.build.gates if _game.ctx != null and _game.ctx.build != null else null
-	if rgates == null or rgates.offers.is_empty():
-		return cradle
-	var f: Vector3 = Vector3(rgates.offers[0]["facing"].x, 0.0, rgates.offers[0]["facing"].z).normalized()
-	var side := f.cross(Vector3.UP).normalized()
-	if absf((ball - cradle).dot(side)) <= 7.5:
-		return cradle
-	var near_gate := false
-	var a := Vector2(ball.x, ball.z)
-	var b := Vector2(cradle.x, cradle.z)
-	for o in rgates.offers:
-		var g := Vector2(o["at"].x, o["at"].z)
-		var closest := Geometry2D.get_closest_point_to_segment(g, a, b)
-		if closest.distance_to(g) < 11.0:
-			near_gate = true
-			break
-	if not near_gate:
-		return cradle
-	var sgn := -1.0 if (ball - rgates.offers[0]["at"]).dot(f) <= 0.0 else 1.0
-	return cradle + f * (sgn * 16.0)
 
 
 func _creep(point: Vector3, ball: Vector3, delta: float) -> void:
@@ -329,32 +241,3 @@ func _creep(point: Vector3, ball: Vector3, delta: float) -> void:
 	elif to.length() > 1.0:
 		hold["move"] = _driver.world_to_stick(to.normalized())
 	_driver.source.hold = hold
-
-
-func _counter(workshop: Node, delta: float) -> void:
-	_driver.source.hold = {}
-	_plate_clock -= delta
-	if _plate_clock > 0.0:
-		return
-	_plate_clock = PLATE_GAP_S
-	var counter = workshop.counter
-	match _plate_step:
-		0:
-			_say("counter open: cores %d (arrived %d), companion %s, stow plate %s" % [_game.run.bonus_cores, _game.run.arrived_core,
-				"held" if not _game.run.companion.is_empty() else "none", str(counter.tile_for("stow").rec.get("state", "")) if counter.tile_for("stow") != null else "absent"])
-			var tile = counter.tile_for("stow")
-			if tile != null and String(tile.rec.get("state", "")) == "ok":
-				counter.press(tile)
-				_say("stow plate pressed")
-			_plate_step = 1
-		1:
-			counter.set_face("sell")
-			_plate_step = 2
-		2:
-			var tile = counter.tile_for("weigh")
-			if tile != null and String(tile.rec.get("state", "")) == "ok":
-				counter.press(tile)
-				_say("weigh plate pressed")
-			_plate_step = 3
-		_:
-			counter.leave_button().pressed.emit()

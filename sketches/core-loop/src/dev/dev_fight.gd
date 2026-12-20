@@ -28,7 +28,6 @@ const STAGE_ALIASES := {"dam": 1, "flume": 2, "pit": 3, "sinkhole": 4, "islands"
 const YARD_APPROACH_M := 20.0
 const YARD_LOOK_BACK_M := 18.0
 const YARD_STRIKE := 1000000.0
-const SHOP_FACES := ["buy", "stock", "fab", "sell"]
 
 var game
 var god := false
@@ -303,7 +302,7 @@ func register_extra(commands) -> void:
 	commands.add("retry", "", "retry the current stage or boss arena", _cmd_retry)
 	commands.add("seed", "<n>", "set deterministic run seed override and RNG seed", _cmd_seed)
 	commands.add("pilot", "<index|id>", "launch a run from the title screen with a pilot by 1-based index or id", _cmd_pilot)
-	commands.add("warp", "<x> <z> | spawn | beacon | landmark | moss | vault | warden | ahead [m]", "move the ball safely to a point or landmark", _cmd_warp)
+	commands.add("warp", "<x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]", "move the ball safely to a point or landmark", _cmd_warp)
 	commands.add("vel", "<vx> <vy> <vz>", "set the ball's velocity vector directly", _cmd_vel)
 	commands.add("speed", "<m/s>", "launch the ball forward along camera heading at m/s", _cmd_speed)
 	commands.add("give", "<part_id> [count]", "grant a build part and recompute the build", _cmd_give)
@@ -322,7 +321,6 @@ func register_extra(commands) -> void:
 	commands.add("release", "[action|all]", "let go of a held player action, or every one", _cmd_release)
 	commands.add("mouse", "<dx> <dy>", "move the mouse by a relative amount through the real input path", _cmd_mouse)
 	commands.add("yard", "[state | go | win | look | ring | cash | sluice]", "drive the stage yard lock and its Overtime bell, pot and sluice", _cmd_yard)
-	commands.add("shop", "[state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | talk]", "open Moss's counter and drive it like a player", _cmd_shop)
 
 
 func held_actions() -> Array:
@@ -506,7 +504,7 @@ func _cmd_warp(args: Array[String]):
 	if not game.flow.in_play():
 		return "!warp works during a run, not on %s" % game.flow.state_name()
 	if args.is_empty():
-		return "!warp <x> <z> | spawn | beacon | landmark | moss | vault | warden | ahead [m]"
+		return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]"
 	var pt := Vector3.INF
 	var label_name := args[0].to_lower()
 	if args.size() >= 2 and args[0].is_valid_float() and args[1].is_valid_float():
@@ -524,11 +522,6 @@ func _cmd_warp(args: Array[String]):
 				if not lp.is_finite():
 					return "!no landmark on stage %d" % c.run.stage
 				pt = c.terrain.drop_point(lp.x, lp.z, 2.2)
-			"moss":
-				var mp: Vector3 = c.terrain.moss_point()
-				if not mp.is_finite():
-					return "!Moss bay is not docked on this stage"
-				pt = mp + Vector3.UP * 2.0
 			"vault":
 				if not c.stages.has_vault():
 					return "!no vault on this stage table"
@@ -552,7 +545,7 @@ func _cmd_warp(args: Array[String]):
 				var dest: Vector3 = c.player.ball_position() + fwd * dist
 				pt = c.terrain.drop_point(dest.x, dest.z, 2.2)
 			_:
-				return "!warp <x> <z> | spawn | beacon | landmark | moss | vault | warden | ahead [m]"
+				return "!warp <x> <z> | spawn | beacon | landmark | vault | warden | ahead [m]"
 	if not pt.is_finite():
 		return "!warp destination is not finite"
 	game.player.reset_to(pt, Vector3.ZERO)
@@ -748,66 +741,6 @@ func _cmd_yard(args: Array[String]):
 	var data := _yard_state(gate)
 	var text := "yard %s: lock %s, crew %d, overtime %s (rings %d)" % [sub, data["lock"], data["crew"], data["overtime"], data["rings"]]
 	return {"ok": ok, "text": text if ok else "!" + text, "data": data}
-
-
-func _workshop():
-	return game.get_node_or_null("Workshop")
-
-
-func _shop_state(ws, shop) -> Dictionary:
-	var open: bool = ws.counter.is_open()
-	return {"inside": shop.inside, "open": open, "face": ws.counter.face, "tiles": ws.counter.tiles().size() if open else 0,
-		"cogs": ctx().run.cogs, "detail": ws.counter.detail_text() if open else ""}
-
-
-func _cmd_shop(args: Array[String]):
-	var c = ctx()
-	if c == null or game.flow == null or not game.flow.in_play():
-		return "!start a run first"
-	var ws = _workshop()
-	var shop = game.build.get("shop") if game.build != null else null
-	if ws == null or shop == null:
-		return "!no workshop or shop in this run"
-	var sub := DevCommands.word(args, 0, "state").to_lower()
-	match sub:
-		"state":
-			pass
-		"open":
-			if not ws.armed:
-				return "!the workshop is not armed (test mode)"
-			if not shop.inside:
-				shop.enter()
-			ws.open_counter()
-		"close":
-			ws.close_counter()
-			if shop.inside:
-				shop.leave()
-		"face":
-			var face := DevCommands.word(args, 1, "buy").to_lower()
-			if not face in SHOP_FACES or not ws.counter.is_open():
-				return "!shop face <%s> with the counter open" % "|".join(SHOP_FACES)
-			ws.counter.set_face(face)
-		"focus":
-			var tile = ws.counter.tile_for(DevCommands.word(args, 1, "shelf"), DevCommands.whole(args, 2, 1) - 1) \
-				if ws.counter.is_open() else null
-			if tile == null:
-				return "!no such tile on the open counter"
-			tile.grab_focus()
-		"buy":
-			if not ws.counter.is_open():
-				return "!open the counter first"
-			var target = ws.counter.tile_for(DevCommands.word(args, 1, "shelf"), DevCommands.whole(args, 2, 1) - 1) if args.size() > 1 else get_viewport().gui_get_focus_owner()
-			if target == null or not target.has_method("state"):
-				return "!focus a tile or pass shop buy <kind> [n]"
-			ws.counter.press(target)
-		"talk":
-			if ws.say_next().is_empty():
-				return "!Moss has nothing to say with the counter shut"
-		_:
-			return "!shop [state | open | close | face <buy|stock|fab|sell> | focus <kind> [n] | buy [kind] [n] | talk]"
-	var data := _shop_state(ws, shop)
-	return {"ok": true, "text": "shop %s: counter %s on %s, %d cogs" % [sub, "open" if data["open"] else "shut", data["face"], data["cogs"]],
-		"data": data}
 
 
 func _cmd_tune(args: Array[String]):

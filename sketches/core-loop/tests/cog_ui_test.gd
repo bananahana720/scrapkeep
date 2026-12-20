@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90 (shop and HUD transactions are sampled on counted frames)
+# smoke: fixed-fps=90 (station and HUD transactions are sampled on counted frames)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -12,7 +12,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # The cog wallet on screen (CG2): scrap is mass, cogs are money, and every place that
 # showed scrap as a wallet now shows cogs.
-#   - the shop counter's wallet readout shows run.cogs, not run.scrap;
+#   - the station's wallet readout shows run.cogs, not run.scrap;
 #   - with scrap high and cogs low the reroll, top-shelf and cell tiles read "poor"; with
 #     cogs high and scrap zero they read "ok";
 #   - the HUD's wallet reads run.cogs while playing;
@@ -44,15 +44,6 @@ func _check(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-func _states() -> Array:
-	var counter = _ws.counter
-	var tiles: Array = []
-	for k in ["reroll", "top"]:
-		tiles.append(counter.tile_for(k))
-	tiles.append(counter.tile_for("cell"))
-	return tiles.map(func(t): return t.state() if t != null else "missing")
-
-
 func _process(_delta: float) -> bool:
 	if _game.flow == null:
 		return false
@@ -64,28 +55,21 @@ func _process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(1)
-			_phase = "shop"
+			_phase = "station"
 			_wait = 0
-		"shop":
+		"station":
 			if _wait == SETTLE:
 				_ws.armed = true
-				_game.build.shop.enter()
 				_game.run.add_scrap(5000, Vector3.ZERO)
 				_game.run.cogs = 3
-				_ws.open_counter()
-				_ws.counter.refresh()
-				var words: PackedStringArray = _ws.counter._scrap.drawn_words()
-				_check("shop wallet", words == PackedStringArray(["3"]),
-					"scrap 5000, cogs 3: readout %s" % [words])
-				var poor := _states()
-				_check("tiles poor on cogs", poor == ["poor", "poor", "poor"],
-					"scrap 5000, cogs 3: reroll/top/cell %s" % [poor])
+				_game.world.activities.finish_build()
+				_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP)
+				_game.build.economy.step()
+				_ws._sync_station()
+				_check("station wallet", _ws.station_prompt.text.contains("3 cogs"), _ws.station_prompt.text)
+				_check("poor on cogs", not _game.build.economy.take("cell"), "3 cogs")
 				_game.run.cogs = 5000
-				_ws.counter.refresh()
-				var rich := _states()
-				_check("tiles ok on cogs", rich == ["ok", "ok", "ok"],
-					"scrap still high, cogs 5000: reroll/top/cell %s" % [rich])
-				_ws.close_counter()
+				_check("cell bought", _game.build.economy.take("cell"), "5000 cogs")
 				_phase = "hud"
 				_wait = 0
 		"hud":

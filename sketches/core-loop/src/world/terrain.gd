@@ -39,7 +39,6 @@ var maps: Array = []
 var stage := 1
 var flood
 var environment: Environment
-var bay
 var overlays: Array[String] = []
 
 var range_errors := {}
@@ -910,18 +909,6 @@ func layer_at(point: Vector3) -> String:
 		return "under"
 	var m = map()
 	return m.layer_at(point) if m.has_method("layer_at") else ""
-
-
-func in_bay(point: Vector3) -> bool:
-	return bay != null and bay.inside and bay.on_deck(point)
-
-
-func moss_point() -> Vector3:
-	return bay.moss_point() if bay != null and bay.docked else Vector3.INF
-
-
-func near_moss(point: Vector3) -> bool:
-	return bay != null and bay.near_moss(point)
 
 
 func ground_callable(index: int) -> Callable:

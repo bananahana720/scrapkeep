@@ -213,7 +213,6 @@ func _scan_areas() -> void:
 	var plant := OS.get_environment("PRIM_PLANT")
 	await _title_and_camp(game, plant)
 	await _pilots_and_pause(game)
-	await _shop(game)
 	for stage in [1, 2]:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -291,23 +290,6 @@ func _pilots_and_pause(game) -> void:
 	await process_frame
 	_station("menu/pause", pause_menu, pause_menu.is_open())
 	pause_menu.close()
-
-
-func _shop(game) -> void:
-	var workshop = game.get_node("Workshop")
-	var terrain = game.ctx.terrain
-	var map = terrain.map()
-	var dock: Vector2 = map.bay_dock.at
-	var ground := Vector3(dock.x, terrain.height(dock.x, dock.y), dock.y)
-	game.world.bay.dock([{"at": ground, "facing": map.bay_dock.facing}], Callable(terrain, "height"),
-		root.get_world_3d().direct_space_state, map)
-	workshop.armed = true
-	game.build.shop.enter()
-	workshop.open_counter()
-	await process_frame
-	_station("shop", game, workshop.counter.is_open() and game.world.bay.docked)
-	workshop.close_counter()
-	game.build.shop.leave()
 
 
 # Run the actual director on one authored row. The other rows cannot win its

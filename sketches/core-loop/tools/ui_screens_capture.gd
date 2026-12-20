@@ -23,7 +23,6 @@ const SCREENS := [
 	{"name": "hud-toast-card", "group": "run", "reach": "_reach_hud", "ready": "_ready_hud", "what": "The fight HUD with a toast and the kit card up"},
 	{"name": "build-readout", "group": "run", "reach": "_reach_readout", "ready": "_ready_readout", "what": "The Build popup listing three fitted parts"},
 	{"name": "pause-settings", "group": "run", "reach": "_reach_pause_settings", "ready": "_ready_pause_settings", "what": "Settings opened from the pause menu"},
-	{"name": "shop", "group": "run", "reach": "_reach_shop", "ready": "_ready_shop", "what": "Moss's counter with a tile selected"},
 	{"name": "death", "group": "run", "reach": "_reach_death", "ready": "_ready_death", "what": "The death screen"},
 	{"name": "summary-loss", "group": "run", "reach": "_reach_summary_loss", "ready": "_ready_summary", "what": "The run summary after a loss"},
 	{"name": "summary-win", "group": "run", "reach": "_reach_summary_win", "ready": "_ready_summary", "what": "The run summary after a win"},
@@ -337,21 +336,6 @@ func _reach_pause_settings() -> void:
 func _ready_pause_settings() -> bool:
 	return _game.get_node("PauseMenu").settings_open()
 
-
-func _reach_shop() -> void:
-	var ws = _game.get_node("Workshop")
-	ws.close_all()
-	await _frames(10)
-	_game.run.cogs = 300
-	_game.build.shop.enter()
-	ws.open_counter()
-	await _frames(20)
-	ws.counter.focus_first()
-
-
-func _ready_shop() -> bool:
-	var counter = _game.get_node("Workshop").counter
-	return counter.is_open() and counter.tiles().size() > 0 and get_root().gui_get_focus_owner() != null
 
 
 func _reach_death() -> void:

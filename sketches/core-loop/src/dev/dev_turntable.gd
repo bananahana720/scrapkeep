@@ -52,7 +52,6 @@ const EXTRA_UI_SCREENS := [
 	{"id": "pause", "source": "res://src/ui/pause_menu.gd"},
 	{"id": "start_pick", "source": "res://src/ui/start_pick_card.gd"},
 	{"id": "tree_pick", "source": "res://src/ui/tree_pick.gd"},
-	{"id": "shop_counter", "source": "res://src/ui/shop_counter.gd"},
 	{"id": "ending", "source": "res://src/ui/ending_sequence.gd"},
 ]
 
@@ -66,7 +65,7 @@ const PAGE_TO_SCREEN_ID := {
 	"work_orders_page": "work_orders",
 }
 
-const SCREEN_NOTES := "21 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excl. unmounted meta_page and embedded comic_page) + 9 runtime modals/camp stations (settings, camp_menu, scrapbook, companion, pause, start_pick, tree_pick, shop_counter, ending)"
+const SCREEN_NOTES := "20 UI screens: 5 Screens.MENU_STATES (title, class_select, dead, victory, summary) + 7 live *_page.gd (achievements, customize, help, jukebox, logbook, radio, work_orders; excl. unmounted meta_page and embedded comic_page) + 8 runtime modals/camp stations (settings, camp_menu, scrapbook, companion, pause, start_pick, tree_pick, ending)"
 
 var game
 var console
@@ -1032,8 +1031,6 @@ func _close_ui() -> void:
 			ws.brief.visible = false
 		if ws.bubble != null:
 			ws.bubble.visible = false
-	if game.build != null and game.build.get("shop") != null and game.build.shop.inside:
-		game.build.shop.leave()
 	if game.flow != null and game.flow.get("start_card") != null:
 		game.flow.start_card.hide_card()
 	if game.presentation != null:
@@ -1314,18 +1311,6 @@ func _open_ui(id: String) -> Dictionary:
 			ws.open_pick()
 			if not ws.pick.is_open():
 				return {"ok": false, "text": "!tree_pick failed to open", "data": {}}
-		"shop_counter":
-			if not _ensure_clean_play_for_ui():
-				return {"ok": false, "text": "!could not enter play for shop_counter", "data": {}}
-			var ws = game.get_node_or_null("Workshop")
-			if ws == null:
-				return {"ok": false, "text": "!no Workshop", "data": {}}
-			ws.armed = true
-			if game.build != null and game.build.shop != null and not game.build.shop.inside:
-				game.build.shop.enter()
-			ws.open_counter()
-			if not ws.counter.is_open():
-				return {"ok": false, "text": "!shop_counter failed to open", "data": {}}
 		"ending":
 			game.flow.show_title()
 			game.screens.start_ending_sequence()

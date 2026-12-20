@@ -584,7 +584,7 @@ func ground_body(body: Object) -> bool:
 # caches break, wards and finds come and go with the stage), every enemy (a Dispatcher's mast is its child), the
 # element field (ice slabs melt), and each landmark an isle rig poses every tick.
 func _temporary(game, stage: int) -> Array:
-	var out: Array = [game.world.activities, game.world.bay]
+	var out: Array = [game.world.activities]
 	if game.world.contraptions.has(stage):
 		out.append(game.world.contraptions[stage])
 	if game.build != null and game.build.get("field") != null:

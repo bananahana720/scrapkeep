@@ -735,7 +735,9 @@ func _place_layout() -> void:
 		_place(glbs[sid], Layout.station_pose(sid), glbs[sid] in SHELLED)
 	var jukebox_at := socket("camp_moss_stall", "jukebox")
 	_prop("moss_jukebox", Transform3D(jukebox_at.basis, to_local_point(jukebox_at.origin)), true)
-	_prop("moss_hover_barge", Layout.place(Layout.BARGE_AT, deg_to_rad(Layout.BARGE_YAW_DEG)), false)
+	var bench := _place("camp_bench", Layout.place(Layout.at(228.0, 18.0), deg_to_rad(48.0)), false, "spil9")
+	_seat(bench)
+	_pieces["spil9"] = bench
 	for tree: Array in Layout.TREES:
 		_prop("cottonwood", Layout.place(Vector3(tree[0], 0.0, tree[1]), deg_to_rad(tree[0] + tree[1])), true)
 	_place("camp_trial_track", Layout.place(Layout.TRIAL_AT, 0.0))
@@ -863,7 +865,7 @@ func _build_stations() -> void:
 	var lift := Vector3(0.0, 0.0, 0.0)
 	_station("gate", "camp_launch_gate", "launch_trigger", "Launch", "key_space", 3.0, lift, func(): game.launch_from_gate())
 	_station("lockers", "camp_lockers", "interact", "Customize", "key_c", ZONE_RADIUS, lift, func(): screens.walk_customize())
-	_station("moss", "camp_moss_stall", "interact", "Companion", "key_m", ZONE_RADIUS, lift, func(): screens.walk_companion())
+	add_station("spil9", piece("spil9").global_position + lift, "SPIL-9 bench", "key_m", ZONE_RADIUS, screens.walk_companion)
 	_station("settings", "camp_settings_console", "interact", "Settings", "key_s", ZONE_RADIUS, lift, func(): screens.toggle_settings())
 	_station("achieve", "camp_trophy_wall", "interact", "Trophy wall", "key_a", ZONE_RADIUS, lift, func(): screens.toggle_achievements())
 	var cabinet: Node3D = _pieces.get("moss_jukebox")

@@ -68,25 +68,6 @@ func _spillway() -> void:
 		["benches", Vector3(10, 44, 56), Vector3(24, 28, 22), 65.0]])
 
 
-func _camp_bay() -> void:
-	var offers: Array = []
-	for slot in game.ctx.terrain.map().gate_slots:
-		var sa: Vector2 = slot["at"]
-		offers.append({"at": Vector3(sa.x, _gh(sa.x, sa.y), sa.y), "facing": slot["facing"], "width": 8.0})
-	var docked: bool = game.world.bay.dock(offers, Callable(game.ctx.terrain, "height"), null)
-	await _frames(40)
-	var box := _aabb(game.world.bay)
-	var bc := box.get_center()
-	var r := maxf(box.size.x, box.size.z) * 0.8 + 6.0
-	print("bay docked ", docked, " aabb ", box)
-	if box.size == Vector3.ZERO and not offers.is_empty():
-		bc = offers[0]["at"] + Vector3(0, 2, 0)
-		r = 8.0 * 0.8 + 6.0
-	await _ball_at(bc.x + r * 0.3, bc.z - r * 0.3)
-	await _frames(2)
-	await _snap("cv2_camp_bay", [["three_q", bc + Vector3(r * 0.7, r * 0.45, -r * 0.7), bc, 60.0]], {"docked": docked})
-
-
 func _dig() -> void:
 	await _stage(3)
 	var sc = game.find_child("Scrap", true, false)

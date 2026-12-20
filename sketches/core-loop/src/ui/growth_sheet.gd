@@ -17,10 +17,10 @@ const NODES := {
 	"punch": {"at": Vector2(690.0, 84.0), "icon": "cat_damage", "kind": "beacon_unsealed", "words": "outpunch plating"},
 	"warden": {"at": Vector2(990.0, 84.0), "icon": "obj_warden", "kind": "warden_engaged", "words": "break Warden"},
 	"parts": {"at": Vector2(240.0, 250.0), "icon": "obj_gate", "kind": "part_gained", "words": "gate parts"},
-	"moss": {"at": Vector2(540.0, 250.0), "icon": "", "kind": "bay_entered", "words": "Moss trades"},
+	"salvage": {"at": Vector2(540.0, 250.0), "icon": "", "kind": "shop_sold", "words": "Scrap station"},
 	"tree": {"at": Vector2(840.0, 250.0), "icon": "", "kind": "tree_offered", "words": "pick one"},
 }
-const LINKS := [["scrap", "heft"], ["heft", "punch"], ["punch", "warden"], ["parts", "heft"], ["tree", "punch"], ["moss", "parts"]]
+const LINKS := [["scrap", "heft"], ["heft", "punch"], ["punch", "warden"], ["parts", "heft"], ["tree", "punch"], ["salvage", "parts"]]
 
 var clock := 0.0
 
@@ -78,7 +78,7 @@ func _node(id: String, node: Dictionary) -> void:
 		"tree":
 			for side in [-1.0, 1.0]:
 				_card(at + Vector2(side * 12.0, 2.0), side * 0.26 + 0.05 * sin(clock * 2.0), color)
-		"moss":
+		"salvage":
 			_bubble(at, color)
 		_:
 			var icon: String = node["icon"]

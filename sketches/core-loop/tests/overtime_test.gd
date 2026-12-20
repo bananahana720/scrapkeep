@@ -8,7 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Reservoir on the dam yard (src/world/overtime.gd, docs/design/loops.md Spec 2), on the real
-# park_dam: the flag is off by default and a won yard then offers nothing; with --overtime=on a won
+# park_dam: the flag is explicitly disabled and a won yard then offers nothing; with --overtime=on a won
 # yard (stage_locks.gd _unlock) offers the bell, the pot and the sluice; each ring lands the row's
 # last wave plus a plated brute as yard crew, three at most; a ram at speed rings the bell and a
 # slow touch does not; the pot pays by rings and ends the overtime; the sluice warns, floods for its
@@ -87,8 +87,8 @@ func _win_yard(game) -> void:
 
 
 func _off() -> void:
-	var game = await _game(PackedStringArray())
-	_t.eq("flag off by default", game.player.tuning.option("overtime"), "off")
+	var game = await _game(PackedStringArray(["--overtime=off"]))
+	_t.eq("flag explicitly disabled", game.player.tuning.option("overtime"), "off")
 	await _win_yard(game)
 	_t.eq("a won yard offers nothing with the flag off", game.flow.gate.overtime.state, "")
 	_t.eq("and says nothing", _count("overtime_offered"), 0)

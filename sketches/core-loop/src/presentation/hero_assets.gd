@@ -229,7 +229,6 @@ func setup(ctx_ref) -> void:
 	_connect_shell_events()
 	_prefetch_default_class_glbs()
 	_prewarm_strokes_in_time()
-	_dress_bay.call_deferred()
 	if ctx != null and ctx.player != null:
 		attach_player(ctx.player)
 		var roll: Node = ctx.player.roll_node() if ctx.player.has_method("roll_node") else null
@@ -4271,121 +4270,6 @@ func _restore_mast() -> void:
 		_mast.root.get_parent().remove_child(_mast.root)
 		_mast.root.queue_free()
 	_mast.clear()
-
-
-func _dress_shelter(barge: Node) -> void:
-	if barge.has_node("HeroShelter"):
-		return
-	var shelter := _scene("res://assets/models/moss_shelter.glb")
-	if shelter == null:
-		return
-	shelter.name = "HeroShelter"
-	if not _materials.has("moss_sandstone"):
-		var stone := ShaderMaterial.new()
-		stone.shader = preload("res://src/presentation/sandstone.gdshader")
-		stone.set_shader_parameter("cliff_only", true)
-		stone.set_shader_parameter("local_pattern", true)
-		_materials["moss_sandstone"] = stone
-	for node in shelter.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).material_override = _materials["moss_sandstone"]
-	barge.add_child(shelter)
-
-
-const WORKSHOP_JUKEBOX := AABB(Vector3(-7.2, -0.05, 7.85), Vector3(2.4, 3.4, 1.5))
-
-
-func _without_jukebox(mesh: Mesh, xform: Transform3D) -> Mesh:
-	var key := "workshop_no_jukebox#%d" % mesh.get_instance_id()
-	if _meshes.has(key):
-		return _meshes[key]
-	var out := ArrayMesh.new()
-	for s in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(s)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var kept := PackedInt32Array()
-		for t in range(0, index.size(), 3):
-			var inside := true
-			for k in 3:
-				inside = inside and WORKSHOP_JUKEBOX.has_point(xform * verts[index[t + k]])
-			if not inside:
-				kept.append_array([index[t], index[t + 1], index[t + 2]])
-		arrays[Mesh.ARRAY_INDEX] = kept
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_material(s, mesh.surface_get_material(s))
-		out.surface_set_name(s, (mesh as ArrayMesh).surface_get_name(s) if mesh is ArrayMesh else "")
-	_meshes[key] = out
-	return out
-
-
-func _dress_bay() -> void:
-	if ctx == null or not is_inside_tree():
-		return
-	var bay: Node = ctx.root.find_child("MossBay", true, false)
-	if bay == null:
-		return
-	var cabin: Node = bay.find_child("MossCabin", true, false)
-	var barge: Node = bay.find_child("Barge", true, false)
-	if cabin == null or barge == null or barge.has_node("HeroWorkshop"):
-		return
-	var workshop := _scene("res://assets/models/moss_workshop.glb")
-	if workshop == null:
-		return
-	workshop.name = "HeroWorkshop"
-	for node in workshop.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		mi.mesh = _without_jukebox(mi.mesh, mi.transform)
-	paint(workshop, {"class": Palette.AMBER})
-	barge.add_child(workshop)
-	_dress_shelter(barge)
-	for child in cabin.get_children():
-		if child is MeshInstance3D:
-			hide_placeholder(child)
-	for child in barge.get_children():
-		if child is MeshInstance3D and child.mesh is BoxMesh and child.position.x < -13.0 and child.position.y < 6.0:
-			hide_placeholder(child)
-
-	var pool := MeshInstance3D.new()
-	pool.name = "BakedLamplight"
-	var quad := QuadMesh.new()
-	quad.size = Vector2(4.0, 7.0)
-	pool.mesh = quad
-	pool.rotation.x = -PI * 0.5
-	pool.position = Vector3(-12.8, 0.06, 0)
-	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if not _materials.has("bay_lamplight"):
-		var glow := ShaderMaterial.new()
-		var shader := Shader.new()
-		shader.code = """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
-void fragment() {
-	float edge = max(0.0, 1.0 - length((UV - vec2(0.5)) * 2.0));
-	ALBEDO = vec3(0.75, 0.34, 0.09);
-	ALPHA = edge * edge * 0.42;
-}
-"""
-		glow.shader = shader
-		_materials["bay_lamplight"] = glow
-	pool.material_override = _materials["bay_lamplight"]
-	barge.add_child(pool)
-	var lamp := OmniLight3D.new()
-	lamp.name = "WorkshopWarmFill"
-	lamp.light_color = Color("ffc982")
-	lamp.light_energy = 7.0
-	lamp.omni_range = 8.0
-	lamp.omni_attenuation = 1.3
-	lamp.shadow_enabled = false
-	lamp.position = Vector3(-12.4, 3.0, 0.0)
-	barge.add_child(lamp)
-	var upper := OmniLight3D.new()
-	upper.name = "WorkshopWarmFillUpper"
-	upper.light_color = Color("ffbb70")
-	upper.light_energy = 4.5
-	upper.omni_range = 5.0
-	upper.omni_attenuation = 1.2
-	upper.shadow_enabled = false
-	upper.position = Vector3(-12.5, 5.2, 0.0)
-	barge.add_child(upper)
 
 
 var _cutaway_rev := 0

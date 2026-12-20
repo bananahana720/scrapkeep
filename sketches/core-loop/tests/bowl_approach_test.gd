@@ -149,7 +149,7 @@ func _run() -> void:
 			var stage_map = terrain.map_for(stage)
 			if "approach" in stage_map and not stage_map.approach.is_empty():
 				named = stage
-	# Flag off: nothing stands on any stage.
+	_game.ctx.tuning.set_option("approach", "off")
 	var flag_off_stages: Array[int] = [1, 2]
 	if other > 0 and not flag_off_stages.has(other):
 		flag_off_stages.append(other)

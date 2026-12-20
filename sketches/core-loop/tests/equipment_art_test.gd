@@ -22,7 +22,6 @@ const OfferEffect := preload("res://src/ui/offer_effect.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
-const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
@@ -137,7 +136,7 @@ func _shelf() -> void:
 			var wide := UiDraw.width(effect.back(), UiTokens.CAPTION)
 			if effect.size() == 2:
 				wide += UiDraw.width(effect.front(), UiTokens.CAPTION + 3) + 6.0
-			if wide > minf(ShopCounter.HOOK_TILE.x, ShopCounter.SHELF_TILE.x) - 22.0 or "_" in " ".join(effect) or ":" in " ".join(effect):
+			if wide > 158.0 - 22.0 or "_" in " ".join(effect) or ":" in " ".join(effect):
 				missing.append("%s, %.0f px" % [effect, wide])
 				break
 			held.append(id)
@@ -159,7 +158,7 @@ func _shelf() -> void:
 		_t.check("show the offered dose of " + id, full != OfferEffect.compare(id, []) and full[0] in Parts.offer_def(id, [id, id]).text.replace("reaches ", "+"))
 	var sealed := {"kind": "tri", "name": "Hot Rivets", "part_id": "hot_rivets", "effect": ["+12%", "damage"],
 		"revealed": false, "price": 26}
-	var tile := ShopTile.new(sealed, ShopCounter.SHELF_TILE)
+	var tile := ShopTile.new(sealed, Vector2(164, 182))
 	_t.check("unopened crates disclose only their price", tile.emblem() == null and tile.drawn_words() == PackedStringArray(["26"])
 		and tile.accessibility_description == "26" and tile.accessibility_name == "Sealed crate")
 	tile.set_record(sealed.merged({"revealed": true}, true))

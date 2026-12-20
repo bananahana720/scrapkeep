@@ -129,7 +129,7 @@ func _run() -> void:
 	_t.check("ui off closes pause menu", pause_menu == null or not pause_menu.is_open(), "")
 	_t.check("ui off closes scrapbook walk page", game.screens.walk_page() == null, "")
 	var ws = game.get_node_or_null("Workshop")
-	_t.check("ui off closes workshop counter, pick, and companion", ws == null or (not ws.counter.is_open() and not ws.pick.is_open() and not ws.companion_panel.is_open()), "")
+	_t.check("ui off closes workshop pick, and companion", ws == null or (not ws.pick.is_open() and not ws.companion_panel.is_open()), "")
 	_t.check("ui off closes ending sequence", not game.screens.ending_open(), "")
 
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")

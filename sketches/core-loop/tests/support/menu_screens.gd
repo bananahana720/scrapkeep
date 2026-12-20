@@ -21,7 +21,7 @@ var screens
 var tree: SceneTree
 var uncovered: Array = [
 	"camp menu strip (camp_menu.gd) and customize_page.gd: opened by walking the 3D camp",
-	"camp stations: shop_counter.gd, tree_card.gd, tree_pick.gd, camp_scrapbook.gd, logbook_page.gd (each opens only from its walk zone)",
+	"camp stations: tree_card.gd, tree_pick.gd, camp_scrapbook.gd, logbook_page.gd (each opens only from its walk zone)",
 	"start card (workshop.gd, start_pick_card.gd) and companion_panel.gd: open only inside a run or from a held companion piece",
 	"victory (left out on purpose)",
 ]

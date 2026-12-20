@@ -14,7 +14,6 @@ const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
-const Bay := preload("res://src/world/bay.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -22,13 +21,11 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
-const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
-const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -78,7 +75,6 @@ var contraptions := {}
 var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
-var bay
 var ride
 var interact
 var locks
@@ -86,7 +82,6 @@ var activities
 var survey_posts: Node3D
 var bowl_approach: Node3D
 var rescue
-var bay_bark := {}
 var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
@@ -101,7 +96,6 @@ var _chute_clock := 0.0
 var _skylight_clock := 0.0
 var _glide_clock := 0.0
 var _air_clock := 0.0
-var _bay_calm := false
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _class_picks_owed := 0
@@ -157,8 +151,6 @@ func setup(ctx_ref) -> void:
 	ctx.events.jumped.connect(_on_jumped)
 	ctx.events.landed.connect(func(_impact: float): launch.clear_landing())
 	ctx.events.element_resolved.connect(_on_element_resolved)
-	ctx.events.reward_offered.connect(_on_reward_offered)
-	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.run_started.connect(func(_class_id: String):
 		_picks_opened.clear()
 		_picks_waiting.clear()
@@ -194,17 +186,11 @@ func setup(ctx_ref) -> void:
 
 
 func _setup_gorge() -> void:
-	var g: float = ctx.tuning.f("gravity")
-	var cruise: float = ctx.tuning.f("cruise")
 	_add_contraptions()
 	terrain_view = TerrainEventView.new()
 	terrain_view.name = "TerrainEvents"
 	ctx.root.add_child(terrain_view)
 	terrain_view.setup(Callable(terrain, "height"))
-	bay = Bay.new()
-	ctx.root.add_child(bay)
-	bay.setup(g, cruise)
-	terrain.bay = bay
 
 
 func _wire_terrain() -> void:
@@ -324,8 +310,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	launch.stop()
 	ride = null
 	_show_ride()
-	bay.undock()
-	_bay_calm = false
 	terrain.use(stage)
 	_add_contraptions(stage)
 	var m = terrain.map()
@@ -404,8 +388,6 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	launch.clear_landing()
 	ride = null
 	_show_ride()
-	bay.undock()
-	_bay_calm = false
 	terrain_view.clear()
 	director.arrivals.clear()
 	view.clear()
@@ -620,24 +602,15 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(dest):
 		dest.on_ball(ball, velocity, ctx.run.heft_class(), delta)
 	var riding: bool = ride != null or launch.flying()
-	for fact in bay.step(delta, ball, velocity, riding):
-		_bay_fact(fact)
-	var calm_bay: bool = bay.inside
 	if is_instance_valid(neutral_works):
-		neutral_works.set_calm(ctx.calm or calm_bay)
+		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
-	if calm_bay != _bay_calm:
-		_bay_calm = calm_bay
-		if calm_bay:
-			_pressure = 0.0
-			ctx.events.pressure_changed.emit(0.0)
-	if not calm_bay:
-		events.set_clock_tier(director.effective_tier())
-		_publish(events.advance(delta, ball, velocity, {
-			"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
-			"field": _element_field(),
-		}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-			if ctx.root.get("presentation") != null else {})))
+	events.set_clock_tier(director.effective_tier())
+	_publish(events.advance(delta, ball, velocity, {
+		"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
+		"field": _element_field(),
+	}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
+		if ctx.root.get("presentation") != null else {})))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
@@ -645,28 +618,25 @@ func _physics_process(delta: float) -> void:
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
 	_show_ride()
-	if bay.in_yard(ball):
-		_free_cooldowns()
 	_watch_ground(delta, ball)
-	if not calm_bay and not riding:
+	if not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
-	if not ctx.calm and not calm_bay:
+	if not ctx.calm:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
-	if not calm_bay:
-		_step_director(delta)
-	_step_cut_governor(delta, ball, velocity, calm_bay)
+	_step_director(delta)
+	_step_cut_governor(delta, ball, velocity)
 
 
 var _cut_gov_air_refilled := false
 
 
-func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3, calm_bay: bool) -> void:
+func _step_cut_governor(delta: float, _ball: Vector3, velocity: Vector3) -> void:
 	if ctx == null or ctx.run == null or not ctx.run.has_method("override_on"):
 		return
-	if ctx.player == null or ctx.player.frozen() or calm_bay:
+	if ctx.player == null or ctx.player.frozen():
 		return
 	var cruise: float = ctx.tuning.f("cruise")
 	var flat_speed := Vector2(velocity.x, velocity.z).length()
@@ -1055,42 +1025,6 @@ func _contraption_fact(fact: Dictionary) -> void:
 			_on_barge = true
 
 
-func _bay_fact(fact: Dictionary) -> void:
-	var shop = _shop()
-	match fact["kind"]:
-		"entered":
-			if shop != null:
-				bay_bark = shop.enter()
-			ctx.events.bay_entered.emit(fact["banked"])
-			_open_pick(ctx.flow.stage())
-		"left":
-			if shop != null:
-				bay_bark = shop.leave()
-			ctx.events.bay_left.emit(fact["velocity"])
-		"ride":
-			ride = fact["ride"]
-			ctx.player.set_velocity_now(ride.velocity_at(0.0))
-		"fact":
-			ctx.events.world_fact.emit(fact["fact"], fact["at"])
-		"codex":
-			_mark(fact["id"], fact["at"])
-
-
-func _shop():
-	var b = ctx.build_module() if ctx.has_method("build_module") else ctx.get("build")
-	if b == null or not "shop" in b:
-		return null
-	return b.shop
-
-
-func _free_cooldowns() -> void:
-	var abilities = ctx.player.abilities
-	for name in AbilityState.SLOTS:
-		var s = abilities.slot(name)
-		if s.charges < s.max_charges:
-			abilities.grant(name, s.max_charges)
-
-
 func _swap(id: String) -> void:
 	var m = terrain.map()
 	var began := Time.get_ticks_usec()
@@ -1134,7 +1068,7 @@ func _watch_layer(delta: float, ball: Vector3) -> void:
 		return
 	var was := layer
 	layer = now
-	if was == "" or bay.inside:
+	if was == "":
 		return
 	ctx.events.world_fact.emit("layer_" + now, ball)
 	var via := ""
@@ -1146,16 +1080,6 @@ func _watch_layer(delta: float, ball: Vector3) -> void:
 		via = "glide_drop"
 	if via != "":
 		ctx.events.world_fact.emit("ride_" + via, ball)
-
-
-func _on_reward_offered(offers: Array) -> void:
-	if ctx.flow.in_stage() and ctx.flow.state_name() == "gates" and ShiftVariants.dam_shop_open(ctx.get("run")):
-		bay.dock(offers, Callable(terrain, "height"), ctx.root.get_world_3d().direct_space_state if ctx.root.is_inside_tree() else null, terrain.map())
-
-
-func _on_flow_changed(state: String) -> void:
-	if state != "gates" and not bay.inside:
-		bay.undock()
 
 
 func _open_pick(stage: int) -> void:
@@ -1206,7 +1130,7 @@ func _deliver_class_picks() -> void:
 
 
 func _pick_calm() -> bool:
-	return ctx.player.state.grounded or bay.inside
+	return ctx.player.state.grounded
 
 
 func _deliver_waiting_picks() -> void:

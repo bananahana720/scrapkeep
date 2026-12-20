@@ -27,7 +27,7 @@ const STEPS := 30
 
 class StubTuning extends RefCounted:
 	func option(key: String) -> String:
-		if key == "moss_scale" or key == "carry_core":
+		if key == "carry_core":
 			return "on"
 		return ""
 
@@ -205,14 +205,8 @@ func _check_stateful_sequences() -> void:
 					shop_ops += 1
 					if bool(res["ok"]) and shop.rerolls_left != rerolls_before - 1:
 						violations.append("%s: rerolls_left did not decrement" % tag)
-				5: # weigh mass -> cogs
-					if not shop.inside:
-						shop.enter()
-					var mass_before := run.mass
-					var res := shop.weigh()
-					shop_ops += 1
-					if bool(res["ok"]) and run.mass > mass_before:
-						violations.append("%s: weigh increased mass" % tag)
+				5: # earn cogs
+					run.add_cogs(20)
 				6: # stow core
 					if not shop.inside:
 						shop.enter()

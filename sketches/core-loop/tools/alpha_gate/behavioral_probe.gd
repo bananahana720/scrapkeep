@@ -26,6 +26,7 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 	await Util.enter_play(tree, game, 0)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await Util.wait_stage_ready(tree, game, 1, 120, false)
+	var defaults := await default_systems(tree, game, plant)
 	_pause_visual_dressing(game)
 	game.ctx.calm = true
 	clear_all_enemies(tree)
@@ -40,6 +41,7 @@ static func run(tree: SceneTree, plant := "") -> Dictionary:
 	await tree.process_frame
 
 	return {
+		"default_systems": defaults,
 		"no_input_baseline": no_input_baseline,
 		"pilot_abilities": pilot_abilities,
 		"actives": actives,
@@ -749,3 +751,28 @@ static func _probe_actives(tree: SceneTree, game: Node) -> Array:
 			"ui_only_deltas": verdict["ui_only_deltas"],
 		})
 	return results
+
+static func default_systems(tree: SceneTree, game: Node, plant: String) -> Dictionary:
+	var tuning = game.tuning
+	var redline = game.player.redline
+	var locks = game.world.locks
+	var overtime = locks.overtime
+	var audio = game.presentation.audio
+	var checks := {}
+	checks.heat = tuning.option("heat") == "on" and redline.skim(redline.SKIM_MIN_TIER)
+	overtime.offer(game.player.shown_position(), 0.0, locks.lock_row())
+	checks.overtime = tuning.option("overtime") == "on" and overtime.is_active()
+	overtime.clear()
+	var bar: int = audio.set_director.bar
+	checks.set_director = audio.set_director_on() and audio.set_director.read({}).bar == bar + 1
+	audio.set_director.reset()
+	var posts: bool = not game.world.survey_posts.standing.is_empty()
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	await Util.wait_stage_ready(tree, game, 2, 120, false)
+	checks.posts = tuning.option("posts") == "on" and (posts or not game.world.survey_posts.standing.is_empty())
+	checks.approach = tuning.option("approach") == "on" and not game.world.bowl_approach.racks.is_empty()
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await Util.wait_stage_ready(tree, game, 1, 120, false)
+	if Util.plant_has(plant, "default_system_broken"):
+		checks.heat = false
+	return checks

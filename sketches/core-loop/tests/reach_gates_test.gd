@@ -104,7 +104,6 @@ func _run_spot() -> bool:
 
 func _check_spot() -> void:
 	var offers: Array = _game.ctx.build.gates.offers
-	var bay = _game.world.bay
 	var at := _spot_at(_spot)
 	var problems := []
 	if _mode == "slots" and _game.flow.state_name() != "gates":
@@ -112,7 +111,7 @@ func _check_spot() -> void:
 	# The rolled pair takes the two outermost slots; a hot-wired part waiting at the gates (the
 	# Warden break's rare part, systems audit pass D) makes three and fills all three.
 	var wanted: Array = _slots if offers.size() == 3 and _hotwire_waiting() else [_slots[0], _slots[2]]
-	if _mode == "slots":
+	if _mode in ["slots", "control"]:
 		if offers.size() != wanted.size():
 			problems.append("%d offers" % offers.size())
 		else:
@@ -121,12 +120,6 @@ func _check_spot() -> void:
 				var want: Vector2 = wanted[i]["at"]
 				if Vector2(o["at"].x, o["at"].z).distance_to(want) > SLOT_TOLERANCE or (o["facing"] as Vector3).distance_to(Vector3(0.0, 0.0, 1.0)) > 0.001:
 					problems.append("gate %d at %s facing %s, slot %s" % [i, o["at"], o["facing"], want])
-	if not bay.docked:
-		problems.append("bay not docked")
-	elif _mode == "slots" and (absf(bay.deck_y() - DECK_Y) > DECK_TOLERANCE or Vector2(bay.cradle_at.x, bay.cradle_at.z).distance_to(CRADLE) > 0.5):
-		problems.append("deck y %.2f, cradle %s" % [bay.deck_y(), bay.cradle_at])
-	if bay._warned:
-		problems.append("no clear dock warning")
 	if not problems.is_empty():
 		_bad[_mode].append("spot %d at %s: %s" % [_spot, at, problems])
 
@@ -136,29 +129,26 @@ func _hotwire_waiting() -> bool:
 	return pending["state"] == "fit" and pending["part_id"] != "" and not pending["part_id"] in _game.run.parts
 
 
-# A three-gate offer at the same spot: all three slots, in order, and the bay docks behind them.
+# A three-gate offer at the same spot: all three slots, in order, behind them.
 func _check_three() -> void:
 	if _mode != "slots":
 		return
 	var gates = _game.ctx.build.gates
-	var bay = _game.world.bay
 	var ids: Array = Parts.ids().slice(0, 3)
 	var ball: Vector3 = _game.player.ball_position()
 	gates.close()
-	bay.undock()
 	var offers: Array = gates.open(ids, ball, Vector3(0.0, 0.0, 1.0), [])
-	_game.world._on_reward_offered(offers)
-	var ok: bool = offers.size() == 3 and bay.docked and not bay._warned
+	var ok: bool = offers.size() == 3
 	for i in mini(offers.size(), 3):
 		var want: Vector2 = _slots[i]["at"]
 		ok = ok and Vector2(offers[i]["at"].x, offers[i]["at"].z).distance_to(want) <= SLOT_TOLERANCE
 	if not ok:
-		_three_bad.append("spot %d: %d offers, docked %s" % [_spot, offers.size(), bay.docked])
+		_three_bad.append("spot %d: %d offers" % [_spot, offers.size()])
 
 
 func _next_mode() -> bool:
 	if _mode == "slots":
-		_t.check("gates stand at the slots and the bay docks, 16 of 16", _bad["slots"].is_empty(),
+		_t.check("gates stand at the slots, 16 of 16", _bad["slots"].is_empty(),
 			"%d of %d spots failed: %s" % [_bad["slots"].size(), RINGS.size() * SPOTS_PER_RING, _bad["slots"]])
 		_t.check("a three-gate offer fills the three slots, 16 of 16", _three_bad.is_empty(), "failed spots: %s" % [_three_bad])
 		_mode = "control"
@@ -166,8 +156,8 @@ func _next_mode() -> bool:
 		_game.ctx.terrain.map().gate_slots = []
 		return false
 	_game.ctx.terrain.map().gate_slots = _slots
-	_t.check("control: with the slots emptied the bay fails to dock somewhere", not _bad["control"].is_empty(),
-		"%d of %d spots fail to dock without the slot path, first: %s" % [_bad["control"].size(), RINGS.size() * SPOTS_PER_RING,
+	_t.check("control: with the slots emptied gates miss the fixed spots", not _bad["control"].is_empty(),
+		"%d of %d spots shift without the slot path, first: %s" % [_bad["control"].size(), RINGS.size() * SPOTS_PER_RING,
 			_bad["control"][0] if not _bad["control"].is_empty() else "none"])
 	_mode = "past"
 	_step = 0

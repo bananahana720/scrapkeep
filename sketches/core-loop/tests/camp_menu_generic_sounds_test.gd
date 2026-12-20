@@ -306,20 +306,4 @@ func _workshop_wasd(audio) -> void:
 		_t.eq("menu workshop pick: A moves focus back with menu_move", _menu_cues(audio, from), ["menu_move"])
 		workshop.close_pick()
 		await _frames(20)
-	var s = workshop.shop()
-	if s != null:
-		s.enter()
-		workshop.open_counter()
-		await _frames(20)
-		var from: int = audio.cue_log_total
-		Push.key(root, KEY_D)
-		await _frames(20)
-		_t.eq("menu workshop counter: D moves focus with menu_move", _menu_cues(audio, from), ["menu_move"])
-		from = audio.cue_log_total
-		Push.key(root, KEY_S)
-		await _frames(20)
-		_t.eq("menu workshop counter: S moves focus down with menu_move", _menu_cues(audio, from), ["menu_move"])
-		workshop.close_counter()
-		s.inside = false
-		await _frames(10)
 	workshop.armed = false

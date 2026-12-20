@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Runarc Round 2 checks: Called Shot payoff sub-tag, Redline risk-reward snapshot,
-# Reward Gate synergy completion prompt, and ShopCounter SPIL-9 bench tile.
+# Reward Gate synergy completion prompt.
 
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Redline := preload("res://src/combat/redline.gd")

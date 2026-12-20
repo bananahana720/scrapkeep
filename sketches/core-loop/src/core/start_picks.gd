@@ -10,7 +10,7 @@ const KINDS := ["part", "cogs", "core"]
 const START_COGS := 60
 const SOURCE := "start_pick"
 const EFFECT_WORDS := 6
-const COGS_EFFECT := "Spend at Moss's counter"
+const COGS_EFFECT := "Spend at scrap stations"
 const CORE_EFFECT := "Rarer parts this stage"
 
 const LISTS := {

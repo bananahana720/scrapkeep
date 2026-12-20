@@ -66,6 +66,8 @@ test("summarizeReport fails closed on empty sections, missing sections, and all_
   const falseAllPreserved = summarizeReport({
     moss: {
       all_preserved: false,
+      hybrid_economy_wired: { ok: true },
+      reference_census: { counts: { runtime_mechanics: 0, ui_controls: 0, tuning_and_cli: 0 } },
       preservation_checks: {
         workshop_treepick_and_companion: { ok: true },
         moss_bubble_radio: { ok: true },
@@ -118,6 +120,13 @@ test("validateProbeSections, assertCleanGodotOutput, and ensureProjectImported f
       validateProbeSections(
         {
           behavioral: {
+            default_systems: {
+              heat: true,
+              posts: true,
+              approach: true,
+              overtime: true,
+              set_director: true,
+            },
             pilot_abilities: [],
             actives: [],
             micro_mutations: [],
@@ -195,6 +204,13 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
       world_fx_issues: [],
     },
     behavioral: {
+      default_systems: {
+        heat: true,
+        posts: true,
+        approach: true,
+        overtime: true,
+        set_director: true,
+      },
       no_input_baseline: { slots_tested: 42, false_passes: 0, failures: [] },
       pilot_abilities: [{ pilot: "sable", slot: "weapon", verdict: "pass" }],
       actives: [{ id: "a1", verdict: "pass" }],
@@ -223,6 +239,7 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
     },
     moss: {
       all_preserved: true,
+      hybrid_economy_wired: { ok: true },
       preservation_checks: {
         workshop_treepick_and_companion: { ok: true },
         moss_bubble_radio: { ok: true },
@@ -247,8 +264,8 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
   assert.equal(summary.passing, false);
   assert.equal(summary.failures_by_section.spatial, 5);
   assert.equal(summary.failures_by_section.behavioral, 6);
-  assert.equal(summary.failures_by_section.moss, 0);
-  assert.equal(summary.failure_count, 11);
+  assert.equal(summary.failures_by_section.moss, 8);
+  assert.equal(summary.failure_count, 19);
   assert.equal(summary.spatial.anchor_field_markers, 1);
   assert.equal(summary.behavioral.micro_mutations.verdicts.hud_flash_placebo, 1);
   assert.equal(summary.behavioral.micro_mutations.verdicts.dead_no_delta, 1);
@@ -278,15 +295,11 @@ test("scanMossReferences enumerates live Moss references and throws on non-ENOEN
     census.total_references > 50,
     `expected >50 Moss references, got ${census.total_references}`,
   );
-  assert.ok(census.counts.runtime_mechanics > 0, "expected runtime_mechanics references");
-  assert.ok(census.counts.ui_controls > 0, "expected ui_controls references");
-  assert.ok(census.counts.lore_and_strings > 0, "expected lore_and_strings references");
-  assert.ok(census.counts.work_orders_and_sets > 0, "expected work_orders_and_sets references");
-  assert.ok(census.by_token.bay_gd > 0, "expected bay.gd reference");
-  assert.ok(census.by_token.shop_gd > 0, "expected shop.gd reference");
-  assert.ok(census.by_token.shop_counter > 0, "expected ShopCounter reference");
-  assert.ok(census.by_token.talk_button > 0, "expected TalkButton reference");
-  assert.ok(census.by_token.moss_scale > 0, "expected moss_scale reference");
+  assert.equal(census.counts.runtime_mechanics, 0);
+  assert.equal(census.counts.ui_controls, 0);
+  assert.equal(census.counts.tuning_and_cli, 0);
+  assert.ok(census.counts.lore_and_strings > 0);
+  assert.ok(census.counts.work_orders_and_sets > 0);
   assert.ok(census.by_token.moss_jukebox > 0, "expected moss_jukebox reference");
   assert.ok(census.by_token.work_orders > 0, "expected work_orders reference");
 
@@ -296,13 +309,15 @@ test("scanMossReferences enumerates live Moss references and throws on non-ENOEN
     mkdirSync(path.join(tmpDir, "src/ui"), { recursive: true });
     writeFileSync(
       path.join(tmpDir, "src/ui/sample_shop.gd"),
-      'const LABEL := "Moss Closed"\nconst SCALE := "moss_scale"\n',
+      'const LABEL := "Moss Closed"\nconst SCALE := "moss_scale"\nvar counter = ShopCounter.new()\nvar talk = TalkButton.new()\nvar stage = MossBay.new()\nvar prop = "moss_hover_barge"\n',
       "utf8",
     );
     const fx = scanMossReferences(tmpDir);
     assert.equal(fx.files_scanned, 1);
     assert.equal(fx.by_token.moss_closed, 1);
-    assert.equal(fx.counts.ui_controls, 2);
+    assert.equal(fx.counts.ui_controls, 3);
+    assert.equal(fx.counts.tuning_and_cli, 1);
+    assert.equal(fx.counts.runtime_mechanics, 2);
 
     if (typeof process.getuid === "function" && process.getuid() !== 0) {
       writeFileSync(unreadable, 'const X := "Moss"\n', "utf8");
@@ -340,7 +355,7 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
       runGate({
         out: outPlantedMoss,
         only: "moss",
-        plant: "moss_treepick_broken,moss_bubble_broken,moss_save_corrupt",
+        plant: "moss_treepick_broken,moss_bubble_broken,moss_save_corrupt,hybrid_broken",
         project: DEFAULT_PROJECT,
         timeoutSec: 120,
       }),
@@ -361,6 +376,8 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
       }),
     ]);
 
+    assert.equal(cleanMoss.summary.moss.passing, true);
+    assert.equal(plantedMoss.summary.moss.hybrid_economy_wired, false);
     assert.equal(cleanMoss.summary.moss.all_preserved, true);
     assert.equal(cleanMoss.summary.moss.preservation_failed, 0);
     assert.ok(existsSync(path.join(outCleanMoss, "report.json")));
@@ -420,6 +437,7 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
     );
 
     const bh = plantedBehav.sections.behavioral;
+    assert.deepEqual(plantedBehav.summary.behavioral.disabled_systems, []);
     assert.equal(bh.no_input_baseline.slots_tested, 42);
     assert.equal(
       bh.no_input_baseline.false_passes,

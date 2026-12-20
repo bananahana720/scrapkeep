@@ -59,14 +59,6 @@ func _run() -> void:
 		var p: Vector3 = target + Vector3(cos(i * 1.3) * 17, 0, sin(i * 1.3) * 17)
 		game.ctx.spawner.spawn_enemy("chaser", terrain.drop_point(p.x, p.z, 1.2))
 	await _shot("warden", target + Vector3(-12, 7, -17), target + Vector3(0, 3, 0), Cams.LOOK["warden"]["fov"])
-	var bay = game.world.bay
-	bay.visible = true
-	bay._barge.visible = true
-	bay._barge.position = Vector3(50, 65, -90)
-	var bay_at: Vector3 = bay._barge.global_position
-	_pose(bay_at + Vector3(0, 2, 0))
-	await _shot("moss", bay_at + Vector3(-2, 6, 12), bay_at + Vector3(-14, 2.8, 0), Cams.LOOK["moss"]["fov"])
-	bay.visible = false
 	ball = terrain.drop_point(-65, -130, 1.2)
 	_pose(ball)
 	var fitted: Dictionary = game.presentation.hero_assets.shell_of(game.player)

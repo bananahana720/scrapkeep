@@ -10,7 +10,6 @@ const LaunchCard := preload("res://src/ui/launch_card.gd")
 const ChasePlate := preload("res://src/ui/chase_plate.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const StartPickCard := preload("res://src/ui/start_pick_card.gd")
-const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
@@ -46,7 +45,7 @@ const T := preload("res://tests/support/t.gd")
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
 const WORKS := UiTokens.Hand.OLD_WORKS
 const SURFACES := ["launch_card.gd", "chase_plate.gd", "achievements_page.gd", "boss_plate.gd", "screens.gd"]
-const SWEPT := ["start_pick_card.gd", "shop_counter.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
+const SWEPT := ["start_pick_card.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
 
 var _t := T.new("old_works_screens_hand_test")
 # A hand_plate call that passes kindness = true.
@@ -460,10 +459,6 @@ func _off_mint() -> void:
 	card.queue_free()
 	var fake := FakeGame.new()
 	fake.run = run
-	var counter = ShopCounter.new()
-	counter.game = fake
-	_t.eq("Sable's shop counter tints with her screen colour", counter._class_color(), ClassDef.SABLE_SCREEN)
-	counter.free()
 	var tones := ControlsDiagram.entries(sable).values().filter(func(e): return e.lit).map(func(e): return e.tone)
 	_t.check("Sable's controls diagram keys wear her screen colour", not tones.is_empty() and tones.all(func(c): return c == ClassDef.SABLE_SCREEN), str(tones))
 	var notes = FieldNotes.new()

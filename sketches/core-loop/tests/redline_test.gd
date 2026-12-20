@@ -9,7 +9,7 @@ const HEAVY_KIND := "plated_brute"
 
 # Heat on the shell (src/combat/redline.gd, docs/design/loops.md Spec 1). The rule on its own
 # (fill, hold, drain, skim, spend, cook-off, the three modes), then the wiring in a real Game:
-# the flag is off by default, a hot shell scales a hit at the run's one damage choke point, a
+# the flag can be switched off, a hot shell scales a hit at the run's one damage choke point, a
 # blast strikes inside its radius and not outside it, and a cook-off takes its share of the hull.
 # Evidence limit: the rule and its numbers, not a played run; whether it makes a player stay hot
 # is the kill line's question (loops.md "The prototype").
@@ -128,15 +128,15 @@ func _log_line() -> Dictionary:
 
 
 func _run() -> void:
-	await _start(PackedStringArray())
-	_check("flag off by default", _player.redline.mode == Redline.OFF, "mode %s" % _player.redline.mode)
+	await _start(PackedStringArray(["--heat=off"]))
+	_check("explicitly disabled", _player.redline.mode == Redline.OFF, "mode %s" % _player.redline.mode)
 	var off_line := _log_line()
 	_check("a flag-off log line has no redline key", not off_line.is_empty() and not off_line.has("redline"),
 		"keys %d, redline %s" % [off_line.size(), off_line.has("redline")])
 	_game.queue_free()
 	await process_frame
 
-	await _start(PackedStringArray(["--heat=on"]))
+	await _start(PackedStringArray())
 	var red: Redline = _player.redline
 	_check("the flag sets the mode at the run's start", red.mode == Redline.ON, "mode %s" % red.mode)
 

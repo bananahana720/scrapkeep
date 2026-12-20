@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Shop := preload("res://src/build/shop.gd")
-const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const Companion := preload("res://src/core/companion.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 
@@ -72,28 +71,18 @@ func _run_checks() -> void:
 	var stage: int = run.stage
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 
-	var counter := ShopCounter.new()
-	counter.setup(_game)
-	_game.hud.add_child(counter)
 	shop.enter()
-	counter.open(shop, 0.0)
-	_check("off", counter.tile_for("stow") == null and shop.stow_core()["reason"] == Shop.LOCKED and not run.to_entrance_doc().has("arrived_core"),
+	_check("off", shop.stow_core()["reason"] == Shop.LOCKED and not run.to_entrance_doc().has("arrived_core"),
 		"flag off: no plate, verb locked, no doc key")
 
 	tuning.apply_args(PackedStringArray(["--carry-core=on"]), "launch")
-	counter.refresh()
-	var plate = counter.tile_for("stow")
-	_check("plate", plate != null and plate.state() == "ok" and String(plate.rec.get("seat_icon", "")) == CompanionPanel.PIECE_ICONS["escape_vent"],
-		"stow plate %s" % (plate.rec if plate != null else {}))
-	if plate != null:
-		counter.press(plate)
+	shop.stow_core()
 	var seated: Array = run.companion.get("sockets", [])
 	_check("stowed", run.carried_core == 1 and run.bonus_cores == 1 and seated == ["primer_coil"] and run.core_seat == "escape_vent"
 		and (run.companion.get("owned", []) as Array).size() == 3 and run.companion.keys() == whole.keys(),
 		"carried %d, cores %d, sockets %s, unseated %s, doc keys %s" % [run.carried_core, run.bonus_cores, seated, run.core_seat, run.companion.keys()])
-	counter.refresh()
 	var again: Dictionary = shop.stow_core()
-	_check("one only", not bool(again["ok"]) and again["reason"] == Shop.CAPPED and counter.tile_for("stow").state() == "spent",
+	_check("one only", not bool(again["ok"]) and again["reason"] == Shop.CAPPED,
 		"second stow: %s" % again["reason"])
 
 	# The companion panel during the ride: the held socket shows the core, a piece cannot fill it,
@@ -128,8 +117,7 @@ func _run_checks() -> void:
 	_check("arrives", run.carried_core == 0 and run.bonus_cores == 1 and run.arrived_core == 1 and run.gate_tier_bonus() == 1
 		and (run.companion.get("sockets", []) as Array) == ["primer_coil", "escape_vent"],
 		"stage %d: cores %d, gate bonus %d, sockets %s" % [run.stage, run.bonus_cores, run.gate_tier_bonus(), run.companion.get("sockets")])
-	counter.refresh()
-	_check("rides once", not run.can_stow_core() and shop.stow_core()["reason"] == Shop.CANT_AFFORD and counter.tile_for("stow").state() == "poor",
+	_check("rides once", not run.can_stow_core() and shop.stow_core()["reason"] == Shop.CANT_AFFORD,
 		"the arrived core: %s" % shop.stow_core()["reason"])
 	run.add_core("test", Vector3.ZERO)
 	_check("own core rides", run.can_stow_core(), "a core of this stage can still ride")
@@ -157,7 +145,6 @@ func _run_checks() -> void:
 	var rode: bool = run.carried_core == 1
 	_check("cost on the run", run.stow_cost() == "" and rode, "riding: no further cost")
 	shop.leave()
-	counter.close()
 	var lone := Companion.new()
 	for id in ["primer_coil", "escape_vent", "ram_prow"]:
 		lone.acquire(id)

@@ -90,7 +90,7 @@ func _pure() -> void:
 		"event-dust-squall": ["event", "dust_squall"], "event-arena": ["activity", "round_arena"],
 		"miniboss": ["miniboss", "miniboss"], "anthem-gate-crane": ["miniboss", "rogue_crane"],
 		"anthem-haul-skip": ["miniboss", "rogue_skip"], "anthem-cable-tender": ["miniboss", "rogue_tender"], "anthem-gate-crane-heavy": ["miniboss", "rogue_crane_heavy"],
-		"anthem-haul-skip-heavy": ["miniboss", "rogue_skip_heavy"], "anthem-cable-tender-heavy": ["miniboss", "rogue_tender_heavy"], "miniboss-heavy": ["miniboss", "miniboss_heavy"], "moss-shop": ["shop", "bay"], "modifier-par": ["modifier", "par"], "modifier-curse": ["modifier", "curse"],
+		"anthem-haul-skip-heavy": ["miniboss", "rogue_skip_heavy"], "anthem-cable-tender-heavy": ["miniboss", "rogue_tender_heavy"], "miniboss-heavy": ["miniboss", "miniboss_heavy"], "modifier-par": ["modifier", "par"], "modifier-curse": ["modifier", "curse"],
 		"fabricator": ["fabricator", "fabricator_used"],
 		"secret-lost-tape": ["find", "flume_weir_cache"], "secret-after-hours": ["jukebox", "bay_jukebox"],
 		"secret-brindle-swing": ["remix", "brindle"], "secret-chip-keepers": ["remix", "champion"],
@@ -113,7 +113,7 @@ func _pure() -> void:
 	_t.eq("one pass of the lost tape is 16 bars at 90", TuneMoments.pass_frames("secret-lost-tape"), roundi(16 * 4 * 60.0 / 90.0 * 44100))
 	var yes := func(_id): return true
 	var moments := [{"id": "landmark-sinkhole", "kind": "landmark", "seq": 1}, {"id": "event-flood", "kind": "event", "seq": 2},
-		{"id": "moss-shop", "kind": "shop", "seq": 3}]
+		{"id": "moss-shop", "kind": "jukebox", "seq": 3}]
 	_t.eq("the higher priority plays", TuneMoments.top(moments, yes), "event-flood")
 	_t.eq("a missing pack is passed over", TuneMoments.top(moments, func(id): return id != "event-flood"), "moss-shop")
 	_t.eq("no pack, no moment", TuneMoments.top(moments, func(_id): return false), "")
@@ -212,18 +212,18 @@ func _process(_delta: float) -> bool:
 	a.landmark_moment("spillway_dam", 0.95)
 	_t.eq("and the landmark does not come back this stage", a.staged.size(), n)
 
-	a.begin_moment("shop", "bay", "moss-shop")
-	_t.eq("Moss's bay plays his counter", _last(a), "moss-shop")
+	a.begin_moment("jukebox", "camp", "moss-shop")
+	_t.eq("Camp plays the record", _last(a), "moss-shop")
 	a.jukebox_flipped()
 	_t.eq("the jukebox finds After Hours", _last(a), "secret-after-hours")
 	a.jukebox_flipped()
-	_t.eq("a second press goes back to the counter", _last(a), "moss-shop")
-	# Before the first win the B-side is shut where secrets.gd exists: the flip keeps the counter.
+	_t.eq("a second press goes back to the record", _last(a), "moss-shop")
+	# Before the first win the B-side is shut where secrets.gd exists: the flip keeps the record.
 	var won = a.ctx.profile
 	a.ctx.profile = Profile.new()
 	a.jukebox_flipped()
 	if ResourceLoader.exists(TuneRows.SECRETS):
-		_t.eq("before the first win the flip keeps the counter", _last(a), "moss-shop")
+		_t.eq("before the first win the flip keeps the record", _last(a), "moss-shop")
 	else:
 		_t.eq("with no secrets.gd the flip finds After Hours for anyone", _last(a), "secret-after-hours")
 		a.jukebox_flipped()
@@ -233,7 +233,7 @@ func _process(_delta: float) -> bool:
 	if not ResourceLoader.exists(TuneRows.SECRETS):
 		a.jukebox_flipped()
 	a.ctx.profile = won
-	a.end_moment("shop", "bay")
+	a.end_moment("jukebox", "camp")
 	_t.eq("leaving the bay returns", _last(a), "")
 
 	n = a.staged.size()
@@ -336,7 +336,7 @@ func _process(_delta: float) -> bool:
 	ev.event_started.emit("flood")
 	none.activity_cue("arena", "telegraph")
 	none.landmark_moment("headframe", 1.0)
-	none.begin_moment("shop", "bay", "moss-shop")
+	none.begin_moment("jukebox", "camp", "moss-shop")
 	none.jukebox_flipped()
 	none.fabricator_used()
 	ev.synergy_discovered.emit("reach_pressure_cache", "world", true)
