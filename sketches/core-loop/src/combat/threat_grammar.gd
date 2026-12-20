@@ -306,9 +306,8 @@ static func close_crowd(tree: SceneTree, centre: Vector3) -> bool:
 
 
 static func edge_width(d: Dictionary) -> float:
-	if d.has("fine_lines"):
-		return FINE_EDGE
-	return clampf(float(d.get("r_out", 0.0)) * EDGE_PER_METRE, EDGE_MIN, EDGE_MAX)
+	var width := clampf(float(d.get("r_out", 0.0)) * EDGE_PER_METRE, EDGE_MIN, EDGE_MAX)
+	return width * 0.5 if d.has("fine_lines") else width
 
 
 static func normalized_progress(value: float) -> float:
