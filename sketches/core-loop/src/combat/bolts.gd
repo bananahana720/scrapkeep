@@ -48,6 +48,7 @@ var retired := 0
 var fired := 0
 
 var _bolts: Array = []
+var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
 
@@ -292,7 +293,9 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 		var blocked := false
 		var normal := Vector3.ZERO
 		if from.distance_squared_to(to) > 0.000001:
-			var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
+			_wall_ray.from = from
+			_wall_ray.to = to
+			var wall := space.intersect_ray(_wall_ray)
 			if not wall.is_empty():
 				end = wall["position"]
 				normal = wall.get("normal", Vector3.ZERO)

@@ -183,6 +183,9 @@ func _init() -> void:
 
 
 func mark_dirty(i: int) -> void:
+	# The script path scans soa_dirty directly. Only the native step drains this queue.
+	if not _native_synced:
+		return
 	if i >= 0 and i < _dirty_mark.size() and _dirty_mark[i] == 0:
 		_dirty_mark[i] = 1
 		_dirty_queue.append(i)
@@ -1149,7 +1152,10 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 				if is_instance_valid(eb):
 					flush_clocks_to(i, eb)
 			_native_active = false
-		_native_synced = false
+		if _native_synced:
+			_native_synced = false
+			_dirty_queue.clear()
+			_dirty_mark.fill(0)
 		for i in n:
 			var eb := nodes[i]
 			if not is_instance_valid(eb):
