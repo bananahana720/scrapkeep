@@ -23,6 +23,9 @@ var previous_speed := Vector3.ZERO
 var card_index := -1
 var menu_moves := 0
 var proc_total := 0
+var stuck_frames := 0
+var detour_frames := 0
+var detour_side := 1.0
 
 
 func sample(host, dev, key: String, frames: int) -> Dictionary:
@@ -141,7 +144,12 @@ func _play(row: Dictionary) -> void:
 			return
 	var local: Vector3 = game.camera.yaw_basis().inverse() * (destination - pos)
 	var move := Vector2(local.x, -local.z).normalized()
-	if game.flow.boss_active and local.length() < 24.0:
+	var approach := lane in ["reward", "runarc", "creatures"]
+	var distance := Vector2(local.x, local.z).length()
+	if approach:
+		var drift: Vector3 = game.camera.yaw_basis().inverse() * velocity
+		move = _steer(move, distance, Vector2(drift.x, -drift.z))
+	elif game.flow.boss_active and local.length() < 24.0:
 		move = move.rotated(1.2)
 	intent.hold["move"] = move
 	if lane != "camp":
@@ -151,10 +159,25 @@ func _play(row: Dictionary) -> void:
 		intent.hold["harpoon_held"] = player.kit.hooked
 	if reaction <= 0:
 		reaction = rng.randi_range(12, 30)
-		intent.press = {"shift_pressed": speed < 18.0, "fire_pressed": lane != "horde", "active_pressed": row["near"] > 0,
-			"harpoon_pressed": not player.kit.hooked and (lane == "harpoon" or row["near"] > 0),
-			"jump_pressed": speed < 2.0}
+		intent.press = {"shift_pressed": distance > 45.0 if approach else speed < 18.0, "fire_pressed": lane != "horde", "active_pressed": row["near"] > 0,
+			"harpoon_pressed": not approach and not player.kit.hooked and (lane == "harpoon" or row["near"] > 0),
+			"jump_pressed": speed < 2.0 or detour_frames > 0}
 	reaction -= 1
+
+
+func _steer(heading: Vector2, distance: float, velocity: Vector2) -> Vector2:
+	stuck_frames = stuck_frames + 1 if distance > 10.0 and velocity.length() < 5.0 else 0
+	if stuck_frames >= 15 and detour_frames == 0:
+		detour_side *= -1.0
+		detour_frames = 30
+		stuck_frames = 0
+	if detour_frames > 0:
+		intent.hold["brake_held"] = false
+		detour_frames -= 1
+		return heading.rotated(detour_side * 1.3)
+	var desired := heading * clampf(distance * 0.7, 5.0, 32.0)
+	intent.hold["brake_held"] = distance < 40.0 and velocity.dot(heading) < velocity.length() * 0.65
+	return (desired - velocity).normalized()
 
 
 func _browse_menu(row: Dictionary) -> bool:

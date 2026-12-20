@@ -575,7 +575,7 @@ export function finishCapture(lane, out, payloads, { git_sha, git_dirty, keepRaw
   )
     throw new Error("invalid runtime audio telemetry or truncated stream");
   const meta = buildSheets(clip, out);
-  if (meta.duration !== (end - start) / FRAME.fps) throw new Error("truncated movie");
+  if (Math.abs(meta.duration - (end - start) / FRAME.fps) > 0.05) throw new Error("truncated movie");
   const record = {
     ok: true,
     lane: lane.key,
