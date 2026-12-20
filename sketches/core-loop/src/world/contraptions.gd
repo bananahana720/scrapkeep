@@ -2440,9 +2440,13 @@ func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node
 	body.add_to_group(Augments.ANCHOR_GROUP)
 	body.position = at
 	var col := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
+	# Rivet reads the faces of every solid anchor in its path.
+	var sphere := SphereMesh.new()
 	sphere.radius = radius
-	col.shape = sphere
+	sphere.height = radius * 2.0
+	sphere.radial_segments = 8
+	sphere.rings = 3
+	col.shape = sphere.create_convex_shape()
 	body.add_child(col)
 	parent.add_child(body)
 	return body
