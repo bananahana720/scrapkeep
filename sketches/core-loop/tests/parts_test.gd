@@ -14,6 +14,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Pattern := preload("res://src/combat/pattern.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -213,7 +214,26 @@ func _check_dash_vane() -> void:
 	shell_hit.free()
 
 
+func _forked_lead_damage(parts: Array, count: int) -> float:
+	_set_parts(parts)
+	_combat._patterns[Weapons.FORKED_LEAD].count = count
+	_combat.bolts.clear()
+	_combat._fire(Weapons.FORKED_LEAD)
+	if parts.is_empty():
+		_t.eq("Forked Lead fires %d bolts" % count, _combat.bolts.live(), count)
+	var total := 0.0
+	for bolt in _combat.bolts._bolts:
+		total += float(bolt["damage"])
+	_combat.bolts.clear()
+	return total
+
+
 func _check_loose_trigger() -> void:
+	for count in [1, 2, 4, Pattern.MAX_VOLLEY]:
+		var base := _forked_lead_damage([], count)
+		var boosted := _forked_lead_damage(["loose_trigger"], count)
+		_t.near("Loose Trigger adds 20%% to Forked Lead with %d bolts" % count, boosted, base * 1.2)
+
 	# Pure math check for +25% window extension.
 	var base_w := Vector2(0.40, 0.60)
 	var ext_w: Vector2 = _combat.extended_window(base_w, 0.25)
