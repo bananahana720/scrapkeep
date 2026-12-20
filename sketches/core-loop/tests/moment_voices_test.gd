@@ -108,7 +108,7 @@ func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 				var stamp := ""
 				if piece.kind == "stamp":
 					stamp = piece.text
-				elif piece.get("slot") == "ticket":
+				elif piece.get("slot") == "ticket" and piece.has("card"):
 					stamp = piece.card[1]
 				if stamp in celebrate:
 					seen += 1

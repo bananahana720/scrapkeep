@@ -5,7 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
 # Build against the real codex and cores (DEMO-SPEC, CONTRACTS):
-#   - one build card per maker trick and the four callback cards are declared by the first
+#   - one build card per maker trick and the three callback cards are declared by the first
 #     tick of play;
 #   - a maker trick's first firing publishes synergy_discovered once (through the
 #     codex), with the treasure burst; activating it publishes nothing, and a retry that
@@ -106,8 +106,8 @@ func _next() -> void:
 func _check_declared() -> void:
 	var cards: Array = _game.codex.entries("build")
 	var hints: Array = cards.map(func(c): return c["hint"])
-	# One card per maker trick and v2 W4's four callback cards (Strike, Spare, Turkey, Too heavy for you).
-	var want := Synergies.ROWS.keys().filter(func(id): return Synergies.in_play(id)).size() + 4
+	# One card per maker trick and the three callback cards (Strike, Spare, Turkey).
+	var want := Synergies.ROWS.keys().filter(func(id): return Synergies.in_play(id)).size() + 3
 	var lattice: Array = cards.filter(func(c): return c["id"] == "storm_lattice")
 	_report("build cards declared", cards.size() == want and _build.codex_declarations().size() == want
 			and not lattice.is_empty() and String(lattice[0]["hint"]).begins_with("Two ") and String(lattice[0]["hint"]).ends_with(" parts"),

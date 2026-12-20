@@ -154,6 +154,11 @@ static func subtitle_text(p: Dictionary) -> String:
 	return line
 
 
+static func title_height(k: float) -> float:
+	# Reserve two subtitle lines when the pilot, world and loss no longer fit on one.
+	return maxf(118.0 * k, UiFonts.bold().get_height(UiTokens.CAPTION) * 3.0 + 10.0)
+
+
 static func subtitle_font(p: Dictionary, room: float, k: float) -> int:
 	var font := UiFonts.bold()
 	var fs := maxi(UiTokens.CAPTION, int(19.0 * k))
@@ -183,7 +188,7 @@ func _draw() -> void:
 	draw_rect(box.grow(-4.0 * k), Color(Palette.COPPER, 0.85), false, 2.2 * k)
 	draw_rect(box.grow(-7.0 * k), Color(Palette.LEDGER_CREAM, 0.75), false, 1.2 * k)
 	var margin := 22.0 * k
-	var title_h := 118.0 * k
+	var title_h := title_height(k)
 	_draw_title(Rect2(box.position + Vector2(margin, margin), Vector2(box.size.x - margin * 2.0, title_h)), p, k)
 	var card := melodrama(p)
 	var stamp := win_stamp(p)
@@ -229,7 +234,7 @@ static func card_fits(box: Rect2, list: Array, kept: Array, card: String) -> boo
 static func panel_rects(box: Rect2, list: Array) -> Array:
 	var k := box.size.x / 720.0
 	var margin := 22.0 * k
-	var title_h := 118.0 * k
+	var title_h := title_height(k)
 	var area := Rect2(box.position.x + margin, box.position.y + margin * 2.0 + title_h,
 		box.size.x - margin * 2.0, box.size.y - margin * 3.0 - title_h)
 	return layout(list, area, 12.0 * k)
@@ -263,14 +268,15 @@ func _draw_title(r: Rect2, p: Dictionary, k: float) -> void:
 		title = "SCRAPKEEP"
 	var subtitle := subtitle_text(p)
 	var sub_size := subtitle_font(p, room, k)
-	if font.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x > room:
-		subtitle = String(p.get("pilot_name", ""))
-	if r.size.y < font.get_height(fs) + font.get_height(sub_size):
-		subtitle = ""
-	var title_pos := r.position + Vector2(skew + 12.0 * k, r.size.y * (0.7 if subtitle == "" else 0.52))
+	var subtitle_h := font.get_multiline_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_size).y
+	while fs > UiTokens.CAPTION and font.get_height(fs) + subtitle_h + 6.0 > r.size.y:
+		fs -= 1
+	var top := maxf(0.0, (r.size.y - font.get_height(fs) - subtitle_h) * 0.5)
+	var title_pos := r.position + Vector2(skew + 12.0 * k, top + font.get_ascent(fs))
+	var sub_pos := title_pos + Vector2.DOWN * (font.get_descent(fs) + font.get_ascent(sub_size))
 	draw_string(font, title_pos + Vector2(2.0 * k, 2.0 * k), title, HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(Palette.COPPER, 0.7))
 	draw_string(font, title_pos, title, HORIZONTAL_ALIGNMENT_LEFT, room, fs, Palette.AMBER)
-	draw_string(font, r.position + Vector2(skew + 12.0 * k, r.size.y * 0.86), subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_size, Palette.LEDGER_CREAM)
+	draw_multiline_string(font, sub_pos, subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_size, 2, Palette.LEDGER_CREAM)
 
 
 func _draw_panel(r: Rect2, row: Dictionary, index: int, k: float) -> void:

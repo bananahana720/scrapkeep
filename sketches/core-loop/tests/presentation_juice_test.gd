@@ -93,8 +93,14 @@ func _process(_delta: float) -> bool:
 			_enemy.set_physics_process(true)
 			_game.add_child(_enemy)
 			_enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
-			_next(100)
+			_next(0)
 		1:
+			# Let stage assets finish and start with a full second of hit-stop budget.
+			var warm := _game.get_node_or_null("BakeWarm") as Node
+			if warm != null and not warm.is_warmed():
+				return false
+			_next(1000)
+		2:
 			var before: float = _game.camera._punch
 			_game.events.dashed.emit(Vector3.FORWARD)
 			_check("dash punch", _logged("punch_fov", "dashed") and _game.camera._punch > before, "dashed -> punch_fov, camera fov punch %.1f deg" % _game.camera._punch)
@@ -106,7 +112,7 @@ func _process(_delta: float) -> bool:
 			_game.events.launched.emit(Vector3(0.0, 20.0, 20.0))
 			_check("launch punch", _logged("punch_fov", "launched") and _logged("kick", "launched"), "launched -> fov punch and kick")
 			_next(400)
-		2:
+		3:
 			_sent_before = _sent().size()
 			var sprays: int = _juice.vfx.spawned.get("impact_spray", 0)
 			var sounds: int = _juice.audio.cue_log_total
@@ -146,7 +152,7 @@ func _process(_delta: float) -> bool:
 			_check("no stack", sent == 1 and _juice.hit_stop_log.size() - logged_before == 1,
 				"eight hits in one frame ask once and send %d stop" % sent)
 			_next(200)
-		3:
+		4:
 			_juice.reset_stops()
 			_game.camera._shake = 0.0
 			var gun_base: int = _juice.hit_stop_log.size()
@@ -213,7 +219,7 @@ func _process(_delta: float) -> bool:
 			_check("damage taken does not shake", _logged("edge_flash", "player_hit") and absf(_juice.squash_amount()) > 0.0 and _game.camera._shake == 0.0,
 				"a hit taken flashes the edge, squashes the shell by %.2f and leaves the camera shake at %.2f" % [_juice.squash_amount(), _game.camera._shake])
 			_next(200)
-		4:
+		5:
 			var within := true
 			var values: Array = []
 			for entry in _sent():

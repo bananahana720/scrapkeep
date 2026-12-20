@@ -1371,7 +1371,13 @@ process.exit(bad ? 1 : 0);
           cwd: dir,
           encoding: "utf8",
           timeout: 20_000,
-          env: { ...process.env, GODOT_BIN: fake, SCRAPKEEP_LOCK_DIR: dir, TMPDIR: dir },
+          env: {
+            ...process.env,
+            GODOT_BIN: fake,
+            SCRAPKEEP_LOCK_DIR: dir,
+            SCRAPKEEP_QUIET_DIR: dir,
+            TMPDIR: dir,
+          },
         },
       );
       assert.equal(run.status, 1, run.stdout + run.stderr);

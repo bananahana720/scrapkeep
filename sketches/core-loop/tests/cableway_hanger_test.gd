@@ -15,17 +15,17 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # MOTION-SPEC cableway row (wave 20): the grapple-line ride hangs the ball under the cable and the
 # line view draws a hanger from the collar fairlead up to a trolley clamp on the cable. It builds the
 # Cable Reach's real cable through contraptions.gd, boards it at three banked speeds from two starts,
-# and walks the held path at the world's 90 Hz while the view steps with it. Checks, per speed:
+# and walks the held path at the engine's physics rate while the view steps with it. Checks, per speed:
 # the ball centre stays under the cable with the ball clear of it; the hanger's two ends meet the
 # fairlead and the cable within GAP; the landing end keeps the centre 1 m over the ground. The control
 # rides the old target (the cable end itself) and must fail the clearance check.
 
-const TICK := 1.0 / 90.0
 const GAP := 0.05
 const SPEEDS := [8.0, 24.0, 60.0]
 const CABLE_RADIUS := 0.18
 
 var _t
+var _tick := 1.0 / Engine.physics_ticks_per_second
 
 
 class FakePlayer extends Node3D:
@@ -89,7 +89,7 @@ func _run() -> void:
 		for start in [Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, -2.5)]:
 			var tag := "%.0f m/s, start %s" % [planar, str(start)]
 			var ball := Vector3(from.x, Gorge.flank(from.z + start.z) + 1.0, from.z + start.z)
-			var facts: Array = c.step(TICK, ball, Vector3(planar, 0.0, 0.0), null, false)
+			var facts: Array = c.step(_tick, ball, Vector3(planar, 0.0, 0.0), null, false)
 			var rides := facts.filter(func(f): return f["kind"] == "ride")
 			_t.eq("boards (%s)" % tag, rides.size(), 1)
 			if rides.is_empty():
@@ -107,7 +107,7 @@ func _run() -> void:
 			_t.check("hanger drawn on %d of %d ticks (%s)" % [got["drawn"], got["ticks"], tag], got["drawn"] == got["ticks"])
 			_t.check("centre %.2f m over the ground at the landing end (%s)" % [got["end_y"] - floor_h, tag], got["end_y"] - floor_h >= Tuning.RADIUS)
 			view.set_ride(null)
-			view.step(TICK)
+			view.step(_tick)
 			_t.check("the hanger hides on release (%s)" % tag, not view.hanger.visible)
 			c.cables[0]["rest"] = 0.0
 	# Control: the old target, the cable end itself, puts the cable through the ball.
@@ -142,7 +142,7 @@ func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 	world.add_child(c)
 	c.setup(map, Callable(self, "_ground"), 14.0, 26.0)
 	var ball := Vector3(from.x, Gorge.flank(from.z) + 1.0, from.z)
-	var rides: Array = c.step(TICK, ball, Vector3(24.0, 0.0, 0.0), null, false).filter(func(f): return f["kind"] == "ride")
+	var rides: Array = c.step(_tick, ball, Vector3(24.0, 0.0, 0.0), null, false).filter(func(f): return f["kind"] == "ride")
 	_t.eq("low end boards", rides.size(), 1)
 	if not rides.is_empty():
 		var landing: float = rides[0]["ride"].target.y - Gorge.flank(to.z)
@@ -158,8 +158,9 @@ func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 # world.gd pushes the ride to the view after the contraption step, so a fresh ride's hanger is up that tick.
 func _world_order() -> void:
 	var src := FileAccess.get_file_as_string("res://src/world/world.gd")
-	var step_at := src.find("contraptions[ctx.flow.stage()].step(")
-	var show_at := src.find("\t_show_ride()\n\tif bay.in_yard")
+	var tick := src.get_slice("func _physics_process(", 1).get_slice("\nfunc ", 0)
+	var step_at := tick.find("contraptions[ctx.flow.stage()].step(")
+	var show_at := tick.find("\n\t_show_ride()\n")
 	_t.check("world.gd shows the ride after the contraption step", step_at > 0 and show_at > step_at)
 
 
@@ -188,21 +189,21 @@ func _ride(ride, view, player, start: Vector3, from: Vector3, to: Vector3, hero 
 	view.set_ride(ride)
 	var ball := start
 	player.global_position = start
-	view.step(TICK)
+	view.step(_tick)
 	out["boarding_visible"] = view.hanger.visible
 	if hero != null:
 		pod.global_position = start
-		hero.steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else TICK)
+		hero.steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else _tick)
 	while true:
-		var v = ride.step(TICK)
+		var v = ride.step(_tick)
 		if v == null:
 			break
 		ball = ride.point_at(ride.time)
 		player.global_position = ball
-		view.step(TICK)
+		view.step(_tick)
 		if hero != null:
 			pod.global_position = ball
-			hero.steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else TICK)
+			hero.steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else _tick)
 			out["gap_rope"] = maxf(out["gap_rope"], (pod.find_child("RopeExit", true, false) as Node3D).global_position.distance_to(view.hanger_from))
 		out["ticks"] += 1
 		var on_cable := LineView.clamp_on_cable(from, to, ball)

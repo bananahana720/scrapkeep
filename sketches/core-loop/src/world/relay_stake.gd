@@ -1,6 +1,7 @@
 extends "res://src/world/device.gd"
 
 
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -64,8 +65,8 @@ func _init() -> void:
 
 func build() -> void:
 	_ring_mats.clear()
-	var world := stage_world()
-	if world == 1 and ResourceLoader.exists(MODEL):
+	var kit_row: Dictionary = AlphaDefs.ACTIVITY_KITS[stage_world()]
+	if kit_row.finish == "sluice" and ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []
 		for ring_name in STAKE_RINGS:
@@ -92,8 +93,8 @@ func build() -> void:
 	var kit := IndustrialKit.new()
 	kit.pier(Vector3.UP * MAST_HEIGHT, -0.2, 1.15)
 	for side in [-1.0, 1.0]:
-		IndustrialKit.beam(kit.steel, Vector3(side * 1.7, 0, 0), Vector3.UP * (5.0 if world == 2 else 11.0), 0.36)
-	kit.mount(self, "RelayTower", "bore" if world == 2 else "wind")
+		IndustrialKit.beam(kit.steel, Vector3(side * 1.7, 0, 0), Vector3.UP * float(kit_row.relay_height), 0.36)
+	kit.mount(self, "RelayTower", kit_row.finish)
 	for i in STAKE_RINGS.size():
 		var ring_node := MeshInstance3D.new()
 		ring_node.name = STAKE_RINGS[i]

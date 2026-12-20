@@ -31,6 +31,11 @@ static func reset_for_tests() -> void:
 	pass
 
 
+static func instantiate_model() -> Node3D:
+	var scene := preload("res://assets/models/actives/act_magnet_sling_pod.glb")
+	return ActiveFx.dress_model(scene.instantiate() as Node3D)
+
+
 static func build_buoy_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

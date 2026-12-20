@@ -178,6 +178,9 @@ func _sweep() -> void:
 							priced_from_table += 1
 					ladder.append(o)
 				for o: Dictionary in ladder:
+					# Previous rewards can heal on scrap pickup. Price each offer on a bare hull.
+					run.parts.clear()
+					_game.build.recompute(true)
 					var tier: int = o["tier"]
 					# Take it once from a known hull and wallet.
 					run.hp = run.max_hp * (0.2 if kind == "healing_ward" else 1.0)

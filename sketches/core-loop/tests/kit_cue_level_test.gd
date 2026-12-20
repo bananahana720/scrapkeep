@@ -22,7 +22,7 @@ const CORE_KINDS := ["line_skill_fired", "special_used", "ultimate_peak", "ultim
 # cue is the row's own motif_stinger (it was the shared special_fire).
 const SHARED_DB_MODIFIERS := {"ultimate_peak|motif_stinger": 3.0, "ultimate_peak|motif_stinger_sable": 3.0,
 	"ultimate_peak|motif_stinger_rivet": 3.0, "ultimate_peak|motif_stinger_kest": 3.0, "ultimate_peak|motif_stinger_tarn": 3.0,
-	"ultimate_peak|motif_stinger_tally": 3.0, "ultimate_peak|motif_stinger_cannon": 3.0}
+	"ultimate_peak|motif_stinger_tally": 3.0, "ultimate_peak|motif_stinger_cannon": 3.0, "ultimate_peak|motif_stinger_patch": 3.0}
 
 class Ctx:
 	extends RefCounted

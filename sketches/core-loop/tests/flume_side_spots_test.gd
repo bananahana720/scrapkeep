@@ -41,11 +41,6 @@ const TURN_EPS := 0.01
 var _t := T.new("flume_side_spots_test")
 
 
-class Kit:
-	var sprinting := false
-	var gliding := false
-
-
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -130,7 +125,7 @@ func _run() -> void:
 	var expected_streams := 5 if Secrets.STAGE_ROOMS_PRE_WIN else 4
 	_t.check("the flume's cache rooms roll %d streams" % expected_streams, streams.size() == expected_streams, str(streams.keys()))
 
-	var kit := Kit.new()
+	var kit = game.player.kit
 	var body: StaticBody3D = w["body"]
 	var y: float = game.ctx.terrain.height(mouth.x, mouth.y) + 1.0
 	var ball := Vector3(mouth.x, y, mouth.y) + Vector3(face.x, 0.0, face.y) * 2.5
@@ -142,7 +137,9 @@ func _run() -> void:
 	_t.check("the ram files flume_grade_cache and no tunnel row", facts.any(func(f): return f["kind"] == "codex" and f["id"] == "flume_grade_cache")
 		and not facts.any(func(f): return f["kind"] == "codex" and f["id"] == "sprint_through"), str(facts))
 	_t.eq("the codex knows the row before it is found", game.ctx.codex.name_of("flume_grade_cache"), "Overtime Locker")
-	_t.check("the part waits on the pedestal", room.done and room.pickup != null)
+	if not _t.check("the part waits on the pedestal", room.done and room.pickup != null):
+		quit(_t.verdict())
+		return
 	var parts_before: int = game.ctx.run.parts.size()
 	devices.step(1.0 / 90.0, room.pickup.global_position, Vector3.ZERO, kit, false)
 	_t.check("the ball takes the part", room.pickup_taken and game.ctx.run.parts.size() == parts_before + 1,

@@ -29,9 +29,10 @@ static func cluster(parent: Node3D, design: String, count: int, light: Color) ->
 	batch.instance_count = count
 	var part := Assembly.new(batch)
 	part.name = design
-	part.material_override = Kit.shared_archetype_material("creature_carapace", {
+	var fuse := design.begins_with("Fuse")
+	part.material_override = Kit.shared_archetype_material("fuse_carapace" if fuse else "creature_carapace", {
 		"use_vertex_color": true, "mask_reaction": true, "metallic": 0.32, "roughness": 0.34,
-		"specular": 0.72, "albedo": Color(1.75, 1.75, 1.78),
+		"specular": 0.72, "albedo": Color.WHITE if fuse else Color(1.75, 1.75, 1.78),
 	})
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)

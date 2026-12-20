@@ -17,6 +17,7 @@ const WARDEN_MANTLES := {
 	5: {"family": "mind", "path": "res://assets/models/warden_mantle_hand.glb"},
 	6: {"family": "mind", "path": "res://assets/models/warden_mantle_choir.glb"},
 }
+const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -558,7 +559,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 		if node is MeshInstance3D:
 			var mi := node as MeshInstance3D
 			for i in mi.mesh.get_surface_count():
-				if mi.material_override != null and mi.mesh.surface_get_material(i) == null:
+				if mi.get_active_material(i) != null and mi.mesh.surface_get_material(i) == null:
 					continue
 				var slot := slot_of(mi.mesh, i)
 				if not SLOTS.has(slot):
@@ -1185,19 +1186,20 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 		exit.reparent(carriage, false)
 		exit.position = Vector3(0.0, 0.0, -LineView.FAIRLEAD_RADIUS)
 		exit.rotation = Vector3.ZERO
+		var collar_at := exit.position + Vector3.BACK * 0.08
 		for side in [-1.0, 1.0]:
 			var brace := MeshInstance3D.new()
 			brace.name = "FairleadYoke"
 			brace.mesh = PropMeshes.bevel_prop_box(Vector3(0.07, 0.095, 0.39))
-			brace.material_override = Palette.solid(Palette.COPPER)
-			brace.position = Vector3(side * 0.095, 0.0, -LineView.FAIRLEAD_RADIUS + 0.16)
+			Palette.override_surface(brace, 0, Palette.solid(Palette.COPPER))
+			brace.position = collar_at + Vector3(side * 0.095, 0.0, 0.16)
 			carriage.add_child(brace)
 		var collar := MeshInstance3D.new()
 		collar.name = "FairleadCollar"
 		collar.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(0.145, 0.07)
-		collar.material_override = Palette.solid(Palette.BRASS)
+		Palette.override_surface(collar, 0, Palette.solid(Palette.BRASS))
 		collar.rotation.x = PI * 0.5
-		collar.position = exit.position
+		collar.position = collar_at
 		carriage.add_child(collar)
 	return carriage
 
@@ -1591,15 +1593,13 @@ static func _tool_head(pilot: String) -> Node3D:
 	var metal := Palette.solid(Palette.CHARCOAL)
 	var base := MeshInstance3D.new()
 	base.mesh = PropMeshes.bevel_prop_box(Vector3(0.48, 0.19, 0.34))
-	base.material_override = metal
+	Palette.override_surface(base, 0, metal)
 	base.position = Vector3(0.0, 0.24, -0.92)
 	head.add_child(base)
 	for side in [-1.0, 1.0]:
 		var tine := MeshInstance3D.new()
 		var tip := MeshInstance3D.new()
 		tine.position = base.position + Vector3(side * 0.16, 0.0, -0.2)
-		tine.material_override = metal
-		tip.material_override = ink
 		match kit.weapon_id:
 			"claw_sweep":
 				tine.mesh = PropMeshes.bevel_prop_box(Vector3(0.16, 0.15, 0.52))
@@ -1621,6 +1621,8 @@ static func _tool_head(pilot: String) -> Node3D:
 				tine.rotation.x = PI * 0.5
 				tip.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(bore * 1.2, 0.09)
 				tip.position.y = -0.2
+		Palette.override_surface(tine, 0, metal)
+		Palette.override_surface(tip, 0, ink)
 		tine.add_child(tip)
 		head.add_child(tine)
 	return head
@@ -3369,7 +3371,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
 			rec["last_body_albedo"] = body_col
-			enamel.albedo_color = Color.WHITE.lerp(body_col, flash)
+			enamel.albedo_color = WARDEN_ENAMEL.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -3996,7 +3998,7 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_flash"] = flash
 		rec["last_body_em"] = body_em
 		rec["last_body_em_e"] = body_em_e
-		enamel.albedo_color = Color.WHITE.lerp(body_mat.albedo_color, flash)
+		enamel.albedo_color = WARDEN_ENAMEL.lerp(body_mat.albedo_color, flash)
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
 		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw

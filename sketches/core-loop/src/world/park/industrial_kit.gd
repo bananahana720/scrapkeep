@@ -89,8 +89,8 @@ func pier(top: Vector3, bottom: float, width: float) -> void:
 	Props.bevel_box(paint, top, Vector3(width * 1.5, 0.55, width * 1.5))
 
 
-func barrier(parent: Node3D, world: int, size: Vector3, at: Vector3) -> void:
-	var mine := world == 2
+func barrier(parent: Node3D, finish: String, size: Vector3, at: Vector3) -> void:
+	var mine := finish == "bore"
 	var half := size * 0.5
 	if mine:
 		Props.bevel_box(steel, Vector3.ZERO, size * Vector3(0.94, 0.92, 0.9), 0.12)
@@ -105,4 +105,4 @@ func barrier(parent: Node3D, world: int, size: Vector3, at: Vector3) -> void:
 	if not mine:
 		for i in range(-3, 4):
 			Props.bevel_box(steel, Vector3.UP * half.y * i / 4, Vector3(size.x, size.y * 0.065, size.z * 0.66))
-	mount(parent, "BoreShoring" if mine else "WindLouvres", "bore" if mine else "wind", at)
+	mount(parent, "BoreShoring" if mine else "WindLouvres", finish, at)

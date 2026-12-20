@@ -186,8 +186,7 @@ func _check_alpha_parts() -> void:
 		"%d parts by verb %s, %d with a pitch %s; problems %s" % [AlphaDefs.PARTS.size(), families, added.size(), added, bad])
 
 
-# The trick cards, plus v2 W4's callback cards (Strike, Spare, Turkey and Moss's "Too heavy
-# for you"), which name no maker.
+# Strike, Spare and Turkey are callback cards without a maker.
 func _check_cards() -> void:
 	var all: Array = _build.codex_declarations()
 	var cards: Array = all.filter(func(c): return c.has("maker"))
@@ -203,7 +202,7 @@ func _check_cards() -> void:
 		if card["hint"] != "Two different %s parts" % MakerSets.SETS[card["maker"]]["name"]:
 			bad.append("%s hint '%s'" % [card["id"], card["hint"]])
 	var storm: Dictionary = cards.filter(func(c): return c["id"] == "storm_lattice")[0]
-	_report("codex trick cards", bad.is_empty() and cards.size() == Synergies.ROWS.size() and callbacks.size() == 4,
+	_report("codex trick cards", bad.is_empty() and cards.size() == Synergies.ROWS.size() and callbacks.map(func(c): return c.id) == ["strike", "spare", "turkey"],
 		"%d trick cards and %d callback cards, each with category, name, hint and text; e.g. '%s'; problems %s"
 			% [cards.size(), callbacks.size(), storm["hint"], bad])
 

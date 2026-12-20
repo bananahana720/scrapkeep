@@ -4,6 +4,11 @@ extends "res://src/core/stage_table.gd"
 const BOSS := "brindle"
 
 const COUNT := 6
+const ACTIVITY_KITS := {
+	1: {"finish": "sluice", "relay_height": 11.0},
+	2: {"finish": "bore", "relay_height": 5.0},
+	3: {"finish": "wind", "relay_height": 11.0},
+}
 const STATION_NAMES := {
 	"spillway": "Top Shelf",
 	"reach": "The Cable Reach",

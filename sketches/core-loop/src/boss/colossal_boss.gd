@@ -383,7 +383,7 @@ func _vent(body: StaticBody3D, offset: Vector3, radius: float) -> void:
 	var grate := MeshInstance3D.new()
 	grate.name = "LiftGrate"
 	grate.mesh = PropMeshes.quench_vent_grate(radius)
-	grate.material_override = Palette.solid(Palette.AMBER, 0.85)
+	grate.material_override = Palette.solid(Palette.COPPER, 0.85)
 	vent.add_child(grate)
 	for side in [-1.0, 1.0]:
 		var rail := MeshInstance3D.new()
