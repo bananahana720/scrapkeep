@@ -10,6 +10,7 @@ const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 
+const REST_SWAY := {"style": "sway", "amplitude": 0.045, "beats": 3.0}
 const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
 const DEATH_STYLES := ["scatter", "collapse", "spin_down", "pop"]
 const AMPLITUDE_MIN := 0.02
@@ -353,6 +354,13 @@ static func valid_death(death: Dictionary) -> bool:
 
 static func _number(row: Dictionary, field: String) -> bool:
 	return row.get(field) is float or row.get(field) is int
+
+
+static func rig_motion(kind: String) -> Dictionary:
+	var row: Dictionary = WindupRows.ROWS.get(kind, {})
+	var idle: Dictionary = row.get("idle", REST_SWAY)
+	var hover: bool = idle.style == "hover"
+	return {"idle": idle.style, "move": "bank" if hover else "stomp", "death": "spin_down" if hover else "collapse"}
 
 
 static func attack_clock(kind: String, enemy: Object) -> float:

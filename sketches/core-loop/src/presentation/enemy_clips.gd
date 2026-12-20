@@ -60,7 +60,7 @@ const ROWS := {
 			["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanBody", "ForemanBody"],
 			["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanSignal", "ForemanSignal"],
 		],
-		"hand": [["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanHand", "ForemanHand"]],
+		"hand": [["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanHand", "ClockSpindle/ForemanHand"]],
 	}},
 	"linker": {"stride": 1.8, "parts": {
 		"body": [["LinkerModel/Linker/LinkerRig/Skeleton3D/LinkerBody", "LinkerModel/LinkerRig/Skeleton3D/LinkerBody"]],
@@ -260,7 +260,7 @@ static func has_clips(kind_name: String) -> bool:
 
 
 static func has_procedural(kind_name: String) -> bool:
-	return PROCEDURAL_ROWS.has(kind_name)
+	return PROCEDURAL_ROWS.has(kind_name) or ROWS.has(kind_name)
 
 
 static func supports_kind(kind_name: String) -> bool:
@@ -362,7 +362,9 @@ static func seat(body: Node3D) -> Node:
 		proc_driver._is_char_body = body is CharacterBody3D
 		proc_driver._has_windup_run = body.has_method("windup_run")
 		proc_driver._procedural = true
-		proc_driver._proc_row = PROCEDURAL_ROWS[kind_name]
+		proc_driver._proc_row = PROCEDURAL_ROWS.get(kind_name, {})
+		if proc_driver._proc_row.is_empty():
+			proc_driver._proc_row = EnemyMotion.rig_motion(kind_name)
 		proc_driver._stride = float(proc_driver._proc_row.get("stride", 1.8))
 		proc_driver._build_procedural(pivot)
 		pivot.add_child(proc_driver)

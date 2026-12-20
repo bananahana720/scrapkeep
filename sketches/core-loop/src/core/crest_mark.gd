@@ -16,6 +16,10 @@ const IVORY := Color("fff1c7")
 const SPAN := Vector2(980, 440)
 const SHINE_SECONDS := 0.44
 const PILOTS := {
+	"sable": preload("res://assets/icons/cls_sable.svg"),
+	"tarn": preload("res://assets/icons/cls_tarn.svg"),
+	"cannon": preload("res://assets/icons/cls_cannon.svg"),
+	"patch": preload("res://assets/icons/cls_patch.svg"),
 	"rivet": preload("res://assets/icons/cls_rivet.svg"),
 	"kest": preload("res://assets/icons/cls_kest.svg"),
 	"tally": preload("res://assets/icons/cls_tally.svg"),

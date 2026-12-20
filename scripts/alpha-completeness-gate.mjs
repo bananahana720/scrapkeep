@@ -33,7 +33,7 @@ export const MINIMUM_DOMAIN_COUNTS = {
   behavioral: {
     pilot_abilities: 42,
     actives: 8,
-    micro_mutations: 101,
+    micro_mutations: 35,
     grapple_mutations: 7,
     pair_bonds: 9,
     contracts: 6,

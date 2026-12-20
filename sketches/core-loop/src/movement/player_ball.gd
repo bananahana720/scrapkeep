@@ -169,7 +169,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.pylon_planted.connect(_on_pylon_planted)
 	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
 	_rigid.jumped.connect(func(air: bool): events.jumped.emit(air))
-	_rigid.boosted.connect(func(dir: Vector3): events.boosted.emit(dir))
+	_rigid.boosted.connect(_on_boosted)
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
@@ -226,12 +226,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_pod_mount.name = "PodMount"
 	_visual_root.add_child(_pod_mount)
 	_mesh = MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = Tuning.RADIUS
-	sphere.height = Tuning.RADIUS * 2.0
-	sphere.radial_segments = 32
-	sphere.rings = 16
-	_mesh.mesh = sphere
+	_mesh.mesh = preload("res://src/movement/rolling_shell.gd").mesh(Tuning.RADIUS)
 	_mesh.material_override = Palette.ball_material()
 	_juice.add_child(_mesh)
 	_roll_mount = Node3D.new()
@@ -480,6 +475,8 @@ func fit_class(def: Resource) -> void:
 	_kest_wall_aim = {}
 	tree.reset(def.id if def != null else "")
 	abilities.fit(class_def)
+	if abilities.id_of(AbilityState.SPECIAL) == "cross_connect":
+		abilities.slot(AbilityState.SPECIAL).cooldown = 5.0
 	refit()
 
 
@@ -818,8 +815,18 @@ func add_velocity(push: Vector3) -> void:
 	state.velocity += push
 
 
+func _on_boosted(dir: Vector3) -> void:
+	if kit.movement_id == "wire_skip":
+		var lift := Vector3.UP * 4.0
+		if kit.hooked:
+			var along := (kit.anchor - ball_position()).normalized()
+			lift += along * 9.0 if along.dot(state.velocity) >= 0.0 else Vector3.ZERO
+		add_velocity(lift)
+	events.boosted.emit(dir)
+
+
 func _mark_slots() -> void:
-	if kit.on(Augments.GRAPPLE) and kit.movement_id == Augments.GRAPPLE:
+	if kit.on(Augments.GRAPPLE) and kit.movement_id in [Augments.GRAPPLE, "wire_skip"]:
 		abilities.slot(AbilityState.MOVEMENT).active = kit.hooked
 	var smash = abilities.slot(AbilityState.SMASH)
 	smash.active = kit.slamming or kit.plant_time > 0.0

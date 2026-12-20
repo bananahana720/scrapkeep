@@ -240,9 +240,21 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 			piece.transform = Transform3D(Basis.from_scale(Vector3(1.0, stretch, 1.0)),
 				Vector3(-NET_WIDTH * 0.5 + span_box.size.x * i - span_box.position.x, -span_box.position.y * stretch, 0.0))
 			mesh.add_child(piece)
+	var crown := Vector3(center.x, high, center.z)
+	_stay(mesh, global_position + Vector3.UP * (POST_HEIGHT - CREW_HALF), crown)
+	if gap_length > 0.0:
+		_stay(mesh, post_b + Vector3.UP * POST_HEIGHT, crown)
 	nets.append({"center": center, "normal": normal, "side": side, "low": low, "high": high, "live": true,
 		"last": 0.0, "mesh": mesh, "origin": mesh.global_position})
 	_tint(mesh, _mat_slack)
+
+
+func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> void:
+	var stay := MeshInstance3D.new()
+	stay.name = "BattenStay"
+	stay.mesh = preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, foot.distance_to(crown), 8)
+	host.add_child(stay)
+	stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, foot.direction_to(crown))), foot.lerp(crown, 0.5))
 
 
 func _build_post_b() -> void:

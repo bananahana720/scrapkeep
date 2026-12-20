@@ -405,6 +405,7 @@ var door := DamageDoor.new(
 var _deferred_procs: Array = []
 var _draining_procs := false
 var _pressure_chasers := 0
+var _reinforcement_tier := 0
 var churn
 var boils
 var spatial_hash := SpatialHash.new()
@@ -494,6 +495,7 @@ func setup(ctx_ref) -> void:
 		pre_arc.visible = false
 		_arc_mark_pool.append(pre_arc)
 	_specials = {
+		"cross_connect": {"tap": _cross_connect},
 		"detonation_gauge": {"geometry": _discharge_geometry, "fire": _fire_discharge},
 		"overdrive_blast": {"geometry": _overdrive_geometry, "fire": _fire_overdrive},
 		"detonation_line": {"geometry": _line_geometry, "fire": _fire_line},
@@ -579,6 +581,8 @@ func setup(ctx_ref) -> void:
 	if ctx.events.has_signal("environment_baited_kill"):
 		ctx.events.connect("environment_baited_kill", _on_environment_baited_kill)
 	ctx.events.harpoon_smashed.connect(_on_reel_chain)
+	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
+	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
@@ -597,6 +601,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.blink_used.connect(_on_blink)
 	ctx.events.line_state_changed.connect(_on_chain_state)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.threat_rose.connect(_on_threat_rose)
 	ctx.events.escape_window.connect(func(_seconds: float): _escape_act())
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.run_ended.connect(func(_won: bool):
@@ -2284,6 +2289,32 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 	}
 
 
+func _range_ping(ball: Vector3, forward: Vector3, reach: float, damage: float) -> void:
+	var barrel := _has_micro_mutation("long_barrel")
+	var optic := _has_micro_mutation("horizon_optic")
+	var space := ctx.root.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	for foe in nearest_enemies(ball, reach, 12):
+		var target: Vector3 = foe.global_position
+		var dist := ball.distance_to(target)
+		var shove := barrel and dist > float(_micro_row("long_barrel").min_range_m)
+		var ping := optic and dist >= float(_micro_row("horizon_optic").min_range_m)
+		if not (shove or ping) or forward.dot(ball.direction_to(target)) < 0.97:
+			continue
+		var apex := ball.lerp(target, 0.8)
+		apex.y = maxf(ball.y, target.y) + 4.0
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, apex, Augments.WORLD_MASK)).is_empty() \
+				or not space.intersect_ray(PhysicsRayQueryParameters3D.create(apex, target, Augments.WORLD_MASK)).is_empty():
+			continue
+		if shove:
+			_hit(foe, SYNERGY, damage * 0.12, forward, 6.0, "", "item_proc", "proc")
+			effects.arc(ball, apex, Palette.COPPER)
+			effects.arc(apex, target, Palette.COPPER)
+			_note_micro("long_barrel", {"dist": dist, "knock": 6.0})
+		if ping and orbitals != null and is_instance_valid(foe) and not foe.is_dead():
+			orbitals.horizon_ping({"origin": ball, "damage": damage, "dir": forward}, foe, target)
+		return
+
+
 func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var p: Resource = _patterns[weapon]
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
@@ -2333,6 +2364,13 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var muzzle := ball + forward * MUZZLE
 	if sprung:
 		effects.ring(muzzle, 1.5, Palette.VERDIGRIS)
+	if source == "weapon":
+		if _has_micro_mutation("loose_trigger") and p.window_s == Vector2.ZERO:
+			spark_count += 1
+			damage *= 0.6
+			_note_micro("loose_trigger", {"weapon": weapon, "sparks": spark_count})
+		if _has_micro_mutation("long_barrel") or _has_micro_mutation("horizon_optic"):
+			_range_ping(ball, forward, reach, damage)
 	var layout_pat: Resource = p
 	if source == "weapon" and spark_count > 1:
 		layout_pat = p.copy()
@@ -2558,7 +2596,32 @@ func _clear_verb_items() -> void:
 	_wake_frame = -1
 
 
+func splice_rail(from: Vector3, to: Vector3, damage: float) -> int:
+	return int(_lay_strip("switchyard", from, to, 2.0, damage, 4.0, 6.0).hits)
+
+
+func _cross_connect() -> bool:
+	var from: Vector3 = ctx.player.ball_position()
+	var forward := _flat_aim()
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	var end: Vector3 = ctx.player.kit.anchor if ctx.player.kit.hooked else from + forward * 14.0
+	_lay_strip("cross_connect", from, end, 2.4, 18.0, 3.0, 7.0)
+	var mid := from.lerp(end, 0.5)
+	_lay_strip("cross_connect", mid - side * 6.0, mid + side * 6.0, 2.4, 18.0, 3.0, 7.0)
+	return true
+
+
+func _ground_fault(at: Vector3, strength: float, _flatness: float) -> void:
+	if ctx.player.kit.smash_id != "ground_fault":
+		return
+	for enemy in nearest_enemies(at, 10.0, 3):
+		_lay_strip("ground_fault", at, enemy.global_position, 1.5, 7.0 + strength * 5.0, 1.2, 4.0)
+
+
 func _on_wake_dash(dir: Vector3) -> void:
+	if ctx.player.kit.movement_id == "wire_skip":
+		var at: Vector3 = ctx.player.ball_position()
+		_lay_strip("wire_skip", at, at + dir * 9.0, 1.6, 9.0, 1.5, 4.0)
 	var row := _verb("dash_wake")
 	var frame := Engine.get_physics_frames()
 	if row.is_empty() or ctx.run.class_def == null or _wake_frame == frame:
@@ -5753,7 +5816,23 @@ func _detect_after(enemy: Node3D, kind: String, result: Dictionary) -> void:
 		_discover("parting_shot", at)
 
 
+func _on_threat_rose(tier: int) -> void:
+	if ctx.calm or not ctx.flow.in_stage() or tier <= _reinforcement_tier:
+		return
+	var reserves: Array = Roster.THREAT_REINFORCEMENTS.get(ctx.flow.stage_def().get("ancient", ""), [])
+	if tier > reserves.size():
+		return
+	var director = _director()
+	if director == null:
+		return
+	_reinforcement_tier = tier
+	var ball: Vector3 = ctx.player.shown_position()
+	var heading: Vector3 = ctx.heading()
+	director.request_arrivals(reserves[tier - 1], 1, Vector2(ball.x, ball.z), Vector2(heading.x, heading.z))
+
+
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
+	_reinforcement_tier = 0
 	_start_attempt()
 	churn.reset()
 	boils.reset()
@@ -6863,6 +6942,16 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
 			"props": cut_props,
 			"color": Palette.AMBER,
 		})
+
+
+func _on_mutation_smash(enemy: Node3D, at: Vector3, _speed: float) -> void:
+	if has_grapple_mutation("tether_slam") and _tether_slam_armed.is_empty():
+		trigger_tether_slam()
+	if has_grapple_mutation("dragnet_siphon") and is_instance_valid(enemy) and not enemy.is_dead():
+		var pull: Vector3 = ctx.player.ball_position() - at
+		if pull.length_squared() > 0.01 and enemy.has_method("knock") and not _fights_posture(enemy):
+			enemy.knock(pull.normalized(), 12.0)
+			_note_grapple_mut("dragnet_siphon", {"snagged": at})
 
 
 func _step_dragnet_siphon(delta: float, ball: Vector3, anchor: Vector3) -> void:

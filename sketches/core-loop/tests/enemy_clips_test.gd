@@ -458,27 +458,29 @@ func _no_double_windup() -> void:
 	unseated.free()
 	EnemyClips.headless = true
 	# Missing GLB part must fall through to has_procedural() instead of returning null.
-	var fallback_host := Node3D.new()
-	var pivot := Node3D.new()
-	pivot.name = "ReactionPivot"
-	var dummy_mesh := MeshInstance3D.new()
-	pivot.add_child(dummy_mesh)
-	fallback_host.add_child(pivot)
-	var fake_script := GDScript.new()
-	fake_script.source_code = "extends Node3D\nvar kind := \"lamp_swarm\"\nvar reaction_pivot: Node3D\n"
-	fake_script.reload()
-	var body := Node3D.new()
-	body.set_script(fake_script)
-	body.set("reaction_pivot", pivot)
-	fallback_host.remove_child(pivot)
-	body.add_child(pivot)
-	fallback_host.free()
-	root.add_child(body)
-	var fb_driver = EnemyClips.seat(body)
-	_t.check("seat() falls through to procedural when GLB parts miss",
-		fb_driver != null and fb_driver.is_procedural(),
-		"driver=%s procedural=%s" % [fb_driver != null, fb_driver.is_procedural() if fb_driver != null else false])
-	body.free()
+	for kind in ["lamp_swarm", "chaser"]:
+		var fallback_host := Node3D.new()
+		var pivot := Node3D.new()
+		pivot.name = "ReactionPivot"
+		var dummy_mesh := MeshInstance3D.new()
+		pivot.add_child(dummy_mesh)
+		fallback_host.add_child(pivot)
+		var fake_script := GDScript.new()
+		fake_script.source_code = "extends Node3D\nvar kind := \"\"\nvar reaction_pivot: Node3D\n"
+		fake_script.reload()
+		var body := Node3D.new()
+		body.set_script(fake_script)
+		body.set("kind", kind)
+		body.set("reaction_pivot", pivot)
+		fallback_host.remove_child(pivot)
+		body.add_child(pivot)
+		fallback_host.free()
+		root.add_child(body)
+		var fb_driver = EnemyClips.seat(body)
+		_t.check("%s moves procedurally when GLB parts are missing" % kind,
+			fb_driver != null and fb_driver.is_procedural(),
+			"driver=%s procedural=%s" % [fb_driver != null, fb_driver.is_procedural() if fb_driver != null else false])
+		body.free()
 	EnemyMotion.headless_idle = before_idle
 
 

@@ -131,14 +131,14 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 	glass.show_speed(18.0, false, roll)
 	var trim: Vector4 = glass.get_instance_shader_parameter("fittings")
 	t.check("the rotating brass registers gear, heft and vault", trim.x == 0.75 and trim.y == 3.0 and trim.z > 0.0 and trim.w == 0.0)
-	t.eq("hot stone shows warm enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.BASALT])
+	t.eq("hot stone shows warm enamel", glass.mesh.surface_get_material(0).get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.BASALT])
 	roll.clear()
 	roll.kind = RollResponse.CLOUD
 	roll.diving = true
 	glass.show_speed(22.0, false, roll)
 	trim = glass.get_instance_shader_parameter("fittings")
 	t.check("a plunge glows without carrying old gear", trim.w > 0.0 and trim.x == 0.0 and trim.y == 0.0 and trim.z == 0.0)
-	t.eq("cloud deck shows ice enamel", glass.mesh.material.get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.CLOUD])
+	t.eq("cloud deck shows ice enamel", glass.mesh.surface_get_material(0).get_shader_parameter("enamel"), RollResponse.GLASS[RollResponse.CLOUD])
 	var stamps := {}
 	roll.wind = 0.8
 	roll.wind_phase = 0.35
@@ -147,9 +147,9 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 	roll.normal = Vector3(-0.8, 0.6, 0.0)
 	for pilot in ClassDef.all():
 		glass.show_speed(18.0, false, roll, pilot)
-		var stamp: int = glass.mesh.material.get_shader_parameter("stamp")
+		var stamp: int = glass.mesh.surface_get_material(0).get_shader_parameter("stamp")
 		t.check(pilot.display_name + " carries the pilot mark in their own colour", stamp >= 0 and not stamps.has(stamp)
-			and glass.mesh.material.get_shader_parameter("pilot_ink") == pilot.color)
+			and glass.mesh.surface_get_material(0).get_shader_parameter("pilot_ink") == pilot.color)
 		stamps[stamp] = true
 	var wind: Vector4 = glass.get_instance_shader_parameter("airflow")
 	t.check("wind, compression and slip reach the glass together", wind.is_equal_approx(Vector4(0.8, 0.35, 0.55, 0.7)))
@@ -161,7 +161,7 @@ func _glass(mount: Node3D, glass: RollGlass) -> void:
 	t.check("reduced motion still clears a vertical impact", not glass.visible)
 	roll.clear()
 	glass.show_speed(18.0, false, roll)
-	t.check("a cleared cockpit has no former mark or wind", glass.mesh.material.get_shader_parameter("stamp") == -1
+	t.check("a cleared cockpit has no former mark or wind", glass.mesh.surface_get_material(0).get_shader_parameter("stamp") == -1
 		and glass.get_instance_shader_parameter("airflow") == Vector4.ZERO)
 	mount.rotate_x(PI * 0.6)
 	t.check("the canopy rides the exact shell rotation", glass.global_basis.is_equal_approx(mount.global_basis))

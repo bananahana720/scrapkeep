@@ -116,6 +116,12 @@ const BASE_ROWS := {
 		"line": "Reads the habit you use most this run, quotes your tune back wrong, then braces against that one verb."},
 }
 
+const THREAT_REINFORCEMENTS := {
+	"reactor_relic": ["netcaster", "bola_thrower", "gyro_jammer", "swatter", "catch_trap", "reactor_relic"],
+	"swarm_remnant": ["swarm_remnant"],
+	"mind_hand": ["mind_hand"],
+}
+
 const CHASSIS_CLASSES := ["crawler", "emplacement", "heavy", "hover", "swarm", "burrower", "cache"]
 const MOVE_CLASSES := ["fixed", "ground", "airborne"]
 

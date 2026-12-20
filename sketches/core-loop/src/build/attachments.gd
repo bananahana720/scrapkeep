@@ -7,7 +7,7 @@ const TOP_TIER := 4
 const TIER_COUNT := {1: [0, 0], 2: [1, 1], 3: [1, 2], 4: [2, 3]}
 const TIER_WORDS := {1: "Tier I", 2: "Tier II", 3: "Tier III", 4: "Tier IV"}
 
-const PILOT_WEAPONS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
+const PILOT_WEAPONS := ["forked_lead", "arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
 
 const ROWS := {
 	"bored_chamber": {"name": "Bored Chamber", "text": "+15% weapon damage",
@@ -31,6 +31,8 @@ const ROWS := {
 }
 
 const SECOND_MODES := {
+	"forked_lead": {"name": "Long Jumper", "text": "double the arc reach at half speed",
+		"mods": {"rate": 0.5, "chain_range": 2.0}},
 	"arc_caster": {"name": "Lance Arc", "text": "one slow bolt with a field twice as wide, hitting twice as hard",
 		"mods": {"rate": 0.4, "bolt_radius": 2.0, "damage": 2.0}},
 	"rapid_laser": {"name": "Burst Pulse", "text": "half the rate, each pulse 80% harder and faster",
@@ -106,35 +108,20 @@ static func second_mode(loadout: Dictionary) -> Dictionary:
 	return SECOND_MODES.get(String(loadout.get("weapon", "")), {})
 
 
-const MICRO_MUTATIONS := {
-	"bored_chamber": {"id": "bore_crack", "maker": "fleet_surplus", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Clean bores carry punch straight through thin plating.",
-		"story": "Fleet gunners ream the liner wide before every night patrol."},
-	"light_carrier": {"id": "carrier_snap", "maker": "highdraft_roosts", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Skeletonized slides snap bolts cleanly on short hops.",
-		"story": "Highdraft machinists drill half the carrier weight away."},
-	"rail_extension": {"id": "rail_streak", "maker": "mind_glass", "hook": "element_field", "element": "arc",
-		"text": "Long rails draw a faint arc spark along full-range hits.",
-		"story": "Mind Glass copper rails clamped straight past the muzzle."},
-	"wide_choke": {"id": "choke_sweep", "maker": "spillway_works", "hook": "element_field", "element": "frost",
-		"text": "Flared muzzles scatter chill droplets across broad strikes.",
-		"story": "Spillway nozzle bells hammered open for dock-gate sweeps."},
-	"tight_choke": {"id": "choke_pin", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Pinched cones pack extra stagger onto centered hits.",
-		"story": "Redjaw crimps steel collars down to thread tight vents."},
-	"slug_weight": {"id": "slug_thud", "maker": "fleet_surplus", "hook": "trigger_bus", "trigger": "on_smash",
-		"text": "Weighted breeches jolt armored frames back on close hits.",
-		"story": "Fleet bar stock welded right onto the receiver block."},
-	"cooling_jacket": {"id": "jacket_bleed", "maker": "spillway_works", "hook": "element_field", "element": "heat",
-		"text": "Slotted shrouds bleed excess barrel warmth forward.",
-		"story": "Spillway brine sleeves wrapped loose around hot barrels."},
-	"arc_spool": {"id": "spool_jump", "maker": "mind_glass", "hook": "element_field", "element": "arc",
-		"text": "Extra copper turns push chain arcs across wider gaps.",
-		"story": "Mind Glass spool wire drawn finer than shipyard thread."},
-	"fuse_trimmer": {"id": "trimmer_pop", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Clipped fuses snap charges loose with a steeper arc.",
-		"story": "Redjaw blasters snip every lead to the exact second."},
+const SIGNATURES := {
+	"bored_chamber": {"maker": "fleet_surplus", "story": "Fleet gunners ream the liner wide before every night patrol."},
+	"light_carrier": {"maker": "highdraft_roosts", "story": "Highdraft machinists drill half the carrier weight away."},
+	"rail_extension": {"maker": "mind_glass", "story": "Mind Glass copper rails clamped straight past the muzzle."},
+	"wide_choke": {"maker": "spillway_works", "story": "Spillway nozzle bells hammered open for dock-gate sweeps."},
+	"tight_choke": {"maker": "redjaw", "story": "Redjaw crimps steel collars down to thread tight vents."},
+	"slug_weight": {"maker": "fleet_surplus", "story": "Fleet bar stock welded right onto the receiver block."},
+	"cooling_jacket": {"maker": "spillway_works", "story": "Spillway brine sleeves wrapped loose around hot barrels."},
+	"arc_spool": {"maker": "mind_glass", "story": "Mind Glass spool wire drawn finer than shipyard thread."},
+	"fuse_trimmer": {"maker": "redjaw", "story": "Redjaw blasters snip every lead to the exact second."},
 }
+
+
+const MICRO_MUTATIONS := {}
 
 
 static func micro_of(id: String) -> Dictionary:
@@ -142,8 +129,8 @@ static func micro_of(id: String) -> Dictionary:
 
 
 static func story_of(id: String) -> String:
-	return String(MICRO_MUTATIONS.get(id, {}).get("story", ""))
+	return String(SIGNATURES.get(id, {}).get("story", ""))
 
 
 static func maker_of(id: String) -> String:
-	return String(MICRO_MUTATIONS.get(id, {}).get("maker", ""))
+	return String(SIGNATURES.get(id, {}).get("maker", ""))

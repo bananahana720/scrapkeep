@@ -117,7 +117,19 @@ const ROWS := {
 		"world": COLLAPSE,
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
-	"tarn_sign_on": {"priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
+	"cannon_sign_on": {"pilot": "cannon", "priority": 3, "on": "sign_on", "boss": "mind", "earned": "mind_quieted",
+		"full": [
+			{"kind": "stamp", "at": 0.0, "for": 2.3, "text": "BACK IN SERVICE", "colour": "ARC"},
+			{"kind": "caption", "at": 0.3, "for": 2.0, "slot": "ticket", "text": "It remembers the way home."},
+		],
+		"short": [{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "BACK IN SERVICE", "colour": "ARC"}]},
+	"patch_sign_on": {"pilot": "patch", "priority": 2,
+		"full": [
+			{"kind": "stamp", "at": 0.0, "for": 2.3, "text": "ON THE WIRE", "colour": "ARC"},
+			{"kind": "caption", "at": 0.3, "for": 2.0, "slot": "ticket", "text": "Three chalk marks. One very long extension cord."},
+		],
+		"short": [{"kind": "stamp", "at": 0.0, "for": 1.5, "text": "ON THE WIRE", "colour": "ARC"}]},
+	"tarn_sign_on": {"pilot": "tarn", "priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top",
 				"card": ["TARN", "New pilot, claw bruiser", "Temperament", "gentle", "Machine", "is not", "Claws issued", "none"]},

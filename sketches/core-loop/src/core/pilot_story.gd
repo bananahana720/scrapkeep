@@ -24,8 +24,10 @@ const PILOT_CAST: Array[String] = [
 	"tarn",
 	"tally",
 	"remembered_cannon",
+	"line_splicer",
 ]
 const SHORT_TOKENS := {
+	"line_splicer": "patch",
 	"pylon_engineer": "sable",
 	"runner_gunner": "rivet",
 	"demolitions_caster": "kest",
@@ -34,6 +36,7 @@ const SHORT_TOKENS := {
 	"remembered_cannon": "cannon",
 }
 const TOKEN_TO_CLASS := {
+	"patch": "line_splicer",
 	"sable": "pylon_engineer",
 	"rivet": "runner_gunner",
 	"kest": "demolitions_caster",
@@ -397,6 +400,132 @@ const CHAPTERS := [
 ]
 
 const PAIRS := {
+	"patch_sable": {
+		"pilots": ["pylon_engineer", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "Borrow a stake?"},
+			{"speaker": "sable", "text": "You already wired it to my boot."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"pylon_engineer": ["Keep that stake high."],
+			"line_splicer": ["Your second hook caught the spark."],
+		}},
+		"payoff": {
+			"name": "Two Earths",
+			"lines": [
+				{"speaker": "patch", "text": "I moved the lead up to the pylon."},
+				{"speaker": "sable", "text": "Thanks. I like walking."},
+			],
+			"codex_text": "A shared stake lets Patch thread a second cable over the ramp.",
+			"links_to": "patch.wire.w1",
+			"margin_note": "Plant the first hook above the ramp.",
+		},
+	},
+	"patch_rivet": {
+		"pilots": ["runner_gunner", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "How fast can you strip a wire?"},
+			{"speaker": "rivet", "text": "Depends how far you let me run."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"runner_gunner": ["Run it straight through."],
+			"line_splicer": ["That line held at full tilt."],
+		}},
+		"payoff": {
+			"name": "Running Lead",
+			"lines": [
+				{"speaker": "patch", "text": "I need that copper back."},
+				{"speaker": "rivet", "text": "Check the groove behind the wheel."},
+			],
+			"codex_text": "Rivet pulled a length of copper straight with one lap of the yard.",
+			"links_to": "patch.wire.w1",
+			"margin_note": "Skip along the wire while rolling fast.",
+		},
+	},
+	"kest_patch": {
+		"pilots": ["demolitions_caster", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "Which lead is the fuse?"},
+			{"speaker": "kest", "text": "The one you just cut."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"demolitions_caster": ["Clear of the sparks."],
+			"line_splicer": ["Leave the second wire live."],
+		}},
+		"payoff": {
+			"name": "Short Fuse",
+			"lines": [
+				{"speaker": "patch", "text": "I put a knot in the fuse."},
+				{"speaker": "kest", "text": "Good. I can feel that through gloves."},
+			],
+			"codex_text": "Kest marked the live fuse with a knot large enough for gloved hands.",
+			"links_to": "patch.wire.w2",
+			"margin_note": "Cross two leads where machines bunch up.",
+		},
+	},
+	"patch_tarn": {
+		"pilots": ["tarn", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "Can you crimp this end?"},
+			{"speaker": "tarn", "text": "I can try with one tooth."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"tarn": ["Good bite. Pull now."],
+			"line_splicer": ["The copper held."],
+		}},
+		"payoff": {
+			"name": "Gentle Pressure",
+			"lines": [
+				{"speaker": "patch", "text": "That seam looks almost tidy."},
+				{"speaker": "tarn", "text": "I practiced on the spoon drawer."},
+			],
+			"codex_text": "Tarn found the right pressure for joining two wires without severing either.",
+			"links_to": "patch.wire.w2",
+			"margin_note": "Catch a machine on the first hook.",
+		},
+	},
+	"patch_tally": {
+		"pilots": ["tally", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "How many taps on this line?"},
+			{"speaker": "tally", "text": "Three on paper. Four if you count mine."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"tally": ["Line is yours."],
+			"line_splicer": ["I heard every contact."],
+		}},
+		"payoff": {
+			"name": "Open Channel",
+			"lines": [
+				{"speaker": "patch", "text": "You left a channel open."},
+				{"speaker": "tally", "text": "For the kettle. It whistles on four."},
+			],
+			"codex_text": "Tally gave Patch a spare channel for the camp kettle.",
+			"links_to": "patch.wire.w3",
+			"margin_note": "Send the second lead across a busy lane.",
+		},
+	},
+	"cannon_patch": {
+		"pilots": ["remembered_cannon", "line_splicer"],
+		"spark": [
+			{"speaker": "patch", "text": "Do you remember this plug?"},
+			{"speaker": "cannon", "text": "It fits the socket behind my sight."},
+		],
+		"field": {"on": "ultimate_landed", "variants": {
+			"remembered_cannon": ["Hold that aim."],
+			"line_splicer": ["Your circuit closed cleanly."],
+		}},
+		"payoff": {
+			"name": "Return Path",
+			"lines": [
+				{"speaker": "patch", "text": "You lit the whole bench."},
+				{"speaker": "cannon", "text": "I remember the switch now."},
+			],
+			"codex_text": "The old gun remembered its service socket when Patch brought a live lead.",
+			"links_to": "patch.wire.w3",
+			"margin_note": "Lay a wire across the landing point.",
+		},
+	},
 	"cannon_kest": {
 		"pilots": ["remembered_cannon", "demolitions_caster"],
 		"spark": [

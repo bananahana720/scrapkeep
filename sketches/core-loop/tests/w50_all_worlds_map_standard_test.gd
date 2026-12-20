@@ -166,7 +166,7 @@ func _check_story_progression_and_wiring() -> void:
 		sigs.append(String(s))
 	var spks: Array = LoreRows.SPEAKERS.keys()
 	_t.eq("PilotStory.validate clean", PilotStory.validate(cids, sigs, spks), [])
-	_t.eq("PilotStory has 40 chapters and 15 pairs", [PilotStory.CHAPTERS.size(), PilotStory.pair_ids().size()], [40, 15])
+	_t.eq("PilotStory has 40 chapters and 21 pairs", [PilotStory.CHAPTERS.size(), PilotStory.pair_ids().size()], [40, 21])
 
 	# Deduplication check: no call.patch.rogue_* duplicates in WORLD_CALLS.
 	var has_dup_rogue := LoreRows.WORLD_CALLS.any(func(r): return String(r.get("id", "")).begins_with("call.patch.rogue_"))

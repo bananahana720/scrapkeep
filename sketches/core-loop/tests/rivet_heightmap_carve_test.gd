@@ -22,6 +22,16 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var sphere := SphereShape3D.new()
+	sphere.radius = 2.75
+	var surface := SectorCarver.collider_faces(sphere)
+	var bounds := AABB()
+	var on_sphere := true
+	for face in surface:
+		for vertex in face:
+			on_sphere = on_sphere and is_equal_approx(vertex.length(), sphere.radius)
+			bounds = bounds.expand(vertex)
+	t.check("Rivet carves spherical obstacles at their physics radius", on_sphere and bounds.size.is_equal_approx(Vector3.ONE * sphere.radius * 2.0))
 	_check_unit_parity()
 	_check_rotated_and_multitile()
 	_check_hole_collar_parity()
@@ -254,7 +264,17 @@ func _check_park_live_carve_and_momentum() -> void:
 	t.check("park_dam loaded with 100 HeightMapShape3D tiles", ground != null and ground.tiles.size() == ParkTerrain.TILE_COUNT
 		and ground.tiles[0].get_child(0).shape is HeightMapShape3D)
 
-	# 1) warm_cycle() on park_dam must NOT build TerrainFaces entries for HeightMapShape3D tiles.
+	# Momentum preservation across Rivet Breach carve while PlayerBall rolls at 60, 90, and 120 Hz.
+	# Use clean park_dam runway around (-168, -660) rolling toward (+14, 0, +22) ~ 26 m/s.
+	var prev_hz := Engine.physics_ticks_per_second
+	var start_xz := Vector2(-168.0, -660.0)
+	var start_pos := Vector3(start_xz.x, terrain.height(start_xz.x, start_xz.y) + Tuning.RADIUS + 0.08, start_xz.y)
+	var launch_vel := Vector3(14.0, 0.0, 22.0)
+	# Settle initial stage-entry drop timers so 60 / 90 / 120 Hz control and carved rolls start identically.
+	game.player.reset_to(start_pos, Vector3.ZERO)
+	for _s in 60:
+		await physics_frame
+	# Warm the actual roll corridor. The entry pad has different nearby convex props.
 	kit.warm_cycle()
 	kit.terrain.finish()
 	var builds_after_first: int = kit.terrain.builds
@@ -268,16 +288,6 @@ func _check_park_live_carve_and_momentum() -> void:
 			cached_hm += 1
 	t.eq("warm_cycle never caches HeightMapShape3D tiles in TerrainFaces", cached_hm, 0)
 
-	# 2) Momentum preservation across Rivet Breach carve while PlayerBall rolls at 60, 90, and 120 Hz.
-	# Use clean park_dam runway around (-168, -660) rolling toward (+14, 0, +22) ~ 26 m/s.
-	var prev_hz := Engine.physics_ticks_per_second
-	var start_xz := Vector2(-168.0, -660.0)
-	var start_pos := Vector3(start_xz.x, terrain.height(start_xz.x, start_xz.y) + Tuning.RADIUS + 0.08, start_xz.y)
-	var launch_vel := Vector3(14.0, 0.0, 22.0)
-	# Settle initial stage-entry drop timers so 60 / 90 / 120 Hz control and carved rolls start identically.
-	game.player.reset_to(start_pos, Vector3.ZERO)
-	for _s in 60:
-		await physics_frame
 	var ctrl_positions_90: Array[Vector3] = []
 	var builds_before: int = kit.terrain.builds
 	for hz in [60, 90, 120]:

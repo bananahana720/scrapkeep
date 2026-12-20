@@ -121,12 +121,7 @@ func _build_tool() -> void:
 	_top_disc.position = _top_rest
 	_top_disc.set_surface_override_material(int(paints.get("MagTopDisc", 0)), _disc_material)
 	_stack.add_child(_top_disc)
-	var mast := CylinderMesh.new()
-	mast.top_radius = LINK_RADIUS
-	mast.bottom_radius = LINK_RADIUS
-	mast.height = 1.0
-	mast.radial_segments = 8
-	mast.rings = 1
+	var mast := preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(LINK_RADIUS, 1.0, 10)
 	_top_link = MeshInstance3D.new()
 	_top_link.name = "MagTopLink"
 	_top_link.mesh = mast

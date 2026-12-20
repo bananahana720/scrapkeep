@@ -8,6 +8,7 @@ const Attachments := preload("res://src/build/attachments.gd")
 const MovementTuning := preload("res://src/movement/tuning.gd")
 
 const RAPID_LASER := "rapid_laser"
+const FORKED_LEAD := "forked_lead"
 const ARC_CASTER := "arc_caster"
 const PYLON_TURRET := "pylon_turret"
 const STICKY_CHARGE := "sticky_charge"
@@ -15,9 +16,12 @@ const CLAW_SWEEP := "claw_sweep"
 const LEDGER_READER := "ledger_reader"
 const CANNON_LANE := "cannon_lane"
 
-const ALL := [RAPID_LASER, ARC_CASTER, PYLON_TURRET, STICKY_CHARGE, CLAW_SWEEP, LEDGER_READER, CANNON_LANE]
+const ALL := [FORKED_LEAD, RAPID_LASER, ARC_CASTER, PYLON_TURRET, STICKY_CHARGE, CLAW_SWEEP, LEDGER_READER, CANNON_LANE]
 
 const BASE := {
+	FORKED_LEAD: {"damage": 5.0, "rate": 3.5, "range_m": 46.0, "speed": 135.0, "bolt_radius": 0.38,
+		"count": 2, "spread_deg": 7.0, "knock": 3.0, "chain_jumps": 2, "chain_range": 5.5, "chain_falloff": 0.65,
+		"trigger": Pattern.TRIGGER_HOLD_AUTO},
 	RAPID_LASER: {"damage": 12.0, "rate": 12.0, "range_m": 85.0, "speed": 190.0, "bolt_radius": 0.25,
 		"knock": EventKinds.IMPACT["runner"]["knock"],
 		"trigger": Pattern.TRIGGER_PRESS, "floor_s": 0.20, "mag": 6, "reload_s": 0.95,
@@ -95,7 +99,7 @@ const CANNON_PULSE_REACH := 16.0
 const CANNON_PULSE_WIDTH_MULT := 1.5
 const CANNON_BARRAGE_WIDTH_MULT := 2.0
 
-const STRIKE_KIND := {RAPID_LASER: "runner", ARC_CASTER: "arc", PYLON_TURRET: "turret", STICKY_CHARGE: "sticky",
+const STRIKE_KIND := {FORKED_LEAD: "arc", RAPID_LASER: "runner", ARC_CASTER: "arc", PYLON_TURRET: "turret", STICKY_CHARGE: "sticky",
 	CLAW_SWEEP: "claw", LEDGER_READER: "ledger", CANNON_LANE: "cannon"}
 
 const OVERDRIVE_RADIUS := 12.0
@@ -300,6 +304,8 @@ static func _attached(weapon_id: String, loadout: Dictionary, extra: Dictionary)
 
 
 static func color(weapon_id: String) -> Color:
+	if weapon_id == FORKED_LEAD:
+		return ClassDef.PATCH_COLOR
 	if weapon_id == STICKY_CHARGE:
 		return ClassDef.KEST_COLOR
 	if weapon_id == RAPID_LASER:

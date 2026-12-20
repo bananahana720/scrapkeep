@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Director := preload("res://src/world/director.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -39,6 +41,12 @@ func _report(check: String, ok: bool, detail: String) -> void:
 
 
 func _data() -> void:
+	var sent := ["warden", "miniboss", "vault", "splitter_pod"]
+	for stage in ParkDefs.DEFS:
+		sent.append_array(Director.kinds_sent(stage, ParkDefs))
+		sent.append_array(Roster.THREAT_REINFORCEMENTS.get(stage.ancient, []))
+	var missing := Roster.ROWS.keys().filter(func(kind): return not kind in sent)
+	_report("park packs, rising threat and dedicated spawns cover the roster", missing.is_empty(), str(missing))
 	var shared: Array = []
 	var owners := Roster.mechanic_owners()
 	for mechanic in owners:
@@ -155,6 +163,15 @@ func _physics_process(_delta: float) -> bool:
 			_step = 4
 		4:
 			_report("fodder is not a pack", _packs.is_empty(), "a lone chaser published %d pack_arrived" % _packs.size())
+			var director = _game.world.director
+			director.arrivals.clear()
+			ctx.calm = false
+			var reserves: Array = Roster.THREAT_REINFORCEMENTS[_game.flow.stage_def().ancient]
+			for tier in range(1, reserves.size() + 1):
+				_game.events.threat_rose.emit(tier)
+				_game.events.threat_rose.emit(tier)
+			var reinforcements: Array = director.arrivals.map(func(a): return Director.KIND_NAMES[a.kind])
+			_report("each threat tier queues one reserve behind a warning", reinforcements == reserves, str(reinforcements))
 			var ok := _failures == 0
 			print("enemy_roster_test: %s" % ("PASS" if ok else "FAIL (%d)" % _failures))
 			_game.free()

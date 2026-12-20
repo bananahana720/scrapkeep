@@ -644,7 +644,7 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 		var shape := item[0] as Shape3D
 		var xf := item[1] as Transform3D
 		var moving: bool = (item as Array).size() > 2 and bool((item as Array)[2])
-		if moving and (shape is BoxShape3D or shape is CylinderShape3D or (shape is ConvexPolygonShape3D and SectorCarver.convex_kept(shape.points))):
+		if moving and (shape is BoxShape3D or shape is CylinderShape3D or shape is SphereShape3D or (shape is ConvexPolygonShape3D and SectorCarver.convex_kept(shape.points))):
 			var mlocal: Array = []
 			for lf in SectorCarver.collider_faces(shape):
 				var wf: Array = []

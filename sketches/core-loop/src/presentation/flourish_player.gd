@@ -71,6 +71,10 @@ func setup(ctx_ref) -> void:
 	add_to_group(PlayerFx.KEEP_GROUP)
 	add_to_group(PlayerFx.FLOURISH_GROUP)
 	ctx = ctx_ref
+	if ctx != null and ctx.get("events") != null:
+		ctx.events.achievement_earned.connect(func(earned: String):
+			if earned == "patch_spliced":
+				play("patch_sign_on"))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_layer = CanvasLayer.new()
 	_layer.name = "Flourish"
