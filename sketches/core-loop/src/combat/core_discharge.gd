@@ -56,7 +56,7 @@ func bind_armour(enamel: StandardMaterial3D) -> void:
 
 func _fill(color: Color, heat: float) -> void:
 	_armour.emission = FILL.lerp(color, heat * 0.68)
-	_armour.emission_energy_multiplier = FlashGuard.spike(0.30, 0.30 + 0.54 * heat)
+	_armour.emission_energy_multiplier = FlashGuard.spike(0.08, lerpf(0.08, 0.84, heat))
 
 
 func step(delta: float, charge: float, exposed: bool) -> void:

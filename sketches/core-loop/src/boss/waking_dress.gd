@@ -172,14 +172,13 @@ static func _enforce_guard1_materials(root: Node) -> void:
 				view.set_surface_override_material(s, updated)
 			elif brass_like or mat_name == "ancient_enamel" or String(view.name).begins_with("BellHousing"):
 				var updated := EnemyBossCraft.waking_enamel_material(mat, brass_like)
-				view.set_surface_override_material(s, updated)
+				if not brass_like:
+					updated.albedo_color = updated.albedo_color.darkened(0.34)
+				Palette.override_surface(view, s, updated)
 			elif not mat.emission_enabled:
 				var polished := EnemyBossCraft.waking_enamel_material(mat, false)
-				polished.albedo_color = polished.albedo_color.lightened(0.32)
-				polished.emission_enabled = true
-				polished.emission = Palette.AMBER
-				polished.emission_energy_multiplier = 0.22
-				view.set_surface_override_material(s, polished)
+				polished.albedo_color = polished.albedo_color.darkened(0.18)
+				Palette.override_surface(view, s, polished)
 
 
 func _attach_drill_crown() -> void:

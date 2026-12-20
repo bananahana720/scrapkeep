@@ -17,6 +17,7 @@ const WARDEN_MANTLES := {
 	5: {"family": "mind", "path": "res://assets/models/warden_mantle_hand.glb"},
 	6: {"family": "mind", "path": "res://assets/models/warden_mantle_choir.glb"},
 }
+const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -3370,7 +3371,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
 			rec["last_body_albedo"] = body_col
-			enamel.albedo_color = Color.WHITE.lerp(body_col, flash)
+			enamel.albedo_color = WARDEN_ENAMEL.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -3997,7 +3998,7 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_flash"] = flash
 		rec["last_body_em"] = body_em
 		rec["last_body_em_e"] = body_em_e
-		enamel.albedo_color = Color.WHITE.lerp(body_mat.albedo_color, flash)
+		enamel.albedo_color = WARDEN_ENAMEL.lerp(body_mat.albedo_color, flash)
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
 		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
