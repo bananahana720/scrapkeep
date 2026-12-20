@@ -30,21 +30,18 @@ func _run() -> void:
 	t.check("flood row names real cues", MusicRows.CUES.get(flood_riser, {}).get("rise", false) and MusicRows.CUES.has(flood_drop) and not MusicRows.CUES[flood_drop].get("rise", true), str([flood_riser, flood_drop]))
 	await _suspension(false)
 	await _suspension(true)
-	await _suspension(false, true)
 	quit(t.verdict())
 
-func _suspension(in_bay: bool, aligned := false) -> void:
-	var label := "bay announcement" if in_bay else ("aligned pause announcement" if aligned else "paused announcement")
+func _suspension(aligned := false) -> void:
+	var label := ("aligned pause announcement" if aligned else "paused announcement")
 	var game = Game.new()
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
-	if in_bay: game.flow.beacon_seconds_override = 0.2
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)
-	var safe_at: Vector3 = game.player.ball_position()
 	var audio = game.presentation.audio
 	audio.bake_now()
 	var announcement := []
@@ -72,21 +69,7 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 		await process_frame
 		return
 	var flood: Dictionary = game.world.events._park_states.filter(func(s): return s.row.id == "plunge_pool_flood")[0]
-	if in_bay:
-		game.player.reset_to(game.flow.beacon.global_position + Vector3.UP * 1.5)
-		for frame in 120:
-			await physics_frame
-			if game.world.bay.docked: break
-		t.check(label + " real bay docked", game.world.bay.docked, game.flow.state_name())
-		game.player.reset_to(game.world.bay.cradle_at)
-		game.player.set_frozen(false)
-		for frame in 180:
-			await physics_frame
-			if game.world.bay.inside and game.world.ride == null: break
-		game.player.set_frozen(true)
-		t.check(label + " entered through cradle", game.world.bay.inside, str(game.player.ball_position()))
-	else:
-		game.toggle_pause()
+	game.toggle_pause()
 	var suspended_stage: float = game.world.events.stage_time
 	var music_peak := 0.0
 	for block in 80:
@@ -99,7 +82,7 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 		await process_frame
 	t.check(label + " stage stays suspended", game.world.events.stage_time == suspended_stage and flood.phase == game.world.events.ANNOUNCED, str([suspended_stage, game.world.events.stage_time, flood.phase]))
 	t.check(label + " music transport continues past deadline", audio.engine.clock > announcement[0].sample + 2 * audio.engine.bar_len(), str([audio.engine.clock, announcement[0].sample]))
-	t.check(label + " band remains audible", music_peak > 0.0001 and (audio.engine.lounge if in_bay else audio.engine.pause_gain == 0.45), str([music_peak, audio.engine.lounge, audio.engine.pause_gain]))
+	t.check(label + " band remains audible", music_peak > 0.0001 and (audio.engine.pause_gain == 0.45), str([music_peak, audio.engine.lounge, audio.engine.pause_gain]))
 	t.check(label + " predicted drop cancelled", not audio.engine._actions.any(func(a): return a.get("type") == "park_cue" and a.owner == "plunge_pool_flood" and not a.row.rise), str(audio.engine.pending_actions()))
 	t.check(label + " no predicted impact", starts.is_empty() and not audio.engine.park_cue_log.any(func(a): return a.owner == "plunge_pool_flood" and a.id == flood_drop), str(starts))
 	var expected_warning := ParkRiser.starts(flood_riser, ParkRiser.options(audio), announcement[0].lead, announcement[0].at)
@@ -122,17 +105,12 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 	probe.director = game.world.events
 	probe.process_physics_priority = -100
 	root.add_child(probe)
-	if in_bay:
-		game.player.reset_to(game.world.bay.deck_point(Vector2.ZERO) - Vector3.UP * (game.world.bay.FALL_OFF + 2.0))
-		# Falling off the real deck emits bay_left and resumes World on this tick.
-	else:
-		game.toggle_pause()
+	game.toggle_pause()
 	var resume := {}
 	for frame in 120:
 		await physics_frame
 		if game.world.events.stage_time > suspended_stage:
 			resume = probe.snapshot.duplicate()
-			if in_bay: game.player.reset_to(safe_at)
 			break
 	t.check(label + " stage resumes", not resume.is_empty(), str(resume))
 	var expected := -1

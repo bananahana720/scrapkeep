@@ -35,7 +35,7 @@ func _run() -> void:
 	_t.eq("catalog wardens = 6", int(counts.get("wardens", 0)), 6)
 	_t.eq("catalog bosses = 12", int(counts.get("bosses", 0)), 12)
 	_t.eq("catalog actives = 8", int(counts.get("actives", 0)), 8)
-	_t.eq("catalog ui_screens = 21", int(counts.get("ui_screens", 0)), 21)
+	_t.eq("catalog ui_screens = 20", int(counts.get("ui_screens", 0)), 20)
 
 	var bad_cat: Dictionary = cmds.run_one_detailed("catalog nonsense")
 	_t.check("unknown catalog kind fails", not bool(bad_cat.get("ok", true)), "")
@@ -129,7 +129,7 @@ func _run() -> void:
 	_t.check("ui off closes pause menu", pause_menu == null or not pause_menu.is_open(), "")
 	_t.check("ui off closes scrapbook walk page", game.screens.walk_page() == null, "")
 	var ws = game.get_node_or_null("Workshop")
-	_t.check("ui off closes workshop counter, pick, and companion", ws == null or (not ws.counter.is_open() and not ws.pick.is_open() and not ws.companion_panel.is_open()), "")
+	_t.check("ui off closes workshop pick and companion", ws == null or (not ws.pick.is_open() and not ws.companion_panel.is_open()), "")
 	_t.check("ui off closes ending sequence", not game.screens.ending_open(), "")
 
 	var ui_bad: Dictionary = cmds.run_one_detailed("ui does_not_exist")

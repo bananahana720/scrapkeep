@@ -3286,19 +3286,6 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
-	_listen_optional(events, "bay_entered", func(_banked_speed: float):
-		play("bay_entered")
-		engine.set_lounge(true)
-		if ace_playing():
-			ace.set_bay(true)
-		begin_moment("shop", "bay", "moss-shop"))
-	_listen_optional(events, "bay_left", func(_velocity: Vector3):
-		play("bay_left")
-		engine.set_lounge(false)
-		if ace_playing():
-			ace.set_bay(false)
-		end_moment("jukebox", "bay_jukebox")
-		end_moment("shop", "bay"))
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind == "kindness_offered" and not row.is_empty():
@@ -3705,12 +3692,7 @@ func park_transport(stage_s: float) -> Dictionary:
 
 
 func _park_stage_suspended() -> bool:
-	if get_tree().paused:
-		return true
-	if ctx == null or ctx.get("root") == null:
-		return false
-	var world = ctx.root.get("world")
-	return world != null and world.bay != null and world.bay.inside
+	return get_tree().paused
 
 
 func _remap_suspended_park_cues() -> void:
@@ -3961,8 +3943,8 @@ var _combat := false
 
 func mix_state() -> String:
 	_combat = MixRows.combat_after(_combat, _pressure)
-	var shop := _moments.any(func(m): return m.kind == "shop")
-	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, shop, _combat)
+	var lounge := engine != null and engine.lounge
+	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
@@ -4508,8 +4490,8 @@ func activity_cue(activity_id: String, phase: String) -> void:
 
 
 func jukebox_flipped() -> void:
-	if _moments.any(func(m): return m.kind == "jukebox"):
-		end_moment("jukebox")
+	if _moments.any(func(m): return m.kind == "jukebox" and m.key == "bay_jukebox"):
+		end_moment("jukebox", "bay_jukebox")
 	elif not TuneRows.shut("secret-after-hours", ctx.get("profile"), _sitting()):
 		begin_moment("jukebox", "bay_jukebox", "secret-after-hours")
 

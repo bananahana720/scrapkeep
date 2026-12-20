@@ -28,7 +28,6 @@ var _first_warden_s := -1.0
 var _first_stagger_s := -1.0
 var _first_hit_s := -1.0
 var _first_kill_s := -1.0
-var _first_bay_s := -1.0
 var _first_gate_s := -1.0
 var _next_word_sample_s := 0.0
 var _peak_fight_words := 0
@@ -113,7 +112,6 @@ func _start() -> void:
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.posture_changed.connect(_on_posture)
 	events.reward_offered.connect(_on_reward_offered)
-	events.bay_entered.connect(_on_bay_entered)
 	events.boss_arena_entered.connect(func(): _note_concept("boss_arena"))
 	events.synergy_discovered.connect(func(id: String, _cause, _first): _note_concept("synergy:" + id))
 	_driver = BotDriver.new(_game, String(_settings.get("policy", "skipper")), run_seed)
@@ -208,12 +206,6 @@ func _on_reward_offered(_offers: Array) -> void:
 	_note_concept("reward_gates")
 
 
-func _on_bay_entered(_banked: float) -> void:
-	if _first_bay_s < 0.0:
-		_first_bay_s = _run_t()
-	_note_concept("bay_entered")
-
-
 func _observe(delta: float) -> void:
 	if _game.run == null or not _game.flow.in_play():
 		return
@@ -289,7 +281,6 @@ func _finish(outcome: String) -> void:
 			"first_warden_s": _first_warden_s,
 			"first_stagger_s": _first_stagger_s,
 			"first_gate_s": _first_gate_s,
-			"first_bay_s": _first_bay_s,
 		},
 		"concept_total": _concept_order.size(),
 		"concepts": _concept_order,

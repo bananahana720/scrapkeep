@@ -19,7 +19,6 @@ const NEEDS := {
 	"harpoon_used": "first harpoon latch",
 	"grapple_used": "first line on the world",
 	"slam_used": "first slam",
-	"bay_entered": "first time in Moss's bay",
 	"scrap_collected": "first scrap",
 	"grip_used": "first wall carved at the fast tier",
 	"jam_hit": "first jam from a field's pulse",
@@ -100,7 +99,6 @@ func _start() -> void:
 		if state == "latched_world":
 			_need("grapple_used"))
 	events.slammed.connect(func(_at: Vector3, _strength: float, _flatness: float): _need("slam_used"))
-	events.bay_entered.connect(func(_banked: float): _need("bay_entered"))
 	events.scrap_collected.connect(func(_amount: int, _at: Vector3, _total: int): _need("scrap_collected"))
 	if _game.get("combat") != null:
 		_game.combat.companion_assist_full.connect(func(): _need("companion_full"))

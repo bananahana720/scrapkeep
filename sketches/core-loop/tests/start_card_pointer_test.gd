@@ -19,8 +19,6 @@ const T := preload("res://tests/support/t.gd")
 #   camera, a click does not recapture), Esc, P and pad Start open the pause menu over the tier
 #   choice and close it again with the cursor left free for the tier (w23 cautious red team watch 3),
 #   and engaging stage 1's Warden gives look back;
-# - Moss's counter, the workshop armed as in a launched game: the start pick is already taken, Esc
-#   and pad B leave the counter, P opens no pause menu over it and nothing quits;
 # - the run summary: Esc goes to the camp, as K does, and never quits (w23 cautious watch 4); under
 #   the summary's input latch it does nothing.
 # Real pointer capture on a desktop is a hands-on check (alpha-status/sitting-watch-list.md).
@@ -57,7 +55,6 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 	await _fresh()
-	await _counter()
 	await _hush()
 	await _rung()
 	await _summary()
@@ -159,42 +156,6 @@ func _pad(button: int) -> InputEventJoypadButton:
 	press.pressed = true
 	press.button_index = button
 	return press
-
-
-# Moss's counter in a launched game. The start pick is taken before the ball rolls (the briefing,
-# ui_workshop_pick_test), so the card is never up at the counter; the counter keeps its own keys.
-func _counter() -> void:
-	await _begin(false)
-	var card = game.flow.start_card
-	game.flow.take_start_pick(0)
-	var ws = game.get_node("Workshop")
-	ws.armed = true
-	game.build.shop.enter()
-	await _frames(2)
-	t.check("counter: the start pick is taken before the counter can open", not card.showing() and not ws.briefing())
-	var menu = game.get_node("PauseMenu")
-	for leave in [["Esc", _key(KEY_ESCAPE)], ["pad B", _pad(JOY_BUTTON_B)]]:
-		ws.open_counter()
-		await _frames(2)
-		t.check("counter: it opens (%s)" % leave[0], ws.counter.is_open())
-		await _send(_key(KEY_P))
-		t.check("counter: P opens no pause menu (%s)" % leave[0], not menu.is_open() and ws.counter.is_open())
-		var notes := _key(KEY_TAB)
-		await _send(notes)
-		var before: String = ws.bubble.text
-		await _send(_key(KEY_ESCAPE))
-		await _send(_key(KEY_T))
-		t.check("The counter ignores commands behind Field Notes", ws.counter.is_open() and game.notes_held()
-			and paused and ws.bubble.text == before)
-		notes.pressed = false
-		await _send(notes)
-		t.check("Notes leave the counter open in real time", not paused and game.menu_held() and ws.counter.is_open())
-		await _send(leave[1])
-		t.check("counter: %s leaves it" % leave[0], not ws.counter.is_open())
-		t.eq("counter: %s quits nothing" % leave[0], game.quits, 0)
-	game.build.shop.leave()
-	ws.armed = false
-	await _frames(2)
 
 
 # The briefing hushes the fight's words as the kit pick does (a frozen hit number hung over the

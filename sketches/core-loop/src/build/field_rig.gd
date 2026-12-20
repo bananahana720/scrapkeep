@@ -1,5 +1,8 @@
 extends RefCounted
 
+const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
+const Loadouts := preload("res://src/build/live_run_bridge.gd")
+const PartResource := preload("res://src/build/part_resource.gd")
 const Gear := preload("res://src/core/field_tools.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -14,6 +17,8 @@ const RELAY_BOLT := {
 }
 
 var _ctx
+var _rig := JuryRig.new()
+var _jury_active := false
 var _charged_until := -1.0
 var _relay_ready := 0.0
 var _first := {}
@@ -25,6 +30,55 @@ var _reeled := false
 func setup(ctx) -> void:
 	_ctx = ctx
 	ctx.player.swing_launched.connect(_on_swing)
+	ctx.events.stage_entered.connect(_equip_stage)
+	ctx.events.shot_fired.connect(_shot)
+	ctx.events.boosted.connect(_dash)
+	ctx.events.dashed.connect(_dash)
+
+
+func _equip_stage(stage: int, _retry: bool) -> void:
+	_rig.clear()
+	_rig.env_tags.clear()
+	_jury_active = _ctx.root.get("experimental_bridge") == null
+	if _jury_active:
+		for id in Loadouts.loadout_for_stage(stage):
+			_rig.equip_by_id(id)
+
+
+func step(delta: float, speed: float) -> void:
+	if _jury_active and _ctx.flow.in_stage():
+		_rig.env_tags.step(delta)
+		_rig.step(delta, speed, _ctx.player.shown_position())
+
+
+func jury_chains() -> int:
+	return _rig.synergies_log().size()
+
+
+func _dash(direction: Vector3) -> void:
+	if _jury_active and _ctx.flow.in_stage():
+		_trigger(PartResource.TRIG_ON_DASH, _ctx.player.shown_position(), direction)
+
+
+func _shot(_weapon: String, origin: Vector3, to: Vector3) -> void:
+	if _jury_active and _ctx.flow.in_stage():
+		_trigger(PartResource.TRIG_ON_WEAPON_FIRE, origin, to - origin)
+
+
+func _trigger(trigger: StringName, origin: Vector3, direction: Vector3) -> void:
+	var at := origin + direction.normalized() * 6.0
+	var nearby: Array = _ctx.build.enemies_near(at, 18.0, 8)
+	var targets := []
+	for i in nearby.size():
+		targets.append({"id": str(i), "pos": nearby[i].global_position})
+	var result := _rig.dispatch(trigger, {
+		"origin": origin, "dir": direction, "target_pos": at,
+		"ball_speed_mps": _ctx.player.planar_velocity().length(), "targets": targets,
+	})
+	for hit in result.chain_hits:
+		var enemy = nearby[int(hit.target_id)]
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+			_ctx.build.item_hit(enemy, hit.damage)
 
 
 func reset() -> void:
@@ -121,6 +175,9 @@ func discharge() -> void:
 
 
 func slam(at: Vector3) -> void:
+	if _jury_active and _ctx.flow.in_stage():
+		_trigger(PartResource.TRIG_ON_SLAM, at, _ctx.player.planar_velocity())
+		_rig.attempt_redline_vent(at, _ctx.player.planar_velocity().length())
 	if not Gear.fitted(_ctx.run, Gear.BELLOWS) or not _ctx.flow.in_play():
 		return
 	var now: float = _ctx.run.stage_time

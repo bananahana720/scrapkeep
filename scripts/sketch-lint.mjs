@@ -250,10 +250,6 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
-  "src/presentation/hero_assets.gd": {
-    sites: 2,
-    owner: "MossBay barge, made once per session by world.gd (workshop warm fills)",
-  },
   "src/presentation/graphics_preset.gd": {
     sites: 1,
     owner: "sibling of the world sun, session-lived",
@@ -361,10 +357,6 @@ export const SIM_READS = {
   "src/presentation/reward_ceremony.gd": {
     sites: 1,
     why: "calm() decides whether a ceremony may stop the world: a rule read against threats and enemies at the tick",
-  },
-  "src/ui/workshop.gd": {
-    sites: 1,
-    why: "pulling up to Moss opens the counter: a rule about where the ball is, not a picture of it",
   },
 };
 
@@ -1504,7 +1496,6 @@ export const L15_HZ_BASELINE = {
   "tests/spillway_fx_test.gd": 1,
   "tests/spillway_roster_test.gd": 1,
   "tests/spine_warden_gate_test.gd": 1,
-  "tests/stage_bay_test.gd": 3,
   "tests/stage_terrain_events_test.gd": 1,
   "tests/stage_transitions_test.gd": 1,
   "tests/stand_crew_test.gd": 4,

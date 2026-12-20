@@ -6,9 +6,7 @@ var _ledger: FileAccess = null
 var _last := {}
 var _econ := ""
 var _emitted := 0
-var _visited := {}
 var _pick_rng := RandomNumberGenerator.new()
-var _keep_class := 0
 var _snap := {}
 var _healed := 0.0
 var _max_grown := 0.0
@@ -40,6 +38,8 @@ func _physics_process(delta: float) -> bool:
 		_watch()
 		if _econ == "minmax":
 			_choose()
+			if _driver.policy != "completionist":
+				_use_station()
 	if _game == null and _ledger != null:
 		_snap["kind"] = "end"
 		_ledger.store_line(JSON.stringify(_snap))
@@ -51,7 +51,6 @@ func _physics_process(delta: float) -> bool:
 func _hook() -> void:
 	_hooked = _game
 	_last = {}
-	_visited = {}
 	_healed = 0.0
 	_max_grown = 0.0
 	_econ = String(_settings.get("econ", "none"))
@@ -109,85 +108,3 @@ func _choose() -> void:
 		var id := String(options[pick])
 		if run.take_start_pick(pick):
 			_row("start_pick", {"id": id, "options": options})
-	var world = _game.world
-	if world == null or world.bay == null or not world.bay.docked or world.ride != null:
-		return
-	var key := "%d:%d" % [run.world, run.stage]
-	if _visited.has(key):
-		return
-	_visited[key] = true
-	_shop_visit(world)
-
-
-func _shop_visit(world) -> void:
-	var shop = world._shop()
-	if shop == null:
-		return
-	var speed: float = _game.player.planar_velocity().length()
-	world._bay_fact({"kind": "entered", "banked": speed})
-	_keep_class = _game.run.heft_class()
-	_row("bay", {"heft": _game.run.heft_class()})
-	var t: Dictionary = shop.top_shelf()
-	if not t.is_empty() and not t["sold"]:
-		var r: Dictionary = shop.buy_top()
-		_row("buy" if r.get("ok", false) else "no_buy", {"what": "top", "item": t["part_id"], "price": t["price"], "why": r.get("reason", "")})
-	_buy_shelf(shop)
-	if shop.rerolls_left > 0 and _game.run.cogs >= shop.reroll_price():
-		var price: int = shop.reroll_price()
-		if shop.reroll().get("ok", false):
-			_row("buy", {"what": "reroll", "price": price})
-			_buy_shelf(shop)
-	var bought := true
-	while bought:
-		bought = false
-		for o in shop.charge_offers():
-			if o["can"] and _afford(shop, int(o["price"])):
-				var r: Dictionary = shop.buy_charge(o["slot"])
-				if r.get("ok", false):
-					_row("buy", {"what": "cell", "item": o["part_id"], "price": r.get("price", 0)})
-					bought = true
-	var brew: Dictionary = shop.brew_offer() if shop.has_method("brew_offer") else {}
-	while not brew.is_empty() and int(brew["price"]) >= 0 and _afford(shop, int(brew["price"])):
-		var r: Dictionary = shop.buy_brew()
-		if not r.get("ok", false):
-			break
-		_row("buy", {"what": "brew", "price": r.get("price", 0)})
-		brew = shop.brew_offer()
-	for o in shop.shelf_offers():
-		if not o.get("sold", false):
-			_row("no_buy", {"what": "shelf", "item": o.get("part_id", ""), "price": o.get("price", 0)})
-	world._bay_fact({"kind": "left", "velocity": _game.player.state.velocity})
-
-
-func _afford(shop, price: int) -> bool:
-	if _game.run.cogs >= price:
-		return true
-	if not shop.has_method("scale_open") or not shop.scale_open():
-		return false
-	var presses := 0
-	while _game.run.cogs < price and presses < 200 and _keeps_class(shop):
-		var r: Dictionary = shop.weigh()
-		if not r.get("ok", false):
-			break
-		presses += 1
-		_row("weigh", {"mass_sold": r.get("mass", 0), "paid": -int(r.get("price", 0))})
-	return _game.run.cogs >= price
-
-
-func _keeps_class(shop) -> bool:
-	var run = _game.run
-	var after: float = run.heft() - float(shop.weigh_quote()["mass"]) * run.HEFT_PER_MASS
-	return run.raw_heft_class(after) >= _keep_class
-
-
-func _buy_shelf(shop) -> void:
-	var offers: Array = shop.shelf_offers()
-	var order := range(offers.size())
-	order.sort_custom(func(a, b): return int(offers[a].get("price", 0)) > int(offers[b].get("price", 0)))
-	for i in order:
-		var o: Dictionary = offers[i]
-		if o.get("sold", false) or not _afford(shop, int(shop.shelf_offers()[i].get("price", 0))):
-			continue
-		var r: Dictionary = shop.buy(i)
-		if r.get("ok", false):
-			_row("buy", {"what": "shelf", "item": o.get("part_id", ""), "price": r.get("price", 0)})

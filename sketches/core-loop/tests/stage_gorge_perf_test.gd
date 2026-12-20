@@ -6,7 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 
 # The gorge's cost, beside the Spillway's (W6 performance note). Counts the colliders,
 # collision shapes, mesh instances, distinct materials and lights each stage's geometry
-# adds (stage 2 includes its contraptions, terrain-event views and Moss's bay), then
+# adds (stage 2 includes its contraptions and terrain-event views), then
 # plays each stage live (enemies on, the ball rolling downstream) and records each
 # frame's wall time, process and physics together, from Time.get_ticks_usec() between
 # frames (Performance TIME_PROCESS refreshes about once a second, so its p99 was just
@@ -93,7 +93,6 @@ func _counts(stage: int) -> Dictionary:
 	if stage == 2:
 		roots.append(_game.world.contraptions[2])
 		roots.append(_game.world.terrain_view)
-		roots.append(_game.world.bay)
 	var out := {"bodies": 0, "shapes": 0, "meshes": 0, "materials": 0, "lights": 0}
 	var mats := {}
 	for r in roots:

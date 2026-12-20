@@ -54,8 +54,6 @@ func _run() -> void:
 			await _cache()
 		"pylon":
 			await _pylon()
-		"bay":
-			await _bay()
 		"dig":
 			await _dig()
 		"hdr":
@@ -134,22 +132,6 @@ func _pylon() -> void:
 	var w: Node3D = walls[0]
 	var wc: Vector3 = w.global_position + Vector3(0, 3, 0)
 	await _snap("gpw_pylon_spillway", [["face", wc + w.global_basis * Vector3(0, 1, -14), wc, 55.0], ["three_q", wc + w.global_basis * Vector3(10, 3, -11), wc, 55.0]], {"walls": walls.size()})
-
-
-func _bay() -> void:
-	await _boot_play(1)
-	game.player.body().freeze = true
-	var offers: Array = []
-	for slot in game.ctx.terrain.map().gate_slots:
-		var sa: Vector2 = slot["at"]
-		offers.append({"at": Vector3(sa.x, _gh(sa.x, sa.y), sa.y), "facing": slot["facing"], "width": 8.0})
-	var docked: bool = game.world.bay.dock(offers, Callable(game.ctx.terrain, "height"), null)
-	print("bay docked ", docked)
-	await _frames(40)
-	var box := _aabb(game.world.bay)
-	var bc := box.get_center()
-	var r := maxf(box.size.x, box.size.z) * 0.8 + 6.0
-	await _snap("cv2_camp_bay", [["three_q", bc + Vector3(r * 0.7, r * 0.45, -r * 0.7), bc, 60.0]], {"docked": docked, "aabb": [box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]})
 
 
 func _dig() -> void:

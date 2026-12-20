@@ -10,12 +10,12 @@ const T := preload("res://tests/support/t.gd")
 
 # The companion assembly screen (META-6). With --companion-stub on, one piece per family is
 # owned at run start. The screen opens from the workshop on the death screen, by M or the
-# pad's left bumper, and never while a stage is in play. Picking seats a piece, a pair of
+# pad's left bumper, or at a Salvage station during play. Picking seats a piece, a pair of
 # two families is accepted in either order, a third piece or a same-family pair is refused
 # with one line, U (pad Y) empties both sockets, and every change writes run.companion as
 # the model's to_dict. The escape corridor seated leaves the next zone's escape ready.
 # The same key opens it on the run summary, the title and class select (where it edits the
-# profile's companion), and over Moss's counter in the bay; never under an overlay or the
+# profile's companion), never under an overlay or the
 # summary guard. Closing it outside play writes the profile, so the next run starts with it.
 
 const BUDGET := 50
@@ -27,6 +27,7 @@ var _ws
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = Game.LAUNCH_TABLE
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
@@ -261,34 +262,39 @@ func _run() -> void:
 	await _frames(1)
 	_t.check("M under the summary latch opens nothing", not panel.is_open(), "")
 	_hold(KEY_SPACE, false)
-	# Moss's counter in the bay: the in-run intermission.
 	_game.summary_latched = false
+	_game.ctx.calm = false
+	_ws.armed = false
 	flow.new_run()
+	flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(20)
 	_game.run.companion = _doc(stub, [])
-	_game.build.shop.enter()
-	_ws.open_counter()
+	_game.world.activities.finish_build()
+	var station: Vector3 = _game.world.activities.sites[0].global_position
+	_game.player.reset_to(station + Vector3.UP)
+	_game.build.economy.step()
+	_ws.armed = true
 	await _frames(2)
-	_t.check("counter open in the bay", _ws.counter.is_open() and flow.in_play(), "state %s" % flow.state_name())
 	Push.key(root, KEY_M)
 	await _frames(2)
-	_t.check("M at the counter opens the panel over it", panel.is_open() and _ws.counter.is_open(), "")
+	_t.check("M at the station opens the panel over it", panel.is_open() and _ws.at_station(), "")
 	Push.key(root, KEY_1)
 	Push.key(root, KEY_3)
 	await _frames(2)
-	_t.eq("bay seats coil and vent", _game.run.companion, want)
+	_t.eq("station seats coil and vent", _game.run.companion, want)
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(2)
-	_t.check("pad B returns to the counter, ball still parked", not panel.is_open() and _ws.counter.is_open() and _game.player.frozen(), "")
+	_t.check("pad B returns to the station, ball still free", not panel.is_open() and _ws.at_station() and not _game.player.frozen(), "")
 	Push.pad(root, JOY_BUTTON_LEFT_SHOULDER)
 	await _frames(2)
-	_t.check("pad LB reopens it at the counter", panel.is_open(), "")
-	_ws._on_bay_left()
+	_t.check("pad LB reopens it at the station", panel.is_open(), "")
+	_game.player.reset_to(station + Vector3.UP * 30.0)
+	_game.build.economy.step()
 	await _frames(2)
-	_t.check("leaving the bay closes both", not panel.is_open() and not _ws.counter.is_open(), "")
+	_t.check("leaving the station closes the panel", not panel.is_open() and not _ws.at_station(), "")
 	Push.key(root, KEY_M)
 	await _frames(2)
-	_t.check("counter shut in play: M opens nothing", not panel.is_open() and not _ws.open_companion() and flow.in_play(), "state %s" % flow.state_name())
+	_t.check("away from a station: M opens nothing", not panel.is_open() and not _ws.open_companion() and flow.in_play(), "state %s" % flow.state_name())
 	_game.queue_free()
 	quit(_t.verdict())
 

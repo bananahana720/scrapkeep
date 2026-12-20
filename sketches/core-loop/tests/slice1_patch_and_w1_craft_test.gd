@@ -226,7 +226,6 @@ func _check_source_zero_greybox_invariants() -> bool:
 	var zero_prim_files := [
 		"res://src/world/survey_posts.gd",
 		"res://src/world/bowl_approach.gd",
-		"res://src/world/bay.gd",
 		"res://src/world/activities.gd",
 	]
 	var prim_tokens := ["BoxMesh.new()", "CylinderMesh.new()", "SphereMesh.new()", "PrismMesh.new()", "TorusMesh.new()", "CapsuleMesh.new()", "Palette.striped("]
@@ -237,9 +236,6 @@ func _check_source_zero_greybox_invariants() -> bool:
 			if src.contains(tok):
 				hits.append(tok)
 		_t.check("%s has zero primitive Mesh.new() or Palette.striped calls" % path.get_file(), hits.is_empty(), str(hits))
-
-	var bay_src := FileAccess.get_file_as_string("res://src/world/bay.gd")
-	_t.check("bay.gd has zero flat Palette.solid calls", not bay_src.contains("Palette.solid("))
 
 	var spill_src := FileAccess.get_file_as_string("res://src/presentation/spillway_scenery.gd")
 	_t.check("spillway_scenery.gd has zero BoxMesh.new() or SphereMesh.new()",

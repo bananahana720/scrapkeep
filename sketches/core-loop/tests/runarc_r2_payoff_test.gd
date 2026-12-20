@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Runarc Round 2 checks: Called Shot payoff sub-tag, Redline risk-reward snapshot,
-# Reward Gate synergy completion prompt, and ShopCounter SPIL-9 bench tile.
+# Reward Gate synergy completion prompt.
 
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -58,7 +58,7 @@ func _run() -> void:
 	t.check("sub shows stake and timer while cycling", cs.sub_text().begins_with("RARE+"), cs.sub_text())
 	cs.window_left = 0.8
 	cs.preview_call("DUNK", false)
-	t.check("sub flips urgent colour below 1.2s", cs.sub_color() == cs.Palette.HAZARD, str(cs.sub_color()))
+	t.check("sub flips urgent colour below 1.2s", cs.sub_color() == cs.Palette.RUST, str(cs.sub_color()))
 	cs.preview_call("CHAIN", true)
 	t.check("sub locks with stake on release", cs.sub_text() == "LOCKED · RARE+", cs.sub_text())
 	cs.stamp_met()

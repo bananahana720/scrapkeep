@@ -18,7 +18,7 @@ const Profile := preload("res://src/core/profile.gd")
 # full run read it, so a hand that does nothing, or a count that is always on, cannot pass.
 # Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
 
-const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "moss_scale", "carry_core"]
+const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "carry_core"]
 # Loops the bot cannot fire yet, so the run does not assert them. A loop here is not asserted as fired, and the
 # test fails the day it does fire, so the list cannot go stale.
 const OPEN := []

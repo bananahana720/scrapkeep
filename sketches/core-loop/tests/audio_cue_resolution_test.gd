@@ -7,8 +7,6 @@ const Audio := preload("res://src/presentation/audio.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const Shop := preload("res://src/build/shop.gd")
-const Workshop := preload("res://src/ui/workshop.gd")
 const Callouts := preload("res://src/ui/callouts.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
@@ -98,7 +96,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _class_cues()
 	_holds()
-	_shop()
+	_station()
 	await process_frame
 	_arrivals()
 	_babble()
@@ -161,15 +159,12 @@ func _holds() -> void:
 	_check("each hold kind hears its own hold", ok, ", ".join(heard))
 
 
-func _shop() -> void:
-	var ws := Workshop.new()
-	ws.game = _game
-	ws._cue("shop_bought")
+func _station() -> void:
+	_audio.play("shop_bought", 0.0, 1.0, "UI")
 	var bought := _last("shop_bought")
-	ws._cue("shop_rerolled")
+	_audio.play("shop_rerolled", 0.0, 1.0, "UI")
 	var rerolled := _last("shop_rerolled")
-	ws.free()
-	_check("the shop bell plays", bought == ["shop_bell", "now"] and rerolled == ["bench_clank", "now"],
+	_check("station sounds play", bought == ["shop_bell", "now"] and rerolled == ["bench_clank", "now"],
 		"a purchase rings %s; a reroll is %s" % [bought, rerolled])
 
 
@@ -195,30 +190,23 @@ func _arrivals() -> void:
 
 
 func _babble() -> void:
-	var line: String = Shop.LINES["moss.ask.1"]
+	var line: String = "Spillway valve holds steady. Line clear at the gate."
 	var samples := SfxBank.babble(line, 1)
 	var peak := 0.0
 	for s in samples:
 		peak = maxf(peak, absf(s))
 	var seconds := samples.size() / float(SfxBank.RATE)
-	var ws := Workshop.new()
-	ws.game = _game
-	ws._babble("moss_beat", line, Workshop.babble_beat({"beat": 0, "text": line}))
+	_audio.speak("moss_beat", line, 1)
 	var spoken := _last("moss_beat")
 	var cached: int = _audio._babble.size()
-	ws._babble("moss_beat", line, 1)
+	_audio.speak("moss_beat", line, 1)
 	var again: int = _audio._babble.size()
 	_audio.engine.key = 1
-	ws._babble("moss_beat", line, 1)
+	_audio.speak("moss_beat", line, 1)
 	var keyed: int = _audio._babble.size()
 	_audio.engine.key = 0
-	ws.free()
-	var beats := [Workshop.babble_beat({"beat": 0}), Workshop.babble_beat({"beat": 5}), Workshop.babble_beat({"beat": 6, "restart": true}),
-		Workshop.babble_beat({"beat": -1, "relent": true})]
-	_check("Moss babbles", peak > 0.1 and seconds > 1.0 and spoken == ["babble", "now"] and again == cached and keyed == cached + 1
-		and beats == [1, 6, SfxBank.BABBLE_LEVEL, SfxBank.BABBLE_RELENT],
-		"'%s' babbles %.2f s at peak %.2f; the workshop speaks it as %s; baked lines %d, %d on a repeat, %d in Eb; beats ask, send-off, restart, relent -> %s"
-			% [line, seconds, peak, spoken, cached, again, keyed, beats])
+	_check("Moss babbles", peak > 0.1 and seconds > 1.0 and spoken == ["babble", "now"] and again == cached and keyed == cached + 1,
+		str([seconds, peak, spoken, cached, again, keyed]))
 
 
 func _callout() -> void:

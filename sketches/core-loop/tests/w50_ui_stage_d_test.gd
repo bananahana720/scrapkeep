@@ -76,7 +76,7 @@ func _run() -> void:
 	await _check_w2_w3_shift_board_and_camp_stations()
 	await _check_pilot_alt_loadouts_and_briefing()
 	await _check_logbook_story_surfaces()
-	await _check_hud_consumable_carousel_and_shop_faces()
+	await _check_hud_consumable_carousel()
 	_check_settings_and_callers_and_slop_guards()
 
 	Consumables._reset()
@@ -358,14 +358,12 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Esc closes Logbook", not screens.logbook_open())
 
 
-func _check_hud_consumable_carousel_and_shop_faces() -> void:
+func _check_hud_consumable_carousel() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(1) # Rivet
 	await _physics(6)
 	var run = _game.ctx.run
 	var hud = _game.hud
-	var ws = _game.get_node("Workshop")
-	var shop = _game.build.shop
 
 	# 1. Wordless 9-item ConsumableSlot carousel + W50 armed indicators.
 	run.clear_consumables()
@@ -396,55 +394,6 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	_t.check("HUD listens to work_order_changed and story_chapter_punched", waiting.size() >= 1, str(waiting))
 	hud.clear_achievement_toasts()
 
-	# 3. Shop Counter W47-W50 faces: Stock (Tri-Terminal + Consumables + Belt) & Fab (Scrapper + Press).
-	ws.armed = true
-	shop.enter()
-	run.cogs = 600
-	run.parts.clear()
-	run.add_part("hot_rivets", "test")
-	run.add_part("light_frame", "test")
-	ws.open_counter()
-	await _frames(3)
-
-	# Switch to "stock" face.
-	ws.counter.set_face("stock")
-	await _frames(2)
-	var tri0 = ws.counter.tile_for("tri", 0)
-	var cons0 = ws.counter.tile_for("consumable", 0)
-	var belt_tile = ws.counter.tile_for("belt", 0)
-	_t.check("Shop stock face shows Tri-Terminal, Consumables, and Pocket Belt (no un-wired contract tiles)",
-		tri0 != null and cons0 != null and belt_tile != null and ws.counter.tile_for("contract_overtime", 0) == null)
-	# Buy 1 Tri-Terminal choice -> locks remaining 2.
-	ws.counter.press(tri0)
-	await _frames(1)
-	_t.check("buying Tri-Terminal tile closes terminal", shop.tri_terminal_closed and ws.counter.tile_for("tri", 1).state() == "sold")
-	# Buy a Pocket Consumable.
-	var cons_before: int = run.consumables.size()
-	ws.counter.press(ws.counter.tile_for("consumable", 0))
-	await _frames(1)
-	_t.eq("buying consumable tile adds cartridge to belt", run.consumables.size(), cons_before + 1)
-
-	# Switch to "fab" face: Scrapper + Part Press.
-	ws.counter.set_face("fab")
-	await _frames(2)
-	var scrap0 = ws.counter.tile_for("scrap", 0)
-	var press0 = ws.counter.tile_for("press", 0)
-	_t.check("Shop fab face shows Scrapper and Part Press tiles", scrap0 != null and press0 != null)
-	var scrapped_id := String(scrap0.rec["part_id"])
-	ws.counter.press(scrap0)
-	await _frames(1)
-	var t_scrapped := Fabricators.tier_of(scrapped_id)
-	_t.check("Scrapper tile converts part to rarity-matched Scrap Ingot", Fabricators.ingot_count(run, t_scrapped) >= 1)
-	var press_target = ws.counter.tile_for("press", 0)
-	if press_target != null:
-		var target_id := String(press_target.rec["part_id"])
-		var count_before: int = run.part_count(target_id)
-		ws.counter.press(press_target)
-		await _frames(1)
-		_t.eq("Part Press tile duplicates target part spending ingot", run.part_count(target_id), count_before + 1)
-
-	ws.close_counter()
-	shop.leave()
 
 
 func _check_settings_and_callers_and_slop_guards() -> void:

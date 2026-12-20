@@ -99,7 +99,7 @@ const ECLIPSE_CACHES := {
 const CARD_ROWS := {
 	DAM_NIGHT_SHIFT: {"id": DAM_NIGHT_SHIFT, "word": "Night Shift", "line": "Floodlights on, fuller crew, one more cage."},
 	OVERTIME: {"id": OVERTIME, "word": "Overtime", "line": "Wardens wake early and pay a panel."},
-	CREW_SHORT: {"id": CREW_SHORT, "word": "Short Crew", "line": "No dam shop. Cache on the apron."},
+	CREW_SHORT: {"id": CREW_SHORT, "word": "Short Crew", "line": "Extra cache on the apron."},
 	MALPAIS_MONSOON: {"id": MALPAIS_MONSOON, "word": "Malpais Monsoon", "line": "Storm benches, brisk crew, extra cache."},
 	HIGHDRAFT_ECLIPSE: {"id": HIGHDRAFT_ECLIPSE, "word": "Highdraft Eclipse", "line": "Dim thermals, sharp patrols, rim cache."},
 }
@@ -305,13 +305,6 @@ static func loose_scrap_value(run, count: int) -> int:
 	if run.extra.get(SIGNED_KEY) == HIGHDRAFT_ECLIPSE and ParkDefs.world_of(int(run.stage)) == 3 and has(run, HIGHDRAFT_ECLIPSE):
 		return count * 2
 	return count
-
-
-static func dam_shop_open(run, stage := -1) -> bool:
-	if run == null:
-		return true
-	var stage_now := stage if stage > 0 else int(run.stage)
-	return not (stage_now == 1 and has(run, CREW_SHORT))
 
 
 static func _is_dam_stage(map_id: String, run) -> bool:

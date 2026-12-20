@@ -18,7 +18,6 @@ export const SITTING_LOOP_FLAGS = [
   "--overtime=on",
   "--called-shot=on",
   "--marked-hull=on",
-  "--moss-scale=on",
   "--carry-core=on",
 ];
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;

@@ -10,7 +10,7 @@ const REMIX_CHANCE := 0.1
 const LANDMARK_IN := 0.8
 const LANDMARK_OUT := 0.7
 
-const PRIORITY := {"miniboss": 5, "event": 4, "find": 4, "jukebox": 3, "fabricator": 2, "shop": 2, "landmark": 1}
+const PRIORITY := {"miniboss": 5, "event": 4, "find": 4, "jukebox": 3, "fabricator": 2, "landmark": 1}
 const ONE_PASS := ["find", "fabricator"]
 const NOT_IN_A_FIGHT := ["find", "fabricator", "event"]
 
@@ -35,8 +35,8 @@ const TUNES := {
 	"anthem-haul-skip-heavy": {"hook": "miniboss", "key": "rogue_skip_heavy", "bpm": 155},
 	"anthem-cable-tender-heavy": {"hook": "miniboss", "key": "rogue_tender_heavy", "bpm": 160},
 	"miniboss-heavy": {"hook": "miniboss", "key": "miniboss_heavy", "bpm": 150},
-	"moss-shop": {"hook": "shop", "key": "bay", "bpm": 112},
 	"fabricator": {"hook": "fabricator", "key": "fabricator_used", "bpm": 120},
+	"moss-shop": {"hook": "jukebox", "key": "camp", "bpm": 112},
 	"camp-course": {"hook": "", "bpm": 172},
 	"modifier-curse": {"hook": "modifier", "key": "curse", "bpm": 100},
 	"modifier-par": {"hook": "modifier", "key": "par", "bpm": 176},

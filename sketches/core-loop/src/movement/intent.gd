@@ -97,9 +97,16 @@ class Keyboard:
 	var held := false
 	var walk := false
 	var tuning
+	var _consumed := {}
+
+	func consume_button(button: JoyButton) -> void:
+		_consumed[button] = true
 
 	func poll(out) -> void:
 		out.clear()
+		var consumed := _consumed
+		if not consumed.is_empty():
+			_consumed = {}
 		if not enabled or held:
 			return
 		out.move = Input.get_vector("cl_left", "cl_right", "cl_back", "cl_forward")
@@ -118,11 +125,11 @@ class Keyboard:
 		out.harpoon_pressed = Input.is_action_just_pressed("cl_harpoon")
 		out.harpoon_held = Input.is_action_pressed("cl_harpoon")
 		out.harpoon_released = Input.is_action_just_released("cl_harpoon")
-		out.ultimate_pressed = Input.is_action_just_pressed("cl_ultimate")
-		out.active_pressed = Input.is_action_just_pressed("cl_active")
+		out.ultimate_pressed = not consumed.has(JOY_BUTTON_LEFT_SHOULDER) and Input.is_action_just_pressed("cl_ultimate")
+		out.active_pressed = not consumed.has(JOY_BUTTON_DPAD_DOWN) and Input.is_action_just_pressed("cl_active")
 		var picks := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 		for i in picks.size():
-			if Input.is_action_just_pressed(picks[i]):
+			if not consumed.has([JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT][i]) and Input.is_action_just_pressed(picks[i]):
 				out.slot_pick = i
 		if walk:
 			out.mount_pressed = false

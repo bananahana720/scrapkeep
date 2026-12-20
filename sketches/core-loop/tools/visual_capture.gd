@@ -240,7 +240,7 @@ func _frame_drawn() -> void:
 func _stage_geometry_counts() -> Dictionary:
 	var roots: Array = [game.ctx.terrain.geometry_root(capture_stage)]
 	if capture_stage == 2:
-		roots.append_array([game.world.contraptions[2], game.world.terrain_view, game.world.bay])
+		roots.append_array([game.world.contraptions[2], game.world.terrain_view])
 	var result := {"bodies": 0, "shapes": 0, "meshes": 0, "materials": 0, "lights": 0}
 	var materials := {}
 	for node in roots:

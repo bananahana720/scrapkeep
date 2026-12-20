@@ -46,7 +46,7 @@ const DOMAINS := {
 		"dirs": [],
 		"files": ["res://src/build/reward_gates.gd", "res://src/build/item_gen.gd", "res://src/build/items.gd",
 			"res://src/build/parts.gd", "res://src/build/relics.gd", "res://src/build/shop.gd", "res://src/build/accretion.gd",
-			"res://src/ui/reward_view.gd", "res://src/ui/shop_tile.gd", "res://src/ui/shop_counter.gd",
+			"res://src/ui/reward_view.gd", "res://src/ui/shop_tile.gd", "res://src/ui/workshop.gd",
 			"res://src/presentation/reward_ceremony.gd"],
 	},
 }

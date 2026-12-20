@@ -113,7 +113,6 @@ static func _measure_contract_state(
 	assert(game.build != null and game.build.shop != null, "contract probe requires game.build.shop")
 	assert(game.build.gates != null, "contract probe requires game.build.gates")
 	assert(game.world != null and game.world.director != null, "contract probe requires game.world.director")
-	assert(game.world.bay != null, "contract probe requires game.world.bay")
 
 	if game.ctx.profile != null:
 		var unlock: Dictionary = MetaOptions.OVERRIDE_CODES[cid].get("unlock", {})
@@ -122,7 +121,6 @@ static func _measure_contract_state(
 		game.ctx.profile.camp_set(MetaOptions.CAMP_OVERRIDES_KEY, {"active": [cid]} if enabled else {"active": []})
 	game.run.extra["overrides"] = [cid] if enabled else []
 	await Probe.reset_trial_arena(tree, game, origin, pilot)
-	game.world.bay.inside = false
 	if game.flow.get("start_card") != null:
 		game.flow.start_card.visible = false
 	game.build.recompute(true)
@@ -222,7 +220,6 @@ static func _measure_contract_state(
 			downside["all_packs_elite_flag"] = bool(dir.all_packs_elite)
 		"code_cut_governor":
 			var cruise: float = float(game.tuning.f("cruise"))
-			game.world.bay.inside = false
 			var gy0 := float(game.ctx.terrain.height(origin.x, origin.z))
 			var settled_origin := Vector3(origin.x, gy0 + 0.56, origin.z)
 			game.player.reset_to(settled_origin, Vector3.ZERO)
@@ -382,7 +379,6 @@ static func _simulate_enemy_affix_group(
 	var Probe := load("res://tools/alpha_gate/behavioral_probe.gd")
 	var pilot: Resource = ClassDef.all()[0]
 	await Probe.reset_trial_arena(tree, game, origin, pilot)
-	game.world.bay.inside = false
 
 	var actors := {}
 	var per_class := {}

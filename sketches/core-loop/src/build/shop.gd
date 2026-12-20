@@ -33,70 +33,11 @@ const NO_REROLL := "no_reroll"
 const WELDED := "welded"
 const NOT_HELD := "not_held"
 const CLOSED := "closed"
-const TOO_LIGHT := "too_light"
 const NO_FUEL := "no_fuel"
 const TRI_CLOSED := "tri_closed"
 
 const BREW_PRICES := [250, 450, 700]
 const BREW_SHARE := 1.0 / 3.0
-
-const BEATS := [
-	{"id": "ask", "root": "D3", "grumble": false},
-	{"id": "refuse", "root": "E3", "grumble": true},
-	{"id": "insist", "root": "F3", "grumble": false},
-	{"id": "double_down", "root": "G3", "grumble": true},
-	{"id": "plead", "root": "A3", "grumble": false},
-	{"id": "send_off", "root": "C3", "grumble": true},
-]
-const RELENT_ROOT := "D3"
-const BARK_ROOT := "D3"
-const CLASS_LINES := {"moss.ask.sable": Items.SABLE, "moss.refuse.rivet": Items.RIVET, "moss.plead.kest": Items.KEST}
-const LINES := {
-	"moss.ask.1": "The hook. Everyone looks at the hook. Shelf's the thing for sale.",
-	"moss.ask.2": "Eyes off the top shelf, salvager. Three fine parts, right there.",
-	"moss.ask.3": "That one? Not for you. Not for anyone your size.",
-	"moss.ask.sable": "Ears up already. No, fox. The hook stays hooked.",
-	"moss.refuse.1": "No. It'd shear your axle the first bump you took.",
-	"moss.refuse.2": "Too strong for a ball that light. Ask the dial.",
-	"moss.refuse.3": "Bolt that on and I'm scraping you off the rapids.",
-	"moss.refuse.rivet": "You'd measure it twice and still be too light.",
-	"moss.insist.1": "Still no. The shelf has three answers. Pick one.",
-	"moss.insist.2": "Asking louder doesn't add weight. Scrap adds weight.",
-	"moss.insist.3": "I heard you the first time. I said it the first time.",
-	"moss.double_down.1": "Read the dial. One notch short. Come back heavier.",
-	"moss.double_down.2": "That part needs a heft you haven't rolled up yet.",
-	"moss.double_down.3": "Rules of the bench. Weight before wonders. Always were.",
-	"moss.plead.1": "Don't give me the look. I like the look. Still no.",
-	"moss.plead.2": "Begging's free. The hook isn't. Roll some scrap in.",
-	"moss.plead.3": "You'd float away with it. Then who buys my parts?",
-	"moss.plead.kest": "Crest down, bird. Pleading doesn't count as lift.",
-	"moss.send_off.1": "Try the scrapper past the rapids. Sells lighter. Sells worse.",
-	"moss.send_off.2": "There's a cart down the shelf road. Flimsy parts, no questions.",
-	"moss.send_off.3": "Go bother the gates. They'll give you anything.",
-	"moss.restart": "Again? Fine. From the top.",
-	"moss.relent.1": "Fine. You're heavy enough. Don't come back lighter.",
-	"moss.relent.2": "Hook's yours. Took you long enough to get fat.",
-	"moss.relent.3": "Alright, salvager. It'll hold now. Probably. Bolt it on.",
-	"moss.bark.buy": "Bolted. Mind the weld, it's still warm.",
-	"moss.bark.reroll": "New shelf. Same shop. Don't get used to it.",
-	"moss.bark.sell": "Half back. Lighter, but faster to the next part.",
-	"moss.bark.charge": "Second cell's in. Two shots, then wait like everyone.",
-	"moss.bark.cant_afford": "Scrap first. I don't run tabs for rolling things.",
-	"moss.bark.leaving": "Pad's hot. Go on, before the clock notices.",
-	"moss.remember.first_visit": "Shelf's there. Hook's not for sale. Ask anyway, everyone does.",
-	"moss.remember.died_last_run": "Back again. The Warden keeps your last shell, you know.",
-	"moss.remember.won_last_run": "You finished one. Shelf's the same. Standards aren't.",
-	"moss.remember.class_changed": "New pilot, same ball. Moss remembers the ball.",
-	"moss.remember.skipped_visits": "Three launches past my door. Bell still works.",
-	"moss.remember.relented_before": "Heavy again. Hook's already yours, don't act surprised.",
-	"moss.remember.neglected": "Died holding scrap. Scrap that could've been plating. Hm.",
-	"moss.ledger.1": "A ledger leaf. Tally's scrawl. Pinned it by the shelf.",
-	"moss.ledger.2": "Second leaf. Tally's been counting on you. Literally. One more.",
-	"moss.ledger.3": "Three leaves. Balance due. Tally's at the gate, pockets full.",
-}
-const REMEMBER_ORDER := ["neglected", "relented_before", "died_last_run", "won_last_run", "class_changed",
-	"skipped_visits"]
-const CODEX_ID := "too_heavy_for_you"
 
 var ctx
 var build
@@ -109,10 +50,6 @@ var tri_terminal_closed := false
 var top := {}
 var rerolls_left := 0
 var bought_this_visit := 0
-var history := {}
-var neglected := false
-var talks := {"beat": -1, "used": {}, "loops": 0, "relented": false}
-var leaves_this_visit: Array = []
 var stocked_for: Array = []
 var stocks := 0
 var _stage_stocks := {}
@@ -121,8 +58,6 @@ var _rng := RandomNumberGenerator.new()
 var _cons_rng := RandomNumberGenerator.new()
 var _tri_rng := RandomNumberGenerator.new()
 var _press_rng := RandomNumberGenerator.new()
-var _left_empty := false
-var _cheapest_left := 0
 
 
 func _init(ctx_ref = null, build_ref = null) -> void:
@@ -141,31 +76,17 @@ func reset_run() -> void:
 	stocked_for = []
 	stocks = 0
 	_stage_stocks = {}
-	neglected = false
-	_left_empty = false
-	talks = {"beat": -1, "used": {}, "loops": 0, "relented": false}
 	if ctx != null and ctx.run != null:
 		Fabricators.reset_ingots(ctx.run)
 
 
-static func line(line_id: String) -> Dictionary:
-	return {"line_id": line_id, "text": LINES.get(line_id, ""), "root": BARK_ROOT}
-
-
-func enter() -> Dictionary:
+func enter() -> void:
 	inside = true
 	visit += 1
 	bought_this_visit = 0
 	var here := [ctx.run.world, ctx.run.stage]
 	if here != stocked_for:
 		_stock_stage(here)
-	talks = {"beat": -1, "used": {}, "loops": 0, "relented": false}
-	var greeting: Dictionary = greeting_line()
-	leaves_this_visit = _return_leaves()
-	if not leaves_this_visit.is_empty():
-		greeting = line("moss.ledger.%d" % clampi(ctx.progress.leaves_returned(), 1, 3))
-	neglected = false
-	return greeting
 
 
 func _stock_stage(here: Array) -> void:
@@ -216,13 +137,6 @@ func _carried_hook() -> Dictionary:
 	return out
 
 
-func hook_goal() -> int:
-	if top.is_empty() or top["sold"] or stocks == 0:
-		return 0
-	var needs := int(top["lock_class"])
-	return needs if ctx.run.heft_class() < needs else 0
-
-
 func rewind_stage() -> void:
 	var here := [ctx.run.world, ctx.run.stage]
 	var kept: Dictionary = _stage_stocks.get(str(here), {})
@@ -245,37 +159,8 @@ func rewind_stage() -> void:
 		_press_rng.state = kept["press_rng"]
 
 
-func leave() -> Dictionary:
+func leave() -> void:
 	inside = false
-	_left_empty = bought_this_visit == 0
-	_cheapest_left = _cheapest_price()
-	return line("moss.bark.leaving")
-
-
-func _return_leaves() -> Array:
-	if ctx.progress == null or not ctx.progress.has_method("return_leaves"):
-		return []
-	return ctx.progress.return_leaves(ctx.player.ball_position() if ctx.player != null else Vector3.ZERO)
-
-
-func clock_paused() -> bool:
-	return inside
-
-
-func note_death(cogs_held: int) -> void:
-	if _left_empty and _cheapest_left > 0 and cogs_held >= _cheapest_left:
-		neglected = true
-
-
-func greeting_line() -> Dictionary:
-	var keys := history.duplicate()
-	keys["neglected"] = neglected
-	if ctx.codex != null and ctx.codex.known(CODEX_ID):
-		keys["relented_before"] = true
-	for key in REMEMBER_ORDER:
-		if keys.get(key, false):
-			return line("moss.remember." + key)
-	return line("moss.remember.first_visit")
 
 
 func shelf_offers() -> Array:
@@ -301,17 +186,17 @@ func buy(index: int) -> Dictionary:
 	var part_id: String = shelf[index]["part_id"]
 	var rack = _rack() if ActiveOffers.is_offer(part_id) else null
 	if ActiveOffers.is_offer(part_id) and (rack == null or rack.active_id == ActiveOffers.active_of(part_id)):
-		return _result(false, SOLD_OUT, "", part_id)
+		return _result(false, SOLD_OUT, part_id)
 	var cost: int = price(part_id)
 	if not ctx.run.spend_cogs(cost):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", part_id, cost)
+		return _result(false, CANT_AFFORD, part_id, cost)
 	shelf[index]["sold"] = true
 	bought_this_visit += 1
 	if rack != null:
 		rack.take(part_id, ctx.player.ball_position() if ctx.player != null else Vector3.ZERO)
 	else:
 		ctx.run.add_part(part_id, "shop")
-	return _result(true, OK, "moss.bark.buy", part_id, cost)
+	return _result(true, OK, part_id, cost)
 
 
 func reroll_price() -> int:
@@ -325,41 +210,10 @@ func reroll() -> Dictionary:
 		return _result(false, NO_REROLL)
 	var cost: int = reroll_price()
 	if not ctx.run.spend_cogs(cost):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", "", cost)
+		return _result(false, CANT_AFFORD, "", cost)
 	rerolls_left -= 1
 	shelf = _stock()
-	return _result(true, OK, "moss.bark.reroll", "", cost)
-
-
-func scale_open() -> bool:
-	return ctx != null and ctx.tuning != null and ctx.tuning.option("moss_scale") == "on"
-
-
-func weigh_quote() -> Dictionary:
-	if not scale_open():
-		return {"mass": 0, "cogs": 0}
-	var per := float(Fabricators.COG_PRICES["mass_per_cog"])
-	var cogs := int(floor(minf(float(Fabricators.COG_PRICES["weigh_lump"]), ctx.run.mass) / per))
-	return {"mass": int(ceil(cogs * per)), "cogs": cogs}
-
-
-func weigh() -> Dictionary:
-	if not inside:
-		return _result(false, CLOSED)
-	if not scale_open():
-		return _result(false, LOCKED)
-	var quote := weigh_quote()
-	if int(quote["cogs"]) <= 0:
-		return _result(false, TOO_LIGHT)
-	var taken: int = ctx.run.weigh_out(int(quote["mass"]))
-	LoopTally.note(ctx.run, "moss_scale")
-	var paid := int(floor(taken / float(Fabricators.COG_PRICES["mass_per_cog"])))
-	_refund(paid)
-	if build != null:
-		build.recompute()
-	var out := _result(true, OK, "", "", -paid)
-	out["mass"] = taken
-	return out
+	return _result(true, OK, "", cost)
 
 
 func stow_open() -> bool:
@@ -367,8 +221,6 @@ func stow_open() -> bool:
 
 
 func stow_core() -> Dictionary:
-	if not inside:
-		return _result(false, CLOSED)
 	if not stow_open():
 		return _result(false, LOCKED)
 	if not ctx.run.stow_core():
@@ -410,10 +262,10 @@ func buy_charge(slot: String) -> Dictionary:
 	if offer.is_empty() or not offer["can"]:
 		return _result(false, CAPPED)
 	if not ctx.run.spend_cogs(offer["price"]):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", offer["part_id"], offer["price"])
+		return _result(false, CANT_AFFORD, offer["part_id"], offer["price"])
 	bought_this_visit += 1
 	ctx.run.add_part(offer["part_id"], "shop")
-	return _result(true, OK, "moss.bark.charge", offer["part_id"], offer["price"])
+	return _result(true, OK, offer["part_id"], offer["price"])
 
 
 func _stock_consumables() -> Array:
@@ -460,14 +312,14 @@ func buy_consumable(index: int) -> Dictionary:
 		return _result(false, SOLD_OUT)
 	var cid := String(consumable_stock[index]["consumable_id"])
 	if not ctx.run.can_hold_consumable():
-		return _result(false, CAPPED, "", cid)
+		return _result(false, CAPPED, cid)
 	var cost := consumable_price(cid)
 	if not ctx.run.spend_cogs(cost):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", cid, cost)
+		return _result(false, CANT_AFFORD, cid, cost)
 	consumable_stock[index]["sold"] = true
 	bought_this_visit += 1
 	ctx.run.add_consumable(cid)
-	return _result(true, OK, "moss.bark.buy", cid, cost)
+	return _result(true, OK, cid, cost)
 
 
 func belt_offer() -> Dictionary:
@@ -489,13 +341,13 @@ func buy_belt_slot() -> Dictionary:
 		return _result(false, CLOSED)
 	var offer := belt_offer()
 	if not bool(offer["can"]):
-		return _result(false, CAPPED, "", Consumables.BELT_PART_ID)
+		return _result(false, CAPPED, Consumables.BELT_PART_ID)
 	var cost := int(offer["price"])
 	if not ctx.run.spend_cogs(cost):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", Consumables.BELT_PART_ID, cost)
+		return _result(false, CANT_AFFORD, Consumables.BELT_PART_ID, cost)
 	bought_this_visit += 1
 	ctx.run.expand_consumable_belt()
-	return _result(true, OK, "moss.bark.buy", Consumables.BELT_PART_ID, cost)
+	return _result(true, OK, Consumables.BELT_PART_ID, cost)
 
 
 func sell_quote(part_id: String) -> int:
@@ -528,10 +380,10 @@ func sell(part_id: String) -> Dictionary:
 		return _result(false, CLOSED)
 	var quote: int = sell_quote(part_id)
 	if quote < 0:
-		return _result(false, NOT_HELD if not part_id in ctx.run.parts else WELDED, "", part_id)
+		return _result(false, NOT_HELD if not part_id in ctx.run.parts else WELDED, part_id)
 	_remove_part(part_id)
 	_refund(quote)
-	return _result(true, OK, "moss.bark.sell", part_id, -quote)
+	return _result(true, OK, part_id, -quote)
 
 
 func top_shelf() -> Dictionary:
@@ -540,7 +392,7 @@ func top_shelf() -> Dictionary:
 	var locked: bool = ctx.run.heft_class() < top["lock_class"]
 	return {"part_id": top["part_id"], "name": Parts.display_name(top["part_id"]), "price": price(top["part_id"]),
 		"odds": OddsReadout.odds_for(top.get("table", TOP_RARITIES), ctx.run.class_id()), "locked": locked, "needs_class": top["lock_class"], "heft_class": ctx.run.heft_class(),
-		"lock_icon": "res_heft", "sold": top["sold"], "relented": talks["relented"]}
+		"lock_icon": "res_heft", "sold": top["sold"]}
 
 
 func buy_top() -> Dictionary:
@@ -550,58 +402,13 @@ func buy_top() -> Dictionary:
 	if t.is_empty() or t["sold"]:
 		return _result(false, SOLD_OUT)
 	if t["locked"]:
-		return _result(false, LOCKED, "moss.refuse.2", t["part_id"])
+		return _result(false, LOCKED, t["part_id"])
 	if not ctx.run.spend_cogs(t["price"]):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", t["part_id"], t["price"])
+		return _result(false, CANT_AFFORD, t["part_id"], t["price"])
 	top["sold"] = true
 	bought_this_visit += 1
 	ctx.run.add_part(t["part_id"], "shop")
-	return _result(true, OK, "moss.bark.buy", t["part_id"], t["price"])
-
-
-func talk() -> Dictionary:
-	if not inside:
-		return {}
-	var class_ok: bool = not top.is_empty() and ctx.run.heft_class() >= top["lock_class"]
-	if class_ok:
-		var first: bool = not talks["relented"]
-		talks["relented"] = true
-		var relent: String = _variation("relent", ["moss.relent.1", "moss.relent.2", "moss.relent.3"])
-		if first and ctx.codex != null:
-			ctx.codex.mark_discovered(CODEX_ID, ctx.player.ball_position() if ctx.player != null else Vector3.ZERO, ["player"])
-		return _talk_record(-1, relent, RELENT_ROOT, false, true, false)
-	var beat: int = talks["beat"] + 1
-	if beat == BEATS.size():
-		talks["beat"] = -1
-		talks["loops"] += 1
-		return _talk_record(BEATS.size(), "moss.restart", BEATS[0]["root"], false, false, true)
-	talks["beat"] = beat
-	var row: Dictionary = BEATS[beat]
-	var ids: Array = []
-	for key in LINES:
-		if key.begins_with("moss.%s." % row["id"]):
-			var only: String = CLASS_LINES.get(key, "")
-			if only == "" or only == ctx.run.class_id():
-				ids.append(key)
-	return _talk_record(beat, _variation(row["id"], ids), row["root"], row["grumble"], false, false)
-
-
-func _talk_record(beat: int, line_id: String, root: String, grumble: bool, relent: bool, restart: bool) -> Dictionary:
-	return {"beat": beat, "beat_id": BEATS[beat]["id"] if beat >= 0 and beat < BEATS.size() else ("relent" if relent else "restart"),
-		"line_id": line_id, "text": LINES[line_id], "root": root, "grumble": grumble, "exasperation": maxi(beat, 0),
-		"relent": relent, "restart": restart, "loops": talks["loops"]}
-
-
-func _variation(beat_id: String, ids: Array) -> String:
-	var used: Array = talks["used"].get(beat_id, [])
-	var fresh: Array = ids.filter(func(id): return not id in used)
-	if fresh.is_empty():
-		used = []
-		fresh = ids.duplicate()
-	var pick: String = fresh[_rng.randi_range(0, fresh.size() - 1)]
-	used.append(pick)
-	talks["used"][beat_id] = used
-	return pick
+	return _result(true, OK, t["part_id"], t["price"])
 
 
 func price(part_id: String) -> int:
@@ -630,10 +437,8 @@ func _offer(part_id: String, sold: bool, index: int) -> Dictionary:
 		"affordable": ctx.run.cogs >= price(part_id)}
 
 
-func _result(ok: bool, reason: String, line_id := "", part_id := "", cost := 0) -> Dictionary:
+func _result(ok: bool, reason: String, part_id := "", cost := 0) -> Dictionary:
 	var out := {"ok": ok, "reason": reason, "part_id": part_id, "price": cost, "cogs": ctx.run.cogs, "scrap": ctx.run.scrap}
-	if line_id != "":
-		out["bark"] = line(line_id)
 	return out
 
 
@@ -764,11 +569,11 @@ func buy_brew() -> Dictionary:
 	if int(offer["price"]) < 0:
 		return _result(false, CAPPED)
 	if not ctx.run.spend_cogs(int(offer["price"])):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", "", int(offer["price"]))
+		return _result(false, CANT_AFFORD, "", int(offer["price"]))
 	ctx.run.brew = _pours() + 1
 	ctx.run.brew_stage = ctx.run.stage
 	bought_this_visit += 1
-	return _result(true, OK, "", "", int(offer["price"]))
+	return _result(true, OK, "", int(offer["price"]))
 
 
 func pour_brew() -> float:
@@ -810,15 +615,6 @@ func _roll_hook(exclude: Array = []) -> Dictionary:
 	return {"part_id": part_id, "table": TOP_RARITIES if top_rung else SHELF_RARITIES}
 
 
-func _cheapest_price() -> int:
-	var cheapest := 0
-	for s in shelf:
-		if not s["sold"]:
-			var p: int = price(s["part_id"])
-			cheapest = p if cheapest == 0 else mini(cheapest, p)
-	return cheapest
-
-
 func _can_remove(part_id: String) -> bool:
 	var d: Resource = Parts.def(part_id)
 	return d != null and d.patterns.is_empty() and not Relics.is_relic(part_id)
@@ -843,12 +639,12 @@ func ingot_counts() -> Dictionary:
 
 func scrap_to_ingot(part_id: String) -> Dictionary:
 	if not inside:
-		return _result(false, CLOSED, "", part_id)
+		return _result(false, CLOSED, part_id)
 	var res := Fabricators.scrap_part(ctx.run, part_id, build)
 	if not bool(res.get("ok", false)):
 		var reason := String(res.get("reason", NOT_HELD))
-		return _result(false, NOT_HELD if reason in ["empty", "not_held"] else WELDED, "", part_id)
-	var out := _result(true, OK, "moss.bark.sell", part_id, 0)
+		return _result(false, NOT_HELD if reason in ["empty", "not_held"] else WELDED, part_id)
+	var out := _result(true, OK, part_id, 0)
 	out["tier"] = int(res["tier"])
 	out["rarity"] = String(res["rarity"])
 	out["ingots"] = int(res["ingots"])
@@ -857,13 +653,13 @@ func scrap_to_ingot(part_id: String) -> Dictionary:
 
 func press_duplicate(target_part_id: String) -> Dictionary:
 	if not inside:
-		return _result(false, CLOSED, "", target_part_id)
+		return _result(false, CLOSED, target_part_id)
 	var res := Fabricators.press_part(ctx.run, target_part_id, _press_rng, build)
 	if not bool(res.get("ok", false)):
 		var reason := String(res.get("reason", NO_FUEL))
-		return _result(false, CAPPED if reason == "capped" else NO_FUEL, "", target_part_id)
+		return _result(false, CAPPED if reason == "capped" else NO_FUEL, target_part_id)
 	bought_this_visit += 1
-	var out := _result(true, OK, "moss.bark.buy", target_part_id, 0)
+	var out := _result(true, OK, target_part_id, 0)
 	out["tier"] = int(res["tier"])
 	out["paid_kind"] = String(res["paid_kind"])
 	out["sacrificed"] = String(res["sacrificed"])
@@ -904,14 +700,14 @@ func buy_tri_terminal(index: int) -> Dictionary:
 	var part_id := String(tri_terminal[index]["part_id"])
 	var cost: int = price(part_id)
 	if not ctx.run.spend_cogs(cost):
-		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", part_id, cost)
+		return _result(false, CANT_AFFORD, part_id, cost)
 	tri_terminal_closed = true
 	for i in tri_terminal.size():
 		tri_terminal[i]["sold"] = true
 		tri_terminal[i]["chosen"] = (i == index)
 	bought_this_visit += 1
 	ctx.run.add_part(part_id, "tri_terminal")
-	return _result(true, OK, "moss.bark.buy", part_id, cost)
+	return _result(true, OK, part_id, cost)
 
 
 func audit_reroll(rng: RandomNumberGenerator = null) -> Dictionary:

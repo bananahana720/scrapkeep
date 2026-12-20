@@ -126,8 +126,6 @@ func _start_run() -> void:
 		_pending.append({"at": _clock + 3.0, "name": "stage%d-entry" % stage}))
 	events.pack_arrived.connect(func(faction: String, _at: Vector3, _kinds: Array):
 		_pending.append({"at": _clock + 1.2, "name": "pack-%s" % faction}))
-	events.bay_entered.connect(func(_banked: float):
-		_pending.append({"at": _clock + 2.0, "name": "bay"}))
 	events.warden_engaged.connect(func(stage: int):
 		_pending.append({"at": _clock + 2.5, "name": "warden%d" % stage}))
 	_driver.start()

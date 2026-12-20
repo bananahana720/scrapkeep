@@ -105,7 +105,7 @@ func _rows() -> void:
 		"event-scrap-stampede": "Scrap Stampede", "event-surge-run": "Surge Run",
 		"event-hold-relay": "Hold the Relay", "event-flood": "Flood Gates",
 		"event-dust-squall": "Dust Squall", "event-arena": "Round Arena",
-		"moss-shop": "Moss's Counter", "modifier-par": "Beat the Par",
+		"moss-shop": "Moss at Camp", "modifier-par": "Beat the Par",
 		"secret-lost-tape": "The Lost Tape", "secret-after-hours": "Moss After Hours",
 		"secret-brindle-swing": "Brindle Swings", "secret-chip-keepers": "Chiptune Keepers",
 		"secret-highdraft-rain": "Rain over the Highdraft", "secret-dig-dub": "Deep Works Dub",
@@ -391,7 +391,7 @@ func _run() -> void:
 	_t.eq("and the boss stands in", audio.engine.track, "brindle")
 	audio.spin("secret-after-hours")
 	_render(audio, 44100)
-	_t.check("the bay's B-side masks the band like the lounge", audio.engine.lounge)
+	_t.check("the jukebox B-side masks the band like the lounge", audio.engine.lounge)
 	audio.spin("lounge")
 	_render(audio, 44100 * 2)
 	_t.check("the lounge record masks the band", audio.engine.lounge)

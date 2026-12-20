@@ -91,7 +91,6 @@ func _main() -> void:
 			_game.ctx.root.add_child(bowl)
 			while not bowl.built():
 				bowl.build_step()
-		_dock_bay(stage)
 		_diagnose(stage)
 		await _shoot_stage(stage, cam, record)
 	if not _found.has("bounty_crate") and _wanted("bounty_crate"):
@@ -107,17 +106,6 @@ func _main() -> void:
 	print("stand_in_capture: %d of %d found" % [record.values().filter(func(r): return r.get("found", false)).size(), record.size()])
 	quit(0)
 
-
-func _dock_bay(stage: int) -> void:
-	var map = _game.ctx.terrain.map()
-	var bay = _game.world.bay
-	if bay.docked or map == null or not "bay_dock" in map or map.bay_dock.is_empty():
-		return
-	var at: Vector2 = map.bay_dock["at"]
-	var ground := Vector3(at.x, _game.ctx.terrain.height(at.x, at.y), at.y)
-	var ok: bool = bay.dock([{"at": ground, "facing": map.bay_dock["facing"]}], Callable(_game.ctx.terrain, "height"),
-		root.get_world_3d().direct_space_state, map)
-	print("stand_in_capture: bay docked on stage %d: %s" % [stage, ok])
 
 
 func _diagnose(stage: int) -> void:

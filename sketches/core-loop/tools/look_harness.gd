@@ -730,7 +730,6 @@ func _run_group(group: String) -> void:
 		"arw2": await _arw2()
 		"devices": await _devices()
 		"props": await _props()
-		"bay": await _bay()
 		"cages": await _cages()
 		"scrap": await _scrap()
 		"workshop": await _workshop()
@@ -1075,29 +1074,6 @@ func _props() -> void:
 		_anchor("reach_" + tag, Vector3(wp.x, _gh(wp.x, wp.z) + 4, wp.z))
 		await _shoot("gpw_pylon_reach_" + tag, {"at": [wp.x, wp.z]})
 
-
-func _bay() -> void:
-	await _boot_play(1)
-	for n in ["cv2_camp_bay_stage2", "cv2_camp_bay", "swp_bay"]:
-		if not _wants(n):
-			continue
-		var st := int(Subjects.SUBJECTS[n]["stage"])
-		await _stage(st)
-		var offers: Array = []
-		for slot in game.ctx.terrain.map().gate_slots:
-			var sa: Vector2 = slot["at"]
-			offers.append({"at": Vector3(sa.x, _gh(sa.x, sa.y), sa.y), "facing": slot["facing"], "width": 8.0})
-		var docked: bool = game.world.bay.dock(offers, Callable(game.ctx.terrain, "height"), null)
-		await _frames(40)
-		var box := subject_bounds(game.world.bay)
-		print("bay stage ", st, " offers ", offers.size(), " docked ", docked, " aabb ", box)
-		if not docked or box.size == Vector3.ZERO:
-			printerr("look_harness: the bay did not dock on stage %d" % st)
-			failures += 1
-			continue
-		_anchor("bay", box.get_center(), null, maxf(box.size.x, box.size.z) * 0.8 + 6.0)
-		_anchor("bay_jukebox", game.world.bay._barge.to_global(Vector3(game.world.bay.JUKEBOX.x, 1.3, game.world.bay.JUKEBOX.y + 1.6)), game.world.bay._barge)
-		await _shoot(n, {"docked": docked, "offers": offers.size(), "aabb": [box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]})
 
 
 func _cages() -> void:

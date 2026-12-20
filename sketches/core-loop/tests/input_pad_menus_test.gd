@@ -16,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 #        run, B closes help or achievements and A does not start a run;
 #   S5-4 class select by pad: d-pad, A picks (a locked card only shakes), X cycles the paint;
 #   S5-5 dead and summary: Y class select, X replay, B new run (summary: A new run, B class select);
-#   S5-6 workshop: Y talks while the counter is open; the upgrade pick's first A picks
+#   S5-6 workshop: the upgrade pick's first A picks
 #        nothing and the second picks, unless the d-pad moved focus first;
 #   S5-7 field notes: Back held shows them, d-pad right turns a page, release hides them.
 
@@ -184,7 +184,7 @@ func _run() -> void:
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	_t.check("S5-5 A on the summary starts a new run", flow.in_play(), "state %s" % flow.state_name())
 	_t.check("S5-2 no focus after a new run", _focus() == null, "focus %s" % _focus())
-	# S5-6: the upgrade pick and the counter's talk.
+	# S5-6: the upgrade pick.
 	var ws = _game.get_node("Workshop")
 	ws.armed = true
 	_game.run.damage(99999.0, "test")
@@ -219,26 +219,6 @@ func _run() -> void:
 	spare.confirm_pad()
 	_t.eq("S5-6 d-pad then A picks the focused card at once", chosen, [1])
 	spare.queue_free()
-	var shop = _game.build.shop
-	shop.enter()
-	ws.open_counter()
-	await _frames(3)
-	var beat_before: String = ws.bubble.text
-	Push.pad(root, JOY_BUTTON_Y)
-	await _frames(2)
-	_t.check("S5-6 Y advances the shopkeeper's talk", ws.bubble.text != "" and ws.bubble.text != beat_before, "bubble \"%s\" was \"%s\"" % [ws.bubble.text, beat_before])
-	ws.close_counter()
-	await _frames(3)
-	_t.check("S5-2 no focus after the counter closes", _focus() == null, "focus %s" % _focus())
-	# At Moss's hatch with the counter closed, Y is the play verb (interact), so it does not
-	# also talk. The talk key is shown by hand for the ball standing there; the push is
-	# read at once, before the next frame recomputes it.
-	# 2026-10-04: the zone-entry exchange (wave 4, C5) answers interact, so end it first.
-	ws.bubble.dismiss_exchange()
-	var beat_closed: String = ws.bubble.text
-	ws.talk.visible = true
-	Push.pad(root, JOY_BUTTON_Y)
-	_t.check("S5-6 Y with the counter closed does not talk", ws.bubble.text == beat_closed, "bubble \"%s\" was \"%s\"" % [ws.bubble.text, beat_closed])
 	# S5-7: field notes.
 	_t.check("S5-7 notes start hidden", not _game.notes_held(), "")
 	root.push_input(_pad(JOY_BUTTON_BACK))

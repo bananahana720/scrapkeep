@@ -15,7 +15,7 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 # The camp facts that borrowed a stand-in, and the sound each now hears.
 const CAMP := {
 	"bay_jukebox": "lounge_flip", "bay_bell": "bay_bell_ring", "bay_marble_note": "marble_tick_ladder",
-	"bay_pins": "pins_crash", "bay_entered": "bay_lounge_in", "bay_left": "bay_slingshot_out",
+	"bay_pins": "pins_crash",
 }
 # The three generic facts: ready, found and failed.
 const ULTIMATE := "ultimate_ready"
@@ -92,7 +92,7 @@ func _camp() -> void:
 	for kind in CAMP:
 		_only_hearer("camp", kind, CAMP[kind], hearers)
 		looped += 1
-	_t.check("camp: the loop ran over every camp fact", looped == CAMP.size() and looped == 6, str(looped))
+	_t.check("camp: the loop ran over every camp fact", looped == CAMP.size() and looped == 4, str(looped))
 	# The jukebox is also played by name (the radio deck's find, the camp page's spin), which reads the row table.
 	_t.eq("camp: playing bay_jukebox by name hears the record-on sound", Rows.sound("bay_jukebox"), "lounge_flip")
 
@@ -132,7 +132,7 @@ func _bank() -> void:
 		var seconds := float(samples.size()) / float(SfxBank.RATE)
 		var peak := Synth.wav_peak(SfxBank.stream(id))
 		_t.check("bank: %s renders non-silent and under 1.5 s" % id, peak >= 0.1 and seconds > 0.02 and seconds < 1.5, "peak %.3f, %.3f s" % [peak, seconds])
-	_t.check("bank: the loop ran over every new sound", looped == ids.size() and looped >= 13, str(looped))
+	_t.check("bank: the loop ran over every new sound", looped == ids.size() and looped >= 11, str(looped))
 	for id in MENU.values():
 		_t.check("bank: %s is a utility sound, not a danger cue" % id, not id in SfxBank.DANGER_SOUNDS)
 		_t.check("bank: %s keeps a voice limit" % id, SfxBank.VOICE_LIMIT.has(id))
@@ -306,20 +306,4 @@ func _workshop_wasd(audio) -> void:
 		_t.eq("menu workshop pick: A moves focus back with menu_move", _menu_cues(audio, from), ["menu_move"])
 		workshop.close_pick()
 		await _frames(20)
-	var s = workshop.shop()
-	if s != null:
-		s.enter()
-		workshop.open_counter()
-		await _frames(20)
-		var from: int = audio.cue_log_total
-		Push.key(root, KEY_D)
-		await _frames(20)
-		_t.eq("menu workshop counter: D moves focus with menu_move", _menu_cues(audio, from), ["menu_move"])
-		from = audio.cue_log_total
-		Push.key(root, KEY_S)
-		await _frames(20)
-		_t.eq("menu workshop counter: S moves focus down with menu_move", _menu_cues(audio, from), ["menu_move"])
-		workshop.close_counter()
-		s.inside = false
-		await _frames(10)
 	workshop.armed = false

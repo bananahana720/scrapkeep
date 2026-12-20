@@ -436,9 +436,9 @@ func _capture_camp_hub() -> void:
 	await _wait_frames(SETTLE_FRAMES)
 	_camera.current = true
 	var hub: Vector3 = CampHub.HUB_ORIGIN
-	# Plaza overview framing Launch Gate ahead, Moss's workshop stall to left, campfire & crew in mid-ground.
+	# Plaza overview framing Launch Gate ahead, the jukebox to left, campfire & crew in mid-ground.
 	await _save_shot("camp_hub_plaza", hub + Vector3(26.0, 16.0, 44.0), hub + Vector3(-12.0, 5.0, -24.0), 56.0, 0, true)
-	# Workshop angle framing Moss's counter, crates, and warm lanterns.
+	# Camp angle framing the jukebox, crates, and warm lanterns.
 	await _save_shot("camp_hub_workshop", hub + Vector3(-14.0, 8.5, 36.0), hub + Vector3(-42.0, 3.5, 14.0), 54.0, 0, true)
 	_game.screens.toggle_camp()
 	await _wait_frames(15)
@@ -471,12 +471,10 @@ func _capture_ui_baseline() -> void:
 	ws.close_all()
 	await _wait_frames(10)
 	_game.run.cogs = 300
-	_game.build.shop.enter()
-	ws.open_counter()
-	await _wait_frames(25)
-	ws.counter.focus_first()
-	await _wait_frames(12)
-	await _save_current_viewport("ui_before_shop", 1)
+	_game.world.activities.finish_build()
+	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP)
+	await _wait_frames(8)
+	await _save_current_viewport("ui_station", 1)
 	ws.close_all()
 
 

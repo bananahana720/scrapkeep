@@ -484,10 +484,7 @@ func _physics_process(delta: float) -> void:
 
 func _seek_exempt(ball: Vector3) -> bool:
 	var flow = world.ctx.get("flow")
-	if flow != null and SiltBoil.exempt(flow, ball):
-		return true
-	var bay = world.get("bay")
-	return bay != null and bay.inside
+	return flow != null and SiltBoil.exempt(flow, ball)
 
 
 func _cruise() -> float:

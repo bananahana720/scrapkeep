@@ -13,7 +13,7 @@ extends SceneTree
 #     no threat or Warden HP scaling per ruling al), and one extra salvage cage on the dam that
 #     pays a scrap burst once with no pilot unlock, no lasting stat and no panel.
 #   - overtime: wakes Wardens early (ahead of the ring) and pays one extra panel per run, banked once.
-#   - crew_short: closes the dam shop on stage 1 and adds a cracked cache on the apron clear of surplus.
+#   - crew_short: adds a cracked cache on the apron clear of surplus.
 # - No lasting stat buff across runs.
 # - Shift Board UI (AchievementsPage) lists each built variant under the rung that opens it
 #   and never shows flume_backwash.
@@ -251,10 +251,6 @@ func _physics_process(_delta: float) -> bool:
 			_move_from_warden(50.0)
 			_game.flow.physics_step(0.016)
 			_t.check("base Warden stays unengaged at 50 m", not _game.flow.engaged())
-			# Base dam docks shop when reward is offered in gates.
-			_game.flow._unseal()
-			_game.ctx.events.reward_offered.emit([{"part_id": "part_a", "at": _game.flow.beacon.global_position, "facing": Vector3.FORWARD}])
-			_t.check("base dam docks shop on reward_offered", _game.world.bay.docked)
 			_phase = 1
 		1:
 			# Night Shift: look id + fuller crew (pressure only, no enemy health scaling) + extra salvage cage.
@@ -353,7 +349,7 @@ func _physics_process(_delta: float) -> bool:
 				and StageModifier.card_line(_game.ctx.run, _game.world.terrain, 2).contains("Overtime"))
 			_phase = 3
 		3:
-			# Short Crew: no dam shop on stage 1 and an extra cracked cache on the dam apron clear of surplus.
+			# Short Crew: an extra cracked cache on the dam apron clear of surplus.
 			_start_run([ShiftVariants.CREW_SHORT], 404)
 			_t.check("crew_short adds crew_short_cache cracked_cache on dam", _has_crew_short_site())
 			var map = _game.world.terrain.map()
@@ -365,10 +361,6 @@ func _physics_process(_delta: float) -> bool:
 				if s.drawn and at.distance_to(s_at) < 25.0:
 					clear_of_drawn = false
 			_t.check("crew_short cache stands clear of drawn pockets", clear_of_drawn)
-			_game.flow._unseal()
-			_game.ctx.events.reward_offered.emit([{"part_id": "part_a", "at": _game.flow.beacon.global_position, "facing": Vector3.FORWARD}])
-			_t.check("crew_short keeps dam shop closed on stage 1", not _game.world.bay.docked)
-			_t.check("crew_short leaves stage 2 shop open", ShiftVariants.dam_shop_open(_game.ctx.run, 2))
 			_t.eq("crew_short adds no site on flume", ShiftVariants.extra_sites("park_flume", _game.ctx.run), [])
 			_t.check("crew_short appears on stage 1 card line only",
 				StageModifier.card_line(_game.ctx.run, _game.world.terrain, 1).contains("Short Crew")

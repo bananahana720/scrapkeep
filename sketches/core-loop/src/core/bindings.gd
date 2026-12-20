@@ -100,6 +100,11 @@ static func _pad_claimed_elsewhere(button: int) -> bool:
 	return false
 
 
+static func claim_consumable_chord() -> void:
+	_consumable_pad_down = true
+	_consumable_pad_chord_used = true
+
+
 static func step_consumable_pad_state(l3_down: bool, r3_down: bool) -> bool:
 	if l3_down:
 		if not _consumable_pad_down:

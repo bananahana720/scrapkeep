@@ -7,7 +7,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
-const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const Workshop := preload("res://src/ui/workshop.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
@@ -19,7 +18,7 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Keeper screens in the Keeper's hand (LEGIBILITY.md section 14.3, ruling ek, unit E2-12):
-#   - every frame the pilot cards, the tree pick's cards, Moss's counter and its tiles, and the talk bubble
+#   - every frame the pilot cards, the tree pick's cards, and the talk bubble
 #     build is a ScrapFrame in the Keeper's hand, and draws; a focus plate draws its edge alone;
 #   - what is drawn: a Keeper caller's plate and a start-pick card's tiles are read back from the frames
 #     the last draw put down (drawn_frames, drawn_marks), and the next-shift note from the plate the
@@ -42,7 +41,7 @@ const KEEPER := UiTokens.Hand.KEEPER
 # The scripts that draw Keeper screens (screens.gd is read for its Keeper note alone: its run-over and
 # Foreman surfaces are the old works' hand).
 const KEEPER_FILES := ["class_card.gd", "class_kit.gd", "start_pick_card.gd", "workshop.gd", "tree_pick.gd", "tree_card.gd",
-	"shop_counter.gd", "shop_tile.gd", "moss_bubble.gd", "summary_rows.gd", "comic_page.gd", "caller_tile.gd"]
+	"shop_tile.gd", "moss_bubble.gd", "summary_rows.gd", "comic_page.gd", "caller_tile.gd"]
 # Mint a Keeper script may name, by file: world 3's comic panel tint, slate with a fifth of mint in it.
 const MINT_ALLOWED := {"comic_page.gd": 1}
 # Brass a Keeper script may name: Brindle's own call-in plate, which is the Fleet's hand.
@@ -91,7 +90,7 @@ func _run() -> void:
 	_planted()
 	_pilot_cards()
 	_tree_cards()
-	_shop()
+	_tiles()
 	await _callers()
 	await _start_picks()
 	await _tip()
@@ -217,7 +216,7 @@ func _tree_cards() -> void:
 		card.queue_free()
 
 
-func _shop() -> void:
+func _tiles() -> void:
 	var faults := []
 	var kinds := [{"kind": "shelf", "rarity": "common"}, {"kind": "shelf", "rarity": "rare"}, {"kind": "shelf", "rarity": "relic"},
 		{"kind": "shelf", "rarity": "evolved"}, {"kind": "reroll"}, {"kind": "cell", "cells": 1, "cap": 2}, {"kind": "brew"},
@@ -232,18 +231,7 @@ func _shop() -> void:
 	for rung in ShopTile.RARITY:
 		if not ScrapFrame.lawful(KEEPER, ShopTile.RARITY[rung]["color"]) or _family(ShopTile.RARITY[rung]["color"]) != "":
 			faults.append("the %s tier's frame is %s" % [rung, ShopTile.RARITY[rung]["color"].to_html(false)])
-	var counter := ShopCounter.new()
-	faults.append_array(_faults(counter._frame, "Moss's counter"))
-	_t.check("Moss's counter is taped where it joins the hatch", counter._frame.tape >= 0.0)
-	for pair in _boxes(counter, "counter"):
-		faults.append_array(_faults(pair[0], pair[1]))
-		if pair[1].ends_with(" focus"):
-			_t.check("%s is its edge alone" % pair[1], pair[0].bg_color.a == 0.0 and not pair[0].rivets and not pair[0].halftone)
-	counter.free()
-	var talk = Workshop.TalkButton.new()
-	faults.append_array(_faults(talk._bubble, "talk bubble"))
-	talk.free()
-	_t.eq("Moss's counter, its tiles and the talk bubble are the Keeper's and lawful", faults, [])
+	_t.eq("The tiles are the Keeper's and lawful", faults, [])
 
 
 # Each caller comes up on a tile and draws; a Keeper's plate is read back from the frames that draw put down.

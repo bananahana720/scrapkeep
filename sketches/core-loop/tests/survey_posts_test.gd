@@ -144,6 +144,7 @@ func _run() -> void:
 	_game.run.set_max_hp(99999.0)
 	# A run seed of the test's own (a test run's is the clock's), picked so both stages keep a slot.
 	_game.run.run_seed = RUN_SEED
+	_game.ctx.tuning.set_option("posts", "off")
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(4)
 	var posts = _game.world.survey_posts

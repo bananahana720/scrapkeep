@@ -224,21 +224,21 @@ func _test_live_game_wiring() -> void:
 	var hp_before_stall: float = float(game.run.hp)
 	game.flow.start_card.visible = true
 	_check(game.flow.start_pick_open(), "Flow.start_pick_open() reports open start card")
-	game.world._step_cut_governor(0.5, Vector3.ZERO, Vector3.ZERO, false)
+	game.world._step_cut_governor(0.5, Vector3.ZERO, Vector3.ZERO)
 	_check(is_equal_approx(float(game.run.hp), hp_before_stall),
 		"Cut Governor does not drain hull while start pick card is open")
 	game.flow.start_card.visible = false
-	game.world._step_cut_governor(0.5, Vector3.ZERO, Vector3.ZERO, false)
+	game.world._step_cut_governor(0.5, Vector3.ZERO, Vector3.ZERO)
 	_check(float(game.run.hp) < hp_before_stall,
 		"Cut Governor drains hull when grounded and stalled")
 	game.player.state.grounded = false
 	game.player.state.air_actions = 0
 	var cruise_v := Vector3(0.0, 0.0, -game.tuning.f("cruise") - 1.0)
-	game.world._step_cut_governor(0.05, Vector3.ZERO, cruise_v, false)
+	game.world._step_cut_governor(0.05, Vector3.ZERO, cruise_v)
 	_check(game.player.state.air_actions == 1,
 		"Cut Governor refills 1 air action at cruise speed")
 	game.player.state.air_actions = 0
-	game.world._step_cut_governor(0.05, Vector3.ZERO, cruise_v, false)
+	game.world._step_cut_governor(0.05, Vector3.ZERO, cruise_v)
 	_check(game.player.state.air_actions == 0,
 		"Cut Governor caps air refill to 1 per airborne excursion")
 	game.run.extra.erase("overrides")

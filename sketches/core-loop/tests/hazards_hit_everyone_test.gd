@@ -16,8 +16,7 @@ const T := preload("res://tests/support/t.gd")
 #   escape   a ball that rolls off as the tell starts: the strike lands on the old spot and misses it.
 #   rolling  a ball orbiting tight at twice cruise: never sought (ruling cu: rolling and turning stays free).
 #   cruise   a tight orbit just above 0.55 of cruise (the walk/cruise line, speed_tier.gd) is never sought; just below it is.
-#   exempt   a ball stopped under the storm at the reward gates, in the launch, inside an engaged Warden's ring or in
-#            the calm bay is never sought or struck (SiltBoil.exempt and the bay: the silt's own exemptions).
+#   exempt   a ball stopped under the storm at the reward gates, in the launch or inside an engaged Warden's ring is exempt.
 #   kill     a kill a hazard lands is credited as a hazard's: it counts, and no on-kill effect runs.
 #   flood    the enemy in the risen water is swept; a ball sitting slow in it pays no tax for 3 s, then pays.
 # Too little data is a miss: each scenario must see the strikes or taxes it reads, or the check fails.
@@ -82,10 +81,6 @@ class Flow:
 	func engaged() -> bool:
 		return is_engaged
 
-class Bay:
-	extends RefCounted
-	var inside := false
-
 class Bus:
 	extends RefCounted
 	signal enemy_killed(kind: String, at: Vector3, scrap: int)
@@ -122,7 +117,6 @@ class World:
 	extends Node3D
 	var ctx := Context.new()
 	var terrain := Terrain.new()
-	var bay = null
 	var events
 	var flood = null
 	var terrain_view = null
@@ -331,7 +325,6 @@ func _parked(label: String, shape: Callable, sought := false) -> void:
 	var w = fx[0]
 	var handler = fx[1]
 	w.ctx.flow = Flow.new()
-	w.bay = Bay.new()
 	w.ctx.player.at = Vector3(30, 1.2, 0)
 	shape.call(w)
 	var read := _storm(w, handler)
@@ -349,7 +342,6 @@ func _exempt() -> void:
 	_parked("exempt, stage (control: the same fixture is sought)", func(_w) -> void: pass, true)
 	_parked("exempt, reward gates", func(w) -> void: w.ctx.flow.name = "gates")
 	_parked("exempt, launch", func(w) -> void: w.ctx.flow.name = "launch")
-	_parked("exempt, calm bay", func(w) -> void: w.bay.inside = true)
 	_parked("exempt, engaged Warden's ring", func(w) -> void:
 		var ring := Ring.new()
 		w.add_child(ring)

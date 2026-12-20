@@ -82,7 +82,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
-	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "lap_start_tick", "bay_lounge_in", "menu_move", "menu_confirm", "menu_back",
+	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "lap_start_tick", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -158,8 +158,8 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "pins_crash": -5.0, "bay_lounge_in": -8.0,
-	"bay_slingshot_out": -7.0, "menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "pins_crash": -5.0,
+	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
 	"flood_falling_pure": -8.0, "fleet_falling_pure": -8.0, "boiler_falling_pure": -8.0, "lightning_falling_pure": -8.0,
@@ -1513,10 +1513,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 				[_fm(0.22, _hz(81), 2.02, 0.75, 16.0), Synth.seconds(0.052), 0.82]])
 		"pins_crash":
 			return _pins_crash()
-		"bay_lounge_in":
-			return _bay_lounge_in()
-		"bay_slingshot_out":
-			return _bay_slingshot_out()
 		"menu_move":
 			return _mix([[_cut(_n("mallet", 79), 0.09), 0, 0.9], [_cut(_n("bell", 91), 0.08), 0, 0.16]])
 		"menu_confirm":
@@ -3048,18 +3044,6 @@ static func _pins_crash() -> PackedFloat32Array:
 		parts.append([_noise(0.05, 1800.0 - i * 220.0, 900.0, 40.0, 0.001), Synth.seconds(at), 0.6 - i * 0.08])
 		at += 0.05 + i * 0.025
 	return _mix(parts, true)
-
-
-static func _bay_lounge_in() -> PackedFloat32Array:
-	return _mix([[_arch(_noise(0.5, 400.0, 1500.0, 0.0, 0.05), 0.5), 0, 0.15], [_cut(_n("keys", 67), 0.35), 0, 0.6],
-		[_cut(_n("keys", 74), 0.52, 1800), Synth.seconds(0.1), 0.68],
-		[_cut(_n("keys", 62), 0.52, 1800), Synth.seconds(0.1), 0.26],
-		[_cut(_n("keys", 69), 0.52, 1800), Synth.seconds(0.1), 0.24]])
-
-
-static func _bay_slingshot_out() -> PackedFloat32Array:
-	return _mix([[_tone(0.16, _hz(62), _hz(55), "saw_dark", 6.0), 0, 0.4], [_fm_sweep(0.3, 300.0, 2500.0, 0.6, 7.0), Synth.seconds(0.16), 0.7],
-		[_noise(0.25, 800.0, 4000.0, 9.0, 0.01), Synth.seconds(0.16), 0.35]])
 
 
 static func _ultimate_ready() -> PackedFloat32Array:

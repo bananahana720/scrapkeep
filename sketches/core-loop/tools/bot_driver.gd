@@ -715,8 +715,7 @@ func tick(delta: float) -> bool:
 			if loops == null or not loops.stage(delta):
 				_roam(delta)
 		"gates":
-			if loops == null or not loops.gates(delta):
-				_to_gate(delta)
+			_to_gate(delta)
 		"boss":
 			_boss_clock += delta
 			if _boss_clock > BOSS_LIMIT:

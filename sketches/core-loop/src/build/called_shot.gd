@@ -260,7 +260,7 @@ func _show(verb: String, inked: bool) -> void:
 	else:
 		var urgent := window_left <= URGENT_WINDOW_S
 		_sub.text = "%s · %.1fs" % [stake, maxf(window_left, 0.0)]
-		_sub.modulate = Palette.HAZARD if urgent else STAMP_INK
+		_sub.modulate = Palette.RUST if urgent else STAMP_INK
 	_sub.outline_modulate = Color(0.06, 0.05, 0.05, 0.96)
 
 
@@ -294,7 +294,7 @@ func _crack_stamp() -> void:
 	if _sub != null:
 		_sub.visible = true
 		_sub.text = "MISSED"
-		_sub.modulate = Palette.HAZARD
+		_sub.modulate = Palette.RUST
 		var st := create_tween()
 		st.tween_property(_sub, "global_position:y", _sub.global_position.y - 6.0, 0.6)
 		st.tween_callback(func(): if _sub != null: _sub.visible = false)

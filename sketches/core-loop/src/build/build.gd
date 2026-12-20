@@ -112,6 +112,7 @@ var bus
 var effects
 var clock
 var shop
+var economy
 var lanes
 var makers
 var _next_modifiers := {}
@@ -246,6 +247,7 @@ func setup(ctx_ref) -> void:
 	effects = ItemEffects.new(self)
 	clock = RunClock.new()
 	shop = Shop.new(ctx, self)
+	economy = preload("res://src/build/stations.gd").new(ctx.root)
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self
@@ -282,7 +284,6 @@ func setup(ctx_ref) -> void:
 	ctx.events.beacon_unsealed.connect(_on_warden_broken_hotwire)
 	ctx.events.beacon_unsealed.connect(func(_stage: int): HullMark.lift(ctx.run))
 	ctx.events.enemy_struck.connect(_on_tread_struck)
-	ctx.events.player_died.connect(func(): shop.note_death(ctx.run.cogs))
 	ctx.events.core_gained.connect(_on_core_gained)
 	ctx.events.activity_done.connect(func(_id: String, at: Vector3): Companion.on_yard_cleared(ctx.run, ctx.spawner, at))
 	ctx.events.stage_cleared.connect(_on_stage_cleared_contracts)
@@ -481,9 +482,6 @@ func scrapless() -> bool:
 func clock_record() -> Dictionary:
 	return clock.record(has_perk("par"))
 
-
-func clock_paused() -> bool:
-	return shop.clock_paused()
 
 
 func _refresh_seams() -> void:
@@ -1277,8 +1275,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_hotwire_restore(retry)
 	if retry:
 		_fired.clear()
-		shop.inside = false
-		shop.rewind_stage()
 	gates.close()
 	field.clear()
 	if ctx.terrain != null and ctx.terrain.has_method("register_with_field"):
@@ -1769,7 +1765,7 @@ func _step_armor(ball: Vector3, delta: float) -> void:
 	var grounded: bool = ctx.player.state.grounded and ctx.flow.state in [ctx.flow.STAGE, ctx.flow.BEACON, ctx.flow.GATES]
 	var planar: Vector3 = ctx.player.planar_velocity()
 	var wear_delta := delta * HotwireRules.wear_scale(tread_fitted())
-	run.wear_step(wear_delta, planar.length(), ctx.tuning.f("cruise"), grounded and not get_tree().paused and not shop.clock_paused())
+	run.wear_step(wear_delta, planar.length(), ctx.tuning.f("cruise"), grounded and not get_tree().paused)
 	if scrap.recovery_count() > 0 and planar.length() > 1.0 and planar.dot(ctx.terrain.entry_heading(run.stage)) < 0.0:
 		run.metrics["reverse_seconds"] += delta
 
@@ -1869,6 +1865,7 @@ func _physics_process(delta: float) -> void:
 	field_rig.discharge()
 	var ball: Vector3 = ctx.player.ball_position()
 	var speed: float = ctx.player.planar_velocity().length()
+	field_rig.step(delta, speed)
 	scrap.heft = ctx.run.heft()
 	if _shell_window > 0.0:
 		_shell_window -= delta
@@ -1894,7 +1891,7 @@ func _physics_process(delta: float) -> void:
 	_shrapnel_budget = minf(SHRAPNEL_PER_SECOND, _shrapnel_budget + SHRAPNEL_PER_SECOND * delta)
 	if not horde_now or (b_tick % 3) == 0:
 		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
-	clock.paused = shop.clock_paused()
+	economy.step()
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
 	if ctx.flow.in_stage():

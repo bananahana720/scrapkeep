@@ -59,7 +59,7 @@ const SEEDS := {
 	"overtime": {"kind": "run_modifier", "gate": "first_warden",
 		"text": "Double shift wakes Wardens one tick early and pays one more panel."},
 	"crew_short": {"kind": "run_modifier", "gate": "mark_sable",
-		"text": "Short crew means no dam shop and a cache instead."},
+		"text": "Short crew means an extra cache on the apron."},
 }
 
 const WORLD_RUNGS := {
@@ -87,7 +87,7 @@ const WORLD_RUNGS := {
 		"when": {"earned": "highdraft_reached"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_sky"}},
 	"highdraft_warden": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "highdraft_warden_broken"}, "stamp": "LOGGED", "pays": {"mark": "highdraft_warden"}},
-	"tally_hired": {"name": "Ledger Balanced", "text": "Return three ledger leaves to Moss.", "act": 3, "gate_rung": "waking_stilled",
+	"tally_hired": {"name": "Ledger Balanced", "text": "Return three ledger leaves at scrap stations.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "ledger_balanced"}, "stamp": "HIRED", "pays": {"pilot": "tally"}},
 	"mind_quieted": {"name": "Mind Quieted", "text": "Quiet the Mind atop the Crown.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "mind_quieted"}, "stamp": "HIRED", "pays": {"pilot": "remembered_cannon"}},

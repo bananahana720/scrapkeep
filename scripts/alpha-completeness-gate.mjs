@@ -51,13 +51,29 @@ export const MINIMUM_DOMAIN_COUNTS = {
 const GODOT_FATAL_ERROR_RE =
   /SCRIPT ERROR:|Parse Error:|Failed to load script|Could not parse script|Compile Error:/i;
 
+const DEFAULT_SYSTEMS = ["heat", "overtime", "posts", "approach", "set_director", "jury_rig"];
+const PRESERVED = [
+  "workshop_treepick_and_companion",
+  "moss_bubble_radio",
+  "legacy_save_deserialization",
+];
+const FORBIDDEN = ["runtime_mechanics", "ui_controls", "tuning_and_cli"];
+
 const MOSS_PATTERNS = [
+  {
+    key: "bay_runtime",
+    regex:
+      /\bMossBay\b|\bbay\.(?:inside|dock|undock|docked)|\bbay_(?:entered|left)\.(?:connect|emit)/,
+  },
+  {
+    key: "shop_tabs",
+    regex: /\b(?:open_counter|close_counter|shop_tabs?|shop_counter|shopkeeper)\b/i,
+  },
   { key: "bay_gd", regex: /\bbay\.gd\b/ },
-  { key: "shop_gd", regex: /\bshop\.gd\b/ },
   { key: "shop_counter", regex: /\bShopCounter\b|shop_counter\.gd/ },
   { key: "talk_button", regex: /\bTalkButton\b/ },
-  { key: "moss_scale", regex: /\bmoss_scale\b/ },
-  { key: "moss_closed", regex: /Moss\s+Closed/i },
+  { key: "moss_scale", regex: /\bmoss[-_]scale\b/ },
+  { key: "moss_closed", regex: /Moss[ _-]+Closed/i },
   { key: "moss_jukebox", regex: /\bmoss_jukebox\b|\bjukebox\b/i },
   { key: "moss_stall_barge", regex: /\bcamp_moss_stall\b|\bmoss_stall\b|\bmoss_hover_barge\b/ },
   { key: "moss_spares_set", regex: /Moss's Spares|\bMOSS\b\s*:=|\bmaker.*["']moss["']/ },
@@ -164,6 +180,10 @@ export function validateProbeSections(sections, requestedSections = SECTIONS) {
       }
     } else if (name === "behavioral") {
       const min = MINIMUM_DOMAIN_COUNTS.behavioral;
+      for (const key of DEFAULT_SYSTEMS) {
+        if (typeof sec.default_systems?.[key] !== "boolean")
+          errors.push(`behavioral.default_systems.${key} missing`);
+      }
       for (const [k, req] of Object.entries(min)) {
         const got = Array.isArray(sec[k]) ? sec[k].length : 0;
         if (got < req) {
@@ -172,6 +192,8 @@ export function validateProbeSections(sections, requestedSections = SECTIONS) {
       }
     } else if (name === "moss") {
       const min = MINIMUM_DOMAIN_COUNTS.moss;
+      if (typeof sec.hybrid_economy_wired?.ok !== "boolean")
+        errors.push("moss.hybrid_economy_wired missing");
       const checks =
         sec.preservation_checks && typeof sec.preservation_checks === "object"
           ? Object.keys(sec.preservation_checks).length
@@ -194,65 +216,28 @@ export function validateProbeSections(sections, requestedSections = SECTIONS) {
   }
 }
 
-function classifyMossCategory(relPath, matchedKeys, lineText) {
-  const p = relPath.replaceAll("\\", "/");
+function classifyMossCategory(file, tokens, line) {
+  if (tokens.includes("moss_scale")) return "tuning_and_cli";
+  if (tokens.includes("bay_gd") || tokens.includes("bay_runtime")) return "runtime_mechanics";
   if (
-    p.includes("tuning.gd") ||
-    p.includes("challenge_dials.gd") ||
-    (p.includes("cli") && /--[a-z-]+/.test(lineText))
-  ) {
-    return "tuning_and_cli";
-  }
-  if (
-    p.includes("work_order") ||
-    p.includes("maker_sets.gd") ||
-    matchedKeys.includes("work_orders") ||
-    matchedKeys.includes("moss_spares_set")
-  ) {
-    return "work_orders_and_sets";
-  }
-  if (
-    p.includes("src/ui/") ||
-    matchedKeys.includes("shop_counter") ||
-    matchedKeys.includes("talk_button") ||
-    matchedKeys.includes("moss_closed")
-  ) {
-    if (
-      p.includes("moss_bubble.gd") ||
-      p.includes("lore") ||
-      p.includes("story") ||
-      p.includes("codex")
-    ) {
-      return "lore_and_strings";
-    }
-    return "ui_controls";
-  }
-  if (
-    p.includes("lore") ||
-    p.includes("story") ||
-    p.includes("codex") ||
-    p.includes("quip") ||
-    p.includes("prologue") ||
-    p.includes("title_intros") ||
-    p.includes("run_moments") ||
-    p.includes("flourish") ||
-    p.includes("death_tips")
-  ) {
-    return "lore_and_strings";
-  }
-  if (
-    p.includes("bay.gd") ||
-    p.includes("shop.gd") ||
-    p.includes("camp_hub.gd") ||
-    p.includes("camp_") ||
-    matchedKeys.includes("bay_gd") ||
-    matchedKeys.includes("shop_gd") ||
-    matchedKeys.includes("moss_scale") ||
-    matchedKeys.includes("moss_stall_barge") ||
-    matchedKeys.includes("moss_jukebox")
+    /\bmoss_hover_barge\b/.test(line) &&
+    file.startsWith("src/") &&
+    !["src/presentation/recipe_props.gd", "src/presentation/title_intro_player.gd"].includes(file)
   ) {
     return "runtime_mechanics";
   }
+  if (
+    tokens.some((key) => ["shop_counter", "talk_button", "shop_tabs", "moss_closed"].includes(key))
+  ) {
+    return "ui_controls";
+  }
+  if (
+    file.includes("work_order") ||
+    file.includes("maker_sets.gd") ||
+    tokens.includes("work_orders") ||
+    tokens.includes("moss_spares_set")
+  )
+    return "work_orders_and_sets";
   return "lore_and_strings";
 }
 
@@ -314,6 +299,8 @@ export function scanMossReferences(projectDir = DEFAULT_PROJECT) {
     for (let idx = 0; idx < lines.length; idx += 1) {
       const line = lines[idx];
       const matched = [];
+      if (idx === 0 && rel === "src/world/bay.gd") matched.push("bay_gd");
+      if (idx === 0 && rel === "src/ui/shop_counter.gd") matched.push("shop_counter");
       for (const pat of MOSS_PATTERNS) {
         if (pat.regex.test(line)) {
           matched.push(pat.key);
@@ -526,6 +513,7 @@ export function summarizeReport(sections, { requestedSections } = {}) {
 
   if (sections.behavioral) {
     const b = sections.behavioral;
+    const defaults = DEFAULT_SYSTEMS.filter((key) => b.default_systems?.[key] !== true);
     const countFails = (rows) => (rows || []).filter((r) => r.verdict !== "pass").length;
     const domainTotals =
       (b.pilot_abilities || []).length +
@@ -594,6 +582,7 @@ export function summarizeReport(sections, { requestedSections } = {}) {
       },
     };
     const fails =
+      defaults.length +
       schemaFails +
       noInputFalsePasses +
       metaFails +
@@ -606,7 +595,11 @@ export function summarizeReport(sections, { requestedSections } = {}) {
       countFails(b.elite_affixes) +
       countFails(b.wardens) +
       countFails(b.bosses);
-    summary.behavioral = counts;
+    summary.behavioral = {
+      ...counts,
+      default_systems: b.default_systems,
+      disabled_systems: defaults,
+    };
     summary.failures_by_section.behavioral = fails;
     summary.failure_count += fails;
   }
@@ -620,16 +613,25 @@ export function summarizeReport(sections, { requestedSections } = {}) {
     const presList = Object.entries(pres);
     const presFails = presList.filter(([, v]) => !v?.ok).length;
     const allPreservedFlag = m.all_preserved === true;
-    const missingChecks = presList.length === 0 ? 1 : 0;
+    const missingChecks = PRESERVED.filter((key) => !Object.hasOwn(pres, key)).length;
     if (missingChecks > 0) {
-      summary.schema_errors.push("moss.preservation_checks is empty");
+      summary.schema_errors.push("moss.preservation_checks incomplete");
     }
-    const mossFails = Math.max(presFails, missingChecks, allPreservedFlag ? 0 : 1);
+    const preservationFailed = Math.max(presFails + missingChecks, allPreservedFlag ? 0 : 1);
+    const forbidden = FORBIDDEN.reduce(
+      (sum, key) => sum + (m.reference_census?.counts?.[key] ?? 1),
+      0,
+    );
+    const wired = m.hybrid_economy_wired?.ok === true;
+    const mossFails = preservationFailed + forbidden + Number(!wired);
     const refTotal = m.reference_census?.total_references ?? 0;
     summary.moss = {
-      all_preserved: allPreservedFlag && presFails === 0 && presList.length > 0,
+      passing: mossFails === 0,
+      all_preserved: preservationFailed === 0,
+      hybrid_economy_wired: wired,
+      forbidden_references: forbidden,
       preservation_passed: presList.length - presFails,
-      preservation_failed: mossFails,
+      preservation_failed: preservationFailed,
       reference_total: refTotal,
       reference_counts: m.reference_census?.counts || {},
       reference_files: m.reference_census?.files_count ?? 0,
@@ -700,6 +702,9 @@ export function renderMarkdown(report) {
 
   if (s.behavioral) {
     const b = s.behavioral;
+    lines.push(
+      `- Default systems: ${b.disabled_systems.length ? "failed " + b.disabled_systems.join(", ") : "PASS"}`,
+    );
     const fmt = (obj) =>
       Object.entries(obj || {})
         .map(([k, v]) => `${k}=${v}`)
@@ -767,7 +772,10 @@ export function renderMarkdown(report) {
 
   if (s.moss) {
     const m = s.moss;
-    lines.push("## 3. Moss Excision Readiness Probe");
+    lines.push("## 3. Moss excision and station economy");
+    lines.push(
+      `- Forbidden references: ${m.forbidden_references}. Station economy: ${m.hybrid_economy_wired ? "PASS" : "FAIL"}`,
+    );
     lines.push("");
     lines.push(
       `- Preservation checks: **${m.all_preserved ? "ALL PASS" : "FAIL"}** (${m.preservation_passed} passed, ${m.preservation_failed} failed)`,
