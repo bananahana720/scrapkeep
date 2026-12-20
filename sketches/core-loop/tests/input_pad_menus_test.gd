@@ -16,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 #        run, B closes help or achievements and A does not start a run;
 #   S5-4 class select by pad: d-pad, A picks (a locked card only shakes), X cycles the paint;
 #   S5-5 dead and summary: Y class select, X replay, B new run (summary: A new run, B class select);
-#   S5-6 workshop: Y talks while the counter is open; the upgrade pick's first A picks
+#   S5-6 workshop: the upgrade pick's first A picks
 #        nothing and the second picks, unless the d-pad moved focus first;
 #   S5-7 field notes: Back held shows them, d-pad right turns a page, release hides them.
 

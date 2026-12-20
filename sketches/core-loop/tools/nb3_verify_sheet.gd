@@ -436,9 +436,9 @@ func _capture_camp_hub() -> void:
 	await _wait_frames(SETTLE_FRAMES)
 	_camera.current = true
 	var hub: Vector3 = CampHub.HUB_ORIGIN
-	# Plaza overview framing Launch Gate ahead, Moss's workshop stall to left, campfire & crew in mid-ground.
+	# Plaza overview framing Launch Gate ahead, the jukebox to left, campfire & crew in mid-ground.
 	await _save_shot("camp_hub_plaza", hub + Vector3(26.0, 16.0, 44.0), hub + Vector3(-12.0, 5.0, -24.0), 56.0, 0, true)
-	# Workshop angle framing Moss's counter, crates, and warm lanterns.
+	# Camp angle framing the jukebox, crates, and warm lanterns.
 	await _save_shot("camp_hub_workshop", hub + Vector3(-14.0, 8.5, 36.0), hub + Vector3(-42.0, 3.5, 14.0), 54.0, 0, true)
 	_game.screens.toggle_camp()
 	await _wait_frames(15)

@@ -197,7 +197,6 @@ var _cards := {}
 var _card_count := 0
 var _busy = null
 var _quiet := false
-var _shopping := false
 var _quiet_hid: Array = []
 var _take_tiers := {}
 var _ach_word: Label
@@ -1925,7 +1924,6 @@ var _hud_poll_tick := 0
 var _hud_last_state := ""
 var _hud_last_arena := false
 var _hud_last_cogs := -1
-var _hud_last_hook := -1
 var _hud_last_tier := -1
 var _hud_last_tip := "__unset__"
 var _hud_last_armor_share := -1.0
@@ -2123,14 +2121,6 @@ func _process(delta: float) -> void:
 	if run.cogs != _hud_last_cogs:
 		_hud_last_cogs = run.cogs
 		_cogs.set_amount(run.cogs)
-	var hook_goal_now := 0
-	if not flow.in_arena and game.build != null:
-		var shop = game.build.get("shop")
-		if shop != null:
-			hook_goal_now = shop.hook_goal()
-	if hook_goal_now != _hud_last_hook:
-		_hud_last_hook = hook_goal_now
-		_cogs.set_hook(hook_goal_now)
 
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
@@ -2362,18 +2352,9 @@ func drop_toast(text: String) -> void:
 		_held_toast = {}
 
 
-func shop_focus(on: bool) -> void:
-	# The shop parks the ball but leaves the world live. Keep threats and vitals.
-	if _shopping == on:
-		return
-	_shopping = on
-	_drive_prompts(game.flow != null and game.flow.in_play(), kit_confirming(), first_steps.drive_leads())
-
-
 func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
-	var driving := playing and not _shopping
-	key_glyphs.visible = driving and not confirming
-	first_steps.visible = driving and (not confirming or (lead and _held_toast.has("kit")))
+	key_glyphs.visible = playing and not confirming
+	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
 
 
 func quiet(on: bool) -> void:

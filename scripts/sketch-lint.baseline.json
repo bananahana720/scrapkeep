@@ -322,7 +322,7 @@
     "sketches/core-loop/tests/audio_armor_test.gd": 6,
     "sketches/core-loop/tests/audio_bake_cancel_test.gd": 15,
     "sketches/core-loop/tests/audio_call_in_test.gd": 49,
-    "sketches/core-loop/tests/audio_cue_resolution_test.gd": 3,
+    "sketches/core-loop/tests/audio_cue_resolution_test.gd": 1,
     "sketches/core-loop/tests/audio_event_bank_test.gd": 2,
     "sketches/core-loop/tests/audio_event_latency_test.gd": 2,
     "sketches/core-loop/tests/audio_melodic_payoff_test.gd": 52,

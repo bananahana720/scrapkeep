@@ -16,8 +16,7 @@ const T := preload("res://tests/support/t.gd")
 #   escape   a ball that rolls off as the tell starts: the strike lands on the old spot and misses it.
 #   rolling  a ball orbiting tight at twice cruise: never sought (ruling cu: rolling and turning stays free).
 #   cruise   a tight orbit just above 0.55 of cruise (the walk/cruise line, speed_tier.gd) is never sought; just below it is.
-#   exempt   a ball stopped under the storm at the reward gates, in the launch, inside an engaged Warden's ring or in
-#            the calm bay is never sought or struck (SiltBoil.exempt and the bay: the silt's own exemptions).
+#   exempt   a ball stopped under the storm at the reward gates, in the launch or inside an engaged Warden's ring is exempt.
 #   kill     a kill a hazard lands is credited as a hazard's: it counts, and no on-kill effect runs.
 #   flood    the enemy in the risen water is swept; a ball sitting slow in it pays no tax for 3 s, then pays.
 # Too little data is a miss: each scenario must see the strikes or taxes it reads, or the check fails.

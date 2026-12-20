@@ -234,7 +234,7 @@ func _process(_delta: float) -> bool:
 		a.jukebox_flipped()
 	a.ctx.profile = won
 	a.end_moment("jukebox", "camp")
-	_t.eq("leaving the bay returns", _last(a), "")
+	_t.eq("leaving the jukebox returns", _last(a), "")
 
 	n = a.staged.size()
 	a.fabricator_used()

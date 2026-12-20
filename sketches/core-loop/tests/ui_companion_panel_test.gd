@@ -10,12 +10,12 @@ const T := preload("res://tests/support/t.gd")
 
 # The companion assembly screen (META-6). With --companion-stub on, one piece per family is
 # owned at run start. The screen opens from the workshop on the death screen, by M or the
-# pad's left bumper, and never while a stage is in play. Picking seats a piece, a pair of
+# pad's left bumper, or at a Salvage station during play. Picking seats a piece, a pair of
 # two families is accepted in either order, a third piece or a same-family pair is refused
 # with one line, U (pad Y) empties both sockets, and every change writes run.companion as
 # the model's to_dict. The escape corridor seated leaves the next zone's escape ready.
 # The same key opens it on the run summary, the title and class select (where it edits the
-# profile's companion), and over Moss's counter in the bay; never under an overlay or the
+# profile's companion), never under an overlay or the
 # summary guard. Closing it outside play writes the profile, so the next run starts with it.
 
 const BUDGET := 50

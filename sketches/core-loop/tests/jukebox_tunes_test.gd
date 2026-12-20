@@ -391,7 +391,7 @@ func _run() -> void:
 	_t.eq("and the boss stands in", audio.engine.track, "brindle")
 	audio.spin("secret-after-hours")
 	_render(audio, 44100)
-	_t.check("the bay's B-side masks the band like the lounge", audio.engine.lounge)
+	_t.check("the jukebox B-side masks the band like the lounge", audio.engine.lounge)
 	audio.spin("lounge")
 	_render(audio, 44100 * 2)
 	_t.check("the lounge record masks the band", audio.engine.lounge)

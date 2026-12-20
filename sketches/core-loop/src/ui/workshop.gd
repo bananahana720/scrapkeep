@@ -9,17 +9,16 @@ const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
-
-
+const Bindings := preload("res://src/core/bindings.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ACTIONS := {
-	"carry": [KEY_8, JOY_BUTTON_LEFT_STICK, "8", "L3"],
-	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "Left"],
-	"cell": [KEY_5, JOY_BUTTON_DPAD_UP, "5", "Up"],
-	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "Right"],
-	"scrap": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "Down"],
-	"reroll": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "Down"],
+	"carry": [KEY_8, JOY_BUTTON_LEFT_SHOULDER, "8", "L3 + LB"],
+	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "L3 + Left"],
+	"cell": [KEY_5, JOY_BUTTON_DPAD_UP, "5", "L3 + Up"],
+	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "L3 + Right"],
+	"scrap": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
+	"reroll": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
 }
 const LAYER := 4
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
@@ -414,14 +413,23 @@ func _sync_station() -> void:
 func station_key(event: InputEvent) -> bool:
 	if not game.flow.in_stage() or pick.is_open() or briefing() or companion_panel.is_open() or not event.is_pressed() or event.is_echo():
 		return false
-	if _companion_wanted(event):
-		return open_companion()
 	var terminal = game.build.economy
+	if _companion_wanted(event):
+		if not open_companion():
+			return false
+		_consume_pad(event)
+		return true
+	if event is InputEventJoypadButton:
+		if (terminal.station == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
+			return false
 	for action in ACTIONS:
 		if action == "scrap" and terminal.station != "Salvage":
 			continue
 		var binding: Array = ACTIONS[action]
 		if (event is InputEventKey and event.physical_keycode == binding[0]) or (event is InputEventJoypadButton and event.button_index == binding[1]):
+			if event is InputEventJoypadButton:
+				Bindings.claim_consumable_chord()
+				_consume_pad(event)
 			if not terminal.take(action):
 				return false
 			var audio = _audio()
@@ -429,6 +437,11 @@ func station_key(event: InputEvent) -> bool:
 				audio.play("shop_rerolled" if action == "reroll" else "shop_bought", 0.0, 1.0, "UI")
 			return true
 	return false
+
+
+func _consume_pad(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and game.player.source.has_method("consume_button"):
+		game.player.source.consume_button(event.button_index)
 
 
 func _input(event: InputEvent) -> void:

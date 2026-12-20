@@ -19,7 +19,10 @@ var connected := false
 var repaired := false
 var draft_done := false
 var rerolls := 0
-var pick := ""
+var _picks := {}
+var pick: String:
+	get:
+		return _picks.get(station, "")
 var _site: Node3D
 var _scrapped_at: Node3D
 var _recast := false
@@ -47,7 +50,7 @@ func _enter(stage: int, _retry: bool) -> void:
 	repaired = false
 	draft_done = false
 	rerolls = 0
-	pick = ""
+	_picks.clear()
 	_rng.seed = hash([game.flow.run_key(), stage, "salvage"])
 
 
@@ -83,16 +86,16 @@ func step() -> void:
 		_return_leaves()
 	_site = next_site
 	station = "Draft" if near_gate else ("Salvage" if _site != null else "")
-	if station != "" and pick == "" and not run.override_on("shops_and_crates_shut"):
+	if station != "" and not _picks.has(station) and not run.override_on("shops_and_crates_shut"):
 		_roll_part()
 
 
 func _roll_part() -> void:
 	var offers := Parts.roll_for_stage(_rng, ["rare"], run.class_id(), run.parts, 3, run.stage)
-	pick = ""
+	_picks[station] = ""
 	for id in offers:
 		if Fabricators.tier_of(id) >= 2 and not Parts.stacked_out(id, run.parts):
-			pick = id
+			_picks[station] = id
 			if Parts.completed_by(id, run.parts) != "":
 				break
 
@@ -112,7 +115,7 @@ func cell() -> Dictionary:
 
 
 func fuel() -> String:
-	if station != "Salvage" or is_instance_valid(_scrapped_at) or not part_available():
+	if station != "Salvage" or run.cogs + SCRAP < RECAST or is_instance_valid(_scrapped_at) or not part_available():
 		return ""
 	var counts := Parts.maker_counts(run.parts)
 	var loose := ""
@@ -160,12 +163,12 @@ func take(choice: String) -> bool:
 				return false
 			run.spend_cogs(cost)
 			rerolls += 1
-			if not draft_done and not is_instance_valid(_scrapped_at) and not run.override_on("shops_and_crates_shut"):
+			if not draft_done and not run.override_on("shops_and_crates_shut"):
 				_roll_part()
 			game.events.reward_offered.emit(gates.offers)
 		"scrap":
 			var id := fuel()
-			if id == "" or run.cogs + SCRAP < RECAST or not run.remove_part(id):
+			if id == "" or not run.remove_part(id):
 				return false
 			game.build.recompute()
 			run.add_cogs(SCRAP)
@@ -187,7 +190,6 @@ func take(choice: String) -> bool:
 				draft_done = true
 			else:
 				_recast = true
-			pick = ""
 		_:
 			return false
 	return true

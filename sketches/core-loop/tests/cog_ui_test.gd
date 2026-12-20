@@ -13,8 +13,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 # The cog wallet on screen (CG2): scrap is mass, cogs are money, and every place that
 # showed scrap as a wallet now shows cogs.
 #   - the station's wallet readout shows run.cogs, not run.scrap;
-#   - with scrap high and cogs low the reroll, top-shelf and cell tiles read "poor"; with
-#     cogs high and scrap zero they read "ok";
+#   - buying a charge requires cogs even when scrap is plentiful;
 #   - the HUD's wallet reads run.cogs while playing;
 #   - the run summary carries cogs;
 #   - a fabricator hoop's label names cogs and WorldPrompt.parse still reads it as a fabricator;

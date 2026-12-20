@@ -18,7 +18,7 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Keeper screens in the Keeper's hand (LEGIBILITY.md section 14.3, ruling ek, unit E2-12):
-#   - every frame the pilot cards, the tree pick's cards, Moss's counter and its tiles, and the talk bubble
+#   - every frame the pilot cards, the tree pick's cards, and the talk bubble
 #     build is a ScrapFrame in the Keeper's hand, and draws; a focus plate draws its edge alone;
 #   - what is drawn: a Keeper caller's plate and a start-pick card's tiles are read back from the frames
 #     the last draw put down (drawn_frames, drawn_marks), and the next-shift note from the plate the

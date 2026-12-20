@@ -193,7 +193,7 @@ func reroll_offers(rng: RandomNumberGenerator, class_id: String, held: Array) ->
 		var rarities: Array = ["rare"] if min_tier >= 2 else ["common", "rare"]
 		var pool: Array = Parts.offer_pool(class_id, rarities).filter(func(id):
 			var pd: Resource = Parts.def(id)
-			return pd != null and int(pd.tier) >= min_tier and not (id in used) and not Parts.maxed(id, held))
+			return pd != null and int(pd.tier) >= min_tier and not (id in used) and not Parts.stacked_out(id, held))
 		if min_tier >= 2:
 			var impact_pool: Array = pool.filter(func(id): return Parts.is_high_impact(id))
 			if not impact_pool.is_empty():

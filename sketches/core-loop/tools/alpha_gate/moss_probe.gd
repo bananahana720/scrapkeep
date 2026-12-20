@@ -3,6 +3,7 @@ extends RefCounted
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const Parts := preload("res://src/build/parts.gd")
 const Companion := preload("res://src/core/companion.gd")
 
 
@@ -408,7 +409,27 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	var fuel: String = terminal.fuel()
 	var held: int = run.parts.count(fuel)
 	var part: String = terminal.pick
-	checks.recast = terminal.take("scrap") and run.parts.count(fuel) == held - 1 and terminal.price() == terminal.RECAST and terminal.take("part") and run.parts.has(part)
+	var size: int = run.parts.size()
+	for i in 16:
+		if Parts.stacked_out(part, run.parts):
+			break
+		run.parts.append(part)
+	checks.stacked = Parts.stacked_out(part, run.parts) and not terminal.take("scrap") and run.parts.count(fuel) == held
+	run.parts.resize(size)
+	var scrapped: bool = terminal.take("scrap") and run.parts.count(fuel) == held - 1
+	game.player.reset_to(sites[0].global_position + Vector3.UP * 13.5)
+	terminal.step()
+	checks.hysteresis = ws.at_station()
+	game.player.reset_to(sites[0].global_position + Vector3.UP * 14.5)
+	terminal.step()
+	checks.hysteresis = checks.hysteresis and not ws.at_station()
+	if sites.size() > 1:
+		game.player.reset_to(sites[1].global_position + Vector3.UP)
+		terminal.step()
+		checks.scoped = ws.at_station() and not terminal.take("part")
+	game.player.reset_to(sites[0].global_position + Vector3.UP)
+	terminal.step()
+	checks.recast = scrapped and terminal.price() == terminal.RECAST and terminal.take("part") and run.parts.has(part)
 	var cell: Dictionary = terminal.cell()
 	checks.cell = not cell.is_empty() and terminal.take("cell") and run.parts.has(cell.part_id)
 	game.player.reset_to(game.flow.beacon.global_position + Vector3.UP)
@@ -426,6 +447,8 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	terminal.step()
 	var cost: int = terminal.reroll_price()
 	var velocity: Vector3 = game.player.state.velocity
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	checks.no_auto_debit = not ws.station_key(pad) and run.cogs == before
 	checks.reroll = run.cogs == before and ws.station_key(_key(KEY_7)) and run.cogs == before - cost and terminal.reroll_price() > cost and velocity == game.player.state.velocity
 	checks.draft = not terminal.cell().is_empty() and ws.station_key(_key(KEY_4)) and terminal.draft_done and not terminal.take("cell") and gates.is_open()
 	if Util.plant_has(plant, "hybrid_broken"):

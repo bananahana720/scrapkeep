@@ -8,8 +8,8 @@ const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 
 # Carry a core in SPIL-9 (docs/systems-audit/feature-fit.md, new mechanic 3; Andrew 11 Nov 2026
 # 19:24Z: one carried core, only into SPIL-9), in the running game as Rivet in calm:
-#   - flag off: no plate on Moss's counter, the verb is shut, and the entrance doc has no key;
-#   - flag on: the plate shows the piece it unseats, stows one of this stage's cores, a full
+#   - flag off: the verb is shut, and the entrance doc has no key;
+#   - flag on: stowing takes one of this stage's cores, a full
 #     SPIL-9 gives up its last piece (still owned), and a second stow is refused;
 #   - the ride is run state, never the companion doc: the panel cannot refill the held socket and
 #     its save keeps the ride, a found piece keeps it, and the profile gets the whole companion;

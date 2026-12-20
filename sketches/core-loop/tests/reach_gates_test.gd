@@ -5,17 +5,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# The Reach's gates stand at three fixed slots and the workshop bay always docks behind them
-# (unit Z3). The Warden's break is the real flow's: with the ball parked at 16 spots round the
-# bowl (8 on a 20 m ring, 8 on a 44 m one) the kill handler opens the gates, and each time the
-# offers stand on the map's slots facing +z, the bay has docked at the sheet's deck height and
-# cradle, and it never warned that there was no clear dock. The real offer count is two, so
-# the two outermost slots are used; a three-gate offer fills all three slots. A control run
-# with the slots emptied (the old placement at the ball) must fail to dock on at least one
-# spot; there only the dock is judged, since the old placement never stood on the slots.
-# Last, with the ball parked past the row on the south bank, the gates stay where they are:
-# the offer is published once and not again on every tick, and rolling back north through a
-# gate takes it, because a gate that cannot move must open from both sides.
+# Break the Warden at 16 positions, then repeat without authored slots as a control.
+# A fixed gate must also accept the ball returning from the far bank.
+
 
 const RINGS := [20.0, 44.0]
 const SPOTS_PER_RING := 8
@@ -75,9 +67,6 @@ func _spot_at(index: int) -> Vector2:
 	return _game.ctx.terrain.map().beacon + Vector2.from_angle(angle) * ring
 
 
-# One spot takes three ticks: enter the stage, park the ball, break the Warden. The checks
-# read straight after the break, since the kill handler opens the gates and docks the bay
-# before it returns.
 func _run_spot() -> bool:
 	var terrain = _game.ctx.terrain
 	match _step:
@@ -135,7 +124,7 @@ func _check_three() -> void:
 		return
 	var gates = _game.ctx.build.gates
 	var ids: Array = Parts.ids().slice(0, 3)
-	var ball: Vector3 = _game.player.ball_position()
+	var ball: Vector3 = _game.player.shown_position()
 	gates.close()
 	var offers: Array = gates.open(ids, ball, Vector3(0.0, 0.0, 1.0), [])
 	var ok: bool = offers.size() == 3

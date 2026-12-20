@@ -137,13 +137,6 @@ func _carried_hook() -> Dictionary:
 	return out
 
 
-func hook_goal() -> int:
-	if top.is_empty() or top["sold"] or stocks == 0:
-		return 0
-	var needs := int(top["lock_class"])
-	return needs if ctx.run.heft_class() < needs else 0
-
-
 func rewind_stage() -> void:
 	var here := [ctx.run.world, ctx.run.stage]
 	var kept: Dictionary = _stage_stocks.get(str(here), {})
