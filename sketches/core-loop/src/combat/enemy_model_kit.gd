@@ -106,7 +106,7 @@ void fragment() {
 			finish = texture(finish_rows, UV).gb;
 		}
 		if (use_painted_tex) {
-			vec3 w = abs(normalize(v_local_nrm));
+			vec3 w = abs(v_local_nrm);
 			w = w / max(w.x + w.y + w.z, 0.0001);
 			vec3 p = v_local_pos * tex_scale;
 			float sx = texture(painted_tex, p.yz).r;
@@ -119,7 +119,7 @@ void fragment() {
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
-		float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
 		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}

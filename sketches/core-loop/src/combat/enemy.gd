@@ -316,6 +316,7 @@ static var soa_syncing := false
 static var _soa_scratch: RefCounted = null
 var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
+var _masked_hulls := {}
 var _shader_sync_dirty := true
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
@@ -622,6 +623,11 @@ static func _claim_slot(root: Node) -> int:
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
 	if _unit_serial == 0 or world_root != root_ref:
 		_unit_serial = _claim_slot(root_ref)
+	if spawn_epoch == 0:
+		_has_phys_proc = has_method("_physics_process")
+		_has_proxy_transform_method = has_method("proxy_transform")
+		_has_custom_mid_stride = _is_custom_mid_script(get_script())
+		_standard_far_move = _is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -637,10 +643,6 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_pending_dt = 0.0
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
-	_has_phys_proc = has_method("_physics_process")
-	_has_proxy_transform_method = has_method("proxy_transform")
-	_has_custom_mid_stride = _is_custom_mid_script(get_script())
-	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
 	_shoulder_push = Vector3.ZERO
@@ -810,7 +812,10 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 func flash() -> void:
 	_flush_soa_clocks()
-	_hit_profile = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
+	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
+	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
+		return
+	_hit_profile = profile
 	_flash = 1.0
 	soa_dirty = true
 	_paint_flash()
@@ -1223,7 +1228,6 @@ func reset_for_pool() -> void:
 	_flash = 0.0
 	_hit_profile = SOLO_HIT
 	_strike_frames = 0
-	_shader_sync_dirty = true
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
 	_spec_armour = ""
@@ -1253,10 +1257,6 @@ func reset_for_pool() -> void:
 	_soa_owner = null
 	_soa_idx = -1
 	soa_dirty = true
-	_has_phys_proc = has_method("_physics_process")
-	_has_proxy_transform_method = has_method("proxy_transform")
-	_has_custom_mid_stride = _is_custom_mid_script(get_script())
-	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
 	_lod_horde_active = false
@@ -1594,6 +1594,9 @@ func sync_shader_instances(force := false) -> void:
 				_shader_instances[write] = existing
 			write += 1
 	_shader_instances.resize(write)
+	_masked_hulls.clear()
+	for gi in _shader_instances:
+		_cache_reaction_mask(gi)
 	_watch_shader_subtree(self)
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		_watch_shader_subtree(reaction_pivot)
@@ -1603,9 +1606,17 @@ func sync_shader_instances(force := false) -> void:
 			register_shader_instance(node as MeshInstance3D)
 
 
+func _cache_reaction_mask(gi: GeometryInstance3D) -> void:
+	if gi is MeshInstance3D and gi.mesh != null and gi.mesh.get_surface_count() > 0:
+		var mat := gi.get_active_material(0) as ShaderMaterial
+		if mat != null and bool(mat.get_shader_parameter("mask_reaction")):
+			_masked_hulls[gi] = true
+
+
 func register_shader_instance(gi: GeometryInstance3D) -> void:
 	if gi != null and not _shader_instances.has(gi):
 		_shader_instances.append(gi)
+		_cache_reaction_mask(gi)
 		var rest_e = gi.get_instance_shader_parameter(&"inst_emit_energy")
 		if rest_e is float and float(rest_e) > 0.0:
 			var rest_c = gi.get_instance_shader_parameter(&"inst_emit_color")
@@ -1633,28 +1644,17 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 	_last_inst_flash = fv
 	_last_inst_emit = emit_col
 	_last_inst_energy = emit_energy
-	var has_masked := false
-	if _shader_instances.size() > 1:
-		for probe in _shader_instances:
-			if is_instance_valid(probe) and probe is MeshInstance3D and probe.mesh != null and probe.mesh.get_surface_count() > 0:
-				var pm := (probe as MeshInstance3D).get_active_material(0) as ShaderMaterial
-				if pm != null and bool(pm.get_shader_parameter("mask_reaction")):
-					has_masked = true
-					break
 	for gi in _shader_instances:
 		if is_instance_valid(gi) and gi.is_inside_tree():
 			var part_fv := fv
 			var part_energy := emit_energy
-			if has_masked and gi is MeshInstance3D and emit_energy > 0.0 and gi.mesh != null and gi.mesh.get_surface_count() > 0:
-				var gm := (gi as MeshInstance3D).get_active_material(0) as ShaderMaterial
-				# Keep unmasked ears/claws from blowing out into flat opaque cyan-white blobs
-				# when a sibling hull mesh uses mask_reaction to stay dark except its visor.
-				if gm == null or not bool(gm.get_shader_parameter("mask_reaction")):
-					if flash_mix <= 0.0:
-						part_energy = 0.0
-					else:
-						part_fv.w *= 0.65
-						part_energy *= 0.22
+			# Keep ears and claws dim beside a hull whose visor carries the warning.
+			if emit_energy > 0.0 and not _masked_hulls.is_empty() and gi is MeshInstance3D and not _masked_hulls.has(gi):
+				if flash_mix <= 0.0:
+					part_energy = 0.0
+				else:
+					part_fv.w *= 0.65
+					part_energy *= 0.22
 			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):

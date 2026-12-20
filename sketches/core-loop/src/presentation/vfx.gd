@@ -140,6 +140,7 @@ const HORDE_BURST_CAP := 1
 const HORDE_BURST_THREAT_CAP := 1
 const HORDE_FX_CAP := 1
 const HORDE_FX_THREAT_CAP := 1
+const HORDE_GLYPH_GAP := 0.045
 const MOOK_GLYPH_KINDS := ["enemy_struck", "shot_fired", "strike_deflected"]
 var _threat_duck_until := 0.0
 var _threat_node_wired := false
@@ -910,7 +911,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	if is_governed and (threat or horde_on):
 		if horde_on:
 			if kind in MOOK_GLYPH_KINDS:
-				if _clock - _struck_glyph_at < 0.045:
+				if _clock - _struck_glyph_at < HORDE_GLYPH_GAP:
 					return {}
 			elif _clock - _shot_glyph_at < 0.025:
 				return {}
@@ -1146,7 +1147,8 @@ func _hot(kind: String) -> Color:
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
-	# glyph() spends the shared horde allowance only when a mark is admitted.
+	if _clock - _struck_glyph_at < HORDE_GLYPH_GAP and is_instance_valid(_root_cached) and _root_cached.get_meta("horde_active", false):
+		return
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var ball_pos: Vector3 = player.shown_position()
 	var look := ImpactLook.current(enemy)

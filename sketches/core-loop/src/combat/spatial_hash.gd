@@ -231,6 +231,12 @@ func query_radius(center: Vector3, radius: float, pad := 2.5, exclude: Object = 
 func query_nearest_k(center: Vector3, radius: float, count: int, exclude: Array = []) -> Array[Node3D]:
 	if count <= 0 or not (radius >= 0.0) or _cells.is_empty():
 		return []
+	# A hit within one cell width beats every candidate outside this square.
+	if count == 1 and radius > cell_size and _all.size() > 9:
+		var close := _candidates(center.x - cell_size, center.z - cell_size, center.x + cell_size, center.z + cell_size)
+		var best := nearest_in(close, center, cell_size, 1, exclude)
+		if not best.is_empty():
+			return best
 	return nearest_in(_candidates(center.x - radius, center.z - radius, center.x + radius, center.z + radius), center, radius, count, exclude)
 
 
