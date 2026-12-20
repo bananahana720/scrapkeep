@@ -811,10 +811,10 @@ func objective_text() -> String:
 	if warden.staggered():
 		var braced := "nothing" if warden.braced_kinds.is_empty() else "/".join(warden.braced_kinds)
 		return "%s is staggered: hit its open lens. It braces against %s." % [who, braced]
-	if phase == 4:
-		return "Chase the loose lens. Hook it and smash the last chunk."
 	var text := "Fill %s's bar to stagger it. %d chunks left." % [who, warden.chunks_left()]
-	if _family != "":
+	if phase == 4:
+		text = "Chase the loose lens and smash the last chunk."
+	elif _family != "":
 		text += " Incoming: %s." % _family.replace("_", " ")
 	if _family == "plate" and _plate_verb != "":
 		text += " Its plate braces %s." % _plate_verb

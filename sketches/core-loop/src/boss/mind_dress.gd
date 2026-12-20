@@ -118,6 +118,7 @@ static func attach(owner_module):
 	var dress = new()
 	dress.name = "MindDress"
 	dress.module = owner_module
+	dress.process_physics_priority = owner_module.warden.process_physics_priority + 1
 	owner_module.add_child(dress)
 	dress.global_position = owner_module.pad.global_position + Vector3.UP * owner_module.PAD_THICK * 0.5
 	dress.setup(base_scene, kit_scene)

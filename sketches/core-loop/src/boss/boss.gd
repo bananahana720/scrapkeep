@@ -1249,7 +1249,9 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 	_scuttle_punch = maxf(_scuttle_punch, ctx.flow.punch_now())
 	match _charge.get("state", CHARGE_REST):
 		CHARGE_REST, CHARGE_RECOVER, CHARGE_STUN, CHARGE_HOOK:
-			if _charge["state"] == CHARGE_REST and not _in_transition():
+			# At hull contact, turn only during the warning so the wind-up cannot sweep the ball.
+			var clearance := Requisition.HULL.length() * 0.5 + Tuning.RADIUS
+			if _charge["state"] == CHARGE_REST and not _in_transition() and ship.global_position.distance_to(ball) > clearance:
 				_turn_ship(_aim_at(ball), Rules.CHARGE_TURN_RATE, delta)
 				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
 				if at.distance_to(arena.global_position) < Rules.CIRCLE_RADIUS:
