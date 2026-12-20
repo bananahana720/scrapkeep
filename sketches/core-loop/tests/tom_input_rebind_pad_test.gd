@@ -149,6 +149,8 @@ func _run() -> void:
 	_game.player.body().global_position = pet_at
 	for i in 5:
 		await physics_frame
+	_t.check("Pad offers a throw while the dog waits", "Throw ball" in hub.prompt_words() and hub.press_station("pet"), str(hub.prompt_words()))
+	await _frames(2)
 	_t.check("Planted pet-zone leak guard: promptless pet zone stays silent on pad", not hub.prompts_shown(), str(hub.prompt_words()))
 	_game.screen_key(KEY_K)
 	await _frames(2)

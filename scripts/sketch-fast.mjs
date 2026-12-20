@@ -1821,7 +1821,6 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
-            // The live alpha probes allow 480s, followed by a separate 120s CLI proof.
             timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
               ? 660_000
               : 300_000,
