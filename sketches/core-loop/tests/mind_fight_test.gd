@@ -88,6 +88,14 @@ func _walk() -> void:
 	var upper_followed := false
 	var frames := 0
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
+		if mod.landings.is_empty():
+			for attack in mod.attacks:
+				if attack["family"] != "lane":
+					continue
+				var lane = attack["hazards"].front()
+				var at: Vector3 = lane.centre + lane.heading * lane.length * 0.5
+				game.player.reset_to(mod.drop_point(at.x, at.z, game.tuning.RADIUS))
+				break
 		if frames >= IDLE_FRAMES and (frames - IDLE_FRAMES) % HIT_EVERY == 0:
 			Harness.hit(mod)
 			if not braced_checked and is_instance_valid(warden) and warden.staggered():
