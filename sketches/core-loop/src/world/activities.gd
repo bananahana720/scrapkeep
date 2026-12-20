@@ -1,6 +1,7 @@
 extends Node3D
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -1166,7 +1167,7 @@ func _watch_trade(s: Site, ball: Vector3) -> void:
 
 func _build_interior(s: Site) -> void:
 	var root := Node3D.new()
-	var finish: String = ParkDefs.ACTIVITY_KITS[ctx.stages.world_of(ctx.run.stage)].finish
+	var finish: String = AlphaDefs.ACTIVITY_KITS[ctx.stages.world_of(ctx.run.stage)].finish
 	root.name = "Interior_" + String(s.interior.id)
 	s.add_child(root)
 	for block in s.interior.terrain:
@@ -2784,7 +2785,7 @@ func _build_ward(spec: Dictionary) -> MendWard:
 	add_child(w)
 	var at: Vector2 = spec["at"]
 	w.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
-	var ward_view := ModelKit.whole(WARD_MODEL, w) if ParkDefs.ACTIVITY_KITS[ctx.stages.world_of(ctx.run.stage)].finish == "sluice" else null
+	var ward_view := ModelKit.whole(WARD_MODEL, w) if AlphaDefs.ACTIVITY_KITS[ctx.stages.world_of(ctx.run.stage)].finish == "sluice" else null
 	if ward_view == null:
 		var post := MeshInstance3D.new()
 		post.mesh = PropMeshes.mend_ward_monolith(WARD_POST)

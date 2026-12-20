@@ -2,11 +2,6 @@ extends "res://src/core/stage_table.gd"
 
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 
-const ACTIVITY_KITS := {
-	1: {"finish": "sluice", "relay_height": 11.0},
-	2: {"finish": "bore", "relay_height": 5.0},
-	3: {"finish": "wind", "relay_height": 11.0},
-}
 const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
 const COUNT := AlphaDefs.COUNT

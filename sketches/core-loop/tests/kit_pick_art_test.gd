@@ -61,6 +61,7 @@ func _arrival_boundaries() -> void:
 	seal.draw.connect(func(): drawn.append(seal.elapsed))
 	# Exercise the real renderer where subpixel rays used to collapse into flat polygons.
 	var times := [0.08000000000000002, 0.259999999, 0.31999999999999995, 0.6099999999999999, 0.609999]
+	times.append(lerpf(KitArrival.SPLIT, KitArrival.SETTLE, 0.3002))  # First subpixel of the rail pointer.
 	for t in times:
 		seal.elapsed = t
 		seal.queue_redraw()
@@ -157,8 +158,12 @@ func _offer(pilot: String) -> void:
 	root.add_child(left)
 	root.add_child(right)
 	_t.eq(pilot + " keeps the shared ability badge", left.node.icon, right.node.icon)
-	_t.eq(pilot + " compares Flutter by input", Array(left.drawn_words()), ["1", "Static Flutter", "Tap", "3", "sparks", "Hold", "6", "pulses"])
-	_t.eq(pilot + " compares Lance by input", Array(right.drawn_words()), ["2", "Rail Lance", "Tap", "1", "bolt", "Hold longer", "1", "piercing lance"])
+	if pilot == "line_splicer":
+		_t.eq(pilot + " compares Flutter by input", Array(left.drawn_words()), ["1", "Static Flutter", "Hold", "3", "sparks", "80%", "damage per spark"])
+		_t.eq(pilot + " compares Lance by input", Array(right.drawn_words()), ["2", "Rail Lance", "Hold", "1", "piercing bolt", "200%", "damage per bolt"])
+	else:
+		_t.eq(pilot + " compares Flutter by input", Array(left.drawn_words()), ["1", "Static Flutter", "Tap", "3", "sparks", "Hold", "6", "pulses"])
+		_t.eq(pilot + " compares Lance by input", Array(right.drawn_words()), ["2", "Rail Lance", "Tap", "1", "bolt", "Hold longer", "1", "piercing lance"])
 	_t.check(pilot + " preserves the full effect for screen readers", left.accessibility_description.contains("spark") and right.accessibility_description.contains("piercing"))
 	var a := left.emblem()
 	var b := right.emblem()

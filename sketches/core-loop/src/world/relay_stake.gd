@@ -1,7 +1,7 @@
 extends "res://src/world/device.gd"
 
 
-const ParkDefs := preload("res://src/core/park_defs.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -65,7 +65,7 @@ func _init() -> void:
 
 func build() -> void:
 	_ring_mats.clear()
-	var kit_row: Dictionary = ParkDefs.ACTIVITY_KITS[stage_world()]
+	var kit_row: Dictionary = AlphaDefs.ACTIVITY_KITS[stage_world()]
 	if kit_row.finish == "sluice" and ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []

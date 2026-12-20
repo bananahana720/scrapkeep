@@ -55,7 +55,15 @@ static func pick_key(key: String, focused: bool) -> String:
 static func comparisons(node: Dictionary, art: Dictionary, world_one := false, shell := false, piece := "") -> Array:
 	if not art.has("tap"):
 		return KitChoices.rows(node.id, world_one, shell, piece)
-	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
+	var pattern: Dictionary = node.get("pattern", {})
+	if pattern.has("forked_lead"):
+		var lead: Dictionary = pattern.forked_lead
+		var piercing: bool = lead.set.get("pierce", 0) > 0
+		return [
+			["Hold", str(lead.set.count), "piercing bolt" if piercing else "sparks"],
+			["%d%%" % roundi(100.0 * lead.mul.damage), "damage per bolt" if piercing else "damage per spark"],
+		]
+	var stats: Dictionary = pattern.get("arc_caster", {}).get("set", {})
 	return [
 		["Tap", str(stats.get("spark_count", 1)), art.tap],
 		[art.hold, str(stats.get("charge_pulses", 1)), art.charged],
@@ -180,7 +188,7 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 		return
 	# Subtle shape-coded input mark: diamond for Tap burst, solid chevron bar for Hold charge.
 	var mark_at := Vector2(40.0, y)
-	if idx == 0:
+	if row[0] == "Tap":
 		canvas.draw_colored_polygon(PackedVector2Array([
 			mark_at + Vector2(0, -5), mark_at + Vector2(5, 0), mark_at + Vector2(0, 5), mark_at + Vector2(-5, 0)
 		]), Color(ink, 0.9))
@@ -199,9 +207,10 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 	var payload_px := fit(UiFonts.bold(), String(row[2]), strip.end.x - payload_x - 14.0, UiTokens.LABEL)
 	UiDraw.text(canvas, payload_x, y, row[2], payload_px, Palette.LEDGER_CREAM)
 	# Draw bold visual quantity pips on the right edge reflecting actual node data (no extra text).
-	var stats: Dictionary = node.get("pattern", {}).get("arc_caster", {}).get("set", {})
-	if idx == 0 and stats.has("spark_count"):
-		var count := clampi(int(stats.get("spark_count", 1)), 1, 6)
+	var pattern: Dictionary = node.get("pattern", {})
+	var stats: Dictionary = pattern.get("arc_caster", pattern.get("forked_lead", {})).get("set", {})
+	if idx == 0 and (stats.has("spark_count") or stats.has("count")):
+		var count := clampi(int(row[1]), 1, 6)
 		for p in count:
 			var px := strip.end.x - 16.0 - p * 10.0
 			canvas.draw_circle(Vector2(px, y), 3.6, Color(ink, 0.94))
