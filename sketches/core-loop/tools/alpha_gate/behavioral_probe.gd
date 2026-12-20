@@ -95,6 +95,7 @@ static func reset_trial_arena(
 		game.build.scrap.clear()
 		assert(game.build.scrap.count() == 0 and game.build.scrap.cog_count() == 0, "Ground pickups survived trial reset")
 	game.run.scrap = 0
+	game.run.grant_start_mass(0.0)
 	game.run.cogs = 0
 	if game.build != null and game.build.has_method("recompute"):
 		game.build.recompute(true)
@@ -170,6 +171,8 @@ static func spawn_dummies(tree: SceneTree, game: Node, positions: Array, kind :=
 	for p in positions:
 		var e: Node3D = game.combat.spawn_enemy(kind, p as Vector3)
 		if is_instance_valid(e):
+			# Ability and active trials measure kills without random pickup payouts.
+			e.scrap_value = 0
 			out.append(e)
 	await Util.step_physics(tree, 1)
 	return out
