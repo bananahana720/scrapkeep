@@ -35,6 +35,8 @@ func _run() -> void:
 	_clear_enemies()
 	await physics_frame
 
+	_test_freed_tail(ball)
+	_clear_enemies()
 	await _test_native_vs_gdscript_parity(ball)
 	_clear_enemies()
 	await physics_frame
@@ -52,6 +54,26 @@ func _run() -> void:
 
 	_game.free()
 	quit(_t.verdict())
+
+
+func _test_freed_tail(ball: Vector3) -> void:
+	var hash_ref := SpatialHash.new()
+	var roster := _spawn_parity_roster(ball, hash_ref)
+	var soa := HordeSoA.new()
+	var cands: Array[EnemyBase] = []
+	var preset: Dictionary = _game.combat.LOD_PRESETS[_game.combat.lod_preset]
+	soa.step_combat(_game.combat, 1.0 / Engine.physics_ticks_per_second, roster, preset, _game.combat.HORDE_NEAR_CAP, _game.combat.HORDE_MID_CAP, _game.player, ball,
+		Callable(_game.flow, "in_play"), true, true, _game.ctx.terrain, _game.combat.horde_pool, hash_ref, cands, [], [])
+	var original := soa.count
+	var reused := soa.nodes[0]
+	var survivor := soa.nodes[original - 3]
+	soa.nodes[original - 1].free()
+	soa.nodes[original - 2].free()
+	soa.remove_node(reused)
+	_t.check("pool reuse skips freed tail slots before the next rank", soa.count == original - 3 and soa.nodes[0] == survivor)
+	soa.remove_node(survivor)
+	_t.eq("the swapped fighter remains removable", soa.count, original - 4)
+	soa.clear()
 
 
 func _clear_enemies() -> void:

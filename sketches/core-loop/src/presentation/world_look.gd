@@ -14,7 +14,7 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0016, "volumetric_fog_albedo": Color("dcd4c6"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.55,
 			"volumetric_fog_length": 220.0, "volumetric_fog_ambient_inject": 0.18, "volumetric_fog_sky_affect": 0.0}},
-	2: {"name": "dig", "sky": "dome", "background": Color("0a1018"),
+	2: {"name": "dig", "bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02}, "sky": "dome", "background": Color("0a1018"),
 		"ambient": Color("587496"), "energy": 0.12, "exposure": 1.12, "saturation": 1.22,
 		"fog": {"color": Color("3f546b"), "density": 0.018},
 		"sun_color": Color("ffcb88"), "sun_energy": 0.7, "sun_rotation": Vector3(-36.0, -55.0, 0.0),
@@ -45,7 +45,10 @@ const PARK_ROWS := {
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
 const ARENAS := {
-	"waking": {"name": "waking", "sky": "dome", "background": Color("0e1722"),
+	"waking": {"name": "waking",
+		"bounce": {"ambient_light_color": Color("829bbe"), "ambient_light_energy": 0.68,
+			"adjustment_contrast": 0.985, "fog_light_color": Color("415876"),
+			"fog_light_energy": 0.57, "background_color": Color("435776")}, "sky": "dome", "background": Color("0e1722"),
 		"ambient": Color("5e7ea2"), "energy": 0.16, "exposure": 1.15, "saturation": 1.28,
 		"fog": {"color": Color("162434"), "density": 0.0072, "light_energy": 0.36, "sun_scatter": 0.0},
 		"sun_color": Color("ffd090"), "sun_energy": 2.40, "sun_rotation": Vector3(-36.0, -55.0, 0.0),
@@ -434,6 +437,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 	var grade_mod = load("res://src/presentation/world_grade.gd")
 	var values := {
 		"ambient_light_source": Environment.AMBIENT_SOURCE_COLOR,
+		"ssao_radius": 0.72, "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
 		"ambient_light_color": look.ambient, "ambient_light_energy": look.energy,
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation,
 		"adjustment_contrast": grade_mod.contrast_for(look) if grade_mod != null else 1.05,
@@ -457,6 +461,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
+	values.merge(look.get("bounce", {}), true)
 	return values
 
 
@@ -485,7 +490,7 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 		return result
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	var r: Vector3 = look.sun_rotation
-	result.append({"object": sun, "values": {"light_color": look.sun_color, "light_energy": look.sun_energy,
+	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
 	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D if sun.get_parent() != null else null
 	if fill != null:

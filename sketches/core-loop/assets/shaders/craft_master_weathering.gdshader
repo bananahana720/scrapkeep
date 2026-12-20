@@ -13,6 +13,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 group_uniforms projection;
 uniform bool use_world_space = true;
 uniform bool use_vertex_masks = true;
+uniform bool use_prop_paint = false;
 uniform float triplanar_sharpness : hint_range(1.0, 12.0) = 5.0;
 uniform float detail_tile_metres : hint_range(0.25, 24.0) = 2.4;
 uniform float macro_scale : hint_range(0.02, 2.0) = 0.22;
@@ -121,7 +122,8 @@ void fragment() {
 	// 3. Base PBR layer with broad macro colour modulation, graphic ink-seam punch, and optional oil-slick sheen contrast.
 	float macro_blend = smoothstep(0.28, 0.74, macro_a) * macro_color_mix;
 	float graphic_ink = has_detail_tex ? (1.0 - smoothstep(0.56, 0.86, detail_lum)) * detail_tex_strength : 0.0;
-	vec3 col = mix(base_albedo, secondary_albedo, macro_blend) * mix(vec3(1.0), detail_rgb, 0.95) * (1.0 - graphic_ink * 0.36);
+	vec3 pigment = use_prop_paint ? craft_vcolor.rgb * base_albedo : base_albedo;
+	vec3 col = mix(pigment, secondary_albedo, macro_blend) * mix(vec3(1.0), detail_rgb, 0.95) * (1.0 - graphic_ink * 0.36);
 	col *= 0.90 + macro_b * 0.20;
 	float rough = clamp(base_roughness + (0.5 - micro_height) * roughness_variation * 2.4 + graphic_ink * 0.14 + (macro_b - 0.5) * 0.12, 0.08, 0.98);
 	float metal = base_metallic;

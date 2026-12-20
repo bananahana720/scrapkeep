@@ -102,9 +102,8 @@ static func warm_views() -> Array[Node3D]:
 		out.append(chunk)
 	var std_common := _cached_piece_material("std:common", Palette.COPPER, 0.4, 0.60, 0.36)
 	var std_rare := _cached_piece_material("std:rare", Palette.COBALT, 1.4, 0.60, 0.36)
-	var glow_rare := _cached_piece_material("glow:rare", Palette.COBALT, 3.0, 0.54, 0.38)
 	var part_mesh := CraftedGear.part_mesh("stat", "stat")
-	for pmat: StandardMaterial3D in [std_common, std_rare, glow_rare]:
+	for pmat: StandardMaterial3D in [std_common, std_rare, _tag_material(Palette.ARC)]:
 		var crafted := MeshInstance3D.new()
 		crafted.mesh = part_mesh
 		crafted.material_override = pmat
@@ -440,6 +439,10 @@ static func _cached_piece_material(key: String, color: Color, glow: float, rough
 	return mat
 
 
+static func _tag_material(finish: Color) -> StandardMaterial3D:
+	return _cached_piece_material("tag:" + finish.to_html(), finish, 0.19, 0.44, 0.45)
+
+
 func _piece(part_id: String) -> Node3D:
 	var d: Resource = Parts.def(part_id)
 	var family: String = d.family if d != null else "stat"
@@ -461,10 +464,10 @@ func _piece(part_id: String) -> Node3D:
 	crafted.name = CRAFTED_NODE
 	crafted.mesh = CraftedGear.part_mesh(part_id, family)
 	crafted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var piece_mat := mat
-	if part_id not in ["cross_split", "spiral_wave", "chain_arc"] and family in ["class", "milestone"]:
-		piece_mat = _cached_piece_material("glow:" + rarity, color, 3.0, 0.54, 0.38)
-	crafted.material_override = piece_mat
+	var finish := Color.WHITE
+	if d != null and not d.tags.is_empty():
+		finish = TAG_COLORS.get(d.tags[0], Color.WHITE)
+	crafted.set_surface_override_material(0, _tag_material(finish))
 	root.add_child(crafted)
 	var foot := TierMark.foot(rarity, mat)
 	if foot != null:
@@ -499,7 +502,15 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	shape.name = "Own"
 	shape.mesh = _part_meshes[path]
 	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shape.material_override = mat
+	for i in shape.mesh.get_surface_count():
+		var base := shape.mesh.surface_get_material(i)
+		if shape.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+			if base == null or base is BaseMaterial3D:
+				var paint := base.duplicate() as BaseMaterial3D if base != null else StandardMaterial3D.new()
+				paint.vertex_color_use_as_albedo = true
+				shape.set_surface_override_material(i, paint)
+		elif base == null:
+			shape.set_surface_override_material(i, mat)
 	return shape
 
 

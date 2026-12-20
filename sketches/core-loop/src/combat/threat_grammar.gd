@@ -1596,6 +1596,12 @@ class Painter:
 		return warm_env(parent)
 
 	static func warm_env(parent: Node) -> Node3D:
+		var holder := mount_warm_env(parent)
+		if holder != null:
+			_free_after_frames(holder, 3)
+		return holder
+
+	static func mount_warm_env(parent: Node) -> Node3D:
 		if parent == null or not parent.is_inside_tree():
 			return null
 		var holder := Node3D.new()
@@ -1655,7 +1661,6 @@ class Painter:
 				si.mesh = tri_mesh
 				si.material_override = smat
 				holder.add_child(si)
-		_free_after_frames(holder, 3)
 		return holder
 
 	static func _cross(keys: Array, formats: Array) -> Array:
@@ -1892,39 +1897,48 @@ class Painter:
 			pool.submit_tris(info["key"], info["id"], packed, int(info["verts"]) / 3, kind, stripes, priority, soft, sort_off, cfg)
 			info["submitted"] = true
 
+	# Adjacent triangles and stacked warning layers share floor samples. Keep
+	# the original vertex order, including the last write to each coarse cell.
+	func _sample_heights(all: Array, layers: Array, cache: bool) -> PackedFloat64Array:
+		var indices := {}
+		var keys := PackedVector2Array()
+		var order := PackedInt32Array()
+		for layer in layers:
+			for mark in all:
+				if mark["layer"] != layer or mark["abs"]:
+					continue
+				var tris: PackedVector3Array = mark["tris"]
+				for v in tris:
+					var pt := Vector2(v.x, v.z)
+					if not indices.has(pt):
+						indices[pt] = keys.size()
+						keys.append(pt)
+					order.append(indices[pt])
+		var result := PackedFloat64Array()
+		if keys.is_empty():
+			return result
+		var heights: PackedFloat64Array = ground_many.call(keys)
+		if heights.size() != keys.size():
+			return result
+		result.resize(order.size())
+		for k in order.size():
+			var idx := order[k]
+			result[k] = heights[idx]
+			if cache:
+				var pt := keys[idx]
+				_exact_heights[pt] = heights[idx]
+				_coarse_heights[Vector2i(roundi(pt.x), roundi(pt.y))] = heights[idx]
+		return result
+
 	func _paint_batched(all: Array, layers: Array, is_motion: bool) -> void:
 		var pool = _ensure_pool(get_tree())
 		if pool == null:
 			return
 		var shown := visible and is_visible_in_tree()
-		var use_batch := false
 		var batch_ys := PackedFloat64Array()
 		if not flat_ground and not _ground_planar and ground_many.is_valid():
-			var key_count := 0
-			for layer in layers:
-				for m in all:
-					if m["layer"] == layer and not bool(m["abs"]):
-						key_count += (m["tris"] as PackedVector3Array).size()
-			if key_count > 0:
-				var keys := PackedVector2Array()
-				keys.resize(key_count)
-				var kw := 0
-				for layer in layers:
-					for m in all:
-						if m["layer"] == layer and not bool(m["abs"]):
-							var mtris: PackedVector3Array = m["tris"]
-							var mlen := mtris.size()
-							for k in mlen:
-								var v := mtris[k]
-								keys[kw + k] = Vector2(v.x, v.z)
-							kw += mlen
-				batch_ys = ground_many.call(keys)
-				use_batch = batch_ys.size() == key_count
-				if use_batch:
-					for k in key_count:
-						var pt := keys[k]
-						_exact_heights[pt] = batch_ys[k]
-						_coarse_heights[Vector2i(roundi(pt.x), roundi(pt.y))] = batch_ys[k]
+			batch_ys = _sample_heights(all, layers, true)
+		var use_batch := not batch_ys.is_empty()
 		var ground_checked := false
 		var has_ground := false
 		var y_read := 0
@@ -2133,29 +2147,10 @@ class Painter:
 			if driven_list.is_empty():
 				return
 			layers = driven_list
-		var use_batch := false
 		var batch_ys := PackedFloat64Array()
 		if not flat_ground and ground_many.is_valid():
-			var key_count := 0
-			for layer in layers:
-				for m in all:
-					if m["layer"] == layer and not bool(m["abs"]):
-						key_count += (m["tris"] as PackedVector3Array).size()
-			if key_count > 0:
-				var keys := PackedVector2Array()
-				keys.resize(key_count)
-				var kw := 0
-				for layer in layers:
-					for m in all:
-						if m["layer"] == layer and not bool(m["abs"]):
-							var mtris: PackedVector3Array = m["tris"]
-							var mlen := mtris.size()
-							for k in mlen:
-								var v := mtris[k]
-								keys[kw + k] = Vector2(v.x, v.z)
-							kw += mlen
-				batch_ys = ground_many.call(keys)
-				use_batch = batch_ys.size() == key_count
+			batch_ys = _sample_heights(all, layers, false)
+		var use_batch := not batch_ys.is_empty()
 		var heights := {}
 		var ground_checked := false
 		var has_ground := false

@@ -234,10 +234,23 @@ func _run(id: int, delta: float, height: Callable) -> bool:
 	return done
 
 
+# Godot measures visibility ranges from the AABB centre. Moving one prop must
+# expand the bounds without shifting the whole batch away from its far mesh.
+static func centred_bounds(bounds: AABB, pivot: Vector3) -> AABB:
+	var half := (bounds.end - pivot).abs().max((bounds.position - pivot).abs())
+	return AABB(pivot - half, half * 2.0)
+
+
 func _place(id: int, xf: Transform3D) -> void:
 	_props[id]["current"] = xf
 	for slot: Array in _props[id]["slots"]:
-		(slot[0] as MultiMesh).set_instance_transform(int(slot[1]), xf)
+		var batch: MultiMesh = slot[0]
+		batch.set_instance_transform(int(slot[1]), xf)
+		var bounds := batch.custom_aabb
+		if bounds.has_volume():
+			var moved := xf * batch.mesh.get_aabb()
+			if not bounds.encloses(moved):
+				batch.custom_aabb = centred_bounds(bounds.merge(moved), bounds.get_center())
 
 
 func current_of(id: int) -> Transform3D:

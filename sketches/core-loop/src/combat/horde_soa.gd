@@ -250,7 +250,13 @@ func remove_node(eb: EnemyBase) -> void:
 	if is_instance_valid(eb):
 		flush_clocks_to(i, eb)
 		eb.soa_unbind()
+	# Pool reuse can precede the next rerank after other enemies were freed.
 	var last := count - 1
+	while last > i and not is_instance_valid(nodes[last]):
+		_node_to_idx.erase(nodes[last])
+		_remap_index_list(_near_indices, last, last)
+		_remap_index_list(_mid_indices, last, last)
+		last -= 1
 	if i != last:
 		_move_slot(i, last)
 	count = last

@@ -140,6 +140,8 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 				bad_range.append(String(view.name) + " litter range")
 		elif view.visibility_range_begin != table[lod][0] or view.visibility_range_end != table[lod][1]:
 			bad_range.append(String(view.name) + " contract range")
+		if not litter and lod > 0 and (view.visibility_range_begin_margin <= 0.0 or view.visibility_range_begin + view.visibility_range_begin_margin != table[lod - 1][1] - view.visibility_range_begin_margin):
+			bad_range.append(String(view.name) + " handover")
 		if view.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF:
 			bad_range.append(String(view.name) + " fade")
 		var want_shadow := klass == ParkProps.HERO and lod == 0
@@ -176,6 +178,7 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 	var far_tris_ok := true
 	var far_views := 0
 	var covered_non_hero := 0
+	var worst_offset := 0.0
 	var total_non_hero := list.filter(func(i: Dictionary) -> bool: return not i["litter"] and i["class"] != ParkProps.HERO).size()
 	for holder in built.get_children():
 		if holder.name == "Litter":
@@ -194,8 +197,12 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 		for inst: Dictionary in members:
 			want_tris += int(kit["kinds"][inst["kind"]]["variants"][inst["v"]]["tris"][2])
 		if not far.is_empty():
+			var centre: Vector3 = far[0].position + far[0].custom_aabb.get_center()
+			for batch: MultiMeshInstance3D in holder.find_children("*", "MultiMeshInstance3D", false, false):
+				worst_offset = maxf(worst_offset, batch.multimesh.custom_aabb.get_center().distance_to(centre))
 			var arrays: Array = ((far[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)
 			far_tris_ok = far_tris_ok and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 == want_tris
+	_t.check("near and far views measure distance from the same point", worst_offset < 0.001, str(worst_offset))
 	_t.check("each chunk's props share one merged LOD2 view carrying every member and its LOD2 triangles",
 		far_ok and far_tris_ok and far_views > 0 and covered_non_hero == total_non_hero,
 		"%d far views, %d/%d non-hero members" % [far_views, covered_non_hero, total_non_hero])
@@ -263,6 +270,22 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	_t.check("planted: the imported mesh, its material ignoring COLOR_0, fails the colour check", not ParkProps.colour_errors(raw, "raw", view).is_empty())
 	ParkProps.style_view(view)
 	_t.eq("planted: style_view fixes it", ParkProps.colour_errors(raw, "styled", view), [])
+	var finish := view.material_override as ShaderMaterial
+	_t.check("prop paint uses vertex RGB without the mask channels", finish != null and finish.shader == ParkProps.WEATHERING
+		and finish.get_shader_parameter("use_prop_paint") and not finish.get_shader_parameter("use_vertex_masks"))
+	var second := MeshInstance3D.new()
+	ParkProps.style_view(second)
+	second.mesh = ArrayMesh.new()
+	ParkProps.style_view(second)
+	_t.check("unloaded and empty surfaces have no finish", second.material_override == null)
+	second.mesh = raw
+	ParkProps.style_view(second)
+	_t.check("matching paint shares the finish", second.material_override == finish)
+	second.free()
+	var unpainted := finish.duplicate() as ShaderMaterial
+	unpainted.set_shader_parameter("use_prop_paint", false)
+	view.material_override = unpainted
+	_t.check("planted: weathering without vertex paint fails", not ParkProps.colour_errors(raw, "off", view).is_empty())
 	var flag_off := StandardMaterial3D.new()
 	view.material_override = flag_off
 	_t.check("planted: a view whose material has vertex_color_use_as_albedo off fails", not ParkProps.colour_errors(raw, "off", view).is_empty())

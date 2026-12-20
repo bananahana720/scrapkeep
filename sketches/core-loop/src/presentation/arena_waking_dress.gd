@@ -103,7 +103,7 @@ const WALL_RADIUS := 60.0
 const WALL_SECTORS := 16
 const LIGHTS := {
 	"rim_pool": {"energy": 1.0, "range": 34.0, "radius": 28.0, "height": 6.0},
-	"lamp_pool": {"energy": 1.2, "range": 26.0},
+	"lamp_pool": {"energy": 2.15, "range": 26.0},
 	"reactor": {"energy": 3.1, "range": 52.0},
 	"core_key": {"energy": 2.9, "range": 58.0, "angle": 55.0},
 	"core_key_low": {"angle": 30.0},

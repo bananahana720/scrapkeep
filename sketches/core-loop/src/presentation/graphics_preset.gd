@@ -226,6 +226,8 @@ static func _update_lighting(world: Dictionary) -> void:
 
 
 static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Viewport) -> void:
+	if sun == null or sun.get_parent() == null:
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--preset=") and PRESETS.has(arg.trim_prefix("--preset=")):
 			current = arg.trim_prefix("--preset=")
