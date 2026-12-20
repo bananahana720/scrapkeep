@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createConnection } from "node:net";
 import { createInterface } from "node:readline";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hardenGamescopeLaunch } from "./dev-console.mjs";
@@ -36,9 +36,9 @@ export function options(argv) {
   if (selected.includes(undefined) || new Set(ids).size !== ids.length)
     throw new Error("Expected unique targets from " + targets.map((t) => t.id).join(", "));
   const passes = Number(v.passes ?? 3),
-    warmup_s = Number(v["warmup-s"] ?? 3),
+    warmup_s = Number(v["warmup-s"] ?? 4),
     sample_s = Number(v["sample-s"] ?? 5),
-    maxLoad = Number(v["max-load"] ?? 40);
+    maxLoad = Number(v["max-load"] ?? Math.min(40, os.cpus().length));
   if (
     !Number.isSafeInteger(passes) ||
     passes < 1 ||
@@ -64,6 +64,7 @@ export function launch(dir) {
     { ...process.env, HOME: path.join(dir, "home"), XDG_STATE_HOME: path.join(dir, "state") },
     dir,
   );
+  env.XDG_CACHE_HOME = path.resolve(dir, "../..", "shared-cache");
   return hardenGamescopeLaunch(
     {
       wrapper: "gamescope",
@@ -79,8 +80,15 @@ export function launch(dir) {
         "1920",
         "-h",
         "1080",
+        "-r",
+        "1000",
+        "--immediate-flips",
+        "--prefer-vk-device",
+        "10de:2704",
         "--",
         resolveGodotBinary(),
+        "--gpu-index",
+        "0",
         "--disable-vsync",
         "--audio-driver",
         "Dummy",
@@ -122,24 +130,38 @@ async function mpv(socketPath, request_id, command) {
   }
 }
 
-export async function withWallpaperPaused(socketPath, job) {
-  if (!existsSync(socketPath)) {
-    if (os.platform() === "linux" && socketPath.startsWith("/run/user/")) {
-      const running = execFileSync("ps", ["-u", String(process.getuid()), "-o", "comm="], {
-        encoding: "utf8",
-      });
-      if (/^mpvpaper(?:-live)?$/m.test(running))
-        throw new Error("Wallpaper running without control socket");
+function wallpaperRunning() {
+  if (os.platform() !== "linux") return false;
+  const running = execFileSync("ps", ["-u", String(process.getuid()), "-o", "comm="], {
+    encoding: "utf8",
+  });
+  return /^mpvpaper(?:-live)?$/m.test(running);
+}
+
+export async function withWallpaperPaused(socketPath, job, running = wallpaperRunning) {
+  const stopped = Symbol("stopped");
+  const restore = 3;
+  async function request(id, command) {
+    try {
+      return await mpv(socketPath, id, command);
+    } catch (error) {
+      const disconnected =
+        ["ENOENT", "ECONNREFUSED"].includes(error.code) ||
+        (id === restore && error.code === "EPIPE");
+      if (!disconnected || running()) throw error;
+      return stopped;
     }
-    return job("not_running");
   }
-  const prior = await mpv(socketPath, 1, ["get_property", "pause"]);
+
+  const prior = await request(1, ["get_property", "pause"]);
+  if (prior === stopped) return job("not_running");
   if (typeof prior !== "boolean") throw new Error("Invalid wallpaper pause state");
   try {
-    await mpv(socketPath, 2, ["set_property", "pause", true]);
-    return await job(true);
+    const pause = await request(2, ["set_property", "pause", true]);
+    return await job(pause === stopped ? "not_running" : true);
   } finally {
-    await mpv(socketPath, 3, ["set_property", "pause", prior]);
+    if ((await request(restore, ["set_property", "pause", prior])) === stopped)
+      console.warn("Wallpaper service stopped during capture. No pause state to restore.");
   }
 }
 
@@ -160,7 +182,9 @@ export function summarizeSample(sample, spec) {
   if (
     sample.id !== spec.id ||
     !sceneMatches(sample.scene, spec) ||
-    (spec.mobs && !(sample.combat_s > 0)) ||
+    (spec.mobs &&
+      (sample.enemy_nodes !== spec.mobs ||
+        !(sample.combat_s > 0 && sample.shots > 0 && sample.peak_bolts > 0))) ||
     sample.mobs !== (spec.mobs ?? 0) ||
     !(sample.drawn_frames > 0) ||
     sample.drawn_frames !== frames?.length ||
@@ -173,7 +197,7 @@ export function summarizeSample(sample, spec) {
     sample.profile !== "default" ||
     sample.preset !== "high" ||
     sample.max_fps !== 0 ||
-    sample.vsync !== 0 ||
+    ![0, 2].includes(sample.vsync) ||
     sample.size?.join("x") !== "1920x1080"
   )
     throw new Error("Wrong adapter, profile, preset, pacing or size: " + JSON.stringify(meta));
@@ -207,6 +231,8 @@ export function summarizeSample(sample, spec) {
     p99_draw_calls: pct(calls, 0.99),
     primitives: median(primitives),
     max_primitives: primitives.at(-1),
+    gpu_ms: median(column("gpu_ms")),
+    render_cpu_ms: median(column("render_cpu_ms")),
     physics_ms: median(physics),
     p99_physics_ms: pct(physics, 0.99),
   };
@@ -214,18 +240,27 @@ export function summarizeSample(sample, spec) {
 
 function aggregate(rows) {
   const stats = {};
-  for (const key of ["p50_ms", "p99_ms", "draw_calls", "primitives", "physics_ms"]) {
+  for (const key of [
+    "p50_ms",
+    "p99_ms",
+    "draw_calls",
+    "primitives",
+    "physics_ms",
+    "gpu_ms",
+    "render_cpu_ms",
+    "max_ms",
+    "over_33_ms",
+  ]) {
     const values = rows.map((r) => r[key]).sort((a, b) => a - b);
     stats[key] = { median: median(values), min: values[0], max: values.at(-1) };
   }
-  const limiter =
-    stats.primitives.median > 400000
-      ? "geometry_primitives"
-      : stats.draw_calls.median > 700
-        ? "draw_call_submission"
-        : stats.physics_ms.median > 4
-          ? "physics_step"
-          : "shader_fill_or_gpu";
+  const gpu = stats.gpu_ms.median;
+  const render = stats.render_cpu_ms.median;
+  let limiter;
+  if (stats.physics_ms.median > Math.max(gpu, render)) limiter = "physics_step";
+  else if (render > gpu)
+    limiter = stats.draw_calls.median > 700 ? "draw_call_submission" : "render_cpu";
+  else limiter = stats.primitives.median > 400000 ? "geometry_primitives" : "shader_fill_or_gpu";
   return {
     ...stats,
     limiter,
@@ -261,17 +296,32 @@ export function markdown({ passes, summary, wallpaper_paused }) {
     "",
     `${passes.length} interleaved passes · 1920×1080 · default profile · high preset · wallpaper paused ${wallpaper_paused}`,
     "",
-    "Median [min–max] across passes. Bands use median p99. Limiters are counter-based guesses. Physics is the latest Godot monitor reading.",
+    "Median [min–max] across passes. Bands use median p99. The longest median timing suggests the limiter. Draw calls and primitives refine the estimate. Physics uses the monitor on frames without a fixed step.",
     "",
-    "| Target | p50 ms | p99 ms | Draw calls | Primitives | Physics ms | ≤16.7 ms | ≤12.5 ms | Likely limiter |",
-    "|---|---:|---:|---:|---:|---:|---|---|---|",
+    "One-minute load average before → after",
+    ...passes.map(
+      ({ pass, before, after }) => `- Pass ${pass} · ${before.loadavg[0]} → ${after.loadavg[0]}`,
+    ),
+    "",
+    "| Target | p50 ms | p99 ms | Draw calls | Primitives | Physics ms | GPU ms | Render CPU ms | Max ms | >33 ms | ≤16.7 ms | ≤12.5 ms | Likely limiter |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
   ];
   for (const [id, r] of Object.entries(summary)) {
     rows.push(
       "| " +
         [
           id,
-          ...[r.p50_ms, r.p99_ms, r.draw_calls, r.primitives, r.physics_ms].map(value),
+          ...[
+            r.p50_ms,
+            r.p99_ms,
+            r.draw_calls,
+            r.primitives,
+            r.physics_ms,
+            r.gpu_ms,
+            r.render_cpu_ms,
+            r.max_ms,
+            r.over_33_ms,
+          ].map(value),
           band(r.ceiling_ok),
           band(r.geometry_ok),
           r.limiter,
@@ -284,6 +334,14 @@ export function markdown({ passes, summary, wallpaper_paused }) {
 
 const lockPath = "/tmp/scrapkeep-gpu-perf.lock";
 
+function stopGroup(child, signal) {
+  try {
+    process.kill(-child.pid, signal);
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
 export async function withLock(signal, job, file = lockPath) {
   signal.throwIfAborted();
   const lock = spawn(
@@ -292,7 +350,7 @@ export async function withLock(signal, job, file = lockPath) {
     { detached: true, stdio: ["pipe", "pipe", "inherit"] },
   );
   const closed = once(lock, "close");
-  const abort = () => lock.kill("SIGTERM");
+  const abort = () => stopGroup(lock, "SIGTERM");
   signal.addEventListener("abort", abort);
   try {
     const acquired = await Promise.race([once(lock.stdout, "data"), closed.then(() => null)]);
@@ -310,7 +368,8 @@ export async function withLock(signal, job, file = lockPath) {
 async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir);
-  for (const key of ["home", "config", "state", "cache", "data"])
+  mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
+  for (const key of ["home", "config", "state", "data"])
     mkdirSync(path.join(dir, key), { recursive: true });
   writeJsonAtomic(path.join(dir, "target.json"), spec);
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -323,13 +382,7 @@ async function capture(dir, spec, signal) {
     signal,
     AbortSignal.timeout(Math.ceil((180 + spec.sample_s + spec.warmup_s) * 1000)),
   ]);
-  const stop = () => {
-    try {
-      process.kill(-child.pid, "SIGKILL");
-    } catch (error) {
-      if (error.code !== "ESRCH") throw error;
-    }
-  };
+  const stop = () => stopGroup(child, "SIGKILL");
   deadline.addEventListener("abort", stop);
   try {
     const [code] = await once(child, "close");

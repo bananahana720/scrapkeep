@@ -1,10 +1,15 @@
 extends SceneTree
 
+const CampHub := preload("res://src/world/camp_hub.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Parts := preload("res://src/build/parts.gd")
 const Game := preload("res://src/game.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
+# Horizontal and vertical offsets from the approach to clear the pier and crater rim.
+const OVERLOOK_OFFSETS := {"park_flume": Vector2(250, 50), "park_sinkhole": Vector2(60, 200)}
 const PACK_ORDER := ["grounded", "strung", "netted", "rebound", "reeled", "wobble", "flung", "cupped"]
 
 var game
@@ -19,6 +24,15 @@ var first := 0
 var last := 0
 var drawn := 0
 var sim_start := 0.0
+var anchor: Vector3
+var focus: Vector3
+var coverage := {}
+var fire_clock := 0.0
+var shots := 0
+var peak_bolts := 0
+var physics_start := 0
+var physics_usec := 0
+var vp: RID
 
 
 func _initialize() -> void:
@@ -30,6 +44,16 @@ func _initialize() -> void:
 
 
 func _setup() -> void:
+	root.size = Vector2i(1920, 1080)
+	root.content_scale_size = root.size
+	Engine.max_fps = 0
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		if OS.has_environment("GAMESCOPE_WAYLAND_DISPLAY") and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+		vp = root.get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+	process_frame.connect(_physics_end)
 	seed(1)
 	game = Game.new()
 	root.add_child(game)
@@ -37,8 +61,7 @@ func _setup() -> void:
 	game.run_menu_modules()
 	if spec.id == "camp":
 		game.screens.toggle_camp()
-		var spawn: Vector3 = game.camp_hub.spawn_position()
-		_look(spawn + Vector3(0, 6, 6), spawn + Vector3.FORWARD * 12)
+		_look(CampHub.HUB_ORIGIN + Vector3(26, 16, 44), CampHub.HUB_ORIGIN + Vector3(-12, 5, -24))
 	else:
 		game.ctx.rng.seed = 1
 		game.run.run_seed_override = 1
@@ -46,6 +69,8 @@ func _setup() -> void:
 		game.flow.choose_class(0)
 		if stage != 1:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
+		if spec.has("packs"):
+			game.world.director.paused = true
 		var tree = game.player.tree
 		while tree != null and tree.pending():
 			var choices: Array = tree.offered(tree.class_id, tree.path().size() + 1)
@@ -60,8 +85,13 @@ func _setup() -> void:
 		if spec.has("boss"):
 			game.flow.enter_boss(Vector3.ZERO)
 			var boss = game.ctx.boss
-			var center: Vector3 = boss.arena.global_position if spec.boss == "brindle" else boss.pad.global_position
-			_look(game.player.shown_position() + Vector3.UP * 7, center + Vector3.UP * 3)
+			if spec.boss == "brindle":
+				_look(game.player.shown_position() + Vector3.UP * 7, boss.arena.global_position + Vector3.UP * 3)
+			else:
+				var center: Vector3 = boss.pad.global_position
+				center.y = boss.ground_height_at(center)
+				var target: Vector3 = boss.warden.global_position + Vector3.UP * 2.5 if is_instance_valid(boss.warden) else center + Vector3.UP * 3
+				_look(center + Vector3(12, 22, 31), target)
 		elif spec.id == "meteor_crater":
 			game.events.stage_content_cleared.emit("lap")
 			var lap := VictoryLap.new()
@@ -74,29 +104,34 @@ func _setup() -> void:
 			game.flow.start_lap()
 			_look(lap.entry_point() + Vector3.UP * 24, lap.centre() + Vector3.DOWN * 30)
 		else:
+			if spec.has("packs"):
+				await physics_frame
+				await process_frame
 			_park_view(terrain)
-	game.player.set_frozen(true)
+	game.player.set_frozen(slots.is_empty())
 	await physics_frame
 	await process_frame
-	if not _active():
+	if not _check_view() or not _active():
 		_fail("scene setup failed")
 		return
 	if DisplayServer.get_name() == "headless":
 		# The dummy renderer can verify setup but must never produce a timing receipt.
-		sim_start = game.combat.sim_clock()
-		for tick in (720 if not slots.is_empty() else 90):
+		_begin_combat_sample()
+		for tick in (900 if not slots.is_empty() else 90):
 			await physics_frame
+		await process_frame
 		if not _still_active():
 			_fail("scene did not stay active")
 			return
-		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " mobs=", LoadSlot.living(slots), " view=", view.global_transform)
+		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
 		quit()
 		return
 	warm_until = Time.get_ticks_usec() + ceili(spec.warmup_s * 1000000.0)
 	RenderingServer.frame_post_draw.connect(_sample)
 
 
-func _look(eye: Vector3, focus: Vector3) -> void:
+func _look(eye: Vector3, target: Vector3) -> void:
+	focus = target
 	view = Camera3D.new()
 	view.far = game.camera.cam.far
 	view.fov = game.camera.cam.fov
@@ -112,39 +147,155 @@ func _park_view(terrain) -> void:
 	var back := Vector3(spawn.x - beacon.x, 0, spawn.z - beacon.z).normalized()
 	if spec.has("packs"):
 		var ball := _ground(beacon + back * 22)
+		anchor = ball
 		game.player.reset_to(ball)
+		var source := Intent.Scripted.new()
+		source.hold = {"fire_held": true, "move": Vector2(0.25, 0.25)}
+		game.player.source = source
+		game.events.shot_fired.connect(func(_weapon, _from, _to): shots += 1)
+		var pool := Parts.offer_pool(game.run.class_id(), ["common", "uncommon", "rare", "rare_plus"])
+		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, stage + 1):
+			if id in pool:
+				game.run.add_part(id, "stress")
 		_look(ball + back * 32 + Vector3.UP * 31, ball)
+		var residents := get_nodes_in_group("enemy")
+		# Count the stage's Warden and authored encounters toward the same body budget.
 		for i in int(spec.packs):
 			var pack: Dictionary = Director.PACKS[PACK_ORDER[i % PACK_ORDER.size()]]
-			var kinds := [pack.controller, pack.punisher, "chaser", "swarm_remnant" if i % 2 else "chaser"]
+			var kinds := [pack.controller, pack.punisher, "chaser", "chaser"]
 			var ring := floori(i / 12.0)
 			var angle := TAU * (i % 12) / mini(12, int(spec.packs) - ring * 12) + ring * 0.25
 			var offset := Vector3(cos(angle), 0, sin(angle)) * (15 + 7 * ring)
 			for k in kinds.size():
 				var at := offset + Vector3.RIGHT * (k - 1.5) * 2.2
-				var enemy = game.ctx.spawner.spawn_enemy(kinds[k], _ground(ball + at))
-				slots.append(LoadSlot.new(enemy, kinds[k], at))
+				var enemy: Node3D
+				var kind: String = kinds[k]
+				if not residents.is_empty():
+					enemy = residents.pop_back()
+					kind = game.combat.spawn_kind_of(enemy)
+				else:
+					enemy = game.ctx.spawner.spawn_enemy(kind, _ground(ball + at))
+				slots.append(LoadSlot.new(enemy, kind, at))
 	else:
-		var approach := _ground(beacon + back * 210)
+		var approach := _ground(spawn.lerp(beacon, 0.5))
 		game.player.reset_to(approach)
-		var eye := approach + Vector3.UP * 45
-		eye.y = maxf(eye.y, beacon.y + 65)
-		var focus := beacon.lerp(mark, 0.35)
-		focus.y = minf(focus.y, beacon.y + 25.0)
-		_look(eye, focus)
+		var eye := approach + back * 50
+		eye.y = maxf(_ground(eye).y, beacon.y) + 85
+		var offset: Vector2 = OVERLOOK_OFFSETS.get(spec.map, Vector2.ZERO)
+		var vista := beacon.lerp(mark, 0.35)
+		eye += (vista - eye).cross(Vector3.UP).normalized() * offset.x + Vector3.UP * offset.y
+		_look(eye, eye.lerp(vista, 0.85))
+
+
+func _ray(target: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(view.global_position, target, 1)
+	return view.get_world_3d().direct_space_state.intersect_ray(query)
+
+
+func _check_view() -> bool:
+	var points: Array[Vector3] = []
+	if spec.id == "camp":
+		for piece in game.camp_hub.root.get_children():
+			if piece is Node3D and (piece.name.begins_with("camp_") or piece.name.begins_with("Prop_")):
+				points.append(piece.global_position)
+		_count_props(points)
+		return coverage.props_in_frustum >= 20
+	var park := spec.has("map") and slots.is_empty()
+	var arena: bool = spec.get("boss") in ["waking", "mind"]
+	if not park and not arena:
+		return true
+	var ground := _ray(view.global_position + Vector3.DOWN * 1000)
+	coverage.focus_los = _ray(focus).is_empty()
+	coverage.focus_y = focus.y
+	if ground.is_empty() or not coverage.focus_los:
+		return false
+	coverage.ground_y = ground.position.y
+	if arena:
+		var boss = game.ctx.boss
+		coverage.floor_y = boss.ground_height_at(focus)
+		var body: Vector3 = boss.warden.global_position if is_instance_valid(boss.warden) else focus
+		coverage.boss_in_frustum = view.is_position_in_frustum(body)
+		coverage.boss_los = _ray(body).is_empty()
+		return coverage.boss_in_frustum and coverage.boss_los and focus.y > coverage.floor_y
+
+	for inst in game.presentation.park_props.instances:
+		points.append(inst.pos)
+	_count_props(points)
+	var beacon: Vector3 = game.ctx.terrain.beacon_point(stage)
+	var mark: Vector3 = game.ctx.terrain.landmark_point(stage)
+	coverage.landmark_in_frustum = view.is_position_in_frustum(mark)
+	coverage.beacon_in_frustum = view.is_position_in_frustum(beacon)
+	var hit := _ray(beacon + Vector3.UP * 2)
+	coverage.beacon_center_los = hit.is_empty()
+	coverage.beacon_los = hit.is_empty()
+	# A landmark can enclose the beacon center. Check the playable ring on its near side.
+	if not hit.is_empty() and hit.collider.get_parent().has_meta("landmark_kind"):
+		var toward := view.global_position - beacon
+		toward.y = 0
+		var ring := _ground(beacon + toward.normalized() * game.flow.beacon.radius * 0.5)
+		coverage.beacon_los = view.is_position_in_frustum(ring) and _ray(ring).is_empty()
+	return coverage.beacon_los and coverage.landmark_in_frustum and coverage.beacon_in_frustum \
+			and coverage.props_total > 0 and coverage.props_in_frustum * 4 >= coverage.props_total
+
+
+func _count_props(points: Array[Vector3]) -> void:
+	coverage.props_total = points.size()
+	coverage.props_in_frustum = points.filter(view.is_position_in_frustum).size()
+
+
+func _begin_combat_sample() -> void:
+	sim_start = game.combat.sim_clock()
+	shots = 0
+	peak_bolts = 0
+
+
+func _workload() -> Dictionary:
+	var data := coverage.duplicate()
+	data.merge({"mobs": LoadSlot.living(slots), "enemy_nodes": get_node_count_in_group("enemy"),
+		"combat_s": game.combat.sim_clock() - sim_start, "shots": shots, "peak_bolts": peak_bolts,
+		"active_bolts": game.combat.live_projectiles()})
+	return data
 
 
 func _ground(at: Vector3) -> Vector3:
 	return game.ctx.terrain.drop_point(at.x, at.z, 2.4)
 
 
-func _physics_process(_delta: float) -> bool:
+func _physics_process(delta: float) -> bool:
+	if physics_start == 0:
+		physics_start = Time.get_ticks_usec()
 	if view != null:
 		game.run.hp = game.run.max_hp
+		if slots.is_empty():
+			return false
+		fire_clock -= delta
+		if fire_clock <= 0.0:
+			game.player.source.press = {"fire_pressed": true}
+			fire_clock += 0.2
+		game.player.source.hold.fire_held = fire_clock > 0.05
+		game.player.grant_immunity(delta * 2)
+		if is_instance_valid(game.flow.warden):
+			game.flow.warden.hp = game.flow.warden.max_hp
+		peak_bolts = maxi(peak_bolts, game.combat.live_projectiles())
 		var ball: Vector3 = game.player.shown_position()
-		for slot in slots:
-			slot.maintain(ball, game.ctx.spawner, _ground)
+		if ball.distance_to(anchor) > 6.0:
+			game.player.reset_to(anchor)
+			ball = anchor
+		var nearest: Node3D = game.combat.nearest_enemy(ball, 40.0)
+		if nearest != null:
+			game.camera.snap(nearest.global_position - ball)
 	return false
+
+
+# The interval from the first fixed step to idle includes all Jolt steps this frame.
+func _physics_end() -> void:
+	if physics_start != 0:
+		if not slots.is_empty():
+			var ball: Vector3 = game.player.shown_position()
+			for slot in slots:
+				slot.maintain(ball, game.ctx.spawner, _ground)
+		physics_usec += Time.get_ticks_usec() - physics_start
+		physics_start = 0
 
 
 func _active() -> bool:
@@ -161,15 +312,18 @@ func _active() -> bool:
 		return game.flow.boss_active and game.ctx.boss.active() and row.kind == spec.boss and game.ctx.boss.get_script().resource_path == row.script
 	var props = game.presentation.park_props
 	return game.flow.state_name() in ["stage", "beacon"] and props.is_built() and props.is_visible_in_tree() \
-			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0))
+			and props.map_id == spec.map and LoadSlot.living(slots) == int(spec.get("mobs", 0)) \
+			and (slots.is_empty() or get_node_count_in_group("enemy") == int(spec.mobs))
 
 
 func _still_active() -> bool:
-	return _active() and (slots.is_empty() or (game.combat.horde_active() and game.combat.sim_clock() > sim_start))
+	return _active() and (slots.is_empty() or (game.combat.horde_active() and game.combat.sim_clock() > sim_start and shots > 0 and peak_bolts > 0))
 
 
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
+	var elapsed := physics_usec
+	physics_usec = 0
 	if now < warm_until:
 		return
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -177,14 +331,16 @@ func _sample() -> void:
 		if Engine.get_frames_drawn() <= 0 or calls <= 0 or not _active():
 			_fail("no drawn scene after warmup")
 			return
-		sim_start = game.combat.sim_clock()
+		_begin_combat_sample()
 		first = now
 		last = now
 		drawn = Engine.get_frames_drawn()
 		return
 	frames.append({"frametime_ms": (now - last) / 1000.0, "draw_calls": calls,
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
-		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0})
+		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
+		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+		"physics_ms": elapsed / 1000.0 if elapsed > 0 else Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
@@ -196,18 +352,22 @@ func _sample() -> void:
 	if file == null:
 		_fail("cannot write " + output)
 		return
-	file.store_string(JSON.stringify({"id": spec.id, "drawn_frames": Engine.get_frames_drawn() - drawn,
+	var receipt := {"id": spec.id, "drawn_frames": Engine.get_frames_drawn() - drawn,
 		"adapter": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"engine": Engine.get_version_info().string, "vsync": DisplayServer.window_get_vsync_mode(),
 		"max_fps": Engine.max_fps, "size": [root.size.x, root.size.y], "profile": game.tuning.option("profile"),
-		"preset": Preset.current, "scene": game.flow.state_name(), "mobs": LoadSlot.living(slots),
-		"view": str(view.global_transform), "combat_s": game.combat.sim_clock() - sim_start, "frames": frames}))
+		"preset": Preset.current, "scene": game.flow.state_name(),
+		"view": str(view.global_transform), "frames": frames}
+	receipt.merge(_workload())
+	file.store_string(JSON.stringify(receipt))
 	file.close()
 	quit()
 
 
 func _fail(reason: String) -> void:
 	var props = game.presentation.park_props
+	if view != null:
+		print("workload ", _workload())
 	print("probe state ", game.flow.state_name(), " stage=", game.run.stage, " paused=", paused,
 		" camera=", root.get_camera_3d(), " expected=", view, " preset=", Preset.current, " map=", props.map_id,
 		" built=", props.is_built(), " visible=", props.is_visible_in_tree(), " mobs=", LoadSlot.living(slots))

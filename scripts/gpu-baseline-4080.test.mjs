@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -103,6 +103,39 @@ test("wallpaper service stopping mid-job preserves the receipt", () =>
       if (server.listening) server.close();
     }
   }));
+
+test(
+  "stale wallpaper sockets are safe only when the process is gone",
+  { skip: process.platform !== "linux" },
+  () =>
+    temporary(async (dir) => {
+      const socket = path.join(dir, "wallpaper.sock");
+      const stale = socket + ".stale";
+      const server = createServer();
+      server.listen(socket);
+      await once(server, "listening");
+      renameSync(socket, stale);
+      const closed = once(server, "close");
+      server.close();
+      await closed;
+      assert.equal(
+        await withWallpaperPaused(
+          stale,
+          (state) => state,
+          () => false,
+        ),
+        "not_running",
+      );
+      await assert.rejects(
+        withWallpaperPaused(
+          stale,
+          () => assert.fail(),
+          () => true,
+        ),
+        { code: "ECONNREFUSED" },
+      );
+    }),
+);
 
 test("absent wallpaper and load guard", async () => {
   assert.equal(
@@ -345,4 +378,25 @@ test("mailbox is uncapped and horde receipts need live enemies and weapon activi
   assert.equal(summarizeSample(data, spec).vsync, 2);
   for (const fault of [{ enemy_nodes: 98 }, { combat_s: 0 }, { shots: 0 }, { peak_bolts: 0 }])
     assert.throws(() => summarizeSample({ ...data, ...fault }, spec));
+});
+
+test("the longest measured stage drives limiter estimates", async () => {
+  const config = options(["--only", "camp", "--passes", "1", "--sample-s", "0.5"]);
+  for (const [metrics, expected] of [
+    [{ physics_ms: 8, primitives: 500000 }, "physics_step"],
+    [{ gpu_ms: 9, primitives: 500000 }, "geometry_primitives"],
+    [{ gpu_ms: 9 }, "shader_fill_or_gpu"],
+    [{ render_cpu_ms: 8, draw_calls: 200 }, "render_cpu"],
+  ]) {
+    const result = await measure(
+      config,
+      (spec) => {
+        const data = sample(spec);
+        for (const row of data.frames) Object.assign(row, metrics);
+        return data;
+      },
+      () => ({ loadavg: [1] }),
+    );
+    assert.equal(result.summary.camp.limiter, expected);
+  }
 });
