@@ -188,6 +188,7 @@ test("isolated, uncapped gamescope with only a probe input after --", () => {
   assert.equal(env.XDG_CACHE_HOME, "/tmp/example/shared-cache");
   assert.equal(launch("/tmp/example/2/park_dam").env.XDG_CACHE_HOME, env.XDG_CACHE_HOME);
   assert.equal(command, "gamescope");
+  assert.equal(env.DISABLE_GAMESCOPE_WSI, "1");
   assert.deepEqual(args.slice(0, 6), ["--backend", "headless", "-W", "1920", "-H", "1080"]);
   const separator = args.indexOf("--");
   assert.deepEqual(args.slice(separator - 5, separator), [

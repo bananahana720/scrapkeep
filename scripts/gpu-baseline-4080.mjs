@@ -64,6 +64,7 @@ export function launch(dir) {
     { ...process.env, HOME: path.join(dir, "home"), XDG_STATE_HOME: path.join(dir, "state") },
     dir,
   );
+  env.DISABLE_GAMESCOPE_WSI = "1";
   env.XDG_CACHE_HOME = path.resolve(dir, "../..", "shared-cache");
   return hardenGamescopeLaunch(
     {
