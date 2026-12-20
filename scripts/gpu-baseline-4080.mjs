@@ -9,6 +9,7 @@ import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import { gitMetadata } from "./lib/git.mjs";
 
 const local = path.join(REPO_ROOT, "artifacts/local/gpu-baseline-4080");
 const parks = ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"];
@@ -423,6 +424,7 @@ async function main(config) {
     await withLock(signal, async () => {
       guardLoad(config.maxLoad);
       mkdirSync(local, { recursive: true });
+      const revision = gitMetadata();
       const raw = mkdtempSync(path.join(local, "run-"));
       const socket = "/run/user/" + process.getuid() + "/omarchy-live-bg.sock";
       const result = await withWallpaperPaused(socket, async (wallpaper_paused) => {
@@ -430,7 +432,7 @@ async function main(config) {
           console.log(`Pass ${pass}/${config.passes} ${spec.id}`);
           return capture(path.join(raw, String(pass), spec.id), spec, signal);
         });
-        return { ...data, raw, config, wallpaper_paused };
+        return { ...revision, ...data, raw, config, wallpaper_paused };
       });
       signal.throwIfAborted();
       writeBaseline(config.out, result);

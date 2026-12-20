@@ -38,3 +38,10 @@ export function gitLines(args, options = {}) {
     .map((line) => line.trim())
     .filter(Boolean);
 }
+
+export function gitMetadata(cwd = REPO_ROOT) {
+  return {
+    git_sha: gitExec(["rev-parse", "HEAD"], { cwd }),
+    git_dirty: Boolean(gitExec(["status", "--porcelain"], { cwd })),
+  };
+}

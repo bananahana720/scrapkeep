@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { godotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { gitMetadata } from "./lib/git.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..");
@@ -798,6 +799,7 @@ export function renderMarkdown(report) {
 export async function runGate(opts) {
   const started = Date.now();
   ensureProjectImported(opts.project);
+  const revision = gitMetadata(opts.project);
   const godot = requireGodotBinary();
   const targetSections = opts.only ? [opts.only] : SECTIONS;
 
@@ -830,6 +832,7 @@ export async function runGate(opts) {
   validateProbeSections(sections, targetSections);
 
   const report = {
+    ...revision,
     schema: 1,
     profile: "default",
     generated_at: new Date().toISOString(),

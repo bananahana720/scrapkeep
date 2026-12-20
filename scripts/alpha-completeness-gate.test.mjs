@@ -383,6 +383,8 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
       }),
     ]);
 
+    assert.match(cleanMoss.git_sha, /^[a-f0-9]{40}$/);
+    assert.equal(typeof cleanMoss.git_dirty, "boolean");
     assert.equal(cleanMoss.summary.moss.passing, true);
     assert.equal(plantedMoss.summary.moss.hybrid_economy_wired, false);
     assert.equal(cleanMoss.summary.moss.all_preserved, true);
