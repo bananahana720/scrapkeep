@@ -2369,20 +2369,21 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 	var muzzle := ball + forward * MUZZLE
 	if sprung:
 		effects.ring(muzzle, 1.5, Palette.VERDIGRIS)
+	var layout_pat: Resource = p
 	if source == "weapon":
-		if _has_micro_mutation("loose_trigger") and p.window_s == Vector2.ZERO:
-			var prev_bolts := clampi(int(p.count) + spark_count - 1, 1, Pattern.MAX_VOLLEY)
-			var next_bolts := clampi(int(p.count) + spark_count, 1, Pattern.MAX_VOLLEY)
+		var loose_trigger: bool = _has_micro_mutation("loose_trigger") and p.window_s == Vector2.ZERO
+		if spark_count > 1 or loose_trigger:
+			layout_pat = p.copy()
+			layout_pat.count = clampi(int(p.count) + spark_count - 1, 1, Pattern.MAX_VOLLEY)
+			layout_pat.spread_deg = maxf(float(layout_pat.spread_deg), 6.0)
+		if loose_trigger:
+			var prev_bolts: int = layout_pat.volley_size()
+			layout_pat.count = mini(int(layout_pat.count) + 1, Pattern.MAX_VOLLEY)
+			var next_bolts: int = layout_pat.volley_size()
 			damage *= (float(prev_bolts) * 1.2) / float(next_bolts)
-			spark_count += 1
-			_note_micro("loose_trigger", {"weapon": weapon, "sparks": spark_count})
+			_note_micro("loose_trigger", {"weapon": weapon, "sparks": spark_count + 1})
 		if _has_micro_mutation("long_barrel") or _has_micro_mutation("horizon_optic"):
 			_range_ping(ball, forward, reach, damage)
-	var layout_pat: Resource = p
-	if source == "weapon" and spark_count > 1:
-		layout_pat = p.copy()
-		layout_pat.count = clampi(int(layout_pat.count) + spark_count - 1, 1, Pattern.MAX_VOLLEY)
-		layout_pat.spread_deg = maxf(float(layout_pat.spread_deg), 6.0)
 	var layout: Array = layout_pat.layout(forward, volleys)
 	var shot: int = _shot_bits() if source == "weapon" else 0
 	var ricochet_carve: bool = source == "weapon" and ctx.player.state.carving and _has_cross_synergy("ricochet_canyon")

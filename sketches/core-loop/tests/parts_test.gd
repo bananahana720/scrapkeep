@@ -214,13 +214,14 @@ func _check_dash_vane() -> void:
 	shell_hit.free()
 
 
-func _forked_lead_damage(parts: Array, count: int) -> float:
+func _forked_lead_damage(parts: Array, count: int, arms: int, expected_bolts: int) -> float:
 	_set_parts(parts)
-	_combat.pattern_of(Weapons.FORKED_LEAD).count = count
+	var pat: Resource = _combat.pattern_of(Weapons.FORKED_LEAD)
+	pat.count = count
+	pat.arms = arms
 	_combat.bolts.clear()
 	_combat._fire(Weapons.FORKED_LEAD)
-	if parts.is_empty():
-		_t.eq("Forked Lead fires %d bolts" % count, _combat.bolts.live(), count)
+	_t.eq("Forked Lead count=%d arms=%d parts=%s" % [count, arms, parts], _combat.bolts.live(), expected_bolts)
 	var total := 0.0
 	for bolt in _combat.bolts._bolts:
 		total += float(bolt["damage"])
@@ -229,10 +230,17 @@ func _forked_lead_damage(parts: Array, count: int) -> float:
 
 
 func _check_loose_trigger() -> void:
-	for count in [1, 2, 4, Pattern.MAX_VOLLEY]:
-		var base := _forked_lead_damage([], count)
-		var boosted := _forked_lead_damage(["loose_trigger"], count)
-		_t.near("Loose Trigger adds 20%% to Forked Lead with %d bolts" % count, boosted, base * 1.2)
+	for row in [
+		{"count": 1, "arms": 1, "before": 1, "after": 2},
+		{"count": 2, "arms": 1, "before": 2, "after": 3},
+		{"count": 4, "arms": 1, "before": 4, "after": 5},
+		{"count": 16, "arms": 1, "before": 16, "after": 16},
+		{"count": 2, "arms": 2, "before": 5, "after": 7},
+		{"count": 4, "arms": 4, "before": 16, "after": 16},
+	]:
+		var base := _forked_lead_damage([], row.count, row.arms, row.before)
+		var boosted := _forked_lead_damage(["loose_trigger"], row.count, row.arms, row.after)
+		_t.near("Loose Trigger adds 20%% with count=%d arms=%d" % [row.count, row.arms], boosted, base * 1.2)
 
 	# Pure math check for +25% window extension.
 	var base_w := Vector2(0.40, 0.60)
