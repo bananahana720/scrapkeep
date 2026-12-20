@@ -7,6 +7,7 @@ const GLASS := preload("res://assets/shaders/roll_glass.gdshader")
 
 const STAMPS := ["ring", "chevron", "burst", "cross", "square", "lane", "wave"]
 
+var coat := ShaderMaterial.new()
 var _strength := 0.0
 var _pilot: Resource
 var _coat := Color.TRANSPARENT
@@ -17,15 +18,9 @@ var _trim := Vector4.ZERO
 
 func _init() -> void:
 	name = "RollGlass"
-	var shell := SphereMesh.new()
-	shell.radius = Tuning.RADIUS
-	shell.height = shell.radius * 2.0
-	shell.radial_segments = 48
-	shell.rings = 24
-	var coat := ShaderMaterial.new()
+	mesh = preload("res://src/movement/rolling_shell.gd").mesh(Tuning.RADIUS)
 	coat.shader = GLASS
-	shell.material = coat
-	mesh = shell
+	mesh.surface_set_material(0, coat)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -45,12 +40,12 @@ func show_speed(speed: float, reduced: bool, roll: RollResponse = null, pilot: R
 		return
 	if _pilot != pilot:
 		_pilot = pilot
-		mesh.material.set_shader_parameter("stamp", STAMPS.find(pilot.shape) if pilot != null else -1)
-		mesh.material.set_shader_parameter("pilot_ink", pilot.color if pilot != null else Color.WHITE)
+		coat.set_shader_parameter("stamp", STAMPS.find(pilot.shape) if pilot != null else -1)
+		coat.set_shader_parameter("pilot_ink", pilot.color if pilot != null else Color.WHITE)
 	var enamel := roll.enamel()
 	if _coat != enamel:
 		_coat = enamel
-		mesh.material.set_shader_parameter("enamel", _coat)
+		coat.set_shader_parameter("enamel", _coat)
 	var airflow := Vector4(FlashGuard.info(roll.wind), roll.wind_phase, FlashGuard.info(roll.compression), roll.drift)
 	if _airflow != airflow:
 		_airflow = airflow

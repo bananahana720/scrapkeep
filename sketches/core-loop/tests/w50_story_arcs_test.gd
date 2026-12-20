@@ -93,7 +93,7 @@ func _test_schema_and_rule8() -> void:
 	_t.eq("P1 PilotStory.validate clean", issues, [])
 	_t.eq("P1 8 casts", PilotStory.CAST_ORDER.size(), 8)
 	_t.eq("P1 40 chapters", PilotStory.CHAPTERS.size(), 40)
-	_t.eq("P1 15 pilot pairs", PilotStory.pair_ids().size(), 15)
+	_t.eq("P1 21 pilot pairs", PilotStory.pair_ids().size(), 21)
 	_t.eq("P1 6 Patch trail nodes", PilotStory.PATCH_TRAIL.size(), 6)
 	_t.eq("P1 7 Foreman habit axes", PilotStory.FOREMAN_AXES.size(), 7)
 	var targets := _all_valid_codex_targets()
@@ -102,7 +102,7 @@ func _test_schema_and_rule8() -> void:
 		var link := String(PilotStory.PAIRS[pid]["payoff"]["links_to"])
 		if not targets.has(link):
 			unresolved.append("%s->%s" % [pid, link])
-	_t.eq("P1 all 15 pair links_to resolve to live Codex/Synergy/Patch IDs", unresolved, [])
+	_t.eq("P1 all 21 pair links_to resolve to live Codex/Synergy/Patch IDs", unresolved, [])
 
 
 # Predicate 2: Planted Negative Controls.
@@ -227,7 +227,7 @@ func _test_punch_mask_and_zero_spoiler() -> void:
 	_t.eq("P4 patch card visible after rogue_crane", PilotStory.card_visible("patch", profile, false, codex), true)
 
 
-# Predicate 5: 15-Pair Chemistry 3-Beat Flow & Anti-Spam Budgets.
+# Predicate 5: 21-Pair Chemistry 3-Beat Flow & Anti-Spam Budgets.
 func _test_pair_chemistry_and_anti_spam() -> void:
 	_t.eq("P5 pair_id symmetric", PilotStory.pair_id("pylon_engineer", "runner_gunner"), "rivet_sable")
 	_t.eq("P5 pair_id reversed", PilotStory.pair_id("runner_gunner", "pylon_engineer"), "rivet_sable")
@@ -433,7 +433,7 @@ func _test_camp_lines_backward_compat() -> void:
 # Predicate 9: Codex declarations validity & zero-state hygiene.
 func _test_codex_declarations_and_shuffle_hygiene() -> void:
 	var decls := PilotStory.codex_declarations()
-	_t.eq("P9 21 codex declarations (15 pairs + 6 patch)", decls.size(), 21)
+	_t.eq("P9 27 codex declarations (21 pairs + 6 patch)", decls.size(), 27)
 	var seen := {}
 	for entry in decls:
 		var id := String(entry.get("id", ""))

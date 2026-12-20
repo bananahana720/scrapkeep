@@ -174,7 +174,11 @@ func _build_body() -> void:
 			"ForemanSignal":
 				mi.material_override = _signal_material
 		if part.name == "ForemanHand" and model == null:
-			_hand = mi
+			_hand = Node3D.new()
+			_hand.name = "ClockSpindle"
+			_visual_parent().add_child(_hand)
+			_hand.position = _sockets.ClockFace
+			mi.reparent(_hand)
 	for socket in ["tether_a", "tether_b", "tether_c", "tether_d"]:
 		if _sockets.has(socket):
 			_reels.append(_sockets[socket])

@@ -1038,7 +1038,7 @@ func stamp_bolt(record: Dictionary, p: Resource) -> void:
 		var grow := Parts.micro_mutation_read("gatling_heart")
 		var every := maxi(1, int(grow.get("every_shots", 12)))
 		_shot_counter += 1
-		if _shot_counter % every == 0:
+		if (_shot_counter - 1) % every == 0:
 			_fire_gatling_vent(record, grow)
 
 
@@ -1074,7 +1074,7 @@ func on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, _part := "") -
 	if _has_part("prism_splitter"):
 		_maybe_prism_refract(bolt, enemy, point)
 	if _has_micro("horizon_optic"):
-		_maybe_horizon_ping(bolt, enemy, point)
+		horizon_ping(bolt, enemy, point)
 	if _has_part("storm_capacitor"):
 		_maybe_charge_storm()
 	if has_w50_cross_synergy("overclocked_circuit"):
@@ -1147,7 +1147,7 @@ func _maybe_prism_refract(bolt: Dictionary, enemy: Node3D, point: Vector3) -> vo
 	_note_proc("prism_splitter", {"rays": rays, "hits": total_hits, "plated": plated, "evolved": evolved})
 
 
-func _maybe_horizon_ping(bolt: Dictionary, enemy: Node3D, point: Vector3) -> void:
+func horizon_ping(bolt: Dictionary, enemy: Node3D, point: Vector3) -> void:
 	var hrow := Parts.micro_mutation_read("horizon_optic")
 	var min_range := float(hrow.get("min_range_m", 22.0))
 	var origin: Vector3 = Vector3(bolt.get("fired_from", bolt.get("origin", point)))
@@ -1470,7 +1470,10 @@ func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
 	var exclude := [enemy.get_instance_id()] if is_instance_valid(enemy) else []
 	var other := _nearest_enemy(at, float(row.get("reach_m", 7.0)), exclude)
 	if other == null:
-		return
+		if not is_instance_valid(enemy) or enemy.is_dead():
+			return
+		other = enemy
+		at = ctx.player.ball_position()
 	var dmg := float(row.get("damage_base", 16.0)) * _weapon_damage_scale()
 	_fx_arc(at + Vector3.UP * 0.5, other.global_position + Vector3.UP * 0.5, Palette.ARC)
 	_deal_proc(other, dmg, other.global_position - at, 3.0)

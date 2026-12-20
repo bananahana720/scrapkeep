@@ -102,7 +102,7 @@ func _build_tool() -> void:
 func _fit_flanges() -> void:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = BoxMesh.new()
+	batch.mesh = preload("res://src/core/craft_prop_meshes.gd").bevel_prop_box(Vector3.ONE)
 	batch.instance_count = 17
 	var rims := Forge.Assembly.new(batch)
 	rims.name = "ReelRims"

@@ -35,43 +35,26 @@ const ROWS := {
 
 const PANEL_MASS := 6.0
 
+const SIGNATURES := {
+	"vent_louvre": {"maker": "fleet_surplus", "story": "Fleet boiler slats bent open so hot barrels never seize."},
+	"punch_rivet": {"maker": "redjaw", "story": "Redjaw forge pins hammered hot straight into the nose cone."},
+	"splash_skirt": {"maker": "spillway_works", "story": "Spillway dock aprons bolted wide to push wake water clear."},
+	"range_sight": {"maker": "mind_glass", "story": "Mind Glass tower prisms salvaged off fog-beam towers."},
+	"fin_plate": {"maker": "highdraft_roosts", "story": "Highdraft roof vanes trimmed down for tight hangar turns."},
+	"winch_drum": {"maker": "redjaw", "story": "Winch foundry drums wound with twice-stretched dock steel."},
+	"ratchet_collar": {"maker": "waking", "story": "Waking crane pawls greased thick to survive grit and rain."},
+	"rope_spool": {"maker": "highdraft_roosts", "story": "Highdraft rigging spools spun out of braided bridge cable."},
+	"dunk_tank": {"maker": "spillway_works", "story": "Dig smeltery quench tubs bolted low behind the drive shaft."},
+	"ram_bumper": {"maker": "redjaw", "story": "Redjaw crusher plates curved smooth for blind corridor runs."},
+	"hull_tile": {"maker": "moss", "story": "Moss stores ceramic tiles lashed over scarred boiler iron."},
+	"cell_bracket": {"maker": "spillway_works", "story": "Switchboard copper clips kept warm beside the main coil."},
+}
+
+
 const MICRO_MUTATIONS := {
-	"vent_louvre": {"id": "louvre_vent", "maker": "fleet_surplus", "hook": "element_field", "element": "heat",
-		"text": "Rapid volleys vent a thin heat shimmer around the turret.",
-		"story": "Fleet boiler slats bent open so hot barrels never seize."},
-	"punch_rivet": {"id": "rivet_burr", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Stacked rivets chip extra stagger off plated targets.",
-		"story": "Redjaw forge pins hammered hot straight into the nose cone."},
-	"splash_skirt": {"id": "skirt_wave", "maker": "spillway_works", "hook": "element_field", "element": "frost",
-		"text": "Wide skirts carry ground frost and puddles farther outward.",
-		"story": "Spillway dock aprons bolted wide to push wake water clear."},
-	"range_sight": {"id": "sight_glint", "maker": "mind_glass", "hook": "trigger_bus", "trigger": "on_hit",
-		"text": "Long shots glint bright and strip a trace of armor.",
-		"story": "Mind Glass tower prisms salvaged off fog-beam towers."},
-	"fin_plate": {"id": "fin_bank", "maker": "highdraft_roosts", "hook": "grapple_verb", "trigger": "on_rebound",
-		"text": "Side fins bite into corners and keep roll speed steady.",
-		"story": "Highdraft roof vanes trimmed down for tight hangar turns."},
-	"winch_drum": {"id": "drum_snap", "maker": "redjaw", "hook": "grapple_verb", "trigger": "on_smash",
-		"text": "Heavy drums snap taut lines faster into close impacts.",
-		"story": "Winch foundry drums wound with twice-stretched dock steel."},
-	"ratchet_collar": {"id": "collar_catch", "maker": "waking", "hook": "grapple_verb", "trigger": "on_vault",
-		"text": "Collars lock the rewind pawl so missed hooks bounce back.",
-		"story": "Waking crane pawls greased thick to survive grit and rain."},
-	"rope_spool": {"id": "spool_whip", "maker": "highdraft_roosts", "hook": "grapple_verb", "trigger": "on_smash",
-		"text": "Extra coils flick loose sparks when the line pulls tight.",
-		"story": "Highdraft rigging spools spun out of braided bridge cable."},
-	"dunk_tank": {"id": "tank_splash", "maker": "spillway_works", "hook": "element_field", "element": "frost",
-		"text": "Full tanks spill a chilled ring around hard smash landings.",
-		"story": "Dig smeltery quench tubs bolted low behind the drive shaft."},
-	"ram_bumper": {"id": "bumper_jolt", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_smash",
-		"text": "Steel bumpers jar nearby machines slightly off balance.",
-		"story": "Redjaw crusher plates curved smooth for blind corridor runs."},
-	"hull_tile": {"id": "tile_seam", "maker": "moss", "hook": "trigger_bus", "trigger": "on_damage_taken",
-		"text": "Pinned tiles soak grazing impacts and rattle less on drops.",
-		"story": "Moss stores ceramic tiles lashed over scarred boiler iron."},
-	"cell_bracket": {"id": "bracket_hum", "maker": "spillway_works", "hook": "trigger_bus", "trigger": "on_charge_release",
-		"text": "Switchboard brackets feed stray hum back into active cells.",
-		"story": "Switchboard copper clips kept warm beside the main coil."},
+	"punch_rivet": {
+		"id": "rivet_burr", "hook": "trigger_bus", "trigger": "on_hit",
+		"damage": 2.0, "text": "Punch rivets chip 2 extra damage off each target."},
 }
 
 
@@ -80,11 +63,11 @@ static func micro_of(id: String) -> Dictionary:
 
 
 static func story_of(id: String) -> String:
-	return String(MICRO_MUTATIONS.get(id, {}).get("story", ""))
+	return String(SIGNATURES.get(id, {}).get("story", ""))
 
 
 static func maker_of(id: String) -> String:
-	return String(MICRO_MUTATIONS.get(id, {}).get("maker", ""))
+	return String(SIGNATURES.get(id, {}).get("maker", ""))
 
 const OVERFLOW := {
 	"pylon_engineer": "winch_drum",

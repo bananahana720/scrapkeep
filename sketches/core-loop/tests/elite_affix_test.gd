@@ -41,6 +41,7 @@ func _run() -> void:
 	_stats()
 	await _rear_above()
 	await _biome_affix_runtime()
+	await _non_brute_attacks()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
 			for world in range(1, 4):
@@ -253,6 +254,23 @@ func _biome_affix_runtime() -> void:
 	t.check("chaser apply_to_enemy wind_shear succeeds", Affixes.apply_to_enemy(chaser, "wind_shear", 3))
 	t.check("chaser run_speed boosted", float(chaser.get("run_speed")) > chaser_base, "got %.2f base %.2f" % [float(chaser.get("run_speed")), chaser_base])
 	chaser.free()
+
+
+func _non_brute_attacks() -> void:
+	for id in Affixes.ROWS:
+		game.player.reset_to(ball_at)
+		var actors := []
+		for kind in ["chaser", "drill_crew", "lobber"]:
+			var offset := Vector3.FORWARD.rotated(Vector3.UP, actors.size() * TAU / 3.0) * 5.0
+			var at: Vector3 = game.ctx.terrain.drop_point(ball_at.x + offset.x, ball_at.z + offset.z, 1.8)
+			var enemy: Node3D = game.combat.spawn_enemy(kind, at)
+			Affixes.apply_to_enemy(enemy, id, Affixes.ROWS[id].biome)
+			actors.append(enemy)
+		for tick in 150:
+			await physics_frame
+		for enemy in actors:
+			t.check("%s resolves %s before recycling" % [enemy.kind, id], enemy.affix_attacks > 0)
+		_clear()
 
 
 func _solo(id: String, world: int) -> void:

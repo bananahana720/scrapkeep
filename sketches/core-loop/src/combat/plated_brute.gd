@@ -52,7 +52,6 @@ var last_crash_cause := ""
 var landed_attack := ""
 var slam_shove := SLAM_SHOVE
 var affix := {}
-var affix_attacks := 0
 var _affix_attack := false
 var hurls := 0
 var _hurl := false

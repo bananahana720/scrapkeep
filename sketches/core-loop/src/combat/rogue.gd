@@ -536,6 +536,8 @@ func _build_model() -> bool:
 	_base_color = Color.WHITE
 	_material = _dress_painted(Palette.solid(Color.WHITE), 2.4)
 	_material.vertex_color_use_as_albedo = true
+	if kind == "rogue_tender":
+		preload("res://src/combat/enemy_model_kit.gd").enamel_trim(_material, Palette.TURQUOISE)
 	var plate_material := _dress_painted(_plate_material(mask_texture([Color.BLACK], 1)), 1.8)
 	plate_material.vertex_color_use_as_albedo = true
 	_body.add_child(scene)

@@ -14,6 +14,7 @@ extends SceneTree
 # GyroInner keep the velocity check. The heft-layer case: a layer's WeaponRing node rides the
 # base WeaponRing, so a module on it yaws with the aim.
 
+const CrestMark := preload("res://src/core/crest_mark.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -349,7 +350,11 @@ func _check_stub() -> void:
 	var stub := StubPlayer.new()
 	root.add_child(stub)
 	hook.attach_player(stub)
+	var abilities := {}
 	for def in ClassDef.all():
+		for id in [def.weapon_id, def.movement_id, def.special_id, def.smash_id, def.line_id, def.ultimate_id]:
+			abilities[id] = true
+		_report("crest " + def.display_name, CrestMark.PILOTS.has(def.display_name.to_lower()), def.display_name)
 		stub.class_def = def
 		hook._process(0.016)
 		var rec: Dictionary = hook.shell_of(stub)
@@ -359,10 +364,13 @@ func _check_stub() -> void:
 			and pod != null and pod.get_parent() == stub._juice and stub._mesh.layers == 0
 			and pod.find_child("Pilot", true, false) != null,
 			"shell fitted: core under the rolling mesh, pod on the juice node, placeholder hidden")
+		var weapon := pod.find_child(HeroAssets.WEAPON_NODE, true, false)
+		_report("mounted weapon " + def.id, weapon != null and (weapon is MeshInstance3D or not weapon.find_children("*", "MeshInstance3D", true, false).is_empty()), def.weapon_id)
 		var accent := _accent_color(pod)
 		_report("stub " + def.id + " accent", accent.is_equal_approx(def.color), "class_accent wears the class row colour")
 		if pod != null and pod.has_node("Gyro/GyroInner"):
 			_gimbal_ids.append(def.id)
+	_report("seven unique six-slot kits", abilities.size() == 42 and not abilities.has(""), str(abilities.keys()))
 	# The vane check below is Kest's, so end the loop on Kest whatever order the roster ends in.
 	stub.class_def = ClassDef.by_id("demolitions_caster")
 	hook._process(0.016)

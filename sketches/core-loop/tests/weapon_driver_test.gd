@@ -70,6 +70,7 @@ func _check_pattern_defaults_and_clamps() -> void:
 	_t.eq("default fan is false", fresh.fan, false)
 
 	var expected_triggers := {
+		Weapons.FORKED_LEAD: Pattern.TRIGGER_HOLD_AUTO,
 		Weapons.RAPID_LASER: Pattern.TRIGGER_PRESS,
 		Weapons.ARC_CASTER: Pattern.TRIGGER_TAP_CHARGE,
 		Weapons.PYLON_TURRET: Pattern.TRIGGER_TAP_CHARGE,
@@ -155,7 +156,7 @@ func _check_pattern_defaults_and_clamps() -> void:
 
 
 func _check_hold_auto_equivalence() -> void:
-	for wid in [Weapons.RAPID_LASER, Weapons.ARC_CASTER, Weapons.CLAW_SWEEP, Weapons.CANNON_LANE]:
+	for wid in [Weapons.FORKED_LEAD, Weapons.RAPID_LASER, Weapons.ARC_CASTER, Weapons.CLAW_SWEEP, Weapons.CANNON_LANE]:
 		var p: Resource = Weapons.hold_auto_base(wid)
 		var rate: float = float(p.rate)
 		var drv := WeaponDriver.new()

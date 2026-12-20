@@ -31,6 +31,11 @@ var blasts := 0
 var last_at := Vector3.ZERO
 
 
+static func instantiate_model() -> Node3D:
+	var scene := preload("res://assets/models/actives/act_slag_mortar_pod.glb")
+	return ActiveFx.dress_model(scene.instantiate() as Node3D)
+
+
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat

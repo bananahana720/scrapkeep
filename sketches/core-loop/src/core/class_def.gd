@@ -136,13 +136,13 @@ static func all() -> Array[Resource]:
 			"ability_icons": {"weapon": "ab_patch_weapon", "movement": "ab_patch_move", "special": "ab_patch_special",
 				"smash": "ab_patch_smash", "line": "ab_patch_line", "ultimate": "ab_patch_ult"},
 			"pitch": "Hook two points in quick succession. The wire between them shocks anything it touches.",
-			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge",
-			"smash_id": "arc_slam", "line_id": "jumper_splice", "splices_hooks": true, "ultimate_id": "cable_run",
+			"weapon_id": "forked_lead", "movement_id": "wire_skip", "special_id": "cross_connect",
+			"smash_id": "ground_fault", "line_id": "jumper_splice", "splices_hooks": true, "ultimate_id": "switchyard",
 			"base_hp": 95.0, "hp_growth": 9.0,
 			"color": PATCH_COLOR, "shape": "wave", "motif": "patch", "sound": "cog_tick",
 			"bible_home": "Patch, unsigned wire splicer",
 			"unlock": {"by": "trail:patch", "label": "Follow all three chalk lines along the wire."},
-			"synergy_hooks": PackedStringArray(["on_vault_kick", "on_pylon_discharge", "on_mount_planted"])}),
+			"synergy_hooks": PackedStringArray(["on_wire_skip", "on_splice", "on_ground_fault"])}),
 	]
 	return list
 

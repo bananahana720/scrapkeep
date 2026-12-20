@@ -366,7 +366,11 @@ func _rebuild(seats: Array, key: String) -> void:
 		return
 	var path := model_path(seats, model_dir) if seats.size() == Companion.SOCKETS else CHASSIS_PATH
 	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed != null:
+	if packed == null and seats.size() == 2 and seats[1] in ["cog_scoop", "cartridge_caddy"]:
+		_model = (load(CHASSIS_PATH) as PackedScene).instantiate()
+		_seat_part(_model, seats[0])
+		_seat_part(_model, seats[1], 2)
+	elif packed != null:
 		_model = packed.instantiate() as Node3D
 	if _model != null and seats.size() == 1:
 		_seat_part(_model, String(seats[0]))
@@ -418,9 +422,7 @@ func _add_eye_glow(host: Node3D) -> void:
 func _fallback() -> Node3D:
 	var hull := MeshInstance3D.new()
 	hull.name = "CompanionHullFallback"
-	var box := BoxMesh.new()
-	box.size = Vector3(1.1, 0.42, 0.72)
-	hull.mesh = box
+	hull.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(1.1, 0.42, 0.72))
 	var hull_mat := StandardMaterial3D.new()
 	hull_mat.albedo_color = Palette.VERDIGRIS
 	Palette.apply_look_pbr(hull_mat, "workshop-enamel-painted", 1.2, 0.45, true)
@@ -439,18 +441,34 @@ func _fallback() -> Node3D:
 	return hull
 
 
-func _seat_part(chassis: Node3D, id: String) -> void:
+func _salvage_head(id: String) -> Node3D:
+	var head := Node3D.new()
+	var scoop := id == "cog_scoop"
+	for i in 4:
+		var piece := MeshInstance3D.new()
+		var size := Vector3(0.39, 0.08, 0.44) if i == 0 else Vector3(0.075, 0.25, 0.12)
+		if scoop and i > 0:
+			size = Vector3(0.065, 0.08, 0.36)
+			piece.rotation.x = 0.32
+		piece.mesh = EnemyBossCraft.brindle_armour_plate(size)
+		piece.position = Vector3.ZERO if i == 0 else Vector3((i - 2) * 0.13, 0.09 if scoop else 0.15, -0.18 if scoop else 0.0)
+		piece.material_override = Palette.solid(Palette.CHARCOAL if i == 0 else (Palette.BRASS if scoop else Palette.COPPER))
+		head.add_child(piece)
+	return head
+
+
+func _seat_part(chassis: Node3D, id: String, index := 1) -> void:
 	var path := PART_DIR + id + ".glb"
 	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
+	if packed == null and id not in ["cog_scoop", "cartridge_caddy"]:
 		return
-	var part := packed.instantiate() as Node3D
+	var part := packed.instantiate() as Node3D if packed != null else _salvage_head(id)
 	part.name = "SeatedPart"
 	var skeletons := chassis.find_children("*", "Skeleton3D", true, false)
 	var skeleton := skeletons.front() as Skeleton3D if not skeletons.is_empty() else null
 	var bone := -1
 	if skeleton != null:
-		for name in ["Socket.01", "Socket_01"]:
+		for name in ["Socket.0%d" % index, "Socket_0%d" % index]:
 			bone = skeleton.find_bone(name)
 			if bone >= 0:
 				break
@@ -460,7 +478,7 @@ func _seat_part(chassis: Node3D, id: String) -> void:
 		mount.bone_name = skeleton.get_bone_name(bone)
 		mount.add_child(part)
 	else:
-		part.position = SOCKET_AT
+		part.position = SOCKET_AT if index == 1 else SOCKET_AT.reflect(Vector3.UP)
 		chassis.add_child(part)
 
 

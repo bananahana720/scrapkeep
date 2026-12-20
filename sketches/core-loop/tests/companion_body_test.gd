@@ -166,8 +166,8 @@ func _run() -> void:
 	body.model_dir = "res://assets/models/companion/__missing__/"
 	_game.run.companion = _doc(["primer_mesh", "escape_rail"])
 	await _frames(4)
-	_t.check("missing model keeps a fallback", not body.is_real() and body.visible and body.get_child_count() == 1 and _meshes(body)[0].mesh is BoxMesh, "box hull shown")
-	_t.check("fallback is not the GLB", not _shows_glb(body, Body.model_path(["primer_mesh", "escape_rail"])), "box hull")
+	_t.check("missing model keeps a fallback", not body.is_real() and body.visible and body.get_child_count() == 1 and _meshes(body).size() >= 3 and _meshes(body).slice(0, 3).all(func(mi): return mi.mesh is ArrayMesh), "armour hull with twin mounts")
+	_t.check("fallback is not the GLB", not _shows_glb(body, Body.model_path(["primer_mesh", "escape_rail"])), "armour hull")
 
 	enemy.free()
 	_game.free()

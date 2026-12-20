@@ -626,8 +626,13 @@ func _apply_elements(entries: Array[Dictionary], at: Vector3) -> void:
 func _resolve_part_hit(hit: PartHit) -> void:
 	var reaction := hit.reaction
 	_apply_elements(reaction.elements, hit.at)
-	if reaction.damage > 0.0 and is_instance_valid(hit.enemy):
-		item_hit(hit.enemy, hit.amount * hit.base_proc, "", reaction.damage_part)
+	if reaction.damage > 0.0:
+		var damage := hit.amount * hit.base_proc
+		if is_instance_valid(hit.enemy):
+			item_hit(hit.enemy, damage, "", reaction.damage_part)
+		else:
+			for foe in enemies_near(hit.at, 6.0, 3):
+				item_hit(foe, damage, "", reaction.damage_part)
 	reaction.flash(ctx.get("buffs"), ctx.run.stage_time)
 	_apply_elements(reaction.links, hit.at)
 
@@ -1184,7 +1189,8 @@ func _on_world_fact_overrides(kind: String, _at: Vector3) -> void:
 		ctx.run.add_part(picks[0], "wreck_drop")
 
 
-func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
+func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
+	_weld(amount)
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
@@ -1376,6 +1382,8 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		_stage_pay_stage = cur_stage
 		_stage_pay_cached = float(ctx.flow.stage_def().get("kill_scrap", 1.0))
 	var amount := int(round(scrap_value * sheet.kill_scrap * _stage_pay_cached)) if not scrapless() else 0
+	if ctx.run.override_on("double_packs_scrap") and kind not in ["warden", "vault"]:
+		amount *= 2
 	if kind == "warden":
 		scrap.begin_batch()
 		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
@@ -1818,7 +1826,6 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 		for value in scrap.expired_values:
 			ctx.run.note_spill_expired(value)
 	if not taken.is_empty():
-		_weld(taken.size())
 		ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
 	if not taken.is_empty() or _horde_pickup_count > 0:
 		_trigger_pickups(taken, horde_now)

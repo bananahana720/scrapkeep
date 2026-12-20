@@ -177,11 +177,7 @@ static func _parts() -> Dictionary:
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
 	var bulb := scene.find_child("LobberBulb*", true, false) as MeshInstance3D
 	var bulb_radius := maxf(0.32, bulb.mesh.get_aabb().size.x * 0.5 * 0.61)
-	var shot := SphereMesh.new()
-	shot.radius = bulb_radius
-	shot.height = bulb_radius * 2.0
-	shot.radial_segments = 24
-	shot.rings = 12
+	var shot := preload("res://src/movement/rolling_shell.gd").mesh(bulb_radius, 3)
 	var gradient := []
 	for index in 32:
 		gradient.append(Color.WHITE * (index / 31.0))

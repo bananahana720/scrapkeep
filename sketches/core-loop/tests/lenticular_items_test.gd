@@ -34,7 +34,7 @@ func _initialize() -> void:
 	var missing_muts: Array = []
 	var missing_stories: Array = []
 	for pid in Parts.CATALOGUE:
-		if Parts.lenticular_mutation(pid).is_empty() and Parts.def(pid).effect.is_empty() and Parts.def(pid).patterns.is_empty() and Parts.def(pid).elements.is_empty():
+		if Parts.lenticular_mutation(pid).is_empty() and Parts.def(pid).reads == ["part_count"]:
 			missing_muts.append(pid)
 		if Parts.story_of(pid).is_empty():
 			missing_stories.append(pid)
@@ -43,7 +43,7 @@ func _initialize() -> void:
 			missing_muts.append(iid)
 		if Parts.story_of(iid).is_empty():
 			missing_stories.append(iid)
-	t.check("every flat CATALOGUE and Items item has a lenticular micro-mutation", missing_muts.is_empty(), str(missing_muts))
+	t.check("every catalog entry has a base effect or a fitted mutation", missing_muts.is_empty(), str(missing_muts))
 	t.check("every CATALOGUE and flat Items entry has a maker story", missing_stories.is_empty(), str(missing_stories))
 
 	var discrepancies := []
@@ -56,26 +56,28 @@ func _initialize() -> void:
 
 	var panel_missing: Array = []
 	for pid in Panels.ROWS:
-		if Panels.micro_of(pid).is_empty() or Panels.story_of(pid).is_empty():
+		if Panels.maker_of(pid).is_empty() or Panels.story_of(pid).is_empty():
 			panel_missing.append(pid)
-	t.check("every panel has a micro-mutation and maker story", panel_missing.is_empty(), str(panel_missing))
+	t.check("every panel has a maker and story", panel_missing.is_empty(), str(panel_missing))
 
 	var attach_missing: Array = []
 	for aid in Attachments.ROWS:
-		if Attachments.micro_of(aid).is_empty() or Attachments.story_of(aid).is_empty():
+		if Attachments.maker_of(aid).is_empty() or Attachments.story_of(aid).is_empty():
 			attach_missing.append(aid)
-	t.check("every attachment has a micro-mutation and maker story", attach_missing.is_empty(), str(attach_missing))
+	t.check("every attachment has a maker and story", attach_missing.is_empty(), str(attach_missing))
 
 	var relic_story_missing: Array = []
-	var relic_micro_missing: Array = []
+	var invalid: Array = []
 	for rid in Relics.all_ids():
 		if Relics.story_of(rid).is_empty():
 			relic_story_missing.append(rid)
-		var row := Relics.row(rid)
-		if String(row.get("swap", "")) == "" and Relics.micro_of(rid).is_empty():
-			relic_micro_missing.append(rid)
+	for table in [Panels.MICRO_MUTATIONS, Relics.MICRO_MUTATIONS, Items.MICRO_MUTATIONS, Parts.LENTICULAR_MUTATIONS, Parts.REDUNDANT_PAIR_BONDS]:
+		for key in table:
+			var row: Dictionary = table[key]
+			if Triggers.kind_of(row.trigger) < 0 or (row.get("damage", 0) <= 0 and row.get("heal", 0) <= 0):
+				invalid.append(key)
 	t.check("every relic has a maker story", relic_story_missing.is_empty(), str(relic_story_missing))
-	t.check("every cooldown/charge relic has a micro-mutation", relic_micro_missing.is_empty(), str(relic_micro_missing))
+	t.eq("all trigger reactions have a physical payload", invalid, [])
 
 	# 2. Redundant pair bonds consolidate pairs cleanly.
 	var half_held := ["hot_rivets", "light_frame"]
@@ -185,10 +187,8 @@ func _initialize() -> void:
 		not NixieRail.wants_tube({"id": "unpinned_short", "icon": "cat_defense", "duration_s": 1.2, "left_s": 1.2}), "")
 	nr.free()
 
-	# {Panels,Attachments,Relics}.MICRO_MUTATIONS resolve cleanly through Parts.active_lenticular_mutations.
-	var mixed_muts := Parts.active_lenticular_mutations(["vent_louvre", "bored_chamber", Relics.part_of("quick_fuse")])
-	t.check("Parts.active_lenticular_mutations includes Panels/Attachments/Relics micro-mutations",
-		mixed_muts.size() >= 3, "count=%d" % mixed_muts.size())
+	var mixed_muts := Parts.active_lenticular_mutations(["punch_rivet", "bored_chamber", Relics.part_of("vice_heart")])
+	t.eq("only the two active reactions appear", mixed_muts.map(func(row): return row.id), ["rivet_burr", "vice_bite"])
 
 	var rem_by_hz: Array = []
 	for hz in [60, 90, 120]:

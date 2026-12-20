@@ -15,6 +15,7 @@ static var _convex_lock := Mutex.new()
 static var _convex_searching := {}
 static var _box_faces := {}
 static var _cyl_faces := {}
+static var _sphere_faces := {}
 static var convex_searches := 0
 static var convex_searches_on_main := 0
 
@@ -27,6 +28,7 @@ static func reset_for_tests() -> void:
 	_convex_searching.clear()
 	_box_faces.clear()
 	_cyl_faces.clear()
+	_sphere_faces.clear()
 	convex_searches = 0
 	convex_searches_on_main = 0
 	_convex_lock.unlock()
@@ -549,13 +551,19 @@ static func collider_faces(shape: Shape3D) -> Array:
 	if shape is HeightMapShape3D:
 		return _heightmap_local_faces(shape as HeightMapShape3D)
 	var triangles := PackedVector3Array()
-	if shape is ConcavePolygonShape3D:
+	if shape is SphereShape3D:
+		if _sphere_faces.has(shape.radius):
+			return _sphere_faces[shape.radius]
+		triangles = preload("res://src/movement/rolling_shell.gd").triangles(shape.radius, 2)
+	elif shape is ConcavePolygonShape3D:
 		triangles = shape.get_faces()
 	else:
 		push_error("Rivet terrain commitment requires faces for %s" % shape.get_class())
 	var faces: Array = []
 	for i in range(0, triangles.size(), 3):
 		faces.append([triangles[i], triangles[i + 1], triangles[i + 2]])
+	if shape is SphereShape3D:
+		_sphere_faces[shape.radius] = faces
 	return faces
 
 

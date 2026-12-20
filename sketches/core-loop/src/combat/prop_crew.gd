@@ -120,6 +120,7 @@ func _build_body(parts: Dictionary) -> void:
 	_crew = null
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
+	EnemyModelKit.enamel_trim(_material, Palette.BRASS)
 	_material.vertex_color_use_as_albedo = true
 	var centre: Vector3 = parts.sockets.get("canopy_centre", CANOPY_CENTRE - Vector3(0.0, CREW_HALF, 0.0))
 	_roof = Node3D.new()
@@ -137,6 +138,12 @@ func _build_body(parts: Dictionary) -> void:
 		if part.flash >= 0:
 			mi.set_surface_override_material(part.flash, _material)
 		if part.name == "PropCanopy":
+			for surface in mi.mesh.get_surface_count():
+				var finish := mi.get_active_material(surface) as StandardMaterial3D
+				if finish != null:
+					var enamel := finish.duplicate() as StandardMaterial3D
+					enamel.albedo_color = Color("66513e")
+					mi.set_surface_override_material(surface, enamel)
 			mi.transform.origin -= _roof.position
 			_roof.add_child(mi)
 			continue

@@ -1,3 +1,4 @@
+# smoke: timeout=360s (millisecond cadence sweeps for all seven pilots)
 extends SceneTree
 
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -32,7 +33,7 @@ const SPREAD_MIN_RATIO := 3.0
 const CLIP_MIN_RATIO := 3.0
 const GATE_ENVELOPE := false # PC-PACK flips this to true.
 const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "The Cannon", "Patch"]
-const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
+const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane", "forked_lead"]
 
 
 static func _median(values: Array) -> float:
@@ -87,7 +88,7 @@ func _initialize() -> void:
 		t.check("pilot %s has an envelope row" % def.display_name, seen_pilots.has(String(def.display_name)), "")
 	for wid in WEAPON_IDS:
 		t.check("weapon %s has an envelope row" % wid, seen.has(wid), "")
-	t.eq("six distinct pilot weapon rows", seen.size(), WEAPON_IDS.size())
+	t.eq("seven distinct pilot weapon rows", seen.size(), WEAPON_IDS.size())
 	if rows.size() != classes.size() or seen.size() != WEAPON_IDS.size():
 		quit(t.verdict())
 		return
@@ -173,6 +174,7 @@ const SIM_DT := 0.001
 const SIM_CYCLES := 20
 const TALLY_BURST_KEY := "ledger_reader_burst_1s"
 const CEILINGS := {
+	Weapons.FORKED_LEAD: 80.0,
 	Weapons.RAPID_LASER: 75.0,
 	Weapons.ARC_CASTER: 80.0,
 	Weapons.PYLON_TURRET: 80.0,
@@ -882,7 +884,7 @@ static func _keystone_pattern(t, class_id: String, node_id: String, weapon_id: S
 	return pat
 
 
-# PILOT-CADENCE.md §6.1 (E2-09): all 14 Depth-1 keystones across 7 pilots (18 rows including mounted Sable and Patch) stay
+# PILOT-CADENCE.md §6.1 (E2-09): all 14 Depth-1 keystones across 7 pilots stay
 # strictly under their pilot ceilings and match the documented careless / skilled / max targets.
 func _check_depth1_keystone_envelopes(t) -> void:
 	# 1-2. Rivet: Fan the Hammer & Big Iron (ceiling 75).
@@ -1081,53 +1083,26 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		ceiling_passes(Weapons.CANNON_LANE, siege_careless) and ceiling_passes(Weapons.CANNON_LANE, siege_max),
 		"careless=%.2f max=%.2f" % [siege_careless, siege_max])
 
-	# 13-14. Patch: Static Flutter & Rail Lance (ball + mounted, ceiling 80).
-	var p_flt_pat := _keystone_pattern(t, "line_splicer", "p_static_flutter", Weapons.ARC_CASTER)
-	var p_flt_careless := _simulate_sable(Weapons.ARC_CASTER, p_flt_pat, "careless", SpeedTier.CRUISE)
-	var p_flt_blazing := _simulate_sable(Weapons.ARC_CASTER, p_flt_pat, "skilled", SpeedTier.BLAZING)
-	var p_flt_max := _sable_max(Weapons.ARC_CASTER, p_flt_pat)
-	print("KEYSTONE_ENVELOPE  p_static_flutter  careless=%.2f  blazing=%.2f  max=%.2f  ceiling=%.0f" % [
-		p_flt_careless, p_flt_blazing, p_flt_max, CEILINGS[Weapons.ARC_CASTER]])
-	t.near("p_static_flutter careless matches 30.0", p_flt_careless, 30.0, 0.8)
-	t.near("p_static_flutter blazing matches 68.8", p_flt_blazing, 68.75, 1.2)
-	t.check("p_static_flutter sits within Patch ceiling 80",
-		ceiling_passes(Weapons.ARC_CASTER, p_flt_careless) and ceiling_passes(Weapons.ARC_CASTER, p_flt_max),
-		"careless=%.2f max=%.2f" % [p_flt_careless, p_flt_max])
+	var flutter := _keystone_pattern(t, "line_splicer", "p_static_flutter", Weapons.FORKED_LEAD)
+	var lance := _keystone_pattern(t, "line_splicer", "p_rail_lance", Weapons.FORKED_LEAD)
+	t.eq("Static Flutter fans three leads", flutter.volley_size(), 3)
+	t.eq("Rail Lance concentrates both leads", lance.volley_size(), 1)
+	t.eq("Rail Lance punches through two machines", lance.pierce, 2)
+	_check_patch_rate(t, Weapons.base(Weapons.FORKED_LEAD), 35.0)
+	_check_patch_rate(t, flutter, 42.0)
+	_check_patch_rate(t, lance, 35.0)
 
-	var p_flt_m_pat := _keystone_pattern(t, "line_splicer", "p_static_flutter", Weapons.PYLON_TURRET)
-	var p_flt_m_careless := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "careless", SpeedTier.WALK)
-	var p_flt_m_blazing := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "skilled", SpeedTier.BLAZING)
-	var p_flt_m_walk := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "skilled", SpeedTier.WALK)
-	var p_flt_m_max := _sable_max(Weapons.PYLON_TURRET, p_flt_m_pat)
-	print("KEYSTONE_ENVELOPE  p_static_flutter_mounted  careless=%.2f  blazing=%.2f  after3s=%.2f  max=%.2f  ceiling=%.0f" % [
-		p_flt_m_careless, p_flt_m_blazing, p_flt_m_walk, p_flt_m_max, CEILINGS[Weapons.PYLON_TURRET]])
-	t.near("p_static_flutter mounted blazing matches 75.0", p_flt_m_blazing, 75.0, 1.4)
-	t.near("p_static_flutter mounted after 3s matches 52.9", p_flt_m_walk, 52.94, 1.2)
-	t.check("p_static_flutter mounted sits within Patch ceiling 80",
-		ceiling_passes(Weapons.PYLON_TURRET, p_flt_m_careless) and ceiling_passes(Weapons.PYLON_TURRET, p_flt_m_max),
-		"careless=%.2f max=%.2f" % [p_flt_m_careless, p_flt_m_max])
 
-	var p_lance_pat := _keystone_pattern(t, "line_splicer", "p_rail_lance", Weapons.ARC_CASTER)
-	var p_lance_careless := _simulate_sable(Weapons.ARC_CASTER, p_lance_pat, "careless", SpeedTier.CRUISE)
-	var p_lance_blazing := _simulate_sable(Weapons.ARC_CASTER, p_lance_pat, "skilled", SpeedTier.BLAZING)
-	var p_lance_max := _sable_max(Weapons.ARC_CASTER, p_lance_pat)
-	print("KEYSTONE_ENVELOPE  p_rail_lance  careless=%.2f  blazing=%.2f  max=%.2f  ceiling=%.0f" % [
-		p_lance_careless, p_lance_blazing, p_lance_max, CEILINGS[Weapons.ARC_CASTER]])
-	t.near("p_rail_lance careless matches 26.7", p_lance_careless, 26.67, 0.8)
-	t.near("p_rail_lance blazing matches 64.1", p_lance_blazing, 64.10, 1.0)
-	t.check("p_rail_lance sits within Patch ceiling 80",
-		ceiling_passes(Weapons.ARC_CASTER, p_lance_careless) and ceiling_passes(Weapons.ARC_CASTER, p_lance_max),
-		"careless=%.2f max=%.2f" % [p_lance_careless, p_lance_max])
-
-	var p_lance_m_pat := _keystone_pattern(t, "line_splicer", "p_rail_lance", Weapons.PYLON_TURRET)
-	var p_lance_m_careless := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "careless", SpeedTier.WALK)
-	var p_lance_m_blazing := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "skilled", SpeedTier.BLAZING)
-	var p_lance_m_walk := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "skilled", SpeedTier.WALK)
-	var p_lance_m_max := _sable_max(Weapons.PYLON_TURRET, p_lance_m_pat)
-	print("KEYSTONE_ENVELOPE  p_rail_lance_mounted  careless=%.2f  blazing=%.2f  after3s=%.2f  max=%.2f  ceiling=%.0f" % [
-		p_lance_m_careless, p_lance_m_blazing, p_lance_m_walk, p_lance_m_max, CEILINGS[Weapons.PYLON_TURRET]])
-	t.near("p_rail_lance mounted blazing matches 69.2", p_lance_m_blazing, 69.23, 1.0)
-	t.near("p_rail_lance mounted after 3s matches 42.2", p_lance_m_walk, 42.19, 1.0)
-	t.check("p_rail_lance mounted sits within Patch ceiling 80",
-		ceiling_passes(Weapons.PYLON_TURRET, p_lance_m_careless) and ceiling_passes(Weapons.PYLON_TURRET, p_lance_m_max),
-		"careless=%.2f max=%.2f" % [p_lance_m_careless, p_lance_m_max])
+func _check_patch_rate(t, pattern: Resource, expected: float) -> void:
+	for hz in [60, 90, 120]:
+		var driver := WeaponDriver.new()
+		var intent := Intent.new()
+		intent.fire_held = true
+		var damage := 0.0
+		for tick in 10 * hz:
+			intent.fire_pressed = tick == 0
+			for shot in driver.step(1.0 / hz, intent, Weapons.FORKED_LEAD, pattern, pattern.rate):
+				damage += pattern.damage * pattern.volley_size() * shot.get("damage_mult", 1.0)
+		var dps := damage / 10.0
+		t.near("Forked Lead ten-second damage at %d Hz" % hz, damage, expected * 10.0, pattern.damage * pattern.volley_size())
+		t.check("Forked Lead stays within Patch ceiling at %d Hz" % hz, ceiling_passes(Weapons.FORKED_LEAD, dps))

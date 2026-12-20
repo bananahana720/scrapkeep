@@ -181,6 +181,10 @@ var _atk := {}
 var _bait_clock := 0.0
 var _player_bait_at := -INF
 var _player_bait_cause := ""
+var affix_attacks := 0
+var _elite_attack := {}
+var _elite_warn: Node3D
+var _elite_rest := 0.0
 var _elite_cue: Node3D = null
 var _status_active := {}
 var _status_external := {}
@@ -559,11 +563,12 @@ func _update_idle(delta: float) -> void:
 		if _release_age >= WindupPoses.RELEASE_SECONDS:
 			_release_age = -1.0
 			_posed = ""
+	var idle: Dictionary = row.get("idle", EnemyMotion.REST_SWAY)
 	if _idle_clock < 0.0:
-		_idle_period = float(row.get("idle", {}).get("beats", 0.0)) * EnemyMotion.attack_clock(kind, self)
+		_idle_period = float(idle.beats) * EnemyMotion.attack_clock(kind, self)
 		_idle_clock = float(absi(hash(Vector3i(global_position.round()))) % 97) / 97.0 * _idle_period
 	_idle_clock += delta
-	_idle_held = EnemyMotion.idle_offset(row.get("idle", {}), _idle_clock, _idle_period)
+	_idle_held = EnemyMotion.idle_offset(idle, _idle_clock, _idle_period)
 	_idle_mix = move_toward(_idle_mix, 1.0, delta / IDLE_FADE_IN)
 	idle_offset = _idle_held * _idle_mix
 
@@ -918,6 +923,9 @@ func absorbs_hit(_result: Dictionary) -> bool:
 func apply_elite_cue(affix_id: String, tier := 1) -> void:
 	_clear_elite_cue()
 	if not affix_id.is_empty():
+		if kind != "plated_brute":
+			_elite_attack = _EliteAffixes.row(affix_id)
+			_elite_rest = 0.35
 		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
 		_lod_geo_cached = false
 	_refresh_priority()
@@ -928,6 +936,9 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 
 
 func _clear_elite_cue() -> void:
+	_elite_attack = {}
+	affix_attacks = 0
+	_clear_elite_warning()
 	if is_instance_valid(_elite_cue):
 		_elite_cue.queue_free()
 	_elite_cue = null
@@ -1064,6 +1075,7 @@ func telegraph() -> Node3D:
 
 
 func _die() -> void:
+	_clear_elite_warning()
 	_dead = true
 	soa_dirty = true
 	set_proxy_rendered(false)
@@ -1957,6 +1969,8 @@ func _advance_lod_clocks(dt: float) -> void:
 
 
 func _lod_base_step(dt: float) -> void:
+	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
+		_step_elite_attack(dt)
 	if not _clips_tried:
 		_clips_tried = true
 		_clips = EnemyClips.seat(self)
@@ -1995,7 +2009,46 @@ func step_affix_rig(dt: float) -> void:
 
 
 func _affix_progress() -> float:
-	return 0.0
+	return _elite_warn.progress if is_instance_valid(_elite_warn) else 0.0
+
+
+func _clear_elite_warning() -> void:
+	if is_instance_valid(_elite_warn):
+		_elite_warn.queue_free()
+	_elite_warn = null
+
+
+func _step_elite_attack(dt: float) -> void:
+	var row := _elite_attack
+	if is_instance_valid(_elite_warn):
+		_elite_warn.step(dt)
+		if _elite_warn.progress >= 1.0:
+			affix_attacks += 1
+			_elite_rest = 4.0
+			var caught: bool = _elite_warn.contains(_ball())
+			_clear_elite_warning()
+			if caught:
+				hit_player.emit(row.damage, _flat_to_ball().normalized() * float(get_meta("elite_shove", 7.0)) + Vector3.UP * 2.0)
+		return
+	_elite_rest -= dt
+	var heading := _flat_to_ball()
+	if _elite_rest > 0.0 or heading.length_squared() > 324.0:
+		return
+	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
+	var at := global_position
+	if row.telegraph == Threat.Type.LANE:
+		if row.behaviour == "arc_fence":
+			heading = Vector3(-heading.z, 0.0, heading.x)
+			at = _ball() - heading * float(row.length) * 0.5
+		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
+	else:
+		if row.behaviour in ["target_stamp", "burrow_ambush", "line_snare"]:
+			at = _ball()
+		elif row.has("offset"):
+			at -= heading * float(row.offset)
+		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
+	_elite_warn.mechanic_tag = row.mechanic_tag
+	_elite_warn.warn_seconds = row.warn_seconds
 
 
 func _dress_bake() -> void:

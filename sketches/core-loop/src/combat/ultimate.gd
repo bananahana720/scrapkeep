@@ -55,6 +55,7 @@ var meter := UltimateMeter.new()
 var beat_seconds := Callable()
 var rail_query := Callable()
 var _ult_rows := {
+	"switchyard": {"tech": _wire_tech, "landing": _wire_land},
 	"cable_run": {"tech": _sable_tech, "peak": _sable_peak, "landing": _sable_landing, "release": _sable_release},
 	"ball_lightning": {"tech": _lightning_tech, "peak": _lightning_peak, "landing": _lightning_landing, "release": _sable_release},
 	"outpost": {"tech": _sable_tech, "peak": _sable_peak, "landing": _outpost_landing, "release": _sable_release},
@@ -868,6 +869,18 @@ var _outpost_until := 0.0
 
 func _sable() -> bool:
 	return _id in ["cable_run", "ball_lightning", "outpost"]
+
+
+func _wire_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
+	var side := Vector3(-aim.z, 0.0, aim.x).normalized() * (6.0 if beat % 2 == 0 else -6.0)
+	return combat.splice_rail(ball - side, ball + side, 12.0 * heft)
+
+
+func _wire_land(at: Vector3, heft: float, chain: float) -> Array:
+	for i in 3:
+		var spoke := Vector3.RIGHT.rotated(Vector3.UP, PI * i / 3.0) * 9.0
+		combat.splice_rail(at - spoke, at + spoke, 10.0 * heft)
+	return _landing_damage(at, landing_radius(), LANDING_DAMAGE * heft * chain)
 
 
 func _sable_tech(beat: int, ball: Vector3, _aim: Vector3, heft_mult: float) -> int:

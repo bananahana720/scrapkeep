@@ -171,6 +171,14 @@ static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := tru
 	return mat
 
 
+static func enamel_trim(paint: StandardMaterial3D, tint: Color) -> void:
+	paint.emission_enabled = true
+	paint.emission = tint
+	paint.emission_energy_multiplier = 0.32
+	paint.rim_enabled = true
+	paint.rim = 0.7
+
+
 static func dress_enamel(kind: String, paint: StandardMaterial3D) -> void:
 	if paint == null or not FLEET_ENAMEL.has(kind):
 		return
