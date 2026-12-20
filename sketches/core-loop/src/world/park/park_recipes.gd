@@ -503,6 +503,7 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 				_range(view, 0, 260, 22)
 			scene.free()
 		_sensor(line, row, publish)
+		tag_cover(line, row)
 		return line
 	if SENSOR_ONLY.has(recipe):
 		var dressed := _node(row, parent, ground)

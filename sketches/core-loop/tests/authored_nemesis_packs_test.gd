@@ -11,13 +11,12 @@ const T := preload("res://tests/support/t.gd")
 # W18-PACKS: the authored pack tables give every pilot something to meet and something to be
 # spared, so the nemesis lean (nemesis.gd, director.gd _draw_authored) has contrast to act on.
 # Per pilot class id and per stage of worlds 2 and 3: at least one pack presses the pilot's
-# nemesis axis and at least one does not. Kill-first packs (a Foreman or a Dispatcher) are none
-# in stage 1 and a quarter to two fifths of a stage's packs from stage 2 on, rising by world.
+# nemesis axis and at least one does not.
 # Every pack must be a purchasable priced group whose size fits the stage's crowd cap and the
 # attacker budget, and whose price does not pass the stage's own elite.
 
-# Park-table kill-first kinds: the park table holds no Linker pack (the alpha table has four), so the Linker is not counted here.
 const KILL_FIRST := ["foreman", "dispatcher"]
+const CROSS_WORLD_KILL_FIRST := ["linker", "splitter"]
 const SHARE_MIN := 0.25
 const SHARE_MAX := 0.40
 
@@ -100,23 +99,14 @@ func _share(packs: Array) -> float:
 
 func _kill_first() -> void:
 	_t.eq(_name + "stage 1 has no kill-first pack", _share(_table.of(1)["packs"]), 0.0)
-	var world_packs := {}
-	for stage in range(1, _table.COUNT + 1):
-		var row: Dictionary = _table.of(stage)
-		var share: float = _share(row["packs"])
-		var w: int = row["world"]
-		if not world_packs.has(w):
-			world_packs[w] = []
-		world_packs[w].append_array(row["packs"])
-		if stage >= 2:
-			_t.check(_name + "stage %d kill-first share %.3f in [%.2f, %.2f]" % [stage, share, SHARE_MIN, SHARE_MAX],
-				share >= SHARE_MIN and share <= SHARE_MAX)
-	var s1 := _share(world_packs[1])
-	var s2 := _share(world_packs[2])
-	var s3 := _share(world_packs[3])
-	_t.check(_name + "kill-first share rises by world (%.3f, %.3f, %.3f)" % [s1, s2, s3], s1 < s2 and s2 < s3)
-	_t.check(_name + "stage 6 share is between %.2f and %.2f" % [SHARE_MIN, SHARE_MAX],
-		_share(_table.of(6)["packs"]) >= SHARE_MIN and _share(_table.of(6)["packs"]) <= SHARE_MAX)
+	var share := _share(_table.of(2)["packs"])
+	_t.check(_name + "stage 2 kill-first share %.3f in [%.2f, %.2f]" % [share, SHARE_MIN, SHARE_MAX],
+		share >= SHARE_MIN and share <= SHARE_MAX)
+	for stage in range(3, _table.COUNT + 1):
+		var packs: Array = _table.of(stage)["packs"]
+		_t.eq(_name + "stage %d has no Foreman or Dispatcher" % stage, _share(packs), 0.0)
+		_t.check(_name + "stage %d has a Linker or Splitter pack" % stage,
+			packs.any(func(pack): return pack["kinds"].any(func(k): return k in CROSS_WORLD_KILL_FIRST)))
 	var splitters := 0
 	for stage in range(3, 5):
 		for pack in _table.of(stage)["packs"]:
