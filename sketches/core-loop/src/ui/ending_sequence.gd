@@ -568,6 +568,19 @@ func _park_height(heights: PackedFloat32Array, x: float, z: float) -> float:
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
+# Match the baked 2 m samples around the crew and use a coarser grid
+# beyond the action. Shared rows keep the two resolutions watertight.
+func _ground_axis(center: float, focus: float) -> Array[int]:
+	var low := floori((center - 448.0) / 16.0) * 16
+	var high := ceili((center + 448.0) / 16.0) * 16
+	var cells: Array[int] = [low - 640]
+	for at in range(low, high + 1, int(ParkTerrain.STEP)):
+		if absf(at - focus) <= 76.0 or at % 16 == 0:
+			cells.append(at)
+	cells.append(high + 640)
+	return cells
+
+
 func _build_park_ground(holder: Node3D, stage: int, world: int, map_id: String) -> void:
 	var heights := _load_park_heights(stage, map_id)
 	if heights.is_empty():
@@ -577,19 +590,15 @@ func _build_park_ground(holder: Node3D, stage: int, world: int, map_id: String) 
 	var spot: Vector2 = pose["spot"]
 	var fwd: Vector3 = pose["fwd"]
 	var center := Vector2(spot.x + fwd.x * 260.0, spot.y + fwd.z * 260.0)
-	var step := 16
-	var half_span := 448
-	var min_x := maxi(int(-ParkTerrain.HALF), int(floorf((center.x - half_span) / step)) * step)
-	var max_x := mini(int(ParkTerrain.HALF) - step, int(ceilf((center.x + half_span) / step)) * step)
-	var min_z := maxi(int(-ParkTerrain.HALF), int(floorf((center.y - half_span) / step)) * step)
-	var max_z := mini(int(ParkTerrain.HALF) - step, int(ceilf((center.y + half_span) / step)) * step)
 	var base: Color = PARK_GROUND_TINTS.get(world, PARK_GROUND_TINTS[1])
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z in range(min_z, max_z, step):
-		for x in range(min_x, max_x, step):
-			for corner in [Vector2(x, z), Vector2(x + step, z), Vector2(x, z + step),
-				Vector2(x + step, z), Vector2(x + step, z + step), Vector2(x, z + step)]:
+	var xs := _ground_axis(center.x, spot.x)
+	var zs := _ground_axis(center.y, spot.y)
+	for j in range(zs.size() - 1):
+		for i in range(xs.size() - 1):
+			for corner in [Vector2(xs[i], zs[j]), Vector2(xs[i + 1], zs[j]), Vector2(xs[i], zs[j + 1]),
+				Vector2(xs[i + 1], zs[j]), Vector2(xs[i + 1], zs[j + 1]), Vector2(xs[i], zs[j + 1])]:
 				var h := _park_height(heights, corner.x, corner.y)
 				var shade := clampf(0.86 + h * 0.0022, 0.68, 1.16)
 				surface.set_color(Color(base.r * shade, base.g * shade, base.b * shade, 1.0))
@@ -710,12 +719,11 @@ func advance(delta: float) -> void:
 	var sweep := 0.0 if UiTokens.reduced_motion else lerpf(5.0, -5.0, smoothstep(0.0, 1.0, p))
 	if _park_stage:
 		var side := _cam_fwd.cross(Vector3.UP).normalized()
-		var cam_pos := _at - _cam_fwd * 16.0 + side * (sweep * 0.55) + Vector3.UP * 3.8
+		var cam_pos := _at - _cam_fwd * 16.0 + side * (sweep * 0.4) + Vector3.UP * 5.0
 		var cam_floor := _park_height(_active_heights, cam_pos.x, cam_pos.z)
 		cam_pos.y = maxf(cam_pos.y, cam_floor + 2.5)
-		var lift := maxf(0.0, cam_pos.y - (_at.y + 3.8))
 		camera.position = cam_pos
-		camera.look_at(_at + _cam_fwd * 8.0 + Vector3.UP * (0.2 + lift * 0.5))
+		camera.look_at(_at + Vector3.UP * 0.6)
 	elif world_index == 2:
 		camera.position = _at + Vector3(sweep, 7.0, 23.0)
 		camera.look_at(_at + Vector3(1.0, 2.5, -4.0))
@@ -809,7 +817,7 @@ func _enter_world(index: int) -> void:
 				_dig_deep = map_id == "dig_deep"
 				spot = Vector2(63.0, 184.0) if _dig_deep else Vector2(-27.0, 178.0)
 			_at = Vector3(spot.x, float(map.sample(spot.x, spot.y)[0]) + 2.0, spot.y)
-	camera.fov = 46.0 if _dig_deep else 48.0
+	camera.fov = 40.0 if _park_stage else (46.0 if _dig_deep else 48.0)
 	var side := _cam_fwd.cross(Vector3.UP).normalized() if _park_stage else Vector3.RIGHT
 	var back := -_cam_fwd if _park_stage else Vector3.FORWARD
 	if quiet_gun != null:

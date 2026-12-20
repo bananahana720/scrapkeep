@@ -13,7 +13,7 @@ const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const MusicCreditLine := preload("res://src/ui/music_credit_line.gd")
 
 
-const CRATE := Vector2(470.0, 380.0)
+const CRATE := Vector2(470.0, 304.0)
 const ROW := Vector2(440.0, 36.0)
 const OPEN_FADE := 0.12
 
@@ -39,6 +39,7 @@ var _rows := {}
 var _tape_rows := {}
 var _tape_buttons: Array[Button] = []
 var _on_air := ""
+var _station: Label
 var _menu_sounds := MenuSounds.new()
 var _open_tween: Tween
 var _suppress_focus_audio := false
@@ -54,6 +55,14 @@ func _init() -> void:
 	_tapes.add_theme_constant_override("separation", 8)
 	_tapes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tapes)
+	var dial := HBoxContainer.new()
+	dial.alignment = BoxContainer.ALIGNMENT_CENTER
+	dial.add_theme_constant_override("separation", UiTokens.GAP_L)
+	add_child(dial)
+	dial.add_child(SignalTrace.new())
+	_station = UiDraw.label(UiTokens.LABEL, Palette.AMBER)
+	dial.add_child(_station)
+	dial.add_child(SignalTrace.new())
 	var body := HBoxContainer.new()
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_theme_constant_override("separation", 24)
@@ -76,7 +85,9 @@ func _init() -> void:
 	tape_col.add_child(tape_head)
 	tape_col.move_child(tape_head, 0)
 	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
-	_note.custom_minimum_size = Vector2(0.0, 28.0)
+	_note.custom_minimum_size = Vector2(940.0, 44.0)
+	_note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_note)
 	credit_line = MusicCreditLine.new()
 	add_child(credit_line)
@@ -192,6 +203,7 @@ static func reading(profile, radio) -> Dictionary:
 func refresh(profile, radio) -> void:
 	var read := reading(profile, radio)
 	_count.text = read["count"]
+	_station.text = "MOSS  •  91.7 FM    /    Tape %02d" % (radio.mixtape + 1)
 	for b in _tape_buttons:
 		b.queue_free()
 	_tape_buttons.clear()
@@ -212,7 +224,8 @@ func refresh(profile, radio) -> void:
 	on_air.set_live(tape_live, active_track)
 	_on_air = active_track
 	var focused := focused_id()
-	_show_credit(focused.substr(2) if focused != "" else "")
+	var tracks: Array = read["found"]
+	_show_note(focused.substr(2) if focused != "" else (tracks[0] if not tracks.is_empty() else active_track))
 	_suppress_focus_audio = true
 	_fill(_crate, _rows, read["found"], false, read["ids"], active_track)
 	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
@@ -223,9 +236,16 @@ func refresh(profile, radio) -> void:
 
 
 func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, taped: Array, active_track := "") -> void:
-	for id in rows:
-		rows[id].queue_free()
+	PageShell.clear_children(list)
 	rows.clear()
+	if ids.is_empty():
+		var message := "Pick a track from the crate to start this tape." if on_tape else "Listen for new songs out on the line."
+		var hint := UiDraw.label(UiTokens.BODY, Palette.SAND, message)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(ROW.x, 100.0)
+		hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		list.add_child(hint)
+		list.add_child(SignalTrace.new())
 	for id in ids:
 		var row := TrackRow.new(id, id in taped and not on_tape, active_track != "" and id == active_track)
 		row.pressed.connect(func():
@@ -241,7 +261,7 @@ func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, tap
 
 func _show_note(id: String) -> void:
 	var t := RadioTakes.track(id)
-	_note.text = "" if t.is_empty() else "%s. %s" % [t["name"], t.get("sleeve", "")]
+	_note.text = "Moss here. The old aerial still picks up songs from the Works." if t.is_empty() else "%s. %s" % [t["name"], t.get("sleeve", "")]
 	_show_credit(id)
 
 
@@ -270,9 +290,14 @@ func focused_id() -> String:
 func focus(on_tape: bool, id: String) -> void:
 	var rows := _tape_rows if on_tape else _rows
 	if rows.has(id):
-		rows[id].grab_focus.call_deferred()
+		_focus_row.call_deferred(rows[id])
 	elif not _rows.is_empty():
-		_rows.values()[0].grab_focus.call_deferred()
+		_focus_row.call_deferred(_rows.values()[0])
+
+
+func _focus_row(row: Button) -> void:
+	if is_instance_valid(row) and row.is_visible_in_tree():
+		row.grab_focus()
 
 
 func focus_first() -> void:
@@ -296,6 +321,31 @@ func note_text() -> String:
 
 func credit_text() -> String:
 	return credit_line.shown()
+
+
+class SignalTrace extends Control:
+	var phase := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(244, 48)
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree() and not UiTokens.reduced_motion:
+			phase = fmod(phase + delta * 3.0, TAU)
+			queue_redraw()
+
+	func _draw() -> void:
+		var center := Vector2(21, size.y * 0.5)
+		draw_circle(center, 19, Palette.VERDIGRIS)
+		draw_circle(center, 14, Palette.CHARCOAL)
+		draw_arc(center, 11, 0, TAU, 24, Palette.AMBER, 2.0, true)
+		draw_circle(center, 5, Palette.LEDGER_CREAM)
+		for i in 39:
+			var amplitude := absf(sin(i * 0.43 + phase) * cos(i * 0.16 - phase)) * 16.0 + 2.0
+			var mid := Vector2(50 + i * 5, center.y)
+			draw_line(mid - Vector2.DOWN * amplitude, mid + Vector2.DOWN * amplitude, Palette.TURQUOISE, 3.0)
 
 
 class OnAirMeter extends Control:

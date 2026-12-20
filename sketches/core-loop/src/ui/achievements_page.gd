@@ -1,5 +1,6 @@
 extends VBoxContainer
 
+const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
@@ -15,9 +16,8 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const COLUMNS := 2
-const ROW_WIDTH := 600.0
-const VARIANT_WIDTH := 396.0
-const PLATE_PAD := 10.0
+const ROW_WIDTH := 556.0
+const VARIANT_WIDTH := 360.0
 const HIDDEN_NAME := "???"
 const HIDDEN_TEXT := "Keep playing."
 const BOARD_SERIAL := 49
@@ -80,7 +80,7 @@ func _init() -> void:
 	_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_XL)
 	add_child(_plate)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -121,7 +121,7 @@ func refresh(profile, progress, sitting := false) -> void:
 	PageShell.clear_children(_grid)
 	rows.clear()
 	_fill_board(profile, sitting)
-	for id in Achievements.ids():
+	for id in Achievements.ids() + Achievements.hard_ids():
 		if Secrets.shut_row(id, profile):
 			continue
 		var row := _row(id, profile, progress)
@@ -288,7 +288,7 @@ func _variant_card(entry: Dictionary) -> PanelContainer:
 	card.name = String(entry["id"])
 	card.custom_minimum_size = Vector2(VARIANT_WIDTH, 0.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_M,
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_XL,
 		Color(1.18, 1.10, 0.92, 1.0) if open else Color.WHITE)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", UiTokens.GAP_XS)
@@ -400,15 +400,21 @@ func _row(id: String, profile, progress) -> Control:
 	var earned: bool = read["earned"]
 	var box := HBoxContainer.new()
 	box.name = id
-	box.custom_minimum_size = Vector2(ROW_WIDTH, 0.0)
+	box.custom_minimum_size = Vector2(ROW_WIDTH, 76.0)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.focus_mode = Control.FOCUS_ALL
 	PageShell.focus_ring_overlay(box)
 	box.add_theme_constant_override("separation", 12)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_pad())
+	var data := Achievements.row(id)
+	var hard: bool = data.get("need") == "run_tier"
 	var star := TextureRect.new()
-	star.texture = Icons.shape("star" if earned else "ring")
-	star.modulate = Palette.AMBER if earned else Color(Palette.SLATE, 0.8)
+	star.texture = Icons.shape("double_chevron" if hard else ("star" if earned else "ring"))
+	star.modulate = Palette.AMBER if earned else (Palette.COPPER if hard else Palette.SLATE)
+	if hard:
+		var prize := Cosmetics.row(data.reward.cosmetic)
+		read.text = "Win at rung %d or higher.  •  %s" % [data.min, prize.name]
 	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	star.custom_minimum_size = Vector2(30.0, 30.0)
@@ -420,15 +426,17 @@ func _row(id: String, profile, progress) -> Control:
 	words.add_theme_constant_override("separation", 0)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(words)
-	var shade := Palette.SAND if earned else Palette.SLATE
-	words.add_child(UiDraw.label(UiTokens.LABEL, Palette.AMBER if earned else shade, read["name"], HORIZONTAL_ALIGNMENT_LEFT))
-	var text := UiDraw.label(UiTokens.BODY, Color(shade, 0.9), read["text"], HORIZONTAL_ALIGNMENT_LEFT)
+	var shade := Palette.SAND if earned else Palette.SLATE.lightened(0.32)
+	var title := UiDraw.label(UiTokens.LABEL, Palette.AMBER if earned else shade, read["name"], HORIZONTAL_ALIGNMENT_LEFT)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(title)
+	var text := UiDraw.label(UiTokens.CAPTION, shade, read["text"], HORIZONTAL_ALIGNMENT_LEFT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(text)
 	if earned and hires(id):
 		box.add_child(_timecard())
 	if read["note"] != "":
-		var note := UiDraw.label(UiTokens.BODY, Palette.AMBER if earned else Palette.SAND, read["note"], HORIZONTAL_ALIGNMENT_RIGHT)
+		var note := UiDraw.label(UiTokens.CAPTION, Palette.AMBER if earned else Palette.SAND, read["note"], HORIZONTAL_ALIGNMENT_RIGHT)
 		note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		note.name = "Note"
 		box.add_child(note)

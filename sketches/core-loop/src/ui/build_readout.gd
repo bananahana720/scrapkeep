@@ -120,7 +120,7 @@ func _init() -> void:
 func _open() -> void:
 	var ancestor := get_parent()
 	while ancestor != null:
-		if ancestor.has_method("tree") and ancestor.has_method("shop"):
+		if ancestor.has_method("tree") and ancestor.has_method("open_pick"):
 			var game = ancestor.get("game")
 			if game != null:
 				var build = game.get("build")

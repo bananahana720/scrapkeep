@@ -62,6 +62,17 @@ func _end_at(stage: int, won: bool) -> void:
 	_game.flow._end_run(won)
 
 
+func _check_recap(state: String) -> void:
+	var ledger = _game.screens.find_child("RunLedger", true, false)
+	var words := ""
+	for label in ledger.find_children("*", "Label", true, false):
+		words += label.text + " "
+	_t.check(state + " shows the build and damage", ledger.visible and words.contains("Spring Shims")
+		and words.contains("37 hull damage") and words.contains("Synergies"), words)
+	_t.check(state + " uses player language", not words.contains("_") and not words.contains("--")
+		and not words.to_lower().contains("seed"), words)
+
+
 func _run() -> void:
 	_game = await _boot("")
 	var flow = _game.flow
@@ -120,8 +131,13 @@ func _run() -> void:
 	_t.check("bot: the summary reads RUN COMPLETE", screens._title.text.contains("RUN COMPLETE"), screens._title.text)
 	_game.bot_driven = false
 
-	# A loss after the final boss's victory screen.
+	_game.run.parts.assign(["spring_shims"])
+	_game.run.metrics.hull_damage = 37.0
+	_game.flow.death_cause = "Slag press"
+	_game.events.flow_changed.emit("dead")
+	_check_recap("dead")
 	_end_at(StageDefs.COUNT, false)
+	_check_recap("summary")
 	_t.eq("loss: state is summary", flow.state_name(), "summary")
 	_t.check("loss: no ending page", not screens.ending_open(), "open")
 	_t.check("loss: the actions show", screens._actions.visible, "hidden")

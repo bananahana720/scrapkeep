@@ -9,7 +9,7 @@ extends SceneTree
 # round-trips the opened nodes. Five simulated runs on the real bus and the shipped rows.
 
 const MetaOptions := preload("res://src/core/meta_options.gd")
-const MetaPage := preload("res://src/ui/meta_page.gd")
+const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -253,14 +253,15 @@ func _round_trip() -> void:
 func _page() -> void:
 	var store := _fresh()
 	store.open_option("pocket_key")
-	var page := MetaPage.new()
+	var page := WorkOrdersPage.new()
 	root.add_child(page)
 	page.refresh(store)
-	_t.eq("the page has one row per node", page.rows.keys(), MetaOptions.ids())
-	_t.eq("the page names the level", page.level_text(), "Head starts: 1 of %d" % MetaOptions.ids().size())
-	var open := MetaPage.reading("pocket_key", store)
-	var shut := MetaPage.reading("spare_reroll", store)
-	_t.check("an opened node shows its name and what it gives", open["open"] and open["name"] == MetaOptions.row("pocket_key")["name"] and open["text"] == MetaOptions.row("pocket_key")["text"], str(open))
-	_t.eq("a closed node shows its grant's condition", shut["note"], Achievements.row(String(MetaOptions.row("spare_reroll")["grant"]))["text"])
-	_t.check("a closed node is not open", not shut["open"], str(shut))
+	page.show_tab("overrides")
+	_t.eq("the page has one row per node", page.head_start_rows.keys(), MetaOptions.ids())
+	var open: Label = page.head_start_rows.pocket_key.find_children("*", "Label", false, false)[0]
+	var shut: Label = page.head_start_rows.spare_reroll.find_children("*", "Label", false, false)[0]
+	var key := MetaOptions.row("pocket_key")
+	_t.check("an opened node shows its name and what it gives", open.text.contains(key.name) and open.text.contains(key.text))
+	var grant := Achievements.row(MetaOptions.row("spare_reroll").grant)
+	_t.check("a closed node shows its grant condition", shut.text.contains(grant.text))
 	page.free()

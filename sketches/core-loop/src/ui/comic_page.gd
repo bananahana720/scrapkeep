@@ -156,9 +156,9 @@ static func subtitle_text(p: Dictionary) -> String:
 
 static func subtitle_font(p: Dictionary, room: float, k: float) -> int:
 	var font := UiFonts.bold()
-	var fs := maxi(9, int(19.0 * k))
+	var fs := maxi(UiTokens.CAPTION, int(19.0 * k))
 	var line := subtitle_text(p)
-	while fs > 9 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+	while fs > UiTokens.CAPTION and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	return fs
 
@@ -254,15 +254,23 @@ func _draw_title(r: Rect2, p: Dictionary, k: float) -> void:
 	edge.append(poly[0])
 	draw_polyline(edge, Palette.AMBER, 4.5 * k)
 	var font := UiFonts.bold()
-	var fs := int(46.0 * k)
+	var fs := maxi(UiTokens.CAPTION, int(46.0 * k))
 	var title := title_text(p)
 	var room := r.size.x - skew * 2.0 - 12.0 * k
-	while fs > 12 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
-		fs -= 2
-	var title_pos := r.position + Vector2(skew + 12.0 * k, r.size.y * 0.55)
+	while fs > UiTokens.CAPTION and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		title = "SCRAPKEEP"
+	var subtitle := subtitle_text(p)
+	var sub_size := subtitle_font(p, room, k)
+	if font.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x > room:
+		subtitle = String(p.get("pilot_name", ""))
+	if r.size.y < font.get_height(fs) + font.get_height(sub_size):
+		subtitle = ""
+	var title_pos := r.position + Vector2(skew + 12.0 * k, r.size.y * (0.7 if subtitle == "" else 0.52))
 	draw_string(font, title_pos + Vector2(2.0 * k, 2.0 * k), title, HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(Palette.COPPER, 0.7))
 	draw_string(font, title_pos, title, HORIZONTAL_ALIGNMENT_LEFT, room, fs, Palette.AMBER)
-	draw_string(font, r.position + Vector2(skew + 12.0 * k, r.size.y * 0.86), subtitle_text(p), HORIZONTAL_ALIGNMENT_LEFT, room, subtitle_font(p, room, k), Palette.LEDGER_CREAM)
+	draw_string(font, r.position + Vector2(skew + 12.0 * k, r.size.y * 0.86), subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_size, Palette.LEDGER_CREAM)
 
 
 func _draw_panel(r: Rect2, row: Dictionary, index: int, k: float) -> void:
@@ -276,7 +284,7 @@ func _draw_panel(r: Rect2, row: Dictionary, index: int, k: float) -> void:
 		draw_rect(r, fill)
 		_hatch(r, Color(fill.darkened(0.32), 0.7), 16.0 * k, index)
 		_halftone_corner(r, Color(INK_COLOR, 0.32), k, index)
-		_silhouette(r)
+		_silhouette(r, index)
 	draw_rect(r.grow(-2.5 * k), Color(Palette.LEDGER_CREAM, 0.55), false, 1.5 * k)
 	draw_rect(r, INK_COLOR, false, 6.5 * k)
 	var sfx := String(row.get("sfx", ""))
@@ -350,11 +358,25 @@ static func _clip(a: Vector2, b: Vector2, r: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([a + d * t0, a + d * t1])
 
 
-func _silhouette(r: Rect2) -> void:
-	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.68)
-	var radius := minf(r.size.x, r.size.y) * 0.15
-	draw_circle(c, radius, Color(INK_COLOR, 0.85))
-	draw_circle(c + Vector2(-radius * 0.3, -radius * 0.3), radius * 0.28, Color(Palette.SAND, 0.5))
+func _silhouette(r: Rect2, index: int) -> void:
+	var radius := minf(r.size.x, r.size.y) * 0.19
+	var c := r.position + r.size * Vector2(0.72 if index % 2 == 0 else 0.48, 0.68)
+	var sun := r.position + r.size * Vector2(0.84, 0.36)
+	draw_circle(sun, minf(radius * 1.45, r.size.x * 0.15), Palette.SODIUM)
+	for layer in 2:
+		var ridge := PackedVector2Array([Vector2(r.position.x, r.end.y)])
+		for i in 13:
+			var y := 0.68 + layer * 0.19 + sin(i * 1.6 + index + layer) * 0.09
+			ridge.append(r.position + r.size * Vector2(i / 12.0, y))
+		ridge.append(r.end)
+		draw_colored_polygon(ridge, Color(INK_COLOR, 0.6 if layer == 0 else 1.0))
+	for i in 3:
+		var start := c + Vector2(-2.4 + i * 0.3, i * 0.47 - 0.45) * radius
+		draw_line(start, Vector2(c.x, start.y), Palette.LEDGER_CREAM, 2.0)
+	draw_circle(c, radius, INK_COLOR)
+	draw_arc(c, radius * 0.88, 0, TAU, 36, Palette.LEDGER_CREAM, 2.0, true)
+	draw_arc(c, radius * 0.62, -2.9, -0.2, 16, Palette.SODIUM, 3.0, true)
+	draw_circle(c + Vector2(0.25, -0.2) * radius, radius * 0.22, Palette.LEDGER_CREAM)
 
 
 static func burst_polygon(c: Vector2, radius: float, index: int, inner_ratio := BURST_INNER) -> PackedVector2Array:
@@ -381,10 +403,12 @@ func _burst(r: Rect2, text: String, index: int, k: float) -> void:
 	ring.append(pts[0])
 	draw_polyline(ring, INK_COLOR, 5.5 * k)
 	var font := UiFonts.bold()
-	var fs := maxi(8, int(radius * 0.72))
-	while fs > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > radius * 1.5:
-		fs -= 2
+	var fs := maxi(UiTokens.CAPTION, int(radius * 0.72))
+	while fs > UiTokens.CAPTION and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > radius * 1.5:
+		fs -= 1
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if w > r.size.x * 0.64:
+		return
 	var at := c + Vector2(-w * 0.5, fs * 0.35)
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(7.0 * k), INK_COLOR)
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Palette.LEDGER_CREAM)

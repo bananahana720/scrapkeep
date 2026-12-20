@@ -20,6 +20,19 @@ const HOSTILE := [Palette.HAZARD, Palette.BRASS]
 const HOSTILE_DISTANCE := 0.2
 const MIN_ROWS := 6
 
+# Keep universal grant IDs and saved loadouts valid. The workshop offers each
+# pilot a short selection of the Works finishes alongside their own colours.
+const WORKS_FINISHES := {
+	"pylon_engineer": ["paint_any_spark", "paint_any_tether", "paint_any_maker"],
+	"runner_gunner": ["paint_any_jolt", "paint_any_signal", "paint_any_shift"],
+	"demolitions_caster": ["paint_any_mortar", "paint_any_float", "paint_any_moth"],
+	"tarn": ["paint_any_stake", "paint_any_kelp", "paint_any_cache"],
+	"tally": ["paint_any_foreman", "paint_any_tape", "paint_any_sky"],
+	"remembered_cannon": ["paint_any_cobalt", "paint_any_brine", "paint_any_overflow"],
+	"line_splicer": ["paint_any_sluice", "paint_any_soaked", "paint_any_shift"],
+}
+const SHARED_FINISHES := ["paint_any_salt", "paint_any_night", "paint_any_ink"]
+
 const ROWS := {
 	"paint_any_salt": {"slot": "paint", "pilot": "", "name": "Salt White", "starter": true, "tint": Color("e9ecea")},
 	"paint_any_night": {"slot": "paint", "pilot": "", "name": "Night Slate", "starter": false, "tint": Color("2b3a4a")},
@@ -126,12 +139,16 @@ static func row(id: String) -> Dictionary:
 	return ROWS.get(id, {})
 
 
-static func for_slot(slot: String, pilot: String) -> Array:
+static func for_slot(slot: String, pilot: String, worn := "") -> Array:
 	var out: Array = []
 	for id in ROWS:
 		var r: Dictionary = ROWS[id]
-		if r["slot"] == slot and (r["pilot"] == "" or r["pilot"] == pilot):
-			out.append(id)
+		if r.slot != slot or (r.pilot != "" and r.pilot != pilot):
+			continue
+		if slot == "paint" and r.pilot == "" and id != worn and id not in SHARED_FINISHES:
+			if id not in WORKS_FINISHES.get(pilot, []):
+				continue
+		out.append(id)
 	return out
 
 

@@ -86,6 +86,8 @@ func _run() -> void:
 	_t.eq("pad d-pad moves to trail", page.focused_id(), "trail")
 	Push.pad(root, JOY_BUTTON_A)
 	_t.eq("pad A equips trail", profile.equipped(page.pilot, "trail"), "trail_salt_skip")
+	var trail := page.find_child("TrailPreview", true, false) as Node3D
+	_t.check("the live trail uses the delivered meshes", trail != null and not trail.find_children("*", "MeshInstance3D", true, false).is_empty())
 	_action("ui_down")
 	_t.eq("ui_down moves to decal", page.focused_id(), "decal")
 	_action("ui_accept")
@@ -164,6 +166,9 @@ func _fits(label: String, control: Control, screen: Vector2) -> void:
 
 # CUSTOMIZE.md section 9 ACCEPTANCE, the page bullet.
 func _page_checks(page, profile, screens) -> void:
+	var finishes := Cosmetics.for_slot("paint", "pylon_engineer")
+	_t.check("Sable has a curated rack", "paint_any_spark" in finishes and "paint_any_mortar" not in finishes)
+	_t.check("a legacy equipped finish stays selectable", "paint_any_mortar" in Cosmetics.for_slot("paint", "pylon_engineer", "paint_any_mortar"))
 	# Hover tries on without saving; leaving the grid returns to what is worn.
 	page._select_slot("decal")
 	page._select_slot("paint")

@@ -42,6 +42,7 @@ func _run() -> void:
 		return
 	_t.check("title stage is shown", display.active and display.stage.visible and display._layer.visible)
 	_t.check("the full-screen deck alone renders while the park builds", root.disable_3d and not display.viewport.disable_3d)
+	var bodies_before := _bodies(root)
 	display.set_camp_walk(true)
 	_t.check("walking in camp restores the main view", not root.disable_3d)
 	root.disable_3d = true
@@ -51,7 +52,7 @@ func _run() -> void:
 	root.disable_3d = false
 	display.set_camp_walk(false)
 	_t.check("returning to the menu covers the park again", root.disable_3d)
-	_t.eq("baseline alpha title body count preserved", _bodies(root), 61)
+	_t.eq("switching title views preserves the loaded physics bodies", _bodies(root), bodies_before)
 	_t.eq("stage has no collision objects", _colliders(display), 0)
 	# W1-47: the deck is the game's finished models, never shapes built in code (the audit counted 20).
 	var built: Array = display.stage.find_children("*", "MeshInstance3D", true, false).filter(
@@ -78,8 +79,10 @@ func _run() -> void:
 	await process_frame
 	_t.check("high preset drifts", display.is_processing() and not display.camera.transform.is_equal_approx(before))
 	await _capture(game, "title")
+	display.set_process(false)
 	await _check_grip(display)
 	_opening_portrait(game, display)
+	display.set_process(true)
 	GraphicsPreset.apply("low")
 	_t.near("low holds the whole cockpit", display.camera.fov, display.COCKPIT_FOV, 0.01)
 	before = display.camera.transform
@@ -152,7 +155,7 @@ func _check_grip(display: Node) -> void:
 		gaps.append(wrist.distance_to(PilotGearKit.YOKE_GRIP_LOCAL_L))
 	rig.skeleton_updated.connect(measure)
 	for tick in 18:
-		display._process(0.2)
+		display.advance(0.2)
 		await process_frame
 	rig.skeleton_updated.disconnect(measure)
 	_t.check("the pilot keeps a fist on the yoke through a breath", gaps.size() >= 2 and gaps.max() < 0.003, str(gaps))
@@ -188,13 +191,13 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	game.set_reduced_motion(true)
 	display.frame()
 	var still: Transform3D = display.camera.transform
-	display._process(1.0)
+	display.advance(1.0)
 	_t.near("reduced motion holds the gaze", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.near("reduced motion holds the reflection", metal.get_shader_parameter("lean"), 0.0, 0.001)
 	_t.check("reduced motion holds a static cockpit", display.camera.transform.is_equal_approx(still) and display.camera.fov == display.COCKPIT_FOV)
 	game.set_reduced_motion(false)
 	display.intro_hold = true
-	display._process(1.0)
+	display.advance(1.0)
 	_t.near("the gaze waits for Play", ink.get_shader_parameter("glance"), 0.0, 0.001)
 	_t.check("the painted fox has a matching portrait", display.deck_opening())
 	for hz in [60, 90, 120]:
@@ -208,7 +211,7 @@ func _opening_portrait(game: Node, display: Node) -> void:
 		var last := 11.4
 		var gradual := true
 		for tick in hz * 2:
-			display._process(1.0 / hz)
+			display.advance(1.0 / hz)
 			var lens: float = display.camera.fov
 			gradual = gradual and lens >= last and lens - last < 26.0 / hz
 			last = lens
@@ -232,7 +235,7 @@ func _opening_portrait(game: Node, display: Node) -> void:
 	portrait.advance(0.1, true, 0.5)
 	_t.check("orbit releases the print and fittings", body.material_override != ink and tail.material_override != cloth
 		and panel.material_override != metal and yoke.material_override != metal)
-	display._process(6.0)
+	display.advance(6.0)
 	var core := display.stage.get_node("SableShell").find_child("Core", true, false) as MeshInstance3D
 	var radius := core.mesh.get_aabb().size.y * core.global_basis.get_scale().y * 0.5
 	var top: Vector2 = display.camera.unproject_position(core.global_position + Vector3.UP * radius)

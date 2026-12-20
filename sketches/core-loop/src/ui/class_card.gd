@@ -51,10 +51,13 @@ void fragment() {
 
 class LockGlyph extends Control:
 	var portrait: Texture2D
+	var accent: Color
 
 	func _draw() -> void:
 		var w := minf(size.x, size.y)
 		var at := size * 0.5
+		draw_circle(at, w * 0.53, Palette.CHARCOAL)
+		draw_arc(at, w * 0.53, 0.0, TAU, 32, accent, 2.0, true)
 		if portrait != null:
 			draw_texture_rect(portrait, Rect2(at - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, Color("a9b7ce"))
 		var radius := maxf(10.0, w * 0.29)
@@ -173,6 +176,12 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	_hint = _text("", UiTokens.CAPTION, Palette.AMBER)
 	_hint.add_theme_constant_override("line_spacing", -2)
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var plate = ScrapFrame.hand_tag(UiTokens.Hand.KEEPER, _serial + 6)
+	plate.hole = false
+	plate.border_color = color
+	plate.content_margin_left = 5.0
+	plate.content_margin_right = 5.0
+	_hint.add_theme_stylebox_override("normal", plate)
 	_hint.visible = false
 	line.add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -379,6 +388,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 	_glyph.visible = not locked
 	_lock.visible = locked
 	_hint.text = hint_text if hint_text != "" else "Locked"
+	accessibility_description = _hint.text if locked else ""
 	_hint.visible = locked
 	if locked:
 		var shade := ShaderMaterial.new()
@@ -488,7 +498,7 @@ func _refresh_alt_cells(current: String) -> void:
 
 func paint_options() -> Array:
 	var out: Array = [""]
-	for id in Cosmetics.for_slot("paint", def.id):
+	for id in Cosmetics.for_slot("paint", def.id, paint_shown()):
 		if CosmeticWear.owns(_profile, id):
 			out.append(id)
 	return out
@@ -499,7 +509,7 @@ func owns_paint() -> bool:
 		return false
 	if paint_shown() != "":
 		return true
-	for id in Cosmetics.for_slot("paint", def.id):
+	for id in Cosmetics.for_slot("paint", def.id, paint_shown()):
 		if not Cosmetics.row(id)["starter"] and CosmeticWear.owns(_profile, id):
 			return true
 	return false
@@ -619,6 +629,7 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	row.add_child(glyph)
 	_lock = LockGlyph.new()
 	_lock.portrait = glyph.texture
+	_lock.accent = color
 	_lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_lock.custom_minimum_size = Vector2.ONE * side
 	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -793,8 +804,9 @@ func _apply() -> void:
 	if preview != null:
 		preview.open = openness
 	if _line != null:
-		_line.self_modulate.a = float(not (locked and is_open()))
-		_hint.modulate.a = float(is_open())
+		var show_hint := locked and (is_open() or _compact)
+		_line.self_modulate.a = float(not show_hint)
+		_hint.modulate.a = float(show_hint)
 
 
 func _rival_open() -> bool:

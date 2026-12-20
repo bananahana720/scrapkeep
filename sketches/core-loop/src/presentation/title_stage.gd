@@ -23,7 +23,7 @@ const INTRO_IDLE_S := 20.0
 const MATCH_FOV := 11.4
 const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
 const PULLBACK_S := 1.92
-const COCKPIT_FOV := 32.0
+const COCKPIT_FOV := 31.0
 const COCKPIT_LOOK := Vector3(-0.92, 1.60, 3.5)
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
@@ -324,6 +324,10 @@ func _resize() -> void:
 
 
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
 	if intro_playing():
 		return
 	if not intro_hold:

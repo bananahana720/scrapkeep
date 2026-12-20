@@ -14,7 +14,6 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
-const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
 
 # The title's achievements page and the toast for an earn (P3). On the real title, driven
 # by its key and its button:
@@ -98,15 +97,10 @@ func _run() -> void:
 	var rows: Dictionary = page.rows
 	# 2026-10-17 (first-win secrets): the six secret paint rows stay off the page until earned.
 	_t.eq("P3-3 one row per achievement", rows.keys(), _listed())
-	# 2026-10-10 (w13 B5 fix round, re-pin): B5 ships the skill bar's three shared grant rows
-	# (CUSTOMIZE section 8, Shared), 36 + 3.
-	# 2026-10-11 (w13 SG12, merge re-pin): the four ach_meta_* between-run option grants, 39 + 4.
-	# 2026-10-12 (W13 coordinator): the pin holds the shared rows; P-C kit rows sit in marked blocks.
-	# 2026-10-17 (crown authored pass): isles_rescued, Tally's sky-islands rescue, 43 + 1.
-	# 2026-10-19 (w20 ACHIEVEMENTS-REFRESH): six reward-free content-family rows; was 44.
-	# 2026-10-24 merge of #406 (world 1 unit 16, shift board: six brindle_mark_* rows) onto #402's
-	# five ach_w19_* rows: 50 + 5 + 6.
-	_t.eq("P3-3 sixty-one rows today", PilotBlocks.shared(rows.keys(), "res://src/core/achievements.gd").size(), 61)
+	for tier in range(1, 6):
+		var id := "hard_rung_%d" % tier
+		var prize := Achievements.reward_of(id)
+		_t.check("Hard %d offers a look" % tier, rows.has(id) and prize.has("cosmetic"))
 	await _frames(2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
 	await _reach_rows(page)
@@ -195,6 +189,14 @@ func _run() -> void:
 	_t.check("PG10 mind_quieted row shows its name and date", mq.has(String(Achievements.row("mind_quieted")["name"])) and mq.has(won_stamp), "%s" % [mq])
 	_t.check("PG10 full_rack stays unearned", not AchievementsPage.reading("full_rack", fresh, progress)["earned"] and not fr.has(won_stamp), "%s" % [fr])
 	_t.eq("PG10 first_win counted once", progress.count_of("first_win"), 1.0)
+	_t.check("a normal win earns no Hard reward", not fresh.earned("hard_rung_1"))
+	_game.run.run_tier = 2
+	bus.run_started.emit("pylon_engineer")
+	bus.run_ended.emit(true)
+	for tier in range(1, 4):
+		var id := "hard_rung_%d" % tier
+		var look: String = Achievements.reward_of(id).cosmetic
+		_t.eq("Hard 2 pays through rung %d" % tier, fresh.has_cosmetic(look), tier <= 2)
 	progress.free()
 	bus.free()
 	_game.queue_free()
@@ -252,4 +254,4 @@ func _reach_rows(page) -> void:
 
 # The rows the page lists for the game's profile: every row but an unearned first-win secret.
 func _listed() -> Array:
-	return Achievements.ids().filter(func(id): return not Secrets.shut_row(id, _game.ctx.profile))
+	return (Achievements.ids() + Achievements.hard_ids()).filter(func(id): return not Secrets.shut_row(id, _game.ctx.profile))

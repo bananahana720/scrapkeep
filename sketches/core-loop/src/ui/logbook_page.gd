@@ -17,7 +17,15 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const STATUS_TEXT := {"none": "", "unencountered": "Unencountered", "new": "New", "available": "Available"}
 const TABS := ["entries", "arcs", "pairs", "trail", "foreman"]
 const TAB_WORDS := {"entries": "Entries", "arcs": "Crew arcs", "pairs": "Chemistry", "trail": "Wire trail", "foreman": "Foreman"}
-const WIDTH := 1020.0
+const Icons := preload("res://src/ui/icons.gd")
+const MARKS := {
+	"build": ["bolt", Palette.AMBER],
+	"world": ["diamond", Palette.TURQUOISE],
+	"enemy": ["target", Palette.COPPER],
+	"npc": ["tag", Palette.SAND],
+	"coop": ["rings", Palette.SLATE_INK],
+}
+const WIDTH := 1152.0
 const SERIAL := 81
 const OPEN_FADE := 0.12
 const DETAIL_FADE := 0.10
@@ -119,7 +127,7 @@ func _init() -> void:
 
 	var list_plate := PanelContainer.new()
 	list_plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_plate.custom_minimum_size = Vector2(440.0, 0.0)
+	list_plate.custom_minimum_size = Vector2(506.0, 0.0)
 	list_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PageShell.dress_hand_panel(list_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_L)
 	split.add_child(list_plate)
@@ -154,7 +162,7 @@ func _init() -> void:
 	detail = Label.new()
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.custom_minimum_size = Vector2(460.0, 0.0)
+	detail.add_theme_constant_override("line_spacing", UiTokens.GAP_XS)
 	detail.add_theme_font_override("font", UiFonts.bold())
 	detail.add_theme_font_size_override("font_size", UiTokens.BODY)
 	detail.add_theme_color_override("font_color", Palette.SAND)
@@ -279,9 +287,18 @@ func open_entry(id: String) -> void:
 		if entry["id"] != id:
 			continue
 		_read_row(id, entry)
-		var words: String = _codex.entry_detail(id, _profile)
-		detail.text = "%s\n%s" % [entry["name"], words]
+		_preview_entry(entry)
 		return
+
+
+func _preview_entry(entry: Dictionary) -> void:
+	var words: String = _codex.entry_detail(entry.id, _profile)
+	if words.is_empty():
+		words = "Look for this out on the line."
+	var status: String = STATUS_TEXT.get(_codex.status(entry.id, _profile), "")
+	detail.text = "%s    /    %s\n\n%s\n%s" % [{"npc": "Crew", "coop": "Teamwork"}.get(entry.category, String(entry.category).capitalize()), status, entry.name, words]
+	var scroll := detail.get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
 
 
 func open_arc(cast_id: String) -> void:
@@ -416,6 +433,9 @@ func _build_entries() -> void:
 		rows[id] = button
 		_focus_ring.append(button)
 		_read_row(id, entry)
+		if rows.size() == 1:
+			_preview_entry(entry)
+		button.focus_entered.connect(_preview_entry.bind(entry))
 		button.pressed.connect(func():
 			_play_ui("menu_confirm")
 			open_entry(id)
@@ -616,7 +636,7 @@ func _chapter_chase(ch: Dictionary) -> String:
 
 
 func _apply_detail_hand(hand: int) -> void:
-	PageShell.dress_hand_panel(_detail_panel, hand, UiTokens.GAP_XL, UiTokens.GAP_L)
+	PageShell.dress_hand_panel(_detail_panel, hand, UiTokens.GAP_XXL, UiTokens.GAP_XXL)
 	if detail != null:
 		detail.add_theme_font_override("font", UiFonts.face(hand))
 		detail.add_theme_color_override("font_color", UiTokens.HANDS[hand].ink)
@@ -637,6 +657,12 @@ func _pair_title(pair: Dictionary) -> String:
 
 func _read_row(id: String, entry: Dictionary) -> void:
 	var status: String = entry["status"]
+	var mark: Array = MARKS.get(entry.get("category"), MARKS.world)
+	var button: Button = rows[id]
+	button.icon = Icons.shape(mark[0])
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 28)
+	button.add_theme_color_override("icon_normal_color", mark[1])
 	var suffix: String = STATUS_TEXT.get(status, "")
 	rows[id].text = ("%s   %s" % [entry["name"], suffix]) if suffix != "" else String(entry["name"])
 	rows[id].add_theme_color_override("font_color", Palette.AMBER if status == "new" else Palette.SAND if entry["known"] else UiTokens.quiet())
@@ -646,10 +672,13 @@ func _row_button(id: String) -> Button:
 	var button := Button.new()
 	button.name = id
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size = Vector2(410.0, UiTokens.TARGET)
+	button.add_theme_constant_override("h_separation", UiTokens.GAP_M)
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", UiFonts.bold())
-	button.add_theme_font_size_override("font_size", UiTokens.BODY)
+	button.add_theme_font_size_override("font_size", UiTokens.CAPTION)
 	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_S, 1.5)
 	button.focus_entered.connect(func():
 		if not _suppress_focus_audio:

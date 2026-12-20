@@ -28,6 +28,7 @@ const REST_SPIN := 2.5
 const SHOW_FACE := 1.6
 const PULL_BACK := 0.65
 const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
+const SHELL_PORTRAITS := {"remembered_cannon": Vector3(-1.65, 0.76, 3.45)}
 const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
 const NEAR_FOV := 33.0
 const FOLLOW_OFFSET := Vector3(-0.4, 1.0, 5.9)
@@ -143,7 +144,7 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
 	_build_stage(portrait)
-	if portrait and def != null:
+	if portrait and def != null and not SHELL_PORTRAITS.has(def.id):
 		_painter = HeroAssets.previewing()
 		_pod = Node3D.new()
 		_viewport.add_child(_pod)
@@ -557,7 +558,8 @@ func _process(delta: float) -> void:
 
 
 func _frame(k: float) -> void:
-	var at := (ball.position + NEAR_OFFSET).lerp(_follow + FOLLOW_OFFSET, k)
+	var near: Vector3 = SHELL_PORTRAITS.get(def.id, NEAR_OFFSET)
+	var at := (ball.position + near).lerp(_follow + FOLLOW_OFFSET, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
 	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(_follow + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:

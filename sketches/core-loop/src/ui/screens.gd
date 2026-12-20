@@ -1,6 +1,7 @@
 extends CanvasLayer
 
-const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
+const UiDraw := preload("res://src/ui/ui_draw.gd")
+const BUILD_READOUT_PATH := "res://src/ui/build_readout.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const Palette := preload("res://src/core/palette.gd")
@@ -103,6 +104,7 @@ var _latch_cue
 var _latch_held := 0.0
 var _latch_glyph := ""
 var _stats: HBoxContainer
+var _recap: PanelContainer
 var _choices: Control
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
@@ -209,8 +211,15 @@ func setup(game_ref) -> void:
 	_body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_body)
 	_build_memo()
+	var results := _row(UiTokens.GAP_XXXL)
+	_content.add_child(results)
 	_stats = _row(UiTokens.GAP_XL)
-	_content.add_child(_stats)
+	results.add_child(_stats)
+	_recap = PanelContainer.new()
+	_recap.name = "RunLedger"
+	_recap.visible = false
+	results.add_child(_recap)
+	_stats.visibility_changed.connect(func(): _recap.visible = _stats.visible and _state in END_STATES)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
 	_choices = Control.new()
@@ -605,6 +614,8 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
+	_recap.visible = state in END_STATES
+	PageShell.clear_children(_recap)
 	_play_plate = null
 	_title_more.hide()
 	_hide_page(_help_node)
@@ -703,7 +714,8 @@ func _on_flow_changed(state: String) -> void:
 			var tip_line := String((load(DEATH_TIPS_PATH) as Script).call("shown", game.flow.death_tip)) if game.flow.death_tip != "" else ""
 			if memo == "" and tip_line != "":
 				said += "\n" + tip_line
-			_show("SCRAPPED", (load(EVENT_KINDS_PATH) as Script).call("color", "player_died"), said.strip_edges())
+			_show("SCRAPPED", Palette.SODIUM, said.strip_edges() if said.strip_edges() != "" else "Hull broken")
+			_summary_stats()
 			_show_memo(memo, tip_line)
 			_action("new", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
@@ -740,9 +752,6 @@ func _on_flow_changed(state: String) -> void:
 				if game.flow.death_tip != "":
 					memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run))
 			var after := PackedStringArray()
-			var trade_lines := String((load(RESULTS_ODDS_PATH) as Script).call("text", game.run.summary().trade_pockets)) if game.ctx.dev else ""
-			if trade_lines != "":
-				after.append(trade_lines)
 			var epitaph := String(_victory_boss.get("epitaph", ""))
 			if epitaph != "":
 				after.append(epitaph)
@@ -1745,6 +1754,7 @@ func _fit_comic() -> void:
 		return
 	var line_h := _body.get_line_height() + _body.get_theme_constant("line_spacing")
 	var height := comic_height(_screen().y, _body.get_line_count() + _memo_lines(line_h), line_h)
+	height = minf(height, maxf(COMIC_MIN_HEIGHT, _screen().y - 470.0))
 	comic.custom_minimum_size = Vector2(height * 0.75, height)
 
 
@@ -1863,11 +1873,61 @@ static func summary_chips(s: Dictionary, stage_count: int) -> Array:
 	return (load(SUMMARY_ROWS_PATH) as Script).call("rows", s, stage_count)
 
 
+func _run_ledger() -> void:
+	var run = game.run
+	var world := Worlds.row(game.ctx.stages.world_of(run.stage))
+	var build: Dictionary = (load(BUILD_READOUT_PATH) as Script).call("describe", run.parts, run.extra)
+	var parts := PackedStringArray()
+	for item in build.parts:
+		parts.append(item.title)
+	var links := PackedStringArray(build.synergies)
+	for link in build.cross_synergies:
+		links.append(link.name)
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Palette.LEDGER_CREAM
+	paper.border_color = Palette.RUST
+	paper.set_border_width_all(3)
+	paper.border_width_left = 10
+	paper.set_content_margin_all(10.0)
+	paper.content_margin_left = 22.0
+	_recap.add_theme_stylebox_override("panel", paper)
+	_recap.custom_minimum_size = Vector2(396.0, 132.0)
+	var scroll := ScrollContainer.new()
+	scroll.focus_mode = Control.FOCUS_ALL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_recap.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	var head := _row(UiTokens.GAP_S)
+	column.add_child(head)
+	var icons := load(ICONS_PATH) as Script
+	var crest := TextureRect.new()
+	crest.texture = icons.call("texture", icons.call("class_icon_id", run.class_id()))
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.custom_minimum_size = Vector2(26, 26)
+	head.add_child(crest)
+	var pilot := String(run.summary()["class"])
+	var stage := "%s   •   %s   /   Stage %d" % [pilot, world.get("name", "Works"), game.ctx.stages.local(run.stage)]
+	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.CHARCOAL, stage))
+	var lines := [
+		"%d hull damage   •   %d cogs earned" % [roundi(run.metrics.get("hull_damage", 0.0)), run.earned_cogs],
+		"Parts    " + (", ".join(parts) if not parts.is_empty() else "None fitted"),
+		"Synergies    " + (", ".join(links) if not links.is_empty() else "None triggered"),
+	]
+	var text := UiDraw.label(UiTokens.CAPTION, Palette.CHARCOAL, "\n".join(lines), HORIZONTAL_ALIGNMENT_LEFT)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(text)
+
+
 func _summary_stats() -> void:
-	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_XXL + UiTokens.GAP_XS)
+	_run_ledger()
+	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_L)
 	var summary_rows := load(SUMMARY_ROWS_PATH) as Script
 	for block in summary_rows.call("grouped", summary_chips(game.run.summary(), game.flow.run_stage_count())):
 		var group := VBoxContainer.new()
+		group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS))
@@ -1882,7 +1942,7 @@ func _summary_stats() -> void:
 			rule.color = Color(Palette.COPPER, 0.65)
 			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			group.add_child(rule)
-		var cells := _row(UiTokens.GAP_XL)
+		var cells := _row(UiTokens.GAP_M)
 		for chip in block[1]:
 			cells.add_child(_stat_cell(chip))
 		group.add_child(cells)
@@ -2001,7 +2061,7 @@ func _layout_backdrop() -> void:
 			_content.anchor_top = 0.62
 		elif _seal != null:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.91)
-		_content.add_theme_constant_override("separation", 24)
+		_content.add_theme_constant_override("separation", UiTokens.GAP_S if _state in END_STATES else 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
 

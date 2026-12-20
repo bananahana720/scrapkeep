@@ -219,20 +219,24 @@ const MASTERY_ROWS := {
 	"ach_rogues_all": {"name": "Off the Books", "text": "Down three rogue machines across the works.", "on": "world_fact",
 		"where": {"kind": "rogue_downed"}, "count": 3, "reward": {}},
 	"hard_rung_1": {"name": "Hard Rung One", "text": "Win a run on hard rung one.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 1, "reward": {}},
+		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 1, "reward": {"cosmetic": "trail_ink_stitch"}},
 	"hard_rung_2": {"name": "Hard Rung Two", "text": "Win a run on hard rung two.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 2, "reward": {}},
+		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 2, "reward": {"cosmetic": "decal_thimble"}},
 	"hard_rung_3": {"name": "Hard Rung Three", "text": "Win a run on hard rung three.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 3, "reward": {}},
+		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 3, "reward": {"cosmetic": "trail_forge_chips"}},
 	"hard_rung_4": {"name": "Hard Rung Four", "text": "Win a run on hard rung four.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 4, "reward": {}},
+		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 4, "reward": {"cosmetic": "decal_curtain_call"}},
 	"hard_rung_5": {"name": "Hard Rung Five", "text": "Win a run on hard rung five.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 5, "reward": {}},
+		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 5, "reward": {"cosmetic": "trail_any_downbeat"}},
 }
 
 
 static func ids() -> Array:
 	return ROWS.keys()
+
+
+static func hard_ids() -> Array:
+	return MASTERY_ROWS.keys().filter(func(id): return MASTERY_ROWS[id].get("need") == "run_tier")
 
 
 static func mastery_ids() -> Array:

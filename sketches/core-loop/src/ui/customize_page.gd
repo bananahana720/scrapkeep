@@ -101,6 +101,9 @@ var _intro_left := -1.0
 var _intro_class := 1
 var _container: SubViewportContainer
 var _viewport: SubViewport
+var _stamp: TextureRect
+var _trail: Node3D
+var _trail_id := ""
 var _pivot: Node3D
 var _camera: Camera3D
 var _painter
@@ -375,6 +378,13 @@ func _build_preview() -> void:
 	_place_camera()
 	_painter = HeroAssets.previewing()
 	_decal_view = CosmeticPresentation.new()
+	_stamp = TextureRect.new()
+	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_stamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_stamp.position = Vector2(28, 28)
+	_stamp.size = Vector2(88, 88)
+	_container.add_child(_stamp)
 
 
 func _place_camera() -> void:
@@ -470,10 +480,44 @@ func refresh_preview(animate := true) -> void:
 		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot}, tints)
 	if _rec.get("pilot") != null:
 		_painter.fit_outfit(_rec.pilot, look("outfit"), tints)
-	_decal_view._apply_decal(_rec, resolver.resolve(look("decal"), assets) if look("decal") != "" and not Cosmetics.is_pending(look("decal")) else {})
+	_preview_trail(look("trail"))
+	var decal_id := look("decal")
+	var decal := resolver.resolve(decal_id, assets) if decal_id != "" and not Cosmetics.is_pending(decal_id) else {}
+	_decal_view._apply_decal(_rec, decal)
+	_stamp.texture = decal.get("resource")
+	_stamp.modulate = decal.get("tint", Color.WHITE)
 	if reduced_motion and is_visible_in_tree():
 		_container.modulate.a = 0.4
 		create_tween().tween_property(_container, "modulate:a", 1.0, CROSSFADE_SECONDS)
+
+
+func _preview_trail(id: String) -> void:
+	if id == _trail_id:
+		return
+	_trail_id = id
+	if _trail != null:
+		_trail.free()
+		_trail = null
+	if id == "" or Cosmetics.is_pending(id):
+		return
+	var row := resolver.resolve(id, assets)
+	if row.is_empty():
+		return
+	_trail = Node3D.new()
+	_trail.name = "TrailPreview"
+	_viewport.add_child(_trail)
+	for i in 4:
+		var print_mesh: Node3D = row.resource.instantiate()
+		_trail.add_child(print_mesh)
+		print_mesh.position = Vector3(-0.54 + i * 0.36, -0.92, 1.02)
+		print_mesh.rotation.y = PI * 0.5
+		var stamps := print_mesh.find_children("*", "MeshInstance3D", true, false)
+		if not stamps.is_empty():
+			var mesh := stamps.front() as MeshInstance3D
+			print_mesh.scale *= 0.32 / mesh.get_aabb().get_longest_axis_size()
+			var ink := mesh.get_active_material(0).duplicate() as StandardMaterial3D
+			ink.albedo_color = row.tint
+			Palette.override_surface(mesh, 0, ink)
 
 
 func preview_rec() -> Dictionary:
@@ -552,6 +596,11 @@ static func backfill(profile, progress) -> int:
 	if profile == null or progress == null:
 		return 0
 	var granted := 0
+	for id in Achievements.hard_ids():
+		var prize: String = Achievements.reward_of(id).cosmetic
+		if profile.earned(id) and not profile.has_cosmetic(prize):
+			profile.unlock_cosmetic(prize)
+			granted += 1
 	for id in Achievements.ids():
 		if not id.begins_with("ach_d7_") or profile.earned(id):
 			continue
@@ -587,7 +636,7 @@ static func equip(profile, owner: String, slot_id: String, id: String) -> bool:
 
 func shown_ids(slot_id: String) -> Array:
 	var out: Array = []
-	for id in Cosmetics.for_slot(slot_id, pilot):
+	for id in Cosmetics.for_slot(slot_id, pilot, selected(slot_id)):
 		if not Cosmetics.is_pending(id) and not Secrets.shut_paint(id, _profile):
 			out.append(id)
 	return out
@@ -715,6 +764,7 @@ func _build_cards() -> void:
 		cards.append(Card.new(id, state, r.get("tint", Palette.SAND), String(r.get("name", id))))
 	for card in cards:
 		card.mouse_entered.connect(_hover_card.bind(card))
+		card.focus_entered.connect(_hover_card.bind(card))
 		card.pressed.connect(click_card.bind(card))
 		_grid.add_child(card)
 
@@ -732,7 +782,8 @@ func hover_text(card) -> String:
 	if card.state == "locked":
 		var grant := Achievements.for_cosmetic(card.id)
 		var g := Achievements.row(grant)
-		var line := "%s. %s %s" % [card.words, String(g.get("name", "Locked")) + ":", String(g.get("text", ""))]
+		var title := String(g.get("name", "Locked"))
+		var line := "%s. %s" % [title if title == card.words else "%s • %s" % [card.words, title], String(g.get("text", ""))]
 		var need := float(g.get("count", 1))
 		var have := 0.0
 		if _progress != null and _progress.has_method("count_of"):
@@ -745,7 +796,9 @@ func hover_text(card) -> String:
 
 func _hover_card(card) -> void:
 	_hover.text = hover_text(card)
-	if card.state in ["owned", "new", "worn"]:
+	if card.state == "hidden":
+		_leave_grid()
+	else:
 		trying = {"slot": slot, "id": card.id}
 		refresh_preview()
 
@@ -785,8 +838,8 @@ func click_card(card) -> bool:
 func _select_slot(id: String) -> void:
 	if id == slot or not id in Cosmetics.SLOTS:
 		return
+	_leave_grid()
 	slot = id
-	trying = {}
 	_seen_clock.clear()
 	_build_cards()
 	if reduced_motion or not is_inside_tree():
@@ -845,6 +898,7 @@ func _row_clicked(id: String) -> void:
 
 
 func _step(id: String, direction: int) -> void:
+	trying = {}
 	if id == "pilot":
 		pilot = _pilots[posmod(_pilots.find(pilot) + direction, _pilots.size())]
 	elif id in Cosmetics.SLOTS:

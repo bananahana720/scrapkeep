@@ -66,29 +66,18 @@ static func draw(canvas: Control, screen: Vector2, card: Dictionary, build: floa
 		_caption(canvas, card, caption, scale, fade * minf(1.0, burst_s / 0.2), burst_s, reduced)
 
 
-static func _pool_texture(canvas: Control) -> GradientTexture2D:
-	if canvas.has_meta("_crest_pool"):
-		return canvas.get_meta("_crest_pool") as GradientTexture2D
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(INK, 0.0))
-	ramp.set_color(1, INK)
-	ramp.add_point(0.55, Color(INK, 0.18))
-	var tex := GradientTexture2D.new()
-	tex.gradient = ramp
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 128
-	tex.height = 128
-	canvas.set_meta("_crest_pool", tex)
-	return tex
-
-
 static func _spotlight(canvas: Control, screen: Vector2, at: Vector2, scale: float, alpha: float) -> void:
-	var pool_tex := _pool_texture(canvas)
 	var pool := Rect2(at - Vector2.ONE * POOL_R * scale, Vector2.ONE * POOL_R * 2.0 * scale)
 	var veil := Color(INK, alpha)
-	canvas.draw_texture_rect(pool_tex, pool, false, Color(Color.WHITE, alpha))
+	var radius := POOL_R * scale
+	for quadrant in 4:
+		var start := quadrant * PI * 0.5
+		var corner := at + Vector2.from_angle(start + PI * 0.25) * radius * sqrt(2.0)
+		var wedge := PackedVector2Array([corner])
+		for i in 17:
+			wedge.append(at + Vector2.from_angle(start + PI * i / 32.0) * radius)
+		canvas.draw_colored_polygon(wedge, veil)
+	canvas.draw_arc(at, radius * 0.85, 0, TAU, 64, Color(INK, alpha * 0.45), radius * 0.3)
 	canvas.draw_rect(Rect2(0, 0, screen.x, maxf(pool.position.y, 0.0)), veil)
 	canvas.draw_rect(Rect2(0, pool.end.y, screen.x, maxf(screen.y - pool.end.y, 0.0)), veil)
 	canvas.draw_rect(Rect2(0, pool.position.y, maxf(pool.position.x, 0.0), pool.size.y), veil)

@@ -91,7 +91,19 @@ func _page_view(page: Dictionary) -> Control:
 	return view
 
 
+func _draw() -> void:
+	var count := mini(pages.size(), 15)
+	var first := clampi(index - count / 2, 0, pages.size() - count)
+	for i in count:
+		var pos := Vector2(size.x * 0.5 + (i - (count - 1) * 0.5) * 17.0, 59.0)
+		if i + first == index:
+			draw_rect(Rect2(pos - Vector2(5, 5), Vector2(10, 10)), Palette.AMBER)
+		else:
+			draw_arc(pos, 3.5, 0, TAU, 16, Palette.SAND, 1.5, true)
+
+
 func _rebuild() -> void:
+	queue_redraw()
 	if is_instance_valid(_view):
 		_holder.remove_child(_view)
 		_view.queue_free()
@@ -148,7 +160,7 @@ static func dress_lectern_materials(model: Node3D) -> void:
 				copy.emission_enabled = true
 				copy.emission = LECTERN_GLOW_COLOR
 				copy.emission_energy_multiplier = 0.38
-			mi.set_surface_override_material(s, copy)
+			Palette.override_surface(mi, s, copy)
 
 
 static func mount_lectern(hub) -> Node3D:
@@ -190,15 +202,20 @@ static func mount_lectern(hub) -> Node3D:
 	holder.add_child(col_body)
 	var ao := MeshInstance3D.new()
 	ao.name = "LecternAO"
-	var disc := CylinderMesh.new()
-	disc.top_radius = LECTERN_AO_RADIUS
-	disc.bottom_radius = LECTERN_AO_RADIUS
-	disc.height = 0.01
-	disc.radial_segments = 24
-	ao.mesh = disc
+	var disc := SurfaceTool.new()
+	disc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		disc.set_color(Color.WHITE)
+		disc.add_vertex(Vector3.ZERO)
+		disc.set_color(Color(Color.WHITE, 0.0))
+		for k in [i, i + 1]:
+			var edge := Vector2.from_angle(TAU * k / 24.0) * LECTERN_AO_RADIUS
+			disc.add_vertex(Vector3(edge.x, 0.0, edge.y))
+	ao.mesh = disc.commit()
 	var ao_mat := StandardMaterial3D.new()
 	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.vertex_color_use_as_albedo = true
 	ao_mat.albedo_color = Color(0.08, 0.06, 0.05, 0.44)
 	ao.material_override = ao_mat
 	ao.position.y = 0.018
