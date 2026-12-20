@@ -1189,7 +1189,7 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
 			"circuit": hit_kind == "arc" and part == FieldTools.RELAY,
 			"body_contact": target != null and target.has_method("resolving_contact") and target.resolving_contact(self, hit_kind),
-			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(hit_kind), "mount": family if mount_driver != null else ""})
+			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(hit_kind), "mount": family if mount_driver != null and not spec.get("colossal", false) else ""})
 	if hit_kind == "guard_rack":
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false

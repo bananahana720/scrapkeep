@@ -50,6 +50,8 @@ func _run() -> void:
 		var live := await _stagger({}, true, 4.0, stage)
 		_t.check("stage %d ring reaches the ball once" % stage,
 				live["hits"] == [Warden.counter_damage(stage)] and live["counters"] == 1 and live["hit_at"] > 0.6, str(live))
+		if Roster.warden_family(stage) == Roster.REACTOR:
+			_t.eq("stage %d reactor vent cues once" % stage, live["vents"], 1)
 	var off := await _stagger({"warden.counter_damage_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, true)
 	_t.check("disabled: a full stagger passes with no counter and no hit", off["counters"] == 0 and off["hits"].is_empty() and not off["ring_after"], str(off))
 	_t.eq("disabled: counter reads 0 at every stage and out of range", [Warden.counter_damage(0), Warden.counter_damage(STAGE), Warden.counter_damage(7)], [0.0, 0.0, 0.0])

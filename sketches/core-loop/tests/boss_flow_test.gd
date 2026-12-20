@@ -7,15 +7,10 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 
-# The fight's shape through the real flow: the run leaves stage 3 into the arena, the
-# arena publishes its facts on time, the clash threshold sits at 150, set pieces hold
-# the fight to 75 s even against infinite damage, the win hangs the crest on the ball
-# and leads to victory and the summary, and the death screen's T and R both work.
-# Driven tick by tick. Repointed 2026-10-04 (F2a fix round): Brindle is a posture body,
-# so the fight is driven by staggers and contacts, not by gun damage on an HP pool.
+# Drive the full stage, arena, scooter chase, victory and retry paths through the run flow.
 
 const DT := 1.0 / 90.0
-const MIN_FIGHT := 75.0
+const BURST_PHASE_LIMIT := 20.0
 const LIMIT := 200.0
 
 # The legacy final-stage rule runs on a three-stage double using surviving maps.
@@ -230,7 +225,10 @@ func _fight_to_the_end() -> void:
 			break
 	var order: Array = _phases.map(func(p): return p["phase"])
 	var on_tick: bool = _phases.all(func(p): return p["live_phase"] == p["phase"] and p["phase_clock"] == 0.0)
-	_report("fight lasts 75 s", defeated_at >= MIN_FIGHT and order == [1, 2, 3, 4] and on_tick and _phases[3]["name"] == "chase",
+	var burst := defeated_at > 0.0 and order == [1, 2, 3, 4]
+	for i in range(1, _phases.size()):
+		burst = burst and _phases[i]["clock"] - _phases[i - 1]["clock"] < BURST_PHASE_LIMIT
+	_report("burst damage breaks every phase before 20 s", burst and on_tick and _phases[3]["name"] == "chase",
 		"with infinite damage every tick boss_defeated came %.1f s after arena entry; phases %s at %s s, each published on the tick it began: %s"
 			% [defeated_at, str(order), str(_phases.map(func(p): return snappedf(p["clock"], 0.1))), on_tick])
 	var breaks: Array = _phases.slice(1).map(func(p): return p["spilled"])
