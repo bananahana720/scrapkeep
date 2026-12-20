@@ -1,5 +1,6 @@
 extends "res://src/world/camp_mail_meshes.gd"
 
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Banks := preload("res://src/world/camp_banks.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const StitchRelay := preload("res://src/world/camp_stitch_relay.gd")
@@ -77,7 +78,7 @@ func lay_out(parent: Node3D, boots: MultiMesh, cook: Node3D) -> void:
 		elif row.load == Load.POST:
 			worker.host = tailor
 			worker.home = _ridge * Layout.place(KENNEL, 0.56)
-			worker.grip = Vector3(0.44, 0.8, 0.73)
+			worker.grip = Vector3(0.44, 0.61, 0.73)
 		elif cook != null:
 			worker.host = cook
 			worker.home = cook.transform
@@ -96,7 +97,7 @@ func _depot(worker: Errand, index: int, offset: Vector3) -> void:
 	else:
 		worker.start = yard + Vector3(1.48, 0.11, 0.85)
 		worker.home = Layout.place(yard + CLERK, -PI * 0.5)
-		worker.grip = Vector3(0.15, 0.66, 0.78)
+		worker.grip = Vector3(0.15, 0.56, 0.78)
 	worker.span = yard + offset + Vector3.UP * 0.1 - worker.start
 	worker.width = worker.span.normalized().cross(Vector3.UP) * 2.18
 
@@ -148,7 +149,7 @@ func walk(clock: float, visitor: Vector3) -> void:
 		var pose := Layout.place(foot, yaw).scaled_local(Vector3.ONE * row.size)
 		var body := pose.translated_local(Vector3.UP * (0.1 * absf(stride)))
 		worker.body.transform = body.rotated_local(Vector3.BACK, stride * 0.105).rotated_local(Vector3.RIGHT, bow + 0.09 + 0.05 * stride)
-		var paws := worker.body.transform.translated_local(Vector3(0, 0.76, 0.75))
+		var paws := worker.body.transform.translated_local(Vector3(0, 0.61, 0.75))
 		if worker.reply != null:
 			_trade(worker, row, paws, beat, clock, pause)
 		else:
@@ -389,7 +390,7 @@ func _make_derrick(parent: Node3D, porter: ArrayMesh) -> void:
 	var deck := Layout.place(Layout.BARGE_AT, deg_to_rad(Layout.BARGE_YAW_DEG))
 	var quay := deck.affine_inverse() * Layout.QUAY
 	_begin()
-	_turned(Vector3.ZERO, Basis.IDENTITY, [[-1, 1.22, INK], [0.42, 1.1, BLUE], [0.62, 0.71, BRASS],
+	_turned(Vector3.ZERO, Basis.IDENTITY, [[-9.25, 1.34, INK], [-8.55, 1.34, BRASS], [-8.48, 0.76, INK], [-1, 1.22, INK], [0.42, 1.1, BLUE], [0.62, 0.71, BRASS],
 		[4.2, 0.44, HEMP], [4.5, 0.58, INK], [6.0, 0.38, HEMP], [6.4, 0, BRASS]], 8)
 	_turned(Vector3.UP * 4.44, Basis(Vector3.BACK, -PI / 2), [[-1.6, 0.49, INK], [0, 0.36, POPPY],
 		[5.6, 0.22, BRASS], [6.35, 0.27, INK]], 6)
@@ -406,7 +407,7 @@ func _make_derrick(parent: Node3D, porter: ArrayMesh) -> void:
 		_turned(Vector3(-3.2, 0, i), board, [[-0.36, 1, LEATHER], [-0.04, 1, HEMP], [0, 0.96, BRASS], [0, 0, HEMP]], 4)
 	for x: float in [-7.2, 0.5]:
 		for z: float in [-2.8, 2.8]:
-			_turned(Vector3(x, 0, z), Basis.IDENTITY, [[-4.85, 0.33, INK], [-0.26, 0.29, LEATHER]], 6)
+			_turned(Vector3(x, 0, z), Basis.IDENTITY, [[-9.25, 0.48, INK], [-8.46, 0.48, BRASS], [-8.4, 0.33, INK], [-0.26, 0.29, LEATHER]], 6)
 	var stage := resident(parent, "LoadingStage", _finish())
 	stage.transform = _boom.transform
 	_rigger = resident(stage, "Rigger", porter)
@@ -431,6 +432,7 @@ func _make_derrick(parent: Node3D, porter: ArrayMesh) -> void:
 		_turned(Vector3.UP * 2.48, Basis(Vector3.BACK, side * 0.82), [[-1.24, 0.08, INK], [0, 0.08, LEATHER]], 6)
 	_oval(Vector3.UP * 2.48, Vector3.ONE * 0.19, BRASS)
 	_crate = resident(parent, "SalvageCrate", _finish())
+	_crate.add_to_group(ParkRecipes.MOVING_GROUP)
 
 
 func _hoist(beat: float) -> void:

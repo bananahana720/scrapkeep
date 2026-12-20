@@ -9,5 +9,19 @@
       "hd_ice_glints"
     ]
   },
-  "places": []
+  "places": [
+    {
+      "set": "landmark_sky_island",
+      "landmark": "sky_island",
+      "local": [
+        0,
+        12,
+        0
+      ]
+    },
+    {
+      "set": "hd_cable",
+      "contraption": "tramway"
+    }
+  ]
 }

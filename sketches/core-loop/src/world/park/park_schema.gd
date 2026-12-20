@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -62,7 +63,7 @@ const CONTRAPTION_KEYS := {
 	"sluice_valve": ["at", "lane", "charge", "price"],
 }
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve"]
-const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
+const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"] + IndustrialKit.MACHINES
 
 const ACTIVITY_KINDS := ["enemy_camp", "surge_run", "ambush_altar", "cracked_cache", "hauler_bounty", "movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks", "hold_the_relay"]
 const WEATHER_KINDS := ["clear", "monsoon", "dust_squall", "heat_shimmer", "cave_mist", "cloud_deck", "thunderstorm"]
@@ -705,7 +706,7 @@ static func _recipe(out: Array, id: String, recipe: String) -> void:
 		return
 	if recipe == LANDMARK or recipe == SCATTER:
 		return
-	if not RECIPES.has(recipe) and not _registry().has(recipe):
+	if not IndustrialKit.LINES.has(recipe) and not RECIPES.has(recipe) and not _registry().has(recipe):
 		_add(out, id, "recipe", "%s names no registry row" % recipe)
 
 

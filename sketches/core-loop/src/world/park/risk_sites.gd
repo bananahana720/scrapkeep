@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -46,7 +47,7 @@ static func _sites(out: Array, list, park: Dictionary, graph: ParkGraph) -> void
 	var ctx := ParkSchema.stage_context(str(park.get("map", "")))
 	var kind := ""
 	if not ctx.is_empty():
-		kind = str(ParkSchema.WORLD_ANCIENTS.get(ctx["world"], ""))
+		kind = str(ParkDefs.MINIBOSSES.get(ctx["world"], ""))
 	var rows := _index(park.get("park_rows", []))
 	var seen := {}
 	var thirds := {}
@@ -65,7 +66,7 @@ static func _sites(out: Array, list, park: Dictionary, graph: ParkGraph) -> void
 		else:
 			thirds[site["third"]] = id
 		if kind == "" or site["miniboss"] != kind:
-			out.append("%s: miniboss %s, the world's ancient is %s" % [id, str(site["miniboss"]), kind])
+			out.append("%s: miniboss %s, the world's miniboss is %s" % [id, str(site["miniboss"]), kind])
 		if not (site["at"] is Array and site["at"].size() == 2):
 			out.append("%s: at is not [x, z]" % id)
 			continue

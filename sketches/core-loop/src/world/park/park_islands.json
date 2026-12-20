@@ -983,7 +983,7 @@
       "verb": "drop",
       "ride_fact": "ride_drop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "ramp",
       "hole": false,
       "budget": "landform",
@@ -1009,7 +1009,7 @@
       "verb": "drop",
       "ride_fact": "ride_drop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "ramp",
       "hole": false,
       "budget": "landform",
@@ -1035,7 +1035,7 @@
       "verb": "drop",
       "ride_fact": "ride_drop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "ramp",
       "hole": false,
       "budget": "landform",
@@ -1462,7 +1462,7 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
@@ -1514,7 +1514,7 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
@@ -1595,7 +1595,7 @@
       "verb": "launch",
       "ride_fact": "ride_hop",
       "home": "",
-      "recipe": "",
+      "recipe": "wind_mooring",
       "stamp": "plateau",
       "hole": false,
       "budget": "landform",
@@ -13168,7 +13168,7 @@
       "id": "lookout_slipstream",
       "kind": "glaze",
       "site": "lookout_mesa",
-      "recipe": "",
+      "recipe": "wind_drain",
       "strips": [
         [
           0,
@@ -13186,7 +13186,7 @@
       "id": "fin_thermal",
       "kind": "thermal",
       "site": "twin_fins",
-      "recipe": "",
+      "recipe": "wind_vent",
       "at": [
         -90,
         -230
@@ -13198,7 +13198,7 @@
       "id": "roost_thermal",
       "kind": "thermal",
       "site": "kite_roost",
-      "recipe": "",
+      "recipe": "wind_vent",
       "at": [
         -400,
         420
@@ -13210,7 +13210,7 @@
       "id": "bowl_thermal",
       "kind": "thermal",
       "site": "knuckle_e",
-      "recipe": "",
+      "recipe": "wind_vent",
       "at": [
         110,
         470
@@ -13222,7 +13222,7 @@
       "id": "bowl_thermal_w",
       "kind": "thermal",
       "site": "knuckle_w",
-      "recipe": "",
+      "recipe": "wind_vent",
       "at": [
         -110,
         470
@@ -13234,7 +13234,7 @@
       "id": "tramway",
       "kind": "cable",
       "site": "tram_head",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         95,
         192.6,
@@ -13252,7 +13252,7 @@
       "id": "ore_line",
       "kind": "cable",
       "site": "ore_chute",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         236,
         119.6,
@@ -13270,7 +13270,7 @@
       "id": "roost_line",
       "kind": "cable",
       "site": "kite_roost",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         -420,
         173.0,
@@ -13288,7 +13288,7 @@
       "id": "west_tether",
       "kind": "cable",
       "site": "anvil_rock",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         -60,
         108.0,
@@ -13306,7 +13306,7 @@
       "id": "east_tether",
       "kind": "cable",
       "site": "anvil_rock",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         60,
         108.0,
@@ -13324,7 +13324,7 @@
       "id": "keel_line",
       "kind": "cable",
       "site": "net_post_run",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         60,
         74.7,
@@ -13434,7 +13434,7 @@
       "id": "saddle_seam",
       "kind": "cracked_wall",
       "site": "saddle",
-      "recipe": "",
+      "recipe": "wind_bulkhead",
       "at": [
         230,
         -420
@@ -13456,7 +13456,7 @@
       "id": "lookout_line",
       "kind": "cable",
       "site": "lookout_mesa",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         200,
         236.5,
@@ -13474,7 +13474,7 @@
       "id": "bench_line",
       "kind": "cable",
       "site": "ore_bench",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         310,
         160.9,
@@ -13492,7 +13492,7 @@
       "id": "chute_line",
       "kind": "cable",
       "site": "ore_adit",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         260,
         117.1,
@@ -13510,7 +13510,7 @@
       "id": "wing_line",
       "kind": "cable",
       "site": "east_wing",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         180,
         84.7,
@@ -13528,7 +13528,7 @@
       "id": "fin_thermal_tram",
       "kind": "cable",
       "site": "twin_fins",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         -90,
         178.0,
@@ -13546,7 +13546,7 @@
       "id": "mooring_anvil_tram",
       "kind": "cable",
       "site": "mooring_mesa",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         -190,
         124.0,
@@ -13564,7 +13564,7 @@
       "id": "lens_dunk_cable",
       "kind": "cable",
       "site": "lens_rocks",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         320,
         82.0,
@@ -13582,7 +13582,7 @@
       "id": "west_wing_signal_cable",
       "kind": "cable",
       "site": "west_wing",
-      "recipe": "",
+      "recipe": "wind_winch",
       "from": [
         -310,
         96.0,

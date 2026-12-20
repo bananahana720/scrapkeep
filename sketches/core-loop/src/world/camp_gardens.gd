@@ -1,5 +1,6 @@
 extends Node3D
 
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Meshes := preload("res://src/world/camp_garden_meshes.gd")
 const Play := preload("res://src/world/camp_play_meshes.gd")
@@ -140,10 +141,12 @@ func plant(hub) -> void:
 		picker.hand.position = Meshes.SHOULDER
 		_pickers.append(picker)
 	_disc = shapes.flying_disc(self)
+	_disc.add_to_group(ParkRecipes.MOVING_GROUP)
 	var fire: Node3D = hub.piece("camp_fire_pit")
 	if fire != null:
 		_skewer = shapes.cook_at(self, fire.transform)
 		_fish = _crossing.resident(self, "FlyingSupper", shapes.supper())
+		_fish.add_to_group(ParkRecipes.MOVING_GROUP)
 	var play := Play.new()
 	_goose = _batch("PostGoose", play.duck(true), 1)
 	_ducklings = _batch("Ducklings", play.duck(false), FOLLOWERS + PADDLERS + Layout.NAPS.size() + 1)

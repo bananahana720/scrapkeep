@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -494,6 +495,11 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		return null
 	if recipe.begins_with(GREYBOX):
 		return place_greybox(row, recipe.trim_prefix(GREYBOX), parent, ground, publish)
+	if IndustrialKit.LINES.has(recipe):
+		var line := _node(row, parent, ground)
+		IndustrialKit.new().line(line, row, ground)
+		_sensor(line, row, publish)
+		return line
 	if SENSOR_ONLY.has(recipe):
 		var dressed := _node(row, parent, ground)
 		_sensor(dressed, row, publish)
@@ -586,6 +592,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		root = LandmarkProxy.BEAM_ROOT.get(kind)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
+	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
 	if String(row.get("light", "")) == ANCIENT_BEAM and root is Vector3:
 		LandmarkBeam.make(node, node.transform * (root as Vector3), float(row["sight_top"][1]), anchor_y)
 	if kind == "sky_island":
@@ -892,9 +899,9 @@ static func _sensor(node: Node3D, row: Dictionary, publish: Callable) -> void:
 	area.monitorable = false
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(float(size[2]), float(size[1]) + SENSOR_ABOVE_M, float(size[0]))
+	box.size = Vector3(float(size[2]), absf(float(size[1])) + SENSOR_ABOVE_M, float(size[0]))
 	shape.shape = box
-	shape.position.y = box.size.y * 0.5
+	shape.position.y = box.size.y * 0.5 + minf(0.0, float(size[1]))
 	area.add_child(shape)
 	node.add_child(area)
 	area.body_entered.connect(func(ball: Node3D) -> void:
@@ -1699,7 +1706,49 @@ static func place_row(row: Dictionary, parent: Node3D, ground := Callable(), pub
 				child.free()
 		node.set_meta("stamp_replaces", true)
 		tag_cover(node, row)
+	if node != null and ground.is_valid() and PIERS.has(recipe):
+		_support_deck(node, row, ground)
 	return node
+
+
+# Local height of the load-bearing rail, transverse spacing and longitudinal spacing.
+const PIERS := {
+	"flume_siphon_span": [-4.0, 2.8, 32.0, "sluice"],
+	"crew_bunk_ledge": [-0.4, 3.8, 47.0, "sluice"],
+	"plate_kicker_30x8x18": [0.0, 7.2, 10.0, "sluice"],
+	"plate_kicker_24x4x18": [0.0, 7.2, 8.0, "sluice"],
+	"net_deck": [0.0, 35.0, 35.0, "wind"],
+	"windward_mesa": [-16.0, 6.0, 10.0, "wind"],
+	"leeward_mesa": [-14.0, 6.0, 10.0, "wind"],
+	"viga_pivot": [-1.0, 2.5, 9.0, "wind"],
+	"mesa_lip_kicker_24x6x60": [0.0, 24.0, 9.0, "wind"],
+}
+
+
+static func _support_deck(node: Node3D, row: Dictionary, ground: Callable) -> void:
+	var dims: Array = PIERS[row.recipe]
+	var kit := IndustrialKit.new()
+	var placed := false
+	for z in [-dims[2], dims[2]]:
+		var left := Vector3(-dims[1], dims[0], z)
+		var right := Vector3(dims[1], dims[0], z)
+		var supported := false
+		for top: Vector3 in [left, right]:
+			var point := node.transform * top
+			var bottom := float(ground.call(point.x, point.z)) - node.position.y
+			if bottom >= top.y:
+				continue
+			kit.pier(top, bottom - 0.7, 1.1)
+			if top.y - bottom > 5.0:
+				var brace := top + Vector3.DOWN * minf(6.0, top.y - bottom)
+				IndustrialKit.beam(kit.steel, brace, top.lerp(Vector3(0, top.y, z), 0.5), 0.48)
+			supported = true
+		if supported:
+			IndustrialKit.beam(kit.steel, left, right, 0.75)
+			placed = true
+	if placed:
+		var frame := kit.mount(node, "Trestles", dims[3])
+		frame.visibility_range_end = 0
 
 
 static func stamp_replaces(row: Dictionary) -> bool:
@@ -1718,7 +1767,7 @@ static func stands_in(row: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	if recipe == "" or recipe.begins_with(GREYBOX):
 		return recipe != ""
-	if SENSOR_ONLY.has(recipe):
+	if SENSOR_ONLY.has(recipe) or IndustrialKit.LINES.has(recipe):
 		return false
 	if ANCHOR_KITS.has(recipe):
 		return not anchor_kit_ready(recipe)
@@ -1735,7 +1784,7 @@ static func _budget(row: Dictionary) -> String:
 
 static func row_paths(row: Dictionary) -> Array:
 	var recipe := String(row.get("recipe", ""))
-	if recipe == "" or SENSOR_ONLY.has(recipe) or recipe.begins_with(GREYBOX):
+	if recipe == "" or SENSOR_ONLY.has(recipe) or IndustrialKit.LINES.has(recipe) or recipe.begins_with(GREYBOX):
 		return []
 	if ANCHOR_KITS.has(recipe):
 		return anchor_paths(recipe).filter(func(path: String) -> bool: return ResourceLoader.exists(path))

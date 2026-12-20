@@ -1995,7 +1995,7 @@
    "verb": "pump",
    "ride_fact": "ride_chute",
    "home": "",
-   "recipe": "",
+   "recipe": "wind_mooring",
    "stamp": "",
    "hole": false,
    "budget": "landform",
@@ -7986,7 +7986,7 @@
    "id": "needle_updraft",
    "kind": "thermal",
    "site": "needles",
-   "recipe": "",
+   "recipe": "wind_vent",
    "at": [
     -150,
     150
@@ -7998,7 +7998,7 @@
    "id": "crown_updraft",
    "kind": "thermal",
    "site": "crown_bowl",
-   "recipe": "",
+   "recipe": "wind_vent",
    "at": [
     -80,
     500
@@ -8010,7 +8010,7 @@
    "id": "gauntlet_updraft",
    "kind": "thermal",
    "site": "gauntlet_west",
-   "recipe": "",
+   "recipe": "wind_vent",
    "at": [
     200,
     110
@@ -8022,7 +8022,7 @@
    "id": "turnstone_wire",
    "kind": "cable",
    "site": "turnstone",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -30,
     67.3,
@@ -8040,7 +8040,7 @@
    "id": "signal_wire",
    "kind": "cable",
    "site": "signal_masts",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -243,
     43.0,
@@ -8058,7 +8058,7 @@
    "id": "east_wire",
    "kind": "cable",
    "site": "east_wash",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     170,
     56.9,
@@ -8076,7 +8076,7 @@
    "id": "gauntlet_tether",
    "kind": "cable",
    "site": "gauntlet_west",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     75,
     26.8,
@@ -8094,7 +8094,7 @@
    "id": "shelf_wire",
    "kind": "cable",
    "site": "gauntlet_shelf",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     80,
     24.0,
@@ -8146,7 +8146,7 @@
    "id": "meander_wall",
    "kind": "cracked_wall",
    "site": "meander_bend",
-   "recipe": "",
+   "recipe": "wind_bulkhead",
    "at": [
     84,
     -160
@@ -8186,7 +8186,7 @@
    "id": "hoodoo_chimney",
    "kind": "thermal",
    "site": "hoodoo_forest",
-   "recipe": "",
+   "recipe": "wind_vent",
    "at": [
     -60,
     -140
@@ -8198,7 +8198,7 @@
    "id": "signal_updraft",
    "kind": "thermal",
    "site": "signal_butte",
-   "recipe": "",
+   "recipe": "wind_vent",
    "at": [
     -366,
     300
@@ -8210,7 +8210,7 @@
    "id": "storm_kite_line",
    "kind": "cable",
    "site": "signal_butte",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -366,
     195.0,
@@ -8228,7 +8228,7 @@
    "id": "needle_wire",
    "kind": "cable",
    "site": "needles",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -40,
     25.6,
@@ -8246,7 +8246,7 @@
    "id": "bajada_storm_wire",
    "kind": "cable",
    "site": "bajada",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     60,
     116.0,
@@ -8264,7 +8264,7 @@
    "id": "hoodoo_thermal_wire",
    "kind": "cable",
    "site": "hoodoo_forest",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -70,
     62.0,
@@ -8282,7 +8282,7 @@
    "id": "needle_thermal_wire",
    "kind": "cable",
    "site": "needles",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     -150,
     32.0,
@@ -8300,7 +8300,7 @@
    "id": "gauntlet_dunk_wire",
    "kind": "cable",
    "site": "gauntlet_west",
-   "recipe": "",
+   "recipe": "wind_winch",
    "from": [
     220,
     26.0,

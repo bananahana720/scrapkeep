@@ -2,6 +2,7 @@ extends Node
 
 signal rogue_changed
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -730,13 +731,7 @@ func _announced_at(fact: Dictionary) -> Vector3:
 
 
 static func miniboss_kind_for_world(world_num: int) -> String:
-	match clampi(world_num, 1, 3):
-		2:
-			return "rogue_skip"
-		3:
-			return "rogue_tender"
-		_:
-			return MINIBOSS_KIND
+	return ParkDefs.MINIBOSSES[clampi(world_num, 1, 3)]
 
 
 func spawn_miniboss_at(at: Vector2) -> void:

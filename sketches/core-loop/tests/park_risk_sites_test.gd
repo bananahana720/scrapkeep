@@ -2,7 +2,7 @@ extends SceneTree
 
 # Wave 19 mini-boss sites and risk-line rows (assets/park/<map>/sites.json, src/world/park/risk_sites.gd).
 # Rule: each of the six parks carries 2 to 3 mini-boss discs and 1 to 2 risk rows that hold the
-# RiskSites rules against the park file and its committed graph.bin: the world's ancient kind, a
+# RiskSites rules against the park file and its committed graph.bin: the world's miniboss kind, a
 # near row within NEAR_MAX_M, radius at least RADIUS_MIN_M, no event row inside the disc, a centre and eight ring points on open
 # ground off the landmark footprint, the drop-in reaching the disc and the disc reaching the
 # landmark within DETOUR_MAX_M of the straight path, and a risk route that has an alternative with
@@ -13,7 +13,7 @@ extends SceneTree
 #
 # Planted: a site outside play_rect, one on a node with its OPEN bit cleared, one on the landmark
 # footprint, one whose landmark path is cut, one whose path is stretched past the detour cap, a
-# wrong ancient, a single site, an unknown near row, a radius under the floor, a risk row with no
+# wrong miniboss, a single site, an unknown near row, a radius under the floor, a risk row with no
 # alternative route, an unknown route, a hazard and a reward off the route, a hazard-less row and a
 # missing sites file each turn the validator red; a risk row copied verbatim stays green.
 
@@ -26,8 +26,8 @@ const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_isla
 # World's survey candidates the rules drop, by park: [site, why the rules reject it].
 # dam_mb_late (detour 221 m) is kept under DETOUR_MAX_M = 450.0 per D10.
 const DROPPED := {
-	"park_flume": [{"id": "flume_mb_late", "at": [48, 208], "radius_m": 38, "near": "siphon_span", "third": "late", "miniboss": "reactor_relic"}, "is not OPEN ground"],
-	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "swarm_remnant"}, "hazard rows in the disc"],
+	"park_flume": [{"id": "flume_mb_late", "at": [48, 208], "radius_m": 38, "near": "siphon_span", "third": "late", "miniboss": "miniboss"}, "is not OPEN ground"],
+	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "rogue_skip"}, "hazard rows in the disc"],
 }
 
 var t := T.new("park_risk_sites_test")
@@ -94,7 +94,7 @@ func _run() -> void:
 	stretched.d_land[stretched.nearest(Vector2(mid["at"][0], mid["at"][1]))] += RiskSites.DETOUR_MAX_M + 100.0
 	_red("site whose path is stretched past the detour cap turns red", RiskSites.validate(good, park, stretched), true, "detour")
 
-	_red("wrong miniboss kind turns red", RiskSites.validate(_with_site(good, 0, {"miniboss": "mind_hand"}), park, graph), true, "ancient is")
+	_red("wrong miniboss kind turns red", RiskSites.validate(_with_site(good, 0, {"miniboss": "mind_hand"}), park, graph), true, "miniboss is")
 	var one: Dictionary = good.duplicate(true)
 	one["miniboss_sites"] = [one["miniboss_sites"][0]]
 	_red("one site only turns red", RiskSites.validate(one, park, graph), true, "want 2 to 3")
@@ -130,7 +130,7 @@ func _run() -> void:
 	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "west_shelf"})]), isle_park, null), true, "reward west_shelf is also on route")
 	_red("risk row with no hazards turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": []})]), pit_park, null), true, "no hazards")
 
-	var dam_late := {"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "reactor_relic"}
+	var dam_late := {"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "miniboss"}
 	var dam_late_m: Dictionary = RiskSites.measure(dam_late, park, graph)
 	t.check("park_dam candidate dam_mb_late stays valid under DETOUR_MAX_M",
 		dam_late_m["misses"].is_empty() and float(dam_late_m["detour_m"]) <= RiskSites.DETOUR_MAX_M,

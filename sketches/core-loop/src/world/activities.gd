@@ -1,5 +1,7 @@
 extends Node3D
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
@@ -1164,11 +1166,15 @@ func _watch_trade(s: Site, ball: Vector3) -> void:
 
 func _build_interior(s: Site) -> void:
 	var root := Node3D.new()
+	var world: int = ctx.stages.world_of(ctx.run.stage)
 	root.name = "Interior_" + String(s.interior.id)
 	s.add_child(root)
 	for block in s.interior.terrain:
 		var size := Vector3(block.size[0], block.size[1], block.size[2])
 		var at := Vector3(block.at[0], size.y * 0.5, block.at[1])
+		if world > 1:
+			IndustrialKit.new().barrier(root, world, size, at)
+			continue
 		var holder := Node3D.new()
 		holder.position = at
 		root.add_child(holder)
@@ -1188,13 +1194,19 @@ func _build_interior(s: Site) -> void:
 	for entrance in s.interior.entrances:
 		for side in [-1.0, 1.0]:
 			var post_at := Vector3(entrance.at[0] + side * entrance.width * 0.5, 1.0, entrance.at[1])
+			if world > 1:
+				var kit := IndustrialKit.new()
+				kit.pier(post_at + Vector3.UP, 0, 0.32)
+				kit.mount(root, "Gatepost", "bore" if world == 2 else "wind")
+				continue
 			var post := ModelKit.part(POCKET_KIT, POCKET_PARTS, "PocketPost", root)
 			if post != null:
 				post.position = post_at
 				post.material_override = _solid(EventKinds.activity_color(s.view.id))
 			else:
 				_mesh_box(root, Vector3(0.3, 2.0, 0.3), post_at, _solid(EventKinds.activity_color(s.view.id)))
-	load("res://src/presentation/spillway_scenery.gd").dress_props(root)
+	if world == 1:
+		load("res://src/presentation/spillway_scenery.gd").dress_props(root)
 
 
 func _wall_material() -> PhysicsMaterial:
@@ -2430,13 +2442,7 @@ func _forfeit_yards() -> void:
 
 
 static func miniboss_kind_for_world(world_num: int) -> String:
-	match clampi(world_num, 1, 3):
-		2:
-			return "rogue_skip"
-		3:
-			return "rogue_tender"
-		_:
-			return "miniboss"
+	return ParkDefs.MINIBOSSES[clampi(world_num, 1, 3)]
 
 
 func carve_near(at: Vector3, reach: float) -> int:
@@ -2778,7 +2784,7 @@ func _build_ward(spec: Dictionary) -> MendWard:
 	add_child(w)
 	var at: Vector2 = spec["at"]
 	w.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
-	var ward_view := ModelKit.whole(WARD_MODEL, w)
+	var ward_view := ModelKit.whole(WARD_MODEL, w) if ctx.stages.world_of(ctx.run.stage) == 1 else null
 	if ward_view == null:
 		var post := MeshInstance3D.new()
 		post.mesh = PropMeshes.mend_ward_monolith(WARD_POST)

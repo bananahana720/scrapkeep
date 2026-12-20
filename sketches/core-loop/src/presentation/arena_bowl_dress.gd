@@ -1,5 +1,6 @@
 extends RefCounted
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -369,12 +370,26 @@ func _surfaces(arena: Node3D) -> void:
 		match view.get_meta("bowl_surface", ""):
 			"Floor": view.material_override = floor_mat
 			"Bank": view.material_override = bank_mat
-			"RimWall": view.material_override = wall_mat
+			"RimWall":
+				view.material_override = wall_mat
+				var ribs := IndustrialKit.new()
+				var radius := view.mesh.get_aabb().size.x * 0.5
+				for i in 32:
+					var radial := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 32.0)
+					ribs.pier(radial * radius + Vector3.UP * 10.0, -0.4, 1.45)
+				ribs.mount(view, "RimButtresses", "sluice")
 			"Ramp": view.material_override = ramp_mat
 			"Kicker":
 				view.material_override = ramp_mat
 				_kicker(arena, view)
-			"Mast", "Crossbar": view.material_override = mast_mat
+			"Mast", "Crossbar":
+				view.material_override = mast_mat
+				if view.get_meta("bowl_surface") == "Crossbar":
+					var crane := IndustrialKit.new()
+					crane.pier(Vector3.ZERO, -view.position.y - 0.4, 0.88)
+					for side: float in [-1, 1]:
+						IndustrialKit.beam(crane.steel, Vector3.DOWN * 3, Vector3.RIGHT * side * 3.1, 0.32)
+					crane.mount(view, "BoomBraces", "sluice")
 
 
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:

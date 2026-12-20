@@ -9,5 +9,19 @@
       "hd_ice_glints"
     ]
   },
-  "places": []
+  "places": [
+    {
+      "set": "landmark_spire",
+      "landmark": "spire",
+      "local": [
+        0,
+        145,
+        0
+      ]
+    },
+    {
+      "set": "hd_cable",
+      "contraption": "turnstone_wire"
+    }
+  ]
 }

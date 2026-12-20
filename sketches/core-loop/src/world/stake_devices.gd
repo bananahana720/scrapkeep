@@ -278,7 +278,7 @@ func build() -> void:
 	match kind:
 		"blood_shrine":
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
-			var shrine_scene := load(SHRINE_MODEL) as PackedScene if ResourceLoader.exists(SHRINE_MODEL) else null
+			var shrine_scene := load(SHRINE_MODEL) as PackedScene if ctx.stages.world_of(ctx.run.stage) == 1 and ResourceLoader.exists(SHRINE_MODEL) else null
 			if shrine_scene != null:
 				var shrine := shrine_scene.instantiate() as Node3D
 				shrine.name = "ShrinePedestal"

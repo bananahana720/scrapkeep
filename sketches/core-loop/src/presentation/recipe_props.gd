@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
+const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const BEAM_ROOT := "beam_root"
 const META_FADE := "recipe_fade"
@@ -216,6 +217,15 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 			var nb := (out + Vector3.UP).normalized()
 			planes.append(Plane(nb, Vector3(at.x, y1, at.z) + face * (r1 - bevel)))
 	return planes
+
+
+static func place_effect(parent: Node3D, map_id: String, key: String, id: String, at := Vector3.ZERO) -> void:
+	for spot in Specs.places_for_park(map_id):
+		if spot.get(key) != id or spot.has("nodes"):
+			continue
+		var anchor := Anchor.make(spot["set"])
+		anchor.position = at + spot.get("local", Vector3.ZERO)
+		parent.add_child(anchor)
 
 
 static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3) -> void:

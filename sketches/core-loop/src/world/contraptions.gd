@@ -1,5 +1,6 @@
 extends Node3D
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
@@ -502,7 +503,52 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
+	if IndustrialKit.MACHINES.has(_recipe_of(spec)):
+		_machine_frame(spec, item)
 	return item
+
+
+func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
+	var recipe := _recipe_of(spec)
+	var finish := recipe.get_slice("_", 0)
+	var kit := IndustrialKit.new()
+	var at := Vector3.ZERO
+	var parent: Node3D = self
+	var width := 1.1
+	var height := 1.45
+	match spec.kind:
+		"cable":
+			at = ground.call(spec.from.x, spec.from.z, 0)
+			width = 1.45
+			height = 1.8
+		"thermal":
+			var rim: Vector2 = spec.at + Vector2.RIGHT * float(spec.radius) * 0.78
+			at = ground.call(rim.x, rim.y, 0)
+			height = 3.2
+		"cracked_wall":
+			parent = item.body
+			at = Vector3.DOWN * (spec.size.y * 0.5 - 0.6)
+			width = spec.size.x * 0.48
+			height = spec.size.y - 0.6
+		"sluice_valve":
+			at = ground.call(spec.at.x, spec.at.y, 0)
+			height = 3.4
+			width = 2.1
+		"glaze", "cinder":
+			var strip: Array = spec.strips[0]
+			var edge := Vector2(strip[0], strip[1]) + Vector2.RIGHT.rotated(-deg_to_rad(strip[2])) * float(strip[4])
+			at = ground.call(edge.x, edge.y, 0)
+			height = 0.46
+	var head := Vector3.UP * height
+	for side: float in [-1, 1]:
+		kit.pier(head + Vector3.RIGHT * side * width, -0.55, 0.34)
+	IndustrialKit.beam(kit.paint, head - Vector3.RIGHT * width, head + Vector3.RIGHT * width, 0.42)
+	if spec.kind == "cable":
+		for i in range(-3, 4):
+			PropMeshes.bevel_box(kit.steel, Vector3(i * 0.35, 0.85, 0), Vector3(0.29, 0.92, 1.25))
+	kit.mount(parent, recipe, finish, at)
+	if spec.kind in ["thermal", "cable"]:
+		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -2306,7 +2352,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
-	var pylon := instantiate_landmark("highdraft_wind_pylon")
+	var pylon := instantiate_landmark("highdraft_wind_pylon") if _recipe_of(spec) in ["", "wind_vent"] else null
 	if pylon != null:
 		pylon.name = "HighdraftWindPylon"
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)

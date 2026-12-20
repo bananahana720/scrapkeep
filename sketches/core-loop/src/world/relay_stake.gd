@@ -1,6 +1,7 @@
 extends "res://src/world/device.gd"
 
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -63,7 +64,8 @@ func _init() -> void:
 
 func build() -> void:
 	_ring_mats.clear()
-	if ResourceLoader.exists(MODEL):
+	var world: int = ctx.stages.world_of(ctx.run.stage) if ctx != null and ctx.stages != null else 1
+	if world == 1 and ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []
 		for ring_name in STAKE_RINGS:
@@ -83,36 +85,19 @@ func build() -> void:
 			_attach_beacon_collar(MAST_HEIGHT - 1.2)
 			_show_stakes(0)
 			return
-		push_warning("relay_stake: %s lacks a stake ring, the dial needle or the coil; keeping the primitive post" % MODEL)
+		push_warning("relay_stake: %s lacks a stake ring, the dial needle or the coil; using the braced tower" % MODEL)
 		model.free()
 		_needle = null
-	var copper_mat := PropMeshes.weathered_material(Palette.COPPER, 0.58, 0.48, 0.0, "relay_mast")
 	var steel_mat := PropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.08), 0.62, 0.5, 0.0, "relay_collar")
-	var plinth := MeshInstance3D.new()
-	var base_cyl := CylinderMesh.new()
-	base_cyl.top_radius = 1.65
-	base_cyl.bottom_radius = 1.95
-	base_cyl.height = 1.2
-	plinth.mesh = base_cyl
-	plinth.material_override = steel_mat
-	plinth.position = Vector3.UP * 0.6
-	add_child(plinth)
-	var mast := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.6
-	cyl.bottom_radius = 1.2
-	cyl.height = MAST_HEIGHT
-	mast.mesh = cyl
-	mast.material_override = copper_mat
-	mast.position = Vector3.UP * MAST_HEIGHT * 0.5
-	add_child(mast)
+	var kit := IndustrialKit.new()
+	kit.pier(Vector3.UP * MAST_HEIGHT, -0.2, 1.15)
+	for side in [-1.0, 1.0]:
+		IndustrialKit.beam(kit.steel, Vector3(side * 1.7, 0, 0), Vector3.UP * (5.0 if world == 2 else 11.0), 0.36)
+	kit.mount(self, "RelayTower", "bore" if world == 2 else "wind")
 	for i in STAKE_RINGS.size():
 		var ring_node := MeshInstance3D.new()
 		ring_node.name = STAKE_RINGS[i]
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.85
-		torus.outer_radius = 1.25
-		ring_node.mesh = torus
+		ring_node.mesh = PropMeshes.mend_ward_ring(1.25, 0.26)
 		var rmat := _painted_solid(Palette.ARC, RING_LIT)
 		rmat.albedo_color = Palette.ARC.darkened(0.6)
 		ring_node.material_override = rmat
@@ -123,12 +108,12 @@ func build() -> void:
 	_needle.name = "StakeNeedle"
 	_needle.position = Vector3(0.0, 2.2, 1.25)
 	add_child(_needle)
-	box(Vector3(0.14, 1.1, 0.08), Vector3(0.0, 0.45, 0.0), steel_mat, false, _needle)
+	var pointer := MeshInstance3D.new()
+	pointer.mesh = PropMeshes.dial_needle()
+	pointer.material_override = steel_mat
+	_needle.add_child(pointer)
 	var coil := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = COIL_RADIUS
-	sphere.height = COIL_RADIUS * 2.0
-	coil.mesh = sphere
+	coil.mesh = PropMeshes.beacon_cap_dome(COIL_RADIUS, 1.8, 2.4)
 	_coil_mat = _painted_solid(Palette.ARC, 0.3)
 	coil.material_override = _coil_mat
 	coil.position = Vector3.UP * (MAST_HEIGHT + 1.0)

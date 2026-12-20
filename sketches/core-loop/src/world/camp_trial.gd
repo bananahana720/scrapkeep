@@ -1,6 +1,7 @@
 extends Node3D
 
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -238,6 +239,15 @@ func _build_lamps() -> void:
 		bulb.name = "Bulb_" + medal
 		hub.root.add_child(bulb)
 		bulb.global_position = at
+		var bracket := IndustrialKit.new()
+		var arch: Node3D = hub.piece(ARCH)
+		var side := signf(at.x - arch.global_position.x)
+		if side == 0:
+			side = 1
+		var elbow := Vector3(arch.global_position.x + side * (7.6 + MEDALS.find(medal) * 0.34) - at.x, 0.36, -0.22)
+		bracket.pier(elbow, arch.global_position.y - at.y - 0.2, 0.24)
+		IndustrialKit.beam(bracket.steel, elbow, Vector3.UP * 0.36, 0.18)
+		bracket.mount(bulb, "LampBracket", "sluice")
 		lamps[medal] = {"bulb": bulb, "mat": mat}
 
 
