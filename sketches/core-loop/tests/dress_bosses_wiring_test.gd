@@ -130,12 +130,14 @@ func _brindle() -> void:
 	ship = boss.ship
 	var fallback := _visible_meshes(ship)
 	var fallback_names := fallback.map(func(m): return String(m.name))
-	var box_hull: bool = fallback.any(func(m): return m.mesh is BoxMesh and (m.mesh as BoxMesh).size == Requisition.HULL)
-	_t.check("with the GLB missing Brindle builds the box fortress", ship.model == null and not fallback_names.has("Hull") and box_hull
-			and _primitive(fallback).size() >= 10, "model %s, hull box %s, %d primitives" % [ship.model, box_hull, _primitive(fallback).size()])
+	var craft_hull: bool = fallback.any(func(m): return String(m.name) == "BrindleHullCraft" and m.mesh is ArrayMesh)
+	_t.check("with the GLB missing Brindle builds the crafted fortress", ship.model == null and not fallback_names.has("Hull") and craft_hull
+			and _from_glb(fallback).size() >= 10 and _primitive(fallback).is_empty(), "model %s, hull craft %s, %d primitives" % [ship.model, craft_hull, _primitive(fallback).size()])
 	boss.jump_to_phase(4)
-	_t.check("with the GLB missing the scooter stays a box", boss.scooter.get_node_or_null("ScooterModel") == null
-			and boss._scooter_anim == null and _primitive(_visible_meshes(boss.scooter)).size() == 1, "scooter %s" % [boss.scooter])
+	var scooter_fallback := _visible_meshes(boss.scooter)
+	_t.check("with the GLB missing the scooter stays crafted", boss.scooter.get_node_or_null("ScooterModel") == null
+			and boss._scooter_anim == null and scooter_fallback.any(func(m): return String(m.name) == "ScooterHullCraft" and m.mesh is ArrayMesh)
+			and _primitive(scooter_fallback).is_empty(), "scooter %s" % [boss.scooter])
 	boss.exit_arena()
 	Requisition.model_path = Requisition.MODEL
 	Requisition.scooter_path = Requisition.SCOOTER_MODEL
