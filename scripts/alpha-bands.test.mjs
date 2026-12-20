@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   ALPHA_PARKS,
@@ -8,10 +11,13 @@ import {
   SITTING_AREAS,
   alphaPlaceholders,
   evaluate,
+  overallStatus,
   parseArgs,
   passed,
   renderTable,
 } from "./alpha-bands.mjs";
+
+const SCRIPT_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "alpha-bands.mjs");
 
 const SPEC = JSON.parse(readFileSync(ROWS_FILE, "utf8"));
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -132,6 +138,8 @@ test("schema: covers all 11 Sitting Kit areas, 6 parks, 3 bosses, 11 TLA+ models
 test("finished full-alpha Stages 1-6 passes every gate row and renders READY", () => {
   const rows = evaluate(SPEC, finished());
   assert.equal(passed(rows), true);
+  assert.equal(overallStatus(rows), "READY");
+  assert.equal(rows.filter((r) => r.status === "gate").length, 19);
   assert.ok(
     rows
       .filter((r) => r.status !== "sitting")
@@ -144,7 +152,7 @@ test("finished full-alpha Stages 1-6 passes every gate row and renders READY", (
   );
 });
 
-test("without --sitting, sitting-cadence rows are not run while always-on gates still grade", () => {
+test("without --sitting, un-run sitting-cadence gate rows block READY and report INCOMPLETE", () => {
   const inputs = {
     ...finished(),
     sitting: false,
@@ -154,11 +162,33 @@ test("without --sitting, sitting-cadence rows are not run while always-on gates 
     receipts: {},
   };
   const rows = evaluate(SPEC, inputs);
-  assert.equal(passed(rows), true);
+  const notRunGates = rows.filter((r) => r.status === "gate" && r.verdict === "not run");
+  assert.equal(notRunGates.length, 17);
+  assert.equal(passed(rows), false);
+  assert.equal(overallStatus(rows), "INCOMPLETE");
   assert.equal(row(rows, "alpha-placeholders").verdict, "pass");
   assert.equal(row(rows, "alpha-ledger-reviewed").verdict, "pass");
   assert.equal(row(rows, "alpha-formal-models-11").verdict, "not run");
-  assert.match(renderTable(rows), /alpha bands: READY \(every active gate row passes;/);
+  const table = renderTable(rows);
+  assert.doesNotMatch(table, /alpha bands: READY/);
+  assert.match(
+    table,
+    /alpha bands: INCOMPLETE \(17 sitting-cadence gate row\(s\) not run; pass --sitting for READY\)/,
+  );
+});
+
+test("CLI without --sitting against real rows exits non-zero and never reports READY", () => {
+  const proc = spawnSync(process.execPath, [SCRIPT_FILE, "--json", "--head", HEAD], {
+    encoding: "utf8",
+  });
+  assert.notEqual(proc.status, 0);
+  const parsed = JSON.parse(proc.stdout);
+  assert.equal(parsed.ready, false);
+  assert.equal(parsed.sitting, false);
+  assert.notEqual(parsed.status, "READY");
+  assert.ok(parsed.status === "INCOMPLETE" || parsed.status === "PENDING");
+  const notRunGates = parsed.rows.filter((r) => r.status === "gate" && r.verdict === "not run");
+  assert.equal(notRunGates.length, 17);
 });
 
 test("mutant/plant invariant: receipt without plant_caught === true is void and marks PENDING", () => {
