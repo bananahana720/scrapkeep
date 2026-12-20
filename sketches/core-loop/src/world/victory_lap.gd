@@ -1,5 +1,6 @@
 extends Node3D
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
 const Crest := preload("res://src/core/crest_mark.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -87,6 +88,7 @@ func build(ctx_ref) -> bool:
 		return false
 	captions = _caption_rows()
 	_build_vent()
+	_build_impact_ring()
 	return true
 
 
@@ -296,6 +298,22 @@ func _over_rim() -> Vector3:
 	var out := Vector2(ball.x - centre().x, ball.z - centre().z)
 	out = out.normalized() if out.length() > 1.0 else Vector2(0.0, 1.0)
 	return centre() + Vector3(out.x * CREST_R, DEPTH * 0.2 + 6.0, out.y * CREST_R)
+
+
+func _build_impact_ring() -> void:
+	var ring := IndustrialKit.new()
+	for i in 18:
+		var radial := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 18.0)
+		var across := radial.cross(Vector3.UP)
+		var base := radial * (VENT_R * 0.84) - Vector3.UP * DEPTH
+		var height := 2.2 + 1.3 * cos(i * TAU / 3)
+		var tip := base + radial * 1.8 + Vector3.UP * height
+		IndustrialKit.beam(ring.steel, base - Vector3.UP, tip, 1.3)
+		IndustrialKit.beam(ring.paint, tip - across * 1.5, tip + across * 1.5, 0.65)
+		var next := radial.rotated(Vector3.UP, TAU / 18) * (VENT_R * 0.84) - Vector3.UP * DEPTH
+		IndustrialKit.beam(ring.steel, base + Vector3.UP * 0.45, next + Vector3.UP * 0.45, 0.85)
+	var remains := ring.mount(crater, "ImpactCrown", "bore")
+	remains.visibility_range_end = 0
 
 
 func _build_vent() -> void:

@@ -108,6 +108,10 @@ func _check_descent(cut: Node3D, map: ParkMap, ground: Callable, fx) -> void:
 	t.check("the overhang adds no contact or trigger", cut.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var triangles := PackedVector3Array()
 	for view: MeshInstance3D in cut.find_children("*", "MeshInstance3D", true, false):
+		var material := view.material_override as ShaderMaterial
+		if material != null and material.shader == preload("res://src/presentation/rim_haze.gdshader"):
+			t.check("VaultHaze uses a fitted haze volume", view.name == &"VaultHaze" and view.mesh is ArrayMesh)
+			continue
 		# The light and dust volumes are transparent. Only the imported surfaces can hide the rider.
 		if view.skin != null:
 			var rig := view.get_node(view.skeleton) as Skeleton3D

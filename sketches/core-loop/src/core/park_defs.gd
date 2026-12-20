@@ -2,6 +2,7 @@ extends "res://src/core/stage_table.gd"
 
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 
+const MINIBOSSES := {1: "miniboss", 2: "rogue_skip", 3: "rogue_tender"}
 const BOSS := AlphaDefs.BOSS
 const COUNT := AlphaDefs.COUNT
 const SYNERGIES := AlphaDefs.SYNERGIES
@@ -17,18 +18,18 @@ const PACKS_DIG_BASE := [
 	{"id": "dig_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "drill_crew"]},
 	{"id": "dig_split", "kinds": ["pit_jaw", "splitter", "prop_crew"]},
 	{"id": "dig_linked", "kinds": ["linker", "drill_crew", "burrower"]},
-	{"id": "dig_shift", "kinds": ["foreman", "drill_crew", "splitter"]},
+	{"id": "dig_shift", "kinds": ["prop_crew", "drill_crew", "splitter"]},
 	{"id": "dig_guard", "kinds": ["deflector", "pit_jaw", "burrower"]},
-	{"id": "dig_dispatch", "kinds": ["dispatcher", "winch_drone", "burrower"]},
+	{"id": "dig_dispatch", "kinds": ["lamp_swarm", "winch_drone", "burrower"]},
 ]
 const PACKS_DEEP_BASE := [
 	{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
 	{"id": "deep_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
 	{"id": "deep_linked", "kinds": ["linker", "drill_crew", "lamp_swarm"]},
 	{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
-	{"id": "deep_shift", "kinds": ["foreman", "drill_crew", "drill_crew", "burrower"]},
+	{"id": "deep_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
-	{"id": "deep_guard", "kinds": ["deflector", "pit_jaw", "dispatcher"]},
+	{"id": "deep_guard", "kinds": ["deflector", "pit_jaw", "lamp_swarm"]},
 	{"id": "deep_haul", "kinds": ["winch_drone", "splitter", "lamp_swarm"]},
 ]
 const PACKS_DRAFT_BASE := [
@@ -37,17 +38,17 @@ const PACKS_DRAFT_BASE := [
 	{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
 	{"id": "draft_linked", "kinds": ["linker", "ballast_heavy", "kite_drone"]},
 	{"id": "draft_guard", "kinds": ["deflector", "anchor_crew", "gap_net"]},
-	{"id": "draft_dispatch", "kinds": ["dispatcher", "gap_net", "ballast_heavy"]},
-	{"id": "draft_shift", "kinds": ["foreman", "anchor_crew", "line_cutter"]},
+	{"id": "draft_dispatch", "kinds": ["swarm_remnant", "gap_net", "ballast_heavy"]},
+	{"id": "draft_shift", "kinds": ["gap_net", "anchor_crew", "line_cutter"]},
 ]
 const PACKS_CROWN_BASE := [
 	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
 	{"id": "crown_anchor", "kinds": ["anchor_crew", "ballast_heavy", "line_cutter"]},
 	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
 	{"id": "crown_linked", "kinds": ["linker", "ballast_heavy", "line_cutter", "kite_drone"]},
-	{"id": "crown_guard", "kinds": ["dispatcher", "deflector", "gap_net"]},
-	{"id": "crown_shift", "kinds": ["foreman", "anchor_crew", "ballast_heavy"]},
-	{"id": "crown_sweep", "kinds": ["dispatcher", "kite_drone", "line_cutter"]},
+	{"id": "crown_guard", "kinds": ["swarm_remnant", "deflector", "gap_net"]},
+	{"id": "crown_shift", "kinds": ["gap_net", "anchor_crew", "ballast_heavy"]},
+	{"id": "crown_sweep", "kinds": ["anchor_crew", "kite_drone", "line_cutter"]},
 	{"id": "crown_wall", "kinds": ["deflector", "ballast_heavy", "gap_net"]},
 ]
 const ELITE_SPILLWAY := AlphaDefs.ELITE_SPILLWAY

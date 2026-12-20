@@ -8,5 +8,21 @@
       "dig_lamp_specks"
     ]
   },
-  "places": []
+  "places": [
+    {
+      "mount": "recipe",
+      "set": "landmark_sinkhole",
+      "landmark": "sinkhole",
+      "local": [
+        0,
+        6,
+        0
+      ]
+    },
+    {
+      "mount": "recipe",
+      "set": "dig_vent",
+      "contraption": "cone_thermal"
+    }
+  ]
 }

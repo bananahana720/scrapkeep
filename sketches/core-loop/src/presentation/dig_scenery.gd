@@ -1,5 +1,6 @@
 extends RefCounted
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const DigFx := preload("res://src/presentation/dig_fx.gd")
@@ -157,6 +158,7 @@ func _build(scenery: Node3D, stage_root: Node3D, map: RefCounted, map_id: String
 	if map.scatter.has("gallery"):
 		var arena := Transform3D(Basis.from_scale(Vector3.ONE * .21), Vector3.UP * 47.0)
 		MineGallery.hang(_fx, map.scatter.gallery, arena)
+	_fit_volumes(scenery)
 	_fx.finish_build()
 
 
@@ -229,6 +231,7 @@ func _park_step() -> bool:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
 				MineGallery.hang(_fx, patch.gallery)
+			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6
 	return _phase < 6
@@ -590,7 +593,15 @@ func _flush(scenery: Node3D, batches: Dictionary) -> void:
 		batch["xf"] = []
 	batches.clear()
 	for body in _cart_bodies:
-		for shell in RecipeProps.shells("ore_cart", scenery, body):
+		var bogie := IndustrialKit.new()
+		for side: float in [-1, 1]:
+			var low := Vector3(0.82 * side, 0.04, 0)
+			IndustrialKit.beam(bogie.steel, low + Vector3.FORWARD * 1.15, low + Vector3.BACK * 1.15, 0.13)
+			for z: float in [-0.91, 0.91]:
+				bogie.pier(Vector3(low.x, 0.38, z), -0.25, 0.16)
+		var underframe := bogie.mount(scenery, "CartRails", "bore")
+		underframe.transform = body
+		for shell in RecipeProps.shells("ore_cart", underframe, Transform3D.IDENTITY):
 			GraphicsPreset.register_scenery(shell)
 	_cart_bodies.clear()
 
@@ -821,9 +832,59 @@ func _warn_once(key: String, message: String) -> void:
 		push_warning("dig_scenery: " + message)
 
 
+static func _fit_volumes(scenery: Node3D) -> void:
+	for label in ["VaultHaze", "ColdAir"]:
+		var haze := scenery.find_child(label, true, false) as MeshInstance3D
+		if haze != null:
+			haze.mesh = PropMeshes.bevel_prop_box(Vector3.ONE * 2)
+	for label in ["DustShafts", "LightShafts", "WorkLights", "Headlight", "BucketLight", "GantryLight"]:
+		var batch := scenery.find_child(label, true, false) as MultiMeshInstance3D
+		if batch == null:
+			continue
+		var source := batch.multimesh.mesh
+		var volume := PropMeshes.bevel_prop_box(Vector3.ONE * 2).duplicate() as ArrayMesh if label.ends_with("Shafts") else _lamp_volume()
+		volume.surface_set_material(0, source.surface_get_material(0))
+		batch.multimesh.mesh = volume
+
+
+# The spill shader flattens the upper dome at the equator for upright lamps.
+static func _lamp_volume() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [Vector2(0, -1.08), Vector2(0.65, -0.92), Vector2(1.02, -0.52),
+		Vector2(1.1, 0), Vector2(1.02, 0.52), Vector2(0.65, 0.92), Vector2(0, 1.08)]
+	for i in 12:
+		var a := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0)
+		var b := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + 1) / 12.0)
+		for j in profile.size() - 1:
+			var lo: Vector2 = profile[j]
+			var hi: Vector2 = profile[j + 1]
+			var p := a * lo.x + Vector3.UP * lo.y
+			var q := b * lo.x + Vector3.UP * lo.y
+			var r := b * hi.x + Vector3.UP * hi.y
+			var s := a * hi.x + Vector3.UP * hi.y
+			if j > 0:
+				for v in [p, r, q]:
+					st.add_vertex(v)
+			if j < profile.size() - 2:
+				for v in [p, s, r]:
+					st.add_vertex(v)
+	return st.commit()
+
+
 func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: String) -> void:
 	if landmark_kind == "headframe":
 		RimCut.place(_scenery, sites, _fx.drive_advanced)
+		var drive := _scenery.get_node_or_null("RimCut/rim_drive") as Node3D
+		if drive != null:
+			var frame := IndustrialKit.new()
+			for x: float in [-44, -32]:
+				for z: float in [117, 131]:
+					var top := Vector3(x, -16, z)
+					var point := drive.transform * top
+					point = (drive.get_parent() as Node3D).transform * point
+					frame.pier(top, sites.height(Vector2(point.x, point.z)) - point.y + top.y - 1.0, 1.55)
+			frame.mount(drive, "PumpPlinth", "bore")
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)

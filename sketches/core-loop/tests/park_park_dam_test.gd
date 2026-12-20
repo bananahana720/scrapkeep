@@ -57,7 +57,12 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 # KD1-DRESS, 2026-10-16: the rows dressed with a landform recipe GLB, and the recipe each names. 2026-10-17 (dam kit):
 # the 40 ride-lip greybox rows and `eye_mouth` join, each on its own drape recipe `dam_<row id>`
 # (tools/blender/park/dam_dressing.py). The slalom (stage page section 16) adds a survey gate flag on its seven gate domes and the benchmark on dome_11.
-const DRESSED := {"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
+const DRESSED := {
+	"window_shelf": "flume_bent_32", "window_west_shelf": "flume_bent_32", "race_shelf": "flume_bent_32",
+	"sluice_terrace": "flume_bent_32", "outfall_foot": "flume_bent_32", "outfall_drum": "flume_bent_32",
+	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
+	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_takeoff": "flume_bent_32",
+	"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
 	"dome_18": "dam_survey_gate_blue", "dome_19": "dam_survey_gate_blue", "dome_24": "dam_survey_gate_blue",
 	"dome_25": "dam_survey_gate_blue", "dome_11": "dam_survey_benchmark",
 	"top_shelf_deck": "scatter", "intake_headworks": "intake_headworks",
@@ -302,8 +307,6 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 			out.append("dressing: %s still uses greybox recipe %s" % [row["id"], recipe])
 			if not UNSTAMPED_OK.has(row["element"]) and String(row.get("stamp", "")) == "":
 				out.append("%s is a greybox %s with no stamp: KB9 builds it as a solid box" % [row["id"], row["element"]])
-		# KD1-DRESS: the dressed rows name their GLB and it loads; every other row stays greybox, anchor fields aside
-		# (they wear the anchors kit, park_anchors_test).
 		if DRESSED.has(row["id"]):
 			if recipe != DRESSED[row["id"]]:
 				out.append("dressing: %s names %s, want %s" % [row["id"], recipe, DRESSED[row["id"]]])

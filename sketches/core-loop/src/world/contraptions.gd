@@ -1,5 +1,6 @@
 extends Node3D
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
@@ -157,6 +158,8 @@ static func _store_loaded_glb(path: String, packed: PackedScene) -> void:
 
 static func _spec_glb_paths(spec: Dictionary) -> Array[String]:
 	var paths: Array[String] = []
+	if spec.has("finish"):
+		paths.append(SKIN_DIR + _recipe_of(spec) + ".glb")
 	match String(spec.get("kind", "")):
 		"sluice_valve":
 			paths.append(LANDMARK_MODELS["sluice_gauge_tower"])
@@ -502,7 +505,57 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
+	if spec.has("finish"):
+		_machine_frame(spec, item)
 	return item
+
+
+func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
+	var recipe := _recipe_of(spec)
+	var finish := String(spec.finish)
+	var kit := IndustrialKit.new()
+	var at := Vector3.ZERO
+	var parent: Node3D = self
+	var width := 1.1
+	var height := 1.45
+	match spec.kind:
+		"cable":
+			at = ground.call(spec.from.x, spec.from.z, 0)
+			width = 1.45
+			height = 1.8
+		"thermal":
+			var rim: Vector2 = spec.at + Vector2.RIGHT * float(spec.radius) * 0.78
+			at = ground.call(rim.x, rim.y, 0)
+			height = 3.2
+		"cracked_wall":
+			parent = item.body
+			at = Vector3.DOWN * (spec.size.y * 0.5 - 0.6)
+			width = spec.size.x * 0.48
+			height = spec.size.y - 0.6
+		"sluice_valve":
+			at = ground.call(spec.at.x, spec.at.y, 0)
+			height = 3.4
+			width = 2.1
+		"glaze", "cinder":
+			var strip: Array = spec.strips[0]
+			var edge := Vector2(strip[0], strip[1]) + Vector2.RIGHT.rotated(-deg_to_rad(strip[2])) * float(strip[4])
+			at = ground.call(edge.x, edge.y, 0)
+			height = 0.46
+	var head := Vector3.UP * height
+	for side: float in [-1, 1]:
+		kit.pier(head + Vector3.RIGHT * side * width, -0.55, 0.34)
+	IndustrialKit.beam(kit.paint, head - Vector3.RIGHT * width, head + Vector3.RIGHT * width, 0.42)
+	if spec.kind == "cable":
+		for i in range(-3, 4):
+			PropMeshes.bevel_box(kit.steel, Vector3(i * 0.35, 0.85, 0), Vector3(0.29, 0.92, 1.25))
+	var frame := kit.mount(parent, recipe, finish, at)
+	var offset := Vector3(0, height, 0)
+	if recipe == "gauge":
+		offset = Vector3(width, 0, 0.28)
+	var scale := 0.58 if recipe == "gauge" else 0.42
+	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
+	if spec.kind in ["thermal", "cable"]:
+		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
@@ -2216,7 +2269,7 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
-	var panel := CrackedCache.model_part("CacheWall", body)
+	var panel := CrackedCache.model_part("CacheWall", body) if spec.get("finish", "sluice") == "sluice" else null
 	if panel != null:
 		var aabb := panel.mesh.get_aabb()
 		var fit := size / aabb.size * Vector3(1.0, 1.0, 0.5)
@@ -2306,7 +2359,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
-	var pylon := instantiate_landmark("highdraft_wind_pylon")
+	var pylon := instantiate_landmark("highdraft_wind_pylon") if spec.get("finish", "wind") == "wind" else null
 	if pylon != null:
 		pylon.name = "HighdraftWindPylon"
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)

@@ -9,5 +9,21 @@
       "hd_ice_glints"
     ]
   },
-  "places": []
+  "places": [
+    {
+      "mount": "recipe",
+      "set": "landmark_spire",
+      "landmark": "spire",
+      "local": [
+        0,
+        145,
+        0
+      ]
+    },
+    {
+      "mount": "recipe",
+      "set": "hd_cable",
+      "contraption": "turnstone_wire"
+    }
+  ]
 }

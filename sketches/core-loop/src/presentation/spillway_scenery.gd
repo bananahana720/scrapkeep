@@ -1,5 +1,6 @@
 extends RefCounted
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -139,8 +140,8 @@ const RELIEF := {
 	"landmark_dam": [
 		ESCARPMENT,
 		{"path": "res://assets/models/park/spillway_ancient_intake.glb", "range_m": 182.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
@@ -1131,7 +1132,7 @@ class ParkPass extends RefCounted:
 						packed = load(path) as PackedScene
 					_relief_scenes[path] = packed
 				if packed != null:
-					Scenery._place_relief(scenery, packed, relief, _water)
+					Scenery._place_relief(scenery, packed, relief, _water, _sites)
 				_relief_index += 1
 				if _relief_index >= _relief_list.size():
 					_phase = 5
@@ -1202,7 +1203,7 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 		scenery.add_child(cut)
 
 
-static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water) -> void:
+static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
@@ -1220,6 +1221,12 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 			part.set_surface_override_material(i, RELIEF_SURFACES[slot])
 			if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
 				water.reflect_on(part)
+	if relief.has("feet"):
+		var kit := IndustrialKit.new()
+		for foot: Vector3 in relief.feet:
+			kit.pier(foot, sites.height(Vector2(foot.x, foot.z)) - 1.0, 1.3)
+		var piers := kit.mount(works, "Piers", "sluice")
+		piers.visibility_range_end = relief.range_m
 
 
 static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:

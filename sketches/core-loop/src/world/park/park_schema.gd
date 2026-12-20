@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -292,6 +293,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in contraptions:
 		var row: Dictionary = contraptions[id]
 		_site(out, id, row, rows)
+		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
+			_add(out, id, "finish", "unknown machinery finish")
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -518,6 +521,10 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		if not routes.has(route):
 			_add(out, id, "reference", "route %s is no route" % str(route))
 	_recipe(out, id, row["recipe"])
+	if row.has("edge_kit"):
+		var kit: Array = IndustrialKit.LINES.get(row.edge_kit, [])
+		if kit.is_empty() or kit[0] != row.recipe:
+			_add(out, id, "edge_kit", "edge kit needs its matching terminal recipe")
 	if row.has("fit"):
 		if not FITS.has(row["fit"]):
 			_add(out, id, "enum", "fit %s is not in its list" % str(row["fit"]))

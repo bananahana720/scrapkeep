@@ -10,14 +10,8 @@ extends SceneTree
 #              through its via rows. The beacon rule must pass and the ordered spawn rule must
 #              actually run; no spires exemption is accepted. A direct spawn check below also
 #              explains the farthest-quarter value when the earlier beacon rule fails.
-#   placement  KB9 places every row whose recipe is not "": every park row carries
-#              greybox:<element> (ruling R10) except five left unplaced: the group rows
-#              perch_spires, needles, hoodoo_forest and split_spire (each member spire is a row of
-#              its own; a group's 20 m post lattice has no lane through it, walled Kest's needles
-#              line at [-135, 105], stopped Rivet at the split spire's edge post [27, 25] and would
-#              fill the Warden bowl) and spire_top_ramp (the strike's swap
-#              target; no runtime swap yet). The authored pass rows in DRESSED (2026-10-17) name a GLB
-#              recipe instead, and its base file exists so the row does not fall back. Coverage fields build physical posts outside the
+#   placement  Four group rows leave lanes between their individual spires. The strike ramp has
+#              a mooring mast at the edge of its approach. Coverage fields build physical posts outside the
 #              fixed pilot corridors and pocket rings. Effective density excludes unplaced
 #              rows and empty post fields, and reads the limit from park_density_test. No reversed-ramp
 #              "_rise" row is left (a kicker's wedge is its own ramp), and no kicker is stamped.
@@ -59,7 +53,7 @@ const PLANT_PATH := "user://park_crown_plant.json"
 
 const WAYMARKS := ["drop_in", "turnstone", "split_spire", "landmark"]
 # 2026-10-17 crown authored pass (stage page section 17): the gust lips, the hammocks and the mooring deck are GLB rows.
-const DRESSED := {"watch_launch": "windward_mesa", "hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
+const DRESSED := {"spire_top_ramp": "survey_mast_40", "watch_launch": "windward_mesa", "hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
 	"hoodoo_gust_lip_3": "mesa_lip_kicker", "hoodoo_gust_lip_4": "mesa_lip_kicker", "needle_gust_lip": "mesa_lip_kicker",
 	"gauntlet_toe_lip": "mesa_lip_kicker", "signal_foot_lip": "mesa_lip_kicker", "kite_runout_lip": "mesa_lip_kicker",
 	"scree_gust_lip": "mesa_lip_kicker", "meander_cross_lip": "mesa_lip_kicker", "needle_hammock": "net_deck",
@@ -96,7 +90,7 @@ const STRIKE := "split_spire_strike"
 const TOPPLED := ["toppled", "last_toppled"]
 const SWAP_ROW := "spire_top_ramp"
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
-const UNPLACED := ["perch_spires", "needles", "hoodoo_forest", "split_spire", "spire_top_ramp"]
+const UNPLACED := ["perch_spires", "needles", "hoodoo_forest", "split_spire"]
 const SCATTER_ROWS := ["watch_butte", "turnstone", "alcove_butte", "signal_butte", "gauntlet_west", "gauntlet_east", "alcove_talus"]
 const PERCH_XZ := [[0.0, 515.0], [39.0, 447.5], [-39.0, 447.5]]
 const PERCH_TOP_M := 12.0

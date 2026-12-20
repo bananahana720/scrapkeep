@@ -8,5 +8,21 @@
       "dig_lamp_specks"
     ]
   },
-  "places": []
+  "places": [
+    {
+      "mount": "recipe",
+      "set": "landmark_headframe",
+      "landmark": "headframe",
+      "local": [
+        0,
+        84,
+        0
+      ]
+    },
+    {
+      "mount": "recipe",
+      "set": "dig_vent",
+      "contraption": "dust_devil_east"
+    }
+  ]
 }
