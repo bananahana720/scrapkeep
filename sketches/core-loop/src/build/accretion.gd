@@ -509,9 +509,25 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 				var paint := base.duplicate() as BaseMaterial3D if base != null else StandardMaterial3D.new()
 				paint.vertex_color_use_as_albedo = true
 				shape.set_surface_override_material(i, paint)
-		elif base == null:
-			shape.set_surface_override_material(i, mat)
+		elif _bare_surface(base):
+			if shape.mesh.get_surface_count() == 1:
+				shape.material_override = mat
+			else:
+				shape.set_surface_override_material(i, mat)
 	return shape
+
+
+# Godot supplies an unnamed white material for GLBs exported without a material slot.
+static func _bare_surface(base: Material) -> bool:
+	if base == null:
+		return true
+	if not base is StandardMaterial3D or not base.resource_name.is_empty() or base.albedo_color != Color.WHITE \
+			or base.emission_enabled or base.metallic != 0.0 or base.roughness != 1.0:
+		return false
+	for slot in BaseMaterial3D.TEXTURE_MAX:
+		if base.get_texture(slot) != null:
+			return false
+	return true
 
 
 func _seat_contacts() -> void:
