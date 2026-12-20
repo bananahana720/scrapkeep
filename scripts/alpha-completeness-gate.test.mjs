@@ -126,6 +126,7 @@ test("validateProbeSections, assertCleanGodotOutput, and ensureProjectImported f
               approach: true,
               overtime: true,
               set_director: true,
+              jury_rig: true,
             },
             pilot_abilities: [],
             actives: [],
@@ -210,6 +211,7 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
         approach: true,
         overtime: true,
         set_director: true,
+        jury_rig: true,
       },
       no_input_baseline: { slots_tested: 42, false_passes: 0, failures: [] },
       pilot_abilities: [{ pilot: "sable", slot: "weapon", verdict: "pass" }],
@@ -272,6 +274,11 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
   assert.equal(summary.behavioral.bosses.inherits_stub_boss, 1);
   assert.equal(summary.behavioral.bosses.phase_min_clamped, 1);
   assert.equal(summary.behavioral.wardens.with_objective_diamond, 1);
+
+  sections.behavioral.default_systems.heat = false;
+  const disabled = summarizeReport(sections);
+  assert.deepEqual(disabled.behavioral.disabled_systems, ["heat"]);
+  assert.equal(disabled.failure_count, summary.failure_count + 1);
 
   const md = renderMarkdown({
     profile: "default",

@@ -766,6 +766,12 @@ static func default_systems(tree: SceneTree, game: Node, plant: String) -> Dicti
 	var bar: int = audio.set_director.bar
 	checks.set_director = audio.set_director_on() and audio.set_director.read({}).bar == bar + 1
 	audio.set_director.reset()
+	var origin: Vector3 = game.player.shown_position()
+	var rig = game.build.field_rig
+	var chains: int = rig.jury_chains()
+	game.events.boosted.emit(Vector3.FORWARD)
+	game.events.shot_fired.emit("probe", origin, origin + Vector3.FORWARD * 6.0)
+	checks.jury_rig = rig.jury_chains() > chains
 	var posts: bool = not game.world.survey_posts.standing.is_empty()
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await Util.wait_stage_ready(tree, game, 2, 120, false)

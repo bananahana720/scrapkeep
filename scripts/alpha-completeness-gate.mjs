@@ -51,7 +51,7 @@ export const MINIMUM_DOMAIN_COUNTS = {
 const GODOT_FATAL_ERROR_RE =
   /SCRIPT ERROR:|Parse Error:|Failed to load script|Could not parse script|Compile Error:/i;
 
-const DEFAULT_SYSTEMS = ["heat", "overtime", "posts", "approach", "set_director"];
+const DEFAULT_SYSTEMS = ["heat", "overtime", "posts", "approach", "set_director", "jury_rig"];
 const PRESERVED = [
   "workshop_treepick_and_companion",
   "moss_bubble_radio",
@@ -229,8 +229,6 @@ function classifyMossCategory(file, tokens, line) {
   if (
     tokens.some((key) => ["shop_counter", "talk_button", "shop_tabs", "moss_closed"].includes(key))
   ) {
-    if (file === "src/core/colour_meanings.gd" && line.includes('"res://src/ui/shop_counter.gd"'))
-      return "lore_and_strings";
     return "ui_controls";
   }
   if (

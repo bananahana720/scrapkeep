@@ -8,7 +8,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "pet", "radio", "sandbox_call_box",
+const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "spil9", "pet", "radio", "sandbox_call_box",
 	"scrapbook", "settings"]
 
 # Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
@@ -141,7 +141,7 @@ func _run() -> void:
 			Push.key(root, KEY_ESCAPE)
 			await _frames(3)
 			var panel = _game.get_node("Workshop").companion_panel
-			if panel.is_open():  # Moss's bench closes from its own Back, not Esc.
+			if panel.is_open():  # the SPIL-9 bench closes from its own Back, not Esc.
 				panel.close()
 				await _frames(3)
 		_t.check("%s: closing returns to the walk" % id, _screens.walk_live() and _hub.walking and _activity() == "",

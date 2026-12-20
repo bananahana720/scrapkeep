@@ -10,11 +10,11 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Tally's ledger: beating world N's boss finds leaf N (settled "ledger.found.N"), Moss's bay
+# Tally's ledger: beating world N's boss finds leaf N (settled "ledger.found.N"), a scrap station
 # takes every carried leaf on entry (settled "ledger.returned.N", one world_fact
 # "ledger_returned" each), and three distinct worlds' leaves earn ledger_balanced, which
 # unlocks pilot tally. Leaves are counted by world id, never by emission count alone.
-# The shop part (L6) runs first, so the isolated listeners' bus traffic cannot reach the
+# The station check (L6) runs first, so the isolated listeners' bus traffic cannot reach the
 # Game's own profile before it is read. Isolated parts give each listener its own run
 # document. Profiles live under the Game's test storage folder.
 

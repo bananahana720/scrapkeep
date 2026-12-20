@@ -1865,6 +1865,7 @@ func _physics_process(delta: float) -> void:
 	field_rig.discharge()
 	var ball: Vector3 = ctx.player.ball_position()
 	var speed: float = ctx.player.planar_velocity().length()
+	field_rig.step(delta, speed)
 	scrap.heft = ctx.run.heft()
 	if _shell_window > 0.0:
 		_shell_window -= delta
