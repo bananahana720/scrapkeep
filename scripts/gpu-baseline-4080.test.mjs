@@ -75,8 +75,44 @@ for (const [prior, interrupt] of [
     }));
 }
 
+test("wallpaper service stopping mid-job preserves the receipt", () =>
+  temporary(async (dir) => {
+    const socket = path.join(dir, "wallpaper.sock");
+    const server = createServer((conn) => {
+      createInterface({ input: conn }).on("line", (line) => {
+        const { request_id } = JSON.parse(line);
+        conn.end(JSON.stringify({ request_id, data: false, error: "success" }) + "\n");
+      });
+    });
+    server.listen(socket);
+    await once(server, "listening");
+    try {
+      const receipt = await withWallpaperPaused(
+        socket,
+        async (paused) => {
+          assert.equal(paused, true);
+          const closed = once(server, "close");
+          server.close();
+          await closed;
+          return "complete";
+        },
+        () => false,
+      );
+      assert.equal(receipt, "complete");
+    } finally {
+      if (server.listening) server.close();
+    }
+  }));
+
 test("absent wallpaper and load guard", async () => {
-  assert.equal(await withWallpaperPaused("/missing/omarchy-live-bg.sock", (s) => s), "not_running");
+  assert.equal(
+    await withWallpaperPaused(
+      "/missing/omarchy-live-bg.sock",
+      (s) => s,
+      () => false,
+    ),
+    "not_running",
+  );
   assert.throws(() => guardLoad(40, [40]), /Load/);
   assert.throws(() => guardLoad(40, [45]), /Load/);
   assert.equal(guardLoad(40, [39.99]).loadavg[0], 39.99);
@@ -111,24 +147,30 @@ test(
 );
 
 test("isolated, uncapped gamescope with only a probe input after --", () => {
-  const dir = "/tmp/example";
+  const dir = "/tmp/example/1/camp";
   const { env, command, args } = launch(dir);
+  assert.equal(env.XDG_CACHE_HOME, "/tmp/example/shared-cache");
+  assert.equal(launch("/tmp/example/2/park_dam").env.XDG_CACHE_HOME, env.XDG_CACHE_HOME);
   assert.equal(command, "gamescope");
   assert.deepEqual(args.slice(0, 6), ["--backend", "headless", "-W", "1920", "-H", "1080"]);
+  const separator = args.indexOf("--");
+  assert.deepEqual(args.slice(separator - 5, separator), [
+    "-r",
+    "1000",
+    "--immediate-flips",
+    "--prefer-vk-device",
+    "10de:2704",
+  ]);
+  assert.ok(args.indexOf("--gpu-index") > separator);
+  assert.equal(args[args.indexOf("--gpu-index") + 1], "0");
   assert.ok(args.includes("--disable-vsync"));
   assert.ok(!args.some((a) => a.startsWith("--fixed-fps")));
   assert.equal(args[args.indexOf("--resolution") + 1], "1920x1080");
   assert.equal(args[args.indexOf("--audio-driver") + 1], "Dummy");
   assert.deepEqual(args.slice(args.lastIndexOf("--") + 1), [dir + "/target.json"]);
   assert.deepEqual(
-    [
-      env.HOME,
-      configuredXdgDataHome(env),
-      env.XDG_CONFIG_HOME,
-      env.XDG_STATE_HOME,
-      env.XDG_CACHE_HOME,
-    ],
-    ["home", "data", "config", "state", "cache"].map((s) => dir + "/" + s),
+    [env.HOME, configuredXdgDataHome(env), env.XDG_CONFIG_HOME, env.XDG_STATE_HOME],
+    ["home", "data", "config", "state"].map((s) => dir + "/" + s),
   );
 });
 
@@ -143,6 +185,9 @@ function sample(spec, ms = 10) {
     vsync: 0,
     max_fps: 0,
     mobs: spec.mobs ?? 0,
+    enemy_nodes: spec.mobs ?? 0,
+    peak_bolts: 3,
+    shots: 6,
     combat_s: 1,
     drawn_frames: 100,
     frames: Array.from({ length: 100 }, (_, i) => ({
@@ -150,12 +195,16 @@ function sample(spec, ms = 10) {
       primitives: 200000 + i,
       draw_calls: 700 + i,
       physics_ms: i / 10,
+      gpu_ms: 4,
+      render_cpu_ms: 6,
     })),
   };
 }
 
 test("default interleaved passes preserve per-pass tails and ranges", async () => {
   const config = options(["--sample-s", "0.5"]);
+  assert.equal(config.warmup_s, 4);
+  assert.equal(config.maxLoad, Math.min(40, os.cpus().length));
   const ids = [
     "park_dam",
     "park_flume",
@@ -203,6 +252,10 @@ test("default interleaved passes preserve per-pass tails and ranges", async () =
   assert.deepEqual(stats.p99_ms, { median: 15, min: 14, max: 19 });
   assert.deepEqual(stats.p50_ms, { median: 10, min: 9, max: 14 });
   assert.equal(stats.limiter, "draw_call_submission");
+  assert.deepEqual(
+    [stats.gpu_ms.median, stats.render_cpu_ms.median, stats.max_ms.max, stats.over_33_ms.median],
+    [4, 6, 45, 1],
+  );
   assert.equal(stats.ceiling_ok, true);
   assert.equal(stats.geometry_ok, false);
   await temporary((dir) => {
@@ -210,6 +263,9 @@ test("default interleaved passes preserve per-pass tails and ranges", async () =
     const json = JSON.parse(readFileSync(path.join(dir, "baseline.json"), "utf8"));
     assert.deepEqual(json.summary.park_dam, stats);
     assert.equal(json.passes[2].after.nproc, 32);
+    const report = readFileSync(path.join(dir, "baseline.md"), "utf8");
+    assert.match(report, /GPU ms .*Render CPU ms .*Max ms .*>33 ms/);
+    assert.match(report, /Pass 1.*1 → 1/);
     assert.match(
       readFileSync(path.join(dir, "baseline.md"), "utf8"),
       /park_dam .*15 \[14–19\].*pass .*over/,
@@ -260,6 +316,7 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
     { adapter: "llvmpipe" },
     { max_fps: 30 },
     { vsync: 1 },
+    { vsync: 3 },
     { profile: "sitting" },
     { preset: "low" },
     { size: [1280, 720] },
@@ -272,10 +329,20 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
     { frametime_ms: 0 },
     { primitives: 0 },
     { physics_ms: NaN },
+    { gpu_ms: -1 },
+    { render_cpu_ms: NaN },
   ]) {
     const data = sample(spec);
     Object.assign(data.frames[3], fault);
     assert.throws(() => summarizeSample(data, spec));
   }
   assert.throws(() => summarizeSample(sample(spec), { ...spec, sample_s: 5 }), /Short/);
+});
+
+test("mailbox is uncapped and horde receipts need live enemies and weapon activity", () => {
+  const spec = { id: "s4_horde60", mobs: 60, sample_s: 1 };
+  const data = { ...sample(spec), vsync: 2 };
+  assert.equal(summarizeSample(data, spec).vsync, 2);
+  for (const fault of [{ enemy_nodes: 98 }, { combat_s: 0 }, { shots: 0 }, { peak_bolts: 0 }])
+    assert.throws(() => summarizeSample({ ...data, ...fault }, spec));
 });
