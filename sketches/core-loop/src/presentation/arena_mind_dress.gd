@@ -220,6 +220,10 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 	return mesh
 
 
+static func warm_materials() -> Array[StandardMaterial3D]:
+	return [_slot_material("stone", null), _slot_material("steel", null), _slot_material("glass", null)]
+
+
 static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial3D:
 	if slot not in ["stone", "M1_stone", "steel", "glass"]:
 		return null

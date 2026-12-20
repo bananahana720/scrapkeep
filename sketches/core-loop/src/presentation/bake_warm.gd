@@ -4,6 +4,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Director := preload("res://src/world/director.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -368,8 +369,8 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 		if not _scheduled.has(lm_key):
 			_scheduled[lm_key] = true
 			_extra_queue.append({"kind": "landmark", "id": String(lid)})
-	if not _scheduled.has("stage_extra_props"):
-		_scheduled["stage_extra_props"] = true
+	if not _scheduled.has("stage_extra_props_" + map_id):
+		_scheduled["stage_extra_props_" + map_id] = true
 		_extra_queue.append({"kind": "stage_props", "map": map_id})
 	var world_key := "wave_world_%d" % world
 	if not _scheduled.has(world_key):
@@ -560,6 +561,21 @@ func _step_extra(step: Dictionary) -> Node3D:
 				mm.set_instance_color(0, Color.WHITE)
 				mmi.multimesh = mm
 				holder.add_child(mmi)
+			if ctx != null and ctx.terrain != null:
+				var slots := {}
+				for row in Scatter.park_rows(ctx.terrain.map()):
+					if slots.has(row.slot):
+						continue
+					slots[row.slot] = true
+					var batch := MultiMeshInstance3D.new()
+					batch.multimesh = MultiMesh.new()
+					batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+					batch.multimesh.mesh = BoxMesh.new()
+					batch.multimesh.instance_count = 1
+					batch.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+					batch.material_override = Palette.slot_material(row.slot)
+					batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					holder.add_child(batch)
 			var piece_mat := _extra_piece_material()
 			var crafted := MeshInstance3D.new()
 			crafted.mesh = CraftedGear.part_mesh("stat", "stat")
@@ -1104,6 +1120,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			warm_mind_shaders()
 			var panel := MindDress.build_takeover_panel()
 			views = [panel]
+			for mat in ArenaMindDress.warm_materials():
+				var sample := MeshInstance3D.new()
+				sample.mesh = BoxMesh.new()
+				sample.material_override = mat
+				views.append(sample)
 			if not _stood.has(kind_of(MindHand)):
 				var hand := Node3D.new()
 				spawn_into(MindHand, hand, null, null)

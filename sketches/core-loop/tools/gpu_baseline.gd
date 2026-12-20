@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SETTLE_DRAWS := 5
+const WARMUP_GRACE_US := 30000000
 const CampHub := preload("res://src/world/camp_hub.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -20,6 +22,10 @@ var slots: Array[LoadSlot] = []
 var frames: Array = []
 var output: String
 var warm_until: int
+var uncovered_draws := 0
+var warm_ticks := 0
+var settled_draws := 0
+var pipeline_count := -1
 var bake_warm := {}
 var warmer: Node
 var warm_start: int
@@ -85,6 +91,7 @@ func _setup() -> void:
 		var terrain = game.ctx.terrain
 		while not terrain.is_ready(stage) or not terrain.rows_ready(stage):
 			await process_frame
+		terrain.finish_scatter(stage)
 		game.presentation.park_props.finish()
 		if spec.has("boss"):
 			game.flow.enter_boss(Vector3.ZERO)
@@ -137,7 +144,6 @@ func _setup() -> void:
 		if warmer == null:
 			_fail("missing BakeWarm")
 			return
-		_record_warmup(warm_start)
 	RenderingServer.frame_post_draw.connect(_sample)
 
 
@@ -332,9 +338,25 @@ func _still_active() -> bool:
 	return _active() and (slots.is_empty() or (game.combat.horde_active() and game.combat.sim_clock() > sim_start and shots > 0 and peak_bolts > 0))
 
 
-func _record_warmup(now: int) -> void:
-	if warmer.is_warmed() and not warmer.is_processing():
+func _stage_ready(now: int, calls: int, ticks: int) -> bool:
+	if not warmer.is_warmed() or warmer.is_processing() or root.disable_3d or calls <= 0:
+		uncovered_draws = 0
+		settled_draws = 0
+		warm_ticks = 0
+		return false
+	if uncovered_draws == 0:
 		bake_warm["ready_ms"] = (now - warm_start) / 1000.0
+	uncovered_draws += 1
+	warm_ticks += ticks
+	# Park and arena reveals can submit new pipelines several seconds after
+	# entry. Count simulation time so a blocked render thread cannot skip them.
+	var pipelines := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
+		+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
+	settled_draws = settled_draws + 1 if pipelines == pipeline_count else 0
+	pipeline_count = pipelines
+	if not slots.is_empty():
+		return uncovered_draws > SETTLE_DRAWS
+	return warm_ticks >= Engine.physics_ticks_per_second * 6 and settled_draws >= SETTLE_DRAWS
 
 
 func _sample() -> void:
@@ -343,17 +365,22 @@ func _sample() -> void:
 	var ticks := physics_ticks
 	physics_ticks = 0
 	physics_usec = 0
-	if now < warm_until:
-		if warmer != null and bake_warm.is_empty():
-			_record_warmup(now)
-		return
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if first == 0:
+		if now > warm_until + WARMUP_GRACE_US:
+			_fail("stage warmup timed out")
+			return
+		if warmer != null and not _stage_ready(now, calls, ticks):
+			return
+		if now < warm_until:
+			return
 		if Engine.get_frames_drawn() <= 0 or calls <= 0 or not _active():
 			_fail("no drawn scene after warmup")
 			return
 		if stage > 0:
-			bake_warm.merge({"warmed": warmer.is_warmed(), "processing": warmer.is_processing(),
+			bake_warm.merge({"uncovered_draws": uncovered_draws - 1, "settled_draws": settled_draws,
+				"elapsed_ms": (now - warm_start) / 1000.0, "warm_ticks": warm_ticks,
+				"warmed": warmer.is_warmed(), "processing": warmer.is_processing(),
 				"remaining_extras": warmer.extra_queue_tags().size()})
 			print("BakeWarm at sample start ", bake_warm)
 			if not bake_warm.has("ready_ms") or not bake_warm.warmed or bake_warm.processing:

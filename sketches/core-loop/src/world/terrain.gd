@@ -351,6 +351,12 @@ func _on_park_built(i: int) -> void:
 	stage_built.emit(i + 1)
 
 
+func finish_scatter(index: int) -> void:
+	var scatter := geometry_root(index).get_node_or_null("GroundScatter") as Scatter.Chunked
+	if scatter != null:
+		scatter.finish()
+
+
 func park_rows(index: int) -> Node:
 	var root: Node3D = _roots[_index(index)]
 	return root.get_node_or_null("ParkRows") if root != null else null
