@@ -44,8 +44,35 @@ func build(owner_warden, fam: String) -> void:
 			_build_mind()
 
 
+func fit_variant(hero: Node3D) -> void:
+	if hero.has_node("VariantCrown"):
+		return
+	var crown := Node3D.new()
+	crown.name = "VariantCrown"
+	hero.add_child(crown)
+	crown.position = point_offset() - hero.position
+	var trim := Palette.solid(Palette.AMBER, 0.85)
+	match warden.variant:
+		"meltdown":
+			for side in [-1.0, 1.0]:
+				var stack := _mesh(_reactor_stack_mesh(), _enamel(), Vector3(side * 1.6, 0.0, 0.0), crown, "Flue")
+				stack.scale.y = 2.0
+				_mesh(_cached_mesh("flue_lip", func(st: SurfaceTool):
+					_append_ring(st, Vector3.ZERO, 0.4, 0.66, 0.22, 12)), trim, Vector3.UP, stack, "HotLip")
+		"brood":
+			var pod := _cached_mesh("brood_pod", func(st: SurfaceTool):
+				_append_cyl(st, Vector3.ZERO, 0.72, 0.52, 2.6, 6)
+				_append_ring(st, Vector3.UP, 0.4, 0.7, 0.35, 6))
+			for i in 6:
+				var turn := Basis(Vector3.UP, TAU * i / 6.0)
+				var cell := _mesh(pod, trim, turn.x * 1.65, crown, "Pod")
+				cell.basis = turn * Basis(Vector3.BACK, -0.62)
+		"choir":
+			_horns(crown, Vector3.DOWN * 0.7)
+
+
 func _enamel() -> StandardMaterial3D:
-	var mat := Palette.solid(Roster.ANCIENT_ENAMEL)
+	var mat := Palette.solid(Roster.ANCIENT_ENAMEL.lightened(0.28), 0.36)
 	mat.roughness = 0.35
 	mat.metallic = 0.24
 	return mat
@@ -67,14 +94,17 @@ func _build_reactor() -> void:
 	var stack_mesh := _reactor_stack_mesh()
 	var band_mesh := _cached_mesh("kit_reactor_band", func(st: SurfaceTool):
 		_append_ring(st, Vector3.ZERO, 0.45, 0.60, 0.22, 12))
-	for i in 3:
-		var angle := TAU * (i + 0.25) / 3.0
+	var stacks := 5 if warden.variant == "meltdown" else 3
+	for i in stacks:
+		var angle := TAU * (i + 0.25) / stacks
 		var at := Vector3(cos(angle) * 1.9, DECK + 1.2, sin(angle) * 1.9)
 		var stack := _mesh(stack_mesh, enamel, at, self, "ReactorStack%d" % i)
+		if stacks == 5:
+			stack.scale.y = 1.65
 		stack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stack.set_meta("no_shadow", true)
 		stack.set_meta("no_ink", true)
-		var band := _mesh(band_mesh, _seam_material, at + Vector3.UP * 1.0, self, "ReactorBand%d" % i)
+		var band := _mesh(band_mesh, _seam_material, at + Vector3.UP * stack.scale.y, self, "ReactorBand%d" % i)
 		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		band.set_meta("no_shadow", true)
 		band.set_meta("no_ink", true)
@@ -93,6 +123,8 @@ func _build_hive() -> void:
 	for i in 6:
 		var angle := TAU * i / 6.0
 		var h := 1.1 + 0.3 * (i % 2)
+		if warden.variant == "brood":
+			h += 1.7 * (i % 2)
 		var cell_mesh := _cached_mesh("kit_hive_cell_%.2f" % h, func(st: SurfaceTool):
 			_append_cyl(st, Vector3.ZERO, 0.62, 0.56, h, 6)
 			_append_ring(st, Vector3(0.0, h * 0.44, 0.0), 0.36, 0.58, 0.14, 6))
@@ -123,6 +155,8 @@ func _build_mind() -> void:
 	joint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	joint.set_meta("no_shadow", true)
 	joint.set_meta("no_ink", true)
+	if warden.variant == "choir":
+		_horns(self, joint.position)
 	_lens = Node3D.new()
 	_lens.name = "MindLensGimbal"
 	_lens.position = Vector3(0.0, DECK + 5.4, 0.0)
@@ -132,6 +166,15 @@ func _build_mind() -> void:
 		_append_ring(st, Vector3(0.0, 0.0, 0.0), 0.72, 1.02, 0.28, 12))
 	_open_node = _mesh(glass_mesh, _seam_material, Vector3.ZERO, _lens, "MindLensCore")
 	_attach_shutter_ring(_open_node, 4, 0.94, Vector3(0.16, 0.88, 0.62), enamel)
+
+
+func _horns(parent: Node3D, at: Vector3) -> void:
+	var horn := _cached_mesh("kit_choir_horn", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.UP, 0.18, 0.62, 2.0, 10)
+		_append_ring(st, Vector3.UP * 2.0, 0.42, 0.72, 0.24, 10))
+	for i in 3:
+		var trumpet := _mesh(horn, _seam_material, at, parent, "ChoirHorn%d" % i)
+		trumpet.basis = Basis(Vector3.UP, i * TAU / 3.0) * Basis(Vector3.BACK, 1.1)
 
 
 func _attach_shutter_ring(parent: Node3D, count: int, radius: float, blade_size: Vector3, mat: Material) -> void:

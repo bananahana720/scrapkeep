@@ -175,6 +175,10 @@ static func _enforce_guard1_materials(root: Node) -> void:
 				view.set_surface_override_material(s, updated)
 			elif not mat.emission_enabled:
 				var polished := EnemyBossCraft.waking_enamel_material(mat, false)
+				polished.albedo_color = polished.albedo_color.lightened(0.32)
+				polished.emission_enabled = true
+				polished.emission = Palette.AMBER
+				polished.emission_energy_multiplier = 0.22
 				view.set_surface_override_material(s, polished)
 
 
@@ -226,13 +230,27 @@ func _build_phase_shroud() -> void:
 	_shroud.add_child(collar)
 	var fin_mesh := _cached_mesh("waking_shroud_fin", func(st: SurfaceTool):
 		_append_box(st, Vector3.ZERO, Vector3(0.28, 1.65, 1.10)))
-	var fin_mat := EnemyBossCraft.waking_enamel_material(null, false)
+	var fin_mat := Palette.solid(Color("cf985c"), 0.38)
+	var cage := MeshInstance3D.new()
+	cage.name = "DrillGuides"
+	cage.mesh = _cached_mesh("waking_drill_guides", func(st: SurfaceTool):
+		for i in 6:
+			var angle := i * TAU / 6.0
+			var ray := Vector3(cos(angle), 0.0, sin(angle))
+			_append_box(st, ray * 1.34 + Vector3.UP * 4.3, Vector3(0.24, 8.9, 0.24))
+		_append_ring(st, Vector3.ZERO, 1.14, 2.32, 0.25, 24)
+		_append_ring(st, Vector3.DOWN * 0.8, 1.88, 2.42, 0.3, 24)
+		for i in 3:
+			var angle := i * TAU / 3.0
+			_append_box(st, Vector3(sin(angle) * 2.2, -0.4, -cos(angle) * 2.2), Vector3(0.3, 1.0, 0.3)))
+	cage.material_override = fin_mat
+	_shroud.add_child(cage)
 	_shroud_shutters.clear()
 	for i in 6:
 		var angle := TAU * float(i) / 6.0
 		var pivot := Node3D.new()
 		pivot.name = "ShroudPivot%d" % i
-		pivot.rotation.y = angle
+		pivot.rotation.y = -angle
 		pivot.position = Vector3(cos(angle) * 2.28, 0.1, sin(angle) * 2.28)
 		_shroud.add_child(pivot)
 		var fin := MeshInstance3D.new()

@@ -57,6 +57,7 @@ var _base_anim: AnimationPlayer
 var _kit_anim: AnimationPlayer
 var _lens_anim: AnimationPlayer
 var _pulse_anim: AnimationPlayer
+var _lens_arm: MeshInstance3D
 var _lens: Node3D
 var _recoil: Node3D
 var _open := false
@@ -158,6 +159,24 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	BossModel.play(_kit_anim, "attention")
 	_attach_takeover_panel()
 	_build_phase_assemblies()
+	var yoke := MeshInstance3D.new()
+	yoke.name = "ClockYoke"
+	yoke.mesh = _cached_mesh("mind_clock_yoke", func(st: SurfaceTool):
+		_append_ring(st, Vector3.UP * 0.9, 1.58, 2.28, 0.75, 18)
+		_append_ring(st, Vector3.UP * 1.4, 1.4, 2.52, 0.36, 18)
+		for side in [-1.0, 1.0]:
+			_append_box(st, Vector3(side * 2.0, 1.4, -1.28), Vector3(0.5, 0.34, 1.5))
+			_append_box(st, Vector3(side * 1.7, 2.95, -0.75), Vector3(0.44, 3.2, 0.46))
+		_append_ring(st, Vector3.UP * 4.35, 0.7, 2.4, 0.36, 18))
+	yoke.material_override = Palette.solid(Palette.BRASS, 0.24)
+	kit.find_child("CombatSeat", true, false).add_child(yoke)
+	_lens_arm = MeshInstance3D.new()
+	_lens_arm.name = "LensArm"
+	_lens_arm.mesh = _cached_mesh("mind_lens_arm", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.46, 0.45, 1.0))
+		_append_box(st, Vector3(0.0, 0.0, -0.38), Vector3(0.72, 0.7, 0.18)))
+	_lens_arm.material_override = yoke.material_override
+	kit.add_child(_lens_arm)
 	_dial = MindDial.new()
 	add_child(_dial)
 	_dial.scale = Vector3(1.36, 1.36, 1.0)
@@ -178,7 +197,7 @@ func _physics_process(delta: float) -> void:
 		_step_lens(warden, delta)
 		var open: bool = warden.staggered()
 		# The three sockets orbit the mast. The clock turns on its own fixed axle.
-		var axle := global_position
+		var axle: Vector3 = warden.global_position
 		axle.y = _lens.global_position.y
 		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open)
 		if open != _open:
@@ -214,6 +233,9 @@ func _step_lens(warden, delta: float) -> void:
 	else:
 		_lens.global_position = seat
 		_lens_placed = true
+	var pivot := kit.to_global(Vector3(0.0, 6.0, 0.0))
+	var span := _lens.global_position - pivot
+	_lens_arm.global_transform = Transform3D(Basis.looking_at(span, Vector3.RIGHT).scaled_local(Vector3(1.0, 1.0, span.length())), pivot + span * 0.5)
 	var to: Vector3 = module.ctx.player.ball_position() - _lens.global_position
 	if to.length() > 0.5:
 		_lens.global_basis = Basis.looking_at(to.normalized(), Vector3.UP if absf(to.normalized().y) < 0.95 else Vector3.FORWARD)

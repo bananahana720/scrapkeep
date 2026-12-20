@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const StubBoss := preload("res://src/boss/stub_boss.gd")
+const ColossalBoss := preload("res://src/boss/colossal_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -20,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 
 const COMMITS := 200
 const CENTER := Vector3(3.0, 0.0, -2.0)
-const PAD_R := StubBoss.PAD_RADIUS
+const PAD_R := ColossalBoss.PAD_RADIUS
 const SLACK := 0.01
 const FIGHT_CAP := 90 * 90
 const IDLE_FRAMES := 90 * 5

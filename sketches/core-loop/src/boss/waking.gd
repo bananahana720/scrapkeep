@@ -1,4 +1,4 @@
-extends "res://src/boss/stub_boss.gd"
+extends "res://src/boss/colossal_boss.gd"
 
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -31,10 +31,10 @@ const LIP_SCALE := 0.6
 const LANDING_ATTACK := 1.2
 const POSTURE_GAIN := 0.565
 const HIT_CAP := 15.0
-const PHASE_MIN_SECONDS := [21.0, 21.0, 21.0, 21.0]
 const SEAL_HP := 60.0
 const FAMILY_NAMES := {"burrow": "burrow lane", "cave_in": "cave-in", "bore": "bore breach"}
 const HATCH_BEARINGS := [0.0, TAU / 3.0, TAU * 2.0 / 3.0]
+const VENT_RADIUS := 3.0
 const HATCH_LIFT := 1.2
 const HATCH_INSET := 0.5
 const BORE_HEAD_RADIUS := 20.0
@@ -80,7 +80,6 @@ var _arena_dress
 var attacks: Array = []
 var landings: Array = []
 var attack_count := 0
-var phase := 1
 var _music_phase_emitted := 1
 var _pending: Array = []
 var _attack_clock := 0.0
@@ -197,7 +196,7 @@ func _physics_process(delta: float) -> void:
 		_phases.tick(clock)
 	_step_preview(delta)
 	_read_pulse()
-	floors.on_posture(shown_chunks_left())
+	floors.on_posture(warden.chunks_left())
 	while _queued < mini(floors.shattered, floors.floor_count()):
 		_queued += 1
 		_drops.append(_queued)
@@ -240,6 +239,10 @@ func _physics_process(delta: float) -> void:
 		_step_crew()
 		_step_plates(delta)
 		_step_seal_cue(delta)
+	var floor_number := top_floor()
+	if floor_number > 0 and _ride_vent(_center + Vector3.UP * floors.floor_height(floor_number) + _vent_offset(floor_number), VENT_RADIUS):
+		if weak.active() and weak.state("hatch_%d" % floor_number) == WeakPoints.SHUT:
+			_open_hatch(floor_number)
 	_read_ball()
 	_step_stall(delta)
 	_open_by_lip()
@@ -572,9 +575,7 @@ func jump_to_phase(next: int) -> void:
 	var target := clampi(next, 1, WakingAttacks.PIT_PHASE)
 	var chunks := BossPosture.CHUNKS - (target - 1)
 	warden.posture_model().chunks = chunks
-	_chunks_lost_seen = BossPosture.CHUNKS - chunks
-	_phase_open_at = 0.0
-	floors.on_posture(shown_chunks_left())
+	floors.on_posture(warden.chunks_left())
 	_queued = mini(floors.shattered, floors.floor_count())
 	_drops.clear()
 	_dropping = 0
@@ -588,12 +589,14 @@ func jump_to_phase(next: int) -> void:
 
 func _enter_phase(next: int) -> void:
 	phase = clampi(next, 1, WakingAttacks.PIT_PHASE)
+	_clear_attacks()
+	_attack_clock = 0.0
 	if _phases != null and phase <= FightPhases.BOSS_MAX:
 		_phases.enter(phase, clock)
-		_clear_attacks()
 		_show_preview(phase)
 	else:
 		_clear_preview()
+		ctx.events.boss_phase_changed.emit(phase, "Breakaway")
 
 
 func _show_preview(next: int) -> void:
@@ -671,7 +674,13 @@ func _build_floor(k: int) -> StaticBody3D:
 	pad = saved
 	body.name = "WakingFloor%d" % k
 	_add_bank(body)
+	_vent(body, _vent_offset(k), VENT_RADIUS)
 	return body
+
+
+func _vent_offset(k: int) -> Vector3:
+	var bearing: float = HATCH_BEARINGS[k - 1]
+	return Vector3(cos(bearing), 0.0, sin(bearing)) * (BANK_IN - VENT_RADIUS - 1.0)
 
 
 func _add_bank(body: StaticBody3D) -> void:
@@ -735,6 +744,7 @@ func _seat_warden() -> void:
 	if is_instance_valid(warden):
 		var at: Vector3 = warden.global_position
 		warden.global_position = Vector3(at.x, ground_height_at(at) + Warden.HALF_HEIGHT, at.z)
+		warden.home.y = warden.global_position.y
 
 
 func top_floor() -> int:
@@ -771,12 +781,19 @@ func _row() -> Dictionary:
 	return Worlds.BOSSES[BOSS_ID]
 
 
-func _hold_boss() -> String:
+func _boss_id() -> String:
 	return BOSS_ID
 
 
-func _hold_minimums() -> Array:
-	return PHASE_MIN_SECONDS
+func _route(elapsed: float) -> Vector3:
+	match phase:
+		1:
+			return Vector3.RIGHT * sin(elapsed) * 1.8
+		2:
+			return Vector3.FORWARD * sin(1.3 * elapsed) * 3.0
+		3:
+			return Vector3(cos(elapsed), 0.0, sin(elapsed)) * 4.0
+	return Vector3(sin(elapsed), 0.0, sin(2.0 * elapsed) * 0.5) * 13.0
 
 
 func _warden_spec() -> Dictionary:
@@ -806,9 +823,6 @@ func music_state() -> Dictionary:
 	var state := super()
 	if not state.is_empty():
 		state["id"] = String(_row().get("music", BOSS_ID))
-		if hold_active():
-			state["held"] = true
-			state["in_phase"] = 1.0
 		state["phase"] = floors.music_phase()
 		state["anthem_bpm_delta"] = floors.anthem_bpm_delta()
 	return state
@@ -817,9 +831,9 @@ func music_state() -> Dictionary:
 func objective_text() -> String:
 	if state == FIGHT and floors != null:
 		var text := "%s, %s" % [String(_row().get("name", "The Waking")), floors.objective()]
-		if hold_capped():
-			text = "%s's bar is full. It breaks in %d s: keep the pressure on" % [String(_row().get("name", "The Waking")), ceili(hold_left())]
-		if jammed():
+		if phase == 4:
+			text = "Chase the loose drill and smash the last chunk"
+		elif jammed():
 			text += ". Its drill is jammed: hit it now"
 		elif _family != "":
 			text += ". Incoming: %s" % FAMILY_NAMES.get(_family, _family)

@@ -1,17 +1,10 @@
-# smoke: solo (the Warden counter-pulse dial: a second core ring inside a stagger, off by default)
+# smoke: solo
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
-
-# warden.counter_damage_by_stage / counter_telegraph_by_stage / counter_delay_by_stage: at the default
-# (damage 0) a stagger builds nothing and hits nothing; with damage set, one core ring is committed
-# counter_delay seconds in, charges for the floored telegraph and hits a ball inside it once; a
-# stagger that ends first cancels it; the stagger, the posture and the chunks are unchanged.
-#
-# Evidence limit: the Warden is stepped by hand with a parked ball, as challenge_dials_warden_test does.
 
 class FlowDouble extends RefCounted:
 	var row := {"warden_variant": ""}
@@ -53,17 +46,22 @@ func _run() -> void:
 	await physics_frame
 	_game.run.set_max_hp(99999.0)
 
-	var off := await _stagger({}, true)
-	_t.check("default: a full stagger passes with no counter and no hit", off["counters"] == 0 and off["hits"].is_empty() and not off["ring_after"], str(off))
-	_t.eq("default: counter reads 0 at every stage and out of range", [Warden.counter_damage(0), Warden.counter_damage(STAGE), Warden.counter_damage(7)], [0.0, 0.0, 0.0])
+	for stage in range(1, 7):
+		var live := await _stagger({}, true, 4.0, stage)
+		_t.check("stage %d ring reaches the ball once" % stage,
+				live["hits"] == [Warden.counter_damage(stage)] and live["counters"] == 1 and live["hit_at"] > 0.6, str(live))
+	var off := await _stagger({"warden.counter_damage_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, true)
+	_t.check("disabled: a full stagger passes with no counter and no hit", off["counters"] == 0 and off["hits"].is_empty() and not off["ring_after"], str(off))
+	_t.eq("disabled: counter reads 0 at every stage and out of range", [Warden.counter_damage(0), Warden.counter_damage(STAGE), Warden.counter_damage(7)], [0.0, 0.0, 0.0])
 
-	var dials := {"warden.counter_damage_by_stage": [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]}
+	var dials := {"warden.counter_delay_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+		"warden.counter_damage_by_stage": [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]}
 	var on := await _stagger(dials, true)
 	_t.check("counter: one ring, one hit of 20", on["counters"] == 1 and on["hits"].size() == 1 and is_equal_approx(float(on["hits"][0]), 20.0), str(on))
 	_t.check("counter: lands after delay + telegraph", absf(float(on["hit_at"]) - 1.8) < 0.05, str(on["hit_at"]))
 	_t.check("counter: ring committed after the delay", absf(float(on["ring_at"]) - 1.0) < 0.05, str(on["ring_at"]))
 	_t.check("counter: the ring is freed after landing", not on["ring_after"], str(on))
-	_t.check("counter: reactor vent_charging fired once", on["vents"] == 1, str(on["vents"]))
+	_t.check("swarm counter has no reactor vent cue", on["vents"] == 0, str(on["vents"]))
 
 	var away := await _stagger(dials, false)
 	_t.check("a ball outside the core ring is not hit (ring still committed)", away["hits"].is_empty() and away["counters"] == 1 and not away["ring_after"], str(away))
@@ -92,7 +90,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _make() -> Node:
+func _make(stage := STAGE) -> Node:
 	var fleet := preload("res://src/combat/fleet.gd").new()
 	var ctx := CtxDouble.new()
 	ctx.events = _game.events
@@ -102,7 +100,8 @@ func _make() -> Node:
 	_game.add_child(warden)
 	warden.position = Vector3(40.0, 0.0, 0.0)
 	warden.setup(_game.player, _game.ctx.terrain, _game, func(): return false, 1.0,
-		fleet.dress("warden", {"family": Roster.REACTOR, "stage": STAGE, "fleet": fleet, "plating": 30.0, "hp": 800.0}))
+		fleet.dress("warden", {"family": Roster.warden_family(stage), "stage": stage,
+			"variant": ["", "meltdown", "", "brood", "", "choir"][stage - 1], "fleet": fleet, "plating": 30.0, "hp": 800.0}))
 	warden.set_meta("fleet", fleet)
 	return warden
 
@@ -116,9 +115,9 @@ func _place_ball(warden: Node3D, at_core: bool) -> void:
 
 
 # One stagger on a fresh Warden, stepped like _physics_process does. Returns what happened.
-func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0) -> Dictionary:
+func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE) -> Dictionary:
 	ChallengeDials.set_overrides(dials)
-	var warden = _make()
+	var warden = _make(stage)
 	var fleet = warden.get_meta("fleet")
 	warden._posture.stagger_seconds = seconds
 	var out := {"hits": [], "vents": 0, "hit_at": -1.0, "ring_at": -1.0, "ticks": 0}

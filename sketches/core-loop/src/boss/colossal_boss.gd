@@ -8,6 +8,7 @@ const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
@@ -25,13 +26,8 @@ var pad: StaticBody3D
 var warden: Node3D
 var _dress
 var _posture_seen: Array = []
-var _phase_started := 0.0
-var _phase_open_at := 0.0
-var _chunks_lost_seen := 0
-var _entry_monster := false
-var hold_s := 0.0
-var hold_bound_s := 0.0
-var _hold_capped := false
+var phase := 1
+var _travel := Vector3.ZERO
 var weak = WeakPoints.off()
 var _weak_opened: Array = []
 var _part_nodes := {}
@@ -43,7 +39,7 @@ var _reel_frame := {}
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
-	name = "StubBoss"
+	name = "ColossalBoss"
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): exit_arena())
 	ctx.events.run_started.connect(func(_class_id: String): exit_arena())
 	ctx.events.flow_changed.connect(func(flow_state: String):
@@ -57,8 +53,6 @@ func active() -> bool:
 
 func active_hazards() -> Array:
 	var out: Array = []
-	if not weak.active():
-		return out
 	var list = get("attacks")
 	if not (list is Array):
 		return out
@@ -83,13 +77,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_posture_seen = _posture_signature()
 	state = FIGHT
 	clock = 0.0
-	_phase_started = 0.0
-	_phase_open_at = 0.0
-	_chunks_lost_seen = 0
-	hold_s = 0.0
-	hold_bound_s = 0.0
-	_hold_capped = false
-	latch_monster()
+	phase = 1
+	_travel = Vector3.ZERO
 	_weak_opened.clear()
 	var parts := _weak_parts()
 	weak = WeakPoints.new(parts) if _weak_dial_on() and not parts.is_empty() else WeakPoints.off()
@@ -130,13 +119,11 @@ func _physics_process(delta: float) -> void:
 		weak.step(clock)
 		if weak.active():
 			_step_parts()
-		_hold_update()
-		_hold_meter(delta)
 		ctx.flow.boss_plating = live_plating()
 		_publish_posture()
 
 
-func _hold_boss() -> String:
+func _boss_id() -> String:
 	return ""
 
 
@@ -153,7 +140,7 @@ func _removed_families() -> Array:
 
 
 func _weak_dial_on() -> bool:
-	return _hold_boss() != "" and ChallengeDials.value(_hold_boss() + ".weak_points") >= 0.5
+	return _boss_id() != "" and ChallengeDials.value(_boss_id() + ".weak_points") >= 0.5
 
 
 func _weak_wanted() -> bool:
@@ -304,53 +291,23 @@ func _on_player_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_paid_frame = Engine.get_physics_frames()
 
 
-func _hold_minimums() -> Array:
-	return []
+func mount_offset(body, elapsed: float) -> Vector3:
+	if not body.staggered() and not body.is_charging():
+		var speed := 10.0 if phase == 4 else 1.8 + phase
+		_travel = _travel.move_toward(_route(elapsed), speed * get_physics_process_delta_time())
+	return _travel
 
 
-func _hold_update() -> void:
-	if _hold_boss() == "" or not is_instance_valid(warden):
-		return
-	var lost: int = BossPosture.CHUNKS - warden.chunks_left()
-	if lost > _chunks_lost_seen:
-		_chunks_lost_seen = lost
-		var minimums := _hold_minimums()
-		var minimum := 0.0
-		if warden.chunks_left() > 0 and not minimums.is_empty():
-			minimum = float(minimums[clampi(lost - 1, 0, minimums.size() - 1)]) * ChallengeDials.by_phase(_hold_boss() + ".phase_min_by_phase", lost)
-		_phase_open_at = maxf(clock, _phase_started + minimum)
-		_phase_started = _phase_open_at
-
-
-func _hold_meter(delta: float) -> void:
-	if not hold_active() or not is_instance_valid(warden):
-		_hold_capped = false
-		return
-	hold_s += delta
-	_hold_capped = _hold_capped or warden.posture() >= Warden.HOLD_CAP - 0.001
-	if _hold_capped:
-		hold_bound_s += delta
-
-
-func hold_capped() -> bool:
-	return hold_active() and is_instance_valid(warden) and warden.posture() >= Warden.HOLD_CAP - 0.001
-
-
-func hold_left() -> float:
-	return maxf(0.0, _phase_open_at - clock) if hold_active() else 0.0
+func _route(_elapsed: float) -> Vector3:
+	return Vector3.ZERO
 
 
 func latch_monster() -> void:
-	_entry_monster = is_instance_valid(warden) and warden.monster_build()
+	warden.posture_model().set_monster(warden.monster_build())
 
 
 func hold_active() -> bool:
-	_hold_update()
-	return clock < _phase_open_at and not _entry_monster
-
-
-func shown_chunks_left() -> int:
-	return warden.chunks_left() + (1 if hold_active() else 0)
+	return false
 
 
 func _publish_posture() -> void:
@@ -385,8 +342,9 @@ func _warden_spec() -> Dictionary:
 	spec["lesson"] = "plate"
 	spec["family"] = Roster.REACTOR
 	spec["reach"] = PAD_RADIUS
-	if _hold_boss() != "":
-		spec["posture_hold"] = Callable(self, "hold_active")
+	if _boss_id() != "":
+		spec["mount_driver"] = self
+		spec["colossal"] = true
 		spec["weak_judge"] = Callable(self, "_weak_judge")
 		if _weak_wanted():
 			spec["weak_judge_all"] = true
@@ -396,7 +354,7 @@ func _warden_spec() -> Dictionary:
 
 func _build_pad(center: Vector3) -> void:
 	pad = StaticBody3D.new()
-	pad.name = "StubBossPad"
+	pad.name = "ColossalBossPad"
 	pad.collision_layer = 1
 	pad.collision_mask = 0
 	var shape := CollisionShape3D.new()
@@ -415,6 +373,38 @@ func _build_pad(center: Vector3) -> void:
 	pad.add_child(mesh)
 	ctx.root.add_child(pad)
 	pad.global_position = center - Vector3.UP * PAD_THICK * 0.5
+
+
+func _vent(body: StaticBody3D, offset: Vector3, radius: float) -> void:
+	var vent := Node3D.new()
+	vent.name = "LiftVent"
+	vent.position = offset + Vector3.UP * (PAD_THICK * 0.5 + 0.06)
+	body.add_child(vent)
+	var grate := MeshInstance3D.new()
+	grate.name = "LiftGrate"
+	grate.mesh = PropMeshes.quench_vent_grate(radius)
+	grate.material_override = Palette.solid(Palette.AMBER, 0.85)
+	vent.add_child(grate)
+	for side in [-1.0, 1.0]:
+		var rail := MeshInstance3D.new()
+		rail.name = "LiftRail"
+		rail.mesh = PropMeshes.bevel_prop_box(Vector3(0.25, 0.18, radius * 2.6))
+		rail.material_override = Palette.solid(Palette.VERDIGRIS, 0.62)
+		rail.rotation.y = atan2(offset.x, offset.z)
+		rail.position = rail.basis.x * side * radius
+		vent.add_child(rail)
+
+
+func _ride_vent(center: Vector3, radius: float) -> bool:
+	var ball: Vector3 = ctx.player.shown_position()
+	var d := ball - center
+	if d.y < 0.0 or d.y > 3.5 or Vector2(d.x, d.z).length_squared() > radius * radius:
+		return false
+	var rise: float = ctx.player.state.velocity.y
+	if rise <= 0.0 or rise >= 22.0 or ctx.player.in_set_piece():
+		return false
+	ctx.player.add_external_accel(Vector3.UP * ctx.tuning.f("gravity") * 2.0)
+	return true
 
 
 func _place_ball(center: Vector3, entry_velocity: Vector3) -> void:

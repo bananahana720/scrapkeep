@@ -4,7 +4,7 @@ const OPEN_PINNED := 5
 const UNTRACED_PINNED := 300
 const DANGER_NOT_ACT_PINNED := 1
 
-const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "stub_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
+const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "colossal_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
 const WORLD1_EXTRA := {
 	"WORLD_ROWS:kindness_offered": "stake_devices.gd:_offer_made emits KINDNESS_FACT constant",
 	"UI_ROWS:cadence_rivet_notch_open": "audio.gd:_tend_cadence polls weapon_driver.state_snapshot() reload notch open",
@@ -167,10 +167,10 @@ const ACT := [
 		"script": "res://src/ui/ability_bar.gd", "fn": "refuse", "token": "_refusals[slot] = SHAKE_TIME"},
 	{"facts": ["bank:threat_tear"], "traced": true, "what": "the lane's mark repaints live as the fill ends",
 		"script": "res://src/boss/hazard.gd", "fn": "step", "token": "_paint(reshaped)"},
-	{"facts": ["sig:weak_point_opened@warden.gd:_begin_stagger", "sig:weak_point_opened@stub_boss.gd:_publish_posture"], "traced": true, "what": "the Warden ring's lit arcs take the plate's open colour while the Warden is staggered",
+	{"facts": ["sig:weak_point_opened@warden.gd:_begin_stagger", "sig:weak_point_opened@colossal_boss.gd:_publish_posture"], "traced": true, "what": "the Warden ring's lit arcs take the plate's open colour while the Warden is staggered",
 		"script": "res://src/presentation/warden_ring.gd", "fn": "_sync", "token": "_arc_materials[i].albedo_color = arc_color(i)"},
-	{"facts": ["sig:weak_point_opened@stub_boss.gd:_open_weak"], "traced": true, "what": "the opened part is redrawn on the same call",
-		"script": "res://src/boss/stub_boss.gd", "fn": "_open_weak", "token": "_sync_part(id)"},
+	{"facts": ["sig:weak_point_opened@colossal_boss.gd:_open_weak"], "traced": true, "what": "the opened part is redrawn on the same call",
+		"script": "res://src/boss/colossal_boss.gd", "fn": "_open_weak", "token": "_sync_part(id)"},
 	{"facts": ["roster:hooker.hold", "roster:mag_trapper.hold", "roster:netcaster.hold", "roster:bola_thrower.hold", "roster:winch_drone.hold", "roster:gyro_jammer.hold", "roster:catch_trap.hold"], "traced": true, "what": "holds.gd draws the striped binding line from the holder to the ball and a bracket on the ball for as long as the hold lasts",
 		"script": "res://src/combat/holds.gd", "fn": "_process", "token": "_stripes(mesh, from, ball)",
 		"also": [{"what": "the bracket on the held ball", "script": "res://src/combat/holds.gd", "fn": "_process", "token": "_draw_bracket(ball)"}]},

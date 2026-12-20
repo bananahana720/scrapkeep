@@ -16,10 +16,10 @@ const TELLS := {
 const PAIRS := [1.16, 1.99, 2.78]
 const ROOT := Vector3(2.22, 8.60, 0.0)
 const HINGE := Vector3(4.24, 2.26, 0.0)
-const IRON := Color("34454a")
-const PETROL := Color("3e7776")
+const IRON := Color("60767a")
+const PETROL := Color("629f97")
 const CERAMIC := Color("e7d8b5")
-const COPPER := Color("bc6440")
+const COPPER := Color("e99852")
 const SLOT := Color(1.0, 0.7, 0.3, 0.0)
 const GLASS := Color(0.9, 0.7, 0.28, 0.5)
 const PROFILE := [
@@ -96,6 +96,9 @@ func _batch(label: String, builder: Callable) -> MultiMesh:
 
 func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool, ball_at: Vector3) -> void:
 	var calm := MotionPrefs.reduced_motion
+	var arms := 2 if phase == 4 else PAIRS.size() * 2
+	_shoulders.visible_instance_count = arms
+	_cutters.visible_instance_count = arms
 	var aim := to_local(ball_at if stroke.family.is_empty() else stroke.target)
 	# Seat the cutters before the collider fires, then prise them free under load.
 	_impact_age += delta

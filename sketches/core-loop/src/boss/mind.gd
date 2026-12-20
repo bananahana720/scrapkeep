@@ -1,9 +1,10 @@
-extends "res://src/boss/stub_boss.gd"
+extends "res://src/boss/colossal_boss.gd"
 
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const BossModel := preload("res://src/boss/boss_model.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -13,10 +14,12 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const BOSS_ID := "mind"
 const ATTACK_PERIOD := 3.5
 const ATTACK_DAMAGE := 10.0
+const ISLAND_RADIUS := 4.0
+const ISLAND_HEIGHT := 6.0
+const DRAFT_RADIUS := 3.5
 const HAND_CAP := 2
 const SEAL_HP := 60.0
 const SEAT_REMOVES := ["split_lane", "rush"]
-const PHASE_MIN_SECONDS := [22.0, 22.0, 22.0, 22.0]
 const HAND_PHASE := 2
 const HAND_OFFSET := 10.0
 const HAND_EDGE := 4.0
@@ -40,7 +43,6 @@ const HAND_REST_STALL := 1.8
 var attacks: Array = []
 var landings: Array = []
 var hands: Array = []
-var phase := 1
 var _music_phase_emitted := 1
 var attack_count := 0
 var takeovers_started := 0
@@ -48,6 +50,8 @@ var takeovers_interrupted := 0
 var takeovers_completed := 0
 var _takeover_husk: AllyHusk.HuskUnit = null
 var _takeover_cd := 3.0
+var _drafts: Array[Vector3] = []
+var _opening_attack := ""
 var _attack_clock := 0.0
 var _combo_left := -1
 var _family := ""
@@ -79,12 +83,19 @@ func _row() -> Dictionary:
 	return Worlds.BOSSES[BOSS_ID]
 
 
-func _hold_boss() -> String:
+func _boss_id() -> String:
 	return BOSS_ID
 
 
-func _hold_minimums() -> Array:
-	return PHASE_MIN_SECONDS
+func _route(elapsed: float) -> Vector3:
+	var radius: float = [2.0, 3.5, 5.0, 16.0][phase - 1]
+	var angle := elapsed * (0.6 if phase == 4 else 0.9)
+	var orbit := Vector3(sin(angle), 0.0, cos(angle))
+	if phase == 2:
+		orbit.z *= cos(angle)
+	if phase == 3:
+		orbit *= 0.75 + 0.25 * cos(3.0 * angle)
+	return orbit * radius
 
 
 func _warden_spec() -> Dictionary:
@@ -134,6 +145,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_plate_verb = ""
 	_plate_desc = {}
 	_brace_due = false
+	_opening_attack = ""
 	_plate_until = -INF
 	_takeover_husk = null
 	_takeover_cd = 3.0
@@ -146,8 +158,38 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_clear_preview()
 	AttackRupture.prepare(self)
 	_arena_dress = ArenaMindDress.attach(self)
+	_build_islands()
 	_dress = MindDress.attach(self)
 	_hide_stage_behind_arena()
+
+
+func _build_islands() -> void:
+	var deck := PropMeshes.cached_mesh("mind_wind_island", func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 12, [
+			[-1.6, 0.0, Palette.CHARCOAL], [-1.6, 2.4, Palette.CHARCOAL],
+			[-0.6, ISLAND_RADIUS, Palette.VERDIGRIS], [-0.36, ISLAND_RADIUS, Palette.AMBER],
+			[0.0, ISLAND_RADIUS, Palette.BRASS], [0.0, 0.0, Palette.SAND]])
+		st.generate_normals()
+		return st.commit())
+	var paint := Palette.solid(Color.WHITE, 0.15)
+	paint.vertex_color_use_as_albedo = true
+	for k in 3:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 3.0)
+		var island := MeshInstance3D.new()
+		island.name = "WindIsland%d" % k
+		island.mesh = deck
+		island.material_override = paint
+		island.position = ray * (PAD_RADIUS - ISLAND_RADIUS - 1.0) + Vector3.UP * (ISLAND_HEIGHT + PAD_THICK * 0.5)
+		pad.add_child(island)
+		var shape := CollisionShape3D.new()
+		shape.shape = deck.create_convex_shape()
+		shape.position = island.position
+		pad.add_child(shape)
+		var offset := ray * (PAD_RADIUS - 3.0 * ISLAND_RADIUS - 1.0)
+		_vent(pad, offset, DRAFT_RADIUS)
+		_drafts.append(pad.global_position + offset + Vector3.UP * (PAD_THICK * 0.5))
 
 
 func _hide_stage_behind_arena() -> void:
@@ -214,6 +256,7 @@ func _restore_stage_behind_arena() -> void:
 
 
 func exit_arena() -> void:
+	_drafts.clear()
 	_restore_stage_behind_arena()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release()
@@ -242,7 +285,10 @@ func _physics_process(delta: float) -> void:
 	if _phases != null:
 		_phases.tick(clock)
 	_step_preview(delta)
-	var next := clampi(1 + BossPosture.CHUNKS - shown_chunks_left(), 1, MindAttacks.phase_cap())
+	for draft in _drafts:
+		if _ride_vent(draft, DRAFT_RADIUS):
+			break
+	var next := clampi(1 + BossPosture.CHUNKS - warden.chunks_left(), 1, MindAttacks.phase_cap())
 	if next > phase:
 		_enter_phase(next)
 	else:
@@ -277,7 +323,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_combo_left = -1
 		_attack_clock = base_period
-	_commit_attack("plate" if _brace_due else "")
+	_commit_attack("plate" if _brace_due else _opening_attack)
+	_opening_attack = ""
 	_brace_due = false
 	_send_hand()
 
@@ -617,22 +664,23 @@ func jump_to_phase(next: int) -> void:
 	var target := clampi(next, 1, MindAttacks.phase_cap())
 	var chunks := BossPosture.CHUNKS - (target - 1)
 	warden.posture_model().chunks = chunks
-	_chunks_lost_seen = BossPosture.CHUNKS - chunks
-	_phase_open_at = 0.0
 	_enter_phase(target)
 
 
 func _enter_phase(next: int) -> void:
 	if next == MindAttacks.phase_cap() and next > phase:
 		_brace_due = true
-		_attack_clock = minf(_attack_clock, 0.0)
+		_opening_attack = ""
 	phase = clampi(next, 1, MindAttacks.phase_cap())
+	_clear_attacks()
+	_attack_clock = 0.0
 	if _phases != null and phase <= FightPhases.BOSS_MAX:
 		_phases.enter(phase, clock)
-		_clear_attacks()
+		_opening_attack = MindAttacks.exposed(phase, _removed_families()).back()
 		_show_preview(phase)
 	else:
 		_clear_preview()
+		ctx.events.boss_phase_changed.emit(phase, "Breakaway")
 
 
 func _show_preview(next: int) -> void:
@@ -753,9 +801,6 @@ func music_state() -> Dictionary:
 		state["phase"] = MindAttacks.anthem_phase(phase)
 		state["anthem_bpm_delta"] = MindAttacks.anthem_bpm_delta(phase)
 		state["finale_lift_semitones"] = MindAttacks.finale_lift_semitones(phase)
-		if hold_active():
-			state["held"] = true
-			state["in_phase"] = 1.0
 	return state
 
 
@@ -766,9 +811,9 @@ func objective_text() -> String:
 	if warden.staggered():
 		var braced := "nothing" if warden.braced_kinds.is_empty() else "/".join(warden.braced_kinds)
 		return "%s is staggered: hit its open lens. It braces against %s." % [who, braced]
+	if phase == 4:
+		return "Chase the loose lens. Hook it and smash the last chunk."
 	var text := "Fill %s's bar to stagger it. %d chunks left." % [who, warden.chunks_left()]
-	if hold_capped():
-		text = "%s's bar is full. It breaks in %d s: keep the pressure on." % [who, ceili(hold_left())]
 	if _family != "":
 		text += " Incoming: %s." % _family.replace("_", " ")
 	if _family == "plate" and _plate_verb != "":

@@ -41,9 +41,9 @@ void fragment() {
 	ALBEDO = metal;
 	METALLIC = 0.38;
 	ROUGHNESS = 0.42 + 0.21 * patina;
-	vec3 rim_tint = mix(vec3(0.11, 0.20, 0.24), vec3(0.32, 0.86, 1.0), stroke.x * 0.65);
+	vec3 rim_tint = mix(vec3(0.45, 0.26, 0.09), vec3(0.32, 0.86, 1.0), stroke.x * 0.65);
 	rim_tint = mix(rim_tint, vec3(1.0, 0.58, 0.18), stroke.y * 0.9);
 	EMISSION = mix(vec3(1.0, 0.72, 0.22), vec3(0.58, 1.0, 0.22), stroke.z)
-		* glass * aperture * (3.4 + 3.4 * stroke.x + 4.2 * stroke.y) + metal * 0.12 + rim_tint * rim * (0.95 + stroke.x * 1.15 + stroke.y * 1.6)
+		* glass * aperture * (3.4 + 3.4 * stroke.x + 4.2 * stroke.y) + metal * 0.32 + rim_tint * rim * (0.95 + stroke.x * 1.15 + stroke.y * 1.6)
 		+ furnace * (vent * (1.8 + stroke.x * 2.8 + stroke.y * 3.8 + 0.3 * stroke.w));
 }

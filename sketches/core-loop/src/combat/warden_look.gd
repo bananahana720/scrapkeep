@@ -23,9 +23,6 @@ const BADGE_RADIUS := 2.2
 const BADGE_SEGMENTS := 24
 const BADGE_NEAR := 50.0
 const BADGE_MAX_SCALE := 3.2
-const MARKER_SIZE := 1.9
-const MARKER_FADE_FAR := 20.0
-const MARKER_FADE_NEAR := 12.0
 const BADGE_PRIORITY := 30
 const TURN_RATE := 3.0
 const SEAM_STROKES := [
@@ -65,7 +62,6 @@ var _badge: Node3D
 var _segments: Array = []
 var _lit_material: StandardMaterial3D
 var _dim_material: StandardMaterial3D
-var _marker_material: StandardMaterial3D
 var _seam_material: StandardMaterial3D
 var _seams: Array = []
 var _jaw_plates: Array = []
@@ -76,7 +72,6 @@ var _phase := 1
 var _shutter_deg := 6.0
 var _clock := 0.0
 var _last_lit := -1
-var _last_fade := -1.0
 var _last_seam_mask := -1
 var _last_open := -1.0
 var _last_open_phase := -1
@@ -91,10 +86,11 @@ func build(owner_warden, half_height: float) -> void:
 	warden = owner_warden
 	name = "WardenLook"
 	_ground = -half_height
-	body_material = _dress_painted(Palette.solid(Palette.CHARCOAL), 2.4)
+	body_material = _dress_painted(Palette.solid(Palette.CHARCOAL.lightened(0.32), 0.34), 2.4)
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
 	plate_material = _dress_painted(warden.make_plate_material(Enemy.rim_frame_mask()), 2.4)
+	plate_material.albedo_color = plate_material.albedo_color.lightened(0.22)
 	_vent_material = _glow(_rest_core_color() if posture_fight() else Palette.AMBER, 0.35)
 	_build_collar()
 	_build_jaws()
@@ -136,7 +132,7 @@ func core_material() -> StandardMaterial3D:
 
 func owned_materials() -> Array:
 	var out: Array = []
-	for mat in [body_material, plate_material, _core_material, _vent_material, _seam_material, _lit_material, _dim_material, _marker_material]:
+	for mat in [body_material, plate_material, _core_material, _vent_material, _seam_material, _lit_material, _dim_material]:
 		if is_instance_valid(mat):
 			out.append(mat)
 	return out
@@ -300,14 +296,6 @@ func _build_badge() -> void:
 	ring.set_meta("no_shadow", true)
 	ring.set_meta("no_ink", true)
 	_outline = ring
-	_marker_material = _badge_material(tint, 0.95)
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * MARKER_SIZE
-	var marker := _mesh(quad, _marker_material, Vector3.ZERO, _badge)
-	marker.rotation.z = PI * 0.25
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marker.set_meta("no_shadow", true)
-	marker.set_meta("no_ink", true)
 	if posture_fight():
 		for segment in _segments:
 			(segment as MeshInstance3D).visible = false
@@ -426,10 +414,6 @@ func _update_badge() -> void:
 		_last_lit = lit
 		for i in _segments.size():
 			(_segments[i] as MeshInstance3D).material_override = _lit_material if i < lit else _dim_material
-	var fade := clampf((distance - MARKER_FADE_NEAR) / (MARKER_FADE_FAR - MARKER_FADE_NEAR), 0.0, 1.0)
-	if absf(fade - _last_fade) > 0.002:
-		_last_fade = fade
-		_marker_material.albedo_color.a = 0.95 * fade
 
 
 func _update_seams() -> void:

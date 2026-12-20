@@ -22,13 +22,19 @@ const WARDEN_SPECS := [
 ]
 
 const BOSS_TRIALS := [
-	{"id": "brindle", "stage": 2, "phases": [1, 2, 3]},
+	{"id": "brindle", "stage": 2, "phases": [1, 2, 3, 4]},
 	{"id": "waking", "stage": 4, "phases": [1, 2, 3, 4]},
 	{"id": "mind", "stage": 6, "phases": [1, 2, 3, 4]},
 ]
 
-const STUB_BOSS_PATH := "res://src/boss/stub_boss.gd"
+const STUB_BOSS_FILE := "stub_boss.gd"
 const AFFIX_SIM_TICKS := 360
+
+
+class PlantedClamp extends "res://src/boss/boss.gd":
+	func _maybe_turn_phase() -> void:
+		if phase_clock >= 20.0:
+			super()
 
 
 static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
@@ -726,7 +732,7 @@ static func _grade_boss_record(
 	clamp_result: Dictionary,
 	phase_diffs: Array
 ) -> Dictionary:
-	var inherits_stub := base_chain.has(STUB_BOSS_PATH)
+	var inherits_stub := base_chain.any(func(path): return String(path).get_file() == STUB_BOSS_FILE)
 	var issues: Array = []
 	if inherits_stub:
 		issues.append("inherits_stub_boss")
@@ -766,7 +772,10 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 
 		var base_chain := _script_inheritance_chain(boss.get_script())
 		var clamp_result := await _probe_early_phase_clamp(tree, game, boss, bid)
-		var phase_diffs := await _probe_boss_phase_diffs(tree, game, boss, bid, phases)
+		boss.exit_arena()
+		await Util.step_physics(tree, 2)
+		boss.enter_arena(Vector3.ZERO)
+		var phase_diffs := await _probe_boss_phase_diffs(tree, boss, bid, phases)
 		var script_path := String(boss.get_script().resource_path) if boss.get_script() != null else ""
 		results.append(_grade_boss_record(bid, stage, script_path, base_chain, clamp_result, phase_diffs))
 
@@ -775,11 +784,16 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 		await Util.step_frames(tree, 2, 2)
 
 	if Util.plant_has(plant, "behav_boss_stub"):
+		var path := "user://" + STUB_BOSS_FILE
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string("extends Node\n")
+		file.close()
 		var dyn := GDScript.new()
-		dyn.source_code = "extends \"%s\"\n" % STUB_BOSS_PATH
+		dyn.source_code = "extends \"%s\"\n" % path
 		var err := dyn.reload()
 		assert(err == OK, "planted stub boss GDScript failed to compile: %d" % err)
 		var chain := _script_inheritance_chain(dyn)
+		DirAccess.remove_absolute(path)
 		results.append(_grade_boss_record("planted_stub_boss", 2, "<dynamic>", chain, {"clamped_under_3s": false}, []))
 
 	if Util.plant_has(plant, "behav_boss_phase_clamp"):
@@ -787,20 +801,21 @@ static func _probe_bosses(tree: SceneTree, game: Node, plant: String) -> Array:
 		await Util.wait_stage_ready(tree, game, 2, 120, false)
 		game.flow.enter_boss(Vector3.ZERO)
 		await Util.step_frames(tree, 4, 3)
-		var clamped_run := await _probe_early_phase_clamp(tree, game, game.ctx.boss, "brindle")
-		if is_instance_valid(game.ctx.boss) and game.ctx.boss.has_method("exit_arena"):
-			game.ctx.boss.exit_arena()
+		var live = game.ctx.boss
+		live.exit_arena()
+		var planted := PlantedClamp.new()
+		game.ctx.root.add_child(planted)
+		planted.setup(game.ctx)
+		planted.enter_arena(Vector3.ZERO)
+		var clamped_run := await _probe_early_phase_clamp(tree, game, planted, "brindle")
+		planted.exit_arena()
 		await Util.step_frames(tree, 2, 2)
-
-		game.flow.enter_stage(2, Vector3.ZERO, false)
-		await Util.wait_stage_ready(tree, game, 2, 120, false)
-		game.flow.enter_boss(Vector3.ZERO)
-		await Util.step_frames(tree, 4, 3)
-		if is_instance_valid(game.ctx.boss) and "phase_clock" in game.ctx.boss:
-			game.ctx.boss.phase_clock = 99.0
-		var bypassed_run := await _probe_early_phase_clamp(tree, game, game.ctx.boss, "brindle")
-		if is_instance_valid(game.ctx.boss) and game.ctx.boss.has_method("exit_arena"):
-			game.ctx.boss.exit_arena()
+		planted.enter_arena(Vector3.ZERO)
+		planted.phase_clock = 99.0
+		var bypassed_run := await _probe_early_phase_clamp(tree, game, planted, "brindle")
+		planted.exit_arena()
+		game.ctx.boss = live
+		planted.queue_free()
 		await Util.step_frames(tree, 2, 2)
 
 		var combined_clamp := clamped_run.duplicate(true)
@@ -870,10 +885,12 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 		var hold_active := bool(boss.hold_active()) if boss.has_method("hold_active") else false
 		var hold_left := float(boss.hold_left()) if boss.has_method("hold_left") else 0.0
 		var chunks_after := int(w.chunks_left()) if is_instance_valid(w) and w.has_method("chunks_left") else chunks_before
-		var clamped := (elapsed < 3.0 and (hold_active or hold_left > 0.1))
+		var phase_after := int(boss.phase)
+		var clamped := elapsed < 3.0 and (hold_active or hold_left > 0.1 or (chunks_after < chunks_before and phase_after == phase_before))
 		return {
 			"elapsed_s": Util.round_f(elapsed),
 			"phase_before": phase_before,
+			"phase_after": phase_after,
 			"chunks_before": chunks_before,
 			"chunks_after": chunks_after,
 			"hold_active": hold_active,
@@ -882,39 +899,36 @@ static func _probe_early_phase_clamp(tree: SceneTree, game: Node, boss: Node, bi
 		}
 
 
-static func _probe_boss_phase_diffs(tree: SceneTree, _game: Node, boss: Node, bid: String, phases: Array) -> Array:
+static func _probe_boss_phase_diffs(tree: SceneTree, boss: Node, bid: String, phases: Array) -> Array:
 	var out: Array = []
 	for p in phases:
-		var p_int := int(p)
-		if p_int > 1 and boss.has_method("jump_to_phase"):
-			boss.jump_to_phase(p_int)
+		if p > 1:
+			boss.jump_to_phase(p)
 			await Util.step_physics(tree, 2)
-		var attacks_before := int(boss.attack_count) if "attack_count" in boss else 0
-		var pos_before := Vector3.ZERO
-		var actor = boss.ship if bid == "brindle" and "ship" in boss else boss.get("warden")
-		if is_instance_valid(actor):
-			pos_before = (actor as Node3D).global_position
+		var actor: Node3D = boss.warden if bid != "brindle" else (boss.scooter if p == 4 else boss.ship)
+		var start := actor.global_position
+		var before := int(boss.get("attack_count")) if "attack_count" in boss else 0
 		var hazards_peak := 0
-		for _t in 225:
+		var travel := 0.0
+		var active := false
+		# Allow for the arena intro and the full warning before a charge moves.
+		for _t in 6 * Engine.physics_ticks_per_second:
 			await Util.step_physics(tree, 1)
-			if boss.has_method("active_hazards"):
-				hazards_peak = maxi(hazards_peak, (boss.active_hazards() as Array).size())
-			if "attacks" in boss and boss.attacks is Array:
-				hazards_peak = maxi(hazards_peak, (boss.attacks as Array).size())
-			var cur_atk := (int(boss.attack_count) if "attack_count" in boss else 0) - attacks_before
-			var cur_pos := (actor as Node3D).global_position if is_instance_valid(actor) else pos_before
-			if cur_atk > 0 or hazards_peak > 0 or cur_pos.distance_to(pos_before) > 0.25:
+			if not is_instance_valid(actor) or not boss.active() or boss.phase != p:
 				break
-		var attacks_after := int(boss.attack_count) if "attack_count" in boss else 0
-		var pos_after := (actor as Node3D).global_position if is_instance_valid(actor) else pos_before
-		var move_d := pos_after.distance_to(pos_before)
-		var atk_d := attacks_after - attacks_before
+			travel = maxf(travel, actor.global_position.distance_to(start))
+			hazards_peak = maxi(hazards_peak, boss.active_hazards().size())
+			var chasing: bool = boss.scooter_landed() if bid == "brindle" else boss.warden.chunks_left() == 1
+			active = (travel > 6.0 and chasing) if p == 4 else (travel > 0.2 and hazards_peak > 0)
+			if active:
+				break
+		var after := int(boss.get("attack_count")) if "attack_count" in boss else 0
 		out.append({
-			"phase": p_int,
-			"attack_count_delta": atk_d,
+			"phase": p,
+			"attack_count_delta": after - before,
 			"hazards_peak": hazards_peak,
-			"locomotion_delta_m": Util.round_f(move_d),
-			"active_delta": atk_d > 0 or hazards_peak > 0 or move_d > 0.2,
+			"locomotion_delta_m": Util.round_f(travel),
+			"active_delta": active,
 		})
 	return out
 

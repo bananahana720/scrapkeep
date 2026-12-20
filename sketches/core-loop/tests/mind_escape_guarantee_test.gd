@@ -1,7 +1,7 @@
 extends SceneTree
 
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const StubBoss := preload("res://src/boss/stub_boss.gd")
+const ColossalBoss := preload("res://src/boss/colossal_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # SAFE1: MindAttacks.commit_safe, the call the Mind lays every attack through, never returns a
@@ -28,7 +28,7 @@ var _failures := 0
 
 func _initialize() -> void:
 	var cruise := Tuning.new().f("cruise")
-	var radius := StubBoss.PAD_RADIUS
+	var radius := ColossalBoss.PAD_RADIUS
 	var paths := {}
 	var band_paths := {}
 	var nulls := 0

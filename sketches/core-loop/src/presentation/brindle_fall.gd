@@ -65,6 +65,13 @@ static func seat_admiral(scooter: Node3D) -> void:
 	if scooter != null and not scooter.has_node("Admiral"):
 		scooter.set_meta(&"brindle_wreckage", _build_parts())
 		scooter.add_child(Rider.new())
+		var seat := scooter.find_child("ScooterSeat", true, false) as Node3D
+		if seat != null:
+			var saddle := RemoteTransform3D.new()
+			saddle.name = "Saddle"
+			saddle.position = Rider.SEAT - Vector3(0.0, 0.0, 0.25)
+			seat.add_child(saddle)
+			saddle.remote_path = saddle.get_path_to(scooter.get_node("Admiral"))
 
 
 func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_held := Callable()) -> Node3D:
@@ -81,6 +88,9 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_wreck.global_transform = _start
 	seat_admiral(scooter)
 	if scooter != null:
+		var saddle := scooter.find_child("Saddle", true, false) as RemoteTransform3D
+		if saddle != null:
+			saddle.remote_path = NodePath()
 		_rider = scooter.get_node("Admiral")
 		_rider.reparent(self)
 	else:

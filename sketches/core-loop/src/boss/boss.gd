@@ -260,7 +260,7 @@ func advance(delta: float) -> void:
 
 
 func _maybe_turn_phase() -> void:
-	if state != FIGHT or _chunks_lost() < phase or phase_clock < Rules.PHASE_MIN_SECONDS[phase - 1]:
+	if state != FIGHT or _chunks_lost() < phase:
 		return
 	if phase < 3:
 		_enter_phase(phase + 1)
@@ -1249,6 +1249,11 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 	_scuttle_punch = maxf(_scuttle_punch, ctx.flow.punch_now())
 	match _charge.get("state", CHARGE_REST):
 		CHARGE_REST, CHARGE_RECOVER, CHARGE_STUN, CHARGE_HOOK:
+			if _charge["state"] == CHARGE_REST and not _in_transition():
+				_turn_ship(_aim_at(ball), Rules.CHARGE_TURN_RATE, delta)
+				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
+				if at.distance_to(arena.global_position) < Rules.CIRCLE_RADIUS:
+					ship.move_to(Vector3(at.x, arena.ground(at), at.z), ship.heading)
 			if _charge["state"] == CHARGE_HOOK:
 				if _reel_plant != "no_brace" and not ship.bracing():
 					ship.set_hook_brace(true, _hook_token)
@@ -1483,16 +1488,9 @@ func _begin_eject() -> void:
 	arena.add_child(scooter)
 	scooter.set_solid(false)
 	var body := MeshInstance3D.new()
-	var legacy_scooter_seam := Requisition.scooter_path != Requisition.SCOOTER_MODEL and not ResourceLoader.exists(Requisition.scooter_path)
-	if legacy_scooter_seam:
-		var box := BoxMesh.new()
-		box.size = Vector3(2.0, 1.0, 2.8)
-		body.mesh = box
-		body.material_override = Palette.solid(Palette.BRASS, 0.8)
-	else:
-		body.name = "ScooterHullCraft"
-		body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
-		body.material_override = EnemyBossCraft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
+	body.name = "ScooterHullCraft"
+	body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
+	body.material_override = EnemyBossCraft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
 	scooter.add_child(body)
 	_scooter_anim = Requisition.dress_scooter(scooter)
 	if _scooter_anim != null:

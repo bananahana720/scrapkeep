@@ -37,7 +37,7 @@ func _run() -> void:
 	await _jam_guard()
 	await _jam_renewed()
 	await _hook()
-	await _hold()
+	await _burst()
 	await _mind()
 	_open_min()
 	_bare()
@@ -387,14 +387,10 @@ func _hook() -> void:
 	await physics_frame
 
 
-# With a hold active, a chipped or full gain still clamps at HOLD_CAP and the bar never staggers.
-func _hold() -> void:
-	var booted = await _boot(2, {"waking.weak_points": 1.0, "waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0]})
+func _burst() -> void:
+	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
 	var mod = booted[1]
-	mod._phase_open_at = mod.clock + 1000.0
-	var capped := true
-	var calm := true
 	for i in 60:
 		await physics_frame
 		mod._open_weak("hatch_1")
@@ -402,9 +398,9 @@ func _hold() -> void:
 		var r: Dictionary = mod.warden.judge_hit("slam", 9999.0, true, 3)
 		r["reel"] = i % 2 == 0
 		mod.warden.on_struck("slam", "hatch_1", r)
-		capped = capped and mod.warden.posture() <= load("res://src/combat/warden.gd").HOLD_CAP + 0.001
-		calm = calm and not mod.warden.staggered()
-	_t.check("hold with weak on: the bar stops at the cap and never staggers", mod.hold_active() and capped and calm and mod.warden.posture() > 0.0,
+		if mod.warden.staggered():
+			break
+	_t.check("hatch hits reach stagger without a hold", mod.warden.staggered() and not mod.hold_active() and mod.weak._parts["hatch_1"]["seal_hp"] > 0.0,
 			"posture %.2f" % mod.warden.posture())
 	game.free()
 	await physics_frame

@@ -30,7 +30,7 @@ const LIFT_REACH_UP := 8.0
 const GUARD_RESPAWN := 10.0
 const GUARD_OFFSET := 9.0
 const GUARD_RACK_POSTURE := 25.0
-const HOLD_CAP := BossPosture.HOLD_CAP
+const COUNTER_DAMAGE := [5.0, 7.0, 7.0, 9.0, 9.0, 11.0]
 const FAMILY_POINT_RADIUS := 1.3
 const FAMILY_REACH := 3.2
 const FAMILY_POINTS := {Roster.REACTOR: "core", Roster.SWARM: "queen", Roster.MIND: "lens"}
@@ -851,7 +851,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 
 
 func _step_counter(delta: float) -> void:
-	if counter_damage(stage) <= 0.0 and not is_instance_valid(_counter_ring):
+	if spec.get("colossal", false) or counter_damage(stage) <= 0.0:
 		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
@@ -873,7 +873,10 @@ func _step_counter(delta: float) -> void:
 	_counter_spent = true
 	_counter_time = 0.0
 	counters += 1
-	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+	var escalation := mini(2, BossPosture.CHUNKS - chunks_left())
+	var reach_bonus := {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}
+	var radius_m := CORE_RADIUS + 0.75 * escalation + float(reach_bonus.get(variant, 0.0))
+	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, radius_m)
 	_counter_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 	_attack_serial += 1
 	_counter_instance = _attack_serial
@@ -901,7 +904,13 @@ func _cancel_counter(cancel := true) -> void:
 
 
 static func counter_damage(at_stage := 0) -> float:
-	return ChallengeDials.by_stage_or("warden.counter_damage_by_stage", at_stage, 0.0)
+	const KEY := "warden.counter_damage_by_stage"
+	if at_stage < 1 or at_stage > COUNTER_DAMAGE.size():
+		return 0.0
+	# ChallengeDials returns constant defaults and builds fresh arrays for explicit overrides, including zero.
+	if ChallengeDials.value(KEY).is_read_only():
+		return COUNTER_DAMAGE[at_stage - 1]
+	return ChallengeDials.by_stage_or(KEY, at_stage, 0.0)
 
 
 static func counter_telegraph(at_stage := 0) -> float:
@@ -909,7 +918,10 @@ static func counter_telegraph(at_stage := 0) -> float:
 
 
 static func counter_delay(at_stage := 0) -> float:
-	return ChallengeDials.by_stage_or("warden.counter_delay_by_stage", at_stage, 1.0)
+	const KEY := "warden.counter_delay_by_stage"
+	if ChallengeDials.value(KEY).is_read_only():
+		return 0.55
+	return ChallengeDials.by_stage_or(KEY, at_stage, 1.0)
 
 
 static func pulse_cycle(at_stage := 0) -> float:
@@ -1025,6 +1037,8 @@ func _dress_hero_materials() -> void:
 	if hero == null:
 		_hero_dress_sig = 0
 		return
+	if variant != "" and not spec.get("colossal", false):
+		_kit.fit_variant(hero)
 	var meshes := hero.find_children("*", "MeshInstance3D", true, false)
 	if meshes.size() == _hero_dress_sig:
 		return
@@ -1062,6 +1076,10 @@ func _dress_hero_materials() -> void:
 				if dressed == null:
 					dressed = mat.duplicate() as StandardMaterial3D
 					dressed.next_pass = mat.next_pass
+					dressed.albedo_color = dressed.albedo_color.lightened(0.25)
+					dressed.emission_enabled = true
+					dressed.emission = dressed.albedo_color
+					dressed.emission_energy_multiplier = 0.28
 					dressed.albedo_texture = tex
 					dressed.uv1_triplanar = true
 					dressed.uv1_scale = Vector3.ONE / 1.8
@@ -1214,14 +1232,6 @@ func _apply_posture(result: Dictionary) -> void:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():
 			result = weak_judge.call(result, "", "")
-	var hold = spec.get("posture_hold")
-	if hold is Callable and hold.is_valid() and not _posture.staggered and hold.call():
-		result = result.duplicate()
-		if float(result.get("gain", 0.0)) > 0.0:
-			_posture.idle = 0.0
-		result["gain"] = clampf(float(result.get("gain", 0.0)), 0.0, maxf(0.0, HOLD_CAP - _posture.posture))
-		result["crack"] = false
-		result["shatter"] = false
 	var gate = spec.get("posture_gate")
 	if gate is Callable and gate.is_valid() and not _posture.staggered and gate.call():
 		result = result.duplicate()

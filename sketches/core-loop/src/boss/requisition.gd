@@ -132,6 +132,7 @@ var _pressure := FurnacePressure.new()
 var _stack_pitch := 0.0
 var _exposed_core: Node3D
 var _exposed_petals: Array[Node3D] = []
+var _exhaust: MeshInstance3D
 var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
@@ -154,7 +155,6 @@ func build(boss) -> void:
 	_deck = Node3D.new()
 	_deck.name = "Suspension"
 	add_child(_deck)
-	var legacy_box_seam := model_path != MODEL and not ResourceLoader.exists(model_path)
 	hull = Target.new()
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
@@ -164,10 +164,7 @@ func build(boss) -> void:
 	_hull_prim_mat.emission_enabled = true
 	_hull_prim_mat.emission = Palette.HAZARD
 	_hull_prim_mat.emission_energy_multiplier = 0.0
-	if legacy_box_seam:
-		_box(hull, HULL, _hull_prim_mat, Vector3.ZERO)
-	else:
-		_craft_part(hull, EnemyBossCraft.brindle_hull_mesh(HULL), _hull_prim_mat, Vector3.ZERO, "BrindleHullCraft")
+	_craft_part(hull, EnemyBossCraft.brindle_hull_mesh(HULL), _hull_prim_mat, Vector3.ZERO, "BrindleHullCraft")
 	for side in [-1.0, 1.0]:
 		for z in [-3.5, 3.5]:
 			var plate_mat := EnemyBossCraft.brindle_armour_material(Target.SLATE)
@@ -175,16 +172,9 @@ func build(boss) -> void:
 			_plate_mats.append(plate_mat)
 			var plate_size := Vector3(0.4, 3.2, 6.0)
 			var plate_at := Vector3(side * (HULL.x * 0.5 + 0.2), 0.3, z)
-			if legacy_box_seam:
-				_plates.append(_box(hull, plate_size, plate_mat, plate_at))
-			else:
-				_plates.append(_craft_part(hull, EnemyBossCraft.brindle_armour_plate(plate_size), plate_mat, plate_at, "BrindleArmourCraft"))
-	if legacy_box_seam:
-		_cockpit = _box(self, Vector3(3.0, 2.2, 3.0), Palette.water(Palette.ARC), Vector3(0.0, DECK + 1.1, 4.8))
-		_box(self, Vector3(1.2, 1.0, 1.0), Palette.solid(Palette.AMBER, 0.4), Vector3(0.0, DECK + 1.0, 4.8))
-	else:
-		_cockpit = _craft_part(self, EnemyBossCraft.brindle_cockpit_canopy(Vector3(3.0, 2.2, 3.0)), Palette.water(Palette.ARC), Vector3(0.0, DECK + 1.1, 4.8), "BrindleCockpitCraft")
-		_craft_part(self, EnemyBossCraft.brindle_cockpit_console(Vector3(1.2, 1.0, 1.0)), EnemyBossCraft.craft_shader_material("brindle_console", "plasma_conduit_core", Palette.CHARCOAL, Palette.COPPER, 0.62, 0.35, Palette.AMBER, 0.9), Vector3(0.0, DECK + 1.0, 4.8), "BrindleConsoleCraft")
+			_plates.append(_craft_part(hull, EnemyBossCraft.brindle_armour_plate(plate_size), plate_mat, plate_at, "BrindleArmourCraft"))
+	_cockpit = _craft_part(self, EnemyBossCraft.brindle_cockpit_canopy(Vector3(3.0, 2.2, 3.0)), Palette.water(Palette.ARC), Vector3(0.0, DECK + 1.1, 4.8), "BrindleCockpitCraft")
+	_craft_part(self, EnemyBossCraft.brindle_cockpit_console(Vector3(1.2, 1.0, 1.0)), EnemyBossCraft.craft_shader_material("brindle_console", "plasma_conduit_core", Palette.CHARCOAL, Palette.COPPER, 0.62, 0.35, Palette.AMBER, 0.9), Vector3(0.0, DECK + 1.0, 4.8), "BrindleConsoleCraft")
 	for i in CAP_SPOTS.size():
 		var cap = Target.new()
 		cap.setup(boss, "cap", "cap_%d" % (i + 1), CAP_SIZE, Vector2(1.2, 1.2))
@@ -193,16 +183,10 @@ func build(boss) -> void:
 		var mat := Palette.solid(Palette.CHARCOAL)
 		cap.tint_with(mat)
 		_cap_mats.append(mat)
-		if legacy_box_seam:
-			_cap_meshes.append(_cylinder(cap, 1.1, CAP_SIZE.y, mat))
-		else:
-			_cap_meshes.append(_craft_part(cap, EnemyBossCraft.brindle_vent_cap(1.1, CAP_SIZE.y), mat, Vector3.ZERO, "BrindleCapCraft%d" % i))
+		_cap_meshes.append(_craft_part(cap, EnemyBossCraft.brindle_vent_cap(1.1, CAP_SIZE.y), mat, Vector3.ZERO, "BrindleCapCraft%d" % i))
 		caps.append(cap)
 	for i in CRANE_PIVOTS.size():
-		if legacy_box_seam:
-			_box(self, Vector3(0.8, 3.0, 0.8), Palette.solid(Palette.COPPER), CRANE_PIVOTS[i] - Vector3.UP * 1.5)
-		else:
-			_craft_part(self, EnemyBossCraft.brindle_crane_post(Vector3(0.8, 3.0, 0.8)), EnemyBossCraft.craft_shader_material("brindle_crane_post", "oxidized_hull_plating", Palette.COPPER, Palette.RUST, 0.64, 0.40), CRANE_PIVOTS[i] - Vector3.UP * 1.5, "BrindleCranePost%d" % i)
+		_craft_part(self, EnemyBossCraft.brindle_crane_post(Vector3(0.8, 3.0, 0.8)), EnemyBossCraft.craft_shader_material("brindle_crane_post", "oxidized_hull_plating", Palette.COPPER, Palette.RUST, 0.64, 0.40), CRANE_PIVOTS[i] - Vector3.UP * 1.5, "BrindleCranePost%d" % i)
 		var magnet = Target.new()
 		magnet.setup(boss, "magnet", "magnet_%s" % ["port", "starboard"][i], Vector3.ZERO, Vector2(1.5, 1.5))
 		add_child(magnet)
@@ -212,10 +196,7 @@ func build(boss) -> void:
 		mat.emission_energy_multiplier = 0.0
 		_magnet_mats.append(mat)
 		var mag_visual: MeshInstance3D
-		if legacy_box_seam:
-			mag_visual = _cylinder(magnet, 1.4, 0.9, mat)
-		else:
-			mag_visual = _craft_part(magnet, EnemyBossCraft.brindle_magnet_housing(1.4, 0.9), mat, Vector3.ZERO, "BrindleMagnetCraft%d" % i)
+		mag_visual = _craft_part(magnet, EnemyBossCraft.brindle_magnet_housing(1.4, 0.9), mat, Vector3.ZERO, "BrindleMagnetCraft%d" % i)
 		_magnet_visuals.append(mag_visual)
 		magnets.append(magnet)
 		var field := CraneField.new()
@@ -241,10 +222,9 @@ func build(boss) -> void:
 		add_child(cable)
 		_cables.append(cable)
 	_dress()
-	if not legacy_box_seam:
-		_build_phase_assemblies()
-		if _model_hull != null:
-			_build_suspension()
+	_build_phase_assemblies()
+	if _model_hull != null:
+		_build_suspension()
 	_bind_magnet_rigs()
 	plate = WorldPrompt.new()
 	plate.name = "BrindlePlate"
@@ -752,6 +732,8 @@ func show_cranes(on: bool) -> void:
 		_fields[i].visible = false
 		_scorches[i].visible = false
 		_cables[i].visible = on
+		if on:
+			set_magnet(i, magnet_rest(i), 0.0)
 	_show_model_parts("cranes", _model_cranes, on, "enter_furnace")
 
 
@@ -1131,6 +1113,16 @@ func _build_phase_assemblies() -> void:
 	dorsal_mi.mesh = core_mesh
 	dorsal_mi.material_override = _exposed_core_mat
 	_exposed_core.add_child(dorsal_mi)
+	_exhaust = MeshInstance3D.new()
+	_exhaust.name = "ScuttleExhaust"
+	_exhaust.mesh = _cached_phase_mesh("scuttle_exhaust", func(st: SurfaceTool):
+		for k in 3:
+			var angle := TAU * k / 3.0
+			var height := 4.8 if k == 0 else 3.3
+			_append_cyl(st, Vector3(0.63 * cos(angle), height * 0.5, 0.63 * sin(angle)), 0.56, 0.07, height, 8))
+	_exhaust.material_override = Palette.solid(Palette.AMBER, FlashGuard.emit(1.8))
+	_exhaust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_exposed_core.add_child(_exhaust)
 	var core_collar := MeshInstance3D.new()
 	core_collar.name = "DorsalCoreCollar"
 	core_collar.mesh = _cached_phase_mesh("brindle_core_collar", func(st: SurfaceTool):
@@ -1479,6 +1471,8 @@ func _apply_phase_visuals(delta: float) -> void:
 		var sgn: float = float(slat.get_meta("side"))
 		slat.rotation.z = sgn * louver_rad
 	if _exposed_core != null and _exposed_core.visible:
+		_exhaust.visible = _phase == 3 and not _staggered
+		_exhaust.scale.y = 1.0 + 0.16 * pulse
 		var lift := 0.95 if (_phase >= 3 or _staggered) else (0.35 if _phase == 2 else 0.0)
 		_exposed_core.position.y = DECK + 0.25 + lift
 		for petal in _exposed_petals:
@@ -1672,31 +1666,6 @@ func _craft_part(parent: Node3D, array_mesh: ArrayMesh, mat: Material, at: Vecto
 	mesh.mesh = array_mesh
 	mesh.material_override = mat
 	mesh.position = at
-	parent.add_child(mesh)
-	_prims.append(mesh)
-	return mesh
-
-
-func _box(parent: Node3D, size: Vector3, mat: Material, at: Vector3) -> MeshInstance3D:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = at
-	parent.add_child(mesh)
-	_prims.append(mesh)
-	return mesh
-
-
-func _cylinder(parent: Node3D, r: float, h: float, mat: Material) -> MeshInstance3D:
-	var mesh := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = r
-	cyl.bottom_radius = r
-	cyl.height = h
-	mesh.mesh = cyl
-	mesh.material_override = mat
 	parent.add_child(mesh)
 	_prims.append(mesh)
 	return mesh
