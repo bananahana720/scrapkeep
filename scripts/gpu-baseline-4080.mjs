@@ -145,6 +145,13 @@ export async function withWallpaperPaused(socketPath, job, running = wallpaperRu
     try {
       return await mpv(socketPath, id, command);
     } catch (error) {
+      if (
+        id === restore &&
+        (error.code === "ECONNRESET" || error.message === "Wallpaper disconnected")
+      ) {
+        console.warn("Wallpaper disconnected during restore. Pause state unconfirmed.");
+        return;
+      }
       const disconnected =
         ["ENOENT", "ECONNREFUSED"].includes(error.code) ||
         (id === restore && error.code === "EPIPE");
@@ -197,7 +204,7 @@ export function summarizeSample(sample, spec) {
     sample.profile !== "default" ||
     sample.preset !== "high" ||
     sample.max_fps !== 0 ||
-    ![0, 2].includes(sample.vsync) ||
+    ![0, 3].includes(sample.vsync) ||
     sample.size?.join("x") !== "1920x1080"
   )
     throw new Error("Wrong adapter, profile, preset, pacing or size: " + JSON.stringify(meta));
@@ -233,7 +240,7 @@ export function summarizeSample(sample, spec) {
     max_primitives: primitives.at(-1),
     gpu_ms: median(column("gpu_ms")),
     render_cpu_ms: median(column("render_cpu_ms")),
-    physics_ms: median(physics),
+    physics_ms: physics.reduce((a, b) => a + b, 0) / frames.length,
     p99_physics_ms: pct(physics, 0.99),
   };
 }
@@ -246,6 +253,7 @@ function aggregate(rows) {
     "draw_calls",
     "primitives",
     "physics_ms",
+    "p99_physics_ms",
     "gpu_ms",
     "render_cpu_ms",
     "max_ms",
@@ -296,15 +304,15 @@ export function markdown({ passes, summary, wallpaper_paused }) {
     "",
     `${passes.length} interleaved passes · 1920×1080 · default profile · high preset · wallpaper paused ${wallpaper_paused}`,
     "",
-    "Median [min–max] across passes. Bands use median p99. The longest median timing suggests the limiter. Draw calls and primitives refine the estimate. Physics uses the monitor on frames without a fixed step.",
+    "Median [min–max] across passes. Bands use median p99. The longest median timing suggests the limiter. Draw calls and primitives refine the estimate. Physics mean and p99 include all rendered frames. Frames without a physics tick contribute zero. The limiter uses the per-pass physics mean.",
     "",
     "One-minute load average before → after",
     ...passes.map(
       ({ pass, before, after }) => `- Pass ${pass} · ${before.loadavg[0]} → ${after.loadavg[0]}`,
     ),
     "",
-    "| Target | p50 ms | p99 ms | Draw calls | Primitives | Physics ms | GPU ms | Render CPU ms | Max ms | >33 ms | ≤16.7 ms | ≤12.5 ms | Likely limiter |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
+    "| Target | p50 ms | p99 ms | Draw calls | Primitives | Physics mean ms | Physics p99 ms | GPU ms | Render CPU ms | Max ms | >33 ms | ≤16.7 ms | ≤12.5 ms | Likely limiter |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
   ];
   for (const [id, r] of Object.entries(summary)) {
     rows.push(
@@ -317,6 +325,7 @@ export function markdown({ passes, summary, wallpaper_paused }) {
             r.draw_calls,
             r.primitives,
             r.physics_ms,
+            r.p99_physics_ms,
             r.gpu_ms,
             r.render_cpu_ms,
             r.max_ms,

@@ -75,34 +75,37 @@ for (const [prior, interrupt] of [
     }));
 }
 
-test("wallpaper service stopping mid-job preserves the receipt", () =>
-  temporary(async (dir) => {
-    const socket = path.join(dir, "wallpaper.sock");
-    const server = createServer((conn) => {
-      createInterface({ input: conn }).on("line", (line) => {
-        const { request_id } = JSON.parse(line);
-        conn.end(JSON.stringify({ request_id, data: false, error: "success" }) + "\n");
+for (const stop of ["during capture", "during restore"])
+  test(`wallpaper service stopping ${stop} preserves the receipt`, () =>
+    temporary(async (dir) => {
+      const socket = path.join(dir, "wallpaper.sock");
+      const server = createServer((conn) => {
+        createInterface({ input: conn }).on("line", (line) => {
+          const { request_id } = JSON.parse(line);
+          if (request_id === 3) return conn.end();
+          conn.end(JSON.stringify({ request_id, data: false, error: "success" }) + "\n");
+        });
       });
-    });
-    server.listen(socket);
-    await once(server, "listening");
-    try {
-      const receipt = await withWallpaperPaused(
-        socket,
-        async (paused) => {
-          assert.equal(paused, true);
-          const closed = once(server, "close");
-          server.close();
-          await closed;
-          return "complete";
-        },
-        () => false,
-      );
-      assert.equal(receipt, "complete");
-    } finally {
-      if (server.listening) server.close();
-    }
-  }));
+      server.listen(socket);
+      await once(server, "listening");
+      try {
+        const receipt = await withWallpaperPaused(
+          socket,
+          async (paused) => {
+            assert.equal(paused, true);
+            if (stop === "during restore") return "complete";
+            const closed = once(server, "close");
+            server.close();
+            await closed;
+            return "complete";
+          },
+          () => false,
+        );
+        assert.equal(receipt, "complete");
+      } finally {
+        if (server.listening) server.close();
+      }
+    }));
 
 test(
   "stale wallpaper sockets are safe only when the process is gone",
@@ -228,6 +231,7 @@ function sample(spec, ms = 10) {
       primitives: 200000 + i,
       draw_calls: 700 + i,
       physics_ms: i / 10,
+      physics_ticks: 1,
       gpu_ms: 4,
       render_cpu_ms: 6,
     })),
@@ -297,6 +301,8 @@ test("default interleaved passes preserve per-pass tails and ranges", async () =
     assert.deepEqual(json.summary.park_dam, stats);
     assert.equal(json.passes[2].after.nproc, 32);
     const report = readFileSync(path.join(dir, "baseline.md"), "utf8");
+    assert.match(report, /Physics mean ms .*Physics p99 ms/);
+    assert.equal(stats.p99_physics_ms.median, 9.8);
     assert.match(report, /GPU ms .*Render CPU ms .*Max ms .*>33 ms/);
     assert.match(report, /Pass 1.*1 → 1/);
     assert.match(
@@ -349,7 +355,7 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
     { adapter: "llvmpipe" },
     { max_fps: 30 },
     { vsync: 1 },
-    { vsync: 3 },
+    { vsync: 2 },
     { profile: "sitting" },
     { preset: "low" },
     { size: [1280, 720] },
@@ -374,10 +380,22 @@ test("missing work, wrong launch conditions and invalid counters fail closed", (
 
 test("mailbox is uncapped and horde receipts need live enemies and weapon activity", () => {
   const spec = { id: "s4_horde60", mobs: 60, sample_s: 1 };
-  const data = { ...sample(spec), vsync: 2 };
-  assert.equal(summarizeSample(data, spec).vsync, 2);
+  const data = { ...sample(spec), vsync: 3 };
+  assert.equal(summarizeSample(data, spec).vsync, 3);
   for (const fault of [{ enemy_nodes: 98 }, { combat_s: 0 }, { shots: 0 }, { peak_bolts: 0 }])
     assert.throws(() => summarizeSample({ ...data, ...fault }, spec));
+});
+
+test("physics cost includes zero-tick frames and counts multi-tick time once", () => {
+  const spec = { id: "camp", sample_s: 1 };
+  const data = sample(spec);
+  for (const [i, frame] of data.frames.entries()) {
+    frame.physics_ticks = i % 4 === 0 ? 2 : 0;
+    frame.physics_ms = frame.physics_ticks * 4;
+  }
+  const row = summarizeSample(data, spec);
+  assert.equal(row.physics_ms, 2);
+  assert.equal(row.p99_physics_ms, 8);
 });
 
 test("the longest measured stage drives limiter estimates", async () => {

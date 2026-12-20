@@ -32,6 +32,7 @@ var shots := 0
 var peak_bolts := 0
 var physics_start := 0
 var physics_usec := 0
+var physics_ticks := 0
 var vp: RID
 
 
@@ -49,7 +50,7 @@ func _setup() -> void:
 	Engine.max_fps = 0
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		if OS.has_environment("GAMESCOPE_WAYLAND_DISPLAY") and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
 		vp = root.get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(vp, true)
@@ -262,6 +263,7 @@ func _ground(at: Vector3) -> Vector3:
 
 
 func _physics_process(delta: float) -> bool:
+	physics_ticks += 1
 	if physics_start == 0:
 		physics_start = Time.get_ticks_usec()
 	if view != null:
@@ -290,12 +292,12 @@ func _physics_process(delta: float) -> bool:
 # The interval from the first fixed step to idle includes all Jolt steps this frame.
 func _physics_end() -> void:
 	if physics_start != 0:
+		physics_usec += Time.get_ticks_usec() - physics_start
+		physics_start = 0
 		if not slots.is_empty():
 			var ball: Vector3 = game.player.shown_position()
 			for slot in slots:
 				slot.maintain(ball, game.ctx.spawner, _ground)
-		physics_usec += Time.get_ticks_usec() - physics_start
-		physics_start = 0
 
 
 func _active() -> bool:
@@ -323,6 +325,8 @@ func _still_active() -> bool:
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
 	var elapsed := physics_usec
+	var ticks := physics_ticks
+	physics_ticks = 0
 	physics_usec = 0
 	if now < warm_until:
 		return
@@ -340,7 +344,7 @@ func _sample() -> void:
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-		"physics_ms": elapsed / 1000.0 if elapsed > 0 else Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0})
+		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
