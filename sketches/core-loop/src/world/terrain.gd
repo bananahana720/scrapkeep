@@ -933,6 +933,30 @@ func cave_roof_surfaces(index: int) -> Array:
 	return _cave_roofs.get(_index(index), {}).values().map(func(roof): return roof.surface)
 
 
+func roof_offsets(index: int) -> Array[float]:
+	var offsets: Array[float] = []
+	for roof in _cave_roofs.get(_index(index), {}).values():
+		offsets.append(roof.surface.y_offset)
+	return offsets
+
+
+func native_floor_parts(index: int) -> Dictionary:
+	var parts := stage_floor_parts(index, false)
+	# Roof faces use the original grid vertices. A lowered cell needs its own
+	# offset because its neighbours still share the intact rim vertices.
+	if parts.roofs.is_empty():
+		return parts
+	var holes: PackedByteArray = parts.holes.duplicate()
+	var under: PackedFloat32Array = parts.under.duplicate()
+	var origin := int(PARK_HALF / STEP)
+	for roof: EventGround.Surface in parts.roofs:
+		for cell: Vector2i in roof.cells:
+			var k := (cell.y + origin) * PARK_CELLS + cell.x + origin
+			holes[k] = 0 if roof.y_offset == 0.0 else 2
+			under[k] = roof.y_offset
+	return {"heights": parts.heights, "holes": holes, "under": under}
+
+
 func stage_floor_parts(index: int, copy_roofs := true) -> Dictionary:
 	var i := _index(index)
 	var roofs := []

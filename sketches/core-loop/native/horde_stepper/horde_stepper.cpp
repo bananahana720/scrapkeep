@@ -320,7 +320,7 @@ struct HordeStepperNative {
 			const uint8_t *bp = g_api.pba_index_const(&holes_arr, 0);
 			std::memcpy(hf_holes.data(), bp, static_cast<size_t>(hole_sz));
 			for (int64_t k = 0; k < hole_sz; ++k) {
-				if (hf_holes[k] == 1) { hf_has_holes = true; break; }
+				if (hf_holes[k] != 0) { hf_has_holes = true; break; }
 			}
 		} else {
 			hf_holes.clear();
@@ -352,20 +352,35 @@ struct HordeStepperNative {
 		if (gz < 0.0) gz = 0.0; else if (gz > max_c) gz = max_c;
 		int32_t gi = static_cast<int32_t>(gx);
 		int32_t gj = static_cast<int32_t>(gz);
-		if (hf_has_holes && hf_holes[gj * hf_cells + gi] == 1) {
-			return static_cast<double>(hf_under[gj * hf_cells + gi]);
-		}
 		double fx = gx - static_cast<double>(gi);
 		double fz = gz - static_cast<double>(gj);
+		double offset = 0.0;
+		if (hf_has_holes) {
+			const int32_t cell = gj * hf_cells + gi;
+			if (hf_holes[cell] == 1) return hf_under[cell];
+			if (hf_holes[cell] == 2) {
+				// Lowered roof. At the seam the higher retained floor wins.
+				offset = hf_under[cell];
+				const int left = fx == 0.0 && gi > 0 ? gi - 1 : gi;
+				const int top = fz == 0.0 && gj > 0 ? gj - 1 : gj;
+				for (int j = top; j <= gj; ++j) {
+					for (int i = left; i <= gi; ++i) {
+						const int k = j * hf_cells + i;
+						if (hf_holes[k] == 0) offset = 0.0;
+						if (hf_holes[k] == 2) offset = std::max(offset, double(hf_under[k]));
+					}
+				}
+			}
+		}
 		int32_t base = gj * hf_side + gi;
 		double a = static_cast<double>(hf_heights[base]);
 		double b = static_cast<double>(hf_heights[base + 1]);
 		double c = static_cast<double>(hf_heights[base + hf_side]);
 		double d = static_cast<double>(hf_heights[base + hf_side + 1]);
 		if (fx + fz <= 1.0) {
-			return a + (b - a) * fx + (c - a) * fz;
+			return a + (b - a) * fx + (c - a) * fz + offset;
 		}
-		return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz);
+		return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz) + offset;
 	}
 
 	void sync_slot(int32_t i, uint64_t nid, uint64_t mid, uint8_t tr,

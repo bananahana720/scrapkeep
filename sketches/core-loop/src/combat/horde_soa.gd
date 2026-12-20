@@ -83,7 +83,8 @@ var native_disabled := false
 var _native_synced := false
 var _native_active := false
 var _hf_ground: Variant = null
-var _hf_stage := -1
+var _hf_revision := -1
+var _hf_offsets: Array[float] = []
 var _hf_ready := false
 var _sync_f := PackedFloat32Array()
 var _sync_i := PackedInt32Array()
@@ -236,7 +237,8 @@ func clear() -> void:
 	_native_synced = false
 	_native_active = false
 	_hf_ground = null
-	_hf_stage = -1
+	_hf_revision = -1
+	_hf_offsets.clear()
 	_hf_ready = false
 	_dirty_queue.clear()
 	_dirty_mark.fill(0)
@@ -1701,7 +1703,7 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 		_hf_ready = false
 		return false
 	var terr: Variant = ground_ref
-	if not terr.has_method("stage_floor_parts"):
+	if not terr.has_method("native_floor_parts"):
 		var gctx: Variant = ground_ref.get("ctx")
 		if gctx == null:
 			_hf_ready = false
@@ -1711,7 +1713,7 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 			_hf_ready = false
 			return false
 		terr = gctx.get("terrain")
-		if terr == null or not terr.has_method("stage_floor_parts"):
+		if terr == null or not terr.has_method("native_floor_parts"):
 			_hf_ready = false
 			return false
 	var ov: Variant = terr.get("overlays")
@@ -1719,13 +1721,11 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 		_hf_ready = false
 		return false
 	var stg := int(terr.get("stage"))
-	if _hf_ready and terr == _hf_ground and stg == _hf_stage:
+	var revision: int = terr.stage_revision()
+	var offsets: Array[float] = terr.roof_offsets(stg)
+	if _hf_ready and terr == _hf_ground and revision == _hf_revision and offsets == _hf_offsets:
 		return true
-	var parts: Dictionary = terr.stage_floor_parts(stg, false)
-	var roofs: Array = parts.get("roofs", [])
-	if not roofs.is_empty():
-		_hf_ready = false
-		return false
+	var parts: Dictionary = terr.native_floor_parts(stg)
 	var h_arr: PackedFloat32Array = parts.get("heights", PackedFloat32Array())
 	if h_arr.is_empty():
 		_hf_ready = false
@@ -1747,7 +1747,8 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 	var inv_step := float(terr.INV_STEP)
 	native.call("set_heightfield", h_arr, holes, under, half, cells, side, inv_step)
 	_hf_ground = terr
-	_hf_stage = stg
+	_hf_revision = revision
+	_hf_offsets = offsets
 	_hf_ready = true
 	return true
 

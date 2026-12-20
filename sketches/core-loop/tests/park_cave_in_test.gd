@@ -136,6 +136,13 @@ func _sample(label: String, elapsed: float, landed: bool) -> void:
 	await physics_frame
 	await physics_frame
 	var height: float = w.terrain.height(point.x, point.y)
+	var parts: Dictionary = w.terrain.native_floor_parts(1)
+	var grid := Vector2i((point + Vector2.ONE * Terrain.PARK_HALF) * Terrain.INV_STEP)
+	var cell := grid.y * Terrain.PARK_CELLS + grid.x
+	var native_y := Terrain.grid_height(parts.heights, point.x, point.y) + float(parts.under[cell])
+	t.near(label + " native roof follows the slope and descent", native_y, height, 0.0001)
+	t.eq(label + " native roof cell", parts.holes[cell], 0 if elapsed == 0.0 else 2)
+	t.eq(label + " original hole stays open under the roof", w.terrain.stage_floor_parts(1, false).holes[cell], 1)
 	var drop := before - height
 	var expected := float(row.effect.depth_m) * clampf(elapsed / float(row.effect.fill_s), 0.0, 1.0)
 	var query := PhysicsRayQueryParameters3D.create(Vector3(point.x, before + 100.0, point.y), Vector3(point.x, before - 200.0, point.y))
