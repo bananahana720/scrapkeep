@@ -20,6 +20,9 @@ var slots: Array[LoadSlot] = []
 var frames: Array = []
 var output: String
 var warm_until: int
+var bake_warm := {}
+var warmer: Node
+var warm_start: int
 var first := 0
 var last := 0
 var drawn := 0
@@ -127,7 +130,14 @@ func _setup() -> void:
 		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
 		quit()
 		return
-	warm_until = Time.get_ticks_usec() + ceili(spec.warmup_s * 1000000.0)
+	warm_start = Time.get_ticks_usec()
+	warm_until = warm_start + ceili(spec.warmup_s * 1000000.0)
+	if stage > 0:
+		warmer = game.get_node_or_null("BakeWarm")
+		if warmer == null:
+			_fail("missing BakeWarm")
+			return
+		_record_warmup(warm_start)
 	RenderingServer.frame_post_draw.connect(_sample)
 
 
@@ -322,6 +332,11 @@ func _still_active() -> bool:
 	return _active() and (slots.is_empty() or (game.combat.horde_active() and game.combat.sim_clock() > sim_start and shots > 0 and peak_bolts > 0))
 
 
+func _record_warmup(now: int) -> void:
+	if warmer.is_warmed() and not warmer.is_processing():
+		bake_warm["ready_ms"] = (now - warm_start) / 1000.0
+
+
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
 	var elapsed := physics_usec
@@ -329,12 +344,21 @@ func _sample() -> void:
 	physics_ticks = 0
 	physics_usec = 0
 	if now < warm_until:
+		if warmer != null and bake_warm.is_empty():
+			_record_warmup(now)
 		return
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if first == 0:
 		if Engine.get_frames_drawn() <= 0 or calls <= 0 or not _active():
 			_fail("no drawn scene after warmup")
 			return
+		if stage > 0:
+			bake_warm.merge({"warmed": warmer.is_warmed(), "processing": warmer.is_processing(),
+				"remaining_extras": warmer.extra_queue_tags().size()})
+			print("BakeWarm at sample start ", bake_warm)
+			if not bake_warm.has("ready_ms") or not bake_warm.warmed or bake_warm.processing:
+				_fail("stage warmup incomplete")
+				return
 		_begin_combat_sample()
 		first = now
 		last = now
@@ -363,6 +387,8 @@ func _sample() -> void:
 		"preset": Preset.current, "scene": game.flow.state_name(),
 		"view": str(view.global_transform), "frames": frames}
 	receipt.merge(_workload())
+	if not bake_warm.is_empty():
+		receipt["bake_warm"] = bake_warm
 	file.store_string(JSON.stringify(receipt))
 	file.close()
 	quit()

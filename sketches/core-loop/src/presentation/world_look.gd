@@ -33,7 +33,8 @@ const ROWS := {
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
 }
 const PARK_ROWS := {
-	2: {"sky": "hdri", "background": Color("0f1b2b"), "ambient": Color("4c6b90"), "energy": 0.15,
+	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
+		"sky": "hdri", "background": Color("0f1b2b"), "ambient": Color("4c6b90"), "energy": 0.15,
 		"exposure": 0.96, "saturation": 1.2, "sun_color": Color("ffc882"), "sun_energy": 1.15,
 		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
 		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
@@ -45,8 +46,11 @@ const PARK_ROWS := {
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
 const ARENAS := {
-	"waking": {"name": "waking", "sky": "dome", "background": Color("0e1722"),
-		"ambient": Color("5e7ea2"), "energy": 0.16, "exposure": 1.15, "saturation": 1.28,
+	"waking": {"name": "waking",
+		"bounce_energy": 0.68, "bounce": {
+			"adjustment_contrast": 0.985, "fog_light_color": Color("415876"),
+			"fog_light_energy": 0.57, "background_color": Color("435776")}, "sky": "dome", "background": Color("0e1722"),
+		"ambient": Color("829bbe"), "energy": 0.16, "exposure": 1.15, "saturation": 1.28,
 		"fog": {"color": Color("162434"), "density": 0.0072, "light_energy": 0.36, "sun_scatter": 0.0},
 		"sun_color": Color("ffd090"), "sun_energy": 2.40, "sun_rotation": Vector3(-36.0, -55.0, 0.0),
 		"sun_visible": false, "fill": 0.52, "fill_pitch": -50.0, "fill_color": Color("7baae0"),
@@ -434,6 +438,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 	var grade_mod = load("res://src/presentation/world_grade.gd")
 	var values := {
 		"ambient_light_source": Environment.AMBIENT_SOURCE_COLOR,
+		"ssao_radius": 0.72, "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
 		"ambient_light_color": look.ambient, "ambient_light_energy": look.energy,
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation,
 		"adjustment_contrast": grade_mod.contrast_for(look) if grade_mod != null else 1.05,
@@ -457,6 +462,11 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
+	values.merge(look.get("bounce", {}), true)
+	if look.has("bounce_energy"):
+		# Keep the arena's ambient control stable across presets. Add indirect light in linear RGB.
+		var indirect: Color = look.ambient.srgb_to_linear() * (look.bounce_energy / look.energy)
+		values.ambient_light_color = Color(indirect.linear_to_srgb(), 1.0)
 	return values
 
 
@@ -485,7 +495,7 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 		return result
 	BakeLook.apply_world_rim(String(look.get("name", "")))
 	var r: Vector3 = look.sun_rotation
-	result.append({"object": sun, "values": {"light_color": look.sun_color, "light_energy": look.sun_energy,
+	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
 	var fill := sun.get_parent().get_node_or_null("SkyFill") as DirectionalLight3D if sun.get_parent() != null else null
 	if fill != null:

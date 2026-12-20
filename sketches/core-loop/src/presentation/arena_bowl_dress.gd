@@ -448,6 +448,8 @@ class SlagBowlPhaseRim extends Node3D:
 		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
 		shutter_mesh.surface_set_material(0, housing_mat)
+		var housings := _vent_batch(housing_mesh, housing_mat)
+		var cores := _vent_batch(core_mesh, _vent_mat)
 		_shutters.clear()
 		for i in VENT_COUNT:
 			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
@@ -456,19 +458,8 @@ class SlagBowlPhaseRim extends Node3D:
 			pivot.position = Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)
 			pivot.basis = Basis(Vector3.UP, atan2(-cos(angle), -sin(angle)))
 			add_child(pivot)
-			var body := MeshInstance3D.new()
-			body.name = "Housing"
-			body.mesh = housing_mesh
-			body.material_override = housing_mat
-			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			pivot.add_child(body)
-			var core := MeshInstance3D.new()
-			core.name = "CrucibleCore"
-			core.mesh = core_mesh
-			core.material_override = _vent_mat
-			core.position = Vector3(0.0, 0.0, 0.55)
-			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			pivot.add_child(core)
+			housings.set_instance_transform(i, pivot.transform)
+			cores.set_instance_transform(i, pivot.transform.translated_local(Vector3(0.0, 0.0, 0.55)))
 			for sgn in [-1.0, 1.0]:
 				var leaf := MeshInstance3D.new()
 				leaf.name = "ShutterTop" if sgn > 0.0 else "ShutterBottom"
@@ -480,6 +471,18 @@ class SlagBowlPhaseRim extends Node3D:
 				pivot.add_child(leaf)
 				_shutters.append(leaf)
 		_apply(0.0)
+
+	func _vent_batch(mesh: Mesh, material: Material) -> MultiMesh:
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = VENT_COUNT
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = batch
+		view.material_override = material
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(view)
+		return batch
 
 	func bind(events) -> void:
 		if events == null:

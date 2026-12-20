@@ -770,6 +770,11 @@ func _query_spatial_units(center: Vector3, radius: float, group: String) -> Vari
 	return spatial_hash.query_radius(center, radius, 0.0)
 
 
+func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
+	if horde_lod_enabled and enemy is EnemyBase and not enemy.is_shadow_caster_kind():
+		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0) -> Node3D:
 	var enemy: Node3D
 	var reused_from_pool := false
@@ -845,8 +850,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
 	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
-	if horde_lod_enabled and enemy is EnemyBase and not enemy.is_shadow_caster_kind():
-		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
+	cache_enemy_dressing(kind, enemy)
 	if "threat_level" in enemy:
 		enemy.threat_level = _threat()
 	if "landed_attack" in enemy:

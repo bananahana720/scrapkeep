@@ -11,8 +11,7 @@ extends SceneTree
 #   - Worlds 2 and 3 are parked (ruling at): every stage look there, bare and with its map, is the one at 1266fec1.
 #   - PF-47: at every distance a park prop or hero has a detail level drawn whole, so no hand-over is see-through, and
 #     never two at once, so no band draws a prop twice.
-#   - The seven code-drawn player marks' colour sites resolve (tools/vertex_colour_probe.gd, the hand-off to W46-13), and
-#     every one of their materials reads its colours as sRGB (W46-13), so none washes out on the PC's renderer.
+#   - Standard player marks read sRGB. The additive aura carries the instance colour through its shader.
 #   - Dam Night Shift (W46-13): its row is picked only by its look id, sits ACT_MIN_DE or more from each of the three acts,
 #     keeps clear of HAZARD and of the Kindness purple; every floodlight mast passes the park prop placement rules as a
 #     tall prop; the night's dressing carries no collider, and its lights stay in the tree, dark, when the day returns.
@@ -70,7 +69,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 88
+const EXPECTED_CHECKS := 90
 
 var _t := T.new("world_look_acts_test")
 
@@ -340,18 +339,37 @@ func _hand_overs() -> void:
 		and is_equal_approx(level_alpha(old[0], 70.0), 0.5) and is_equal_approx(level_alpha(old[1], 70.0), 0.5))
 	var hero := ParkProps.levels(true)
 	_t.check("the hero hand-overs stay at 70 and 180 m, the next level whole one margin before",
-		hero[0][1] == 70.0 and hero[1][1] == 180.0 and hero[1][0] == 70.0 - ParkProps.HERO_MARGIN_M and hero[2][0] == 180.0 - ParkProps.HERO_MARGIN_M)
+		hero[0][1] == 70.0 and hero[1][1] == 180.0 and hero[1][0] + hero[1][2] == 70.0 - ParkProps.HERO_MARGIN_M and hero[2][0] + hero[2][2] == 180.0 - ParkProps.HERO_MARGIN_M)
+
+
+class AuraFixture extends "res://src/presentation/player_fx.gd":
+	func material_code() -> String:
+		root = Node3D.new()
+		_build_aura()
+		var mm: MultiMesh = root.get_node("MightAura").multimesh
+		var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
+		var code := mat.shader.code if mm.use_colors and mat != null else ""
+		root.free()
+		return code
 
 
 func _marks() -> void:
-	var rows: Array = Probe.mark_sites()
+	var rows := Probe.mark_sites().filter(func(row): return row.mark != "aura motes")
+	var motes := Probe.MARK_SITES.filter(func(site): return site.mark == "aura motes")
+	_t.check("the aura writes instance colours", motes.size() == 1
+		and FileAccess.get_file_as_string(motes[0].file).contains(motes[0].colour[1]))
 	var lost := rows.filter(func(row: Dictionary) -> bool: return row.has("error"))
-	_t.check("the seven player marks' colour sites resolve", rows.size() == 7 and lost.is_empty(), str(lost))
+	_t.check("the six standard player marks' colour sites resolve", rows.size() == 6 and lost.is_empty(), str(lost))
+	var aura := AuraFixture.new()
+	var code := aura.material_code()
+	aura.free()
+	_t.check("the aura shader carries each mote's colour and opacity", code.contains("v_col = COLOR;")
+		and code.contains("ALBEDO = mix(v_col.rgb") and code.contains("ALPHA = v_col.a"))
 	for row: Dictionary in rows:
 		if not row.has("error"):
 			print("MARK %s: material %s:%d srgb %s, colour %s:%d" % [row.mark, row.file, row.material_line, row.srgb, row.file, row.colour_line])
 	var washed := rows.filter(func(row: Dictionary) -> bool: return not washed_free(row))
-	_t.check("every mark's material reads its colours as sRGB (W46-13)", washed.is_empty(), str(washed.map(func(row): return row.mark)))
+	_t.check("every standard mark reads its colours as sRGB", washed.is_empty(), str(washed.map(func(row): return row.mark)))
 	var planted: Dictionary = rows[0].duplicate()
 	planted.srgb = false
 	_t.check("planted: a mark with the switch off fails", not washed_free(planted))

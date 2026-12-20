@@ -25,6 +25,7 @@ const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.g
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
+const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -35,6 +36,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -87,6 +89,10 @@ const WORLD_KITS := {
 		preload("res://src/combat/mag_trapper.gd"), preload("res://src/combat/swatter.gd"),
 	],
 }
+const MIND_RIGS := [
+	"res://assets/models/bosses/boss_mind_base.glb",
+	"res://assets/models/bosses/boss_mind_kit.glb",
+]
 const WORLD_RIGS := {
 	1: [
 		"res://assets/models/world_one/enemy_foreman.glb",
@@ -129,9 +135,7 @@ const WORLD_RIGS := {
 		"res://assets/models/actives/act_scrap_rocket_pod.glb",
 		"res://assets/models/actives/act_silo_battery_missile.glb",
 	],
-	3: [
-		"res://assets/models/bosses/boss_mind_base.glb",
-		"res://assets/models/bosses/boss_mind_kit.glb",
+	3: MIND_RIGS + [
 		"res://assets/models/bosses/mind_hand.glb",
 		"res://assets/models/vfx/boss_shutter_vent.glb",
 		"res://assets/models/vfx/ordnance_lobber_mortar.glb",
@@ -147,6 +151,15 @@ const WORLD_RIGS := {
 }
 const WORLD_FIRST_SHADERS := {
 	3: "mind_shaders",
+}
+const BOSS_DRAWS := {
+	"brindle": ["brindle_status"],
+	"waking": ["vent"],
+	"mind": ["vent", "mind_shaders"],
+}
+const WORLD_EFFECTS := {
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
 
@@ -207,12 +220,12 @@ var _queue: Array = []
 var _to_stand: Array = []
 var _standing: Array[String] = []
 var _first_queue: Array = []
-var _shown: Node3D
+var _shown: Array[Node3D] = []
+var _scheduled := {}
 var _extra_queue: Array = []
-var _extra_shown: Node3D
-var _extra_shown_frames := 0
-var _entry_skip_frame := -1
-var _entry_cooldown := 0
+var _pending_stage := 0
+var _shown_frame := -1
+var _shown_covered := false
 var _piece_mat: StandardMaterial3D
 
 
@@ -229,39 +242,57 @@ static func reset_for_tests() -> void:
 
 
 static func hook(ctx_ref) -> void:
+	if ctx_ref == null:
+		return
 	var node := new()
 	node.name = "BakeWarm"
 	node.process_mode = Node.PROCESS_MODE_ALWAYS
 	node.ctx = ctx_ref
 	ctx_ref.root.add_child(node)
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
+	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state == ctx_ref.flow.TITLE:
+		node._queue_stage_extras(0)
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
 		return
+	if not AppShell.headless() and not SimClock.ticks:
+		# A direct start can select another stage in the same frame.
+		_pending_stage = stage
+		set_process(true)
+		return
+	_queue_stage(stage)
+
+
+func _queue_stage(stage: int) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
 			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
-			if live_pacing:
-				var world_kinds := []
-				for wrow in ctx.stages.DEFS:
-					if int(wrow.get("world", 0)) == world:
-						for k in _stage_kinds(wrow):
-							if k not in world_kinds:
-								world_kinds.append(k)
-				_to_stand = world_kinds.filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
-			else:
-				_to_stand = _stage_kinds(row).filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
+			# The horde pool drops its distant models between fights.
+			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
+			_to_stand = _stage_kinds(row).filter(func(kind) -> bool:
+				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
+			var boss := ""
+			if live_pacing and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
+				var boss_row: Dictionary = ctx.flow.boss_row(world)
+				if boss_row.get("built", false):
+					boss = String(boss_row.kind)
+			var draws: Array = BOSS_DRAWS.get(boss, [])
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
+				if live_pacing and item is String:
+					if item == VENT_GLB and "vent" not in draws:
+						continue
+					if item in MIND_RIGS and "mind_shaders" not in draws:
+						continue
 				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
 				if owed and not _queue.has(item):
 					_queue.append(item)
 			if not _firsts_done and _first_queue.is_empty():
 				_first_queue = firsts()
 			var world_shader: String = String(WORLD_FIRST_SHADERS.get(world, ""))
-			if not world_shader.is_empty():
+			if not world_shader.is_empty() and (not live_pacing or world_shader in draws):
 				warm_mind_shaders()
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
@@ -272,9 +303,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 					if kit is Script and not _queue.has(kit):
 						_queue.append(kit)
 			if live_pacing:
-				_entry_skip_frame = Engine.get_process_frames()
-				_entry_cooldown = 18
-				_queue_stage_extras(world)
+				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
 			if not is_warmed():
 				set_process(true)
 			return
@@ -293,11 +322,11 @@ func _stage_kinds(row: Dictionary) -> Array:
 	return kinds
 
 
-func _queue_stage_extras(world: int) -> void:
+func _queue_stage_extras(world: int, family: String = "", boss: String = "", map_id: String = "") -> void:
 	if not is_inside_tree():
 		return
-	if not _warm.has("build_cpu"):
-		_warm["build_cpu"] = true
+	if not _scheduled.has("build_cpu"):
+		_scheduled["build_cpu"] = true
 		var panel_ids := Panels.ids()
 		for i in range(0, panel_ids.size(), EXTRA_CPU_ITEMS_PER_FRAME):
 			_extra_queue.append({"kind": "panels_cpu", "ids": panel_ids.slice(i, i + EXTRA_CPU_ITEMS_PER_FRAME)})
@@ -305,52 +334,74 @@ func _queue_stage_extras(world: int) -> void:
 		var part_ids := Parts.ids()
 		for i in range(0, part_ids.size(), EXTRA_CPU_ITEMS_PER_FRAME):
 			_extra_queue.append({"kind": "parts_cpu", "ids": part_ids.slice(i, i + EXTRA_CPU_ITEMS_PER_FRAME)})
-	if not _warm.has("enemy_clips_cpu"):
-		_warm["enemy_clips_cpu"] = true
+	if not _scheduled.has("enemy_clips_cpu"):
+		_scheduled["enemy_clips_cpu"] = true
 		var clip_keys := EnemyClips.ROWS.keys()
 		for i in range(0, clip_keys.size(), EXTRA_CLIPS_PER_FRAME):
 			_extra_queue.append({"kind": "clips_cpu", "keys": clip_keys.slice(i, i + EXTRA_CLIPS_PER_FRAME)})
+	if not _scheduled.has("combat_holds"):
+		_scheduled["combat_holds"] = true
+		var paths := W50AssetHooks.warm_paths()
+		paths.push_front(HeroAssets.CHUNKS_PATH)
+		for path in paths:
+			if ResourceLoader.exists(path) and not _held.has(path) and not _extra_has_path(path):
+				_extra_queue.append({"kind": "glb_hold", "path": path})
+	if world <= 0:
+		return
+
 	var extra_glbs: Array = WORLD_EXTRA_GLBS.get(world, [])
+	var draws: Array = BOSS_DRAWS.get(boss, [])
+	var needs_vent := "vent" in draws
 	for glb_path in extra_glbs:
+		if glb_path == VENT_GLB and not needs_vent:
+			continue
 		if not _warm.has(glb_path) and not _extra_has_path(glb_path):
 			_extra_queue.append({"kind": "glb", "path": glb_path})
-	if not _warm.has("threat_env"):
-		_warm["threat_env"] = true
+	if not _scheduled.has("threat_env"):
+		_scheduled["threat_env"] = true
 		_extra_queue.append({"kind": "threat_env"})
-	if extra_glbs.has(VENT_GLB) and not _warm.has("extra_vent"):
-		_warm["extra_vent"] = true
+	if needs_vent and extra_glbs.has(VENT_GLB) and not _scheduled.has("extra_vent"):
+		_scheduled["extra_vent"] = true
 		_extra_queue.append({"kind": "vent"})
 	for lid in WORLD_LANDMARKS.get(world, []):
 		var lm_key := "extra_landmark_" + String(lid)
-		if not _warm.has(lm_key):
-			_warm[lm_key] = true
+		if not _scheduled.has(lm_key):
+			_scheduled[lm_key] = true
 			_extra_queue.append({"kind": "landmark", "id": String(lid)})
-	if not _warm.has("stage_extra_props"):
-		_warm["stage_extra_props"] = true
-		_extra_queue.append({"kind": "stage_props"})
-	if not _warm.has("wave_shaders"):
-		_warm["wave_shaders"] = true
+	if not _scheduled.has("stage_extra_props"):
+		_scheduled["stage_extra_props"] = true
+		_extra_queue.append({"kind": "stage_props", "map": map_id})
+	var world_key := "wave_world_%d" % world
+	if not _scheduled.has(world_key):
+		_scheduled[world_key] = true
+		var materials := _world_materials(world)
+		if not materials.is_empty():
+			_extra_queue.append({"kind": "wave_mats", "mats": materials})
+	if not _scheduled.has("wave_shaders"):
+		_scheduled["wave_shaders"] = true
 		_extra_queue.append({"kind": "wave_holds"})
-		var wave_mats := _collect_wave_materials()
+		var wave_mats := _collect_wave_materials(false)
 		for i in range(0, wave_mats.size(), EXTRA_MATS_PER_FRAME):
 			_extra_queue.append({"kind": "wave_mats", "mats": wave_mats.slice(i, i + EXTRA_MATS_PER_FRAME)})
 		var fx_ids := FxLibrary.SPECS.keys()
 		for i in range(0, fx_ids.size(), EXTRA_FX_PER_FRAME):
 			_extra_queue.append({"kind": "wave_fx", "ids": fx_ids.slice(i, i + EXTRA_FX_PER_FRAME)})
-	if not _warm.has("combat_extras"):
-		_warm["combat_extras"] = true
-		var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
-		for group_id in ["brindle_status", "element_field_0", "element_field_1", "panel_sils", "roll_warm_panels"]:
+	if family == "swarm" and not _scheduled.has("misc_swarm_pool"):
+		_scheduled["misc_swarm_pool"] = true
+		_extra_queue.append({"kind": "combat_group", "id": "misc_swarm_pool"})
+	if family == "reactor" and not _scheduled.has("misc_reactor_sheet"):
+		_scheduled["misc_reactor_sheet"] = true
+		_extra_queue.append({"kind": "combat_group", "id": "misc_reactor_sheet"})
+	if "brindle_status" in draws and not _scheduled.has("brindle_status"):
+		_scheduled["brindle_status"] = true
+		_extra_queue.append({"kind": "combat_group", "id": "brindle_status"})
+	if not _scheduled.has("combat_extras"):
+		_scheduled["combat_extras"] = true
+		for group_id in ["enemy_status", "element_field_0", "element_field_1", "panel_sils", "roll_warm_panels"]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
-		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH) and not _held.has(HeroAssets.CHUNKS_PATH) and not _extra_has_path(HeroAssets.CHUNKS_PATH):
-			_extra_queue.append({"kind": "glb_hold", "path": HeroAssets.CHUNKS_PATH})
 		for group_id in ["roll_warm_chunks_0", "roll_warm_chunks_1", "roll_warm_chunks_2", "enemy_motion_core"]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
-		var w50_paths := W50AssetHooks.warm_paths()
-		for wpath in w50_paths:
-			if ResourceLoader.exists(wpath) and not _held.has(wpath) and not _extra_has_path(wpath):
-				_extra_queue.append({"kind": "glb_hold", "path": wpath})
-		for wpath in w50_paths:
+		for wpath in W50AssetHooks.warm_paths():
 			if ResourceLoader.exists(wpath):
 				_extra_queue.append({"kind": "w50_prop", "path": wpath})
 		for group_id in [
@@ -358,23 +409,27 @@ func _queue_stage_extras(world: int) -> void:
 			"fx_effects", "fx_horde", "fx_line",
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
+			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
+			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_canvas",
 		]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
+
+	var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
+	var shell_key := "shell_" + pilot_id
+	if not _scheduled.has(shell_key):
+		_scheduled[shell_key] = true
 		var live_ha := _live_hero_assets()
 		var shell_paths: Array[String] = live_ha.shell_warm_paths_for(pilot_id) if live_ha != null else HeroAssets.shell_warm_paths(pilot_id)
 		for spath in shell_paths:
 			if not _held.has(spath) and not _extra_has_path(spath):
 				_extra_queue.append({"kind": "glb_hold", "path": spath})
-		for group_id in [
-			"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit", "shell_step_1", "shell_step_2", "shell_step_3", "shell_step_4",
-			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
-			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_reactor_sheet", "misc_swarm_mesh", "misc_swarm_pool", "misc_canvas",
-		]:
+		for group_id in ["shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit", "shell_step_1", "shell_step_2", "shell_step_3", "shell_step_4"]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
 
-func queue_stage_extras(world: int) -> void:
-	_queue_stage_extras(world)
+func queue_stage_extras(world: int, family: String = "", boss: String = "") -> void:
+	_queue_stage_extras(world, family, boss)
+	set_process(true)
 
 
 func extra_queue_tags() -> Array[String]:
@@ -461,8 +516,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_held[gp] = load(gp)
 			return null
 		"threat_env":
-			Threat.Painter.warm_env(self)
-			return null
+			return Threat.Painter.mount_warm_env(self)
 		"vent":
 			var wp := load("res://src/boss/weak_part.gd") as GDScript
 			if wp == null:
@@ -511,6 +565,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 			crafted.mesh = CraftedGear.part_mesh("stat", "stat")
 			crafted.material_override = piece_mat
 			holder.add_child(crafted)
+			ParkProps.warm_finishes(holder, crafted.mesh, step.get("map", ""))
 			InkOutline.apply(crafted, "pilot")
 			for rarity in ["rare", "relic"]:
 				var foot := TierMark.foot(rarity, piece_mat)
@@ -582,6 +637,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
+		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
 		"element_field_0":
@@ -758,13 +814,10 @@ func _step_combat_group(group_id: String) -> Node3D:
 			sheet_mi.material_override = WardenReactor.sheet_material(0.72, true)
 			sheet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(sheet_mi)
-		"misc_swarm_mesh":
-			EnemyBossCraft.swarm_pool_disc(1.0, 0.2)
 		"misc_swarm_pool":
 			var pool_mi := MeshInstance3D.new()
-			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(1.0, 0.2)
+			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(WardenSwarm.POOL_RADIUS, WardenSwarm.POOL_THICKNESS)
 			pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
-			pool_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(pool_mi)
 		"misc_canvas":
 			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
@@ -787,7 +840,7 @@ func _add_warm_views(holder: Node3D, views: Array) -> void:
 			_stage_kept.append(view.material_override)
 
 
-static func _collect_wave_materials() -> Array:
+static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var out := []
 	var lifted := Palette.solid(Palette.SAND, 0.0)
 	lifted.next_pass = BakeLook.edge_lift()
@@ -801,32 +854,41 @@ static func _collect_wave_materials() -> Array:
 		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
 		if lm != null:
 			out.append({"mat": lm, "box": false})
-	for sh in [WOG_SIGNAL_SHADER, CINDER_SHADER, CATCH_FLOOR_SHADER]:
-		var sm := ShaderMaterial.new()
-		sm.shader = sh
-		out.append({"mat": sm, "box": false})
-	for mat in HighdraftFx.warm_materials() + PocketFog.warm_materials() + CaveIns.warm_materials() + Flood.warm_materials():
+	var signal_mat := ShaderMaterial.new()
+	signal_mat.shader = WOG_SIGNAL_SHADER
+	out.append({"mat": signal_mat, "box": false})
+	for mat in Flood.warm_materials():
+		out.append({"mat": mat, "box": false})
+	if all_worlds:
+		for world in WORLD_KITS:
+			out.append_array(_world_materials(world))
+	return out
+
+
+static func _world_materials(world: int) -> Array:
+	var out := []
+	var effects: Dictionary = WORLD_EFFECTS.get(world, {})
+	if effects.is_empty():
+		return out
+	if effects.get("chunks", false):
+		World23ChunkCraft.warm_shaders()
+	var surface := ShaderMaterial.new()
+	surface.shader = effects.shader
+	var mats := [surface]
+	for source in effects.sources:
+		mats.append_array(source.warm_materials())
+	for mat in mats:
 		if mat != null:
 			out.append({"mat": mat, "box": false})
 	return out
 
 
 func _prefetch_paths() -> void:
-	if AppShell.headless() or SimClock.ticks or _loading.size() >= PREFETCH_AHEAD:
+	if _loading.size() >= PREFETCH_AHEAD:
 		return
-	var requested := 0
-	for item in _queue:
-		if item is String:
-			if _request_threaded(String(item)):
-				requested += 1
-				if requested >= 1 or _loading.size() >= PREFETCH_AHEAD:
-					return
 	for step in _extra_queue:
-		if step is Dictionary and String(step.get("kind", "")) in ["glb", "glb_hold"]:
-			if _request_threaded(String(step["path"])):
-				requested += 1
-				if requested >= 1 or _loading.size() >= PREFETCH_AHEAD:
-					return
+		if step.kind in ["glb", "glb_hold"] and _request_threaded(step.path):
+			return
 
 
 static func _request_threaded(path: String) -> bool:
@@ -903,95 +965,97 @@ static func settle() -> void:
 func _process(_delta: float) -> void:
 	if _switched_off():
 		return
-	if _entry_skip_frame == Engine.get_process_frames():
+	var live: bool = not AppShell.headless() and not SimClock.ticks
+	var entering := _pending_stage > 0
+	if entering:
+		_queue_stage(_pending_stage)
+		_pending_stage = 0
+	elif live:
+		_prefetch_paths()
+	for path: String in _loading.duplicate():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not entering:
+			continue
+		if status in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_IN_PROGRESS]:
+			_held[path] = ResourceLoader.load_threaded_get(path)
+		_loading.erase(path)
+
+	_advance_shown(live, Engine.get_frames_drawn())
+	if not entering and not _shown.is_empty():
 		return
-	_entry_skip_frame = -1
-	var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
-	var poll_t0 := Time.get_ticks_usec()
-	_prefetch_paths()
-	var can_harvest := not live_pacing or (not BuildBudget.priority_active() and BuildBudget.has_room(2000))
-	if can_harvest:
-		for path: String in _loading.duplicate():
-			var status := ResourceLoader.load_threaded_get_status(path)
-			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				_held[path] = ResourceLoader.load_threaded_get(path)
-				_loading.erase(path)
-				if live_pacing:
-					BuildBudget.record(Time.get_ticks_usec() - poll_t0)
-					break
-			elif status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				_loading.erase(path)
-	if _entry_cooldown > 0:
-		_entry_cooldown -= 1
-		return
-	if _extra_shown != null:
-		if not is_instance_valid(_extra_shown) or not _extra_shown.is_inside_tree():
-			_extra_shown = null
-			_extra_shown_frames = 0
-		else:
-			var drawn_now := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0
-			_extra_shown_frames += 1
-			if drawn_now or _extra_shown_frames >= 6:
-				_extra_shown.queue_free()
-				_extra_shown = null
-				_extra_shown_frames = 0
-			else:
-				_position_extra_holder(_extra_shown)
-				return
-	if _shown != null:
-		if _shown.has_meta("spawn_warm") and not _shown.has_meta("debris_warm"):
-			_shown.set_meta("debris_warm", true)
-			glow_warm(_shown)
-			return
-		if _shown.has_meta("spawn_warm"):
-			var kind := kind_of(_shown.get_child(0).get_script())
-			_stood[kind] = true
-			_standing.erase(kind)
-		_shown.queue_free()
-		_shown = null
-	if live_pacing and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
-		return
-	var step_t0 := Time.get_ticks_usec()
-	if not _queue.is_empty():
-		var front = _queue[0]
-		if front is String and _loading.has(String(front)):
-			return
-		var item = _queue.pop_front()
-		var needs_stand: bool = item is Script and kind_of(item) in _to_stand
-		if live_pacing and needs_stand and not _warm.has(item):
-			warm(item)
-			_queue.push_front(item)
-			BuildBudget.record(Time.get_ticks_usec() - step_t0)
-			return
-		warm(item)
-		if needs_stand:
-			_standing.append(kind_of(item))
-			_to_stand.erase(kind_of(item))
-			_shown = spawn_holder(self)
-			spawn_into(item, _shown, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
-			_hide_ui_labels(_shown)
-		if live_pacing:
-			BuildBudget.record(Time.get_ticks_usec() - step_t0)
-	elif not _first_queue.is_empty():
-		_shown = first_view(_first_queue.pop_front(), self)
-		_hide_ui_labels(_shown)
-		_firsts_done = _first_queue.is_empty()
-		if live_pacing:
-			BuildBudget.record(Time.get_ticks_usec() - step_t0)
-	elif not _extra_queue.is_empty():
-		var next_step: Dictionary = _extra_queue[0]
-		if String(next_step.get("kind", "")) in ["glb", "glb_hold"] and _loading.has(String(next_step["path"])):
-			return
-		_extra_queue.pop_front()
-		_extra_shown = _step_extra(next_step)
-		_hide_ui_labels(_extra_shown)
-		if live_pacing:
-			BuildBudget.record(Time.get_ticks_usec() - step_t0)
-		if _extra_shown != null:
-			_extra_shown_frames = 0
-			_position_extra_holder(_extra_shown)
 	if is_warmed():
 		set_process(false)
+		return
+	if not entering and live and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
+		return
+
+	# Menu idle takes one step at a time. Stage entry submits everything still
+	# owed in the first draw, including a direct start with no briefing.
+	var step_t0 := Time.get_ticks_usec()
+	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
+		var holder: Node3D
+		if not _queue.is_empty():
+			var item = _queue.pop_front()
+			warm(item)
+			if item is Script and kind_of(item) in _to_stand:
+				_standing.append(kind_of(item))
+				_to_stand.erase(kind_of(item))
+				holder = spawn_view(item, self, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
+				if live and ctx.spawner is Combat:
+					ctx.spawner.cache_enemy_dressing(kind_of(item), holder.get_child(0))
+		elif not _first_queue.is_empty():
+			holder = first_view(_first_queue.pop_front(), self)
+			_firsts_done = _first_queue.is_empty()
+		else:
+			var step: Dictionary = _extra_queue[0]
+			if _loading.has(String(step.get("path", ""))):
+				return
+			holder = _step_extra(_extra_queue.pop_front())
+			if holder != null:
+				_position_extra_holder(holder)
+		if holder != null:
+			_show_holder(holder, live, Engine.get_frames_drawn())
+		if not entering:
+			break
+	if live:
+		BuildBudget.record(Time.get_ticks_usec() - step_t0)
+	if is_warmed():
+		set_process(false)
+
+
+func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
+	_hide_ui_labels(holder)
+	_shown.append(holder)
+	_shown_frame = frame
+	_shown_covered = live and get_viewport().disable_3d
+
+
+func _advance_shown(live: bool, frame: int) -> void:
+	if _shown.is_empty():
+		return
+	if live:
+		var covered := get_viewport().disable_3d
+		if covered or _shown_covered:
+			_shown_covered = covered
+			_shown_frame = frame
+			return
+		if frame <= _shown_frame:
+			return
+
+	var debris: Array[Node3D] = []
+	for holder in _shown:
+		if holder.has_meta("spawn_warm"):
+			if not holder.has_meta("debris_warm"):
+				holder.set_meta("debris_warm", true)
+				glow_warm(holder)
+				debris.append(holder)
+				continue
+			var kind := kind_of(holder.get_child(0).get_script())
+			_stood[kind] = true
+			_standing.erase(kind)
+		holder.queue_free()
+	_shown = debris
+	_shown_frame = frame
 
 
 func _hide_ui_labels(holder: Node3D) -> void:
@@ -1047,13 +1111,9 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views.append_array(WaveCross.warm_views())
 			views.append_array(Accretion.warm_views())
 		"hero_chunks":
-			# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 			var path := HeroAssets.CHUNKS_PATH
-			if ResourceLoader.exists(path) and not _held.has(path) and not _loading.has(path):
-				if AppShell.headless():
-					_held[path] = load(path)
-				elif ResourceLoader.load_threaded_request(path) == OK:
-					_loading.append(path)
+			if ResourceLoader.exists(path) and not _held.has(path):
+				_held[path] = load(path)
 			if not AppShell.headless():
 				if ResourceLoader.exists(path):
 					var ha := HeroAssets.new()
@@ -1191,7 +1251,7 @@ func queue_items() -> Array:
 
 
 func is_warmed() -> bool:
-	return _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown == null and _extra_shown == null
+	return _pending_stage == 0 and _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown.is_empty()
 
 
 static func unready_kit_meshes(kits: Array) -> Array:

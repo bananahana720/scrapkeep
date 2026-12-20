@@ -7,6 +7,8 @@ extends SceneTree
 # the headless (dummy) renderer like every test here.
 
 const T := preload("res://tests/support/t.gd")
+const Accretion := preload("res://src/build/accretion.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -26,6 +28,17 @@ const TABLE := {"DEFS": [
 ]}
 
 var t := T.new("bake_warm_test")
+
+
+class LiveWarmer extends BakeWarm:
+	func mount(kind: String, frame: int) -> Node3D:
+		var view := _step_extra({"kind": kind, "map": "park_dam"})
+		if view != null:
+			_show_holder(view, true, frame)
+		return view
+
+	func draw(frame: int) -> void:
+		_advance_shown(true, frame)
 
 
 func _initialize() -> void:
@@ -201,11 +214,89 @@ func _run() -> void:
 	BakeWarm.reset_for_tests()
 
 	await _event_enemies(ctx, node)
+	t.check("the last draw disables processing", node.is_warmed() and not node.is_processing())
+	await _check_covered_draw()
+	await _check_stage_extras(node)
+	var acc := Accretion.new()
+	acc.setup()
+	holder.add_child(acc)
+	acc.show_build(4.0, ["load_dividend"], [])
+	var piece := acc.get_node("Part_load_dividend")
+	var hardware := piece.get_node("CraftedHardware") as MeshInstance3D
+	var paint := hardware.get_active_material(0) as BaseMaterial3D
+	t.check("rare procedural hardware keeps its mass tint and diamond foot", paint.vertex_color_use_as_albedo
+		and paint.albedo_color == Accretion.TAG_COLORS.mass and piece.has_node("Foot_diamond"))
 	BakeWarm.reset_for_tests()
 	holder.queue_free()
 	events.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+func _check_covered_draw() -> void:
+	var warmer := LiveWarmer.new()
+	root.add_child(warmer)
+	warmer.set_process(false)
+	var covered := root.disable_3d
+	root.disable_3d = true
+	var view := warmer.mount("threat_env", 10)
+	var props := warmer.mount("stage_props", 10)
+	var single := false
+	var batch := false
+	for child in props.get_children():
+		if child is GeometryInstance3D and child.material_override is ShaderMaterial and child.material_override.shader == ParkProps.WEATHERING:
+			single = single or child is MeshInstance3D
+			if child is MultiMeshInstance3D:
+				var mesh: Mesh = child.multimesh.mesh
+				batch = batch or (mesh.resource_path.contains(".glb") and ParkProps.colour_errors(mesh, "warm prop", child).is_empty())
+	t.check("stage entry submits weathering for both single and instanced props", single and batch)
+	for i in 10:
+		await process_frame
+	t.check("threat views wait for the warmer to release them", is_instance_valid(view))
+	if is_instance_valid(view):
+		warmer.draw(20)
+		t.check("covered draws keep both warm views mounted", not view.is_queued_for_deletion() and not props.is_queued_for_deletion())
+		root.disable_3d = false
+		warmer.draw(21)
+		t.check("uncovering still owes the first 3D draw", not view.is_queued_for_deletion())
+		warmer.draw(22)
+		t.check("the next 3D draw releases both views", view.is_queued_for_deletion() and props.is_queued_for_deletion())
+	root.disable_3d = covered
+	warmer.queue_free()
+
+
+func _check_stage_extras(warmer: BakeWarm) -> void:
+	warmer.queue_stage_extras(0)
+	var tags := warmer.extra_queue_tags()
+	t.check("title idle only prepares CPU resources and model holds", tags.has("clips_cpu")
+		and tags.any(func(tag): return tag.begins_with("glb_hold:"))
+		and tags.all(func(tag): return tag.ends_with("_cpu") or tag.begins_with("glb_hold:")))
+	for i in 120:
+		await process_frame
+	t.check("title work finishes before launch", warmer.is_warmed())
+	warmer.queue_stage_extras(1, "reactor")
+	tags = warmer.extra_queue_tags()
+	t.check("the first stage still draws all shared views after title idle",
+		tags.has("threat_env") and tags.has("stage_props") and tags.has("wave_holds")
+		and tags.has("wave_mats") and tags.has("wave_fx")
+		and tags.any(func(tag): return tag.begins_with("w50_prop:")))
+	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
+		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde")
+		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")
+		and not tags.has("combat_group:misc_swarm_pool") and warmer.is_processing() and not warmer.is_warmed())
+	warmer.queue_stage_extras(1, "reactor", "brindle")
+	tags = warmer.extra_queue_tags()
+	t.check("the second reactor stage adds Brindle once", tags.count("combat_group:brindle_status") == 1
+		and tags.count("combat_group:misc_reactor_sheet") == 1 and not tags.has("vent"))
+	warmer.queue_stage_extras(2, "swarm")
+	tags = warmer.extra_queue_tags()
+	t.check("the first swarm stage adds its pool without a boss vent",
+		tags.count("combat_group:misc_swarm_pool") == 1 and not tags.has("vent"))
+	warmer.queue_stage_extras(2, "swarm", "waking")
+	tags = warmer.extra_queue_tags()
+	t.check("the Waking adds its vent without duplicating the pool or shared combat views",
+		tags.count("vent") == 1 and tags.count("combat_group:misc_swarm_pool") == 1
+		and tags.count("combat_group:enemy_status") == 1)
 
 
 func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:

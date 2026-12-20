@@ -41,7 +41,28 @@ func _fan(flight: float) -> Node3D:
 		Vector3.RIGHT, 10.0, Lobber.CLUSTER_SPREAD_DEG * 0.5 + 6.0, Lobber.CLUSTER_TELEGRAPH, 3.5, flight)
 
 
+class FloorProbe extends Threat.Painter:
+	var samples := 0
+
+	func sample(points: PackedVector2Array) -> PackedFloat64Array:
+		samples += points.size()
+		var heights := PackedFloat64Array()
+		for point in points:
+			heights.append(point.x + point.y)
+		return heights
+
+	func warning_heights() -> PackedFloat64Array:
+		ground_many = sample
+		var tris := PackedVector3Array([Vector3(2, 0, 3), Vector3(1, 0, 2), Vector3(2, 4, 3)])
+		return _sample_heights([{"layer": "base", "abs": false, "tris": tris},
+			{"layer": "under", "abs": false, "tris": tris}], ["under", "base"], true)
+
+
 func _run() -> void:
+	var floor_probe := FloorProbe.new()
+	_t.eq("warning heights retain layer and triangle order", floor_probe.warning_heights(), PackedFloat64Array([5, 3, 5, 5, 3, 5]))
+	_t.eq("stacked warning triangles sample each floor point once", floor_probe.samples, 2)
+	floor_probe.free()
 	var old_look := Threat.look()
 	var old_fill := Density.last_published
 	var had_horde := root.has_meta("horde_active")

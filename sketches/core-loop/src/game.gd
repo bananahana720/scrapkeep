@@ -1095,6 +1095,8 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
+	if not _bake_warm_hooked and _bg_loaded.has(BAKE_WARM_PATH) and not AppShell.headless():
+		_ensure_bake_warm()
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:

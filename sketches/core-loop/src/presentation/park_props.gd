@@ -55,8 +55,8 @@ const LOW_GROUND_ELEMENTS := ["flow_line", "bowl", "drop", "sky_island"]
 const LITTER_BAND_MIN_M := 6.0
 const LITTER_BAND_MAX_M := 64.0
 
-const HERO_RANGES := [[0.0, 70.0], [62.0, 180.0], [172.0, 450.0]]
-const PROP_RANGES := [[0.0, 35.0], [32.0, 90.0], [87.0, 200.0]]
+const HERO_RANGES := [[0.0, 70.0], [54.0, 180.0], [164.0, 450.0]]
+const PROP_RANGES := [[0.0, 35.0], [29.0, 90.0], [84.0, 200.0]]
 const LITTER_RANGE := [0.0, 70.0]
 const HERO_MARGIN_M := 8.0
 const PROP_MARGIN_M := 3.0
@@ -71,7 +71,8 @@ static var _meshes := {}
 static var _cache_owner := ""
 static var _far_sources := {}
 static var far_reads := 0
-static var _material: StandardMaterial3D
+const WEATHERING := preload("res://assets/shaders/craft_master_weathering.gdshader")
+static var _material := {}
 
 
 static func reset_for_tests() -> void:
@@ -1205,6 +1206,10 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 			groups[key] = []
 			keys.append(key)
 		groups[key].append(inst)
+	if not job["litter"]:
+		for members: Array in groups.values():
+			far_members.append_array(members)
+	var merge := FarMerge.new(far_members)
 	var far_paths := []
 	for key in keys:
 		var members: Array = groups[key]
@@ -1214,14 +1219,12 @@ static func job_steps(job: Dictionary, kit: Dictionary, low: bool) -> Array:
 			steps.append(["litter", func(holder: Node3D): _batch(holder, "Litter_" + String(key), _mesh(lods[1]), members, first, 1, LITTER_RANGE, PROP_MARGIN_M, true)])
 			continue
 		for lod in 2:
-			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, _range(PROP_RANGES[lod], low, lod), PROP_MARGIN_M, false)])
-		far_members.append_array(members)
+			steps.append(["batch", func(holder: Node3D): _batch(holder, "%s_L%d" % [key, lod], _mesh(lods[lod]), members, first, lod, _range(PROP_RANGES[lod], low, lod), PROP_MARGIN_M, false, merge.centre)])
 		if not lods[2] in far_paths:
 			far_paths.append(lods[2])
 	for path: String in far_paths:
 		steps.append(["read", func(_h: Node3D): _far_source(path)])
 	if not far_members.is_empty():
-		var merge := FarMerge.new(far_members)
 		for start in range(0, far_members.size(), MERGE_CHUNK):
 			var chunk := far_members.slice(start, start + MERGE_CHUNK)
 			steps.append(["merge", func(_h: Node3D): _merge_far(merge, chunk, kit)])
@@ -1258,7 +1261,7 @@ static func _range(base: Array, low: bool, lod: int) -> Array:
 	if not low:
 		return base
 	var end := float(base[1]) * LOW_RANGE_SCALE if lod < 2 else float(base[1])
-	var begin := 0.0 if lod == 0 else float(PROP_RANGES[lod - 1][1]) * LOW_RANGE_SCALE - PROP_MARGIN_M
+	var begin := 0.0 if lod == 0 else float(PROP_RANGES[lod - 1][1]) * LOW_RANGE_SCALE - 2.0 * PROP_MARGIN_M
 	return [begin, end]
 
 
@@ -1266,7 +1269,8 @@ static func levels(hero: bool, low := false) -> Array:
 	var out := []
 	for lod in 3:
 		var span: Array = HERO_RANGES[lod] if hero else _range(PROP_RANGES[lod], low, lod)
-		out.append([float(span[0]), float(span[1]), 0.0, HERO_MARGIN_M if hero else PROP_MARGIN_M])
+		var margin := HERO_MARGIN_M if hero else PROP_MARGIN_M
+		out.append([float(span[0]), float(span[1]), margin if lod > 0 else 0.0, margin])
 	return out
 
 
@@ -1330,29 +1334,36 @@ static func _hero(holder: Node3D, inst: Dictionary, kit: Dictionary) -> void:
 		view.name = "%s_%d_L%d" % [inst["kind"], holder.get_child_count(), lod]
 		view.mesh = mesh
 		view.transform = tr
+		view.custom_aabb = PropKicks.centred_bounds(mesh.get_aabb(), Vector3.ZERO)
 		_ranges(view, HERO_RANGES[lod], HERO_MARGIN_M)
 		_tag(view, inst, lod, lod == 0)
 		holder.add_child(view)
 
 
-static func _batch(holder: Node3D, label: String, mesh: Mesh, members: Array, first: Dictionary, lod: int, begin_end: Array, margin: float, litter: bool) -> void:
+static func _batch(holder: Node3D, label: String, mesh: Mesh, members: Array, first: Dictionary, lod: int, begin_end: Array, margin: float, litter: bool, pivot := Vector3.ZERO) -> void:
 	if mesh == null:
 		return
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = mesh
 	multi.instance_count = members.size()
-	var centre := Vector3.ZERO
+	var bounds := AABB(pivot, Vector3.ZERO)
+	var local := mesh.get_aabb()
 	for i in members.size():
-		multi.set_instance_transform(i, _transform(members[i]))
-		centre += (members[i]["pos"] as Vector3) / members.size()
+		var xf := _transform(members[i])
+		multi.set_instance_transform(i, xf)
+		var box := xf * local
+		bounds = box if i == 0 else bounds.merge(box)
 	var view := MultiMeshInstance3D.new()
 	view.name = label
 	view.multimesh = multi
 	var spread := 0.0
 	if litter:
 		for member: Dictionary in members:
-			spread = maxf(spread, (member["pos"] as Vector3).distance_to(centre))
+			var piece: AABB = _transform(member) * local
+			spread = maxf(spread, piece.get_center().distance_to(bounds.get_center()))
+	else:
+		multi.custom_aabb = PropKicks.centred_bounds(bounds, pivot)
 	_ranges(view, [begin_end[0], float(begin_end[1]) + spread], margin)
 	_tag(view, first, lod, false)
 	view.set_meta("dress_count", members.size())
@@ -1376,6 +1387,7 @@ static func _merged_far(holder: Node3D, merge: FarMerge, first: Dictionary, begi
 	view.name = "Far_L2"
 	view.mesh = merged
 	view.position = merge.centre
+	view.custom_aabb = PropKicks.centred_bounds(merged.get_aabb(), Vector3.ZERO)
 	_ranges(view, begin_end, PROP_MARGIN_M)
 	_tag(view, first, 2, false)
 	view.set_meta("dress_tier", "merged")
@@ -1451,7 +1463,7 @@ static func _far_source(path: String) -> Array:
 static func _ranges(view: GeometryInstance3D, begin_end: Array, margin: float) -> void:
 	view.visibility_range_begin = begin_end[0]
 	view.visibility_range_end = begin_end[1]
-	view.visibility_range_begin_margin = 0.0
+	view.visibility_range_begin_margin = margin if begin_end[0] > 0.0 else 0.0
 	view.visibility_range_end_margin = margin
 	view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
@@ -1499,7 +1511,60 @@ static func _mesh(path: String) -> Mesh:
 
 # Godot imports glTF COLOR_0 with an albedo-white material that ignores vertex color; copying meshes stalls on renderer readback.
 static func style_view(view: GeometryInstance3D) -> void:
-	view.material_override = _vertex_material()
+	var mesh: Mesh
+	if view is MeshInstance3D:
+		mesh = view.mesh
+	elif view is MultiMeshInstance3D and view.multimesh != null:
+		mesh = view.multimesh.mesh
+	if mesh == null or mesh.get_surface_count() == 0:
+		return
+	view.material_override = _finish(mesh.surface_get_material(0) as BaseMaterial3D)
+
+
+static func _finish(base: BaseMaterial3D) -> ShaderMaterial:
+	var paint := base.albedo_color if base != null else Color.WHITE
+	var rough := base.roughness if base != null else 0.74
+	var metal := base.metallic if base != null else 0.10
+	var key := [paint, rough, metal]
+	if not _material.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = WEATHERING
+		mat.set_shader_parameter("use_vertex_masks", false)
+		mat.set_shader_parameter("use_prop_paint", true)
+		mat.set_shader_parameter("auto_curvature_weight", 0.90)
+		mat.set_shader_parameter("base_metallic", metal)
+		mat.set_shader_parameter("base_roughness", rough)
+		mat.set_shader_parameter("base_albedo", paint)
+		_material[key] = mat
+	return _material[key]
+
+
+static func warm_finishes(holder: Node3D, mesh: Mesh, map_id: String) -> void:
+	# Imported COLOR_0 and the merged distance meshes use different vertex layouts.
+	var file := load_json(file_path(map_id)) if not map_id.is_empty() else {}
+	var kit := load_json(String(file.get("kit", "")))
+	var painted := mesh
+	for probe in probe_variants_of(kit):
+		var sample := _mesh(_lod_paths(kit, probe)[0])
+		if sample != null and sample.get_surface_count() > 0:
+			painted = sample
+			_finish(sample.surface_get_material(0) as BaseMaterial3D)
+			break
+	_finish(null)
+	for mat: ShaderMaterial in _material.values():
+		var single := MeshInstance3D.new()
+		single.mesh = mesh
+		single.material_override = mat
+		holder.add_child(single)
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = painted
+		batch.instance_count = 1
+		batch.set_instance_transform(0, Transform3D.IDENTITY)
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = batch
+		view.material_override = mat
+		holder.add_child(view)
 
 
 static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D = null) -> Array:
@@ -1511,25 +1576,18 @@ static func colour_errors(mesh: Mesh, label := "mesh", view: GeometryInstance3D 
 		if not mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 			errors.append("%s surface %d has no ARRAY_COLOR" % [label, surface])
 		var material: Material = override if override != null else mesh.surface_get_material(surface)
+		if material is ShaderMaterial and material.shader == WEATHERING:
+			if material.get_shader_parameter("use_prop_paint") and not material.get_shader_parameter("use_vertex_masks"):
+				continue
 		if not material is BaseMaterial3D or not (material as BaseMaterial3D).vertex_color_use_as_albedo:
 			errors.append("%s surface %d material does not use vertex colour as albedo" % [label, surface])
 	return errors
 
 
-static func _vertex_material() -> StandardMaterial3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.vertex_color_is_srgb = false
-		_material.roughness = 0.8
-		_material.metallic = 0.0
-	return _material
-
-
 static func release_shared() -> void:
 	_meshes.clear()
 	_far_sources.clear()
-	_material = null
+	_material.clear()
 	_cache_owner = ""
 
 
