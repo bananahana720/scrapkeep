@@ -158,7 +158,7 @@ const JUICE := {
 	"core_gained": {"fountain": 24},
 	"shot_fired": {"weapons": {"rapid_laser": {"kick": 0.05, "recoil": 0.04}, "arc_caster": {"kick": 0.12, "recoil": 0.08},
 			"pylon_turret": {"kick": 0.08, "recoil": 0.0}, "sticky_charge": {"kick": 0.16, "recoil": 0.12},
-			"claw_sweep": {"kick": 0.14, "recoil": 0.10},
+			"claw_sweep": {"kick": 0.14, "recoil": 0.10}, "forked_lead": {"kick": 0.10, "recoil": 0.06},
 			"gather_plate": {"kick": 0.06, "recoil": 0.04}, "link_clips": {"kick": 0.07, "recoil": 0.05},
 			"balance_due": {"kick": 0.10, "recoil": 0.08}, "cannon_lane": {"kick": 0.2, "recoil": 0.14}},
 		"throw": {"sound": "dash_whoosh", "pitch": 1.5, "db": -4.0}, "stick": {"sound": "grapple_clink", "pitch": 0.7}},

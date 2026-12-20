@@ -20,17 +20,17 @@ const T := preload("res://tests/support/t.gd")
 # clamped at Pattern.MAX_RATE (combat.gd _rate), times bolts per volley. The global perks are
 # real catalogue parts folded through BuildSheet, the same sheet combat's tuning reads.
 #
-# Check count: 8 per pilot weapon (6 weapons), 10 shared checks and the count check = 59. Any other count fails.
+# Check count: 8 per pilot weapon (7 weapons), 10 shared checks and the count check = 67. Any other count fails.
 
 const SAMPLES := 1000
 const SEED := 1101
 const SHARE_SPREAD_MAX := 0.15 # comps/roboquest/weapons-and-affixes.md:95 (d), a start value
-const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
+const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane", "forked_lead"]
 const DAMAGE_PERK := "slag_rounds" # parts.gd: weapon_damage x1.25 (flat punch never reaches a bolt)
 const RATE_PERK := "double_feed" # parts.gd: weapon_rate x1.25
 const PER_WEAPON_CHECKS := 8
 const SHARED_CHECKS := 11 # ten shared checks plus the count check itself
-const EXPECTED_CHECKS := PER_WEAPON_CHECKS * 6 + SHARED_CHECKS
+const EXPECTED_CHECKS := PER_WEAPON_CHECKS * 7 + SHARED_CHECKS
 
 
 static func _median(values: Array) -> float:

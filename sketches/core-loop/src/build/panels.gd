@@ -36,15 +36,15 @@ const ROWS := {
 const PANEL_MASS := 6.0
 
 const SIGNATURES := {
-	"vent_louvre": {"maker": "fleet_surplus", "story": "Fleet boiler slats bent open so hot barrels never seize."},
+	"vent_louvre": {"element": "heat", "maker": "fleet_surplus", "story": "Fleet boiler slats bent open so hot barrels never seize."},
 	"punch_rivet": {"maker": "redjaw", "story": "Redjaw forge pins hammered hot straight into the nose cone."},
-	"splash_skirt": {"maker": "spillway_works", "story": "Spillway dock aprons bolted wide to push wake water clear."},
+	"splash_skirt": {"element": "frost", "maker": "spillway_works", "story": "Spillway dock aprons bolted wide to push wake water clear."},
 	"range_sight": {"maker": "mind_glass", "story": "Mind Glass tower prisms salvaged off fog-beam towers."},
 	"fin_plate": {"maker": "highdraft_roosts", "story": "Highdraft roof vanes trimmed down for tight hangar turns."},
 	"winch_drum": {"maker": "redjaw", "story": "Winch foundry drums wound with twice-stretched dock steel."},
 	"ratchet_collar": {"maker": "waking", "story": "Waking crane pawls greased thick to survive grit and rain."},
 	"rope_spool": {"maker": "highdraft_roosts", "story": "Highdraft rigging spools spun out of braided bridge cable."},
-	"dunk_tank": {"maker": "spillway_works", "story": "Dig smeltery quench tubs bolted low behind the drive shaft."},
+	"dunk_tank": {"element": "frost", "maker": "spillway_works", "story": "Dig smeltery quench tubs bolted low behind the drive shaft."},
 	"ram_bumper": {"maker": "redjaw", "story": "Redjaw crusher plates curved smooth for blind corridor runs."},
 	"hull_tile": {"maker": "moss", "story": "Moss stores ceramic tiles lashed over scarred boiler iron."},
 	"cell_bracket": {"maker": "spillway_works", "story": "Switchboard copper clips kept warm beside the main coil."},
@@ -60,6 +60,10 @@ const MICRO_MUTATIONS := {
 
 static func micro_of(id: String) -> Dictionary:
 	return (MICRO_MUTATIONS[id] as Dictionary).duplicate(true) if MICRO_MUTATIONS.has(id) else {}
+
+
+static func element_of(id: String) -> String:
+	return String(SIGNATURES.get(id, {}).get("element", "kinetic"))
 
 
 static func story_of(id: String) -> String:

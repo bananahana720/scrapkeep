@@ -73,7 +73,9 @@ const WORDS := {
 	"cannon_creeping_barrage": "creeping barrage",
 	"cannon_plate_mortar": "plate mortar",
 	"tradeoff_remembered_cannon": "Long lanes, needs machines lined up.",
-	"jumper_splice": "jumper splice",
+	"forked_lead": "forked lead", "wire_skip": "wire skip",
+	"cross_connect": "cross connect", "ground_fault": "ground fault",
+	"jumper_splice": "jumper splice", "switchyard": "switch yard",
 	"tradeoff_line_splicer": "Hook again before the ring empties.",
 }
 

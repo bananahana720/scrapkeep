@@ -249,6 +249,7 @@ var _pendulum_swing_charged := false
 var _pendulum_swing_origin := Vector3.INF
 var _thermobaric_pins := {}
 var _pulled_recent := {}
+var _long_barrel_ready_at := -INF
 var _gravity_ledger_ready_at := -INF
 var last_micro_mutation := {}
 var last_cross_synergy := {}
@@ -2290,8 +2291,12 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 
 
 func _range_ping(ball: Vector3, forward: Vector3, reach: float, damage: float) -> void:
-	var barrel := _has_micro_mutation("long_barrel")
+	var barrel := _has_micro_mutation("long_barrel") and _clock >= _long_barrel_ready_at
 	var optic := _has_micro_mutation("horizon_optic")
+	if not (barrel or optic):
+		return
+	if barrel:
+		_long_barrel_ready_at = _clock + 0.25
 	var space := ctx.root.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
 	for foe in nearest_enemies(ball, reach, 12):
 		var target: Vector3 = foe.global_position
@@ -2366,8 +2371,8 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		effects.ring(muzzle, 1.5, Palette.VERDIGRIS)
 	if source == "weapon":
 		if _has_micro_mutation("loose_trigger") and p.window_s == Vector2.ZERO:
+			damage *= (float(spark_count) * 1.2) / float(spark_count + 1)
 			spark_count += 1
-			damage *= 0.6
 			_note_micro("loose_trigger", {"weapon": weapon, "sparks": spark_count})
 		if _has_micro_mutation("long_barrel") or _has_micro_mutation("horizon_optic"):
 			_range_ping(ball, forward, reach, damage)
@@ -6067,6 +6072,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 	_pendulum_swing_origin = Vector3.INF
 	_thermobaric_pins.clear()
 	_pulled_recent.clear()
+	_long_barrel_ready_at = -INF
 	_gravity_ledger_ready_at = -INF
 	if clear_counts:
 		last_micro_mutation = {}

@@ -205,7 +205,7 @@ static func loadout(synergies: Array, panels: Array, parts: Array, relics: Dicti
 	for id in synergies:
 		live[_synergy_form(id)] = true
 	for id in panels:
-		live[Panels.MICRO_MUTATIONS.get(id, {}).get("element", "kinetic")] = true
+		live[Panels.element_of(id)] = true
 	if not relics.is_empty():
 		live["kinetic"] = true
 	if live.is_empty() and not parts.is_empty():

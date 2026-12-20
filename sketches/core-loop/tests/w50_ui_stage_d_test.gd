@@ -5,7 +5,7 @@ extends SceneTree
 # 2. W1-W3 ShiftBoard Act progress + RunTier world gauges + active Overrides on StartPickCard
 # 3. Per-Pilot Alt Loadouts on ClassCard + ClassKit live swap preview (zero words added on fresh profile)
 # 4. Logbook / Codex 5 tabs: Entries, 40-chapter PilotStory arcs (Patch hidden on fresh profile),
-#    15-pair Chemistry + synthesis margins, 6-node Patch Wire Trail, and Old-Works Foreman Habit Ledger
+#    21-pair Chemistry + synthesis margins, 6-node Patch Wire Trail, and Old-Works Foreman Habit Ledger
 # 5. In-Run HUD 9-item wordless ConsumableSlot carousel + W50 armed state + Progress listeners
 # 6. Moss's Shop Counter W47-W50 faces: Tri-Terminal, Pocket Consumables, Pocket Belt, Scrapper, and Part Press
 # 7. Camp Hub new stations (dispatch on camp_shift_board, logbook on camp_tarp) + Settings active/cl_consumable
@@ -308,10 +308,10 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
 		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
 
-	# Chemistry tab: all 15 pairs rendered + synthesis margin updates live.
+	# Chemistry tab: all 21 pairs rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
-	_t.eq("Chemistry tab renders all 15 pairs", lb.pair_rows.size(), 15)
+	_t.eq("Chemistry tab renders all 21 pairs", lb.pair_rows.size(), 21)
 	codex.mark_known("pair.rivet_sable.1")
 	codex.mark_known("pair.rivet_sable.2")
 	codex.mark_known("pair.rivet_sable.3")
