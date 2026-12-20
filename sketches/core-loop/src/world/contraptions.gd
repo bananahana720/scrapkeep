@@ -158,6 +158,8 @@ static func _store_loaded_glb(path: String, packed: PackedScene) -> void:
 
 static func _spec_glb_paths(spec: Dictionary) -> Array[String]:
 	var paths: Array[String] = []
+	if spec.has("finish"):
+		paths.append(SKIN_DIR + _recipe_of(spec) + ".glb")
 	match String(spec.get("kind", "")):
 		"sluice_valve":
 			paths.append(LANDMARK_MODELS["sluice_gauge_tower"])
@@ -503,14 +505,14 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
-	if IndustrialKit.MACHINES.has(_recipe_of(spec)):
+	if spec.has("finish"):
 		_machine_frame(spec, item)
 	return item
 
 
 func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	var recipe := _recipe_of(spec)
-	var finish := recipe.get_slice("_", 0)
+	var finish := String(spec.finish)
 	var kit := IndustrialKit.new()
 	var at := Vector3.ZERO
 	var parent: Node3D = self
@@ -546,7 +548,12 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	if spec.kind == "cable":
 		for i in range(-3, 4):
 			PropMeshes.bevel_box(kit.steel, Vector3(i * 0.35, 0.85, 0), Vector3(0.29, 0.92, 1.25))
-	kit.mount(parent, recipe, finish, at)
+	var frame := kit.mount(parent, recipe, finish, at)
+	var offset := Vector3(0, height, 0)
+	if recipe == "gauge":
+		offset = Vector3(width, 0, 0.28)
+	var scale := 0.58 if recipe == "gauge" else 0.42
+	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
 	if spec.kind in ["thermal", "cable"]:
 		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 
@@ -2352,7 +2359,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
-	var pylon := instantiate_landmark("highdraft_wind_pylon") if _recipe_of(spec) in ["", "wind_vent"] else null
+	var pylon := instantiate_landmark("highdraft_wind_pylon") if spec.get("finish", "wind") == "wind" else null
 	if pylon != null:
 		pylon.name = "HighdraftWindPylon"
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)

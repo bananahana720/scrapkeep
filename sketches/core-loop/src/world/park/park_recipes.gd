@@ -495,9 +495,13 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		return null
 	if recipe.begins_with(GREYBOX):
 		return place_greybox(row, recipe.trim_prefix(GREYBOX), parent, ground, publish)
-	if IndustrialKit.LINES.has(recipe):
+	if row.has("edge_kit"):
 		var line := _node(row, parent, ground)
-		IndustrialKit.new().line(line, row, ground)
+		var terminal := IndustrialKit.new().line(line, row, ground)
+		for scene: Node in _load(GLB_DIR + recipe + ".glb"):
+			for view in _views(scene, line, null, terminal):
+				_range(view, 0, 260, 22)
+			scene.free()
 		_sensor(line, row, publish)
 		return line
 	if SENSOR_ONLY.has(recipe):
@@ -840,6 +844,8 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			continue
 		var xf := at_origin * RecipeProps.relative_transform(source, scene)
 		if String(source.name).ends_with(COL_SUFFIX):
+			if body == null:
+				continue
 			var shape := CollisionShape3D.new()
 			var trimesh := _trimesh(source)
 			if baked:
@@ -1767,7 +1773,7 @@ static func stands_in(row: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	if recipe == "" or recipe.begins_with(GREYBOX):
 		return recipe != ""
-	if SENSOR_ONLY.has(recipe) or IndustrialKit.LINES.has(recipe):
+	if SENSOR_ONLY.has(recipe):
 		return false
 	if ANCHOR_KITS.has(recipe):
 		return not anchor_kit_ready(recipe)
@@ -1784,7 +1790,7 @@ static func _budget(row: Dictionary) -> String:
 
 static func row_paths(row: Dictionary) -> Array:
 	var recipe := String(row.get("recipe", ""))
-	if recipe == "" or SENSOR_ONLY.has(recipe) or IndustrialKit.LINES.has(recipe) or recipe.begins_with(GREYBOX):
+	if recipe == "" or SENSOR_ONLY.has(recipe) or recipe.begins_with(GREYBOX):
 		return []
 	if ANCHOR_KITS.has(recipe):
 		return anchor_paths(recipe).filter(func(path: String) -> bool: return ResourceLoader.exists(path))

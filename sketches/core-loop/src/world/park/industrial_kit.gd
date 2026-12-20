@@ -2,12 +2,13 @@ extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("c2d4cb")}
-const LINES := ["sluice_trestle", "sluice_conduit", "bore_rail", "bore_portal", "wind_mooring"]
-const MACHINES := [
-	"sluice_winch", "sluice_gate", "sluice_vent", "sluice_drain", "sluice_bulkhead",
-	"bore_winch", "bore_vent", "bore_drain", "bore_bulkhead",
-	"wind_winch", "wind_vent", "wind_drain", "wind_bulkhead",
-]
+const LINES := {
+	"sluice_trestle": ["flume_bent_32", 0.14],
+	"sluice_conduit": ["flume_pour_spout", 0.28],
+	"bore_rail": ["ore_bin", 0.26],
+	"bore_portal": ["timber_portal", 0.65],
+	"wind_mooring": ["survey_mast_40", 0.2],
+}
 
 var steel := SurfaceTool.new()
 var paint := SurfaceTool.new()
@@ -42,8 +43,8 @@ func mount(parent: Node3D, label: String, finish: String, at := Vector3.ZERO) ->
 	return view
 
 
-func line(parent: Node3D, row: Dictionary, ground: Callable) -> void:
-	var recipe := String(row.recipe)
+func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
+	var recipe := String(row.edge_kit)
 	var run := minf(float(row.size[0]) * 0.85, 108.0)
 	var side := float(row.size[2]) * 0.5 + 0.65
 	var bays := clampi(ceili(run / 9.0), 2, 12)
@@ -52,12 +53,16 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> void:
 		height = 3.8
 	elif recipe == "bore_portal":
 		height = 2.8
+	var terminal := Transform3D.IDENTITY
 	var last := Vector3.ZERO
 	for i in bays + 1:
 		var foot := Vector3(side, 0, run * (float(i) / bays - 0.5))
 		var p := parent.transform * foot
 		if ground.is_valid():
 			foot.y = float(ground.call(p.x, p.z)) - parent.position.y
+		if i == 0:
+			var scale: float = LINES[recipe][1]
+			terminal = Transform3D(Basis.from_scale(Vector3.ONE * scale), foot)
 		var head := foot + Vector3.UP * height
 		beam(steel, foot - Vector3.UP * 0.55, head, 0.32)
 		Props.bevel_box(paint, head, Vector3(0.64, 0.42, 0.68))
@@ -74,6 +79,7 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> void:
 					beam(steel, last - Vector3.UP * 0.6, head - Vector3.UP * 0.6, 0.16)
 		last = head
 	mount(parent, recipe, recipe.get_slice("_", 0))
+	return terminal
 
 
 func pier(top: Vector3, bottom: float, width: float) -> void:
