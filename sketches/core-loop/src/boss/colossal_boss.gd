@@ -375,7 +375,7 @@ func _build_pad(center: Vector3) -> void:
 	pad.global_position = center - Vector3.UP * PAD_THICK * 0.5
 
 
-func _vent(body: StaticBody3D, offset: Vector3, radius: float) -> void:
+func _vent(body: StaticBody3D, offset: Vector3, radius: float, lit := true) -> void:
 	var vent := Node3D.new()
 	vent.name = "LiftVent"
 	vent.position = offset + Vector3.UP * (PAD_THICK * 0.5 + 0.06)
@@ -383,13 +383,13 @@ func _vent(body: StaticBody3D, offset: Vector3, radius: float) -> void:
 	var grate := MeshInstance3D.new()
 	grate.name = "LiftGrate"
 	grate.mesh = PropMeshes.quench_vent_grate(radius)
-	grate.material_override = Palette.solid(Palette.COPPER, 0.85)
+	grate.material_override = Palette.solid(Palette.COPPER, 0.85 if lit else 0.0)
 	vent.add_child(grate)
 	for side in [-1.0, 1.0]:
 		var rail := MeshInstance3D.new()
 		rail.name = "LiftRail"
 		rail.mesh = PropMeshes.bevel_prop_box(Vector3(0.25, 0.18, radius * 2.6))
-		rail.material_override = Palette.solid(Palette.VERDIGRIS, 0.62)
+		rail.material_override = Palette.solid(Palette.VERDIGRIS, 0.62 if lit else 0.0)
 		rail.rotation.y = atan2(offset.x, offset.z)
 		rail.position = rail.basis.x * side * radius
 		vent.add_child(rail)

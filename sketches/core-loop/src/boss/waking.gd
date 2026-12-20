@@ -674,7 +674,7 @@ func _build_floor(k: int) -> StaticBody3D:
 	pad = saved
 	body.name = "WakingFloor%d" % k
 	_add_bank(body)
-	_vent(body, _vent_offset(k), VENT_RADIUS)
+	_vent(body, _vent_offset(k), VENT_RADIUS, false)
 	return body
 
 

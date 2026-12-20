@@ -122,7 +122,7 @@ func _waking(game) -> void:
 	var floors := []
 	for body: Node in bodies:
 		for child in body.get_children():
-			if child is MeshInstance3D or String(child.name) in ["PitDressing", "FloorDressing"]:
+			if child is MeshInstance3D or String(child.name) in ["PitDressing", "FloorDressing", "LiftVent"]:
 				floors.append(child)
 	for preset in PRESETS:
 		Preset.apply(preset)

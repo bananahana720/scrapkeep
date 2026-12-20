@@ -42,7 +42,7 @@ void fragment() {
 	ROUGHNESS = mix(0.54 + grain * 0.25, 0.88, seam);
 	METALLIC = 0.25 + 0.25 * max(bevel, bolt);
 
-	// Wind-up draws a focused electric-cyan wave inward along conduits; slam blasts incandescent amber outward.
+	// Wind-up draws a focused cyan wave inward along conduits; slam pushes amber outward.
 	float intake_r = 1.0 - pressure.x;
 	float intake = smoothstep(intake_r - 0.14, intake_r + 0.04, radius / 36.0)
 		* (1.0 - smoothstep(intake_r + 0.04, intake_r + 0.28, radius / 36.0));
@@ -51,27 +51,27 @@ void fragment() {
 	float kick = pressure.y * (1.0 - smoothstep(0.0, 5.8, abs(radius - kick_r)));
 	vec3 circuit = mix(vec3(1.0, 0.38, 0.075), vec3(0.18, 1.0, 0.74), pressure.w);
 	vec3 charge_col = vec3(0.24, 0.88, 1.0) * energy * pressure.x * (1.0 - pressure.w);
-	EMISSION = circuit * (bar + key * 0.65) * (0.16 + energy * (kick * 3.2 + pressure.w));
-	EMISSION += charge_col * ((bar * 1.15 + seam * 0.42) * intake * 1.10 + intake_ring * 0.56 * (0.35 + bevel * 1.5));
-	EMISSION += vec3(0.16, 0.22, 0.28) * plate;
+	vec3 markings = circuit * (bar + key * 0.65) * (0.16 + energy * (kick * 3.2 + pressure.w));
+	markings += charge_col * ((bar * 1.15 + seam * 0.42) * intake * 1.10 + intake_ring * 0.56 * (0.35 + bevel * 1.5));
 	if (pressure.y > 0.0) {
 		float lag = kick_r - radius;
 		float shock = abs(lag + (tone - 0.5) * 1.5);
 		float core_ring = 1.0 - smoothstep(0.0, 0.95, shock);
 		float bloom = 1.0 - smoothstep(0.0, 2.6, shock);
 		float strength = smoothstep(0.0, 0.22, pressure.y);
-		EMISSION += vec3(1.0, 0.45, 0.09) * energy * strength * bloom * (0.88 + 3.4 * max(seam, bevel * 0.7));
-		EMISSION += vec3(2.8, 2.2, 1.15) * energy * strength * core_ring * (0.55 + 1.8 * seam);
+		markings += vec3(1.0, 0.45, 0.09) * energy * strength * bloom * (0.88 + 3.4 * max(seam, bevel * 0.7));
+		markings += vec3(2.8, 2.2, 1.15) * energy * strength * core_ring * (0.55 + 1.8 * seam);
 		float dust = smoothstep(0.0, 2.2, lag) * (1.0 - smoothstep(2.2, 11.5, lag));
-		EMISSION += vec3(0.72, 0.34, 0.14) * energy * dust * (0.45 + 0.85 * grain * tone) * pressure.y;
+		markings += vec3(0.72, 0.34, 0.14) * energy * dust * (0.45 + 0.85 * grain * tone) * pressure.y;
 		// Radial ground-bounce fill near the slamming cutters.
 		float slam_fill = (1.0 - smoothstep(5.5, 19.0, radius)) * smoothstep(0.45, 1.0, pressure.y);
-		EMISSION += vec3(1.0, 0.48, 0.12) * energy * slam_fill * (0.28 + 0.65 * bevel);
+		markings += vec3(1.0, 0.48, 0.12) * energy * slam_fill * (0.28 + 0.65 * bevel);
 	}
 	if (pressure.z > 0.0) {
 		float fault = abs(sin(9.0 * angle + 0.34 * radius + tone * 2.0 + grain * 0.45)) * radius / 9.0;
 		float crack = 1.0 - smoothstep(0.04, 0.16 + aa, fault);
 		float spread = 1.0 - smoothstep(pressure.z * 42.0 - 3.0, pressure.z * 42.0 + 2.0, radius);
-		EMISSION += vec3(1.0, 0.12, 0.016) * energy * spread * max(crack * 3.8, seam * 1.6);
+		markings += vec3(1.0, 0.12, 0.016) * energy * spread * max(crack * 3.8, seam * 1.6);
 	}
+	ALBEDO = min(ALBEDO + markings, vec3(1.0));
 }

@@ -94,7 +94,8 @@ void fragment() {
 	vec3 patina = vec3(0.025, 0.054, 0.068) * (0.46 + tone * 0.42 + grain * 0.32 + rib_bevel * 0.45);
 	patina *= (1.0 - max(rib_seam * 0.88, horiz_seam * 0.72)) * (1.0 - coping_band);
 	vec3 furnace_col = mix(vec3(0.88, 0.28, 0.07), heat_tint, 0.45);
-	EMISSION = patina * bank_mask + furnace_col * ((0.22 + phase_heat * 0.48 + stroke * 1.05 + stagger_open) * pilot + bounce * (0.55 + 0.45 * grain));
+	vec3 accents = patina * bank_mask + furnace_col * ((0.22 + phase_heat * 0.48 + stroke * 1.05 + stagger_open) * pilot + bounce * (0.55 + 0.45 * grain));
+	ALBEDO = min(ALBEDO + accents, vec3(1.0));
 }
 """
 const ENV_PROPERTIES := ["background_mode", "background_color", "ambient_light_source", "ambient_light_color", "ambient_light_energy", "reflected_light_source", "fog_enabled", "fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter"]
