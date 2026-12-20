@@ -216,7 +216,7 @@ func _check_dash_vane() -> void:
 
 func _forked_lead_damage(parts: Array, count: int) -> float:
 	_set_parts(parts)
-	_combat._patterns[Weapons.FORKED_LEAD].count = count
+	_combat.pattern_of(Weapons.FORKED_LEAD).count = count
 	_combat.bolts.clear()
 	_combat._fire(Weapons.FORKED_LEAD)
 	if parts.is_empty():
@@ -243,7 +243,7 @@ func _check_loose_trigger() -> void:
 
 	# Live check with Rivet active-reload skilled window.
 	var weapon: String = _combat.active_weapon()
-	var pat: Resource = _combat._patterns[weapon]
+	var pat: Resource = _combat.pattern_of(weapon)
 	var orig_w: Vector2 = pat.window_s
 	var orig_span: float = orig_w.y - orig_w.x
 	_t.check("rivet_has_window", orig_span > 0.0, "orig_w=%s" % orig_w)
@@ -346,7 +346,7 @@ func _check_reset_hygiene() -> void:
 	_set_parts(["long_spool", "loose_trigger", "dash_vane", "boost_coil"])
 	_game.ctx.events.grapple_released.emit()
 	_game.ctx.events.dashed.emit(Vector3.RIGHT)
-	_combat._step_cadence_micro(_combat.active_weapon(), _combat._patterns[_combat.active_weapon()],
+	_combat._step_cadence_micro(_combat.active_weapon(), _combat.pattern_of(_combat.active_weapon()),
 		[{"kind": WeaponDriver.SHOT_BEAT_3}])
 	_combat._start_attempt()
 	_t.check("reset_clears_surge", is_equal_approx(_combat.air_steer_surge_left(), 0.0), "surge=0")

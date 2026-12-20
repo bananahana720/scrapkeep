@@ -2371,7 +2371,9 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		effects.ring(muzzle, 1.5, Palette.VERDIGRIS)
 	if source == "weapon":
 		if _has_micro_mutation("loose_trigger") and p.window_s == Vector2.ZERO:
-			damage *= (float(spark_count) * 1.2) / float(spark_count + 1)
+			var prev_bolts := clampi(int(p.count) + spark_count - 1, 1, Pattern.MAX_VOLLEY)
+			var next_bolts := clampi(int(p.count) + spark_count, 1, Pattern.MAX_VOLLEY)
+			damage *= (float(prev_bolts) * 1.2) / float(next_bolts)
 			spark_count += 1
 			_note_micro("loose_trigger", {"weapon": weapon, "sparks": spark_count})
 		if _has_micro_mutation("long_barrel") or _has_micro_mutation("horizon_optic"):
