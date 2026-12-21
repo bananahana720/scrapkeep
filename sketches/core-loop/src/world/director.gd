@@ -64,6 +64,7 @@ const NEVER_HOLDS := ["warden"]
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
 const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
+const EXIT_INTERVAL := 0.22
 const AHEAD_SHARE := 0.6
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
@@ -391,8 +392,13 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	for a in arrivals.duplicate():
 		if a["left"] <= 0.0:
 			arrivals.erase(a)
-			if (a["at"] as Vector2).distance_to(ball) >= MIN_GAP and not _kind_stopped(a["kind"]):
-				var spawn := {"kind": a["kind"], "at": a["at"]}
+			if a.has("home") and not home_live(a.home):
+				continue
+			var at: Vector2 = a.get("exit", a.at)
+			if at.distance_to(ball) >= MIN_GAP and not _kind_stopped(a["kind"]):
+				var spawn := {"kind": a["kind"], "at": at}
+				if a.has("forward"):
+					spawn.forward = a.forward
 				if a.has("affix"):
 					spawn["affix"] = a["affix"]
 				spawn["pack"] = int(a.get("pack", -1))
@@ -957,6 +963,22 @@ static func off_ground(graph, node: int, grind: Dictionary) -> bool:
 	return "line" in graph.flag_names(node) or grind.has(graph.node_row(node))
 
 
+# Keep the planned site slots for formation selection. The warning and delivery
+# share the physical exit, even when the player moves during the countdown.
+func warn_home_crews() -> Dictionary:
+	var waves := {}
+	for a in arrivals:
+		if not a.has("home") or a.has("exit") or not _home_doors.has(a.home):
+			continue
+		var door: Dictionary = _home_doors[a.home]
+		var slot := int(waves.get(a.home, 0))
+		a.exit = door.at
+		a.forward = door.dir
+		a.left += slot * EXIT_INTERVAL
+		waves[a.home] = slot + 1
+	return waves
+
+
 func set_home_doors(doors: Dictionary) -> void:
 	_home_doors = doors.duplicate(true)
 
@@ -1035,7 +1057,7 @@ func live_homes() -> Array:
 	var out := []
 	var smoke_map: Dictionary = get_meta("home_smoke", {})
 	for home in homes:
-		if home_live(home.id):
+		if not home.broken and not home.dormant:
 			var post := home_post(home)
 			out.append({"id": home.id, "at": post["at"], "yaw_deg": post["yaw_deg"],
 				"has_post": post["has_post"], "enemy": home.enemy, "site": home.site,
@@ -1052,9 +1074,10 @@ func break_home(id: String) -> bool:
 		_home_timers.erase(id)
 		if home.stops_kind:
 			_stopped_kinds[home.enemy] = true
-			for arrival in arrivals.duplicate():
-				if _kind_stopped(arrival.kind):
-					arrivals.erase(arrival)
+		for i in range(arrivals.size() - 1, -1, -1):
+			var arrival := arrivals[i]
+			if arrival.get("home", "") == id or _kind_stopped(arrival.kind):
+				arrivals.remove_at(i)
 		return true
 	return false
 
@@ -1158,8 +1181,10 @@ func _ahead(at: Vector2, ball: Vector2) -> bool:
 func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for home in homes:
-		if home_live(home.id) and not _stopped_kinds.has(home.enemy) and _ahead(_home_at(home), ball) \
-				and facing(heading, _home_at(home) - ball, HOME_CONE):
+		if home.broken or home.dormant or _stopped_kinds.has(home.enemy):
+			continue
+		var at := _home_at(home)
+		if _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
 			out.append(home)
 	return out
 

@@ -484,12 +484,6 @@ func host_home_body(home_id: String) -> bool:
 		ParkTerrain.draw_regions,
 		{
 			"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
-			"on_bounce": func(_id: String, _at: Vector3, normal: Vector3, pre_speed: float) -> void:
-				if ctx != null and ctx.player != null and ctx.player.has_method("bounce_off"):
-					ctx.player.bounce_off(normal, pre_speed),
-			"on_pass": func(_id: String, _at: Vector3, keep_speed: float) -> void:
-				if ctx != null and ctx.player != null and ctx.player.has_method("keep_speed_floor"):
-					ctx.player.keep_speed_floor(keep_speed),
 		})
 	return bool(pieces.add_piece(row))
 
@@ -755,7 +749,7 @@ func _physics_process(delta: float) -> void:
 	var velocity: Vector3 = player.state.velocity
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
-		dest.on_ball(ball, velocity, ctx.run.heft_class(), delta)
+		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
@@ -1030,32 +1024,27 @@ func director_alive() -> int:
 	return maxi(0, get_tree().get_nodes_in_group("enemy").size() - activities.standing())
 
 
-func _dismiss_left_packs() -> void:
-	var at: Vector3 = ctx.player.ball_position()
-	var ball := Vector2(at.x, at.z)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not enemy is Node3D or not enemy.has_meta("pack_seq") or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew"):
-			continue
-		if enemy.has_method("is_dead") and enemy.is_dead():
-			continue
-		if Director.leaves(Vector2(enemy.global_position.x, enemy.global_position.z), ball):
-			_untrack_home_enemy(enemy)
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
-			enemy.queue_free()
-
-
-func director_held() -> int:
-	var at: Vector3 = ctx.player.ball_position()
+func director_held(dismiss_left := false) -> int:
+	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
 	var held := 0
 	var total := 0
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not enemy is Node3D or activities.keeps(enemy):
+		if not enemy is Node3D:
+			continue
+		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
+		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
+				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
+			_untrack_home_enemy(enemy)
+			enemy.remove_from_group("enemy")
+			enemy.remove_from_group("enemy_shot")
+			enemy.queue_free()
+			continue
+		if activities.keeps(enemy):
 			continue
 		total += 1
 		var kind = enemy.get("kind")
-		if Director.holds(String(kind) if kind != null else "", Vector2(enemy.global_position.x, enemy.global_position.z), ball):
+		if Director.holds(String(kind) if kind != null else "", spot, ball):
 			held += 1
 	return Director.held_count(held, total, director.total_cap())
 
@@ -1063,14 +1052,18 @@ func director_held() -> int:
 # A double shift adds a second hull beside each post except the perched
 # dispatcher. Feed the same sites to the warning and the actual spawn.
 static func arrival_sites(wave: Array, double_shift: bool) -> Array:
-	if not double_shift or wave.is_empty():
+	if wave.is_empty():
 		return wave
 	var sites := []
 	for member: Dictionary in wave:
-		sites.append(member)
-		if Director.KIND_NAMES[member.kind] != "dispatcher":
-			var twin := member.duplicate()
-			twin.at += Vector2(2.6, 0.0)
+		var site := member
+		if member.has("exit"):
+			site = member.duplicate()
+			site.at = member.exit
+		sites.append(site)
+		if double_shift and Director.KIND_NAMES[site.kind] != "dispatcher":
+			var twin := site.duplicate()
+			twin.at += Vector2(-site.forward.y, site.forward.x) * 1.6 if site.has("forward") else Vector2(2.6, 0.0)
 			sites.append(twin)
 	return sites
 
@@ -1084,8 +1077,7 @@ func _step_director(delta: float) -> void:
 		director.build = ctx.spawner.build_read()
 	_director_scan_tick += 1
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
-		_dismiss_left_packs()
-		_director_alive_cached = director_held()
+		_director_alive_cached = director_held(true)
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	var v: Vector3 = ctx.player.state.velocity
@@ -1094,6 +1086,10 @@ func _step_director(delta: float) -> void:
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
+	if not ctx.calm and not director.arrivals.is_empty():
+		var waves: Dictionary = director.warn_home_crews()
+		for id in waves:
+			ctx.destructibles.open_piece_door("camp_" + id, Director.ARRIVAL + Director.EXIT_INTERVAL * waves[id] + 0.8)
 	var warnings: Array = director.arrivals
 	if ctx.calm and not warnings.is_empty():
 		warnings = warnings.filter(func(a: Dictionary): return a.get("requested", false))
@@ -1113,7 +1109,9 @@ func _step_director(delta: float) -> void:
 		var perch := Vector3.INF
 		if kind_name == "dispatcher":
 			perch = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
-		var point: Vector3 = terrain.drop_point(at.x, at.y, 2.4)
+		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
+		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
+			continue
 		var enemy: Node3D
 		if affix != "":
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult, director.world)
@@ -1124,9 +1122,9 @@ func _step_director(delta: float) -> void:
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
-				var dest = ctx.get("destructibles")
-				if dest != null and is_instance_valid(dest) and dest.has_method("open_piece_door"):
-					dest.open_piece_door("camp_" + hid)
+				if spawn.has("forward"):
+					var forward2: Vector2 = spawn.forward
+					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
 			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)

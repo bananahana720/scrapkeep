@@ -78,6 +78,7 @@ func _physics_process(_delta: float) -> bool:
 		0:
 			_test_park_camps("park_dam", ["culvert_chasers", "ledge_lobbers", "powerhouse_trappers", "outlet_brutes"], ["dropship_winches"])
 			_test_planted_faults()
+			_test_door_and_delivery()
 			_test_hit_math_and_ball_physics()
 			_test_point1_contact_break_and_flying_parts()
 			_test_point3_activity_camp_in_park("park_dam", "domes_camp")
@@ -98,11 +99,45 @@ func _physics_process(_delta: float) -> bool:
 			_test_dormant_activation("dropship_trappers")
 			_test_flume_body_specs()
 			_test_surfaces_and_world2_rows()
-			_test_disarm_and_spin_and_fx_pool()
+			_test_misses_and_spin_and_fx_pool()
+			_phase = 2
+			_ticks = 1
+			return false
+		2:
+			_start_ram(14.0, "fast")
+			_phase = 3
+			_ticks = 1
+		3:
+			_check_ram("fast", true)
+			_start_ram(5.0, "weak")
+			_phase = 4
+			_ticks = 1
+		4:
+			_check_ram("weak", false)
 			_game.queue_free()
 			quit(_t.verdict())
 			return true
 	return false
+
+
+# Use the real world tick and Jolt above the terrain so a slope cannot supply a rebound.
+func _start_ram(speed: float, id: String) -> void:
+	var at := Vector3(0, 300, 0)
+	var dest = _game.ctx.destructibles
+	dest.add_piece(EnemyCampBodies.make_piece_row(id, "chaser", at, 0, 60, "ram", 12, false))
+	var gap := speed * 0.06
+	_game.player.reset_to(at + Vector3(0, 2.5, -EnemyCampBodies.size_for("chaser").z * 0.5 - 1.0 - gap), Vector3.BACK * speed)
+
+
+func _check_ram(id: String, fast: bool) -> void:
+	var dest = _game.ctx.destructibles
+	var v: Vector3 = _game.player.state.velocity
+	var hp: float = dest.hp_of(id)
+	var detail := "v=%s hp=%.1f" % [v, hp]
+	if fast:
+		_t.check("live ball rolls through at speed", hp == 0 and v.z > 14 * 0.85, detail)
+	else:
+		_t.check("Jolt rebounds from damaged solid machine", hp > 0 and hp < 60 and v.z < 0 and dest.body_of(id).collision_layer == 1, detail)
 
 
 func _test_park_camps(map_id: String, expected_live: Array, expected_dormant: Array) -> void:
@@ -163,39 +198,110 @@ func _test_hit_math_and_ball_physics() -> void:
 		_t.eq("%s: hits with named %s" % [tag, move], got_named, want_named)
 		_t.eq("%s: hits with non-named %s" % [tag, other_move], got_other, want_ram)
 
-	# Speed retention on break >= 85%, bounce on non-breaking hit.
-	var passed_speed := [0.0]
-	var bounced_info := [Vector3.ZERO, 0.0]
-	var probe := Destructibles.new()
-	probe.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true, "cruise": 14.0})
-	probe.add_piece({
-		"id": "camp_speed_pass", "kind": "enemy_camp", "tier": 2,
-		"at": Vector3(0, 2, 0), "size": Vector3(5, 4, 5), "yaw_deg": 0.0,
-		"hp": 60.0, "break_by": "ram", "scrap_reward": 12,
-		"on_pass": func(_id: String, _at: Vector3, keep: float) -> void: passed_speed[0] = keep,
-	})
-	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
-	probe.on_ball(Vector3(0, 2, -6), Vector3(0, 0, 14.0), 1, dt)
-	probe.on_ball(Vector3(0, 2, -4.5), Vector3(0, 0, 14.0), 1, dt)
-	_t.check("break retains >= 85% speed", passed_speed[0] >= 14.0 * 0.85, "keep=%.2f" % passed_speed[0])
-	probe.on_ball(Vector3(0, 2, -3.5), Vector3(0, 0, 14.0), 1, dt)
-	_t.eq("contact shatter pays authored reward", int(probe.loot()["scrap"]), 12)
+	for hz in [60, 90, 120]:
+		for heft in [1, 5]:
+			_vertical_and_line(hz, heft)
+			for reverse in [false, true]:
+				_sweep_pair(hz, heft, reverse)
+		_corner_miss(hz)
 
-	probe.add_piece({
-		"id": "camp_bounce", "kind": "enemy_camp", "tier": 3,
-		"at": Vector3(30, 2, 0), "size": Vector3(5, 4, 5), "yaw_deg": 0.0,
-		"hp": 90.0, "break_by": "smash", "scrap_reward": 16,
-		"on_bounce": func(_id: String, _at: Vector3, normal: Vector3, pre: float) -> void:
-			bounced_info[0] = normal
-			bounced_info[1] = pre,
-	})
-	probe.on_ball(Vector3(30, 2, -6), Vector3(0, 0, 14.0), 1, dt)
-	probe.on_ball(Vector3(30, 2, -4.5), Vector3(0, 0, 14.0), 1, dt)
-	_t.check("non-breaking hit triggers bounce", bounced_info[1] >= 14.0 and (bounced_info[0] as Vector3).z < -0.5, str(bounced_info))
-	_t.check("non-breaking hit leaves camp intact with ~45 hp", probe.state_of("camp_bounce") == "intact" and absf(probe.hp_of("camp_bounce") - 45.0) < 0.5, "hp=%.2f" % probe.hp_of("camp_bounce"))
-	_t.eq("scrap paid matches authored reward", int(probe.loot()["scrap"]), 12)
-	probe.teardown()
-	probe.queue_free()
+
+func _vertical_and_line(hz: int, heft: int) -> void:
+	var probe := Destructibles.new()
+	probe.build([], {"root": root, "no_visuals": true, "cruise": 14.0})
+	var size := EnemyCampBodies.size_for("chaser")
+	var dt := 1.0 / hz
+	probe.add_piece(EnemyCampBodies.make_piece_row("roof", "chaser", Vector3.ZERO, 0, 60, "ram", 12, false))
+	probe.on_ball(Vector3.UP * (size.y + 1.05), Vector3.DOWN * 14, heft, dt)
+	_t.eq("fall onto roof %d Hz heft %d" % [hz, heft], probe.hp_of("roof"), 0.0)
+	probe.add_piece(EnemyCampBodies.make_piece_row("line", "chaser", Vector3.ZERO, 0, 90, "smash", 12, false))
+	var v := Vector3.BACK * 14.0
+	var edge := Vector3(0, 3, -size.z * 0.5 - 1.05)
+	probe.set_swing_heft_bonus(1)
+	probe.on_taut_swing(edge - v * dt, v, heft, 1, 6.0, dt)
+	probe.on_ball(edge - v * dt, v, heft, dt)
+	_t.eq("line reach alone cannot hit %d Hz heft %d" % [hz, heft], probe.hp_of("line"), 90.0)
+	probe.on_ball(edge, v, heft, dt)
+	_t.eq("taut line smash on contact %d Hz heft %d" % [hz, heft], probe.hp_of("line"), 0.0)
+	probe.free()
+
+
+func _sweep_pair(hz: int, heft: int, reverse: bool) -> void:
+	var probe := Destructibles.new()
+	probe.build([], {"root": root, "no_visuals": true, "cruise": 14.0})
+	var rows := [
+		EnemyCampBodies.make_piece_row("soft", "chaser", Vector3.ZERO, 0.0, 60, "ram", 12, false),
+		EnemyCampBodies.make_piece_row("hard", "chaser", Vector3.BACK * 0.06, 0.0, 140, "damage", 20, false),
+		EnemyCampBodies.make_piece_row("behind", "chaser", Vector3.BACK * 0.08, 0.0, 60, "ram", 12, false),
+	]
+	if reverse:
+		rows.reverse()
+	for row in rows:
+		probe.add_piece(row)
+	var at := Vector3(0, 1, -EnemyCampBodies.size_for("chaser").z * 0.5 - 1.01)
+	var v := Vector3(0, 0, 14)
+	probe.on_ball(at, v, heft, 1.0 / hz)
+	_t.check("contacts stop at first survivor %d Hz heft %d reverse %s" % [hz, heft, reverse],
+		probe.hp_of("soft") == 0 and probe.hp_of("hard") == 95 and probe.hp_of("behind") == 60
+		and probe.body_of("hard").collision_layer == 1 and probe.loot().scrap == 12)
+	probe.free()
+
+
+func _corner_miss(hz: int) -> void:
+	var probe := Destructibles.new()
+	probe.build([], {"root": root, "no_visuals": true, "cruise": 14.0})
+	var turn := Basis(Vector3.UP, deg_to_rad(27.0))
+	probe.add_piece(EnemyCampBodies.make_piece_row("corner", "chaser", Vector3.ZERO, 27.0, 60, "ram", 12, false))
+	var half := EnemyCampBodies.size_for("chaser") * 0.5
+	probe.set_swing_heft_bonus(1)
+	for tick in hz:
+		var local := Vector3(half.x + 1.4, 2, -half.z - 6.0 + 30.0 * tick / hz)
+		probe.on_ball(turn * local, turn * Vector3.BACK * 30, 5, 1.0 / hz)
+	_t.check("corner miss leaves HP, collider and loot untouched at %d Hz" % hz,
+		probe.hp_of("corner") == 60 and probe.body_of("corner").collision_layer == 1 and probe.loot().scrap == 0)
+	probe.free()
+
+
+func _test_door_and_delivery() -> void:
+	var pit := Director.new(1)
+	var def := ParkDefs.of(3)
+	pit.author(def, ParkDefs)
+	pit.use_row(def)
+	pit.paused = true
+	var id := "adit_drill_crews"
+	var crew := {"home": id, "kind": Director.KIND_NAMES.find("drill_crew"), "at": pit.home_row(id).at, "left": 0.01}
+	pit.arrivals.append(crew)
+	_t.check("dead home cancels pending crew by id", pit.break_home(id) and pit.arrivals.is_empty())
+	pit.arrivals.append(crew)
+	_t.check("delivery rejects stale crew", pit.advance(0.02, 0).is_empty())
+
+	var w = _game.world
+	var d = w.director
+	var dest = _game.ctx.destructibles
+	var saved: bool = d.paused
+	d.paused = true
+	_game.ctx.calm = false
+	id = "culvert_chasers"
+	var home: Dictionary = d.home_row(id)
+	var mouth := EnemyCampBodies.door_world("chaser", Vector3(home.at.x, 0, home.at.y), home.yaw_deg)
+	var count: int = w.home_alive_count(id)
+	d.arrivals.append({"home": id, "kind": Director.KIND_NAMES.find("chaser"), "at": home.at, "left": Director.ARRIVAL})
+	w.step_director_for_tests(0.01)
+	dest.step_fx(0.35)
+	_t.check("door fully opens before crew", dest.door_angle_of("camp_" + id) > 1.5 and w.home_alive_count(id) == count)
+	w.step_director_for_tests(1.0)
+	var emerged := false
+	var spawned: Node3D
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy.get_meta("home_id", "") == id:
+			var pos: Vector3 = enemy.global_position
+			emerged = Vector2(pos.x - mouth.x, pos.z - mouth.z).length() < 0.1 and enemy.is_rallying()
+			spawned = enemy
+	_t.check("crew walks from the open mouth", emerged and w.home_alive_count(id) == count + 1)
+	if is_instance_valid(spawned):
+		spawned.take_damage(100000.0)
+	d.paused = saved
+	_game.ctx.calm = true
 
 
 func _count_hits_to_break(break_by: String, hp: float, scrap: int, hit_move: String) -> int:
@@ -459,7 +565,7 @@ func _test_surfaces_and_world2_rows() -> void:
 			"got=%s world=%s" % [str(got), str(sp.get("world"))])
 
 
-func _test_disarm_and_spin_and_fx_pool() -> void:
+func _test_misses_and_spin_and_fx_pool() -> void:
 	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
 	var probe := Destructibles.new()
 	probe.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
@@ -467,35 +573,13 @@ func _test_disarm_and_spin_and_fx_pool() -> void:
 	_t.check("camp FX pools prewarmed during build()", probe.camp_fx_prewarmed())
 	_t.check("break dust mesh is quad ArrayMesh (no SphereMesh/BoxMesh)", probe.dust_mesh_is_quad())
 
-	# Disarm when ball turns away after arming (must NOT explode behind deflected ball).
-	probe.add_piece(EnemyCampBodies.make_piece_row("camp_turnaway", "mag_trapper", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
-	var sz := EnemyCampBodies.size_for("mag_trapper")
-	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 5.0), Vector3(0, 0, 14.0), 1, dt)
-	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 3.0), Vector3(0, 0, 14.0), 1, dt)
-	_t.check("turnaway test armed camp", probe.is_armed("camp_turnaway"))
-	# Ball bounces backward away from camp.
-	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 8.5), Vector3(0, 0, -14.0), 1, dt)
-	_t.check("deflected ball disarms camp (stays intact, solid, lamp lit)",
-		not probe.is_armed("camp_turnaway")
-		and probe.state_of("camp_turnaway") == "intact"
-		and probe.body_of("camp_turnaway").collision_layer != 0
-		and probe.lamp_lit_of("camp_turnaway")
-		and probe.disarm_count() >= 1,
-		"armed=%s state=%s disarms=%d" % [str(probe.is_armed("camp_turnaway")), probe.state_of("camp_turnaway"), probe.disarm_count()])
-
-	# Disarm on timeout expiry (0.5 s) without touching.
-	probe.add_piece(EnemyCampBodies.make_piece_row("camp_timeout", "chaser", Vector3(40, 0, 0), 0.0, 60.0, "ram", 12, true))
-	probe.on_ball(Vector3(40, 2, -7.0), Vector3(0, 0, 14.0), 1, dt)
-	probe.on_ball(Vector3(40, 2, -5.5), Vector3(0, 0, 14.0), 1, dt)
-	_t.check("timeout test armed camp", probe.is_armed("camp_timeout"))
-	for _i in 10:
-		probe.step_fx(0.08)
-	_t.check("timeout disarms camp instead of exploding behind ball",
-		not probe.is_armed("camp_timeout")
-		and probe.state_of("camp_timeout") == "intact"
-		and probe.body_of("camp_timeout").collision_layer != 0
-		and probe.lamp_lit_of("camp_timeout")
-		and probe.disarm_count() >= 2)
+	probe.add_piece(EnemyCampBodies.make_piece_row("turn", "mag_trapper", Vector3.ZERO, 0, 60, "ram", 12, true))
+	var start := Vector3(0, 2, -EnemyCampBodies.size_for("mag_trapper").z * 0.5 - 3.0)
+	for v in [Vector3.BACK * 14, Vector3.ZERO, Vector3.FORWARD * 14]:
+		probe.on_ball(start, v, 1, dt)
+		probe.step_fx(0.51)
+		_t.check("turning away or waiting leaves a solid undamaged machine",
+			probe.body_of("turn").collision_layer == 1 and probe.hp_of("turn") == 60 and probe.lamp_lit_of("turn"))
 
 	# Spin node rotates while live and runs down to 0 over 2.0 s when stopped.
 	var spin_row := {
@@ -536,7 +620,7 @@ func _clear_test_overrides(node: Node) -> void:
 
 func _test_point1_contact_break_and_flying_parts() -> void:
 	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
-	# Check contact gap <= 1 drawn frame (60 Hz) at 15, 30, and 50 m/s, plus armed early collider clear.
+	# Check contact gap <= 1 drawn frame (60 Hz) at 15, 30, and 50 m/s, with no early collider clear.
 	for spd in [15.0, 30.0, 50.0]:
 		var max_frame_m: float = spd / 60.0 + 0.05
 		var probe := Destructibles.new()
@@ -547,20 +631,16 @@ func _test_point1_contact_break_and_flying_parts() -> void:
 		var size := EnemyCampBodies.size_for("chaser")
 		var front_z := -size.z * 0.5
 		var z := front_z - 7.0
-		var armed_seen := false
-		var body_cleared_while_armed := false
+		var solid := true
 		for _step in 240:
 			z += spd * dt
 			probe.on_ball(Vector3(0.0, 2.0, z), Vector3(0.0, 0.0, spd), 1, dt)
-			if probe.is_armed("camp_spd_%d" % int(spd)):
-				armed_seen = true
-				var b := probe.body_of("camp_spd_%d" % int(spd))
-				body_cleared_while_armed = b != null and b.collision_layer == 0
-			if probe.state_of("camp_spd_%d" % int(spd)) == "shattered":
+			if probe.state_of(row.id) == "shattered":
 				break
-		var gap := probe.break_surface_gap("camp_spd_%d" % int(spd))
-		_t.check("P1 @%.0fm/s: armed clears collider before visual break" % spd,
-			armed_seen and body_cleared_while_armed, "armed=%s cleared=%s" % [str(armed_seen), str(body_cleared_while_armed)])
+			solid = solid and probe.body_of(row.id).collision_layer == 1 and probe.hp_of(row.id) == 60
+		var gap := probe.break_surface_gap(row.id)
+		_t.check("solid until contact at %.0f m/s" % spd, solid and probe.body_of(row.id).collision_layer == 0)
+		_t.eq("ten independent dust cards", probe.live_dust_clouds(), 10)
 		_t.check("P1 @%.0fm/s: visual break gap <= 1 drawn frame (%.2fm)" % [spd, max_frame_m],
 			gap <= max_frame_m, "gap=%.3fm" % gap)
 		_t.check("P1 @%.0fm/s: flying machine parts, dust, and sparks spawned" % spd,
@@ -568,10 +648,14 @@ func _test_point1_contact_break_and_flying_parts() -> void:
 			"debris=%d dust=%d spray=%d" % [probe.live_camp_debris(), probe.live_dust_clouds(), probe.spray_calls()])
 		_t.check("P1 @%.0fm/s: debris stays within budget" % spd,
 			probe.live_camp_debris() <= Destructibles.CAMP_DEBRIS_CAP and probe.live_camp_debris() <= Destructibles.SHARD_POOL)
+		probe.add_piece(EnemyCampBodies.make_piece_row("next", "chaser", Vector3.RIGHT * 12, 0, 60, "ram", 12, true))
+		probe.hit_piece("next", "ram", 90, Vector3.RIGHT * 12, Vector3.BACK, spd)
+		_t.eq("second hit fills spare cards only", probe.live_dust_clouds(), Destructibles.CAMP_DUST_POOL)
 		# Step past debris lifetime and verify everything clears cleanly.
 		for _k in 30:
 			probe.set_process(false)
 			probe.step_fx(0.12)
+		_t.eq("dust cards return to idle", probe.live_dust_clouds(), 0)
 		_t.eq("P1 @%.0fm/s: camp debris cleared after settle" % spd, probe.live_camp_debris(), 0)
 		probe.teardown()
 		probe.queue_free()
@@ -594,7 +678,7 @@ func _test_point1_contact_break_and_flying_parts() -> void:
 	p_bad.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
 	p_bad.add_piece(EnemyCampBodies.make_piece_row("camp_bad_gap", "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
 	p_bad.on_ball(Vector3(0, 2, -9.0), Vector3(0, 0, 15.0), 1, dt)
-	var bad_res := p_bad.hit_piece("camp_bad_gap", "ram", 90.0, Vector3(0, 2, -3.8), Vector3.BACK, 15.0, false, "ram", false)
+	var bad_res := p_bad.hit_piece("camp_bad_gap", "ram", 90.0, Vector3(0, 2, -3.8), Vector3.BACK, 15.0, false, "ram")
 	_t.check("P1 planted fault: early shatter at reach exceeds 1-frame gap",
 		bool(bad_res["broken"]) and p_bad.break_surface_gap("camp_bad_gap") > (15.0 / 60.0 + 0.05),
 		"gap=%.2f" % p_bad.break_surface_gap("camp_bad_gap"))
@@ -642,10 +726,13 @@ func _test_point3_activity_camp_in_park(map_id: String, row_id: String) -> void:
 	camp_site.pack.clear()
 	_game.world.activities.step_camp_watch(camp_site, camp_site.global_position)
 	_t.check("P3 %s: camp does NOT finish while machine is intact" % map_id, not camp_site.done)
+	camp_site.started = false
 	# Now smash the machine -> activity completes and leaves live_camp_sites.
 	dest.hit_piece(pid, "ram", 200.0, camp_site.global_position, Vector3.FORWARD, 18.0, false, "ram")
 	_game.world.activities.step_camp_watch(camp_site, camp_site.global_position)
 	_t.check("P3 %s: camp finishes once machine is broken and pack dead" % map_id, camp_site.done)
+	_game.world.activities.step_camp_watch(camp_site, camp_site.global_position)
+	_t.check("broken outpost never spawns a pack", camp_site.pack.is_empty())
 	_t.check("P3 %s: cleared camp leaves live_camp_sites" % map_id,
 		not _game.world.activities.live_camp_sites().any(func(c: Dictionary) -> bool: return String(c["id"]) == row_id))
 	# Planted fault: an enemy_camp missing camp_piece_id fails unified guard.

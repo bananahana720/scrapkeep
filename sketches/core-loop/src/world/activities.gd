@@ -49,6 +49,8 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 signal sluice_opened(row_id: String)
 signal sluice_closed(row_id: String)
 
+const OUTPOST_WARNING := 0.75
+const OUTPOST_CLEARANCE := 3.0
 const PAY_RARITIES := ["common", "rare"]
 const PAY_SCRAP := 180
 const POCKET_KIT := "res://assets/models/world_one/pocket_kit.glb"
@@ -313,6 +315,9 @@ class Site extends Node3D:
 	var surge_live := false
 	var camp_piece_id := ""
 	var camp_broken := false
+	var warning_left := -1.0
+	var crew_exits: Array[Vector3] = []
+	var crew_forward := Vector3.ZERO
 	var camp_enemy_kind := ""
 	var surge_wait := 0.0
 	var surge_shown := -1.0
@@ -540,8 +545,7 @@ func _enter_stage(retry: bool) -> void:
 		else:
 			_arm(site)
 			last_entry_adopted += 1
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 	if not ahead.is_empty():
 		_uncover(ahead)
 	if _graph_map != "":
@@ -550,7 +554,11 @@ func _enter_stage(retry: bool) -> void:
 	_pending_stage = true
 
 
-func _attach_site_runoff(site: Site, entry: Dictionary) -> void:
+# Prebuilding a site during flight must not register a body in the outgoing park.
+func _attach_stage_site(site: Site, entry: Dictionary) -> void:
+	sites.append(site)
+	if site.id == "enemy_camp":
+		_host_camp_machine(site)
 	if entry.spec.get("runoff", false):
 		var runoff := MonsoonRunoff.new()
 		site.add_child(runoff)
@@ -594,8 +602,7 @@ func finish_build() -> void:
 	while not _pending_entries.is_empty():
 		var entry: Dictionary = _pending_entries.pop_front()
 		var site := _build_entry(entry, stage_modifier)
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 		if site.id == "hauler_bounty":
 			_pending_bounties.append(site)
 	while not _pending_wards.is_empty():
@@ -624,8 +631,7 @@ func _process(_delta: float) -> void:
 	while not _pending_entries.is_empty():
 		var entry: Dictionary = _pending_entries.pop_front()
 		var site := _build_entry(entry, stage_modifier)
-		_attach_site_runoff(site, entry)
-		sites.append(site)
+		_attach_stage_site(site, entry)
 		if site.id == "hauler_bounty":
 			_pending_bounties.append(site)
 		if Time.get_ticks_usec() >= deadline:
@@ -1110,8 +1116,6 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			_build_cache(s)
 	if not s.interior.is_empty():
 		_build_interior(s)
-	if id == "enemy_camp":
-		_host_camp_machine(s)
 	if s.rule.finishes == "trade":
 		_build_trade(s)
 	if s.rule.pay.has("reward_kind"):
@@ -1628,7 +1632,7 @@ func _physics_process(delta: float) -> void:
 				"surge":
 					_watch_surge(s, delta, ball)
 				"pack_dead":
-					_watch_ambush(s, ball)
+					_watch_ambush(s, ball, delta)
 				"brute_dead":
 					if is_instance_valid(s.brute) and s.bounty_active != s.brute.bounty_woken:
 						s.bounty_active = s.brute.bounty_woken
@@ -2052,8 +2056,8 @@ func rebuild_stage_sites(retry := false) -> void:
 	_enter_stage(retry)
 
 
-func step_camp_watch(s: Site, ball: Vector3) -> void:
-	_watch_ambush(s, ball)
+func step_camp_watch(s: Site, ball: Vector3, delta := 1.0 / 60.0) -> void:
+	_watch_ambush(s, ball, delta)
 
 
 func _camp_destructibles():
@@ -2080,19 +2084,20 @@ func _host_camp_machine(s: Site) -> void:
 	s.camp_piece_id = piece_id
 	s.camp_enemy_kind = enemy_kind
 	s.camp_broken = false
+	var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
+	var mouth := EnemyCampBodies.door_world(enemy_kind, s.global_position, yaw_deg)
+	s.crew_forward = EnemyCampBodies.door_forward(enemy_kind, yaw_deg)
+	var side := s.crew_forward.cross(Vector3.UP)
+	s.crew_exits.clear()
+	for i in kinds.size():
+		var slot := mouth + side * (float(i) - (kinds.size() - 1) * 0.5) * 1.6
+		s.crew_exits.append(ctx.terrain.drop_point(slot.x, slot.z, 1.0))
 	if pieces.has_piece(piece_id):
 		return
-	var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
 	var row := EnemyCampBodies.make_piece_row(
 		piece_id, enemy_kind, s.global_position, yaw_deg, 60.0, "ram", 0, ParkTerrain.draw_regions,
 		{
 			"on_break": func(_id: String, at: Vector3) -> void: _on_activity_camp_broken(s, at),
-			"on_bounce": func(_id: String, _at: Vector3, normal: Vector3, pre_speed: float) -> void:
-				if ctx != null and ctx.player != null and ctx.player.has_method("bounce_off"):
-					ctx.player.bounce_off(normal, pre_speed),
-			"on_pass": func(_id: String, _at: Vector3, keep_speed: float) -> void:
-				if ctx != null and ctx.player != null and ctx.player.has_method("keep_speed_floor"):
-					ctx.player.keep_speed_floor(keep_speed),
 		})
 	pieces.add_piece(row)
 
@@ -2135,27 +2140,64 @@ func _is_camp_machine_broken(s: Site) -> bool:
 	return String(pieces.state_of(s.camp_piece_id)) == "shattered"
 
 
-func _watch_ambush(s: Site, ball: Vector3) -> void:
+func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
+	if s.done:
+		return
 	var machine_dead := _is_camp_machine_broken(s)
+	if s.id == "enemy_camp" and machine_dead:
+		if _alive(s.pack) == 0:
+			_finish(s, s.global_position)
+		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn():
 			return
-		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
-			return
-		_spawn_pack(s)
-		if s.started:
+		if s.warning_left < 0.0:
+			if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+				return
 			if s.id == "enemy_camp":
-				var pieces = ctx.get("destructibles") if ctx != null else null
-				if pieces != null and is_instance_valid(pieces) and pieces.has_method("open_piece_door") and s.camp_piece_id != "":
-					pieces.open_piece_door(s.camp_piece_id)
-				if machine_dead:
-					_knockdown_pack(s, s.global_position)
-			_activity_music(s.id, "telegraph")
+				if not _mouth_clear(s, ball):
+					return
+				_camp_destructibles().open_piece_door(s.camp_piece_id)
+				s.warning_left = OUTPOST_WARNING
+				_activity_music(s.id, "telegraph")
+				return
+			_spawn_pack(s)
+			if s.started:
+				_activity_music(s.id, "telegraph")
+		else:
+			s.warning_left -= delta
+			if s.warning_left <= 0.0:
+				s.warning_left = -1.0
+				if _mouth_clear(s, ball):
+					_release_crew(s)
 		return
 	if _alive(s.pack) == 0 and machine_dead:
 		if s.id == "ambush_altar":
 			ctx.events.ambush_ended.emit(s.id, true, s.global_position)
 		_finish(s, s.global_position)
+
+
+# A player may roll into any of the final slots during the warning.
+func _mouth_clear(s: Site, ball: Vector3) -> bool:
+	for point in s.crew_exits:
+		if _planar(point, ball) < OUTPOST_CLEARANCE:
+			return false
+	return true
+
+
+func _release_crew(s: Site) -> void:
+	var kinds: Array = s.rule.pack
+	for i in kinds.size():
+		var enemy = ctx.spawner.spawn_enemy(kinds[i], s.crew_exits[i])
+		if enemy != null:
+			_track_attacker(s.pack, enemy)
+			enemy.rally_to(s.crew_exits[i] + s.crew_forward * 4.0, 0.65)
+	s.started = not s.pack.is_empty()
+	if s.started:
+		if not s.interior.is_empty():
+			_begin_hazards(s, 1)
+		if s.fog != null:
+			s.fog.begin(1)
 
 
 func _spawn_pack(s: Site) -> void:

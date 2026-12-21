@@ -403,8 +403,6 @@ static func make_piece_row(piece_id: String, enemy_kind: String, ground_pos: Vec
 		"remains": remains,
 		"fly_parts": fly_parts_for(enemy_kind),
 		"on_break": callbacks.get("on_break", Callable()),
-		"on_bounce": callbacks.get("on_bounce", Callable()),
-		"on_pass": callbacks.get("on_pass", Callable()),
 		"on_hit_fx": func(id: String, hp_ratio: float, at: Vector3) -> void:
 			if visual != null and is_instance_valid(visual):
 				apply_damage_look(visual, hp_ratio)

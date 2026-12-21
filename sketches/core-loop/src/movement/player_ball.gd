@@ -365,34 +365,6 @@ func set_velocity_now(velocity: Vector3, cause := "launched") -> void:
 	_rigid.set_velocity_now(velocity)
 
 
-func bounce_off(normal: Vector3, pre_speed: float) -> void:
-	var n := Vector3(normal.x, 0.0, normal.z)
-	if n.length_squared() < 0.0001:
-		n = Vector3.BACK
-	n = n.normalized()
-	var v := state.velocity
-	var flat := Vector3(v.x, 0.0, v.z)
-	var into := flat.dot(n)
-	var tangent := flat - n * into
-	var out_speed := maxf(absf(into) * 0.72, maxf(pre_speed * 0.55, 8.0))
-	var out_flat := tangent + n * out_speed
-	var min_total := maxf(pre_speed * 0.62, 8.0)
-	if out_flat.length() < min_total and out_flat.length_squared() > 0.0001:
-		out_flat = out_flat.normalized() * min_total
-	_rigid.set_velocity_now(Vector3(out_flat.x, maxf(v.y, 2.5), out_flat.z))
-
-
-func keep_speed_floor(min_flat_speed: float) -> void:
-	if min_flat_speed <= 0.0:
-		return
-	var v := state.velocity
-	var flat := Vector3(v.x, 0.0, v.z)
-	var mag := flat.length()
-	if mag < min_flat_speed and mag > 0.01:
-		var scaled := flat / mag * min_flat_speed
-		_rigid.set_velocity_now(Vector3(scaled.x, v.y, scaled.z))
-
-
 func _keep_spin() -> void:
 	var tick := Engine.get_physics_frames()
 	if state.grounded:
