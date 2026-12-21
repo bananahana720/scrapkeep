@@ -3,11 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import {
-  applyPromiseBaseline,
-  checkPromises,
-  runPromiseCheck,
-} from "./promise-check.mjs";
+import { applyPromiseBaseline, checkPromises, runPromiseCheck } from "./promise-check.mjs";
 
 function makeTempSketch(files) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "promise-check-"));
@@ -80,14 +76,17 @@ test("planted fault: a key whose name is read on a different table still fails",
       weather_rows: [{ id: "clear_day", kind: "clear", sky: "clear", charge: 10 }],
     }),
     "src/world/events/weather.gd":
-      "extends RefCounted\nfunc _ready():\n\tvar _w := \"weather_rows\"\n\tprint(look({\"sky\":\"clear\"}))\nfunc look(row):\n\treturn row.sky\n",
+      'extends RefCounted\nfunc _ready():\n\tvar _w := "weather_rows"\n\tprint(look({"sky":"clear"}))\nfunc look(row):\n\treturn row.sky\n',
     "src/world/contraptions.gd":
-      "extends Node\nfunc _ready():\n\tvar _c := \"contraption_rows\"\n\tprint(step_pad({\"charge\": 5}))\nfunc step_pad(spec):\n\treturn spec.charge\n",
+      'extends Node\nfunc _ready():\n\tvar _c := "contraption_rows"\n\tprint(step_pad({"charge": 5}))\nfunc step_pad(spec):\n\treturn spec.charge\n',
   });
   try {
     const res = checkPromises(dir);
     const hit = res.findings.find((f) => f.id === "park:weather_rows[].charge");
-    assert.ok(hit, `expected weather_rows[].charge to fail despite contraptions.gd reading charge, got: ${JSON.stringify(res.findings)}`);
+    assert.ok(
+      hit,
+      `expected weather_rows[].charge to fail despite contraptions.gd reading charge, got: ${JSON.stringify(res.findings)}`,
+    );
     assert.equal(hit.kind, "unread-key");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -102,7 +101,7 @@ test("planted fault: a new key nobody reads fails as unread-key", () => {
     "src/world/events/weather.gd":
       "extends RefCounted\nfunc _ready():\n\tpass\nfunc look(row):\n\treturn row.sky\nfunc entry():\n\treturn look({})\n",
     "src/game.gd":
-      "extends Node\nconst W = preload(\"res://src/world/events/weather.gd\")\nfunc _ready():\n\tW.new().entry()\n",
+      'extends Node\nconst W = preload("res://src/world/events/weather.gd")\nfunc _ready():\n\tW.new().entry()\n',
   });
   try {
     const res = checkPromises(dir);
@@ -120,14 +119,14 @@ test("planted fault: removing a real key's only reader fails as unread-key", () 
       weather_rows: [{ id: "clear_day", kind: "clear", sky: "clear" }],
     }),
     "src/world/events/weather.gd":
-      "extends RefCounted\nfunc _ready():\n\tvar _w := \"weather_rows\"\n\tprint(look({\"sky\": \"clear\"}))\nfunc look(row):\n\treturn row[\"sky\"]\n",
+      'extends RefCounted\nfunc _ready():\n\tvar _w := "weather_rows"\n\tprint(look({"sky": "clear"}))\nfunc look(row):\n\treturn row["sky"]\n',
   });
   const withoutReader = makeTempSketch({
     "src/world/park/park_demo.json": basePark({
       weather_rows: [{ id: "clear_day", kind: "clear", sky: "clear" }],
     }),
     "src/world/events/weather.gd":
-      "extends RefCounted\nfunc _ready():\n\tvar _w := \"weather_rows\"\n\tprint(look({}))\nfunc look(_row):\n\treturn \"fixed\"\n",
+      'extends RefCounted\nfunc _ready():\n\tvar _w := "weather_rows"\n\tprint(look({}))\nfunc look(_row):\n\treturn "fixed"\n',
   });
   try {
     const before = checkPromises(withReader);
@@ -138,7 +137,10 @@ test("planted fault: removing a real key's only reader fails as unread-key", () 
     );
     const after = checkPromises(withoutReader);
     const hit = after.findings.find((f) => f.id === "park:weather_rows[].sky");
-    assert.ok(hit, `sky should fail once its reader is removed, got: ${JSON.stringify(after.findings)}`);
+    assert.ok(
+      hit,
+      `sky should fail once its reader is removed, got: ${JSON.stringify(after.findings)}`,
+    );
     assert.equal(hit.kind, "unread-key");
   } finally {
     rmSync(withReader, { recursive: true, force: true });
@@ -161,7 +163,7 @@ test("planted fault: a valve with vent: null and no cache fails as no-payoff", (
       ],
     }),
     "src/world/contraptions.gd":
-      "extends Node\nfunc _ready():\n\tvar _c := \"contraption_rows\"\n\tprint(_c)\n",
+      'extends Node\nfunc _ready():\n\tvar _c := "contraption_rows"\n\tprint(_c)\n',
   });
   try {
     const res = checkPromises(dir);
@@ -179,7 +181,7 @@ test("planted fault: a reader inside a function nobody calls fails as dead-func"
       weather_rows: [{ id: "clear_day", kind: "clear", ghost_gust: 12 }],
     }),
     "src/world/events/weather.gd":
-      "extends RefCounted\nfunc _ready():\n\tvar _w := \"weather_rows\"\n\tprint(_w)\nfunc never_called_reader(row):\n\treturn row[\"ghost_gust\"]\n",
+      'extends RefCounted\nfunc _ready():\n\tvar _w := "weather_rows"\n\tprint(_w)\nfunc never_called_reader(row):\n\treturn row["ghost_gust"]\n',
   });
   try {
     const res = checkPromises(dir);
@@ -192,9 +194,17 @@ test("planted fault: a reader inside a function nobody calls fails as dead-func"
 });
 
 test("baseline ratchet fails when a baselined promise comes alive", () => {
-  const applied = applyPromiseBaseline([], [
-    { id: "park:weather_rows[].handling", kind: "unread-key", path: "park_*.json", key: "weather_rows[].handling" },
-  ]);
+  const applied = applyPromiseBaseline(
+    [],
+    [
+      {
+        id: "park:weather_rows[].handling",
+        kind: "unread-key",
+        path: "park_*.json",
+        key: "weather_rows[].handling",
+      },
+    ],
+  );
   assert.equal(applied.stale.length, 1);
   assert.equal(applied.stale[0].kind, "stale-baseline");
 });
