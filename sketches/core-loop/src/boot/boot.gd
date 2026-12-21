@@ -315,6 +315,17 @@ func _announce_interactive() -> void:
 	title_interactive.emit(ms)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _card == null or _game != null or _failed or _start_wanted or _play == null or _play.disabled:
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_on_play()
+
+
 func _on_play() -> void:
 	if _failed:
 		_quit()
