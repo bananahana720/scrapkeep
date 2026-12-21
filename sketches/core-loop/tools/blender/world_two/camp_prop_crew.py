@@ -135,8 +135,8 @@ def build_whole():
     # Sawdust discharge stack rising from back of hood to y = 4.74 (matches Smoke empty!)
     gcyl(p1, "steel", 0.24, 0.20, 1.18, (-1.15, 4.12, -1.05), w2.C_IRON_DK, segs=10)
     ring_g(p1, "steel", 0.20, 0.32, 0.10, segs=10, at=(-1.15, 4.69, -1.05), color=w2.C_RUST)
-    # Cap-lamp yellow safety lip on front hood eave
-    cbox(p1, "steel", (1.65, 0.10, 0.08), (-1.92, 3.32, 0.80), w2.C_SAFETY_YELLOW, ch=0.01, rot=(0.0, 0.0, math.radians(36.0)))
+    # Cap-lamp yellow safety lip aligned cleanly along front pitched hood eave (Blender Y rotation!)
+    cbox(p1, "steel", (1.65, 0.10, 0.08), (-1.92, 3.32, 0.80), w2.C_SAFETY_YELLOW, ch=0.01, rot=(0.0, math.radians(-36.0), 0.0))
     # Lamp cage bezel suspended under hood brow
     w2.add_caged_lamp_box(p1, (-1.15, 3.58, 0.82), 0.68, 0.26, 0.14)
     w2.finish_part_com(p1, parent=root, verdigris_y=3.0)
