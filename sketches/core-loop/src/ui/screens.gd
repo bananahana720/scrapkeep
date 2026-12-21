@@ -2123,8 +2123,9 @@ func _fade(show: bool) -> void:
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
 	var title_menu := _state == "title" and not _walking
+	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = title_menu
+		_dawn_backdrop.visible = title_menu and not stage_live
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)

@@ -310,7 +310,7 @@ func _show_feel() -> void:
 	if juice != null and juice.has_method("comfort"):
 		punch_level = juice.comfort(PUNCH_ROW)
 	var mode := SettingsStore.punch_mode_of(punch_level)
-	rows[PUNCH_ROW].show_row("Hit punch", String(PUNCH_LABELS.get(mode, "Snap")))
+	rows[PUNCH_ROW].show_row("Hit punch", String(PUNCH_LABELS.get(mode, PUNCH_LABELS["snap"])))
 	var ceremony = _game.presentation.get("ceremony") if _game.presentation != null else null
 	rows[CARDS_ROW].show_row("Reward cards", "short" if ceremony != null and ceremony.short else "full")
 
