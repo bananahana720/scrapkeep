@@ -257,8 +257,8 @@
   {"id": "headworks_sky_geyser", "kind": "launcher", "site": "slickrock_domes", "recipe": "geyser_vent", "style": "geyser", "at": [-92, -622], "radius": 3.5, "target": [-58, 135.0, -378], "floor": 30.0, "min_flight": 2.6, "charge": 2.5}
  ],
  "weather_rows": [
-  {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "music_layer": "", "event_odds": {}, "handling": "none"},
-  {"id": "monsoon_buildup", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "music_layer": "monsoon_pad", "event_odds": {"west_wash_flash_flood": 2.5, "dome_lightning": 3.0, "plunge_pool_flood": 1.5}, "handling": "none"}
+  {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"},
+  {"id": "monsoon_buildup", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "event_odds": {"west_wash_flash_flood": 2.5, "dome_lightning": 3.0, "plunge_pool_flood": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
   {"id": "domes_camp", "activity": "enemy_camp", "site": "slickrock_domes", "at": [-51, -396], "pack": ["chaser", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["chaser", "mag_trapper", "chaser"]}]},

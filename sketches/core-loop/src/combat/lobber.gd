@@ -181,7 +181,7 @@ static func _parts() -> Dictionary:
 	var gradient := []
 	for index in 32:
 		gradient.append(Color.WHITE * (index / 31.0))
-	_shared = {"cart": OwlSling.new().cart(), "wing": OwlSling.new().wing(), "band": OwlSling.new().band(),
+	_shared = {"cart": OwlSling.new().cart(), "wings": OwlSling.new().wings(), "band": OwlSling.new().band(),
 		"cup": OwlSling.new().cradle(), "bulb": shot, "finishes": OwlSling.owl_finishes(BODY_PAINT), "bounce": mask_texture(gradient, 32),
 		"patch": OwlSling.Contacts.patch()}
 	scene.free()

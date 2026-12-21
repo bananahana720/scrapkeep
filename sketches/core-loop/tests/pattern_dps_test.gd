@@ -16,7 +16,7 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if _game.flow == null or _started:
+	if not _game.ticked or _started:
 		return false
 	_started = true
 	Measurement.prepare(_game)

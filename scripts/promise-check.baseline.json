@@ -363,20 +363,6 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "weather_rows[].handling",
       "reason": "weather handling modifier is never read, so storms and squalls do not change ball grip or feel"
-    },
-    {
-      "id": "park:weather_rows[].music_layer",
-      "kind": "dead-func",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "weather_rows[].music_layer",
-      "reason": "weather.gd copies music_layer to weather.current, which nothing in src/ reads; players hear no weather music layer"
-    },
-    {
-      "id": "park:weather_rows[].sound",
-      "kind": "dead-func",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "weather_rows[].sound",
-      "reason": "weather.gd copies sound to weather.current, which nothing in src/ reads; players hear no weather ambience bed"
     }
   ]
 }
