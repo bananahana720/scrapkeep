@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://baaggmfwq5ie3"
-path.s3tc="res://.godot/imported/nb3_w1_soot_roughness.png-1b61f20fa3b773420c71193869ba567a.s3tc.ctex"
+path.bptc="res://.godot/imported/nb3_w1_soot_roughness.png-1b61f20fa3b773420c71193869ba567a.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/pbr/nb3_w1_soot_roughness.png"
-dest_files=["res://.godot/imported/nb3_w1_soot_roughness.png-1b61f20fa3b773420c71193869ba567a.s3tc.ctex"]
+dest_files=["res://.godot/imported/nb3_w1_soot_roughness.png-1b61f20fa3b773420c71193869ba567a.bptc.ctex"]
 
 [params]
 

@@ -76,7 +76,7 @@ def weather(pos, c):
     # Soot: up the front from the door, round the valve, round the flue.
     if pos.y > 4.8:
         rise = max(0.0, 1.0 - (pos.y - 5.6) / 3.6)
-        c = toward(c, kit.SOOT, front ** 0.7 * rise * (0.75 + 0.4 * noise("flame", col)))
+        c = toward(c, kit.SOOT, front ** 1.3 * rise * (0.3 + 0.55 * noise("flame", col)))
     valve = math.dist(pos, (4.8, VALVE_Y + 0.6, 0.0))
     c = toward(c, kit.SOOT, max(0.0, 1.0 - valve / 2.4) * (0.55 + 0.4 * noise("leak", col)))
     flue = math.dist(pos, (0.7, 9.7, 2.0))
@@ -205,8 +205,8 @@ def soot_lick(b, deg, y0, y1, half_deg, key, cols=12):
             row.append(at)
             fade[(round(at.x, 3), round(at.y, 3), round(at.z, 3))] = max(t ** 1.6, abs(u) ** 3)
         outer.append(row)
-    faces = b.sheet("soot", outer, None, kit.SOOT)
-    b.tint(faces, lambda p, c: toward(c, "6a5348", fade.get((round(p.x, 3), round(p.y, 3), round(p.z, 3)), 0.0)))
+    faces = b.sheet("soot", outer, None, "33251f")
+    b.tint(faces, lambda p, c: toward(c, "90705e", fade.get((round(p.x, 3), round(p.y, 3), round(p.z, 3)), 0.0)))
     return faces
 
 

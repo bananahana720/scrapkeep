@@ -98,9 +98,14 @@ def mix(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(ca, cb))
 
 
-# Linear vertex-colour lift per metal slot, applied after all weathering: the Dam's low sun leaves
-# most faces in shade, where the unlifted rust colours read as black.
-GAIN = {"hot_steel": 1.45, "sluice_iron": 1.55}
+# (gain, greying) on linear vertex colour per metal slot, applied after all weathering: the Dam's low
+# sun leaves most faces in cool shade, where saturated rust has no blue to reflect and reads as black.
+GAIN = {"hot_steel": (1.45, 0.0), "sluice_iron": (1.9, 0.3)}
+
+
+def lifted(c, gain, greying):
+    grey = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    return tuple(min(1.0, (x + (grey - x) * greying) * gain) for x in c)
 
 
 class Build:
@@ -291,11 +296,11 @@ class Build:
         return list(self.bm.faces)
 
     def done(self, origin=(0, 0, 0), parent=None):
-        for slot, gain in GAIN.items():
+        for slot, (gain, greying) in GAIN.items():
             if slot in self.p.slots:
                 i = self.p.slots.index(slot)
                 self.tint([f for f in self.bm.faces if f.material_index == i],
-                          lambda _pos, c, gain=gain: tuple(min(1.0, x * gain) for x in c))
+                          lambda _pos, c, gain=gain, greying=greying: lifted(c, gain, greying))
         return self.p.to_object(origin=g(origin), parent=parent)
 
 

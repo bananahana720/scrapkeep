@@ -239,17 +239,21 @@ def steam_skin(pos, c):
     return toward(c, "241c1a", max(0.0, -pos.y / SR - 0.4) * 0.6)
 
 
-def lagging(b, path_at, s0, s1, key, segs=12, colour=kit.CLOTH):
+# Lagging is paler than the kit's cloth: it has to read as cloth, not pipe, on the shaded side.
+LAG = "dcb886"
+LAG_DIRTY = "a68258"
+
+
+def lagging(b, path_at, s0, s1, key, segs=12, colour=LAG):
     """Dirty cloth wound round the run between two distances along it, tied off with wire."""
     n = max(3, int((s1 - s0) / 0.32))
     path, radii = [], []
     for i in range(n + 1):
         s = s0 + (s1 - s0) * i / n
         path.append(path_at(s)[0])
-        swell = 0.13 + 0.09 * noise(key, i)
-        radii.append(SR + (swell if i % 2 else swell * 0.45) - (0.08 if i in (0, n) else 0.0))
-    tones = [colour, kit.CLOTH_DIRTY, shade(colour, 0.86), kit.CLOTH_DIRTY, shade(colour, 1.08)]
-    b.tube("paint", path, radii, segs, colour, smooth=False, caps=False,
+        radii.append(SR + 0.06 + 0.2 * noise(key, i) - (0.08 if i in (0, n) else 0.0))
+    tones = [colour, LAG_DIRTY, shade(colour, 0.86), LAG_DIRTY, shade(colour, 1.08)]
+    b.tube("paint", path, radii, segs, colour, smooth=True, caps=False,
            color_at=lambda i: tones[int(noise(key, "t", i) * len(tones))])
     for k, s in enumerate((s0 + 0.18, s1 - 0.18)):
         at, d = path_at(s)
@@ -258,17 +262,19 @@ def lagging(b, path_at, s0, s1, key, segs=12, colour=kit.CLOTH):
         a, u, v = frame(d)
         ring = [at + (u * math.cos(TAU * j / segs) + v * math.sin(TAU * j / segs)) * r for j in range(0, segs + 1, 2)]
         b.tube("hot_steel", ring, 0.034, 3, "3a302a", caps=False)
-    # A loose end flapping off the bottom.
+    # A loose end hanging off the bottom, its hem sagging unevenly.
     at, d = path_at(s0 + (s1 - s0) * (0.3 + 0.4 * noise(key, "tail")))
     top = at + V(0, -(SR + 0.1), 0)
     a, u, v = frame(d)
-    drop = 0.55 + 0.45 * noise(key, "len")
-    # Frayed: a hem torn in three uneven steps, both sides drawn.
-    rag = [top + a * 0.45, top - a * 0.45, top - a * 0.5 + V(0, -drop * 0.75, 0) + u * 0.18,
-           top - a * 0.16 + V(0, -drop * 0.55, 0) + u * 0.16, top + a * 0.02 + V(0, -drop, 0) + u * 0.22,
-           top + a * 0.22 + V(0, -drop * 0.5, 0) + u * 0.15, top + a * 0.4 + V(0, -drop * 0.82, 0) + u * 0.18]
+    drop = 0.22 + 0.2 * noise(key, "len")
+
+    def hem(along, fall, out):
+        return top + a * along + V(0, -drop * fall, 0) + u * out
+
+    rag = [hem(0.34, 0.0, 0.0), hem(-0.34, 0.0, 0.0), hem(-0.38, 0.86, 0.14), hem(-0.14, 1.0, 0.2),
+           hem(0.1, 0.9, 0.17), hem(0.3, 0.97, 0.12)]
     for side in (1, -1):
-        b.face("paint", rag if side > 0 else list(reversed(rag)), kit.CLOTH_DIRTY)
+        b.face("paint", rag if side > 0 else list(reversed(rag)), LAG_DIRTY)
 
 
 def chain(b, x, z, y0, y1):
@@ -422,8 +428,8 @@ def steam_split():
                 base = d * (SR + 0.02) + V(0, 0, z1 - 0.3 * tail)
                 side = V(math.cos(a), -math.sin(a), 0) * 0.18
                 tip = base + d * (0.3 + 0.5 * noise(name, "r", k)) + V(0, -0.3, tail * 0.5)
-                b.face("paint", [base - side, base + side, tip], kit.CLOTH_DIRTY)
-                b.face("paint", [base + side, base - side, tip], kit.CLOTH_DIRTY)
+                b.face("paint", [base - side, base + side, tip], LAG_DIRTY)
+                b.face("paint", [base + side, base - side, tip], LAG_DIRTY)
         b.done(origin=(0, 0, (z0 + z1) / 2), parent=root)
     kit.finish(root, "ph_steam_main_split.glb", 6000, 23)
 

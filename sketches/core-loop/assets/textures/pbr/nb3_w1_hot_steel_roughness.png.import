@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3faa2knyilf4"
-path.s3tc="res://.godot/imported/nb3_w1_hot_steel_roughness.png-4d4401280ee88a57728de5c2905f4af7.s3tc.ctex"
+path.bptc="res://.godot/imported/nb3_w1_hot_steel_roughness.png-4d4401280ee88a57728de5c2905f4af7.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/pbr/nb3_w1_hot_steel_roughness.png"
-dest_files=["res://.godot/imported/nb3_w1_hot_steel_roughness.png-4d4401280ee88a57728de5c2905f4af7.s3tc.ctex"]
+dest_files=["res://.godot/imported/nb3_w1_hot_steel_roughness.png-4d4401280ee88a57728de5c2905f4af7.bptc.ctex"]
 
 [params]
 
