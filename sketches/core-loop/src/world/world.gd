@@ -419,6 +419,11 @@ func _host_destructibles(map) -> void:
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
 
 
+## Builds the stage's pipes again, whole.
+func rebuild_pipe_works() -> void:
+	_host_pipe_works(terrain.map())
+
+
 func _host_pipe_works(map) -> void:
 	_release_pipe_works()
 	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []
