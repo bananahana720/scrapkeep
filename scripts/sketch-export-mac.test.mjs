@@ -18,6 +18,7 @@ import {
   macBuildStamp,
   macPresetDrift,
   metalCacheCount,
+  isUniversal,
   parseArgs,
   templatesDir,
 } from "./sketch-export-mac.mjs";
@@ -57,6 +58,12 @@ test("only packed Metal cache entries count as a bake", () => {
   assert.equal(metalCacheCount(row + "\n" + row), 2);
   assert.equal(metalCacheCount(row.replace("metal", "vulkan")), 0);
   assert.equal(metalCacheCount(row.replace("Storing File", "Skipping File")), 0);
+});
+
+test("reject a missing or single-architecture swarm extension", () => {
+  assert.ok(isUniversal("x86_64 arm64\n"));
+  for (const fault of ["", "arm64", "x86_64", "x86_64 arm64e"])
+    assert.equal(isUniversal(fault), false);
 });
 
 test("a failed ASTC import restores the original sidecar, including local edits", async () => {
