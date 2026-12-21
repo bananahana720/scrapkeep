@@ -4449,9 +4449,11 @@ func _champion_joined(enemy: Node3D) -> void:
 	if _champions.has(id):
 		return
 	_champions[id] = enemy
-	if enemy.has_signal("died"):
-		enemy.connect("died", func(_a = null, _b = null): _champion_gone(id))
-	enemy.tree_exiting.connect(_champion_gone.bind(id), CONNECT_ONE_SHOT)
+	var on_exit := _champion_gone.bind(id)
+	if not enemy.tree_exiting.is_connected(on_exit):
+		if enemy.has_signal("died"):
+			enemy.connect("died", func(_a = null, _b = null): _champion_gone(id))
+		enemy.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
 	if _champion_hyped or not sound_ready or not ace_wanted() or engine.track != "level":
 		return
 	if MusicArbiter.resolve(_arbiter_state())["owner"] != MusicArbiter.OWNER_CHAMPION:
