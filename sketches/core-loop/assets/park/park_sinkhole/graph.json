@@ -1,34 +1,27 @@
 {
-  "bake_sha256": "9779e4e333bc90ff593c58421b8df5d3f5f9ca09eb13bf3d9deea994b3145c54",
+  "bake_sha256": "308b8b77897df84193556353dfeebdd0947d72f8f9c44295b7ae24e4b037e802",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "log",
-      "detail": "no clear ray from the door to a line node within 240 m",
-      "pocket": "east_chamber_bounty",
-      "rule": "sight"
-    }
-  ],
-  "bytes": 1010600,
-  "edges": 312061,
+  "breaches": [],
+  "bytes": 1011325,
+  "edges": 312050,
   "first_failed": "",
   "flags": {
     "deck": 34,
-    "door_ok": 39894,
-    "line": 384,
+    "door_ok": 39922,
+    "line": 356,
     "open": 40417,
-    "sight_ok": 9596,
+    "sight_ok": 9730,
     "under": 18
   },
   "full_visit_m": 2026,
   "full_visit_ratio": "1.441",
-  "graph_sha256": "cdc89718bbdc942bc121d2c0530054405d709697f23913c56dce7e163099b07f",
+  "graph_sha256": "c929d59f25ba97a6bfc7fb55dc7b4031f37a751e872237b317f0e157d0f1dda7",
   "line_errors": [],
-  "line_path_nodes": 159,
+  "line_path_nodes": 131,
   "longest_est_m": 2118,
   "map": "park_sinkhole",
   "nodes": 40435,
-  "park_sha256": "be3a3db9374ca7147bafb1b6fd745fe00d7920a9d51ea36d0da11bd32ac95ec0",
+  "park_sha256": "76619690f760ac19dd808a5347596ac6f9e2fbfda4640984f1ff389746123e50",
   "pockets": [
     {
       "clear_ring": [],
@@ -61,15 +54,16 @@
       "clear_ring": [],
       "d_landmark": 391,
       "d_spawn": 1214,
-      "detour_m": 180,
+      "detour_m": 164,
       "door_at": [
         176,
         40
       ],
-      "door_m": 180,
+      "door_m": 164,
       "flags": [
         "open",
-        "door_ok"
+        "door_ok",
+        "sight_ok"
       ],
       "id": "east_chamber_bounty",
       "kind": "hauler_bounty",
@@ -81,19 +75,19 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": false,
+      "sight_ok": true,
       "site": "east_chamber"
     },
     {
       "clear_ring": [],
       "d_landmark": 464,
       "d_spawn": 941,
-      "detour_m": 215,
+      "detour_m": 224,
       "door_at": [
         -224,
         -16
       ],
-      "door_m": 215,
+      "door_m": 224,
       "flags": [
         "open",
         "door_ok",
@@ -170,12 +164,12 @@
       "clear_ring": [],
       "d_landmark": 238,
       "d_spawn": 1170,
-      "detour_m": 83,
+      "detour_m": 87,
       "door_at": [
         -80,
         152
       ],
-      "door_m": 75,
+      "door_m": 79,
       "flags": [
         "open",
         "door_ok",
@@ -336,9 +330,9 @@
     ],
     "count": 183,
     "crossings": {
-      "drop": 39,
+      "drop": 40,
       "ride": 45,
-      "walk": 456
+      "walk": 455
     },
     "hidden": [
       {

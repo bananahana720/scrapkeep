@@ -498,6 +498,8 @@ func build_next() -> void:
 		return
 	if _unbuilt.is_empty():
 		return
+	if _planned.has(_unbuilt[0]["id"]) and _planned[_unbuilt[0]["id"]].build_next():
+		return
 	var spec: Dictionary = _unbuilt.pop_front()
 	var kind := String(spec["kind"])
 	var built := _build_spec(spec, true)

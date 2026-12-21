@@ -27,6 +27,8 @@ extends SceneTree
 # positive controls move to the two still-flagged elbows with the widest margin over both bounds: main_tube_lower_3>4
 # (48.7 deg, 15.40 m) and main_tube_upper_7>8 (39.2 deg, 7.42 m). The remaining lava_channel elbow 6>7 (24.3 deg, 2.13)
 # is the next sinkhole wash easing target; its margin is smaller than the chosen controls'.
+# The sinkhole's upper tube is a closed corkscrew (water_tube.gd) with no wash rows, so its two elbows are gone and the
+# second positive control is main_tube_lower_9>10 (41.0 deg, 2.89 m).
 # FLAGGED pins the flagged set: a later easing PR shrinks it; a new or vanished entry fails with the diff.
 
 const T := preload("res://tests/support/t.gd")
@@ -41,8 +43,6 @@ const KINK_MIN_DEG := 18.0
 const EXCESS_MIN_M := 1.25
 const FLAGGED: Array = [
 	"park_sinkhole:lava_channel_6>lava_channel_7",
-	"park_sinkhole:main_tube_upper_5>main_tube_upper_6",
-	"park_sinkhole:main_tube_upper_7>main_tube_upper_8",
 	"park_sinkhole:main_tube_lower_3>main_tube_lower_4",
 	"park_sinkhole:main_tube_lower_9>main_tube_lower_10",
 	"park_sinkhole:west_gallery_6>west_gallery_7",
@@ -265,7 +265,7 @@ func _run() -> void:
 	t.check("no elbow turns past 90 deg, where the axis kink would read acute (%d)" % hairpins.size(), hairpins.is_empty())
 
 	# Positive controls.
-	for name in ["park_sinkhole:main_tube_lower_3>main_tube_lower_4", "park_sinkhole:main_tube_upper_7>main_tube_upper_8"]:
+	for name in ["park_sinkhole:main_tube_lower_3>main_tube_lower_4", "park_sinkhole:main_tube_lower_9>main_tube_lower_10"]:
 		var present: bool = by_name.has(name)
 		t.check("positive control %s is an elbow" % name, present)
 		if present:

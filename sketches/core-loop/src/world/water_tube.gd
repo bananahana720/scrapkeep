@@ -291,6 +291,7 @@ class Course extends RefCounted:
 var spec := {}
 var course: Course
 var _job := {}
+var _made := {}
 
 
 # Starts the heavy part on a worker. `ground` is read here, on the caller's thread.
@@ -335,23 +336,38 @@ func planned() -> bool:
 	return _job.is_empty() or WorkerThreadPool.is_task_completed(_job["task"])
 
 
-func build() -> void:
-	if _job.is_empty():
-		return
-	WorkerThreadPool.wait_for_task_completion(_job["task"])
-	var made: Dictionary = _job["out"]
-	_job = {}
-	var f := course.first.z
-	var run := f * course.water
+# Adds one piece per call and says whether more are left, so no frame of play pays for the whole tube.
+func build_next() -> bool:
+	if not _job.is_empty():
+		WorkerThreadPool.wait_for_task_completion(_job["task"])
+		_made = _job["out"]
+		_job = {}
+	if _made.is_empty():
+		return false
+	var part: String = _made.keys()[0]
+	var made = _made[part]
+	_made.erase(part)
+	var run := course.first.z * course.water
 	var grip := float(spec["grip"])
-	add_child(made["lead"].body(Vector3.ZERO, run, Vector3.ZERO, grip))
-	add_child(made["turn"].body(course.start, run, f * course.turn_rate * course.water, grip))
-	add_child(made["tail"].body(Vector3.ZERO, run, Vector3.ZERO, grip))
-	if made.has("bend"):
-		add_child(made["bend"].body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, grip))
-	add_child(made["rock"].body())
-	add_child(SweptRock.view("Bore", made["bore_mesh"], true))
-	add_child(SweptRock.view("Rock", [made["rock_mesh"]], false))
+	match part:
+		"lead", "tail":
+			add_child(made.body(Vector3.ZERO, run, Vector3.ZERO, grip))
+		"turn":
+			add_child(made.body(course.start, run, course.first.z * course.turn_rate * course.water, grip))
+		"bend":
+			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, grip))
+		"rock":
+			add_child(made.body())
+		"bore_mesh":
+			add_child(SweptRock.view("Bore", made, true))
+		"rock_mesh":
+			add_child(SweptRock.view("Rock", [made], false))
+	return not _made.is_empty()
+
+
+func build() -> void:
+	while build_next():
+		pass
 
 
 func _exit_tree() -> void:
