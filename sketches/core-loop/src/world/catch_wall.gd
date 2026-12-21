@@ -5,6 +5,7 @@ extends Node3D
 # the way along, so it keeps most of its speed.
 #   from [x, z], heading_deg   where the face starts and the way a ball runs there
 #   radius, turn_deg           the arc; minus turns the ball toward -x when it runs along +z
+#   lead [long, out]           the start stands `out` metres wide and closes in over `long`, so no ball meets its end
 #   height, foot, lean         face height, radius of the rounded foot, how far the top hangs over
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
@@ -25,17 +26,19 @@ func build(spec: Dictionary, ground: Callable) -> void:
 	var first := Vector3(0, 0, 1).rotated(Vector3.UP, deg_to_rad(float(spec["heading_deg"])))
 	# From the middle of the arc to its start.
 	var out := -first.rotated(Vector3.UP, PI * 0.5 * signf(turn))
-	var start: Vector2 = spec["from"]
+	var start := Vector2(spec["from"][0], spec["from"][1])
 	var middle := Vector3(start.x, 0.0, start.y) - out * radius
 	var length := radius * absf(turn)
 	var steps := ceili(length / STEP_M)
+	var lead := Vector2(spec["lead"][0], spec["lead"][1])
 	var rock := SweptRock.new()
 	var last := PackedVector3Array()
 	for j in steps + 1:
 		var s := length * j / steps
 		var away := out.rotated(Vector3.UP, turn * j / steps)
-		var ease := smoothstep(0.0, 1.0, minf(s, length - s) / TAPER_M)
-		var row := _outline(spec, middle, away, radius, maxf(ease, 0.02), ground)
+		var ease := smoothstep(0.0, 1.0, (length - s) / TAPER_M)
+		var wide := radius + lead.y * (1.0 - smoothstep(0.0, 1.0, s / lead.x))
+		var row := _outline(spec, middle, away, wide, maxf(ease, 0.02), ground)
 		if not last.is_empty():
 			rock.join(last, row, Vector2(s - length / steps, s), turn > 0.0, false)
 		last = row

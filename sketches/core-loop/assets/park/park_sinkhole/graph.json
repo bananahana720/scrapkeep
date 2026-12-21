@@ -1,27 +1,34 @@
 {
-  "bake_sha256": "5022bb02dcd259b8d59944894b63e303298df960babbd8470a164620fa32b582",
+  "bake_sha256": "9779e4e333bc90ff593c58421b8df5d3f5f9ca09eb13bf3d9deea994b3145c54",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 1011676,
-  "edges": 312069,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "east_chamber_bounty",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 1010600,
+  "edges": 312061,
   "first_failed": "",
   "flags": {
     "deck": 34,
-    "door_ok": 39893,
-    "line": 385,
+    "door_ok": 39894,
+    "line": 384,
     "open": 40417,
-    "sight_ok": 9616,
+    "sight_ok": 9596,
     "under": 18
   },
   "full_visit_m": 2026,
   "full_visit_ratio": "1.441",
-  "graph_sha256": "306bc33e93e12ade4c0d99bb4c0bd99968dc176f4c2234a38d56dfb5e9f66d3c",
+  "graph_sha256": "cdc89718bbdc942bc121d2c0530054405d709697f23913c56dce7e163099b07f",
   "line_errors": [],
   "line_path_nodes": 159,
   "longest_est_m": 2118,
   "map": "park_sinkhole",
   "nodes": 40435,
-  "park_sha256": "294d4810a74b859126117390461b12febe36b33528c0fff66d172c8a2a141ede",
+  "park_sha256": "be3a3db9374ca7147bafb1b6fd745fe00d7920a9d51ea36d0da11bd32ac95ec0",
   "pockets": [
     {
       "clear_ring": [],
@@ -62,8 +69,7 @@
       "door_m": 180,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "east_chamber_bounty",
       "kind": "hauler_bounty",
@@ -75,7 +81,7 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "east_chamber"
     },
     {

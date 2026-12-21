@@ -63,7 +63,7 @@ const CONTRAPTION_KEYS := {
 	"sluice_valve": ["at", "lane", "charge", "price"],
 	"water_tube": ["from", "heading_deg", "bore", "mouth", "lip", "lead_m", "turns", "turn_m", "tail_m",
 		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
-	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "height", "foot", "lean"],
+	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
 }
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
