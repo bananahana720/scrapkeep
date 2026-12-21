@@ -64,6 +64,8 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
@@ -537,6 +539,7 @@ func setup(ctx_ref) -> void:
 		_on_grapple_fired_muts(anchor)
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
+	ctx.events.dismounted.connect(_on_launched_off)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
@@ -1892,6 +1895,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_since_slingshot += delta
+	_watch_ball()
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -5642,6 +5646,44 @@ func _warn_no_director() -> void:
 		push_warning("combat: no World director; enemy and hit scales read neutral")
 
 
+# The booking table needs to know when the ball is slow or mounted, and which
+# side the pack should leave open.
+func _watch_ball() -> void:
+	var player = ctx.player
+	var mounted: bool = player.kit.mounted
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
+		return
+	var launch := Vector3.ZERO
+	if mounted and not player.kit.slingshot_aim.is_empty():
+		launch = player.kit.slingshot_aim["dir"]
+	var bodies: Array = []
+	if not LandingBook.exit_open():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if enemy is Node3D:
+				bodies.append((enemy as Node3D).global_position)
+	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# How far the ball could roll along a heading before rock stops it.
+func _room_along(yaw: float) -> float:
+	var from: Vector3 = ctx.player.shown_position() + Vector3.UP * 0.4
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(sin(yaw), 0.0, cos(yaw)) * LandingBook.EXIT_REACH, 1)
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(query)
+	return LandingBook.EXIT_REACH if hit.is_empty() else from.distance_to(hit["position"])
+
+
+# A launch off a mount shoves clear everything near it and breaks what they were
+# winding up.
+func _on_launched_off(velocity: Vector3) -> void:
+	if velocity.length() < 1.0 or not ctx.flow.in_play():
+		return
+	var at: Vector3 = ctx.player.ball_position()
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and not enemy.is_dead() and enemy.global_position.distance_to(at) <= LAUNCH_CLEAR_M:
+			enemy.shoved_off(at)
+
+
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	_hit_attack = ""
@@ -5664,6 +5706,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 				shove *= 0.35
 	last_player_hit = {"from": ctx.player.ball_position() - shove, "shove": shove, "source": source, "frame": Engine.get_physics_frames(), "attack": attack}
 	var riding: bool = ultimate != null and ultimate.active()
+	if amount > 0.0:
+		LandingBook.landed()
 	ctx.run.damage(amount, source)
 	if not riding:
 		_charge_assist("hull")

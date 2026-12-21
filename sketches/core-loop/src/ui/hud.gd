@@ -25,6 +25,8 @@ const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const StopRing := preload("res://src/ui/stop_ring.gd")
+const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -166,6 +168,8 @@ var profile
 var ability_bar
 var _instruments: Control
 var key_glyphs
+var stop_ring
+var stop_warning
 var first_steps
 var field_tips
 var edge_markers
@@ -466,6 +470,12 @@ func setup(game_ref) -> void:
 	edge_markers = EdgeMarkers.new()
 	add_child(edge_markers)
 	edge_markers.setup(game)
+	stop_ring = StopRing.new()
+	stop_ring.setup(game)
+	instruments.add_child(stop_ring)
+	stop_warning = StopWarning.new()
+	stop_warning.setup(game)
+	add_child(stop_warning)
 	key_glyphs = KeyGlyphs.new()
 	instruments.add_child(key_glyphs)
 	key_glyphs.setup(game, profile)

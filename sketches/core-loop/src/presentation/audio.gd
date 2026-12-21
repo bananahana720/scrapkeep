@@ -116,6 +116,8 @@ const HUM_FAR := 45.0
 const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
+const REV_SOUND := "stop_rev"
+const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
@@ -3139,6 +3141,28 @@ func _warn_threat(node) -> void:
 			lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+# The engine of a hit booked on a slow ball, from where the attacker is. It is
+# pitched so its climb fills the warning, and stopped just before the hit.
+var rev_hums := {}
+
+
+func rev_start(id: int, at: Vector3, seconds: float) -> void:
+	var pitch := clampf(REV_SECONDS / maxf(seconds, 0.3), 0.7, 1.8)
+	if play_at("threat_lane", at, 0.0, pitch, "SFX", REV_SOUND):
+		var voices: Array = _voices.get(REV_SOUND, [])
+		rev_hums[id] = voices.back() if not voices.is_empty() else -1
+
+
+func rev_stop(id: int) -> void:
+	if not rev_hums.has(id):
+		return
+	var voice: int = rev_hums[id]
+	rev_hums.erase(id)
+	if voice >= 0 and _sfx != null and _sfx.is_stream_playing(voice):
+		_sfx.stop_stream(voice)
+	_log_cue(["threat_lane", REV_SOUND, "stop", engine.clock, 1.0])
 
 
 func _release_threat(node: Node, kind: String) -> void:

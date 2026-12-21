@@ -6,6 +6,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const _AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -89,6 +90,8 @@ static var rim_color := Palette.ARC
 signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
 signal attack_phase(facts: Dictionary)
+
+const LAUNCH_SHOVE := 14.0
 
 const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
@@ -1195,8 +1198,7 @@ func reset_for_pool() -> void:
 				(child as CollisionShape3D).disabled = true
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
-	remove_from_group("attack_budget")
-	remove_from_group("attack_budget_wait")
+	_AttackBudget.forget(self)
 	if is_instance_valid(_reaction_bus):
 		if _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
 			_reaction_bus.line_state_changed.disconnect(_on_reaction_line)
@@ -1307,6 +1309,20 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 	_facts_begin(_telegraph)
 	soa_dirty = true
 	return _telegraph
+
+
+# A launch off a mount throws a body back and breaks whatever it was about to do.
+func shoved_off(from: Vector3) -> void:
+	var away := global_position - from
+	away.y = 0.0
+	knock(away.normalized() if away.length() > 0.1 else Vector3.FORWARD, LAUNCH_SHOVE)
+	break_attack()
+	_clear_elite_warning()
+	_AttackBudget.forget(self)
+
+
+func break_attack() -> void:
+	pass
 
 
 func in_play() -> bool:
@@ -2032,7 +2048,7 @@ func _step_elite_attack(dt: float) -> void:
 		return
 	_elite_rest -= dt
 	var heading := _flat_to_ball()
-	if _elite_rest > 0.0 or heading.length_squared() > 324.0:
+	if _elite_rest > 0.0 or heading.length_squared() > 324.0 or not _AttackBudget.ask_elite(self, float(row.warn_seconds)):
 		return
 	heading = heading.normalized() if heading.length_squared() > 0.01 else -global_basis.z
 	var at := global_position

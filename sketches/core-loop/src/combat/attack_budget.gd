@@ -1,5 +1,9 @@
 extends RefCounted
 
+# A slow ball books each attack by when it lands (LandingBook); a rolling one is
+# paced by when attacks start.
+const LandingBook := preload("res://src/combat/landing_book.gd")
+
 const START := 6
 const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
@@ -41,6 +45,7 @@ static func _reset() -> void:
 	_hives_cache = []
 	_head_cache.clear()
 	_volley_count = 0
+	LandingBook._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
@@ -49,6 +54,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_hives_cache = []
 	_head_cache.clear()
 	_volley_count = 0
+	LandingBook._reset()
 	if tree == null:
 		return
 	for node in tree.get_nodes_in_group(ATTACKING):
@@ -111,7 +117,10 @@ static func attackers(tree: SceneTree) -> int:
 	return tree.get_nodes_in_group(ATTACKING).size()
 
 
-static func ask(unit: Node) -> bool:
+# `lead` is the seconds from starting this attack to the earliest it can hurt.
+# A slow ball gets a landing time booked first, and true only once it is time to
+# start; keep asking with the latest lead until then.
+static func ask(unit: Node, lead := 0.0) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
 	if clocked_out(unit):
@@ -123,6 +132,9 @@ static func ask(unit: Node) -> bool:
 	if defends_hive(unit, tree):
 		withdraw(unit)
 		return true
+	if LandingBook.slow():
+		return _ask_slow(unit, tree, lead)
+	_drop_reservation(unit)
 	_queue(unit)
 	if cap_for(unit) - attackers(tree) <= 0:
 		return false
@@ -142,7 +154,101 @@ static func ask(unit: Node) -> bool:
 		_volley_count = 1
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley)
+	LandingBook.claim(unit as Node3D, lead)
 	return true
+
+
+static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
+	if LandingBook.entry_of(unit).is_empty():
+		if LandingBook.in_exit((unit as Node3D).global_position):
+			withdraw(unit)
+			return false
+		_queue(unit)
+		if LandingBook.pending() >= _slow_cap(unit) or not _is_head(unit, tree, WAITING, HEAD_META):
+			return false
+		unit.remove_from_group(WAITING)
+		_invalidate_head(tree, HEAD_META, unit)
+		LandingBook.reserve(unit as Node3D, lead)
+	if not LandingBook.due(unit, lead):
+		return false
+	unit.add_to_group(ATTACKING)
+	_stamp(unit, tree)
+	return true
+
+
+static func _slow_cap(unit: Node) -> int:
+	return int(LandingBook.row().attackers) if LandingBook.stopped() else cap_for(unit)
+
+
+static func _stamp(unit: Node, tree: SceneTree) -> void:
+	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
+	tree.root.set_meta(VOLLEY_META, volley_of(unit))
+	_volley_count = 1
+
+
+# For attacks a rolling ball never paced (a mortar shell, a swarm's dive): only
+# a slow ball makes them wait for a booked landing.
+static func ask_if_slow(unit: Node, lead: float) -> bool:
+	if not unit.is_inside_tree() or _off(unit):
+		return true
+	if LandingBook.slow() and not defends_hive(unit, unit.get_tree()):
+		return _ask_slow(unit, unit.get_tree(), lead)
+	if not unit.is_in_group(ATTACKING):
+		withdraw(unit)
+		LandingBook.claim(unit as Node3D, lead)
+	return true
+
+
+# A second blow from an attack already under way: a tether's whip, a trap's flip.
+static func ask_follow_up(unit: Node, lead: float) -> bool:
+	if clocked_out(unit):
+		return false
+	if not unit.is_inside_tree() or _off(unit):
+		return true
+	var tree := unit.get_tree()
+	if defends_hive(unit, tree):
+		return true
+	var body := unit as Node3D
+	if not LandingBook.slow():
+		if not (_gap_open(tree) or _joins_volley(unit, tree)):
+			return false
+		LandingBook.claim(body, lead, LandingBook.FOLLOW_UP)
+	else:
+		if LandingBook.entry_of(unit, LandingBook.FOLLOW_UP).is_empty():
+			LandingBook.reserve(body, lead, LandingBook.FOLLOW_UP)
+		if not LandingBook.due(unit, lead, LandingBook.FOLLOW_UP):
+			return false
+	_stamp(unit, tree)
+	return true
+
+
+# An elite affix's own strike, which runs beside whatever its host is doing.
+static func ask_elite(unit: Node, lead: float) -> bool:
+	if not unit.is_inside_tree() or _off(unit):
+		return true
+	if not LandingBook.slow():
+		LandingBook.claim(unit as Node3D, lead, LandingBook.ELITE)
+		return true
+	if LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
+		LandingBook.reserve(unit as Node3D, lead, LandingBook.ELITE)
+	return LandingBook.due(unit, lead, LandingBook.ELITE)
+
+
+# A machine too big to be made to wait: the pack books around its blow.
+static func claim(unit: Node3D, lead: float) -> void:
+	LandingBook.claim(unit, lead)
+
+
+# The attack has left the attacker and lands on its own.
+static func loose(unit: Node) -> void:
+	LandingBook.loose(unit)
+	release(unit)
+
+
+static func forget(unit: Node) -> void:
+	LandingBook.cancel(unit, LandingBook.ELITE)
+	release(unit)
+	withdraw(unit)
 
 
 static func defends_hive(unit: Node, tree: SceneTree) -> bool:
@@ -241,10 +347,18 @@ static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 
 
 static func withdraw(unit: Node) -> void:
-	if unit != null and is_instance_valid(unit) and unit.is_in_group(WAITING):
+	if unit == null or not is_instance_valid(unit):
+		return
+	_drop_reservation(unit)
+	if unit.is_in_group(WAITING):
 		if unit.is_inside_tree():
 			_invalidate_head(unit.get_tree(), HEAD_META, unit)
 		unit.remove_from_group(WAITING)
+
+
+static func _drop_reservation(unit: Node) -> void:
+	if not unit.is_in_group(ATTACKING):
+		LandingBook.cancel(unit)
 
 
 static func clock_out(unit: Node, seconds: float) -> void:
@@ -256,31 +370,12 @@ static func clocked_out(unit: Node) -> bool:
 	return Engine.get_physics_frames() < int(unit.get_meta(CLOCKED_OUT_META, 0))
 
 
+# The attack is over or broken off: whatever had not landed never will.
 static func release(unit: Node) -> void:
 	if unit.is_in_group(ATTACKING):
 		unit.remove_from_group(ATTACKING)
-
-
-static func gap_open_for(unit: Node) -> bool:
-	if clocked_out(unit):
-		return false
-	if not unit.is_inside_tree() or _off(unit):
-		return true
-	var tree := unit.get_tree()
-	if defends_hive(unit, tree):
-		return true
-	return _gap_open(tree) or _joins_volley(unit, tree)
-
-
-static func mark_warn(unit: Node) -> void:
-	if not unit.is_inside_tree() or _off(unit):
-		return
-	var tree := unit.get_tree()
-	if defends_hive(unit, tree):
-		return
-	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
-	tree.root.set_meta(VOLLEY_META, volley_of(unit))
-	_volley_count = 1
+	LandingBook.cancel(unit)
+	LandingBook.cancel(unit, LandingBook.FOLLOW_UP)
 
 
 static func gap_frames() -> int:

@@ -2,6 +2,7 @@ extends "res://src/combat/enemy.gd"
 
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -327,6 +328,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 	heading = heading.normalized()
 	_home = global_position
 	_attack_wind = _wind_scale()
+	AttackBudget.claim(self, _seconds("wind") + (_seconds("strike") if attack in ["drop", "dump"] else 0.0))
 	var reach := 4.0
 	match attack:
 		"sweep":
