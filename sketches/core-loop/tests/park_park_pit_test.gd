@@ -42,9 +42,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Run := preload("res://src/core/run_state.gd")
 const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3", "haul_road_west_4"]
-const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-180.0, 173.0], [-182.0, 240.0], [-188.0, 318.0], [-234.0, 318.0],
+const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 318.0], [-234.0, 318.0],
 	[-262.0, 308.0], [-262.0, 163.0], [-309.0, 150.0], [-338.0, 148.0], [-338.0, 2.0],
 	[-384.0, -11.0], [-412.0, -12.0], [-412.0, -165.0]]
+const HAUL_CLEAR_M := 2.0
+const PLANTED_ADIT := {"id": "west_adit_4", "element": "ledge", "landform": "adit", "society": "mining",
+	"at": [-203.5, 240.0], "y": -90.0, "size": [8, 6, 3], "yaw_deg": -90.0, "verb": "roll", "ride_fact": "ride_ledge",
+	"home": "", "recipe": "timber_portal", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""}
 const CLIMB_TOP_Y := -25.0
 const CLIMB_SECS := 90.0
 const CLIMB_STOP_R := 9.0
@@ -200,6 +204,17 @@ func _check_haul_climb() -> void:
 	var rows := {}
 	for r in terrain.map().park.park_rows:
 		rows[r.id] = r
+	var hits := _haul_road_intrusions(world, rows)
+	t.eq("no solid prop reaches within %.0f m of haul_road_west_1..4" % HAUL_CLEAR_M, hits, [])
+	# Control: build the old west_adit_4 portal back into the scene and verify the guard catches it.
+	var planted_node: Node3D = load("res://src/world/park/park_recipes.gd").build_placed(
+		world, {"park_rows": [PLANTED_ADIT]}, func(_x: float, _z: float) -> float: return -90.0, Callable(), false)
+	await physics_frame
+	await physics_frame
+	var bad_hits := _haul_road_intrusions(world, rows)
+	t.check("planted: old west_adit_4 portal fails the haul-road clearance check", not bad_hits.is_empty(), str(bad_hits))
+	planted_node.queue_free()
+	await physics_frame
 	var clear_rect := Rect2(-600.0, -800.0, 760.0, 935.0)
 	for co in world.find_children("*", "CollisionObject3D", true, false):
 		if co is Area3D or String(co.get_path()).contains("/Tiles/") or (co.collision_layer & 1) == 0:
@@ -257,6 +272,64 @@ func _swap_road_element(ground, rows: Dictionary, element: String) -> void:
 			for i in 81:
 				d[j * 81 + i] = ground.heights[(tile.y * 80 + j) * side + tile.x * 80 + i]
 		hm.map_data = d
+
+
+func _haul_road_intrusions(world: Node3D, rows: Dictionary) -> Array:
+	var out := []
+	var cols := []
+	for co in world.find_children("*", "CollisionObject3D", true, false):
+		if co is Area3D or String(co.get_path()).contains("/Tiles/") or (co.collision_layer & 1) == 0:
+			continue
+		var owner_name := String(co.get_parent().name) if co.get_parent() else String(co.name)
+		if owner_name == "ParkRows":
+			owner_name = String(co.name)
+		if co.get_parent() and co.get_parent().get_parent() and String(co.get_parent().get_parent().name) == "ParkRows":
+			owner_name = String(co.get_parent().name)
+		for c in co.find_children("*", "CollisionShape3D", true, false):
+			if c.disabled or c.shape == null:
+				continue
+			var bb := AABB()
+			if c.shape is ConcavePolygonShape3D:
+				var faces: PackedVector3Array = c.shape.get_faces()
+				if faces.is_empty():
+					continue
+				bb = AABB(c.global_transform * faces[0], Vector3.ZERO)
+				for v in faces:
+					bb = bb.expand(c.global_transform * v)
+			elif c.shape is BoxShape3D:
+				var hs: Vector3 = c.shape.size * 0.5
+				var first := true
+				for sx in [-1.0, 1.0]:
+					for sy in [-1.0, 1.0]:
+						for sz in [-1.0, 1.0]:
+							var pt: Vector3 = c.global_transform * Vector3(sx * hs.x, sy * hs.y, sz * hs.z)
+							if first:
+								bb = AABB(pt, Vector3.ZERO)
+								first = false
+							else:
+								bb = bb.expand(pt)
+			else:
+				continue
+			cols.append({"owner": owner_name, "bb": bb})
+	for road_id: String in HAUL_ROADS:
+		if not rows.has(road_id):
+			continue
+		var f := Stamps.frame(rows[road_id])
+		var hl: float = f.length * 0.5
+		var hw: float = f.width * 0.5
+		for item in cols:
+			if item["owner"] == "Park_" + road_id:
+				continue
+			var bb: AABB = item["bb"]
+			var c2 := Vector2(bb.get_center().x, bb.get_center().z)
+			var hx := bb.size.x * 0.5
+			var hz := bb.size.z * 0.5
+			var rel := c2 - (f.at as Vector2)
+			var clear := maxf(absf(rel.dot(f.along)) - (absf(f.along.x) * hx + absf(f.along.y) * hz) - hl,
+				absf(rel.dot(f.across)) - (absf(f.across.x) * hx + absf(f.across.y) * hz) - hw)
+			if clear < HAUL_CLEAR_M:
+				out.append("%s inside %s (%.2f m)" % [item["owner"], road_id, clear])
+	return out
 
 
 func _ground_y(ground, x: float, z: float) -> float:
