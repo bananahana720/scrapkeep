@@ -174,8 +174,13 @@ def build_heap():
         for k in range(segs):
             kn = (k + 1) % segs
             f = ore.bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
-            sel = (k + r_i) % 4
-            col = w2.C_ROCK_ORE if sel == 0 else (w2.C_VERDIGRIS if sel == 1 else (w2.C_RUST if sel == 2 else w2.C_ROCK))
+            # Smoothly blended earthy copper/basalt mottling (never a radial checkerboard!)
+            n = w2.hn(k * 7, r_i * 13, 91)
+            col = w2.mix3(w2.C_ROCK_DK, w2.C_ROCK_ORE, 0.35 + 0.45 * n)
+            if n > 0.72:
+                col = w2.mix3(col, w2.C_VERDIGRIS, 0.42)
+            elif n < 0.24:
+                col = w2.mix3(col, w2.C_RUST, 0.35)
             ore.paint([f], "rock", col)
     w2.finish_pivot(ore, (0.0, 0.0, 0.0), parent=root)
     w2.export_w2_camp(root, "pit_ore_heap", max_tris=1500, max_draws=1)
