@@ -49,6 +49,7 @@ import {
   lintL28,
   lintL28Baseline,
   lintL29,
+  lintL30,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2219,4 +2220,20 @@ test("L29: bans unguarded emission_energy_multiplier writes outside FlashGuard a
     coreLoopFindings().filter((item) => item.rule === "L29"),
     [],
   );
+});
+
+test("movie feedback clocks ignore thinking time and leave CPU costs alone", () => {
+  const source = [
+    "var until := Time.get_ticks_msec() + 600",
+    "var elapsed := Time.get_ticks_usec() - started",
+    "var pulse := SimClock.display_msec()",
+    "var stamp := Time.get_unix_time_from_system()",
+  ].join("\n");
+  for (const dir of ["ui", "presentation", "world", "combat", "movement"]) {
+    const file = "src/" + dir + "/example.gd";
+    assert.deepEqual(
+      lintL30(file, file, source).map((hit) => hit.line),
+      [1, 4],
+    );
+  }
 });

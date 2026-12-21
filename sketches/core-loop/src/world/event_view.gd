@@ -1,5 +1,6 @@
 extends Node3D
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -333,7 +334,7 @@ func _process(_delta: float) -> void:
 			mat.set_shader_parameter("motion", motion)
 	if director == null:
 		return
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	var pulse := 0.5 + 0.5 * sin(SimClock.display_msec() * 0.008)
 	var beam_shown := false
 	for entry in _offer_nodes:
 		_update_offer(entry, pulse)

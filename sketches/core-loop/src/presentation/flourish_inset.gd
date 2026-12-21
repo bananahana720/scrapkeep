@@ -1,5 +1,6 @@
 extends PanelContainer
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const INK := Color("17141a")
 const STAND := 10.5
 const EYE := 0.9
@@ -71,7 +72,7 @@ func stands_at() -> Vector3:
 
 func _process(_delta: float) -> void:
 	_aim()
-	var beat := 0 if still else int(Time.get_ticks_msec() / FOCUS_BOIL_MS)
+	var beat := 0 if still else int(SimClock.display_msec() / FOCUS_BOIL_MS)
 	if _focus != null and beat != _focus.beat:
 		_focus.beat = beat
 		_focus.queue_redraw()

@@ -21,6 +21,10 @@ const W1_PBR_SETS := {
 	"penstock_iron": {"tex": "sluice_iron", "kind_id": 3, "scale": 8.5, "normal_scale": 0.94, "roughness": 0.78, "metallic": 0.42, "tint": Color(1.16, 1.12, 1.06)},
 	"canyon_curb": {"tex": "canyon_curb", "kind_id": 4, "scale": 8.5, "normal_scale": 0.84, "roughness": 0.94, "metallic": 0.0, "tint": Color(1.14, 1.12, 1.08)},
 	"spillway_water": {"tex": "spillway_water", "kind_id": 5, "scale": 6.5, "normal_scale": 0.72, "roughness": 0.28, "metallic": 0.14, "tint": Color(1.06, 1.14, 1.12)},
+	# Powerhouse building sets (Blender procedural bake, seamless 1024).
+	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
+	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
+	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
 	# Powerhouse machine sets (tools/blender/world_one/ph_textures.py).
 	"hot_steel": {"tex": "hot_steel", "kind_id": 9, "scale": 4.2, "normal_scale": 0.82, "roughness": 0.72, "metallic": 0.22, "tint": Color(1.38, 1.35, 1.33)},
 	"soot": {"tex": "soot", "kind_id": 10, "scale": 5.0, "normal_scale": 0.60, "roughness": 0.98, "metallic": 0.0, "tint": Color(1.10, 1.08, 1.07)},
@@ -197,7 +201,7 @@ uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
 // 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
-// 9 hot_steel, 10 soot.
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 9 hot_steel, 10 soot.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -318,6 +322,23 @@ void fragment() {
 			alb = env_apply_ink_seam(alb, W1_INK, seam * 0.78);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.46);
 			ao_val = clamp(1.0 - seam * 0.28 - plume * 0.12, 0.52, 1.0);
+		} else if (kind_id == 6) {
+			// Powerhouse brick infill: baked bond/mortar PBR texture multiplied with vertex-colour tide line & batch variation.
+			alb = env_top_dust(alb, wn.y, 0.22);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			ao_val = clamp(0.88 + 0.12 * env_luma(tex_alb), 0.68, 1.0);
+		} else if (kind_id == 7) {
+			// Wired industrial window glass: cool reflective sheen, low roughness on clean glass.
+			alb = mix(alb, vec3(0.56, 0.68, 0.72), 0.22);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, vec3(0.36, 0.56, 0.70), 0.30);
+			ao_val = 1.0;
+		} else if (kind_id == 8) {
+			// Weathered riveted teal painted steel frames, shutters, and skylights.
+			plume = env_dam_plume(plane, 0.18, 0.05) * upright;
+			alb = mix(alb, alb * vec3(0.86, 0.80, 0.76), plume * 0.24);
+			alb = env_top_dust(alb, wn.y, 0.18);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
+			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
 		} else if (kind_id == 9) {
 			// Bare hot steel: the pieces model their own plates and rivets, so no inked seam grid.
 			alb = env_top_dust(alb, wn.y, 0.16);
@@ -465,11 +486,11 @@ static func _w1_prop_pbr_shader() -> Shader:
 	return _w1_prop_pbr_shader_cache
 
 
-static func w1_pbr_texture(kind: String, channel: String) -> Texture2D:
-	var key := kind + ":" + channel
+static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_DIR) -> Texture2D:
+	var key := dir + kind + ":" + channel
 	if _w1_pbr_tex.has(key):
 		return _w1_pbr_tex[key]
-	var path := "%s%s_%s.png" % [W1_PBR_DIR, kind, channel]
+	var path := "%s%s_%s.png" % [dir, kind, channel]
 	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	_w1_pbr_tex[key] = tex
 	return tex
@@ -480,6 +501,7 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 		return _w1_park_mats[kind]
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
 	var mat := ShaderMaterial.new()
 	mat.shader = _w1_arch_shader()
 	mat.resource_name = "w1_" + kind
@@ -489,16 +511,50 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	mat.set_shader_parameter("base_roughness", float(spec["roughness"]))
 	mat.set_shader_parameter("base_metallic", float(spec["metallic"]))
 	mat.set_shader_parameter("kind_id", int(spec["kind_id"]))
-	var albedo := w1_pbr_texture(tex_key, "albedo")
+	var albedo := w1_pbr_texture(tex_key, "albedo", tex_dir)
 	if albedo != null:
 		mat.set_shader_parameter("albedo_tex", albedo)
-	var norm := w1_pbr_texture(tex_key, "normal")
+	var norm := w1_pbr_texture(tex_key, "normal", tex_dir)
 	if norm != null:
 		mat.set_shader_parameter("normal_tex", norm)
-	var rough := w1_pbr_texture(tex_key, "roughness")
+	var rough := w1_pbr_texture(tex_key, "roughness", tex_dir)
 	if rough != null:
 		mat.set_shader_parameter("rough_tex", rough)
 	_w1_park_mats[kind] = mat
+	return mat
+
+
+static func w1_glass_material() -> StandardMaterial3D:
+	var key := "__w1_glass_alpha"
+	if _w1_park_mats.has(key):
+		return _w1_park_mats[key]
+	var spec: Dictionary = W1_PBR_SETS["window_glass"]
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "w1_window_glass"
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.86, 0.94, 0.96, 0.46)
+	mat.roughness = float(spec["roughness"])
+	mat.metallic = float(spec["metallic"])
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3.ONE / float(spec["scale"])
+	var albedo := w1_pbr_texture("window_glass", "albedo", tex_dir)
+	if albedo != null:
+		mat.albedo_texture = albedo
+	var norm := w1_pbr_texture("window_glass", "normal", tex_dir)
+	if norm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = norm
+		mat.normal_scale = float(spec["normal_scale"])
+	var rough := w1_pbr_texture("window_glass", "roughness", tex_dir)
+	if rough != null:
+		mat.roughness_texture = rough
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_w1_park_mats[key] = mat
 	return mat
 
 
