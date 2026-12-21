@@ -64,6 +64,7 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Interact"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.stage_cleared.connect(_on_stage_cleared)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	if ctx.events.has_signal("interact_fired"):
 		ctx.events.interact_fired.connect(_on_interact_fired_hook)
@@ -168,6 +169,15 @@ func _extra_glbs(item: Dictionary) -> Array[String]:
 		if tool != "" and not FieldTools.fitted(ctx.run, tool):
 			paths.append("res://assets/models/field_tools/%s.glb" % tool)
 	return paths
+
+
+func _on_stage_cleared(_stage: int) -> void:
+	if ctx == null or ctx.run == null:
+		return
+	var status := TradePockets.contract_status(ctx.run)
+	if status.overtime_signed and not status.overtime_settled:
+		var at: Vector3 = ctx.player.shown_position() if ctx.player != null else Vector3.ZERO
+		TradePockets.settle_overtime_contract(ctx.run, ctx.run.stage_time, at)
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:

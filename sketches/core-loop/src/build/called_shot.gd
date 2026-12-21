@@ -148,13 +148,17 @@ func can_call() -> bool:
 func call_shot() -> bool:
 	if not can_call():
 		return false
+	_release()
+	return true
+
+
+func _release() -> void:
 	called = showing(held_s)
 	state = "called"
 	LoopTally.note(ctx.run, "called_shot")
 	_show(called, true)
 	ctx.events.world_fact.emit("shot_called", _stamp.global_position)
 	changed.emit(state, called)
-	return true
 
 
 func _line_free() -> bool:
