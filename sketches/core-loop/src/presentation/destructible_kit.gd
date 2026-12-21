@@ -9,7 +9,7 @@ const TRIANGLE_BUDGET := 3000
 const SHARD_TRIANGLE_BUDGET := 100
 const SHARD_MAX_M := 0.5
 
-const FAMILIES := ["wood", "scrap", "masonry", "steel", "timber", "brick", "glass", "rock"]
+const FAMILIES := ["wood", "scrap", "masonry", "steel"]
 const FAMILY_BY_TIER := {1: "wood", 2: "scrap", 3: "masonry", 4: "steel", 5: "steel"}
 const MATERIAL_ALIAS := {
 	"wood": "wood", "timber": "timber", "plank": "timber", "crate": "wood",
