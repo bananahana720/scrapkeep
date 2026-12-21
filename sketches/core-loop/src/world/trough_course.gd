@@ -24,6 +24,8 @@ const RIDE_LEAD_S := 0.75
 const RIDE_LEAD_M := Vector2(13.0, 28.0)
 const RIDE_LOOK_S := 0.5
 const RIDE_TURN := 1.4
+const MISSED_M := 80.0
+const ROUND_M := 14.0
 const RECOCK_S := 6.0
 
 var model: TroughRide
@@ -58,6 +60,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	_ctx = ctx_ref
 	_ground = Callable(_ctx.terrain, "height")
 	trough = Trough.from_row(row)
+	trough.seat_mouth(_ground)
 	model = TroughRide.new(trough)
 	var bake := _bake.bind(trough, _wreck_frames(), _baked)
 	if threaded:
@@ -316,16 +319,23 @@ func show_live(_live: bool, _pulse: float) -> void:
 func lead_point(ball: Vector3, ahead: float) -> Vector3:
 	var over := model.line()
 	var speed: float = _ctx.player.state.velocity.length()
-	var d := over.locate(ball).x + minf(ahead, clampf(speed * RIDE_LEAD_S, RIDE_LEAD_M.x, RIDE_LEAD_M.y))
+	var at := over.locate(ball)
+	# Beside the mouth, or already past it on the outside: back round to the front.
+	if not model.on_ground_line and at.x > trough.mouth_m - 4.0 and at.x < trough.mouth_m + MISSED_M and absf(at.y) > trough.inside_half(at.x):
+		return over.at(trough.mouth_m - ROUND_M)
+	var d := at.x + minf(ahead, clampf(speed * RIDE_LEAD_S, RIDE_LEAD_M.x, RIDE_LEAD_M.y))
 	if model.on_ground_line or d < trough.mouth_m + trough.mouth_len_m:
 		return over.at(d)
 	return trough.on_wall(d, trough.lean(d))
 
 
-# Which way a rider holds the stick to climb to the fast water and stay there. The bot rides by this; the game never does.
+# Which way a rider holds the stick to climb to the fast water and stay there, or zero for a ball outside the walls.
+# The bot rides by this; the game never does.
 func ride_wish(ball: Vector3) -> Vector3:
 	var over := model.line()
 	var at := over.locate(ball)
+	if not model.on_ground_line and (at.x < trough.mouth_m or absf(at.y) > maxf(trough.inside_half(at.x), trough.radius + trough.flat) or at.z < -1.0):
+		return Vector3.ZERO
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var along := over.tangent(at.x)
 	var side := over.side(at.x)
@@ -356,6 +366,9 @@ func _physics_process(delta: float) -> void:
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+		# Activities stops asking once the ride is decided. The water still has to run out.
+		if model.finished():
+			model.step(delta, ball, velocity)
 	if model.phase != TroughRide.DRY:
 		var dropped := model.drop_span(delta, ball)
 		if dropped >= 0:

@@ -58,6 +58,17 @@ func _shape() -> void:
 	trough.line.locate(trough.line.at(last - 60.0))
 	t.near("(a) a ball that jumps straight ahead is found where it is", trough.line.locate(trough.line.at(last)).x, last, 0.5)
 	t.check("(a) a mouth at least twice as wide", trough.half_width(trough.mouth_m) * 2.0 > 32.0)
+	var open_m := trough.mouth_m + 20.0
+	var ride := TroughRide.new(trough)
+	var wing := trough.line.at(open_m) + trough.line.side(open_m) * (trough.half_width(open_m) + 1.0) + Vector3.UP
+	t.check("(a) a ball in the mouth starts the ride, one beside a wing does not", ride.enters(_at(ride, open_m)) and not ride.enters(wing))
+	var low := func(x: float, z: float) -> float: return trough.line.at(trough.mouth_m).y - 1.4 + 0.0 * (x + z)
+	trough.seat_mouth(low)
+	var edge := trough.ring(trough.mouth_m)
+	var highest := -INF
+	for p in edge:
+		highest = maxf(highest, p.y - low.call(p.x, p.z))
+	t.check("(a) the front edge lies in the ground, not a step above it", highest < 0.0, "%.2f m" % highest)
 
 
 func _push() -> void:

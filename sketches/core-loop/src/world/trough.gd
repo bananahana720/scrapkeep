@@ -10,8 +10,13 @@ const STEP_M := 3.0
 const PROFILE := 20
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
-const MOUTH_FLAT_M := 30.0
+const MOUTH_FLAT_M := 44.0
 const MOUTH_ARC_DEG := 42.0
+# Over these first metres the mouth rises out of the ground, so there is no step to climb.
+const APRON_M := 16.0
+const APRON_SUNK_M := 0.25
+# How far up the curl still counts as inside, as a share of the radius.
+const INSIDE_SHARE := 0.5
 const HOOP_EVERY := 4
 const SHELL := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
@@ -33,6 +38,7 @@ var return_points := []
 var return_width := 0.0
 var lean_deg := 0.0
 var _lean := PackedFloat32Array()
+var _apron := PackedFloat32Array()
 
 
 # A polyline with rounded corners, sampled every few metres.
@@ -196,6 +202,18 @@ func half_width(d: float) -> float:
 	return radius + lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
 
 
+# How far off the middle a ball is still between the walls, and not leaning on them from outside.
+func inside_half(d: float) -> float:
+	return radius * INSIDE_SHARE + lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
+
+
+# Sinks the mouth's front edge into the real ground. `ground` is asked here and never again.
+func seat_mouth(ground: Callable) -> void:
+	_apron.clear()
+	for p in ring(mouth_m):
+		_apron.append(minf(float(ground.call(p.x, p.z)) - APRON_SUNK_M - p.y, 0.0))
+
+
 func wall_height() -> float:
 	return radius * (1.0 - cos(deg_to_rad(arc_deg)))
 
@@ -210,6 +228,10 @@ func ring(d: float) -> PackedVector3Array:
 	for k in PROFILE + 1:
 		var a := lerpf(-arc, arc, float(k) / PROFILE)
 		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
+	if d < mouth_m + APRON_M and not _apron.is_empty():
+		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
+		for k in out.size():
+			out[k].y += _apron[k] * sunk
 	return out
 
 

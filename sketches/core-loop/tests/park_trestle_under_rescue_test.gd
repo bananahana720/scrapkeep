@@ -12,7 +12,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SPOT_M := 450.0
 const ASIDE_M := 26.0
 const RESCUE_DEPTH := 14.0
-const FALL_S := 9.0
+# Long enough for the water to run the whole trough after the ride is lost.
+const FALL_S := 48.0
 
 var t := T.new("park_trestle_under_rescue_test")
 var game
@@ -32,18 +33,25 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	game.ctx.calm = true
 	game.flow.enter_stage(2, Vector3.ZERO, false)
+	# Quiet from here on. Set before the stage is entered it would also leave out the ride.
+	game.ctx.calm = true
 	var course = game.world.activities.site("surge_run").course
 	while not course.ready_to_ride():
 		await physics_frame
 	var line = course.trough.line
 	await _rests(line.at(SPOT_M), 2.0, "under the standing trough")
-	course.model.begin()
+	var site = game.world.activities.site("surge_run")
+	for i in int(12.0 * Engine.physics_ticks_per_second):
+		game.player.reset_to(line.at(course.trough.mouth_m + 8.0) + Vector3.UP * 1.1, Vector3.ZERO)
+		await physics_frame
+		if site.surge_live:
+			break
+	t.check("the ride starts at the mouth", site.surge_live)
 	var fallen: PackedByteArray = course.model.fallen
 	await _rests(line.at(SPOT_M) + line.side(SPOT_M) * ASIDE_M, FALL_S, "beside the spans as they fall")
 	fallen = course.model.fallen
-	t.check("spans really came down round it", fallen.count(1) >= 3, str(fallen))
+	t.check("the ride was lost at once, and every span still came down", not site.surge_live and not fallen.has(0), str(fallen))
 	var spot: Vector3 = line.at(SPOT_M)
 	var floor_y: float = game.ctx.terrain.floor_height(spot.x, spot.z)
 	# The rescue still catches a real fall: a ball well under the floor is put back on the map.

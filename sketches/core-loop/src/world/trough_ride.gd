@@ -10,6 +10,7 @@ const Trough := preload("res://src/world/trough.gd")
 
 enum { DRY, RUNNING, DRAINED }
 
+const ENTER_M := Vector2(6.0, 60.0)
 const MARKS := 6
 const MARK_REACH_M := 0.5
 
@@ -48,6 +49,8 @@ var gate_heights: Array[float] = []
 var next_gate := 0
 var phase := DRY
 var front := 0.0
+# The payout asks whether you finished further ahead of the water than this.
+var front_start := -SURF_AHEAD_M
 var elapsed := 0.0
 var caught := false
 var fallen := PackedByteArray()
@@ -103,6 +106,11 @@ func begin() -> void:
 	_out_s = 0.0
 
 
+# Won or lost, though the water may still be running.
+func finished() -> bool:
+	return _ended
+
+
 # The water has gone and nobody is still on the way down.
 func over() -> bool:
 	return phase == DRAINED and _ended
@@ -112,10 +120,10 @@ func ready_again() -> void:
 	phase = DRY
 
 
-# A ball that has just crossed the mouth on its way in.
+# A ball well inside the mouth, on its floor. One rolling past the outside of a wing starts nothing.
 func enters(ball: Vector3) -> bool:
 	var at := trough.line.locate(ball)
-	return at.x >= trough.mouth_m and at.x <= trough.mouth_m + 40.0 and absf(at.y) <= trough.half_width(at.x) and at.z > -1.0 and at.z < RIDE_HEADROOM_M
+	return at.x >= trough.mouth_m + ENTER_M.x and at.x <= trough.mouth_m + ENTER_M.y and absf(at.y) <= trough.inside_half(at.x) and at.z > 0.0 and at.z < RIDE_HEADROOM_M
 
 
 func in_trough(at: Vector3) -> bool:
@@ -208,7 +216,11 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var over := line()
 	var at := over.locate(ball)
-	var half := GROUND_HALF_M if on_ground_line or at.x < trough.mouth_m + trough.mouth_len_m else trough.radius + trough.flat
+	var half := trough.radius + trough.flat
+	if at.x < trough.mouth_m + trough.mouth_len_m:
+		half = trough.half_width(at.x)
+	elif on_ground_line:
+		half = GROUND_HALF_M
 	if absf(at.y) > half or at.z < -2.0 or at.z > RIDE_HEADROOM_M:
 		return Vector3.ZERO
 	var along := over.tangent(at.x)
