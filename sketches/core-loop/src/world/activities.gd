@@ -1003,6 +1003,7 @@ func clear() -> void:
 	if fallback_dest != null and is_instance_valid(fallback_dest):
 		if fallback_dest.has_method("teardown"):
 			fallback_dest.teardown()
+		remove_child(fallback_dest)
 		fallback_dest.queue_free()
 	_pending_stage = false
 
@@ -2060,7 +2061,7 @@ func _camp_destructibles():
 	if pieces != null and is_instance_valid(pieces):
 		return pieces
 	var existing := get_node_or_null("CampActivityDestructibles")
-	if existing != null and is_instance_valid(existing):
+	if existing != null and is_instance_valid(existing) and not existing.is_queued_for_deletion():
 		return existing
 	var fallback := Destructibles.new()
 	fallback.name = "CampActivityDestructibles"
