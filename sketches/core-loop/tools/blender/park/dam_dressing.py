@@ -56,7 +56,8 @@ GROUND_BIN = SKETCH / "assets/park/park_dam/ground.bin"
 BUDGETS = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 
 FLUSH = 0.12
-OFF_BASE, OFF_PAINT, OFF_MARK, OFF_TOP = 0.04, 0.06, 0.08, 0.10
+# a mark sits under 3 cm over the skin, so the model check reads it as paint and not as a part hanging in the air
+OFF_BASE, OFF_PAINT, OFF_MARK, OFF_TOP = 0.04, 0.055, 0.067, 0.10
 DETAIL_TRIS = 1000
 GATE_SINK = 0.15
 GATE_REACH = 1.9
@@ -1350,7 +1351,7 @@ def loft_world(d, out, col, slot, outline, zf, zb, color_of):
 
 def face_marks(d, out, pts_xy, z, facing, color, slot="enamel"):
     """A flat polygon painted on a cap face of an arch: facing +1 faces +z (back), -1 faces -z (front)."""
-    poly = [(x, y, z + facing * 0.05) for x, y in pts_xy]
+    poly = [(x, y, z + facing * 0.028) for x, y in pts_xy]
     if facing < 0:
         poly = poly[::-1]
     out.add(slot, [node_local(d, p) for p in poly], color, up=False)
