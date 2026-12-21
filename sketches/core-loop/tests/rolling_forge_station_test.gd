@@ -139,6 +139,9 @@ func _station() -> void:
 	_check(station.commit(rev) and not station.commit(rev), "exchange once")
 	_check(run.parts.count(fuel) == held.count(fuel) - 1 and target in run.parts and run.cogs == wallet - 20, "exact exchange")
 	_check(game.player.state.velocity == velocity and not paused, "momentum")
+	station.step()
+	var cell: Dictionary = station.cell()
+	_check(not cell.is_empty() and station.commit(station.revision) and cell.part_id in run.parts, "take remaining cell")
 
 
 func _pad(button: JoyButton, down: bool) -> void:
@@ -152,6 +155,8 @@ func _pad(button: JoyButton, down: bool) -> void:
 func _controls(station) -> void:
 	var ws = game.workshop()
 	ws.armed = true
+	var companion: Dictionary = game.run.companion
+	game.run.companion = Companion.new().to_dict()
 	var strip = ws.station_prompt
 	var reward := RewardView.new()
 	Glyphs.device = "pad"
@@ -168,8 +173,6 @@ func _controls(station) -> void:
 	reward.free()
 	var mode: int = game.process_mode
 	game.process_mode = Node.PROCESS_MODE_DISABLED
-	var ws_mode: int = ws.process_mode
-	ws.process_mode = Node.PROCESS_MODE_ALWAYS
 	var original = game.player.source
 	var keyboard := RecordingKeyboard.new()
 	game.player.source = keyboard
@@ -178,9 +181,18 @@ func _controls(station) -> void:
 	game.run.cogs = 0
 	var recipe: String = game.build.field_rig.recipe_name()
 	_pad(ws.Bindings.CONSUMABLE_PAD, true)
-	for button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT]:
+	var controls := {
+		JOY_BUTTON_DPAD_UP: "cl_bay_2", JOY_BUTTON_DPAD_DOWN: "cl_active",
+		JOY_BUTTON_DPAD_RIGHT: "cl_bay_3", JOY_BUTTON_LEFT_SHOULDER: "cl_ultimate",
+		JOY_BUTTON_DPAD_LEFT: "cl_bay_1",
+	}
+	for action in ws.ACTIONS:
+		var pad: int = ws.ACTIONS[action][1]
+		_check(pad == JOY_BUTTON_INVALID or pad in controls, "guarded binding " + action)
+	for button in controls:
 		keyboard.buttons.clear()
 		_pad(button, true)
+		_check(Input.is_action_just_pressed(controls[button]), "gameplay input registered %d" % button)
 		keyboard.poll(intent)
 		_check(keyboard.buttons == [button], "consume %d" % button)
 		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1 and not Input.is_action_pressed("cl_retry"), "isolated %d" % button)
@@ -189,15 +201,28 @@ func _controls(station) -> void:
 	_pad(ws.Bindings.CONSUMABLE_PAD, false)
 	_check(game.build.field_rig.recipe_name() != recipe, "L3 + LB cycles rig")
 	_check(station.pick == station.offers()[1].part_id, "L3 + Up cycles pick")
+	game.run.companion = companion
 	game.player.source = original
-	ws.process_mode = ws_mode
 	game.process_mode = mode
 	game.run.cogs = wallet
 	Glyphs.device = "kbm"
-	station.select_offer(0)
+	_fuel_and_cell(station)
+
+
+func _fuel_and_cell(station) -> void:
+	var offers: Array = station.offers()
+	var cell: Dictionary = station.cell()
+	_check(not cell.is_empty(), "charge cell offered")
+	station.select_offer(offers.size() - 1)
+	_check(station.take("next") and station.pick == "", "cycle to cell")
+	_check(station.take("next") and station.pick == offers[0].part_id, "wrap to first part")
 	var target: String = station.pick
 	game.run.add_part(target, "test")
 	_check(not station.select_fuel(target), "exclude self")
+	station.select_offer(1)
+	_check(station.select_fuel(target), "other offer can use part")
+	station.select_offer(0)
+	_check(station.fuel() != target, "replace fuel matching new offer")
 	game.run.remove_part(target)
 	station.select_offer(1)
 	var spare: String = station.fuel()

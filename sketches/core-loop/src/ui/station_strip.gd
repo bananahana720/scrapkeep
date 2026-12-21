@@ -14,7 +14,7 @@ const Companion := preload("res://src/core/companion.gd")
 
 const HAND := UiTokens.Hand.KEEPER
 const WIDTH := 410.0
-const ROW := 30.0
+const ROW := 26.0
 const TITLES := {"Salvage": "Scrap forge", "Draft": "Gate draft", "": "Beacon vent"}
 const BADGES := {"Salvage": "clamp", "Draft": "double_chevron", "": "cross"}
 
@@ -52,24 +52,29 @@ func sync(terminal, actions: Dictionary, screen: Vector2) -> void:
 	text = _title + "   " + _purse
 	_rows.clear()
 	var offers: Array = terminal.offers()
+	var change := {}
 	if not offers.is_empty():
-		var hint := "Forge" if kind == "Salvage" else "Buy"
+		var hint := "Buy" if kind == "Draft" or terminal.cell_selected else "Forge"
 		var key := String(actions.part[3 if _pad else 2])
-		_add(actions.next, "Next offer    /    " + ("Roll closer" if _preview else hint + " with " + key))
-		var change := {}
+		_add(actions.next, "Next  ·  " + ("Roll closer" if _preview else hint + " " + key))
 		for offer in offers:
 			var id: String = offer.part_id
 			var cost: int = -offer.net_cogs
 			var ready: bool = game.run.cogs >= cost and not Parts.stacked_out(id, game.run.parts)
-			if kind == "Salvage":
+			if kind == "Salvage" and offer.selected:
 				ready = ready and terminal.fuel() != "" and terminal.fuel() != id
 			_add(actions.part if offer.selected else [], Parts.display_name(id), ready, id, cost)
 			if offer.selected:
 				_rows.back()["selected"] = true
 				change = offer.change
-		if kind == "Salvage":
-			var fuel: String = terminal.fuel()
-			_add(actions.fuel, "Give " + Parts.display_name(fuel) if fuel != "" else "Need a loose part", fuel != "", fuel)
+	if not cell.is_empty():
+		var binding: Array = actions.part if _pad and terminal.cell_selected else actions.cell
+		_add(binding, Parts.display_name(cell.part_id), game.run.cogs >= cell.price, cell.part_id, cell.price)
+		_rows.back()["selected"] = terminal.cell_selected
+	if kind == "Salvage" and not offers.is_empty() and not terminal.cell_selected:
+		var fuel: String = terminal.fuel()
+		_add(actions.fuel, "Give " + Parts.display_name(fuel) if fuel != "" else "Need a loose part", fuel != "", fuel)
+	if not change.is_empty():
 		_makers(change)
 	if kind == "Salvage":
 		if rig != "":
@@ -82,19 +87,17 @@ func sync(terminal, actions: Dictionary, screen: Vector2) -> void:
 			var piece: String = shop.stow_preview()
 			var cost := "   /   Unseat " + String(Companion.row_of(piece).name) if piece != "" else ""
 			_add(actions.carry, "Carry core" + cost)
-	if not cell.is_empty():
-		_add(actions.cell, Parts.display_name(cell.part_id), game.run.cogs >= cell.price, cell.part_id, cell.price)
 	if terminal.can_repair():
 		_add(actions.repair, "Repair hull", game.run.cogs >= terminal.REPAIR, "", terminal.REPAIR)
-	size = Vector2(WIDTH, 82 + _rows.size() * ROW)
-	position = Vector2(22, maxf(12, (screen.y - size.y) * 0.5)).round()
+	size = Vector2(WIDTH, 72 + _rows.size() * ROW)
+	position = Vector2(screen.x - size.x - 22, (screen.y - size.y) * 0.5).round()
 	queue_redraw()
 
 
 func _add(binding: Array, words: String, ready := true, id := "", cost := -1) -> void:
 	var key: String = "" if binding.is_empty() else binding[3 if _pad else 2]
 	var price := "" if cost < 0 else ("Free" if cost == 0 else "−%d" % cost)
-	_rows.append({"key": key, "words": words, "ready": ready, "id": id, "price": price})
+	_rows.append({"key": key, "words": words, "ready": ready and not _preview, "id": id, "price": price})
 	text += "\n%s %s %s" % [key, words, price]
 
 
@@ -127,7 +130,7 @@ func _draw() -> void:
 	draw_line(Vector2(18, 52), Vector2(WIDTH - 18, 52), accent, 1.5)
 	for i in _rows.size():
 		var row: Dictionary = _rows[i]
-		var y := 74 + ROW * i
+		var y := 70 + ROW * i
 		var ink := UiTokens.TEXT if row.ready else UiTokens.quiet()
 		if row.has("pips"):
 			_draw_progress(row, y, accent)
@@ -135,7 +138,7 @@ func _draw() -> void:
 		var x := 20.0
 		if row.id != "":
 			if row.get("selected", false):
-				draw_rect(Rect2(14, y - 14, WIDTH - 28, 28), Color(accent, 0.22))
+				draw_rect(Rect2(14, y - 13, WIDTH - 28, 26), Color(accent, 0.22))
 				draw_colored_polygon(PackedVector2Array([Vector2(15, y - 6), Vector2(22, y), Vector2(15, y + 6)]), accent)
 			var mark := EquipmentMarks.for_id(row.id)
 			if mark == null:
@@ -147,7 +150,7 @@ func _draw() -> void:
 			x = maxf(x, 92)
 		_line(row.words, Vector2(x, y + 6), WIDTH - x - (85 if row.price != "" else 20), ink)
 		if row.price != "":
-			_line(row.price if row.ready else "× " + row.price, Vector2(WIDTH - 89, y + 6), 66,
+			_line(row.price if row.ready or _preview else "× " + row.price, Vector2(WIDTH - 89, y + 6), 66,
 				accent if row.ready else ink, UiTokens.CAPTION, HORIZONTAL_ALIGNMENT_RIGHT)
 
 

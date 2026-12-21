@@ -11,14 +11,14 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const ACTIONS := {
-	"carry": [KEY_8, JOY_BUTTON_LEFT_SHOULDER, "8", "L3 + LB"],
+	"carry": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
 	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "L3 + Left"],
-	"cell": [KEY_5, JOY_BUTTON_DPAD_UP, "5", "L3 + Up"],
+	"cell": [KEY_5, JOY_BUTTON_INVALID, "5", ""],
 	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "L3 + Right"],
-	"next": [KEY_9, JOY_BUTTON_RIGHT_SHOULDER, "9", "L3 + RB"],
-	"rig": [KEY_0, JOY_BUTTON_Y, "0", "L3 + Y"],
-	"fuel": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
-	"reroll": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
+	"next": [KEY_T, JOY_BUTTON_DPAD_UP, "T", "L3 + Up"],
+	"rig": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
+	"fuel": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
+	"reroll": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
 }
 const LAYER := 4
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
@@ -390,16 +390,21 @@ func station_key(event: InputEvent) -> bool:
 	if event is InputEventJoypadButton:
 		if (terminal.preview == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
 			return false
+	var key: int = event.physical_keycode if event is InputEventKey else KEY_NONE
+	if key == KEY_7:
+		key = KEY_G
 	for action in ACTIONS:
-		if action == "fuel" and terminal.preview != "Salvage":
+		if action in ["carry", "reroll"] and terminal.preview != "Draft":
+			continue
+		if action in ["rig", "fuel"] and terminal.preview != "Salvage":
 			continue
 		var binding: Array = ACTIONS[action]
-		if (event is InputEventKey and event.physical_keycode == binding[0]) or (event is InputEventJoypadButton and event.button_index == binding[1]):
+		if key == binding[0] or (key == KEY_8 and action == "carry") or (event is InputEventJoypadButton and event.button_index == binding[1]):
 			if event is InputEventJoypadButton:
 				Bindings.claim_consumable_chord()
 				_consume_pad(event)
 			var accepted: bool
-			if action == "part" and terminal.station == "Salvage":
+			if action == "part" and (terminal.station == "Salvage" or terminal.cell_selected):
 				accepted = station_prompt.visible and terminal.commit(station_prompt.revision)
 			else:
 				accepted = terminal.take(action)
@@ -452,7 +457,8 @@ func _companion_wanted(event: InputEvent) -> bool:
 		return false
 	if event is InputEventKey:
 		return event.pressed and not event.echo and event.physical_keycode == KEY_M
-	return event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER
+	return event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER \
+		and not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD)
 
 
 func _note_menu_nav() -> void:

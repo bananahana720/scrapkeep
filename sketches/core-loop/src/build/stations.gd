@@ -12,6 +12,7 @@ const SHELF_EXTENSION := 8.0
 const PREVIEW_HYSTERESIS := 3.0
 const RANGE := 12.0
 const HYSTERESIS := 2.0
+const CELL_INDEX := -1
 const REPAIR := 15
 const RECAST := 40
 const SCRAP := 20
@@ -30,13 +31,16 @@ var _key := ""
 var _stock := {}
 var _selected := {}
 var _fuel := ""
+var cell_selected: bool:
+	get:
+		return preview != "" and _selected.get(_key, 0) == CELL_INDEX
 var pick: String:
 	get:
 		var ids: Array = _stock.get(_key, [])
-		return "" if preview == "" or ids.is_empty() else ids[_selected[_key]]
+		return "" if preview == "" or ids.is_empty() or cell_selected else ids[_selected[_key]]
 var revision: int:
 	get:
-		return hash([run.stage, _key, pick, fuel(), run.parts, run.cogs, rerolls, draft_done,
+		return hash([run.stage, _key, pick, cell().get("part_id", "") if cell_selected else "", fuel(), run.parts, run.cogs, rerolls, draft_done,
 			_recast, game.build.makers.racked_id(), is_instance_valid(_scrapped_at)])
 var _site: Node3D
 var _scrapped_at: Node3D
@@ -121,6 +125,10 @@ func step() -> void:
 	_key = str(_site.global_position) if _site != null else preview
 	if preview != "" and not _stock.has(_key) and not run.override_on("shops_and_crates_shut"):
 		_roll_part()
+	if preview == "Salvage" and _recast and not cell_selected and not cell().is_empty():
+		_selected[_key] = CELL_INDEX
+	elif cell_selected and cell().is_empty():
+		_selected[_key] = 0
 
 
 func _roll_part() -> void:
@@ -149,7 +157,7 @@ func _roll_part() -> void:
 func _fuels() -> Array:
 	var ids := []
 	for id in run.parts:
-		if id not in ids and id not in Items.CELLS and Fabricators.can_scrap(id, run):
+		if id != pick and id not in ids and id not in Items.CELLS and Fabricators.can_scrap(id, run):
 			ids.append(id)
 	return ids
 
@@ -157,16 +165,10 @@ func _fuels() -> Array:
 func fuel() -> String:
 	if preview != "Salvage" or is_instance_valid(_scrapped_at) or not part_available():
 		return ""
-	if _fuel != "":
-		return _fuel if Fabricators.can_scrap(_fuel, run) else ""
 	var ids := _fuels()
-	for id in ids:
-		if id != pick and run.parts.count(id) > 1:
-			return id
-	for id in ids:
-		if id != pick:
-			return id
-	return ""
+	if _fuel not in ids:
+		_fuel = ids.front() if not ids.is_empty() else ""
+	return _fuel
 
 
 func select_fuel(part_id_or_step) -> bool:
@@ -206,7 +208,11 @@ func offers() -> Array:
 
 func commit(quoted_revision: int) -> bool:
 	step()
-	if quoted_revision != revision or station == "" or not part_available() or run.override_on("shops_and_crates_shut"):
+	if quoted_revision != revision or station == "" or run.override_on("shops_and_crates_shut"):
+		return false
+	if cell_selected:
+		return take("cell")
+	if not part_available():
 		return false
 	if station == "Draft" or _site == _scrapped_at:
 		return take("part")
@@ -229,7 +235,7 @@ func reroll_price() -> int:
 
 
 func cell() -> Dictionary:
-	if station == "" or (draft_done if station == "Draft" else _cell_bought) or run.override_on("shops_and_crates_shut"):
+	if preview == "" or (draft_done if preview == "Draft" else _cell_bought) or run.override_on("shops_and_crates_shut"):
 		return {}
 	for offer in game.build.shop.charge_offers():
 		if offer.can:
@@ -276,7 +282,13 @@ func take(choice: String) -> bool:
 			game.events.reward_offered.emit(gates.offers)
 		"next":
 			var count: int = _stock.get(_key, []).size()
-			return preview != "" and count > 1 and select_offer((_selected[_key] + 1) % count)
+			if preview == "" or count == 0 or (draft_done if preview == "Draft" else _recast):
+				return false
+			var next: int = _selected[_key] + 1
+			if next == count and not cell().is_empty():
+				_selected[_key] = CELL_INDEX
+				return true
+			return select_offer(next % count)
 		"fuel":
 			var ids := _fuels()
 			return not ids.is_empty() and select_fuel((ids.find(fuel()) + 1) % ids.size())
@@ -291,8 +303,10 @@ func take(choice: String) -> bool:
 			_scrapped_at = _site
 		"cell":
 			var offer := cell()
-			if offer.is_empty() or not run.spend_cogs(offer.price):
+			if station == "" or offer.is_empty() or not run.spend_cogs(offer.price):
 				return false
+			if cell_selected:
+				_selected[_key] = 0
 			run.add_part(offer.part_id, "station")
 			if station == "Draft":
 				draft_done = true
