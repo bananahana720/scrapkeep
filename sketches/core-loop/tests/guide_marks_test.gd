@@ -80,6 +80,9 @@ func _run() -> void:
 				var mote_mmi := node.get_node_or_null("FlightMoteStream") as MultiMeshInstance3D
 				if mote_mmi == null or not _near_fade_ok(mote_mmi.material_override as ShaderMaterial):
 					bad_near.append(String(spec["id"]))
+				var debris_mmi := node.get_node_or_null("FlightDebrisStream") as MultiMeshInstance3D
+				if debris_mmi == null or not _near_fade_ok(debris_mmi.material_override as ShaderMaterial):
+					bad_near.append(String(spec["id"]) + "_debris")
 			elif kind == "cable":
 				var node := marks.cable(String(spec["id"]), spec["from"], spec["to"], spec)
 				if node != null:
@@ -94,10 +97,25 @@ func _run() -> void:
 	t.check("all six parks build launchers and cables with marks", built_count > 0 and total_launchers > 0 and total_cables > 0,
 		"%d marks (%d launchers, %d cables)" % [built_count, total_launchers, total_cables])
 
-	# Distinct per-world looks from data table.
+	# Distinct per-world looks from data table + greyscale sky contrast for wind-carried solid debris.
 	var looks := [GuideMarks.WORLD_LOOKS[1]["mote_tint"], GuideMarks.WORLD_LOOKS[2]["mote_tint"], GuideMarks.WORLD_LOOKS[3]["mote_tint"]]
 	t.check("three distinct world mote looks configured in data",
 		looks[0] != looks[1] and looks[1] != looks[2] and looks[0] != looks[2], str(looks))
+	for w_id in [1, 2, 3]:
+		var c := GuideMarks.debris_sky_contrast(w_id)
+		t.check("world %d solid debris meets greyscale sky contrast (>= %.2f)" % [w_id, GuideMarks.MIN_SKY_CONTRAST],
+			c >= GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % c)
+	# Planted fault: pale white strip over pale white cloud fails the greyscale contrast rule.
+	var bad_c := GuideMarks.color_contrast(Color("f5f7f9"), Color("eef2f6"))
+	t.check("planted: white debris on white cloud fails greyscale contrast check",
+		bad_c < GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % bad_c)
+	# Forged steel shackle geometry is smooth (high segment count) and uses the enamel shader.
+	var shackle := GuideMarks.shackle_mesh()
+	var s_verts: int = (shackle.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var s_mat := GuideMarks.make_shackle_material()
+	t.check("forged hook shackle is smooth (>= 800 verts) and uses guide_shackle shader",
+		s_verts >= 800 and s_mat.shader != null and s_mat.shader.resource_path.ends_with("guide_shackle.gdshader"),
+		"verts=%d" % s_verts)
 
 	# Planted faults must fail the exact same checks.
 	var planted_float := ArrayMesh.new()

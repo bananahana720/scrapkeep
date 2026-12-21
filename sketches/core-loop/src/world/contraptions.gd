@@ -341,7 +341,7 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _steam_mat: Material
-var _bite_ring_mat: StandardMaterial3D
+var _bite_ring_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
@@ -409,13 +409,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_bite_ring_mat = _make_collar_mat(Palette.ARC, 1.35, 0.96)
-	_bite_ring_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	_bite_ring_mat.distance_fade_min_distance = 4.5
-	_bite_ring_mat.distance_fade_max_distance = 9.0
+	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
-	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
+	_bite_collar_mesh = GuideMarks.shackle_mesh()
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.queue_free()
 	guide_marks = GuideMarks.new()
@@ -1210,17 +1207,39 @@ func step_sightline_motion(delta: float) -> void:
 	if guide_marks != null and is_instance_valid(guide_marks):
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		guide_marks.update(_last_ball, cam, delta)
+	var cam_pos := Vector3.ZERO
+	var cam_fwd := Vector3.FORWARD
+	var has_cam := false
+	if is_inside_tree():
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			cam_pos = cam.global_position
+			cam_fwd = -cam.global_basis.z
+			has_cam = true
 	for entry in _bite_collars:
 		var collar = entry["node"]
 		if collar == null or not is_instance_valid(collar):
 			continue
-		var cnode := collar as Node3D
+		var cnode := collar as GeometryInstance3D
 		if not cnode.visible:
 			continue
-		cnode.rotate_y(delta * 1.45)
-		cnode.rotate_x(delta * 0.65)
-		var cbreathe := 1.0 + 0.08 * sin(_fx_clock * 2.6 + float(entry["phase"]))
-		cnode.scale = Vector3.ONE * (float(entry["base_scale"]) * cbreathe)
+		# Gentle hanging shackle sway (reduced_motion already returned early above).
+		var phase := float(entry["phase"])
+		cnode.rotation.y = sin(_fx_clock * 0.72 + phase) * 0.35 + phase
+		cnode.rotation.z = sin(_fx_clock * 1.15 + phase * 1.3) * 0.07
+		cnode.scale = Vector3.ONE * float(entry["base_scale"])
+		var focus := 0.0
+		var pos := cnode.global_position
+		var dist := _last_ball.distance_to(pos)
+		if dist <= 46.0:
+			var reach_w := 1.0 - smoothstep(26.0, 46.0, dist)
+			var aim_w := 1.0
+			if has_cam:
+				var to_hook := pos - cam_pos
+				if to_hook.length_squared() > 0.01:
+					aim_w = smoothstep(0.80, 0.96, cam_fwd.dot(to_hook.normalized()))
+			focus = reach_w * aim_w
+		cnode.set_instance_shader_parameter("focus", focus)
 
 
 func _notification(what: int) -> void:
@@ -2667,37 +2686,4 @@ static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
 		st.add_vertex(cap_c)
 		st.add_vertex(Vector3(cos(a1) * cap_r, height, sin(a1) * cap_r))
 		st.add_vertex(Vector3(cos(a0) * cap_r, height, sin(a0) * cap_r))
-	return st.commit()
-
-
-static func _make_collar_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
-	mat.albedo_color = Color(color.r, color.g, color.b, alpha)
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = FlashGuard.info(emit) if FlashGuard.on else emit
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mat
-
-
-static func _make_collar_ring_mesh(radius: float, tube: float, sides: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for axis in [Vector3.UP, Vector3.RIGHT]:
-		var basis := Basis.IDENTITY if axis == Vector3.UP else Basis(Vector3.FORWARD, PI * 0.5)
-		for i in sides:
-			var a0 := TAU * float(i) / float(sides)
-			var a1 := TAU * float(i + 1) / float(sides)
-			var inner_r := radius - tube
-			var outer_r := radius + tube
-			var p0: Vector3 = basis * Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
-			var p1: Vector3 = basis * Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
-			var p2: Vector3 = basis * Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
-			var p3: Vector3 = basis * Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
-			var n: Vector3 = (basis * Vector3.UP).normalized()
-			for v in [p0, p1, p2, p0, p2, p3]:
-				st.set_normal(n)
-				st.add_vertex(v)
 	return st.commit()
