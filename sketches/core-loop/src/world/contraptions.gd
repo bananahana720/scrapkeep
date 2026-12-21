@@ -11,6 +11,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -1314,6 +1315,9 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 				var material := RecipeProps.slot_material(String(original.resource_name) if original != null else "")
 				if material != null:
 					view.set_surface_override_material(i, material)
+			# Tall launcher gauges sit right beside the rolling line.
+			if recipe == "gauge":
+				view.add_to_group(HordeCover.HULL_GROUP)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
