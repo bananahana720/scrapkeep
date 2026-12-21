@@ -81,6 +81,38 @@ test("ensureNodeModules symlinks node_modules in a git worktree when lockfiles a
   }
 });
 
+test("worktree deps accepts metadata without Oggs but rejects mismatched or partial stems", (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "ensure-no-oggs-"));
+  const home = process.env.HOME;
+  t.after(() => {
+    if (home === undefined) delete process.env.HOME;
+    else process.env.HOME = home;
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  process.env.HOME = tmp;
+  const primary = path.join(tmp, "primary");
+  const wt = path.join(tmp, "wt");
+  const music = "sketches/core-loop/assets/music_ace";
+  const source = path.join(primary, music);
+  mkdirSync(source, { recursive: true });
+  git(primary, "init", "-q");
+  makeFakePrimary(primary);
+  const hash = createHash("sha256").update("stem").digest("hex");
+  writeFileSync(path.join(source, "STEMS.sha256"), `${hash}  a.ogg\n${hash}  b.ogg\n`);
+  writeFileSync(path.join(source, "manifest.json"), "{}");
+  git(primary, "add", "package-lock.json", music);
+  git(primary, "commit", "-q", "-m", "init");
+  git(primary, "worktree", "add", "-q", "--detach", wt, "HEAD");
+
+  const result = ensureNodeModules(wt);
+  assert.equal(result.ok, true);
+  assert.equal(lstatSync(path.join(wt, "node_modules")).isSymbolicLink(), true);
+  writeFileSync(path.join(source, "a.ogg"), "wrong");
+  assert.throws(() => ensureNodeModules(wt), /1 mismatched/);
+  writeFileSync(path.join(source, "a.ogg"), "stem");
+  assert.throws(() => ensureNodeModules(wt), /1 verified, 1 missing/);
+});
+
 test("worktree deps restores pinned stems on first link and when modules already exist", (t) => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "ensure-stems-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));

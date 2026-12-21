@@ -58,11 +58,14 @@ export function sync(to, sources) {
     if (found) {
       mkdirSync(path.dirname(dest), { recursive: true });
       try {
-        linkSync(found, dest);
-      } catch (error) {
-        if (["EXDEV", "EPERM", "EACCES", "ENOSYS"].includes(error.code))
+        try {
+          linkSync(found, dest);
+        } catch (error) {
+          if (!["EXDEV", "EPERM", "EACCES", "ENOSYS"].includes(error.code)) throw error;
           copyFileSync(found, dest, constants.COPYFILE_EXCL);
-        else if (error.code !== "EEXIST") throw error;
+        }
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
       }
       if (sha256(dest) !== hash)
         result.mismatched.push({ file: rel, why: `copy from ${found} does not hash as listed` });
@@ -99,8 +102,8 @@ export function ensureStems(repo, { skipWithoutSource = false } = {}) {
   const sources = defaultSources(repo).filter(
     (dir) => path.resolve(dir) !== target && existsSync(dir),
   );
-  if (skipWithoutSource && !sources.length) return;
   const { copied, present, missing, mismatched } = sync(target, sources);
+  if (skipWithoutSource && !copied.length && !present.length && !mismatched.length) return;
   if (missing.length || mismatched.length || (!copied.length && !present.length))
     throw new Error(
       `stems-sync: ${copied.length + present.length} verified, ${missing.length} missing, ${mismatched.length} mismatched in ${target}`,
