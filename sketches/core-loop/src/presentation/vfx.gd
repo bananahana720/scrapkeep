@@ -570,13 +570,8 @@ static func ring_alpha(age: float) -> float:
 	return lerpf(RING_ALPHA, RING_ALPHA * RING_REST, smoothstep(RING_READ, RING_READ + RING_SETTLE, age))
 
 
-static func ring_view(index: int, tint: Color) -> MeshInstance3D:
-	var ring := MeshInstance3D.new()
-	var radius := 1.32 + 0.12 * index
-	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.085, 64)
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = """
+const RING_SHADER_META := &"_vfx_ring_shader"
+const RING_SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color;
@@ -594,6 +589,27 @@ void fragment() {
 	ALPHA = opacity * (0.18 + 0.82 * tail);
 }
 """
+
+
+static func _ring_shader() -> Shader:
+	var loop := Engine.get_main_loop()
+	if loop != null and loop.has_meta(RING_SHADER_META):
+		var cached: Variant = loop.get_meta(RING_SHADER_META)
+		if cached is Shader:
+			return cached as Shader
+	var shader := Shader.new()
+	shader.code = RING_SHADER_CODE
+	if loop != null:
+		loop.set_meta(RING_SHADER_META, shader)
+	return shader
+
+
+static func ring_view(index: int, tint: Color) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var radius := 1.32 + 0.12 * index
+	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.085, 64)
+	var mat := ShaderMaterial.new()
+	mat.shader = _ring_shader()
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("opacity", FlashGuard.info(RING_ALPHA))
 	ring.material_override = mat

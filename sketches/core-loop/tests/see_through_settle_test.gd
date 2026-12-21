@@ -29,7 +29,8 @@ func _initialize() -> void:
 		rows.append("arm %.1f m: %.2f at the ball, %.2f past it, %.2f at %.1f m from the lens" % [ball_m, at_ball, behind, by_lens, ball_m * 0.3])
 	t.check("the trail clears the lens and stays whole at the ball", trail_ok, "; ".join(rows))
 	var view := Vfx.ring_view(0, Color.WHITE)
-	var mat := view.material_override as StandardMaterial3D
-	t.check("a ring is drawn at the news alpha", mat != null and is_equal_approx(mat.albedo_color.a, Vfx.RING_ALPHA), "alpha %.2f" % (mat.albedo_color.a if mat != null else -1.0))
+	var mat := view.material_override as ShaderMaterial
+	var opacity := float(mat.get_shader_parameter("opacity")) if mat != null else -1.0
+	t.check("a ring is drawn at the news alpha", mat != null and is_equal_approx(opacity, Vfx.RING_ALPHA), "alpha %.2f" % opacity)
 	view.free()
 	quit(t.verdict())

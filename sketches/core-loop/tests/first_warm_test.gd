@@ -10,6 +10,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -85,7 +86,10 @@ func _run() -> void:
 	var want := ArmourMarks.READ_STATES.values().map(func(state): return ArmourMarks.word_text(state))
 	t.check("and every stamp word stands beside it", words.size() == want.size() and words.all(func(w): return w in want and w != ""), "%s vs %s" % [words, want])
 	var ring: Array = views.get("synergy_ring", [])
-	t.check("the synergy ring is add_ring's", ring.size() == 1 and ring[0]["name"] == "SynergyRing" and ring[0]["blend"] == BaseMaterial3D.BLEND_MODE_ADD)
+	var built_ring := _read(Vfx.ring_view(0, Color.WHITE))
+	t.check("the synergy ring is add_ring's", ring.size() == 1 and ring[0]["name"] == "SynergyRing"
+		and ring[0]["shader"] != null and ring[0]["shader"] == built_ring["shader"]
+		and "blend_add" in ring[0]["shader"].code)
 	var pickups: Array = views.get("scrap_pickup", [])
 	var variants := ScrapField.PICKUP_VARIANTS.size()
 	t.check("each scrap pickup and recovery cluster and the cog stands, in the pickup shader a field piece wears",
