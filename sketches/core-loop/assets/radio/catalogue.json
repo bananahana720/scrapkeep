@@ -243,18 +243,15 @@
    "pick": "spillway-loop",
    "tier": "b-side",
    "world": 1,
-   "place": "Cable Reach: hold the relay",
+   "place": "Any relay",
    "found": {
     "on": "event_ended",
     "where": {
      "event_id": "hold_the_relay",
      "outcome": "won"
-    },
-    "stage": [
-     2
-    ]
+    }
    },
-   "where": "Hold a relay on the Cable Reach.",
+   "where": "Hold a relay until you win.",
    "sleeve": "Fast changes. The relay kept time better than the drummer.",
    "bpm": 160,
    "key": "D minor",
@@ -646,7 +643,7 @@
    "place": "Any champion, worn down",
    "found": {
     "on": "heard",
-    "tune": "euro-champion"
+    "tune": "anthem-champion"
    },
    "where": "Wear a champion down to its last third.",
    "sleeve": "The champion's entrance, extended for the dance floor.",
@@ -810,15 +807,15 @@
    "pick": "roam-highdraft",
    "tier": "take",
    "world": 3,
-   "place": "Highdraft: ten launches in one stage",
+   "place": "Highdraft: a gate launch",
    "found": {
     "on": "launched",
-    "count": 10,
+    "count": 1,
     "stage": [
      5
     ]
    },
-   "where": "Spend more time in the air than on the ground.",
+   "where": "Launch from a gate in the Highdraft islands.",
    "sleeve": "Played on a kite. The kite was not consulted.",
    "bpm": 145,
    "key": "G minor",
@@ -944,7 +941,7 @@
    "place": "The Mind's last phase, survived",
    "found": {
     "on": "heard",
-    "tune": "euro-mind-final"
+    "tune": "anthem-mind-heavier"
    },
    "where": "Stay alive in the Mind's last phase.",
    "sleeve": "The Mind, thinking at 150 beats per minute. It still won't shut up.",
@@ -1306,7 +1303,7 @@
    "place": "The Waking's last phase",
    "found": {
     "on": "heard",
-    "tune": "waking-final"
+    "tune": "anthem-waking-heavier"
    },
    "where": "Take the Waking to its last phase.",
    "sleeve": "The Waking's theme, before it woke. Or after. Unclear.",

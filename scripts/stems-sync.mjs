@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
@@ -49,7 +57,16 @@ export function sync(to, sources) {
     }
     if (found) {
       mkdirSync(path.dirname(dest), { recursive: true });
-      copyFileSync(found, dest);
+      try {
+        try {
+          linkSync(found, dest);
+        } catch (error) {
+          if (!["EXDEV", "EPERM", "EACCES", "ENOSYS"].includes(error.code)) throw error;
+          copyFileSync(found, dest, constants.COPYFILE_EXCL);
+        }
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
       if (sha256(dest) !== hash)
         result.mismatched.push({ file: rel, why: `copy from ${found} does not hash as listed` });
       else result.copied.push(rel);
@@ -69,6 +86,7 @@ export function defaultSources(repo, home = os.homedir()) {
   const scratch = path.join(home, "scratch");
   return [
     path.join(mainRepo, MUSIC),
+    path.join(scratch, "music-reno", "canonical-oggs"),
     path.join(scratch, "w46", "music_ace-v2"),
     path.join(scratch, "w33", "music_ace-full"),
     path.join(scratch, "w19", "music_ace-full"),
@@ -76,6 +94,22 @@ export function defaultSources(repo, home = os.homedir()) {
     path.join(scratch, "w17", "music_ace-full"),
     path.join(scratch, "repage", "music_ace"),
   ];
+}
+
+export function ensureStems(repo, { skipWithoutSource = false } = {}) {
+  const target = path.resolve(repo, MUSIC);
+  if (!existsSync(path.join(target, HASHES))) return;
+  const sources = defaultSources(repo).filter(
+    (dir) => path.resolve(dir) !== target && existsSync(dir),
+  );
+  const { copied, present, missing, mismatched } = sync(target, sources);
+  if (skipWithoutSource && !copied.length && !present.length && !mismatched.length) return;
+  if (missing.length || mismatched.length || (!copied.length && !present.length))
+    throw new Error(
+      `stems-sync: ${copied.length + present.length} verified, ${missing.length} missing, ${mismatched.length} mismatched in ${target}`,
+    );
+  const marker = path.join(target, ".gdignore");
+  if (!existsSync(marker)) writeFileSync(marker, "", { flag: "a" });
 }
 
 function main(argv) {

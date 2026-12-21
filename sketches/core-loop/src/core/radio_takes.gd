@@ -7,6 +7,12 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const PATH := "res://assets/radio/catalogue.json"
 const TIERS := ["b-side", "take", "legend"]
 const SPECIAL_RULES := ["heard", "cache"]
+const HEARD_ANTHEMS := ["anthem-waking-heavier", "anthem-mind-heavier", "anthem-champion"]
+const PARK_EVENTS := {
+	"flood": ["plunge_pool_flood", "west_wash_flash_flood", "wasteway_flash_flood", "sump_flood", "meander_flash_flood"],
+	"dust_squall": ["dust_devils"],
+	"scrap_stampede": ["ambush_altar", "hauler_bounty"],
+}
 const LIVE := "live"
 const AUTO := "auto"
 const MIXTAPE := "mixtape"
@@ -131,8 +137,13 @@ static func by_signal() -> Dictionary:
 
 static func counts(rule: Dictionary, args: Dictionary, stage: int) -> bool:
 	var stages: Array = rule.get("stage", [])
-	if not stages.is_empty() and not stage in stages:
+	if not stages.is_empty() and not stages.any(func(s): return int(s) == stage):
 		return false
+	var where: Dictionary = rule.get("where", {})
+	for key in ["event_id", "device_id"]:
+		var expected = where.get(key)
+		if PARK_EVENTS.has(expected) and args.get(key) in PARK_EVENTS[expected]:
+			args = args.merged({key: expected}, true)
 	return RowCheck.matches_facts(rule, args, true)
 
 
@@ -184,7 +195,8 @@ static func _rule_errors(id: String, rule: Dictionary, signals: Dictionary) -> A
 	var on := String(rule.get("on", ""))
 	match on:
 		"heard":
-			return [] if not TuneRows.row(String(rule.get("tune", ""))).is_empty() else ["take %s: heard names no record" % id]
+			var tune := String(rule.get("tune", ""))
+			return [] if tune in HEARD_ANTHEMS or not TuneRows.row(tune).is_empty() else ["take %s: heard names no record" % id]
 		"cache":
 			return [] if String(rule.get("park", "")) != "" and String(rule.get("spot", "")) != "" else ["take %s: cache needs park and spot" % id]
 	if not signals.has(on):
