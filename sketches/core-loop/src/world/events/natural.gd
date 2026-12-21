@@ -63,6 +63,8 @@ var _pending_key := 0
 var _pending_rows: Array = []
 var _pending_plan := {}
 var _marks_pending := false
+var _water_views := {}
+var _preview_frame := -1
 var _entry_skip_frame := -1
 static var _plans := {}
 static var _marks_job := {}
@@ -554,10 +556,40 @@ static func _at(terrain, site: Dictionary) -> Vector3:
 	return Vector3(x, float(site.y) if site.y != null else terrain.height(x, z), z)
 
 
-func _land_water(row: Dictionary, state: Dictionary) -> void:
+func _make_water(surface: WaterSurface) -> WaterView:
 	var water := WaterView.new()
 	add_child(water)
-	water.setup(state.water_surface)
+	water.setup(surface)
+	return water
+
+
+func prepare_water_views() -> bool:
+	if not is_prepared():
+		_step_pending()
+		return false
+	if _preview_frame < 0:
+		for id in _prepared:
+			var entry: Dictionary = _prepared[id]
+			if entry.has("water_surface"):
+				_water_views[id] = _make_water(entry.water_surface)
+		_preview_frame = Engine.get_frames_drawn()
+	if not _water_views.is_empty():
+		if Engine.get_frames_drawn() <= _preview_frame:
+			return false
+		for water in _water_views.values():
+			water.hide()
+	return true
+
+
+func _land_water(row: Dictionary, state: Dictionary) -> void:
+	# Only the visual surface can exist ahead of the event. The water field
+	# and its depth still change exclusively on the original landing tick.
+	var water: WaterView = _water_views.get(row.id)
+	if water == null:
+		water = _make_water(state.water_surface)
+	else:
+		_water_views.erase(row.id)
+		water.show()
 	water.site = state.site
 	water.geometry = state.geometry
 	var depth := minf(ParkSchema.MAX_EVENT_WATER_M, maxf(0.0, float(row.effect.get("depth_m", 0.0))))
@@ -940,6 +972,8 @@ func release() -> void:
 		if _overlay_map != null:
 			world.terrain.maps[world.terrain.stage - 1] = _original_map
 	_water_field.surfaces.clear()
+	_water_views.clear()
+	_preview_frame = -1
 	_prepared.clear()
 	_pending_key = 0
 	_pending_rows.clear()

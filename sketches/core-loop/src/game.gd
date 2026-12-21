@@ -1988,6 +1988,9 @@ func _dam_drawn() -> bool:
 		var scenery: Script = _hooked_scenery.get(Worlds.scenery_of(ctx.stages.world_of(run.stage)))
 		if scenery != null and scenery.has_method("prepare_park_frame") and not scenery.call("prepare_park_frame", root):
 			return false
+		var natural: Node = world.event_families.get("natural")
+		if natural != null and not natural.prepare_water_views():
+			return false
 		var warm := get_node_or_null("BakeWarm")
 		if warm != null and not warm.is_warmed():
 			return false
