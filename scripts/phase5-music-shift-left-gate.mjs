@@ -27,8 +27,7 @@ import { captureArgs } from "./gauntlet/eyes.mjs";
 import { defaultSources, parseHashes } from "./stems-sync.mjs";
 import { sha256File } from "./lib/fs-walk.mjs";
 
-const contractPath =
-  "/home/andrew/Projects/scrapkeep/artifacts/local/audit/phase5-music-contract.json";
+export const contractPath = join(REPO_ROOT, "scripts/phase5-music.contract.json");
 const baseline = "scripts/sketch-lint.baseline.json";
 
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
