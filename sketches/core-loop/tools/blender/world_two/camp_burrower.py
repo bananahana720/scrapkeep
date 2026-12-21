@@ -110,26 +110,26 @@ def _add_helical_screw(part, slot, center_g, dir_g, length=5.65, r_shaft=0.28, r
 
 
 def _add_trough_u(part, slot, center_g, tilt_x, length=5.6, inner_w=2.30, side_h=1.22, wall=0.14, color=w2.C_IRON_DK):
-    """Closed manifold thick U-channel trough aligned along tilted auger axle."""
-    # Cross-section in local Godot (X, Y-perp) -> Blender (X, Z) extruded along local Blender Y (wait: use prism along Z then rotate!)
+    """Closed manifold thick U-channel trough aligned along tilted auger axle, opening UP & FRONT."""
     hw = inner_w * 0.5
     ow = hw + wall
-    # Local 2D (x, y) where +y is "up" perpendicular to screw axis
+    # With rot=(TILT_X, 0, 0) where TILT_X < 0, local -Y maps to Godot (+0.832 up, +0.555 front),
+    # so define the U opening along local -Y (negated y, reversed winding so normals stay outward).
     outline = [
-        (-ow, -0.58 - wall),
-        (ow, -0.58 - wall),
-        (ow, side_h - 0.58),
-        (ow + 0.16, side_h - 0.58),
-        (ow + 0.16, side_h - 0.42),
-        (hw, side_h - 0.42),
-        (hw, -0.58),
-        (-hw, -0.58),
-        (-hw, side_h - 0.42),
-        (-ow - 0.16, side_h - 0.42),
-        (-ow - 0.16, side_h - 0.58),
-        (-ow, side_h - 0.58),
+        (-ow, 0.58 + wall),
+        (ow, 0.58 + wall),
+        (ow, -(side_h - 0.58)),
+        (ow + 0.16, -(side_h - 0.58)),
+        (ow + 0.16, -(side_h - 0.42)),
+        (hw, -(side_h - 0.42)),
+        (hw, 0.58),
+        (-hw, 0.58),
+        (-hw, -(side_h - 0.42)),
+        (-ow - 0.16, -(side_h - 0.42)),
+        (-ow - 0.16, -(side_h - 0.58)),
+        (-ow, -(side_h - 0.58)),
     ]
-    # prism extrudes along local Blender Z; rotate by TILT_X to align with A_DIR!
+    outline.reverse()
     m = common.mtx(g(*center_g), (tilt_x, 0.0, 0.0))
     return part.prism(slot, outline, length, matrix=m, color=color)
 
