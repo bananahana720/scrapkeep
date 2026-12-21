@@ -105,7 +105,7 @@ const PARK_PLACEMENTS := {
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-120.0, -230.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-320.0, -496.0), "face": Vector2(0.0, -1.0)},
@@ -121,7 +121,7 @@ const PARK_PLACEMENTS := {
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
 	"park_flume": Vector2(88.0, -496.0),
-	"park_pit": Vector2(88.0, -496.0),
+	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(48.0, -496.0),
 	"park_islands": Vector2(-320.0, 112.0),
 	"park_crown": Vector2(112.0, -496.0),
@@ -130,7 +130,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -140,7 +140,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
@@ -214,7 +214,7 @@ const WORLD_FINDS := {
 const EVENT_RHYTHMS := {
 	"park_dam": {"opening": "plunge_pool_flood", "alternate": "east_bench_dropship", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
 	"park_flume": {"opening": "hollow_trestle_collapse", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
-	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
+	"park_pit": {"opening": "sump_flood", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
 	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
 	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
 	"park_crown": {"opening": "needle_strikes", "alternate": "meander_flash_flood", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},

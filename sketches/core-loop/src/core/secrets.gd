@@ -131,7 +131,7 @@ const DOOR_FOR := "door.brindle_clock_run"
 const WARDS := {
 	"dam_ledge_ward": {"world": 1, "site": "lobber_ledge", "at": [-185, 455]},
 	"flume_pond_ward": {"world": 1, "site": "weir_pond", "at": [-650, -690]},
-	"pit_wash_ward": {"world": 2, "site": "wash_berm", "at": [-464, -496]},
+	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
 	"sinkhole_cone_ward": {"world": 2, "site": "cinder_cone", "at": [-496, -752]},
 	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
 	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},

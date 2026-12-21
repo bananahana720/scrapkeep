@@ -23,7 +23,7 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const PARKS := ["park_pit", "park_sinkhole", "park_test"]
 # The parks with no berm mask, loaded only to check the mask stays off.
 const OTHER_PARKS := ["park_dam", "park_flume", "park_sinkhole", "park_crown", "park_islands"]
-const BERM_ROWS := ["dump_berm_east", "dump_berm_west", "rim_road_berm", "haul_ramp_berm", "wash_berm", "bench3_west_berm"]
+const BERM_ROWS := ["dump_berm_east", "dump_berm_west", "bench3_west_berm"]
 const BERM_PAD := 2.0
 const CELLS := 800
 # Cells from another slot or the edge within which the colour map is feathered (park_ground_surface_test.gd).
@@ -244,7 +244,7 @@ func _mask(id: String) -> PackedByteArray:
 				var d := Vector2(-CELLS + 2 * i, -CELLS + 2 * j) - at
 				if absf(d.dot(along)) <= hl and absf(d.dot(across)) <= hw:
 					mask[j * SIDE + i] = 1
-	t.eq("park_pit has six berm rows", rows, 6)
+	t.eq("park_pit has three berm rows", rows, 3)
 	return mask
 
 

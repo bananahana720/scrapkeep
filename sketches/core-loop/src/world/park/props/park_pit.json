@@ -1,4327 +1,3737 @@
 {
- "schema": "scrapkeep-park-props/1",
- "map": "park_pit",
  "kit": "res://assets/models/park/props/pit/manifest.json",
- "templates": {
-  "low_marker": {
-   "story": "Bench marker knocked flat, the old bell on its side, lagging dropped where the crew left.",
-   "props": [
-    {
-     "kind": "bench_sign",
-     "v": "b",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 24,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "shift_bell",
-     "v": "b",
-     "at": [
-      2.6,
-      1.4
-     ],
-     "yaw_deg": -70,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -3.2,
-      1.6
-     ],
-     "yaw_deg": 50,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "b",
-     "at": [
-      3.8,
-      -1.8
-     ],
-     "yaw_deg": -15,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -4.5,
-      -0.8
-     ],
-     "yaw_deg": 80,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      1.0,
-      3.6
-     ],
-     "yaw_deg": 20,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -1.5,
-      -3.2
-     ],
-     "yaw_deg": 70,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      5.2,
-      2.6
-     ],
-     "yaw_deg": -40,
-     "scale": 0.9,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "low_cores": {
-   "story": "Spilled drill-core trays beside dropped lagging, scrub taking the cuttings.",
-   "props": [
-    {
-     "kind": "core_trays",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "b",
-     "at": [
-      3.6,
-      -1.4
-     ],
-     "yaw_deg": -35,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      -3.2,
-      0.8
-     ],
-     "yaw_deg": 65,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -4.4,
-      -1.6
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      2.6,
-      2.8
-     ],
-     "yaw_deg": 90,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      5.2,
-      1.2
-     ],
-     "yaw_deg": -60,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -1.0,
-      -3.4
-     ],
-     "yaw_deg": 120,
-     "scale": 0.9,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "low_scrub": {
-   "story": "Bursage and cholla thickening along the haul road's edge.",
-   "props": [
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 30,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      2.6,
-      1.4
-     ],
-     "yaw_deg": 120,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -2.8,
-      1.0
-     ],
-     "yaw_deg": -40,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      1.2,
-      -2.8
-     ],
-     "yaw_deg": 70,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -4.6,
-      -1.6
-     ],
-     "yaw_deg": 10,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      4.4,
-      -1.8
-     ],
-     "yaw_deg": -80,
-     "scale": 0.85,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -1.0,
-      3.8
-     ],
-     "yaw_deg": 160,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "low_bell_tail": {
-   "story": "The fallen shift bell with its rope tail, a sign board face-up beside it.",
-   "props": [
-    {
-     "kind": "shift_bell",
-     "v": "b",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 15,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bench_sign",
-     "v": "b",
-     "at": [
-      3.4,
-      0.8
-     ],
-     "yaw_deg": -30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -3.0,
-      1.0
-     ],
-     "yaw_deg": 55,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "b",
-     "at": [
-      1.0,
-      -3.2
-     ],
-     "yaw_deg": 90,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      -4.4,
-      -1.6
-     ],
-     "yaw_deg": 20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      5.0,
-      -2.2
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      3.6,
-      3.4
-     ],
-     "yaw_deg": -100,
-     "scale": 0.9,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "lunch_spot": {
-   "story": "Crew lunch spot: a pail shelf, offcuts to sit on, scrub taking the shade.",
-   "props": [
-    {
-     "kind": "lunch_shelf",
-     "v": "a",
-     "at": [
-      0,
-      1.5
-     ],
-     "yaw_deg": 8,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      -3.4,
-      -0.8
-     ],
-     "yaw_deg": -25,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      3.6,
-      0.6
-     ],
-     "yaw_deg": 40,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      2.8,
-      -2.8
-     ],
-     "yaw_deg": 65,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -4.8,
-      2.2
-     ],
-     "yaw_deg": 10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -1.5,
-      -3.2
-     ],
-     "yaw_deg": 110,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      5.5,
-      -2.0
-     ],
-     "yaw_deg": -50,
-     "scale": 0.85,
-     "tilt_deg": 2
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      9.5,
-      2.6
-     ],
-     "yaw_deg": 104,
-     "scale": 0.92,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -1.4,
-      -8.2
-     ],
-     "yaw_deg": 103,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -3.9,
-      -3.6
-     ],
-     "yaw_deg": -42,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      7.5,
-      -5.5
-     ],
-     "yaw_deg": 4,
-     "scale": 1.13,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -7.2,
-      -0.8
-     ],
-     "yaw_deg": -25,
-     "scale": 1.13,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      5.0,
-      -3.4
-     ],
-     "yaw_deg": -111,
-     "scale": 1.05,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -8.7,
-      4.5
-     ],
-     "yaw_deg": -134,
-     "scale": 0.88,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "assay_post": {
-   "story": "Assay post at the bench face: balance, ledger board, trays of core with copper veins.",
-   "props": [
-    {
-     "kind": "assay_bench",
-     "v": "a",
-     "at": [
-      0,
-      2
-     ],
-     "yaw_deg": 12,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bench_sign",
-     "v": "a",
-     "at": [
-      -4.5,
-      -2
-     ],
-     "yaw_deg": -25,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "a",
-     "at": [
-      4,
-      0
-     ],
-     "yaw_deg": -10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "b",
-     "at": [
-      5.5,
-      -3
-     ],
-     "yaw_deg": 35,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -5.5,
-      2.5
-     ],
-     "yaw_deg": 60,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      0,
-      -4
-     ],
-     "yaw_deg": -60,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      7,
-      2.5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lunch_shelf",
-     "v": "a",
-     "at": [
-      -8,
-      -0.5
-     ],
-     "yaw_deg": -130,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -6.8,
-      -5.5
-     ],
-     "yaw_deg": 170,
-     "scale": 0.96,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      6.4,
-      0.8
-     ],
-     "yaw_deg": -55,
-     "scale": 0.93,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      6.2,
-      5.3
-     ],
-     "yaw_deg": -143,
-     "scale": 0.93,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      2.6,
-      4.2
-     ],
-     "yaw_deg": -74,
-     "scale": 1.09,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -7.8,
-      -2.3
-     ],
-     "yaw_deg": 133,
-     "scale": 0.99,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -2.5,
-      9.5
-     ],
-     "yaw_deg": 158,
-     "scale": 0.86,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "water_stop": {
-   "story": "Haul-road water stop: a bled tank on cribs, a stub of ore cart waiting beside it.",
-   "props": [
-    {
-     "kind": "water_tank",
-     "v": "*",
-     "at": [
-      0,
-      4
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_cart_stub",
-     "v": "a",
-     "at": [
-      6,
-      0.5
-     ],
-     "yaw_deg": -40,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      -5,
-      -1.5
-     ],
-     "yaw_deg": 20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bench_sign",
-     "v": "a",
-     "at": [
-      -3,
-      -4.5
-     ],
-     "yaw_deg": -70,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -7,
-      2
-     ],
-     "yaw_deg": 50,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "b",
-     "at": [
-      8,
-      -4
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      2.5,
-      -3.5
-     ],
-     "yaw_deg": -20,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      4,
-      -6
-     ],
-     "yaw_deg": 100,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -4.6,
-      0.9
-     ],
-     "yaw_deg": 88,
-     "scale": 1.12,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      5.6,
-      5.8
-     ],
-     "yaw_deg": -134,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -7.1,
-      8.2
-     ],
-     "yaw_deg": 144,
-     "scale": 1.12,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      3.5,
-      -5.6
-     ],
-     "yaw_deg": 175,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -4.6,
-      -6.3
-     ],
-     "yaw_deg": 111,
-     "scale": 0.87,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      7.2,
-      3.9
-     ],
-     "yaw_deg": -110,
-     "scale": 0.98,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "cart_overgrown": {
-   "story": "Ore cart gone to bursage on its stub, a bucket and a scatter of lagging beside it.",
-   "props": [
-    {
-     "kind": "ore_cart_stub",
-     "v": "c",
-     "at": [
-      0,
-      3
-     ],
-     "yaw_deg": 25,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "b",
-     "at": [
-      -3,
-      4
-     ],
-     "yaw_deg": 80,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "b",
-     "at": [
-      5,
-      2
-     ],
-     "yaw_deg": 0,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "a",
-     "at": [
-      -5,
-      -1.5
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "c",
-     "at": [
-      4,
-      -3
-     ],
-     "yaw_deg": -35,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_cart_stub",
-     "v": "b",
-     "at": [
-      -8,
-      6
-     ],
-     "yaw_deg": -60,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      2,
-      -5.5
-     ],
-     "yaw_deg": 20,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      8,
-      -1
-     ],
-     "yaw_deg": 50,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      2.8,
-      5.0
-     ],
-     "yaw_deg": 129,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      5.5,
-      2.9
-     ],
-     "yaw_deg": 40,
-     "scale": 1.05,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      4.2,
-      -1.7
-     ],
-     "yaw_deg": 26,
-     "scale": 0.94,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      9.4,
-      -0.0
-     ],
-     "yaw_deg": -116,
-     "scale": 1.14,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      4.6,
-      -7.3
-     ],
-     "yaw_deg": 10,
-     "scale": 0.97,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      6.8,
-      1.4
-     ],
-     "yaw_deg": -92,
-     "scale": 0.99,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "shift_corner": {
-   "story": "Shift corner: the bell post, the lunch shelf, the windsock gone limp.",
-   "props": [
-    {
-     "kind": "shift_bell",
-     "v": "a",
-     "at": [
-      0,
-      3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lunch_shelf",
-     "v": "b",
-     "at": [
-      -4.5,
-      -0.5
-     ],
-     "yaw_deg": -40,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "windsock",
-     "v": "b",
-     "at": [
-      5.5,
-      -1.5
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      2,
-      -4
-     ],
-     "yaw_deg": 70,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -6.5,
-      2.5
-     ],
-     "yaw_deg": -20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      -2,
-      -4
-     ],
-     "yaw_deg": 110,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "assay_bench",
-     "v": "b",
-     "at": [
-      7.5,
-      3
-     ],
-     "yaw_deg": -150,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "a",
-     "at": [
-      -9,
-      5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      7.3,
-      7.9
-     ],
-     "yaw_deg": -38,
-     "scale": 1.13,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -4.9,
-      4.8
-     ],
-     "yaw_deg": -143,
-     "scale": 0.88,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -10.1,
-      -1.3
-     ],
-     "yaw_deg": 77,
-     "scale": 0.93,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -6.1,
-      8.7
-     ],
-     "yaw_deg": -132,
-     "scale": 0.93,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      1.9,
-      5.0
-     ],
-     "yaw_deg": -147,
-     "scale": 1.08,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -6.8,
-      2.2
-     ],
-     "yaw_deg": 90,
-     "scale": 0.96,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "bench_survey": {
-   "story": "Bench survey station: the numbered sign, the windsock, core trays on the ground.",
-   "props": [
-    {
-     "kind": "bench_sign",
-     "v": "a",
-     "at": [
-      0,
-      3
-     ],
-     "yaw_deg": 8,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "windsock",
-     "v": "b",
-     "at": [
-      -6,
-      5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "a",
-     "at": [
-      4,
-      0.5
-     ],
-     "yaw_deg": -20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      -4,
-      -2
-     ],
-     "yaw_deg": 40,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      6.5,
-      3
-     ],
-     "yaw_deg": -70,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      1.5,
-      -3.5
-     ],
-     "yaw_deg": -30,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "b",
-     "at": [
-      -9,
-      1
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      8.4,
-      2.0
-     ],
-     "yaw_deg": -133,
-     "scale": 0.97,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -5.4,
-      -3.5
-     ],
-     "yaw_deg": 95,
-     "scale": 1.14,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -4.4,
-      -1.8
-     ],
-     "yaw_deg": -27,
-     "scale": 1.06,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -2.2,
-      7.0
-     ],
-     "yaw_deg": 61,
-     "scale": 0.86,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -2.3,
-      4.4
-     ],
-     "yaw_deg": 98,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -3.1,
-      5.1
-     ],
-     "yaw_deg": 45,
-     "scale": 1.12,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -0.9,
-      8.0
-     ],
-     "yaw_deg": 9,
-     "scale": 0.89,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "haul_graveyard": {
-   "story": "Where the last haul truck died: tyre flat, bed tipped, lagging and scrub left around it.",
-   "props": [
-    {
-     "kind": "haul_truck",
-     "v": "*",
-     "at": [
-      0,
-      6
-     ],
-     "yaw_deg": 22,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -6,
-      -2
-     ],
-     "yaw_deg": -35,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -9,
-      1
-     ],
-     "yaw_deg": 80,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      8,
-      -1
-     ],
-     "yaw_deg": 10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      5,
-      -4
-     ],
-     "yaw_deg": 60,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "water_tank",
-     "v": "b",
-     "at": [
-      -10,
-      8
-     ],
-     "yaw_deg": -15,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lunch_shelf",
-     "v": "b",
-     "at": [
-      8.5,
-      -4.5
-     ],
-     "yaw_deg": -30,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "b",
-     "at": [
-      10,
-      3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "c",
-     "at": [
-      3,
-      -5.5
-     ],
-     "yaw_deg": 95,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      5.1,
-      3.6
-     ],
-     "yaw_deg": 68,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      4.6,
-      -5.1
-     ],
-     "yaw_deg": 111,
-     "scale": 0.96,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -0.4,
-      4.6
-     ],
-     "yaw_deg": 63,
-     "scale": 0.97,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      6.0,
-      2.7
-     ],
-     "yaw_deg": -105,
-     "scale": 1.13,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      5.4,
-      -7.3
-     ],
-     "yaw_deg": 127,
-     "scale": 0.98,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      0.8,
-      7.9
-     ],
-     "yaw_deg": -88,
-     "scale": 0.95,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "drill_yard": {
-   "story": "Powder-cut drill rig left in its yard, steels and cuttings spilled toward the track.",
-   "props": [
-    {
-     "kind": "drill_rig_wreck",
-     "v": "*",
-     "at": [
-      0,
-      6
-     ],
-     "yaw_deg": -20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "a",
-     "at": [
-      -6,
-      -2
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "b",
-     "at": [
-      8,
-      0
-     ],
-     "yaw_deg": -60,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "c",
-     "at": [
-      5,
-      -4
-     ],
-     "yaw_deg": -10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "b",
-     "at": [
-      -9,
-      3
-     ],
-     "yaw_deg": 70,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_trays",
-     "v": "a",
-     "at": [
-      -3.5,
-      -5
-     ],
-     "yaw_deg": 20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      3,
-      -7
-     ],
-     "yaw_deg": 130,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      10,
-      -3
-     ],
-     "yaw_deg": -100,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -5.1,
-      7.7
-     ],
-     "yaw_deg": 87,
-     "scale": 1.03,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -1.1,
-      -4.3
-     ],
-     "yaw_deg": -161,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      1.2,
-      -4.3
-     ],
-     "yaw_deg": -32,
-     "scale": 0.85,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      5.1,
-      -4.6
-     ],
-     "yaw_deg": 74,
-     "scale": 0.89,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      -2.2,
-      6.3
-     ],
-     "yaw_deg": -53,
-     "scale": 0.88,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      5.1,
-      2.9
-     ],
-     "yaw_deg": 63,
-     "scale": 0.99,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "rope_yard": {
-   "story": "Hoist-rope wagon parked by its bell, the long rope coiled where the shift ended.",
-   "props": [
-    {
-     "kind": "rope_drum_wagon",
-     "v": "*",
-     "at": [
-      0,
-      6
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "shift_bell",
-     "v": "a",
-     "at": [
-      -8,
-      0
-     ],
-     "yaw_deg": -30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "a",
-     "at": [
-      5,
-      -4
-     ],
-     "yaw_deg": -75,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      8,
-      -1
-     ],
-     "yaw_deg": 15,
-     "scale": 1.1,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "a",
-     "at": [
-      -10,
-      5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -4,
-      -4
-     ],
-     "yaw_deg": 100,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lunch_shelf",
-     "v": "a",
-     "at": [
-      7,
-      3
-     ],
-     "yaw_deg": 180,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "rock_bucket",
-     "v": "b",
-     "at": [
-      2,
-      -6
-     ],
-     "yaw_deg": 30,
-     "scale": 0.9,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      0.5,
-      -4.4
-     ],
-     "yaw_deg": -51,
-     "scale": 0.95,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "cholla",
-     "v": "c",
-     "at": [
-      -1.6,
-      -3.7
-     ],
-     "yaw_deg": -29,
-     "scale": 0.97,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      6.2,
-      3.3
-     ],
-     "yaw_deg": 1,
-     "scale": 1.09,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "c",
-     "at": [
-      -1.8,
-      6.9
-     ],
-     "yaw_deg": 156,
-     "scale": 1.03,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "timber_lagging",
-     "v": "b",
-     "at": [
-      3.8,
-      -2.0
-     ],
-     "yaw_deg": -74,
-     "scale": 0.89,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "bursage",
-     "v": "a",
-     "at": [
-      -0.3,
-      8.9
-     ],
-     "yaw_deg": -160,
-     "scale": 1.03,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "last_haul": {
-   "story": "The last haul: an ore car off its stub of track, the spill nobody shovelled back, the crew's tools set down at the noon whistle.",
-   "props": [
-    {
-     "kind": "ore_car",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "*",
-     "at": [
-      6,
-      3
-     ],
-     "yaw_deg": 40,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      -5,
-      4
-     ],
-     "yaw_deg": 120,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "notice_post",
-     "v": "*",
-     "at": [
-      4,
-      -6
-     ],
-     "yaw_deg": 200,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "a",
-     "at": [
-      -6,
-      -3
-     ],
-     "yaw_deg": 10,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "change_shack": {
-   "story": "The change shack: hats on the pegs, a lunch pail on the bench, a shift that never clocked in.",
-   "props": [
-    {
-     "kind": "change_house",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "haul_tyre",
-     "v": "a",
-     "at": [
-      7,
-      2
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      -3,
-      -6
-     ],
-     "yaw_deg": 60,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      -7,
-      3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lagging_stack",
-     "v": "b",
-     "at": [
-      5,
-      -6
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "drill_pad": {
-   "story": "The drill pad: mast laid down for a move, the next round's cores racked, the blasting mat dragged off the last shot.",
-   "props": [
-    {
-     "kind": "drill_rig",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_rack",
-     "v": "*",
-     "at": [
-      6,
-      -4
-     ],
-     "yaw_deg": 80,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "blast_mat",
-     "v": "*",
-     "at": [
-      -6,
-      4
-     ],
-     "yaw_deg": 20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "*",
-     "at": [
-      -4,
-      -5
-     ],
-     "yaw_deg": 140,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      7,
-      4
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "core_shed": {
-   "story": "Where the geologist laid out the cores in the sun and walked off to lunch.",
-   "props": [
-    {
-     "kind": "core_rack",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "core_rack",
-     "v": "b",
-     "at": [
-      0,
-      2.6
-     ],
-     "yaw_deg": 4,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lagging_stack",
-     "v": "a",
-     "at": [
-      -4,
-      -2
-     ],
-     "yaw_deg": 15,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "notice_post",
-     "v": "a",
-     "at": [
-      3,
-      -3
-     ],
-     "yaw_deg": 190,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "c",
-     "at": [
-      4,
-      3
-     ],
-     "yaw_deg": 60,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "powder_line": {
-   "story": "The powder crew's last setup: mat, hose and hammer, the shot never fired.",
-   "props": [
-    {
-     "kind": "blast_mat",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "*",
-     "at": [
-      3,
-      -2
-     ],
-     "yaw_deg": 70,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      -3,
-      1.5
-     ],
-     "yaw_deg": 200,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      2,
-      3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "prospector": {
-   "story": "The old prospector's camp on the rim: cold fire, coffee pot, a hat with the widest brim in the Dig. He was here before the pit.",
-   "props": [
-    {
-     "kind": "fire_ring",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      -3,
-      2.5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      3,
-      2
-     ],
-     "yaw_deg": 90,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "c",
-     "at": [
-      2.5,
-      -2.5
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "tyre_yard": {
-   "story": "The haul shop's spare tyres, rolled out of the way and forgotten.",
-   "props": [
-    {
-     "kind": "haul_tyre",
-     "v": "b",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "haul_tyre",
-     "v": "a",
-     "at": [
-      4,
-      -2
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lagging_stack",
-     "v": "*",
-     "at": [
-      -4,
-      2
-     ],
-     "yaw_deg": 50,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "b",
-     "at": [
-      2,
-      3
-     ],
-     "yaw_deg": 200,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "a",
-     "at": [
-      -3,
-      -3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "saguaro_bones": {
-   "story": "Saguaro skeletons that died before the pit opened, their ribs bleached on the rim.",
-   "props": [
-    {
-     "kind": "saguaro_bones",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "saguaro_bones",
-     "v": "*",
-     "at": [
-      6,
-      4
-     ],
-     "yaw_deg": 140,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "saguaro_bones",
-     "v": "c",
-     "at": [
-      -5,
-      5
-     ],
-     "yaw_deg": 250,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      3,
-      -4
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      -4,
-      -3
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "core_pallet": {
-   "story": "Sample cores and the grab-sample heap they came from, logged by nobody.",
-   "props": [
-    {
-     "kind": "core_rack",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      3.5,
-      2
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      -3,
-      1.5
-     ],
-     "yaw_deg": 80,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "shift_lunch": {
-   "story": "Where a bench crew ate lunch on a dead tyre and left the hose coiled for later.",
-   "props": [
-    {
-     "kind": "haul_tyre",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "c",
-     "at": [
-      3.5,
-      -1.5
-     ],
-     "yaw_deg": 140,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "b",
-     "at": [
-      -3.5,
-      1
-     ],
-     "yaw_deg": 20,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "a",
-     "at": [
-      1,
-      3.5
-     ],
-     "yaw_deg": 0,
-     "scale": 0.8,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "shift_break": {
-   "story": "Lagging stacked for the next set of the bench face, and the timber gang's tools laid on top where the foreman could count them.",
-   "props": [
-    {
-     "kind": "lagging_stack",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      3.5,
-      1.5
-     ],
-     "yaw_deg": 60,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "*",
-     "at": [
-      -3.5,
-      1.0
-     ],
-     "yaw_deg": 200,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      1.0,
-      -3.5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "tyre_garden": {
-   "story": "A dead haul tyre somebody filled with dirt and a cutting of prickly pear. It took.",
-   "props": [
-    {
-     "kind": "haul_tyre",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      3.5,
-      1.5
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "prickly_pear",
-     "v": "*",
-     "at": [
-      -3.0,
-      2.5
-     ],
-     "yaw_deg": 0,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      2.0,
-      -3.5
-     ],
-     "yaw_deg": 40,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "mat_stack": {
-   "story": "Spare blasting mats dragged into a heap for the next round, the powder crew's hose on top.",
-   "props": [
-    {
-     "kind": "blast_mat",
-     "v": "*",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "blast_mat",
-     "v": "*",
-     "at": [
-      1.5,
-      2.5
-     ],
-     "yaw_deg": 70,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lagging_stack",
-     "v": "b",
-     "at": [
-      -3.5,
-      -1.0
-     ],
-     "yaw_deg": 15,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "*",
-     "at": [
-      3.0,
-      -2.5
-     ],
-     "yaw_deg": 120,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "spill_pile": {
-   "story": "Grab samples nobody bagged: three heaps by grade, a shovel left in the richest one.",
-   "props": [
-    {
-     "kind": "ore_heap",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "b",
-     "at": [
-      3.5,
-      1.0
-     ],
-     "yaw_deg": 50,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "ore_heap",
-     "v": "c",
-     "at": [
-      -3.0,
-      2.5
-     ],
-     "yaw_deg": 120,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      1.5,
-      -3.0
-     ],
-     "yaw_deg": 210,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "drill_steel": {
-   "story": "Drill steel and cores laid out by length, the bit-sharpener's tools beside them.",
-   "props": [
-    {
-     "kind": "core_rack",
-     "v": "b",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "hose_coil",
-     "v": "a",
-     "at": [
-      3.5,
-      1.0
-     ],
-     "yaw_deg": 30,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "a",
-     "at": [
-      -3.0,
-      1.5
-     ],
-     "yaw_deg": 160,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  },
-  "notice_board": {
-   "story": "The bench notice posts: shift times, a blast schedule, a lost-hat notice, all bleached blank.",
-   "props": [
-    {
-     "kind": "notice_post",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 0,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "notice_post",
-     "v": "b",
-     "at": [
-      2.5,
-      1.5
-     ],
-     "yaw_deg": 25,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "lagging_stack",
-     "v": "a",
-     "at": [
-      -3.5,
-      -1.0
-     ],
-     "yaw_deg": 80,
-     "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "tool_drop",
-     "v": "*",
-     "at": [
-      2.0,
-      -3.0
-     ],
-     "yaw_deg": 300,
-     "scale": 1.0,
-     "tilt_deg": 0
-    }
-   ]
-  }
+ "litter": {
+  "band_m": [
+   7.0,
+   22.0
+  ],
+  "kinds": [
+   {
+    "kind": "bursage",
+    "weight": 3.0
+   },
+   {
+    "kind": "timber_lagging",
+    "weight": 2.0
+   },
+   {
+    "kind": "cholla",
+    "weight": 2.0
+   },
+   {
+    "kind": "core_trays",
+    "weight": 1.0
+   },
+   {
+    "kind": "bench_sign",
+    "weight": 1.0
+   },
+   {
+    "kind": "ore_heap",
+    "weight": 2.0
+   },
+   {
+    "kind": "prickly_pear",
+    "weight": 1.0
+   }
+  ],
+  "seed": 3.0,
+  "spacing_m": 16.0
  },
+ "map": "park_pit",
+ "pin": 311993902.0,
+ "schema": "scrapkeep-park-props/1",
  "spots": [
   {
+   "at": [
+    -409.0,
+    -492.0
+   ],
    "id": "pit_011",
+   "near": "wash_berm: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -409,
-    -492
-   ],
-   "yaw_deg": -98.5,
-   "near": "wash_berm: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -98.5
   },
   {
+   "at": [
+    -333.0,
+    -429.0
+   ],
    "id": "pit_012",
+   "near": "slickrock_15: The fallen shift bell with its rope tail, a sign board",
    "template": "low_bell_tail",
-   "at": [
-    -333,
-    -429
-   ],
-   "yaw_deg": -44,
-   "near": "slickrock_15: The fallen shift bell with its rope tail, a sign board"
+   "yaw_deg": -44.0
   },
   {
-   "id": "pit_024",
-   "template": "water_stop",
    "at": [
     -290.0,
     -396.0
    ],
-   "yaw_deg": -35.6,
-   "near": "rim_haul_ramp, haul-road water stop"
+   "id": "pit_024",
+   "near": "rim_haul_ramp, haul-road water stop",
+   "template": "water_stop",
+   "yaw_deg": -35.6
   },
   {
-   "id": "pit_026",
-   "template": "drill_yard",
    "at": [
-    -430,
-    -483
+    -318.0,
+    -396.0
    ],
-   "yaw_deg": -118,
-   "near": "wash_berm: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_028",
+   "near": "slickrock_15, where the last haul truck died",
    "template": "haul_graveyard",
-   "at": [
-    -318,
-    -396
-   ],
-   "yaw_deg": -66,
-   "near": "slickrock_15, where the last haul truck died"
+   "yaw_deg": -66.0
   },
   {
-   "id": "pit_046",
-   "template": "low_scrub",
    "at": [
-    -267.0,
-    -248.0
+    -165.0,
+    -267.0
    ],
-   "yaw_deg": -22.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_055",
+   "near": "haul_ramp_berm, crew lunch spot",
    "template": "lunch_spot",
-   "at": [
-    -165,
-    -267
-   ],
-   "yaw_deg": 166.3,
-   "near": "haul_ramp_berm, crew lunch spot"
+   "yaw_deg": 166.3
   },
   {
-   "id": "pit_060",
-   "template": "low_cores",
    "at": [
-    -130,
-    -228
+    56.0,
+    -222.0
    ],
-   "yaw_deg": -0.6,
-   "near": "north_dive_windrow_2: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_069",
-   "template": "low_scrub",
-   "at": [
-    36,
-    -256
-   ],
-   "yaw_deg": 179.4,
-   "near": "rim_road_lane_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_071",
-   "template": "cart_overgrown",
-   "at": [
-    -114,
-    -262
-   ],
-   "yaw_deg": 179.4,
-   "near": "haul_ramp_berm, ore cart gone to bursage on its stub"
-  },
-  {
    "id": "pit_084",
+   "near": "camp_ore_bin: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    56,
-    -222
-   ],
-   "yaw_deg": -12.3,
-   "near": "camp_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": -12.3
   },
   {
+   "at": [
+    89.0,
+    -215.0
+   ],
    "id": "pit_086",
+   "near": "camp_ore_bin: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    89,
-    -215
-   ],
-   "yaw_deg": -86.3,
-   "near": "camp_ore_bin: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -86.3
   },
   {
-   "id": "pit_095",
-   "template": "low_marker",
    "at": [
     182.0,
     -207.0
    ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_3: Bench marker knocked flat, the old bell on its side, lagging"
+   "id": "pit_095",
+   "near": "camp_dive_windrow_3: Bench marker knocked flat, the old bell on its side, lagging",
+   "template": "low_marker",
+   "yaw_deg": 159.2
   },
   {
-   "id": "pit_098",
-   "template": "low_bell_tail",
    "at": [
     212.0,
     -170.0
    ],
-   "yaw_deg": 169.4,
-   "near": "camp_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
+   "id": "pit_098",
+   "near": "camp_dive_windrow_1: The fallen shift bell with its rope tail, a sign board",
+   "template": "low_bell_tail",
+   "yaw_deg": 169.4
   },
   {
-   "id": "pit_101",
-   "template": "low_scrub",
    "at": [
     273.0,
     -181.0
    ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
+   "id": "pit_101",
+   "near": "camp_dive_windrow_1: Bursage and cholla thickening along the haul road's edge",
+   "template": "low_scrub",
+   "yaw_deg": 159.2
   },
   {
-   "id": "pit_109",
-   "template": "bench_survey",
    "at": [
-    210,
-    -208
+    210.0,
+    -208.0
    ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1, bench survey station"
+   "id": "pit_109",
+   "near": "camp_dive_windrow_1, bench survey station",
+   "template": "bench_survey",
+   "yaw_deg": 159.2
   },
   {
-   "id": "pit_1109",
-   "template": "shift_corner",
    "at": [
     -294.0,
     -313.1
    ],
-   "yaw_deg": -83.3,
-   "near": "rim_haul_ramp, shift corner"
+   "id": "pit_1109",
+   "near": "rim_haul_ramp, shift corner",
+   "template": "shift_corner",
+   "yaw_deg": -83.3
   },
   {
-   "id": "pit_1116",
-   "template": "low_cores",
    "at": [
     -184.0,
     -269.0
    ],
-   "yaw_deg": 166.3,
-   "near": "haul_ramp_berm: Spilled drill-core trays beside dropped lagging, scrub"
+   "id": "pit_1116",
+   "near": "haul_ramp_berm: Spilled drill-core trays beside dropped lagging, scrub",
+   "template": "low_cores",
+   "yaw_deg": 166.3
   },
   {
-   "id": "pit_113",
-   "template": "cart_overgrown",
    "at": [
-    293,
-    -173
+    148.0,
+    -258.0
    ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1, ore cart gone to bursage on its stub"
-  },
-  {
    "id": "pit_115",
+   "near": "camp_ore_bin: Hoist-rope wagon parked by its bell, the long rope coiled",
    "template": "rope_yard",
-   "at": [
-    148,
-    -258
-   ],
-   "yaw_deg": 126.9,
-   "near": "camp_ore_bin: Hoist-rope wagon parked by its bell, the long rope coiled"
+   "yaw_deg": 126.9
   },
   {
+   "at": [
+    283.0,
+    -214.0
+   ],
    "id": "pit_119",
+   "near": "camp_dive_windrow_1, where the last haul truck died",
    "template": "haul_graveyard",
-   "at": [
-    283,
-    -214
-   ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1, where the last haul truck died"
+   "yaw_deg": 159.2
   },
   {
-   "id": "pit_120",
-   "template": "drill_yard",
    "at": [
-    294.0,
-    -121.0
+    317.0,
+    -159.0
    ],
-   "yaw_deg": -5.1,
-   "near": "bench3_dive_windrow_1: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_121",
+   "near": "camp_dive_windrow_1: Spilled drill-core trays beside dropped lagging, scrub",
    "template": "low_cores",
-   "at": [
-    317,
-    -159
-   ],
-   "yaw_deg": -119,
-   "near": "camp_dive_windrow_1: Spilled drill-core trays beside dropped lagging, scrub"
+   "yaw_deg": -119.0
   },
   {
-   "id": "pit_1213",
-   "template": "drill_yard",
    "at": [
-    56,
-    6
+    316.0,
+    -127.0
    ],
-   "yaw_deg": -125.0,
-   "near": "bench4_dive_windrow_2: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_122",
+   "near": "bench3_dive_windrow_1: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    316,
-    -127
-   ],
-   "yaw_deg": -29.1,
-   "near": "bench3_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -29.1
   },
   {
+   "at": [
+    22.0,
+    130.0
+   ],
    "id": "pit_1227",
+   "near": "ore_pile_north, ore cart gone to bursage on its stub",
    "template": "cart_overgrown",
-   "at": [
-    22,
-    130
-   ],
-   "yaw_deg": -111.9,
-   "near": "ore_pile_north, ore cart gone to bursage on its stub"
+   "yaw_deg": -111.9
   },
   {
-   "id": "pit_123",
-   "template": "low_bell_tail",
    "at": [
-    346,
-    -141
+    323.0,
+    -55.0
    ],
-   "yaw_deg": -6,
-   "near": "bench2_east_bank: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_125",
-   "template": "bench_survey",
-   "at": [
-    339.9,
-    -160.2
-   ],
-   "yaw_deg": -112,
-   "near": "camp_dive_windrow_1, bench survey station"
-  },
-  {
-   "id": "pit_129",
-   "template": "low_scrub",
-   "at": [
-    350,
-    -72
-   ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_130",
+   "near": "bench2_east_bank: The fallen shift bell with its rope tail, a sign board",
    "template": "low_bell_tail",
-   "at": [
-    323,
-    -55
-   ],
-   "yaw_deg": -95.4,
-   "near": "bench2_east_bank: The fallen shift bell with its rope tail, a sign board"
+   "yaw_deg": -95.4
   },
   {
-   "id": "pit_131",
-   "template": "lunch_spot",
    "at": [
-    363,
-    -121
+    319.0,
+    -102.0
    ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank, crew lunch spot"
-  },
-  {
    "id": "pit_132",
+   "near": "bench3_dive_windrow_1, assay post at the bench face",
    "template": "assay_post",
-   "at": [
-    319,
-    -102
-   ],
-   "yaw_deg": -95.4,
-   "near": "bench3_dive_windrow_1, assay post at the bench face"
+   "yaw_deg": -95.4
   },
   {
+   "at": [
+    323.0,
+    -27.0
+   ],
    "id": "pit_138",
+   "near": "bench2_east_bank: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    323,
-    -27
-   ],
-   "yaw_deg": -90.0,
-   "near": "bench2_east_bank: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": -90.0
   },
   {
-   "id": "pit_139",
-   "template": "low_cores",
    "at": [
-    349,
-    -7
+    -230.0,
+    -411.0
    ],
-   "yaw_deg": 90.0,
-   "near": "bench2_east_bank: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_177",
-   "template": "lunch_spot",
-   "at": [
-    199.0,
-    185.0
-   ],
-   "yaw_deg": 16.1,
-   "near": "east_dive_3_windrow_1, crew lunch spot"
-  },
-  {
    "id": "pit_211",
+   "near": "slickrock_8, crew lunch spot",
    "template": "lunch_spot",
-   "at": [
-    -230,
-    -411
-   ],
-   "yaw_deg": 144.4,
-   "near": "slickrock_8, crew lunch spot"
+   "yaw_deg": 144.4
   },
   {
+   "at": [
+    -196.0,
+    -345.0
+   ],
    "id": "pit_224",
+   "near": "haul_ramp_berm: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -196,
-    -345
-   ],
-   "yaw_deg": -64.5,
-   "near": "haul_ramp_berm: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -64.5
   },
   {
+   "at": [
+    -151.0,
+    -346.0
+   ],
    "id": "pit_233",
+   "near": "haul_ramp_berm, crew lunch spot",
    "template": "lunch_spot",
-   "at": [
-    -151,
-    -346
-   ],
-   "yaw_deg": 148.1,
-   "near": "haul_ramp_berm, crew lunch spot"
+   "yaw_deg": 148.1
   },
   {
-   "id": "pit_239",
-   "template": "low_scrub",
    "at": [
-    -73,
-    -315
+    -109.0,
+    -325.0
    ],
-   "yaw_deg": 179.0,
-   "near": "rim_road_lane_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_243",
+   "near": "rim_road_lane_2, haul-road water stop",
    "template": "water_stop",
-   "at": [
-    -109,
-    -325
-   ],
-   "yaw_deg": 179.0,
-   "near": "rim_road_lane_2, haul-road water stop"
+   "yaw_deg": 179.0
   },
   {
-   "id": "pit_249",
-   "template": "rope_yard",
    "at": [
-    -31,
-    -332
+    44.0,
+    -312.0
    ],
-   "yaw_deg": 179.0,
-   "near": "rim_road_lane_2: Hoist-rope wagon parked by its bell, the long rope coiled"
-  },
-  {
    "id": "pit_253",
+   "near": "rim_road_lane_2: Spilled drill-core trays beside dropped lagging, scrub",
    "template": "low_cores",
-   "at": [
-    44,
-    -312
-   ],
-   "yaw_deg": 178.6,
-   "near": "rim_road_lane_2: Spilled drill-core trays beside dropped lagging, scrub"
+   "yaw_deg": 178.6
   },
   {
+   "at": [
+    27.0,
+    -318.0
+   ],
    "id": "pit_257",
+   "near": "rim_road_lane_2, haul-road water stop",
    "template": "water_stop",
-   "at": [
-    27,
-    -318
-   ],
-   "yaw_deg": 178.6,
-   "near": "rim_road_lane_2, haul-road water stop"
+   "yaw_deg": 178.6
   },
   {
-   "id": "pit_265",
-   "template": "low_bell_tail",
    "at": [
-    118,
-    -242
+    318.0,
+    -5.0
    ],
-   "yaw_deg": 126.9,
-   "near": "camp_ore_bin: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_271",
-   "template": "bench_survey",
-   "at": [
-    101.6,
-    -289.7
-   ],
-   "yaw_deg": 126.9,
-   "near": "back_door_portal, bench survey station"
-  },
-  {
-   "id": "pit_317",
-   "template": "drill_yard",
-   "at": [
-    390,
-    -73
-   ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
-   "id": "pit_329",
-   "template": "bench_survey",
-   "at": [
-    364.5,
-    -45
-   ],
-   "yaw_deg": 90.0,
-   "near": "bench2_east_bank, bench survey station"
-  },
-  {
    "id": "pit_330",
+   "near": "bench2_east_bank, crew lunch spot",
    "template": "lunch_spot",
-   "at": [
-    318,
-    -5
-   ],
-   "yaw_deg": -90.0,
-   "near": "bench2_east_bank, crew lunch spot"
+   "yaw_deg": -90.0
   },
   {
-   "id": "pit_361",
-   "template": "drill_yard",
    "at": [
-    252,
-    202
+    -287.0,
+    -406.0
    ],
-   "yaw_deg": 13.1,
-   "near": "east_dive_2_windrow_1: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_389",
+   "near": "rim_haul_ramp: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -287,
-    -406
-   ],
-   "yaw_deg": 32,
-   "near": "rim_haul_ramp: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": 32.0
   },
   {
-   "id": "pit_396",
-   "template": "bench_survey",
    "at": [
     -313.8,
     -418.9
    ],
-   "yaw_deg": -56,
-   "near": "slickrock_15, bench survey station"
+   "id": "pit_396",
+   "near": "slickrock_15, bench survey station",
+   "template": "bench_survey",
+   "yaw_deg": -56.0
   },
   {
-   "id": "pit_437",
-   "template": "low_scrub",
    "at": [
-    -80,
-    -231
+    -99.0,
+    -217.0
    ],
-   "yaw_deg": -0.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_447",
+   "near": "north_dive_windrow_2, haul-road water stop",
    "template": "water_stop",
-   "at": [
-    -99,
-    -217
-   ],
-   "yaw_deg": -0.6,
-   "near": "north_dive_windrow_2, haul-road water stop"
+   "yaw_deg": -0.6
   },
   {
+   "at": [
+    37.0,
+    -217.0
+   ],
    "id": "pit_453",
+   "near": "bench2_north_lane, haul-road water stop",
    "template": "water_stop",
-   "at": [
-    37,
-    -217
-   ],
-   "yaw_deg": -0.6,
-   "near": "bench2_north_lane, haul-road water stop"
+   "yaw_deg": -0.6
   },
   {
+   "at": [
+    72.0,
+    -135.0
+   ],
    "id": "pit_478",
+   "near": "bench2_north_lane: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    72,
-    -135
-   ],
-   "yaw_deg": -0.0,
-   "near": "bench2_north_lane: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": 0.0
   },
   {
+   "at": [
+    34.0,
+    -135.0
+   ],
    "id": "pit_484",
+   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    34,
-    -135
-   ],
-   "yaw_deg": -0.0,
-   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": 0.0
   },
   {
+   "at": [
+    -28.0,
+    -136.0
+   ],
    "id": "pit_488",
+   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -28,
-    -136
-   ],
-   "yaw_deg": -0.0,
-   "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": 0.0
   },
   {
-   "id": "pit_492",
-   "template": "low_scrub",
    "at": [
     -62.0,
     -139.0
    ],
-   "yaw_deg": -0.0,
-   "near": "west_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
+   "id": "pit_492",
+   "near": "west_dive_windrow_1: Bursage and cholla thickening along the haul road's edge",
+   "template": "low_scrub",
+   "yaw_deg": 0.0
   },
   {
-   "id": "pit_494",
-   "template": "lunch_spot",
    "at": [
-    16,
-    -129
+    16.0,
+    -129.0
    ],
-   "yaw_deg": -0.0,
-   "near": "bench2_north_lane, crew lunch spot"
+   "id": "pit_494",
+   "near": "bench2_north_lane, crew lunch spot",
+   "template": "lunch_spot",
+   "yaw_deg": 0.0
   },
   {
-   "id": "pit_526",
-   "template": "bench_survey",
    "at": [
     -123.6,
     -38.1
    ],
-   "yaw_deg": 99.5,
-   "near": "bench3_west_berm, bench survey station"
+   "id": "pit_526",
+   "near": "bench3_west_berm, bench survey station",
+   "template": "bench_survey",
+   "yaw_deg": 99.5
   },
   {
+   "at": [
+    -152.0,
+    33.0
+   ],
    "id": "pit_531",
+   "near": "bench4_ore_bin: Spilled drill-core trays beside dropped lagging, scrub",
    "template": "low_cores",
-   "at": [
-    -152,
-    33
-   ],
-   "yaw_deg": -75.6,
-   "near": "bench4_ore_bin: Spilled drill-core trays beside dropped lagging, scrub"
+   "yaw_deg": -75.6
   },
   {
+   "at": [
+    -122.0,
+    44.0
+   ],
    "id": "pit_532",
+   "near": "bench4_ore_bin: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -122,
-    44
-   ],
-   "yaw_deg": 104.4,
-   "near": "bench4_ore_bin: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": 104.4
   },
   {
+   "at": [
+    -113.0,
+    77.0
+   ],
    "id": "pit_534",
+   "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    -113,
-    77
-   ],
-   "yaw_deg": 104.4,
-   "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": 104.4
   },
   {
+   "at": [
+    -117.0,
+    162.0
+   ],
    "id": "pit_539",
+   "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub",
    "template": "low_cores",
-   "at": [
-    -117,
-    162
-   ],
-   "yaw_deg": -75.6,
-   "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub"
+   "yaw_deg": -75.6
   },
   {
-   "id": "pit_550",
-   "template": "haul_graveyard",
-   "at": [
-    -111,
-    -5
-   ],
-   "yaw_deg": 104.4,
-   "near": "bench4_ore_bin, where the last haul truck died"
-  },
-  {
-   "id": "pit_557",
-   "template": "low_bell_tail",
-   "at": [
-    -28,
-    179
-   ],
-   "yaw_deg": 7.3,
-   "near": "ore_pile_sw: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_558",
-   "template": "low_marker",
-   "at": [
-    -46,
-    148
-   ],
-   "yaw_deg": -172.7,
-   "near": "ore_pile_north: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_619",
-   "template": "low_marker",
    "at": [
     -128.0,
     -218.0
    ],
-   "yaw_deg": -22.6,
-   "near": "north_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
+   "id": "pit_619",
+   "near": "north_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging",
+   "template": "low_marker",
+   "yaw_deg": -22.6
   },
   {
+   "at": [
+    -167.0,
+    -219.0
+   ],
    "id": "pit_621",
+   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    -167,
-    -219
-   ],
-   "yaw_deg": -65.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -65.6
   },
   {
-   "id": "pit_623",
-   "template": "assay_post",
    "at": [
-    -260.0,
-    -220.0
+    130.0,
+    -141.0
    ],
-   "yaw_deg": -22.6,
-   "near": "north_dive_windrow_2, assay post at the bench face"
-  },
-  {
-   "id": "pit_648",
-   "template": "low_cores",
-   "at": [
-    -65,
-    -180
-   ],
-   "yaw_deg": -180.0,
-   "near": "bench2_north_lane: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_656",
-   "template": "low_cores",
-   "at": [
-    66,
-    -181
-   ],
-   "yaw_deg": -180.0,
-   "near": "bench2_north_lane: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_658",
-   "template": "low_bell_tail",
-   "at": [
-    96,
-    -182
-   ],
-   "yaw_deg": -86.3,
-   "near": "bench3_dive_windrow_2: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
    "id": "pit_675",
+   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    130,
-    -141
-   ],
-   "yaw_deg": -29.8,
-   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -29.8
   },
   {
+   "at": [
+    113.0,
+    -136.0
+   ],
    "id": "pit_679",
+   "near": "bench3_dive_windrow_2, assay post at the bench face",
    "template": "assay_post",
-   "at": [
-    113,
-    -136
-   ],
-   "yaw_deg": 42.9,
-   "near": "bench3_dive_windrow_2, assay post at the bench face"
+   "yaw_deg": 42.9
   },
   {
+   "at": [
+    142.0,
+    -73.0
+   ],
    "id": "pit_687",
+   "near": "bench3_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    142,
-    -73
-   ],
-   "yaw_deg": -110.1,
-   "near": "bench3_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": -110.1
   },
   {
-   "id": "pit_704",
-   "template": "haul_graveyard",
    "at": [
-    184,
-    1
+    125.0,
+    36.0
    ],
-   "yaw_deg": 69.9,
-   "near": "bench4_dive_windrow_1, where the last haul truck died"
-  },
-  {
    "id": "pit_706",
+   "near": "floor_dive_windrow_1: The fallen shift bell with its rope tail, a sign board",
    "template": "low_bell_tail",
-   "at": [
-    125,
-    36
-   ],
-   "yaw_deg": 29.7,
-   "near": "floor_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
+   "yaw_deg": 29.7
   },
   {
+   "at": [
+    60.0,
+    142.0
+   ],
    "id": "pit_722",
+   "near": "ore_pile_mid: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    60,
-    142
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": 68.1
   },
   {
+   "at": [
+    51.0,
+    171.0
+   ],
    "id": "pit_724",
+   "near": "ore_pile_mid: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    51,
-    171
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": 68.1
   },
   {
+   "at": [
+    78.0,
+    121.0
+   ],
    "id": "pit_726",
+   "near": "ore_pile_mid, ore cart gone to bursage on its stub",
    "template": "cart_overgrown",
-   "at": [
-    78,
-    121
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid, ore cart gone to bursage on its stub"
+   "yaw_deg": 68.1
   },
   {
-   "id": "pit_729",
-   "template": "drill_yard",
    "at": [
-    26,
-    85
+    83.0,
+    151.0
    ],
-   "yaw_deg": -111.9,
-   "near": "floor_dive_windrow_2: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_730",
+   "near": "ore_pile_mid: Hoist-rope wagon parked by its bell, the long rope coiled",
    "template": "rope_yard",
-   "at": [
-    83,
-    151
-   ],
-   "yaw_deg": 68.1,
-   "near": "ore_pile_mid: Hoist-rope wagon parked by its bell, the long rope coiled"
+   "yaw_deg": 68.1
   },
   {
+   "at": [
+    -202.0,
+    -389.0
+   ],
    "id": "pit_764",
+   "near": "slickrock_8: Bench marker knocked flat, the old bell on its side, lagging",
    "template": "low_marker",
-   "at": [
-    -202,
-    -389
-   ],
-   "yaw_deg": 168.7,
-   "near": "slickrock_8: Bench marker knocked flat, the old bell on its side, lagging"
+   "yaw_deg": 168.7
   },
   {
-   "id": "pit_806",
-   "template": "low_scrub",
    "at": [
-    75,
-    -304
+    156.0,
+    -127.0
    ],
-   "yaw_deg": 126.9,
-   "near": "back_door_portal: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_829",
+   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge",
    "template": "low_scrub",
-   "at": [
-    156,
-    -127
-   ],
-   "yaw_deg": -29.8,
-   "near": "bench3_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
+   "yaw_deg": -29.8
   },
   {
+   "at": [
+    -410.0,
+    -473.0
+   ],
    "id": "pit_898",
+   "near": "wash_berm, ore cart gone to bursage on its stub",
    "template": "cart_overgrown",
-   "at": [
-    -410,
-    -473
-   ],
-   "yaw_deg": -104,
-   "near": "wash_berm, ore cart gone to bursage on its stub"
+   "yaw_deg": -104.0
   },
   {
-   "id": "pit_922",
-   "template": "rope_yard",
    "at": [
     -203.0,
     -332.0
    ],
-   "yaw_deg": -64.5,
-   "near": "haul_ramp_berm: Hoist-rope wagon parked by its bell, the long rope coiled"
+   "id": "pit_922",
+   "near": "haul_ramp_berm: Hoist-rope wagon parked by its bell, the long rope coiled",
+   "template": "rope_yard",
+   "yaw_deg": -64.5
   },
   {
-   "id": "pit_941",
-   "template": "low_scrub",
    "at": [
     -34.0,
     -134.0
    ],
-   "yaw_deg": -9.1,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
+   "id": "pit_941",
+   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge",
+   "template": "low_scrub",
+   "yaw_deg": -9.1
   },
   {
-   "id": "pit_946",
-   "template": "low_bell_tail",
-   "at": [
-    -95,
-    -183
-   ],
-   "yaw_deg": -180.0,
-   "near": "north_dive_windrow_2: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_992",
-   "template": "assay_post",
    "at": [
     250.0,
     -202.0
    ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1, assay post at the bench face"
+   "id": "pit_992",
+   "near": "camp_dive_windrow_1, assay post at the bench face",
+   "template": "assay_post",
+   "yaw_deg": 159.2
   },
   {
-   "id": "pit_993",
-   "template": "water_stop",
    "at": [
     254.0,
     -119.0
    ],
-   "yaw_deg": -5.1,
-   "near": "bench3_dive_windrow_1, haul-road water stop"
+   "id": "pit_993",
+   "near": "bench3_dive_windrow_1, haul-road water stop",
+   "template": "water_stop",
+   "yaw_deg": -5.1
   },
   {
-   "id": "rim_bones",
-   "template": "saguaro_bones",
    "at": [
-    -632,
-    -764
+    -360.0,
+    -560.0
    ],
-   "yaw_deg": 20,
-   "near": "spoil_dump"
-  },
-  {
-   "id": "dump_tyres",
-   "template": "tyre_yard",
-   "at": [
-    -510,
-    -720
-   ],
-   "yaw_deg": -30,
-   "near": "dump_berm_east"
-  },
-  {
-   "id": "arroyo_prospector",
-   "template": "prospector",
-   "at": [
-    -583,
-    -534
-   ],
-   "yaw_deg": 70,
-   "near": "dump_wash_1"
-  },
-  {
    "id": "dump_wash_bones",
+   "near": "dump_wash_2",
    "template": "saguaro_bones",
-   "at": [
-    -360,
-    -560
-   ],
-   "yaw_deg": 200,
-   "near": "dump_wash_2"
+   "yaw_deg": 200.0
   },
   {
-   "id": "ramp_last_haul",
-   "template": "last_haul",
    "at": [
     -294.0,
     -342.0
    ],
-   "yaw_deg": 160,
-   "near": "rim_haul_ramp"
-  },
-  {
-   "id": "west_drill_pad",
-   "template": "drill_pad",
-   "at": [
-    -220,
-    -140
-   ],
-   "yaw_deg": 80,
-   "near": "west_dive_windrow_2"
-  },
-  {
-   "id": "north_powder",
-   "template": "powder_line",
-   "at": [
-    -120,
-    -210
-   ],
-   "yaw_deg": 15,
-   "near": "north_dive_windrow_1"
-  },
-  {
-   "id": "rim_core_shed",
-   "template": "core_shed",
-   "at": [
-    -60,
-    -340
-   ],
-   "yaw_deg": 190,
-   "near": "rim_road_lane_2"
-  },
-  {
-   "id": "portal_last_haul",
+   "id": "ramp_last_haul",
+   "near": "rim_haul_ramp",
    "template": "last_haul",
-   "at": [
-    100,
-    -310
-   ],
-   "yaw_deg": 250,
-   "near": "back_door_portal"
+   "yaw_deg": 160.0
   },
   {
-   "id": "bench2_change_shack",
-   "template": "change_shack",
    "at": [
-    390,
-    -20
+    -120.0,
+    -210.0
    ],
-   "yaw_deg": 260,
-   "near": "bench2_east_bank"
+   "id": "north_powder",
+   "near": "north_dive_windrow_1",
+   "template": "powder_line",
+   "yaw_deg": 15.0
   },
   {
+   "at": [
+    100.0,
+    -310.0
+   ],
+   "id": "portal_last_haul",
+   "near": "back_door_portal",
+   "template": "last_haul",
+   "yaw_deg": 250.0
+  },
+  {
+   "at": [
+    160.0,
+    40.0
+   ],
    "id": "floor_drill_pad",
+   "near": "floor_dive_windrow_1",
    "template": "drill_pad",
-   "at": [
-    160,
-    40
-   ],
-   "yaw_deg": 200,
-   "near": "floor_dive_windrow_1"
+   "yaw_deg": 200.0
   },
   {
+   "at": [
+    20.0,
+    170.0
+   ],
    "id": "pit_lunch",
+   "near": "pit",
    "template": "shift_lunch",
-   "at": [
-    20,
-    170
-   ],
-   "yaw_deg": 60,
-   "near": "pit"
+   "yaw_deg": 60.0
   },
   {
+   "at": [
+    70.0,
+    200.0
+   ],
    "id": "ore_pile_cores",
+   "near": "ore_pile_mid",
    "template": "core_pallet",
-   "at": [
-    70,
-    200
-   ],
-   "yaw_deg": 210,
-   "near": "ore_pile_mid"
+   "yaw_deg": 210.0
   },
   {
-   "id": "west_windrow_cores",
-   "template": "core_pallet",
    "at": [
     -188.0,
     -134.0
    ],
-   "yaw_deg": 30,
-   "near": "west_dive_windrow_1"
+   "id": "west_windrow_cores",
+   "near": "west_dive_windrow_1",
+   "template": "core_pallet",
+   "yaw_deg": 30.0
   },
   {
-   "id": "dump_berm_west_1",
-   "template": "saguaro_bones",
-   "at": [
-    -614.0,
-    -704.0
-   ],
-   "yaw_deg": 99,
-   "near": "dump_berm_west"
-  },
-  {
-   "id": "wash_berm_1",
-   "template": "saguaro_bones",
-   "at": [
-    -488,
-    -486
-   ],
-   "yaw_deg": 305,
-   "near": "wash_berm"
-  },
-  {
-   "id": "slickrock_8_1",
-   "template": "saguaro_bones",
    "at": [
     -258.0,
     -481.2
    ],
-   "yaw_deg": 295,
-   "near": "slickrock_8"
+   "id": "slickrock_8_1",
+   "near": "slickrock_8",
+   "template": "saguaro_bones",
+   "yaw_deg": 295.0
   },
   {
-   "id": "rim_haul_ramp_1",
-   "template": "saguaro_bones",
    "at": [
     -290.5,
     -261.7
    ],
-   "yaw_deg": 248,
-   "near": "rim_haul_ramp"
+   "id": "rim_haul_ramp_1",
+   "near": "rim_haul_ramp",
+   "template": "saguaro_bones",
+   "yaw_deg": 248.0
   },
   {
-   "id": "north_dive_windrow_2_1",
-   "template": "notice_board",
    "at": [
     -197.7,
     -181.6
    ],
-   "yaw_deg": 208,
-   "near": "north_dive_windrow_2"
+   "id": "north_dive_windrow_2_1",
+   "near": "north_dive_windrow_2",
+   "template": "notice_board",
+   "yaw_deg": 208.0
   },
   {
-   "id": "bench4_ore_bin_1",
-   "template": "shift_break",
    "at": [
     -181.5,
     -1.1
    ],
-   "yaw_deg": 167,
-   "near": "bench4_ore_bin"
+   "id": "bench4_ore_bin_1",
+   "near": "bench4_ore_bin",
+   "template": "shift_break",
+   "yaw_deg": 167.0
   },
   {
-   "id": "bench4_ore_bin_2",
-   "template": "tyre_garden",
    "at": [
     -190.5,
     68.3
    ],
-   "yaw_deg": 106,
-   "near": "bench4_ore_bin"
+   "id": "bench4_ore_bin_2",
+   "near": "bench4_ore_bin",
+   "template": "tyre_garden",
+   "yaw_deg": 106.0
   },
   {
-   "id": "west_dive_windrow_1_1",
-   "template": "spill_pile",
    "at": [
     -120.1,
     -61.3
    ],
-   "yaw_deg": 62,
-   "near": "west_dive_windrow_1"
+   "id": "west_dive_windrow_1_1",
+   "near": "west_dive_windrow_1",
+   "template": "spill_pile",
+   "yaw_deg": 62.0
   },
   {
-   "id": "bench2_north_lane_1",
-   "template": "notice_board",
-   "at": [
-    -8.7,
-    -90.4
-   ],
-   "yaw_deg": 343,
-   "near": "bench2_north_lane"
-  },
-  {
-   "id": "floor_dive_windrow_2_1",
-   "template": "shift_break",
    "at": [
     18.5,
     18.9
    ],
-   "yaw_deg": 211,
-   "near": "floor_dive_windrow_2"
+   "id": "floor_dive_windrow_2_1",
+   "near": "floor_dive_windrow_2",
+   "template": "shift_break",
+   "yaw_deg": 211.0
   },
   {
-   "id": "rim_road_lane_2_2",
-   "template": "tyre_garden",
    "at": [
     29.9,
     -347.5
    ],
-   "yaw_deg": 139,
-   "near": "rim_road_lane_2"
-  },
-  {
-   "id": "bench4_dive_windrow_2_1",
-   "template": "change_shack",
-   "at": [
-    52.4,
-    -88.5
-   ],
-   "yaw_deg": 191,
-   "near": "bench4_dive_windrow_2"
-  },
-  {
-   "id": "camp_dive_windrow_1_2",
-   "template": "shift_break",
-   "at": [
-    332.5,
-    -199.4
-   ],
-   "yaw_deg": 107,
-   "near": "camp_dive_windrow_1"
-  },
-  {
-   "id": "bench2_east_bank_1",
+   "id": "rim_road_lane_2_2",
+   "near": "rim_road_lane_2",
    "template": "tyre_garden",
-   "at": [
-    401.0,
-    -149.8
-   ],
-   "yaw_deg": 163,
-   "near": "bench2_east_bank"
+   "yaw_deg": 139.0
   },
   {
-   "id": "east_dive_3_windrow_2_1",
-   "template": "drill_pad",
    "at": [
     171.9,
     109.1
    ],
-   "yaw_deg": 332,
-   "near": "east_dive_3_windrow_2"
+   "id": "east_dive_3_windrow_2_1",
+   "near": "east_dive_3_windrow_2",
+   "template": "drill_pad",
+   "yaw_deg": 332.0
   },
   {
-   "id": "east_dive_3_windrow_1_1",
-   "template": "tyre_yard",
    "at": [
     188.1,
     210.8
    ],
-   "yaw_deg": 57,
-   "near": "east_dive_3_windrow_1"
+   "id": "east_dive_3_windrow_1_1",
+   "near": "east_dive_3_windrow_1",
+   "template": "tyre_yard",
+   "yaw_deg": 57.0
   },
   {
-   "id": "east_dive_3_windrow_2_2",
-   "template": "core_shed",
    "at": [
     108.5,
     122.2
    ],
-   "yaw_deg": 186,
-   "near": "east_dive_3_windrow_2"
+   "id": "east_dive_3_windrow_2_2",
+   "near": "east_dive_3_windrow_2",
+   "template": "core_shed",
+   "yaw_deg": 186.0
   },
   {
-   "id": "east_dive_3_windrow_1_2",
-   "template": "spill_pile",
    "at": [
     128.6,
     228.9
    ],
-   "yaw_deg": 186,
-   "near": "east_dive_3_windrow_1"
+   "id": "east_dive_3_windrow_1_2",
+   "near": "east_dive_3_windrow_1",
+   "template": "spill_pile",
+   "yaw_deg": 186.0
   },
   {
-   "id": "ore_pile_west_1",
-   "template": "shift_break",
-   "at": [
-    -40.4,
-    102.3
-   ],
-   "yaw_deg": 342,
-   "near": "ore_pile_west"
-  },
-  {
-   "id": "rim_haul_ramp_2",
-   "template": "tyre_garden",
    "at": [
     -299.0,
     -307.8
    ],
-   "yaw_deg": 336,
-   "near": "rim_haul_ramp"
+   "id": "rim_haul_ramp_2",
+   "near": "rim_haul_ramp",
+   "template": "tyre_garden",
+   "yaw_deg": 336.0
   },
   {
-   "id": "north_dive_windrow_2_2",
-   "template": "last_haul",
-   "at": [
-    -258.2,
-    -231.0
-   ],
-   "yaw_deg": 301,
-   "near": "north_dive_windrow_2"
-  },
-  {
-   "id": "bench3_west_berm_1",
-   "template": "change_shack",
    "at": [
     -208.2,
     -50.3
    ],
-   "yaw_deg": 256,
-   "near": "bench3_west_berm"
+   "id": "bench3_west_berm_1",
+   "near": "bench3_west_berm",
+   "template": "change_shack",
+   "yaw_deg": 256.0
   },
   {
-   "id": "bench3_dive_windrow_2_1",
-   "template": "drill_pad",
-   "at": [
-    102.3,
-    -89.2
-   ],
-   "yaw_deg": 338,
-   "near": "bench3_dive_windrow_2"
-  },
-  {
-   "id": "bench4_ore_bin_3",
-   "template": "core_shed",
    "at": [
     -161.1,
     72.0
    ],
-   "yaw_deg": 182,
-   "near": "bench4_ore_bin"
+   "id": "bench4_ore_bin_3",
+   "near": "bench4_ore_bin",
+   "template": "core_shed",
+   "yaw_deg": 182.0
   },
   {
-   "id": "west_dive_windrow_1_2",
-   "template": "spill_pile",
-   "at": [
-    -79.0,
-    -90.1
-   ],
-   "yaw_deg": 43,
-   "near": "west_dive_windrow_1"
-  },
-  {
-   "id": "bench4_dive_windrow_2_3",
-   "template": "notice_board",
    "at": [
     61.8,
     -41.9
    ],
-   "yaw_deg": 55,
-   "near": "bench4_dive_windrow_2"
+   "id": "bench4_dive_windrow_2_3",
+   "near": "bench4_dive_windrow_2",
+   "template": "notice_board",
+   "yaw_deg": 55.0
   },
   {
-   "id": "bench4_ore_bin_4",
-   "template": "tyre_garden",
    "at": [
     -190.3,
     40.1
    ],
-   "yaw_deg": 267,
-   "near": "bench4_ore_bin"
+   "id": "bench4_ore_bin_4",
+   "near": "bench4_ore_bin",
+   "template": "tyre_garden",
+   "yaw_deg": 267.0
   },
   {
-   "id": "bench4_ore_bin_5",
-   "template": "last_haul",
    "at": [
     -180.5,
     109.1
    ],
-   "yaw_deg": 138,
-   "near": "bench4_ore_bin"
+   "id": "bench4_ore_bin_5",
+   "near": "bench4_ore_bin",
+   "template": "last_haul",
+   "yaw_deg": 138.0
   },
   {
-   "id": "dump_wash_1_1",
-   "template": "core_shed",
-   "at": [
-    -481.9,
-    -601.9
-   ],
-   "yaw_deg": 117,
-   "near": "dump_wash_1"
-  },
-  {
-   "id": "slickrock_8_2",
-   "template": "tyre_yard",
    "at": [
     -257.9,
     -451.5
    ],
-   "yaw_deg": 125,
-   "near": "slickrock_8"
+   "id": "slickrock_8_2",
+   "near": "slickrock_8",
+   "template": "tyre_yard",
+   "yaw_deg": 125.0
   },
   {
-   "id": "rim_road_lane_1_1",
-   "template": "notice_board",
    "at": [
     -151.2,
     -377.8
    ],
-   "yaw_deg": 106,
-   "near": "rim_road_lane_1"
+   "id": "rim_road_lane_1_1",
+   "near": "rim_road_lane_1",
+   "template": "notice_board",
+   "yaw_deg": 106.0
   },
   {
-   "id": "rim_road_lane_1_2",
-   "template": "tyre_yard",
    "at": [
     -169.3,
     -302.4
    ],
-   "yaw_deg": 50,
-   "near": "rim_road_lane_1"
+   "id": "rim_road_lane_1_2",
+   "near": "rim_road_lane_1",
+   "template": "tyre_yard",
+   "yaw_deg": 50.0
   },
   {
-   "id": "west_dive_windrow_2_1",
-   "template": "notice_board",
    "at": [
     -188.4,
     -129.5
    ],
-   "yaw_deg": 271,
-   "near": "west_dive_windrow_2"
+   "id": "west_dive_windrow_2_1",
+   "near": "west_dive_windrow_2",
+   "template": "notice_board",
+   "yaw_deg": 271.0
   },
   {
-   "id": "ore_pile_nw_1",
-   "template": "tyre_garden",
    "at": [
     -102.1,
     51.1
    ],
-   "yaw_deg": 322,
-   "near": "ore_pile_nw"
+   "id": "ore_pile_nw_1",
+   "near": "ore_pile_nw",
+   "template": "tyre_garden",
+   "yaw_deg": 322.0
   },
   {
-   "id": "north_dive_windrow_1_1",
-   "template": "core_shed",
    "at": [
     -60.3,
     -207.7
    ],
-   "yaw_deg": 230,
-   "near": "north_dive_windrow_1"
+   "id": "north_dive_windrow_1_1",
+   "near": "north_dive_windrow_1",
+   "template": "core_shed",
+   "yaw_deg": 230.0
   },
   {
-   "id": "bench1_haul_lane_1",
-   "template": "shift_break",
-   "at": [
-    0.9,
-    -219.9
-   ],
-   "yaw_deg": 270,
-   "near": "bench1_haul_lane"
-  },
-  {
-   "id": "bench4_dive_windrow_2_4",
-   "template": "notice_board",
    "at": [
     81.9,
     -58.4
    ],
-   "yaw_deg": 292,
-   "near": "bench4_dive_windrow_2"
+   "id": "bench4_dive_windrow_2_4",
+   "near": "bench4_dive_windrow_2",
+   "template": "notice_board",
+   "yaw_deg": 292.0
   },
   {
-   "id": "bench4_dive_windrow_1_3",
-   "template": "tyre_yard",
-   "at": [
-    200.6,
-    -49.5
-   ],
-   "yaw_deg": 62,
-   "near": "bench4_dive_windrow_1"
-  },
-  {
-   "id": "bench3_dive_windrow_1_2",
-   "template": "shift_break",
    "at": [
     231.0,
     -130.3
    ],
-   "yaw_deg": 250,
-   "near": "bench3_dive_windrow_1"
+   "id": "bench3_dive_windrow_1_2",
+   "near": "bench3_dive_windrow_1",
+   "template": "shift_break",
+   "yaw_deg": 250.0
   },
   {
-   "id": "east_dive_2_windrow_1_2",
-   "template": "core_shed",
    "at": [
     258.4,
     181.8
    ],
-   "yaw_deg": 129,
-   "near": "east_dive_2_windrow_1"
+   "id": "east_dive_2_windrow_1_2",
+   "near": "east_dive_2_windrow_1",
+   "template": "core_shed",
+   "yaw_deg": 129.0
   },
   {
-   "id": "ore_pile_east_1",
-   "template": "shift_break",
    "at": [
     77.9,
     228.3
    ],
-   "yaw_deg": 273,
-   "near": "ore_pile_east"
+   "id": "ore_pile_east_1",
+   "near": "ore_pile_east",
+   "template": "shift_break",
+   "yaw_deg": 273.0
   },
   {
-   "id": "collar_dish_1",
-   "template": "notice_board",
    "at": [
     0.3,
     300.9
    ],
-   "yaw_deg": 178,
-   "near": "collar_dish"
+   "id": "collar_dish_1",
+   "near": "collar_dish",
+   "template": "notice_board",
+   "yaw_deg": 178.0
   },
   {
-   "id": "bench3_west_berm_2",
-   "template": "tyre_garden",
    "at": [
     -199.1,
     -79.2
    ],
-   "yaw_deg": 168,
-   "near": "bench3_west_berm"
-  },
-  {
-   "id": "back_door_portal_1",
-   "template": "core_shed",
-   "at": [
-    70.7,
-    -340.7
-   ],
-   "yaw_deg": 359,
-   "near": "back_door_portal"
-  },
-  {
-   "id": "bench3_dive_windrow_1_3",
-   "template": "spill_pile",
-   "at": [
-    228.0,
-    -62.4
-   ],
-   "yaw_deg": 148,
-   "near": "bench3_dive_windrow_1"
-  },
-  {
-   "id": "floor_dive_windrow_2_3",
+   "id": "bench3_west_berm_2",
+   "near": "bench3_west_berm",
    "template": "tyre_garden",
+   "yaw_deg": 168.0
+  },
+  {
    "at": [
     32.3,
     42.1
    ],
-   "yaw_deg": 188,
-   "near": "floor_dive_windrow_2"
+   "id": "floor_dive_windrow_2_3",
+   "near": "floor_dive_windrow_2",
+   "template": "tyre_garden",
+   "yaw_deg": 188.0
   },
   {
-   "id": "floor_dive_windrow_1_1",
-   "template": "core_shed",
    "at": [
     111.9,
     77.6
    ],
-   "yaw_deg": 142,
-   "near": "floor_dive_windrow_1"
+   "id": "floor_dive_windrow_1_1",
+   "near": "floor_dive_windrow_1",
+   "template": "core_shed",
+   "yaw_deg": 142.0
   },
   {
-   "id": "pit_bench_4_1",
-   "template": "notice_board",
    "at": [
     39.8,
     207.5
    ],
-   "yaw_deg": 353,
-   "near": "pit_bench_4"
+   "id": "pit_bench_4_1",
+   "near": "pit_bench_4",
+   "template": "notice_board",
+   "yaw_deg": 353.0
   },
   {
-   "id": "rim_road_berm_3",
-   "template": "core_shed",
    "at": [
     -140.0,
     -262.2
    ],
-   "yaw_deg": 104,
-   "near": "rim_road_berm"
+   "id": "rim_road_berm_3",
+   "near": "rim_road_berm",
+   "template": "core_shed",
+   "yaw_deg": 104.0
   },
   {
-   "id": "bench2_north_lane_2",
-   "template": "tyre_yard",
    "at": [
     21.6,
     -200.9
    ],
-   "yaw_deg": 59,
-   "near": "bench2_north_lane"
+   "id": "bench2_north_lane_2",
+   "near": "bench2_north_lane",
+   "template": "tyre_yard",
+   "yaw_deg": 59.0
   },
   {
-   "id": "ore_pile_north_2",
-   "template": "tyre_garden",
-   "at": [
-    -19.4,
-    121.6
-   ],
-   "yaw_deg": 350,
-   "near": "ore_pile_north"
-  },
-  {
-   "id": "dump_wash_1_3",
-   "template": "mat_stack",
-   "at": [
-    -468.0,
-    -560.6
-   ],
-   "yaw_deg": 48,
-   "near": "dump_wash_1"
-  },
-  {
-   "id": "rim_haul_ramp_5",
-   "template": "drill_steel",
    "at": [
     -249.9,
     -259.9
    ],
-   "yaw_deg": 29,
-   "near": "rim_haul_ramp"
+   "id": "rim_haul_ramp_5",
+   "near": "rim_haul_ramp",
+   "template": "drill_steel",
+   "yaw_deg": 29.0
   },
   {
-   "id": "bench3_west_berm_3",
-   "template": "mat_stack",
-   "at": [
-    -171.5,
-    -51.5
-   ],
-   "yaw_deg": 316,
-   "near": "bench3_west_berm"
-  },
-  {
-   "id": "bench1_haul_lane_4",
-   "template": "mat_stack",
-   "at": [
-    -21.7,
-    -268.8
-   ],
-   "yaw_deg": 342,
-   "near": "bench1_haul_lane"
-  },
-  {
-   "id": "haul_ramp_berm_4",
-   "template": "powder_line",
    "at": [
     -178.7,
     -379.1
    ],
-   "yaw_deg": 210,
-   "near": "haul_ramp_berm"
+   "id": "haul_ramp_berm_4",
+   "near": "haul_ramp_berm",
+   "template": "powder_line",
+   "yaw_deg": 210.0
   },
   {
-   "id": "west_dive_1",
-   "template": "mat_stack",
    "at": [
     -160.9,
     -140.2
    ],
-   "yaw_deg": 263,
-   "near": "west_dive"
+   "id": "west_dive_1",
+   "near": "west_dive",
+   "template": "mat_stack",
+   "yaw_deg": 263.0
   },
   {
-   "id": "ore_pile_sw_2",
-   "template": "powder_line",
    "at": [
     -27.7,
     209.8
    ],
-   "yaw_deg": 121,
-   "near": "ore_pile_sw"
+   "id": "ore_pile_sw_2",
+   "near": "ore_pile_sw",
+   "template": "powder_line",
+   "yaw_deg": 121.0
   },
   {
-   "id": "ore_pile_east_2",
-   "template": "core_pallet",
    "at": [
     108.3,
     208.9
    ],
-   "yaw_deg": 183,
-   "near": "ore_pile_east"
+   "id": "ore_pile_east_2",
+   "near": "ore_pile_east",
+   "template": "core_pallet",
+   "yaw_deg": 183.0
   },
   {
-   "id": "headframe_leg_swing_e_1",
-   "template": "shift_lunch",
    "at": [
     50.8,
     259.7
    ],
-   "yaw_deg": 27,
-   "near": "headframe_leg_swing_e"
-  },
-  {
-   "id": "dump_berm_west_5",
-   "template": "mat_stack",
-   "at": [
-    -500,
-    -510
-   ],
-   "yaw_deg": 113,
-   "near": "dump_berm_west"
+   "id": "headframe_leg_swing_e_1",
+   "near": "headframe_leg_swing_e",
+   "template": "shift_lunch",
+   "yaw_deg": 27.0
   }
  ],
- "litter": {
-  "kinds": [
-   {
-    "kind": "bursage",
-    "weight": 3
-   },
-   {
-    "kind": "timber_lagging",
-    "weight": 2
-   },
-   {
-    "kind": "cholla",
-    "weight": 2
-   },
-   {
-    "kind": "core_trays",
-    "weight": 1
-   },
-   {
-    "kind": "bench_sign",
-    "weight": 1
-   },
-   {
-    "kind": "ore_heap",
-    "weight": 2
-   },
-   {
-    "kind": "prickly_pear",
-    "weight": 1
-   }
-  ],
-  "spacing_m": 16.0,
-  "band_m": [
-   7,
-   22
-  ],
-  "seed": 3
- },
- "pin": 311993902
+ "templates": {
+  "assay_post": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      2.0
+     ],
+     "kind": "assay_bench",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 12.0
+    },
+    {
+     "at": [
+      -4.5,
+      -2.0
+     ],
+     "kind": "bench_sign",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -25.0
+    },
+    {
+     "at": [
+      4.0,
+      0.0
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -10.0
+    },
+    {
+     "at": [
+      5.5,
+      -3.0
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 35.0
+    },
+    {
+     "at": [
+      -5.5,
+      2.5
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 60.0
+    },
+    {
+     "at": [
+      0.0,
+      -4.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -60.0
+    },
+    {
+     "at": [
+      7.0,
+      2.5
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -8.0,
+      -0.5
+     ],
+     "kind": "lunch_shelf",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -130.0
+    },
+    {
+     "at": [
+      -6.8,
+      -5.5
+     ],
+     "kind": "bursage",
+     "scale": 0.96,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 170.0
+    },
+    {
+     "at": [
+      6.4,
+      0.8
+     ],
+     "kind": "cholla",
+     "scale": 0.93,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -55.0
+    },
+    {
+     "at": [
+      6.2,
+      5.3
+     ],
+     "kind": "bursage",
+     "scale": 0.93,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -143.0
+    },
+    {
+     "at": [
+      2.6,
+      4.2
+     ],
+     "kind": "bursage",
+     "scale": 1.09,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -74.0
+    },
+    {
+     "at": [
+      -7.8,
+      -2.3
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.99,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 133.0
+    },
+    {
+     "at": [
+      -2.5,
+      9.5
+     ],
+     "kind": "bursage",
+     "scale": 0.86,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 158.0
+    }
+   ],
+   "story": "Assay post at the bench face: balance, ledger board, trays of core with copper veins."
+  },
+  "bench_survey": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      3.0
+     ],
+     "kind": "bench_sign",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 8.0
+    },
+    {
+     "at": [
+      -6.0,
+      5.0
+     ],
+     "kind": "windsock",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      4.0,
+      0.5
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -20.0
+    },
+    {
+     "at": [
+      -4.0,
+      -2.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 40.0
+    },
+    {
+     "at": [
+      6.5,
+      3.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -70.0
+    },
+    {
+     "at": [
+      1.5,
+      -3.5
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -30.0
+    },
+    {
+     "at": [
+      -9.0,
+      1.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      8.4,
+      2.0
+     ],
+     "kind": "bursage",
+     "scale": 0.97,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -133.0
+    },
+    {
+     "at": [
+      -5.4,
+      -3.5
+     ],
+     "kind": "cholla",
+     "scale": 1.14,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 95.0
+    },
+    {
+     "at": [
+      -4.4,
+      -1.8
+     ],
+     "kind": "bursage",
+     "scale": 1.06,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -27.0
+    },
+    {
+     "at": [
+      -2.2,
+      7.0
+     ],
+     "kind": "bursage",
+     "scale": 0.86,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 61.0
+    },
+    {
+     "at": [
+      -2.3,
+      4.4
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 98.0
+    },
+    {
+     "at": [
+      -3.1,
+      5.1
+     ],
+     "kind": "bursage",
+     "scale": 1.12,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 45.0
+    },
+    {
+     "at": [
+      -0.9,
+      8.0
+     ],
+     "kind": "cholla",
+     "scale": 0.89,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 9.0
+    }
+   ],
+   "story": "Bench survey station: the numbered sign, the windsock, core trays on the ground."
+  },
+  "cart_overgrown": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      3.0
+     ],
+     "kind": "ore_cart_stub",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 25.0
+    },
+    {
+     "at": [
+      -3.0,
+      4.0
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 80.0
+    },
+    {
+     "at": [
+      5.0,
+      2.0
+     ],
+     "kind": "cholla",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -5.0,
+      -1.5
+     ],
+     "kind": "rock_bucket",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      4.0,
+      -3.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -35.0
+    },
+    {
+     "at": [
+      -8.0,
+      6.0
+     ],
+     "kind": "ore_cart_stub",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -60.0
+    },
+    {
+     "at": [
+      2.0,
+      -5.5
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      8.0,
+      -1.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 50.0
+    },
+    {
+     "at": [
+      2.8,
+      5.0
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 129.0
+    },
+    {
+     "at": [
+      5.5,
+      2.9
+     ],
+     "kind": "cholla",
+     "scale": 1.05,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 40.0
+    },
+    {
+     "at": [
+      4.2,
+      -1.7
+     ],
+     "kind": "bursage",
+     "scale": 0.94,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 26.0
+    },
+    {
+     "at": [
+      9.4,
+      0.0
+     ],
+     "kind": "bursage",
+     "scale": 1.14,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -116.0
+    },
+    {
+     "at": [
+      4.6,
+      -7.3
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.97,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 10.0
+    },
+    {
+     "at": [
+      6.8,
+      1.4
+     ],
+     "kind": "bursage",
+     "scale": 0.99,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -92.0
+    }
+   ],
+   "story": "Ore cart gone to bursage on its stub, a bucket and a scatter of lagging beside it."
+  },
+  "change_shack": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "change_house",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      7.0,
+      2.0
+     ],
+     "kind": "haul_tyre",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -3.0,
+      -6.0
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 60.0
+    },
+    {
+     "at": [
+      -7.0,
+      3.0
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      5.0,
+      -6.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 30.0
+    }
+   ],
+   "story": "The change shack: hats on the pegs, a lunch pail on the bench, a shift that never clocked in."
+  },
+  "core_pallet": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "core_rack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      2.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      -3.0,
+      1.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 80.0
+    }
+   ],
+   "story": "Sample cores and the grab-sample heap they came from, logged by nobody."
+  },
+  "core_shed": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "core_rack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      0.0,
+      2.6
+     ],
+     "kind": "core_rack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 4.0
+    },
+    {
+     "at": [
+      -4.0,
+      -2.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 15.0
+    },
+    {
+     "at": [
+      3.0,
+      -3.0
+     ],
+     "kind": "notice_post",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 190.0
+    },
+    {
+     "at": [
+      4.0,
+      3.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 60.0
+    }
+   ],
+   "story": "Where the geologist laid out the cores in the sun and walked off to lunch."
+  },
+  "drill_pad": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "drill_rig",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      6.0,
+      -4.0
+     ],
+     "kind": "core_rack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 80.0
+    },
+    {
+     "at": [
+      -6.0,
+      4.0
+     ],
+     "kind": "blast_mat",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      -4.0,
+      -5.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 140.0
+    },
+    {
+     "at": [
+      7.0,
+      4.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "The drill pad: mast laid down for a move, the next round's cores racked, the blasting mat dragged off the last shot."
+  },
+  "drill_steel": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "core_rack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      1.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      -3.0,
+      1.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 160.0
+    }
+   ],
+   "story": "Drill steel and cores laid out by length, the bit-sharpener's tools beside them."
+  },
+  "drill_yard": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      6.0
+     ],
+     "kind": "drill_rig_wreck",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": -20.0
+    },
+    {
+     "at": [
+      -6.0,
+      -2.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      8.0,
+      0.0
+     ],
+     "kind": "cholla",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -60.0
+    },
+    {
+     "at": [
+      5.0,
+      -4.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -10.0
+    },
+    {
+     "at": [
+      -9.0,
+      3.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      -3.5,
+      -5.0
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      3.0,
+      -7.0
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 130.0
+    },
+    {
+     "at": [
+      10.0,
+      -3.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -100.0
+    },
+    {
+     "at": [
+      -5.1,
+      7.7
+     ],
+     "kind": "bursage",
+     "scale": 1.03,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 87.0
+    },
+    {
+     "at": [
+      -1.1,
+      -4.3
+     ],
+     "kind": "cholla",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -161.0
+    },
+    {
+     "at": [
+      1.2,
+      -4.3
+     ],
+     "kind": "bursage",
+     "scale": 0.85,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -32.0
+    },
+    {
+     "at": [
+      5.1,
+      -4.6
+     ],
+     "kind": "bursage",
+     "scale": 0.89,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 74.0
+    },
+    {
+     "at": [
+      -2.2,
+      6.3
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.88,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -53.0
+    },
+    {
+     "at": [
+      5.1,
+      2.9
+     ],
+     "kind": "bursage",
+     "scale": 0.99,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 63.0
+    }
+   ],
+   "story": "Powder-cut drill rig left in its yard, steels and cuttings spilled toward the track."
+  },
+  "haul_graveyard": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      6.0
+     ],
+     "kind": "haul_truck",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 22.0
+    },
+    {
+     "at": [
+      -6.0,
+      -2.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -35.0
+    },
+    {
+     "at": [
+      -9.0,
+      1.0
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 80.0
+    },
+    {
+     "at": [
+      8.0,
+      -1.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 10.0
+    },
+    {
+     "at": [
+      5.0,
+      -4.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 60.0
+    },
+    {
+     "at": [
+      -10.0,
+      8.0
+     ],
+     "kind": "water_tank",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -15.0
+    },
+    {
+     "at": [
+      8.5,
+      -4.5
+     ],
+     "kind": "lunch_shelf",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -30.0
+    },
+    {
+     "at": [
+      10.0,
+      3.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.0,
+      -5.5
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 95.0
+    },
+    {
+     "at": [
+      5.1,
+      3.6
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 68.0
+    },
+    {
+     "at": [
+      4.6,
+      -5.1
+     ],
+     "kind": "cholla",
+     "scale": 0.96,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 111.0
+    },
+    {
+     "at": [
+      -0.4,
+      4.6
+     ],
+     "kind": "bursage",
+     "scale": 0.97,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 63.0
+    },
+    {
+     "at": [
+      6.0,
+      2.7
+     ],
+     "kind": "bursage",
+     "scale": 1.13,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -105.0
+    },
+    {
+     "at": [
+      5.4,
+      -7.3
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.98,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 127.0
+    },
+    {
+     "at": [
+      0.8,
+      7.9
+     ],
+     "kind": "bursage",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -88.0
+    }
+   ],
+   "story": "Where the last haul truck died: tyre flat, bed tipped, lagging and scrub left around it."
+  },
+  "last_haul": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "ore_car",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      6.0,
+      3.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 40.0
+    },
+    {
+     "at": [
+      -5.0,
+      4.0
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 120.0
+    },
+    {
+     "at": [
+      4.0,
+      -6.0
+     ],
+     "kind": "notice_post",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 200.0
+    },
+    {
+     "at": [
+      -6.0,
+      -3.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 10.0
+    }
+   ],
+   "story": "The last haul: an ore car off its stub of track, the spill nobody shovelled back, the crew's tools set down at the noon whistle."
+  },
+  "low_bell_tail": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "shift_bell",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 15.0
+    },
+    {
+     "at": [
+      3.4,
+      0.8
+     ],
+     "kind": "bench_sign",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -30.0
+    },
+    {
+     "at": [
+      -3.0,
+      1.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 55.0
+    },
+    {
+     "at": [
+      1.0,
+      -3.2
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 90.0
+    },
+    {
+     "at": [
+      -4.4,
+      -1.6
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      5.0,
+      -2.2
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.6,
+      3.4
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -100.0
+    }
+   ],
+   "story": "The fallen shift bell with its rope tail, a sign board face-up beside it."
+  },
+  "low_cores": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 10.0
+    },
+    {
+     "at": [
+      3.6,
+      -1.4
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -35.0
+    },
+    {
+     "at": [
+      -3.2,
+      0.8
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 65.0
+    },
+    {
+     "at": [
+      -4.4,
+      -1.6
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      2.6,
+      2.8
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 90.0
+    },
+    {
+     "at": [
+      5.2,
+      1.2
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -60.0
+    },
+    {
+     "at": [
+      -1.0,
+      -3.4
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 120.0
+    }
+   ],
+   "story": "Spilled drill-core trays beside dropped lagging, scrub taking the cuttings."
+  },
+  "low_marker": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "bench_sign",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 24.0
+    },
+    {
+     "at": [
+      2.6,
+      1.4
+     ],
+     "kind": "shift_bell",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -70.0
+    },
+    {
+     "at": [
+      -3.2,
+      1.6
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 50.0
+    },
+    {
+     "at": [
+      3.8,
+      -1.8
+     ],
+     "kind": "core_trays",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -15.0
+    },
+    {
+     "at": [
+      -4.5,
+      -0.8
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 80.0
+    },
+    {
+     "at": [
+      1.0,
+      3.6
+     ],
+     "kind": "bursage",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      -1.5,
+      -3.2
+     ],
+     "kind": "cholla",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      5.2,
+      2.6
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -40.0
+    }
+   ],
+   "story": "Bench marker knocked flat, the old bell on its side, lagging dropped where the crew left."
+  },
+  "low_scrub": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      2.6,
+      1.4
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 120.0
+    },
+    {
+     "at": [
+      -2.8,
+      1.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -40.0
+    },
+    {
+     "at": [
+      1.2,
+      -2.8
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      -4.6,
+      -1.6
+     ],
+     "kind": "cholla",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 10.0
+    },
+    {
+     "at": [
+      4.4,
+      -1.8
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.85,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -80.0
+    },
+    {
+     "at": [
+      -1.0,
+      3.8
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 160.0
+    }
+   ],
+   "story": "Bursage and cholla thickening along the haul road's edge."
+  },
+  "lunch_spot": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      1.5
+     ],
+     "kind": "lunch_shelf",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 8.0
+    },
+    {
+     "at": [
+      -3.4,
+      -0.8
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -25.0
+    },
+    {
+     "at": [
+      3.6,
+      0.6
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 40.0
+    },
+    {
+     "at": [
+      2.8,
+      -2.8
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 65.0
+    },
+    {
+     "at": [
+      -4.8,
+      2.2
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 10.0
+    },
+    {
+     "at": [
+      -1.5,
+      -3.2
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 110.0
+    },
+    {
+     "at": [
+      5.5,
+      -2.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.85,
+     "tilt_deg": 2.0,
+     "v": "b",
+     "yaw_deg": -50.0
+    },
+    {
+     "at": [
+      9.5,
+      2.6
+     ],
+     "kind": "bursage",
+     "scale": 0.92,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 104.0
+    },
+    {
+     "at": [
+      -1.4,
+      -8.2
+     ],
+     "kind": "cholla",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 103.0
+    },
+    {
+     "at": [
+      -3.9,
+      -3.6
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -42.0
+    },
+    {
+     "at": [
+      7.5,
+      -5.5
+     ],
+     "kind": "bursage",
+     "scale": 1.13,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 4.0
+    },
+    {
+     "at": [
+      -7.2,
+      -0.8
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.13,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -25.0
+    },
+    {
+     "at": [
+      5.0,
+      -3.4
+     ],
+     "kind": "bursage",
+     "scale": 1.05,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -111.0
+    },
+    {
+     "at": [
+      -8.7,
+      4.5
+     ],
+     "kind": "cholla",
+     "scale": 0.88,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -134.0
+    }
+   ],
+   "story": "Crew lunch spot: a pail shelf, offcuts to sit on, scrub taking the shade."
+  },
+  "mat_stack": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "blast_mat",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      1.5,
+      2.5
+     ],
+     "kind": "blast_mat",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      -3.5,
+      -1.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 15.0
+    },
+    {
+     "at": [
+      3.0,
+      -2.5
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 120.0
+    }
+   ],
+   "story": "Spare blasting mats dragged into a heap for the next round, the powder crew's hose on top."
+  },
+  "notice_board": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "notice_post",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      2.5,
+      1.5
+     ],
+     "kind": "notice_post",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 25.0
+    },
+    {
+     "at": [
+      -3.5,
+      -1.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 80.0
+    },
+    {
+     "at": [
+      2.0,
+      -3.0
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 300.0
+    }
+   ],
+   "story": "The bench notice posts: shift times, a blast schedule, a lost-hat notice, all bleached blank."
+  },
+  "powder_line": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "blast_mat",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.0,
+      -2.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      -3.0,
+      1.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 200.0
+    },
+    {
+     "at": [
+      2.0,
+      3.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "The powder crew's last setup: mat, hose and hammer, the shot never fired."
+  },
+  "prospector": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "fire_ring",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -3.0,
+      2.5
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.0,
+      2.0
+     ],
+     "kind": "ore_heap",
+     "scale": 0.8,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 90.0
+    },
+    {
+     "at": [
+      2.5,
+      -2.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 30.0
+    }
+   ],
+   "story": "The old prospector's camp on the rim: cold fire, coffee pot, a hat with the widest brim in the Dig. He was here before the pit."
+  },
+  "rope_yard": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      6.0
+     ],
+     "kind": "rope_drum_wagon",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      -8.0,
+      0.0
+     ],
+     "kind": "shift_bell",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -30.0
+    },
+    {
+     "at": [
+      5.0,
+      -4.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -75.0
+    },
+    {
+     "at": [
+      8.0,
+      -1.0
+     ],
+     "kind": "bursage",
+     "scale": 1.1,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 15.0
+    },
+    {
+     "at": [
+      -10.0,
+      5.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -4.0,
+      -4.0
+     ],
+     "kind": "bursage",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 100.0
+    },
+    {
+     "at": [
+      7.0,
+      3.0
+     ],
+     "kind": "lunch_shelf",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 180.0
+    },
+    {
+     "at": [
+      2.0,
+      -6.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      0.5,
+      -4.4
+     ],
+     "kind": "bursage",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -51.0
+    },
+    {
+     "at": [
+      -1.6,
+      -3.7
+     ],
+     "kind": "cholla",
+     "scale": 0.97,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -29.0
+    },
+    {
+     "at": [
+      6.2,
+      3.3
+     ],
+     "kind": "bursage",
+     "scale": 1.09,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 1.0
+    },
+    {
+     "at": [
+      -1.8,
+      6.9
+     ],
+     "kind": "bursage",
+     "scale": 1.03,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 156.0
+    },
+    {
+     "at": [
+      3.8,
+      -2.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.89,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -74.0
+    },
+    {
+     "at": [
+      -0.3,
+      8.9
+     ],
+     "kind": "bursage",
+     "scale": 1.03,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -160.0
+    }
+   ],
+   "story": "Hoist-rope wagon parked by its bell, the long rope coiled where the shift ended."
+  },
+  "saguaro_bones": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "saguaro_bones",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      6.0,
+      4.0
+     ],
+     "kind": "saguaro_bones",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 140.0
+    },
+    {
+     "at": [
+      -5.0,
+      5.0
+     ],
+     "kind": "saguaro_bones",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 250.0
+    },
+    {
+     "at": [
+      3.0,
+      -4.0
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -4.0,
+      -3.0
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "Saguaro skeletons that died before the pit opened, their ribs bleached on the rim."
+  },
+  "shift_break": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      1.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 60.0
+    },
+    {
+     "at": [
+      -3.5,
+      1.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 200.0
+    },
+    {
+     "at": [
+      1.0,
+      -3.5
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "Lagging stacked for the next set of the bench face, and the timber gang's tools laid on top where the foreman could count them."
+  },
+  "shift_corner": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      3.0
+     ],
+     "kind": "shift_bell",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -4.5,
+      -0.5
+     ],
+     "kind": "lunch_shelf",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -40.0
+    },
+    {
+     "at": [
+      5.5,
+      -1.5
+     ],
+     "kind": "windsock",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 30.0
+    },
+    {
+     "at": [
+      2.0,
+      -4.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 70.0
+    },
+    {
+     "at": [
+      -6.5,
+      2.5
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -20.0
+    },
+    {
+     "at": [
+      -2.0,
+      -4.0
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 110.0
+    },
+    {
+     "at": [
+      7.5,
+      3.0
+     ],
+     "kind": "assay_bench",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -150.0
+    },
+    {
+     "at": [
+      -9.0,
+      5.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      7.3,
+      7.9
+     ],
+     "kind": "bursage",
+     "scale": 1.13,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -38.0
+    },
+    {
+     "at": [
+      -4.9,
+      4.8
+     ],
+     "kind": "cholla",
+     "scale": 0.88,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -143.0
+    },
+    {
+     "at": [
+      -10.1,
+      -1.3
+     ],
+     "kind": "bursage",
+     "scale": 0.93,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 77.0
+    },
+    {
+     "at": [
+      -6.1,
+      8.7
+     ],
+     "kind": "bursage",
+     "scale": 0.93,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -132.0
+    },
+    {
+     "at": [
+      1.9,
+      5.0
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.08,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -147.0
+    },
+    {
+     "at": [
+      -6.8,
+      2.2
+     ],
+     "kind": "bursage",
+     "scale": 0.96,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 90.0
+    }
+   ],
+   "story": "Shift corner: the bell post, the lunch shelf, the windsock gone limp."
+  },
+  "shift_lunch": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "haul_tyre",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      -1.5
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 140.0
+    },
+    {
+     "at": [
+      -3.5,
+      1.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      1.0,
+      3.5
+     ],
+     "kind": "ore_heap",
+     "scale": 0.8,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "Where a bench crew ate lunch on a dead tyre and left the hose coiled for later."
+  },
+  "spill_pile": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      1.0
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 50.0
+    },
+    {
+     "at": [
+      -3.0,
+      2.5
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 120.0
+    },
+    {
+     "at": [
+      1.5,
+      -3.0
+     ],
+     "kind": "tool_drop",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 210.0
+    }
+   ],
+   "story": "Grab samples nobody bagged: three heaps by grade, a shovel left in the richest one."
+  },
+  "tyre_garden": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "haul_tyre",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      3.5,
+      1.5
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -3.0,
+      2.5
+     ],
+     "kind": "prickly_pear",
+     "scale": 0.8,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      2.0,
+      -3.5
+     ],
+     "kind": "ore_heap",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 40.0
+    }
+   ],
+   "story": "A dead haul tyre somebody filled with dirt and a cutting of prickly pear. It took."
+  },
+  "tyre_yard": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      0.0
+     ],
+     "kind": "haul_tyre",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      4.0,
+      -2.0
+     ],
+     "kind": "haul_tyre",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      -4.0,
+      2.0
+     ],
+     "kind": "lagging_stack",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 50.0
+    },
+    {
+     "at": [
+      2.0,
+      3.0
+     ],
+     "kind": "hose_coil",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 200.0
+    },
+    {
+     "at": [
+      -3.0,
+      -3.0
+     ],
+     "kind": "prickly_pear",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 0.0
+    }
+   ],
+   "story": "The haul shop's spare tyres, rolled out of the way and forgotten."
+  },
+  "water_stop": {
+   "props": [
+    {
+     "at": [
+      0.0,
+      4.0
+     ],
+     "kind": "water_tank",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "*",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      6.0,
+      0.5
+     ],
+     "kind": "ore_cart_stub",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -40.0
+    },
+    {
+     "at": [
+      -5.0,
+      -1.5
+     ],
+     "kind": "timber_lagging",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 20.0
+    },
+    {
+     "at": [
+      -3.0,
+      -4.5
+     ],
+     "kind": "bench_sign",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -70.0
+    },
+    {
+     "at": [
+      -7.0,
+      2.0
+     ],
+     "kind": "bursage",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 50.0
+    },
+    {
+     "at": [
+      8.0,
+      -4.0
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 0.0
+    },
+    {
+     "at": [
+      2.5,
+      -3.5
+     ],
+     "kind": "rock_bucket",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": -20.0
+    },
+    {
+     "at": [
+      4.0,
+      -6.0
+     ],
+     "kind": "bursage",
+     "scale": 0.9,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 100.0
+    },
+    {
+     "at": [
+      -4.6,
+      0.9
+     ],
+     "kind": "bursage",
+     "scale": 1.12,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": 88.0
+    },
+    {
+     "at": [
+      5.6,
+      5.8
+     ],
+     "kind": "cholla",
+     "scale": 1.0,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": -134.0
+    },
+    {
+     "at": [
+      -7.1,
+      8.2
+     ],
+     "kind": "bursage",
+     "scale": 1.12,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 144.0
+    },
+    {
+     "at": [
+      3.5,
+      -5.6
+     ],
+     "kind": "bursage",
+     "scale": 0.95,
+     "tilt_deg": 0.0,
+     "v": "c",
+     "yaw_deg": 175.0
+    },
+    {
+     "at": [
+      -4.6,
+      -6.3
+     ],
+     "kind": "timber_lagging",
+     "scale": 0.87,
+     "tilt_deg": 0.0,
+     "v": "b",
+     "yaw_deg": 111.0
+    },
+    {
+     "at": [
+      7.2,
+      3.9
+     ],
+     "kind": "bursage",
+     "scale": 0.98,
+     "tilt_deg": 0.0,
+     "v": "a",
+     "yaw_deg": -110.0
+    }
+   ],
+   "story": "Haul-road water stop: a bled tank on cribs, a stub of ore cart waiting beside it."
+  }
+ }
 }
