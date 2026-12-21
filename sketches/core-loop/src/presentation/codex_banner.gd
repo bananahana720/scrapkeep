@@ -229,6 +229,10 @@ func queued() -> int:
 	return _queue.size()
 
 
+func has_queued(key: String) -> bool:
+	return showing() and _slot == key or _queue.any(func(item: Array): return item[6] == key)
+
+
 func emblem() -> Texture2D:
 	if not showing():
 		return null
@@ -371,7 +375,8 @@ func _process(_delta: float) -> void:
 	if _started_ms < 0:
 		show_next()
 		return
-	if WhyCallout.warden_fight_live(_flow):
+	# A bigger card took the screen: this one has been read or missed.
+	if WhyCallout.warden_fight_live(_flow) or _busy != null and not _busy.holds(_slot):
 		dismiss(false)
 		return
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0

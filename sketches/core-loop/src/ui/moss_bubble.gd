@@ -21,6 +21,7 @@ const TAIL := 28.0
 const RADIUS := 18.0
 const TOOTH := 16.0
 const MAX_EXASPERATION := 5
+const SLOT := "moss"
 const HOLD_BASE := 1.6
 const HOLD_PER_WORD := 0.3
 const FADE := 0.25
@@ -270,6 +271,9 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	if not chosen.is_empty():
 		var entry := chosen.duplicate()
 		entry["intro_key"] = key
+		# A name card is introducing them, so the line is only spoken.
+		var presentation = _game.get("presentation")
+		entry["carded"] = presentation != null and presentation.introducing(warden)
 		_intro_queue.append(entry)
 	_flush_intro()
 
@@ -277,8 +281,26 @@ func _queue_intro(zone: String, warden: bool) -> void:
 func _waits() -> bool:
 	if get_tree().paused or _close_up():
 		return true
+	var busy = _busy()
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.LINE):
+		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
+
+
+func _busy():
+	return _game.ctx.get("screen_busy") if _game.ctx != null else null
+
+
+# While it is up in a run the bubble is the screen's one card (screen_busy.gd).
+func _holds_card() -> bool:
+	var busy = _busy()
+	if busy == null:
+		return true
+	if not visible or not _game.flow.in_play():
+		busy.done(SLOT)
+		return true
+	return busy.claim(SLOT, busy.Rank.LINE)
 
 
 func _close_up() -> bool:
@@ -287,7 +309,14 @@ func _close_up() -> bool:
 
 
 func _flush_intro() -> void:
-	if _intro_queue.is_empty() or not _exchange.is_empty() or _hello_due > 0 or _waits():
+	if _intro_queue.is_empty() or get_tree().paused:
+		return
+	if _intro_queue[0].get("carded", false):
+		var carded: Dictionary = _intro_queue.pop_front()
+		_intros_played[String(carded["intro_key"])] = true
+		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
+		return
+	if not _exchange.is_empty() or _hello_due > 0 or _waits():
 		return
 	if _yields(_intro_queue[0]) and _reading():
 		return
@@ -837,6 +866,15 @@ func _process(delta: float) -> void:
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
+	if not _holds_card():
+		# Something that matters more came up: the line is dropped, not stacked.
+		if not _exchange.is_empty():
+			_end_exchange()
+		elif _intro_showing:
+			_end_intro()
+		else:
+			hush()
+		return
 	if not visible:
 		return
 	_clock += delta

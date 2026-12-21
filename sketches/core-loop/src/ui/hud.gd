@@ -50,6 +50,7 @@ const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 class CogChip extends Control:
 	const IconShapes := preload("res://src/core/icon_shapes.gd")
@@ -143,6 +144,13 @@ const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "
 	"ride_sheet", "line_fight"]
 const DONE_FACTS := {"arena_unlocked": "yard", "warden_gate_opened": "clamp"}
 const NOTE_KEY := "hud:note"
+const TOAST_KEY := "hud:toast"
+const LAUNCH_KEY := "hud:launch"
+const PART_KEY := "hud:part"
+const TEACH_KEY := "hud:teach"
+# A message that has waited this long behind a bigger card is old news.
+const TOAST_WAIT := 4.0
+const ANNOUNCE_NEAR_M := 60.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
 const PLATE_GAP := float(UiTokens.GAP_M)
@@ -584,6 +592,7 @@ func setup(game_ref) -> void:
 	_build_ach_toast()
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
+	pickup_lines.busy = _busy
 	_busy.add_source(holding_dialogue)
 	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
@@ -596,7 +605,6 @@ func setup(game_ref) -> void:
 			progress.work_order_changed.connect(_on_work_order_changed)
 		if progress.has_signal("story_chapter_punched"):
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
-	game.events.run_ended.connect(func(_won: bool): clear_achievement_toasts())
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
 	game.events.boss_phase_changed.connect(func(_phase: int, phase_name: String):
@@ -606,9 +614,9 @@ func setup(game_ref) -> void:
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
-		if source != StartPicks.SOURCE:
-			part_name.show_part(part_id)
-		elif launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
+		if not source in EventKinds.CHOSEN_SOURCES:
+			_name_part(part_id)
+		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
@@ -735,8 +743,14 @@ func _build_lore_pulse() -> void:
 
 func _show_lore() -> void:
 	_lore_due = true
-	_busy.request(NOTE_KEY)
 	_step_lore(0.0)
+
+
+# Unlock notes are never read while rolling: they wait for the end of the run, the title or Camp.
+func _notes_time() -> bool:
+	var flow = game.flow
+	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
+		and not (game.screens != null and game.screens.ending_open())
 
 
 func _reading() -> bool:
@@ -801,7 +815,14 @@ func _sync_glyphs() -> void:
 
 
 func _step_lore(delta: float) -> void:
-	if _lore_due and not _reading() and _busy.may_show(NOTE_KEY):
+	if not _notes_time():
+		if _lore_left > 0.0:
+			_lore_left = 0.0
+			_lore_panel.visible = false
+			_lore_due = true
+			_free_slot(NOTE_KEY)
+		return
+	if _lore_due and not _reading() and _busy.may_show(NOTE_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.NOTE):
 		_lore_due = false
 		_lore_left = LORE_TOTAL
 		_lore_age = 0.0
@@ -903,24 +924,20 @@ func tune_waiting() -> Array[String]:
 
 func _waiting_texts(tune: bool) -> Array[String]:
 	var out: Array[String] = []
-	for key in _busy.waiting():
-		if _cards.has(key) and _cards[key]["tune"] == tune:
+	for key in _cards:
+		if _cards[key]["tune"] == tune:
 			out.append(_cards[key]["text"])
 	return out
 
 
 func _head_card() -> String:
-	for key in _busy.waiting():
-		if _cards.has(key):
-			return key
-	return ""
+	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
 func _raise_card(text: String, tune: bool) -> void:
 	_card_count += 1
 	var key := "hud:%d" % _card_count
 	_cards[key] = {"tune": tune, "text": text}
-	_busy.request(key)
 
 
 func _free_slot(key: String) -> void:
@@ -976,14 +993,15 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if game.screens != null and game.screens.ending_open():
-		clear_achievement_toasts()
+	if not _notes_time():
+		if not _ach_entry.is_empty():
+			_yield_card()
 		return
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
 		_busy.ready(head)
 	if _ach_entry.is_empty() and head != "" and _corner_settled() and not game.opening.waits("plate") and not _reading() \
-			and _busy.may_show(head):
+			and _busy.may_show(head, ScreenBusy.SETTLE, ScreenBusy.Rank.NOTE):
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
@@ -1018,7 +1036,10 @@ func _step_ach(delta: float) -> void:
 # the head of the line, whole, until the chip settles again.
 func _yield_card() -> void:
 	var key: String = _ach_entry["key"]
-	_cards[key] = {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}
+	# Back to the head of the line.
+	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}}
+	first.merge(_cards)
+	_cards = first
 	_busy.give_back(key)
 	_ach_entry = {}
 	_ach_panel.visible = false
@@ -1138,18 +1159,35 @@ func _on_posture(enemy: Node3D, posture: float, staggered: bool) -> void:
 		_struggle.note_posture(posture, staggered)
 
 
-func _on_event_announced(event_id: String, seconds_until: float, _at: Vector3) -> void:
+func _on_event_announced(event_id: String, seconds_until: float, at: Vector3) -> void:
 	if seconds_until > 0.0:
 		if event_id == "stocktake_muster":
 			_waiting_incoming[event_id] = true
-		var called: String = game.world.activities.called(event_id)
+		var called := _call_of(event_id)
+		if called == "" or not _could_see(at):
+			return
 		var life := minf(seconds_until, EVENT_LINE_CAP)
-		_on_field_fact(called if called != "" else event_id, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
+		_on_field_fact(called, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
 		var line := _held_toast if launch_card.showing() else _toast
 		if not line.is_empty():
 			line["event"] = event_id
 	else:
 		_waiting_incoming.erase(event_id)
+
+
+func _call_of(event_id: String) -> String:
+	var called: String = game.world.activities.called(event_id)
+	if called != "":
+		return called
+	return event_id.replace("_", " ").capitalize() if game.world.events == null else game.world.events.call_of(event_id)
+
+
+# Words go up only for something the player will see happen: close by, in view, or in the sky.
+func _could_see(at: Vector3) -> bool:
+	if not at.is_finite() or game.player == null or at.distance_to(game.player.shown_position()) <= ANNOUNCE_NEAR_M:
+		return true
+	var on_screen = _project_to_screen(at)
+	return on_screen != null and Rect2(Vector2.ZERO, _screen_size()).has_point(on_screen)
 
 
 func _keep_event_line(delta: float) -> void:
@@ -1163,7 +1201,7 @@ func _keep_event_line(delta: float) -> void:
 		return
 	if _toast.is_empty():
 		if _held_toast.is_empty() and not launch_card.showing():
-			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.ZERO)
+			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.INF)
 	elif String(_toast.get("event", "")) in held:
 		_toast["left"] = maxf(_toast["left"], TOAST_OUT + delta)
 
@@ -1335,6 +1373,46 @@ func toast_texts() -> Array[String]:
 	if not entry.is_empty():
 		out.append(entry["text"])
 	return out
+
+
+# The stage card and the part name at the ball each hold the one card slot while they are up.
+func _step_cards() -> void:
+	if _busy == null:
+		return
+	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
+	if first_steps != null and first_steps.drive_leads():
+		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+	else:
+		_busy.done(TEACH_KEY)
+	if launch_card.visible:
+		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
+	else:
+		_busy.done(LAUNCH_KEY)
+	if part_name.visible and not _busy.holds(PART_KEY):
+		part_name.clear()
+	elif not part_name.visible:
+		_busy.done(PART_KEY)
+
+
+func _take_toast_slot() -> bool:
+	if _busy == null:
+		return true
+	# A warning about something incoming takes the card: it is never held behind a story beat.
+	if String(_toast.get("event", "")) != "":
+		return _busy.claim(TOAST_KEY, ScreenBusy.Rank.BOSS)
+	return _busy.claim(TOAST_KEY, ScreenBusy.Rank.FIND if _toast["priority"] >= 3 else ScreenBusy.Rank.EVENT)
+
+
+func _toast_top() -> float:
+	return ScreenRegions.rect("toasts", _screen_size()).position.y + 2.0
+
+
+func _name_part(part_id: String) -> void:
+	var presentation = game.get("presentation")
+	if presentation != null and presentation.has_find_card(part_id):
+		return
+	if _busy == null or _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
+		part_name.show_part(part_id)
 
 
 func _on_launched(_velocity: Vector3) -> void:
@@ -1986,7 +2064,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_hud_mid_accum = 0.0
 		pickup_lines.step(mid_delta)
-		if not holding_dialogue():
+		if playing and not holding_dialogue():
 			_step_lore(mid_delta)
 			_step_ach(mid_delta)
 		_step_curse()
@@ -2050,6 +2128,7 @@ func _process(delta: float) -> void:
 		_restart.visible = false
 		pickup_lines.step(delta)
 		_step_lore(delta)
+		_step_ach(delta)
 		chain_counter.step(delta, 0)
 		chain_counter.visible = false
 		nixie_rail.clear()
@@ -2378,6 +2457,7 @@ func quiet(on: bool) -> void:
 func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
+	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)
 		_held_toast = {}
@@ -2385,10 +2465,18 @@ func _step_toast(delta: float) -> void:
 		_show_toast(_after_kit.pop_front())
 	_keep_event_line(delta)
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
+	if _toast_row.visible and not _take_toast_slot():
+		_toast_row.visible = false
+		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+			_toast = {}
+	if _busy != null and not _toast_row.visible:
+		_busy.done(TOAST_KEY)
 	if _toast.is_empty():
 		return
 	if not _toast_row.visible:
 		return
+	_toasts.position.y = maxf(_toast_top(), _heading.position.y + _heading.size.y + PLATE_GAP if _heading.visible else 0.0)
 	_toast["left"] -= delta
 	_toast["age"] += delta
 	_toast_row.modulate.a = clampf(minf(_toast["age"] / TOAST_IN, _toast["left"] / TOAST_OUT), 0.0, 1.0)

@@ -25,6 +25,9 @@ const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
 const HOLDS_VOICES := ["card", "caption", "panels", "stamp"]
+const SLOT := "flourish"
+# A win's beats move on at any key, driving keys included.
+const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
 const CAPTION_FILL := Color("fff6c9")
@@ -53,6 +56,8 @@ var _wall := 0.0
 var run_seed := 0
 var played: Array = []
 var hold_intro := Callable()
+var _card_waiting := false
+var _waited := 0.0
 
 var _pieces: Array = []
 var _started: Array[bool] = []
@@ -186,6 +191,8 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_waited = 0.0
+	_free_card()
 	playing = true
 	set_process(true)
 	started.emit(row_id)
@@ -203,12 +210,52 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	if playing and _sync_layer():
+	if not playing:
+		return
+	if _sync_layer():
+		_waited = 0.0
 		_advance(delta)
+	elif _card_waiting:
+		# Words held back this long are about a moment that has passed.
+		_waited += delta
+		if _waited > QUEUE_WAIT:
+			_finish("expired")
+
+
+func _busy():
+	return ctx.get("screen_busy") if ctx != null else null
+
+
+# The row's words are the screen's one card while it is speaking (screen_busy.gd).
+func _has_card() -> bool:
+	var busy = _busy()
+	if busy == null or not reading():
+		return true
+	var row := Rows.row(id)
+	var on := String(row.get("on", ""))
+	# STAGE, STORY, BOSS and VICTORY in ScreenBusy.Rank; a crew line or a phase line is a LINE.
+	var rank: int = busy.Rank.LINE
+	if on == "rout":
+		rank = busy.Rank.VICTORY
+	elif on == "arrival":
+		rank = busy.Rank.BOSS
+	elif on in ["sign_on", "rescue", "handoff"] or row.has("pilot"):
+		rank = busy.Rank.STORY
+	elif on in ["warden_reveal", "stage_clear", "world_clear"]:
+		rank = busy.Rank.STAGE
+	return busy.claim(SLOT, rank)
+
+
+func _free_card() -> void:
+	var busy = _busy()
+	if busy != null:
+		busy.done(SLOT)
 
 
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
+	_card_waiting = not paused and not _has_card()
+	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
 		# _start builds the ticket at time zero, while Drive can still hold it
@@ -221,7 +268,7 @@ func _sync_layer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if skippable() and not get_tree().paused and skips(event) and not _play_verb(event):
+	if skippable() and not get_tree().paused and skips(event) and (String(Rows.row(id).get("on", "")) in WIN_BEATS or not play_verb(event)):
 		skip()
 
 
@@ -229,7 +276,7 @@ func skippable() -> bool:
 	return playing and _wall >= SKIP_GRACE
 
 
-func _play_verb(event: InputEvent) -> bool:
+static func play_verb(event: InputEvent) -> bool:
 	for action in PLAY_ACTIONS:
 		if InputMap.has_action(action) and InputMap.event_is_action(event, action):
 			return true
@@ -290,6 +337,8 @@ func _advance(delta: float) -> void:
 				_yield_words(entry.node)
 		elif String(entry.piece.kind) == "panels":
 			_reveal_panels(entry)
+	if not reading():
+		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
 		_lines.queue_redraw()
 
@@ -302,6 +351,7 @@ func _finish(cut: String, next := true) -> void:
 	_seen_key = ""
 	played.append(record)
 	playing = false
+	_free_card()
 	set_process(false)
 	for entry in _live.duplicate():
 		_drop(entry)
@@ -559,9 +609,7 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
 		column.add_child(row)
 	_overlay.add_child(panel)
-	var at := _column_at(slot)
-	at.x = _screen().x * 0.30
-	_seat(panel, at)
+	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)
 	return panel
 

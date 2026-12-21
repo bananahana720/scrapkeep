@@ -5,6 +5,10 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 
 
+# The one card the screen holds besides the job line. A higher rank takes it from a lower one,
+# whose owner sees holds() turn false and takes its words down.
+enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
+
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
@@ -19,6 +23,7 @@ var _combat_quiet := INF
 var _waiting: Array[String] = []
 var _firsts := {}
 var _holder := ""
+var _rank := Rank.NOTE
 var _clock := 0.0
 var _asked := {}
 var _flow = null
@@ -104,12 +109,36 @@ func ready(key: String) -> void:
 	_asked[key] = _clock
 
 
-func may_show(key: String, hold := SETTLE) -> bool:
+# Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
+func claim(key: String, rank: Rank) -> bool:
+	if key != _holder and _holder != "" and rank <= _rank:
+		return false
+	_waiting.erase(key)
+	_holder = key
+	_rank = rank
+	return true
+
+
+# The lowest claim: anything else on screen holds it off and may take it away.
+func claim_note(key: String) -> bool:
+	return claim(key, Rank.NOTE)
+
+
+# Whether a claim at this rank would be given the card now.
+func open_to(key: String, rank: Rank) -> bool:
+	return _holder == "" or _holder == key or rank > _rank
+
+
+func holds(key: String) -> bool:
+	return _holder == key
+
+
+func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	if key == _holder:
 		return true
 	request(key)
-	if _holder != "" or not settled(hold):
+	if (_holder != "" and rank <= _rank) or not settled(hold):
 		return false
 	# Let a line finish without restarting the combat quiet clock.
 	var starter := _starter != "" and (key == "find:" + _starter or key == "part:" + _starter)
@@ -120,20 +149,12 @@ func may_show(key: String, hold := SETTLE) -> bool:
 			break
 		if _clock - float(_asked.get(older, -1000.0)) <= ASK_WINDOW:
 			return false
-	_waiting.erase(key)
-	_holder = key
-	return true
+	return claim(key, rank)
 
 
-func take(key: String) -> bool:
+func take(key: String, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
-	if key == _holder:
-		return true
-	if _holder != "":
-		return false
-	_waiting.erase(key)
-	_holder = key
-	return true
+	return claim(key, rank)
 
 
 func done(key: String) -> void:

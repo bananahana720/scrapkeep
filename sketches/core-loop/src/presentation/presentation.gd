@@ -140,7 +140,7 @@ func setup(ctx_ref) -> void:
 	spillway_story.setup(ctx, flourish)
 	flourish_cues = FlourishCues.new()
 	flourish_cues.crash_spray = vfx.impact_spray.bind(1.12)
-	flourish_cues.reward_held = ceremony.holding
+	flourish_cues.reward_pending = ceremony.pending
 	add_child(flourish_cues)
 	flourish_cues.setup(ctx, flourish)
 	site_markers = SiteMarkers.new()
@@ -159,6 +159,21 @@ func setup(ctx_ref) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
+
+
+# A card for this part is up or in line, so nothing else needs to name it.
+func has_find_card(part_id: String) -> bool:
+	return ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+
+
+# A name card for this fight is up or in line: the Warden's reveal, or the boss's arrival.
+func introducing(warden: bool) -> bool:
+	if flourish == null:
+		return false
+	var suffix := "_reveal" if warden else "_arrival"
+	var ids: Array = flourish.queued()
+	ids.append(flourish.id)
+	return ids.any(func(id): return String(id).ends_with(suffix))
 
 
 func reading() -> bool:
@@ -346,8 +361,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 	banner.show_discovery(title, category, String(entry.get("text", "")), "New synergy" if first_time else "Synergy", id, "synergy_discovered")
 
 
-func _on_part(part_id: String, _source: String) -> void:
-	if not auto_banner or not banner.cards:
+func _on_part(part_id: String, source: String) -> void:
+	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES or ceremony.has_card(part_id):
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")

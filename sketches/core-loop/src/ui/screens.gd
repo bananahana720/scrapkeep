@@ -812,6 +812,10 @@ func _step_veil_wait(delta: float) -> void:
 	if _veil_wait <= 0.0 or get_tree().paused:
 		return
 	_veil_wait -= delta
+	# "World reclaimed" is the last beat of a win: it follows the trophy and the new crew member.
+	if _state == "victory" and game.flow.win_still_telling():
+		_veil_wait = maxf(_veil_wait, delta)
+		return
 	if _veil_wait <= 0.0 or game.flow.victory_veil <= 0.0 or _state != "victory":
 		_veil_wait = 0.0
 		if _state == "victory":
@@ -1480,8 +1484,6 @@ func start_ending_sequence() -> void:
 	_ending.visible = false
 	_content.visible = false
 	_veil.visible = false
-	if game.hud != null:
-		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
 	ending_sequence = script.new()
 	add_child(ending_sequence)
@@ -1498,8 +1500,6 @@ func start_ending_prelude() -> void:
 		return
 	_content.visible = false
 	_veil.visible = false
-	if game.hud != null:
-		game.hud.clear_achievement_toasts()
 	_ending_left = ENDING_HOLD
 	ending_sequence = script.new()
 	add_child(ending_sequence)
