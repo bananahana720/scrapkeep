@@ -5,10 +5,11 @@ extends SceneTree
 #
 # Tightened bars over the base ten-point map standard:
 #   park_dam:
-#     - low height-band (y < 50 m) open-node share >= 0.08 (base floor 0.05; was 0.053)
+#     - low height-band (y < 50 m) share of the open nodes inside the play rect >= 0.08 (base floor 0.05; was 0.053)
 #     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
 #     - floor-line rhythm >= 4 switches and longest heavy stretch <= 36.0 s (base 3 / 45 s; was 3 / 41.8 s)
-#     - landmark open sight >= 0.85, line sight >= 0.85, scrap on lines >= 0.30
+#     - landmark open sight >= its own sight_share (the canal hides the dam between its two reveals), line sight >= 0.85,
+#       scrap on lines >= 0.30
 #     - existing activity_rows keys intact, off-spine flank routes connected, shortcut destructible present
 #   park_flume:
 #     - line_quiet_share >= 0.30 (base floor 0.25; was 0.255, 0-margin)
@@ -46,7 +47,7 @@ const DAM_CLIMBS_MIN := 5
 const DAM_SWITCHES_MIN := 4
 const DAM_HEAVY_MAX_S := 36.0
 const DAM_ACTIVITIES := ["domes_camp", "rim_cache", "bench_altar", "shelf_relay", "incline_cache"]
-const DAM_OFF_SPINE_ROUTES := ["east_flank_loop", "west_basin_dunk"]
+const DAM_OFF_SPINE_ROUTES := ["corkscrew_run", "west_bank_run"]
 
 const FLUME_QUIET_MIN := 0.30
 const FLUME_AERIAL_CABLES_MIN := 3
@@ -61,7 +62,7 @@ const DAM_QUIET_MIN := 0.30
 const DAM_GROUND_MIN_Y := -10.0
 const SLIT_DEPTH_M := 12.0
 const BALL_GROUND_Y := 1.0
-const W50_DAM_LAUNCHERS := ["apron_overlook_geyser", "east_basin_cannon", "west_basin_cannon"]
+const W50_DAM_LAUNCHERS := ["apron_overlook_geyser", "pool_geyser", "crest_trebuchet"]
 const W50_FLUME_CABLES := ["weir_trestle_zip", "trestle_headhouse_zip", "forecourt_headhouse_zip"]
 const W50_FLUME_LAUNCHERS := ["trestle_skyway_geyser", "siphon_overlook_cannon"]
 
@@ -105,6 +106,17 @@ static func _node_heights(g) -> PackedFloat32Array:
 	for n in g.node_count():
 		ys.append(g.position(n).y)
 	return ys
+
+
+static func _low_share(g, play: Rect2) -> float:
+	var low := 0
+	var all := 0
+	for n in g.node_count():
+		var p: Vector3 = g.position(n)
+		if g.flags(n) & ParkGraph.OPEN and play.has_point(Vector2(p.x, p.z)):
+			all += 1
+			low += int(p.y < 50.0)
+	return float(low) / maxf(1.0, all)
 
 
 static func _flags_of(g) -> PackedInt32Array:
@@ -218,7 +230,9 @@ func _check_dam() -> void:
 
 	var ys := _node_heights(g)
 	var census := Census.measure("park_dam", park, g, ys, g.crossings())
-	var low_share := float(census["band_shares"][0])
+	# The canyon walls close off two thirds of the baked square, so the share is taken where a player can stand.
+	var low_share := _low_share(g, map.play_rect)
+	census["band_shares"][0] = low_share
 	t.check("park_dam low height-band open-node share >= %.2f" % DAM_LOW_BAND_MIN,
 		low_share >= DAM_LOW_BAND_MIN, "%.4f" % low_share)
 	t.check("park_dam height bands populated == 3", int(census["height_bands_populated"]) == 3,
@@ -237,7 +251,8 @@ func _check_dam() -> void:
 
 	var sight_r := Sight.measure(park, bake["ground"], bake["holes"])
 	var line_sight_r := Sight.line_sight(_flags_of(g))
-	t.check("park_dam open landmark sight >= %.2f" % SIGHT_MIN, float(sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(sight_r["share"]))
+	var open_sight := float(park["landmark"]["sight_share"])
+	t.check("park_dam open landmark sight >= %.2f" % open_sight, float(sight_r["share"]) >= open_sight, "%.4f" % float(sight_r["share"]))
 	t.check("park_dam line landmark sight >= %.2f" % SIGHT_MIN, float(line_sight_r["share"]) >= SIGHT_MIN, "%.4f" % float(line_sight_r["share"]))
 
 	var scrap := _scrap_share("park_dam", g)

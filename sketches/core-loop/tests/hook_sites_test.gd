@@ -80,7 +80,7 @@ func _check_station_list(t, stations: Dictionary) -> void:
 	for id in ["dam_viga_span", "flume_hollow_trestles", "bowl_mast"]:
 		t.check("required station %s" % id, stations.has(id))
 	var shared_path := "res://tools/stations/shared_route.json"
-	var routes := ["west_wash_run", "canal_run", "incline_line"]
+	var routes := ["headrace_run", "canal_run", "incline_line"]
 	if FileAccess.file_exists(shared_path):
 		var shared: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(shared_path))
 		routes = shared.keys()

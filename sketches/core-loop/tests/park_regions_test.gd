@@ -8,7 +8,7 @@ const T := preload("res://tests/support/t.gd")
 const PURPOSES := ["fight", "rest", "route", "landmark", "reward", "hub"]
 # The eight places the map audit found without a purpose. Each witness is an authored park row.
 const WITNESSES := {
-	"park_dam": {"slickrock_domes": "slickrock_domes", "top_shelf_deck": "top_shelf", "corkscrew_slot": "corkscrew_slot", "east_rim_bench": "east_rim"},
+	"park_dam": {"headrace": "headrace_lower", "intake_deck": "intake", "corkscrew_slot": "corkscrew_slot", "east_rim_bench": "east_rim"},
 	"park_flume": {"main_canal": "canal_fields", "weir_deck": "weir_mesa", "bench_run_wash": "bench_run", "lower_gorge": "lower_gorge"},
 }
 
@@ -93,7 +93,7 @@ func _measure(map_id: String, row: Dictionary, facts: Dictionary) -> void:
 		polygon.append(Vector2(vertex[0], vertex[1]))
 	t.check("%s polygon has area" % row.id, Geometry2D.triangulate_polygon(polygon).size() >= 3)
 	var plant := OS.get_environment("PLANT")
-	if map_id == "park_dam" and row.id == "upper_slot":
+	if map_id == "park_dam" and row.id == "corkscrew_slot":
 		if plant == "no_purpose":
 			row.erase("purpose")
 		if plant == "fake_hook":

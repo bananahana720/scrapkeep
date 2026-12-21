@@ -1898,6 +1898,626 @@
  },
  "spots": [
   {
+   "id": "mid_hat_wall_40",
+   "template": "mid_hat_wall",
+   "at": [
+    -7,
+    279
+   ],
+   "yaw_deg": 63,
+   "near": "the_eye: A hat wall sagging in the sun"
+  },
+  {
+   "id": "low_brittle_rebar_42",
+   "template": "low_brittle_rebar",
+   "at": [
+    -83,
+    282
+   ],
+   "yaw_deg": -139,
+   "near": "the_eye: Rebar stubs half taken by brittlebush"
+  },
+  {
+   "id": "low_spool_stub_69",
+   "template": "low_spool_stub",
+   "at": [
+    2,
+    240
+   ],
+   "yaw_deg": -87,
+   "near": "the_eye: A cable spool on its side with a sandbag"
+  },
+  {
+   "id": "low_slump_bags_70",
+   "template": "low_slump_bags",
+   "at": [
+    -20,
+    301
+   ],
+   "yaw_deg": 79,
+   "near": "the_eye: Sandbags slumping against the bank"
+  },
+  {
+   "id": "low_tool_roll_72",
+   "template": "low_tool_roll",
+   "at": [
+    -30,
+    339
+   ],
+   "yaw_deg": 79,
+   "near": "the_eye: A survey tripod dropped with its sandbag"
+  },
+  {
+   "id": "mid_hat_wall_73",
+   "template": "mid_hat_wall",
+   "at": [
+    -21,
+    358
+   ],
+   "yaw_deg": 94,
+   "near": "the_eye: A hat wall sagging in the sun"
+  },
+  {
+   "id": "wheelhouse_yard_98",
+   "template": "wheelhouse_yard",
+   "at": [
+    -1,
+    -301
+   ],
+   "yaw_deg": 135,
+   "near": "dome_23: The sluice crew's wheelhouse"
+  },
+  {
+   "id": "low_lunch_rock_111",
+   "template": "low_lunch_rock",
+   "at": [
+    25,
+    179
+   ],
+   "yaw_deg": 93,
+   "near": "the_eye: Three pails on a flat rock and a brittlebush seedling: lunch"
+  },
+  {
+   "id": "survey_station_112",
+   "template": "survey_station",
+   "at": [
+    68,
+    242
+   ],
+   "yaw_deg": 55,
+   "near": "the_eye: A survey crew's tent"
+  },
+  {
+   "id": "mid_laundry_113",
+   "template": "mid_laundry",
+   "at": [
+    9,
+    283
+   ],
+   "yaw_deg": -35,
+   "near": "canyon_descent: A washing line by a cold fire"
+  },
+  {
+   "id": "low_tool_roll_114",
+   "template": "low_tool_roll",
+   "at": [
+    34,
+    276
+   ],
+   "yaw_deg": -35,
+   "near": "the_eye: A survey tripod dropped with its sandbag"
+  },
+  {
+   "id": "low_peg_line_116",
+   "template": "low_peg_line",
+   "at": [
+    90,
+    324
+   ],
+   "yaw_deg": -103,
+   "near": "eye_chute_east: A survey peg line"
+  },
+  {
+   "id": "low_brittle_rebar_119",
+   "template": "low_brittle_rebar",
+   "at": [
+    105,
+    386
+   ],
+   "yaw_deg": 77,
+   "near": "eye_chute_east: Rebar stubs half taken by brittlebush"
+  },
+  {
+   "id": "low_cold_fire_120",
+   "template": "low_cold_fire",
+   "at": [
+    97,
+    422
+   ],
+   "yaw_deg": 77,
+   "near": "eye_chute_east: A cold fire ring with pails and a sandbag seat."
+  },
+  {
+   "id": "low_spool_stub_121",
+   "template": "low_spool_stub",
+   "at": [
+    52,
+    470
+   ],
+   "yaw_deg": 81,
+   "near": "kest line z 473: A cable spool on its side with a sandbag chock."
+  },
+  {
+   "id": "mid_hat_wall_122",
+   "template": "mid_hat_wall",
+   "at": [
+    42,
+    471
+   ],
+   "yaw_deg": -126,
+   "near": "the_eye: A hat wall sagging in the sun"
+  },
+  {
+   "id": "mid_tool_bench_130",
+   "template": "mid_tool_bench",
+   "at": [
+    -39,
+    178
+   ],
+   "yaw_deg": -90,
+   "near": "the_eye: A cable spool"
+  },
+  {
+   "id": "low_lunch_rock_132",
+   "template": "low_lunch_rock",
+   "at": [
+    -49,
+    286
+   ],
+   "yaw_deg": 35,
+   "near": "the_eye: Three pails on a flat rock and a brittlebush seedling: lunch"
+  },
+  {
+   "id": "mid_laundry_142",
+   "template": "mid_laundry",
+   "at": [
+    -2,
+    300
+   ],
+   "yaw_deg": 79,
+   "near": "the_eye: A washing line by a cold fire"
+  },
+  {
+   "id": "mid_laundry_147",
+   "template": "mid_laundry",
+   "at": [
+    1,
+    -317
+   ],
+   "yaw_deg": 135,
+   "near": "dome_25: A washing line by a cold fire"
+  },
+  {
+   "id": "low_brittle_rebar_148",
+   "template": "low_brittle_rebar",
+   "at": [
+    -41,
+    -277
+   ],
+   "yaw_deg": 135,
+   "near": "dome_23: Rebar stubs half taken by brittlebush"
+  },
+  {
+   "id": "mid_hat_wall_153",
+   "template": "mid_hat_wall",
+   "at": [
+    74,
+    127
+   ],
+   "yaw_deg": 260,
+   "near": "cannon line z 122: A hat wall sagging in the sun, a spool and a dropped pail."
+  },
+  {
+   "id": "low_slump_bags_154",
+   "template": "low_slump_bags",
+   "at": [
+    65,
+    268
+   ],
+   "yaw_deg": 145,
+   "near": "eye_chute_east: Sandbags slumping against the bank"
+  },
+  {
+   "id": "fleet_docket_yard_155",
+   "template": "fleet_docket_yard",
+   "at": [
+    176,
+    276
+   ],
+   "yaw_deg": 111,
+   "near": "eye_chute_east: The Fleet's 'surplus concrete' docket"
+  },
+  {
+   "id": "mixer_graveyard_162",
+   "template": "mixer_graveyard",
+   "at": [
+    88,
+    263
+   ],
+   "yaw_deg": 270,
+   "near": "eye_chute_east: A mixer truck gone to brittlebush"
+  },
+  {
+   "id": "survey_station_163",
+   "template": "survey_station",
+   "at": [
+    -44,
+    230
+   ],
+   "yaw_deg": -145,
+   "near": "the_eye: A survey crew's tent"
+  },
+  {
+   "id": "low_peg_line_view_2",
+   "template": "low_peg_line",
+   "at": [
+    132,
+    342
+   ],
+   "yaw_deg": -69,
+   "near": "density window cannon 0 m, 9 m from line"
+  },
+  {
+   "id": "low_tool_roll_view_6",
+   "template": "low_tool_roll",
+   "at": [
+    -39,
+    406
+   ],
+   "yaw_deg": -90,
+   "near": "density window tally 0 m, 12 m from line"
+  },
+  {
+   "id": "low_chalk_tally_tally_0",
+   "template": "low_chalk_tally",
+   "at": [
+    45,
+    398
+   ],
+   "yaw_deg": 77,
+   "near": "kest line z 407: A chalk tally board, a fallen gauge staff"
+  },
+  {
+   "id": "low_cold_fire_tally_1",
+   "template": "low_cold_fire",
+   "at": [
+    -14,
+    399
+   ],
+   "yaw_deg": 126,
+   "near": "tally fill, 11 m from line"
+  },
+  {
+   "id": "low_spool_stub_tally_2",
+   "template": "low_spool_stub",
+   "at": [
+    52,
+    428
+   ],
+   "yaw_deg": 81,
+   "near": "kest line z 432: A cable spool on its side with a sandbag chock."
+  },
+  {
+   "id": "low_brittle_rebar_tally_3",
+   "template": "low_brittle_rebar",
+   "at": [
+    52,
+    452
+   ],
+   "yaw_deg": 77,
+   "near": "kest line z 457: Rebar stubs half taken by brittlebush, a split sandbag"
+  },
+  {
+   "id": "low_brittle_rebar_view_3",
+   "template": "low_brittle_rebar",
+   "at": [
+    -48,
+    -186
+   ],
+   "yaw_deg": 290,
+   "near": "density window kest 0 m, 11 m from line"
+  },
+  {
+   "id": "low_peg_line_view_4_b132",
+   "template": "low_peg_line",
+   "at": [
+    72,
+    -144
+   ],
+   "yaw_deg": 93,
+   "near": "density window kest 0 m, 24 m from line"
+  },
+  {
+   "id": "low_chalk_tally_view_5",
+   "template": "low_chalk_tally",
+   "at": [
+    72,
+    -160
+   ],
+   "yaw_deg": 104,
+   "near": "density window kest 0 m, 25 m from line"
+  },
+  {
+   "id": "low_cold_fire_p134",
+   "template": "low_cold_fire",
+   "at": [
+    69,
+    108
+   ],
+   "yaw_deg": 76,
+   "near": "cannon line z 119: A cold fire ring with pails and a sandbag seat."
+  },
+  {
+   "id": "flood_gauge_apron",
+   "template": "flood_gauge",
+   "at": [
+    43,
+    443
+   ],
+   "yaw_deg": 45,
+   "near": "spillway apron, yard east rim: the apron's water-level staff"
+  },
+  {
+   "id": "intake_gantry_west",
+   "template": "intake_gantry_west",
+   "at": [
+    -217,
+    266
+   ],
+   "yaw_deg": 4,
+   "near": "west rim over the dam face: the intake line's west gantry"
+  },
+  {
+   "id": "intake_gantry_east",
+   "template": "intake_gantry_east",
+   "at": [
+    -81,
+    250
+   ],
+   "yaw_deg": -7,
+   "near": "dam face east of the intake line: its east gantry"
+  },
+  {
+   "id": "chalk_fork_eye",
+   "template": "chalk_fork",
+   "at": [
+    -32,
+    175
+   ],
+   "yaw_deg": 77,
+   "near": "the eye fork: keeper chalk toward the intake"
+  },
+  {
+   "id": "chalk_arrow_eye",
+   "template": "chalk_arrow",
+   "at": [
+    42,
+    196
+   ],
+   "yaw_deg": 161,
+   "near": "the eye fork: keeper arrow toward the east lane"
+  },
+  {
+   "id": "chalk_arrow_shelf",
+   "template": "chalk_arrow",
+   "at": [
+    -42,
+    -280
+   ],
+   "yaw_deg": 203,
+   "near": "shelf lip fork: keeper arrow"
+  },
+  {
+   "id": "pump_elbow_yard",
+   "template": "pump_elbow_yard",
+   "at": [
+    192,
+    550
+   ],
+   "yaw_deg": -141,
+   "near": "sunken pump yard floor: one standing elbow"
+  },
+  {
+   "id": "keeper_bunting_altar",
+   "template": "keeper_bunting",
+   "at": [
+    168,
+    232
+   ],
+   "yaw_deg": 72,
+   "near": "east rim bench approach: keeper bunting framing the altar mouth"
+  },
+  {
+   "id": "chalk_arrow_altar",
+   "template": "chalk_arrow",
+   "at": [
+    146,
+    282
+   ],
+   "yaw_deg": 82,
+   "near": "east haul fork: keeper arrow pointing east toward the bench altar"
+  },
+  {
+   "id": "chalk_arrow_incline",
+   "template": "chalk_arrow",
+   "at": [
+    -10,
+    314
+   ],
+   "yaw_deg": 168,
+   "near": "construction incline shoulder: keeper arrow guiding the yard descent"
+  },
+  {
+   "id": "chalk_fork_apron_e",
+   "template": "chalk_fork",
+   "at": [
+    43,
+    460
+   ],
+   "yaw_deg": 26,
+   "near": "toe apron east flank: keeper chalk between the dam face and powerhouse"
+  },
+  {
+   "at": [
+    42,
+    -286
+   ],
+   "id": "crew_camp_canal_1",
+   "near": "slot_head: a cold camp where the crew left the canal",
+   "template": "crew_camp",
+   "yaw_deg": 201
+  },
+  {
+   "at": [
+    84,
+    -345
+   ],
+   "id": "wheelhouse_yard_canal_2",
+   "near": "intake_chute: the sluice crew's wheelhouse under the start",
+   "template": "wheelhouse_yard",
+   "yaw_deg": 30
+  },
+  {
+   "at": [
+    -28,
+    -255
+   ],
+   "id": "tool_wall_canal_3",
+   "near": "slot_head: a works wall by the slot's mouth",
+   "template": "tool_wall",
+   "yaw_deg": 215
+  },
+  {
+   "at": [
+    -73,
+    -331
+   ],
+   "id": "pour_site_canal_4",
+   "near": "shelf_relay: the last pour, silted in",
+   "template": "pour_site",
+   "yaw_deg": 311
+  },
+  {
+   "at": [
+    88,
+    -231
+   ],
+   "id": "flood_gauge_canal_5",
+   "near": "headrace_bank_west: the water-level staff over the canal",
+   "template": "flood_gauge",
+   "yaw_deg": 318
+  },
+  {
+   "at": [
+    173,
+    -330
+   ],
+   "id": "rebar_thicket_canal_6",
+   "near": "headrace_bank_east: bars the lining crew never set",
+   "template": "rebar_thicket",
+   "yaw_deg": 147
+  },
+  {
+   "at": [
+    168,
+    -200
+   ],
+   "id": "survey_station_canal_7",
+   "near": "headrace_bank_east: a survey tent over the canal",
+   "template": "survey_station",
+   "yaw_deg": 65
+  },
+  {
+   "at": [
+    165,
+    -26
+   ],
+   "id": "crew_camp_canal_8",
+   "near": "headrace_bank_east: a camp over the second drop",
+   "template": "crew_camp",
+   "yaw_deg": 72
+  },
+  {
+   "at": [
+    88,
+    -20
+   ],
+   "id": "tool_wall_canal_9",
+   "near": "headrace_bank_west: a works wall over the canal",
+   "template": "tool_wall",
+   "yaw_deg": 79
+  },
+  {
+   "at": [
+    170,
+    108
+   ],
+   "id": "pour_site_canal_10",
+   "near": "headrace_bank_east: a mixer at the end of the lining",
+   "template": "pour_site",
+   "yaw_deg": 86
+  },
+  {
+   "at": [
+    86,
+    180
+   ],
+   "id": "wheelhouse_yard_canal_11",
+   "near": "canal lip: the wheelhouse that watched the gates",
+   "template": "wheelhouse_yard",
+   "yaw_deg": 182
+  },
+  {
+   "at": [
+    -60,
+    185
+   ],
+   "id": "crew_camp_canal_12",
+   "near": "the_eye: a camp on the walk to the west rim",
+   "template": "crew_camp",
+   "yaw_deg": 100
+  },
+  {
+   "at": [
+    164,
+    205
+   ],
+   "id": "flood_gauge_canal_13",
+   "near": "canal lip: the staff at the canal's end",
+   "template": "flood_gauge",
+   "yaw_deg": 374
+  },
+  {
+   "at": [
+    -216,
+    215
+   ],
+   "id": "rebar_thicket_canal_14",
+   "near": "west rim: bars by the cache walk",
+   "template": "rebar_thicket",
+   "yaw_deg": 203
+  },
+  {
+   "at": [
+    191,
+    215
+   ],
+   "id": "survey_station_canal_15",
+   "near": "east rim: a survey tent over the gorge",
+   "template": "survey_station",
+   "yaw_deg": 210
+  },
+  {
    "id": "low_lunch_rock_1",
    "template": "low_lunch_rock",
    "at": [
@@ -2148,26 +2768,6 @@
    "near": "dome_23: The water-level staff and its stencil post: three high-water"
   },
   {
-   "id": "mid_hat_wall_40",
-   "template": "mid_hat_wall",
-   "at": [
-    -7,
-    279
-   ],
-   "yaw_deg": 63,
-   "near": "the_eye: A hat wall sagging in the sun"
-  },
-  {
-   "id": "low_brittle_rebar_42",
-   "template": "low_brittle_rebar",
-   "at": [
-    -83,
-    282
-   ],
-   "yaw_deg": -139,
-   "near": "the_eye: Rebar stubs half taken by brittlebush"
-  },
-  {
    "id": "low_spool_stub_44",
    "template": "low_spool_stub",
    "at": [
@@ -2316,46 +2916,6 @@
    ],
    "yaw_deg": -99,
    "near": "dome_23: A survey tripod dropped with its sandbag"
-  },
-  {
-   "id": "low_spool_stub_69",
-   "template": "low_spool_stub",
-   "at": [
-    2,
-    240
-   ],
-   "yaw_deg": -87,
-   "near": "the_eye: A cable spool on its side with a sandbag"
-  },
-  {
-   "id": "low_slump_bags_70",
-   "template": "low_slump_bags",
-   "at": [
-    -20,
-    301
-   ],
-   "yaw_deg": 79,
-   "near": "the_eye: Sandbags slumping against the bank"
-  },
-  {
-   "id": "low_tool_roll_72",
-   "template": "low_tool_roll",
-   "at": [
-    -30,
-    339
-   ],
-   "yaw_deg": 79,
-   "near": "the_eye: A survey tripod dropped with its sandbag"
-  },
-  {
-   "id": "mid_hat_wall_73",
-   "template": "mid_hat_wall",
-   "at": [
-    -21,
-    358
-   ],
-   "yaw_deg": 94,
-   "near": "the_eye: A hat wall sagging in the sun"
   },
   {
    "id": "low_brittle_rebar_76",
@@ -2538,106 +3098,6 @@
    "near": "dome_23: A cable spool on its side with a sandbag"
   },
   {
-   "id": "wheelhouse_yard_98",
-   "template": "wheelhouse_yard",
-   "at": [
-    -1,
-    -301
-   ],
-   "yaw_deg": 135,
-   "near": "dome_23: The sluice crew's wheelhouse"
-  },
-  {
-   "id": "low_lunch_rock_111",
-   "template": "low_lunch_rock",
-   "at": [
-    25,
-    179
-   ],
-   "yaw_deg": 93,
-   "near": "the_eye: Three pails on a flat rock and a brittlebush seedling: lunch"
-  },
-  {
-   "id": "survey_station_112",
-   "template": "survey_station",
-   "at": [
-    48,
-    238
-   ],
-   "yaw_deg": 145,
-   "near": "the_eye: A survey crew's tent"
-  },
-  {
-   "id": "mid_laundry_113",
-   "template": "mid_laundry",
-   "at": [
-    9,
-    283
-   ],
-   "yaw_deg": -35,
-   "near": "canyon_descent: A washing line by a cold fire"
-  },
-  {
-   "id": "low_tool_roll_114",
-   "template": "low_tool_roll",
-   "at": [
-    34,
-    276
-   ],
-   "yaw_deg": -35,
-   "near": "the_eye: A survey tripod dropped with its sandbag"
-  },
-  {
-   "id": "low_peg_line_116",
-   "template": "low_peg_line",
-   "at": [
-    90,
-    324
-   ],
-   "yaw_deg": -103,
-   "near": "eye_chute_east: A survey peg line"
-  },
-  {
-   "id": "low_brittle_rebar_119",
-   "template": "low_brittle_rebar",
-   "at": [
-    105,
-    386
-   ],
-   "yaw_deg": 77,
-   "near": "eye_chute_east: Rebar stubs half taken by brittlebush"
-  },
-  {
-   "id": "low_cold_fire_120",
-   "template": "low_cold_fire",
-   "at": [
-    97,
-    422
-   ],
-   "yaw_deg": 77,
-   "near": "eye_chute_east: A cold fire ring with pails and a sandbag seat."
-  },
-  {
-   "id": "low_spool_stub_121",
-   "template": "low_spool_stub",
-   "at": [
-    52,
-    470
-   ],
-   "yaw_deg": 81,
-   "near": "kest line z 473: A cable spool on its side with a sandbag chock."
-  },
-  {
-   "id": "mid_hat_wall_122",
-   "template": "mid_hat_wall",
-   "at": [
-    42,
-    471
-   ],
-   "yaw_deg": -126,
-   "near": "the_eye: A hat wall sagging in the sun"
-  },
-  {
    "id": "mid_tool_bench_123",
    "template": "mid_tool_bench",
    "at": [
@@ -2686,26 +3146,6 @@
    ],
    "yaw_deg": -47,
    "near": "dome_19: Rebar"
-  },
-  {
-   "id": "mid_tool_bench_130",
-   "template": "mid_tool_bench",
-   "at": [
-    -39,
-    178
-   ],
-   "yaw_deg": -90,
-   "near": "the_eye: A cable spool"
-  },
-  {
-   "id": "low_lunch_rock_132",
-   "template": "low_lunch_rock",
-   "at": [
-    -49,
-    286
-   ],
-   "yaw_deg": 35,
-   "near": "the_eye: Three pails on a flat rock and a brittlebush seedling: lunch"
   },
   {
    "id": "low_tool_roll_134",
@@ -2758,16 +3198,6 @@
    "near": "dome_19: A cable spool"
   },
   {
-   "id": "mid_laundry_142",
-   "template": "mid_laundry",
-   "at": [
-    -2,
-    300
-   ],
-   "yaw_deg": 79,
-   "near": "the_eye: A washing line by a cold fire"
-  },
-  {
    "id": "mid_hat_wall_145",
    "template": "mid_hat_wall",
    "at": [
@@ -2786,56 +3216,6 @@
    ],
    "yaw_deg": 56,
    "near": "dome_20: A cable spool"
-  },
-  {
-   "id": "mid_laundry_147",
-   "template": "mid_laundry",
-   "at": [
-    -11,
-    -317
-   ],
-   "yaw_deg": 135,
-   "near": "dome_25: A washing line by a cold fire"
-  },
-  {
-   "id": "low_brittle_rebar_148",
-   "template": "low_brittle_rebar",
-   "at": [
-    -41,
-    -277
-   ],
-   "yaw_deg": 135,
-   "near": "dome_23: Rebar stubs half taken by brittlebush"
-  },
-  {
-   "id": "mid_hat_wall_153",
-   "template": "mid_hat_wall",
-   "at": [
-    38,
-    127
-   ],
-   "yaw_deg": -100,
-   "near": "cannon line z 122: A hat wall sagging in the sun, a spool and a dropped pail."
-  },
-  {
-   "id": "low_slump_bags_154",
-   "template": "low_slump_bags",
-   "at": [
-    65,
-    268
-   ],
-   "yaw_deg": 145,
-   "near": "eye_chute_east: Sandbags slumping against the bank"
-  },
-  {
-   "id": "fleet_docket_yard_155",
-   "template": "fleet_docket_yard",
-   "at": [
-    176,
-    276
-   ],
-   "yaw_deg": 111,
-   "near": "eye_chute_east: The Fleet's 'surplus concrete' docket"
   },
   {
    "id": "tool_wall_158",
@@ -2868,36 +3248,6 @@
    "near": "eye_fin_east: The sluice crew's wheelhouse"
   },
   {
-   "id": "mixer_graveyard_162",
-   "template": "mixer_graveyard",
-   "at": [
-    88,
-    263
-   ],
-   "yaw_deg": -180,
-   "near": "eye_chute_east: A mixer truck gone to brittlebush"
-  },
-  {
-   "id": "survey_station_163",
-   "template": "survey_station",
-   "at": [
-    -44,
-    230
-   ],
-   "yaw_deg": -145,
-   "near": "the_eye: A survey crew's tent"
-  },
-  {
-   "id": "low_peg_line_view_2",
-   "template": "low_peg_line",
-   "at": [
-    132,
-    342
-   ],
-   "yaw_deg": -69,
-   "near": "density window cannon 0 m, 9 m from line"
-  },
-  {
    "id": "low_peg_line_view_3",
    "template": "low_peg_line",
    "at": [
@@ -2916,56 +3266,6 @@
    ],
    "yaw_deg": 146,
    "near": "density window rivet 0 m, 9 m from line"
-  },
-  {
-   "id": "low_tool_roll_view_6",
-   "template": "low_tool_roll",
-   "at": [
-    -39,
-    406
-   ],
-   "yaw_deg": -90,
-   "near": "density window tally 0 m, 12 m from line"
-  },
-  {
-   "id": "low_chalk_tally_tally_0",
-   "template": "low_chalk_tally",
-   "at": [
-    45,
-    398
-   ],
-   "yaw_deg": 77,
-   "near": "kest line z 407: A chalk tally board, a fallen gauge staff"
-  },
-  {
-   "id": "low_cold_fire_tally_1",
-   "template": "low_cold_fire",
-   "at": [
-    -14,
-    399
-   ],
-   "yaw_deg": 126,
-   "near": "tally fill, 11 m from line"
-  },
-  {
-   "id": "low_spool_stub_tally_2",
-   "template": "low_spool_stub",
-   "at": [
-    52,
-    428
-   ],
-   "yaw_deg": 81,
-   "near": "kest line z 432: A cable spool on its side with a sandbag chock."
-  },
-  {
-   "id": "low_brittle_rebar_tally_3",
-   "template": "low_brittle_rebar",
-   "at": [
-    52,
-    452
-   ],
-   "yaw_deg": 77,
-   "near": "kest line z 457: Rebar stubs half taken by brittlebush, a split sandbag"
   },
   {
    "id": "low_slump_bags_canyon_5",
@@ -3168,36 +3468,6 @@
    "near": "density window floor 0 m, 10 m from line"
   },
   {
-   "id": "low_brittle_rebar_view_3",
-   "template": "low_brittle_rebar",
-   "at": [
-    -12,
-    -186
-   ],
-   "yaw_deg": -70,
-   "near": "density window kest 0 m, 11 m from line"
-  },
-  {
-   "id": "low_peg_line_view_4_b132",
-   "template": "low_peg_line",
-   "at": [
-    36,
-    -144
-   ],
-   "yaw_deg": 93,
-   "near": "density window kest 0 m, 24 m from line"
-  },
-  {
-   "id": "low_chalk_tally_view_5",
-   "template": "low_chalk_tally",
-   "at": [
-    36,
-    -156
-   ],
-   "yaw_deg": 104,
-   "near": "density window kest 0 m, 25 m from line"
-  },
-  {
    "id": "low_lunch_rock_p132",
    "template": "low_lunch_rock",
    "at": [
@@ -3216,16 +3486,6 @@
    ],
    "yaw_deg": 29,
    "near": "pose 61, sable opening, north bank, 10 m from line"
-  },
-  {
-   "id": "low_cold_fire_p134",
-   "template": "low_cold_fire",
-   "at": [
-    29,
-    124
-   ],
-   "yaw_deg": -104,
-   "near": "cannon line z 119: A cold fire ring with pails and a sandbag seat."
   },
   {
    "id": "wheelhouse_yard_intake",
@@ -3258,36 +3518,6 @@
    "near": "intake_zip head: a works wall at the top of the zip"
   },
   {
-   "id": "flood_gauge_apron",
-   "template": "flood_gauge",
-   "at": [
-    43,
-    443
-   ],
-   "yaw_deg": 45,
-   "near": "spillway apron, yard east rim: the apron's water-level staff"
-  },
-  {
-   "id": "intake_gantry_west",
-   "template": "intake_gantry_west",
-   "at": [
-    -217,
-    266
-   ],
-   "yaw_deg": 4,
-   "near": "west rim over the dam face: the intake line's west gantry"
-  },
-  {
-   "id": "intake_gantry_east",
-   "template": "intake_gantry_east",
-   "at": [
-    -81,
-    250
-   ],
-   "yaw_deg": -7,
-   "near": "dam face east of the intake line: its east gantry"
-  },
-  {
    "id": "takeoff_apron",
    "template": "takeoff_apron",
    "at": [
@@ -3298,26 +3528,6 @@
    "near": "intake crest: the run-in pointing at the intake takeoff"
   },
   {
-   "id": "chalk_fork_eye",
-   "template": "chalk_fork",
-   "at": [
-    -32,
-    175
-   ],
-   "yaw_deg": 77,
-   "near": "the eye fork: keeper chalk toward the intake"
-  },
-  {
-   "id": "chalk_arrow_eye",
-   "template": "chalk_arrow",
-   "at": [
-    20,
-    130
-   ],
-   "yaw_deg": 161,
-   "near": "the eye fork: keeper arrow toward the east lane"
-  },
-  {
    "id": "chalk_fork_shelf",
    "template": "chalk_fork",
    "at": [
@@ -3326,16 +3536,6 @@
    ],
    "yaw_deg": -47,
    "near": "shelf lip fork: keeper chalk"
-  },
-  {
-   "id": "chalk_arrow_shelf",
-   "template": "chalk_arrow",
-   "at": [
-    -42,
-    -280
-   ],
-   "yaw_deg": 203,
-   "near": "shelf lip fork: keeper arrow"
   },
   {
    "id": "keeper_bunting_eye",
@@ -3388,16 +3588,6 @@
    "near": "sunken pump yard, east rim lip: an S-bend and valve wheel"
   },
   {
-   "id": "pump_elbow_yard",
-   "template": "pump_elbow_yard",
-   "at": [
-    192,
-    550
-   ],
-   "yaw_deg": -141,
-   "near": "sunken pump yard floor: one standing elbow"
-  },
-  {
    "id": "chalk_fork_relay",
    "template": "chalk_fork",
    "at": [
@@ -3406,46 +3596,6 @@
    ],
    "yaw_deg": -74,
    "near": "shelf relay spur: keeper chalk pointing toward the relay ridge"
-  },
-  {
-   "id": "keeper_bunting_altar",
-   "template": "keeper_bunting",
-   "at": [
-    168,
-    232
-   ],
-   "yaw_deg": 72,
-   "near": "east rim bench approach: keeper bunting framing the altar mouth"
-  },
-  {
-   "id": "chalk_arrow_altar",
-   "template": "chalk_arrow",
-   "at": [
-    146,
-    282
-   ],
-   "yaw_deg": 82,
-   "near": "east haul fork: keeper arrow pointing east toward the bench altar"
-  },
-  {
-   "id": "chalk_arrow_incline",
-   "template": "chalk_arrow",
-   "at": [
-    -10,
-    314
-   ],
-   "yaw_deg": 168,
-   "near": "construction incline shoulder: keeper arrow guiding the yard descent"
-  },
-  {
-   "id": "chalk_fork_apron_e",
-   "template": "chalk_fork",
-   "at": [
-    43,
-    460
-   ],
-   "yaw_deg": 26,
-   "near": "toe apron east flank: keeper chalk between the dam face and powerhouse"
   }
  ],
  "litter": {

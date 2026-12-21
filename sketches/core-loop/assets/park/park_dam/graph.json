@@ -1,36 +1,43 @@
 {
-  "bake_sha256": "299b5b672c229c913e08931d926be9ca7276dba7f4c23b50b8e1e1c2615e94c9",
+  "bake_sha256": "528fbc091c90a1d67e264f3a62dedf190eb9cb0c7421317b20be00241a334d39",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 1325503,
-  "edges": 307403,
-  "first_failed": "",
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "rim_cache",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 1166877,
+  "edges": 303110,
+  "first_failed": "spawn",
   "flags": {
     "deck": 0,
-    "door_ok": 40029,
-    "line": 283,
+    "door_ok": 40135,
+    "line": 180,
     "open": 40401,
-    "sight_ok": 8104,
+    "sight_ok": 3779,
     "under": 0
   },
-  "full_visit_m": 2468,
-  "full_visit_ratio": "1.838",
-  "graph_sha256": "cc83101e6ad1b8c3f441f61cc65d0bcfbe24fcc9beaeb09e0baf59df74dd1d75",
+  "full_visit_m": 2433,
+  "full_visit_ratio": "2.213",
+  "graph_sha256": "78770af4211c3afedb38d98bc972de6646c5580a386fe007d934a0e25f5a3294",
   "line_errors": [],
-  "line_path_nodes": 145,
-  "longest_est_m": 3144,
+  "line_path_nodes": 129,
+  "longest_est_m": 2620,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "c716f8933b246e2c94395b7491278cde4ff424a052a053ca6b8c249e0ee541b0",
+  "park_sha256": "63513f46ba72c99f5b1c3e82f3f70a010f04f23f4f439053a6e9fc9abfeaf5f2",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 1017,
-      "d_spawn": 333,
+      "d_landmark": 910,
+      "d_spawn": 190,
       "detour_m": 0,
       "door_at": [
-        -48,
-        -392
+        120,
+        -264
       ],
       "door_m": 0,
       "flags": [
@@ -48,22 +55,21 @@
       ],
       "role": "online",
       "sight_ok": true,
-      "site": "slickrock_domes"
+      "site": "headrace_step_1"
     },
     {
       "clear_ring": [],
       "d_landmark": 367,
-      "d_spawn": 1161,
-      "detour_m": 395,
+      "d_spawn": 1080,
+      "detour_m": 501,
       "door_at": [
         -208,
         400
       ],
-      "door_m": 395,
+      "door_m": 501,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
@@ -74,19 +80,19 @@
         "rare"
       ],
       "role": "reward",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "west_rim_bench"
     },
     {
       "clear_ring": [],
-      "d_landmark": 445,
-      "d_spawn": 1130,
-      "detour_m": 271,
+      "d_landmark": 414,
+      "d_spawn": 827,
+      "detour_m": 192,
       "door_at": [
         216,
-        256
+        304
       ],
-      "door_m": 271,
+      "door_m": 192,
       "flags": [
         "open",
         "door_ok",
@@ -94,7 +100,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 624,
+      "nearest_door": 607,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -107,14 +113,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1045,
-      "d_spawn": 315,
-      "detour_m": 101,
+      "d_landmark": 929,
+      "d_spawn": 247,
+      "detour_m": 150,
       "door_at": [
-        -152,
-        -384
+        -24,
+        -312
       ],
-      "door_m": 101,
+      "door_m": 150,
       "flags": [
         "open",
         "door_ok",
@@ -136,13 +142,13 @@
     {
       "clear_ring": [],
       "d_landmark": 352,
-      "d_spawn": 1003,
-      "detour_m": 24,
+      "d_spawn": 787,
+      "detour_m": 99,
       "door_at": [
         -40,
         256
       ],
-      "door_m": 24,
+      "door_m": 99,
       "flags": [
         "open",
         "door_ok",
@@ -163,13 +169,13 @@
     {
       "clear_ring": [],
       "d_landmark": 197,
-      "d_spawn": 1384,
-      "detour_m": 269,
+      "d_spawn": 1167,
+      "detour_m": 298,
       "door_at": [
         -168,
         544
       ],
-      "door_m": 251,
+      "door_m": 280,
       "flags": [
         "open",
         "door_ok",
@@ -186,37 +192,44 @@
       "site": "service_ledge"
     }
   ],
-  "reward_ratio": "0.865",
-  "ride_edges": 22,
+  "reward_ratio": "0.982",
+  "ride_edges": 21,
   "routes": {
     "bucket_flight": [],
     "canal_run": [],
     "corkscrew_run": [],
     "crest_line": [],
     "dropship_ramp": [],
-    "east_flank_loop": [],
+    "east_flank_loop": [
+      "east_rim_bench -> east_basin_ramp: no path"
+    ],
     "face": [],
+    "headrace_run": [],
     "incline_line": [],
     "ledge_drop": [],
     "ledge_line": [],
+    "lip_run": [],
     "pool_floor": [],
     "pool_rim": [],
     "powerhouse_floor": [],
     "roof_ramp_line": [],
     "shelf": [],
     "upper_slot_run": [],
-    "west_basin_dunk": [],
+    "west_bank_run": [],
+    "west_basin_dunk": [
+      "west_rim_bench -> west_basin_ramp: no path"
+    ],
     "west_wash_run": []
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1343,
-    "farther_share": "0.140",
-    "ok": true,
+    "d_landmark": 1100,
+    "farther_share": "0.334",
+    "ok": false,
     "run": true
   },
-  "spawn_beacon_m": 1343,
-  "spawn_beacon_share": "0.427",
+  "spawn_beacon_m": 1100,
+  "spawn_beacon_share": "0.420",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -226,14 +239,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.838
+      "value": 2.213
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
   "zones": {
     "anchors": [
       {
-        "cost": 1462.7,
+        "cost": 1240.4,
         "d_landmark": 65.0,
         "name": "pool_pillar",
         "on_route": false,
@@ -241,31 +254,15 @@
         "viable": false
       },
       {
-        "cost": 1384.0,
-        "d_landmark": 160.6,
-        "name": "east_abutment",
+        "cost": 1102.9,
+        "d_landmark": 195.7,
+        "name": "service_ledge",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 1320.0,
-        "d_landmark": 195.7,
-        "name": "service_ledge",
-        "on_route": false,
-        "rank": 2,
-        "viable": true
-      },
-      {
-        "cost": 1288.2,
-        "d_landmark": 24.1,
-        "name": "gate_row_apron",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 1286.2,
+        "cost": 1069.0,
         "d_landmark": 142.5,
         "name": "pool_rock",
         "on_route": false,
@@ -273,7 +270,23 @@
         "viable": false
       },
       {
-        "cost": 1041.2,
+        "cost": 1044.9,
+        "d_landmark": 24.1,
+        "name": "gate_row_apron",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1041.6,
+        "d_landmark": 160.6,
+        "name": "east_abutment",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
+        "cost": 859.1,
         "d_landmark": 236.0,
         "name": "cliff_rooms_west",
         "on_route": false,
@@ -281,251 +294,27 @@
         "viable": false
       },
       {
-        "cost": 898.9,
-        "d_landmark": 447.8,
-        "name": "eye_fin_east",
+        "cost": 649.9,
+        "d_landmark": 416.7,
+        "name": "the_eye",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 885.7,
-        "d_landmark": 416.7,
-        "name": "the_eye",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 879.0,
-        "d_landmark": 447.9,
-        "name": "eye_fin_west",
+        "cost": 629.3,
+        "d_landmark": 448.1,
+        "name": "headrace_bank_west.2",
         "on_route": false,
         "rank": 4,
         "viable": true
-      },
-      {
-        "cost": 773.1,
-        "d_landmark": 1335.6,
-        "name": "hoodoo_stack_6",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 721.0,
-        "d_landmark": 1148.3,
-        "name": "hoodoo_stack_5",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 695.7,
-        "d_landmark": 905.9,
-        "name": "hoodoo_stack_10",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 688.2,
-        "d_landmark": 841.6,
-        "name": "hoodoo_stack_7",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 603.6,
-        "d_landmark": 1005.3,
-        "name": "hoodoo_stack_4",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 572.0,
-        "d_landmark": 1118.5,
-        "name": "hoodoo_stack_9",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 571.1,
-        "d_landmark": 1171.1,
-        "name": "hoodoo_stack_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 524.5,
-        "d_landmark": 524.6,
-        "name": "slot_fin_far",
-        "on_route": false,
-        "rank": 5,
-        "viable": true
-      },
-      {
-        "cost": 499.7,
-        "d_landmark": 1492.7,
-        "name": "hoodoo_stack_11",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 474.7,
-        "d_landmark": 556.9,
-        "name": "wash_fin_west",
-        "on_route": false,
-        "rank": 6,
-        "viable": true
-      },
-      {
-        "cost": 455.9,
-        "d_landmark": 1257.8,
-        "name": "hoodoo_stack_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 428.9,
-        "d_landmark": 1323.0,
-        "name": "hoodoo_stack_8",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 408.6,
-        "d_landmark": 928.6,
-        "name": "shelf_lip_ramp",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 380.5,
-        "d_landmark": 932.0,
-        "name": "dome_25",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 354.6,
-        "d_landmark": 966.9,
-        "name": "dome_24",
-        "on_route": false,
-        "rank": 7,
-        "viable": true
-      },
-      {
-        "cost": 328.8,
-        "d_landmark": 989.9,
-        "name": "dome_23",
-        "on_route": false,
-        "rank": 8,
-        "viable": true
-      },
-      {
-        "cost": 301.1,
-        "d_landmark": 1173.8,
-        "name": "dome_8",
-        "on_route": false,
-        "rank": 9,
-        "viable": true
-      },
-      {
-        "cost": 295.2,
-        "d_landmark": 1071.6,
-        "name": "dome_20",
-        "on_route": false,
-        "rank": 10,
-        "viable": true
-      },
-      {
-        "cost": 226.2,
-        "d_landmark": 1227.0,
-        "name": "dome_7",
-        "on_route": false,
-        "rank": 11,
-        "viable": true
-      },
-      {
-        "cost": 214.6,
-        "d_landmark": 1120.9,
-        "name": "domes_kicker_ramp",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 204.1,
-        "d_landmark": 1120.0,
-        "name": "dome_19",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 172.9,
-        "d_landmark": 1142.4,
-        "name": "dome_18",
-        "on_route": false,
-        "rank": 12,
-        "viable": true
-      },
-      {
-        "cost": 136.0,
-        "d_landmark": 1389.5,
-        "name": "dome_12",
-        "on_route": false,
-        "rank": 13,
-        "viable": true
-      },
-      {
-        "cost": 100.8,
-        "d_landmark": 1214.7,
-        "name": "dome_5",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 70.3,
-        "d_landmark": 1363.0,
-        "name": "dome_1",
-        "on_route": false,
-        "rank": 14,
-        "viable": true
-      },
-      {
-        "cost": 63.4,
-        "d_landmark": 1307.7,
-        "name": "dome_2",
-        "on_route": false,
-        "rank": 15,
-        "viable": true
-      },
-      {
-        "cost": 0.0,
-        "d_landmark": 1315.5,
-        "name": "top_shelf_deck",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
       }
     ],
-    "count": 139,
+    "count": 171,
     "crossings": {
-      "drop": 53,
+      "drop": 112,
       "ride": 17,
-      "walk": 225
+      "walk": 279
     },
     "hidden": [
       {

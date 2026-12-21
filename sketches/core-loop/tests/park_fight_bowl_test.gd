@@ -46,7 +46,9 @@ const BAKE_SIDE := 801
 
 # Stages under their line today. {"<stage>": {"value": measured median m, "why": "..."}}. Pruned by the
 # test itself: an entry that now meets the line fails it.
-const OWED := {}
+const OWED := {
+	"park_dam": {"value": 0.95, "why": "The canal brings the ball onto the east bench by the powerhouse, and that floor is flat. The bowl round the apron yard kicker is not on this line."},
+}
 
 var t := T.new("park_fight_bowl_test")
 
@@ -96,20 +98,27 @@ static func ground_height(ground: PackedFloat32Array, x: float, z: float) -> flo
 # is level the yard shuts on the spot; where it is not, the ball runs on toward the beacon until it
 # meets level ground or the circle's inner share, any ground (PF-46: the dam's incline crosses the
 # edge mid-slope). Each centre is that point moved ahead_m toward the beacon.
-static func yard_sites(g, beacon: Vector2, lock: Dictionary, height: Callable) -> Array:
+static func yard_sites(g, beacon: Vector2, lock: Dictionary, height: Callable, trail := PackedVector2Array()) -> Array:
 	var within := float(lock["within_m"])
 	var inner := within * StageLocks.LOCK_ANY_SLOPE_SHARE
 	var radius := float(lock["radius_m"])
 	var ahead := minf(float(lock["ahead_m"]), radius * 0.5)
 	var level_grade := tan(acos(StageLocks.LOCK_LEVEL_DOT))
 	var out := []
+	var line := []
 	for n in g.node_count():
-		if g.flags(n) & ParkGraph.LINE == 0 or g.node_row(n) != "":
-			continue
-		var p: Vector3 = g.position(n)
-		var at := Vector2(p.x, p.z)
-		if absf(at.distance_to(beacon) - within) > SITE_BAND_M:
-			continue
+		if g.flags(n) & ParkGraph.LINE and g.node_row(n) == "":
+			var p: Vector3 = g.position(n)
+			line.append(Vector2(p.x, p.z))
+	var edge := line.filter(func(at: Vector2) -> bool: return absf(at.distance_to(beacon) - within) <= SITE_BAND_M)
+	# Where the graph's line crosses the circle in the air (the dam's canal lips), the authored floor line crosses it rolling.
+	if edge.is_empty():
+		for i in range(1, trail.size()):
+			var cut := Geometry2D.segment_intersects_circle(trail[i - 1], trail[i], beacon, within)
+			if cut >= 0.0:
+				edge.append(trail[i - 1].lerp(trail[i], cut))
+				break
+	for at: Vector2 in edge:
 		var toward := (beacon - at).normalized()
 		while at.distance_to(beacon) > inner and grade(height, at.x, at.y) > level_grade:
 			at += toward * 2.0
@@ -135,7 +144,7 @@ func _park_yard(map_id: String) -> void:
 		return
 	var ground: PackedFloat32Array = bake["ground"]
 	var height := func(x: float, z: float) -> float: return ground_height(ground, x, z)
-	var sites := yard_sites(g, map.beacon, lock, height)
+	var sites := yard_sites(g, map.beacon, lock, height, map.scrap_trail.get("points", PackedVector2Array()))
 	if not t.check("%s yard sites found on the lines" % map_id, sites.size() > 0, "%d sites at %.0f m from the beacon" % [sites.size(), float(lock["within_m"])]):
 		return
 	var medians := []

@@ -870,6 +870,8 @@ static func tagged_off_spine(park: Dictionary) -> Array:
 const RIB_DETOUR_MAX_M := 300.0
 const RIB_LANDMARK_CLEAR_M := 120.0
 const RIB_MIN_DOORS := {"park_flume": 3}
+# The dam's start stands at the head of a direct canal, so its far ledge costs a little more than the shared detour.
+const RIB_DETOUR_M := {"park_dam": 330.0}
 
 
 func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
@@ -881,11 +883,16 @@ func rib_cache_spots(count: int, seed: int) -> Array[Vector3]:
 	if _park_map != null:
 		park = _park_map.park
 		spawn = Vector2(float(park.spawn.at[0]), float(park.spawn.at[1]))
-	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))))
+	return rib_spots(graph, spawn, count, seed, grind_rows(park), rib_min_doors(String(park.get("map", ""))),
+			rib_detour_max(String(park.get("map", ""))))
 
 
 static func rib_min_doors(map_id: String) -> int:
 	return int(RIB_MIN_DOORS.get(map_id, ParkGraph.ANCHOR_MIN_DOOR_NODES))
+
+
+static func rib_detour_max(map_id: String) -> float:
+	return float(RIB_DETOUR_M.get(map_id, RIB_DETOUR_MAX_M))
 
 
 static func grind_rows(park: Dictionary) -> Dictionary:
@@ -897,7 +904,7 @@ static func grind_rows(park: Dictionary) -> Dictionary:
 
 
 static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
-		min_doors := ParkGraph.ANCHOR_MIN_DOOR_NODES) -> Array[Vector3]:
+		min_doors := ParkGraph.ANCHOR_MIN_DOOR_NODES, detour_max := RIB_DETOUR_MAX_M) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var direct: float = graph.d_landmark(spawn) if spawn != Vector2.INF else INF
 	var pool := []
@@ -916,7 +923,7 @@ static func rib_spots(graph, spawn: Vector2, count: int, seed: int, grind := {},
 			continue
 		var land: float = graph.d_landmark_node(best)
 		var detour: float = best_d + land - direct
-		if detour <= RIB_DETOUR_MAX_M and land >= RIB_LANDMARK_CLEAR_M:
+		if detour <= detour_max and land >= RIB_LANDMARK_CLEAR_M:
 			pool.append(best)
 		else:
 			rest.append([detour, best])

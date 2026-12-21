@@ -27,7 +27,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
-const FOOT := {"east": 765.0, "west": -765.0, "north": -775.0, "south": 765.0}
+const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 765.0}
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the

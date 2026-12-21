@@ -5,19 +5,19 @@
     "holes": 0,
     "surface": {
       "basalt": 0,
-      "concrete": 13068,
+      "concrete": 19350,
       "net": 0,
-      "sand": 4415,
-      "sandstone": 622517,
+      "sand": 1035,
+      "sandstone": 619615,
       "tailings": 0
     },
     "under_fallback": 0
   },
   "files": {
-    "apron.bin": "ff30a0100f7a13f610e6f5825ee61e4481e8184980891f0af332232c79f0b34b",
-    "ground.bin": "4b037375856754a22efb7b703582a7cec03dd447eb26209769360c6462fc7fd8",
+    "apron.bin": "0abcd52937af296ba8d7c9b8172f8fc8e6ac407cfeab5de1c51d2a8643abbb8c",
+    "ground.bin": "94a6427e6cf4253779de37f924aca44523b9fad022398fc4df69f663ba0338eb",
     "holes.bin": "3d00ed86b663cd1b8ac82b105257cd109412f92dca442048532439f920a7f645",
-    "surface.bin": "79e04f649c5bd310fd5193d4013f76053822c506bcba7222245d4c034fe86ead",
+    "surface.bin": "af5fc3ff35006b4d644377c4ef953c4d18fb4861c94f4a388a49a807bee818e1",
     "under.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "grid": {
@@ -48,11 +48,11 @@
     "step_m": 2.0
   },
   "height": {
-    "max": 214.460845947266,
+    "max": 219.570205688477,
     "min": -7.99471092224121
   },
   "map": "park_dam",
-  "park_sha256": "c716f8933b246e2c94395b7491278cde4ff424a052a053ca6b8c249e0ee541b0",
+  "park_sha256": "63513f46ba72c99f5b1c3e82f3f70a010f04f23f4f439053a6e9fc9abfeaf5f2",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "0d9fe87a7a3a52f192431be90cdcba84398217b19baa06c957b7683e4efea636"
 }

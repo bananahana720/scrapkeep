@@ -22,7 +22,7 @@ const NOTCH := Vector2(271, 488)
 const NOTCH_CLEAR_M := 60.0
 const FLUME_SPOTS_MIN := 8
 const OTHER_PARKS := ["park_pit", "park_sinkhole", "park_islands", "park_crown"]
-const PARKS := {"park_dam": Vector2(-150, -690), "park_flume": Vector2(-460, -650)}
+const PARKS := {"park_dam": Vector2(128, -450), "park_flume": Vector2(-460, -650)}
 
 var _t := T.new("rib_cache_spots_test")
 
@@ -40,6 +40,7 @@ func _park(map_id: String, spawn: Vector2) -> void:
 	var grind: Dictionary = Director.grind_rows(JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id)))
 	var direct: float = graph.d_landmark(spawn)
 	var min_doors: int = Director.rib_min_doors(map_id)
+	var detour_max: float = Director.rib_detour_max(map_id)
 	var sized := true
 	var fair := true
 	var worst := 0.0
@@ -47,7 +48,7 @@ func _park(map_id: String, spawn: Vector2) -> void:
 	var decked := false
 	var spots := {}
 	for seed in DRAWS:
-		var out: Array[Vector3] = Director.rib_spots(graph, spawn, COUNT, seed, grind, min_doors)
+		var out: Array[Vector3] = Director.rib_spots(graph, spawn, COUNT, seed, grind, min_doors, detour_max)
 		var keys := {}
 		for p in out:
 			keys[p] = true
@@ -56,7 +57,7 @@ func _park(map_id: String, spawn: Vector2) -> void:
 			var land: float = graph.d_landmark_node(node)
 			var detour: float = graph.d_spawn_node(node) + land - direct
 			worst = maxf(worst, detour)
-			if detour > Director.RIB_DETOUR_MAX_M or land < Director.RIB_LANDMARK_CLEAR_M:
+			if detour > detour_max or land < Director.RIB_LANDMARK_CLEAR_M:
 				fair = false
 			if _on_deck(graph, p, grind):
 				decked = true
@@ -67,7 +68,7 @@ func _park(map_id: String, spawn: Vector2) -> void:
 	_t.check("%s: %d distinct spots a draw" % [map_id, COUNT], sized)
 	_t.check("%s: every spot within the detour and clear of the landmark" % map_id, fair, "worst detour %.0f m" % worst)
 	_t.check("%s: no spot on a line or grind deck" % map_id, not decked)
-	_t.check("%s: same seed, same spots" % map_id, Director.rib_spots(graph, spawn, COUNT, 7, grind, min_doors) == Director.rib_spots(graph, spawn, COUNT, 7, grind, min_doors))
+	_t.check("%s: same seed, same spots" % map_id, Director.rib_spots(graph, spawn, COUNT, 7, grind, min_doors, detour_max) == Director.rib_spots(graph, spawn, COUNT, 7, grind, min_doors, detour_max))
 	if map_id == "park_dam":
 		_t.check("park_dam: more than one set of spots across draws", spots.size() > COUNT, "%d spots" % spots.size())
 	if map_id == "park_flume":

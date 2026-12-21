@@ -1,12 +1,12 @@
 extends SceneTree
 
-# Rule (design-v3/PARK.md section 8, "Two more stage tests"): on a 50 m grid over the play square,
+# Rule (design-v3/PARK.md section 8, "Two more stage tests"): on a 50 m grid over the park's play rect,
 # excluding hole and roofed cells, at least landmark.sight_share of points have a clear ray from
 # 2 m above the ground to landmark.sight_top over the baked heights.
 #
 # Every baked park file runs: each src/world/park/<map_id>.json whose assets/park/<map_id>/
 # bake.json and graph.bin exist. The grid is 33 by 33 points over -800..800. A point is skipped
-# when its 2 m cell is a hole (holes.bin) or roofed: under the footprint of a deck row (y set)
+# when it lies outside the play rect, where no player stands, when its 2 m cell is a hole (holes.bin) or roofed: under the footprint of a deck row (y set)
 # whose y is more than ROOF_M above the ground there, the reading tools/park_graph.gd uses for
 # its open flag. From EYE_M above the baked ground a ray runs to sight_top, sampled every
 # SAMPLE_M of planar distance against the bilinear ground; a sample where the ground stands above
@@ -161,11 +161,16 @@ static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedB
 		if row["y"] != null:
 			decks.append([Stamps.frame(row), float(row["y"])])
 	var points := int(round(2.0 * HALF_M / GRID_M)) + 1
+	var box: Array = park["play_rect"]
+	var play := Rect2(box[0], box[1], box[2], box[3])
 	var r := {"share": 0.0, "counted": 0, "skipped": 0, "holes": 0, "roofed": 0, "clear": 0}
 	for gj in points:
 		for gi in points:
 			var x := -HALF_M + GRID_M * gi
 			var z := -HALF_M + GRID_M * gj
+			if not play.has_point(Vector2(x, z)):
+				r["skipped"] += 1
+				continue
 			var ci := clampi(floori((x + HALF_M) / 2.0), 0, BAKE_CELLS - 1)
 			var cj := clampi(floori((z + HALF_M) / 2.0), 0, BAKE_CELLS - 1)
 			if holes[cj * BAKE_CELLS + ci] != 0:
