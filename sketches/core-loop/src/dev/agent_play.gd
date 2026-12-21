@@ -1,5 +1,6 @@
 extends Node
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
@@ -14,11 +15,16 @@ var _point := Vector2.ZERO
 
 
 func _ready() -> void:
+	SimClock.movie_input = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_physics_priority = -1000
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
+
+
+func _exit_tree() -> void:
+	SimClock.movie_input = false
 
 
 # Block the main loop before the first physics tick of the next movie frame.
@@ -40,11 +46,12 @@ func _physics_process(_delta: float) -> void:
 			_motion(Vector2.ZERO)
 		_keys(next.keys)
 	var step: Dictionary = _steps.front()
-	if step.has("look"):
+	if step.has("look") and get_parent().camera != null:
 		var count := float(step.frames)
 		var portion := smoothstep(0, count, count - _left + 1) - smoothstep(0, count, count - _left)
 		var angle := Vector2(step.look[0], step.look[1]) * (PI / 180.0)
-		_motion(angle * portion / get_parent().camera.mouse_sensitivity)
+		var pixels: Vector2 = angle * portion / get_parent().camera.mouse_sensitivity
+		_motion(get_viewport().get_screen_transform().basis_xform(pixels))
 	_left -= 1
 
 

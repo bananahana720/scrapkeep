@@ -1,5 +1,6 @@
 extends Node
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -53,7 +54,7 @@ class VolumeIndicator extends Indicator:
 		scar_mesh.clear_surfaces()
 		if shapes.is_empty() and _collapsing.is_empty():
 			return
-		var now := Time.get_ticks_msec() / 1000.0
+		var now := SimClock.display_msec() / 1000.0
 		var vertices := PackedVector3Array()
 		var colors := PackedColorArray()
 		var built := {}
