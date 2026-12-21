@@ -293,6 +293,11 @@ func _mouse() -> void:
 		else:
 			box.corner_radius_top_right = int(MOUSE_SIZE.x * 0.45)
 		draw_style_box(box, half)
+		var mark_y := half.get_center().y
+		var side_x := body.position.x - 1.0 if i == 0 else body.end.x + 1.0
+		var wing := -8.0 if i == 0 else 8.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(side_x, mark_y - 7.0), Vector2(side_x + wing, mark_y), Vector2(side_x, mark_y + 7.0)]), tone)
 		if entry["icon"] != "":
 			draw_texture_rect(Icons.texture(entry["icon"]), Rect2(half.get_center() - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON)), false,
 				Icons.tint(entry["icon"], tone))

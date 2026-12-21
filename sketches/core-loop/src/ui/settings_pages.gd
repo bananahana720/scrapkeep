@@ -46,7 +46,7 @@ const LOOK := [
 	{"id": SettingsStore.MOUSE_SENSITIVITY, "words": "Mouse speed", "steps": [0.0011, 0.00165, 0.0022, 0.00275, 0.0033], "per": 0.0022},
 	{"id": SettingsStore.AIM_ASSIST, "words": "Aim assist", "steps": [0.0, 0.25, 0.5, 0.75, 1.0], "per": 1.0},
 ]
-const WIDTH := 500.0
+const WIDTH := 620.0
 const PAGE_H := 640.0
 const CAP_W := 150.0
 const MOUSE_OK := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]

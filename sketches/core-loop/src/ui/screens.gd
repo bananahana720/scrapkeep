@@ -376,8 +376,7 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
-	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = false
+	_layout_backdrop()
 
 
 func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
