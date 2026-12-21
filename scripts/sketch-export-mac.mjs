@@ -23,6 +23,7 @@ const stemRoot = path.join(project, "assets/music_ace");
 export const MAC_PRESET = "macOS";
 const SHIPPED_PRESET = "Linux x64";
 export const APP_NAME = "Scrapkeep.app";
+const STEPPER = "libhorde_stepper.macos.template_release.universal.dylib";
 const TEMPLATE_VERSION = "4.7.2.stable";
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 
@@ -49,6 +50,7 @@ export function macPresetDrift(presets) {
       drift.push(`${key}: ${mac.fields[key]} mac, ${shipped.fields[key]} shipped`);
   const want = {
     "binary_format/architecture": '"universal"',
+    "shader_baker/enabled": "true",
     "codesign/codesign": "1",
     "notarization/notarization": "0",
   };
@@ -134,10 +136,21 @@ export function stampFailures(output, sha) {
   return [];
 }
 
-export async function withSwappedFiles(changes, body) {
-  const saved = changes.map(({ path: file }) => ({ file, text: readFileSync(file, "utf8") }));
+export function metalCacheCount(output) {
+  return (
+    output.match(/Storing File: res:\/\/\.godot\/shader_cache\/[^\r\n]+\.metal\.cache/g)?.length ??
+    0
+  );
+}
+
+export async function withSwappedFiles(changes, body, sidecars = []) {
+  const saved = [...changes.map((change) => change.path), ...sidecars].map((file) => ({
+    file,
+    text: readFileSync(file, "utf8"),
+  }));
   const restore = () => {
-    for (const { file, text } of saved) writeFileSync(file, text);
+    for (const { file, text } of saved)
+      if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text);
   };
   const onSignal = { SIGINT: () => process.exit(130), SIGTERM: () => process.exit(143) };
   process.once("exit", restore);
@@ -251,20 +264,59 @@ async function main() {
   const swaps = [{ path: projectPath, text: astcProjectText(projectText) }];
   if (args.selfPlay)
     swaps.push({ path: presetPath, text: selfPlayPresetText(presetText, MAC_PRESET) });
-  const exported = await withSwappedFiles(swaps, () => {
-    const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
-      env,
-    });
-    if (imported.status !== 0)
-      fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
-    return run(binary, ["--headless", "--path", project, "--export-release", MAC_PRESET, app], {
-      env,
-    });
-  });
+  // ASTC import rewrites tracked texture metadata alongside the disposable .godot cache.
+  const tracked = run("git", ["-C", project, "ls-files", "-z", "--", "*.import"]);
+  if (tracked.status !== 0) fail("cannot list import sidecars\n" + tracked.stderr);
+  const sidecars = tracked.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((rel) => path.join(project, rel))
+    .filter((file) => existsSync(file));
+  const exported = await withSwappedFiles(
+    swaps,
+    () => {
+      const imported = run(binary, ["--headless", "--path", project, "--editor", "--import"], {
+        env,
+      });
+      if (imported.status !== 0)
+        fail("editor import failed\n" + (imported.stdout + imported.stderr).slice(-2000));
+      // The shader baker silently skips headless exports. Use the offscreen Metal editor.
+      return run(
+        binary,
+        [
+          "--embedded",
+          "--rendering-driver",
+          "metal",
+          "--audio-driver",
+          "Dummy",
+          "--debug",
+          "--skip-breakpoints",
+          "--ignore-error-breaks",
+          "--path",
+          project,
+          "--export-release",
+          MAC_PRESET,
+          app,
+        ],
+        {
+          env,
+        },
+      );
+    },
+    sidecars,
+  );
   const exportText = exported.stdout + exported.stderr;
   await writeFile(path.join(outDir, "export.log"), exportText);
   if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(app))
     fail("export failed\n" + exportText.slice(-2000));
+  const baked = metalCacheCount(exportText);
+  if (!baked)
+    fail("no Metal shader cache files were packed, see " + path.join(outDir, "export.log"));
+  console.log("Metal shader cache files packed: " + baked);
+  const stepper = path.join(app, "Contents/Frameworks", STEPPER);
+  const slices = run("lipo", [stepper, "-verify_arch", "arm64", "x86_64"]);
+  if (slices.status !== 0)
+    fail("missing universal swarm library: " + stepper + "\n" + slices.stderr);
   const exe = appExecutable(app);
 
   const common = run("git", [

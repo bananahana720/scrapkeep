@@ -17,6 +17,7 @@ import {
   astcProjectText,
   macBuildStamp,
   macPresetDrift,
+  metalCacheCount,
   parseArgs,
   templatesDir,
 } from "./sketch-export-mac.mjs";
@@ -46,7 +47,33 @@ test("macPresetDrift names a filter, architecture or signing change", () => {
   assert.match(macPresetDrift(parsePresets(arch)).join("\n"), /binary_format\/architecture/);
   const signing = presetsText.replace("codesign/codesign=1", "codesign/codesign=0");
   assert.match(macPresetDrift(parsePresets(signing)).join("\n"), /codesign\/codesign/);
+  const noBake = presetsText.replace("shader_baker/enabled=true", "shader_baker/enabled=false");
+  assert.match(macPresetDrift(parsePresets(noBake)).join("\n"), /shader_baker\/enabled/);
   assert.deepEqual(macPresetDrift({}), [`preset "${MAC_PRESET}" missing`]);
+});
+
+test("only packed Metal cache entries count as a bake", () => {
+  const row = "savepack | Storing File: res://.godot/shader_cache/Scene/abc/def.metal.cache";
+  assert.equal(metalCacheCount(row + "\n" + row), 2);
+  assert.equal(metalCacheCount(row.replace("metal", "vulkan")), 0);
+  assert.equal(metalCacheCount(row.replace("Storing File", "Skipping File")), 0);
+});
+
+test("a failed ASTC import restores the original sidecar, including local edits", async () => {
+  await withSwapFileAsync(async (file) => {
+    await assert.rejects(
+      withSwappedFiles(
+        [],
+        () => {
+          writeFileSync(file, "ASTC import\n");
+          throw new Error("export failed");
+        },
+        [file],
+      ),
+      /export failed/,
+    );
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+  });
 });
 
 test("the self-play swap on the Mac preset drops tools/ there and leaves the Linux presets alone", () => {
