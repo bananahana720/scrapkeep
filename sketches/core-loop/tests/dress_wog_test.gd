@@ -2,9 +2,9 @@ extends "res://tests/dress_material_test.gd"
 
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const Reach := preload("res://src/world/map_reach.gd")
-# 2026-11-13 re-recorded after W1-22 (77a2e2375): the Reach cache pocket's greybox meshes gave way to
-# cracked_cache.glb parts, so two Contraptions children before the valve door went and its path index moved
-# from 10 to 8. Every body, shape, layer and transform is unchanged.
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+# 9d13fc6fe / 8d9e1e9e6 added convex grapple targets for the Reach cable, wall and valve.
+# 49fd9ae2f isolates them from the ball. All prior rows survive, with shifted child indices.
 const PHYSICS_BASELINE := "res://tests/fixtures/dress_wog_physics.json"
 
 
@@ -50,8 +50,8 @@ func _run() -> void:
 		else:
 			var expected = JSON.parse_string(FileAccess.get_file_as_string(PHYSICS_BASELINE))
 			_require(expected is Array and not expected.is_empty(), "original physics fixture exists")
-			_require(JSON.parse_string(JSON.stringify(physics)) == expected, "ordered bodies, shapes, layers and transforms match base 7a7b13b")
-		print("wog physics: %d ordered collision nodes match base 7a7b13b" % physics.size())
+			_require(JSON.parse_string(JSON.stringify(physics)) == expected, "ordered bodies, shapes, layers and transforms match the reviewed fixture")
+		print("wog physics: %d ordered collision nodes inspected" % physics.size())
 	_require(error_log.errors == 0, "no engine or script errors")
 	game.free()
 	OS.remove_logger(error_log)
@@ -76,6 +76,25 @@ func _finish(view: MeshInstance3D, role: String, color: Color, second: Color, em
 		_require(mat.get_shader_parameter("secondary_color") == second, role + " keeps its second colour")
 		_require(is_equal_approx(float(mat.get_shader_parameter("emission_energy")), emission), role + " keeps its emission")
 		_require(mat.shader.get_shader_uniform_list().size() == 5, "Godot parses signal finish uniforms")
+
+
+func _check_ring(view: MeshInstance3D, anchor: Vector3) -> void:
+	var ring := view.find_parent("grapple_line_ShackleRing") as Node3D
+	_require(ring != null and ring.position.is_equal_approx(anchor) and view.is_visible_in_tree(),
+		"cable ring is visible at the grapple point")
+	var energy := FlashGuard.info(2.1) if FlashGuard.on else 2.1
+	var slots := []
+	for surface in view.mesh.get_surface_count():
+		var mat := view.get_active_material(surface) as StandardMaterial3D
+		if mat == null:
+			continue
+		slots.append(mat.resource_name)
+		if mat.resource_name == "zip_glow":
+			_require(mat.emission_enabled and mat.emission == Palette.ARC.lerp(Color.WHITE, 0.25)
+				and is_equal_approx(mat.emission_energy_multiplier, energy), "cable hook keeps arc glow")
+		if mat.resource_name == "zip_metal":
+			_require(mat.rim_enabled and is_equal_approx(mat.rim, 0.65), "cable hook keeps metal rim")
+	_require(slots.has("zip_glow") and slots.has("zip_metal"), "cable hook has both signal materials")
 
 
 func _signals(stage_root: Node3D, stage: int) -> void:
@@ -156,7 +175,10 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 			_require(view.material_override.albedo_color == Color(Palette.SAND, 0.12), "thermal plume remains translucent bone, harmless")
 			_require(view.material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "thermal plume stays transparent")
 			plumes += 1
-		if view.mesh is TorusMesh and role == "lens":
+		if view.name == &"ShackleRing":
+			_check_ring(view, devices.cables[0]["from"])
+			hooks += 1
+		elif view.mesh is TorusMesh and role == "lens":
 			_finish(view, "cable hook", Palette.AMBER, Palette.CHARCOAL, 1.2)
 			hooks += 1
 		elif view.mesh is ArrayMesh and view.get_node_or_null("GrappleShackle") != null and std_mat != null:
@@ -192,8 +214,8 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 	var valve_views: Array = (devices.valves[0]["wheel"] as Node3D).find_children("valve_wheel_*", "MeshInstance3D", false, false)
 	_require(valve_views.size() == 2 and valve_views.all(func(v): return v.material_override == null and not v.has_meta("spillway_finish")),
 		"the valve wheel is the recipe's two base views, left to their slot materials")
-	print("wog signal Stage2: spawn/valve amber #e5a044 + charcoal; 14 grapple caps and cable hook amber emit=1.2; 13 ancient lenses blue #3d8bff emit=2.4")
-	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; 3 charcoal cracks; 2 bone plumes alpha=0.12; no hostile red")
+	print("wog signal Stage2: spawn/valve amber #e5a044 + charcoal; 14 grapple caps amber emit=1.2; one cable hook; 13 ancient lenses blue #3d8bff emit=2.4")
+	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; two fracture panels; 2 bone plumes alpha=0.12; no hostile red")
 
 
 func _snapshot(node: Node, at: String, rows: Array) -> void:

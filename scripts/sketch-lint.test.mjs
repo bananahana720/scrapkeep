@@ -50,6 +50,7 @@ import {
   lintL28Baseline,
   lintL29,
   lintL30,
+  lintL31,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -2236,4 +2237,27 @@ test("movie feedback clocks ignore thinking time and leave CPU costs alone", () 
       [1, 4],
     );
   }
+});
+
+const textureImport = (mode, mipmaps) =>
+  `[remap]\n\nimporter="texture"\n\n[params]\n\ncompress/mode=${mode}\nmipmaps/generate=${mipmaps}\n`;
+
+test("L31 flags a texture that would shimmer at a distance or sit uncompressed in video memory", () => {
+  const surface = "sketches/s/assets/textures/pbr/w1_brick_albedo.png.import";
+  assert.equal(lintL31(surface, textureImport(2, true)).length, 0);
+  const godotDefault = lintL31(surface, textureImport(0, false));
+  assert.deepEqual(
+    godotDefault.map((item) => item.rule),
+    ["L31", "L31"],
+  );
+  assert.match(godotDefault[0].message, /mipmaps/);
+  assert.match(godotDefault[1].message, /compress/);
+});
+
+test("L31 lets data masks stay uncompressed, and ignores flat interface art and models", () => {
+  const mask = "sketches/s/assets/textures/pbr/salvage_iron_mask.png.import";
+  const icon = "sketches/s/assets/icons/obj_gate.svg.import";
+  assert.equal(lintL31(mask, textureImport(0, true)).length, 0);
+  assert.equal(lintL31(icon, textureImport(0, false)).length, 0);
+  assert.equal(lintL31("sketches/s/assets/models/a.glb.import", 'importer="scene"\n').length, 0);
 });

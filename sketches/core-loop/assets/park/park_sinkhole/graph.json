@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "4934b6139511f9a8f308f02a184b003511e94593aa09f3b9df30258e41d62e18",
+  "bake_sha256": "12ce4697183d7fb6bf41cae4e4a4444121cd8f1ae7652bbc4c39d9572d0ba1c3",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1013229,
-  "edges": 311959,
+  "bytes": 1013629,
+  "edges": 311944,
   "first_failed": "",
   "flags": {
     "deck": 37,
-    "door_ok": 39882,
-    "line": 399,
+    "door_ok": 39884,
+    "line": 397,
     "open": 40420,
-    "sight_ok": 10032,
+    "sight_ok": 10063,
     "under": 18
   },
-  "full_visit_m": 2026,
-  "full_visit_ratio": "1.441",
-  "graph_sha256": "df63f9d226aa2d8ad61d1cbd313ed5091b3e4abd32c373cdd2bf5a37f2e55687",
+  "full_visit_m": 2021,
+  "full_visit_ratio": "1.438",
+  "graph_sha256": "7937352b09f99e048173dabc60e99766b85bd1440e1ef27128ba3c56bad170fd",
   "line_errors": [],
   "line_path_nodes": 159,
   "longest_est_m": 2118,
   "map": "park_sinkhole",
   "nodes": 40438,
-  "park_sha256": "c1be137d87c2ab5cd63c067941ec6201919ac878df0557ce788afebf838006b0",
+  "park_sha256": "412e371e41e4d07437ffc4f4ba811d28429a03f6abb13f90fdb3f983cf773696",
   "pockets": [
     {
       "clear_ring": [],
@@ -95,7 +95,7 @@
       ],
       "id": "west_chamber_cache",
       "kind": "cracked_cache",
-      "nearest_door": 238,
+      "nearest_door": 233,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -164,7 +164,7 @@
       "clear_ring": [],
       "d_landmark": 238,
       "d_spawn": 1170,
-      "detour_m": 79,
+      "detour_m": 87,
       "door_at": [
         -80,
         152
@@ -177,7 +177,7 @@
       ],
       "id": "sealed_crosscut",
       "kind": "cracked_wall",
-      "nearest_door": 238,
+      "nearest_door": 233,
       "nearest_door_id": "west_chamber_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -235,10 +235,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.441
+      "value": 1.438
     }
   ],
-  "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
+  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
   "zones": {
     "anchors": [
       {

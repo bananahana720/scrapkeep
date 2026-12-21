@@ -1296,7 +1296,7 @@ func chase(closed: float) -> void:
 
 
 func set_brindle_phase(phase: int) -> int:
-	return brindle_section("chase" if track == "brindle" and phase >= 4 else str(clampi(phase, 1, 4)))
+	return brindle_section("chase" if phase >= 4 and BOSS_SECTIONS.get(track, {}).has("chase") else str(clampi(phase, 1, 4)))
 
 
 func victory() -> int:

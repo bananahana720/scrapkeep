@@ -56,46 +56,59 @@ test("invalid programs fail before any input is sent", () => {
     assert.throws(() => parseInputs(bad), bad);
 });
 
-function fakePulse(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "film-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const log = path.join(dir, "calls");
-  writeFileSync(path.join(dir, "pactl"), '#!/bin/sh\necho "$@" >> "$CALLS"\necho 127\n', {
-    mode: 0o755,
-  });
-  return { ...process.env, PATH: dir + ":" + process.env.PATH, CALLS: log };
+async function inTemporaryFolder(name, run) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), name));
+  try {
+    await run(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
-test("normal close unloads the exact private module", async (t) => {
-  const env = fakePulse(t);
-  const guard = await privateSink(env);
-  await guard.close();
-  assert.deepEqual(readFileSync(env.CALLS, "utf8").trim().split("\n"), [
-    "load-module module-null-sink sink_name=" +
-      guard.name +
-      " sink_properties=device.description=" +
-      guard.name,
-    "unload-module 127",
-  ]);
-});
-test("the private module is unloaded even if the recorder is killed", async (t) => {
-  const env = fakePulse(t);
-  const file = new URL("../scripts/lib/film-sink.mjs", import.meta.url);
-  const recorder = spawn(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `import {privateSink} from "${file}";console.log((await privateSink(process.env)).name)`,
-    ],
-    { env },
-  );
-  await once(recorder.stdout, "data");
-  recorder.kill("SIGKILL");
-  await once(recorder, "exit");
-  for (let i = 0; i < 100 && !readFileSync(env.CALLS, "utf8").includes("unload-module"); i++)
-    await sleep(25);
-  assert.match(readFileSync(env.CALLS, "utf8"), /unload-module 127\n$/);
-});
+
+function withFakePulse(run) {
+  return inTemporaryFolder("film-test-", (dir) => {
+    writeFileSync(path.join(dir, "pactl"), '#!/bin/sh\necho "$@" >> "$CALLS"\necho 127\n', {
+      mode: 0o755,
+    });
+    return run({
+      ...process.env,
+      PATH: dir + ":" + process.env.PATH,
+      CALLS: path.join(dir, "calls"),
+    });
+  });
+}
+
+test("normal close unloads the exact private module", () =>
+  withFakePulse(async (env) => {
+    const guard = await privateSink(env);
+    await guard.close();
+    assert.deepEqual(readFileSync(env.CALLS, "utf8").trim().split("\n"), [
+      "load-module module-null-sink sink_name=" +
+        guard.name +
+        " sink_properties=device.description=" +
+        guard.name,
+      "unload-module 127",
+    ]);
+  }));
+test("the private module is unloaded even if the recorder is killed", () =>
+  withFakePulse(async (env) => {
+    const file = new URL("../scripts/lib/film-sink.mjs", import.meta.url);
+    const recorder = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import {privateSink} from "${file}";console.log((await privateSink(process.env)).name)`,
+      ],
+      { env },
+    );
+    await once(recorder.stdout, "data");
+    recorder.kill("SIGKILL");
+    await once(recorder, "exit");
+    for (let i = 0; i < 100 && !readFileSync(env.CALLS, "utf8").includes("unload-module"); i++)
+      await sleep(25);
+    assert.match(readFileSync(env.CALLS, "utf8"), /unload-module 127\n$/);
+  }));
 
 test("motion windows skip loading and menus and count repeated pictures", async () => {
   const { measure } = await import("../scripts/lib/film-motion.mjs");
@@ -124,18 +137,17 @@ test("motion windows skip loading and menus and count repeated pictures", async 
   ]);
 });
 
-test("save copies are independent and exclude links, logs and graphics caches", (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "save-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const source = path.join(dir, "source"),
-    target = path.join(dir, "copy");
-  mkdirSync(source);
-  const discarded = ["logs", "vulkan", "metal", "shader_cache"];
-  for (const name of discarded) mkdirSync(path.join(source, name));
-  writeFileSync(path.join(source, "run.json"), "original");
-  symlinkSync("run.json", path.join(source, "link"));
-  copySave(source, target);
-  writeFileSync(path.join(target, "run.json"), "changed");
-  assert.equal(readFileSync(path.join(source, "run.json"), "utf8"), "original");
-  for (const name of [...discarded, "link"]) assert.ok(!existsSync(path.join(target, name)));
-});
+test("save copies are independent and exclude links, logs and graphics caches", () =>
+  inTemporaryFolder("save-test-", (dir) => {
+    const source = path.join(dir, "source"),
+      target = path.join(dir, "copy");
+    mkdirSync(source);
+    const discarded = ["logs", "vulkan", "metal", "shader_cache"];
+    for (const name of discarded) mkdirSync(path.join(source, name));
+    writeFileSync(path.join(source, "run.json"), "original");
+    symlinkSync("run.json", path.join(source, "link"));
+    copySave(source, target);
+    writeFileSync(path.join(target, "run.json"), "changed");
+    assert.equal(readFileSync(path.join(source, "run.json"), "utf8"), "original");
+    for (const name of [...discarded, "link"]) assert.ok(!existsSync(path.join(target, name)));
+  }));

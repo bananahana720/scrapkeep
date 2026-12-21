@@ -21,7 +21,7 @@ const T := preload("res://tests/support/t.gd")
 const SEED := 23
 const CHARGE_SECONDS := 30.0
 const PICKUP_FRAMES := 40
-const EXPECTED_CHECKS := 40
+const EXPECTED_CHECKS := 42
 
 var _t := T.new("bot_relay_stake_test")
 var _game
@@ -131,7 +131,10 @@ func _staked_game(k: int) -> void:
 	_t.check("k=%d: the arm staked the relay before the charge" % k, s.relay.stakes == k and not s.relay.charging() and not s.started,
 		"stakes %d charging %s started %s" % [s.relay.stakes, s.relay.charging(), s.started])
 	var at: Vector3 = _game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z, 1.05)
-	var parts_before: int = _game.run.parts.size()
+	var relay_parts := []
+	_game.events.part_gained.connect(func(id: String, source_id: String):
+		if source_id == "activity_relay":
+			relay_parts.append(id))
 	var previous := []
 	var arrivals := []
 	var locked_ok := false
@@ -173,12 +176,14 @@ func _staked_game(k: int) -> void:
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
 	_game.player.reset_to(pickup_at + Vector3(4.0, 1.05, 0.0), Vector3.ZERO)
 	await physics_frame
+	var parts_before: int = _game.run.parts.size()
 	for frame in PICKUP_FRAMES:
 		_game.player.reset_to(pickup_at + Vector3(0.0, 1.05, 0.0), Vector3.ZERO)
 		await physics_frame
 		if s.pickup_taken:
 			break
 	_t.eq("k=%d: the pickup adds 1 + k parts" % k, _game.run.parts.size() - parts_before, 1 + k)
+	_t.eq("k=%d: the relay granted exactly its pickup" % k, relay_parts, s.pickup_parts)
 	# The arm closes its row once the pay is taken and then leaves the relay alone.
 	var drove := driver._relay_arm(1.0 / 60.0)
 	_t.check("k=%d: the arm closes the row and stops driving" % k, not drove and row.get("outcome") == "won" and int(row.get("parts", -1)) == 1 + k and s.relay.stakes == k,

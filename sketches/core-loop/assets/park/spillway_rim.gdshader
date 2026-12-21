@@ -10,7 +10,10 @@ void vertex() {
 	outward = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(outward);
 	vec3 p = cliff;
 	float range_m = length(CAMERA_POSITION_WORLD - p);

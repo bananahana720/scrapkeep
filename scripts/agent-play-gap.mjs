@@ -1,4 +1,4 @@
-// Offscreen integration check. Use the same earned stage 1 save for both starts.
+// quirk: both starts must use the same earned stage 1 save.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";

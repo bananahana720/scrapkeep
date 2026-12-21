@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "261a19e4ea78110f5ee56134ca5dbc15f020eb4f6f6e7e43c681366c6266d652",
+  "bake_sha256": "dd50f2c4e7d5c20739052c9636f77056eae3fe9ac75e1a00b020f292bda0b042",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1008821,
-  "edges": 328481,
+  "bytes": 1010112,
+  "edges": 328626,
   "first_failed": "",
   "flags": {
     "deck": 1388,
     "door_ok": 39692,
     "line": 393,
-    "open": 40838,
+    "open": 40862,
     "sight_ok": 9110,
     "under": 0
   },
   "full_visit_m": 2303,
   "full_visit_ratio": "1.865",
-  "graph_sha256": "0ee667cffcb6fca28818e433f587289db818a3e15bc8e4b9fec095f1554d79b3",
+  "graph_sha256": "dd2db8a2251703bb07a0d402dfe11451058cd71c10b1034e214e2681d942262e",
   "line_errors": [],
   "line_path_nodes": 150,
   "longest_est_m": 2478,
   "map": "park_crown",
   "nodes": 41789,
-  "park_sha256": "eaa9de1924c6041ff3f2f3da9a3cf63185bf12b95e863b35cf68970a2623c030",
+  "park_sha256": "580f182630829d0ea1207ed7ba197089ec3e2eb9cdd34876869e08e7123aae11",
   "pockets": [
     {
       "clear_ring": [],
@@ -52,7 +52,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 872,
+      "d_landmark": 871,
       "d_spawn": 554,
       "detour_m": 239,
       "door_at": [
@@ -210,7 +210,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1235,
-    "farther_share": "0.145",
+    "farther_share": "0.144",
     "ok": true,
     "run": true
   },
@@ -228,7 +228,7 @@
       "value": 1.865
     }
   ],
-  "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
+  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
   "zones": {
     "anchors": [
       {
@@ -424,6 +424,14 @@
         "viable": false
       },
       {
+        "cost": 667.8,
+        "d_landmark": 770.1,
+        "name": "alcove_talus",
+        "on_route": false,
+        "rank": 6,
+        "viable": true
+      },
+      {
         "cost": 651.5,
         "d_landmark": 915.2,
         "name": "east_bajada_lip_1",
@@ -444,7 +452,7 @@
         "d_landmark": 422.6,
         "name": "meander_bend",
         "on_route": false,
-        "rank": 6,
+        "rank": 7,
         "viable": true
       },
       {
@@ -465,7 +473,7 @@
       },
       {
         "cost": 549.8,
-        "d_landmark": 872.2,
+        "d_landmark": 870.5,
         "name": "scree_gust_lip",
         "on_route": false,
         "rank": 0,
@@ -473,7 +481,7 @@
       },
       {
         "cost": 529.1,
-        "d_landmark": 1006.6,
+        "d_landmark": 1002.7,
         "name": "bajada_rim_lip_w",
         "on_route": false,
         "rank": 0,
@@ -489,7 +497,7 @@
       },
       {
         "cost": 441.4,
-        "d_landmark": 1091.0,
+        "d_landmark": 1088.3,
         "name": "watch_flank_lip_w",
         "on_route": false,
         "rank": 0,
@@ -524,22 +532,23 @@
         "d_landmark": 1297.5,
         "name": "watch_butte_back",
         "on_route": false,
-        "rank": 7,
+        "rank": 8,
         "viable": true
       }
     ],
     "count": 75,
     "crossings": {
-      "drop": 35,
+      "drop": 34,
       "ride": 13,
-      "walk": 79
+      "walk": 80
     },
     "hidden": [
       {
-        "count": 1,
+        "count": 2,
         "id": "meander_wall",
         "zones": [
-          "bajada"
+          "bajada",
+          "meander"
         ]
       }
     ]

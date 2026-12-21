@@ -23,7 +23,10 @@ void vertex() {
 	VERTEX.y += (3.0 + speed * 6.0 - 13.0 * age) * age;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	ALBEDO = vec3(0.38, 0.44, 0.46) * (0.52 + texture(grain, UV).r);
 	METALLIC = 0.38;
 	ROUGHNESS = 0.66;
