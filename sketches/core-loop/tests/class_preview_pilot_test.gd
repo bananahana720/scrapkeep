@@ -3,6 +3,7 @@ extends SceneTree
 const ClassDef := preload("res://src/core/class_def.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
+const ResultsPilot := preload("res://src/ui/results_pilot.gd")
 const T := preload("res://tests/support/t.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 
@@ -31,6 +32,34 @@ func _init() -> void:
 		_check_row(def)
 	_t.check("rows with shells", rows >= 5, "%d rows" % rows)
 	_check_clips()
+	_check_targets()
+	_check_results.call_deferred()
+
+
+# The card's enemies are pictures of enemies: none may count in a fight.
+func _check_targets() -> void:
+	var preview := ClassPreview.new(ClassDef.by_id("runner_gunner"))
+	var targets := preview.find_children("Target*", "Node3D", true, false)
+	var counted := preview.find_children("*", "Node3D", true, false).filter(
+		func(node): return node.is_in_group("enemy") or node.is_in_group("windup_subject"))
+	_t.check("the card stands enemies for the move to hit", targets.size() >= 2, "%d targets" % targets.size())
+	_t.eq("none of them counts as an enemy", counted.size(), 0)
+	preview.free()
+
+
+# A finished clip falls back to the rest pose, so the results portrait must still be on its beat long after.
+func _check_results() -> void:
+	for won in [true, false]:
+		var card := ResultsPilot.new(ClassDef.by_id("pylon_engineer"), won)
+		root.add_child(card)
+		var animator: AnimationPlayer = card.preview.find_children("*", "AnimationPlayer", true, false).front()
+		var clip := "big_cheer" if won else "slump"
+		await create_timer(animator.get_animation(clip).length + 0.5).timeout
+		var held: bool = animator.current_animation == clip \
+			and is_equal_approx(animator.current_animation_position, animator.get_animation(clip).length * 0.5)
+		_t.check("the results pilot holds %s five seconds on" % clip, held,
+			"playing '%s'" % animator.current_animation)
+		card.free()
 	quit(_t.verdict())
 
 

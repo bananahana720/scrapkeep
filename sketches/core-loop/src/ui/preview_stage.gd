@@ -7,7 +7,6 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
-const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 
 const TIME := "golden"
@@ -85,18 +84,24 @@ func outcrop(base: Vector3, size: Vector3) -> void:
 	_add(st.commit(), Palette.rock_material(), "Outcrop")
 
 
-# A park enemy standing still to be hit: its middle on the returned node's origin, as tall as asked.
+# A park enemy standing still to be hit: its middle on the returned node's origin, as tall as asked. It is only a
+# picture of one, so it never ticks, collides or counts in a fight.
 static func target(parent: Node, height: float) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "Target"
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	parent.add_child(holder, true)
-	var spawn := BakeWarm.spawn_view(Chaser, holder, null, null)
+	var spawn: Node3D = Chaser.new()
+	holder.add_child(spawn)
+	spawn.setup(null, null, holder, func() -> bool: return false, 1.0, {"kind": "chaser"})
 	spawn.position = Vector3.ZERO
-	for node in spawn.find_children("*", "Node3D", true, false):
-		node.remove_from_group("windup_subject")
+	spawn.remove_from_group("enemy")
+	for body: Node in spawn.find_children("*", "CollisionObject3D", true, false) + [spawn]:
+		if body is CollisionObject3D:
+			body.collision_layer = 0
+			body.collision_mask = 0
 	var box := AABB()
 	for view: MeshInstance3D in spawn.find_children("*", "MeshInstance3D", true, false):
-		view.extra_cull_margin = 0.0
 		# The card is not in the tree yet, so walk the transforms up to the spawn by hand.
 		var at := view.transform
 		var shown := view.visible
