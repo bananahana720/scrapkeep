@@ -1,0 +1,2242 @@
+{
+  "files": {
+    "sketches/core-loop/assets/models/actives/act_lift_pulse_coil.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/ally_husk/ally_husk_clip.glb": {
+      "L33": 16
+    },
+    "sketches/core-loop/assets/models/barge_fenders.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/bosses/arena_bowl_foundry.glb": {
+      "L35": 110
+    },
+    "sketches/core-loop/assets/models/bosses/arena_bowl_yard.glb": {
+      "L35": 104
+    },
+    "sketches/core-loop/assets/models/bosses/boss_brindle.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/bosses/boss_brindle_scooter.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/bosses/boss_mind_base.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/bosses/boss_pickup.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/bosses/boss_waking_base.glb": {
+      "L33": 3
+    },
+    "sketches/core-loop/assets/models/bosses/waking_drill_crown.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/camp/camp_lamp_post.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/camp/camp_launch_gate.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/camp/camp_moss_stall.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/camp/camp_pet_pen.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/camp/camp_pet_tripo.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/camp/camp_shortcut.glb": {
+      "L35": 22
+    },
+    "sketches/core-loop/assets/models/camp/camp_tarp.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/camp/camp_trial_arch.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/cannon_launcher_body.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/companion/spil9_marks.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/dig/rim_cut.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/dig/rim_drive.glb": {
+      "L34": 76,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/dig/rim_undercut.glb": {
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/dig/rim_upper.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/dig/rim_vault.glb": {
+      "L35": 54
+    },
+    "sketches/core-loop/assets/models/dig_mechanical/cart_body.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/geyser_launcher_detail1.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/grapple_muts/grapple_mut_dragnet_siphon_head.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/highdraft/island_large.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/island_medium.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/island_small.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/prop_bearing.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/highdraft/prop_pot.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/thermal_vent.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/travel_vane.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/wind_fleet.glb": {
+      "L34": 3,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/highdraft/wind_mesas.glb": {
+      "L33": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/item_parts/part_bladestorm_rotor_tripo.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/item_parts/part_chain_arc_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_gatling_heart_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_grounding_spike_tripo.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/item_parts/part_live_line_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_load_dividend_tripo.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_runner_overclock_tripo.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/item_parts/part_slack_coil_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_spark_tread_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/item_parts/part_storm_mast_tripo.glb": {
+      "L34": 4
+    },
+    "sketches/core-loop/assets/models/item_parts/part_tempest_core_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/lift_platform_glass.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/moss_hover_barge_thrusters.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/moss_jukebox_trim.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/moss_workshop.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/anchor_timber_b.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/park/canal_lip.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/dam_apron_kicker.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/dam_east_abutment.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/dam_eye_fall_spire_east.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/dam_plunge_pool.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/dam_shelf_lip.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/dam_tailwater_bar.glb": {
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/park/dam_the_eye.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/dam_toe_vent_pits.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/drift_wash.glb": {
+      "L35": 22
+    },
+    "sketches/core-loop/assets/models/park/floating_island.glb": {
+      "L35": 162
+    },
+    "sketches/core-loop/assets/models/park/floating_island_detail1.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/park/floating_island_detail2.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash.glb": {
+      "L35": 22
+    },
+    "sketches/core-loop/assets/models/park/half_pipe_concrete_detail1.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/park/isle_adit_portal.glb": {
+      "L33": 116,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/isle_keel_rib.glb": {
+      "L33": 233
+    },
+    "sketches/core-loop/assets/models/park/isle_tram_head.glb": {
+      "L33": 52
+    },
+    "sketches/core-loop/assets/models/park/landmark_dam.glb": {
+      "L34": 8,
+      "L35": 26
+    },
+    "sketches/core-loop/assets/models/park/landmark_dam_far.glb": {
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/park/landmark_dam_mid.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/landmark_headframe.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/landmark_headframe_far.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/landmark_penstock_tower.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/landmark_penstock_tower_mid.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/landmark_sinkhole.glb": {
+      "L35": 90
+    },
+    "sketches/core-loop/assets/models/park/landmark_sinkhole_far.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/landmark_sinkhole_mid.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/landmark_sky_island.glb": {
+      "L35": 159
+    },
+    "sketches/core-loop/assets/models/park/landmark_sky_island_detail1.glb": {
+      "L34": 4
+    },
+    "sketches/core-loop/assets/models/park/landmark_sky_island_detail2.glb": {
+      "L34": 8
+    },
+    "sketches/core-loop/assets/models/park/landmark_sky_island_far.glb": {
+      "L35": 48
+    },
+    "sketches/core-loop/assets/models/park/landmark_sky_island_mid.glb": {
+      "L35": 46
+    },
+    "sketches/core-loop/assets/models/park/landmark_spire.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/lava_channel.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/lava_wash.glb": {
+      "L35": 22
+    },
+    "sketches/core-loop/assets/models/park/lava_wash_short.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/leeward_mesa.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/leeward_mesa_detail1.glb": {
+      "L34": 65
+    },
+    "sketches/core-loop/assets/models/park/liner_drop_ramp.glb": {
+      "L33": 3,
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/park/liner_east_wash.glb": {
+      "L33": 2,
+      "L34": 7,
+      "L35": 32
+    },
+    "sketches/core-loop/assets/models/park/liner_meander.glb": {
+      "L33": 2,
+      "L34": 3,
+      "L35": 19
+    },
+    "sketches/core-loop/assets/models/park/liner_meander_bend.glb": {
+      "L33": 1,
+      "L34": 4,
+      "L35": 34
+    },
+    "sketches/core-loop/assets/models/park/liner_watch_butte_crest.glb": {
+      "L33": 6,
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/park/liner_west_wash.glb": {
+      "L33": 1,
+      "L34": 3,
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x300_detail1.glb": {
+      "L34": 12
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x56_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x36_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x60_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x90_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_26x5x30_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x26x60_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x32x36_detail1.glb": {
+      "L34": 10
+    },
+    "sketches/core-loop/assets/models/park/mesa_lip_kicker_detail1.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x720_detail2.glb": {
+      "L34": 33
+    },
+    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x840_detail2.glb": {
+      "L34": 34
+    },
+    "sketches/core-loop/assets/models/park/mesa_shelf_edge_detail2.glb": {
+      "L34": 30
+    },
+    "sketches/core-loop/assets/models/park/net_deck.glb": {
+      "L35": 20
+    },
+    "sketches/core-loop/assets/models/park/penstock_run.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/pipeline_rail.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/pit_haul_lane_detail1.glb": {
+      "L34": 5
+    },
+    "sketches/core-loop/assets/models/park/pit_haul_ramp_detail1.glb": {
+      "L34": 9
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_a.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_a_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_a_lod2.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_b_lod2.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_c.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_c_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/billing_booth_c_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/clock_post_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/clock_post_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/clock_post_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b_lod1.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_b_lod2.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/kite_pennant_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_b_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/knot_board_c_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_c.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_c_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/lookout_deck_c_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/loom_frame_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/loom_frame_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/loom_frame_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/shift_board_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/shift_board_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/spool_shed_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/crown/spool_shed_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/spool_shed_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/spool_shed_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_lantern_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_lantern_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_lantern_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_lantern_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_a.glb": {
+      "L33": 2,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_a_lod1.glb": {
+      "L33": 2,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_a_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_b.glb": {
+      "L33": 2,
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_b_lod1.glb": {
+      "L33": 2,
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_b_lod2.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_c.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_c_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/storm_station_c_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/crown/tally_slab_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/tally_slab_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/tally_slab_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/watch_stool_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/watch_stool_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/watch_stool_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_a.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_a_lod1.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_a_lod2.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_c.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_c_lod1.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/crown/yucca_c_lod2.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_c.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cable_drum_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/chalk_turn_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cold_campfire_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cold_campfire_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cold_campfire_a_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cold_campfire_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/cold_campfire_c_lod2.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a_lod1_tripo.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a_lod2_tripo.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_a_tripo.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/compressor_cart_c_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/flood_staff_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/flood_staff_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a_lod1.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_a_lod2.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b.glb": {
+      "L33": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b_lod1.glb": {
+      "L33": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/dam/foreman_billboard_b_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod1_tripo.glb": {
+      "L34": 1,
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod2.glb": {
+      "L35": 37
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod2_tripo.glb": {
+      "L34": 1,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_tripo.glb": {
+      "L34": 1,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b_lod2.glb": {
+      "L35": 36
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_a_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_b.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_b_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_b_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_c.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_c_lod1.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_c_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a_lod1.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_a_lod2.glb": {
+      "L33": 2,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b_lod1.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/intake_gantry_b_lod2.glb": {
+      "L33": 2,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b.glb": {
+      "L33": 6,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b_lod1.glb": {
+      "L33": 6,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/keeper_bunting_b_lod2.glb": {
+      "L33": 6,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_c.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_c_lod1.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/dam/laundry_line_c_lod2.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod1_tripo.glb": {
+      "L34": 1,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod2_tripo.glb": {
+      "L34": 1,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_tripo.glb": {
+      "L34": 1,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c.glb": {
+      "L35": 17
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c_lod1.glb": {
+      "L35": 17
+    },
+    "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c_lod2.glb": {
+      "L35": 20
+    },
+    "sketches/core-loop/assets/models/park/props/dam/pump_elbow_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_c.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_c_lod1.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/dam/rebar_bloom_c_lod2.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/dam/sandbags_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/sandbags_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/sandbags_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/stencil_post_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/stencil_post_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/dam/stencil_post_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/dam/stencil_post_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/stencil_post_c_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a_lod1_tripo.glb": {
+      "L34": 1,
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a_lod2_tripo.glb": {
+      "L34": 1,
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_a_tripo.glb": {
+      "L34": 1,
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_b.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/dam/survey_tent_b_lod2.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/dam/takeoff_deck_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/dam/takeoff_deck_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bent_numbers_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bent_numbers_b_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bent_numbers_c.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bent_numbers_c_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bent_numbers_c_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a_lod1.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a_lod1_tripo.glb": {
+      "L34": 4,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a_lod2.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a_lod2_tripo.glb": {
+      "L34": 4,
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_a_tripo.glb": {
+      "L34": 4,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_b.glb": {
+      "L35": 14
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_b_lod1.glb": {
+      "L35": 14
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_b_lod2.glb": {
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_c.glb": {
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_c_lod1.glb": {
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/park/props/flume/boom_crane_wreck_c_lod2.glb": {
+      "L35": 20
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_a_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_b_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/bunk_cots_c_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/chalk_turn_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_c.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_c_lod1.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/fish_rack_c_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a_lod1.glb": {
+      "L33": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_a_lod2.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b.glb": {
+      "L33": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b_lod1.glb": {
+      "L33": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/foreman_billboard_b_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_a.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_a_lod1.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_a_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_b.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_b_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_c.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_c_lod1.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/gauge_dial_shed_c_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b.glb": {
+      "L33": 6,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b_lod1.glb": {
+      "L33": 6,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/keeper_bunting_b_lod2.glb": {
+      "L33": 6,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_c.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_c_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/milepost_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_a_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_b_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/pipe_section_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/saltbush_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_a_lod1_tripo.glb": {
+      "L34": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_a_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_a_lod2_tripo.glb": {
+      "L34": 2,
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_a_tripo.glb": {
+      "L34": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_b_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/skiff_on_blocks_c_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a_lod1_tripo.glb": {
+      "L34": 3,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a_lod2_tripo.glb": {
+      "L34": 3,
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_a_tripo.glb": {
+      "L34": 3,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_c.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/sluice_shed_c_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_a_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_b_lod2.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tea_hearth_c_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_c.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/timber_ties_c_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_c.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_c_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/tool_peg_c_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_c_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/flume/washline_c_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_a.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_a_lod1.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_a_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_b.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_b_lod1.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_b_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_c.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_c_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/balloon_basket_wreck_c_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_c_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/chart_post_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod2.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c_lod1.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c_lod2.glb": {
+      "L35": 14
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/islands/net_bundle_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/ore_trolley_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/ore_trolley_c_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/ore_trolley_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/patch_bolt_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_b_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stair_stones_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/stone_scatter_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_a.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_a_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_a_lod2.glb": {
+      "L35": 15
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_b.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_b_lod2.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_c.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_c_lod1.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/islands/tram_car_parked_c_lod2.glb": {
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/props/islands/winch_drum_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/assay_bench_b_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/bench_sign_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/bench_sign_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/bench_sign_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/core_trays_a_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/pit/core_trays_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/core_trays_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_a.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_a_lod1.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_a_lod2.glb": {
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_b.glb": {
+      "L35": 11
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_b_lod1.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/props/pit/drill_rig_wreck_b_lod2.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_b.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/pit/fire_ring_b_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_a.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_a_lod1.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_a_lod2.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_b.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_b_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_c.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_c_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_truck_c_lod2.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_tyre_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_tyre_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/haul_tyre_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/hose_coil_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/lagging_stack_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/lunch_shelf_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/lunch_shelf_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/lunch_shelf_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/notice_post_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/notice_post_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/notice_post_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_a.glb": {
+      "L33": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_a_lod1.glb": {
+      "L33": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_a_lod2.glb": {
+      "L33": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_b.glb": {
+      "L33": 2,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_b_lod1.glb": {
+      "L33": 2,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/ore_car_b_lod2.glb": {
+      "L33": 2,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/prickly_pear_b.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/pit/prickly_pear_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/pit/prickly_pear_b_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/pit/rope_drum_wagon_b.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/rope_drum_wagon_b_lod1.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/rope_drum_wagon_b_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/saguaro_bones_c_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/shift_bell_a.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/shift_bell_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/pit/shift_bell_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/pit/water_tank_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/pit/windsock_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/cave_fern_c.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/cave_fern_c_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/cave_fern_c_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/echo_horn_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_a.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_a_lod1.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_a_lod2.glb": {
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_b.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_b_lod1.glb": {
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/gallery_collapse_b_lod2.glb": {
+      "L35": 12
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/granary_jars_a_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/granary_jars_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/granary_jars_c_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_a_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/hose_reel_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_a_lod2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/lamp_rack_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/pump_engine_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/rain_gauge_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_a.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_a_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_a_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_b.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_b_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tally_post_b_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b_lod1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b_lod2.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/spillway_ancient_intake.glb": {
+      "L35": 121
+    },
+    "sketches/core-loop/assets/models/park/spillway_apron_banks.glb": {
+      "L35": 28
+    },
+    "sketches/core-loop/assets/models/park/spillway_apron_scree.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/spillway_canal_banks.glb": {
+      "L33": 43,
+      "L35": 33
+    },
+    "sketches/core-loop/assets/models/park/spillway_dome_gardens.glb": {
+      "L35": 18
+    },
+    "sketches/core-loop/assets/models/park/spillway_escarpment.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/spillway_eye_shelves.glb": {
+      "L34": 582,
+      "L35": 13
+    },
+    "sketches/core-loop/assets/models/park/spillway_hanging_gardens.glb": {
+      "L34": 500,
+      "L35": 8
+    },
+    "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/spillway_penstock_banks.glb": {
+      "L33": 22,
+      "L35": 29
+    },
+    "sketches/core-loop/assets/models/park/spillway_seep.glb": {
+      "L33": 54,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
+      "L35": 45
+    },
+    "sketches/core-loop/assets/models/park/spillway_slot_banks.glb": {
+      "L35": 32
+    },
+    "sketches/core-loop/assets/models/park/spillway_sluice_race.glb": {
+      "L34": 6,
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/spillway_trestle_springs.glb": {
+      "L34": 3,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/spillway_weir_bank.glb": {
+      "L35": 48
+    },
+    "sketches/core-loop/assets/models/park/spillway_weir_cascade.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/spillway_weir_cliff.glb": {
+      "L35": 17
+    },
+    "sketches/core-loop/assets/models/park/spillway_weir_marsh.glb": {
+      "L33": 22,
+      "L35": 10
+    },
+    "sketches/core-loop/assets/models/park/spillway_weir_reach.glb": {
+      "L34": 3,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/sunwheel_bend_detail1.glb": {
+      "L34": 58
+    },
+    "sketches/core-loop/assets/models/park/surge_pylon_28.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/surge_pylon_48.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/park/tailwater_window.glb": {
+      "L34": 5
+    },
+    "sketches/core-loop/assets/models/park/weir_gatehouse.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/park/windward_mesa_detail1.glb": {
+      "L34": 48
+    },
+    "sketches/core-loop/assets/models/pilot_cannon_anim.glb": {
+      "L34": 28
+    },
+    "sketches/core-loop/assets/models/pilot_kest_anim.glb": {
+      "L33": 1,
+      "L34": 43
+    },
+    "sketches/core-loop/assets/models/pilot_patch_anim.glb": {
+      "L34": 25
+    },
+    "sketches/core-loop/assets/models/pilot_rivet_anim.glb": {
+      "L34": 23
+    },
+    "sketches/core-loop/assets/models/pilot_sable_anim.glb": {
+      "L34": 51
+    },
+    "sketches/core-loop/assets/models/pilot_tally_anim.glb": {
+      "L34": 12
+    },
+    "sketches/core-loop/assets/models/pilot_tally_anim_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/pilot_tarn_anim.glb": {
+      "L34": 29
+    },
+    "sketches/core-loop/assets/models/pilot_tarn_anim_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/props/foreman_kindness_pillar.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/reward_gate.glb": {
+      "L33": 6
+    },
+    "sketches/core-loop/assets/models/rogues/cable_tender.glb": {
+      "L33": 1,
+      "L34": 9
+    },
+    "sketches/core-loop/assets/models/rogues/gate_crane.glb": {
+      "L34": 9
+    },
+    "sketches/core-loop/assets/models/rogues/haul_skip.glb": {
+      "L34": 14,
+      "L35": 5
+    },
+    "sketches/core-loop/assets/models/shell_kest.glb": {
+      "L34": 16
+    },
+    "sketches/core-loop/assets/models/shell_rivet.glb": {
+      "L34": 17
+    },
+    "sketches/core-loop/assets/models/shell_sable.glb": {
+      "L34": 16
+    },
+    "sketches/core-loop/assets/models/trebuchet_launcher_frame.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/trebuchet_launcher_glass.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/valve_wheel_band.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/valve_wheel_detail2.glb": {
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/valve_wheel_wheel.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/vfx/relic_snare_beacon.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/warden_clamp_base.glb": {
+      "L33": 4,
+      "L34": 8,
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/warden_kit_mind.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/warden_kit_reactor.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/warden_mantle_hand.glb": {
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/warden_reactor.glb": {
+      "L34": 1,
+      "L35": 9
+    },
+    "sketches/core-loop/assets/models/world_one/ball_look_cutaway_c5.glb": {
+      "L35": 16
+    },
+    "sketches/core-loop/assets/models/world_one/ball_look_gyro.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_bola_thrower_tripo.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_boom_tender.glb": {
+      "L34": 4
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_boom_tender_tripo.glb": {
+      "L34": 1,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_catch_trap.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_chaser.glb": {
+      "L33": 1
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_deflector.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_gyro_jammer.glb": {
+      "L34": 7,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_hooker_tripo.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_jolt_layer.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_lobber.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_netcaster_tripo.glb": {
+      "L34": 1,
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_plated_brute.glb": {
+      "L34": 2
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_ramp_flipper.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_swatter.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/enemy_winch_drone.glb": {
+      "L34": 7
+    },
+    "sketches/core-loop/assets/models/world_one/ph_brick_infill_loose.glb": {
+      "L35": 294
+    },
+    "sketches/core-loop/assets/models/world_one/ph_steel_shutter.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/ph_steel_shutter_folded.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/poi_camp_tally_post_lod2.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_siren_mast.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_tally_stand.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_tally_stand_lod1.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_tally_stand_lod2.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/world_one/poi_weighbridge_gantry.glb": {
+      "L34": 1,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_weighbridge_gantry_lod1.glb": {
+      "L34": 1,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/poi_weighbridge_gantry_lod2.glb": {
+      "L34": 1,
+      "L35": 7
+    },
+    "sketches/core-loop/assets/models/world_one/poi_yard_gate.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/poi_yard_gate_lod1.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/poi_yard_gate_lod2.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/radio_cache.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_cannon.glb": {
+      "L33": 19,
+      "L34": 1,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_cannon_c3.glb": {
+      "L35": 38
+    },
+    "sketches/core-loop/assets/models/world_one/shell_cannon_c4.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_cannon_c5.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/shell_cannon_choir.glb": {
+      "L33": 19,
+      "L34": 7,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_kest.glb": {
+      "L33": 8,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_kest_c3.glb": {
+      "L35": 25
+    },
+    "sketches/core-loop/assets/models/world_one/shell_kest_roost.glb": {
+      "L33": 8,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_neutral.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_patch.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_patch_c3.glb": {
+      "L35": 31
+    },
+    "sketches/core-loop/assets/models/world_one/shell_patch_c4.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_rivet.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_rivet_c4.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_rivet_calibrated.glb": {
+      "L34": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_sable.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_sable_c2.glb": {
+      "L33": 3,
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_one/shell_sable_c3.glb": {
+      "L33": 4,
+      "L35": 38
+    },
+    "sketches/core-loop/assets/models/world_one/shell_sable_c4.glb": {
+      "L33": 3,
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/shell_sable_felt.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tally.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tally_abacus.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tally_c3.glb": {
+      "L35": 31
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tally_c4.glb": {
+      "L34": 4
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tarn.glb": {
+      "L34": 4,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tarn_c3.glb": {
+      "L35": 31
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tarn_c4.glb": {
+      "L34": 3
+    },
+    "sketches/core-loop/assets/models/world_one/shell_tarn_redjaw_teeth.glb": {
+      "L34": 4,
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/world_one/slag_bowl_kit.glb": {
+      "L35": 19
+    },
+    "sketches/core-loop/assets/models/world_one/valve_door.glb": {
+      "L35": 44
+    },
+    "sketches/core-loop/assets/models/world_one/water_edges.glb": {
+      "L35": 4
+    },
+    "sketches/core-loop/assets/models/world_one/wire_rooms.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/world_one/works_derrick.glb": {
+      "L35": 1
+    },
+    "sketches/core-loop/assets/models/world_two/enemy_drill_crew.glb": {
+      "L35": 1
+    }
+  }
+}
