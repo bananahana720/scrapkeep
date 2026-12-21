@@ -259,6 +259,13 @@ static func hook(ctx_ref) -> void:
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
+		# Fetch the first park's models as the deck comes together. The
+		# disabled park viewport cannot stand and draw the enemies yet.
+		var world: int = ctx_ref.stages.world_of(1)
+		var rigs: Array = WORLD_RIGS.get(world, []) if EnemyMotion.active() else []
+		for path in rigs + WORLD_EXTRA_GLBS.get(world, []):
+			if path != VENT_GLB and path not in MIND_RIGS and not node._extra_has_path(path):
+				node._extra_queue.append({"kind": "glb", "path": path})
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:

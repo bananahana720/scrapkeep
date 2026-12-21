@@ -97,6 +97,7 @@ const GAMEPLAY_BG_PATHS := [
 	COMBAT_PATH,
 	BUILD_PATH,
 	PRESENTATION_PATH,
+	BAKE_WARM_PATH,
 	HUD_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
@@ -261,6 +262,7 @@ var _gameplay_bg_inflight := ""
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
+var _building_presentation := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
@@ -575,6 +577,8 @@ func _step_gameplay_bg_load() -> void:
 
 
 func _run_gameplay_setup_step() -> void:
+	if _building_presentation:
+		return
 	var step := _gameplay_setup_step
 	_gameplay_setup_step += 1
 	match step:
@@ -587,7 +591,9 @@ func _run_gameplay_setup_step() -> void:
 		3:
 			_setup_gameplay_build()
 		4:
-			_setup_gameplay_presentation()
+			_building_presentation = true
+			await _setup_gameplay_presentation()
+			_building_presentation = false
 		5:
 			_setup_gameplay_controls()
 			_finish_gameplay_ready()
@@ -675,6 +681,8 @@ func _setup_gameplay_combat() -> void:
 
 func _setup_gameplay_build() -> void:
 	build = _module(_take_script(BUILD_PATH))
+	if not test_mode and not AppShell.headless():
+		_ensure_bake_warm()
 	events.run_started.connect(_apply_player_run_options)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
 	if test_mode:
@@ -691,7 +699,10 @@ func _setup_gameplay_presentation() -> void:
 	ctx.screen_busy.setup(ctx)
 	if screens != null:
 		screens.bind_screen_busy()
-	presentation = _module(_take_script(PRESENTATION_PATH))
+	var module: Node = _take_script(PRESENTATION_PATH).new()
+	add_child(module)
+	await module.setup(ctx, not test_mode and not AppShell.headless())
+	presentation = module
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
 	if screens != null:
@@ -725,6 +736,8 @@ func _setup_gameplay_controls() -> void:
 	radio_deck.setup(self)
 	launch_take = _take_script(LAUNCH_TAKE_PATH).new()
 	add_child(launch_take)
+	if not test_mode and not AppShell.headless():
+		launch_take.prepare_swipe()
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(sync_holds)
 	notes = _take_script(FIELD_NOTES_PATH).new()
@@ -770,7 +783,8 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_prepare_chase_view()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
 	if _launch_flag("--self-play") and not test_mode:
@@ -785,6 +799,18 @@ func _finish_gameplay_ready() -> void:
 		var action := _pending_play_action
 		_pending_play_action = ""
 		_run_play_action(action)
+
+
+func _prepare_chase_view() -> void:
+	# Pay for the first chase-camera render while the finished title deck
+	# covers it. Leave the viewport alone if the player has moved on.
+	await RenderingServer.frame_post_draw
+	if not _park_covered or launch_take.busy() or not presentation.title_stage.active:
+		return
+	cover_park(false)
+	await RenderingServer.frame_post_draw
+	if not launch_take.busy() and presentation.title_stage.active:
+		cover_park(true)
 
 
 func _prepare_run() -> void:
@@ -1142,8 +1168,6 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
-	if not _bake_warm_hooked and _bg_loaded.has(BAKE_WARM_PATH) and not AppShell.headless():
-		_ensure_bake_warm()
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:

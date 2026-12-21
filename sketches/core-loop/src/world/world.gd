@@ -140,7 +140,10 @@ func setup(ctx_ref) -> void:
 	director = Director.new(ctx.rng.randi())
 	_author_director()
 	Threat.follow_row(ctx.tuning)
-	Threat.Painter.warm_up(ctx.root)
+	if Terrain.worker_builds() and ctx.root.get("ground_behind_menu") == true:
+		Threat.Painter.warm_during_menu(ctx.root)
+	else:
+		Threat.Painter.warm_up(ctx.root)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)

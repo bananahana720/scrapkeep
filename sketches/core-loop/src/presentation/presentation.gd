@@ -70,7 +70,7 @@ const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
 	audio = Audio.new()
@@ -79,6 +79,8 @@ func setup(ctx_ref) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	if staged:
+		await get_tree().process_frame
 	vfx = Vfx.new()
 	add_child(vfx)
 	vfx.setup(ctx)
@@ -86,6 +88,8 @@ func setup(ctx_ref) -> void:
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
 	machine_fx.kill_mark = vfx.kill_mark
+	if staged:
+		await get_tree().process_frame
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
 	player_fx.setup(ctx, vfx)
@@ -102,9 +106,13 @@ func setup(ctx_ref) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx, player_fx)
+	if staged:
+		await get_tree().process_frame
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if staged:
+		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
 	add_child(grapple_rig)
 	grapple_rig.setup(ctx, hero_assets, line_view)
@@ -113,7 +121,7 @@ func setup(ctx_ref) -> void:
 	companion_body.setup(ctx)
 	title_stage = TitleStage.new()
 	add_child(title_stage)
-	title_stage.setup(ctx)
+	await title_stage.setup(ctx, staged)
 	var layer := CanvasLayer.new()
 	layer.name = "CodexBannerLayer"
 	layer.layer = 40

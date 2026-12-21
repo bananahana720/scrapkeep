@@ -96,6 +96,17 @@ func _ready() -> void:
 	set_process(false)
 
 
+func prepare_swipe() -> void:
+	# Canvas shaders compile on first draw. At zero progress this pixel
+	# is transparent and the live input-blocking layer stays hidden.
+	var sample := ColorRect.new()
+	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sample.size = Vector2.ONE
+	sample.material = _material
+	add_child(sample)
+	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+
 func busy() -> bool:
 	return phase != IDLE
 
