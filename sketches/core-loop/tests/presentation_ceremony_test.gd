@@ -275,6 +275,9 @@ func _physics_process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			# The run's opening story runs on the wall clock and takes the card from a find while it
+			# speaks; this test times cards on its own clock, so the story is put away first.
+			_game.presentation.flourish.stop_all()
 			_ceremony = _game.presentation.ceremony
 			_check_unlocks()
 			_ceremony.set_process(false)
