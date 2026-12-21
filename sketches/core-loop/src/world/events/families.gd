@@ -28,15 +28,30 @@ class WeatherFront:
 			return
 		if action == "land":
 			_id = row.id
-			_weather = Weather.new(_world.terrain.environment)
-			_weather.hook(action, row, context)
+			var weather := Weather.new(_world.terrain.environment)
+			weather.hook(action, row, context)
+			_weather = weather
+			_weather_audio(String(weather.current.get("sound", "")))
 		elif action == "end" and row.id == _id:
 			release()
+
+	func _weather_audio(sound_id: String) -> void:
+		var root_node = _world.get("ctx").get("root") if _world != null and _world.get("ctx") != null else null
+		var pres = root_node.get("presentation") if root_node != null else null
+		var audio = pres.get("audio") if pres != null else null
+		if audio == null:
+			return
+		if sound_id == "":
+			if audio.has_method("clear_weather"):
+				audio.clear_weather()
+		elif audio.has_method("set_weather"):
+			audio.set_weather(sound_id)
 
 	func release() -> void:
 		if _weather == null:
 			return
 		_weather.hook("end", {}, {})
+		_weather_audio("")
 		_weather = null
 		_id = ""
 		if is_instance_valid(_world.get("activities")):

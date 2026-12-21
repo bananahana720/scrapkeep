@@ -246,20 +246,6 @@
       "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
     },
     {
-      "id": "interactive:glaze:park_islands:lookout_slipstream",
-      "kind": "invisible",
-      "path": "sketches/core-loop/src/world/park/park_islands.json",
-      "key": "contraption_rows[glaze:lookout_slipstream]",
-      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
-    },
-    {
-      "id": "interactive:glaze:park_sinkhole:tube_glaze",
-      "kind": "invisible",
-      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
-      "key": "contraption_rows[glaze:tube_glaze]",
-      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
-    },
-    {
       "id": "park:arrives.speed_cruise",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
@@ -323,41 +309,6 @@
       "reason": "exit.speed_cruise is never read from handover(), so exit launches ignore this speed"
     },
     {
-      "id": "park:home_rows[].break",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break",
-      "reason": "enemy homes cannot be broken by players; break_home() is only called for lift_cage and zipline_drop events"
-    },
-    {
-      "id": "park:home_rows[].break.by",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.by",
-      "reason": "break.by verb (ram/slam/smash/damage) is never read, so players cannot break enemy homes as authored"
-    },
-    {
-      "id": "park:home_rows[].break.hp",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.hp",
-      "reason": "break.hp is never read, so enemy homes have no destructible health pool"
-    },
-    {
-      "id": "park:home_rows[].break.scrap",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.scrap",
-      "reason": "break.scrap is never read, so breaking a home cannot pay its authored scrap reward"
-    },
-    {
-      "id": "park:home_rows[].reinforce",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].reinforce",
-      "reason": "enemy home reinforcement schedule is never read, so homes do not reinforce over time"
-    },
-    {
       "id": "park:home_rows[].reinforce.every_s",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
@@ -398,20 +349,6 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "weather_rows[].handling",
       "reason": "weather handling modifier is never read, so storms and squalls do not change ball grip or feel"
-    },
-    {
-      "id": "park:weather_rows[].music_layer",
-      "kind": "dead-func",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "weather_rows[].music_layer",
-      "reason": "weather.gd copies music_layer to weather.current, which nothing in src/ reads; players hear no weather music layer"
-    },
-    {
-      "id": "park:weather_rows[].sound",
-      "kind": "dead-func",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "weather_rows[].sound",
-      "reason": "weather.gd copies sound to weather.current, which nothing in src/ reads; players hear no weather ambience bed"
     }
   ]
 }

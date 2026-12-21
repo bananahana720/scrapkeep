@@ -296,7 +296,7 @@ func _sounds() -> void:
 	for tier in range(1, 6):
 		t.check("F: tier %d breaks with %s" % [tier, Kit.sfx_id(tier)], Kit.sfx_id(tier) in Kit.sfx_ids(), "")
 	t.eq("F: the four families are the four ids", Kit.sfx_ids(), ["destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel"])
-	t.check("F control: an id with no row does not resolve", not SfxBank.has_recipe("destructible_glass"), "")
+	t.check("F control: an id with no row does not resolve", not SfxBank.has_recipe("destructible_sponge"), "")
 
 
 func _rows(count: int, tier_of: Callable) -> Array:

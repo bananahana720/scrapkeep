@@ -32,6 +32,10 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
 var ctx
@@ -70,7 +74,7 @@ const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 
 
-func setup(ctx_ref) -> void:
+func setup(ctx_ref, staged := false) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
 	process_priority = 90
@@ -80,13 +84,25 @@ func setup(ctx_ref) -> void:
 	juice = Juice.new()
 	add_child(juice)
 	juice.setup(ctx)
+	if staged:
+		await get_tree().process_frame
 	vfx = Vfx.new()
 	add_child(vfx)
 	vfx.setup(ctx)
+	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
+	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
+	CampSurfaces.prewarm(1)
+	if ctx.events != null and ctx.events.has_signal("stage_entered"):
+		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
+			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
+			CampSurfaces.prewarm(w))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
 	machine_fx.kill_mark = vfx.kill_mark
+	if staged:
+		await get_tree().process_frame
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
 	player_fx.setup(ctx, vfx)
@@ -103,9 +119,13 @@ func setup(ctx_ref) -> void:
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
 	armour_marks.setup(ctx, player_fx)
+	if staged:
+		await get_tree().process_frame
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if staged:
+		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
 	add_child(grapple_rig)
 	grapple_rig.setup(ctx, hero_assets, line_view)
@@ -114,7 +134,7 @@ func setup(ctx_ref) -> void:
 	companion_body.setup(ctx)
 	title_stage = TitleStage.new()
 	add_child(title_stage)
-	title_stage.setup(ctx)
+	await title_stage.setup(ctx, staged)
 	var layer := CanvasLayer.new()
 	layer.name = "CodexBannerLayer"
 	layer.layer = 40

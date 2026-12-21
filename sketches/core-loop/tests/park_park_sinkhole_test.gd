@@ -51,6 +51,16 @@ func _run() -> void:
 	if not t.check("graph.json and the lines file parse", graph is Dictionary and lines is Dictionary):
 		quit(t.verdict())
 		return
+	var bake := ParkGraphTool.load_bake(BAKED)
+	if t.check("the full ground grid loads", bake.errors.is_empty(), str(bake.errors)):
+		var pinches := _pinches(bake.ground)
+		t.check("no ball-width channel pinches shut between cliffs", pinches.is_empty(), str(pinches))
+		var planted: PackedFloat32Array = bake.ground
+		var cell := (400 - 153) * ParkBake.SIDE + 400 + 12 # (24, -306)
+		planted[cell - 1] = planted[cell] + 20.0
+		planted[cell + 2] = planted[cell] + 20.0
+		planted[cell + 1 + ParkBake.SIDE] = planted[cell] + 20.0
+		t.check("plant: an upper tube post closes the channel", Vector2(25, -306) in _pinches(planted))
 	var seating := floor_seating(park)
 	t.check("great-room floor seats beneath terrain at entry and exit", seating.is_empty(), "\n".join(seating))
 	var errors := pins(park, graph, lines)
@@ -112,6 +122,31 @@ func _run() -> void:
 		var plain: Dictionary = ParkGraphTool.beacon_check(built, deep)
 		t.check("plant: a pool the pit cannot take falls back to the flat disc and fails", not plain["ok"] and (plain["pool"] as Dictionary).is_empty(), str(plain))
 	quit(t.verdict())
+
+
+# Two adjacent low vertices give a ball one diameter of level ground. Look along both
+# axes for an open approach that loses that width to a cliff on the very next cell.
+static func _pinches(grid: PackedFloat32Array) -> Array[Vector2]:
+	const SIDE := ParkBake.SIDE
+	const CLIFF := 10.0
+	var found: Array[Vector2] = []
+	for across: int in [1, SIDE]:
+		var along := SIDE if across == 1 else 1
+		for z in range(1, SIDE - 2):
+			for x in range(1, SIDE - 2):
+				var i := z * SIDE + x
+				var y := grid[i]
+				if grid[i - across] < y + CLIFF or grid[i + 2 * across] < y + CLIFF:
+					continue
+				if absf(grid[i + across] - y) > ParkBake.STEP:
+					continue
+				for step: int in [along, -along]:
+					var approach := maxf(grid[i - step], grid[i + across - step])
+					var end := maxf(grid[i + step], grid[i + across + step])
+					if approach <= y + ParkBake.STEP and end >= y + CLIFF:
+						var at := Vector2(x, z) * ParkBake.STEP - Vector2.ONE * ParkBake.HALF
+						found.append(at + (Vector2.RIGHT if across == 1 else Vector2.DOWN))
+	return found
 
 
 func _west_climb(park: Dictionary, graph) -> void:

@@ -48,7 +48,8 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 
 
 static func scenery_finish(source: BaseMaterial3D) -> Material:
-	return PropMeshes.cached_material("scenery:%s" % source.get_instance_id(), func() -> Material:
+	var key := "scenery:%s" % source.get_instance_id()
+	return PropMeshes.cached_material(key, func() -> Material:
 		var mat := source.duplicate() as BaseMaterial3D
 		Palette.fade_scenery(mat)
 		return mat)

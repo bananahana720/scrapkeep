@@ -162,10 +162,11 @@ const HOME_FIELDS := {
 }
 const REINFORCE_FIELDS := {"from_tier": "n", "every_s": "n", "max_alive": "n", "pack": "s"}
 const BREAK_FIELDS := {"by": HOME_BREAK, "hp": "n", "scrap": "n"}
+const POST_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const CONTRAPTION_FIELDS := {"id": "s", "kind": CONTRAPTION_KINDS, "site": "s", "recipe": CONTRAPTION_RECIPES}
 const WEATHER_FIELDS := {
 	"id": "s", "kind": WEATHER_KINDS, "trigger": "o", "lead_s": "n", "live_s": "n", "gap_s": "n",
-	"fog": "o", "sky": "s", "sound": "s", "music_layer": "s", "event_odds": "o", "handling": "s",
+	"fog": "o", "sky": "s", "sound": "s", "event_odds": "o", "handling": "s",
 }
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
@@ -673,6 +674,8 @@ static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary,
 		if not ctx["packs"].has(row["reinforce"]["pack"]):
 			_add(out, id, "pack", "pack %s is not one of world %s's packs %s" % [row["reinforce"]["pack"], ctx["world"], str(ctx["packs"])])
 	_fields(out, id, row["break"], BREAK_FIELDS)
+	if row.has("post"):
+		_fields(out, id, row["post"], POST_FIELDS)
 
 
 static func _weather_row(out: Array, id: String, row: Dictionary, events: Dictionary) -> void:

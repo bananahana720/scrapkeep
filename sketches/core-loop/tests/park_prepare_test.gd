@@ -9,6 +9,7 @@ extends SceneTree
 # Fixture: a three-stage table of park_test (park_swap_test's), a World node wired to the
 # terrain and a real event bus without the rest of the game. No check here is timed.
 
+const Augments := preload("res://src/movement/augments.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const RivetKit := preload("res://src/combat/rivet_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
@@ -146,6 +147,10 @@ func _run() -> void:
 	await process_frame
 	ctx.run.stage = 2
 	terrain.use(2)
+	var handles: Array = ahead.bite_bodies()
+	t.check("landing restores all four grapple handles", handles.size() == 4
+		and handles.all(func(body):
+			return body.collision_layer == Augments.GRAPPLE_HANDLE_MASK and not body.get_child(0).disabled))
 	probe = RivetKit.new()
 	probe.ctx = ctx
 	holder.add_child(probe)

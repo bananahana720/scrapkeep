@@ -17,6 +17,8 @@ import {
   astcProjectText,
   macBuildStamp,
   macPresetDrift,
+  metalCacheCount,
+  isUniversal,
   parseArgs,
   templatesDir,
 } from "./sketch-export-mac.mjs";
@@ -46,7 +48,53 @@ test("macPresetDrift names a filter, architecture or signing change", () => {
   assert.match(macPresetDrift(parsePresets(arch)).join("\n"), /binary_format\/architecture/);
   const signing = presetsText.replace("codesign/codesign=1", "codesign/codesign=0");
   assert.match(macPresetDrift(parsePresets(signing)).join("\n"), /codesign\/codesign/);
+  const noBake = parsePresets(presetsText);
+  noBake[MAC_PRESET].options["shader_baker/enabled"] = "false";
+  assert.match(macPresetDrift(noBake).join("\n"), /shader_baker\/enabled/);
   assert.deepEqual(macPresetDrift({}), [`preset "${MAC_PRESET}" missing`]);
+});
+
+test("only packed Metal cache entries count as a bake", () => {
+  const row = "savepack | Storing File: res://.godot/shader_cache/Scene/abc/def.metal.cache";
+  assert.equal(metalCacheCount(row + "\n" + row), 2);
+  assert.equal(metalCacheCount(row.replace("metal", "vulkan")), 0);
+  assert.equal(metalCacheCount(row.replace("Storing File", "Skipping File")), 0);
+});
+
+test("reject a missing or single-architecture swarm extension", () => {
+  assert.ok(isUniversal("x86_64 arm64\n"));
+  for (const fault of ["", "arm64", "x86_64", "x86_64 arm64e"])
+    assert.equal(isUniversal(fault), false);
+});
+
+test("a failed ASTC import restores the original sidecar, including local edits", async () => {
+  await withSwapFileAsync(async (file) => {
+    await assert.rejects(
+      withSwappedFiles(
+        [],
+        () => {
+          writeFileSync(file, "ASTC import\n");
+          throw new Error("export failed");
+        },
+        [file],
+      ),
+      /export failed/,
+    );
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+  });
+});
+
+test("an ASTC sidecar is reusable only until the texture import settings change", async () => {
+  await withSwapFileAsync(async (file) => {
+    const cache = file + ".json";
+    const astc = 'imported_formats=["s3tc_bptc", "etc2_astc"]\n';
+    const inside = (fn) => withSwappedFiles([], fn, [file], cache);
+    await inside(() => writeFileSync(file, astc));
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+    assert.equal(await inside(() => readFileSync(file, "utf8")), astc);
+    writeFileSync(file, "local edit\n");
+    assert.equal(await inside(() => readFileSync(file, "utf8")), "local edit\n");
+  });
 });
 
 test("the self-play swap on the Mac preset drops tools/ there and leaves the Linux presets alone", () => {

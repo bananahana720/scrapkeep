@@ -59,7 +59,7 @@ func _play(map: Map, row: Dictionary, hz: int) -> Array:
 	var director := _start(map, row, hz, beats)
 	var state: Dictionary = director.park_states()[0]
 	var spray: MultiMeshInstance3D = beats.get_child(0)
-	var mat: StandardMaterial3D = spray.multimesh.mesh.material
+	var mat: StandardMaterial3D = spray.multimesh.mesh.surface_get_material(0)
 	var sample := []
 	var dt := 1.0 / hz
 	var ticks := roundi(float(state.due_s) * hz)

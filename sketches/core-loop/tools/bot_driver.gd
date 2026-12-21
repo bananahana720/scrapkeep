@@ -1680,7 +1680,8 @@ func _relay_arm(delta: float) -> bool:
 		_goal = "relay charge" if s.started else "relay approach"
 		_act(_approach(s, ball), _nearest_enemy(), delta)
 		return true
-	row["parts"] = game.run.parts.size() - int(row["parts_before"])
+	# Milestones can also grant parts during the charge.
+	row["parts"] = s.pickup_parts.size() if s.pickup_taken else 0
 	row["seconds"] = snappedf(_relay_clock, 0.01)
 	_relay_closed[s.id] = true
 	return false
