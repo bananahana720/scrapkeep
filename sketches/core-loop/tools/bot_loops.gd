@@ -3,7 +3,6 @@ extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
 
-const HOLD_S := 0.6
 const BRAKE_ABOVE := 3.0
 const TRADE_REACH := 12.0
 const TRADE_S := 120.0
@@ -60,27 +59,20 @@ func _called_shot(delta: float) -> void:
 		_line_home = 0
 		return
 	if not hands["called_shot"]:
-		_driver.source.hold.erase("brake_held")
 		return
 	if hands["carry"] and _game.run.can_stow_core():
-		_driver.source.hold.erase("brake_held")
 		return
 	var warden = _game.flow.warden
 	if not is_instance_valid(warden):
 		return
 	var ball: Vector3 = _game.player.ball_position()
 	_driver.look_at_point(ball, warden.global_position, false, delta)
-	var to: Vector3 = warden.global_position - _game.ctx.aim_origin()
-	var look: Vector3 = _game.ctx.aim_forward()
-	var aimed: bool = Vector2(to.x, to.z).length() > 0.01 and Vector2(look.x, look.z).length() > 0.01 \
-			and Vector2(to.x, to.z).normalized().dot(Vector2(look.x, look.z).normalized()) >= shot.AIM_DOT
 	_driver.hold_off_warden_line(0.3)
 	var kit = _game.player.kit
 	_line_home = _line_home + 1 if not kit.hooked and kit.line_state == Augments.LINE_IDLE else 0
-	if aimed and (_line_home >= LINE_HOME_TICKS or shot.held_s > 0.0) and shot.held_s < HOLD_S:
-		_driver.source.hold["brake_held"] = true
-	elif shot.held_s <= 0.0:
-		_driver.source.hold.erase("brake_held")
+	var interact = _game.world.get("interact")
+	if _line_home >= LINE_HOME_TICKS and shot.can_call() and (interact == null or interact.target == null):
+		_driver.source.press["mount_pressed"] = true
 
 
 func stage(delta: float) -> bool:
