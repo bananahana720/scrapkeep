@@ -1,0 +1,557 @@
+{
+  "entries": [
+    {
+      "id": "core:src/core/ability_state.gd:ABILITIES.variant_of",
+      "kind": "dead-func",
+      "path": "sketches/core-loop/src/core/ability_state.gd",
+      "key": "ABILITIES.variant_of",
+      "reason": "only read in uncalled function _grows()"
+    },
+    {
+      "id": "core:src/core/alpha_defs.gd:DEFS.warden_lesson",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/alpha_defs.gd",
+      "key": "DEFS.warden_lesson",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/alpha_defs.gd:PRESSURE.boss_phase_scale",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/alpha_defs.gd",
+      "key": "PRESSURE.boss_phase_scale",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.belly",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.belly",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.body_shade",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.body_shade",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.cream",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.cream",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.eye",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.eye",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.hat",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.hat",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.hat_band",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.hat_band",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.hoof",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.hoof",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.leg",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.leg",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/ambient_kinds.gd:KINDS.wing",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/ambient_kinds.gd",
+      "key": "KINDS.wing",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/bindings.gd:READS.line_body",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/bindings.gd",
+      "key": "READS.line_body",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/bindings.gd:READS.line_world",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/bindings.gd",
+      "key": "READS.line_world",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/colour_meanings.gd:DOMAINS.dirs",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/colour_meanings.gd",
+      "key": "DOMAINS.dirs",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/colour_meanings.gd:DOMAINS.extends",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/colour_meanings.gd",
+      "key": "DOMAINS.extends",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:JUICE.crack_debris",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "JUICE.crack_debris",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:JUICE.dig_debris",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "JUICE.dig_debris",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:JUICE.dig_dust",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "JUICE.dig_dust",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:JUICE.slam_dust",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "JUICE.slam_dust",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:JUICE.spark_halo",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "JUICE.spark_halo",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:LOOT_ROWS.pause",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "LOOT_ROWS.pause",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:KEST_RESCUE_BANTER.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "KEST_RESCUE_BANTER.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:ROWS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "ROWS.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:WORLD_THREE_COLD_OPEN.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "WORLD_THREE_COLD_OPEN.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:WORLD_TWO_COLD_OPEN.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "WORLD_TWO_COLD_OPEN.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/park_defs.gd:PRESSURE.boss_phase_scale",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/park_defs.gd",
+      "key": "PRESSURE.boss_phase_scale",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:CHAPTERS.unlocks_calls",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "CHAPTERS.unlocks_calls",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:CHAPTERS.unlocks_exchanges",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "CHAPTERS.unlocks_exchanges",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:PAIRS.demolitions_caster",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "PAIRS.demolitions_caster",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:PAIRS.line_splicer",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "PAIRS.line_splicer",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:PAIRS.remembered_cannon",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "PAIRS.remembered_cannon",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:PAIRS.runner_gunner",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "PAIRS.runner_gunner",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:PAIRS.tarn",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "PAIRS.tarn",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/secrets.gd:ROOMS.skill",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/secrets.gd",
+      "key": "ROOMS.skill",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/secrets.gd:STAGE_ROOMS.skill",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/secrets.gd",
+      "key": "STAGE_ROOMS.skill",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/slice_defs.gd:DEFS.warden_lesson",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/slice_defs.gd",
+      "key": "DEFS.warden_lesson",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.blocking",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.lore_id",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.lore_id",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.blocking",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.lore_id",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.lore_id",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.skippable",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "core:src/core/worlds.gd:ENDING.free_roll.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/worlds.gd",
+      "key": "ENDING.free_roll.blocking",
+      "reason": "no runtime reader references free_roll.blocking"
+    },
+    {
+      "id": "core:src/core/worlds.gd:ENDING.free_roll.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/worlds.gd",
+      "key": "ENDING.free_roll.skippable",
+      "reason": "no runtime reader references free_roll.skippable"
+    },
+    {
+      "id": "interactive:cracked_wall:park_crown:meander_wall",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_crown.json",
+      "key": "contraption_rows[cracked_wall:meander_wall]",
+      "reason": "cracked_wall has no cache; crumbles and only grants a codex note"
+    },
+    {
+      "id": "interactive:cracked_wall:park_dam:slot_bulkhead",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_dam.json",
+      "key": "contraption_rows[cracked_wall:slot_bulkhead]",
+      "reason": "cracked_wall has no cache; crumbles and only grants a codex note"
+    },
+    {
+      "id": "interactive:cracked_wall:park_flume:culvert_wall",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_flume.json",
+      "key": "contraption_rows[cracked_wall:culvert_wall]",
+      "reason": "cracked_wall has no cache; crumbles and only grants a codex note"
+    },
+    {
+      "id": "interactive:cracked_wall:park_pit:sealed_portal",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_pit.json",
+      "key": "contraption_rows[cracked_wall:sealed_portal]",
+      "reason": "cracked_wall has no cache; crumbles and only grants a codex note"
+    },
+    {
+      "id": "interactive:cracked_wall:park_sinkhole:sealed_crosscut",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
+      "key": "contraption_rows[cracked_wall:sealed_crosscut]",
+      "reason": "cracked_wall has no cache; crumbles and only grants a codex note"
+    },
+    {
+      "id": "interactive:glaze:park_islands:lookout_slipstream",
+      "kind": "invisible",
+      "path": "sketches/core-loop/src/world/park/park_islands.json",
+      "key": "contraption_rows[glaze:lookout_slipstream]",
+      "reason": "glaze row has no sheen; pushes the ball and draws nothing"
+    },
+    {
+      "id": "interactive:glaze:park_sinkhole:tube_glaze",
+      "kind": "invisible",
+      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
+      "key": "contraption_rows[glaze:tube_glaze]",
+      "reason": "glaze row has no sheen; pushes the ball and draws nothing"
+    },
+    {
+      "id": "interactive:valve:park_pit:adit_valve",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_pit.json",
+      "key": "contraption_rows[valve:adit_valve]",
+      "reason": "valve has vent: null and no cache; sinks its door and pays nothing"
+    },
+    {
+      "id": "interactive:valve:park_sinkhole:drift_valve",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
+      "key": "contraption_rows[valve:drift_valve]",
+      "reason": "valve has vent: null and no cache; sinks its door and pays nothing"
+    },
+    {
+      "id": "park:arrives.speed_cruise",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "arrives.speed_cruise",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:contraption_rows[].codex.category",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "contraption_rows[].codex.category",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:destructible_rows[].shortcut",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "destructible_rows[].shortcut",
+      "reason": "marked as shortcut but nothing in destructibles.gd or src/ opens a shortcut route"
+    },
+    {
+      "id": "park:district_rows[].id",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "district_rows[].id",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:event_rows[].effect.cage",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.cage",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:event_rows[].effect.face",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.face",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:event_rows[].effect.trolley",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.trolley",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:event_rows[].effect.vessel",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.vessel",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:event_rows[].route_change",
+      "kind": "dead-func",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].route_change",
+      "reason": "only read inside event_director.gd scheduling checks; route_open() has no callers in src/ and no consumer reads fact.route_change"
+    },
+    {
+      "id": "park:event_rows[].route_change.closes",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].route_change.closes",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:exit.opens",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "exit.opens",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:exit.speed_cruise",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "exit.speed_cruise",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].break",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].break.by",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.by",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].break.hp",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.hp",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].break.scrap",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.scrap",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].reinforce",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].reinforce.every_s",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.every_s",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].reinforce.from_tier",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.from_tier",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].reinforce.max_alive",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.max_alive",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:home_rows[].reinforce.pack",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.pack",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:size_m",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "size_m",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:survival_rows",
+      "kind": "option-gated",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "survival_rows",
+      "reason": "only read behind off-by-default option \"stocktake\" (src/world/activities.gd:737 survival_spec)"
+    },
+    {
+      "id": "park:weather_rows[].handling",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "weather_rows[].handling",
+      "reason": "no runtime reader in src/"
+    },
+    {
+      "id": "park:weather_rows[].music_layer",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "weather_rows[].music_layer",
+      "reason": "no runtime reader in src/"
+    }
+  ]
+}
