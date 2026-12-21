@@ -64,6 +64,7 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Interact"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.stage_cleared.connect(_on_stage_cleared)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	if ctx.events.has_signal("interact_fired"):
 		ctx.events.interact_fired.connect(_on_interact_fired_hook)
@@ -168,6 +169,15 @@ func _extra_glbs(item: Dictionary) -> Array[String]:
 		if tool != "" and not FieldTools.fitted(ctx.run, tool):
 			paths.append("res://assets/models/field_tools/%s.glb" % tool)
 	return paths
+
+
+func _on_stage_cleared(_stage: int) -> void:
+	if ctx == null or ctx.run == null:
+		return
+	var status := TradePockets.contract_status(ctx.run)
+	if status.overtime_signed and not status.overtime_settled:
+		var at: Vector3 = ctx.player.shown_position() if ctx.player != null else Vector3.ZERO
+		TradePockets.settle_overtime_contract(ctx.run, ctx.run.stage_time, at)
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -454,13 +464,6 @@ func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.mark_discovered(String(fdata["codex"]["id"]), at)
-		if d.has_meta("trade_contract"):
-			var cname := String(d.get_meta("trade_contract"))
-			if cname == TradePockets.OVERTIME_CONTRACT:
-				TradePockets.sign_overtime_contract(ctx.run)
-			elif cname == TradePockets.SALVAGE_AUCTION:
-				var min_bid := int(TradePockets.CONTRACTS[TradePockets.SALVAGE_AUCTION]["min_bid"])
-				TradePockets.bid_salvage_auction(ctx.run, min_bid)
 		break
 
 
@@ -554,7 +557,13 @@ func find_target():
 # beyond REACH yields when Sable has a face to mount (face_in_reach).
 func claims(face_in_reach := false) -> bool:
 	var device = find_target()
-	return device != null and (not face_in_reach or device.near(ctx.player.ball_position()))
+	if device != null:
+		return not face_in_reach or device.near(ctx.player.shown_position())
+	return not face_in_reach and _call_available()
+
+
+func _call_available() -> bool:
+	return ctx != null and ctx.build != null and ctx.build.called_shot != null and ctx.build.called_shot.can_call()
 
 
 # The class ring round the reticle while a hold arms, 0 to 1.
@@ -589,6 +598,8 @@ func _physics_process(delta: float) -> void:
 	lock = target
 	if intent.interact_pressed and target != null:
 		_consent(target)
+	elif intent.interact_pressed and _call_available():
+		ctx.build.called_shot.call_shot()
 	elif intent.interact_pressed and target == null:
 		var refused = _find_refused(ball)
 		if refused != null:
@@ -627,8 +638,13 @@ func _step_hold(delta: float, held: bool) -> void:
 	if _hold.is_empty():
 		return
 	var device = _hold["device"]
-	if not held or not is_instance_valid(device) or device != target:
+	if not is_instance_valid(device) or device != target:
 		_hold = {}
+		return
+	if not held:
+		_hold = {}
+		if device.get_meta("trade_contract", "") == TradePockets.SALVAGE_AUCTION:
+			device.cycle_bid()
 		return
 	_hold["seconds"] += delta
 	if _hold["seconds"] >= Interactables.HOLD_SECONDS:

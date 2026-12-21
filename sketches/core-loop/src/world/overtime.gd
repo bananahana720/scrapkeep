@@ -738,6 +738,18 @@ func _animate_props(delta: float) -> void:
 		_pot_glow_mat.emission_energy_multiplier = FlashGuard.spike(base_e, base_e + 0.55 * pulse)
 
 
+func next_reward() -> String:
+	if rings >= MAX_RINGS:
+		return ""
+	var now := pot_for(rings)
+	var after := pot_for(rings + 1)
+	var gains := PackedStringArray()
+	for key in ["panels", "rares", "cores"]:
+		if after[key] > now[key]:
+			gains.append("+" + key.trim_suffix("s").to_upper())
+	return " ".join(gains)
+
+
 func _dress_pot() -> void:
 	if _pot != null:
 		_pot.scale = Vector3.ONE * (1.0 + 0.42 * rings)
@@ -773,7 +785,7 @@ func _dress_pot() -> void:
 		_pot_prompt.position.y = 4.95 + float(rings) * 0.75
 		_pot_prompt.modulate = Palette.SODIUM if rings >= 3 else (Palette.BRASS if rings > 0 else Palette.LEDGER_CREAM)
 	if _bell_prompt != null:
-		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d" % [rings, MAX_RINGS]
+		_bell_prompt.text = "BELL MAX" if rings >= MAX_RINGS else "BELL %d/%d · %s" % [rings, MAX_RINGS, next_reward()]
 
 
 func _show_water(on: bool) -> void:

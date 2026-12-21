@@ -71,6 +71,7 @@ func _run_checks() -> void:
 	var stage: int = run.stage
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 
+	tuning.apply_args(PackedStringArray(["--carry-core=off"]), "launch")
 	shop.enter()
 	_check("off", shop.stow_core()["reason"] == Shop.LOCKED and not run.to_entrance_doc().has("arrived_core"),
 		"flag off: no plate, verb locked, no doc key")

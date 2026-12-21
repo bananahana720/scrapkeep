@@ -216,12 +216,12 @@ func _check_retiring_cues(hud) -> void:
 		cs.changed.emit("window", "")
 		await _frames(1)
 		_t.check("W1-68: Called Shot cue shows during window before first use",
-			hud._called_shot_row.visible and hud._called_shot_cap.key == Glyphs.of("haul"),
+			hud._called_shot_row.visible and hud._called_shot_cap.key == Glyphs.of("interact"),
 			"visible=%s cap=%s" % [hud._called_shot_row.visible, hud._called_shot_cap.key])
 		Glyphs.device = "pad"
 		hud.call("_sync_glyphs")
 		_t.check("W1-68: Called Shot cue switches dynamically to gamepad glyph",
-			hud._called_shot_cap.key == Glyphs.of("haul") and not hud._called_shot_cap.key.begins_with("key_"),
+			hud._called_shot_cap.key == Glyphs.of("interact") and not hud._called_shot_cap.key.begins_with("key_"),
 			hud._called_shot_cap.key)
 		Glyphs.device = "key"
 		hud.call("_sync_glyphs")

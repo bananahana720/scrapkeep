@@ -1,5 +1,6 @@
 extends "res://src/world/device.gd"
 
+const Trade := preload("res://src/world/trade_pockets.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
@@ -49,6 +50,14 @@ var _offered := false
 var _signal: SalvageSignal
 var _lid: MeshInstance3D
 var _pulse: Tween
+
+
+static func route_prompt(site: Node3D, pay: Dictionary) -> Label:
+	var sign := WorldPrompt.new()
+	sign.attach(site, Vector3.UP * 5.0, 42.0)
+	sign.set_stakes(pay)
+	site.add_child(sign)
+	return sign
 
 
 static func pays(device_kind: String) -> Array:
@@ -111,7 +120,7 @@ static func reset_challenge_stakes(run) -> void:
 	run.set_meta(CHALLENGE_META, {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP})
 
 
-static func make_offer(device_kind: String, tier: int, pay: String, run, rng: RandomNumberGenerator, marks := false) -> Dictionary:
+static func make_offer(device_kind: String, tier: int, pay: String, run, rng: RandomNumberGenerator, marks := false, reward := {}) -> Dictionary:
 	var row: Dictionary = KINDS[device_kind]
 	tier = clampi(tier, TIERS[0], TIERS[-1])
 	if not pay in row["pays"]:
@@ -131,8 +140,15 @@ static func make_offer(device_kind: String, tier: int, pay: String, run, rng: Ra
 			o["cost"] = tier
 	match String(row["wins"]):
 		"part":
-			o["win"] = _pick_part(tier, run, rng)
-			o["part_tier"] = tier
+			var rarities: Array = reward.get("rarities", [])
+			if rarities.is_empty():
+				o["win"] = _pick_part(tier, run, rng)
+				o["part_tier"] = tier
+			else:
+				var picks := Parts.roll_high_impact(rng, rarities, run.class_id(), run.parts, 1, [], {}, run.stage, "relic" in rarities) \
+					if reward.get("high_impact", false) else Parts.roll(rng, rarities, run.class_id(), run.parts, 1)
+				o["win"] = picks[0] if not picks.is_empty() else ""
+				o["part_tier"] = int(Parts.row(o.win).get("tier", tier)) if o.win != "" else tier
 			if pay == "cogs":
 				o["cost_kind"] = "cogs"
 				o["cost"] = Fabricators.off_shelf_price(tier, 0)
@@ -257,13 +273,22 @@ func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
 	spot_owner = String(spec_ref.get("owner", ""))
 	if not spot_owner in OWNERS:
 		spot_owner = ""
+	if spec_ref.has("contract"):
+		var status := Trade.contract_status(ctx_ref.run)
+		if spec_ref.contract == Trade.SALVAGE_AUCTION:
+			offer = {"cost": Trade.BIDS[0]}
+			spent = status.auction_spent
+		else:
+			spent = status.overtime_signed
+		super.setup(ctx_ref, system_ref, spec_ref)
+		return
 	var device_id := String(spec_ref.get("id", kind))
 	var rng: RandomNumberGenerator = system_ref.luck(device_id)
 	var marks: bool = ctx_ref.tuning != null and ctx_ref.tuning.option("marked_hull") == "on"
-	offer = make_offer(kind, int(spec_ref.get("tier", 1)), String(spec_ref.get("pay", pays(kind)[0])), ctx_ref.run, rng, marks)
+	offer = make_offer(kind, int(spec_ref.get("tier", 1)), String(spec_ref.get("pay", pays(kind)[0])), ctx_ref.run, rng, marks, spec_ref)
 	super.setup(ctx_ref, system_ref, spec_ref)
 	if not spec.has("risk"):
-		prompt.set_trade(offer, String(spec.get("contract", spec.get("counter", ""))))
+		prompt.set_trade(offer, String(spec.get("counter", "")))
 
 
 func build() -> void:
@@ -351,14 +376,27 @@ func signal_top() -> float:
 	return _signal.top_height() if _signal != null else 0.0
 
 
+func select_bid(bid: int) -> bool:
+	if spent or spec.get("contract") != Trade.SALVAGE_AUCTION or bid not in Trade.BIDS:
+		return false
+	offer.cost = bid
+	return true
+
+
+func cycle_bid() -> void:
+	select_bid(Trade.BIDS[(Trade.BIDS.find(offer.cost) + 1) % Trade.BIDS.size()])
+
+
 func ready_now() -> bool:
+	if spec.has("contract"):
+		return not spent and ctx.run.alive()
 	if kind == CHALLENGE_DEVICE:
 		return not spent and can_stack_challenge(ctx.run)
 	return not spent and can_take(offer, ctx.run)
 
 
 func gauge() -> float:
-	if spent or kind == CHALLENGE_DEVICE:
+	if spent or kind == CHALLENGE_DEVICE or spec.has("contract"):
 		return 0.0
 	return paid_share(offer, ctx.run)
 
@@ -368,6 +406,11 @@ func reward_words() -> String:
 
 
 func words() -> String:
+	if spec.get("contract") == Trade.SALVAGE_AUCTION:
+		var grade: String = ["Common", "Rare", "Rare/relic"][Trade.BIDS.find(offer.cost)]
+		return "%s %d cogs · %s" % ["Hold" if ctx.run.cogs >= offer.cost else "Need", offer.cost, grade]
+	if spec.get("contract") == Trade.OVERTIME_CONTRACT:
+		return "Double Shift · Clear in %ds" % Trade.CONTRACTS[Trade.OVERTIME_CONTRACT].time_limit_s
 	if spec.has("risk"):
 		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
@@ -400,7 +443,11 @@ func refusal_label() -> String:
 func fire() -> bool:
 	if spent:
 		return false
-	if kind == CHALLENGE_DEVICE:
+	if spec.get("contract") == Trade.SALVAGE_AUCTION:
+		last = Trade.bid_salvage_auction(ctx.run, offer.cost)
+	elif spec.get("contract") == Trade.OVERTIME_CONTRACT:
+		last = Trade.sign_overtime_contract(ctx.run)
+	elif kind == CHALLENGE_DEVICE:
 		last = stack_challenge(ctx.run, reach_point())
 	else:
 		last = take(offer, ctx.run, reach_point())
@@ -429,7 +476,17 @@ func tick(_delta: float) -> void:
 
 
 func show_prompt(targeted: bool) -> void:
-	super.show_prompt(targeted)
+	if spec.has("contract") and not spent:
+		var auction: bool = spec.contract == Trade.SALVAGE_AUCTION
+		var detail := "Scrap Auction · Tap to cycle"
+		if not auction:
+			var row: Dictionary = Trade.CONTRACTS[Trade.OVERTIME_CONTRACT]
+			detail = "+%d cogs, core & part\nLate · −%d%% HP and +1 curse" % [row.payout_cogs, roundi(row.penalty_hp_share * 100.0)]
+		prompt.detail_range = Interactables.RELEASE_REACH + 4.0
+		_prompt_anchor.global_position = reach_point() + PROMPT_LIFT
+		prompt.set_interact("res_scrap" if auction else "res_timer", words(), Glyphs.of("interact") if targeted else "", -1.0, detail)
+	else:
+		super.show_prompt(targeted)
 	if targeted and spot_owner == "kindness" and not _offered and not spent:
 		_offered = true
 		_offer_made()

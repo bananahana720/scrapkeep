@@ -9,11 +9,9 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Called Shot (src/build/called_shot.gd, docs/design/loops.md Spec 3) at the real park_dam Warden:
-# the hold turns DUNK, CHAIN, BOWL every half second and a tap calls nothing; the flag is off by
-# default and a woken Warden then opens no window; with --called-shot=on a held haul aimed at the
-# Warden calls what shows on release; a call met by its cause lifts the gate pair off the common
-# rung; a missed call burns a core and leaves the pair where the cores put it; no call changes
-# nothing. CHAIN is met through a real smash (bites, a haul and the ball's touch) and DUNK through a
+# Aiming cycles the verbs. Interact commits the shown verb. An early tap and an
+# unused window cost nothing. The explicit off option suppresses the window.
+# CHAIN is met through a real smash (bites, a haul and the ball's touch) and DUNK through a
 # real break by public calls. Evidence limit: the rule and its wiring, not a steered break; whether players vary their
 # call is the sitting's question.
 
@@ -33,7 +31,7 @@ func _run() -> void:
 
 
 func _rules() -> void:
-	_t.eq("a hold shows the verbs in turn", [CalledShot.showing(0.3), CalledShot.showing(0.5), CalledShot.showing(1.0),
+	_t.eq("aim shows the verbs in turn", [CalledShot.showing(0.3), CalledShot.showing(0.5), CalledShot.showing(1.0),
 		CalledShot.showing(1.6), CalledShot.showing(2.0)], ["", "DUNK", "CHAIN", "BOWL", "DUNK"])
 	for kind in ["call_window", "shot_called", "call_met", "call_missed"]:
 		_t.check("%s has a WORLD_ROWS row" % kind, not EventKinds.world_row(kind).is_empty())
@@ -60,12 +58,14 @@ func _game(flags: PackedStringArray):
 # Sets the ball rolling at the Warden from behind, so the chase lens looks at it (the window reads
 # the aim from the lens, ctx.aim_forward).
 func _face_warden(game) -> void:
+	game.player.tuning.set_option("called_shot", "off")
 	var w: Vector3 = game.flow.warden.global_position
 	var ball: Vector3 = game.player.ball_position()
 	var dir := Vector3(w.x - ball.x, 0.0, w.z - ball.z).normalized()
 	var spot := w - dir * 40.0
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), dir * 6.0)
 	await _sim(1.0)
+	game.player.tuning.set_option("called_shot", "on")
 
 
 func _sim(seconds: float) -> void:
@@ -73,11 +73,9 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
-# Holds haul for `seconds`, then lets go and gives the release a tick.
-func _hold(game, seconds: float) -> void:
-	game.player.source.hold = {"brake_held": true}
+func _aim_and_call(game, seconds: float) -> void:
 	await _sim(seconds)
-	game.player.source.hold = {}
+	game.player.source.press = {"mount_pressed": true}
 	await _sim(0.05)
 
 
@@ -98,9 +96,9 @@ func _smash(game, warden: Node3D, bites: int) -> void:
 
 
 func _off() -> void:
-	var game = await _game(PackedStringArray())
+	var game = await _game(PackedStringArray(["--called-shot=off"]))
 	var shot = game.build.called_shot
-	_t.eq("flag off by default", game.player.tuning.option("called_shot"), "off")
+	_t.eq("explicitly disabled", game.player.tuning.option("called_shot"), "off")
 	game.events.warden_engaged.emit(game.ctx.run.stage)
 	_t.eq("a woken Warden opens no window", shot.state, "")
 	var before: Array = shot.gate_rarities()
@@ -114,20 +112,20 @@ func _on() -> void:
 	var shot = game.build.called_shot
 	var warden: Node3D = game.flow.warden
 	_t.check("the park has its Warden", is_instance_valid(warden))
+	await _face_warden(game)
 	game.events.warden_engaged.emit(game.ctx.run.stage)
 	_t.eq("the Warden's wake opens the window", shot.state, "window")
 	_t.eq("on its drum", _facts.count("call_window"), 1)
 
-	await _face_warden(game)
-	await _hold(game, 0.3)
+	await _aim_and_call(game, 0.3)
 	_t.eq("a tap calls nothing", [shot.state, shot.called], ["window", ""])
-	await _hold(game, 1.2)
-	_t.eq("letting go calls what shows", [shot.state, shot.called], ["called", "CHAIN"])
+	await _aim_and_call(game, 0.85)
+	_t.eq("interact calls what shows", [shot.state, shot.called], ["called", "CHAIN"])
 	_t.eq("the call inks", _facts.count("shot_called"), 1)
 	_t.check("the call taps the pad through juice's row",
 		game.presentation.juice.rumble_log.any(func(r: Array): return r[0] == "shot_called"))
 	_t.eq("the stamp stands over the Warden", shot.stamp_text(), "CHAIN")
-	await _hold(game, 0.7)
+	await _aim_and_call(game, 0.7)
 	_t.eq("one call a Warden", shot.called, "CHAIN")
 
 	# Met through a real smash: CHAIN_COMBO bites on the Warden, a committed haul, and the ball's
@@ -142,10 +140,10 @@ func _on() -> void:
 
 	# Missed: a DUNK call that breaks some other way burns a core.
 	shot.clear()
-	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _face_warden(game)
-	await _hold(game, 0.6)
-	_t.eq("a short hold calls DUNK", shot.called, "DUNK")
+	game.events.warden_engaged.emit(game.ctx.run.stage)
+	await _aim_and_call(game, 0.6)
+	_t.eq("a short aim calls DUNK", shot.called, "DUNK")
 	game.ctx.run.add_core("test", Vector3.ZERO)
 	game.ctx.spawner.strike(warden, "ram", 10.0)
 	var missed: Array = shot.gate_rarities()
@@ -165,10 +163,10 @@ func _on() -> void:
 
 	# BOWL met by a flung body: a Warden takes it on its posture path, which strikes nothing.
 	shot.clear()
-	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _face_warden(game)
-	await _hold(game, 1.6)
-	_t.eq("a long hold calls BOWL", shot.called, "BOWL")
+	game.events.warden_engaged.emit(game.ctx.run.stage)
+	await _aim_and_call(game, 1.6)
+	_t.eq("a long aim calls BOWL", shot.called, "BOWL")
 	game.ctx.spawner.flail_hit(warden, 10.0, warden.global_position + Vector3(4.0, 0.0, 0.0), 1.0)
 	shot.gate_rarities()
 	_t.eq("a flung body meets BOWL", shot.verdict, "met")
@@ -186,10 +184,10 @@ func _on() -> void:
 	warden = game.flow.warden
 	var offered := []
 	game.events.reward_offered.connect(func(offers: Array): offered.append(offers.size()))
-	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _face_warden(game)
-	await _hold(game, 0.6)
-	_t.eq("a short hold calls DUNK again", shot.called, "DUNK")
+	game.events.warden_engaged.emit(game.ctx.run.stage)
+	await _aim_and_call(game, 0.6)
+	_t.eq("a short aim calls DUNK again", shot.called, "DUNK")
 	# Each frame a dunk is spent on the Warden and a slam lands with the ball's smash mark on it, as
 	# alpha_flow_run_test breaks one: only public calls, so the posture and the stage's gate decide.
 	var ticks := 0

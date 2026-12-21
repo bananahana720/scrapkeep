@@ -87,6 +87,14 @@ static func site_spec(entry: Dictionary) -> Dictionary:
 		"tell": entry.tell.duplicate(true), "footprint": Vector3(side, 8.0, side)}
 
 
+static func trade_ids(world: int) -> Array:
+	var ids := []
+	for entry in _loaded_world(world):
+		if entry.kind == "trade":
+			ids.append(entry.id)
+	return ids
+
+
 static func trade(id: String) -> Dictionary:
 	for entry in _loaded_all():
 		if entry.kind == "trade" and entry.id == id:

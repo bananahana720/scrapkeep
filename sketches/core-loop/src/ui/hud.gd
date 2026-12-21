@@ -214,7 +214,7 @@ var _glance_toast_left := 0.0
 var _glyph_device := ""
 var _glyph_consumable := ""
 var _glyph_fire := ""
-var _glyph_haul := ""
+var _glyph_interact := ""
 var _corner_chip: Control
 var _lower: Control
 var _restart: Control
@@ -777,22 +777,22 @@ func lore_pulse_visible() -> bool:
 func _sync_glyphs() -> void:
 	var cons_key := Glyphs.consumable()
 	var fire_key := Glyphs.of("fire")
-	var haul_key := Glyphs.of("haul")
-	if Glyphs.device == _glyph_device and cons_key == _glyph_consumable and fire_key == _glyph_fire and haul_key == _glyph_haul:
+	var interact_key := Glyphs.of("interact")
+	if Glyphs.device == _glyph_device and cons_key == _glyph_consumable and fire_key == _glyph_fire and interact_key == _glyph_interact:
 		return
 	_glyph_device = Glyphs.device
 	_glyph_consumable = cons_key
 	_glyph_fire = fire_key
-	_glyph_haul = haul_key
+	_glyph_interact = interact_key
 	if _lore_cap != null:
 		var note_key := Glyphs.notes()
 		if _lore_cap.key != note_key:
 			_lore_cap.key = note_key
 			_lore_cap.custom_minimum_size = Keycap.size_of(note_key, _lore_cap.height)
 			_lore_cap.queue_redraw()
-	if _called_shot_cap != null and _called_shot_cap.key != haul_key:
-		_called_shot_cap.key = haul_key
-		_called_shot_cap.custom_minimum_size = Keycap.size_of(haul_key, _called_shot_cap.height)
+	if _called_shot_cap != null and _called_shot_cap.key != interact_key:
+		_called_shot_cap.key = interact_key
+		_called_shot_cap.custom_minimum_size = Keycap.size_of(interact_key, _called_shot_cap.height)
 		_called_shot_cap.queue_redraw()
 	if consumable_slot != null and consumable_slot.visible:
 		consumable_slot.queue_redraw()
@@ -2222,10 +2222,10 @@ func _build_called_shot_cue() -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", UiTokens.GAP_S)
 	badge.add_child(line)
-	_called_shot_cap = KeycapView.new(Glyphs.of("haul"), Palette.SAND, 24.0)
+	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.SAND, 24.0)
 	line.add_child(_called_shot_cap)
 	var label := _label(UiTokens.BODY)
-	label.text = "Hold to call shot"
+	label.text = "Press to call shot"
 	label.add_theme_color_override("font_color", Palette.SAND)
 	line.add_child(label)
 
