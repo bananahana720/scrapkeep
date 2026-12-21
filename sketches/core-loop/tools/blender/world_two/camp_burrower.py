@@ -246,7 +246,7 @@ def build_whole():
         am = (a0 + a1) * 0.5
         seg_w = 2.68 * math.sin((a1 - a0) * 0.5) + 0.06
         pt = _axis_pt(2.05, math.cos(am) * 1.30, math.sin(am) * 1.30)
-        cbox(p3, "steel", (seg_w, 0.13, 1.35), pt, w2.C_RUST if i % 2 == 0 else w2.C_IRON_DK, ch=0.018, rot=(TILT_X, 0.0, am - math.pi * 0.5))
+        cbox(p3, "steel", (seg_w, 0.13, 1.35), pt, w2.C_RUST if i % 2 == 0 else w2.C_IRON_DK, ch=0.018, rot=(TILT_X, am - math.pi * 0.5, 0.0))
     # Cap-lamp yellow handrail along the engine-house deck front edge
     for sx in (-1.95, 1.95):
         rod_g(p3, "steel", (sx, 4.86, -1.26), (sx, 5.65, -1.26), 0.055, segs=6, color=w2.C_SAFETY_YELLOW)
@@ -273,7 +273,7 @@ def build_whole():
     p5 = Part("Part_5")
     for sx in (-1.0, 1.0):
         # Flared cheek plates flanking the discharge flap at low front end (+Z)
-        cbox(p5, "steel", (0.16, 1.42, 1.18), (sx * 1.24, 1.38, 2.68), w2.C_IRON, ch=0.025, rot=(0.0, sx * math.radians(-10.0), 0.0))
+        cbox(p5, "steel", (0.16, 1.42, 1.18), (sx * 1.24, 1.38, 2.68), w2.C_IRON, ch=0.025, rot=(0.0, 0.0, sx * math.radians(-10.0)))
         w2.hex_bolt(p5, "steel", (sx * 1.32, 1.72, 2.82), (sx, 0.0, 0.0), r=0.048, h=0.032)
         w2.hex_bolt(p5, "steel", (sx * 1.32, 1.08, 2.82), (sx, 0.0, 0.0), r=0.048, h=0.032)
     # Top lintel beam above discharge flap with hinge knuckles
@@ -357,7 +357,7 @@ def build_remains():
         # Tapered curb rail rising smoothly along slope
         mid_z = (z_lo + z_hi) * 0.5
         mid_y = (y_lo + y_hi) * 0.5 + 0.16
-        cbox(steel, "steel", (0.28, 0.34, deck_len * 0.94), (sx * 1.86, mid_y, mid_z), w2.C_RUST, ch=0.025, rot=(-ramp_ang, 0.0, 0.0))
+        cbox(steel, "steel", (0.28, 0.34, deck_len * 0.94), (sx * 1.86, mid_y, mid_z), w2.C_RUST, ch=0.025, rot=(ramp_ang, 0.0, 0.0))
 
     # Snapped screw lying completely clear on the +X side (x = 2.85..3.55, never on the slope!)
     _add_helical_screw(steel, "steel", (2.95, 0.78, 0.15), (0.18, 0.03, -0.98),
