@@ -252,8 +252,10 @@ static func hook(ctx_ref) -> void:
 	node.ctx = ctx_ref
 	ctx_ref.root.add_child(node)
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
-	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state == ctx_ref.flow.TITLE:
+	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
+		if not _firsts_done:
+			node._first_queue = firsts()
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -985,33 +987,32 @@ func _process(_delta: float) -> void:
 	if _switched_off():
 		return
 	var live: bool = not AppShell.headless() and not SimClock.ticks
-	var entering := _pending_stage > 0
-	if entering:
+	if _pending_stage > 0:
 		_queue_stage(_pending_stage)
 		_pending_stage = 0
-	elif live:
+	if live:
 		_prefetch_paths()
 	for path: String in _loading.duplicate():
 		var status := ResourceLoader.load_threaded_get_status(path)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not entering:
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
-		if status in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_IN_PROGRESS]:
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_held[path] = ResourceLoader.load_threaded_get(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())
-	if not entering and not _shown.is_empty():
+	if not _shown.is_empty():
 		return
 	if is_warmed():
 		set_process(false)
 		return
-	if not entering and live and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
+	if live and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
 		return
 
-	# Menu idle takes one step at a time. Stage entry submits everything still
-	# owed in the first draw, including a direct start with no briefing.
+	# Stage entry shares the idle budget. Each visible holder can schedule
+	# many driver pipelines, even when constructing it took only microseconds.
 	var step_t0 := Time.get_ticks_usec()
-	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
+	if not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
 			var item = _queue.pop_front()
@@ -1023,6 +1024,8 @@ func _process(_delta: float) -> void:
 				if live and ctx.spawner is Combat:
 					ctx.spawner.cache_enemy_dressing(kind_of(item), holder.get_child(0))
 		elif not _first_queue.is_empty():
+			if _first_queue[0] == "hero_chunks" and _loading.has(HeroAssets.CHUNKS_PATH):
+				return
 			holder = first_view(_first_queue.pop_front(), self)
 			_firsts_done = _first_queue.is_empty()
 		else:
@@ -1034,8 +1037,6 @@ func _process(_delta: float) -> void:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())
-		if not entering:
-			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
 	if is_warmed():

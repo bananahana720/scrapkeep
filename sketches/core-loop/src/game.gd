@@ -1830,7 +1830,7 @@ func pick_pilot(index: int) -> void:
 		_launch_whoosh()
 		var title_stage = presentation.get("title_stage") if presentation != null else null
 		if title_stage != null and index >= 0 and index < flow.classes.size():
-			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn)
+			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn, _first_ground_ready)
 
 
 func gate_pilot() -> Resource:
@@ -1862,7 +1862,7 @@ func launch_from_gate() -> void:
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate, _dam_drawn)
+		flow.launch_from_title(def), _fire_gate, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -1880,6 +1880,11 @@ func _launch_whoosh() -> void:
 	var sound = audio()
 	if sound != null:
 		sound.play("launched")
+
+
+func _first_ground_ready() -> bool:
+	var ground = ctx.terrain.park_ground(1)
+	return ground == null or not ground.can_process() or ctx.terrain.is_ready(1)
 
 
 func _dam_drawn() -> bool:

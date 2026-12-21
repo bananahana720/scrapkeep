@@ -88,8 +88,8 @@ func busy() -> bool:
 	return phase != IDLE
 
 
-func play(on_cover: Callable, wind := Callable(), ready_check := Callable()) -> bool:
-	return _begin(on_cover, wind, ready_check, Callable(), 0.0 if HighdraftFx.preferred else WIND_S, false)
+func play(on_cover: Callable, wind := Callable(), ready_check := Callable(), cover_gate := Callable()) -> bool:
+	return _begin(on_cover, wind, ready_check, cover_gate, 0.0 if HighdraftFx.preferred else WIND_S, false)
 
 
 func play_over_flight(on_cover: Callable, cover_gate: Callable, ready_check := Callable(), flight_s := 0.0, taken_part := "") -> bool:

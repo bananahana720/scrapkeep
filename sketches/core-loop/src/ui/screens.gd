@@ -88,6 +88,7 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _dawn_backdrop: Control
+var _dawn_sparks: Wordmark.Sparks
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -322,6 +323,8 @@ func _build_dawn_backdrop() -> void:
 		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(pilot)
+	_dawn_sparks = Wordmark.Sparks.new()
+	_dawn_backdrop.add_child(_dawn_sparks)
 
 
 func _build_play_status() -> void:
@@ -2164,6 +2167,10 @@ func _step_title(delta: float) -> void:
 	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, reduced)
+	if _dawn_backdrop.visible:
+		_dawn_sparks.visible = not reduced
+		if not reduced:
+			_dawn_sparks.advance(delta)
 	if _title_more.visible and reduced:
 		_set_compact_title(false)
 		_layout_backdrop()
