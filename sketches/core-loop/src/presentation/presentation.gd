@@ -32,6 +32,10 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const SiteBeats := preload("res://src/world/events/site_beats.gd")
+const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
 var ctx
@@ -85,6 +89,14 @@ func setup(ctx_ref, staged := false) -> void:
 	vfx = Vfx.new()
 	add_child(vfx)
 	vfx.setup(ctx)
+	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
+	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
+	CampSurfaces.prewarm(1)
+	if ctx.events != null and ctx.events.has_signal("stage_entered"):
+		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
+			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
+			CampSurfaces.prewarm(w))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)

@@ -206,7 +206,7 @@ func _plated(look: String) -> void:
 					if view.name in [&"Gyro", &"GyroInner"]:
 						rings += 1
 						t.check("%s: %s's %s and its outline clear the pilot" % [look, pilot, view.name],
-							_clear_ring(mat) and _inked(mat) and _clear_ring(mat.next_pass))
+							_clear_ring(mat) and _inked(mat) and mat.next_pass.get_shader_parameter("tube") == BallLooks.PLATING_RADIUS)
 					elif _number(mat, "keep_within") < 0.9:
 						t.check("%s: %s's cockpit is never cut" % [look, pilot], false, "keep_within %s" % mat.get_shader_parameter("keep_within"))
 		t.check("%s: both of %s's gimbal rings take the window" % [look, pilot], rings >= 2, str(rings))
@@ -558,7 +558,7 @@ func _kept() -> void:
 	var line := bands.next_pass as ShaderMaterial
 	t.check("kept: the bands keep the pilot's cutaway line, gated as the bands gate their satchels", _inked(bands)
 		and line.get_shader_parameter("centre_local") == fitted.next_pass.get_shader_parameter("centre_local")
-		and line.shader.code.contains("keep_within") and line.shader.code.contains("heft_class"))
+		and line.shader.code.contains("uniform float window") and line.shader.code.contains("heft_class"))
 	var lit := mortar.get_active_material(fuse) as ShaderMaterial
 	t.check("kept: the fuse is behind the window", _is_window(lit) and BallLooks.unwindowed(lit) == painter.kest_fuse_material(false)
 		and lit.shader.code.contains("fuse_glow"))

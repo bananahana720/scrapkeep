@@ -64,7 +64,7 @@ func _ready() -> void:
 
 func fire(at: Vector3, direction: Vector3, power: float, tint: Color, governed: Vector3, finish := {}, brief := false) -> void:
 	# A small proc can spend an idle slot but never cuts a heavy spray short.
-	if brief:
+	if brief or finish.get("idle_only", false):
 		var available := -1
 		for i in POOL:
 			var slot := (_next + i) % POOL

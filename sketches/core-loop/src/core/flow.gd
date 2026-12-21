@@ -946,7 +946,7 @@ func _place_beacon() -> void:
 		var park_map := load(PARK_MAP_PATH) as Script
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
-	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius)
+	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false

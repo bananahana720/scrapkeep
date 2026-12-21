@@ -58,6 +58,7 @@ func _proc(spray: ImpactSpray, slots: Array, hz: int) -> void:
 	spray.fire(Vector3.UP, Vector3.FORWARD, 0.8, frost.color, Vector3.ONE, frost, true)
 	spray.fire(Vector3.RIGHT, Vector3.FORWARD, 1.0, Color.WHITE, Vector3.ONE)
 	spray.fire(Vector3.DOWN, Vector3.FORWARD, 0.8, frost.color, Vector3.ONE, frost, true)
+	spray.fire(Vector3.DOWN, Vector3.FORWARD, 1.0, Color.WHITE, Vector3.ONE, {"idle_only": true})
 	_t.check("a chain cannot evict a heavy impact at %d Hz" % hz, slots[0].global_position == Vector3.LEFT
 		and slots[1].get_instance_shader_parameter("form") == ImpactLook.Form.ICE and slots[2].global_position == Vector3.RIGHT)
 	for i in ceili(0.22 * hz):

@@ -75,7 +75,7 @@ def seam_line(part, a, b, out, width=0.06):
     """A straight lit seam on a surface whose outward normal is out."""
     a, b, out = Vector(a), Vector(b), Vector(out).normalized()
     part.beam("rubber", a, b, width * 2, 0.06, roll=0.0)
-    part.beam("ancient_light", a + out * 0.03, b + out * 0.03, width, 0.04)
+    part.beam("ancient_light", a + out * 0.015, b + out * 0.015, width, 0.04)
 
 
 def housing():
@@ -102,7 +102,7 @@ def tower():
           0.78, 0, math.tau, 20, ENAMEL, center=c, caps=False)
     sweep(p, "ancient_enamel", [(-0.7, 4.9), (-0.12, 4.9), (-0.12, TOWER_TOP - 0.25), (-0.3, TOWER_TOP),
                                 (-0.7, TOWER_TOP)], 0.78, 0, math.tau, 20, ENAMEL, center=c, caps=False)
-    seam_ring(p, 0.72, 4.82, 20, width=0.05)
+    seam_ring(p, 0.72, 4.82, 20, width=0.10)
     p.cyl("ancient_enamel", 0.48, 0.48, 0.02, 20, loc=(HINGE_X, 0, TOWER_TOP), color=ENAMEL)
     for k in range(4):
         a = k * math.tau / 4 + math.pi / 4
@@ -146,7 +146,7 @@ def jaw(side):
     for z in knuckles:
         sweep(p, "ancient_enamel", [(-0.02, z), (0.34, z), (0.34, z + 0.9), (-0.02, z + 0.9)], 0.8,
               0, math.tau, 16, ENAMEL, center=(HINGE_X, 0.0), caps=False)
-    seam_ring(p, 1.16, knuckles[0] + 0.45, 16, width=0.04)
+    seam_ring(p, 1.14, knuckles[0] + 0.45, 16, width=0.04)
     return p
 
 
@@ -380,21 +380,28 @@ def main():
     rng = random.Random("scrapkeep-warden")
     base = common.empty("WardenClampBase")
     h = housing()
+    bmesh.ops.recalc_face_normals(h.bm, faces=h.bm.faces[:])
     dust(h)
     h.to_object((0, 0, 0), base)
     t = tower()
+    bmesh.ops.recalc_face_normals(t.bm, faces=t.bm.faces[:])
     dust(t)
     tower_obj = t.to_object((HINGE_X, 0, 0), base)
     common.empty("KitMount", (HINGE_X, 0, TOWER_TOP), tower_obj)
     for side in (1, -1):
         j = jaw(side)
+        bmesh.ops.recalc_face_normals(j.bm, faces=j.bm.faces[:])
         dust(j)
         jaw_obj = j.to_object((HINGE_X, 0, 0), base)
         for half in (1, -1):
             index = (0 if side > 0 else 1) + (0 if half > 0 else 2)
-            segment = segment_shoulder(side, half, "ArmourSegment%d" % index).to_object((HINGE_X, 0, 0), jaw_obj)
+            seg_p = segment_shoulder(side, half, "ArmourSegment%d" % index)
+            bmesh.ops.recalc_face_normals(seg_p.bm, faces=seg_p.bm.faces[:])
+            segment = seg_p.to_object((HINGE_X, 0, 0), jaw_obj)
             segment.location = (0, 0, 0)
-        inner = shoulder_inner(side).to_object((HINGE_X, 0, 0), jaw_obj)
+        in_p = shoulder_inner(side)
+        bmesh.ops.recalc_face_normals(in_p.bm, faces=in_p.bm.faces[:])
+        inner = in_p.to_object((HINGE_X, 0, 0), jaw_obj)
         inner.location = (0, 0, 0)
     core_assembly(base)
     rows = [("base", common.tri_total(base), BASE_TRIS)]
