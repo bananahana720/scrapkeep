@@ -5,9 +5,11 @@ export function coldLaunch(output, control, change) {
   // The control marker rounds down to whole milliseconds. Log order distinguishes
   // the last loading draw from the first playable one in that same millisecond.
   const coldFrames = [
-    ...output.slice(start).matchAll(
-      /LIVE_FRAME t=(\d+) gap=(\d+) draw=\d+ canvas=(\d+) mesh=(\d+) surface=(\d+) on_demand=(\d+) background=(\d+) build_us=(\d+)/g,
-    ),
+    ...output
+      .slice(start)
+      .matchAll(
+        /LIVE_FRAME t=(\d+) gap=(\d+) draw=\d+ canvas=(\d+) mesh=(\d+) surface=(\d+) on_demand=(\d+) background=(\d+) build_us=(\d+)/g,
+      ),
   ]
     .map((m) => ({
       end: +m[1] / 1000,
