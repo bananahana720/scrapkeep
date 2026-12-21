@@ -20,6 +20,7 @@ const RAM_MIN_PER_CRUISE := 0.85
 const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
+const DROP_GAP_M := 0.35
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 
@@ -132,6 +133,9 @@ class Piece extends RefCounted:
 	var order := 0
 	var intact := true
 	var refused_at := -1000.0
+	var bar_mps := 0.0
+	var drops := false
+	var tint := ""
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
 	var mesh: MeshInstance3D = null
@@ -399,6 +403,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	_have_prev = true
 	if _pieces.is_empty():
 		return
+	_drop_through(ball_pos, velocity, heft_class, dt)
 	var flat_v := Vector3(velocity.x, 0.0, velocity.z)
 	var flat := flat_v.length()
 	if flat < 0.01:
@@ -415,7 +420,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var dist: float = seen["dist"]
 		if dist > reach or heading.dot(dir) < HEADING_COS:
 			continue
-		if effective_heft >= p.tier and flat >= _bar(p.tier):
+		if effective_heft >= p.tier and flat >= _bar(p):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
 		elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
 			_refuse(p, seen["at"], heading)
@@ -548,8 +553,23 @@ func _live_cruise() -> float:
 	return _cruise
 
 
-func _bar(tier: int) -> float:
-	return WALL_SPEED if tier <= 1 else _live_cruise() * RAM_MIN_PER_CRUISE
+# A `drops` piece is a floor that gives way: it breaks as soon as a ball comes down on it, at any speed.
+func _drop_through(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> void:
+	var fall := maxf(0.0, -velocity.y) * dt * 2.0 + DROP_GAP_M
+	for p in _near(ball_pos, ball_pos, BALL_RADIUS + fall):
+		if not p.drops or not p.intact:
+			continue
+		var local := p.basis.inverse() * (ball_pos - p.centre)
+		var gap := local.y - p.half.y - BALL_RADIUS
+		if gap >= -BALL_RADIUS and gap <= fall and absf(local.x) <= p.half.x and absf(local.z) <= p.half.z:
+			_shatter(p, _closest(p, ball_pos), Vector3.DOWN, velocity.length(), false, "", heft)
+
+
+# A row's `bar_mps` is the speed that breaks it, in place of its tier's.
+func _bar(p: Piece) -> float:
+	if p.bar_mps > 0.0:
+		return p.bar_mps
+	return WALL_SPEED if p.tier <= 1 else _live_cruise() * RAM_MIN_PER_CRUISE
 
 
 func _is_high_energy(speed: float, heft: int) -> bool:
@@ -768,6 +788,9 @@ func _register(row: Dictionary) -> Piece:
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
 	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.order = _order.size()
+	p.bar_mps = float(row.get("bar_mps", 0.0))
+	p.drops = bool(row.get("drops", false))
+	p.tint = String(row.get("tint", ""))
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -851,11 +874,11 @@ func _make_mesh(p: Piece) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
 		var size := p.half * 2.0
-		var key := "%d:%.3f:%.3f:%.3f" % [p.tier, size.x, size.y, size.z]
+		var key := "%d:%.3f:%.3f:%.3f:%s" % [p.tier, size.x, size.y, size.z, p.tint]
 		if not _piece_meshes.has(key):
-			_piece_meshes[key] = Kit.piece_mesh(p.tier, size)
+			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.greybox_mesh(size, Color(p.tint))
 		node.mesh = _piece_meshes[key]
-		node.material_override = _material
+		node.material_override = _material if p.tint == "" else null
 		node.transform = Transform3D(p.basis, p.centre)
 		if maxf(size.x, maxf(size.y, size.z)) < BIG_EXTENT_M:
 			node.visibility_range_end = VIEW_END_M

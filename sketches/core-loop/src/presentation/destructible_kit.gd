@@ -119,6 +119,44 @@ static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 	return mesh
 
 
+# A plain box in one colour with a raised cross on its broad faces: a breakable part whose model is not in yet.
+static func greybox_mesh(size: Vector3, tint: Color) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := BoxMesh.new()
+	box.size = size
+	tool.append_from(box, 0, Transform3D.IDENTITY)
+	var mesh := tool.commit()
+	mesh.surface_set_material(0, _greybox_material(tint))
+	var thin := size.min_axis_index()
+	var normal := Vector3.ZERO
+	normal[thin] = 1.0
+	var u := Vector3.ZERO
+	var v := Vector3.ZERO
+	u[(thin + 1) % 3] = size[(thin + 1) % 3]
+	v[(thin + 2) % 3] = size[(thin + 2) % 3]
+	var bars := SurfaceTool.new()
+	bars.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [1.0, -1.0]:
+		var along := u + v * side
+		var bar := BoxMesh.new()
+		bar.size = Vector3(along.length() * 0.8, minf(0.35, along.length() * 0.06), size[thin] + 0.12)
+		var x := along.normalized()
+		bars.append_from(bar, 0, Transform3D(Basis(x, normal.cross(x), normal), Vector3.ZERO))
+	bars.commit(mesh)
+	mesh.surface_set_material(1, _greybox_material(Color(tint.darkened(0.6), 1.0)))
+	return mesh
+
+
+static func _greybox_material(tint: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.9
+	if tint.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mat
+
+
 static func _slab_y(i: int, height: float, slab_h: float, gap: float) -> float:
 	return -height * 0.5 + slab_h * 0.5 + float(i) * (slab_h + gap)
 
