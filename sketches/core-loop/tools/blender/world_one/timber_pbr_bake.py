@@ -53,16 +53,16 @@ def bake_timber(u, v):
     weather = pb.tile_fbm(u, v, 10, 2, 4, 3391)
     silver_mask = pb.smoothstep(0.46, 0.80, weather * 0.72 + g_med * 0.28) * 0.52
 
-    # Fine vertical seasoning checks / cracks tapering out from staggered plank ends
+    # Fine vertical seasoning checks / cracks tapering along grain (NO hard horizontal butt cuts!)
     butt_v = np.mod(v + p_rand * 0.73, 1.0)
-    end_zone = np.maximum(1.0 - pb.smoothstep(0.0, 0.20, butt_v), pb.smoothstep(0.82, 1.0, butt_v))
+    end_zone = np.maximum(1.0 - pb.smoothstep(0.0, 0.24, butt_v), pb.smoothstep(0.76, 1.0, butt_v))
     check_n = pb.tile_fbm(u, v, 96, 4, 3, 3449)
-    checks = pb.smoothstep(0.70, 0.82, check_n) * end_zone * seam
-    # Subtle faint horizontal end-check crease (no thick dark bar!)
-    butt_d = np.minimum(butt_v, 1.0 - butt_v)
-    butt_seam = pb.smoothstep(0.001, 0.0045, butt_d)
+    checks = pb.smoothstep(0.66, 0.80, check_n) * end_zone * seam
+    # Extra long faint dry split fissures along the vertical fibers (organic, never repeating horizontal bars)
+    fissure_n = pb.tile_fbm(u, v, 128, 3, 3, 3499)
+    fissures = pb.smoothstep(0.78, 0.90, fissure_n) * seam * 0.55
 
-    # Two asymmetric small weathered iron bolt holes with soft downward rust weeping along fibers
+    # Two asymmetric small weathered iron bolt holes with visible downward rust weeping along fibers
     bolt_hole = np.zeros_like(u, dtype=np.float32)
     rust_weep = np.zeros_like(u, dtype=np.float32)
     drip_n = pb.tile_fbm(u, v, 48, 4, 3, 3541)
@@ -71,41 +71,40 @@ def bake_timber(u, v):
         dy_raw = by - v
         dy = np.mod(dy_raw + 0.5, 1.0) - 0.5
         dd = np.sqrt(dx * dx + dy * dy)
-        bolt_hole = np.maximum(bolt_hole, 1.0 - pb.smoothstep(0.006, 0.011, dd))
-        below = pb.smoothstep(0.0, 0.015, dy_raw) * (1.0 - pb.smoothstep(0.025, 0.26, dy_raw))
-        below_w = np.where(dy_raw < -0.5, pb.smoothstep(0.0, 0.015, dy_raw + 1.0) * (1.0 - pb.smoothstep(0.025, 0.26, dy_raw + 1.0)), 0.0)
+        bolt_hole = np.maximum(bolt_hole, 1.0 - pb.smoothstep(0.008, 0.015, dd))
+        below = pb.smoothstep(0.0, 0.012, dy_raw) * (1.0 - pb.smoothstep(0.03, 0.32, dy_raw))
+        below_w = np.where(dy_raw < -0.5, pb.smoothstep(0.0, 0.012, dy_raw + 1.0) * (1.0 - pb.smoothstep(0.03, 0.32, dy_raw + 1.0)), 0.0)
         tail = np.maximum(below, below_w)
-        side_f = 1.0 - pb.smoothstep(0.003, 0.022, dx)
-        rust_weep = np.maximum(rust_weep, tail * side_f * (0.40 + 0.60 * drip_n))
+        side_f = 1.0 - pb.smoothstep(0.004, 0.030, dx)
+        rust_weep = np.maximum(rust_weep, tail * side_f * (0.45 + 0.55 * drip_n))
 
-    # Sunlit aged square-sawn redwood palette (bright mid-tone so vertex colors & shader tint cleanly)
-    c_rw_dark = np.array([0.42, 0.27, 0.19], dtype=np.float32)
-    c_rw_warm = np.array([0.62, 0.43, 0.31], dtype=np.float32)
-    c_silver = np.array([0.62, 0.60, 0.56], dtype=np.float32)
-    c_rust = np.array([0.52, 0.25, 0.14], dtype=np.float32)
-    c_iron = np.array([0.22, 0.20, 0.19], dtype=np.float32)
+    # Old weathered square-sawn redwood palette (muted russet-brown + silvered grain, never fresh orange cedar)
+    c_rw_dark = np.array([0.28, 0.21, 0.17], dtype=np.float32)
+    c_rw_warm = np.array([0.46, 0.36, 0.29], dtype=np.float32)
+    c_silver = np.array([0.56, 0.55, 0.52], dtype=np.float32)
+    c_rust = np.array([0.46, 0.21, 0.12], dtype=np.float32)
+    c_iron = np.array([0.18, 0.17, 0.16], dtype=np.float32)
 
     wood = c_rw_dark[None, None, :] * (1.0 - grain[..., None]) + c_rw_warm[None, None, :] * grain[..., None]
-    wood *= (0.90 + 0.18 * p_rand2[..., None] - pore[..., None] * 0.16)
+    wood *= (0.88 + 0.22 * p_rand2[..., None] - pore[..., None] * 0.20)
     wood = wood * (1.0 - silver_mask[..., None]) + c_silver[None, None, :] * silver_mask[..., None]
 
-    # Subtle plank & end seams + dark seasoning checks
-    wood *= (0.58 + 0.42 * seam[..., None])
-    wood *= (0.74 + 0.26 * butt_seam[..., None])
-    wood *= (1.0 - checks[..., None] * 0.68)
+    # Subtle vertical plank seams + dark seasoning checks/fissures
+    wood *= (0.62 + 0.38 * seam[..., None])
+    wood *= (1.0 - np.clip(checks + fissures, 0.0, 1.0)[..., None] * 0.72)
 
     # Rust weeping & iron bolt hole
-    wood = wood * (1.0 - rust_weep[..., None] * 0.72) + c_rust[None, None, :] * (rust_weep[..., None] * 0.72)
+    wood = wood * (1.0 - rust_weep[..., None] * 0.80) + c_rust[None, None, :] * (rust_weep[..., None] * 0.80)
     wood = wood * (1.0 - bolt_hole[..., None]) + c_iron[None, None, :] * bolt_hole[..., None]
 
     height = (
-        0.26 * grain
-        + 0.12 * g_splint
-        - pore * 0.22
-        - (1.0 - seam) * 0.55
-        - (1.0 - butt_seam) * 0.28
-        - checks * 0.62
-        - bolt_hole * 0.32
+        0.28 * grain
+        + 0.14 * g_splint
+        - pore * 0.24
+        - (1.0 - seam) * 0.50
+        - checks * 0.65
+        - fissures * 0.35
+        - bolt_hole * 0.42
     )
     normal = pb.height_to_normal(height, strength=4.5)
     rough = 0.76 + 0.16 * (1.0 - grain) + 0.08 * silver_mask + 0.08 * checks - 0.32 * bolt_hole
