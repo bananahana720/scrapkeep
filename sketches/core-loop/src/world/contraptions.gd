@@ -2319,7 +2319,7 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 	var yanked: bool = bite_body != null and bool(kit.hooked) and kit.anchor_body == bite_body \
 		and (bool(kit.winching) or flat >= WALL_SPEED * 0.75)
 	if not yanked:
-		if not kit.sprinting and not (w["spec"].get("break_at_cruise", false) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
+		if not kit.sprinting and not (w["spec"].get("break_at_cruise", true) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
 			return
 		var along: Vector3 = body.global_basis.z
 		var rel := ball - centre
