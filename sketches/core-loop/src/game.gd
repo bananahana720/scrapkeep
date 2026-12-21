@@ -1955,14 +1955,21 @@ func _dam_drawn() -> bool:
 				if not builder.can_process():
 					builder.prepare_frame()
 				return false
-		var rows: Node = ctx.terrain.park_rows(run.stage)
-		if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
-			if not rows.can_process():
-				rows.prepare_frame()
+		var root: Node3D = ctx.terrain.geometry_root(run.stage)
+		for rows in [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]:
+			if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
+				if not rows.can_process():
+					rows.prepare_frame()
+				return false
+		var scenery: Script = _hooked_scenery.get(Worlds.scenery_of(ctx.stages.world_of(run.stage)))
+		if scenery != null and scenery.has_method("prepare_park_frame") and not scenery.call("prepare_park_frame", root):
 			return false
 		var warm := get_node_or_null("BakeWarm")
 		if warm != null and not warm.is_warmed():
 			return false
+		var effects := get_node_or_null("WorldFx")
+		if effects != null:
+			effects.prepare_view()
 	return ctx.terrain.is_ready(run.stage)
 
 

@@ -82,6 +82,8 @@ func _run() -> void:
 	_take.advance(STEP)
 	_t.check("a quiet gap cannot release pending assets", _take.covering() and paused)
 	ready[0] = true
+	_take.advance(STEP)
+	_t.check("earlier quiet draws do not count toward the finished view", _take.covering() and paused)
 	_take.observe_draw(2, 1000)
 	_take.advance(STEP)
 	_t.check("a late surface restarts the quiet count", _take.covering())

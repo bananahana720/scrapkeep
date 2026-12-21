@@ -150,12 +150,10 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	return true
 
 
-# These counters are cumulative. Specialization happens in the background
-# and doesn't block a frame, so it must not hold the player on the cover.
+# A new 2D card can compile even on a fully warm park. Watch the cumulative
+# 3D surface and draw counters, excluding background specializations.
 static func _compiled() -> int:
-	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS) \
-		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH) \
-		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) \
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) \
 		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
 
 
@@ -250,8 +248,11 @@ func advance(delta: float) -> void:
 		HOLD:
 			_set_progress(1.0)
 			var drawn: bool = not _ready_check.is_valid() or bool(_ready_check.call())
-			if settling and (not drawn or _quiet < QUIET_DRAWS):
-				return
+			if settling:
+				if not drawn:
+					_quiet = 0
+				if _quiet < QUIET_DRAWS:
+					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
 				_stop_monitoring()
 				_next(REVEAL)

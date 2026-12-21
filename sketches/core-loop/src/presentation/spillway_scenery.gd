@@ -916,6 +916,9 @@ class ParkBuild extends Node:
 	var skip_frame := -1
 
 	func _process(_delta: float) -> void:
+		prepare_frame()
+
+	func prepare_frame() -> void:
 		if skip_frame == Engine.get_process_frames():
 			return
 		skip_frame = -1
@@ -945,6 +948,18 @@ static func is_park_built(stage_root: Node3D) -> bool:
 		return true
 	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
 	return ahead == null or ahead.is_queued_for_deletion()
+
+
+static func prepare_park_frame(stage_root: Node3D) -> bool:
+	if not is_park_built(stage_root):
+		var builder := stage_root.get_node("SpillwayScenery/ParkBuild")
+		if not builder.can_process():
+			builder.prepare_frame()
+		return false
+	var fx := stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
+	if fx != null and fx.is_processing():
+		fx.prepare_landmark()
+	return true
 
 
 static func finish_park(stage_root: Node3D) -> void:
