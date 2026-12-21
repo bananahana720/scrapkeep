@@ -13613,7 +13613,6 @@
       },
       "sky": "clear",
       "sound": "high_wind_bed",
-      "music_layer": "",
       "event_odds": {},
       "handling": "none"
     },
@@ -13633,7 +13632,6 @@
       },
       "sky": "clear",
       "sound": "cloud_hush_bed",
-      "music_layer": "layer_cloud_pad",
       "event_odds": {
         "mooring_dropship": 2.0
       },

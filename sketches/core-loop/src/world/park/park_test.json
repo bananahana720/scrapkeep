@@ -76,8 +76,8 @@
   {"id": "pool_barge", "kind": "barge", "site": "pool", "recipe": "barge", "a": [-30, 1, 430], "b": [30, 1, 470], "size": [14, 1.2, 14], "travel": 9.0, "dwell": 3.0, "offset": 0.0}
  ],
  "weather_rows": [
-  {"id": "test_clear", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "music_layer": "", "event_odds": {}, "handling": "none"},
-  {"id": "test_monsoon", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "music_layer": "monsoon_pad", "event_odds": {"pool_flood": 1.5, "canal_lightning": 3.0}, "handling": "none"}
+  {"id": "test_clear", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"},
+  {"id": "test_monsoon", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "event_odds": {"pool_flood": 1.5, "canal_lightning": 3.0}, "handling": "none"}
  ],
  "activity_rows": [
   {"id": "wash_camp", "activity": "enemy_camp", "site": "run_wash", "at": [-150, -300], "pack": ["chaser", "chaser", "chaser"], "pay": {"named": "hot_rivets"}},

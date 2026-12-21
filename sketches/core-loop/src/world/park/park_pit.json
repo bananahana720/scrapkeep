@@ -234,8 +234,8 @@
   {"id": "hoist_overlook_zip", "kind": "cable", "site": "hoist_house", "recipe": "gauge", "finish": "bore", "from": [-175.0, -85.3, 255.0], "to": [-55.0, -97.0, 235.0], "radius": 6.0, "floor": 24.0}
  ],
  "weather_rows": [
-  {"id": "noon_shimmer", "kind": "heat_shimmer", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.00065, "color": "#e8d7b0"}, "sky": "clear", "sound": "heat_tick", "music_layer": "shimmer_pad", "event_odds": {}, "handling": "none"},
-  {"id": "dust_devils", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 6.0, "live_s": 30.0, "gap_s": 90.0, "fog": {"density": 0.006, "color": "#c9a36b"}, "sky": "dust", "sound": "dust_hiss", "music_layer": "dust_grit", "event_odds": {"bench3_drill_barge": 1.5}, "handling": "none"}
+  {"id": "noon_shimmer", "kind": "heat_shimmer", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.00065, "color": "#e8d7b0"}, "sky": "clear", "sound": "heat_tick", "event_odds": {}, "handling": "none"},
+  {"id": "dust_devils", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 6.0, "live_s": 30.0, "gap_s": 90.0, "fog": {"density": 0.006, "color": "#c9a36b"}, "sky": "dust", "sound": "dust_hiss", "event_odds": {"bench3_drill_barge": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
   {"id": "cache_lip", "activity": "cracked_cache", "site": "spoil_heap_14", "at": [296, -320], "pack": [], "pay": {"rarities": ["rare"]}},

@@ -235,17 +235,21 @@ var lane_hums := {}
 var _ui: AudioStreamPlaybackPolyphonic
 var _sfx_player: AudioStreamPlayer
 var _spatial_pool: Array[AudioStreamPlayer3D] = []
-var _spatial_cursor := 0
+var _spatial_slots: Array[Dictionary] = []
+var _spatial_seq := 0
+var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
-var _weather_layer_player: AudioStreamPlayer
+var _weather_event_pool: Array[AudioStreamPlayer3D] = []
+var _weather_event_cursor := 0
 var _weather_bed_id := ""
-var _weather_layer_id := ""
 var _weather_base_bed := ""
-var _weather_base_layer := ""
 var _weather_bed_target := 0.0
-var _weather_layer_target := 0.0
 var _weather_bed_gain := 0.0
-var _weather_layer_gain := 0.0
+var _weather_bake_tasks := {}
+var _weather_pending_bed := ""
+var _weather_event_timer := 0.0
+var _weather_last_variant := -1
+var _weather_rng := RandomNumberGenerator.new()
 var _hardware: Dictionary[String, AudioStreamPlayer3D] = {}
 var _ui_player: AudioStreamPlayer
 var _voices := {}
@@ -793,12 +797,14 @@ func _exit_tree() -> void:
 	_stop_keepalive()
 	_stop_ace_native()
 	_settle_workers()
+	_settle_weather_bakes()
 	for child in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()
 	_weather_bed_player = null
-	_weather_layer_player = null
+	_weather_event_pool.clear()
 	_spatial_pool.clear()
+	_spatial_slots.clear()
 	_sfx = null
 	_sfx_budget.clear()
 	music_dsp.reset()
@@ -1040,6 +1046,10 @@ func _live_sfx_voices() -> int:
 					_live_sfx += w
 			for sound in dead_sounds:
 				_voices.erase(sound)
+		for slot in _spatial_slots:
+			var p: AudioStreamPlayer3D = slot["player"]
+			if is_instance_valid(p) and p.playing:
+				_live_sfx += 1
 	return _live_sfx
 
 
@@ -2854,15 +2864,56 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
+const DANGER_FAR_DB := 4.0
 const SPATIAL_POOL_SIZE := 8
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
+const WEATHER_EVENT_POOL_SIZE := 4
 const PICKUP_PENT_STEPS := [0, 2, 4, 2, 5, 4, 2, 0]
+
+
+# Picks an idle slot, or the lowest-priority oldest slot that does not outrank incoming_priority.
+# Returns -1 when every active slot strictly outranks incoming_priority (refuse to steal).
+static func pick_spatial_slot(slots: Array, incoming_priority: int, allow_blind_steal := false) -> int:
+	for i in slots.size():
+		if not bool(slots[i].get("playing", false)):
+			return i
+	var best_idx := -1
+	var best_prio := 999
+	var best_seq := 1 << 60
+	for i in slots.size():
+		var prio := int(slots[i].get("priority", 0))
+		var seq := int(slots[i].get("seq", 0))
+		if allow_blind_steal:
+			if seq < best_seq:
+				best_seq = seq
+				best_idx = i
+		elif prio <= incoming_priority:
+			if prio < best_prio or (prio == best_prio and seq < best_seq):
+				best_prio = prio
+				best_seq = seq
+				best_idx = i
+	return best_idx
+
+
+static func danger_distance_db(raw_distance_db: float, is_danger: bool) -> float:
+	if is_danger:
+		return maxf(-DANGER_FAR_DB, raw_distance_db)
+	return raw_distance_db
+
+
+func spatial_pool_size() -> int:
+	return _spatial_pool.size()
+
+
+func spatial_slots() -> Array[Dictionary]:
+	return _spatial_slots
 
 
 func _ensure_spatial_pool() -> void:
 	if not _spatial_pool.is_empty() or not is_inside_tree():
 		return
+	_spatial_slots.clear()
 	for i in SPATIAL_POOL_SIZE:
 		var p := AudioStreamPlayer3D.new()
 		p.name = "SpatialSfx%d" % i
@@ -2874,31 +2925,72 @@ func _ensure_spatial_pool() -> void:
 		p.autoplay = false
 		add_child(p)
 		_spatial_pool.append(p)
+		_spatial_slots.append({"player": p, "playing": false, "priority": 0, "kind": "", "sound": "", "seq": 0})
+
+
+func _sync_spatial_slots() -> void:
+	for slot in _spatial_slots:
+		var p: AudioStreamPlayer3D = slot["player"]
+		slot["playing"] = is_instance_valid(p) and p.playing
 
 
 func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: float) -> bool:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
-	if cam == null or not live_output:
+	if cam == null or (not live_output and not allow_spatial_without_live_output):
 		return false
 	_ensure_spatial_pool()
 	if _spatial_pool.is_empty():
 		return false
-	var chosen: AudioStreamPlayer3D = null
-	for i in _spatial_pool.size():
-		var cand := _spatial_pool[(_spatial_cursor + i) % _spatial_pool.size()]
-		if is_instance_valid(cand) and not cand.playing:
-			chosen = cand
-			_spatial_cursor = (_spatial_cursor + i + 1) % _spatial_pool.size()
-			break
-	if chosen == null:
-		chosen = _spatial_pool[_spatial_cursor]
-		_spatial_cursor = (_spatial_cursor + 1) % _spatial_pool.size()
+	_sync_spatial_slots()
+	var priority := Rows.priority(kind)
+	var telegraph := _is_telegraph(kind, sound)
+	var is_danger: bool = telegraph or sound in DANGER_SOUNDS
+	# Enforce VOICE_LIMIT per sound across live spatial slots.
+	var limit := int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT))
+	var same_indices: Array[int] = []
+	for i in _spatial_slots.size():
+		if bool(_spatial_slots[i]["playing"]) and String(_spatial_slots[i]["sound"]) == sound:
+			same_indices.append(i)
+	if same_indices.size() >= limit:
+		same_indices.sort_custom(func(a: int, b: int) -> bool: return int(_spatial_slots[a]["seq"]) < int(_spatial_slots[b]["seq"]))
+		var evict_idx := same_indices[0]
+		if int(_spatial_slots[evict_idx]["priority"]) <= priority:
+			var old_p: AudioStreamPlayer3D = _spatial_slots[evict_idx]["player"]
+			if is_instance_valid(old_p):
+				old_p.stop()
+			_spatial_slots[evict_idx]["playing"] = false
+	var chosen_idx := pick_spatial_slot(_spatial_slots, priority)
+	if chosen_idx < 0:
+		_log_cue([kind, sound, "skip", -1, pitch])
+		return false
+	var slot: Dictionary = _spatial_slots[chosen_idx]
+	var chosen: AudioStreamPlayer3D = slot["player"]
+	if not is_instance_valid(chosen):
+		return false
+	# Enforce the same crowd rule as play().
+	var crowd_adj := 0.0
+	if not telegraph and priority < 2 and sound in MixRows.CROWD_SOUNDS:
+		crowd_adj = MixRows.crowd_db(_live_sfx_voices(), priority)
 	var tier := SfxBank.resolve(sound, pitch)
 	var use_pitch := float(tier["pitch"])
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
-	var priority := Rows.priority(kind)
-	var volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[priority] + db + story_duck_db(kind)
+	var dist_adj := 0.0
+	if is_danger:
+		# Keep full stereo panning at 60+ m while capping distance loss to <= 4 dB.
+		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		dist_adj = danger_distance_db(distance_db(at), true)
+	else:
+		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		chosen.unit_size = SPATIAL_UNIT_M
+		chosen.max_distance = SPATIAL_MAX_M
+	var volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[priority] + db + crowd_adj + dist_adj + story_duck_db(kind)
+	_spatial_seq += 1
+	slot["playing"] = true
+	slot["priority"] = priority
+	slot["kind"] = kind
+	slot["sound"] = sound
+	slot["seq"] = _spatial_seq
 	chosen.global_position = at
 	chosen.stream = SfxBank.stream(tier["id"])
 	chosen.volume_db = volume
@@ -2906,7 +2998,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	chosen.play()
 	last_play_frame = Engine.get_process_frames()
 	_log_cue([kind, sound, "now", engine.clock, use_pitch, volume])
-	if _is_telegraph(kind, sound):
+	if telegraph:
 		_focus()
 	if MixRows.MAKE_ROOM.has(sound):
 		_make_room(kind, sound)
@@ -2918,13 +3010,17 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 
 
 func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "") -> bool:
-	if bus == "SFX" and sound_ready and live_output and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
+	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 		if sound != "" and _admit(kind, sound, pitch):
 			if _play_spatial(kind, at, sound, db, pitch):
 				return true
 			return false
-	return play(kind, db + distance_db(at), pitch, bus, sound_override)
+	var extra_db := distance_db(at)
+	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
+	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
+		extra_db = danger_distance_db(extra_db, true)
+	return play(kind, db + extra_db, pitch, bus, sound_override)
 
 
 func distance_db(at: Vector3) -> float:
@@ -4105,61 +4201,148 @@ func mix_state() -> String:
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat, _last_run_won)
 
 
-func set_weather(sound_id: String, music_layer_id: String) -> void:
-	if sound_id != _weather_bed_id:
-		_weather_bed_id = sound_id
-		if sound_id != "" and WeatherAudio.has_bed(sound_id) and is_inside_tree():
-			if _weather_bed_player == null:
-				_weather_bed_player = AudioStreamPlayer.new()
-				_weather_bed_player.name = "WeatherBed"
-				_weather_bed_player.bus = "Ambient"
-				_weather_bed_player.volume_db = -60.0
-				add_child(_weather_bed_player)
-			_weather_bed_player.stream = WeatherAudio.bed_stream(sound_id)
-			if live_output and _weather_bed_player.stream != null:
-				_weather_bed_player.play()
-			_weather_bed_target = db_to_linear(WeatherAudio.bed_db(sound_id))
-		else:
-			_weather_bed_target = 0.0
-	if music_layer_id != _weather_layer_id:
-		_weather_layer_id = music_layer_id
-		if music_layer_id != "" and WeatherAudio.has_layer(music_layer_id) and is_inside_tree():
-			if _weather_layer_player == null:
-				_weather_layer_player = AudioStreamPlayer.new()
-				_weather_layer_player.name = "WeatherMusicLayer"
-				_weather_layer_player.bus = "Music"
-				_weather_layer_player.volume_db = -60.0
-				add_child(_weather_layer_player)
-			_weather_layer_player.stream = WeatherAudio.layer_stream(music_layer_id)
-			if live_output and _weather_layer_player.stream != null:
-				_weather_layer_player.play()
-			_weather_layer_target = db_to_linear(WeatherAudio.layer_db(music_layer_id))
-		else:
-			_weather_layer_target = 0.0
+func set_weather(sound_id: String) -> void:
+	if sound_id == _weather_bed_id:
+		return
+	_weather_bed_id = sound_id
+	_weather_last_variant = -1
+	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or not is_inside_tree():
+		_weather_pending_bed = ""
+		_weather_bed_target = 0.0
+		_weather_event_timer = 0.0
+		return
+	if not WeatherAudio.is_cached(sound_id):
+		_weather_pending_bed = sound_id
+		_queue_weather_bake(sound_id)
+		return
+	_weather_pending_bed = ""
+	_activate_weather_bed(sound_id)
+
+
+func _activate_weather_bed(sound_id: String) -> void:
+	if _weather_bed_player == null:
+		_weather_bed_player = AudioStreamPlayer.new()
+		_weather_bed_player.name = "WeatherBed"
+		_weather_bed_player.bus = "Ambient"
+		_weather_bed_player.volume_db = -60.0
+		add_child(_weather_bed_player)
+	_weather_bed_player.stream = WeatherAudio.cached_bed(sound_id)
+	if live_output and _weather_bed_player.stream != null:
+		_weather_bed_player.play()
+	_weather_bed_target = db_to_linear(WeatherAudio.bed_db(sound_id))
+	var spec := WeatherAudio.event_spec(sound_id)
+	if not spec.is_empty():
+		_weather_event_timer = _weather_rng.randf_range(float(spec["min_s"]) * 0.4, float(spec["max_s"]) * 0.7)
+	else:
+		_weather_event_timer = 0.0
+
+
+static func _weather_bake_job(sound_id: String, out: Array) -> void:
+	out.append(WeatherAudio.bake_bundle(sound_id))
+
+
+func _queue_weather_bake(sound_id: String) -> void:
+	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or WeatherAudio.is_cached(sound_id) or _weather_bake_tasks.has(sound_id):
+		return
+	var out: Array = []
+	var task_id := WorkerThreadPool.add_task(_weather_bake_job.bind(sound_id, out), true, "weather_bake")
+	_weather_bake_tasks[sound_id] = {"task": task_id, "out": out}
+
+
+func _poll_weather_bakes() -> void:
+	if _weather_bake_tasks.is_empty():
+		return
+	var done: Array[String] = []
+	for id in _weather_bake_tasks:
+		var job: Dictionary = _weather_bake_tasks[id]
+		if WorkerThreadPool.is_task_completed(int(job["task"])):
+			WorkerThreadPool.wait_for_task_completion(int(job["task"]))
+			var out: Array = job["out"]
+			if not out.is_empty():
+				WeatherAudio.store_baked(id, out[0] as Dictionary)
+			done.append(id)
+	for id in done:
+		_weather_bake_tasks.erase(id)
+		if id == _weather_pending_bed and WeatherAudio.is_cached(id):
+			_weather_pending_bed = ""
+			_activate_weather_bed(id)
+
+
+func _settle_weather_bakes() -> void:
+	for id in _weather_bake_tasks:
+		var job: Dictionary = _weather_bake_tasks[id]
+		WorkerThreadPool.wait_for_task_completion(int(job["task"]))
+		var out: Array = job["out"]
+		if not out.is_empty():
+			WeatherAudio.store_baked(id, out[0] as Dictionary)
+	_weather_bake_tasks.clear()
 
 
 func clear_weather() -> void:
-	set_weather(_weather_base_bed, _weather_base_layer)
+	set_weather(_weather_base_bed)
+
+
+func _ensure_weather_event_pool() -> void:
+	if not _weather_event_pool.is_empty() or not is_inside_tree():
+		return
+	for i in WEATHER_EVENT_POOL_SIZE:
+		var p := AudioStreamPlayer3D.new()
+		p.name = "WeatherEvent%d" % i
+		p.bus = "Ambient"
+		p.unit_size = 24.0
+		p.max_distance = 120.0
+		p.panning_strength = 1.4
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p.autoplay = false
+		add_child(p)
+		_weather_event_pool.append(p)
+
+
+func _fire_weather_event(sound_id: String) -> void:
+	var streams := WeatherAudio.cached_events(sound_id)
+	var spec := WeatherAudio.event_spec(sound_id)
+	if streams.is_empty() or spec.is_empty() or not live_output or not is_inside_tree():
+		return
+	_ensure_weather_event_pool()
+	if _weather_event_pool.is_empty():
+		return
+	var p := _weather_event_pool[_weather_event_cursor]
+	_weather_event_cursor = (_weather_event_cursor + 1) % _weather_event_pool.size()
+	var idx := WeatherAudio.pick_variant(_weather_rng, streams.size(), _weather_last_variant)
+	_weather_last_variant = idx
+	var ball = ctx.player if ctx != null else null
+	var origin: Vector3 = ball.shown_position() if ball != null and is_instance_valid(ball) and ball.has_method("shown_position") else Vector3.ZERO
+	var angle := _weather_rng.randf_range(0.0, TAU)
+	var dist := _weather_rng.randf_range(float(spec["min_m"]), float(spec["max_m"]))
+	p.global_position = origin + Vector3(cos(angle) * dist, _weather_rng.randf_range(2.0, 12.0), sin(angle) * dist)
+	p.stream = streams[idx] as AudioStreamWAV
+	p.volume_db = float(spec["db"]) + _weather_rng.randf_range(-1.5, 1.5)
+	p.pitch_scale = _weather_rng.randf_range(0.93, 1.07)
+	p.play()
 
 
 func _tend_weather(delta: float) -> void:
+	_poll_weather_bakes()
 	if _weather_bed_player != null:
 		var bed_rate := delta / (WeatherAudio.FADE_IN_S if _weather_bed_target > _weather_bed_gain else WeatherAudio.FADE_OUT_S)
 		_weather_bed_gain = move_toward(_weather_bed_gain, _weather_bed_target, maxf(bed_rate, 0.0))
 		_weather_bed_player.volume_db = linear_to_db(maxf(_weather_bed_gain, 0.0001))
 		if _weather_bed_gain <= 0.0002 and _weather_bed_target <= 0.0 and _weather_bed_player.playing:
 			_weather_bed_player.stop()
-	if _weather_layer_player != null:
-		var layer_rate := delta / (WeatherAudio.FADE_IN_S if _weather_layer_target > _weather_layer_gain else WeatherAudio.FADE_OUT_S)
-		_weather_layer_gain = move_toward(_weather_layer_gain, _weather_layer_target, maxf(layer_rate, 0.0))
-		_weather_layer_player.volume_db = linear_to_db(maxf(_weather_layer_gain, 0.0001))
-		if _weather_layer_gain <= 0.0002 and _weather_layer_target <= 0.0 and _weather_layer_player.playing:
-			_weather_layer_player.stop()
+	if _weather_bed_id != "" and _weather_pending_bed == "" and _weather_event_timer > 0.0:
+		_weather_event_timer -= delta
+		if _weather_event_timer <= 0.0:
+			_fire_weather_event(_weather_bed_id)
+			var spec := WeatherAudio.event_spec(_weather_bed_id)
+			if not spec.is_empty():
+				_weather_event_timer = _weather_rng.randf_range(float(spec["min_s"]), float(spec["max_s"]))
 
 
 func _reset_stage_music(retry: bool) -> void:
 	_weather_base_bed = ""
-	_weather_base_layer = ""
+	_weather_pending_bed = ""
+	_weather_event_timer = 0.0
+	_weather_last_variant = -1
 	clear_weather()
 	_roam = retry
 	_pressure = 0.0
@@ -4246,12 +4429,16 @@ func _apply_base_weather() -> void:
 	var map = ctx.terrain.map()
 	if not "park" in map:
 		return
+	var run_seed := int(ctx.run.get("seed")) if ctx.get("run") != null and ctx.run.get("seed") != null else 1
+	_weather_rng.seed = hash("weather_run:%d:%d" % [run_seed, _stage_now])
 	for weather in map.park.get("weather_rows", []):
-		if weather.get("trigger", {}).get("on", "") == "always":
-			_weather_base_bed = String(weather.sound)
-			_weather_base_layer = String(weather.music_layer)
-			set_weather(_weather_base_bed, _weather_base_layer)
-			break
+		var sid := String(weather.sound)
+		# Queue every park weather bed + event set off the main thread behind loading cover.
+		if sid != "":
+			_queue_weather_bake(sid)
+		if weather.get("trigger", {}).get("on", "") == "always" and sid != "":
+			_weather_base_bed = sid
+			set_weather(_weather_base_bed)
 
 
 func _warm_park_risers(stage: int) -> void:
