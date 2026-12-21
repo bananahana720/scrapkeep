@@ -67,8 +67,30 @@ test("clean repo passes promise-check baseline and raw scan catches all known de
     "interactive:glaze:park_islands:lookout_slipstream",
     "park:survival_rows",
     "park:weather_rows[].handling",
+    "park:weather_rows[].sound",
+    "park:weather_rows[].music_layer",
   ]) {
     assert.ok(ids.has(expected), `raw check missed known dead promise: ${expected}`);
+  }
+});
+
+test("planted fault: a key whose name is read on a different table still fails", () => {
+  const dir = makeTempSketch({
+    "src/world/park/park_demo.json": basePark({
+      weather_rows: [{ id: "clear_day", kind: "clear", sky: "clear", charge: 10 }],
+    }),
+    "src/world/events/weather.gd":
+      "extends RefCounted\nfunc _ready():\n\tvar _w := \"weather_rows\"\n\tprint(look({\"sky\":\"clear\"}))\nfunc look(row):\n\treturn row.sky\n",
+    "src/world/contraptions.gd":
+      "extends Node\nfunc _ready():\n\tvar _c := \"contraption_rows\"\n\tprint(step_pad({\"charge\": 5}))\nfunc step_pad(spec):\n\treturn spec.charge\n",
+  });
+  try {
+    const res = checkPromises(dir);
+    const hit = res.findings.find((f) => f.id === "park:weather_rows[].charge");
+    assert.ok(hit, `expected weather_rows[].charge to fail despite contraptions.gd reading charge, got: ${JSON.stringify(res.findings)}`);
+    assert.equal(hit.kind, "unread-key");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
