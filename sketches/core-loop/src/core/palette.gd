@@ -303,9 +303,18 @@ static func water_tone() -> Color:
 	return VERDIGRIS.lerp(ARC, 0.35)
 
 
+static func fade_scenery(mat: BaseMaterial3D) -> void:
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 3.0
+	mat.distance_fade_max_distance = 5.5
+
+
 static func water(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(color.r, color.g, color.b, 0.62)
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 1.4
+	mat.distance_fade_max_distance = 4.0
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.12

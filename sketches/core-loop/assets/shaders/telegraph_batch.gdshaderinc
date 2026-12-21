@@ -52,6 +52,8 @@ void vertex() {
 #endif
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
 #ifdef STRIPES
 	float diag = (world_xz.x * 0.90 - world_xz.y * 0.44) / (stripe_pitch * 1.65);
@@ -73,7 +75,7 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
 	if (lens_fade <= 0.002) {
 		discard;
 	}
