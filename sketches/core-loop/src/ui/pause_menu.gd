@@ -234,6 +234,7 @@ func open() -> void:
 	var workshop = game.workshop()
 	if _screen_holds() and not workshop.pick.is_open():
 		return
+	_restore_layers()
 	_open = true
 	# Keep offers live so resume can return to the same cards, even mid-deal.
 	for layer in [game.flow.start_card.get_parent(), workshop]:
@@ -258,9 +259,6 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
-	for layer in _hidden_layers:
-		layer.show()
-	_hidden_layers.clear()
 	_disarm()
 	note("")
 	_leave_settings(false)
@@ -605,9 +603,34 @@ func _set_live(live: bool) -> void:
 			(node as BaseButton).disabled = not live
 
 
+func _restore_layers() -> void:
+	for layer in _hidden_layers:
+		if is_instance_valid(layer):
+			layer.show()
+	_hidden_layers.clear()
+
+
+func _exit_tree() -> void:
+	if _tween != null:
+		_tween.kill()
+	_restore_layers()
+
+
+func _finish_close() -> void:
+	visible = false
+	_restore_layers()
+
+
 func _fade(show: bool) -> void:
 	if _tween != null:
 		_tween.kill()
+	if UiTokens.reduced_motion:
+		if show:
+			visible = true
+			_root.modulate.a = 1.0
+		else:
+			_finish_close()
+		return
 	_tween = create_tween().set_parallel(true)
 	if show:
 		visible = true
@@ -615,9 +638,7 @@ func _fade(show: bool) -> void:
 		_tween.tween_property(_root, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_root, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.chain().tween_callback(func():
-		if not _open:
-			visible = false)
+	_tween.chain().tween_callback(_finish_close)
 
 
 func _process(delta: float) -> void:

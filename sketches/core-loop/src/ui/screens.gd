@@ -1828,7 +1828,7 @@ func _show_chase() -> void:
 			chase_style.bg_color = Color(chase_style.bg_color, 0.0)
 		if chase_style != null and "fade" in chase_style:
 			chase_style.fade = 0.0
-		PageShell.attach_plate_backing(_chase, UiTokens.Hand.OLD_WORKS)
+		PageShell.attach_plate_backing(_chase, UiTokens.Hand.KEEPER)
 		_comic_row.add_child(_chase)
 		_comic_row.move_child(_chase, 0)
 	if not game.events.run_ended.is_connected(_on_run_ended_chase):

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Story := preload("res://src/core/pilot_story.gd")
@@ -54,7 +55,10 @@ func _run() -> void:
 	_t.check("pilot faces the camera at an angle", -pilot.global_basis.z.normalized().z > 0.2 and absf(pilot.global_basis.z.normalized().x) > 0.2)
 	page.free()
 	var box := Rect2(0, 0, 320, 100)
-	_t.check("long caption leaves the scene visible", Comic.caption_rect(box, "The last shift is over and the crew are headed home.", 1.0).size.y <= 35.0)
+	var short := Comic.caption_rect(box, "The last shift is over", 1.0)
+	var wrapped := Comic.caption_rect(box, "The last shift is over and the crew are headed home.", 1.0)
+	_t.check("one line leaves the scene visible", short.size.y <= 35.0)
+	_t.check("wrapped caption reserves both lines", wrapped.size.y > 35.0 and box.encloses(wrapped))
 	var camp = game.screens.camp_page().find_child("CampLedgerPlate", true, false)
 	_t.check("camp text clears rivets", camp.get_theme_stylebox("panel").get_margin(SIDE_TOP) >= 18)
 	game.ctx.calm = true
@@ -65,6 +69,8 @@ func _run() -> void:
 	var shop = game.workshop()
 	var menu = game.get_node("PauseMenu")
 	var start = game.flow.start_card
+	var reduced := UiTokens.reduced_motion
+	UiTokens.reduced_motion = false
 	start.set_interactive(true)
 	start.show_picks(game.run, profile)
 	menu.open()
@@ -76,16 +82,24 @@ func _run() -> void:
 			_t.check("deal stays covered after the transition", menu.is_open() and not start.is_visible_in_tree())
 			_t.eq("save open pause deck", root.get_texture().get_image().save_png(arg.trim_prefix("--pause-proof=")), OK)
 	menu.close()
-	_t.check("resume restores the deal", start.is_visible_in_tree())
+	menu._tween.custom_step(0.06)
+	_t.check("deal stays hidden halfway through close", menu.visible and not start.is_visible_in_tree())
+	menu.open()
+	_t.check("reopening keeps the deal covered", menu.is_open() and not start.is_visible_in_tree())
+	menu.close()
+	menu._tween.custom_step(0.2)
+	_t.check("resume restores the deal", not menu.visible and start.is_visible_in_tree())
 	start.hide_card()
 	var tree = shop.tree()
 	var pick = shop.pick
+	UiTokens.reduced_motion = true
 	pick.open(tree.class_id, 1, tree.offered(tree.class_id, 1), [], game.run.class_def.color, tree.offer_kind(1))
 	await process_frame
 	menu.open()
 	_t.check("pause covers the upgrade", menu.is_open() and not pick.is_visible_in_tree() and pick.is_open())
 	menu.close()
 	_t.check("resume restores the same offer", pick.is_visible_in_tree() and pick.is_open())
+	UiTokens.reduced_motion = reduced
 	pick.close()
 	var model := Companion.new()
 	model.acquire("primer_coil")

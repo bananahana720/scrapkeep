@@ -7,8 +7,8 @@ const Hud := preload("res://src/ui/hud.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 
-# The first-discovery card is the bigger ceremony: at least twice the flag-off banner's
-# height, on the right of the middle view, clear of the top, prompts and bottom bands,
+# The first-discovery card is the bigger ceremony: taller than the banner, at most 190 px,
+# on the right of the middle view, clear of the top, prompts and bottom bands,
 # the HUD toast column and the centre play rect. The banner meets UF-01's 15 px floor
 # (1600x900) and fits the updated baseline size (`BASE_BANNER_SIZE := Vector2(380.0, 125.0)`). A long line (the
 # Soaked card's, which a player's-eye film caught cut off at "lands as...") shows whole in
@@ -70,7 +70,7 @@ func _process(_delta: float) -> bool:
 			var banner_rest: Vector2 = _off.rest_position()
 			print("screen %s stretch canvas_items; viewport %s" % [SCREEN, _cards.get_viewport_rect().size])
 			_check("both laid out", _card.size.y > 0.0 and _banner_rect.size.y > 0.0, "card h %.1f, banner h %.1f" % [_card.size.y, _banner_rect.size.y])
-			_check("card at least twice the banner", _card.size.y >= 2.0 * _banner_rect.size.y, "card %.1f vs 2 x banner %.1f = %.1f" % [_card.size.y, _banner_rect.size.y, 2.0 * _banner_rect.size.y])
+			_check("card taller than the banner within the height budget", _card.size.y > _banner_rect.size.y and is_equal_approx(_card.size.y, Banner.CARD_HEIGHT) and _card.size.y <= 190.0, "card %.1f vs banner %.1f" % [_card.size.y, _banner_rect.size.y])
 			_check("card panel sits at its rest", _card.position.is_equal_approx(card_rest), "panel %s rest %s" % [_card.position, card_rest])
 			var toasts := ScreenRegions.rect("toasts", SCREEN)
 			var prompts := ScreenRegions.rect("prompts", SCREEN)

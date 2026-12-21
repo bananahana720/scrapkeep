@@ -10,7 +10,7 @@ const Push := preload("res://tests/workshop/push.gd")
 #   - a missing package falls back to the synth: one warning names the file, the band
 #     stays unmuted and the game plays on;
 #   - with the package, stage 1 starts the ACE band and mutes the synth band;
-#   - the settings page's B (the title carries no Breath button) and the pause menu's Breath row cycle raw, hard, gentle, and the
+#   - the settings page's Music dynamics key (B) (the title carries no Breath button) and the pause menu's Breath row cycle raw, hard, gentle, and the
 #     sequencer's style follows; with --music=synth the row is hidden;
 #   - the launch flags parse (--music=ace --breath=raw), and keyed SFX read the ACE key;
 #   - the game's Warden facts reach the sequencer through the audio director:
@@ -75,7 +75,7 @@ func _process(delta: float) -> bool:
 			var before: String = button.text if button != null else ""
 			_game.screen_key(KEY_B)
 			var after: String = button.text if button != null else ""
-			_report("settings B", on_title and before == "Breath hard" and after == "Breath gentle" and _game.tuning.option(Tuning.BREATH_KEY) == "gentle",
+			_report("settings B", on_title and before == "Music dynamics hard" and after == "Music dynamics gentle" and _game.tuning.option(Tuning.BREATH_KEY) == "gentle",
 				"the title has no Breath button; with music ace the settings page shows %s; B made it %s" % [before, after])
 			_game.screens.toggle_settings()
 			Push.click(root, _game.screens.button_for("start"))

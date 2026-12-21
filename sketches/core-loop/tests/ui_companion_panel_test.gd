@@ -203,7 +203,7 @@ func _run() -> void:
 	_t.check("reopens with all owned pieces", _ws.open_companion() and panel.model.owned.size() == Companion.PIECES.size(), "")
 	await _frames(2)
 	_t.check("every row leaves its icon 24 px, the longest name too", panel.icon_room().size() == mini(Companion.PIECES.size(), panel.MAX_ROWS) and panel.icon_room().min() >= 24.0, str(panel.icon_room()))
-	_t.check("the screen behind does not read through the panel", panel._veil.color.a >= 0.95, str(panel._veil.color.a))
+	_t.check("the veil dims the live scene without hiding it", panel._veil.color.a >= 0.50 and panel._veil.color.a <= 0.70, str(panel._veil.color.a))
 	Push.key(root, KEY_1)
 	Push.key(root, KEY_2)
 	await _frames(2)
