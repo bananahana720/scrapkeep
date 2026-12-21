@@ -8,6 +8,14 @@ const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Elements := preload("res://src/build/elements.gd")
 
+signal reacted(words: String, at: Vector3)
+
+const RECIPES := {
+	1: ["Weld line", "Arc spray", [&"caustic_bore_auger", &"arc_welder_dash", &"overclock_capacitor_shunt"]],
+	2: ["Deep quench", "Hot bore", [&"caustic_bore_auger", &"tremor_pile_driver", &"thermite_flail_spool"]],
+	3: ["Cold lance", "Storm rail", [&"choir_arc_lance", &"arc_welder_dash", &"overclock_capacitor_shunt"]],
+}
+
 const PAIR_SECONDS := 2.0
 const RESET_SECONDS := 1.5
 const RELAY_BOLT := {
@@ -16,6 +24,9 @@ const RELAY_BOLT := {
 	"knock": EventKinds.IMPACT["proc"]["knock"],
 }
 
+var last_reaction := ""
+var _world := 1
+var _choices := {}
 var _ctx
 var _rig := JuryRig.new()
 var _jury_active := false
@@ -30,6 +41,7 @@ var _reeled := false
 func setup(ctx) -> void:
 	_ctx = ctx
 	ctx.player.swing_launched.connect(_on_swing)
+	ctx.events.run_started.connect(func(_pilot: String): _choices.clear())
 	ctx.events.stage_entered.connect(_equip_stage)
 	ctx.events.shot_fired.connect(_shot)
 	ctx.events.boosted.connect(_dash)
@@ -37,11 +49,58 @@ func setup(ctx) -> void:
 
 
 func _equip_stage(stage: int, _retry: bool) -> void:
+	_world = _ctx.stages.world_of(stage)
+	_jury_active = _ctx.root.get("experimental_bridge") == null
+	_equip()
+
+
+func recipes(world := -1) -> Array:
+	if world == -1:
+		world = _world
+	if not RECIPES.has(world):
+		return []
+	var row: Array = RECIPES[world]
+	return [
+		{"id": "standard_%d" % world, "name": row[0], "parts": Loadouts.LIVE_LOADOUTS[world - 1].duplicate()},
+		{"id": "custom_%d" % world, "name": row[1], "parts": row[2].duplicate()},
+	]
+
+
+func equipped_parts() -> Array:
+	return _rig.equipped_ids()
+
+
+func recipe_name() -> String:
+	return RECIPES[_world][_choices.get(_world, 0)] if _jury_active and RECIPES.has(_world) else ""
+
+
+func cycle_recipe() -> bool:
+	return select_recipe(_world, 1 - _choices.get(_world, 0))
+
+
+func select_recipe(recipe_id, index := -1) -> bool:
+	if not _jury_active:
+		return false
+	var options := recipes()
+	if recipe_id is String:
+		index = options.find_custom(func(option): return option.id == recipe_id)
+	elif recipe_id != _world:
+		return false
+	if index < 0 or index >= options.size():
+		return false
+	_choices[_world] = index
+	_equip()
+	return true
+
+
+func _equip() -> void:
 	_rig.clear()
 	_rig.env_tags.clear()
-	_jury_active = _ctx.root.get("experimental_bridge") == null
+	last_reaction = ""
 	if _jury_active:
-		for id in Loadouts.loadout_for_stage(stage):
+		var options := recipes()
+		var parts: Array = options[_choices.get(_world, 0)].parts if not options.is_empty() else Loadouts.loadout_for_stage(_ctx.run.stage)
+		for id in parts:
 			_rig.equip_by_id(id)
 
 
@@ -75,6 +134,10 @@ func _trigger(trigger: StringName, origin: Vector3, direction: Vector3) -> void:
 		"origin": origin, "dir": direction, "target_pos": at,
 		"ball_speed_mps": _ctx.player.planar_velocity().length(), "targets": targets,
 	})
+	if not result.reactions.is_empty():
+		var reaction: Dictionary = result.reactions[0]
+		last_reaction = reaction.name
+		reacted.emit(last_reaction, reaction.origin)
 	for hit in result.chain_hits:
 		var enemy = nearby[int(hit.target_id)]
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
@@ -177,6 +240,8 @@ func discharge() -> void:
 func slam(at: Vector3) -> void:
 	if _jury_active and _ctx.flow.in_stage():
 		_trigger(PartResource.TRIG_ON_SLAM, at, _ctx.player.planar_velocity())
+		if _rig.listens_for(PartResource.TRIG_ON_PROP_RUPTURE):
+			_trigger(PartResource.TRIG_ON_PROP_RUPTURE, at, _ctx.player.planar_velocity())
 		_rig.attempt_redline_vent(at, _ctx.player.planar_velocity().length())
 	if not Gear.fitted(_ctx.run, Gear.BELLOWS) or not _ctx.flow.in_play():
 		return

@@ -7,6 +7,7 @@ const FieldTools := preload("res://src/core/field_tools.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
+const MetaOptions := preload("res://src/core/meta_options.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 
 signal work_order_changed(order_id: String, phase: String, summary: Dictionary)
@@ -106,8 +107,9 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	backfill_rewards()
 	backfill_discoveries()
 	backfill_secrets()
-	if open_met_pilots() > 0:
-		_save_now_or_defer("progress: earned pilots opened but not saved")
+	var opened := _profile != null and not MetaOptions.open_earned(_profile).is_empty()
+	if open_met_pilots() > 0 or opened:
+		_save_now_or_defer("progress: earned unlocks opened but not saved")
 
 
 func backfill_rewards() -> int:
@@ -220,7 +222,8 @@ func settle(id: String, save := true) -> bool:
 	if _profile != null:
 		if not _profile.settle(id):
 			fresh = false
-		elif fresh and save:
+		var opened := not MetaOptions.open_earned(_profile).is_empty()
+		if save and (fresh or opened):
 			_save_now_or_defer("progress: %s settled but not saved" % id)
 	return fresh
 
@@ -235,7 +238,7 @@ func reconcile_settled() -> void:
 			continue
 		if not _run.settled.has(id):
 			_run.settled.append(id)
-	var added := false
+	var added := not MetaOptions.open_earned(_profile).is_empty()
 	for id in _run.settled:
 		var sid := String(id)
 		if sid.begins_with("reward:") or sid.begins_with("order:") or sid.begins_with("license:"):
@@ -668,6 +671,7 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 	for kind in reward:
 		_grant_reward_now(id, String(kind), String(reward[kind]), false)
 	open_met_pilots()
+	MetaOptions.open_earned(_profile)
 	_save_earned(id)
 	return true
 

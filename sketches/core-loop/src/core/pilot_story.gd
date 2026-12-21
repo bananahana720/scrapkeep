@@ -1372,6 +1372,28 @@ static func pair_stage(pid: String, known: Callable) -> int:
 	return 0
 
 
+const FIELD_HINTS := {
+	"activity_done": "Finish a field job.",
+	"drop_landed": "Land a drop.",
+	"evolution_fired": "Fuse two parts.",
+	"heft_class_changed": "Change weight class.",
+	"maker_set_completed": "Complete a maker set.",
+	"trade_taken": "Take a trade.",
+	"ultimate_landed": "Land your ultimate.",
+}
+
+
+static func next_pair_beat(pair_id: String, profile, codex = null) -> String:
+	if not PAIRS.has(pair_id):
+		return ""
+	var stage := pair_stage(pair_id, func(id): return codex != null and codex.known(id))
+	if stage == 3:
+		return ""
+	if stage == 2:
+		return "Talk again at camp." if _boss_cleared(profile, []) else "Beat a boss, then talk at camp."
+	var hint := String(FIELD_HINTS[PAIRS[pair_id].field.on])
+	return "Meet at camp first. " + hint if stage == 0 else hint
+
 static func pick_camp_beat(
 	flying_class: String, approached_class: String, standing_ids: Array,
 	profile, codex, pages: Array, walks: int, pair_played_this_walk: bool

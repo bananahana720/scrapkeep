@@ -4,6 +4,12 @@ const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 
+const MetaOptions := preload("res://src/core/meta_options.gd")
+const WorkOrders := preload("res://src/core/work_orders.gd")
+
+const PREVIEW_RANGE := 22.0
+const SHELF_EXTENSION := 8.0
+const PREVIEW_HYSTERESIS := 3.0
 const RANGE := 12.0
 const HYSTERESIS := 2.0
 const REPAIR := 15
@@ -19,10 +25,19 @@ var connected := false
 var repaired := false
 var draft_done := false
 var rerolls := 0
-var _picks := {}
+var preview := ""
+var _key := ""
+var _stock := {}
+var _selected := {}
+var _fuel := ""
 var pick: String:
 	get:
-		return _picks.get(station, "")
+		var ids: Array = _stock.get(_key, [])
+		return "" if preview == "" or ids.is_empty() else ids[_selected[_key]]
+var revision: int:
+	get:
+		return hash([run.stage, _key, pick, fuel(), run.parts, run.cogs, rerolls, draft_done,
+			_recast, game.build.makers.racked_id(), is_instance_valid(_scrapped_at)])
 var _site: Node3D
 var _scrapped_at: Node3D
 var _recast := false
@@ -50,7 +65,11 @@ func _enter(stage: int, _retry: bool) -> void:
 	repaired = false
 	draft_done = false
 	rerolls = 0
-	_picks.clear()
+	_key = ""
+	preview = ""
+	_stock.clear()
+	_selected.clear()
+	_fuel = ""
 	_rng.seed = hash([game.flow.run_key(), stage, "salvage"])
 
 
@@ -61,46 +80,150 @@ func _return_leaves() -> void:
 func step() -> void:
 	if not game.flow.in_stage() or not run.alive() or game.flow.state_name() == "launch":
 		station = ""
+		preview = ""
 		vent = false
 		_site = null
 		return
 	var ball: Vector3 = game.player.shown_position()
 	var beacon = game.flow.beacon
 	var offset: Vector3 = ball - beacon.global_position
-	var gates = game.build.gates
-	var near_gate: bool = gates.offers.any(func(offer):
-		return ball.distance_to(offer.at) <= RANGE + (HYSTERESIS if station == "Draft" else 0.0))
 	vent = Vector2(offset.x, offset.z).length() <= beacon.radius + (HYSTERESIS if vent else 0.0)
-	if near_gate and game.ctx.stages.is_world_last(run.stage):
-		vent = true
+	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.ctx.profile.has_option("shelf_preview") else 0.0)
+	var gate_distance := INF
+	for offer in game.build.gates.offers:
+		gate_distance = minf(gate_distance, ball.distance_to(offer.at))
+	var site_distance := INF
 	var next_site: Node3D
-	if not near_gate and game.world.activities != null:
+	if game.world.activities != null:
 		for site in game.world.activities.sites:
 			if not is_instance_valid(site) or not site.is_inside_tree():
 				continue
-			if ball.distance_to(site.global_position) <= RANGE + (HYSTERESIS if site == _site else 0.0):
+			var distance := ball.distance_to(site.global_position)
+			if distance <= reach + (PREVIEW_HYSTERESIS if site == _site else 0.0) and distance < site_distance:
 				next_site = site
-				break
-	if next_site != null and next_site != _site:
-		connected = true
-		_return_leaves()
+				site_distance = distance
+	var gate_near := gate_distance <= RANGE + (HYSTERESIS if station == "Draft" else 0.0)
+	var site_near := site_distance <= RANGE + (HYSTERESIS if station == "Salvage" and next_site == _site else 0.0)
+	var gate_seen := gate_distance <= reach + (PREVIEW_HYSTERESIS if preview == "Draft" else 0.0)
+	if gate_near and game.ctx.stages.is_world_last(run.stage):
+		vent = true
+	if gate_near or (gate_seen and not site_near and gate_distance <= site_distance):
+		next_site = null
+		preview = "Draft"
+		station = preview if gate_near else ""
+	else:
+		preview = "Salvage" if next_site != null else ""
+		if site_near and (station != "Salvage" or _site != next_site):
+			connected = true
+			_return_leaves()
+		station = preview if site_near else ""
 	_site = next_site
-	station = "Draft" if near_gate else ("Salvage" if _site != null else "")
-	if station != "" and not _picks.has(station) and not run.override_on("shops_and_crates_shut"):
+	_key = str(_site.global_position) if _site != null else preview
+	if preview != "" and not _stock.has(_key) and not run.override_on("shops_and_crates_shut"):
 		_roll_part()
 
 
 func _roll_part() -> void:
-	var offers := Parts.roll_for_stage(_rng, ["rare"], run.class_id(), run.parts, 3, run.stage)
-	_picks[station] = ""
-	for id in offers:
-		if Fabricators.tier_of(id) >= 2 and not Parts.stacked_out(id, run.parts):
-			_picks[station] = id
-			if Parts.completed_by(id, run.parts) != "":
-				break
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([game.flow.run_key(), run.stage, _key, rerolls if preview == "Draft" else 0])
+	var ids := Parts.roll_for_stage(rng, ["rare"], run.class_id(), run.parts, 3, run.stage, run.parts)
+	var target: String = game.build.maker_target()
+	var focused: bool = run.override_on("maker_focused_shelves")
+	if target == "" and focused:
+		target = WorkOrders.pinned_action(game.ctx.profile).get("maker", "")
+	var pool := Parts.offer_pool(run.class_id(), ["common", "rare"])
+	var matches := pool.filter(func(id): return target != "" and Parts.maker_of(id) == target and id not in run.parts)
+	if not matches.is_empty():
+		var wanted: String = matches[rng.randi_range(0, matches.size() - 1)]
+		ids.erase(wanted)
+		ids.insert(0 if focused else mini(1, ids.size()), wanted)
+	for id in pool:
+		if ids.size() >= 3:
+			break
+		if id not in ids and not Parts.stacked_out(id, run.parts):
+			ids.append(id)
+	_stock[_key] = ids.slice(0, 3)
+	_selected[_key] = 0
+
+
+func _fuels() -> Array:
+	var ids := []
+	for id in run.parts:
+		if id not in ids and id not in Items.CELLS and Fabricators.can_scrap(id, run):
+			ids.append(id)
+	return ids
+
+
+func fuel() -> String:
+	if preview != "Salvage" or is_instance_valid(_scrapped_at) or not part_available():
+		return ""
+	if _fuel != "":
+		return _fuel if Fabricators.can_scrap(_fuel, run) else ""
+	var ids := _fuels()
+	for id in ids:
+		if id != pick and run.parts.count(id) > 1:
+			return id
+	for id in ids:
+		if id != pick:
+			return id
+	return ""
+
+
+func select_fuel(part_id_or_step) -> bool:
+	if preview != "Salvage" or is_instance_valid(_scrapped_at):
+		return false
+	var ids := _fuels()
+	var index: int = part_id_or_step if part_id_or_step is int else ids.find(part_id_or_step)
+	if index < 0 or index >= ids.size():
+		return false
+	_fuel = ids[index]
+	return true
+
+
+func select_offer(index: int) -> bool:
+	if index < 0 or index >= _stock.get(_key, []).size():
+		return false
+	_selected[_key] = index
+	return true
+
+
+func _price(id: String) -> int:
+	if preview == "Salvage":
+		return RECAST if is_instance_valid(_scrapped_at) else RECAST - SCRAP
+	return PREMIUM_MULTIPLIER * Fabricators.price(id, Parts.priced_count(run.parts))
+
+
+func offers() -> Array:
+	var rows := []
+	if preview == "" or run.override_on("shops_and_crates_shut") or (draft_done if preview == "Draft" else _recast):
+		return rows
+	var payment := fuel()
+	for id in _stock.get(_key, []):
+		rows.append({"part_id": id, "net_cogs": -_price(id), "selected": id == pick,
+			"change": game.build.preview_change(payment, id), "revision": revision})
+	return rows
+
+
+func commit(quoted_revision: int) -> bool:
+	step()
+	if quoted_revision != revision or station == "" or not part_available() or run.override_on("shops_and_crates_shut"):
+		return false
+	if station == "Draft" or _site == _scrapped_at:
+		return take("part")
+	var id := fuel()
+	var cost := _price(pick)
+	if id == "" or id == pick or run.cogs < cost or not run.remove_part(id):
+		return false
+	_recast = true
+	run.spend_cogs(cost)
+	game.build.recompute()
+	run.add_part(pick, "station")
+	return true
 
 
 func reroll_price() -> int:
+	if rerolls == 0 and MetaOptions.run_effects(game.ctx.profile).has("extra_reroll"):
+		return 0
 	var prices := Fabricators.COG_PRICES
 	return roundi(prices.reroll_base * pow(prices.reroll_growth, rerolls))
 
@@ -114,23 +237,8 @@ func cell() -> Dictionary:
 	return {}
 
 
-func fuel() -> String:
-	if station != "Salvage" or run.cogs + SCRAP < RECAST or is_instance_valid(_scrapped_at) or not part_available():
-		return ""
-	var counts := Parts.maker_counts(run.parts)
-	var loose := ""
-	for id in run.parts:
-		if Items.CELLS.has(id) or not Fabricators.can_scrap(id, run) or id == pick:
-			continue
-		if run.parts.count(id) > 1:
-			return id
-		if counts.get(Parts.maker_of(id), 0) < 2 and Fabricators.tier_of(id) == 1:
-			loose = id
-	return loose
-
-
 func part_available() -> bool:
-	return pick != "" and not Parts.stacked_out(pick, run.parts) and not (draft_done if station == "Draft" else _recast)
+	return pick != "" and not Parts.stacked_out(pick, run.parts) and not (draft_done if preview == "Draft" else _recast)
 
 
 func price() -> int:
@@ -166,9 +274,17 @@ func take(choice: String) -> bool:
 			if not draft_done and not run.override_on("shops_and_crates_shut"):
 				_roll_part()
 			game.events.reward_offered.emit(gates.offers)
+		"next":
+			var count: int = _stock.get(_key, []).size()
+			return preview != "" and count > 1 and select_offer((_selected[_key] + 1) % count)
+		"fuel":
+			var ids := _fuels()
+			return not ids.is_empty() and select_fuel((ids.find(fuel()) + 1) % ids.size())
+		"rig":
+			return station == "Salvage" and game.build.field_rig.cycle_recipe()
 		"scrap":
 			var id := fuel()
-			if id == "" or not run.remove_part(id):
+			if station != "Salvage" or id == "" or id == pick or run.cogs < RECAST - SCRAP or not run.remove_part(id):
 				return false
 			game.build.recompute()
 			run.add_cogs(SCRAP)

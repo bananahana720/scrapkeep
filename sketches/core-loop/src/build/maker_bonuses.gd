@@ -84,12 +84,12 @@ func has(bonus_id: String) -> bool:
 
 
 func refresh() -> void:
-	var active := _racked_maker()
+	var active := racked_id()
 	var signature := "%d|%s" % [ctx.run.parts.hash(), active]
 	if signature == _signature:
 		return
 	_signature = signature
-	counted = MakerSets.counts(ctx.run.parts, [active] if active != "" else [])
+	counted = project_counts(ctx.run.parts, active)
 	var was := live
 	live = MakerSets.live_bonuses(counted)
 	for bonus_id in live:
@@ -120,11 +120,16 @@ func step(delta: float) -> void:
 		_step_teeth(delta)
 
 
-func _racked_maker() -> String:
+func racked_id() -> String:
 	var rack = ctx.spawner.get("actives") if ctx.spawner != null else null
 	if rack == null or not rack.has_method("enabled") or not rack.enabled() or String(rack.active_id) == "":
 		return ""
-	return String(ActiveDefs.row(String(rack.active_id)).get("maker", ""))
+	return String(rack.active_id)
+
+
+static func project_counts(parts: Array, active: String) -> Dictionary:
+	var maker := String(ActiveDefs.row(active).get("maker", "")) if active != "" else ""
+	return MakerSets.counts(parts, [maker])
 
 
 func _on_completed(bonus_id: String) -> void:
@@ -326,8 +331,7 @@ func _on_part_gained(part_id: String, source: String) -> void:
 func _live_without(part_id: String, maker: String) -> bool:
 	var parts: Array = ctx.run.parts.duplicate()
 	parts.erase(part_id)
-	var active := _racked_maker()
-	var counted_before := MakerSets.counts(parts, [active] if active != "" else [])
+	var counted_before := project_counts(parts, racked_id())
 	return int(counted_before.get(maker, 0)) >= int(MakerSets.SETS[maker]["pieces"])
 
 

@@ -83,6 +83,8 @@ func setup(game_ref, profile_ref) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	game.events.cause_fired.connect(_on_fired)
+	if game.build != null:
+		game.build.field_rig.reacted.connect(_on_reaction)
 	game.events.player_hit.connect(func(_amount: float, _source: String): _calm_left = CALM_SECONDS)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
 
@@ -130,6 +132,22 @@ static func find_may_speak(left: float, tree: SceneTree, flow) -> bool:
 
 func fight() -> bool:
 	return not is_calm(_calm_left, get_tree() if is_inside_tree() else null)
+
+
+func _on_reaction(words: String, at: Vector3) -> void:
+	if float(_since.get("rig", COOLDOWN)) < COOLDOWN or not _pieces.is_empty():
+		return
+	_since["rig"] = 0.0
+	var piece := Piece.new()
+	piece.id = "rig"
+	piece.shape = "bolt"
+	piece.color = UiTokens.hand_edge(UiTokens.Hand.KEEPER)
+	piece.part_icons = ["cat_transform", "cat_damage"]
+	piece.label = words.replace("Conductive Arc Chain", "Arc chain").replace("Thermal Shatter Steam", "Steam shatter")
+	piece.size = SIZE
+	add_child(piece)
+	_place(piece, null, at)
+	_pieces.append(piece)
 
 
 func _on_fired(id: String, target: Node3D, at: Vector3) -> void:

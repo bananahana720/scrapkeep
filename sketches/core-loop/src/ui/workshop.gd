@@ -3,21 +3,21 @@ extends CanvasLayer
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
-const Parts := preload("res://src/build/parts.gd")
-const WordBudget := preload("res://src/core/word_budget.gd")
 const ACTIONS := {
 	"carry": [KEY_8, JOY_BUTTON_LEFT_SHOULDER, "8", "L3 + LB"],
 	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "L3 + Left"],
 	"cell": [KEY_5, JOY_BUTTON_DPAD_UP, "5", "L3 + Up"],
 	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "L3 + Right"],
-	"scrap": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
+	"next": [KEY_9, JOY_BUTTON_RIGHT_SHOULDER, "9", "L3 + RB"],
+	"rig": [KEY_0, JOY_BUTTON_Y, "0", "L3 + Y"],
+	"fuel": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
 	"reroll": [KEY_7, JOY_BUTTON_DPAD_DOWN, "7", "L3 + Down"],
 }
 const LAYER := 4
@@ -27,7 +27,7 @@ const BRIEF_ROW_H := 44.0
 const OUTSIDE_RUN := ["title", "class_select"]
 
 var game
-var station_prompt := Label.new()
+var station_prompt := StationStrip.new()
 var armed := true
 var _start_pointer_held := false
 var pick
@@ -62,11 +62,6 @@ func setup(game_ref) -> void:
 	station_prompt.name = "StationPrompt"
 	station_prompt.visible = false
 	station_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	station_prompt.add_theme_font_override("font", UiFonts.bold())
-	station_prompt.add_theme_font_size_override("font_size", maxi(WordBudget.CAPTION_MIN_PX, UiTokens.LABEL))
-	station_prompt.add_theme_color_override("font_color", Palette.AMBER)
-	station_prompt.add_theme_color_override("font_outline_color", Palette.CHARCOAL)
-	station_prompt.add_theme_constant_override("outline_size", 5)
 	add_child(station_prompt)
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
@@ -376,38 +371,11 @@ func at_station() -> bool:
 func _sync_station() -> void:
 	if game.flow.in_play() and companion_panel.is_open() and not at_station():
 		companion_panel.close()
-	station_prompt.visible = false
-	if not armed or not game.flow.in_stage() or _held or companion_panel.is_open() or get_tree().paused:
-		return
 	var terminal = game.build.economy
-	if terminal.station == "" and not terminal.can_repair():
-		return
-	var lines := PackedStringArray()
-	var pad := Glyphs.is_pad()
-	var cap := 3 if pad else 2
-	if terminal.station == "Salvage":
-		lines.append(("LB" if pad else "M") + "  Seat SPIL-9 pieces")
-		var fuel: String = terminal.fuel()
-		if fuel != "":
-			lines.append("%s  Scrap %s  +%d cogs" % [ACTIONS.scrap[cap], Parts.display_name(fuel), terminal.SCRAP])
-	if terminal.station == "Draft":
-		lines.append("%s  Reroll gates  %d cogs" % [ACTIONS.reroll[cap], terminal.reroll_price()])
-		if game.build.shop.stow_open() and game.run.can_stow_core():
-			lines.append("%s  Carry a core" % ACTIONS.carry[cap])
-	if terminal.station != "" and terminal.part_available() and terminal.price() >= 0:
-		lines.append("%s  %s  %d cogs" % [ACTIONS.part[cap], Parts.display_name(terminal.pick), terminal.price()])
-	var cell: Dictionary = terminal.cell()
-	if not cell.is_empty():
-		lines.append("%s  %s  %d cogs" % [ACTIONS.cell[cap], Parts.display_name(cell.part_id), cell.price])
-	if terminal.can_repair():
-		lines.append("%s  Repair hull  %d cogs" % [ACTIONS.repair[cap], terminal.REPAIR])
-	if lines.is_empty():
-		return
-	var title: String = "Scrap station" if at_station() else ("Draft" if terminal.station == "Draft" else "Beacon vent")
-	lines.insert(0, "◆  %s    %d cogs" % [title, game.run.cogs])
-	station_prompt.text = "\n".join(lines)
-	station_prompt.position = Vector2(24.0, screen_size().y * 0.38)
-	station_prompt.visible = true
+	station_prompt.visible = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
+		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
+	if station_prompt.visible:
+		station_prompt.sync(terminal, ACTIONS, screen_size())
 
 
 func station_key(event: InputEvent) -> bool:
@@ -420,18 +388,24 @@ func station_key(event: InputEvent) -> bool:
 		_consume_pad(event)
 		return true
 	if event is InputEventJoypadButton:
-		if (terminal.station == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
+		if (terminal.preview == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
 			return false
 	for action in ACTIONS:
-		if action == "scrap" and terminal.station != "Salvage":
+		if action == "fuel" and terminal.preview != "Salvage":
 			continue
 		var binding: Array = ACTIONS[action]
 		if (event is InputEventKey and event.physical_keycode == binding[0]) or (event is InputEventJoypadButton and event.button_index == binding[1]):
 			if event is InputEventJoypadButton:
 				Bindings.claim_consumable_chord()
 				_consume_pad(event)
-			if not terminal.take(action):
+			var accepted: bool
+			if action == "part" and terminal.station == "Salvage":
+				accepted = station_prompt.visible and terminal.commit(station_prompt.revision)
+			else:
+				accepted = terminal.take(action)
+			if not accepted:
 				return false
+			_sync_station()
 			var audio = _audio()
 			if audio != null:
 				audio.play("shop_rerolled" if action == "reroll" else "shop_bought", 0.0, 1.0, "UI")

@@ -3,6 +3,7 @@ extends RefCounted
 
 
 const ClassDef := preload("res://src/core/class_def.gd")
+const MetaOptions := preload("res://src/core/meta_options.gd")
 const Items := preload("res://src/build/items.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -494,6 +495,29 @@ static func active_ids(profile) -> Array:
 			break
 	return out
 
+
+static func pinned_action(profile) -> Dictionary:
+	var pins := active_ids(profile)
+	if pins.is_empty():
+		return {}
+	var row := order(pins[0])
+	var rewards := PackedStringArray()
+	for kind in row.pays:
+		var target := String(row.pays[kind])
+		match kind:
+			"license_stamp":
+				rewards.append(MakerSets.SETS[target].name + " stamp")
+			"item":
+				rewards.append(Items.TABLE[target].verb)
+			"tune":
+				rewards.append("New record")
+			"option":
+				rewards.append(MetaOptions.row(target).name)
+			"alt_loadout":
+				rewards.append(MetaOptions.alt_loadout(target).name)
+			"override_code":
+				rewards.append(MetaOptions.override_row(target).name)
+	return {"maker": row.get("maker", ""), "action": row.text, "reward": ", ".join(rewards)}
 
 static func pin(profile, id: String, sitting := false) -> bool:
 	if profile == null:

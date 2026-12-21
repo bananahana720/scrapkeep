@@ -189,6 +189,9 @@ func equipped_parts() -> Array[Resource]:
 	return out
 
 
+func equipped_ids() -> Array:
+	return equipped_parts().map(func(part): return part.id)
+
 func heat_band() -> StringName:
 	if heat >= HEAT_REDLINE_AT:
 		return BAND_REDLINE
@@ -285,7 +288,7 @@ func attempt_redline_vent(origin: Vector3, ball_speed_mps: float, verb: StringNa
 	var synergies: Array[Dictionary] = []
 	var heat_before := heat
 
-	if _has_trigger_subscriber(PartResource.TRIG_ON_OVERHEAT):
+	if listens_for(PartResource.TRIG_ON_OVERHEAT):
 		var bus_res := dispatch(PartResource.TRIG_ON_OVERHEAT, {
 			"origin": origin,
 			"ball_speed_mps": ball_speed_mps,
@@ -507,7 +510,7 @@ func synergies_log() -> Array[Dictionary]:
 	return _synergies_log.duplicate(true)
 
 
-func _has_trigger_subscriber(trig: StringName) -> bool:
+func listens_for(trig: StringName) -> bool:
 	for p in equipped_parts():
 		if p.matches_trigger(trig):
 			return true

@@ -192,53 +192,42 @@ static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 	}
 
 
-static func press_part(run, target_part_id: String, rng: RandomNumberGenerator = null, build = null) -> Dictionary:
-	if run == null or target_part_id == "":
-		return {"ok": false, "reason": "empty", "part_id": target_part_id}
-	var d: Resource = Parts.def(target_part_id)
-	if d == null or Relics.is_relic(target_part_id) or String(d.rarity) == "relic":
-		return {"ok": false, "reason": "invalid_target", "part_id": target_part_id}
-	if Parts.stacked_out(target_part_id, run.parts) or Parts.maxed(target_part_id, run.parts):
-		return {"ok": false, "reason": "capped", "part_id": target_part_id}
-	var tier := tier_of(target_part_id)
+static func press_quote(target_id: String, fuel_id: String, run) -> Dictionary:
+	if run == null or target_id == "":
+		return {"ok": false, "reason": "empty", "part_id": target_id}
+	var d: Resource = Parts.def(target_id)
+	if d == null or Relics.is_relic(target_id) or String(d.rarity) == "relic":
+		return {"ok": false, "reason": "invalid_target", "part_id": target_id}
+	if Parts.stacked_out(target_id, run.parts) or Parts.maxed(target_id, run.parts):
+		return {"ok": false, "reason": "capped", "part_id": target_id}
+	var tier := tier_of(target_id)
+	var ingot := fuel_id == "" and int(run.scrap_ingots.get(tier, 0)) > 0
+	if not ingot and (fuel_id == target_id or not can_scrap(fuel_id, run) or tier_of(fuel_id) != tier):
+		return {"ok": false, "reason": "no_fuel", "part_id": target_id, "tier": tier}
+	return {"ok": true, "reason": "ok", "part_id": target_id, "tier": tier,
+		"paid_kind": "ingot" if ingot else "part", "sacrificed": fuel_id}
+
+
+static func press_part(run, target_part_id: String, rng: RandomNumberGenerator = null, build = null, fuel_id := "") -> Dictionary:
+	var quote := press_quote(target_part_id, fuel_id, run)
+	if not quote.ok and quote.reason == "no_fuel" and fuel_id == "" and rng != null:
+		# Legacy seeded presses explicitly request a random same-tier part.
+		var fuel: Array = run.parts.filter(func(id):
+			return id != target_part_id and tier_of(id) == quote.tier and can_scrap(id, run))
+		if not fuel.is_empty():
+			quote = press_quote(target_part_id, fuel[rng.randi_range(0, fuel.size() - 1)], run)
+	if not quote.ok:
+		return quote
 	var store := _ingot_store(run)
-	if int(store.get(tier, 0)) > 0:
-		store[tier] = int(store[tier]) - 1
-		run.add_part(target_part_id, "part_press")
-		if build != null and build.has_method("recompute"):
-			build.recompute()
-		return {
-			"ok": true,
-			"reason": "ok",
-			"part_id": target_part_id,
-			"tier": tier,
-			"paid_kind": "ingot",
-			"sacrificed": "",
-			"ingots_left": int(store[tier]),
-		}
-	var fuel: Array[String] = []
-	for held_id in run.parts:
-		var sid := String(held_id)
-		if sid != target_part_id and tier_of(sid) == tier and can_scrap(sid, run):
-			fuel.append(sid)
-	if fuel.is_empty():
-		return {"ok": false, "reason": "no_fuel", "part_id": target_part_id, "tier": tier}
-	var pick_idx := rng.randi_range(0, fuel.size() - 1) if rng != null else 0
-	var sacrificed := fuel[pick_idx]
-	if not run.remove_part(sacrificed):
-		return {"ok": false, "reason": "no_fuel", "part_id": target_part_id, "tier": tier}
+	if quote.paid_kind == "ingot":
+		store[quote.tier] -= 1
+	elif not run.remove_part(quote.sacrificed):
+		return {"ok": false, "reason": "no_fuel", "part_id": target_part_id}
 	run.add_part(target_part_id, "part_press")
 	if build != null and build.has_method("recompute"):
 		build.recompute()
-	return {
-		"ok": true,
-		"reason": "ok",
-		"part_id": target_part_id,
-		"tier": tier,
-		"paid_kind": "part",
-		"sacrificed": sacrificed,
-		"ingots_left": int(store.get(tier, 0)),
-	}
+	quote["ingots_left"] = store[quote.tier]
+	return quote
 
 
 func add_scrapper_at(at: Vector3, facing := Vector3.FORWARD) -> Dictionary:

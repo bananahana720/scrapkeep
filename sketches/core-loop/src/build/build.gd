@@ -441,6 +441,47 @@ func item_procs() -> Dictionary:
 	return effects.procs.duplicate()
 
 
+func maker_target() -> String:
+	var counts := MakerBonuses.project_counts(ctx.run.parts, makers.racked_id())
+	var best := ""
+	for maker in counts:
+		if counts[maker] > counts.get(best, 0):
+			best = maker
+	return best
+
+
+func preview_change(remove_id: String, add_id: String, active_id := "") -> Dictionary:
+	var held: Array = ctx.run.parts
+	var projected := held.duplicate()
+	var stacks := {}
+	if active_id == "":
+		active_id = makers.racked_id()
+	var next_active := active_id
+	if ActiveOffers.is_offer(remove_id):
+		if ActiveOffers.active_of(remove_id) == active_id:
+			next_active = ""
+	elif remove_id in projected:
+		projected.erase(remove_id)
+		stacks[remove_id] = -1
+	if ActiveOffers.is_offer(add_id):
+		next_active = ActiveOffers.active_of(add_id)
+	elif add_id != "":
+		projected.append(add_id)
+		stacks[add_id] = stacks.get(add_id, 0) + 1
+	var before := MakerBonuses.project_counts(held, active_id)
+	var after := MakerBonuses.project_counts(projected, next_active)
+	var old_sets := MakerSets.live_bonuses(before)
+	var new_sets := MakerSets.live_bonuses(after)
+	var old_tricks := Synergies.active(Parts.maker_counts(held))
+	var new_tricks := Synergies.active(Parts.maker_counts(projected))
+	return {
+		"before": before, "after": after, "active_before": active_id, "active_after": next_active,
+		"gained": new_sets.filter(func(id): return id not in old_sets),
+		"lost": old_sets.filter(func(id): return id not in new_sets),
+		"completed": new_tricks.filter(func(id): return id not in old_tricks),
+		"broken": old_tricks.filter(func(id): return id not in new_tricks), "stacks": stacks,
+	}
+
 func maker_counts() -> Dictionary:
 	makers.refresh()
 	return makers.counted.duplicate()

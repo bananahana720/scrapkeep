@@ -146,6 +146,15 @@ static func open_earned(profile) -> Array:
 	return out
 
 
+static func run_effects(profile) -> Dictionary:
+	var effects := {}
+	for id in ROWS:
+		if profile.has_option(id):
+			effects[ROWS[id].effect] = true
+	for code in override_effects(profile):
+		effects[code.upside] = true
+	return effects
+
 static func level(profile) -> int:
 	return ROWS.keys().filter(func(id): return profile.has_option(id)).size()
 

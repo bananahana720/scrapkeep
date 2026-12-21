@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Parts := preload("res://src/build/parts.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -217,8 +218,11 @@ func reroll() -> Dictionary:
 
 
 func stow_open() -> bool:
-	return ctx != null and ctx.tuning != null and ctx.tuning.option("carry_core") == "on" and not ctx.run.companion.is_empty()
+	return ctx != null and ctx.tuning != null and ctx.tuning.option("carry_core") == "on" and ctx.run.stage < AlphaDefs.COUNT and not ctx.run.companion.is_empty()
 
+
+func stow_preview() -> String:
+	return ctx.run.stow_cost() if stow_open() and ctx.run.can_stow_core() else ""
 
 func stow_core() -> Dictionary:
 	if not stow_open():
