@@ -42,6 +42,7 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -160,7 +161,7 @@ const BOSS_DRAWS := {
 }
 const WORLD_EFFECTS := {
 	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
-	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "chunks": true},
+	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
 
@@ -891,6 +892,8 @@ static func _world_materials(world: int) -> Array:
 	var surface := ShaderMaterial.new()
 	surface.shader = effects.shader
 	var mats := [surface]
+	if effects.get("net_deck", false):
+		mats.append(HighdraftFinishes.catch_floor_material(0.0, 1.25))
 	for source in effects.sources:
 		mats.append_array(source.warm_materials())
 	for mat in mats:

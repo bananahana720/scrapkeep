@@ -319,6 +319,18 @@ func leaves_returned() -> int:
 	return count
 
 
+func shelf_preview_unlocked() -> bool:
+	return _profile.has_option("shelf_preview")
+
+
+func pinned_maker() -> String:
+	return WorkOrders.pinned_action(_profile).get("maker", "")
+
+
+func has_extra_reroll() -> bool:
+	return MetaOptions.run_effects(_profile).has("extra_reroll")
+
+
 func return_leaves(at: Vector3) -> Array:
 	if _profile == null:
 		return []

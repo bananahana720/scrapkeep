@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60
+# smoke: solo fixed-fps=60
 extends SceneTree
 
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")

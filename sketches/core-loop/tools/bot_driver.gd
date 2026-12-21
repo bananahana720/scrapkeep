@@ -3089,7 +3089,9 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 		_harpoon_hand(target, delta)
 	var ball: Vector3 = game.player.ball_position()
 	var at: Vector3 = target.global_position
-	if game.flow != null and game.flow.has_method("state_name") and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and _lethal_pulse_soon(target):
+	var boss = _boss() if game.flow != null and game.flow.has_method("state_name") and game.flow.state_name() == "boss" else null
+	var waking := boss != null and String(boss.name) == "WakingBoss"
+	if waking and _lethal_pulse_soon(target):
 		if game.player.kit.hooked and game.player.kit.anchor_body == target:
 			source.press["harpoon_released"] = true
 		_harpoon_held = false
@@ -3113,7 +3115,7 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 				if away.length() < 0.5:
 					away = Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
 				away = away.normalized().rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
-				var run := RUNUP
+				var run := RUNUP_MIN if waking and not boss.weak.active() else RUNUP
 				while run > RUNUP_MIN and not _runup_on_shelf(at, away, run):
 					run -= RUNUP_STEP
 				_runup_point = _ground_point(at.x + away.x * run, at.z + away.z * run)
