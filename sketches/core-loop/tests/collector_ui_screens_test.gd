@@ -82,12 +82,14 @@ func _run() -> void:
 			_t.check("deal stays covered after the transition", menu.is_open() and not start.is_visible_in_tree())
 			_t.eq("save open pause deck", root.get_texture().get_image().save_png(arg.trim_prefix("--pause-proof=")), OK)
 	menu.close()
-	menu._tween.custom_step(0.06)
-	_t.check("deal stays hidden halfway through close", menu.visible and not start.is_visible_in_tree())
+	for frame in 3:
+		await physics_frame
+	_t.check("deal stays hidden during close", menu.visible and not start.is_visible_in_tree())
 	menu.open()
 	_t.check("reopening keeps the deal covered", menu.is_open() and not start.is_visible_in_tree())
 	menu.close()
-	menu._tween.custom_step(0.2)
+	for frame in 15:
+		await physics_frame
 	_t.check("resume restores the deal", not menu.visible and start.is_visible_in_tree())
 	start.hide_card()
 	var tree = shop.tree()
