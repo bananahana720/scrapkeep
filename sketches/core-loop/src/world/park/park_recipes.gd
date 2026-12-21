@@ -1342,10 +1342,6 @@ static func _mixed_stand(row: Dictionary, count: int) -> bool:
 	return count > 2 and NATURAL_STANDS.has(row.get("landform", ""))
 
 
-static func _small_post(p: Vector2) -> bool:
-	return hash(p) % 2 == 1
-
-
 static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callable(), zones: Array = [], pitch := ANCHOR_PITCH_M, posts = null) -> Node3D:
 	var node := _node(row, parent, ground)
 	var body := _body(node)
@@ -1360,6 +1356,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	var kit := anchor_kit_ready(recipe)
 	if ANCHOR_KITS.has(recipe) and not kit:
 		push_warning("park_recipes: %s variants missing, %s stands in as grey posts" % [recipe, row.get("id", "")])
+	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
 	var mixed := kit and _mixed_stand(row, posts.size())
 	var variants := []
 	for offset in (2 if mixed else 1):
@@ -1370,7 +1367,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
-		var small := mixed and _small_post(p)
+		var small := mixed and _small_post(xfs[k])
 		var model: Dictionary = variants[int(small)]
 		var fit: Array = model.fit
 		var hulls: Array = model.hulls
@@ -1398,7 +1395,6 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 			continue
 		_add_shape(body, box, Transform3D(Basis.from_scale(Vector3.ONE * scale), inv * Vector3(p.x, base + (tall * 0.5 - ANCHOR_SINK_M) * scale, p.y)))
 	ShapeBounds.seal_static(body)
-	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
 	var post_mesh: Mesh = null
 	var post_material: Material = null
 	if not kit:
@@ -1444,10 +1440,10 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 static var _anchor_lod_cache: Dictionary = {}
 
 
-static func anchor_post_cells(xfs: Array) -> Dictionary:
-	var cells := {}
+static func _post_cell_keys(xfs: Array) -> Array[Vector2i]:
+	var keys: Array[Vector2i] = []
 	if xfs.is_empty():
-		return cells
+		return keys
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	for xf: Transform3D in xfs:
@@ -1456,9 +1452,22 @@ static func anchor_post_cells(xfs: Array) -> Dictionary:
 	var compact := (high - low).length() * 0.5 <= ANCHOR_BATCH_RADIUS_M
 	var side := ANCHOR_BATCH_RADIUS_M * sqrt(2.0)
 	for xf: Transform3D in xfs:
-		var key := Vector2i.ZERO if compact else Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side)
+		keys.append(Vector2i.ZERO if compact else Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side))
+	return keys
+
+
+static func _small_post(xf: Transform3D) -> bool:
+	return is_equal_approx(xf.basis.x.length(), SMALL_POST_SCALE)
+
+
+static func anchor_post_cells(xfs: Array) -> Dictionary:
+	var cells := {}
+	var keys := _post_cell_keys(xfs)
+	for i in xfs.size():
+		var xf: Transform3D = xfs[i]
+		var key := keys[i]
 		# Each spatial cell has a near/far batch per silhouette.
-		key.x = key.x * 2 + int(is_equal_approx(xf.basis.x.length(), SMALL_POST_SCALE))
+		key.x = key.x * 2 + int(_small_post(xf))
 		if not cells.has(key):
 			cells[key] = []
 		cells[key].append(xf)
@@ -1715,17 +1724,31 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 	var tall := float(row["size"][1]) + ANCHOR_SINK_M
 	var inv := node_xf.affine_inverse()
 	var out := []
-	var mixed := kit and _mixed_stand(row, posts.size())
 	for k in posts.size():
 		var p: Vector2 = posts[k]
-		var bottom := (float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y) - ANCHOR_SINK_M
+		var base := float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y
 		if not kit:
-			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, bottom + tall * 0.5, p.y)))
+			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, base - ANCHOR_SINK_M + tall * 0.5, p.y)))
 			continue
-		var scale := SMALL_POST_SCALE if mixed and _small_post(p) else 1.0
-		var stretch := Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0) * scale
-		var y := bottom + stretch.y + ANCHOR_SINK_M * (1.0 - scale)
-		out.append(Transform3D(anchor_turn(row, k) * Basis.from_scale(stretch), inv * Vector3(p.x, y, p.y)))
+		out.append(Transform3D(anchor_turn(row, k), inv * Vector3(p.x, base, p.y)))
+	if not kit:
+		return out
+	# Low outcrops repeat across the horizon. Give each patch one silhouette
+	# so distant terrain keeps one draw per cell. Taller groves mix per post.
+	var mixed := _mixed_stand(row, posts.size())
+	var keys: Array[Vector2i] = []
+	var patches := {}
+	if mixed and tall <= ANCHOR_POST_M:
+		keys = _post_cell_keys(out)
+		for key in keys:
+			if not patches.has(key):
+				patches[key] = patches.size() % 2
+	for k in out.size():
+		var xf: Transform3D = out[k]
+		var small: bool = patches[keys[k]] == 1 if patches.size() > 1 else mixed and hash(posts[k]) % 2 == 1
+		var scale := SMALL_POST_SCALE if small else 1.0
+		xf.origin.y += (tall / ANCHOR_AUTHORED_M - ANCHOR_SINK_M) * scale
+		out[k] = xf.scaled_local(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0) * scale)
 	return out
 
 

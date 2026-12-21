@@ -27,6 +27,14 @@ func _run() -> void:
 	root.add_child(holder)
 	for landform in ["slickrock", "sky_island"]:
 		_grove(holder, landform)
+	var outcrop := {"id": "shelf", "element": "anchor_field", "landform": "slickrock", "at": [0, 0],
+		"size": [200, 2, 200], "yaw_deg": 0, "recipe": "anchor_hoodoo", "y": null}
+	var field := Park.place_anchor_field(outcrop, holder)
+	var near := field.find_children("*", "MultiMeshInstance3D", true, false).filter(func(v): return v.visibility_range_begin == 0)
+	var meshes := {}
+	for batch in near:
+		meshes[batch.multimesh.mesh] = true
+	t.check("low shelves keep two silhouettes in four spatial batches", meshes.size() == 2 and near.size() <= 4, str(near.size()))
 	var launch := Launch.new()
 	holder.add_child(launch)
 	launch.setup()
