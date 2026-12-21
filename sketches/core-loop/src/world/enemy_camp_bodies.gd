@@ -180,9 +180,9 @@ static func build_remains(enemy_kind: String) -> Node3D:
 	body_root.position = Vector3(0.0, -size.y * 0.5, 0.0)
 	root.add_child(body_root)
 	var mats := _palette_mats(spec, false)
-	var dark_body := _make_mat((spec["color_body"] as Color).darkened(0.42), 0.92, 0.22, false)
-	var dark_trim := _make_mat((spec["color_trim"] as Color).darkened(0.45), 0.94, 0.2, false)
-	var scorch := _make_mat(CAVITY_COLOR.lightened(0.08), 0.96, 0.08, false)
+	var dark_body := _make_mat((spec["color_body"] as Color).darkened(0.18), 0.88, 0.16, false)
+	var dark_trim := _make_mat((spec["color_trim"] as Color).darkened(0.20), 0.90, 0.14, false)
+	var scorch := _make_mat(CAVITY_COLOR.lightened(0.14), 0.96, 0.06, false)
 	mats["body"] = dark_body
 	mats["trim"] = dark_trim
 	mats["scorch"] = scorch
@@ -225,15 +225,19 @@ static func apply_damage_look(visual_root: Node3D, hp_ratio: float) -> void:
 
 
 static func _palette_mats(spec: Dictionary, unique: bool) -> Dictionary:
+	var body_c := (spec["color_body"] as Color).lightened(0.20)
+	var trim_raw := spec["color_trim"] as Color
+	var trim_c := trim_raw.lightened(0.24) if trim_raw != Palette.CHARCOAL else Color("4a5654")
+	var accent_c := (spec["color_accent"] as Color).lightened(0.12)
 	return {
-		"body": _make_mat(spec["color_body"], 0.72, 0.38, unique),
-		"trim": _make_mat(spec["color_trim"], 0.78, 0.32, unique),
-		"accent": _make_mat(spec["color_accent"], 0.56, 0.52, unique),
-		"concrete": _make_mat(CONCRETE_COLOR, 0.92, 0.0, unique),
-		"timber": _make_mat(TIMBER_COLOR, 0.88, 0.0, unique),
-		"brass": _make_mat(Palette.BRASS, 0.44, 0.65, unique),
-		"dark": _make_mat(CAVITY_COLOR, 0.95, 0.1, unique),
-		"glow": _make_glow_mat(Palette.AMBER, 0.95),
+		"body": _make_mat(body_c, 0.82, 0.18, unique),
+		"trim": _make_mat(trim_c, 0.86, 0.16, unique),
+		"accent": _make_mat(accent_c, 0.64, 0.26, unique),
+		"concrete": _make_mat(CONCRETE_COLOR.lightened(0.08), 0.92, 0.0, unique),
+		"timber": _make_mat(TIMBER_COLOR.lightened(0.14), 0.88, 0.0, unique),
+		"brass": _make_mat(Palette.BRASS.lightened(0.1), 0.52, 0.36, unique),
+		"dark": _make_mat(CAVITY_COLOR.lightened(0.06), 0.95, 0.06, unique),
+		"glow": _make_glow_mat(Color("f5bd5c"), 0.98),
 	}
 
 
@@ -375,8 +379,8 @@ static func _build_crane_magnet(root: Node3D, m: Dictionary) -> void:
 		_box(root, "Foot", Vector3(1.25, 0.55, 2.95), Vector3(x, 0.275, 0.0), m["concrete"])
 		_box(root, "LegFront", Vector3(0.55, 4.4, 0.55), Vector3(x, 2.65, 0.85), m["body"], Vector3(-0.1, 0.0, 0.0))
 		_box(root, "LegBack", Vector3(0.55, 4.4, 0.55), Vector3(x, 2.65, -0.85), m["body"], Vector3(0.1, 0.0, 0.0))
-		_box(root, "SideBrace", Vector3(0.32, 0.32, 2.1), Vector3(x, 2.4, 0.0), m["trim"])
-		_box(root, "DiagBrace", Vector3(0.28, 2.6, 0.28), Vector3(x, 3.6, 0.0), m["trim"], Vector3(0.0, 0.0, sx * 0.58))
+		_box(root, "SideBrace", Vector3(0.32, 0.32, 1.8), Vector3(x, 2.35, 0.0), m["trim"])
+		_box(root, "DiagBrace", Vector3(0.26, 2.25, 0.26), Vector3(x, 3.3, 0.0), m["trim"], Vector3(0.62, 0.0, 0.0))
 	# Heavy overhead cross-girder box beam at Y = 4.6 m
 	_box(root, "CrossBeam", Vector3(6.0, 0.82, 1.7), Vector3(0.0, 4.59, 0.0), m["body"])
 	_box(root, "BeamCap", Vector3(5.6, 0.24, 1.9), Vector3(0.0, 4.92, 0.0), m["brass"])
