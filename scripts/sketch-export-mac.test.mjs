@@ -83,6 +83,19 @@ test("a failed ASTC import restores the original sidecar, including local edits"
   });
 });
 
+test("an ASTC sidecar is reusable only until the texture import settings change", async () => {
+  await withSwapFileAsync(async (file) => {
+    const cache = file + ".json";
+    const astc = 'imported_formats=["s3tc_bptc", "etc2_astc"]\n';
+    const inside = (fn) => withSwappedFiles([], fn, [file], cache);
+    await inside(() => writeFileSync(file, astc));
+    assert.equal(readFileSync(file, "utf8"), "original\n");
+    assert.equal(await inside(() => readFileSync(file, "utf8")), astc);
+    writeFileSync(file, "local edit\n");
+    assert.equal(await inside(() => readFileSync(file, "utf8")), "local edit\n");
+  });
+});
+
 test("the self-play swap on the Mac preset drops tools/ there and leaves the Linux presets alone", () => {
   const swapped = selfPlayPresetText(presetsText, MAC_PRESET);
   const presets = parsePresets(swapped);

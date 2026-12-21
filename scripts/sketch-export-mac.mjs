@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
-import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
 import {
   bootFailures,
@@ -148,7 +148,7 @@ export function metalCacheCount(output) {
   );
 }
 
-export async function withSwappedFiles(changes, body, sidecars = []) {
+export async function withSwappedFiles(changes, body, sidecars = [], cachePath = null) {
   const saved = [...changes.map((change) => change.path), ...sidecars].map((file) => ({
     file,
     text: readFileSync(file, "utf8"),
@@ -162,7 +162,23 @@ export async function withSwappedFiles(changes, body, sidecars = []) {
   for (const [signal, handler] of Object.entries(onSignal)) process.once(signal, handler);
   try {
     for (const { path: file, text } of changes) writeFileSync(file, text);
-    return await body();
+    if (!cachePath) return await body();
+    // quirk: restoring git's desktop sidecars forces a full VRAM recompress on every export.
+    // quirk: reuse only exact matches. Godot still checks source images and imported files.
+    const textures = saved.slice(changes.length);
+    const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, "utf8")) : {};
+    for (const { file, text } of textures) {
+      if (cache[file]?.original === text) writeFileSync(file, cache[file].imported);
+    }
+    const result = await body();
+    const next = {};
+    for (const { file, text } of textures) {
+      const imported = readFileSync(file, "utf8");
+      if (imported !== text && imported.includes('"etc2_astc"'))
+        next[file] = { original: text, imported };
+    }
+    writeJsonAtomic(cachePath, next);
+    return result;
   } finally {
     restore();
     process.removeListener("exit", restore);
@@ -311,6 +327,7 @@ async function main() {
       );
     },
     sidecars,
+    path.join(project, ".godot", "mac-astc.json"),
   );
   const exportText = exported.stdout + exported.stderr;
   await writeFile(path.join(outDir, "export.log"), exportText);
@@ -325,6 +342,10 @@ async function main() {
   if (slices.status !== 0 || !isUniversal(slices.stdout))
     fail("missing universal swarm library: " + stepper + "\n" + slices.stderr);
   const exe = appExecutable(app);
+  if (args.selfPlay) {
+    const rules = "scripts/challenge/fairness.json";
+    await cp(path.join(root, rules), path.join(outDir, rules));
+  }
 
   const common = run("git", [
     "-C",
