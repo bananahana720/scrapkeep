@@ -33,7 +33,7 @@ const FEEL := [
 	{"id": "hitstop", "comfort": "hitstop", "words": "Pause on hit", "glyph": "hitstop"},
 ]
 const PUNCH_ROW := SettingsStore.PUNCH
-const PUNCH_LABELS := {"comic": "Comic", "snap": "Snap", "overdrive": "Overdrive"}
+const PUNCH_LABELS := {"comic": "Classic", "snap": "Crisp", "overdrive": "Heavy"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
 	"reduce_flashes": "Fewer flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture"}

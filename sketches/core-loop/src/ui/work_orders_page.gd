@@ -20,7 +20,7 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 signal back_requested
 
-const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Overrides"}
+const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Run rules"}
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
 const OPEN_FADE := 0.12

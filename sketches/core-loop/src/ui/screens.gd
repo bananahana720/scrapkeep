@@ -679,7 +679,7 @@ func _on_flow_changed(state: String) -> void:
 			else:
 				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
 			_action("camp", "key_k", "Camp")
-			_action("settings", "key_s", "Settings")
+			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
 			_action("achievements", "key_a", "Achievements")
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
