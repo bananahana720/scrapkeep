@@ -29,6 +29,7 @@ const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -57,6 +58,7 @@ var _park_warden_chunks := 4
 var _warden_phase := 0
 var view
 var launch
+var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
 var rogue: Node3D:
@@ -314,6 +316,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_pipe_works(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -374,6 +377,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
 	_release_destructibles()
+	_release_pipe_works()
 	_release_neutral_works()
 	HazardHits.clear_baited_kill_handler()
 	if events != null:
@@ -413,6 +417,23 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+
+
+func _host_pipe_works(map) -> void:
+	_release_pipe_works()
+	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	pipe_works = PipeWorks.new()
+	pipe_works.name = "PipeWorks"
+	ctx.root.add_child(pipe_works)
+	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+
+
+func _release_pipe_works() -> void:
+	if pipe_works != null and is_instance_valid(pipe_works):
+		pipe_works.queue_free()
+	pipe_works = null
 
 
 func _release_destructibles(immediate := false) -> void:
