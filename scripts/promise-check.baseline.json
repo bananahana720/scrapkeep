@@ -358,20 +358,6 @@
       "reason": "exit.speed_cruise is never read from handover(), so exit launches ignore this speed"
     },
     {
-      "id": "park:home_rows[].break.hp",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.hp",
-      "reason": "break.hp is never read, so enemy homes have no destructible health pool"
-    },
-    {
-      "id": "park:home_rows[].break.scrap",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.scrap",
-      "reason": "break.scrap is never read, so breaking a home cannot pay its authored scrap reward"
-    },
-    {
       "id": "park:home_rows[].reinforce.every_s",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",

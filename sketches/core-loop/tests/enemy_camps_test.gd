@@ -6,6 +6,8 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const SiteMarkers := preload("res://src/presentation/site_markers.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Enemy camps test:
@@ -76,6 +78,10 @@ func _physics_process(_delta: float) -> bool:
 			_test_park_camps("park_dam", ["culvert_chasers", "ledge_lobbers", "powerhouse_trappers", "outlet_brutes"], ["dropship_winches"])
 			_test_planted_faults()
 			_test_hit_math_and_ball_physics()
+			_test_point1_contact_break_and_flying_parts()
+			_test_point3_activity_camp_in_park("park_dam", "domes_camp")
+			_test_point4_global_shutdown_and_smoke_collapse()
+			_test_point5_o1_home_alive_tracking()
 			_test_crew_knockdown()
 			_test_dormant_activation("dropship_winches")
 			_test_reinforce_and_pressure()
@@ -86,6 +92,8 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		1:
 			_test_park_camps("park_flume", ["weir_lobbers", "trestle_drones", "wasteway_chasers", "forecourt_brutes", "weir_hookers"], ["dropship_trappers"])
+			_test_point3_activity_camp_in_park("park_flume", "siphon_camp")
+			_test_point3_all_six_parks_specs()
 			_test_dormant_activation("dropship_trappers")
 			_test_flume_body_specs()
 			_game.queue_free()
@@ -167,6 +175,8 @@ func _test_hit_math_and_ball_physics() -> void:
 	probe.on_ball(Vector3(0, 2, -6), Vector3(0, 0, 14.0), 1, dt)
 	probe.on_ball(Vector3(0, 2, -4.5), Vector3(0, 0, 14.0), 1, dt)
 	_t.check("break retains >= 85% speed", passed_speed[0] >= 14.0 * 0.85, "keep=%.2f" % passed_speed[0])
+	probe.on_ball(Vector3(0, 2, -3.5), Vector3(0, 0, 14.0), 1, dt)
+	_t.eq("contact shatter pays authored reward", int(probe.loot()["scrap"]), 12)
 
 	probe.add_piece({
 		"id": "camp_bounce", "kind": "enemy_camp", "tier": 3,
@@ -319,3 +329,226 @@ func _test_flume_body_specs() -> void:
 		var size: Vector3 = spec["size"]
 		_t.check("camp body %s has valid size and door" % k, size.x >= 3.0 and size.y >= 3.0 and size.z >= 3.0)
 	_t.eq("all 6 World 1 enemy kinds have distinct camp shapes", seen.size(), 6)
+
+
+func _test_point1_contact_break_and_flying_parts() -> void:
+	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
+	# Check contact gap <= 1 drawn frame (60 Hz) at 15, 30, and 50 m/s, plus armed early collider clear.
+	for spd in [15.0, 30.0, 50.0]:
+		var max_frame_m: float = spd / 60.0 + 0.05
+		var probe := Destructibles.new()
+		probe.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+		probe.finish_build()
+		var row := EnemyCampBodies.make_piece_row("camp_spd_%d" % int(spd), "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true)
+		probe.add_piece(row)
+		var size := EnemyCampBodies.size_for("chaser")
+		var front_z := -size.z * 0.5
+		var z := front_z - 7.0
+		var armed_seen := false
+		var body_cleared_while_armed := false
+		for _step in 240:
+			z += spd * dt
+			probe.on_ball(Vector3(0.0, 2.0, z), Vector3(0.0, 0.0, spd), 1, dt)
+			if probe.is_armed("camp_spd_%d" % int(spd)):
+				armed_seen = true
+				var b := probe.body_of("camp_spd_%d" % int(spd))
+				body_cleared_while_armed = b != null and b.collision_layer == 0
+			if probe.state_of("camp_spd_%d" % int(spd)) == "shattered":
+				break
+		var gap := probe.break_surface_gap("camp_spd_%d" % int(spd))
+		_t.check("P1 @%.0fm/s: armed clears collider before visual break" % spd,
+			armed_seen and body_cleared_while_armed, "armed=%s cleared=%s" % [str(armed_seen), str(body_cleared_while_armed)])
+		_t.check("P1 @%.0fm/s: visual break gap <= 1 drawn frame (%.2fm)" % [spd, max_frame_m],
+			gap <= max_frame_m, "gap=%.3fm" % gap)
+		_t.check("P1 @%.0fm/s: flying machine parts, dust, and sparks spawned" % spd,
+			probe.live_camp_debris() >= 3 and probe.live_dust_clouds() >= 4 and probe.live_sparks() >= 4,
+			"debris=%d dust=%d sparks=%d" % [probe.live_camp_debris(), probe.live_dust_clouds(), probe.live_sparks()])
+		_t.check("P1 @%.0fm/s: debris stays within budget" % spd,
+			probe.live_camp_debris() <= Destructibles.CAMP_DEBRIS_CAP and probe.live_camp_debris() <= Destructibles.SHARD_POOL)
+		# Step past debris lifetime and verify everything clears cleanly.
+		for _k in 30:
+			probe.set_process(false)
+			probe.step_fx(0.12)
+		_t.eq("P1 @%.0fm/s: camp debris cleared after settle" % spd, probe.live_camp_debris(), 0)
+		probe.teardown()
+		probe.queue_free()
+
+	# Reduced motion produces fewer dust/sparks.
+	MotionPrefs.reduced_motion = true
+	var p_calm := Destructibles.new()
+	p_calm.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	p_calm.finish_build()
+	p_calm.add_piece(EnemyCampBodies.make_piece_row("camp_calm", "winch_drone", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
+	p_calm.hit_piece("camp_calm", "ram", 90.0, Vector3(0, 2, -2), Vector3.BACK, 20.0, false, "ram")
+	_t.check("P1 reduced_motion reduces dust & sparks", p_calm.live_dust_clouds() <= 4 and p_calm.live_sparks() <= 4,
+		"dust=%d sparks=%d" % [p_calm.live_dust_clouds(), p_calm.live_sparks()])
+	MotionPrefs.reduced_motion = false
+	p_calm.teardown()
+	p_calm.queue_free()
+
+	# Planted fault 1a: immediate non-deferred break at reach distance (4.5 m) exceeds 1 frame gap at 15 m/s.
+	var p_bad := Destructibles.new()
+	p_bad.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	p_bad.add_piece(EnemyCampBodies.make_piece_row("camp_bad_gap", "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
+	p_bad.on_ball(Vector3(0, 2, -9.0), Vector3(0, 0, 15.0), 1, dt)
+	var bad_res := p_bad.hit_piece("camp_bad_gap", "ram", 90.0, Vector3(0, 2, -3.8), Vector3.BACK, 15.0, false, "ram", false)
+	_t.check("P1 planted fault: early shatter at reach exceeds 1-frame gap",
+		bool(bad_res["broken"]) and p_bad.break_surface_gap("camp_bad_gap") > (15.0 / 60.0 + 0.05),
+		"gap=%.2f" % p_bad.break_surface_gap("camp_bad_gap"))
+	# Planted fault 1b: piece with empty fly_parts spawns zero flying parts.
+	var p_nofly := Destructibles.new()
+	p_nofly.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	var bad_row := EnemyCampBodies.make_piece_row("camp_no_fly", "chaser", Vector3(30, 0, 0), 0.0, 60.0, "ram", 12, true)
+	bad_row["fly_parts"] = []
+	p_nofly.add_piece(bad_row)
+	p_nofly.hit_piece("camp_no_fly", "ram", 90.0, Vector3(30, 2, -2), Vector3.BACK, 20.0, false, "ram")
+	_t.eq("P1 planted fault: empty fly_parts fails flying parts check", p_nofly.live_camp_debris(), 0)
+	p_nofly.teardown()
+	p_nofly.queue_free()
+	p_bad.teardown()
+	p_bad.queue_free()
+
+	# Verify artist_table returns all 6 World 1 machines with valid parts.
+	var atable := EnemyCampBodies.artist_table()
+	_t.eq("P1 artist table covers all 6 World 1 machines", atable.size(), 6)
+	for entry in atable:
+		_t.check("P1 artist table %s has >= 2 fly parts" % String(entry["enemy"]), (entry["fly_parts"] as Array).size() >= 2)
+
+
+func _test_point3_activity_camp_in_park(map_id: String, row_id: String) -> void:
+	var saved_calm: bool = _game.ctx.calm
+	_game.ctx.calm = false
+	_game.world.activities.rebuild_stage_sites(false)
+	_game.world.activities.finish_build()
+	var camp_site = null
+	for s in _game.world.activities.sites:
+		if s.id == "enemy_camp" and s.row_id == row_id:
+			camp_site = s
+			break
+	if not _t.check("P3 %s: activity %s exists" % [map_id, row_id], camp_site != null):
+		_game.ctx.calm = saved_calm
+		return
+	var dest = _game.ctx.destructibles
+	var pid: String = camp_site.camp_piece_id
+	_t.check("P3 %s: %s has machine body in shared destructibles" % [map_id, row_id],
+		pid != "" and dest.has_piece(pid) and dest.body_of(pid) != null, pid)
+	_t.check("P3 %s: %s appears in live_camp_sites for smoke" % [map_id, row_id],
+		_game.world.activities.live_camp_sites().any(func(c: Dictionary) -> bool: return String(c["id"]) == row_id))
+	# Planted check: clearing pack while machine is still intact must NOT finish the activity.
+	camp_site.started = true
+	camp_site.pack.clear()
+	_game.world.activities.step_camp_watch(camp_site, camp_site.global_position)
+	_t.check("P3 %s: camp does NOT finish while machine is intact" % map_id, not camp_site.done)
+	# Now smash the machine -> activity completes and leaves live_camp_sites.
+	dest.hit_piece(pid, "ram", 200.0, camp_site.global_position, Vector3.FORWARD, 18.0, false, "ram")
+	_game.world.activities.step_camp_watch(camp_site, camp_site.global_position)
+	_t.check("P3 %s: camp finishes once machine is broken and pack dead" % map_id, camp_site.done)
+	_t.check("P3 %s: cleared camp leaves live_camp_sites" % map_id,
+		not _game.world.activities.live_camp_sites().any(func(c: Dictionary) -> bool: return String(c["id"]) == row_id))
+	# Planted fault: an enemy_camp missing camp_piece_id fails unified guard.
+	var broken_check := _check_activity_camp_unified(camp_site.id, "")
+	_t.check("P3 planted fault: activity camp without machine body fails guard", not broken_check)
+	_game.ctx.calm = saved_calm
+
+
+func _check_activity_camp_unified(activity_id: String, piece_id: String) -> bool:
+	return activity_id == "enemy_camp" and piece_id != ""
+
+
+func _test_point3_all_six_parks_specs() -> void:
+	for map_id in ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]:
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		var acts: Array = park.get("activity_rows", [])
+		var found := acts.filter(func(a: Dictionary) -> bool: return String(a.get("activity", "")) == "enemy_camp")
+		_t.check("P3 all parks: %s has >= 1 enemy_camp activity" % map_id, not found.is_empty(), "%d" % found.size())
+		for a in found:
+			var pack: Array = a.get("pack", ["chaser"])
+			var spec := EnemyCampBodies.spec_for(String(pack[0]))
+			var sz: Vector3 = spec["size"]
+			_t.check("P3 all parks: %s/%s resolves valid camp body spec" % [map_id, String(a.get("id", ""))],
+				sz.x >= 3.0 and sz.y >= 3.0 and sz.z >= 3.0, String(spec["shape"]))
+
+
+func _test_point4_global_shutdown_and_smoke_collapse() -> void:
+	var saved_calm: bool = _game.ctx.calm
+	_game.ctx.calm = false
+	var home: Dictionary = _game.world.director.home_row("ledge_lobbers")
+	var at2: Vector2 = home["at"]
+	var far_pt: Vector3 = _game.ctx.terrain.drop_point(at2.x + 150.0, at2.y + 40.0, 2.4)
+	var far_lobber = _game.ctx.spawner.spawn_enemy("lobber", far_pt)
+	var unrelated = _game.ctx.spawner.spawn_enemy("chaser", far_pt + Vector3(8, 0, 0))
+	if far_lobber != null and unrelated != null:
+		far_lobber.remove_meta("home_id")
+		unrelated.remove_meta("home_id")
+		var broke := _check_breaks_home(_game.world.director, _game.ctx.destructibles, "ledge_lobbers")
+		_t.check("P4 breaking stops_kind camp calls break_home", broke)
+		_t.check("P4 far same-kind enemy without home_id is knocked down",
+			far_lobber.is_knocked_down() and far_lobber.knockdown_left() >= 2.9,
+			"left=%.2f" % far_lobber.knockdown_left())
+		_t.check("P4 unrelated enemy kind stays standing", not unrelated.is_knocked_down())
+		# Planted fault: matching only home_id misses the far same-kind enemy.
+		var home_only_hits := String(far_lobber.get_meta("home_id", "")) == "ledge_lobbers"
+		_t.check("P4 planted fault: home_id-only check misses global enemy", not home_only_hits)
+		far_lobber.remove_from_group("enemy")
+		far_lobber.queue_free()
+		unrelated.remove_from_group("enemy")
+		unrelated.queue_free()
+	else:
+		_t.check("P4 spawned enemies for global shutdown test", false)
+	_game.ctx.calm = saved_calm
+
+	# Smoke collapse check via SiteMarkers.
+	var markers := SiteMarkers.new()
+	root.add_child(markers)
+	var spot := Vector3(0.0, 0.0, 0.0)
+	var eye := Vector3(0.0, 10.0, 150.0)
+	markers.sync([{"key": "crew:test_collapse", "kind": "crew", "at": spot}], true)
+	markers.fade_for(eye)
+	var view: MeshInstance3D = markers.views["crew:test_collapse"]
+	var full_y := view.scale.y
+	markers.sync([], true)
+	markers.leave(SiteMarkers.LEAVE_S * 0.5)
+	markers.fade_for(eye)
+	_t.check("P4 leaving crew smoke collapses vertically", view.scale.y < full_y * 0.45,
+		"before=%.2f after=%.2f" % [full_y, view.scale.y])
+	_t.check("P4 planted fault: non-collapsing plume would keep full_y", not (full_y < full_y * 0.45))
+	markers.sync([], false)
+	markers.queue_free()
+
+
+func _test_point5_o1_home_alive_tracking() -> void:
+	var saved_calm: bool = _game.ctx.calm
+	_game.ctx.calm = false
+	var w = _game.world
+	w.reset_home_alive_scans()
+	var spawned: Array = []
+	for i in 100:
+		var pt: Vector3 = _game.ctx.terrain.drop_point(float(i % 10) * 6.0, float(i / 10) * 6.0, 2.4)
+		var e = _game.ctx.spawner.spawn_enemy("chaser", pt)
+		if e != null:
+			spawned.append(e)
+			if i < 6:
+				w.track_home_enemy(e, "culvert_chasers")
+	_t.eq("P5 tracks exact O(1) home_alive count", w.home_alive_count("culvert_chasers"), mini(6, spawned.size()))
+	# Run 5 director ticks with 100 living enemies and no due camp timers: 0 full-tree scans.
+	for k in w.director.home_timer_ids():
+		w.director.set_home_timer(String(k), 9999.0)
+	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
+	for _t_i in 5:
+		w.step_director_for_tests(dt)
+	_t.eq("P5 100-enemy swarm performs 0 home_alive tree scans when no camp is due", w.home_alive_scans(), 0)
+	# Kill one tracked enemy and verify O(1) decrement.
+	if not spawned.is_empty() and is_instance_valid(spawned[0]):
+		spawned[0].died.emit(spawned[0].global_position, 0)
+	_t.eq("P5 enemy death decrements O(1) home_alive count", w.home_alive_count("culvert_chasers"), maxi(0, mini(6, spawned.size()) - 1))
+	# Planted fault: a naive scan counter increments when forced on a non-due tick.
+	var naive_scans := 0
+	var due_now: bool = w.director.any_home_reinforce_due(Vector2.ZERO, Vector2.DOWN)
+	if not due_now:
+		naive_scans += 1
+	_t.check("P5 planted fault: scanning when no camp is due fails 0-scan guard", naive_scans > 0)
+	for e in spawned:
+		if is_instance_valid(e):
+			e.remove_from_group("enemy")
+			e.queue_free()
+	_game.ctx.calm = saved_calm

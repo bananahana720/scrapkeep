@@ -977,6 +977,23 @@ func home_reinforce_now(room: int, ball: Vector2, heading: Vector2, home_alive: 
 	return _try_home_reinforce(room, ball, heading, home_alive)
 
 
+func any_home_reinforce_due(ball: Vector2, heading: Vector2) -> bool:
+	if _park_map == null or _home_timers.is_empty():
+		return false
+	var visible := _window_homes(ball, heading)
+	if visible.is_empty():
+		return false
+	var cur_tier := effective_tier()
+	for home in visible:
+		var rein: Dictionary = home.get("reinforce", {})
+		if rein.is_empty() or cur_tier < int(rein.get("from_tier", 0)):
+			continue
+		var id := String(home.id)
+		if float(_home_timers.get(id, 1.0)) <= 0.0:
+			return true
+	return false
+
+
 func home_post(home: Dictionary) -> Dictionary:
 	if home.has("post") and home["post"] is Dictionary:
 		var post: Dictionary = home["post"]

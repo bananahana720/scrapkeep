@@ -25,7 +25,7 @@ const KINDS := {
 		"sway": 0.12, "sway_hz": 0.1, "rise": 0.09, "grain": Vector2(2.5, 5.0), "puffs": 4.0, "stutter": 0.0},
 	"rogue": {"tint": WORKS_SMOKE, "height": 48.0, "width": 20.0, "alpha": 1.0, "foot": 0.2, "crown": 0.9, "rim_dark": 1.0,
 		"sway": 0.08, "sway_hz": 0.07, "rise": 0.07, "grain": Vector2(2.0, 4.0), "puffs": 6.0, "stutter": 0.8},
-	"crew": {"tint": CREW_SMOKE, "height": 30.0, "width": 16.0, "alpha": 1.3, "foot": 0.1, "crown": 0.8, "rim_dark": 0.6,
+	"crew": {"tint": CREW_SMOKE, "height": 56.0, "width": 16.0, "alpha": 1.3, "foot": 0.1, "crown": 0.8, "rim_dark": 0.6,
 		"sway": 0.05, "sway_hz": 0.2, "rise": 0.16, "grain": Vector2(3.0, 6.0), "puffs": 9.0, "stutter": 0.0},
 	"furnace": {"tint": WORKS_SMOKE, "height": 170.0, "width": 80.0, "alpha": 1.8, "foot": 0.3, "crown": 0.95, "rim_dark": 0.7,
 		"sway": 0.06, "sway_hz": 0.05, "rise": 0.035, "grain": Vector2(2.0, 3.5), "puffs": 0.0, "stutter": 0.0,
@@ -49,7 +49,7 @@ const FAR_GONE_M := 600.0
 const GROW_FROM_M := 130.0
 const GROW_MAX := 2.5
 const READ_EVERY := 0.25
-const LEAVE_S := 1.0
+const LEAVE_S := 1.4
 const EYE_STILL_M := 0.25
 
 var ctx
@@ -85,6 +85,15 @@ func setup(ctx_ref) -> void:
 			events.enemy_killed.connect(_on_enemy_killed)
 		if events.has_signal("activity_done"):
 			events.activity_done.connect(_on_activity_done)
+		if events.has_signal("world_fact"):
+			events.world_fact.connect(_on_world_fact)
+
+
+func _on_world_fact(fact: String, _at: Vector3) -> void:
+	if fact == "camp_broken":
+		_clock = 0.0
+		_fade_wait = 0.0
+		_last_eye = Vector3.INF
 
 
 func _on_stage_entered(_stage: int, _retry: bool) -> void:
@@ -234,6 +243,10 @@ static func sites(world, scrap, terrain) -> Array:
 		for home in director.live_homes():
 			var spot: Vector2 = home["at"]
 			out.append({"key": "crew:" + String(home["id"]), "kind": "crew", "at": _ground(terrain, Vector3(spot.x, 0.0, spot.y))})
+	var activities = world.get("activities") if world != null else null
+	if activities != null and activities.has_method("live_camp_sites"):
+		for camp in activities.live_camp_sites():
+			out.append({"key": "activity_camp:" + String(camp["id"]), "kind": "crew", "at": camp["at"]})
 	var plan = world.get("rogue_plan") if world != null else null
 	if plan is Dictionary and not plan.is_empty():
 		var at: Vector2 = plan["at"]
@@ -286,7 +299,7 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	plume_created.emit(key, material)
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.extra_cull_margin = float(row["width"]) * 0.5 * GROW_MAX
+	view.extra_cull_margin = maxf(float(row["width"]), float(row["height"])) * 0.5 * GROW_MAX
 	view.set_meta("kind", kind)
 	view.set_meta("at", at)
 	view.set_meta("far", bool(row.get("far", false)))
@@ -348,7 +361,15 @@ static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
 		view.global_position = eye + (at - eye) * k
 		view.scale = Vector3.ONE * k
 	else:
-		view.scale = Vector3.ONE * grow(distance)
+		var base_scale := Vector3.ONE * grow(distance)
+		if keep < 1.0 and String(view.get_meta("kind", "")) == "crew":
+			var collapse_y := maxf(0.03, keep * keep)
+			var widen := lerpf(1.0, 1.35, 1.0 - keep)
+			view.global_position = at - Vector3(0.0, (1.0 - keep) * 2.5, 0.0)
+			view.scale = Vector3(base_scale.x * widen, base_scale.y * collapse_y, base_scale.z * widen)
+		else:
+			view.global_position = at
+			view.scale = base_scale
 	(view.material_override as ShaderMaterial).set_shader_parameter("near_alpha", share)
 
 
