@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Arena := preload("res://src/boss/arena.gd")
 
@@ -9,7 +10,7 @@ const Arena := preload("res://src/boss/arena.gd")
 # the flight are set beside the first tick after it: the rail turns both in flight to the heading the next place is
 # entered on, so neither moves more than YAW_MAX_DEG at the cut. Horizontal speed after the cut is at least the flight's
 # last reading (the stage entry keeps it exactly; the bowl raises a slow ball to cruise). The flume launch comes down
-# inside the bowl, on landing rings marked at the touchdown.
+# inside the bowl, on the marked landing pad.
 #
 # Planted: a second run takes the dam launch with the rail's turn switched off (Launch.aim with no heading); its cut
 # must snap by more than YAW_MAX_DEG, or the measure cannot see a snap.
@@ -133,7 +134,12 @@ func _seam(before: Dictionary, after: Dictionary) -> bool:
 		return true
 	if name == "flume_to_bowl":
 		var launch = _game.world.launch
-		_bowl = {"rings": launch.landing_rings(), "pad": launch.landing_point}
+		var pad_marks: Array = launch.find_children("*", "MeshInstance3D", true, false).filter(func(v):
+			return v.visible and v.mesh == PropMeshes.launch_landing_pad(launch.PAD_RADIUS) and v.material_override is ShaderMaterial)
+		var mark := pad_marks[0] as MeshInstance3D if pad_marks.size() == 1 else null
+		var at_point: bool = mark != null and Vector2(mark.global_position.x - launch.landing_point.x, mark.global_position.z - launch.landing_point.z).length() < 0.1 \
+			and absf(mark.global_position.y - launch.landing_point.y) < 1.5
+		_bowl = {"rings": launch.landing_rings(), "pad": launch.landing_point, "pad_visible": at_point}
 		_phase = "bowl"
 	else:
 		_phase = "to_beacon"
@@ -200,8 +206,8 @@ func _judge_live() -> void:
 	var arena = _game.boss.arena if _game.boss != null and "arena" in _game.boss else null
 	var pad: Vector3 = _bowl.get("pad", Vector3.INF)
 	var inside: bool = arena != null and pad != Vector3.INF and arena.radius_of(pad) <= Arena.BANK_R
-	_report("flume_to_bowl landing rings", int(_bowl.get("rings", 0)) > 0 and inside,
-		"%d rings stand at the bowl entry; the pad marks %s, %s" % [_bowl.get("rings", 0), pad,
+	_report("flume_to_bowl landing pad", int(_bowl.get("rings", -1)) == 0 and bool(_bowl.get("pad_visible", false)) and inside,
+		"%d rings, pad visible at %s: %s, %s" % [_bowl.get("rings", -1), pad, _bowl.get("pad_visible", false),
 			("%.1f m from the bowl's centre (bank at %.0f)" % [arena.radius_of(pad), Arena.BANK_R]) if arena != null and pad != Vector3.INF else "no mark"])
 	var down: Vector3 = _bowl.get("touchdown", Vector3.INF)
 	var miss := Vector2(pad.x - down.x, pad.z - down.z).length() if pad != Vector3.INF and down != Vector3.INF else INF
