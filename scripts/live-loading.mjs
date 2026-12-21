@@ -78,7 +78,17 @@ let output = "",
   still = 0,
   at = 0;
 const elapsed = () => Math.round(performance.now() - started);
-const timeout = setTimeout(() => process.kill(-child.pid, "SIGKILL"), 115000);
+function finishCapture() {
+  if (lastMotion && elapsed() - lastMotion > still) {
+    still = elapsed() - lastMotion;
+    at = lastMotion;
+  }
+  video?.kill();
+}
+const timeout = setTimeout(() => {
+  finishCapture();
+  process.kill(-child.pid, "SIGKILL");
+}, 115000);
 function capture(node) {
   // Sample the compositor independently. A motionless menu can still draw at 60 fps.
   video = spawn(
@@ -139,13 +149,7 @@ for (const stream of [child.stdout, child.stderr])
     if (!started && output.includes("LIVE_START")) started = performance.now();
     const node = !video && /stream available on node ID: (\d+)/.exec(output);
     if (node) capture(node[1]);
-    if (data.includes("LIVE_DONE")) {
-      if (lastMotion && elapsed() - lastMotion > still) {
-        still = elapsed() - lastMotion;
-        at = lastMotion;
-      }
-      video?.kill();
-    }
+    if (data.includes("LIVE_DONE")) finishCapture();
   });
 const code = await new Promise((resolve) => child.on("close", resolve));
 clearTimeout(timeout);
@@ -155,6 +159,7 @@ const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
 const menu = ms("SCRAPKEEP_MENU_READY"),
   control = ms("SCRAPKEEP_FIRST_CONTROL"),
   pick = ms("LIVE_PICK"),
+  rolling = ms("LIVE_ROLL stage=1"),
   change = ms("LIVE_CHANGE"),
   roll = ms("LIVE_ROLL stage=" + stage),
   retry = ms("LIVE_RETRIED") - ms("LIVE_RETRY"),
@@ -167,7 +172,9 @@ console.log({
   dir,
   firstMotion,
   menu,
+  firstControl: control,
   pilotToControl: control - pick,
+  pilotToRoll: rolling - pick,
   stageChange: roll - change,
   arena,
   retry,
@@ -184,7 +191,8 @@ if (
   firstMotion > 2000 ||
   !(menu <= 5000) ||
   !(control > pick) ||
-  (warm && control - pick >= 3000) ||
+  !(rolling >= control) ||
+  (warm && rolling - pick >= 3000) ||
   !(roll > change) ||
   still > 1000 ||
   !(retry > 0 && title > 0) ||

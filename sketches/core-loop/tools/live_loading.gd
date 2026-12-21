@@ -8,7 +8,8 @@ var _playing_since := 0
 var _worst := 0
 var _samples := 0
 var _render_start := 0
-var _pipes := 0
+var _pipes := Vector4i.ZERO
+var _specializations := 0
 
 
 func _ready() -> void:
@@ -21,13 +22,19 @@ func _ready() -> void:
 func _drawn() -> void:
 	var now := Time.get_ticks_usec()
 	var gap := now - _last_draw
-	var pipes := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
-		+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
+	var pipes := Vector4i(
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)))
+	var specializations := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 	if _last_draw and gap > 50000:
-		print("LIVE_FRAME t=%d gap=%d draw=%d pipelines=%d heap_mb=%d textures_mb=%d buffers_mb=%d" % [
-			now, gap, now - _render_start, pipes - _pipes, OS.get_static_memory_usage() >> 20,
-			int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) >> 20,
+		var compiled := pipes - _pipes
+		print("LIVE_FRAME t=%d gap=%d draw=%d canvas=%d mesh=%d surface=%d on_demand=%d background=%d heap_mb=%d textures_mb=%d buffers_mb=%d" % [
+			now, gap, now - _render_start, compiled.x, compiled.y, compiled.z, compiled.w, specializations - _specializations,
+			OS.get_static_memory_usage() >> 20, int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) >> 20,
 			int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) >> 20])
+	_specializations = specializations
 	if _playing_since and now >= _playing_since + 3000000:
 		_worst = maxi(_worst, gap)
 		_samples += 1
