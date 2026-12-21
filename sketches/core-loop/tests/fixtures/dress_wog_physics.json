@@ -722,13 +722,13 @@
 	{
 		"layer": 4096,
 		"mask": 0,
-		"path": "Stage2/102/2",
+		"path": "Stage2/102/3",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 46.858696, -104)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/2/0",
+		"path": "Stage2/102/3/0",
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -737,13 +737,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/102/6",
+		"path": "Stage2/102/5",
 		"transform": "Transform3D(0.6401844, 0, -0.76822126, 0, 1, 0, 0.76822126, 0, 0.6401844, 52.24, 26.100151, 0.7999997)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/6/0",
+		"path": "Stage2/102/5/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -752,13 +752,13 @@
 	{
 		"layer": 4096,
 		"mask": 0,
-		"path": "Stage2/102/7",
+		"path": "Stage2/102/6",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52.24, 26.90015, 0.7999997)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/7/0",
+		"path": "Stage2/102/6/0",
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -767,13 +767,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/102/17",
+		"path": "Stage2/102/16",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 23.775654, 64)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/17/0",
+		"path": "Stage2/102/16/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -782,13 +782,13 @@
 	{
 		"layer": 4096,
 		"mask": 0,
-		"path": "Stage2/102/19",
+		"path": "Stage2/102/18",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 25.483416, 54)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/19/0",
+		"path": "Stage2/102/18/0",
 		"shape": "ConvexPolygonShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -797,13 +797,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/102/20/0/2",
+		"path": "Stage2/102/19/0/2",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.5, -4)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/20/0/2/0",
+		"path": "Stage2/102/19/0/2/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -812,13 +812,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/102/20/0/3",
+		"path": "Stage2/102/19/0/3",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 1.5, -4)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/20/0/3/0",
+		"path": "Stage2/102/19/0/3/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -827,13 +827,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/102/20/0/4",
+		"path": "Stage2/102/19/0/4",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8.5)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/102/20/0/4/0",
+		"path": "Stage2/102/19/0/4/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
