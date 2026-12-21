@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
@@ -37,10 +38,6 @@ class ProbeTerrain extends "res://src/world/terrain.gd":
 		_worlds.append(1)
 		_roots.append(null)
 		_heights.append(PackedFloat32Array())
-
-
-class GlidingKit:
-	var gliding := true
 
 
 var _t := T.new("highdraft_lift_test")
@@ -223,11 +220,12 @@ func _check_thermal() -> void:
 		return
 	var base: Vector3 = column["base"]
 	var dt := 1.0 / _hz
-	var kit := GlidingKit.new()
+	var kit := AugmentKit.new()
+	kit.gliding = true
 	var inside := base + Vector3.UP * RIDE_START
 	var lift: Array = _contraptions.step(dt, inside, Vector3.ZERO, kit, false).filter(func(f): return f["kind"] == "accel")
 	_t.check("(d) gliding inside thermal_c yields one accel fact of 34", lift.size() == 1 and (lift[0]["accel"] as Vector3).y == 34.0, str(lift))
-	var idle := GlidingKit.new()
+	var idle := AugmentKit.new()
 	idle.gliding = false
 	_t.eq("(d) not gliding: no lift", _accel(_contraptions.step(dt, inside, Vector3.ZERO, idle, false)), 0.0)
 	var outside := inside + Vector3.RIGHT * (float(column["spec"]["radius"]) + 1.0)

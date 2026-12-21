@@ -1,5 +1,6 @@
 extends SceneTree
 
+const OwlSling := preload("res://src/combat/owl_sling.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -78,12 +79,15 @@ func _reflectors(part: MeshInstance3D, brow: bool) -> bool:
 		return false
 	var mask: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var lit := false
+	var sides := {}
 	for index in points.size():
-		var local := points[index].y > 0.88 if brow else points[index].x < 0.2
+		var local := points[index].y > 0.88 if brow else absf(points[index].x) - OwlSling.HINGE.x < 0.2
 		if not local and mask[index].x > 0.02:
 			return false
 		lit = lit or mask[index].x > 0.7
-	return lit
+		if not brow and mask[index].x > 0.7:
+			sides[signf(points[index].x)] = true
+	return lit and (brow or sides.size() == 2)
 
 
 func _charged_shot(enemy, bulb: MeshInstance3D) -> bool:
@@ -113,7 +117,7 @@ func _sling(rate: int) -> void:
 	var cart := enemy.find_child("Carriage", true, false) as MeshInstance3D
 	var expressive := cart != null and cart.get_blend_shape_count() == 5 and cart.find_blend_shape_by_name("Track") == 3
 	var bulb := enemy.find_child("LobberBulb", true, false) as MeshInstance3D
-	var wing := enemy.find_child("FlightRight", true, false) as MeshInstance3D
+	var wing := enemy.find_child("Wings", true, false) as MeshInstance3D
 	var paint := cart.get_active_material(0) as StandardMaterial3D
 	var cup := enemy.find_child("SteelCradle", true, false) as MeshInstance3D
 	var search := 0.0
@@ -164,6 +168,11 @@ func _sling(rate: int) -> void:
 			elif neutral[index].y < -0.35:
 				chest_down = chest_down or travel.y < -0.64
 		_t.check("%d Hz beak sweeps aside and chest squats over fixed wheels" % rate, beak and chest_down and wheels_fixed)
+	var hinges := enemy.find_child("WingHinges", true, false) as Skeleton3D
+	var right := hinges.get_bone_pose(0) * OwlSling.EYELET
+	var left := hinges.get_bone_pose(1) * (Basis.FLIP_X * OwlSling.EYELET)
+	_t.check("%d Hz both eyes follow the sling ends" % rate,
+		right.is_equal_approx(band.transform * Vector3(1, 1, 0)) and left.is_equal_approx(band.transform * Vector3(-1, 1, 0)))
 	var taut := band.basis.x.length()
 	_t.check("%d Hz wing tips spread before release" % rate, enemy.shots == 1 and closed < opening and opening < taut and taut > 2.92)
 	var pouch := band.global_position

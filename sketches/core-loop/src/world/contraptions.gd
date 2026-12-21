@@ -2514,13 +2514,13 @@ func grapple_targets() -> Array[Dictionary]:
 func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node3D) -> ContraptionBiteBody:
 	var body := ContraptionBiteBody.new()
 	body.name = body_name
-	body.collision_layer = Augments.WORLD_MASK
+	body.collision_layer = Augments.GRAPPLE_HANDLE_MASK
 	body.collision_mask = 0
 	body.add_to_group(Augments.WORLD_ANCHOR_GROUP)
 	body.add_to_group(Augments.ANCHOR_GROUP)
 	body.position = at
 	var col := CollisionShape3D.new()
-	# Rivet reads the faces of every solid anchor in its path.
+	# Only grapple rays read this volume. The device keeps its own physical shape.
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 2.0
@@ -2536,7 +2536,7 @@ static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
 	if body == null or not is_instance_valid(body) or not (body is CollisionObject3D):
 		return
 	var co := body as CollisionObject3D
-	co.collision_layer = Augments.WORLD_MASK if enabled else 0
+	co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
 	for child in co.get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = not enabled

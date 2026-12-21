@@ -11,7 +11,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # Round 1: Harpoon-reactive contraptions & live sightline arcs.
 # Verifies across 60 / 90 / 120 Hz:
 #   1. Cables, launchers, valves, and cracked walls expose WORLD_ANCHOR_GROUP + ANCHOR_GROUP
-#      bite bodies on WORLD_MASK so every pilot's harpoon can latch them natively.
+#      bite bodies on the grapple layer so every pilot's harpoon can latch them natively.
 #   2. Cable grapple-chaining fires a boosted RideRail.line zip ride (both on auto-approach
 #      and on release-snap) and emits cable_grapple_chained.
 #   3. Launcher ballistic preview arc & landing beacon are drawn as ArrayMesh nodes
@@ -96,7 +96,7 @@ func _all_vc_enabled(root_node: Node) -> bool:
 func _run() -> void:
 	await process_frame
 	for hz in [60, 90, 120]:
-		_check_hz(hz)
+		await _check_hz(hz)
 	_check_sightlines_and_harpoon_helpers()
 	quit(_t.verdict())
 
@@ -108,14 +108,22 @@ func _check_hz(hz: int) -> void:
 	var c = made["node"]
 	var holder: Node3D = made["holder"]
 
+	await physics_frame
+	var space := holder.get_world_3d().direct_space_state
 	var bodies: Array = c.bite_bodies()
 	_t.eq(tag + " four interactive bite bodies built", bodies.size(), 4)
 	for b: Node3D in bodies:
 		var co := b as CollisionObject3D
-		_t.check(tag + " bite body %s is world anchor on WORLD_MASK" % b.name,
-			co != null and co.collision_layer == Augments.WORLD_MASK
+		_t.check(tag + " bite body %s is a grapple-only world anchor" % b.name,
+			co != null and co.collision_layer == Augments.GRAPPLE_HANDLE_MASK and co.collision_mask == 0
 			and b.is_in_group(Augments.WORLD_ANCHOR_GROUP)
 			and b.is_in_group(Augments.ANCHOR_GROUP))
+
+		var origin := b.global_position + Vector3.FORWARD * 6.0
+		var aimed := Augments.grapple_target(space, origin, Vector3.BACK, origin, 10.0, 0.0)
+		_t.check(tag + " harpoon hits %s" % b.name, aimed.get("body") == b, str(aimed))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, b.global_position, Augments.WORLD_MASK))
+		_t.check(tag + " no phantom wall at %s" % b.name, hit.get("collider") != b, str(hit))
 
 	# 1. Cable grapple-chain auto-latch with speed boost
 	var kit := FakeKit.new()
@@ -192,8 +200,8 @@ func _check_hz(hz: int) -> void:
 	c.reset()
 	_t.check(tag + " reset restores valve & wall open/broken + bite layers",
 		not bool(valve["open"]) and not bool(wall["broken"])
-		and (valve["bite_body"] as CollisionObject3D).collision_layer == Augments.WORLD_MASK
-		and (wall["bite_body"] as CollisionObject3D).collision_layer == Augments.WORLD_MASK
+		and (valve["bite_body"] as CollisionObject3D).collision_layer == Augments.GRAPPLE_HANDLE_MASK
+		and (wall["bite_body"] as CollisionObject3D).collision_layer == Augments.GRAPPLE_HANDLE_MASK
 		and (valve["bite_collar"] as Node3D).visible
 		and (wall["bite_collar"] as Node3D).visible)
 
