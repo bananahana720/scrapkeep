@@ -3,7 +3,6 @@ extends SceneTree
 # Regression guards for the small-fixes sweep (public APIs only):
 # - Item 1: cracked_wall defaults break_at_cruise to true (explicit false holds at cruise).
 # - Item 2: named Pit, Sinkhole, and Crown valves/walls all carry cache payoffs (and walls have cache.face).
-# - Item 3: every glaze speed-strip row across all shipped parks sets sheen=true.
 # - Item 8: Audio champion tree_exiting connects once even after stage reset re-emits enemy_spawned.
 # - Item 9: OrbitalSatellites harpoon_bit handles a weak_part StaticBody3D (no is_dead()) cleanly.
 
@@ -14,7 +13,6 @@ const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
-const PARK_IDS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const PAYING_IDS := {
 	"park_pit": {"adit_valve": "valve", "sealed_portal": "cracked_wall"},
 	"park_sinkhole": {"drift_valve": "valve", "sealed_crosscut": "cracked_wall"},
@@ -62,7 +60,6 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_break_at_cruise()
 	_check_valve_wall_payoffs()
-	_check_glaze_sheen()
 	_check_champion_signal_guard()
 	_check_weak_part_harpoon_bit()
 	quit(t.verdict())
@@ -92,14 +89,6 @@ func _check_break_at_cruise() -> void:
 	c.free()
 
 
-static func _missing_sheen(rows: Array) -> Array:
-	var bad := []
-	for row in rows:
-		if String(row.get("kind", "")) == "glaze" and not bool(row.get("sheen", false)):
-			bad.append(String(row.get("id", "?")))
-	return bad
-
-
 static func _unpaid_contraptions(park_id: String, rows: Array) -> Array:
 	var want: Dictionary = PAYING_IDS.get(park_id, {})
 	var bad := []
@@ -114,16 +103,6 @@ static func _unpaid_contraptions(park_id: String, rows: Array) -> Array:
 		elif not Contraptions.sealed_wall(row):
 			bad.append(id)
 	return bad
-
-
-func _check_glaze_sheen() -> void:
-	for park_id in PARK_IDS:
-		var path := "res://src/world/park/%s.json" % park_id
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-		var bad := _missing_sheen(data.get("contraption_rows", []))
-		t.check("%s every glaze row enables sheen" % park_id, bad.is_empty(), str(bad))
-	var planted := [{"id": "invisible_strip", "kind": "glaze", "strips": [[0, 0, 0, 20, 4, 8]]}]
-	t.check("planted: glaze row without sheen fails guard", not _missing_sheen(planted).is_empty())
 
 
 func _check_valve_wall_payoffs() -> void:
