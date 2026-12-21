@@ -89,6 +89,8 @@ var _still_wait := false
 
 var _dawn_backdrop: Control
 var _dawn_sparks: Wordmark.Sparks
+var _dawn_yard: TextureRect
+var _dawn_time := 0.0
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -312,6 +314,7 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
+		_dawn_yard = yard
 	if ResourceLoader.exists(DAWN_PILOT_PATH):
 		var pilot := TextureRect.new()
 		pilot.texture = load(DAWN_PILOT_PATH)
@@ -2168,6 +2171,11 @@ func _step_title(delta: float) -> void:
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, reduced)
 	if _dawn_backdrop.visible:
+		if _dawn_yard != null:
+			_dawn_time += delta
+			var pan := 0.0 if reduced else 0.03 * _dawn_backdrop.size.x
+			_dawn_yard.offset_left = -pan * (1.0 + sin(_dawn_time * 0.78))
+			_dawn_yard.offset_right = 2.0 * pan + _dawn_yard.offset_left
 		_dawn_sparks.visible = not reduced
 		if not reduced:
 			_dawn_sparks.advance(delta)

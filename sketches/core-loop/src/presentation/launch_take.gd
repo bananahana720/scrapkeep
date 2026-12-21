@@ -31,6 +31,7 @@ var _on_cover := Callable()
 var _ready_check := Callable()
 var _cover_gate := Callable()
 var _wind_s := WIND_S
+var _last_menu_frame := 0
 var _wordless := false
 var _layer: CanvasLayer
 var _panel: ColorRect
@@ -108,6 +109,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_ready_check = ready_check
 	_cover_gate = cover_gate
 	_wind_s = wind_s
+	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
 	var stamped := _dress_word(taken_part)
 	_wordless = wordless and not stamped
 	_t = 0.0
@@ -146,7 +148,15 @@ func _dress_word(taken_part: String) -> bool:
 
 
 func _process(delta: float) -> void:
-	advance(minf(delta, 1.0 / 30.0))
+	if _last_menu_frame == 0:
+		advance(minf(delta, 1.0 / 30.0))
+		return
+	# A menu swipe follows the clock even during a slow first draw. Flights
+	# still track the moving ball and their simulation gate.
+	var now := Time.get_ticks_usec()
+	var elapsed := now - _last_menu_frame
+	_last_menu_frame = now
+	advance(elapsed / 1000000.0)
 
 
 func advance(delta: float) -> void:
