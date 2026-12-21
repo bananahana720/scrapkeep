@@ -43907,6 +43907,157 @@
    }
   },
   {
+   "id": "camp_burrower",
+   "path": "res://assets/models/world_two/camp_burrower.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 burrower spoil auger)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_burrower.py",
+    "note": "Spoil auger with Base (rock heap + square-timber trestle), Part_1..Part_5 (steel, pivots at CoM), hinged low-end Door flap, tilted helical Spin screw, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged door, spinning helical screw, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_burrower_remains",
+   "path": "res://assets/models/world_two/camp_burrower_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 burrower remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_burrower.py",
+    "note": "Trough lying as a plain 3.4 m wide slope (y=0.0 at front +Z to y=1.5 at back -Z), snapped screw beside it, trestle stubs, and RampLow/RampHigh empties."
+   }
+  },
+  {
+   "id": "camp_drill_crew",
+   "path": "res://assets/models/world_two/camp_drill_crew.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 drill_crew mining drill jumbo)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_drill_crew.py",
+    "note": "Rail-mounted drill jumbo with Base (steel+timber), Part_1..Part_5 (pivots at CoM), hinged front Door plate, spinning middle fluted Spin drill bit, twin Lamp headlamps, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged front plate, spinning drill bit, twin lamps, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_drill_crew_remains",
+   "path": "res://assets/models/world_two/camp_drill_crew_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 drill_crew remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_drill_crew.py",
+    "note": "Carriage flipped wheels-up, three drill arms folded beneath it, crushed air tank, rails, and sleepers."
+   }
+  },
+  {
+   "id": "camp_lamp_swarm",
+   "path": "res://assets/models/world_two/camp_lamp_swarm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 lamp_swarm charging cabin)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_lamp_swarm.py",
+    "note": "Open-fronted corrugated iron charging cabin with Base (timber+steel), Part_1..Part_5 (pivots at CoM), hinged counter Door flap, gable exhaust Spin fan, 12+1 Lamp lenses, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged counter flap, spinning gable fan, lit cap-lamps, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_lamp_swarm_remains",
+   "path": "res://assets/models/world_two/camp_lamp_swarm_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 lamp_swarm remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_lamp_swarm.py",
+    "note": "Flat heap of thick corrugated iron sheets with 6 lit cap-lamps nestled in metal cups among them."
+   }
+  },
+  {
+   "id": "camp_pit_jaw",
+   "path": "res://assets/models/world_two/camp_pit_jaw.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 pit_jaw jaw crusher)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_pit_jaw.py",
+    "note": "Jaw crusher with Base (timber+steel), Part_1..Part_5 (pivots at CoM), top-hinged moving jaw Door plate, 3.0 m spoked Spin flywheel, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged moving jaw plate, spinning 3 m flywheel, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_pit_jaw_remains",
+   "path": "res://assets/models/world_two/camp_pit_jaw_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 pit_jaw remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_pit_jaw.py",
+    "note": "Shut ribbed iron jaws (>= 1.8 m cover height), buckled flywheel, and broken hopper timbers."
+   }
+  },
+  {
+   "id": "camp_prop_crew",
+   "path": "res://assets/models/world_two/camp_prop_crew.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 prop_crew saw bench)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_prop_crew.py",
+    "note": "Prop saw bench with Base (timber+steel), Part_1..Part_5 (pivots at CoM), hinged log-feed Door gate, 2.6 m Spin circular saw blade, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible World 2 camp machine with 5 separately flying parts, hinged gate, spinning saw blade, lamp, and 2-material static base (10 draws total)."
+  },
+  {
+   "id": "camp_prop_crew_log",
+   "path": "res://assets/models/world_two/camp_prop_crew_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 prop_crew rolling hazard log)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_prop_crew.py",
+    "note": "Standalone rolling pit-prop log, 0.55 m diameter, 3.6 m long along X, origin at centre (176 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "camp_prop_crew_remains",
+   "path": "res://assets/models/world_two/camp_prop_crew_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 2 prop_crew remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/camp_prop_crew.py",
+    "note": "Collapsed saw bench, bent stopped blade, snapped hood, stakes, and chain heap."
+   }
+  },
+  {
    "id": "burrower_clips",
    "path": "res://assets/models/world_two/clips/burrower_clips.glb",
    "class": "enemy",
@@ -45158,15 +45309,21 @@
   "burrower_clips",
   "camp_barrel",
   "camp_bench",
+  "camp_burrower",
+  "camp_burrower_remains",
   "camp_call_box",
   "camp_chaser",
   "camp_chaser_remains",
   "camp_crate_stack",
+  "camp_drill_crew",
+  "camp_drill_crew_remains",
   "camp_fence",
   "camp_fire_pit",
   "camp_hooker",
   "camp_hooker_remains",
   "camp_lamp_post",
+  "camp_lamp_swarm",
+  "camp_lamp_swarm_remains",
   "camp_launch_gate",
   "camp_launch_gate_detail1",
   "camp_launch_gate_detail2",
@@ -45183,9 +45340,14 @@
   "camp_pet",
   "camp_pet_pen",
   "camp_pet_tripo",
+  "camp_pit_jaw",
+  "camp_pit_jaw_remains",
   "camp_plated_brute",
   "camp_plated_brute_remains",
   "camp_plaza",
+  "camp_prop_crew",
+  "camp_prop_crew_log",
+  "camp_prop_crew_remains",
   "camp_sandbox_yard",
   "camp_scrapbook_lectern",
   "camp_settings_console",
