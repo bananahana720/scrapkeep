@@ -1,20 +1,20 @@
 {
-  "bake_json_sha256": "12ce4697183d7fb6bf41cae4e4a4444121cd8f1ae7652bbc4c39d9572d0ba1c3",
+  "bake_json_sha256": "260178ebe2bf777a5695309bb472551c2558832b6c8e5fae0637e98903a388ea",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
     "region_c_2.bin": "5010d49e0657e978f1803a42caaf1c4b0117154473076bc7a4bdc34cf4b6b618",
-    "region_col_0.bin": "88c2c23e47b37b030e0af09824569b13ed64583aed1a30f2a5922031ec867794",
-    "region_col_1.bin": "10940f86fd2e92673a9656d910eb2db615d705737d5d84a1beee504fa9699a96",
-    "region_col_2.bin": "c31ba2e924ebd6c758eed1e566e6a1f4cb2aecc627014b6c9018904309bc89b2",
-    "region_col_3.bin": "60dc372919e9c12bc1e05cfd8161954bf23af09cd6ff0a46829e1fe134613a6d",
-    "region_h_0.bin": "dd40e2c770069100a0261393563277174e202d43c3989b3db92ef1b27c4b4bcd",
-    "region_h_1.bin": "09845753d47aace39f3ccbb1109e0cdb89b66e483ce1f0751d12b74970bd73f3",
-    "region_h_2.bin": "2fa8a10635735943427ad5509bc9282244662317cf917f7c5bdd1d7011680401",
-    "region_h_3.bin": "142de0647c8be82851c63ed23c03100e0aabdcfaef7a19d16e8ece717eac19a3"
+    "region_col_0.bin": "ebf3bd2c565e813c3d3bea982744dc7f1c752ec38d74b1fcd229633493c843ff",
+    "region_col_1.bin": "7143ef83d29fc34624691809c03a8eb57a91f692bf5a0294674164901db528b8",
+    "region_col_2.bin": "87c1642ee6812a172eec9c7708a034be6958f0b90e8b2338e415e4d0a8389bf5",
+    "region_col_3.bin": "f937407af6a5ae63dd101be63ace9455f2f7c8ea8617a1275396220bc80db17b",
+    "region_h_0.bin": "d675aea1de5d4274d698db2169832c9bb647676bc87e0bac018bf155a1e7be49",
+    "region_h_1.bin": "d94a2816c890cd36bf194c69d03ac2b6fe9505f35d6356fa12019225f62dff69",
+    "region_h_2.bin": "316d01737ec8ce3aaba1f0e33878851e37fa66a31cd8b454f308cc37a69f3e7b",
+    "region_h_3.bin": "6f2f50868a51ba7f3bec64090d679bf9891a4cb31a41a420e906db92646b6877"
   },
   "map": "park_sinkhole",
-  "park_sha256": "412e371e41e4d07437ffc4f4ba811d28429a03f6abb13f90fdb3f983cf773696",
+  "park_sha256": "7d03dce79b6e251de4e1a92c8ee03a5f374c3c94d95b36408f64c825118523bd",
   "region_size": 1024,
   "regions": [
     {
@@ -23,7 +23,7 @@
       "height": "region_h_0.bin",
       "height_range": [
         -100.0,
-        0.0
+        9.18788146972656
       ],
       "location": [
         -1,
@@ -36,7 +36,7 @@
       "height": "region_h_1.bin",
       "height_range": [
         -100.0,
-        4.13544225692749
+        9.18788146972656
       ],
       "location": [
         0,
@@ -49,7 +49,7 @@
       "height": "region_h_2.bin",
       "height_range": [
         -119.974998474121,
-        65.0
+        130.0
       ],
       "location": [
         -1,
@@ -62,7 +62,7 @@
       "height": "region_h_3.bin",
       "height_range": [
         -120.0,
-        21.3636322021484
+        66.3636322021484
       ],
       "location": [
         0,
