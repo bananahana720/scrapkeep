@@ -1,5 +1,6 @@
 extends RefCounted
 
+const MusicFiles := preload("res://src/presentation/music_files.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -225,22 +226,7 @@ static func take_manifest(id: String) -> String:
 
 
 static func resolve_manifest(manifest_path: String, sidecar_dir := "") -> String:
-	if manifest_path == "":
-		return ""
-	var prefix := "res://assets/music_ace/"
-	if stand_in_dir != "" and manifest_path.begins_with(prefix):
-		var stand_in := ProjectSettings.globalize_path(stand_in_dir.path_join(manifest_path.trim_prefix(prefix)))
-		if FileAccess.file_exists(stand_in):
-			return stand_in
-	var source := ProjectSettings.globalize_path(manifest_path)
-	if FileAccess.file_exists(source):
-		return source
-	if manifest_path.begins_with(prefix):
-		var base := sidecar_dir if sidecar_dir != "" else OS.get_executable_path().get_base_dir()
-		var sidecar := base.path_join("music_ace").path_join(manifest_path.trim_prefix(prefix))
-		if FileAccess.file_exists(sidecar):
-			return sidecar
-	return ""
+	return MusicFiles.resolve(manifest_path, sidecar_dir, stand_in_dir)
 
 
 # A stand-in tree for the packs' stems, for tests and tools: every pack's stems are read from here.

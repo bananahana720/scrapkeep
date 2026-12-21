@@ -240,6 +240,10 @@ func is_built() -> bool:
 	return _queue.is_empty()
 
 
+func prepare_frame() -> void:
+	_slice(BUILD_SLICE_USEC)
+
+
 func prepare_reap() -> void:
 	set_process(false)
 	_queue.clear()

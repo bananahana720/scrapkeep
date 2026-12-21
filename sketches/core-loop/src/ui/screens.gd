@@ -88,6 +88,9 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _dawn_backdrop: Control
+var _dawn_sparks: Wordmark.Sparks
+var _dawn_yard: TextureRect
+var _dawn_time := 0.0
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -312,6 +315,7 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
+		_dawn_yard = yard
 	if ResourceLoader.exists(DAWN_PILOT_PATH):
 		var pilot := TextureRect.new()
 		pilot.texture = load(DAWN_PILOT_PATH)
@@ -323,6 +327,8 @@ func _build_dawn_backdrop() -> void:
 		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(pilot)
+	_dawn_sparks = Wordmark.Sparks.new()
+	_dawn_backdrop.add_child(_dawn_sparks)
 
 
 func _build_play_status() -> void:
@@ -334,7 +340,7 @@ func _build_play_status() -> void:
 	_play_status_box.visible = false
 	_play_status_label = _label(UiTokens.BODY)
 	_play_status_label.add_theme_color_override("font_color", Palette.SAND)
-	_play_status_label.text = "Preparing Spillway"
+	_play_status_label.text = "Loading"
 	_play_status_box.add_child(_play_status_label)
 	_play_status_bar = ProgressBar.new()
 	_play_status_bar.show_percentage = false
@@ -385,12 +391,12 @@ func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	var show := waiting and _state == "title" and _actions.visible
 	_play_status_box.visible = show
 	if show:
-		_play_status_label.text = label if label != "" else "Preparing Spillway"
+		_play_status_label.text = label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 	var primary := _primary_title_button()
 	if primary != null:
 		if waiting:
-			primary.text = "Preparing"
+			primary.text = "Starting"
 			primary.disabled = true
 		elif _primary_action_text != "":
 			primary.text = _primary_action_text
@@ -481,7 +487,7 @@ func _ensure_camp():
 		_camp_node.button_for("work_orders").pressed.connect(toggle_work_orders)
 		_camp_node.button_for("logbook").pressed.connect(toggle_logbook)
 		_camp_node.button_for("achievements").pressed.connect(_press.bind("key_a"))
-		_camp_node.button_for("settings").pressed.connect(_press.bind("key_s"))
+		_camp_node.button_for("settings").pressed.connect(toggle_settings)
 		_camp_node.back.pressed.connect(_press.bind("key_k"))
 		_camp_node.companion_button().pressed.connect(walk_companion)
 		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
@@ -2219,6 +2225,17 @@ func _step_title(delta: float) -> void:
 	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, reduced)
+	if game.has_method("gameplay_load_progress"):
+		_play_plate.show_progress(game.gameplay_load_progress())
+	if _dawn_backdrop.visible:
+		if _dawn_yard != null:
+			_dawn_time += delta
+			var pan := 0.0 if reduced else 0.03 * _dawn_backdrop.size.x
+			_dawn_yard.offset_left = -pan * (1.0 + sin(_dawn_time * 0.78))
+			_dawn_yard.offset_right = 2.0 * pan + _dawn_yard.offset_left
+		_dawn_sparks.visible = not reduced
+		if not reduced:
+			_dawn_sparks.advance(delta)
 	if _title_more.visible and reduced:
 		_set_compact_title(false)
 		_layout_backdrop()

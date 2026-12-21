@@ -118,7 +118,8 @@ void fragment() {
 const THUMP_DECAY := 0.11
 
 
-func setup(ctx) -> void:
+func setup(ctx, staged := false) -> void:
+	set_process(false)
 	name = "TitleStage"
 	_ctx = ctx
 	intro_hold = ctx.root != null and ctx.root.has_meta(&"intro_hold")
@@ -135,16 +136,30 @@ func setup(ctx) -> void:
 	stage.name = "SpillwayServiceDeck"
 	viewport.add_child(stage)
 	_build_lights()
-	_build_deck()
-	_build_motes()
-	_build_heroes()
-	_build_companion()
 	camera = Camera3D.new()
 	camera.name = "TitleCamera"
 	camera.fov = 48.0
 	camera.environment = _environment
 	stage.add_child(camera)
 	camera.current = true
+	if staged:
+		# Draw each addition behind the menu. A disabled viewport would
+		# defer every surface until the frame that reveals the full deck.
+		_configure_view()
+		camera.position = CAMERA_AT
+		camera.look_at(LOOK)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	await _build_deck(staged)
+	if staged:
+		await get_tree().process_frame
+	_build_motes()
+	for row in PILOTS:
+		if staged:
+			await get_tree().process_frame
+		deck_antics.append(_build_shell(row))
+	if staged:
+		await get_tree().process_frame
+	_build_companion()
 	_build_sun()
 	cast_hero()
 	_layer = CanvasLayer.new()
@@ -285,7 +300,7 @@ func set_camp_walk(on: bool) -> void:
 	show_flow(_flow_state)
 
 
-func _sync_dressing() -> void:
+func _configure_view() -> void:
 	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
 	var low := GraphicsPreset.current == "low"
 	viewport.msaa_3d = spec.msaa
@@ -298,6 +313,11 @@ func _sync_dressing() -> void:
 	_sun.shadow_enabled = not low
 	_fill.light_energy = WorldLook.TITLE.fill
 	_resize()
+
+
+func _sync_dressing() -> void:
+	_configure_view()
+	var low := GraphicsPreset.current == "low"
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED
 		return
@@ -691,8 +711,10 @@ const DECK := [
 ]
 
 
-func _build_deck() -> void:
+func _build_deck(staged: bool) -> void:
 	for row in DECK:
+		if staged:
+			await get_tree().process_frame
 		var model := visual_scene(row[1])
 		if model == null:
 			warn_missing(row[1])
@@ -900,11 +922,6 @@ func _step_beacons(live: bool) -> void:
 		var tint := Color(1.0, 0.72, 0.32) if bool(d.amber) else Color(0.54, 0.94, 0.86)
 		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(d.scale)), pos))
 		multi.set_instance_color(i, Color(tint, 0.55 * edge * open_w))
-
-
-func _build_heroes() -> void:
-	for row in PILOTS:
-		deck_antics.append(_build_shell(row))
 
 
 const PILOT_ALIASES := {"patch": "line_splicer"}

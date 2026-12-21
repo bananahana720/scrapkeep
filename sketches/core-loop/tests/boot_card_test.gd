@@ -141,6 +141,7 @@ func _run() -> void:
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
 	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled and play.modulate.a == 1.0)
+	_t.eq("Play keeps its width when it is pressed early", play.size.x, TitleReveal.Wordmark.BUTTON.x)
 	var logo := boot.find_child("Wordmark", true, false) as TextureRect
 	_t.check("the tilted name starts wider than Play", logo != null and logo.size.x * logo.scale.x > play.size.x and logo.rotation < 0.0)
 	var steps: Array[String] = []
