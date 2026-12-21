@@ -151,6 +151,10 @@ func _weight() -> void:
 		and is_equal_approx(warden.get_shader_parameter("width_cap"), InkOutline.WIDTH_CAP.warden)
 		and is_equal_approx(warden.get_shader_parameter("fade_to"), InkOutline.FADE_TO))
 	var code := (warden.shader as Shader).code
+	var pilot := InkOutline.ink("pilot")
+	_t.check("a pilot's line tucks behind the thin layers it wears, so it cannot break through them; others keep theirs",
+		float(pilot.get_shader_parameter("tuck")) >= 0.05 and float(warden.get_shader_parameter("tuck")) == 0.0
+		and code.contains("(w + tuck)"))
 	_t.check("the pass is a flat, front-culled hull that casts no shadow", code.contains("unshaded") and code.contains("cull_front")
 		and code.contains("IN_SHADOW_PASS") and code.contains("CUSTOM0") and code.contains("abs(PROJECTION_MATRIX[1][1])"))
 

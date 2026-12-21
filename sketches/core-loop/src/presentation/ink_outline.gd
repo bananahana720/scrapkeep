@@ -11,6 +11,9 @@ const INK := Color(0.08, 0.09, 0.11)
 const ROLES := ["pilot", "enemy", "warden", "boss"]
 const WIDTH_PX := {"pilot": 1.75, "enemy": 2.0, "warden": 2.5, "boss": 3.4}
 const WIDTH_CAP := {"pilot": 0.036, "enemy": 0.072, "warden": 0.135, "boss": 0.22}
+# Extra depth the line hides behind its own body, in metres. A pilot wears thin layers (lapels, fur fans, brows) a few
+# centimetres apart, and without it the line of the layer under breaks through the one on top as black shards.
+const TUCK := {"pilot": 0.05, "enemy": 0.0, "warden": 0.0, "boss": 0.0}
 const FADE_FROM := 65.0
 const FADE_TO := 95.0
 const FADE_RANGE := {
@@ -33,6 +36,7 @@ render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled, skip_vert
 uniform vec4 ink : source_color = vec4(0.08, 0.09, 0.11, 1.0);
 uniform float width_px = 1.8;
 uniform float width_cap = 0.06;
+uniform float tuck = 0.0;
 uniform float fade_from = 65.0;
 uniform float fade_to = 95.0;
 %s
@@ -55,7 +59,7 @@ void vertex() {
 	float w = min(width_px * per_px, width_cap) * (1.0 - smoothstep(fade_from, fade_to, depth)) * has;
 	// Out along the welded normal, then back along the eye's ray by as much: the rim keeps its place on screen but
 	// tucks behind the body's own creases instead of crossing them.
-	at += out_dir * w + normalize(at) * w;
+	at += out_dir * w + normalize(at) * (w + tuck);
 	VERTEX = at;
 	NORMAL = out_dir;
 	POSITION = PROJECTION_MATRIX * vec4(at, 1.0);
@@ -210,6 +214,7 @@ static func ink(role: String) -> ShaderMaterial:
 		mat.set_shader_parameter("ink", INK)
 		mat.set_shader_parameter("width_px", WIDTH_PX[role])
 		mat.set_shader_parameter("width_cap", WIDTH_CAP[role])
+		mat.set_shader_parameter("tuck", TUCK[role])
 		mat.set_shader_parameter("fade_from", fade.x)
 		mat.set_shader_parameter("fade_to", fade.y)
 		mat.set_meta("ink_role", role)
