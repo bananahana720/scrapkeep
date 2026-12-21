@@ -100,8 +100,8 @@ func _piece(id: String, heading := Vector3.RIGHT, release := 20.0) -> void:
 
 func _tech(id: String, beat: int, aim := Vector3.RIGHT, camera_offset := Vector3.ZERO) -> int:
 	_game.camera.set_physics_process(false)
-	_game.camera.cam.get_parent().global_position = _player.ball_position() + camera_offset
-	_game.camera.cam.global_basis = Basis.looking_at(aim)
+	_game.camera.cam.sight.global_position = _player.ball_position() + camera_offset
+	_game.camera.cam.sight.global_basis = Basis.looking_at(aim)
 	return int(_combat.ultimate._ult_rows[id]["tech"].call(beat, _player.ball_position(), aim, 1.0))
 
 
@@ -154,8 +154,8 @@ func _shape_dispatch_fixture() -> void:
 		var wall_x := 2.8 if ram else 6.5
 		wall.global_position = _player.ball_position() + Vector3.RIGHT * wall_x
 		_game.camera.set_physics_process(false)
-		_game.camera.cam.get_parent().global_position = _player.ball_position()
-		_game.camera.cam.global_basis = Basis.looking_at(Vector3.RIGHT)
+		_game.camera.cam.sight.global_position = _player.ball_position()
+		_game.camera.cam.sight.global_basis = Basis.looking_at(Vector3.RIGHT)
 		await physics_frame
 		await physics_frame
 		match entry:

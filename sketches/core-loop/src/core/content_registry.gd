@@ -113,9 +113,9 @@ const GOLDEN_HASHES := {
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
 	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
-	"alpha_defs.DEFS": "e576f5afbb1e430c685ef3bc5368d4a89076c515c2c7fbb3eebd0983f680429e",
-	"park_defs.DEFS": "ee4d73f5ddbd525b7fe15dc364d71e389913d8e0226ae78b3b99d90122f8cdc4",
-	"slice_defs.DEFS": "fe305bd994533d30d794ac51478f4d9af46899cf33fbf369a152421c28d13db3",
+	"alpha_defs.DEFS": "677227a13c8223e649d6e234c3d8124ebb54c8a6eedfe981b0616ec0824331b4",
+	"park_defs.DEFS": "ed3c77637ede9d986dcf3b89847ce41b3b562e8056959377a7f31a3452a3fb31",
+	"slice_defs.DEFS": "07f1063c887db1ebb5dd62af276e99458cb6ca7ba2d4dffdcf563c2cc2fe491a",
 	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
 }

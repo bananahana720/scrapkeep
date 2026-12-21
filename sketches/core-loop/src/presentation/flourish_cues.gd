@@ -418,6 +418,7 @@ func _on_flow_changed(state: String) -> void:
 		_drop_clear()
 		_after_clear = ""
 		_after_fight.clear()
+		_earned_in_fight.clear()
 		_asked_reveals.clear()
 		_chain.clear()
 		_victory_ids.clear()

@@ -5827,7 +5827,10 @@ func _detect_after(enemy: Node3D, kind: String, result: Dictionary) -> void:
 func _on_threat_rose(tier: int) -> void:
 	if ctx.calm or not ctx.flow.in_stage() or tier <= _reinforcement_tier:
 		return
-	var reserves: Array = Roster.THREAT_REINFORCEMENTS.get(ctx.flow.stage_def().get("ancient", ""), [])
+	var stage: Dictionary = ctx.flow.stage_def()
+	if not stage.get("threat_reinforcements", true):
+		return
+	var reserves: Array = Roster.THREAT_REINFORCEMENTS.get(stage.get("ancient", ""), [])
 	if tier > reserves.size():
 		return
 	var director = _director()
@@ -6956,9 +6959,9 @@ func _step_hot_wire(ball: Vector3, anchor: Vector3, enemies: Array) -> void:
 func _on_mutation_smash(enemy: Node3D, at: Vector3, _speed: float) -> void:
 	if has_grapple_mutation("tether_slam") and _tether_slam_armed.is_empty():
 		trigger_tether_slam()
-	if has_grapple_mutation("dragnet_siphon") and is_instance_valid(enemy) and not enemy.is_dead():
+	if has_grapple_mutation("dragnet_siphon") and _pinnable(enemy):
 		var pull: Vector3 = ctx.player.ball_position() - at
-		if pull.length_squared() > 0.01 and enemy.has_method("knock") and not _fights_posture(enemy):
+		if pull.length_squared() > 0.01 and not _fights_posture(enemy):
 			enemy.knock(pull.normalized(), 12.0)
 			_note_grapple_mut("dragnet_siphon", {"snagged": at})
 

@@ -158,12 +158,12 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_clear_preview()
 	AttackRupture.prepare(self)
 	_arena_dress = ArenaMindDress.attach(self)
-	_build_islands()
 	_dress = MindDress.attach(self)
 	_hide_stage_behind_arena()
 
 
-func _build_islands() -> void:
+func _build_pad(center: Vector3) -> void:
+	super(center)
 	var deck := PropMeshes.cached_mesh("mind_wind_island", func() -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -316,7 +316,7 @@ static var soa_syncing := false
 static var _soa_scratch: RefCounted = null
 var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
-var _masked_hulls := {}
+var _masked_hulls: Array[GeometryInstance3D] = []
 var _shader_sync_dirty := true
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
@@ -1610,7 +1610,7 @@ func _cache_reaction_mask(gi: GeometryInstance3D) -> void:
 	if gi is MeshInstance3D and gi.mesh != null and gi.mesh.get_surface_count() > 0:
 		var mat := gi.get_active_material(0) as ShaderMaterial
 		if mat != null and bool(mat.get_shader_parameter("mask_reaction")):
-			_masked_hulls[gi] = true
+			_masked_hulls.append(gi)
 
 
 func register_shader_instance(gi: GeometryInstance3D) -> void:

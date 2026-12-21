@@ -14,7 +14,7 @@ extends SceneTree
 #   D  approach: the real dam row spacing (16 m), three and four gates, from 120 m to 20 m
 #   E  keep_clear_rects()
 #   F  the launch take's stamp, in every path
-#   G  through the game: the speech bubble's seat in the workshop's order, and the hand-over from the gate's
+#   G  through the game: the speech bubble’s seat, and the hand-over from the gate's
 #      event to the take, in both orders and scrapless
 
 const T := preload("res://tests/support/t.gd")
@@ -25,7 +25,6 @@ const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
-const Workshop := preload("res://src/ui/workshop.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 const FRAMES := 120
@@ -557,13 +556,11 @@ func _game_part() -> void:
 	var view := Vector2(root.get_visible_rect().size)
 	var workshop = game.get_node("Workshop")
 	var bubble = workshop.bubble
-	var base_y := view.y * Workshop.BUBBLE_Y
+	var base_y := view.y * 0.30
 
-	# G. The workshop's order: the line is said, then the bubble is placed. Its seat is the 30 percent line.
-	bubble._say("Pump crew: mind the gates", "moss_beat", "bark", 0.0, false, "")
-	workshop._place_bubble()
+	bubble.bark({"text": "Pump crew: mind the gates"}, "moss_beat")
 	await process_frame
-	_t.check("G. said first and placed second, as the workshop does: the bubble sits at the 30 percent line", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])
+	_t.check("G. the bubble sits at the 30 percent line", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])
 	await process_frame
 	_t.check("G. and it stays there", is_equal_approx(bubble.position.y, base_y), "y %.1f" % bubble.position.y)
 	# A rect planted in its seat: it eases down below it, clear of it, and comes back up when the rect goes.

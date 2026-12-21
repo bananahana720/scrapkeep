@@ -36,6 +36,7 @@ var curve := 1.0
 var ram_shatters := true
 var contact_gain_scale := 0.0
 var contact_gain_floor := 0.0
+var full_contact_ratio := 0.0
 var hit_cap := FULL
 var hit_cap_until_stagger := false
 var heavy_ratio := 0.0
@@ -78,6 +79,7 @@ func _init(numbers := {}) -> void:
 	ram_shatters = bool(numbers.get("ram_shatters", true))
 	contact_gain_scale = float(numbers.get("contact_gain_scale", 0.0))
 	contact_gain_floor = float(numbers.get("contact_gain_floor", 0.0))
+	full_contact_ratio = float(numbers.get("full_contact_ratio", contact_gain_floor))
 	hit_cap = float(numbers.get("hit_cap", FULL))
 	hit_cap_until_stagger = bool(numbers.get("hit_cap_until_stagger", false))
 	heavy_ratio = float(numbers.get("heavy_ratio", 0.0))
@@ -138,9 +140,11 @@ func judge(hit: Dictionary) -> Dictionary:
 	var heft := float(hit.get("heft", 0.0))
 	if heft > 0.0 and (mount == Roster.MIND or (contact and mount == Roster.REACTOR)):
 		var growth := minf(1.0, heft / Run.HEFT_CLASS_AT[2])
-		if contact and mount == Roster.MIND and contact_gain_floor > 0.0:
+		if contact and mount == Roster.MIND and full_contact_ratio > 0.0:
 			var speed := clampf(float(hit.get("speed_ratio", 1.0)), 0.0, 1.0)
-			gain = FULL * pow(clampf(ratio / contact_gain_floor, 0.0, 1.0), curve) * speed
+			# At cruise speed a class IV or heavier ball can open the guard at the family threshold.
+			var full_ratio := contact_gain_floor if speed >= 1.0 and heft >= Run.HEFT_CLASS_AT[3] else full_contact_ratio
+			gain = FULL * pow(clampf(ratio / full_ratio, 0.0, 1.0), curve) * speed
 		gain *= pow(growth, curve)
 	elif contact and contact_gain_scale > 0.0:
 		gain *= 1.0 + contact_gain_scale * maxf(0.0, clampf(ratio, mult_min, mult_max) - contact_gain_floor)

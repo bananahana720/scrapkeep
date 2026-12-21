@@ -37,6 +37,7 @@ const PILOT_ROWS_IN_ORDER := ["rivet_rescued", "brindle_routed", "dig_rescued", 
 var _t := T.new("profile_unlock_sequence_test")
 var _game
 var _earned: Array = []
+var _returned := 0
 
 
 func _initialize() -> void:
@@ -67,7 +68,7 @@ func _run() -> void:
 		if step[0] == "patch_spliced":
 			await _wire_rooms()
 		else:
-			_emit(step[0])
+			await _emit(step[0])
 		var label := "S %s" % step[0]
 		_t.eq("%s selectable set" % label, _selectable(), step[2])
 		_t.eq("%s profile pilots" % label, _profile_pilots(profile), _rewarded(step[2]))
@@ -90,7 +91,7 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-# The game's own order for each step, through the bus (and Moss's bay for a leaf hand-in).
+# The game's own order for each step, through the bus (and a scrap station for a leaf hand-in).
 func _emit(step: String) -> void:
 	var events = _game.events
 	match step:
@@ -112,11 +113,17 @@ func _emit(step: String) -> void:
 				# The Waking falls in the Dig and finds leaf two before the bay.
 				events.world_entered.emit(2)
 				events.boss_defeated.emit()
-			var shop = _game.ctx.build.shop
-			var before: int = _game.progress.leaves_returned()
-			shop.enter()
-			shop.leave()
-			_t.eq("S %s Moss takes one leaf" % step, _game.progress.leaves_returned(), before + 1)
+			_game.screen_key(KEY_1)
+			_game.flow.take_start_pick(0)
+			_game.flow.enter_stage(1, Vector3.ZERO, false)
+			await _frames(10)
+			_game.world.activities.finish_build()
+			var site: Vector3 = _game.world.activities.sites[0].global_position
+			_game.player.reset_to(site + Vector3.UP)
+			_game.build.economy.step()
+			_t.eq("S %s the station takes one leaf" % step, _game.progress.leaves_returned(), _returned + 1)
+			_returned = _game.progress.leaves_returned()
+			await _back_to_select(step)
 
 
 func _wire_rooms() -> void:

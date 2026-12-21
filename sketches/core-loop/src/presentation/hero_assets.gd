@@ -1599,7 +1599,7 @@ static func _tool_head(pilot: String) -> Node3D:
 	for side in [-1.0, 1.0]:
 		var tine := MeshInstance3D.new()
 		var tip := MeshInstance3D.new()
-		tine.position = base.position + Vector3(side * 0.16, 0.0, -0.2)
+		tine.position = base.position + Vector3(side * 0.16, 0.03, -0.2)
 		match kit.weapon_id:
 			"claw_sweep":
 				tine.mesh = PropMeshes.bevel_prop_box(Vector3(0.16, 0.15, 0.52))
