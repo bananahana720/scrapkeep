@@ -1151,7 +1151,7 @@ func rumble(fact: String, share := 1.0) -> void:
 	var weak := float(row["weak"]) * scale
 	var strong := float(row["strong"]) * scale
 	var seconds := float(row["ms"]) / 1000.0
-	var now := Time.get_ticks_msec()
+	var now := SimClock.display_msec()
 	var running := now < _rumble_until
 	if rumble_log.size() >= RUMBLE_LOG_CAP:
 		rumble_log.pop_front()
@@ -1169,11 +1169,11 @@ func rumble(fact: String, share := 1.0) -> void:
 
 
 func rumbling() -> String:
-	return _rumble_fact if Time.get_ticks_msec() < _rumble_until else ""
+	return _rumble_fact if SimClock.display_msec() < _rumble_until else ""
 
 
 func _stop_rumble(fact: String) -> void:
-	if _rumble_fact != fact or Time.get_ticks_msec() >= _rumble_until:
+	if _rumble_fact != fact or SimClock.display_msec() >= _rumble_until:
 		return
 	_rumble_until = 0
 	_rumble_weak = 0.0
