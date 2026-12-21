@@ -239,14 +239,14 @@ def build_whole():
 
     # ------------------------------------------------------------------ Part_3: Upper discharge hood & yellow safety rail (steel)
     p3 = Part("Part_3")
-    # Curved thick half-hood over the UPPER (+s) end of the screw, leaving lower 70% OPEN so spiral flights read clearly!
-    for i in range(6):
-        a0 = 0.05 + i * (math.pi - 0.10) / 6.0
-        a1 = 0.05 + (i + 1) * (math.pi - 0.10) / 6.0
-        am = (a0 + a1) * 0.5
-        seg_w = 2.68 * math.sin((a1 - a0) * 0.5) + 0.06
-        pt = _axis_pt(2.05, math.cos(am) * 1.30, math.sin(am) * 1.30)
-        cbox(p3, "steel", (seg_w, 0.13, 1.35), pt, w2.C_RUST if i % 2 == 0 else w2.C_IRON_DK, ch=0.018, rot=(TILT_X, am - math.pi * 0.5, 0.0))
+    # Smooth thick-walled curved half-cylinder discharge hood strictly concentric with the tilted screw axis!
+    # In local Blender coords rotated by (TILT_X, 0, 0), local +Z = A_DIR and local -Y = Godot UP/FRONT.
+    # So arc from pi to 2*pi arches smoothly across the TOP half of the screw!
+    ring_g(p3, "steel", 1.18, 1.32, 1.18, segs=16, at=_axis_pt(2.05, 0.0, 0.0), rot=(TILT_X, 0.0, 0.0),
+           color=w2.C_RUST, arc=(math.pi - 0.12, math.tau + 0.12))
+    # Bolted stiffening rim collar at the open front mouth of the curved hood
+    ring_g(p3, "steel", 1.31, 1.40, 0.16, segs=16, at=_axis_pt(1.54, 0.0, 0.0), rot=(TILT_X, 0.0, 0.0),
+           color=w2.C_IRON_DK, arc=(math.pi - 0.12, math.tau + 0.12))
     # Cap-lamp yellow handrail along the engine-house deck front edge
     for sx in (-1.95, 1.95):
         rod_g(p3, "steel", (sx, 4.86, -1.26), (sx, 5.65, -1.26), 0.055, segs=6, color=w2.C_SAFETY_YELLOW)
