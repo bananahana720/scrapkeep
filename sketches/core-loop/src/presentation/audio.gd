@@ -2899,7 +2899,6 @@ const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
 const WEATHER_EVENT_POOL_SIZE := 4
-const PICKUP_PENT_STEPS := [0, 2, 4, 2, 5, 4, 2, 0]
 
 
 func _effective_priority(kind: String, priority_override := -1) -> int:
@@ -4477,6 +4476,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_beacon_rung = -1
 	_gates_announced = false
 	scrap_streak.reset()
+	cog_streak.reset()
 	kill_streak.reset()
 	reclaim_streak.reset()
 	_streak_landed_ms = kill_streak.last_ms
@@ -4589,22 +4589,20 @@ func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 	var rung: int = scrap_streak.bump(SimClock.msec())
 	if not _admit_horde_event("scrap_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.0 if _combat else 0.0
 	var gain_db := lerpf(-3.5, -1.0, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("scrap_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("scrap_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_cogs(amount: int, _total: int) -> void:
 	var rung: int = cog_streak.bump(SimClock.display_msec())
 	if not _admit_horde_event("cogs_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.5 if _combat else -1.0
 	var gain_db := lerpf(-4.0, -1.5, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("cogs_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("cogs_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:

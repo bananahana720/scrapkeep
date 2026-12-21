@@ -444,6 +444,9 @@ static func resolve(sound: String, pitch: float) -> Dictionary:
 		index = 0 if rung <= 0 else (1 if rung < 5 else 2)
 	if _event_wave(files[index]) == null:
 		return {"id": sound, "pitch": pitch}
+	# Above the recorded octave, transpose the last pluck by the remaining interval.
+	if sound == "scrap_tick" and rung > index:
+		return {"id": files[index], "pitch": pitch / Harmony.ratio(Harmony.pentatonic_step(index))}
 	return {"id": files[index], "pitch": 1.0}
 
 
