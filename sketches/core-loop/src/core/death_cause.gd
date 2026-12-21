@@ -105,7 +105,7 @@ static func _article(what: String) -> String:
 const LOSS_MEMOS := [
 	"We are sunsetting this pilot. Thank you for your contributions.",
 	"Asset loss logged. A replacement shift has been scheduled.",
-	"Loss recorded. Scrap recovered at full value. Thank you.",
+	"Loss recorded. Scrap written off as breakage. Thank you.",
 	"This incident has been added to the quarterly highlights.",
 	"Downtime logged. Your next shift starts immediately.",
 	"Hull returned to inventory. Thank you for your service.",

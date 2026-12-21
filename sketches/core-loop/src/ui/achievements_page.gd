@@ -62,10 +62,11 @@ func _init() -> void:
 	var cast = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, BOARD_SERIAL)
 	cast.bg_color = Color(cast.bg_color, 0.0)
 	cast.fade = 0.0
-	cast.content_margin_left = UiTokens.GAP_L
-	cast.content_margin_right = UiTokens.GAP_L
-	cast.content_margin_top = UiTokens.GAP_S
-	cast.content_margin_bottom = UiTokens.GAP_M
+	var frame_margin := ScrapFrame.inner_margin(UiTokens.Hand.KEEPER)
+	cast.content_margin_left = frame_margin
+	cast.content_margin_right = frame_margin
+	cast.content_margin_top = frame_margin
+	cast.content_margin_bottom = frame_margin
 	_board_frame.add_theme_stylebox_override("panel", cast)
 	PageShell.attach_plate_backing(_board_frame, UiTokens.Hand.KEEPER)
 	add_child(_board_frame)
