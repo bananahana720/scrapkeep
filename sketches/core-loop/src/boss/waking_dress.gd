@@ -1,5 +1,6 @@
 extends Node3D
 
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -137,6 +138,8 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_attach_drill_crown()
 	_build_phase_shroud()
+	HordeCover.register_hull(base)
+	HordeCover.register_hull(kit)
 	_mantle = WakingMantle.new(kit.to_local(module.warden.family_point_at()).y)
 	kit.add_child(_mantle)
 	_mantle.pose(0.0, module.phase, module.attack_motion(), false, module.ctx.player.shown_position())

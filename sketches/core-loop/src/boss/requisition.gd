@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Target := preload("res://src/boss/boss_target.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -235,6 +236,7 @@ func build(boss) -> void:
 	add_child(plate)
 	_build_camera_bodies()
 	_trim_small_shadows()
+	HordeCover.register_hull(self)
 
 
 func _trim_small_shadows() -> void:
@@ -318,14 +320,7 @@ func _build_camera_bodies() -> void:
 		shape.shape = BoxShape3D.new()
 		body.add_child(shape)
 		add_child(body)
-		var meshes: Array = part[2] if part.size() > 2 else [part[0]]
-		for mesh in meshes:
-			if mesh is MeshInstance3D and mesh.mesh != null:
-				for i in mesh.mesh.get_surface_count():
-					var mat := mesh.get_active_material(i) as BaseMaterial3D
-					if mat != null:
-						Palette.fade_scenery(mat)
-		_camera_bodies.append([body, part[0], part[1], Vector3.ZERO, meshes])
+		_camera_bodies.append([body, part[0], part[1], Vector3.ZERO, part[2] if part.size() > 2 else [part[0]]])
 	_follow_drawn_parts()
 
 

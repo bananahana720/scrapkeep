@@ -435,6 +435,7 @@ func _stage_table():
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Combat"
+	process_priority = 92  # after the picture and companion have settled
 	ctx.spawner = self
 	ctx.root.set_meta("combat_reaction_dispatch", true)
 	ctx.root.set_meta("horde_active", false)
@@ -1873,9 +1874,10 @@ func _process(_delta: float) -> void:
 	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
 		var ball: Vector3 = ctx.player.shown_position()
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
-		var camera := get_viewport().get_camera_3d() if count > 0 else null
+		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS)
+			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
