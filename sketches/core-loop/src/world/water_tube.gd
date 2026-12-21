@@ -67,6 +67,8 @@ class Course extends RefCounted:
 	var bend_at: Vector3
 	var total: float
 	var water: float
+	var apron_m: float
+	var _tops := PackedFloat32Array()
 
 	func _init(spec: Dictionary) -> void:
 		start = Vector3(spec["from"][0], spec["from"][1], spec["from"][2])
@@ -77,6 +79,7 @@ class Course extends RefCounted:
 		lip = Vector2(spec["lip"][0], spec["lip"][1])
 		lip_m = float(spec["lip"][2])
 		lead = float(spec["lead_m"])
+		apron_m = float(spec.get("apron_m", 0.0))
 		turn = float(spec["turn_m"]) + EASE_M
 		turn_rate = TAU * float(spec["turns"]) / float(spec["turn_m"])
 		straight = lead + turn + float(spec["tail_m"])
@@ -129,6 +132,92 @@ class Course extends RefCounted:
 			var q := TAU * i / SIDES
 			out.append(f * (turned * Vector3(sin(q) * size.x, -cos(q) * size.y, 0.0) + Vector3(0.0, lift(s), 0.0)))
 		return out
+
+	# The top of the bore's wall at each station, read often enough to be worth keeping.
+	func top(s: float) -> float:
+		if _tops.is_empty():
+			for at in stations(-mouth_m, total):
+				var high := -INF
+				for point in ring(at):
+					high = maxf(high, point.y)
+				_tops.append(high)
+		var k := clampf((s + mouth_m) / (total + mouth_m), 0.0, 1.0) * (_tops.size() - 1)
+		return lerpf(_tops[floori(k)], _tops[ceili(k)], k - floori(k))
+
+	static func stations(from: float, to: float) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		var steps := maxi(1, ceili((to - from) / STEP_M))
+		for j in steps + 1:
+			out.append(lerpf(from, to, float(j) / steps))
+		return out
+
+	# Half the width of the rock back: wide enough all along the flare to close the ground cut for
+	# it, then the row's own.
+	func span(s: float, roof: float) -> float:
+		var wide := maxf(roof, half(s).x + ROOF_SIDE_M)
+		return maxf(wide, lerpf(mouth.x + ROOF_SIDE_M, roof, smoothstep(0.0, ROOF_BLEND_M * 0.5, s)))
+
+	# The rock's height over the middle of the tube, level with the rims at both ends.
+	func crest(s: float) -> float:
+		var near := maxf(smoothstep(ROOF_BLEND_M, SLEEVE_M, s + mouth_m), smoothstep(ROOF_BLEND_M, SLEEVE_M, total - s))
+		return top(s) + lerpf(ROOF_M, RIM_M + ROOF_M, near)
+
+	static func back_y(crest: float, foot: float, u: float) -> float:
+		return lerpf(crest, minf(foot, crest), pow(absf(u), 3.0))
+
+	# The height of the rock laid over the tube at (x, z), -INF past it. `ground` gives the open
+	# ground's height at (x, z).
+	func cover(x: float, z: float, roof: float, ground: Callable) -> float:
+		if roof <= 0.0:
+			return -INF
+		var out := Vector3(x, start.y, z) - start
+		var ahead := out.dot(first.z)
+		var across := out.dot(first.x)
+		if ahead < -mouth_m:
+			var up := 1.0 + (ahead + mouth_m) / maxf(apron_m, 0.01)
+			return -INF if up < 0.0 or absf(across) > mouth.x + APRON_FLANK_M else apron(absf(across), float(ground.call(x, z)), up)
+		var s := ahead
+		if ahead > straight and bend_angle > 0.001:
+			s = straight + bend_r * asin(minf((ahead - straight) / bend_r, sin(bend_angle)))
+		if ahead > straight + bend_r * sin(bend_angle) + FOOT_AHEAD_M * 0.5:
+			return -INF
+		var wide := span(s, roof)
+		var u := across / wide
+		if absf(u) > 1.0:
+			return -INF
+		var side := first.x * wide * signf(u)
+		var middle := start + first.z * ahead
+		return back_y(crest(s), float(ground.call(middle.x + side.x, middle.z + side.z)), u)
+
+	# The shaped ground in front of the mouth, `x` to the side: the rim's own curve, then a flank
+	# down to the open ground. `up` runs from 0 out on the ground to 1 at the rim.
+	func apron(x: float, ground: float, up: float) -> float:
+		var middle := start.y + mouth.y - bore.y
+		var edge := mouth.x - 1.0
+		var shape := middle - mouth.y * sqrt(1.0 - pow(minf(x, edge) / mouth.x, 2.0))
+		if x > edge:
+			shape = lerpf(shape, ground, smoothstep(0.0, 1.0, (x - edge) / APRON_FLANK_M))
+		return lerpf(ground, shape, smoothstep(0.0, 1.0, up))
+
+	# The rectangle on the map that holds all of the rock.
+	func bounds() -> Rect2:
+		var wide := first.x * (mouth.x + APRON_FLANK_M)
+		var from := start - first.z * (mouth_m + apron_m)
+		var to := start + first.z * (total + FOOT_AHEAD_M)
+		var out := Rect2(from.x, from.z, 0.0, 0.0)
+		for corner: Vector3 in [from - wide, from + wide, to - wide, to + wide]:
+			out = out.expand(Vector2(corner.x, corner.z))
+		return out
+
+	# The wall straight under a point in the bore.
+	func bed(point: Vector3) -> float:
+		var at := locate(point)
+		var size := half(at.x)
+		var p := Vector2(at.y, at.z) / size
+		var down := Vector2.DOWN.rotated(-twist(at.x)) * -1.0 / size
+		var b := p.dot(down)
+		var a := down.length_squared()
+		return point.y - (-b + sqrt(maxf(0.0, b * b - a * (p.length_squared() - 1.0)))) / a
 
 	# Metres down the tube, then across and up in the oval's own turned axes.
 	func locate(point: Vector3) -> Vector3:
@@ -212,8 +301,8 @@ func plan(row: Dictionary, ground: Callable) -> void:
 	var beds := PackedVector2Array()
 	var roof := float(row.get("roof", 0.0))
 	if roof > 0.0:
-		for s in _stations(-course.mouth_m, course.total):
-			var span := _span(course, s, roof)
+		for s in Course.stations(-course.mouth_m, course.total):
+			var span := course.span(s, roof)
 			var side := Vector3(course.first.x.x, 0.0, course.first.x.z)
 			var at := course.frame(clampf(s, 2.0 - course.mouth_m, course.total - 6.0)).origin
 			beds.append(Vector2((ground.call(at.x - side.x * span, at.z - side.z * span, 0.0) as Vector3).y,
@@ -229,11 +318,10 @@ func plan(row: Dictionary, ground: Callable) -> void:
 # The ground in front of the mouth, one row of heights per station, away from the rim first.
 func _apron_bed(ground: Callable) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
-	var long := float(spec.get("apron_m", 0.0))
-	if long <= 0.0:
+	if course.apron_m <= 0.0:
 		return out
 	var reach := course.mouth.x + APRON_FLANK_M
-	for s in _stations(-course.mouth_m - long, -course.mouth_m):
+	for s in Course.stations(-course.mouth_m - course.apron_m, -course.mouth_m):
 		var f := course.frame(s)
 		var row := PackedVector3Array()
 		for i in APRON_SPAN + 1:
@@ -320,21 +408,6 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 	return course.hold(point, LENS_INSET, lerpf(1.0, LENS_CALM, deep * calm))
 
 
-static func _stations(from: float, to: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	var steps := maxi(1, ceili((to - from) / STEP_M))
-	for j in steps + 1:
-		out.append(lerpf(from, to, float(j) / steps))
-	return out
-
-
-# Half the width of the rock back: wide enough all along the flare to close the ground cut for
-# it, then the row's own.
-static func _span(way: Course, s: float, roof: float) -> float:
-	var wide := maxf(roof, way.half(s).x + ROOF_SIDE_M)
-	return maxf(wide, lerpf(way.mouth.x + ROOF_SIDE_M, roof, smoothstep(0.0, ROOF_BLEND_M * 0.5, s)))
-
-
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
 		apron: Array[PackedVector3Array], out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
@@ -347,7 +420,7 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		var wall := SweptRock.new()
 		var last := PackedVector3Array()
 		var last_s := 0.0
-		for s in _stations(cut.x, cut.y):
+		for s in Course.stations(cut.x, cut.y):
 			var ring := way.ring(s)
 			if not last.is_empty():
 				wall.join(last, ring, Vector2(last_s, s), true)
@@ -366,8 +439,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		var last := PackedVector3Array()
 		var last_s := 0.0
 		var j := 0
-		for s in _stations(-way.mouth_m, way.total):
-			var row := _back_row(way, s, beds[j], _span(way, s, roof))
+		for s in Course.stations(-way.mouth_m, way.total):
+			var row := _back_row(way, s, beds[j], way.span(s, roof))
 			if last.is_empty():
 				_face(way, s, row, rock, true)
 			else:
@@ -386,18 +459,14 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 # The rock back stands in the tube's own cross-section, so it ends flush with the rims.
 static func _back_row(way: Course, s: float, bed: Vector2, span: float) -> PackedVector3Array:
 	var f := way.frame(s)
-	var near := maxf(smoothstep(ROOF_BLEND_M, SLEEVE_M, s + way.mouth_m), smoothstep(ROOF_BLEND_M, SLEEVE_M, way.total - s))
-	var crest := -INF
-	for point in way.ring(s):
-		crest = maxf(crest, point.y)
-	crest += lerpf(ROOF_M, RIM_M + ROOF_M, near)
+	var crest := way.crest(s)
 	var lean := f.basis.y / f.basis.y.y
 	var side := Vector3(way.first.x.x, 0.0, way.first.x.z)
 	var out := PackedVector3Array()
 	for i in ROOF_SPAN + 1:
 		var u := 2.0 * i / ROOF_SPAN - 1.0
 		var foot := (bed.x if u < 0.0 else bed.y) - 1.0
-		var y := lerpf(crest, minf(foot, crest), pow(absf(u), 3.0))
+		var y := Course.back_y(crest, foot + 1.0, u) - pow(absf(u), 3.0)
 		out.append(f.origin + side * u * span + lean * (y - f.origin.y))
 	return out
 
@@ -416,18 +485,10 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 # Rises from the ground to the rim's own curve, so the oval's low sides are never a step.
 static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptRock) -> void:
 	var last := PackedVector3Array()
-	var middle := way.frame(-way.mouth_m) * Vector3(0.0, way.lift(-way.mouth_m), 0.0)
-	var side := way.first.x
 	for j in bed.size():
-		var up := smoothstep(0.0, 1.0, float(j) / (bed.size() - 1))
 		var row := bed[j].duplicate()
 		for i in row.size():
-			var x := absf((row[i] - middle).dot(side))
-			var shape := middle.y - way.mouth.y * sqrt(maxf(0.0, 1.0 - pow(x / way.mouth.x, 2.0)))
-			if x > way.mouth.x - 1.0:
-				var edge := middle.y - way.mouth.y * sqrt(1.0 - pow(1.0 - 1.0 / way.mouth.x, 2.0))
-				shape = lerpf(edge, row[i].y, smoothstep(0.0, 1.0, (x - way.mouth.x + 1.0) / APRON_FLANK_M))
-			row[i].y = lerpf(row[i].y, shape, up)
+			row[i].y = way.apron(absf((row[i] - way.start).dot(way.first.x)), row[i].y, float(j) / (bed.size() - 1))
 		if not last.is_empty():
 			rock.join(last, row, Vector2(j - 1, j) * STEP_M, true, false)
 		last = row
