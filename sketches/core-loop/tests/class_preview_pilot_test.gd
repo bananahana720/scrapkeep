@@ -44,13 +44,22 @@ func _check_targets() -> void:
 		func(node): return node.is_in_group("enemy") or node.is_in_group("windup_subject"))
 	_t.check("the card stands enemies for the move to hit", targets.size() >= 2, "%d targets" % targets.size())
 	_t.eq("none of them counts as an enemy", counted.size(), 0)
+	_t.check("the preview keeps the Chaser model without a live attack signal",
+		preview.find_child("ChaserBody", true, false) != null and not preview.find_children("*", "Node3D", true, false).any(
+			func(node): return node.has_signal("attack_phase")))
 	preview.free()
 
 
 # A finished clip falls back to the rest pose, so the results portrait must still be on its beat long after.
 func _check_results() -> void:
+	for id in ["pylon_engineer", "remembered_cannon"]:
+		await _check_pose(id)
+	quit(_t.verdict())
+
+
+func _check_pose(id: String) -> void:
 	for won in [true, false]:
-		var card := ResultsPilot.new(ClassDef.by_id("pylon_engineer"), won)
+		var card := ResultsPilot.new(ClassDef.by_id(id), won)
 		root.add_child(card)
 		var animator: AnimationPlayer = card.preview.find_children("*", "AnimationPlayer", true, false).front()
 		var clip := "big_cheer" if won else "slump"
@@ -60,10 +69,9 @@ func _check_results() -> void:
 			passed += root.get_process_delta_time()
 		var held: bool = animator.current_animation == clip \
 			and is_equal_approx(animator.current_animation_position, animator.get_animation(clip).length * 0.5)
-		_t.check("the results pilot holds %s five seconds on" % clip, held,
+		_t.check("%s holds %s after the clip ends" % [id, clip], held,
 			"playing '%s'" % animator.current_animation)
 		card.free()
-	quit(_t.verdict())
 
 
 func _check_row(def: Resource) -> void:
@@ -80,6 +88,12 @@ func _check_row(def: Resource) -> void:
 	var direction := camera.position - preview.ball.position
 	var facing := -pod.basis.z.dot(direction.normalized()) if pod != null else 0.0
 	_t.check(def.id + " looks out of the cockpit at the player", facing > 0.85, str(facing))
+	_t.check(def.id + " shows a target", preview.find_child("Target", true, false) != null)
+	var core := preview.ball.get_node_or_null("HeroCore") as MeshInstance3D
+	if core != null:
+		var original := core.get_active_material(0)
+		preview.paint_id = ""
+		_t.check(def.id + " keeps its finish when reopened", core.get_active_material(0) == original)
 	var start := preview.ball.position
 	preview.open = 1.0
 	for i in 30:

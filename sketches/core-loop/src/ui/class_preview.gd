@@ -56,10 +56,14 @@ var clock := 0.0
 var ball: Node3D
 var paint_id := "":
 	set(value):
+		var changed := paint_id != value
 		paint_id = value
 		if _core != null:
+			var previous := variant
 			_sync_variant()
-			_paint_shell()
+			# A variant change already repaints the replacement shell.
+			if changed and previous == variant:
+				_paint_shell()
 var variant := "":
 	set(value):
 		if value == variant:
@@ -556,6 +560,7 @@ func _build_tally_props() -> void:
 
 
 func _build_patch_props() -> void:
+	_target("foe0", 1.15)
 	for i in 2:
 		_props["splice_post%d" % i] = _yard_piece("BayPost", Vector3(0.5, 1.15, 0.5), CraftPropMeshes.bevel_prop_post(Vector3(0.5, 1.15, 0.5)), Palette.VERDIGRIS)
 		_prop("cable%d" % i, _stick(0.055), Palette.TURQUOISE, 1.6)
@@ -567,7 +572,7 @@ func _build_patch_props() -> void:
 
 
 func _process(delta: float) -> void:
-	if ball == null:
+	if ball == null or _hold_at > 0.0:
 		if _hold_at > 0.0:
 			_animator.advance(clampf(_hold_at - _animator.current_animation_position, 0.0, delta))
 		if _pilot != null and is_instance_valid(_pilot):
@@ -985,6 +990,7 @@ func _patch(t: float) -> void:
 	var post_a := Vector3(-2.6, 0.58, -0.35)
 	var junction_at := Vector3(0.0, 0.34, 0.15)
 	var post_b := Vector3(2.7, 0.58, -0.25)
+	_knock("foe0", junction_at + Vector3(0.75, 0.24, -0.55), t, 0.30, Vector3(2.3, 2.1, -1.2))
 	var start := Vector3(-3.3, 1.0, 0.65)
 	var mid := Vector3(-0.35, 1.0, 0.65)
 	var far := Vector3(2.4, 1.0, 0.65)

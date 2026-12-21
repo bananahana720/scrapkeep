@@ -91,22 +91,20 @@ static func target(parent: Node, height: float) -> Node3D:
 	holder.name = "Target"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	parent.add_child(holder, true)
-	var spawn: Node3D = Chaser.new()
-	holder.add_child(spawn)
-	spawn.setup(null, null, holder, func() -> bool: return false, 1.0, {"kind": "chaser"})
-	spawn.position = Vector3.ZERO
-	spawn.remove_from_group("enemy")
-	for body: Node in spawn.find_children("*", "CollisionObject3D", true, false) + [spawn]:
-		if body is CollisionObject3D:
-			body.collision_layer = 0
-			body.collision_mask = 0
+	# SceneTree listeners attach live sound and windup cues to any attack signal.
+	# Only the model should ever enter the tree.
+	var enemy := Chaser.new()
+	enemy.setup(null, null, holder, func() -> bool: return false, 1.0, {"kind": "chaser"})
+	var model := enemy.visual_root()
+	model.reparent(holder, false)
+	enemy.free()
 	var box := AABB()
-	for view: MeshInstance3D in spawn.find_children("*", "MeshInstance3D", true, false):
-		# The card is not in the tree yet, so walk the transforms up to the spawn by hand.
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		# The card is not in the tree yet, so walk the transforms up to the model by hand.
 		var at := view.transform
 		var shown := view.visible
 		var parent_node := view.get_parent_node_3d()
-		while parent_node != spawn and parent_node != null:
+		while parent_node != model and parent_node != null:
 			at = parent_node.transform * at
 			shown = shown and parent_node.visible
 			parent_node = parent_node.get_parent_node_3d()
@@ -115,8 +113,8 @@ static func target(parent: Node, height: float) -> Node3D:
 			box = part if box.size == Vector3.ZERO else box.merge(part)
 	if box.size.y > 0.001:
 		var by := height / box.size.y
-		spawn.scale = Vector3.ONE * by
-		spawn.position = -box.get_center() * by
+		model.scale = Vector3.ONE * by
+		model.position = -box.get_center() * by
 	return holder
 
 
