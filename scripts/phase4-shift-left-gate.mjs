@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { statSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs";
@@ -88,6 +88,11 @@ export function checkBaseline(before, after, path = baseline) {
 export function checkBase(base, fence, cwd = REPO_ROOT) {
   if (!/^[a-f0-9]{7,40}$/i.test(base)) throw new Error("expected base SHA");
   const git = (args) => gitExec(args, { cwd, trim: false });
+  const dirty = git(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
+  for (const entry of dirty.split("\0")) {
+    if (entry && entry.slice(3) !== ".claude/settings.json")
+      throw new Error("dirty tree: " + entry);
+  }
   const paths = git(["diff", "--no-renames", "--name-only", "-z", base + "..HEAD", "--"]);
   for (const path of paths.split("\0").filter(Boolean)) {
     if (path === baseline)
@@ -108,7 +113,7 @@ export function verifyReport(expected, report, red) {
     throw new Error("content registry: " + JSON.stringify(report.registry_errors));
   const pending = new Map(expected.map((r) => [r.id, r.probe_key]));
   const failed = [];
-  for (const { id, probe_key, passed, detail } of report.results) {
+  for (const { id, probe_key, passed, checks, detail } of report.results) {
     if (
       !pending.has(id) ||
       pending.get(id) !== probe_key ||
@@ -116,7 +121,10 @@ export function verifyReport(expected, report, red) {
       !detail ||
       typeof detail !== "object" ||
       Array.isArray(detail) ||
-      !Object.values(detail).some((v) => typeof v === "boolean" || Number.isFinite(v))
+      !Array.isArray(checks) ||
+      !checks.length ||
+      checks.some((key) => typeof detail[key] !== "boolean") ||
+      passed !== checks.every((key) => detail[key])
     )
       throw new Error("unexpected or incomplete evidence: " + id);
     pending.delete(id);
@@ -126,7 +134,29 @@ export function verifyReport(expected, report, red) {
   if (failed.length) throw new Error("unexpected results\n" + failed.join("\n"));
 }
 
+export function checkImports(root) {
+  if (
+    !statSync(join(root, "sketches/core-loop/.godot/imported"), {
+      throwIfNoEntry: false,
+    })?.isDirectory()
+  )
+    throw new Error("Missing Godot imports. Run node scripts/import-stamp.mjs import");
+}
+
+export function checkRun(run) {
+  const log = run.stdout + "\n" + run.stderr;
+  if (
+    run.error ||
+    run.status !== 0 ||
+    /ERROR:|SCRIPT ERROR|ObjectDB instances? (?:leaked|(?:was|were) leaked)|(?:was|were) leaked at exit/i.test(
+      log,
+    )
+  )
+    throw new Error("Godot probe failed " + (run.error ?? run.status) + "\n" + log);
+}
+
 function probe(slice) {
+  checkImports(REPO_ROOT);
   const dir = mkdtempSync(join(tmpdir(), "phase4-"));
   try {
     const out = join(dir, "report.json");
@@ -142,11 +172,9 @@ function probe(slice) {
         "--slice=" + slice,
         "--out=" + out,
       ],
-      { encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", env: godotStateEnv(dir) },
+      { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL", env: godotStateEnv(dir) },
     );
-    const log = run.stdout + "\n" + run.stderr;
-    if (run.error || run.status !== 0 || /ERROR:|SCRIPT ERROR/i.test(log))
-      throw new Error("Godot probe failed " + (run.error ?? run.status) + "\n" + log);
+    checkRun(run);
     return read(out);
   } finally {
     rmSync(dir, { recursive: true, force: true });

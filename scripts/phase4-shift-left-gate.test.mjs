@@ -6,6 +6,8 @@ import test from "node:test";
 import { gitExec } from "./lib/git.mjs";
 import {
   checkBase,
+  checkImports,
+  checkRun,
   checkBaseline,
   main,
   select,
@@ -44,7 +46,12 @@ const contract = { schema: "scrapkeep-phase4-shift-left-contract/1", slices, req
 function report(rows) {
   return {
     registry_errors: [],
-    results: rows.map((row) => ({ ...row, passed: false, detail: { count: 0 } })),
+    results: rows.map((row) => ({
+      ...row,
+      passed: false,
+      checks: ["observed"],
+      detail: { observed: false },
+    })),
   };
 }
 
@@ -91,6 +98,8 @@ test("missing evidence, duplicates, stale hashes and wrong keys cannot count as 
     (r) => r.registry_errors.push("hash"),
     (r) => (r.results[0].detail = {}),
     (r) => (r.results[0].passed = 0),
+    (r) => (r.results[0].detail.observed = true),
+    (r) => (r.results[0].checks = []),
     (r) => (r.results[0].probe_key = "wrong"),
   ]) {
     const result = report(requirements);
@@ -98,7 +107,7 @@ test("missing evidence, duplicates, stale hashes and wrong keys cannot count as 
     assert.throws(() => verifyReport(requirements, result, true));
   }
   const green = report(requirements);
-  for (const row of green.results) row.passed = true;
+  for (const row of green.results) row.passed = row.detail.observed = true;
   verifyReport(requirements, green, false);
 });
 
@@ -142,6 +151,17 @@ test("committed paths include both sides of renames and nested lint counts", () 
     writeFileSync(join(cwd, tests, "forge_test.gd"), "test");
     const allowed = commit();
     checkBase(base, slices["4.1A"], cwd);
+    mkdirSync(join(cwd, ".claude"));
+    writeFileSync(join(cwd, ".claude/settings.json"), "{}");
+    checkBase(base, undefined, cwd);
+    rmSync(join(cwd, ".claude/settings.json"));
+    writeFileSync(join(cwd, "extra"), "x");
+    assert.throws(() => checkBase(base, undefined, cwd), /dirty tree/);
+    rmSync(join(cwd, "extra"));
+    writeFileSync(join(cwd, "outside"), "edited");
+    assert.throws(() => checkBase(base, undefined, cwd), /dirty tree/);
+    git("add", "outside");
+    assert.throws(() => checkBase(base, undefined, cwd), /dirty tree/);
     git("mv", "outside", tests + "/forge2_test.gd");
     const renamed = commit();
     assert.throws(() => checkBase(allowed, slices["4.1A"], cwd), /outside file fence/);
@@ -163,4 +183,23 @@ test("all 28 emitted ID and key pairs match the local audit contract when instal
     ([, id, key]) => "P4-" + id + " " + key,
   );
   assert.deepEqual(emitted.sort(), rows.map((row) => row.id + " " + row.probe_key).sort());
+});
+
+test("missing imports fail before running Godot", () =>
+  withTemp((cwd) => {
+    assert.throws(() => checkImports(cwd), /import-stamp.mjs import/);
+    mkdirSync(join(cwd, "sketches/core-loop/.godot/imported"), { recursive: true });
+    checkImports(cwd);
+  }));
+
+test("a successful exit cannot mask leaked objects", () => {
+  const clean = { status: 0, stdout: "", stderr: "" };
+  checkRun(clean);
+  for (const stream of ["stdout", "stderr"])
+    for (const warning of [
+      "ObjectDB instances leaked",
+      "Resource was leaked at exit",
+      "2 ObjectDB instances were leaked at exit",
+    ])
+      assert.throws(() => checkRun({ ...clean, [stream]: warning }), /leaked/);
 });
