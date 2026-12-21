@@ -183,6 +183,16 @@ func diagram():
 	return _diagram
 
 
+func short_tab_name(page: String) -> String:
+	if PICTURE_PAGES.has(page):
+		return String(PICTURE_PAGES[page]["label"])
+	if page == "notes":
+		return "Notes"
+	if page == "found":
+		return "Found"
+	return String(EventKinds.category(page)["label"])
+
+
 func tab_label(page := "") -> String:
 	if page == "":
 		page = current_page()
@@ -257,22 +267,26 @@ class TabStrip:
 		var x := 0.0
 		var mid := H * 0.5
 		var caps := _tab_caps()
-		x += Keycap.draw(self, Vector2(CAP * 0.5, mid), caps[0], Palette.SAND, CAP).size.x + 18.0
+		x += Keycap.draw(self, Vector2(CAP * 0.5, mid), caps[0], Palette.SAND, CAP).size.x + 14.0
 		_spots.clear()
 		var font := UiFonts.bold()
+		var tab_font := UiTokens.CAPTION
 		for i in list.size():
 			var page: String = list[i]
 			var color: Color = notes._tab_color(page)
 			var open: bool = i == notes._page
+			var short_name := String(notes.short_tab_name(page))
+			var tw := UiFonts.width(short_name, tab_font)
 			var icon := Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON))
 			draw_texture_rect(notes._tab_icon(page), icon, false, Color(color, 1.0 if open else 0.72))
+			draw_string(font, Vector2(x + ICON + 5.0, mid + font.get_ascent(tab_font) * 0.5 - 2.0),
+				short_name, HORIZONTAL_ALIGNMENT_LEFT, -1, tab_font, Color(color if open else Palette.SAND, 1.0 if open else 0.72))
+			var slot_w := ICON + 5.0 + tw
 			if open:
-				draw_line(Vector2(x, H - 1.0), Vector2(x + ICON, H - 1.0), color, 3.0)
-			_spots.append({"index": i, "rect": Rect2(Vector2(x - 6.0, 0.0), Vector2(ICON + 12.0, H))})
-			x += STEP
-		var cap := Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), caps[1], Palette.SAND, CAP)
-		draw_string(font, Vector2(cap.end.x + UiTokens.GAP_XL, mid + font.get_ascent(FONT) * 0.5 - 2.0),
-			notes.tab_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.SAND)
+				draw_line(Vector2(x, H - 1.0), Vector2(x + slot_w, H - 1.0), color, 3.0)
+			_spots.append({"index": i, "rect": Rect2(Vector2(x - 6.0, 0.0), Vector2(slot_w + 12.0, H))})
+			x += slot_w + 18.0
+		Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), caps[1], Palette.SAND, CAP)
 
 
 func render_page(page: String) -> int:

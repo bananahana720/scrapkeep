@@ -278,9 +278,14 @@ func advance(delta: float) -> void:
 	_seen_phase = now
 
 
+func rogue_label() -> String:
+	var num := crew()
+	return "Unit %s" % num if num != "" else "Rogue"
+
+
 func name_width() -> float:
 	if rogue():
-		return _stencil_face().get_string_size(crew(), HORIZONTAL_ALIGNMENT_LEFT, -1, STENCIL).x + GAP
+		return _stencil_face().get_string_size(rogue_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, STENCIL).x + GAP
 	if not is_instance_valid(_warden):
 		return NAME_WIDTH
 	return maxf(NAME_WIDTH, UiFonts.face(hand()).get_string_size(_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + GAP)
@@ -367,7 +372,7 @@ func _draw() -> void:
 	draw_style_box(frame_box(), Rect2(Vector2.ZERO, Vector2(size.x, SIZE.y)))
 	var mid := SIZE.y * 0.5
 	if which == UiTokens.Hand.ROGUE:
-		_hand_text(which, MARGIN, mid, crew())
+		_hand_text(which, MARGIN, mid, rogue_label())
 	else:
 		_hand_text(which, MARGIN, mid, plate_name())
 	var x := MARGIN + name_width()

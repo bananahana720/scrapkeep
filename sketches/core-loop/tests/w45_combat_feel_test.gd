@@ -25,7 +25,6 @@ const Capture := preload("res://tools/press_latency_capture.gd")
 #   D. ball_rules.gd holds a boost pressed 0.08 s before its cooldown ends and fires it on the first legal tick,
 #      with the same impulse and cooldown; one pressed 0.25 s before is spent.
 
-const STEP := 1.0 / 90.0
 const SIZES := {1: Vector3(1.0, 1.0, 1.0), 2: Vector3(1.4, 1.4, 1.4), 3: Vector3(2.0, 1.6, 2.0), 4: Vector3(2.6, 2.0, 2.6), 5: Vector3(3.2, 2.6, 3.2)}
 
 
@@ -44,6 +43,7 @@ class FakeWarden extends Node3D:
 		return chunks
 
 
+var step := 1.0 / Engine.physics_ticks_per_second
 var t := T.new("w45_combat_feel_test")
 var game
 var juice
@@ -70,7 +70,9 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	await _frames(30)
+	# Thirty render frames can include the opening landing. Sample before its impact shake.
+	for tick in roundi(Engine.physics_ticks_per_second / 3.0):
+		await physics_frame
 	juice.hit_stop_sink = func(seconds: float): sent.append(seconds)
 	await _posture_and_boss()
 	await _shatter_juice()
@@ -228,13 +230,13 @@ func _warden_phases() -> void:
 	# A planted mini-boss moment: the Warden's phase leaves its anthem, a mini-boss's own turn moves it.
 	var tune_check: Callable = audio.tune_available
 	audio.tune_available = func(_id: String) -> bool: return true
-	audio._moments.append({"id": "miniboss", "kind": "miniboss", "key": "w45_probe", "seq": 0, "until": -1})
+	audio.begin_moment("miniboss", "w45_probe", "miniboss", 0, "rogue_crane")
 	events.fight_phase_changed.emit("warden", 2, 4)
-	var kept: bool = audio._moments.back().id == "miniboss"
+	var kept: bool = audio.score_tune_wanted() == "miniboss"
 	events.fight_phase_changed.emit("rogue_crane", 2, 2)
-	var moved: bool = audio._moments.back().id == "miniboss-heavy"
+	var moved: bool = audio.score_tune_wanted() == "miniboss-heavy"
 	t.check("B: a Warden phase moves no mini-boss anthem; the planted mini-boss turn does", kept and moved, "kept %s, moved %s" % [kept, moved])
-	audio._moments.pop_back()
+	audio.end_moment("miniboss", "w45_probe")
 	audio.tune_available = tune_check
 	events.fight_phase_changed.disconnect(record)
 	warden.queue_free()
@@ -355,8 +357,8 @@ func _boost_run(cooldown_left: float, seconds: float, press := true) -> Array:
 		var got := BallRules.boost(state, tuning, intent, Vector3.FORWARD, Vector3.FORWARD)
 		if got != Vector3.ZERO:
 			return [clock, got, state.boost_cooldown]
-		clock += STEP
-		state.tick_timers(STEP)
+		clock += step
+		state.tick_timers(step)
 	return [-1.0, Vector3.ZERO, state.boost_cooldown]
 
 
@@ -366,7 +368,7 @@ func _boost_buffer() -> void:
 	var now := _boost_run(0.0, 0.1)
 	t.check("D: a boost pressed off cooldown fires at once with the boost impulse", now[0] == 0.0 and is_equal_approx((now[1] as Vector3).length(), Tuning.BOOST_IMPULSE) and is_equal_approx(now[2], tuning.boost_cooldown()), str(now))
 	var early := _boost_run(0.08, 0.5)
-	t.check("D: a press 0.08 s early fires on the first tick the cooldown ends", early[0] >= 0.08 - 0.0001 and early[0] < 0.08 + STEP, "fired at %.4f s" % early[0])
+	t.check("D: a press 0.08 s early fires on the first tick the cooldown ends", early[0] >= 0.08 - 0.0001 and early[0] < 0.08 + step, "fired at %.4f s" % early[0])
 	t.check("D: the buffered boost has the same impulse and cooldown", is_equal_approx((early[1] as Vector3).length(), Tuning.BOOST_IMPULSE) and is_equal_approx(early[2], tuning.boost_cooldown()), str(early))
 	var late := _boost_run(0.25, 0.6)
 	t.eq("D control: a press 0.25 s early is spent and never fires", late[0], -1.0)

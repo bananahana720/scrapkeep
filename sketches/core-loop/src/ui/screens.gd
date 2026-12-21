@@ -146,6 +146,7 @@ var _radio:
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
+var _page_stack: Array[String] = []
 var _companion_hooked := false
 var _screen_busy_hooked := false
 var _hud_hooked := false
@@ -375,8 +376,7 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
-	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = false
+	_layout_backdrop()
 
 
 func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
@@ -405,6 +405,14 @@ func _primary_title_button() -> Button:
 	return cont if cont != null else button_for("start")
 
 
+func _focus_title_primary() -> void:
+	if _state != "title" or _walking or not _actions.visible or overlay_open():
+		return
+	var primary := _primary_title_button()
+	if primary != null and is_instance_valid(primary) and not primary.disabled:
+		primary.grab_focus()
+
+
 func _page_visible(node) -> bool:
 	return node != null and is_instance_valid(node) and bool(node.visible)
 
@@ -419,7 +427,7 @@ func _ensure_help():
 		_help_node = (load(HELP_PAGE_PATH) as Script).new()
 		_help_node.tuning = game.tuning
 		_help_node.visible = false
-		_help_node.back.pressed.connect(_press.bind("key_h"))
+		_help_node.back.pressed.connect(_back_from_help)
 		_content.add_child(_help_node)
 	return _help_node
 
@@ -599,6 +607,7 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
+	_page_stack.clear()
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
 	if _seal != null:
 		_seal.hide()
@@ -669,7 +678,7 @@ func _on_flow_changed(state: String) -> void:
 			else:
 				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
 			_action("camp", "key_k", "Camp")
-			_action("settings", "key_s", "Settings")
+			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
 			_action("achievements", "key_a", "Achievements")
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
@@ -907,10 +916,16 @@ func toggle_help() -> void:
 		_hide_page(_help_node)
 		_actions.visible = true
 		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
-		var help_button = button_for("help")
-		if help_button != null:
-			help_button.grab_focus()
+		_focus_title_primary()
 	_fade(true)
+
+
+func _back_from_help() -> void:
+	if _page_visible(_help_node) and _help_node.page > 0:
+		_help_node.show_page(0)
+		_help_node.page_button.grab_focus()
+		return
+	toggle_help()
 
 
 func help_open() -> bool:
@@ -933,6 +948,7 @@ func toggle_achievements() -> void:
 		_hide_page(_achievements_node)
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -951,8 +967,13 @@ func toggle_work_orders() -> void:
 		_work_orders.focus_first()
 	else:
 		_hide_page(_work_orders_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -973,17 +994,24 @@ func toggle_logbook() -> void:
 		_logbook.focus_first()
 	else:
 		_hide_page(_logbook_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
 func _open_work_orders_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_work_orders()
 
 
 func _open_logbook_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_logbook()
 
@@ -1013,6 +1041,7 @@ func toggle_settings() -> void:
 		_actions.visible = true
 		_breath_row.visible = false
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -1620,7 +1649,7 @@ func _input(event: InputEvent) -> void:
 				return
 		if event.button_index == JOY_BUTTON_B:
 			if _page_visible(_help_node):
-				toggle_help()
+				_back_from_help()
 			else:
 				toggle_achievements()
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
@@ -1642,7 +1671,7 @@ func _input(event: InputEvent) -> void:
 		toggle_logbook()
 	elif code == KEY_ESCAPE and (_page_visible(_help_node) or _page_visible(_achievements_node)):
 		if _page_visible(_help_node):
-			toggle_help()
+			_back_from_help()
 		else:
 			toggle_achievements()
 	elif code == KEY_ESCAPE and _state == "title" and quit != null:
@@ -1929,7 +1958,9 @@ func _run_ledger() -> void:
 	var fitted := HFlowContainer.new()
 	fitted.add_theme_constant_override("h_separation", UiTokens.GAP_S)
 	column.add_child(fitted)
-	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if build.parts.is_empty() else "Parts"))
+	var panels_list: Array = Array(run.panels) if run != null else []
+	var nothing_fitted: bool = build.parts.is_empty() and panels_list.is_empty()
+	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if nothing_fitted else "Parts"))
 	for item in build.parts:
 		var chip := _row(UiTokens.GAP_XS)
 		var icon := TextureRect.new()
@@ -1941,6 +1972,29 @@ func _run_ledger() -> void:
 		icon.custom_minimum_size = Vector2(20, 20)
 		chip.add_child(icon)
 		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, item.title))
+		fitted.add_child(chip)
+	var panels_script := preload("res://src/build/panels.gd")
+	var marks_script := preload("res://src/ui/equipment_marks.gd")
+	var seen_panels := {}
+	for pid in panels_list:
+		var pkey := String(pid)
+		seen_panels[pkey] = int(seen_panels.get(pkey, 0)) + 1
+	for pkey in seen_panels:
+		var prow: Dictionary = panels_script.ROWS.get(pkey, {})
+		if prow.is_empty():
+			continue
+		var chip := _row(UiTokens.GAP_XS)
+		var mark_tex: Texture2D = marks_script.for_id(pkey)
+		if mark_tex != null:
+			var picon := TextureRect.new()
+			picon.texture = mark_tex
+			picon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picon.custom_minimum_size = Vector2(20, 20)
+			chip.add_child(picon)
+		var count: int = seen_panels[pkey]
+		var pname := String(prow.get("name", pkey)) + (" ×%d" % count if count > 1 else "")
+		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, pname))
 		fitted.add_child(chip)
 	var joined := "◆ " + "   ◆ ".join(links) if not links.is_empty() else "◇ None triggered"
 	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
@@ -2068,16 +2122,17 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
+	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = title and not stage_live
+		_dawn_backdrop.visible = title_menu and not stage_live
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
 	_title_sparks.visible = _title_more.visible
 	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
 	_veil.anchor_right = width if title else 1.0
-	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	_veil.color = Wordmark.BACKDROP if title else (Color(Palette.CHARCOAL, 0.72) if title_menu else Color(Palette.CHARCOAL, 0.84))
 	if _state == "dead":
 		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
