@@ -1,5 +1,6 @@
 extends Node3D
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SIREN_MAST := preload("res://assets/models/world_one/poi_siren_mast.glb")
@@ -137,14 +138,14 @@ func render() -> void:
 	var pulse := 0.0
 	var active_klaxon := cycle.klaxon()
 	if active_klaxon:
-		pulse = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
+		pulse = 0.5 + 0.5 * sin(SimClock.display_msec() * 0.009)
 	_lamp.light_energy = FlashGuard.spike(0.0, pulse * 9.0)
 	_lamp_material.emission_energy_multiplier = FlashGuard.spike(0.4, 0.4 + pulse * 5.0)
 	if _klaxon_beam != null:
 		_klaxon_beam.visible = active_klaxon
 		if active_klaxon:
 			if not MotionPrefs.reduced_motion:
-				_klaxon_beam.rotation.y = Time.get_ticks_msec() * 0.0022
+				_klaxon_beam.rotation.y = SimClock.display_msec() * 0.0022
 			if _beam_material != null:
 				_beam_material.set_shader_parameter("motion", motion)
 				_beam_material.set_shader_parameter("intensity", FlashGuard.spike(0.18, 0.18 + pulse * 0.44))

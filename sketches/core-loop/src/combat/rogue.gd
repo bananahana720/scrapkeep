@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -766,7 +767,7 @@ func _show_core() -> void:
 	var weak := state == State.WEAK
 	var winding := state == State.WIND
 	var hz := FlashGuard.rate(18.0 / TAU) * TAU
-	var pulse := 1.0 if MotionPrefs.reduced_motion else (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.001 * hz))
+	var pulse := 1.0 if MotionPrefs.reduced_motion else (1.0 + 0.12 * sin(SimClock.display_msec() * 0.001 * hz))
 	var wind_fill := clampf(_clock / maxf(_seconds("wind"), 0.0001), 0.0, 1.0) if winding and not attack.is_empty() else 0.0
 	var wind_scale := lerpf(1.0, 1.15, wind_fill) if winding else 1.0
 	_core.scale = Vector3.ONE * (1.5 * pulse if weak else (1.3 if state == State.CUE else wind_scale))

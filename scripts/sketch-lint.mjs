@@ -2230,6 +2230,32 @@ export function lintL29(file, rel, text) {
   return results;
 }
 
+// Microseconds also measure CPU budgets. These four millisecond stamps are diagnostics.
+const diagnosticTimes = new Set([
+  "src/ui/screens.gd:print(ready_line(Time.get_ticks_msec()))",
+  "src/presentation/launch_take.gd:shown_ms = Time.get_ticks_msec()",
+  "src/presentation/audio.gd:var started := Time.get_ticks_msec()",
+  'src/presentation/audio.gd:print("AUDIO_SETTLE ms=%d" % (Time.get_ticks_msec() - started))',
+]);
+export function lintL30(file, rel, text) {
+  if (!/^src\/(presentation|ui|combat|movement|world)\//.test(rel)) return [];
+  return codeLines(text)
+    .filter(
+      ({ code }) =>
+        /Time\.(get_ticks_msec|get_unix_time_from_system)\s*\(/.test(stripGdLineComment(code)) &&
+        !diagnosticTimes.has(rel + ":" + code),
+    )
+    .map(({ number }) =>
+      finding(
+        "L30",
+        file,
+        number,
+        "wall time advances between movie inputs. Use SimClock.display_msec() for visible or audible timing",
+        { unconditional: true },
+      ),
+    );
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2309,6 +2335,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL24(file.path, file.text));
     findings.push(...lintL27(file.path, rel, file.text));
     findings.push(...lintL29(file.path, rel, file.text));
+    findings.push(...lintL30(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     findings.push(...lintL14Baseline(seenSrcRels, relative));
