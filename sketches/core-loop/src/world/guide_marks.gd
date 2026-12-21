@@ -25,15 +25,16 @@ const FINISH_WORLD := {
 const WORLD_LOOKS := {
 	1: {
 		"name": "spillway",
-		"mote_tint": Color("f0dfc0"),
-		"mote_accent": Color("f5f7f5"),
-		"mote_alpha": 0.82,
-		"mote_feather": 0.44,
-		"mote_width": 0.46,
-		"mote_len": 2.95,
-		"mote_count": 24,
+		"mote_tint": Color("ead2a8"),
+		"mote_accent": Color("f7faf8"),
+		"mote_alpha": 0.72,
+		"mote_feather": 0.84,
+		"mote_width": 1.35,
+		"mote_len": 6.4,
+		"mote_count": 36,
 		"mote_accent_every": 3,
-		"mote_speed": 0.92,
+		"mote_ember": 0.0,
+		"mote_speed": 0.88,
 		"chalk": Color("f3ead2"),
 		"scuff": Color("2a221c"),
 		"lamp_bulb": Color("f2bc64"),
@@ -43,13 +44,14 @@ const WORLD_LOOKS := {
 		"name": "dig",
 		"mote_tint": Color("dce7ea"),
 		"mote_accent": Color("f59842"),
-		"mote_alpha": 0.86,
-		"mote_feather": 0.36,
-		"mote_width": 0.38,
-		"mote_len": 2.65,
-		"mote_count": 26,
+		"mote_alpha": 0.74,
+		"mote_feather": 0.78,
+		"mote_width": 1.25,
+		"mote_len": 5.8,
+		"mote_count": 40,
 		"mote_accent_every": 5,
-		"mote_speed": 1.05,
+		"mote_ember": 1.0,
+		"mote_speed": 0.98,
 		"chalk": Color("e8edf0"),
 		"scuff": Color("16191c"),
 		"lamp_bulb": Color("f4a64a"),
@@ -57,15 +59,16 @@ const WORLD_LOOKS := {
 	},
 	3: {
 		"name": "highdraft",
-		"mote_tint": Color("f6f8fa"),
-		"mote_accent": Color("5f7d94"),
-		"mote_alpha": 0.84,
-		"mote_feather": 0.48,
-		"mote_width": 0.56,
-		"mote_len": 3.30,
-		"mote_count": 24,
+		"mote_tint": Color("f8fafb"),
+		"mote_accent": Color("54738c"),
+		"mote_alpha": 0.70,
+		"mote_feather": 0.86,
+		"mote_width": 1.55,
+		"mote_len": 7.0,
+		"mote_count": 36,
 		"mote_accent_every": 3,
-		"mote_speed": 1.10,
+		"mote_ember": 0.0,
+		"mote_speed": 1.04,
 		"chalk": Color("2c343b"),
 		"scuff": Color("eef3f7"),
 		"lamp_bulb": Color("ffd27d"),
@@ -82,8 +85,8 @@ const MOUTH_RING_LIFT_M := 0.07
 const PLATFORM_SNAP_M := 2.5
 const NEAR_FADE_END_M := 9.0
 const NEAR_FADE_START_M := 16.0
-const FAR_FADE_START_M := 135.0
-const FAR_FADE_END_M := 92.0
+const FAR_FADE_START_M := 122.0
+const FAR_FADE_END_M := 85.0
 const VIEW_END_M := 195.0
 
 var ground: Callable = Callable()
@@ -143,6 +146,7 @@ func flight(id: String, mouth: Vector3, ride, target: Vector3, radius: float, sp
 	mat.set_shader_parameter("accent", look["mote_accent"])
 	mat.set_shader_parameter("alpha", float(look["mote_alpha"]))
 	mat.set_shader_parameter("feather", float(look["mote_feather"]))
+	mat.set_shader_parameter("ember_accent", float(look.get("mote_ember", 0.0)))
 	mat.set_shader_parameter("near_fade_start", NEAR_FADE_START_M)
 	mat.set_shader_parameter("near_fade_end", NEAR_FADE_END_M)
 	mat.set_shader_parameter("far_fade_start", FAR_FADE_START_M)
@@ -349,11 +353,16 @@ func _pose_stream(stream: Dictionary, t_clock: float) -> void:
 		var vel: Vector3 = ride.velocity_at(t)
 		var speed := vel.length()
 		var fwd := vel / maxf(speed, 0.001) if speed > 0.05 else Vector3.FORWARD
-		var stretch := base_len * clampf(speed / 20.0, 0.75, 1.85)
+		var stretch := base_len * clampf(speed / 20.0, 0.78, 1.65)
+		var size_var := 0.76 + 0.48 * fposmod(float(i) * 0.6180339, 1.0)
 		var up := Vector3.UP if absf(fwd.y) < 0.96 else Vector3.RIGHT
 		var basis := Basis.looking_at(fwd, up)
+		# Small organic cross-stream drift so wisps never march like darts on a wire.
+		var side_drift := sin(float(i) * 2.39996 + u * 6.28318) * 0.72
+		var vert_drift := cos(float(i) * 1.732 + u * 4.1) * 0.45
+		var pos := p + basis.x * side_drift + basis.y * vert_drift
 		# Local -Z points along fwd; ribbon lies along Z with width on X.
-		mm.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(width, width, stretch)), p))
+		mm.set_instance_transform(i, Transform3D(basis.scaled_local(Vector3(width * size_var, width * size_var, stretch * size_var)), pos))
 		mm.set_instance_color(i, Color(accents[i], u, 0.0, 1.0))
 		positions[i] = p
 	stream["last_u0"] = u0
@@ -487,14 +496,14 @@ static func _make_work_lamp_mesh() -> ArrayMesh:
 static func _make_arrival_bumper_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steel := Palette.CHARCOAL.lerp(Palette.STEEL, 0.30)
-	var copper := Palette.COPPER.lightened(0.06)
+	var steel := Palette.CHARCOAL.lerp(Palette.STEEL, 0.25)
+	var copper := Palette.COPPER
 	var amber := Palette.AMBER
-	var dark := Palette.CHARCOAL.darkened(0.24)
-	_add_cyl(st, Vector3(0.0, 0.0, -0.35), 0.48, 0.62, 0.55, 10, PI * 0.5, dark)
-	_add_cyl(st, Vector3(0.0, 0.0, 0.0), 1.15, 0.92, 0.36, 12, PI * 0.5, steel)
-	_add_cyl(st, Vector3(0.0, 0.0, 0.22), 1.24, 1.18, 0.16, 12, PI * 0.5, copper)
-	_add_cyl(st, Vector3(0.0, 0.0, 0.34), 0.66, 0.56, 0.12, 10, PI * 0.5, amber)
+	var dark := Palette.CHARCOAL.darkened(0.32)
+	_add_cyl(st, Vector3(0.0, 0.0, -0.22), 0.24, 0.32, 0.38, 10, PI * 0.5, dark)
+	_add_cyl(st, Vector3(0.0, 0.0, 0.0), 0.58, 0.46, 0.24, 12, PI * 0.5, steel)
+	_add_cyl(st, Vector3(0.0, 0.0, 0.16), 0.64, 0.60, 0.12, 12, PI * 0.5, copper)
+	_add_cyl(st, Vector3(0.0, 0.0, 0.26), 0.34, 0.28, 0.10, 10, PI * 0.5, amber)
 	return st.commit()
 
 

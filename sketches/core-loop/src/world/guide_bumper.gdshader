@@ -18,8 +18,10 @@ void vertex() {
 void fragment() {
 	float d = abs(fract(1.0 - run_phase + 0.5) - 0.5);
 	float pulse = (1.0 - smoothstep(0.0, 0.22, d)) * pulse_amp;
-	ALBEDO = v_col;
-	ROUGHNESS = mix(0.56, 0.24, v_is_amber);
-	METALLIC = mix(0.52, 0.12, v_is_amber);
-	EMISSION = v_col * (v_is_amber * (0.28 + 1.05 * pulse));
+	// SurfaceTool vertex colors arrive in sRGB; convert to linear so charcoal steel stays dark gunmetal.
+	vec3 lin_col = pow(max(v_col, vec3(0.0)), vec3(2.2));
+	ALBEDO = lin_col;
+	ROUGHNESS = mix(0.62, 0.24, v_is_amber);
+	METALLIC = mix(0.42, 0.10, v_is_amber);
+	EMISSION = lin_col * (v_is_amber * (0.35 + 1.15 * pulse));
 }

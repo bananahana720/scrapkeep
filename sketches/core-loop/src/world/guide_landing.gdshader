@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix;
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 // Ground-conformed painted/dusted landing target ring.
 // Scuffed double-edge contrast (dark outer scuff + light inner stencil + radial notches)
 // reads clearly in greyscale on red sand, dark basalt, and pale cloud deck.
@@ -9,6 +11,12 @@ uniform vec4 scuff_color : source_color = vec4(0.14, 0.13, 0.12, 1.0);
 uniform float pulse_phase = 0.0;
 uniform float pulse_amp = 1.0;
 uniform float opacity = 0.88;
+
+varying vec3 v_eye;
+
+void vertex() {
+	v_eye = (VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -45,5 +53,6 @@ void fragment() {
 	float a = max(chalk_a, dark_a);
 	vec3 col = mix(scuff_color.rgb, chalk_color.rgb, clamp(chalk_a / max(a, 0.001), 0.0, 1.0));
 	ALBEDO = col;
-	ALPHA = clamp(a * opacity, 0.0, 0.92);
+	float cone_keep = chase_coverage(v_eye, VIEW_MATRIX);
+	ALPHA = clamp(a * opacity * cone_keep, 0.0, 0.92);
 }
