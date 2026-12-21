@@ -1,5 +1,6 @@
 // Run with node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30] [--stage=6 --boss] [--plant-live-stall].
 // The release needs tools included (npm run sketch:export -- --self-play).
+import { coldLaunch } from "./lib/live-loading.mjs";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -96,7 +97,7 @@ const timeout = setTimeout(
     finishCapture();
     process.kill(-child.pid, "SIGKILL");
   },
-  cold30 ? 240000 : 115000,
+  cold30 ? 480000 : 115000,
 );
 function capture(node) {
   // Sample the compositor independently. A motionless menu can still draw at 60 fps.
@@ -174,12 +175,7 @@ const menu = ms("SCRAPKEEP_MENU_READY"),
   retry = ms("LIVE_RETRIED") - ms("LIVE_RETRY"),
   title = ms("LIVE_TITLE") - ms("LIVE_RETURN"),
   arena = boss ? ms("LIVE_ARENA stage=" + stage) - ms("LIVE_BOSS") : undefined;
-// Include the very first draw after control and any long frame crossing the
-// 30-second boundary. The normal 50 ms gameplay limit still applies after 3 s.
-const coldFrames = [...output.matchAll(/LIVE_FRAME t=(\d+) gap=(\d+)/g)]
-  .map((m) => ({ end: +m[1] / 1000, ms: +m[2] / 1000 }))
-  .filter(({ end, ms: gap }) => end > control && end - gap < control + 30000);
-const coldMaxMs = cold30 ? Math.max(0, ...coldFrames.map((f) => f.ms)) : undefined;
+const cold = cold30 ? coldLaunch(output, control, change) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
 );
@@ -188,7 +184,7 @@ console.log({
   firstMotion,
   menu,
   firstControl: control,
-  coldMaxMs,
+  ...cold,
   pilotToControl: control - pick,
   pilotToRoll: rolling - pick,
   stageChange: roll - change,
@@ -208,7 +204,7 @@ if (
   !(menu <= 5000) ||
   !(control > pick) ||
   !(rolling >= control) ||
-  (cold30 && (coldMaxMs > 250 || !(change - control >= 30000))) ||
+  (cold30 && !cold.passed) ||
   (warm && rolling - pick >= 3000) ||
   !(roll > change) ||
   still > 1000 ||

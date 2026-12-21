@@ -1,5 +1,7 @@
 extends Node
 
+const BuildBudget := preload("res://src/core/build_budget.gd")
+
 # Loaded by the normal boot path with --self-play-script. Use the same key events
 # as self_play, then exercise a second entrance without playing an entire park.
 var game: Node
@@ -14,6 +16,7 @@ var _specializations := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	print("LIVE_PIPELINES per_frame=1")
 	RenderingServer.frame_pre_draw.connect(func(): _render_start = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(_drawn)
 	_route.call_deferred()
@@ -23,15 +26,16 @@ func _drawn() -> void:
 	var now := Time.get_ticks_usec()
 	var gap := now - _last_draw
 	var pipes := Vector4i(
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)),
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
-		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)))
-	var specializations := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
-	if _last_draw and gap > 50000:
-		var compiled := pipes - _pipes
-		print("LIVE_FRAME t=%d gap=%d draw=%d canvas=%d mesh=%d surface=%d on_demand=%d background=%d heap_mb=%d textures_mb=%d buffers_mb=%d" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW))
+	var specializations := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION)
+	var compiled := pipes - _pipes
+	if _last_draw and (gap > 50000 or compiled != Vector4i.ZERO or specializations != _specializations):
+		print("LIVE_FRAME t=%d gap=%d draw=%d canvas=%d mesh=%d surface=%d on_demand=%d background=%d build_us=%d heap_mb=%d textures_mb=%d buffers_mb=%d" % [
 			now, gap, now - _render_start, compiled.x, compiled.y, compiled.z, compiled.w, specializations - _specializations,
+			BuildBudget.spent_usec(),
 			OS.get_static_memory_usage() >> 20, int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) >> 20,
 			int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) >> 20])
 	_specializations = specializations
