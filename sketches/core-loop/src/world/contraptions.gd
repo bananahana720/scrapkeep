@@ -6,6 +6,8 @@ const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
+const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -327,6 +329,7 @@ var walls: Array[Dictionary] = []
 var thermals: Array[Dictionary] = []
 var cinders: Array[Dictionary] = []
 var glazes: Array[Dictionary] = []
+var tubes: Array[Dictionary] = []
 var test_no_warn := false
 var _cinder_mat: ShaderMaterial = null
 var _cinder_glow := 0.0
@@ -357,6 +360,9 @@ var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
 var _glaze_job: Dictionary = {}
+var _planned := {}
+var _lens_tube: Node3D
+var _last_ball := Vector3.INF
 var _activated := false
 var _pulse_streams: Array[Dictionary] = []
 var _spin_rings: Array[Dictionary] = []
@@ -434,6 +440,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_beacon_mesh = _make_flat_ring_mesh(2.77, 2.96, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
+	_planned.clear()
+	for spec in _unbuilt:
+		if spec["kind"] == WaterTube.KIND:
+			var tube := WaterTube.new()
+			add_child(tube)
+			tube.plan(spec, ground)
+			_planned[spec["id"]] = tube
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return _spec_pos_xz(a).distance_squared_to(spawn_xz) < _spec_pos_xz(b).distance_squared_to(spawn_xz))
@@ -468,6 +481,8 @@ func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
 func next_ready() -> bool:
 	if not _glaze_job.is_empty():
 		return true
+	if not _unbuilt.is_empty() and _planned.has(_unbuilt[0]["id"]) and not _planned[_unbuilt[0]["id"]].planned():
+		return false
 	if _unbuilt.is_empty() or _loading_glbs.is_empty():
 		return true
 	_poll_glbs()
@@ -525,6 +540,14 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
+		WaterTube.KIND:
+			item = {"spec": spec, "tube": _planned[spec["id"]]}
+			item["tube"].build()
+			tubes.append(item)
+		CatchWall.KIND:
+			item = {"spec": spec, "wall": CatchWall.new()}
+			add_child(item["wall"])
+			item["wall"].build(spec, ground)
 	if spec.has("finish"):
 		_machine_frame(spec, item)
 	return item
@@ -720,6 +743,7 @@ func reset() -> void:
 	for d in _sealed():
 		_seal_cache(d)
 	_slams.clear()
+	_last_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
 		if is_instance_valid(p.get("node")):
@@ -955,6 +979,17 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			if _on_cinder(c, ball):
 				facts.append({"kind": "drag", "accel": -Vector3(velocity.x, 0.0, velocity.z) * float(c["spec"]["drag"])})
 				break
+	var lens: Node3D = null
+	for t in tubes:
+		if _last_ball.is_finite() and t["tube"].leaves(_last_ball, ball):
+			facts.append({"kind": "off_water"})
+		if t["tube"].has_lens(ball):
+			lens = t["tube"]
+			break
+	if lens != _lens_tube:
+		_lens_tube = lens
+		facts.append({"kind": "lens_room", "room": lens})
+	_last_ball = ball
 	_slams.clear()
 	return facts
 

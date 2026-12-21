@@ -61,8 +61,11 @@ const CONTRAPTION_KEYS := {
 	"cinder": ["strips", "drag"],
 	"glaze": ["strips", "push", "cap"],
 	"sluice_valve": ["at", "lane", "charge", "price"],
+	"water_tube": ["from", "heading_deg", "bore", "mouth", "lip", "lead_m", "turns", "turn_m", "tail_m",
+		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
+	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "height", "foot", "lean"],
 }
-const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve"]
+const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
 
 const ACTIVITY_KINDS := ["enemy_camp", "surge_run", "ambush_altar", "cracked_cache", "hauler_bounty", "movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks", "hold_the_relay"]

@@ -1010,6 +1010,11 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ctx.events.world_fact.emit(fact["fact"], fact["at"])
 		"codex":
 			_mark(fact["id"], fact["at"])
+		"off_water":
+			ctx.player.match_roll()
+		"lens_room":
+			if ctx.camera != null:
+				ctx.camera.set_room(fact["room"])
 		"accel":
 			if not ctx.calm:
 				ctx.player.add_external_accel(fact["accel"])

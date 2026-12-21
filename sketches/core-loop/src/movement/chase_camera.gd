@@ -137,6 +137,9 @@ var _sight: Node3D
 var _sight_arm: ChaseArm
 var _sight_lead := Vector3.ZERO
 var _contact_subject: Node3D
+# A closed space the lens must stay inside. It answers hold_lens(point) with the nearest place
+# in the room, and lets go smoothly past its ends.
+var _room: Node3D
 var _query := PhysicsShapeQueryParameters3D.new()
 var _fov_add := 0.0
 var _glance_subject: Node3D
@@ -366,6 +369,8 @@ func clear_contact_subject(subject: Node3D) -> void:
 
 
 func _tight_target(pivot: Vector3, arm_pitch: float) -> float:
+	if room() != null:
+		return 0.0
 	var free := _free_arm(pivot, arm_pitch)
 	if free >= TIGHT_ARM:
 		return 0.0
@@ -409,6 +414,21 @@ func _boss_contact_lift(pivot: Vector3, arm_pitch: float, reach: float, subject:
 	if lift <= 0.0 or _free_arm(pivot, arm_pitch - lift, reach, false) < normal_reach - LIFT_GAIN:
 		return 0.0
 	return lift
+
+
+func set_room(closed: Node3D) -> void:
+	_room = closed
+
+
+func room() -> Node3D:
+	return _room if is_instance_valid(_room) else null
+
+
+# Only the lens moves. The way the player is looking is never touched, on the ceiling or off it.
+# With reduced motion it keeps near the middle, so the ball goes round and the picture does not.
+func _inside(point: Vector3) -> Vector3:
+	var closed := room()
+	return point if closed == null else closed.hold_lens(point, _comfort_scale() <= 0.0)
 
 
 func active_profiles() -> Array:
@@ -494,7 +514,7 @@ func _roll_framing(speed: float) -> float:
 # Follow the open side of an approaching bank before velocity turns at contact.
 # Ignore level ground and a head-on wall with no clear exit.
 func _bank_exit(ball: Vector3, travel: Vector3, right: Vector3) -> float:
-	if not is_inside_tree() or travel.dot(-yaw_basis().z) < 6.0:
+	if not is_inside_tree() or room() != null or travel.dot(-yaw_basis().z) < 6.0:
 		return 0.0
 	var heading := travel.normalized()
 	var reach := minf(travel.length() * EXIT_LOOK_S, 14.2)
@@ -519,7 +539,7 @@ func _follow_sight(delta: float, ball: Vector3, velocity: Vector3, shoulder: Vec
 		var share := clampf((speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
 		lead = (velocity / speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, share) * (1.0 - shoulder_blend))
 	_sight_lead = _sight_lead.lerp(lead, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
-	var anchor := ball + Vector3.UP * 0.8 + _sight_lead + shoulder * shoulder_blend
+	var anchor := _inside(ball + Vector3.UP * 0.8 + _sight_lead + shoulder * shoulder_blend)
 	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
 	_sight.global_position = _sight.global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	_sight.rotation = Vector3(0.0, yaw, 0.0)
@@ -542,6 +562,10 @@ func _place_arm(rig: ChaseArm, length_m: float, bias: float, ease: float, profil
 func _process(delta: float) -> void:
 	if target == null:
 		return
+	# Nothing in a room can shorten the arms, so the lens slides along a wall and never jumps in.
+	var solid := 0 if room() != null else WORLD_BIT | CAMERA_BODY_BIT
+	arm.collision_mask = solid
+	_sight_arm.collision_mask = solid
 	# Godot scales _process delta by frame-start Engine.time_scale; cap the unscaled step when slow-mo begins.
 	_step_glance(minf(delta / maxf(Engine.time_scale, 0.01), GLANCE_STEP_CAP))
 	var velocity: Vector3 = target.state.velocity
@@ -591,7 +615,7 @@ func _process(delta: float) -> void:
 	else:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
-	var anchor: Vector3 = ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
+	var anchor: Vector3 = _inside(ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend)
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
 	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
@@ -659,7 +683,13 @@ func _process(delta: float) -> void:
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
 	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
-	_keep_above_floor()
+	if room() != null:
+		cam.global_position = _inside(cam.global_position)
+	else:
+		_keep_above_floor()
+	cam.sight.position = Vector3.ZERO
+	if room() != null:
+		cam.sight.global_position = _inside(cam.sight.global_position)
 	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP)
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
@@ -715,6 +745,9 @@ func frame_pod() -> void:
 		clampf(-local.y, -frame * 0.38, frame * 0.42), depth)
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
+	if room() != null:
+		cam.global_position = _inside(desired)
+		return
 	if not desired.is_equal_approx(cam.global_position):
 		cam.global_position = desired
 		_keep_above_floor()
