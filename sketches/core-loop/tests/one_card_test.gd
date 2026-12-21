@@ -1,0 +1,299 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Parts := preload("res://src/build/parts.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Each card has its own test, so none of them sees two come up at once. This one plays the busiest
+# moments of a run on the real game, raising everything that can speak in the same frame, and looks
+# at the screen on every frame:
+#   - at most one card is up besides the job line;
+#   - no card is cut off by the screen's edge, and no line of one is clipped by its own plate;
+#   - no card covers the job line, the radio chip, another card or the ball;
+#   - the game is never stopped without a choice open.
+#
+# PLANT --plant-two-cards -> [one card at a time]
+# PLANT --plant-cut-off -> [nothing is cut off]
+# PLANT --plant-on-ball -> [nothing covers the ball or other words]
+# PLANT --plant-stop -> [no stop without a choice]
+
+const WATCH_S := 8.0
+const SEEN_ALPHA := 0.05
+const STORY_KINDS := ["card", "caption", "panels", "stamp"]
+
+var _t := T.new("one_card_test")
+var _game
+var _faults := {"two": "", "cut": "", "cover": "", "stop": ""}
+var _seen := {}
+var _frames := 0
+
+
+# A screen that says yes to everything: every card comes up at once.
+class NoOwner extends "res://src/ui/screen_busy.gd":
+	func claim(_key: String, _rank: Rank) -> bool:
+		return true
+
+	func holds(_key: String) -> bool:
+		return true
+
+	func open_to(_key: String, _rank: Rank) -> bool:
+		return true
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	_run.call_deferred()
+
+
+func _busy():
+	return _game.ctx.screen_busy
+
+
+func _alpha(item: CanvasItem) -> float:
+	if not item.is_visible_in_tree():
+		return 0.0
+	var alpha := item.self_modulate.a
+	var node: Node = item
+	while node != null:
+		if node is CanvasItem:
+			alpha *= (node as CanvasItem).modulate.a
+		elif node is CanvasLayer and not (node as CanvasLayer).visible:
+			return 0.0
+		node = node.get_parent()
+	return alpha
+
+
+func _screen_rect(item: Control) -> Rect2:
+	return item.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, item.size)
+
+
+func _put(out: Array, name: String, rect: Rect2, node: Node = null) -> void:
+	out.append({"name": name, "rect": rect, "node": node})
+	_seen[name] = true
+
+
+# Every card on screen this frame: the job line, the boss bar and the gauges are not cards.
+func _cards() -> Array:
+	var out := []
+	var hud = _game.hud
+	var presentation = _game.presentation
+	var size: Vector2 = root.get_visible_rect().size
+	if hud.launch_card.showing() and _alpha(hud.launch_card) > SEEN_ALPHA:
+		_put(out, "stage card", _screen_rect(hud.launch_card), hud.launch_card)
+	var boxes: Dictionary = hud.card_nodes()
+	var message: Control = boxes["message"]
+	if hud.toast_on_screen() != "" and _alpha(message) > SEEN_ALPHA:
+		_put(out, "message", _screen_rect(message), message)
+	var view = presentation.ceremony.view
+	if presentation.ceremony.active():
+		_put(out, "trophy", Rect2())
+	elif not view.card.is_empty() and view.card_alpha() > SEEN_ALPHA and _alpha(view) > SEEN_ALPHA:
+		_put(out, "find card", Rect2(view.card_rest(size), view.CARD))
+	if presentation.banner.showing() and _alpha(presentation.banner) > SEEN_ALPHA:
+		_put(out, "side card", _screen_rect(presentation.banner), presentation.banner)
+	var flourish = presentation.flourish
+	for node in flourish.live_nodes():
+		if is_instance_valid(node) and node is Control and String(node.get_meta("flourish_kind", "")) in STORY_KINDS and _alpha(node) > SEEN_ALPHA:
+			_put(out, "story " + String(node.get_meta("flourish_kind")), _screen_rect(node), node)
+	for piece in hud.why_callout.callouts():
+		if _alpha(piece) > SEEN_ALPHA:
+			_put(out, "symbol card", _screen_rect(piece), piece)
+	if hud.pickup_lines.showing() and _alpha(hud.pickup_lines) > SEEN_ALPHA:
+		_put(out, "pickup names", hud.pickup_lines.rect())
+	if hud.part_name.visible and hud.part_name.left > 0.0 and _alpha(hud.part_name) > SEEN_ALPHA:
+		_put(out, "part name", hud.part_name.rect())
+	var dial = _game.radio_deck.dial if _game.radio_deck != null else null
+	if dial != null and dial.swollen() and _alpha(dial) > SEEN_ALPHA:
+		_put(out, "radio card", _screen_rect(dial), dial)
+	var shop = _game.get_node_or_null("Workshop")
+	if shop != null and shop.bubble.visible and _alpha(shop.bubble) > SEEN_ALPHA:
+		_put(out, "crew line", _screen_rect(shop.bubble), shop.bubble)
+	for name in ["unlock note", "note pill"]:
+		var box: Control = boxes[name]
+		if box.visible and _alpha(box) > SEEN_ALPHA:
+			_put(out, name, _screen_rect(box), box)
+	return out
+
+
+func _ball_rect() -> Rect2:
+	var cam: Camera3D = _game.camera.cam
+	var at: Vector3 = _game.player.shown_position()
+	if cam.is_position_behind(at):
+		return Rect2()
+	# A ball this close to the lens, and off to one side, is not a disc on the screen.
+	if -cam.to_local(at).z < Tuning.RADIUS * 3.0:
+		return Rect2()
+	var centre := cam.unproject_position(at)
+	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
+	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+
+
+func _standing_words() -> Array:
+	var out := []
+	var hud = _game.hud
+	var job: Rect2 = hud.objective_rect()
+	if job.has_area():
+		out.append({"name": "job line", "rect": job})
+	var chip = hud.card_nodes()["radio chip"]
+	if chip != null and not chip.swollen() and _alpha(chip) > SEEN_ALPHA:
+		out.append({"name": "radio chip", "rect": _screen_rect(chip)})
+	return out
+
+
+func _clipped_line(node: Node) -> String:
+	if node == null:
+		return ""
+	for label in node.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.autowrap_mode == TextServer.AUTOWRAP_OFF and label.get_minimum_size().x > label.size.x + 1.0:
+			return label.text
+	return ""
+
+
+func _note(kind: String, moment: String, detail: String) -> void:
+	if _faults[kind] == "":
+		_faults[kind] = "%s, frame %d: %s" % [moment, _frames, detail]
+
+
+func _plant() -> void:
+	var hud = _game.hud
+	var plate: Control = hud.card_nodes()["message"]
+	# The column the message's row sits in.
+	var column: Control = plate.get_parent().get_parent()
+	if T.plant_active("--plant-cut-off") and hud.toast_on_screen() != "":
+		column.position.x = root.get_visible_rect().size.x - 80.0
+	if T.plant_active("--plant-on-ball") and hud.toast_on_screen() != "":
+		var ball := _ball_rect()
+		column.position += ball.get_center() - _screen_rect(plate).get_center()
+
+
+func _look(moment: String) -> void:
+	_plant()
+	_frames += 1
+	var cards := _cards()
+	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0)
+	if cards.size() > 1:
+		_note("two", moment, str(cards.map(func(c): return c["name"])))
+	var ball := _ball_rect()
+	for i in cards.size():
+		var card: Dictionary = cards[i]
+		var rect: Rect2 = card["rect"]
+		var clipped := _clipped_line(card["node"])
+		if clipped != "":
+			_note("cut", moment, "%s clips '%s'" % [card["name"], clipped])
+		if not rect.has_area():
+			continue
+		if not screen.encloses(rect):
+			_note("cut", moment, "%s at %s runs off the screen" % [card["name"], rect])
+		if ball.has_area() and rect.intersects(ball):
+			_note("cover", moment, "%s at %s covers the ball at %s" % [card["name"], rect, ball])
+		for other in _standing_words() + cards.slice(i + 1):
+			if other["rect"].has_area() and rect.intersects(other["rect"]):
+				_note("cover", moment, "%s at %s covers %s at %s" % [card["name"], rect, other["name"], other["rect"]])
+	var shop = _game.get_node_or_null("Workshop")
+	if paused and not _game.menu_held() and not (shop != null and shop.pausing()):
+		_note("stop", moment, "the game is stopped with nothing to choose")
+
+
+func _watch(moment: String, seconds := WATCH_S) -> void:
+	var left := seconds
+	var frame := 0
+	while left > 0.0:
+		await process_frame
+		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
+		frame += 1
+		if T.plant_active("--plant-stop") and frame == 20:
+			paused = true
+		_look(moment)
+		if T.plant_active("--plant-stop") and frame == 22:
+			paused = false
+
+
+func _fresh_part() -> String:
+	for id in Parts.ids():
+		if not _game.run.parts.has(id) and not _game.presentation.ceremony.seen(id):
+			return id
+	return ""
+
+
+# Everything that can speak, in one frame.
+func _everything() -> void:
+	var events = _game.events
+	_game.run.add_part(_fresh_part(), "cache")
+	events.achievement_earned.emit("first_win")
+	_game.codex.lore_found.emit("test_note")
+	events.event_announced.emit("monsoon_buildup", 8.0, Vector3.INF)
+	events.panel_gained.emit(load("res://src/build/panels.gd").ids()[0], 1, _game.player.shown_position(), false)
+	_game.hud.toast("A message raised with everything else")
+	if _game.radio_deck != null:
+		_game.radio_deck.dial.swell()
+	_game.build.field_rig.reacted.emit("Thermal Shatter Steam", _game.player.shown_position())
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await process_frame
+	for i in 5:
+		await process_frame
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	if T.plant_active("--plant-two-cards"):
+		var yes := NoOwner.new()
+		_game.ctx.screen_busy.add_child(yes)
+		yes.setup(_game.ctx)
+		_game.ctx.screen_busy = yes
+		_game.hud._busy = yes
+		_game.hud.pickup_lines.busy = yes
+		_game.presentation.banner._busy = yes
+
+	# The first moment of control: the stage's name, the crew's line, the driving lesson and a chosen part.
+	_game.run.add_part(_fresh_part(), "gate")
+	await _watch("first moment of a stage")
+	_everything()
+	await _watch("everything at once")
+
+	var flourish = _game.presentation.flourish
+	_game.events.warden_sighted.emit(_game.run.stage)
+	_everything()
+	await _watch("the Warden comes into view")
+
+	flourish.play("brindle_arrival")
+	_everything()
+	await _watch("the boss arrives")
+
+	flourish.play("brindle_rout")
+	_game.run.add_part(BossRules.CREST_PART, "boss")
+	_everything()
+	await _watch("the boss falls", WATCH_S * 1.5)
+
+	_game.hud.launch_card.show_stage(_game.ctx.stages, _game.ctx.stages.first_of(2), Color.WHITE, "")
+	flourish.play("dig_clear")
+	flourish.play("dig_cold_open")
+	_everything()
+	await _watch("arriving in a new world")
+
+	_game.hud.clear_toasts()
+	flourish.stop_all()
+	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
+	_busy().drop_all()
+	_game.radio_deck.turn(1)
+	_look("the player turns the radio dial")
+	await _watch("the player turns the radio dial", 1.0)
+	_everything()
+	await _watch("everything lands on an open radio card")
+
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card"]:
+		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
+	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
+	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])
+	_t.check("nothing covers the ball or other words", _faults["cover"] == "", _faults["cover"])
+	_t.check("no stop without a choice", _faults["stop"] == "", _faults["stop"])
+	quit(_t.verdict())
