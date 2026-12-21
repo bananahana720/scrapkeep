@@ -19,7 +19,10 @@ void vertex() {
 	side = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(side);
 	vec2 wall = point.xy + vec2(0.72, -0.18) * point.z;
 	float seed = weather.x;

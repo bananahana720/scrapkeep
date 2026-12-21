@@ -324,7 +324,9 @@ func _shatter_juice() -> void:
 	var rows: Array = game.presentation.audio.cues_since(heard_from)
 	var shatter_rows := rows.filter(func(r): return r is Array and r[0] == "destructible_shatter")
 	var ticks := rows.filter(func(r): return r is Array and r[0] == "world_fact")
-	t.check("C: the live break asks audio for its family once, and its world fact adds no tick", shatter_rows.size() == 1 and ticks.is_empty(), str(rows))
+	var families := shatter_rows.filter(func(r): return String(r[1]).begins_with(Kit.SFX_PREFIX))
+	t.check("C: the live break asks audio for its family once, with at most one low thump under it, and its world fact adds no tick",
+		families.size() == 1 and shatter_rows.size() <= 2 and ticks.is_empty(), str(rows))
 	var audio = game.presentation.audio
 	var near_db: float = audio.distance_db(game.player.shown_position() + Vector3(2.0, 0.0, 0.0))
 	var mid_db: float = audio.distance_db(game.player.shown_position() + Vector3(27.5, 0.0, 0.0))

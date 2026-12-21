@@ -180,7 +180,7 @@ const BREAK_FIELDS := {"by": HOME_BREAK, "hp": "n", "scrap": "n"}
 const CONTRAPTION_FIELDS := {"id": "s", "kind": CONTRAPTION_KINDS, "site": "s", "recipe": CONTRAPTION_RECIPES}
 const WEATHER_FIELDS := {
 	"id": "s", "kind": WEATHER_KINDS, "trigger": "o", "lead_s": "n", "live_s": "n", "gap_s": "n",
-	"fog": "o", "sky": "s", "sound": "s", "music_layer": "s", "event_odds": "o", "handling": "s",
+	"fog": "o", "sky": "s", "sound": "s", "event_odds": "o", "handling": "s",
 }
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}

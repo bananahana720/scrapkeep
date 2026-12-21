@@ -141,7 +141,10 @@ static func _shard() -> ArrayMesh:
 		var c := Vector3(0.0, 0.63 + a.z * 0.21, -0.17) + a * 0.77
 		var d := Vector3(0.0, 0.63 + b.z * 0.21, -0.17) + b * 0.77
 		var tip := Vector3(-0.38, 1.0, 0.47)
-		for point in [a, c, b, c, d, b, c, tip, d]:
+		# A cave-in flips this shard. Close its exposed root with a broken
+		# crown so the falling rock reads from above as well as below.
+		var crown := Vector3(0.21, -0.27, -0.12)
+		for point in [a, c, b, c, d, b, c, tip, d, a, b, crown]:
 			var v: Vector3 = point
 			st.set_uv(Vector2(0.0 if v == a or v == c else (0.57 if v == tip else 1.0), v.y))
 			st.add_vertex(v)

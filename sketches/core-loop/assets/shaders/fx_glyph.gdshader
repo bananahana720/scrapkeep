@@ -145,7 +145,5 @@ void fragment() {
 	}
 	ALBEDO = mix(body, ink_colour, ink * 0.96);
 	ALPHA = clamp(alpha * (mode == 0 ? 1.22 : 1.0), 0.0, 0.96);
-	if (mode != 2) {
-		ALPHA *= horde_coverage(glyph_view, horde_ball_view);
-	}
+	ALPHA *= friendly_coverage(glyph_view, horde_ball_view);
 }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { staleMaps } from "./park-bakes.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
 import {
@@ -2230,7 +2231,7 @@ export function lintL29(file, rel, text) {
   return results;
 }
 
-// Microseconds also measure CPU budgets. These four millisecond stamps are diagnostics.
+// quirk: these four millisecond stamps are diagnostics. Microseconds also measure CPU budgets.
 const diagnosticTimes = new Set([
   "src/ui/screens.gd:print(ready_line(Time.get_ticks_msec()))",
   "src/presentation/launch_take.gd:shown_ms = Time.get_ticks_msec()",
@@ -2283,6 +2284,18 @@ export function lintL31(file, text) {
       ),
     );
   return results;
+}
+
+export function lintL32(sketchDir, prefix) {
+  return staleMaps(sketchDir).map(({ id, meta, reasons }) =>
+    finding(
+      "L32",
+      `${prefix}/assets/park/${id}/${meta}`,
+      1,
+      `baked map is out of date (${reasons.join(", ")}). Run npm run park:bake`,
+      { unconditional: true },
+    ),
+  );
 }
 
 function sources(directory, extensions) {
@@ -2421,6 +2434,7 @@ export function lintSketch(sketch) {
         ),
       );
     }
+    findings.push(...lintL32(directory, relative));
     findings.promises = {
       active: promises.active.length,
       stale: promises.stale.length,

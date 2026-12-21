@@ -793,7 +793,7 @@ func _teardown_announcements() -> void:
 func _weather() -> void:
 	var w := {"id": "monsoon", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 4.0,
 		"live_s": 10.0, "gap_s": 5.0, "fog": {}, "sky": "storm", "sound": "monsoon_far_thunder",
-		"music_layer": "monsoon_pad", "event_odds": {"test": 2.5}, "handling": "none"}
+		"event_odds": {"test": 2.5}, "handling": "none"}
 	var d = _director([], [w])
 	var log := []
 	d.register_family("weather", func(action, r, ctx): log.append([action, ctx.clock_s, r]))
