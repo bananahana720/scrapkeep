@@ -26,6 +26,7 @@ func _run() -> void:
 	_draws()
 	_auction()
 	_double_shift()
+	_live_double_shift()
 	game.free()
 	quit(t.verdict())
 
@@ -140,3 +141,29 @@ func _draws() -> void:
 	t.eq("risk chest rolls rare", Parts.rarity_of(stake.offer.win), "rare")
 	t.check("risk chest is high impact", Parts.is_high_impact(stake.offer.win))
 	stake.free()
+
+
+func _live_double_shift() -> void:
+	var run = game.run
+	for hz in [60, 90, 120]:
+		for scenario in ["win", "loss", "floor"]:
+			var seconds := 44 if scenario == "win" else 46
+			var device = _device(Trade.OVERTIME_CONTRACT)
+			if not t.check("live Double Shift spawned", device != null):
+				return
+			run.curses.clear()
+			run.stage_time = 60.0
+			run.hp = run.max_hp
+			game.world.interact.fire(device)
+			for tick in range(seconds * hz):
+				run.advance(1.0 / hz)
+			var floor_hp := ceilf(run.max_hp * 0.10)
+			if scenario == "floor":
+				run.hp = floor_hp + 1.0
+			var reward := 1 if scenario == "win" else 0
+			var hp: float = run.hp if scenario == "win" else maxf(floor_hp, run.hp - roundf(run.max_hp * 0.15))
+			var expected := [run.cogs + 140 * reward, run.bonus_cores + reward, run.parts.size() + reward, hp, 1 - reward]
+			for attempt in [1, 2]:
+				game.ctx.events.stage_cleared.emit(run.stage)
+				t.eq("Double Shift %d Hz, %s, clear %d" % [hz, scenario, attempt],
+					[run.cogs, run.bonus_cores, run.parts.size(), run.hp, run.curse_stacks("overtime_contract_1")], expected)
