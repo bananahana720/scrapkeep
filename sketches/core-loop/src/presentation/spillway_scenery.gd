@@ -25,6 +25,7 @@ const W1_PBR_SETS := {
 	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
 	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
+	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -198,7 +199,7 @@ uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
 // 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
-// 6 brick_infill, 7 window_glass, 8 teal_paint.
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -246,7 +247,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 an = abs(wn);
@@ -336,6 +340,17 @@ void fragment() {
 			alb = env_top_dust(alb, wn.y, 0.18);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
 			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
+		} else if (kind_id == 14) {
+			// Old square-sawn redwood standing in water: silver-grey sun-bleached tops & upper grain, dark wet bases.
+			float top_silver = clamp(smoothstep(0.30, 0.85, wn.y) * 0.85 + smoothstep(3.0, 9.8, wp.y) * 0.58 * (0.65 + 0.35 * micro), 0.0, 1.0);
+			float wet_wave = 0.28 * sin(wp.x * 0.7 + wp.z * 0.5);
+			float low_wet = (1.0 - smoothstep(0.4, 3.2 + wet_wave, wp.y)) * upright;
+			float l_alb = env_luma(alb);
+			alb = mix(alb, vec3(l_alb * 1.06 + 0.06, l_alb * 1.05 + 0.055, l_alb * 1.04 + 0.05), top_silver * 0.68);
+			alb = mix(alb, alb * vec3(0.34, 0.31, 0.28), low_wet * 0.78);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			ao_val = clamp(0.84 + 0.16 * env_luma(tex_alb) - low_wet * 0.22, 0.48, 1.0);
+			plume = low_wet * 2.4;
 		} else {
 			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
 			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
@@ -381,7 +396,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 lw = pow(abs(local_nrm), vec3(5.0));

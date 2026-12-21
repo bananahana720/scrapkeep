@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { unlinkSync, openSync, readSync, closeSync, fstatSync, writeFileSync } from "node:fs";
+import {
+  unlinkSync,
+  openSync,
+  readSync,
+  closeSync,
+  fstatSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
-import { fps } from "./play-input.mjs";
 
 // quirk: Godot's open AVI has no index yet, and stdio may still hold the tail of the last audio packet, so its offset is kept.
 export function frames(out, cursor = {}) {
@@ -41,42 +48,63 @@ export function frames(out, cursor = {}) {
     const final = prefix + ".jpg";
     writeFileSync(final, frame(count - 1));
     const size = cursor.size ?? "1600x900";
-    if (size !== "1600x900") execFileSync("magick", [final, "-resize", size + "!", final]);
+    if (size !== "1600x900") {
+      const match = /^(\d+)x(\d+)$/.exec(size);
+      if (!match) throw new Error("Invalid size: " + size);
+      const tmp = final + ".tmp.jpg";
+      execFileSync("ffmpeg", [
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        final,
+        "-vf",
+        `scale=${match[1]}:${match[2]}`,
+        "-q:v",
+        "2",
+        tmp,
+      ]);
+      renameSync(tmp, final);
+    }
     const result = { pos: tail, total, final, size };
     if (cursor.pos) {
       const strip = prefix + "-strip.jpg";
       const wav = prefix + ".wav";
       const samples = Math.min(9, Math.ceil(count / 10));
-      const args = [],
-        files = [];
+      const files = [];
       for (let i = 1; i <= samples; i++) {
         const j = Math.ceil((i * count) / samples) - 1;
         const file = prefix + "-" + i + ".jpg";
         writeFileSync(file, frame(j));
         files.push(file);
-        args.push("(", "-label", ((cursor.total + j + 1) / fps).toFixed(2) + " s", file, ")");
       }
-      execFileSync("magick", [
-        "montage",
-        "-font",
-        path.resolve(
-          import.meta.dirname,
-          "../../sketches/core-loop/assets/fonts/NotoSans-Bold.ttf",
-        ),
-        "-pointsize",
-        "16",
-        "-background",
-        "#181818",
-        "-fill",
-        "white",
-        ...args,
-        "-tile",
-        "3x",
-        "-geometry",
-        "360x204+2+2",
-        strip,
-      ]);
-      files.forEach((file) => unlinkSync(file));
+      const rows = Math.ceil(samples / 3);
+      try {
+        execFileSync("ffmpeg", [
+          "-loglevel",
+          "error",
+          "-y",
+          "-framerate",
+          "1",
+          "-start_number",
+          "1",
+          "-i",
+          prefix + "-%d.jpg",
+          "-frames:v",
+          String(samples),
+          "-vf",
+          `scale=360:204,tile=3x${rows}:padding=2:margin=2:color=0x181818`,
+          "-q:v",
+          "2",
+          strip,
+        ]);
+      } finally {
+        files.forEach((file) => {
+          try {
+            unlinkSync(file);
+          } catch {}
+        });
+      }
       execFileSync(
         "ffmpeg",
         [

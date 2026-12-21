@@ -132,6 +132,8 @@ func _run() -> void:
 	_t.check("Controls returns to the keyboard", help.diagram.visible and not help._mechanics.visible and not help._rules.visible and help.page_button.text == "Pictures")
 	help.page_button.pressed.emit()
 	help.back.pressed.emit()
+	_t.check("Back from Pictures returns to Controls", game.screens.help_open() and help.diagram.visible)
+	help.back.pressed.emit()
 	_t.check("Back closes help", not game.screens.help_open())
 	game.screens.toggle_help()
 	_t.check("reopening help resets to controls", help.diagram.visible and not help.pictures_showing() and help.page_button.text == "Pictures")

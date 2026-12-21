@@ -14,7 +14,10 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 side = abs(normalize(axis));
 	vec2 uv = side.y > 0.7 ? local.xz : (side.x > side.z ? local.zy : local.xy);
 	vec2 rain = vec2(world.x * 0.77 + world.z, world.y + 0.16 * world.x);

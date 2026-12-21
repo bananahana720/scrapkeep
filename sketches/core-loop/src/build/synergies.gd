@@ -236,7 +236,7 @@ static func declarations(maker_name: Callable) -> Array:
 			"category": CATEGORY,
 			"name": row["name"],
 			"hint": "Two different %s parts" % maker_name.call(row["maker"]),
-			"clue": "Another %s part" % maker_name.call(row["maker"]),
+			"clue": "another %s part" % maker_name.call(row["maker"]),
 			"text": row["text"],
 			"maker": row["maker"],
 			"tags": row["tags"],

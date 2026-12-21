@@ -407,6 +407,7 @@ void vertex() {
 	loc = VERTEX;
 	vcol = COLOR;
 }
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 void fragment() {
 	float t = TIME * 5.2 * motion;
 	float streak = 0.5 + 0.5 * sin(loc.x * 2.1 + sin(loc.z * 0.45 - t * 0.6) * 1.6);
@@ -425,7 +426,7 @@ void fragment() {
 	water = mix(water, curb, training_lip * 0.58);
 	vec3 base = mix(tell_col, water, live);
 	ALBEDO = mix(base, ink_col, edge * 0.78);
-	ALPHA = clamp(opacity + (foam * 0.20 + edge * 0.22 + training_lip * 0.16) * live, 0.0, 0.96);
+	ALPHA = chase_coverage(VERTEX, VIEW_MATRIX) * clamp(opacity + (foam * 0.20 + edge * 0.22 + training_lip * 0.16) * live, 0.0, 0.96);
 }"""
 	var mat := ShaderMaterial.new()
 	mat.shader = _sheet_shader

@@ -29,8 +29,8 @@ import _ph_common as ph  # noqa: E402
 from _ph_common import Part, cbox, gbox, gcyl, gbolt, gbeam, hn, mix3, mul3  # noqa: E402
 import common  # noqa: E402
 
-C_TIMBER = (0.64, 0.48, 0.34)
-C_TIMBER_DK = (0.42, 0.30, 0.20)
+C_TIMBER = (0.94, 0.92, 0.88)
+C_TIMBER_DK = (0.74, 0.72, 0.68)
 C_SCORCH = (0.16, 0.14, 0.13)
 C_LAMP = (0.85, 0.42, 0.09)
 C_BRASS = (0.86, 0.68, 0.32)

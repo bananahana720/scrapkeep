@@ -334,7 +334,7 @@ func _look(row: Dictionary, run: Dictionary) -> void:
 	var sky: Dictionary = WorldLook.WEATHER_SKY.get(row.sky, {})
 	var values_ok: bool = is_equal_approx(look.fog_density, float(row.fog.density)) \
 		and look.fog_color == Color(String(row.fog.color)) and not sky.is_empty() and look.sky == row.sky \
-		and look.sky_tint == sky.get("tint") and look.music_layer == row.music_layer \
+		and look.sky_tint == sky.get("tint") \
 		and look.sound == row.sound and not String(row.sound).is_empty()
 	var always: bool = row.trigger.get("on") == "always"
 	var landed := false

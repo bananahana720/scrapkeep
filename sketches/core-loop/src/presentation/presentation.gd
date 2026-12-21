@@ -73,6 +73,7 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
+	process_priority = 90
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
@@ -171,6 +172,11 @@ func close_up() -> bool:
 
 func names_boss() -> bool:
 	return flourish_cues != null and flourish_cues.names_boss()
+
+
+func _process(_delta: float) -> void:
+	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
+		ctx.camera.frame_pod()
 
 
 func _exit_tree() -> void:

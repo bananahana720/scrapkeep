@@ -36,38 +36,11 @@ function basePark(overrides = {}) {
   };
 }
 
-test("clean repo passes promise-check baseline and raw scan catches all known dead promises", () => {
+test("the repo matches the baseline: nothing new is dead and every baselined promise is still found", () => {
   const clean = runPromiseCheck();
   assert.equal(clean.active.length, 0, `unexpected new findings: ${JSON.stringify(clean.active)}`);
   assert.equal(clean.stale.length, 0, `unexpected stale entries: ${JSON.stringify(clean.stale)}`);
   assert.ok(clean.baselineCount > 0);
-  const ids = new Set(clean.rawFindings.map((f) => f.id));
-  for (const expected of [
-    "park:home_rows[].break",
-    "park:home_rows[].break.by",
-    "park:home_rows[].break.hp",
-    "park:home_rows[].break.scrap",
-    "park:home_rows[].reinforce",
-    "park:home_rows[].reinforce.from_tier",
-    "park:home_rows[].reinforce.every_s",
-    "park:home_rows[].reinforce.max_alive",
-    "park:destructible_rows[].shortcut",
-    "park:event_rows[].route_change",
-    "core:src/core/worlds.gd:ENDING.free_roll.skippable",
-    "interactive:valve:park_pit:adit_valve",
-    "interactive:valve:park_sinkhole:drift_valve",
-    "interactive:cracked_wall:park_pit:sealed_portal",
-    "interactive:cracked_wall:park_sinkhole:sealed_crosscut",
-    "interactive:cracked_wall:park_crown:meander_wall",
-    "interactive:glaze:park_sinkhole:tube_glaze",
-    "interactive:glaze:park_islands:lookout_slipstream",
-    "park:survival_rows",
-    "park:weather_rows[].handling",
-    "park:weather_rows[].sound",
-    "park:weather_rows[].music_layer",
-  ]) {
-    assert.ok(ids.has(expected), `raw check missed known dead promise: ${expected}`);
-  }
 });
 
 test("planted fault: a key whose name is read on a different table still fails", () => {
@@ -148,28 +121,63 @@ test("planted fault: removing a real key's only reader fails as unread-key", () 
   }
 });
 
-test("planted fault: a valve with vent: null and no cache fails as no-payoff", () => {
+const DEAD_PROPS = [
+  {
+    row: { id: "empty_valve", kind: "valve", at: [10, 20], vent: null },
+    alive: { cache: { at: [12, 24] } },
+    kind: "no-payoff",
+  },
+  {
+    row: { id: "bare_wall", kind: "cracked_wall", at: [10, 20] },
+    alive: { cache: { at: [12, 24] } },
+    kind: "no-payoff",
+  },
+  { row: { id: "bare_strip", kind: "glaze" }, alive: { sheen: "sluice" }, kind: "invisible" },
+  { row: { id: "blind_launcher", kind: "launcher" }, alive: { target: [0, 9] }, kind: "no-payoff" },
+  {
+    row: { id: "loose_cable", kind: "cable", from: [1, 1], to: [1, 1] },
+    alive: { to: [9, 9] },
+    kind: "no-payoff",
+  },
+  { row: { id: "flat_lift", kind: "lift", rise: 0 }, alive: { rise: 6 }, kind: "no-payoff" },
+];
+
+function deadPropIds(row) {
   const dir = makeTempSketch({
-    "src/world/park/park_demo.json": basePark({
-      contraption_rows: [
-        {
-          id: "empty_valve",
-          kind: "valve",
-          site: "demo",
-          at: [10, 20],
-          door: { at: [12, 22], size: [6, 4, 1], turn: 0 },
-          vent: null,
-        },
-      ],
-    }),
+    "src/world/park/park_demo.json": basePark({ contraption_rows: [row] }),
     "src/world/contraptions.gd":
       'extends Node\nfunc _ready():\n\tvar _c := "contraption_rows"\n\tprint(_c)\n',
   });
   try {
-    const res = checkPromises(dir);
-    const hit = res.findings.find((f) => f.id === "interactive:valve:park_demo:empty_valve");
-    assert.ok(hit, `expected no-payoff for empty_valve, got: ${JSON.stringify(res.findings)}`);
-    assert.equal(hit.kind, "no-payoff");
+    const id = `interactive:${row.kind}:park_demo:${row.id}`;
+    return checkPromises(dir).findings.filter((f) => f.id === id);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+for (const { row, alive, kind } of DEAD_PROPS) {
+  test(`planted fault: a ${row.kind} that gives the player nothing fails as ${kind}`, () => {
+    const hits = deadPropIds(row);
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].kind, kind);
+    assert.deepEqual(deadPropIds({ ...row, ...alive }), []);
+  });
+}
+
+test("planted fault: an event whose effect nothing plays fails as no-payoff", () => {
+  const dir = makeTempSketch({
+    "src/world/park/park_demo.json": basePark({
+      event_rows: [{ id: "quiet_event", kind: "demo", effect: { nobody_plays_this: true } }],
+    }),
+    "src/world/events/events.gd":
+      'extends Node\nfunc _ready():\n\tvar _e := "event_rows"\n\tprint(_e)\n',
+  });
+  try {
+    const hit = checkPromises(dir).findings.find(
+      (f) => f.id === "interactive:event:park_demo:quiet_event",
+    );
+    assert.equal(hit?.kind, "no-payoff");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

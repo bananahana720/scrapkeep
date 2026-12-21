@@ -26,7 +26,10 @@ vec3 rock_face(vec2 uv, float weight) {
 	return textureGrad(erosion, uv, dx, dy).rgb * weight;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 p = world_point;
 	vec3 face = normalize(world_plane);
 	vec2 shelf = p.xz + vec2(0.31, -0.24) * p.y;

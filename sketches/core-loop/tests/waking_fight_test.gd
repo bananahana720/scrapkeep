@@ -129,7 +129,7 @@ func _walk() -> void:
 		_t.near("drop %d falls one tier" % (i + 1), c["from"] - c["to"], WakingFloors.SPACING)
 		_t.near("drop %d Warden re-seated" % (i + 1), c["warden_y"], c["to"] + Warden.HALF_HEIGHT, 0.01)
 	_t.near("ground ends at the pit", last_height, pit)
-	_t.eq("music phase climbs 1, 2, 3", phases, [1, 2, 3])
+	_t.eq("music reaches Breakaway on floor four", phases, [1, 2, 3, 4])
 	for n in Waking.FLOOR_NAMES:
 		var named := false
 		for text in objectives.keys():

@@ -1,0 +1,363 @@
+{
+  "schema": "scrapkeep-phase4-shift-left-contract/1",
+  "goal": "Ensure all Scrapkeep default game systems deliver engaging build-shaping player choice, trustworthy risk-and-reward incentives, and collector-grade 3D and UI visual wow within the 12.5 ms RTX 4080 p99 budget and zero deferred tests.",
+  "global_invariants": {
+    "momentum_sacred": "Never pause gameplay, unlock mouse mid-roll, clamp camera aim, hijack velocity, or require holding brake for mid-run stations or Called Shot.",
+    "ui_legibility": "Marks, shape, colour, motion, and spatial sound outrank words; pair colour with shape; apply spatial hysteresis; captions >= WordBudget.CAPTION_MIN_PX (15 px); zero internal IDs or dev SHA strings in player mode.",
+    "deep_modules_and_data": "Narrow public methods on owning modules; zero cross-module underscore reach-ins; encode stage/world/pilot rules as data rows, never if map_id == switches.",
+    "determinism_and_bakes": "Read ball via PlayerBall.shown_position(); backward-compatible legacy saves; reset static state in _reset(); pass 60/90/120 Hz clocks; preserve 54/54 park bake hashes and content_registry.gd digests; monotonic non-increase on sketch-lint.baseline.json; zero deferred tests (--budget 14400) on final verification.",
+    "flash_and_frame_budget": "Clamp all new emissives and celebration flashes through FlashGuard.emit()/FlashGuard.spike() and MotionPrefs.reduced_motion; zero new shadow-casting dynamic Light3D nodes; <= 12.5 ms median p99 across all 11 non-horde spaces on RTX 4080."
+  },
+  "slices": {
+    "4.1A": {
+      "title": "Tactical Rolling Forge, Build Projection, Jury-Rig Choice & Live Meta Perks",
+      "owned_files": [
+        "sketches/core-loop/src/build/build.gd",
+        "sketches/core-loop/src/build/parts.gd",
+        "sketches/core-loop/src/build/maker_sets.gd",
+        "sketches/core-loop/src/build/maker_bonuses.gd",
+        "sketches/core-loop/src/build/stations.gd",
+        "sketches/core-loop/src/build/shop.gd",
+        "sketches/core-loop/src/build/fabricators.gd",
+        "sketches/core-loop/src/build/field_rig.gd",
+        "sketches/core-loop/src/build/jury_rig_synergies.gd",
+        "sketches/core-loop/src/combat/actives/active_rack.gd",
+        "sketches/core-loop/src/core/meta_options.gd",
+        "sketches/core-loop/src/core/progress.gd",
+        "sketches/core-loop/src/core/work_orders.gd",
+        "sketches/core-loop/src/core/pilot_story.gd",
+        "sketches/core-loop/src/ui/workshop.gd",
+        "sketches/core-loop/src/ui/station_strip.gd",
+        "sketches/core-loop/src/ui/station_strip.gd.uid",
+        "sketches/core-loop/src/ui/build_read.gd",
+        "sketches/core-loop/src/ui/why_callout.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*station*_test.gd",
+        "sketches/core-loop/tests/*station*_test.gd.uid",
+        "sketches/core-loop/tests/*forge*_test.gd",
+        "sketches/core-loop/tests/*forge*_test.gd.uid",
+        "sketches/core-loop/tests/*jury_rig*_test.gd",
+        "sketches/core-loop/tests/*jury_rig*_test.gd.uid",
+        "sketches/core-loop/tests/*meta_options*_test.gd",
+        "sketches/core-loop/tests/*meta_options*_test.gd.uid"
+      ]
+    },
+    "4.1B": {
+      "title": "Collector-Grade UI Overhaul Across All 20 Screens & Live HUD Popups",
+      "owned_files": [
+        "sketches/core-loop/src/core/run_moments.gd",
+        "sketches/core-loop/src/ui/page_shell.gd",
+        "sketches/core-loop/src/ui/scrap_frame.gd",
+        "sketches/core-loop/src/ui/ui_tokens.gd",
+        "sketches/core-loop/src/ui/screens.gd",
+        "sketches/core-loop/src/ui/chase_plate.gd",
+        "sketches/core-loop/src/ui/class_card.gd",
+        "sketches/core-loop/src/ui/pause_menu.gd",
+        "sketches/core-loop/src/ui/settings_pages.gd",
+        "sketches/core-loop/src/ui/customize_page.gd",
+        "sketches/core-loop/src/ui/companion_panel.gd",
+        "sketches/core-loop/src/ui/class_preview.gd",
+        "sketches/core-loop/src/ui/work_orders_page.gd",
+        "sketches/core-loop/src/ui/logbook_page.gd",
+        "sketches/core-loop/src/ui/achievements_page.gd",
+        "sketches/core-loop/src/ui/jukebox_page.gd",
+        "sketches/core-loop/src/ui/camp_menu.gd",
+        "sketches/core-loop/src/ui/comic_page.gd",
+        "sketches/core-loop/src/ui/launch_card.gd",
+        "sketches/core-loop/src/presentation/codex_banner.gd",
+        "sketches/core-loop/src/presentation/flourish_player.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*customize*_test.gd",
+        "sketches/core-loop/tests/*customize*_test.gd.uid",
+        "sketches/core-loop/tests/*pause*_test.gd",
+        "sketches/core-loop/tests/*pause*_test.gd.uid",
+        "sketches/core-loop/tests/*logbook*_test.gd",
+        "sketches/core-loop/tests/*logbook*_test.gd.uid",
+        "sketches/core-loop/tests/*ui_screens*_test.gd",
+        "sketches/core-loop/tests/*ui_screens*_test.gd.uid",
+        "sketches/core-loop/tests/discovery_card_size_test.gd",
+        "sketches/core-loop/tests/discovery_card_size_test.gd.uid",
+        "sketches/core-loop/tests/ui_breath_row_test.gd",
+        "sketches/core-loop/tests/ui_breath_row_test.gd.uid",
+        "sketches/core-loop/tests/ui_companion_panel_test.gd",
+        "sketches/core-loop/tests/ui_companion_panel_test.gd.uid"
+      ]
+    },
+    "4.2": {
+      "title": "Authoritative World Bets, Contracts, Differentiated Routes & Momentum-Safe Called Shot",
+      "owned_files": [
+        "sketches/core-loop/src/core/run_state.gd",
+        "sketches/core-loop/src/world/activities.gd",
+        "sketches/core-loop/src/world/trade_pockets.gd",
+        "sketches/core-loop/src/world/stake_devices.gd",
+        "sketches/core-loop/src/world/interact.gd",
+        "sketches/core-loop/src/world/overtime.gd",
+        "sketches/core-loop/src/world/pockets/pocket_library.gd",
+        "sketches/core-loop/src/world/pockets/pocket_draw.gd",
+        "sketches/core-loop/src/ui/world_prompt.gd",
+        "sketches/core-loop/src/ui/hud.gd",
+        "sketches/core-loop/src/build/called_shot.gd",
+        "sketches/core-loop/src/core/park_defs.gd",
+        "sketches/core-loop/src/movement/tuning.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*trade_pockets*_test.gd",
+        "sketches/core-loop/tests/*trade_pockets*_test.gd.uid",
+        "sketches/core-loop/tests/*called_shot*_test.gd",
+        "sketches/core-loop/tests/*called_shot*_test.gd.uid",
+        "sketches/core-loop/tests/*activities*_test.gd",
+        "sketches/core-loop/tests/*activities*_test.gd.uid",
+        "sketches/core-loop/tests/tuning_flags_test.gd",
+        "sketches/core-loop/tests/tuning_flags_test.gd.uid",
+        "sketches/core-loop/tests/tom_transitions_test.gd",
+        "sketches/core-loop/tests/tom_transitions_test.gd.uid",
+        "sketches/core-loop/tests/carry_core_test.gd",
+        "sketches/core-loop/tests/carry_core_test.gd.uid"
+      ]
+    },
+    "4.3": {
+      "title": "3D World, Parks, Arenas & Diegetic Landmarks Visual Wow",
+      "owned_files": [
+        "sketches/core-loop/src/world/park/park_recipes.gd",
+        "sketches/core-loop/src/world/park/industrial_kit.gd",
+        "sketches/core-loop/src/presentation/landmark_beam.gd",
+        "sketches/core-loop/src/presentation/landmark_beam.gdshader",
+        "sketches/core-loop/src/presentation/highdraft_finishes.gd",
+        "sketches/core-loop/src/presentation/highdraft_scenery.gd",
+        "sketches/core-loop/src/presentation/arena_waking_dress.gd",
+        "sketches/core-loop/src/presentation/arena_waking_shaft.gd",
+        "sketches/core-loop/src/presentation/arena_waking_shaft.gdshader",
+        "sketches/core-loop/src/presentation/arena_mind_dress.gd",
+        "sketches/core-loop/src/presentation/arena_bowl_dress.gd",
+        "sketches/core-loop/src/world/launch.gd",
+        "sketches/core-loop/src/world/activity_view.gd",
+        "sketches/core-loop/src/boss/waking_floors.gd",
+        "sketches/core-loop/src/boss/mind.gd",
+        "sketches/core-loop/src/build/reward_gates.gd",
+        "sketches/core-loop/src/ui/ending_sequence.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*anchor_field*_test.gd",
+        "sketches/core-loop/tests/*anchor_field*_test.gd.uid",
+        "sketches/core-loop/tests/*landmark_beam*_test.gd",
+        "sketches/core-loop/tests/*landmark_beam*_test.gd.uid",
+        "sketches/core-loop/tests/*world_wow*_test.gd",
+        "sketches/core-loop/tests/*world_wow*_test.gd.uid",
+        "sketches/core-loop/tests/ride_aim_test.gd",
+        "sketches/core-loop/tests/ride_aim_test.gd.uid",
+        "sketches/core-loop/tests/park_anchor_*_test.gd",
+        "sketches/core-loop/tests/park_anchor_*_test.gd.uid"
+      ]
+    },
+    "4.4": {
+      "title": "Boss Phase 4 Spectacle, Warden Glow & Porcelain Identity, Cockpit Cleanup, Accretion & Jackpot VFX",
+      "owned_files": [
+        "sketches/core-loop/src/boss/waking.gd",
+        "sketches/core-loop/src/boss/waking_dress.gd",
+        "sketches/core-loop/src/boss/waking_mantle.gd",
+        "sketches/core-loop/src/boss/waking_mantle.gdshader",
+        "sketches/core-loop/src/boss/mind_dress.gd",
+        "sketches/core-loop/src/boss/mind_dial.gd",
+        "sketches/core-loop/src/boss/mind_dial.gdshader",
+        "sketches/core-loop/src/boss/requisition.gd",
+        "sketches/core-loop/src/combat/ballast_heavy.gd",
+        "sketches/core-loop/src/combat/enemy_casting.gd",
+        "sketches/core-loop/src/combat/enemy_model_kit.gd",
+        "sketches/core-loop/src/presentation/brindle_rider.gd",
+        "sketches/core-loop/src/presentation/hero_assets.gd",
+        "sketches/core-loop/src/presentation/pilot_gear_kit.gd",
+        "sketches/core-loop/src/presentation/ball_looks.gd",
+        "sketches/core-loop/src/presentation/vfx.gd",
+        "sketches/core-loop/src/presentation/panel_fx.gd",
+        "sketches/core-loop/src/presentation/active_fx.gd",
+        "sketches/core-loop/src/build/accretion.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*waking_phase4*_test.gd",
+        "sketches/core-loop/tests/*waking_phase4*_test.gd.uid",
+        "sketches/core-loop/tests/*mind_phase4*_test.gd",
+        "sketches/core-loop/tests/*mind_phase4*_test.gd.uid",
+        "sketches/core-loop/tests/*warden_glow*_test.gd",
+        "sketches/core-loop/tests/*warden_glow*_test.gd.uid",
+        "sketches/core-loop/tests/*accretion*_test.gd",
+        "sketches/core-loop/tests/*accretion*_test.gd.uid",
+        "sketches/core-loop/tests/see_through_settle_test.gd",
+        "sketches/core-loop/tests/see_through_settle_test.gd.uid",
+        "sketches/core-loop/tests/first_warm_test.gd",
+        "sketches/core-loop/tests/first_warm_test.gd.uid"
+      ]
+    }
+  },
+  "requirements": [
+    {
+      "id": "P4-SYS-01",
+      "slice": "4.1A",
+      "summary": "Build.preview_change and Build.maker_target non-mutating projection including active contribution and lost set bonuses",
+      "probe_key": "build_preview_change"
+    },
+    {
+      "id": "P4-SYS-02",
+      "slice": "4.1A",
+      "summary": "Stations selectable scrap fuel, pre-visible replacement candidates, net cog delta, and spatial preview hysteresis",
+      "probe_key": "stations_selectable_forge"
+    },
+    {
+      "id": "P4-SYS-03",
+      "slice": "4.1A",
+      "summary": "Carry Core displaced SPIL-9 socket preview, Stage 6 suppression, and single-restore across next stage and retry",
+      "probe_key": "carry_core_preview"
+    },
+    {
+      "id": "P4-SYS-04",
+      "slice": "4.1A",
+      "summary": "StationStrip engraved KEEPER brass rolling dock card replacing raw Label.new() in Workshop with keycaps, icons, and Maker pips",
+      "probe_key": "station_strip_ui"
+    },
+    {
+      "id": "P4-SYS-05",
+      "slice": "4.1A",
+      "summary": "FieldRig selectable per-world Jury-Rig substitution with live dispatched combat reaction tells",
+      "probe_key": "field_rig_selectable"
+    },
+    {
+      "id": "P4-SYS-06",
+      "slice": "4.1A",
+      "summary": "MetaOptions live rolling-station consumption (Spare Reroll, Shelf Preview, Single Docket), earned reconciliation, and PilotStory.next_pair_beat",
+      "probe_key": "meta_options_live"
+    },
+    {
+      "id": "P4-UI-01",
+      "slice": "4.1B",
+      "summary": "Unified KEEPER outer frame grammar and thin inset list rows without nested corner-rivet text clipping or clashing OLD_WORKS headers",
+      "probe_key": "ui_frame_grammar"
+    },
+    {
+      "id": "P4-UI-02",
+      "slice": "4.1B",
+      "summary": "Dark-brass run manifest replacing stark white _run_ledger on Summary/Dead plus unclipped chase_plate header and compact comic captions",
+      "probe_key": "ui_summary_manifest"
+    },
+    {
+      "id": "P4-UI-03",
+      "slice": "4.1B",
+      "summary": "Opaque PauseDeckPlate (>=0.95) with hushed background pick cards, Music dynamics label replacing Breath, and hidden Dev build SHA in player Settings",
+      "probe_key": "ui_pause_settings"
+    },
+    {
+      "id": "P4-UI-04",
+      "slice": "4.1B",
+      "summary": "Customize forward-facing 3/4 hero pilot rotation, warm lit workshop backdrop, and metallic pinstripe paint swatches",
+      "probe_key": "ui_customize_hero"
+    },
+    {
+      "id": "P4-UI-05",
+      "slice": "4.1B",
+      "summary": "Companion 0.62 live-scene veil, SPIL-9 two-socket schematic header with piece icons, and explicit Clear sockets keycap button",
+      "probe_key": "ui_companion_schematic"
+    },
+    {
+      "id": "P4-UI-06",
+      "slice": "4.1B",
+      "summary": "Logbook schematic stamp detail header, discovery progress strip, actionable chemistry trigger hints, and hushed radio toasts",
+      "probe_key": "ui_logbook_detail"
+    },
+    {
+      "id": "P4-UI-07",
+      "slice": "4.1B",
+      "summary": "Compact brass CodexBanner, non-colliding Fleet dossier FlourishPlayer boss card, normalized locked Cannon backdrop, clean ComicPage timing, and padded CampMenu toast",
+      "probe_key": "ui_hud_popups_polish"
+    },
+    {
+      "id": "P4-SYS-07",
+      "slice": "4.2",
+      "summary": "Authoritative single-transaction Scrap Auction (40/90/160 cog bids) and Double Shift (45s from acceptance timestamp, zero double chest debit)",
+      "probe_key": "contracts_single_debit"
+    },
+    {
+      "id": "P4-SYS-08",
+      "slice": "4.2",
+      "summary": "World 2 Dig and World 3 Highdraft trade pocket counters wired into live world-aware draws and StakeDevices rarity/high-impact forwarding",
+      "probe_key": "world_trade_catalogs"
+    },
+    {
+      "id": "P4-SYS-09",
+      "slice": "4.2",
+      "summary": "Differentiated Activity detour rewards (cogs, reward_kind, maker_policy) and WorldPrompt/Overtime incremental stakes preview",
+      "probe_key": "activities_differentiated_pay"
+    },
+    {
+      "id": "P4-SYS-10",
+      "slice": "4.2",
+      "summary": "Default-ON Carry Core and momentum-safe non-braking Called Shot Warden finisher wager",
+      "probe_key": "called_shot_momentum_safe"
+    },
+    {
+      "id": "P4-WORLD-01",
+      "slice": "4.3",
+      "summary": "Organic Blue-Noise multi-variant anchor_field groves on slickrock/sky_island and staggered route waymarks preserving Jolt colliders and 54/54 ground.bin bakes",
+      "probe_key": "world_anchor_groves"
+    },
+    {
+      "id": "P4-WORLD-02",
+      "slice": "4.3",
+      "summary": "Fresnel blend_add atmospheric LandmarkBeam, ground-projected chevron Launch target replacing 6 yellow toruses, and 6m flare mast + volumetric plume ActivityView",
+      "probe_key": "world_beacons_and_launch"
+    },
+    {
+      "id": "P4-WORLD-03",
+      "slice": "4.3",
+      "summary": "Woven steel-rope alpha-cutout net_deck sky bridges with brass corner bollards and tension guy wires in park_crown",
+      "probe_key": "world_crown_net_deck"
+    },
+    {
+      "id": "P4-WORLD-04",
+      "slice": "4.3",
+      "summary": "Dressed meteor_crater (rim ejecta boulders, basalt ridges, vitrified slag veins) and elevated landmark-overlook EndingSequence staging",
+      "probe_key": "world_meteor_ending"
+    },
+    {
+      "id": "P4-WORLD-05",
+      "slice": "4.3",
+      "summary": "Waking Arena open skylight well + dark ribbed deck underside + unclamped phase 4 dress, and Mind Arena turbine grating pads + stepped cloud-spire mesas",
+      "probe_key": "world_waking_mind_arenas"
+    },
+    {
+      "id": "P4-WORLD-06",
+      "slice": "4.3",
+      "summary": "Riveted steel Slag Bowl jump ramps with painted chevrons and RewardGates threshold shimmer curtain + floor chevron runway",
+      "probe_key": "world_bowl_and_gates"
+    },
+    {
+      "id": "P4-ENC-01",
+      "slice": "4.4",
+      "summary": "Waking Phase 4 collapsed central shaft collar (zero floating detached bell) and incandescent magma furnace core on roaming drill",
+      "probe_key": "enc_waking_phase4"
+    },
+    {
+      "id": "P4-ENC-02",
+      "slice": "4.4",
+      "summary": "Mind Phase 4 expanded counter-rotating astrolabe EscapeWheel rings + flared HaloVane wings + overloaded dial, and Brindle Phase 4 inked coat + furnace sled boosters",
+      "probe_key": "enc_mind_brindle_phase4"
+    },
+    {
+      "id": "P4-ENC-03",
+      "slice": "4.4",
+      "summary": "FlashGuard-safe incandescent reactor:meltdown & bioluminescent swarm:brood glow, gilded cream-porcelain Mind Wardens, and inked weathered ballast_heavy plates",
+      "probe_key": "enc_wardens_and_enemies"
+    },
+    {
+      "id": "P4-ENC-04",
+      "slice": "4.4",
+      "summary": "Lowered pilot cockpit console bezel with illuminated brass dials clearing pilot torsos in front and 3/4 views",
+      "probe_key": "enc_cockpit_clearance"
+    },
+    {
+      "id": "P4-ENC-05",
+      "slice": "4.4",
+      "summary": "Visual-only equatorial ball accretion growth (LATTICE_SHELL_PER_CLASS > 0), ribbon-arc synergy shader, and 3D FlashGuard-safe jackpot celebration burst",
+      "probe_key": "enc_accretion_and_jackpot"
+    }
+  ]
+}

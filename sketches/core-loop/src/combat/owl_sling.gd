@@ -14,16 +14,22 @@ var _lenses: Array[Vector2i] = []
 class Rig extends Node3D:
 	const SETTLED := 0.52
 
-	var _left: MeshInstance3D
-	var _right: MeshInstance3D
+	var _hinges := Skeleton3D.new()
 	var _band: MeshInstance3D
 	var _cup: MeshInstance3D
 
 	func _init(parts: Dictionary, paint: StandardMaterial3D) -> void:
 		name = "LobberBarrel"
 		position = Vector3(0.0, 1.45, -0.28)
-		_left = _part("FlightLeft", parts.wing, paint)
-		_right = _part("FlightRight", parts.wing, paint)
+		_hinges.name = "WingHinges"
+		add_child(_hinges)
+		_hinges.add_bone("FlightRight")
+		_hinges.add_bone("FlightLeft")
+		_hinges.set_bone_rest(0, Transform3D(Basis.IDENTITY, HINGE))
+		_hinges.set_bone_rest(1, Transform3D(Basis.IDENTITY, -HINGE))
+		var wings := _part("Wings", parts.wings, paint)
+		wings.skeleton = wings.get_path_to(_hinges)
+		wings.skin = _hinges.create_skin_from_rest_transforms()
 		_band = _part("SlingBand", parts.band, paint)
 		_cup = _part("SteelCradle", parts.cup, paint)
 
@@ -42,11 +48,12 @@ class Rig extends Node3D:
 		var wing_turn := Basis(Vector3.UP, -0.10 * sweep) \
 			* Basis(Vector3.RIGHT, 0.22 * sweep) \
 			* Basis(Vector3.BACK, -angle * (1.0 + 0.05 * maxf(0.0, sweep)))
-		_right.transform = Transform3D(wing_turn, HINGE + basis.inverse() * Vector3.DOWN * (0.78 * squat))
-		_left.transform = _right.transform.scaled(Vector3(-1.0, 1.0, 1.0))
+		var right := Transform3D(wing_turn, HINGE + basis.inverse() * Vector3.DOWN * (0.78 * squat))
+		_hinges.set_bone_pose(0, right)
+		_hinges.set_bone_pose(1, Transform3D(Basis.FLIP_X * wing_turn * Basis.FLIP_X, Basis.FLIP_X * right.origin))
 		_cup.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * swell), pouch)
 		_cup.set_blend_shape_value(0, opened)
-		var pull := _right.transform * EYELET - pouch
+		var pull := right * EYELET - pouch
 		var rise := Vector3(0.0, pull.y, pull.z)
 		var normal := Vector3.RIGHT.cross(rise).normalized()
 		_band.transform = Transform3D(Basis(Vector3.RIGHT * pull.x, rise, normal), pouch)
@@ -163,6 +170,8 @@ func _bounce_light(fork: bool) -> PackedVector2Array:
 		var normal := _normals[index]
 		var strength: float
 		if fork:
+			normal.x *= signf(point.x)
+			point.x = absf(point.x) - HINGE.x
 			strength = (1.0 - smoothstep(-0.14, 0.19, point.x)) * smoothstep(0.15, 0.85, point.y)
 			strength *= 1.0 - smoothstep(1.45, 2.85, point.y)
 			strength *= clampf(0.36 - normal.x, 0.12, 1.0)
@@ -201,7 +210,22 @@ func _mask() -> void:
 	_cast(_ring(0.84, 1.39, 0.09, 0.09, 6), 1.03, 1.1, IRON, 0.25, STEEL)
 
 
-func wing() -> ArrayMesh:
+# Both wings share one surface. Bind each half rigidly to its own hinge.
+func wings() -> ArrayMesh:
+	var joints := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for bone in 2:
+		_side = 1.0 if bone == 0 else -1.0
+		var start := _points.size()
+		_wing()
+		for index in range(start, _points.size()):
+			_points[index] += HINGE * _side
+			joints.append_array([bone, 0, 0, 0])
+			weights.append_array([1.0, 0.0, 0.0, 0.0])
+	return _mesh(joints, weights, {}, _bounce_light(true))
+
+
+func _wing() -> void:
 	_cast(_ring(0.0, 0.0, 0.36, 0.36, 12), -0.43, 0.41, IRON, 0.14, BRASS)
 	_cast([Vector2(-0.23, 2.41), Vector2(0.28, 2.56), Vector2(0.22, -0.09), Vector2(-0.19, -0.09)],
 		-0.22, 0.12, STEEL, 0.12, IRON)
@@ -214,7 +238,6 @@ func wing() -> ArrayMesh:
 	_cast(_ring(EYELET.x, EYELET.y, 0.35, 0.35, 12), -0.4, 0.35, OXIDE, 0.2, BRASS)
 	_cast(_ring(EYELET.x, EYELET.y, 0.22, 0.22, 10), 0.33, 0.42, IRON, 0.2, STEEL)
 	_cast(_ring(EYELET.x, EYELET.y, 0.12, 0.12, 6), 0.4, 0.45, LENS)
-	return _mesh(PackedInt32Array(), PackedFloat32Array(), {}, _bounce_light(true))
 
 
 func band() -> ArrayMesh:
