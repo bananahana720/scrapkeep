@@ -30,6 +30,13 @@ class Kicker:
 	var intact := true
 
 
+class Flow:
+	var body: StaticBody3D
+	var path: Array
+	var speed := 0.0
+
+
+var _flows: Array[Flow] = []
 var _kickers: Array[Kicker] = []
 var _cranes := {}
 var _shards: Array = []
@@ -101,6 +108,8 @@ func _physics_process(_delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var ball: Vector3 = _player.ball_position()
+	for flow in _flows:
+		flow.body.constant_linear_velocity = _tangent(flow.path, ball) * flow.speed
 	for k in _kickers:
 		if not k.intact:
 			continue
@@ -129,7 +138,15 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		tris = tris.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("skirt_to"):
 		tris.append_array(PipeSweep.skirt(path, float(row["skirt_to"])))
-	_solid(String(row["id"]), tris, String(row.get("tint", "plain")))
+	var tint := String(row.get("tint", "plain"))
+	var body := _solid(String(row["id"]), tris, tint)
+	if float(row.get("flow_mps", 0.0)) > 0.0:
+		var flow := Flow.new()
+		flow.body = body
+		flow.path = path
+		flow.speed = float(row["flow_mps"])
+		flow.body.constant_linear_velocity = path[0].forward * flow.speed
+		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
 	var next := STILT_EVERY_M
@@ -257,6 +274,17 @@ func _material(tint: String) -> StandardMaterial3D:
 			material.albedo_color = TINTS[tint]
 		_materials[tint] = material
 	return _materials[tint]
+
+
+## Water runs down the path and drags whatever touches it, by contact and nothing else. A channel is
+## one body, because a ball at speed catches on the joint between two, so its surface takes the
+## path's direction where the ball is.
+static func _tangent(path: Array, p: Vector3) -> Vector3:
+	var near: PipeSweep.Frame = path[0]
+	for f: PipeSweep.Frame in path:
+		if f.at.distance_squared_to(p) < near.at.distance_squared_to(p):
+			near = f
+	return near.forward
 
 
 static func _over(path: Array, p: Vector3) -> bool:

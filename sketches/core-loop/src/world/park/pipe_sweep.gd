@@ -1,9 +1,9 @@
 extends RefCounted
 ## Geometry of a swept channel: a floor and two quarter-round walls carried along a path of legs.
-## A row gives `at`, `heading_deg`, `pitch_deg`, `half`, `wall` and `legs`; each leg is
+## A row gives `at`, `heading_deg`, `pitch_deg`, `half`, `wall`, `bank_deg` and `legs`; each leg is
 ## [length_m, turn_deg, end_pitch_deg, end_half_m, end_wall_m, end_bank_deg]. Turn, pitch, width, wall
 ## and bank change evenly over a leg, so a path never has a kink. Heading 0 runs toward +z and 90 toward
-## +x. A positive bank raises the right-hand side; the low side stays at the path's height.
+## +x. A positive bank turns the section about the path, raising its right-hand side.
 
 const STEP_M := 1.0
 const ARC := 6
@@ -29,7 +29,7 @@ static func frames(row: Dictionary) -> Array[Frame]:
 	var pitch := float(row.get("pitch_deg", 0.0))
 	var half := float(row.get("half", 5.0))
 	var wall := float(row.get("wall", 0.0))
-	var bank := 0.0
+	var bank := float(row.get("bank_deg", 0.0))
 	var run := 0.0
 	var out: Array[Frame] = [_frame(at, heading, pitch, half, wall, run, bank)]
 	for leg: Array in row["legs"]:
@@ -56,7 +56,6 @@ static func frames(row: Dictionary) -> Array[Frame]:
 	return out
 
 
-## The channel's inner surface as triangle corners, one Array of [a, b, c, run] per triangle.
 static func surface(path: Array[Frame]) -> Array:
 	var out := []
 	for i in path.size() - 1:
@@ -152,6 +151,7 @@ static func _direction(heading_deg: float, pitch_deg: float) -> Vector3:
 static func _frame(at: Vector3, heading: float, pitch: float, half: float, wall: float, run: float,
 		bank: float) -> Frame:
 	var f := Frame.new()
+	f.at = at
 	f.forward = _direction(heading, pitch)
 	var h := deg_to_rad(heading)
 	f.right = Vector3(cos(h), 0.0, -sin(h))
@@ -160,7 +160,6 @@ static func _frame(at: Vector3, heading: float, pitch: float, half: float, wall:
 	var level := f.right
 	f.right = level * cos(tilt) + f.up * sin(tilt)
 	f.up = f.up * cos(tilt) - level * sin(tilt)
-	f.at = at + Vector3.UP * half * sin(absf(tilt))
 	f.half = half
 	f.wall = wall
 	f.run = run
