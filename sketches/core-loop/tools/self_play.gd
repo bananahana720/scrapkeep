@@ -35,6 +35,7 @@ var _exit_taken := false
 var _after_exit := -1.0
 var _stage := 0
 var _beat := 0.0
+var _dwell := 0.0
 var _beat_at := 0.0
 var _quit_code := -1
 var _plant_stall := false
@@ -119,6 +120,8 @@ func _ready() -> void:
 			_plant_death = float(arg.trim_prefix("--self-play-plant-death="))
 		elif arg.begins_with("--self-play-plant-limit="):
 			_plant_limit = float(arg.trim_prefix("--self-play-plant-limit="))
+		elif arg.begins_with("--self-play-dwell="):
+			_dwell = float(arg.trim_prefix("--self-play-dwell="))
 		elif arg.begins_with("--self-play-beat="):
 			_beat = float(arg.trim_prefix("--self-play-beat="))
 		elif arg.begins_with("--self-play-watch="):
@@ -282,6 +285,9 @@ func _press_menus(state: String) -> void:
 		return
 	var reading: bool = _eyes and (state == "dead" or state == "summary" or (state == "class_select" and game.screens.prologue_showing()))
 	if reading and _now() - maxf(_pressed_at, _menu_at) < EYES_READ_S * (1.0 if state == "class_select" else 2.0):
+		return
+	# A film lingers on the title and the pilot cards so they can be seen.
+	if state in ["title", "class_select"] and _now() - maxf(_pressed_at, _menu_at) < _dwell:
 		return
 	match state:
 		"title":
