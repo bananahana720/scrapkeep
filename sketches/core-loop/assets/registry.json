@@ -1,6 +1,105 @@
 {
  "assets": [
   {
+   "id": "brindle.jpg",
+   "path": "res://assets/arrival/brindle.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "mind.jpg",
+   "path": "res://assets/arrival/mind.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_crown.jpg",
+   "path": "res://assets/arrival/park_crown.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_dam.jpg",
+   "path": "res://assets/arrival/park_dam.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_flume.jpg",
+   "path": "res://assets/arrival/park_flume.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_islands.jpg",
+   "path": "res://assets/arrival/park_islands.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_pit.jpg",
+   "path": "res://assets/arrival/park_pit.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_sinkhole.jpg",
+   "path": "res://assets/arrival/park_sinkhole.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "waking.jpg",
+   "path": "res://assets/arrival/waking.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
    "id": "scrapkeep_splash.png",
    "path": "res://assets/app/scrapkeep_splash.png",
    "class": "texture",
@@ -44876,6 +44975,36 @@
    }
   },
   {
+   "id": "w1_timber_albedo.png",
+   "path": "res://assets/textures/pbr/w1_timber_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless square-sawn redwood timber bake)"
+   }
+  },
+  {
+   "id": "w1_timber_normal.png",
+   "path": "res://assets/textures/pbr/w1_timber_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless Sobel normal)"
+   }
+  },
+  {
+   "id": "w1_timber_roughness.png",
+   "path": "res://assets/textures/pbr/w1_timber_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
    "id": "w1_window_glass_albedo.png",
    "path": "res://assets/textures/pbr/w1_window_glass_albedo.png",
    "class": "texture",
@@ -47295,6 +47424,9 @@
   "w1_teal_paint_albedo.png",
   "w1_teal_paint_normal.png",
   "w1_teal_paint_roughness.png",
+  "w1_timber_albedo.png",
+  "w1_timber_normal.png",
+  "w1_timber_roughness.png",
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",

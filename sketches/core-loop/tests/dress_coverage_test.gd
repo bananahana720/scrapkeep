@@ -170,10 +170,12 @@ func _cast_body(node: Node, meshes: Array) -> Dictionary:
 		if not expected.has("ChaserBody"):
 			return _result(false, "missing pack rat hull")
 	else:
-		var wing := _signature(OwlSling.new().wing())
+		var hinges := node.find_child("WingHinges", true, false) as Skeleton3D
+		if hinges == null or hinges.find_bone("FlightRight") != 0 or hinges.find_bone("FlightLeft") != 1:
+			return _result(false, "missing owl wing hinges")
 		expected = {
 			"Carriage": _signature(OwlSling.new().cart()),
-			"FlightLeft": wing, "FlightRight": wing,
+			"Wings": _signature(OwlSling.new().wings()),
 			"SlingBand": _signature(OwlSling.new().band()),
 		}
 	for mesh in meshes:

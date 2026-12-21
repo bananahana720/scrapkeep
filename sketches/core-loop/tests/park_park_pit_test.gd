@@ -33,6 +33,26 @@ const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const SKILL_PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Parks := preload("res://src/core/park_defs.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Run := preload("res://src/core/run_state.gd")
+const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3", "haul_road_west_4"]
+const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 318.0], [-234.0, 318.0],
+	[-262.0, 308.0], [-262.0, 163.0], [-309.0, 150.0], [-338.0, 148.0], [-338.0, 2.0],
+	[-384.0, -11.0], [-412.0, -12.0], [-412.0, -165.0]]
+const HAUL_CLEAR_M := 2.0
+const PLANTED_ADIT := {"id": "west_adit_4", "element": "ledge", "landform": "adit", "society": "mining",
+	"at": [-203.5, 240.0], "y": -90.0, "size": [8, 6, 3], "yaw_deg": -90.0, "verb": "roll", "ride_fact": "ride_ledge",
+	"home": "", "recipe": "timber_portal", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""}
+const CLIMB_TOP_Y := -25.0
+const CLIMB_SECS := 90.0
+const CLIMB_STOP_R := 9.0
+const HEAVY_MASS := 5046.0
 # The reward's least straight distance from any measured line (KD3 fix round): PARK.md 2.12's detour floor, 150 m.
 const REWARD_CLEAR_M := 150.0
 const SKILL_LINE := "res://assets/park/park_pit/skill_line.json"
@@ -164,7 +184,222 @@ func _run() -> void:
 	t.check("planted: a skill line that skips the barge drift misses a cut", not _missing_cuts(park, skipped).is_empty())
 	for pilot in SKILL_PILOTS:
 		t.eq("%s skill line passes every cut and drift" % pilot, _missing_cuts(park, skill["pilots"][pilot]), [])
+	await _check_haul_climb()
 	quit(t.verdict())
+
+
+# Part 1 climb: a light ball and a heavy ball can both roll up all four west haul roads from the floor to the rim.
+# Planted control: switching haul_road_west_1..4 back to flow_line restores the 20 m wall and stops the ball.
+func _check_haul_climb() -> void:
+	ParkTerrain.draw_regions = false
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(Camera3D.new())
+	var terrain := Terrain.new({"DEFS": [Parks.DEFS[2]]})
+	terrain.build(world)
+	terrain.use(1)
+	for _i in 30:
+		await physics_frame
+	var ground = terrain.park_ground(1)
+	var rows := {}
+	for r in terrain.map().park.park_rows:
+		rows[r.id] = r
+	var hits := _haul_road_intrusions(world, rows)
+	t.eq("no solid prop reaches within %.0f m of haul_road_west_1..4" % HAUL_CLEAR_M, hits, [])
+	# Control: build the old west_adit_4 portal back into the scene and verify the guard catches it.
+	var planted_node: Node3D = load("res://src/world/park/park_recipes.gd").build_placed(
+		world, {"park_rows": [PLANTED_ADIT]}, func(_x: float, _z: float) -> float: return -90.0, Callable(), false)
+	await physics_frame
+	await physics_frame
+	var bad_hits := _haul_road_intrusions(world, rows)
+	t.check("planted: old west_adit_4 portal fails the haul-road clearance check", not bad_hits.is_empty(), str(bad_hits))
+	planted_node.queue_free()
+	await physics_frame
+	var clear_rect := Rect2(-600.0, -800.0, 760.0, 935.0)
+	for co in world.find_children("*", "CollisionObject3D", true, false):
+		if co is Area3D or String(co.get_path()).contains("/Tiles/") or (co.collision_layer & 1) == 0:
+			continue
+		if String(co.get_path()).contains("headframe"):
+			continue
+		for c in co.find_children("*", "CollisionShape3D", true, false):
+			if clear_rect.has_point(Vector2(c.global_position.x, c.global_position.z)):
+				c.disabled = true
+	var good: Dictionary = await _roll_climb(world, ground, [0.0, HEAVY_MASS])
+	for key: String in good:
+		t.check("baked haul roads let %s ball reach the top" % key, good[key]["done"] and good[key]["y"] >= CLIMB_TOP_Y,
+			"done=%s end=%s" % [good[key]["done"], good[key]["end"]])
+	# Control: restore the old banked flow_line walls on haul_road_west_1..4 in memory.
+	_swap_road_element(ground, rows, "flow_line")
+	for _i in 3:
+		await physics_frame
+	var blocked: Dictionary = await _roll_climb(world, ground, [0.0, HEAVY_MASS])
+	for key: String in blocked:
+		t.check("planted: flow_line haul roads block %s ball from leaving the floor" % key,
+			not blocked[key]["done"] and blocked[key]["y"] < CLIMB_TOP_Y,
+			"done=%s end=%s" % [blocked[key]["done"], blocked[key]["end"]])
+	world.queue_free()
+	await physics_frame
+
+
+func _swap_road_element(ground, rows: Dictionary, element: String) -> void:
+	var todo := []
+	for id: String in HAUL_ROADS:
+		var old_row: Dictionary = rows[id]
+		todo.append([Stamps.frame(old_row), -1.0])
+		var new_row := old_row.duplicate()
+		new_row["element"] = element
+		todo.append([Stamps.frame(new_row), 1.0])
+	var side: int = ParkTerrain.SIDE
+	var dirty := {}
+	for item in todo:
+		var b: Array = Stamps.bounds(item[0])
+		for j in range(maxi(0, floori((b[1] + 800.0) / 2.0)), mini(side - 1, ceili((b[3] + 800.0) / 2.0)) + 1):
+			for i in range(maxi(0, floori((b[0] + 800.0) / 2.0)), mini(side - 1, ceili((b[2] + 800.0) / 2.0)) + 1):
+				var o: float = Stamps.offset(item[0], -800.0 + i * 2.0, -800.0 + j * 2.0)
+				if o != 0.0:
+					ground.heights[j * side + i] += o * item[1]
+					dirty[Vector2i(mini(i / 80, 9), mini(j / 80, 9))] = true
+					if i % 80 == 0 and i > 0:
+						dirty[Vector2i(i / 80 - 1, mini(j / 80, 9))] = true
+					if j % 80 == 0 and j > 0:
+						dirty[Vector2i(mini(i / 80, 9), j / 80 - 1)] = true
+					if i % 80 == 0 and j % 80 == 0 and i > 0 and j > 0:
+						dirty[Vector2i(i / 80 - 1, j / 80 - 1)] = true
+	for tile: Vector2i in dirty:
+		var hm = ground.tiles[tile.y * 10 + tile.x].get_child(0).shape
+		var d: PackedFloat32Array = hm.map_data
+		for j in 81:
+			for i in 81:
+				d[j * 81 + i] = ground.heights[(tile.y * 80 + j) * side + tile.x * 80 + i]
+		hm.map_data = d
+
+
+func _haul_road_intrusions(world: Node3D, rows: Dictionary) -> Array:
+	var out := []
+	var cols := []
+	for co in world.find_children("*", "CollisionObject3D", true, false):
+		if co is Area3D or String(co.get_path()).contains("/Tiles/") or (co.collision_layer & 1) == 0:
+			continue
+		var owner_name := String(co.get_parent().name) if co.get_parent() else String(co.name)
+		if owner_name == "ParkRows":
+			owner_name = String(co.name)
+		if co.get_parent() and co.get_parent().get_parent() and String(co.get_parent().get_parent().name) == "ParkRows":
+			owner_name = String(co.get_parent().name)
+		for c in co.find_children("*", "CollisionShape3D", true, false):
+			if c.disabled or c.shape == null:
+				continue
+			var bb := AABB()
+			if c.shape is ConcavePolygonShape3D:
+				var faces: PackedVector3Array = c.shape.get_faces()
+				if faces.is_empty():
+					continue
+				bb = AABB(c.global_transform * faces[0], Vector3.ZERO)
+				for v in faces:
+					bb = bb.expand(c.global_transform * v)
+			elif c.shape is BoxShape3D:
+				var hs: Vector3 = c.shape.size * 0.5
+				var first := true
+				for sx in [-1.0, 1.0]:
+					for sy in [-1.0, 1.0]:
+						for sz in [-1.0, 1.0]:
+							var pt: Vector3 = c.global_transform * Vector3(sx * hs.x, sy * hs.y, sz * hs.z)
+							if first:
+								bb = AABB(pt, Vector3.ZERO)
+								first = false
+							else:
+								bb = bb.expand(pt)
+			else:
+				continue
+			cols.append({"owner": owner_name, "bb": bb})
+	for road_id: String in HAUL_ROADS:
+		if not rows.has(road_id):
+			continue
+		var f := Stamps.frame(rows[road_id])
+		var hl: float = f.length * 0.5
+		var hw: float = f.width * 0.5
+		for item in cols:
+			if item["owner"] == "Park_" + road_id:
+				continue
+			var bb: AABB = item["bb"]
+			var c2 := Vector2(bb.get_center().x, bb.get_center().z)
+			var hx := bb.size.x * 0.5
+			var hz := bb.size.z * 0.5
+			var rel := c2 - (f.at as Vector2)
+			var clear := maxf(absf(rel.dot(f.along)) - (absf(f.along.x) * hx + absf(f.along.y) * hz) - hl,
+				absf(rel.dot(f.across)) - (absf(f.across.x) * hx + absf(f.across.y) * hz) - hw)
+			if clear < HAUL_CLEAR_M:
+				out.append("%s inside %s (%.2f m)" % [item["owner"], road_id, clear])
+	return out
+
+
+func _ground_y(ground, x: float, z: float) -> float:
+	var fx := (x + 800.0) / 2.0
+	var fz := (z + 800.0) / 2.0
+	var i := int(fx)
+	var j := int(fz)
+	var a: float = ground.heights[j * 801 + i]
+	var b: float = ground.heights[j * 801 + i + 1]
+	var c: float = ground.heights[(j + 1) * 801 + i]
+	var d: float = ground.heights[(j + 1) * 801 + i + 1]
+	return lerpf(lerpf(a, b, fx - i), lerpf(c, d, fx - i), fz - j)
+
+
+func _roll_climb(world: Node3D, ground, masses: Array) -> Dictionary:
+	var way := []
+	for pt in CLIMB_WAY:
+		way.append(Vector2(float(pt[0]), float(pt[1])))
+	var live := []
+	for m: float in masses:
+		var events := Events.new()
+		world.add_child(events)
+		var run := Run.new(events)
+		run.mass = m
+		var s2 := Vector2(0.0, 200.0)
+		var start := Vector3(s2.x, _ground_y(ground, s2.x, s2.y) + 1.1, s2.y)
+		var dir: Vector2 = (way[0] - s2).normalized()
+		var p := Player.new()
+		world.add_child(p)
+		p.setup(Tuning.new(), events, start)
+		p.source = Intent.Scripted.new()
+		p.mass_of = func(): return run.mass
+		p.heft_of = run.heft
+		p.set_process(false)
+		p.reset_to(start, Vector3(dir.x, 0.0, dir.y) * 14.0)
+		live.append({"key": "heavy" if m > 0.0 else "light", "p": p, "events": events, "i": 0, "done": false, "flat": s2, "end": start})
+	var hz := Engine.physics_ticks_per_second
+	for _k in int(CLIMB_SECS * hz):
+		var busy := false
+		for r in live:
+			if r["done"]:
+				continue
+			busy = true
+			var b: Vector3 = r["p"].shown_position()
+			r["end"] = b
+			var flat := Vector2(b.x, b.z)
+			var goal: Vector2 = way[r["i"]]
+			var from: Vector2 = r["flat"] if r["i"] == 0 else way[r["i"] - 1]
+			var want: Vector2 = goal - flat
+			if want.length() < CLIMB_STOP_R or (flat - from).dot((goal - from).normalized()) > (goal - from).length() - 2.0:
+				r["i"] += 1
+				if r["i"] >= way.size():
+					r["done"] = true
+					continue
+				want = way[r["i"]] - flat
+			var wish := want.normalized()
+			var v: Vector3 = r["p"].state.velocity
+			var side := Vector2(v.x, v.z) - wish * Vector2(v.x, v.z).dot(wish)
+			wish = (wish - side * 0.04).normalized()
+			r["p"].source.hold = {"move": Vector2(wish.x, -wish.y)}
+		if not busy:
+			break
+		await physics_frame
+	var out := {}
+	for r in live:
+		out[r["key"]] = {"done": r["done"], "y": r["end"].y, "end": r["end"].snapped(Vector3.ONE)}
+		r["p"].queue_free()
+		r["events"].queue_free()
+	await physics_frame
+	return out
 
 
 # At every metre along the haul roads, a ball can carve across either bank.

@@ -36,7 +36,7 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame
 	_t.check("gamepad A activates Back", not game.screens.help_open())
-	_t.check("closing Help gives the pad back the Help button", game.screens.button_for("help").has_focus())
+	_t.check("closing Help returns focus to Play", game.screens.button_for("start").has_focus())
 	game.screens.toggle_help()
 	Push.pad(root, JOY_BUTTON_B)
 	_t.check("gamepad B still closes Help", not game.screens.help_open())

@@ -29,6 +29,15 @@ func _initialize() -> void:
 	t.check("unnamed ChildRuns job ran clean", result["code"] == 0 and not result["timed_out"], "code=%s timeout=%s" % [result["code"], result["timed_out"]])
 	t.check("unnamed ChildRuns job gets an isolated user data dir", child_udata != "" and child_udata != parent_udata,
 		"parent=%s child=%s" % [parent_udata, child_udata])
+	var gb := 1024 * 1024 * 1024
+	t.eq("children take at most half of the free memory", [ChildRuns.memory_ceiling(48 * gb), ChildRuns.memory_ceiling(13 * gb)], [24, 6])
+	t.eq("a full machine still runs two children, and an unreadable one runs eight",
+		[ChildRuns.memory_ceiling(gb), ChildRuns.memory_ceiling(-1)], [2, 8])
+	var physical := int(OS.get_memory_info()["physical"])
+	var free_b := ChildRuns.free_memory_b()
+	t.check("free memory never counts swap", free_b > 0 and free_b <= physical, "%d of %d" % [free_b, physical])
+	t.check("a crowd of jobs never takes more than half of the machine", ChildRuns.at_once(200) <= maxi(2, physical / 2 / gb),
+		str(ChildRuns.at_once(200)))
 	var temp_dir := parent_udata.path_join("tree-children-%d" % OS.get_process_id())
 	t.check("tree-children temp dir is cleaned up", not DirAccess.dir_exists_absolute(temp_dir), temp_dir)
 	var exact_sibling := parent_udata.rstrip("/") + "-sibling"

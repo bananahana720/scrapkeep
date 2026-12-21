@@ -129,15 +129,15 @@ func _claws() -> ArrayMesh:
 	for height in [-0.21, -0.04, 0.13]:
 		_cast(_ring(0.0, height, 0.31, 0.084), -0.56, 0.12, OCHRE, 0.18, BRASS)
 	_cast(_ring(0.0, -0.43, 0.61, 0.31), -0.42, 0.41, RUBBER, 0.22, IRON)
-	# A tapered, jointed cable shares the yoke draw and pivots behind the hips.
+	# Fold the cable up the back so its cap stays inside the one-metre contact radius.
 	_side = 1.0
-	_cast(_ring(0.0, -0.42, 0.13, 0.13, 6), -1.19, -0.34, IRON)
-	_cast(_ring(0.0, -0.42, 0.15, 0.15, 6), -1.18, -1.01, BRASS)
+	_cast(_ring(0.0, -0.42, 0.13, 0.13, 6), -0.89, -0.34, IRON)
+	_cast(_ring(0.0, -0.42, 0.15, 0.15, 6), -0.90, -0.73, BRASS)
 	var cable := _points.size()
-	_cast(_ring(0.0, -0.42, 0.082, 0.082, 6), -1.82, -1.15, STEEL)
-	_cast(_ring(0.0, -0.42, 0.115, 0.115, 6), -1.91, -1.69, OCHRE, 0.18, BRASS)
-	var joint := Vector3(0.0, -0.42, 1.15)
-	var bend := Basis(Vector3.RIGHT, -0.52)
+	_cast(_ring(0.0, -0.42, 0.082, 0.082, 6), -1.53, -0.86, STEEL)
+	_cast(_ring(0.0, -0.42, 0.115, 0.115, 6), -1.62, -1.40, OCHRE, 0.18, BRASS)
+	var joint := Vector3(0.0, -0.42, 0.86)
+	var bend := Basis(Vector3.RIGHT, -PI * 0.5)
 	for index in range(cable, _points.size()):
 		_points[index] = joint + bend * (_points[index] - joint)
 		_normals[index] = bend * _normals[index]

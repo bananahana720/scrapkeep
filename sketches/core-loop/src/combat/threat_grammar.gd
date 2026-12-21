@@ -1594,19 +1594,31 @@ class Painter:
 		_warmed = true
 		return warm_env(parent)
 
+	static func warm_during_menu(parent: Node) -> void:
+		if _warmed or parent == null or not parent.is_inside_tree():
+			return
+		_warmed = true
+		var keys := warm_keys()
+		for i in keys.size():
+			await parent.get_tree().process_frame
+			if not is_instance_valid(parent) or not parent.is_inside_tree():
+				return
+			var holder := mount_warm_env(parent, [keys[i]], i == keys.size() - 1)
+			_free_after_frames(holder, 3)
+
 	static func warm_env(parent: Node) -> Node3D:
 		var holder := mount_warm_env(parent)
 		if holder != null:
 			_free_after_frames(holder, 3)
 		return holder
 
-	static func mount_warm_env(parent: Node) -> Node3D:
+	static func mount_warm_env(parent: Node, keys := [], with_lines := true) -> Node3D:
 		if parent == null or not parent.is_inside_tree():
 			return null
 		var holder := Node3D.new()
 		parent.add_child(holder)
 		var formats := [true, false] if soft_on() else [true]
-		for pair in _cross(warm_keys(), formats):
+		for pair in _cross(warm_keys() if keys.is_empty() else keys, formats):
 			var key: Array = pair[0]
 			var custom: bool = pair[1]
 			var arrays := []
@@ -1633,6 +1645,8 @@ class Painter:
 			instance.set_instance_shader_parameter("clip", Vector4.ZERO)
 			instance.set_instance_shader_parameter("alpha_scale", 0.0)
 			holder.add_child(instance)
+		if not with_lines:
+			return holder
 		var tri_arrays := []
 		tri_arrays.resize(Mesh.ARRAY_MAX)
 		tri_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.01, 0.0, 0.0), Vector3(0.0, 0.0, 0.01)])
@@ -1711,6 +1725,14 @@ class Painter:
 				_hide_all_batched()
 			elif shown and _batch_hidden:
 				_restore_all_batched()
+
+	static func prepare_lane(host: Node) -> void:
+		if not batching_enabled or not host.is_inside_tree():
+			return
+		var pool = _ensure_pool(host.get_tree())
+		for priority in [LINE_UNDER_PRIORITY, LINE_PRIORITY]:
+			pool.warm_lane(host, "", priority, soft_on(), _batch_cfg(""))
+		pool.warm_lane(host, "fence", LINE_PRIORITY, soft_on(), _batch_cfg("fence"))
 
 	static func _batch_cfg(layer: String) -> Dictionary:
 		return {

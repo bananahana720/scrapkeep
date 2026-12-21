@@ -79,9 +79,9 @@ func _run() -> void:
 	# S3-1: the title.
 	_t.eq("S3-1 the game starts on the title", _game.flow.state_name(), "title")
 	var button: Button = screens.button_for("settings")
-	_t.check("S3-1 the title has a Settings button on S", button != null and button.key == "key_s", "button %s" % [button])
-	_game.screen_key(KEY_S)
-	_t.check("S3-1 S opens the page", screens.settings_open() and not screens.help_open(), "open %s" % screens.settings_open())
+	_t.check("S3-1 the title has a Settings button on G", button != null and button.key == "key_g", "button %s" % [button])
+	_game.screen_key(KEY_G)
+	_t.check("S3-1 G opens the page", screens.settings_open() and not screens.help_open(), "open %s" % screens.settings_open())
 	_t.check("S3-1 opening it neither pauses nor captures the mouse", not paused and not _game.pause_toggled() and not _game.mouse_captured(), "paused %s" % paused)
 	await _settle(0.5)
 	var title_words: int = WordBudget.count(screens)["hud"]
@@ -131,7 +131,7 @@ func _run() -> void:
 	# Re-pinned 2026-10-10 (wave 13 unit B2, design-v3/SKILL-BAR.md section 6): the special's row
 	# retired; the pick's three keys and the ultimate each have a row.
 	_t.eq("S3-2 the page rows", page.rows.keys().filter(func(id): return not id.begins_with("pad_") and not id in ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist"]),
-		["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact", "reset", "roll", "look", "music", "effects", "shake", "hitstop", "punch", "ceremony", "back"])
+		["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact", "reset", "roll", "look", "overall", "music", "effects", "muted", "shake", "hitstop", "punch", "ceremony", "back"])
 	_t.check("S3-2 roll and look are fixed", page.row("roll").disabled and page.row("look").disabled, "fixed")
 	_t.check("S3-2 the page holds the pause", paused and _game.pause_toggled(), "paused %s" % paused)
 	Push.key(root, KEY_S)
@@ -170,10 +170,10 @@ func _run() -> void:
 	page.press("boost")
 	Push.key(root, KEY_CTRL)
 	_t.check("S3-4 a key another verb holds is Taken and changes nothing", page.row("boost").text.contains("Taken") and _has_key("cl_boost", KEY_SHIFT) and not _has_key("cl_boost", KEY_CTRL) and _saved().binding("cl_boost") == "", "text %s" % page.row("boost").text)
-	_t.eq("S3-4 the line under it names the holder and what to do", page.notice_text(), "Haul uses that key. Press the cap again for another, or move Haul first.")
+	_t.eq("S3-4 the line under it names the holder and what to do", page.notice_text(), "Brake / slam uses that key. Press the cap again for another, or move Brake / slam first.")
 	Push.key(root, KEY_DOWN)
 	Push.key(root, KEY_UP)
-	_t.check("S3-4 moving the focus keeps the refusal and its line", page.row("boost").alert and page.notice_text().begins_with("Haul uses"), "alert %s line %s" % [page.row("boost").alert, page.notice_text()])
+	_t.check("S3-4 moving the focus keeps the refusal and its line", page.row("boost").alert and page.notice_text().begins_with("Brake / slam uses"), "alert %s line %s" % [page.row("boost").alert, page.notice_text()])
 	for taken in [["P", KEY_P], ["R", KEY_R]]:
 		page.press("jump")
 		Push.key(root, taken[1])

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const AimPose := preload("res://tools/support/aim_pose.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -150,11 +151,7 @@ func _crowd_lock(target: Node3D) -> void:
 	aimed = _game.aim_along(eye, off_centre)
 	_check("a departing hull releases its lock immediately", aimed.get("body") != hull and not Augments.hookable_body(hull), str(aimed))
 
-	var camera = _game.camera
-	camera.set_process(false)
-	camera.arm.set_physics_process_internal(false)
-	(camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(off_centre, Vector3.UP), eye)
-	camera.cam.transform = Transform3D.IDENTITY
+	AimPose.point(_game.camera, eye, off_centre)
 	target.global_position = ball + Vector3.FORWARD * 28.0
 	var caught := 0
 	for phase in 6:
