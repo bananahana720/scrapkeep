@@ -22,6 +22,10 @@ const T := preload("res://tests/support/t.gd")
 const LANES: Array[float] = [115.0, 124.0, 133.0]
 const SPEEDS: Array[float] = [22.0, 32.0, 40.0, 46.0]
 const START_Z := 399.0
+const LIP_Z := 215.0
+const LIP_SPEED := 14.0
+## The lane from the canyon lip that clears the gate standing on it.
+const LIP_LANE := 135.0
 const FOOT_Z := 420.0
 const MOUTH_X := 15.0
 const WARDEN_X := -8.0
@@ -61,6 +65,7 @@ func _run() -> void:
 	for row: Dictionary in _rows:
 		_t.eq("row %s is accepted" % row["id"], PipeWorks.validate_row(row), "")
 	await _main_line()
+	await _from_the_lip()
 	await _inputs_matter()
 	await _kicker()
 	await _dry_pipe()
@@ -77,6 +82,13 @@ func _main_line() -> void:
 			_t.check("x%.0f %.0f reaches the yard" % [lane, speed], d.warden > 0.0)
 			faster += int(d.mouth > d.foot)
 	_t.check("drives leaving faster than they came", faster >= 9, "%d of 12" % faster)
+
+
+func _from_the_lip() -> void:
+	var d: Dictionary = await _drive(LIP_LANE, LIP_SPEED, "", LIP_Z)
+	print("lip x%.0f | %.0f, %.0f, %.0f, %.1f" % [LIP_LANE, d.foot, d.mouth, d.warden, d.seconds])
+	_t.check("from the lip the ball runs the whole line", d.warden > 0.0 and d.mouth > d.foot,
+		"ramp foot %.0f, pipe mouth %.0f" % [d.foot, d.mouth])
 
 
 func _inputs_matter() -> void:
@@ -124,13 +136,13 @@ func _place(at: Vector3, velocity: Vector3) -> void:
 	_game.camera.snap(Vector3.BACK)
 
 
-## One drive from the ramp. `extra` is what the driver does besides pushing forward: "boost" on the
+## One drive from `from_z`. `extra` is what the driver does besides pushing forward: "boost" on the
 ## roof, "brake" on the roof, or "steer" across the pipe.
-func _drive(lane: float, speed: float, extra := "") -> Dictionary:
+func _drive(lane: float, speed: float, extra := "", from_z := START_Z) -> Dictionary:
 	_rebuild()
-	var ground: float = _game.ctx.terrain.height(lane, START_Z)
-	var ahead: float = _game.ctx.terrain.height(lane, START_Z + 4.0)
-	await _place(Vector3(lane, ground + 1.15, START_Z), Vector3(0.0, ahead - ground, 4.0).normalized() * speed)
+	var ground: float = _game.ctx.terrain.height(lane, from_z)
+	var ahead: float = _game.ctx.terrain.height(lane, from_z + 4.0)
+	await _place(Vector3(lane, ground + 1.15, from_z), Vector3(0.0, ahead - ground, 4.0).normalized() * speed)
 	var out := {"foot": 0.0, "mouth": 0.0, "warden": 0.0, "seconds": 0.0, "end": Vector3.ZERO}
 	var ticks := 0
 	var rate := Engine.physics_ticks_per_second

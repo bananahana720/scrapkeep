@@ -291,14 +291,17 @@
     "legs": [[12, 0, 0, 18, 3, 0], [12, -4, 0, 11, 4, 6], [12, -10, 0, 14, 5, 16.8], [26, -33.7, 0, 10, 5, 24], [28, -36.3, -6, 10, 5, 24], [12, -10, -12, 10, 5, 12], [12, -4, -25.2, 6, 4, 0], [15, 0, -25.2, 6, 4, 0], [30, 0, 0, 6, 3, 0]]},
   {"id": "yard_chute", "kind": "channel", "tint": "way_out", "at": [18.4, 0.1, 554.2], "heading_deg": 262, "half": 6, "wall": 3, "flow_mps": 65,
     "legs": [[8, 0, -7, 7, 2], [10, 0, -7, 8, 1], [10, 0, 0, 10, 0]]},
+  {"id": "split_chute", "kind": "channel", "tint": "way_out", "at": [150, 57, 581], "heading_deg": 270, "pitch_deg": -34, "half": 16, "wall": 4, "flow_mps": 50, "stilts": true,
+    "legs": [[42, 0, -26, 8, 4, 0], [30, -55, 0, 5, 5, 0], [20, 0, 0, 5, 5, 0], [30, 55, -20, 5, 5, 0], [12, 0, -34, 5, 4, 0], [35, 0, -34, 5, 3, 0], [18, 0, 0, 6, 3, 0], [10, 0, 0, 8, 2, 0]]},
+  {"id": "splash_board", "kind": "board", "at": [140, 48, 600], "size": [68, 24, 1.5]},
   {"id": "kicker_west", "kind": "kicker", "at": [114, 20.1, 494], "heading_deg": 0, "half": 3, "legs": [[8, 0, 12]], "scrap": 6},
   {"id": "kicker_mid", "kind": "kicker", "at": [124, 20.1, 494], "heading_deg": 0, "half": 3, "legs": [[8, 0, 12]], "scrap": 6},
   {"id": "kicker_east", "kind": "kicker", "at": [134, 20.1, 494], "heading_deg": 0, "half": 3, "legs": [[8, 0, 12]], "scrap": 6},
-  {"id": "pipe_middle", "kind": "pipe", "from": [138, 20, 545], "to": [138, 88, 645], "radius": 4},
-  {"id": "pipe_east", "kind": "pipe", "from": [152, 20, 545], "to": [152, 88, 645], "radius": 4},
-  {"id": "pipe_east_riser", "kind": "pipe", "from": [152, 0, 545], "to": [152, 20, 545], "radius": 4},
-  {"id": "gantry", "kind": "crane", "x": 124, "rails_x": [106, 142], "rail_y": 62, "hook_y": 50, "park_z": 500, "travel_z": [500, 578],
-    "share": 1.0, "drag": 0.1, "brake": 8, "return_s": 3, "return_speed": 14}
+  {"id": "pipe_middle", "kind": "pipe", "from": [162, 20, 545], "to": [162, 88, 645], "radius": 4},
+  {"id": "pipe_east", "kind": "pipe", "from": [174, 20, 545], "to": [174, 88, 645], "radius": 4},
+  {"id": "pipe_east_riser", "kind": "pipe", "from": [174, 0, 545], "to": [174, 20, 545], "radius": 4},
+  {"id": "gantry", "kind": "crane", "x": 124, "rails_x": [90, 150], "rail_y": 62, "hook_y": 50, "park_z": 500, "travel_z": [500, 578],
+    "haul_mps": 14, "share": 0.3, "drag": 1.0, "brake": 8, "return_s": 3, "return_speed": 14}
 ],
 "destructible_rows": [
   {"id": "dam_camp_crates", "tier": 1, "at": [-23.0, 127.2, -396.0], "size": [1.4, 1.0, 1.4], "yaw_deg": -90},

@@ -1,6 +1,6 @@
 extends Node3D
 ## Builds a park's `pipe_rows`: ramps and chutes (swept channels), glass kickers that shatter once
-## ridden, standing pipes and bridge cranes. Greybox: one colour each for the way out, what moves and
+## ridden, standing pipes, flat boards and bridge cranes. Greybox: one colour each for the way out, what moves and
 ## what breaks, and grey for the rest.
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
@@ -13,7 +13,7 @@ const TINTS := {
 	"moves": Color(1.0, 0.72, 0.05),
 	"breaks": Color(0.95, 0.20, 0.55),
 }
-const KINDS := ["channel", "kicker", "pipe", "crane"]
+const KINDS := ["channel", "kicker", "pipe", "board", "crane"]
 const BAND_M := 4.0
 const STILT_EVERY_M := 16.0
 const SHARDS := 14
@@ -54,6 +54,7 @@ static func validate_row(row: Dictionary) -> String:
 		return "unknown kind " + kind
 	var need: Array = {"channel": ["at", "legs"], "kicker": ["at", "legs"],
 		"pipe": ["from", "to", "radius"],
+		"board": ["at", "size"],
 		"crane": ["x", "rails_x", "rail_y", "hook_y", "park_z", "travel_z", "share", "drag", "brake", "return_s", "return_speed"]}[kind]
 	for key: String in need:
 		if not row.has(key):
@@ -85,6 +86,9 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 				_build_kicker(row)
 			"pipe":
 				_build_pipe(row)
+			"board":
+				_box(self, Vector3(row["at"][0], row["at"][1], row["at"][2]),
+					Vector3(row["size"][0], row["size"][1], row["size"][2]), String(row.get("tint", "plain")), true)
 			"crane":
 				var crane := GantryCrane.new()
 				crane.name = String(row["id"])

@@ -1,7 +1,8 @@
 extends Node3D
-## A bridge crane whose hook the harpoon grabs. While the ball hangs from it the trolley takes the
-## equal and opposite of every horizontal push the line gives the ball, scaled by their mass ratio,
-## so a swing carries the whole rig along its rails. With nobody on it the motor returns it to park.
+## A bridge crane whose hook the harpoon grabs. While the ball hangs from it the motor hauls the
+## bridge along its rails at `haul_mps`, and the trolley takes `share` of the equal and opposite of
+## every horizontal push the line gives the ball, so a swing adds to the haul. With nobody on it the
+## motor returns it to park.
 
 const Augments := preload("res://src/movement/augments.gd")
 
@@ -99,7 +100,10 @@ func _physics_process(delta: float) -> void:
 		var taut: bool = _player.ball_position().distance_to(at) >= float(line["rope"]) - TAUT_SLACK_M
 		if _was_hung and taut:
 			speed -= (velocity.z - _was_velocity.z) * float(_row["share"])
-		speed -= speed * minf(1.0, float(_row["drag"]) * delta)
+		# Ease off before the end of the rails: a dead stop whips the hanging ball round.
+		var left := maxf(0.0, float(_row["travel_z"][1]) - at.z)
+		var haul := minf(float(_row.get("haul_mps", 0.0)), sqrt(2.0 * float(_row["brake"]) * left))
+		speed = move_toward(speed, haul, float(_row["drag"]) * absf(speed - haul) * delta + float(_row["brake"]) * delta)
 	else:
 		_idle += delta
 		var home := float(_row["park_z"]) - at.z
