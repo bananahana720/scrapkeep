@@ -87,3 +87,30 @@ test("the private module is unloaded even if the recorder is killed", async (t) 
     await sleep(25);
   assert.match(readFileSync(env.CALLS, "utf8"), /unload-module 127\n$/);
 });
+
+test("motion windows skip loading and menus and count repeated pictures", async () => {
+  const { measure } = await import("../scripts/lib/film-motion.mjs");
+  const black = Buffer.alloc(100),
+    white = Buffer.alloc(100, 255);
+  const gray = Buffer.alloc(100);
+  gray[0] = 1;
+  const film = [
+    white,
+    black,
+    gray,
+    black,
+    white,
+    black,
+    ...Array(20).fill(white),
+    ...Array.from({ length: 59 }, (_, i) => (i % 2 ? black : white)),
+  ];
+  const rows = await measure(film, 2, [
+    { at: 0.5, playing: true },
+    { at: 3, playing: false },
+    { at: 13, playing: true },
+  ]);
+  assert.deepEqual(rows, [
+    { start: 0.5, end: 40.5, playSeconds: 30, picturesPerSecond: 58 / 30, longestGapMs: 1500 },
+    { start: 40.5, end: 42.5, playSeconds: 2, picturesPerSecond: 2, longestGapMs: 500 },
+  ]);
+});

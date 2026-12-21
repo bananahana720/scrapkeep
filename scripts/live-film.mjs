@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, openSync, closeSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { launch } from "./lib/play-runtime.mjs";
+import { local, userDir, launch } from "./lib/play-runtime.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
 
 function gamescopeNode(pid, env) {
@@ -81,22 +90,73 @@ function pipeline(node, sink, film, fps) {
 
 async function record([folder, seconds, ...rest]) {
   if (!folder || folder === "--help") {
-    console.log(
-      "Linux: node scripts/live-film.mjs <new folder> <seconds> [--size=1920x1080] [--fps=60] [--self-play ...]\nRequires gamescope, PipeWire, pactl and GStreamer with nvh264enc. Writes play.mkv and play.log.",
-    );
+    console.log(`node scripts/live-film.mjs <new folder> <seconds> [--smooth] [--save=folder] [--size=1920x1080] [--fps=60] [--self-play ...]
+Live Linux recording includes loading and hitches. Needs gamescope, PipeWire, pactl, GStreamer with nvh264enc, ffmpeg and ffprobe.
+Use --self-play --self-play-keys=1 --self-play-eyes=1 to play from the title. The time limit includes menus.
+Read motion.txt before judging motion. Any 30 s play window under 50 new pictures/s marks the MKV unfit.
+Smooth uses the bot, counts seconds in play, and writes 60 fps Ogg video with sound. Loading times and hitches are not real.
+  node scripts/live-film.mjs artifacts/local/live 180 --save=stage1
+  node scripts/live-film.mjs artifacts/local/smooth 30 --smooth --save=boss4
+Omit --save in smooth mode for a fresh run. Save names come from agent-play reach. A folder path also works.`);
     return;
   }
-  if (process.platform !== "linux" || !(Number(seconds) > 0 && Number.isFinite(+seconds)))
+  const smooth = rest.includes("--smooth");
+  if (
+    (!smooth && process.platform !== "linux") ||
+    !(Number(seconds) > 0 && Number.isFinite(+seconds))
+  )
     throw new Error("Expected Linux and a positive duration");
   const opts = Object.fromEntries(
-    rest.filter((a) => /^--(size|fps)=/.test(a)).map((a) => a.slice(2).split("=")),
+    rest.filter((a) => /^--(size|fps|save)=/.test(a)).map((a) => a.slice(2).split("=")),
   );
-  const game = rest.filter((a) => !/^--(size|fps)=/.test(a));
+  const game = rest.filter((a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a));
+  if (game.includes("--save")) throw new Error("Use --save=folder");
   const fps = Number(opts.fps ?? 60);
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
   mkdirSync(out);
+  const size = opts.size ?? "1920x1080";
+  if (smooth || opts.save) {
+    if (!game.includes("--self-play")) game.push("--self-play");
+    for (const setting of ["keys=1", "eyes=1", "until=win"]) {
+      if (!game.some((arg) => arg.startsWith("--self-play-" + setting.split("=")[0] + "=")))
+        game.push("--self-play-" + setting);
+    }
+  }
+  if (opts.save) {
+    const src = existsSync(opts.save)
+      ? path.resolve(opts.save)
+      : path.join(local, "saves", opts.save);
+    if (!existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
+    cpSync(src, path.join(userDir(out), "self-play-film"), {
+      recursive: true,
+      filter: (file) => !lstatSync(file).isSymbolicLink(),
+    });
+    game.push("--self-play-save=film", "--self-play-continue=1");
+  }
+  if (smooth) {
+    if (fps !== 60) throw new Error("Smooth mode uses 60 fps");
+    const film = path.join(out, "play.ogv");
+    const warning =
+      "Smooth 60 fps. Loading times and hitches are not real. Judge them only in live mode.";
+    console.log(warning);
+    const child = launch(out, {
+      size,
+      engine: ["--write-movie", film, "--fixed-fps", "60"],
+      game: [...game, "--film-timeline=" + Math.ceil(seconds * 60)],
+    });
+    const stop = () => process.kill(-child.pid, "SIGTERM");
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    const [code] = await once(child, "exit");
+    if (code !== 0 || !existsSync(film))
+      throw new Error("Smooth capture failed. See " + out + "/play.log");
+    writeFileSync(path.join(out, "done.txt"), warning + "\n");
+    console.log(film);
+    return;
+  }
+  game.push("--film-timeline=0");
   const env = {
     ...process.env,
     XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid(),
@@ -109,9 +169,9 @@ async function record([folder, seconds, ...rest]) {
   const sink = await privateSink(env);
   const logPath = path.join(out, "play.log");
   const film = path.join(out, "play.mkv");
-  let recorder, finished, failed;
+  let recorder, finished, failed, started;
   try {
-    const child = launch(out, { size: opts.size ?? "1920x1080", game, fps, sink: sink.name });
+    const child = launch(out, { size, game, fps, sink: sink.name });
     sink.own(child.pid);
     child.on("error", (e) => {
       failed = e;
@@ -130,6 +190,7 @@ async function record([folder, seconds, ...rest]) {
     if (failed) throw failed;
     if (!node) throw new Error(reason || "Could not find the gamescope PipeWire node");
     const log = openSync(logPath, "a");
+    started = Date.now() / 1000;
     recorder = spawn("gst-launch-1.0", pipeline(node, sink.name, film, fps), {
       env,
       stdio: ["ignore", log, log],
@@ -171,7 +232,8 @@ async function record([folder, seconds, ...rest]) {
   }
   if (recorder.exitCode !== 0) throw new Error("Film did not finalize. See " + logPath);
   writeFileSync(path.join(out, "done.txt"), (reason || "time limit") + "\n");
-  console.log(film);
+  const { reportMotion } = await import("./lib/film-motion.mjs");
+  await reportMotion(film, logPath, started, fps);
 }
 record(process.argv.slice(2)).catch((error) => {
   console.error(error.message);

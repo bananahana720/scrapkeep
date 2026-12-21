@@ -357,6 +357,11 @@ func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
+		var timeline := AppShell.flag_value("--film-timeline=", "", true)
+		if timeline != "" and OS.has_feature("editor"):
+			var film = load("res://src/dev/film_timeline.gd").new()
+			film.play_frames = int(timeline)
+			add_child(film)
 		var inbox := AppShell.flag_value("--agent-play=", "", true)
 		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
 			var controls = load("res://src/dev/agent_play.gd").new()
