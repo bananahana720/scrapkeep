@@ -385,6 +385,7 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 	_refresh()
 	if progress >= duration:
 		phase = READY
+		_ring.visible = false
 		return true
 	return false
 
@@ -403,6 +404,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
+	_ring.visible = phase != READY
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint
@@ -414,7 +416,6 @@ func _refresh() -> void:
 		_core_material.albedo_color = tint
 		_core_material.emission = tint
 		_paint_state(tint)
-		_ring.visible = sealed
 		_ring_material.albedo_color = Color(tint, 0.35 + f * 0.6)
 	if f_changed:
 		_last_f = f

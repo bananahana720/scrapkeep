@@ -402,7 +402,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.96)
+	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.75)
+	_guide_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_guide_mat.distance_fade_min_distance = 4.5
+	_guide_mat.distance_fade_max_distance = 9.0
 	_chevron_mat = _make_guide_mat(Color(0.95, 0.76, 0.42), 0.0, 0.98)
 	_chevron_mat.vertex_color_use_as_albedo = true
 	_chevron_mat.emission_enabled = false
@@ -411,7 +414,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
 	_chevron_mesh = _make_chevron_bead_mesh(0.56, 1.32)
-	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.35, 20)
+	_ring_beacon_mesh = _make_flat_ring_mesh(2.77, 2.96, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
