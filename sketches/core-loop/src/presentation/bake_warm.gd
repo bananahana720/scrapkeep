@@ -254,8 +254,6 @@ static func hook(ctx_ref) -> void:
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
-		if not _firsts_done:
-			node._first_queue = firsts()
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
@@ -907,6 +905,9 @@ static func _world_materials(world: int) -> Array:
 func _prefetch_paths() -> void:
 	if _loading.size() >= PREFETCH_AHEAD:
 		return
+	for item in _queue:
+		if item is String and _request_threaded(item):
+			return
 	for step in _extra_queue:
 		if step.kind in ["glb", "glb_hold"] and _request_threaded(step.path):
 			return
@@ -1009,12 +1010,15 @@ func _process(_delta: float) -> void:
 	if live and (BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
 		return
 
-	# Stage entry shares the idle budget. Each visible holder can schedule
-	# many driver pipelines, even when constructing it took only microseconds.
+	# CPU work can share a slice. Limit draws separately because creating
+	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
-	if not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
+	var batch: bool = live and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy()))
+	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
+			if _queue[0] is String and _loading.has(_queue[0]):
+				break
 			var item = _queue.pop_front()
 			warm(item)
 			if item is Script and kind_of(item) in _to_stand:
@@ -1025,18 +1029,20 @@ func _process(_delta: float) -> void:
 					ctx.spawner.cache_enemy_dressing(kind_of(item), holder.get_child(0))
 		elif not _first_queue.is_empty():
 			if _first_queue[0] == "hero_chunks" and _loading.has(HeroAssets.CHUNKS_PATH):
-				return
+				break
 			holder = first_view(_first_queue.pop_front(), self)
 			_firsts_done = _first_queue.is_empty()
 		else:
 			var step: Dictionary = _extra_queue[0]
 			if _loading.has(String(step.get("path", ""))):
-				return
+				break
 			holder = _step_extra(_extra_queue.pop_front())
 			if holder != null:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())
+		if not batch or _shown.size() >= PREFETCH_AHEAD or Time.get_ticks_usec() - step_t0 >= 2000:
+			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
 	if is_warmed():
