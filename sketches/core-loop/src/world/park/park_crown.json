@@ -1843,7 +1843,7 @@
     -236,
     -98
    ],
-   "y": 60.5,
+   "y": 49.1,
    "size": [
     200,
     6,
@@ -8156,7 +8156,26 @@
     6,
     1.4
    ],
-   "turn": 90.0
+   "turn": 90.0,
+   "cache": {
+    "at": [
+     89,
+     -163
+    ],
+    "face": [
+     -0.89,
+     0.45
+    ]
+   },
+   "codex": {
+    "id": "crown_meander_wall_cache",
+    "title": "Meander locker",
+    "category": "world",
+    "name": "Meander locker",
+    "hint": "A cracked wind-break wall at the meander bend.",
+    "clue": "Roll fast through the cracked wall at the meander bend",
+    "text": "Crown riggers sealed spare tackle behind the meander bend wall before the storms hit."
+   }
   },
   {
    "id": "needle_barge",
@@ -8165,12 +8184,12 @@
    "recipe": "barge",
    "a": [
     -210,
-    120,
+    20.5,
     140
    ],
    "b": [
     -130,
-    120,
+    20.5,
     220
    ],
    "size": [

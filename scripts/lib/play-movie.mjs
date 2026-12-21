@@ -3,8 +3,7 @@ import { unlinkSync, openSync, readSync, closeSync, fstatSync, writeFileSync } f
 import path from "node:path";
 import { fps } from "./play-input.mjs";
 
-// Godot's open AVI has no index yet. Each frame is one JPEG and one PCM chunk.
-// Keep the last audio offset: stdio may still hold the tail of that packet.
+// quirk: Godot's open AVI has no index yet, and stdio may still hold the tail of the last audio packet, so its offset is kept.
 export function frames(out, cursor = {}) {
   const fd = openSync(path.join(out, "play.avi"), "r");
   try {

@@ -224,5 +224,21 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
     },
   );
   assert.equal(missingBins.ok, false);
-  assert.deepEqual(missingBins.ranLabels, ["oxfmt/oxlint(missing)", "sketch:lint"]);
+  assert.deepEqual(missingBins.ranLabels, [
+    "oxfmt/oxlint(missing)",
+    "check:node-arch",
+    "sketch:lint",
+  ]);
+
+  const scriptsOnly = executeHookPlan(
+    { jsFiles: ["scripts/a.mjs"], hasSketch: false, hasDocsOrPkg: false },
+    {
+      cwd: "/repo",
+      exists: () => true,
+      ensureModules: () => ({ ok: true }),
+      spawn: (cmd, args) => ({ status: /check-node-arch/.test(args[0]) ? 1 : 0 }),
+    },
+  );
+  assert.equal(scriptsOnly.ok, false);
+  assert.deepEqual(scriptsOnly.ranLabels, ["oxfmt(1)", "oxlint(1)", "check:node-arch"]);
 });
