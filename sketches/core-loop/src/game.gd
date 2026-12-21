@@ -355,6 +355,11 @@ func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
+		var inbox := AppShell.flag_value("--agent-play=", "", true)
+		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
+			var controls = load("res://src/dev/agent_play.gd").new()
+			controls.inbox = inbox
+			add_child(controls)
 	else:
 		prepare()
 
