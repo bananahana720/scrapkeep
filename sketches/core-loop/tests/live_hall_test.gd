@@ -1,0 +1,148 @@
+extends SceneTree
+
+# The Dam's powerhouse hall on the real park, driven with real inputs only (tools/support/hall_drive.gd):
+#  - lanes: from three lanes at four speeds, a hands-off ball at cruise speed or better leaves the wide wall no slower
+#    than it came in, and the table is printed;
+#  - hands: on both walls the same entry with different hands gives different exits, and the narrow wall pays the driver
+#    who steers to stay on its strip;
+#  - contact: with its surface standing still the same wall gives no speed, so the carry comes from touching it;
+#  - boiler: only a ball at 27 m/s or more bursts it, and the burst throws the ball out over the tailrace;
+#  - glass: a ball rolling onto the skylight drops through it;
+#  - jet: it hurts a slow ball once per blast and never a fast one.
+# Planted: a band out of order, an unknown wall and a boiler with no piece must each fail the park schema.
+
+const HallDrive := preload("res://tools/support/hall_drive.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const ReliefJet := preload("res://src/world/park/relief_jet.gd")
+const T := preload("res://tests/support/t.gd")
+
+const PARK := "res://src/world/park/park_dam.json"
+const LANES := [131.0, 133.5, 136.0]
+const LANE_SLACK := 1.0
+const SPEEDS := [32.0, 36.0, 40.0, 46.0]
+
+var _t := T.new("live_hall_test")
+var _drive := HallDrive.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_schema()
+	_jet()
+	await _drive.boot(self)
+	await _lanes()
+	await _hands()
+	await _contact()
+	await _boiler()
+	await _glass()
+	HallDrive.StageLocks.active = true
+	quit(_t.verdict())
+
+
+func _schema() -> void:
+	var park: Dictionary = ParkSchema.read_file(PARK).data
+	_t.check("the hall row passes the park schema", _hall_errors(park).is_empty(), str(_hall_errors(park)))
+	var planted: Dictionary = park.duplicate(true)
+	planted.hall_rows[0].live_wall = "none_such"
+	_t.check("planted: an unknown live wall fails", not _hall_errors(planted).is_empty())
+	planted = park.duplicate(true)
+	(planted.hall_rows[0].live_walls.wide.bands as Array).reverse()
+	_t.check("planted: bands out of order fail", not _hall_errors(planted).is_empty())
+	planted = park.duplicate(true)
+	planted.hall_rows[0].boiler.piece = "none_such"
+	_t.check("planted: a boiler with no breakable piece fails", not _hall_errors(planted).is_empty())
+
+
+static func _hall_errors(park: Dictionary) -> Array:
+	return ParkSchema.validate(park).filter(func(e: Dictionary) -> bool: return e.id == park.hall_rows[0].id)
+
+
+class Purse extends RefCounted:
+	var stage := 1
+	var lost := 0
+
+	func lose_scrap(amount: int, _at: Vector3, _cause: String) -> int:
+		lost += amount
+		return amount
+
+
+func _jet() -> void:
+	var ticks := float(Engine.physics_ticks_per_second)
+	var row: Dictionary = (ParkSchema.read_file(PARK).data as Dictionary).hall_rows[0].jet
+	for case in [[float(row.harmless_mps) - 1.0, 2], [float(row.harmless_mps), 0]]:
+		var jet := ReliefJet.new()
+		root.add_child(jet)
+		jet.build(row)
+		var purse := Purse.new()
+		var at := jet.box.get_center()
+		var warned := 0.0
+		for i in int(float(row.every_s) * 2.0 * ticks):
+			jet.step(1.0 / ticks, at, Vector3(0.0, 0.0, case[0]), purse)
+			if jet.phase() == ReliefJet.WARN and purse.lost == 0:
+				warned += 1.0 / ticks
+		_t.eq("a ball at %d m/s in the jet for two beats is hurt %d times" % [case[0], case[1]], purse.lost, int(row.damage) * int(case[1]))
+		_t.check("the whistle comes first, for its full length", warned >= float(row.warn_s) - 0.05, "%.2f s" % warned)
+		jet.free()
+
+
+func _lanes() -> void:
+	for x: float in LANES:
+		for v: float in SPEEDS:
+			var r := await _door("wide", x, v, "forward")
+			_t.check("wide wall, lane x %.1f at %d m/s, hands off: leaves the hall no slower than it came in" % [x, v],
+				r.mouth >= r["in"] - LANE_SLACK, _line(r))
+
+
+func _hands() -> void:
+	var wide := {}
+	for hands in ["forward", "late climb", "brake"]:
+		wide[hands] = await _door("wide", 134.0, 40.0, hands)
+		_t.check("wide wall, hands %s: drive finished" % hands, wide[hands]["in"] > 30.0, _line(wide[hands]))
+	_t.check("riding higher on the wide wall leaves it faster", wide["late climb"].mouth >= wide.forward.mouth + 5.0)
+	_t.check("the brake works on the wall", wide.brake.mouth < wide.forward.mouth - 15.0)
+	var loose := await _door("narrow", 134.0, 40.0, "forward")
+	var steered := await _door("narrow", 134.0, 40.0, "follow")
+	_t.check("steering to stay on the narrow strip pays 10 m/s or more", steered.mouth >= loose.mouth + 10.0,
+		"%s | %s" % [_line(loose), _line(steered)])
+
+
+func _contact() -> void:
+	var moving := await _door("wide", 134.0, 40.0, "late climb")
+	await _drive.fresh(self, "wide")
+	for body in _drive.hall.wall().find_children("*", "StaticBody3D", true, false):
+		body.constant_linear_velocity = Vector3.ZERO
+		body.constant_angular_velocity = Vector3.ZERO
+	var still := await _drive.from_door(self, 134.0, 40.0, "late climb", {"stop_x": 55.0, "limit_s": 5.0})
+	_t.check("the same wall standing still adds no speed", still.top_mps <= still["in"] + 2.0 and moving.mouth > still.mouth + 10.0,
+		"%s | %s" % [_line(moving), _line(still)])
+
+
+func _boiler() -> void:
+	var slow := await _door("wide", 105.0, 24.0, "forward")
+	_t.check("a ball at 24 m/s bounces off the boiler", not _broke("hall_boiler"), _line(slow))
+	for v: float in [34.0, 40.0, 46.0]:
+		var r := await _door("wide", 105.0, v, "forward")
+		_t.check("a ball at %d m/s bursts it and flies out over the tailrace at 40 m/s or more" % v,
+			_broke("hall_boiler") and r.way_out >= 40.0 and r.way_out_m >= 15.0, _line(r))
+
+
+func _glass() -> void:
+	await _drive.fresh(self, "wide")
+	var r := await _drive.from_roof(self, 131.0, 21.0, "forward", {"limit_s": 3.0})
+	_t.check("a ball rolling onto the skylight drops through onto the wheel", _broke("hall_glass_10") and r.turn > 0.0, _line(r))
+
+
+func _door(wall: String, x: float, v: float, hands: String) -> Dictionary:
+	await _drive.fresh(self, wall)
+	return await _drive.from_door(self, x, v, hands, {"stop_x": 55.0, "limit_s": 5.0})
+
+
+func _broke(id: String) -> bool:
+	return _drive.game.ctx.destructibles.state_of(id) == "shattered"
+
+
+static func _line(r: Dictionary) -> String:
+	return "in %.0f turn %.0f mouth %.0f at %.1f m, x60 %.0f, centre %.0f, %.1f s" % [r["in"], r.turn, r.mouth, r.mouth_m, r.way_out, r.centre, r.seconds]

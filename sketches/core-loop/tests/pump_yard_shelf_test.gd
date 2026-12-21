@@ -11,8 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # (z 485..545), so a ball sliding along the wall's foot never meets a rise: x 142..152 from z 493 to 533, with a strip
 # x 142..146 at each end (z 483..493 and 533..543) beside a ramp on the east part (x 147..153, rising south from
 # z 481 and falling south to z 545). A 12 m ramp rises onto the north strip from z 471, north of the wall, wide from
-# the powerhouse stair (x 129) so a ball rolling east past the powerhouse's north face meets no side, with a 2 m lip
-# along that face's foot; an 8 m ramp falls off the south strip to z 551, carried 2 m west under the wall's
+# the powerhouse stair (x 129), with a 2 m lip along the north face's foot; the wing beside the hall's door (x 138..142,
+# z 465..485) stands across it, so east-going lanes start east of the wing; an 8 m ramp falls off the south strip to z 551, carried 2 m west under the wall's
 # south-east corner. Its east side is one 2 m step down (foot x 154); the narrow strips leave a ball coming at the
 # wall from the north-east or south-east an east-facing step to climb, which turns it along the
 # wall rather than square into it. It must never snag, turn back, stop or feed into a wall a ball the base yard lets
@@ -39,7 +39,7 @@ const T := preload("res://tests/support/t.gd")
 #    ramps), and the 1.0 x diagonal into the wall's south-east corner does not snag on it;
 #  - two balls heading south-south-east past the powerhouse's north face at 1.0 and 1.2 x do not snag (round 1
 #    turned them into the face).
-# Planted: a ball pushed south at x 140 into the powerhouse's north face, a face square to its path, must read as a
+# Planted: a ball pushed west at z 515 into the powerhouse's east wall, a face square to its path, must read as a
 # snag, so the detector is shown to catch one before its passes are trusted.
 
 const SNAG_S := 0.2
@@ -56,6 +56,11 @@ const END_X := 150.0
 # 4 m of it.
 const WALL_X := 145.0
 const WALL_Z := Vector2(484.0, 546.0)
+# A crossing entered here starts at x 144, clear of the hall's east wall and of the wing beside its door.
+const CLEAR_X := 150.0
+# The hall's flat roof, on the strip between its glass (x 124..136) and its east edge.
+const ROOF_X := 138.0
+const ROOF_Y := 20.0
 
 var _t := T.new("pump_yard_shelf_test")
 var _game
@@ -84,8 +89,8 @@ func _run() -> void:
 	seed(1)
 	StageLocks.active = false
 	await _boot()
-	var planted: Dictionary = await _roll(Vector2(140.0, 460.0), _dir(90.0), 1.0, 40.0)
-	_t.check("planted: a ball pushed into the powerhouse's north face reads as a snag", planted["snag"] != "", str(planted))
+	var planted: Dictionary = await _roll(Vector2(158.0, 515.0), _dir(180.0), 1.0, 40.0)
+	_t.check("planted: a ball pushed square into the powerhouse's east wall reads as a snag", planted["snag"] != "", str(planted))
 	for k in [1.0, 1.5]:
 		var south: Dictionary = await _roll(Vector2(RIDE_X, 462.0), _dir(90.0), k, 94.0, true)
 		_t.check("ride south along x %d at %.2f x: no snag, rides the top, rolls off onto the floor at z 556" % [RIDE_X, k],
@@ -95,7 +100,7 @@ func _run() -> void:
 		north["snag"] == "" and north["back"] == "" and north["passed"] and north["top_share"] >= 0.9, str(north))
 	for z in [490.0, 502.0, 515.0, 528.0, 541.0]:
 		for k in KS:
-			_lane("roof edge east at z %d" % z, await _roll(Vector2(134.0, z), _dir(0.0), k, 28.0), k, false)
+			_lane("roof edge east at z %d" % z, await _roll(Vector2(ROOF_X, z), _dir(0.0), k, 24.0, false, 0.0, ROOF_Y), k, false)
 	var c := FOOT.get_center()
 	# [heading off square, speeds]: the east side takes both hands; the ends take one each, mirrored.
 	for lane in [[0.0, [0.75, 1.5]], [30.0, [1.0]], [-30.0, [1.0]], [60.0, [0.75, 1.0]], [-60.0, [0.75, 1.0]]]:
@@ -117,8 +122,8 @@ func _run() -> void:
 		_lane("north-east corner diagonal", await _cross(Vector2(FOOT.end.x, WALL_Z.x - 1.0), _dir(135.0), k), k, true)
 		_lane("south-east corner diagonal", await _cross(Vector2(FOOT.end.x, FOOT.end.y), _dir(225.0), k), k, true)
 	for k in [0.75, 1.0]:
-		_lane("along the north ramp eastward, z 477", await _cross(Vector2(FOOT.position.x, 477.0), _dir(0.0), k, 24.0), k, false)
-		_lane("along the south ramp eastward, z 548", await _cross(Vector2(FOOT.position.x, 548.0), _dir(0.0), k, 24.0), k, false)
+		_lane("along the north ramp eastward, z 477", await _cross(Vector2(CLEAR_X, 477.0), _dir(0.0), k, 18.0), k, false)
+		_lane("along the south ramp eastward, z 548", await _cross(Vector2(CLEAR_X, 548.0), _dir(0.0), k, 18.0), k, false)
 	for x in [FOOT.end.x - 2.0, FOOT.end.x + 2.0]:
 		_lane("along the east side southward, x %d" % x, await _cross(Vector2(x, FOOT.position.y), _dir(90.0), 1.0, 40.0), 1.0, false)
 		_lane("along the east side northward, x %d" % x, await _cross(Vector2(x, FOOT.end.y), _dir(270.0), 1.0, 40.0), 1.0, false)
@@ -174,17 +179,20 @@ func _cross(entry: Vector2, dir: Vector2, k: float, run_m := 0.0) -> Dictionary:
 # A ball pushed along `dir` from `at` at k x cruise until its reach along `dir` passes `run_m` (or, with run_m < 0, it
 # comes within 4 m of the powerhouse wall, after which it rolls 0.4 s more so its wall hit is read apart as wall_snag),
 # it turns back, it comes to rest, it leaves the shelf's surroundings (10 m round the foot) after being in them, or
-# time runs out (after `limit_s` when given). Returns the snag ("" or where), the turn-back, the wall snag, whether
+# time runs out (after `limit_s` when given). `floor_y` starts it on a floor that stands over the ground. Returns the snag ("" or where), the turn-back, the wall snag, whether
 # the far side was reached, the run, the slowest flat speed over cruise, the worst 0.2 s drop, the time and, with
 # `top`, the share of samples over TOP_Z that stand TOP_Y or more up.
-func _roll(at: Vector2, dir: Vector2, k: float, run_m: float, top := false, limit_s := 0.0) -> Dictionary:
+func _roll(at: Vector2, dir: Vector2, k: float, run_m: float, top := false, limit_s := 0.0, floor_y := NAN) -> Dictionary:
 	var cruise: float = _game.player.tuning.tier_cruise()
+	var from: Vector3 = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+	if not is_nan(floor_y):
+		from.y = floor_y + 1.0
 	# Held still at the start for 0.2 s, so a wall grip or carve left by the lane before has ended.
 	for i in 18:
 		_game.player.set_velocity_now(Vector3.ZERO, "probe")
-		_game.player.body().global_position = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+		_game.player.body().global_position = from
 		await physics_frame
-	_game.player.body().global_position = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+	_game.player.body().global_position = from
 	_game.player.set_velocity_now(Vector3(dir.x, 0.0, dir.y) * cruise * k, "probe")
 	var tick_s := 1.0 / float(Engine.physics_ticks_per_second)
 	var span := maxi(1, roundi(SNAG_S / tick_s))

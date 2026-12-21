@@ -34,6 +34,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
+const LiveHall := preload("res://src/world/park/live_hall.gd")
 const WARDEN_FIGHT := "warden"
 
 
@@ -52,6 +53,7 @@ var flood
 var director
 var events
 var event_families := {}
+var live_halls: Array[LiveHall] = []
 var _park_warden_staggered := false
 var _park_warden_chunks := 4
 var _warden_phase := 0
@@ -314,6 +316,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_live_halls(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -374,6 +377,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
 	_release_destructibles()
+	_release_live_halls()
 	_release_neutral_works()
 	HazardHits.clear_baited_kill_handler()
 	if events != null:
@@ -431,6 +435,53 @@ func _release_destructibles(immediate := false) -> void:
 			pieces.queue_free()
 
 
+# Puts every breakable part and live hall of this park back as it was built, for a fresh try at them.
+func rebuild_breakables() -> void:
+	_host_destructibles(terrain.map())
+	_host_live_halls(terrain.map())
+
+
+func _host_live_halls(map) -> void:
+	_release_live_halls()
+	if not "park" in map:
+		return
+	for row: Dictionary in map.park.get("hall_rows", []):
+		var hall := LiveHall.new()
+		ctx.root.add_child(hall)
+		hall.build(row, not ParkTerrain.draw_regions)
+		hall.jet().turned.connect(_on_jet_turned)
+		hall.burst.connect(_on_hall_burst)
+		live_halls.append(hall)
+	if not live_halls.is_empty() and is_instance_valid(ctx.destructibles):
+		ctx.destructibles.piece_shattered.connect(_on_hall_piece_shattered)
+
+
+func _release_live_halls() -> void:
+	for hall in live_halls:
+		if is_instance_valid(hall):
+			hall.queue_free()
+	live_halls.clear()
+
+
+func _on_hall_piece_shattered(_bounds: AABB) -> void:
+	for hall in live_halls:
+		hall.on_piece_shattered(ctx.destructibles.last_shattered_id())
+
+
+func _on_jet_turned(phase: String, at: Vector3) -> void:
+	if phase != LiveHall.ReliefJet.IDLE:
+		_play_at("steam_whistle_rise" if phase == LiveHall.ReliefJet.WARN else "reactor_vent_sine_plume", at)
+
+
+func _on_hall_burst(at: Vector3) -> void:
+	_play_at("boiler_burst", at)
+
+
+func _play_at(sound: String, at: Vector3) -> void:
+	if ctx.root.get("presentation") != null:
+		ctx.root.presentation.audio.play_at(sound, at)
+
+
 func _host_neutral_works(stage: int, map) -> void:
 	_release_neutral_works()
 	var works := NeutralWorks.new()
@@ -472,6 +523,7 @@ func _release_neutral_works(immediate := false) -> void:
 
 
 func _exit_tree() -> void:
+	_release_live_halls()
 	_release_destructibles(true)
 	_release_neutral_works(true)
 	StageReaper.flush(self)
@@ -601,6 +653,8 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(ball, velocity, ctx.run.heft_class(), delta)
+	for hall in live_halls:
+		hall.step(delta, ball, velocity, ctx.run)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)

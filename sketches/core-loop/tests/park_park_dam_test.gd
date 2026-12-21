@@ -70,7 +70,7 @@ const DRESSED := {
 	"dome_7": "scatter", "dome_8": "scatter", "dome_9": "scatter", "dome_10": "scatter",
 	"dome_12": "scatter", "dome_13": "scatter", "dome_14": "scatter", "dome_16": "scatter",
 	"dome_17": "scatter", "dome_20": "scatter", "dome_21": "scatter", "dome_22": "scatter", "dome_23": "scatter",
-	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
+	"toe_apron": "scatter", "dam_face_quarter": "scatter",
 	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"west_wash": "half_pipe_concrete", "upper_slot": "slot_canyon_flow", "corkscrew_slot": "slot_canyon_flow",
 	"shelf_lip": "dam_shelf_lip", "wash_fin_west": "dam_wash_fin_west", "slot_fin_west": "dam_slot_fin_west",
@@ -88,7 +88,7 @@ const DRESSED := {
 	"tailwater_window": "tailwater_window",
 	"canal_lips": "dam_canal_lips", "east_abutment": "dam_east_abutment",
 	"eye_fall_spire_west": "dam_eye_fall_spire_west", "eye_fall_spire_east": "dam_eye_fall_spire_east",
-	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
+	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "",
 	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail"}
 
 var t := T.new("park_park_dam_test")

@@ -1,0 +1,138 @@
+extends Node3D
+
+# A building the ball drives through at speed (park file `hall_rows`): a grey shell, one live wall chosen by name from
+# the row's `live_walls`, a turbine on its shaft, a relief jet, and a boiler that throws the ball when it bursts. The
+# breakable parts are ordinary `destructible_rows`; the hall only listens for its boiler among them.
+
+const LiveWall := preload("res://src/world/park/live_wall.gd")
+const ReliefJet := preload("res://src/world/park/relief_jet.gd")
+const View := preload("res://src/world/park/live_hall_view.gd")
+
+signal burst(at: Vector3)
+
+var _row := {}
+var _wall: LiveWall
+var _wall_id := ""
+var _jet: ReliefJet
+var _plate: AnimatableBody3D
+var _plate_t := 0.0
+var _burst := false
+var _ball_mps := 0.0
+var _view: View
+
+
+func build(row: Dictionary, no_visuals := false) -> void:
+	_row = row
+	name = "Hall_" + String(row.id)
+	for part: Dictionary in row.shell:
+		_solid(_vec(part.at), _vec(part.size))
+	var turbine: Dictionary = row.turbine
+	_drum(turbine, float(turbine.across_m), float(turbine.height_m), float(turbine.floor_m))
+	_drum(turbine, float(turbine.shaft_m), float(turbine.shaft_height_m), 0.0)
+	_jet = ReliefJet.new()
+	add_child(_jet)
+	_jet.build(row.jet)
+	if not no_visuals:
+		_view = View.new()
+		add_child(_view)
+		_view.build(row, _jet)
+	use_wall(String(row.live_wall))
+
+
+func wall() -> LiveWall:
+	return _wall
+
+
+func wall_id() -> String:
+	return _wall_id
+
+
+func jet() -> ReliefJet:
+	return _jet
+
+
+func use_wall(id: String) -> void:
+	if id == _wall_id or not (_row.live_walls as Dictionary).has(id):
+		return
+	_wall_id = id
+	if _wall != null:
+		remove_child(_wall)
+		_wall.queue_free()
+	_wall = LiveWall.new()
+	add_child(_wall)
+	_wall.build(_row.live_walls[id])
+	if _view != null:
+		_view.show_wall(_wall)
+
+
+func step(delta: float, ball: Vector3, velocity: Vector3, run) -> void:
+	_ball_mps = velocity.length()
+	_jet.step(delta, ball, velocity, run)
+	_step_plate(delta)
+
+
+func on_piece_shattered(id: String) -> void:
+	if id != String(_row.boiler.piece) or _burst:
+		return
+	_burst = true
+	var plate: Dictionary = _row.boiler.plate
+	_plate = AnimatableBody3D.new()
+	_plate.sync_to_physics = false
+	_plate.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = _vec(plate.size)
+	shape.shape = box
+	_plate.add_child(shape)
+	add_child(_plate)
+	_plate.transform = Transform3D(_plate_basis(), _vec(plate.at))
+	# A rammed boiler goes off once the ball is well inside it, however fast it came.
+	_plate_t = -float(plate.fuse_m) / maxf(_ball_mps, float(plate.fuse_m))
+	if _view != null:
+		_view.show_plate(_plate, box.size)
+	burst.emit(_vec(plate.at))
+
+
+# The shell plate the boiler throws. Its flat face leads, so a ball it catches leaves the way the face points.
+func _step_plate(delta: float) -> void:
+	if not is_instance_valid(_plate):
+		return
+	var plate: Dictionary = _row.boiler.plate
+	_plate_t += delta
+	var flown := clampf(_plate_t, 0.0, float(plate.stroke_s))
+	_plate.position = _vec(plate.at) + _plate_basis().y * float(plate.speed_mps) * flown
+	if _plate_t > float(plate.stroke_s) + float(plate.rest_s):
+		_plate.queue_free()
+
+
+func _plate_basis() -> Basis:
+	var plate: Dictionary = _row.boiler.plate
+	return Basis.from_euler(Vector3(deg_to_rad(float(plate.pitch_deg)), 0.0, deg_to_rad(float(plate.roll_deg))))
+
+
+func _solid(at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+	body.position = at
+
+
+func _drum(turbine: Dictionary, across: float, height: float, floor_m: float) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var drum := CylinderShape3D.new()
+	drum.radius = across * 0.5
+	drum.height = height
+	shape.shape = drum
+	body.add_child(shape)
+	body.constant_angular_velocity = Vector3(0.0, -float(turbine.spin_rad_s), 0.0)
+	add_child(body)
+	body.position = Vector3(float(turbine.at[0]), floor_m + height * 0.5, float(turbine.at[1]))
+
+
+static func _vec(v: Array) -> Vector3:
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))

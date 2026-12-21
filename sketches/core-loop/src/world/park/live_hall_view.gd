@@ -1,0 +1,147 @@
+extends Node3D
+
+# Grey shapes at true size for a live hall, until its models are in. Three colours carry the meaning, each with its own
+# mark: what breaks is orange with a cross (the destructible rows' own tint), what moves is teal with arrows that travel
+# the way it carries you, and the way out is yellow with a chevron.
+
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
+const SHELL := Color("8b8f8e")
+const STILL := Color("6d7170")
+const MOVES := Color("35b8a6")
+const WAY_OUT := Color("f2cf3a")
+const STEAM := Color("eef2ee")
+const WARN_STEAM := Color("ff5a3c")
+
+const BELT := """shader_type spatial;
+render_mode cull_disabled, diffuse_lambert;
+uniform vec3 body : source_color;
+uniform vec3 mark : source_color;
+uniform float speed = 0.0;
+uniform float run = 1.0;
+void fragment() {
+	// UV is metres along the wall and metres up it.
+	float lean = abs(fract(UV.y / 3.0) - 0.5) * 3.0;
+	float along = fract((UV.x - TIME * speed * run + lean) / 8.0);
+	float arrow = speed > 0.0 ? step(along, 0.28) : 0.0;
+	ALBEDO = mix(body, mark, arrow);
+	EMISSION = ALBEDO * (speed > 0.0 ? 0.35 : 0.0);
+	ROUGHNESS = 0.85;
+}"""
+
+var _row := {}
+var _jet
+var _steam: MeshInstance3D
+var _runner: Node3D
+var _belts: Array[Node3D] = []
+var _belt_shader: Shader
+
+
+func build(row: Dictionary, jet) -> void:
+	_row = row
+	_jet = jet
+	for part: Dictionary in row.shell:
+		_box(self, _vec(part.at), _vec(part.size), WAY_OUT if part.get("way_out", false) else SHELL)
+	var turbine: Dictionary = row.turbine
+	_runner = Node3D.new()
+	add_child(_runner)
+	_runner.position = Vector3(float(turbine.at[0]), 0.0, float(turbine.at[1]))
+	_drum(float(turbine.shaft_m), float(turbine.shaft_height_m), 0.0, STILL)
+	var across := float(turbine.across_m)
+	var tall := float(turbine.height_m)
+	var low := float(turbine.floor_m)
+	_drum(across * 0.62, tall, low, STILL)
+	for k in int(turbine.blades):
+		var hub := Node3D.new()
+		_runner.add_child(hub)
+		hub.rotation.y = TAU * float(k) / float(turbine.blades)
+		_box(hub, Vector3(across * 0.4, low + tall * 0.5, 0.0), Vector3(across * 0.2, tall, 0.5), MOVES)
+	_steam = _box(self, jet.box.get_center(), jet.box.size, STEAM)
+	_steam.visible = false
+
+
+func show_wall(wall) -> void:
+	for belt in _belts:
+		belt.queue_free()
+	_belts.clear()
+	if _belt_shader == null:
+		_belt_shader = Shader.new()
+		_belt_shader.code = BELT
+	for strip: Dictionary in wall.strips():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		var faces: PackedVector3Array = strip.faces
+		var normals := PackedVector3Array()
+		for i in range(0, faces.size(), 3):
+			var n := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+			normals.append_array([n, n, n])
+		arrays[Mesh.ARRAY_VERTEX] = faces
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = strip.uvs
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var speed := float(strip.speed_mps)
+		var mat := ShaderMaterial.new()
+		mat.shader = _belt_shader
+		mat.set_shader_parameter("body", STILL if speed <= 0.0 else MOVES.darkened(0.55 - speed * 0.012))
+		mat.set_shader_parameter("mark", MOVES.lightened(0.35))
+		mat.set_shader_parameter("speed", speed)
+		mat.set_shader_parameter("run", 0.0 if MotionPrefs.reduced_motion else 1.0)
+		var view := MeshInstance3D.new()
+		view.mesh = mesh
+		view.material_override = mat
+		add_child(view)
+		_belts.append(view)
+
+
+func show_plate(plate: Node3D, size: Vector3) -> void:
+	_box(plate, Vector3.ZERO, size, MOVES)
+
+
+func _process(delta: float) -> void:
+	if not MotionPrefs.reduced_motion:
+		_runner.rotation.y -= float(_row.turbine.spin_rad_s) * delta
+	var phase: String = _jet.phase()
+	_steam.visible = phase != _jet.IDLE
+	if not _steam.visible:
+		return
+	# The whistle fills a thin red line across the lane; the blast is the whole white box.
+	var warn: bool = phase == _jet.WARN
+	var filled: float = maxf(_jet.pressure(), 0.05)
+	_steam.scale = Vector3(filled, 0.06, 0.25) if warn else Vector3.ONE
+	var at: Vector3 = _jet.box.get_center()
+	_steam.position = Vector3(at.x, at.y * (0.08 if warn else 1.0), at.z)
+	var mat: StandardMaterial3D = _steam.material_override
+	mat.albedo_color = WARN_STEAM if warn else Color(STEAM, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if warn else BaseMaterial3D.TRANSPARENCY_ALPHA
+
+
+func _drum(across: float, height: float, floor_m: float, tint: Color) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = across * 0.5
+	mesh.bottom_radius = across * 0.5
+	mesh.height = height
+	_part(_runner, mesh, Vector3(0.0, floor_m + height * 0.5, 0.0), tint)
+
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _part(parent, mesh, at, tint)
+
+
+func _part(parent: Node3D, mesh: Mesh, at: Vector3, tint: Color) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.9
+	view.material_override = mat
+	parent.add_child(view)
+	view.position = at
+	return view
+
+
+static func _vec(v: Array) -> Vector3:
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))
