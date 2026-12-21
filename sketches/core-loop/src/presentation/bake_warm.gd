@@ -252,6 +252,8 @@ static func hook(ctx_ref) -> void:
 	node.ctx = ctx_ref
 	ctx_ref.root.add_child(node)
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
+	if not AppShell.headless() and not SimClock.ticks:
+		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
 

@@ -1712,6 +1712,14 @@ class Painter:
 			elif shown and _batch_hidden:
 				_restore_all_batched()
 
+	static func prepare_lane(host: Node) -> void:
+		if not batching_enabled or not host.is_inside_tree():
+			return
+		var pool = _ensure_pool(host.get_tree())
+		for priority in [LINE_UNDER_PRIORITY, LINE_PRIORITY]:
+			pool.warm_lane(host, "", priority, soft_on(), _batch_cfg(""))
+		pool.warm_lane(host, "fence", LINE_PRIORITY, soft_on(), _batch_cfg("fence"))
+
 	static func _batch_cfg(layer: String) -> Dictionary:
 		return {
 			"lens": Vector2(FENCE_CLEAR, FENCE_FULL) if layer == "fence" else Vector2(LENS_CLEAR, LENS_FULL),
