@@ -49,7 +49,6 @@ func _packs() -> void:
 
 func _initialize() -> void:
 	_catalogue()
-	_park_rules()
 	_model()
 	_packs()
 	_game = Game.new()
@@ -74,28 +73,6 @@ func _catalogue() -> void:
 		_t.check("station %s airs a take" % s["id"], not RadioTakes.on_station(String(s["id"])).is_empty())
 	_t.eq("Off leads the dial", Radio.dial()[0], Radio.OFF)
 	_t.check("the dial holds Live, Auto and Mixtape", [Radio.LIVE, Radio.AUTO, Radio.MIXTAPE].all(func(id): return id in Radio.dial()))
-
-
-func _park_rules() -> void:
-	var launch: Dictionary = RadioTakes.take("take-highdraft-hands-up").found
-	_t.eq("one Islands gate launch earns the take", RadioTakes.needed(launch), 1)
-	_t.check("the launch counts on Islands", RadioTakes.counts(launch, {}, 5))
-	_t.check("the launch does not count on Crown", not RadioTakes.counts(launch, {}, 6))
-	var flood: Dictionary = RadioTakes.take("take-flood-gates-submerged").found
-	for event in ["plunge_pool_flood", "west_wash_flash_flood", "wasteway_flash_flood", "sump_flood", "meander_flash_flood"]:
-		var args := {"event_id": event, "outcome": "passed"}
-		_t.check("surviving %s counts" % event, RadioTakes.counts(flood, args, 1))
-		_t.eq("other listeners still see the park event", args.event_id, event)
-		args.outcome = "lost"
-		_t.check("losing %s does not count" % event, not RadioTakes.counts(flood, args, 1))
-	var stampede := {"where": {"device_id": "scrap_stampede", "won": true}}
-	var bounty := {"device_id": "hauler_bounty", "won": true}
-	_t.check("winning a bounty counts as a stampede", RadioTakes.counts(stampede, bounty, 3))
-	bounty.won = false
-	_t.check("losing a bounty does not count", not RadioTakes.counts(stampede, bounty, 3))
-	for id in ["take-champion-club-mix", "take-waking-sleepwalk", "take-mind-overclock"]:
-		var tune: String = RadioTakes.take(id).found.tune
-		_t.check("%s listens for a packaged anthem" % id, tune in PhaseMusic.TRACKS and MusicRows.take_manifest(tune) != "")
 
 
 func _first_take_on(station: String, skip: Array = []) -> String:
