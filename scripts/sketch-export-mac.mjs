@@ -208,7 +208,8 @@ async function stems(stemsFrom, app) {
   const rejected = stemHashMismatches(path.join(stemRoot, STEM_HASHES), stemsFrom, named);
   if (rejected === null || rejected.length > 0)
     return { copied: false, line: `not copied: stems in ${stemsFrom} do not match ${STEM_HASHES}` };
-  const dest = path.join(app, "Contents/MacOS/music_ace");
+  // quirk: codesign treats loose stems in MacOS as unsigned executables. Keep the game's relative lookup.
+  const dest = path.join(app, "Contents/Resources/music_ace");
   await cp(stemsFrom, dest, {
     recursive: true,
     filter: (s) => !s.endsWith(".import") && !s.endsWith(".gdignore"),
@@ -219,7 +220,8 @@ async function stems(stemsFrom, app) {
     await cp(path.join(stemRoot, track, "manifest.json"), path.join(dest, track, "manifest.json"));
     count += Object.keys(manifests[track].clips).length * manifests[track].stems.length;
   }
-  return { copied: true, line: `${count} from ${stemsFrom} into Contents/MacOS/music_ace` };
+  await symlink("../Resources/music_ace", path.join(app, "Contents/MacOS/music_ace"));
+  return { copied: true, line: `${count} from ${stemsFrom} into Contents/Resources/music_ace` };
 }
 
 async function main() {
@@ -350,7 +352,7 @@ async function main() {
     app,
   ]);
   if (signed.status !== 0) fail("ad-hoc re-sign failed\n" + signed.stderr);
-  const verified = run("codesign", ["--verify", "--strict", app]);
+  const verified = run("codesign", ["--verify", "--deep", "--strict", app]);
   if (verified.status !== 0) fail("codesign --verify failed\n" + verified.stderr);
 
   const bootHome = path.join(outDir, "boot-home");
