@@ -1,5 +1,6 @@
 extends SceneTree
 
+const AimPose := preload("res://tools/support/aim_pose.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -92,8 +93,7 @@ static func prepare(game, class_index := 1) -> void:
 	game.player.reset_to(BALL)
 	game.player.body().global_position = BALL
 	game.player.active_body().freeze = true
-	game.camera.cam.get_parent().global_position = BALL
-	game.camera.cam.global_basis = Basis.IDENTITY
+	AimPose.point(game.camera, BALL, Vector3.FORWARD)
 	for group in ["enemy", "enemy_shot"]:
 		for node in game.get_tree().get_nodes_in_group(group):
 			node.remove_from_group(group)
