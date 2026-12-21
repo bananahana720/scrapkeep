@@ -9,6 +9,21 @@ const Meta := preload("res://src/core/meta_options.gd")
 const Story := preload("res://src/core/pilot_story.gd")
 const Offers := preload("res://src/combat/actives/active_offers.gd")
 
+const Intent := preload("res://src/movement/intent.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
+const RewardView := preload("res://src/ui/reward_view.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+
+class RecordingKeyboard:
+	extends Intent.Keyboard
+	var buttons := []
+
+	func consume_button(button: JoyButton) -> void:
+		buttons.append(button)
+		super.consume_button(button)
+
+
 var game
 var failures := 0
 
@@ -97,11 +112,13 @@ func _station() -> void:
 	game.player.reset_to(at, Vector3.RIGHT * 15.0)
 	station.step()
 	_check(stock == station.offers().map(func(row): return row.part_id), "same shelf")
-	var fuel: String = station.fuel()
+	await _controls(station)
+	station.select_offer(0)
 	var held: Array = run.parts.duplicate()
 	var wallet: int = run.cogs
 	var stale: int = station.revision
 	station.select_offer(1)
+	var fuel: String = station.fuel()
 	_check(not station.commit(stale) and not station.select_fuel("missing"), "stale selection")
 	run.cogs = 0
 	_check(not station.commit(station.revision) and run.parts == held, "unaffordable")
@@ -122,6 +139,75 @@ func _station() -> void:
 	_check(station.commit(rev) and not station.commit(rev), "exchange once")
 	_check(run.parts.count(fuel) == held.count(fuel) - 1 and target in run.parts and run.cogs == wallet - 20, "exact exchange")
 	_check(game.player.state.velocity == velocity and not paused, "momentum")
+
+
+func _pad(button: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _controls(station) -> void:
+	var ws = game.workshop()
+	ws.armed = true
+	var strip = ws.station_prompt
+	var reward := RewardView.new()
+	Glyphs.device = "pad"
+	for screen in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
+		strip.sync(station, ws.ACTIONS, screen)
+		var box: Rect2 = strip.get_rect()
+		var top := ScreenRegions.rect("top", screen)
+		var bottom := ScreenRegions.rect("bottom", screen)
+		_check(box.end.x == screen.x - 22 and not box.intersects(Rect2(reward.card_rest(screen), reward.CARD)), "reward clearance")
+		_check(not box.intersects(top) and box.position.y >= top.end.y + 12, "top clearance")
+		_check(not box.intersects(bottom) and box.end.y <= bottom.position.y - 12, "bottom clearance")
+		var hint: String = strip.text.split("\n")[1].trim_prefix("L3 + Up ").strip_edges()
+		_check(UiFonts.bold().get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x <= box.size.x - 112, "pad hint fits")
+	reward.free()
+	var mode: int = game.process_mode
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	var ws_mode: int = ws.process_mode
+	ws.process_mode = Node.PROCESS_MODE_ALWAYS
+	var original = game.player.source
+	var keyboard := RecordingKeyboard.new()
+	game.player.source = keyboard
+	var intent := Intent.new()
+	var wallet: int = game.run.cogs
+	game.run.cogs = 0
+	var recipe: String = game.build.field_rig.recipe_name()
+	_pad(ws.Bindings.CONSUMABLE_PAD, true)
+	for button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT]:
+		keyboard.buttons.clear()
+		_pad(button, true)
+		keyboard.poll(intent)
+		_check(keyboard.buttons == [button], "consume %d" % button)
+		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1 and not Input.is_action_pressed("cl_retry"), "isolated %d" % button)
+		_pad(button, false)
+		await process_frame
+	_pad(ws.Bindings.CONSUMABLE_PAD, false)
+	_check(game.build.field_rig.recipe_name() != recipe, "L3 + LB cycles rig")
+	_check(station.pick == station.offers()[1].part_id, "L3 + Up cycles pick")
+	game.player.source = original
+	ws.process_mode = ws_mode
+	game.process_mode = mode
+	game.run.cogs = wallet
+	Glyphs.device = "kbm"
+	station.select_offer(0)
+	var target: String = station.pick
+	game.run.add_part(target, "test")
+	_check(not station.select_fuel(target), "exclude self")
+	game.run.remove_part(target)
+	station.select_offer(1)
+	var spare: String = station.fuel()
+	_check(station.select_fuel(spare), "choose loose part")
+	var count: int = game.run.parts.count(spare)
+	for i in count:
+		game.run.remove_part(spare)
+	_check(station.fuel() != "" and station.fuel() != spare, "replace spent fuel")
+	for i in count:
+		game.run.add_part(spare, "test")
 
 
 func _meta() -> void:
