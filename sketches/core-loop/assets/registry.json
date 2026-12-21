@@ -42306,7 +42306,7 @@
     "note": "The trappers' magnet on its gantry; LegL, LegR, Beam, Magnet and Scrap."
    },
    "exception": {
-    "tris": 6000,
+    "tris": 4500,
     "draws": 5
    },
    "exception_why": "One-off smashable camp whose five parts fold separately; the recipe asserts both limits."

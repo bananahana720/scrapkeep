@@ -23,6 +23,10 @@ BLACK = "262220"
 SAFETY = "e0a526"
 
 
+# Trims round sides and nut washers: at full detail the flat-shaded frame passes the vertex cap.
+kit.LOD = 0.8
+
+
 def gusset(b, at, w, h, color=BLACK):
     b.box(MAT, (w, h, 0.09), at, color)
     for dx in (-w * 0.3, w * 0.3):
@@ -324,7 +328,7 @@ def build(folded):
     if folded:
         kit.finish(root, "ph_magnet_frame_folded.glb", 6000, 23)
     else:
-        kit.finish(root, "ph_magnet_frame.glb", 6000, 5)
+        kit.finish(root, "ph_magnet_frame.glb", 4500, 5)
 
 
 build(False)
