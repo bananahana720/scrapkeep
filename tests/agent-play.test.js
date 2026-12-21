@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { copySave } from "../scripts/lib/play-runtime.mjs";
+import { privateSink } from "../scripts/lib/film-sink.mjs";
+import { parseInputs } from "../scripts/lib/play-input.mjs";
+
+test("chords preserve shared keys and spread a look over the requested frames", () => {
+  assert.deepEqual(
+    parseInputs("W 1.5; W+Space 0.2; look 40 -5 over 0.6 while W; LMB 0.8; wait 0.5"),
+    [
+      { keys: ["W"], frames: 45 },
+      { keys: ["W", "SPACE"], frames: 6 },
+      { keys: ["W"], frames: 18, look: [40, -5] },
+      { keys: ["LMB"], frames: 24 },
+      { keys: [], frames: 15 },
+    ],
+  );
+});
+test("clicks and repeated taps include a release", () => {
+  assert.deepEqual(parseInputs("click 800 215; tap 1; tap 1"), [
+    { keys: ["LMB"], click: [800, 215], frames: 3 },
+    { keys: [], frames: 1 },
+    { keys: ["1"], frames: 3 },
+    { keys: [], frames: 1 },
+    { keys: ["1"], frames: 3 },
+    { keys: [], frames: 1 },
+  ]);
+});
+test("invalid programs fail before any input is sent", () => {
+  for (const bad of [
+    "W 1; god on",
+    "W+ 1",
+    "wait -2",
+    "W Infinity",
+    "tap",
+    "look 4 NaN over 1",
+    "look 2 4 over 1 while",
+    "click -1 3",
+    "tap Z junk",
+    "wait 0",
+  ])
+    assert.throws(() => parseInputs(bad), bad);
+});
+
+function fakePulse(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "film-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, "calls");
+  writeFileSync(path.join(dir, "pactl"), '#!/bin/sh\necho "$@" >> "$CALLS"\necho 127\n', {
+    mode: 0o755,
+  });
+  return { ...process.env, PATH: dir + ":" + process.env.PATH, CALLS: log };
+}
+test("normal close unloads the exact private module", async (t) => {
+  const env = fakePulse(t);
+  const guard = await privateSink(env);
+  await guard.close();
+  assert.deepEqual(readFileSync(env.CALLS, "utf8").trim().split("\n"), [
+    "load-module module-null-sink sink_name=" +
+      guard.name +
+      " sink_properties=device.description=" +
+      guard.name,
+    "unload-module 127",
+  ]);
+});
+test("the private module is unloaded even if the recorder is killed", async (t) => {
+  const env = fakePulse(t);
+  const file = new URL("../scripts/lib/film-sink.mjs", import.meta.url);
+  const recorder = spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import {privateSink} from "${file}";console.log((await privateSink(process.env)).name)`,
+    ],
+    { env },
+  );
+  await once(recorder.stdout, "data");
+  recorder.kill("SIGKILL");
+  await once(recorder, "exit");
+  for (let i = 0; i < 100 && !readFileSync(env.CALLS, "utf8").includes("unload-module"); i++)
+    await sleep(25);
+  assert.match(readFileSync(env.CALLS, "utf8"), /unload-module 127\n$/);
+});
+
+test("motion windows skip loading and menus and count repeated pictures", async () => {
+  const { measure } = await import("../scripts/lib/film-motion.mjs");
+  const black = Buffer.alloc(100),
+    white = Buffer.alloc(100, 255);
+  const gray = Buffer.alloc(100);
+  gray[0] = 1;
+  const film = [
+    white,
+    black,
+    gray,
+    black,
+    white,
+    black,
+    ...Array(20).fill(white),
+    ...Array.from({ length: 59 }, (_, i) => (i % 2 ? black : white)),
+  ];
+  const rows = await measure(film, 2, [
+    { at: 0.5, playing: true },
+    { at: 3, playing: false },
+    { at: 13, playing: true },
+  ]);
+  assert.deepEqual(rows, [
+    { start: 0.5, end: 40.5, playSeconds: 30, picturesPerSecond: 58 / 30, longestGapMs: 1500 },
+    { start: 40.5, end: 42.5, playSeconds: 2, picturesPerSecond: 2, longestGapMs: 500 },
+  ]);
+});
+
+test("save copies are independent and exclude links, logs and graphics caches", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "save-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = path.join(dir, "source"),
+    target = path.join(dir, "copy");
+  mkdirSync(source);
+  const discarded = ["logs", "vulkan", "metal", "shader_cache"];
+  for (const name of discarded) mkdirSync(path.join(source, name));
+  writeFileSync(path.join(source, "run.json"), "original");
+  symlinkSync("run.json", path.join(source, "link"));
+  copySave(source, target);
+  writeFileSync(path.join(target, "run.json"), "changed");
+  assert.equal(readFileSync(path.join(source, "run.json"), "utf8"), "original");
+  for (const name of [...discarded, "link"]) assert.ok(!existsSync(path.join(target, name)));
+});

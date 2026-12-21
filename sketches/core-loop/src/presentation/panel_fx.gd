@@ -1,5 +1,6 @@
 extends Node
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Shapes := preload("res://src/core/craft_prop_meshes.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -82,7 +83,7 @@ func next_rung(now_ms: int) -> int:
 
 
 func _on_panel_gained(panel_id: String, _count: int, at: Vector3, jackpot: bool) -> void:
-	var rung := next_rung(Time.get_ticks_msec())
+	var rung := next_rung(SimClock.display_msec())
 	played.append([panel_id, rung, jackpot])
 	if played.size() > 64:
 		played.pop_front()
