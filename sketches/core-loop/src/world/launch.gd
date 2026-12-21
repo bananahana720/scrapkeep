@@ -53,7 +53,12 @@ static func arc_point(origin: Vector3, velocity: Vector3, g: float, t: float) ->
 
 
 func setup() -> void:
-	var mat := Palette.solid(EventKinds.color("launched"), 2.4)
+	# Show the upcoming path. The curved launch can point back through
+	# the camera, so soften the hoops before the lens reaches them.
+	var mat := Palette.unshaded(Color(EventKinds.color("launched"), 0.55))
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 5.5
+	mat.distance_fade_max_distance = 10.0
 	for i in RINGS:
 		_rings.append(_ring(mat, RING_RADIUS))
 	_pad = MeshInstance3D.new()

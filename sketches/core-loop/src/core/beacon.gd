@@ -123,6 +123,9 @@ func setup() -> void:
 	_paint_state(tint)
 
 	_ring_material = Palette.unshaded(Color(tint, 0.55))
+	_ring_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_ring_material.distance_fade_min_distance = 3.0
+	_ring_material.distance_fade_max_distance = 7.0
 	_ring = MeshInstance3D.new()
 	_ring.name = "ReadinessRing"
 	_ring.mesh = _torus_mesh()
@@ -215,7 +218,7 @@ static func _torus_mesh() -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var segs := 32
-		var r_in := 0.945
+		var r_in := 0.988
 		var r_out := 1.0
 		var hh := 0.018
 		for i in segs:
@@ -228,7 +231,7 @@ static func _torus_mesh() -> ArrayMesh:
 		for k in 12:
 			var a := TAU * float(k) / 12.0
 			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.975, 0.008, sin(a) * 0.975))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.085, 0.022, 0.032), 0.004, 1.0, xf)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.042, 0.022, 0.012), 0.004, 1.0, xf)
 		st.generate_tangents()
 		_shared_torus = st.commit()
 	return _shared_torus
@@ -344,8 +347,8 @@ func place(at: Vector3, seconds: float, ring_radius: float) -> void:
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
-	_ring.scale = Vector3(radius, 30.0, radius)
-	_ring.position = Vector3.UP * 0.6
+	_ring.scale = Vector3(radius, 1.0, radius)
+	_ring.position = Vector3.UP * 0.09
 	begin_dig_drain()
 	_refresh()
 
@@ -382,6 +385,7 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 	_refresh()
 	if progress >= duration:
 		phase = READY
+		_ring.visible = false
 		return true
 	return false
 
@@ -400,6 +404,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
+	_ring.visible = phase != READY
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint

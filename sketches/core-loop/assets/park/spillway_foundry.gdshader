@@ -11,7 +11,10 @@ void vertex() {
 	plane = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(plane) * (FRONT_FACING ? 1.0 : -1.0);
 	vec3 shade = COLOR.rgb;
 	float lamp = 1.0 - smoothstep(0.25, 0.48, COLOR.a);
