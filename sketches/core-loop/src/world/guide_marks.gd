@@ -24,7 +24,6 @@ const FINISH_WORLD := {
 # Data table for per-world look: dust/steam (Spillway), mineral grit + embers (The Dig), cloud shreds (Highdraft).
 const WORLD_LOOKS := {
 	1: {
-		"name": "spillway",
 		"mote_tint": Color("ead2a8"),
 		"mote_accent": Color("f7faf8"),
 		"mote_alpha": 0.72,
@@ -41,7 +40,6 @@ const WORLD_LOOKS := {
 		"lamp_steel": Color("33322e"),
 	},
 	2: {
-		"name": "dig",
 		"mote_tint": Color("dce7ea"),
 		"mote_accent": Color("f59842"),
 		"mote_alpha": 0.74,
@@ -58,7 +56,6 @@ const WORLD_LOOKS := {
 		"lamp_steel": Color("26292b"),
 	},
 	3: {
-		"name": "highdraft",
 		"mote_tint": Color("f8fafb"),
 		"mote_accent": Color("54738c"),
 		"mote_alpha": 0.70,
