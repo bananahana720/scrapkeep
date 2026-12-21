@@ -13,6 +13,7 @@
 
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
+- `npm run park:bake` — rebuild the baked maps of any park whose layout file or bake tools changed (`sketch:lint` fails while one is stale).
 - `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.

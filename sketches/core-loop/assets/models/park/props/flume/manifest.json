@@ -633,12 +633,12 @@
       "res://assets/models/park/props/flume/reed_clump_a_lod2.glb"
      ],
      "tris": [
-      2232,
-      1116,
-      334
+      1656,
+      828,
+      248
      ],
-     "radius": 1.35,
-     "height": 2.657
+     "radius": 1.509,
+     "height": 1.892
     },
     "b": {
      "lod": [
@@ -647,12 +647,12 @@
       "res://assets/models/park/props/flume/reed_clump_b_lod2.glb"
      ],
      "tris": [
-      1704,
-      852,
-      256
+      1272,
+      636,
+      190
      ],
      "radius": 1.227,
-     "height": 1.699
+     "height": 1.366
     },
     "c": {
      "lod": [
@@ -661,12 +661,12 @@
       "res://assets/models/park/props/flume/reed_clump_c_lod2.glb"
      ],
      "tris": [
-      2304,
-      1152,
-      346
+      1632,
+      816,
+      244
      ],
      "radius": 1.264,
-     "height": 1.437
+     "height": 1.095
     }
    }
   },
